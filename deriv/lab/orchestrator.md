@@ -41,6 +41,7 @@
 - 라운드 실행: 갈래의 설정 파일에서 round 를 1 올리고 note·에이전트 설정을 바꿔 push 하면 그 갈래의 워크플로가 돌아 결과·상태 폴더를 커밋합니다(보통 6~9분). 기계학습(A7)은 보유 기간을 3조각으로 나눠 동시에 돕니다(결과 폴더 a07s0·a07s1·a07s2). 저장 단계가 최근 10라운드만 전체 결과를 남깁니다.
 - 원인 분해 결과(A3, a03_cause.py → round_NNN/a03c/): cause_summary.json, cause_funnel_dev.csv, cause_regime_dev.csv, cause_magnet_dev.csv, cause_migration_dev.csv, cause_hindsight_*, cause_oldwall_dev.csv, cause_onset_dev.csv, cause_wallmig_dev.csv 등.
 - 수집(A1, 갈래 A 만): deriv/collect.py 작업 chainx(월물 결제월 4개, 2015~), chainwt(목 위클리, 2019-09~), chainwm(월 위클리, 2023-08~). deriv/trigger.txt 를 두 줄 'full' / '<작업들>'(공백으로 여러 개, 순서대로 이어서) 로 바꿔 push 하면 'deriv-research' 워크플로가 KRX 계정으로 돕니다. 같은 KRX 계정 동시 로그인 시 서로 끊기고, 이 워크플로는 진행 중인 다른 deriv-research 실행 뒤에 줄을 서거나 취소합니다. 이어받기 지원(받은 날 건너뜀). 대시보드 수집 시간대(08:15~10:50·15:35~18:05·20:15~22:50 KST) 대기는 코드가 처리. KRX 요청 속도(쉼)는 절대 줄이거나 동시 수집을 하지 않습니다 — 계정·IP 가 막히면 대시보드 매일 갱신까지 멈춥니다. 2026-11-20 11:00 에 'chainx chainwt chainwm' 이 이어서 돌도록 걸어 두었습니다.
+> (2026-11-29부터 Opus 5.5, 선물·옵션 수집 관리 작업) 이 문단과 4단계를 따르기 전에 https://raw.githubusercontent.com/june1579-cmd/kospi-dashboard/main/handover/deriv_collect.md (인계 자료)를 curl 로 읽고 참고한다(막히면 WebFetch). 이 문서와 다르면 이 문서를 따른다.
 
 ## 규칙
 
