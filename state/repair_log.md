@@ -29,7 +29,9 @@
 | `ops-audit.yml` · 예약 · `watchdog.py` · KRX 수집 | 그대로 | 수정 없음. `dashboard-update` 는 돌리지 않음(KRX 로그인 없음) |
 | 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(웹판 '운영 점검'은 자료 파일을 읽을 뿐, 화면 코드는 안 바꿈) |
 | `ops/upgrade_queue.json` U-1127-1 · U-1127-3 · U-1128-1 | open | done(result · updated · by 만 고침) |
+| 수리 요청 `upgrade:U-1127-1` · `upgrade:U-1127-3` · `upgrade:U-1128-1` | 열림(6건 중 3건) | 닫힘 — 대기열 push 뒤 `ops-sync` 가 스스로 뺌(커밋 fb78533, 09:55). 남은 열림 3건: `upgrade:U-1128-2` · `upgrade:U-1128-3` · `upgrade:U-1129-2`. `state/repair_request.json` 은 직접 고치지 않음 |
 
+- **보고**: `alerts/repair.txt` push 뒤 `watchdog`(46208712454, notify)가 카카오톡 4통을 보냄(발송 200 · result_code 0).
 - **남은 일**: U-1128-2(ai-board 가 취소된 실행 뒤에도 계산) · U-1128-3(감시에 선물·옵션 원자료 멈춤 추가) · U-1129-2(점검 최신성에서 주말 빼기)는 한 회차 3건 한도로 다음 회차에 합니다.
 - **보기만 한 것(요청 밖, 고치지 않음)**: 11/27 09:51 회차가 고친 뒤 기록·보고 없이 멈춰(그 뒤 회차들은 사용량 한도로 실패 — U-1129-1) 이 기록에 11/27 회차가 없습니다. 이번 기록이 그 두 커밋의 확인을 겸합니다.
 
