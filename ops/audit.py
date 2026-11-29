@@ -209,7 +209,26 @@ def analyze_runs(runs, files, sysmap, api):
     return res
 
 
+def trading_day(d):
+    """거래일인가(토·일·KRX 휴장일이 아닌 날) — watchdog.py 의 trading_day() 와 같은 방식(2026-11-29 U-1129-2 로 옮겨 옴)."""
+    try: hol = set(json.load(open('pkg/holidays_kr.json', encoding='utf-8')).get('holidays', []))
+    except Exception: hol = set()
+    return d.weekday() < 5 and d.isoformat() not in hol
+
+
+def trading_hours(a, b):
+    """a 부터 b 까지 시간 가운데 거래일(한국 날짜 기준 00~24시)에 든 시간만 센다 — 토·일·휴장일의 시간은 뺀다(U-1129-2)."""
+    a = a.astimezone(KST); b = b.astimezone(KST); sec = 0.0; d = a.date()
+    while d <= b.date():
+        s = dt.datetime.combine(d, dt.time(0), KST); e = s + dt.timedelta(days=1)
+        if trading_day(d): sec += max(0.0, (min(b, e) - max(a, s)).total_seconds())
+        d += dt.timedelta(days=1)
+    return sec / 3600
+
+
 def freshness(systems):
+    """2026-11-29 고침(U-1129-2): ops/systems.json 의 fresh 줄에 trading_only 가 있으면(평일에만 갱신되는 자료) 지난 시간에서 토·일·휴장일의 시간을 빼고 멈춤을 가린다.
+    그 줄에는 원래 달력 시간을 age_cal_h 로 함께 적는다. trading_only 가 없는 줄은 전과 똑같다. max_h 숫자는 그대로."""
     out = []; tips = {}
     for s in systems:
         for fr in s.get('fresh', []):
@@ -221,8 +240,11 @@ def freshness(systems):
                     if fr['br'] not in tips: tips[fr['br']] = t(gh_json(f"repos/{REPO}/branches/{fr['br']}")['commit']['commit']['committer']['date'])
                     last = tips[fr['br']]
                 age = round((NOW - last).total_seconds() / 3600, 1) if last else None
+                cal = None
+                if fr.get('trading_only') and last: cal = age; age = round(trading_hours(last, NOW), 1)
                 out.append(dict(system=s['id'], label=fr['label'], br=fr['br'], path=fr.get('path') or '(가지 끝)', last=k(last), age_h=age,
                                 max_h=fr.get('max_h'), stale=bool(age is None or (fr.get('max_h') and age > fr['max_h']))))
+                if cal is not None: out[-1]['age_cal_h'] = cal
             except Exception as ex:
                 out.append(dict(system=s['id'], label=fr['label'], br=fr['br'], path=fr.get('path'), last=None, age_h=None, max_h=fr.get('max_h'), stale=None, error=str(ex)[:100]))
     return out

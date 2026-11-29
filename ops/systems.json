@@ -15,13 +15,15 @@
      "br": "main",
      "path": "docs/meta.json",
      "label": "웹판 자료",
-     "max_h": 30
+     "max_h": 30,
+     "trading_only": true
     },
     {
      "br": "main",
      "path": "state/kakao_sent.json",
      "label": "카톡 발송 기록",
-     "max_h": 30
+     "max_h": 30,
+     "trading_only": true
     }
    ]
   },
@@ -167,7 +169,8 @@
      "br": "main",
      "path": "docs/stocks/stocks.json",
      "label": "명단 웹판 자료",
-     "max_h": 30
+     "max_h": 30,
+     "trading_only": true
     }
    ]
   },
