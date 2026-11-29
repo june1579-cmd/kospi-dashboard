@@ -1,22 +1,20 @@
 {
- "built_at": "2026-11-30T07:46:06+09:00",
- "trigger": "push ",
+ "built_at": "2026-11-30T08:27:56+09:00",
+ "trigger": "workflow_run dashboard-update",
  "marker": "2026-11-30T07:45:49+09:00 아침",
- "request_applied": true,
+ "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-11-27",
  "kr_last_session": "2026-11-27",
  "stale": [],
- "changed": [],
+ "changed": [
+  "WTI 유가 83.08달러→83.24달러(11.29)"
+ ],
  "files_changed": [
-  "thresholds",
-  "indicators",
-  "events",
-  "history",
-  "runs",
-  "news"
+  "macro",
+  "runs"
  ],
  "files": {
   "thresholds": "6df65d6240724a38160311c1e38cec941ae7a25a5d072c4b83541f05f6e36038",
@@ -24,10 +22,10 @@
   "market": "bef06bd2256d2e6a8842dbd2690a4d8c39116fcda6e18c9c302ff603447cb001",
   "margin": "040b3e26e7ff6e5d1cf3141f73106e5b2d7eb05b963962a0aa9cac284824ba87",
   "forced": "541c751475111e003dcd9b6719b231837c58fd1ba5f4a1adca413484abdb5a08",
-  "macro": "e77f5f65e5c516890af5a545f9de7500739b8171a42b3c0a6fae7674ccc52651",
+  "macro": "360ec139e0a397655dcfbc25dec2abb32123b1e7e4e9162aa1f6b5d0a59a1779",
   "events": "9a83c55c7691085f5bffc232345c52d8759e25ad24bfc08afbeda89b29e4a6bf",
   "history": "83e187b0cd90062a6926c87e9cc0044895b9eb862ef532c0e29d79b7d90a3089",
-  "runs": "0d9425320286f44b53eac8cdc4393c88a62b6445416b60cc115d3070c23077cb",
+  "runs": "3d052adabb5c236f2755c3f6335a2b8a3f8db9c13f93e388ed5d8924cffecc40",
   "news": "bbf7160e839ba7c282dbeb0560e9b55485d521687056f743715e4ed1600aab5f",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
@@ -90,7 +88,7 @@
   "항복 완료 후보": "외국인 20일 합 −14.7→−14.7조 원(5회 전 대비 개선)"
  },
  "alert": {
-  "text": "[AI 경고판 11/30 07:46] 종합 1.79 주의 (경고 3·주의 6·정상 1)\n단계: 지표 단계 변화 없음\n측정값: 낸드 웨이퍼 현물 1개월 변화 위험→경고(−18.3%)\n조건: C−4 해제 후보 점검: 텍사스 TCEQ 환경 허가는 11.16 재개(2곳 확인)했으나 ERCOT 전력 접속 승인 중단 해제는 확인 안 됨 — 9번 3곳·C−4 발동 유지(21/39/23/17), 12.10 ERCOT 보고·12.17 PUC 회의에서 재확인",
-  "kakao": "written"
+  "text": "",
+  "kakao": "none"
  }
 }
