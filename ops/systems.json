@@ -74,19 +74,22 @@
      "br": "main",
      "path": "uswalls/latest.json",
      "label": "미국 옵션 아침 추정",
-     "max_h": 40
+     "max_h": 40,
+     "trading_only": true
     },
     {
      "br": "main",
      "path": "uswalls/occ_latest.json",
      "label": "미국 옵션 공식 확정",
-     "max_h": 40
+     "max_h": 40,
+     "trading_only": true
     },
     {
      "br": "deriv-research",
      "path": "deriv/us/out/dash.json",
      "label": "미국·한국 연동",
-     "max_h": 40
+     "max_h": 40,
+     "trading_only": true
     }
    ]
   },
@@ -145,13 +148,15 @@
      "br": "deriv-research",
      "path": "deriv/data",
      "label": "선물·옵션 원자료",
-     "max_h": 48
+     "max_h": 48,
+     "trading_only": true
     },
     {
      "br": "kofia-watch",
      "path": "",
      "label": "금투협 공개 시각 기록",
-     "max_h": 48
+     "max_h": 48,
+     "trading_only": true
     }
    ]
   },
@@ -191,7 +196,8 @@
      "br": "intraday-data",
      "path": "",
      "label": "분봉 기록 가지",
-     "max_h": 48
+     "max_h": 48,
+     "trading_only": true
     }
    ]
   },

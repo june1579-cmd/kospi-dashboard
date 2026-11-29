@@ -1,5 +1,5 @@
 {
- "at": "2026-11-29 12:28",
+ "at": "2026-11-30 08:47",
  "tasks": [
   {
    "id": "trig_01EgA9iYmFwRfEkidQ8K8Qc1",
@@ -7,12 +7,12 @@
    "enabled": true,
    "model": "Opus 5.5",
    "cron": "CRON_TZ=Asia/Seoul 30 8 * * *",
-   "next_run_kst": "2026-11-30 08:35",
-   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
+   "next_run_kst": "2026-12-01 08:35",
+   "last_status": "ROUTINE_RUN_STATUS_PENDING(이번 실행)",
    "failure_reason": "",
-   "fired_kst": "2026-11-29 08:36",
-   "finished_kst": "2026-11-29 08:48",
-   "minutes": 12.6
+   "fired_kst": "2026-11-30 08:36",
+   "finished_kst": "",
+   "minutes": null
   },
   {
    "id": "trig_013Mz5yxo1g6zFxQryrSU5xJ",
@@ -21,11 +21,11 @@
    "model": "Fable 5.2",
    "cron": "CRON_TZ=Asia/Seoul 10 12 * * 0",
    "next_run_kst": "2026-12-06 12:10",
-   "last_status": "ROUTINE_RUN_STATUS_PENDING",
+   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
    "fired_kst": "2026-11-29 12:10",
-   "finished_kst": "",
-   "minutes": null
+   "finished_kst": "2026-11-29 13:08",
+   "minutes": 58.4
   },
   {
    "id": "trig_0128x19ToRwb35axZAwaQyzd",
@@ -33,12 +33,12 @@
    "enabled": true,
    "model": "Fable 5.2",
    "cron": "CRON_TZ=Asia/Seoul 40 12,21 * * *",
-   "next_run_kst": "2026-11-29 12:40",
-   "last_status": "ROUTINE_RUN_STATUS_FAILED",
-   "failure_reason": "ROUTINE_RUN_FAILURE_REASON_USAGE_LIMIT_REACHED",
-   "fired_kst": "2026-11-28 21:41",
-   "finished_kst": "2026-11-28 21:41",
-   "minutes": 0.1
+   "next_run_kst": "2026-11-30 12:40",
+   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
+   "failure_reason": "",
+   "fired_kst": "2026-11-29 21:40",
+   "finished_kst": "2026-11-29 21:40",
+   "minutes": 0.2
   },
   {
    "id": "trig_01TnW9VpTDZB2THkeqEX63gb",
@@ -46,12 +46,12 @@
    "enabled": true,
    "model": "Fable 5.2",
    "cron": "CRON_TZ=Asia/Seoul 30 7,19 * * *",
-   "next_run_kst": "2026-11-29 19:35",
+   "next_run_kst": "2026-11-30 19:35",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-11-29 07:36",
-   "finished_kst": "2026-11-29 07:41",
-   "minutes": 5.6
+   "fired_kst": "2026-11-30 07:36",
+   "finished_kst": "2026-11-30 07:47",
+   "minutes": 11.6
   },
   {
    "id": "trig_01H7T7MTZqr6cDwzcEwtqQNs",
@@ -59,12 +59,12 @@
    "enabled": true,
    "model": "Fable 5.2",
    "cron": "CRON_TZ=Asia/Seoul 10 16 * * *",
-   "next_run_kst": "2026-11-29 16:10",
-   "last_status": "ROUTINE_RUN_STATUS_FAILED",
-   "failure_reason": "ROUTINE_RUN_FAILURE_REASON_USAGE_LIMIT_REACHED",
-   "fired_kst": "2026-11-28 16:11",
-   "finished_kst": "2026-11-28 16:11",
-   "minutes": 0.1
+   "next_run_kst": "2026-11-30 16:10",
+   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
+   "failure_reason": "",
+   "fired_kst": "2026-11-29 16:10",
+   "finished_kst": "2026-11-29 16:15",
+   "minutes": 4.0
   },
   {
    "id": "trig_01SYVF2ZLCRq9e29EjqNEz7J",
@@ -72,11 +72,11 @@
    "enabled": true,
    "model": "Opus 5.5",
    "cron": "CRON_TZ=Asia/Seoul 37 8,16,20 * * *",
-   "next_run_kst": "2026-11-29 16:37",
+   "next_run_kst": "2026-11-30 08:37",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-11-29 08:37",
-   "finished_kst": "2026-11-29 08:38",
+   "fired_kst": "2026-11-29 20:37",
+   "finished_kst": "2026-11-29 20:37",
    "minutes": 0.4
   },
   {
@@ -85,12 +85,12 @@
    "enabled": true,
    "model": "Fable 5.2",
    "cron": "CRON_TZ=Asia/Seoul 53 22 * * *",
-   "next_run_kst": "2026-11-29 22:53",
-   "last_status": "ROUTINE_RUN_STATUS_FAILED",
-   "failure_reason": "ROUTINE_RUN_FAILURE_REASON_USAGE_LIMIT_REACHED",
-   "fired_kst": "2026-11-28 22:53",
-   "finished_kst": "2026-11-28 22:53",
-   "minutes": 0.1
+   "next_run_kst": "2026-11-30 22:53",
+   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
+   "failure_reason": "",
+   "fired_kst": "2026-11-29 22:53",
+   "finished_kst": "2026-11-29 22:55",
+   "minutes": 1.7
   },
   {
    "id": "trig_014axntJdXRzYPopNaRpRUb8",
@@ -98,12 +98,12 @@
    "enabled": true,
    "model": "Fable 5.2",
    "cron": "CRON_TZ=Asia/Seoul 47 9,20 * * *",
-   "next_run_kst": "2026-11-29 20:47",
+   "next_run_kst": "2026-11-30 09:47",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-11-29 09:48",
-   "finished_kst": "2026-11-29 09:57",
-   "minutes": 9.2
+   "fired_kst": "2026-11-29 20:48",
+   "finished_kst": "2026-11-29 20:56",
+   "minutes": 8.1
   },
   {
    "id": "trig_01Xt4M3trPrwjRJTHT7me9gP",
@@ -116,7 +116,7 @@
    "failure_reason": "",
    "fired_kst": "2026-11-27 17:25",
    "finished_kst": "2026-11-27 17:26",
-   "minutes": 1.1
+   "minutes": 1.2
   },
   {
    "id": "trig_01CfA1YqpXt6bzho8u94DE1s",
@@ -234,45 +234,6 @@
    "fired_kst": "2026-11-23 22:44",
    "finished_kst": "2026-11-23 23:58",
    "minutes": 73.8
-  },
-  {
-   "id": "trig_01SYCFuqbM9eVsXRLrELy32T",
-   "name": "연구소 진화 에이전트",
-   "enabled": false,
-   "model": "Fable 5.2",
-   "cron": "CRON_TZ=Asia/Seoul 37 3 * * *",
-   "next_run_kst": "",
-   "last_status": "ROUTINE_RUN_STATUS_FAILED",
-   "failure_reason": "ROUTINE_RUN_FAILURE_REASON_USAGE_LIMIT_REACHED",
-   "fired_kst": "2026-11-23 03:38",
-   "finished_kst": "2026-11-23 03:47",
-   "minutes": 8.7
-  },
-  {
-   "id": "trig_017o1JN6v3n3cDn8CRvwkYb2",
-   "name": "연구소 진화 에이전트 대체 실행(Fable 사용량 한도 시 Opus 5.5)",
-   "enabled": false,
-   "model": "Opus 5.5",
-   "cron": "CRON_TZ=Asia/Seoul 27 4 * * *",
-   "next_run_kst": "",
-   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
-   "failure_reason": "",
-   "fired_kst": "2026-11-23 04:27",
-   "finished_kst": "2026-11-23 05:02",
-   "minutes": 34.5
-  },
-  {
-   "id": "trig_01A7ok3w214MTNkRX4tSixYF",
-   "name": "미국·한국 선물옵션 대시보드 갱신",
-   "enabled": false,
-   "model": "Opus 5.5",
-   "cron": "CRON_TZ=Asia/Seoul 20 7,19 * * 1-6",
-   "next_run_kst": "",
-   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
-   "failure_reason": "",
-   "fired_kst": "2026-11-23 07:20",
-   "finished_kst": "2026-11-23 07:33",
-   "minutes": 13.0
   },
   {
    "id": "trig_01SV4mBTFvu9jXxoQjmR1XFW",
@@ -456,6 +417,5 @@
    "finished_kst": "",
    "minutes": null
   }
- ],
- "note": "켜진 예약 작업 13개와 최근 7일 안에 돈 것. 예약 작업 본문은 저장하지 않음. 반복 작업 27개는 끝까지 읽음(꺼져 있고 7일 안에 돌지 않은 4개 — 인버스 연구 총괄·기준 연구관 A14·매매 신호 패턴 분석 1회·옛 08:55 게시 — 는 뺌). 한 번짜리는 아침 점검 기록에서 옮김(11/27 20:39 뒤 새로 생긴 한 번짜리 없음을 12:27 에 확인)."
+ ]
 }
