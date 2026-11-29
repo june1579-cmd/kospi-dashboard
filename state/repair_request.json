@@ -23,6 +23,12 @@
    "label": "업그레이드 U-1129-5 · 감시·수리·업그레이드",
    "text": "README 가 11/15 그대로 — 지금 구조(시스템 10개·시각표)로 고쳐 쓰기 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1129-5(do·check) · 위험 낮음",
    "since": "2026-11-29 12:50"
+  },
+  {
+   "key": "upgrade:U-1130-2",
+   "label": "업그레이드 U-1130-2 · 코스피 대시보드",
+   "text": "금투협 FreeSIS 수집 11/27 부터 매번 실패 — 카톡 자료 줄 '주의 2건' 고정 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1130-2(do·check) · 위험 낮음",
+   "since": "2026-11-30 08:58"
   }
  ],
  "note": "열린 요청이 있을 때만 Claude 수리 에이전트가 일한다(REPAIR_AGENT.md). 문제가 사라지면 watchdog.py 가 지운다. upgrade: 요청은 ops/upgrade_queue.json 에서 끝남으로 바뀌면 빠진다."
