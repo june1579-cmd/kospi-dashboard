@@ -1,6 +1,6 @@
 {
- "checked_at": "2026-11-27 22:26",
- "tag": "1840",
+ "checked_at": "2026-11-30 08:27",
+ "tag": "0831",
  "level": "warn",
  "line": "주의 2건(금투협_증시자금 수집, 금투협_신용공여 수집)",
  "counts": {
@@ -15,13 +15,13 @@
    "key": "collect_07_금투협_증시자금추",
    "status": "주의",
    "name": "수집 실패(예비 출처로 채움): 07_금투협_증시자금추이",
-   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+   "note": "ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='freesis.kofia.or.kr', port=443): Max retries exceeded "
   },
   {
    "key": "collect_08_금투협_신용공여잔",
    "status": "주의",
    "name": "수집 실패(예비 출처로 채움): 08_금투협_신용공여잔고추이",
-   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+   "note": "ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='freesis.kofia.or.kr', port=443): Max retries exceeded "
   }
  ],
  "new": [],
@@ -44,7 +44,7 @@
   "kospi": "2026-11-27",
   "vkospi": "2026-11-27",
   "kofia": "2026-11-26",
-  "vix": "2026-11-25",
-  "night": "2026-11-27"
+  "vix": "2026-11-27",
+  "night": "2026-11-30"
  }
 }
