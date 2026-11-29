@@ -68,6 +68,8 @@ FRESH = [
     dict(key='stale:occwalls', br='main', path='uswalls/occ_latest.json', label='미국 옵션 공식 확정(웹판 11절)', rule='us_pm', repair=True),
     # 2026-11-26 업그레이드 요청 U-1126-1: 방어종목 통합 명단 웹판(stocks-daily 가 매 거래일 갱신). 80시간 = 주말(금 저녁 → 월 저녁)을 넘기는 기준
     dict(key='stale:stocks', br='main', path='docs/stocks/stocks.json', label='방어종목 통합 명단 웹판', rule='age', max_h=80, repair=True),
+    # 2026-11-29 업그레이드 요청 U-1128-3: 선물·옵션 원자료(fo-dashboard 가 평일 저녁 이어받음). 128시간 = 연말 휴장(12/31·1/1, 수 저녁 → 다음 월 저녁 약 120시간)을 넘기는 기준. 알림만(수리 요청은 열지 않음)
+    dict(key='stale:deriv-data', br='deriv-research', path='deriv/data', label='선물·옵션 원자료', rule='age', max_h=128, repair=False, hint='fo-dashboard 의 KRX 이어받기 실행 확인 — 수리 에이전트는 deriv/collect.py·deriv/trigger.txt 를 건드리지 않음'),
 ]
 
 
