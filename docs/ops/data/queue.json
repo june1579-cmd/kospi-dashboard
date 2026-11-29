@@ -69,18 +69,18 @@
   {
    "id": "U-1127-1",
    "created": "2026-11-27 08:50",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "업그레이드 에이전트(매일) · 수리 에이전트",
    "system": "코스피 대시보드",
    "kind": "고장",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "VIX 수집이 미국 휴장일(11/26) 값을 확정 종가로 받음",
    "evidence": "11/27 08:40 아침 실행(dashboard-update 45910617555)의 data/collect/dashboard_20261127_0831/13_VIX_일별.csv 마지막 줄이 \"2026-11-26,26.8,Yahoo Finance ^VIX,2\"(CBOE 공식 파일에는 그 날짜가 없어 출처 2곳뿐). 11/26 은 미국 추수감사절 휴장일 — health_check.py 의 US_HOLIDAYS 에 들어 있어 자료 점검이 \"오류 1건(VIX 날짜)\"을 냄(report/health.json). 원인: dashboard_collect.py 의 us_final_date()·_vix_sources() keep() 가 주말·휴장일을 모르고 \"뉴욕 16:30 지남 = 끝난 날\"로만 판단. daily_update.py 는 이 값을 통합 원자료에 더함(report/latest.json \"미국 VIX 종가 Yahoo Finance ^VIX(새 값·교체 1건)\"). 다음 미국 휴장일 12/25·2027-01-01 에 같은 일이 되풀이됨. (11/28 다시 확인: 수리 에이전트가 11/27 09:51 커밋 f9541c2 로 dashboard_collect.py 를 고쳤으나 대기열 상태·수리 기록(state/repair_log.md)·카톡 보고 없이 멈춤 — 같은 날 20:47 회차와 그 뒤 Fable 작업들이 사용량 한도로 실패. check ② 통과: data/collect/dashboard_20261127_1540·_1840 의 13_VIX_일별.csv 마지막 줄 2026-11-25(11/26 없음), README '실패:' 에 VIX 없음(금투협 07·08 만). 수리 에이전트는 다시 고치지 말고 check ① 짧은 시험과 기록만 하고 닫으면 됨.) (11/29 다시 확인: 수리 에이전트가 11/28 20:47 에도 사용량 한도로 실패해 아직 기록·닫기 전. 모델 교체가 적용되지 않은 것은 U-1129-1.)",
    "do": "main 의 dashboard_collect.py 만 고친다: (1) health_check.py 의 US_HOLIDAYS 와 같은 날짜 목록을 dashboard_collect.py 에 둔다(같은 내용 복사, 두 곳 주석에 \"health_check.py/dashboard_collect.py 의 미국 휴장일 목록은 서로 맞출 것\"). (2) _vix_sources() 의 keep(d) 를 \"d <= cut 이고 d 가 휴장일·토·일이 아님\"으로 바꾼다. (3) us_final_date() 가 휴장일·주말이면 그 앞 미국 영업일로 물러나게 한다. 유가(14_유가)·다른 수집 항목·daily_update.py·health_check.py 판정·통합_원자료.xlsx·out/ 는 건드리지 않는다(이미 들어간 11/26 값 정리는 U-1127-2, 승인 필요). 이 확인만을 위해 dashboard-update 를 손으로 돌리지 않는다(KRX 로그인).",
    "check": "① 네트워크 없이 짧은 python 으로 keep·us_final_date 시험: 2026-11-26·2026-12-25 는 버리고 2026-11-25·2026-11-27 은 남김. ② 다음 정시 dashboard-update(오늘 15:43 또는 그 뒤) 실행의 data/collect/dashboard_*_1540/13_VIX_일별.csv 에 2026-11-26 줄이 없음, README.txt 실패 목록에 VIX 없음. (통합 원자료에 이미 있는 11/26 값 때문에 오늘 자료 점검 오류는 U-1127-2 전까지 남을 수 있음 — 11/28 아침부터는 기준일이 11/27 로 넘어가 사라짐.)",
    "effect": "미국 휴장일 가짜 VIX 값이 원자료에 새로 들어가지 않음 → 휴장일마다 나던 자료 점검 \"VIX 날짜\" 오류 0건, VIX 조건 신호(최적화 2위 매수 등)가 휴장일 값으로 계산되지 않음.",
-   "result": "",
-   "updated": ""
+   "result": "커밋 f9541c2(11/27 09:51)로 dashboard_collect.py 가 이미 고쳐져 있어 다시 고치지 않고 확인·기록만 함. 확인 ① 네트워크 없이 가짜 응답으로 _vix_sources·us_final_date 시험 — 2026-11-26·2026-12-25·토요일 버림, 2026-11-25·2026-11-27 남김(출처 4곳 모두), 휴장일 목록이 health_check.py 와 같음. ② 정시 실행 dashboard_20261127_1540·_1840 의 13_VIX_일별.csv 마지막 줄 2026-11-25(11/26 없음), README 실패 목록에 VIX 없음.",
+   "updated": "2026-11-29 09:54"
   },
   {
    "id": "U-1127-2",
@@ -101,18 +101,18 @@
   {
    "id": "U-1127-3",
    "created": "2026-11-27 08:50",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "업그레이드 에이전트(매일) · 수리 에이전트",
    "system": "코스피 대시보드",
    "kind": "고장",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "자정 넘어 돈 확정(1840) 실행의 수집 폴더가 다음 날 날짜로 붙음",
    "evidence": "11/26 20:23 확정 예약이 11/27 05:19 에 늦게 돌아(dashboard-update 45890155546) data/collect/dashboard_20261127_1840 을 만듦(README.txt \"수집 2026-11-27 05:20\"). 장 날짜는 11/26 인데(보고문은 report/history/2026-11-26_1840.md 로 장 날짜를 씀) 폴더만 달력 날짜. 그래서 08:40 아침 수집 dashboard_20261127_0831 보다 이름 순으로 뒤에 놓임 — 0831 폴더 VIX 는 11/26까지, 1840 폴더 VIX 는 11/25까지. 08:55 결론 카드 작업은 수집 폴더의 VIX 파일을 먼저 읽고, run_pipeline.py 의 \"최근 6개 보관\"도 이름 순(92줄). 원인: run_pipeline.py 84줄 cdir 과 dashboard_collect.py 452줄이 today(달력 날짜)를 씀 — 같은 파일의 sess_day()(1840 이고 06:00 전이면 전날)를 쓰지 않음. (11/28 다시 확인: 커밋 891db39(11/27 09:51)로 고쳤으나 기록 없이 멈춤. 정시 실행 폴더 이름 dashboard_20261127_1540(15:51 수집)·dashboard_20261127_1840(22:24 수집)이 장 날짜와 같음. 자정 넘은 확정 실행은 그 뒤 없어 그 경우만 확인 불가(깨우기 장치가 늦은 예약을 취소하므로 앞으로 드묾). check 의 짧은 python 시험 뒤 닫으면 됨.) (11/29 다시 확인: 수리 에이전트 11/28 20:47 도 사용량 한도로 실패 — 아직 기록·닫기 전(U-1129-1).)",
    "do": "main 에서 폴더 이름만 장 날짜로 맞춘다: (1) run_pipeline.py 84줄 cdir 을 f\"data/collect/dashboard_{sess_day(today, now.time(), tag):%Y%m%d}_{tag}\" 로. (2) dashboard_collect.py main() 의 폴더 이름(452줄 tag 변수)도 같은 규칙: --tag 가 1840 이고 KST 06:00 전이면 today-1일, 아니면 today. 수집 기간(start~today)·수집 항목·KRX 요청·zip 이름 외 다른 동작은 그대로. 이미 있는 data/collect/dashboard_20261127_1840 폴더는 지우지 않는다(6개 보관 규칙으로 자연히 빠짐).",
    "check": "짧은 python 으로 두 계산이 같은 이름을 내는지 시험: (2026-11-27 05:21, 1840) → dashboard_20261126_1840, (2026-11-26 20:27, 1840) → dashboard_20261126_1840, (2026-11-27 08:40, 0831) → dashboard_20261127_0831. 다음 정시 실행이 성공하고 그 폴더 이름이 장 날짜인지 확인(손으로 돌리지 않음).",
    "effect": "자정 넘어 확정 실행이 돌아도 아침(0831) 수집 폴더가 \"가장 최근\"으로 남아, 08:55 결론 카드가 하루 늦은 VIX 를 읽지 않음. 같은 장의 확정 재실행은 같은 폴더를 덮어 써 폴더가 늘지 않음.",
-   "result": "",
-   "updated": ""
+   "result": "커밋 891db39(11/27 09:51)로 run_pipeline.py·dashboard_collect.py 가 이미 고쳐져 있어 다시 고치지 않고 확인·기록만 함. 확인: 두 파일 계산이 같은 이름 — (11/27 05:21·1840)→dashboard_20261126_1840, (11/26 20:27·1840)→dashboard_20261126_1840, (11/27 08:40·0831)→dashboard_20261127_0831. 정시 실행 폴더 dashboard_20261127_1540(15:51 수집)·_1840(22:24 수집)이 장 날짜와 같음. 자정 넘은 확정 실행은 그 뒤 없어 실제 사례는 확인 불가.",
+   "updated": "2026-11-29 09:54"
   },
   {
    "id": "U-1127-4",
@@ -149,18 +149,18 @@
   {
    "id": "U-1128-1",
    "created": "2026-11-28 08:51",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "업그레이드 에이전트(매일) · 수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "고장",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "점검 숫자(ops/audit.py)가 GitHub 실행 목록 1000개 한도에 잘림",
    "evidence": "docs/ops/data/audit_7d.json(11/28 07:18) summary.runs 가 정확히 1000(11/27 13:14 899 → 1000). GitHub API actions/runs 는 created 같은 거르기 조건이 있으면 최대 1,000개만 돌려줌. 저장소 전체 실행 목록의 1,000번째(11/28 08:4x 기준)가 2026-11-21 14:09 KST(run 44869566884)라 7일 창(11/21 07:18~)의 앞 약 7시간 실행이 빠짐. pages-build-deployment 만 7일 421번이고 깨우기 장치(11/27 20:28 켬)로 하루 실행이 더 늘어 잘리는 폭이 커짐. 잘린 앞부분이 빠져도 expected(예약 수)는 7일치로 세므로 예약 지킴률이 낮게 나옴(오늘 34.0%). 내일 12:10 주간 정밀 점검의 audit_28d.json 은 저장소 전체 약 1,589번 중 최근 1,000번(약 7일)만 보게 됨. (11/29 다시 확인: audit_7d.json(11/29 07:18) runs 1000 그대로 — 오늘 12:10 주간 점검의 audit_28d 도 약 7일치로 잘려 나옴.)",
    "do": "main 의 ops/audit.py 만 고친다(가능하면 11/29 12:10 주간 점검 전에): (1) main() 의 실행 목록 받기(gh_lines('repos/…/actions/runs?per_page=100&created=>={since}', …), 259줄 부근)를 UTC 하루 단위 구간으로 나눠 받는다 — created=<구간 시작 ISO>..<구간 끝 ISO>, SINCE 부터 NOW 까지. id 로 겹침 없이 합친다. (2) 한 구간 결과가 1,000개(한도)면 그 구간을 반으로 나눠 다시 받고, 그래도 1,000개면 ERRS 에 '실행 목록 한도(1000) — <구간> 일부 빠짐'을 적는다. (3) summary 에 runs_first(받은 실행 중 가장 이른 created, KST)를 더해 창 앞부분이 다 들어왔는지 보이게 한다. 다른 계산·출력 칸 이름·ops-audit.yml·예약은 바꾸지 않는다. 확인용으로 ops/trigger.txt 를 push 해 ops-audit 를 부르는 것은 됨(KRX 무관).",
    "check": "ops/trigger.txt 첫 줄 7 로 ops-audit 한 번 → docs/ops/data/audit_7d.json 의 summary.runs 가 1000 을 넘고(정확한 수는 확인 불가), errors 비어 있고, runs_first 가 since 뒤 1시간 안. 이어서 첫 줄 28 로 한 번 → audit_28d.json summary.runs 가 1000 을 넘고 runs_first 가 28일 전 근처.",
    "effect": "7일·28일 점검의 실행 수·성공률·예약 지킴률이 창 전체로 계산됨(지금은 앞부분이 빠져 지킴률이 낮게 나옴). 주간 정밀 점검이 실제 4주치를 봄.",
-   "result": "",
-   "updated": ""
+   "result": "ops/audit.py 만 고침(커밋 d556f90): 실행 목록을 UTC 하루 단위 구간으로 나눠 받아 id 로 합침, 구간이 1,000개면 반으로 나눠 다시 받고 그래도 1,000개면 errors 에 적음, summary.runs_first 추가. 확인: ops-audit 7일(46208323697) runs 1091·errors 없음·runs_first 11/22 10:34(since 09:50 뒤 44분), 28일(46208452825) runs 1717(저장소 전체 실행 1,718 — 점검 뒤 1번 더 돎)·errors 없음·runs_first 11/01 18:14.",
+   "updated": "2026-11-29 09:54"
   },
   {
    "id": "U-1128-2",
