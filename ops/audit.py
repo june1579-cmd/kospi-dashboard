@@ -49,6 +49,39 @@ def gh_lines(path, jq):
     return [json.loads(x) for x in r.stdout.splitlines() if x.strip()]
 
 
+RUNS_JQ = '.workflow_runs[] | {id,name,path,head_branch,event,status,conclusion,created_at,run_started_at,updated_at,run_attempt,display_title}'
+RUNS_CAP = 1000   # GitHub actions/runs 는 created 같은 거르기 조건이 있으면 한 번에 최대 1,000개만 돌려준다
+
+
+def fetch_runs(since, now, get=None):
+    """기간 안 실행 목록을 UTC 하루 단위 구간으로 나눠 받아 id 로 겹침 없이 합친다.
+    2026-11-29 고침(U-1128-1): 한 번에 받으면 1,000개 한도에 잘려 7일 창 앞부분(11/28 기준 약 7시간)이 빠지고 28일 점검은 약 7일치만 봤다.
+    한 구간이 한도(1,000개)에 닿으면 반으로 나눠 다시 받고, 그래도 닿으면 ERRS 에 적는다(그 구간 일부 빠짐)."""
+    def iso(d): return d.strftime('%Y-%m-%dT%H:%M:%SZ')
+    if get is None:
+        def get(a, b): return gh_lines(f'repos/{REPO}/actions/runs?per_page=100&created={iso(a)}..{iso(b)}', RUNS_JQ)
+    sec = dt.timedelta(seconds=1)
+    a = since.replace(microsecond=0); end = now.replace(microsecond=0) + sec
+    spans = []        # [시작, 끝] — created 범위는 양 끝을 포함하므로 끝은 다음 구간 시작 1초 전
+    while a < end:
+        b = min((a + dt.timedelta(days=1)).replace(hour=0, minute=0, second=0), end)
+        spans.append((a, b - sec)); a = b
+    seen = {}
+    for a, b in spans:
+        part = get(a, b)
+        if len(part) >= RUNS_CAP and b > a:
+            mid = a + dt.timedelta(seconds=int((b - a).total_seconds() // 2))
+            part = []
+            for x, y in ((a, mid), (mid + sec, b)):
+                half = get(x, y)
+                if len(half) >= RUNS_CAP: ERRS.append(f'실행 목록 한도({RUNS_CAP}) — {k(x)}~{k(y)} 일부 빠짐')
+                part += half
+        elif len(part) >= RUNS_CAP:
+            ERRS.append(f'실행 목록 한도({RUNS_CAP}) — {k(a)}~{k(b)} 일부 빠짐')
+        for r in part: seen.setdefault(r['id'], r)
+    return sorted(seen.values(), key=lambda r: (r['created_at'], r['id']), reverse=True)
+
+
 def t(s):
     return dt.datetime.fromisoformat(s.replace('Z', '+00:00')).astimezone(UTC) if s else None
 
@@ -254,10 +287,8 @@ def main():
     systems = json.load(open('ops/systems.json', encoding='utf-8'))['systems']
     sysmap = {w: s['id'] for s in systems for w in s.get('workflows', [])}
     files = load_workflow_files()
-    since = SINCE.strftime('%Y-%m-%dT%H:%M:%SZ')
     try:
-        runs = gh_lines(f'repos/{REPO}/actions/runs?per_page=100&created=>={since}',
-                        '.workflow_runs[] | {id,name,path,head_branch,event,status,conclusion,created_at,run_started_at,updated_at,run_attempt,display_title}')
+        runs = fetch_runs(SINCE, NOW)      # 하루 단위로 나눠 받는다(1,000개 한도 — U-1128-1)
     except Exception as ex:
         ERRS.append(f'실행 목록 실패: {str(ex)[:150]}'); runs = []
     # 기본 가지 파일에 없고 기간 안 실행도 없는 워크플로(다른 가지에만 있는 것 포함)도 목록에 넣는다
@@ -289,7 +320,7 @@ def main():
                             stale=[f['label'] for f in fresh if f['system'] == s['id'] and f.get('stale')]))
     comp = sum(w['completed'] for w in wf); succ = sum(w['success'] for w in wf)
     out = dict(generated_at=k(NOW), days=DAYS, since=k(SINCE), repo=REPO,
-               summary=dict(workflows=len(wf), active=sum(1 for w in wf if w['runs']), runs=len(runs), completed=comp, success=succ, success_rate=pct(succ, comp),
+               summary=dict(workflows=len(wf), active=sum(1 for w in wf if w['runs']), runs=len(runs), runs_first=k(min((t(r['created_at']) for r in runs), default=None)), completed=comp, success=succ, success_rate=pct(succ, comp),
                             failures=sum(1 for r in runs if r['conclusion'] in BAD), run_minutes=round(sum(w['dur_total'] for w in wf), 1),
                             flagged_workflows=sum(1 for w in wf if w['flags']), stale_data=sum(1 for f in fresh if f.get('stale'))),
                systems=sys_sum, workflows=sorted(wf, key=lambda w: (-len(w['flags']), -(w['runs'] or 0))), freshness=fresh,
