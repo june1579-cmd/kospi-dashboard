@@ -29,6 +29,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    # 2026-11-29 U-1128-2: dashboard-update 가 성공으로 끝났을 때만 뒤따라 돈다(취소·실패 뒤에는 건너뜀 — 11/28 밤 취소된 예약 6번 뒤에도
+    #  받은 시각만 바뀐 커밋이 생김). 예약·push·손 실행은 그대로. fo-dashboard.yml 의 build 와 같은 꼴.
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
