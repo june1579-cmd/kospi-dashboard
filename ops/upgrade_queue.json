@@ -165,34 +165,34 @@
   {
    "id": "U-1128-2",
    "created": "2026-11-28 08:51",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "업그레이드 에이전트(매일) · 수리 에이전트",
    "system": "AI 경고판",
    "kind": "불필요",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "ai-board 가 취소된 dashboard-update 뒤에도 다시 계산·커밋",
    "evidence": ".github/workflows/ai-board.yml 의 workflow_run(dashboard-update completed)은 결과를 가리지 않음. 11/28 밤 늦게 온 dashboard-update 예약 6번(01:58·02:39·03:26·05:03·06:29·07:06 KST)이 깨우기 중복 확인으로 모두 cancelled 였는데 뒤이어 'AI 경고판 계산 … (workflow_run)' 커밋이 01:59·03:27·05:04·06:30·07:21 에 생김. 대부분 ai_board/state.json·status.json·out/ai_feed*.csv 의 받은 시각만 바뀜(예: 05:04 커밋 4파일). 06:30 커밋은 SOX 새 종가를 실었지만 06:41 예약(깨우기, 06:42 커밋)이 같은 일을 할 수 있었음. 7일 ai-board 73번 중 workflow_run 49번, 26시간 'AI 경고판 계산' 커밋 25개 — 커밋마다 Pages 빌드가 한 번씩 돎. fo-dashboard.yml 75줄은 이미 workflow_run 이 success 일 때만 계산함. (11/29 다시 확인: 주말이라 dashboard-update 가 없어 26시간 'AI 경고판 계산' 커밋 11개(어제 25개) — 평일에 다시 늘어남.) (11/29 주간 다시 확인: main 커밋이 11/24~27 평일 하루 76~96개(그 전 평일 6~35개). 한 시간에 10개 넘은 시간대 7곳, 60분 최대 21개(11/26 12:26). 커밋마다 Pages 빌드가 돌아 28일 746번(취소 92·실패 5·시작 실패 2) — GitHub Pages 의 소프트 한도는 시간당 10번(docs.github.com 'GitHub Pages limits'). 7일 커밋 466개(12:25 기준) 중 'AI 경고판 계산'이 82개로 가장 많음.)",
    "do": "main 의 .github/workflows/ai-board.yml 만 고친다: build 작업에 if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }} 를 넣는다(fo-dashboard.yml 75줄과 같은 꼴). 예약(cron)·push·workflow_dispatch·계산 코드(ai_board.py·ai_feed.py)·알림 조건은 그대로. 손으로 돌려 확인하지 않는다.",
    "check": "다음 평일(11/30)에 cancelled 로 끝난 dashboard-update 뒤에는 ai-board 실행이 skipped 로 끝나거나 생기지 않음(actions 목록). 성공한 dashboard-update 뒤에는 그대로 돎(예: 11/30 08:23 1차 성공 뒤 'AI 경고판 계산 … (workflow_run)' 커밋). docs/ai/data 최신성 30시간 안 유지.",
    "effect": "취소된 실행 수만큼(오늘 밤 5번) ai-board 실행·커밋·Pages 빌드가 줄어 저장소 기록이 깨끗해지고 7일 실행 1,000개 한도 압박도 줆. 화면·카톡 횟수 변화 없음(새 값이 있을 때 알림이 다음 예약 실행으로 최대 십여 분 늦을 수 있음).",
-   "result": "",
-   "updated": ""
+   "result": "ai-board.yml 의 build 작업에 if 한 줄(dashboard-update 가 success 로 끝났을 때만 뒤따라 돎 — fo-dashboard.yml 과 같은 식) · 커밋 b5c007b. 확인: 워크플로 문법 읽힘·GitHub 에서 active, 예약·push·손 실행·계산 코드·알림 조건 그대로, 감시(run:ai-board)는 skipped 를 실패로 세지 않음. 현장 확인(취소된 dashboard-update 뒤 skipped · 성공 뒤 그대로 돎)은 11/30(월) 평일 실행부터 볼 수 있어 아직 못 함 — do 대로 손으로 돌리지 않음(다음 업그레이드 점검에서 볼 것).",
+   "updated": "2026-11-29 20:53"
   },
   {
    "id": "U-1128-3",
    "created": "2026-11-28 08:51",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "업그레이드 에이전트(매일) · 수리 에이전트",
    "system": "원자료 수집(KRX·금투협·공매도)",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "감시에 선물·옵션 원자료(deriv/data) 멈춤 감시 추가",
    "evidence": "선물·옵션 원자료(deriv-research 가지의 deriv/data)는 fo-dashboard(평일 19:17 예약, 깨우기 대상, 62줄 deriv/collect.py full … chainx chainwt chainwm)가 매일 이어받음 — 마지막 11/27 20:51 커밋 8ea2cd3, 옵션 체인 3개 마지막 날짜 2026-11-26(직전 거래일). watchdog.py 의 FRESH 목록(57~70줄)에는 이 자료가 없어 감시가 멈춤을 못 봄. 지금 이 자료를 따로 보는 것은 Claude '선물·옵션 수집 관리'(22:53)뿐인데 11/27 22:53 실행이 사용량 한도로 실패. 업그레이드 점검의 최신성(48시간)은 수리 요청·카톡을 열지 못함. (11/29 다시 확인: deriv/data 마지막 11/27 20:51(34.4시간). Claude '선물·옵션 수집 관리' 11/28 22:53 도 사용량 한도로 실패 — 지금 이 자료의 멈춤을 보는 곳이 없음.) (11/29 주간 다시 확인: 처음 적은 80시간은 평일 휴장이 낀 주에 거짓 경보가 남 — pkg/holidays_kr.json 의 12/25(금)은 목요일 저녁→월요일 저녁 96시간, 12/31·1/1(목·금)은 120시간. 그래서 do 의 max_h 를 128 로 고침. 이미 들어가 있는 stale:stocks(80시간)도 12/28·1/4 새벽에 같은 거짓 경보가 날 수 있어 12/25 전에 따로 올림.)",
    "do": "main 의 watchdog.py FRESH 에 한 줄만 더한다: dict(key='stale:deriv-data', br='deriv-research', path='deriv/data', label='선물·옵션 원자료', rule='age', max_h=128, repair=False, hint='fo-dashboard 의 KRX 이어받기 실행 확인 — 수리 에이전트는 deriv/collect.py·deriv/trigger.txt 를 건드리지 않음'). max_h 128 은 연말 휴장(12/31·1/1 — 수요일 저녁→다음 월요일 저녁, 약 120시간)에도 거짓 경보가 나지 않게 하기 위함(11/29 주간 점검에서 80 → 128 로 고침). repair=False 이므로 수리 요청은 열지 않고 감시 알림만(주석 처리된 stale:lab-a 줄과 같은 꼴). 다른 감시 항목·규칙·예약은 바꾸지 않는다. watchdog 를 손으로 한 번 돌려 확인하는 것은 됨.",
    "check": "watchdog 손 실행 1번 → 성공, report/watchdog.md 에 새 문제 없음(지금 deriv/data 는 11/27 20:51 로 128시간 안), 실행 로그에서 stale:deriv-data 를 읽은 흔적. 짧은 python 으로 age 계산 경계(127시간 정상·129시간 멈춤) 시험.",
    "effect": "선물·옵션 원자료가 닷새 넘게 멈추면 감시가 카톡으로 알림 → Claude 수집 관리 작업 없이도 멈춤을 알 수 있음(U-1128-5 의 전제).",
-   "result": "",
-   "updated": ""
+   "result": "watchdog.py FRESH 에 stale:deriv-data 한 줄(deriv-research 의 deriv/data · 128시간 · 알림만) · 커밋 1509269. 확인: 경계 시험 127시간 정상·129시간 멈춤, 감시 손 실행 46259245784 성공 — 항목 28 → 29개 · 열린 문제 0 · 알림 0 · 확인 불가 0(deriv/data 마지막 11/27 20:51, 48시간). 감시는 항목별 줄을 찍지 않아 '읽은 흔적'은 항목 수와 확인 불가 0 으로 봄.",
+   "updated": "2026-11-29 20:53"
   },
   {
    "id": "U-1128-4",
@@ -245,18 +245,18 @@
   {
    "id": "U-1129-2",
    "created": "2026-11-29 08:44",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "업그레이드 에이전트(매일) · 수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "점검 숫자 최신성이 주말을 빼지 않아 평일 자료 3개를 '멈춤'으로 셈",
    "evidence": "audit_7d.json(11/29 07:18, 일요일): 코스피 '웹판 자료'(docs/meta.json, 마지막 11/27 22:26, 32.9시간)·'카톡 발송 기록'(state/kakao_sent.json, 11/27 20:46, 34.5시간)·방어종목 '명단 웹판 자료'(docs/stocks/stocks.json, 11/27 20:53, 34.4시간)가 max_h 30 을 넘어 stale=true. 셋 다 평일에만 갱신되는 자료라 금요일 저녁 뒤 주말에는 정상. ops/audit.py freshness()(179~196줄)는 지난 시간을 달력 시간으로만 세고 주말·휴장일을 빼지 않음(watchdog.py 는 trading_day()·weekday_pm 규칙으로 주말을 뺌 — 감시는 이 경보를 내지 않았음). 그래서 summary.stale_data 4 중 3이 거짓 경보이고, 일·월요일 아침(월 07:18 이면 약 58시간)마다 운영 점검 웹판과 주간 점검 숫자에 나타남. 남은 1건(연구소 웹판 112.7시간)은 사용자 지시로 연구를 멈춘 탓.",
    "do": "ops/audit.py 와 ops/systems.json 만 고칩니다. ① ops/systems.json 에서 kospi 의 '웹판 자료'·'카톡 발송 기록', stocks 의 '명단 웹판 자료' 세 줄에 \"trading_only\": true 를 더함(max_h 숫자는 그대로). ② ops/audit.py freshness() 에서 fr 에 trading_only 가 있으면 last 부터 NOW 까지 시간 가운데 거래일이 아닌 날(토·일·pkg/holidays_kr.json 의 휴장일 — watchdog.py 의 trading_day() 와 같은 방식, 그 함수를 audit.py 안에 복사)의 시간을 빼서 age_h 를 계산하고, 원래 달력 시간은 age_cal_h 로 함께 적음. stale 판정은 그 age_h 로. ③ trading_only 가 없는 항목은 지금과 똑같이 계산. 하지 말 것: max_h 숫자 바꾸기, 다른 항목 바꾸기, watchdog.py·워크플로·cron 손대기. U-1128-1(1000개 한도)도 같은 파일을 고치므로 커밋을 따로 나눠 하나씩 되돌릴 수 있게 함.",
    "check": "① python3 -I -c 로 고친 시간 빼기 계산에 (2026-11-27 22:26 → 2026-11-29 07:18) 을 넣으면 약 1.6시간, (→ 2026-11-30 07:18) 이면 약 8.9시간, 평일 안(목 22:00 → 금 07:00)은 9.0시간 그대로인지 봄. ② ops/trigger.txt 첫 줄 7 로 ops-audit 를 한 번 불러 docs/ops/data/audit_7d.json 의 freshness 에서 세 항목에 age_cal_h 가 생기고, 주말·휴일에 부른 경우 stale=false 인지, 다른 항목의 age_h·stale 은 전과 같은지 확인.",
    "effect": "주말·휴일의 거짓 '자료 멈춤'이 없어짐 — 일요일 아침 stale_data 4 → 1(연구소 웹판, 멈춤 때문). 운영 점검 웹판과 주간 점검이 진짜 멈춤만 보여 줌.",
-   "result": "",
-   "updated": ""
+   "result": "ops/systems.json 세 줄에 trading_only, ops/audit.py freshness() 가 그 줄만 토·일·휴장일 시간을 빼고 달력 시간을 age_cal_h 로 함께 적음 · 커밋 bbfcf34. 확인: 계산 시험 1.6 · 8.9 · 9.0시간 통과(12/25·연말 휴장도), ops-audit 7일 손 실행(workflow_dispatch) 46259248233 성공 — 세 항목 age_h 1.6·3.2·3.1(age_cal_h 46.4·48.1·48.0) stale false, 나머지 11줄은 계산 그대로. stale_data 4 → 3(세 줄이 빠지고, 48시간을 넘긴 금투협 공개 시각 기록·분봉 기록 가지 2줄이 새로 들어옴 — 요청 밖).",
+   "updated": "2026-11-29 20:53"
   },
   {
    "id": "U-1129-3",
