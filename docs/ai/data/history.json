@@ -6134,5 +6134,29 @@
   "text": "−37.2%(11.27, 9,186.71)",
   "unit": "%",
   "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
+ },
+ {
+  "date": "2026-11-23",
+  "key": "nand_spot",
+  "value": -18.3,
+  "text": "−18.3%(10.26→11.23, 512Gb TLC 16.883→13.786달러)",
+  "unit": "%",
+  "src": "https://www.trendforce.com/news/2026/11/25/insights-memory-spot-price-update-ddr4-ddr3-bear-the-brunt-of-weak-consumer-demand-mainstream-ddr4-down-1-61"
+ },
+ {
+  "date": "2026-11-30",
+  "key": "metr_stall",
+  "value": 0.3,
+  "text": "0.3개월(마지막 기록 2026-11-20)",
+  "unit": "개월",
+  "src": "https://metr.org/blog/2026-11-20-q4-2026-capability-update"
+ },
+ {
+  "date": "2026-11-30",
+  "key": "moratoria",
+  "value": 3,
+  "text": "3곳(뉴욕, 텍사스 — 환경 허가 재개·전력 접속 승인 중단은 해제 미확인, 오리건 일부)",
+  "unit": "곳",
+  "src": "https://www.texastribune.org/2026/11/17/tceq-environmental-data-center-permits-resume/"
  }
 ]
