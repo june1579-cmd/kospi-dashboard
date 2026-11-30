@@ -1,5 +1,5 @@
 {
- "run": "2026-11-30 09:24",
+ "run": "2026-11-30 10:24",
  "tag": "0831",
  "allow_today": false,
  "krx_today_ok": null,
@@ -21,15 +21,19 @@
  "fail": [
   [
    "07_금투협_증시자금추이",
-   "ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='freesis.kofia.or.kr', port=443): Max retries exceeded with url: /meta/getMetaDataList.do (Caused by ConnectTimeoutError(<HTTPSConnection(host='freesis.kofia.or.kr', port=443) at 0x7d2bdd774c20>, 'Connection to freesis.kofia.or.kr timed out. (connect timeout=30)'))\"))"
+   "ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='freesis.kofia.or.kr', port=443): Max retries exceeded with url: /meta/getMetaDataList.do (Caused by ConnectTimeoutError(<HTTPSConnection(host='freesis.kofia.or.kr', port=443) at 0x7005e0a1c230>, 'Connection to freesis.kofia.or.kr timed out. (connect timeout=30)'))\"))"
   ],
   [
    "08_금투협_신용공여잔고추이",
-   "ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='freesis.kofia.or.kr', port=443): Max retries exceeded with url: /meta/getMetaDataList.do (Caused by ConnectTimeoutError(<HTTPSConnection(host='freesis.kofia.or.kr', port=443) at 0x7d2bdd7743e0>, 'Connection to freesis.kofia.or.kr timed out. (connect timeout=30)'))\"))"
+   "ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='freesis.kofia.or.kr', port=443): Max retries exceeded with url: /meta/getMetaDataList.do (Caused by ConnectTimeoutError(<HTTPSConnection(host='freesis.kofia.or.kr', port=443) at 0x7005e0a1d160>, 'Connection to freesis.kofia.or.kr timed out. (connect timeout=30)'))\"))"
   ]
  ],
  "warn": [],
  "info": [
+  [
+   "15_지수_대조 kospi_daum",
+   "ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='finance.daum.net', port=443): Max retries exceeded with url: /ap"
+  ],
   [
    "13_VIX FRED",
    "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='fred.stlouisfed.org', po"
