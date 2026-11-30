@@ -35,6 +35,7 @@ try: hol = set(json.load(open('pkg/holidays_kr.json', encoding='utf-8')).get('ho
 except Exception: pass
 if TODAY > LAST_DAY: done('측정 기간(12/01~12/04)이 끝남 — 아무것도 하지 않음')
 if TODAY.weekday() >= 5 or TODAY.isoformat() in hol: done('휴장일 — 끝')
+if not ('16:05' <= T <= '19:10'): done(f'{T} — 측정 시간대(16:05~19:10) 밖(늦게 온 예약) — 로그인하지 않고 끝')
 day = st.setdefault(TODAY.isoformat(), {'checks': []})
 if os.environ.get('KRX_SKIP') == '1': done('KRX 줄이 비지 않아 이번 칸은 건너뜀')
 
