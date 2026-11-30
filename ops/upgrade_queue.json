@@ -309,34 +309,34 @@
   {
    "id": "U-1129-6",
    "created": "2026-11-29 12:50",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "업그레이드 에이전트(주간) · 사용자 승인 — 대화(12/01)",
    "system": "코스피 대시보드",
    "kind": "불필요",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "done",
    "title": "안 쓰는 그래프 PNG 커밋 멈추기·옛 웹판 파일 지우기",
    "evidence": "① report/chart.png·signals.png·chart_250.png·signals_250.png(합 약 468KB): make_chart.py 가 15:43·20:23 대시보드 실행마다 다시 그려 커밋(chart 2개 47번·signals 2개 45번, 최근 거래일마다 2번). 카톡은 11/11 개편 뒤 글만 보내고(kakao_send.py 머리말 '그래프·버튼은 보내지 않는다'), 웹판 페이지(docs 의 html·js)·build_web.py·다른 코드 어디에서도 이 PNG 를 읽지 않음(이름으로 찾아 0건). 같은 스크립트가 만드는 report/alerts.json 만 build_web.py 26줄이 씀. 압축이 안 되는 그림이라 거래일마다 약 0.9MB 씩 저장소 기록이 늚. ② docs/data.json(156KB)·docs/img/ 의 PNG 4개(471KB): 마지막 고침 11/02 16:13, 읽는 페이지·코드 없음(docs/index.html 은 meta.json·data/*.csv·page.html 만 읽음) — 11/02 옛 값이 공개 웹 주소에 그대로 남아 있음.",
    "do": "승인되면 main 에서: ① .github/workflows/update.yml 100줄의 .gitignore 를 만드는 printf 에 `report/*.png\\n` 을 더함(이 줄이 실행마다 .gitignore 를 새로 쓰므로 여기서 고쳐야 함). ② git rm --cached report/chart.png report/signals.png report/chart_250.png report/signals_250.png — 추적만 끊음(make_chart.py 는 그대로 그려 alerts.json 을 만들고, 그림은 실행기 안에서 버려짐). ③ git rm docs/data.json docs/img/chart_250.png docs/img/chart_60.png docs/img/signals_250.png docs/img/signals_60.png. ④ result 에 지운 목록과 되돌릴 커밋 번호를 적음. 하지 말 것: make_chart.py·run_pipeline.py·build_web.py 고치기, report/alerts.json 건드리기, 아이콘(docs/icon-*.png·apple-touch-icon.png) 지우기, 손으로 dashboard-update 돌리기(KRX 로그인).",
    "check": "지우기 전에 한 번 더: grep -rn 'chart_\\|signals_\\|data\\.json\\|img/' docs/*.html docs/*.js docs/*/index.html 에 이 파일들을 읽는 줄이 없음(있으면 멈추고 failed 로). 다음 정시 dashboard-update(15:43) 성공, 그 '자동 갱신' 커밋에 report/*.png 없음(git show --stat), report/alerts.json 은 갱신됨, docs/meta.json 에 missing 없음. 웹판 첫 화면이 열리고 결론 카드·그래프가 전과 같음.",
    "effect": "쓰지 않는 그림 4개가 하루 2번(약 0.9MB) 저장소에 쌓이지 않음. 공개 웹에 남아 있던 11/02 옛 자료(약 627KB) 정리. 화면·카톡 변화 없음.",
-   "result": "",
-   "updated": ""
+   "result": "사용자 승인(12/01 \"제거\") — .gitignore(update.yml 100줄) report/*.png 추가, PNG 4개 추적 끊음, docs/data.json·docs/img 4개 삭제. 커밋 4a3e4da4(되돌리기: git revert 4a3e4da4).",
+   "updated": "2026-12-01 08:35"
   },
   {
    "id": "U-1129-7",
    "created": "2026-11-29 12:50",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "업그레이드 에이전트(주간) · 사용자 승인 — 대화(12/01)",
    "system": "코스피 대시보드",
    "kind": "개선",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "done",
    "title": "저장소 530MB(권장 1GB의 53%) — 애프터마켓 자료를 달별 조각으로",
    "evidence": "ops-audit 의 저장소 크기: 11/27 13:14 487.9MB → 11/28 07:18 503.3MB → 11/29 12:40 529.7MB(47시간에 +41.8MB). GitHub 는 Pages 원본 저장소를 1GB 안으로 권장(docs.github.com 'GitHub Pages limits'). 가장 큰 원인: data/after_market/nxt_stock_eod.csv.gz(8.4MB, 27만 8천 줄)·krx_close.csv.gz(4.9MB, 32만 2천 줄)는 2025-03-04 부터의 기록 한 덩어리인데, after_market.py 가 하루치를 붙일 때마다 통째로 다시 써서(to_csv(compression='gzip')) 거래일마다 13.3MB 의 새 덩어리가 기록에 쌓임 — 지금까지 20번 커밋(최근 7일 5번). 압축 파일이라 git 이 바뀐 부분만 저장하지 못함. 그다음은 data/통합_원자료.xlsx(1.4MB × 165번 커밋, 최근 7일 24번). 이 두 가지와 그래프 PNG 만으로 거래일에 약 21MB — 이 속도면 12월 말 무렵 1GB(추정). 이 두 파일을 읽는 코드는 after_market.py 하나뿐. (11/30 다시 확인: 저장소 529.7MB(11/29 12:40) → 540.4MB(11/30 07:18). 주말이라 애프터마켓·엑셀 커밋은 없었고, 늘어난 몫의 대부분은 short-history 가지의 공매도 10년치 채우기(실행마다 212파일·약 5.5MB, 가지 합계 91.6MB, 2018-09-14 까지 옴 — 남은 양은 확인 불가, 다 채우면 멈추는 한 번짜리 증가). 12월 말 1GB 추정은 이 몫을 빼고 볼 것.)",
    "do": "승인되면 main 의 after_market.py 만 고칩니다. ① 두 누적 파일을 달별 조각으로 나눠 씀: data/after_market/nxt_stock_eod/2026-11.csv.gz 꼴, krx_close 도 같은 꼴(열·정렬·인코딩은 지금과 같게). ② 읽을 때는 조각을 모두 읽어 이어 붙임(조각 폴더가 없으면 지금의 한 덩어리 파일을 읽음 — 첫 실행에서 옮겨 감). ③ 쓸 때는 이번 실행에서 줄이 바뀐 달의 조각만 다시 씀. ④ 첫 실행에서 한 덩어리를 조각으로 옮긴 뒤 조각을 다시 읽어 줄 수와 (date, code) 묶음이 원본과 같은지 확인하고 나서 한 덩어리 파일을 지움(다르면 지우지 않고 실패로 끝냄). ⑤ result 에 지운 파일과 되돌릴 커밋을 적음. 하지 말 것: 수집 방식·NXT 요청 수·계산(am_*.csv) 바꾸기, 이미 쌓인 git 기록 다시 쓰기(force push), 통합_원자료.xlsx 손대기(따로 판단), 손으로 dashboard-update 돌리기.",
    "check": "네트워크 없이: 지금 두 파일을 조각으로 나눴다 다시 합친 표가 원본과 줄 수·값이 같음. 가짜 하루치를 붙였을 때 그 달 조각만 바뀜. 다음 정시 20:23 실행 성공, out/am_daily.csv·am_now.csv·am_stocks.csv 가 평소처럼 갱신(줄 수 줄지 않음), 그 커밋에서 data/after_market 아래 바뀐 파일 크기 합이 2MB 아래(git show --stat).",
    "effect": "거래일마다 기록에 쌓이는 양이 13.3MB → 약 0.7MB(한 달 조각, 추정)로 줄어 저장소가 느는 속도가 절반 아래로. 1GB 도달이 12월 말에서 2월 무렵으로 밀림(추정). 화면·카톡 변화 없음.",
-   "result": "",
-   "updated": ""
+   "result": "사용자 승인(12/01 \"진행\") — after_market.py 달별 조각(data/after_market/<이름>/YYYY-MM.csv.gz), 바뀐 달만 씀, 첫 실행에서 옮긴 뒤 줄 수·(date,code) 확인 후 옛 파일 삭제. 사본 시험 통과. 커밋 d2610164.",
+   "updated": "2026-12-01 08:35"
   },
   {
    "id": "U-1129-8",
@@ -357,34 +357,34 @@
   {
    "id": "U-1130-1",
    "created": "2026-11-30 08:58",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "업그레이드 에이전트(매일) · 사용자 승인 — 대화(12/01)",
    "system": "코스피 대시보드",
    "kind": "고장",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "done",
    "title": "아침 확정 1차가 두 번 돎 — 바깥 정시 호출(08:23:05) + 깨우기",
    "evidence": "11/30 08:23:05 dashboard-update 실행 46323027665(workflow_dispatch, slot 없음 — 이름에 '· 깨우기' 없음)가 0831 1차로 돌아 08:27 커밋 832e4bf(카톡 1번 보냄). 08:23:54 깨우기 실행 46323103050(slot '23 23 * * 0-4')은 줄을 섰다가 08:27:41 에 시작해 같은 0831 1차를 또 돎 — '깨우기 중복 확인' 단계는 schedule 실행에서만 돌아 skipped, KRX 줄을 다시 잡고 08:31:06 KRX 로그인, 08:31 커밋 e59e7d3. 두 번째 실행은 state/last_morning.txt 때문에 '새 자료 없음'으로 보고 report/alerts.json(중요 변동 4줄)을 지운 채 다시 만들지 않았고, data/update_summary.json 의 바뀐 값 기록 24건 → 0건, report/latest.json 의 resolved(VIX·VKOSPI 해결 2건) 비움, report/history/2026-11-27_0831.md 덮어씀. 뒤따라 AI 경고판 계산(4855c48·c06ed2e)·선물옵션 대시보드(0d7f667·c7c5fe3)도 두 번씩. 카톡은 state/kakao_sent.json 덕분에 한 번만 감. 이 바깥 호출은 저장소 안에 없음(cfclock 은 reach·intraday-flow 만 부르고, ops/wake 는 slot 을 넣음). 11/27 에도 08:23:05·15:43:05·20:23:05 에 같은 호출이 있었음(U-1126-2 근거) — 오늘 15:43·20:23 칸도 두 번 돌 가능성이 큼.",
    "do": "KRX 로그인 횟수와 관계된 일이라 사용자 결정이 필요합니다. 둘 중 하나: ① (권장) 사용자가 평일 08:23:05·15:43:05·20:23:05 에 dashboard-update 를 tag 만 넣어 부르는 바깥 장치를 찾아 끕니다(깨우기 장치를 만들기 전에 둔 것으로 보임 — 이 저장소 밖의 Cloudflare 작업·외부 예약 서비스·PC 작업 스케줄러 등, 위치는 확인 불가). 깨우기 장치가 같은 칸을 이미 부릅니다. ② 바깥 장치를 남겨 두려면, 승인 뒤 수리 에이전트가 main 에서 두 파일만 고칩니다: .github/workflows/update.yml 의 '깨우기 중복 확인' 단계 조건을 `github.event_name == 'schedule' || github.event.inputs.slot != ''` 로 넓히고 guard.py 를 부를 때 인수 `--dedupe 15` 를 붙임. ops/wake/guard.py 는 그 인수가 있을 때만 '같은 워크플로의 다른 실행이 이 실행보다 먼저 15분 안에 만들어졌고 성공했거나 진행·대기 중이면 이 실행을 취소'를 더함(인수가 없는 다른 12개 워크플로는 지금과 똑같이). 하지 말 것: cron·KRX 줄(krx_lock)·카톡 판정·run_pipeline.py 의 --attempt 규칙 바꾸기, 앞 실행이 실패·취소된 경우까지 막기(2·3차 재시도 역할은 그대로), 손으로 dashboard-update 돌리기.",
    "check": "다음 평일 08:23 칸(②면 그날 15:43 칸도)에서 그 칸의 '자동 갱신 … 0831 1차' 커밋이 하나뿐(②면 두 번째 실행은 '깨우기 중복 확인'에서 cancelled), 0831 실행 뒤 report/alerts.json 이 남아 있고 data/update_summary.json 의 바뀐 값 기록이 0 으로 덮이지 않음, 감시(run:update) 실패 없음.",
    "effect": "칸마다 KRX 로그인 1번 줄어듦(평일 하루 최대 3번·주 15번), main 커밋·Pages 빌드가 칸마다 3개(갱신·AI 경고판·선물옵션) 줄어듦, 보고 기록(중요 변동·바뀐 값 요약·해결 목록)이 지워지지 않음.",
-   "result": "",
-   "updated": ""
+   "result": "사용자 승인(12/01 \"한번만 실행\") — ②안: ops/wake/guard.py 에 --dedupe 15(깨우기 실행이 같은 칸 15분 안에 이미 돈 실행을 보면 스스로 취소), update.yml 확인 단계를 slot 실행까지 넓힘. 커밋 77f634a9. 바깥 정시 호출 장치는 못 찾음(11/04부터, 실행자 사용자 계정 — Cloudflare Worker billowing-cherry-36f5 등 후보).",
+   "updated": "2026-12-01 08:35"
   },
   {
    "id": "U-1130-2",
    "created": "2026-11-30 08:58",
-   "by": "업그레이드 에이전트(매일) · 수리 에이전트",
+   "by": "업그레이드 에이전트(매일) · 수리 에이전트 · 사용자 승인 — 대화(12/01)",
    "system": "코스피 대시보드",
    "kind": "고장",
    "risk": "낮음",
-   "status": "failed",
+   "status": "done",
    "title": "금투협 FreeSIS 수집 11/27 부터 매번 실패 — 카톡 자료 줄 '주의 2건' 고정",
    "evidence": "dashboard_collect.py 의 freesis_items()(223~240줄)가 07_금투협_증시자금추이·08_금투협_신용공여잔고추이를 FreeSIS 에서 받는데, 수집 폴더 data/collect/dashboard_20261127_0831·_1540·_1840 은 JSONDecodeError('Expecting value: line 1 column 1' — 빈 응답), dashboard_20261130_0831 은 ConnectTimeout(freesis.kofia.or.kr:443 /meta/getMetaDataList.do)로 실패(11/26 1540·1840 폴더는 '실패: []'). 값은 다른 출처로 채워져 금투협 신용융자·예탁금(기준일 11/26)은 '정상'이지만, health_check.py 230줄이 '수집 실패(예비 출처로 채움)'를 '주의'로 올려 11/27 아침부터 모든 대시보드 카톡의 자료 줄과 웹판 자료 점검이 '주의 2건(금투협_증시자금 수집, 금투협_신용공여 수집)'으로 나감 — 진짜 주의가 생겨도 묻힐 수 있음. 4개 구분 연속(11/30 은 두 번 돈 0831 실행 모두).",
    "do": "main 의 dashboard_collect.py 의 freesis_items() 만 봅니다. ① 원인 확인: 최근 실패 로그(dashboard-update 46323027665 의 수집 단계)와, 작업 환경에서 FreeSIS 워밍업 주소·/meta/getMetaDataList.do 에 닿는지(curl -sS -m 20 -o /dev/null -w '%{http_code}'), 응답이 HTML 로 바뀌었는지. ② 요청 쪽(주소·머리글·워밍업 순서·시간 제한)만 고쳐서 되면 그 함수만 고칩니다. ③ GitHub 러너에서 연결 자체가 막힌 것(해외 IP 차단·사이트 장애)으로 보이거나 원인을 못 찾으면 고치지 말고 failed + '사용자 결정 필요(이 백업 수집을 뺄지, 예비 출처로 채운 날은 자료 줄에서 주의로 세지 않을지)'로 적습니다. 하지 말 것: health_check.py 판정·카톡 자료 줄 글 바꾸기, 새 출처 추가, KRX 관련 코드, dashboard-update 손 실행(KRX 로그인이 들어감 — 다음 정시 실행으로 확인).",
    "check": "②로 고쳤으면 다음 정시 dashboard-update(15:43 또는 20:23) 뒤 data/collect/dashboard_<날짜>_<tag>/README.txt 의 '실패:' 에 07·08 금투협이 없고 report/health.json 의 line 에 '금투협_증시자금 수집'·'금투협_신용공여 수집'이 없음. ③이면 이 항목 failed 와 이유.",
    "effect": "카톡·웹판 자료 줄이 평소 '정상'으로 돌아와 진짜 주의가 눈에 띔. 금투협 자료를 받을 길이 다시 둘이 됨(한쪽이 막혀도 이어짐).",
-   "result": "고치지 않음(do ③ — 코드 수정·커밋 없음). GitHub 러너에서 freesis.kofia.or.kr 연결 자체가 안 됩니다: 마지막 성공 11/27 08:39(45910617555) → 11/27 13:53 부터 빈 응답·연결 끊김 → 11/30 은 워밍업부터 연결 시간 초과(46323027665·46368330887·46408820883·46408950952). 수리 작업 환경에서도 연결 시간 초과(KRX·네이버는 정상), 한국 위치로 지정한 읽기는 200(주소·화면 그대로) → 해외·클라우드 IP 차단으로 보여 요청 쪽(주소·머리글·워밍업 순서·시간 제한) 수정으로는 못 고칩니다. 사용자 결정 필요(이 백업 수집을 뺄지, 예비 출처로 채운 날은 자료 줄에서 주의로 세지 않을지). 금투협 값은 예비 출처로 정상(기준일 11/27).",
-   "updated": "2026-11-30 20:55"
+   "result": "사용자 지시(12/01 \"PC 수집기에서 금투협 읽기\") — PC 분봉 수집기에 금투협 읽기 스레드(07~21시 30분마다, 바뀔 때만 kofia-pc 워크플로로 보냄), data/kofia_pc/ 에 같은 형식으로 저장, dashboard_collect.py 가 FreeSIS 직접 실패 시 PC 사본 사용. 커밋 bd6800bf. 첫 전송 12/01 08:33 성공(마지막 기준일 11/27, 공개 저장소 값과 같음).",
+   "updated": "2026-12-01 08:35"
   }
  ]
 }
