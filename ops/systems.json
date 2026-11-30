@@ -138,7 +138,9 @@
     "short-backfill",
     "kofia-watch",
     "validation-collect",
-    "screen-collect"
+    "screen-collect",
+    "kofia-pc",
+    "krx-pub-watch"
    ],
    "claude_tasks": [
     "선물·옵션 수집 관리"
@@ -148,6 +150,13 @@
      "br": "deriv-research",
      "path": "deriv/data",
      "label": "선물·옵션 원자료",
+     "max_h": 48,
+     "trading_only": true
+    },
+    {
+     "br": "main",
+     "path": "data/kofia_pc",
+     "label": "금투협 PC 사본(12/01부터, PC 수집기가 바뀔 때만 보냄)",
      "max_h": 48,
      "trading_only": true
     }
