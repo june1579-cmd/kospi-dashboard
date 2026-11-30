@@ -1,0 +1,95 @@
+# KRX 옵션 행사가별 당일분 공개 시각 재기(2026-12-01 사용자 지시 "123 진행"). 12/01~12/04 평일 16:10~18:50(KST) 7칸.
+# 오늘 날짜 옵션 전종목(MDCSTAT12501)을 한 번씩 읽어 krx-pub-watch 가지에 적는다(처음 보인 시각·마지막으로 바뀐 시각). 하루 KRX 로그인 7번 × 4일.
+# KRX 로그인은 기존 줄(krx-lock)을 지나서만 하고, 줄이 10분 안에 안 비면 그 칸은 건너뛴다(대시보드·선물옵션 수집이 먼저).
+# 결과를 보고 선물옵션 대시보드 KRX 수집(fo-dashboard 19:17)을 앞당길지 정한다. 측정이 끝나면 이 파일은 지워도 된다.
+name: krx-pub-watch
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '10 7 * * 1-5'    # 16:10 KST (대시보드 15:43 수집 시간대 15:35~16:05 뒤)
+    - cron: '30 7 * * 1-5'    # 16:30
+    - cron: '5 8 * * 1-5'     # 17:05 (16:38~16:55 피함)
+    - cron: '25 8 * * 1-5'    # 17:25
+    - cron: '5 9 * * 1-5'     # 18:05 (17:38~17:55 피함)
+    - cron: '25 9 * * 1-5'    # 18:25
+    - cron: '50 9 * * 1-5'    # 18:50 (선물옵션 KRX 수집 19:17 전)
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: krx-pub-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      send: ${{ steps.w.outputs.send }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q pykrx==1.2.9 requests pandas
+      - name: 기록 가지 준비
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin krx-pub-watch >/dev/null 2>&1; then
+            git fetch -q --depth 1 origin krx-pub-watch && git worktree add -q kp FETCH_HEAD -B krx-pub-watch
+          else
+            git worktree add -q --detach kp && cd kp && git checkout -q --orphan krx-pub-watch && git rm -rfq . && echo "KRX 옵션 행사가별 당일분 공개 시각 기록(krx_pub_watch.py). krx_pub_log.csv 를 본다." > README.md && git add README.md && git commit -q -m "기록 가지 시작"
+          fi
+      - name: KRX 줄 서기(같은 계정 동시 로그인 막기 — 10분 안에 안 비면 이 칸은 건너뜀)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KRX_LOCK_WAIT_MIN: '10'
+          KRX_LOCK_TTL_MIN: '15'
+          KRX_LOCK_ON_TIMEOUT: skip
+        run: |
+          git clone -q --depth 1 -b krx-lock "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" "$RUNNER_TEMP/krxlock" || { echo "KRX 줄: 받지 못함 — 이번 칸은 건너뜀"; echo "KRX_SKIP=1" >> "$GITHUB_ENV"; exit 0; }
+          python3 "$RUNNER_TEMP/krxlock/krx_lock.py" acquire || echo "KRX_SKIP=1" >> "$GITHUB_ENV"
+      - name: 확인
+        id: w
+        env:
+          KRX_ID: ${{ secrets.KRX_ID }}
+          KRX_PW: ${{ secrets.KRX_PW }}
+        run: python3 krx_pub_watch.py kp
+      - name: KRX 줄 비우기
+        if: always()
+        run: if [ -f "$RUNNER_TEMP/krxlock/krx_lock.py" ]; then python3 "$RUNNER_TEMP/krxlock/krx_lock.py" release || true; fi
+      - name: 저장
+        if: always()
+        run: |
+          cd kp; git add -A; git diff --cached --quiet && exit 0
+          git commit -q -m "KRX 옵션 당일분 확인 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do git pull -q --rebase origin krx-pub-watch && git push -q origin HEAD:krx-pub-watch && break || sleep 5; done
+  notify:      # 12/04 마지막 칸에 한 번만 카카오톡
+    needs: watch
+    if: ${{ needs.watch.outputs.send == '1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: dashboard-update     # 카카오 토큰 연장이 다른 알림과 겹치지 않게 같은 줄에 선다
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests cryptography
+      - name: 카카오톡(KRX 옵션 당일분 공개 시각)
+        env:
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+          KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+        run: |
+          git fetch -q --depth 1 origin krx-pub-watch && git show FETCH_HEAD:notify.txt > /tmp/krx_notify.txt
+          python kakao_send.py --file /tmp/krx_notify.txt || echo "카카오톡 발송 실패(위 로그 참고)"
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
