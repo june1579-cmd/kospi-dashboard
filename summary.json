@@ -1,12 +1,12 @@
 {
- "updated": "2026-11-30 21:05",
+ "updated": "2026-11-30 22:05",
  "started": "2026-11-24 15:50",
  "done": null,
  "sources": {
   "occ_flex": {
    "name": "OCC FLEX 미결제 보고서",
    "last": "2026-11-27",
-   "checked": "2026-11-30 21:05",
+   "checked": "2026-11-30 22:05",
    "err": null,
    "n": 1,
    "n_all": 3,
@@ -41,8 +41,8 @@
   "occ_series": {
    "name": "OCC 시리즈 검색(SPY)",
    "last": "d066675bb2aa",
-   "checked": "2026-11-30 20:55",
-   "err": "2026-11-30 21:05 RuntimeError('HTTP 503 · 1413바이트')",
+   "checked": "2026-11-30 22:05",
+   "err": null,
    "n": 1,
    "n_all": 3,
    "gap_excluded": 2,
@@ -75,23 +75,16 @@
   },
   "yahoo": {
    "name": "야후 SPY 월물 미결제 합",
-   "last": "2026-12-18:2548241",
-   "checked": "2026-11-30 21:05",
+   "last": "2026-12-18:3401010",
+   "checked": "2026-11-30 22:05",
    "err": null,
-   "n": 6,
-   "n_all": 11,
+   "n": 8,
+   "n_all": 13,
    "gap_excluded": 5,
    "gap_max_min": 60,
-   "median_kst": "20:55",
-   "range_kst": "02:34~21:14",
+   "median_kst": "21:05",
+   "range_kst": "02:34~21:24",
    "events": [
-    {
-     "value": "2026-12-18:3861258",
-     "first_seen": "2026-11-25 03:54",
-     "prev_check": "2026-11-24 15:50",
-     "gap_min": 724,
-     "used": false
-    },
     {
      "value": "2026-12-18:3861950",
      "first_seen": "2026-11-25 12:02",
@@ -161,13 +154,27 @@
      "prev_check": "2026-11-30 20:55",
      "gap_min": 10,
      "used": true
+    },
+    {
+     "value": "2026-12-18:3132215",
+     "first_seen": "2026-11-30 21:14",
+     "prev_check": "2026-11-30 21:05",
+     "gap_min": 9,
+     "used": true
+    },
+    {
+     "value": "2026-12-18:3401010",
+     "first_seen": "2026-11-30 21:24",
+     "prev_check": "2026-11-30 21:14",
+     "gap_min": 10,
+     "used": true
     }
    ]
   },
   "optioncharts": {
    "name": "OptionCharts 기준일",
    "last": "Nov 27, 2026",
-   "checked": "2026-11-30 21:05",
+   "checked": "2026-11-30 22:05",
    "err": null,
    "n": 1,
    "n_all": 3,
@@ -202,7 +209,7 @@
   "spotgamma": {
    "name": "SpotGamma 레벨 페이지",
    "last": "2026-11-27T14:45:03+00:00",
-   "checked": "2026-11-30 21:05",
+   "checked": "2026-11-30 22:05",
    "err": null,
    "n": 1,
    "n_all": 4,
@@ -244,7 +251,7 @@
   "cboe_pc": {
    "name": "Cboe 풋/콜 날짜별 파일",
    "last": "2026-11-27",
-   "checked": "2026-11-30 21:05",
+   "checked": "2026-11-30 22:05",
    "err": null,
    "n": 1,
    "n_all": 3,
@@ -279,7 +286,7 @@
   "cboe_vix": {
    "name": "Cboe VIX 이력 CSV",
    "last": "11/27/2026",
-   "checked": "2026-11-30 21:05",
+   "checked": "2026-11-30 22:05",
    "err": null,
    "n": 1,
    "n_all": 4,
