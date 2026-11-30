@@ -54,7 +54,33 @@ def last_tick(expr, at):
     return None
 
 
+def dedupe(minutes):
+    """2026-12-01(U-1130-1, 사용자 승인 '한번만 실행'): 깨우기 장치가 부른 실행(slot 있음)인데, 같은 워크플로의 다른 실행이
+    이 실행보다 먼저 N분 안에 만들어졌고 성공했거나 아직 진행·대기 중이면 이 실행을 취소한다(같은 칸을 두 번 돌지 않게).
+    '--dedupe N' 인수를 준 워크플로(update.yml)에서만 쓴다 — 바깥 정시 호출(08:23:05 등)과 깨우기(…:54)가 겹치던 문제."""
+    if os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch': return 0
+    ev = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8'))
+    if not ((ev.get('inputs') or {}).get('slot') or '').strip(): print('손·바깥 호출(slot 없음) — 중복 확인 안 함'); return 0
+    repo, run_id = os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID']
+    wf = os.environ.get('GITHUB_WORKFLOW_REF', '').split('@')[0].rsplit('/', 1)[-1]
+    run = gh('api', f'repos/{repo}/actions/runs/{run_id}')
+    created = dt.datetime.fromisoformat(run['created_at'].replace('Z', '+00:00'))
+    since = (created - dt.timedelta(minutes=minutes)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    rs = gh('api', f'repos/{repo}/actions/workflows/{wf}/runs?created=>={since}&per_page=30').get('workflow_runs', [])
+    prev = [r for r in rs if str(r['id']) != str(run_id)
+            and dt.datetime.fromisoformat(r['created_at'].replace('Z', '+00:00')) < created
+            and (r['status'] in ('in_progress', 'queued', 'waiting', 'pending', 'requested') or r.get('conclusion') == 'success')]
+    if not prev: print(f'앞선 {minutes}분 안에 같은 칸 실행 없음 → 그대로 진행'); return 0
+    print(f'같은 칸을 {minutes}분 안에 이미 돌림(실행 {prev[0]["id"]}, {prev[0]["created_at"]}, {prev[0]["status"]}/{prev[0].get("conclusion")}) → 이 깨우기 실행 취소')
+    gh('run', 'cancel', str(run_id), '-R', repo, parse=False)
+    time.sleep(120)
+    return 0
+
+
 def main():
+    if '--dedupe' in sys.argv:
+        r = dedupe(int(sys.argv[sys.argv.index('--dedupe') + 1]))
+        if os.environ.get('GITHUB_EVENT_NAME') != 'schedule': return r
     if os.environ.get('GITHUB_EVENT_NAME') != 'schedule': return 0
     repo, run_id = os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID']
     try:                                           # 켜짐 여부는 main 의 ops/wake/active.json(작업이 다른 가지를 받았어도 같은 기준)
