@@ -97,7 +97,7 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           # data/public 은 공개 저장소 clone(중첩 git)이라 저장소에 넣지 않는다 — 가짜 서브모듈(gitlink)로 들어가면 Pages 배포(checkout)가 실패한다
           git rm -r --cached --quiet data/public 2>/dev/null || true
-          printf 'data/public/\ndata/collect/*.zip\n__pycache__/\n*.pyc\n' > .gitignore; git add .gitignore
+          printf 'data/public/\ndata/collect/*.zip\n__pycache__/\n*.pyc\nreport/*.png\n' > .gitignore; git add .gitignore
           mkdir -p state out report docs; git add -A data out report state docs nowcast/data
           git commit -m "자동 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') ${{ steps.tag.outputs.tag }} ${{ steps.tag.outputs.attempt }}차" || echo "변경 없음"
           # 2026-11-25 수리: 한 번만 시도하면 받는 사이 다른 워크플로가 먼저 올렸을 때 결과를 통째로 잃는다(11/25 07:39 실행 45502788284) — 4번까지 다시 시도(ai-board 와 같은 방식)
