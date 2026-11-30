@@ -5,10 +5,41 @@
    글 한 통(코스피·자료 상태·신호·수급·신용, 필요하면 대시보드 확인 사유) + 오류가 있으면 오류 내용 한 통. 그래프·버튼은 보내지 않는다.
    사용: python kakao_send.py --file report/kakao.txt [--alerts report/alerts.json] [--link https://...]
 """
-import argparse, base64, hashlib, json, os, sys
+import argparse, base64, hashlib, json, os, sys, time
 import requests
 
 STATE = 'state/kakao_token.json'
+WAITS = (5, 15)   # 2026-11-30 업그레이드 U-1129-3: 연결이 아예 맺어지지 않았을 때만 5초·15초 쉬고 다시(처음 것까지 3번)
+
+def never_connected(e):
+    """연결이 아예 맺어지지 않은 실패인가(요청이 나가지 않았음이 분명한 것만). 보낸 뒤 끊긴 것('Connection aborted'·reset)·응답 기다리다 끊긴 것(ReadTimeout)은 아님."""
+    if isinstance(e, requests.exceptions.ConnectTimeout): return True
+    if not isinstance(e, requests.exceptions.ConnectionError): return False
+    try: from urllib3.exceptions import NewConnectionError as kinds   # NameResolutionError(urllib3 2.x)는 이것의 하위
+    except Exception: return False
+    try:
+        from urllib3.exceptions import NameResolutionError
+        kinds = (kinds, NameResolutionError)
+    except Exception: pass
+    todo, seen = [e], []
+    while todo and len(seen) < 12:   # 속 원인 따라가기: ConnectionError → MaxRetryError(.reason) → NewConnectionError
+        x = todo.pop()
+        if x is None or any(x is y for y in seen): continue
+        seen.append(x)
+        if isinstance(x, kinds): return True
+        todo += [v for v in getattr(x, 'args', ()) if isinstance(v, BaseException)] + [getattr(x, 'reason', None), x.__cause__]
+    return False
+
+def post(what, url, **kw):
+    """requests.post 한 번. 연결이 아예 맺어지지 않은 실패면 WAITS 만큼 쉬고 다시 — 그래도 안 되면 None. 그 밖의 실패(ReadTimeout·보낸 뒤 끊김)는 전처럼 예외, 응답이 오면(4xx·5xx 포함) 그대로 돌려줌(다시 시도 안 함 — 글이 이미 나갔거나 새 토큰이 이미 발급됐을 수 있음)."""
+    for i in range(len(WAITS) + 1):
+        try: return requests.post(url, **kw)
+        except requests.exceptions.RequestException as e:
+            if not never_connected(e): raise
+            print(f'카카오 연결 안 됨({what}, {i + 1}번째): {type(e).__name__}')
+            if i < len(WAITS): time.sleep(WAITS[i])
+    print(f'카카오 연결 실패({len(WAITS) + 1}번 시도) — {what}')
+    return None
 
 def fernet(key_src):
     try:
@@ -42,7 +73,9 @@ def main():
     if not refresh: print('KAKAO_REFRESH_TOKEN 없음 — kakao_auth.py 를 한 번 실행해 비밀값을 넣어 주세요'); return 0
     data = {'grant_type': 'refresh_token', 'client_id': key, 'refresh_token': refresh}
     if secret: data['client_secret'] = secret
-    r = requests.post('https://kauth.kakao.com/oauth/token', data=data, timeout=30); js = r.json()
+    r = post('토큰 받기', 'https://kauth.kakao.com/oauth/token', data=data, timeout=30)
+    if r is None: return 2
+    js = r.json()
     if 'access_token' not in js:
         print('토큰 갱신 실패(두 달 넘게 안 썼으면 kakao_auth.py 재실행):', js); return 2
     if js.get('refresh_token'): save_refresh(key, js['refresh_token'], os.environ.get('KAKAO_REFRESH_TOKEN', '')); print('refresh 토큰 연장 → state/ 저장')
@@ -52,7 +85,8 @@ def main():
     for m in msgs:
         tpl = {'object_type': 'text', 'text': m[:200], 'link': {'web_url': a.link, 'mobile_web_url': a.link}}   # link 는 템플릿 필수 항목(버튼 없음)
         if a.button: tpl['button_title'] = a.button[:14]
-        t = requests.post('https://kapi.kakao.com/v2/api/talk/memo/default/send', headers=H, data={'template_object': json.dumps(tpl, ensure_ascii=False)}, timeout=30)
+        t = post('글 보내기', 'https://kapi.kakao.com/v2/api/talk/memo/default/send', headers=H, data={'template_object': json.dumps(tpl, ensure_ascii=False)}, timeout=30)
+        if t is None: return 3   # 세 번 다 연결 실패 — 남은 글은 시도하지 않고 끝냄(작업 제한 5분 안에 끝나도록)
         print('발송', t.status_code, t.text[:120]); sent += t.status_code == 200
     return 0 if sent == len(msgs) else 3
 
