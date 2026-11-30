@@ -63,6 +63,7 @@
 - 번호: `U-<MMDD>-<그날 순번>`. `next_seq` 는 쓰지 않아도 됩니다.
 - 상태: `open` · `needs_approval` · `approved` · `in_progress` · `done` · `failed` · `rejected`(사용자 거절) · `withdrawn`(이 에이전트가 거둠). `open`·`approved` 만 수리 요청에 들어갑니다.
 - 같은 문제가 이미 열려 있으면(`open`·`needs_approval`·`approved`·`in_progress`) 새로 만들지 말고 그 항목의 `evidence` 끝에 "(MM/DD 다시 확인: …)"만 덧붙입니다.
+- 다시 확인 덧붙임은 최근 2개만 남기고 오래된 것은 지웁니다(지운 내용은 `ops/log.md` 에 남아 있음).
 - `rejected` 는 14일 동안 같은 내용으로 다시 올리지 않습니다(근거가 크게 달라졌을 때만, 그 점을 적어서).
 - 하루 새 항목은 최대 5개(그중 `open` 최대 3개), 주간 점검은 최대 8개. 중요한 것부터.
 - `done`·`failed`·`rejected`·`withdrawn` 이 60일 지나면 `ops/queue_archive.json` 으로 옮깁니다(주간 점검 때).
@@ -72,10 +73,11 @@
 
 ## 6. 매일 순서(08:30, Opus 5.5)
 1. 준비: `add_repo`(owner "june1579-cmd", repo "kospi-dashboard", access "push", 오류여도 계속) 뒤 `git clone --depth 60 https://github.com/june1579-cmd/kospi-dashboard repo`(실패하면 1분 간격 3번). `git -C repo fetch --depth 40 origin deriv-research`. git user `dashboard-bot` / `dashboard-bot@users.noreply.github.com`.
-2. 숫자 최신화: `docs/ops/data/audit_7d.json` 의 `generated_at` 이 2시간 안이면 그대로 씁니다. 아니면 `ops/trigger.txt` 를 첫 줄 `7`, 둘째 줄 `# <지금 KST> 매일 점검` 으로 바꿔 push → `gh run list -R june1579-cmd/kospi-dashboard -w ops-audit -L 1` 로 1분마다 확인(최대 15분) → `git pull`. 끝내 안 되면 있는 자료로 진행하고 "점검 자료 늦음"을 발견으로 적습니다.
+1-1. GitHub 실행 상태 확인: 감시(watchdog)의 마지막 깨우기 실행이 90분 넘게 없거나 최근 실행 3개가 연속 `startup_failure` 면, 점검은 계속하되 맨 먼저 `PushNotification`(없으면 ToolSearch "PushNotification")으로 "[운영 점검] GitHub 실행이 <시각>부터 시작되지 않음 — 카톡·웹판·감시 멈춤" 을 보냅니다. 11단계 push 뒤 `ops-notify` 가 10분 안에 성공하지 않아도 같은 방법으로 한 줄 보냅니다.
+2. 숫자 최신화: `docs/ops/data/audit_7d.json` 의 `generated_at` 이 2시간 안이면 그대로 씁니다. 아니면 `ops/trigger.txt` 를 첫 줄 `7`, 둘째 줄 `# <지금 KST> 매일 점검` 으로 바꿔 push → `gh run list -R june1579-cmd/kospi-dashboard -w ops-audit -L 1` 로 1분마다 확인(최대 15분)(실행 환경이 gh 를 못 쓰게 하면 GitHub 커넥터의 실행 목록 도구로 같은 일을 함) → `git pull`. 끝내 안 되면 있는 자료로 진행하고 "점검 자료 늦음"을 발견으로 적습니다.
 3. Claude 예약 작업: `mcp__claude-code-remote__list_triggers`(없으면 ToolSearch "list_triggers")를 `limit` 100 으로 부르고 `has_more` 면 `next_cursor` 로 끝까지. 켜진 것과 최근 7일 안에 돈 것을 `ops/out/claude_tasks.json` 과 `docs/ops/data/claude_tasks.json` 에 같은 내용으로 씁니다:
    `{"at": "<KST>", "tasks": [{"id","name","enabled","model","cron","next_run_kst","last_status","failure_reason","fired_kst","finished_kst","minutes"}]}` — **예약 작업 본문(prompt)은 저장하지 않습니다**(저장소가 공개).
-4. 읽기: `docs/ops/data/audit_7d.json`, `report/watchdog.md`, `state/repair_request.json`, `state/repair_log.md`(최근 3건), `ops/upgrade_queue.json`, `ops/log.md`(지난 평가), `report/health.json`·`report/pipeline_errors.json`(있으면), `alerts/*.txt`, 최근 24시간 커밋(`git log --since="26 hours ago" --stat` main·deriv-research), 실패 실행 로그(`gh run view <번호> -R june1579-cmd/kospi-dashboard --log-failed | tail -60`, 최대 5개).
+4. 읽기: `docs/ops/data/audit_7d.json`, `report/watchdog.md`, `state/repair_request.json`, `state/repair_log.md`(최근 3건), `ops/upgrade_queue.json`, `ops/log.md`(지난 평가), `report/health.json`·`report/pipeline_errors.json`(있으면), `alerts/*.txt`, 최근 24시간 커밋(`git log --since="26 hours ago" --stat` main·deriv-research), 실패 실행 로그(`gh run view <번호> -R june1579-cmd/kospi-dashboard --log-failed | tail -60`, 최대 5개 — gh 를 못 쓰면 GitHub 커넥터의 작업 로그 도구로).
 5. 지난 업그레이드 결과 확인: 지난 평가 뒤 `done` 이 된 항목마다 `effect` 의 숫자가 실제로 좋아졌는지 봅니다. 나빠졌으면 되돌리는 새 항목(`open`, 종류 고장, "U-… 되돌리기")을 만듭니다.
 6. 평가: 시스템마다 상태(4가지)·한 줄 평가·근거 숫자 2~4개. 이어서 발견을 정리합니다(종류·시스템·근거·제안·위험). 감시가 이미 연 고장 수리 요청과 같은 것은 대기열에 다시 넣지 않습니다(그건 수리 에이전트가 이미 함).
 7. 대기열 고치기(5절 규칙).
