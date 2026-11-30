@@ -48,3 +48,5 @@
 [19:36:06] == chainwt
 [19:51:54] 위클리 이름 보기 2026: ['코스피위클리 C 2612W1   605.0', '코스피위클리 C 2612W1   607.5', '코스피위클리 C 2612W1   610.0'] / 열 ['날짜', 'ISU_CD', 'ISU_SRT_CD', 'ISU_NM', 'TDD_CLSPRC', 'FLUC_TP_CD', 'CMPPREVDD_PRC', 'TDD_OPNPRC', 'TDD_HGPRC', 'TDD_LWPRC', 'SPOT_PRC', 'SETL_PRC', 'ACC_TRDVOL', 'ACC_TRDVAL', 'ACC_OPNINT_QTY', 'SECUGRP_ID'] / 196행
 [19:51:56] 저장 opt_chainwt_daily.csv.gz 122186행
+[19:51:58] == chainwm
+[19:53:48] 저장 opt_chainwm_daily.csv.gz 100792행
