@@ -3,8 +3,8 @@
   python after_market.py --out out --data data/after_market --tag 1840
 
 누적(data/after_market/):
-  nxt_stock_eod.csv.gz : 넥스트레이드 날짜별 20:05 스냅샷(기준가=KRX 전일 종가, 마지막 체결가=저녁 종료 가격, NXT 시·고·저·거래량·대금). 2025-03-04~
-  krx_close.csv.gz     : 종목별 KRX 정규장 시가·종가(pykrx 자동 수집; 없는 날은 다음날 NXT 기준가로 보충). 2025-03-04~
+  nxt_stock_eod/YYYY-MM.csv.gz (2026-12-01부터 달별 조각, 전에는 nxt_stock_eod.csv.gz 한 파일) : 넥스트레이드 날짜별 20:05 스냅샷(기준가=KRX 전일 종가, 마지막 체결가=저녁 종료 가격, NXT 시·고·저·거래량·대금). 2025-03-04~
+  krx_close/YYYY-MM.csv.gz (같음) : 종목별 KRX 정규장 시가·종가(pykrx 자동 수집; 없는 날은 다음날 NXT 기준가로 보충). 2025-03-04~
   nxt_daily_sessions.csv, nxt_investor_daily.csv : NXT 세션별 거래대금·투자자별(매 실행 전체 기간 다시 받음)
   mcap_naver.csv       : 시가총액(가중치) — pykrx 당일 시가총액을 못 받으면 이 값
 출력(out/):
@@ -47,8 +47,7 @@ def collect_nxt(data_dir, today, now):
         inv.to_csv(os.path.join(data_dir, 'nxt_investor_daily.csv'), index=False, encoding='utf-8-sig')
     days = sorted(ses.date.unique()) if len(ses) else []
     # 종목별 스냅샷: 누적 파일에 없는 날만(오늘은 20:05 이후에만). 처음이면 전부(약 400회 호출)
-    fn = os.path.join(data_dir, 'nxt_stock_eod.csv.gz')
-    old = pd.read_csv(fn, dtype={'code': str}) if os.path.exists(fn) else pd.DataFrame(columns=['date'])
+    old = parts_read(data_dir, 'nxt_stock_eod', ['date'])
     have = set(old.date.astype(str)) if len(old) else set()
     todo = [d for d in days if d not in have and (d < today.isoformat() or now.time() >= dt.time(20, 6))]
     new = []
@@ -63,14 +62,48 @@ def collect_nxt(data_dir, today, now):
         time.sleep(0.15)
     if new:
         eod = pd.concat([old, pd.DataFrame(new)], ignore_index=True) if len(old) else pd.DataFrame(new)
-        eod = eod.drop_duplicates(['date', 'code'], keep='last').sort_values(['date', 'code']); eod.to_csv(fn, index=False, compression='gzip'); log(f'NXT 스냅샷 {len(new)}줄 추가({sorted(set(r["date"] for r in new))[-1]})')
+        eod = eod.drop_duplicates(['date', 'code'], keep='last').sort_values(['date', 'code']); parts_write(data_dir, 'nxt_stock_eod', eod, {r['date'][:7] for r in new}); log(f'NXT 스냅샷 {len(new)}줄 추가({sorted(set(r["date"] for r in new))[-1]})')
     else: eod = old
     return eod, ses, inv
 
+
+# ---------------------------------------------------------------- 누적 파일 달별 조각(2026-12-01, U-1129-7 사용자 승인 '진행')
+# 두 누적 파일(nxt_stock_eod·krx_close)을 통째로 다시 쓰면 거래일마다 13MB 남짓의 새 압축 덩어리가 저장소 기록에 쌓였다.
+# 이제 data/after_market/<이름>/YYYY-MM.csv.gz 달별 조각으로 나누고, 이번 실행에서 줄이 바뀐 달만 다시 쓴다(열·정렬·인코딩은 전과 같음).
+# 처음 한 번은 옛 한 덩어리 파일을 조각으로 옮기고, 다시 읽어 줄 수와 (date, code) 묶음이 같을 때만 옛 파일을 지운다(다르면 지우지 않고 멈춤).
+GZ = {'method': 'gzip', 'mtime': 0}       # 같은 내용이면 같은 바이트(압축 머리말의 시각을 0으로)
+
+
+def parts_read(data_dir, name, empty_cols):
+    d = os.path.join(data_dir, name); legacy = os.path.join(data_dir, name + '.csv.gz')
+    fs = sorted(f for f in os.listdir(d) if f.endswith('.csv.gz')) if os.path.isdir(d) else []
+    if fs: return pd.concat([pd.read_csv(os.path.join(d, f), dtype={'code': str}) for f in fs], ignore_index=True)
+    if os.path.exists(legacy):
+        df = pd.read_csv(legacy, dtype={'code': str}); parts_migrate(data_dir, name, df); return df
+    return pd.DataFrame(columns=empty_cols)
+
+
+def parts_write(data_dir, name, df, months):
+    d = os.path.join(data_dir, name); os.makedirs(d, exist_ok=True)
+    m = df['date'].astype(str).str[:7]
+    for mo in sorted(set(months)):
+        part = df[m == mo]
+        if len(part): part.to_csv(os.path.join(d, f'{mo}.csv.gz'), index=False, compression=GZ)
+
+
+def parts_migrate(data_dir, name, df):
+    parts_write(data_dir, name, df, set(df['date'].astype(str).str[:7]))
+    d = os.path.join(data_dir, name)
+    back = pd.concat([pd.read_csv(os.path.join(d, f), dtype={'code': str}) for f in sorted(os.listdir(d)) if f.endswith('.csv.gz')], ignore_index=True)
+    key = lambda x: set(zip(x['date'].astype(str), x['code'].astype(str)))
+    if len(back) != len(df) or key(back) != key(df):
+        raise SystemExit(f'{name} 조각 옮기기 확인 실패(원본 {len(df)}줄 · 조각 {len(back)}줄) — 옛 파일을 지우지 않고 멈춤')
+    os.remove(os.path.join(data_dir, name + '.csv.gz'))
+    log(f'{name}: 한 덩어리 파일 → 달별 조각 {back["date"].astype(str).str[:7].nunique()}개로 옮김({len(back)}줄 확인) · 옛 파일 지움')
+
 # ---------------------------------------------------------------- 2 KRX 정규장 종가(pykrx) — 못 받으면 다음날 NXT 기준가로 보충
 def collect_krx_close(data_dir, eod, today, now):
-    fn = os.path.join(data_dir, 'krx_close.csv.gz')
-    kc = pd.read_csv(fn, dtype={'code': str}) if os.path.exists(fn) else pd.DataFrame(columns=['date', 'market', 'code', 'name', 'open', 'close', 'basis'])
+    kc = parts_read(data_dir, 'krx_close', ['date', 'market', 'code', 'name', 'open', 'close', 'basis'])
     have = set(kc.date.astype(str)) if len(kc) else set()
     days = sorted(set(eod.date.astype(str)))
     want = [d for d in days if d not in have and d >= '2026-09-14']            # 9/14 전은 씨앗 파일(네이버)로 채워져 있음
@@ -100,7 +133,7 @@ def collect_krx_close(data_dir, eod, today, now):
     for _, r in nb.iterrows(): rows.append({'date': r['prev'], 'market': r['market'], 'code': r['code'], 'name': r['name'], 'open': np.nan, 'close': r['base_prc'], 'basis': '다음날 NXT 기준가(=KRX 정규장 종가)'})
     if rows:
         kc = pd.concat([kc, pd.DataFrame(rows)], ignore_index=True).drop_duplicates(['date', 'code'], keep='first').sort_values(['date', 'code'])
-        kc.to_csv(fn, index=False, compression='gzip'); log(f'KRX 정규장 종가 {len(rows)}줄 추가')
+        parts_write(data_dir, 'krx_close', kc, {str(r['date'])[:7] for r in rows}); log(f'KRX 정규장 종가 {len(rows)}줄 추가')
     if mcap_rows:
         pd.DataFrame(mcap_rows).to_csv(os.path.join(data_dir, 'mcap_krx.csv'), index=False, encoding='utf-8-sig')
     return kc
