@@ -24,6 +24,7 @@ on:
       what: {description: 'model / pre / eve / pre-test(야간선물 KIS 시험, 저장 안 함)', default: 'model'}
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: reach-${{ (github.event.schedule == '20 7 * * 1-5' || github.event.schedule == '50 7 * * 1-5' || github.event.inputs.what == 'eve') && 'eve' || ((github.event.schedule != '17 0 * * 6' && github.event_name == 'schedule' || github.event.inputs.what == 'pre') && 'pre' || 'model') }}
   cancel-in-progress: false
@@ -38,6 +39,19 @@ jobs:
       OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
+      - name: 늦게 온 예약이면 멈춤(2026-12-01 — 새벽에 온 16:20 예약이 가짜 '오늘' 줄을 만든 사고 뒤)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # ① 정시 시계(cfclock)가 이 칸을 이미 돌렸으면 스스로 취소 ② 아니어도 판의 시간대 밖이면 계산하지 않음
+          curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+          H=$(TZ=Asia/Seoul date +%H%M); S="${{ github.event.schedule }}"
+          case "$S" in
+            '20 7 * * 1-5'|'50 7 * * 1-5') [ "$H" -ge 1535 ] && [ "$H" -le 2259 ] || { echo "16:20판 시간대(15:35~22:59) 밖 $H — 멈춤"; gh run cancel ${{ github.run_id }} -R ${{ github.repository }}; sleep 90; };;
+            '17 0 * * 6') ;;
+            *) [ "$H" -ge 0630 ] && [ "$H" -le 0859 ] || { echo "08:30판 시간대(06:30~08:59) 밖 $H — 멈춤"; gh run cancel ${{ github.run_id }} -R ${{ github.repository }}; sleep 90; };;
+          esac
       - uses: actions/checkout@v4
         with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
       - uses: actions/setup-python@v5

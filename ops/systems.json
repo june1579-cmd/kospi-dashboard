@@ -150,13 +150,6 @@
      "label": "선물·옵션 원자료",
      "max_h": 48,
      "trading_only": true
-    },
-    {
-     "br": "kofia-watch",
-     "path": "",
-     "label": "금투협 공개 시각 기록",
-     "max_h": 48,
-     "trading_only": true
     }
    ]
   },

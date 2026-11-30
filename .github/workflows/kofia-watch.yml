@@ -3,9 +3,10 @@
 name: kofia-watch
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
-  schedule:
-    - cron: '7 23 * * 0-4'    # 08:07 KST
-    - cron: '7 0-7 * * 1-5'   # 09:07 ~ 16:07 KST
+  # 2026-12-01 예약 내림(계정·IP 보호 점검): 공표 시각 재기는 11/24~26 사흘치로 끝났고(15:10·17:02 무렵 공표), GitHub 서버는 11/27부터 금투협 접속이 막혀
+  # 매일 막힌 곳을 다시 두드리기만 했다. 자료는 PC 수집기(kofia-pc)가 받는다. 다시 재려면 아래 두 줄을 되살리고 ops/wake/targets.json 에 넣는다.
+  #   - cron: '7 23 * * 0-4'    # 08:07 KST
+  #   - cron: '7 0-7 * * 1-5'   # 09:07 ~ 16:07 KST
   workflow_dispatch:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}

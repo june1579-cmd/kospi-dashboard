@@ -51,6 +51,7 @@ def main():
     start, end = hm(win[0]), hm(win[1])
     if part == "test": end = t + timedelta(minutes=a.test_min)
     if now() >= end: print("시간 지남 — 할 일 없음", part); return
+    if part != "test" and now() < start - timedelta(minutes=45): print("너무 일찍 옴(늦게 온 예약) — 할 일 없음", part, now().strftime("%H:%M")); return
     while now() < start - timedelta(seconds=20): time.sleep(5)
     # 투자자 동향 코드 고르기: 후보를 모두 불러 보고 기록
     probe = {f"{c1}/{c2}": flow_now(k, c1, c2) for c1, c2 in FLOW_CANDS + [("999", "S001")]}
