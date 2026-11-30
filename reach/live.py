@@ -84,6 +84,9 @@ def night_from_kis(t, fc):
 def kis_fill(day):
     """코스피200 일봉(KRX 이어받기·대시보드 수집)이 늦은 날: KIS 지수 현재가(장 전이면 그 전 장 값)·선물 1분봉으로 그날 시가·고가·저가·종가·선물 종가를 받아
     reach/out/kis_spot.csv 에 적는다(model.load 가 빈 날짜에만 씀). 성공하면 설명 문자열, 실패하면 None"""
+    kst_now = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
+    if day >= kst_now.date().isoformat() and (kst_now.hour, kst_now.minute) < (15, 35):
+        return None   # 2026-12-01 사고: 장 전에 '오늘' 줄을 채우면 KIS 가 전날 값을 줘 가짜 줄이 생김 → 장 마감(15:35) 뒤에만 오늘 줄을 채운다
     try:
         from reach.kis import KIS, index_now, fut_bars_today, front_code
         k = KIS(gap=0.45)
@@ -110,6 +113,9 @@ def log(res, board):
 
 def run_eve(wait=0, deriv=None):
     """16:20판: 오늘 장 마감 직후 알 수 있는 값(오늘 종가·고가·저가·변동성)만으로 다음 거래일 도달 확률"""
+    _k = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
+    if (_k.hour, _k.minute) < (15, 35) or _k.hour >= 23:   # 2026-12-01 사고: 늦게 온 16:20 예약이 새벽 05:23 에 돌아 가짜 '오늘' 줄을 만들고 16:20판을 덮어씀
+        print(f'16:20판은 장 마감 뒤(15:35~22:59 KST)에만 계산 — 지금 {_k:%H:%M}, 늦게 온 예약이라 건너뜀'); return None
     hol = holidays(); deriv = deriv or os.path.join(ROOT, '_deriv', 'deriv', 'data')
     today = (datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)).date()
     t0 = time.time(); kis_note = None
