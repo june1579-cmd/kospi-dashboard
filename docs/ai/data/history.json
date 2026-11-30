@@ -6158,5 +6158,37 @@
   "text": "3곳(뉴욕, 텍사스 — 환경 허가 재개·전력 접속 승인 중단은 해제 미확인, 오리건 일부)",
   "unit": "곳",
   "src": "https://www.texastribune.org/2026/11/17/tceq-environmental-data-center-permits-resume/"
+ },
+ {
+  "date": "2026-11-30",
+  "key": "kospi_dd",
+  "value": -42.72,
+  "text": "−42.7%(11.30, 5,221.17)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
+ },
+ {
+  "date": "2026-11-27",
+  "key": "forced_liq",
+  "value": 229.95,
+  "text": "230억 원(11.27, 미수 대비 2.3%)",
+  "unit": "억 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/liq_daily.csv"
+ },
+ {
+  "date": "2026-11-27",
+  "key": "margin_dd",
+  "value": -35.32,
+  "text": "−35.3%(11.27, 24.99조 원 / 6.24 정점 38.63조 원)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/credit.csv"
+ },
+ {
+  "date": "2026-11-30",
+  "key": "foreign20",
+  "value": -11.39,
+  "text": "−11.4조 원(11.3~11.30, 잠정 포함)",
+  "unit": "조 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/flows_daily.csv"
  }
 ]
