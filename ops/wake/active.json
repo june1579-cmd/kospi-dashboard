@@ -6,7 +6,6 @@
   "audit.yml",
   "fo-dashboard.yml",
   "kis-rate-recheck.yml",
-  "kofia-watch.yml",
   "krx-pub-watch.yml",
   "occ-walls.yml",
   "ops-audit.yml",
@@ -17,7 +16,7 @@
   "usk.yml",
   "watchdog.yml"
  ],
- "entries": 34,
+ "entries": 32,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
