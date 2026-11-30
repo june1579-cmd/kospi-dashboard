@@ -1,12 +1,49 @@
 # 코스피 미수 반대매매·신용 대시보드 — 자동 갱신 저장소
 
-평일 **15:40(잠정)·18:40(확정)** 두 번, GitHub Actions 가 자료를 모아 통합 원자료 엑셀을 갱신하고 대시보드 자료를 다시 계산한 뒤 **카카오톡(나에게 보내기)** 으로 상황·매매 신호를 보고한다.
-그 뒤 Claude 예약 작업(16:10·19:10)이 이 저장소를 읽어 대시보드(claude.ai 아티팩트)에 자료를 올린다.
+평일 **아침 확정(08:23)·잠정(15:43)·확정(20:23)** 세 구분으로, GitHub Actions 가 자료를 모아 통합 원자료 엑셀을 갱신하고 대시보드 자료·웹판(`docs/`)을 다시 계산한 뒤 **카카오톡(나에게 보내기)** 으로 상황·매매 신호를 보고한다.
+그 뒤 Claude 예약 작업(08:55·15:55·20:55)이 이 저장소를 읽어 대시보드(claude.ai 아티팩트)에 자료를 올린다.
+이 저장소에는 코스피 대시보드 말고도 시스템이 아홉 개 더 돈다 — 아래 「시스템 한눈에」(2026-11-30 고쳐 씀, 그 전 판은 11/15).
 
 ```
 수집(dashboard_collect.py) → 공개 저장소(kr-flow-dashboard) → 엑셀 갱신(daily_update.py)
 → 재계산(pkg/reproduce.py + quant.py) → 보고문(report_signals.py) → 카카오톡(kakao_send.py) → commit/push
 ```
+
+## 시스템 한눈에
+
+분류는 `ops/systems.json`(업그레이드 에이전트가 쓰는 시스템 분류표) 그대로다. 워크플로 이름은 `.github/workflows/*.yml` 의 `name:` 값이다(예: `update.yml` 의 이름은 `dashboard-update`).
+**(다른 가지)** 뒤에 적은 이름은 `main` 에 워크플로 파일이 없는 것이다 — 다른 가지에 있거나 지금은 없다. 결과 파일은 가지를 따로 적지 않았으면 `main` 이다.
+
+| 시스템 | 하는 일 | 워크플로 | 주요 결과 파일 | 설명 문서 |
+|---|---|---|---|---|
+| 코스피 대시보드 | 평일 세 구분(아침 확정·잠정·확정)으로 자료 수집 → 엑셀 갱신 → 재계산 → 웹판·카카오톡. 장중 도달 확률과 그 정시 시계 배포도 이 묶음 | `dashboard-update` · `market-extra` · `reach` · `cfclock-deploy` | `docs/meta.json`(웹판 자료) · `state/kakao_sent.json`(카톡 발송 기록) | 이 문서 |
+| AI 경고판 | AI 선행지표 경고판 — 숫자 수집·기준일 점검·단계 계산·웹판, 변화가 생기면 카카오톡 | `ai-board` · `ai-board-alert` (다른 가지) ai-feed | `ai_board/status.json`(계산 결과) · `docs/ai/data`(웹판 자료) | `ai_board/CLAUDE_RUN.md` |
+| 선물옵션·미국 옵션 | 미국·한국 선물옵션 대시보드(웹판 `docs/fo/`), 미국·한국 연동 계산(웹판 10절), 미국 옵션 아침 추정(07:40 카카오톡)·OCC 공식 확정(낮 카카오톡)·공개 시각 측정 | `fo-dashboard` · `usk` · `us-walls` · `occ-walls` · `pub-watch` | `docs/fo/data` · `uswalls/latest.json` · `uswalls/occ_latest.json` · `deriv-research` 가지 `deriv/us/out/dash.json` | `fo/README.md` · `uswalls/README.md` |
+| 연구소·Signal A | 선물·옵션·미국 자료로 코스피 매수·매도 신호를 찾고 검증하는 연구(갈래 A·B·D 라운드, 통과 기준 검증, 통합 예측 연구소 갈래 U). `main` 에 파일이 있는 것은 통합 예측 연구소(`uni-lab`)뿐 | `uni-lab` (다른 가지) deriv-lab · deriv-lab-b · deriv-lab-d · deriv-notify · deriv-scan · criteria-study · evolve-gate · signal-a-freeze · signal-a-pipeline · signal-a-stage2 · signal-a-x1 · signal-a-x2 · signal-a-x3 · labweb-data · labweb-notify | `docs/lab/data`(연구소 웹판 자료) | 없음 |
+| 원자료 수집(KRX·금투협·공매도) | 공매도 과거 자료 받기, 금투협 공표 시각 재기, 선물·옵션 원자료 수집(KRX 로그인 — `deriv-research` 가지) | `short-backfill` · `kofia-watch` (다른 가지) deriv-research · validation-collect · screen-collect | `deriv-research` 가지 `deriv/data`(선물·옵션 원자료) · `kofia-watch` 가지(금투협 공개 시각 기록) | 없음(수집 관리 인계 자료는 `handover/deriv_collect.md`) |
+| 방어종목 명단 | 방어종목 통합 명단 웹판. `main` 에서는 주 1회 매매 신호·종목 명단 검증(`audit`)이 돈다 | `audit` (다른 가지) stocks-daily · quality-validation · quality-validation-dart | `docs/stocks/stocks.json`(명단 웹판 자료) | 없음 |
+| 분봉 수집기·한국투자 API | 한국투자증권(KIS) API 연결·호출 한도 시험, PC 분봉 수집기 알림 전달·감시, 장중 선물 수급 수집(5초 간격)과 09:10판 장중 도달 확률 | `kis-connect-test` · `kis-minute-probe` · `kis-pc-selftest` · `kis-rate-recheck` · `pc-notify` · `pc-watchdog` · `intraday-flow` | `intraday-data` 가지(분봉 기록) | `kis/README.md` |
+| 반대매매 당일 예정치 | 그날 저녁까지의 값으로 반대매매 예정치를 내고, 금투협 확정치가 나오면 바꾼다. 계산은 `dashboard-update` 안에서 돈다(`run_pipeline.py` 의 「5a3 반대매매 예정치」) | (다른 가지) liq-nowcast · liq-lines | `state/liq_nowcast_live.csv`(예정치 기록) | 없음(아래 「설명 문서가 없는 폴더 세 개」) |
+| 감시·수리·업그레이드 | 한 시간마다 워크플로 실패·자료 멈춤 감시와 안전한 재시도, 안 풀리면 수리 요청. 운영 점검 숫자 모으기, 업그레이드 요청 동기화·카카오톡, 깨우기 장치 배포 | `watchdog` · `ops-audit` · `ops-sync` · `ops-notify` · `wake-deploy` (다른 가지) pages-build-deployment | `ops/systems.json` 에는 없음 — 감시 상태 `report/watchdog.md`, 수리 요청 `state/repair_request.json`, 업그레이드 대기열 `ops/upgrade_queue.json`, 점검 숫자 `docs/ops/data/` | `REPAIR_AGENT.md` · `UPGRADE_AGENT.md` · `ops/wake/README.md` |
+| 시험·탐색(일회성) | 자료 출처 시험, 해마다 1월 초 외국인 투매 신호 조합 다시 뽑기, 묶음 규칙 + 연구소 신호 합친 성적 계산 | `probe` · `fpanic-yearly` · `combine-study` (다른 가지) combo-probe · top50-probe · turn-probe · turn-pre · surge-pre · dart-keycheck | 없음 | 없음 |
+
+## 정해진 시각 장치 두 개
+
+GitHub 자체 예약(cron)이 이 저장소에서 몇 시간씩 늦거나 빠져서, 정확한 Cloudflare 예약이 정해진 시각에 GitHub 워크플로 실행을 요청한다. 둘 다 계산은 하지 않고 실행 요청만 한다. GitHub 예약은 예비로 남아 있다.
+
+- **`kospi-wake`**(`ops/wake/`, 배포 `wake-deploy`): 매분 깨어 대상 워크플로의 예약 식과 지금 시각을 맞춰 보고, 맞으면 그 예약 식을 `slot` 입력에 넣어 `workflow_dispatch` 로 부른다. 이렇게 돈 실행은 이름에 「· 깨우기」가 붙고 예약으로 돈 것과 똑같이 움직인다. 늦게 온 예약 실행은 첫 단계(`ops/wake/guard.py`)가 스스로 취소한다. 대상은 `ops/wake/targets.json`(지금 13개: `watchdog` · `pub-watch` · `kofia-watch` · `dashboard-update` · `fo-dashboard` · `usk` · `us-walls` · `occ-walls` · `ai-board` · `kis-rate-recheck` · `pc-watchdog` · `audit` · `ops-audit`), 켜짐 여부는 `ops/wake/active.json`. 설명·끄는 법: `ops/wake/README.md`.
+- **`kospi-reach-clock`**(`cfclock/`, 배포 `cfclock-deploy`): 평일 한국 시각 06:43·07:20·08:20(08:30판 계산·확인), 08:13·08:30(오전 수급 수집 출발 확인), 12:02·12:15(오후 수급 수집 출발 확인), 16:21·16:45(16:20판 계산·확인)에 `reach` 와 `intraday-flow` 를 부른다. '확인' 시각에는 결과 파일(`docs/reach/data/pre.json`·`eve.json`)이나 진행 중인 실행이 이미 있으면 부르지 않는다.
+
+## 설명 문서가 없는 폴더 세 개
+
+아래는 각 코드 파일 머리말에 적힌 내용만 옮긴 것이다.
+
+- **`reach/` — 장중 도달 확률**(코스피200 현물·근월물 선물): 다음 거래일 고가가 기준점 +x% 이상, 저가가 기준점 −x% 이하가 될 확률을 0.1% 단위로 낸다. 기준점은 전날 종가와 시가.
+  판은 셋이다 — 16:20판(`eve`, 그 시각에 알 수 있는 값만으로 다음 거래일), 08:30판(`pre`, 야간선물·간밤 미국·변동성), 09:10판(`post`, 08:30판 + 시가와 장 초반 고가·저가). 16:20판·08:30판은 `reach` 워크플로가, 09:10판은 `intraday-flow` 오전 작업(`reach/flow.py`)이 계산한다.
+  `model.py` 자료 만들기·걷기 전진 검증·전체 학습 · `live.py` 오늘의 확률표 · `hits.py` 날짜별 적중 분석 · `flow.py` 장중 선물 투자자별 수급·시세 쌓기(`intraday-flow` 가지) · `kis.py` 한국투자증권 시세 도구 · `dash_export.py` claude.ai 대시보드용 CSV. 결과는 `docs/reach/data/`(`pre.json`·`eve.json`·`eval.json`·`hits.json`).
+- **`cfclock/` — 장중 도달 확률 정시 시계**(Cloudflare Worker `kospi-reach-clock`): 위 「정해진 시각 장치 두 개」의 둘째. `worker.js`(시각 확인 → 결과·실행 상태 확인 → 필요하면 실행 요청) · `wrangler.toml`(Cloudflare 예약) · `test.mjs`(가짜 GitHub 로 하는 로컬 점검). `cfclock/` 이 바뀌어 `main` 에 올라오면 `cfclock-deploy` 가 배포한다.
+- **`nowcast/` — 반대매매 당일 예정치**: `liq_features.py` 가 입력값을 만든다(행 T = T일 저녁 20시에 알 수 있는 값만 — 금투협은 T-1 기준일까지, 목표인 T일 반대매매는 입력에 쓰지 않음). `liq_nowcast.py` 가 점 예측(선형 10개 설정 평균)과 범위(80%·90%)를 낸다.
+  결과는 `out/liq_nowcast.csv`(날짜별 예정치·범위·확정치)와 `state/liq_nowcast_live.csv`(확정치가 없을 때 낸 예정치의 기록 + 나중에 들어온 확정치). 확정치 칸은 금투협 원자료 그대로 두고 예정치는 따로 적는다(추정으로 채우지 않음).
 
 ## 한 번만 할 일
 
@@ -23,14 +60,17 @@
 
 | 시각(KST) | 무엇 | 비고 |
 |---|---|---|
-| 15:40 | 코스피·코스피200·ETF 시세(확정), 투자자별 **잠정치**(다음 금융, 원천 KRX), 금투협 전일분, VKOSPI 당일 종가(KRX 화면 탐색, 실패하면 다음 날), 미국 VIX | 카카오톡 "잠정 15:40" |
-| 18:40 | KRX 투자자별 **확정치**(잠정치 교체, 바뀐 칸은 엑셀 값_교체_기록), ETF 투자자별·상장좌수, 야간선물(전날 저녁장) | 카카오톡 "확정 18:40" + 15:40 대비 변경 |
-| 16:10·19:10 | Claude 예약 작업이 `out/manifest.json` 을 보고 바뀐 파일만 대시보드에 올림 | 휴대폰 푸시 |
+| 08:23 (09:23·10:23) | **아침 확정** — VKOSPI(08:10~15 공개)·전 거래일 확정치 | 카카오톡 구분 이름 「아침 확정·VKOSPI 반영 08:31」 |
+| 15:43 (16:43·17:43) | **잠정** — 코스피·코스피200·ETF 시세(정규장 종가), 투자자별 **잠정치**(다음 금융, 원천 KRX — 정규장만), 금투협 전일분, VKOSPI 당일 종가(KRX 화면 탐색, 실패하면 다음 날), 미국 VIX | 카카오톡 「잠정 15:37(투자자별 정규장만)」 |
+| 20:23 (21:23·22:23) | **확정** — KRX 투자자별 **확정치**(잠정치 교체, 바뀐 칸은 엑셀 값_교체_기록), 애프터마켓(20:00 마감)·NXT 20:05 스냅샷, ETF 투자자별·상장좌수, 야간선물(전날 저녁장) | 카카오톡 「확정 20:37(KRX 애프터마켓 포함)」 + 잠정 대비 변경 |
+| 08:55·15:55·20:55 | Claude 예약 작업이 `out/manifest.json` 을 보고 바뀐 파일만 대시보드에 올림 | 휴대폰 푸시 |
 
-휴장일·자료 미공표일은 18:40 에 "오늘 날짜 자료 없음" 한 줄만 온다.
+시각은 `.github/workflows/update.yml`(이름 `dashboard-update`)의 예약이다. 구분마다 1시간 간격으로 세 번(1~3차) 시도한다 — 괄호 안이 2·3차로, 늦거나 빠진 실행을 다음 시간에 보충한다. 재시도는 자료만 갱신하고 카카오톡은 그 구분에서 처음 자료가 들어온 한 번만 보낸다(`run_pipeline.py --attempt`).
 
-- 투자자별(KRX 파일을 못 받아 공개 수집 저장소 값을 쓴 날): 다음 금융 값은 15:40 → 18시 → **다음 날 아침** 세 번 바뀌고, 다음 날 아침 값이 KRX 확정치와 같다(2026-10-20~26 KRX 파일과 5일 모두 일치, 18시 값은 최대 ±400억 차이). 그래서 다음 날 15:40 실행이 자동으로 바꿔 넣고 「값_교체_기록」에 남긴다.
-- 금투협(예탁금·미수 반대매매·신용)은 다음 영업일 15시 무렵 공표 → 그날 15:40 실행에 들어온다. VKOSPI·등락 종목 수는 다음 날 08시, 외국인 보유 비중은 다음 날 10시 무렵.
+휴장일·자료 미공표일은 확정 구분의 마지막(3차) 실행에서 "오늘 자료 없음" 한 줄만 온다.
+
+- 투자자별(KRX 파일을 못 받아 공개 수집 저장소 값을 쓴 날): 다음 금융 값은 15:40 → 18시 → **다음 날 아침** 세 번 바뀌고, 다음 날 아침 값이 KRX 확정치와 같다(2026-10-20~26 KRX 파일과 5일 모두 일치, 18시 값은 최대 ±400억 차이). 그래서 다음 날 잠정(15:43) 실행이 자동으로 바꿔 넣고 「값_교체_기록」에 남긴다.
+- 금투협(예탁금·미수 반대매매·신용)은 다음 영업일 15시 무렵 공표 → 그날 잠정(15:43) 실행에 들어온다. VKOSPI·등락 종목 수는 다음 날 08시, 외국인 보유 비중은 다음 날 10시 무렵.
 
 ## 자료 점검(2026-11-15 추가)
 
@@ -59,7 +99,7 @@ Claude 예약 작업(게시)의 알림 「자료:」 줄은 `out/manifest.json` 
 
 ```
 pip install -r requirements.txt
-python run_pipeline.py --tag 1840            # 전체
+python run_pipeline.py --tag 1840            # 전체(구분: 0831 아침 확정 · 1540 잠정 · 1840 확정)
 python run_pipeline.py --tag 1840 --no-kakao # 카카오톡 없이
 python dashboard_collect.py --days 10 --allow-today --tag 1540   # 수집만
 ```
@@ -68,6 +108,6 @@ python dashboard_collect.py --days 10 --allow-today --tag 1540   # 수집만
 
 - **카카오톡이 안 옴**: Actions 로그의 "7 카카오톡" 줄. `토큰 갱신 실패` 면 두 달 넘게 안 쓴 것 → `kakao_auth.py` 다시 실행해 비밀값 교체.
 - **KRX 수집 실패(pykrx)**: GitHub 러너(미국) IP 가 막힌 경우. `data/collect/.../README.txt` 의 실패 목록 확인. 공개 저장소 값으로 대부분 채워지고, 없는 칸은 비워 둔다(추정으로 채우지 않음).
-- **GitHub 예약 실행이 늦음**: Actions 의 schedule 은 몇 분~수십 분 늦을 수 있다. Claude 예약 작업은 30분 여유를 두고 돈다.
+- **GitHub 예약 실행이 늦음**: 이 저장소에서는 GitHub 예약이 몇 시간씩 늦거나 빠진 적이 있다. 그래서 위 「정해진 시각 장치 두 개」가 정해진 시각에 워크플로를 부르고, 대시보드 갱신은 구분마다 세 번 시도한다. 감시(`watchdog`)가 실패·자료 멈춤을 카카오톡으로 알린다.
 
 투자 권유 아님.
