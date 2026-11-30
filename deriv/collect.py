@@ -294,29 +294,52 @@ def front(): ranged('fut_front_daily', 'MDCSTAT12701', prodId='KRDRVFUK2I')
 
 
 def trading_days(start):
-    try:
-        mk = pd.read_csv(os.path.join(ROOT, '..', 'pkg', 'datasets', 'market_daily.csv'), usecols=['date'])
-        known = set(mk['date'])
-    except Exception: known = set()
-    days = [d for d in pd.bdate_range(start, TODAY - dt.timedelta(days=1))]
+    """2026-12-01 사용자 지시(옵션 행사가별이 늘 하루 늦던 것·휴장일 반복 조회 고침):
+    - 끝 날짜: 18:30 이후 실행이면 오늘까지(END, 다른 자료와 같은 규칙). 전에는 늘 어제까지라 당일분이 다음 날 저녁에야 들어왔다.
+    - 휴장일 건너뛰기: KRX 코스피 일별(data/kospi_long.csv — 'index' 작업이 먼저 갱신)에 있는 날만 거래일로 본다.
+      그 파일의 마지막 날 뒤(아직 지수가 없는 날)는 평일이면서 pkg/holidays_kr.json 휴장일이 아닌 날만."""
+    known = set()
+    try: known = set(pd.read_csv(os.path.join(DATA, 'kospi_long.csv'), usecols=['날짜'])['날짜'].astype(str))
+    except Exception: pass
+    hol = set()
+    try: hol = set(json.load(open(os.path.join(ROOT, '..', 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays', []))
+    except Exception: pass
+    last = max(known) if known else ''
+    days = [d for d in pd.bdate_range(start, END)
+            if (d.strftime('%Y-%m-%d') in known) or (d.strftime('%Y-%m-%d') > last and d.strftime('%Y-%m-%d') not in hol)]
     return days, known
+
+
+EMPTY_F = os.path.join(DATA, '_empty_days.json')   # 2026-12-01: KRX 가 빈 응답을 준 지난 거래일(10일 넘게 지난 날만) — 다음부터 다시 묻지 않는다
+def _empty_load():
+    try: return json.load(open(EMPTY_F, encoding='utf-8'))
+    except Exception: return {}
 
 
 def dayloop(name, bld, start, maker, every_save=250, post=None):
     """날짜마다 한 번 부르는 화면. 이어받기: 이미 받은 날짜는 건너뛴다."""
     p = os.path.join(DATA, name + '.csv.gz')
     have = pd.read_csv(p) if os.path.exists(p) else pd.DataFrame()
-    done = set(have['날짜']) if len(have) else set()
+    # 2026-12-01: 그날 저녁에 받은 줄(수집시각의 날짜 = 그 줄의 날짜)은 잠정으로 보고 다음 날 실행에서 한 번 더 받아 바꾼다.
+    if len(have) and '수집시각' in have:
+        prov = have['수집시각'].astype(str).str[:10] == have['날짜'].astype(str)
+        redo = sorted(set(have.loc[prov, '날짜'].astype(str)) - {TODAY.isoformat()})
+        if redo: have = have[~have['날짜'].astype(str).isin(redo)]; log(f'{name} 그날 받은 줄 다시 받기: {redo}')
+    done = set(have['날짜'].astype(str)) if len(have) else set()
+    emp_all = _empty_load(); emp = set(emp_all.get(name, [])); emp_new = []
+    cut = (TODAY - dt.timedelta(days=10)).isoformat()
     days, known = trading_days(start); buf = []; n = 0
     for d in days:
         ds = d.strftime('%Y-%m-%d')
-        if ds in done: continue
+        if ds in done or ds in emp: continue
         if known and ds < '2015-01-02' and False: pass
         wait_clear()
+        ok = False
         try:
-            rows, _ = call(bld, **maker(d8(d)))
+            rows, _ = call(bld, **maker(d8(d))); ok = True
         except Exception as e:
             log(f'{name} {ds} 실패: {e!r}'[:200]); rows = []
+        if ok and not rows and ds <= cut: emp_new.append(ds)   # 오류가 아닌 '빈 응답'만 기록
         if rows:
             df = pd.DataFrame(rows); df.insert(0, '날짜', ds)
             if post is not None:
@@ -328,8 +351,13 @@ def dayloop(name, bld, start, maker, every_save=250, post=None):
             have = pd.concat([have] + buf, ignore_index=True); buf = []; have.to_csv(p, index=False); log(f'{name} 중간 저장 {ds} ({len(have)}행)')
             git_save(f'{name} 중간 {ds}')
     if buf: have = pd.concat([have] + buf, ignore_index=True)
+    if emp_new:
+        emp_all[name] = sorted(emp | set(emp_new)); json.dump(emp_all, open(EMPTY_F, 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+        log(f'{name} 빈 응답 지난 거래일 {len(emp_new)}개 기록 — 다음부터 건너뜀')
     if len(have):
-        have['수집시각'] = have.get('수집시각', STAMP); have.to_csv(p, index=False); log(f'저장 {name}.csv.gz {len(have)}행')
+        # 2026-12-01: 새 줄의 수집시각이 비던 것 고침(전에는 기존 열을 그대로 써서 새 줄은 빈칸이었음)
+        have['수집시각'] = have['수집시각'].fillna(STAMP) if '수집시각' in have else STAMP
+        have.to_csv(p, index=False); log(f'저장 {name}.csv.gz {len(have)}행')
 
 
 def program(): dayloop('program_daily', 'MDCSTAT02601', START_DAYLOOP, lambda s8: dict(mktId='STK', strtDd=s8, endDd=s8, share='1', money='1'))
