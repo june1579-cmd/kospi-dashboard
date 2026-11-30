@@ -50,6 +50,9 @@ RUNS = [
     dict(key='run:reach', wf='reach.yml', br='main', label='장중 도달 확률(08:30판·검증)', need=1, grace_h=0, rerun=True, repair=True),
     dict(key='run:flow', wf='intraday-flow.yml', br='main', label='장중 선물 수급 수집·09:10판', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='수집 시간대가 지나면 다시 돌려도 의미 없음'),
     dict(key='run:pubwatch', wf='pub-watch.yml', br='main', label='미국 옵션 공개 시각 측정', need=2, grace_h=0, rerun=False, repair=True, why='한 시간마다 도는 다음 실행이 재시도 역할'),
+    # 2026-11-30 업그레이드 요청 U-1129-4: 불릴 때 한 번만 도는 카톡 워크플로 2개 — 실패하면 그 카톡이 사라지므로 알림 + 수리 요청. 다음 실행이 성공하면 스스로 닫힘
+    dict(key='run:ops-notify', wf='ops-notify.yml', br='main', label='운영 점검 카톡 보내기', need=1, grace_h=0, rerun=False, repair=True, why='이미 나간 글이 한 번 더 갈 수 있음 — 실패 로그에 발송 200 이 없을 때만 손으로 한 번 다시 실행'),
+    dict(key='run:ai-alert', wf='ai-board-alert.yml', br='main', label='AI 경고판 변동 카톡 보내기', need=1, grace_h=0, rerun=False, repair=True, why='이미 나간 글이 한 번 더 갈 수 있음 — 실패 로그에 발송 200 이 없을 때만 손으로 한 번 다시 실행'),
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)
 #                | us_am(화~토 08:40 뒤인데 오늘 06:30 뒤 갱신 없음 — 미국 장 다음 날 아침 자료) | us_pm(화~토 16:30 뒤인데 오늘 09:00 뒤 갱신 없음 — OCC 확정)
@@ -70,6 +73,8 @@ FRESH = [
     dict(key='stale:stocks', br='main', path='docs/stocks/stocks.json', label='방어종목 통합 명단 웹판', rule='age', max_h=80, repair=True),
     # 2026-11-29 업그레이드 요청 U-1128-3: 선물·옵션 원자료(fo-dashboard 가 평일 저녁 이어받음). 128시간 = 연말 휴장(12/31·1/1, 수 저녁 → 다음 월 저녁 약 120시간)을 넘기는 기준. 알림만(수리 요청은 열지 않음)
     dict(key='stale:deriv-data', br='deriv-research', path='deriv/data', label='선물·옵션 원자료', rule='age', max_h=128, repair=False, hint='fo-dashboard 의 KRX 이어받기 실행 확인 — 수리 에이전트는 deriv/collect.py·deriv/trigger.txt 를 건드리지 않음'),
+    # 2026-11-30 업그레이드 요청 U-1129-4: 장중 분봉 기록 가지(Claude 예약 「장중 분봉 매일 쌓기」 평일 16:13 만 채움). 128시간 = 연말 휴장(12/31·1/1, 수 16시 → 다음 월 16시 120시간)을 넘기는 기준. 알림만(수리 요청은 열지 않음)
+    dict(key='stale:intraday', br='intraday-data', path='intraday', label='장중 분봉 기록', rule='age', max_h=128, repair=False, hint='Claude 예약 「장중 분봉 매일 쌓기」(평일 16:13)가 돌았는지 확인'),
 ]
 
 
