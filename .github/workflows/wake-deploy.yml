@@ -51,8 +51,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WAKE_GITHUB_TOKEN: ${{ secrets.WAKE_GITHUB_TOKEN || secrets.CF_GH_DISPATCH_TOKEN }}
         run: |
-          npx --yes wrangler@3 deploy
-          printf '%s' "$WAKE_GITHUB_TOKEN" | npx --yes wrangler@3 secret put GH_TOKEN
+          npx --yes wrangler@4 deploy
+          printf '%s' "$WAKE_GITHUB_TOKEN" | npx --yes wrangler@4 secret put GH_TOKEN
       - name: 켜짐 기록(바뀐 때만)
         if: ${{ steps.s.outputs.ok == '1' }}
         run: |
