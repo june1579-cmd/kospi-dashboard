@@ -1,0 +1,33 @@
+# 금투협(FreeSIS) PC 수집 받기(2026-12-01, U-1130-2 사용자 지시 "PC 수집기에서 금투협 읽기").
+# GitHub 서버는 11/27부터 FreeSIS 접속이 막혀, 한국 PC 의 분봉 수집기(stocks/collector.py)가 07:00~21:00 30분마다 읽고
+# 내용이 바뀌었을 때만 이 워크플로를 부른다(payload = gzip+base64 JSON). 결과는 main 의 data/kofia_pc/ —
+# dashboard_collect.py 가 FreeSIS 직접 수집에 실패하면 이 사본을 쓴다. KRX 로그인·카카오톡 없음.
+name: kofia-pc
+on:
+  workflow_dispatch:
+    inputs:
+      payload: {description: 'PC 가 보낸 금투협 자료(gzip+base64 JSON)', required: true}
+permissions:
+  contents: write
+concurrency:
+  group: kofia-pc
+  cancel-in-progress: false
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q pandas==2.3.3
+      - name: 합치기
+        env:
+          KOFIA_PAYLOAD: ${{ github.event.inputs.payload }}
+        run: python kofia_pc_ingest.py
+      - name: 저장(main)
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add data/kofia_pc; git diff --cached --quiet && { echo "바뀐 것 없음"; exit 0; }
+          git commit -q -m "금투협 PC 수집 반영 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep $((5*i)); done

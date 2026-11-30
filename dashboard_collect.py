@@ -225,18 +225,26 @@ def freesis_items(s8, e8, out):
     base = 'https://freesis.kofia.or.kr'
     warm = base + '/stat/FreeSIS.do?parentDivId=MSIS10000000000000&serviceId=STATSCU0100000060'
     s = requests.Session(); s.headers['User-Agent'] = UA; s.headers['Referer'] = warm
-    try: s.get(warm, timeout=30)      # 세션 쿠키 없이는 HTML 오류가 온다
+    try: s.get(warm, timeout=12)      # 세션 쿠키 없이는 HTML 오류가 온다(12/01: 막힌 동안 오래 기다리지 않게 30 → 12초)
     except Exception as e: log(f'freesis 워밍업 실패 {e!r}')
     for fn, obj in FREESIS.items():
         try:
             body = {'dmSearch': {'tmpV40': '1000000', 'tmpV41': '1', 'tmpV1': 'D', 'tmpV45': s8, 'tmpV46': e8, 'OBJ_NM': obj}}
-            r = s.post(base + '/meta/getMetaDataList.do', json=body, timeout=30); js = r.json()
+            r = s.post(base + '/meta/getMetaDataList.do', json=body, timeout=12); js = r.json()
             if 'ds1' not in js: raise ValueError('예상 밖 응답 ' + str(js)[:150])
             df = pd.DataFrame(js['ds1'])
             cols = ['TMPV1'] + sorted([c for c in df.columns if c.startswith('TMPV') and c != 'TMPV1'], key=lambda c: int(c[4:]))
             df = df[cols].rename(columns={'TMPV1': '일자'}).sort_values('일자')
             save(df, f'{out}/{fn}.csv', fn)
-        except Exception as e: fail.append((fn, repr(e)))
+        except Exception as e:
+            # 2026-12-01(U-1130-2 사용자 지시 'PC 수집기에서 금투협 읽기'): GitHub 서버는 11/27부터 FreeSIS 접속이 막혔다.
+            # 한국 PC(분봉 수집기)가 같은 화면을 읽어 kofia-pc 워크플로로 올린 사본 data/kofia_pc/<같은 이름>.csv 가 있으면 그것을 쓴다(형식 같음).
+            pcf = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'kofia_pc', fn + '.csv')
+            try:
+                pc = pd.read_csv(pcf, encoding='utf-8-sig', dtype={'일자': str})
+                pc = pc[(pc['일자'] >= s8) & (pc['일자'] <= e8)].sort_values('일자')
+                save(pc, f'{out}/{fn}.csv', fn); log(f'{fn}: FreeSIS 직접 실패({type(e).__name__}) → PC 수집 사본 사용(마지막 {pc["일자"].iloc[-1]})')
+            except Exception as e2: fail.append((fn, repr(e) + ' · PC 사본도 못 씀: ' + repr(e2)[:80]))
 
 # ---------------------------------------------------------------- 11 다음 금융(장 마감 직후 잠정치) — 15:40 실행에서 KRX 03 파일에 오늘 줄이 없을 때만
 DAUM = 'https://finance.daum.net/api'
