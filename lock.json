@@ -1,12 +1,14 @@
 {
- "holder": "",
- "last": "short-backfill (main)",
- "released": "2026-12-01T02:35:32+00:00",
+ "holder": "46592610642-1-update",
+ "who": "dashboard-update (main)",
+ "at": "2026-12-01T06:43:38+00:00",
+ "until": "2026-12-01T07:33:38+00:00",
  "day": "2026-12-01",
- "n": 3,
+ "n": 4,
  "log": [
   "09:25 dashboard-update (main)",
   "10:24 dashboard-update (main)",
-  "11:15 short-backfill (main)"
+  "11:15 short-backfill (main)",
+  "15:43 dashboard-update (main)"
  ]
 }
