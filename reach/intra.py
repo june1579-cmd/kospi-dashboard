@@ -24,6 +24,7 @@ DCOL = ['iv', 'ivchg', 'ivrv', 'pcr', 'bdev', 'prog_na', 'prog_ar', 'wall_c', 'w
 # 2026-12-01: 일별 선물·옵션·프로그램 자료 묶음(변형). 기본 꼴보다 같은 날들에서 3% 이상 낫고 p<0.05 일 때만 자동으로 쓴다(사용자 기준).
 VARS = {'vol': ([], ['iv', 'ivrv']), 'flow': (['pcr', 'bdev', 'prog_na', 'wall_c', 'wall_p'], []), 'vol+flow': (['pcr', 'bdev', 'prog_na', 'wall_c', 'wall_p'], ['iv', 'ivrv'])}
 # 2026-12-01: 장중 옵션(월물·위클리 목·월 등가격 근처 1분봉) 묶음. 그 시각까지의 콜/풋 거래량 비율·등가격 프리미엄(하루 내재 변동)·풋/콜 비대칭·09:30 대비 변화.
+VLABEL = {'vol': '일별 변동성', 'flow': '일별 수급', 'vol+flow': '일별 변동성·수급', 'opt_iv': '장중 옵션 프리미엄', 'opt_flow': '장중 옵션 거래량·비대칭', 'opt': '장중 옵션 전부'}
 OT = {'1000': '100000', '1300': '130000', '1450': '145000', '1540': '154000'}
 OCOLS = ('opcr', 'oimd', 'oimw', 'oskew', 'odimd')
 
@@ -339,9 +340,12 @@ def evaluate(T, key, sp, start=100, step=5):
         tried[vn] = dict(imp=round(ig, 1), p=round(pg, 3), cover=round(float(np.mean((y[ok] >= lo_g[ok]) & (y[ok] <= hi_g[ok])) * 100), 1))
         if ig >= 3 and pg < 0.05 and (best is None or ig > tried[best]['imp']): best = vn
     out.update(vars=tried, use=best)
-    if best:
-        Bx = BG[best]; out['imp_base'] = out['imp']; out['imp'] = round(float(-(Bx - Bb).mean() / Bb.mean() * 100), 1); out['cover'] = tried[best]['cover']
-        out['grade'] = out['grade'] + f' · {best} 묶음 사용(기본 꼴보다 {tried[best]["imp"]}%)'
+    if best:                                                      # 쓰게 된 꼴로 비교 대상 대비 개선·p·등급을 다시 매긴다
+        Bx = BG[best]; dx = Bx - Bb; rx = block_ci(dx, B=1000, L=5) / Bb.mean(); ix = float(-dx.mean() / Bb.mean() * 100); px = float(np.mean(rx >= 0))
+        out.update(imp_base=out['imp'], p_base=out['p'], imp=round(ix, 1), p=round(px, 3), cover=tried[best]['cover'],
+                   ci90=[round(float(-np.percentile(rx, 95) * 100), 1), round(float(-np.percentile(rx, 5) * 100), 1)])
+        g0 = '관찰 · 비교 대상보다 나음' if (ix >= 3 and px < 0.05) else ('관찰 · 차이 뚜렷하지 않음' if ix > 0 else '관찰 · 비교 대상보다 못함(참고만)')
+        out['grade'] = g0 + f' · {VLABEL.get(best, best)} 더한 꼴 사용(기본 꼴보다 {tried[best]["imp"]}%, p {tried[best]["p"]})'
     return out
 
 
