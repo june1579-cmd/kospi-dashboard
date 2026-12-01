@@ -49,7 +49,10 @@ def run_board(key, k, code, late=None):
         git(ROOT, "pull", "-q", "--rebase", "origin", "main")           # 06:50판(pre.json)·학습값을 최신으로
         from reach import intra, live
         asof = tn.strftime("%Y-%m-%d %H:%M")
-        if key == "b0810": res = intra.run_0810(KIS(gap=0.08), asof=asof, late=late)
+        if key == "b0810":                                              # 30종목 시세를 빨리 받도록 이때만 호출 간격을 줄인다(토큰은 하나만 쓴다)
+            g = k.gap; k.gap = 0.08
+            try: res = intra.run_0810(k, asof=asof, late=late)
+            finally: k.gap = g
         elif key == "b0850": res = live.run_fo(fut_now(k, code), fut_code=code, asof=asof, late=late)
         elif key == "b1540": res = intra.run_1540(index_now(k), fut_now(k, code), fut_code=code, asof=asof, late=late)
         else: res = intra.run_intra(key[1:], index_now(k), fut_now(k, code), fut_code=code, asof=asof, late=late)

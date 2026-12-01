@@ -283,7 +283,7 @@ def _save(key, res, log=True):
     if log and not any('시험' in x for x in res['status']):
         d = os.path.join(OUT, 'log'); os.makedirs(d, exist_ok=True)
         keep = {k: res[k] for k in ('kind', 'label', 'built', 'asof', 'for_date', 'status', 'ref_price', 'ladders', 'extra') if k in res}
-        keep['ladders'] = {k: dict(v, p=v['p'][:60]) for k, v in keep.get('ladders', {}).items()}
+        keep['ladders'] = {k: dict(q=v['q'], seen=v.get('seen'), p_rep={'0.5': v['p'][4], '1.0': v['p'][9], '1.5': v['p'][14], '2.0': v['p'][19], '3.0': v['p'][29]}) for k, v in keep.get('ladders', {}).items()}   # 기록은 가볍게(대표 칸만)
         json.dump(keep, open(os.path.join(d, f"{res['for_date']}_{key}.json"), 'w', encoding='utf-8'), ensure_ascii=False)
     print(res['label'], '저장', res['for_date'], '· 상태', res['status'] or '정상', flush=True)
     return res
