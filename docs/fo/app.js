@@ -328,13 +328,45 @@
     });
     box.replaceChildren(ul);
   };
+  // ------------------------------------------------------------ 예측 성적표: 하루치 한 표(세로 = 항목, 가로 = 지수 3개) — 표시만
+  D.score_day = (box) => {
+    const rc = ok('score_recent'); const nx = ok('score_next') || []; const st = ok('score_stats') || [];
+    if (!rc || !rc.length) { msg(box, '성적표가 아직 없습니다.'); return; }
+    const ds = [...new Map(rc.map((r) => [r.date, r.date_md])).entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+    const s = document.getElementById('s-score-d');
+    if (s) {
+      const cur = s.value;
+      if (s.options.length !== ds.length || s.options[0].value !== ds[0][0]) { s.replaceChildren(...ds.map(([d, m]) => new Option(m, d))); if (ds.some((x) => x[0] === cur)) s.value = cur; }
+      if (!s.dataset.on) { s.dataset.on = '1'; document.querySelectorAll('[data-score-step]').forEach((b) => b.addEventListener('click', () => { const i = s.selectedIndex - (+b.dataset.scoreStep); if (i >= 0 && i < s.options.length) { s.selectedIndex = i; s.dispatchEvent(new Event('change')); } })); }
+    }
+    const d = sel('s-score-d', ds[0][0]); const per = sel('s-score-p', 'b250'); const ps = document.getElementById('s-score-p');
+    const K = [['spx', 'S&P500'], ['ndx', '나스닥100'], ['k200', '코스피200']];
+    const R = K.map(([k]) => rc.find((r) => r.id === `${k}_${d}`) || null); const N = K.map(([k]) => nx.find((r) => r.id === k) || null);
+    const P = K.map((_, i) => (!R[i] && N[i] && N[i].target === d ? N[i] : null)); const Q = K.map(([k]) => st.find((r) => r.id === `${k}_${per}`) || null);
+    const hit = (f) => (i) => { const v = R[i] ? R[i][f] : ''; return v === '맞음' ? ['맞음 ✓', 'fo-okc'] : v === '틀림' ? ['틀림 ✗', 'fo-ng'] : [P[i] ? '채점 전' : '—', 'fo-mut']; };
+    const val = (A, f, ft) => (i) => { const r = A[i]; if (!r || r[f] === null || r[f] === undefined || r[f] === '') return ['—', 'fo-mut']; return [fmt(r[f], ft), '']; };
+    const both = (f, ft) => (i) => val(R[i] ? R : P, f, ft)(i);
+    const dir = (A) => (i) => { const r = A[i]; return r && r.dir_pred ? [`${r.dir_pred} ${fmt(r.p_up, 'pct1')}`, r.dir_pred === '상승' ? 'fo-up' : 'fo-dn'] : ['—', 'fo-mut']; };
+    const ret = (i) => { const r = R[i]; if (!r || r.act_ret === null || r.act_ret === undefined) return ['—', 'fo-mut']; return [fmt(r.act_ret, 'spct2'), r.act_ret > 0 ? 'fo-up' : r.act_ret < 0 ? 'fo-dn' : '']; };
+    const rows = [['방향', hit('dir_hit')], ['고점', hit('h_hit')], ['저점', hit('l_hit')], ['실제 등락', ret], ['예상 방향', (i) => dir(R[i] ? R : P)(i)],
+      ['예상 고점', both('pred_h', 'n2')], ['실제 고점', val(R, 'act_h', 'n2')], ['고점 차이', val(R, 'h_err_pct', 'spct2')],
+      ['예상 저점', both('pred_l', 'n2')], ['실제 저점', val(R, 'act_l', 'n2')], ['저점 차이', val(R, 'l_err_pct', 'spct2')],
+      ['고점 80% 범위', both('h_band')], ['저점 80% 범위', both('l_band')], ['기준가(전일 종가)', both('base_close', 'n2')], ['구분', (i) => (R[i] ? [R[i].src, ''] : P[i] ? ['장 전 예측', ''] : ['—', 'fo-mut'])],
+      [`통계 — ${ps && ps.selectedOptions[0] ? ps.selectedOptions[0].textContent : '최근 250거래일'}`],
+      ['방향 적중률', val(Q, 'dir_acc', 'pct1')], ['95% 구간', val(Q, 'dir_ci')], ['늘 상승일 때', val(Q, 'base_acc', 'pct1')], ['고점 범위 적중', val(Q, 'h_cov', 'pct1')], ['저점 범위 적중', val(Q, 'l_cov', 'pct1')],
+      ['고·저 모두 적중', val(Q, 'both_cov', 'pct1')], ['고점 평균 오차', val(Q, 'h_mae', 'pct2')], ['저점 평균 오차', val(Q, 'l_mae', 'pct2')], ['채점일 수', val(Q, 'dir_n', 'n0')],
+      ['다음 거래일 예상'], ['대상일', val(N, 'target_md')], ['예상 방향', dir(N)], ['예상 고점', val(N, 'pred_h', 'n2')], ['예상 저점', val(N, 'pred_l', 'n2')], ['고점 80% 범위', val(N, 'h_band')], ['저점 80% 범위', val(N, 'l_band')], ['기록', val(N, 'state')]];
+    const t = el('table', 'fo-sd'); const hr = el('tr'); hr.append(el('th', '', (ds.find((x) => x[0] === d) || ['', ''])[1])); K.forEach(([, nm]) => hr.append(el('th', '', nm))); const th0 = el('thead'); th0.append(hr); const tb = el('tbody');
+    rows.forEach(([lab, fn]) => { const tr = el('tr'); if (!fn) { tr.className = 'fo-sd-g'; const td = el('td', '', lab); td.colSpan = 4; tr.append(td); } else { tr.append(el('td', '', lab)); K.forEach((_, i) => { const [tx, cls] = fn(i); tr.append(el('td', cls, tx)); }); } tb.append(tr); });
+    t.append(th0, tb); box.replaceChildren(t);
+  };
   D.bar = (e) => { const m = (ok('meta') || [{}])[0]; e.textContent = loadErr ? '자료를 읽지 못했습니다' : `계산 ${m.built || '—'} · 미국 ${mdOf(m.us_asof)} · 한국 ${mdOf(m.kr_asof)} 종가까지`; };
 
   // ------------------------------------------------------------ 실행
   const run = (name) => document.querySelectorAll(`[data-draw="${name}"]`).forEach((e) => { try { D[name](e); } catch (err) { console.error(name, err); if (e.classList.contains('fo-box')) msg(e, '이 그래프를 그리지 못했습니다.'); } });
   const runAll = () => { document.querySelectorAll('[data-v]').forEach((e) => { try { D.v(e); } catch (err) { e.textContent = '—'; } }); document.querySelectorAll('[data-table]').forEach((e) => { try { D.table(e); } catch (err) { console.error(err); msg(e, '이 표를 그리지 못했습니다.'); } });
     ['bar', 'passlist', 'cards', 'exp_sel', 'xc_sel'].forEach(run); Object.keys(D).filter((k) => !['v', 'table', 'bar', 'passlist', 'cards', 'exp_sel', 'xc_sel'].includes(k)).forEach(run); };
-  const redraw = { 'r-us': ['us_px'], 's-cftc-mkt': ['cftc_net', 'cftc_ls', 'cftc_ratio', 'cftc_oi'], 's-cftc-who': ['cftc_ls', 'cftc_ratio'], 'r-cftc': ['cftc_net', 'cftc_ls', 'cftc_ratio', 'cftc_oi'], 's-pc': ['us_pc'], 'r-pc': ['us_pc', 'us_oi'], 'r-vix': ['us_vix'],
+  const redraw = { 's-score-d': ['score_day'], 's-score-p': ['score_day'], 'r-us': ['us_px'], 's-cftc-mkt': ['cftc_net', 'cftc_ls', 'cftc_ratio', 'cftc_oi'], 's-cftc-who': ['cftc_ls', 'cftc_ratio'], 'r-cftc': ['cftc_net', 'cftc_ls', 'cftc_ratio', 'cftc_oi'], 's-pc': ['us_pc'], 'r-pc': ['us_pc', 'us_oi'], 'r-vix': ['us_vix'],
     'r-kr': ['kr_px', 'kr_oi'], 's-inv': ['kr_inv'], 's-unit': ['kr_inv', 'kr_cum'], 'r-inv': ['kr_inv', 'kr_cum'], 'r-kpc': ['kr_pc', 'kr_vk'], 's-exp': ['kr_strike'], 's-ov': ['overlay'], 'r-ov': ['overlay'], 's-sc': ['scatter'], 's-cal-t': ['calib'], 's-cal-h': ['calib'], 's-xc': ['xcorr'] };
   const start = () => {
     Object.keys(redraw).forEach((id) => { const s = document.getElementById(id); if (s) s.addEventListener('change', () => redraw[id].forEach(run)); });
