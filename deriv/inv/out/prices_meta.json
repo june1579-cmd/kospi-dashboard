@@ -4,10 +4,10 @@
   "name": "KODEX 인버스",
   "times": 1.0,
   "note": "새로 받음",
-  "real_days": 4234,
+  "real_days": 4236,
   "unit_changes": 1,
   "real_from": "2009-09-17",
-  "corr_with_futures": 0.9881,
+  "corr_with_futures": 0.9882,
   "eval_real_share": 1.0
  },
  "inv2": {
@@ -15,7 +15,7 @@
   "name": "KODEX 200선물인버스2X",
   "times": 2.0,
   "note": "새로 받음",
-  "real_days": 2497,
+  "real_days": 2499,
   "unit_changes": 3,
   "real_from": "2016-09-23",
   "corr_with_futures": 0.9915,
