@@ -328,7 +328,7 @@
     });
     box.replaceChildren(ul);
   };
-  // ------------------------------------------------------------ 예측 성적표: 하루치 한 표(세로 = 항목, 가로 = 지수 3개) — 표시만
+  // ------------------------------------------------------------ 예측 성적표: 하루치 한 표(세로 = 항목, 가로 = 지수 3개). 위 = 가장 늦은 예측 시점, 아래 = 시점별 갱신 이력 — 표시만
   D.score_day = (box) => {
     const rc = ok('score_recent'); const nx = ok('score_next') || []; const st = ok('score_stats') || [];
     if (!rc || !rc.length) { msg(box, '성적표가 아직 없습니다.'); return; }
@@ -340,24 +340,41 @@
       if (!s.dataset.on) { s.dataset.on = '1'; document.querySelectorAll('[data-score-step]').forEach((b) => b.addEventListener('click', () => { const i = s.selectedIndex - (+b.dataset.scoreStep); if (i >= 0 && i < s.options.length) { s.selectedIndex = i; s.dispatchEvent(new Event('change')); } })); }
     }
     const d = sel('s-score-d', ds[0][0]); const per = sel('s-score-p', 'b250'); const ps = document.getElementById('s-score-p');
-    const K = [['spx', 'S&P500'], ['ndx', '나스닥100'], ['k200e', '코스피200 전날 저녁'], ['k200', '코스피200 아침']];
-    const R = K.map(([k]) => rc.find((r) => r.id === `${k}_${d}`) || null); const N = K.map(([k]) => nx.find((r) => r.id === k) || null);
-    const P = K.map((_, i) => (!R[i] && N[i] && N[i].target === d ? N[i] : null)); const Q = K.map(([k]) => st.find((r) => r.id === `${k}_${per}`) || null);
-    const hit = (f) => (i) => { const v = R[i] ? R[i][f] : ''; return v === '맞음' ? ['맞음 ✓', 'fo-okc'] : v === '틀림' ? ['틀림 ✗', 'fo-ng'] : [P[i] ? '채점 전' : '—', 'fo-mut']; };
-    const val = (A, f, ft) => (i) => { const r = A[i]; if (!r || r[f] === null || r[f] === undefined || r[f] === '') return ['—', 'fo-mut']; return [fmt(r[f], ft), '']; };
-    const both = (f, ft) => (i) => val(R[i] ? R : P, f, ft)(i);
-    const dir = (A) => (i) => { const r = A[i]; return r && r.dir_pred ? [`${r.dir_pred} ${fmt(r.p_up, 'pct1')}`, r.dir_pred === '상승' ? 'fo-up' : 'fo-dn'] : ['—', 'fo-mut']; };
-    const ret = (i) => { const r = R[i]; if (!r || r.act_ret === null || r.act_ret === undefined) return ['—', 'fo-mut']; return [fmt(r.act_ret, 'spct2'), r.act_ret > 0 ? 'fo-up' : r.act_ret < 0 ? 'fo-dn' : '']; };
-    const rows = [['방향', hit('dir_hit')], ['고점', hit('h_hit')], ['저점', hit('l_hit')], ['실제 등락', ret], ['예상 방향', (i) => dir(R[i] ? R : P)(i)],
-      ['예상 고점', both('pred_h', 'n2')], ['실제 고점', val(R, 'act_h', 'n2')], ['고점 차이', val(R, 'h_err_pct', 'spct2')],
-      ['예상 저점', both('pred_l', 'n2')], ['실제 저점', val(R, 'act_l', 'n2')], ['저점 차이', val(R, 'l_err_pct', 'spct2')],
-      ['고점 80% 범위', both('h_band')], ['저점 80% 범위', both('l_band')], ['기준가(전일 종가)', both('base_close', 'n2')], ['구분', (i) => (R[i] ? [R[i].src, ''] : P[i] ? ['장 전 예측', ''] : ['—', 'fo-mut'])],
-      [`통계 — ${ps && ps.selectedOptions[0] ? ps.selectedOptions[0].textContent : '최근 250거래일'}`],
-      ['방향 적중률', val(Q, 'dir_acc', 'pct1')], ['95% 구간', val(Q, 'dir_ci')], ['늘 상승일 때', val(Q, 'base_acc', 'pct1')], ['고점 범위 적중', val(Q, 'h_cov', 'pct1')], ['저점 범위 적중', val(Q, 'l_cov', 'pct1')],
-      ['고·저 모두 적중', val(Q, 'both_cov', 'pct1')], ['고점 평균 오차', val(Q, 'h_mae', 'pct2')], ['저점 평균 오차', val(Q, 'l_mae', 'pct2')], ['채점일 수', val(Q, 'dir_n', 'n0')],
-      ['다음 거래일 예상'], ['대상일', val(N, 'target_md')], ['예상 방향', dir(N)], ['예상 고점', val(N, 'pred_h', 'n2')], ['예상 저점', val(N, 'pred_l', 'n2')], ['고점 80% 범위', val(N, 'h_band')], ['저점 80% 범위', val(N, 'l_band')], ['기록', val(N, 'state')]];
-    const t = el('table', 'fo-sd'); const hr = el('tr'); hr.append(el('th', '', (ds.find((x) => x[0] === d) || ['', ''])[1])); K.forEach(([, nm]) => hr.append(el('th', '', nm))); const th0 = el('thead'); th0.append(hr); const tb = el('tbody');
-    rows.forEach(([lab, fn]) => { const tr = el('tr'); if (!fn) { tr.className = 'fo-sd-g'; const td = el('td', '', lab); td.colSpan = K.length + 1; tr.append(td); } else { tr.append(el('td', '', lab)); K.forEach((_, i) => { const [tx, cls] = fn(i); tr.append(el('td', cls, tx)); }); } tb.append(tr); });
+    // 지수마다 예측 시점 3칸(없는 칸은 null): 1차 = 전날 저녁·장 전, 2차 = 아침, 3차 = 개장 직후
+    const G = [['S&P500', ['spx', null, 'spxo']], ['나스닥100', ['ndx', null, 'ndxo']], ['코스피200', ['k200e', 'k200', 'k200o']]];
+    const nxOf = (k) => nx.find((r) => r.id === k) || null;
+    const recOf = (k) => (k ? rc.find((r) => r.id === `${k}_${d}`) || null : null);
+    const penOf = (k) => { const n = k ? nxOf(k) : null; return n && n.target === d && n.pred_h !== null && n.pred_h !== undefined ? n : null; };
+    const lab = (k) => { const n = nxOf(k); return n ? `${n.stage} ${n.when}` : ''; };
+    const best = G.map(([, ks]) => { for (let i = 2; i >= 0; i--) { const r = recOf(ks[i]) || penOf(ks[i]); if (r) return [ks[i], r, !!recOf(ks[i])]; } return [null, null, false]; });
+    const mk = (v, pend) => (v === '맞음' ? ['맞음 ✓', 'fo-okc'] : v === '틀림' ? ['틀림 ✗', 'fo-ng'] : [pend ? '채점 전' : '—', 'fo-mut']);
+    const top = (f, ft, only) => (i) => { const [, r, g] = best[i]; if (!r || (only && !g) || r[f] === null || r[f] === undefined || r[f] === '') return ['—', 'fo-mut']; return [fmt(r[f], ft), '']; };
+    const hit = (f) => (i) => { const [, r, g] = best[i]; return mk(g ? r[f] : '', r && !g); };
+    const dirT = (r) => (r && r.dir_pred ? [`${r.dir_pred} ${fmt(r.p_up, 'pct1')}`, r.dir_pred === '상승' ? 'fo-up' : 'fo-dn'] : ['—', 'fo-mut']);
+    const ret = (i) => { const [, r, g] = best[i]; if (!g || r.act_ret === null || r.act_ret === undefined) return ['—', 'fo-mut']; return [fmt(r.act_ret, 'spct2'), r.act_ret > 0 ? 'fo-up' : r.act_ret < 0 ? 'fo-dn' : '']; };
+    const sm = (v) => (v === '맞음' ? ' ✓' : v === '틀림' ? ' ✗' : ''); const sc = (v) => (v === '맞음' ? 'fo-okc' : v === '틀림' ? 'fo-ng' : '');
+    // 여러 줄 칸: [[글, 클래스], …]
+    const hist = (slot) => (i) => { const k = G[i][1][slot]; if (!k) return [['해당 없음', 'fo-mut']]; const r = recOf(k); const p = r || penOf(k);
+      if (!p) return [[lab(k), 'fo-mut'], ['기록 없음', 'fo-mut']];
+      return [[lab(k), 'fo-mut'], [`${p.dir_pred || '—'} ${fmt(p.p_up, 'pct1')}${r ? sm(r.dir_hit) : ''}`, r ? sc(r.dir_hit) : ''], [`고 ${fmt(p.pred_h, 'n2')}${r ? sm(r.h_hit) : ''}`, r ? sc(r.h_hit) : ''], [`저 ${fmt(p.pred_l, 'n2')}${r ? sm(r.l_hit) : ''}`, r ? sc(r.l_hit) : ''], [r ? r.src : '채점 전', 'fo-mut']]; };
+    const stat = (slot) => (i) => { const k = G[i][1][slot]; if (!k) return [['해당 없음', 'fo-mut']]; const q = st.find((r) => r.id === `${k}_${per}`);
+      if (!q || !q.dir_n) return [[lab(k), 'fo-mut'], ['채점된 날 없음', 'fo-mut']];
+      return [[lab(k), 'fo-mut'], [`방향 ${fmt(q.dir_acc, 'pct1')}`, ''], [`오차 고 ${fmt(q.h_mae, 'n2')} · 저 ${fmt(q.l_mae, 'n2')}%`, ''], [`범위 ${fmt(q.h_cov, 'n0')} · ${fmt(q.l_cov, 'n0')}%`, ''], [`${fmt(q.dir_n, 'n0')}일`, 'fo-mut']]; };
+    const next = (slot) => (i) => { const k = G[i][1][slot]; if (!k) return [['해당 없음', 'fo-mut']]; const n = nxOf(k); if (!n) return [['—', 'fo-mut']];
+      if (n.pred_h === null || n.pred_h === undefined) return [[lab(k), 'fo-mut'], [n.state || '대기', 'fo-mut']];
+      return [[lab(k), 'fo-mut'], [`${n.dir_pred} ${fmt(n.p_up, 'pct1')}`, n.dir_pred === '상승' ? 'fo-up' : 'fo-dn'], [`고 ${fmt(n.pred_h, 'n2')}`, ''], [`저 ${fmt(n.pred_l, 'n2')}`, ''], [n.state || '', 'fo-mut']]; };
+    const nxDay = (nx[0] && nx[0].target_md) || '';
+    const rows = [['예측 시점', (i) => (best[i][0] ? [lab(best[i][0]), 'fo-mut'] : ['—', 'fo-mut'])], ['방향', hit('dir_hit')], ['고점', hit('h_hit')], ['저점', hit('l_hit')], ['실제 등락', ret], ['예상 방향', (i) => dirT(best[i][1])],
+      ['예상 고점', top('pred_h', 'n2')], ['실제 고점', top('act_h', 'n2', 1)], ['고점 차이', top('h_err_pct', 'spct2', 1)], ['예상 저점', top('pred_l', 'n2')], ['실제 저점', top('act_l', 'n2', 1)], ['저점 차이', top('l_err_pct', 'spct2', 1)],
+      ['고점 80% 범위', top('h_band')], ['저점 80% 범위', top('l_band')], ['기준가(전일 종가)', top('base_close', 'n2')],
+      ['갱신 이력 — 시점별 예측(갱신 전 값 포함)'], ['1차', hist(0), 1], ['2차', hist(1), 1], ['3차', hist(2), 1],
+      [`통계 — ${ps && ps.selectedOptions[0] ? ps.selectedOptions[0].textContent : '최근 250거래일'}, 시점별`], ['1차', stat(0), 1], ['2차', stat(1), 1], ['3차', stat(2), 1],
+      [`다음 거래일(${nxDay}) 예상 — 시점별`], ['1차', next(0), 1], ['2차', next(1), 1], ['3차', next(2), 1]];
+    const t = el('table', 'fo-sd'); const hr = el('tr'); hr.append(el('th', '', (ds.find((x) => x[0] === d) || ['', ''])[1])); G.forEach(([nm]) => hr.append(el('th', '', nm))); const th0 = el('thead'); th0.append(hr); const tb = el('tbody');
+    rows.forEach(([lb, fn, multi]) => { const tr = el('tr');
+      if (!fn) { tr.className = 'fo-sd-g'; const td = el('td', '', lb); td.colSpan = G.length + 1; tr.append(td); } else { tr.append(el('td', '', lb)); G.forEach((_, i) => { const v = fn(i);
+        if (multi) { const td = el('td', 'fo-sd-m'); v.forEach(([tx, cls]) => td.append(el('div', cls, tx))); tr.append(td); } else tr.append(el('td', v[1], v[0])); }); }
+      tb.append(tr); });
     t.append(th0, tb); box.replaceChildren(t);
   };
   D.bar = (e) => { const m = (ok('meta') || [{}])[0]; e.textContent = loadErr ? '자료를 읽지 못했습니다' : `계산 ${m.built || '—'} · 미국 ${mdOf(m.us_asof)} · 한국 ${mdOf(m.kr_asof)} 종가까지`; };

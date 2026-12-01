@@ -458,14 +458,26 @@ def run_model(us, kr, cf, pxc):
 def t_score(px, kr, us):
     if 'prob' not in T: raise RuntimeError('방향 확률 표가 없어 채점할 예측이 없음')
     fr = {}
+    def js(path):
+        try: return json.load(open(path, encoding='utf-8'))
+        except Exception: return {}
+    ot = js(os.path.join(FD, 'open_today.json'))   # 미국 지수 오늘 시가(collect_us.py open) — 23:36 KST 계산이 '개장 직후' 예측에 쓴다
     for t in ('spx', 'ndx'):
         g = px[px['sym'] == t].set_index('date').sort_index()
-        if len(g) > 1000: fr[t] = (g.rename(columns={'open': 'o', 'high': 'h', 'low': 'l', 'close': 'c'})[['o', 'h', 'l', 'c']], us['vix'])
+        if len(g) <= 1000: continue
+        g = g.rename(columns={'open': 'o', 'high': 'h', 'low': 'l', 'close': 'c'})[['o', 'h', 'l', 'c']]
+        o_ = ot.get(t) or {}; on_ = float(o_['open']) if o_.get('date', '') > g.index[-1] and o_.get('open') else np.nan
+        fr[t] = dict(df=g, iv=us['vix']); fr[t + 'o'] = dict(df=g, iv=us['vix'], open_mode=True, open_next=on_)
     k = kr[['k200_open', 'k200_high', 'k200_low', 'k200']].rename(columns={'k200_open': 'o', 'k200_high': 'h', 'k200_low': 'l', 'k200': 'c'}).apply(pd.to_numeric, errors='coerce')
-    fr['k200e'] = (k, kr['vkospi'])   # 전날 저녁 예측: 중심 이동 없음
+    fr['k200e'] = dict(df=k, iv=kr['vkospi'])   # 전날 저녁 예측: 중심 이동 없음
+    # 야간선물: 코스피 대시보드 수집(08:23)보다 먼저, 장중 도달 확률 06:50판(reach pre, 06:31 계산)이 KIS 1분봉으로 받은 값이 있으면 그것을 쓴다 → 06:37 계산에 야간선물이 들어감
+    nn = float(kr['night_pct'].iloc[-1]); pre = js(os.path.join(ROOT, 'docs', 'reach', 'data', 'pre.json'))
+    if not np.isfinite(nn) and pre.get('base_date') == kr.index[-1] and (pre.get('inputs') or {}).get('야간선물(%)') is not None: nn = float(pre['inputs']['야간선물(%)'])
     kx = CTX.get('kx')
-    if kx is not None and 'us_on' in kx: fr['k200'] = (k, kr['vkospi'], kx.shift(1), kx.iloc[-1].to_numpy(float), kr['night_pct'].shift(1), float(kr['night_pct'].iloc[-1]))   # 그날 시초가 전에 끝난 미국 장·야간선물
-    else: unk('예측 성적표 — 코스피200 중심 이동', '간밤 미국 등락을 계산하지 못해 중심을 0으로 둠'); fr['k200'] = (k, kr['vkospi'])
+    if kx is not None and 'us_on' in kx: fr['k200'] = dict(df=k, iv=kr['vkospi'], X=kx.shift(1), x_next=kx.iloc[-1].to_numpy(float), night=kr['night_pct'].shift(1), night_next=nn)   # 그날 시초가 전에 끝난 미국 장·야간선물
+    else: unk('예측 성적표 — 코스피200 중심 이동', '간밤 미국 등락을 계산하지 못해 중심을 0으로 둠'); fr['k200'] = dict(df=k, iv=kr['vkospi'])
+    post = js(os.path.join(ROOT, 'docs', 'reach', 'data', 'post.json')); so = (post.get('ref_price') or {}).get('S_o')   # 09:00 시가: 장중 도달 확률 09:10판(KIS 실시간)
+    fr['k200o'] = dict(df=k, iv=kr['vkospi'], open_mode=True, open_next=float(so) if so and str(post.get('for_date', '')) > kr.index[-1] else np.nan)
     hol = set(json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays', [])) if os.path.exists(os.path.join(ROOT, 'pkg', 'holidays_kr.json')) else set()
     scorecard.run(T, fr, CTX.get('paths', {}), T['prob'] + CTX.get('prob_extra', []), hol, os.path.join(FD, 'pred_log.csv'))
     if (kr['k200_high'].tail(3).isna()).any(): unk('예측 성적표 — 코스피200 고점·저점', '최근 며칠 고가·저가가 저장소에 없어 그날은 채점하지 않음')

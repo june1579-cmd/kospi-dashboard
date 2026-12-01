@@ -88,6 +88,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 /* 성적표 하루치 한 표(2026-12-01) — 좌우 스크롤 없이 화면 폭에 맞춤 */
 .fo table.fo-sd{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12.5px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .fo table.fo-sd th,.fo table.fo-sd td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;vertical-align:top}
-.fo table.fo-sd th:first-child,.fo table.fo-sd td:first-child{text-align:left;color:var(--mut);width:22%}
+.fo table.fo-sd th:first-child,.fo table.fo-sd td:first-child{text-align:left;color:var(--mut);width:25%}
+.fo table.fo-sd td.fo-sd-m div{line-height:1.45}.fo table.fo-sd td.fo-sd-m div:first-child{font-size:11.5px}
 .fo table.fo-sd th{font-weight:600}.fo table.fo-sd tr.fo-sd-g td{color:var(--fg);font-weight:600;background:var(--bg)}
 .fo .fo-stepb{font:inherit;font-size:12.5px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--fg);cursor:pointer}

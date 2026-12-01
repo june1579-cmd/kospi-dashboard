@@ -23,7 +23,9 @@ import pandas as pd
 KST = ZoneInfo('Asia/Seoul'); NY = ZoneInfo('America/New_York')
 US_HOL = {'2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
           '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24'}
-TARGETS = (('spx', 'S&P500', '미국'), ('ndx', '나스닥100', '미국'), ('k200e', '코스피200(전날 저녁)', '한국'), ('k200', '코스피200(아침)', '한국'))
+# (키, 지수, 시장, 예측 시점, 계산 시각 KST) — 한 지수를 여러 시점에 예측하고 시점마다 따로 기록·채점한다(갱신 전 값도 남음)
+TARGETS = (('spx', 'S&P500', '미국', '장 전', '06:37'), ('spxo', 'S&P500', '미국', '개장 직후', '23:36'), ('ndx', '나스닥100', '미국', '장 전', '06:37'), ('ndxo', '나스닥100', '미국', '개장 직후', '23:36'),
+           ('k200e', '코스피200', '한국', '전날 저녁', '19:17'), ('k200', '코스피200', '한국', '아침', '06:37'), ('k200o', '코스피200', '한국', '개장 직후', '09:17'))
 WQ, WB, WV, BT, CAL = 500, 1000, 20, 250, 250            # 분위수 창 · 갭 회귀 창 · 변동성 창 · 과거 검증 일수
 QS = (0.10, 0.50, 0.90)
 LOGCOLS = ['target', 'tkey', 'made_kst', 'base_date', 'base_close', 'p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi', 'x_us', 'note']
@@ -50,7 +52,7 @@ def open_at(d, mkt):
 def md(d): return f'{int(d[5:7])}/{int(d[8:10])}({WD[pd.Timestamp(d).weekday()]})'
 
 
-def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan):
+def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan, open_mode=False, open_next=np.nan):
     """df: 날짜 색인, o·h·l·c. 돌려줌: 과거 검증 대상일(마지막 BT일) + 다음 거래일('NEXT')의 예상 고점·저점.
     변동성 = sqrt(직전 10거래일 평균 고저 폭 × 내재변동성(VIX·VKOSPI)÷√252)  ← 2026-12-01 검증에서 종가 등락 표준편차보다 오차가 작았음
     중심   = 시초가 갭 회귀. X(간밤 미국 장 지표 여러 개)로 맞추고, 야간선물 값이 있는 날은 야간선물 하나로 맞춘 값을 쓴다(검증에서 오차가 가장 작았음)."""
@@ -58,7 +60,7 @@ def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan):
     bad = ~((df['h'] > 0) & (df['l'] > 0) & (df['h'] >= df['l']))
     df.loc[bad, ['h', 'l']] = np.nan
     c = df['c'].to_numpy(float); pc = np.r_[np.nan, c[:-1]]; h = df['h'].to_numpy(float); l = df['l'].to_numpy(float)
-    rh = 100 * (h / pc - 1); rl = 100 * (l / pc - 1); rg = 100 * (h - l) / pc
+    rh = 100 * (h / pc - 1); rl = 100 * (l / pc - 1); rg = 100 * (h - l) / pc; rc = 100 * (c / pc - 1)
     o = df['o'].to_numpy(float) if 'o' in df else np.full(len(df), np.nan); go = 100 * (np.where(o > 0, o, np.nan) / pc - 1); go[np.abs(go) >= 15] = np.nan
     r10 = pd.Series(rg).rolling(10, min_periods=7).mean()
     if iv is not None:
@@ -70,8 +72,13 @@ def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan):
     xs0 = np.full(n, np.nan) if X is None else X.reindex(df.index).iloc[:, 0].to_numpy(float)
     for j in list(range(max(WQ + 30, n - BT - CAL), n)) + [n]:
         lo = max(1, j - WB); w0 = max(1, j - WQ); base = c[j - 1] if j < n else c[-1]; s_j = sig[j] if j < n else sig_next
-        cen_h = np.zeros(j - w0); cen = 0.0; kind = ''
-        if Xs is not None:
+        cen_h = np.zeros(j - w0); cen = 0.0; kind = ''; p_up = np.nan
+        if open_mode:   # 개장 직후: 중심 = 실제 시초가 갭. 고점·저점은 '시가에서 얼마나 더 갔나', 방향은 '시가에서 종가까지'의 과거 분포로
+            cen = go[j] if j < n else (100 * (open_next / base - 1) if np.isfinite(open_next) and np.isfinite(base) else np.nan)
+            if not np.isfinite(cen): continue
+            cen_h = go[w0:j]; kind = '시가'; zc = (rc[w0:j] - cen_h) / sig[w0:j]; zc = zc[np.isfinite(zc)]
+            if len(zc) >= 150 and np.isfinite(s_j): p_up = float(100 * np.mean(zc > -cen / s_j))
+        elif Xs is not None:
             g = np.isfinite(go[lo:j])
             if g.sum() >= 200:
                 bm = np.linalg.lstsq(np.column_stack([np.ones(g.sum()), Xs[lo:j][g]]), go[lo:j][g], rcond=None)[0]
@@ -87,9 +94,10 @@ def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan):
         qh = np.nanquantile(zh[np.isfinite(zh)], QS); ql = np.nanquantile(zl[np.isfinite(zl)], QS)
         P = lambda q: base * (1 + (cen + s_j * q) / 100)
         out.append(dict(target='NEXT' if j == n else idx[j], base_date=idx[j - 1] if j < n else idx[-1], base_close=base, pred_h=P(qh[1]), h_lo=P(qh[0]), h_hi=P(qh[2]),
-                        pred_l=P(ql[1]), l_lo=P(ql[0]), l_hi=P(ql[2]), _ah=(h[j] if j < n else np.nan), _al=(l[j] if j < n else np.nan), x_us=(xs0[j] if j < n else (np.nan if x_next is None else float(np.asarray(x_next, float)[0]))), sig=s_j, cen_kind=kind))
+                        pred_l=P(ql[1]), l_lo=P(ql[0]), l_hi=P(ql[2]), _ah=(h[j] if j < n else np.nan), _al=(l[j] if j < n else np.nan), x_us=(xs0[j] if j < n else (np.nan if x_next is None else float(np.asarray(x_next, float)[0]))), sig=s_j, cen_kind=kind, p_open=p_up, open_px=base * (1 + cen / 100) if open_mode else np.nan))
     # 범위 보정: 직전 CAL(250)거래일에 실제 값이 범위를 벗어난 정도를 보고, 80% 가 들어오도록 범위를 넓히거나 좁힌다(그날 전 자료만)
     R = pd.DataFrame(out)
+    if not len(R): return R, df
     for k in ('h', 'l'):
         lo_, hi_, a_ = R[f'{k}_lo'].to_numpy(float), R[f'{k}_hi'].to_numpy(float), R[f'_a{k}'].to_numpy(float); hw = (hi_ - lo_) / 2; sc = np.maximum(lo_ - a_, a_ - hi_) / hw
         nl, nh = lo_.copy(), hi_.copy()
@@ -117,7 +125,7 @@ def grade(r, act):
 
 
 def stats(rows, tname, period, pid):
-    d = [r for r in rows if r['dir_hit']]; k = sum(r['dir_hit'] == '맞음' for r in d); lo, hi = wilson(k, len(d))
+    rows = list(rows); d = [r for r in rows if r['dir_hit']]; k = sum(r['dir_hit'] == '맞음' for r in d); lo, hi = wilson(k, len(d))
     up = [r for r in rows if np.isfinite(r['act_ret']) and r['act_ret'] != 0]
     s = dict(id=pid, tname=tname, period=period, n=len(rows), dir_n=len(d), dir_k=k, dir_acc=100 * k / len(d) if d else None, dir_lo=lo, dir_hi=hi,
              base_acc=100 * np.mean([r['act_ret'] > 0 for r in up]) if up else None, avg_p=float(np.mean([r['p_up'] for r in d])) if d else None)
@@ -138,32 +146,43 @@ def run(T, frames, paths, prob, krhol, log_path, now=None):
     P1 = {r['tkey']: r for r in prob if r['h'] == 1}
     log = pd.read_csv(log_path, dtype={'target': str, 'base_date': str}) if os.path.exists(log_path) else pd.DataFrame(columns=LOGCOLS)
     nxt, recent, st = [], [], []
-    for tkey, tname, mkt in TARGETS:
+    for tkey, tname, mkt, stage, when in TARGETS:
         if tkey not in frames: continue
-        R, df = ranges(*frames[tkey])
+        is_open = bool(frames[tkey].get('open_mode'))
+        R, df = ranges(**frames[tkey])
         if not len(R): continue
         act = {d: dict(h=r.h, l=r.l, c=r.c) for d, r in df.iterrows()}
-        # 과거 검증: 방향 확률(걷기 전진) — 예측일(기준일) p → 다음 거래일
+        # 과거 검증: 방향 확률 — 장 전 시점은 걷기 전진 모형 값(기준일 p → 다음 거래일), 개장 직후는 시가 기준 분포 값
         pth = paths.get(tkey); pmap = dict(zip(pth['dates'], pth['p'])) if pth else {}
-        bt = R[R['target'] != 'NEXT'].copy(); bt['p_up'] = [100 * pmap[b] if b in pmap and np.isfinite(pmap[b]) else np.nan for b in bt['base_date']]
-        # 다음 거래일 예측 → 실시간 기록(장 열리기 전에만 덮어씀)
-        nr = R[R['target'] == 'NEXT'].iloc[0].to_dict(); tgt = next_day(nr['base_date'], mkt, krhol); p1 = P1.get(tkey, {})
-        nr.update(target=tgt, p_up=p1.get('up', np.nan), tkey=tkey, made_kst=now.strftime('%Y-%m-%d %H:%M'))
-        note = ''
-        wait = tkey == 'k200' and not np.isfinite(nr['x_us'])   # 아침 예측은 간밤 미국 장이 끝나야 낸다
-        if tkey == 'k200': note = '아침 06:37 계산 때 나옴' if wait else ('야간선물까지 반영(개장 전 최종)' if nr.get('cen_kind') == '야간선물' else '간밤 미국 장 반영 — 야간선물이 들어오면(08:50쯤) 다시 냄')
-        if tkey == 'k200e': note = '미국 장 결과 없이 낸 예측'
-        if wait:
-            for k_ in ('p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi'): nr[k_] = np.nan
-        nr['note'] = note
-        opened = now >= open_at(tgt, mkt)
-        if not opened and not wait:
-            log = log[~((log['tkey'] == tkey) & (log['target'] == tgt))]
-            log = pd.concat([log, pd.DataFrame([{k: nr.get(k) for k in LOGCOLS}])], ignore_index=True)
-        nxt.append(dict(id=tkey, mkt=mkt, tname=tname, target=tgt, target_md=md(tgt), base_date=nr['base_date'], base_md=md(nr['base_date']), base_close=nr['base_close'], p_up=nr['p_up'],
-                        dir_pred=('상승' if nr['p_up'] >= 50 else '하락') if np.isfinite(nr['p_up']) else '', p_kind=p1.get('kind', ''), pred_h=nr['pred_h'], h_lo=nr['h_lo'], h_hi=nr['h_hi'],
-                        pred_l=nr['pred_l'], l_lo=nr['l_lo'], l_hi=nr['l_hi'], h_pct=100 * (nr['pred_h'] / nr['base_close'] - 1), l_pct=100 * (nr['pred_l'] / nr['base_close'] - 1),
-                        h_band='' if wait else f"{nr['h_lo']:,.2f} ~ {nr['h_hi']:,.2f}", l_band='' if wait else f"{nr['l_lo']:,.2f} ~ {nr['l_hi']:,.2f}", x_us=nr['x_us'], made=nr['made_kst'], state='아침 계산 대기' if wait else '장 시작 — 기록 고정' if opened else '장 전(기록 중)', note=note))
+        bt = R[R['target'] != 'NEXT'].copy(); bt['p_up'] = bt['p_open'] if is_open else [100 * pmap[b] if b in pmap and np.isfinite(pmap[b]) else np.nan for b in bt['base_date']]
+        tgt = next_day(df.index[-1], mkt, krhol); p1 = P1.get(tkey, {}); opened = now >= open_at(tgt, mkt)
+        NR = R[R['target'] == 'NEXT']
+        base_nx = dict(id=tkey, mkt=mkt, tname=tname, stage=stage, when=when, target=tgt, target_md=md(tgt), base_date=df.index[-1], base_md=md(df.index[-1]))
+        if not len(NR):   # 개장 직후 시점: 아직 시가가 없음
+            nxt.append(dict(base_nx, base_close=float(df['c'].iloc[-1]), p_up=None, dir_pred='', pred_h=None, pred_l=None, h_band='', l_band='', state=f'{when} 계산 대기', note='시가가 들어온 뒤 계산'))
+        else:
+            nr = NR.iloc[0].to_dict()
+            nr.update(target=tgt, p_up=nr['p_open'] if is_open else p1.get('up', np.nan), tkey=tkey, made_kst=now.strftime('%Y-%m-%d %H:%M'))
+            wait = tkey == 'k200' and not np.isfinite(nr['x_us'])   # 아침 예측은 간밤 미국 장이 끝나야 낸다
+            note = ''
+            if tkey == 'k200': note = '06:37 계산 대기' if wait else ('간밤 미국 장 + 야간선물 반영' if nr.get('cen_kind') == '야간선물' else '간밤 미국 장 반영(야간선물 값은 아직 없음)')
+            if tkey == 'k200e': note = '미국 장 결과 없이 낸 예측'
+            if is_open: note = f"시가 {nr['open_px']:,.2f} 반영"
+            if wait:
+                for k_ in ('p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi'): nr[k_] = np.nan
+            nr['note'] = note
+            has = ((log['tkey'] == tkey) & (log['target'] == tgt)).any()
+            if is_open:   # 개장 직후 값은 처음 한 번만 적는다(그 뒤 계산은 같은 시가를 쓰므로 값이 같다)
+                do = opened and not has and now < open_at(tgt, mkt) + dt.timedelta(hours=6)
+            else: do = not opened and not wait
+            if do:
+                log = log[~((log['tkey'] == tkey) & (log['target'] == tgt))]
+                log = pd.concat([log, pd.DataFrame([{k: nr.get(k) for k in LOGCOLS}])], ignore_index=True); has = True
+            state = f'{when} 계산 대기' if wait else ('기록됨' if is_open and has else '기록 안 됨(장 마감 뒤 계산)' if is_open else '장 시작 — 기록 고정' if opened else '장 전(기록 중)')
+            fin = lambda v: None if not np.isfinite(v) else float(v)
+            nxt.append(dict(base_nx, base_close=nr['base_close'], p_up=fin(nr['p_up']), dir_pred=('상승' if nr['p_up'] >= 50 else '하락') if np.isfinite(nr['p_up']) else '', p_kind=p1.get('kind', ''),
+                            pred_h=fin(nr['pred_h']), pred_l=fin(nr['pred_l']), h_band='' if wait else f"{nr['h_lo']:,.2f} ~ {nr['h_hi']:,.2f}", l_band='' if wait else f"{nr['l_lo']:,.2f} ~ {nr['l_hi']:,.2f}",
+                            x_us=fin(nr['x_us']), made=nr['made_kst'], state=state, note=note))
         # 채점
         live = log[log['tkey'] == tkey]
         L = []
@@ -177,7 +196,7 @@ def run(T, frames, paths, prob, krhol, log_path, now=None):
         days = sorted(d for d in merged if np.isfinite(merged[d]['act_c']))[-7:]
         for d in reversed(days):
             r = merged[d]
-            recent.append(dict(id=f'{tkey}_{d}', mkt=mkt, tname=tname, date=d, date_md=md(d), src=r['src'], base_close=r['base_close'], p_up=r['p_up'], dir_pred=r['dir_pred'], act_ret=r['act_ret'], dir_hit=r['dir_hit'],
+            recent.append(dict(id=f'{tkey}_{d}', mkt=mkt, tname=tname, stage=stage, when=when, date=d, date_md=md(d), src=r['src'], base_close=r['base_close'], p_up=r['p_up'], dir_pred=r['dir_pred'], act_ret=r['act_ret'], dir_hit=r['dir_hit'],
                                pred_h=r['pred_h'], h_band=f"{r['h_lo']:,.2f} ~ {r['h_hi']:,.2f}", act_h=r['act_h'], h_err=r['h_err'], h_err_pct=r['h_err_pct'], h_hit=r['h_hit'],
                                pred_l=r['pred_l'], l_band=f"{r['l_lo']:,.2f} ~ {r['l_hi']:,.2f}", act_l=r['act_l'], l_err=r['l_err'], l_err_pct=r['l_err_pct'], l_hit=r['l_hit']))
         Bd = [r for r in B if np.isfinite(r['act_c'])]

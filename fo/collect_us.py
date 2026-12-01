@@ -261,10 +261,27 @@ def px():
     mark('px', not bad, last.get('spx', ''), ' · '.join(f'{k} {v}' for k, v in sorted(last.items())) + (f' · 실패 {",".join(bad)}' if bad else ''))
 
 
+def open_today():
+    """성적표 '개장 직후' 예측용 — S&P500·나스닥100 의 오늘 정규장 첫 1분봉 시가(뉴욕 09:30). 장이 아직 안 열렸으면 기존 값 그대로."""
+    p = os.path.join(DATA, 'open_today.json'); old = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}; ny = ZoneInfo('America/New_York'); got = []
+    for sym, k in (('^GSPC', 'spx'), ('^NDX', 'ndx')):
+        try:
+            res = get(f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(sym)}', params={'interval': '1m', 'range': '1d'}).json()['chart']['result'][0]
+            ts = res.get('timestamp') or []; op = res['indicators']['quote'][0]['open']
+            for t, o in zip(ts, op):
+                if o is None: continue
+                d = dt.datetime.fromtimestamp(t, ny)
+                if d.hour * 60 + d.minute >= 570: old[k] = {'date': d.strftime('%Y-%m-%d'), 'open': round(float(o), 4), 'bar': d.strftime('%H:%M') + ' 뉴욕', 'asof': dt.datetime.now(KST).strftime('%Y-%m-%d %H:%M KST')}; got.append(f"{k} {old[k]['date']} {old[k]['open']}")
+                break
+        except Exception as e: log(f'  시가 {sym} 실패 {e!r}'[:140])
+    json.dump(old, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    mark('open', bool(got), note=' · '.join(got) or '받지 못함')
+
+
 def main():
-    todo = sys.argv[1:] or ['cftc', 'cboe_pc', 'vix', 'px']
+    todo = sys.argv[1:] or ['cftc', 'cboe_pc', 'vix', 'px', 'open']
     for t in todo:
-        try: {'cftc': cftc, 'cboe_pc': cboe_pc, 'vix': vix, 'px': px}[t]()
+        try: {'cftc': cftc, 'cboe_pc': cboe_pc, 'vix': vix, 'px': px, 'open': open_today}[t]()
         except Exception as e: mark(t, False, note=repr(e))
     sp = os.path.join(DATA, 'status.json')
     old = json.load(open(sp, encoding='utf-8')) if os.path.exists(sp) else {}
