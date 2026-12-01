@@ -1,6 +1,6 @@
 # 장중 도달 확률(코스피200 현물·근월물 선물) — 자료 만들기·걷기 전진 검증·전체 학습(2026-11-26).
 # 대상: 다음 거래일 고가가 기준점 +x% 이상 / 저가가 기준점 −x% 이하가 될 확률, x = 0.1% 단위. 기준점: 전날 종가(c)·시가(o).
-# 시각: pre(08:30, 야간선물·간밤 미국·변동성) · post(09:10, pre + 시가 갭). post 의 장중 앞부분 고가·저가는 live.py 에서 조건부로 반영.
+# 시각: pre(06:50판 — 옛 08:30판, 야간선물·간밤 미국·변동성) · post(09:10, pre + 시가 갭). post 의 장중 앞부분 고가·저가는 live.py 에서 조건부로 반영.
 # 모형: 위치(평균)와 폭을 선형으로 맞추고, 표준화 잔차의 실제 분포로 모든 칸의 확률을 한 번에 계산 → 칸이 올라갈수록 확률이 항상 줄어든다.
 # 비교 대상: 지난 250일 실제 분포(기후값), 변동성만 쓴 모형. 통과 기준: 수정 기준(사용자 승인 2026-11-26) — 아래 judge().
 # 원자료: deriv-research 가지 deriv/data(KRX 현물·선물·유렉스 야간·투자자별), main 의 out/night_fut.csv(KRX 야간), fo/data(미국·VIX).
@@ -160,7 +160,7 @@ def hits(y, side, levels):
 
 
 TARGETS = [(inst, ref, side) for inst in ('S', 'F') for ref in ('c', 'o') for side in ('up', 'dn')]
-NAME = {'S': '현물', 'F': '선물', 'c': '전날 종가 기준', 'o': '시가 기준', 'up': '고가', 'dn': '저가', 'eve': '16:20판', 'pre': '08:30판', 'post': '09:10판'}
+NAME = {'S': '현물', 'F': '선물', 'c': '전날 종가 기준', 'o': '시가 기준', 'up': '고가', 'dn': '저가', 'eve': '16:20판', 'pre': '06:50판', 'post': '09:10판'}
 TIMES = ('eve', 'pre', 'post')
 
 
@@ -253,7 +253,7 @@ def main():
     if a.eval:
         ev = evaluate(D)
         meta = dict(built=pd.Timestamp.now(tz='Asia/Seoul').strftime('%Y-%m-%d %H:%M KST'), data=[D.index[0], D.index[-1]], n=len(D), night_days=int(D['night'].notna().sum()),
-                    seed=SEED, rule='16:20판은 그날 장 마감 직후 값만, 08:30판은 야간선물·간밤 미국까지, 09:10판은 시가까지. 검증(2016-01~2021-06)·보류(2021-06-24~) 모두 가장 좋은 비교 대상보다 0.1~5% 칸 평균 Brier 3% 이상 낮음 + 보류 블록 부트스트랩 p<0.05 + 2026 90% 구간 상단 +5% 미만',
+                    seed=SEED, rule='16:20판은 그날 장 마감 직후 값만, 06:50판은 야간선물·간밤 미국까지, 09:10판은 시가까지. 검증(2016-01~2021-06)·보류(2021-06-24~) 모두 가장 좋은 비교 대상보다 0.1~5% 칸 평균 Brier 3% 이상 낮음 + 보류 블록 부트스트랩 p<0.05 + 2026 90% 구간 상단 +5% 미만',
                     versions=f'pandas {pd.__version__} · numpy {np.__version__}')
         json.dump(dict(meta=meta, results=ev), open(os.path.join(ROOT, 'docs', 'reach', 'data', 'eval.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     else:

@@ -1,4 +1,4 @@
-# 오늘의 장중 도달 확률표 — pre(08:30판, 장 전) · post(09:10판, 시가와 장 초반 고가·저가 반영)(2026-11-26).
+# 오늘의 장중 도달 확률표 — pre(06:50판, 장 전 — 2026-12-01 08:30판에서 이름·시각 변경) · post(09:10판, 시가와 장 초반 고가·저가 반영)(2026-11-26).
 # pre : python reach/live.py --pre [--wait 40]   (야간선물이 아직 안 들어왔으면 git pull 하며 기다림, 끝내 없으면 간밤 미국으로 대체하고 표시)
 # post: reach/flow.py 가 09:12:30 에 run_post(idx, fut) 호출 — KIS 실시간 시가·고가·저가 사용
 import argparse, json, os, subprocess, sys, time
@@ -180,14 +180,14 @@ def run_pre(wait=0, deriv=None):
     if miss: st.append('빠진 입력: ' + '·'.join(miss) + ' (과거 중앙값으로 대신)')
     lad = ladders(row, P, 'pre')
     g = lambda c: r1(row[c].iloc[0]) if c in row else None
-    res = dict(kind='pre', label='08:30판', built=(datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)).strftime('%Y-%m-%d %H:%M KST'), for_date=for_date.isoformat(), base_date=last,
+    res = dict(kind='pre', label='06:50판', built=(datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)).strftime('%Y-%m-%d %H:%M KST'), for_date=for_date.isoformat(), base_date=last,
                status=st, notes=[x for x in [kis_note] if x], levels=[float(x) for x in LEVELS], night_source=night_src,
                ref_price={'S_c': g('c'), 'F_c': g('fc'), 'S_o': None, 'F_o': None},
                inputs={'야간선물(%)': g('night'), '간밤 S&P500(%)': g('us_on'), '간밤 VIX 변화(%)': g('vix_on'), '전날 코스피200(%)': g('own'), '20일 변동성(%)': g('rv20'),
                        '20일 평균 하루 폭(%)': g('park20'), '외국인 전날 순매수(평소 대비)': g('f1'), '외국인 야간 순매수(평소 대비)': g('n1')},
                features={c: g(c) for c in ('night', 'us_on', 'vix_on', 'own', 'rv20', 'park20', 'fpark20', 'f1', 'pnl1', 'n1', 'c', 'fc')}, ladders=lad, params_fitted=P.get('fitted'))
     os.makedirs(OUT, exist_ok=True); json.dump(res, open(os.path.join(OUT, 'pre.json'), 'w', encoding='utf-8'), ensure_ascii=False); log(res, 'pre')
-    print('08:30판 저장', for_date, '· 상태', st or '정상', flush=True)
+    print('06:50판 저장', for_date, '· 상태', st or '정상', flush=True)
     for kk in ('S_c_up', 'S_c_dn'):
         v = lad.get(kk)
         if v: print(' ', kk, '1%', v['p'][9], '2%', v['p'][19], '3%', v['p'][29], flush=True)
@@ -198,7 +198,7 @@ def run_post(idx, fut, fut_code=None, asof=None):
     pre = json.load(open(os.path.join(OUT, 'pre.json'), encoding='utf-8')); P = params()
     today = (datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)).date().isoformat(); st = []
     if asof and asof[11:16] > '09:30': st.append(f'정해진 09:12 계산이 아닌 시험 계산({asof[11:16]} 기준 고가·저가)')
-    if pre.get('for_date') != today: st.append(f"08:30판이 오늘 것이 아님({pre.get('for_date')}) — 그 입력으로 계산")
+    if pre.get('for_date') != today: st.append(f"06:50판이 오늘 것이 아님({pre.get('for_date')}) — 그 입력으로 계산")
     f = pre['features']; row = pd.DataFrame([f])
     row['night'] = f.get('night'); s_prev = (idx or {}).get('prev') or f.get('c'); f_prev = (fut or {}).get('prev') or f.get('fc')
     pct = lambda a, b: 100 * (a / b - 1) if (a is not None and b) else np.nan

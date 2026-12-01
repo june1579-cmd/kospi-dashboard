@@ -32,14 +32,14 @@
 GitHub 자체 예약(cron)이 이 저장소에서 몇 시간씩 늦거나 빠져서, 정확한 Cloudflare 예약이 정해진 시각에 GitHub 워크플로 실행을 요청한다. 둘 다 계산은 하지 않고 실행 요청만 한다. GitHub 예약은 예비로 남아 있다.
 
 - **`kospi-wake`**(`ops/wake/`, 배포 `wake-deploy`): 매분 깨어 대상 워크플로의 예약 식과 지금 시각을 맞춰 보고, 맞으면 그 예약 식을 `slot` 입력에 넣어 `workflow_dispatch` 로 부른다. 이렇게 돈 실행은 이름에 「· 깨우기」가 붙고 예약으로 돈 것과 똑같이 움직인다. 늦게 온 예약 실행은 첫 단계(`ops/wake/guard.py`)가 스스로 취소한다. 대상은 `ops/wake/targets.json`(지금 13개: `watchdog` · `pub-watch` · `kofia-watch` · `dashboard-update` · `fo-dashboard` · `usk` · `us-walls` · `occ-walls` · `ai-board` · `kis-rate-recheck` · `pc-watchdog` · `audit` · `ops-audit`), 켜짐 여부는 `ops/wake/active.json`. 설명·끄는 법: `ops/wake/README.md`.
-- **`kospi-reach-clock`**(`cfclock/`, 배포 `cfclock-deploy`): 평일 한국 시각 06:43·07:20·08:20(08:30판 계산·확인), 08:13·08:30(오전 수급 수집 출발 확인), 12:02·12:15(오후 수급 수집 출발 확인), 16:21·16:45(16:20판 계산·확인)에 `reach` 와 `intraday-flow` 를 부른다. '확인' 시각에는 결과 파일(`docs/reach/data/pre.json`·`eve.json`)이나 진행 중인 실행이 이미 있으면 부르지 않는다.
+- **`kospi-reach-clock`**(`cfclock/`, 배포 `cfclock-deploy`): 평일 한국 시각 06:31·06:45·07:20·08:20(06:50판 계산·확인), 08:13·08:30(오전 수급 수집 출발 확인), 12:02·12:15(오후 수급 수집 출발 확인), 16:21·16:45(16:20판 계산·확인)에 `reach` 와 `intraday-flow` 를 부른다. '확인' 시각에는 결과 파일(`docs/reach/data/pre.json`·`eve.json`)이나 진행 중인 실행이 이미 있으면 부르지 않는다.
 
 ## 설명 문서가 없는 폴더 세 개
 
 아래는 각 코드 파일 머리말에 적힌 내용만 옮긴 것이다.
 
 - **`reach/` — 장중 도달 확률**(코스피200 현물·근월물 선물): 다음 거래일 고가가 기준점 +x% 이상, 저가가 기준점 −x% 이하가 될 확률을 0.1% 단위로 낸다. 기준점은 전날 종가와 시가.
-  판은 셋이다 — 16:20판(`eve`, 그 시각에 알 수 있는 값만으로 다음 거래일), 08:30판(`pre`, 야간선물·간밤 미국·변동성), 09:10판(`post`, 08:30판 + 시가와 장 초반 고가·저가). 16:20판·08:30판은 `reach` 워크플로가, 09:10판은 `intraday-flow` 오전 작업(`reach/flow.py`)이 계산한다.
+  판은 셋이다 — 16:20판(`eve`, 그 시각에 알 수 있는 값만으로 다음 거래일), 06:50판(`pre`, 2026-12-01 08:30판에서 이름 변경, 야간선물·간밤 미국·변동성), 09:10판(`post`, 06:50판 + 시가와 장 초반 고가·저가). 16:20판·06:50판은 `reach` 워크플로가, 09:10판은 `intraday-flow` 오전 작업(`reach/flow.py`)이 계산한다.
   `model.py` 자료 만들기·걷기 전진 검증·전체 학습 · `live.py` 오늘의 확률표 · `hits.py` 날짜별 적중 분석 · `flow.py` 장중 선물 투자자별 수급·시세 쌓기(`intraday-flow` 가지) · `kis.py` 한국투자증권 시세 도구 · `dash_export.py` claude.ai 대시보드용 CSV. 결과는 `docs/reach/data/`(`pre.json`·`eve.json`·`eval.json`·`hits.json`).
 - **`cfclock/` — 장중 도달 확률 정시 시계**(Cloudflare Worker `kospi-reach-clock`): 위 「정해진 시각 장치 두 개」의 둘째. `worker.js`(시각 확인 → 결과·실행 상태 확인 → 필요하면 실행 요청) · `wrangler.toml`(Cloudflare 예약) · `test.mjs`(가짜 GitHub 로 하는 로컬 점검). `cfclock/` 이 바뀌어 `main` 에 올라오면 `cfclock-deploy` 가 배포한다.
 - **`nowcast/` — 반대매매 당일 예정치**: `liq_features.py` 가 입력값을 만든다(행 T = T일 저녁 20시에 알 수 있는 값만 — 금투협은 T-1 기준일까지, 목표인 T일 반대매매는 입력에 쓰지 않음). `liq_nowcast.py` 가 점 예측(선형 10개 설정 평균)과 범위(80%·90%)를 낸다.

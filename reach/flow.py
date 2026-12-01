@@ -84,7 +84,7 @@ def main():
         if not post_done and (tn >= tn.replace(hour=9, minute=5, second=20) or a.post_now) and n >= 2:   # 09:10 전에 나오도록(09:07 호출 한도 재측정 전)
             fh.flush()
             try:
-                git(ROOT, "pull", "-q", "--rebase", "origin", "main")      # 08:30판(pre.json)·학습값을 최신으로
+                git(ROOT, "pull", "-q", "--rebase", "origin", "main")      # 06:50판(pre.json)·학습값을 최신으로
                 from reach import live
                 live.run_post(idx=last_idx, fut=last_fut, fut_code=code, asof=tn.strftime("%Y-%m-%d %H:%M"))
                 commit(ROOT, ["docs/reach/data"], f"장중 도달 확률 09:10판 {tn:%Y-%m-%d %H:%M}", "main")

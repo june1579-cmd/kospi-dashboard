@@ -7,8 +7,9 @@ const API = "https://api.github.com/repos/" + REPO;
 
 // 한국 시각(평일) → 할 일
 export const SLOTS = {
-  "06:43": ["pre"],            // 08:30판 계산
-  "07:20": ["pre?"],           // 08:30판 확인, 없거나 빠진 값이 있으면 다시
+  "06:31": ["pre"],            // 06:50판(옛 08:30판) 계산 — 입력이 모두 확정되는 06:30 바로 뒤(2026-12-01 사용자 승인)
+  "06:45": ["pre?"],           // 06:50판 확인, 없거나 빠진 값이 있으면 다시(06:50 전에 나오게)
+  "07:20": ["pre?"],
   "08:13": ["am?"],            // 오전 수급 수집 출발(08:40부터 수집, 09:05:20 에 09:10판 계산)
   "08:20": ["pre?"],
   "08:30": ["am?"],
@@ -59,8 +60,8 @@ export async function act(env, task, t) {
   if (task === "eve") return dispatch(env, "reach.yml", { what: "eve" });
   if (task === "pre?") {
     const d = await readJson(env, "docs/reach/data/pre.json");
-    if (d && d.for_date === t.date && !(d.status || []).length) return `08:30판 있음(${d.built})`;
-    return "08:30판 없음·빠진 값 → " + await dispatch(env, "reach.yml", { what: "pre" });
+    if (d && d.for_date === t.date && !(d.status || []).length) return `06:50판 있음(${d.built})`;
+    return "06:50판 없음·빠진 값 → " + await dispatch(env, "reach.yml", { what: "pre" });
   }
   if (task === "eve?") {
     const d = await readJson(env, "docs/reach/data/eve.json");
