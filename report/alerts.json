@@ -2,13 +2,11 @@
  "date": "2026-12-01",
  "tag": "1540",
  "label": "잠정 15:37",
- "alerts": [
-  "250일 1위(비교용) 교체 「민감형 → 중간형」 ⇒ 「엄격형 → 중간형」"
- ],
+ "alerts": [],
  "korean_font": true,
  "signals_on_today": [
   "정밀 검증 전략(보유)"
  ],
- "vkospi_hold": true,
- "vkospi_date": "2026-11-30"
+ "vkospi_hold": false,
+ "vkospi_date": "2026-12-01"
 }
