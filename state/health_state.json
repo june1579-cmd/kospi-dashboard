@@ -1,17 +1,4 @@
 {
- "at": "2026-12-01 08:44",
- "issues": [
-  {
-   "key": "collect_07_금투협_증시자금추",
-   "status": "주의",
-   "name": "수집 실패(예비 출처로 채움): 07_금투협_증시자금추이",
-   "note": "ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='freesis.kofia.or.kr', port=443): Max retries exceeded "
-  },
-  {
-   "key": "collect_08_금투협_신용공여잔",
-   "status": "주의",
-   "name": "수집 실패(예비 출처로 채움): 08_금투협_신용공여잔고추이",
-   "note": "ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='freesis.kofia.or.kr', port=443): Max retries exceeded "
-  }
- ]
+ "at": "2026-12-01 15:43",
+ "issues": []
 }
