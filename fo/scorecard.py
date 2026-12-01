@@ -4,7 +4,7 @@
 예측 세 가지(지수마다: S&P500·나스닥100·코스피200)
   · 방향: 1번 구역 '다음 1거래일' 상승 확률(모형이 검증을 통과하면 모형 값, 못 하면 기준선). 50% 이상이면 '상승' 예상
   · 예상 고점·저점: 기준일 종가 × (1 + 중심 + 변동성 × 분위수)
-      변동성 = 직전 20거래일 종가 등락의 표준편차
+      변동성 = sqrt(직전 10거래일 평균 고저 폭 × 내재변동성÷√252)   (2026-12-01 검증 전: 직전 20거래일 종가 등락 표준편차)
       분위수 = 직전 500거래일의 '(고점 등락 − 중심) ÷ 그날 변동성'의 10·50·90% 값 → 50% 값이 예상치, 10~90% 가 80% 범위
       중심 = 미국 0, 코스피200 은 '간밤 미국 장 → 시초가 갭' 회귀(직전 1000거래일)로 옮긴 값
   · 채점: 방향 맞음/틀림, 고점·저점이 80% 범위 안이면 맞음, 차이 = 실제 − 예상(포인트·기준가 대비 %)
@@ -24,7 +24,7 @@ KST = ZoneInfo('Asia/Seoul'); NY = ZoneInfo('America/New_York')
 US_HOL = {'2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
           '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24'}
 TARGETS = (('spx', 'S&P500', '미국'), ('ndx', '나스닥100', '미국'), ('k200e', '코스피200(전날 저녁)', '한국'), ('k200', '코스피200(아침)', '한국'))
-WQ, WB, WV, BT = 500, 1000, 20, 250            # 분위수 창 · 갭 회귀 창 · 변동성 창 · 과거 검증 일수
+WQ, WB, WV, BT, CAL = 500, 1000, 20, 250, 250            # 분위수 창 · 갭 회귀 창 · 변동성 창 · 과거 검증 일수
 QS = (0.10, 0.50, 0.90)
 LOGCOLS = ['target', 'tkey', 'made_kst', 'base_date', 'base_close', 'p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi', 'x_us', 'note']
 WD = '월화수목금토일'
@@ -50,34 +50,56 @@ def open_at(d, mkt):
 def md(d): return f'{int(d[5:7])}/{int(d[8:10])}({WD[pd.Timestamp(d).weekday()]})'
 
 
-def ranges(df, x=None, x_next=np.nan):
-    """df: 날짜 색인, o·h·l·c. 돌려줌: 과거 검증 대상일(마지막 BT일) + 다음 거래일('NEXT')의 예상 고점·저점."""
+def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan):
+    """df: 날짜 색인, o·h·l·c. 돌려줌: 과거 검증 대상일(마지막 BT일) + 다음 거래일('NEXT')의 예상 고점·저점.
+    변동성 = sqrt(직전 10거래일 평균 고저 폭 × 내재변동성(VIX·VKOSPI)÷√252)  ← 2026-12-01 검증에서 종가 등락 표준편차보다 오차가 작았음
+    중심   = 시초가 갭 회귀. X(간밤 미국 장 지표 여러 개)로 맞추고, 야간선물 값이 있는 날은 야간선물 하나로 맞춘 값을 쓴다(검증에서 오차가 가장 작았음)."""
     df = df[(df['c'] > 0)].copy()
     bad = ~((df['h'] > 0) & (df['l'] > 0) & (df['h'] >= df['l']))
     df.loc[bad, ['h', 'l']] = np.nan
-    c = df['c'].to_numpy(float); pc = np.r_[np.nan, c[:-1]]
-    rh = 100 * (df['h'].to_numpy(float) / pc - 1); rl = 100 * (df['l'].to_numpy(float) / pc - 1); rc = 100 * (c / pc - 1)
-    o = df['o'].to_numpy(float) if 'o' in df else np.full(len(df), np.nan); go = 100 * (np.where(o > 0, o, np.nan) / pc - 1)
-    sig = pd.Series(rc).rolling(WV, min_periods=15).std().shift(1).to_numpy()        # 그날 전까지의 변동성
-    xs = np.full(len(df), np.nan) if x is None else x.reindex(df.index).to_numpy(float)
-    idx = df.index.to_numpy(); n = len(df); out = []
-    for j in list(range(max(WQ + WV + 2, n - BT), n)) + [n]:
-        if j < n: base, s_j, x_j = c[j - 1], sig[j], xs[j]
-        else: base, s_j, x_j = c[-1], float(np.nanstd(rc[-WV:], ddof=1)), (np.nan if x is None else x_next)
-        a = b = 0.0
-        if x is not None:
-            lo = max(1, j - WB); g = ~np.isnan(xs[lo:j]) & ~np.isnan(go[lo:j]) & (np.abs(go[lo:j]) < 15)
-            if g.sum() >= 200: b, a = np.polyfit(xs[lo:j][g], go[lo:j][g], 1)
-        cen_hist = a + b * np.nan_to_num(xs[max(1, j - WQ):j], nan=0.0) if x is not None else 0.0
-        sh = sig[max(1, j - WQ):j]
-        zh = (rh[max(1, j - WQ):j] - cen_hist) / sh; zl = (rl[max(1, j - WQ):j] - cen_hist) / sh
-        if np.isfinite(zh).sum() < 200 or not np.isfinite(s_j) or not np.isfinite(base): continue
+    c = df['c'].to_numpy(float); pc = np.r_[np.nan, c[:-1]]; h = df['h'].to_numpy(float); l = df['l'].to_numpy(float)
+    rh = 100 * (h / pc - 1); rl = 100 * (l / pc - 1); rg = 100 * (h - l) / pc
+    o = df['o'].to_numpy(float) if 'o' in df else np.full(len(df), np.nan); go = 100 * (np.where(o > 0, o, np.nan) / pc - 1); go[np.abs(go) >= 15] = np.nan
+    r10 = pd.Series(rg).rolling(10, min_periods=7).mean()
+    if iv is not None:
+        ivd = iv.reindex(df.index).ffill(limit=3) / np.sqrt(252)
+        sig = np.sqrt(r10.shift(1).to_numpy() * ivd.shift(1).to_numpy(float)); sig_next = float(np.sqrt(r10.iloc[-1] * ivd.iloc[-1]))
+    else: sig = r10.shift(1).to_numpy(); sig_next = float(r10.iloc[-1])
+    n = len(df); idx = df.index.to_numpy(); out = []
+    Xs = None if X is None else np.nan_to_num(X.reindex(df.index).to_numpy(float)); nt = None if night is None else night.reindex(df.index).to_numpy(float)
+    xs0 = np.full(n, np.nan) if X is None else X.reindex(df.index).iloc[:, 0].to_numpy(float)
+    for j in list(range(max(WQ + 30, n - BT - CAL), n)) + [n]:
+        lo = max(1, j - WB); w0 = max(1, j - WQ); base = c[j - 1] if j < n else c[-1]; s_j = sig[j] if j < n else sig_next
+        cen_h = np.zeros(j - w0); cen = 0.0; kind = ''
+        if Xs is not None:
+            g = np.isfinite(go[lo:j])
+            if g.sum() >= 200:
+                bm = np.linalg.lstsq(np.column_stack([np.ones(g.sum()), Xs[lo:j][g]]), go[lo:j][g], rcond=None)[0]
+                cen_h = bm[0] + Xs[w0:j] @ bm[1:]; xj = Xs[j] if j < n else np.nan_to_num(np.asarray(x_next, float)); cen = float(bm[0] + xj @ bm[1:]); kind = '간밤 미국 장'
+            if nt is not None:
+                gn = np.isfinite(go[lo:j]) & np.isfinite(nt[lo:j]); nj = nt[j] if j < n else night_next
+                if gn.sum() >= 120:
+                    bn = np.polyfit(nt[lo:j][gn], go[lo:j][gn], 1); cen_h = np.where(np.isfinite(nt[w0:j]), bn[1] + bn[0] * nt[w0:j], cen_h)
+                    if np.isfinite(nj): cen = float(bn[1] + bn[0] * nj); kind = '야간선물'
+        zh = (rh[w0:j] - cen_h) / sig[w0:j]; zl = (rl[w0:j] - cen_h) / sig[w0:j]
+        if kind == '야간선물' and (np.isfinite(nt[w0:j]) & np.isfinite(zh)).sum() >= 150: zh = zh[np.isfinite(nt[w0:j])]; zl = zl[np.isfinite(nt[w0:j])]   # 야간선물로 중심을 잡은 날끼리만 견준다
+        if np.isfinite(zh).sum() < 150 or not np.isfinite(s_j) or not np.isfinite(base): continue
         qh = np.nanquantile(zh[np.isfinite(zh)], QS); ql = np.nanquantile(zl[np.isfinite(zl)], QS)
-        cen = a + b * (x_j if np.isfinite(x_j) else 0.0)
         P = lambda q: base * (1 + (cen + s_j * q) / 100)
         out.append(dict(target='NEXT' if j == n else idx[j], base_date=idx[j - 1] if j < n else idx[-1], base_close=base, pred_h=P(qh[1]), h_lo=P(qh[0]), h_hi=P(qh[2]),
-                        pred_l=P(ql[1]), l_lo=P(ql[0]), l_hi=P(ql[2]), x_us=x_j if x is not None else np.nan, sig=s_j))
-    return pd.DataFrame(out), df
+                        pred_l=P(ql[1]), l_lo=P(ql[0]), l_hi=P(ql[2]), _ah=(h[j] if j < n else np.nan), _al=(l[j] if j < n else np.nan), x_us=(xs0[j] if j < n else (np.nan if x_next is None else float(np.asarray(x_next, float)[0]))), sig=s_j, cen_kind=kind))
+    # 범위 보정: 직전 CAL(250)거래일에 실제 값이 범위를 벗어난 정도를 보고, 80% 가 들어오도록 범위를 넓히거나 좁힌다(그날 전 자료만)
+    R = pd.DataFrame(out)
+    for k in ('h', 'l'):
+        lo_, hi_, a_ = R[f'{k}_lo'].to_numpy(float), R[f'{k}_hi'].to_numpy(float), R[f'_a{k}'].to_numpy(float); hw = (hi_ - lo_) / 2; sc = np.maximum(lo_ - a_, a_ - hi_) / hw
+        nl, nh = lo_.copy(), hi_.copy()
+        for i in range(len(R)):
+            p_ = sc[max(0, i - CAL):i]; p_ = p_[np.isfinite(p_)]
+            if len(p_) < 100: continue
+            d = float(np.quantile(p_, 0.8)) * hw[i]; nl[i] = min(lo_[i] - d, R[f'pred_{k}'].iloc[i]); nh[i] = max(hi_[i] + d, R[f'pred_{k}'].iloc[i])
+        R[f'{k}_lo'] = nl; R[f'{k}_hi'] = nh
+    R = R.drop(columns=['_ah', '_al']); keep = R['target'].isin(set(idx[-BT:])) | (R['target'] == 'NEXT')
+    return R[keep].reset_index(drop=True), df
 
 
 def grade(r, act):
@@ -118,8 +140,7 @@ def run(T, frames, paths, prob, krhol, log_path, now=None):
     nxt, recent, st = [], [], []
     for tkey, tname, mkt in TARGETS:
         if tkey not in frames: continue
-        ohlc, x, x_next = frames[tkey]
-        R, df = ranges(ohlc, x, x_next)
+        R, df = ranges(*frames[tkey])
         if not len(R): continue
         act = {d: dict(h=r.h, l=r.l, c=r.c) for d, r in df.iterrows()}
         # 과거 검증: 방향 확률(걷기 전진) — 예측일(기준일) p → 다음 거래일
@@ -130,7 +151,7 @@ def run(T, frames, paths, prob, krhol, log_path, now=None):
         nr.update(target=tgt, p_up=p1.get('up', np.nan), tkey=tkey, made_kst=now.strftime('%Y-%m-%d %H:%M'))
         note = ''
         wait = tkey == 'k200' and not np.isfinite(nr['x_us'])   # 아침 예측은 간밤 미국 장이 끝나야 낸다
-        if tkey == 'k200': note = '아침 06:37 계산 때 나옴' if wait else '간밤 미국 장 반영'
+        if tkey == 'k200': note = '아침 06:37 계산 때 나옴' if wait else ('야간선물까지 반영(개장 전 최종)' if nr.get('cen_kind') == '야간선물' else '간밤 미국 장 반영 — 야간선물이 들어오면(08:50쯤) 다시 냄')
         if tkey == 'k200e': note = '미국 장 결과 없이 낸 예측'
         if wait:
             for k_ in ('p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi'): nr[k_] = np.nan
@@ -170,4 +191,4 @@ def run(T, frames, paths, prob, krhol, log_path, now=None):
     T['score_next'] = nxt; T['score_recent'] = recent; T['score_stats'] = st
     first = log['target'].min() if len(log) else ''
     T['score_meta'] = [dict(id='meta', live_from=first, live_n=int(len(log)), made=now.strftime('%Y-%m-%d %H:%M KST'),
-                            rule=f'예상 고점·저점 = 기준일 종가 × (1 + 중심 + 직전 {WV}거래일 변동성 × 직전 {WQ}거래일 분위수), 80% 범위 = 10~90% 분위수')]
+                            rule=f'예상 고점·저점 = 기준일 종가 × (1 + 중심 + 변동성 × 직전 {WQ}거래일 분위수), 변동성 = sqrt(직전 10거래일 평균 고저 폭 × 내재변동성), 80% 범위 = 10~90% 분위수')]

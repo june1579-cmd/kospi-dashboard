@@ -432,6 +432,7 @@ def run_model(us, kr, cf, pxc):
         if 'ewy' in pxc and pxc['ewy'].notna().sum() > 1000: e_ = pxc['ewy'].dropna(); X['ewy_x'] = overnight(kd, e_.index.to_numpy(), e_.to_numpy()) - X['r1'].to_numpy()   # EWY 는 그날 한국 장 움직임도 담으므로 그만큼 뺀다
         if 'sox' in pxc and pxc['sox'].notna().sum() > 1000: x_ = pxc['sox'].dropna(); X['sox_on'] = overnight(kd, x_.index.to_numpy(), x_.to_numpy())
     X['vkospi'] = k['vkospi']; X['vkospi_chg5'] = kr['vkospi'].diff(5); X['basis_pct'] = k['basis_pct']; X['usdkrw_chg5'] = 100 * kr['usdkrw'].pct_change(5)
+    CTX['kx'] = X[[c_ for c_ in ('us_on', 'ndx_on', 'ewy_x', 'sox_on') if c_ in X]].copy()   # 성적표 고점·저점 중심용
     stale = []
     for c_ in ('foreign_amt', 'foreign_amt_c20', 'indiv_amt_c20', 'pcr_krx'):
         last = k[c_].last_valid_index(); X[c_] = k[c_].ffill(limit=3)
@@ -454,17 +455,17 @@ def run_model(us, kr, cf, pxc):
 
 
 # ================================================================== 예측 성적표(매일 채점)
-def t_score(px, kr):
+def t_score(px, kr, us):
     if 'prob' not in T: raise RuntimeError('방향 확률 표가 없어 채점할 예측이 없음')
     fr = {}
     for t in ('spx', 'ndx'):
         g = px[px['sym'] == t].set_index('date').sort_index()
-        if len(g) > 1000: fr[t] = (g.rename(columns={'open': 'o', 'high': 'h', 'low': 'l', 'close': 'c'})[['o', 'h', 'l', 'c']], None, np.nan)
+        if len(g) > 1000: fr[t] = (g.rename(columns={'open': 'o', 'high': 'h', 'low': 'l', 'close': 'c'})[['o', 'h', 'l', 'c']], us['vix'])
     k = kr[['k200_open', 'k200_high', 'k200_low', 'k200']].rename(columns={'k200_open': 'o', 'k200_high': 'h', 'k200_low': 'l', 'k200': 'c'}).apply(pd.to_numeric, errors='coerce')
-    on = CTX.get('on')
-    fr['k200e'] = (k, None, np.nan)   # 전날 저녁 예측: 중심 이동 없음
-    if on is not None: fr['k200'] = (k, on.shift(1), float(on.iloc[-1]))   # 그날(D) 시초가 전에 끝난 미국 장 = 앞 한국 거래일 종가 뒤 미국 장
-    else: unk('예측 성적표 — 코스피200 중심 이동', '간밤 미국 등락을 계산하지 못해 중심을 0으로 둠'); fr['k200'] = (k, None, np.nan)
+    fr['k200e'] = (k, kr['vkospi'])   # 전날 저녁 예측: 중심 이동 없음
+    kx = CTX.get('kx')
+    if kx is not None and 'us_on' in kx: fr['k200'] = (k, kr['vkospi'], kx.shift(1), kx.iloc[-1].to_numpy(float), kr['night_pct'].shift(1), float(kr['night_pct'].iloc[-1]))   # 그날 시초가 전에 끝난 미국 장·야간선물
+    else: unk('예측 성적표 — 코스피200 중심 이동', '간밤 미국 등락을 계산하지 못해 중심을 0으로 둠'); fr['k200'] = (k, kr['vkospi'])
     hol = set(json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays', [])) if os.path.exists(os.path.join(ROOT, 'pkg', 'holidays_kr.json')) else set()
     scorecard.run(T, fr, CTX.get('paths', {}), T['prob'] + CTX.get('prob_extra', []), hol, os.path.join(FD, 'pred_log.csv'))
     if (kr['k200_high'].tail(3).isna()).any(): unk('예측 성적표 — 코스피200 고점·저점', '최근 며칠 고가·저가가 저장소에 없어 그날은 채점하지 않음')
@@ -546,7 +547,7 @@ def main():
     if cf is not None: safe('CFTC 최신 보고서 표', lambda: t_cftc_latest(cf))
     safe('VIX 기간구조 표', lambda: t_term(us)); safe('월간 만기 전후 통계', lambda: t_opex(us, opex)); safe('비슷한 국면 표', lambda: t_analog(pxc['spx'].dropna()))
     safe('롤오버 표', lambda: t_roll(DV, kr, qexp)); safe('만기 일정', lambda: t_events(kr, us)); safe('미국→한국 표', lambda: t_us2kr(kr, pxc)); safe('선후 관계(교차상관)', lambda: t_xcorr(us, kr, cf))
-    safe('방향 확률 모형', lambda: run_model(us, kr, cf, pxc)); safe('예측 성적표', lambda: t_score(px, kr)); safe('최근 일주일 표', lambda: t_week(us, kr, cf)); safe('자료 설명', lambda: t_sources(us, kr, cf))
+    safe('방향 확률 모형', lambda: run_model(us, kr, cf, pxc)); safe('예측 성적표', lambda: t_score(px, kr, us)); safe('최근 일주일 표', lambda: t_week(us, kr, cf)); safe('자료 설명', lambda: t_sources(us, kr, cf))
     T['unknown'] = UNKNOWN
     T['meta'] = [dict(id='meta', built=dt.datetime.now(KST).strftime('%Y-%m-%d %H:%M KST'), us_asof=us.index[-1], kr_asof=kr.index[-1], run=os.environ.get('GITHUB_RUN_ID', ''), sha=os.environ.get('GITHUB_SHA', '')[:7])]
     uo = us[us.index >= '2006-01-03'].drop(columns=['put_vol', 'call_vol'], errors='ignore')
