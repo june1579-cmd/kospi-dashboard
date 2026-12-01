@@ -10,7 +10,7 @@
 # 모형: 위치·폭 선형 + 표준화 잔차의 실제 분포(06:50판·09:10판과 같은 방식). 검증: 걷기 전진(처음 100일 뒤부터 5일씩), 비교 대상 = 지난 분포·변동성만.
 #   python reach/intra.py --fit --bars _bars/bars --deriv _deriv/deriv/data     학습·검증(GitHub reach-bars)
 import argparse, glob, json, os, sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, date, timedelta, timezone
 import numpy as np, pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,6 +23,17 @@ TS = ('1000', '1300', '1450'); QS = (0.1, 0.5, 0.9)
 DCOL = ['iv', 'ivchg', 'ivrv', 'pcr', 'bdev', 'prog_na', 'prog_ar', 'wall_c', 'wall_p']
 # 2026-12-01: 일별 선물·옵션·프로그램 자료 묶음(변형). 기본 꼴보다 같은 날들에서 3% 이상 낫고 p<0.05 일 때만 자동으로 쓴다(사용자 기준).
 VARS = {'vol': ([], ['iv', 'ivrv']), 'flow': (['pcr', 'bdev', 'prog_na', 'wall_c', 'wall_p'], []), 'vol+flow': (['pcr', 'bdev', 'prog_na', 'wall_c', 'wall_p'], ['iv', 'ivrv'])}
+# 2026-12-01: 장중 옵션(월물·위클리 목·월 등가격 근처 1분봉) 묶음. 그 시각까지의 콜/풋 거래량 비율·등가격 프리미엄(하루 내재 변동)·풋/콜 비대칭·09:30 대비 변화.
+OT = {'1000': '100000', '1300': '130000', '1450': '145000', '1540': '154000'}
+OCOLS = ('opcr', 'oimd', 'oimw', 'oskew', 'odimd')
+
+
+def ovars(T, mu_on=True):
+    """그 판의 옵션 변형: opt_iv = 등가격 프리미엄(폭), opt_flow = 콜/풋 거래량 비율·비대칭·프리미엄 변화(방향), opt = 둘 다"""
+    P = T + '_'; iv = [P + 'oimd', P + 'oimw']; fl = [P + 'opcr', P + 'oskew', P + 'odimd']
+    return {'opt_iv': (iv if mu_on else [], iv), 'opt_flow': (fl, []), 'opt': ((iv if mu_on else []) + fl, iv)}
+
+
 GRADE = '관찰 등급 — 1분봉 이력이 약 1년뿐이라 06:50판·09:10판과 같은 통과 기준(2016년부터 두 구간)을 적용할 수 없음'
 kst_now = lambda: datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
 r4 = lambda v: None if v is None or (isinstance(v, float) and (np.isnan(v) or np.isinf(v))) else round(float(v), 4)
@@ -73,9 +84,9 @@ def specs():
         for I, pk in (('S', 'park'), ('F', 'fpark')):
             # 2026-12-01 시험(186일): 선물 괴리·시가 대비 위치 등을 넣은 꼴은 비교 대상보다 나빴고(−3~−19%), '20일 평균 하루 폭 + 오늘 지금까지의 폭'만 쓴 꼴이 가장 안정적이었다
             P = f'{T}_{I}_'; sc = [pk, P + 'rng']; nd = [P + 'rng']
-            S[P + 'ru'] = dict(board='b' + T, y=P + 'ru', mu=sc, sc=sc, vol=[pk], need=nd, name=f"{'현물' if I == 'S' else '선물'} 남은 장 고가(지금 대비)")
-            S[P + 'rd'] = dict(board='b' + T, y=P + 'rd', mu=sc, sc=sc, vol=[pk], need=nd, name=f"{'현물' if I == 'S' else '선물'} 남은 장 저가(지금 대비)")
-            S[P + 'cl'] = dict(board='b' + T, y=P + 'cl', mu=[], sc=sc, vol=[pk], need=nd, name=f"{'현물' if I == 'S' else '선물'} 종가(지금 대비)")
+            S[P + 'ru'] = dict(board='b' + T, y=P + 'ru', mu=sc, sc=sc, vol=[pk], need=nd, ovars=ovars(T), name=f"{'현물' if I == 'S' else '선물'} 남은 장 고가(지금 대비)")
+            S[P + 'rd'] = dict(board='b' + T, y=P + 'rd', mu=sc, sc=sc, vol=[pk], need=nd, ovars=ovars(T), name=f"{'현물' if I == 'S' else '선물'} 남은 장 저가(지금 대비)")
+            S[P + 'cl'] = dict(board='b' + T, y=P + 'cl', mu=[], sc=sc, vol=[pk], need=nd, ovars=ovars(T, False), name=f"{'현물' if I == 'S' else '선물'} 종가(지금 대비)")
     a = ['park', 'abs_pm10']
     S['0810_pm50'] = dict(board='b0810', y='pm50', mu=['pm10', 'night'], sc=a, vol=['park'], need=['pm10'], name='NXT 프리마켓 끝(08:50) 묶음 등락')
     S['0810_gap'] = dict(board='b0810', y='gap', mu=['pm10', 'night', 'us_on'], sc=a, vol=['park'], need=['pm10'], name='정규장 시가 갭(현물)')
@@ -83,12 +94,13 @@ def specs():
         S['0810_' + k_] = dict(board='b0810', y=k_, mu=['pm10', 'night', 'us_on'], sc=a, vol=['park'], need=['pm10'], name=f'오늘 {nm}(전날 종가 대비)')
     S['0650_pm50'] = dict(board='pre', y='pm50', mu=['night', 'us_on', 'vix_on'], sc=['park', 'abs_night'], vol=['park'], need=['night'], name='NXT 프리마켓 끝(08:50) 묶음 등락')
     # 15:40판: 마감 직전 선물 괴리·종가 단일가 움직임·막판 40분 등락을 시험했으나(183일) 방향 예측력이 없어(−0.3~−2.9%) 폭만 맞춘다(20일 평균 하루 폭 + 오늘 하루 폭)
-    S['1540_am'] = dict(board='b1540', y='am', mu=[], sc=['park', 'rng_d'], vol=['park'], need=['rng_d', 'fpost'], name='저녁(20:00) 묶음 등락(오늘 종가 대비)')
+    S['1540_am'] = dict(board='b1540', y='am', mu=[], sc=['park', 'rng_d'], vol=['park'], need=['rng_d', 'fpost'], ovars=ovars('1540', False), name='저녁(20:00) 묶음 등락(오늘 종가 대비)')
     b = ['park', 'rng_d']; n2 = ['am', 'n20']
-    S['2010_pm50'] = dict(board='b2010', y='n_pm50', mu=n2, sc=b, vol=['park'], need=n2, name='다음 날 NXT 프리마켓 끝(08:50) 묶음 등락')
-    S['2010_gap'] = dict(board='b2010', y='n_gap', mu=n2, sc=b, vol=['park'], need=n2, name='다음 날 정규장 시가 갭(현물)')
+    o2 = ovars('1540')                                          # 20:10판은 그날 옵션 마감(15:40 직전)까지의 값을 쓴다
+    S['2010_pm50'] = dict(board='b2010', y='n_pm50', mu=n2, sc=b, vol=['park'], need=n2, ovars=o2, name='다음 날 NXT 프리마켓 끝(08:50) 묶음 등락')
+    S['2010_gap'] = dict(board='b2010', y='n_gap', mu=n2, sc=b, vol=['park'], need=n2, ovars=o2, name='다음 날 정규장 시가 갭(현물)')
     for k_, nm in (('S_up', '현물 고가'), ('S_dn', '현물 저가'), ('F_up', '선물 고가'), ('F_dn', '선물 저가')):
-        S['2010_' + k_] = dict(board='b2010', y='n_' + k_, mu=n2, sc=b, vol=['park'], need=n2, name=f'다음 날 {nm}(오늘 종가 대비)')
+        S['2010_' + k_] = dict(board='b2010', y='n_' + k_, mu=n2, sc=b, vol=['park'], need=n2, ovars=o2, name=f'다음 날 {nm}(오늘 종가 대비)')
     return S
 
 
@@ -116,10 +128,95 @@ def parts(name):
     return pd.concat([pd.read_csv(f, dtype={'code': str}) for f in fs], ignore_index=True) if fs else pd.DataFrame()
 
 
-def table(bars, D):
+def _mins(t):
+    t = str(t).replace(':', '').zfill(6); return int(t[:2]) * 60 + int(t[2:4])
+
+
+def nth_wd(y, m, wd, n):
+    d = date(y, m, 1); d += timedelta(days=(wd - d.weekday()) % 7); return d + timedelta(days=7 * (n - 1))
+
+
+def exp_date(kind, s):
+    """만기 표기 → 날짜. 월물 '202612'(둘째 목요일), 위클리 '2612W1'(그달 n번째 목요일·월요일). 휴일로 미뤄진 만기는 따지지 않는다"""
+    try:
+        s = str(s).strip()
+        if kind == 'om': return nth_wd(int(s[:4]), int(s[4:6]), 3, 2)
+        return nth_wd(2000 + int(s[:2]), int(s[2:4]), 3 if kind == 'owt' else 0, int(s.split('W')[1]))
+    except Exception: return None
+
+
+def wk_exp(deriv):
+    """(날짜, 종류) → 위클리 만기일. reach/bars.py 가 받은 것과 같게 그날 상장 중 가장 먼 만기(그날 만기인 것이 같이 있으면 다음 것)"""
+    E = {}
+    for kind, fn in (('owt', 'opt_chainwt_daily.csv.gz'), ('owm', 'opt_chainwm_daily.csv.gz')):
+        p = os.path.join(deriv, fn)
+        if not os.path.exists(p): continue
+        w = pd.read_csv(p, dtype=str, usecols=['날짜', 'ISU_CD', 'exp']); w = w[w.ISU_CD.str[3].isin(['B', 'C'])]
+        for d, g in w.groupby('날짜'):
+            e = max(g['exp'].dropna()) if g['exp'].notna().any() else None
+            if e: E[(d, kind)] = exp_date(kind, e.split()[-1])
+    return E
+
+
+def opt_x(df, t, S, d):
+    """df: 종목마다 그 시각 직전 값(kind, cp, K, exp, tl=마지막 체결 분, px, vol=장 시작부터 누적 거래량). S: 그 시각 코스피200. d: 날짜.
+    반환: opcr = log(풋 거래량/콜 거래량, 지수 ±1% 안 행사가), oimd = 월물 등가격 프리미엄으로 본 하루 내재 변동(%), oimw = 가장 가까운 위클리(만기 0.25일 넘게 남은 것)의 같은 값,
+          oskew = log(등가격 −3칸 풋 / +3칸 콜) 월물"""
+    out = dict(opcr=np.nan, oimd=np.nan, oimw=np.nan, oskew=np.nan)
+    if df is None or not len(df) or S is None or not np.isfinite(S) or S <= 0: return out
+    tm = _mins(t); bd = df[(df.K >= S * 0.99) & (df.K <= S * 1.01)]          # 콜/풋 거래량은 그 시각 지수 ±1% 안 행사가만(받은 행사가가 양쪽에 다 있을 때)
+    if len(bd) and df.K.min() <= S * 0.992 and df.K.max() >= S * 1.008:
+        vc = float(bd.loc[bd.cp == 'C', 'vol'].sum()); vp = float(bd.loc[bd.cp == 'P', 'vol'].sum())
+        if vc + vp >= 50: out['opcr'] = float(np.log((vp + 10) / (vc + 10)))
+    im = {}
+    for kind, g in df[(df.px > 0) & (tm - df.tl <= 45)].groupby('kind'):
+        e = g.exp.iloc[0]
+        if e is None or (isinstance(e, float) and np.isnan(e)) or e < d: continue
+        c = g[g.cp == 'C'].groupby('K').px.last(); p = g[g.cp == 'P'].groupby('K').px.last(); ks = sorted(set(c.index) & set(p.index))
+        if not ks: continue
+        K0 = min(ks, key=lambda k: abs(k - S))
+        if abs(K0 - S) / S > 0.006: continue                                    # 등가격에서 너무 먼 것뿐이면 버림
+        close = 15 * 60 + (20 if e == d else 45)
+        tau = max(close - tm, 0) / 390 + (float(np.busday_count(d + timedelta(days=1), e + timedelta(days=1))) if e > d else 0.0)
+        if tau < 0.25: continue
+        im[kind] = (100 * (c[K0] + p[K0]) / (0.8 * S * np.sqrt(tau)), tau)
+        if kind == 'om':
+            kk = sorted(set(g.K)); st = float(np.median(np.diff(kk))) if len(kk) > 2 else 2.5; kp, kc = K0 - 3 * st, K0 + 3 * st
+            if kp in p.index and kc in c.index and p[kp] > 0 and c[kc] > 0: out['oskew'] = float(np.log(p[kp] / c[kc]))
+    if 'om' in im: out['oimd'] = float(im['om'][0])
+    w = [v for k_, v in im.items() if k_ != 'om']
+    if w: out['oimw'] = float(min(w, key=lambda v: v[1])[0])
+    return out
+
+
+def bar_snap(G, t6):
+    """G: 그날 옵션 1분봉(종류·만기 칸 포함) → 종목마다 t6 직전 값"""
+    x = G[G.time < t6]
+    if not len(x): return None
+    a = x.groupby('code', sort=False).agg(kind=('kind', 'last'), cp=('cp', 'last'), K=('K', 'last'), exp=('exp', 'last'), px=('c', 'last'), tl=('time', 'last'), vol=('v', 'sum')).reset_index()
+    a['tl'] = a.tl.map(_mins); return a
+
+
+def opt_bars(bars, deriv):
+    """날짜 → 그날 옵션 1분봉(월물·위클리 목·월) + 만기일"""
+    E = wk_exp(deriv) if deriv else {}; parts_ = []
+    for kx in ('om', 'owt', 'owm', 'omx', 'owtx', 'owmx'):                 # x = 그날 범위 안 나머지 행사가(reach/bars.py)
+        b = rd_bars(bars, kx); kind = kx.rstrip('x')
+        if not len(b): continue
+        b = b.copy(); b['kind'] = kind
+        if kind == 'om': b['exp'] = b.code.map(lambda c: exp_date('om', f'{2020 + int(c[3])}{c[4:6]}') if len(c) >= 6 and c[3].isdigit() else None)
+        else: b['exp'] = [E.get((d, kind)) for d in b.date]
+        parts_.append(b)
+    if not parts_: return {}
+    B = pd.concat(parts_, ignore_index=True); B['K'] = pd.to_numeric(B['K'], errors='coerce')
+    return {d: g for d, g in B.groupby('date')}
+
+
+def table(bars, D, deriv=None):
     W = basket(); idx = list(D.index); pos = {d: i for i, d in enumerate(idx)}
     fut, etf, n20, nxp = (rd_bars(bars, k) for k in ('fut', 'etf', 'n20', 'nxp'))
     FG = {d: g for d, g in fut.groupby('date')}; EG = {d: g for d, g in etf.groupby('date')}; NG = {d: g for d, g in n20.groupby('date')}
+    OG = opt_bars(bars, deriv)
     kc = parts('krx_close'); kc = kc[kc.code.isin(W)] if len(kc) else kc
     kc['close'] = pd.to_numeric(kc['close'], errors='coerce') if len(kc) else None
     KC = {d: dict(zip(g.code, g.close)) for d, g in kc.groupby('date')} if len(kc) else {}
@@ -177,9 +274,22 @@ def table(bars, D):
                               P + 'rng': 100 * (hi - lo) / nowF, P + 'pos': (nowF - lo) / (hi - lo) if hi > lo else 0.5,
                               P + 'ru': 100 * (af.h.max() / nowF - 1), P + 'rd': 100 * (af.l.min() / nowF - 1), P + 'cl': 100 * (f.c.iloc[-1] / nowF - 1)})
                     if pd.notna(nowS): r[T + '_bdev'] = 100 * (nowF / nowS - 1) - b5.loc[p]
+            og = OG.get(d)
+            if og is not None and pd.notna(nowS):
+                dd = date.fromisoformat(d); ox = opt_x(bar_snap(og, t6), t6, nowS, dd)
+                for c_, v_ in ox.items(): r[f'{T}_{c_}'] = v_
+                o9 = opt_x(bar_snap(og, '093000'), '093000', e[e.time < '093000'].c.iloc[-1] * k_ if pd.notna(k_) and (e.time < '093000').any() else nowS, dd)
+                r[f'{T}_odimd'] = ox['oimd'] - o9['oimd'] if pd.notna(ox['oimd']) and pd.notna(o9['oimd']) else np.nan
         if pd.notna(k_):
             x = e[e.time < '152000']
             if len(x): r['auc'] = 100 * (c_d / (x.c.iloc[-1] * k_) - 1)       # 종가 단일가(15:20~15:30) 동안의 움직임
+        og = OG.get(d)
+        if og is not None and pd.notna(c_d):                         # 15:40판·20:10판: 그날 옵션 15:40 직전까지(현물 = 종가)
+            dd = date.fromisoformat(d); ox = opt_x(bar_snap(og, '154000'), '154000', c_d, dd)
+            for c_, v_ in ox.items(): r[f'1540_{c_}'] = v_
+            s9 = e[e.time < '093000'].c.iloc[-1] * k_ if (pd.notna(k_) and e is not None and (e.time < '093000').any()) else c_d
+            o9 = opt_x(bar_snap(og, '093000'), '093000', s9, dd)
+            r['1540_odimd'] = ox['oimd'] - o9['oimd'] if pd.notna(ox['oimd']) and pd.notna(o9['oimd']) else np.nan
         if f_ok and pd.notna(c_d):
             x = f[f.time < '153500']
             if len(x): r['fpost'] = 100 * (x.c.iloc[-1] / c_d - 1) - b5.loc[p]
@@ -244,14 +354,16 @@ def walkp(df, y, thr, mu, sc, start, step):
 
 
 def fit(bars, deriv):
-    D = load(deriv); T, b5 = table(bars, D); S = specs(); models, ev = {}, []
+    D = load(deriv); T, b5 = table(bars, D, deriv); S = specs(); models, ev = {}, []
+    oc = [c for c in T.columns if any(c.endswith('_' + x) for x in OCOLS)]
+    if oc: print('옵션 특징 있는 날', {c: int(T[c].notna().sum()) for c in oc if c.startswith(('1300', '1540'))}, flush=True)
     print('특징표', T.index[0], '~', T.index[-1], len(T), '일 · 지수 환산 점검(고가/저가 오차 중앙값 %)', round(float(T['_chk_hi'].abs().median()), 3), round(float(T['_chk_lo'].abs().median()), 3), flush=True)
     for key, sp in S.items():
         if sp['y'] not in T: print(key, '목표 없음'); continue
         df = rows_for(T, sp)
         if len(df) < 60: print(key, '자료 부족', len(df)); ev.append(dict(key=key, board=sp['board'], name=sp['name'], n=len(df), n_test=0, grade='자료 부족')); continue
-        sp = dict(sp, vars=VARS); e = evaluate(T, key, sp); ev.append(e); mu, sc = sp['mu'], sp['sc']
-        if e.get('use'): mu, sc = mu + VARS[e['use']][0], sc + VARS[e['use']][1]
+        V = {**VARS, **sp.get('ovars', {})}; sp = dict(sp, vars=V); e = evaluate(T, key, sp); ev.append(e); mu, sc = sp['mu'], sp['sc']
+        if e.get('use'): mu, sc = mu + V[e['use']][0], sc + V[e['use']][1]
         models[key] = dict(LS(mu, sc).fit(df, df[sp['y']].to_numpy(float)).params(), use=e.get('use'))
         print(f"{LABEL[sp['board']]} {sp['name']}: {e.get('n')}일 · 개선 {e.get('imp')}% (p {e.get('p')}) · 10~90% 범위 적중 {e.get('cover')}% · {e['grade']} · 변형 {e.get('vars')}", flush=True)
     now = pd.Timestamp.now(tz='Asia/Seoul').strftime('%Y-%m-%d %H:%M KST'); last = D.iloc[-1]
@@ -303,6 +415,44 @@ def _rem(mu_, md_, row, now, ref, hi, lo):
             dict(p=[round(float(v) * 100, 1) for v in pd_], q=qd, seen=r4(100 * (lo / ref - 1)), foreign=False))
 
 
+def live_opt(t6, S, d=None):
+    """오늘 장중 수집 파일(intraday-flow 의 YYYY-MM-DD_opt.csv, 60초마다 등가격 ±5)에서 그 시각 직전 옵션 특징. (값 dict, 상태 문구)"""
+    d = d or kst_now().date(); out = {c: np.nan for c in OCOLS}
+    p = os.path.join(os.environ.get('REACH_FLOW_DIR', os.path.join(ROOT, '_flow')), 'flow', d.isoformat()[:7], f'{d.isoformat()}_opt.csv')
+    if not os.path.exists(p): return out, '옵션 장중 수집 파일이 없어 옵션 값은 과거 중앙값으로 대신'
+    try:
+        q = pd.read_csv(p, dtype={'code': str, 'ts': str}); ec = 'exp' if 'exp' in q else 'delta'
+        q['K'] = pd.to_numeric(q['K'], errors='coerce'); q['px'] = pd.to_numeric(q['cur'], errors='coerce'); q['vol'] = pd.to_numeric(q['vol'], errors='coerce').fillna(0); q['tl'] = q.ts.map(_mins)
+        def ex(kind, code, s_):
+            if isinstance(s_, str) and s_.strip(): return exp_date(kind, s_)
+            if kind == 'om' and len(code) >= 6 and code[3].isdigit(): return exp_date('om', f'{2020 + int(code[3])}{code[4:6]}')
+            wd = 3 if kind == 'owt' else 0; return d + timedelta(days=(wd - d.weekday()) % 7)      # 만기 칸이 비었던 12/01 오전분: 가장 가까운 목·월요일
+        q['exp'] = [ex(k_, c_, s_) for k_, c_, s_ in zip(q.kind, q.code, q[ec] if ec in q else [None] * len(q))]
+        def snap(tt):
+            x = q[q.ts.str.replace(':', '') < tt]
+            return x.groupby('code', sort=False).agg(kind=('kind', 'last'), cp=('cp', 'last'), K=('K', 'last'), exp=('exp', 'last'), px=('px', 'last'), tl=('tl', 'last'), vol=('vol', 'last')).reset_index() if len(x) else None
+        S9 = S                                                                  # 09:30 지수: 같은 날 기본 수집 파일(5초)의 k200
+        try:
+            b = pd.read_csv(p.replace('_opt.csv', '.csv'), usecols=['ts', 'k200'], dtype={'ts': str}); b = b[(b.ts < '09:30:00') & (pd.to_numeric(b.k200, errors='coerce') > 0)]
+            if len(b): S9 = float(b.k200.iloc[-1])
+        except Exception: pass
+        ox = opt_x(snap(t6), t6, S, d); o9 = opt_x(snap('093000'), '093000', S9, d) if t6 > '093000' else {'oimd': np.nan}
+        ox['odimd'] = ox['oimd'] - o9['oimd'] if np.isfinite(ox['oimd']) and np.isfinite(o9['oimd']) else np.nan
+        return ox, None
+    except Exception as e:
+        return out, f'옵션 값 계산 실패({repr(e)[:60]}) — 과거 중앙값으로 대신'
+
+
+def _uses(P, keys, pref):
+    """이 판 모형들이 쓰는 입력 중 pref 로 시작하거나 DCOL 인 것"""
+    u = set()
+    for k_ in keys:
+        m = (P.get('models') or {}).get(k_) or {}
+        for c in m.get('mu', []) + m.get('sc', []):
+            if c in DCOL or any(c == f'{pref}_{x}' for x in OCOLS): u.add(c)
+    return u
+
+
 def _save(key, res, log=True):
     os.makedirs(OUT, exist_ok=True); json.dump(res, open(os.path.join(OUT, key + '.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     if log and not any('시험' in x for x in res['status']):
@@ -324,10 +474,10 @@ def _daily(P, st, today):
     """전날까지의 일별 값(20일 평균 하루 폭 등): 오늘 06:50판에 있으면 그것, 없으면 학습 때 값"""
     pre = _pre(); F = pre.get('features') or {}
     if pre.get('for_date') == today and F.get('park20') is not None:
-        return dict(park=F.get('park20'), fpark=F.get('fpark20'), night=F.get('night'), us_on=F.get('us_on'), vix_on=F.get('vix_on'), c=F.get('c'), fc=F.get('fc'))
+        return dict(park=F.get('park20'), fpark=F.get('fpark20'), night=F.get('night'), us_on=F.get('us_on'), vix_on=F.get('vix_on'), c=F.get('c'), fc=F.get('fc'), **{c: F.get(c) for c in DCOL})
     st.append(f"06:50판이 오늘 것이 아님({pre.get('for_date')}) — 일별 값은 모형 학습 때({(P.get('daily') or {}).get('date')}) 것으로 계산")
     d = P.get('daily') or {}
-    return dict(park=d.get('park'), fpark=d.get('fpark'), night=None, us_on=None, vix_on=None, c=d.get('c'), fc=d.get('fc'))
+    return dict(park=d.get('park'), fpark=d.get('fpark'), night=None, us_on=None, vix_on=None, c=d.get('c'), fc=d.get('fc'), **{c: None for c in DCOL})
 
 
 def run_intra(T, idx, fut, fut_code=None, asof=None, late=None):
@@ -336,12 +486,17 @@ def run_intra(T, idx, fut, fut_code=None, asof=None, late=None):
     if late: st.append(late)
     lad, extra, ref, obs = {}, [], {}, {}; nowS = (idx or {}).get('cur'); nowF = (fut or {}).get('cur')
     bdev = (100 * (nowF / nowS - 1) - P.get('basis5', 0.0)) if (nowS and nowF) else np.nan
+    ux = _uses(P, [f'{T}_{I}_{y}' for I in 'SF' for y in ('ru', 'rd', 'cl')], T); add = {c: dl.get(c) for c in DCOL}
+    ox, why = live_opt(OT[T], nowS) if nowS else ({c: np.nan for c in OCOLS}, '현물 시세가 없어 옵션 값 계산 안 함')   # 옵션 값은 늘 계산해 보여 준다(모형이 쓸 때만 확률에 들어감)
+    if why and any(c.startswith(T + '_o') for c in ux): st.append(why)
+    add.update({f'{T}_{c}': v for c, v in ox.items()})
+    obs.update({'옵션 콜/풋 거래량(log 풋÷콜, 등가격 ±1%)': r4(ox['opcr']), '옵션 하루 내재 변동(월물, %)': r4(ox['oimd']), '옵션 하루 내재 변동(위클리, %)': r4(ox['oimw'])})
     for I, q, pk, nm in (('S', idx or {}, dl['park'], '현물'), ('F', fut or {}, dl['fpark'], '선물')):
         now, o, hi, lo, prev = (q.get(k) for k in ('cur', 'open', 'high', 'low', 'prev'))
         if not (now and o and hi and lo): st.append(f'{nm} 시세를 받지 못함'); continue
         prev = prev or dl['c' if I == 'S' else 'fc']; Pk = f'{T}_{I}_'
         row = pd.DataFrame([{Pk + 'ro': 100 * (now / o - 1), Pk + 'hi': 100 * (hi / now - 1), Pk + 'lo': 100 * (lo / now - 1), Pk + 'rng': 100 * (hi - lo) / now,
-                             Pk + 'pos': (now - lo) / (hi - lo) if hi > lo else 0.5, T + '_bdev': bdev, 'park': pk, 'fpark': pk}])
+                             Pk + 'pos': (now - lo) / (hi - lo) if hi > lo else 0.5, T + '_bdev': bdev, 'park': pk, 'fpark': pk, **add}]).astype(float)
         mu_, md_, mc_ = _m(P, Pk + 'ru'), _m(P, Pk + 'rd'), _m(P, Pk + 'cl')
         for rk, rv in (('c', prev), ('o', o), ('n', now)):
             u, d = _rem(mu_, md_, row, now, rv, hi if rk != 'n' else now, lo if rk != 'n' else now)
@@ -373,7 +528,7 @@ def run_0810(k, asof=None, late=None):
     if late: st.append(late)
     pm10, n, _ = nx_basket(k, 'NX')
     if pm10 is None or np.isnan(pm10): st.append(f'NXT 프리마켓 시세를 충분히 받지 못함({n}종목) — 과거 중앙값으로 대신')
-    row = pd.DataFrame([dict(pm10=pm10, abs_pm10=abs(pm10) if pm10 == pm10 else np.nan, night=dl['night'], us_on=dl['us_on'], park=dl['park'])]).astype(float)
+    row = pd.DataFrame([dict(pm10=pm10, abs_pm10=abs(pm10) if pm10 == pm10 else np.nan, night=dl['night'], us_on=dl['us_on'], park=dl['park'], **{c: dl.get(c) for c in DCOL})]).astype(float)
     lad = {}
     for I in 'SF':
         u, d = _lad(_m(P, f'0810_{I}_up'), row, 'up'), _lad(_m(P, f'0810_{I}_dn'), row, 'dn')
@@ -393,11 +548,14 @@ def run_1540(idx, fut, fut_code=None, asof=None, late=None):
     if not (c and f): st.append('현물 종가 또는 선물 시세를 받지 못함 — 과거 중앙값으로 대신')
     own = 100 * (c / prev - 1) if (c and prev) else np.nan; fpost = (100 * (f / c - 1) - P.get('basis5', 0.0)) if (c and f) else np.nan
     rng_d = 100 * (hi - lo) / c if (c and hi and lo) else np.nan
-    row = pd.DataFrame([dict(fpost=fpost, own_d=own, rng_d=rng_d, park=dl['park'])]).astype(float); m = _m(P, '1540_am'); lad = {}
+    ox, why = live_opt(kst_now().strftime('%H%M%S'), c) if c else ({x: np.nan for x in OCOLS}, '현물 종가가 없어 옵션 값 계산 안 함')
+    if why and _uses(P, ['1540_am'], '1540'): st.append(why)
+    row = pd.DataFrame([dict(fpost=fpost, own_d=own, rng_d=rng_d, park=dl['park'], **{c_: dl.get(c_) for c_ in DCOL}, **{f'1540_{x}': v for x, v in ox.items()})]).astype(float); m = _m(P, '1540_am'); lad = {}
     u, d = _lad(m, row, 'up'), _lad(m, row, 'dn')
     if u and d: lad['A_c_up'], lad['A_c_dn'] = u, d
     extra = [x for x in [_dist(m, row, '저녁(시간외·NXT 애프터마켓 20:00) 대형주 묶음(오늘 종가 대비 %)', '대형주 30종목 시가총액 가중')] if x]
-    res = _base(key, asof, st, P); res.update(fut_code=fut_code, ref_price={'A_c': None, 'S_c': r4(c)}, ladders=lad, extra=extra,
+    res = _base(key, asof, st, P); res['opt'] = {x: r4(v) for x, v in ox.items()}                 # 20:10판이 그날 옵션 값으로 씀
+    res.update(fut_code=fut_code, ref_price={'A_c': None, 'S_c': r4(c)}, ladders=lad, extra=extra,
                                                observed={'현물 종가': r4(c), '오늘 코스피200(%)': r4(own), '오늘 하루 폭(%)': r4(rng_d), '마감 직전 선물(15:34)': r4(f), '선물 괴리(평소 대비 %p, 참고)': r4(fpost), '20일 평균 하루 폭(%)': r4(dl['park'])},
                                                note='오늘 종가 대비 저녁 20:00까지 대형주 30종목 묶음이 얼마나 오르내릴지입니다(지수 대용). 사다리는 20:00 시점 등락 기준이며 저녁 중 고가·저가가 아닙니다. 방향을 가리키는 입력은 검증에서 찾지 못해 폭(범위)만 맞춘 판입니다.')
     return _save(key, res)
@@ -422,7 +580,12 @@ def run_2010(k, asof=None, late=None):
     if np.isnan(n20): st.append('야간선물 20시 값을 받지 못함 — 과거 중앙값으로 대신')
     dly = P.get('daily') or {}
     rng_d = 100 * (i['high'] - i['low']) / i['cur'] if (i.get('ok') and i.get('high') and i.get('low')) else np.nan
-    row = pd.DataFrame([dict(am=am, n20=n20, own_d=own, rng_d=rng_d, park=dly.get('park'))]).astype(float); lad = {}
+    try: b15 = json.load(open(os.path.join(OUT, 'b1540.json'), encoding='utf-8'))
+    except Exception: b15 = {}
+    oo = (b15.get('opt') or {}) if b15.get('for_date') == today.isoformat() else {}
+    if not oo and _uses(P, [f'2010_{y}' for y in ('pm50', 'gap', 'S_up', 'S_dn', 'F_up', 'F_dn')], '1540'): st.append('오늘 15:40판 옵션 값이 없어 과거 중앙값으로 대신')
+    pre = _pre(); F_ = (pre.get('features') or {}) if pre.get('for_date') == today.isoformat() else {}
+    row = pd.DataFrame([dict(am=am, n20=n20, own_d=own, rng_d=rng_d, park=dly.get('park'), **{c_: F_.get(c_) for c_ in DCOL}, **{f'1540_{x}': oo.get(x) for x in OCOLS})]).astype(float); lad = {}
     for I in 'SF':
         u, d = _lad(_m(P, f'2010_{I}_up'), row, 'up'), _lad(_m(P, f'2010_{I}_dn'), row, 'dn')
         if u and d: lad[f'{I}_c_up'], lad[f'{I}_c_dn'] = u, d

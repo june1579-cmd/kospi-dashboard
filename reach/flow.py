@@ -78,6 +78,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--part", default="auto"); ap.add_argument("--out", default="_flow"); ap.add_argument("--interval", type=float, default=5)
     ap.add_argument("--test-min", type=float, default=3); ap.add_argument("--post-now", action="store_true"); ap.add_argument("--boards", default=""); a = ap.parse_args()
     t = now(); part = a.part
+    os.environ["REACH_FLOW_DIR"] = os.path.abspath(a.out)               # 장중 판(reach/intra.py)이 오늘 옵션 수집 파일을 읽도록
     if part == "auto": part = "am" if t.hour < 11 or (t.hour == 11 and t.minute < 50) else "pm"
     if part != "test" and not trading_day(t.date()):
         print("휴장일 — 수집 안 함"); return
@@ -121,7 +122,7 @@ def main():
     fx, wx = side("x", ["ts", "fut_oi", "fut_oi_chg"] + [f"s_{x}" for x in XK])
     PK = ["bsop_hour", "arbt_smtn_seln_tr_pbmn", "arbt_smtn_shnu_tr_pbmn", "arbt_smtn_ntby_tr_pbmn", "nabt_smtn_seln_tr_pbmn", "nabt_smtn_shnu_tr_pbmn", "nabt_smtn_ntby_tr_pbmn", "whol_smtn_ntby_tr_pbmn"]
     fp, wp = side("prog", ["ts"] + PK)
-    fo_, wo = side("opt", ["ts", "kind", "code", "cp", "K", "cur", "vol", "oi", "oi_chg", "iv", "delta"])           # oi_chg·delta 칸은 지금 비어 있음
+    fo_, wo = side("opt", ["ts", "kind", "code", "cp", "K", "cur", "vol", "oi", "oi_chg", "iv", "exp"])             # oi_chg 칸은 비어 있음. exp = 만기 표기(월물 202612, 위클리 2612W1). 12/01 오전 파일은 이 칸 이름이 delta
     try:
         WK = weekly_codes(); print("옵션 종목", {kk: sum(1 for x in WK if x[0] == kk) for kk in ('om', 'owt', 'owm')}, flush=True)
     except Exception as e:
@@ -155,7 +156,7 @@ def main():
                     e0 = min(x[4] for x in g); g = [x for x in g if x[4] == e0]                                # 가장 가까운 만기
                     ks = sorted({x[3] for x in g}, key=lambda v: abs(v - F))[:11]          # 등가격 위아래 5개씩
                     for kk, sc, cp, K, ex in [x for x in g if x[3] in ks]:
-                        q = opt_now(k, sc); wo.writerow([ts, kind, sc, cp, K, q.get("cur"), q.get("vol"), q.get("oi"), None, q.get("iv"), None])
+                        q = opt_now(k, sc); wo.writerow([ts, kind, sc, cp, K, q.get("cur"), q.get("vol"), q.get("oi"), None, q.get("iv"), ex])
                 k.gap = g0
         except Exception as e:
             k.gap = max(k.gap, 0.45)
@@ -171,6 +172,7 @@ def main():
             except Exception as e:
                 print("09:10판 계산 실패:", repr(e)[:200], flush=True)
             post_done = True
+        if any(x[0] not in bdone for x in BOARDS.get(part, [])): fh.flush(); fo_.flush()     # 판 계산이 오늘 수집 파일(옵션·09:30 지수)을 바로 읽도록
         boards_due(part, bdone, k, code)
         if time.time() - last_commit > 1800:
             fh.flush(); fx.flush(); fp.flush(); fo_.flush()

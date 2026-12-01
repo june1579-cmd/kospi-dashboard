@@ -7,6 +7,8 @@
 #   owt·owm·om : 코스피200 옵션 위클리(목)·위클리(월)·월물 최근월, 전날 종가 근처 행사가 11개(콜·풋 각각)의 1분봉(2026-12-01 사용자 요청)
 #        종목 코드: 위클리 = KRX 표준코드[3:8] + 'W' + 표준코드[8:11](예 KR4B09FN8102 → B09FNW810), 월물 = B/C + 01 + 연도 끝자리 + 월 + 행사가 정수 3자리.
 #        새 코드 체계(위클리 2025-12-26~, 월물 2026년 3월물~)만 받아진다. 월물 행사가 1000 이상은 순번 코드라 과거분을 만들 수 없어 건너뛴다.
+#   owtx·owmx·omx : 같은 옵션의 나머지 행사가 — 그날 코스피200 저가−1% ~ 고가+1% 안(종류마다 콜·풋 각 30개까지). 2026-12-01: 하루 폭이 4% 안팎이라
+#        전날 종가 ±5칸만으로는 10시·13시에 등가격이 범위 밖인 날이 2/3 이었다 → 장중 어느 시각이든 등가격 근처 값이 있도록 넓힌다(특징은 그 시각 등가격 기준이라 미래 값은 들어가지 않음).
 # 사용: python reach/bars.py --out _bars [--days 370] [--max-min 150]     키는 Secrets 이름으로만 읽는다.
 import argparse, gzip, json, os, subprocess, sys, time
 from datetime import date, datetime, timedelta
@@ -23,7 +25,8 @@ FQ = '/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice'
 # 코스피200 선물 월물 코드와 만기일(둘째 목요일). 25년 12월물까지 옛 코드, 26년 3월물부터 새 코드(kis/pc/collector.py 와 같음)
 CONTRACTS = [('101W12', date(2025, 12, 11)), ('A01603', date(2026, 3, 12)), ('A01606', date(2026, 6, 11)), ('A01609', date(2026, 9, 10)), ('A01612', date(2026, 12, 10)),
              ('A01703', date(2027, 3, 11)), ('A01706', date(2027, 6, 10)), ('A01709', date(2027, 9, 9)), ('A01712', date(2027, 12, 9))]
-KINDS = ('fut', 'etf', 'n20', 'nxp', 'owt', 'owm', 'om')
+KINDS = ('fut', 'etf', 'n20', 'nxp', 'owt', 'owm', 'om', 'owtx', 'owmx', 'omx')
+OPT_X = 30                                                 # 넓힌 행사가(콜·풋 각각) 최대 개수
 OPT_N = 5                                                  # 등가격 위아래 5개씩 = 11개
 
 
@@ -75,8 +78,17 @@ def second_thu(y, m):
     d = date(y, m, 1); d += timedelta(days=(3 - d.weekday()) % 7); return d + timedelta(days=7)
 
 
-def opt_plan(deriv, k200):
-    """날짜 → {종류: [(코드, 콜풋, 행사가)]}. 기준 = 전날 코스피200 종가에 가까운 행사가 11개. 그날 상장 목록은 KRX 일별 옵션 자료(deriv-research)"""
+def _xks(allk, base, hl, d):
+    """그날 저가−1% ~ 고가+1% 안의 행사가 중 기본 11개가 아닌 것(가운데 가까운 순 OPT_X 개)"""
+    if hl is None or d not in hl.index: return []
+    H, L = hl.loc[d, 'h'], hl.loc[d, 'l']
+    if pd.isna(H) or pd.isna(L): return []
+    ks = [x for x in allk if L * 0.99 <= x <= H * 1.01 and x not in base]
+    return sorted(ks, key=lambda v: abs(v - (H + L) / 2))[:OPT_X]
+
+
+def opt_plan(deriv, k200, hl=None):
+    """날짜 → {종류: [(코드, 콜풋, 행사가)]}. 기준 = 전날 코스피200 종가에 가까운 행사가 11개(+ x 종류 = 그날 범위 안 나머지). 그날 상장 목록은 KRX 일별 옵션 자료(deriv-research)"""
     plan = {}
     prev = k200.shift(1)
     for kind, fn in (('owt', 'opt_chainwt_daily.csv.gz'), ('owm', 'opt_chainwm_daily.csv.gz')):
@@ -87,9 +99,10 @@ def opt_plan(deriv, k200):
             sp = prev.get(d)
             if sp is None or pd.isna(sp): continue
             g = g[g['exp'] == max(g['exp'])]                    # 그날 만기인 종목이 함께 있으면 다음 것
-            ks = sorted(g.K.dropna().unique(), key=lambda x: abs(x - sp))[:2 * OPT_N + 1]
-            g = g[g.K.isin(ks)]
-            plan.setdefault(d, {})[kind] = [(c[3:8] + 'W' + c[8:11], cp, float(K)) for c, cp, K in zip(g.ISU_CD, g.cp, g.K)]
+            ks = sorted(g.K.dropna().unique(), key=lambda x: abs(x - sp))[:2 * OPT_N + 1]; xk = _xks(sorted(g.K.dropna().unique()), ks, hl, d)
+            g0 = g[g.K.isin(ks)]; g1 = g[g.K.isin(xk)]
+            plan.setdefault(d, {})[kind] = [(c[3:8] + 'W' + c[8:11], cp, float(K)) for c, cp, K in zip(g0.ISU_CD, g0.cp, g0.K)]
+            if len(g1): plan[d][kind + 'x'] = [(c[3:8] + 'W' + c[8:11], cp, float(K)) for c, cp, K in zip(g1.ISU_CD, g1.cp, g1.K)]
     p = os.path.join(deriv, 'opt_chainx_daily.csv.gz')
     if os.path.exists(p):
         x = pd.read_csv(p, dtype=str, usecols=['날짜', 'cp', 'ym', 'K']); x = x[x['날짜'] >= '2026-02-13']; x['K'] = pd.to_numeric(x['K'], errors='coerce')
@@ -99,8 +112,10 @@ def opt_plan(deriv, k200):
             yms = sorted(ym for ym in g.ym.unique() if ym >= '202603' and second_thu(int(ym[:4]), int(ym[4:])) > dd)
             if not yms: continue
             ym = yms[0]; gg = g[(g.ym == ym)]
-            ks = sorted(gg.K.dropna().unique(), key=lambda v: abs(v - sp))[:2 * OPT_N + 1]
+            ks = sorted(gg.K.dropna().unique(), key=lambda v: abs(v - sp))[:2 * OPT_N + 1]; xk = _xks(sorted(gg.K.dropna().unique()), ks, hl, d)
             plan.setdefault(d, {})['om'] = [(('B' if cp == 'C' else 'C') + '01' + ym[3] + ym[4:] + f'{int(K):03d}', cp, float(K)) for K in ks for cp in ('C', 'P') if K < 1000]
+            xx = [(('B' if cp == 'C' else 'C') + '01' + ym[3] + ym[4:] + f'{int(K):03d}', cp, float(K)) for K in xk for cp in ('C', 'P') if K < 1000]
+            if xx: plan[d]['omx'] = xx
     return plan
 
 
@@ -122,8 +137,10 @@ def main():
         try:
             kd = pd.read_csv(os.path.join(a.deriv, 'k200_long.csv'), encoding='utf-8-sig'); kd['date'] = kd['날짜'].astype(str).str[:10]
             kd = kd.drop_duplicates('date', keep='last').set_index('date').sort_index()
-            OP = opt_plan(a.deriv, pd.to_numeric(kd['종가'].astype(str).str.replace(',', ''), errors='coerce'))
-            print('옵션 받을 날', len(OP), '일 ·', {kk: sum(1 for v in OP.values() if kk in v) for kk in ('owt', 'owm', 'om')}, flush=True)
+            nm_ = lambda c: pd.to_numeric(kd[c].astype(str).str.replace(',', ''), errors='coerce')
+            OP = opt_plan(a.deriv, nm_('종가'), pd.DataFrame({'h': nm_('고가'), 'l': nm_('저가')}))
+            print('옵션 받을 날', len(OP), '일 ·', {kk: sum(1 for v in OP.values() if kk in v) for kk in ('owt', 'owm', 'om', 'owtx', 'owmx', 'omx')},
+                  '· 넓힌 행사가 평균', {kk: round(sum(len(v.get(kk, [])) for v in OP.values()) / max(1, sum(1 for v in OP.values() if kk in v)), 1) for kk in ('owtx', 'owmx', 'omx')}, flush=True)
         except Exception as e: print('옵션 목록 만들기 실패', repr(e)[:160], flush=True)
     B = os.path.join(a.out, 'bars'); os.makedirs(B, exist_ok=True); sp = os.path.join(B, 'state.json')
     try: S = json.load(open(sp))
@@ -133,7 +150,7 @@ def main():
     days = [today - timedelta(days=i) for i in range(a.days + 1)]
     days = [d for d in days if d.weekday() < 5 and d.isoformat() not in hol]
     ready = {'fut': lambda d: d < today or hm >= 1550, 'etf': lambda d: d < today or hm >= 1535, 'n20': lambda d: d < today or hm >= 2008, 'nxp': lambda d: d < today or hm >= 855}
-    for kd in ('owt', 'owm', 'om'): ready[kd] = (lambda kd_: lambda d: (d < today or hm >= 1550) and kd_ in OP.get(d.isoformat(), {}))(kd)
+    for kd in ('owt', 'owm', 'om', 'owtx', 'owmx', 'omx'): ready[kd] = (lambda kd_: lambda d: (d < today or hm >= 1550) and kd_ in OP.get(d.isoformat(), {}))(kd)
     buf = {kd: [] for kd in KINDS}; meta = {}; t0 = time.time(); last_commit = time.time(); got = {kd: 0 for kd in KINDS}; fails = 0
 
     def flush():

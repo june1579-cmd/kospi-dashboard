@@ -1,5 +1,5 @@
 # 장중 도달 확률 새 판(08:10·08:50·10:00·13:00·14:50·15:40·20:10)용 자료·모형 — 2026-12-01 사용자 요청
-#   ① 한국투자 API 에서 과거 1분봉(선물 주간·KODEX200·야간선물 20시·NXT 프리마켓 대형주·옵션 위클리(목·월)·월물 등가격 근처 11개)을 받아 reach-bars 가지에 쌓고
+#   ① 한국투자 API 에서 과거 1분봉(선물 주간·KODEX200·야간선물 20시·NXT 프리마켓 대형주·옵션 위클리(목·월)·월물 — 전날 종가 근처 11개 + 그날 범위 안 나머지)을 받아 reach-bars 가지에 쌓고
 #   ② 새 판 모형을 다시 학습·검증해 main 의 reach/out/intra_params.json · docs/reach/data/eval_intra.json 에 올린다.
 # 시계: 정시 시계(cfclock)가 평일 16:35 에 부른다. 아래 GitHub 예약은 예비(늦게 와도 하루 한 번이면 됨).
 name: reach-bars
@@ -10,7 +10,7 @@ on:
     inputs:
       limit: {description: '받을 날 수(0 = 전부)', default: '0'}
       fit: {description: '모형 학습·검증도 하기(yes/no)', default: 'yes'}
-      kinds: {description: '받을 종류(쉼표로: fut,etf,n20,nxp,owt,owm,om)', default: 'fut,etf,n20,nxp,owt,owm,om'}
+      kinds: {description: '받을 종류(쉼표로: fut,etf,n20,nxp,owt,owm,om,owtx,owmx,omx · none = 받지 않고 학습만)', default: 'fut,etf,n20,nxp,owt,owm,om,owtx,owmx,omx'}
 permissions:
   contents: write
 concurrency:
@@ -49,7 +49,7 @@ jobs:
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
-          python reach/bars.py --out _bars --deriv _deriv/deriv/data --limit "${{ github.event.inputs.limit || '0' }}" --kinds "${{ github.event.inputs.kinds || 'fut,etf,n20,nxp,owt,owm,om' }}"
+          python reach/bars.py --out _bars --deriv _deriv/deriv/data --limit "${{ github.event.inputs.limit || '0' }}" --kinds "${{ github.event.inputs.kinds || 'fut,etf,n20,nxp,owt,owm,om,owtx,owmx,omx' }}"
       - name: 새 판 모형 학습·검증
         if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' }}
         run: |
