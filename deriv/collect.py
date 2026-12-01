@@ -389,8 +389,15 @@ def compact_chain_n(df, n_exp=4, band=0.25):
     n = lambda c: pd.to_numeric(df[c].astype(str).str.replace(',', '').replace({'-': None}), errors='coerce')
     df = df.assign(settle=n('SETL_PRC'), close=n('TDD_CLSPRC'), vol=n('ACC_TRDVOL'), oi=n('ACC_OPNINT_QTY'), spot=n('SPOT_PRC'))
     yms = sorted(df['ym'].dropna().unique())[:n_exp]
+    # 2026-12-01: 그날 저녁(장 마감 뒤)에 받으면 정산가·기초자산가가 0 으로 온다(미결제·거래량은 16:11 에 이미 확정 — krx-pub-watch 측정).
+    # 0 을 값으로 남기지 않고 빈칸으로 두고, 기초자산가가 없으면 행사가 범위를 자르지 않는다(전에는 범위가 0~0 이 되어 그날 월물이 통째로 빠졌다).
+    # 그날 받은 줄은 다음 날 실행에서 다시 받아 정산가·기초자산가가 채워진 값으로 바뀐다(dayloop).
+    for c in ('settle', 'spot'):
+        if (df[c].fillna(0) == 0).all(): df[c] = float('nan')
     S = df['spot'].median()
-    df = df[df['ym'].isin(yms) & (df['K'] >= S * (1 - band)) & (df['K'] <= S * (1 + band))]
+    keep = df['ym'].isin(yms)
+    if pd.notna(S) and S > 0: keep &= (df['K'] >= S * (1 - band)) & (df['K'] <= S * (1 + band))
+    df = df[keep]
     return df[['날짜', 'cp', 'ym', 'K', 'settle', 'close', 'vol', 'oi', 'spot']]
 
 
