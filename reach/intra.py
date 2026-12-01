@@ -590,7 +590,8 @@ def run_2010(k, asof=None, late=None):
     try: b15 = json.load(open(os.path.join(OUT, 'b1540.json'), encoding='utf-8'))
     except Exception: b15 = {}
     oo = (b15.get('opt') or {}) if b15.get('for_date') == today.isoformat() else {}
-    if not oo and _uses(P, [f'2010_{y}' for y in ('pm50', 'gap', 'S_up', 'S_dn', 'F_up', 'F_dn')], '1540'): st.append('오늘 15:40판 옵션 값이 없어 과거 중앙값으로 대신')
+    ou = _uses(P, [f'2010_{y}' for y in ('pm50', 'gap', 'S_up', 'S_dn', 'F_up', 'F_dn')], '1540')
+    if not oo and ou: st.append('오늘 15:40판 옵션 값이 없어 과거 중앙값으로 대신')
     pre = _pre(); F_ = (pre.get('features') or {}) if pre.get('for_date') == today.isoformat() else {}
     row = pd.DataFrame([dict(am=am, n20=n20, own_d=own, rng_d=rng_d, park=dly.get('park'), **{c_: F_.get(c_) for c_ in DCOL}, **{f'1540_{x}': oo.get(x) for x in OCOLS})]).astype(float); lad = {}
     for I in 'SF':
@@ -600,7 +601,8 @@ def run_2010(k, asof=None, late=None):
                          _dist(_m(P, '2010_gap'), row, '다음 날 정규장 시가 갭 — 현물(오늘 종가 대비 %)')) if x]
     res = _base(key, asof, st, P); res['for_date'] = next_trading(today, holidays()).isoformat(); res['base_date'] = today.isoformat()
     res.update(fut_code=code, ref_price={'S_c': r4(i.get('cur')), 'F_c': r4(f.get('cur'))}, ladders=lad, extra=extra,
-               observed={'저녁 묶음 등락 20:00(%)': r4(am), '시세 받은 종목 수(30 중)': len(v), '야간선물 20시(주간 종가 대비 %)': r4(n20), '오늘 코스피200(%)': r4(own), '오늘 하루 폭(%)': r4(rng_d), '20일 평균 하루 폭(%)': r4(dly.get('park'))},
+               observed={'저녁 묶음 등락 20:00(%)': r4(am), '시세 받은 종목 수(30 중)': len(v), '야간선물 20시(주간 종가 대비 %)': r4(n20), '오늘 코스피200(%)': r4(own), '오늘 하루 폭(%)': r4(rng_d), '20일 평균 하루 폭(%)': r4(dly.get('park')),
+                         **({'오늘 옵션 하루 내재 변동 — 월물(15:36, %)': oo.get('oimd'), '오늘 옵션 하루 내재 변동 — 위클리(15:36, %)': oo.get('oimw')} if ou else {})},
                note='저녁 거래(NXT 애프터마켓 20:00 마감)와 야간선물 첫 2시간으로 다음 거래일을 봅니다. 사다리는 다음 날 고가·저가(오늘 종가 기준).')
     return _save(key, res)
 
