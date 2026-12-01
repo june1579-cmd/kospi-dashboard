@@ -107,6 +107,15 @@
 .lx-news-foot a:hover { text-decoration-color: currentColor; }
 .lx-news-verify { font-weight: 600; color: var(--color-fg); }
 .lx-news-verify--weak { color: var(--color-warn); }
+.lx-news-item--key { border-left-width: 5px; padding: var(--cds-pad-sm) var(--cds-pad-md); border-radius: 0 var(--cds-radius) var(--cds-radius) 0; background: color-mix(in srgb, var(--color-bad) 6%, transparent); }
+.lx-news-upd { font-weight: 600; color: var(--color-fg); }
+.lx-news-pc { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--cds-gap-sm) var(--cds-gap-md); margin: 4px 0 2px; min-width: 0; }
+.lx-news-pc-col { min-width: 0; }
+.lx-news-pc-h { font-size: var(--cds-font-size-caption); font-weight: 600; }
+.lx-news-pc--good .lx-news-pc-h { color: var(--color-ok); }
+.lx-news-pc--bad .lx-news-pc-h { color: var(--color-bad); }
+.lx-news-pc ul { margin: 2px 0 0; padding-left: 1.1em; font-size: var(--cds-font-size-body); line-height: 1.45; overflow-wrap: anywhere; }
+.lx-news-pc li + li { margin-top: 2px; }
 </style>
 
 <style>.webnav-page{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 12px;margin:0 0 12px;background:#1b1f24;border-radius:10px;font:600 13px/1.3 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}.webnav-page span{color:#9aa3ad;font-weight:500;font-size:12px;flex:none}.webnav-page a{flex:none;color:#e6e8eb;text-decoration:none;border:1px solid #3a414b;border-radius:999px;padding:4px 11px;white-space:nowrap}.webnav-page a[aria-current="page"]{background:#e6e8eb;color:#1b1f24;border-color:#e6e8eb}.webnav-page a:not([aria-current])::after{content:"\2197";margin-left:4px;font-size:11px;opacity:.75}</style>
@@ -120,7 +129,7 @@
 
   <section class="lx-card" id="news">
     <h2>최근 주목할 뉴스</h2>
-    <p class="lx-note">자료를 모을 때마다(하루 세 번) 선행지표에 영향을 줄 수 있는 뉴스를 골라 한 줄로 줄이고, 화살표(→) 줄에 미칠 수 있는 영향을 적었습니다. 영향은 가능성이며 확정된 사실이 아닙니다. 공시·기관 발표 원문을 직접 열어 확인했거나 서로 다른 매체 두 곳 이상이 같은 내용을 보도한 것만 올리고, 한 곳만 보도한 것은 그렇게 표시합니다. 최근 것부터 놓았고 일주일이 지나면 내립니다. 매체 이름을 누르면 출처가 열립니다.</p>
+    <p class="lx-note">자료를 모을 때마다(하루 세 번) 선행지표에 영향을 줄 수 있는 뉴스를 골라 한 줄로 줄이고, 화살표(→) 줄에 미칠 수 있는 영향을 적었습니다. 영향은 가능성이며 확정된 사실이 아닙니다. 공시·기관 발표 원문을 직접 열어 확인했거나 서로 다른 매체 두 곳 이상이 같은 내용을 보도한 것만 올리고, 한 곳만 보도한 것은 그렇게 표시합니다. 최근 것부터 놓았고 일주일이 지나면 내립니다. 여러 날 시장의 중심이 되는 큰 사건(정부의 시장안정 조치 같은 것)은 ‘핵심 이슈’로 맨 위에 고정하고 호재·주의 점을 함께 적으며, 새 소식이 나오면 같은 칸을 고칩니다. 매체 이름을 누르면 출처가 열립니다.</p>
     <ul class="lx-news dash-skeleton" data-draw="news-list" data-source="news"></ul>
     <p class="lx-note lx-news-none" hidden>지금은 따로 주목할 뉴스가 없습니다.</p>
   </section>
@@ -963,25 +972,41 @@ dash.draw('news-list', (ul) => {
     return;
   }
   const TONE = {'위험 요인': 'risk', '완화 요인': 'ease', '지켜볼 것': 'watch'};
-  const key = (r) => (r.level === '중요' ? 1 : 0);
-  const rows = d.data.filter((r) => r && r.title)
-    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (key(b) - key(a)) || String(b.added || '').localeCompare(String(a.added || '')))
-    .slice(0, 8);
+  const key = (r) => (r.level === '핵심' ? 2 : r.level === '중요' ? 1 : 0);
+  const byDate = (a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (key(b) - key(a)) || String(b.added || '').localeCompare(String(a.added || ''));
+  const all = d.data.filter((r) => r && r.title);
+  const rows = all.filter((r) => r.level === '핵심').sort(byDate).slice(0, 2)
+    .concat(all.filter((r) => r.level !== '핵심').sort(byDate).slice(0, 8));
   for (const r of rows) {
     const id = String(r.id == null ? '' : r.id);
     const where = `id=${encodeURIComponent(id)}`;
     const mark = (el, f) => { el.dataset.source = 'news'; el.dataset.field = f; el.dataset.where = where; return el; };
     const li = document.createElement('li');
-    li.className = `lx-news-item lx-news-item--${TONE[r.tone] || 'watch'}`;
+    li.className = `lx-news-item lx-news-item--${TONE[r.tone] || 'watch'}${r.level === '핵심' ? ' lx-news-item--key' : ''}`;
     const top = document.createElement('div'); top.className = 'lx-news-top';
     const add = (cls, txt) => { const s = document.createElement('span'); s.className = cls; s.textContent = String(txt); top.append(s); return s; };
     if (r.date) add('lx-news-date', lx.md(r.date));
-    if (r.level === '중요') add('lx-chip lx-chip--danger', r.level);
+    if (r.level === '핵심') add('lx-chip lx-chip--danger', '핵심 이슈');
+    else if (r.level === '중요') add('lx-chip lx-chip--danger', r.level);
     if (r.tone) add('lx-news-tone', r.tone);
     if (r.indicators) add('lx-news-ind', r.indicators);
+    if (r.level === '핵심' && /^\d{4}-\d{2}-\d{2}/.test(String(r.updated || ''))) add('lx-news-upd', `갱신 ${lx.md(r.updated)}${String(r.updated).length >= 16 ? ' ' + String(r.updated).slice(11, 16) : ''}`);
     const t = mark(document.createElement('p'), 'title'); t.className = 'lx-news-title'; t.textContent = String(r.title);
     li.append(top, t);
     if (r.impact) { const im = mark(document.createElement('p'), 'impact'); im.className = 'lx-news-impact'; im.textContent = String(r.impact); li.append(im); }
+    const lines = (v) => (Array.isArray(v) ? v : (v ? [v] : [])).map((s) => String(s == null ? '' : s).trim()).filter(Boolean).slice(0, 4);
+    const pc = [['good', '호재·완화', lines(r.good)], ['bad', '주의·위험', lines(r.caution)]].filter((c) => c[2].length);
+    if (pc.length) {
+      const box = document.createElement('div'); box.className = 'lx-news-pc';
+      for (const [cls, label, items] of pc) {
+        const col = document.createElement('div'); col.className = `lx-news-pc-col lx-news-pc--${cls}`;
+        const h = document.createElement('span'); h.className = 'lx-news-pc-h'; h.textContent = label;
+        const ul2 = document.createElement('ul');
+        for (const s of items) { const li2 = document.createElement('li'); li2.textContent = s; ul2.append(li2); }
+        col.append(h, ul2); box.append(col);
+      }
+      li.append(box);
+    }
     const ft = document.createElement('p'); ft.className = 'lx-news-foot';
     const sep = () => { if (ft.childNodes.length) ft.append(' · '); };
     if (r.verify) {
