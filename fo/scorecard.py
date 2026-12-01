@@ -25,7 +25,7 @@ US_HOL = {'2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', 
           '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24'}
 # (키, 지수, 시장, 예측 시점, 계산 시각 KST) — 한 지수를 여러 시점에 예측하고 시점마다 따로 기록·채점한다(갱신 전 값도 남음)
 TARGETS = (('spx', 'S&P500', '미국', '장 전', '06:37'), ('spxo', 'S&P500', '미국', '개장 직후', '23:36'), ('ndx', '나스닥100', '미국', '장 전', '06:37'), ('ndxo', '나스닥100', '미국', '개장 직후', '23:36'),
-           ('k200e', '코스피200', '한국', '전날 저녁', '19:17'), ('k200', '코스피200', '한국', '아침', '06:37'), ('k200o', '코스피200', '한국', '개장 직후', '09:17'))
+           ('k200e', '코스피200', '한국', '전날 저녁', '20:17'), ('k200', '코스피200', '한국', '아침', '06:37'), ('k200o', '코스피200', '한국', '개장 직후', '09:17'))
 WQ, WB, WV, BT, CAL = 500, 1000, 20, 250, 250            # 분위수 창 · 갭 회귀 창 · 변동성 창 · 과거 검증 일수
 QS = (0.10, 0.50, 0.90)
 LOGCOLS = ['target', 'tkey', 'made_kst', 'base_date', 'base_close', 'p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi', 'x_us', 'note']
@@ -78,9 +78,9 @@ def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan, open
             if not np.isfinite(cen): continue
             cen_h = go[w0:j]; kind = '시가'; zc = (rc[w0:j] - cen_h) / sig[w0:j]; zc = zc[np.isfinite(zc)]
             if len(zc) >= 150 and np.isfinite(s_j): p_up = float(100 * np.mean(zc > -cen / s_j))
-        elif Xs is not None:
+        else:
             g = np.isfinite(go[lo:j])
-            if g.sum() >= 200:
+            if Xs is not None and g.sum() >= 200:
                 bm = np.linalg.lstsq(np.column_stack([np.ones(g.sum()), Xs[lo:j][g]]), go[lo:j][g], rcond=None)[0]
                 cen_h = bm[0] + Xs[w0:j] @ bm[1:]; xj = Xs[j] if j < n else np.nan_to_num(np.asarray(x_next, float)); cen = float(bm[0] + xj @ bm[1:]); kind = '간밤 미국 장'
             if nt is not None:
@@ -166,7 +166,7 @@ def run(T, frames, paths, prob, krhol, log_path, now=None):
             wait = tkey == 'k200' and not np.isfinite(nr['x_us'])   # 아침 예측은 간밤 미국 장이 끝나야 낸다
             note = ''
             if tkey == 'k200': note = '06:37 계산 대기' if wait else ('간밤 미국 장 + 야간선물 반영' if nr.get('cen_kind') == '야간선물' else '간밤 미국 장 반영(야간선물 값은 아직 없음)')
-            if tkey == 'k200e': note = '미국 장 결과 없이 낸 예측'
+            if tkey == 'k200e': note = '야간선물 20시 값 반영(미국 장 결과는 모름)' if nr.get('cen_kind') == '야간선물' else '미국 장 결과 없이 낸 예측 — 야간선물 20시 값은 20:17 계산 때 반영'
             if is_open: note = f"시가 {nr['open_px']:,.2f} 반영"
             if wait:
                 for k_ in ('p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi'): nr[k_] = np.nan

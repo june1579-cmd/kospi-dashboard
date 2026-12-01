@@ -469,7 +469,13 @@ def t_score(px, kr, us):
         o_ = ot.get(t) or {}; on_ = float(o_['open']) if o_.get('date', '') > g.index[-1] and o_.get('open') else np.nan
         fr[t] = dict(df=g, iv=us['vix']); fr[t + 'o'] = dict(df=g, iv=us['vix'], open_mode=True, open_next=on_)
     k = kr[['k200_open', 'k200_high', 'k200_low', 'k200']].rename(columns={'k200_open': 'o', 'k200_high': 'h', 'k200_low': 'l', 'k200': 'c'}).apply(pd.to_numeric, errors='coerce')
-    fr['k200e'] = dict(df=k, iv=kr['vkospi'])   # 전날 저녁 예측: 중심 이동 없음
+    # 전날 저녁 예측(20:17): 야간선물 20:00 값(주간 종가 대비 %)으로 중심을 옮긴다 — 과거 값은 reach/out/intra_table.csv 의 n20, 오늘 값은 20:10판(b2010.json). 2026-12-01 검증(120일): 고점·저점 오차 −8%·−6%
+    n20 = None; n20_next = np.nan
+    it = rd(os.path.join(ROOT, 'reach', 'out', 'intra_table.csv'))
+    if it is not None and 'n20' in it: n20 = pd.Series(it['n20'].to_numpy(float), index=it['date'].astype(str)).reindex(kr.index).shift(1)
+    b20 = js(os.path.join(ROOT, 'docs', 'reach', 'data', 'b2010.json')); v20 = (b20.get('observed') or {}).get('야간선물 20시(주간 종가 대비 %)')
+    if b20.get('base_date') == kr.index[-1] and v20 is not None: n20_next = float(v20)
+    fr['k200e'] = dict(df=k, iv=kr['vkospi'], night=n20, night_next=n20_next)
     # 야간선물: 코스피 대시보드 수집(08:23)보다 먼저, 장중 도달 확률 06:50판(reach pre, 06:31 계산)이 KIS 1분봉으로 받은 값이 있으면 그것을 쓴다 → 06:37 계산에 야간선물이 들어감
     nn = float(kr['night_pct'].iloc[-1]); pre = js(os.path.join(ROOT, 'docs', 'reach', 'data', 'pre.json'))
     if not np.isfinite(nn) and pre.get('base_date') == kr.index[-1] and (pre.get('inputs') or {}).get('야간선물(%)') is not None: nn = float(pre['inputs']['야간선물(%)'])
