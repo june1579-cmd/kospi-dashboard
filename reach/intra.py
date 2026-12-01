@@ -487,10 +487,12 @@ def run_intra(T, idx, fut, fut_code=None, asof=None, late=None):
     lad, extra, ref, obs = {}, [], {}, {}; nowS = (idx or {}).get('cur'); nowF = (fut or {}).get('cur')
     bdev = (100 * (nowF / nowS - 1) - P.get('basis5', 0.0)) if (nowS and nowF) else np.nan
     ux = _uses(P, [f'{T}_{I}_{y}' for I in 'SF' for y in ('ru', 'rd', 'cl')], T); add = {c: dl.get(c) for c in DCOL}
-    ox, why = live_opt(OT[T], nowS) if nowS else ({c: np.nan for c in OCOLS}, '현물 시세가 없어 옵션 값 계산 안 함')   # 옵션 값은 늘 계산해 보여 준다(모형이 쓸 때만 확률에 들어감)
-    if why and any(c.startswith(T + '_o') for c in ux): st.append(why)
+    ox, why = live_opt(OT[T], nowS) if nowS else ({c: np.nan for c in OCOLS}, '현물 시세가 없어 옵션 값 계산 안 함')   # 옵션 값은 늘 계산해 기록한다(모형이 쓸 때만 확률에 들어가고 입력값 칸에 보임)
+    ou = any(c.startswith(T + '_o') for c in ux)
+    if why and ou: st.append(why)
     add.update({f'{T}_{c}': v for c, v in ox.items()})
-    obs.update({'옵션 콜/풋 거래량(log 풋÷콜, 등가격 ±1%)': r4(ox['opcr']), '옵션 하루 내재 변동(월물, %)': r4(ox['oimd']), '옵션 하루 내재 변동(위클리, %)': r4(ox['oimw'])})
+    if ou: obs.update({'옵션 콜/풋 거래량(log 풋÷콜, 등가격 ±1%)': r4(ox['opcr']), '옵션 하루 내재 변동(월물, %)': r4(ox['oimd']), '옵션 하루 내재 변동(위클리, %)': r4(ox['oimw']),
+                       '옵션 풋/콜 비대칭(log)': r4(ox['oskew']), '옵션 내재 변동 09:30 대비(%p)': r4(ox['odimd'])})
     for I, q, pk, nm in (('S', idx or {}, dl['park'], '현물'), ('F', fut or {}, dl['fpark'], '선물')):
         now, o, hi, lo, prev = (q.get(k) for k in ('cur', 'open', 'high', 'low', 'prev'))
         if not (now and o and hi and lo): st.append(f'{nm} 시세를 받지 못함'); continue
@@ -508,7 +510,8 @@ def run_intra(T, idx, fut, fut_code=None, asof=None, late=None):
                               p2_label='전날 종가보다 높게 끝날 확률', p2=round(float(mc_.sf(row, [100 * (prev / now - 1)])[0][0]) * 100, 1), note=f'지금 {now:.2f} · 전날 종가 {prev:.2f}'))
         obs.update({f'{nm} 지금': r4(now), f'{nm} 시가': r4(o), f'{nm} 고가(지금까지)': r4(hi), f'{nm} 저가(지금까지)': r4(lo), f'{nm} 전날 종가 대비(%)': r4(100 * (now / prev - 1)) if prev else None})
     obs['선물 괴리(평소 대비 %p)'] = r4(bdev); obs['20일 평균 하루 폭(%)'] = r4(dl['park'])
-    res = _base(key, asof, st, P); res.update(fut_code=fut_code, ref_price=ref, observed=obs, ladders=lad, extra=extra,
+    res = _base(key, asof, st, P); res['opt'] = {c: r4(v) for c, v in ox.items()}
+    res.update(fut_code=fut_code, ref_price=ref, observed=obs, ladders=lad, extra=extra,
                                                note='남은 장의 고가·저가 분포를 하루 고가·저가 확률로 바꿔 보여 줍니다. 이미 닿은 칸은 100%. “지금 가격 기준”은 이 시각 뒤에 지금보다 x% 더 오를·내릴 확률입니다.')
     return _save(key, res)
 
