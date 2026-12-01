@@ -75,6 +75,7 @@ def load(DV):
     D['n1'] = na / na.abs().rolling(60, min_periods=20).mean()
     # 가격 지표
     D['own'] = 100 * D['c'].pct_change(); lr = 100 * np.log(D['c'] / D['c'].shift(1)); D['rv20'] = lr.rolling(20).std()
+    deriv_daily(D, DV)
     D['park20'] = (100 * np.log(D['h'] / D['l'])).rolling(20).mean()
     D['fpark20'] = (100 * np.log(D['fh'] / D['fl'])).rolling(20).mean()
     # 다음 날 목표
@@ -93,9 +94,67 @@ def load(DV):
 
 PRE = ['night_f', 'us_on', 'vix_on', 'own', 'rv20', 'park20']
 FOR = ['f1', 'pnl1', 'n1']
+# 2026-12-01 일별 선물·옵션·프로그램 자료(후보). 외국인 지표처럼 같은 기준을 통과할 때만 자동으로 쓴다.
+#   VOL: 옵션 내재변동성(그날 대표 IV)과 변화, IV÷실현변동성 — 폭(범위) 쪽에 주로
+#   FLOW: 풋/콜 거래량 비율(로그), 베이시스 괴리(시장−이론, %), 프로그램 비차익·차익 순매수(평소 대비), 월물 콜·풋 미결제 최대 행사가까지 거리(%)
+DER = {'vol': (['ivchg'], ['iv', 'ivrv']), 'flow': (['pcr', 'bdev', 'prog_na', 'prog_ar', 'wall_c', 'wall_p'], [])}
 
 
-def feats(time, inst, foreign):
+def _dd(s):
+    return pd.to_datetime(s.astype(str).str.replace('/', '-').str[:10], errors='coerce').dt.strftime('%Y-%m-%d')
+
+
+def deriv_daily(D, DV):
+    """행 t = t일 장 마감 뒤 알 수 있는 일별 파생 자료(KRX, deriv-research). 없는 파일·날짜는 비워 둔다(추정으로 채우지 않음)"""
+    idx = D.index
+    for c in ('iv', 'ivchg', 'ivrv', 'pcr', 'bdev', 'prog_na', 'prog_ar', 'wall_c', 'wall_p'): D[c] = np.nan
+    try:
+        v = pd.read_csv(os.path.join(DV, 'iv_daily.csv'), dtype=str); v['date'] = _dd(v['BAS_DD']); v = v.dropna(subset=['date']).drop_duplicates('date', keep='last').set_index('date')
+        iv = pd.Series(num(v['REP_IMP_VOLT']), index=v.index).where(lambda x: x > 0).reindex(idx)
+        D['iv'] = iv; D['ivchg'] = iv - iv.shift(1); D['ivrv'] = iv / (D['rv20'] * np.sqrt(250))
+    except Exception as e: print('IV 읽기 실패', repr(e)[:80])
+    try:
+        p = pd.read_csv(os.path.join(DV, 'pcr_daily.csv'), dtype=str); p['date'] = _dd(p['TRD_DD']); p = p.dropna(subset=['date']).drop_duplicates('date', keep='last').set_index('date')
+        D['pcr'] = np.log(pd.Series(num(p['PCRATIO']), index=p.index).where(lambda x: x > 0)).reindex(idx)
+    except Exception as e: print('풋콜비율 읽기 실패', repr(e)[:80])
+    try:
+        b = pd.read_csv(os.path.join(DV, 'basis_daily.csv.gz'), dtype=str); b['date'] = _dd(b['TRD_DD']); b['ym'] = b['ISU_NM'].astype(str).str.extract(r'(\d{6})')[0]
+        b['close'] = num(b['TDD_CLSPRC']); b['spot'] = num(b['SPOT_PRC']); b['theo'] = num(b['THRY_BASIS'])
+        b = b[(b.close > 0) & (b.spot > 0)].sort_values(['date', 'ym']).drop_duplicates('date', keep='first').set_index('date')      # 가장 가까운 월물
+        D['bdev'] = (100 * ((b['close'] - b['spot']) - b['theo']) / b['spot']).reindex(idx)
+    except Exception as e: print('베이시스 읽기 실패', repr(e)[:80])
+    try:
+        g = pd.read_csv(os.path.join(DV, 'program_daily.csv.gz'), dtype=str); g['date'] = _dd(g['날짜'])
+        for nm, col in (('비차익', 'prog_na'), ('차익', 'prog_ar')):
+            x = g[g['ITM_TP_NM'] == nm].drop_duplicates('date', keep='last').set_index('date'); s_ = pd.Series(num(x['NETBID_TRDVAL']), index=x.index).sort_index()
+            D[col] = (s_ / s_.abs().rolling(250, min_periods=60).mean()).reindex(idx)
+    except Exception as e: print('프로그램 읽기 실패', repr(e)[:80])
+    try:
+        o = pd.read_csv(os.path.join(DV, 'opt_chainx_daily.csv.gz'), dtype=str, usecols=['날짜', 'cp', 'ym', 'K', 'oi', 'spot'])
+        o['K'] = num(o['K']); o['oi'] = num(o['oi']); o['spot'] = num(o['spot']); o = o[o['oi'] > 0]
+        def sth(ym): y, m = int(ym[:4]), int(ym[4:]); d0 = pd.Timestamp(y, m, 1); d0 += pd.Timedelta(days=(3 - d0.weekday()) % 7); return (d0 + pd.Timedelta(days=7)).strftime('%Y-%m-%d')
+        exp = {ym: sth(ym) for ym in o['ym'].dropna().unique()}; o['exp'] = o['ym'].map(exp)
+        o = o[o['exp'] > o['날짜']]; front = o.groupby('날짜')['exp'].transform('min'); o = o[o['exp'] == front]
+        wc, wp = {}, {}
+        for d, g2 in o.groupby('날짜'):
+            sp = g2['spot'].iloc[0]
+            if not sp or np.isnan(sp): continue
+            c = g2[(g2.cp == 'C') & (g2.K > sp)]; p = g2[(g2.cp == 'P') & (g2.K < sp)]
+            if len(c): wc[d] = 100 * (c.loc[c['oi'].idxmax(), 'K'] / sp - 1)
+            if len(p): wp[d] = 100 * (1 - p.loc[p['oi'].idxmax(), 'K'] / sp)
+        D['wall_c'] = pd.Series(wc).reindex(idx); D['wall_p'] = pd.Series(wp).reindex(idx)
+    except Exception as e: print('옵션 벽 읽기 실패', repr(e)[:80])
+    for c in ('ivchg', 'bdev', 'prog_na', 'prog_ar'):
+        D.loc[D[c].abs() > D[c].abs().quantile(0.999) * 3, c] = np.nan                  # 값이 잘못 들어온 날
+
+
+def feats(time, inst, foreign, der=()):
+    m, s = _feats(time, inst, foreign)
+    for g in der: m = m + DER[g][0]; s = s + DER[g][1]
+    return m, s
+
+
+def _feats(time, inst, foreign):
     if time == 'eve':                                    # 16:20판: 그날 장 마감 직후 알 수 있는 값만(야간선물·간밤 미국·외국인 확정치 없음)
         return ['own', 'rv20', 'park20'], ['rv20', 'park20']
     if time == 'fo':                                     # 08:50판(2026-12-01): 장 전 값 + 선물 시가 갭(선물은 2023-07-31부터 08:45 개장, 그 전에는 09:00 — 그때도 '선물 시가'로 학습)
@@ -222,6 +281,10 @@ def evaluate(D):
             best_is_v = np.nanmean(Bv[hold]) <= np.nanmean(Bc[hold]); Bb = Bv if best_is_v else Bc
             passed, det = judge(Bm, Bb, segs)
             fpass, fdet = judge(Bf, Bm, segs) if Bf is not None else (False, {})   # 외국인 지표를 더했을 때 더 나은가(같은 기준). 16:20판은 그 시각에 확정치가 없어 시험하지 않음
+            dpass, ddet = {}, {}
+            for g in DER:                                                    # 2026-12-01: 일별 선물·옵션·프로그램 묶음마다 같은 기준으로 시험
+                mu_g, sc_g = feats(time, inst, False, (g,)); Bg = br(walk(D, yc, side, lambda: Dist(mu_g, sc_g, inst)))
+                dpass[g], ddet[g] = judge(Bg, Bm, segs)
             # 대표 칸의 맞춤표(보류 구간)
             rel = {}
             for lv in REP:
@@ -232,9 +295,10 @@ def evaluate(D):
                     if q.sum(): bins.append([int(a * 100), int(min(b, 1) * 100), int(q.sum()), round(float(p[q].mean() * 100), 1), round(float(h[q].mean() * 100), 1)])
                 rel[str(lv)] = dict(freq=round(float(h[mm].mean() * 100), 1), bins=bins)
             res.append(dict(time=time, inst=inst, ref=ref, side=side, ycol=yc, base_name='변동성만' if best_is_v else '지난 250일 분포', passed=passed, detail=det,
-                            foreign_pass=fpass, foreign_detail=fdet, reliability=rel))
+                            foreign_pass=fpass, foreign_detail=fdet, deriv_pass=dpass, deriv_detail=ddet, reliability=rel))
             h_ = det.get('보류') or {}; f_ = fdet.get('보류') or {}
-            print(f"{NAME[time]} {NAME[inst]} {NAME[ref]} {NAME[side]}: 보류 개선 {h_.get('imp', float('nan')):.1f}% (p {h_.get('p', float('nan')):.3f}) · 통과 {passed} · 외국인 더하면 {f_.get('imp', float('nan')):+.1f}% 통과 {fpass}", flush=True)
+            dd_ = ' · '.join(f"{g} {((ddet[g].get('보류') or {}).get('imp', float('nan'))):+.1f}% {'통과' if dpass[g] else '못 함'}" for g in DER)
+            print(f"{NAME[time]} {NAME[inst]} {NAME[ref]} {NAME[side]}: 보류 개선 {h_.get('imp', float('nan')):.1f}% (p {h_.get('p', float('nan')):.3f}) · 통과 {passed} · 외국인 더하면 {f_.get('imp', float('nan')):+.1f}% 통과 {fpass} · {dd_}", flush=True)
     return res
 
 
@@ -244,8 +308,9 @@ def fit_all(D, ev=None):
         for inst, ref, side in TARGETS:
             yc = f'{inst}_{side}_{ref}'
             fpass = any(r['foreign_pass'] for r in (ev or []) if r['ycol'] == yc and r['time'] == time)
-            mu, sc = feats(time, inst, fpass); y = D[yc].to_numpy(float); ok = ~np.isnan(y)
-            P[f'{time}_{yc}'] = dict(Dist(mu, sc, inst).fit(D[ok], y[ok]).params(), foreign=fpass)
+            der = tuple(g for g in DER if any((r.get('deriv_pass') or {}).get(g) for r in (ev or []) if r['ycol'] == yc and r['time'] == time))
+            mu, sc = feats(time, inst, fpass, der); y = D[yc].to_numpy(float); ok = ~np.isnan(y)
+            P[f'{time}_{yc}'] = dict(Dist(mu, sc, inst).fit(D[ok], y[ok]).params(), foreign=fpass, deriv=list(der))
     return P
 
 

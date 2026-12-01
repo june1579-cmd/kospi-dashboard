@@ -20,6 +20,9 @@ from reach.model import load, block_ci, LEVELS, ZQ
 OUT = os.path.join(ROOT, 'docs', 'reach', 'data'); PARAMS = os.path.join(ROOT, 'reach', 'out', 'intra_params.json')
 LABEL = {'b0810': '08:10판', 'b0850': '08:50판', 'b1000': '10:00판', 'b1300': '13:00판', 'b1450': '14:50판', 'b1540': '15:40판', 'b2010': '20:10판', 'pre': '06:50판'}
 TS = ('1000', '1300', '1450'); QS = (0.1, 0.5, 0.9)
+DCOL = ['iv', 'ivchg', 'ivrv', 'pcr', 'bdev', 'prog_na', 'prog_ar', 'wall_c', 'wall_p']
+# 2026-12-01: 일별 선물·옵션·프로그램 자료 묶음(변형). 기본 꼴보다 같은 날들에서 3% 이상 낫고 p<0.05 일 때만 자동으로 쓴다(사용자 기준).
+VARS = {'vol': ([], ['iv', 'ivrv']), 'flow': (['pcr', 'bdev', 'prog_na', 'wall_c', 'wall_p'], []), 'vol+flow': (['pcr', 'bdev', 'prog_na', 'wall_c', 'wall_p'], ['iv', 'ivrv'])}
 GRADE = '관찰 등급 — 1분봉 이력이 약 1년뿐이라 06:50판·09:10판과 같은 통과 기준(2016년부터 두 구간)을 적용할 수 없음'
 kst_now = lambda: datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
 r4 = lambda v: None if v is None or (isinstance(v, float) and (np.isnan(v) or np.isinf(v))) else round(float(v), 4)
@@ -147,6 +150,7 @@ def table(bars, D):
                  n_gap=Dd['S_gap'], n_S_up=Dd['S_up_c'], n_S_dn=Dd['S_dn_c'], n_F_up=Dd['F_up_c'], n_F_dn=Dd['F_dn_c'])
         r['abs_night'] = abs(r['night']) if pd.notna(r['night']) else np.nan; r['abs_own'] = abs(r['own_d']) if pd.notna(r['own_d']) else np.nan
         r['rng_d'] = 100 * (Dd['h'] - Dd['l']) / Dd['c'] if pd.notna(Dd['c']) else np.nan
+        for c in DCOL: r[c] = Dp.get(c, np.nan)                         # 전날 장 마감 뒤 알 수 있는 일별 파생 자료(KRX)
         pm = PM.get(d, (np.nan, np.nan)); r['pm10'], r['pm50'] = pm; r['abs_pm10'] = abs(pm[0]) if pd.notna(pm[0]) else np.nan
         d2 = idx[i + 1] if i + 1 < len(idx) else None
         nx_ = sorted(x for x in PM if x > d); d2 = d2 or (nx_[0] if nx_ else None)
@@ -206,18 +210,37 @@ def brier(P, y, thr): return ((P - (y[:, None] >= thr[None, :])) ** 2).mean(1)
 def evaluate(T, key, sp, start=100, step=5):
     df = rows_for(T, sp); y = df[sp['y']].to_numpy(float); n = len(df)
     if n < start + 40: return dict(key=key, board=sp['board'], name=sp['name'], n=n, n_test=0, grade='자료 부족', note=f'학습 100일 + 시험 40일이 안 됨({n}일)')
-    thr = np.quantile(y, np.linspace(0.05, 0.95, 19)); Pm = np.full((n, len(thr)), np.nan); Pv = Pm.copy(); Pc = Pm.copy(); lo = np.full(n, np.nan); hi = lo.copy()
+    thr = np.quantile(y, np.linspace(0.05, 0.95, 19)); Pv = np.full((n, len(thr)), np.nan); Pc = Pv.copy()
+    Pm, lo, hi = walkp(df, y, thr, sp['mu'], sp['sc'], start, step)
     for i in range(start, n, step):
         tr, te = df.iloc[:i], df.iloc[i:i + step]; ytr = y[:i]
-        m = LS(sp['mu'], sp['sc']).fit(tr, ytr); v = LS([], sp['vol']).fit(tr, ytr)
-        Pm[i:i + step] = m.sf(te, thr); Pv[i:i + step] = v.sf(te, thr); Pc[i:i + step] = (ytr[:, None] >= thr[None, :]).mean(0)
-        lo[i:i + step] = m.q(te, 0.1); hi[i:i + step] = m.q(te, 0.9)
+        v = LS([], sp['vol']).fit(tr, ytr); Pv[i:i + step] = v.sf(te, thr); Pc[i:i + step] = (ytr[:, None] >= thr[None, :]).mean(0)
     ok = ~np.isnan(Pm[:, 0]); Bm, Bv, Bc = brier(Pm[ok], y[ok], thr), brier(Pv[ok], y[ok], thr), brier(Pc[ok], y[ok], thr)
     base_v = Bv.mean() <= Bc.mean(); Bb = Bv if base_v else Bc; d = Bm - Bb; r = block_ci(d, B=1000, L=5) / Bb.mean()
     imp = float(-d.mean() / Bb.mean() * 100); p = float(np.mean(r >= 0)); cover = float(np.mean((y[ok] >= lo[ok]) & (y[ok] <= hi[ok])) * 100)
     grade = '관찰 · 비교 대상보다 나음' if (imp >= 3 and p < 0.05) else ('관찰 · 차이 뚜렷하지 않음' if imp > 0 else '관찰 · 비교 대상보다 못함(참고만)')
-    return dict(key=key, board=sp['board'], name=sp['name'], n=n, n_test=int(ok.sum()), first=df.index[0], last=df.index[-1], base='변동성만' if base_v else '지난 분포',
-                imp=round(imp, 1), p=round(p, 3), ci90=[round(float(-np.percentile(r, 95) * 100), 1), round(float(-np.percentile(r, 5) * 100), 1)], cover=round(cover, 1), grade=grade)
+    out = dict(key=key, board=sp['board'], name=sp['name'], n=n, n_test=int(ok.sum()), first=df.index[0], last=df.index[-1], base='변동성만' if base_v else '지난 분포',
+               imp=round(imp, 1), p=round(p, 3), ci90=[round(float(-np.percentile(r, 95) * 100), 1), round(float(-np.percentile(r, 5) * 100), 1)], cover=round(cover, 1), grade=grade)
+    # 변형(일별 파생 자료 묶음): 같은 날·같은 칸에서 기본 꼴과 짝지어 비교
+    tried = {}; best = None; BG = {}
+    for vn, (am, asc) in (sp.get('vars') or {}).items():
+        Pg, lo_g, hi_g = walkp(df, y, thr, sp['mu'] + am, sp['sc'] + asc, start, step); Bg = brier(Pg[ok], y[ok], thr); BG[vn] = Bg
+        dg = Bg - Bm; rg = block_ci(dg, B=1000, L=5) / Bm.mean(); ig = float(-dg.mean() / Bm.mean() * 100); pg = float(np.mean(rg >= 0))
+        tried[vn] = dict(imp=round(ig, 1), p=round(pg, 3), cover=round(float(np.mean((y[ok] >= lo_g[ok]) & (y[ok] <= hi_g[ok])) * 100), 1))
+        if ig >= 3 and pg < 0.05 and (best is None or ig > tried[best]['imp']): best = vn
+    out.update(vars=tried, use=best)
+    if best:
+        Bx = BG[best]; out['imp_base'] = out['imp']; out['imp'] = round(float(-(Bx - Bb).mean() / Bb.mean() * 100), 1); out['cover'] = tried[best]['cover']
+        out['grade'] = out['grade'] + f' · {best} 묶음 사용(기본 꼴보다 {tried[best]["imp"]}%)'
+    return out
+
+
+def walkp(df, y, thr, mu, sc, start, step):
+    n = len(df); P = np.full((n, len(thr)), np.nan); lo = np.full(n, np.nan); hi = lo.copy()
+    for i in range(start, n, step):
+        tr, te = df.iloc[:i], df.iloc[i:i + step]; m = LS(mu, sc).fit(tr, y[:i])
+        P[i:i + step] = m.sf(te, thr); lo[i:i + step] = m.q(te, 0.1); hi[i:i + step] = m.q(te, 0.9)
+    return P, lo, hi
 
 
 def fit(bars, deriv):
@@ -227,8 +250,10 @@ def fit(bars, deriv):
         if sp['y'] not in T: print(key, '목표 없음'); continue
         df = rows_for(T, sp)
         if len(df) < 60: print(key, '자료 부족', len(df)); ev.append(dict(key=key, board=sp['board'], name=sp['name'], n=len(df), n_test=0, grade='자료 부족')); continue
-        models[key] = LS(sp['mu'], sp['sc']).fit(df, df[sp['y']].to_numpy(float)).params(); e = evaluate(T, key, sp); ev.append(e)
-        print(f"{LABEL[sp['board']]} {sp['name']}: {e.get('n')}일 · 개선 {e.get('imp')}% (p {e.get('p')}) · 10~90% 범위 적중 {e.get('cover')}% · {e['grade']}", flush=True)
+        sp = dict(sp, vars=VARS); e = evaluate(T, key, sp); ev.append(e); mu, sc = sp['mu'], sp['sc']
+        if e.get('use'): mu, sc = mu + VARS[e['use']][0], sc + VARS[e['use']][1]
+        models[key] = dict(LS(mu, sc).fit(df, df[sp['y']].to_numpy(float)).params(), use=e.get('use'))
+        print(f"{LABEL[sp['board']]} {sp['name']}: {e.get('n')}일 · 개선 {e.get('imp')}% (p {e.get('p')}) · 10~90% 범위 적중 {e.get('cover')}% · {e['grade']} · 변형 {e.get('vars')}", flush=True)
     now = pd.Timestamp.now(tz='Asia/Seoul').strftime('%Y-%m-%d %H:%M KST'); last = D.iloc[-1]
     os.makedirs(os.path.dirname(PARAMS), exist_ok=True); os.makedirs(OUT, exist_ok=True)
     json.dump(dict(fitted=now, last=D.index[-1], n=len(T), basis5=b5, models=models,

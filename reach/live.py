@@ -177,6 +177,9 @@ def run_pre(wait=0, deriv=None):
     # 빠진 입력은 모형이 학습 기간 중앙값으로 대신하므로 '정상'으로 두지 않고 적는다(2026-11-27 사용자 지적)
     miss = [nm for c, nm in (('own', '전날 코스피200'), ('rv20', '20일 변동성'), ('park20', '20일 평균 하루 폭'), ('us_on', '간밤 S&P500'), ('vix_on', '간밤 VIX'))
             if c in row and np.isnan(row[c].iloc[0])]
+    DN = {'iv': '내재변동성', 'ivchg': '내재변동성 변화', 'ivrv': 'IV÷실현변동성', 'pcr': '풋콜비율', 'bdev': '베이시스 괴리', 'prog_na': '프로그램 비차익', 'prog_ar': '프로그램 차익', 'wall_c': '콜 벽 거리', 'wall_p': '풋 벽 거리'}
+    used = {c for m in P['models'].values() for c in m.get('mu_cols', []) + m.get('sc_cols', []) if c in DN}       # 검증을 통과해 쓰는 일별 파생 자료만
+    miss += [DN[c] for c in sorted(used) if c in row and np.isnan(row[c].iloc[0])]
     if miss: st.append('빠진 입력: ' + '·'.join(miss) + ' (과거 중앙값으로 대신)')
     lad = ladders(row, P, 'pre')
     g = lambda c: r1(row[c].iloc[0]) if c in row else None
@@ -184,8 +187,9 @@ def run_pre(wait=0, deriv=None):
                status=st, notes=[x for x in [kis_note] if x], levels=[float(x) for x in LEVELS], night_source=night_src,
                ref_price={'S_c': g('c'), 'F_c': g('fc'), 'S_o': None, 'F_o': None},
                inputs={'야간선물(%)': g('night'), '간밤 S&P500(%)': g('us_on'), '간밤 VIX 변화(%)': g('vix_on'), '전날 코스피200(%)': g('own'), '20일 변동성(%)': g('rv20'),
-                       '20일 평균 하루 폭(%)': g('park20'), '외국인 전날 순매수(평소 대비)': g('f1'), '외국인 야간 순매수(평소 대비)': g('n1')},
-               features={c: g(c) for c in ('night', 'us_on', 'vix_on', 'own', 'rv20', 'park20', 'fpark20', 'f1', 'pnl1', 'n1', 'c', 'fc')}, ladders=lad, params_fitted=P.get('fitted'))
+                       '20일 평균 하루 폭(%)': g('park20'), '외국인 전날 순매수(평소 대비)': g('f1'), '외국인 야간 순매수(평소 대비)': g('n1'), **{f'{DN[c]}(쓰는 중)': g(c) for c in sorted(used)}},
+               features={c: g(c) for c in ('night', 'us_on', 'vix_on', 'own', 'rv20', 'park20', 'fpark20', 'f1', 'pnl1', 'n1', 'c', 'fc', 'iv', 'ivchg', 'ivrv', 'pcr', 'bdev', 'prog_na', 'prog_ar', 'wall_c', 'wall_p')},
+               ladders=lad, params_fitted=P.get('fitted'))
     try:                                                                # 아침 NXT 프리마켓 예상(관찰 등급, reach/intra.py) — 실패해도 06:50판은 그대로 낸다
         from reach import intra
         res['extra'] = intra.pre_extra(res['features'])

@@ -148,6 +148,7 @@ def main():
                 pr = program_now(k); wp.writerow([tn.strftime("%H:%M:%S")] + [pr.get(x) for x in PK]); last_prog = time.time()
             if time.time() - last_opt >= 60 and (f.get("cur") or last_fut):
                 last_opt = time.time(); F = f.get("cur") or (last_fut or {}).get("cur"); ts = tn.strftime("%H:%M:%S")
+                g0 = k.gap; k.gap = 0.12                                    # 옵션 45건을 빨리 받고 5초 수집으로 돌아가도록 이때만 간격을 줄인다
                 c1, p1 = opt_board(k, oym)
                 for rows, cp in ((c1, "C"), (p1, "P")):
                     rr = sorted(rows, key=lambda x: abs(float(x.get("acpr") or 0) - F))[:21]
@@ -159,7 +160,9 @@ def main():
                     ks = sorted({x[3] for x in g}, key=lambda v: abs(v - F))[:11]
                     for kk, sc, cp, K, ex in [x for x in g if x[3] in ks]:
                         q = opt_now(k, sc); wo.writerow([ts, kind, sc, cp, K, q.get("cur"), q.get("vol"), q.get("oi"), None, q.get("iv"), None])
+                k.gap = g0
         except Exception as e:
+            k.gap = max(k.gap, 0.45)
             if n % 120 == 1: print("추가 수집 오류:", repr(e)[:160], flush=True)
         if n == 1: print("첫 행:", {"fut": f.get("cur"), "fut_open": f.get("open"), "k200": i.get("cur"), "k200_open": i.get("open"), "frgn": fl.get("frgn_ntby_qty"), "fut_msg": f.get("msg"), "idx_msg": i.get("msg"), "fut_fields": f.get("fields", [])[:25]}, flush=True)
         if not post_done and (tn >= tn.replace(hour=9, minute=5, second=20) or a.post_now) and n >= 2:   # 09:10 전에 나오도록(09:07 호출 한도 재측정 전)

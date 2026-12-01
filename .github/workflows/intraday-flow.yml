@@ -53,4 +53,4 @@ jobs:
       - name: 시험 결과 보기
         if: ${{ github.event.inputs.part == 'test' }}
         run: |
-          f=$(ls -t _flow/flow/*/*.csv 2>/dev/null | head -1); [ -n "$f" ] && { wc -l "$f"; head -3 "$f"; tail -3 "$f"; } || echo "파일 없음"
+          for f in $(ls _flow/flow/*/$(date +%F)*.csv 2>/dev/null); do echo "== $f"; wc -l < "$f"; head -2 "$f"; tail -2 "$f"; done
