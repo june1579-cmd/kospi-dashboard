@@ -97,7 +97,8 @@ def main():
     for kk, v in probe.items(): print("후보", kk, {x: v.get(x) for x in ("_msg", "_n", "frgn_ntby_qty", "frgn_ntby_tr_pbmn", "prsn_ntby_qty")}, flush=True)
     stock = probe.get("999/S001", {}).get("frgn_ntby_qty")
     cand = [kk for kk, v in probe.items() if kk != "999/S001" and v.get("frgn_ntby_qty") is not None and v.get("frgn_ntby_qty") != stock]
-    flow_code = tuple(cand[0].split("/")) if cand else None
+    # 2026-12-01 수정: 장 전(08:40)에 고르면 모든 후보가 0 이라 하나도 못 골라 11/30·12/01 오전 수급이 통째로 빠졌다 → 못 고르면 11/26·27 에 맞았던 K2I/F001 을 쓴다
+    flow_code = tuple(cand[0].split("/")) if cand else ("K2I", "F001")
     print("선물 투자자 동향 코드:", flow_code or "못 찾음(시세만 수집)", "· 최근월물", code, flush=True)
     day = now().date().isoformat(); os.makedirs(os.path.join(a.out, "flow", day[:7]), exist_ok=True)
     path = os.path.join(a.out, "flow", day[:7], f"{day}.csv")
