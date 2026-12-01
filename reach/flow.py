@@ -35,9 +35,33 @@ def commit(cwd, paths, msg, branch):
     if git(cwd, "diff", "--cached", "--quiet").returncode == 0: return
     git(cwd, "commit", "-q", "-m", msg)
     for _ in range(4):
-        if git(cwd, "pull", "-q", "--rebase", "origin", branch).returncode == 0 and git(cwd, "push", "-q", "origin", f"HEAD:{branch}").returncode == 0: return
+        pr = git(cwd, "pull", "-q", "--rebase", "origin", branch)
+        if pr.returncode == 0 and git(cwd, "push", "-q", "origin", f"HEAD:{branch}").returncode == 0: return
+        if pr.returncode != 0:
+            git(cwd, "rebase", "--abort")                                   # 2026-12-01: 실패한 rebase 가 남아 그 뒤 커밋이 모두 막히던 문제
+            print("올리기 재시도(받기 실패):", (pr.stderr or pr.stdout)[-160:].strip(), flush=True)
         time.sleep(8)
     print("커밋 올리기 실패:", msg, flush=True)
+
+
+def union_csv(cwd):
+    """같은 날짜 파일에 오전·오후 작업이 이어 쓰므로, 겹쳐 받을 때 CSV 는 두 쪽 줄을 다 남기게 한다(이 작업 사본에만 적용)"""
+    try:
+        p = os.path.join(cwd, ".git", "info", "attributes"); os.makedirs(os.path.dirname(p), exist_ok=True)
+        if "merge=union" not in (open(p).read() if os.path.exists(p) else ""): open(p, "a").write("flow/**/*.csv merge=union\n")
+    except Exception as e: print("union 설정 실패", repr(e)[:80], flush=True)
+
+
+def wait_am(cwd, day, until):
+    """오후 작업: 오전 작업의 마지막 커밋('(am)')을 받아 온 뒤에 파일을 연다. 11/27·11/30 은 오후가 오전 마지막 커밋 전에 받아
+    같은 파일을 고쳐서 오후 커밋이 모두 실패했다(오후 자료 없음) → 받아 올 때까지(최대 until) 기다린다"""
+    while True:
+        git(cwd, "pull", "-q", "--rebase", "origin", "intraday-flow")
+        lg = git(cwd, "log", "-15", "--format=%s").stdout
+        if any(l.startswith(f"장중 선물 수급 {day}") and l.endswith("(am)") for l in lg.splitlines()):
+            print("오전 작업 마지막 커밋 받음", flush=True); return True
+        if now() >= until: print("오전 작업 마지막 커밋이 아직 없음 — 그대로 시작", flush=True); return False
+        time.sleep(10)
 
 
 # 이 작업 안에서 정해진 시각에 계산하는 판(2026-12-01): (판, 시, 분). 15:40판은 선물이 15:35 에 단일가로 들어가므로 15:36 에 계산한다.
@@ -99,6 +123,8 @@ def main():
         for key in [x for x in a.boards.split(",") if x.strip()]: run_board(key.strip(), k, code, f"정해진 시각이 아닌 시험 계산({now():%H:%M} 값)")
     while now() < start - timedelta(seconds=20):
         boards_due(part, bdone, k, code); time.sleep(5)                   # 08:10판은 수집 시작(08:40) 전에 계산
+    union_csv(a.out)
+    if part == "pm": wait_am(a.out, now().date().isoformat(), start + timedelta(minutes=4))
     # 투자자 동향 코드 고르기: 후보를 모두 불러 보고 기록
     probe = {f"{c1}/{c2}": flow_now(k, c1, c2) for c1, c2 in FLOW_CANDS + [("999", "S001")]}
     for kk, v in probe.items(): print("후보", kk, {x: v.get(x) for x in ("_msg", "_n", "frgn_ntby_qty", "frgn_ntby_tr_pbmn", "prsn_ntby_qty")}, flush=True)
