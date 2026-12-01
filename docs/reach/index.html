@@ -219,7 +219,9 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
     const ev=document.getElementById('eval');
     if(!E){ev.textContent='검증 결과가 아직 없습니다.';return;}
     const EI=D.evalI, isNew=NEWB.some(x=>x[0]===S.time)&&S.time!=='b0850';
-    const itab=rows=>rows.length?`<div class="tw" style="max-height:none"><table><thead><tr><th class="l">목표</th><th>자료(일)</th><th>시험(일)</th><th>비교 대상</th><th>점수 개선</th><th>p</th><th>10~90% 범위 적중</th><th class="l">등급</th></tr></thead><tbody>`+rows.map(r=>`<tr><td class="l">${r.name}</td><td>${r.n??'—'}</td><td>${r.n_test??'—'}</td><td>${r.base||'—'}</td><td>${r.imp==null?'—':r.imp.toFixed(1)+'%'}</td><td>${r.p==null?'—':r.p.toFixed(3)}</td><td>${r.cover==null?'—':r.cover.toFixed(1)+'%'}</td><td class="l ${r.imp>0?'pass':'fail'}">${r.grade}</td></tr>`).join('')+`</tbody></table></div><p class="mut">${EI.meta.grade} · ${EI.meta.rule} · 계산 ${EI.meta.built} · 자료 ${EI.meta.data[0]}~${EI.meta.data[1]}</p>`:'';
+    const VN={'vol':'일별 변동성','flow':'일별 수급','vol+flow':'일별 둘 다','opt_iv':'장중 옵션 프리미엄','opt_flow':'장중 옵션 거래량·비대칭','opt':'장중 옵션 둘 다'};
+    const vtxt=r=>{const v=r.vars||{},ks=Object.keys(v);if(!ks.length)return'—';return ks.map(k=>`<span${r.use===k?' class="pass"':''}>${VN[k]||k} ${v[k].imp>0?'+':''}${v[k].imp.toFixed(1)}%</span>`).join(' · ')+(r.use?'':' <span class="mut">(모두 기준 못 넘음 — 안 씀)</span>');};
+    const itab=rows=>rows.length?`<div class="tw" style="max-height:none"><table><thead><tr><th class="l">목표</th><th>자료(일)</th><th>시험(일)</th><th>비교 대상</th><th>점수 개선</th><th>p</th><th>10~90% 범위 적중</th><th class="l">등급</th><th class="l">더해 본 자료(기본 꼴 대비, 3%·p&lt;0.05 넘으면 사용)</th></tr></thead><tbody>`+rows.map(r=>`<tr><td class="l">${r.name}</td><td>${r.n??'—'}</td><td>${r.n_test??'—'}</td><td>${r.base||'—'}</td><td>${r.imp==null?'—':r.imp.toFixed(1)+'%'}</td><td>${r.p==null?'—':r.p.toFixed(3)}</td><td>${r.cover==null?'—':r.cover.toFixed(1)+'%'}</td><td class="l ${r.imp>0?'pass':'fail'}">${r.grade}</td><td class="l">${vtxt(r)}</td></tr>`).join('')+`</tbody></table></div><p class="mut">${EI.meta.grade} · ${EI.meta.rule} · 계산 ${EI.meta.built} · 자료 ${EI.meta.data[0]}~${EI.meta.data[1]}</p>`:'';
     if(isNew){ev.innerHTML=EI?itab(EI.results.filter(r=>r.board===S.time)):'새 판 검증 결과가 아직 없습니다.';return;}
     const ET=ETIME[S.time]||S.time, pick=side=>E.results.find(r=>r.time===ET&&r.inst===S.inst&&r.ref===S.ref&&r.side===side);
     ev.innerHTML=['up','dn'].map(side=>{const r=pick(side);if(!r)return'';const h=r.detail['보류']||{},y=r.detail['2026']||{},k=r.detail['KRX 야간 시기']||{},v=r.detail['검증']||{};
@@ -227,7 +229,8 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
       const rel=Object.entries(r.reliability).map(([lv,o])=>`<tr><td class="l">${side==='up'?'+':'−'}${lv}%</td><td>${o.freq}%</td><td class="l">${o.bins.map(b=>`${b[0]}~${b[1]}%: ${b[2]}일 예측 ${b[3]} → 실제 ${b[4]}`).join(' · ')}</td></tr>`).join('');
       return `<p><b class="${side==='up'?'up':'dn'}">${side==='up'?'오를 확률(고가)':'내릴 확률(저가)'}</b> — <span class="${r.passed?'pass':'fail'}">${r.passed?'통과':'통과 못 함'}</span>
        · 비교 대상 ${r.base_name} 대비 점수 개선: 검증 ${f1(v.imp)}% · 보류 ${f1(h.imp)}% (p ${h.p==null?'—':h.p.toFixed(3)}, 90% ${f1(h.ci90&&h.ci90[0])}~${f1(h.ci90&&h.ci90[1])}%) · 2026 ${f1(y.imp)}% · KRX 야간 시기 ${f1(k.imp)}%
-       · 외국인 지표 더하면 ${f1(fd.imp)}% (${r.foreign_pass?'통과 — 사용 중':'통과 못 함 — 안 씀'})</p>
+       · 외국인 지표 더하면 ${f1(fd.imp)}% (${r.foreign_pass?'통과 — 사용 중':'통과 못 함 — 안 씀'})
+       ${r.deriv_detail?' · 일별 선물·옵션·프로그램 자료 더하면 '+Object.entries(r.deriv_detail).map(([g,o])=>`${({vol:'변동성(IV)',flow:'수급(풋콜·베이시스·프로그램·옵션 벽)'})[g]||g} 검증 ${f1((o['검증']||{}).imp)}% · 보류 ${f1((o['보류']||{}).imp)}% (${(r.deriv_pass||{})[g]?'통과 — 사용 중':'통과 못 함 — 안 씀'})`).join(' / '):''}</p>
        <div class="tw" style="max-height:none"><table><thead><tr><th class="l">칸</th><th>실제 빈도</th><th class="l">맞춤표(보류 구간): 모형 확률 구간별 실제 비율</th></tr></thead><tbody>${rel}</tbody></table></div>`;}).join('')+
       `<p class="mut">검증 계산 ${E.meta.built} · 자료 ${E.meta.data[0]}~${E.meta.data[1]} · 야간선물 있는 날 ${E.meta.night_days}일 · 씨앗값 ${E.meta.seed}</p>`+(S.time==='pre'&&EI?itab(EI.results.filter(r=>r.board==='pre')):'');
   }

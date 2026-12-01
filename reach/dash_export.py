@@ -84,15 +84,22 @@ def main(out):
     for r in (E or {}).get('results', []):
         g = lambda s, k: (r['detail'].get(s) or {}).get(k)
         f = lambda v, n=1: '' if v is None else round(v, n)
+        def dv_(r, gname):                                     # 일별 선물·옵션·프로그램 자료 묶음(2026-12-01): '검증 x% · 보류 y% · 통과 여부'
+            o = (r.get('deriv_detail') or {}).get(gname)
+            if not o: return '시험 안 함'
+            return f"검증 {f((o.get('검증') or {}).get('imp'))}% · 보류 {f((o.get('보류') or {}).get('imp'))}% · " + ('통과(사용)' if (r.get('deriv_pass') or {}).get(gname) else '통과 못 함(안 씀)')
         if r['time'] not in ET: continue
         evr.append(dict(key=f"{ET[r['time']]}|{NM[r['inst']]}|{NM[r['ref']]}|{'고가' if r['side'] == 'up' else '저가'}", board=ET[r['time']], inst=NM[r['inst']], ref=NM[r['ref']],
                         side='고가' if r['side'] == 'up' else '저가', passed='통과' if r['passed'] else '통과 못 함', base=r['base_name'], imp_valid=f(g('검증', 'imp')), imp_hold=f(g('보류', 'imp')),
                         p_hold=f(g('보류', 'p'), 3), imp_2026=f(g('2026', 'imp')), imp_krx_night=f(g('KRX 야간 시기', 'imp')), foreign_imp=f((r['foreign_detail'].get('보류') or {}).get('imp')),
-                        foreign='통과(사용)' if r['foreign_pass'] else ('시험 안 함' if r['time'] in ('eve', 'fo') else '통과 못 함(안 씀)')))
+                        foreign='통과(사용)' if r['foreign_pass'] else ('시험 안 함' if r['time'] in ('eve', 'fo') else '통과 못 함(안 씀)'),
+                        deriv_vol=dv_(r, 'vol'), deriv_flow=dv_(r, 'flow')))
+    VN = {'vol': '일별 변동성', 'flow': '일별 수급', 'vol+flow': '일별 둘 다', 'opt_iv': '장중 옵션 프리미엄', 'opt_flow': '장중 옵션 거래량·비대칭', 'opt': '장중 옵션 둘 다'}
     EI = rd('eval_intra.json'); evi = []
     for r in (EI or {}).get('results', []):
         evi.append(dict(key=r['key'], board=ALL.get(r['board'], r['board']), name=r['name'], n=r.get('n', ''), n_test=r.get('n_test', ''), base=r.get('base', ''), imp='' if r.get('imp') is None else r['imp'],
-                        p='' if r.get('p') is None else r['p'], cover='' if r.get('cover') is None else r['cover'], grade=r.get('grade', '')))
+                        p='' if r.get('p') is None else r['p'], cover='' if r.get('cover') is None else r['cover'], grade=r.get('grade', ''),
+                        variants=' · '.join(f"{VN.get(k, k)} {v['imp']:+.1f}%" + (' (사용)' if r.get('use') == k else '') for k, v in (r.get('vars') or {}).items()) or '—'))
     if EI:
         m = EI.get('meta') or {}
         for item, value in (('계산 시각', m.get('built')), ('자료 기간', ' ~ '.join(m.get('data') or []) or None), ('표본 일수', m.get('n'))):
