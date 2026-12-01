@@ -8,7 +8,9 @@
     "dashboard-update",
     "market-extra",
     "reach",
-    "cfclock-deploy"
+    "cfclock-deploy",
+    "reach-bars",
+    "reach-night"
    ],
    "fresh": [
     {
@@ -22,6 +24,13 @@
      "br": "main",
      "path": "state/kakao_sent.json",
      "label": "카톡 발송 기록",
+     "max_h": 30,
+     "trading_only": true
+    },
+    {
+     "br": "main",
+     "path": "docs/reach/data/pre.json",
+     "label": "장중 도달 확률 06:50판",
      "max_h": 30,
      "trading_only": true
     }
@@ -191,7 +200,8 @@
     "kis-rate-recheck",
     "pc-notify",
     "pc-watchdog",
-    "intraday-flow"
+    "intraday-flow",
+    "kis-night-check"
    ],
    "fresh": [
     {
@@ -251,7 +261,8 @@
     "surge-pre",
     "fpanic-yearly",
     "dart-keycheck",
-    "combine-study"
+    "combine-study",
+    "reach-probe"
    ],
    "fresh": []
   }
