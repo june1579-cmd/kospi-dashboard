@@ -4,6 +4,9 @@
 #   etf : KODEX 200(069500) KRX 1분봉(09:00~15:30) — 코스피200 현물의 장중 모양(그날 지수 종가에 맞춰 지수로 환산해 씀)
 #   n20 : 야간선물 18:00~20:07 (20:10판 입력)
 #   nxp : NXT 프리마켓 08:00~08:50, 대형주 30종목(reach/basket.json) (08:10판 입력·아침 NXT 목표)
+#   owt·owm·om : 코스피200 옵션 위클리(목)·위클리(월)·월물 최근월, 전날 종가 근처 행사가 11개(콜·풋 각각)의 1분봉(2026-12-01 사용자 요청)
+#        종목 코드: 위클리 = KRX 표준코드[3:8] + 'W' + 표준코드[8:11](예 KR4B09FN8102 → B09FNW810), 월물 = B/C + 01 + 연도 끝자리 + 월 + 행사가 정수 3자리.
+#        새 코드 체계(위클리 2025-12-26~, 월물 2026년 3월물~)만 받아진다. 월물 행사가 1000 이상은 순번 코드라 과거분을 만들 수 없어 건너뛴다.
 # 사용: python reach/bars.py --out _bars [--days 370] [--max-min 150]     키는 Secrets 이름으로만 읽는다.
 import argparse, gzip, json, os, subprocess, sys, time
 from datetime import date, datetime, timedelta
@@ -20,7 +23,8 @@ FQ = '/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice'
 # 코스피200 선물 월물 코드와 만기일(둘째 목요일). 25년 12월물까지 옛 코드, 26년 3월물부터 새 코드(kis/pc/collector.py 와 같음)
 CONTRACTS = [('101W12', date(2025, 12, 11)), ('A01603', date(2026, 3, 12)), ('A01606', date(2026, 6, 11)), ('A01609', date(2026, 9, 10)), ('A01612', date(2026, 12, 10)),
              ('A01703', date(2027, 3, 11)), ('A01706', date(2027, 6, 10)), ('A01709', date(2027, 9, 9)), ('A01712', date(2027, 12, 9))]
-KINDS = ('fut', 'etf', 'n20', 'nxp')
+KINDS = ('fut', 'etf', 'n20', 'nxp', 'owt', 'owm', 'om')
+OPT_N = 5                                                  # 등가격 위아래 5개씩 = 11개
 
 
 def front(d):
@@ -67,17 +71,60 @@ def fut_bars(k, code, ds, mkt, hi, lo, maxcalls=8):
     return [(t, num(x.get('futs_oprc')), num(x.get('futs_hgpr')), num(x.get('futs_lwpr')), num(x.get('futs_prpr')), num(x.get('cntg_vol'))) for t, x in sorted(rows.items()) if t >= lo]
 
 
+def second_thu(y, m):
+    d = date(y, m, 1); d += timedelta(days=(3 - d.weekday()) % 7); return d + timedelta(days=7)
+
+
+def opt_plan(deriv, k200):
+    """날짜 → {종류: [(코드, 콜풋, 행사가)]}. 기준 = 전날 코스피200 종가에 가까운 행사가 11개. 그날 상장 목록은 KRX 일별 옵션 자료(deriv-research)"""
+    plan = {}
+    prev = k200.shift(1)
+    for kind, fn in (('owt', 'opt_chainwt_daily.csv.gz'), ('owm', 'opt_chainwm_daily.csv.gz')):
+        p = os.path.join(deriv, fn)
+        if not os.path.exists(p): continue
+        w = pd.read_csv(p, dtype=str); w = w[w.ISU_CD.str[3].isin(['B', 'C'])]; w['K'] = pd.to_numeric(w['K'], errors='coerce')
+        for d, g in w.groupby('날짜'):
+            sp = prev.get(d)
+            if sp is None or pd.isna(sp): continue
+            g = g[g['exp'] == max(g['exp'])]                    # 그날 만기인 종목이 함께 있으면 다음 것
+            ks = sorted(g.K.dropna().unique(), key=lambda x: abs(x - sp))[:2 * OPT_N + 1]
+            g = g[g.K.isin(ks)]
+            plan.setdefault(d, {})[kind] = [(c[3:8] + 'W' + c[8:11], cp, float(K)) for c, cp, K in zip(g.ISU_CD, g.cp, g.K)]
+    p = os.path.join(deriv, 'opt_chainx_daily.csv.gz')
+    if os.path.exists(p):
+        x = pd.read_csv(p, dtype=str, usecols=['날짜', 'cp', 'ym', 'K']); x = x[x['날짜'] >= '2026-02-13']; x['K'] = pd.to_numeric(x['K'], errors='coerce')
+        for d, g in x.groupby('날짜'):
+            sp = prev.get(d); dd = date.fromisoformat(d)
+            if sp is None or pd.isna(sp): continue
+            yms = sorted(ym for ym in g.ym.unique() if ym >= '202603' and second_thu(int(ym[:4]), int(ym[4:])) > dd)
+            if not yms: continue
+            ym = yms[0]; gg = g[(g.ym == ym)]
+            ks = sorted(gg.K.dropna().unique(), key=lambda v: abs(v - sp))[:2 * OPT_N + 1]
+            plan.setdefault(d, {})['om'] = [(('B' if cp == 'C' else 'C') + '01' + ym[3] + ym[4:] + f'{int(K):03d}', cp, float(K)) for K in ks for cp in ('C', 'P') if K < 1000]
+    return plan
+
+
 def git(cwd, *a): return subprocess.run(['git', *a], cwd=cwd, capture_output=True, text=True)
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--out', default='_bars'); ap.add_argument('--days', type=int, default=370); ap.add_argument('--max-min', type=float, default=150)
-    ap.add_argument('--gap', type=float, default=0.13); ap.add_argument('--branch', default='reach-bars'); ap.add_argument('--limit', type=int, default=0); a = ap.parse_args()
+    ap.add_argument('--gap', type=float, default=0.13); ap.add_argument('--branch', default='reach-bars'); ap.add_argument('--limit', type=int, default=0)
+    ap.add_argument('--kinds', default=','.join(KINDS)); ap.add_argument('--deriv', default=os.path.join(ROOT, '_deriv', 'deriv', 'data')); a = ap.parse_args()
+    want = [x for x in a.kinds.split(',') if x in KINDS]
     k = KIS(gap=a.gap)
     if not k.ok(): print('KIS 키 없음'); return 1
     now = datetime.now(KST); today = now.date(); hm = now.hour * 100 + now.minute
     hol = set(json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8'))['holidays'])
     basket = json.load(open(os.path.join(ROOT, 'reach', 'basket.json'), encoding='utf-8'))['stocks']
+    OP = {}
+    if any(x.startswith('o') for x in want):
+        try:
+            kd = pd.read_csv(os.path.join(a.deriv, 'k200_long.csv'), encoding='utf-8-sig'); kd['date'] = kd['날짜'].astype(str).str[:10]
+            kd = kd.drop_duplicates('date', keep='last').set_index('date').sort_index()
+            OP = opt_plan(a.deriv, pd.to_numeric(kd['종가'].astype(str).str.replace(',', ''), errors='coerce'))
+            print('옵션 받을 날', len(OP), '일 ·', {kk: sum(1 for v in OP.values() if kk in v) for kk in ('owt', 'owm', 'om')}, flush=True)
+        except Exception as e: print('옵션 목록 만들기 실패', repr(e)[:160], flush=True)
     B = os.path.join(a.out, 'bars'); os.makedirs(B, exist_ok=True); sp = os.path.join(B, 'state.json')
     try: S = json.load(open(sp))
     except Exception: S = {}
@@ -86,12 +133,14 @@ def main():
     days = [today - timedelta(days=i) for i in range(a.days + 1)]
     days = [d for d in days if d.weekday() < 5 and d.isoformat() not in hol]
     ready = {'fut': lambda d: d < today or hm >= 1550, 'etf': lambda d: d < today or hm >= 1535, 'n20': lambda d: d < today or hm >= 2008, 'nxp': lambda d: d < today or hm >= 855}
-    buf = {kd: [] for kd in KINDS}; t0 = time.time(); last_commit = time.time(); got = {kd: 0 for kd in KINDS}; fails = 0
+    for kd in ('owt', 'owm', 'om'): ready[kd] = (lambda kd_: lambda d: (d < today or hm >= 1550) and kd_ in OP.get(d.isoformat(), {}))(kd)
+    buf = {kd: [] for kd in KINDS}; meta = {}; t0 = time.time(); last_commit = time.time(); got = {kd: 0 for kd in KINDS}; fails = 0
 
     def flush():
         for kd in KINDS:
             if not buf[kd]: continue
             df = pd.DataFrame(buf[kd], columns=['date', 'code', 'time', 'o', 'h', 'l', 'c', 'v']); buf[kd] = []
+            if kd.startswith('o'): df['cp'] = df.code.map(lambda c: meta.get(c, ('', None))[0]); df['K'] = df.code.map(lambda c: meta.get(c, ('', None))[1])
             for ym, g in df.groupby(df['date'].str[:7]):
                 p = os.path.join(B, kd, f'{ym}.csv.gz'); os.makedirs(os.path.dirname(p), exist_ok=True)
                 if os.path.exists(p): g = pd.concat([pd.read_csv(p, dtype={'code': str, 'time': str}), g]).drop_duplicates(['date', 'code', 'time'], keep='last')
@@ -109,7 +158,7 @@ def main():
 
     n_day = 0
     for d in days:                                             # 가까운 날부터 옛날로
-        iso, ds = d.isoformat(), d.strftime('%Y%m%d'); todo = [kd for kd in KINDS if iso not in S[kd] and S['empty'].get(f'{kd}:{iso}', 0) < 2 and ready[kd](d)]
+        iso, ds = d.isoformat(), d.strftime('%Y%m%d'); todo = [kd for kd in want if iso not in S[kd] and S['empty'].get(f'{kd}:{iso}', 0) < 2 and ready[kd](d)]
         if not todo: continue
         if time.time() - t0 > a.max_min * 60: print('시간 한도 — 다음 실행에서 이어 받음', flush=True); break
         if a.limit and n_day >= a.limit: break
@@ -118,10 +167,13 @@ def main():
             if kd == 'fut': res = {fc: fut_bars(k, fc, ds, 'F', '154500', '084500')} if fc else {}
             elif kd == 'etf': res = {'069500': stock_bars(k, '069500', ds, 'J', '153000', '090000')}
             elif kd == 'n20': res = {fc: fut_bars(k, fc, ds, 'CM', '200700', '180000', maxcalls=2)} if fc else {}
-            else: res = {s['code']: stock_bars(k, s['code'], ds, 'NX', '085000', '080000', maxcalls=1) for s in basket}
+            elif kd == 'nxp': res = {s['code']: stock_bars(k, s['code'], ds, 'NX', '085000', '080000', maxcalls=1) for s in basket}
+            else:
+                res = {}
+                for c, cp, K in OP[iso][kd]: meta[c] = (cp, K); res[c] = fut_bars(k, c, ds, 'O', '154500', '084500', maxcalls=5)
             if any(v is None for v in res.values()):
                 fails += 1; print(f'{iso} {kd} 받기 실패(다음에 다시)', flush=True)
-                if kd != 'nxp' or sum(v is None for v in res.values()) > 5: continue
+                if kd in ('fut', 'etf', 'n20') or sum(v is None for v in res.values()) > 5: continue
             rows = [(iso, c, *b) for c, v in res.items() for b in (v or [])]
             if not rows:
                 S['empty'][f'{kd}:{iso}'] = S['empty'].get(f'{kd}:{iso}', 0) + 1; continue
