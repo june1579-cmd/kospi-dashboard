@@ -1,12 +1,12 @@
 {
- "updated": "2026-12-01 20:05",
+ "updated": "2026-12-01 21:06",
  "started": "2026-11-24 15:50",
  "done": null,
  "sources": {
   "occ_flex": {
    "name": "OCC FLEX 미결제 보고서",
    "last": "2026-11-30",
-   "checked": "2026-12-01 20:05",
+   "checked": "2026-12-01 21:05",
    "err": null,
    "n": 2,
    "n_all": 4,
@@ -48,7 +48,7 @@
   "occ_series": {
    "name": "OCC 시리즈 검색(SPY)",
    "last": "8eb24da0dd8d",
-   "checked": "2026-12-01 20:05",
+   "checked": "2026-12-01 21:05",
    "err": null,
    "n": 2,
    "n_all": 4,
@@ -89,37 +89,16 @@
   },
   "yahoo": {
    "name": "야후 SPY 월물 미결제 합",
-   "last": "2026-12-18:130",
-   "checked": "2026-12-01 20:05",
+   "last": "2026-12-18:1825768",
+   "checked": "2026-12-01 21:05",
    "err": null,
-   "n": 9,
-   "n_all": 14,
+   "n": 12,
+   "n_all": 17,
    "gap_excluded": 5,
    "gap_max_min": 60,
    "median_kst": "20:55",
    "range_kst": "02:34~21:24",
    "events": [
-    {
-     "value": "2026-12-18:3655144",
-     "first_seen": "2026-11-25 21:58",
-     "prev_check": "2026-11-25 12:53",
-     "gap_min": 545,
-     "used": false
-    },
-    {
-     "value": "2026-12-18:130",
-     "first_seen": "2026-11-27 18:42",
-     "prev_check": "2026-11-27 10:27",
-     "gap_min": 495,
-     "used": false
-    },
-    {
-     "value": "2026-12-18:1212889",
-     "first_seen": "2026-11-27 20:59",
-     "prev_check": "2026-11-27 19:33",
-     "gap_min": 86,
-     "used": false
-    },
     {
      "value": "2026-12-18:1666267",
      "first_seen": "2026-11-27 21:14",
@@ -182,13 +161,34 @@
      "prev_check": "2026-12-01 14:24",
      "gap_min": 10,
      "used": true
+    },
+    {
+     "value": "2026-12-18:1376100",
+     "first_seen": "2026-12-01 20:45",
+     "prev_check": "2026-12-01 20:35",
+     "gap_min": 10,
+     "used": true
+    },
+    {
+     "value": "2026-12-18:1622895",
+     "first_seen": "2026-12-01 20:55",
+     "prev_check": "2026-12-01 20:45",
+     "gap_min": 10,
+     "used": true
+    },
+    {
+     "value": "2026-12-18:1825768",
+     "first_seen": "2026-12-01 21:05",
+     "prev_check": "2026-12-01 20:55",
+     "gap_min": 10,
+     "used": true
     }
    ]
   },
   "optioncharts": {
    "name": "OptionCharts 기준일",
    "last": "Nov 30, 2026",
-   "checked": "2026-12-01 20:05",
+   "checked": "2026-12-01 21:05",
    "err": null,
    "n": 2,
    "n_all": 4,
@@ -230,7 +230,7 @@
   "spotgamma": {
    "name": "SpotGamma 레벨 페이지",
    "last": "2026-11-30T14:45:03+00:00",
-   "checked": "2026-12-01 20:05",
+   "checked": "2026-12-01 21:05",
    "err": null,
    "n": 2,
    "n_all": 5,
@@ -279,7 +279,7 @@
   "cboe_pc": {
    "name": "Cboe 풋/콜 날짜별 파일",
    "last": "2026-11-30",
-   "checked": "2026-12-01 20:05",
+   "checked": "2026-12-01 21:05",
    "err": null,
    "n": 2,
    "n_all": 4,
@@ -321,7 +321,7 @@
   "cboe_vix": {
    "name": "Cboe VIX 이력 CSV",
    "last": "11/30/2026",
-   "checked": "2026-12-01 20:05",
+   "checked": "2026-12-01 21:05",
    "err": null,
    "n": 2,
    "n_all": 5,
@@ -369,5 +369,5 @@
   }
  },
  "wake_since": "2026-11-27 20:28",
- "wake_age_days": 3
+ "wake_age_days": 4
 }
