@@ -68,22 +68,24 @@ def specs():
     S = {}
     for T in TS:
         for I, pk in (('S', 'park'), ('F', 'fpark')):
-            P = f'{T}_{I}_'; sc = [pk, P + 'rng']
-            S[P + 'ru'] = dict(board='b' + T, y=P + 'ru', mu=[P + 'hi', P + 'ro', T + '_bdev'], sc=sc, vol=[pk], name=f"{'현물' if I == 'S' else '선물'} 남은 장 고가(지금 대비)")
-            S[P + 'rd'] = dict(board='b' + T, y=P + 'rd', mu=[P + 'lo', P + 'ro', T + '_bdev'], sc=sc, vol=[pk], name=f"{'현물' if I == 'S' else '선물'} 남은 장 저가(지금 대비)")
-            S[P + 'cl'] = dict(board='b' + T, y=P + 'cl', mu=[P + 'ro', P + 'pos', T + '_bdev'], sc=sc, vol=[pk], name=f"{'현물' if I == 'S' else '선물'} 종가(지금 대비)")
+            # 2026-12-01 시험(186일): 선물 괴리·시가 대비 위치 등을 넣은 꼴은 비교 대상보다 나빴고(−3~−19%), '20일 평균 하루 폭 + 오늘 지금까지의 폭'만 쓴 꼴이 가장 안정적이었다
+            P = f'{T}_{I}_'; sc = [pk, P + 'rng']; nd = [P + 'rng']
+            S[P + 'ru'] = dict(board='b' + T, y=P + 'ru', mu=sc, sc=sc, vol=[pk], need=nd, name=f"{'현물' if I == 'S' else '선물'} 남은 장 고가(지금 대비)")
+            S[P + 'rd'] = dict(board='b' + T, y=P + 'rd', mu=sc, sc=sc, vol=[pk], need=nd, name=f"{'현물' if I == 'S' else '선물'} 남은 장 저가(지금 대비)")
+            S[P + 'cl'] = dict(board='b' + T, y=P + 'cl', mu=[], sc=sc, vol=[pk], need=nd, name=f"{'현물' if I == 'S' else '선물'} 종가(지금 대비)")
     a = ['park', 'abs_pm10']
-    S['0810_pm50'] = dict(board='b0810', y='pm50', mu=['pm10', 'night'], sc=a, vol=['park'], name='NXT 프리마켓 끝(08:50) 묶음 등락')
-    S['0810_gap'] = dict(board='b0810', y='gap', mu=['pm10', 'night', 'us_on'], sc=a, vol=['park'], name='정규장 시가 갭(현물)')
+    S['0810_pm50'] = dict(board='b0810', y='pm50', mu=['pm10', 'night'], sc=a, vol=['park'], need=['pm10'], name='NXT 프리마켓 끝(08:50) 묶음 등락')
+    S['0810_gap'] = dict(board='b0810', y='gap', mu=['pm10', 'night', 'us_on'], sc=a, vol=['park'], need=['pm10'], name='정규장 시가 갭(현물)')
     for k_, nm in (('S_up', '현물 고가'), ('S_dn', '현물 저가'), ('F_up', '선물 고가'), ('F_dn', '선물 저가')):
-        S['0810_' + k_] = dict(board='b0810', y=k_, mu=['pm10', 'night', 'us_on'], sc=a, vol=['park'], name=f'오늘 {nm}(전날 종가 대비)')
-    S['0650_pm50'] = dict(board='pre', y='pm50', mu=['night', 'us_on', 'vix_on'], sc=['park', 'abs_night'], vol=['park'], name='NXT 프리마켓 끝(08:50) 묶음 등락')
-    S['1540_am'] = dict(board='b1540', y='am', mu=['fpost', 'own_d'], sc=['park', 'abs_own'], vol=['park'], name='저녁(20:00) 묶음 등락(오늘 종가 대비)')
-    b = ['park', 'abs_n20']
-    S['2010_pm50'] = dict(board='b2010', y='n_pm50', mu=['am', 'n20', 'own_d'], sc=b, vol=['park'], name='다음 날 NXT 프리마켓 끝(08:50) 묶음 등락')
-    S['2010_gap'] = dict(board='b2010', y='n_gap', mu=['am', 'n20', 'own_d'], sc=b, vol=['park'], name='다음 날 정규장 시가 갭(현물)')
+        S['0810_' + k_] = dict(board='b0810', y=k_, mu=['pm10', 'night', 'us_on'], sc=a, vol=['park'], need=['pm10'], name=f'오늘 {nm}(전날 종가 대비)')
+    S['0650_pm50'] = dict(board='pre', y='pm50', mu=['night', 'us_on', 'vix_on'], sc=['park', 'abs_night'], vol=['park'], need=['night'], name='NXT 프리마켓 끝(08:50) 묶음 등락')
+    # 15:40판: 마감 직전 선물 괴리·종가 단일가 움직임·막판 40분 등락을 시험했으나(183일) 방향 예측력이 없어(−0.3~−2.9%) 폭만 맞춘다(20일 평균 하루 폭 + 오늘 하루 폭)
+    S['1540_am'] = dict(board='b1540', y='am', mu=[], sc=['park', 'rng_d'], vol=['park'], need=['rng_d', 'fpost'], name='저녁(20:00) 묶음 등락(오늘 종가 대비)')
+    b = ['park', 'rng_d']; n2 = ['am', 'n20']
+    S['2010_pm50'] = dict(board='b2010', y='n_pm50', mu=n2, sc=b, vol=['park'], need=n2, name='다음 날 NXT 프리마켓 끝(08:50) 묶음 등락')
+    S['2010_gap'] = dict(board='b2010', y='n_gap', mu=n2, sc=b, vol=['park'], need=n2, name='다음 날 정규장 시가 갭(현물)')
     for k_, nm in (('S_up', '현물 고가'), ('S_dn', '현물 저가'), ('F_up', '선물 고가'), ('F_dn', '선물 저가')):
-        S['2010_' + k_] = dict(board='b2010', y='n_' + k_, mu=['am', 'n20', 'own_d'], sc=b, vol=['park'], name=f'다음 날 {nm}(오늘 종가 대비)')
+        S['2010_' + k_] = dict(board='b2010', y='n_' + k_, mu=n2, sc=b, vol=['park'], need=n2, name=f'다음 날 {nm}(오늘 종가 대비)')
     return S
 
 
@@ -144,6 +146,7 @@ def table(bars, D):
                  gap=Dp['S_gap'], S_up=Dp['S_up_c'], S_dn=Dp['S_dn_c'], F_up=Dp['F_up_c'], F_dn=Dp['F_dn_c'],
                  n_gap=Dd['S_gap'], n_S_up=Dd['S_up_c'], n_S_dn=Dd['S_dn_c'], n_F_up=Dd['F_up_c'], n_F_dn=Dd['F_dn_c'])
         r['abs_night'] = abs(r['night']) if pd.notna(r['night']) else np.nan; r['abs_own'] = abs(r['own_d']) if pd.notna(r['own_d']) else np.nan
+        r['rng_d'] = 100 * (Dd['h'] - Dd['l']) / Dd['c'] if pd.notna(Dd['c']) else np.nan
         pm = PM.get(d, (np.nan, np.nan)); r['pm10'], r['pm50'] = pm; r['abs_pm10'] = abs(pm[0]) if pd.notna(pm[0]) else np.nan
         d2 = idx[i + 1] if i + 1 < len(idx) else None
         nx_ = sorted(x for x in PM if x > d); d2 = d2 or (nx_[0] if nx_ else None)
@@ -170,6 +173,9 @@ def table(bars, D):
                               P + 'rng': 100 * (hi - lo) / nowF, P + 'pos': (nowF - lo) / (hi - lo) if hi > lo else 0.5,
                               P + 'ru': 100 * (af.h.max() / nowF - 1), P + 'rd': 100 * (af.l.min() / nowF - 1), P + 'cl': 100 * (f.c.iloc[-1] / nowF - 1)})
                     if pd.notna(nowS): r[T + '_bdev'] = 100 * (nowF / nowS - 1) - b5.loc[p]
+        if pd.notna(k_):
+            x = e[e.time < '152000']
+            if len(x): r['auc'] = 100 * (c_d / (x.c.iloc[-1] * k_) - 1)       # 종가 단일가(15:20~15:30) 동안의 움직임
         if f_ok and pd.notna(c_d):
             x = f[f.time < '153500']
             if len(x): r['fpost'] = 100 * (x.c.iloc[-1] / c_d - 1) - b5.loc[p]
@@ -187,11 +193,18 @@ def table(bars, D):
 
 
 # ------------------------------------------------------------------ 검증
+def rows_for(T, sp):
+    """목표와 꼭 있어야 하는 입력(need)이 모두 있는 날만"""
+    m = T[sp['y']].notna()
+    for c in sp.get('need', []): m &= T[c].notna() if c in T else False
+    return T[m]
+
+
 def brier(P, y, thr): return ((P - (y[:, None] >= thr[None, :])) ** 2).mean(1)
 
 
 def evaluate(T, key, sp, start=100, step=5):
-    df = T[T[sp['y']].notna()]; y = df[sp['y']].to_numpy(float); n = len(df)
+    df = rows_for(T, sp); y = df[sp['y']].to_numpy(float); n = len(df)
     if n < start + 40: return dict(key=key, board=sp['board'], name=sp['name'], n=n, n_test=0, grade='자료 부족', note=f'학습 100일 + 시험 40일이 안 됨({n}일)')
     thr = np.quantile(y, np.linspace(0.05, 0.95, 19)); Pm = np.full((n, len(thr)), np.nan); Pv = Pm.copy(); Pc = Pm.copy(); lo = np.full(n, np.nan); hi = lo.copy()
     for i in range(start, n, step):
@@ -212,7 +225,7 @@ def fit(bars, deriv):
     print('특징표', T.index[0], '~', T.index[-1], len(T), '일 · 지수 환산 점검(고가/저가 오차 중앙값 %)', round(float(T['_chk_hi'].abs().median()), 3), round(float(T['_chk_lo'].abs().median()), 3), flush=True)
     for key, sp in S.items():
         if sp['y'] not in T: print(key, '목표 없음'); continue
-        df = T[T[sp['y']].notna()]
+        df = rows_for(T, sp)
         if len(df) < 60: print(key, '자료 부족', len(df)); ev.append(dict(key=key, board=sp['board'], name=sp['name'], n=len(df), n_test=0, grade='자료 부족')); continue
         models[key] = LS(sp['mu'], sp['sc']).fit(df, df[sp['y']].to_numpy(float)).params(); e = evaluate(T, key, sp); ev.append(e)
         print(f"{LABEL[sp['board']]} {sp['name']}: {e.get('n')}일 · 개선 {e.get('imp')}% (p {e.get('p')}) · 10~90% 범위 적중 {e.get('cover')}% · {e['grade']}", flush=True)
@@ -354,13 +367,14 @@ def run_1540(idx, fut, fut_code=None, asof=None, late=None):
     c, prev, hi, lo = ((idx or {}).get(k) for k in ('cur', 'prev', 'high', 'low')); f = (fut or {}).get('cur')
     if not (c and f): st.append('현물 종가 또는 선물 시세를 받지 못함 — 과거 중앙값으로 대신')
     own = 100 * (c / prev - 1) if (c and prev) else np.nan; fpost = (100 * (f / c - 1) - P.get('basis5', 0.0)) if (c and f) else np.nan
-    row = pd.DataFrame([dict(fpost=fpost, own_d=own, abs_own=abs(own) if own == own else np.nan, park=dl['park'])]).astype(float); m = _m(P, '1540_am'); lad = {}
+    rng_d = 100 * (hi - lo) / c if (c and hi and lo) else np.nan
+    row = pd.DataFrame([dict(fpost=fpost, own_d=own, rng_d=rng_d, park=dl['park'])]).astype(float); m = _m(P, '1540_am'); lad = {}
     u, d = _lad(m, row, 'up'), _lad(m, row, 'dn')
     if u and d: lad['A_c_up'], lad['A_c_dn'] = u, d
     extra = [x for x in [_dist(m, row, '저녁(시간외·NXT 애프터마켓 20:00) 대형주 묶음(오늘 종가 대비 %)', '대형주 30종목 시가총액 가중')] if x]
     res = _base(key, asof, st, P); res.update(fut_code=fut_code, ref_price={'A_c': None, 'S_c': r4(c)}, ladders=lad, extra=extra,
-                                               observed={'현물 종가': r4(c), '오늘 코스피200(%)': r4(own), '마감 직전 선물(15:34)': r4(f), '선물 괴리(평소 대비 %p)': r4(fpost), '20일 평균 하루 폭(%)': r4(dl['park'])},
-                                               note='오늘 종가 대비 저녁 20:00까지 대형주 30종목 묶음이 얼마나 오르내릴지입니다(지수 대용). 사다리는 20:00 시점 등락 기준이며 저녁 중 고가·저가가 아닙니다.')
+                                               observed={'현물 종가': r4(c), '오늘 코스피200(%)': r4(own), '오늘 하루 폭(%)': r4(rng_d), '마감 직전 선물(15:34)': r4(f), '선물 괴리(평소 대비 %p, 참고)': r4(fpost), '20일 평균 하루 폭(%)': r4(dl['park'])},
+                                               note='오늘 종가 대비 저녁 20:00까지 대형주 30종목 묶음이 얼마나 오르내릴지입니다(지수 대용). 사다리는 20:00 시점 등락 기준이며 저녁 중 고가·저가가 아닙니다. 방향을 가리키는 입력은 검증에서 찾지 못해 폭(범위)만 맞춘 판입니다.')
     return _save(key, res)
 
 
@@ -382,7 +396,8 @@ def run_2010(k, asof=None, late=None):
     if am is None or np.isnan(am): st.append(f'저녁 묶음 시세를 충분히 받지 못함({len(v)}종목) — 과거 중앙값으로 대신')
     if np.isnan(n20): st.append('야간선물 20시 값을 받지 못함 — 과거 중앙값으로 대신')
     dly = P.get('daily') or {}
-    row = pd.DataFrame([dict(am=am, n20=n20, own_d=own, abs_n20=abs(n20) if n20 == n20 else np.nan, park=dly.get('park'))]).astype(float); lad = {}
+    rng_d = 100 * (i['high'] - i['low']) / i['cur'] if (i.get('ok') and i.get('high') and i.get('low')) else np.nan
+    row = pd.DataFrame([dict(am=am, n20=n20, own_d=own, rng_d=rng_d, park=dly.get('park'))]).astype(float); lad = {}
     for I in 'SF':
         u, d = _lad(_m(P, f'2010_{I}_up'), row, 'up'), _lad(_m(P, f'2010_{I}_dn'), row, 'dn')
         if u and d: lad[f'{I}_c_up'], lad[f'{I}_c_dn'] = u, d
@@ -390,7 +405,7 @@ def run_2010(k, asof=None, late=None):
                          _dist(_m(P, '2010_gap'), row, '다음 날 정규장 시가 갭 — 현물(오늘 종가 대비 %)')) if x]
     res = _base(key, asof, st, P); res['for_date'] = next_trading(today, holidays()).isoformat(); res['base_date'] = today.isoformat()
     res.update(fut_code=code, ref_price={'S_c': r4(i.get('cur')), 'F_c': r4(f.get('cur'))}, ladders=lad, extra=extra,
-               observed={'저녁 묶음 등락 20:00(%)': r4(am), '시세 받은 종목 수(30 중)': len(v), '야간선물 20시(주간 종가 대비 %)': r4(n20), '오늘 코스피200(%)': r4(own), '20일 평균 하루 폭(%)': r4(dly.get('park'))},
+               observed={'저녁 묶음 등락 20:00(%)': r4(am), '시세 받은 종목 수(30 중)': len(v), '야간선물 20시(주간 종가 대비 %)': r4(n20), '오늘 코스피200(%)': r4(own), '오늘 하루 폭(%)': r4(rng_d), '20일 평균 하루 폭(%)': r4(dly.get('park'))},
                note='저녁 거래(NXT 애프터마켓 20:00 마감)와 야간선물 첫 2시간으로 다음 거래일을 봅니다. 사다리는 다음 날 고가·저가(오늘 종가 기준).')
     return _save(key, res)
 
