@@ -95,7 +95,50 @@ def fut_now(k, code):
     if isinstance(o, list): o = o[0] if o else {}
     cur = pick(o, "futs_prpr", "_prpr")
     return {"ok": cur is not None, "cur": cur, "open": pick(o, "futs_oprc", "_oprc"), "high": pick(o, "futs_hgpr", "_hgpr"), "low": pick(o, "futs_lwpr", "_lwpr"),
-            "prev": pick(o, "futs_prdy_clpr", "prdy_clpr"), "msg": f"{r.get('rt_cd')} {r.get('msg1', '')}"[:60], "fields": list(o.keys())[:60]}
+            "prev": pick(o, "futs_prdy_clpr", "prdy_clpr"), "oi": pick(o, "hts_otst_stpl_qty"), "oi_chg": pick(o, "otst_stpl_qty_icdc"),
+            "msg": f"{r.get('rt_cd')} {r.get('msg1', '')}"[:60], "fields": list(o.keys())[:60]}
+
+
+def opt_now(k, code):
+    """옵션 한 종목 현재가·누적 거래량·미결제(위클리는 시세판이 안 돼 하나씩 받는다)"""
+    r = k.get("/uapi/domestic-futureoption/v1/quotations/inquire-price", "FHMIF10000000", {"FID_COND_MRKT_DIV_CODE": "O", "FID_INPUT_ISCD": code})
+    o = r.get("output1") or r.get("output") or {}
+    if isinstance(o, list): o = o[0] if o else {}
+    return {"ok": pick(o, "_prpr") is not None, "cur": pick(o, "optn_prpr", "_prpr"), "vol": pick(o, "acml_vol"), "oi": pick(o, "hts_otst_stpl_qty"), "iv": pick(o, "ints_vltl", "hts_ints_vltl"),
+            "msg": f"{r.get('rt_cd')} {r.get('msg1', '')}"[:40]}
+
+
+def opt_board(k, ym):
+    """월물 옵션 시세판(콜·풋 각 100줄): 행사가·현재가·누적 거래량·미결제·델타 등"""
+    r = k.get("/uapi/domestic-futureoption/v1/quotations/display-board-callput", "FHPIF05030100", {"FID_COND_MRKT_DIV_CODE": "O", "FID_COND_SCR_DIV_CODE": "20503", "FID_MRKT_CLS_CODE": "CO",
+                                                                                          "FID_MTRT_CNT": ym, "FID_MRKT_CLS_CODE1": "PO", "FID_COND_MRKT_CLS_CODE": ""})
+    return (r.get("output1") or []), (r.get("output2") or [])
+
+
+def program_now(k):
+    """코스피 프로그램 매매 종합현황(시간) — 가장 최근 시각 한 줄(차익·비차익 매도·매수·순매수 금액)"""
+    r = k.get("/uapi/domestic-stock/v1/quotations/comp-program-trade-today", "FHPPG04600101", {"FID_COND_MRKT_DIV_CODE": "J", "FID_MRKT_CLS_CODE": "K", "FID_SCTN_CLS_CODE": "", "FID_INPUT_ISCD": "",
+                                                                                                "FID_COND_MRKT_DIV_CODE1": "", "FID_INPUT_HOUR_1": ""})
+    o = r.get("output") or r.get("output1") or []
+    return (o[0] if isinstance(o, list) and o else (o if isinstance(o, dict) else {}))
+
+
+def weekly_codes():
+    """한국투자 종목 마스터에서 지금 상장된 코스피200 위클리(목·월) 옵션: [(표시이름, 단축코드, 콜풋, 행사가, 만기표기)]"""
+    import io, zipfile, urllib.request
+    raw = urllib.request.urlopen("https://new.real.download.dws.co.kr/common/master/fo_idx_code_mts.mst.zip", timeout=60).read()
+    z = zipfile.ZipFile(io.BytesIO(raw)); t = z.read(z.namelist()[0]).decode("cp949"); out = []
+    for line in t.splitlines():
+        p = line.split("|")
+        if len(p) < 6: continue
+        nm = p[3].strip()
+        if not (nm.startswith("위클리C") or nm.startswith("위클리P") or nm.startswith("위클리M C") or nm.startswith("위클리M P")): continue
+        kind = "owm" if "위클리M" in nm else "owt"; cp = "C" if (" C " in nm or nm.startswith("위클리C")) else "P"
+        try: K = float(p[5])
+        except Exception: continue
+        exp = nm.split()[-2] if len(nm.split()) >= 2 else ""
+        out.append((kind, p[1].strip(), cp, K, exp))
+    return out
 
 
 def stock_now(k, code, mkt="J"):
