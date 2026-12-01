@@ -120,6 +120,7 @@ def bh(p):
 def run_target(tkey, tname, X, close, names, asof):
     """X: 지표(행 = 거래일, 마지막 행 = 지금), close: 그 지수 종가. 표 조각들을 돌려준다."""
     rng = np.random.default_rng(SEED)
+    dates = [str(d)[:10] for d in X.index]   # 성적표(scorecard.py)용: 걷기 전진 예측을 날짜와 함께 돌려준다
     X = X.reset_index(drop=True); c = np.asarray(close, float); n = len(X); cols = list(X.columns)
     out = dict(prob=[], basis=[], valid=[], calib=[], uni=[])
     for h in HORIZONS:
@@ -156,6 +157,7 @@ def run_target(tkey, tname, X, close, names, asof):
                                      acc_hold=s.get('acc'), acc_base=s.get('acc_base'), acc_random=50, brier_hold=s.get('brier'), brier_base=s.get('brier_base'), bss_hold=s.get('bss'),
                                      bss_lo=s.get('lo'), bss_hi=s.get('hi'), p_hold=s.get('p'), verdict=vd))
         p, v, s = res[chosen]; vd, passed = verdict(v, s)
+        if h == 1: out['path'] = dict(tkey=tkey, dates=dates, p=[float(z) for z in (p if passed else p0)])   # 대시보드가 실제로 보여 주는 쪽(통과 = 모형, 못 하면 기준선)
         # 보정 곡선(보류 구간, 고른 모형)
         i = np.arange(ho.start, ho.stop); i = i[~np.isnan(p[i]) & ~np.isnan(y[i])]
         if len(i) >= 50:

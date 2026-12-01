@@ -81,3 +81,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 .fo-health table.fo-t th,.fo-health table.fo-t td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .fo-health table.fo-t th{color:var(--mut);font-weight:600;white-space:nowrap}
 .fo-health table.fo-t td.fo-num{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* 0. 예측 성적표(2026-12-01) — 틀림은 진한 빨강 굵게, 맞음은 초록. 노랑 안 씀 */
+.fo .fo-ng{color:var(--up);font-weight:600}.fo table.fo-t td.fo-okc{font-weight:600}
+.fo .fo-score-ul{margin:6px 0 10px;padding-left:18px;font-size:13.5px;line-height:1.55}.fo .fo-score-ul li{margin:3px 0}

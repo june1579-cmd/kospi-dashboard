@@ -19,12 +19,13 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import model  # noqa: E402
+import scorecard  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FD = os.path.join(ROOT, 'fo', 'data'); OUT = os.path.join(ROOT, 'docs', 'fo', 'data'); MAIN = os.path.join(ROOT, 'out')
 os.makedirs(OUT, exist_ok=True)
 KST = dt.timezone(dt.timedelta(hours=9))
-UNKNOWN = []; T = {}
+UNKNOWN = []; T = {}; CTX = {}   # CTX: 성적표에 넘길 중간값(간밤 미국 등락·걷기 전진 예측)
 
 
 def unk(item, why): UNKNOWN.append({'id': f'u{len(UNKNOWN)}', '항목': item, '사유': why}); print('확인 불가:', item, '—', why, flush=True)
@@ -167,10 +168,11 @@ def build_kr(DV, px):
     # 코스피200 시가·종가: pykrx 장기 이력 → 대시보드 수집 최신 폴더 → 야후(마지막 수단)
     parts = []
     k = rd(os.path.join(DV, 'k200_long.csv'))
-    if k is not None: parts.append(pd.DataFrame({'date': k['날짜'].astype(str).str[:10], 'k200_open': k['시가'], 'k200': k['종가'], 'src': 'KRX(pykrx)'}))
+    if k is not None: parts.append(pd.DataFrame({'date': k['날짜'].astype(str).str[:10], 'k200_open': k['시가'], 'k200_high': k.get('고가'), 'k200_low': k.get('저가'), 'k200': k['종가'], 'src': 'KRX(pykrx)'}))
     for f in sorted(glob.glob(os.path.join(ROOT, 'data', 'collect', 'dashboard_*', '04_코스피200_일별.csv')))[-3:]:
-        k2 = pd.read_csv(f, encoding='utf-8-sig'); parts.append(pd.DataFrame({'date': k2['날짜'].astype(str).str[:10], 'k200_open': k2['시가'], 'k200': k2['종가'], 'src': 'KRX(대시보드 수집)'}))
-    if 'k200y' in cl: parts.append(pd.DataFrame({'date': cl.index, 'k200_open': op['k200y'].to_numpy(), 'k200': cl['k200y'].to_numpy(), 'src': '야후'}).dropna(subset=['k200']))
+        k2 = pd.read_csv(f, encoding='utf-8-sig'); parts.append(pd.DataFrame({'date': k2['날짜'].astype(str).str[:10], 'k200_open': k2['시가'], 'k200_high': k2.get('고가'), 'k200_low': k2.get('저가'), 'k200': k2['종가'], 'src': 'KRX(대시보드 수집)'}))
+    hi_ = px.pivot(index='date', columns='sym', values='high'); lo_ = px.pivot(index='date', columns='sym', values='low')
+    if 'k200y' in cl: parts.append(pd.DataFrame({'date': cl.index, 'k200_open': op['k200y'].to_numpy(), 'k200_high': hi_['k200y'].reindex(cl.index).to_numpy(), 'k200_low': lo_['k200y'].reindex(cl.index).to_numpy(), 'k200': cl['k200y'].to_numpy(), 'src': '야후'}).dropna(subset=['k200']))
     kk = pd.concat(parts, ignore_index=True).drop_duplicates('date', keep='first').sort_values('date')
     kk = kk[(kk['date'] >= '2000-01-01') & (kk['k200'] > 0)].set_index('date')
     if (kk['src'].tail(5) == '야후').any(): unk('코스피200 최근 값의 출처', '최근 며칠은 KRX 값이 저장소에 없어 야후 값을 썼습니다: ' + ', '.join(kk.index[-5:][kk['src'].tail(5) == '야후']))
@@ -372,6 +374,7 @@ def t_us2kr(kr, pxc):
     T['us2kr_x'] = clean(x)
     cut = (pd.Timestamp(kd[-1]) - pd.DateOffset(years=5)).strftime('%Y-%m-%d'); pts = d[(d['date'] >= cut) | (d['us_on'].abs() >= 2.5)][['date', 'us_on', 'gap', 'c2c', 'intra', 'night']]
     pts.round(3).to_csv(os.path.join(OUT, 'us2kr_pts.csv'), index=False)
+    CTX['on'] = pd.Series(on, index=kd)
     return on
 
 
@@ -437,8 +440,25 @@ def run_model(us, kr, cf, pxc):
     # 한 줄 규칙(간밤 S&P500 부호)의 보류 구간 적중률
     c = k['k200'].to_numpy(); y = (c[1:] > c[:-1]).astype(float); on = X['us_on'].to_numpy()[:-1]; b = int(len(y) * 0.8); ok = ~np.isnan(on[b:]) & (on[b:] != 0)
     import sklearn
+    CTX['paths'] = {p_['path']['tkey']: p_['path'] for p_ in parts if 'path' in p_}
     T.update(model.finish(parts, dict(rule_acc=float(100 * np.mean((on[b:][ok] > 0) == (y[b:][ok] > 0))), rule_n=int(ok.sum()), ndx_src='나스닥100 지수' if ndx_col == 'ndx' else 'QQQ ETF(지수 이력을 받지 못함)',
                                       versions=f'pandas {pd.__version__} · numpy {np.__version__} · scikit-learn {sklearn.__version__}')))
+
+
+# ================================================================== 예측 성적표(매일 채점)
+def t_score(px, kr):
+    if 'prob' not in T: raise RuntimeError('방향 확률 표가 없어 채점할 예측이 없음')
+    fr = {}
+    for t in ('spx', 'ndx'):
+        g = px[px['sym'] == t].set_index('date').sort_index()
+        if len(g) > 1000: fr[t] = (g.rename(columns={'open': 'o', 'high': 'h', 'low': 'l', 'close': 'c'})[['o', 'h', 'l', 'c']], None, np.nan)
+    k = kr[['k200_open', 'k200_high', 'k200_low', 'k200']].rename(columns={'k200_open': 'o', 'k200_high': 'h', 'k200_low': 'l', 'k200': 'c'}).apply(pd.to_numeric, errors='coerce')
+    on = CTX.get('on')
+    if on is not None: fr['k200'] = (k, on.shift(1), float(on.iloc[-1]))   # 그날(D) 시초가 전에 끝난 미국 장 = 앞 한국 거래일 종가 뒤 미국 장
+    else: unk('예측 성적표 — 코스피200 중심 이동', '간밤 미국 등락을 계산하지 못해 중심을 0으로 둠'); fr['k200'] = (k, None, np.nan)
+    hol = set(json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays', [])) if os.path.exists(os.path.join(ROOT, 'pkg', 'holidays_kr.json')) else set()
+    scorecard.run(T, fr, CTX.get('paths', {}), T['prob'], hol, os.path.join(FD, 'pred_log.csv'))
+    if (kr['k200_high'].tail(3).isna()).any(): unk('예측 성적표 — 코스피200 고점·저점', '최근 며칠 고가·저가가 저장소에 없어 그날은 채점하지 않음')
 
 
 # ================================================================== 최근 일주일 · 자료 설명
@@ -517,7 +537,7 @@ def main():
     if cf is not None: safe('CFTC 최신 보고서 표', lambda: t_cftc_latest(cf))
     safe('VIX 기간구조 표', lambda: t_term(us)); safe('월간 만기 전후 통계', lambda: t_opex(us, opex)); safe('비슷한 국면 표', lambda: t_analog(pxc['spx'].dropna()))
     safe('롤오버 표', lambda: t_roll(DV, kr, qexp)); safe('만기 일정', lambda: t_events(kr, us)); safe('미국→한국 표', lambda: t_us2kr(kr, pxc)); safe('선후 관계(교차상관)', lambda: t_xcorr(us, kr, cf))
-    safe('방향 확률 모형', lambda: run_model(us, kr, cf, pxc)); safe('최근 일주일 표', lambda: t_week(us, kr, cf)); safe('자료 설명', lambda: t_sources(us, kr, cf))
+    safe('방향 확률 모형', lambda: run_model(us, kr, cf, pxc)); safe('예측 성적표', lambda: t_score(px, kr)); safe('최근 일주일 표', lambda: t_week(us, kr, cf)); safe('자료 설명', lambda: t_sources(us, kr, cf))
     T['unknown'] = UNKNOWN
     T['meta'] = [dict(id='meta', built=dt.datetime.now(KST).strftime('%Y-%m-%d %H:%M KST'), us_asof=us.index[-1], kr_asof=kr.index[-1], run=os.environ.get('GITHUB_RUN_ID', ''), sha=os.environ.get('GITHUB_SHA', '')[:7])]
     uo = us[us.index >= '2006-01-03'].drop(columns=['put_vol', 'call_vol'], errors='ignore')

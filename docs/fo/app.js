@@ -86,6 +86,11 @@
     analog: { src: 'analog', cols: [['시작일', '처음 들어선 날'], ['해당일수', '이어진 일수', 'n0'], ['그날_5일등락', '그날까지 5일(%)', 'sn2', 1], ['뒤1일', '1거래일 뒤(%)', 'sn2', 1], ['뒤5일', '5거래일 뒤(%)', 'sn2', 1], ['뒤20일', '20거래일 뒤(%)', 'sn2', 1]] },
     sources: { src: 'sources', cols: [['지표', '지표'], ['출처', '출처'], ['기준', '마지막 날짜'], ['기간', '과거 기간'], ['갱신', '갱신 주기'], ['비고', '비고']] },
     unknown: { src: 'unknown', cols: [['항목', '항목'], ['사유', '사유']] },
+    score_next: { src: 'score_next', cols: [['mkt', '시장'], ['tname', '지수'], ['target_md', '대상일'], ['base_md', '기준일'], ['base_close', '기준가', 'n2'], ['p_up', '상승 확률', 'pct1'], ['dir_pred', '예상 방향'], ['pred_h', '예상 고점', 'n2'], ['h_pct', '기준가 대비', 'spct2', 1], ['h_band', '고점 80% 범위'], ['pred_l', '예상 저점', 'n2'], ['l_pct', '기준가 대비', 'spct2', 1], ['l_band', '저점 80% 범위'], ['state', '기록'], ['note', '메모']] },
+    score_recent: { src: 'score_recent', fsel: ['s-score-m', 'mkt'], cols: [['date_md', '날짜'], ['tname', '지수'], ['src', '구분'], ['p_up', '상승 확률', 'pct1'], ['dir_pred', '예상'], ['act_ret', '실제 등락', 'spct2', 1], ['dir_hit', '방향'],
+      ['pred_h', '예상 고점', 'n2'], ['h_band', '고점 80% 범위'], ['act_h', '실제 고점', 'n2'], ['h_err_pct', '고점 차이', 'spct2'], ['h_hit', '고점'], ['pred_l', '예상 저점', 'n2'], ['l_band', '저점 80% 범위'], ['act_l', '실제 저점', 'n2'], ['l_err_pct', '저점 차이', 'spct2'], ['l_hit', '저점']] },
+    score_stats: { src: 'score_stats', cols: [['tname', '지수'], ['period', '기간'], ['dir_n', '채점일', 'n0'], ['dir_acc', '방향 적중률', 'pct1'], ['dir_ci', '95% 구간'], ['base_acc', '늘 상승 적중률', 'pct1'], ['h_cov', '고점 범위 적중(목표 80%)', 'pct1'], ['h_ci', '95% 구간'],
+      ['l_cov', '저점 범위 적중(목표 80%)', 'pct1'], ['l_ci', '95% 구간'], ['both_cov', '고·저 모두 적중', 'pct1'], ['h_mae', '고점 평균 오차', 'pct2'], ['l_mae', '저점 평균 오차', 'pct2'], ['h_bias', '고점 치우침', 'spct2'], ['l_bias', '저점 치우침', 'spct2']] },
   };
   D.table = (box) => {
     const c = TB[box.dataset.table]; const rows = ok(c.src);
@@ -98,6 +103,7 @@
       const tr = el('tr'); if (r.chosen_txt === '선택' || r['현재'] || r['현재표시']) tr.className = 'fo-hl';
       c.cols.forEach(([f, , ft, sign]) => {
         const td = el('td', ft && ft !== 'txt' ? 'fo-num' : '', fmt(r[f], ft)); if (sign) { const n = +r[f]; if (n > 0) td.classList.add('fo-up'); if (n < 0) td.classList.add('fo-dn'); }
+        if (r[f] === '맞음') { td.classList.add('fo-okc'); td.textContent = '맞음 ✓'; } else if (r[f] === '틀림') { td.classList.add('fo-ng'); td.textContent = '틀림 ✗'; }
         if (f === 'verdict') td.classList.add(String(r[f]).startsWith('통과 못') || String(r[f]).startsWith('판정') ? 'fo-mut' : 'fo-okc'); tr.append(td);
       }); tb.append(tr);
     });
@@ -309,6 +315,19 @@
     chart(box, { xType: 'linear', x: rows.map((r) => r.p_pred), height: 230, label: '보정 곡선(예측 확률과 실제 빈도)', yFmt: (v) => th(v, 0) + '%', xFmt: (v) => th(v, 0) + '%', diag: true, yDomain: [15, 90],
       tipX: (v) => `예측 ${th(v, 1)}%`, tipExtra: (i) => `표본 ${rows[i].n}일 · ${rows[i].model}`, series: [{ name: '실제 상승 빈도(보류 구간)', color: COL.red, y: rows.map((r) => r.p_obs), fmt: fp, dots: true, width: 2 }],
       note: '점선(대각선)에 가까울수록 예측 확률과 실제 빈도가 맞습니다. 가로로 좁게 몰려 있으면 모형이 사실상 한 가지 값만 낸다는 뜻입니다.' }); };
+  // ---- 0. 예측 성적표 요약(표시만 — 숫자는 build.py/scorecard.py 가 계산)
+  D.score_sum = (box) => {
+    const st = ok('score_stats'); if (!st) { msg(box, '성적표가 아직 없습니다(다음 계산 때 생깁니다).'); return; }
+    const ul = el('ul', 'fo-score-ul');
+    [['k200', '코스피200'], ['spx', 'S&P500'], ['ndx', '나스닥100']].forEach(([k, nm]) => {
+      const b = st.find((r) => r.id === `${k}_b250`); const lv = st.find((r) => r.id === `${k}_live`); if (!b) return;
+      const li = el('li'); li.append(el('b', '', nm + ' — '));
+      li.append(document.createTextNode(`방향 적중 ${fmt(b.dir_acc, 'pct1')}(${b.dir_ci || '—'}, 최근 ${fmt(b.dir_n, 'n0')}거래일 과거 검증) · 늘 상승이라고 할 때 ${fmt(b.base_acc, 'pct1')} · 고점 범위 적중 ${fmt(b.h_cov, 'pct1')} · 저점 ${fmt(b.l_cov, 'pct1')}(목표 80%) · 평균 오차 고점 ${fmt(b.h_mae, 'pct2')} · 저점 ${fmt(b.l_mae, 'pct2')}`));
+      li.append(el('span', 'fo-mut', lv && lv.dir_n ? ` · 실시간 기록 ${fmt(lv.dir_n, 'n0')}일: 방향 ${fmt(lv.dir_acc, 'pct1')} · 고점 ${fmt(lv.h_cov, 'pct1')} · 저점 ${fmt(lv.l_cov, 'pct1')}` : ' · 실시간 기록: 아직 채점된 날 없음'));
+      ul.append(li);
+    });
+    box.replaceChildren(ul);
+  };
   D.bar = (e) => { const m = (ok('meta') || [{}])[0]; e.textContent = loadErr ? '자료를 읽지 못했습니다' : `계산 ${m.built || '—'} · 미국 ${mdOf(m.us_asof)} · 한국 ${mdOf(m.kr_asof)} 종가까지`; };
 
   // ------------------------------------------------------------ 실행
@@ -319,7 +338,7 @@
     'r-kr': ['kr_px', 'kr_oi'], 's-inv': ['kr_inv'], 's-unit': ['kr_inv', 'kr_cum'], 'r-inv': ['kr_inv', 'kr_cum'], 'r-kpc': ['kr_pc', 'kr_vk'], 's-exp': ['kr_strike'], 's-ov': ['overlay'], 'r-ov': ['overlay'], 's-sc': ['scatter'], 's-cal-t': ['calib'], 's-cal-h': ['calib'], 's-xc': ['xcorr'] };
   const start = () => {
     Object.keys(redraw).forEach((id) => { const s = document.getElementById(id); if (s) s.addEventListener('change', () => redraw[id].forEach(run)); });
-    ['s-basis-h', 's-valid-t'].forEach((id) => { const s = document.getElementById(id); if (s) s.addEventListener('change', () => document.querySelectorAll('[data-table]').forEach((e) => { if (TB[e.dataset.table].fsel && TB[e.dataset.table].fsel[0] === id) D.table(e); })); });
+    ['s-basis-h', 's-valid-t', 's-score-m'].forEach((id) => { const s = document.getElementById(id); if (s) s.addEventListener('change', () => document.querySelectorAll('[data-table]').forEach((e) => { if (TB[e.dataset.table].fsel && TB[e.dataset.table].fsel[0] === id) D.table(e); })); });
     document.querySelectorAll('.fo-nav button[data-go]').forEach((b) => b.addEventListener('click', () => { const t = document.getElementById(b.dataset.go); if (t) t.scrollIntoView({ block: 'start' }); }));
     let tm = null; let lastW = window.innerWidth; window.addEventListener('resize', () => { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(tm); tm = setTimeout(() => Object.keys(D).filter((k) => !['v', 'table', 'bar', 'passlist', 'cards', 'exp_sel', 'xc_sel'].includes(k)).forEach(run), 200); });
     const bust = '?t=' + Date.now();
