@@ -124,7 +124,7 @@ def program_now(k):
 
 
 def weekly_codes():
-    """한국투자 종목 마스터에서 지금 상장된 코스피200 위클리(목·월) 옵션: [(표시이름, 단축코드, 콜풋, 행사가, 만기표기)]"""
+    """한국투자 종목 마스터에서 지금 상장된 코스피200 옵션(월물·위클리 목·월): [(종류 om/owt/owm, 단축코드, 콜풋, 행사가, 만기표기)]"""
     import io, zipfile, urllib.request
     raw = urllib.request.urlopen("https://new.real.download.dws.co.kr/common/master/fo_idx_code_mts.mst.zip", timeout=60).read()
     z = zipfile.ZipFile(io.BytesIO(raw)); t = z.read(z.namelist()[0]).decode("cp949"); out = []
@@ -132,11 +132,13 @@ def weekly_codes():
         p = line.split("|")
         if len(p) < 6: continue
         nm = p[3].strip()
-        if not (nm.startswith("위클리C") or nm.startswith("위클리P") or nm.startswith("위클리M C") or nm.startswith("위클리M P")): continue
-        kind = "owm" if "위클리M" in nm else "owt"; cp = "C" if (" C " in nm or nm.startswith("위클리C")) else "P"
+        if nm.startswith("C ") or nm.startswith("P "): kind = "om"; cp = nm[0]                  # 월물(예 "C 202612   810.0")
+        elif nm.startswith("위클리C") or nm.startswith("위클리P") or nm.startswith("위클리M C") or nm.startswith("위클리M P"):
+            kind = "owm" if "위클리M" in nm else "owt"; cp = "C" if (" C " in nm or nm.startswith("위클리C")) else "P"
+        else: continue
         try: K = float(p[5])
         except Exception: continue
-        exp = nm.split()[-2] if len(nm.split()) >= 2 else ""
+        exp = nm.split()[1] if kind == "om" else (nm.split()[-2] if len(nm.split()) >= 2 else "")
         out.append((kind, p[1].strip(), cp, K, exp))
     return out
 

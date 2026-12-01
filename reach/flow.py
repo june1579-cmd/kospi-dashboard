@@ -2,7 +2,7 @@
 # 하루를 오전(08:40~12:10)·오후(12:10~15:50) 두 작업으로 나눈다(GitHub 작업 한 번 최대 6시간).
 # 09:06~09:12 은 매일 09:07 KIS 호출 한도 재측정과 겹치지 않게 쉰다. 오전 작업은 09:05:20 에(09:10 전, 09:07 한도 재측정 전) '09:10판 장중 도달 확률'을 계산해 main 에 올린다.
 # 2026-12-01: 이 작업 안에서 새 판도 계산한다 — 오전 08:10판·08:50판·10:00판, 오후 13:00판·14:50판·15:40판(reach/intra.py·live.run_fo). 08:10판 때문에 오전 작업은 08:02 에 출발한다.
-# 2026-12-01 수집 넓히기: 같은 날짜 파일 옆에 _x(5초: 현물 코스피 투자자별·선물 미결제), _prog(30초: 프로그램 매매), _opt(60초: 옵션 월물 시세판 등가격 ±10·위클리 목·월 등가격 ±5)를 쌓는다.
+# 2026-12-01 수집 넓히기: 같은 날짜 파일 옆에 _x(5초: 현물 코스피 투자자별·선물 미결제), _prog(30초: 프로그램 매매), _opt(60초: 옵션 월물·위클리 목·월 각 등가격 ±5 콜·풋)를 쌓는다.
 #   간격은 처음 값이고 호출 오류 수(meta.json errors)를 보며 조정한다.
 # 저장: intraday-flow 가지의 flow/YYYY-MM/YYYY-MM-DD.csv (30분마다·끝날 때 커밋). 키 값은 어디에도 남기지 않는다.
 import argparse, csv, json, os, subprocess, sys, time
@@ -121,9 +121,9 @@ def main():
     fx, wx = side("x", ["ts", "fut_oi", "fut_oi_chg"] + [f"s_{x}" for x in XK])
     PK = ["bsop_hour", "arbt_smtn_seln_tr_pbmn", "arbt_smtn_shnu_tr_pbmn", "arbt_smtn_ntby_tr_pbmn", "nabt_smtn_seln_tr_pbmn", "nabt_smtn_shnu_tr_pbmn", "nabt_smtn_ntby_tr_pbmn", "whol_smtn_ntby_tr_pbmn"]
     fp, wp = side("prog", ["ts"] + PK)
-    fo_, wo = side("opt", ["ts", "kind", "code", "cp", "K", "cur", "vol", "oi", "oi_chg", "iv", "delta"])
+    fo_, wo = side("opt", ["ts", "kind", "code", "cp", "K", "cur", "vol", "oi", "oi_chg", "iv", "delta"])           # oi_chg·delta 칸은 지금 비어 있음
     try:
-        WK = weekly_codes(); print("위클리 옵션 종목", len(WK), "개", flush=True)
+        WK = weekly_codes(); print("옵션 종목", {kk: sum(1 for x in WK if x[0] == kk) for kk in ('om', 'owt', 'owm')}, flush=True)
     except Exception as e:
         WK = []; print("위클리 종목 마스터 실패", repr(e)[:120], flush=True)
     last_prog = last_opt = 0.0; n_err0 = k.errors
@@ -149,15 +149,11 @@ def main():
             if time.time() - last_opt >= 60 and (f.get("cur") or last_fut):
                 last_opt = time.time(); F = f.get("cur") or (last_fut or {}).get("cur"); ts = tn.strftime("%H:%M:%S")
                 g0 = k.gap; k.gap = 0.12                                    # 옵션 45건을 빨리 받고 5초 수집으로 돌아가도록 이때만 간격을 줄인다
-                c1, p1 = opt_board(k, oym)
-                for rows, cp in ((c1, "C"), (p1, "P")):
-                    rr = sorted(rows, key=lambda x: abs(float(x.get("acpr") or 0) - F))[:21]
-                    for x in rr: wo.writerow([ts, "om", x.get("optn_shrn_iscd"), cp, x.get("acpr"), x.get("optn_prpr"), x.get("acml_vol"), x.get("hts_otst_stpl_qty"), x.get("otst_stpl_qty_icdc"), x.get("hts_ints_vltl"), x.get("delta_val")])
-                for kind in ("owt", "owm"):
+                for kind in ("om", "owt", "owm"):                                # 시세판은 먼 행사가 100개만 줘서(12/01 시험) 종목 마스터의 등가격 근처를 하나씩 받는다
                     g = [x for x in WK if x[0] == kind]
                     if not g: continue
                     e0 = min(x[4] for x in g); g = [x for x in g if x[4] == e0]                                # 가장 가까운 만기
-                    ks = sorted({x[3] for x in g}, key=lambda v: abs(v - F))[:11]
+                    ks = sorted({x[3] for x in g}, key=lambda v: abs(v - F))[:11]          # 등가격 위아래 5개씩
                     for kk, sc, cp, K, ex in [x for x in g if x[3] in ks]:
                         q = opt_now(k, sc); wo.writerow([ts, kind, sc, cp, K, q.get("cur"), q.get("vol"), q.get("oi"), None, q.get("iv"), None])
                 k.gap = g0
