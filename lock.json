@@ -1,28 +1,11 @@
 {
- "holder": "",
- "last": "dashboard-update (main)",
- "released": "2026-12-01T13:27:19+00:00",
- "day": "2026-12-01",
- "n": 19,
+ "holder": "46727259375-1-backfill",
+ "who": "short-backfill (main)",
+ "at": "2026-12-01T19:31:51+00:00",
+ "until": "2026-12-01T20:16:51+00:00",
+ "day": "2026-12-02",
+ "n": 1,
  "log": [
-  "09:25 dashboard-update (main)",
-  "10:24 dashboard-update (main)",
-  "11:15 short-backfill (main)",
-  "15:43 dashboard-update (main)",
-  "16:11 krx-pub-watch (main)",
-  "16:31 krx-pub-watch (main)",
-  "16:44 dashboard-update (main)",
-  "17:06 krx-pub-watch (main)",
-  "17:26 krx-pub-watch (main)",
-  "17:44 dashboard-update (main)",
-  "18:06 krx-pub-watch (main)",
-  "18:26 krx-pub-watch (main)",
-  "18:51 krx-pub-watch (main)",
-  "19:18 fo-dashboard (main)",
-  "20:23 dashboard-update (main)",
-  "20:28 stocks-daily (validation)",
-  "21:24 dashboard-update (main)",
-  "21:31 krx-pub-watch (main)",
-  "22:24 dashboard-update (main)"
+  "04:31 short-backfill (main)"
  ]
 }
