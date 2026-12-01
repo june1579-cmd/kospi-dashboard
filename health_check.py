@@ -186,7 +186,7 @@ def main():
     nsrc = ''
     try: nsrc = str(N.sort_values('일자').iloc[-1]['원본 파일'])
     except Exception: pass
-    if lg <= 0: add('night', '코스피200 야간선물', nl, nexp, '정상' if '차트로그' not in nsrc else '주의', 'KRX 정보데이터시스템(시장구분 야간) · 공개 출처와 대조' if '차트로그' not in nsrc else f'{md(nl)}분은 KRX 값이 없어 공개 출처(차트로그) 값으로 채움 — 주간 선물 종가 대조는 통과')
+    if lg <= 0: add('night', '코스피200 야간선물', nl, nexp, '정상' if '차트로그' not in nsrc else '주의', (('한국투자증권 Open API 야간 일봉' if '한국투자' in nsrc else 'KRX 정보데이터시스템(시장구분 야간)') + ' · 공개 출처와 대조') if '차트로그' not in nsrc else f'{md(nl)}분은 KRX 값이 없어 공개 출처(차트로그) 값으로 채움 — 주간 선물 종가 대조는 통과')
     elif lg == 1: add('night', '코스피200 야간선물', nl, nexp, '주의', f'{md(nexp)} 표기분(전 거래일 저녁장) 미도착({md(nl)}까지) — 휴장 전날이면 정상')
     else: add('night', '코스피200 야간선물', nl, nexp, '오류', f'{md(nexp)} 표기분이 와 있어야 하는데 {md(nl)}까지만 있음({lg}거래일 늦음) — 다음 날 시초가 카드의 야간선물 값이 비어 있음')
 

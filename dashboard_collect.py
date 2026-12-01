@@ -22,7 +22,7 @@
   06 KODEX 레버리지 투자자별 순매수(원)                                 pykrx(KRX, etf=True)
   07 금투협 증시자금추이(예탁금·파생예수금·RP·미수금·반대매매·비중)          FreeSIS 화면 API (백업용 — 대시보드 쪽에서도 공개 저장소로 받음)
   08 금투협 신용공여 잔고 추이(신용융자·대주·담보융자)                      FreeSIS 화면 API (백업용)
-  09 코스피200 선물 야간시장 일별(근월물 시가·고가·저가·종가·대비·거래량·미결제)        KRX 정보데이터시스템 [15002] 개별종목 시세 추이(시장구분 야간 = aggBasTpCd 2) · 09b 차트로그 일별 이력(대조·예비)
+  09 코스피200 선물 야간시장 일별(근월물 시가·고가·저가·종가·대비·거래량)              한국투자증권 Open API 야간 일봉(시장 CM, kis/night.py — 2026-12-01 부터) · 실패한 날만 KRX 화면 [15002](시장구분 야간) · 09b 차트로그 일별 이력(대조·예비)
   10 VKOSPI 시가·고가·저가·종가                                        KRX Open API(무료 인증키 필요: 아래) — 기준일 다음 날 아침에 열림
   10b VKOSPI 당일 값                                                  KRX 정보데이터시스템 [11012] 개별지수 시세 추이(코스피 200 변동성지수) — 16:10 이후 실행에서 오늘 줄 포함
   11 (15:40 실행) 오늘 투자자별 잠정치 · 코스피 종가 보충                   다음 금융 화면 API(원천 KRX 잠정치) · 종가는 네이버·다음 실시간 값 대조
@@ -119,6 +119,8 @@ def krx_etf_detail(s8, e8, today, now, out):
     except Exception as e: fail.append((fn, repr(e) + ' — 실패하면 KRX 정보데이터시스템 > 증권상품 > ETF > 개별종목 시세 추이에서 KODEX 레버리지(상장좌수 열이 있는 화면)'))
 
 # ---------------------------------------------------------------- 09 야간선물
+# 2026-12-01 바꿈(사용자 지시): 기본 출처를 한국투자증권 Open API 야간 일봉(kis/night.py)으로 교체 — KRX 로그인·화면 공개 시각과 상관없이 06:05 이후 바로 받는다.
+#   교체 전 시험(kis-night-check, 11/11~11/30 저녁장 14일): KRX 값과 종가·주간 종가·거래량이 모두 일치. KRX 화면(_night_krx)은 한국투자가 실패한 날만 예비로 쓴다.
 # 2026-11-15 고침: 옛 방식(파생상품 전종목 시세 MDCSTAT12501 에 mktTpCd 를 바꿔 넣기)은 어떤 값을 넣어도 '(주간)' 행만 와서 10/28부터 매 실행 실패했다(실패가 알림에 드러나지 않았음).
 #   KRX 화면의 시장구분 조건 이름은 aggBasTpCd 다('' 전체 · '0' 정규 · '2' 야간). 야간 행은 [15002] 개별종목 시세 추이(MDCSTAT12601)에 종목(근월물 ISIN)을 주고 aggBasTpCd='2' 로 받는다.
 #   날짜 표기는 KRX 기준 '야간거래 종료일(T+1 거래일)' — 금요일 저녁장은 다음 월요일 날짜로 나온다(통합 원자료 「야간선물_일별」의 일자와 같은 기준).
@@ -139,34 +141,45 @@ def _front_isins(s8, e8):
             if fut:
                 b = max(fut, key=lambda r: num(r.get('ACC_TRDVOL'))); found[str(b['ISU_CD'])] = str(b.get('ISU_NM', '')); break
     return found
+def _night_krx(s8, e8, today, out, fn):
+    """(예비) KRX 화면 [15002] 개별종목 시세 추이, 시장구분 야간 — 한국투자 API 가 실패한 날만 쓴다(2026-12-01 부터)"""
+    import re as _re
+    from pykrx.website.krx.krxio import KrxWebIo
+    class _Isu(KrxWebIo):
+        @property
+        def bld(self): return 'dbms/MDC/STAT/standard/MDCSTAT12601'
+    num = lambda v: pd.to_numeric(str(v).replace(',', ''), errors='coerce')
+    isins = _front_isins(s8, e8)
+    if not isins: raise ValueError('근월물 종목을 못 찾음(전종목 시세 응답 없음)')
+    e9 = (pd.Timestamp(today) + pd.Timedelta(days=5)).strftime('%Y%m%d')      # 금요일 저녁장은 다음 거래일 날짜로 나오므로 끝 날짜를 넉넉히
+    rows = []
+    for isin, nm in isins.items():
+        js = _Isu().read(isuCd=isin, isuCd2=isin, strtDd=s8, endDd=e9, aggBasTpCd='2', rghtTpCd='T')
+        mm = _re.search(r'F\s*(\d{4})(\d{2})', nm); wol = f'{mm.group(1)}-{mm.group(2)}물' if mm else nm
+        for x in js.get('output') or []:
+            td = str(x.get('TRD_DD', ''))
+            if '야간' not in td: continue                                    # 날짜 뒤에 '(야간)' 이 붙은 행만(조건이 안 먹어 주간 행이 오면 버린다)
+            d = pd.to_datetime(td[:10], format='%Y/%m/%d', errors='coerce'); c = num(x.get('TDD_CLSPRC')); v = num(x.get('ACC_TRDVOL'))
+            if pd.isna(d) or pd.isna(c) or pd.isna(v) or v < 1000: continue
+            rows.append({'일자': d.strftime('%Y-%m-%d'), '월물': wol, '시가': num(x.get('TDD_OPNPRC')), '고가': num(x.get('TDD_HGPRC')), '저가': num(x.get('TDD_LWPRC')), '종가': c, '대비': num(x.get('CMPPREVDD_PRC')),
+                         '거래량': v, '미결제약정': num(x.get('ACC_OPNINT_QTY')), '원본': 'KRX 정보데이터시스템 [15002] 개별종목 시세 추이(시장구분 야간, 근월물)'})
+        time.sleep(0.6)
+    if not rows: raise ValueError(f"야간 행이 없음(종목 {list(isins.values())}) — KRX 화면 > 파생상품 > 종목시세 > 개별종목 시세 추이에서 시장구분 '야간'으로 확인")
+    df = pd.DataFrame(rows).sort_values(['일자', '거래량']).drop_duplicates('일자', keep='last').sort_values('일자')   # 같은 날 두 종목이면 거래량 많은 쪽(근월물)
+    save(df.reset_index(drop=True), f'{out}/{fn}.csv', fn)
+def _night_kis(s8, today, now, out, fn):
+    """(기본) 한국투자증권 Open API 야간 일봉(시장 CM) — kis/night.py. 2026-12-01 사용자 지시로 KRX 화면 대신 씀"""
+    from kis.night import collect
+    rows, note = collect(pd.to_datetime(s8).date(), today=today, now=now)
+    df = pd.DataFrame(rows)[['일자', '세션일', '월물', '시가', '고가', '저가', '종가', '대비', '거래량', '미결제약정', '원본']]
+    save(df.reset_index(drop=True), f'{out}/{fn}.csv', fn); info.append((fn, note)); log(note)
 def night_futures(s8, e8, today, now, out):
     fn = '09_야간선물_일별'
-    try:
-        import re as _re
-        from pykrx.website.krx.krxio import KrxWebIo
-        class _Isu(KrxWebIo):
-            @property
-            def bld(self): return 'dbms/MDC/STAT/standard/MDCSTAT12601'
-        num = lambda v: pd.to_numeric(str(v).replace(',', ''), errors='coerce')
-        isins = _front_isins(s8, e8)
-        if not isins: raise ValueError('근월물 종목을 못 찾음(전종목 시세 응답 없음)')
-        e9 = (pd.Timestamp(today) + pd.Timedelta(days=5)).strftime('%Y%m%d')      # 금요일 저녁장은 다음 거래일 날짜로 나오므로 끝 날짜를 넉넉히
-        rows = []
-        for isin, nm in isins.items():
-            js = _Isu().read(isuCd=isin, isuCd2=isin, strtDd=s8, endDd=e9, aggBasTpCd='2', rghtTpCd='T')
-            mm = _re.search(r'F\s*(\d{4})(\d{2})', nm); wol = f'{mm.group(1)}-{mm.group(2)}물' if mm else nm
-            for x in js.get('output') or []:
-                td = str(x.get('TRD_DD', ''))
-                if '야간' not in td: continue                                    # 날짜 뒤에 '(야간)' 이 붙은 행만(조건이 안 먹어 주간 행이 오면 버린다)
-                d = pd.to_datetime(td[:10], format='%Y/%m/%d', errors='coerce'); c = num(x.get('TDD_CLSPRC')); v = num(x.get('ACC_TRDVOL'))
-                if pd.isna(d) or pd.isna(c) or pd.isna(v) or v < 1000: continue
-                rows.append({'일자': d.strftime('%Y-%m-%d'), '월물': wol, '시가': num(x.get('TDD_OPNPRC')), '고가': num(x.get('TDD_HGPRC')), '저가': num(x.get('TDD_LWPRC')), '종가': c, '대비': num(x.get('CMPPREVDD_PRC')),
-                             '거래량': v, '미결제약정': num(x.get('ACC_OPNINT_QTY')), '원본': 'KRX 정보데이터시스템 [15002] 개별종목 시세 추이(시장구분 야간, 근월물)'})
-            time.sleep(0.6)
-        if not rows: raise ValueError(f"야간 행이 없음(종목 {list(isins.values())}) — KRX 화면 > 파생상품 > 종목시세 > 개별종목 시세 추이에서 시장구분 '야간'으로 확인")
-        df = pd.DataFrame(rows).sort_values(['일자', '거래량']).drop_duplicates('일자', keep='last').sort_values('일자')   # 같은 날 두 종목이면 거래량 많은 쪽(근월물)
-        save(df.reset_index(drop=True), f'{out}/{fn}.csv', fn)
-    except Exception as e: fail.append((fn, repr(e)))
+    try: _night_kis(s8, today, now, out, fn)
+    except Exception as e_kis:
+        warn.append((fn, '한국투자 API 실패 → KRX 화면으로 받음: ' + repr(e_kis)[:140])); log('야간선물 한국투자 실패 → KRX: ' + repr(e_kis)[:140])
+        try: _night_krx(s8, e8, today, out, fn)
+        except Exception as e: fail.append((fn, f'한국투자 실패({repr(e_kis)[:80]}) · KRX 예비도 실패({repr(e)[:120]})'))
     fn = '09b_야간선물_공개'
     try:
         import re as _re
@@ -502,7 +515,7 @@ def main():
     except Exception as e: pass
     lines = [f'수집 {now:%Y-%m-%d %H:%M} KST · 기간 {start}~{today}' + (' · 오늘 줄 포함(투자자별 잠정)' if ALLOW_TODAY and now.time() < dt.time(18, 30) else ''), f'성공: {ok}', f'실패: {fail}', f'주의: {warn}', f'참고: {info}',
              '오늘 날짜 줄은 18:30 이후 실행분만 확정치로 포함(그 전 실행은 어제까지). 15:40 실행은 KRX 화면이 마감 값으로 바뀐 것을 실시간 출처와 대조해 확인한 뒤에만 오늘 줄을 넣는다.',
-             '09 야간선물 = KRX 화면 개별종목 시세 추이(시장구분 야간) + 09b 차트로그 이력(대조·예비). 10 VKOSPI = KRX Open API(다음 날 아침) + 10b KRX 화면(당일 16:10 이후). 13 VIX = 뉴욕 기준 끝난 날만, 출처 여러 곳 대조.',
+             '09 야간선물 = 한국투자증권 Open API 야간 일봉(실패한 날만 KRX 화면 시장구분 야간) + 09b 차트로그 이력(대조·예비). 10 VKOSPI = KRX Open API(다음 날 아침) + 10b KRX 화면(당일 16:10 이후). 13 VIX = 뉴욕 기준 끝난 날만, 출처 여러 곳 대조.',
              '07·08 금투협 파일 열 이름(TMPV2…)은 화면 열 순서와 같다: 07 = 예탁금·파생예수금·RP·미수금·반대매매·비중, 08 = 신용융자 전체·유가·코스닥, 대주 전체·유가·코스닥, 청약자금대출, 담보융자.']
     json.dump({'run': f'{now:%Y-%m-%d %H:%M}', 'tag': a.tag, 'allow_today': bool(ALLOW_TODAY), 'krx_today_ok': KRX_TODAY_OK, 'ok': ok, 'fail': [list(x) for x in fail], 'warn': [list(x) for x in warn], 'info': [list(x) for x in info]},
               open(os.path.join(out, 'status.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

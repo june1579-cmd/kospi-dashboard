@@ -76,6 +76,8 @@ jobs:
           KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
           KRX_ID: ${{ secrets.KRX_ID }}
           KRX_PW: ${{ secrets.KRX_PW }}
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}         # 2026-12-01: 야간선물(09)을 한국투자 API 로 받음(kis/night.py) — 실패한 날만 KRX 화면
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
           KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}

@@ -143,7 +143,7 @@ def run_eve(wait=0, deriv=None):
 
 
 def run_pre(wait=0, deriv=None):
-    hol = holidays(); deriv = deriv or os.path.join(ROOT, '_deriv', 'deriv', 'data'); night_src = '코스피 대시보드 수집(KRX)'
+    hol = holidays(); deriv = deriv or os.path.join(ROOT, '_deriv', 'deriv', 'data'); night_src = '코스피 대시보드 수집(한국투자 API·실패 시 KRX)'
     today = (datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)).date()
     for_date = today if (today.weekday() < 5 and today.isoformat() not in hol) else next_trading(today, hol)
     t_exp = prev_trading(for_date, hol).isoformat()

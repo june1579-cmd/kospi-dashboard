@@ -310,10 +310,12 @@ def main():
             new = {'일자': r['날짜'], '기관합계(원)': r['기관합계'], '기타법인(원)': r['기타법인'], '개인(원)': r['개인'], '외국인 합계(원)': r['외국인합계'], '전체(원)': r['전체']}
             df = upsert(df, new, 'ETF_투자자별', f'자동 수집 06 ETF 투자자별(KRX, {tag})')
         X['ETF_투자자별'] = df.sort_values('일자').reset_index(drop=True); files_in.append(('06', 'KODEX 레버리지 투자자별 순매수', 'ETF_투자자별'))
-    # ---------------- 8. 야간선물_일별 — 09 = KRX 화면(시장구분 야간, 일자 = 야간거래 종료일 T+1 거래일) · 09b = 차트로그 이력(세션 시작일 기준, 대조·예비)
+    # ---------------- 8. 야간선물_일별 — 09 = 한국투자 API 야간 일봉(2026-12-01~, 실패한 날만 KRX 화면 · 일자 = 야간거래 종료일 T+1 거래일) · 09b = 차트로그 이력(세션 시작일 기준, 대조·예비)
     if '야간선물_일별' in X:
         df = X['야간선물_일별']; n9 = rd(f('09_야간*.csv')); got9 = 0
         if n9 is not None:                                                                        # 끝난 세션만 넣는다(진행 중인 저녁장 줄은 뺀다). 표기일이 미래여도 세션이 끝났으면 넣는다
+            if '세션일' in n9.columns:                                                             # 한국투자 API(2026-12-01~): 세션 시작일 → 표기일(다음 거래일)은 이 파일의 휴장일 달력으로 다시 정한다
+                n9['일자'] = [next_trading(pd.Timestamp(s_)).strftime('%Y-%m-%d') for s_ in n9['세션일']]
             n9 = n9[[bool(night_done(d_, now)) for d_ in pd.to_datetime(n9['일자'])]]
             if not len(n9): n9 = None
         if n9 is not None:
@@ -323,7 +325,8 @@ def main():
                 src9 = str(r['원본']) if '원본' in n9.columns and isinstance(r['원본'], str) and r['원본'] else 'KRX 정보데이터시스템 개별종목 시세 추이 야간'
                 was = str(df.loc[df['일자'] == r['일자'], '원본 파일'].iloc[0]) if (df['일자'] == r['일자']).any() else ''
                 df = upsert(df, new, '야간선물_일별', f'자동 수집 09 야간선물({src9}, {tag})', force=('공개 사이트' in was or '차트로그' in was)); got9 += 1
-            files_in.append(('09', f'코스피200 선물 야간 일별(근월물, KRX 화면 {got9}일)', '야간선물_일별'))
+            via9 = '한국투자 API' if '원본' in n9.columns and n9['원본'].astype(str).str.contains('한국투자').any() else 'KRX 화면'
+            files_in.append(('09', f'코스피200 선물 야간 일별(근월물, {via9} {got9}일)', '야간선물_일별'))
         nb = rd(f('09b_*.csv'))
         if nb is not None and '세션일' in nb.columns:
             nb['세션일'] = pd.to_datetime(nb['세션일']); kd = sorted(pd.to_datetime(X['코스피_일별']['일자']).tolist()); nxt = {a_: b_ for a_, b_ in zip(kd[:-1], kd[1:])}
@@ -337,7 +340,7 @@ def main():
             base = df.set_index('일자')['종가']; ov = [(float(base[t]), float(c)) for t, c in zip(nb['t1'], nb['종가']) if t in base.index and not isna(base[t])]
             agree = (sum(1 for a_, b_ in ov if abs(a_ - b_) <= 0.06) / len(ov)) if ov else None
             diff = [f'{t:%m/%d} KRX {float(base[t]):.2f} ≠ 공개 {float(c):.2f}' for t, c in zip(nb['t1'], nb['종가']) if t in base.index and not isna(base[t]) and abs(float(base[t]) - float(c)) > 0.06 and (now.replace(tzinfo=None) - t).days <= 14]
-            if diff: warnings.append({'key': 'night', 'level': '주의', 'msg': '야간선물 KRX 값과 공개 출처 값이 다름: ' + '; '.join(diff[:4])})
+            if diff: warnings.append({'key': 'night', 'level': '주의', 'msg': '야간선물 수집 값(한국투자·KRX)과 공개 출처 값이 다름: ' + '; '.join(diff[:4])})
             added = 0
             if agree is not None and agree < 0.95: warnings.append({'key': 'night', 'level': '주의', 'msg': f'야간선물 공개 출처(차트로그) 일치율 {agree * 100:.0f}%({len(ov)}일) — 95% 미만이라 예비로 쓰지 않음'})
             else:
