@@ -1,12 +1,12 @@
 {
- "updated": "2026-12-01 12:05",
+ "updated": "2026-12-01 13:05",
  "started": "2026-11-24 15:50",
  "done": null,
  "sources": {
   "occ_flex": {
    "name": "OCC FLEX 미결제 보고서",
    "last": "2026-11-30",
-   "checked": "2026-12-01 12:05",
+   "checked": "2026-12-01 13:05",
    "err": null,
    "n": 2,
    "n_all": 4,
@@ -48,7 +48,7 @@
   "occ_series": {
    "name": "OCC 시리즈 검색(SPY)",
    "last": "8eb24da0dd8d",
-   "checked": "2026-12-01 12:05",
+   "checked": "2026-12-01 13:05",
    "err": null,
    "n": 2,
    "n_all": 4,
@@ -90,7 +90,7 @@
   "yahoo": {
    "name": "야후 SPY 월물 미결제 합",
    "last": "2026-12-18:3401010",
-   "checked": "2026-12-01 12:05",
+   "checked": "2026-12-01 13:05",
    "err": null,
    "n": 8,
    "n_all": 13,
@@ -188,7 +188,7 @@
   "optioncharts": {
    "name": "OptionCharts 기준일",
    "last": "Nov 30, 2026",
-   "checked": "2026-12-01 12:05",
+   "checked": "2026-12-01 13:05",
    "err": null,
    "n": 2,
    "n_all": 4,
@@ -230,7 +230,7 @@
   "spotgamma": {
    "name": "SpotGamma 레벨 페이지",
    "last": "2026-11-30T14:45:03+00:00",
-   "checked": "2026-12-01 12:05",
+   "checked": "2026-12-01 13:05",
    "err": null,
    "n": 2,
    "n_all": 5,
@@ -279,7 +279,7 @@
   "cboe_pc": {
    "name": "Cboe 풋/콜 날짜별 파일",
    "last": "2026-11-30",
-   "checked": "2026-12-01 12:05",
+   "checked": "2026-12-01 13:05",
    "err": null,
    "n": 2,
    "n_all": 4,
@@ -321,7 +321,7 @@
   "cboe_vix": {
    "name": "Cboe VIX 이력 CSV",
    "last": "11/30/2026",
-   "checked": "2026-12-01 12:05",
+   "checked": "2026-12-01 13:05",
    "err": null,
    "n": 2,
    "n_all": 5,
