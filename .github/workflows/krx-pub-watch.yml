@@ -1,4 +1,4 @@
-# KRX 옵션 행사가별 당일분 공개 시각 재기(2026-12-01 사용자 지시 "123 진행"). 12/01~12/04 평일 16:10~18:50(KST) 7칸.
+# KRX 옵션 행사가별 당일분 공개 시각 재기(2026-12-01 사용자 지시 "123 진행"). 12/01~12/04 평일 16:10~18:50(KST) 7칸 + 21:30 + 다음 날 07:35(전 거래일 정산가).
 # 오늘 날짜 옵션 전종목(MDCSTAT12501)을 한 번씩 읽어 krx-pub-watch 가지에 적는다(처음 보인 시각·마지막으로 바뀐 시각). 하루 KRX 로그인 7번 × 4일.
 # KRX 로그인은 기존 줄(krx-lock)을 지나서만 하고, 줄이 10분 안에 안 비면 그 칸은 건너뛴다(대시보드·선물옵션 수집이 먼저).
 # 결과를 보고 선물옵션 대시보드 KRX 수집(fo-dashboard 19:17)을 앞당길지 정한다. 측정이 끝나면 이 파일은 지워도 된다.
@@ -13,6 +13,8 @@ on:
     - cron: '5 9 * * 1-5'     # 18:05 (17:38~17:55 피함)
     - cron: '25 9 * * 1-5'    # 18:25
     - cron: '50 9 * * 1-5'    # 18:50 (선물옵션 KRX 수집 19:17 전)
+    - cron: '30 12 * * 1-5'   # 21:30 (12/01 추가: 정산가·기초자산가가 그날 밤 채워지는지 — 대시보드 20:23 수집 뒤)
+    - cron: '35 22 * * 0-4'   # 다음 날 07:35 KST(월~금 아침): 전 거래일 정산가 확인
   workflow_dispatch:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
@@ -69,7 +71,13 @@ jobs:
         run: |
           cd kp; git add -A; git diff --cached --quiet && exit 0
           git commit -q -m "KRX 옵션 당일분 확인 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3; do git pull -q --rebase origin krx-pub-watch && git push -q origin HEAD:krx-pub-watch && break || sleep 5; done
+          # 12/01 고침: 가지가 아직 없을 때 pull 이 실패해 push 를 못 하던 것 — 없으면 바로 올림
+          for i in 1 2 3; do
+            if git ls-remote --exit-code --heads origin krx-pub-watch >/dev/null 2>&1; then
+              git pull -q --rebase origin krx-pub-watch && git push -q origin HEAD:krx-pub-watch && break
+            else git push -q origin HEAD:krx-pub-watch && break; fi
+            sleep 5
+          done
   notify:      # 12/04 마지막 칸에 한 번만 카카오톡
     needs: watch
     if: ${{ needs.watch.outputs.send == '1' }}

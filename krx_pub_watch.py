@@ -16,7 +16,8 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else 'kp'
 KST = dt.timezone(dt.timedelta(hours=9))
 NOW = dt.datetime.now(KST); TODAY = NOW.date(); T = NOW.strftime('%H:%M')
 LAST_DAY = dt.date(2026, 12, 4)
-SLOTS = ['16:10', '16:30', '17:05', '17:25', '18:05', '18:25', '18:50']
+SLOTS = ['16:10', '16:30', '17:05', '17:25', '18:05', '18:25', '18:50', '21:30']   # + 다음 날 07:35(전 거래일 정산가 확인, 12/01 저녁 추가)
+WINDOWS = [('16:05', '19:10'), ('21:20', '21:50'), ('07:25', '07:55')]
 PRODS = {'KRDRVOPK2I': '코스피200 월물', 'KRDRVOPWKI': '위클리(목)', 'KRDRVOPWKM': '위클리(월)'}
 os.makedirs(OUT, exist_ok=True)
 SP, LP, NP = (os.path.join(OUT, n) for n in ('state.json', 'krx_pub_log.csv', 'notify.txt'))
@@ -33,10 +34,16 @@ def done(msg):
 hol = set()
 try: hol = set(json.load(open('pkg/holidays_kr.json', encoding='utf-8')).get('holidays', []))
 except Exception: pass
-if TODAY > LAST_DAY: done('측정 기간(12/01~12/04)이 끝남 — 아무것도 하지 않음')
-if TODAY.weekday() >= 5 or TODAY.isoformat() in hol: done('휴장일 — 끝')
-if not ('16:05' <= T <= '19:10'): done(f'{T} — 측정 시간대(16:05~19:10) 밖(늦게 온 예약) — 로그인하지 않고 끝')
-day = st.setdefault(TODAY.isoformat(), {'checks': []})
+if not any(a <= T <= b for a, b in WINDOWS): done(f'{T} — 측정 시간대 밖(늦게 온 예약) — 로그인하지 않고 끝')
+is_trd = lambda d: d.weekday() < 5 and d.isoformat() not in hol
+if T < '12:00':                                   # 아침 칸: 전 거래일 정산가·기초자산가가 채워졌는지
+    D = TODAY - dt.timedelta(days=1)
+    while not is_trd(D): D -= dt.timedelta(days=1)
+else:
+    D = TODAY
+    if not is_trd(D): done('휴장일 — 끝')
+if D > LAST_DAY: done('측정 기간(12/01~12/04)이 끝남 — 아무것도 하지 않음')
+day = st.setdefault(D.isoformat(), {'checks': []})
 if os.environ.get('KRX_SKIP') == '1': done('KRX 줄이 비지 않아 이번 칸은 건너뜀')
 
 from pykrx.website.krx.krxio import KrxWebIo  # noqa: E402,F401  (import 할 때 KRX_ID/PW 로 로그인)
@@ -48,7 +55,7 @@ HDR = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://data.krx.co.kr/contents/
 
 
 def fetch(prod):
-    data = dict(trdDd=TODAY.strftime('%Y%m%d'), prodId=prod, mktTpCd='T', rghtTpCd='T', aggBasTpCd='0', share='1', money='1',
+    data = dict(trdDd=D.strftime('%Y%m%d'), prodId=prod, mktTpCd='T', rghtTpCd='T', aggBasTpCd='0', share='1', money='1',
                 bld='dbms/MDC/STAT/standard/MDCSTAT12501')
     s = get_session()
     if s is None: r = requests.post(URL, headers=HDR, data=data, timeout=40)
@@ -71,24 +78,25 @@ for prod, label in PRODS.items():
     except Exception as e:
         r = dict(rows=0, oi_rows=0, oi_sum=0, vol_sum=0, settle_rows=0, note=repr(e)[:80].replace(',', ' '))
     res[prod] = r
-    open(LP, 'a', encoding='utf-8').write(f"{TODAY},{T},{label},{r['rows']},{r['oi_rows']},{r['oi_sum']},{r['vol_sum']},{r['settle_rows']},{r['note']}\n")
+    open(LP, 'a', encoding='utf-8').write(f"{D},{TODAY.strftime('%m-%d')} {T},{label},{r['rows']},{r['oi_rows']},{r['oi_sum']},{r['vol_sum']},{r['settle_rows']},{r['note']}\n")
     print(T, label, r)
 
 m = res['KRDRVOPK2I']; prev = day['checks'][-1] if day['checks'] else None
-day['checks'].append({'t': T, 'rows': m['rows'], 'oi_sum': m['oi_sum'], 'vol_sum': m['vol_sum'], 'oi_rows': m['oi_rows']})
-if m['rows'] and not day.get('first_rows'): day['first_rows'] = T
-if m['oi_rows'] and not day.get('first_oi'): day['first_oi'] = T
+CT = f"{TODAY.strftime('%m-%d')} {T}" if D != TODAY else T
+if m['settle_rows'] and not day.get('first_settle'): day['first_settle'] = CT
+day['checks'].append({'t': CT, 'rows': m['rows'], 'oi_sum': m['oi_sum'], 'vol_sum': m['vol_sum'], 'oi_rows': m['oi_rows']})
+if m['rows'] and not day.get('first_rows'): day['first_rows'] = CT
+if m['oi_rows'] and not day.get('first_oi'): day['first_oi'] = CT
 key = lambda c: (c['rows'], c['oi_sum'], c['vol_sum'], c.get('settle_rows'))
 day['checks'][-1]['settle_rows'] = m['settle_rows']
-if m['rows'] and (prev is None or key(prev) != key(day['checks'][-1])): day['last_change'] = T
+if m['rows'] and (prev is None or key(prev) != key(day['checks'][-1])): day['last_change'] = CT
 
-# 마지막 날 마지막 칸이면 통계를 남긴다 — 한 번만
-last_slot = T >= SLOTS[-1]
-if TODAY == LAST_DAY and last_slot and not st.get('notified'):
+# 마지막 날(12/04)의 다음 거래일 아침 칸이면 통계를 남긴다 — 한 번만
+if D == LAST_DAY and D != TODAY and not st.get('notified'):
     lines = ['[KRX 옵션 행사가별 당일분 공개 시각] 12/01~12/04']
     for d in sorted(k for k in st if k[:4] == '2026' and k[4] == '-'):
-        v = st[d]; lines.append(f"{d[5:]} 처음 {v.get('first_rows') or '없음'} · 미결제 {v.get('first_oi') or '없음'} · 마지막 변경 {v.get('last_change') or '없음'}")
-    lines.append('현재 수집 19:17 시작 · 확인 칸 16:10~18:50 · 투자 권유 아님')
+        v = st[d]; lines.append(f"{d[5:]} 처음 {v.get('first_rows') or '없음'} · 미결제 {v.get('first_oi') or '없음'} · 정산가 {v.get('first_settle') or '없음'} · 마지막 변경 {v.get('last_change') or '없음'}")
+    lines.append('현재 수집 19:17 시작 · 확인 칸 16:10~18:50·21:30·다음 날 07:35 · 투자 권유 아님')
     parts, cur = [], ''                      # kakao_send.py 는 ===== 로 나눈 한 통을 200자 안으로 보낸다
     for ln in lines:
         if cur and len(cur) + len(ln) + 1 > 190: parts.append(cur); cur = ''
