@@ -1,0 +1,53 @@
+[19:18:40] 시작 full ['index', 'inv', 'front', 'basis', 'iv', 'pcr', 'chainx', 'chainwt', 'chainwm'] — 로그인 계정 설정 있음
+[19:18:40] == index
+[19:19:17] 저장 kospi_long.csv 7759행
+[19:19:39] 저장 k200_long.csv 7759행
+[19:19:42] == inv
+[19:19:43] inv ('FUK2I', 'ALL', '', '야간') 불완전(362행 < 4590) — 다시 받음
+[19:19:43] inv ('OPWKI', 'C', '', '정규') 불완전(1433행 < 1759) — 다시 받음
+[19:19:43] inv ('OPWKI', 'P', '', '정규') 불완전(1433행 < 1759) — 다시 받음
+[19:19:43] inv ('OPWKM', 'C', '', '정규') 불완전(811행 < 829) — 다시 받음
+[19:19:43] inv ('OPWKM', 'P', '', '정규') 불완전(811행 < 829) — 다시 받음
+[19:19:48] inv FUK2I ALL : 1행
+[19:19:49] 저장 inv_daily.csv.gz 36343행
+[19:19:53] inv OPK2I C : 1행
+[19:19:53] 저장 inv_daily.csv.gz 36344행
+[19:19:58] inv OPK2I P : 1행
+[19:19:58] 저장 inv_daily.csv.gz 36345행
+[19:20:46] inv OPWKI C : 1434행
+[19:20:47] 저장 inv_daily.csv.gz 37779행
+[19:21:36] inv OPWKI P : 1434행
+[19:21:36] 저장 inv_daily.csv.gz 39213행
+[19:22:04] inv OPWKM C : 812행
+[19:22:05] 저장 inv_daily.csv.gz 40025행
+[19:22:33] inv OPWKM P : 812행
+[19:22:34] 저장 inv_daily.csv.gz 40837행
+[19:22:40] inv FUMKI ALL : 1행
+[19:22:41] 저장 inv_daily.csv.gz 40838행
+[19:22:45] inv OPMKI C : 1행
+[19:22:46] 저장 inv_daily.csv.gz 40839행
+[19:22:51] inv OPMKI P : 1행
+[19:22:51] 저장 inv_daily.csv.gz 40840행
+[19:22:57] inv FUK2I ALL 상세: 1행
+[19:22:58] 저장 inv_daily.csv.gz 40841행
+[19:23:03] inv OPK2I C 상세: 1행
+[19:23:03] 저장 inv_daily.csv.gz 40842행
+[19:23:07] inv OPK2I P 상세: 1행
+[19:23:08] 저장 inv_daily.csv.gz 40843행
+[19:23:21] 저장 inv_daily.csv.gz 41206행
+[19:23:23] == front
+[19:24:43] 저장 fut_front_daily.csv 7343행
+[19:24:45] == basis
+[19:25:49] 저장 basis_daily.csv.gz 27671행
+[19:25:51] == iv
+[19:26:01] 저장 iv_daily.csv 4664행
+[19:26:02] == pcr
+[19:28:14] 저장 pcr_daily.csv 4664행
+[19:28:15] == chainx
+[19:28:34] 저장 opt_chainx_daily.csv.gz 1576486행
+[19:28:38] == chainwt
+[19:33:30] 위클리 이름 보기 2026: ['코스피위클리 C 2612W1   605.0', '코스피위클리 C 2612W1   607.5', '코스피위클리 C 2612W1   610.0'] / 열 ['날짜', 'ISU_CD', 'ISU_SRT_CD', 'ISU_NM', 'TDD_CLSPRC', 'FLUC_TP_CD', 'CMPPREVDD_PRC', 'TDD_OPNPRC', 'TDD_HGPRC', 'TDD_LWPRC', 'SPOT_PRC', 'SETL_PRC', 'ACC_TRDVOL', 'ACC_TRDVAL', 'ACC_OPNINT_QTY', 'SECUGRP_ID'] / 262행
+[19:33:30] opt_chainwt_daily 빈 응답 지난 거래일 331개 기록 — 다음부터 건너뜀
+[19:33:31] 저장 opt_chainwt_daily.csv.gz 122632행
+[19:33:33] == chainwm
+[19:33:36] 저장 opt_chainwm_daily.csv.gz 101412행
