@@ -27,3 +27,8 @@ Actions → **kis-connect-test** → Run workflow → `both`
 - 접근토큰은 1분에 1번만 발급, 24시간 유효 → 파일에 저장해 재사용
 - 모의투자 호출은 초당 1회 수준
 - KIS를 쓰는 워크플로는 `concurrency: kis-api` 한 줄로 묶어 같은 키가 동시에 돌지 않게 한다
+
+## 야간선물 일별 (`night.py`, 2026-12-01~)
+코스피 대시보드 갱신(`dashboard-update`)의 09 야간선물을 이 모듈이 받는다 — 선물옵션기간별시세(시장 `CM` 야간)로 근월물 시가·고가·저가·종가·거래량,
+대비 = 야간 종가 − 같은 종목 그날 주간 종가. 일봉에 아직 없는 마지막 세션만 1분봉으로 계산. 실패한 날만 KRX 화면(시장구분 야간)이 예비.
+시험: Actions → **kis-night-check** → Run workflow (저장 없이 `out/night_fut.csv` 와 대조만 로그에 남김).
