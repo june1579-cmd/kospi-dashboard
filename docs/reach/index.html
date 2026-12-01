@@ -205,8 +205,9 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
     const sm=document.getElementById('sum');
     const q=(L,qq)=>L&&L.q?L.q[qq]:null;
     sm.innerHTML=`<div class="card"><div class="mut">${isA?'대형주 30 묶음 · 오늘 종가 기준(20:00 시점)':NM[S.inst]+' · '+NM[S.ref]+' 기준점'}</div><b>${ref?ref.toFixed(2):(isA?'등락률만':'시가 전(—)')}</b></div>`+
+      (isA?`<div class="card"><div class="mut">저녁 등락 예상(10% / 중간 / 90%)</div><b>${f2(q(U,'0.1'))} / ${f2(q(U,'0.5'))} / ${f2(q(U,'0.9'))}%</b><div class="mut">아래 표: 20:00 시점에 +x% 이상 / −x% 이하일 확률</div></div>`:'')+(isA?'':
       `<div class="card"><div class="mut">고가 예상(10% / 중간 / 90%)</div><b class="up">${f2(q(U,'0.1'))} / ${f2(q(U,'0.5'))} / ${f2(q(U,'0.9'))}%</b>${U&&U.seen!=null?`<div class="mut">지금까지 ${f2(U.seen)}%</div>`:''}</div>`+
-      `<div class="card"><div class="mut">저가 예상(10% / 중간 / 90%)</div><b class="dn">${f2(q(Dn,'0.1'))} / ${f2(q(Dn,'0.5'))} / ${f2(q(Dn,'0.9'))}%</b>${Dn&&Dn.seen!=null?`<div class="mut">지금까지 ${f2(Dn.seen)}%</div>`:''}</div>`;
+      `<div class="card"><div class="mut">저가 예상(10% / 중간 / 90%)</div><b class="dn">${f2(q(Dn,'0.1'))} / ${f2(q(Dn,'0.5'))} / ${f2(q(Dn,'0.9'))}%</b>${Dn&&Dn.seen!=null?`<div class="mut">지금까지 ${f2(Dn.seen)}%</div>`:''}</div>`);
     const all=document.getElementById('all').checked, rows=[];
     R.levels.forEach((x,i)=>{const pu=U?U.p[i]:null, pd=Dn?Dn.p[i]:null;
       if(!all && x>3 && (pu==null||pu<0.5) && (pd==null||pd<0.5)) return;
