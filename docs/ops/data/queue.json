@@ -405,18 +405,18 @@
   {
    "id": "U-1201-2",
    "created": "2026-12-01 08:58",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "감시에 새 kofia-pc 워크플로 실패·금투협 PC 사본 멈춤 추가",
    "evidence": "12/01 새로 생긴 kofia-pc(PC 수집기가 금투협 자료를 바뀔 때만 보냄 → main 의 data/kofia_pc, 첫 실행 08:33 성공, 커밋 4b0d199)가 watchdog.py 의 RUNS·FRESH 에 없음. PC 가 부를 때만 한 번 도는 워크플로라 실패하면 그 자료는 다음 변경 때까지 저장되지 않고, 대시보드는 FreeSIS 직접 수집(11/27 부터 막힘)을 거쳐 예비 출처로 넘어가 자료 줄이 다시 '주의 2건'이 됨. PC 가 며칠 꺼져 있어도 알림이 없음.",
    "do": "watchdog.py 만 고침: RUNS 끝에 dict(key='run:kofia-pc', wf='kofia-pc.yml', br='main', label='금투협 PC 사본 받기', need=1, grace_h=0, rerun=True, repair=True, why='같은 자료를 다시 합치는 것이라 다시 돌려도 안전 — KRX·카톡 없음'), FRESH 끝에 dict(key='stale:kofia-pc', br='main', path='data/kofia_pc', label='금투협 PC 사본', rule='age', max_h=128, repair=False, hint='PC 분봉 수집기(금투협 읽기 스레드)가 켜져 있는지 — 금투협은 평일 하루 한 번 새 기준일, 주말·휴일엔 안 바뀜'). 위 줄 앞에 '# 2026-12-01 업그레이드 요청 U-1201-3' 주석 한 줄. 다른 항목·판정·카톡 글·kofia-pc.yml·kofia_pc_ingest.py 는 그대로.",
    "check": "watchdog 손 실행 1번 성공 · report/watchdog.md 에 새 문제 없음 · 항목 수 2개 늚 · 확인 불가 0개(data/kofia_pc 마지막 커밋 12/01 08:34).",
    "effect": "금투협 PC 사본이 실패하거나 PC 가 닷새 넘게 안 보내면 감시가 바로 알림 → 자료 줄 '주의' 원인을 그날 앎.",
-   "result": "",
-   "updated": ""
+   "result": "watchdog.py 의 RUNS 에 run:kofia-pc, FRESH 에 stale:kofia-pc(age 128시간, 알림만) 추가(커밋 e9bdc8b, 주석 번호는 U-1201-2 로 적음). watchdog 손 실행 46548410480 성공 · 항목 32→34개 · 열린 문제 0 · 확인 불가 0.",
+   "updated": "2026-12-01 09:51"
   }
  ]
 }
