@@ -23,7 +23,7 @@ import pandas as pd
 KST = ZoneInfo('Asia/Seoul'); NY = ZoneInfo('America/New_York')
 US_HOL = {'2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
           '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24'}
-TARGETS = (('spx', 'S&P500', '미국'), ('ndx', '나스닥100', '미국'), ('k200', '코스피200', '한국'))
+TARGETS = (('spx', 'S&P500', '미국'), ('ndx', '나스닥100', '미국'), ('k200e', '코스피200(전날 저녁)', '한국'), ('k200', '코스피200(아침)', '한국'))
 WQ, WB, WV, BT = 500, 1000, 20, 250            # 분위수 창 · 갭 회귀 창 · 변동성 창 · 과거 검증 일수
 QS = (0.10, 0.50, 0.90)
 LOGCOLS = ['target', 'tkey', 'made_kst', 'base_date', 'base_close', 'p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi', 'x_us', 'note']
@@ -129,16 +129,20 @@ def run(T, frames, paths, prob, krhol, log_path, now=None):
         nr = R[R['target'] == 'NEXT'].iloc[0].to_dict(); tgt = next_day(nr['base_date'], mkt, krhol); p1 = P1.get(tkey, {})
         nr.update(target=tgt, p_up=p1.get('up', np.nan), tkey=tkey, made_kst=now.strftime('%Y-%m-%d %H:%M'))
         note = ''
-        if tkey == 'k200': note = '간밤 미국 장 반영' if np.isfinite(nr['x_us']) else '미국 장 전 잠정치 — 아침(06:37) 계산 때 다시 냄'
+        wait = tkey == 'k200' and not np.isfinite(nr['x_us'])   # 아침 예측은 간밤 미국 장이 끝나야 낸다
+        if tkey == 'k200': note = '아침 06:37 계산 때 나옴' if wait else '간밤 미국 장 반영'
+        if tkey == 'k200e': note = '미국 장 결과 없이 낸 예측'
+        if wait:
+            for k_ in ('p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi'): nr[k_] = np.nan
         nr['note'] = note
         opened = now >= open_at(tgt, mkt)
-        if not opened:
+        if not opened and not wait:
             log = log[~((log['tkey'] == tkey) & (log['target'] == tgt))]
             log = pd.concat([log, pd.DataFrame([{k: nr.get(k) for k in LOGCOLS}])], ignore_index=True)
         nxt.append(dict(id=tkey, mkt=mkt, tname=tname, target=tgt, target_md=md(tgt), base_date=nr['base_date'], base_md=md(nr['base_date']), base_close=nr['base_close'], p_up=nr['p_up'],
                         dir_pred=('상승' if nr['p_up'] >= 50 else '하락') if np.isfinite(nr['p_up']) else '', p_kind=p1.get('kind', ''), pred_h=nr['pred_h'], h_lo=nr['h_lo'], h_hi=nr['h_hi'],
                         pred_l=nr['pred_l'], l_lo=nr['l_lo'], l_hi=nr['l_hi'], h_pct=100 * (nr['pred_h'] / nr['base_close'] - 1), l_pct=100 * (nr['pred_l'] / nr['base_close'] - 1),
-                        h_band=f"{nr['h_lo']:,.2f} ~ {nr['h_hi']:,.2f}", l_band=f"{nr['l_lo']:,.2f} ~ {nr['l_hi']:,.2f}", x_us=nr['x_us'], made=nr['made_kst'], state='장 시작 — 기록 고정' if opened else '장 전(기록 중)', note=note))
+                        h_band='' if wait else f"{nr['h_lo']:,.2f} ~ {nr['h_hi']:,.2f}", l_band='' if wait else f"{nr['l_lo']:,.2f} ~ {nr['l_hi']:,.2f}", x_us=nr['x_us'], made=nr['made_kst'], state='아침 계산 대기' if wait else '장 시작 — 기록 고정' if opened else '장 전(기록 중)', note=note))
         # 채점
         live = log[log['tkey'] == tkey]
         L = []

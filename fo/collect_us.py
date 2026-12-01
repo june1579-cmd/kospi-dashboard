@@ -224,7 +224,7 @@ def vix():
 
 
 # ------------------------------------------------------------------ 야후 일봉
-YH = {'^GSPC': 'spx', '^NDX': 'ndx', 'QQQ': 'qqq', 'DIA': 'dia', 'ES=F': 'es', 'NQ=F': 'nq', '^KS200': 'k200y', '^KS11': 'kospiy', 'KRW=X': 'usdkrw'}
+YH = {'^GSPC': 'spx', '^NDX': 'ndx', 'QQQ': 'qqq', 'DIA': 'dia', 'ES=F': 'es', 'NQ=F': 'nq', '^KS200': 'k200y', '^KS11': 'kospiy', 'KRW=X': 'usdkrw', 'EWY': 'ewy', '^SOX': 'sox'}   # EWY·SOX(2026-12-01): 한국 아침 06:37 예측용 — 뉴욕 마감(06:00 KST)에 확정
 CUT = {'America/New_York': (16, 30), 'America/Chicago': (15, 30), 'Asia/Seoul': (15, 50)}   # 시카고 = Cboe 지수(VIX 계열) 시간대
 
 

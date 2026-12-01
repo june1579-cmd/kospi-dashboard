@@ -340,7 +340,7 @@
       if (!s.dataset.on) { s.dataset.on = '1'; document.querySelectorAll('[data-score-step]').forEach((b) => b.addEventListener('click', () => { const i = s.selectedIndex - (+b.dataset.scoreStep); if (i >= 0 && i < s.options.length) { s.selectedIndex = i; s.dispatchEvent(new Event('change')); } })); }
     }
     const d = sel('s-score-d', ds[0][0]); const per = sel('s-score-p', 'b250'); const ps = document.getElementById('s-score-p');
-    const K = [['spx', 'S&P500'], ['ndx', '나스닥100'], ['k200', '코스피200']];
+    const K = [['spx', 'S&P500'], ['ndx', '나스닥100'], ['k200e', '코스피200 전날 저녁'], ['k200', '코스피200 아침']];
     const R = K.map(([k]) => rc.find((r) => r.id === `${k}_${d}`) || null); const N = K.map(([k]) => nx.find((r) => r.id === k) || null);
     const P = K.map((_, i) => (!R[i] && N[i] && N[i].target === d ? N[i] : null)); const Q = K.map(([k]) => st.find((r) => r.id === `${k}_${per}`) || null);
     const hit = (f) => (i) => { const v = R[i] ? R[i][f] : ''; return v === '맞음' ? ['맞음 ✓', 'fo-okc'] : v === '틀림' ? ['틀림 ✗', 'fo-ng'] : [P[i] ? '채점 전' : '—', 'fo-mut']; };
@@ -357,7 +357,7 @@
       ['고·저 모두 적중', val(Q, 'both_cov', 'pct1')], ['고점 평균 오차', val(Q, 'h_mae', 'pct2')], ['저점 평균 오차', val(Q, 'l_mae', 'pct2')], ['채점일 수', val(Q, 'dir_n', 'n0')],
       ['다음 거래일 예상'], ['대상일', val(N, 'target_md')], ['예상 방향', dir(N)], ['예상 고점', val(N, 'pred_h', 'n2')], ['예상 저점', val(N, 'pred_l', 'n2')], ['고점 80% 범위', val(N, 'h_band')], ['저점 80% 범위', val(N, 'l_band')], ['기록', val(N, 'state')]];
     const t = el('table', 'fo-sd'); const hr = el('tr'); hr.append(el('th', '', (ds.find((x) => x[0] === d) || ['', ''])[1])); K.forEach(([, nm]) => hr.append(el('th', '', nm))); const th0 = el('thead'); th0.append(hr); const tb = el('tbody');
-    rows.forEach(([lab, fn]) => { const tr = el('tr'); if (!fn) { tr.className = 'fo-sd-g'; const td = el('td', '', lab); td.colSpan = 4; tr.append(td); } else { tr.append(el('td', '', lab)); K.forEach((_, i) => { const [tx, cls] = fn(i); tr.append(el('td', cls, tx)); }); } tb.append(tr); });
+    rows.forEach(([lab, fn]) => { const tr = el('tr'); if (!fn) { tr.className = 'fo-sd-g'; const td = el('td', '', lab); td.colSpan = K.length + 1; tr.append(td); } else { tr.append(el('td', '', lab)); K.forEach((_, i) => { const [tx, cls] = fn(i); tr.append(el('td', cls, tx)); }); } tb.append(tr); });
     t.append(th0, tb); box.replaceChildren(t);
   };
   D.bar = (e) => { const m = (ok('meta') || [{}])[0]; e.textContent = loadErr ? '자료를 읽지 못했습니다' : `계산 ${m.built || '—'} · 미국 ${mdOf(m.us_asof)} · 한국 ${mdOf(m.kr_asof)} 종가까지`; };

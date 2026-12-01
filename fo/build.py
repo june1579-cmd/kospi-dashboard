@@ -402,7 +402,7 @@ def t_xcorr(us, kr, cf):
 # ================================================================== 방향 확률
 US_NAMES = {'r1': '그날 등락(%)', 'r5': '5거래일 등락(%)', 'r20': '20거래일 등락(%)', 'dd': '1년 고점 대비(%)', 'vix': 'VIX', 'vix_chg5': 'VIX 5거래일 변화', 'vix_ratio': 'VIX÷VIX3M',
             'pc_total_ma10': '풋/콜 전체(10일 평균)', 'pc_equity_ma10': '풋/콜 개별주식(10일 평균)', 'lev_net_oi': '헤지펀드 순포지션÷미결제(%)', 'lev_net_chg4': '헤지펀드 순포지션 4주 변화÷미결제(%)', 'am_net_oi': '자산운용사 순포지션÷미결제(%)'}
-KR_NAMES = {'us_on': '간밤 S&P500 등락(%)', 'ndx_on': '간밤 나스닥100 등락(%)', 'vix_on': '간밤 VIX 변화율(%)', 'r1': '그날 코스피200 등락(%)', 'r5': '5거래일 등락(%)', 'r20': '20거래일 등락(%)', 'dd': '1년 고점 대비(%)',
+KR_NAMES = {'us_on': '간밤 S&P500 등락(%)', 'ndx_on': '간밤 나스닥100 등락(%)', 'vix_on': '간밤 VIX 변화율(%)', 'ewy_x': '간밤 한국 ETF(EWY) 등락 − 그날 코스피200 등락(%p)', 'sox_on': '간밤 필라델피아 반도체 등락(%)', 'r1': '그날 코스피200 등락(%)', 'r5': '5거래일 등락(%)', 'r20': '20거래일 등락(%)', 'dd': '1년 고점 대비(%)',
             'vkospi': 'VKOSPI', 'vkospi_chg5': 'VKOSPI 5거래일 변화', 'basis_pct': '베이시스÷현물(%)', 'foreign_amt': '외국인 선물 순매수(억원)', 'foreign_amt_c20': '외국인 선물 20일 누적(억원)',
             'indiv_amt_c20': '개인 선물 20일 누적(억원)', 'pcr_krx': 'KRX 풋/콜(월물 거래량)', 'usdkrw_chg5': '원/달러 5거래일 변화(%)'}
 
@@ -428,6 +428,9 @@ def run_model(us, kr, cf, pxc):
     s = pxc['spx'].dropna(); X['us_on'] = overnight(kd, s.index.to_numpy(), s.to_numpy())
     q = pxc[ndx_col].dropna(); X['ndx_on'] = overnight(kd, q.index.to_numpy(), q.to_numpy())
     if 'vix' in pxc: v = pxc['vix'].dropna(); X['vix_on'] = overnight(kd, v.index.to_numpy(), v.to_numpy())
+    if os.environ.get('FO_NO_NEW') != '1':   # 아침 06:37 까지 확정되는 값 추가(2026-12-01): 한국 ETF(EWY)·필라델피아 반도체
+        if 'ewy' in pxc and pxc['ewy'].notna().sum() > 1000: e_ = pxc['ewy'].dropna(); X['ewy_x'] = overnight(kd, e_.index.to_numpy(), e_.to_numpy()) - X['r1'].to_numpy()   # EWY 는 그날 한국 장 움직임도 담으므로 그만큼 뺀다
+        if 'sox' in pxc and pxc['sox'].notna().sum() > 1000: x_ = pxc['sox'].dropna(); X['sox_on'] = overnight(kd, x_.index.to_numpy(), x_.to_numpy())
     X['vkospi'] = k['vkospi']; X['vkospi_chg5'] = kr['vkospi'].diff(5); X['basis_pct'] = k['basis_pct']; X['usdkrw_chg5'] = 100 * kr['usdkrw'].pct_change(5)
     stale = []
     for c_ in ('foreign_amt', 'foreign_amt_c20', 'indiv_amt_c20', 'pcr_krx'):
@@ -437,10 +440,15 @@ def run_model(us, kr, cf, pxc):
     print('모형 코스피200', len(X), '일', flush=True)
     asof = md(kd[-1]) + ' 종가' + (' + 그 뒤 끝난 미국 장' if not np.isnan(X['us_on'].iloc[-1]) else '')
     parts.append(model.run_target('k200', '코스피200', X[[c_ for c_ in KR_NAMES if c_ in X]], k['k200'].to_numpy(), KR_NAMES, asof))
+    # 전날 저녁 예측(미국 장 결과를 모르는 상태) — 성적표에서 아침 예측과 견주기 위한 것. 1번 구역 카드에는 쓰지 않는다
+    EVE = [c_ for c_ in KR_NAMES if c_ in X and not c_.endswith('_on') and c_ != 'ewy_x']
+    pe = model.run_target('k200e', '코스피200', X[EVE], k['k200'].to_numpy(), KR_NAMES, md(kd[-1]) + ' 종가(미국 장 전)', horizons=(1,))
+    CTX['prob_extra'] = pe['prob']; CTX['path_extra'] = pe.get('path')
     # 한 줄 규칙(간밤 S&P500 부호)의 보류 구간 적중률
     c = k['k200'].to_numpy(); y = (c[1:] > c[:-1]).astype(float); on = X['us_on'].to_numpy()[:-1]; b = int(len(y) * 0.8); ok = ~np.isnan(on[b:]) & (on[b:] != 0)
     import sklearn
     CTX['paths'] = {p_['path']['tkey']: p_['path'] for p_ in parts if 'path' in p_}
+    if CTX.get('path_extra'): CTX['paths']['k200e'] = CTX['path_extra']
     T.update(model.finish(parts, dict(rule_acc=float(100 * np.mean((on[b:][ok] > 0) == (y[b:][ok] > 0))), rule_n=int(ok.sum()), ndx_src='나스닥100 지수' if ndx_col == 'ndx' else 'QQQ ETF(지수 이력을 받지 못함)',
                                       versions=f'pandas {pd.__version__} · numpy {np.__version__} · scikit-learn {sklearn.__version__}')))
 
@@ -454,10 +462,11 @@ def t_score(px, kr):
         if len(g) > 1000: fr[t] = (g.rename(columns={'open': 'o', 'high': 'h', 'low': 'l', 'close': 'c'})[['o', 'h', 'l', 'c']], None, np.nan)
     k = kr[['k200_open', 'k200_high', 'k200_low', 'k200']].rename(columns={'k200_open': 'o', 'k200_high': 'h', 'k200_low': 'l', 'k200': 'c'}).apply(pd.to_numeric, errors='coerce')
     on = CTX.get('on')
+    fr['k200e'] = (k, None, np.nan)   # 전날 저녁 예측: 중심 이동 없음
     if on is not None: fr['k200'] = (k, on.shift(1), float(on.iloc[-1]))   # 그날(D) 시초가 전에 끝난 미국 장 = 앞 한국 거래일 종가 뒤 미국 장
     else: unk('예측 성적표 — 코스피200 중심 이동', '간밤 미국 등락을 계산하지 못해 중심을 0으로 둠'); fr['k200'] = (k, None, np.nan)
     hol = set(json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays', [])) if os.path.exists(os.path.join(ROOT, 'pkg', 'holidays_kr.json')) else set()
-    scorecard.run(T, fr, CTX.get('paths', {}), T['prob'], hol, os.path.join(FD, 'pred_log.csv'))
+    scorecard.run(T, fr, CTX.get('paths', {}), T['prob'] + CTX.get('prob_extra', []), hol, os.path.join(FD, 'pred_log.csv'))
     if (kr['k200_high'].tail(3).isna()).any(): unk('예측 성적표 — 코스피200 고점·저점', '최근 며칠 고가·저가가 저장소에 없어 그날은 채점하지 않음')
 
 

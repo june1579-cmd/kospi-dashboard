@@ -117,13 +117,13 @@ def bh(p):
 
 
 # ------------------------------------------------------------------ 한 지수
-def run_target(tkey, tname, X, close, names, asof):
+def run_target(tkey, tname, X, close, names, asof, horizons=None):
     """X: 지표(행 = 거래일, 마지막 행 = 지금), close: 그 지수 종가. 표 조각들을 돌려준다."""
     rng = np.random.default_rng(SEED)
     dates = [str(d)[:10] for d in X.index]   # 성적표(scorecard.py)용: 걷기 전진 예측을 날짜와 함께 돌려준다
     X = X.reset_index(drop=True); c = np.asarray(close, float); n = len(X); cols = list(X.columns)
     out = dict(prob=[], basis=[], valid=[], calib=[], uni=[])
-    for h in HORIZONS:
+    for h in (horizons or HORIZONS):
         y = np.full(n, np.nan); y[:n - h] = (c[h:] > c[:n - h]).astype(float); y[:n - h][np.isnan(c[h:]) | np.isnan(c[:n - h])] = np.nan
         nl = n - h; a, b = int(nl * 0.6), int(nl * 0.8); tr, va, ho = slice(0, a), slice(a, b), slice(b, nl)
         p0 = walk(X, y, h, a, Base, 21)

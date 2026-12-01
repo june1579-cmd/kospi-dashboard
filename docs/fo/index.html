@@ -6,7 +6,7 @@
 <title>미국·한국 선물옵션 대시보드</title>
 <meta name="description" content="미국(ES·NQ·Cboe 풋/콜·VIX·CFTC)과 한국(코스피200 선물·옵션) 흐름, 지수 비교, 방향 확률 — GitHub Actions 가 수집·계산해 올린 자료까지 보여 준다">
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=20261201b">
+<link rel="stylesheet" href="style.css?v=20261201c">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="../webnav.js" defer></script><!-- 2026-11-25: 최상단 웹판 바로가기 -->
 </head>
@@ -32,6 +32,7 @@
   <div class="fo-ctls"><button type="button" class="fo-stepb" data-score-step="-1">‹ 이전 날</button><label class="fo-ctl"><span>날짜</span><select id="s-score-d" aria-label="날짜"></select></label><button type="button" class="fo-stepb" data-score-step="1">다음 날 ›</button><label class="fo-ctl"><span>통계</span><select id="s-score-p" aria-label="통계 기간"><option value="b20">최근 20거래일</option><option value="b60">최근 60거래일</option><option value="b250" selected>최근 250거래일</option><option value="live">실시간 기록</option></select></label></div>
   <div data-draw="score_day">—</div>
   <p class="fo-note">방향 확률은 1번 구역 “다음 1거래일” 값입니다(모형이 검증을 통과하지 못한 지수는 기준선 = 과거 상승 비율이라 늘 “상승”으로 예상하므로, 적중률이 “늘 상승” 적중률과 같습니다). 예상 고점·저점 = 기준일 종가 × (1 + 중심 + 직전 20거래일 변동성 × 직전 500거래일 분위수)이며, 가운데 값(50%)이 예상치, 10~90% 분위수가 80% 범위입니다(코스피200은 간밤 미국 장 → 시초가 갭 회귀로 중심을 옮김). 범위가 잘 맞게 잡혔다면 고점·저점 범위 적중률은 각각 80% 가까이, 둘 다 맞을 비율은 약 64~80% 사이가 나와야 합니다.</p>
+  <p class="fo-note">코스피200은 예측을 두 번 냅니다. <b>전날 저녁</b> = 한국 장 마감 뒤, 미국 장 결과를 모르는 상태(19:17 계산). <b>아침</b> = 06:37 계산 — 06:00에 끝난 미국 장(S&amp;P500·나스닥100·VIX·필라델피아 반도체·미국 상장 한국 ETF EWY)을 넣어 다시 낸 값. 두 칸을 나란히 두어 아침 자료가 얼마나 보태는지 봅니다.</p>
   <p class="fo-note"><b>실시간 기록</b>은 장이 열리기 전에 낸 마지막 예측을 저장소(fo/data/pred_log.csv)에 남겨 두었다가 채점한 것이고(고치지 않음, <b data-v="score_meta:live_from:txt"></b>부터), <b>과거 검증</b>은 같은 규칙을 지난날에 그날까지의 자료만으로 적용한 값입니다(방향은 걷기 전진 예측 — 21거래일마다 다시 학습). 실제 고가·저가가 저장소에 없는 날은 채점하지 않고 빈칸으로 둡니다. 투자 권유 아님.</p>
 </section>
 
@@ -236,7 +237,7 @@
 </section>
 </div>
 <script>document.getElementById('btn-reload').addEventListener('click', function () { location.href = location.pathname + '?r=' + Date.now(); });</script>
-<script src="app.js?v=20261201b"></script>
+<script src="app.js?v=20261201c"></script>
 <script src="usk.js"></script>
 <script src="uswalls.js?v=20261124c"></script>
 <script src="health.js?v=20261124c"></script>
