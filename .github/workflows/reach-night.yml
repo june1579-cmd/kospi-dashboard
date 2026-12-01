@@ -1,0 +1,44 @@
+# 장중 도달 확률 20:10판 — 저녁 거래(NXT 애프터마켓 20:00 마감)·야간선물 20시로 다음 거래일을 본다(2026-12-01 사용자 요청).
+# 시계: 정시 시계(cfclock)가 평일 20:07 에 부르고 20:20 에 결과를 확인한다. 아래 GitHub 예약은 예비.
+name: reach-night
+on:
+  schedule:
+    - cron: '9 11 * * 1-5'    # 20:09 KST 월~금 — 예비
+  workflow_dispatch:
+    inputs:
+      what: {description: 'b2010', default: 'b2010'}
+permissions:
+  contents: write
+concurrency:
+  group: reach-night
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Seoul
+      PYTHONHASHSEED: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - name: 늦게 온 예약이거나 오늘 것이 이미 있으면 멈춤
+        run: |
+          H=$(date +%H%M); T=$(date +%F)
+          if [ "${{ github.event_name }}" = "schedule" ] && { [ "$H" -lt 2005 ] || [ "$H" -gt 2059 ]; }; then echo "20:10판 시간대(20:05~20:59) 밖 $H — 멈춤"; echo "skip=1" >> "$GITHUB_ENV"; exit 0; fi
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -f docs/reach/data/b2010.json ] && python3 -c "import json,sys;d=json.load(open('docs/reach/data/b2010.json'));sys.exit(0 if d.get('base_date')=='$T' and not d.get('status') else 1)"; then echo "오늘 20:10판 이미 있음"; echo "skip=1" >> "$GITHUB_ENV"; fi
+      - uses: actions/setup-python@v5
+        if: ${{ env.skip != '1' }}
+        with: {python-version: '3.12', cache: pip}
+      - name: 계산·저장
+        if: ${{ env.skip != '1' }}
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
+          git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
+          python reach/intra.py --board b2010
+          git add -A docs/reach/data 2>/dev/null || true
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -q -m "장중 도달 확률 20:10판 $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done

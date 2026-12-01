@@ -4,8 +4,11 @@ import csv, json, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 R = os.path.join(ROOT, 'docs', 'reach', 'data')
-NM = {'S': '현물', 'F': '선물', 'c': '전날 종가', 'o': '시가'}
+NM = {'S': '현물', 'F': '선물', 'c': '전날 종가', 'o': '시가', 'n': '지금 가격'}
 BL = {'eve': '16:20판', 'pre': '06:50판', 'post': '09:10판'}   # 06:50판 = 옛 08:30판(2026-12-01 이름 변경)
+NEW = {'b0810': '08:10판', 'b0850': '08:50판', 'b1000': '10:00판', 'b1300': '13:00판', 'b1450': '14:50판', 'b1540': '15:40판', 'b2010': '20:10판'}   # 새 판(2026-12-01)
+ALL = {'eve': '16:20판', 'b2010': '20:10판', 'pre': '06:50판', 'b0810': '08:10판', 'b0850': '08:50판', 'post': '09:10판', 'b1000': '10:00판', 'b1300': '13:00판', 'b1450': '14:50판', 'b1540': '15:40판'}
+ET = {'eve': '16:20판', 'pre': '06:50판', 'post': '09:10판', 'fo': '08:50판'}                 # 검증 결과의 time → 판 이름
 
 
 def rd(n):
@@ -20,15 +23,20 @@ def w(path, rows):
 
 
 def main(out):
-    os.makedirs(out, exist_ok=True); lad, qs, info = [], [], []
-    for k, b in BL.items():
+    os.makedirs(out, exist_ok=True); lad, qs, info, ext = [], [], [], []
+    for k, b in ALL.items():
         B = rd(f'{k}.json')
         if not B: continue
+        isA = 'A_c_up' in B['ladders']                     # 15:40판: 대형주 묶음(오늘 종가 기준) 하나뿐 → 현물·전날 종가 자리에 싣고 '사다리 기준'에 적는다
+        for x in B.get('extra') or []:
+            ext.append(dict(key=f"{b}|{x['name']}", board=b, name=x['name'], q10=x.get('q10'), q50=x.get('q50'), q90=x.get('q90'), p_label=x.get('p_label') or '', p='' if x.get('p') is None else x['p'],
+                            p2_label=x.get('p2_label') or '', p2='' if x.get('p2') is None else x['p2'], note=x.get('note') or ''))
         for inst in 'SF':
-            for ref in 'co':
-                U = B['ladders'].get(f'{inst}_{ref}_up'); Dn = B['ladders'].get(f'{inst}_{ref}_dn')
+            for ref in 'con':
+                src = 'A_c' if (isA and inst == 'S' and ref == 'c') else f'{inst}_{ref}'
+                U = B['ladders'].get(f'{src}_up'); Dn = B['ladders'].get(f'{src}_dn')
                 if not U or not Dn: continue
-                rp = B['ref_price'].get(f'{inst}_{ref}')
+                rp = B['ref_price'].get(src)
                 for i, lv in enumerate(B['levels']):
                     lad.append(dict(key=f'{b}|{NM[inst]}|{NM[ref]}|{lv:.1f}', board=b, inst=NM[inst], ref=NM[ref], level=round(lv, 1), up_p=U['p'][i], dn_p=Dn['p'][i],
                                     up_price=round(rp * (1 + lv / 100), 2) if rp else '', dn_price=round(rp * (1 - lv / 100), 2) if rp else ''))
@@ -36,10 +44,16 @@ def main(out):
                     qs.append(dict(key=f'{b}|{NM[inst]}|{NM[ref]}|{side}', board=b, inst=NM[inst], ref=NM[ref], side=side, q10=L['q']['0.1'], q50=L['q']['0.5'], q90=L['q']['0.9'],
                                    seen='' if L.get('seen') is None else L['seen'], ref_price=rp if rp else ''))
         I = lambda item, value, kind='meta', use='y', need='y': info.append(dict(board=b, item=item, value='' if value is None else (round(value, 2) if isinstance(value, float) else value), kind=kind, use=use, need=need))
-        src_ = (B.get('observed') if k == 'post' else B.get('inputs')) or {}
+        src_ = (B.get('observed') if (k == 'post' or k in NEW) else B.get('inputs')) or {}
         miss_ = [kk for kk, v in src_.items() if v is None and not kk.startswith('외국인')]       # 빠진 입력이 있으면 '정상'이라 쓰지 않는다
         st_ = list(B.get('status') or []) + ([f"빠진 입력: {'·'.join(miss_)} (과거 중앙값으로 대신)"] if miss_ and not any('빠진 입력' in s for s in (B.get('status') or [])) else [])
         I('대상 날짜', B['for_date'], 'head'); I('계산 시각', B['built'], 'head'); I('상태', ' / '.join(st_) or '정상', 'head')
+        if k in NEW:
+            I('값 기준 시각', B.get('asof')); I('모형 학습 시각', B.get('params_fitted'))
+            if B.get('grade'): I('등급', B['grade'], 'meta', 'n')
+            if isA: I('사다리 기준', '대형주 30 묶음 · 오늘 종가 대비(20:00 시점 등락)', 'meta', 'n')
+            for kk, v in src_.items(): I(kk, v, 'input')
+            continue
         if k == 'post': I('고가·저가 기준 시각', B.get('asof')); I('선물 종목 코드', B.get('fut_code'))
         else: I('기준 자료 날짜', B.get('base_date'))
         I('모형 학습 시각', B.get('params_fitted'))
@@ -70,10 +84,19 @@ def main(out):
     for r in (E or {}).get('results', []):
         g = lambda s, k: (r['detail'].get(s) or {}).get(k)
         f = lambda v, n=1: '' if v is None else round(v, n)
-        evr.append(dict(key=f"{BL[r['time']]}|{NM[r['inst']]}|{NM[r['ref']]}|{'고가' if r['side'] == 'up' else '저가'}", board=BL[r['time']], inst=NM[r['inst']], ref=NM[r['ref']],
+        if r['time'] not in ET: continue
+        evr.append(dict(key=f"{ET[r['time']]}|{NM[r['inst']]}|{NM[r['ref']]}|{'고가' if r['side'] == 'up' else '저가'}", board=ET[r['time']], inst=NM[r['inst']], ref=NM[r['ref']],
                         side='고가' if r['side'] == 'up' else '저가', passed='통과' if r['passed'] else '통과 못 함', base=r['base_name'], imp_valid=f(g('검증', 'imp')), imp_hold=f(g('보류', 'imp')),
                         p_hold=f(g('보류', 'p'), 3), imp_2026=f(g('2026', 'imp')), imp_krx_night=f(g('KRX 야간 시기', 'imp')), foreign_imp=f((r['foreign_detail'].get('보류') or {}).get('imp')),
-                        foreign='통과(사용)' if r['foreign_pass'] else ('시험 안 함' if r['time'] == 'eve' else '통과 못 함(안 씀)')))
+                        foreign='통과(사용)' if r['foreign_pass'] else ('시험 안 함' if r['time'] in ('eve', 'fo') else '통과 못 함(안 씀)')))
+    EI = rd('eval_intra.json'); evi = []
+    for r in (EI or {}).get('results', []):
+        evi.append(dict(key=r['key'], board=ALL.get(r['board'], r['board']), name=r['name'], n=r.get('n', ''), n_test=r.get('n_test', ''), base=r.get('base', ''), imp='' if r.get('imp') is None else r['imp'],
+                        p='' if r.get('p') is None else r['p'], cover='' if r.get('cover') is None else r['cover'], grade=r.get('grade', '')))
+    if EI:
+        m = EI.get('meta') or {}
+        for item, value in (('계산 시각', m.get('built')), ('자료 기간', ' ~ '.join(m.get('data') or []) or None), ('표본 일수', m.get('n'))):
+            info.append(dict(board='새 판 검증', item=item, value='' if value is None else value, kind='head' if item == '계산 시각' else 'meta', use='y', need='y'))
     H = rd('hits.json'); hr = []
     for r in (H or {}).get('rows', [])[:20]:
         row = dict(date=r['date'], hi=r['hi'], lo=r['lo'])
@@ -88,7 +111,7 @@ def main(out):
     hs = [dict(board=BL[k], n=v['n'], hi_in=v['hi_in'], lo_in=v['lo_in'], brier_up1=v['brier_up1'], brier_dn1=v['brier_dn1'], base_up1=v['brier_up1_base'], base_dn1=v['brier_dn1_base'], live=v['live'], mae_hi=v.get('mae_hi', ''), mae_lo=v.get('mae_lo', ''))
           for k, v in ((H or {}).get('summary') or {}).items()]
     w(os.path.join(out, 'ladder.csv'), lad); w(os.path.join(out, 'quantiles.csv'), qs); w(os.path.join(out, 'eval.csv'), evr); w(os.path.join(out, 'info.csv'), info)
-    w(os.path.join(out, 'hits.csv'), hr); w(os.path.join(out, 'hits_sum.csv'), hs)
+    w(os.path.join(out, 'hits.csv'), hr); w(os.path.join(out, 'hits_sum.csv'), hs); w(os.path.join(out, 'extra.csv'), ext); w(os.path.join(out, 'eval_intra.csv'), evi)
     print('CSV', {n: os.path.getsize(os.path.join(out, n)) for n in sorted(os.listdir(out)) if n.endswith('.csv')})
 
 

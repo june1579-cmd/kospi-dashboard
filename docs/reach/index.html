@@ -46,12 +46,14 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
 <div class="hitbox" id="hitbox"><b>날짜별 적중</b> <span class="mut">(현물·전날 종가 기준, %. 칸마다 예상(중간값) 고가/저가 → 차이 = 실제 − 예상, ○ = 실제가 그 판의 10~90% 예상 범위 안)</span><div class="stin" id="st-hits"></div><div id="hitsum" class="mut">—</div>
 <div class="tw" style="max-height:220px;margin-top:6px"><table><thead><tr><th class="l">날짜</th><th>실제 고가/저가</th><th>16:20판</th><th>06:50판</th><th>09:10판</th></tr></thead><tbody id="hitrows"></tbody></table></div></div>
 <div class="bar">
-  <div class="seg" id="g-time"><button data-v="eve" aria-pressed="false">16:20판(전날 오후)</button><button data-v="pre" aria-pressed="true">06:50판(장 전)</button><button data-v="post" aria-pressed="false">09:10판(시가 뒤)</button></div>
+  <div class="seg" id="g-time" style="flex-wrap:wrap"><button data-v="eve" aria-pressed="false">16:20판(전날 오후)</button><button data-v="b2010" aria-pressed="false">20:10판(전날 저녁)</button><button data-v="pre" aria-pressed="true">06:50판(장 전)</button><button data-v="b0810" aria-pressed="false">08:10판(NXT)</button><button data-v="b0850" aria-pressed="false">08:50판(선물 개장)</button><button data-v="post" aria-pressed="false">09:10판(시가 뒤)</button><button data-v="b1000" aria-pressed="false">10:00판</button><button data-v="b1300" aria-pressed="false">13:00판</button><button data-v="b1450" aria-pressed="false">14:50판</button><button data-v="b1540" aria-pressed="false">15:40판(시간외)</button></div>
   <div class="seg" id="g-inst"><button data-v="S" aria-pressed="true">현물</button><button data-v="F" aria-pressed="false">근월물 선물</button></div>
-  <div class="seg" id="g-ref"><button data-v="c" aria-pressed="true">전날 종가 기준</button><button data-v="o" aria-pressed="false">시가 기준</button></div>
+  <div class="seg" id="g-ref"><button data-v="c" aria-pressed="true">전날 종가 기준</button><button data-v="o" aria-pressed="false">시가 기준</button><button data-v="n" aria-pressed="false">지금 가격 기준</button></div>
   <div class="seg"><button id="btn-reload" aria-pressed="false">갱신</button></div>
 </div>
+<p class="mut" id="bnote"></p>
 <div class="sum" id="sum"></div>
+<div class="sum" id="extra"></div>
 <h2>0.1% 단위 도달 확률</h2>
 <p class="mut">“오를 확률” = 그날 고가가 기준점보다 +x% 이상 올라갈 확률, “내릴 확률” = 저가가 기준점보다 −x% 이하로 내려갈 확률. 둘은 같은 날 함께 일어날 수 있어 합이 100%가 아닙니다. 09:10판에서 이미 닿은 칸은 100%로 표시하고, 그 위 칸은 “지금까지 닿은 곳을 넘을” 조건부 확률입니다.</p>
 <div class="tw"><table id="lad"><thead><tr><th class="l">폭</th><th>오를 확률</th><th>가격</th><th>내릴 확률</th><th>가격</th></tr></thead><tbody></tbody></table></div>
@@ -68,6 +70,9 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
 · 16:20판은 평일 16:20에 그날 장 마감 직후 알 수 있는 값(그날 종가·고가·저가·변동성)만으로 다음 거래일을 계산합니다. 날짜별 적중표의 “기록”은 실제로 낸 값, “재”는 그날 전까지 자료로만 다시 계산한 값입니다(09:10판 재계산은 시가까지만 반영).<br>
 · 06:50판(옛 08:30판)은 평일 06:31에 계산합니다(입력 중 가장 늦은 간밤 S&amp;P500·VIX가 06:30에 확정, 확인·다시 계산 06:45·07:20·08:20). 야간선물은 06:00 마감 직후 KIS에서 직접 받고, 간밤 미국 일봉이 늦으면 직접 받아 씁니다. 그래도 빠진 값이 있으면 위 상태 칸에 적습니다.<br>
 · 09:10판은 실제로는 09:05 무렵 계산합니다(09:10 전에 나오도록, 09:07 KIS 호출 한도 재측정과 겹치지 않게).<br>
+· 새 판(2026-12-01): 08:50판은 06:50판 입력에 선물 시가 갭(08:45 개장)을 더한 판으로 같은 통과 기준으로 검증합니다. 08:10판·10:00판·13:00판·14:50판·15:40판·20:10판과 06:50판의 NXT 예상은 한국투자 1분봉 이력이 약 1년뿐이라 ‘관찰 등급’입니다(걷기 전진 결과를 아래 표에 그대로 적음).<br>
+· 10:00·13:00·14:50판은 그 시각까지의 시가·고가·저가·현재가와 선물 괴리로 ‘남은 장’의 고가·저가·종가를 봅니다. 15:40판은 저녁(시간외·NXT 애프터마켓 20:00) 등락, 20:10판은 다음 날 아침 NXT 프리마켓·시가·고가/저가입니다.<br>
+· 시간외·NXT에는 코스피200 지수가 없어 NXT에서 거래되는 코스피 시가총액 상위 30종목 묶음(시가총액 가중, 2026-11-30 기준 고정)을 지수 대용으로 씁니다. 과거 장중 현물은 KODEX 200 1분봉을 그날 지수 종가에 맞춰 환산했습니다.<br>
 · 투자 권유 아님.</p></details>
 </div>
 <script>
@@ -85,6 +90,8 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
     if (b === '09:10판') { const exp = lastWdAt(6 * 60 + 40); return {exp, due: exp !== n.d || n.m >= 9 * 60 + 12, at: '09:12'}; }
     if (b === '적중표') return {exp: lastWdAt(16 * 60 + 20), due: true, at: '16:20'};
     if (b === '검증') return {exp: shift(n.d, -8), due: true, at: '토 09:17'};
+    const mt = /^(\d\d):(\d\d)판$/.exec(b);
+    if (mt && b !== '16:20판') { const e0 = lastWdAt(+mt[1] * 60 + +mt[2]); return {exp: b === '20:10판' ? nextWd(e0) : e0, due: true, at: b.slice(0, 5)}; }
     return {exp: wd(n.d) && n.m >= 16 * 60 + 20 ? nextWd(n.d) : (wd(n.d) ? n.d : nextWd(n.d)), due: true, at: '16:20'};
   };
   const empty = (v) => v === null || v === undefined || v === '';
@@ -129,7 +136,8 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
   const S={time:'pre',inst:'S',ref:'c'}, D={};
   const get=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
   const f1=v=>v==null?'—':(+v).toFixed(1), f2=v=>v==null?'—':(+v).toFixed(2);
-  const NM={S:'현물',F:'선물',c:'전날 종가 기준',o:'시가 기준',eve:'16:20판',pre:'06:50판',post:'09:10판'};
+  const NM={S:'현물',F:'선물',c:'전날 종가 기준',o:'시가 기준',n:'지금 가격 기준',eve:'16:20판',pre:'06:50판',post:'09:10판',b0810:'08:10판',b0850:'08:50판',b1000:'10:00판',b1300:'13:00판',b1450:'14:50판',b1540:'15:40판',b2010:'20:10판'};
+  const NEWB=[['b0810','08:10판'],['b0850','08:50판'],['b1000','10:00판'],['b1300','13:00판'],['b1450','14:50판'],['b1540','15:40판'],['b2010','20:10판']], ETIME={b0850:'fo'};
   function drawHits(){const H=D.hits,sum=document.getElementById('hitsum'),tb=document.getElementById('hitrows');tb.innerHTML='';
     if(!H){sum.textContent='적중표가 아직 없습니다(평일 16:20 계산 뒤 생김).';return;}
     sum.textContent=`최근 ${H.n_sum}거래일 범위 적중률(정확하면 약 80%) — `+['eve','pre','post'].map(b=>{const v=H.summary[b];return v?`${NM[b]} 고가 ${v.hi_in}%·저가 ${v.lo_in}%, 평균 차이 ${v.mae_hi??'—'}/${v.mae_lo??'—'}%p (±1% 점수 ${v.brier_up1}/${v.brier_dn1}, 빈도로 찍으면 ${v.brier_up1_base}/${v.brier_dn1_base})`:''}).filter(Boolean).join(' · ')+` · 계산 ${H.built}`;
@@ -151,13 +159,17 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
       [['S_c','기준점: 현물 전날 종가'],['F_c','기준점: 선물 전날 종가'],['S_o','기준점: 현물 시가'],['F_o','기준점: 선물 시가']].forEach(([kk,nm])=>add(b,nm,rp[kk],'ref','y',(k==='post'||kk.endsWith('_c'))?'y':'n'));
       Object.entries((k==='post'?B.observed:B.inputs)||{}).forEach(([kk,v])=>add(b,kk,v,'input',kk.startsWith('외국인')?'f':'y'));
       if(k==='pre'){const F=B.features||{};add(b,'외국인 전날 선물 평가손익(%)',F.pnl1,'input','f');add(b,'20일 선물 평균 하루 폭(%)',F.fpark20,'input','n');}});
+    NEWB.forEach(([k,b])=>{const B=D[k];if(!B)return;
+      const miss=Object.entries(B.observed||{}).filter(([kk,v])=>v==null).map(([kk])=>kk);const stl=[...(B.status||[])];if(miss.length&&!stl.some(s=>s.includes('받지 못')))stl.push(`빠진 입력: ${miss.join('·')} (과거 중앙값으로 대신)`);
+      add(b,'대상 날짜',B.for_date,'head');add(b,'계산 시각',B.built,'head');add(b,'상태',stl.join(' / ')||'정상','head');add(b,'값 기준 시각',B.asof);add(b,'모형 학습 시각',B.params_fitted);
+      Object.entries(B.observed||{}).forEach(([kk,v])=>add(b,kk,v,'input'));});
     if(D.eval){const m=D.eval.meta||{};add('검증','계산 시각',m.built,'head');add('검증','자료 기간',(m.data||[]).join(' ~ ')||null);add('검증','표본 일수',m.n);add('검증','야간선물 있는 날',m.night_days);}
     if(D.hits){const rr=D.hits.rows||[];add('적중표','계산 시각',D.hits.built,'head');add('적중표','최근 날짜',rr.length?rr[0].date:null);add('적중표','요약 일수',D.hits.n_sum);add('적중표','표에 있는 날',rr.length);}
     return out;
   }
   function drawStatus(){
     const rows=stRows(),fu=b=>!!(D.eval&&D.eval.results.some(r=>r.time===({'16:20판':'eve','06:50판':'pre','09:10판':'post'})[b]&&r.foreign_pass));
-    const CARDS=[['16:20판','전날 16:20 계산 → 다음 거래일'],['06:50판','06:31 계산(확인 06:45·07:20·08:20) → 오늘'],['09:10판','09:05 계산 → 오늘']];
+    const CARDS=[['16:20판','전날 16:20 계산 → 다음 거래일'],['20:10판','전날 20:07 계산 → 다음 거래일 · 관찰'],['06:50판','06:31 계산(확인 06:45·07:20·08:20) → 오늘'],['08:10판','08:10 계산 → 오늘 · 관찰'],['08:50판','08:50 계산 → 오늘'],['09:10판','09:05 계산 → 오늘'],['10:00판','10:00 계산 → 남은 장 · 관찰'],['13:00판','13:00 계산 → 남은 장 · 관찰'],['14:50판','14:50 계산 → 남은 장 · 관찰'],['15:40판','15:36 계산 → 오늘 저녁 · 관찰']];
     [['검증','st-eval','토 09:17·코드 바뀔 때 다시 계산, 8일 넘으면 빨강'],['적중표','st-hits','평일 16:20 뒤 계산, 마지막 장 마감 결과가 없으면 빨강']].forEach(([b,id,tip])=>{
       const box=document.getElementById(id);box.replaceChildren();const lab=document.createElement('b');lab.textContent='수집 상태';lab.title=tip;box.appendChild(lab);
       const j=window.stCore.judge(b,rows[b],fu),bd=document.createElement('span');if(!j){bd.className='stb r';bd.textContent='● 자료 없음';box.appendChild(bd);return;}
@@ -184,12 +196,15 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
     sub.textContent=`${R.for_date} 장 · ${R.label} · 계산 ${R.built}`+(R.base_date?` · 기준 자료 ${R.base_date}`:'')+(R.for_date!==new Date(Date.now()+9*3600e3).toISOString().slice(0,10)?' (오늘 것 아님)':'');
     const J=D.stj&&D.stj[NM[S.time]];st.replaceChildren();const sd=document.createElement('div');sd.className='st'+(J&&J.k==='ok'?' ok':'');
     const rec=(R.status||[]).join(' / ');sd.textContent=(J?J.label:'상태 확인 불가')+(rec&&J&&!J.label.includes(rec)?' · 계산 기록: '+rec:'');st.appendChild(sd);
-    const ku=`${S.inst}_${S.ref}_up`, kd=`${S.inst}_${S.ref}_dn`, U=R.ladders[ku], Dn=R.ladders[kd];
-    const ref=R.ref_price[`${S.inst}_${S.ref}`];
+    const isA=!!R.ladders['A_c_up'];let ku=`${S.inst}_${S.ref}_up`, kd=`${S.inst}_${S.ref}_dn`;if(isA){ku='A_c_up';kd='A_c_dn';}
+    const U=R.ladders[ku], Dn=R.ladders[kd];
+    const ref=isA?null:R.ref_price[`${S.inst}_${S.ref}`];
+    document.getElementById('bnote').textContent=[R.note,R.grade,(!U&&!isA)?`이 판에는 “${NM[S.inst]} · ${NM[S.ref]}” 칸이 없습니다 — 다른 기준을 골라 주세요.`:''].filter(Boolean).join(' · ');
+    document.getElementById('extra').innerHTML=(R.extra||[]).map(x=>`<div class="card"><div class="mut">${x.name}</div><b>${f2(x.q10)} / ${f2(x.q50)} / ${f2(x.q90)}%</b><div class="mut">10% / 중간 / 90%${x.p!=null?` · ${x.p_label} ${f1(x.p)}%`:''}${x.p2!=null?` · ${x.p2_label} ${f1(x.p2)}%`:''}${x.note?` · ${x.note}`:''}</div></div>`).join('');
     const price=(x,s)=>ref?(ref*(1+s*x/100)).toFixed(2):'—';
     const sm=document.getElementById('sum');
     const q=(L,qq)=>L&&L.q?L.q[qq]:null;
-    sm.innerHTML=`<div class="card"><div class="mut">${NM[S.inst]} · ${NM[S.ref]} 기준점</div><b>${ref?ref.toFixed(2):'시가 전(—)'}</b></div>`+
+    sm.innerHTML=`<div class="card"><div class="mut">${isA?'대형주 30 묶음 · 오늘 종가 기준(20:00 시점)':NM[S.inst]+' · '+NM[S.ref]+' 기준점'}</div><b>${ref?ref.toFixed(2):(isA?'등락률만':'시가 전(—)')}</b></div>`+
       `<div class="card"><div class="mut">고가 예상(10% / 중간 / 90%)</div><b class="up">${f2(q(U,'0.1'))} / ${f2(q(U,'0.5'))} / ${f2(q(U,'0.9'))}%</b>${U&&U.seen!=null?`<div class="mut">지금까지 ${f2(U.seen)}%</div>`:''}</div>`+
       `<div class="card"><div class="mut">저가 예상(10% / 중간 / 90%)</div><b class="dn">${f2(q(Dn,'0.1'))} / ${f2(q(Dn,'0.5'))} / ${f2(q(Dn,'0.9'))}%</b>${Dn&&Dn.seen!=null?`<div class="mut">지금까지 ${f2(Dn.seen)}%</div>`:''}</div>`;
     const all=document.getElementById('all').checked, rows=[];
@@ -202,7 +217,10 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
     document.getElementById('inputs').innerHTML=Object.entries(extra).map(([k,v])=>`<div class="mut">${k}</div><div>${v==null?'확인 불가':(+v).toFixed(2)}</div>`).join('');
     const ev=document.getElementById('eval');
     if(!E){ev.textContent='검증 결과가 아직 없습니다.';return;}
-    const pick=side=>E.results.find(r=>r.time===S.time&&r.inst===S.inst&&r.ref===S.ref&&r.side===side);
+    const EI=D.evalI, isNew=NEWB.some(x=>x[0]===S.time)&&S.time!=='b0850';
+    const itab=rows=>rows.length?`<div class="tw" style="max-height:none"><table><thead><tr><th class="l">목표</th><th>자료(일)</th><th>시험(일)</th><th>비교 대상</th><th>점수 개선</th><th>p</th><th>10~90% 범위 적중</th><th class="l">등급</th></tr></thead><tbody>`+rows.map(r=>`<tr><td class="l">${r.name}</td><td>${r.n??'—'}</td><td>${r.n_test??'—'}</td><td>${r.base||'—'}</td><td>${r.imp==null?'—':r.imp.toFixed(1)+'%'}</td><td>${r.p==null?'—':r.p.toFixed(3)}</td><td>${r.cover==null?'—':r.cover.toFixed(1)+'%'}</td><td class="l ${r.imp>0?'pass':'fail'}">${r.grade}</td></tr>`).join('')+`</tbody></table></div><p class="mut">${EI.meta.grade} · ${EI.meta.rule} · 계산 ${EI.meta.built} · 자료 ${EI.meta.data[0]}~${EI.meta.data[1]}</p>`:'';
+    if(isNew){ev.innerHTML=EI?itab(EI.results.filter(r=>r.board===S.time)):'새 판 검증 결과가 아직 없습니다.';return;}
+    const ET=ETIME[S.time]||S.time, pick=side=>E.results.find(r=>r.time===ET&&r.inst===S.inst&&r.ref===S.ref&&r.side===side);
     ev.innerHTML=['up','dn'].map(side=>{const r=pick(side);if(!r)return'';const h=r.detail['보류']||{},y=r.detail['2026']||{},k=r.detail['KRX 야간 시기']||{},v=r.detail['검증']||{};
       const fd=r.foreign_detail['보류']||{};
       const rel=Object.entries(r.reliability).map(([lv,o])=>`<tr><td class="l">${side==='up'?'+':'−'}${lv}%</td><td>${o.freq}%</td><td class="l">${o.bins.map(b=>`${b[0]}~${b[1]}%: ${b[2]}일 예측 ${b[3]} → 실제 ${b[4]}`).join(' · ')}</td></tr>`).join('');
@@ -210,11 +228,11 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
        · 비교 대상 ${r.base_name} 대비 점수 개선: 검증 ${f1(v.imp)}% · 보류 ${f1(h.imp)}% (p ${h.p==null?'—':h.p.toFixed(3)}, 90% ${f1(h.ci90&&h.ci90[0])}~${f1(h.ci90&&h.ci90[1])}%) · 2026 ${f1(y.imp)}% · KRX 야간 시기 ${f1(k.imp)}%
        · 외국인 지표 더하면 ${f1(fd.imp)}% (${r.foreign_pass?'통과 — 사용 중':'통과 못 함 — 안 씀'})</p>
        <div class="tw" style="max-height:none"><table><thead><tr><th class="l">칸</th><th>실제 빈도</th><th class="l">맞춤표(보류 구간): 모형 확률 구간별 실제 비율</th></tr></thead><tbody>${rel}</tbody></table></div>`;}).join('')+
-      `<p class="mut">검증 계산 ${E.meta.built} · 자료 ${E.meta.data[0]}~${E.meta.data[1]} · 야간선물 있는 날 ${E.meta.night_days}일 · 씨앗값 ${E.meta.seed}</p>`;
+      `<p class="mut">검증 계산 ${E.meta.built} · 자료 ${E.meta.data[0]}~${E.meta.data[1]} · 야간선물 있는 날 ${E.meta.night_days}일 · 씨앗값 ${E.meta.seed}</p>`+(S.time==='pre'&&EI?itab(EI.results.filter(r=>r.board==='pre')):'');
   }
-  async function load(){const [a,b,c,e,h]=await Promise.all([get('data/pre.json'),get('data/post.json'),get('data/eval.json'),get('data/eve.json'),get('data/hits.json')]);D.pre=a;D.post=b;D.eval=c;D.eve=e;D.hits=h;drawHits();drawStatus();
-    const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
-    if(b&&b.for_date===today&&S.time==='pre'&&!load.done){S.time='post';document.querySelectorAll('#g-time button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v==='post'));}
+  async function load(){const [a,b,c,e,h,ei,...nb]=await Promise.all([get('data/pre.json'),get('data/post.json'),get('data/eval.json'),get('data/eve.json'),get('data/hits.json'),get('data/eval_intra.json'),...NEWB.map(x=>get('data/'+x[0]+'.json'))]);D.pre=a;D.post=b;D.eval=c;D.eve=e;D.hits=h;D.evalI=ei;NEWB.forEach((x,i)=>D[x[0]]=nb[i]);drawHits();drawStatus();
+    if(!load.done){let best=null;['eve','pre','post',...NEWB.map(x=>x[0])].forEach(k=>{const B=D[k];if(!B||!B.built||(B.status||[]).some(s=>s.includes('시험')))return;if(!best||B.built>D[best].built)best=k;});   // 가장 최근에 계산된 판을 먼저 보여 준다
+      if(best){S.time=best;document.querySelectorAll('#g-time button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===best));}}
     load.done=true;draw();}
   load();
 })();

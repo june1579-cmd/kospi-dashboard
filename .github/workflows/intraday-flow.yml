@@ -2,11 +2,12 @@
 # 시계: Cloudflare Worker(cfclock/)가 정해진 시각에 이 작업을 실행 요청한다(2026-11-27). 아래 GitHub 예약은 예비.
 # 오전(08:40~12:10)·오후(12:10~15:50) 두 작업. GitHub 예약은 늦거나 빠질 때가 있어 각 작업마다 예약을 두 번 걸고, 같은 작업은 한 줄로 서서 두 번째는 시간이 지나 있으면 바로 끝난다.
 # 오전 작업은 09:12:30 에 '09:10판 장중 도달 확률'(reach/live.py)을 계산해 main 의 docs/reach/data 에 올린다.
+# 2026-12-01: 새 판(08:10·08:50·10:00 오전, 13:00·14:50·15:40 오후)도 이 작업 안에서 정해진 시각에 계산해 main 에 올린다.
 # 저장: intraday-flow 가지. KIS 키는 Secrets 이름으로만 쓴다.
 name: intraday-flow
 on:
   schedule:
-    - cron: '20 23 * * 0-4'   # 08:20 KST 월~금 — 오전
+    - cron: '20 23 * * 0-4'   # 08:20 KST 월~금 — 오전(정시 시계는 08:02 에 부름 — 08:10판 계산 때문)
     - cron: '45 23 * * 0-4'   # 08:45 KST — 오전 예비
     - cron: '35 2 * * 1-5'    # 11:35 KST — 오후
     - cron: '58 2 * * 1-5'    # 11:58 KST — 오후 예비
@@ -15,6 +16,7 @@ on:
       part: {description: 'am / pm / test', default: 'test'}
       test_min: {description: 'test 일 때 몇 분', default: '3'}
       post_now: {description: 'test 때 09:10판 계산도 바로 해 보기(yes/no)', default: 'no'}
+      boards: {description: 'test 때 바로 계산해 볼 새 판(쉼표로: b0810,b0850,b1000,b1300,b1450,b1540)', default: ''}
 permissions:
   contents: write
   actions: write
@@ -47,7 +49,7 @@ jobs:
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           P="${{ (github.event.schedule == '20 23 * * 0-4' || github.event.schedule == '45 23 * * 0-4') && 'am' || ((github.event.schedule == '35 2 * * 1-5' || github.event.schedule == '58 2 * * 1-5') && 'pm' || github.event.inputs.part) }}"
-          python reach/flow.py --part "$P" --out _flow --test-min "${{ github.event.inputs.test_min || '3' }}" $([ "${{ github.event.inputs.post_now }}" = "yes" ] && echo --post-now)
+          python reach/flow.py --part "$P" --out _flow --test-min "${{ github.event.inputs.test_min || '3' }}" --boards "${{ github.event.inputs.boards }}" $([ "${{ github.event.inputs.post_now }}" = "yes" ] && echo --post-now)
       - name: 시험 결과 보기
         if: ${{ github.event.inputs.part == 'test' }}
         run: |

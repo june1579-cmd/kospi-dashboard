@@ -26,14 +26,23 @@ jobs:
       OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
+      - name: 예비 예약이면 오늘 이미 했는지 확인
+        if: ${{ github.event_name == 'schedule' }}
+        run: |
+          T=$(date +%F); if [ -f reach/out/intra_params.json ] && python3 -c "import json,sys;d=json.load(open('reach/out/intra_params.json'));sys.exit(0 if d.get('fitted','')[:10]=='$T' else 1)"; then echo "오늘 이미 함"; echo "skip=1" >> "$GITHUB_ENV"; fi
       - uses: actions/checkout@v4
+        if: ${{ env.skip != '1' }}
         with: {ref: reach-bars, path: _bars}
       - uses: actions/checkout@v4
+        if: ${{ env.skip != '1' }}
         with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
       - uses: actions/setup-python@v5
+        if: ${{ env.skip != '1' }}
         with: {python-version: '3.12', cache: pip}
       - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
+        if: ${{ env.skip != '1' }}
       - name: 1분봉 받기
+        if: ${{ env.skip != '1' }}
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
@@ -41,7 +50,7 @@ jobs:
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           python reach/bars.py --out _bars --limit "${{ github.event.inputs.limit || '0' }}"
       - name: 새 판 모형 학습·검증
-        if: ${{ github.event.inputs.fit != 'no' && hashFiles('reach/intra.py') != '' }}
+        if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' }}
         run: |
           python reach/intra.py --fit --bars _bars/bars --deriv _deriv/deriv/data
           git add -A reach/out docs/reach/data 2>/dev/null || true

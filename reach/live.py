@@ -186,6 +186,10 @@ def run_pre(wait=0, deriv=None):
                inputs={'야간선물(%)': g('night'), '간밤 S&P500(%)': g('us_on'), '간밤 VIX 변화(%)': g('vix_on'), '전날 코스피200(%)': g('own'), '20일 변동성(%)': g('rv20'),
                        '20일 평균 하루 폭(%)': g('park20'), '외국인 전날 순매수(평소 대비)': g('f1'), '외국인 야간 순매수(평소 대비)': g('n1')},
                features={c: g(c) for c in ('night', 'us_on', 'vix_on', 'own', 'rv20', 'park20', 'fpark20', 'f1', 'pnl1', 'n1', 'c', 'fc')}, ladders=lad, params_fitted=P.get('fitted'))
+    try:                                                                # 아침 NXT 프리마켓 예상(관찰 등급, reach/intra.py) — 실패해도 06:50판은 그대로 낸다
+        from reach import intra
+        res['extra'] = intra.pre_extra(res['features'])
+    except Exception as e: print('NXT 덧붙이기 건너뜀:', repr(e)[:100], flush=True)
     os.makedirs(OUT, exist_ok=True); json.dump(res, open(os.path.join(OUT, 'pre.json'), 'w', encoding='utf-8'), ensure_ascii=False); log(res, 'pre')
     print('06:50판 저장', for_date, '· 상태', st or '정상', flush=True)
     for kk in ('S_c_up', 'S_c_dn'):
@@ -219,6 +223,29 @@ def run_post(idx, fut, fut_code=None, asof=None):
     json.dump(res, open(os.path.join(OUT, 'post.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     if not st or all('시험 계산' not in x for x in st): log(res, 'post')
     print('09:10판 저장', today, '· 상태', st or '정상', flush=True)
+    return res
+
+
+def run_fo(fut, fut_code=None, asof=None, late=None):
+    """08:50판(2026-12-01): 06:50판 입력 + 선물 시가 갭(08:45 개장). 선물이 08:45~08:50 에 이미 닿은 칸은 100%"""
+    pre = json.load(open(os.path.join(OUT, 'pre.json'), encoding='utf-8')); P = params()
+    today = (datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)).date().isoformat(); st = [late] if late else []
+    if pre.get('for_date') != today: st.append(f"06:50판이 오늘 것이 아님({pre.get('for_date')}) — 그 입력으로 계산")
+    f = pre['features']; row = pd.DataFrame([f]); row['night'] = f.get('night'); f_prev = (fut or {}).get('prev') or f.get('fc')
+    pct = lambda a, b: 100 * (a / b - 1) if (a is not None and b) else np.nan
+    fo, fh, fl = (fut or {}).get('open'), (fut or {}).get('high'), (fut or {}).get('low'); row['F_gap'] = pct(fo, f_prev)
+    if np.isnan(row['F_gap'].iloc[0]): st.append('선물 시가를 받지 못함')
+    cond = {('F', 'c', 'up'): pct(fh, f_prev), ('F', 'c', 'dn'): pct(fl, f_prev), ('F', 'o', 'up'): pct(fh, fo), ('F', 'o', 'dn'): pct(fl, fo)}
+    lad = ladders(row, P, 'fo', cond)
+    if not lad: st.append('08:50판 모형이 아직 없음(검증 계산 뒤 생김)')
+    res = dict(kind='fo', label='08:50판', built=(datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)).strftime('%Y-%m-%d %H:%M KST'), asof=asof, for_date=today, status=st,
+               levels=[float(x) for x in LEVELS], fut_code=fut_code, ref_price={'S_c': r1(f.get('c')), 'F_c': r1(f_prev), 'S_o': None, 'F_o': r1(fo)},
+               observed={'선물 시가(08:45)': r1(fo), '선물 고가(지금까지)': r1(fh), '선물 저가(지금까지)': r1(fl), '선물 갭(%)': r1(row['F_gap'].iloc[0]), '야간선물(%)': r1(f.get('night')),
+                         '간밤 S&P500(%)': r1(f.get('us_on')), '20일 평균 하루 폭(%)': r1(f.get('park20'))},
+               ladders=lad, extra=[], params_fitted=P.get('fitted'), note='06:50판 입력에 선물 시가 갭(08:45 개장)을 더한 판입니다. 현물 시가 기준 칸은 현물이 열리기 전이라 가격이 비어 있습니다.')
+    json.dump(res, open(os.path.join(OUT, 'b0850.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    if not any('시험' in x for x in st): log(res, 'b0850')
+    print('08:50판 저장', today, '· 상태', st or '정상', flush=True)
     return res
 
 

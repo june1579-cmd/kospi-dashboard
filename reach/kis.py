@@ -98,6 +98,15 @@ def fut_now(k, code):
             "prev": pick(o, "futs_prdy_clpr", "prdy_clpr"), "msg": f"{r.get('rt_cd')} {r.get('msg1', '')}"[:60], "fields": list(o.keys())[:60]}
 
 
+def stock_now(k, code, mkt="J"):
+    """주식 현재가. mkt: J=KRX, NX=넥스트레이드, UN=통합. base = 기준가(전날 KRX 종가)"""
+    r = k.get("/uapi/domestic-stock/v1/quotations/inquire-price", "FHKST01010100", {"FID_COND_MRKT_DIV_CODE": mkt, "FID_INPUT_ISCD": code})
+    o = r.get("output") or {}
+    if isinstance(o, list): o = o[0] if o else {}
+    cur = num(o.get("stck_prpr"))
+    return {"ok": bool(cur), "cur": cur, "base": num(o.get("stck_sdpr")), "vol": num(o.get("acml_vol")), "rate": num(o.get("prdy_ctrt")), "msg": f"{r.get('rt_cd')} {r.get('msg1', '')}"[:60]}
+
+
 def fut_bars_today(k, code, d=None, mkt="F"):
     """선물 1분봉(당일 08:45~): 시가·고가·저가를 분봉에서 직접 계산(예비)"""
     d = d or date.today(); hh = "235959"; seen = {}

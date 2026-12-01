@@ -10,13 +10,17 @@ export const SLOTS = {
   "06:31": ["pre"],            // 06:50판(옛 08:30판) 계산 — 입력이 모두 확정되는 06:30 바로 뒤(2026-12-01 사용자 승인)
   "06:45": ["pre?"],           // 06:50판 확인, 없거나 빠진 값이 있으면 다시(06:50 전에 나오게)
   "07:20": ["pre?"],
-  "08:13": ["am?"],            // 오전 수급 수집 출발(08:40부터 수집, 09:05:20 에 09:10판 계산)
+  "08:02": ["am?"],            // 오전 수급 수집 출발 — 08:10판을 이 작업이 08:10:00 에 계산(2026-12-01), 08:40부터 수집, 08:50판·09:10판·10:00판도 여기서
+  "08:13": ["am?"],            // 확인(없으면 다시)
   "08:20": ["pre?"],
   "08:30": ["am?"],
-  "12:02": ["pm?"],            // 오후 수급 수집 출발
+  "12:02": ["pm?"],            // 오후 수급 수집 출발(13:00판·14:50판·15:40판도 이 작업이 계산)
   "12:15": ["pm?"],
   "16:21": ["eve"],            // 16:20판 계산
+  "16:35": ["bars"],           // 새 판용 1분봉 더하기 + 모형 다시 학습(reach-bars)
   "16:45": ["eve?"],
+  "20:07": ["night"],          // 20:10판 계산(NXT 애프터마켓 20:00 마감 뒤)
+  "20:20": ["night?"],
 };
 
 export function kst(ms) {
@@ -62,6 +66,13 @@ export async function act(env, task, t) {
     const d = await readJson(env, "docs/reach/data/pre.json");
     if (d && d.for_date === t.date && !(d.status || []).length) return `06:50판 있음(${d.built})`;
     return "06:50판 없음·빠진 값 → " + await dispatch(env, "reach.yml", { what: "pre" });
+  }
+  if (task === "bars") return dispatch(env, "reach-bars.yml", { limit: "0", fit: "yes" });
+  if (task === "night") return dispatch(env, "reach-night.yml", { what: "b2010" });
+  if (task === "night?") {
+    const d = await readJson(env, "docs/reach/data/b2010.json");
+    if (d && d.base_date === t.date && !(d.status || []).length) return `20:10판 있음(${d.built})`;
+    return "20:10판 없음·빠진 값 → " + await dispatch(env, "reach-night.yml", { what: "b2010" });
   }
   if (task === "eve?") {
     const d = await readJson(env, "docs/reach/data/eve.json");

@@ -1,6 +1,7 @@
 # 장중 코스피200 선물 투자자별(외국인·개인·기관) 누적 순매수 + 선물·현물 시세를 가능한 짧은 간격(기본 5초)으로 쌓는다(2026-11-26).
 # 하루를 오전(08:40~12:10)·오후(12:10~15:50) 두 작업으로 나눈다(GitHub 작업 한 번 최대 6시간).
 # 09:06~09:12 은 매일 09:07 KIS 호출 한도 재측정과 겹치지 않게 쉰다. 오전 작업은 09:05:20 에(09:10 전, 09:07 한도 재측정 전) '09:10판 장중 도달 확률'을 계산해 main 에 올린다.
+# 2026-12-01: 이 작업 안에서 새 판도 계산한다 — 오전 08:10판·08:50판·10:00판, 오후 13:00판·14:50판·15:40판(reach/intra.py·live.run_fo). 08:10판 때문에 오전 작업은 08:02 에 출발한다.
 # 저장: intraday-flow 가지의 flow/YYYY-MM/YYYY-MM-DD.csv (30분마다·끝날 때 커밋). 키 값은 어디에도 남기지 않는다.
 import argparse, csv, json, os, subprocess, sys, time
 from datetime import datetime, date, timedelta
@@ -37,9 +38,40 @@ def commit(cwd, paths, msg, branch):
     print("커밋 올리기 실패:", msg, flush=True)
 
 
+# 이 작업 안에서 정해진 시각에 계산하는 판(2026-12-01): (판, 시, 분). 15:40판은 선물이 15:35 에 단일가로 들어가므로 15:36 에 계산한다.
+BOARDS = {"am": [("b0810", 8, 10), ("b0850", 8, 50), ("b1000", 10, 0)], "pm": [("b1300", 13, 0), ("b1450", 14, 50), ("b1540", 15, 36)]}
+
+
+def run_board(key, k, code, late=None):
+    """판 하나 계산해 main 의 docs/reach/data 에 올린다. 실패해도 수집은 계속한다"""
+    tn = now()
+    try:
+        git(ROOT, "pull", "-q", "--rebase", "origin", "main")           # 06:50판(pre.json)·학습값을 최신으로
+        from reach import intra, live
+        asof = tn.strftime("%Y-%m-%d %H:%M")
+        if key == "b0810": res = intra.run_0810(KIS(gap=0.08), asof=asof, late=late)
+        elif key == "b0850": res = live.run_fo(fut_now(k, code), fut_code=code, asof=asof, late=late)
+        elif key == "b1540": res = intra.run_1540(index_now(k), fut_now(k, code), fut_code=code, asof=asof, late=late)
+        else: res = intra.run_intra(key[1:], index_now(k), fut_now(k, code), fut_code=code, asof=asof, late=late)
+        commit(ROOT, ["docs/reach/data"], f"장중 도달 확률 {res['label']} {tn:%Y-%m-%d %H:%M}", "main")
+    except Exception as e:
+        print(key, "계산 실패:", repr(e)[:200], flush=True)
+
+
+def boards_due(part, done, k, code):
+    tn = now()
+    for key, h, m in BOARDS.get(part, []):
+        if key in done: continue
+        t = tn.replace(hour=h, minute=m, second=0, microsecond=0)
+        if tn < t: continue
+        done.add(key); late = (tn - t).total_seconds() / 60
+        if late > 12: print(key, f"정해진 시각보다 {late:.0f}분 늦어 건너뜀", flush=True); continue
+        run_board(key, k, code, None if late < 2 else f"정해진 시각보다 {late:.0f}분 늦게 계산")
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--part", default="auto"); ap.add_argument("--out", default="_flow"); ap.add_argument("--interval", type=float, default=5)
-    ap.add_argument("--test-min", type=float, default=3); ap.add_argument("--post-now", action="store_true"); a = ap.parse_args()
+    ap.add_argument("--test-min", type=float, default=3); ap.add_argument("--post-now", action="store_true"); ap.add_argument("--boards", default=""); a = ap.parse_args()
     t = now(); part = a.part
     if part == "auto": part = "am" if t.hour < 11 or (t.hour == 11 and t.minute < 50) else "pm"
     if part != "test" and not trading_day(t.date()):
@@ -52,7 +84,11 @@ def main():
     if part == "test": end = t + timedelta(minutes=a.test_min)
     if now() >= end: print("시간 지남 — 할 일 없음", part); return
     if part != "test" and now() < start - timedelta(minutes=45): print("너무 일찍 옴(늦게 온 예약) — 할 일 없음", part, now().strftime("%H:%M")); return
-    while now() < start - timedelta(seconds=20): time.sleep(5)
+    bdone = set()
+    if part == "test":                                                  # 시험: 고른 판을 지금 값으로 바로 계산(상태에 '시험 계산'이라고 적힘)
+        for key in [x for x in a.boards.split(",") if x.strip()]: run_board(key.strip(), k, code, f"정해진 시각이 아닌 시험 계산({now():%H:%M} 값)")
+    while now() < start - timedelta(seconds=20):
+        boards_due(part, bdone, k, code); time.sleep(5)                   # 08:10판은 수집 시작(08:40) 전에 계산
     # 투자자 동향 코드 고르기: 후보를 모두 불러 보고 기록
     probe = {f"{c1}/{c2}": flow_now(k, c1, c2) for c1, c2 in FLOW_CANDS + [("999", "S001")]}
     for kk, v in probe.items(): print("후보", kk, {x: v.get(x) for x in ("_msg", "_n", "frgn_ntby_qty", "frgn_ntby_tr_pbmn", "prsn_ntby_qty")}, flush=True)
@@ -91,6 +127,7 @@ def main():
             except Exception as e:
                 print("09:10판 계산 실패:", repr(e)[:200], flush=True)
             post_done = True
+        boards_due(part, bdone, k, code)
         if time.time() - last_commit > 1800:
             fh.flush(); json.dump(meta, open(meta_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
             commit(a.out, ["flow"], f"장중 선물 수급 {tn:%Y-%m-%d %H:%M}", "intraday-flow"); last_commit = time.time()
