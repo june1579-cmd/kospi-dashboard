@@ -1,0 +1,29 @@
+# 야간선물 한국투자 API 수집 시험(2026-12-01, 수동 실행만 — 예약 없음).
+# kis/night.py --check: 최근 며칠치 야간장을 한국투자 API 로 받아 out/night_fut.csv(그동안 KRX 화면에서 받은 값)와 대조해 로그에만 적는다. 아무것도 저장하지 않는다.
+name: kis-night-check
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: '며칠치(달력 기준)'
+        default: '15'
+permissions:
+  contents: read
+concurrency:
+  group: kis-api
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests
+      - name: 한국투자 API 야간선물 ↔ 저장소 값 대조
+        env:
+          TZ: Asia/Seoul
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: python kis/night.py --check --days "${{ github.event.inputs.days || '15' }}"
