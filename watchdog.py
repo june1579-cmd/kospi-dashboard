@@ -49,6 +49,9 @@ RUNS = [
     # 2026-11-26: 장중 도달 확률(06:50판 — 옛 08:30판)·장중 선물 수급 수집(09:10판 포함)
     dict(key='run:reach', wf='reach.yml', br='main', label='장중 도달 확률(06:50판·검증)', need=1, grace_h=0, rerun=True, repair=True),
     dict(key='run:flow', wf='intraday-flow.yml', br='main', label='장중 선물 수급 수집·09:10판', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='수집 시간대가 지나면 다시 돌려도 의미 없음'),
+    # 2026-12-01: 장중 도달 확률 새 판 — 1분봉 더하기·다시 학습(평일 16:35), 20:10판(평일 20:07). 08:10·08:50·10:00·13:00·14:50·15:40판은 intraday-flow 작업 안에서 계산
+    dict(key='run:reach-bars', wf='reach-bars.yml', br='main', label='장중 도달 확률 새 판 자료·모형', need=1, grace_h=0, rerun=True, repair=True, why='받은 날은 건너뛰므로 다시 돌려도 안전'),
+    dict(key='run:reach-night', wf='reach-night.yml', br='main', label='장중 도달 확률 20:10판', need=1, grace_h=0, rerun=False, repair=True, why='20시대가 지나면 다시 돌려도 의미 없음'),
     dict(key='run:pubwatch', wf='pub-watch.yml', br='main', label='미국 옵션 공개 시각 측정', need=2, grace_h=0, rerun=False, repair=True, why='한 시간마다 도는 다음 실행이 재시도 역할'),
     # 2026-11-30 업그레이드 요청 U-1129-4: 불릴 때 한 번만 도는 카톡 워크플로 2개 — 실패하면 그 카톡이 사라지므로 알림 + 수리 요청. 다음 실행이 성공하면 스스로 닫힘
     dict(key='run:ops-notify', wf='ops-notify.yml', br='main', label='운영 점검 카톡 보내기', need=1, grace_h=0, rerun=False, repair=True, why='이미 나간 글이 한 번 더 갈 수 있음 — 실패 로그에 발송 200 이 없을 때만 손으로 한 번 다시 실행'),
