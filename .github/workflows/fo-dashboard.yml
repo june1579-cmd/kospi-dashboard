@@ -63,7 +63,7 @@ jobs:
           KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
           KRX_ID: ${{ secrets.KRX_ID }}
           KRX_PW: ${{ secrets.KRX_PW }}
-        run: python deriv/collect.py full index inv front basis iv pcr chainx chainwt chainwm
+        run: python deriv/collect.py full index inv front basis iv pcr program chainx chainwt chainwm   # program(프로그램 매매 일별)은 2026-12-02 추가 — 그 전엔 연구용으로 11/17까지만 받아 끊겨 있었음
       - name: KRX 줄 비우기
         if: always()
         run: if [ -f "$RUNNER_TEMP/krxlock/krx_lock.py" ]; then python3 "$RUNNER_TEMP/krxlock/krx_lock.py" release || true; fi
