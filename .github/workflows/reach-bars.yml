@@ -50,6 +50,18 @@ jobs:
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           python reach/bars.py --out _bars --deriv _deriv/deriv/data --limit "${{ github.event.inputs.limit || '0' }}" --kinds "${{ github.event.inputs.kinds || 'fut,etf,n20,nxp,owt,owm,om,owtx,owmx,omx' }}"
+      - name: 지수 일별 고가·저가 받기(코스피·코스피200·코스닥 — 통합 결론의 코스피 고점·저점 환산 검증용, 2026-12-03)
+        if: ${{ env.skip != '1' }}
+        continue-on-error: true
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          python reach/idx_ohlc.py --out data/idx_ohlc.csv
+          git add data/idx_ohlc.csv 2>/dev/null || true
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -q -m "지수 일별 고가·저가 $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
       - name: 새 판 모형 학습·검증
         if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' }}
         run: |
