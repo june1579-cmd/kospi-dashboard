@@ -2,7 +2,7 @@
 
 평일 **아침 확정(08:23)·잠정(15:43)·확정(20:23)** 세 구분으로, GitHub Actions 가 자료를 모아 통합 원자료 엑셀을 갱신하고 대시보드 자료·웹판(`docs/`)을 다시 계산한 뒤 **카카오톡(나에게 보내기)** 으로 상황·매매 신호를 보고한다.
 그 뒤 Claude 예약 작업(08:55·15:55·20:55)이 이 저장소를 읽어 대시보드(claude.ai 아티팩트)에 자료를 올린다.
-이 저장소에는 코스피 대시보드 말고도 시스템이 아홉 개 더 돈다 — 아래 「시스템 한눈에」(2026-11-30 고쳐 씀, 그 전 판은 11/15).
+이 저장소에는 코스피 대시보드 말고도 시스템이 열 개 더 돈다 — 아래 「시스템 한눈에」(2026-11-30 고쳐 씀, 그 전 판은 11/15).
 
 ```
 수집(dashboard_collect.py) → 공개 저장소(kr-flow-dashboard) → 엑셀 갱신(daily_update.py)
@@ -19,6 +19,7 @@
 | 코스피 대시보드 | 평일 세 구분(아침 확정·잠정·확정)으로 자료 수집 → 엑셀 갱신 → 재계산 → 웹판·카카오톡. 장중 도달 확률과 그 정시 시계 배포도 이 묶음. 장중 도달 확률 새 판(08:10~20:10판)용 1분봉·모형과 20:10판 | `dashboard-update` · `market-extra` · `reach` · `cfclock-deploy` · `reach-bars` · `reach-night` | `docs/meta.json`(웹판 자료) · `state/kakao_sent.json`(카톡 발송 기록) | 이 문서 |
 | AI 경고판 | AI 선행지표 경고판 — 숫자 수집·기준일 점검·단계 계산·웹판, 변화가 생기면 카카오톡 | `ai-board` · `ai-board-alert` (다른 가지) ai-feed | `ai_board/status.json`(계산 결과) · `docs/ai/data`(웹판 자료) | `ai_board/CLAUDE_RUN.md` |
 | 선물옵션·미국 옵션 | 미국·한국 선물옵션 대시보드(웹판 `docs/fo/`), 미국·한국 연동 계산(웹판 10절), 미국 옵션 아침 추정(07:40 카카오톡)·OCC 공식 확정(낮 카카오톡)·공개 시각 측정 | `fo-dashboard` · `usk` · `us-walls` · `occ-walls` · `pub-watch` | `docs/fo/data` · `uswalls/latest.json` · `uswalls/occ_latest.json` · `deriv-research` 가지 `deriv/us/out/dash.json` | `fo/README.md` · `uswalls/README.md` |
+| 통합 결론 | 지수 방향을 다루는 모든 판(정밀 검증 확률·국면·큰 흐름·매매 신호·외국인 투매·VIX 신호·애프터마켓·야간선물·간밤 미국)을 같은 잣대(걷기 전진, 기준선 대비 Brier)로 채점해 실력이 확인된 판만 하나의 확률로 합치고, 1~10거래일 뒤 방향·범위를 기록·채점. 초·분 단위(1초·10초·1분·10분 뒤) 식도 여기서 맞추고 웹판이 실시간 시세로 매초 다시 계산. 장중 도달 확률·연구소 조합은 뺌(2026-12-02 사용자 지정) | `verdict` | `docs/verdict/data/verdict.json`(웹판 자료) · `verdict/data/pred_log.csv`(예측 기록) · `verdict/data/micro_log.csv`(초·분 판 날짜별 성적) | 아래 「통합 결론」 |
 | 연구소·Signal A | 선물·옵션·미국 자료로 코스피 매수·매도 신호를 찾고 검증하는 연구(갈래 A·B·D 라운드, 통과 기준 검증, 통합 예측 연구소 갈래 U). `main` 에 파일이 있는 것은 통합 예측 연구소(`uni-lab`)뿐 | `uni-lab` (다른 가지) deriv-lab · deriv-lab-b · deriv-lab-d · deriv-notify · deriv-scan · criteria-study · evolve-gate · signal-a-freeze · signal-a-pipeline · signal-a-stage2 · signal-a-x1 · signal-a-x2 · signal-a-x3 · labweb-data · labweb-notify | `docs/lab/data`(연구소 웹판 자료) | 없음 |
 | 원자료 수집(KRX·금투협·공매도) | 공매도 과거 자료 받기, 금투협 자료 PC 사본 받기, 선물·옵션 원자료 수집(KRX 로그인 — `deriv-research` 가지) | `short-backfill` · `kofia-watch`(12/01 예약 내림) · `kofia-pc`(PC 수집기가 보낸 금투협 자료 받기) · `krx-pub-watch`(KRX 옵션 당일분 공개 시각 재기, 12/01~12/04 — 끝나면 빼도 됨) (다른 가지) deriv-research · validation-collect · screen-collect | `deriv-research` 가지 `deriv/data`(선물·옵션 원자료) · `data/kofia_pc`(금투협 PC 사본) · `kofia-watch` 가지(금투협 공개 시각 기록) | 없음(수집 관리 인계 자료는 `handover/deriv_collect.md`) |
 | 방어종목 명단 | 방어종목 통합 명단 웹판. `main` 에서는 주 1회 매매 신호·종목 명단 검증(`audit`)이 돈다 | `audit` (다른 가지) stocks-daily · quality-validation · quality-validation-dart | `docs/stocks/stocks.json`(명단 웹판 자료) | 없음 |
@@ -46,6 +47,17 @@ GitHub 자체 예약(cron)이 이 저장소에서 몇 시간씩 늦거나 빠져
 - **`cfclock/` — 장중 도달 확률 정시 시계**(Cloudflare Worker `kospi-reach-clock`): 위 「정해진 시각 장치 두 개」의 둘째. `worker.js`(시각 확인 → 결과·실행 상태 확인 → 필요하면 실행 요청) · `wrangler.toml`(Cloudflare 예약) · `test.mjs`(가짜 GitHub 로 하는 로컬 점검). `cfclock/` 이 바뀌어 `main` 에 올라오면 `cfclock-deploy` 가 배포한다.
 - **`nowcast/` — 반대매매 당일 예정치**: `liq_features.py` 가 입력값을 만든다(행 T = T일 저녁 20시에 알 수 있는 값만 — 금투협은 T-1 기준일까지, 목표인 T일 반대매매는 입력에 쓰지 않음). `liq_nowcast.py` 가 점 예측(선형 10개 설정 평균)과 범위(80%·90%)를 낸다.
   결과는 `out/liq_nowcast.csv`(날짜별 예정치·범위·확정치)와 `state/liq_nowcast_live.csv`(확정치가 없을 때 낸 예정치의 기록 + 나중에 들어온 확정치). 확정치 칸은 금투협 원자료 그대로 두고 예정치는 따로 적는다(추정으로 채우지 않음).
+
+## 통합 결론(2026-12-02 추가)
+
+- **웹판**: https://june1579-cmd.github.io/kospi-dashboard/verdict/ (`docs/verdict/index.html` 한 파일 — 자료 `docs/verdict/data/verdict.json` 을 읽고, 실시간 시세 중계(`rtrelay/`)로 받은 코스피200 현물·선물 값으로 매초 다시 계산한다)
+- **계산**: 워크플로 `verdict`(선물옵션 계산·1분봉 더하기가 끝날 때마다 + 예비 예약 네 번). `verdict/build.py`(일 단위 채점·합치기·기록) · `verdict/micro.py`(초·분 단위 식, '오늘 종가 방향' 식 검증). 저장소 파일만 읽는다(로그인·비밀값 없음).
+- **채점 방법**: 판마다 그날 값이 놓인 칸(과거 대비 자리 5칸·상태)의 과거 상승 비율을 걷기 전진으로 내고(그날까지 결과가 나온 사례만), 기준선(그때까지의 상승 비율)보다 Brier 점수가 나은지 묶음 부트스트랩으로 본다. `t = 개선 ÷ (1.645 × 표준오차)`, 비중 `s = t − 1` 을 0~1 로 자름 — 5% 유의 전에는 0.
+- **미리 보기 막기**: 금투협 자료가 다음 영업일에 들어와 그날 값이 나중에 바뀌는 판(정밀 검증 확률·국면·매매 신호·지표 점수)은 확정된 전 거래일 값으로 채점·반영한다(하루 늦춤). 규칙을 과거 전체를 보고 고른 판(재진입 조합)은 채점만 하고 합치지 않는다. 밤사이 판(애프터마켓·야간선물 20시·간밤 미국·야간선물 마감)은 값이 들어온 뒤에만 반영하고, 장이 열린 뒤의 '남은 구간 기울기'에서는 뺀다(시가에 이미 반영).
+- **합치기**: 로그 오즈 = 기준선 + Σ s×(판 − 기준선) ÷ (1 + ρ(K−1)). 실력이 확인된 판이 없으면 합친 값이 곧 기준선이다(근거 없이 한쪽으로 기울이지 않는다). 가중치를 2023년 전 자료로만 정하고 그 뒤에 채점한 「정직한 시험」 결과를 함께 적는다.
+- **초·분 단위**: 1초·10초·1분 뒤는 코스피200 현물 지수 방향(선물이 현물보다 먼저 움직이는 것을 씀), 10분 뒤는 선물 방향. 보류 구간에서 기준선을 이긴 판만 모형 값을 쓰고 나머지는 기준선을 적는다(선물옵션 웹판과 같은 규칙). 1초 기록(`flow/…_tick.csv`)이 4일 쌓이면 1초·10초 판이 그 자료로 바뀐다.
+- **기록**: 같은 기준일·지수·지평에서 확률이나 반영된 판 수가 바뀔 때만 `pred_log.csv` 에 한 줄 적고, 목표일 종가가 나오면 채점한다. 값이 앞 계산과 같으면 `verdict.json` 도 다시 쓰지 않는다(커밋 없음).
+- **시험용**: `python verdict/build.py --asof 2026-12-01 --out /tmp/x.json` — 그날까지의 자료만 쓴 것처럼 계산(기록하지 않음).
 
 ## 한 번만 할 일
 

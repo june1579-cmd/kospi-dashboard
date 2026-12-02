@@ -103,6 +103,22 @@
    ]
   },
   {
+   "id": "verdict",
+   "label": "통합 결론",
+   "workflows": [
+    "verdict"
+   ],
+   "fresh": [
+    {
+     "br": "main",
+     "path": "verdict/data/pred_log.csv",
+     "label": "통합 결론 예측 기록",
+     "max_h": 40,
+     "trading_only": true
+    }
+   ]
+  },
+  {
    "id": "lab",
    "label": "연구소·Signal A",
    "workflows": [

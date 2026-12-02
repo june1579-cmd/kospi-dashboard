@@ -56,6 +56,8 @@ RUNS = [
     # 2026-11-30 업그레이드 요청 U-1129-4: 불릴 때 한 번만 도는 카톡 워크플로 2개 — 실패하면 그 카톡이 사라지므로 알림 + 수리 요청. 다음 실행이 성공하면 스스로 닫힘
     dict(key='run:ops-notify', wf='ops-notify.yml', br='main', label='운영 점검 카톡 보내기', need=1, grace_h=0, rerun=False, repair=True, why='이미 나간 글이 한 번 더 갈 수 있음 — 실패 로그에 발송 200 이 없을 때만 손으로 한 번 다시 실행'),
     dict(key='run:ai-alert', wf='ai-board-alert.yml', br='main', label='AI 경고판 변동 카톡 보내기', need=1, grace_h=0, rerun=False, repair=True, why='이미 나간 글이 한 번 더 갈 수 있음 — 실패 로그에 발송 200 이 없을 때만 손으로 한 번 다시 실행'),    # 2026-12-01 업그레이드 요청 U-1201-2
+    # 2026-12-02: 통합 결론(verdict/) — 저장소 파일만 읽는 계산(로그인·카톡 없음)이라 다시 돌려도 안전
+    dict(key='run:verdict', wf='verdict.yml', br='main', label='통합 결론 계산', need=1, grace_h=0, rerun=True, repair=True, why='저장소 파일만 읽어 다시 돌려도 안전 — 값이 같으면 아무것도 바꾸지 않음'),
     dict(key='run:kofia-pc', wf='kofia-pc.yml', br='main', label='금투협 PC 사본 받기', need=1, grace_h=0, rerun=True, repair=True, why='같은 자료를 다시 합치는 것이라 다시 돌려도 안전 — KRX·카톡 없음'),
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)

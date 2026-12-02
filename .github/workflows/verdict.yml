@@ -1,0 +1,65 @@
+name: verdict
+# 통합 결론 — 지수 방향을 다루는 모든 판의 분석을 같은 잣대로 채점해 하나의 확률로 합치고 기록·채점한다(2026-12-02 사용자 요청).
+#   · 저장소 파일만 읽는다(KRX·금투협·한국투자에 로그인하지 않음, 비밀값 없음). 다시 돌려도 안전하다.
+#   · 값이 앞 계산과 같으면 파일을 다시 쓰지 않아 커밋이 생기지 않는다(다른 예약의 push 와 부딪히지 않게).
+#   · 웹판: https://june1579-cmd.github.io/kospi-dashboard/verdict/ — 매초 다시 보는 계산은 웹판 화면이 한다(실시간 시세는 rtrelay 중계).
+# 손으로 돌리기: Actions 탭 → verdict → Run workflow
+on:
+  workflow_run:               # 선물옵션 계산은 코스피 대시보드 갱신(아침 확정·잠정·확정)이 끝날 때마다 돌므로 그 뒤에 한 번, 1분봉이 더해진 뒤(16:35)에 한 번
+    workflows: [fo-dashboard, reach-bars]
+    types: [completed]
+  schedule:                   # 예비(위 연결이 빠진 날). 값이 같으면 아무것도 바꾸지 않는다
+    - cron: '55 21 * * 0-4'   # 06:55 KST 월~금 — 간밤 미국 장 반영(선물옵션 06:37) 뒤
+    - cron: '45 23 * * 0-4'   # 08:45 KST 월~금 — 야간선물 반영(아침 확정 08:23) 뒤
+    - cron: '55 7 * * 1-5'    # 16:55 KST 월~금 — 종가 반영(잠정 15:43) 뒤
+    - cron: '50 11 * * 1-5'   # 20:50 KST 월~금 — 애프터마켓 반영(확정 20:23) 뒤
+  workflow_dispatch:
+    inputs:
+      force: {description: '값이 같아도 파일을 다시 쓰기(true / false)', default: 'false'}
+permissions:
+  contents: write
+concurrency:
+  group: verdict
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONHASHSEED: '0'
+      TZ: Asia/Seoul
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: 1분봉(reach-bars 가지의 bars 만)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: reach-bars
+          path: _bars
+          sparse-checkout: bars
+      - name: 5초·1초 기록(intraday-flow 가지의 flow 만)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: intraday-flow
+          path: _flow
+          sparse-checkout: flow
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 scipy==1.18.1 scikit-learn==1.9.1
+      - name: 채점·합치기·기록 → 웹판 자료(docs/verdict/data)
+        run: |
+          B=""; [ -d _bars/bars ] && B="--bars _bars"; F=""; [ -d _flow/flow ] && F="--flow _flow"
+          X=""; [ "${{ github.event.inputs.force }}" = "true" ] && X="--force"
+          python verdict/build.py $B $F $X
+      - name: 결과 저장(main) — 바뀐 것이 있을 때만
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A docs/verdict/data verdict/data
+          git commit -q -m "통합 결론 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break || sleep 10; done

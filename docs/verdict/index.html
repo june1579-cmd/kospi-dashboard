@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>통합 결론 대시보드</title>
+<meta name="description" content="지수 방향을 다루는 모든 판의 분석을 같은 잣대로 채점해 하나의 확률로 합치고, 1초 뒤부터 10거래일 뒤까지의 예측을 매초 다시 계산한다">
+<meta name="robots" content="noindex">
+<script src="../webnav.js" defer></script>
+<style>
+/* 통합 결론 웹판 — 상승 = 빨강, 하락 = 파랑(한국 관례). 노랑은 쓰지 않는다. 모든 선택자는 .vd 안쪽. */
+:root{--font-sans:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;--font-serif:"Noto Serif KR","Apple SD Gothic Neo",Georgia,serif;
+--bg:#f6f7f9;--panel:#fff;--fg:#1b1f24;--mut:#6b7280;--line:#e5e7eb;--up:#d93a40;--dn:#2f6fdd;--ok:#1f9d55;--flat:#b6bcc6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1216;--panel:#171b21;--fg:#e6e8eb;--mut:#9aa3ad;--line:#2a3038;--up:#f0626a;--dn:#6b9cf0;--ok:#4cc38a;--flat:#4a525d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1216;--panel:#171b21;--fg:#e6e8eb;--mut:#9aa3ad;--line:#2a3038;--up:#f0626a;--dn:#6b9cf0;--ok:#4cc38a;--flat:#4a525d;color-scheme:dark}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-sans);font-size:15px;line-height:1.55;overflow-x:hidden}
+[hidden]{display:none!important}
+.vd{max-width:980px;margin:0 auto;padding:10px 14px 48px}
+.vd h1{font-family:var(--font-serif);font-weight:400;font-size:22px;margin:6px 0 2px;line-height:1.25;text-wrap:balance}
+.vd h2{font-size:17px;font-weight:600;margin:30px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+.vd p{margin:0 0 10px}
+.vd .mut{color:var(--mut)}.vd .sm{font-size:12.5px}.vd .up{color:var(--up)}.vd .dn{color:var(--dn)}.vd .okc{color:var(--ok)}
+.vd .num{font-variant-numeric:tabular-nums}
+.vd .bar{font-size:12.5px;color:var(--mut);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 6px}
+.vd .bar a{color:inherit}
+.vd button,.vd select{font:inherit;font-size:13px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
+.vd button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.vd button:focus-visible,.vd select:focus-visible,.vd summary:focus-visible{outline:2px solid var(--dn);outline-offset:2px}
+.vd .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.vd .err{background:rgba(217,58,64,.12);color:var(--up);padding:10px;border-radius:8px;margin:0 0 12px}
+.vd .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#999;margin-right:6px;vertical-align:1px}
+.vd .hero{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:8px 0 12px}
+.vd .hero .k{color:var(--mut);font-size:12.5px}
+.vd .hero .big{font-family:var(--font-serif);font-size:34px;line-height:1.15;display:flex;justify-content:space-between;gap:10px;margin:4px 0 8px}
+.vd .pbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line)}
+.vd .pbar i{display:block;height:100%}.vd .pbar .u{background:var(--up)}.vd .pbar .f{background:var(--flat)}.vd .pbar .d{background:var(--dn)}
+.vd .hero .why{margin:10px 0 0;font-size:13.5px}
+.vd .live{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 12px}
+.vd .live div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.vd .live b{display:block;font-size:17px;font-variant-numeric:tabular-nums;font-weight:600}
+.vd .live span{font-size:12px;color:var(--mut)}
+.vd .tw{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel);margin:6px 0 10px}
+.vd table{border-collapse:collapse;width:100%;font-size:13px;table-layout:fixed}
+.vd th,.vd td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.vd tr:last-child td{border-bottom:0}
+.vd th{color:var(--mut);font-weight:600;font-size:12px;background:var(--panel)}
+.vd td.r,.vd th.r{text-align:right}
+.vd th.w-a{width:17%}.vd th.w-b{width:38%}.vd th.s-a{width:38%}.vd th.s-b{width:16%}.vd th.s-c{width:10%}
+.vd tr.sep td{background:var(--bg);color:var(--mut);font-size:12px;font-weight:600;padding:5px 8px}
+.vd .hz{font-weight:600;white-space:nowrap}
+.vd .pp{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;font-weight:600;margin-bottom:3px}
+.vd .tag{display:inline-block;font-size:11.5px;border:1px solid var(--line);border-radius:10px;padding:0 7px;color:var(--mut);line-height:1.5}
+.vd .fl{font-size:11.5px;color:var(--mut);margin-top:2px}
+.vd .tag.ok{color:var(--ok);border-color:var(--ok)}
+.vd .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.vd .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.vd .card h3{margin:0 0 4px;font-size:15px}
+.vd .card .v{font-family:var(--font-serif);font-size:26px;line-height:1.2}
+.vd details{margin:6px 0}.vd summary{cursor:pointer;color:var(--mut);font-size:13px}
+.vd ul{margin:0 0 10px;padding-left:18px}.vd li{margin:0 0 4px}
+@media (max-width:560px){.vd .hero .big{font-size:28px}.vd th,.vd td{padding:6px 6px;font-size:12.5px}.vd th.w-a{width:22%}.vd th.w-b{width:41%}.vd th.s-a{width:39%}.vd th.s-b{width:19%}.vd th.s-c{width:12%}}
+</style>
+</head>
+<body>
+<div class="vd" lang="ko">
+<div class="bar"><span id="b-built">자료 읽는 중…</span>
+  <button type="button" id="btn-reload">갱신</button>
+  <a href="https://github.com/june1579-cmd/kospi-dashboard/actions/workflows/verdict.yml" target="_blank" rel="noopener">지금 다시 계산(GitHub Actions)</a>
+  <a href="https://github.com/june1579-cmd/kospi-dashboard/tree/main/verdict" target="_blank" rel="noopener">코드</a>
+  <a href="data/verdict.json" target="_blank" rel="noopener">자료 파일</a></div>
+<p class="err" id="err" hidden></p>
+<p class="err" id="warn" hidden></p>
+<h1>통합 결론 <span class="mut sm">지수 예측 통합판</span></h1>
+<p class="mut sm" id="sub">—</p>
+<div class="tabs" id="tabs" role="group" aria-label="대상 지수"></div>
+
+<section class="hero" aria-live="off">
+  <div class="k" id="h-k">—</div>
+  <div class="big num"><span class="up" id="h-up">—</span><span class="dn" id="h-dn">—</span></div>
+  <div class="pbar" id="h-bar"><i class="u" style="width:50%"></i><i class="d" style="width:50%"></i></div>
+  <p class="why" id="h-why">—</p>
+</section>
+<div class="live" id="live"></div>
+<p class="mut sm"><span class="dot" id="rt-dot"></span><span id="rt-txt">실시간 연결 준비 중</span></p>
+
+<h2>1초 뒤부터 10거래일 뒤까지</h2>
+<p class="mut sm" id="hz-note">화면이 매초 다시 계산합니다 — 마지막 계산 <span class="num" id="clk">—</span></p>
+<div class="tw"><table aria-label="지평별 예측">
+  <thead><tr><th class="w-a">언제</th><th class="w-b">상승 · 하락 <span class="mut">· 예상 범위(80%)</span></th><th>등급 · 근거</th></tr></thead>
+  <tbody id="hz"></tbody></table></div>
+<p class="mut sm" id="hz-foot"></p>
+
+<h2>밤사이 값에 따라 달라지는 다음 거래일 확률</h2>
+<p class="mut sm" id="wi-note">—</p>
+<div class="cards" id="wi"></div>
+
+<h2>갭 · 급락 위험 · 장중 식</h2>
+<div class="cards">
+  <div class="card"><h3>다음 거래일 시가 갭 <span class="mut sm">코스피200 기준</span></h3><div class="v num" id="g-v">—</div><p class="mut sm" id="g-t">—</p></div>
+  <div class="card"><h3>5일 내 급락·청산 위험 <span class="mut sm">코스피 대시보드 정밀 검증</span></h3><div class="v num" id="r-v">—</div><p class="mut sm" id="r-t">—</p></div>
+  <div class="card"><h3>오늘 종가 방향 식의 과거 적중 <span class="mut sm">장중 시각별</span></h3><div class="sm" id="cf">—</div></div>
+</div>
+
+<h2>판별 평가표 <span class="mut sm">같은 잣대로 채점한 결과와 지금 반영 비중</span></h2>
+<p class="sm"><label for="sel-h" class="mut">지평 </label><select id="sel-h"></select></p>
+<div class="tw"><table aria-label="판별 평가">
+  <thead><tr><th class="s-a">판 · 값</th><th class="r s-b">지금 상승</th><th>실력</th><th class="r s-c">비중</th></tr></thead>
+  <tbody id="src"></tbody></table></div>
+<p class="mut sm" id="src-note"></p>
+<details><summary>채점하지 못해 상태만 보는 판 · 뺀 판</summary><div class="tw"><table><colgroup><col style="width:30%"><col style="width:32%"><col></colgroup><tbody id="info"></tbody></table></div></details>
+
+<h2>예측 기록과 채점</h2>
+<p class="mut sm" id="log-note">—</p>
+<div class="tw"><table aria-label="지평별 실제 성적"><colgroup><col style="width:22%"><col style="width:18%"><col style="width:22%"><col></colgroup>
+  <thead><tr><th>지평</th><th class="r">기록 수</th><th class="r">방향 적중</th><th>범위 안 · 비고</th></tr></thead><tbody id="sc"></tbody></table></div>
+<details><summary>최근 기록 보기</summary><div class="tw"><table><colgroup><col style="width:24%"><col style="width:15%"><col style="width:17%"><col style="width:16%"><col></colgroup>
+  <thead><tr><th>낸 때</th><th>지평</th><th class="r">상승 확률</th><th class="r">실제</th><th>판정</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+<h3 style="font-size:15px;margin:18px 0 6px">과거 검증 — 같은 식을 지난 날에 적용(다음 거래일, 아침 단계)</h3>
+<p class="mut sm" id="bk-note">—</p>
+<details><summary>지난 30거래일 보기</summary><div class="tw"><table><thead><tr><th>기준일 → 목표일</th><th class="r">상승 확률</th><th class="r">실제 등락</th><th>판정</th></tr></thead><tbody id="bk"></tbody></table></div></details>
+<h3 style="font-size:15px;margin:18px 0 6px">초·분 단위 판 — 이 화면이 켜진 뒤의 실제 성적</h3>
+<div class="tw"><table aria-label="초·분 판 실시간 성적"><colgroup><col style="width:22%"><col style="width:18%"><col style="width:22%"><col></colgroup>
+  <thead><tr><th>지평</th><th class="r">채점 수</th><th class="r">방향 적중</th><th>과거 검증(저장소 기록)</th></tr></thead><tbody id="ms"></tbody></table></div>
+<p class="mut sm">위 숫자는 이 기기에만 저장됩니다(오늘 날짜분). 저장소 쪽 기록은 장이 끝난 뒤 그날 1초·5초 자료로 하루에 한 번 채점해 쌓습니다.</p>
+
+<h2>계산 방법과 한계</h2>
+<ul class="sm" id="method"></ul>
+<p class="mut sm">투자 권유 아님.</p>
+</div>
+<script>
+(function(){
+'use strict';
+const RT='kospi-rt-relay.june1579.workers.dev';
+const $=id=>document.getElementById(id), esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f1=x=>x==null||!isFinite(x)?'—':x.toFixed(1), f2=x=>x==null||!isFinite(x)?'—':x.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const md=d=>d?(+d.slice(5,7))+'/'+(+d.slice(8,10)):'—', dow=d=>'일월화수목금토'[new Date(d+'T00:00:00Z').getUTCDay()];
+const ncdf=x=>{const t=1/(1+0.2316419*Math.abs(x)),d=0.3989422804014327*Math.exp(-x*x/2);const p=d*t*(0.319381530+t*(-0.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));return x>0?1-p:p;};
+const ninv=p=>{let lo=-8,hi=8;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(ncdf(m)<p)lo=m;else hi=m;}return (lo+hi)/2;};
+const sig=x=>1/(1+Math.exp(-x)), clip=(x,a,b)=>Math.max(a,Math.min(b,x));
+const kst=()=>{const k=new Date(Date.now()+9*3600e3);return {d:k.toISOString().slice(0,10),s:k.getUTCHours()*3600+k.getUTCMinutes()*60+k.getUTCSeconds(),hms:k.toISOString().slice(11,19)};};
+const OPEN=9*3600, CLOSE=15*3600+30*60, MEND=15*3600+20*60;
+let V=null, T='kospi', selH=1, px={S:null,F:null,ts:0,age:{}}, rtMsg=0, ws=null, retry=1000, wsEver=false;
+const WEB='https://june1579-cmd.github.io/kospi-dashboard/verdict/', onWeb=/github\.io$|^localhost$|^127\./.test(location.hostname);
+const buf=[];          // 1초마다 {t,S,F} — 최근 30분
+const pend={m1:[],m10:[],m60:[],m600:[]}; let score={};
+const SK=()=>'vd-micro-'+kst().d;
+try{score=JSON.parse(localStorage.getItem(SK())||'{}')||{};}catch(e){score={};}
+const saveScore=()=>{try{localStorage.setItem(SK(),JSON.stringify(score));}catch(e){}};
+
+// ---------- 자료
+async function load(){
+  let j=null,why='';
+  try{const r=await fetch('data/verdict.json'+(onWeb?'?ts='+Date.now():''),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);j=await r.json();}
+  catch(e){why=e.message;const el=document.getElementById('snap');if(el){try{j=JSON.parse(el.textContent);}catch(_){}}}
+  if(j&&j.targets){if(!V||j.built_ts!==V.built_ts||j.digest!==V.digest){V=j;staticDraw();}$('err').hidden=true;}
+  else if(!V){$('err').hidden=false;$('err').textContent='자료를 읽지 못했습니다 — '+why+' (잠시 뒤 [갱신])';}
+}
+$('btn-reload').onclick=load; setInterval(load,60000);
+
+// ---------- 실시간 시세(중계) — 시세 통로로만 쓴다
+let rtTries=0;
+function rtOpen(){ if(ws&&ws.readyState<2)return; if(!onWeb&&!wsEver&&rtTries>=1)return;   // 바깥 연결이 막힌 곳(claude.ai 안)에서는 한 번만 해 보고 그만둔다
+  rtTries++; try{ws=new WebSocket('wss://'+RT+'/sub');}catch(e){return;}
+  ws.onopen=()=>{retry=1000;wsEver=true;};
+  ws.onmessage=e=>{if(e.data==='pong')return;try{const m=JSON.parse(e.data);if(m.px){rtMsg=m.ts||Date.now();px={S:m.px.S||px.S,F:m.px.F||px.F,ts:rtMsg,age:m.age||{},ref:m.ref_price||{},for_date:m.for_date};}}catch(_){}};
+  ws.onclose=()=>{ws=null;if(!document.hidden)setTimeout(rtOpen,retry=Math.min(retry*2,30000));}; ws.onerror=()=>{try{ws.close();}catch(_){}}; }
+rtOpen(); setInterval(()=>{if(ws&&ws.readyState===1)ws.send('ping');else if(!document.hidden)rtOpen();},5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)rtOpen();});
+
+// ---------- 초·분 단위 판
+const at=k=>buf.length>k?buf[buf.length-1-k]:null;
+const sd=a=>{if(a.length<2)return NaN;const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)*(y-m),0)/(a.length-1));};
+function featLL(g){   // 학습 때와 같은 정의(verdict/micro.py feats_ll): 10분 창, g초 간격
+  const W=Math.floor(600/g), mp=Math.max(10,Math.floor(200/g)), k5=Math.max(1,Math.round(5/g))*g, k30=Math.max(1,Math.round(30/g))*g;
+  const b=[],r5=[];
+  for(let i=0;i<W;i++){const p=at(i*g);if(!p||!p.S||!p.F)break;b.push(Math.log(p.F/p.S));const q=at(i*g+k5);if(q&&q.S)r5.push(Math.log(p.S/q.S));}
+  if(b.length<mp||r5.length<mp)return {need:mp*g,have:Math.min(b.length,r5.length)*g};
+  const bm=b.reduce((x,y)=>x+y,0)/b.length,bs=sd(b),rs=sd(r5),n=at(0),a5=at(k5),a30=at(k30);
+  if(!(bs>0)||!(rs>0)||!a5||!a30||!a5.F||!a30.F)return {need:mp*g,have:b.length*g};
+  return {x:[(b[0]-bm)/bs,Math.log(n.F/a5.F)/rs,Math.log(n.F/a30.F)/(rs*Math.sqrt(6)),Math.log(n.S/a5.S)/rs].map(v=>clip(v,-6,6))};
+}
+function featMom(m){  // 10분 뒤(선물): 1·5·15분 등락 ÷ 최근 30분 1분 등락의 평소 폭
+  const r=[];for(let i=0;i<m.W;i++){const p=at(i*60),q=at(i*60+60);if(!p||!q||!p.F||!q.F)break;r.push(Math.log(p.F/q.F));}
+  const mp=Math.max(5,Math.floor(m.W/3)); if(r.length<mp)return {need:(mp+1)*60,have:buf.length};
+  const s=sd(r),n=at(0); if(!(s>0))return {need:(mp+1)*60,have:buf.length};
+  const x=[];for(const L of m.looks){const q=at(L);if(!q||!q.F)return {need:Math.max.apply(null,m.looks)+1,have:buf.length};x.push(clip(Math.log(n.F/q.F)/(s*Math.sqrt(L/60)),-6,6));}
+  return {x};
+}
+function micro(key){
+  const M=V&&V.micro&&V.micro.models?V.micro.models[key]:null; if(!M)return {txt:'확인 불가(이 판의 자료를 읽지 못함)'};
+  const src=(M.borrow&&V.micro.models[M.borrow])||M, fresh=px.ts&&Date.now()-px.ts<20000, k=kst(), open=k.s>=OPEN+60&&k.s<=MEND;
+  const o={M,src,pass:!!M.ok,obs:!!M.borrow,base:(src.base_up||50)/100,flat:M.p_flat!=null?M.p_flat:null};
+  if(o.flat==null&&buf.length>60){let z=0,c=0;for(let i=0;i<Math.min(buf.length-1,600);i++){const p=at(i),q=at(i+1);if(p&&q&&p.S&&q.S){c++;if(p.S===q.S)z++;}}o.flat=c?z/c:null;o.flatLive=true;}
+  if(!src.coef){o.txt=M.verdict;return o;}
+  if(!fresh||!open){o.txt=open?'실시간 시세가 오지 않아 계산을 쉬는 중':'장중에만 계산(실시간 중계는 09:10 무렵 ~ 15:20)';return o;}
+  const f=src.kind==='mom'?featMom(src):featLL(src.g||5);
+  if(!f.x){o.txt='준비 중 — 시세를 '+Math.ceil((f.need||0)/60)+'분쯤 모아야 계산('+Math.round((f.have||0))+'초 모음)';return o;}
+  o.model=sig(src.icpt+src.coef.reduce((s,c,i)=>s+c*f.x[i],0)); o.x=f.x; return o;
+}
+function microTick(now){
+  for(const key of Object.keys(pend)){
+    const M=V&&V.micro&&V.micro.models&&V.micro.models[key]; if(!M)continue; const inst=(M.kind==='mom')?'F':'S', q=pend[key], cur=at(0);
+    while(q.length&&q[0].due<=now){const e=q.shift(); if(!cur||!cur[inst]||now-e.due>3)continue; const z=score[key]||(score[key]={n:0,hit:0,flat:0,brier:0});
+      if(cur[inst]===e.ref){z.flat++;continue;} const up=cur[inst]>e.ref; z.n++; if((e.p>0.5)===up)z.hit++; z.brier+=(e.p-(up?1:0))*(e.p-(up?1:0)); }
+    const o=micro(key); if(o&&o.model!=null&&cur&&cur[inst])q.push({due:now+M.H,p:o.model,ref:cur[inst]});
+  }
+}
+
+// ---------- 일 단위: 지금 가격·남은 시간으로 다시 보기
+function liveDaily(tk){
+  const t=V.targets[tk], k=kst(), fd=V.future_days, j=fd.indexOf(k.d), out={j,rows:{}};
+  const k2=V.targets.k200, phi=(V.micro&&V.micro.close_formula&&V.micro.close_formula.phi)||0.4;
+  const fresh=px.S&&px.S.p&&px.ts&&(k.s<OPEN?false:(Date.now()-px.ts<20000||k.s>CLOSE)); let x=null,pnow=null;
+  if(j>=0&&k.s>=OPEN&&px.S&&px.S.p&&k2.close&&t.close&&tk!=='kosdaq'&&(Date.now()-px.ts<6*3600e3)){ x=Math.log(px.S.p/k2.close); pnow=t.close*Math.exp(x); }
+  out.x=x; out.pnow=pnow; out.proxy=tk==='kospi'&&x!=null; out.stale=x!=null&&!fresh;
+  const rem=k.s<OPEN?1:(k.s>=CLOSE?0:(CLOSE-k.s)/(CLOSE-OPEN));
+  for(const r of t.h){
+    const o={p:r.p,band:r.band,live:false}; out.rows[r.h]=o;
+    if(x==null||r.p==null||!t.sigma_d)continue;
+    const dleft=r.h-1-j; if(dleft<0){o.done=true;o.p=x>0?100:(x<0?0:50);o.live=true;o.band=null;continue;}
+    const u=dleft+phi*rem, s=t.sigma_d/100;
+    if(u<=1e-9){o.p=x>0?100:(x<0?0:50);o.live=true;o.decided=true;o.band=pnow?{lo:pnow,mid:pnow,hi:pnow}:null;continue;}
+    const pd=clip((r.p_drift!=null?r.p_drift:r.base)/100,0.02,0.98), mu=s*Math.sqrt(r.h)*ninv(pd)*(u/r.h);
+    o.p=clip(ncdf((x+mu)/(s*Math.sqrt(u)))*100,0.1,99.9); o.live=true;
+    const z=r.band&&t.close?[Math.log(r.band.lo/t.close)/(s*Math.sqrt(r.h)),Math.log(r.band.hi/t.close)/(s*Math.sqrt(r.h))]:[-1.28,1.28];
+    o.band={lo:pnow*Math.exp(z[0]*s*Math.sqrt(u)),mid:pnow,hi:pnow*Math.exp(z[1]*s*Math.sqrt(u))};
+  }
+  return out;
+}
+
+// ---------- 그리기
+const pbar=(u,f,d)=>`<div class="pbar" role="img" aria-label="상승 ${f1(u)}% 하락 ${f1(d)}%"><i class="u" style="width:${u}%"></i>${f?`<i class="f" style="width:${f}%"></i>`:''}<i class="d" style="width:${d}%"></i></div>`;
+const pcell=(u,flat)=>{ if(u==null)return '<span class="mut">—</span>'; const f=flat||0,U=u*(1-f/100),D=(100-u)*(1-f/100);
+  return `<div class="pp"><span class="up">${f1(U)}%</span><span class="dn">${f1(D)}%</span></div>`+pbar(U,f,D)+(f?`<div class="fl">보합(안 움직임) ${f1(f)}%</div>`:''); };
+function staticDraw(){
+  if(!V)return;
+  $('b-built').textContent=`계산 ${V.built} · ${V.stage}`;
+  $('sub').textContent=`기준일 ${V.base_date}(${dow(V.base_date)}) 종가 · 다음 거래일 ${V.future_days[0]}(${dow(V.future_days[0])})`+(V.notes&&V.notes.length?' · '+V.notes.join(' · '):'');
+  $('tabs').innerHTML=Object.keys(V.targets).map(k=>`<button type="button" data-t="${k}" aria-pressed="${k===T}">${esc(V.targets[k].name)}</button>`).join('');
+  $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{T=b.dataset.t;staticDraw();tick();});
+  $('sel-h').innerHTML=V.horizons.map(h=>`<option value="${h}"${h===selH?' selected':''}>${h}거래일 뒤(${md(V.future_days[h-1])})</option>`).join(''); $('sel-h').onchange=e=>{selH=+e.target.value;staticDraw();};
+  // 판별 평가표
+  const rows=V.sources.filter(s=>s.hs.indexOf(selH)>=0).map(s=>{const o=(s.by[T]||{})[selH]||{}; const w=o.w||0;
+    const st=s.hind?'<span class="tag">사후 선택 — 뺌</span>':(o.bss==null?`<span class="tag">${esc(o.note||'표본 부족')}</span>`:(o.s>0?'<span class="tag ok">실력 확인</span>':'<span class="tag">기준선 못 넘음</span>'));
+    return `<tr><td><b>${esc(s.name)}</b><br><span class="mut sm">${esc(s.board)}</span><br><span class="sm">${s.fresh?'지금: '+esc(s.now):'<span class="mut">'+esc(s.why)+'</span>'}</span>${s.hind?`<br><span class="mut sm">${esc(s.hind)}</span>`:''}</td>
+      <td class="r num">${o.p==null?'<span class="mut">—</span>':`<span class="${o.p>=50?'up':'dn'}">${f1(o.p)}%</span>`}${o.cases!=null?`<br><span class="mut sm">같은 칸 ${o.cases}건</span>`:''}</td>
+      <td class="num sm">${st}${o.bss==null?'':'<br><span class="mut">BSS '+(o.bss>0?'+':'')+o.bss+'% · t '+o.t+'</span>'}${o.acc==null?'':`<br><span class="mut">적중 ${f1(o.acc)} / 기준 ${f1(o.acc_base)} · ${o.n}일</span>`}</td>
+      <td class="r num"><b>${w?w.toFixed(2):'0'}</b></td></tr>`;});
+  $('src').innerHTML=rows.join('')||'<tr><td colspan="4" class="mut">이 지평을 다루는 판이 없습니다</td></tr>';
+  $('src-note').textContent='적중 = 2018년부터(이력이 짧은 판은 있는 만큼) 걷기 전진으로 낸 확률의 방향 적중률(%), 기준 = 그때까지의 상승 비율만 쓴 경우. BSS(기준선 대비 개선) > 0 이고 t > 1 이어야 반영하고 t ≥ 2 에서 비중 1입니다. 밤사이 판(애프터마켓·야간선물·간밤 미국)은 값이 들어오는 시각이 지나야 반영됩니다. 이 채점은 「다음 1~10거래일의 방향」만 본 것으로, 매매 신호의 원래 목적(20일 안 ±10% 등)을 채점한 것이 아닙니다.';
+  $('info').innerHTML=(V.info||[]).map(i=>`<tr><td><b>${esc(i.name)}</b></td><td class="sm">${esc(i.state)}<br><span class="mut">${esc(i.eval)}</span></td><td class="sm mut">${esc(i.use)}</td></tr>`).join('');
+  // 갭·위험·종가 식
+  const g=V.gap||{}; $('g-v').innerHTML=g.p==null?'—':`<span class="up">오름 ${f1(g.p)}%</span> <span class="mut sm">내림 ${f1(100-g.p)}%</span>`;
+  $('g-t').innerHTML=`${md(g.target_date)} 시가 · 기준선 ${f1(g.base)}% · 반영된 판 ${g.k||0}개`+(g.src||[]).map(s=>`<br>${esc(s.name)}: ${s.p==null?'아직 없음':f1(s.p)+'%'} <span class="mut">(${s.acc==null?'표본 부족 '+s.n+'일':'과거 적중 '+f1(s.acc)+'% / 기준 '+f1(s.acc_base)+'%, '+s.n+'일'})</span>`).join('');
+  const r=V.risk; $('r-v').textContent=r?f1(r.p)+'%':'확인 불가'; $('r-t').textContent=r?`${r.asof} 기준 · ${r.text} · 아무 날 ${f1(r.base)}% · 신호가 켜진 날의 정밀도 ${f1(r.precision)}%`:'';
+  const cf=V.micro&&V.micro.close_formula; $('cf').innerHTML=cf&&cf.rows&&cf.rows.length?cf.rows.map(x=>`<span class="num"><b>${x.at}</b> ${f1(x.acc)}%</span>`).join(' · ')+`<br><span class="mut">${esc(cf.src)} · ${cf.rows[0].n}일 · 장 시작 전 값만 쓰면 ${f1(cf.rows[0].acc_prior)}%</span>`:'확인 불가';
+  // 기록·채점
+  const L=V.log||{}; $('log-note').textContent=L.n?`${L.live_from}부터 ${L.n}줄 기록 — 같은 기준일·지평에서 확률이나 반영된 판 수가 바뀔 때마다 한 줄 적고, 목표일 종가가 나오면 채점합니다.`:'아직 기록이 없습니다 — 첫 계산부터 쌓입니다.';
+  const sm=(L.summary||[]).filter(s=>s.target===T);
+  $('sc').innerHTML=sm.length?sm.map(s=>`<tr><td class="hz">${s.h}거래일 뒤</td><td class="r num">${s.n}</td><td class="r num">${f1(s.hit/s.n*100)}% <span class="mut sm">(${s.hit}/${s.n})</span></td><td class="sm">${s.band_n?`범위 안 ${s.band_in}/${s.band_n}`:''}</td></tr>`).join(''):'<tr><td colspan="4" class="mut">채점이 끝난 기록이 아직 없습니다(목표일이 지나야 채점)</td></tr>';
+  const rr=(L.rows||[]).filter(x=>x.target===T).slice(-40).reverse();
+  $('rows').innerHTML=rr.map(x=>`<tr><td class="sm">${esc(x.made)}<br><span class="mut">${esc(x.stage)}</span></td><td>${x.h}일(${md(x.target_date)})</td><td class="r num">${f1(x.p_up)}%</td><td class="r num">${x.actual==null?'—':(x.ret>0?'+':'')+x.ret+'%'}</td><td>${x.hit==null?'<span class="mut">대기</span>':(x.hit?'<span class="okc">맞음</span>':'틀림')}</td></tr>`).join('')||'<tr><td colspan="5" class="mut">—</td></tr>';
+  const WI=(V.whatif||{})[T]||[], rg=r=>r.lo==null?`${r.hi>0?'+':''}${r.hi}% 아래`:(r.hi==null?`${r.lo>0?'+':''}${r.lo}% 위`:`${r.lo>0?'+':''}${r.lo} ~ ${r.hi>0?'+':''}${r.hi}%`);
+  $('wi-note').textContent=WI.length?`${V.targets[T].name} · ${md(V.future_days[0])} 종가 방향. 실력이 확인된 밤사이 판만, 그 판 하나만 들어왔을 때의 값입니다(둘 다 들어오면 겹치는 만큼 줄여 합침). 구간은 그 판의 과거 값을 다섯 등분한 경계입니다.`:'이 지수에서는 실력이 확인된 밤사이 판이 없습니다.';
+  $('wi').innerHTML=WI.slice().sort((a,b)=>b.s-a.s).map(w=>`<div class="card"><h3>${esc(w.name)}</h3><p class="mut sm">과거 적중 ${f1(w.acc)}% / 기준 ${f1(w.acc_base)}% · ${w.n}일 · 비중 ${w.s}</p><div class="tw"><table><thead><tr><th style="width:46%">값이 이 구간이면</th><th class="r">상승 확률</th><th class="r">과거 사례</th></tr></thead><tbody>${w.rows.map(r=>`<tr><td class="num" style="white-space:nowrap">${rg(r)}</td><td class="r num"><b class="${r.p>=50?'up':'dn'}">${f1(r.p)}%</b></td><td class="r num mut">${r.cases}일</td></tr>`).join('')}</tbody></table></div></div>`).join('');
+  const B=(V.back||{})[T]||{}, bs=B.stats||{};
+  $('bk-note').innerHTML=Object.keys(bs).length?Object.keys(bs).map(w=>`최근 ${bs[w].n}거래일 적중 <b class="num">${f1(bs[w].acc)}%</b> <span class="mut">(기준선만 쓰면 ${f1(bs[w].acc_base)}%)</span>`).join(' · ')+'<br>실시간 기록이 아니라 과거에 적용해 본 값입니다. 밤사이 판(야간선물·간밤 미국)까지 들어온 아침 값 기준이고, 판별 확률은 그날까지의 자료로만 냈지만 비중은 전체 기간으로 정한 것이라 실제보다 조금 좋게 나올 수 있습니다.':'과거 검증을 할 만큼 이력이 없습니다.';
+  $('bk').innerHTML=(B.rows||[]).slice().reverse().map(x=>`<tr><td class="sm">${md(x.base_date)} → ${md(x.target_date)}</td><td class="r num"><span class="${x.p>=50?'up':'dn'}">${f1(x.p)}%</span></td><td class="r num">${x.ret>0?'+':''}${x.ret}%</td><td>${x.hit?'<span class="okc">맞음</span>':'틀림'}</td></tr>`).join('')||'<tr><td colspan="4" class="mut">—</td></tr>';
+  const m=V.method||{}, mi=V.micro||{}, mm=mi.models||{};
+  $('method').innerHTML=[
+    `일 단위(1~10거래일): 판마다 그날 값이 놓인 칸(과거 대비 자리 5칸·상태)의 과거 상승 비율을 걷기 전진으로 계산해 채점하고, ${esc(m.pool||'')} 로 합칩니다. ${esc(m.s||'')}.`,
+    `${esc(m.honest||'')}. 실력이 확인된 판이 하나도 없는 지평은 합친 값이 곧 기준선(과거 상승 비율)입니다 — 근거 없이 한쪽으로 기울이지 않습니다.`,
+    `장중에는 지금 가격과 남은 시간으로 매초 다시 봅니다: ${esc((mi.close_formula||{}).rule||'')}. 코스피는 실시간 시세가 없어 코스피200 현물의 등락률로 환산하고, 코스닥은 실시간으로 다시 보지 않습니다.`,
+    `초·분 단위: 1초·10초·1분 뒤는 코스피200 <b>현물 지수</b>의 방향입니다(선물이 현물보다 먼저 움직이는 것을 씀 — 지수는 직접 사고팔 수 없습니다). 10분 뒤는 선물 방향이며 ${esc((mm.m600||{}).verdict||'')}.`,
+    `초·분 단위 자료: 10초·1분 = ${esc((mm.m10||{}).src||'—')} ${(mm.m10||{}).days||0}일, 1초 = ${esc((mm.m1||{}).src||'—')}. 5초 기록으로 맞춘 식을 실시간 체결 시세에 쓰므로 실제 성적은 위 「이 화면이 켜진 뒤의 실제 성적」으로 확인하십시오.`,
+    `예상 범위(80%) = 종가 × exp(표준화한 과거 등락의 10·90% 분위수 × 최근 20일 변동성 × √일수).`,
+    `뺀 것: 장중 도달 확률의 확률표, 연구소 조합(사용자 지정). 실시간 중계는 시세 통로로만 씁니다. 합치는 계산은 GitHub Actions(verdict)에서 하고, 매초 다시 보는 계산은 이 화면이 합니다 — 화면을 닫으면 초 단위 계산도 멈춥니다.`,
+    `같은 입력이면 같은 결과(시드 ${V.seed}) · ${esc(m.versions||'')}`].map(x=>`<li>${x}</li>`).join('');
+}
+const HZL={m1:'1초 뒤',m10:'10초 뒤',m60:'1분 뒤',m600:'10분 뒤'};
+function tick(){
+  if(!V)return; const k=kst(), now=Math.floor(Date.now()/1000);
+  const fresh=px.ts&&Date.now()-px.ts<20000, sess=k.s>=OPEN&&k.s<=CLOSE&&V.future_days.concat([V.base_date]).indexOf(k.d)>=0;
+  if(fresh&&px.S&&px.F){ const last=buf[buf.length-1], cur={t:now,S:px.S.p,F:px.F.p};
+    if(last&&now===last.t)buf[buf.length-1]=cur;
+    else{ if(last&&now-last.t>5)buf.length=0; else if(last)for(let t=last.t+1;t<now;t++)buf.push({t,S:last.S,F:last.F}); buf.push(cur); }
+    while(buf.length>1800)buf.shift(); }
+  else if(buf.length&&now-buf[buf.length-1].t>30)buf.length=0;
+  { const j=V.future_days.indexOf(k.d); let w='';
+    if(j>=1)w=`자료가 ${j}거래일 뒤처져 있습니다 — 기준일 ${V.base_date} 뒤의 종가가 아직 반영되지 않았습니다.`;
+    else if(j===0&&k.s>=17*3600+1800)w='오늘 종가가 아직 반영되지 않았습니다(잠정 실행 뒤 계산 대기).';
+    else if(j<0&&k.d>V.future_days[V.future_days.length-1])w='자료가 10거래일 넘게 갱신되지 않았습니다.';
+    $('warn').hidden=!w; $('warn').textContent=w; }
+  microTick(now);
+  const t=V.targets[T], L=liveDaily(T), r1=t.h[0], o1=L.rows[1]||{}, p1=o1.p;
+  // 머리
+  const jn=L.j>=0?L.j:0, hd=t.h[Math.min(jn,t.h.length-1)], oh=L.rows[hd.h]||{}, ph=oh.p;
+  const lab=L.j>=0&&k.s>=OPEN?(k.s>CLOSE?`오늘(${md(hd.target_date)}) 종가 — 장 마감, 자료 갱신 대기`:`오늘(${md(hd.target_date)}) 종가가 ${md(V.base_date)} 종가보다 높을 확률`):`다음 거래일 ${md(r1.target_date)}(${dow(r1.target_date)}) 종가가 ${md(V.base_date)} 종가보다 높을 확률`;
+  const pv=L.j>=0&&k.s>=OPEN?ph:p1, rv=L.j>=0&&k.s>=OPEN?hd:r1;
+  $('h-k').textContent=`${t.name} · ${lab}`;
+  $('h-up').textContent=pv==null?'확인 불가':'상승 '+f1(pv)+'%'; $('h-dn').textContent=pv==null?'':'하락 '+f1(100-pv)+'%';
+  $('h-bar').innerHTML=pv==null?'':`<i class="u" style="width:${pv}%"></i><i class="d" style="width:${100-pv}%"></i>`;
+  $('h-why').innerHTML=pv==null?'이 지수는 자료가 모자라 계산하지 못했습니다.':(oh.live&&L.j>=0&&k.s>=OPEN?`지금 가격(${f2(L.pnow)}${L.proxy?', 코스피200 등락률로 환산':''})과 남은 장 시간으로 다시 본 값입니다. 장 시작 전 값은 ${f1(rv.p)}%였습니다.`+(L.stale?' <b>실시간 시세가 멈춰 마지막 값 기준입니다.</b>':''):
+    (rv.k>0?`실력이 확인된 판 ${rv.k}개를 반영했습니다(기준선 ${f1(rv.base)}%). 등급: ${esc(rv.grade)}.`:`지금은 기준선(과거 상승 비율 ${f1(rv.base)}%)과 같습니다 — 장 마감 뒤 판들 가운데 다음 날 방향을 기준선보다 잘 맞힌 판이 없습니다. 야간선물(다음 날 08:23 뒤)·간밤 미국 장(06:37 뒤) 값이 들어오면 달라집니다.`));
+  // 실시간 칸
+  const c2=V.targets.k200.close, cell=(n,v,s)=>`<div><span>${n}</span><b>${v}</b><span>${s||''}</span></div>`;
+  const pc=(p,c)=>c&&p?`<span class="${p>=c?'up':'dn'}">${p>=c?'+':''}${((p/c-1)*100).toFixed(2)}%</span>`:'';
+  $('live').innerHTML=cell(`${t.name} 기준 종가`,f2(t.close),`${V.base_date} · 하루 변동성 ${t.sigma_d==null?'—':t.sigma_d.toFixed(2)+'%'}`)
+    +cell('코스피200 현물(실시간)',px.S&&fresh?f2(px.S.p):'—',px.S&&fresh?pc(px.S.p,c2)+' 전 종가 대비':'장중에만')
+    +cell('코스피200 선물(실시간)',px.F&&fresh?f2(px.F.p):'—',px.F&&px.S&&fresh?`선물 − 현물 ${(px.F.p-px.S.p).toFixed(2)}`:'장중에만');
+  const age=px.ts?(Date.now()-px.ts)/1000:null;
+  $('rt-dot').style.background=fresh?'#1a9850':(sess?'#d73027':'#999');
+  if(!wsEver&&!onWeb) $('rt-txt').innerHTML=`이 화면(claude.ai 안)에서는 바깥 연결이 막혀 실시간 시세를 받지 못합니다 — 매초 다시 보는 계산은 <a href="${WEB}" target="_blank" rel="noopener">웹판</a>에서 됩니다. 아래 값은 마지막 계산 기준입니다.`;
+  else $('rt-txt').textContent=fresh?`실시간 수신 중 — 시세 지연 약 ${Math.max(0,age).toFixed(1)}초 · 모은 시세 ${buf.length}초`:(sess?`장중인데 실시간 시세가 ${age==null?'아직 ':Math.round(age)+'초째 '}오지 않습니다 — 일 단위 값은 마지막 계산 그대로, 초·분 단위는 쉬는 중`:'실시간 쉬는 중(평일 장중에만) — 아래 일 단위 값은 마지막 계산 기준');
+  $('clk').textContent=k.hms+' KST';
+  // 지평 표
+  let h='<tr class="sep"><td colspan="3">초·분 단위 — 코스피200 현물 지수(10분 뒤만 선물) · 실시간</td></tr>';
+  for(const key of ['m1','m10','m60','m600']){
+    const o=micro(key), M=o.M; let u=null,grade='',why='';
+    if(M){ const flat=o.flat!=null?o.flat*100:0;
+      if(o.model!=null&&(o.pass||o.obs)){u=o.model*100;grade=o.pass?'<span class="tag ok">통과</span>':'<span class="tag">관찰 등급</span>';}
+      else if(o.model!=null){u=o.base*100;grade='<span class="tag">기준선</span>';why=`모형 값 ${f1(o.model*100)}%는 참고 — `;}
+      else grade=`<span class="tag">${M.ok?'대기':(M.borrow?'관찰 등급':'기준선')}</span>`;
+      const ev=M.acc!=null?`과거 적중 ${f1(M.acc)}%(${M.days_test}일)`:(M.borrow?'10초 판의 식을 빌림 — 1초 자료 4일 쌓이면 따로 채점':''); const sc=score[key];
+      h+=`<tr><td class="hz">${HZL[key]}</td><td>${u==null?`<span class="mut sm">${esc(o.txt||'—')}</span>`:pcell(u,flat)}</td>
+        <td class="sm">${grade}<br><span class="mut">${why}${esc(ev)}${sc&&sc.n?`<br>지금 화면 ${f1(sc.hit/sc.n*100)}%(${sc.n}건)`:''}</span></td></tr>`;
+    } else h+=`<tr><td class="hz">${HZL[key]}</td><td colspan="2" class="mut sm">${esc(o.txt)}</td></tr>`;
+  }
+  h+=`<tr class="sep"><td colspan="3">일 단위 — ${esc(t.name)} 종가가 ${md(V.base_date)} 종가(${f2(t.close)})보다 높을 확률${L.x!=null?' · 지금 가격으로 다시 봄':''}</td></tr>`;
+  for(const r of t.h){ const o=L.rows[r.h]||{}, b=o.band;
+    const g=o.done?'<span class="tag">결과 대기</span>':(o.decided?'<span class="tag">장 마감 — 갱신 대기</span>':(o.live?'<span class="tag ok">실시간</span>':`<span class="tag${r.grade==='통과'?' ok':''}">${esc(r.grade.split('(')[0])}</span>`));
+    h+=`<tr><td class="hz">${r.h}거래일 뒤<br><span class="mut sm">${md(r.target_date)}(${dow(r.target_date)})</span></td>
+      <td>${pcell(o.p,0)}${b?`<div class="fl num">${f2(b.lo)} ~ ${f2(b.hi)}</div>`:''}</td>
+      <td class="sm">${g}<br><span class="mut">${o.live&&!o.done&&!o.decided?`장 시작 전 ${f1(r.p)}%<br>`:''}기준선 ${f1(r.base)}% · 반영 판 ${r.k}개</span></td></tr>`; }
+  $('hz').innerHTML=h;
+  const ha=t.h.filter(r=>r.honest_all&&r.honest_all.bss>0), cv=t.h.filter(r=>r.band&&r.band.cov_test!=null);
+  $('hz-foot').innerHTML=(ha.length?'밤사이 판(간밤 미국·야간선물)까지 들어온 아침 값의 과거 적중(2023년~, 비중은 그 전 자료로만 정함): '+ha.map(r=>`${r.h}거래일 ${f1(r.honest_all.acc)}%(기준 ${f1(r.honest_all.acc_base)}%)`).join(' · ')+'. ':'')
+    +(cv.length?`예상 범위는 열에 여덟 번 들어가도록 잡은 폭이고, 2023년 뒤 실제로 들어간 비율은 ${Math.min.apply(null,cv.map(r=>r.band.cov_test))}~${Math.max.apply(null,cv.map(r=>r.band.cov_test))}%입니다.`:'');
+  // 초·분 실제 성적
+  const mm=(V.micro&&V.micro.models)||{};
+  $('ms').innerHTML=['m1','m10','m60','m600'].map(key=>{const z=score[key]||{n:0,hit:0,flat:0},M=mm[key]||{};
+    return `<tr><td class="hz">${HZL[key]}</td><td class="r num">${z.n}${z.flat?`<br><span class="mut sm">보합 ${z.flat}</span>`:''}</td><td class="r num">${z.n?f1(z.hit/z.n*100)+'%':'—'}</td><td class="sm mut">${M.acc!=null?`${M.acc}% · ${M.days_test}일(${esc(M.from||'')}~${esc(M.to||'')})`:esc(M.verdict||'확인 불가')}</td></tr>`;}).join('');
+  if(now%10===0)saveScore();
+}
+load().then(()=>{tick();setInterval(tick,1000);});
+})();
+</script>
+</body>
+</html>
