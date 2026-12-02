@@ -3,8 +3,10 @@
 출처(2026-11-18 실측)
   yahoo : ^KS11(코스피) ^KS200(코스피200) — 1분봉 최근 약 30일(8일씩 나눠 요청), 5분봉 약 60거래일, 1시간봉 약 2년. 비공식 공개 경로.
   naver : 코스피·코스피200·코스닥 지수, 코스피200 선물(근월물, 주간 08:45~15:45) 1분봉 — 최근 6거래일. 비공식 공개 경로.
-  kis   : 한국투자증권 Open API(공식, 무료, 계좌 필요) — 비밀값 KIS_APP_KEY·KIS_APP_SECRET 이 있으면 켜짐.
-          지수·선물 주간/야간 분봉, 시장별 투자자 시간대별. 키가 없으면 건너뛰고 기록만 남김.
+  kis   : 한국투자증권 Open API — 환경변수 KIS_APP_KEY·KIS_APP_SECRET 이 있을 때만 켜짐(평소엔 꺼짐).
+          2026-12-03 정리: 이 파일은 Claude 예약 「장중 분봉 매일 쌓기」(평일 16:13)가 돌리며, 그 세션에는 GitHub Secrets 가 없다.
+          한국투자 선물 1분봉(주간·KODEX200·야간 20시 등)은 GitHub 작업 reach-bars(reach-bars 가지, KIS_REAL_* 비밀값)가 매일 받고,
+          과거 선물 주간·야간 분봉은 PC 분봉 수집기가 받는다. 그래서 여기서는 받지 않아도 빠지는 자료가 없다.
 저장: intraday/<출처>_<종목>_<간격>/<YYYY-MM>.csv.gz — 날짜시각(KST) 기준 중복 제거, 기존 행은 덮지 않고 새 행만 더함.
 실행: python intraday.py daily | backfill
 """
@@ -92,7 +94,7 @@ def naver(kind, code, days=10):
 def kis():
     k, s = os.environ.get('KIS_APP_KEY'), os.environ.get('KIS_APP_SECRET')
     if not (k and s):
-        log('kis: 비밀값(KIS_APP_KEY·KIS_APP_SECRET) 없음 — 건너뜀'); return
+        log('kis: 이 작업에서는 받지 않음(정상) — 한국투자 선물 1분봉은 reach-bars 가지가 매일 받음'); return
     base = 'https://openapi.koreainvestment.com:9443'
     tok_p = os.path.join(BASE, '.kis_token.json')   # 저장소에 올리지 않음(.gitignore)
     tok = None

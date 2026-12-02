@@ -1,6 +1,8 @@
 # 장중 분봉 보관 가지(intraday-data)
 
-- 매일 평일 장 마감 뒤 GitHub Actions(main 의 .github/workflows/intraday-collect.yml)가 intraday.py daily 를 돌려 새 분봉만 더함.
-- 출처: Yahoo(코스피·코스피200 지수), 네이버(지수·코스피200 선물 주간), 한국투자증권 Open API(비밀값이 있으면).
+- 매일 평일 16:13 Claude 예약 작업 「장중 분봉 매일 쌓기」가 intraday.py daily 를 돌려 새 분봉만 더함(GitHub Actions 워크플로 아님 — 2026-12-03 정정).
+- 출처: Yahoo(코스피·코스피200 지수), 네이버(지수·코스피200 선물 주간).
+- 한국투자 선물 1분봉은 여기서 받지 않음: reach-bars 가지(GitHub 작업 reach-bars, 매일 16:35)가 받고, 과거 선물 주간·야간 분봉은 PC 분봉 수집기가 받음.
+  로그의 "kis: 이 작업에서는 받지 않음(정상)" 줄은 고장이 아님.
 - 저장: intraday/<출처>_<종목>_<간격>/<YYYY-MM>.csv.gz, 시각은 KST.
 - 대시보드·KRX 계정과 무관(로그인 충돌 없음). main 가지에는 실행 파일 하나만 둠.
