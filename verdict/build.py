@@ -222,7 +222,13 @@ def main():
     am = rd(P('out', 'am_daily.csv'))
     add('am', '애프터마켓 등락(대형50)', '코스피 대시보드 · 애프터마켓 → 다음 날', 'cont', al(am, 'am_cw_top50') * 100, on=True, txt=lambda v: f'{v:+.2f}%', how='am_daily.am_cw_top50 — 20:23 확정 실행 뒤 생김')
     nf = rd(P('out', 'night_fut.csv'))
-    add('night', '야간선물 등락', '코스피 대시보드 · 야간선물', 'cont', al(nf, 'night_pct'), on=True, txt=lambda v: f'{v:+.2f}%', how='night_fut.night_pct — 다음 날 08:23 실행 뒤 생김')
+    xn = al(nf, 'night_pct').copy(); early = {}
+    try:
+        pj = json.load(open(P('docs', 'reach', 'data', 'pre.json'), encoding='utf-8')); pf = pj.get('features') or {}
+        if pj.get('for_date') == fut_days[0] and not a.asof: early = {k_: pf.get(k_) for k_ in ('night', 'us_on', 'c', 'fc')}; early['built'] = pj.get('built')
+    except Exception: pass
+    if early.get('night') is not None and np.isnan(xn[-1]): xn[-1] = float(early['night']); notes.append(f"야간선물 값은 06:50판({early.get('built')}) 것을 먼저 씀")
+    add('night', '야간선물 등락', '코스피 대시보드 · 야간선물', 'cont', xn, on=True, txt=lambda v: f'{v:+.2f}%', how='night_fut.night_pct — 다음 날 08:23 실행 뒤 생김')
     n20 = night20_cache(a.bars, os.path.join(LOGD, 'night20.csv')); x20 = np.array([n20.get(d, np.nan) for d in dates], float)
     try:
         b20 = json.load(open(P('docs', 'reach', 'data', 'b2010.json'), encoding='utf-8')); v20 = (b20.get('observed') or {}).get('야간선물 20시(주간 종가 대비 %)')
@@ -238,6 +244,7 @@ def main():
     except Exception as e: notes.append('선물옵션 tables.json 을 읽지 못함 — 간밤 미국 장 값 확인 불가')
     nowu = (T.get('us2kr_now') or [{}])[0]
     if nowu.get('kr_date') == D0 and nowu.get('us_on') is not None: us[-1] = float(nowu['us_on'])
+    if np.isnan(us[-1]) and early.get('us_on') is not None: us[-1] = float(early['us_on']); notes.append(f"간밤 미국 값은 06:50판({early.get('built')}) 것을 먼저 씀")
     add('us_on', '간밤 S&P500 등락', '선물옵션 · 미국 → 한국', 'cont', us, on=True, txt=lambda v: f'{v:+.2f}%', how='us2kr_pts.us_on(지난 날) · tables.json us2kr_now(오늘) — 06:37 실행 뒤 생김')
 
     # ---------- 판별 걷기 전진 확률·채점, 합치기
@@ -405,7 +412,7 @@ def main():
         src_list.append({'id': s['id'], 'name': s['name'], 'board': s['board'], 'kind': '과거 대비 자리 5칸' if s['kind'] == 'cont' else '상태별', 'hs': s['hs'], 'on': s['on'], 'asof': s['asof'], 'fresh': fresh,
                          'hind': s['hind'] or None, 'now': s['now_txt'] if fresh else None, 'why': None if fresh else (f"기준일({D0}) 값이 아직 없음 — 마지막 {s['asof'] or '없음'}"), 'how': s['how'], 'by': src_out[s['id']]})
     V = {'built': now.strftime('%Y-%m-%d %H:%M KST'), 'built_ts': int(now.timestamp() * 1000), 'stage': stage, 'base_date': D0, 'split': SPLIT, 'seed': SEED, 'horizons': HS, 'future_days': fut_days,
-         'targets': targets, 'gap': gap, 'risk': risk, 'back': back, 'whatif': whatif, 'sources': src_list, 'info': info, 'micro': micro, 'notes': notes,
+         'ref': {'date': D0, 'F_c': (lambda v: None if np.isnan(v) else round(float(v), 2))(al(kf, 'fut')[-1])}, 'targets': targets, 'gap': gap, 'risk': risk, 'back': back, 'whatif': whatif, 'sources': src_list, 'info': info, 'micro': micro, 'notes': notes,
          'method': {'pool': '로그 오즈 = 기준선 + Σ s×(판 − 기준선) ÷ (1 + ρ(K−1))', 's': 't = 기준선 대비 개선 ÷ (1.645 × 묶음 부트스트랩 표준오차), 가중 s = t − 1 을 0~1 로 자름(5% 유의 전에는 0)', 'wf': '판별 확률 = 그 칸(과거 대비 자리 5칸·상태)의 과거 상승 비율, t−h일까지 끝난 사례만, 표본 ÷h 로 줄여 기준선 쪽으로 당김',
                     'honest': f'정직한 시험 = 가중치·상관을 {SPLIT} 전 자료로만 정하고 그 뒤 기간에 채점', 'versions': f'pandas {pd.__version__} · numpy {np.__version__}'}}
     # ---------- 기록(한 시간에 한 번까지)·채점

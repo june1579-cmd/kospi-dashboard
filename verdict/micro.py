@@ -1,7 +1,7 @@
 # 통합 결론 — 초·분 단위 판(1초·10초·1분 뒤 코스피200 현물 지수 방향, 10분 뒤 선물 방향)과 '오늘 종가 방향' 식의 검증.
 # 자료: reach-bars 가지의 선물·KODEX 200 1분봉, intraday-flow 가지의 5초 기록(_tick.csv 1초 기록이 쌓이면 그것을 먼저 씀).
 # 규칙(선물옵션 웹판과 같음): 보류 구간에서 기준선(50:50)을 이긴 판만 모형 값을 쓰고, 못 이기면 기준선을 적는다. 웹판은 여기서 낸 계수로 매초 다시 계산한다.
-import glob, math, os
+import glob, math, os, sys
 import numpy as np, pandas as pd
 from sklearn.linear_model import LogisticRegression
 
@@ -174,7 +174,52 @@ def run(bars_dir, flow_dir, seed, pday):
                                           'brier': round(float(((pr - yy) ** 2).mean()), 4), 'brier_prior': round(float(((p0 - yy) ** 2).mean()), 4)})
         M['close_formula'] = {'phi': round(phi, 3), 'rows': rows, 'src': f'KODEX 200 1분봉 {dts[0]}~{dts[-1]} · 종가는 15:19 봉(동시호가 전)', 'rule': 'P = Φ((ln(지금÷전날 종가) + μ남음) ÷ (σ일 × √(φ × 남은 장 비율))) — φ = 장중 분산 ÷ 종가 간 분산'}
     else: M['notes'].append("KODEX 200 1분봉을 읽지 못함 — '오늘 종가 방향' 식 검증 불가")
+    try: M['preopen'] = preopen(bars_dir, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) if bars_dir else None
+    except Exception as e: M['notes'].append(f'개장 전 식 실패 — {type(e).__name__}: {str(e)[:100]}')
     return M
+
+
+def preopen(bars_dir, root):
+    """개장 전 실시간 추론용 식(2026-12-02 사용자 요청): 그 시각의 값 x 로 오늘 코스피200 종가 등락(전날 종가 대비 %)을 본다 — 등락 = a + b·x, 남는 폭 s.
+    · NXT 프리마켓 대형주 묶음 등락(08:05~08:50, 5분 칸)   · 개장 전 선물 등락(08:45~09:00, 전날 선물 종가 대비)
+    검증: 처음 100일 뒤부터 5일씩 걷기 전진(그 전 날들로만 맞춤). 1분봉 이력이 약 1년이라 모두 관찰 등급."""
+    out = {'N': [], 'F': None, 'notes': []}
+    kf = pd.read_csv(os.path.join(root, 'docs', 'fo', 'data', 'kr_fut.csv'), usecols=['date', 'k200']).dropna(); dts = kf.date.tolist(); c = kf.k200.to_numpy(float)
+    ret = {dts[i]: 100 * math.log(c[i] / c[i - 1]) for i in range(1, len(dts))}; prev = {dts[i]: dts[i - 1] for i in range(1, len(dts))}
+
+    def fitone(xs, name):
+        ds = sorted(d for d in xs if d in ret and np.isfinite(xs[d])); n = len(ds)
+        if n < 120: return {'ok': False, 'n': n, 'verdict': f'자료 부족({n}일)'}
+        X = np.array([xs[d] for d in ds]); Y = np.array([ret[d] for d in ds]); hit = base = tot = 0
+        for k in range(100, n, 5):
+            b, a = np.polyfit(X[:k], Y[:k], 1); te = slice(k, min(k + 5, n)); up = Y[:k].mean() > 0
+            hit += int((((a + b * X[te]) > 0) == (Y[te] > 0)).sum()); base += int(((Y[te] > 0) == up).sum()); tot += len(Y[te])
+        b, a = np.polyfit(X, Y, 1); sd = float(np.std(Y - (a + b * X), ddof=2))
+        return {'ok': True, 'a': round(float(a), 4), 'b': round(float(b), 4), 's': round(sd, 4), 'n': n, 'n_test': tot, 'acc': round(hit / tot * 100, 1), 'acc_base': round(base / tot * 100, 1), 'from': ds[0], 'to': ds[-1]}
+
+    try:
+        sys.path.insert(0, root); from reach import intra
+        W = intra.basket(); kc = intra.parts('krx_close'); kc = kc[kc.code.isin(W)]; kc['close'] = pd.to_numeric(kc['close'], errors='coerce')
+        KC = {d: dict(zip(g.code, g.close)) for d, g in kc.groupby('date')}
+        nxp = intra.rd_bars(os.path.join(bars_dir, 'bars'), 'nxp'); G = {d: g for d, g in nxp.groupby('date')}
+        for until in ('080500', '081000', '081500', '082000', '082500', '083000', '083500', '084000', '084500', '085000'):
+            xs = {}
+            for d, g in G.items():
+                k_ = KC.get(prev.get(d), {}); v = {}
+                for code, x in g[g.time < until].groupby('code'):
+                    if k_.get(code) and k_[code] > 0 and len(x): v[code] = 100 * (x.c.iloc[-1] / k_[code] - 1)
+                xs[d] = intra.wavg(v, W)
+            r = fitone(xs, until); r['until'] = until[:2] + ':' + until[2:4]; out['N'].append(r)
+    except Exception as e: out['notes'].append(f'NXT 프리마켓 식 실패 — {type(e).__name__}: {str(e)[:100]}')
+    try:
+        F = pd.concat([pd.read_csv(p_, dtype={'code': str}) for p_ in sorted(glob.glob(os.path.join(bars_dir, 'bars', 'fut', '*.csv.gz')))], ignore_index=True); F['time'] = F.time.astype(int)
+        last = {k: g.sort_values('time').c.iloc[-1] for k, g in F[F.time <= 154500].groupby(['date', 'code'])}; xs = {}
+        for (d, code), g in F[(F.time >= 84500) & (F.time < 90000)].groupby(['date', 'code']):
+            fc = last.get((prev.get(d), code))
+            if fc and fc > 0 and len(g) and d not in xs: xs[d] = 100 * (g.sort_values('time').c.iloc[-1] / fc - 1)
+        out['F'] = fitone(xs, 'F')
+    except Exception as e: out['notes'].append(f'개장 전 선물 식 실패 — {type(e).__name__}: {str(e)[:100]}')
+    return out
 
 
 if __name__ == '__main__':

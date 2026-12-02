@@ -6,7 +6,7 @@ name: verdict
 # 손으로 돌리기: Actions 탭 → verdict → Run workflow
 on:
   workflow_run:               # 선물옵션 계산은 코스피 대시보드 갱신(아침 확정·잠정·확정)이 끝날 때마다 돌므로 그 뒤에 한 번, 1분봉이 더해진 뒤(16:35)에 한 번
-    workflows: [fo-dashboard, reach-bars]
+    workflows: [fo-dashboard, reach-bars, reach]     # reach = 06:50판(06:31~) — 야간선물·간밤 미국 값이 가장 먼저 들어오는 곳
     types: [completed]
   schedule:                   # 예비(위 연결이 빠진 날). 값이 같으면 아무것도 바꾸지 않는다
     - cron: '55 21 * * 0-4'   # 06:55 KST 월~금 — 간밤 미국 장 반영(선물옵션 06:37) 뒤
