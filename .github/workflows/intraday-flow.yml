@@ -55,7 +55,7 @@ jobs:
           # 지금판(실시간, 2026-12-02): 한국투자 실시간 체결 → 확률표 다시 계산 → Cloudflare 중계(rtrelay/). 보내는 키는 KIS 비밀에서 한쪽으로만 계산(rtrelay-deploy 와 같은 식) — 찍지 않는다.
           # 오전 작업은 12:01 에 끝내 오후 작업(12:02 출발)과 실시간 연결이 겹치지 않게 한다(같은 키로 두 번 붙으면 서로 끊길 수 있음).
           U=$([ "$P" = am ] && echo 12:01 || { [ "$P" = pm ] && echo 15:46 || date -d "+${{ github.event.inputs.test_min || '3' }} min" +%H:%M; })
-          ( RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python reach/rt.py --until "$U" 2>&1 | sed -u 's/^/[실시간] /' || true ) &
+          ( RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python reach/rt.py --until "$U" --ticks _flow 2>&1 | sed -u 's/^/[실시간] /' || true ) &
           python reach/flow.py --part "$P" --out _flow --test-min "${{ github.event.inputs.test_min || '3' }}" --boards "${{ github.event.inputs.boards }}" $([ "${{ github.event.inputs.post_now }}" = "yes" ] && echo --post-now)
       - name: 시험 결과 보기
         if: ${{ github.event.inputs.part == 'test' }}

@@ -136,6 +136,13 @@ async def run(a):
     end = now() + timedelta(seconds=a.probe) if a.probe else now().replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0)
     st = {'S': None, 'F': None}; cnt = {}; gaps = {}; last = {}; samples = {}; sent = 0; dirty = False; acks = []
     rws = None; rlast = 0.0; back = 1; boards = Boards(); nob = 0; rc = -1
+    # 1초 기록(2026-12-02 사용자 요청 "1초 단위로 확인" — 투자자별 수급은 30초마다만 바뀌어 초 단위 시험에는 체결 자료가 필요):
+    # 선물 체결을 1초마다 묶어 가격·누적 거래량·오른 체결량(buy)·내린 체결량(sell)·체결 수와 지수 값을 적는다. 방향은 직전 체결가 대비(같으면 앞 방향).
+    tk = None; sec = None; agg = None; lastp = None; dirn = 0; shown = False
+    if a.ticks:
+        day = now().strftime('%Y-%m-%d'); tp = os.path.join(a.ticks, 'flow', day[:7], day + '_tick.csv'); os.makedirs(os.path.dirname(tp), exist_ok=True)
+        nw = not os.path.exists(tp); tk = open(tp, 'a', buffering=1)
+        if nw: tk.write('ts,fut,cumvol,buy,sell,n,k200\n')
     while now() < end:
         try:
             async with websockets.connect(WS, ping_interval=None, open_timeout=15) as ws:
@@ -147,6 +154,20 @@ async def run(a):
                     if msg and msg[0] in '01':
                         for k, d, raw in parse(msg, subs):
                             st[k] = d; dirty = True; t = time.time()
+                            if tk and k == 'F':
+                                try:
+                                    if not shown: shown = True; print('선물 체결 한 줄(칸 수', len(raw), ')', raw[:40], flush=True)
+                                    v = fnum(raw[9]) or 0.0
+                                    if lastp is not None and d['p'] != lastp: dirn = 1 if d['p'] > lastp else -1
+                                    lastp = d['p']; s1 = now().strftime('%H:%M:%S')
+                                    if s1 != sec:
+                                        if agg: tk.write(f"{sec},{agg[0]},{agg[1]},{agg[2]:.0f},{agg[3]:.0f},{agg[4]},{(st['S'] or {}).get('p', '')}\n")
+                                        sec = s1; agg = [d['p'], raw[10], 0.0, 0.0, 0]
+                                    agg[0] = d['p']; agg[1] = raw[10]; agg[4] += 1
+                                    if dirn > 0: agg[2] += v
+                                    elif dirn < 0: agg[3] += v
+                                except Exception as e:
+                                    print('1초 기록 오류 — 기록만 끔', type(e).__name__, str(e)[:80], flush=True); tk = None
                             cnt[k] = cnt.get(k, 0) + 1
                             if k in last: gaps.setdefault(k, []).append(t - last[k])
                             last[k] = t
@@ -209,7 +230,7 @@ async def listen(sec):
 
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int, default=0); ap.add_argument('--until', default='15:46'); ap.add_argument('--listen', type=int, default=0)
+    ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int, default=0); ap.add_argument('--until', default='15:46'); ap.add_argument('--listen', type=int, default=0); ap.add_argument('--ticks', default='')
     a = ap.parse_args()
     if a.listen: asyncio.run(listen(a.listen)); sys.exit(0)
     if not a.probe and not (os.environ.get('RT_RELAY_URL') and os.environ.get('RT_RELAY_KEY')): print('중계 주소·키가 없어 실시간 중계를 하지 않음'); sys.exit(0)
