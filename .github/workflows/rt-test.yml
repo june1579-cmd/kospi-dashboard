@@ -1,0 +1,22 @@
+# 한국투자 실시간 체결(웹소켓)이 열리는지 시험 — 손으로만 실행. 받은 건수·간격·시세 표본만 찍는다(키는 찍지 않음).
+name: rt-test
+on:
+  workflow_dispatch:
+    inputs:
+      sec: {description: '몇 초 받아 볼지', default: '40'}
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env: {TZ: Asia/Seoul}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests websockets==15.0.1
+      - env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: python reach/rt.py --probe "${{ github.event.inputs.sec }}"
