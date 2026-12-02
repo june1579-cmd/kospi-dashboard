@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       sec: {description: '몇 초 받아 볼지', default: '40'}
+      mode: {description: 'probe(한국투자 실시간) / listen(중계 받는 쪽)', default: 'probe'}
 permissions:
   contents: read
 jobs:
@@ -19,4 +20,4 @@ jobs:
       - env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
-        run: python reach/rt.py --probe "${{ github.event.inputs.sec }}"
+        run: python reach/rt.py --${{ github.event.inputs.mode || 'probe' }} "${{ github.event.inputs.sec }}"

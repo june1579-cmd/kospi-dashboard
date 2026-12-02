@@ -51,6 +51,81 @@ def parse(msg, codes):
     return out
 
 
+DATA = os.path.join(ROOT, 'docs', 'reach', 'data')
+CLOSE_MIN = 15 * 60 + 30
+rem = lambda hm: max(CLOSE_MIN - hm, 1)
+
+
+def interp(p, y):
+    """0.1% 간격 사다리 p(%) 에서 y% 칸의 확률(사이 값은 직선)"""
+    if y <= 0: return 100.0
+    i = y / 0.1
+    if i < 1: return 100 + (p[0] - 100) * i
+    j = int(i)
+    if j >= len(p): return p[-1]
+    return p[j - 1] + (p[j] - p[j - 1]) * (i - j)
+
+
+class Boards:
+    """오늘 계산된 판(09:10·10:00·13:00·14:50) 가운데 지금 시각 이전의 가장 최근 것을 바탕으로 쓴다. 30초마다 파일을 다시 본다."""
+    def __init__(self): self.t = 0; self.b = None
+    def get(self):
+        if time.time() - self.t < 30: return self.b
+        self.t = time.time(); n = now(); best = None
+        for k in ('post', 'b1000', 'b1300', 'b1450'):
+            try: d = json.load(open(os.path.join(DATA, k + '.json'), encoding='utf-8'))
+            except Exception: continue
+            if d.get('for_date') != n.strftime('%Y-%m-%d') or not d.get('asof'): continue
+            if d['asof'] > n.strftime('%Y-%m-%d %H:%M'): continue
+            if best is None or d['asof'] > best['asof']: best = d
+        self.b = best; return best
+
+
+def quant(levels, p, sign):
+    """사다리에서 10·50·90% 값(기준 대비 %). 사다리가 닿지 않는 쪽은 None"""
+    out = {}
+    for qq, target in (('0.1', 90.0), ('0.5', 50.0), ('0.9', 10.0)):
+        v = None
+        if p[0] >= target:
+            for i in range(1, len(p)):
+                if p[i] < target:
+                    v = levels[i - 1] + (levels[i] - levels[i - 1]) * (p[i - 1] - target) / max(p[i - 1] - p[i], 1e-9); break
+            else: v = levels[-1]
+        out[qq if sign > 0 else {'0.1': '0.9', '0.5': '0.5', '0.9': '0.1'}[qq]] = None if v is None else round(sign * v, 2)
+    return out
+
+
+def ladders(B, st):
+    """지금판: 바탕 판의 분포를 지금 가격·지금까지의 고가·저가·남은 시간으로 다시 본 확률표(검증 전).
+    · 10:00판 이후: 바탕 판의 '지금 가격 기준' 분포(남은 장에 x% 더 오를·내릴 확률)를 남은 시간의 제곱근만큼 줄여 지금 가격에서 다시 잰다.
+    · 09:10판만 있을 때: 09:10판 사다리를 지금까지의 고가·저가에서 잘라 다시 나눈다(09:10판 계산과 같은 방식)."""
+    n = now(); hm = n.hour * 60 + n.minute + n.second / 60; lv = B['levels']; L = B['ladders']; out = {}; rp = {}
+    a = B['asof'][-5:]; hm0 = int(a[:2]) * 60 + int(a[3:])
+    sc = min(1.2, max(0.05, (rem(hm) / rem(hm0)) ** 0.5))
+    for I in ('S', 'F'):
+        d = st.get(I)
+        if not d: continue
+        nl = (L.get(I + '_n_up') or {}).get('p'), (L.get(I + '_n_dn') or {}).get('p')
+        refs = {'c': (B.get('ref_price') or {}).get(I + '_c'), 'o': d.get('o') or (B.get('ref_price') or {}).get(I + '_o')}
+        for r, ref in refs.items():
+            if not ref: continue
+            rp[f'{I}_{r}'] = ref
+            for side, sign, ext, npl in (('up', 1, d['h'], nl[0]), ('dn', -1, d['l'], nl[1])):
+                seen = sign * (ext / ref - 1) * 100
+                base = (L.get(f'{I}_{r}_{side}') or {}).get('p')
+                if npl: pr = [100.0 if x <= seen + 1e-9 else interp(npl, sign * (ref * (1 + sign * x / 100) / d['p'] - 1) * 100 / sc) for x in lv]
+                elif base:
+                    den = interp(base, seen)
+                    pr = [100.0 if x <= seen + 1e-9 else (min(100.0, interp(base, x) / den * 100) if den > 0 else 0.0) for x in lv]
+                else: continue
+                pr = [round(max(0.0, min(100.0, v)), 1) for v in pr]
+                out[f'{I}_{r}_{side}'] = {'p': pr, 'seen': round(sign * seen, 1), 'q': quant(lv, pr, sign)}
+        for side, npl in (('up', nl[0]), ('dn', nl[1])):
+            if npl: out[f'{I}_n_{side}'] = {'p': [round(interp(npl, x / sc), 1) for x in lv]}
+    return {'v': 1, 'ts': int(time.time() * 1000), 'asof': n.strftime('%Y-%m-%d %H:%M:%S'), 'for_date': B['for_date'], 'base': B.get('label'), 'base_asof': B['asof'],
+            'scale': round(sc, 3), 'has_n': bool(L.get('S_n_up')), 'levels_n': len(lv), 'ref_price': rp, 'ladders': out}
+
+
 async def run(a):
     import websockets
     key = approval(); code = front_code()[0]
@@ -58,7 +133,7 @@ async def run(a):
     relay = os.environ.get('RT_RELAY_URL'); rkey = os.environ.get('RT_RELAY_KEY')
     end = now() + timedelta(seconds=a.probe) if a.probe else now().replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0)
     st = {'S': None, 'F': None}; cnt = {}; gaps = {}; last = {}; samples = {}; sent = 0; dirty = False; acks = []
-    rws = None; rlast = 0.0; back = 1
+    rws = None; rlast = 0.0; back = 1; boards = Boards(); nob = 0
     while now() < end:
         try:
             async with websockets.connect(WS, ping_interval=None, open_timeout=15) as ws:
@@ -78,13 +153,19 @@ async def run(a):
                         j = json.loads(msg); h = j.get('header', {})
                         if h.get('tr_id') == 'PINGPONG': await ws.send(msg)
                         else: acks.append(f"{h.get('tr_id')} {h.get('tr_key')}: {j.get('body', {}).get('msg1')}"); print('응답', acks[-1], flush=True)
-                    # 중계로 보내기: 바뀐 것이 있을 때만, 0.25초에 한 번까지(잠잠해도 15초에 한 번은 보내 살아 있음을 알림)
-                    if relay and rkey and ((dirty and time.time() - rlast >= 0.25) or time.time() - rlast >= 15) and (st['S'] or st['F']):
+                    # 중계로 보내기: 바뀐 것이 있을 때만, 0.5초에 한 번까지(잠잠해도 15초에 한 번은 보내 살아 있음을 알림). 시세 값은 보내지 않고 확률표만 보낸다.
+                    if relay and rkey and ((dirty and time.time() - rlast >= 0.5) or time.time() - rlast >= 15) and (st['S'] or st['F']):
                         try:
+                            B = boards.get()
+                            if B is None:
+                                rlast = time.time(); nob += 1
+                                if nob % 20 == 1: print('오늘 바탕 판(09:10판 등)이 아직 없어 보내지 않음', now().strftime('%H:%M:%S'), flush=True)
+                                continue
                             if rws is None:
                                 rws = await websockets.connect(relay.replace('https://', 'wss://') + '/pub', additional_headers={'Authorization': 'Bearer ' + rkey}, open_timeout=10)
-                            await rws.send(json.dumps({'ts': int(time.time() * 1000), 'S': st['S'], 'F': st['F'], 'code': code}))
+                            await rws.send(json.dumps(ladders(B, st), ensure_ascii=False, separators=(',', ':')))
                             sent += 1; rlast = time.time(); dirty = False
+                            if sent in (1, 100) or sent % 5000 == 0: print('중계로 보냄', sent, '번째', now().strftime('%H:%M:%S'), '바탕', B.get('label'), flush=True)
                         except Exception as e:
                             print('중계 전송 실패', type(e).__name__, str(e)[:80], flush=True); rws = None; rlast = time.time() + 5
         except Exception as e:
@@ -98,8 +179,27 @@ async def run(a):
         print('마지막', st)
 
 
+async def listen(sec):
+    """중계를 받는 쪽에서 시험: 몇 건이 오고, 계산부터 도착까지 얼마나 걸리는지"""
+    import websockets
+    url = os.environ.get('RT_RELAY_URL', 'https://kospi-rt-relay.june1579.workers.dev').replace('https://', 'wss://') + '/sub'
+    lat = []; n = 0; t0 = time.time(); last = None
+    async with websockets.connect(url, open_timeout=15) as ws:
+        while time.time() - t0 < sec:
+            try: m = await asyncio.wait_for(ws.recv(), timeout=1.0)
+            except asyncio.TimeoutError: continue
+            try: j = json.loads(m)
+            except Exception: continue
+            n += 1; last = j
+            if n > 1: lat.append(time.time() * 1000 - j['ts'])   # 첫 건은 저장돼 있던 옛 값일 수 있다
+    lat.sort()
+    print('받은 건수', n, '· 계산→도착(ms) 보통', round(lat[len(lat) // 2]) if lat else None, '· 느린 5%', round(lat[int(len(lat) * 0.95)]) if lat else None)
+    if last: print('마지막', last.get('asof'), '바탕', last.get('base'), 'scale', last.get('scale'), '칸', list(last.get('ladders', {}))[:12], 'S_c_up', (last['ladders'].get('S_c_up') or {}).get('p', [])[:40:5])
+
+
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int, default=0); ap.add_argument('--until', default='15:46')
+    ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int, default=0); ap.add_argument('--until', default='15:46'); ap.add_argument('--listen', type=int, default=0)
     a = ap.parse_args()
+    if a.listen: asyncio.run(listen(a.listen)); sys.exit(0)
     if not a.probe and not (os.environ.get('RT_RELAY_URL') and os.environ.get('RT_RELAY_KEY')): print('중계 주소·키가 없어 실시간 중계를 하지 않음'); sys.exit(0)
     asyncio.run(run(a))

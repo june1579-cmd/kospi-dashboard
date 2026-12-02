@@ -46,7 +46,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
 <div class="hitbox" id="hitbox"><b>날짜별 적중</b> <span class="mut">(현물·전날 종가 기준, %. 칸마다 예상(중간값) 고가/저가 → 차이 = 실제 − 예상, ○ = 실제가 그 판의 10~90% 예상 범위 안)</span><div class="stin" id="st-hits"></div><div id="hitsum" class="mut">—</div>
 <div class="tw" style="max-height:220px;margin-top:6px"><table><thead><tr><th class="l">날짜</th><th>실제 고가/저가</th><th>16:20판</th><th>06:50판</th><th>09:10판</th></tr></thead><tbody id="hitrows"></tbody></table></div></div>
 <div class="bar">
-  <div class="seg" id="g-time" style="flex-wrap:wrap"><button data-v="eve" aria-pressed="false">16:20판(전날 오후)</button><button data-v="b2010" aria-pressed="false">20:10판(전날 저녁)</button><button data-v="pre" aria-pressed="true">06:50판(장 전)</button><button data-v="b0810" aria-pressed="false">08:10판(NXT)</button><button data-v="b0850" aria-pressed="false">08:50판(선물 개장)</button><button data-v="post" aria-pressed="false">09:10판(시가 뒤)</button><button data-v="b1000" aria-pressed="false">10:00판</button><button data-v="b1300" aria-pressed="false">13:00판</button><button data-v="b1450" aria-pressed="false">14:50판</button><button data-v="b1540" aria-pressed="false">15:40판(시간외)</button></div>
+  <div class="seg" id="g-time" style="flex-wrap:wrap"><button data-v="eve" aria-pressed="false">16:20판(전날 오후)</button><button data-v="b2010" aria-pressed="false">20:10판(전날 저녁)</button><button data-v="pre" aria-pressed="true">06:50판(장 전)</button><button data-v="b0810" aria-pressed="false">08:10판(NXT)</button><button data-v="b0850" aria-pressed="false">08:50판(선물 개장)</button><button data-v="post" aria-pressed="false">09:10판(시가 뒤)</button><button data-v="b1000" aria-pressed="false">10:00판</button><button data-v="b1300" aria-pressed="false">13:00판</button><button data-v="b1450" aria-pressed="false">14:50판</button><button data-v="b1540" aria-pressed="false">15:40판(시간외)</button><button data-v="rt" aria-pressed="false" id="btn-rt">지금판(실시간) <span id="rt-dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#999;vertical-align:middle"></span></button></div>
   <div class="seg" id="g-inst"><button data-v="S" aria-pressed="true">현물</button><button data-v="F" aria-pressed="false">근월물 선물</button></div>
   <div class="seg" id="g-ref"><button data-v="c" aria-pressed="true">전날 종가 기준</button><button data-v="o" aria-pressed="false">시가 기준</button><button data-v="n" aria-pressed="false">지금 가격 기준</button></div>
   <div class="seg"><button id="btn-reload" aria-pressed="false">갱신</button></div>
@@ -136,7 +136,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
   const S={time:'pre',inst:'S',ref:'c'}, D={};
   const get=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
   const f1=v=>v==null?'—':(+v).toFixed(1), f2=v=>v==null?'—':(+v).toFixed(2);
-  const NM={S:'현물',F:'선물',c:'전날 종가 기준',o:'시가 기준',n:'지금 가격 기준',eve:'16:20판',pre:'06:50판',post:'09:10판',b0810:'08:10판',b0850:'08:50판',b1000:'10:00판',b1300:'13:00판',b1450:'14:50판',b1540:'15:40판',b2010:'20:10판'};
+  const NM={S:'현물',F:'선물',c:'전날 종가 기준',o:'시가 기준',n:'지금 가격 기준',eve:'16:20판',pre:'06:50판',post:'09:10판',b0810:'08:10판',b0850:'08:50판',b1000:'10:00판',b1300:'13:00판',b1450:'14:50판',b1540:'15:40판',b2010:'20:10판',rt:'지금판'};
   const NEWB=[['b0810','08:10판'],['b0850','08:50판'],['b1000','10:00판'],['b1300','13:00판'],['b1450','14:50판'],['b1540','15:40판'],['b2010','20:10판']], ETIME={b0850:'fo'};
   function drawHits(){const H=D.hits,sum=document.getElementById('hitsum'),tb=document.getElementById('hitrows');tb.innerHTML='';
     if(!H){sum.textContent='적중표가 아직 없습니다(평일 16:20 계산 뒤 생김).';return;}
@@ -195,7 +195,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
     if(!R){sub.textContent=NM[S.time]+' 자료가 아직 없습니다.';st.innerHTML='';document.querySelector('#lad tbody').innerHTML='';document.getElementById('sum').innerHTML='';return;}
     sub.textContent=`${R.for_date} 장 · ${R.label} · 계산 ${R.built}`+(R.base_date?` · 기준 자료 ${R.base_date}`:'')+(R.for_date!==new Date(Date.now()+9*3600e3).toISOString().slice(0,10)?' (오늘 것 아님)':'');
     const J=D.stj&&D.stj[NM[S.time]];st.replaceChildren();const sd=document.createElement('div');sd.className='st'+(J&&J.k==='ok'?' ok':'');
-    const rec=(R.status||[]).join(' / ');sd.textContent=(J?J.label:'상태 확인 불가')+(rec&&J&&!J.label.includes(rec)?' · 계산 기록: '+rec:'');st.appendChild(sd);
+    const rec=(R.status||[]).join(' / ');sd.textContent=R.kind==='rt'?R.rt_status:(J?J.label:'상태 확인 불가')+(rec&&J&&!J.label.includes(rec)?' · 계산 기록: '+rec:'');if(R.kind==='rt')sd.className='st'+(R.rt_ok?' ok':'');st.appendChild(sd);
     const isA=!!R.ladders['A_c_up'];let ku=`${S.inst}_${S.ref}_up`, kd=`${S.inst}_${S.ref}_dn`;if(isA){ku='A_c_up';kd='A_c_dn';}
     const U=R.ladders[ku], Dn=R.ladders[kd];
     const ref=isA?null:R.ref_price[`${S.inst}_${S.ref}`];
@@ -217,6 +217,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
     const inp=R.inputs||R.observed||{}; const extra=R.kind==='post'?Object.assign({},R.observed):inp;
     document.getElementById('inputs').innerHTML=Object.entries(extra).map(([k,v])=>`<div class="mut">${k}</div><div>${v==null?'확인 불가':(+v).toFixed(2)}</div>`).join('');
     const ev=document.getElementById('eval');
+    if(R.kind==='rt'){ev.innerHTML='<p>지금판은 <b class="fail">검증 전</b>입니다. 정해진 시각의 판(09:10·10:00·13:00·14:50)을 바탕으로, 그 뒤의 가격·고가·저가·남은 시간만 다시 반영한 값이라 따로 통과 기준을 거치지 않았습니다. 적중 기록은 정해진 시각의 판으로만 남깁니다.</p>';return;}
     if(!E){ev.textContent='검증 결과가 아직 없습니다.';return;}
     const EI=D.evalI, isNew=NEWB.some(x=>x[0]===S.time)&&S.time!=='b0850';
     const VN={'vol':'일별 변동성','flow':'일별 수급','vol+flow':'일별 둘 다','opt_iv':'장중 옵션 프리미엄','opt_flow':'장중 옵션 거래량·비대칭','opt':'장중 옵션 둘 다'};
@@ -239,6 +240,21 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
       if(best){S.time=best;document.querySelectorAll('#g-time button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===best));}}
     load.done=true;draw();}
   load();
+  // ---- 지금판(실시간, 2026-12-02): 수집기가 한국투자 실시간 체결을 받아 다시 계산한 확률표를 중계(Cloudflare)에서 바로 받는다. 시세 값 자체는 오지 않는다.
+  const RT='kospi-rt-relay.june1579.workers.dev';let ws=null,rtAt=0,pend=false,retry=1000;
+  const dot=c=>{const e=document.getElementById('rt-dot');if(e)e.style.background=c;};
+  function rtSet(m){ if(!m||!m.ladders)return; rtAt=Date.now();
+    const lv=Array.from({length:m.levels_n||100},(_,i)=>+((i+1)/10).toFixed(1));
+    D.rt={kind:'rt',label:'지금판(실시간)',built:m.asof+' KST',for_date:m.for_date,levels:lv,ladders:m.ladders,ref_price:m.ref_price||{},status:[],ts:m.ts,base:m.base,
+      note:`바탕 ${m.base||'—'}(${String(m.base_asof||'').slice(11)}) · `+(m.has_n?`그 판의 “지금 가격 기준” 분포를 남은 시간에 맞춰 줄여(×${m.scale}) 지금 가격에서 다시 잼`:'09:10판을 지금까지의 고가·저가에서 잘라 다시 나눔 — “지금 가격 기준”은 10:00판부터')+' · 이미 닿은 칸은 100%',grade:'검증 전 — 참고용',rt_ok:true,rt_status:'실시간 수신 중'};
+    if(S.time==='rt'&&!pend){pend=true;requestAnimationFrame(()=>{pend=false;rtDraw();});}}
+  function rtDraw(){ if(S.time!=='rt'||!D.rt)return; const age=(Date.now()-D.rt.ts)/1000, live=age<20;
+    D.rt.rt_ok=live; D.rt.rt_status=live?`실시간 수신 중 — 마지막 계산 ${D.rt.built.slice(11,19)} (지연 약 ${Math.max(0,age).toFixed(1)}초)`:`실시간 멈춤 — 마지막 값 ${D.rt.built.slice(0,19)} (장중 08:45~15:45 평일에만 갱신)`; dot(live?'#1a9850':'#999'); draw(); }
+  function rtOpen(){ if(ws&&ws.readyState<2)return; try{ws=new WebSocket('wss://'+RT+'/sub');}catch(e){return;}
+    ws.onopen=()=>{retry=1000;}; ws.onmessage=e=>{if(e.data==='pong')return;try{rtSet(JSON.parse(e.data));}catch(_){}};
+    ws.onclose=()=>{ws=null;if(!document.hidden)setTimeout(rtOpen,retry=Math.min(retry*2,30000));}; ws.onerror=()=>{try{ws.close();}catch(_){}}; }
+  rtOpen(); setInterval(()=>{ if(ws&&ws.readyState===1)ws.send('ping'); else if(!document.hidden)rtOpen(); if(S.time==='rt')rtDraw(); else dot(D.rt&&Date.now()-D.rt.ts<20000?'#1a9850':'#999'); },5000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)rtOpen();});
 })();
 </script>
 </body>
