@@ -1,0 +1,31 @@
+# 장중 도달 확률 실시간 중계(Cloudflare Worker + Durable Object) 배포 — rtrelay/ 가 바뀌거나 손으로 실행할 때.
+# 보내는 쪽 키는 따로 만들지 않고 KIS_REAL_APP_SECRET 에서 한쪽으로만 계산한 값(HMAC)을 쓴다 — 수집 작업도 같은 계산으로 같은 값을 얻는다. 값은 어디에도 찍지 않는다.
+name: rtrelay-deploy
+on:
+  push:
+    branches: [main]
+    paths: ['rtrelay/**', '.github/workflows/rtrelay-deploy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rtrelay-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: 배포
+        working-directory: rtrelay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SRC: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$SRC" ] || { echo "::error::Secrets 없음"; exit 1; }
+          npx -y wrangler@4 deploy 2>&1 | sed -E 's/[0-9a-f]{32}/<id>/g'
+          python3 -c "import hmac,hashlib,os,sys;sys.stdout.write(hmac.new(os.environ['SRC'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())" | npx -y wrangler@4 secret put RT_KEY 2>&1 | tail -2
