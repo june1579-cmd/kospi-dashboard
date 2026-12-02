@@ -80,6 +80,8 @@ FRESH = [
     # 2026-11-30 업그레이드 요청 U-1129-4: 장중 분봉 기록 가지(Claude 예약 「장중 분봉 매일 쌓기」 평일 16:13 만 채움). 128시간 = 연말 휴장(12/31·1/1, 수 16시 → 다음 월 16시 120시간)을 넘기는 기준. 알림만(수리 요청은 열지 않음)
     dict(key='stale:intraday', br='intraday-data', path='intraday', label='장중 분봉 기록', rule='age', max_h=128, repair=False, hint='Claude 예약 「장중 분봉 매일 쌓기」(평일 16:13)가 돌았는지 확인'),    # 2026-12-01 업그레이드 요청 U-1201-2
     dict(key='stale:kofia-pc', br='main', path='data/kofia_pc', label='금투협 PC 사본', rule='age', max_h=128, repair=False, hint='PC 분봉 수집기(금투협 읽기 스레드)가 켜져 있는지 — 금투협은 평일 하루 한 번 새 기준일, 주말·휴일엔 안 바뀜'),
+    # 2026-12-02 업그레이드 요청 U-1202-1
+    dict(key='stale:reach-am', br='main', path='docs/reach/data/b1000.json', label='장중 도달 확률 10:00판', rule='trading_am', repair=True),
 ]
 
 
@@ -103,7 +105,8 @@ def check_run(c, st):
     """돌려주는 값: (문제 글 or None, 방금 다시 돌렸는지)"""
     if c.get('event') == 'schedule':   # 예약 실행만 본다(손으로 돌린 시험 실행은 빼기). 2026-11-26: 깨우기 장치(ops/wake)가 부른 실행(이름에 '깨우기')도 예약 실행으로 본다
         rs = gh('api', f'repos/{REPO}/actions/workflows/{c["wf"]}/runs?branch={c["br"]}&per_page=20').get('workflow_runs', [])
-        rs = [r for r in rs if r['event'] == 'schedule' or (r['event'] == 'workflow_dispatch' and '깨우기' in (r.get('display_title') or ''))][:6]
+        # 2026-12-02 업그레이드 요청 U-1202-1: 정시 시계(cfclock)가 부른 실행(이름에 '정시 시계')도 예약 실행으로 본다
+        rs = [r for r in rs if r['event'] == 'schedule' or (r['event'] == 'workflow_dispatch' and ('깨우기' in (r.get('display_title') or '') or '정시 시계' in (r.get('display_title') or '')))][:6]
     else:
         ev = f'&event={c["event"]}' if c.get('event') else ''   # event 가 있으면 그 실행만 본다
         rs = gh('api', f'repos/{REPO}/actions/workflows/{c["wf"]}/runs?branch={c["br"]}&per_page=6{ev}').get('workflow_runs', [])

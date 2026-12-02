@@ -6,6 +6,8 @@
 # 2026-12-02: 같은 작업 안에서 reach/rt.py 가 실시간 체결을 받아 '지금판' 확률표를 중계(rtrelay/)로 보낸다(웹판 '지금판(실시간)').
 # 저장: intraday-flow 가지. KIS 키는 Secrets 이름으로만 쓴다.
 name: intraday-flow
+# 2026-12-02 업그레이드 요청 U-1202-1: 정시 시계(cfclock)가 부른 실행에 이름을 붙여 감시(watchdog run:flow)가 진짜 수집을 보게 함
+run-name: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.part != 'test' && format('{0} · 정시 시계 {1}', github.workflow, github.event.inputs.part) || github.workflow }}
 on:
   schedule:
     - cron: '20 23 * * 0-4'   # 08:20 KST 월~금 — 오전(정시 시계는 08:02 에 부름 — 08:10판 계산 때문)
