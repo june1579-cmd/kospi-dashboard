@@ -14,7 +14,7 @@
   const BAD = ['error','connect','declined','missing'];
   const C = () => dash.colors;
   const CRIT = 'var(--cds-chart-status-critical)', MUTED = 'var(--cds-chart-muted)';
-  const REB = '#0ea5c6', RES = '#c026d3';   // 재진입 조합: 재매수(청록)·재매도(자주)
+  const REB = '#0ea5c6', RES = '#c026d3';   // 재진입 조합: 재매수(청록)·반등 실패 매도(자주)
   const B3C = ['#eab308', '#b39ddb', '#78350f'];   // 2015~2024 최적화 매수 1·2·3위(금·연한 보라·갈색)
   // KOSPI closes taken from news (not yet replaced by the KRX file)
   const repDates = () => { const d = dash.data('market'); return new Set(d.status === 'ok' ? d.data.filter(r => /보도치/.test(r.basis || '')).map(r => r.date) : []); };
@@ -579,8 +579,8 @@
     // 재진입 조합(헛신호 때 다시 사고팔기): 신호 표 2줄 + 지금 판단
     const reData = dash.data('reentry').data;
     const RE = [
-      {key: 're_b', act: '재매수', side: '매수', c: REB, rule: '판 뒤(엄격형 매도·재매도) RSI14 > 60이면 다시 산다', good: r => /^(상승 구간 중|20일 안 10%|큰 상승 직전)/.test(r.result), bad: r => /^헛신호/.test(r.result)},
-      {key: 're_s', act: '재매도', side: '매도', c: RES, rule: '산 뒤(엄격형 매수·재매수) 10거래일부터 10일선 < 104일선이면 다시 판다', good: r => /^(하락 구간 중|10% 이상 하락 앞|큰 하락 직전)/.test(r.result), bad: r => /^헛경보/.test(r.result)}];
+      {key: 're_b', act: '재매수', side: '매수', c: REB, rule: '판 뒤(엄격형 매도·반등 실패 매도) RSI14 > 60이면 다시 산다', good: r => /^(상승 구간 중|20일 안 10%|큰 상승 직전)/.test(r.result), bad: r => /^헛신호/.test(r.result)},
+      {key: 're_s', act: '반등 실패 매도', side: '매도', c: RES, rule: '산 뒤(엄격형 매수·재매수) 20거래일이 지나도 10일선 < 104일선이면 판다', good: r => /^(하락 구간 중|10% 이상 하락 앞|큰 하락 직전)/.test(r.result), bad: r => /^헛경보/.test(r.result)}];
     const reOf = r => RE.find(z => z.act === r.action);
     RE.forEach(a => {
       const evs = reData.filter(r => r.action === a.act), old = evs.filter(r => String(r.date) < '2026');
@@ -683,7 +683,7 @@
     const b3On = b3Data.filter(inR).filter(r => b3Of(r) && !hidden.has(b3Of(r).key));
     const s3On = s3Data.filter(inR).filter(r => s3Of(r) && !hidden.has(s3Of(r).key));
     const MK = alOn.map(r => ({date: r.date, sell: r.side === '매도', c: sigOf(r).c, o: sigOf(r).o != null ? sigOf(r).o : SIGS.indexOf(sigOf(r)) % 3, kospi: num(r.kospi)}))
-      .concat(reOn.map(r => ({date: r.date, sell: r.action === '재매도', c: reOf(r).c, o: 3, kospi: num(r.kospi)})))
+      .concat(reOn.map(r => ({date: r.date, sell: r.action === '반등 실패 매도' || r.action === '재매도', c: reOf(r).c, o: 3, kospi: num(r.kospi)})))
       .concat(b3On.filter(r => +r.rank <= 2 && r.start === '시작').map(r => ({date: r.date, sell: false, c: b3Of(r).c, o: 3 + +r.rank, kospi: num(r.kospi)})))   // 최적화 매수 1위(시작일만): 재진입 다음 층. 2·3위는 아래 표에만
       .concat(s3On.filter(r => +r.rank <= 2 && r.start === '시작').map(r => ({date: r.date, sell: true, c: s3Of(r).c, o: 3 + +r.rank, kospi: num(r.kospi)})));   // 최적화 매도 1위(시작일만). 2·3위는 아래 표에만
     let dS = 0, dB = 0;

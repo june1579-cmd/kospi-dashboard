@@ -574,11 +574,12 @@ def repaint_check(D):
 
 
 # ----------------------------------------------------------------------------- 재진입 조합(헛신호 때 다시 사고팔기)
-RE_RULE = {'재매수': '판 뒤(엄격형 매도 또는 재매도) RSI14 > 60이면 다시 산다',
-           '재매도': '산 뒤(엄격형 매수·재매수·처음 보유) 10거래일부터 10일선 < 104일선이면 다시 판다'}
+RE_WAIT = 20   # 산 뒤 기다리는 거래일(2026-12-02 사용자 결정: 10 → 20, 검증 research/reentry_wait · reentry-wait 가지)
+RE_RULE = {'재매수': '판 뒤(엄격형 매도 또는 반등 실패 매도) RSI14 > 60이면 다시 산다',
+           '반등 실패 매도': f'산 뒤(엄격형 매수·재매수·처음 보유) {RE_WAIT}거래일이 지나도 10일선 < 104일선이면 판다'}
 def reentry(D):
     """재진입 조합(2015~2026 탐색 추천 B): 엄격형 매도 → 현금, 엄격형 매수 → 보유, 현금일 때 RSI14>60 → 재매수,
-    보유 10거래일 뒤부터 SMA10<SMA104 → 재매도. 그날 장 마감 값으로 판단(매매는 다음 날 시가). 2015-01-02 보유로 시작."""
+    보유 RE_WAIT(20)거래일 뒤부터 SMA10<SMA104 → 반등 실패 매도(12/2 전 이름 '재매도', 기다리는 날 10). 그날 장 마감 값으로 판단(매매는 다음 날 시가). 2015-01-02 보유로 시작."""
     c = D['K'].close; idx = c.index; T = len(c); S = signal_series(D)
     sell = S[('매도', '엄격형')].values.astype(bool); buy = S[('매수', '엄격형')].values.astype(bool)
     dlt = c.diff(); gain = dlt.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean(); loss = (-dlt.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
@@ -599,7 +600,7 @@ def reentry(D):
         for t in range(max(0, i - 10), end + 1):
             if (c.iloc[t] >= lvl) if side == '매도' else (c.iloc[t] <= lvl):
                 win[side][idx[t]] = f"큰 {'하락' if side == '매도' else '상승'} 직전({d1.month}/{d1.day} {'고점' if side == '매도' else '바닥'} → {move:+.1f}%)"
-    pos, reason, since = 1, 0, 0; ev = []                    # reason: 0 처음 보유, 1 매도 신호, 2 매수 신호, 3 재매수, 4 재매도
+    pos, reason, since = 1, 0, 0; ev = []                    # reason: 0 처음 보유, 1 매도 신호, 2 매수 신호, 3 재매수, 4 반등 실패 매도
     for t in range(T):
         if t > 0: since += 1
         act = None; why = ''
@@ -607,15 +608,15 @@ def reentry(D):
             if sell[t]: pos, reason, since, act, why = 0, 1, 0, '매도 신호', '엄격형 매도 신호'
             else:
                 if buy[t]: reason, since = 2, 0
-                if reason in (0, 2, 3) and since >= 10 and not buy[t] and rs[t]:
-                    why = '엄격형 매수 헛신호 판정' if reason == 2 else ('재매수 뒤 하락' if reason == 3 else '보유 중 하락')
-                    pos, reason, since, act = 0, 4, 0, '재매도'
+                if reason in (0, 2, 3) and since >= RE_WAIT and not buy[t] and rs[t]:
+                    why = '엄격형 매수 뒤 반등 실패' if reason == 2 else ('재매수 뒤 반등 실패' if reason == 3 else '보유 중 하락')
+                    pos, reason, since, act = 0, 4, 0, '반등 실패 매도'
         else:
             if buy[t]: pos, reason, since, act, why = 1, 2, 0, '매수 신호', '엄격형 매수 신호'
             else:
                 if sell[t]: reason, since = 1, 0
                 if reason in (1, 4) and not sell[t] and rb[t]:
-                    why = '엄격형 매도 헛신호 판정' if reason == 1 else '재매도 뒤 회복'
+                    why = '엄격형 매도 헛신호 판정' if reason == 1 else '반등 실패 매도 뒤 회복'
                     pos, reason, since, act = 1, 3, 0, '재매수'
         if act: ev.append((t, act, why, pos))
     rows = []

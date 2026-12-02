@@ -94,13 +94,13 @@ def signal_rows(o, days):
             if hold and d in x: on.add(x[d])
             if t == 'exit': hold = False; dn.add(d)
         rows.append(('정밀 검증 전략(보유)', '보유', on, ix(up), ix(dn)))
-    # 재진입 규칙: 매수 신호·재매수 → 보유, 매도 신호·재매도 → 현금
+    # 재진입 규칙: 매수 신호·재매수 → 보유, 매도 신호·반등 실패 매도 → 현금
     if RE is not None:
         st = dict(zip(RE['date'], RE['state'])); cur, on = None, set(); M = rd(f'{o}/market_daily.csv')
         for d in M['date']:
             cur = st.get(d, cur)
             if cur == '보유' and d in x: on.add(x[d])
-        up = RE[RE['action'].isin(['매수 신호', '재매수'])]['date']; dn = RE[RE['action'].isin(['매도 신호', '재매도'])]['date']
+        up = RE[RE['action'].isin(['매수 신호', '재매수'])]['date']; dn = RE[RE['action'].isin(['매도 신호', '반등 실패 매도', '재매도'])]['date']
         rows.append(('재진입 규칙(보유)', '보유', on, ix(up), ix(dn)))
     fam(S3, '매도', ['최적화 1위', '최적화 2위', '최적화 3위'], lambda k: f'매도 {k}')
     fam(AL, '매도', ['민감형', '중간형', '엄격형'], lambda k: f'매도 {k}')
