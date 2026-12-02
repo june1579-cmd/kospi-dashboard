@@ -2,6 +2,47 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-02 09:52 KST · upgrade:U-1202-1 · 업그레이드 U-1202-1 · 분봉 수집기·한국투자 API(감시가 정시 시계로 도는 장중 수집 실패를 못 봄)
+
+- **문제**: 업그레이드 요청 `upgrade:U-1202-1`(12/02 08:52부터, 위험 낮음). 감시 `run:flow` 는 예약 실행과 이름에 '깨우기'가 든 실행만 보는데, 실제 장중 수집은 11/27 부터 정시 시계(cfclock)가 부르는 이름 없는 `workflow_dispatch` 라, 감시가 보는 실행은 스스로 취소된 늦은 예약 실행뿐이었습니다. 감시가 연 고장 요청은 없었습니다.
+- **원인**: 고장 아님 — 감시 거르기가 정시 시계 실행을 셈하지 않음. 최근 intraday-flow: 정시 시계 실행 46765855350(12/02 08:02 시작, 도는 중) · 46567148797(12/01 12:15 성공), 예약 실행 46738548225·46730958860·46644678034·46641080463 모두 cancelled.
+- **한 일**: 요청 `do` ①②③ 대로(커밋 bff3329).
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `.github/workflows/intraday-flow.yml` 실행 이름 | 없음(늘 `intraday-flow`) | `run-name` 한 줄 — 손 실행이고 part≠test 면 `intraday-flow · 정시 시계 am|pm`, 그 밖은 `intraday-flow` |
+| `intraday-flow.yml` 예약·concurrency·단계·입력·비밀값 | 그대로 | 수정 없음(`do` 밖) |
+| `watchdog.py` check_run 거르기(예약 실행만 보는 항목) | 예약 + 이름에 '깨우기' | 예약 + 이름에 '깨우기' 또는 '정시 시계'. `run:flow` 의 need 1 · 재시도 안 함 · 수리 요청 엶은 그대로 |
+| `watchdog.py` FRESH | `stale:kofia-pc` 로 끝 | 끝에 `stale:reach-am`(docs/reach/data/b1000.json · trading_am — 거래일 11:30 뒤 오늘 10:00판 없으면 멈춤 · 수리 요청 엶) |
+| `cfclock/`·`ops/wake/guard.py`·다른 감시 항목·판정·카톡 글 | 그대로 | 수정 없음(이름을 보지 않음 — grep 으로 확인) |
+| intraday-flow 실행 | — | 손으로 돌리지 않음(한국투자 API 수집, test 도 안 함) |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(화면 변경 아님) |
+| `ops/upgrade_queue.json` U-1202-1 | open | done(status · result · updated · by 만) |
+| 수리 요청 `upgrade:U-1202-1` | 열림 | 대기열 push 뒤 `ops-sync` 가 뺌. `state/repair_request.json` 은 직접 고치지 않음 |
+
+- **확인 결과**(요청 `check`): `watchdog` 손 실행 46782249699(09:50 시작, 8dc48ca) 성공 — 로그 "감시: 항목 37개 · 열린 문제 0개 · 알림 0통 · 확인 불가 0개". 바로 앞 실행 46780522339(09:37, 2cf798c)는 36개 → **1개 늚**(요청 글의 34→35 는 그 뒤 다른 항목이 늘어 숫자만 다름). 오늘 10:00판은 아직 계산 전(09:52)이라 `stale:reach-am` 은 11:30 뒤부터 판정. GitHub 의 intraday-flow 워크플로 이름이 push 뒤에도 `intraday-flow`(파일 읽기 오류 없음).
+- **남은 확인**: 실행 이름이 `intraday-flow · 정시 시계 pm` 으로 붙는지는 오늘 12:02 정시 시계 실행에서 봐야 합니다(이 회차 안에서는 확인 불가). 다음 업그레이드 점검이 `actions/workflows/intraday-flow.yml/runs` 의 display_title 로 봐 주면 됩니다.
+
+## 2026-12-02 09:52 KST · upgrade:U-1202-2 · 업그레이드 U-1202-2 · 감시·수리·업그레이드(README 에 12/01 새 워크플로 4개 없음·깨우기 대상 옛것)
+
+- **문제**: 업그레이드 요청 `upgrade:U-1202-2`(12/02 08:52부터, 위험 낮음). README 에 kofia-pc · krx-pub-watch · kis-night-check · reach-probe 가 없고, reach-bars · reach-night 가 표에 없으며, kospi-wake 대상에 예약을 내린 kofia-watch 가 있고 krx-pub-watch 가 없었습니다.
+- **원인**: 12/01 에 새 워크플로가 생긴 뒤 README 가 따라가지 않음(고장 아님).
+- **한 일**: README.md 만 고침(커밋 8dc48ca). 설명은 각 워크플로 머리말에서만 옮김, 분류는 `ops/systems.json` 대로.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| 표 · 코스피 대시보드 | 워크플로 4개 | + `reach-bars` · `reach-night`, 하는 일에 '새 판(08:10~20:10판)용 1분봉·모형과 20:10판' |
+| 표 · 원자료 수집 | '금투협 공표 시각 재기', `kofia-watch` | '금투협 자료 PC 사본 받기', `kofia-watch`(12/01 예약 내림) · `kofia-pc` · `krx-pub-watch`(12/01~12/04), 결과 파일 `data/kofia_pc` |
+| 표 · 분봉 수집기·한국투자 API | intraday-flow 까지 | intraday-flow 설명에 '새 판 6개 계산', + `kis-night-check`(손으로만) |
+| 표 · 시험·탐색 | — | + `reach-probe`(손으로만) |
+| '정해진 시각 장치 두 개' kospi-wake 대상 13개 | `kofia-watch` 포함 | `krx-pub-watch` 로 바꿈(`ops/wake/active.json` 과 같음) |
+| 코드·워크플로·화면 | 그대로 | 수정 없음(`do` 밖) |
+| `ops/upgrade_queue.json` U-1202-2 | open | done |
+| 수리 요청 `upgrade:U-1202-2` | 열림 | 대기열 push 뒤 `ops-sync` 가 뺌 |
+
+- **확인 결과**(요청 `check`, 짧은 python): 요청에 적힌 4개 이름 모두 README 에 `이름` 꼴로 나옴(4개 → 0개) · kospi-wake 목록 13개 = active.json workflows 파일들의 name 13개(차이 없음) · `git show --stat 8dc48ca` 은 README.md 만.
+- **보기만 한 것(요청 밖, 고치지 않음)**: 요청을 쓴 뒤 12/02 09:00~09:29 에 생긴 워크플로 3개(`research-reentry` · `rt-test` · `rtrelay-deploy`)는 README 에 아직 없습니다 — 전체 이름 검사로는 3개 남음. `do` 밖이라 넣지 않았고 다음 업그레이드 점검 몫입니다.
+
 ## 2026-12-01 09:51 KST · upgrade:U-1201-2 · 업그레이드 U-1201-2 · 감시·수리·업그레이드(감시에 새 kofia-pc 워크플로 실패·금투협 PC 사본 멈춤 추가)
 
 - **문제**: 수리 요청 1건 — 업그레이드 요청 `upgrade:U-1201-2`(12/01 08:58부터, 위험 낮음). 12/01 새로 생긴 `kofia-pc.yml`(PC 수집기가 금투협 자료를 바뀔 때만 보냄 → `data/kofia_pc`)이 `watchdog.py` 의 RUNS·FRESH 에 없어, 실패하거나 PC 가 며칠 꺼져 있어도 알림이 없었습니다. 감시가 연 고장 요청은 없었습니다.
