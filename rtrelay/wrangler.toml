@@ -4,6 +4,9 @@ main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
+[vars]
+PX_OPEN = "1"   # 시세를 모두에게 보임(2026-12-02 사용자 결정). "0" 이면 등록된 기기만.
+
 [[durable_objects.bindings]]
 name = "HUB"
 class_name = "Hub"

@@ -6,11 +6,12 @@
 const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+// PX_OPEN="1"(wrangler.toml, 2026-12-02 사용자 결정 "나만 보는 거야 상관없어 그냥 보이게 해")이면 기기 등록 없이 모두에게 시세까지 보낸다. 끄려면 값을 "0"으로.
 const strip = (msg) => { try { const j = JSON.parse(msg); delete j.px; if (j.ref_price) { delete j.ref_price.S_n; delete j.ref_price.F_n; } return JSON.stringify(j); } catch { return null; } };
 
 export class Hub {
   constructor(ctx, env) {
-    this.ctx = ctx; this.last = null; this.pub = null; this.saved = 0; this.ok = null; this.pend = {};
+    this.ctx = ctx; this.open = env.PX_OPEN === "1"; this.last = null; this.pub = null; this.saved = 0; this.ok = null; this.pend = {};
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
   async load() {
@@ -19,7 +20,7 @@ export class Hub {
   }
   async fetch(req) {
     const url = new URL(req.url); await this.load();
-    if (url.pathname === "/last") return new Response(this.pub || "null", { headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
+    if (url.pathname === "/last") return new Response((this.open ? this.last : this.pub) || "null", { headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
     if (url.pathname === "/approve") {
       const code = String((await req.json().catch(() => ({}))).code || "").trim(); const p = this.pend[code];
       if (!p || Date.now() - p.ts > 30 * 60e3) return J({ ok: false, why: "그 코드로 기다리는 기기가 없음(30분 지남·오타)" }, 404);
@@ -33,8 +34,8 @@ export class Hub {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426, headers: CORS });
     if (url.pathname === "/pub") { const pair = new WebSocketPair(); this.ctx.acceptWebSocket(pair[1], ["pub"]); return new Response(null, { status: 101, webSocket: pair[0] }); }
     if (this.ctx.getWebSockets().length >= 300) return new Response("busy", { status: 503 });
-    const d = url.searchParams.get("d") || ""; let role = "sub", h = "", code = null;
-    if (/^[A-Za-z0-9]{16,64}$/.test(d)) {
+    const d = url.searchParams.get("d") || ""; let role = this.open ? "vip" : "sub", h = "", code = null;
+    if (!this.open && /^[A-Za-z0-9]{16,64}$/.test(d)) {
       h = await sha(d);
       if (this.ok.includes(h)) role = "vip";
       else { code = String(parseInt(h.slice(0, 8), 16) % 1000000).padStart(6, "0");
