@@ -1,0 +1,24 @@
+# 재진입 조합 기다리는 날 다시 검증(2026-12-02). 수동 실행만. 결과는 reentry-wait 가지에 저장(main 자동 갱신과 겹치지 않음).
+name: research-reentry
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: research-reentry
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q -r requirements.txt
+      - run: python research/reentry_wait/run.py /tmp/rw
+      - name: 저장
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git worktree add -q --detach rw && cd rw && git checkout -q --orphan reentry-wait && git rm -rfq . >/dev/null
+          cp /tmp/rw/* . && git add -A && git commit -q -m "재진입 기다리는 날 검증 결과 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          git push -q -f origin HEAD:reentry-wait
