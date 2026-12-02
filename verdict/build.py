@@ -429,6 +429,16 @@ def main():
          'method': {'pool': '로그 오즈 = 기준선 + Σ s×(판 − 기준선) ÷ (1 + ρ(K−1))', 's': 't = 기준선 대비 개선 ÷ (1.645 × 묶음 부트스트랩 표준오차), 가중 s = t − 1 을 0~1 로 자름(5% 유의 전에는 0)', 'wf': '판별 확률 = 그 칸(과거 대비 자리 5칸·상태)의 과거 상승 비율, t−h일까지 끝난 사례만, 표본 ÷h 로 줄여 기준선 쪽으로 당김',
                     'honest': f'정직한 시험 = 가중치·상관을 {SPLIT} 전 자료로만 정하고 그 뒤 기간에 채점', 'versions': f'pandas {pd.__version__} · numpy {np.__version__}'}}
     # ---------- 기록(한 시간에 한 번까지)·채점
+    # 장중 고점·저점 예상(2026-12-03 사용자 요청 "최상단에 장중 상승률·하락률, 고점과 저점") — 장중 도달 확률 판 가운데 가장 새 판의 값을 그대로 옮긴다(합치기에는 넣지 않음, 표시만)
+    rng = None
+    for f in ('pre', 'post', 'eve', 'b0810', 'b0850', 'b1000', 'b1300', 'b1450', 'b2010'):
+        try:
+            bj = json.load(open(P('docs', 'reach', 'data', f + '.json'), encoding='utf-8')); L = bj.get('ladders') or {}; u, d_ = L.get('S_c_up'), L.get('S_c_dn'); sc = (bj.get('ref_price') or {}).get('S_c')
+            if not (u and d_ and u.get('q') and d_.get('q') and sc and bj.get('for_date') and bj.get('built')): continue
+            c = {'label': bj.get('label'), 'built': bj['built'], 'for_date': bj['for_date'], 'S_c': sc, 'up': {'q': u['q'], 'seen': u.get('seen')}, 'dn': {'q': d_['q'], 'seen': d_.get('seen')}}
+            if rng is None or (c['for_date'], c['built']) > (rng['for_date'], rng['built']): rng = c
+        except Exception: pass
+    V['range'] = rng
     logp = os.path.join(LOGD, 'pred_log.csv'); cols = ['made_kst', 'stage', 'base_date', 'target', 'h', 'target_date', 'base_close', 'base_rate', 'p_up', 'lo80', 'hi80', 'k']
     old = rd(logp) if os.path.exists(logp) else None; old = old if old is not None else pd.DataFrame(columns=cols)
     if not a.no_log:
