@@ -40,7 +40,7 @@
     box.replaceChildren(...TGT.map(([t, title]) => {
       const card = el('article', 'fo-card'); card.id = 'card-' + t; card.append(el('h3', '', title));
       const first = P.find((r) => r.key === `${t}_1`);
-      card.append(el('p', 'fo-sub', `기준 ${first ? first.asof : '—'}` + (t === 'ndx' && meta.ndx_src ? ` · ${meta.ndx_src}로 계산` : '') + (t === 'k200' ? ' (야간선물은 모형에 넣지 않음)' : '')));
+      card.append(el('p', 'fo-sub', `기준 ${first ? first.asof : '—'}` + (t === 'ndx' && meta.ndx_src ? ` · ${meta.ndx_src}로 계산` : '') + (t === 'k200' ? (first && first.night_in ? '' : ' (야간선물 끝 값이 아직 없어 모형만 — 06:37 계산부터 반영)') : '')));
       [1, 5, 20].forEach((h) => {
         const r = P.find((x) => x.key === `${t}_${h}`); if (!r) return;
         const row = el('div', 'fo-prow'); row.id = `p-${t}-${h}`;

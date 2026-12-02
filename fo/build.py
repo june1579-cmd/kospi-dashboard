@@ -504,12 +504,21 @@ def t_score(px, kr, us):
             nv = float(pd.to_numeric(r_['last_pct'] if live else r_[col], errors='coerce'))
             meta.update(night_hour=hs[-1], night_v=nv, night_t=(f'{int(lt[:2]) % 24:02d}:{lt[2:4]}' if live else f'{hs[-1] % 24:02d}:00'))
     fr['k200n'] = dict(df=k, iv=kr['vkospi'], night=hcol(col).shift(1), night_next=nv, p_dist=True)
-    if kx is not None and 'us_on' in kx: fr['k200'] = dict(df=k, iv=kr['vkospi'], X=kx.shift(1), x_next=kx.iloc[-1].to_numpy(float), night=kr['night_pct'].shift(1), night_next=nn)   # 그날 시초가 전에 끝난 미국 장·야간선물
+    if kx is not None and 'us_on' in kx: fr['k200'] = dict(df=k, iv=kr['vkospi'], X=kx.shift(1), x_next=kx.iloc[-1].to_numpy(float), night=kr['night_pct'].shift(1), night_next=nn, p_dist=True)   # 그날 시초가 전에 끝난 미국 장·야간선물
     else: unk('예측 성적표 — 코스피200 중심 이동', '간밤 미국 등락을 계산하지 못해 중심을 0으로 둠'); fr['k200'] = dict(df=k, iv=kr['vkospi'])
     post = js(os.path.join(ROOT, 'docs', 'reach', 'data', 'post.json')); so = (post.get('ref_price') or {}).get('S_o')   # 09:00 시가: 장중 도달 확률 09:10판(KIS 실시간)
     fr['k200o'] = dict(df=k, iv=kr['vkospi'], open_mode=True, open_next=float(so) if so and str(post.get('for_date', '')) > kr.index[-1] else np.nan)
     hol = set(json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays', [])) if os.path.exists(os.path.join(ROOT, 'pkg', 'holidays_kr.json')) else set()
     scorecard.run(T, fr, CTX.get('paths', {}), T['prob'] + CTX.get('prob_extra', []), hol, os.path.join(FD, 'pred_log.csv'), meta=meta)
+    # 1번 구역 코스피200 '다음 1거래일' 카드: 06:00 야간선물 끝 값이 들어와 있으면 그 값을 넣은 확률로 바꾼다(모형 값은 '다른 방법'에 남김). 2026-12-03 사용자 요청
+    nw = T.pop('_k200_night_now', None); nb = T.pop('_k200_night', None)
+    if nw and nb and us_in:
+        for r in T['prob']:
+            if r.get('key') != 'k200_1': continue
+            lo_, hi_ = scorecard.wilson(round(nw['p'] / 100 * nw['n']), nw['n'])
+            r['others'] = f"야간선물을 넣지 않은 모형({r.get('model', '')}) {r['up']:.1f}% — 같은 {nb['n']}거래일 적중 {nb['acc_model']:.1f}%" + (' · ' + r['others'] if r.get('others') else '')
+            r.update(up=round(nw['p'], 1), down=round(100 - nw['p'], 1), lo=round(lo_, 1), hi=round(hi_, 1), n=nw['n'], kind='야간선물 반영 — 짧은 표본', verdict='짧은 표본으로만 확인(야간선물 자료가 2025-06부터)', n_hold=nb['n'], acc_hold=nb['acc'], acc_base=nb['base'],
+                     features='야간선물 끝 값(06:00, 주간 종가 대비 %) → 시초가 갭 회귀 → 종가가 전일 종가 위에 있을 과거 비율', asof=r['asof'] + ' + 06:00 야간선물 끝 값', night_in=1)
     if (kr['k200_high'].tail(3).isna()).any(): unk('예측 성적표 — 코스피200 고점·저점', '최근 며칠 고가·저가가 저장소에 없어 그날은 채점하지 않음')
 
 
