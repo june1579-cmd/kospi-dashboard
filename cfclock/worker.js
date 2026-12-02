@@ -88,6 +88,28 @@ export async function act(env, task, t) {
   return "모르는 할 일 " + task;
 }
 
+// ---- 지금판(실시간) 감시·자동 복구 (2026-12-02 사용자 요청 "오류 감시")
+// 장중(평일 09:09~15:27) 3분마다 중계의 마지막 값 시각을 본다. 150초 넘게 멈춰 있으면 중계만 따로 돌리는 실행(rt-test relay)을 출발시킨다(하루 3번까지 — 휴장일에 헛돌지 않게).
+// 두 번째 복구부터는 감시(watchdog)도 바로 불러 카카오톡 알림이 나가게 한다.
+export async function rtCheck(env, ms) {
+  const t = kst(ms);
+  if (t.dow === 0 || t.dow === 6 || t.hm < "09:09" || t.hm > "15:27") return [`${t.date} ${t.hm} 지금판 감시: 장중 아님`];
+  if (!env.RT) return [`${t.date} ${t.hm} 지금판 감시: 중계 연결(RT) 없음`];
+  let age = null, why = "";
+  try { const r = await env.RT.fetch("https://rt/last"); const j = await r.json(); age = j && j.ts ? (ms - j.ts) / 1000 : null; if (age === null) why = "값 없음"; }
+  catch (e) { why = "중계 응답 없음 " + e; }
+  if (age !== null && age < 150) return [`${t.date} ${t.hm} 지금판 감시: 정상(${age.toFixed(0)}초 전)`];
+  if (!env.GH_TOKEN) return [`${t.date} ${t.hm} 지금판 멈춤 — GH_TOKEN 없어 복구 못 함`];
+  const r = await gh(env, `/actions/workflows/rt-test.yml/runs?per_page=30`);
+  const runs = r.ok ? ((await r.json()).workflow_runs || []).filter((x) => kst(Date.parse(x.created_at)).date === t.date && /relay/.test(x.display_title || "")) : [];
+  const head = `${t.date} ${t.hm} 지금판 멈춤(${age === null ? why : age.toFixed(0) + "초째"})`;
+  if (runs.some((x) => x.status !== "completed" && ms - Date.parse(x.created_at) < 6 * 60e3)) return [head + " — 복구 실행이 막 출발함, 기다림"];
+  if (runs.length >= 3) return [head + " — 오늘 복구 3번 시도함, 더 하지 않음(휴장일이거나 한국투자 실시간 문제)"];
+  const out = [head + " → 복구 " + (runs.length + 1) + "번째: " + await dispatch(env, "rt-test.yml", { mode: "relay", until: t.hm < "12:00" ? "12:01" : "15:46" })];
+  if (runs.length >= 1) out.push("감시 부름: " + await dispatch(env, "watchdog.yml", {}));
+  return out;
+}
+
 export async function tick(env, ms) {
   const t = kst(ms);
   if (t.dow === 0 || t.dow === 6) return [`${t.date} ${t.hm} 주말 — 건너뜀`];
@@ -104,7 +126,7 @@ export async function tick(env, ms) {
 
 export default {
   async scheduled(event, env, ctx) {
-    const out = await tick(env, event.scheduledTime);
+    const out = String(event.cron || "").startsWith("*/3") ? await rtCheck(env, event.scheduledTime) : await tick(env, event.scheduledTime);
     for (const l of out) console.log(l);
   },
   async fetch(req, env) {

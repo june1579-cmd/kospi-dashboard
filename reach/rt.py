@@ -95,7 +95,7 @@ def quant(levels, p, sign):
     return out
 
 
-def ladders(B, st):
+def ladders(B, st, age=None, rc=0):
     """지금판: 바탕 판의 분포를 지금 가격·지금까지의 고가·저가·남은 시간으로 다시 본 확률표(검증 전).
     · 10:00판 이후: 바탕 판의 '지금 가격 기준' 분포(남은 장에 x% 더 오를·내릴 확률)를 남은 시간의 제곱근만큼 줄여 지금 가격에서 다시 잰다.
     · 09:10판만 있을 때: 09:10판 사다리를 지금까지의 고가·저가에서 잘라 다시 나눈다(09:10판 계산과 같은 방식)."""
@@ -107,6 +107,7 @@ def ladders(B, st):
         if not d: continue
         nl = (L.get(I + '_n_up') or {}).get('p'), (L.get(I + '_n_dn') or {}).get('p')
         refs = {'c': (B.get('ref_price') or {}).get(I + '_c'), 'o': d.get('o') or (B.get('ref_price') or {}).get(I + '_o')}
+        rp[I + '_n'] = d['p']
         for r, ref in refs.items():
             if not ref: continue
             rp[f'{I}_{r}'] = ref
@@ -123,7 +124,8 @@ def ladders(B, st):
         for side, npl in (('up', nl[0]), ('dn', nl[1])):
             if npl: out[f'{I}_n_{side}'] = {'p': [round(interp(npl, x / sc), 1) for x in lv]}
     return {'v': 1, 'ts': int(time.time() * 1000), 'asof': n.strftime('%Y-%m-%d %H:%M:%S'), 'for_date': B['for_date'], 'base': B.get('label'), 'base_asof': B['asof'],
-            'scale': round(sc, 3), 'has_n': bool(L.get('S_n_up')), 'levels_n': len(lv), 'ref_price': rp, 'ladders': out}
+            'scale': round(sc, 3), 'has_n': bool(L.get('S_n_up')), 'levels_n': len(lv), 'ref_price': rp, 'ladders': out,
+            'px': {k: v for k, v in st.items() if v}, 'age': age or {}, 'rc': rc}   # px(시세)는 중계가 등록된 기기에만 보낸다
 
 
 async def run(a):
@@ -133,12 +135,12 @@ async def run(a):
     relay = os.environ.get('RT_RELAY_URL'); rkey = os.environ.get('RT_RELAY_KEY')
     end = now() + timedelta(seconds=a.probe) if a.probe else now().replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0)
     st = {'S': None, 'F': None}; cnt = {}; gaps = {}; last = {}; samples = {}; sent = 0; dirty = False; acks = []
-    rws = None; rlast = 0.0; back = 1; boards = Boards(); nob = 0
+    rws = None; rlast = 0.0; back = 1; boards = Boards(); nob = 0; rc = -1
     while now() < end:
         try:
             async with websockets.connect(WS, ping_interval=None, open_timeout=15) as ws:
                 for tr, k in subs: await ws.send(sub(key, tr, k)); await asyncio.sleep(0.3)
-                back = 1
+                back = 1; rc += 1; t_conn = time.time()
                 while now() < end:
                     try: msg = await asyncio.wait_for(ws.recv(), timeout=1.0)
                     except asyncio.TimeoutError: msg = None
@@ -149,6 +151,12 @@ async def run(a):
                             if k in last: gaps.setdefault(k, []).append(t - last[k])
                             last[k] = t
                             if a.probe and len(samples.setdefault(k, [])) < 2: samples[k].append(raw[:14])
+                    # 스스로 고치기(2026-12-02 오류 감시): 장중인데 한쪽 시세가 45초 넘게 안 오면 연결을 끊고 다시 붙는다
+                    hmn = now().hour * 60 + now().minute
+                    for k, (a0, a1) in (('S', (9 * 60 + 1, 15 * 60 + 29)), ('F', (8 * 60 + 46, 15 * 60 + 44))):
+                        if not a.probe and a0 <= hmn <= a1 and time.time() - max(last.get(k, 0), t_conn) > 45:
+                            raise RuntimeError(('지수' if k == 'S' else '선물') + ' 시세가 45초 넘게 안 옴')
+                    if msg and msg[0] in '01': pass
                     elif msg:
                         j = json.loads(msg); h = j.get('header', {})
                         if h.get('tr_id') == 'PINGPONG': await ws.send(msg)
@@ -163,7 +171,7 @@ async def run(a):
                                 continue
                             if rws is None:
                                 rws = await websockets.connect(relay.replace('https://', 'wss://') + '/pub', additional_headers={'Authorization': 'Bearer ' + rkey}, open_timeout=10)
-                            await rws.send(json.dumps(ladders(B, st), ensure_ascii=False, separators=(',', ':')))
+                            await rws.send(json.dumps(ladders(B, st, {k: round(time.time() - v, 1) for k, v in last.items()}, rc), ensure_ascii=False, separators=(',', ':')))
                             sent += 1; rlast = time.time(); dirty = False
                             if sent in (1, 100) or sent % 5000 == 0: print('중계로 보냄', sent, '번째', now().strftime('%H:%M:%S'), '바탕', B.get('label'), flush=True)
                         except Exception as e:

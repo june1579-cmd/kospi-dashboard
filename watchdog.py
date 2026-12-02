@@ -225,12 +225,29 @@ def sync_only():
     return 0
 
 
+def check_rt():
+    """2026-12-02(사용자 요청 '오류 감시'): 지금판(실시간) 중계의 마지막 값이 장중(평일 09:10~15:25)에 5분 넘게 멈춰 있으면 알린다.
+    자동 복구는 정시 시계(cfclock)가 3분마다 한다 — 여기는 그래도 안 풀릴 때 카카오톡으로 알리는 몫."""
+    hm = NOW.hour * 60 + NOW.minute; lab = '지금판(실시간 도달 확률)'
+    if not trading_day(NOW.date()) or not (9 * 60 + 10 <= hm <= 15 * 60 + 25): return {'rt:down': (lab, '__keep__')}
+    import urllib.request
+    try:
+        j = json.load(urllib.request.urlopen(urllib.request.Request('https://kospi-rt-relay.june1579.workers.dev/last', headers={'User-Agent': 'kospi-watchdog'}), timeout=15))
+        age = NOW.timestamp() - j['ts'] / 1000
+    except Exception as ex:
+        return {'rt:down': (lab, f'지금판(실시간) 중계에 닿지 않음 — {str(ex)[:60]} · Cloudflare 중계(kospi-rt-relay) 확인 필요')}
+    if age < 300: return {'rt:down': (lab, None)}
+    return {'rt:down': (lab, f"지금판(실시간) 멈춤 — 마지막 값 {j.get('asof', '')[11:]}({age / 60:.0f}분 전) · 자동 복구(3분마다, 하루 3번)로 안 풀림 — 한국투자 실시간 연결·수집 작업 확인 필요")}
+
+
 def main():
     st = json.load(open(STATE, encoding='utf-8')) if os.path.exists(STATE) else {}
     before = json.dumps(st, ensure_ascii=False, sort_keys=True); msgs = []; errs = []
     try: wake = check_wake()
     except Exception as ex: wake = {}; errs.append(f'깨우기 장치: 확인 불가({str(ex)[:80]})')
-    extra = [dict(key=k, label=lab, text=txt, repair=True, content=True) for k, (lab, txt) in {**check_content(), **wake}.items()]
+    try: rtc = check_rt()
+    except Exception as ex: rtc = {}; errs.append(f'지금판 실시간: 확인 불가({str(ex)[:80]})')
+    extra = [dict(key=k, label=lab, text=txt, repair=True, content=True) for k, (lab, txt) in {**check_content(), **wake, **rtc}.items()]
     for c in RUNS + FRESH + extra:
         try:
             if c.get('content'): txt = c['text']

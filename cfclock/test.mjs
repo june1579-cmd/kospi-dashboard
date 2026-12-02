@@ -25,3 +25,13 @@ for (const [s, note] of [["2026-11-26T21:31:00Z","금 06:31 pre"],["2026-11-26T2
 }
 state.pre.status = ["야간선물 없음"]; log.length = 0;
 console.log("\n# 07:20 pre? (빠진 값 있음)"); (await tick(env, at("2026-11-26T22:20:00Z"))).forEach(l => console.log(" ", l));
+
+// 지금판 감시
+import { rtCheck } from "./worker.js";
+const mk = (ageSec, ms) => ({ GH_TOKEN: "x", RT: { fetch: async () => new Response(JSON.stringify(ageSec === null ? null : { ts: ms - ageSec * 1000 })) } });
+for (const [s, age, runs, note] of [["2026-12-02T01:00:00Z", 5, [], "10:00 정상"], ["2026-12-02T01:00:00Z", 400, [], "10:00 멈춤 → 복구 1"],
+  ["2026-12-02T04:00:00Z", 400, [{ created_at: "2026-12-02T01:00:10Z", status: "completed", display_title: "rt-test relay" }], "13:00 멈춤 → 복구 2 + 감시"],
+  ["2026-12-02T04:00:00Z", 400, [{ created_at: "2026-12-02T03:58:10Z", status: "in_progress", display_title: "rt-test relay" }], "13:00 막 출발함"],
+  ["2026-12-02T04:00:00Z", null, [1, 2, 3].map(() => ({ created_at: "2026-12-02T01:00:10Z", status: "completed", display_title: "rt-test relay" })), "3번 다 씀"], ["2026-12-02T07:00:00Z", 400, [], "16:00 장중 아님"]]) {
+  state.runs = runs; log.length = 0; const ms = at(s); const out = await rtCheck(mk(age, ms), ms); console.log("\n#", note); out.forEach(l => console.log(" ", l)); log.filter(l => l.startsWith("POST")).forEach(l => console.log("   ↳", l));
+}
