@@ -343,15 +343,16 @@ function tick(){
     else{ const k2c=V.targets.k200.close, same=k2c&&Math.abs(R.S_c/k2c-1)<5e-4, ref=T==='k200'?R.S_c:(same?V.targets[T].close:null);
       const liveS=px.S&&px.S.h&&px.S.l&&px.for_date===R.for_date&&px.ts&&Date.now()-px.ts<8*3600e3&&k.s>=OPEN;
       const oU=liveS?(px.S.h/R.S_c-1)*100:(R.up.seen!=null?+R.up.seen:null), oD=liveS?(px.S.l/R.S_c-1)*100:(R.dn.seen!=null?+R.dn.seen:null);
-      const done=k.d>R.for_date||(k.d===R.for_date&&k.s>CLOSE), q=(o,p)=>+o.q[p], lv=x=>ref?f2(ref*(1+x/100)):'—';
-      const one=(o,ob,hi)=>{ const m=q(o,'0.5'), a=q(o,'0.1'), b=q(o,'0.9'); let est=m; if(ob!=null)est=hi?Math.max(m,ob):Math.min(m,ob);
+      const CV=T==='kospi'&&V.conv&&V.conv.kospi||null, bH=CV?CV.hi.b:1, bL=CV?CV.lo.b:1;   // 코스피 = 코스피200 등락률 × 배율(고점·저점 따로)
+      const done=k.d>R.for_date||(k.d===R.for_date&&k.s>CLOSE), lv=x=>ref?f2(ref*(1+x/100)):'—';
+      const one=(o,ob,hi)=>{ const sc=hi?bH:bL, m=+o.q['0.5']*sc, a=+o.q['0.1']*sc, b=+o.q['0.9']*sc; if(ob!=null)ob*=sc; let est=m; if(ob!=null)est=hi?Math.max(m,ob):Math.min(m,ob);
         return ob!=null?{v:ob,sub:done?'오늘 확정':`지금까지 · 끝까지 예상 ${sg(est)}`,est}:{v:m,sub:`예상(중앙값) · 80% 범위 ${sg(a)} ~ ${sg(b)}`,est:m,a,b}; };
       const U=one(R.up,oU,true), D=one(R.dn,oD,false);
       $('rng').innerHTML=rc('장중 상승률 <span class="tag">'+(oU!=null?'관측':'예상')+'</span>',`<span class="${col(U.v)}">${sg(U.v)}</span>`,U.sub)
         +rc('장중 하락률 <span class="tag">'+(oD!=null?'관측':'예상')+'</span>',`<span class="${col(D.v)}">${sg(D.v)}</span>`,D.sub)
         +rc('고점',lv(U.v),oU!=null?(done?'오늘 확정':`끝까지 예상 ${lv(U.est)}`):(ref?`80% 범위 ${lv(U.a)} ~ ${lv(U.b)}`:'기준 종가가 달라 환산 못 함'))
         +rc('저점',lv(D.v),oD!=null?(done?'오늘 확정':`끝까지 예상 ${lv(D.est)}`):(ref?`80% 범위 ${lv(D.a)} ~ ${lv(D.b)}`:'기준 종가가 달라 환산 못 함'));
-      $('rng-note').textContent=`${md(R.for_date)}(${dow(R.for_date)}) 장 · 전 종가 대비(고점이 전 종가보다 낮으면 −, 저점이 높으면 +) · 근거: 장중 도달 확률 ${R.label||''} ${R.built||''}`+(T==='kospi'?' · 코스피는 코스피200 등락률로 환산':'')+(liveS?' · 고점·저점은 실시간':''); } }
+      $('rng-note').textContent=`${md(R.for_date)}(${dow(R.for_date)}) 장 · 전 종가 대비(고점이 전 종가보다 낮으면 −, 저점이 높으면 +) · 근거: 장중 도달 확률 ${R.label||''} ${R.built||''}`+(T==='kospi'?(CV?` · 코스피는 코스피200 등락률 × ${CV.hi.b}(고점)·${CV.lo.b}(저점)로 환산 — ${CV.src}, 최근 ${CV.hi.n_test}거래일 평균 오차 고점 ±${CV.hi.mae}%p·저점 ±${CV.lo.mae}%p(1:1 환산이면 ±${CV.hi.mae_11}·±${CV.lo.mae_11}%p)`:' · 코스피는 코스피200 등락률로 환산'):'')+(liveS?' · 고점·저점은 실시간':''); } }
   // 실시간 칸
   const c2=V.targets.k200.close, cell=(n,v,s)=>`<div><span>${n}</span><b>${v}</b><span>${s||''}</span></div>`;
   const pc=(p,c)=>c&&p?`<span class="${p>=c?'up':'dn'}">${p>=c?'+':''}${((p/c-1)*100).toFixed(2)}%</span>`:'';

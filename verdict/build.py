@@ -439,6 +439,27 @@ def main():
             if rng is None or (c['for_date'], c['built']) > (rng['for_date'], rng['built']): rng = c
         except Exception: pass
     V['range'] = rng
+    # 코스피200 등락률 → 코스피 환산 배율(2026-12-03 사용자 지시 "1·2번 진행"). 지수 일별 고가·저가(data/idx_ohlc.csv)가 있으면 고점·저점 실측으로, 없으면 종가 등락률로 구한다.
+    #   배율은 원점을 지나는 직선(코스피 % = b × 코스피200 %), 오차는 그날 앞의 자료로만 정한 배율로 잰다(최근 500거래일, 배율은 그 앞 750거래일).
+    def _conv(x, y):
+        ok = ~np.isnan(x) & ~np.isnan(y); x, y = x[ok], y[ok]; m = len(x)
+        if m < 300: return None
+        b = float((x[-750:] * y[-750:]).sum() / (x[-750:] ** 2).sum()); e1, eb = [], []
+        for i in range(max(250, m - 500), m):
+            xs, ys = x[max(0, i - 750):i], y[max(0, i - 750):i]; bi = float((xs * ys).sum() / (xs ** 2).sum())
+            e1.append(abs(y[i] - x[i])); eb.append(abs(y[i] - bi * x[i]))
+        return {'b': round(b, 3), 'n': int(min(m, 750)), 'n_test': len(eb), 'mae': round(float(np.mean(eb)), 3), 'mae_11': round(float(np.mean(e1)), 3), 'p90': round(float(np.quantile(eb, .9)), 3)}
+    conv = None
+    try:
+        oh = pd.read_csv(P('data', 'idx_ohlc.csv')); pv = {c: oh.pivot(index='date', columns='idx', values=c) for c in ('high', 'low', 'close')}
+        pc_ = pv['close'].shift(1); hi = 100 * (pv['high'] / pc_ - 1); lo = 100 * (pv['low'] / pc_ - 1); hi, lo = hi.dropna(subset=['kospi', 'k200']), lo.dropna(subset=['kospi', 'k200'])
+        ch, cl = _conv(hi.k200.to_numpy(float), hi.kospi.to_numpy(float)), _conv(lo.k200.to_numpy(float), lo.kospi.to_numpy(float))
+        if ch and cl: conv = {'kospi': {'src': '장중 고가·저가 실측', 'from': str(hi.index[-ch['n']]), 'to': str(hi.index[-1]), 'hi': ch, 'lo': cl}}
+    except Exception: pass
+    if conv is None:
+        ck, c2 = tg['kospi'][1], tg['k200'][1]; cc = _conv(100 * (c2[1:] / c2[:-1] - 1), 100 * (ck[1:] / ck[:-1] - 1))
+        if cc: conv = {'kospi': {'src': '종가 등락률(고가·저가 자료가 아직 없음)', 'from': None, 'to': D0, 'hi': cc, 'lo': cc}}
+    V['conv'] = conv
     logp = os.path.join(LOGD, 'pred_log.csv'); cols = ['made_kst', 'stage', 'base_date', 'target', 'h', 'target_date', 'base_close', 'base_rate', 'p_up', 'lo80', 'hi80', 'k']
     old = rd(logp) if os.path.exists(logp) else None; old = old if old is not None else pd.DataFrame(columns=cols)
     if not a.no_log:

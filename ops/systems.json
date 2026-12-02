@@ -123,6 +123,13 @@
      "label": "통합 결론 웹판 자료",
      "max_h": 40,
      "trading_only": true
+    },
+    {
+     "br": "main",
+     "path": "data/idx_ohlc.csv",
+     "label": "지수 일별 고가·저가",
+     "max_h": 40,
+     "trading_only": true
     }
    ]
   },
