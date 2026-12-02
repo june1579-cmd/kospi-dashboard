@@ -220,6 +220,11 @@ def build_kr(DV, px):
     fx = rd(os.path.join(MAIN, 'fx_daily.csv'))
     kr['usdkrw'] = fx.set_index('date')['usdkrw'] if fx is not None else np.nan
     if 'usdkrw' in cl: kr['usdkrw'] = kr['usdkrw'].fillna(cl['usdkrw'])
+    # 2026-12-03 수리: 위 두 출처는 그날 환율이 다음 날에야 들어온다(공개 수집 = 하루 늦음, 야후 일봉 = 런던 자정 마감). 비는 날은 야후 15분봉의 15:30 값(fo/data/fx_1530.csv)으로 채운다 — 공식 값이 들어오면 그 값으로 바뀐다
+    f15 = rd(os.path.join(FD, 'fx_1530.csv'))
+    if f15 is not None and len(f15):
+        s15 = f15.drop_duplicates('date', keep='last').set_index('date')['usdkrw'].reindex(kr.index); CTX['fx15'] = [d for d in kr.index[-10:] if pd.isna(kr['usdkrw'].get(d)) and pd.notna(s15.get(d))]
+        kr['usdkrw'] = pd.to_numeric(kr['usdkrw'], errors='coerce').fillna(pd.to_numeric(s15, errors='coerce'))
     qexp = set(); mexp = set()
     for y in range(2000, int(days[-1][:4]) + 2):
         for mth in range(1, 13):
@@ -545,7 +550,7 @@ def t_sources(us, kr, cf):
          ('KRX 공표 풋/콜·대표 내재변동성', 'KRX 정보데이터시스템(로그인)', lv(kr, 'pcr_krx'), fv(kr, 'pcr_krx') + '~', '월~금 19:17', ''),
          ('옵션 행사가별 미결제(월물·위클리)', 'KRX 정보데이터시스템(로그인)', lv(kr, 'm_pcoi'), fv(kr, 'm_pcoi') + '~', '월~금 19:17', '월물 4개·지수 ±25%, 위클리 ±20% 범위만 저장'),
          ('VKOSPI·코스피', '코스피 대시보드 수집(out/market_daily.csv)', lv(kr, 'vkospi'), fv(kr, 'vkospi') + '~', '코스피 대시보드 갱신 때', ''),
-         ('원/달러', '코스피 대시보드 수집, 없으면 야후', lv(kr, 'usdkrw'), fv(kr, 'usdkrw') + '~', '거래일마다', '')]
+         ('원/달러', '코스피 대시보드 수집, 없으면 야후(일봉 → 15:30 값)', lv(kr, 'usdkrw'), fv(kr, 'usdkrw') + '~', '거래일마다(15:30 뒤 첫 계산)', ('최근 ' + '·'.join(md(d) for d in CTX.get('fx15', [])) + ' 은 야후 15:30 값(공식 값이 들어오면 바뀜)') if CTX.get('fx15') else '')]
     T['sources'] = [{'id': f's{i}', '지표': r[0], '출처': r[1], '기준': r[2], '기간': r[3], '갱신': r[4], '비고': r[5]} for i, r in enumerate(R)]
     K = kr.index[-1]
     for c, nm in (('fut_oi_front', '선물 근월물 미결제(KRX)'), ('foreign_amt', '선물 투자자별 순매수 금액(KRX)'), ('pcr_krx', 'KRX 공표 풋/콜'), ('iv_rep', '대표 내재변동성'), ('m_pcoi', '옵션 행사가별 미결제'), ('foreign_ct', '선물 투자자별 계약 수'), ('vkospi', 'VKOSPI')):

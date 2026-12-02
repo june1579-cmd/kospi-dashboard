@@ -14,6 +14,9 @@ on:
     - cron: '36 14 * * 1-5'   # 23:36 KST 월~금 — 성적표 '개장 직후' 예측(S&P500·나스닥100 뉴욕 09:30 시가, 겨울 시간)
     - cron: '36 13 * * 1-5'   # 22:36 KST 월~금 — 같은 것, 미국 서머타임용(겨울에는 장이 안 열려 시가가 없으므로 예측을 적지 않고 지나감)
     - cron: '17 11 * * 1-5'   # 20:17 KST 월~금 — 성적표 코스피200 1차(전날 저녁) 예측: 20:10판(reach-night 20:07)이 받은 야간선물 20시 값 반영. 2026-12-01 추가
+    - cron: '17 16 * * 1-5'   # 01:17 KST 화~토 — 성적표 코스피200 '야간 갱신': 야간선물 지금 값 반영(2026-12-03). 22:36·23:36 계산도 같은 일을 함
+    - cron: '17 18 * * 1-5'   # 03:17 KST
+    - cron: '17 20 * * 1-5'   # 05:17 KST
   workflow_run:              # 2026-11-24: 코스피 대시보드 갱신(15:43 잠정 투자자별·VKOSPI, 08:23 야간선물 등)이 끝나면 바로 웹판도 다시 계산(KRX 로그인 없음)
     workflows: [dashboard-update]
     types: [completed]
@@ -23,6 +26,7 @@ on:
       krx:
         description: 'KRX 로그인 자료도 새로 받기(true / false)'
         default: 'true'
+      night_backfill: {description: '야간선물 시각별 값 과거 몇 세션 받기(0 = 최근만)', default: '0'}
 permissions:
   actions: write
   contents: write
@@ -105,6 +109,16 @@ jobs:
         # 코스피 대시보드 갱신 직후(workflow_run) 계산은 평소 한국 자료만 새로 반영하되, 미국 일봉이 하루 밀려 있으면(06:37 예약이 빠진 날) 그때만 미국도 받는다(2026-11-26)
         run: |
           if [ "${{ github.event_name }}" != "workflow_run" ] || python fo/us_due.py; then python fo/collect_us.py; else echo "미국 자료는 제때 들어와 있어 다시 받지 않음"; fi
+      - name: 야간선물 시각별 값(한국투자 1분봉) · 원/달러 15:30 값 — 수집되는 대로 예측에 반영(2026-12-03)
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          python fo/collect_us.py fx open || true
+          B="${{ github.event.inputs.night_backfill }}"
+          if [ -n "$B" ] && [ "$B" != "0" ]; then python fo/night_bars.py --backfill "$B"; else python fo/night_bars.py; fi
       - name: 지표·방향 확률 계산 → 웹판 자료(docs/fo/data)
         run: if [ -f fo/build.py ]; then python fo/build.py --deriv _deriv/deriv/data; else echo "build.py 없음 — 수집만"; fi
       - name: 결과 저장(main)

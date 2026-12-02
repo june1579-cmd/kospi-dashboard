@@ -10,6 +10,7 @@
 원칙: 못 받은 값은 추정하지 않는다(빈칸 = 확인 불가). 실패한 출처는 기존 파일을 그대로 두고 status 에 사유를 적는다.
 """
 import concurrent.futures as cf
+import csv
 import datetime as dt
 import io
 import json
@@ -278,10 +279,34 @@ def open_today():
     mark('open', bool(got), note=' · '.join(got) or '받지 못함')
 
 
+def fx():
+    """원/달러 — 한국 거래일마다 15:30(한국 장 마감) 시점 값. 야후 15분봉(KRW=X)에서 그 시각 이전 마지막 봉 종가.
+    일봉(런던 자정 기준)은 다음 날 09:00 KST 에야 끝나고 공개 수집 저장소 값은 하루 늦어, 저녁·아침 계산에 그날 환율이 빠지던 문제(2026-12-03 수리). 쌓아 두는 파일: fo/data/fx_1530.csv"""
+    p = os.path.join(DATA, 'fx_1530.csv'); old = {}
+    if os.path.exists(p):
+        for r in csv.DictReader(open(p, encoding='utf-8')): old[r['date']] = r
+    res = get('https://query1.finance.yahoo.com/v8/finance/chart/KRW%3DX', params={'interval': '15m', 'range': '1mo'}).json()['chart']['result'][0]
+    ts = res.get('timestamp') or []; cl = res['indicators']['quote'][0]['close']; now = dt.datetime.now(KST); by = {}
+    for t, c in zip(ts, cl):
+        if c is None: continue
+        d = dt.datetime.fromtimestamp(t, KST)
+        if d.weekday() >= 5 or d.hour * 60 + d.minute > 15 * 60 + 30: continue
+        by[d.strftime('%Y-%m-%d')] = (d.strftime('%H:%M'), float(c))
+    n = 0
+    for d, (hm, c) in by.items():
+        if hm < '14:30': continue                                    # 15:30 에 가까운 봉이 없으면(휴일·자료 빈 날) 적지 않는다
+        if d == now.strftime('%Y-%m-%d') and now.hour * 60 + now.minute < 15 * 60 + 32: continue   # 오늘 15:30 전이면 아직
+        old[d] = {'date': d, 'usdkrw': round(c, 2), 'bar_kst': hm, 'src': '야후 KRW=X 15분봉(15:30 이전 마지막 봉)'}; n += 1
+    with open(p, 'w', encoding='utf-8', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=['date', 'usdkrw', 'bar_kst', 'src']); w.writeheader(); w.writerows(old[k] for k in sorted(old))
+    last = max(old) if old else ''
+    mark('fx_1530', bool(n), last, f'{n}일 갱신 · 전체 {len(old)}일')
+
+
 def main():
-    todo = sys.argv[1:] or ['cftc', 'cboe_pc', 'vix', 'px', 'open']
+    todo = sys.argv[1:] or ['cftc', 'cboe_pc', 'vix', 'px', 'open', 'fx']
     for t in todo:
-        try: {'cftc': cftc, 'cboe_pc': cboe_pc, 'vix': vix, 'px': px, 'open': open_today}[t]()
+        try: {'cftc': cftc, 'cboe_pc': cboe_pc, 'vix': vix, 'px': px, 'open': open_today, 'fx': fx}[t]()
         except Exception as e: mark(t, False, note=repr(e))
     sp = os.path.join(DATA, 'status.json')
     old = json.load(open(sp, encoding='utf-8')) if os.path.exists(sp) else {}
