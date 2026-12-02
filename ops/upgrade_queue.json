@@ -421,34 +421,34 @@
   {
    "id": "U-1202-1",
    "created": "2026-12-02 08:52",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "분봉 수집기·한국투자 API",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "감시가 정시 시계로 도는 장중 수집(intraday-flow) 실패를 못 봄 — 새 판 계산 포함",
    "evidence": "watchdog.py 의 run:flow 는 event='schedule' 이라 check_run(104~106줄)이 예약 실행과 이름에 '깨우기'가 든 workflow_dispatch 실행만 본다. 그런데 intraday-flow 의 실제 수집(오전 08:02·오후 12:02 — 08:10·08:50·09:10·10:00·13:00·14:50·15:40판 계산 포함)은 11/27 부터 정시 시계(cfclock/worker.js 의 dispatch, 입력 part am/pm)가 부르는 workflow_dispatch 이고 실행 이름이 그냥 'intraday-flow'다(46765855350 12/02 08:02 시작, 46567148797 12/01 12:15~15:50). 12/01 08:52(0113b42) 뒤로 늦게 온 GitHub 예약 실행은 첫 단계에서 스스로 취소되므로(12/01~12/02 4번 모두 cancelled, 약 25초) run:flow 가 보는 실행은 취소된 것뿐 → 진짜 수집이 실패해도 감시 알림·수리 요청이 생기지 않는다. 멈춤 감시도 06:50판(stale:reach, pre.json)만 있고 장중 새 판 파일(docs/reach/data/b0810·b0850·b1000·b1300·b1450·b1540.json)은 없음. 지금까지 실패는 없음(7일 21/21 성공).",
    "do": "① .github/workflows/intraday-flow.yml 에 run-name 한 줄만 더함(name: 다음 줄): run-name: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.part != 'test' && format('{0} · 정시 시계 {1}', github.workflow, github.event.inputs.part) || github.workflow }} — 예약(cron)·concurrency·단계·입력·비밀값 쓰는 곳은 그대로(cfclock 의 flowRunning 과 ops/wake/guard.py 는 이름을 보지 않음). ② watchdog.py check_run 의 106줄 거르기에서 display_title 에 '정시 시계' 가 든 workflow_dispatch 실행도 예약 실행으로 봄('깨우기' in title or '정시 시계' in title). run:flow 의 need=1·rerun=False·repair=True 는 그대로. ③ watchdog.py FRESH 끝에 한 줄: dict(key='stale:reach-am', br='main', path='docs/reach/data/b1000.json', label='장중 도달 확률 10:00판', rule='trading_am', repair=True) — 거래일 11:30 뒤인데 오늘 10:00판 커밋이 없으면 멈춤(휴장일은 pkg/holidays_kr.json 으로 빠짐). 바뀐 줄 앞에 주석 '# 2026-12-02 업그레이드 요청 U-1202-1'. 하지 말 것: cron·cfclock/·guard.py·다른 감시 항목·판정·카톡 글 바꾸기, intraday-flow 를 손으로 돌리기(한국투자 API 수집 — part=test 시험도 하지 않음).",
    "check": "watchdog 손 실행 1번 성공 · 로그의 항목 수 34 → 35 · 열린 문제 0 · 확인 불가 0(그날 10:00판 커밋이 있으면). 다음 평일 정시 시계 실행(오전 08:02 또는 오후 12:02)의 이름이 'intraday-flow · 정시 시계 am|pm' 인지 gh api repos/june1579-cmd/kospi-dashboard/actions/workflows/intraday-flow.yml/runs?per_page=5 의 display_title 로 확인. 그 뒤 감시 로그·report/watchdog.md 에 새 문제 없음.",
    "effect": "장중 수집·새 판 계산(평일 2번, 판 7개)이 실패하면 1시간 안에 감시 알림·수리 요청이 생김(지금은 아무도 모름). 10:00판이 빠진 거래일은 11:30 뒤 감시가 알림. 평소 실행·화면·카톡 변화 없음.",
-   "result": "",
-   "updated": ""
+   "result": "intraday-flow.yml 에 run-name 한 줄, watchdog.py 거르기에 '정시 시계'·FRESH 에 stale:reach-am 추가(bff3329). 확인: watchdog 손 실행 46782249699 성공 · 항목 36→37 · 열린 문제 0 · 확인 불가 0. 실행 이름 'intraday-flow · 정시 시계 pm' 확인은 오늘 12:02 정시 시계 실행에서(이 회차엔 아직 없음).",
+   "updated": "2026-12-02 09:52"
   },
   {
    "id": "U-1202-2",
    "created": "2026-12-02 08:52",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "README 에 12/01 새 워크플로 4개 없음·깨우기 대상 목록이 옛것",
    "evidence": "README.md 마지막 고침은 12/01 10:06(729d3c6 — 정시 시계 절에 reach-bars·reach-night 만 더함). main 의 워크플로 name: 값 중 README 에 `이름` 꼴로 한 번도 없는 것 4개: kofia-pc(12/01 08:33 bd6800b, 금투협 PC 사본 → data/kofia_pc) · krx-pub-watch(08:15 8e0b30a, KRX 옵션 당일분 공개 시각 12/01~12/04) · kis-night-check(09:02 84c8973, 야간선물 한국투자 API 대조 시험) · reach-probe(11:55 f05f9e8, 한국투자 API 시험). reach-bars·reach-night 는 '시스템 한눈에' 표에 없음. '정해진 시각 장치 두 개' 절의 kospi-wake 대상 13개에 kofia-watch 가 있으나 ops/wake/active.json 의 workflows 에는 없고 krx-pub-watch.yml 이 있음(kofia-watch 는 12/01 0113b42 로 예약 내림). 원자료 수집 행은 아직 '금투협 공표 시각 재기'를 하는 일로 적음(금투협 자료는 12/01 부터 PC 수집기 사본 — U-1130-2).",
    "do": "main 의 README.md 만 고칩니다(코드·워크플로·화면은 손대지 않음). ① '시스템 한눈에' 표 — 코스피 대시보드 행: 워크플로에 `reach-bars` · `reach-night`, 하는 일에 '장중 도달 확률 새 판(08:10~20:10판)용 1분봉·모형과 20:10판' 한 구절. 원자료 수집 행: 워크플로에 `kofia-pc`(PC 수집기가 보낸 금투협 자료 받기) · `krx-pub-watch`(KRX 옵션 당일분 공개 시각 재기, 12/01~12/04 — 끝나면 빼도 됨), `kofia-watch` 에는 '(12/01 예약 내림)' 표시, 하는 일의 '금투협 공표 시각 재기'를 '금투협 자료 PC 사본 받기'로, 결과 파일에 `data/kofia_pc`(금투협 PC 사본). 분봉 수집기·한국투자 API 행: 워크플로에 `kis-night-check`(야간선물 한국투자 API 대조 시험, 손으로만), intraday-flow 설명에 '새 판 6개(08:10·08:50·10:00·13:00·14:50·15:40) 계산' 한 구절. 시험·탐색 행: `reach-probe`(한국투자 API 시험, 손으로만). ② '정해진 시각 장치 두 개' 절의 kospi-wake 대상 목록을 ops/wake/active.json 의 workflows 13개와 같게(kofia-watch 빼고 krx-pub-watch). 설명은 각 워크플로 파일 머리말에 적힌 것만 옮기고, 비밀값 이름·값·계정 정보·예약 작업 본문은 적지 않음. 시스템 분류는 ops/systems.json(12/02 업그레이드 에이전트가 맞춤)을 따름.",
    "check": "짧은 python 으로: main 의 .github/workflows/*.yml 의 name: 값이 모두 README.md 에 `이름` 꼴로 나옴(없는 이름 0개 — 지금 4개), kospi-wake 대상 목록의 이름 13개가 ops/wake/active.json workflows 파일들의 name: 값과 같음. git show --stat 에 README.md 만.",
    "effect": "README 가 실제 워크플로·깨우기 대상과 같아져 새 세션·사용자·수리 에이전트가 옛 목록으로 판단하지 않음. 실행·화면·카톡 변화 없음.",
-   "result": "",
-   "updated": ""
+   "result": "README.md 만 고침(8dc48ca): 표에 6개 워크플로·kofia-pc 사본·새 판 6개, kospi-wake 대상 kofia-watch→krx-pub-watch. 확인: 요청에 적힌 4개 없는 이름 0 · 깨우기 13개 active.json 과 같음 · README.md 만. 요청 뒤(12/02 09:00~09:29) 생긴 research-reentry·rt-test·rtrelay-deploy 3개는 범위 밖이라 안 넣음.",
+   "updated": "2026-12-02 09:52"
   }
  ]
 }
