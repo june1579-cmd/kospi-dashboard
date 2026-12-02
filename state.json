@@ -136,10 +136,19 @@
     "vol_sum": 0,
     "oi_rows": 0,
     "settle_rows": 0
+   },
+   {
+    "t": "21:31",
+    "rows": 4496,
+    "oi_sum": 744701,
+    "vol_sum": 186118,
+    "oi_rows": 1827,
+    "settle_rows": 4496
    }
   ],
   "first_rows": "16:11",
   "first_oi": "16:11",
-  "last_change": "16:11"
+  "last_change": "21:31",
+  "first_settle": "21:31"
  }
 }
