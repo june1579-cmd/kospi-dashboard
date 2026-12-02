@@ -1,4 +1,11 @@
 {
- "at": "2026-12-02 20:23",
- "issues": []
+ "at": "2026-12-03 08:24",
+ "issues": [
+  {
+   "key": "collect_10_VKOSPI_일별",
+   "status": "주의",
+   "name": "수집 실패(예비 출처로 채움): 10_VKOSPI_일별",
+   "note": "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read "
+  }
+ ]
 }

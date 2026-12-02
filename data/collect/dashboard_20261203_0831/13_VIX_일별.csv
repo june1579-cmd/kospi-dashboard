@@ -1,6 +1,4 @@
 ﻿date,close,source,n_src,spread,others
-2026-10-05,15.52,CBOE 공식 일별 파일(VIX_History.csv),3,0.0,Yahoo 15.52 | 네이버 15.52
-2026-10-06,15.01,CBOE 공식 일별 파일(VIX_History.csv),3,0.0,Yahoo 15.01 | 네이버 15.01
 2026-10-07,15.08,CBOE 공식 일별 파일(VIX_History.csv),3,0.0,Yahoo 15.08 | 네이버 15.08
 2026-10-08,15.41,CBOE 공식 일별 파일(VIX_History.csv),3,0.0,Yahoo 15.41 | 네이버 15.41
 2026-10-09,14.84,CBOE 공식 일별 파일(VIX_History.csv),3,0.0,Yahoo 14.84 | 네이버 14.84
@@ -38,4 +36,6 @@
 2026-11-24,26.36,CBOE 공식 일별 파일(VIX_History.csv),3,0.0,Yahoo 26.36 | 네이버 26.36
 2026-11-25,28.29,CBOE 공식 일별 파일(VIX_History.csv),3,0.0,Yahoo 28.29 | 네이버 28.29
 2026-11-27,23.81,CBOE 공식 일별 파일(VIX_History.csv),3,0.0,Yahoo 23.81 | 네이버 23.81
-2026-11-30,21.96,Yahoo Finance ^VIX,2,0.0,네이버 21.96
+2026-11-30,21.96,CBOE 공식 일별 파일(VIX_History.csv),3,0.0,Yahoo 21.96 | 네이버 21.96
+2026-12-01,19.26,CBOE 공식 일별 파일(VIX_History.csv),3,0.0,Yahoo 19.26 | 네이버 19.26
+2026-12-02,18.38,Yahoo Finance ^VIX,2,0.0,네이버 18.38
