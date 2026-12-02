@@ -35,3 +35,13 @@ for (const [s, age, runs, note] of [["2026-12-02T01:00:00Z", 5, [], "10:00 정�
   ["2026-12-02T04:00:00Z", null, [1, 2, 3].map(() => ({ created_at: "2026-12-02T01:00:10Z", status: "completed", display_title: "rt-test relay" })), "3번 다 씀"], ["2026-12-02T07:00:00Z", 400, [], "16:00 장중 아님"]]) {
   state.runs = runs; log.length = 0; const ms = at(s); const out = await rtCheck(mk(age, ms), ms); console.log("\n#", note); out.forEach(l => console.log(" ", l)); log.filter(l => l.startsWith("POST")).forEach(l => console.log("   ↳", l));
 }
+
+// 야간선물 감시(2026-12-02)
+import { nightCheck } from "./worker.js";
+const R = (min, status, event, title) => ({ created_at: new Date(Date.parse("2026-12-02T13:00:00Z") - min * 60e3).toISOString(), status, event, display_title: title || "night-rt" });
+for (const [s, age, runs, note] of [["2026-12-02T13:00:00Z", 8, [R(240, "in_progress", "schedule")], "수 22:00 정상"], ["2026-12-02T13:00:00Z", 900, [R(240, "completed", "schedule")], "22:00 멈춤·실행 없음 → 복구 1"],
+  ["2026-12-02T13:00:00Z", 900, [R(3, "queued", "workflow_dispatch")], "22:00 막 출발함"], ["2026-12-02T13:00:00Z", 900, [R(240, "in_progress", "workflow_dispatch", "night-rt · 깨우기")], "22:00 도는데 값 없음"],
+  ["2026-12-02T13:00:00Z", 900, [R(100, "completed", "workflow_dispatch")], "22:00 복구 2 + 감시"], ["2026-12-02T13:00:00Z", null, [1, 2, 3].map((i) => R(60 * i, "completed", "workflow_dispatch")), "3번 다 씀"],
+  ["2026-12-02T08:00:00Z", 900, [], "수 17:00 야간장 아님"], ["2026-12-05T13:00:00Z", 900, [], "토 22:00 야간장 아님"], ["2026-12-04T20:30:00Z", 900, [], "토 05:30 → 복구(금요일 밤 야간장)"], ["2026-12-06T20:30:00Z", 900, [], "월 05:30 야간장 아님"]]) {
+  state.runs = runs.map((x) => ({ ...x, created_at: new Date(Date.parse(x.created_at) + at(s) - at("2026-12-02T13:00:00Z")).toISOString() })); log.length = 0; const ms = at(s); const out = await nightCheck(mk(age, ms), ms); console.log("\n#", note); out.forEach(l => console.log(" ", l)); log.filter(l => l.startsWith("POST")).forEach(l => console.log("   ↳", l));
+}

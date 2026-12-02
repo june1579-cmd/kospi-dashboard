@@ -110,6 +110,32 @@ export async function rtCheck(env, ms) {
   return out;
 }
 
+// ---- 야간선물 실시간 감시·자동 복구 (2026-12-02 사용자 지시 "쓸 수 있는 에이전트를 전부 연동")
+// 야간장(평일 18:05 ~ 다음 날 05:55) 15분마다 중계의 마지막 값 시각을 본다. 6분 넘게 멈춰 있고 night-rt 실행이 없으면 한 번 출발시킨다(12시간 안에 3번까지 — 휴장일 밤에 헛돌지 않게).
+// 실행은 도는데 값이 없으면(한국투자 조회 문제) 다시 출발시키지 않고 감시(watchdog)만 부른다.
+export async function nightCheck(env, ms) {
+  const t = kst(ms);
+  const eve = t.dow >= 1 && t.dow <= 5 && t.hm >= "18:05", dawn = t.dow >= 2 && t.dow <= 6 && t.hm <= "05:55";
+  if (!eve && !dawn) return [`${t.date} ${t.hm} 야간선물 감시: 야간장 아님`];
+  if (!env.RT) return [`${t.date} ${t.hm} 야간선물 감시: 중계 연결(RT) 없음`];
+  let age = null, why = "";
+  try { const r = await env.RT.fetch("https://rt/last"); const j = await r.json(); age = j && j.ts ? (ms - j.ts) / 1000 : null; if (age === null) why = "값 없음"; }
+  catch (e) { why = "중계 응답 없음 " + e; }
+  if (age !== null && age < 360) return [`${t.date} ${t.hm} 야간선물 감시: 정상(${age.toFixed(0)}초 전)`];
+  if (!env.GH_TOKEN) return [`${t.date} ${t.hm} 야간선물 멈춤 — GH_TOKEN 없어 복구 못 함`];
+  const r = await gh(env, `/actions/workflows/night-rt.yml/runs?per_page=30`);
+  const runs = r.ok ? ((await r.json()).workflow_runs || []).filter((x) => ms - Date.parse(x.created_at) < 12 * 3600e3) : [];
+  const head = `${t.date} ${t.hm} 야간선물 멈춤(${age === null ? why : (age / 60).toFixed(0) + "분째"})`;
+  const live = runs.filter((x) => x.status !== "completed");
+  if (live.some((x) => ms - Date.parse(x.created_at) < 10 * 60e3)) return [head + " — 실행이 막 출발함, 기다림"];
+  if (live.length) return [head + " — 실행은 도는데 값이 없음(한국투자 조회 문제일 수 있음), 다시 출발시키지 않음"];
+  const fix = runs.filter((x) => x.event === "workflow_dispatch" && !/깨우기/.test(x.display_title || ""));
+  if (fix.length >= 3) return [head + " — 복구 3번 시도함, 더 하지 않음(휴장일 밤이거나 한국투자 조회 문제)"];
+  const out = [head + " → 복구 " + (fix.length + 1) + "번째: " + await dispatch(env, "night-rt.yml", {})];
+  if (fix.length >= 1) out.push("감시 부름: " + await dispatch(env, "watchdog.yml", {}));
+  return out;
+}
+
 export async function tick(env, ms) {
   const t = kst(ms);
   if (t.dow === 0 || t.dow === 6) return [`${t.date} ${t.hm} 주말 — 건너뜀`];
@@ -126,7 +152,8 @@ export async function tick(env, ms) {
 
 export default {
   async scheduled(event, env, ctx) {
-    const out = String(event.cron || "").startsWith("*/3") ? await rtCheck(env, event.scheduledTime) : await tick(env, event.scheduledTime);
+    const c = String(event.cron || "");
+    const out = c.startsWith("*/3") ? await rtCheck(env, event.scheduledTime) : c.startsWith("*/15") ? await nightCheck(env, event.scheduledTime) : await tick(env, event.scheduledTime);
     for (const l of out) console.log(l);
   },
   async fetch(req, env) {

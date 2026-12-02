@@ -58,6 +58,8 @@ RUNS = [
     dict(key='run:ai-alert', wf='ai-board-alert.yml', br='main', label='AI 경고판 변동 카톡 보내기', need=1, grace_h=0, rerun=False, repair=True, why='이미 나간 글이 한 번 더 갈 수 있음 — 실패 로그에 발송 200 이 없을 때만 손으로 한 번 다시 실행'),    # 2026-12-01 업그레이드 요청 U-1201-2
     # 2026-12-02: 통합 결론(verdict/) — 저장소 파일만 읽는 계산(로그인·카톡 없음)이라 다시 돌려도 안전
     dict(key='run:verdict', wf='verdict.yml', br='main', label='통합 결론 계산', need=1, grace_h=0, rerun=True, repair=True, why='저장소 파일만 읽어 다시 돌려도 안전 — 값이 같으면 아무것도 바꾸지 않음'),
+    # 2026-12-02 사용자 지시 "쓸 수 있는 에이전트를 전부 연동": 야간선물 실시간(18:00·23:57 출발). 다시 돌리면 남은 야간장만 돌고 야간장 밖이면 바로 끝나므로 안전(조회만, 웹소켓·KRX·카톡 없음)
+    dict(key='run:night-rt', wf='night-rt.yml', br='main', label='야간선물 실시간 중계', need=1, grace_h=0, rerun=True, repair=True, why='다시 돌리면 남은 야간장만 돎 — 야간장 밖이면 바로 끝남'),
     dict(key='run:kofia-pc', wf='kofia-pc.yml', br='main', label='금투협 PC 사본 받기', need=1, grace_h=0, rerun=True, repair=True, why='같은 자료를 다시 합치는 것이라 다시 돌려도 안전 — KRX·카톡 없음'),
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)
@@ -82,6 +84,9 @@ FRESH = [
     # 2026-11-30 업그레이드 요청 U-1129-4: 장중 분봉 기록 가지(Claude 예약 「장중 분봉 매일 쌓기」 평일 16:13 만 채움). 128시간 = 연말 휴장(12/31·1/1, 수 16시 → 다음 월 16시 120시간)을 넘기는 기준. 알림만(수리 요청은 열지 않음)
     dict(key='stale:intraday', br='intraday-data', path='intraday', label='장중 분봉 기록', rule='age', max_h=128, repair=False, hint='Claude 예약 「장중 분봉 매일 쌓기」(평일 16:13)가 돌았는지 확인'),    # 2026-12-01 업그레이드 요청 U-1201-2
     dict(key='stale:kofia-pc', br='main', path='data/kofia_pc', label='금투협 PC 사본', rule='age', max_h=128, repair=False, hint='PC 분봉 수집기(금투협 읽기 스레드)가 켜져 있는지 — 금투협은 평일 하루 한 번 새 기준일, 주말·휴일엔 안 바뀜'),
+    # 2026-12-02 사용자 지시 "에이전트 전부 연동": 통합 결론 웹판 자료(거래일마다 바뀜)·야간선물 분 기록(야간장이 끝날 때 저장). 128시간 = 연말 휴장을 넘기는 기준
+    dict(key='stale:verdict', br='main', path='docs/verdict/data', label='통합 결론 웹판 자료', rule='age', max_h=128, repair=True),
+    dict(key='stale:night-rt', br='intraday-flow', path='flow', label='야간선물·장중 수급 기록 가지', rule='age', max_h=128, repair=False, hint='night-rt·intraday-flow 가 돌았는지 확인'),
     # 2026-12-02 업그레이드 요청 U-1202-1
     dict(key='stale:reach-am', br='main', path='docs/reach/data/b1000.json', label='장중 도달 확률 10:00판', rule='trading_am', repair=True),
 ]
