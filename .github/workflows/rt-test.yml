@@ -1,16 +1,17 @@
-# 한국투자 실시간 체결(웹소켓)이 열리는지 시험 — 손으로만 실행. 받은 건수·간격·시세 표본만 찍는다(키는 찍지 않음).
+# 한국투자 실시간 체결(웹소켓)이 열리는지 시험 — 손으로만 실행. mode=relay 는 지금판 중계만 따로 돌린다(수집 작업이 실시간 없이 이미 돌고 있는 날의 메움용, until 시각까지). 받은 건수·간격·시세 표본만 찍는다(키는 찍지 않음).
 name: rt-test
 on:
   workflow_dispatch:
     inputs:
       sec: {description: '몇 초 받아 볼지', default: '40'}
       mode: {description: 'probe(한국투자 실시간) / listen(중계 받는 쪽)', default: 'probe'}
+      until: {description: 'relay 일 때 끝낼 시각(HH:MM)', default: '12:01'}
 permissions:
   contents: read
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 400
     env: {TZ: Asia/Seoul}
     steps:
       - uses: actions/checkout@v4
@@ -20,4 +21,10 @@ jobs:
       - env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
-        run: python reach/rt.py --${{ github.event.inputs.mode || 'probe' }} "${{ github.event.inputs.sec }}"
+        run: |
+          if [ "${{ github.event.inputs.mode }}" = relay ]; then
+            ( while sleep 60; do git pull -q origin main 2>/dev/null || true; done ) &
+            RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python reach/rt.py --until "${{ github.event.inputs.until }}"
+          else
+            python reach/rt.py --${{ github.event.inputs.mode || 'probe' }} "${{ github.event.inputs.sec }}"
+          fi
