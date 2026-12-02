@@ -1,13 +1,13 @@
 {
- "date": "2026-12-01",
- "made": "2026-12-01",
+ "date": "2026-12-02",
+ "made": "2026-12-03",
  "signals": {},
  "probs": {
-  "DN1|all|ens": 0.593,
-  "DN3|all|ens": 0.546,
-  "DN5|all|ens": 0.501,
-  "DN10|all|ens": 0.425,
-  "DROP5|all|ens": 0.587,
-  "DROP10|all|ens": 0.326
+  "DN1|all|ens": 0.538,
+  "DN3|all|ens": 0.508,
+  "DN5|all|ens": 0.7,
+  "DN10|all|ens": 0.632,
+  "DROP5|all|ens": 0.434,
+  "DROP10|all|ens": 0.496
  }
 }
