@@ -1,0 +1,98 @@
+# 통합 결론 — 야간선물 실시간 중계(2026-12-02 사용자 요청 "밤사이에도 숫자가 움직이게 → 진행").
+# 야간장(18:00 ~ 다음 날 06:00) 동안 코스피200 야간선물 근월물의 지금 값을 5초마다 조회해(한국투자 선물 1분봉, 시장 CM — kis/night.py·reach/bars.py 와 같은 조회)
+# 실시간 중계(rtrelay/)로 보낸다. 웹판 통합 결론이 받아 다음 거래일 확률을 바로 다시 본다. 주문은 하지 않는다. 키는 환경변수로만 읽고 찍지 않는다.
+#   python verdict/night_rt.py --until 23:57 [--log _flow]      (--until 은 KST, 지금보다 이르면 다음 날로 봄)
+#   python verdict/night_rt.py --once                           한 번 조회해 값만 찍음(시험)
+import argparse, asyncio, csv, json, os, sys, time
+from datetime import datetime, timedelta, timezone, date
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, 'kis'))
+KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
+P_MIN = '/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice'
+
+
+def session_date(n, hol):
+    """지금이 속한 야간장의 세션일(시작일). 야간장 시간이 아니거나 그날이 거래일이 아니면 None"""
+    if n.hour >= 18: d = n.date()
+    elif n.hour < 6 or (n.hour == 6 and n.minute < 3): d = n.date() - timedelta(days=1)
+    else: return None
+    return d if d.weekday() < 5 and d.isoformat() not in hol else None
+
+
+def day_close(d):
+    """세션일 d 의 주간 선물 종가(코스피 대시보드가 16:47 무렵 올린 값). 없으면 None — 추정으로 채우지 않는다"""
+    import csv as _c
+    try:
+        for r in reversed(list(_c.DictReader(open(os.path.join(ROOT, 'docs', 'fo', 'data', 'kr_fut.csv'), encoding='utf-8-sig')))):
+            if r['date'] == d.isoformat(): return float(r['fut']) if r.get('fut') else None
+    except Exception: pass
+    return None
+
+
+def quote(k, code, d):
+    """야간장 가장 최근 1분봉 → (시각 'HHMMSS'(자정 뒤는 24시 넘김 표기), 값). 못 받으면 (None, 사유)"""
+    r = k.get(P_MIN, 'FHKIF03020200', {'FID_COND_MRKT_DIV_CODE': 'CM', 'FID_INPUT_ISCD': code, 'FID_HOUR_CLS_CODE': '60', 'FID_PW_DATA_INCU_YN': 'Y',
+                                      'FID_FAKE_TICK_INCU_YN': 'N', 'FID_INPUT_DATE_1': d.strftime('%Y%m%d'), 'FID_INPUT_HOUR_1': '300000'}, tries=2)
+    rows = [x for x in (r.get('output2') or []) if x.get('stck_bsop_date') == d.strftime('%Y%m%d') and x.get('stck_cntg_hour')]
+    if not rows: return None, f"{r.get('rt_cd')} {str(r.get('msg1', ''))[:40]} 받은 {len(r.get('output2') or [])}"
+    x = max(rows, key=lambda v: v['stck_cntg_hour'])
+    try: return x['stck_cntg_hour'], float(x.get('futs_prpr'))
+    except Exception: return None, '값 없음'
+
+
+async def run(a):
+    from reach.kis import KIS
+    from night import contracts, holidays
+    hol = holidays(); n0 = now(); d = session_date(n0, hol)
+    if d is None: print('야간장 시간이 아니거나 거래일이 아님 — 끝', n0.strftime('%F %H:%M')); return
+    k = KIS(gap=0.5)
+    if not k.ok(): print('한국투자 키 없음 — 끝'); return
+    code = contracts(d)[0][0]; fc = day_close(d)
+    if a.once:
+        t, p = quote(k, code, d); print('세션', d, '종목', code, '주간 종가', fc, '→', t, p, '' if (fc is None or t is None) else f'{100 * (p / fc - 1):+.2f}%'); return
+    if fc is None: print(f'{d} 주간 선물 종가가 저장소에 아직 없음(코스피 대시보드 갱신 전) — 5분마다 다시 확인', flush=True)
+    end = n0.replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0, microsecond=0)
+    if end <= n0: end += timedelta(days=1)
+    sess_end = datetime(d.year, d.month, d.day, tzinfo=KST) + timedelta(days=1, hours=6, minutes=2); end = min(end, sess_end)
+    relay = os.environ.get('RT_RELAY_URL'); rkey = os.environ.get('RT_RELAY_KEY'); rws = None
+    logf = None
+    if a.log:
+        lp = os.path.join(a.log, 'flow', d.strftime('%Y-%m'), d.isoformat() + '_night.csv'); os.makedirs(os.path.dirname(lp), exist_ok=True)
+        nw = not os.path.exists(lp); logf = open(lp, 'a', buffering=1, newline='')
+        if nw: logf.write('ts,bar,price,pct\n')
+    lastp = None; lastt = None; lsent = 0.0; t_fc = time.time(); sent = fail = 0; lastlog = None
+    print('야간선물 실시간 시작', d, code, '주간 종가', fc, '→', end.strftime('%m-%d %H:%M'), '까지', flush=True)
+    import websockets
+    while now() < end:
+        t0 = time.time()
+        if fc is None and time.time() - t_fc > 300:
+            t_fc = time.time()
+            try:
+                import subprocess; subprocess.run(['git', '-C', ROOT, 'pull', '-q', '--rebase'], timeout=60); fc = day_close(d)
+            except Exception: pass
+        try: t, p = await asyncio.to_thread(quote, k, code, d)
+        except Exception as e: t, p = None, type(e).__name__
+        if t is None:
+            fail += 1
+            if fail in (1, 10) or fail % 120 == 0: print('조회 실패', fail, '번', p, now().strftime('%H:%M:%S'), flush=True)
+            await asyncio.sleep(10 if fail > 5 else 5); continue
+        fail = 0; ch = (p != lastp or t != lastt); lastp, lastt = p, t
+        pct = None if fc is None else round(100 * (p / fc - 1), 4)
+        if logf and t != lastlog and pct is not None: logf.write(f"{now().strftime('%Y-%m-%d %H:%M:%S')},{t},{p},{pct}\n"); lastlog = t
+        if relay and rkey and pct is not None and (ch or time.time() - lsent >= 15):
+            m = {'v': 1, 'ts': int(time.time() * 1000), 'asof': now().strftime('%Y-%m-%d %H:%M:%S'), 'for_date': now().strftime('%Y-%m-%d'), 'night': True,
+                 'px': {'G': {'p': p, 'r': pct, 'fc': fc, 'sess': d.isoformat(), 'bar': t, 'code': code}}, 'age': {'G': 0}}
+            try:
+                if rws is None: rws = await websockets.connect(relay.replace('https://', 'wss://') + '/pub', additional_headers={'Authorization': 'Bearer ' + rkey}, open_timeout=10)
+                await rws.send(json.dumps(m, separators=(',', ':'))); sent += 1; lsent = time.time()
+                if sent in (1, 50) or sent % 1000 == 0: print('중계로 보냄', sent, '번째', now().strftime('%H:%M:%S'), p, f'{pct:+.2f}%', flush=True)
+            except Exception as e:
+                print('중계 전송 실패', type(e).__name__, str(e)[:80], flush=True); rws = None; lsent = time.time() + 5
+        await asyncio.sleep(max(0.5, a.every - (time.time() - t0)))
+    print('끝 — 보낸 수', sent, '· 조회', k.calls, '번', flush=True)
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser(); ap.add_argument('--until', default='06:02'); ap.add_argument('--every', type=float, default=5.0); ap.add_argument('--log', default=''); ap.add_argument('--once', action='store_true')
+    asyncio.run(run(ap.parse_args()))

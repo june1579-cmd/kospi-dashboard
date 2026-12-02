@@ -366,6 +366,19 @@ def main():
         qn = rd(P('out', 'q_now.csv')); qm = rd(P('out', 'q_models.csv')); rr = qn[qn.item.str.startswith('5일 내 급락')].iloc[0]; mm = qm[(qm.target == '5일 내 급락·청산') & (qm.model == '부스팅')].iloc[0]
         risk = {'p': float(rr.value), 'text': str(rr.text), 'auc': float(mm.auc), 'precision': float(mm.precision), 'recall': float(mm.recall), 'base': float(mm.base), 'asof': q.date.iloc[-1]}
     except Exception as e: notes.append('급락 위험(정밀 검증) 값을 읽지 못함')
+    # ---------- 야간선물 실시간용 식(2026-12-02): 다음 거래일 코스피200 종가 등락(%) = a + b × 야간선물 등락(%). 야간장이 끝난 값으로 맞추고, 장중에는 웹판이 남은 야간 시간만큼 폭을 넓혀 쓴다
+    night_rt = {'ok': False}
+    try:
+        ck = tg['k200'][1]; yv_ = np.full(n, np.nan); yv_[:-1] = 100 * np.log(ck[1:] / ck[:-1]); xv_ = al(nf, 'night_pct'); okn = ~np.isnan(xv_) & ~np.isnan(yv_); X_, Y_ = xv_[okn], yv_[okn]
+        if len(X_) >= 150:
+            hit = bs_ = tot = 0
+            for k_ in range(100, len(X_), 5):
+                b_, a_ = np.polyfit(X_[:k_], Y_[:k_], 1); te = slice(k_, min(k_ + 5, len(X_))); up_ = Y_[:k_].mean() > 0
+                hit += int((((a_ + b_ * X_[te]) > 0) == (Y_[te] > 0)).sum()); bs_ += int(((Y_[te] > 0) == up_).sum()); tot += len(Y_[te])
+            b_, a_ = np.polyfit(X_, Y_, 1)
+            night_rt = {'ok': True, 'a': round(float(a_), 4), 'b': round(float(b_), 4), 's': round(float(np.std(Y_ - (a_ + b_ * X_), ddof=2)), 4), 'sd_x': round(float(np.std(X_, ddof=1)), 4),
+                        'n': int(len(X_)), 'n_test': tot, 'acc': round(hit / tot * 100, 1), 'acc_base': round(bs_ / tot * 100, 1)}
+    except Exception as e: notes.append(f'야간선물 실시간 식 실패 — {type(e).__name__}')
     # ---------- 초·분 단위 판
     micro = None
     if a.bars or a.flow:
@@ -412,7 +425,7 @@ def main():
         src_list.append({'id': s['id'], 'name': s['name'], 'board': s['board'], 'kind': '과거 대비 자리 5칸' if s['kind'] == 'cont' else '상태별', 'hs': s['hs'], 'on': s['on'], 'asof': s['asof'], 'fresh': fresh,
                          'hind': s['hind'] or None, 'now': s['now_txt'] if fresh else None, 'why': None if fresh else (f"기준일({D0}) 값이 아직 없음 — 마지막 {s['asof'] or '없음'}"), 'how': s['how'], 'by': src_out[s['id']]})
     V = {'built': now.strftime('%Y-%m-%d %H:%M KST'), 'built_ts': int(now.timestamp() * 1000), 'stage': stage, 'base_date': D0, 'split': SPLIT, 'seed': SEED, 'horizons': HS, 'future_days': fut_days,
-         'ref': {'date': D0, 'F_c': (lambda v: None if np.isnan(v) else round(float(v), 2))(al(kf, 'fut')[-1])}, 'targets': targets, 'gap': gap, 'risk': risk, 'back': back, 'whatif': whatif, 'sources': src_list, 'info': info, 'micro': micro, 'notes': notes,
+         'ref': {'date': D0, 'F_c': (lambda v: None if np.isnan(v) else round(float(v), 2))(al(kf, 'fut')[-1])}, 'night_rt': night_rt, 'targets': targets, 'gap': gap, 'risk': risk, 'back': back, 'whatif': whatif, 'sources': src_list, 'info': info, 'micro': micro, 'notes': notes,
          'method': {'pool': '로그 오즈 = 기준선 + Σ s×(판 − 기준선) ÷ (1 + ρ(K−1))', 's': 't = 기준선 대비 개선 ÷ (1.645 × 묶음 부트스트랩 표준오차), 가중 s = t − 1 을 0~1 로 자름(5% 유의 전에는 0)', 'wf': '판별 확률 = 그 칸(과거 대비 자리 5칸·상태)의 과거 상승 비율, t−h일까지 끝난 사례만, 표본 ÷h 로 줄여 기준선 쪽으로 당김',
                     'honest': f'정직한 시험 = 가중치·상관을 {SPLIT} 전 자료로만 정하고 그 뒤 기간에 채점', 'versions': f'pandas {pd.__version__} · numpy {np.__version__}'}}
     # ---------- 기록(한 시간에 한 번까지)·채점

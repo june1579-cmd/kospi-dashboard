@@ -15,6 +15,7 @@
   "pc-watchdog.yml",
   "audit.yml",
   "ops-audit.yml",
-  "krx-pub-watch.yml"
+  "krx-pub-watch.yml",
+  "night-rt.yml"
  ]
 }

@@ -164,7 +164,7 @@ let rtTries=0;
 function rtOpen(){ if(ws&&ws.readyState<2)return; if(!onWeb&&!wsEver&&rtTries>=1)return;   // 바깥 연결이 막힌 곳(claude.ai 안)에서는 한 번만 해 보고 그만둔다
   rtTries++; try{ws=new WebSocket('wss://'+RT+'/sub');}catch(e){return;}
   ws.onopen=()=>{retry=1000;wsEver=true;};
-  ws.onmessage=e=>{if(e.data==='pong')return;try{const m=JSON.parse(e.data);if(m.px){rtMsg=m.ts||Date.now();px={S:m.px.S||px.S,F:m.px.F||px.F,N:m.px.N||null,pm:m.pm||null,ts:rtMsg,age:m.age||{},ref:m.ref_price||{},for_date:m.for_date};}}catch(_){}};
+  ws.onmessage=e=>{if(e.data==='pong')return;try{const m=JSON.parse(e.data);if(m.px){rtMsg=m.ts||Date.now(); if(m.night){px.G=m.px.G||null;px.tsG=rtMsg;} else px={S:m.px.S||px.S,F:m.px.F||px.F,N:m.px.N||null,pm:m.pm||null,G:px.G,tsG:px.tsG,ts:rtMsg,age:m.age||{},ref:m.ref_price||{},for_date:m.for_date};}}catch(_){}};
   ws.onclose=()=>{ws=null;if(!document.hidden)setTimeout(rtOpen,retry=Math.min(retry*2,30000));}; ws.onerror=()=>{try{ws.close();}catch(_){}}; }
 rtOpen(); setInterval(()=>{if(ws&&ws.readyState===1)ws.send('ping');else if(!document.hidden)rtOpen();},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)rtOpen();});
@@ -228,7 +228,15 @@ function liveDaily(tk){
     o.band={lo:pnow*Math.exp(z[0]*s*Math.sqrt(u)),mid:pnow,hi:pnow*Math.exp(z[1]*s*Math.sqrt(u))};
   }
   // 개장 전(오늘이 다음 거래일이고 09:00 전): 들어온 자료 순서대로 — 08:45 뒤 선물이 오면 선물, 그 전에는 NXT 프리마켓 묶음(verdict/micro.py preopen 의 식)
-  if(x==null&&j>=0&&k.s<OPEN&&tk!=='kosdaq'&&px.ts&&Date.now()-px.ts<90000&&px.for_date===k.d){
+  // 야간장(18:00 ~ 다음 날 06:00): 야간선물 지금 값으로 다음 거래일을 다시 본다. 야간장이 끝난 값으로 맞춘 식이라, 남은 야간 시간만큼 폭을 넓힌다
+  const NR=V.night_rt||{}, inN=k.s>=18*3600||k.s<6*3600+180;
+  if(x==null&&inN&&tk!=='kosdaq'&&NR.ok&&px.G&&px.tsG&&Date.now()-px.tsG<120000&&px.G.sess===V.base_date&&isFinite(px.G.r)){
+    const remN=clip(((k.s>=18*3600?30*3600:6*3600)-k.s)/43200,0,1), jj=j>=0?j:0, m1=(NR.a+NR.b*px.G.r)/100, s1=Math.sqrt(NR.s*NR.s+NR.b*NR.b*NR.sd_x*NR.sd_x*remN)/100, s=t.sigma_d/100;
+    out.pre={src:'야간선물',night:true,x:px.G.r,acc:NR.acc,acc_base:NR.acc_base,n:NR.n_test,rem:remN};
+    for(const r of t.h){ const o=out.rows[r.h], dleft=r.h-1-jj; if(r.p==null||dleft<0||!t.sigma_d)continue;
+      const pd=clip((r.p_drift!=null?r.p_drift:r.base)/100,0.02,0.98), dr=s*Math.sqrt(r.h)*ninv(pd)/r.h, mean=m1+dr*dleft, sd=Math.sqrt(s1*s1+s*s*dleft);
+      o.p=clip(ncdf(mean/sd)*100,0.1,99.9); o.live=true; o.pre=true; o.band=t.close?{lo:t.close*Math.exp(mean-1.2816*sd),mid:t.close*Math.exp(mean),hi:t.close*Math.exp(mean+1.2816*sd)}:null; } }
+  else if(x==null&&j>=0&&k.s<OPEN&&tk!=='kosdaq'&&px.ts&&Date.now()-px.ts<90000&&px.for_date===k.d){
     const PO=(V.micro&&V.micro.preopen)||{}, hm=('0'+Math.floor(k.s/3600)).slice(-2)+':'+('0'+Math.floor(k.s%3600/60)).slice(-2); let M=null,xv=null,src='';
     if(k.s>=8*3600+45*60&&px.F&&px.F.p&&PO.F&&PO.F.ok&&V.ref&&V.ref.F_c&&V.ref.date===V.base_date&&px.age&&px.age.F!=null&&px.age.F<120){M=PO.F;xv=(px.F.p/V.ref.F_c-1)*100;src='개장 전 선물';}
     else if(px.N&&PO.N&&PO.N.length){M=PO.N.filter(b=>b.ok&&b.until>=hm)[0]||PO.N.filter(b=>b.ok).slice(-1)[0];xv=px.N.p;src='NXT 프리마켓 묶음';}
@@ -286,6 +294,7 @@ function staticDraw(){
     `초·분 단위: 1초·10초·1분 뒤는 코스피200 <b>현물 지수</b>의 방향입니다(선물이 현물보다 먼저 움직이는 것을 씀 — 지수는 직접 사고팔 수 없습니다). 10분 뒤는 선물 방향이며 ${esc((mm.m600||{}).verdict||'')}.`,
     `초·분 단위 자료: 10초·1분 = ${esc((mm.m10||{}).src||'—')} ${(mm.m10||{}).days||0}일, 1초 = ${esc((mm.m1||{}).src||'—')}. 5초 기록으로 맞춘 식을 실시간 체결 시세에 쓰므로 실제 성적은 위 「이 화면이 켜진 뒤의 실제 성적」으로 확인하십시오.`,
     `예상 범위(80%) = 종가 × exp(표준화한 과거 등락의 10·90% 분위수 × 최근 20일 변동성 × √일수).`,
+    `야간장(18:00~다음 날 06:00)에는 야간선물 지금 값으로 다시 봅니다: 다음 거래일 종가 등락 = a + b × 야간선물 등락, 야간장이 끝난 값 기준 과거 적중 ${(V.night_rt||{}).acc||'—'}%(기준 ${(V.night_rt||{}).acc_base||'—'}%, ${(V.night_rt||{}).n_test||0}일). 야간장 도중의 값에 대한 검증은 아직 없어(기록을 쌓는 중) 남은 시간만큼 폭을 넓혀 씁니다.`,
     `자료가 들어오는 순서: 06:31 무렵 야간선물·간밤 미국(06:50판 값) → 08:00대 NXT 프리마켓 묶음(실시간) → 08:45 개장 전 선물(실시간) → 09:00 현물 지수(실시간) → 장 마감 뒤 종가. 개장 전 식은 오늘 종가 등락 = a + b × (그 시각의 값), 과거 적중 NXT ${esc(((mi.preopen||{}).N||[]).filter(b=>b.ok).map(b=>b.acc).join('·')||'—')}%(08:05~08:50 5분 칸) · 선물 ${((mi.preopen||{}).F||{}).acc||'—'}% — 1분봉 이력이 약 1년이라 관찰 등급입니다.`,
     `뺀 것: 장중 도달 확률의 확률표, 연구소 조합(사용자 지정). 실시간 중계는 시세 통로로만 씁니다. 합치는 계산은 GitHub Actions(verdict)에서 하고, 매초 다시 보는 계산은 이 화면이 합니다 — 화면을 닫으면 초 단위 계산도 멈춥니다.`,
     `같은 입력이면 같은 결과(시드 ${V.seed}) · ${esc(m.versions||'')}`].map(x=>`<li>${x}</li>`).join('');
@@ -293,7 +302,7 @@ function staticDraw(){
 const HZL={m1:'1초 뒤',m10:'10초 뒤',m60:'1분 뒤',m600:'10분 뒤'};
 function tick(){
   if(!V)return; const k=kst(), now=Math.floor(Date.now()/1000);
-  const fresh=px.ts&&Date.now()-px.ts<20000, sess=k.s>=OPEN&&k.s<=CLOSE&&V.future_days.concat([V.base_date]).indexOf(k.d)>=0;
+  const fresh=px.ts&&Date.now()-px.ts<20000, freshG=px.G&&px.tsG&&Date.now()-px.tsG<120000, sess=k.s>=OPEN&&k.s<=CLOSE&&V.future_days.concat([V.base_date]).indexOf(k.d)>=0;
   if(fresh&&px.S&&px.F){ const last=buf[buf.length-1], cur={t:now,S:px.S.p,F:px.F.p};
     if(last&&now===last.t)buf[buf.length-1]=cur;
     else{ if(last&&now-last.t>5)buf.length=0; else if(last)for(let t=last.t+1;t<now;t++)buf.push({t,S:last.S,F:last.F}); buf.push(cur); }
@@ -313,7 +322,7 @@ function tick(){
   $('h-k').textContent=`${t.name} · ${lab}`;
   $('h-up').textContent=pv==null?'확인 불가':'상승 '+f1(pv)+'%'; $('h-dn').textContent=pv==null?'':'하락 '+f1(100-pv)+'%';
   $('h-bar').innerHTML=pv==null?'':`<i class="u" style="width:${pv}%"></i><i class="d" style="width:${100-pv}%"></i>`;
-  $('h-why').innerHTML=pv==null?'이 지수는 자료가 모자라 계산하지 못했습니다.':(L.pre&&oh.pre?`${L.pre.src} ${L.pre.x>=0?'+':''}${L.pre.x.toFixed(2)}%를 넣어 다시 본 값입니다(${T==='kospi'?'코스피200 식을 코스피에 그대로 씀 · ':''}관찰 등급 — 과거 적중 ${f1(L.pre.acc)}%, 기준 ${f1(L.pre.acc_base)}%, ${L.pre.n}일). 밤사이 자료까지의 값은 ${f1(rv.p)}%였습니다. 08:45부터는 선물, 09:00부터는 현물 지수로 바뀝니다.`:oh.live&&L.j>=0&&k.s>=OPEN?`지금 가격(${f2(L.pnow)}${L.proxy?', 코스피200 등락률로 환산':''})과 남은 장 시간으로 다시 본 값입니다. 장 시작 전 값은 ${f1(rv.p)}%였습니다.`+(L.stale?' <b>실시간 시세가 멈춰 마지막 값 기준입니다.</b>':''):
+  $('h-why').innerHTML=pv==null?'이 지수는 자료가 모자라 계산하지 못했습니다.':(L.pre&&oh.pre?`${L.pre.src} ${L.pre.x>=0?'+':''}${L.pre.x.toFixed(2)}%를 넣어 다시 본 값입니다(${T==='kospi'?'코스피200 식을 코스피에 그대로 씀 · ':''}관찰 등급 — 과거 적중 ${f1(L.pre.acc)}%, 기준 ${f1(L.pre.acc_base)}%, ${L.pre.n}일). ${L.pre.night?`야간장이 ${Math.round(L.pre.rem*100)}% 남아 그만큼 폭을 넓혀 봤습니다. 야간선물을 넣기 전 값은`:'밤사이 자료까지의 값은'} ${f1(rv.p)}%였습니다. ${L.pre.night?'야간장은 06:00에 끝나고, 08:00대부터는 NXT 프리마켓으로 이어집니다.':'08:45부터는 선물, 09:00부터는 현물 지수로 바뀝니다.'}`:oh.live&&L.j>=0&&k.s>=OPEN?`지금 가격(${f2(L.pnow)}${L.proxy?', 코스피200 등락률로 환산':''})과 남은 장 시간으로 다시 본 값입니다. 장 시작 전 값은 ${f1(rv.p)}%였습니다.`+(L.stale?' <b>실시간 시세가 멈춰 마지막 값 기준입니다.</b>':''):
     (rv.k>0?`실력이 확인된 판 ${rv.k}개를 반영했습니다(기준선 ${f1(rv.base)}%). 등급: ${esc(rv.grade)}.`:`지금은 기준선(과거 상승 비율 ${f1(rv.base)}%)과 같습니다 — 장 마감 뒤 판들 가운데 다음 날 방향을 기준선보다 잘 맞힌 판이 없습니다. 야간선물(다음 날 08:23 뒤)·간밤 미국 장(06:37 뒤) 값이 들어오면 달라집니다.`));
   // 실시간 칸
   const c2=V.targets.k200.close, cell=(n,v,s)=>`<div><span>${n}</span><b>${v}</b><span>${s||''}</span></div>`;
@@ -321,11 +330,13 @@ function tick(){
   $('live').innerHTML=cell(`${t.name} 기준 종가`,f2(t.close),`${V.base_date} · 하루 변동성 ${t.sigma_d==null?'—':t.sigma_d.toFixed(2)+'%'}`)
     +cell('코스피200 현물(실시간)',px.S&&fresh?f2(px.S.p):'—',px.S&&fresh?pc(px.S.p,c2)+' 전 종가 대비':'장중에만')
     +cell('코스피200 선물(실시간)',px.F&&fresh?f2(px.F.p):'—',px.F&&px.S&&fresh?`선물 − 현물 ${(px.F.p-px.S.p).toFixed(2)}`:(px.F&&fresh?'현물 지수는 09:00부터':'장중에만'))
+    +(freshG?cell('코스피200 야간선물(실시간)',f2(px.G.p),`<span class="${px.G.r>=0?'up':'dn'}">${px.G.r>=0?'+':''}${px.G.r.toFixed(2)}%</span> 주간 종가 ${f2(px.G.fc)} 대비 · 5초마다 조회`):'')
     +(k.s<OPEN+600&&px.N&&fresh&&px.for_date===k.d?(()=>{const g=((px.pm||{}).extra||[]).filter(e=>e.name.indexOf('시가 갭')>=0)[0];
       return cell('NXT 프리마켓 묶음(실시간)',`<span class="${px.N.p>=0?'up':'dn'}">${px.N.p>=0?'+':''}${px.N.p.toFixed(2)}%</span>`,`대형주 ${px.N.n}종목`+(g?` · 시가 갭 오를 확률 ${f1(g.p)}%(중간값 ${g.q50>=0?'+':''}${g.q50.toFixed(2)}%) · 검증 전`:''));})():'');
   const age=px.ts?(Date.now()-px.ts)/1000:null;
-  $('rt-dot').style.background=fresh?'#1a9850':(sess?'#d73027':'#999');
+  $('rt-dot').style.background=(fresh||freshG)?'#1a9850':(sess?'#d73027':'#999');
   if(!wsEver&&!onWeb) $('rt-txt').innerHTML=`이 화면(claude.ai 안)에서는 바깥 연결이 막혀 실시간 시세를 받지 못합니다 — 매초 다시 보는 계산은 <a href="${WEB}" target="_blank" rel="noopener">웹판</a>에서 됩니다. 아래 값은 마지막 계산 기준입니다.`;
+  else if(freshG&&!fresh) $('rt-txt').textContent=`야간선물 수신 중 — 마지막 값 ${Math.round((Date.now()-px.tsG)/1000)}초 전(5초마다 조회, 값이 바뀔 때 전달)`;
   else $('rt-txt').textContent=fresh?`실시간 수신 중 — 시세 지연 약 ${Math.max(0,age).toFixed(1)}초 · 모은 시세 ${buf.length}초`:(sess?`장중인데 실시간 시세가 ${age==null?'아직 ':Math.round(age)+'초째 '}오지 않습니다 — 일 단위 값은 마지막 계산 그대로, 초·분 단위는 쉬는 중`:'실시간 쉬는 중(평일 장중에만) — 아래 일 단위 값은 마지막 계산 기준');
   $('clk').textContent=k.hms+' KST';
   // 지평 표
@@ -343,7 +354,7 @@ function tick(){
   }
   h+=`<tr class="sep"><td colspan="3">일 단위 — ${esc(t.name)} 종가가 ${md(V.base_date)} 종가(${f2(t.close)})보다 높을 확률${L.x!=null?' · 지금 가격으로 다시 봄':(L.pre?` · ${L.pre.src} 값으로 다시 봄`:'')}</td></tr>`;
   for(const r of t.h){ const o=L.rows[r.h]||{}, b=o.band;
-    const g=o.done?'<span class="tag">결과 대기</span>':(o.decided?'<span class="tag">장 마감 — 갱신 대기</span>':(o.live?`<span class="tag ok">실시간${o.pre?' · 개장 전':''}</span>`:`<span class="tag${r.grade==='통과'?' ok':''}">${esc(r.grade.split('(')[0])}</span>`));
+    const g=o.done?'<span class="tag">결과 대기</span>':(o.decided?'<span class="tag">장 마감 — 갱신 대기</span>':(o.live?`<span class="tag ok">실시간${o.pre?(L.pre&&L.pre.night?' · 야간':' · 개장 전'):''}</span>`:`<span class="tag${r.grade==='통과'?' ok':''}">${esc(r.grade.split('(')[0])}</span>`));
     h+=`<tr><td class="hz">${r.h}거래일 뒤<br><span class="mut sm">${md(r.target_date)}(${dow(r.target_date)})</span></td>
       <td>${pcell(o.p,0)}${b?`<div class="fl num">${f2(b.lo)} ~ ${f2(b.hi)}</div>`:''}</td>
       <td class="sm">${g}<br><span class="mut">${o.live&&!o.done&&!o.decided?`${o.pre?'밤사이 자료까지':'장 시작 전'} ${f1(r.p)}%<br>`:''}기준선 ${f1(r.base)}% · 반영 판 ${r.k}개</span></td></tr>`; }
