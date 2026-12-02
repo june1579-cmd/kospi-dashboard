@@ -1,5 +1,5 @@
 {
- "run": "2026-12-02 08:23",
+ "run": "2026-12-02 09:24",
  "tag": "0831",
  "kospi_last": "2026-12-01",
  "kofia_last": "2026-11-30",
@@ -16,12 +16,12 @@
  },
  "files": {
   "ai_feed": {
-   "sha256": "22dc829d3a9e2adcea04ade03eab0630245de16ffc0b9ccb5897cc85274b2a8a",
+   "sha256": "b911200998d3556bad6e055656efe77f3fdc330cd7bb0c1c6b821e5bd2e52d69",
    "bytes": 2013,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "ae3e0d616250c46f8de92ba939bd793a003507af2a7b529765167242963e0ddd",
+   "sha256": "ecfd36c9e19640def0ab7741be2eac904bbfa0c578550ee3eb2388451fd81aca",
    "bytes": 3525,
    "last_date": "2026-12-01"
   },
@@ -46,7 +46,7 @@
    "last_date": "2026-12-01"
   },
   "am_stats": {
-   "sha256": "c1875bdffc42c982217a76d1c027f50d8bf83887d3c9801e2ab935d77aab5f22",
+   "sha256": "77f6dd4504b64a0a9efd449cb6846843b34466e49c4158dcf001f78fdecbd631",
    "bytes": 1263,
    "last_date": "기준일"
   },
@@ -146,8 +146,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "d83ffb28bca01d0fe9d0f1e5322116800c063f08ec949dc46ac294e4ab0e6b80",
-   "bytes": 1987,
+   "sha256": "a2b9b0e9d8f68a92581e5e258d73f89b553a6430b14f10b1ffca30bb7be05b61",
+   "bytes": 1986,
    "last_date": "web_cards"
   },
   "lab_sig": {
@@ -191,9 +191,9 @@
    "last_date": "2026-12-01"
   },
   "overnight": {
-   "sha256": "b6e56274170ea2be12108e0fa2f61bd4bc0e3d284c59cc8ab7c5204869b69aa6",
-   "bytes": 1175216,
-   "last_date": "2026-11-30"
+   "sha256": "de71913552bcfe9284a8cd3461d9a4367ee6ef74ced48658f2691595452f48f8",
+   "bytes": 1175673,
+   "last_date": "2026-12-01"
   },
   "overnight_stats": {
    "sha256": "4263fb63b2236639d5c9330c0a64ef4b4d693d362eb9ea49c8422b2fc2b30791",
@@ -241,9 +241,9 @@
    "last_date": "2026"
   },
   "reentry": {
-   "sha256": "1a17fcc7af920080943e12dee3cf260937a40ccaec9d0e4f5114b3ca3789f996",
-   "bytes": 12546,
-   "last_date": "2026-12-01"
+   "sha256": "017560349683d75a9600812bb214091175e4b9890121665547e526550d35e02d",
+   "bytes": 10929,
+   "last_date": "2026-11-05"
   },
   "sell3": {
    "sha256": "71a2a627054e8eb3947374ccc5e9774669e281bff6f9b9a173f915216f9423be",
