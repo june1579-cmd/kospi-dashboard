@@ -190,7 +190,7 @@ async def run(a):
 async def listen(sec):
     """중계를 받는 쪽에서 시험: 몇 건이 오고, 계산부터 도착까지 얼마나 걸리는지"""
     import websockets
-    url = os.environ.get('RT_RELAY_URL', 'https://kospi-rt-relay.june1579.workers.dev').replace('https://', 'wss://') + '/sub'
+    url = os.environ.get('RT_RELAY_URL', 'https://kospi-rt-relay.june1579.workers.dev').replace('https://', 'wss://') + '/sub' + (('?d=' + os.environ['RT_DEV']) if os.environ.get('RT_DEV') else '')
     lat = []; n = 0; t0 = time.time(); last = None
     async with websockets.connect(url, open_timeout=15) as ws:
         while time.time() - t0 < sec:
@@ -198,10 +198,13 @@ async def listen(sec):
             except asyncio.TimeoutError: continue
             try: j = json.loads(m)
             except Exception: continue
+            if j.get('type') == 'role': print('역할', j, flush=True); continue
+            if 'ladders' not in j: continue
             n += 1; last = j
             if n > 1: lat.append(time.time() * 1000 - j['ts'])   # 첫 건은 저장돼 있던 옛 값일 수 있다
     lat.sort()
     print('받은 건수', n, '· 계산→도착(ms) 보통', round(lat[len(lat) // 2]) if lat else None, '· 느린 5%', round(lat[int(len(lat) * 0.95)]) if lat else None)
+    if last: print('시세 포함', 'px' in last, '· 시세 나이', last.get('age'), '· 다시 연결', last.get('rc'), '· 현물', (last.get('px') or {}).get('S'))
     if last: print('마지막', last.get('asof'), '바탕', last.get('base'), 'scale', last.get('scale'), '칸', list(last.get('ladders', {}))[:12], 'S_c_up', (last['ladders'].get('S_c_up') or {}).get('p', [])[:40:5])
 
 

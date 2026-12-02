@@ -24,6 +24,7 @@ jobs:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
           CODE: ${{ github.event.inputs.code }}
+          RT_DEV: ${{ github.event.inputs.mode == 'listen' && github.event.inputs.code || '' }}   # listen 시험 때 code 칸에 기기 값(영문·숫자 16자 이상)을 넣으면 그 기기로 붙어 본다
         run: |
           KEY() { python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())"; }
           if [ "${{ github.event.inputs.mode }}" = approve ] || [ "${{ github.event.inputs.mode }}" = revoke ]; then
