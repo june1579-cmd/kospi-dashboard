@@ -1,32 +1,33 @@
 {
- "built_at": "2026-12-02T19:38:34+09:00",
- "trigger": "push ",
+ "built_at": "2026-12-02T20:28:07+09:00",
+ "trigger": "workflow_run dashboard-update",
  "marker": "2026-12-02T19:38:08+09:00 저녁",
- "request_applied": true,
+ "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-12-01",
  "kr_last_session": "2026-12-02",
  "stale": [],
- "changed": [],
+ "changed": [
+  "외국인 코스피 20거래일 순매수 -5.45→-5.38(12.2)"
+ ],
  "files_changed": [
   "thresholds",
-  "macro",
-  "events",
-  "runs",
-  "news"
+  "indicators",
+  "history",
+  "runs"
  ],
  "files": {
-  "thresholds": "6bb379b616ffae719fe94838694223d4409e0aeb31a6884d133446cac1b04fae",
-  "indicators": "a52fa03af25ef3e5034200ae60fe6837cd3b2dc845d7552a6f2137c31f9782bc",
+  "thresholds": "0df4458fdd3cdcf67533e230afe8fd68965f9ad802e94d900482b870a63b04f3",
+  "indicators": "74caa87f0fe0d9e3674ecf9d35cf8a609f73e379c35e6d85abebe3d5b6eb57f1",
   "market": "78197a2a1846a5345f39767552c7ff550a7854c750eb3014059e5124a813c7f4",
   "margin": "475c40331dc3c2731e9b7836ee0483d1b23d45fa45a248fb0842d32e7f6a6f23",
   "forced": "e0193019a8909eebfcfb745a97be1c106e041c30e06c562062c3058c904ec0ba",
   "macro": "b54b9260bd00e3a7da9ea0f8e0addc4347739d7b4780e75eb4dc453168bea7b6",
   "events": "b58b356b7f3f943e193558aa4bed90a5144ad5b81f2611a0ad7cc1c64af40435",
-  "history": "fa080064135ce355dd7b1a2f8dc64addfe211ab29276e5da9bf0d588962e5ec6",
-  "runs": "ff86b7e5c9dee6d06fa8975f1a422c42e3ca4052fdf597adc101c72bde465d19",
+  "history": "1405222ce27f0ad6df18fc329e39d99599c7b05d2dace4e2d0b068235f5d679e",
+  "runs": "6d5d9736b66e75ea4e70afee93ab85b179bd6270d8fcd1c0979be8d7d1c9c0d8",
   "news": "2d2eca6a83ac286ff9110932684eb194a20ca583a00b8c5f96d10bb71651d6f3",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
@@ -86,7 +87,7 @@
  "near": [],
  "flags": {
   "신용 청산 진행": "신용잔고 정점 대비 −36.5%",
-  "항복 완료 후보": "외국인 20일 합 −16.7→−5.5조 원(5회 전 대비 개선)"
+  "항복 완료 후보": "외국인 20일 합 −16.7→−5.4조 원(5회 전 대비 개선)"
  },
  "alert": {
   "text": "",
