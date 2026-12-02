@@ -1,5 +1,5 @@
 {
- "built_at": "2026-12-02T16:49:45+09:00",
+ "built_at": "2026-12-02T17:48:14+09:00",
  "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2026-12-02T16:14:06+09:00 오후",
  "request_applied": false,
@@ -9,17 +9,8 @@
  "us_last_session": "2026-12-01",
  "kr_last_session": "2026-12-02",
  "stale": [],
- "changed": [
-  "코스피 고점 대비 -41.32→-41.32(12.2)",
-  "VKOSPI 51.02→47.83(12.2)"
- ],
- "files_changed": [
-  "thresholds",
-  "indicators",
-  "market",
-  "history",
-  "runs"
- ],
+ "changed": [],
+ "files_changed": [],
  "files": {
   "thresholds": "ea5692f48fafe925d94e9d6f0c55011af6210f5a1d91afa238094db3617a7c65",
   "indicators": "a52fa03af25ef3e5034200ae60fe6837cd3b2dc845d7552a6f2137c31f9782bc",
@@ -92,7 +83,7 @@
   "항복 완료 후보": "외국인 20일 합 −16.7→−5.5조 원(5회 전 대비 개선)"
  },
  "alert": {
-  "text": "[AI 경고판 12/2 16:49] 종합 1.78 주의 (경고 3·주의 6·정상 1)\n단계: 지표 단계 변화 없음\n측정값: VKOSPI 위험→경고(47.8)\n원인: 코스피 고점 대비 -41.32→-41.32(12.2)",
-  "kakao": "written"
+  "text": "",
+  "kakao": "none"
  }
 }
