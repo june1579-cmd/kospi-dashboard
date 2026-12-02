@@ -340,13 +340,13 @@
       if (!s.dataset.on) { s.dataset.on = '1'; document.querySelectorAll('[data-score-step]').forEach((b) => b.addEventListener('click', () => { const i = s.selectedIndex - (+b.dataset.scoreStep); if (i >= 0 && i < s.options.length) { s.selectedIndex = i; s.dispatchEvent(new Event('change')); } })); }
     }
     const d = sel('s-score-d', ds[0][0]); const per = sel('s-score-p', 'b250'); const ps = document.getElementById('s-score-p');
-    // 지수마다 예측 시점 3칸(없는 칸은 null): 1차 = 전날 저녁·장 전, 2차 = 아침, 3차 = 개장 직후
-    const G = [['S&P500', ['spx', null, 'spxo']], ['나스닥100', ['ndx', null, 'ndxo']], ['코스피200', ['k200e', 'k200', 'k200o']]];
+    // 지수마다 예측 시점 4칸(없는 칸은 null): 1차 = 전날 저녁·장 전, 2차 = 야간 갱신, 3차 = 아침, 4차 = 개장 직후
+    const G = [['S&P500', ['spx', null, null, 'spxo']], ['나스닥100', ['ndx', null, null, 'ndxo']], ['코스피200', ['k200e', 'k200n', 'k200', 'k200o']]];
     const nxOf = (k) => nx.find((r) => r.id === k) || null;
     const recOf = (k) => (k ? rc.find((r) => r.id === `${k}_${d}`) || null : null);
     const penOf = (k) => { const n = k ? nxOf(k) : null; return n && n.target === d && n.pred_h !== null && n.pred_h !== undefined ? n : null; };
     const lab = (k) => { const n = nxOf(k); return n ? `${n.stage} ${n.when}` : ''; };
-    const best = G.map(([, ks]) => { for (let i = 2; i >= 0; i--) { const r = recOf(ks[i]) || penOf(ks[i]); if (r) return [ks[i], r, !!recOf(ks[i])]; } return [null, null, false]; });
+    const best = G.map(([, ks]) => { for (let i = ks.length - 1; i >= 0; i--) { const r = recOf(ks[i]) || penOf(ks[i]); if (r) return [ks[i], r, !!recOf(ks[i])]; } return [null, null, false]; });
     const mk = (v, pend) => (v === '맞음' ? ['맞음 ✓', 'fo-okc'] : v === '틀림' ? ['틀림 ✗', 'fo-ng'] : [pend ? '채점 전' : '—', 'fo-mut']);
     const top = (f, ft, only) => (i) => { const [, r, g] = best[i]; if (!r || (only && !g) || r[f] === null || r[f] === undefined || r[f] === '') return ['—', 'fo-mut']; return [fmt(r[f], ft), '']; };
     const hit = (f) => (i) => { const [, r, g] = best[i]; return mk(g ? r[f] : '', r && !g); };
@@ -367,9 +367,9 @@
     const rows = [['예측 시점', (i) => (best[i][0] ? [lab(best[i][0]), 'fo-mut'] : ['—', 'fo-mut'])], ['방향', hit('dir_hit')], ['고점', hit('h_hit')], ['저점', hit('l_hit')], ['실제 등락', ret], ['예상 방향', (i) => dirT(best[i][1])],
       ['예상 고점', top('pred_h', 'n2')], ['실제 고점', top('act_h', 'n2', 1)], ['고점 차이', top('h_err_pct', 'spct2', 1)], ['예상 저점', top('pred_l', 'n2')], ['실제 저점', top('act_l', 'n2', 1)], ['저점 차이', top('l_err_pct', 'spct2', 1)],
       ['고점 80% 범위', top('h_band')], ['저점 80% 범위', top('l_band')], ['기준가(전일 종가)', top('base_close', 'n2')],
-      ['갱신 이력 — 시점별 예측(갱신 전 값 포함)'], ['1차', hist(0), 1], ['2차', hist(1), 1], ['3차', hist(2), 1],
-      [`통계 — ${ps && ps.selectedOptions[0] ? ps.selectedOptions[0].textContent : '최근 250거래일'}, 시점별`], ['1차', stat(0), 1], ['2차', stat(1), 1], ['3차', stat(2), 1],
-      [`다음 거래일(${nxDay}) 예상 — 시점별`], ['1차', next(0), 1], ['2차', next(1), 1], ['3차', next(2), 1]];
+      ['갱신 이력 — 시점별 예측(갱신 전 값 포함)'], ['1차', hist(0), 1], ['2차', hist(1), 1], ['3차', hist(2), 1], ['4차', hist(3), 1],
+      [`통계 — ${ps && ps.selectedOptions[0] ? ps.selectedOptions[0].textContent : '최근 250거래일'}, 시점별`], ['1차', stat(0), 1], ['2차', stat(1), 1], ['3차', stat(2), 1], ['4차', stat(3), 1],
+      [`다음 거래일(${nxDay}) 예상 — 시점별`], ['1차', next(0), 1], ['2차', next(1), 1], ['3차', next(2), 1], ['4차', next(3), 1]];
     const t = el('table', 'fo-sd'); const hr = el('tr'); hr.append(el('th', '', (ds.find((x) => x[0] === d) || ['', ''])[1])); G.forEach(([nm]) => hr.append(el('th', '', nm))); const th0 = el('thead'); th0.append(hr); const tb = el('tbody');
     rows.forEach(([lb, fn, multi]) => { const tr = el('tr');
       if (!fn) { tr.className = 'fo-sd-g'; const td = el('td', '', lb); td.colSpan = G.length + 1; tr.append(td); } else { tr.append(el('td', '', lb)); G.forEach((_, i) => { const v = fn(i);

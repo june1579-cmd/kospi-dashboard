@@ -214,6 +214,13 @@ def build_kr(DV, px):
     kr['night_close'] = np.nan; kr['night_pct'] = np.nan
     if nf is not None: nf = nf.drop_duplicates('date', keep='last').set_index('date'); kr['night_close'] = nf['night_close']; kr['night_pct'] = nf['night_pct']
     else: unk('야간선물', 'out/night_fut.csv 없음')
+    # 2026-12-03: 한국투자 1분봉으로 받은 시각별 값(fo/night_bars.py) — 06:00 끝 값(h30)이 있으면 코스피 대시보드 수집(08:23)을 기다리지 않고 바로 채운다
+    nh = rd(os.path.join(FD, 'night_hourly.csv'))
+    if nh is not None and len(nh):
+        nh = nh.drop_duplicates('date', keep='last').set_index('date'); CTX['nh'] = nh
+        h30 = pd.to_numeric(nh['h30'], errors='coerce').reindex(kr.index); dc_ = pd.to_numeric(nh['day_close'], errors='coerce').reindex(kr.index)
+        CTX['night_kis'] = [d for d in kr.index[-5:] if pd.isna(kr['night_pct'].get(d)) and pd.notna(h30.get(d))]
+        kr['night_close'] = pd.to_numeric(kr['night_close'], errors='coerce').fillna((dc_ * (1 + h30 / 100)).round(2)); kr['night_pct'] = pd.to_numeric(kr['night_pct'], errors='coerce').fillna(h30)
     prev_ref = kr['night_close'].shift(1).fillna(kr['fut'].shift(1)); kr['day_pct'] = 100 * (kr['fut'] / prev_ref - 1)
     m = kr.index >= '2025-06-09'
     kr['cum_night'] = np.where(m, kr['night_pct'].where(m).fillna(0).cumsum(), np.nan); kr['cum_day'] = np.where(m, kr['day_pct'].where(m).fillna(0).cumsum(), np.nan)
@@ -475,22 +482,34 @@ def t_score(px, kr, us):
         fr[t] = dict(df=g, iv=us['vix']); fr[t + 'o'] = dict(df=g, iv=us['vix'], open_mode=True, open_next=on_)
     k = kr[['k200_open', 'k200_high', 'k200_low', 'k200']].rename(columns={'k200_open': 'o', 'k200_high': 'h', 'k200_low': 'l', 'k200': 'c'}).apply(pd.to_numeric, errors='coerce')
     # 전날 저녁 예측(20:17): 야간선물 20:00 값(주간 종가 대비 %)으로 중심을 옮긴다 — 과거 값은 reach/out/intra_table.csv 의 n20, 오늘 값은 20:10판(b2010.json). 2026-12-01 검증(120일): 고점·저점 오차 −8%·−6%
-    n20 = None; n20_next = np.nan
+    n20 = None; n20_next = np.nan; NH = CTX.get('nh'); last = kr.index[-1]; hcol = lambda c: pd.to_numeric(NH[c], errors='coerce').reindex(kr.index) if NH is not None and c in NH else pd.Series(np.nan, index=kr.index)
     it = rd(os.path.join(ROOT, 'reach', 'out', 'intra_table.csv'))
-    if it is not None and 'n20' in it: n20 = pd.Series(it['n20'].to_numpy(float), index=it['date'].astype(str)).reindex(kr.index).shift(1)
+    if it is not None and 'n20' in it: n20 = pd.Series(it['n20'].to_numpy(float), index=it['date'].astype(str)).reindex(kr.index)
+    n20 = hcol('h20') if n20 is None else hcol('h20').fillna(n20)
+    if np.isfinite(n20.iloc[-1]): n20_next = float(n20.iloc[-1])
+    n20 = n20.shift(1)
     b20 = js(os.path.join(ROOT, 'docs', 'reach', 'data', 'b2010.json')); v20 = (b20.get('observed') or {}).get('야간선물 20시(주간 종가 대비 %)')
-    if b20.get('base_date') == kr.index[-1] and v20 is not None: n20_next = float(v20)
+    if not np.isfinite(n20_next) and b20.get('base_date') == kr.index[-1] and v20 is not None: n20_next = float(v20)
     fr['k200e'] = dict(df=k, iv=kr['vkospi'], night=n20, night_next=n20_next)
     # 야간선물: 코스피 대시보드 수집(08:23)보다 먼저, 장중 도달 확률 06:50판(reach pre, 06:31 계산)이 KIS 1분봉으로 받은 값이 있으면 그것을 쓴다 → 06:37 계산에 야간선물이 들어감
     nn = float(kr['night_pct'].iloc[-1]); pre = js(os.path.join(ROOT, 'docs', 'reach', 'data', 'pre.json'))
     if not np.isfinite(nn) and pre.get('base_date') == kr.index[-1] and (pre.get('inputs') or {}).get('야간선물(%)') is not None: nn = float(pre['inputs']['야간선물(%)'])
-    kx = CTX.get('kx')
+    kx = CTX.get('kx'); us_in = bool(kx is not None and 'us_on' in kx and np.isfinite(kx['us_on'].iloc[-1]))
+    # 야간 갱신(미국 장 마감 전): 진행 중인 야간장의 가장 늦은 시각 값. 그 시각(h21~h29)의 과거 값으로 갭 회귀를 맞춘다. 야간장이 아닐 때 과거 검증은 02:00(h26) 값 기준
+    meta = dict(us_in=us_in, night_hour=None); col = 'h26'; nv = np.nan
+    if NH is not None and last in NH.index:
+        r_ = NH.loc[last]; hs = [h for h in range(21, 30) if pd.notna(pd.to_numeric(r_.get(f'h{h}'), errors='coerce'))]
+        if hs:
+            col = f'h{hs[-1]}'; lt = str(r_.get('last_t') or '').zfill(6); live = pd.isna(pd.to_numeric(r_.get('h30'), errors='coerce')) and int(lt[:2]) >= hs[-1]
+            nv = float(pd.to_numeric(r_['last_pct'] if live else r_[col], errors='coerce'))
+            meta.update(night_hour=hs[-1], night_v=nv, night_t=(f'{int(lt[:2]) % 24:02d}:{lt[2:4]}' if live else f'{hs[-1] % 24:02d}:00'))
+    fr['k200n'] = dict(df=k, iv=kr['vkospi'], night=hcol(col).shift(1), night_next=nv, p_dist=True)
     if kx is not None and 'us_on' in kx: fr['k200'] = dict(df=k, iv=kr['vkospi'], X=kx.shift(1), x_next=kx.iloc[-1].to_numpy(float), night=kr['night_pct'].shift(1), night_next=nn)   # 그날 시초가 전에 끝난 미국 장·야간선물
     else: unk('예측 성적표 — 코스피200 중심 이동', '간밤 미국 등락을 계산하지 못해 중심을 0으로 둠'); fr['k200'] = dict(df=k, iv=kr['vkospi'])
     post = js(os.path.join(ROOT, 'docs', 'reach', 'data', 'post.json')); so = (post.get('ref_price') or {}).get('S_o')   # 09:00 시가: 장중 도달 확률 09:10판(KIS 실시간)
     fr['k200o'] = dict(df=k, iv=kr['vkospi'], open_mode=True, open_next=float(so) if so and str(post.get('for_date', '')) > kr.index[-1] else np.nan)
     hol = set(json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays', [])) if os.path.exists(os.path.join(ROOT, 'pkg', 'holidays_kr.json')) else set()
-    scorecard.run(T, fr, CTX.get('paths', {}), T['prob'] + CTX.get('prob_extra', []), hol, os.path.join(FD, 'pred_log.csv'))
+    scorecard.run(T, fr, CTX.get('paths', {}), T['prob'] + CTX.get('prob_extra', []), hol, os.path.join(FD, 'pred_log.csv'), meta=meta)
     if (kr['k200_high'].tail(3).isna()).any(): unk('예측 성적표 — 코스피200 고점·저점', '최근 며칠 고가·저가가 저장소에 없어 그날은 채점하지 않음')
 
 
@@ -546,7 +565,7 @@ def t_sources(us, kr, cf):
          ('코스피200 선물 근월물 종가·미결제', 'KRX 정보데이터시스템(로그인)', lv(kr, 'fut_oi_front'), fv(kr, 'fut_oi_front') + '~', '월~금 19:17(KRX 이어받기)', ''),
          ('선물 투자자별 순매수 금액(정규장)', 'KRX 정보데이터시스템(로그인)', lv(kr, 'foreign_amt'), fv(kr, 'foreign_amt') + '~', '월~금 19:17', ''),
          ('선물 투자자별 계약 수·전 월물 미결제', '코스피 대시보드 수집(out/fut_daily.csv)', lv(kr, 'foreign_ct'), fv(kr, 'foreign_ct') + '~', '코스피 대시보드 갱신 때', ''),
-         ('야간선물', '코스피 대시보드 수집(out/night_fut.csv)', lv(kr, 'night_pct'), fv(kr, 'night_pct') + '~', '코스피 대시보드 아침 갱신 때', '날짜 = 주간 세션일(야간은 다음 날 06:00 마감)'),
+         ('야간선물', '코스피 대시보드 수집(out/night_fut.csv), 없으면 한국투자 1분봉(fo/night_bars.py)', lv(kr, 'night_pct'), fv(kr, 'night_pct') + '~', '06:37 계산부터(06:00 마감 직후), 진행 중인 야간장 값은 20:17~05:17 계산마다', '날짜 = 주간 세션일(야간은 다음 날 06:00 마감)' + ((' · ' + '·'.join(md(d) for d in CTX.get('night_kis', [])) + ' 은 한국투자 1분봉 값') if CTX.get('night_kis') else '')),
          ('KRX 공표 풋/콜·대표 내재변동성', 'KRX 정보데이터시스템(로그인)', lv(kr, 'pcr_krx'), fv(kr, 'pcr_krx') + '~', '월~금 19:17', ''),
          ('옵션 행사가별 미결제(월물·위클리)', 'KRX 정보데이터시스템(로그인)', lv(kr, 'm_pcoi'), fv(kr, 'm_pcoi') + '~', '월~금 19:17', '월물 4개·지수 ±25%, 위클리 ±20% 범위만 저장'),
          ('VKOSPI·코스피', '코스피 대시보드 수집(out/market_daily.csv)', lv(kr, 'vkospi'), fv(kr, 'vkospi') + '~', '코스피 대시보드 갱신 때', ''),

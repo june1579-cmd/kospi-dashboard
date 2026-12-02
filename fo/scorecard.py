@@ -25,7 +25,7 @@ US_HOL = {'2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', 
           '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24'}
 # (키, 지수, 시장, 예측 시점, 계산 시각 KST) — 한 지수를 여러 시점에 예측하고 시점마다 따로 기록·채점한다(갱신 전 값도 남음)
 TARGETS = (('spx', 'S&P500', '미국', '장 전', '06:37'), ('spxo', 'S&P500', '미국', '개장 직후', '23:36'), ('ndx', '나스닥100', '미국', '장 전', '06:37'), ('ndxo', '나스닥100', '미국', '개장 직후', '23:36'),
-           ('k200e', '코스피200', '한국', '전날 저녁', '20:17'), ('k200', '코스피200', '한국', '아침', '06:37'), ('k200o', '코스피200', '한국', '개장 직후', '09:17'))
+           ('k200e', '코스피200', '한국', '전날 저녁', '20:17'), ('k200n', '코스피200', '한국', '야간 갱신', '22:36~05:17'), ('k200', '코스피200', '한국', '아침', '06:37'), ('k200o', '코스피200', '한국', '개장 직후', '09:17'))
 WQ, WB, WV, BT, CAL = 500, 1000, 20, 250, 250            # 분위수 창 · 갭 회귀 창 · 변동성 창 · 과거 검증 일수
 QS = (0.10, 0.50, 0.90)
 LOGCOLS = ['target', 'tkey', 'made_kst', 'base_date', 'base_close', 'p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi', 'x_us', 'note']
@@ -52,7 +52,7 @@ def open_at(d, mkt):
 def md(d): return f'{int(d[5:7])}/{int(d[8:10])}({WD[pd.Timestamp(d).weekday()]})'
 
 
-def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan, open_mode=False, open_next=np.nan):
+def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan, open_mode=False, open_next=np.nan, p_dist=False):
     """df: 날짜 색인, o·h·l·c. 돌려줌: 과거 검증 대상일(마지막 BT일) + 다음 거래일('NEXT')의 예상 고점·저점.
     변동성 = sqrt(직전 10거래일 평균 고저 폭 × 내재변동성(VIX·VKOSPI)÷√252)  ← 2026-12-01 검증에서 종가 등락 표준편차보다 오차가 작았음
     중심   = 시초가 갭 회귀. X(간밤 미국 장 지표 여러 개)로 맞추고, 야간선물 값이 있는 날은 야간선물 하나로 맞춘 값을 쓴다(검증에서 오차가 가장 작았음)."""
@@ -91,6 +91,10 @@ def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan, open
         zh = (rh[w0:j] - cen_h) / sig[w0:j]; zl = (rl[w0:j] - cen_h) / sig[w0:j]
         if kind == '야간선물' and (np.isfinite(nt[w0:j]) & np.isfinite(zh)).sum() >= 150: zh = zh[np.isfinite(nt[w0:j])]; zl = zl[np.isfinite(nt[w0:j])]   # 야간선물로 중심을 잡은 날끼리만 견준다
         if np.isfinite(zh).sum() < 150 or not np.isfinite(s_j) or not np.isfinite(base): continue
+        if p_dist and not open_mode:   # 방향: 중심을 옮긴 뒤 '종가가 기준가 위에 있을' 과거 비율
+            zc = (rc[w0:j] - cen_h) / sig[w0:j]
+            if kind == '야간선물' and (np.isfinite(nt[w0:j]) & np.isfinite(zc)).sum() >= 150: zc = zc[np.isfinite(nt[w0:j])]
+            zc = zc[np.isfinite(zc)]; p_up = float(100 * np.mean(zc > -cen / s_j)) if len(zc) >= 150 else np.nan
         qh = np.nanquantile(zh[np.isfinite(zh)], QS); ql = np.nanquantile(zl[np.isfinite(zl)], QS)
         P = lambda q: base * (1 + (cen + s_j * q) / 100)
         out.append(dict(target='NEXT' if j == n else idx[j], base_date=idx[j - 1] if j < n else idx[-1], base_close=base, pred_h=P(qh[1]), h_lo=P(qh[0]), h_hi=P(qh[2]),
@@ -140,21 +144,21 @@ def stats(rows, tname, period, pid):
     return s
 
 
-def run(T, frames, paths, prob, krhol, log_path, now=None):
+def run(T, frames, paths, prob, krhol, log_path, now=None, meta=None):
     """frames: {tkey: (ohlc DataFrame[o,h,l,c], x Series 또는 None, x_next)}, paths: {tkey: {'dates','p'}}, prob: tables.json 의 prob 줄."""
-    now = now or dt.datetime.now(KST)
+    now = now or dt.datetime.now(KST); meta = meta or {}
     P1 = {r['tkey']: r for r in prob if r['h'] == 1}
     log = pd.read_csv(log_path, dtype={'target': str, 'base_date': str}) if os.path.exists(log_path) else pd.DataFrame(columns=LOGCOLS)
     nxt, recent, st = [], [], []
     for tkey, tname, mkt, stage, when in TARGETS:
         if tkey not in frames: continue
-        is_open = bool(frames[tkey].get('open_mode'))
+        is_open = bool(frames[tkey].get('open_mode')); use_dist = is_open or bool(frames[tkey].get('p_dist'))
         R, df = ranges(**frames[tkey])
         if not len(R): continue
         act = {d: dict(h=r.h, l=r.l, c=r.c) for d, r in df.iterrows()}
         # 과거 검증: 방향 확률 — 장 전 시점은 걷기 전진 모형 값(기준일 p → 다음 거래일), 개장 직후는 시가 기준 분포 값
         pth = paths.get(tkey); pmap = dict(zip(pth['dates'], pth['p'])) if pth else {}
-        bt = R[R['target'] != 'NEXT'].copy(); bt['p_up'] = bt['p_open'] if is_open else [100 * pmap[b] if b in pmap and np.isfinite(pmap[b]) else np.nan for b in bt['base_date']]
+        bt = R[R['target'] != 'NEXT'].copy(); bt['p_up'] = bt['p_open'] if use_dist else [100 * pmap[b] if b in pmap and np.isfinite(pmap[b]) else np.nan for b in bt['base_date']]
         tgt = next_day(df.index[-1], mkt, krhol); p1 = P1.get(tkey, {}); opened = now >= open_at(tgt, mkt)
         NR = R[R['target'] == 'NEXT']
         base_nx = dict(id=tkey, mkt=mkt, tname=tname, stage=stage, when=when, target=tgt, target_md=md(tgt), base_date=df.index[-1], base_md=md(df.index[-1]))
@@ -162,11 +166,13 @@ def run(T, frames, paths, prob, krhol, log_path, now=None):
             nxt.append(dict(base_nx, base_close=float(df['c'].iloc[-1]), p_up=None, dir_pred='', pred_h=None, pred_l=None, h_band='', l_band='', state=f'{when} 계산 대기', note='시가가 들어온 뒤 계산'))
         else:
             nr = NR.iloc[0].to_dict()
-            nr.update(target=tgt, p_up=nr['p_open'] if is_open else p1.get('up', np.nan), tkey=tkey, made_kst=now.strftime('%Y-%m-%d %H:%M'))
+            nr.update(target=tgt, p_up=nr['p_open'] if use_dist else p1.get('up', np.nan), tkey=tkey, made_kst=now.strftime('%Y-%m-%d %H:%M'))
             wait = tkey == 'k200' and not np.isfinite(nr['x_us'])   # 아침 예측은 간밤 미국 장이 끝나야 낸다
+            nh = meta.get('night_hour'); frozen = tkey == 'k200n' and (meta.get('us_in') or not nh)   # 야간 갱신: 야간장 21시부터, 미국 장이 끝나기 전까지만 고친다
             note = ''
             if tkey == 'k200': note = '06:37 계산 대기' if wait else ('간밤 미국 장 + 야간선물 반영' if nr.get('cen_kind') == '야간선물' else '간밤 미국 장 반영(야간선물 값은 아직 없음)')
             if tkey == 'k200e': note = '야간선물 20시 값 반영(미국 장 결과는 모름)' if nr.get('cen_kind') == '야간선물' else '미국 장 결과 없이 낸 예측 — 야간선물 20시 값은 20:17 계산 때 반영'
+            if tkey == 'k200n': note = f"야간선물 {meta.get('night_t', '')} 값 {meta.get('night_v', float('nan')):+.2f}% 반영(미국 장 마감 전)" if nh else '야간장 21시 뒤 첫 계산(22:36) 대기'
             if is_open: note = f"시가 {nr['open_px']:,.2f} 반영"
             if wait:
                 for k_ in ('p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi'): nr[k_] = np.nan
@@ -174,10 +180,17 @@ def run(T, frames, paths, prob, krhol, log_path, now=None):
             has = ((log['tkey'] == tkey) & (log['target'] == tgt)).any()
             if is_open:   # 개장 직후 값은 처음 한 번만 적는다(그 뒤 계산은 같은 시가를 쓰므로 값이 같다)
                 do = opened and not has and now < open_at(tgt, mkt) + dt.timedelta(hours=6)
-            else: do = not opened and not wait
+            else: do = not opened and not wait and not frozen
             if do:
                 log = log[~((log['tkey'] == tkey) & (log['target'] == tgt))]
                 log = pd.concat([log, pd.DataFrame([{k: nr.get(k) for k in LOGCOLS}])], ignore_index=True); has = True
+            if not do and has and not is_open:   # 더는 고치지 않는 시점: 적어 둔 값을 그대로 보여 준다
+                lr = log[(log['tkey'] == tkey) & (log['target'] == tgt)].iloc[-1]
+                for k_ in ('p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi'): nr[k_] = float(lr[k_]) if pd.notna(lr[k_]) else np.nan
+                nr['made_kst'] = str(lr['made_kst']); note = str(lr['note']) if pd.notna(lr['note']) else note; wait = False
+            elif frozen and not has: wait = True; note = '이번 야간장 기록 없음 — 다음 야간장 22:36 계산부터'
+            if wait and tkey == 'k200n':
+                for k_ in ('p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi'): nr[k_] = np.nan
             state = f'{when} 계산 대기' if wait else ('기록됨' if is_open and has else '기록 안 됨(장 마감 뒤 계산)' if is_open else '장 시작 — 기록 고정' if opened else '장 전(기록 중)')
             fin = lambda v: None if not np.isfinite(v) else float(v)
             nxt.append(dict(base_nx, base_close=nr['base_close'], p_up=fin(nr['p_up']), dir_pred=('상승' if nr['p_up'] >= 50 else '하락') if np.isfinite(nr['p_up']) else '', p_kind=p1.get('kind', ''),
