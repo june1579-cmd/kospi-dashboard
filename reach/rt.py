@@ -2,6 +2,8 @@
 # 한국투자 실시간 체결(웹소켓)로 코스피200 지수·최근월 선물을 받는 즉시 Cloudflare 중계(rtrelay/)로 보내고, 웹판이 바로 받아 화면에서 확률을 다시 계산한다.
 #   python reach/rt.py --probe 40                 실시간 항목이 열리는지 시험(받은 건수·간격·표본만 찍음)
 #   python reach/rt.py --until 15:46              중계(RT_RELAY_URL·RT_RELAY_KEY 가 있을 때)
+# 2026-12-02 추가(사용자 요청 "지금판을 8시부터"): 9:10판이 나오기 전에도 시세를 바로 보내고, 프리마켓(~08:50) 동안은 NXT 대형주 30종목 체결로 묶음 등락을 만들어
+#   08:10판 모형으로 다시 본 '프리마켓 지금판'을 같은 꼴로 보낸다(검증 전). 작업이 08:02~08:20 에 켜지므로 실제 시작은 그 무렵이다. --no-nxt 로 끌 수 있다.
 # 키는 환경변수(KIS_REAL_APP_KEY·KIS_REAL_APP_SECRET)로만 읽고 찍지 않는다. 주문은 하지 않는다.
 import argparse, asyncio, json, os, sys, time
 from datetime import datetime, timedelta, timezone
@@ -17,6 +19,9 @@ BASE = 'https://openapi.koreainvestment.com:9443'; WS = 'ws://ops.koreainvestmen
 # 체결 통보의 칸 순서(한국투자 문서). 시험 실행(--probe)에서 조회 값과 맞는지 확인한다.
 IDX = {'t': 1, 'p': 2, 'o': 10, 'h': 11, 'l': 12}          # H0UPCNT0 국내지수 실시간체결
 FUT = {'t': 1, 'p': 5, 'o': 6, 'h': 7, 'l': 8}             # H0IFCNT0 지수선물 실시간체결
+# 2026-12-02 사용자 요청 "지금판을 8시부터 → 진행": NXT 프리마켓(08:00~08:50) 동안 대형주 30종목(reach/basket.json) 체결을 받아 묶음 등락을 만든다.
+NXS = {'t': 1, 'p': 2, 'r': 5}                              # H0NXCNT0 국내주식 실시간체결가(NXT): 2 = 현재가, 5 = 전일 대비율(%)
+NX_END = 8 * 60 + 50                                        # 프리마켓 끝. 이때 NXT 구독을 푼다
 
 
 def approval():
@@ -44,6 +49,9 @@ def parse(msg, codes):
     f = body.split('^'); n = max(1, int(cnt or 1)); w = len(f) // n
     for i in range(n):
         r = f[i * w:(i + 1) * w]
+        if tr == 'H0NXCNT0':
+            if len(r) > 5 and fnum(r[2]) and fnum(r[5]) is not None: out.append(('N:' + r[0], {'t': r[1], 'p': fnum(r[2]), 'r': fnum(r[5])}, r))
+            continue
         m, k = (IDX, 'S') if tr == 'H0UPCNT0' else (FUT, 'F') if tr == 'H0IFCNT0' else (None, None)
         if not m or len(r) <= max(m.values()): continue
         d = {a: (r[b] if a == 't' else fnum(r[b])) for a, b in m.items()}
@@ -79,6 +87,37 @@ class Boards:
             if d['asof'] > n.strftime('%Y-%m-%d %H:%M'): continue
             if best is None or d['asof'] > best['asof']: best = d
         self.b = best; return best
+
+
+def nx_basket_now(nxv, W):
+    """받은 종목만으로 시가총액 가중 등락(%)을 낸다. 받은 종목의 가중치 합이 0.6 미만이면 None(08:10판과 같은 기준)"""
+    ok = {c: v for c, v in nxv.items() if c in W and v is not None and abs(v) < 15}
+    w = sum(W[c] for c in ok)
+    return (sum(W[c] * v for c, v in ok.items()) / w, len(ok), w) if w >= 0.6 else (None, len(ok), w)
+
+
+class PreBoard:
+    """프리마켓 지금판: 묶음 등락이 0.01%p 넘게 바뀌었고 3초가 지났을 때만 다시 계산한다(08:10판 모형 — reach/intra.py pm_board)"""
+    def __init__(self): self.t = 0; self.x = None; self.b = None; self.off = False
+    def get(self, pm, n, frozen):
+        if self.off or pm is None: return None if self.off else self.b
+        if self.b is not None and (time.time() - self.t < 3 or abs(pm - self.x) < 0.01) and self.b.get('frozen') == bool(frozen): return self.b
+        try:
+            from reach import intra
+            self.b = intra.pm_board(pm, n, frozen); self.t = time.time(); self.x = pm
+        except Exception as e:
+            print('프리마켓 판 계산 실패 — 시세만 보냄', type(e).__name__, str(e)[:100], flush=True); self.off = True; self.b = None
+        return self.b
+
+
+def premsg(st, age, rc, PB):
+    """9:10판이 나오기 전에 보내는 것: 시세(px)는 늘, 프리마켓 판이 있으면 확률표도(장중 지금판과 같은 꼴 — 웹판이 그대로 그린다)"""
+    n = now(); m = {'v': 1, 'ts': int(time.time() * 1000), 'asof': n.strftime('%Y-%m-%d %H:%M:%S'), 'for_date': n.strftime('%Y-%m-%d'), 'px': {k: v for k, v in st.items() if v}, 'age': age or {}, 'rc': rc}
+    if PB and PB.get('for_date') == m['for_date']:
+        m.update(base='프리마켓(NXT 대형주 묶음)', base_asof=PB['asof'][:16], scale=1, has_n=False, levels_n=PB['levels_n'], ref_price=dict(PB['ref_price']),
+                 ladders={k: {'p': v['p'], 'q': v['q'], 'seen': None} for k, v in PB['ladders'].items()},
+                 pm={'x': PB['pm'], 'n': PB['n'], 'frozen': PB['frozen'], 'extra': PB['extra'], 'status': PB['status']})
+    return m
 
 
 def quant(levels, p, sign):
@@ -134,7 +173,12 @@ async def run(a):
     subs = [('H0UPCNT0', '2001'), ('H0IFCNT0', code)] + ([('H0IFCNT0', '101' + code[3:])] if a.probe else [])
     relay = os.environ.get('RT_RELAY_URL'); rkey = os.environ.get('RT_RELAY_KEY')
     end = now() + timedelta(seconds=a.probe) if a.probe else now().replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0)
-    st = {'S': None, 'F': None}; cnt = {}; gaps = {}; last = {}; samples = {}; sent = 0; dirty = False; acks = []
+    st = {'S': None, 'F': None, 'N': None}; cnt = {}; gaps = {}; last = {}; samples = {}; sent = 0; dirty = False; acks = []
+    # NXT 프리마켓 묶음: 08:50 전에 시작했을 때만 30종목을 더 구독하고, 08:50 에 푼다. 구독 뒤 20초 안에 연결이 두 번 끊기면 그날은 NXT 를 끈다(원래 중계를 지키기 위해).
+    W = {}; nxv = {}; nx_on = False; nx_fail = 0; nx_t = 0.0; pre = PreBoard(); hmn_ = lambda: now().hour * 60 + now().minute
+    if not a.no_nxt:
+        try: W = {x['code']: x['w'] for x in json.load(open(os.path.join(ROOT, 'reach', 'basket.json'), encoding='utf-8'))['stocks']}
+        except Exception as e: print('묶음 종목을 읽지 못해 NXT 를 받지 않음', type(e).__name__, flush=True)
     rws = None; rlast = 0.0; back = 1; boards = Boards(); nob = 0; rc = -1
     # 1초 기록(2026-12-02 사용자 요청 "1초 단위로 확인" — 투자자별 수급은 30초마다만 바뀌어 초 단위 시험에는 체결 자료가 필요):
     # 선물 체결을 1초마다 묶어 가격·누적 거래량·오른 체결량(buy)·내린 체결량(sell)·체결 수와 지수 값을 적는다. 방향은 직전 체결가 대비(같으면 앞 방향).
@@ -148,11 +192,21 @@ async def run(a):
             async with websockets.connect(WS, ping_interval=None, open_timeout=15) as ws:
                 for tr, k in subs: await ws.send(sub(key, tr, k)); await asyncio.sleep(0.3)
                 back = 1; rc += 1; t_conn = time.time()
+                if W and nx_fail < 2 and hmn_() < NX_END and now().hour >= 7:
+                    try:
+                        for c in W: await ws.send(sub(key, 'H0NXCNT0', c)); await asyncio.sleep(0.1)
+                        nx_on = True; nx_t = time.time(); print('NXT 프리마켓', len(W), '종목 구독', now().strftime('%H:%M:%S'), flush=True)
+                    except Exception as e: print('NXT 구독 실패', type(e).__name__, str(e)[:80], flush=True); nx_on = False
                 while now() < end:
                     try: msg = await asyncio.wait_for(ws.recv(), timeout=1.0)
                     except asyncio.TimeoutError: msg = None
                     if msg and msg[0] in '01':
                         for k, d, raw in parse(msg, subs):
+                            if k[0] == 'N' and len(k) > 1:                 # NXT 종목 체결 → 묶음 등락만 고친다
+                                if hmn_() < NX_END:
+                                    nxv[k[2:]] = d['r']; x, n_, w_ = nx_basket_now(nxv, W); cnt['N'] = cnt.get('N', 0) + 1; last['N'] = time.time()
+                                    if x is not None: st['N'] = {'p': round(x, 4), 'n': n_, 'w': round(w_, 3), 't': d['t']}; dirty = True
+                                continue
                             st[k] = d; dirty = True; t = time.time()
                             if tk and k == 'F':
                                 try:
@@ -177,27 +231,39 @@ async def run(a):
                     for k, (a0, a1) in (('S', (9 * 60 + 1, 15 * 60 + 29)), ('F', (8 * 60 + 46, 15 * 60 + 44))):
                         if not a.probe and a0 <= hmn <= a1 and time.time() - max(last.get(k, 0), t_conn) > 45:
                             raise RuntimeError(('지수' if k == 'S' else '선물') + ' 시세가 45초 넘게 안 옴')
+                    if nx_on and hmn_() >= NX_END:                        # 프리마켓 끝: 구독을 풀고 마지막 묶음 값은 그대로 둔다
+                        nx_on = False
+                        try:
+                            for c in W: await ws.send(sub(key, 'H0NXCNT0', c, on=False)); await asyncio.sleep(0.05)
+                            print('NXT 구독 풂', now().strftime('%H:%M:%S'), '· 마지막 묶음', st.get('N'), flush=True)
+                        except Exception as e: print('NXT 구독 풀기 실패(다음 연결부터는 구독하지 않음)', type(e).__name__, flush=True)
                     if msg and msg[0] in '01': pass
                     elif msg:
                         j = json.loads(msg); h = j.get('header', {})
                         if h.get('tr_id') == 'PINGPONG': await ws.send(msg)
                         else: acks.append(f"{h.get('tr_id')} {h.get('tr_key')}: {j.get('body', {}).get('msg1')}"); print('응답', acks[-1], flush=True)
                     # 중계로 보내기: 바뀐 것이 있을 때만, 0.5초에 한 번까지(잠잠해도 15초에 한 번은 보내 살아 있음을 알림). 시세 값은 보내지 않고 확률표만 보낸다.
-                    if relay and rkey and ((dirty and time.time() - rlast >= 0.5) or time.time() - rlast >= 15) and (st['S'] or st['F']):
+                    if relay and rkey and ((dirty and time.time() - rlast >= 0.5) or time.time() - rlast >= 15) and (st['S'] or st['F'] or st['N']):
                         try:
                             B = boards.get()
-                            if B is None:
-                                rlast = time.time(); nob += 1
-                                if nob % 20 == 1: print('오늘 바탕 판(09:10판 등)이 아직 없어 보내지 않음', now().strftime('%H:%M:%S'), flush=True)
-                                continue
+                            ages = {k: round(time.time() - v, 1) for k, v in last.items()}
+                            if B is None:                                 # 9:10판 전: 시세는 바로 보내고(통합 결론이 개장부터 씀), 프리마켓 판이 있으면 확률표도 보낸다
+                                PB = pre.get((st['N'] or {}).get('p'), (st['N'] or {}).get('n'), hmn_() >= NX_END) if st['N'] else None
+                                out = premsg(st, ages, rc, PB); nob += 1
+                                if nob % 600 == 1: print('9:10판 전 — 시세' + ('·프리마켓 판' if 'ladders' in out else '만') + ' 보냄', now().strftime('%H:%M:%S'), st.get('N'), flush=True)
+                            else: out = ladders(B, st, ages, rc)
                             if rws is None:
                                 rws = await websockets.connect(relay.replace('https://', 'wss://') + '/pub', additional_headers={'Authorization': 'Bearer ' + rkey}, open_timeout=10)
-                            await rws.send(json.dumps(ladders(B, st, {k: round(time.time() - v, 1) for k, v in last.items()}, rc), ensure_ascii=False, separators=(',', ':')))
+                            await rws.send(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
                             sent += 1; rlast = time.time(); dirty = False
-                            if sent in (1, 100) or sent % 5000 == 0: print('중계로 보냄', sent, '번째', now().strftime('%H:%M:%S'), '바탕', B.get('label'), flush=True)
+                            if sent in (1, 100) or sent % 5000 == 0: print('중계로 보냄', sent, '번째', now().strftime('%H:%M:%S'), '바탕', (B or {}).get('label', '9:10판 전(시세·프리마켓)'), flush=True)
                         except Exception as e:
                             print('중계 전송 실패', type(e).__name__, str(e)[:80], flush=True); rws = None; rlast = time.time() + 5
         except Exception as e:
+            if nx_on and time.time() - nx_t < 20:
+                nx_fail += 1
+                if nx_fail >= 2: print('NXT 구독 직후 연결이 두 번 끊김 — 오늘은 NXT 를 받지 않음(지수·선물 중계는 그대로)', flush=True)
+            nx_on = False
             print('실시간 연결 끊김', type(e).__name__, str(e)[:100], '— 다시 연결', flush=True)
             await asyncio.sleep(back); back = min(back * 2, 30)
     med = lambda v: sorted(v)[len(v) // 2] if v else None
@@ -230,7 +296,7 @@ async def listen(sec):
 
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int, default=0); ap.add_argument('--until', default='15:46'); ap.add_argument('--listen', type=int, default=0); ap.add_argument('--ticks', default='')
+    ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int, default=0); ap.add_argument('--until', default='15:46'); ap.add_argument('--listen', type=int, default=0); ap.add_argument('--ticks', default=''); ap.add_argument('--no-nxt', action='store_true', help='NXT 프리마켓 구독을 끔')
     a = ap.parse_args()
     if a.listen: asyncio.run(listen(a.listen)); sys.exit(0)
     if not a.probe and not (os.environ.get('RT_RELAY_URL') and os.environ.get('RT_RELAY_KEY')): print('중계 주소·키가 없어 실시간 중계를 하지 않음'); sys.exit(0)

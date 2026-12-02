@@ -548,6 +548,23 @@ def run_0810(k, asof=None, late=None):
     return _save(key, res)
 
 
+def pm_board(pm, n=None, frozen=False):
+    """프리마켓 지금판(2026-12-02 사용자 요청 "지금판을 8시부터"): 08:10판과 같은 모형에 '08:10 묶음 등락' 대신 지금 묶음 등락을 넣어 다시 본다.
+    저장하지 않고 돌려주기만 한다(reach/rt.py 가 중계로 보냄). 모형은 08:10 값으로 맞춘 것이라 다른 시각의 값에는 검증이 없다 — 검증 전·참고용."""
+    if pm is None or pm != pm: return None
+    P = _params(); st = []; today = kst_now().date().isoformat(); dl = _daily(P, st, today)
+    row = pd.DataFrame([dict(pm10=pm, abs_pm10=abs(pm), night=dl['night'], us_on=dl['us_on'], park=dl['park'], **{c: dl.get(c) for c in DCOL})]).astype(float)
+    lad = {}
+    for I in 'SF':
+        u, d = _lad(_m(P, f'0810_{I}_up'), row, 'up'), _lad(_m(P, f'0810_{I}_dn'), row, 'dn')
+        if u and d: lad[f'{I}_c_up'], lad[f'{I}_c_dn'] = u, d
+    if not lad: return None
+    extra = [x for x in (_dist(_m(P, '0810_pm50'), row, 'NXT 프리마켓 끝(08:50) 대형주 묶음(전날 종가 대비 %)', f'지금 {pm:+.2f}%'),
+                         _dist(_m(P, '0810_gap'), row, '정규장 시가 갭 — 현물(전날 종가 대비 %)')) if x]
+    return dict(for_date=today, asof=kst_now().strftime('%Y-%m-%d %H:%M:%S'), levels_n=len(LEVELS), ref_price={'S_c': r4(dl['c']), 'F_c': r4(dl['fc'])}, ladders=lad, extra=extra, status=st,
+                pm=r4(pm), n=n, frozen=bool(frozen))
+
+
 def run_1540(idx, fut, fut_code=None, asof=None, late=None):
     key = 'b1540'; P = _params(); st = []; today = kst_now().date().isoformat(); dl = _daily(P, st, today)
     if late: st.append(late)

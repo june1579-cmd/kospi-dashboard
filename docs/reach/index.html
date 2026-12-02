@@ -247,14 +247,16 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
   function rtSet(m){ if(!m||!m.ladders)return; rtAt=Date.now();
     const lv=Array.from({length:m.levels_n||100},(_,i)=>+((i+1)/10).toFixed(1));
     D.rt={kind:'rt',label:'지금판(실시간)',built:m.asof+' KST',for_date:m.for_date,levels:lv,ladders:m.ladders,ref_price:m.ref_price||{},status:[],ts:m.ts,base:m.base,
-      note:`바탕 ${m.base||'—'}(${String(m.base_asof||'').slice(11)}) · `+(m.has_n?`그 판의 “지금 가격 기준” 분포를 남은 시간에 맞춰 줄여(×${m.scale}) 지금 가격에서 다시 잼`:'09:10판을 지금까지의 고가·저가에서 잘라 다시 나눔 — “지금 가격 기준”은 10:00판부터')+' · 이미 닿은 칸은 100%',grade:'검증 전 — 참고용',rt_ok:true,rt_status:'실시간 수신 중',px:m.px||null,age:m.age||{}};
+      note:m.pm?`프리마켓 지금판 — 08:10판 모형에 지금 NXT 대형주 묶음 등락(${m.pm.x>=0?'+':''}${(+m.pm.x).toFixed(2)}%, ${m.pm.n}종목)을 넣어 다시 봄`+(m.pm.frozen?' · 08:50이 지나 프리마켓 끝 값으로 고정':'')+' · 9:10판이 나오면 장중 지금판으로 바뀜 · 모형은 08:10 값으로 맞춘 것이라 다른 시각에는 검증이 없음':`바탕 ${m.base||'—'}(${String(m.base_asof||'').slice(11)}) · `+(m.has_n?`그 판의 “지금 가격 기준” 분포를 남은 시간에 맞춰 줄여(×${m.scale}) 지금 가격에서 다시 잼`:'09:10판을 지금까지의 고가·저가에서 잘라 다시 나눔 — “지금 가격 기준”은 10:00판부터')+' · 이미 닿은 칸은 100%',grade:'검증 전 — 참고용',rt_ok:true,rt_status:'실시간 수신 중',px:m.px||null,age:m.age||{}};
     if(m.px){const o={},c=m.ref_price||{};[['S','현물'],['F','선물']].forEach(([k,n])=>{const x=m.px[k];if(!x)return;o[n+' 지금']=x.p;if(c[k+'_c'])o[n+' 전날 종가 대비(%)']=(x.p/c[k+'_c']-1)*100;o[n+' 시가']=x.o;o[n+' 고가(지금까지)']=x.h;o[n+' 저가(지금까지)']=x.l;});
-      if(m.px.S&&m.px.F)o['선물 − 현물']=m.px.F.p-m.px.S.p;D.rt.observed=o;}
+      if(m.px.S&&m.px.F)o['선물 − 현물']=m.px.F.p-m.px.S.p;
+      if(m.pm){o['NXT 프리마켓 묶음 지금(%)']=m.pm.x;o['시세 받은 종목 수(30 중)']=m.pm.n;(m.pm.extra||[]).forEach(e=>{o[e.name+' — 중간값']=e.q50;o[e.name+' — 오를 확률(%)']=e.p;});}
+      D.rt.observed=o;}
     if(S.time==='rt'&&!pend){pend=true;requestAnimationFrame(()=>{pend=false;rtDraw();});}}
   function rtDraw(){ if(S.time!=='rt'||!D.rt)return; const age=(Date.now()-D.rt.ts)/1000, live=age<20;
     const k=new Date(Date.now()+9*3600e3),hm=k.getUTCHours()*60+k.getUTCMinutes(),open=k.getUTCDay()>0&&k.getUTCDay()<6&&hm>=9*60+6&&hm<=15*60+29;
     const pc=(x,c)=>c?` (${x.p>=c?'+':''}${((x.p/c-1)*100).toFixed(2)}%)`:'', P=D.rt.px, c=D.rt.ref_price||{};
-    const px=P?[P.S?`현물 ${P.S.p.toFixed(2)}${pc(P.S,c.S_c)}`:'',P.F?`선물 ${P.F.p.toFixed(2)}${pc(P.F,c.F_c)}`:''].filter(Boolean).join(' · ')+' · ':'';
+    const px=P?[hm<9*60&&P.N?`NXT 묶음 ${P.N.p>=0?'+':''}${P.N.p.toFixed(2)}%`:'',P.S?`현물 ${P.S.p.toFixed(2)}${pc(P.S,c.S_c)}`:'',P.F?`선물 ${P.F.p.toFixed(2)}${pc(P.F,c.F_c)}`:''].filter(Boolean).join(' · ')+' · ':'';
     const lag=live&&open&&D.rt.age&&D.rt.age.S>30?` · ⚠ 지수 시세가 ${Math.round(D.rt.age.S)}초째 안 옴(다시 연결 중)`:'';
     const reg=role.vip?'':(role.code?` · 실시간 시세는 등록된 기기에서만 보입니다 — 이 기기 코드 ${role.code} (Claude 대화에 알려 주면 30분 안에 켜 줌)`:'');
     D.rt.rt_ok=live&&!lag; D.rt.rt_status=live?`${px}실시간 수신 중 — 마지막 계산 ${D.rt.built.slice(11,19)} (지연 약 ${Math.max(0,age).toFixed(1)}초)${lag}${reg}`

@@ -164,7 +164,7 @@ let rtTries=0;
 function rtOpen(){ if(ws&&ws.readyState<2)return; if(!onWeb&&!wsEver&&rtTries>=1)return;   // 바깥 연결이 막힌 곳(claude.ai 안)에서는 한 번만 해 보고 그만둔다
   rtTries++; try{ws=new WebSocket('wss://'+RT+'/sub');}catch(e){return;}
   ws.onopen=()=>{retry=1000;wsEver=true;};
-  ws.onmessage=e=>{if(e.data==='pong')return;try{const m=JSON.parse(e.data);if(m.px){rtMsg=m.ts||Date.now();px={S:m.px.S||px.S,F:m.px.F||px.F,ts:rtMsg,age:m.age||{},ref:m.ref_price||{},for_date:m.for_date};}}catch(_){}};
+  ws.onmessage=e=>{if(e.data==='pong')return;try{const m=JSON.parse(e.data);if(m.px){rtMsg=m.ts||Date.now();px={S:m.px.S||px.S,F:m.px.F||px.F,N:m.px.N||null,pm:m.pm||null,ts:rtMsg,age:m.age||{},ref:m.ref_price||{},for_date:m.for_date};}}catch(_){}};
   ws.onclose=()=>{ws=null;if(!document.hidden)setTimeout(rtOpen,retry=Math.min(retry*2,30000));}; ws.onerror=()=>{try{ws.close();}catch(_){}}; }
 rtOpen(); setInterval(()=>{if(ws&&ws.readyState===1)ws.send('ping');else if(!document.hidden)rtOpen();},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)rtOpen();});
@@ -194,7 +194,7 @@ function micro(key){
   const o={M,src,pass:!!M.ok,obs:!!M.borrow,base:(src.base_up||50)/100,flat:M.p_flat!=null?M.p_flat:null};
   if(o.flat==null&&buf.length>60){let z=0,c=0;for(let i=0;i<Math.min(buf.length-1,600);i++){const p=at(i),q=at(i+1);if(p&&q&&p.S&&q.S){c++;if(p.S===q.S)z++;}}o.flat=c?z/c:null;o.flatLive=true;}
   if(!src.coef){o.txt=M.verdict;return o;}
-  if(!fresh||!open){o.txt=open?'실시간 시세가 오지 않아 계산을 쉬는 중':'장중에만 계산(실시간 중계는 09:10 무렵 ~ 15:20)';return o;}
+  if(!fresh||!open){o.txt=open?'실시간 시세가 오지 않아 계산을 쉬는 중':'장중에만 계산(09:01 ~ 15:20)';return o;}
   const f=src.kind==='mom'?featMom(src):featLL(src.g||5);
   if(!f.x){o.txt='준비 중 — 시세를 '+Math.ceil((f.need||0)/60)+'분쯤 모아야 계산('+Math.round((f.have||0))+'초 모음)';return o;}
   o.model=sig(src.icpt+src.coef.reduce((s,c,i)=>s+c*f.x[i],0)); o.x=f.x; return o;
@@ -309,7 +309,9 @@ function tick(){
   const pc=(p,c)=>c&&p?`<span class="${p>=c?'up':'dn'}">${p>=c?'+':''}${((p/c-1)*100).toFixed(2)}%</span>`:'';
   $('live').innerHTML=cell(`${t.name} 기준 종가`,f2(t.close),`${V.base_date} · 하루 변동성 ${t.sigma_d==null?'—':t.sigma_d.toFixed(2)+'%'}`)
     +cell('코스피200 현물(실시간)',px.S&&fresh?f2(px.S.p):'—',px.S&&fresh?pc(px.S.p,c2)+' 전 종가 대비':'장중에만')
-    +cell('코스피200 선물(실시간)',px.F&&fresh?f2(px.F.p):'—',px.F&&px.S&&fresh?`선물 − 현물 ${(px.F.p-px.S.p).toFixed(2)}`:'장중에만');
+    +cell('코스피200 선물(실시간)',px.F&&fresh?f2(px.F.p):'—',px.F&&px.S&&fresh?`선물 − 현물 ${(px.F.p-px.S.p).toFixed(2)}`:(px.F&&fresh?'현물 지수는 09:00부터':'장중에만'))
+    +(k.s<OPEN+600&&px.N&&fresh&&px.for_date===k.d?(()=>{const g=((px.pm||{}).extra||[]).filter(e=>e.name.indexOf('시가 갭')>=0)[0];
+      return cell('NXT 프리마켓 묶음(실시간)',`<span class="${px.N.p>=0?'up':'dn'}">${px.N.p>=0?'+':''}${px.N.p.toFixed(2)}%</span>`,`대형주 ${px.N.n}종목`+(g?` · 시가 갭 오를 확률 ${f1(g.p)}%(중간값 ${g.q50>=0?'+':''}${g.q50.toFixed(2)}%) · 검증 전`:''));})():'');
   const age=px.ts?(Date.now()-px.ts)/1000:null;
   $('rt-dot').style.background=fresh?'#1a9850':(sess?'#d73027':'#999');
   if(!wsEver&&!onWeb) $('rt-txt').innerHTML=`이 화면(claude.ai 안)에서는 바깥 연결이 막혀 실시간 시세를 받지 못합니다 — 매초 다시 보는 계산은 <a href="${WEB}" target="_blank" rel="noopener">웹판</a>에서 됩니다. 아래 값은 마지막 계산 기준입니다.`;
