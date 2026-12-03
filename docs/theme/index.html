@@ -144,7 +144,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 'use strict';
 var $=function(s){return document.querySelector(s)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
-var RT={host:'kospi-rt-relay.june1579.workers.dev',ws:null,tick:null,series:null,got:0,retry:1500,timer:null};
+var RT={host:'kospi-rt-relay.june1579.workers.dev',ws:null,tick:null,series:null,got:0,retry:1500,timer:null,relay:false,saved:null};
 var S=null,ST={layer:'T',view:'strong',open:null,rel:null,more:false};
 var SN={2:['강세','s2'],1:['상대 강세','s1'],0:['보통',''],'-1':['상대 약세','w1'],'-2':['약세','w2']};
 function f1(v,d){return v==null?'–':Number(v).toFixed(d==null?1:d)}
@@ -163,11 +163,13 @@ function today(){var d=new Date(Date.now()+9*3600e3);return d.toISOString().slic
 function conn(){
   try{RT.ws=new WebSocket('wss://'+RT.host+'/sub?ch=theme')}catch(e){return again()}
   RT.ws.onopen=function(){RT.retry=1500};
-  RT.ws.onmessage=function(e){if(e.data==='pong')return;try{var m=JSON.parse(e.data);if(m.type==='tick'){RT.tick=m;RT.got=Date.now()}else if(m.type==='series')RT.series=m;else return;queue()}catch(_){}};
+  RT.ws.onmessage=function(e){if(e.data==='pong')return;try{var m=JSON.parse(e.data);RT.relay=true;if(m.type==='tick'){RT.tick=m;RT.got=Date.now()}else if(m.type==='series')RT.series=m;else return;queue()}catch(_){}};
   RT.ws.onclose=again;RT.ws.onerror=function(){try{RT.ws.close()}catch(_){}};
 }
 function again(){RT.ws=null;setTimeout(conn,RT.retry);RT.retry=Math.min(30000,RT.retry*1.7)}
-function poll(){fetch('https://'+RT.host+'/last?ch=theme',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j&&j.tick&&(!RT.tick||j.tick.at!==RT.tick.at||j.tick.date!==RT.tick.date)){RT.tick=j.tick;if(!RT.got)RT.got=1}if(j&&j.series&&!RT.series)RT.series=j.series;queue()}).catch(function(){})}
+function poll(){fetch('https://'+RT.host+'/last?ch=theme',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){RT.relay=true;if(j&&j.tick&&(!RT.tick||j.tick.at!==RT.tick.at||j.tick.date!==RT.tick.date)){RT.tick=j.tick;if(!RT.got)RT.got=1}if(j&&j.series&&(!RT.series||j.series.date!==RT.series.date||j.series.at>RT.series.at))RT.series=j.series;queue()}).catch(function(){})}
+/* 저장된 마지막 값(data/last.json) — 중계에 붙지 못하는 화면(claude.ai 대시보드)에서는 이것만 보인다 */
+function loadLast(){fetch('data/last.json?t='+Math.floor(Date.now()/60000),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.tick||RT.relay&&RT.tick)return;if(!RT.tick||j.tick.date+j.tick.at>RT.tick.date+RT.tick.at){RT.tick=j.tick;RT.series=j.series||RT.series;RT.saved=j.saved;queue()}}).catch(function(){})}
 function queue(){if(RT.timer)return;RT.timer=setTimeout(function(){RT.timer=null;draw()},120)}
 
 /* ── 그리기 ── */
@@ -176,9 +178,9 @@ function live(){var t=RT.tick;return t&&t.date===today()&&Date.now()-RT.got<1500
 function head(){
   var t=RT.tick,st=$('#rt-st'),as=$('#rt-as');
   if(!t){st.textContent='수집 기록 없음';st.className='pill';as.textContent='평일 08:00~20:00 에 실시간으로 수집합니다.';return}
-  var on=live();st.textContent=on?'실시간':(t.date===today()?'멈춤':'장 마감');st.className='pill'+(on?' on':'');
+  var on=live();st.textContent=on?'실시간':(!RT.relay?'저장된 값':(t.date===today()?'멈춤':'장 마감'));st.className='pill'+(on?' on':'');
   var sn={pre:'개장 전(넥스트레이드 프리마켓)',reg:'정규장',after:'15:30 이후(종가·애프터마켓)'}[t.sess]||'';
-  as.textContent='마지막 수집 '+t.date.slice(5).replace('-','/')+' '+t.at+' · '+sn+' · 한 바퀴 약 '+Math.round(t.cyc)+'초'+(on?'':' — 지금은 새 값이 오지 않습니다');
+  as.textContent='마지막 수집 '+t.date.slice(5).replace('-','/')+' '+t.at+' · '+sn+' · 한 바퀴 약 '+Math.round(t.cyc)+'초'+(on?'':(!RT.relay?' — 이 화면은 실시간 연결이 되지 않아 저장된 값을 보여 줍니다(실시간은 웹판 「테마 강세」)':' — 지금은 새 값이 오지 않습니다'));
 }
 function tiles(){
   var t=RT.tick;if(!t){$('#tiles').innerHTML='';return}
@@ -199,7 +201,8 @@ function tabs(){
 }
 function predTxt(r,t){
   if(r.state!==2||!r.since)return '';
-  var now=hm2m(t.at),d=now-hm2m(r.since),s='<span class="num">'+esc(r.since)+'</span>부터 '+dur(d)+'째';
+  var now=hm2m(t.at),d=now-hm2m(r.since),early=t.from&&hm2m(t.from)>485&&hm2m(r.since)<=hm2m(t.from)+5;
+  var s=early?'<span class="num">'+esc(r.since)+'</span> 수집 시작 때 이미 강세':'<span class="num">'+esc(r.since)+'</span>부터 '+dur(d)+'째';
   if(!r.pred)return s+'<span class="ld">유지 확률: 과거 기록 쌓는 중</span>';
   var p=r.pred,bits=[];if(p[1]!=null)bits.push('60분 뒤 '+f1(p[1],0)+'%');else if(p[0]!=null)bits.push('30분 뒤 '+f1(p[0],0)+'%');
   bits.push((t.sess_end||'')+'까지 '+f1(p[2],0)+'%');
@@ -362,7 +365,7 @@ function loadStatic(){
 }
 var DEMO=new URLSearchParams(location.search).get('demo');   /* 시험용: ?demo=파일 — 중계 대신 그 파일의 {tick, series} 를 그린다 */
 if(DEMO){fetch(DEMO).then(function(r){return r.json()}).then(function(j){RT.tick=j.tick;RT.series=j.series;RT.got=Date.now();today=function(){return j.tick.date};loadStatic()})}
-else{loadStatic();poll();conn();
+else{loadStatic();poll();conn();setTimeout(loadLast,2500);setInterval(function(){if(!RT.relay)loadLast()},5*60000);
 setInterval(function(){head();if(!RT.ws||Date.now()-RT.got>90000)poll()},20000)}
 setInterval(function(){loadStatic()},15*60000);
 var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(trend,150)});

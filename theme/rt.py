@@ -176,6 +176,7 @@ def main():
     fl_t = 0.0; fl = None; fl_at = None; sv_t = 0.0; sv = {}; sv_at = None
     hist = []                                 # (분, {묶음: 점수}) 최근 35분 — 30분 전과 견주기
     cyc = []; t_series = 0.0; eod_done = False; last5 = T5[-1] if T5 else None; fails = 0; n_cycle = 0
+    obs0 = T5[0] if T5 else None             # 오늘 처음 값을 본 시각(분) — 이때부터 강세였던 묶음은 '그 전부터'일 수 있다
     r1 = lambda v, d=2: None if v is None else round(v, d)
     print('테마 강세 실시간 시작', today, n0.strftime('%H:%M'), '→', end.strftime('%H:%M'), '· 종목', len(codes), '· 묶음', len(G), '· 평소 비중', '있음' if base else '없음',
           '· 유지 확률 표', '있음' if surv.t else '없음(쌓이는 중)', flush=True)
@@ -216,6 +217,7 @@ def main():
             if a.once: raise
             time.sleep(10); continue
         n = now(); mn = n.hour * 60 + n.minute; n_cycle += 1
+        if obs0 is None: obs0 = mn
         cyc = (cyc + [time.time() - t0])[-30:]
         sess_end = core.sess_end_of(mn)
         # ── 강세 구간 이어가기 · 유지 확률 ──
@@ -239,7 +241,7 @@ def main():
                         None if r['since'] is None else core.min2hm(r['since']), d30, r['lead'],
                         None if not pred else [pred['p30'], pred['p60'], pred['pend'], pred['end'], pred['n']]])
         tick = {'type': 'tick', 'date': today, 'at': n.strftime('%H:%M:%S'), 'sess': ss, 'cyc': round(sorted(cyc)[len(cyc) // 2], 1), 'bad': bad, 'mkt': mkt, 'sess_end': core.min2hm(sess_end),
-                'flow_at': fl_at, 'sec_at': sv_at, 'map_asof': M.get('theme_asof'), 'base_asof': BASE.get('asof'),
+                'flow_at': fl_at, 'sec_at': sv_at, 'from': core.min2hm(obs0), 'map_asof': M.get('theme_asof'), 'base_asof': BASE.get('asof'),
                 'cols': ['gid', 'n', 'ret', 'breadth', 'value', 'share', 'conc', 'flow', 'flow_eok', 'flow_n', 'score', 'state', 'since', 'd30', 'lead', 'pred'], 'rows': out}
         send(tick)
         if a.once:

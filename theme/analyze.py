@@ -221,6 +221,14 @@ def main():
          'pairs_day': {'days': n_dd, 'from': d0, 'to': d1, 'by': pd_}, 'pairs_intra': {'days': len(use), 'by': pi},
          'score': {'days': sc, 'calib': cal}, 'recent': recent}
     p = os.path.join(OUT, 'theme.json'); json.dump(J, open(p, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    # 실시간 중계의 마지막 값 사본(last.json) — 중계에 붙지 못하는 화면(claude.ai 대시보드)과 웹판의 첫 그림에 쓴다. 못 받으면 앞의 사본을 그대로 둔다
+    try:
+        import urllib.request
+        lj = json.loads(urllib.request.urlopen(urllib.request.Request('https://kospi-rt-relay.june1579.workers.dev/last?ch=theme', headers={'User-Agent': 'theme-analyze'}), timeout=20).read().decode())
+        if (lj.get('tick') or {}).get('rows'):
+            json.dump({'saved': datetime.now(KST).strftime('%Y-%m-%d %H:%M'), 'tick': lj['tick'], 'series': lj.get('series')}, open(os.path.join(OUT, 'last.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+            print('마지막 실시간 값 사본', lj['tick'].get('date'), lj['tick'].get('at'))
+    except Exception as e: print('마지막 실시간 값 사본 실패(앞의 것 유지):', type(e).__name__, str(e)[:80])
     print('일봉', len(days), '일 · 평소 비중', len(base), '묶음 · 유지 표: 날짜', len(use), '(실시간', len(rt_days), '· 과거 분봉', len(hist_days), ') 강세 구간', n_ep, '· 눈금 사례', n_rec,
           '· 일별 관계', len(pd_), '묶음 · 장중 흐름', len(pi), '묶음 · 채점', len(sc), '일 ·', os.path.getsize(p) // 1024, 'KB')
 
