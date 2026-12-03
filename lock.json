@@ -1,13 +1,15 @@
 {
- "holder": "",
- "last": "dashboard-update (main)",
- "released": "2026-12-03T00:37:51+00:00",
+ "holder": "47003419747-1-build",
+ "who": "money (main)",
+ "at": "2026-12-03T00:39:51+00:00",
+ "until": "2026-12-03T01:09:51+00:00",
  "day": "2026-12-03",
- "n": 4,
+ "n": 5,
  "log": [
   "01:12 short-backfill (main)",
   "07:36 krx-pub-watch (main)",
   "08:24 dashboard-update (main)",
-  "09:24 dashboard-update (main)"
+  "09:24 dashboard-update (main)",
+  "09:39 money (main)"
  ]
 }
