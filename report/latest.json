@@ -1,7 +1,7 @@
 {
  "date": "2026-12-02",
  "tag": "0831",
- "run_at": "2026-12-03 09:37",
+ "run_at": "2026-12-03 10:27",
  "prelim": false,
  "values": {
   "kospi": 5348.86,
@@ -37,18 +37,20 @@
   "night": "2026-12-03"
  },
  "health": {
-  "checked_at": "2026-12-03 09:37",
+  "checked_at": "2026-12-03 10:27",
   "tag": "0831",
-  "level": "warn",
-  "line": "주의 1건(VKOSPI_일 수집)",
+  "level": "ok",
+  "line": "정상",
   "counts": {
    "오류": 0,
    "정정": 0,
-   "주의": 1,
+   "주의": 0,
    "참고": 0,
    "정상": 14
   },
-  "issues": [
+  "issues": [],
+  "new": [],
+  "resolved": [
    {
     "key": "collect_10_VKOSPI_일별",
     "status": "주의",
@@ -56,8 +58,6 @@
     "note": "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read "
    }
   ],
-  "new": [],
-  "resolved": [],
   "errors": [],
   "expected": {
    "kospi": "2026-12-02",
@@ -69,7 +69,7 @@
  },
  "retractions": [],
  "update_summary": {
-  "run": "2026-12-03 09:36 0831",
+  "run": "2026-12-03 10:26 0831",
   "kospi_last": "2026-12-02",
   "kofia_last": "2026-12-01",
   "vkospi_last": "2026-12-02",
@@ -84,6 +84,11 @@
     "15",
     "지수 종가 대조(네이버·다음)",
     "(대조만)"
+   ],
+   [
+    "10",
+    "VKOSPI 시가·고가·저가·종가(KRX Open API idx/drvprod_dd_trd)",
+    "VKOSPI_일별"
    ],
    [
     "10b",
@@ -143,7 +148,7 @@
   ],
   "warnings": []
  },
- "changes_n": 0,
+ "changes_n": 10,
  "kakao": [
   "[12/2 아침 확정] 코스피 5,349 (+1.22%)\n자료: @@DATA@@\n매수 없음 · 매도 없음\n특이\n· 상승 합의 9→7/12(큰 흐름 판단 급변)\n외인 +1.0조 개인 −9,320억 기관 −9,737억\n신용 24.5조(−2,240억) 반대매매 27억·0.3% (12/1)\n▶대시보드 확인"
  ],
