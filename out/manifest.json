@@ -1,6 +1,6 @@
 {
- "run": "2026-12-03 17:44",
- "tag": "1540",
+ "run": "2026-12-03 20:23",
+ "tag": "1840",
  "kospi_last": "2026-12-03",
  "kofia_last": "2026-12-02",
  "vkospi_last": "2026-12-03",
@@ -11,17 +11,17 @@
   "오류": 0,
   "정정": 0,
   "주의": 1,
-  "참고": 1,
-  "정상": 12
+  "참고": 0,
+  "정상": 13
  },
  "files": {
   "ai_feed": {
-   "sha256": "250a8cacaccc0a0b1dcf38a28462688d027415ece8bd7d98cd38f26bfb848e74",
+   "sha256": "d4c08a89eb1749660a9fa25b05f63807557019c190186609fd75a6ee459a7c6e",
    "bytes": 2016,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "46f442cd557468c74b188a5f80c8a5e1e68604f4732fb60d92b9301e50c43566",
+   "sha256": "8fd786a97cd43ddf3b752c4723144866e138cc96e226f1feef17cef1d1d2fdfc",
    "bytes": 3896,
    "last_date": "2026-12-02"
   },
@@ -31,29 +31,29 @@
    "last_date": "2026-11-23"
   },
   "am_bucket": {
-   "sha256": "605b467da84747d3c3c7e7f3992694128e644de8168b7683519028c5ef7b8317",
-   "bytes": 901,
+   "sha256": "597b9b6a4ca83ad94f0fda5c2f3ea9da1fcb0ffa976b9425e2d17e88cdf3a10b",
+   "bytes": 897,
    "last_date": "전체"
   },
   "am_daily": {
-   "sha256": "cf578a2d9442c97d56ced8a688c2997b3089a89ed05f2e329d540ebf3a1daf66",
-   "bytes": 240762,
-   "last_date": "2026-12-02"
+   "sha256": "be31914274885b9f537beb51ee8f63a6e1bbf44f4f73829aced051702344147e",
+   "bytes": 241252,
+   "last_date": "2026-12-03"
   },
   "am_now": {
-   "sha256": "801a218447c60ded027bc13108f6461c39b649e2846be147099d26f39adfc6cb",
-   "bytes": 654,
-   "last_date": "2026-12-02"
+   "sha256": "9b62ee6e088784483202917e13111628b26642069a3bec75945f7824c566cb29",
+   "bytes": 631,
+   "last_date": "2026-12-03"
   },
   "am_stats": {
-   "sha256": "549d175d906217951e9cb9d5b541b4de8fa611bf0fa94cd5fab19d3b914a9b9e",
+   "sha256": "da5c59009294aa6521508ce2fa3cd45ab755fd0a9f7d35d22935bebab0d48e83",
    "bytes": 1263,
    "last_date": "기준일"
   },
   "am_stocks": {
-   "sha256": "6bdcf02cef94c04a5a505d5639653acc808ed3028acabb081a8854b37b129fbb",
-   "bytes": 3000,
-   "last_date": "2026-12-02"
+   "sha256": "06846f42cdbe4fe604c3db4f0d095041e88b675b03f4db4b894a406ef11b1279",
+   "bytes": 3027,
+   "last_date": "2026-12-03"
   },
   "buy3": {
    "sha256": "250097bc79a6fccf5c5df80691c86f9edb38387e8b1f80f84122407aa137a0d8",
@@ -106,13 +106,13 @@
    "last_date": "2026-12-03"
   },
   "flows_daily": {
-   "sha256": "395aa17445618192f049f214fc9a222e601d98a1fbc13439414ed608823117ec",
-   "bytes": 495043,
+   "sha256": "f01778d04d9b73bc282d464275dc3923849e2e54d4ffb572b4b8ffce9dfb4f5c",
+   "bytes": 495047,
    "last_date": "2026-12-03"
   },
   "fpanic": {
-   "sha256": "26f6d2edd79ccc5774e510a985267a5447ee3592ac02cf1e20050eeb215bb920",
-   "bytes": 169898,
+   "sha256": "3104d4e102eb9509665f99974fcaefafe4c838b5477ff62aadd4deb58b07f66f",
+   "bytes": 169897,
    "last_date": "2026-12-03"
   },
   "fpanic_eps": {
@@ -121,13 +121,13 @@
    "last_date": "2026-11-13"
   },
   "fpanic_now": {
-   "sha256": "e9cf822f616e1e06471ccf6d3b6865a1efd185f4e2c373dda0b9adf5038ea631",
+   "sha256": "352cdb399d6dc10ed7dc2a064274b94251c838f7b32c505725fc9941f9635bd5",
    "bytes": 2196,
    "last_date": "조합"
   },
   "fut_daily": {
-   "sha256": "3fa1308961a32d647de362dfb6f036f5791893e8f25f0cd274f8e00c01bf6900",
-   "bytes": 158412,
+   "sha256": "f13a9a431eb37180893b8ff7f13b4694e2bf8e1b70393268dd345499910368c3",
+   "bytes": 158410,
    "last_date": "2026-12-03"
   },
   "fwd": {
@@ -146,8 +146,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "6a34aaeaab35051600b124552602fc56952ea68710d058a13f27ae55d4f7d74b",
-   "bytes": 2042,
+   "sha256": "035d4a190457de1e0e9ad4b149a84e50b5816ba586cab38ee38af7417fa409b1",
+   "bytes": 1983,
    "last_date": "web_cards"
   },
   "lab_sig": {
@@ -171,18 +171,18 @@
    "last_date": "2026-12-02"
   },
   "liq_nowcast": {
-   "sha256": "1cb6fc2d1c92995218c00dc008f4577072e0d6a5e41ca43238cf8f0396763808",
+   "sha256": "1ad3dd6f358f2f2607e783905d77baa1c28f2874cde8673696eeaca2d6f959f0",
    "bytes": 120297,
    "last_date": "2026-12-03"
   },
   "market_daily": {
-   "sha256": "0914a7ebbccc86938036301cdbbb17460746b25fad07849e02e2e27a74bdf728",
+   "sha256": "34815ffb2b761bc06eda899f4e0ee655206324cf839a2c396360e523aa2e04d4",
    "bytes": 552348,
    "last_date": "2026-12-03"
   },
   "monthly": {
-   "sha256": "71805202c2ad23f3795830b324649d75ad502beef256cd360508609565d351f1",
-   "bytes": 32425,
+   "sha256": "cd31d4aede6ba25014b06b10ef02fc865a2d145b88d3453b51a60b33cc172709",
+   "bytes": 32368,
    "last_date": "2026-12"
   },
   "night_fut": {
@@ -191,8 +191,8 @@
    "last_date": "2026-12-02"
   },
   "overnight": {
-   "sha256": "fce3fd67e191d37846329de2bccf9b7cfad5d43483bc1e82a37ea50bc91dae9a",
-   "bytes": 1176141,
+   "sha256": "8ebdb73d9e3653db1341f80ae0ea38ddb5994bf109a9c6de4cddf2cf681d17a4",
+   "bytes": 1176140,
    "last_date": "2026-12-02"
   },
   "overnight_stats": {
@@ -201,12 +201,12 @@
    "last_date": "^VIX"
   },
   "q_attr": {
-   "sha256": "0a94290a2492295714f6d2e417c9f68c1cf8ed11894d5505e57a52dc32c3811a",
+   "sha256": "6e890ddb4be0eedf28acdc297765a7855923242bc4b994db55b2e5b91f8bbafe",
    "bytes": 3775,
    "last_date": "feat"
   },
   "q_daily": {
-   "sha256": "edf5c23b16a842017886b96ac8a2d5c1d9978c9cdea2051070109830c1524cbf",
+   "sha256": "3af4d2b353504f10c9ac3c6b11ce685ffeb8d58581ba8a85b2de5fc23cb8cc73",
    "bytes": 162917,
    "last_date": "2026-12-03"
   },
@@ -221,7 +221,7 @@
    "last_date": "5일 내 급락·청산"
   },
   "q_now": {
-   "sha256": "3cb057d4afa858140f04bd7734ea27de1cde4fadf1f0c8e59c365024c273a1e9",
+   "sha256": "0f738b2d318aace34ba90b7da5d98297bf9c7a4483c6712da315b8e9f6a3faa7",
    "bytes": 1799,
    "last_date": "다음 거래일 국면 기준선"
   },
