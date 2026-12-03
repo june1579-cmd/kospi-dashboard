@@ -186,17 +186,19 @@ function lineChart(host,o){
   var g=svg.append('g').attr('class','grid');y.ticks(4).forEach(function(t){g.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(t)).attr('y2',y(t))});
   var ax=svg.append('g').attr('class','ax');
   y.ticks(4).forEach(function(t){ax.append('text').attr('x',m.l-6).attr('y',y(t)+4).attr('text-anchor','end').text(d3.format(',')(t))});
+  if(o.marks)o.marks.forEach(function(k){svg.append('line').attr('x1',x(k)).attr('x2',x(k)).attr('y1',m.t).attr('y2',H-m.b).attr('stroke','var(--line)').attr('stroke-width',1)});
   var nt=Math.max(2,Math.floor((W-m.l-m.r)/90)),step=Math.max(1,Math.floor(n/nt));
-  for(var i=0;i<n;i+=step){ax.append('text').attr('x',x(i)).attr('y',H-6).attr('text-anchor',i===0?'start':'middle').text(o.short?o.dates[i]:(n>400?o.dates[i].slice(0,7):o.dates[i].slice(2)))}
+  if(o.ticks){var skip=Math.ceil(o.ticks.length/Math.max(2,Math.floor((W-m.l-m.r)/46)));o.ticks.forEach(function(k,j){if(j%skip)return;ax.append('text').attr('x',x(k)).attr('y',H-6).attr('text-anchor',j===0?'start':'middle').text(o.dates[k])})}
+  else for(var i=0;i<n;i+=step){ax.append('text').attr('x',x(i)).attr('y',H-6).attr('text-anchor',i===0?'start':'middle').text(o.short?o.dates[i]:(n>400?o.dates[i].slice(0,7):o.dates[i].slice(2)))}
   if(o.zero)svg.append('line').attr('class','zero').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(0)).attr('y2',y(0));
   var ends=[];
   o.series.forEach(function(s){
     var ln=d3.line().defined(function(v){return v!=null}).x(function(v,i){return x(i)}).y(function(v){return y(v)});
     svg.append('path').attr('d',ln(s.v)).attr('fill','none').attr('stroke',s.c).attr('stroke-width',2).attr('stroke-linejoin','round');
-    for(var i=n-1;i>=0;i--)if(s.v[i]!=null){ends.push({s:s,y:y(s.v[i]),v:s.v[i]});break}
+    for(var i=n-1;i>=0;i--)if(s.v[i]!=null){ends.push({s:s,y:y(s.v[i]),v:s.v[i],x:x(i)});break}
   });
   if(o.labels){ends.sort(function(a,b){return a.y-b.y});for(var k=1;k<ends.length;k++)if(ends[k].y-ends[k-1].y<13)ends[k].y=ends[k-1].y+13;
-    ends.forEach(function(e){svg.append('text').attr('class','endl').attr('x',W-m.r+6).attr('y',e.y+4).text(e.s.n)})}
+    ends.forEach(function(e){svg.append('text').attr('class','endl').attr('x',Math.min(e.x+6,W-m.r+6)).attr('y',e.y+4).text(e.s.n)})}
   var cross=svg.append('line').attr('stroke','var(--mut)').attr('stroke-width',1).attr('y1',m.t).attr('y2',H-m.b).style('display','none');
   var dots=o.series.map(function(s){return svg.append('circle').attr('r',4).attr('fill',s.c).attr('stroke','var(--panel)').attr('stroke-width',2).style('display','none')});
   var tip=el('div','tip');tip.style.display='none';host.appendChild(tip);
@@ -342,12 +344,13 @@ function rtDraw(){
   if(T.nx)tile('넥스트레이드 대형주 30 묶음',sg(T.nx.r,2)+'<small>%</small>','전날 종가 대비 · '+T.nx.at+' · '+T.nx.n+'종목',cl(T.nx.r));
   // 오늘 누적 그래프
   var S=RT.series,ok=S&&S.date===T.date&&S.t&&S.t.length>1;
-  $('#rt-ct').textContent=MK[mk]+' 오늘 누적 순매수(억원)'+(ok?' — '+S.t[0]+' ~ '+S.t[S.t.length-1]:'');
+  $('#rt-ct').innerHTML=MK[mk]+' '+T.date.slice(5).replace('-','/')+' 하루 누적 순매수(억원)'+(ok?' <span class="mut sm">— 08:00~20:00 하루 틀 · 수집 '+S.t[0]+' ~ '+S.t[S.t.length-1]+' · 세로선 09:00 개장, 15:30 정규장 마감, 18:00 시간외 마감</span>':'');
   var ckey=ok?(mk+'|'+S.t.length+'|'+S.ts+'|'+($('#rt-ch').clientWidth||0)):'none';
   if(ckey===RT.ckey){}
-  else if(ok){RT.ckey=ckey;var ci=function(n){return S.cols.indexOf(n)},ser=D.main.map(function(g){var i=ci(mk+'_'+g);return {n:g,c:COL[g],v:S.rows.map(function(r){return r[i]})}});
+  else if(ok){RT.ckey=ckey;var ci=function(n){return S.cols.indexOf(n)},DAY=[],pos={};for(var q=480;q<=1200;q++){var hh=('0'+Math.floor(q/60)).slice(-2)+':'+('0'+q%60).slice(-2);pos[hh]=DAY.length;DAY.push(hh)}
+    var ser=D.main.map(function(g){var i=ci(mk+'_'+g),v=DAY.map(function(){return null});S.t.forEach(function(t,k){if(pos[t]!=null)v[pos[t]]=S.rows[k][i]});return {n:g,c:COL[g],v:v}});
     $('#rt-leg').innerHTML=ser.map(function(x){return '<span><i style="background:'+x.c+'"></i>'+x.n+'</span>'}).join('');
-    lineChart($('#rt-ch'),{dates:S.t,series:ser,h:230,zero:true,sign:true,dec:0,unit:'억',labels:true,short:true,title:'오늘 누적 순매수'})}
+    lineChart($('#rt-ch'),{dates:DAY,series:ser,h:230,zero:true,sign:true,dec:0,unit:'억',labels:true,short:true,ticks:[0,60,120,180,240,300,360,420,480,540,600,660,720],marks:[60,450,600],title:'하루 누적 순매수'})}
   else{RT.ckey=ckey;$('#rt-leg').innerHTML='';$('#rt-ch').innerHTML='<p class="mut sm" style="margin:6px 0">분 기록이 쌓이는 중입니다.</p>'}
   // 세부 표
   var h='';
