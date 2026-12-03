@@ -1,0 +1,24 @@
+# '바닥 뒤 외국인 순매수' 매수 신호 검증(2026-12-03). 수동 실행만. 결과는 foreign-follow 가지에 저장(main 자동 갱신과 겹치지 않음).
+name: research-foreign
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: research-foreign
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q -r requirements.txt tabulate
+      - run: python research/foreign_follow/run.py /tmp/ff
+      - name: 저장
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git worktree add -q --detach ff && cd ff && git checkout -q --orphan foreign-follow && git rm -rfq . >/dev/null
+          cp /tmp/ff/* . && git add -A && git commit -q -m "바닥 뒤 외국인 순매수 신호 검증 결과 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          git push -q -f origin HEAD:foreign-follow
