@@ -9,7 +9,7 @@ const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" }
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 // PX_OPEN="1"(wrangler.toml, 2026-12-02 사용자 결정 "나만 보는 거야 상관없어 그냥 보이게 해")이면 기기 등록 없이 모두에게 시세까지 보낸다. 끄려면 값을 "0"으로.
-const strip = (msg) => { try { const j = JSON.parse(msg); delete j.px; if (j.ref_price) { delete j.ref_price.S_n; delete j.ref_price.F_n; } return JSON.stringify(j); } catch { return null; } };
+const strip = (msg) => { try { const j = JSON.parse(msg); delete j.px; delete j.path; if (j.ref_price) { delete j.ref_price.S_n; delete j.ref_price.F_n; } return JSON.stringify(j); } catch { return null; } };
 
 export class Hub {
   constructor(ctx, env) {

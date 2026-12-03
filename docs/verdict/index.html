@@ -34,6 +34,10 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 .vd .rng>div>span{display:block;color:var(--mut);font-size:12px;overflow-wrap:anywhere}
 .vd .rng b{display:block;font-size:22px;line-height:1.25;font-variant-numeric:tabular-nums;margin:2px 0}
 @media (max-width:560px){.vd .rng{grid-template-columns:repeat(2,1fr)}.vd .rng b{font-size:19px}}
+.vd .chart{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px 6px;margin:8px 0}
+.vd .chart h2{font-size:14px;margin:0 0 2px;font-weight:600}
+.vd .chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.vd .chart text{font-size:11px;fill:var(--mut);font-variant-numeric:tabular-nums}
 .vd .hero{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:8px 0 12px}
 .vd .hero .k{color:var(--mut);font-size:12.5px}
 .vd .hero .big{font-family:var(--font-serif);font-size:34px;line-height:1.15;display:flex;justify-content:space-between;gap:10px;margin:4px 0 8px}
@@ -83,6 +87,13 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 
 <div class="rng" id="rng" aria-label="장중 고점·저점"></div>
 <p class="mut sm" id="rng-note"></p>
+
+<section class="chart" aria-label="오늘 장중 변화 그래프">
+<h2 id="ch-h">오늘 장중 변화</h2>
+<p class="mut sm" id="ch-sub" style="margin:0 0 4px"></p>
+<div id="ch"></div>
+<p class="mut sm" id="ch-tip" style="margin:4px 0 2px;min-height:1.4em"></p>
+</section>
 
 <section class="hero" aria-live="off">
   <div class="k" id="h-k">—</div>
@@ -176,10 +187,52 @@ let rtTries=0;
 function rtOpen(){ if(ws&&ws.readyState<2)return; if(!onWeb&&!wsEver&&rtTries>=1)return;   // 바깥 연결이 막힌 곳(claude.ai 안)에서는 한 번만 해 보고 그만둔다
   rtTries++; try{ws=new WebSocket('wss://'+RT+'/sub');}catch(e){return;}
   ws.onopen=()=>{retry=1000;wsEver=true;};
-  ws.onmessage=e=>{if(e.data==='pong')return;try{const m=JSON.parse(e.data);if(m.px){rtMsg=m.ts||Date.now(); if(!m.night&&m.ladders&&m.ladders.S_c_up&&m.ladders.S_c_dn&&m.ladders.S_c_up.q&&m.ref_price&&m.ref_price.S_c)RL={label:(m.label||'지금판')+'(실시간)',built:m.asof||'',for_date:m.for_date,S_c:m.ref_price.S_c,up:m.ladders.S_c_up,dn:m.ladders.S_c_dn,ts:rtMsg}; if(m.night){px.G=m.px.G||null;px.tsG=rtMsg;} else px={S:m.px.S||px.S,F:m.px.F||px.F,N:m.px.N||null,pm:m.pm||null,G:px.G,tsG:px.tsG,ts:rtMsg,age:m.age||{},ref:m.ref_price||{},for_date:m.for_date};}}catch(_){}};
+  ws.onmessage=e=>{if(e.data==='pong')return;try{const m=JSON.parse(e.data);if(m.px){rtMsg=m.ts||Date.now(); chFeedReach(m); if(!m.night&&m.ladders&&m.ladders.S_c_up&&m.ladders.S_c_dn&&m.ladders.S_c_up.q&&m.ref_price&&m.ref_price.S_c)RL={label:(m.label||'지금판')+'(실시간)',built:m.asof||'',for_date:m.for_date,S_c:m.ref_price.S_c,up:m.ladders.S_c_up,dn:m.ladders.S_c_dn,ts:rtMsg}; if(m.night){px.G=m.px.G||null;px.tsG=rtMsg;} else px={S:m.px.S||px.S,F:m.px.F||px.F,N:m.px.N||null,pm:m.pm||null,G:px.G,tsG:px.tsG,ts:rtMsg,age:m.age||{},ref:m.ref_price||{},for_date:m.for_date};}}catch(_){}};
   ws.onclose=()=>{ws=null;if(!document.hidden)setTimeout(rtOpen,retry=Math.min(retry*2,30000));}; ws.onerror=()=>{try{ws.close();}catch(_){}}; }
 rtOpen(); setInterval(()=>{if(ws&&ws.readyState===1)ws.send('ping');else if(!document.hidden)rtOpen();},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)rtOpen();});
+
+// ---------- 오늘 장중 변화 그래프(2026-12-03 사용자 요청 "매일 장중 변화 수치를 실시간 차트로, 실시간 확률 바로 위")
+//   코스피·코스닥 = 돈의 흐름 중계(?ch=money)의 1분 누적 + 1초 지금 값(실제 지수), 코스피200 = 지금판 중계의 1분 경로(path) + 지금 값. 이 화면이 받은 값도 그날 동안 기억해 둔다.
+const CH={d:'',k200:{},kospi:{},kosdaq:{}}, LV={}, REF={}; let EXP=null, HOV=null, CW=720, ws2=null, retry2=1000, chSaved=0;
+function chDay(d){ if(CH.d===d)return; CH.d=d; CH.k200={}; CH.kospi={}; CH.kosdaq={}; try{const o=JSON.parse(localStorage.getItem('vd-ch')||'null'); if(o&&o.d===d){CH.k200=o.k200||{};CH.kospi=o.kospi||{};CH.kosdaq=o.kosdaq||{};Object.assign(REF,o.ref||{});}}catch(_){} }
+function chPut(key,hm,v){ if(v>0&&hm>='09:00'&&hm<='15:30')CH[key][hm]=v; }
+function chSave(){ if(Date.now()-chSaved<20000)return; chSaved=Date.now(); try{localStorage.setItem('vd-ch',JSON.stringify({d:CH.d,k200:CH.k200,kospi:CH.kospi,kosdaq:CH.kosdaq,ref:REF}));}catch(_){} }
+function chFeedReach(m){ const d=kst().d; if(m.night||m.for_date!==d)return; chDay(d);
+  if(m.ref_price&&m.ref_price.S_c)REF.k200=m.ref_price.S_c;
+  if(m.path&&m.path.d===d&&m.path.t&&m.path.S)m.path.t.forEach((t,i)=>chPut('k200',t.slice(0,2)+':'+t.slice(2,4),+m.path.S[i]));
+  const S=m.px&&m.px.S; if(S&&S.p&&S.t&&S.t>='090000'){ chPut('k200',S.t.slice(0,2)+':'+S.t.slice(2,4),+S.p); LV.k200={p:+S.p,ts:m.ts||Date.now()}; } }
+function chFeedMoney(m){ const d=kst().d; if(m.date!==d)return; chDay(d);
+  if(m.type==='series'&&m.cols&&m.t&&m.rows){ for(const key of ['kospi','kosdaq']){ const c=m.cols.indexOf(key); if(c<0)continue; m.t.forEach((t,i)=>{const v=+(m.rows[i]||[])[c]; if(v)chPut(key,t.slice(0,5),v);}); } }
+  if(m.type==='tick'&&m.idx)for(const key of ['kospi','kosdaq']){ const x=m.idx[key]; if(!x||!x.p)continue; if(x.r!=null)REF[key]=x.p/(1+x.r/100); if(m.sess==='reg'&&m.asof){chPut(key,m.asof.slice(0,5),+x.p); LV[key]={p:+x.p,ts:m.ts||Date.now()};} } }
+function rt2Open(){ if(ws2&&ws2.readyState<2)return; if(!onWeb&&!wsEver)return; try{ws2=new WebSocket('wss://'+RT+'/sub?ch=money');}catch(e){return;}
+  ws2.onopen=()=>{retry2=1000;}; ws2.onmessage=e=>{if(e.data==='pong')return;try{chFeedMoney(JSON.parse(e.data));}catch(_){}};
+  ws2.onclose=()=>{ws2=null;if(!document.hidden)setTimeout(rt2Open,retry2=Math.min(retry2*2,30000));}; ws2.onerror=()=>{try{ws2.close();}catch(_){}}; }
+rt2Open(); setInterval(()=>{if(ws2&&ws2.readyState===1)ws2.send('ping');else if(!document.hidden)rt2Open();},5000);
+const hm2x=hm=>(+hm.slice(0,2))*60+(+hm.slice(3,5))-540;     // 09:00 = 0 … 15:30 = 390
+function drawChart(k){ chDay(k.d); const nm={kospi:'코스피',k200:'코스피200',kosdaq:'코스닥'}[T], M=CH[T], ref=(V.base_date<k.d&&V.targets[T].close)||REF[T];
+  const keys=Object.keys(M).sort(); $('ch-h').textContent=`오늘 장중 변화 · ${nm}`;
+  if(!keys.length||!ref){ $('ch').innerHTML=''; $('ch-tip').textContent=''; $('ch-sub').textContent=!onWeb&&!wsEver?'실시간 그래프는 웹판에서만 그려집니다(이 화면은 바깥 연결이 막혀 있음).':(k.s<OPEN?'09:00 개장 뒤부터 그려집니다.':'오늘 장중 값을 아직 받지 못했습니다(중계 연결 대기).'); return; }
+  const P=keys.map(h=>({x:hm2x(h),hm:h,v:M[h],y:(M[h]/ref-1)*100})); const lv=LV[T], live=lv&&Date.now()-lv.ts<90000&&k.s>=OPEN&&k.s<=CLOSE+60;
+  if(live){ const x=Math.min(390,(k.s-OPEN)/60); if(x>=P[P.length-1].x)P.push({x,hm:k.hms.slice(0,5),v:lv.p,y:(lv.p/ref-1)*100,live:true}); }
+  const last=P[P.length-1]; let hi=P[0], lo=P[0]; for(const p of P){ if(p.y>hi.y)hi=p; if(p.y<lo.y)lo=p; }
+  const ex=EXP&&EXP.t===T?EXP:null, ys=P.map(p=>p.y).concat([0]); if(ex){ys.push(ex.hi,ex.lo);}
+  let y0=Math.min(...ys), y1=Math.max(...ys); const pad=Math.max(0.15,(y1-y0)*0.1); y0-=pad; y1+=pad;
+  const W=CW=Math.max(300,Math.round($('ch').clientWidth)||720),H=W<520?200:230,L=46,R=62,Tp=10,B=22, X=x=>L+(W-L-R)*x/390, Y=y=>Tp+(H-Tp-B)*(1-(y-y0)/(y1-y0)), sg=x=>(x>=0?'+':'')+x.toFixed(2)+'%', col=last.y>=0?'var(--up)':'var(--dn)';
+  const step=[0.25,0.5,1,2,5,10].find(s=>(y1-y0)/s<=6)||20; let g='';
+  for(let v=Math.ceil(y0/step)*step; v<=y1+1e-9; v+=step){ const z=Math.abs(v)<1e-9; g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--${z?'mut':'line'})" stroke-width="${z?1.2:1}"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end">${(v>0?'+':'')+v.toFixed(step<1?2:0)}%</text>`; }
+  for(const [h,t] of (W<520?[[0,'09:00'],[120,'11'],[240,'13'],[390,'15:30']]:[[0,'09:00'],[60,'10'],[120,'11'],[180,'12'],[240,'13'],[300,'14'],[360,'15'],[390,'15:30']]))g+=`<text x="${X(h).toFixed(1)}" y="${H-6}" text-anchor="${h===0?'start':h===390?'end':'middle'}">${t}</text>`;
+  if(ex)for(const [v,t] of [[ex.hi,'예상 고점'],[ex.lo,'예상 저점']])g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--mut)" stroke-dasharray="4 4"/><text x="${W-R+4}" y="${(Y(v)-3).toFixed(1)}">${t}</text><text x="${W-R+4}" y="${(Y(v)+10).toFixed(1)}">${sg(v)}</text>`;
+  const d=P.map((p,i)=>(i?'L':'M')+X(p.x).toFixed(1)+' '+Y(p.y).toFixed(1)).join('');
+  g+=`<path d="${d}L${X(last.x).toFixed(1)} ${Y(0).toFixed(1)}L${X(P[0].x).toFixed(1)} ${Y(0).toFixed(1)}Z" fill="${col}" opacity=".08"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  g+=`<circle cx="${X(hi.x).toFixed(1)}" cy="${Y(hi.y).toFixed(1)}" r="3.5" fill="var(--up)"/><circle cx="${X(lo.x).toFixed(1)}" cy="${Y(lo.y).toFixed(1)}" r="3.5" fill="var(--dn)"/><circle cx="${X(last.x).toFixed(1)}" cy="${Y(last.y).toFixed(1)}" r="4.5" fill="${col}" stroke="var(--panel)" stroke-width="2"/>`;
+  let hv=null; if(HOV!=null){ hv=P.reduce((a,p)=>Math.abs(p.x-HOV)<Math.abs(a.x-HOV)?p:a,P[0]); g+=`<line x1="${X(hv.x).toFixed(1)}" x2="${X(hv.x).toFixed(1)}" y1="${Tp}" y2="${H-B}" stroke="var(--mut)"/><circle cx="${X(hv.x).toFixed(1)}" cy="${Y(hv.y).toFixed(1)}" r="4" fill="var(--panel)" stroke="${col}" stroke-width="2"/>`; }
+  $('ch').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${nm} 오늘 장중 등락률 그래프: 지금 ${sg(last.y)}, 고점 ${sg(hi.y)}, 저점 ${sg(lo.y)}">${g}</svg>`;
+  $('ch-sub').innerHTML=`지금 <b class="${last.y>=0?'up':'dn'}">${f2(last.v)} (${sg(last.y)})</b> · 고점 <span class="up">●</span> ${f2(hi.v)} (${sg(hi.y)}) ${hi.hm} · 저점 <span class="dn">●</span> ${f2(lo.v)} (${sg(lo.y)}) ${lo.hm} · 전 종가 ${f2(ref)} 대비`+(live?' · 1초마다 갱신':(k.s>CLOSE?' · 장 마감':' · 지금 값 끊김'));
+  $('ch-tip').textContent=hv?`${hv.hm} · ${f2(hv.v)} · ${sg(hv.y)}`:`1분 단위 값 + 지금 값 · 그래프의 고점·저점은 1분 단위라 실제 고점·저점과 조금 다를 수 있음${keys[0]>'09:01'?` · 오늘은 ${keys[0]}부터 받은 값`:''} · 그래프에 손가락·마우스를 올리면 그 시각 값`;
+  chSave(); }
+(function(){ const el=$('ch'), mv=e=>{ const sv=el.querySelector('svg'); if(!sv)return; const r=sv.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*CW; HOV=Math.max(0,Math.min(390,(x-46)/(CW-46-62)*390)); if(V)drawChart(kst()); };
+  el.addEventListener('pointermove',mv); el.addEventListener('pointerdown',mv); el.addEventListener('pointerleave',()=>{HOV=null; if(V)drawChart(kst());}); })();
 
 // ---------- 초·분 단위 판
 const at=k=>buf.length>k?buf[buf.length-1-k]:null;
@@ -339,6 +392,7 @@ function tick(){
   // 장중 고점·저점(최상단) — 2026-12-03
   { let R=V.range||null; if(RB&&(!R||RB.for_date+RB.built>R.for_date+R.built))R=RB; if(RL&&Date.now()-RL.ts<90000&&(!R||RL.for_date>=R.for_date))R=RL;
     const sg=x=>(x>=0?'+':'')+x.toFixed(2)+'%', col=x=>x>=0?'up':'dn', rc=(n,v,s)=>`<div><span>${n}</span><b>${v}</b><span>${s||''}</span></div>`;
+    EXP=null;
     if(!R||T==='kosdaq'){ $('rng').innerHTML=['장중 상승률','장중 하락률','고점','저점'].map(n=>rc(n,'—',T==='kosdaq'?'코스닥은 장중 범위 판이 없음':'확인 불가')).join(''); $('rng-note').textContent=T==='kosdaq'?'장중 고점·저점 예상은 코스피200 판(장중 도달 확률)에서 옵니다 — 코스닥에는 같은 판이 없습니다.':'장중 도달 확률 판을 읽지 못했습니다.'; }
     else{ const k2c=V.targets.k200.close, same=k2c&&Math.abs(R.S_c/k2c-1)<5e-4, ref=T==='k200'?R.S_c:(same?V.targets[T].close:null);
       const liveS=px.S&&px.S.h&&px.S.l&&px.for_date===R.for_date&&px.ts&&Date.now()-px.ts<8*3600e3&&k.s>=OPEN;
@@ -347,12 +401,13 @@ function tick(){
       const done=k.d>R.for_date||(k.d===R.for_date&&k.s>CLOSE), lv=x=>ref?f2(ref*(1+x/100)):'—';
       const one=(o,ob,hi)=>{ const sc=hi?bH:bL, m=+o.q['0.5']*sc, a=+o.q['0.1']*sc, b=+o.q['0.9']*sc; if(ob!=null)ob*=sc; let est=m; if(ob!=null)est=hi?Math.max(m,ob):Math.min(m,ob);
         return ob!=null?{v:ob,sub:done?'오늘 확정':`지금까지 · 끝까지 예상 ${sg(est)}`,est}:{v:m,sub:`예상(중앙값) · 80% 범위 ${sg(a)} ~ ${sg(b)}`,est:m,a,b}; };
-      const U=one(R.up,oU,true), D=one(R.dn,oD,false);
+      const U=one(R.up,oU,true), D=one(R.dn,oD,false); if(R.for_date===k.d)EXP={t:T,hi:+R.up.q['0.5']*bH,lo:+R.dn.q['0.5']*bL};
       $('rng').innerHTML=rc('장중 상승률 <span class="tag">'+(oU!=null?'관측':'예상')+'</span>',`<span class="${col(U.v)}">${sg(U.v)}</span>`,U.sub)
         +rc('장중 하락률 <span class="tag">'+(oD!=null?'관측':'예상')+'</span>',`<span class="${col(D.v)}">${sg(D.v)}</span>`,D.sub)
         +rc('고점',lv(U.v),oU!=null?(done?'오늘 확정':`끝까지 예상 ${lv(U.est)}`):(ref?`80% 범위 ${lv(U.a)} ~ ${lv(U.b)}`:'기준 종가가 달라 환산 못 함'))
         +rc('저점',lv(D.v),oD!=null?(done?'오늘 확정':`끝까지 예상 ${lv(D.est)}`):(ref?`80% 범위 ${lv(D.a)} ~ ${lv(D.b)}`:'기준 종가가 달라 환산 못 함'));
       $('rng-note').textContent=`${md(R.for_date)}(${dow(R.for_date)}) 장 · 전 종가 대비(고점이 전 종가보다 낮으면 −, 저점이 높으면 +) · 근거: 장중 도달 확률 ${R.label||''} ${R.built||''}`+(T==='kospi'?(CV?` · 코스피는 코스피200 등락률 × ${CV.hi.b}(고점)·${CV.lo.b}(저점)로 환산 — ${CV.src}, 최근 ${CV.hi.n_test}거래일 평균 오차 고점 ±${CV.hi.mae}%p·저점 ±${CV.lo.mae}%p(1:1 환산이면 ±${CV.hi.mae_11}·±${CV.lo.mae_11}%p)`:' · 코스피는 코스피200 등락률로 환산'):'')+(liveS?' · 고점·저점은 실시간':''); } }
+  drawChart(k);
   // 실시간 칸
   const c2=V.targets.k200.close, cell=(n,v,s)=>`<div><span>${n}</span><b>${v}</b><span>${s||''}</span></div>`;
   const pc=(p,c)=>c&&p?`<span class="${p>=c?'up':'dn'}">${p>=c?'+':''}${((p/c-1)*100).toFixed(2)}%</span>`:'';

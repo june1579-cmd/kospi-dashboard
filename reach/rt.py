@@ -167,11 +167,27 @@ def ladders(B, st, age=None, rc=0):
             'px': {k: v for k, v in st.items() if v}, 'age': age or {}, 'rc': rc}   # px(시세)는 중계가 등록된 기기에만 보낸다
 
 
+PATH = {}; PATH_T = [0.0]
+
+
+def path_restore(relay):
+    """다시 시작했을 때(오전→오후 교대) 앞 실행이 보내던 오늘 경로를 중계에서 되받는다 — 못 받으면 지금부터 쌓는다"""
+    for _ in range(4):
+        try:
+            j = requests.get(relay.rstrip('/') + '/last', timeout=8).json() or {}; p = j.get('path') or {}
+            if p.get('d') == now().strftime('%Y-%m-%d') and p.get('t') and p.get('S'):
+                for t, v in zip(p['t'], p['S']): PATH.setdefault(t, v)
+                print('오늘 1분 경로 되받음', len(PATH), '개', flush=True); return
+        except Exception: pass
+        time.sleep(3)
+
+
 async def run(a):
     import websockets
     key = approval(); code = front_code()[0]
     subs = [('H0UPCNT0', '2001'), ('H0IFCNT0', code)] + ([('H0IFCNT0', '101' + code[3:])] if a.probe else [])
     relay = os.environ.get('RT_RELAY_URL'); rkey = os.environ.get('RT_RELAY_KEY')
+    if relay: path_restore(relay)
     end = now() + timedelta(seconds=a.probe) if a.probe else now().replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0)
     st = {'S': None, 'F': None, 'N': None}; cnt = {}; gaps = {}; last = {}; samples = {}; sent = 0; dirty = False; acks = []
     # NXT 프리마켓 묶음: 08:50 전에 시작했을 때만 30종목을 더 구독하고, 08:50 에 푼다. 구독 뒤 20초 안에 연결이 두 번 끊기면 그날은 NXT 를 끈다(원래 중계를 지키기 위해).
@@ -252,6 +268,11 @@ async def run(a):
                                 out = premsg(st, ages, rc, PB); nob += 1
                                 if nob % 600 == 1: print('9:10판 전 — 시세' + ('·프리마켓 판' if 'ladders' in out else '만') + ' 보냄', now().strftime('%H:%M:%S'), st.get('N'), flush=True)
                             else: out = ladders(B, st, ages, rc)
+                            # 오늘 1분 경로(코스피200 현물) — 통합 결론의 장중 그래프용(2026-12-03). 5초에 한 번만 붙인다
+                            mm_ = now().strftime('%H%M')
+                            if st['S'] and st['S'].get('p') and '0900' <= mm_ <= '1530': PATH[mm_] = st['S']['p']
+                            if PATH and time.time() - PATH_T[0] >= 5:
+                                PATH_T[0] = time.time(); ks_ = sorted(PATH); out['path'] = {'d': now().strftime('%Y-%m-%d'), 't': ks_, 'S': [PATH[x] for x in ks_]}
                             if rws is None:
                                 rws = await websockets.connect(relay.replace('https://', 'wss://') + '/pub', additional_headers={'Authorization': 'Bearer ' + rkey}, open_timeout=10)
                             await rws.send(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
