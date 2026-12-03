@@ -382,6 +382,36 @@ def main():
         for side, y_ in (('up', 'S_up_c'), ('dn', 'S_dn_c')):
             chall('한국 장중(09~16시) 미국선물 움직임 추가', 'eve', y_, side, ['es_kr'], [], sub=has_es, start=150, step=5, why='전날 저녁 판에 방향 정보 넣기')
         chall('한국 장중(09~16시) 미국선물 움직임 추가(종가 방향)', 'eve', 'S_cc', 'up', ['es_kr'], [], sub=has_es, start=150, step=5, why='전날 저녁 방향 예측 보강')
+    # 도전자 J-1203-8(2026-12-03 검증단): 확률 다시 맞추기 — 그날 전 500일의 (낸 확률, 실제)로 칸마다 단조 맞춤표를 만들어 다시 맞춤(전진)
+    def pav_fit(x, h):
+        o_ = np.argsort(x, kind='mergesort'); V = []; Wt = []; SX = []
+        for xv, hv in zip(x[o_], h[o_]):
+            V.append(float(hv)); Wt.append(1.0); SX.append(float(xv))
+            while len(V) > 1 and V[-2] > V[-1]:
+                w_ = Wt[-2] + Wt[-1]; V[-2] = (V[-2] * Wt[-2] + V[-1] * Wt[-1]) / w_; SX[-2] += SX[-1]; Wt[-2] = w_; V.pop(); Wt.pop(); SX.pop()
+        return np.array(SX) / np.array(Wt), np.array(V)
+
+    def recal(P, Hm, win=500, min_n=250, step=21):
+        R = np.full_like(P, np.nan)
+        for i in range(0, len(P), step):
+            for j in range(P.shape[1]):
+                ii = np.where(~np.isnan(P[:i, j]) & ~np.isnan(Hm[:i, j]))[0][-win:]
+                if len(ii) < min_n: continue
+                bx, bv = pav_fit(P[ii, j], Hm[ii, j]); R[i:i + step, j] = np.interp(P[i:i + step, j], bx, bv)
+        return np.minimum.accumulate(R, axis=1)                          # 칸 사이 순서(+0.5% ≥ +1% ≥ …) 지키기
+    try:
+        for side, y_ in (('up', 'S_up_c'), ('dn', 'S_dn_c')):
+            P1 = recal(W[('pre', side)]['P'], H[side]); b0 = B[('pre', side)]; b1 = brier(P1, H[side])
+            o = dict(name='확률 다시 맞추기(단조 보정, 지난 500일)', board='06:50판', target=y_, why='특정 확률대의 지나친 확신을 지난 날들의 맞춤표로 바로잡기(J-1203-8)', segs={})
+            for nm, m in SG.items():
+                x = stage(b1, b0, m)
+                if x: o['segs'][nm] = x
+            v, h_ = o['segs'].get('검증(2016-01~2021-06)'), o['segs'].get('보류(2021-06~)'); cc = C['challenger']
+            o['verdict'] = '통과' if (v and h_ and v['imp'] >= cc['min_imp'] and h_['imp'] >= cc['min_imp'] and h_['p'] < cc['p']) else '통과 못 함'
+            o['reli_new'] = {str(lv): reli(P1[:, j], H[side][:, j], SG['보류(2021-06~)']) for lv, j in zip(REP, RJ)}
+            j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target=y_, full=True, verdict=o['verdict'])); XC[f'ch|{j}|ix'] = idx.astype(str); XC[f'ch|{j}|b0'] = b0; XC[f'ch|{j}|b1'] = b1
+            res['chall'].append(o); print('도전자', o['name'], o['board'], y_, o['verdict'], {k: (v_['imp'], v_['p']) for k, v_ in o['segs'].items()}, flush=True)
+    except Exception as e: print('확률 다시 맞추기 시험 실패', repr(e)[:200], flush=True)
     # 08:50판을 08:45 개장 뒤 자료로만 맞추면(지금은 2009년부터 전부)
     try:
         sub = idx >= '2023-07-31'; X = D[sub]
