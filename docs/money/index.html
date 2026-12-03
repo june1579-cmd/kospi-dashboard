@@ -253,10 +253,10 @@ function drawImpact(){
   dr.forEach(function(x){h+='<tr><td><span class="pill">'+x.cls+'</span> '+x.w+'거래일</td>'+D.main.map(function(g){var v=x.corr[g];return '<td class="num '+cl(v)+'">'+sg(v,2)+'</td>'}).join('')+'</tr>'});
   $('#drv-tbl').innerHTML=h;
   var rows=D.impact.filter(function(m){return m.market===S.imk&&m.cls===S.cls});
-  $('#imp-t').innerHTML=MK[S.imk]+' · '+S.cls+' — 돈이 많이 들어온 뒤·빠진 뒤의 지수 <span class="mut sm">(등락 %, 괄호는 오른 비율)</span>';
-  h='<tr><th>변수</th><th>보는 기간 → 뒤</th><th>평소</th><th>많이 들어온(늘어난) 뒤</th><th>많이 빠진(줄어든) 뒤</th><th>지금 자리</th><th class="l">판정</th></tr>';
+  $('#imp-t').innerHTML=MK[S.imk]+' · '+S.cls+' — 돈이 많이 들어온 뒤·빠진 뒤의 지수 <span class="mut sm">(등락 %, 괄호는 오른 비율 · 평소보다 높으면 빨강, 낮으면 파랑)</span>';
+  h='<tr><th>변수</th><th>보는 기간 → 뒤</th><th class="l">판정</th><th>평소</th><th>많이 들어온(늘어난) 뒤</th><th>많이 빠진(줄어든) 뒤</th><th>지금 자리</th></tr>';
   rows.forEach(function(m){var c=function(o){return '<span class="'+cl(o.diff)+'">'+sg(o.mean,2)+'</span> <span class="mut">('+f(o.up,0)+'%)</span>'};
-    h+='<tr><td>'+m.var+(m.kind==='잔고 변화'?' <span class="mut sm">변화</span>':'')+'</td><td class="num">'+m.w+'일 → '+m.h+'일</td><td class="num">'+sg(m.base,2)+' <span class="mut">('+f(m.base_up,0)+'%)</span></td><td class="num">'+c(m.top)+'</td><td class="num">'+c(m.bot)+'</td><td class="num">'+(m.rank_now==null?'–':'하위부터 '+f(m.rank_now,0)+'%')+'</td><td class="l"><span class="pill'+(m.level===2?' s2':'')+'">'+m.verdict+'</span></td></tr>'});
+    h+='<tr><td>'+m.var+(m.kind==='잔고 변화'?' <span class="mut sm">변화</span>':'')+'</td><td class="num">'+m.w+'일 → '+m.h+'일</td><td class="l"><span class="pill'+(m.level===2?' s2':'')+'">'+m.verdict+'</span></td><td class="num">'+sg(m.base,2)+' <span class="mut">('+f(m.base_up,0)+'%)</span></td><td class="num">'+c(m.top)+'</td><td class="num">'+c(m.bot)+'</td><td class="num">'+(m.rank_now==null?'–':'하위부터 '+f(m.rank_now,0)+'%')+'</td></tr>'});
   $('#imp-tbl').innerHTML=h;
 }
 
