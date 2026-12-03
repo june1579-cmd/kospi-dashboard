@@ -101,7 +101,7 @@ def episodes(times, states, gap=GAP_MIN, strong=(2,)):
     return out
 
 
-BUCKETS = [(0, 540, 'pre'), (540, 570, '0900'), (570, 600, '0930'), (600, 660, '10'), (660, 720, '11'), (720, 780, '12'), (780, 840, '13'), (840, 900, '14'), (900, 930, '15'), (930, 1440, 'after')]
+BUCKETS = [(0, 540, 'pre'), (540, 570, '0900'), (570, 600, '0930'), (600, 660, '10'), (660, 720, '11'), (720, 780, '12'), (780, 840, '13'), (840, 900, '14'), (900, 931, '15'), (931, 1440, 'after')]   # 15:30 눈금은 정규장에 넣는다
 BUCKET_KO = {'pre': '개장 전(~09:00)', '0900': '09:00~09:30', '0930': '09:30~10:00', '10': '10시대', '11': '11시대', '12': '12시대', '13': '13시대', '14': '14시대', '15': '15:00~15:30', 'after': '15:30 이후'}
 
 
@@ -111,31 +111,36 @@ def bucket(mn):
     return 'after'
 
 
+def sess_end_of(mn):
+    """그 시각이 속한 구간의 끝(분): 개장 전 → 09:00, 정규장 → 15:30, 그 뒤 → 20:00"""
+    return 540 if mn < 540 else (930 if mn <= 930 else 1200)
+
+
 class Survival:
     """과거 강세 기록으로, 지금 강세인 묶음이 앞으로 얼마나 더 이어질지 본다.
-    table = {층: {시각 칸: {이미 이어진 시간 띠 s·m·l: {'h': [남은 시간 5분 칸별 사례 수 × 80], 'c': 구간 끝까지 간 사례 수, 'n': 사례 수}}}} — analyze.py 가 만든다.
-    사례 하나 = '과거 어느 날 그 시각 칸의 5분 눈금에서 강세였던 묶음 하나'. 구간 끝 = 정규장 15:30, 그 뒤는 20:00."""
+    table = {층: {시각 칸: {이미 이어진 시간 띠 s·m·l: {'e': [남은 시간 5분 칸별 '강세가 끝난' 사례 수 × 80], 'z': [같은 칸별 '구간 끝까지 가서 더 볼 수 없는' 사례 수 × 80], 'n': 사례 수}}}}
+    사례 하나 = '과거 어느 날 그 시각 칸의 5분 눈금에서 강세였던 묶음 하나'. 구간 끝(09:00·15:30·20:00)에 걸려 끝을 못 본 사례는 '그때까지는 이어졌다'로만 쓴다
+    (카플란-마이어 방식 — 장 마감이 가까운 눈금이 섞여도 확률이 낮게 치우치지 않는다)."""
     def __init__(self, table, min_n=30):
         self.t = table or {}; self.min_n = min_n
 
     def look(self, layer, now_min, dur_min, sess_end):
-        """→ {'n': 사례 수, 'band', 'p30'·'p60': 30·60분 뒤에도 강세일 확률(%), 'pend': 구간 끝까지 갈 확률(%), 'med': 남은 시간 가운데 값(분), 'end': 예상 종료 시각}  사례가 모자라면 None"""
+        """→ {'n', 'band', 'p30'·'p60': 30·60분 뒤에도 강세일 확률(%, 구간 끝을 넘으면 None), 'pend': 구간 끝까지 갈 확률(%), 'med': 남은 시간 가운데 값(분), 'end': 예상 종료 시각}  사례가 모자라면 None"""
         cells = ((self.t.get(layer) or {}).get(bucket(now_min)) or {})
         band = 's' if dur_min < 30 else ('m' if dur_min < 90 else 'l')
         c = cells.get(band)
         if not c or c['n'] < self.min_n:
-            h = [0] * 80; n = cc = 0
+            e = [0] * 80; z = [0] * 80; n = 0
             for x in cells.values():
-                n += x['n']; cc += x['c']; h = [a + b for a, b in zip(h, x['h'])]
-            c = {'h': h, 'n': n, 'c': cc}; band = 'all'
-        n = c['n']; h = c['h']
+                n += x['n']; e = [a + b for a, b in zip(e, x['e'])]; z = [a + b for a, b in zip(z, x['z'])]
+            c = {'e': e, 'z': z, 'n': n}; band = 'all'
+        n = c['n']
         if n < self.min_n: return None
-        left = sess_end - now_min
-        def p(m):
-            if m > left: return None                      # 구간 끝을 넘는 시점은 pend 로 본다
-            return round(100.0 * sum(h[m // 5:]) / n, 1)
-        acc = 0; med = 0
-        for i, v in enumerate(h):
-            acc += v
-            if acc * 2 >= n: med = i * 5; break
-        return {'n': n, 'band': band, 'p30': p(30), 'p60': p(60), 'pend': round(100.0 * c['c'] / n, 1), 'med': med, 'end': min2hm(min(sess_end, now_min + med))}
+        left = max(0, sess_end - now_min); S = [1.0]; risk = n       # S[i] = 남은 시간이 5·i 분 이상일 확률
+        for i in range(80):
+            S.append(S[-1] * (1.0 - c['e'][i] / risk) if risk > 0 else S[-1]); risk -= c['e'][i] + c['z'][i]
+        p = lambda m: None if m > left else round(100.0 * S[m // 5], 1)
+        k = left // 5; med = left
+        for i in range(1, k + 1):
+            if S[i] < 0.5: med = (i - 1) * 5; break
+        return {'n': n, 'band': band, 'p30': p(30), 'p60': p(60), 'pend': round(100.0 * S[min(80, k)], 1), 'med': med, 'end': min2hm(min(sess_end, now_min + med))}

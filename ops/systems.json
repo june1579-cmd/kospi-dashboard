@@ -180,6 +180,26 @@
    ]
   },
   {
+   "id": "theme",
+   "label": "테마 강세",
+   "workflows": [
+    "theme",
+    "theme-rt",
+    "theme-hist",
+    "theme-map",
+    "theme-probe"
+   ],
+   "fresh": [
+    {
+     "br": "main",
+     "path": "docs/theme/data/theme.json",
+     "label": "테마 강세 웹판 통계",
+     "max_h": 30,
+     "trading_only": true
+    }
+   ]
+  },
+  {
    "id": "lab",
    "label": "연구소·Signal A",
    "workflows": [

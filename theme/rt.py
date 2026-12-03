@@ -217,7 +217,7 @@ def main():
             time.sleep(10); continue
         n = now(); mn = n.hour * 60 + n.minute; n_cycle += 1
         cyc = (cyc + [time.time() - t0])[-30:]
-        sess_end = 930 if mn < 930 else 1200
+        sess_end = core.sess_end_of(mn)
         # ── 강세 구간 이어가기 · 유지 확률 ──
         for gid, r in rows.items():
             if r['state'] == 2:

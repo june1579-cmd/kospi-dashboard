@@ -47,7 +47,7 @@ jobs:
           python3 -c "
           import json;j=json.load(open('docs/theme/data/theme.json'));s=j['surv'];print({k:v for k,v in s.items() if k not in('table','buckets')})
           for L,b in s['table'].items():
-              for k,c in b.items(): print(L,k,{x:(y['n'],y['c']) for x,y in c.items()})
+              for k,c in b.items(): print(L,k,{x:(y['n'],sum(y['z'])) for x,y in c.items()})
           print('pairs_day',len(j['pairs_day']['by']),list(j['pairs_day']['by'].items())[:2]);print('pairs_intra',len(j['pairs_intra']['by']),list(j['pairs_intra']['by'].items())[:1]);print(j['recent'][-1]['date'],j['recent'][-1]['top'][:3])"
       - name: 자료 가지(theme-data) 받기
         if: ${{ github.event.inputs.dry != 'true' }}

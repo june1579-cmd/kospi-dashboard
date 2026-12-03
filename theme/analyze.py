@@ -68,8 +68,8 @@ def surv_table(H, layer_of, days):
                     for t, x in zip(ts, s):
                         if x != 2 or not (a <= t <= b): continue
                         dur = t - a; band = 's' if dur < 30 else ('m' if dur < 90 else 'l')
-                        cell = tab.setdefault(L, {}).setdefault(core.bucket(t), {}).setdefault(band, {'h': [0] * 80, 'c': 0, 'n': 0})
-                        cell['h'][min(79, (b - t) // 5)] += 1; cell['n'] += 1; cell['c'] += cens
+                        cell = tab.setdefault(L, {}).setdefault(core.bucket(t), {}).setdefault(band, {'e': [0] * 80, 'z': [0] * 80, 'n': 0})
+                        cell['z' if cens else 'e'][min(79, (b - t) // 5)] += 1; cell['n'] += 1
     return tab, n_ep
 
 
@@ -149,7 +149,7 @@ def score_preds(td, H):
         for r in rs:
             t = core.hm2min(r['t']); st = ST.get(r['gid'])
             if st is None or t not in ti: continue
-            end = 930 if t < 930 else 1200; ix = [i for i, x in enumerate(T5) if t <= x <= end]
+            end = core.sess_end_of(t); ix = [i for i, x in enumerate(T5) if t <= x <= end]
             if len(ix) < 2: continue
             ts = [T5[i] for i in ix]; eps = core.episodes(ts, [st[i] for i in ix])
             e_end = eps[0][1] if (eps and eps[0][0] == t) else t
@@ -159,9 +159,9 @@ def score_preds(td, H):
                 hit = 1.0 if e_end >= t + h else 0.0; acc.append((pv / 100 - hit) ** 2)
                 c = calib.setdefault(key, {}).setdefault(int(min(9, pv // 10)), [0, 0]); c[0] += 1; c[1] += hit
             pv = fnum(r.get('pend'))
-            if pv is not None and ts[-1] >= end - 10:
+            if pv is not None and ts[-1] >= end - 10:           # 그날 기록이 구간 끝까지 있을 때만
                 bend.append((pv / 100 - (1.0 if e_end >= ts[-1] else 0.0)) ** 2)
-                if r.get('end'): err.append(abs(core.hm2min(r['end']) - e_end))
+                if r.get('end'): err.append(abs(min(core.hm2min(r['end']), ts[-1]) - e_end))
         if b30 or b60:
             m = lambda xs: None if not xs else round(sum(xs) / len(xs), 4)
             out.append({'date': d, 'n': len(rs), 'brier30': m(b30), 'brier60': m(b60), 'brier_end': m(bend), 'end_err_med': None if not err else sorted(err)[len(err) // 2]})
