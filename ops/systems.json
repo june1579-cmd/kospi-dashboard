@@ -139,7 +139,8 @@
    "id": "judge",
    "label": "예측 검증",
    "workflows": [
-    "judge"
+    "judge",
+    "judge-study"
    ],
    "claude_tasks": [
     "예측 검증"
@@ -360,7 +361,8 @@
     "dart-keycheck",
     "combine-study",
     "reach-probe",
-    "research-reentry"
+    "research-reentry",
+    "research-foreign"
    ],
    "fresh": []
   }
