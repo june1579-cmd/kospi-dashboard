@@ -7,6 +7,7 @@
   "fo-dashboard.yml",
   "kis-rate-recheck.yml",
   "krx-pub-watch.yml",
+  "money-rt.yml",
   "night-rt.yml",
   "occ-walls.yml",
   "ops-audit.yml",
@@ -17,7 +18,7 @@
   "usk.yml",
   "watchdog.yml"
  ],
- "entries": 43,
+ "entries": 46,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
