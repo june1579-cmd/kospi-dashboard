@@ -81,6 +81,10 @@ jobs:
           git diff --cached --name-only | grep -q '^alerts/judge.txt$' && echo "alert=1" >> "$GITHUB_OUTPUT" || true
           git commit -q -m "예측 검증 $(date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
+      - name: 시험 가지 정리(설치 때 쓴 judge-dev — 지워진 뒤에는 아무 일도 하지 않음)
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: git ls-remote --exit-code --heads origin judge-dev >/dev/null 2>&1 && git push -q origin --delete judge-dev || true
   notify:
     needs: run
     if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || needs.run.outputs.alert == '1') }}
