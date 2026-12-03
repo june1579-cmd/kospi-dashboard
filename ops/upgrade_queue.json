@@ -533,18 +533,18 @@
   {
    "id": "U-1203-6",
    "created": "2026-12-03 15:55",
-   "by": "예측 검증단",
+   "by": "수리 에이전트",
    "system": "예측 검증",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "claude.ai 대시보드 두 곳에 확정 예측 띠가 없음(웹판에는 붙임)",
    "evidence": "웹판은 645c52b 에서 docs/reach·docs/verdict 에 ../judge/embed.js 를 연결. claude.ai 쪽은 구조가 달라 같은 방법을 못 씀 — 장중 도달 확률 아티팩트(5e00558a…)는 유형으로 만든 것이라 내용이 데이터베이스에 있고 페이지를 바꿀 수 없음(list_files 의 안내), 통합 결론 아티팩트(579a514a…)는 index.html + data/verdict.json 을 예약 작업이 올리는 구조라 바깥 자료(docs/judge/data/brief.json, docs/reach/data/log)를 읽지 못함.",
    "do": "대시보드에 자료를 올리는 예약 작업에서 함께 처리. ① 통합 결론 아티팩트: 올릴 때 docs/judge/data/brief.json 과 그날 docs/reach/data/log/<대상일>_<판>.json 을 data/ 에 함께 올리고, index.html 에 docs/judge/embed.js 의 build(day, logs, brief, 'verdict') 결과를 #sub 아래에 그리는 짧은 코드를 넣음(자료 경로만 data/ 로). ② 장중 도달 확률 아티팩트: 그 유형의 지시(describe_type)에 따라 「확정 예측」 표(판·계산 시각·±1/2/3% 확률·완충 값·믿을 만한 정도) 한 블록을 더함. 계산·기존 표는 건드리지 않음. 장중에는 하지 않음.",
    "check": "두 대시보드를 열어 「확정 예측 — <대상일> 장」 표가 웹판 띠와 같은 값인지 확인.",
    "effect": "사용자 규칙(웹판과 claude.ai 대시보드는 항상 둘 다 고침)을 지킴. 확정 예측과 실시간 추정이 두 곳 모두에서 나뉘어 보임.",
-   "result": "",
-   "updated": ""
+   "result": "claude.ai 두 곳에 확정 예측 띠 붙임(8d5e336). 통합 결론: export_artifact.py 가 brief.json·그날 판 기록을 data/ 에 함께 내고 embed.js build() 로 #sub 아래 그림(v11 게시). 장중 도달 확률: dash_export.py 가 info.csv 에 board '확정 예측' 줄을 싣고 페이지에 표 한 블록(예약 작업 본문 그대로, 회차마다 갱신). 확인: 12-04 장 값이 웹판 띠와 모두 같음(16:20판 61.1/44.1/29.7·53.3/38.5/27.3%, 20:10판·완충 값 포함).",
+   "updated": "2026-12-03 21:15"
   }
  ]
 }
