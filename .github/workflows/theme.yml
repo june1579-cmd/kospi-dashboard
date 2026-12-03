@@ -38,6 +38,6 @@ jobs:
       - name: 결과 저장(main) — 바뀐 것이 있을 때만
         run: |
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add docs/theme/data theme/data/base.json 2>/dev/null
+          git add -A docs/theme/data; if [ -f theme/data/base.json ]; then git add theme/data/base.json; fi
           git commit -q -m "테마 강세 통계 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
           for i in 1 2 3; do git pull --rebase -q && git push -q && break || sleep 10; done
