@@ -1,4 +1,23 @@
 {
- "open": [],
+ "open": [
+  {
+   "key": "upgrade:U-1204-1",
+   "label": "업그레이드 U-1204-1 · 분봉 수집기·한국투자 API",
+   "text": "12/03 장중 수급 기록 오후분이 통째로 저장 안 됨 — 1초 기록 파일이 git 받기를 막음 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1204-1(do·check) · 위험 낮음",
+   "since": "2026-12-04 08:55"
+  },
+  {
+   "key": "upgrade:U-1204-2",
+   "label": "업그레이드 U-1204-2 · 감시·수리·업그레이드",
+   "text": "감시에 12/03 새 시스템 3개(돈의 흐름·테마 강세·예측 검증) 실패·멈춤 감시가 없음 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1204-2(do·check) · 위험 낮음",
+   "since": "2026-12-04 08:55"
+  },
+  {
+   "key": "upgrade:U-1204-4",
+   "label": "업그레이드 U-1204-4 · 시험·탐색(일회성)",
+   "text": "README 에 12/03 새 워크플로 research-foreign 없음 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1204-4(do·check) · 위험 낮음",
+   "since": "2026-12-04 08:55"
+  }
+ ],
  "note": "열린 요청이 있을 때만 Claude 수리 에이전트가 일한다(REPAIR_AGENT.md). 문제가 사라지면 watchdog.py 가 지운다. upgrade: 요청은 ops/upgrade_queue.json 에서 끝남으로 바뀌면 빠진다."
 }
