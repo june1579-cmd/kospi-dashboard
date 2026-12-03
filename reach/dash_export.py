@@ -117,6 +117,28 @@ def main(out):
         hr.append(row)
     hs = [dict(board=BL[k], n=v['n'], hi_in=v['hi_in'], lo_in=v['lo_in'], brier_up1=v['brier_up1'], brier_dn1=v['brier_dn1'], base_up1=v['brier_up1_base'], base_dn1=v['brier_dn1_base'], live=v['live'], mae_hi=v.get('mae_hi', ''), mae_lo=v.get('mae_lo', ''))
           for k, v in ((H or {}).get('summary') or {}).items()]
+    # 「확정 예측」 표(2026-12-03 수리 U-1203-6): 웹판 띠(docs/judge/embed.js)와 같은 값을 info.csv 에 board '확정 예측' 줄로 싣는다.
+    # 새 자료 문서를 만들지 않고 이미 올리는 info.csv 에 넣어, 예약 작업 본문을 바꾸지 않고도 회차마다 함께 갱신되게 한다. 다른 화면은 board 이름으로 골라 읽으므로 이 줄을 보지 않는다.
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import judge_strip as JS
+        jd = JS.pick_day()
+        if jd:
+            jl, jb = JS.load(jd)
+            JB = '확정 예측'; ja = lambda item, value, kind='judge': info.append(dict(board=JB, item=item, value='' if value is None else (round(value, 6) if isinstance(value, float) else value), kind=kind, use='n', need='n'))
+            ja('대상 날짜', jd, 'head'); ja('검증 요약 계산 시각', jb.get('built'))
+            for r in JS.rows(jd, jl, jb):
+                n = r['name']; ja(f'{n}|계산', r['built']); ja(f'{n}|완충 반영', 'y' if r['on'] else '')
+                for i, lv in enumerate(('1', '2', '3')): ja(f'{n}|고가 +{lv}%', r['up'][i])
+                for i, lv in enumerate(('1', '2', '3')): ja(f'{n}|저가 −{lv}%', r['dn'][i])
+                ja(f'{n}|범위 하단', r['lo']); ja(f'{n}|범위 상단', r['hi']); ja(f'{n}|범위 보정', 'y' if r['aci'] else '')
+                for i, (t, k) in enumerate(r['trust']): ja(f'{n}|믿을 만한 정도 {i + 1}', t, 'judge-' + k if k else 'judge')
+                if r['sub']:
+                    s = r['sub']; ja(f'{n}|└ 이름', s['label'])
+                    for i, lv in enumerate(('1', '2', '3')): ja(f'{n}|└ 고가 +{lv}%', s['up'][i])
+                    for i, lv in enumerate(('1', '2', '3')): ja(f'{n}|└ 저가 −{lv}%', s['dn'][i])
+                    ja(f'{n}|└ 설명', s['note'])
+    except Exception as e:                                   # 띠를 못 만들어도 나머지 CSV 는 그대로 만든다
+        print('확정 예측 줄을 만들지 못함:', e)
     w(os.path.join(out, 'ladder.csv'), lad); w(os.path.join(out, 'quantiles.csv'), qs); w(os.path.join(out, 'eval.csv'), evr); w(os.path.join(out, 'info.csv'), info)
     w(os.path.join(out, 'hits.csv'), hr); w(os.path.join(out, 'hits_sum.csv'), hs); w(os.path.join(out, 'extra.csv'), ext); w(os.path.join(out, 'eval_intra.csv'), evi)
     print('CSV', {n: os.path.getsize(os.path.join(out, n)) for n in sorted(os.listdir(out)) if n.endswith('.csv')})
