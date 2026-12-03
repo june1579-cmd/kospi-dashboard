@@ -43,3 +43,6 @@
 [19:26:00] 저장 iv_daily.csv 4666행
 [19:26:02] == pcr
 [19:28:25] 저장 pcr_daily.csv 4666행
+[19:28:27] == program
+[19:28:27] program_daily 그날 받은 줄 다시 받기: ['2026-12-02']
+[19:28:29] 저장 program_daily.csv.gz 12495행
