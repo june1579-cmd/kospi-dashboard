@@ -63,6 +63,6 @@ jobs:
             python ../theme/rt.py --merge "../_out/${D}_grp5.csv.gz" "grp5/${D}.csv.gz" t,gid
             [ -f "../_out/${D}_pred.csv.gz" ] && python ../theme/rt.py --merge "../_out/${D}_pred.csv.gz" "pred/${D}.csv.gz" t,gid
             [ -f "../_out/${D}_eod.csv" ] && mkdir -p eod && cp "../_out/${D}_eod.csv" "eod/${D}.csv"
-            git add -A grp5 pred eod 2>/dev/null; git commit -q -m "테마 강세 5분 기록 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
+            git add -A .; git commit -q -m "테마 강세 5분 기록 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
             git push -q origin HEAD:theme-data && break || sleep 10
           done
