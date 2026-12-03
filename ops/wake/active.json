@@ -13,12 +13,15 @@
   "ops-audit.yml",
   "pc-watchdog.yml",
   "pub-watch.yml",
+  "theme-hist.yml",
+  "theme-map.yml",
+  "theme-rt.yml",
   "update.yml",
   "us-walls.yml",
   "usk.yml",
   "watchdog.yml"
  ],
- "entries": 46,
+ "entries": 51,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
