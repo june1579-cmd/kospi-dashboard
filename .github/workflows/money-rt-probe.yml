@@ -1,0 +1,23 @@
+name: money-rt-probe
+# 돈의 흐름 실시간 — 자료 경로 시험(로그만 남김, 저장 없음). money/rt_probe.py 가 바뀌어 올라오거나 손으로 부를 때만.
+on:
+  push:
+    branches: [main]
+    paths: ['money/rt_probe.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: {TZ: Asia/Seoul}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests pandas==2.3.3 numpy==2.5.3
+      - env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: python money/rt_probe.py
