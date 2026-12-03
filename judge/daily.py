@@ -1,0 +1,363 @@
+# -*- coding: utf-8 -*-
+# 예측 검증단 — 매일 채점(2026-12-03). 실제로 낸 기록(확정 예측)만 채점한다. 계산은 GitHub Actions(judge 워크플로). 키·로그인 없음.
+#   ① 검증: 판마다 제시간에 났는지, 기준가가 맞는지, 빠진 판이 없는지, 뒤에 다시 계산돼 값이 바뀌지 않았는지
+#        판은 같은 날 다시 계산하면 기록 파일을 덮어쓴다 → '처음 낸 값'을 장부(judge/ledger.json)에 얼려 두고 그 값으로만 채점한다.
+#        처음 값은 그 파일의 맨 처음 커밋에서 읽는다(이미 덮어쓴 뒤여도 찾음). 대상일의 정해진 시각을 넘겨 계산된 기록은 채점에서 뺀다.
+#   ② 평가: 판별 성적(대표 5칸 Brier, 80% 범위 적중·구간 점수), 판 사이 수정 폭과 방향, 통합 결론·선물옵션 기록
+#   ③ 수정: 완충 값(앞 판 + λ × (뒤 판 − 앞 판))과 보정 범위를 그림자로 함께 채점. λ·보정 값도 예측을 얼릴 때의 것으로 얼린다(결과를 본 뒤의 값을 쓰지 않게)
+#   ④ 업그레이드: 잠금 기준(judge/criteria.json)을 통과하면 자동 반영, 나빠지면 자동으로 되돌림 — 상태는 judge/state.json
+#   python judge/daily.py --freeze   (얼리기만: 과거 재채점보다 먼저 돌린다)
+#   python judge/daily.py            (얼리기 + 채점)
+import glob, hashlib, json, os, sys, urllib.error, urllib.parse, urllib.request
+from datetime import datetime, timedelta, timezone
+import numpy as np, pandas as pd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOG = os.path.join(ROOT, 'docs', 'reach', 'data', 'log'); OUT = os.path.join(ROOT, 'docs', 'judge', 'data'); STATE = os.path.join(ROOT, 'judge', 'state.json'); LEDGER = os.path.join(ROOT, 'judge', 'ledger.json')
+LV = ['0.5', '1.0', '1.5', '2.0', '3.0']; LVN = [0.5, 1.0, 1.5, 2.0, 3.0]; LVI = [4, 9, 14, 19, 29]
+ORDER = ['eve', 'b2010', 'pre', 'b0810', 'b0850', 'post', 'b1000', 'b1300', 'b1450']
+LABEL = {'eve': '16:20판', 'b2010': '20:10판', 'pre': '06:50판', 'b0810': '08:10판', 'b0850': '08:50판', 'post': '09:10판', 'b1000': '10:00판', 'b1300': '13:00판', 'b1450': '14:50판'}
+PREV = {'b2010': 'eve', 'b0810': 'pre', 'b0850': 'pre', 'post': 'b0850'}                 # 완충의 '앞 판'(검증된 가장 가까운 판)
+LAMKEY = {'b2010': 'eve>b2010', 'b0810': 'pre>b0810', 'b0850': 'pre>fo', 'post': 'fo>post'}
+AB = {'eve': 'eve', 'pre': 'pre', 'b0850': 'fo', 'post': 'post'}                           # 범위 보정 값이 있는 판(과거 재채점의 이름)
+# 판이 나와야 하는 시간대(KST, 시분). 앞 날 판은 대상일 전날 기준
+WINDOW = {'eve': (1535, 2259), 'b2010': (2000, 2059), 'pre': (630, 859), 'b0810': (805, 835), 'b0850': (845, 905), 'post': (900, 930), 'b1000': (955, 1030), 'b1300': (1255, 1330), 'b1450': (1445, 1515)}
+# 대상일의 이 시각(KST, 시분)을 넘겨 계산된 기록은 '미리 낸 예측'이 아니므로 채점에서 뺀다
+DEADLINE = {'eve': 800, 'b2010': 800, 'pre': 859, 'b0810': 844, 'b0850': 905, 'post': 930, 'b1000': 1030, 'b1300': 1330, 'b1450': 1515}
+START = '2026-12-02'                                                                       # 장부를 쓰기 시작한 날(그 전 기록은 채점만 하고 점검 문구는 내지 않는다)
+REL = 'docs/reach/data/log/'
+kst_now = lambda: datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
+
+
+def rn(v, n=3):
+    try: v = float(v)
+    except Exception: return None
+    return round(v, n) if np.isfinite(v) else None
+
+
+def rd_json(p, d=None):
+    try: return json.load(open(p, encoding='utf-8'))
+    except Exception: return d
+
+
+def board_rec(L):
+    """기록 한 건 → 고가·저가 사다리 대표 칸(%)과 10·50·90% 값"""
+    o = {}
+    for side, key in (('up', 'S_c_up'), ('dn', 'S_c_dn')):
+        x = (L.get('ladders') or {}).get(key)
+        if not x: continue
+        if 'p' in x and len(x['p']) >= 30: p = [x['p'][i] for i in LVI]
+        elif 'p_rep' in x: p = [x['p_rep'].get(k) for k in LV]
+        else: continue
+        q = x.get('q') or {}
+        o[side] = dict(p=[rn(v, 1) for v in p], q=[rn(q.get('0.1'), 2), rn(q.get('0.5'), 2), rn(q.get('0.9'), 2)], seen=rn(x.get('seen'), 2))
+    return o
+
+
+def slim(L):
+    return dict(built=L.get('built') or L.get('asof'), status=L.get('status') or [], ref=(L.get('ref_price') or {}).get('S_c'), rec=board_rec(L))
+
+
+# ------------------------------------------------------------------ ① 확정 예측 장부
+def gh(url, raw=False):
+    tok = os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN')
+    if not tok: raise RuntimeError('토큰 없음')
+    req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github.raw+json' if raw else 'application/vnd.github+json',
+                                               'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'kospi-dashboard-judge'})
+    with urllib.request.urlopen(req, timeout=30) as r: b = r.read()
+    return b if raw else json.loads(b.decode('utf-8'))
+
+
+def versions(path):
+    """그 파일의 커밋 이력(오래된 것부터): [(커밋 번호, 커밋 시각 KST)]"""
+    repo = os.environ.get('GITHUB_REPOSITORY'); ref = os.environ.get('GITHUB_REF_NAME') or 'main'
+    if not repo: raise RuntimeError('저장소 이름 없음')
+    cs = gh(f'https://api.github.com/repos/{repo}/commits?' + urllib.parse.urlencode({'path': path, 'sha': ref, 'per_page': 100}))
+    if not cs: raise RuntimeError('커밋 이력 없음')
+    return [(c['sha'], to_kst(c['commit']['committer']['date'])) for c in cs][::-1]
+
+
+def content_at(path, sha):
+    repo = os.environ.get('GITHUB_REPOSITORY')
+    return json.loads(gh(f'https://api.github.com/repos/{repo}/contents/{urllib.parse.quote(path)}?ref={sha}', raw=True).decode('utf-8'))
+
+
+def to_kst(t):
+    try: return (datetime.strptime(t[:19], '%Y-%m-%dT%H:%M:%S') + timedelta(hours=9)).strftime('%Y-%m-%d %H:%M')
+    except Exception: return None
+
+
+def aci_band(q, m):
+    if not m or None in q: return None
+    return [rn(q[1] - m['k_lo'] * (q[1] - q[0]), 2), rn(q[1] + m['k_hi'] * (q[2] - q[1]), 2)]
+
+
+def read_logs():
+    days = {}
+    for p in sorted(glob.glob(os.path.join(LOG, '*.json'))):
+        nm = os.path.basename(p)[:-5]; d, b = nm[:10], nm[11:]
+        if b not in LABEL: continue
+        L = rd_json(p)
+        if L: days.setdefault(d, {})[b] = slim(L)
+    return days
+
+
+def freeze(days, ledger, lam, aci):
+    """처음 보는 기록을 장부에 얼린다(그때까지 저장소에 올라온 모든 판을 오래된 것부터). 이미 있는 것은 건드리지 않는다"""
+    new = 0; err = 0
+    for d in sorted(days):
+        if d < START: continue
+        for b, x in days[d].items():
+            key = f'{d}_{b}'
+            if key in ledger: continue
+            ent = dict(frozen=kst_now().strftime('%Y-%m-%d %H:%M'), n_commits=None, source='저장소 이력', versions=[])
+            try:
+                vs = versions(REL + key + '.json'); ent['n_commits'] = len(vs)
+                for sha, t in vs[:-1][:7]:                                                              # 앞선 커밋들(오래된 것부터 많아야 7개)
+                    try: ent['versions'].append(dict(slim(content_at(REL + key + '.json', sha)), sha=sha[:10], commit=t))
+                    except urllib.error.HTTPError as e:
+                        if e.code != 404: raise                                                         # 404 = 그 커밋에서 파일이 지워졌음 → 건너뜀
+                ent['versions'].append(dict(x, sha=vs[-1][0][:10], commit=vs[-1][1]))                   # 마지막 커밋 = 지금 파일
+            except Exception as e:
+                err += 1; ent['source'] = '지금 파일만(이력 확인 못 함: ' + repr(e)[:70] + ')'; ent['versions'] = [dict(x, sha=None, commit=None)]
+            if b in LAMKEY and lam.get(LAMKEY[b]) is not None: ent['lam'] = lam.get(LAMKEY[b])     # 그 시점의 완충 계수
+            am = ((aci or {}).get('boards') or {}).get(AB.get(b, ''))
+            if am and d > str((aci or {}).get('data_end', '9999')): ent['aci_m'] = am                # 그날 결과를 본 뒤의 보정 값은 쓰지 않는다
+            ledger[key] = ent; new += 1
+    return new, err
+
+
+def choose(d, b, ent, cur, K):
+    """확정 예측 고르기 — 결과와 무관한 규칙: 오래된 것부터 보아 ① 대상일의 시각 한도 안에 계산됐고 ② 너무 일찍(앞 거래일 장이 끝나기 전) 만든 것이 아니며
+    ③ 기준가가 실제 전 거래일 종가와 같은 첫 기록. 반환: (기록 또는 None, 몇 번째, 건너뛴 까닭들)"""
+    cands = list((ent or {}).get('versions') or [])
+    if cur and all(cur['built'] != v['built'] for v in cands): cands.append(dict(cur, sha=None, commit=None, after=True))   # 장부 뒤에 올라온 것
+    inK = d in K.index; before = K.index[K.index < d]; p = before[-1] if len(before) else None; pc = float(K.loc[d, 'prev']) if (inK and pd.notna(K.loc[d, 'prev'])) else None
+    skip = []
+    for j, v in enumerate(cands):
+        bd = str(v['built'])[:10]
+        if late_by(v['built'], d, DEADLINE[b]): skip.append(f"{v['built']} 시각 밖"); continue
+        if b in ('eve', 'b2010'):
+            if p and bd < p: skip.append(f"{v['built']} 너무 이름"); continue
+            if p and bd == p and not late_by(v['built'], p, 1529): skip.append(f"{v['built']} 앞 거래일 장이 끝나기 전"); continue
+        elif bd != d: skip.append(f"{v['built']} 대상일이 아닌 날 계산"); continue
+        if pc and v.get('ref') and abs(float(v['ref']) / pc - 1) > 0.0005: skip.append(f"{v['built']} 기준가 {v['ref']} ≠ 전 거래일 종가 {pc}"); continue
+        return v, j, skip
+    return None, None, skip
+
+
+def late_by(t, d, hm_limit, slack=0):
+    """t('YYYY-MM-DD HH:MM…')가 대상일 d 의 시각 한도를 넘겼는가"""
+    try: dd = str(t)[:10]; m = int(str(t)[11:13]) * 60 + int(str(t)[14:16])
+    except Exception: return False
+    return dd > d or (dd == d and m > (hm_limit // 100) * 60 + hm_limit % 100 + slack)
+
+
+# ------------------------------------------------------------------ ② 채점
+def score(rec, hi, lo, band=None):
+    """대표 5칸 Brier(고가·저가), 80% 범위 안 여부, 구간 점수. band = {'up': [아래, 위], 'dn': …} 를 주면 그 범위로 채점"""
+    out = {}
+    for side, y in (('up', hi), ('dn', lo)):
+        r = rec.get(side)
+        if not r or any(v is None for v in r['p']): continue
+        h = [(y >= L) if side == 'up' else (y <= -L) for L in LVN]; out['b_' + side] = float(np.mean([(p / 100 - float(a)) ** 2 for p, a in zip(r['p'], h)]))
+        q = [r['q'][0], r['q'][2]] if band is None else (band.get(side) or [None, None])
+        if None not in q:
+            out['in_' + side] = bool(q[0] <= y <= q[1]); out['is_' + side] = float((q[1] - q[0]) + 10 * max(q[0] - y, 0) + 10 * max(y - q[1], 0)); out['w_' + side] = float(q[1] - q[0])
+    return out
+
+
+def blend(prev, cur, lam):
+    o = {}
+    for side in ('up', 'dn'):
+        a, b = prev.get(side), cur.get(side)
+        if not a or not b or any(v is None for v in a['p'] + b['p']): continue
+        mix = lambda x, y_: [rn(u + lam * (v - u), 2) if (u is not None and v is not None) else None for u, v in zip(x, y_)]
+        o[side] = dict(p=[rn(u + lam * (v - u), 1) for u, v in zip(a['p'], b['p'])], q=mix(a['q'], b['q']), seen=b.get('seen'))
+    return o
+
+
+def agg(rows):
+    """날짜별 점수 묶음 → 평균"""
+    if not rows: return None
+    f = lambda k: [r[k] for r in rows if k in r]
+    m = lambda k: rn(np.mean(f(k)), 4) if f(k) else None
+    bu, bd = f('b_up'), f('b_dn')
+    return dict(n=len(rows), brier=rn(np.mean(bu + bd), 4) if (bu or bd) else None, brier_up=m('b_up'), brier_dn=m('b_dn'),
+                cover=rn(100 * np.mean(f('in_up') + f('in_dn')), 1) if (f('in_up') or f('in_dn')) else None, iscore=rn(np.mean(f('is_up') + f('is_dn')), 3) if (f('is_up') or f('is_dn')) else None,
+                width=rn(np.mean(f('w_up') + f('w_dn')), 2) if (f('w_up') or f('w_dn')) else None)
+
+
+def fo_score(K):
+    """선물옵션 대시보드가 남긴 코스피200 기록(fo/data/pred_log.csv)을 실제 값과 견줌"""
+    NM = {'k200e': '전날 저녁(야간선물 20시 반영)', 'k200': '아침(간밤 미국 장·야간선물 반영)', 'k200o': '시가 반영'}; R = {}
+    try: pl = pd.read_csv(os.path.join(ROOT, 'fo', 'data', 'pred_log.csv'))
+    except Exception as e: return {'error': repr(e)[:160]}
+    for _, r in pl.iterrows():
+        k = str(r['tkey']); d = str(r['target'])
+        if k not in NM or d not in K.index: continue
+        try:
+            base = float(r['base_close']); hi, lo, c = float(K.loc[d, 'high']), float(K.loc[d, 'low']), float(K.loc[d, 'close']); up = c > base; p = float(r['p_up']) / 100
+            v = R.setdefault(k, dict(label=NM[k], n=0, hit=0, b=0.0, ch=0, cl=0, eh=0.0, el=0.0)); v['n'] += 1; v['hit'] += int((p > .5) == up); v['b'] += (p - float(up)) ** 2
+            v['ch'] += int(float(r['h_lo']) <= hi <= float(r['h_hi'])); v['cl'] += int(float(r['l_lo']) <= lo <= float(r['l_hi']))
+            v['eh'] += abs(hi - float(r['pred_h'])) / base * 100; v['el'] += abs(lo - float(r['pred_l'])) / base * 100
+        except Exception: continue
+    return {k: dict(label=v['label'], n=v['n'], acc=rn(100 * v['hit'] / v['n'], 1), brier=rn(v['b'] / v['n'], 4), cover_h=rn(100 * v['ch'] / v['n'], 1), cover_l=rn(100 * v['cl'] / v['n'], 1),
+                    mae_h=rn(v['eh'] / v['n'], 2), mae_l=rn(v['el'] / v['n'], 2)) for k, v in R.items()}
+
+
+def main():
+    only_freeze = '--freeze' in sys.argv
+    now = kst_now(); C_raw = open(os.path.join(ROOT, 'judge', 'criteria.json'), 'rb').read(); C = json.loads(C_raw.decode('utf-8')); csha = hashlib.sha256(C_raw).hexdigest()
+    locked = os.environ.get('CRITERIA_SHA', ''); lock_ok = (not locked) or locked == csha
+    stab = rd_json(os.path.join(OUT, 'stab.json'), {}) or {}; lam = stab.get('lam') or {}; aci = rd_json(os.path.join(OUT, 'aci.json'), {}) or {}
+    st = rd_json(STATE, {}) or {}; st.setdefault('stabilizer', {}); st.setdefault('history', [])
+    ledger = rd_json(LEDGER, {}) or {}; cur = read_logs()
+    new, err = freeze(cur, ledger, lam, aci)
+    json.dump(ledger, open(LEDGER, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    print('장부: 새로 얼린 기록', new, '건 · 이력 확인 못 한 것', err, '건 · 모두', len(ledger), '건', flush=True)
+    if only_freeze: return
+    # 실제 값(코스피200·코스피 일별)
+    ox = pd.read_csv(os.path.join(ROOT, 'data', 'idx_ohlc.csv')); A = {}
+    for nm, g in ox.groupby('idx'):
+        g = g.drop_duplicates('date', keep='last').sort_values('date').set_index('date'); g['prev'] = g['close'].shift(1); A[nm] = g
+    K = A['k200']; last_out = K.index[-1]
+    days = {}
+    for d in sorted(set(cur) | {k[:10] for k in ledger}):
+        for b in ORDER:
+            c_, f_ = (cur.get(d) or {}).get(b), ledger.get(f'{d}_{b}')
+            if c_ or f_: days.setdefault(d, {})[b] = (c_, f_)
+    checks = []; rows = []; SC = {b: [] for b in ORDER}; SS = {b: [] for b in PREV}; SR = {b: [] for b in PREV}; REV = {}; AF = {b: [] for b in AB}; AA = {b: [] for b in AB}
+    chk = lambda d, b, kind, text: checks.append(dict(date=d, board=b, kind=kind, text=text)) if d >= START else None
+    for d in sorted(days):
+        have = d in K.index and pd.notna(K.loc[d, 'prev']); hi = lo = cc = None
+        if have:
+            pv = float(K.loc[d, 'prev']); hi = 100 * (float(K.loc[d, 'high']) / pv - 1); lo = 100 * (float(K.loc[d, 'low']) / pv - 1); cc = 100 * (float(K.loc[d, 'close']) / pv - 1)
+        row = dict(date=d, hi=rn(hi, 2), lo=rn(lo, 2), close=rn(cc, 2), boards={}); use = {}
+        for b in ORDER:
+            if b not in days[d]: continue
+            c_, f_ = days[d][b]; x, j, skip = choose(d, b, f_, c_, K)
+            if x is None:
+                y_ = c_ or ((f_ or {}).get('versions') or [{}])[-1]
+                row['boards'][b] = dict(label=LABEL[b], built=y_.get('built'), rec=y_.get('rec') or {}, frozen=bool(f_), late=True, note='맞는 기록 없음')
+                chk(d, LABEL[b], '맞는 기록 없음(채점 제외)', ' / '.join(skip)[:200]); continue
+            e = dict(label=LABEL[b], built=x['built'], rec=x['rec'], frozen=bool(f_) and not x.get('after'))
+            # ① 검증
+            if skip: e['note'] = f'{j + 1}번째 기록 사용'; chk(d, LABEL[b], '앞 기록이 맞지 않아 건너뜀', ' / '.join(skip)[:200])
+            if x.get('after'): chk(d, LABEL[b], '장부 뒤에 올라온 기록', f"{x['built']} — 처음 값인지 확인 못 함")
+            try:
+                t = str(x['built'])[11:16]; hm = int(t[:2]) * 100 + int(t[3:5]); lo_w, hi_w = WINDOW[b]
+                if not (lo_w <= hm <= hi_w): chk(d, LABEL[b], '늦거나 이른 계산', f"{x['built']} (정해진 시간대 {lo_w:04d}~{hi_w:04d})")
+            except Exception: pass
+            if x['status']: chk(d, LABEL[b], '판의 상태 문구', ' / '.join(map(str, x['status']))[:160])
+            if c_ and c_['built'] != x['built'] and not x.get('after'):
+                e['recomputed'] = c_['built']; chk(d, LABEL[b], '다시 계산됨', f"확정 {x['built']} → 지금 파일 {c_['built']} · 채점은 확정 값으로")
+            if f_ and str(f_.get('source', '')).startswith('지금 파일만'): chk(d, LABEL[b], '장부: 이력 확인 못 함', str(f_['source'])[:120])
+            use[b] = x
+            if have:
+                s = score(x['rec'], hi, lo); e['score'] = {k: (rn(v, 4) if not isinstance(v, bool) else v) for k, v in s.items()}
+                if s: SC[b].append(s)
+            # ③ 완충 값(그림자) — 계수는 얼릴 때의 것, 장부 전 기록은 지금 것
+            pb = PREV.get(b); lm = (f_ or {}).get('lam', lam.get(LAMKEY.get(b, '')))
+            if pb and pb in use and lm is not None:
+                srec = blend(use[pb]['rec'], x['rec'], float(lm)); e['stab'] = dict(prev=LABEL[pb], lam=lm, rec=srec)
+                if have and srec:
+                    s2 = score(srec, hi, lo); s1 = score(x['rec'], hi, lo)
+                    if s2 and s1: SS[b].append(dict(s2, date=d)); SR[b].append(dict(s1, date=d)); e['stab']['score'] = {k: (rn(v, 4) if not isinstance(v, bool) else v) for k, v in s2.items()}
+            # ③ 보정 범위(그림자)
+            if f_ and f_.get('aci_m'):
+                am = f_['aci_m']; e['aci'] = {sd: dict(band=aci_band(x['rec'][sd]['q'], am[sd]), alpha=am[sd]['alpha']) for sd in ('up', 'dn') if sd in am and sd in x['rec']}
+                bd = {sd: v['band'] for sd, v in e['aci'].items() if v.get('band')}
+                if have and bd:
+                    s3 = score(x['rec'], hi, lo, band=bd); s0 = score(x['rec'], hi, lo)
+                    if s3 and s0: AA[b].append(s3); AF[b].append(s0)
+            row['boards'][b] = e
+        # ② 판 사이 수정
+        seq = [b for b in ORDER[:6] if b in use and use[b]['rec'].get('up')]
+        for a_, b_ in zip(seq[:-1], seq[1:]):
+            for side, y in (('up', hi), ('dn', lo)):
+                pa, pb_ = use[a_]['rec'].get(side), use[b_]['rec'].get(side)
+                if not pa or not pb_: continue
+                for j, L in ((1, 1.0), (3, 2.0), (4, 3.0)):
+                    if pa['p'][j] is None or pb_['p'][j] is None: continue
+                    dlt = pb_['p'][j] - pa['p'][j]; r = REV.setdefault(f'{a_}>{b_}', dict(n=0, abs=0.0, toward=0, moved=0)); r['n'] += 1; r['abs'] += abs(dlt)
+                    if have and abs(dlt) >= 0.05:
+                        hit = (y >= L) if side == 'up' else (y <= -L); r['moved'] += 1; r['toward'] += int((dlt > 0) == bool(hit))
+        need = ['eve', 'pre', 'post'] if d <= last_out else []
+        miss = [LABEL[b] for b in need if b not in days[d]]
+        if miss: chk(d, ' · '.join(miss), '빠진 판', '기록 파일이 없음')
+        rows.append(row)
+    board_score = {b: dict(label=LABEL[b], **(agg(SC[b]) or {'n': 0})) for b in ORDER}
+    # ④ 완충: 그림자 채점과 자동 반영·되돌림
+    pr = C['promotion']; shadow = {}; alerts = []
+    for b, key in LAMKEY.items():
+        lm = lam.get(key); cur_ = st['stabilizer'].get(key) or dict(status='none', since=None)
+        raw, stb = agg(SR[b]), agg(SS[b]); o = dict(board=LABEL[b], prev=LABEL[PREV[b]], lam=lm, n_live=(raw or {}).get('n', 0), brier_raw=(raw or {}).get('brier'), brier_stab=(stb or {}).get('brier'))
+        diff = 100 * (stb['brier'] / raw['brier'] - 1) if (raw and stb and raw.get('brier')) else None; o['diff_pct'] = rn(diff, 1)
+        damp = lm is not None and float(lm) < 0.999; new_ = cur_['status']
+        if not damp: new_ = 'none'
+        elif cur_['status'] in ('none', None): new_ = 'shadow'
+        if damp and lock_ok:
+            if new_ == 'shadow' and o['n_live'] >= pr['min_live_days'] and diff is not None and diff <= pr['max_worse_pct']: new_ = 'on'
+            elif new_ == 'on' and cur_.get('since'):
+                since = [(a_, c2) for a_, c2 in zip(SR[b], SS[b]) if a_['date'] > cur_['since']][-pr['rollback_days']:]
+                if len(since) >= 10:
+                    ra, sa = agg([x for x, _ in since]), agg([y for _, y in since])
+                    if ra and sa and ra.get('brier') and 100 * (sa['brier'] / ra['brier'] - 1) > pr['rollback_worse_pct']: new_ = 'off'
+        if new_ != cur_['status']:
+            word = {'shadow': '그림자 시험 시작', 'on': '자동 반영', 'off': '자동 되돌림', 'none': '완충 없음(뒤 판 그대로)'}[new_]
+            st['history'].append(dict(date=now.strftime('%Y-%m-%d %H:%M'), key=key, frm=cur_['status'], to=new_, lam=lm, n_live=o['n_live'], diff_pct=o['diff_pct']))
+            if new_ in ('on', 'off'): alerts.append(f"[예측 검증] {LABEL[b]} 완충 {word} — λ {lm}, 실시간 {o['n_live']}일, 그대로 대비 {o['diff_pct']}%")
+            cur_ = dict(status=new_, since=now.strftime('%Y-%m-%d'))
+        st['stabilizer'][key] = cur_; o['status'] = cur_['status']; o['since'] = cur_.get('since'); shadow[key] = o
+    if not lock_ok: alerts.append('[예측 검증] 채점 기준 파일이 바뀌었습니다 — 자동 반영을 멈췄습니다. 사용자가 확인해 주세요.')
+    # 보정 범위(그림자) 성적
+    acs = {}
+    for b in AB:
+        f0, f1 = agg(AF[b]), agg(AA[b]); m = ((aci.get('boards') or {}).get(AB[b]) or {})
+        acs[b] = dict(label=LABEL[b], n=(f0 or {}).get('n', 0), cover_fixed=(f0 or {}).get('cover'), cover_aci=(f1 or {}).get('cover'), iscore_fixed=(f0 or {}).get('iscore'), iscore_aci=(f1 or {}).get('iscore'),
+                      width_fixed=(f0 or {}).get('width'), width_aci=(f1 or {}).get('width'), now=m)
+    # 통합 결론(확정 기록) 채점
+    V = {}
+    try:
+        pl = pd.read_csv(os.path.join(ROOT, 'verdict', 'data', 'pred_log.csv'))
+        for _, r in pl.iterrows():
+            g = A.get(str(r['target']))
+            if g is None or r['target_date'] not in g.index: continue
+            c = float(g.loc[r['target_date'], 'close']); up = c > float(r['base_close']); k = f"{str(r['stage'])[:14]} · {int(r['h'])}거래일 뒤" if int(r['h']) <= 1 else f"{str(r['stage'])[:14]} · 2~10거래일 뒤"
+            v = V.setdefault(k, dict(n=0, hit=0, b=0.0, base=0.0, cov=0)); v['n'] += 1; v['hit'] += int((float(r['p_up']) > 50) == up); v['b'] += (float(r['p_up']) / 100 - float(up)) ** 2
+            v['base'] += (float(r['base_rate']) / 100 - float(up)) ** 2; v['cov'] += int(float(r['lo80']) <= c <= float(r['hi80']))
+        V = {k: dict(n=v['n'], acc=rn(100 * v['hit'] / v['n'], 1), brier=rn(v['b'] / v['n'], 4), brier_base=rn(v['base'] / v['n'], 4), cover=rn(100 * v['cov'] / v['n'], 1)) for k, v in V.items()}
+    except Exception as e: V = {'error': repr(e)[:160]}
+    rev = {k: dict(n=v['n'], abs=rn(v['abs'] / v['n'], 1), toward=rn(100 * v['toward'] / v['moved'], 1) if v['moved'] else None, moved=v['moved']) for k, v in REV.items()}
+    os.makedirs(OUT, exist_ok=True)
+    out = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), last_outcome=last_out, live_days=sum(1 for r in rows if r['hi'] is not None), lock_ok=lock_ok, criteria_sha=csha[:16], ledger_n=len(ledger), ledger_start=START,
+               levels=LVN, boards=board_score, revisions=rev, shadow=shadow, aci=acs, aci_info=dict(data_end=aci.get('data_end'), gamma=aci.get('gamma'), built=aci.get('built')), verdict=V, fo=fo_score(K),
+               checks=checks[-60:], days=rows[-30:][::-1], history=st['history'][-30:], criteria={k: C[k] for k in ('challenger', 'stabilizer', 'promotion', 'aci', 'grade') if k in C},
+               note='확정 예측 = 판이 정해진 시각에 처음 낸 값(장부에 얼려 두고 다시 고치지 않음). 점수 = 대표 5칸(0.5·1·1.5·2·3%) 평균 Brier, 낮을수록 좋음. 완충 값·보정 범위는 그림자로 함께 채점한다.')
+    json.dump(out, open(os.path.join(OUT, 'daily.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    json.dump(dict(built=out['built'], lock_ok=lock_ok, boards={b: dict(prev=PREV[b], key=LAMKEY[b], lam=lam.get(LAMKEY[b]), status=(st['stabilizer'].get(LAMKEY[b]) or {}).get('status', 'none')) for b in PREV}),
+              open(os.path.join(OUT, 'active.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    json.dump(st, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    # 다른 웹판에 붙는 띠(docs/judge/embed.js)가 읽는 짧은 요약: 판마다 믿을 만한 정도와 완충 계수
+    AU = rd_json(os.path.join(OUT, 'audit.json'), {}) or {}; HOLD = '보류(2021-06~)'; brief = dict(built=out['built'], lock_ok=lock_ok, boards={}, aci=aci.get('boards'), aci_from=aci.get('data_end'))
+    for b in ORDER[:6]:
+        ab = AB.get(b, b); o = dict(label=LABEL[b], grade='관찰 등급' if b in ('b2010', 'b0810') else '검증된 판')
+        dr = (((AU.get('dir') or {}).get('by_board') or {}).get(ab) or {}).get(HOLD)
+        if dr: o.update(dir_acc=dr.get('acc'), dir_base=dr.get('acc_base'), dir_n=dr.get('n'), dir_ok=bool(dr.get('p') is not None and dr['p'] < 0.05 and (dr.get('skill') or 0) > 0))
+        if b in PREV:
+            key = LAMKEY[b]; o.update(prev_key=PREV[b], prev=LABEL[PREV[b]], lam=lam.get(key), status=(st['stabilizer'].get(key) or {}).get('status', 'none'))
+            bs = ((stab.get('detail') or {}).get(key) or {}).get('by_side') or {}; o['lam_hat'] = [bs[sd]['lam'] for sd in ('up', 'dn') if sd in bs and bs[sd].get('lam') is not None]   # 맞은 몫(고가·저가)
+            for sd in ('up', 'dn'):
+                sg_ = (((AU.get('ladder') or {}).get(sd) or {}).get('stage') or {}).get(key) or {}; x = sg_.get(HOLD) or next(iter(sg_.values()), None)
+                if x: o['vs_prev_' + sd] = dict(imp=x.get('imp'), p=x.get('p'), n=x.get('n'))
+        brief['boards'][b] = o
+    json.dump(brief, open(os.path.join(OUT, 'brief.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    ap = os.path.join(ROOT, 'alerts', 'judge.txt')
+    if alerts:
+        os.makedirs(os.path.dirname(ap), exist_ok=True); open(ap, 'w', encoding='utf-8').write('\n=====\n'.join(a[:190] for a in alerts) + '\n'); print('알림', alerts, flush=True)
+    print('매일 채점 저장 · 실시간 기록', out['live_days'], '일 · 점검', len(checks), '건 · 완충 상태', {k: v['status'] for k, v in shadow.items()}, flush=True)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,441 @@
+# -*- coding: utf-8 -*-
+# 예측 검증단 — 과거 재채점(2026-12-03 사용자 요청 "예측을 검증·평가·수정·업그레이드할 에이전트").
+#   장중 도달 확률의 판(16:20·20:10·06:50·08:10·08:50·09:10·장중)을 '그 시점까지의 자료'로만 다시 만들어 판과 판 사이를 견준다.
+#   ① 단계별 실력: 뒤 판이 앞 판보다 얼마나 나은가(같은 날·같은 칸)
+#   ② 수정 폭: 완충 계수 λ(앞 판에서 뒤 판 쪽으로 얼마만큼 옮기는 것이 가장 좋은가), 움직임 대 불확실성 감소
+#   ③ 범위·큰 변동 확률: 80% 범위 적중·폭·구간 점수, 맞춤표, 순위 가름(AUC), 범위 자동 보정(ACI)
+#   ④ 방향(종가): 시점별로 낼 수 있는 방향 확률의 실력
+#   ⑤ 도전자: 새 변수(06시 뒤 나스닥선물·한국 장중 미국선물)와 범위 모형(최근 1·5일 폭)을 지금 꼴과 같은 날·같은 칸에서 견줌
+# 계산은 GitHub Actions(judge 워크플로)에서만 돈다. 키·로그인·한국투자 호출 없음 — 저장소에 이미 있는 자료만 읽는다.
+#   python judge/audit.py --deriv _deriv/deriv/data --bars _bars/bars --us _deriv/deriv/us/data/us_fut_hourly.csv.gz
+import argparse, hashlib, json, os, sys
+import numpy as np, pandas as pd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from reach.model import load, Dist, feats, hits, clim, SCORE_LV, ZQ, SEED
+
+OUT = os.path.join(ROOT, 'docs', 'judge', 'data')
+REP = [1.0, 2.0, 3.0]
+RJ = [int(np.argmin(np.abs(SCORE_LV - v))) for v in REP]
+BOARD = {'eve': '16:20판', 'b2010': '20:10판', 'pre': '06:50판', 'b0810': '08:10판', 'fo': '08:50판', 'post': '09:10판', 'b1000': '10:00판', 'b1300': '13:00판', 'b1450': '14:50판'}
+
+
+def rn(v, n=3):
+    try:
+        v = float(v)
+    except Exception:
+        return None
+    return round(v, n) if np.isfinite(v) else None
+
+
+def crit():
+    p = os.path.join(ROOT, 'judge', 'criteria.json'); raw = open(p, 'rb').read()
+    return json.loads(raw.decode('utf-8')), hashlib.sha256(raw).hexdigest()
+
+
+# ------------------------------------------------------------------ 통계 도구
+def bidx(k, B=1000, L=20, seed=SEED):
+    """블록 부트스트랩 표본의 행 번호(B × k). 연속 L일을 묶어 뽑는다(날짜끼리 닮은 것을 살림)"""
+    rng = np.random.default_rng(seed); L = max(1, min(L, k)); nb = int(np.ceil(k / L))
+    st = rng.integers(0, k, (B, nb)); return (st[:, :, None] + np.arange(L)[None, None, :]).reshape(B, -1)[:, :k] % k
+
+
+def hitsn(y, side, lv=SCORE_LV):
+    H = hits(np.nan_to_num(np.asarray(y, float)), side, lv); H[np.isnan(np.asarray(y, float))] = np.nan; return H
+
+
+def brier(P, H):
+    return ((P - H) ** 2).mean(1)
+
+
+def stage(Bn, Bp, m, L=20):
+    """뒤 판(Bn)이 앞 판(Bp)보다 얼마나 나은가: 개선 %(양수 = 뒤 판이 나음), p = 낫지 않을 확률(블록 부트스트랩)"""
+    mm = m & ~np.isnan(Bn) & ~np.isnan(Bp); k = int(mm.sum())
+    if k < 40: return None
+    d = Bn[mm] - Bp[mm]; base = float(Bp[mm].mean()); ix = bidx(k, L=L); r = d[ix].mean(1) / base
+    return dict(n=k, prev=rn(base, 5), new=rn(Bn[mm].mean(), 5), imp=rn(-d.mean() / base * 100, 1), p=rn(np.mean(r >= 0), 3),
+                ci90=[rn(-np.percentile(r, 95) * 100, 1), rn(-np.percentile(r, 5) * 100, 1)])
+
+
+def lam_fit(Pp, Pn, H, m, L=20):
+    """완충 계수 λ: 완충 값 = 앞 판 + λ × (뒤 판 − 앞 판) 의 점수가 가장 좋은 λ. λ<1 이면 뒤 판이 지나치게 움직인 것, 1 이면 알맞음"""
+    mm = m & ~np.isnan(Pp[:, 0]) & ~np.isnan(Pn[:, 0]) & ~np.isnan(H[:, 0]); k = int(mm.sum())
+    if k < 40: return None
+    d = Pn[mm] - Pp[mm]; e = H[mm] - Pp[mm]; num = (d * e).sum(1); den = (d * d).sum(1); ix = bidx(k, L=L)
+    bs = num[ix].sum(1) / np.maximum(den[ix].sum(1), 1e-12); lam = float(num.sum() / max(den.sum(), 1e-12))
+    return dict(n=k, lam=rn(lam), se=rn(bs.std()), ci90=[rn(np.percentile(bs, 5)), rn(np.percentile(bs, 95))],
+                move=rn(100 * np.sqrt(den.mean() / Pp.shape[1]), 2))          # move = 칸마다 평균 수정 폭(%p, 제곱평균제곱근)
+
+
+def lam_walk(Pp, Pn, H, min_days=120):
+    """그날 전까지 끝난 날로만 λ 를 정해(전진) 완충 값을 만든다. λ 는 0~1 로 자른다(줄이기만, 부풀리지 않음)"""
+    n = len(Pp); ok = ~np.isnan(Pp[:, 0]) & ~np.isnan(Pn[:, 0]) & ~np.isnan(H[:, 0]); d = Pn - Pp; e = H - Pp
+    num = np.where(ok, np.nan_to_num(d * e).sum(1), 0.0); den = np.where(ok, np.nan_to_num(d * d).sum(1), 0.0)
+    cn, cd, cc = np.cumsum(num), np.cumsum(den), np.cumsum(ok); lam = np.full(n, np.nan)
+    for i in range(1, n):                                      # i 행의 결과는 다음 거래일 마감 뒤에 알 수 있다 → i-1 행까지만
+        if cc[i - 1] >= min_days and cd[i - 1] > 0: lam[i] = min(1.0, max(0.0, cn[i - 1] / cd[i - 1]))
+    return Pp + lam[:, None] * d, lam
+
+
+def movement(seq, h, m, L=20):
+    """판 순서대로의 확률(seq)과 결과(h=0/1). 합리적으로 고쳤다면 기대 움직임(변화 제곱의 합) = 기대 불확실성 감소(p(1−p) 의 줄어든 양).
+    비율 > 1 = 필요 이상으로 움직임. all = 결과 확정까지, boards = 판과 판 사이만"""
+    A = np.column_stack(list(seq) + [h]); mm = m & ~np.isnan(A).any(1); k = int(mm.sum())
+    if k < 40: return None
+    A = A[mm]; u = A * (1 - A); M = (np.diff(A, axis=1) ** 2).sum(1); R = u[:, 0]
+    Mb = (np.diff(A[:, :-1], axis=1) ** 2).sum(1); Rb = u[:, 0] - u[:, -2]; ix = bidx(k, L=L)
+    def rat(x, y_):
+        b = x[ix].sum(1) / np.where(np.abs(y_[ix].sum(1)) < 1e-12, np.nan, y_[ix].sum(1))
+        return dict(ratio=rn(x.sum() / y_.sum()) if abs(y_.sum()) > 1e-12 else None, ci90=[rn(np.nanpercentile(b, 5)), rn(np.nanpercentile(b, 95))], move=rn(x.mean(), 5), reduce=rn(y_.mean(), 5))
+    return dict(n=k, all=rat(M, R), boards=rat(Mb, Rb), freq=rn(100 * A[:, -1].mean(), 1))
+
+
+def auc(p, h):
+    h = np.asarray(h) > 0.5; n1 = int(h.sum()); n0 = int((~h).sum())
+    if n1 < 8 or n0 < 8: return None
+    r = pd.Series(p).rank().to_numpy(); return rn((r[h].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
+
+
+def band(Q, y, m, a=0.2):
+    """80% 범위(10~90%): 적중률, 폭, 구간 점수(폭 + 벗어난 만큼의 벌점 — 낮을수록 좋음, 좁으면서 맞아야 함), 중간값 오차"""
+    mm = m & ~np.isnan(Q[:, 0]) & ~np.isnan(y); k = int(mm.sum())
+    if k < 40: return None
+    lo, md, hi = Q[mm].T; yy = y[mm]; w = hi - lo
+    isc = w + (2 / a) * np.maximum(lo - yy, 0) + (2 / a) * np.maximum(yy - hi, 0)
+    return dict(n=k, cover=rn(100 * np.mean((yy >= lo) & (yy <= hi)), 1), below=rn(100 * np.mean(yy < lo), 1), above=rn(100 * np.mean(yy > hi), 1),
+                width=rn(w.mean(), 2), iscore=rn(isc.mean(), 3), mae50=rn(np.abs(yy - md).mean(), 2))
+
+
+def reli(p, h, m):
+    mm = m & ~np.isnan(p) & ~np.isnan(h); k = int(mm.sum())
+    if k < 60: return None
+    p, h = p[mm], h[mm]; rows = []
+    for a, b in ((0, .1), (.1, .2), (.2, .35), (.35, .5), (.5, .65), (.65, .8), (.8, 1.01)):
+        q = (p >= a) & (p < b)
+        if q.sum() >= 15: rows.append([int(q.sum()), rn(100 * p[q].mean(), 1), rn(100 * h[q].mean(), 1)])
+    f = float(h.mean())
+    return dict(n=k, freq=rn(100 * f, 1), brier=rn(np.mean((p - h) ** 2), 4), brier_base=rn(f * (1 - f), 4), auc=auc(p, h), bins=rows)
+
+
+def segs(idx):
+    idx = np.asarray(idx); n = len(idx)
+    return {'검증(2016-01~2021-06)': (idx >= '2016-01-01') & (idx < '2021-06-24'), '보류(2021-06~)': idx >= '2021-06-24',
+            '선물 08:45 개장 뒤(2023-07~)': idx >= '2023-07-31', '2026': idx >= '2026-01-01', '최근 250일': np.arange(n) >= n - 251}
+
+
+# ------------------------------------------------------------------ 판 다시 만들기(전진)
+def walk_full(D, ycol, side, mu, sc, inst='S', start=750, step=21, lv=SCORE_LV):
+    """걷기 전진: i 행(대상 = 다음 거래일)의 값은 i 행 앞까지의 날로만 맞춘 모형으로. 반환: 사다리 확률, 10·50·90% 값, 위치, 폭, 잔차 분포 번호"""
+    n = len(D); y = D[ycol].to_numpy(float); P = np.full((n, len(lv)), np.nan); Q = np.full((n, 3), np.nan)
+    LOC = np.full(n, np.nan); SC = np.full(n, np.nan); ZI = np.full(n, -1); Z = []
+    for i in range(start, n, step):
+        ok = ~np.isnan(y[:i])
+        if ok.sum() < 200: continue
+        m = Dist(mu, sc, inst).fit(D.iloc[:i][ok], y[:i][ok]); te = D.iloc[i:i + step]
+        P[i:i + step] = m.ladder(te, side, lv); loc, s = m.loc_scale(te); LOC[i:i + step] = loc; SC[i:i + step] = s
+        Q[i:i + step] = loc[:, None] + s[:, None] * np.interp([0.1, 0.5, 0.9], ZQ, m.z)[None, :]; ZI[i:i + step] = len(Z); Z.append(m.z)
+    return dict(P=P, Q=Q, loc=LOC, s=SC, zi=ZI, z=Z)
+
+
+def aci_run(W, y, m, target=0.2, gamma=0.02):
+    """범위 자동 보정(적응형 등각 추론): 어제 범위를 벗어났으면 다음 범위를 넓히고, 안에 있었으면 조금 좁힌다. a(t+1) = a(t) + γ(목표 − 벗어남)"""
+    n = len(y); a = target; lo = np.full(n, np.nan); hi = lo.copy()
+    for i in range(n):
+        if W['zi'][i] < 0 or np.isnan(W['loc'][i]): continue
+        z = W['z'][int(W['zi'][i])]; aa = min(0.98, max(0.01, a))
+        lo[i] = W['loc'][i] + W['s'][i] * np.interp(aa / 2, ZQ, z); hi[i] = W['loc'][i] + W['s'][i] * np.interp(1 - aa / 2, ZQ, z)
+        if not np.isnan(y[i]): a = a + gamma * (target - float(y[i] < lo[i] or y[i] > hi[i]))
+    Q = np.column_stack([lo, W['Q'][:, 1], hi]); out = band(Q, y, m) or {}
+    mm = m & ~np.isnan(lo) & ~np.isnan(y); c = ((y >= lo) & (y <= hi))[mm].astype(float); c0 = ((y >= W['Q'][:, 0]) & (y <= W['Q'][:, 2]))[mm].astype(float)
+    if len(c) >= 250:
+        roll = lambda x: pd.Series(x).rolling(250).mean().dropna()
+        out.update(worst250=rn(100 * roll(c).min(), 1), worst250_fixed=rn(100 * roll(c0).min(), 1), best250=rn(100 * roll(c).max(), 1), best250_fixed=rn(100 * roll(c0).max(), 1))
+    return out
+
+
+def aci_state(W, y, target=0.2, gamma=0.02):
+    """지금의 범위 보정 상태: 끝난 날을 모두 지난 뒤의 a 와, 고정 10~90% 범위의 아래·위 폭에 곱할 값(중간값 기준)"""
+    n = len(y); a = target; zl = None
+    for i in range(n):
+        if W['zi'][i] < 0 or np.isnan(W['loc'][i]): continue
+        z = W['z'][int(W['zi'][i])]; zl = z; aa = min(0.98, max(0.01, a))
+        if not np.isnan(y[i]):
+            lo = W['loc'][i] + W['s'][i] * np.interp(aa / 2, ZQ, z); hi = W['loc'][i] + W['s'][i] * np.interp(1 - aa / 2, ZQ, z)
+            a = a + gamma * (target - float(y[i] < lo or y[i] > hi))
+    if zl is None: return None
+    aa = min(0.98, max(0.01, a)); q = lambda u: float(np.interp(u, ZQ, zl)); d_lo = q(.5) - q(.1); d_hi = q(.9) - q(.5)
+    if d_lo <= 0 or d_hi <= 0: return None
+    return dict(alpha=rn(a, 4), k_lo=rn((q(.5) - q(aa / 2)) / d_lo, 4), k_hi=rn((q(1 - aa / 2) - q(.5)) / d_hi, 4))
+
+
+def us_feats(D, path):
+    """미국 지수선물 시간봉(야후, 약 17개월)에서 '06:00 뒤' 움직임. 행 i 의 값 = 다음 거래일 아침(06→08시, 06→09시), 그날 한국 장중(09→16시)"""
+    for c in ('nq_am', 'nq_am9', 'es_kr'): D[c] = np.nan
+    if not os.path.exists(path): return None, '미국 선물 시간봉 파일 없음'
+    U = pd.read_csv(path); U['kst'] = pd.to_datetime(U['kst']); G = {}
+    for tk, g in U.groupby('ticker'):
+        g = g.sort_values('kst'); G[tk] = ((g['kst'] + pd.Timedelta(hours=1)).to_numpy('datetime64[ns]'), g['close'].to_numpy(float))
+    def at(tk, t):
+        end, c = G[tk]; t = np.asarray(t, dtype='datetime64[ns]'); v = np.full(len(t), np.nan); ok = ~np.isnat(t)
+        j = np.clip(np.searchsorted(end, t[ok], side='right') - 1, 0, len(end) - 1); gap = (t[ok] - end[j]) / np.timedelta64(1, 'm')
+        w = np.where(ok)[0]; g2 = (gap >= 0) & (gap <= 180); v[w[g2]] = c[j[g2]]; return v
+    day = pd.to_datetime(pd.Series(D.index)); nxt = day.shift(-1)
+    T = lambda s, h: (s + pd.Timedelta(hours=h)).to_numpy('datetime64[ns]')
+    if 'NQ=F' in G:
+        b = at('NQ=F', T(nxt, 6)); D['nq_am'] = 100 * (at('NQ=F', T(nxt, 8)) / b - 1); D['nq_am9'] = 100 * (at('NQ=F', T(nxt, 9)) / b - 1)
+    if 'ES=F' in G: D['es_kr'] = 100 * (at('ES=F', T(day, 16)) / at('ES=F', T(day, 9)) - 1)
+    for c in ('nq_am', 'nq_am9', 'es_kr'): D.loc[D[c].abs() > 8, c] = np.nan; D['abs_' + c] = D[c].abs()
+    return (G, at), None
+
+
+# ------------------------------------------------------------------ 새 판(1분봉 약 1년) — 같은 사다리로 다시 만들기
+def intra_boards(D, bars, deriv, us):
+    from reach.intra import table, specs, LS, rows_for, VARS
+    T, _ = table(bars, D, deriv); S = specs(); n = len(D); pos = {d: i for i, d in enumerate(D.index)}; out = {}; info = {}
+    try: use = {r['key']: r.get('use') for r in json.load(open(os.path.join(ROOT, 'docs', 'reach', 'data', 'eval_intra.json'), encoding='utf-8'))['results']}
+    except Exception: use = {}
+    if us:
+        G, at = us; day = pd.to_datetime(pd.Series(T.index)); tt = lambda h: (day + pd.Timedelta(hours=h)).to_numpy('datetime64[ns]')
+        if 'ES=F' in G:
+            b9 = at('ES=F', tt(9))
+            for hh, nm in ((10, '1000'), (13, '1300')): T[nm + '_es'] = 100 * (at('ES=F', tt(hh)) / b9 - 1)
+        if 'NQ=F' in G: T['nq_am'] = 100 * (at('NQ=F', tt(8)) / at('NQ=F', tt(6)) - 1); T['abs_nq_am'] = T['nq_am'].abs()
+    def wf(sp, mu, sc, fn, start=100, step=5):
+        df = rows_for(T, sp); y = df[sp['y']].to_numpy(float); k = len(df); P = np.full((k, len(SCORE_LV)), np.nan); Q = np.full((k, 3), np.nan)
+        for i in range(start, k, step):
+            m = LS(mu, sc).fit(df.iloc[:i], y[:i]); te = df.iloc[i:i + step]; P[i:i + step] = fn(m, te); Q[i:i + step] = np.column_stack([m.q(te, 0.1), m.q(te, 0.5), m.q(te, 0.9)])
+        return df, P, Q
+    def put(df, P, Q, shift):
+        PD_ = np.full((n, len(SCORE_LV)), np.nan); QD = np.full((n, 3), np.nan)
+        for k_, d in enumerate(df.index):
+            i = pos.get(d)
+            if i is None or i - shift < 0: continue
+            PD_[i - shift] = P[k_]; QD[i - shift] = Q[k_]
+        return PD_, QD
+    up = lambda m, te: m.sf(te, SCORE_LV); dn = lambda m, te: 1 - m.sf(te, -SCORE_LV)
+    for board, shift, pre_ in (('b0810', 1, '0810_'), ('b2010', 0, '2010_')):
+        for side, yk, fn in (('up', 'S_up', up), ('dn', 'S_dn', dn)):
+            key = pre_ + yk
+            if key not in S or S[key]['y'] not in T: continue
+            sp = S[key]; V = {**VARS, **sp.get('ovars', {})}; mu, sc = list(sp['mu']), list(sp['sc']); u_ = use.get(key)
+            if u_ and u_ in V: mu, sc = mu + V[u_][0], sc + V[u_][1]
+            df, P, Q = wf(sp, mu, sc, fn); out[(board, side)] = put(df, P, Q, shift); info[key] = dict(n=len(df), n_test=int((~np.isnan(P[:, 0])).sum()), use=u_, first=df.index[0] if len(df) else None)
+            if board == 'b0810' and 'nq_am' in T and T['nq_am'].notna().sum() > 150:      # 도전자: 06시 뒤 나스닥선물
+                df2, P2, Q2 = wf(dict(sp, need=sp.get('need', []) + ['nq_am']), mu + ['nq_am'], sc, fn); out[('b0810+nq', side)] = put(df2, P2, Q2, shift)
+                df3, P3, Q3 = wf(dict(sp, need=sp.get('need', []) + ['nq_am']), mu, sc, fn); out[('b0810@nq', side)] = put(df3, P3, Q3, shift)
+    for Tm in ('1000', '1300', '1450'):                                   # 장중 판: 남은 장 분포 → 하루 고가·저가 사다리(이미 닿은 칸은 100%)
+        Pk = f'{Tm}_S_'
+        if Pk + 'ru' not in S or Pk + 'ru' not in T: continue
+        for side, yk in (('up', 'ru'), ('dn', 'rd')):
+            sp = S[Pk + yk]
+            def fn(m, te, side=side, Pk=Pk):
+                rc = 1 + te[Pk + 'rc0'].to_numpy(float) / 100; L = SCORE_LV[None, :]
+                if side == 'up':
+                    seen = 100 * (rc * (1 + te[Pk + 'hi'].to_numpy(float) / 100) - 1); thr = 100 * ((1 + L / 100) / rc[:, None] - 1)
+                    return np.where(seen[:, None] >= L - 1e-9, 1.0, m.sf(te, thr))
+                seen = 100 * (rc * (1 + te[Pk + 'lo'].to_numpy(float) / 100) - 1); thr = 100 * ((1 - L / 100) / rc[:, None] - 1)
+                return np.where(seen[:, None] <= -L + 1e-9, 1.0, 1 - m.sf(te, thr))
+            sp2 = dict(sp, need=sp.get('need', []) + [Pk + 'rc0', Pk + 'hi', Pk + 'lo'])
+            df, P, Q = wf(sp2, sp['mu'], sp['sc'], fn); out[('b' + Tm, side)] = put(df, P, Q, 1)
+        ck = Pk + 'cl'                                                       # 도전자: 종가 방향에 한국 장중 미국선물(09시→그 시각)
+        if ck in S and ck in T and Tm + '_es' in T and T[Tm + '_es'].notna().sum() > 150:
+            sp = dict(S[ck], need=S[ck].get('need', []) + [Tm + '_es']); p0 = lambda m, te: m.sf(te, np.zeros((1, 1))) * np.ones((1, len(SCORE_LV)))
+            dfa, Pa, _ = wf(sp, sp['mu'], sp['sc'], p0); dfb, Pb, _ = wf(sp, sp['mu'] + [Tm + '_es'], sp['sc'], p0)
+            y = dfa[sp['y']].to_numpy(float); h = (y > 0).astype(float); ok = ~np.isnan(Pa[:, 0]); ba = (Pa[:, 0] - h) ** 2; bb = (Pb[:, 0] - h) ** 2
+            st = stage(bb, ba, ok, L=5)
+            info['chall_' + ck] = dict(st or {}, acc_base=rn(100 * np.mean((Pa[ok, 0] > .5) == (h[ok] > .5)), 1), acc_new=rn(100 * np.mean((Pb[ok, 0] > .5) == (h[ok] > .5)), 1), up=rn(100 * h[ok].mean(), 1))
+    return out, info, T
+
+
+# ------------------------------------------------------------------ 본 계산
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--deriv', default=os.path.join(ROOT, '_deriv', 'deriv', 'data')); ap.add_argument('--bars', default=os.path.join(ROOT, '_bars', 'bars'))
+    ap.add_argument('--us', default=os.path.join(ROOT, '_deriv', 'deriv', 'us', 'data', 'us_fut_hourly.csv.gz')); ap.add_argument('--out', default=OUT); ap.add_argument('--xc', default=os.environ.get('JUDGE_XC', '')); a = ap.parse_args()
+    C, csha = crit(); D = load(a.deriv).copy(); idx = D.index.to_numpy(); n = len(D); SG = segs(idx)
+    nx = D.shift(-1); D['S_cc'] = 100 * (nx['c'] / D['c'] - 1); D.loc[D['S_cc'].abs() > 25, 'S_cc'] = np.nan
+    D['park1'] = 100 * np.log(D['h'] / D['l']); D['park5'] = D['park1'].rolling(5).mean(); D['absown'] = D['own'].abs()
+    us, us_note = us_feats(D, a.us)
+    print('자료', idx[0], '~', idx[-1], n, '일 · 미국선물 아침 값 있는 날', int(D['nq_am'].notna().sum()), us_note or '', flush=True)
+    res = dict(meta=dict(built=pd.Timestamp.now(tz='Asia/Seoul').strftime('%Y-%m-%d %H:%M KST'), data=[str(idx[0]), str(idx[-1])], n=n, seed=SEED, criteria_sha=csha[:16],
+                         versions=f'pandas {pd.__version__} · numpy {np.__version__}', boards=BOARD,
+                         note='행 = 대상 거래일 하나. 모든 판은 그 판의 시각까지 알 수 있는 값으로만, 그날 앞까지의 날로만 맞춘 모형으로 다시 만든 값(전진). 점수 = 0.1~5% 50칸 평균 Brier(낮을수록 좋음).'),
+               ladder={}, band={}, reli={}, move={}, lam={}, stab={}, aci={}, dir={}, chall=[], intra={})
+    W = {}; H = {}; Y = {}; B = {}; XC = {}; XM = []                 # XC·XM = 다른 도구(arch)로 다시 재 볼 날짜별 점수
+    for side, yc in (('up', 'S_up_c'), ('dn', 'S_dn_c')):
+        Y[side] = D[yc].to_numpy(float); H[side] = hitsn(Y[side], side)
+        for t in ('eve', 'pre', 'fo', 'post'):
+            mu, sc = feats(t, 'S', False); W[(t, side)] = walk_full(D, yc, side, mu, sc); B[(t, side)] = brier(W[(t, side)]['P'], H[side])
+        Pc = clim(D, yc, side); B[('clim', side)] = brier(Pc, H[side]); W[('clim', side)] = dict(P=Pc)
+        print(yc, '다시 만들기 끝', flush=True)
+    # 새 판(08:10·20:10·장중)
+    IB, iinfo, TT = {}, {}, None
+    try:
+        IB, iinfo, TT = intra_boards(D, a.bars, a.deriv, us)
+        for (b, side), (P, Q) in IB.items(): W[(b, side)] = dict(P=P, Q=Q); B[(b, side)] = brier(P, H[side])
+        print('새 판 다시 만들기 끝', {k: v.get('n_test') for k, v in iinfo.items() if 'n_test' in v}, flush=True)
+    except Exception as e:
+        res['intra']['error'] = repr(e)[:300]; print('새 판 다시 만들기 실패:', repr(e)[:300], flush=True)
+    res['intra']['info'] = iinfo
+    NM = {'up': '고가(전날 종가 대비 +x% 이상)', 'dn': '저가(전날 종가 대비 −x% 이하)'}
+    bars_era = ~np.isnan(B.get(('b0810', 'up'), np.full(n, np.nan))); eve_era = ~np.isnan(B.get(('b2010', 'up'), np.full(n, np.nan)))
+    SG2 = dict(SG); SG2['1분봉 시기(08:10판 있는 날)'] = bars_era; SG2['20:10판 있는 날'] = eve_era
+    CH = [('eve', 'pre'), ('pre', 'fo'), ('fo', 'post'), ('pre', 'post'), ('eve', 'b2010'), ('b2010', 'pre'), ('pre', 'b0810'), ('b0810', 'fo')]
+    for side in ('up', 'dn'):
+        L1 = {}; ST = {}; LM = {}; SB = {}
+        for nm, m in SG2.items():
+            bl = {}
+            for t in ('eve', 'b2010', 'pre', 'b0810', 'fo', 'post', 'b1000', 'b1300', 'b1450'):
+                if (t, side) not in B: continue
+                x = stage(B[(t, side)], B[('clim', side)], m)
+                if x: bl[t] = dict(n=x['n'], brier=x['new'], vs_clim=x['imp'], p=x['p'])
+            if bl: L1[nm] = bl
+            for a_, b_ in CH:
+                if (a_, side) not in B or (b_, side) not in B: continue
+                key = f'{a_}>{b_}'; x = stage(B[(b_, side)], B[(a_, side)], m, L=20 if nm not in ('1분봉 시기(08:10판 있는 날)', '20:10판 있는 날') else 5)
+                if x: ST.setdefault(key, {})[nm] = x
+                lf = lam_fit(W[(a_, side)]['P'], W[(b_, side)]['P'], H[side], m, L=20 if nm not in ('1분봉 시기(08:10판 있는 날)', '20:10판 있는 날') else 5)
+                if lf: LM.setdefault(key, {})[nm] = lf
+        for a_, b_ in CH:                                              # 전진 완충: 그날 전까지의 λ 로 만든 값이 뒤 판 그대로보다 나은가
+            if (a_, side) not in B or (b_, side) not in B: continue
+            short = a_ in ('b2010', 'b0810') or b_ in ('b2010', 'b0810')
+            S_, lam = lam_walk(W[(a_, side)]['P'], W[(b_, side)]['P'], H[side], min_days=40 if short else 250); Bs = brier(S_, H[side]); key = f'{a_}>{b_}'
+            XC[f'stab|{key}|{side}'] = Bs
+            for nm, m in SG2.items():
+                x = stage(Bs, B[(b_, side)], m, L=5 if short else 20)
+                if x: SB.setdefault(key, {})[nm] = dict(x, lam_last=rn(lam[~np.isnan(lam)][-1]) if (~np.isnan(lam)).any() else None)
+        res['ladder'][side] = dict(name=NM[side], by_seg=L1, stage=ST); res['lam'][side] = LM; res['stab'][side] = SB
+        # 범위(10~90%)·맞춤표
+        bd = {}; rl = {}
+        for t in ('eve', 'b2010', 'pre', 'b0810', 'fo', 'post'):
+            if (t, side) not in W or 'Q' not in W[(t, side)]: continue
+            Q = W[(t, side)]['Q'] if side == 'up' else W[(t, side)]['Q']; y = Y[side]; bd[t] = {}
+            for nm, m in SG2.items():
+                x = band(Q, y, m)
+                if x: bd[t][nm] = x
+            hold = SG['보류(2021-06~)'] & ~np.isnan(D['rv20'].to_numpy(float)) & ~np.isnan(Q[:, 0])
+            if hold.sum() > 300:
+                rv = D['rv20'].to_numpy(float); c1, c2 = np.quantile(rv[hold], [1 / 3, 2 / 3])
+                bd[t]['변동성 낮음·중간·높음(보류)'] = [band(Q, y, hold & (rv <= c1)), band(Q, y, hold & (rv > c1) & (rv <= c2)), band(Q, y, hold & (rv > c2))]
+            rl[t] = {str(lv): {nm: reli(W[(t, side)]['P'][:, j], H[side][:, j], SG2[nm]) for nm in ('보류(2021-06~)', '2026', '1분봉 시기(08:10판 있는 날)') if nm in SG2} for lv, j in zip(REP, RJ)}
+        res['band'][side] = bd; res['reli'][side] = rl
+        # 움직임 대 불확실성 감소
+        mv = {}
+        for lv, j in zip(REP, RJ):
+            col = lambda t: W[(t, side)]['P'][:, j]; h = H[side][:, j]; mv[str(lv)] = {}
+            for nm, chain in (('16:20→06:50→08:50→09:10', ['eve', 'pre', 'fo', 'post']), ('06:50→08:10→08:50→09:10', ['pre', 'b0810', 'fo', 'post']),
+                              ('09:10→10:00→13:00→14:50', ['post', 'b1000', 'b1300', 'b1450']), ('16:20→20:10→06:50', ['eve', 'b2010', 'pre'])):
+                if any((t, side) not in W for t in chain): continue
+                for sn in ('보류(2021-06~)', '선물 08:45 개장 뒤(2023-07~)', '1분봉 시기(08:10판 있는 날)'):
+                    x = movement([col(t) for t in chain], h, SG2[sn], L=20 if '1분봉' not in sn else 5)
+                    if x: mv[str(lv)].setdefault(nm, {})[sn] = x
+        res['move'][side] = mv
+        # 범위 자동 보정(ACI)
+        ac = {}
+        for t in ('eve', 'pre', 'post'):
+            ac[t] = {'고정(10~90%)': band(W[(t, side)]['Q'], Y[side], SG['보류(2021-06~)'])}
+            for g in C['aci']['gammas']: ac[t][f'자동 보정 γ={g}'] = aci_run(W[(t, side)], Y[side], SG['보류(2021-06~)'], target=0.2, gamma=g)
+        res['aci'][side] = ac
+        print(side, '채점 끝', flush=True)
+    # 방향(종가)과 큰 변동 확률: 시점별
+    yc = D['S_cc'].to_numpy(float); hu = np.where(np.isnan(yc), np.nan, (yc > 0).astype(float)); DR = {}; WD = {}
+    base_up = pd.Series(hu).shift(1).rolling(250, min_periods=120).mean().to_numpy()
+    for t in ('eve', 'pre', 'fo', 'post'):
+        mu, sc = feats(t, 'S', False); w = walk_full(D, 'S_cc', 'up', mu, sc, lv=np.array([0.0, 2.0, 3.0])); wd = walk_full(D, 'S_cc', 'dn', mu, sc, lv=np.array([2.0, 3.0])); WD[t] = (w, wd)
+        pu = w['P'][:, 0]; big2 = w['P'][:, 1] + wd['P'][:, 0]; big3 = w['P'][:, 2] + wd['P'][:, 1]; DR[t] = {}
+        for nm, m in SG.items():
+            mm = m & ~np.isnan(pu) & ~np.isnan(hu) & ~np.isnan(base_up)
+            if mm.sum() < 60: continue
+            st = stage((pu - hu) ** 2, (base_up - hu) ** 2, mm)
+            DR[t][nm] = dict(n=int(mm.sum()), up=rn(100 * hu[mm].mean(), 1), acc=rn(100 * np.mean((pu[mm] > .5) == (hu[mm] > .5)), 1), acc_base=rn(100 * max(hu[mm].mean(), 1 - hu[mm].mean()), 1),
+                             skill=st['imp'] if st else None, p=st['p'] if st else None, auc=auc(pu[mm], hu[mm]),
+                             big2=reli(big2, np.where(np.isnan(yc), np.nan, (np.abs(yc) >= 2).astype(float)), mm), big3=reli(big3, np.where(np.isnan(yc), np.nan, (np.abs(yc) >= 3).astype(float)), mm),
+                             band=band(w['Q'], yc, mm))
+    res['dir'] = dict(by_board=DR, note='종가(전날 종가 대비) 방향. skill = 지난 250일 상승 비율로 찍는 것보다 Brier 가 몇 % 낮은가. big2·big3 = 등락 폭이 2%·3% 이상일 확률의 맞춤표.')
+    # 도전자: 같은 날·같은 칸에서 지금 꼴과 견줌
+    def chall(name, t, yc_, side, add_mu, add_sc, sub=None, start=750, step=21, why=''):
+        X = D if sub is None else D[sub]; mu, sc = feats(t, 'S', False); y = X[yc_].to_numpy(float); ix_ = X.index.to_numpy(); sg = segs(ix_)
+        lv = SCORE_LV if yc_ != 'S_cc' else np.array([0.0]); Hh = hitsn(y, side, lv) if yc_ != 'S_cc' else np.where(np.isnan(y), np.nan, (y > 0).astype(float))[:, None]
+        w0 = walk_full(X, yc_, side, mu, sc, start=start, step=step, lv=lv); w1 = walk_full(X, yc_, side, mu + add_mu, sc + add_sc, start=start, step=step, lv=lv)
+        b0, b1 = brier(w0['P'], Hh), brier(w1['P'], Hh); o = dict(name=name, board=BOARD.get(t, t), target=yc_, why=why, segs={})
+        if sub is not None: sg = {'특징 있는 구간 전체': np.ones(len(X), bool)}
+        for nm, m in sg.items():
+            x = stage(b1, b0, m, L=20 if sub is None else 5)
+            if x: o['segs'][nm] = dict(x, band_base=band(w0['Q'], y, m), band_new=band(w1['Q'], y, m))
+        v, h_ = o['segs'].get('검증(2016-01~2021-06)'), o['segs'].get('보류(2021-06~)'); cc = C['challenger']
+        if sub is None: o['verdict'] = '통과' if (v and h_ and v['imp'] >= cc['min_imp'] and h_['imp'] >= cc['min_imp'] and h_['p'] < cc['p']) else '통과 못 함'
+        else:
+            s_ = o['segs'].get('특징 있는 구간 전체')
+            o['verdict'] = ('관찰 · 유망' if (s_ and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']) else '관찰 · 뚜렷하지 않음') if s_ else '자료 부족'
+        j = len(XM); XM.append(dict(i=j, name=name, board=o['board'], target=yc_, full=sub is None, verdict=o['verdict'])); XC[f'ch|{j}|ix'] = ix_.astype(str); XC[f'ch|{j}|b0'] = b0; XC[f'ch|{j}|b1'] = b1
+        res['chall'].append(o); print('도전자', name, o['board'], yc_, o['verdict'], {k: (v_['imp'], v_['p']) for k, v_ in o['segs'].items()}, flush=True)
+    for t in ('eve', 'pre', 'fo', 'post'):
+        for side, y_ in (('up', 'S_up_c'), ('dn', 'S_dn_c')):
+            chall('최근 1·5일 폭을 폭 계산에 추가', t, y_, side, [], ['park1', 'park5'], why='범위를 최근 변동에 더 빨리 맞추기')
+    has_nq = D['nq_am'].notna().to_numpy(); has_es = D['es_kr'].notna().to_numpy()
+    if has_nq.sum() > 250:
+        for t, col in (('fo', 'nq_am'), ('post', 'nq_am9')):
+            for side, y_ in (('up', 'S_up_c'), ('dn', 'S_dn_c')):
+                chall('06시 뒤 나스닥선물 움직임 추가', t, y_, side, [col], ['abs_' + col], sub=has_nq, start=150, step=5, why='야간선물 마감(06:00) 뒤의 미국 시간외 소식 반영')
+            chall('06시 뒤 나스닥선물 움직임 추가(종가 방향)', t, 'S_cc', 'up', [col], [], sub=has_nq, start=150, step=5, why='방향 예측 보강')
+    if has_es.sum() > 250:
+        for side, y_ in (('up', 'S_up_c'), ('dn', 'S_dn_c')):
+            chall('한국 장중(09~16시) 미국선물 움직임 추가', 'eve', y_, side, ['es_kr'], [], sub=has_es, start=150, step=5, why='전날 저녁 판에 방향 정보 넣기')
+        chall('한국 장중(09~16시) 미국선물 움직임 추가(종가 방향)', 'eve', 'S_cc', 'up', ['es_kr'], [], sub=has_es, start=150, step=5, why='전날 저녁 방향 예측 보강')
+    # 08:50판을 08:45 개장 뒤 자료로만 맞추면(지금은 2009년부터 전부)
+    try:
+        sub = idx >= '2023-07-31'; X = D[sub]
+        for side, y_ in (('up', 'S_up_c'), ('dn', 'S_dn_c')):
+            mu, sc = feats('fo', 'S', False); w1 = walk_full(X, y_, side, mu, sc, start=250, step=21); P1 = np.full((n, len(SCORE_LV)), np.nan); P1[sub] = w1['P']; b1 = brier(P1, H[side])
+            x = stage(b1, B[('fo', side)], np.ones(n, bool))
+            res['chall'].append(dict(name='08:50판을 선물 08:45 개장 뒤 자료로만 학습', board='08:50판', target=y_, why='2023-07 전에는 선물 시가가 09:00 값이라 성격이 다름',
+                                     segs={'08:45 개장 뒤 학습분이 있는 날': x} if x else {}, verdict=('관찰 · 유망' if (x and x['imp'] >= C['challenger']['min_imp'] and x['p'] < C['challenger']['p']) else '관찰 · 뚜렷하지 않음')))
+    except Exception as e: print('08:50판 학습 구간 시험 실패', repr(e)[:200], flush=True)
+    for k_ in list(iinfo):
+        if k_.startswith('chall_'):
+            v = iinfo[k_]; res['chall'].append(dict(name='한국 장중 미국선물(09시→그 시각) 추가(남은 장 방향)', board=BOARD.get('b' + k_[6:10], k_), target=k_[6:], why='장중 판에 방향 정보 넣기',
+                                                    segs={'1분봉 시기': v}, verdict='관찰 · 유망' if (v.get('imp') is not None and v['imp'] >= C['challenger']['min_imp'] and v.get('p', 1) < C['challenger']['p']) else '관찰 · 뚜렷하지 않음'))
+    for side in ('up', 'dn'):                                            # 08:10판 + 나스닥선물(같은 날끼리)
+        if ('b0810+nq', side) in B and ('b0810@nq', side) in B:
+            x = stage(B[('b0810+nq', side)], B[('b0810@nq', side)], np.ones(n, bool), L=5)
+            res['chall'].append(dict(name='06시 뒤 나스닥선물 움직임 추가', board='08:10판', target='S_up_c' if side == 'up' else 'S_dn_c', why='프리마켓 판에 미국 시간외 소식 반영', segs={'1분봉 시기': x} if x else {},
+                                     verdict='관찰 · 유망' if (x and x['imp'] >= C['challenger']['min_imp'] and x['p'] < C['challenger']['p']) else '관찰 · 뚜렷하지 않음'))
+    # 완충 계수 정하기(잠금 기준 judge/criteria.json 의 stabilizer)
+    sc_ = C['stabilizer']; use = {}
+    for key, seg_nm, grade in (('pre>b0810', '1분봉 시기(08:10판 있는 날)', 'obs'), ('eve>b2010', '20:10판 있는 날', 'obs'), ('pre>fo', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('fo>post', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('eve>pre', '보류(2021-06~)', 'ver')):
+        o = dict(seg=seg_nm, grade='관찰 등급' if grade == 'obs' else '검증된 판', by_side={}); ls = []
+        for side in ('up', 'dn'):
+            lf = (res['lam'][side].get(key) or {}).get(seg_nm); sb = (res['stab'][side].get(key) or {}).get(seg_nm)
+            if not lf: continue
+            if grade == 'obs': lu = min(1.0, max(0.0, lf['lam'] - sc_['obs_se_mult'] * lf['se']))
+            else: lu = min(1.0, max(0.0, lf['lam'])) if (lf['ci90'][1] < 1.0 and sb and sb['imp'] > 0 and sb['p'] < sc_['ver_p']) else 1.0
+            o['by_side'][side] = dict(lam=lf['lam'], se=lf['se'], ci90=lf['ci90'], n=lf['n'], move=lf['move'], walk_imp=sb['imp'] if sb else None, walk_p=sb['p'] if sb else None, use=rn(lu)); ls.append(lu)
+        if ls: o['use'] = rn(float(np.mean(ls))); use[key] = o
+    res['stab_use'] = use
+    os.makedirs(a.out, exist_ok=True)
+    json.dump(res, open(os.path.join(a.out, 'audit.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    json.dump(dict(built=res['meta']['built'], criteria_sha=csha[:16], rule=sc_, lam={k: v['use'] for k, v in use.items()}, detail=use,
+                   note='완충 값 = 앞 판 + λ × (뒤 판 − 앞 판). 관찰 등급 판은 λ 추정값에서 표준오차만큼 뺀 값(검증된 만큼만 반영), 검증된 판은 λ 가 1보다 뚜렷이 작고 전진 시험에서 나을 때만 줄인다.'),
+              open(os.path.join(a.out, 'stab.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    g_use = C['aci']['gammas'][len(C['aci']['gammas']) // 2]; AL = {}
+    for t in ('eve', 'pre', 'fo', 'post'):
+        AL[t] = {}
+        for side in ('up', 'dn'):
+            x = aci_state(W[(t, side)], Y[side], target=C['aci']['target'], gamma=g_use)
+            if x: AL[t][side] = x
+    json.dump(dict(built=res['meta']['built'], data_end=str(idx[-1]), gamma=g_use, target=C['aci']['target'], boards=AL,
+                   note='보정 범위 = 중간값 − k_lo × (중간값 − 10% 값) ~ 중간값 + k_hi × (90% 값 − 중간값). data_end 다음 거래일부터의 예측에만 쓴다(그날 결과를 미리 쓰지 않게).'),
+              open(os.path.join(a.out, 'aci.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    if a.xc:
+        try:
+            os.makedirs(a.xc, exist_ok=True); XC['idx'] = idx.astype(str)
+            for (t, side), v in B.items():
+                if isinstance(t, str): XC[f'board|{t}|{side}'] = v
+            np.savez_compressed(os.path.join(a.xc, 'xc.npz'), **XC); json.dump(XM, open(os.path.join(a.xc, 'xc_meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+            print('교차 검증용 자료 저장', len(XC), flush=True)
+        except Exception as e: print('교차 검증용 자료 저장 실패', repr(e)[:200], flush=True)
+    print('저장 완료 · 완충 계수', {k: v['use'] for k, v in use.items()}, '· 범위 보정', {t: {sd: v_['alpha'] for sd, v_ in x.items()} for t, x in AL.items()}, flush=True)
+
+
+if __name__ == '__main__':
+    main()

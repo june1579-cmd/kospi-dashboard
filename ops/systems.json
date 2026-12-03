@@ -136,6 +136,32 @@
    ]
   },
   {
+   "id": "judge",
+   "label": "예측 검증",
+   "workflows": [
+    "judge"
+   ],
+   "claude_tasks": [
+    "예측 검증"
+   ],
+   "fresh": [
+    {
+     "br": "main",
+     "path": "docs/judge/data/daily.json",
+     "label": "예측 검증 매일 채점",
+     "max_h": 40,
+     "trading_only": true
+    },
+    {
+     "br": "main",
+     "path": "docs/judge/data/audit.json",
+     "label": "예측 검증 과거 재채점",
+     "max_h": 100,
+     "trading_only": true
+    }
+   ]
+  },
+  {
    "id": "money",
    "label": "돈의 흐름",
    "workflows": [

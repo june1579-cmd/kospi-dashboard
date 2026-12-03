@@ -1,0 +1,108 @@
+# 예측 검증단(2026-12-03 사용자 요청) — 예측을 검증·평가·수정·업그레이드
+#   평일 17:51(장 마감 뒤, 지수 일별 고가·저가 16:35 수집 뒤) + 토 10:51(금요일분이 빠졌을 때의 예비)
+#   ① 얼리기: 그날 나온 판의 '처음 값'을 장부(judge/ledger.json)에 얼림 — 뒤에 다시 계산돼도 처음 값으로 채점
+#   ② 과거 재채점: 판과 판 사이 실력·수정 폭·범위·방향·도전자 시험, 완충 계수·범위 보정 값을 다시 정함(약 3분)
+#   ③ 매일 채점: 확정 예측을 채점하고 완충 값·보정 범위를 그림자로 함께 채점. 잠금 기준을 통과하면 자동 반영, 나빠지면 자동으로 되돌림
+#   ④ 다시 재 보기: 공개 라이브러리 arch 의 SPA·MCS 로 ②의 판정을 따로 확인(실패해도 나머지는 그대로)
+#   키·로그인·한국투자 호출 없음(저장소에 이미 있는 자료만 읽음). 자기 줄(judge)에서만 돈다 — 다른 수집·계산 작업을 기다리게 하지 않는다.
+#   채점 기준(judge/criteria.json)은 사용자만 바꾼다. 바꾸면 아래 CRITERIA_SHA 도 함께 바꿔야 자동 반영이 다시 켜진다.
+name: judge
+on:
+  schedule:
+    - cron: '51 8 * * 1-5'    # 17:51 KST 월~금
+    - cron: '51 1 * * 6'      # 토 10:51 KST — 예비
+  push:
+    branches: [main]
+    paths: ['alerts/judge.txt']   # 검증단(Claude 예약 작업)이 올린 알림 글 → 카카오톡만 보냄(계산은 하지 않음)
+  workflow_dispatch:
+    inputs:
+      what: {description: 'daily(얼리기+채점만) / both(과거 재채점까지)', default: 'both'}
+permissions:
+  contents: write
+concurrency:
+  group: judge-${{ github.ref_name }}
+  cancel-in-progress: false
+env:
+  CRITERIA_SHA: '8a2f35df655e6df449e074fda47c52274a58e73266062aa6dbefc61987bf107f'
+jobs:
+  run:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}     # 본 가지의 push = 검증단이 올린 알림 글 → 보내기만
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      alert: ${{ steps.save.outputs.alert }}
+    env:
+      TZ: Asia/Seoul
+      PYTHONHASHSEED: '0'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      GH_TOKEN: ${{ github.token }}       # 이 저장소의 커밋 이력 읽기(처음 값 찾기)에만 쓴다
+    steps:
+      - uses: actions/checkout@v4
+      - id: what
+        run: |
+          W="${{ github.event.inputs.what }}"; [ -z "$W" ] && W=both
+          echo "what=$W" >> "$GITHUB_OUTPUT"; echo "할 일: $W"
+      - uses: actions/checkout@v4
+        if: steps.what.outputs.what != 'daily'
+        with:
+          ref: deriv-research
+          path: _deriv
+          sparse-checkout: |
+            deriv/data
+            deriv/us/data
+      - uses: actions/checkout@v4
+        if: steps.what.outputs.what != 'daily'
+        with: {ref: reach-bars, path: _bars}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3
+      - name: 확정 예측 얼리기(처음 낸 값을 장부에)
+        run: python judge/daily.py --freeze
+      - name: 과거 재채점(판과 판 사이 실력·수정 폭·범위·방향·도전자)
+        if: steps.what.outputs.what != 'daily'
+        run: python judge/audit.py --deriv _deriv/deriv/data --bars _bars/bars --us _deriv/deriv/us/data/us_fut_hourly.csv.gz --xc "$RUNNER_TEMP/judge_xc"
+      - name: 매일 채점(확정 예측·완충 그림자·보정 범위·자동 반영 판정)
+        run: python judge/daily.py
+      - name: 다시 재 보기(arch 의 SPA·MCS — 실패해도 계속)
+        if: steps.what.outputs.what != 'daily'
+        continue-on-error: true
+        run: |
+          printf 'numpy==2.5.3\npandas==2.3.3\n' > "$RUNNER_TEMP/pins.txt"
+          pip install -q -c "$RUNNER_TEMP/pins.txt" arch
+          python judge/xcheck.py --xc "$RUNNER_TEMP/judge_xc"
+      - name: 저장
+        id: save
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A docs/judge/data judge/state.json judge/ledger.json 2>/dev/null || true
+          [ -f alerts/judge.txt ] && git add alerts/judge.txt || true
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git diff --cached --name-only | grep -q '^alerts/judge.txt$' && echo "alert=1" >> "$GITHUB_OUTPUT" || true
+          git commit -q -m "예측 검증 $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
+  notify:
+    needs: run
+    if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || needs.run.outputs.alert == '1') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: dashboard-update     # 카카오 토큰 연장이 다른 알림과 겹치지 않게 같은 줄에 선다
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests cryptography
+      - name: 카카오톡(자동 반영·되돌림, 검증단이 올린 글)
+        env:
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+          KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+        run: |
+          git pull -q --rebase || true
+          if [ -s alerts/judge.txt ]; then
+            python kakao_send.py --file alerts/judge.txt --link "https://june1579-cmd.github.io/kospi-dashboard/judge/" --button "예측 검증 열기" || echo "카카오톡 발송 실패(위 로그 참고)"
+            git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+            git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          fi
