@@ -1,0 +1,301 @@
+#!/usr/bin/env python3
+"""돈의 흐름 — 실시간 수집·중계(2026-12-03 사용자 요청 "돈의 흐름을 실시간으로 8시 장 마감까지 표시").
+
+평일 08:00 ~ 20:00(넥스트레이드 애프터마켓 마감) 동안 한국투자 조회(주문 없음, 실시간 연결 없이 조회만)로 받아 실시간 중계(rtrelay/, 채널 money)로 보낸다.
+  · 10초마다: 시장별 투자자매매동향(시세) 코스피·코스닥·코스피200 선물(FHPTJ04030000), 코스피·코스닥 지수 현재가
+  · 30초마다: 프로그램 매매 종합(시간) 코스피·코스닥 × KRX(J)·넥스트레이드(NX)
+  · 60초마다(프리마켓 08:00~09:00 · 15:30 이후): 넥스트레이드 대형주 30종목 묶음 등락(reach/basket.json — 지수 대용)
+  · 20:02 이후: 넥스트레이드가 공표하는 그날 투자자별(개인·기관·외국인 하루 합계)을 2분마다 확인해 나오면 바로 보냄
+
+보내는 글(채널 money, 종류별로 마지막 글을 중계가 기억한다)
+  tick   : 지금 값(값이 바뀌었거나 30초가 지났을 때)        series : 그날 1분 단위 누적(60초마다)        nxt : 넥스트레이드 투자자별 공표값(나왔을 때)
+단위: 순매수 금액은 억원(한국투자 원자료는 백만원), 선물은 계약 수와 억원. 받지 못한 값은 비워 둔다(추정으로 채우지 않음).
+
+과거와 견주기(관찰 등급)
+  · '하루 합계 기준 자리': 지금까지의 순매수(시가총액 대비)가 직전 750거래일의 하루 합계 가운데 몇 번째인지(money/data/inv_*.csv — 과거만 봄).
+    장중 값은 아직 하루가 끝나지 않은 값이라 하루 합계와 견주면 낮게 나오는 쪽으로 치우친다 — 그대로 밝힌다.
+  · '같은 시각 기준 자리': 이 수집기가 쌓는 분 기록(intraday-flow 가지 flow/YYYY-MM/날짜_money.csv)이 20일 넘게 쌓이면 같은 시각의 과거 값과 견준다. 그 전에는 쌓인 날 수만 적는다.
+
+  python money/rt.py --until 12:00 [--log _flow] [--out _rtout]      (--log 는 과거 분 기록을 읽는 곳, --out 은 오늘 기록을 쓰는 곳)
+  python money/rt.py --merge _rtout/날짜_money.csv _flow/flow/YYYY-MM/날짜_money.csv
+  python money/rt.py --once                한 번 조회해 값만 찍음(시험)
+키는 환경변수로만 읽고 찍지 않는다.
+"""
+import argparse, csv, glob, json, os, sys, time, urllib.request
+from datetime import datetime, timedelta, timezone
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
+Q = '/uapi/domestic-stock/v1/quotations/'
+MK = {'kospi': ('KSP', '0001', '0001', 'K'), 'kosdaq': ('KSQ', '1001', '1001', 'Q')}   # 투자자 시장·업종 코드, 지수 코드, 프로그램 시장 코드
+GROUPS = {'외국인': ['frgn'], '개인': ['prsn'], '기관 합계': ['orgn'], '금융투자': ['scrt'], '투신·사모': ['ivtr', 'pe_fund'], '연기금': ['fund'],
+          '보험·은행·기타금융': ['insu', 'bank', 'mrbn'], '기타법인': ['etc_orgt', 'etc_corp']}
+MAIN = ['외국인', '개인', '기관 합계']
+LOGCOLS = ['ts', 'kospi', 'kosdaq'] + [f'{m}_{g}' for m in MK for g in GROUPS] + ['fut_f_ct', 'fut_p_ct', 'fut_i_ct', 'fut_f_eok'] + \
+          [f'prog_{m}_{v}' for m in MK for v in ('krx', 'nxt')] + ['nx_basket']
+
+
+def num(v):
+    try: return float(str(v).replace(',', ''))
+    except Exception: return None
+
+
+def first(r):
+    o = r.get('output') or r.get('output1') or {}
+    return (o[0] if o else {}) if isinstance(o, list) else o
+
+
+def inv_now(k, a, b):
+    """시장별 투자자매매동향(시세) → {묶음: 순매수 억원}. 모든 칸이 0 이면(장 시작 전) None"""
+    o = first(k.get(Q + 'inquire-investor-time-by-market', 'FHPTJ04030000', {'FID_INPUT_ISCD': a, 'FID_INPUT_ISCD_2': b}, tries=2))
+    if not o: return None
+    out = {}
+    for g, keys in GROUPS.items():
+        vs = [num(o.get(f'{x}_ntby_tr_pbmn')) for x in keys]
+        if any(v is None for v in vs): return None
+        out[g] = round(sum(vs) / 100, 1)
+    gross = sum(abs(num(o.get(f'{x}_{s}_tr_pbmn')) or 0) for x in ('frgn', 'prsn', 'orgn') for s in ('seln', 'shnu'))
+    return out if gross > 0 else None
+
+
+def fut_inv(k):
+    o = first(k.get(Q + 'inquire-investor-time-by-market', 'FHPTJ04030000', {'FID_INPUT_ISCD': 'K2I', 'FID_INPUT_ISCD_2': 'F001'}, tries=2))
+    if not o: return None
+    ct = {'외국인': num(o.get('frgn_ntby_qty')), '개인': num(o.get('prsn_ntby_qty')), '기관 합계': num(o.get('orgn_ntby_qty'))}
+    ek = {'외국인': num(o.get('frgn_ntby_tr_pbmn')), '개인': num(o.get('prsn_ntby_tr_pbmn')), '기관 합계': num(o.get('orgn_ntby_tr_pbmn'))}
+    if any(v is None for v in ct.values()) or not sum(abs(num(o.get(f'{x}_{s}_vol')) or 0) for x in ('frgn', 'prsn', 'orgn') for s in ('seln', 'shnu')): return None
+    return {'ct': {g: int(v) for g, v in ct.items()}, 'eok': {g: (None if v is None else round(v / 100, 1)) for g, v in ek.items()}}
+
+
+def idx_now(k, code):
+    o = first(k.get(Q + 'inquire-index-price', 'FHPUP02100000', {'FID_COND_MRKT_DIV_CODE': 'U', 'FID_INPUT_ISCD': code}, tries=2))
+    p = num(o.get('bstp_nmix_prpr')); r = num(o.get('bstp_nmix_prdy_ctrt')); v = num(o.get('acml_tr_pbmn'))
+    if not p: return None
+    return {'p': p, 'r': r, 'val_jo': (None if v is None else round(v / 1e6, 2))}
+
+
+def prog_now(k, mk, div):
+    """프로그램 매매 종합(시간) 가장 최근 줄 → {시각, 차익·비차익·전체 순매수 억원}"""
+    o = first(k.get(Q + 'comp-program-trade-today', 'FHPPG04600101', {'FID_COND_MRKT_DIV_CODE': div, 'FID_MRKT_CLS_CODE': mk, 'FID_SCTN_CLS_CODE': '', 'FID_INPUT_ISCD': '',
+                                                                      'FID_COND_MRKT_DIV_CODE1': '', 'FID_INPUT_HOUR_1': ''}, tries=2))
+    a, n, w = num(o.get('arbt_smtn_ntby_tr_pbmn')), num(o.get('nabt_smtn_ntby_tr_pbmn')), num(o.get('whol_smtn_ntby_tr_pbmn'))
+    if w is None or not o.get('bsop_hour'): return None
+    gross = (num(o.get('nabt_smtn_seln_tr_pbmn')) or 0) + (num(o.get('nabt_smtn_shnu_tr_pbmn')) or 0) + (num(o.get('arbt_smtn_seln_tr_pbmn')) or 0) + (num(o.get('arbt_smtn_shnu_tr_pbmn')) or 0)
+    if not gross: return None
+    h = o['bsop_hour']
+    return {'at': f'{h[:2]}:{h[2:4]}', 'arb': round((a or 0) / 100, 1), 'non': round((n or 0) / 100, 1), 'all': round(w / 100, 1)}
+
+
+def basket_now(k, B):
+    """넥스트레이드 대형주 묶음 등락(%) = Σ 가중치 × (지금 값 ÷ 기준가 − 1). 가중치의 80% 넘게 받았을 때만"""
+    from reach.kis import stock_now
+    s = w = 0.0; n = 0
+    for b in B:
+        x = stock_now(k, b['code'], 'NX')
+        if x.get('ok') and x.get('base'): s += b['w'] * (x['cur'] / x['base'] - 1); w += b['w']; n += 1
+    return {'r': round(100 * s / w, 3), 'n': n} if w >= 0.8 else None
+
+
+def sess_of(n):
+    hm = n.hour * 60 + n.minute
+    if hm < 8 * 60: return 'wait'
+    if hm < 8 * 60 + 50: return 'pre'
+    if hm < 9 * 60: return 'open'
+    if hm < 15 * 60 + 30: return 'reg'
+    if hm < 15 * 60 + 40: return 'close'
+    if hm < 18 * 60: return 'after'       # KRX 시간외 + 넥스트레이드 애프터마켓
+    if hm < 20 * 60: return 'nxt'         # 넥스트레이드 애프터마켓만
+    return 'done'
+
+
+def read_csv(p):
+    try:
+        with open(p, encoding='utf-8-sig') as f: return list(csv.DictReader(f))
+    except Exception: return []
+
+
+class DayDist:
+    """직전 750거래일 하루 합계 순매수 ÷ 시가총액(%)의 분포 — 지금 값이 그 가운데 몇 번째인지(과거만 봄)"""
+    def __init__(self):
+        self.d = {}; self.cap = {}
+        mc = read_csv(os.path.join(ROOT, 'money', 'data', 'mcap.csv'))
+        raw = {'외국인': ['외국인', '기타외국인'], '개인': ['개인'], '기관 합계': ['금융투자', '보험', '투신', '사모', '은행', '기타금융', '연기금'], '금융투자': ['금융투자'], '투신·사모': ['투신', '사모'],
+               '연기금': ['연기금'], '보험·은행·기타금융': ['보험', '은행', '기타금융'], '기타법인': ['기타법인']}
+        for m in MK:
+            caps = {r['date']: num(r.get(f'{m}_mcap_jo')) for r in mc}
+            last = [c for _, c in sorted(caps.items()) if c]
+            self.cap[m] = last[-1] if last else None
+            rows = read_csv(os.path.join(ROOT, 'money', 'data', f'inv_{m}.csv'))[-750:]
+            for g, cols in raw.items():
+                xs = []
+                for r in rows:
+                    c = caps.get(r['date']); vs = [num(r.get(x)) for x in cols]
+                    if c and all(v is not None for v in vs): xs.append(sum(vs) / 1e4 / c * 100)
+                self.d[(m, g)] = sorted(xs)
+        self.asof = mc[-1]['date'] if mc else None
+
+    def rank(self, m, g, eok):
+        xs = self.d.get((m, g)) or []; c = self.cap.get(m)
+        if len(xs) < 250 or not c or eok is None: return None
+        x = eok / 1e4 / c * 100
+        import bisect
+        return round(100 * bisect.bisect_left(xs, x) / len(xs))
+
+
+class TimeHist:
+    """쌓인 분 기록으로 '같은 시각의 과거 값'과 견준다. 20일이 안 되면 날 수만 돌려준다(관찰 등급)"""
+    def __init__(self, logdir, today):
+        self.days = {}
+        if not logdir: return
+        for p in sorted(glob.glob(os.path.join(logdir, 'flow', '*', '*_money.csv'))):
+            d = os.path.basename(p)[:10]
+            if d >= today: continue
+            rows = read_csv(p)
+            if len(rows) > 200: self.days[d] = {r['ts'][:5]: r for r in rows}
+
+    def rank(self, hm, col, v):
+        xs = sorted(x for x in (num(d.get(hm, {}).get(col)) for d in self.days.values()) if x is not None)
+        if len(xs) < 20 or v is None: return None
+        import bisect
+        return round(100 * bisect.bisect_left(xs, v) / len(xs))
+
+
+def nxt_investor(day):
+    """넥스트레이드 공표 투자자별(그날 하루 합계, 개인·기관·외국인) — 그날 줄이 아직 없으면 None"""
+    import after_market as am
+    s = am.nxt_session(); d8 = day.replace('-', '')
+    js = am.nxt_post(s, '/itpc/itpcList.do', {'pageIndex': 1, 'pageUnit': 5, 'sortKey': 'AGG_DD', 'sortType': 'desc', 'scSecuGroup': 'STOCK', 'scBeginDe': d8, 'scEndDe': d8}, tries=1)
+    for r in (js or {}).get('investorInfoList') or []:
+        if str(r.get('trdDe', '')).replace('-', '') == d8:
+            f = lambda a, b: round((float(r[b]) - float(r[a])) / 1e8, 1)
+            return {'date': day, '개인': f('indValAsk', 'indValBid'), '기관 합계': f('instValAsk', 'instValBid'), '외국인': f('frgnValAsk', 'frgnValBid')}
+    return None
+
+
+def merge(src, dst):
+    """오늘 분 기록 src 를 dst(가지에 이미 있는 같은 날 파일)와 합친다 — 같은 시각은 src 값, 없는 시각은 dst 값을 남긴다"""
+    A = {r['ts']: r for r in read_csv(dst)}; A.update({r['ts']: r for r in read_csv(src)})
+    if not A: print('합칠 줄 없음'); return
+    os.makedirs(os.path.dirname(dst) or '.', exist_ok=True)
+    with open(dst, 'w', newline='', encoding='utf-8') as f:
+        w = csv.DictWriter(f, fieldnames=LOGCOLS, extrasaction='ignore'); w.writeheader()
+        for t in sorted(A): w.writerow(A[t])
+    print('분 기록', len(A), '줄 →', dst)
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--until', default='20:12'); ap.add_argument('--every', type=float, default=10.0)
+    ap.add_argument('--log', default=''); ap.add_argument('--out', default=''); ap.add_argument('--once', action='store_true')
+    ap.add_argument('--merge', nargs=2, metavar=('SRC', 'DST')); a = ap.parse_args()
+    if a.merge: return merge(*a.merge)
+    from reach.kis import KIS
+    n0 = now(); today = n0.strftime('%Y-%m-%d')
+    try: hol = set(json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays') or [])
+    except Exception: hol = set()
+    hol = {(h if isinstance(h, str) else h.get('date', '')) for h in hol}
+    if not a.once and (n0.weekday() >= 5 or today in hol): print('거래일이 아님 — 끝', today); return
+    k = KIS(gap=0.25)
+    if not k.ok(): print('한국투자 키 없음 — 끝'); return
+    B = json.load(open(os.path.join(ROOT, 'reach', 'basket.json'), encoding='utf-8'))['stocks']
+    dist = DayDist(); th = TimeHist(a.log, today)
+    end = n0.replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0, microsecond=0)
+    relay = os.environ.get('RT_RELAY_URL'); rkey = os.environ.get('RT_RELAY_KEY')
+
+    # 그날 1분 기록 — 앞 작업이 보낸 것을 중계에서 이어받는다(오전 → 오후 → 저녁 작업이 한 줄로 이어지게)
+    S = {'t': [], 'rows': []}
+    if relay:
+        try:
+            j = json.loads(urllib.request.urlopen(urllib.request.Request(relay + '/last?ch=money', headers={'User-Agent': 'money-rt'}), timeout=15).read().decode())
+            s0 = j.get('series') or {}
+            if s0.get('date') == today and s0.get('t') and s0.get('cols') == LOGCOLS[1:]:
+                S = {'t': list(s0['t']), 'rows': [list(r) for r in s0['rows']]}; print('앞 작업의 분 기록', len(S['t']), '줄 이어받음', flush=True)
+        except Exception as e: print('앞 기록 읽기 실패(새로 시작):', type(e).__name__, flush=True)
+    logf = None
+    if a.out:                                   # 오늘 분 기록 파일(이어받은 줄 포함) — 작업이 끝나면 워크플로가 intraday-flow 가지의 같은 날 파일과 합친다(--merge)
+        os.makedirs(a.out, exist_ok=True); logf = open(os.path.join(a.out, today + '_money.csv'), 'w', buffering=1, newline='', encoding='utf-8')
+        logf.write(','.join(LOGCOLS) + '\n')
+        for t, r in zip(S['t'], S['rows']): logf.write(','.join([t + ':00'] + ['' if v is None else str(v) for v in r]) + '\n')
+
+    ws = None; sent = 0
+    def send(m):
+        nonlocal ws, sent
+        if not (relay and rkey): return
+        try:
+            if ws is None:
+                from websockets.sync.client import connect
+                ws = connect(relay.replace('https://', 'wss://') + '/pub?ch=money', additional_headers={'Authorization': 'Bearer ' + rkey}, open_timeout=10, max_size=None)
+            ws.send(json.dumps(m, ensure_ascii=False, separators=(',', ':'))); sent += 1
+            if sent in (1, 20) or sent % 500 == 0: print('중계로 보냄', sent, '번째', now().strftime('%H:%M:%S'), m.get('type'), flush=True)
+        except Exception as e:
+            print('중계 전송 실패', type(e).__name__, str(e)[:80], flush=True)
+            try: ws and ws.close()
+            except Exception: pass
+            ws = None
+
+    inv = {m: None for m in MK}; inv_at = {m: None for m in MK}; idx = {m: None for m in MK}; fut = None
+    prog = {m: {'krx': None, 'nxt': None} for m in MK}; nx = None; nxt_pub = None
+    t_prog = t_nx = t_ser = t_tick = t_nxtpub = 0.0; last_sig = None; last_min = S['t'][-1] if S['t'] else None; fails = 0
+    print('돈의 흐름 실시간 시작', today, n0.strftime('%H:%M'), '→', end.strftime('%H:%M'), '· 하루 합계 분포 기준일', dist.asof, '· 쌓인 분 기록', len(th.days), '일', flush=True)
+    while True:
+        n = now(); t0 = time.time(); ss = sess_of(n)
+        if not a.once and n >= end: break
+        if ss == 'wait' and not a.once: time.sleep(min(20, max(1, (n.replace(hour=8, minute=0, second=0) - n).total_seconds()))); continue
+        try:
+            if ss in ('open', 'reg', 'close', 'after') or a.once:          # KRX 투자자별 — 09:00 ~ 18:00(시간외 단일가 종료)
+                for m, (c1, c2, _, _) in MK.items():
+                    v = inv_now(k, c1, c2)
+                    if v is not None:
+                        if v != inv[m]: inv_at[m] = n.strftime('%H:%M:%S')
+                        inv[m] = v
+                f = fut_inv(k)
+                if f is not None: fut = f
+            if ss != 'done' or a.once:
+                for m, (_, _, ic, _) in MK.items():
+                    v = idx_now(k, ic)
+                    if v is not None: idx[m] = v
+            if time.time() - t_prog >= 30 and (ss != 'done' or a.once):
+                t_prog = time.time()
+                for m, (_, _, _, pc) in MK.items():
+                    for nm, div in (('krx', 'J'), ('nxt', 'NX')):
+                        v = prog_now(k, pc, div)
+                        if v is not None: prog[m][nm] = v
+            if ss in ('pre', 'open', 'close', 'after', 'nxt') and time.time() - t_nx >= 60:
+                t_nx = time.time(); k.gap = 0.15
+                v = basket_now(k, B); k.gap = 0.25
+                if v is not None: nx = dict(v, at=now().strftime('%H:%M:%S'))
+            if ss == 'done' and nxt_pub is None and time.time() - t_nxtpub >= 120:
+                t_nxtpub = time.time()
+                try: nxt_pub = nxt_investor(today)
+                except Exception as e: print('넥스트레이드 공표 확인 실패', type(e).__name__, flush=True)
+                if nxt_pub: send({'type': 'nxt', 'v': 1, 'ts': int(time.time() * 1000), 'got': now().strftime('%H:%M:%S'), **nxt_pub}); print('넥스트레이드 투자자별 공표 확인', nxt_pub, flush=True)
+            fails = 0
+        except Exception as e:
+            fails += 1
+            if fails in (1, 10) or fails % 60 == 0: print('조회 실패', fails, '번', type(e).__name__, str(e)[:80], n.strftime('%H:%M:%S'), flush=True)
+            time.sleep(10); continue
+
+        hm = n.strftime('%H:%M')
+        row = [idx['kospi'] and idx['kospi']['p'], idx['kosdaq'] and idx['kosdaq']['p']] + [(inv[m] or {}).get(g) for m in MK for g in GROUPS] + \
+              [fut and fut['ct']['외국인'], fut and fut['ct']['개인'], fut and fut['ct']['기관 합계'], fut and fut['eok']['외국인']] + \
+              [(prog[m][v] or {}).get('all') for m in MK for v in ('krx', 'nxt')] + [nx and nx['r']]
+        rank_day = {m: {g: dist.rank(m, g, (inv[m] or {}).get(g)) for g in GROUPS} for m in MK if inv[m]}
+        rank_time = {m: {g: th.rank(hm, f'{m}_{g}', (inv[m] or {}).get(g)) for g in MAIN} for m in MK if inv[m]} if len(th.days) >= 20 else None
+        tick = {'type': 'tick', 'v': 1, 'ts': int(time.time() * 1000), 'date': today, 'asof': n.strftime('%H:%M:%S'), 'sess': ss, 'idx': idx, 'inv': inv, 'inv_at': inv_at, 'fut': fut, 'prog': prog, 'nx': nx,
+                'rank_day': rank_day, 'rank_day_asof': dist.asof, 'rank_time': rank_time, 'hist_days': len(th.days)}
+        if a.once: print(json.dumps(tick, ensure_ascii=False, indent=1)); print('조회', k.calls, '번 · 오류', k.errors); return
+        sig = json.dumps([idx, inv, fut, prog, nx], sort_keys=True)
+        if sig != last_sig or time.time() - t_tick >= 30: send(tick); last_sig = sig; t_tick = time.time()
+        if hm != last_min and any(v is not None for v in row):
+            last_min = hm; S['t'].append(hm); S['rows'].append(row)
+            if logf: logf.write(','.join([hm + ':00'] + ['' if v is None else str(v) for v in row]) + '\n')
+        if time.time() - t_ser >= 60 and S['t']:
+            t_ser = time.time(); send({'type': 'series', 'v': 1, 'ts': int(time.time() * 1000), 'date': today, 'cols': LOGCOLS[1:], 't': S['t'], 'rows': S['rows']})
+        if ss == 'done' and nxt_pub is not None: break
+        time.sleep(max(1.0, (a.every if ss != 'done' else 30) - (time.time() - t0)))
+    if S['t']: send({'type': 'series', 'v': 1, 'ts': int(time.time() * 1000), 'date': today, 'cols': LOGCOLS[1:], 't': S['t'], 'rows': S['rows']})
+    print('끝 — 보낸 수', sent, '· 조회', k.calls, '번 · 오류', k.errors, '· 분 기록', len(S['t']), '줄', flush=True)
+
+
+if __name__ == '__main__':
+    main()

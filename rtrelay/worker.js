@@ -3,6 +3,8 @@
 // · 누구나: 확률표만(px 를 떼고 보냄) — 공개 웹판이라 실시간 시세를 아무에게나 다시 내보내지 않는다.
 // · 등록된 기기: 시세(px)까지. 기기는 웹판이 만든 임의 값(d)으로 구분하고, 화면에 뜬 6자리 코드를 /approve(보내는 쪽 키 필요)로 승인한다.
 // 보내는 쪽 키(RT_KEY)는 Worker 비밀. 기기 값은 해시만 저장한다.
+// 2026-12-03 채널 추가: 주소에 ?ch=이름(예 money — 돈의 흐름 실시간)을 붙이면 채널마다 따로 된 방을 쓴다(기존 주소는 그대로 — 장중 도달 확률·통합 결론과 섞이지 않음).
+//   채널 방은 받은 글을 종류(type)별로 마지막 것을 하나씩 기억해 새로 붙은 화면에 모두 보내고(/last?ch= 은 {종류: 글} 묶음), 글 하나는 200KB 까지. 시세를 떼지 않고 그대로 돌려 준다(공개 통계라서).
 const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -11,15 +13,29 @@ const strip = (msg) => { try { const j = JSON.parse(msg); delete j.px; if (j.ref
 
 export class Hub {
   constructor(ctx, env) {
-    this.ctx = ctx; this.open = env.PX_OPEN === "1"; this.last = null; this.pub = null; this.saved = 0; this.ok = null; this.pend = {};
+    this.ctx = ctx; this.open = env.PX_OPEN === "1"; this.last = null; this.pub = null; this.saved = 0; this.ok = null; this.pend = {}; this.by = null; this.bySaved = {};
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
   async load() {
     if (this.ok === null) { this.ok = (await this.ctx.storage.get("ok")) || []; this.pend = (await this.ctx.storage.get("pend")) || {}; }
     if (this.last === null) { this.last = (await this.ctx.storage.get("last")) || ""; this.pub = this.last ? strip(this.last) : ""; }
   }
+  async loadBy() { if (this.by === null) this.by = (await this.ctx.storage.get("by")) || {}; }
+  async fetchCh(req, url) {                      // 채널 방(?ch=) — 종류별 마지막 글을 기억, 승인·기기 구분 없음
+    await this.loadBy();
+    if (url.pathname === "/last") return new Response("{" + Object.keys(this.by).map((k) => JSON.stringify(k) + ":" + this.by[k]).join(",") + "}", { headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
+    if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426, headers: CORS });
+    const pair = new WebSocketPair();
+    if (url.pathname === "/pub") { this.ctx.acceptWebSocket(pair[1], ["chpub"]); return new Response(null, { status: 101, webSocket: pair[0] }); }
+    if (this.ctx.getWebSockets().length >= 300) return new Response("busy", { status: 503 });
+    this.ctx.acceptWebSocket(pair[1], ["chsub"]);
+    for (const k of Object.keys(this.by)) { try { pair[1].send(this.by[k]); } catch {} }
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
   async fetch(req) {
-    const url = new URL(req.url); await this.load();
+    const url = new URL(req.url);
+    if (url.searchParams.get("ch")) return this.fetchCh(req, url);
+    await this.load();
     if (url.pathname === "/last") return new Response((this.open ? this.last : this.pub) || "null", { headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
     if (url.pathname === "/approve") {
       const code = String((await req.json().catch(() => ({}))).code || "").trim(); const p = this.pend[code];
@@ -49,6 +65,19 @@ export class Hub {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
   async webSocketMessage(ws, msg) {
+    const tags = this.ctx.getTags(ws);
+    if (tags.includes("chpub")) {
+      if (typeof msg !== "string" || msg.length > 200000) return;
+      let t = ""; try { t = String(JSON.parse(msg).type || ""); } catch { return; }
+      if (!/^[a-z0-9_]{1,16}$/.test(t)) return;
+      await this.loadBy();
+      if (!(t in this.by) && Object.keys(this.by).length >= 8) return;
+      this.by[t] = msg;
+      for (const s of this.ctx.getWebSockets("chsub")) { try { s.send(msg); } catch {} }
+      if (Date.now() - (this.bySaved[t] || 0) > 20000) { this.bySaved[t] = Date.now(); await this.ctx.storage.put("by", this.by); }
+      return;
+    }
+    if (tags.includes("chsub")) return;
     if (!this.ctx.getTags(ws).includes("pub") || typeof msg !== "string" || msg.length > 60000) return;
     const pub = strip(msg); if (!pub) return;
     this.last = msg; this.pub = pub;
@@ -71,6 +100,8 @@ export default {
     } else if (url.pathname !== "/sub" && url.pathname !== "/last") {
       return J({ what: "kospi reach realtime relay", paths: ["/sub (websocket)", "/last"] });
     }
-    return env.HUB.get(env.HUB.idFromName("hub")).fetch(req);
+    const ch = url.searchParams.get("ch");
+    if (ch !== null && !/^[a-z0-9-]{1,24}$/.test(ch)) return new Response("bad channel", { status: 400, headers: CORS });
+    return env.HUB.get(env.HUB.idFromName(ch ? "hub-" + ch : "hub")).fetch(req);
   },
 };

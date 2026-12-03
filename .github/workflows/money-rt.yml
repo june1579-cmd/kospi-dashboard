@@ -1,0 +1,63 @@
+# 돈의 흐름 실시간(2026-12-03 사용자 요청 "돈의 흐름을 실시간으로 8시 장 마감까지 표시").
+# 평일 08:00 ~ 20:00(넥스트레이드 애프터마켓 마감) 동안 투자자별 순매수(코스피·코스닥)·선물 투자자별·프로그램 매매(KRX·넥스트레이드)·지수를 10초마다 조회해
+# 실시간 중계(rtrelay/, 채널 money)로 보낸다 → 웹판 돈의 흐름 맨 위 '지금(실시간)'이 바로 다시 그린다. 수집·계산은 money/rt.py.
+#   · 작업 하나는 6시간까지라 셋으로 나눈다: 07:57 출발(12:00 까지) · 11:58 출발(16:00 까지) · 15:58 출발(20:12 까지 — 넥스트레이드 투자자별 공표 확인 포함).
+#     늦게 출발해도 남은 시간만 돈다. 앞 작업이 보낸 그날 분 기록은 중계에서 이어받는다.
+#   · 한국투자는 조회만 쓴다(실시간 연결 없음 — 낮의 지금판 연결과 겹치지 않음). 주문은 하지 않는다. KRX·금투협에 로그인하지 않는다.
+#   · 분 기록은 intraday-flow 가지 flow/YYYY-MM/날짜_money.csv ('같은 시각의 과거 값'과 견주는 자료 — 20일 쌓이면 화면에 자리 표시).
+# 손으로 돌리기: Actions → money-rt → Run workflow
+name: money-rt
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '57 22 * * 0-4'   # 07:57 KST 월~금
+    - cron: '58 2 * * 1-5'    # 11:58 KST 월~금
+    - cron: '58 6 * * 1-5'    # 15:58 KST 월~금
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: money-rt-${{ (contains(github.event.schedule || github.event.inputs.slot || '', '57 22') && 'am') || (contains(github.event.schedule || github.event.inputs.slot || '', '58 2 ') && 'pm') || (contains(github.event.schedule || github.event.inputs.slot || '', '58 6 ') && 'eve') || 'manual' }}
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 270
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/checkout@v4
+        with: {ref: intraday-flow, path: _flow}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2 websockets==15.0.1 pandas==2.3.3
+      - name: 조회 → 중계
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          HM=$(date +%H%M); U="${{ github.event.inputs.until }}"
+          if [ -z "$U" ]; then if [ "$HM" -lt 1158 ]; then U=12:00; elif [ "$HM" -lt 1558 ]; then U=16:00; else U=20:12; fi; fi
+          # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(intraday-flow·night-rt·rtrelay-deploy 와 같은 식) — 찍지 않는다
+          RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python money/rt.py --until "$U" --log _flow --out _rtout
+      - name: 분 기록 저장(intraday-flow 가지)
+        if: ${{ always() }}
+        run: |
+          D=$(date +%F); [ -f "_rtout/${D}_money.csv" ] || { echo "오늘 기록 없음"; exit 0; }
+          cd _flow; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch -q origin intraday-flow && git reset -q --hard origin/intraday-flow
+            python ../money/rt.py --merge "../_rtout/${D}_money.csv" "flow/$(date +%Y-%m)/${D}_money.csv"
+            git add -A flow; git commit -q -m "돈의 흐름 분 기록 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
+            git push -q origin HEAD:intraday-flow && break || sleep 10
+          done
