@@ -77,6 +77,19 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 .mf .rt .tiles{grid-template-columns:repeat(4,1fr)}
 @media (max-width:760px){.mf .rt .tiles{grid-template-columns:repeat(2,1fr)}}
 .mf .rt .tile{background:var(--bg)}
+.mf #rt-col td.l,.mf #rt-col th.l{min-width:0}
+.mf #rt-col td{white-space:normal}
+.mf #rt-col td.num{white-space:nowrap}
+@media (max-width:640px){
+.mf #rt-col,.mf #rt-col tbody,.mf #rt-col tr,.mf #rt-col td{display:block;width:auto}
+.mf #rt-col tr:first-child{display:none}
+.mf #rt-col tr{border-bottom:1px solid var(--line);padding:7px 0}
+.mf #rt-col td{border:0;padding:1px 0;text-align:left;position:static;background:none;white-space:normal}
+.mf #rt-col td:first-child{font-weight:600}
+.mf #rt-col td:nth-child(2)::before{content:"주기 ";color:var(--mut)}
+.mf #rt-col td:nth-child(3)::before{content:"마지막 수집 ";color:var(--mut)}
+.mf #rt-col td:nth-child(4)::before{content:"값이 바뀐 때 ";color:var(--mut)}
+}
 .mf .rt ul{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--mut)}.mf .rt li{margin:2px 0}
 </style>
 </head>
@@ -95,6 +108,8 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
   <div class="legend" id="rt-leg"></div>
   <div class="chart" id="rt-ch"></div>
   <div class="tw"><table id="rt-tbl"></table></div>
+  <h3>수집 현황 <span class="mut sm">— 갱신 주기와 마지막 수집 시각</span></h3>
+  <div class="tw"><table id="rt-col"></table></div>
   <ul id="rt-note"></ul>
 </section>
 
@@ -311,11 +326,11 @@ function rtDraw(){
   $('#rt-tabs').hidden=!T;
   if(!T)RT.ckey=null;
   if(!T){st.className='pill off';st.textContent=RT.dead?'실시간 연결 불가':'연결 중';as.textContent=RT.dead?'이 화면에서는 바깥 연결이 막혀 있습니다. 실시간 값은 웹판에서 보입니다.':'';
-    ['#rt-tiles','#rt-ct','#rt-leg','#rt-ch','#rt-tbl','#rt-note'].forEach(function(q){$(q).innerHTML=''});return}
+    ['#rt-tiles','#rt-ct','#rt-leg','#rt-ch','#rt-tbl','#rt-col','#rt-note'].forEach(function(q){$(q).innerHTML=''});return}
   var age=(Date.now()-T.ts)/1000,today=T.date===kstToday(),live=today&&age<90&&T.sess!=='done';
   st.className='pill '+(live?'live':'off');
   st.textContent=live?'실시간':(!today?'지난 거래일 값':(T.sess==='done'?'장 마감':'받는 값이 '+Math.round(age/60)+'분째 멈춤'));
-  as.textContent=T.date.slice(5).replace('-','/')+' '+T.asof+' · '+(SESS[T.sess]||T.sess);
+  as.textContent=T.date.slice(5).replace('-','/')+' '+T.asof+' 수신'+(today?' ('+agoText(age)+' 전)':'')+' · '+(SESS[T.sess]||T.sess);
   var I=(T.inv||{})[mk],X=(T.idx||{})[mk]||{},P=(T.prog||{})[mk]||{},F=T.fut,RD=(T.rank_day||{})[mk]||{},RTm=T.rank_time&&T.rank_time[mk];
   var tl=$('#rt-tiles');tl.innerHTML='';
   function tile(k,v,d,c){tl.appendChild(el('div','tile','<span class="k">'+k+'</span><b class="'+(c||'')+'">'+v+'</b><span class="d mut">'+(d||'')+'</span>'))}
@@ -340,6 +355,25 @@ function rtDraw(){
     var sub={'금융투자':1,'투신·사모':1,'연기금':1,'보험·은행·기타금융':1};
     D.groups.forEach(function(g){h+='<tr'+(sub[g]?' class="sub"':'')+'><td>'+g+'</td><td class="num '+cl(I[g])+'">'+eok(I[g])+'</td><td class="num">'+rkText(RD[g])+'</td>'+(RTm?'<td class="num">'+rkText(RTm[g])+'</td>':'')+'</tr>'})}
   $('#rt-tbl').innerHTML=h;
+  // 수집 현황 — 항목별 갱신 주기·마지막 수집 시각·값이 마지막으로 바뀐 때
+  var G=T.got||{},EV=T.every||{},IE=T.inv_every||{},srvNow=hmsSec(T.asof)+(today?(Date.now()-T.ts)/1000:0),on=live;
+  function late(t,cyc){if(!on||!t)return '';var a=srvNow-hmsSec(t);return a>Math.max(cyc*3,20)?' <span class="up">('+agoText(a)+' 전 — 지연)</span>':''}
+  function row(n,cyc,got,chg,lt){return '<tr><td>'+n+'</td><td class="l">'+cyc+'</td><td class="num">'+(got||'–')+(lt||'')+'</td><td class="l">'+(chg||'–')+'</td></tr>'}
+  var inS=function(a){return a.indexOf(T.sess)>=0},krxOn=inS(['open','reg','close','after']),nxOn=inS(['pre','open','close','after','nxt']);
+  var c='<tr><th>항목</th><th class="l">갱신 주기</th><th>마지막 수집</th><th class="l">값이 마지막으로 바뀐 때</th></tr>';
+  c+=row('지수(코스피·코스닥)',(EV.idx||1)+'초',G.idx,'받을 때마다',late(G.idx,EV.idx||1));
+  c+=row('선물 투자자별',(EV.fut||3)+'초'+(krxOn?'':' · 09:00~18:00'),G.fut,G.fut_chg,krxOn?late(G.fut,EV.fut||3):'');
+  ['kospi','kosdaq'].forEach(function(m){var ie=IE[m]||{};c+=row(MK[m]+' 투자자별',(EV.inv||5)+'초 조회 · 거래소가 내보내는 간격 '+(ie.sec?'약 '+f(ie.sec,0)+'초(오늘 '+ie.n+'번 잼)':'재는 중')+(krxOn?'':' · 09:00~18:00'),(G.inv||{})[m],(T.inv_at||{})[m],krxOn?late((G.inv||{})[m],EV.inv||5):'')});
+  var PK=(T.prog||{})[mk]||{};
+  c+=row('프로그램 매매(KRX·넥스트레이드)',(EV.prog||10)+'초 조회 · 원천은 1분 단위',G.prog,MK[mk]+' KRX '+((PK.krx||{}).at||'–')+' · 넥스트레이드 '+((PK.nxt||{}).at||'–')+' 줄',T.sess==='done'?'':late(G.prog,EV.prog||10));
+  c+=row('넥스트레이드 대형주 30 묶음',(EV.nx||60)+'초 · 08:00~09:00과 15:30~20:00에만',G.nx,(T.nx||{}).at,nxOn?late(G.nx,EV.nx||60):'');
+  var nxp=(RT.nxt&&RT.nxt.date===T.date)?RT.nxt:null;
+  c+=row('넥스트레이드 투자자별(공표값)','하루 1번 · 20시 뒤 2분마다 확인',nxp?nxp.got:(G.nxt_try?G.nxt_try+' 확인(아직 없음)':''),nxp?T.date.slice(5).replace('-','/')+' 하루 합계':(D.nxt_inv?md(D.nxt_inv.date)+' 하루 합계까지':''));
+  var kx=((D.status||{}).krx||{}).at;
+  c+=row('투자자별 확정치·시가총액(KRX)','하루 1번 · 저녁 확정 갱신 뒤',kx?kx.slice(5,16).replace('-','/').replace('T',' '):'',md(D.asof.flows)+' 기준');
+  c+=row('예탁금·신용융자·미수금(금투협)','하루 1번 공표 · PC가 30분마다 확인',D.kofia_got?D.kofia_got.slice(5).replace('-','/'):'',md(D.asof.kofia)+' 기준');
+  c+=row('코스피 외국인 보유 비중(KRX)','하루 1번 · 다음 날 오전 공표','코스피 대시보드 갱신 때',md(D.asof.foreign)+' 기준');
+  $('#rt-col').innerHTML=c;
   // 설명 줄
   var N=[];
   if(I)D.main.concat(['금융투자','연기금']).forEach(function(g){var rk=RD[g];if(rk==null||(rk<80&&rk>20))return;var side=rk>=80?'top':'bot';
@@ -351,17 +385,17 @@ function rtDraw(){
     if(nx)N.push('<span style="color:var(--fg)">넥스트레이드 투자자별(하루 합계 공표값'+(nx.got?', '+nx.got+' 확인':'')+'): 외국인 <span class="num '+cl(nx['외국인'])+'">'+eok(nx['외국인'])+'</span> · 개인 <span class="num '+cl(nx['개인'])+'">'+eok(nx['개인'])+'</span> · 기관 <span class="num '+cl(nx['기관 합계'])+'">'+eok(nx['기관 합계'])+'</span></span>');
     else N.push('넥스트레이드 애프터마켓(~20:00)의 투자자별 값은 실시간으로 공개되지 않습니다(확인 불가). 프로그램 매매와 대형주 묶음 등락으로 보고, 장이 끝난 뒤 넥스트레이드가 공표하는 대로 여기에 표시합니다.')}
   N.push('「하루 합계 기준 자리」는 지금까지의 순매수(시가총액 대비)를 직전 750거래일의 하루 합계와 견준 것입니다('+(T.rank_day_asof||'–')+'까지). 장중에는 하루가 덜 끝난 값이라 가운데 쪽으로 치우칩니다.'+(RTm?'':' 같은 시각끼리 견주는 자리는 분 기록이 20일 쌓이면 표시합니다(지금 '+(T.hist_days||0)+'일 — 관찰 등급).'));
-  var ev=T.every,ie=(T.inv_every||{})[mk];
-  if(ev)N.push('받는 간격: 지수 '+ev.idx+'초 · 선물 투자자별 '+ev.fut+'초 · 주식 투자자별 '+ev.inv+'초 · 프로그램 매매 '+ev.prog+'초 · 넥스트레이드 묶음 '+ev.nx+'초.'+(ie&&ie.sec?' 거래소가 주식 투자자별 값을 바꿔 내보낸 간격은 오늘 '+ie.n+'번 재어 가운데 값이 약 '+f(ie.sec,0)+'초였습니다(이보다 빨리 받아도 값은 같습니다).':' 거래소가 주식 투자자별 값을 내보내는 주기는 재는 중입니다.'));
   var t=function(k){return (D.tiles||[]).filter(function(x){return x.key===k})[0]||{}},dp=t('deposit'),cr=t('credit'),ms=t('misu'),fr=t('fore_ratio');
   N.push('하루 한 번 나오는 값: 고객예탁금 '+f(dp.value)+'조 · 신용융자 '+f(cr.value)+'조 · 미수금 '+f(ms.value,2)+'조('+md(dp.asof)+' 기준'+(D.kofia_got?', '+D.kofia_got.slice(5).replace('-','/')+' 수집':'')+') · 코스피 외국인 보유 비중 '+f(fr.value,2)+'%('+md(fr.asof)+' 기준). 금투협·거래소가 다음 영업일에 공표하며, 수집되는 대로 바뀝니다.');
   $('#rt-note').innerHTML='<li>'+N.join('</li><li>')+'</li>';
 }
+function hmsSec(t){if(!t)return 0;var p=String(t).split(':');return (+p[0])*3600+(+p[1])*60+(+(p[2]||0))}
+function agoText(a){a=Math.max(0,Math.round(a));return a<90?a+'초':(a<5400?Math.round(a/60)+'분':Math.round(a/3600)+'시간')}
 function rkText(r){if(r==null)return '–';return r>=50?'상위 '+Math.max(1,100-r)+'%':'하위 '+Math.max(1,r)+'%'}
 function rtInit(){
   var mks=[['kospi','코스피']];if(D.series.net.kosdaq)mks.push(['kosdaq','코스닥']);
   rtDraw();
-  tabs($('#rt-tabs'),mks,function(){return RT.mk},function(v){RT.mk=v;RT.ckey=null;rtDraw()});rtOpen();setInterval(function(){rtDraw();if(!RT.dead&&(!RT.ws||RT.ws.readyState>1))rtOpen()},20000);
+  tabs($('#rt-tabs'),mks,function(){return RT.mk},function(v){RT.mk=v;RT.ckey=null;rtDraw()});rtOpen();setInterval(function(){rtDraw();if(!RT.dead&&(!RT.ws||RT.ws.readyState>1))rtOpen()},5000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&!RT.dead&&(!RT.ws||RT.ws.readyState>1))rtOpen()});
   // 하루 한 번 나오는 값(예탁금·신용·확정 순매수)은 5분마다 자료 파일을 다시 읽어 바뀌었으면 화면에 넣는다
   setInterval(function(){if(document.hidden)return;fetch('data/money.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.ok&&j.built!==D.built){D=j;all();rtDraw()}}).catch(function(){})},300000);

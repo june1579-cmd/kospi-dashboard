@@ -118,6 +118,7 @@ def krx_part(now):
         status['krx']['mcap.csv'] = {'rows': len(new), 'first': new['date'].min(), 'last': new['date'].max(), 'error': err}
     else: status['krx']['mcap.csv'] = {'rows': len(old), 'last': old['date'].max() if len(old) else None, 'error': err or '받은 것 없음'}
     status['krx']['calls'] = calls['n']
+    status['krx']['at'] = dt.datetime.now(KST).isoformat(timespec='seconds')      # KRX 를 실제로 받은 시각(조회를 건너뛴 실행에서는 바뀌지 않는다 — 화면 '수집 현황')
 
 
 # ---------------------------------------------------------------- 네이버 증시자금동향(원천 금투협)
