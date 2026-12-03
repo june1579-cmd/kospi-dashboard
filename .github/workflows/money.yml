@@ -51,6 +51,11 @@ jobs:
           git clone -q --depth 1 -b krx-lock "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" "$RUNNER_TEMP/krxlock" || echo "KRX 줄: 받지 못함 — 줄 없이 진행"
           rc=0; if [ -f "$RUNNER_TEMP/krxlock/krx_lock.py" ]; then python3 "$RUNNER_TEMP/krxlock/krx_lock.py" acquire || rc=$?; fi
           if [ "$rc" = "3" ]; then echo "KRX 줄이 비지 않아 이번 실행은 로그인하지 않음"; echo "KRX_SKIP=1" >> "$GITHUB_ENV"; fi
+      - name: 줄을 기다린 사이 다른 실행이 이미 받았는지 다시 확인(같은 조회를 두 번 하지 않게)
+        if: steps.need.outputs.krx == 'true' && env.KRX_SKIP != '1'
+        run: |
+          git pull -q --rebase || true
+          if [ "$(python money/need.py)" = "krx=false" ]; then echo "KRX_SKIP=1" >> "$GITHUB_ENV"; fi
       - name: 수집
         run: |
           A="--no-naver"   # 네이버 증시자금동향은 화면이 스크립트로만 값을 내려 표를 못 읽는다(2026-12-03 확인) — 경로를 찾을 때까지 끔. 예탁금·신용은 금투협 파일(out/)을 쓴다
