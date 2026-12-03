@@ -66,6 +66,7 @@ jobs:
         if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' }}
         run: |
           python reach/intra.py --fit --bars _bars/bars --deriv _deriv/deriv/data
+          python reach/slim_params.py reach/out/intra_params.json || true   # 2026-12-03 업그레이드 요청 U-1203-1 ③: 유효숫자 10자리·빈칸 없이(확률 결과 그대로)
           git add -A reach/out docs/reach/data 2>/dev/null || true
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "장중 도달 확률 새 판 모형 $(date '+%Y-%m-%d %H:%M')"
