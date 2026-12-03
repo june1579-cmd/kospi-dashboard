@@ -457,14 +457,14 @@
    "system": "감시·수리·업그레이드",
    "kind": "개선",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "done",
    "title": "[구조] 저장소 하루 +37.6MB(671.5MB) — 웹판 저장소 권장 1GB 까지 약 9일",
    "evidence": "GitHub 저장소 크기(audit_7d.json repo_size_mb): 11/29 약 530MB(U-1129-7) → 12/01 568.7 → 12/02 633.9 → 12/03 07:18 671.5MB(하루 +37.6MB, 일회성 옮김 없는 날). 이 속도면 GitHub Pages 원본 저장소 권장 한도 1GB 에 약 9일(12/12 무렵) 뒤 닿음. 12/02 07:18 뒤 24시간 새 객체를 가지별로 받아 잼(저장소 밖 임시 폴더, git 만): deriv-research 28커밋 26.1MB · main 127커밋 10.7MB · short-history 1커밋 5.1MB(공매도 10년치 — 지금 2016-12-27 까지, 2~3일 뒤 끝) · intraday-flow 0.4 · validation 0.2 · reach-bars 0.1MB(받은 묶음 기준, 실제 GitHub 저장 크기와 다를 수 있음). 두 판을 한 묶음으로 git 압축해 본 결과: deriv/data/opt_chainx_daily.csv.gz 13.40+13.42MB → 13.45MB(새 판 약 0.05MB — 압축 잘 됨, 원인 아님) · deriv/us/data/us_ohlc.csv.gz 1.46+1.46MB → 2.91MB(압축 안 됨, usk 하루 3번 → 약 4.4MB/일) · data/통합_원자료.xlsx 1.52+1.53MB → 2.81MB(압축 안 됨, 대시보드 갱신마다 하루 9판 — 받은 묶음 기준 4.1MB/일) · reach/out/params.json·intra_params.json 판마다 약 1.2MB(하루 약 2.3MB) · deriv/us/out/features_*.csv.gz 약 1.1MB/일. 원인이 확인된 것은 합 약 17MB/일(공매도 포함), 나머지는 GitHub 쪽 묶음 정리 전 크기라 확인 불가.",
    "do": "사용자 결정(커밋 횟수·자료 꼴 변경, 장기안은 가지 옮기기·지우기가 들어감). 권장 순서 ① usk(deriv-research): us_ohlc.csv.gz·us_fut_hourly.csv.gz·features_*.csv.gz 를 내용이 바뀌었을 때만 다시 쓰고, 날짜 순으로 끝에 덧붙이는 꼴 + gzip 머리 시각 0(git 압축이 되게) 또는 압축 안 한 정렬 csv 로 — 열·값은 그대로. ② data/통합_원자료.xlsx: 갱신마다(하루 9번) 커밋 → 확정 칸(08:31·20:37 계열)만 커밋할지. 먼저 읽는 곳(run_pipeline.py·daily_update.py·health_check.py·signal_audit.py·nowcast/liq_features.py·research/reentry_wait/run.py·uni-lab·combine-study)이 같은 실행 안에서 만든 파일을 쓰는지, 저장소의 파일을 읽는지 확인. ③ reach/out/params.json·intra_params.json: 소수 자리를 줄이거나 값이 바뀔 때만 커밋. ④(장기, 따로 승인) 1GB 에 가까워지면 원자료 가지(short-history·intraday-data·reach-bars 등)를 다른 저장소나 Release 로 옮기기. 공통으로 하지 말 것: 커밋 역사 다시 쓰기(force push), 자료 값·수집 횟수·KRX 요청 바꾸기, 웹판·카톡 내용 바꾸기.",
    "check": "적용 뒤 3일 동안 audit_7d.json 의 repo_size_mb 하루 증가가 20MB 아래(공매도 10년치 끝난 뒤 기준). 고친 워크플로(usk·dashboard-update·reach 쪽)와 읽는 곳(uni-lab·health_check 등)이 성공하고, 웹판·카톡 내용이 그대로.",
    "effect": "①②③로 하루 약 9MB 덜 쌓이고, 공매도 10년치가 끝나면 5MB 더 줄어 하루 +37.6MB → 약 20MB 대. 1GB 도달을 약 9일 → 약 16일 넘게 늦춤(④를 하면 더).",
-   "result": "",
-   "updated": ""
+   "result": "사용자 승인(12/03) 뒤 Claude 대화에서 ①②③ 진행, ④는 따로 승인 필요라 안 함. ① deriv-research c53a3cf: us_ohlc·us_fut_hourly 종목 순 → 날짜(시각) 순, us_ohlc·us_fut_hourly·features_kr·features_pct 는 gzip 머리 시각 0 + 내용 같으면 안 씀(deriv/us/gzsave.py). 열·값·파일 이름 그대로 — 읽는 곳(us_features 피벗·us_dash 종목 거르기·features 읽기) 결과 같음 확인, 판마다 쌓임 us_ohlc 1.46MB → 약 0.001MB(시험 저장소 6판). ② main 7ddeecb: 권장안(확정 칸만 커밋) 대신 dashboard-update 저장 단계에서 data/통합_원자료.xlsx 를 압축 안 한 zip(ZIP_STORED·시각 고정)으로 다시 묶음(ops/xlsx_store.py) — 15:40 칸에서만 바뀌는 시트(신용공여잔고·ETF_투자자별)가 있어 커밋을 빼면 다음 칸으로 안 이어질 위험. 커밋 횟수·값 그대로(20시트 pandas·openpyxl 비교 같음), 작업 폴더 파일 1.5MB → 13.5MB, 실제 12/02~12/03 10판 시험에서 판마다 쌓임 최대 1.40MB → 0.002~0.004MB. ③ main bc33eb6: reach 저장·reach-bars 새 판 단계에서 params.json·intra_params.json 을 유효숫자 10자리·빈칸 없이(reach/slim_params.py, model.py·intra.py 는 그대로) — 1.34MB → 0.85MB(git 저장 몫 0.59 → 0.37MB), 모형 64개 가상 입력 비교에서 확률 최대 차이 3e-8·소수 넷째 자리 달라진 칸 0/5,120,000. 예상: ①②③ 하루 약 10.8MB → 약 1.5MB(받은 묶음 기준). 확인은 첫 실행(dashboard-update·usk·reach·reach-bars) 성공과 3일 repo_size_mb 증가로.",
+   "updated": "2026-12-03 09:32"
   },
   {
    "id": "U-1203-2",
