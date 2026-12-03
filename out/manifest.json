@@ -1,10 +1,10 @@
 {
- "run": "2026-12-03 22:25",
- "tag": "1840",
+ "run": "2026-12-04 08:24",
+ "tag": "0831",
  "kospi_last": "2026-12-03",
  "kofia_last": "2026-12-02",
  "vkospi_last": "2026-12-03",
- "night_last": "2026-12-03",
+ "night_last": "2026-12-04",
  "errors": [],
  "data_line": "주의 1건(환율)",
  "health": {
@@ -16,14 +16,14 @@
  },
  "files": {
   "ai_feed": {
-   "sha256": "0d2bf2a32b159eeb3815dda4bee47ba9da8960723c11637d1d97662581e9e2db",
-   "bytes": 2016,
+   "sha256": "d48722985bfee33fb78ea022c91615320928ed21b9b79d5eeb0bc415a52d2666",
+   "bytes": 2022,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "16426b4bc4c63e80e046d95fe504564967850d577279e97c25ff551a17c634b8",
-   "bytes": 3896,
-   "last_date": "2026-12-02"
+   "sha256": "149818351d5fbdecb2eedde1dea3887198d3434138849c93273bfd9997106841",
+   "bytes": 4267,
+   "last_date": "2026-12-03"
   },
   "alarms": {
    "sha256": "a5294e4155d23bce1e569bf80b23d861945a46837e39b553e3c07c8259427832",
@@ -36,17 +36,17 @@
    "last_date": "전체"
   },
   "am_daily": {
-   "sha256": "3e6eb565c0a49ab0cca75bab60dd665ab6f96240f4c1a69b6685af55220e5e80",
-   "bytes": 241254,
+   "sha256": "3e0a256683eca18537eaacec06ee35c0292889dd45bb4b26c8ecf323c9baf434",
+   "bytes": 241258,
    "last_date": "2026-12-03"
   },
   "am_now": {
-   "sha256": "9b62ee6e088784483202917e13111628b26642069a3bec75945f7824c566cb29",
-   "bytes": 631,
+   "sha256": "e6f1cd9cf988f45ccccf9498a72018b4e49b961775eedfd0a84eacb298fb6238",
+   "bytes": 644,
    "last_date": "2026-12-03"
   },
   "am_stats": {
-   "sha256": "8b1bf2fd4595b09a5d82f77471325471ff2983fe354117f2cb0561df4975f739",
+   "sha256": "17f3b00d736e4f9479d4b562c007a8b4184c13e05bc0c8fc3a061dd4828793a9",
    "bytes": 1263,
    "last_date": "기준일"
   },
@@ -56,7 +56,7 @@
    "last_date": "2026-12-03"
   },
   "buy3": {
-   "sha256": "250097bc79a6fccf5c5df80691c86f9edb38387e8b1f80f84122407aa137a0d8",
+   "sha256": "6b4c10baceb7cd789b28a6a6a349be58d75a6c78776fbd9cef384157194272e1",
    "bytes": 147374,
    "last_date": "2026-11-30"
   },
@@ -146,7 +146,7 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "8fe0f08ebb8d67b79741685e90990de318796d44a99d279f7da32bcf2e5eff2a",
+   "sha256": "5863f88a02ac14f35b7c825e9492ccfbad20eb51012214e9bdc1ebe5a9848fa6",
    "bytes": 1983,
    "last_date": "web_cards"
   },
@@ -186,13 +186,13 @@
    "last_date": "2026-12"
   },
   "night_fut": {
-   "sha256": "6ae1febeac7b051339e0b37b2bb98bf8065bd44aeb0cbd8d553c73acddc8dbd3",
-   "bytes": 51810,
-   "last_date": "2026-12-02"
+   "sha256": "7408cdc81bf7218498ebc3c1a446381ae4a8d9f909010132553cd7b2bc5712aa",
+   "bytes": 52021,
+   "last_date": "2026-12-03"
   },
   "overnight": {
-   "sha256": "cc2e8f01218dbec91eaf9d480971a299539ca7f5778d6fecaf28c7d9aaf4ce88",
-   "bytes": 1176140,
+   "sha256": "06325c5550bfa7fa96da422d493bfb1a086388a588285d82d876e5dbd85f97c1",
+   "bytes": 1176141,
    "last_date": "2026-12-02"
   },
   "overnight_stats": {
@@ -246,7 +246,7 @@
    "last_date": "2026-11-05"
   },
   "sell3": {
-   "sha256": "8264d9ee776ac42ea502d5767afcc176729a73ece42cd0849133a945d40c2366",
+   "sha256": "477c0dc44750d9feaeeaecb3abe8684b562fb6c09d1b38bf2a2bf261c631e01c",
    "bytes": 748732,
    "last_date": "2026-12-03"
   },
@@ -256,7 +256,7 @@
    "last_date": "2026-12-03"
   },
   "trend_champ_rules": {
-   "sha256": "d088f61ff7b9fdb43d2501f6be671f0444598096f7c74a6b47dd0e50826257fd",
+   "sha256": "d5636aa955952397a5634edcff3127c891d04c0cd9c47466ef6028a5e09d9c71",
    "bytes": 5043,
    "last_date": "2026"
   },
