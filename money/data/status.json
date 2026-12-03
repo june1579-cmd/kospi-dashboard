@@ -1,0 +1,32 @@
+{
+ "at": "2026-12-03T09:39:52+09:00",
+ "krx": {
+  "inv_kospi.csv": {
+   "rows": 2925,
+   "first": "2015-01-02",
+   "last": "2026-12-02",
+   "error": null
+  },
+  "inv_kosdaq.csv": {
+   "rows": 2925,
+   "first": "2015-01-02",
+   "last": "2026-12-02",
+   "error": null
+  },
+  "mcap.csv": {
+   "rows": 2925,
+   "first": "2015-01-02",
+   "last": "2026-12-02",
+   "error": null
+  },
+  "calls": 48
+ },
+ "naver": {
+  "rows": 0,
+  "last": null,
+  "error": "표를 찾지 못함(HTTP 200, 102994자)"
+ },
+ "errors": [
+  "네이버 증시자금 표를 찾지 못함(HTTP 200, 102994자)"
+ ]
+}
