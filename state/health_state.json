@@ -1,11 +1,11 @@
 {
- "at": "2026-12-03 08:24",
+ "at": "2026-12-03 15:43",
  "issues": [
   {
-   "key": "collect_10_VKOSPI_일별",
+   "key": "fx",
    "status": "주의",
-   "name": "수집 실패(예비 출처로 채움): 10_VKOSPI_일별",
-   "note": "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read "
+   "name": "원/달러 환율",
+   "note": "11/30에서 멈춤(3거래일 늦음) — 공개 수집 저장소 갱신 확인"
   }
  ]
 }
