@@ -6,7 +6,7 @@ name: money
 # 손으로 돌리기: Actions 탭 → money → Run workflow
 on:
   workflow_run:
-    workflows: [dashboard-update]
+    workflows: [dashboard-update, kofia-pc]     # kofia-pc = 한국 PC 가 금투협 새 값을 보냈을 때(예탁금·신용을 수집되는 대로 반영, 2026-12-03)
     types: [completed]
   push:
     branches: [main]

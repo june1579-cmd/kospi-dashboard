@@ -137,6 +137,19 @@ def main():
         f = fu.set_index('date')
         for a, b in (('stock_fund_eok', 'stock_fund'), ('mixed_fund_eok', 'mixed_fund'), ('bond_fund_eok', 'bond_fund'), ('deposit_eok', 'deposit_nv'), ('credit_eok', 'credit_nv')):
             if a in f: kof[b] = (pd.to_numeric(f[a], errors='coerce') / 1e4).reindex(D)
+    # 금투협 PC 사본(data/kofia_pc — 한국 PC 가 30분마다 읽어 바뀌면 보냄)이 코스피 대시보드 자료(out/)보다 새 날짜를 갖고 있으면 그 값을 먼저 쓴다(2026-12-03 "수집되는 대로 빠르게")
+    kofia_meta = {}
+    try:
+        kofia_meta = json.load(open(TOP / 'data' / 'kofia_pc' / 'meta.json', encoding='utf-8'))
+        def pc(fn, cols):
+            d = pd.read_csv(TOP / 'data' / 'kofia_pc' / fn, encoding='utf-8-sig', dtype=str); d['date'] = pd.to_datetime(d['일자'], format='%Y%m%d', errors='coerce').dt.strftime('%Y-%m-%d')
+            d = d.dropna(subset=['date']).set_index('date')
+            for src, dst in cols.items():
+                v = (pd.to_numeric(d[src], errors='coerce') / 1e6).reindex(D)
+                kof[dst] = v.combine_first(kof[dst]) if dst in kof else v
+        pc('07_금투협_증시자금추이.csv', {'TMPV2': 'deposit', 'TMPV4': 'rp', 'TMPV5': 'misu'})
+        pc('08_금투협_신용공여잔고추이.csv', {'TMPV2': 'credit', 'TMPV3': 'credit_kospi', 'TMPV4': 'credit_kosdaq'})
+    except Exception as e: notes.append(f'금투협 PC 사본 읽기 실패: {e!r}')
     for a, b in (('deposit', 'deposit_nv'), ('credit', 'credit_nv')):      # 금투협 파일이 비는 날은 네이버(같은 원천) 값
         if b in kof:
             kof[a] = kof[a].fillna(kof[b]) if a in kof else kof[b]
@@ -234,6 +247,12 @@ def main():
     if cv[1] and tv[1]: ratios['credit_to_mcap'] = r(cv[1] / tv[1] * 100, 2)
     if cv[1] and dv[1]: ratios['credit_to_deposit'] = r(cv[1] / dv[1] * 100, 1)
 
+    nxt_inv = None
+    try:
+        nx = pd.read_csv(TOP / 'data' / 'after_market' / 'nxt_investor_daily.csv', encoding='utf-8-sig').iloc[-1]
+        nxt_inv = {'date': str(nx['date']), '개인': r((nx['indValBid'] - nx['indValAsk']) / 1e8, 1), '기관 합계': r((nx['instValBid'] - nx['instValAsk']) / 1e8, 1), '외국인': r((nx['frgnValBid'] - nx['frgnValAsk']) / 1e8, 1)}
+    except Exception as e: notes.append(f'넥스트레이드 투자자별 읽기 실패: {e!r}')
+
     # ---------------- 그래프용 시계열
     ser = {'dates': list(D), 'kospi': arr(mc['kospi']), 'kosdaq': arr(mc['kosdaq']) if 'kosdaq' in mc else None,
            'mcap_kospi': arr(mc['kospi_mcap_jo'], 0), 'mcap_kosdaq': arr(mc['kosdaq_mcap_jo'], 0) if 'kosdaq_mcap_jo' in mc else None,
@@ -244,7 +263,7 @@ def main():
     out = {'ok': True, 'built': dt.datetime.now(KST).isoformat(timespec='seconds'), 'asof': {'market': D.max(), 'flows': last, 'kofia': lastv(kof['deposit'])[0] if 'deposit' in kof else None,
                                                                                           'funds': fu['date'].max() if len(fu) else None, 'foreign': lastv(fore['ratio'])[0] if 'ratio' in fore else None},
            'tiles': tiles, 'ratios': ratios, 'holdings': hold, 'flows': flows, 'groups': list(GROUPS), 'main': MAIN,
-           'impact': rows, 'now': now[:12], 'drive': drive, 'series': ser, 'status': st, 'notes': notes,
+           'impact': rows, 'now': now[:12], 'drive': drive, 'series': ser, 'status': st, 'notes': notes, 'nxt_inv': nxt_inv, 'kofia_got': kofia_meta.get('fetched_at_pc'),
            'method': {'look': LOOK, 'minp': MINP, 'first': D.min(), 'days': len(D)}}
     txt = json.dumps(out, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     p = OUT / 'money.json'
