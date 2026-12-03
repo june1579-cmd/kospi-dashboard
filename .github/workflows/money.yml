@@ -1,6 +1,6 @@
 name: money
 # 돈의 흐름 — 한국 주식시장에 들어와 있는 돈을 투자자별로 나눠 보고, 과거 흐름이 지수에 미친 영향을 단기·중기·장기로 본다(2026-12-03 사용자 요청).
-#   · 수집: KRX 투자자별 순매수(코스피·코스닥 상세 12구분)·지수 시가총액(pykrx 로그인, krx-lock 줄을 지난 뒤에만) + 네이버 증시자금동향(원천 금투협, 로그인 없음)
+#   · 수집: KRX 투자자별 순매수(코스피·코스닥 상세 12구분)·지수 시가총액(pykrx 로그인, krx-lock 줄을 지난 뒤에만). 예탁금·신용·미수금은 코스피 대시보드가 받은 금투협 파일을 읽는다
 #   · 계산: money/analyze.py → 웹판 자료 docs/money/data/money.json (웹판 https://june1579-cmd.github.io/kospi-dashboard/money/)
 #   · 코스피 대시보드 갱신(아침 확정·잠정·확정)이 끝날 때마다 돈다. KRX 는 새 날짜가 필요할 때만 부른다(하루 한 번, 저녁 확정 뒤 — 못 받으면 다음 실행이 채움).
 # 손으로 돌리기: Actions 탭 → money → Run workflow
@@ -53,9 +53,9 @@ jobs:
           if [ "$rc" = "3" ]; then echo "KRX 줄이 비지 않아 이번 실행은 로그인하지 않음"; echo "KRX_SKIP=1" >> "$GITHUB_ENV"; fi
       - name: 수집
         run: |
-          A=""
+          A="--no-naver"   # 네이버 증시자금동향은 화면이 스크립트로만 값을 내려 표를 못 읽는다(2026-12-03 확인) — 경로를 찾을 때까지 끔. 예탁금·신용은 금투협 파일(out/)을 쓴다
           if [ "${{ steps.need.outputs.krx }}" != "true" ] || [ "$KRX_SKIP" = "1" ]; then A="$A --no-krx"; fi
-          [ "${{ github.event.inputs.naver_full }}" = "true" ] && A="$A --naver-full"
+          [ "${{ github.event.inputs.naver_full }}" = "true" ] && A="${A/--no-naver/} --naver-full"
           python money/collect.py $A || echo "수집 오류 — 있는 자료로 계산"
       - name: KRX 줄 비우기
         if: always()

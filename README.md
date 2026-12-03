@@ -2,7 +2,7 @@
 
 평일 **아침 확정(08:23)·잠정(15:43)·확정(20:23)** 세 구분으로, GitHub Actions 가 자료를 모아 통합 원자료 엑셀을 갱신하고 대시보드 자료·웹판(`docs/`)을 다시 계산한 뒤 **카카오톡(나에게 보내기)** 으로 상황·매매 신호를 보고한다.
 그 뒤 Claude 예약 작업(08:55·15:55·20:55)이 이 저장소를 읽어 대시보드(claude.ai 아티팩트)에 자료를 올린다.
-이 저장소에는 코스피 대시보드 말고도 시스템이 열 개 더 돈다 — 아래 「시스템 한눈에」(2026-11-30 고쳐 씀, 그 전 판은 11/15).
+이 저장소에는 코스피 대시보드 말고도 시스템이 열한 개 더 돈다 — 아래 「시스템 한눈에」(2026-11-30 고쳐 씀, 그 전 판은 11/15).
 
 ```
 수집(dashboard_collect.py) → 공개 저장소(kr-flow-dashboard) → 엑셀 갱신(daily_update.py)
@@ -20,6 +20,7 @@
 | AI 경고판 | AI 선행지표 경고판 — 숫자 수집·기준일 점검·단계 계산·웹판, 변화가 생기면 카카오톡 | `ai-board` · `ai-board-alert` (다른 가지) ai-feed | `ai_board/status.json`(계산 결과) · `docs/ai/data`(웹판 자료) | `ai_board/CLAUDE_RUN.md` |
 | 선물옵션·미국 옵션 | 미국·한국 선물옵션 대시보드(웹판 `docs/fo/`), 미국·한국 연동 계산(웹판 10절), 미국 옵션 아침 추정(07:40 카카오톡)·OCC 공식 확정(낮 카카오톡)·공개 시각 측정 | `fo-dashboard` · `usk` · `us-walls` · `occ-walls` · `pub-watch` | `docs/fo/data` · `uswalls/latest.json` · `uswalls/occ_latest.json` · `deriv-research` 가지 `deriv/us/out/dash.json` | `fo/README.md` · `uswalls/README.md` |
 | 통합 결론 | 지수 방향을 다루는 모든 판(정밀 검증 확률·국면·큰 흐름·매매 신호·외국인 투매·VIX 신호·애프터마켓·야간선물·간밤 미국)을 같은 잣대(걷기 전진, 기준선 대비 Brier)로 채점해 실력이 확인된 판만 하나의 확률로 합치고, 1~10거래일 뒤 방향·범위를 기록·채점. 초·분 단위(1초·10초·1분·10분 뒤) 식도 여기서 맞추고 웹판이 실시간 시세로 매초 다시 계산. 장중 도달 확률·연구소 조합은 뺌(2026-12-02 사용자 지정) | `verdict` | `docs/verdict/data/verdict.json`(웹판 자료) · `verdict/data/pred_log.csv`(예측 기록) · `verdict/data/micro_log.csv`(초·분 판 날짜별 성적) | 아래 「통합 결론」 |
+| 돈의 흐름 | 한국 주식시장에 들어와 있는 돈을 투자자별로 나눠 보고(시가총액·외국인 보유·예탁금·신용·펀드, 투자자별 순매수 코스피·코스닥 상세 12구분), 2015년부터의 흐름이 지수에 미친 영향을 단기·중기·장기로 계산. 코스피 대시보드 갱신이 끝날 때마다 돌고 KRX 는 새 날짜가 필요할 때만 줄(krx-lock)을 지나 부른다(2026-12-03 추가) | `money` | `docs/money/data/money.json`(웹판 자료) · `money/data/`(원자료 CSV) · `money/holdings.json`(보유 기준 느린 통계 — 손으로 갱신) | `money/analyze.py` 머리말 |
 | 연구소·Signal A | 선물·옵션·미국 자료로 코스피 매수·매도 신호를 찾고 검증하는 연구(갈래 A·B·D 라운드, 통과 기준 검증, 통합 예측 연구소 갈래 U). `main` 에 파일이 있는 것은 통합 예측 연구소(`uni-lab`)뿐 | `uni-lab` (다른 가지) deriv-lab · deriv-lab-b · deriv-lab-d · deriv-notify · deriv-scan · criteria-study · evolve-gate · signal-a-freeze · signal-a-pipeline · signal-a-stage2 · signal-a-x1 · signal-a-x2 · signal-a-x3 · labweb-data · labweb-notify | `docs/lab/data`(연구소 웹판 자료) | 없음 |
 | 원자료 수집(KRX·금투협·공매도) | 공매도 과거 자료 받기, 금투협 자료 PC 사본 받기, 선물·옵션 원자료 수집(KRX 로그인 — `deriv-research` 가지) | `short-backfill` · `kofia-watch`(12/01 예약 내림) · `kofia-pc`(PC 수집기가 보낸 금투협 자료 받기) · `krx-pub-watch`(KRX 옵션 당일분 공개 시각 재기, 12/01~12/04 — 끝나면 빼도 됨) (다른 가지) deriv-research · validation-collect · screen-collect | `deriv-research` 가지 `deriv/data`(선물·옵션 원자료) · `data/kofia_pc`(금투협 PC 사본) · `kofia-watch` 가지(금투협 공개 시각 기록) | 없음(수집 관리 인계 자료는 `handover/deriv_collect.md`) |
 | 방어종목 명단 | 방어종목 통합 명단 웹판. `main` 에서는 주 1회 매매 신호·종목 명단 검증(`audit`)이 돈다 | `audit` (다른 가지) stocks-daily · quality-validation · quality-validation-dart | `docs/stocks/stocks.json`(명단 웹판 자료) | 없음 |

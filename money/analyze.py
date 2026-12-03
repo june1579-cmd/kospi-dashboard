@@ -1,9 +1,260 @@
 #!/usr/bin/env python3
-"""돈의 흐름 — 계산(임시: 수집 상태만 적는다. 본 계산은 이어지는 커밋에서)."""
-import json
+"""돈의 흐름 — 계산(2026-12-03).
+
+읽는 것(저장소 파일만 — 로그인·비밀값 없음, 다시 돌려도 같은 값)
+  money/data/inv_kospi.csv · inv_kosdaq.csv  KRX 투자자별 순매수(억원, 상세 12구분)
+  money/data/mcap.csv                        KRX 지수 종가·거래대금·상장시가총액(조원)
+  money/data/funds.csv                       네이버 증시자금동향(원천 금투협): 예탁금·신용잔고·주식형/혼합형/채권형 펀드(억원)
+  out/credit.csv · out/liq_daily.csv         금투협 신용융자·예탁금·미수금·반대매매(코스피 대시보드가 매일 갱신)
+  data/통합_원자료.xlsx                       금투협 RP·파생예수금, 코스피 외국인 보유 비중·시총(2024.10~)
+  money/holdings.json                        보유 기준 통계(느린 통계 — 예탁원 연 1회, 금감원 월 1회, 국민연금 월 1회. 손으로 갱신)
+쓰는 것
+  docs/money/data/money.json                 웹판·claude.ai 대시보드가 읽는 자료
+
+영향 분석 방법
+  · 변수 x = 최근 w거래일 순매수 합 ÷ 그날 시가총액(%) — 투자자 묶음별, 코스피·코스닥 따로. 잔고 변수(예탁금·신용·주식형 펀드)는 w거래일 변화율.
+  · 금투협 잔고는 다음 영업일에 공표되므로 하루 늦춰 쓴다(그날 알 수 있던 값만).
+  · '자리' = 그날 x 가 직전 750거래일(약 3년) 안에서 몇 번째인지(과거만 봄 — 미리 보기 없음). 상위 20%·하위 20% 일 때 뒤 h거래일 지수 등락을 평소와 견준다.
+  · 겹치는 구간이라 표본 수는 일수 ÷ h 로 줄여 t 값을 낸다. |t| ≥ 2 뚜렷, ≥ 1.3 약함, 그 밖은 '구분 안 됨'.
+  · 동행 상관 = 같은 w거래일의 순매수와 지수 등락의 상관(누가 지수와 같이 움직였나 — 원인·결과를 가리지는 못함).
+"""
+import datetime as dt, json, math, sys
 from pathlib import Path
-R = Path(__file__).resolve().parent
-try: st = json.load(open(R / 'data' / 'status.json', encoding='utf-8'))
-except Exception: st = {}
-out = R.parent / 'docs' / 'money' / 'data'; out.mkdir(parents=True, exist_ok=True)
-json.dump({'status': st}, open(out / 'money.json', 'w', encoding='utf-8'), ensure_ascii=False)
+import numpy as np, pandas as pd
+
+R = Path(__file__).resolve().parent; TOP = R.parent
+OUT = TOP / 'docs' / 'money' / 'data'; OUT.mkdir(parents=True, exist_ok=True)
+KST = dt.timezone(dt.timedelta(hours=9))
+RAW = ['금융투자', '보험', '투신', '사모', '은행', '기타금융', '연기금', '기타법인', '개인', '외국인', '기타외국인']
+GROUPS = {  # 표시 묶음 ← 원자료 열
+    '외국인': ['외국인', '기타외국인'], '개인': ['개인'],
+    '기관 합계': ['금융투자', '보험', '투신', '사모', '은행', '기타금융', '연기금'],
+    '금융투자': ['금융투자'], '투신·사모': ['투신', '사모'], '연기금': ['연기금'], '보험·은행·기타금융': ['보험', '은행', '기타금융'], '기타법인': ['기타법인'],
+}
+MAIN = ['외국인', '개인', '기관 합계']
+HORIZ = [('단기', 1, 1), ('단기', 5, 5), ('중기', 20, 20), ('중기', 60, 60), ('장기', 120, 120), ('장기', 250, 250)]
+LOOK, MINP = 750, 250
+notes = []
+
+
+def rd(p, **k):
+    try: return pd.read_csv(p, dtype={'date': str}, **k)
+    except Exception as e: notes.append(f'{Path(p).name} 읽기 실패: {e!r}'); return pd.DataFrame()
+
+
+def r(v, n=2):
+    if v is None: return None
+    try:
+        v = float(v)
+        return None if (math.isnan(v) or math.isinf(v)) else round(v, n)
+    except Exception: return None
+
+
+def arr(s, n=2): return [r(v, n) for v in s]
+
+
+def pct_rank(x):
+    """직전 LOOK 거래일(자기 포함) 안에서의 자리 0~1. 과거만 본다."""
+    return x.rolling(LOOK, min_periods=MINP).apply(lambda a: (a[:-1] < a[-1]).mean() if len(a) > 1 else np.nan, raw=True)
+
+
+def impact(x, px, w, h):
+    rk = pct_rank(x); fwd = px.shift(-h) / px - 1
+    ok = rk.notna() & fwd.notna()
+    if ok.sum() < 300: return None
+    f = fwd[ok] * 100; k = rk[ok]; base = f.mean(); sd = f.std()
+    res = {'n': int(ok.sum()), 'base': r(base), 'base_up': r((f > 0).mean() * 100, 1)}
+    for nm, m in (('top', k >= 0.8), ('bot', k <= 0.2)):
+        g = f[m]; ne = max(1.0, len(g) / h)
+        t = (g.mean() - base) / (sd / math.sqrt(ne)) if len(g) > 5 and sd > 0 else float('nan')
+        res[nm] = {'n': int(len(g)), 'n_eff': r(ne, 0), 'mean': r(g.mean()), 'up': r((g > 0).mean() * 100, 1), 'diff': r(g.mean() - base), 't': r(t)}
+    same = px / px.shift(w) - 1
+    res['corr_same'] = r(x.corr(same), 2)
+    res['rank_now'] = r(rk.dropna().iloc[-1] * 100, 0) if rk.notna().any() else None
+    res['x_now'] = r(x.dropna().iloc[-1], 3) if x.notna().any() else None
+    return res
+
+
+def verdict(m, kind='순매수'):
+    """상위·하위 20% 뒤 성적으로 한 줄 판정. 서로 겹치지 않는 표본이 5번이 안 되면 판정하지 않는다."""
+    hi, lo = ('많이 들어온 뒤', '많이 빠진 뒤') if kind == '순매수' else ('많이 늘어난 뒤', '많이 줄어든 뒤')
+    def lv(o):
+        t = o.get('t')
+        if t is None or (o.get('n_eff') or 0) < 5: return 0
+        return 2 if abs(t) >= 2 else (1 if abs(t) >= 1.3 else 0)
+    a, b = lv(m['top']), lv(m['bot'])
+    if not a and not b:
+        return ('표본 부족(겹치지 않는 사례 5번 미만)' if min(m['top'].get('n_eff') or 0, m['bot'].get('n_eff') or 0) < 5 else '구분 안 됨'), 0
+    parts = []
+    if a: parts.append(f"{hi} {'더 오름' if m['top']['t'] > 0 else '덜 오름·내림'}{'(뚜렷)' if a == 2 else '(약함)'}")
+    if b: parts.append(f"{lo} {'더 오름' if m['bot']['t'] > 0 else '덜 오름·내림'}{'(뚜렷)' if b == 2 else '(약함)'}")
+    return ' · '.join(parts), max(a, b)
+
+
+def main():
+    inv = {'kospi': rd(R / 'data' / 'inv_kospi.csv'), 'kosdaq': rd(R / 'data' / 'inv_kosdaq.csv')}
+    mc = rd(R / 'data' / 'mcap.csv')
+    fu = rd(R / 'data' / 'funds.csv') if (R / 'data' / 'funds.csv').exists() else pd.DataFrame()
+    if not len(fu): notes.append('펀드 설정액(주식형·혼합형·채권형): 확인 불가 — 자동으로 받을 수 있는 공개 경로를 아직 찾지 못함')
+    cr = rd(TOP / 'out' / 'credit.csv'); lq = rd(TOP / 'out' / 'liq_daily.csv')
+    try: st = json.load(open(R / 'data' / 'status.json', encoding='utf-8'))
+    except Exception: st = {}
+    try: hold = json.load(open(R / 'holdings.json', encoding='utf-8'))
+    except Exception as e: hold = {}; notes.append(f'holdings.json 읽기 실패: {e!r}')
+    if not len(mc) or not len(inv['kospi']):
+        json.dump({'ok': False, 'status': st, 'notes': notes + ['KRX 자료가 아직 없음']}, open(OUT / 'money.json', 'w', encoding='utf-8'), ensure_ascii=False)
+        print('KRX 자료 없음 — 상태만 기록'); return
+
+    mc = mc.set_index('date').sort_index()
+    D = mc.index
+    # 금투협(코스피 대시보드 자료) — 조원
+    kof = pd.DataFrame(index=D)
+    if len(cr):
+        c = cr.set_index('date')
+        for a, b in (('deposit_jo', 'deposit'), ('credit_jo', 'credit'), ('kospi_jo', 'credit_kospi'), ('kosdaq_jo', 'credit_kosdaq')):
+            if a in c: kof[b] = pd.to_numeric(c[a], errors='coerce').reindex(D)
+    if len(lq):
+        l = lq.set_index('date')
+        if 'misu_eok' in l: kof['misu'] = (pd.to_numeric(l['misu_eok'], errors='coerce') / 1e4).reindex(D)
+        if 'liq_eok' in l: kof['liq'] = (pd.to_numeric(l['liq_eok'], errors='coerce') / 1e4).reindex(D)
+    fore = pd.DataFrame(index=D)
+    try:
+        x = pd.read_excel(TOP / 'data' / '통합_원자료.xlsx', sheet_name=None, engine='openpyxl')
+        s = x.get('증시자금추이_금투협')
+        if s is not None:
+            s = s.copy(); s['date'] = pd.to_datetime(s['일자'], errors='coerce').dt.strftime('%Y-%m-%d'); s = s.dropna(subset=['date']).set_index('date')
+            for c in s.columns:
+                if 'RP' in str(c): kof['rp'] = (pd.to_numeric(s[c], errors='coerce') / 1e6).reindex(D)
+                if '장내파생상품 거래예수금' in str(c): kof['deriv_dep'] = (pd.to_numeric(s[c], errors='coerce') / 1e6).reindex(D)
+        s = next((v for k, v in x.items() if k.startswith('참고_공개수집')), None)
+        if s is not None:
+            s = s.copy(); s['date'] = pd.to_datetime(s['일자'], errors='coerce').dt.strftime('%Y-%m-%d'); s = s.dropna(subset=['date']).set_index('date')
+            for c in s.columns:
+                if '외국인 보유 비중' in str(c): fore['ratio'] = pd.to_numeric(s[c], errors='coerce').reindex(D)
+                if '외국인 보유 시총' in str(c): fore['cap_jo'] = (pd.to_numeric(s[c], errors='coerce') / 1e4).reindex(D)
+    except Exception as e: notes.append(f'통합 원자료 읽기 실패: {e!r}')
+    if len(fu):
+        f = fu.set_index('date')
+        for a, b in (('stock_fund_eok', 'stock_fund'), ('mixed_fund_eok', 'mixed_fund'), ('bond_fund_eok', 'bond_fund'), ('deposit_eok', 'deposit_nv'), ('credit_eok', 'credit_nv')):
+            if a in f: kof[b] = (pd.to_numeric(f[a], errors='coerce') / 1e4).reindex(D)
+    for a, b in (('deposit', 'deposit_nv'), ('credit', 'credit_nv')):      # 금투협 파일이 비는 날은 네이버(같은 원천) 값
+        if b in kof:
+            kof[a] = kof[a].fillna(kof[b]) if a in kof else kof[b]
+
+    # 투자자 묶음별 순매수(조원)
+    G = {}
+    for mk in ('kospi', 'kosdaq'):
+        df = inv[mk]
+        if not len(df): continue
+        df = df.set_index('date').reindex(D)
+        G[mk] = pd.DataFrame({g: df[cols].sum(axis=1, min_count=1) / 1e4 for g, cols in GROUPS.items()})
+    last = max(G[m].dropna(how='all').index.max() for m in G)
+    year0 = f'{last[:4]}-01-01'
+
+    def window_sums(g):
+        s = g.dropna(how='all'); out = {}
+        for nm, n in (('1일', 1), ('5일', 5), ('20일', 20), ('60일', 60), ('250일', 250)):
+            out[nm] = {c: r(s[c].tail(n).sum()) for c in s}
+        out['올해'] = {c: r(s.loc[s.index >= year0, c].sum()) for c in s}
+        return out
+
+    flows = {mk: {'asof': G[mk].dropna(how='all').index.max(), 'sums': window_sums(G[mk])} for mk in G}
+    if len(G) == 2:
+        both = G['kospi'].fillna(0) + G['kosdaq'].fillna(0); both[G['kospi'].isna().all(axis=1) & G['kosdaq'].isna().all(axis=1)] = np.nan
+        flows['all'] = {'asof': last, 'sums': window_sums(both)}; G['all'] = both
+
+    # ---------------- 영향 분석
+    px = {'kospi': mc['kospi'], 'kosdaq': mc.get('kosdaq')}; cap = {'kospi': mc['kospi_mcap_jo'], 'kosdaq': mc.get('kosdaq_mcap_jo')}
+    rows = []
+    for mk in ('kospi', 'kosdaq'):
+        if mk not in G or px[mk] is None: continue
+        for g in GROUPS:
+            for cls, w, h in HORIZ:
+                x = G[mk][g].rolling(w, min_periods=w).sum() / cap[mk] * 100
+                m = impact(x, px[mk], w, h)
+                if not m: continue
+                v, lvl = verdict(m, '순매수')
+                rows.append(dict(m, market=mk, kind='순매수', var=g, cls=cls, w=w, h=h, verdict=v, level=lvl, unit='시총 대비 %'))
+    stock_vars = [('고객예탁금', 'deposit'), ('신용융자 잔고', 'credit'), ('위탁매매 미수금', 'misu'), ('주식형 펀드 설정액', 'stock_fund')]
+    for nm, k in stock_vars:
+        if k not in kof or kof[k].notna().sum() < 600: continue
+        s = kof[k].ffill(limit=3).shift(1)                                  # 다음 영업일 공표 — 하루 늦춤
+        for cls, w, h in HORIZ:
+            if w == 1: x = s.pct_change(1) * 100
+            else: x = s.pct_change(w) * 100
+            m = impact(x, px['kospi'], w, h)
+            if not m: continue
+            v, lvl = verdict(m, '잔고 변화')
+            rows.append(dict(m, market='kospi', kind='잔고 변화', var=nm, cls=cls, w=w, h=h, verdict=v, level=lvl, unit='변화율 %'))
+
+    # 지금 자리 요약: 뚜렷·약함 판정이 있는 줄 가운데 지금 상위/하위 20% 에 들어 있는 것
+    now = []
+    for m in rows:
+        rk = m.get('rank_now')
+        if rk is None or not m['level']: continue
+        side = 'top' if rk >= 80 else ('bot' if rk <= 20 else None)
+        if not side: continue
+        t = m[side].get('t')
+        if t is None or abs(t) < 1.3 or (m[side].get('n_eff') or 0) < 5: continue
+        now.append({'market': m['market'], 'var': m['var'], 'kind': m['kind'], 'cls': m['cls'], 'w': m['w'], 'h': m['h'], 'rank': rk, 'side': side,
+                    'mean': m[side]['mean'], 'up': m[side]['up'], 'base': m['base'], 'base_up': m['base_up'], 't': t, 'n_eff': m[side]['n_eff']})
+    now.sort(key=lambda a: -abs(a['t']))
+
+    # 누가 지수와 같이 움직였나(동행 상관) — 구간별 1위
+    drive = {}
+    for mk in ('kospi', 'kosdaq'):
+        for cls, w, h in HORIZ:
+            c = [(m['var'], m['corr_same']) for m in rows if m['market'] == mk and m['kind'] == '순매수' and m['w'] == w and m['var'] in MAIN and m['corr_same'] is not None]
+            if c: drive.setdefault(mk, []).append({'cls': cls, 'w': w, 'corr': {k: v for k, v in c}})
+
+    # ---------------- 지금 들어와 있는 돈(한눈에)
+    def lastv(s):
+        s = s.dropna()
+        return (s.index[-1], float(s.iloc[-1])) if len(s) else (None, None)
+
+    def tile(key, label, s, unit='조원', n=1, src=''):
+        s = s.dropna()
+        if not len(s): return {'key': key, 'label': label, 'value': None, 'note': '확인 불가', 'src': src}
+        v = float(s.iloc[-1]); o = {'key': key, 'label': label, 'value': r(v, n), 'unit': unit, 'asof': s.index[-1], 'src': src}
+        for nm, k in (('d1', 1), ('d20', 20), ('d250', 250)):
+            if len(s) > k: o[nm] = r(v - float(s.iloc[-1 - k]), n); o[nm + '_pct'] = r((v / float(s.iloc[-1 - k]) - 1) * 100, 1) if float(s.iloc[-1 - k]) else None
+        return o
+
+    tot = mc['kospi_mcap_jo'] + mc['kosdaq_mcap_jo'] if 'kosdaq_mcap_jo' in mc else mc['kospi_mcap_jo']
+    tiles = [tile('mcap', '시가총액(코스피+코스닥)', tot, src='KRX'), tile('mcap_kospi', '코스피 시가총액', mc['kospi_mcap_jo'], src='KRX')]
+    if 'kosdaq_mcap_jo' in mc: tiles.append(tile('mcap_kosdaq', '코스닥 시가총액', mc['kosdaq_mcap_jo'], src='KRX'))
+    if 'cap_jo' in fore: tiles.append(tile('fore_cap', '외국인 보유액(코스피)', fore['cap_jo'], src='KRX(공개 수집)'))
+    if 'ratio' in fore: tiles.append(tile('fore_ratio', '외국인 보유 비중(코스피)', fore['ratio'], unit='%', n=2, src='KRX(공개 수집)'))
+    for k, lb in (('deposit', '고객예탁금'), ('credit', '신용융자 잔고'), ('misu', '위탁매매 미수금'), ('rp', '대고객 RP 매도잔고'), ('stock_fund', '주식형 펀드 설정액'), ('mixed_fund', '혼합형 펀드 설정액'), ('bond_fund', '채권형 펀드 설정액')):
+        if k in kof: tiles.append(tile(k, lb, kof[k], n=2 if k == 'misu' else 1, src='금투협'))
+    ratios = {}
+    dv, cv = lastv(kof['deposit']) if 'deposit' in kof else (None, None), lastv(kof['credit']) if 'credit' in kof else (None, None)
+    tv = lastv(tot)
+    if dv[1] and tv[1]: ratios['deposit_to_mcap'] = r(dv[1] / tv[1] * 100, 2)
+    if cv[1] and tv[1]: ratios['credit_to_mcap'] = r(cv[1] / tv[1] * 100, 2)
+    if cv[1] and dv[1]: ratios['credit_to_deposit'] = r(cv[1] / dv[1] * 100, 1)
+
+    # ---------------- 그래프용 시계열
+    ser = {'dates': list(D), 'kospi': arr(mc['kospi']), 'kosdaq': arr(mc['kosdaq']) if 'kosdaq' in mc else None,
+           'mcap_kospi': arr(mc['kospi_mcap_jo'], 0), 'mcap_kosdaq': arr(mc['kosdaq_mcap_jo'], 0) if 'kosdaq_mcap_jo' in mc else None,
+           'net': {mk: {g: arr(G[mk][g], 3) for g in GROUPS} for mk in G},
+           'kof': {k: arr(kof[k], 2) for k in kof if k not in ('deposit_nv', 'credit_nv')},
+           'fore': {k: arr(fore[k], 2) for k in fore}}
+
+    out = {'ok': True, 'built': dt.datetime.now(KST).isoformat(timespec='seconds'), 'asof': {'market': D.max(), 'flows': last, 'kofia': lastv(kof['deposit'])[0] if 'deposit' in kof else None,
+                                                                                          'funds': fu['date'].max() if len(fu) else None, 'foreign': lastv(fore['ratio'])[0] if 'ratio' in fore else None},
+           'tiles': tiles, 'ratios': ratios, 'holdings': hold, 'flows': flows, 'groups': list(GROUPS), 'main': MAIN,
+           'impact': rows, 'now': now[:12], 'drive': drive, 'series': ser, 'status': st, 'notes': notes,
+           'method': {'look': LOOK, 'minp': MINP, 'first': D.min(), 'days': len(D)}}
+    txt = json.dumps(out, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    p = OUT / 'money.json'
+    try:
+        old = json.load(open(p, encoding='utf-8')); old.pop('built', None); new = json.loads(txt); new.pop('built', None)
+        if old == new and '--force' not in sys.argv: print('값이 같아 다시 쓰지 않음'); return
+    except Exception: pass
+    p.write_text(txt, encoding='utf-8')
+    print(f'money.json {len(txt) / 1024:.0f}KB · 영향 분석 {len(rows)}줄 · 지금 자리 {len(now)}건 · 참고 {notes}')
+
+
+if __name__ == '__main__':
+    main()

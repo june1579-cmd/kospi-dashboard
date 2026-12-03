@@ -1,5 +1,5 @@
 {
- "at": "2026-12-03T09:39:52+09:00",
+ "at": "2026-12-03T09:46:59+09:00",
  "krx": {
   "inv_kospi.csv": {
    "rows": 2925,
@@ -19,14 +19,11 @@
    "last": "2026-12-02",
    "error": null
   },
-  "calls": 48
+  "calls": 48,
+  "skipped_now": true
  },
  "naver": {
-  "rows": 0,
-  "last": null,
-  "error": "표를 찾지 못함(HTTP 200, 102994자)"
+  "skipped": true
  },
- "errors": [
-  "네이버 증시자금 표를 찾지 못함(HTTP 200, 102994자)"
- ]
+ "errors": []
 }

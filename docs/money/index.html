@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>돈의 흐름</title>
+<meta name="description" content="한국 주식시장에 들어와 있는 돈을 투자자별로 나눠 보고, 과거의 돈 흐름이 지수에 미친 영향을 단기·중기·장기로 본다">
+<meta name="robots" content="noindex">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="../webnav.js" defer onerror="this.remove()"></script>
+<style>
+/* 돈의 흐름 — 오른 값·순매수 = 빨강, 내린 값·순매도 = 파랑(한국 관례). 노랑은 쓰지 않는다. 모든 선택자는 .mf 안쪽. */
+:root{--font-sans:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;--font-serif:"Noto Serif KR","Apple SD Gothic Neo",Georgia,serif;
+--bg:#f6f7f9;--panel:#fff;--fg:#1b1f24;--mut:#6b7280;--line:#e5e7eb;--up:#d93a40;--dn:#2f6fdd;--ok:#1f9d55;--idx:#4b5563;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1216;--panel:#171b21;--fg:#e6e8eb;--mut:#9aa3ad;--line:#2a3038;--up:#f0626a;--dn:#6b9cf0;--ok:#4cc38a;--idx:#aab2bd;--s1:#338ced;--s2:#e76624;--s3:#00a888;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1216;--panel:#171b21;--fg:#e6e8eb;--mut:#9aa3ad;--line:#2a3038;--up:#f0626a;--dn:#6b9cf0;--ok:#4cc38a;--idx:#aab2bd;--s1:#338ced;--s2:#e76624;--s3:#00a888;color-scheme:dark}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-sans);font-size:15px;line-height:1.55;overflow-x:hidden}
+[hidden]{display:none!important}
+.mf{max-width:980px;margin:0 auto;padding:10px 14px 48px}
+.mf h1{font-family:var(--font-serif);font-weight:400;font-size:24px;margin:6px 0 2px;line-height:1.25}
+.mf h2{font-size:17px;font-weight:600;margin:30px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+.mf h3{font-size:14px;font-weight:600;margin:14px 0 4px}
+.mf p{margin:0 0 10px}
+.mf .mut{color:var(--mut)}.mf .sm{font-size:12.5px}.mf .up{color:var(--up)}.mf .dn{color:var(--dn)}
+.mf .num{font-variant-numeric:tabular-nums}
+.mf button{font:inherit;font-size:13px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
+.mf button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.mf button:focus-visible{outline:2px solid var(--dn);outline-offset:2px}
+.mf .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
+.mf .tabs .sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+.mf .err{background:rgba(217,58,64,.12);color:var(--up);padding:10px;border-radius:8px;margin:0 0 12px}
+.mf .lede{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:8px 0 12px}
+.mf .lede ul{margin:6px 0 0;padding-left:18px}.mf .lede li{margin:3px 0}
+.mf .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0}
+.mf .tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.mf .tile .k{display:block;color:var(--mut);font-size:12px;overflow-wrap:anywhere}
+.mf .tile b{display:block;font-size:21px;line-height:1.25;font-variant-numeric:tabular-nums;margin:2px 0;font-weight:600}
+.mf .tile b small{font-size:12px;font-weight:400;color:var(--mut);margin-left:2px}
+.mf .tile .d{font-size:12px;font-variant-numeric:tabular-nums}
+@media (max-width:760px){.mf .tiles{grid-template-columns:repeat(2,1fr)}.mf .tile b{font-size:18px}}
+.mf .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0}
+.mf .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:760px){.mf .grid2{grid-template-columns:1fr}}
+.mf .chart{position:relative;width:100%}
+.mf .chart svg{display:block;width:100%;height:auto;overflow:visible}
+.mf .chart .ax text{fill:var(--mut);font-size:11px;font-variant-numeric:tabular-nums}
+.mf .chart .ax line,.mf .chart .ax path{stroke:var(--line)}
+.mf .chart .grid line{stroke:var(--line);stroke-dasharray:2 3}
+.mf .chart .zero{stroke:var(--mut);stroke-width:1}
+.mf .chart .endl{font-size:11.5px;fill:var(--fg)}
+.mf .tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.5;box-shadow:0 2px 10px rgba(0,0,0,.12);white-space:nowrap;z-index:5;font-variant-numeric:tabular-nums}
+.mf .tip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
+.mf .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;margin:2px 0 4px}
+.mf .legend i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
+.mf .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.mf table{border-collapse:collapse;width:100%;font-size:13px}
+.mf th,.mf td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.mf th{color:var(--mut);font-weight:500;font-size:12px}
+.mf th:first-child,.mf td:first-child{text-align:left;position:sticky;left:0;background:var(--panel)}
+.mf td.l,.mf th.l{text-align:left;white-space:normal;min-width:150px}
+.mf tr.sub td:first-child{padding-left:20px;color:var(--mut)}
+.mf .pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;border:1px solid var(--line);color:var(--mut)}
+.mf .pill.s2{border-color:var(--fg);color:var(--fg);font-weight:600}
+.mf .hb{display:flex;height:22px;border-radius:5px;overflow:hidden;gap:2px;margin:4px 0 2px}
+.mf .hb span{display:block;height:100%}
+.mf .hbl{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12.5px;margin-bottom:8px}
+.mf .hbl i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.mf details{margin:8px 0}.mf summary{cursor:pointer;color:var(--mut);font-size:13px}
+.mf a{color:inherit}
+</style>
+</head>
+<body>
+<main class="mf" id="app">
+<h1>돈의 흐름</h1>
+<p class="mut sm" id="asof">자료를 읽는 중…</p>
+<div id="err" class="err" hidden></div>
+<div id="body" hidden>
+
+<section class="lede" id="lede"></section>
+
+<h2>1. 지금 시장에 들어와 있는 돈</h2>
+<p class="mut sm">시가총액은 주식으로 들어가 있는 돈의 크기, 예탁금은 사려고 기다리는 돈, 신용융자·미수금은 빌려서 들어온 돈입니다. 아래 작은 글씨는 1거래일 · 20거래일 전 대비.</p>
+<div class="tiles" id="tiles"></div>
+<p class="mut sm" id="ratios"></p>
+
+<h2>2. 누가 얼마나 들고 있나 <span class="mut sm">— 보유 기준(느리게 나오는 통계)</span></h2>
+<div id="hold"></div>
+
+<h2>3. 누가 사고 누가 팔았나 <span class="mut sm">— 투자자별 순매수</span></h2>
+<div class="tabs" id="fl-tabs"></div>
+<div class="card">
+  <h3 id="fl-t1"></h3>
+  <div class="chart" id="ch-idx"></div>
+  <h3 id="fl-t2"></h3>
+  <div class="legend" id="fl-leg"></div>
+  <div class="chart" id="ch-cum"></div>
+  <p class="mut sm">누적 순매수는 고른 기간의 첫날을 0으로 놓고 더한 값입니다. 세 묶음에 기타법인을 더하면 0이 됩니다(누가 사면 누군가는 판 것).</p>
+</div>
+<div class="card">
+  <h3 id="fl-t3"></h3>
+  <div class="tw"><table id="fl-tbl"></table></div>
+</div>
+
+<h2>4. 기다리는 돈과 빌린 돈</h2>
+<div class="tabs" id="kf-tabs"></div>
+<div class="grid2" id="kf"></div>
+
+<h2>5. 과거의 돈 흐름은 지수에 어떤 영향을 줬나</h2>
+<p class="mut sm" id="imp-how"></p>
+<div class="card" id="nowbox"></div>
+<div class="tabs" id="imp-tabs"></div>
+<div class="card">
+  <h3>같이 움직인 정도(동행 상관) <span class="mut sm">— 같은 기간의 순매수와 지수 등락. +1 에 가까울수록 살 때 오르고 팔 때 내림</span></h3>
+  <div class="tw"><table id="drv-tbl"></table></div>
+</div>
+<div class="card">
+  <h3 id="imp-t"></h3>
+  <div class="tw"><table id="imp-tbl"></table></div>
+</div>
+
+<h2>6. 자료와 읽는 법</h2>
+<div class="card sm" id="src"></div>
+<p class="mut sm">이 화면은 공개 통계를 정리한 것이며 투자 권유가 아닙니다.</p>
+</div>
+</main>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)},D=null,S={mk:'kospi',rng:250,kr:750,cls:'단기',imk:'kospi'};
+var COL={'외국인':'var(--s1)','개인':'var(--s2)','기관 합계':'var(--s3)'};
+var MK={kospi:'코스피',kosdaq:'코스닥',all:'코스피+코스닥'};
+function f(v,n){if(v==null||isNaN(v))return '확인 불가';return Number(v).toLocaleString('ko-KR',{minimumFractionDigits:n==null?1:n,maximumFractionDigits:n==null?1:n})}
+function sg(v,n){if(v==null||isNaN(v))return '–';return (v>0?'+':'')+f(v,n)}
+function cl(v){return v>0?'up':(v<0?'dn':'')}
+function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+function md(d){return d?d.slice(5).replace('-','/'):'–'}
+function tabs(host,items,cur,cb){host.innerHTML='';items.forEach(function(it){if(it==='|'){host.appendChild(el('span','sep'));return}var b=el('button',null,it[1]);b.setAttribute('aria-pressed',String(it[0]===cur()));b.onclick=function(){cb(it[0]);tabsRefresh()};b._v=it[0];b._cur=cur;host.appendChild(b)})}
+function tabsRefresh(){document.querySelectorAll('.mf .tabs button').forEach(function(b){if(b._cur)b.setAttribute('aria-pressed',String(b._v===b._cur()))})}
+
+/* 선 그래프 — 한 축, 십자선 + 말풍선, 끝 이름표 */
+function lineChart(host,o){
+  host.innerHTML='';var W=host.clientWidth||680,H=o.h||220,m={t:8,r:o.labels?74:12,b:22,l:46};
+  var svg=d3.select(host).append('svg').attr('viewBox','0 0 '+W+' '+H).attr('role','img').attr('aria-label',o.title||'');
+  var n=o.dates.length,x=d3.scaleLinear().domain([0,Math.max(1,n-1)]).range([m.l,W-m.r]);
+  var all=[];o.series.forEach(function(s){s.v.forEach(function(v){if(v!=null)all.push(v)})});
+  if(!all.length){host.appendChild(el('p','mut sm','자료 없음(확인 불가)'));return}
+  var lo=d3.min(all),hi=d3.max(all);if(o.zero){lo=Math.min(lo,0);hi=Math.max(hi,0)}var pad=(hi-lo)*0.06||1;
+  var y=d3.scaleLinear().domain([lo-pad,hi+pad]).range([H-m.b,m.t]).nice(4);
+  var g=svg.append('g').attr('class','grid');y.ticks(4).forEach(function(t){g.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(t)).attr('y2',y(t))});
+  var ax=svg.append('g').attr('class','ax');
+  y.ticks(4).forEach(function(t){ax.append('text').attr('x',m.l-6).attr('y',y(t)+4).attr('text-anchor','end').text(d3.format(',')(t))});
+  var nt=Math.max(2,Math.floor((W-m.l-m.r)/90)),step=Math.max(1,Math.floor(n/nt));
+  for(var i=0;i<n;i+=step){ax.append('text').attr('x',x(i)).attr('y',H-6).attr('text-anchor',i===0?'start':'middle').text(n>400?o.dates[i].slice(0,7):o.dates[i].slice(2))}
+  if(o.zero)svg.append('line').attr('class','zero').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(0)).attr('y2',y(0));
+  var ends=[];
+  o.series.forEach(function(s){
+    var ln=d3.line().defined(function(v){return v!=null}).x(function(v,i){return x(i)}).y(function(v){return y(v)});
+    svg.append('path').attr('d',ln(s.v)).attr('fill','none').attr('stroke',s.c).attr('stroke-width',2).attr('stroke-linejoin','round');
+    for(var i=n-1;i>=0;i--)if(s.v[i]!=null){ends.push({s:s,y:y(s.v[i]),v:s.v[i]});break}
+  });
+  if(o.labels){ends.sort(function(a,b){return a.y-b.y});for(var k=1;k<ends.length;k++)if(ends[k].y-ends[k-1].y<13)ends[k].y=ends[k-1].y+13;
+    ends.forEach(function(e){svg.append('text').attr('class','endl').attr('x',W-m.r+6).attr('y',e.y+4).text(e.s.n)})}
+  var cross=svg.append('line').attr('stroke','var(--mut)').attr('stroke-width',1).attr('y1',m.t).attr('y2',H-m.b).style('display','none');
+  var dots=o.series.map(function(s){return svg.append('circle').attr('r',4).attr('fill',s.c).attr('stroke','var(--panel)').attr('stroke-width',2).style('display','none')});
+  var tip=el('div','tip');tip.style.display='none';host.appendChild(tip);
+  function mv(ev){var r=host.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width,i=Math.round(x.invert(px));i=Math.max(0,Math.min(n-1,i));
+    cross.attr('x1',x(i)).attr('x2',x(i)).style('display',null);
+    var h='<b>'+o.dates[i]+'</b>';o.series.forEach(function(s,k){var v=s.v[i];if(v==null){dots[k].style('display','none');return}dots[k].attr('cx',x(i)).attr('cy',y(v)).style('display',null);h+='<br><i style="background:'+s.c+'"></i>'+s.n+' '+(o.sign?sg(v,o.dec):f(v,o.dec))+(o.unit||'')});
+    tip.innerHTML=h;tip.style.display='block';var tx=x(i)*r.width/W+12;if(tx+tip.offsetWidth>r.width)tx=x(i)*r.width/W-tip.offsetWidth-12;tip.style.left=Math.max(0,tx)+'px';tip.style.top='4px'}
+  function out(){cross.style('display','none');dots.forEach(function(d){d.style('display','none')});tip.style.display='none'}
+  svg.append('rect').attr('x',m.l).attr('y',m.t).attr('width',W-m.l-m.r).attr('height',H-m.t-m.b).attr('fill','transparent').on('pointermove',mv).on('pointerdown',mv).on('pointerleave',out);
+}
+function tail(a,n){return n?a.slice(-n):a}
+
+function drawLede(){
+  var a=D.asof,fl=D.flows,L=[];
+  var t=function(k){return (D.tiles||[]).filter(function(x){return x.key===k})[0]||{}};
+  var mc=t('mcap'),dp=t('deposit'),crd=t('credit');
+  L.push('주식으로 들어가 있는 돈(코스피+코스닥 시가총액)은 <b class="num">'+f(mc.value,0)+'조원</b>, 사려고 기다리는 돈(고객예탁금)은 <b class="num">'+f(dp.value)+'조원</b>, 빌려서 들어온 돈(신용융자)은 <b class="num">'+f(crd.value)+'조원</b>입니다.');
+  var h=D.holdings&&D.holdings.foreign_value;if(h)L.push('외국인은 '+h.asof.slice(0,7).replace('-','년 ')+'월 말 기준 상장주식 <b class="num">'+f(h.value_jo,0)+'조원</b>(시가총액의 '+f(h.share_pct)+'%)을 들고 있습니다(금융감독원).');
+  ['kospi','kosdaq'].forEach(function(mk){if(!fl[mk])return;var s=fl[mk].sums,p=function(w){return D.main.map(function(g){var v=s[w][g];return g+' <span class="num '+cl(v)+'">'+sg(v,2)+'조</span>'}).join(' · ')};
+    L.push(MK[mk]+' 최근 20거래일: '+p('20일')+' / 올해: '+p('올해'))});
+  if(D.now&&D.now.length){var n=D.now[0];L.push('과거 기준으로 지금 눈에 띄는 자리: '+nowText(n))}
+  else L.push('과거 기준으로 뚜렷한 뒤 성적이 따라온 자리(상위·하위 20%)에 지금 들어와 있는 변수는 없습니다.');
+  $('#lede').innerHTML='<b>한눈에</b><ul><li>'+L.join('</li><li>')+'</li></ul>';
+  $('#asof').innerHTML='기준일 — 시세·시가총액 '+md(a.market)+' · 투자자별 순매수 '+md(a.flows)+' · 금투협(예탁금·신용) '+md(a.kofia)+(a.funds?' · 펀드 '+md(a.funds):'')+' · 외국인 보유 '+md(a.foreign)+' · 계산 '+(D.built||'').replace('T',' ').slice(0,16)+
+    ((D.status&&D.status.errors&&D.status.errors.length)?' · <span class="up">수집 문제 '+D.status.errors.length+'건(아래 6절)</span>':'');
+}
+function nowText(n){return MK[n.market]+' '+n.var+(n.kind==='순매수'?' '+n.w+'일 순매수':' '+n.w+'일 변화')+'가 최근 3년 가운데 '+(n.side==='top'?'상위':'하위')+' '+(n.side==='top'?(100-n.rank):n.rank)+'% 자리 — 과거 이런 때 뒤 '+n.h+'거래일 평균 <span class="num '+cl(n.mean)+'">'+sg(n.mean,2)+'%</span>(평소 '+sg(n.base,2)+'%), 오른 비율 '+f(n.up,0)+'%(평소 '+f(n.base_up,0)+'%)'}
+
+function drawTiles(){
+  var h=$('#tiles');h.innerHTML='';
+  D.tiles.forEach(function(t){var d=el('div','tile');
+    var u=t.unit==='%'?'%':'조원';
+    d.innerHTML='<span class="k">'+t.label+'</span><b>'+(t.value==null?'확인 불가':f(t.value,t.unit==='%'?2:(t.value<10?2:(t.value<1000?1:0))))+(t.value==null?'':'<small>'+u+'</small>')+'</b>'+
+      (t.value==null?'':'<span class="d"><span class="'+cl(t.d1)+'">'+sg(t.d1,t.unit==='%'||Math.abs(t.d1)<1?2:1)+'</span> · <span class="'+cl(t.d20)+'">'+sg(t.d20,t.unit==='%'||Math.abs(t.d20)<1?2:1)+'</span> <span class="mut">'+md(t.asof)+' '+t.src+'</span></span>');
+    h.appendChild(d)});
+  var r=D.ratios||{},p=[];
+  if(r.deposit_to_mcap!=null)p.push('예탁금 ÷ 시가총액 '+f(r.deposit_to_mcap,2)+'%');
+  if(r.credit_to_mcap!=null)p.push('신용융자 ÷ 시가총액 '+f(r.credit_to_mcap,2)+'%');
+  if(r.credit_to_deposit!=null)p.push('신용융자 ÷ 예탁금 '+f(r.credit_to_deposit,1)+'%');
+  $('#ratios').textContent=p.join(' · ');
+}
+
+function drawHold(){
+  var H=D.holdings||{},h=$('#hold');h.innerHTML='';
+  var fv=H.foreign_value,np=H.nps,t=el('div','tiles');
+  if(fv)t.appendChild(el('div','tile','<span class="k">외국인 보유액(금액 기준) · '+fv.asof+'</span><b>'+f(fv.value_jo,0)+'<small>조원</small></b><span class="d">시가총액의 '+f(fv.share_pct)+'% · 전월 '+f(fv.prev_value_jo,0)+'조원('+f(fv.prev_share_pct)+'%)</span>'));
+  if(fv)t.appendChild(el('div','tile','<span class="k">외국인 밖(개인·기관·법인 등) · '+fv.asof+'</span><b>'+f(100-fv.share_pct)+'<small>%</small></b><span class="d mut">금액 기준으로 더 나눈 공개 통계는 없음(확인 불가)</span>'));
+  if(np)t.appendChild(el('div','tile','<span class="k">국민연금 국내주식 · '+np.asof+'</span><b>'+f(np.value_jo,0)+'<small>조원</small></b><span class="d mut">'+np.note+'</span>'));
+  var ow=H.by_shares&&H.by_shares.owners;if(ow)t.appendChild(el('div','tile','<span class="k">주식 소유자 수 · '+H.by_shares.asof+'</span><b>'+f(ow.total_man,0)+'<small>만 명</small></b><span class="d mut">개인 '+f(ow.individual_man,0)+'만 명 · 개인 소유 '+f(ow.individual_shares_eok,0)+'억 주 / 전체 '+f(ow.total_shares_eok,0)+'억 주</span>'));
+  h.appendChild(t);
+  var bs=H.by_shares;if(bs){var c=el('div','card');c.appendChild(el('h3',null,bs.label+' · '+bs.asof));
+    var cols={'법인(기관·일반법인)':'var(--s3)','개인':'var(--s2)','외국인':'var(--s1)'};
+    bs.markets.forEach(function(m){c.appendChild(el('div','sm',m.market));var b=el('div','hb');m.rows.forEach(function(r){var s=el('span');s.style.width=r.pct+'%';s.style.background=cols[r.who];s.title=r.who+' '+r.pct+'% ('+r.eok_shares+'억 주)';b.appendChild(s)});c.appendChild(b);
+      c.appendChild(el('div','hbl',m.rows.map(function(r){return '<span><i style="background:'+cols[r.who]+'"></i>'+r.who+' <b class="num">'+f(r.pct)+'%</b> <span class="mut num">'+f(r.eok_shares,0)+'억 주</span></span>'}).join('')))});
+    c.appendChild(el('p','mut sm','주식 수로 센 비중이라 값이 싼 주식이 많은 쪽(개인·코스닥)이 크게 보입니다. 금액으로는 외국인 비중이 훨씬 큽니다(위 칸). 출처: '+bs.source+' · '+(fv?fv.source:'')+(np?' · '+np.source:'')));
+    h.appendChild(c)}
+}
+
+function drawFlows(){
+  var s=D.series,mk=S.mk,n=S.rng,dates=tail(s.dates,n),net=s.net[mk];
+  var px=mk==='kosdaq'?s.kosdaq:s.kospi;
+  $('#fl-t1').textContent=(mk==='kosdaq'?'코스닥':'코스피')+' 지수';
+  lineChart($('#ch-idx'),{dates:dates,series:[{n:mk==='kosdaq'?'코스닥':'코스피',c:'var(--idx)',v:tail(px,n)}],h:170,dec:2,title:'지수'});
+  $('#fl-t2').textContent=MK[mk]+' 누적 순매수(조원)';
+  var ser=D.main.map(function(g){var a=tail(net[g],n),c=0,o=[];a.forEach(function(v){if(v==null){o.push(o.length?c:null)}else{c+=v;o.push(Math.round(c*100)/100)}});return {n:g,c:COL[g],v:o}});
+  $('#fl-leg').innerHTML=ser.map(function(x){return '<span><i style="background:'+x.c+'"></i>'+x.n+'</span>'}).join('');
+  lineChart($('#ch-cum'),{dates:dates,series:ser,h:250,zero:true,sign:true,dec:2,unit:'조',labels:true,title:'누적 순매수'});
+  var F=D.flows[mk],W=['1일','5일','20일','60일','올해','250일'],sub={'금융투자':1,'투신·사모':1,'연기금':1,'보험·은행·기타금융':1};
+  $('#fl-t3').textContent=MK[mk]+' 투자자별 순매수(조원) — '+F.asof+' 까지';
+  var h='<tr><th>투자자</th>'+W.map(function(w){return '<th>'+w+'</th>'}).join('')+'</tr>';
+  D.groups.forEach(function(g){h+='<tr'+(sub[g]?' class="sub"':'')+'><td>'+g+'</td>'+W.map(function(w){var v=F.sums[w][g];return '<td class="num '+cl(v)+'">'+sg(v,2)+'</td>'}).join('')+'</tr>'});
+  $('#fl-tbl').innerHTML=h;
+}
+
+function drawKof(){
+  var s=D.series,n=S.kr,host=$('#kf');host.innerHTML='';
+  [['deposit','고객예탁금(조원)'],['credit','신용융자 잔고(조원)'],['misu','위탁매매 미수금(조원)'],['stock_fund','주식형 펀드 설정액(조원)'],['rp','대고객 RP 매도잔고(조원)'],['fore:ratio','코스피 외국인 보유 비중(%)']].forEach(function(it){
+    var a=it[0].indexOf('fore:')===0?(s.fore||{})[it[0].slice(5)]:(s.kof||{})[it[0]];if(!a)return;
+    var c=el('div','card');c.appendChild(el('h3',null,it[1]));var ch=el('div','chart');c.appendChild(ch);host.appendChild(c);
+    var v=tail(a,n),d=tail(s.dates,n),i0=0;while(i0<v.length&&v[i0]==null)i0++;
+    lineChart(ch,{dates:d.slice(i0),series:[{n:it[1].replace(/\(.*/,''),c:'var(--s1)',v:v.slice(i0)}],h:170,dec:2,title:it[1]})});
+}
+
+function drawImpact(){
+  $('#imp-how').textContent='2015년부터의 일별 자료로 봤습니다. 「많이 들어온 때」는 그 묶음의 순매수(시가총액 대비)가 직전 3년 가운데 상위 20%였던 날, 「많이 빠진 때」는 하위 20%였던 날입니다. 그 뒤 지수 등락을 평소와 견줍니다. 겹치는 기간은 표본을 줄여 셌고, 차이가 뚜렷하지 않으면 「구분 안 됨」으로 적습니다.';
+  var nb=$('#nowbox');
+  if(D.now&&D.now.length)nb.innerHTML='<h3>지금 자리 <span class="mut sm">— 과거에 뒤 성적이 갈렸던 자리 가운데 지금 해당하는 것</span></h3><ul style="margin:4px 0;padding-left:18px">'+D.now.slice(0,8).map(function(n){return '<li><span class="pill">'+n.cls+'</span> '+nowText(n)+' <span class="mut sm">표본 약 '+f(n.n_eff,0)+'번</span></li>'}).join('')+'</ul>';
+  else nb.innerHTML='<h3>지금 자리</h3><p class="mut" style="margin:0">과거에 뒤 성적이 갈렸던 자리(상위·하위 20%)에 지금 들어와 있는 변수가 없습니다.</p>';
+  var dr=(D.drive||{})[S.imk]||[],h='<tr><th>기간</th>'+D.main.map(function(g){return '<th>'+g+'</th>'}).join('')+'</tr>';
+  dr.forEach(function(x){h+='<tr><td><span class="pill">'+x.cls+'</span> '+x.w+'거래일</td>'+D.main.map(function(g){var v=x.corr[g];return '<td class="num '+cl(v)+'">'+sg(v,2)+'</td>'}).join('')+'</tr>'});
+  $('#drv-tbl').innerHTML=h;
+  var rows=D.impact.filter(function(m){return m.market===S.imk&&m.cls===S.cls});
+  $('#imp-t').innerHTML=MK[S.imk]+' · '+S.cls+' — 돈이 많이 들어온 뒤·빠진 뒤의 지수 <span class="mut sm">(등락 %, 괄호는 오른 비율)</span>';
+  h='<tr><th>변수</th><th>보는 기간 → 뒤</th><th>평소</th><th>많이 들어온(늘어난) 뒤</th><th>많이 빠진(줄어든) 뒤</th><th>지금 자리</th><th class="l">판정</th></tr>';
+  rows.forEach(function(m){var c=function(o){return '<span class="'+cl(o.diff)+'">'+sg(o.mean,2)+'</span> <span class="mut">('+f(o.up,0)+'%)</span>'};
+    h+='<tr><td>'+m.var+(m.kind==='잔고 변화'?' <span class="mut sm">변화</span>':'')+'</td><td class="num">'+m.w+'일 → '+m.h+'일</td><td class="num">'+sg(m.base,2)+' <span class="mut">('+f(m.base_up,0)+'%)</span></td><td class="num">'+c(m.top)+'</td><td class="num">'+c(m.bot)+'</td><td class="num">'+(m.rank_now==null?'–':'하위부터 '+f(m.rank_now,0)+'%')+'</td><td class="l"><span class="pill'+(m.level===2?' s2':'')+'">'+m.verdict+'</span></td></tr>'});
+  $('#imp-tbl').innerHTML=h;
+}
+
+function drawSrc(){
+  var st=D.status||{},e=(st.errors||[]),nt=(D.notes||[]),H=D.holdings||{};
+  var h='<p><b>자료</b> · 투자자별 순매수(상세 12구분)·지수·시가총액: KRX 정보데이터시스템 · 고객예탁금·신용융자·미수금·RP: 금융투자협회 · 외국인 보유액: 금융감독원 월간 발표 · 소유자별 주식 수: 한국예탁결제원 연간 발표 · 국민연금: 기금운용본부 공시.</p>'+
+  '<p><b>읽는 법</b> · 순매수는 「누가 샀다」가 아니라 「누가 누구에게서 샀나」의 한쪽 면입니다. 모든 투자자를 더하면 0입니다. · 동행 상관이 높다고 그 투자자가 지수를 움직였다는 뜻은 아닙니다(오르니까 샀을 수도 있음). · 뒤 성적은 2015년 이후 한 번의 역사에서 나온 값이라 장기(120·250거래일)는 서로 겹치지 않는 표본이 열 번 안팎뿐입니다. · 금투협 잔고는 다음 영업일 공표라 하루 늦춰 계산했습니다. · 변수·기간을 '+D.impact.length+'줄 한꺼번에 봤으므로 우연히 뚜렷해 보이는 줄이 몇 개 섞일 수 있습니다. 한 줄만 보고 판단하지 말고 여러 기간에서 같은 방향인지 보십시오. · 금융감독원의 외국인 보유액·순매수는 결제 기준이고 집계 범위가 달라 KRX 체결 기준 값(1·3절)과 수십조원씩 차이가 납니다.</p>'+
+  '<p><b>없는 통계</b> · 개인·기관·일반법인의 보유액을 금액으로 나눈 통계는 매일은 물론 정기적으로도 공개되지 않습니다(확인 불가). 그래서 2절은 발표된 숫자만 적고 추정으로 채우지 않았습니다. 보유 통계 갱신일: '+(H.updated||'–')+'.</p>'+
+  '<p><b>갱신</b> · 평일 코스피 대시보드 갱신(아침·장 마감·저녁)이 끝날 때마다 GitHub에서 자동으로 다시 계산합니다. 투자자별 순매수 확정치는 저녁 갱신에 들어옵니다. 분석 구간 '+D.method.first+' ~ '+D.asof.market+' ('+f(D.method.days,0)+'거래일).</p>';
+  if(nt.length)h+='<p><b>참고</b> · '+nt.map(function(x){return String(x).replace(/</g,'&lt;')}).join(' · ')+'</p>';
+  if(e.length)h+='<p class="up"><b>수집·계산 문제</b><br>'+e.map(function(x){return String(x).replace(/</g,'&lt;')}).join('<br>')+'</p>';
+  $('#src').innerHTML=h;
+}
+
+function all(){drawLede();drawTiles();drawHold();drawFlows();drawKof();drawImpact();drawSrc()}
+function init(){
+  var mks=[['kospi','코스피']];if(D.series.net.kosdaq)mks.push(['kosdaq','코스닥']);if(D.series.net.all)mks.push(['all','합계']);
+  tabs($('#fl-tabs'),mks.concat(['|',[60,'3개월'],[250,'1년'],[750,'3년'],[0,'전체']]),function(){return null},function(){});
+  var ft=$('#fl-tabs');ft.querySelectorAll('button').forEach(function(b){var isM=typeof b._v==='string';b._cur=function(){return isM?S.mk:S.rng};b.onclick=function(){if(isM)S.mk=b._v;else S.rng=b._v;tabsRefresh();drawFlows()}});
+  tabs($('#kf-tabs'),[[250,'1년'],[750,'3년'],[0,'전체']],function(){return S.kr},function(v){S.kr=v;drawKof()});
+  var im=[['kospi','코스피']];if(D.impact.some(function(m){return m.market==='kosdaq'}))im.push(['kosdaq','코스닥']);
+  tabs($('#imp-tabs'),im.concat(['|',['단기','단기(1~5일)'],['중기','중기(20~60일)'],['장기','장기(120~250일)']]),function(){return null},function(){});
+  $('#imp-tabs').querySelectorAll('button').forEach(function(b){var isM=b._v==='kospi'||b._v==='kosdaq';b._cur=function(){return isM?S.imk:S.cls};b.onclick=function(){if(isM)S.imk=b._v;else S.cls=b._v;tabsRefresh();drawImpact()}});
+  tabsRefresh();$('#body').hidden=false;all();
+  var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(function(){drawFlows();drawKof()},150)});
+}
+fetch('data/money.json?t='+Date.now()).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(j){
+  if(!j.ok){$('#asof').textContent='';var e=$('#err');e.hidden=false;e.textContent='자료가 아직 준비되지 않았습니다. '+((j.notes||[]).join(' · '));return}
+  D=j;init()}).catch(function(x){$('#asof').textContent='';var e=$('#err');e.hidden=false;e.textContent='자료를 읽지 못했습니다: '+x.message});
+})();
+</script>
+</body>
+</html>

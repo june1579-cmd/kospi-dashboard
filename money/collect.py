@@ -176,7 +176,8 @@ def main():
     old = {}
     try: old = json.load(open(DATA / 'status.json', encoding='utf-8'))
     except Exception: pass
-    if status['krx'].get('skipped') and old.get('krx'): status['krx'] = dict(old['krx'], skipped_now=True)
+    if status['krx'].get('skipped') and old.get('krx'): status['krx'] = dict({k: v for k, v in old['krx'].items() if k != 'skipped'}, skipped_now=True)
+    if '--no-naver' in a: status['naver'] = {'skipped': True}
     json.dump(status, open(DATA / 'status.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     log(json.dumps(status, ensure_ascii=False))
 

@@ -136,6 +136,22 @@
    ]
   },
   {
+   "id": "money",
+   "label": "돈의 흐름",
+   "workflows": [
+    "money"
+   ],
+   "fresh": [
+    {
+     "br": "main",
+     "path": "docs/money/data/money.json",
+     "label": "돈의 흐름 웹판 자료",
+     "max_h": 30,
+     "trading_only": true
+    }
+   ]
+  },
+  {
    "id": "lab",
    "label": "연구소·Signal A",
    "workflows": [
