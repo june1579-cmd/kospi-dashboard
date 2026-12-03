@@ -13,6 +13,8 @@ import requests
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, 'data'); OUT = os.path.join(ROOT, 'out')
+sys.path.insert(0, ROOT)
+from gzsave import save_csv_gz  # noqa: E402  2026-12-03 U-1203-1: 같은 내용이면 안 쓰고, 쓰면 gzip 머리 시각 0
 os.makedirs(DATA, exist_ok=True); os.makedirs(OUT, exist_ok=True)
 UA = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36', 'Accept': '*/*'}
 LOG = {}
@@ -60,8 +62,10 @@ def yf_daily():
     A = pd.concat(rows, ignore_index=True)
     p = os.path.join(DATA, 'us_ohlc.csv.gz')
     if os.path.exists(p):   # 야후가 이번에 빠뜨린 종목·날짜는 전에 받은 값으로 지킴
-        A = pd.concat([pd.read_csv(p, parse_dates=['date']), A]).drop_duplicates(['date', 'ticker'], keep='last').sort_values(['ticker', 'date'])
-    A.round(6).to_csv(p, index=False)
+        A = pd.concat([pd.read_csv(p, parse_dates=['date']), A]).drop_duplicates(['date', 'ticker'], keep='last')
+    # 2026-12-03 업그레이드 요청 U-1203-1: 종목 순 → 날짜 순(새 날짜가 파일 끝에 붙어 git 이 차이만 저장). 열·값 그대로, 읽는 곳은 피벗·종목 거르기라 행 순서와 무관
+    A = A.sort_values(['date', 'ticker'], kind='stable').reset_index(drop=True)
+    save_csv_gz(A.round(6), p, index=False)
     note('yahoo_daily', A)
     LOG['yahoo_daily']['tickers'] = {t: [int((A.ticker == t).sum()), str(A[A.ticker == t].date.min().date()) if (A.ticker == t).any() else None] for t in YF}
 
@@ -78,8 +82,9 @@ def yf_hourly():
     A = pd.concat(rows, ignore_index=True)
     p = os.path.join(DATA, 'us_fut_hourly.csv.gz')
     if os.path.exists(p):   # 야후가 지우는 옛 구간을 지키려고 이어 붙임
-        old = pd.read_csv(p, parse_dates=['kst']); A = pd.concat([old, A]).drop_duplicates(['kst', 'ticker'], keep='last').sort_values(['ticker', 'kst'])
-    A.round(4).to_csv(p, index=False); note('yahoo_hourly', A, date_col='kst')
+        old = pd.read_csv(p, parse_dates=['kst']); A = pd.concat([old, A]).drop_duplicates(['kst', 'ticker'], keep='last')
+    A = A.sort_values(['kst', 'ticker'], kind='stable').reset_index(drop=True)   # 2026-12-03 U-1203-1: 시각 순(위와 같은 까닭)
+    save_csv_gz(A.round(4), p, index=False); note('yahoo_hourly', A, date_col='kst')
 
 
 def cboe_index():

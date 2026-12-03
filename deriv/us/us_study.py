@@ -15,6 +15,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__)); DERIV = os.path.dirname(ROOT)
 sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(DERIV, 'lab'))
 import lab_common as L  # noqa: E402
 import us_features as UF  # noqa: E402
+from gzsave import save_csv_gz  # noqa: E402  2026-12-03 U-1203-1
 
 OUT = os.path.join(ROOT, 'out'); os.makedirs(OUT, exist_ok=True)
 HS = [1, 2, 3, 5, 10, 20]
@@ -45,7 +46,7 @@ def first_day(mask, gap=5):
 def main():
     B = UF.build(); F, Q, td, k2 = B['F'], B['Q'], B['td'], B['k2']
     fut = L.prices()['K200F']
-    F.round(4).to_csv(os.path.join(OUT, 'features_kr.csv.gz')); Q.round(4).to_csv(os.path.join(OUT, 'features_pct.csv.gz'))
+    save_csv_gz(F.round(4), os.path.join(OUT, 'features_kr.csv.gz')); save_csv_gz(Q.round(4), os.path.join(OUT, 'features_pct.csv.gz'))   # 2026-12-03 U-1203-1: 내용 같으면 안 씀·gzip 머리 시각 0
     cands = []; grp = {f: g for g, fs in UF.GROUP.items() for f in fs}
     for f in [x for fs in UF.GROUP.values() for x in fs]:
         if f not in F: continue
