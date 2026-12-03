@@ -16,7 +16,7 @@
 
 | 시스템 | 하는 일 | 워크플로 | 주요 결과 파일 | 설명 문서 |
 |---|---|---|---|---|
-| 코스피 대시보드 | 평일 세 구분(아침 확정·잠정·확정)으로 자료 수집 → 엑셀 갱신 → 재계산 → 웹판·카카오톡. 장중 도달 확률과 그 정시 시계 배포도 이 묶음. 장중 도달 확률 새 판(08:10~20:10판)용 1분봉·모형과 20:10판 | `dashboard-update` · `market-extra` · `reach` · `cfclock-deploy` · `reach-bars` · `reach-night` | `docs/meta.json`(웹판 자료) · `state/kakao_sent.json`(카톡 발송 기록) | 이 문서 |
+| 코스피 대시보드 | 평일 세 구분(아침 확정·잠정·확정)으로 자료 수집 → 엑셀 갱신 → 재계산 → 웹판·카카오톡. 장중 도달 확률과 그 정시 시계 배포도 이 묶음. 장중 도달 확률 새 판(08:10~20:10판)용 1분봉·모형과 20:10판 | `dashboard-update` · `market-extra` · `reach` · `cfclock-deploy` · `reach-bars` · `reach-night` · `rt-test`(지금판 중계 메움·한국투자 실시간 시험, 손으로 또는 cfclock 이 부름) · `rtrelay-deploy`(지금판 실시간 중계 배포, `rtrelay/` 가 바뀌면) | `docs/meta.json`(웹판 자료) · `state/kakao_sent.json`(카톡 발송 기록) | 이 문서 |
 | AI 경고판 | AI 선행지표 경고판 — 숫자 수집·기준일 점검·단계 계산·웹판, 변화가 생기면 카카오톡 | `ai-board` · `ai-board-alert` (다른 가지) ai-feed | `ai_board/status.json`(계산 결과) · `docs/ai/data`(웹판 자료) | `ai_board/CLAUDE_RUN.md` |
 | 선물옵션·미국 옵션 | 미국·한국 선물옵션 대시보드(웹판 `docs/fo/`), 미국·한국 연동 계산(웹판 10절), 미국 옵션 아침 추정(07:40 카카오톡)·OCC 공식 확정(낮 카카오톡)·공개 시각 측정 | `fo-dashboard` · `usk` · `us-walls` · `occ-walls` · `pub-watch` | `docs/fo/data` · `uswalls/latest.json` · `uswalls/occ_latest.json` · `deriv-research` 가지 `deriv/us/out/dash.json` | `fo/README.md` · `uswalls/README.md` |
 | 통합 결론 | 지수 방향을 다루는 모든 판(정밀 검증 확률·국면·큰 흐름·매매 신호·외국인 투매·VIX 신호·애프터마켓·야간선물·간밤 미국)을 같은 잣대(걷기 전진, 기준선 대비 Brier)로 채점해 실력이 확인된 판만 하나의 확률로 합치고, 1~10거래일 뒤 방향·범위를 기록·채점. 초·분 단위(1초·10초·1분·10분 뒤) 식도 여기서 맞추고 웹판이 실시간 시세로 매초 다시 계산. 장중 도달 확률·연구소 조합은 뺌(2026-12-02 사용자 지정) | `verdict` | `docs/verdict/data/verdict.json`(웹판 자료) · `verdict/data/pred_log.csv`(예측 기록) · `verdict/data/micro_log.csv`(초·분 판 날짜별 성적) | 아래 「통합 결론」 |
@@ -27,14 +27,14 @@
 | 분봉 수집기·한국투자 API | 한국투자증권(KIS) API 연결·호출 한도 시험, PC 분봉 수집기 알림 전달·감시, 장중 선물 수급 수집(5초 간격)과 09:10판 장중 도달 확률(`intraday-flow` — 새 판 6개(08:10·08:50·10:00·13:00·14:50·15:40) 계산 포함) | `kis-connect-test` · `kis-minute-probe` · `kis-pc-selftest` · `kis-rate-recheck` · `pc-notify` · `pc-watchdog` · `intraday-flow` · `kis-night-check`(야간선물 한국투자 API 대조 시험, 손으로만) | `intraday-data` 가지(분봉 기록) | `kis/README.md` |
 | 반대매매 당일 예정치 | 그날 저녁까지의 값으로 반대매매 예정치를 내고, 금투협 확정치가 나오면 바꾼다. 계산은 `dashboard-update` 안에서 돈다(`run_pipeline.py` 의 「5a3 반대매매 예정치」) | (다른 가지) liq-nowcast · liq-lines | `state/liq_nowcast_live.csv`(예정치 기록) | 없음(아래 「설명 문서가 없는 폴더 세 개」) |
 | 감시·수리·업그레이드 | 한 시간마다 워크플로 실패·자료 멈춤 감시와 안전한 재시도, 안 풀리면 수리 요청. 운영 점검 숫자 모으기, 업그레이드 요청 동기화·카카오톡, 깨우기 장치 배포 | `watchdog` · `ops-audit` · `ops-sync` · `ops-notify` · `wake-deploy` (다른 가지) pages-build-deployment | `ops/systems.json` 에는 없음 — 감시 상태 `report/watchdog.md`, 수리 요청 `state/repair_request.json`, 업그레이드 대기열 `ops/upgrade_queue.json`, 점검 숫자 `docs/ops/data/` | `REPAIR_AGENT.md` · `UPGRADE_AGENT.md` · `ops/wake/README.md` |
-| 시험·탐색(일회성) | 자료 출처 시험, 해마다 1월 초 외국인 투매 신호 조합 다시 뽑기, 묶음 규칙 + 연구소 신호 합친 성적 계산 | `probe` · `fpanic-yearly` · `combine-study` · `reach-probe`(한국투자 API 시험, 손으로만) (다른 가지) combo-probe · top50-probe · turn-probe · turn-pre · surge-pre · dart-keycheck | 없음 | 없음 |
+| 시험·탐색(일회성) | 자료 출처 시험, 해마다 1월 초 외국인 투매 신호 조합 다시 뽑기, 묶음 규칙 + 연구소 신호 합친 성적 계산 | `probe` · `fpanic-yearly` · `combine-study` · `reach-probe`(한국투자 API 시험, 손으로만) · `research-reentry`(재진입 기다리는 날 다시 검증, 손으로만, 결과 `reentry-wait` 가지) (다른 가지) combo-probe · top50-probe · turn-probe · turn-pre · surge-pre · dart-keycheck | 없음 | 없음 |
 
 ## 정해진 시각 장치 두 개
 
 GitHub 자체 예약(cron)이 이 저장소에서 몇 시간씩 늦거나 빠져서, 정확한 Cloudflare 예약이 정해진 시각에 GitHub 워크플로 실행을 요청한다. 둘 다 계산은 하지 않고 실행 요청만 한다. GitHub 예약은 예비로 남아 있다.
 
 - **`kospi-wake`**(`ops/wake/`, 배포 `wake-deploy`): 매분 깨어 대상 워크플로의 예약 식과 지금 시각을 맞춰 보고, 맞으면 그 예약 식을 `slot` 입력에 넣어 `workflow_dispatch` 로 부른다. 이렇게 돈 실행은 이름에 「· 깨우기」가 붙고 예약으로 돈 것과 똑같이 움직인다. 늦게 온 예약 실행은 첫 단계(`ops/wake/guard.py`)가 스스로 취소한다. 대상은 `ops/wake/targets.json`(지금 13개: `watchdog` · `pub-watch` · `krx-pub-watch` · `dashboard-update` · `fo-dashboard` · `usk` · `us-walls` · `occ-walls` · `ai-board` · `kis-rate-recheck` · `pc-watchdog` · `audit` · `ops-audit`), 켜짐 여부는 `ops/wake/active.json`. 설명·끄는 법: `ops/wake/README.md`.
-- **`kospi-reach-clock`**(`cfclock/`, 배포 `cfclock-deploy`): 평일 한국 시각 06:31·06:45·07:20·08:20(06:50판 계산·확인), 08:02·08:13·08:30(오전 수급 수집 출발·확인 — 08:10판 때문에 08:02), 12:02·12:15(오후 수급 수집 출발 확인), 16:21·16:45(16:20판 계산·확인), 16:35(새 판용 1분봉 더하기·다시 학습 `reach-bars`), 20:07·20:20(20:10판 `reach-night` 계산·확인)에 워크플로를 부른다. '확인' 시각에는 결과 파일(`docs/reach/data/pre.json`·`eve.json`·`b2010.json`)이나 진행 중인 실행이 이미 있으면 부르지 않는다.
+- **`kospi-reach-clock`**(`cfclock/`, 배포 `cfclock-deploy`): 평일 한국 시각 06:31·06:45·07:20·08:20(06:50판 계산·확인), 08:02·08:13·08:30(오전 수급 수집 출발·확인 — 08:10판 때문에 08:02), 12:02·12:15(오후 수급 수집 출발 확인), 16:21·16:45(16:20판 계산·확인), 16:35(새 판용 1분봉 더하기·다시 학습 `reach-bars`), 20:07·20:20(20:10판 `reach-night` 계산·확인)에 워크플로를 부른다. '확인' 시각에는 결과 파일(`docs/reach/data/pre.json`·`eve.json`·`b2010.json`)이나 진행 중인 실행이 이미 있으면 부르지 않는다. 그 밖에 장중 3분마다 지금판 중계 감시·자동 복구(`rt-test` relay), 야간장 15분마다 야간선물 중계 감시(`night-rt`)도 한다(`cfclock/wrangler.toml` 둘째·셋째 예약).
 
 ## 설명 문서가 없는 폴더 세 개
 
