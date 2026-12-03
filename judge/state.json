@@ -36,5 +36,9 @@
    "n_live": 1,
    "diff_pct": -10.7
   }
- ]
+ ],
+ "aci": {
+  "status": "shadow",
+  "since": null
+ }
 }
