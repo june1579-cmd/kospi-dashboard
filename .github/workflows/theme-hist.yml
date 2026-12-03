@@ -1,0 +1,60 @@
+# 테마 강세 — 과거 자료 받기(2026-12-03). 한국투자 조회만(로그인 없음). 실시간 수집기들이 끝난 뒤(평일 20:25) 돈다.
+#   1) 일봉(전 종목 약 250거래일) — 처음 한 번만 받는다(약 45분). 그 뒤로는 theme-rt 의 15:40 기록으로 이어 붙는다
+#   2) 과거 1분봉 → 5분 눈금 묶음 지표(최근 20거래일, 묶음별 거래대금 상위 종목만 — 하루 약 14분). 날짜 하나씩 저장하므로 끊겨도 다음 날 이어 받고, 다 받은 뒤에는 바로 끝난다
+#   끝나면 theme(통계) 워크플로가 이어서 돈다. 호출은 초당 약 4건(같은 키 한도 초당 10건 — 밤에는 야간선물 조회·PC 분봉 수집기와 나눠 씀).
+# 손으로 돌리기: Actions → theme-hist → Run workflow (dry 에 true = 종목 수를 줄여 시험만, 저장 없음)
+name: theme-hist
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '25 11 * * 1-5'   # 20:25 KST 월~금
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      dry: {description: 'true = 시험(종목 120개·3일, 저장 없음)', default: 'false'}
+      days: {description: '과거 분봉 날짜 수', default: '20'}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: theme-hist
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    env:
+      TZ: Asia/Seoul
+      KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+      KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2 numpy==2.5.3
+      - name: 시험(저장 없음)
+        if: ${{ github.event.inputs.dry == 'true' }}
+        run: |
+          mkdir -p _td
+          python theme/hist.py daily --td _td --limit 120
+          python theme/hist.py minute --td _td --limit 120 --days 3
+          python theme/analyze.py --td _td
+          python3 -c "
+          import json;j=json.load(open('docs/theme/data/theme.json'));s=j['surv'];print({k:v for k,v in s.items() if k not in('table','buckets')})
+          for L,b in s['table'].items():
+              for k,c in b.items(): print(L,k,{x:(y['n'],y['c']) for x,y in c.items()})
+          print('pairs_day',len(j['pairs_day']['by']),list(j['pairs_day']['by'].items())[:2]);print('pairs_intra',len(j['pairs_intra']['by']),list(j['pairs_intra']['by'].items())[:1]);print(j['recent'][-1]['date'],j['recent'][-1]['top'][:3])"
+      - name: 자료 가지(theme-data) 받기
+        if: ${{ github.event.inputs.dry != 'true' }}
+        run: git clone -q -b theme-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _td
+      - name: 일봉(처음 한 번)
+        if: ${{ github.event.inputs.dry != 'true' }}
+        run: python theme/hist.py daily --td _td
+      - name: 과거 분봉 → 5분 눈금
+        if: ${{ github.event.inputs.dry != 'true' }}
+        run: python theme/hist.py minute --td _td --days "${{ github.event.inputs.days || '20' }}" --budget-min 270

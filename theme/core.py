@@ -112,25 +112,30 @@ def bucket(mn):
 
 
 class Survival:
-    """과거 강세 구간의 '지금 시각 기준 남은 시간' 분포로, 지금 강세인 묶음이 앞으로 얼마나 더 이어질지 본다.
-    table = {층: {시각 칸: [[남은 분, 끝까지 감(1)/중간에 끝남(0)], ...]}} — '그 칸의 5분 눈금마다 강세였던 묶음'을 하나씩 센 것(analyze.py 가 만든다).
-    구간 끝(reg 15:30·저녁 20:00)까지 간 것은 '끝까지 감'으로 따로 센다."""
+    """과거 강세 기록으로, 지금 강세인 묶음이 앞으로 얼마나 더 이어질지 본다.
+    table = {층: {시각 칸: {이미 이어진 시간 띠 s·m·l: {'h': [남은 시간 5분 칸별 사례 수 × 80], 'c': 구간 끝까지 간 사례 수, 'n': 사례 수}}}} — analyze.py 가 만든다.
+    사례 하나 = '과거 어느 날 그 시각 칸의 5분 눈금에서 강세였던 묶음 하나'. 구간 끝 = 정규장 15:30, 그 뒤는 20:00."""
     def __init__(self, table, min_n=30):
         self.t = table or {}; self.min_n = min_n
 
     def look(self, layer, now_min, dur_min, sess_end):
-        """→ {'n': 사례 수, 'p30','p60': 30·60분 뒤에도 강세일 확률, 'pend': 구간 끝까지 갈 확률, 'med': 남은 시간 가운데 값(분), 'end': 예상 종료 시각}  사례가 모자라면 None"""
-        key = bucket(now_min); rows = ((self.t.get(layer) or {}).get(key) or {})
-        # 이미 이어진 시간이 비슷한 사례만(짧게·중간·길게)
+        """→ {'n': 사례 수, 'band', 'p30'·'p60': 30·60분 뒤에도 강세일 확률(%), 'pend': 구간 끝까지 갈 확률(%), 'med': 남은 시간 가운데 값(분), 'end': 예상 종료 시각}  사례가 모자라면 None"""
+        cells = ((self.t.get(layer) or {}).get(bucket(now_min)) or {})
         band = 's' if dur_min < 30 else ('m' if dur_min < 90 else 'l')
-        xs = rows.get(band) or []
-        if len(xs) < self.min_n:
-            xs = (rows.get('s') or []) + (rows.get('m') or []) + (rows.get('l') or []); band = 'all'
-        if len(xs) < self.min_n: return None
-        left = sess_end - now_min; n = len(xs)
-        def p(h):
-            if h >= left: return None                    # 구간 끝을 넘는 시점은 따로(pend)
-            return round(100.0 * sum(1 for r, c in xs if r >= h) / n, 1)
-        rem = sorted(r for r, c in xs); med = rem[n // 2]
-        return {'n': n, 'band': band, 'p30': p(30), 'p60': p(60), 'pend': round(100.0 * sum(1 for r, c in xs if c) / n, 1), 'med': med,
-                'end': min2hm(min(sess_end, now_min + med))}
+        c = cells.get(band)
+        if not c or c['n'] < self.min_n:
+            h = [0] * 80; n = cc = 0
+            for x in cells.values():
+                n += x['n']; cc += x['c']; h = [a + b for a, b in zip(h, x['h'])]
+            c = {'h': h, 'n': n, 'c': cc}; band = 'all'
+        n = c['n']; h = c['h']
+        if n < self.min_n: return None
+        left = sess_end - now_min
+        def p(m):
+            if m > left: return None                      # 구간 끝을 넘는 시점은 pend 로 본다
+            return round(100.0 * sum(h[m // 5:]) / n, 1)
+        acc = 0; med = 0
+        for i, v in enumerate(h):
+            acc += v
+            if acc * 2 >= n: med = i * 5; break
+        return {'n': n, 'band': band, 'p30': p(30), 'p60': p(60), 'pend': round(100.0 * c['c'] / n, 1), 'med': med, 'end': min2hm(min(sess_end, now_min + med))}

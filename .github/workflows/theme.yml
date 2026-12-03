@@ -1,0 +1,43 @@
+# 테마 강세 — 통계 만들기(2026-12-03). theme-data 가지의 기록(일봉·5분 눈금·예측)으로 강세 유지 표·테마 사이 관계·예측 채점을 계산해
+# 웹판 자료 docs/theme/data/theme.json 과 평소 비중 theme/data/base.json 을 고친다(계산 theme/analyze.py). 한국투자·KRX 를 부르지 않는다.
+#   · 실시간 수집(theme-rt)·과거 받기(theme-hist)·구성표(theme-map)가 끝날 때마다, 그리고 코드가 바뀌어 올라올 때 돈다.
+# 손으로 돌리기: Actions → theme → Run workflow
+name: theme
+on:
+  workflow_run:
+    workflows: [theme-rt, theme-hist, theme-map]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: ['theme/analyze.py', 'theme/core.py', '.github/workflows/theme.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: theme
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env: {TZ: Asia/Seoul, PYTHONHASHSEED: '0'}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 자료 가지(theme-data) 받기
+        run: git clone -q -b theme-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _td
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy==2.5.3 requests==2.34.2
+      - name: 계산
+        run: python theme/analyze.py --td _td
+      - name: 일봉 잇기 저장(theme-data)
+        run: |
+          cd _td; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A daily; git commit -q -m "테마 강세 일봉 잇기 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
+          for i in 1 2 3; do git pull -q --rebase origin theme-data && git push -q origin HEAD:theme-data && break || sleep 10; done
+      - name: 결과 저장(main) — 바뀐 것이 있을 때만
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add docs/theme/data theme/data/base.json 2>/dev/null
+          git commit -q -m "테마 강세 통계 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break || sleep 10; done

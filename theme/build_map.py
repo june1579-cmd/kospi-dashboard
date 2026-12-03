@@ -108,6 +108,10 @@ def main():
     j = {'asof': now.strftime('%Y-%m-%d %H:%M'), 'theme_asof': now.strftime('%Y-%m-%d') if src == 'naver' else src[5:], 'theme_src': src,
          'note': '세부 테마 = 네이버 증권 테마, 업종 = KRX 지수업종(한국투자 종목 마스터). stocks = 코드: [이름, 시장, 기준가, 전일 시가총액(억원), 표시]',
          'themes': themes, 'sectors': secs, 'stocks': stocks}
+    try:                                                  # 구성이 그대로면 파일을 다시 쓰지 않는다(기준가·시가총액만 매일 바뀌어 저장소가 불어나는 것을 막음)
+        old = json.load(open(OUT, encoding='utf-8')); sig = lambda x: (x['themes'], x['sectors'], {c: [v[0], v[1], v[4]] for c, v in x['stocks'].items()})
+        if sig(old) == sig(j) and '--force' not in sys.argv: print('구성 변화 없음 — 그대로 둠(기준', old.get('asof'), ')'); return
+    except Exception: pass
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(j, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     u = {c for t in themes for c in t['codes']}

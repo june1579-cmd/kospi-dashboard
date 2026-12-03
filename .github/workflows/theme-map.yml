@@ -1,0 +1,36 @@
+# 테마 강세 — 테마·업종 구성표(2026-12-03). 평일 07:20 에 네이버 증권 테마(목록 + 테마마다 한 번, 천천히)와 한국투자 종목 마스터를 받아 theme/data/themes.json 을 고친다.
+# 구성이 그대로면 저장하지 않는다. 네이버가 막히면 앞의 표를 그대로 쓴다. 로그인 없음.
+name: theme-map
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '20 22 * * 0-4'   # 07:20 KST 월~금
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: theme-map
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env: {TZ: Asia/Seoul}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python theme/build_map.py
+      - name: 저장(main) — 구성이 바뀌었을 때만
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add theme/data/themes.json; git commit -q -m "테마 강세 구성표 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break || sleep 10; done
