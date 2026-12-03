@@ -25,7 +25,10 @@ th{position:sticky;top:0;background:var(--bg);font-weight:600;color:var(--mut)}t
 details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
 .hitbox{border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:12px}.hitbox b{font-size:13px}.hitbox table td,.hitbox table th{font-size:12px;padding:3px 5px}
 .stbox{border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin:8px 0}
-.stgrid{margin-top:6px}
+.stgrid{margin-top:4px}
+.stchips{display:flex;flex-wrap:wrap;gap:4px}.stchip{border:1px solid var(--bd);border-radius:999px;padding:1px 8px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums;background:none;cursor:pointer;white-space:nowrap}.stchip.g{color:var(--ok)}.stchip.r{color:var(--bad);border-color:var(--bad);font-weight:700}.stchip[aria-pressed=true]{background:color-mix(in srgb,currentColor 14%,transparent);border-color:currentColor}
+.stprob,.stflow{display:flex;flex-wrap:wrap;gap:3px 5px;margin-top:4px}.stdet{margin-top:5px;padding-top:5px;border-top:1px dashed var(--bd);font-size:12px}.stk{font-size:12px;padding:0 6px;border-radius:4px;white-space:nowrap}.stk b{font-variant-numeric:tabular-nums}.stk i{font-style:normal;font-weight:700}
+.stk.g{background:color-mix(in srgb,var(--ok) 12%,transparent)}.stk.g b{color:var(--ok)}.stk.r{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}.stk.n{color:var(--mut)}.stfull{margin:5px 0 0}.stfull summary{font-size:12px}
 .stt{width:100%;border-collapse:collapse;font-size:12px}.stt th{position:sticky;top:0;background:var(--bg,#fff);z-index:1}.stt td,.stt th{padding:3px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
 .stt td.nmc{font-weight:700;border-right:1px solid var(--bd);background:var(--bg,#fff)}.stt tr.first td{border-top:2px solid var(--bd)}.stt td.bd{white-space:nowrap;font-weight:600}.stt td.v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.stt td.w{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mut)}
 .stt tr.stt-g td:not(.nmc){background:color-mix(in srgb,var(--ok) 10%,transparent)}.stt tr.stt-r td:not(.nmc){background:color-mix(in srgb,var(--bad) 13%,transparent)}.stt tr.stt-g td.v,.stt tr.stt-g td.s{color:var(--ok)}.stt tr.stt-r td.v,.stt tr.stt-r td.s{color:var(--bad)}.stt tr.stt-n td.v,.stt tr.stt-n td.s{color:var(--mut)}
@@ -44,7 +47,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
 <h1>장중 도달 확률 — 코스피200</h1>
 <div class="stbox" id="stbox"><b>자료 수집·적용 상태</b> <span class="mut" id="stsum">자료 읽는 중…</span>
 <div class="stgrid" id="stgrid"></div>
-<p class="mut" style="margin:6px 0 0;font-size:12px"><span style="color:var(--ok)">녹색</span> = 그 판에 맞는 날짜의 값이 수집됨 · <span style="color:var(--bad)">빨강</span> = 아직 수집 전(값이 없거나, 지난 날짜·전날 값) · 회색 = 그 판엔 해당 없음. 같은 자료는 왼쪽에 한 번만 적고, 옆에 그 자료를 쓰는 판(시간대)마다 값·상태·수집 시각을 한 줄씩 적었습니다. 수집 시각 = 그 판이 값을 읽은 시각(값 기준 시각이 있으면 그것, 없으면 계산 시각). ‘판 계산 상태’는 계산이 ‘정상’이고 빨강이 없을 때만 녹색. 날짜별 적중표와 모형 검증의 수집 상태도 이 표에 들어 있습니다. 대상 날짜는 지금 한국 시각 기준으로 보며 공휴일은 따지지 않습니다.</p></div>
+<p class="mut" style="margin:4px 0 0;font-size:11px">판을 누르면 그 판의 자료가 펼쳐집니다 · 칸 = 판 · 수집 시각 · 수집된 수/전체 · <span style="color:var(--ok)">녹색</span> 수집됨 · <span style="color:var(--bad)">빨강</span> 수집 전 · 회색 해당 없음</p></div>
 <p class="mut" id="sub">자료 읽는 중…</p>
 <div class="hitbox" id="hitbox"><b>날짜별 적중</b> <span class="mut">(현물·전날 종가 기준, %. 칸마다 예상(중간값) 고가/저가 → 차이 = 실제 − 예상, ○ = 실제가 그 판의 10~90% 예상 범위 안)</span><div class="stin" id="st-hits"></div><div id="hitsum" class="mut">—</div>
 <div class="tw" style="max-height:220px;margin-top:6px"><table><thead><tr><th class="l">날짜</th><th>실제 고가/저가</th><th>16:20판</th><th>06:50판</th><th>09:10판</th></tr></thead><tbody id="hitrows"></tbody></table></div></div>
@@ -182,17 +185,32 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
     const KEY=Object.fromEntries(Object.entries(NM).map(([k,v])=>[v,k])),SUB=Object.fromEntries(CARDS),TIPS={'검증':'토 09:17·코드 바뀔 때 다시 계산, 8일 넘으면 빨강','적중표':'평일 16:20 뒤 계산, 마지막 장 마감 결과가 없으면 빨강'};
     const short=t=>{const m=String(t||'').match(/\d{4}-(\d{2}-\d{2})[ T](\d{2}:\d{2})/);return m?m[1]+' '+m[2]:(t?String(t):'—');};
     const when=b=>{if(b==='검증')return short(D.eval&&D.eval.meta&&D.eval.meta.built);if(b==='적중표')return short(D.hits&&D.hits.built);const B=D[KEY[b]];return B?short(B.asof||B.built):'—';};
-    const M=new Map(),put=(name,row)=>{if(!M.has(name))M.set(name,[]);M.get(name).push(row);};
-    [...CARDS.map(c=>c[0]),'검증','적중표'].forEach(b=>{
+    const BD={},ORDER=[...CARDS.map(c=>c[0]),'검증','적중표'],M=new Map(),put=(name,row)=>{if(!M.has(name))M.set(name,[]);M.get(name).push(row);if(BD[row.b])BD[row.b].rows.push({name,...row});};
+    ORDER.forEach(b=>{
       const j=window.stCore.judge(b,rows[b],fu),isB=!TIPS[b];
-      if(!j){put('판 계산 상태',{b,k:'bad',value:'자료 없음',why:'아직 계산 전',when:'—'});return;}
+      if(!j){BD[b]={k:'bad',label:'자료 없음',when:'—',rows:[]};put('판 계산 상태',{b,k:'bad',value:'자료 없음',why:'아직 계산 전',when:'—'});return;}
       if(isB){js.push(j);D.stj[b]=j;}
+      BD[b]={k:j.k,label:j.label,when:isB?short(j.built):when(b),rows:[]};
       put(isB?'판 계산 상태':'표 계산 상태',{b,k:j.k==='ok'?'ok':'bad',value:j.label,why:isB?`대상 ${j.date||'—'}`:(j.date?`최근 ${j.date}`:''),when:isB?short(j.built)||when(b):when(b)});
       j.items.forEach(i=>{const dep=/^06:50판 입력: /.test(i.item);put(i.item.replace(/^06:50판 입력: /,''),{b,k:i.k,value:i.value,why:(dep?'06:50판 값을 받아 씀 · ':'')+(i.why||''),when:when(b)});});});
+    // 2026-12-03(사용자 요청 "스크롤하지 않고 공간을 줄이게"): 평소엔 판마다 한 칸(상태 점·수집 시각·수집 수)만 한두 줄로 보이고, 빨강이 있으면 그 자료만 바로 아래 적는다.
+    // 판을 누르면 그 판의 자료가 작은 칸으로 펼쳐지고, 자료별로 묶은 전체 표는 '전체 표' 안에 접어 두었다.
+    const today=window.stCore.kst().iso.slice(5,10),hm=w=>w&&w.slice(0,5)===today?w.slice(6):w,cls=k=>k==='ok'?'g':k==='na'?'n':'r';
+    const chips=document.createElement('div');chips.className='stchips';const prob=document.createElement('div');prob.className='stprob';const det=document.createElement('div');det.className='stdet';
+    const showDet=()=>{const b=drawStatus.sel,o=BD[b];[...chips.children].forEach(c=>c.setAttribute('aria-pressed',c.dataset.b===b?'true':'false'));det.replaceChildren();det.hidden=!o;if(!o)return;
+      const h=document.createElement('b');h.textContent=b+' ';det.appendChild(h);const m=document.createElement('span');m.className='mut';m.textContent=`${SUB[b]||TIPS[b]||''} · ${o.label} · 수집 ${o.when}`;det.appendChild(m);
+      const fl=document.createElement('div');fl.className='stflow';o.rows.filter(r=>!/계산 상태$/.test(r.name)).forEach(r=>{const e=document.createElement('span');e.className='stk '+cls(r.k);e.title=r.why;e.textContent=r.name+' ';const v=document.createElement('b');v.textContent=r.value===''||r.value==null?'—':r.value;e.appendChild(v);if(r.k!=='ok'){const y=document.createElement('i');y.textContent=' '+r.why;e.appendChild(y);}fl.appendChild(e);});det.appendChild(fl);};
+    ORDER.forEach(b=>{const o=BD[b],c=document.createElement('button');c.type='button';c.dataset.b=b;c.className='stchip '+(o.k==='ok'?'g':'r');const n=o.rows.filter(r=>r.k!=='na'&&!/계산 상태$/.test(r.name));
+      c.textContent=`● ${b} ${hm(o.when)} · ${n.filter(r=>r.k==='ok').length}/${n.length}`;c.title=`${SUB[b]||TIPS[b]||''} — ${o.label} · 수집 시각 ${o.when} · 수집 ${n.filter(r=>r.k==='ok').length}/${n.length}개 (누르면 자료가 펼쳐짐)`;
+      c.onclick=()=>{drawStatus.sel=drawStatus.sel===b?null:b;showDet();};chips.appendChild(c);});
+    M.forEach((list,name)=>{const bad=list.filter(r=>r.k!=='ok'&&r.k!=='na');if(!bad.length)return;const e=document.createElement('span');e.className='stk r';e.textContent=`${name} — ${bad.map(r=>r.b).join('·')} `;const y=document.createElement('i');y.textContent=[...new Set(bad.map(r=>/계산 상태$/.test(name)?r.value:r.why))].join(' / ');e.appendChild(y);prob.appendChild(e);});
+    prob.hidden=!prob.children.length;grid.appendChild(chips);grid.appendChild(prob);grid.appendChild(det);showDet();
+    const full=document.createElement('details');full.className='stfull';full.open=!!drawStatus.full;full.ontoggle=()=>{drawStatus.full=full.open;};const fs=document.createElement('summary');full.appendChild(fs);grid.appendChild(full);
     const bar=document.createElement('div');bar.className='stin';const lb=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.id='st-bad';cb.checked=!!drawStatus.bad;lb.appendChild(cb);lb.appendChild(document.createTextNode(' 빨강(수집 전)만 보기'));bar.appendChild(lb);
-    const cnt=document.createElement('span');cnt.className='mut';bar.appendChild(cnt);grid.appendChild(bar);
+    const cnt=document.createElement('span');cnt.className='mut';bar.appendChild(cnt);full.appendChild(bar);
     const tw=document.createElement('div');tw.className='tw';tw.style.maxHeight='440px';const tb=document.createElement('table');tb.className='stt';
-    tb.innerHTML='<thead><tr><th class="l">자료</th><th class="l">시간대(판)</th><th>값</th><th class="l">상태</th><th>수집 시각</th></tr></thead>';const body=document.createElement('tbody');tb.appendChild(body);tw.appendChild(tb);grid.appendChild(tw);
+    tb.innerHTML='<thead><tr><th class="l">자료</th><th class="l">시간대(판)</th><th>값</th><th class="l">상태</th><th>수집 시각</th></tr></thead>';const body=document.createElement('tbody');tb.appendChild(body);tw.appendChild(tb);full.appendChild(tw);
+    const leg=document.createElement('p');leg.className='mut';leg.style.cssText='margin:6px 0 0;font-size:12px';leg.textContent='같은 자료는 왼쪽에 한 번만 적고, 옆에 그 자료를 쓰는 판(시간대)마다 값·상태·수집 시각을 한 줄씩 적었습니다. 수집 시각 = 그 판이 값을 읽은 시각(값 기준 시각이 있으면 그것, 없으면 계산 시각). ‘판 계산 상태’는 계산이 ‘정상’이고 빨강이 없을 때만 녹색. 대상 날짜는 지금 한국 시각 기준으로 보며 공휴일은 따지지 않습니다.';full.appendChild(leg);
     const paint=()=>{body.replaceChildren();let ni=0,nr=0;const only=cb.checked;drawStatus.bad=only;
       M.forEach((list,name)=>{const L=only?list.filter(r=>r.k!=='ok'&&r.k!=='na'):list;if(!L.length)return;ni++;
         L.forEach((r,ix)=>{nr++;const tr=document.createElement('tr');tr.className='stt-'+(r.k==='ok'?'g':r.k==='na'?'n':'r')+(ix===0?' first':'');
@@ -200,7 +218,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
           const tdb=document.createElement('td');tdb.className='l bd';tdb.textContent=r.b;tdb.title=SUB[r.b]||TIPS[r.b]||'';tr.appendChild(tdb);
           [['v',r.value===''||r.value==null?'—':String(r.value)],['l s',r.why||''],['w',r.when||'—']].forEach(([cl,tx])=>{const e=document.createElement('td');e.className=cl;e.textContent=tx;tr.appendChild(e);});
           body.appendChild(tr);});});
-      cnt.textContent=`자료 ${ni}가지 · ${nr}줄`+(only&&!nr?' — 빨강 없음':'');};
+      cnt.textContent=`자료 ${ni}가지 · ${nr}줄`+(only&&!nr?' — 빨강 없음':'');fs.textContent=`전체 표 — 자료 ${M.size}가지를 자료별로 묶어 보기`;};
     cb.onchange=paint;paint();
     const all=js.flatMap(j=>j.items).filter(i=>i.k!=='na'),n=window.stCore.kst().iso;
     document.getElementById('stsum').textContent=`수집 ${all.filter(i=>i.k==='ok').length} / ${all.length}개 · 다 수집된 판 ${js.filter(j=>j.k==='ok').length} / ${CARDS.length} (지금 ${n.slice(5,10)} ${n.slice(11,16)} 한국 시각 기준)`;
