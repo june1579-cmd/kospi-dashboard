@@ -2,7 +2,7 @@
 """돈의 흐름 — 실시간 수집·중계(2026-12-03 사용자 요청 "돈의 흐름을 실시간으로 8시 장 마감까지 표시").
 
 평일 08:00 ~ 20:00(넥스트레이드 애프터마켓 마감) 동안 한국투자 조회(주문 없음, 실시간 연결 없이 조회만)로 받아 실시간 중계(rtrelay/, 채널 money)로 보낸다.
-  · 1초마다: 코스피·코스닥 지수 현재가
+  · 2초마다: 코스피·코스닥 지수 현재가(거래소 값은 약 10초에 한 번 바뀐다)
   · 3초마다: 코스피200 선물 투자자별(시장별 투자자매매동향(시세) FHPTJ04030000)
   · 5초마다: 코스피·코스닥 투자자별(같은 조회) — 거래소가 내보내는 주기가 이보다 느려, 값이 바뀐 간격을 재서 tick.inv_every 로 함께 보낸다
   · 10초마다: 프로그램 매매 종합(시간) 코스피·코스닥 × KRX(J)·넥스트레이드(NX)
@@ -196,7 +196,7 @@ def main():
     except Exception: hol = set()
     hol = {(h if isinstance(h, str) else h.get('date', '')) for h in hol}
     if not a.once and (n0.weekday() >= 5 or today in hol): print('거래일이 아님 — 끝', today); return
-    k = KIS(gap=0.12)                           # 지수 1초 조회가 밀리지 않게(이 수집기 평균 초당 3건 안팎 — 한도는 머리말)
+    k = KIS(gap=0.2)                            # 지수 1초 조회가 밀리지 않게(이 수집기 평균 초당 3건 안팎 — 한도는 머리말)
     if not k.ok(): print('한국투자 키 없음 — 끝'); return
     B = json.load(open(os.path.join(ROOT, 'reach', 'basket.json'), encoding='utf-8'))['stocks']
     dist = DayDist(); th = TimeHist(a.log, today)
@@ -240,7 +240,7 @@ def main():
             except Exception: pass
             ws = None
 
-    # 조회 간격(2026-12-03 "최대한 빠르게" → 진행): 지수 1초 · 선물 투자자별 3초 · 주식 투자자별 5초(거래소가 내보내는 주기를 재서 함께 적는다) · 프로그램 10초 · 넥스트레이드 묶음 60초.
+    # 조회 간격(2026-12-03 "최대한 빠르게" → 진행): 지수 2초 · 선물 투자자별 3초 · 주식 투자자별 5초(거래소가 내보내는 주기를 재서 함께 적는다) · 프로그램 10초 · 넥스트레이드 묶음 60초.
     # 한국투자 호출 한도는 같은 키로 초당 10건까지 오류 없음(12/03 재측정) — 다른 수집기와 나눠 쓰므로 이 수집기는 평균 초당 3건, 순간 최대 7건 안쪽으로 둔다.
     import threading
     inv = {m: None for m in MK}; inv_at = {m: None for m in MK}; idx = {m: None for m in MK}; fut = None
@@ -281,6 +281,7 @@ def main():
         xs = sorted(xs); return None if len(xs) < 5 else round(xs[len(xs) // 2], 1)
 
     inv_poll = 5.0
+    t_idx = 0.0
     t_inv = t_fut = t_ser = t_tick = t_stat = 0.0; last_sig = None; last_min = S['t'][-1] if S['t'] else None; fails = 0; nxt_sent = False
     print('돈의 흐름 실시간 시작', today, n0.strftime('%H:%M'), '→', end.strftime('%H:%M'), '· 하루 합계 분포 기준일', dist.asof, '· 쌓인 분 기록', len(th.days), '일', flush=True)
     while True:
@@ -288,7 +289,8 @@ def main():
         if not a.once and n >= end: break
         if ss == 'wait' and not a.once: time.sleep(min(20, max(1, (n.replace(hour=8, minute=0, second=0) - n).total_seconds()))); continue
         try:
-            if ss != 'done' or a.once:                                   # 지수 — 1초
+            if (ss != 'done' and time.time() - t_idx >= 2) or a.once:    # 지수 — 2초(거래소 값은 약 10초에 한 번 바뀜: 12/03 46번 잰 가운데 값. 1초·간격 0.12초로 돌렸더니 호출의 4%가 한도 오류라 늦춤)
+                t_idx = time.time()
                 for m, (_, _, ic, _) in MK.items():
                     v = idx_now(k, ic)
                     if v is not None:
@@ -338,7 +340,7 @@ def main():
         rank_time = {m: {g: th.rank(hm, f'{m}_{g}', (inv[m] or {}).get(g)) for g in MAIN} for m in MK if inv[m]} if len(th.days) >= 20 else None
         tick = {'type': 'tick', 'v': 2, 'ts': int(time.time() * 1000), 'date': today, 'asof': n.strftime('%H:%M:%S'), 'sess': ss, 'idx': idx, 'inv': inv, 'inv_at': inv_at, 'fut': fut, 'prog': prog, 'nx': nx,
                 'rank_day': rank_day, 'rank_day_asof': dist.asof, 'rank_time': rank_time, 'hist_days': len(th.days),
-                'every': {'idx': 1, 'fut': 3, 'inv': inv_poll, 'prog': 10, 'nx': 60}, 'got': GOT, 'inv_every': {m: {'sec': med(chg[m]), 'n': len(chg[m])} for m in MK},
+                'every': {'idx': 2, 'fut': 3, 'inv': inv_poll, 'prog': 10, 'nx': 60}, 'got': GOT, 'inv_every': {m: {'sec': med(chg[m]), 'n': len(chg[m])} for m in MK},
                 'src_every': {x: {'sec': med(ivl[x]), 'n': len(ivl[x])} for x in ivl}, 'loop_sec': med(loops)}
         if a.once: print(json.dumps(tick, ensure_ascii=False, indent=1)); print('조회', k.calls, '번 · 오류', k.errors); return
         sig = json.dumps([idx, inv, fut, prog, nx], sort_keys=True)
