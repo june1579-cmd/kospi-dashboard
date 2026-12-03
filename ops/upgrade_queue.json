@@ -485,50 +485,50 @@
   {
    "id": "U-1203-3",
    "created": "2026-12-03 08:58",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "선물옵션·미국 옵션",
    "kind": "고장",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "선물옵션 build 작업에 깨우기 중복 확인이 없어 GitHub 예약이 같은 칸을 한 번 더 돎",
    "evidence": "fo-dashboard.yml 의 깨우기 중복 확인(ops/wake/guard.py) 단계는 krx 작업(19:17 칸만 돎)에만 있고, 나머지 9칸에서 도는 build 작업(needs: krx, if: always())에는 없음 — krx 가 건너뛰어지면 guard 가 돌지 않아 GitHub 예약 실행이 깨우기 실행과 따로 끝까지 돎. 깨우기 켠 뒤(11/27 20:28~) fo-dashboard 예약 실행 13번 중 10번이 success(취소 3번만 guard). 확실한 중복 예: 12/03 06:37 예약 46976354131(21:37:39Z 시작, 2.7분)과 깨우기 46976400400(21:37:54Z, 5.5분)이 둘 다 build 를 돌림. 그 밖 12/02 17:57·20:58·21:37, 12/03 02:00·08:24 예약 실행도 끝까지 돎. 깨우기 대상 14개 파일 중 예약으로 도는 작업에 guard 가 빠진 곳은 이것뿐(watchdog·us-walls·occ-walls 의 notify 는 guard 있는 작업 뒤라 함께 취소됨). 12/03 07:01 부터 build 에 한국투자 1분봉 조회(fo/night_bars.py)가 들어가 중복 실행 때 KIS 조회도 한 번 더 함.",
    "do": "main 의 .github/workflows/fo-dashboard.yml build 작업에서 첫 '- uses: actions/checkout@v4' 바로 뒤에 krx 작업과 같은 단계를 넣음: name '깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake, 2026-11-26)', if: ${{ github.event_name == 'schedule' && needs.krx.result == 'skipped' }}, env GH_TOKEN: ${{ github.token }}, run 은 krx 작업의 'curl -fsSL … ops/wake/guard.py … && python3 … || true' 한 줄 그대로. 단계 앞에 주석 '# 2026-12-03 업그레이드 요청 U-1203-3'. 하지 말 것: cron·concurrency·krx 작업·다른 단계·ops/wake/guard.py·active.json·targets.json 바꾸기, fo-dashboard 를 손으로 돌리기(KIS 조회·커밋이 생김).",
    "check": "push 뒤 YAML 이 읽히는지(GitHub 워크플로 목록에서 fo-dashboard 상태 active, 다음 실행이 startup_failure 아님). 다음 GitHub 예약 fo-dashboard 실행 중 깨우기 실행이 이미 있는 칸은 몇 분 안에 cancelled(build 의 guard 단계 로그), 같은 칸 깨우기 실행은 success. 2~3일 뒤 audit_7d.json fo-dashboard schedule.dup_cancelled 가 3 보다 늚.",
    "effect": "같은 칸을 두 번 계산하는 일(깨우기 뒤 약 5일 동안 최대 10번) → 0 · main 커밋(fo/data/px.csv 원본 2.7MB·docs/fo)·실행 시간·KIS 조회가 그만큼 줄어듦. 화면·카톡·예약 시각 변화 없음.",
-   "result": "",
-   "updated": ""
+   "result": "fo-dashboard build 작업 첫 checkout 뒤에 깨우기 중복 확인 단계 추가(if: 예약 실행이고 krx 건너뜀). push 뒤 GitHub 워크플로 상태 active·이름 fo-dashboard 로 읽힘(3a0240f). 예약 실행 취소·dup_cancelled 증가는 다음 예약 실행·2~3일 뒤 점검에서 확인.",
+   "updated": "2026-12-03 10:00"
   },
   {
    "id": "U-1203-4",
    "created": "2026-12-03 08:58",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "점검 숫자가 정시 시계로 도는 4개 워크플로를 예약 지연·빠짐으로 셈",
    "evidence": "audit_7d.json(12/03 07:18): reach 지연 중앙값 334.6분, reach-bars 1279.2분·지킴 50.0%, reach-night 1304.8분·50.0%, intraday-flow 539.3분, 깃발 '예약 지연 최대 1305분' 등. 이 넷은 정시 시계(cfclock/worker.js 의 dispatch: reach.yml·reach-bars.yml·reach-night.yml·intraday-flow.yml)가 부르고 GitHub 예약은 예비 — 늦게 오면 첫 단계에서 멈춤(12/02~12/03 reach 예약 4번·intraday-flow 2번 cancelled, reach-night 12/02 17:53 예약은 시간대 밖이라 건너뜀). 실제 정시 실행은 모두 제때: 새 판 8개(06:50판 06:32·b0810 08:10·b0850 08:50·b1000 10:00·b1300·b1450·b1540 15:36·b2010 20:08), intraday-flow '정시 시계 pm' 12/02 12:02·'am' 12/03 08:02. ops/audit.py 180~191줄은 schedule 실행과 이름에 '깨우기'가 든 실행만 예약 실행으로 세서, 늦게 온 예비 실행의 지연이 깃발로 나옴(7일 깃발 워크플로 55개 중 4개).",
    "do": "ops/audit.py 의 예약 계산(180~191줄 부근)만 고침. ① 정시 시계 대상 묶음 CLOCK = {'reach.yml','reach-bars.yml','reach-night.yml','intraday-flow.yml'}(주석: cfclock/worker.js SLOTS 가 부르는 워크플로 — GitHub 예약은 예비)을 두고, 이 워크플로는 schedule 칸에 clock=True·delay_note '정시 시계(cfclock)가 부름 — GitHub 예약은 예비(늦게 오면 스스로 멈춤)'를 적고 expected·actual 을 0, coverage·delay_median·delay_max 를 None 으로(원래 숫자는 schedule.backup 아래에 그대로 남김) — 그래서 '예약 지킴'·'예약 지연' 깃발과 웹판 예약 지킴률 합계에서 빠짐. ② 깨우기 실행을 세는 줄(181줄)에 이름에 '정시 시계'가 든 workflow_dispatch 도 함께 셈(woken). 바뀐 줄 앞에 주석 '# 2026-12-03 업그레이드 요청 U-1203-4'. 하지 말 것: 다른 워크플로의 계산·성공률·최신성 기준·웹판 페이지 코드·cfclock 바꾸기.",
    "check": "ops-audit 를 1번 돌림(손 실행 입력 days=7, 또는 ops/trigger.txt 첫 줄 7 로 push) → docs/ops/data/audit_7d.json 에서 네 워크플로의 schedule.clock 이 true, flags 에 '예약 지연'·'예약 지킴' 없음, schedule.backup 에 원래 숫자. 다른 워크플로(dashboard-update·fo-dashboard 등)의 schedule 숫자는 고치기 전과 같음. 웹판 운영 점검 페이지가 오류 없이 열림.",
    "effect": "정시 시계 워크플로의 거짓 깃발 4개 → 0 · 웹판 '예약 지킴률'이 GitHub·깨우기 예약만 재게 됨 · 매일 점검이 예비 실행 지연을 문제로 잘못 보지 않음. 실행·화면 구조·카톡 변화 없음.",
-   "result": "",
-   "updated": ""
+   "result": "ops/audit.py 에 정시 시계 묶음 CLOCK(4개) — schedule.clock=True·지킴률·지연 None·원래 숫자 backup, '정시 시계' 실행도 woken 으로 셈(00e0d66). ops-audit 손 실행 47006677999 성공: 네 워크플로 clock true·예약 깃발 없음·backup 있음, 웹판 운영 점검 오류 없음.",
+   "updated": "2026-12-03 10:00"
   },
   {
    "id": "U-1203-5",
    "created": "2026-12-03 08:58",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "README 에 12/02 새 워크플로 3개(research-reentry·rt-test·rtrelay-deploy) 없음",
    "evidence": "U-1202-2(8dc48ca) 뒤 남은 것: main 의 .github/workflows/*.yml name: 값 중 README.md 에 `이름` 꼴로 없는 것 3개 — research-reentry(재진입 조합 기다리는 날 다시 검증, 손으로만, 결과 reentry-wait 가지) · rt-test(한국투자 실시간 시험, mode=relay 는 지금판 중계 메움 — cfclock 이 장중 3분마다 중계를 보다 멈추면 부름) · rtrelay-deploy(지금판 실시간 중계 Cloudflare Worker 배포, rtrelay/ 가 바뀌면). 수리 기록 12/02 09:52 U-1202-2 '보기만 한 것'에 적힘. 오늘 업그레이드 에이전트가 ops/systems.json 에 rt-test·rtrelay-deploy → 코스피 대시보드, research-reentry → 시험·탐색 으로 넣음.",
    "do": "main 의 README.md 만 고침. '시스템 한눈에' 표 — 코스피 대시보드 행 워크플로에 `rt-test`(지금판 중계 메움·한국투자 실시간 시험, 손으로 또는 cfclock 이 부름) · `rtrelay-deploy`(지금판 실시간 중계 배포), 시험·탐색 행에 `research-reentry`(재진입 기다리는 날 다시 검증, 손으로만, reentry-wait 가지). 정시 시계(cfclock) 설명이 있는 절에 '장중 3분마다 지금판 중계 감시·자동 복구(rt-test relay), 야간장 15분마다 야간선물 중계 감시(night-rt)' 한 줄이 없으면 더함(cfclock/wrangler.toml 둘째·셋째 cron 머리말에서 옮김). 설명은 각 파일 머리말에 적힌 것만 옮기고 비밀값 이름·값·계정·예약 작업 본문은 적지 않음.",
    "check": "짧은 python 으로 main 의 .github/workflows/*.yml name: 값이 모두 README.md 에 `이름` 꼴로 나옴(없는 이름 3 → 0). git show --stat 에 README.md 만.",
    "effect": "README 가 실제 워크플로와 같아져 새 세션·수리 에이전트가 지금판 중계·복구 경로를 옛 목록으로 판단하지 않음. 실행·화면·카톡 변화 없음.",
-   "result": "",
-   "updated": ""
+   "result": "README.md 표에 rt-test·rtrelay-deploy(코스피 대시보드)·research-reentry(시험·탐색), 정시 시계 절에 장중 3분·야간 15분 중계 감시 한 줄(104b042). 빠진 워크플로 이름 3→0, 커밋은 README.md 만.",
+   "updated": "2026-12-03 10:00"
   }
  ]
 }

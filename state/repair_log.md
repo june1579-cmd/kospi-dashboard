@@ -2,6 +2,57 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-03 10:00 KST · upgrade:U-1203-3 · 업그레이드 U-1203-3 · 선물옵션·미국 옵션(build 작업에 깨우기 중복 확인 없음)
+
+- **문제**: 업그레이드 요청 `upgrade:U-1203-3`(12/03 08:58부터, 위험 낮음). `fo-dashboard.yml` 의 깨우기 중복 확인(`ops/wake/guard.py`)이 krx 작업(19:17 칸만)에만 있어, 나머지 9칸의 GitHub 예약 실행이 깨우기 실행과 따로 build 를 끝까지 돌림(예: 12/03 06:37 예약 46976354131 과 깨우기 46976400400 이 둘 다 build). 감시가 연 고장 요청은 없었습니다.
+- **원인**: 고장 아님 — build 작업(needs: krx, if: always())에 guard 단계가 빠짐.
+- **한 일**: 요청 `do` 대로(커밋 3a0240f).
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `.github/workflows/fo-dashboard.yml` build 작업 | 첫 `actions/checkout@v4` 뒤 바로 '한국 파생 자료' | 그 사이에 '깨우기 중복 확인' 단계(주석 `# 2026-12-03 업그레이드 요청 U-1203-3`, if: 예약 실행이고 `needs.krx.result == 'skipped'`, GH_TOKEN, krx 작업과 같은 curl 한 줄) |
+| cron·concurrency·krx 작업·다른 단계·`ops/wake/guard.py`·`active.json`·`targets.json` | 그대로 | 수정 없음(`do` 밖) |
+| fo-dashboard 실행 | — | 손으로 돌리지 않음(KIS 조회·커밋이 생김 — `do` 의 하지 말 것) |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(화면 변경 아님) |
+| `ops/upgrade_queue.json` U-1203-3 | open | done(status · result · updated · by 만) |
+
+- **확인 결과**: push 뒤 GitHub 워크플로 목록에서 `fo-dashboard` 상태 active, 이름이 경로가 아닌 `fo-dashboard` 로 읽힘(파일 읽기 오류 없음). 로컬 YAML 읽기에서도 build 단계 순서 확인. 로컬 actionlint 시험은 도구가 거부해 하지 않았습니다.
+- **남은 확인**: 다음 GitHub 예약 fo-dashboard 실행(10:47 칸부터)이 깨우기 실행이 있는 칸에서 cancelled 되는지, 2~3일 뒤 `audit_7d.json` fo-dashboard `schedule.dup_cancelled` 가 3 보다 느는지는 이 회차 안에서 볼 수 없습니다 — 다음 업그레이드 점검이 봐 주면 됩니다.
+
+## 2026-12-03 10:00 KST · upgrade:U-1203-4 · 업그레이드 U-1203-4 · 감시·수리·업그레이드(점검 숫자가 정시 시계 워크플로를 예약 지연으로 셈)
+
+- **문제**: 업그레이드 요청 `upgrade:U-1203-4`(12/03 08:58부터, 위험 낮음). `ops/audit.py` 가 schedule 실행과 '깨우기' 실행만 예약 실행으로 세서, 정시 시계(cfclock)가 부르는 reach·reach-bars·reach-night·intraday-flow 의 늦게 온 예비 예약 실행 지연이 깃발('예약 지연 최대 1305분' 등)로 나옴.
+- **원인**: 고장 아님 — 점검 계산이 정시 시계를 모름.
+- **한 일**: `ops/audit.py` 예약 계산만 고침(커밋 00e0d66).
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `ops/audit.py` 머리 상수 | — | `CLOCK = {reach.yml, reach-bars.yml, reach-night.yml, intraday-flow.yml}`(주석: cfclock SLOTS 가 부름 — GitHub 예약은 예비) |
+| 깨우기 실행 세는 줄 | 이름에 '깨우기' 든 workflow_dispatch | '깨우기' 또는 '정시 시계' 든 workflow_dispatch |
+| CLOCK 워크플로 schedule 칸 | 지킴률·지연 숫자 그대로(깃발 남) | expected·actual 0, coverage·delay_median·delay_max None, clock=True, delay_note '정시 시계(cfclock)가 부름 — GitHub 예약은 예비(늦게 오면 스스로 멈춤)', 원래 숫자는 `schedule.backup` |
+| 다른 워크플로 계산·성공률·최신성·웹판 페이지 코드·cfclock | 그대로 | 수정 없음(`do` 밖) — '정시 시계' 실행 이름은 intraday-flow 에만 있어 다른 워크플로 숫자에 영향 없음 |
+| 화면(웹판 `docs/ops/` · claude.ai 대시보드) | 그대로 | 페이지 코드 수정 없음(자료만 새로 계산됨) |
+| `ops/upgrade_queue.json` U-1203-4 | open | done |
+
+- **확인 결과**(요청 `check`): `ops-audit` 손 실행 47006677999(days=7, 09:51 시작) 성공, 커밋 8d62d01. `docs/ops/data/audit_7d.json` 에서 네 워크플로 모두 `schedule.clock` true, flags 에 '예약 지연'·'예약 지킴' 없음(intraday-flow 의 '걸린 시간 늘어남'·'오래 걸림', reach-bars 의 '오래 걸림' 은 예약과 상관없는 깃발이라 남음), `schedule.backup` 에 원래 숫자(reach 31/24·77.4%·중앙 334.6분, reach-bars 2/1·1279.2분, reach-night 2/1·1304.8분, intraday-flow 19/11·502.3분·woken 2). 다른 워크플로(dashboard-update·fo-dashboard·watchdog·us-walls) 숫자는 7일 창이 2시간 남짓 밀린 만큼만 다름(계산 방식 같음). 웹판 운영 점검 페이지를 로컬 브라우저로 열어 오류 없음.
+
+## 2026-12-03 10:00 KST · upgrade:U-1203-5 · 업그레이드 U-1203-5 · 감시·수리·업그레이드(README 에 12/02 새 워크플로 3개 없음)
+
+- **문제**: 업그레이드 요청 `upgrade:U-1203-5`(12/03 08:58부터, 위험 낮음). README 에 research-reentry · rt-test · rtrelay-deploy 가 없음(12/02 U-1202-2 '보기만 한 것'에 적혔던 것).
+- **원인**: 12/02 에 새 워크플로가 생긴 뒤 README 가 따라가지 않음(고장 아님).
+- **한 일**: README.md 만 고침(커밋 104b042). 설명은 각 워크플로 머리말·`cfclock/wrangler.toml` 주석에서만 옮김.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| 표 · 코스피 대시보드 워크플로 | … `reach-night` | + `rt-test`(지금판 중계 메움·한국투자 실시간 시험, 손으로 또는 cfclock 이 부름) · `rtrelay-deploy`(지금판 실시간 중계 배포, `rtrelay/` 가 바뀌면) |
+| 표 · 시험·탐색 | … `reach-probe` | + `research-reentry`(재진입 기다리는 날 다시 검증, 손으로만, 결과 `reentry-wait` 가지) |
+| '정해진 시각 장치 두 개' kospi-reach-clock | 시각별 호출만 | + 장중 3분마다 지금판 중계 감시·자동 복구(`rt-test` relay), 야간장 15분마다 야간선물 중계 감시(`night-rt`) 한 줄 |
+| 코드·워크플로·화면 | 그대로 | 수정 없음(`do` 밖) |
+| `ops/upgrade_queue.json` U-1203-5 | open | done |
+
+- **확인 결과**(요청 `check`): 짧은 python 으로 main 의 `.github/workflows/*.yml` name: 값을 README.md 와 대조 — 빠진 이름 3 → 0. `git show --stat 104b042` 에 README.md 만.
+- **수리 요청**: 세 건 모두 대기열 push 뒤 `ops-sync` 가 뺌. `state/repair_request.json` 은 직접 고치지 않음.
+
 ## 2026-12-02 09:52 KST · upgrade:U-1202-1 · 업그레이드 U-1202-1 · 분봉 수집기·한국투자 API(감시가 정시 시계로 도는 장중 수집 실패를 못 봄)
 
 - **문제**: 업그레이드 요청 `upgrade:U-1202-1`(12/02 08:52부터, 위험 낮음). 감시 `run:flow` 는 예약 실행과 이름에 '깨우기'가 든 실행만 보는데, 실제 장중 수집은 11/27 부터 정시 시계(cfclock)가 부르는 이름 없는 `workflow_dispatch` 라, 감시가 보는 실행은 스스로 취소된 늦은 예약 실행뿐이었습니다. 감시가 연 고장 요청은 없었습니다.
