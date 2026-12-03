@@ -196,7 +196,7 @@ def main():
     except Exception: hol = set()
     hol = {(h if isinstance(h, str) else h.get('date', '')) for h in hol}
     if not a.once and (n0.weekday() >= 5 or today in hol): print('거래일이 아님 — 끝', today); return
-    k = KIS(gap=0.25)
+    k = KIS(gap=0.12)                           # 지수 1초 조회가 밀리지 않게(이 수집기 평균 초당 3건 안팎 — 한도는 머리말)
     if not k.ok(): print('한국투자 키 없음 — 끝'); return
     B = json.load(open(os.path.join(ROOT, 'reach', 'basket.json'), encoding='utf-8'))['stocks']
     dist = DayDist(); th = TimeHist(a.log, today)
@@ -235,7 +235,7 @@ def main():
             ws.send(json.dumps(m, ensure_ascii=False, separators=(',', ':'))); sent += 1
             if sent in (1, 20) or sent % 500 == 0: print('중계로 보냄', sent, '번째', now().strftime('%H:%M:%S'), m.get('type'), flush=True)
         except Exception as e:
-            print('중계 전송 실패', type(e).__name__, str(e)[:80], flush=True)
+            print('중계 전송 실패', now().strftime('%H:%M:%S'), type(e).__name__, str(e)[:80], flush=True)
             try: ws and ws.close()
             except Exception: pass
             ws = None
@@ -248,6 +248,7 @@ def main():
     GOT = {'idx': None, 'fut': None, 'fut_chg': None, 'inv': {m: None for m in MK}, 'prog': None, 'nx': None, 'nxt_try': None}   # 항목별 마지막으로 받은 시각(HH:MM:SS) — 화면 '수집 현황'(2026-12-03)
     hms = lambda: now().strftime('%H:%M:%S')
     chg = {m: [] for m in MK}; chg_t = {m: None for m in MK}        # 주식 투자자별 값이 바뀐 간격(초) — 거래소 갱신 주기 재기
+    ivl = {'idx': [], 'fut': []}; ivl_t = {'idx': None, 'fut': None}; loops = []   # 지수·선물 값이 바뀐 간격(초)과 한 바퀴 도는 데 걸린 시간
     k2 = KIS(gap=0.35); k2.tok = k.token()                           # 느린 조회(프로그램·묶음)는 따로 — 지수 1초 조회가 밀리지 않게
 
     def slow():
@@ -290,12 +291,20 @@ def main():
             if ss != 'done' or a.once:                                   # 지수 — 1초
                 for m, (_, _, ic, _) in MK.items():
                     v = idx_now(k, ic)
-                    if v is not None: idx[m] = v; GOT['idx'] = hms()
+                    if v is not None:
+                        if m == 'kospi' and idx[m] is not None and v['p'] != idx[m]['p'] and ss == 'reg':
+                            if ivl_t['idx']: ivl['idx'] = (ivl['idx'] + [time.time() - ivl_t['idx']])[-300:]
+                            ivl_t['idx'] = time.time()
+                        idx[m] = v; GOT['idx'] = hms()
             if (ss in ('open', 'reg', 'close', 'after') or a.once):      # KRX 투자자별 — 09:00 ~ 18:00(시간외 단일가 종료)
                 if time.time() - t_fut >= 3:
                     t_fut = time.time(); f = fut_inv(k)
                     if f is not None:
-                        if f != fut: GOT['fut_chg'] = hms()
+                        if f != fut:
+                            GOT['fut_chg'] = hms()
+                            if fut is not None and ss == 'reg':
+                                if ivl_t['fut']: ivl['fut'] = (ivl['fut'] + [time.time() - ivl_t['fut']])[-300:]
+                                ivl_t['fut'] = time.time()
                         fut = f; GOT['fut'] = hms()
                 if time.time() - t_inv >= inv_poll:
                     t_inv = time.time()
@@ -329,7 +338,8 @@ def main():
         rank_time = {m: {g: th.rank(hm, f'{m}_{g}', (inv[m] or {}).get(g)) for g in MAIN} for m in MK if inv[m]} if len(th.days) >= 20 else None
         tick = {'type': 'tick', 'v': 2, 'ts': int(time.time() * 1000), 'date': today, 'asof': n.strftime('%H:%M:%S'), 'sess': ss, 'idx': idx, 'inv': inv, 'inv_at': inv_at, 'fut': fut, 'prog': prog, 'nx': nx,
                 'rank_day': rank_day, 'rank_day_asof': dist.asof, 'rank_time': rank_time, 'hist_days': len(th.days),
-                'every': {'idx': 1, 'fut': 3, 'inv': inv_poll, 'prog': 10, 'nx': 60}, 'got': GOT, 'inv_every': {m: {'sec': med(chg[m]), 'n': len(chg[m])} for m in MK}}
+                'every': {'idx': 1, 'fut': 3, 'inv': inv_poll, 'prog': 10, 'nx': 60}, 'got': GOT, 'inv_every': {m: {'sec': med(chg[m]), 'n': len(chg[m])} for m in MK},
+                'src_every': {x: {'sec': med(ivl[x]), 'n': len(ivl[x])} for x in ivl}, 'loop_sec': med(loops)}
         if a.once: print(json.dumps(tick, ensure_ascii=False, indent=1)); print('조회', k.calls, '번 · 오류', k.errors); return
         sig = json.dumps([idx, inv, fut, prog, nx], sort_keys=True)
         if sig != last_sig or time.time() - t_tick >= 30: send(tick); last_sig = sig; t_tick = time.time()
@@ -339,11 +349,13 @@ def main():
         if time.time() - t_ser >= 60 and S['t']:
             t_ser = time.time(); send({'type': 'series', 'v': 1, 'ts': int(time.time() * 1000), 'date': today, 'cols': LOGCOLS[1:], 't': S['t'], 'rows': S['rows']})
         if time.time() - t_stat >= 1800:
-            t_stat = time.time(); print(n.strftime('%H:%M'), '조회', k.calls + k2.calls, '번 · 오류', k.errors + k2.errors, '· 보낸 글', sent, '· 주식 투자자별 값이 바뀐 간격(초, 중앙값·횟수)',
-                                        {m: (med(chg[m]), len(chg[m])) for m in MK}, flush=True)
+            t_stat = time.time(); print(n.strftime('%H:%M'), '조회', k.calls + k2.calls, '번 · 오류', k.errors + k2.errors, '· 보낸 글', sent, '· 값이 바뀐 간격(초, 중앙값·횟수)',
+                                        {**{m: (med(chg[m]), len(chg[m])) for m in MK}, **{x: (med(ivl[x]), len(ivl[x])) for x in ivl}}, '· 한 바퀴', med(loops), '초', flush=True)
         if ss == 'done' and nxt_sent: break
+        loops = (loops + [time.time() - t0])[-120:]
         time.sleep(max(0.15, (1.0 if ss != 'done' else 30) - (time.time() - t0)))
     ST['stop'] = True
+    print('지수·선물 값이 바뀐 간격(초, 중앙값·횟수):', {x: (med(ivl[x]), len(ivl[x])) for x in ivl}, '· 한 바퀴', med(loops), '초', flush=True)
     print('주식 투자자별 값이 바뀐 간격(초): ', {m: {'중앙값': med(chg[m]), '가장 짧음': (round(min(chg[m]), 1) if chg[m] else None), '횟수': len(chg[m])} for m in MK}, flush=True)
     if S['t']: send({'type': 'series', 'v': 1, 'ts': int(time.time() * 1000), 'date': today, 'cols': LOGCOLS[1:], 't': S['t'], 'rows': S['rows']})
     print('끝 — 보낸 수', sent, '· 조회', k.calls + k2.calls, '번 · 오류', k.errors + k2.errors, '· 분 기록', len(S['t']), '줄', flush=True)

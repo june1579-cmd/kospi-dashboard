@@ -361,9 +361,10 @@ function rtDraw(){
   function row(n,cyc,got,chg,lt){return '<tr><td>'+n+'</td><td class="l">'+cyc+'</td><td class="num">'+(got||'–')+(lt||'')+'</td><td class="l">'+(chg||'–')+'</td></tr>'}
   var inS=function(a){return a.indexOf(T.sess)>=0},krxOn=inS(['open','reg','close','after']),nxOn=inS(['pre','open','close','after','nxt']);
   var c='<tr><th>항목</th><th class="l">갱신 주기</th><th>마지막 수집</th><th class="l">값이 마지막으로 바뀐 때</th></tr>';
-  c+=row('지수(코스피·코스닥)',(EV.idx||1)+'초',G.idx,'받을 때마다',late(G.idx,EV.idx||1));
-  c+=row('선물 투자자별',(EV.fut||3)+'초'+(krxOn?'':' · 09:00~18:00'),G.fut,G.fut_chg,krxOn?late(G.fut,EV.fut||3):'');
-  ['kospi','kosdaq'].forEach(function(m){var ie=IE[m]||{};c+=row(MK[m]+' 투자자별',(EV.inv||5)+'초 조회 · 거래소가 내보내는 간격 '+(ie.sec?'약 '+f(ie.sec,0)+'초(오늘 '+ie.n+'번 잼)':'재는 중')+(krxOn?'':' · 09:00~18:00'),(G.inv||{})[m],(T.inv_at||{})[m],krxOn?late((G.inv||{})[m],EV.inv||5):'')});
+  var SE=T.src_every||{},se=function(k){var x=SE[k]||{};return x.sec?' · 값이 바뀐 간격 약 '+f(x.sec,x.sec<10?1:0)+'초(오늘 '+x.n+'번 잼)':(T.src_every?' · 값이 바뀐 간격 재는 중':'')};
+  c+=row('지수(코스피·코스닥)',(EV.idx||1)+'초 조회'+se('idx'),G.idx,T.asof,late(G.idx,EV.idx||1));
+  c+=row('선물 투자자별',(EV.fut||3)+'초 조회'+se('fut')+(krxOn?'':' · 09:00~18:00'),G.fut,G.fut_chg,krxOn?late(G.fut,EV.fut||3):'');
+  ['kospi','kosdaq'].forEach(function(m){var ie=IE[m]||{};c+=row(MK[m]+' 투자자별',(EV.inv||5)+'초 조회 · 값이 바뀐 간격 '+(ie.sec?'약 '+f(ie.sec,0)+'초(오늘 '+ie.n+'번 잼)':'재는 중')+(krxOn?'':' · 09:00~18:00'),(G.inv||{})[m],(T.inv_at||{})[m],krxOn?late((G.inv||{})[m],EV.inv||5):'')});
   var PK=(T.prog||{})[mk]||{};
   c+=row('프로그램 매매(KRX·넥스트레이드)',(EV.prog||10)+'초 조회 · 원천은 1분 단위',G.prog,MK[mk]+' KRX '+((PK.krx||{}).at||'–')+' · 넥스트레이드 '+((PK.nxt||{}).at||'–')+' 줄',T.sess==='done'?'':late(G.prog,EV.prog||10));
   c+=row('넥스트레이드 대형주 30 묶음',(EV.nx||60)+'초 · 08:00~09:00과 15:30~20:00에만',G.nx,(T.nx||{}).at,nxOn?late(G.nx,EV.nx||60):'');
