@@ -283,7 +283,7 @@ function init(){
   tabsRefresh();$('#body').hidden=false;all();
   var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(function(){drawFlows();drawKof()},150)});
 }
-fetch('data/money.json?t='+Date.now()).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(j){
+fetch('data/money.json?t='+Date.now()).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).catch(function(){return fetch('data/money.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}).then(function(j){
   if(!j.ok){$('#asof').textContent='';var e=$('#err');e.hidden=false;e.textContent='자료가 아직 준비되지 않았습니다. '+((j.notes||[]).join(' · '));return}
   D=j;init()}).catch(function(x){$('#asof').textContent='';var e=$('#err');e.hidden=false;e.textContent='자료를 읽지 못했습니다: '+x.message});
 })();
