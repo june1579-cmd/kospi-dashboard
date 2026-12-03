@@ -31,9 +31,11 @@
       var o = B[b] || {}, pv = o.prev_key && seen[o.prev_key], damp = pv && o.lam != null && o.lam < 0.999, on = damp && o.status === 'on';
       var su = damp ? mix(pv.u.p, u.p, o.lam) : null, sd = damp ? mix(pv.d.p, d.p, o.lam) : null;
       var mu = on ? su : u.p, md = on ? sd : d.p;
+      var am = ((brief || {}).aci || {})[b === 'b0850' ? 'fo' : b], aon = (brief || {}).aci_status === 'on' && am && am.up && u.q[0] != null && u.q[1] != null && u.q[2] != null;
+      var rq = aon ? [u.q[1] - am.up.k_lo * (u.q[1] - u.q[0]), u.q[1], u.q[1] + am.up.k_hi * (u.q[2] - u.q[1])] : u.q;
       rows += '<tr><td style="' + td + ';text-align:left;font-weight:600">' + esc(NAME[b]) + (on ? ' <span style="font-weight:400;color:var(--mut,#5f6b76)">완충 반영</span>' : '') + '</td><td style="' + td + ';color:var(--mut,#5f6b76)">' + esc(String(L.built || '').slice(5, 16)) + '</td>'
         + '<td style="' + td + '">' + pc(mu[0]) + '</td><td style="' + td + '">' + pc(mu[1]) + '</td><td style="' + td + ';font-weight:700">' + pc(mu[2]) + '</td><td style="' + td + '">' + pc(md[0]) + '</td><td style="' + td + '">' + pc(md[1]) + '</td><td style="' + td + ';font-weight:700">' + pc(md[2]) + '</td>'
-        + '<td style="' + td + '">' + sg(u.q[0]) + ' ~ ' + sg(u.q[2]) + '</td><td style="' + td + ';text-align:left;white-space:normal;min-width:180px;font-size:12px">' + trust(b, o) + '</td></tr>';
+        + '<td style="' + td + '">' + sg(rq[0]) + ' ~ ' + sg(rq[2]) + (aon ? ' <span style="color:var(--mut,#5f6b76);font-size:11px">보정</span>' : '') + '</td><td style="' + td + ';text-align:left;white-space:normal;min-width:180px;font-size:12px">' + trust(b, o) + '</td></tr>';
       if (damp) rows += '<tr><td style="' + td + ';text-align:left;color:var(--mut,#5f6b76)" colspan="2">└ ' + (on ? '그대로(완충 전)' : '완충 값(그림자 시험)') + '</td>'
         + (on ? u.p : su).map(function (v, i) { return '<td style="' + td + ';color:var(--mut,#5f6b76)' + (i === 2 ? ';font-weight:700' : '') + '">' + pc(v) + '</td>'; }).join('')
         + (on ? d.p : sd).map(function (v, i) { return '<td style="' + td + ';color:var(--mut,#5f6b76)' + (i === 2 ? ';font-weight:700' : '') + '">' + pc(v) + '</td>'; }).join('')

@@ -417,13 +417,19 @@ def main():
     json.dump(dict(built=res['meta']['built'], criteria_sha=csha[:16], rule=sc_, lam={k: v['use'] for k, v in use.items()}, detail=use,
                    note='완충 값 = 앞 판 + λ × (뒤 판 − 앞 판). 관찰 등급 판은 λ 추정값에서 표준오차만큼 뺀 값(검증된 만큼만 반영), 검증된 판은 λ 가 1보다 뚜렷이 작고 전진 시험에서 나을 때만 줄인다.'),
               open(os.path.join(a.out, 'stab.json'), 'w', encoding='utf-8'), ensure_ascii=False)
-    g_use = C['aci']['gammas'][len(C['aci']['gammas']) // 2]; AL = {}
+    g_use = C['aci'].get('gamma', C['aci']['gammas'][len(C['aci']['gammas']) // 2]); AL = {}; BT = dict(val=[], hold=[], cover=[])
     for t in ('eve', 'pre', 'fo', 'post'):
         AL[t] = {}
         for side in ('up', 'dn'):
             x = aci_state(W[(t, side)], Y[side], target=C['aci']['target'], gamma=g_use)
             if x: AL[t][side] = x
-    json.dump(dict(built=res['meta']['built'], data_end=str(idx[-1]), gamma=g_use, target=C['aci']['target'], boards=AL,
+            for sn, key in (('검증(2016-01~2021-06)', 'val'), ('보류(2021-06~)', 'hold')):          # 반영 조건 ①(잠금 기준 aci.bt_*)
+                f0 = band(W[(t, side)]['Q'], Y[side], SG[sn]); f1 = aci_run(W[(t, side)], Y[side], SG[sn], target=C['aci']['target'], gamma=g_use)
+                if f0 and f1: BT[key].append(100 * (f1['iscore'] / f0['iscore'] - 1)); BT['cover'].append(f1['cover'])
+    cb = C['aci'].get('bt_cover', [78, 82]); mw = C['aci'].get('bt_max_worse_pct', 1.0)
+    bt = dict(is_rel_val=rn(np.mean(BT['val']), 2) if BT['val'] else None, is_rel_hold=rn(np.mean(BT['hold']), 2) if BT['hold'] else None, cover_min=rn(min(BT['cover']), 1) if BT['cover'] else None, cover_max=rn(max(BT['cover']), 1) if BT['cover'] else None)
+    bt_ok = bool(BT['val'] and BT['hold'] and cb[0] <= bt['cover_min'] and bt['cover_max'] <= cb[1] and bt['is_rel_val'] <= mw and bt['is_rel_hold'] <= mw)
+    json.dump(dict(built=res['meta']['built'], data_end=str(idx[-1]), gamma=g_use, target=C['aci']['target'], boards=AL, backtest=bt, backtest_ok=bt_ok,
                    note='보정 범위 = 중간값 − k_lo × (중간값 − 10% 값) ~ 중간값 + k_hi × (90% 값 − 중간값). data_end 다음 거래일부터의 예측에만 쓴다(그날 결과를 미리 쓰지 않게).'),
               open(os.path.join(a.out, 'aci.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     if a.xc:

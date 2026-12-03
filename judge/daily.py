@@ -270,7 +270,7 @@ def main():
                 bd = {sd: v['band'] for sd, v in e['aci'].items() if v.get('band')}
                 if have and bd:
                     s3 = score(x['rec'], hi, lo, band=bd); s0 = score(x['rec'], hi, lo)
-                    if s3 and s0: AA[b].append(s3); AF[b].append(s0)
+                    if s3 and s0: AA[b].append(dict(s3, date=d)); AF[b].append(dict(s0, date=d))
             row['boards'][b] = e
         # ② 판 사이 수정
         seq = [b for b in ORDER[:6] if b in use and use[b]['rec'].get('up')]
@@ -317,6 +317,19 @@ def main():
         f0, f1 = agg(AF[b]), agg(AA[b]); m = ((aci.get('boards') or {}).get(AB[b]) or {})
         acs[b] = dict(label=LABEL[b], n=(f0 or {}).get('n', 0), cover_fixed=(f0 or {}).get('cover'), cover_aci=(f1 or {}).get('cover'), iscore_fixed=(f0 or {}).get('iscore'), iscore_aci=(f1 or {}).get('iscore'),
                       width_fixed=(f0 or {}).get('width'), width_aci=(f1 or {}).get('width'), now=m)
+    # 보정 범위: 반영·되돌림(잠금 기준 aci)
+    ac = C['aci']; P0 = [x for b in AB for x in AF[b]]; P1 = [x for b in AB for x in AA[b]]; cur_a = st.get('aci') or dict(status='shadow', since=None)
+    isc = lambda rows: (lambda v: float(np.mean(v)) if v else None)([r[k] for r in rows for k in ('is_up', 'is_dn') if k in r])
+    days_a = sorted({x['date'] for x in P0}); i0, i1 = isc(P0), isc(P1); dif = 100 * (i1 / i0 - 1) if (i0 and i1 is not None) else None; new_a = cur_a['status']; bt_ok = bool(aci.get('backtest_ok'))
+    if lock_ok and 'min_live_days' in ac:
+        if cur_a['status'] == 'shadow' and bt_ok and len(days_a) >= ac['min_live_days'] and dif is not None and dif <= ac['max_worse_pct']: new_a = 'on'
+        elif cur_a['status'] == 'on':
+            rec = set([x for x in days_a if x > (cur_a.get('since') or '')][-ac['rollback_days']:]); r0 = isc([x for x in P0 if x['date'] in rec]); r1 = isc([x for x in P1 if x['date'] in rec])
+            if not bt_ok or (len(rec) >= 20 and r0 and r1 is not None and 100 * (r1 / r0 - 1) > ac['rollback_worse_pct']): new_a = 'off'
+    if new_a != cur_a['status']:
+        st['history'].append(dict(date=now.strftime('%Y-%m-%d %H:%M'), key='범위 보정', frm=cur_a['status'], to=new_a, lam=None, n_live=len(days_a), diff_pct=rn(dif, 1)))
+        alerts.append(f"[예측 검증] 범위 자동 보정 {'자동 반영' if new_a == 'on' else '자동 되돌림'} — 그림자 {len(days_a)}일, 범위 점수 그대로 대비 {rn(dif, 1)}%"); cur_a = dict(status=new_a, since=now.strftime('%Y-%m-%d'))
+    st['aci'] = cur_a; aci_state = dict(status=cur_a['status'], since=cur_a.get('since'), n_live=len(days_a), diff_pct=rn(dif, 1), backtest_ok=bt_ok, backtest=aci.get('backtest'), gamma=aci.get('gamma'))
     # 통합 결론(확정 기록) 채점
     V = {}
     try:
@@ -332,7 +345,7 @@ def main():
     rev = {k: dict(n=v['n'], abs=rn(v['abs'] / v['n'], 1), toward=rn(100 * v['toward'] / v['moved'], 1) if v['moved'] else None, moved=v['moved']) for k, v in REV.items()}
     os.makedirs(OUT, exist_ok=True)
     out = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), last_outcome=last_out, live_days=sum(1 for r in rows if r['hi'] is not None), lock_ok=lock_ok, criteria_sha=csha[:16], ledger_n=len(ledger), ledger_start=START,
-               levels=LVN, boards=board_score, revisions=rev, shadow=shadow, aci=acs, aci_info=dict(data_end=aci.get('data_end'), gamma=aci.get('gamma'), built=aci.get('built')), verdict=V, fo=fo_score(K),
+               levels=LVN, boards=board_score, revisions=rev, shadow=shadow, aci=acs, aci_state=aci_state, aci_info=dict(data_end=aci.get('data_end'), gamma=aci.get('gamma'), built=aci.get('built')), verdict=V, fo=fo_score(K),
                checks=checks[-60:], days=rows[-30:][::-1], history=st['history'][-30:], criteria={k: C[k] for k in ('challenger', 'stabilizer', 'promotion', 'aci', 'grade') if k in C},
                note='확정 예측 = 판이 정해진 시각에 처음 낸 값(장부에 얼려 두고 다시 고치지 않음). 점수 = 대표 5칸(0.5·1·1.5·2·3%) 평균 Brier, 낮을수록 좋음. 완충 값·보정 범위는 그림자로 함께 채점한다.')
     json.dump(out, open(os.path.join(OUT, 'daily.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
@@ -340,7 +353,7 @@ def main():
               open(os.path.join(OUT, 'active.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     json.dump(st, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     # 다른 웹판에 붙는 띠(docs/judge/embed.js)가 읽는 짧은 요약: 판마다 믿을 만한 정도와 완충 계수
-    AU = rd_json(os.path.join(OUT, 'audit.json'), {}) or {}; HOLD = '보류(2021-06~)'; brief = dict(built=out['built'], lock_ok=lock_ok, boards={}, aci=aci.get('boards'), aci_from=aci.get('data_end'))
+    AU = rd_json(os.path.join(OUT, 'audit.json'), {}) or {}; HOLD = '보류(2021-06~)'; brief = dict(built=out['built'], lock_ok=lock_ok, boards={}, aci=aci.get('boards'), aci_from=aci.get('data_end'), aci_status=cur_a['status'])
     for b in ORDER[:6]:
         ab = AB.get(b, b); o = dict(label=LABEL[b], grade='관찰 등급' if b in ('b2010', 'b0810') else '검증된 판')
         dr = (((AU.get('dir') or {}).get('by_board') or {}).get(ab) or {}).get(HOLD)

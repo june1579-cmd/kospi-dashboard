@@ -59,7 +59,7 @@ function render(A, D, S, X, C, R){
     var de = seg(a.dir.by_board.eve, [HOLD]), dp = seg(a.dir.by_board.pre, [HOLD]), dp26 = seg(a.dir.by_board.pre, [Y26]), dpo = seg(a.dir.by_board.post, [HOLD]);
     var su = a.stab_use || {}, l8 = su['pre>b0810'], l20 = su['eve>b2010'];
     var bp = seg((a.band.up || {}).pre, [HOLD]), ac = ((a.aci.up || {}).pre || {});
-    var acg = null; Object.keys(ac).forEach(function(k){ if (k.indexOf('0.02') > 0) acg = ac[k]; });
+    var acg = null; Object.keys(ac).forEach(function(k){ if (k.indexOf('=0.03') > 0) acg = ac[k]; });
     var mv = seg((((a.move.up || {})['1.0'] || {})['06:50→08:10→08:50→09:10']), [E0810]);
     h += '<div class="sum">';
     h += '<div class="card"><div class="k">전날 저녁(16:20판)의 방향 실력</div><b>' + (de && de.p < 0.05 && de.skill > 0 ? good('있음') : bad('없음')) + '</b><div class="d">' + (de ? '종가 방향 적중 ' + pct(de.acc) + ' · 그냥 찍기 ' + pct(de.acc_base) + ' (' + de.n + '거래일)' : '확인 불가') + '</div></div>';
@@ -123,12 +123,14 @@ function render(A, D, S, X, C, R){
     // ───────── 범위
     var br = [];
     ['eve', 'pre', 'fo', 'post'].forEach(function(b){ ['up', 'dn'].forEach(function(sd){
-      var x = seg((a.band[sd] || {})[b], [HOLD]), y = seg((a.band[sd] || {})[b], [Y26]), ac2 = (a.aci[sd] || {})[b] || {}, g = null; Object.keys(ac2).forEach(function(k){ if (k.indexOf('0.02') > 0) g = ac2[k]; });
+      var x = seg((a.band[sd] || {})[b], [HOLD]), y = seg((a.band[sd] || {})[b], [Y26]), ac2 = (a.aci[sd] || {})[b] || {}, g = null; Object.keys(ac2).forEach(function(k){ if (k.indexOf('=0.03') > 0) g = ac2[k]; });
       if (!x) return; br.push([BL[b], sd === 'up' ? '고가' : '저가', pct(x.cover), f(x.width, 2), f(x.iscore, 2), y ? pct(y.cover) : '–', g ? pct(g.cover) : '–', g ? f(g.width, 2) : '–', g ? f(g.iscore, 2) : '–', g && g.worst250 != null ? pct(g.worst250_fixed) + ' → ' + pct(g.worst250) : '–']);
     }); });
     h += '<h2>범위 — 80% 범위는 80% 맞았나</h2><div class="mut">범위 점수 = 폭 + 벗어난 만큼의 벌점(낮을수록 좋음: 좁으면서 맞아야 함). 자동 보정 = 범위를 벗어난 날 다음에는 넓히고, 맞은 날 다음에는 조금 좁히는 방법. 가장 나빴던 250일 = 연속 250거래일 가운데 적중률이 가장 낮았던 때.</div>';
     h += tbl(['<판', '<대상', '적중률', '폭(%p)', '범위 점수', '2026년 적중률', '자동 보정 적중률', '폭', '범위 점수', '가장 나빴던 250일'], br);
     if (d.aci){ var ar = []; Object.keys(d.aci).forEach(function(b){ var x = d.aci[b], nw = x.now || {}; ar.push([esc(x.label), x.n + '일', pct(x.cover_fixed), pct(x.cover_aci), f(x.iscore_fixed, 2), f(x.iscore_aci, 2), nw.up ? '×' + f(nw.up.k_lo, 2) + ' / ×' + f(nw.up.k_hi, 2) : '–', nw.dn ? '×' + f(nw.dn.k_lo, 2) + ' / ×' + f(nw.dn.k_hi, 2) : '–']); });
+      var as_ = d.aci_state || {}, bt_ = as_.backtest || {};
+      h += '<div class="note">범위 자동 보정 상태: <b>' + statusWord(as_.status) + '</b> · 그림자 ' + (as_.n_live || 0) + '일 · 범위 점수 그대로 대비 ' + (as_.diff_pct == null ? '–' : sg(as_.diff_pct) + '%') + ' · 과거 재채점 조건 ' + (as_.backtest_ok ? good('충족') : '확인 전') + (bt_.cover_min != null ? ' (적중률 ' + f(bt_.cover_min) + '~' + f(bt_.cover_max) + '%, 범위 점수 ' + sg(bt_.is_rel_val, 2) + '% · ' + sg(bt_.is_rel_hold, 2) + '%)' : '') + '. 기준: 그림자 20일 이상이고 9% 넘게 나쁘지 않으면 반영, 반영 뒤 60일이 5% 넘게 나쁘면 되돌림.</div>';
       h += '<h3>보정 범위 그림자 시험(실시간)</h3><div class="mut">지금 판의 범위는 그대로 두고, 보정 범위를 장부에 함께 얼려 두었다가 채점합니다. 지금 곱하는 값 = 중간값에서 아래·위 폭에 곱하는 값.</div>' + tbl(['<판', '실시간', '적중률(그대로)', '적중률(보정)', '범위 점수(그대로)', '범위 점수(보정)', '지금 곱하는 값 — 고가 아래/위', '저가 아래/위'], ar); }
 
     // ───────── 방향·큰 변동
@@ -166,7 +168,7 @@ function render(A, D, S, X, C, R){
     // ───────── 점검
     var ck = (d.checks || []).slice().reverse().map(function(c){ return [esc(c.date), esc(c.board), /제외|불일치|빠진|못 함/.test(c.kind) ? bad(esc(c.kind)) : esc(c.kind), esc(c.text)]; });
     h += '<h2>데이터 점검</h2><div class="mut">판이 제시간에 났는지, 기준가가 맞는지, 뒤에 다시 계산돼 값이 바뀌었는지, 빠진 판이 없는지 봅니다.</div>' + (ck.length ? tbl(['<대상일', '<판', '<종류', '<내용!'], ck) : '<p class="ok">이상 없음</p>');
-    var hs = (d.history || []).slice().reverse().map(function(x){ return [esc(x.date), TR[x.key] || x.key, statusWord(x.frm) + ' → ' + statusWord(x.to), pct(100 * x.lam, 0), x.n_live + '일', x.diff_pct == null ? '–' : sg(x.diff_pct) + '%']; });
+    var hs = (d.history || []).slice().reverse().map(function(x){ return [esc(x.date), TR[x.key] || x.key, statusWord(x.frm) + ' → ' + statusWord(x.to), x.lam == null ? '–' : pct(100 * x.lam, 0), x.n_live + '일', x.diff_pct == null ? '–' : sg(x.diff_pct) + '%']; });
     if (hs.length) h += '<h3>자동 반영·되돌림 기록</h3>' + tbl(['<때', '<판 바뀜', '<바뀐 상태', '쓰는 값', '실시간', '차이'], hs);
     // ───────── 기준
     if (C){ var p = C.promotion || {}, ch = C.challenger || {}, sb2 = C.stabilizer || {};

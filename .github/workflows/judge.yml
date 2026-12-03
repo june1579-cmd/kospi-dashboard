@@ -23,7 +23,7 @@ concurrency:
   group: judge-${{ github.ref_name }}
   cancel-in-progress: false
 env:
-  CRITERIA_SHA: '8a2f35df655e6df449e074fda47c52274a58e73266062aa6dbefc61987bf107f'
+  CRITERIA_SHA: '62e76f84d52484dc827c1b4a6a68dbb336dde05b4eb9909db44842e8ef254828'
 jobs:
   run:
     if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}     # 본 가지의 push = 검증단이 올린 알림 글 → 보내기만
@@ -84,7 +84,7 @@ jobs:
       - name: 시험 가지 정리(설치 때 쓴 judge-dev — 지워진 뒤에는 아무 일도 하지 않음)
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
-        run: git ls-remote --exit-code --heads origin judge-dev >/dev/null 2>&1 && git push -q origin --delete judge-dev || true
+        run: for b in judge-dev aci-study; do git ls-remote --exit-code --heads origin $b >/dev/null 2>&1 && git push -q origin --delete $b || true; done
   notify:
     needs: run
     if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || needs.run.outputs.alert == '1') }}
