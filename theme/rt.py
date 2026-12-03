@@ -209,7 +209,8 @@ def main():
                     hit = [fl[c] for c in cs if c in fl]
                     if hit: flow[gid] = (round(sum(hit), 1), len(hit))
             for gid, v in sv.items(): flow[gid] = (v, None)
-            mkt, rows = core.compute(snap, G, base=base, flow=flow)
+            # 개장 전에는 넥스트레이드 종목만 거래돼 '시장 비중'의 분모가 달라진다 — 하루 기준 평소 비중과 견줄 수 없으므로 쏠림을 비운다(2026-12-04)
+            mkt, rows = core.compute(snap, G, base=(None if ss == 'pre' else base), flow=flow)
             fails = 0
         except Exception as e:
             fails += 1
