@@ -1,0 +1,70 @@
+name: money
+# 돈의 흐름 — 한국 주식시장에 들어와 있는 돈을 투자자별로 나눠 보고, 과거 흐름이 지수에 미친 영향을 단기·중기·장기로 본다(2026-12-03 사용자 요청).
+#   · 수집: KRX 투자자별 순매수(코스피·코스닥 상세 12구분)·지수 시가총액(pykrx 로그인, krx-lock 줄을 지난 뒤에만) + 네이버 증시자금동향(원천 금투협, 로그인 없음)
+#   · 계산: money/analyze.py → 웹판 자료 docs/money/data/money.json (웹판 https://june1579-cmd.github.io/kospi-dashboard/money/)
+#   · 코스피 대시보드 갱신(아침 확정·잠정·확정)이 끝날 때마다 돈다. KRX 는 새 날짜가 필요할 때만 부른다(하루 한 번, 저녁 확정 뒤 — 못 받으면 다음 실행이 채움).
+# 손으로 돌리기: Actions 탭 → money → Run workflow
+on:
+  workflow_run:
+    workflows: [dashboard-update]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: ['money/**', '.github/workflows/money.yml']
+  workflow_dispatch:
+    inputs:
+      krx: {description: 'KRX 조회(auto: 새 날짜가 필요할 때만 / force / skip)', default: 'auto'}
+      naver_full: {description: '네이버 증시자금 전체 다시 받기(true / false)', default: 'false'}
+permissions:
+  contents: write
+concurrency:
+  group: money
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      TZ: Asia/Seoul
+      PYTHONHASHSEED: '0'
+      KRX_ID: ${{ secrets.KRX_ID }}
+      KRX_PW: ${{ secrets.KRX_PW }}
+      KRX_MODE: ${{ github.event.inputs.krx || 'auto' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - name: KRX 조회가 필요한지 확인
+        id: need
+        run: python money/need.py >> "$GITHUB_OUTPUT"
+      - name: KRX 줄 서기(같은 계정으로 동시에 로그인하면 서로 끊긴다 — 한 번에 하나만)
+        if: steps.need.outputs.krx == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KRX_LOCK_WAIT_MIN: '15'
+          KRX_LOCK_TTL_MIN: '30'
+          KRX_LOCK_ON_TIMEOUT: skip
+        run: |
+          git clone -q --depth 1 -b krx-lock "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" "$RUNNER_TEMP/krxlock" || echo "KRX 줄: 받지 못함 — 줄 없이 진행"
+          rc=0; if [ -f "$RUNNER_TEMP/krxlock/krx_lock.py" ]; then python3 "$RUNNER_TEMP/krxlock/krx_lock.py" acquire || rc=$?; fi
+          if [ "$rc" = "3" ]; then echo "KRX 줄이 비지 않아 이번 실행은 로그인하지 않음"; echo "KRX_SKIP=1" >> "$GITHUB_ENV"; fi
+      - name: 수집
+        run: |
+          A=""
+          if [ "${{ steps.need.outputs.krx }}" != "true" ] || [ "$KRX_SKIP" = "1" ]; then A="$A --no-krx"; fi
+          [ "${{ github.event.inputs.naver_full }}" = "true" ] && A="$A --naver-full"
+          python money/collect.py $A || echo "수집 오류 — 있는 자료로 계산"
+      - name: KRX 줄 비우기
+        if: always()
+        run: if [ -f "$RUNNER_TEMP/krxlock/krx_lock.py" ]; then python3 "$RUNNER_TEMP/krxlock/krx_lock.py" release || true; fi
+      - name: 계산 → 웹판 자료(docs/money/data)
+        run: python money/analyze.py
+      - name: 결과 저장(main) — 바뀐 것이 있을 때만
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A money/data docs/money/data
+          git commit -q -m "돈의 흐름 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break || sleep 10; done
