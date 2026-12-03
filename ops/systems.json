@@ -10,7 +10,9 @@
     "reach",
     "cfclock-deploy",
     "reach-bars",
-    "reach-night"
+    "reach-night",
+    "rt-test",
+    "rtrelay-deploy"
    ],
    "fresh": [
     {
@@ -293,7 +295,8 @@
     "fpanic-yearly",
     "dart-keycheck",
     "combine-study",
-    "reach-probe"
+    "reach-probe",
+    "research-reentry"
    ],
    "fresh": []
   }
