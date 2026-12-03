@@ -3,8 +3,8 @@
 // · 누구나: 확률표만(px 를 떼고 보냄) — 공개 웹판이라 실시간 시세를 아무에게나 다시 내보내지 않는다.
 // · 등록된 기기: 시세(px)까지. 기기는 웹판이 만든 임의 값(d)으로 구분하고, 화면에 뜬 6자리 코드를 /approve(보내는 쪽 키 필요)로 승인한다.
 // 보내는 쪽 키(RT_KEY)는 Worker 비밀. 기기 값은 해시만 저장한다.
-// 2026-12-03 채널 추가: 주소에 ?ch=이름(예 money — 돈의 흐름 실시간)을 붙이면 채널마다 따로 된 방을 쓴다(기존 주소는 그대로 — 장중 도달 확률·통합 결론과 섞이지 않음).
-//   채널 방은 받은 글을 종류(type)별로 마지막 것을 하나씩 기억해 새로 붙은 화면에 모두 보내고(/last?ch= 은 {종류: 글} 묶음), 글 하나는 200KB 까지. 시세를 떼지 않고 그대로 돌려 준다(공개 통계라서).
+// 2026-12-03 채널 추가: 주소에 ?ch=이름(예 money — 돈의 흐름 실시간)을 붙이면 채널끼리만 주고받는다(기존 주소는 그대로 — 장중 도달 확률·통합 결론과 섞이지 않음).
+//   채널은 받은 글을 종류(type)별로 마지막 것을 하나씩 기억해 새로 붙은 화면에 모두 보내고(/last?ch= 은 {종류: 글} 묶음), 글 하나는 200KB 까지. 시세를 떼지 않고 그대로 돌려 준다(공개 통계라서).
 const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -20,16 +20,16 @@ export class Hub {
     if (this.ok === null) { this.ok = (await this.ctx.storage.get("ok")) || []; this.pend = (await this.ctx.storage.get("pend")) || {}; }
     if (this.last === null) { this.last = (await this.ctx.storage.get("last")) || ""; this.pub = this.last ? strip(this.last) : ""; }
   }
-  async loadBy() { if (this.by === null) this.by = (await this.ctx.storage.get("by")) || {}; }
-  async fetchCh(req, url) {                      // 채널 방(?ch=) — 종류별 마지막 글을 기억, 승인·기기 구분 없음
-    await this.loadBy();
-    if (url.pathname === "/last") return new Response("{" + Object.keys(this.by).map((k) => JSON.stringify(k) + ":" + this.by[k]).join(",") + "}", { headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
+  async loadBy(ch) { if (!this.by) this.by = {}; if (!(ch in this.by)) this.by[ch] = (await this.ctx.storage.get("by:" + ch)) || {}; return this.by[ch]; }
+  async fetchCh(req, url) {                      // 채널(?ch=) — 종류별 마지막 글을 기억, 승인·기기 구분 없음. 같은 방 안에서 꼬리표(c:채널)로만 나눈다
+    const ch = url.searchParams.get("ch"); const by = await this.loadBy(ch);
+    if (url.pathname === "/last") return new Response("{" + Object.keys(by).map((k) => JSON.stringify(k) + ":" + by[k]).join(",") + "}", { headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426, headers: CORS });
     const pair = new WebSocketPair();
-    if (url.pathname === "/pub") { this.ctx.acceptWebSocket(pair[1], ["chpub"]); return new Response(null, { status: 101, webSocket: pair[0] }); }
+    if (url.pathname === "/pub") { this.ctx.acceptWebSocket(pair[1], ["chpub", "c:" + ch]); return new Response(null, { status: 101, webSocket: pair[0] }); }
     if (this.ctx.getWebSockets().length >= 300) return new Response("busy", { status: 503 });
-    this.ctx.acceptWebSocket(pair[1], ["chsub"]);
-    for (const k of Object.keys(this.by)) { try { pair[1].send(this.by[k]); } catch {} }
+    this.ctx.acceptWebSocket(pair[1], ["chsub", "s:" + ch]);
+    for (const k of Object.keys(by)) { try { pair[1].send(by[k]); } catch {} }
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
   async fetch(req) {
@@ -68,13 +68,15 @@ export class Hub {
     const tags = this.ctx.getTags(ws);
     if (tags.includes("chpub")) {
       if (typeof msg !== "string" || msg.length > 200000) return;
+      const ch = (tags.find((x) => x.startsWith("c:")) || "").slice(2); if (!ch) return;
       let t = ""; try { t = String(JSON.parse(msg).type || ""); } catch { return; }
       if (!/^[a-z0-9_]{1,16}$/.test(t)) return;
-      await this.loadBy();
-      if (!(t in this.by) && Object.keys(this.by).length >= 8) return;
-      this.by[t] = msg;
-      for (const s of this.ctx.getWebSockets("chsub")) { try { s.send(msg); } catch {} }
-      if (Date.now() - (this.bySaved[t] || 0) > 20000) { this.bySaved[t] = Date.now(); await this.ctx.storage.put("by", this.by); }
+      const by = await this.loadBy(ch);
+      if (!(t in by) && Object.keys(by).length >= 8) return;
+      by[t] = msg;
+      for (const s of this.ctx.getWebSockets("s:" + ch)) { try { s.send(msg); } catch {} }
+      const key = ch + "/" + t;                  // 종류마다 20초에 한 번만 저장(1초마다 오는 글을 매번 쓰지 않게)
+      if (Date.now() - (this.bySaved[key] || 0) > 20000) { this.bySaved[key] = Date.now(); await this.ctx.storage.put("by:" + ch, by); }
       return;
     }
     if (tags.includes("chsub")) return;
@@ -102,6 +104,7 @@ export default {
     }
     const ch = url.searchParams.get("ch");
     if (ch !== null && !/^[a-z0-9-]{1,24}$/.test(ch)) return new Response("bad channel", { status: 400, headers: CORS });
-    return env.HUB.get(env.HUB.idFromName(ch ? "hub-" + ch : "hub")).fetch(req);
+    // 채널도 같은 방("hub")을 쓴다 — 방을 따로 두면 깨어 있는 시간이 방마다 따로 쌓여 Cloudflare 무료 한도(하루 13,000 GB·초)를 넘길 수 있다(2026-12-03).
+    return env.HUB.get(env.HUB.idFromName("hub")).fetch(req);
   },
 };

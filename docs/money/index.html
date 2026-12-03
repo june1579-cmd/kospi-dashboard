@@ -286,7 +286,7 @@ function drawSrc(){
   var h='<p><b>자료</b> · 투자자별 순매수(상세 12구분)·지수·시가총액: KRX 정보데이터시스템 · 고객예탁금·신용융자·미수금·RP: 금융투자협회 · 외국인 보유액: 금융감독원 월간 발표 · 소유자별 주식 수: 한국예탁결제원 연간 발표 · 국민연금: 기금운용본부 공시.</p>'+
   '<p><b>읽는 법</b> · 순매수는 「누가 샀다」가 아니라 「누가 누구에게서 샀나」의 한쪽 면입니다. 모든 투자자를 더하면 0입니다. · 동행 상관이 높다고 그 투자자가 지수를 움직였다는 뜻은 아닙니다(오르니까 샀을 수도 있음). · 뒤 성적은 2015년 이후 한 번의 역사에서 나온 값이라 장기(120·250거래일)는 서로 겹치지 않는 표본이 열 번 안팎뿐입니다. · 금투협 잔고는 다음 영업일 공표라 하루 늦춰 계산했습니다. · 변수·기간을 '+D.impact.length+'줄 한꺼번에 봤으므로 우연히 뚜렷해 보이는 줄이 몇 개 섞일 수 있습니다. 한 줄만 보고 판단하지 말고 여러 기간에서 같은 방향인지 보십시오. · 금융감독원의 외국인 보유액·순매수는 결제 기준이고 집계 범위가 달라 KRX 체결 기준 값(1·3절)과 수십조원씩 차이가 납니다.</p>'+
   '<p><b>없는 통계</b> · 개인·기관·일반법인의 보유액을 금액으로 나눈 통계는 매일은 물론 정기적으로도 공개되지 않습니다(확인 불가). 그래서 2절은 발표된 숫자만 적고 추정으로 채우지 않았습니다. 보유 통계 갱신일: '+(H.updated||'–')+'.</p>'+
-  '<p><b>실시간</b> · 맨 위 「지금(실시간)」은 평일 08:00~20:00 한국투자증권 조회 값을 10초마다 받아 그립니다(투자자별 순매수·선물 투자자별·지수 10초, 프로그램 매매 30초, 넥스트레이드 대형주 묶음 60초). 거래소가 장중에 내는 투자자별 값은 잠정치라 저녁 확정치(3절)와 조금 다를 수 있습니다. 넥스트레이드 구간(08:00~08:50, 15:40~20:00)의 투자자별 값은 실시간 공개가 없어 장 마감 뒤 공표값으로 넣습니다.</p><p><b>갱신</b> · 평일 코스피 대시보드 갱신(아침·장 마감·저녁)이 끝날 때마다 GitHub에서 자동으로 다시 계산합니다. 투자자별 순매수 확정치는 저녁 갱신에 들어옵니다. 분석 구간 '+D.method.first+' ~ '+D.asof.market+' ('+f(D.method.days,0)+'거래일).</p>';
+  '<p><b>실시간</b> · 맨 위 「지금(실시간)」은 평일 08:00~20:00 한국투자증권 조회 값을 받아 그립니다(지수 1초, 선물 투자자별 3초, 주식 투자자별 5초, 프로그램 매매 10초, 넥스트레이드 대형주 묶음 60초 — 주식 투자자별은 거래소가 내보내는 주기가 더 느려 그 주기를 위에 함께 적습니다). 거래소가 장중에 내는 투자자별 값은 잠정치라 저녁 확정치(3절)와 조금 다를 수 있습니다. 넥스트레이드 구간(08:00~08:50, 15:40~20:00)의 투자자별 값은 실시간 공개가 없어 장 마감 뒤 공표값으로 넣습니다.</p><p><b>갱신</b> · 평일 코스피 대시보드 갱신(아침·장 마감·저녁)이 끝날 때마다 GitHub에서 자동으로 다시 계산합니다. 투자자별 순매수 확정치는 저녁 갱신에 들어옵니다. 분석 구간 '+D.method.first+' ~ '+D.asof.market+' ('+f(D.method.days,0)+'거래일).</p>';
   if(nt.length)h+='<p><b>참고</b> · '+nt.map(function(x){return String(x).replace(/</g,'&lt;')}).join(' · ')+'</p>';
   if(e.length)h+='<p class="up"><b>수집·계산 문제</b><br>'+e.map(function(x){return String(x).replace(/</g,'&lt;')}).join('<br>')+'</p>';
   $('#src').innerHTML=h;
@@ -309,6 +309,7 @@ function rtQueue(){if(RT.timer)return;RT.timer=setTimeout(function(){RT.timer=nu
 function rtDraw(){
   var st=$('#rt-st'),as=$('#rt-as'),T=RT.tick,mk=RT.mk;
   $('#rt-tabs').hidden=!T;
+  if(!T)RT.ckey=null;
   if(!T){st.className='pill off';st.textContent=RT.dead?'실시간 연결 불가':'연결 중';as.textContent=RT.dead?'이 화면에서는 바깥 연결이 막혀 있습니다. 실시간 값은 웹판에서 보입니다.':'';
     ['#rt-tiles','#rt-ct','#rt-leg','#rt-ch','#rt-tbl','#rt-note'].forEach(function(q){$(q).innerHTML=''});return}
   var age=(Date.now()-T.ts)/1000,today=T.date===kstToday(),live=today&&age<90&&T.sess!=='done';
@@ -327,10 +328,12 @@ function rtDraw(){
   // 오늘 누적 그래프
   var S=RT.series,ok=S&&S.date===T.date&&S.t&&S.t.length>1;
   $('#rt-ct').textContent=MK[mk]+' 오늘 누적 순매수(억원)'+(ok?' — '+S.t[0]+' ~ '+S.t[S.t.length-1]:'');
-  if(ok){var ci=function(n){return S.cols.indexOf(n)},ser=D.main.map(function(g){var i=ci(mk+'_'+g);return {n:g,c:COL[g],v:S.rows.map(function(r){return r[i]})}});
+  var ckey=ok?(mk+'|'+S.t.length+'|'+S.ts+'|'+($('#rt-ch').clientWidth||0)):'none';
+  if(ckey===RT.ckey){}
+  else if(ok){RT.ckey=ckey;var ci=function(n){return S.cols.indexOf(n)},ser=D.main.map(function(g){var i=ci(mk+'_'+g);return {n:g,c:COL[g],v:S.rows.map(function(r){return r[i]})}});
     $('#rt-leg').innerHTML=ser.map(function(x){return '<span><i style="background:'+x.c+'"></i>'+x.n+'</span>'}).join('');
     lineChart($('#rt-ch'),{dates:S.t,series:ser,h:230,zero:true,sign:true,dec:0,unit:'억',labels:true,short:true,title:'오늘 누적 순매수'})}
-  else{$('#rt-leg').innerHTML='';$('#rt-ch').innerHTML='<p class="mut sm" style="margin:6px 0">분 기록이 쌓이는 중입니다.</p>'}
+  else{RT.ckey=ckey;$('#rt-leg').innerHTML='';$('#rt-ch').innerHTML='<p class="mut sm" style="margin:6px 0">분 기록이 쌓이는 중입니다.</p>'}
   // 세부 표
   var h='';
   if(I){h='<tr><th>투자자</th><th>오늘 순매수</th><th>하루 합계 기준 자리</th>'+(RTm?'<th>같은 시각 기준 자리</th>':'')+'</tr>';
@@ -348,6 +351,8 @@ function rtDraw(){
     if(nx)N.push('<span style="color:var(--fg)">넥스트레이드 투자자별(하루 합계 공표값'+(nx.got?', '+nx.got+' 확인':'')+'): 외국인 <span class="num '+cl(nx['외국인'])+'">'+eok(nx['외국인'])+'</span> · 개인 <span class="num '+cl(nx['개인'])+'">'+eok(nx['개인'])+'</span> · 기관 <span class="num '+cl(nx['기관 합계'])+'">'+eok(nx['기관 합계'])+'</span></span>');
     else N.push('넥스트레이드 애프터마켓(~20:00)의 투자자별 값은 실시간으로 공개되지 않습니다(확인 불가). 프로그램 매매와 대형주 묶음 등락으로 보고, 장이 끝난 뒤 넥스트레이드가 공표하는 대로 여기에 표시합니다.')}
   N.push('「하루 합계 기준 자리」는 지금까지의 순매수(시가총액 대비)를 직전 750거래일의 하루 합계와 견준 것입니다('+(T.rank_day_asof||'–')+'까지). 장중에는 하루가 덜 끝난 값이라 가운데 쪽으로 치우칩니다.'+(RTm?'':' 같은 시각끼리 견주는 자리는 분 기록이 20일 쌓이면 표시합니다(지금 '+(T.hist_days||0)+'일 — 관찰 등급).'));
+  var ev=T.every,ie=(T.inv_every||{})[mk];
+  if(ev)N.push('받는 간격: 지수 '+ev.idx+'초 · 선물 투자자별 '+ev.fut+'초 · 주식 투자자별 '+ev.inv+'초 · 프로그램 매매 '+ev.prog+'초 · 넥스트레이드 묶음 '+ev.nx+'초.'+(ie&&ie.sec?' 거래소가 주식 투자자별 값을 바꿔 내보낸 간격은 오늘 '+ie.n+'번 재어 가운데 값이 약 '+f(ie.sec,0)+'초였습니다(이보다 빨리 받아도 값은 같습니다).':' 거래소가 주식 투자자별 값을 내보내는 주기는 재는 중입니다.'));
   var t=function(k){return (D.tiles||[]).filter(function(x){return x.key===k})[0]||{}},dp=t('deposit'),cr=t('credit'),ms=t('misu'),fr=t('fore_ratio');
   N.push('하루 한 번 나오는 값: 고객예탁금 '+f(dp.value)+'조 · 신용융자 '+f(cr.value)+'조 · 미수금 '+f(ms.value,2)+'조('+md(dp.asof)+' 기준'+(D.kofia_got?', '+D.kofia_got.slice(5).replace('-','/')+' 수집':'')+') · 코스피 외국인 보유 비중 '+f(fr.value,2)+'%('+md(fr.asof)+' 기준). 금투협·거래소가 다음 영업일에 공표하며, 수집되는 대로 바뀝니다.');
   $('#rt-note').innerHTML='<li>'+N.join('</li><li>')+'</li>';
@@ -356,7 +361,7 @@ function rkText(r){if(r==null)return '–';return r>=50?'상위 '+Math.max(1,100
 function rtInit(){
   var mks=[['kospi','코스피']];if(D.series.net.kosdaq)mks.push(['kosdaq','코스닥']);
   rtDraw();
-  tabs($('#rt-tabs'),mks,function(){return RT.mk},function(v){RT.mk=v;rtDraw()});rtOpen();setInterval(function(){rtDraw();if(!RT.dead&&(!RT.ws||RT.ws.readyState>1))rtOpen()},20000);
+  tabs($('#rt-tabs'),mks,function(){return RT.mk},function(v){RT.mk=v;RT.ckey=null;rtDraw()});rtOpen();setInterval(function(){rtDraw();if(!RT.dead&&(!RT.ws||RT.ws.readyState>1))rtOpen()},20000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&!RT.dead&&(!RT.ws||RT.ws.readyState>1))rtOpen()});
   // 하루 한 번 나오는 값(예탁금·신용·확정 순매수)은 5분마다 자료 파일을 다시 읽어 바뀌었으면 화면에 넣는다
   setInterval(function(){if(document.hidden)return;fetch('data/money.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.ok&&j.built!==D.built){D=j;all();rtDraw()}}).catch(function(){})},300000);
