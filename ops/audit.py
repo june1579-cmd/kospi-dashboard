@@ -34,6 +34,8 @@ NOW = dt.datetime.now(UTC)
 SINCE = NOW - dt.timedelta(days=DAYS)
 BAD = {'failure', 'timed_out', 'startup_failure'}
 SKIP = {'cancelled', 'skipped', 'neutral', 'action_required', 'stale'}
+# 2026-12-03 업그레이드 요청 U-1203-4: cfclock/worker.js SLOTS 가 부르는 워크플로 — GitHub 예약은 예비
+CLOCK = {'reach.yml', 'reach-bars.yml', 'reach-night.yml', 'intraday-flow.yml'}
 ERRS = []
 
 
@@ -178,7 +180,8 @@ def analyze_runs(runs, files, sysmap, api):
                     if g is not None: gap = g if gap is None else min(gap, g)
                 except Exception as ex: ERRS.append(f'예약 식 해석 실패 {name} {e}: {ex}')
             # 2026-11-26: 깨우기 장치(ops/wake)가 부른 실행(이름에 '깨우기')도 예약 실행으로 센다. 늦게 와서 스스로 취소한 예약 실행(중복)은 빼고 따로 센다
-            wake = [r for r in rs if r['event'] == 'workflow_dispatch' and '깨우기' in (r.get('display_title') or '')]
+            # 2026-12-03 업그레이드 요청 U-1203-4: 이름에 '정시 시계'가 든 workflow_dispatch(cfclock 이 부른 실행)도 함께 센다
+            wake = [r for r in rs if r['event'] == 'workflow_dispatch' and ('깨우기' in (r.get('display_title') or '') or '정시 시계' in (r.get('display_title') or ''))]
             dup = [r for r in rs if r['event'] == 'schedule' and r.get('conclusion') == 'cancelled' and wake]
             sch = [r for r in rs if r['event'] == 'schedule' and r not in dup] + wake
             delays = []
@@ -190,6 +193,11 @@ def analyze_runs(runs, files, sysmap, api):
                                  delay_max=max(delays) if delays else None,
                                  delay_over60=sum(1 for d in delays if d >= 60), min_gap=gap, woken=len(wake), dup_cancelled=len(dup),
                                  delay_note='예약 간격이 짧아 지연은 간격보다 작게만 보임(지킴률을 볼 것)' if gap is not None and gap < 120 else None)
+            # 2026-12-03 업그레이드 요청 U-1203-4: 정시 시계가 부르는 워크플로는 GitHub 예약이 예비라 지킴률·지연을 재지 않는다(원래 숫자는 backup 에 남김)
+            if os.path.basename(p) in CLOCK:
+                bk = dict(w['schedule'])
+                w['schedule'] = dict(bk, expected=0, actual=0, coverage=None, delay_median=None, delay_max=None, clock=True,
+                                     delay_note='정시 시계(cfclock)가 부름 — GitHub 예약은 예비(늦게 오면 스스로 멈춤)', backup=bk)
         flags = []
         if streak >= 2: flags.append(f'연속 실패 {streak}번')
         elif streak == 1: flags.append('마지막 실행 실패')
