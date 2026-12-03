@@ -139,7 +139,9 @@
    "id": "money",
    "label": "돈의 흐름",
    "workflows": [
-    "money"
+    "money",
+    "money-rt",
+    "money-rt-probe"
    ],
    "fresh": [
     {
