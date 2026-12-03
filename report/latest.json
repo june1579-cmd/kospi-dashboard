@@ -1,7 +1,7 @@
 {
  "date": "2026-12-02",
  "tag": "0831",
- "run_at": "2026-12-03 08:57",
+ "run_at": "2026-12-03 09:37",
  "prelim": false,
  "values": {
   "kospi": 5348.86,
@@ -37,7 +37,7 @@
   "night": "2026-12-03"
  },
  "health": {
-  "checked_at": "2026-12-03 08:56",
+  "checked_at": "2026-12-03 09:37",
   "tag": "0831",
   "level": "warn",
   "line": "주의 1건(VKOSPI_일 수집)",
@@ -56,14 +56,7 @@
     "note": "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read "
    }
   ],
-  "new": [
-   {
-    "key": "collect_10_VKOSPI_일별",
-    "status": "주의",
-    "name": "수집 실패(예비 출처로 채움): 10_VKOSPI_일별",
-    "note": "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read "
-   }
-  ],
+  "new": [],
   "resolved": [],
   "errors": [],
   "expected": {
@@ -76,7 +69,7 @@
  },
  "retractions": [],
  "update_summary": {
-  "run": "2026-12-03 08:56 0831",
+  "run": "2026-12-03 09:36 0831",
   "kospi_last": "2026-12-02",
   "kofia_last": "2026-12-01",
   "vkospi_last": "2026-12-02",
@@ -144,18 +137,13 @@
    ],
    [
     "VIX",
-    "미국 VIX 종가 Yahoo Finance ^VIX(새 값·교체 1건, 그중 정정 0건)",
-    "참고_VIX_유가"
-   ],
-   [
-    "유가",
-    "WTI·브렌트 선물 근월물 종가(야후, 채운 날 1)",
+    "미국 VIX 종가 Yahoo Finance ^VIX(새 값·교체 0건, 그중 정정 0건)",
     "참고_VIX_유가"
    ]
   ],
   "warnings": []
  },
- "changes_n": 16,
+ "changes_n": 0,
  "kakao": [
   "[12/2 아침 확정] 코스피 5,349 (+1.22%)\n자료: @@DATA@@\n매수 없음 · 매도 없음\n특이\n· 상승 합의 9→7/12(큰 흐름 판단 급변)\n외인 +1.0조 개인 −9,320억 기관 −9,737억\n신용 24.5조(−2,240억) 반대매매 27억·0.3% (12/1)\n▶대시보드 확인"
  ],

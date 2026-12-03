@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-03 08:56",
+ "checked_at": "2026-12-03 09:37",
  "tag": "0831",
  "level": "warn",
  "line": "주의 1건(VKOSPI_일 수집)",
@@ -18,14 +18,7 @@
    "note": "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read "
   }
  ],
- "new": [
-  {
-   "key": "collect_10_VKOSPI_일별",
-   "status": "주의",
-   "name": "수집 실패(예비 출처로 채움): 10_VKOSPI_일별",
-   "note": "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read "
-  }
- ],
+ "new": [],
  "resolved": [],
  "errors": [],
  "expected": {

@@ -1,12 +1,12 @@
 {
- "run": "2026-12-03 08:24",
+ "run": "2026-12-03 09:24",
  "tag": "0831",
  "kospi_last": "2026-12-02",
  "kofia_last": "2026-12-01",
  "vkospi_last": "2026-12-02",
  "night_last": "2026-12-03",
  "errors": [
-  "VKOSPI 2026-12-02 미반영(공개 저장소 2026-12-01까지, 30분 기다림) — VKOSPI 신호 판정 보류"
+  "VKOSPI 2026-12-02 미반영(공개 저장소 2026-12-01까지, 10분 기다림) — VKOSPI 신호 판정 보류"
  ],
  "data_line": "주의 1건(VKOSPI_일 수집)",
  "health": {
@@ -18,12 +18,12 @@
  },
  "files": {
   "ai_feed": {
-   "sha256": "dfcea17830b9f0dc8304a9fcba2e983f443a38a0563490af1daee9e72aa281aa",
+   "sha256": "9f9caac78872fbb9514d5e60c9aa15e9bdd6c5b5db63012d29674d5bdb0e50c8",
    "bytes": 2016,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "ebc3244ce0dea5a3b31c2db3647ab1e90e32648f3de8b29667e802fd9f676e94",
+   "sha256": "25c207fb29ccb8da93ef63cab6481669397b181f53de80162ba1d3e2f5ee8a4a",
    "bytes": 3896,
    "last_date": "2026-12-02"
   },
@@ -48,7 +48,7 @@
    "last_date": "2026-12-02"
   },
   "am_stats": {
-   "sha256": "519f160776aab4dcabdfa2a6ab88bd23749cb979a88efcdf15c5306e905a1d58",
+   "sha256": "4bb54fa1fe7a4ca759a9486d7972cbb6ea14e19a84be5923c044ee809ca91fd1",
    "bytes": 1263,
    "last_date": "기준일"
   },
@@ -148,7 +148,7 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "40cfa84eefe3a5b5997c1cf41a26fcdd4d2fae15933183474690c4a6f4165d07",
+   "sha256": "c28f5475cb74ef9e31ce2ff1d7c42e7dc4fddd9830bf9f77011ae0a6d777e9df",
    "bytes": 2213,
    "last_date": "web_cards"
   },
@@ -193,9 +193,9 @@
    "last_date": "2026-12-02"
   },
   "overnight": {
-   "sha256": "8948d32cacc619c33ba98d52f13885b44c3e4820659b582efbbf94dfbcfa50f9",
-   "bytes": 1175675,
-   "last_date": "2026-12-01"
+   "sha256": "f6d084be9b7bc8960d1ab750bf8c5c0446202c781eb08199d0c8b670074984b7",
+   "bytes": 1176140,
+   "last_date": "2026-12-02"
   },
   "overnight_stats": {
    "sha256": "4263fb63b2236639d5c9330c0a64ef4b4d693d362eb9ea49c8422b2fc2b30791",
