@@ -1,6 +1,6 @@
 {
- "built_at": "2026-12-04T06:42:10+09:00",
- "trigger": "workflow_dispatch 41 21 * * *",
+ "built_at": "2026-12-04T07:08:21+09:00",
+ "trigger": "workflow_dispatch 7 22 * * *",
  "marker": "2026-12-03T19:39:11+09:00 저녁",
  "request_applied": false,
  "ok": true,
@@ -10,18 +10,10 @@
  "kr_last_session": "2026-12-03",
  "stale": [],
  "changed": [
-  "미국 하이일드 스프레드 3.51→3.48(12.2)",
-  "SOX 고점 대비 -34.22→-31.65(12.3)",
-  "미국 10년물 금리 5.06%→5.07%(12.2)",
-  "미국 하이일드 스프레드 3.51%→3.48%(12.2)",
-  "WTI 유가 86.99달러→84.27달러(12.3)"
+  "WTI 유가 84.27달러→84.35달러(12.3)"
  ],
  "files_changed": [
-  "thresholds",
-  "indicators",
-  "market",
   "macro",
-  "history",
   "runs"
  ],
  "files": {
@@ -30,10 +22,10 @@
   "market": "b3134d28c6d1141f3f14862bad3cbb135f9382408ff5d6d7c411a0f405e21a19",
   "margin": "bb8bbf8158514fe5e1841f3dd584ad944e218e2c5b623d42d6dd23e83dd7b84f",
   "forced": "aeba50dba9a23688f5c95051532c8ea9a2bbb7879820209e471da1c8e3c8e9c7",
-  "macro": "d6887ffc03998e24ab96007659f8377149666f0859189295a8d9a0f89fe07db0",
+  "macro": "2c96b186acb69c888c142dd431a28d9e332de9320766c3d6ff000e4c7fa7ded1",
   "events": "31db0afd4d31353dd7fa6a69483d6716099dd67a3fe9963790a36531d141478c",
   "history": "bcc4298c4105014a9e10fb3ce740ee10973f6ad47716f5988875d7c6987f6f3f",
-  "runs": "0d9635c9fe35435233bb9921657783ccc656ce9c0f1367c306141ecd83ff4d00",
+  "runs": "e8037ba865c087bb73b2b5620a3938072a69d3eea10f44b7a9e1bcf9ea7beca6",
   "news": "10b10ede56f7cb695c525e8717125a04ef12d00a7aced6f4df7fd6bbc9bd2a02",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
@@ -98,7 +90,7 @@
   "항복 완료 후보": "외국인 20일 합 −17.4→−1.4조 원(5회 전 대비 개선)"
  },
  "alert": {
-  "text": "[AI 경고판 12/4 06:42] 종합 1.77 주의 (경고 3·주의 6·정상 1)\n단계: 지표 단계 변화 없음\n측정값: 미국 하이일드 스프레드 주의→정상(3.48%)\n원인: 미국 하이일드 스프레드 3.51→3.48(12.2)",
-  "kakao": "written"
+  "text": "",
+  "kakao": "none"
  }
 }
