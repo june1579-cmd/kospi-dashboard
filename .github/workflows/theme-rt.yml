@@ -1,0 +1,68 @@
+# 테마 강세 실시간(2026-12-03 사용자 요청 "매일 테마별 강세를 실시간으로 분석하고 표시 — 어떤 테마가 강세인지, 몇 시까지 이어지는지, 어떤 테마가 오르면 어떤 테마가 약한지").
+# 평일 08:00 ~ 20:00 동안 한국투자 여러 종목 시세(30종목씩, 통합 시세)로 전 종목을 약 40초에 한 바퀴 돌며 테마(네이버 테마)·업종(KRX 업종)별 강세 점수를 계산해
+# 실시간 중계(rtrelay/, 채널 theme)로 보낸다 → 웹판 테마 강세(docs/theme/)가 바로 다시 그린다. 수집·계산은 theme/rt.py · theme/core.py.
+#   · 작업 하나는 6시간까지라 셋으로 나눈다: 07:54 출발(11:58 까지) · 11:55 출발(15:58 까지) · 15:55 출발(20:02 까지). 늦게 출발해도 남은 시간만 돈다.
+#     앞 작업의 5분 눈금 기록은 theme-data 가지(없으면 중계)에서 이어받는다. 돈의 흐름(money-rt)과 출발 분을 달리해 토큰 발급(1분에 1번)이 겹치지 않게 한다.
+#   · 한국투자는 조회만 쓴다(주문 없음). 평균 초당 2~3건(같은 키 한도는 초당 10건 — 다른 수집기와 나눠 씀). KRX·금투협에 로그인하지 않는다.
+#   · 저장: theme-data 가지 grp5/날짜.csv.gz(5분 눈금 묶음 지표) · pred/날짜.csv.gz(그 시각에 낸 유지 확률 — 채점용) · eod/날짜.csv(15:40 KRX 종가·거래대금)
+# 손으로 돌리기: Actions → theme-rt → Run workflow (once 에 true = 한 바퀴만 돌고 요약만 찍음)
+name: theme-rt
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '54 22 * * 0-4'   # 07:54 KST 월~금
+    - cron: '55 2 * * 1-5'    # 11:55 KST 월~금
+    - cron: '55 6 * * 1-5'    # 15:55 KST 월~금
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
+      once: {description: 'true = 한 바퀴만 돌고 요약만 찍음(시험, 저장 없음)', default: 'false'}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: theme-rt-${{ (contains(github.event.schedule || github.event.inputs.slot || '', '54 22') && 'am') || (contains(github.event.schedule || github.event.inputs.slot || '', '55 2 ') && 'pm') || (contains(github.event.schedule || github.event.inputs.slot || '', '55 6 ') && 'eve') || (github.event.inputs.once == 'true' && 'once') || 'manual' }}
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 270
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - name: 자료 가지(theme-data) 받기
+        run: git clone -q --depth 1 -b theme-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _td || mkdir -p _td
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2 websockets==15.0.1
+      - name: 조회 → 계산 → 중계
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          if [ "${{ github.event.inputs.once }}" = "true" ]; then python theme/rt.py --once; exit 0; fi
+          HM=$(date +%H%M); U="${{ github.event.inputs.until }}"
+          if [ -z "$U" ]; then if [ "$HM" -lt 1155 ]; then U=11:58; elif [ "$HM" -lt 1555 ]; then U=15:58; else U=20:02; fi; fi
+          # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(money-rt·intraday-flow·rtrelay-deploy 와 같은 식) — 찍지 않는다
+          RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python theme/rt.py --until "$U" --td _td --out _out
+      - name: 기록 저장(theme-data 가지)
+        if: ${{ always() && github.event.inputs.once != 'true' }}
+        run: |
+          D=$(date +%F); ls _out 2>/dev/null | grep -q "$D" || { echo "오늘 기록 없음"; exit 0; }
+          [ -d _td/.git ] || { echo "자료 가지 없음 — 저장 건너뜀"; exit 0; }
+          cd _td; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch -q origin theme-data && git reset -q --hard origin/theme-data
+            python ../theme/rt.py --merge "../_out/${D}_grp5.csv.gz" "grp5/${D}.csv.gz" t,gid
+            [ -f "../_out/${D}_pred.csv.gz" ] && python ../theme/rt.py --merge "../_out/${D}_pred.csv.gz" "pred/${D}.csv.gz" t,gid
+            [ -f "../_out/${D}_eod.csv" ] && mkdir -p eod && cp "../_out/${D}_eod.csv" "eod/${D}.csv"
+            git add -A grp5 pred eod 2>/dev/null; git commit -q -m "테마 강세 5분 기록 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
+            git push -q origin HEAD:theme-data && break || sleep 10
+          done
