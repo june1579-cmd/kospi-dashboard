@@ -100,6 +100,8 @@ jobs:
           # data/public 은 공개 저장소 clone(중첩 git)이라 저장소에 넣지 않는다 — 가짜 서브모듈(gitlink)로 들어가면 Pages 배포(checkout)가 실패한다
           git rm -r --cached --quiet data/public 2>/dev/null || true
           printf 'data/public/\ndata/collect/*.zip\n__pycache__/\n*.pyc\nreport/*.png\n' > .gitignore; git add .gitignore
+          # 2026-12-03 업그레이드 요청 U-1203-1 ②: 통합 원자료 엑셀을 압축 안 한 zip 으로 다시 묶어 git 이 바뀐 시트만 저장하게(값 그대로 · 실패하면 원본 그대로 저장)
+          python ops/xlsx_store.py "data/통합_원자료.xlsx" || echo "엑셀 다시 묶기 실패 — 원본 그대로 저장"
           mkdir -p state out report docs; git add -A data out report state docs nowcast/data
           git commit -m "자동 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') ${{ steps.tag.outputs.tag }} ${{ steps.tag.outputs.attempt }}차" || echo "변경 없음"
           # 2026-11-25 수리: 한 번만 시도하면 받는 사이 다른 워크플로가 먼저 올렸을 때 결과를 통째로 잃는다(11/25 07:39 실행 45502788284) — 4번까지 다시 시도(ai-board 와 같은 방식)
