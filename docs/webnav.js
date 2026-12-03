@@ -1,3 +1,4 @@
+// 2026-12-03: '예측 검증'(judge/) 줄 추가
 // 2026-12-03: 돈의 흐름(money/) 추가.
 // 2026-12-02: 통합 결론(verdict/) 추가.
 // 2026-11-26: 장중 도달 확률(reach/) 추가.
@@ -7,7 +8,7 @@
 (function () {
   if (document.getElementById('webnav')) return;
   var BASE = 'https://june1579-cmd.github.io/kospi-dashboard/';
-  var LINKS = [['verdict/', '통합 결론'], ['', '코스피 대시보드'], ['money/', '돈의 흐름'], ['fo/', '선물옵션'], ['lab/', '연구소'], ['stocks/', '방어종목 명단'], ['ai/', 'AI 경고판'], ['reach/', '장중 도달 확률']];
+  var LINKS = [['verdict/', '통합 결론'], ['', '코스피 대시보드'], ['money/', '돈의 흐름'], ['fo/', '선물옵션'], ['lab/', '연구소'], ['stocks/', '방어종목 명단'], ['ai/', 'AI 경고판'], ['reach/', '장중 도달 확률'], ['judge/', '예측 검증']];
   var css = '.webnav{display:flex;align-items:center;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:8px 12px;margin:0;'
     + 'background:#1b1f24;font:600 13px/1.3 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;position:relative;z-index:50}'
     + '.webnav::-webkit-scrollbar{display:none}'
