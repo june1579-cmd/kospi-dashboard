@@ -2,6 +2,36 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-04 09:48 KST · upgrade:U-1204-1 · upgrade:U-1204-2 · upgrade:U-1204-4 · 업그레이드 3건(장중 수급 1초 기록 저장 · 새 시스템 감시 · README)
+
+- **문제**: 업그레이드 요청 3건(모두 12/04 08:55부터, 위험 낮음). 감시가 연 고장 요청은 없었습니다. U-1204-1 은 '평일 11:50~16:00 push 금지'라 09:50 에 먼저 올렸습니다.
+  - U-1204-1: 12/03 장중 수급 기록 오후분이 통째로 안 올라감(`flow/2026-12/2026-12-03.csv` 1,493줄, 마지막 11:43). 오후 실행 47024496956 의 커밋 8번이 모두 '커밋 올리기 실패'였는데 실행은 success 라 감시가 못 봄.
+  - U-1204-2: 12/03 새 워크플로 7개·자료 4곳이 감시 목록에 없음(12/03 theme-rt 47062107418 저장 실패도 감시가 못 봄).
+  - U-1204-4: README 에 `research-foreign` 없음.
+- **원인**(U-1204-1, 요청의 근거대로): `reach/rt.py --ticks _flow` 가 git 작업 폴더 안 `날짜_tick.csv` 에 1초마다 쓰는 동안 `reach/flow.py` 가 같은 폴더에서 `pull --rebase` → 받기가 막힘/충돌. U-1204-2·4 는 고장 아님(새로 생긴 것이 목록에 안 들어감).
+- **한 일**(커밋 54fdea2 · 24b4ce2 · a64264c, 대기열 5040459):
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `.github/workflows/intraday-flow.yml` 수집 단계 | `rt.py --ticks _flow`(작업 폴더 안), flow.py 출력은 화면에만 | `--ticks _ticks`(작업 폴더 밖), 맨 위 `set -o pipefail`, flow.py 줄 끝 `2>&1 \| tee "$RUNNER_TEMP/flow.log"` |
+| 같은 파일 새 단계 '1초 기록 합치기' | 없음 | `always()` · 시험 실행 아님: 가지 최신 받기 → `_ticks` 의 날짜별 `_tick.csv` 를 가지 같은 경로에 합침(가지에 있으면 그 줄 그대로, 마지막 ts 뒤 줄만 덧붙임 · 없으면 복사) → `장중 1초 기록 <날짜 시각> (<part>)` 커밋 → 받기·올리기 4번까지(실패 시 rebase --abort, 8초 쉼), 다 실패하면 실패 |
+| 같은 파일 새 단계 '기록 저장 실패 확인' | 없음(커밋이 다 실패해도 success) | `always()`: flow.log 에 '커밋 올리기 실패' 가 있으면 `::error::` 로 그 줄을 찍고 실패 → 감시 `run:flow` 가 봄 |
+| `reach/flow.py`·`reach/rt.py`·판 계산·조회 간격·cron·concurrency·cfclock | 그대로 | 수정 없음(`do` 밖) |
+| `watchdog.py` RUNS | 26줄 | +7줄: `run:money`(need 2, 재시도 안 함)·`run:money-rt`·`run:theme`(재시도 함)·`run:theme-rt`·`run:theme-hist`·`run:theme-map`(need 2)·`run:judge`(수리 요청 안 엶) — 값은 요청 `do` 그대로 |
+| `watchdog.py` FRESH | 15줄 | +4줄: `stale:money`·`stale:theme`(수리 요청 엶)·`stale:theme-data`(theme-data 가지 grp5)·`stale:judge`(알림만), 모두 128시간 |
+| 다른 감시 줄·`check_run`·`check_fresh`·깨우기 점검 | 그대로 | 수정 없음 |
+| `README.md` '시스템 한눈에' 시험·탐색 행 | `research-foreign` 없음 | `research-foreign`('바닥 뒤 외국인 순매수' 매수 신호 다시 검증, 손으로만, 결과 `foreign-follow` 가지) 추가 — README 만 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(화면 변경 아님) |
+| intraday-flow·money·theme 등 워크플로 | — | 손으로 돌리지 않음(`do` 의 하지 말 것) |
+| `ops/upgrade_queue.json` U-1204-1·2·4 | open | done(status · result · updated · by 만) |
+| 수리 요청 3건 | 열림 | 닫힘 — 대기열 push 뒤 5분 넘게 ops-sync 가 시작하지 않아(GitHub push 실행 지연) 손으로 한 번 실행(47239701703) → `open` 빈 목록 |
+
+- **확인 결과**:
+  - U-1204-1: YAML 읽기 성공, GitHub 워크플로 목록에서 `intraday-flow` active(읽기 오류 실행 없음). 임시 폴더 가짜 저장소로 합치기 단계를 그대로 돌려 봄 — 가지 쪽 08:45~11:43 + `_ticks` 머리줄·11:43·12:02~ → 머리줄 한 번, 12:02 줄부터만 덧붙음 · 가지에 없는 날짜 파일은 복사 · 다시 돌리면 '바뀐 것 없음' · 원격이 앞서 있고 올리지 않은 파일이 있어도 받아서 올림. 실패 확인 단계는 '커밋 올리기 실패' 줄이 있으면 exit 1, 없으면 0. **실제 확인(check)은 오늘 오후 작업(12:02~15:50) 뒤** — `2026-12-04.csv` part=pm 2,000줄 안팎·15:49 무렵, `_tick.csv` 가 오후까지 덮는지, 새 단계 2개 success.
+  - U-1204-2: 새 11줄을 실제 GitHub 자료로 시험(다시 돌리기 끔) — 모두 문제 없음. 감시를 손으로 한 번 실행(47239987187): "감시: 항목 52개 · 열린 문제 0개 · 알림 0통 · 확인 불가 0개"(41 → 52).
+  - U-1204-4: 워크플로 `name:` 중 README 에 `이름` 꼴로 없는 것 1 → 0, `git show --stat` README.md 만.
+- **알아 두실 것**: 오늘 오전 작업(47223503882, 08:02 시작)은 옛 코드로 돌고 있어 1초 기록을 여전히 작업 폴더 안에 씁니다. 다만 09:12·09:42 커밋은 올라가 있습니다. 오늘 오후 작업부터 새 코드가 쓰입니다. 12/03 오후 투자자별 분 기록은 다시 받을 수 없습니다(확인 불가 — 채우지 않음). 앞으로 저장이 실패하면 intraday-flow 실행이 failure 로 끝나 감시 카톡이 갑니다.
+
 ## 2026-12-03 21:15 KST · upgrade:U-1203-6 · 업그레이드 U-1203-6 · 예측 검증(claude.ai 대시보드 두 곳에 확정 예측 띠 없음)
 
 - **문제**: 업그레이드 요청 `upgrade:U-1203-6`(12/03 15:55부터, 위험 낮음). 웹판(`docs/reach`·`docs/verdict`)에는 `docs/judge/embed.js` 「확정 예측」 띠가 붙었는데 claude.ai 대시보드 두 곳(장중 도달 확률·통합 결론)에는 없음. 감시가 연 고장 요청은 없었습니다. 장 마감 뒤(20:48 시작)라 `do` 의 '장중에는 하지 않음'에 맞음.
