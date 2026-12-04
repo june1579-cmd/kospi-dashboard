@@ -5,6 +5,7 @@
   "ai-board.yml",
   "audit.yml",
   "fo-dashboard.yml",
+  "judge.yml",
   "kis-rate-recheck.yml",
   "krx-pub-watch.yml",
   "money-rt.yml",
@@ -21,7 +22,7 @@
   "usk.yml",
   "watchdog.yml"
  ],
- "entries": 51,
+ "entries": 53,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
