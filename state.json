@@ -238,5 +238,20 @@
   "first_oi": "16:11",
   "last_change": "21:31",
   "first_settle": "21:31"
+ },
+ "2026-12-04": {
+  "checks": [
+   {
+    "t": "16:11",
+    "rows": 4506,
+    "oi_sum": 775769,
+    "vol_sum": 332825,
+    "oi_rows": 1896,
+    "settle_rows": 0
+   }
+  ],
+  "first_rows": "16:11",
+  "first_oi": "16:11",
+  "last_change": "16:11"
  }
 }
