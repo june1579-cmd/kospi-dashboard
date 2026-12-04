@@ -46,3 +46,6 @@
 [19:28:15] == program
 [19:28:15] program_daily 그날 받은 줄 다시 받기: ['2026-12-03']
 [19:28:17] 저장 program_daily.csv.gz 12498행
+[19:28:18] == chainx
+[19:28:19] opt_chainx_daily 그날 받은 줄 다시 받기: ['2026-12-03']
+[19:28:33] 저장 opt_chainx_daily.csv.gz 1582610행
