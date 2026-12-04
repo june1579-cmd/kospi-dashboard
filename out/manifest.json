@@ -1,27 +1,27 @@
 {
- "run": "2026-12-04 20:23",
+ "run": "2026-12-04 21:24",
  "tag": "1840",
  "kospi_last": "2026-12-04",
  "kofia_last": "2026-12-03",
  "vkospi_last": "2026-12-04",
  "night_last": "2026-12-04",
  "errors": [],
- "data_line": "정상",
+ "data_line": "주의 1건(야간선물_공개 수집)",
  "health": {
   "오류": 0,
   "정정": 0,
-  "주의": 0,
+  "주의": 1,
   "참고": 0,
   "정상": 14
  },
  "files": {
   "ai_feed": {
-   "sha256": "09b8cd42258fb8d1592c638e64dfed521ca8ff038cd62f377ab9fc613895516f",
+   "sha256": "6c09bb7901936c9f5c2899e19c5e44e0c66e4486fcd30150ae2b687661d7d3c8",
    "bytes": 2022,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "d0304e59303a4d08eed52a9d955215416ea69ae5d9cec633e312bb92ee55cc4d",
+   "sha256": "21ea2eb950ab2e75da7a7bdd65ffe30ac5610951aa3b63a2fb246c3264ad2882",
    "bytes": 4267,
    "last_date": "2026-12-03"
   },
@@ -36,8 +36,8 @@
    "last_date": "전체"
   },
   "am_daily": {
-   "sha256": "4885865c118305046e2e36eb13f15669b17d959e39472d17b85ef629e233e2ac",
-   "bytes": 241810,
+   "sha256": "4e696e38f29f184cc83bdafdaf61a5e78bbd1a73ca4e85829c573bafdad08178",
+   "bytes": 241812,
    "last_date": "2026-12-04"
   },
   "am_now": {
@@ -46,7 +46,7 @@
    "last_date": "2026-12-04"
   },
   "am_stats": {
-   "sha256": "1fb3a76fc132654a8ccf544351eb81168d550bc749c220c0970a45258b21ce56",
+   "sha256": "9df099b85fb4c6393822b24799fa4df85e79e5da570f9b8036f394dcb9756a04",
    "bytes": 1263,
    "last_date": "기준일"
   },
@@ -146,8 +146,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "10e1429878c4bf9a3f5f2c5257432091d820176c86e574c7a77ca3f21e5fcae1",
-   "bytes": 1986,
+   "sha256": "af42d517d5cae8e3019d33ae4048188d7dd1a9d35c3981fd4801c2cf044a2cb7",
+   "bytes": 2204,
    "last_date": "web_cards"
   },
   "lab_sig": {
@@ -191,7 +191,7 @@
    "last_date": "2026-12-03"
   },
   "overnight": {
-   "sha256": "7760fa3a5722005743b1685ff7e2bbc4db9172439f9421163a51d29d5b7ebdc4",
+   "sha256": "3c543f0a5dde962c934a5b1210ff0be0dbf825b40825f2e7ad591cdd77f9af37",
    "bytes": 1176592,
    "last_date": "2026-12-03"
   },
