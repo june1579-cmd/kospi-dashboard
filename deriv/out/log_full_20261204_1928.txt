@@ -1,0 +1,58 @@
+[19:18:31] 시작 full ['index', 'inv', 'front', 'basis', 'iv', 'pcr', 'program', 'chainx', 'chainwt', 'chainwm'] — 로그인 계정 설정 있음
+[19:18:31] == index
+[19:19:14] 저장 kospi_long.csv 7762행
+[19:19:35] 저장 k200_long.csv 7762행
+[19:19:38] == inv
+[19:19:38] inv ('FUK2I', 'ALL', '', '야간') 불완전(365행 < 4593) — 다시 받음
+[19:19:38] inv ('OPWKI', 'C', '', '정규') 불완전(1436행 < 1762) — 다시 받음
+[19:19:38] inv ('OPWKI', 'P', '', '정규') 불완전(1436행 < 1762) — 다시 받음
+[19:19:38] inv ('OPWKM', 'C', '', '정규') 불완전(814행 < 832) — 다시 받음
+[19:19:38] inv ('OPWKM', 'P', '', '정규') 불완전(814행 < 832) — 다시 받음
+[19:19:43] inv FUK2I ALL : 1행
+[19:19:43] 저장 inv_daily.csv.gz 36370행
+[19:19:48] inv OPK2I C : 1행
+[19:19:48] 저장 inv_daily.csv.gz 36371행
+[19:19:52] inv OPK2I P : 1행
+[19:19:53] 저장 inv_daily.csv.gz 36372행
+[19:20:37] inv OPWKI C : 1436행
+[19:20:38] 저장 inv_daily.csv.gz 37808행
+[19:21:23] inv OPWKI P : 1436행
+[19:21:23] 저장 inv_daily.csv.gz 39244행
+[19:21:49] inv OPWKM C : 815행
+[19:21:50] 저장 inv_daily.csv.gz 40059행
+[19:22:15] inv OPWKM P : 815행
+[19:22:16] 저장 inv_daily.csv.gz 40874행
+[19:22:21] inv FUMKI ALL : 1행
+[19:22:22] 저장 inv_daily.csv.gz 40875행
+[19:22:26] inv OPMKI C : 1행
+[19:22:27] 저장 inv_daily.csv.gz 40876행
+[19:22:31] inv OPMKI P : 1행
+[19:22:31] 저장 inv_daily.csv.gz 40877행
+[19:22:37] inv FUK2I ALL 상세: 1행
+[19:22:38] 저장 inv_daily.csv.gz 40878행
+[19:22:42] inv OPK2I C 상세: 1행
+[19:22:43] 저장 inv_daily.csv.gz 40879행
+[19:22:47] inv OPK2I P 상세: 1행
+[19:22:48] 저장 inv_daily.csv.gz 40880행
+[19:23:01] 저장 inv_daily.csv.gz 41246행
+[19:23:02] == front
+[19:24:18] 저장 fut_front_daily.csv 7346행
+[19:24:20] == basis
+[19:25:09] 저장 basis_daily.csv.gz 27692행
+[19:25:11] == iv
+[19:25:22] 저장 iv_daily.csv 4667행
+[19:25:23] == pcr
+[19:28:13] 저장 pcr_daily.csv 4667행
+[19:28:15] == program
+[19:28:15] program_daily 그날 받은 줄 다시 받기: ['2026-12-03']
+[19:28:17] 저장 program_daily.csv.gz 12498행
+[19:28:18] == chainx
+[19:28:19] opt_chainx_daily 그날 받은 줄 다시 받기: ['2026-12-03']
+[19:28:33] 저장 opt_chainx_daily.csv.gz 1582610행
+[19:28:37] == chainwt
+[19:28:37] opt_chainwt_daily 그날 받은 줄 다시 받기: ['2026-12-03']
+[19:28:39] 위클리 이름 보기 2026: ['코스피위클리 C 2612W1   605.0', '코스피위클리 C 2612W1   607.5', '코스피위클리 C 2612W1   610.0'] / 열 ['날짜', 'ISU_CD', 'ISU_SRT_CD', 'ISU_NM', 'TDD_CLSPRC', 'FLUC_TP_CD', 'CMPPREVDD_PRC', 'TDD_OPNPRC', 'TDD_HGPRC', 'TDD_LWPRC', 'SPOT_PRC', 'SETL_PRC', 'ACC_TRDVOL', 'ACC_TRDVAL', 'ACC_OPNINT_QTY', 'SECUGRP_ID'] / 280행
+[19:28:40] 저장 opt_chainwt_daily.csv.gz 123024행
+[19:28:42] == chainwm
+[19:28:42] opt_chainwm_daily 그날 받은 줄 다시 받기: ['2026-12-03']
+[19:28:46] 저장 opt_chainwm_daily.csv.gz 102104행
