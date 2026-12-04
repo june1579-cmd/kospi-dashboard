@@ -2,6 +2,28 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-04 20:49 KST · upgrade:U-1204-5 · 업그레이드 U-1204-5 · 예측 검증(judge 17:51 예약을 깨우기 대상에)
+
+- **문제**: 업그레이드 요청 `upgrade:U-1204-5`(12/04 18:55부터, 위험 낮음). 감시가 연 고장 요청은 없었습니다. judge 의 평일 17:51 예약이 이틀 연속 제시간에 돌지 않음.
+- **원인**(실행 목록으로 확인): GitHub 예약 지연·빠짐. judge 실행은 12/03 09:39·09:43Z(18:39·18:43 KST, 손으로) · 12/04 06:54Z(15:54 KST, 예약 47284975921 — 그때는 12/04 고가·저가가 없어 채점 못 함) · 12/04 09:38Z(18:38 KST, 손으로 47308485896, 성공)뿐이고 17:51 칸 예약 실행은 이틀 다 없음. `ops/wake/targets.json` 에 judge.yml 이 없어 깨우기 장치가 부르지 않았음. 실패한 실행은 없음(코드 고장 아님).
+- **한 일**(커밋 7b9e1e6):
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `.github/workflows/judge.yml` workflow_dispatch 입력 | `what` 하나 | `slot`(깨우기 장치가 넣는 예약 식, 기본 빈칸) + `what` 그대로 — 깨운 실행은 what 이 비어 `both` 로 돎 |
+| 같은 파일 실행 이름 | `judge` | `run-name`: slot 이 있으면 `judge · 깨우기`, 없으면 `judge` |
+| 같은 파일 첫 단계 | 없음 | 「깨우기 중복 확인」 — 예약(schedule)으로 시작한 실행만 `ops/wake/guard.py` 를 받아 실행(`\|\| true`) |
+| 같은 파일 권한 | `contents: write` | `actions: write` 추가(guard.py 가 늦게 온 예약 실행을 스스로 취소할 때) + `contents: write` |
+| `env CRITERIA_SHA`·`judge/criteria.json`·push 경로(`alerts/judge.txt`)·notify·cron | 그대로 | 수정 없음(`git diff` 에 CRITERIA 줄 변경 없음, 값 62e76f84… 그대로) |
+| `ops/wake/targets.json` | targets 18개 | +`judge.yml`(19개), `_note` 끝에 "2026-12-04 추가: judge(예측 검증 17:51, 토 10:51 예비)." |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(화면 변경 아님) |
+| judge 워크플로 | — | 손으로 돌리지 않음(오늘 채점은 18:41 에 끝남, 장부 처음 값을 건드리지 않게) |
+| `ops/upgrade_queue.json` U-1204-5 | open | done(status · result · updated · by 만) |
+| 수리 요청 `upgrade:U-1204-5` | 열림 | 대기열 push 뒤 ops-sync 가 뺌(아래 확인 결과) |
+
+- **확인 결과**: 작업 공간에서 `ops/wake/build.py` 로 표를 만들어 봄 — "워크플로 19개 · 예약 칸 53개", 뺀 것 없음. push 뒤 `wake-deploy` 47328671601 성공(표 만들기·Worker 배포·켜짐 기록 모두 success), `ops/wake/active.json` = active true · entries 53(51→53) · workflows 에 judge.yml · skipped 없음. 같은 커밋에 judge 읽기 오류 실행 없음, 워크플로 상태 active. **시각 확인(check)은 아직** — 12/05(토) 10:51 예비 칸과 12/07(월) 17:51 에 실행 이름 「judge · 깨우기」가 17:55 안에 시작하는지, `docs/judge/data/daily.json` 의 last_outcome 이 그날 날짜인지 보면 됩니다.
+- **알아 두실 것**: 깨우기가 켜졌으므로 GitHub 예약이 몇 시간 늦게 오면 그 실행은 첫 단계에서 스스로 취소됩니다(정상 — 실행 목록에 '취소됨' 이 보일 수 있음). 깨우기 장치가 그 칸을 놓쳤으면 늦은 예약이 예비로 그대로 돕니다.
+
 ## 2026-12-04 09:48 KST · upgrade:U-1204-1 · upgrade:U-1204-2 · upgrade:U-1204-4 · 업그레이드 3건(장중 수급 1초 기록 저장 · 새 시스템 감시 · README)
 
 - **문제**: 업그레이드 요청 3건(모두 12/04 08:55부터, 위험 낮음). 감시가 연 고장 요청은 없었습니다. U-1204-1 은 '평일 11:50~16:00 push 금지'라 09:50 에 먼저 올렸습니다.
