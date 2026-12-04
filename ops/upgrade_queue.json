@@ -609,6 +609,22 @@
    "effect": "README 가 실제 워크플로와 같아짐(새 세션·수리 에이전트가 옛 목록으로 판단하지 않음). 실행·화면·카톡 변화 없음.",
    "result": "README.md '시스템 한눈에' 시험·탐색 행에 `research-foreign`(손으로만, 결과 foreign-follow 가지) 추가(a64264c, README.md 만). 워크플로 name 중 README 에 없는 것 1 → 0.",
    "updated": "2026-12-04 09:52"
+  },
+  {
+   "id": "U-1204-5",
+   "created": "2026-12-04 18:55",
+   "by": "예측 검증단",
+   "system": "예측 검증",
+   "kind": "고침",
+   "risk": "낮음",
+   "status": "open",
+   "title": "judge 17:51 예약이 이틀 연속 제시간에 안 돎 — 깨우기 대상에 넣기",
+   "evidence": "judge 워크플로 예약 실행 기록(gh api …/workflows/judge.yml/runs?event=schedule): 12/03 17:51 칸 실행 없음(검증단이 18:39 직접 부름), 12/04 17:51 칸도 18:38 까지 없음 — 예약 실행은 12/04 15:54 KST(06:54Z) 1건뿐(run 47284975921, 그때는 12/04 고가·저가가 없어 채점 못 함). 12/04 18:38 검증단이 직접 불러(run 47308485896) 18:41 채점. ops/wake/targets.json 의 targets 에 judge.yml 이 없음.",
+   "do": "① .github/workflows/judge.yml 에 다른 깨우기 대상과 같은 꼴로 workflow_dispatch 입력 slot 과 첫 단계 깨우기 중복 확인(ops/wake/guard.py)을 더함. 기존 입력 what 은 그대로(slot 으로 깨운 실행은 what=both 로 봄). ② ops/wake/targets.json 의 targets 에 \"judge.yml\" 추가, _note 에 '2026-12-04 추가: judge(예측 검증 17:51, 토 10:51 예비)' 한 줄. 하지 말 것: judge.yml 의 env CRITERIA_SHA 와 judge/criteria.json 은 한 글자도 바꾸지 않음(사용자만 바꿈). push 경로(alerts/judge.txt) 조건도 그대로.",
+   "check": "wake-deploy 성공 뒤 다음 평일 17:51 KST 에 judge 실행 이름에 '· 깨우기' 가 붙어 17:55 안에 시작. docs/judge/data/daily.json 의 last_outcome 이 그날 날짜. judge.yml 의 CRITERIA_SHA 값이 62e76f84… 그대로(git diff 로 확인).",
+   "effect": "확정 예측 채점·완충 그림자 날 수가 매일 빠짐없이 쌓임(빠지면 그날 검증단이 손으로 불러야 함).",
+   "result": "",
+   "updated": ""
   }
  ]
 }
