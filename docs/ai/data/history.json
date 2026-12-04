@@ -6422,5 +6422,29 @@
   "text": "48.7(12.4, KRX)",
   "unit": "",
   "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
+ },
+ {
+  "date": "2026-12-03",
+  "key": "hy_oas",
+  "value": 3.48,
+  "text": "3.48%(12.3)",
+  "unit": "%",
+  "src": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2"
+ },
+ {
+  "date": "2026-11",
+  "key": "us_unemp",
+  "value": 4.0,
+  "text": "4.0%(11월)",
+  "unit": "%",
+  "src": "https://fred.stlouisfed.org/series/UNRATE"
+ },
+ {
+  "date": "2026-12-04",
+  "key": "sox_dd",
+  "value": -36.03,
+  "text": "−36.0%(12.4, 9,362.48)",
+  "unit": "%",
+  "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
  }
 ]
