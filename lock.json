@@ -1,9 +1,10 @@
 {
- "holder": "",
- "last": "fo-dashboard (main)",
- "released": "2026-12-04T10:28:49+00:00",
+ "holder": "47324730698-1-update",
+ "who": "dashboard-update (main)",
+ "at": "2026-12-04T11:23:46+00:00",
+ "until": "2026-12-04T12:13:46+00:00",
  "day": "2026-12-04",
- "n": 17,
+ "n": 18,
  "log": [
   "03:15 short-backfill (main)",
   "07:36 krx-pub-watch (main)",
@@ -21,6 +22,7 @@
   "18:26 krx-pub-watch (main)",
   "18:45 short-backfill (main)",
   "19:02 krx-pub-watch (main)",
-  "19:18 fo-dashboard (main)"
+  "19:18 fo-dashboard (main)",
+  "20:23 dashboard-update (main)"
  ]
 }
