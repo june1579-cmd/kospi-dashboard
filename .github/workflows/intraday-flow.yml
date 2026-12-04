@@ -50,13 +50,60 @@ jobs:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
         run: |
+          # 2026-12-04 업그레이드 요청 U-1204-1: flow.py 기록을 남겨(아래 tee) '기록 저장 실패 확인' 단계가 보게 하고, 파이프에서도 flow.py 실패가 그대로 남게 함
+          set -o pipefail
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           P="${{ (github.event.schedule == '20 23 * * 0-4' || github.event.schedule == '45 23 * * 0-4') && 'am' || ((github.event.schedule == '35 2 * * 1-5' || github.event.schedule == '58 2 * * 1-5') && 'pm' || github.event.inputs.part) }}"
           # 지금판(실시간, 2026-12-02): 한국투자 실시간 체결 → 확률표 다시 계산 → Cloudflare 중계(rtrelay/). 보내는 키는 KIS 비밀에서 한쪽으로만 계산(rtrelay-deploy 와 같은 식) — 찍지 않는다.
           # 오전 작업은 12:01 에 끝내 오후 작업(12:02 출발)과 실시간 연결이 겹치지 않게 한다(같은 키로 두 번 붙으면 서로 끊길 수 있음).
           U=$([ "$P" = am ] && echo 12:01 || { [ "$P" = pm ] && echo 15:46 || date -d "+${{ github.event.inputs.test_min || '3' }} min" +%H:%M; })
-          ( RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python reach/rt.py --until "$U" --ticks _flow 2>&1 | sed -u 's/^/[실시간] /' || true ) &
-          python reach/flow.py --part "$P" --out _flow --test-min "${{ github.event.inputs.test_min || '3' }}" --boards "${{ github.event.inputs.boards }}" $([ "${{ github.event.inputs.post_now }}" = "yes" ] && echo --post-now)
+          # 2026-12-04 업그레이드 요청 U-1204-1: 1초 기록을 git 작업 폴더(_flow) 밖 _ticks 에 쓴다 — _flow 안에 쓰면 flow.py 의 받기(pull --rebase)가 막혀 12/03 오후분이 통째로 안 올라감. 합치기는 아래 '1초 기록 합치기' 단계
+          ( RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python reach/rt.py --until "$U" --ticks _ticks 2>&1 | sed -u 's/^/[실시간] /' || true ) &
+          python reach/flow.py --part "$P" --out _flow --test-min "${{ github.event.inputs.test_min || '3' }}" --boards "${{ github.event.inputs.boards }}" $([ "${{ github.event.inputs.post_now }}" = "yes" ] && echo --post-now) 2>&1 | tee "$RUNNER_TEMP/flow.log"
+      # 2026-12-04 업그레이드 요청 U-1204-1: _ticks 의 1초 기록을 intraday-flow 가지의 같은 경로에 합쳐 올린다(가지 쪽 줄은 그대로, 그 뒤 시각 줄만 덧붙임)
+      - name: 1초 기록 합치기
+        if: ${{ always() && github.event.inputs.part != 'test' }}
+        env:
+          P: ${{ (github.event.schedule == '20 23 * * 0-4' || github.event.schedule == '45 23 * * 0-4') && 'am' || ((github.event.schedule == '35 2 * * 1-5' || github.event.schedule == '58 2 * * 1-5') && 'pm' || github.event.inputs.part) }}
+        run: |
+          [ -d _ticks/flow ] || { echo "1초 기록 없음 — 합칠 것 없음"; exit 0; }
+          git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
+          git -C _flow pull -q --rebase origin intraday-flow || { git -C _flow rebase --abort 2>/dev/null; echo "최신 받기 실패 — 그대로 합침"; }
+          python3 - <<'PY'
+          import glob, os, shutil
+          for src in sorted(glob.glob('_ticks/flow/*/*_tick.csv')):
+              dst = os.path.join('_flow', os.path.relpath(src, '_ticks'))
+              new = [l for l in open(src, encoding='utf-8').read().splitlines() if l.strip()]
+              if len(new) < 2: print('줄 없음', src); continue
+              if not os.path.exists(dst):
+                  os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copyfile(src, dst); print('복사', dst, len(new) - 1, '줄'); continue
+              txt = open(dst, encoding='utf-8').read(); old = [l for l in txt.splitlines() if l.strip()]
+              last = old[-1].split(',')[0] if len(old) > 1 else ''
+              add = [l for l in new[1:] if l.split(',')[0] > last]
+              with open(dst, 'a', encoding='utf-8') as f:
+                  if not old: f.write(new[0] + '\n')
+                  elif not txt.endswith('\n'): f.write('\n')
+                  if add: f.write('\n'.join(add) + '\n')
+              print('덧붙임', dst, len(add), '줄 (가지 마지막', last or '-', ')')
+          PY
+          git -C _flow add flow
+          if git -C _flow diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
+          git -C _flow commit -q -m "장중 1초 기록 $(date '+%F %H:%M') ($P)"
+          for i in 1 2 3 4; do
+            if git -C _flow pull -q --rebase origin intraday-flow && git -C _flow push -q origin HEAD:intraday-flow; then echo "1초 기록 올림"; exit 0; fi
+            git -C _flow rebase --abort 2>/dev/null; sleep 8
+          done
+          echo "::error::1초 기록 올리기 실패(4번)"; exit 1
+      # 2026-12-04 업그레이드 요청 U-1204-1: 12/03 처럼 커밋이 모두 실패해도 실행이 success 로 끝나 감시(run:flow)가 못 보던 것 → 실패로 끝냄
+      - name: 기록 저장 실패 확인
+        if: ${{ always() }}
+        run: |
+          L="$RUNNER_TEMP/flow.log"
+          if [ -f "$L" ] && grep -q '커밋 올리기 실패' "$L"; then
+            grep '커밋 올리기 실패' "$L" | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          fi
+          echo "커밋 올리기 실패 없음"
       - name: 시험 결과 보기
         if: ${{ github.event.inputs.part == 'test' }}
         run: |
