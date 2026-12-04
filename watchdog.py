@@ -61,6 +61,20 @@ RUNS = [
     # 2026-12-02 사용자 지시 "쓸 수 있는 에이전트를 전부 연동": 야간선물 실시간(18:00·23:57 출발). 다시 돌리면 남은 야간장만 돌고 야간장 밖이면 바로 끝나므로 안전(조회만, 웹소켓·KRX·카톡 없음)
     dict(key='run:night-rt', wf='night-rt.yml', br='main', label='야간선물 실시간 중계', need=1, grace_h=0, rerun=True, repair=True, why='다시 돌리면 남은 야간장만 돎 — 야간장 밖이면 바로 끝남'),
     dict(key='run:kofia-pc', wf='kofia-pc.yml', br='main', label='금투협 PC 사본 받기', need=1, grace_h=0, rerun=True, repair=True, why='같은 자료를 다시 합치는 것이라 다시 돌려도 안전 — KRX·카톡 없음'),
+    # 2026-12-04 업그레이드 요청 U-1204-2
+    dict(key='run:money', wf='money.yml', br='main', label='돈의 흐름 계산', need=2, grace_h=0, rerun=False, repair=True, why='KRX 로그인이 들어갈 수 있음 — 다음 대시보드 갱신 뒤 실행이 채움'),
+    # 2026-12-04 업그레이드 요청 U-1204-2
+    dict(key='run:money-rt', wf='money-rt.yml', br='main', label='돈의 흐름 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음'),
+    # 2026-12-04 업그레이드 요청 U-1204-2
+    dict(key='run:theme', wf='theme.yml', br='main', label='테마 강세 통계', need=1, grace_h=0, rerun=True, repair=True, why='저장소 자료만 읽어 다시 돌려도 안전 — 한국투자·KRX 안 부름'),
+    # 2026-12-04 업그레이드 요청 U-1204-2
+    dict(key='run:theme-rt', wf='theme-rt.yml', br='main', label='테마 강세 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음'),
+    # 2026-12-04 업그레이드 요청 U-1204-2
+    dict(key='run:theme-hist', wf='theme-hist.yml', br='main', label='테마 강세 과거 자료', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='한국투자 조회가 많음 — 다음 날 이어 받음'),
+    # 2026-12-04 업그레이드 요청 U-1204-2
+    dict(key='run:theme-map', wf='theme-map.yml', br='main', label='테마·업종 구성표', need=2, grace_h=0, rerun=False, repair=True, event='schedule', why='네이버를 천천히 받음 — 막히면 앞 표를 그대로 씀'),
+    # 2026-12-04 업그레이드 요청 U-1204-2
+    dict(key='run:judge', wf='judge.yml', br='main', label='예측 검증 채점', need=1, grace_h=0, rerun=False, repair=False, why='예측 검증단(평일 18:37 Claude)이 확인·다시 부름 — 채점 기준·장부는 검증단 담당'),
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)
 #                | us_am(화~토 08:40 뒤인데 오늘 06:30 뒤 갱신 없음 — 미국 장 다음 날 아침 자료) | us_pm(화~토 16:30 뒤인데 오늘 09:00 뒤 갱신 없음 — OCC 확정)
@@ -89,6 +103,14 @@ FRESH = [
     dict(key='stale:night-rt', br='intraday-flow', path='flow', label='야간선물·장중 수급 기록 가지', rule='age', max_h=128, repair=False, hint='night-rt·intraday-flow 가 돌았는지 확인'),
     # 2026-12-02 업그레이드 요청 U-1202-1
     dict(key='stale:reach-am', br='main', path='docs/reach/data/b1000.json', label='장중 도달 확률 10:00판', rule='trading_am', repair=True),
+    # 2026-12-04 업그레이드 요청 U-1204-2
+    dict(key='stale:money', br='main', path='docs/money/data/money.json', label='돈의 흐름 웹판 자료', rule='age', max_h=128, repair=True),
+    # 2026-12-04 업그레이드 요청 U-1204-2
+    dict(key='stale:theme', br='main', path='docs/theme/data/theme.json', label='테마 강세 웹판 통계', rule='age', max_h=128, repair=True),
+    # 2026-12-04 업그레이드 요청 U-1204-2
+    dict(key='stale:theme-data', br='theme-data', path='grp5', label='테마 강세 5분 기록 가지', rule='age', max_h=128, repair=False, hint='theme-rt 저장 단계·theme-hist 가 돌았는지 확인'),
+    # 2026-12-04 업그레이드 요청 U-1204-2
+    dict(key='stale:judge', br='main', path='docs/judge/data/daily.json', label='예측 검증 매일 채점', rule='age', max_h=128, repair=False, hint='judge(평일 17:51)·예측 검증단(18:37)이 돌았는지 확인'),
 ]
 
 
