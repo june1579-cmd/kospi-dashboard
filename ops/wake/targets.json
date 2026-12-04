@@ -1,5 +1,5 @@
 {
- "_note": "정해진 시각 깨우기(U-1126-2) 대상 워크플로. 각 파일의 GitHub 예약(cron)을 그대로 읽어 같은 시각에 workflow_dispatch(inputs.slot = 예약 식)로 부른다. 대상 파일에는 workflow_dispatch 입력 slot 과 깨우기 중복 확인 단계(ops/wake/guard.py)가 있어야 한다(build.py 가 확인하고, 없으면 빼고 알린다). 뺀 것: short-backfill(KRX 로그인이 한 시간마다라 횟수가 늘면 계정 위험), uni-lab(연구 멈춤), fpanic-yearly(1년 1번), intraday-flow·reach(따로 둔 정시 시계 cfclock/ 이 결과까지 확인하며 부름 — 여기 넣지 않음. 늦게 온 예약은 두 워크플로 첫 단계가 guard.py 와 시간대 확인으로 멈춤), kofia-watch(12/01 예약 내림 — 측정 끝·GitHub 서버 접속 막힘). 2026-12-01: fo-dashboard 에 성적표 개장 직후 칸(09:17·23:36·22:36 KST)·저녁 칸(20:17)·야간 갱신 칸(01:17·03:17·05:17, 12/03) 추가로 다시 배포. 2026-12-01 추가: krx-pub-watch(KRX 옵션 당일분 공개 시각 재기, 12/07 아침까지 — 12/01 저녁 21:30·다음 날 07:35 칸 추가, 끝나면 빼도 됨). 2026-12-03 추가: money-rt(돈의 흐름 실시간, 07:57·11:58·15:58 KST 출발 — 사용자 요청). 2026-12-03 추가: theme-map(테마 구성표 07:20)·theme-rt(테마 강세 실시간, 07:54·11:55·15:55 KST 출발)·theme-hist(과거 자료 20:25) — 사용자 요청 \"테마별 강세 실시간 대시보드\".",
+ "_note": "정해진 시각 깨우기(U-1126-2) 대상 워크플로. 각 파일의 GitHub 예약(cron)을 그대로 읽어 같은 시각에 workflow_dispatch(inputs.slot = 예약 식)로 부른다. 대상 파일에는 workflow_dispatch 입력 slot 과 깨우기 중복 확인 단계(ops/wake/guard.py)가 있어야 한다(build.py 가 확인하고, 없으면 빼고 알린다). 뺀 것: short-backfill(KRX 로그인이 한 시간마다라 횟수가 늘면 계정 위험), uni-lab(연구 멈춤), fpanic-yearly(1년 1번), intraday-flow·reach(따로 둔 정시 시계 cfclock/ 이 결과까지 확인하며 부름 — 여기 넣지 않음. 늦게 온 예약은 두 워크플로 첫 단계가 guard.py 와 시간대 확인으로 멈춤), kofia-watch(12/01 예약 내림 — 측정 끝·GitHub 서버 접속 막힘). 2026-12-01: fo-dashboard 에 성적표 개장 직후 칸(09:17·23:36·22:36 KST)·저녁 칸(20:17)·야간 갱신 칸(01:17·03:17·05:17, 12/03) 추가로 다시 배포. 2026-12-01 추가: krx-pub-watch(KRX 옵션 당일분 공개 시각 재기, 12/07 아침까지 — 12/01 저녁 21:30·다음 날 07:35 칸 추가, 끝나면 빼도 됨). 2026-12-03 추가: money-rt(돈의 흐름 실시간, 07:57·11:58·15:58 KST 출발 — 사용자 요청). 2026-12-03 추가: theme-map(테마 구성표 07:20)·theme-rt(테마 강세 실시간, 07:54·11:55·15:55 KST 출발)·theme-hist(과거 자료 20:25) — 사용자 요청 \"테마별 강세 실시간 대시보드\". 2026-12-04 추가: judge(예측 검증 17:51, 토 10:51 예비).",
  "repo": "june1579-cmd/kospi-dashboard",
  "ref": "main",
  "targets": [
@@ -20,6 +20,7 @@
   "money-rt.yml",
   "theme-map.yml",
   "theme-rt.yml",
-  "theme-hist.yml"
+  "theme-hist.yml",
+  "judge.yml"
  ]
 }

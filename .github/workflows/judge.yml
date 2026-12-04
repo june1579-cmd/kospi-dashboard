@@ -7,6 +7,7 @@
 #   키·로그인·한국투자 호출 없음(저장소에 이미 있는 자료만 읽음). 자기 줄(judge)에서만 돈다 — 다른 수집·계산 작업을 기다리게 하지 않는다.
 #   채점 기준(judge/criteria.json)은 사용자만 바꾼다. 바꾸면 아래 CRITERIA_SHA 도 함께 바꿔야 자동 반영이 다시 켜진다.
 name: judge
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
   schedule:
     - cron: '51 8 * * 1-5'    # 17:51 KST 월~금
@@ -16,8 +17,10 @@ on:
     paths: ['alerts/judge.txt']   # 검증단(Claude 예약 작업)이 올린 알림 글 → 카카오톡만 보냄(계산은 하지 않음)
   workflow_dispatch:
     inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠(깨운 실행은 what=both 로 봄)', default: ''}   # 2026-12-04 수리 에이전트(U-1204-5): 17:51 예약이 이틀 연속 안 돌아 깨우기 대상에 넣음
       what: {description: 'daily(얼리기+채점만) / both(과거 재채점까지)', default: 'both'}
 permissions:
+  actions: write      # 깨우기 중복 확인(ops/wake/guard.py)이 늦게 온 예약 실행을 스스로 취소할 때 씀(U-1204-5)
   contents: write
 concurrency:
   group: judge-${{ github.ref_name }}
@@ -39,6 +42,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}       # 이 저장소의 커밋 이력 읽기(처음 값 찾기)에만 쓴다
     steps:
       - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
       - id: what
         run: |
           W="${{ github.event.inputs.what }}"; [ -z "$W" ] && W=both
