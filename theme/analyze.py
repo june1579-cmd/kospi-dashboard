@@ -3,7 +3,7 @@
 
  1) 일봉 잇기: eod/날짜.csv(theme-rt 가 15:40 에 남긴 KRX 종가·거래대금)를 daily/ 에 붙인다
  2) 평소 비중(base.json): 묶음별 '시장 전체 거래대금에서 차지하는 비중'의 직전 20거래일 평균 — 실시간 '쏠림 배수'의 분모
- 3) 강세 유지 표(surv): 5분 눈금 기록에서 '그 시각에 강세였던 묶음이 그 뒤 몇 분 더 강세였나'를 시각 칸 × 이미 이어진 시간(30분 미만·90분 미만·그 이상)별로 센다
+ 3) 강세 유지 표(surv): 5분 눈금 기록에서 '그 시각에 강세였던 묶음이 그 뒤 몇 분 더 강세였나'를 시각 칸 × 이미 이어진 시간(30분 미만·90분 미만·그 이상) × 그때 점수(90 이상·그 밑)별로 센다
     실시간 수집(전 종목, 출처 rt) 날짜가 20일 이상이면 그것만, 모자라면 과거 분봉 근사(출처 hist)를 함께 쓴다
  4) 일별 관계(pairs_day): 어떤 테마가 그날 상위 10% 로 강했던 날, 다른 테마들의 자리(0~100)가 평균 어디였나 → 함께 강했던 테마 · 약했던 테마. 다음 날에도 상위 20% 였던 비율
  5) 장중 흐름(pairs_intra): 어떤 테마가 강세로 올라선 뒤 60분 동안 점수가 가장 많이 오른·내린 테마
@@ -61,13 +61,14 @@ def surv_table(H, layer_of, days):
             for g, st in ST.items():
                 s = [st[i] for i in ix]
                 if 2 not in s: continue
+                sc = [(SC.get(g) or [None] * len(T5))[i] for i in ix]
                 eps = core.episodes(ts, s); n_ep += len(eps); L = layer_of.get(g)
                 if not L: continue
                 for (a, b) in eps:
                     cens = 1 if b >= last else 0
-                    for t, x in zip(ts, s):
+                    for t, x, v in zip(ts, s, sc):
                         if x != 2 or not (a <= t <= b): continue
-                        dur = t - a; band = 's' if dur < 30 else ('m' if dur < 90 else 'l')
+                        dur = t - a; band = ('s' if dur < 30 else ('m' if dur < 90 else 'l')) + ('h' if (v is not None and v >= 90) else 'o')
                         cell = tab.setdefault(L, {}).setdefault(core.bucket(t), {}).setdefault(band, {'e': [0] * 80, 'z': [0] * 80, 'n': 0})
                         cell['z' if cens else 'e'][min(79, (b - t) // 5)] += 1; cell['n'] += 1
     return tab, n_ep

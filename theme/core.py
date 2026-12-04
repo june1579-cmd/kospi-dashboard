@@ -124,16 +124,22 @@ class Survival:
     def __init__(self, table, min_n=30):
         self.t = table or {}; self.min_n = min_n
 
-    def look(self, layer, now_min, dur_min, sess_end):
-        """→ {'n', 'band', 'p30'·'p60': 30·60분 뒤에도 강세일 확률(%, 구간 끝을 넘으면 None), 'pend': 구간 끝까지 갈 확률(%), 'med': 남은 시간 가운데 값(분), 'end': 예상 종료 시각}  사례가 모자라면 None"""
+    def look(self, layer, now_min, dur_min, sess_end, score=None):
+        """→ {'n', 'band', 'p30'·'p60': 30·60분 뒤에도 강세일 확률(%, 구간 끝을 넘으면 None), 'pend': 구간 끝까지 갈 확률(%), 'med': 남은 시간 가운데 값(분), 'end': 예상 종료 시각}  사례가 모자라면 None
+        칸 = 이미 이어진 시간 띠(s 30분 미만·m 90분 미만·l 그 이상) + 점수 띠(h 90 이상·o 그 밑). 사례가 30건 미만이면 같은 점수 띠 전체 → 그 시각 칸 전체 순으로 넓힌다
+        (점수 띠는 2026-12-04 추가: 과거 20일에서 60분 뒤에도 강세였던 비율이 90점 이상은 80~95%, 80~90점은 53~70%로 크게 달랐다)."""
         cells = ((self.t.get(layer) or {}).get(bucket(now_min)) or {})
-        band = 's' if dur_min < 30 else ('m' if dur_min < 90 else 'l')
+        sb = 'h' if (score is not None and score >= 90) else 'o'
+        band = ('s' if dur_min < 30 else ('m' if dur_min < 90 else 'l')) + sb
         c = cells.get(band)
         if not c or c['n'] < self.min_n:
-            e = [0] * 80; z = [0] * 80; n = 0
-            for x in cells.values():
-                n += x['n']; e = [a + b for a, b in zip(e, x['e'])]; z = [a + b for a, b in zip(z, x['z'])]
-            c = {'e': e, 'z': z, 'n': n}; band = 'all'
+            for pick, name in ((lambda k: k.endswith(sb), 'x' + sb), (lambda k: True, 'all')):
+                e = [0] * 80; z = [0] * 80; n = 0
+                for k, x in cells.items():
+                    if not pick(k): continue
+                    n += x['n']; e = [a + b for a, b in zip(e, x['e'])]; z = [a + b for a, b in zip(z, x['z'])]
+                c = {'e': e, 'z': z, 'n': n}; band = name
+                if n >= self.min_n: break
         n = c['n']
         if n < self.min_n: return None
         left = max(0, sess_end - now_min); S = [1.0]; risk = n       # S[i] = 남은 시간이 5·i 분 이상일 확률

@@ -235,7 +235,7 @@ def main():
         out = []
         for gid, r in rows.items():
             pred = None
-            if r['state'] == 2 and gid in since: pred = surv.look(r['layer'], mn, mn - since[gid], sess_end)
+            if r['state'] == 2 and gid in since: pred = surv.look(r['layer'], mn, mn - since[gid], sess_end, r['score'])
             r['pred'] = pred; r['since'] = since.get(gid) if r['state'] == 2 else None
             d30 = None if (prev is None or prev.get(gid) is None or r['score'] is None) else round(r['score'] - prev[gid], 1)
             out.append([gid, r['n'], r1(r['ret']), r1(r['breadth'], 0), r1(r['value'], 0), r1(r['share'], 3), r1(r['conc']), r1(r['flow']), r1(r['flow_eok'], 0), r['flow_n'], r1(r['score'], 1), r['state'],
