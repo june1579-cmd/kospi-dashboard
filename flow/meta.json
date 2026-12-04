@@ -401,6 +401,10 @@
    }
   },
   "calls_now": 18338,
-  "errors_now": 173
+  "errors_now": 173,
+  "rows": 2319,
+  "calls": 19126,
+  "errors": 182,
+  "sides": "x 5초·prog 30초·opt 60초"
  }
 }
