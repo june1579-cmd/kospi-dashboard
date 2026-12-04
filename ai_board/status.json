@@ -1,8 +1,8 @@
 {
- "built_at": "2026-12-05T07:24:11+09:00",
- "trigger": "workflow_dispatch 23 22 * * *",
- "marker": "2026-12-04T19:39:11+09:00 저녁",
- "request_applied": false,
+ "built_at": "2026-12-05T07:41:54+09:00",
+ "trigger": "push ",
+ "marker": "2026-12-05T07:41:28+09:00 아침",
+ "request_applied": true,
  "ok": true,
  "errors": [],
  "notes": [],
@@ -10,18 +10,24 @@
  "kr_last_session": "2026-12-04",
  "stale": [],
  "changed": [],
- "files_changed": [],
+ "files_changed": [
+  "thresholds",
+  "macro",
+  "events",
+  "runs",
+  "news"
+ ],
  "files": {
-  "thresholds": "2f194f2efef968c6b721e969f7d7a4c5e37801bbafbefc25624a444b97b6700b",
+  "thresholds": "957fa2c59e6f7721dc83a377250a4b382942352328e54f807bf0af4a741274d8",
   "indicators": "2230b44e728f04d47239ffead41502dee9c0932bc0928ef29ff17cbac2ea8c7e",
   "market": "c84542d6d08cf8ca78a3d1db5bcf8e12b90a065923753e267c632b134cfeb041",
   "margin": "f0b6cc3decaa503b04e42bba8509daa19230df9c1c8081d0e94aa6e5d7d56324",
   "forced": "4cf503b2d3d867ac5bb9f03288f58550afd163b393469813f8c83310a5c76632",
-  "macro": "53f2593545e7a25384a1a5b472841d73dea03d649b06c7d2e047ecc05a24a889",
-  "events": "7e6c05fd5cdc5abb07113ac19ddf4bb5e46c30b1eb0d0f23050fa16d931eafe9",
+  "macro": "17086366b028d183b76c5b39216a6d1104d9f013fb76d3c81898e6fa9d170579",
+  "events": "48297acc04db51726c11483ee22512fa6a1d91961c3b2f0fbe46234cd65b6638",
   "history": "21068680290982f9a64f530b5504830e47f7877ff414a0e26e05cceee6d845d5",
-  "runs": "5751464fcb58e1c5055cfda156fd833f0a7633fd7def1908755ea2607bd68b8b",
-  "news": "a263286d6c8d32d88229dc3a9d04556edd5d7cacaf9f5c534b5187587911a0a0",
+  "runs": "3bb9971feeb13fdc8e4b063f47d35faf8524addb26c2d8bcd6e3c2cc5ed619f4",
+  "news": "7a4ea7037c6fa9d9d5d99a3351217169a7da5ce35fb68bfe1572bbc2d11396ae",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
  },
@@ -86,7 +92,7 @@
   "항복 완료 후보": "외국인 20일 합 −14.7→0.3조 원(5회 전 대비 개선)"
  },
  "alert": {
-  "text": "",
-  "kakao": "none"
+  "text": "[AI 경고판 12/5 07:41] 종합 1.79 주의 (경고 3·주의 6·정상 1)\n단계: 지표 단계 변화 없음\n조건: 주시: A+5(7번 위험) — 엔비디아 10-Q 지연·내부통제 중대 결함 공시로 SOX −6.40%(고점 대비 −36.0%, 위험선까지 −6.2%), 확률 변경 없음",
+  "kakao": "written"
  }
 }
