@@ -549,34 +549,34 @@
   {
    "id": "U-1204-1",
    "created": "2026-12-04 08:55",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "분봉 수집기·한국투자 API",
    "kind": "고장",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "12/03 장중 수급 기록 오후분이 통째로 저장 안 됨 — 1초 기록 파일이 git 받기를 막음",
    "evidence": "intraday-flow 가지 flow/2026-12/2026-12-03.csv 1,493줄(오전만, 마지막 11:43:00) — 12/01·12/02 은 오후(part=pm) 2,126·2,119줄로 15:49 까지 있음. 같은 날 _opt(11,089줄)·_prog·_x·_tick 도 모두 11:43 에서 끝. 오전 실행 46990825086('정시 시계 am')은 '끝: 1697행'이라 11:43~12:09 약 200줄이 빠졌고 09:12 커밋은 'cannot pull with rebase: You have unstaged changes' 로 4번 실패. 오후 실행 47024496956('정시 시계 pm')은 12:14 '오전 작업 마지막 커밋이 아직 없음 — 그대로 시작'(오전 '(am)' 커밋은 12:10:05 에 올라와 있었음) 뒤 12:44·13:14·13:45·14:15·14:46·15:16·15:47·15:50(pm) 커밋 8번이 모두 '커밋 올리기 실패'('run git rebase --abort'), '끝: 1951행'인데 하나도 안 올라감. 그런데 실행 결과는 success 라 감시(run:flow)가 못 봄. 원인(추정, 근거 강함): 12/03 부터 생긴 1초 기록 — intraday-flow.yml 수집 단계가 reach/rt.py 를 --ticks _flow 로 띄워 git 작업 폴더(_flow) 안의 flow/…/날짜_tick.csv 에 1초마다 덧붙이는 동안, reach/flow.py commit()·wait_am() 이 같은 폴더에서 git add -A → pull --rebase 를 함 → 그 사이 rt.py 가 쓴 줄 때문에 받기가 막힘(오전 로그 그대로), 오후는 rt.py 가 먼저 만든 같은 이름 파일 때문에 오전 커밋을 못 받고 rebase 충돌. 12/02 까지는 1초 기록이 없어 오후분이 정상 저장됨. 12/03 오후 투자자별 분 기록은 다시 받을 수 없음(확인 불가 — 선물 가격만 reach-bars 1분봉에 있음). 13:00·14:50·15:40판은 main 에 따로 커밋돼 정상 저장됨.",
    "do": "main 의 .github/workflows/intraday-flow.yml 만 고침(reach/flow.py·reach/rt.py·판 계산·조회 간격은 그대로). ① 수집 단계에서 rt.py 인자 '--ticks _flow' → '--ticks _ticks'(git 작업 폴더 밖 — rt.py 가 _ticks/flow/YYYY-MM/날짜_tick.csv 를 스스로 만듦). 같은 단계의 flow.py 줄 끝에 '2>&1 | tee \"$RUNNER_TEMP/flow.log\"' 를 붙이고 단계 맨 위에 'set -o pipefail'. ② 수집 단계 뒤에 새 단계 '1초 기록 합치기'(if: always() && 시험 실행 아님): git -C _flow pull -q --rebase origin intraday-flow 로 최신을 받은 뒤, 짧은 python 으로 _ticks 의 날짜별 _tick.csv 를 _flow 의 같은 경로에 합침 — 가지에 파일이 있으면 그 줄을 그대로 두고 ts 가 마지막 줄보다 뒤인 줄만 덧붙임(머리줄 한 번), 없으면 그대로 복사. 그다음 git add flow → 바뀐 것이 있으면 commit '장중 1초 기록 <날짜 시각> (<part>)' → pull --rebase 와 push 를 4번까지(실패하면 rebase --abort 뒤 8초 쉬고). ③ 그 뒤 새 단계 '기록 저장 실패 확인'(if: always()): flow.log 에 '커밋 올리기 실패' 가 있으면 '::error::' 로 그 줄들을 찍고 exit 1(감시 run:flow 가 보게 함). 바뀐 줄 앞에 주석 '# 2026-12-04 업그레이드 요청 U-1204-1'. push 전에 YAML 이 읽히는지(python yaml.safe_load)와 합치기 python 을 임시 폴더의 가짜 파일 두 개(가지 쪽 08:45~11:43, _ticks 쪽 머리줄+12:02~)로 시험. 하지 말 것: 평일 11:50~16:00 사이 push(오후 작업이 12:02 에 코드를 받음 — 09:47 회차에서 11:50 전에 못 끝내면 20:47 회차로), intraday-flow 를 손으로 돌리기(한국투자 실시간 연결이 겹침), reach/flow.py·rt.py·cfclock·cron·concurrency 바꾸기.",
    "check": "고친 뒤 첫 거래일: intraday-flow 가지 flow/<날짜>.csv 에 part=pm 줄이 2,000줄 안팎이고 마지막이 15:49 무렵, 오전 줄 마지막이 12:0x, 날짜_tick.csv 가 08:4x~15:46 을 덮음(오전·오후 둘 다). 오전·오후 실행 로그에 '커밋 올리기 실패' 0번, 새 단계 2개 success. 13:00·14:50·15:40판 저장 그대로(docs/reach/data). 실패가 생기면 실행이 failure 로 끝나 감시가 잡는지.",
    "effect": "장중 수급 분 기록 오후분 유실(12/03 약 2,100줄 + 오전 끝 약 200줄) → 0 · 1초 기록이 오전·오후 모두 쌓임(12/03 은 08:45~11:43 만) · 저장 실패가 조용히 success 로 끝나던 것 → 감시가 봄.",
-   "result": "",
-   "updated": ""
+   "result": "intraday-flow.yml 만 고침: rt.py --ticks _ticks(작업 폴더 밖), 새 단계 '1초 기록 합치기'(가지 줄 그대로 두고 뒤 시각만 덧붙여 4번까지 올림)·'기록 저장 실패 확인'(flow.log 에 '커밋 올리기 실패' 있으면 실패), 수집 단계 pipefail+tee. YAML 읽기·가짜 파일 합치기(덧붙임·복사·다시 돌려도 그대로·원격이 앞서 있을 때)·실패 확인 시험 통과, 09:50 push(54fdea2) — 실제 확인은 오늘 오후 작업(12:02~15:50) 뒤 check 대로.",
+   "updated": "2026-12-04 09:52"
   },
   {
    "id": "U-1204-2",
    "created": "2026-12-04 08:55",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "감시에 12/03 새 시스템 3개(돈의 흐름·테마 강세·예측 검증) 실패·멈춤 감시가 없음",
    "evidence": "watchdog.py 마지막 변경 de78121(12/02 13:36) — RUNS 26·FRESH 15, 감시 12/04 07:37 실행 '항목 41개'. 12/03 에 생긴 money·money-rt·theme·theme-rt·theme-hist·theme-map·judge 워크플로와 docs/money/data/money.json·docs/theme/data/theme.json·docs/judge/data/daily.json·theme-data 가지는 감시 목록에 없음. 실제로 12/03 theme-rt 저녁 실행 47062107418 이 저장 단계에서 exit 128(pred·eod 폴더 없을 때 git add 실패)로 끝나 첫날 5분 기록 11,438줄이 theme-data 에 안 올라갔는데(theme-data 에 grp5 는 11/05~12/02 만, 2026-12-03·pred·eod 없음) 감시는 알리지 않았고, 다른 세션의 한 번짜리 확인 예약이 찾아 41e1721(12/03 21:46)로 고침. 감시 rerun 은 저장소 자료만 읽는 워크플로만 안전(theme 은 한국투자·KRX 안 부름, money 는 KRX 로그인이 들어갈 수 있음, money-rt·theme-rt·theme-hist 는 한국투자 조회·시간대, judge 는 카톡 알림·검증단 담당).",
    "do": "main 의 watchdog.py 의 RUNS·FRESH 목록에만 줄을 더함(각 줄 앞에 주석 '# 2026-12-04 업그레이드 요청 U-1204-2'). RUNS: dict(key='run:money', wf='money.yml', br='main', label='돈의 흐름 계산', need=2, grace_h=0, rerun=False, repair=True, why='KRX 로그인이 들어갈 수 있음 — 다음 대시보드 갱신 뒤 실행이 채움') · dict(key='run:money-rt', wf='money-rt.yml', br='main', label='돈의 흐름 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음') · dict(key='run:theme', wf='theme.yml', br='main', label='테마 강세 통계', need=1, grace_h=0, rerun=True, repair=True, why='저장소 자료만 읽어 다시 돌려도 안전 — 한국투자·KRX 안 부름') · dict(key='run:theme-rt', wf='theme-rt.yml', br='main', label='테마 강세 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음') · dict(key='run:theme-hist', wf='theme-hist.yml', br='main', label='테마 강세 과거 자료', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='한국투자 조회가 많음 — 다음 날 이어 받음') · dict(key='run:theme-map', wf='theme-map.yml', br='main', label='테마·업종 구성표', need=2, grace_h=0, rerun=False, repair=True, event='schedule', why='네이버를 천천히 받음 — 막히면 앞 표를 그대로 씀') · dict(key='run:judge', wf='judge.yml', br='main', label='예측 검증 채점', need=1, grace_h=0, rerun=False, repair=False, why='예측 검증단(평일 18:37 Claude)이 확인·다시 부름 — 채점 기준·장부는 검증단 담당'). FRESH: dict(key='stale:money', br='main', path='docs/money/data/money.json', label='돈의 흐름 웹판 자료', rule='age', max_h=128, repair=True) · dict(key='stale:theme', br='main', path='docs/theme/data/theme.json', label='테마 강세 웹판 통계', rule='age', max_h=128, repair=True) · dict(key='stale:theme-data', br='theme-data', path='grp5', label='테마 강세 5분 기록 가지', rule='age', max_h=128, repair=False, hint='theme-rt 저장 단계·theme-hist 가 돌았는지 확인') · dict(key='stale:judge', br='main', path='docs/judge/data/daily.json', label='예측 검증 매일 채점', rule='age', max_h=128, repair=False, hint='judge(평일 17:51)·예측 검증단(18:37)이 돌았는지 확인'). 128시간은 기존 stale:verdict 와 같음(연말 휴장에도 거짓 경보 없게). 하지 말 것: 다른 감시 줄·check_run·check_fresh·깨우기 점검 바꾸기, 위 워크플로를 손으로 돌리기.",
    "check": "push 뒤 다음 감시 실행(매시 37분 깨우기) 로그가 '감시: 항목 52개 · 열린 문제 0개 · 확인 불가 0개'(41 → 52). state/watchdog.json·report/watchdog.md 에 새 키로 거짓 경보가 없음(지금 다 정상: money.json 12/04 07:10, theme.json 12/04 00:57, daily.json 12/03 18:45, theme-data 12/04 00:56).",
    "effect": "감시가 못 보던 워크플로 7개·자료 4곳 → 0 · 12/03 같은 실시간 기록 저장 실패를 다음 감시(1시간 안)에 카톡·수리 요청으로 알림.",
-   "result": "",
-   "updated": ""
+   "result": "watchdog.py RUNS 7줄(money·money-rt·theme·theme-rt·theme-hist·theme-map·judge)·FRESH 4줄(money.json·theme.json·theme-data grp5·judge daily.json, 128시간)만 더함(24b4ce2). 새 11줄을 실제 GitHub 자료로 시험(다시 돌리기 끔) — 모두 문제 없음, 항목 41 → 52.",
+   "updated": "2026-12-04 09:52"
   },
   {
    "id": "U-1204-3",
@@ -597,18 +597,18 @@
   {
    "id": "U-1204-4",
    "created": "2026-12-04 08:55",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "시험·탐색(일회성)",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "README 에 12/03 새 워크플로 research-foreign 없음",
    "evidence": "main 의 .github/workflows/*.yml name: 값 51개 중 README.md 에 `이름` 꼴로 없는 것 1개 — research-foreign(파일 머리말: '바닥 뒤 외국인 순매수' 매수 신호 검증, 손으로만, 결과는 foreign-follow 가지 — 12/03 16:10 결과 커밋). U-1203-5(104b042) 뒤 새로 생김. 오늘 업그레이드 에이전트가 ops/systems.json 에 research-foreign → 시험·탐색, judge-study(judge-dev 가지) → 예측 검증 으로 넣음.",
    "do": "main 의 README.md 만 고침 — '시스템 한눈에' 표의 시험·탐색 행 워크플로에 `research-foreign`('바닥 뒤 외국인 순매수' 매수 신호 다시 검증, 손으로만, 결과 foreign-follow 가지)를 더함. 설명은 파일 머리말에 적힌 것만 옮기고 비밀값·계정·예약 작업 본문은 적지 않음. 하지 말 것: 다른 줄 고치기.",
    "check": "짧은 python 으로 main 의 .github/workflows/*.yml name: 값이 모두 README.md 에 `이름` 꼴로 나옴(없는 이름 1 → 0). git show --stat 에 README.md 만.",
    "effect": "README 가 실제 워크플로와 같아짐(새 세션·수리 에이전트가 옛 목록으로 판단하지 않음). 실행·화면·카톡 변화 없음.",
-   "result": "",
-   "updated": ""
+   "result": "README.md '시스템 한눈에' 시험·탐색 행에 `research-foreign`(손으로만, 결과 foreign-follow 가지) 추가(a64264c, README.md 만). 워크플로 name 중 README 에 없는 것 1 → 0.",
+   "updated": "2026-12-04 09:52"
   }
  ]
 }
