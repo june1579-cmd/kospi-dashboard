@@ -1,5 +1,5 @@
 {
- "made": "2026-12-04 20:28",
+ "made": "2026-12-05 13:00",
  "data_end": "2026-12-04",
  "eval": [
   "2016-01-04",
@@ -22,7 +22,7 @@
  "registered": 2,
  "new": [],
  "placebo_draws": 500,
- "seconds": 79,
+ "seconds": 65,
  "rule_candidates": 42,
  "rules_note": "규칙 후보 42개 · 바탕 신호: reproduce 정의 그대로(자료 끝 2026-12-04) · 조건 후보 해마다 2106개(지표 351개)"
 }
