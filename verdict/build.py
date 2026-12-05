@@ -2,7 +2,7 @@
 # (2026-12-02 사용자 요청: "지수예측 분석을 전부 평가하고 확률을 기록 … 1초 뒤 ~ 10일 뒤까지 예측 … 매초 계산되며 갱신")
 #   python verdict/build.py                     일 단위(1~10거래일 뒤) 계산 + 기록 + 채점 → docs/verdict/data/
 #   python verdict/build.py --bars _bars --flow _flow   초·분 단위 판(verdict/micro.py)까지
-# 규칙: 원자료를 추정으로 채우지 않는다(없는 값은 '아직 없음'·'확인 불가'). 같은 입력이면 같은 결과(시드 고정). KRX·금투협에 로그인하지 않는다(저장소 파일만 읽음).
+# 규칙: 원자료를 추정으로 채우지 않는다(없는 값은 '아직 없음'·'확인 불가'). 같은 입력이면 같은 결과(시드 고정). KRX·금투협에 로그인하지 않는다(저장소 파일만 읽음 — 간밤 미국 마감 직후 값만 verdict/us_fast.py 가 공개 일봉을 따로 받아 파일로 둔다).
 # 뺀 것(사용자 지정): 장중 도달 확률(reach/)의 확률표, 연구소 조합(lab_sig·갈래 A~U). 실시간 시세 중계(rtrelay)는 시세 통로로만 쓴다.
 import argparse, csv, hashlib, json, math, os, sys
 from datetime import datetime, timedelta, timezone, date as Date
@@ -227,8 +227,25 @@ def main():
         pj = json.load(open(P('docs', 'reach', 'data', 'pre.json'), encoding='utf-8')); pf = pj.get('features') or {}
         if pj.get('for_date') == fut_days[0] and not a.asof: early = {k_: pf.get(k_) for k_ in ('night', 'us_on', 'c', 'fc')}; early['built'] = pj.get('built')
     except Exception: pass
+    # 2026-12-05 사용자 요청 "쓰이는 자료는 실시간으로 최대한 빠르게 추가": 기준일 밤 야간장(18:00~다음 날 06:00)이 끝난 값을 08:23 코스피 대시보드 수집까지 기다리지 않는다.
+    #   먼저 온 것부터: ① 코스피 대시보드 확정(night_fut, 평일 08:23) ② 선물옵션이 받은 한국투자 1분봉 06:00 끝 값(fo/data/night_hourly.csv h30, 06:37 화~토)
+    #   ③ 06:50판 입력값(pre.json, 평일 06:32) ④ 야간 실시간 중계가 마감 직후 적은 끝 값(intraday-flow 가지 _night.csv 의 bar=300000 줄, 06:02 화~토 — 가장 빠름).
+    #   뒤에 더 확정된 값이 오면 그 값으로 바뀐다. 끝나지 않은 야간장의 값은 넣지 않는다(추정으로 채우지 않음).
+    #   (그 전에는 ①③뿐이라 금요일 밤 야간장 값이 토요일~월요일 아침 사이에 들어올 길이 없었다 — 12/5(토) 간밤 미국 −1.47% 만 반영돼 12/7 상승 26.3% 로 나온 원인)
+    if np.isnan(xn[-1]) and not a.asof:
+        nh = rd(P('fo', 'data', 'night_hourly.csv')) if os.path.exists(P('fo', 'data', 'night_hourly.csv')) else None
+        if nh is not None and len(nh) and 'h30' in nh:
+            r_ = nh.drop_duplicates('date', keep='last').set_index('date'); v_ = pd.to_numeric(r_['h30'], errors='coerce').get(D0, np.nan)
+            if not np.isnan(v_): xn[-1] = float(v_); notes.append(f"야간선물 마감 값은 한국투자 1분봉 06:00 끝 값({r_['asof'].get(D0, '')} 수집)을 먼저 씀 — 코스피 대시보드 확정(08:23)이 오면 그 값으로 바뀜")
     if early.get('night') is not None and np.isnan(xn[-1]): xn[-1] = float(early['night']); notes.append(f"야간선물 값은 06:50판({early.get('built')}) 것을 먼저 씀")
-    add('night', '야간선물 등락', '코스피 대시보드 · 야간선물', 'cont', xn, on=True, txt=lambda v: f'{v:+.2f}%', how='night_fut.night_pct — 다음 날 08:23 실행 뒤 생김')
+    if np.isnan(xn[-1]) and not a.asof and a.flow:
+        try:
+            fl = list(csv.DictReader(open(os.path.join(a.flow, 'flow', D0[:7], D0 + '_night.csv'), encoding='utf-8')))
+            fin = [r_ for r_ in fl if (r_.get('bar') or '') >= '300000' and r_.get('pct') not in (None, '')]
+            if fin: xn[-1] = float(fin[-1]['pct']); notes.append(f"야간선물 마감 값은 야간 실시간 중계가 마감 직후 적은 끝 값({fin[-1]['ts'][5:16]})을 먼저 씀 — 06:37 한국투자 1분봉·08:23 확정 값이 오면 그 값으로 바뀜")
+        except FileNotFoundError: pass
+        except Exception as e: print('야간 분 기록을 읽지 못함', type(e).__name__, str(e)[:80])
+    add('night', '야간선물 등락', '코스피 대시보드 · 야간선물', 'cont', xn, on=True, txt=lambda v: f'{v:+.2f}%', how='night_fut.night_pct(평일 08:23 확정) — 그 전에는 먼저 온 값: 야간 실시간 중계의 마감 직후 끝 값(06:02) → 한국투자 1분봉 06:00 끝 값(06:37) · 06:50판 입력값(06:32)')
     n20 = night20_cache(a.bars, os.path.join(LOGD, 'night20.csv')); x20 = np.array([n20.get(d, np.nan) for d in dates], float)
     try:
         b20 = json.load(open(P('docs', 'reach', 'data', 'b2010.json'), encoding='utf-8')); v20 = (b20.get('observed') or {}).get('야간선물 20시(주간 종가 대비 %)')
@@ -245,7 +262,13 @@ def main():
     nowu = (T.get('us2kr_now') or [{}])[0]
     if nowu.get('kr_date') == D0 and nowu.get('us_on') is not None: us[-1] = float(nowu['us_on'])
     if np.isnan(us[-1]) and early.get('us_on') is not None: us[-1] = float(early['us_on']); notes.append(f"간밤 미국 값은 06:50판({early.get('built')}) 것을 먼저 씀")
-    add('us_on', '간밤 S&P500 등락', '선물옵션 · 미국 → 한국', 'cont', us, on=True, txt=lambda v: f'{v:+.2f}%', how='us2kr_pts.us_on(지난 날) · tables.json us2kr_now(오늘) — 06:37 실행 뒤 생김')
+    if np.isnan(us[-1]) and not a.asof:           # 2026-12-05: 뉴욕 장 마감 직후 잠정 값(verdict/us_fast.py — 이 계산 바로 앞에서 받음). 선물옵션 06:37 확정 값이 오면 위에서 그 값이 먼저 잡힌다
+        try:
+            uf = json.load(open(os.path.join(LOGD, 'us_fast.json'), encoding='utf-8'))
+            if uf.get('kr_date') == D0 and uf.get('us_on') is not None: us[-1] = float(uf['us_on']); notes.append(f"간밤 미국 값은 뉴욕 장 마감 직후 잠정 값({uf.get('asof', '')} · 야후)을 먼저 씀 — 선물옵션 확정(06:37)이 오면 그 값으로 바뀜")
+        except FileNotFoundError: pass
+        except Exception as e: print('us_fast.json 을 읽지 못함', type(e).__name__, str(e)[:80])
+    add('us_on', '간밤 S&P500 등락', '선물옵션 · 미국 → 한국', 'cont', us, on=True, txt=lambda v: f'{v:+.2f}%', how='us2kr_pts.us_on(지난 날) · tables.json us2kr_now(오늘, 06:37 확정) — 그 전에는 뉴욕 장 마감 직후 잠정 값(verdict/us_fast.py, 06:02 무렵)')
 
     # ---------- 판별 걷기 전진 확률·채점, 합치기
     ev0 = np.array([d >= '2018-01-01' for d in dates]); pre = np.array([d < SPLIT for d in dates]); post = ~pre

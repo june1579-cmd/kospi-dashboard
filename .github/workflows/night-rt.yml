@@ -1,6 +1,8 @@
 # 야간선물 실시간 중계(2026-12-02 사용자 요청 "밤사이에도 통합 결론 숫자가 움직이게 → 진행").
 # 야간장(평일 18:00 ~ 다음 날 06:00) 동안 코스피200 야간선물 지금 값을 5초마다 조회(한국투자 선물 1분봉, 시장 CM)해 실시간 중계(rtrelay/)로 보낸다 → 웹판 통합 결론이 바로 다시 본다.
-#   · 작업 하나는 6시간까지라 둘로 나눈다: 18:00 출발(23:56 까지) · 23:57 출발(06:02 까지). 늦게 출발해도 남은 시간만 돌고, 야간장 밖이면 바로 끝난다.
+#   · 작업 하나는 6시간(여기선 5시간 58분)까지라 셋으로 나눈다: 18:00 출발(23:56 까지) · 23:57 출발(05:51 까지) · 05:52 출발(06:02 까지). 늦게 출발해도 남은 시간만 돌고, 야간장 밖이면 바로 끝난다.
+#     (2026-12-05, 업그레이드 요청 U-1203-2 + 사용자 요청 "쓰이는 자료는 실시간으로 최대한 빠르게 추가": 둘로 나눴을 때는 23:57 실행이 05:49~05:56 에 시간 초과로 끊겨 06:00 마감 값이 중계·기록되지 않았다)
+#   · 마지막 칸은 06:00 마감 뒤 '끝 값'을 분 기록 마지막 줄(bar=300000)과 중계(G.fin)로 남긴다 → 이 작업이 끝나면 통합 결론(verdict)이 바로 다시 계산한다(verdict.yml 의 workflow_run).
 #   · 한국투자 실시간 연결(웹소켓)은 쓰지 않는다(조회만) — 낮의 지금판 연결과 겹칠 일이 없다. 호출은 5초에 한 번.
 #   · 분마다 값을 intraday-flow 가지 flow/YYYY-MM/날짜_night.csv 에 적는다(야간장 도중 값의 검증 자료).
 # 손으로 돌리기: Actions → night-rt → Run workflow
@@ -9,7 +11,8 @@ run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.work
 on:
   schedule:
     - cron: '0 9 * * 1-5'     # 18:00 KST 월~금
-    - cron: '57 14 * * 1-5'   # 23:57 KST 월~금(→ 다음 날 06:02 까지)
+    - cron: '57 14 * * 1-5'   # 23:57 KST 월~금(→ 다음 날 05:51 까지)
+    - cron: '52 20 * * 1-5'   # 05:52 KST 화~토(→ 06:02 마감 값까지) — 2026-12-05 추가
   workflow_dispatch:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
@@ -42,7 +45,8 @@ jobs:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
         run: |
-          H=$(date +%H); U=$([ "$H" -ge 18 ] && echo 23:56 || echo 06:02)
+          # 끝 시각: 18:00~23:49 출발 → 23:56 · 23:50~05:44 출발 → 05:51 · 05:45 뒤 출발 → 06:02(마감 값까지). 작업 제한(5시간 58분)을 넘지 않게 칸마다 스스로 끝낸다
+          T=$((10#$(date +%H%M))); if [ "$T" -ge 1800 ] && [ "$T" -lt 2350 ]; then U=23:56; elif [ "$T" -ge 2350 ] || [ "$T" -lt 545 ]; then U=05:51; else U=06:02; fi
           # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(intraday-flow·rtrelay-deploy 와 같은 식) — 찍지 않는다
           RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python verdict/night_rt.py --until "$U" --log _flow
       - name: 분 기록 저장(intraday-flow 가지)

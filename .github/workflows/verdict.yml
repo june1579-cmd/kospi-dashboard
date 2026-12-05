@@ -1,15 +1,18 @@
 name: verdict
 # 통합 결론 — 지수 방향을 다루는 모든 판의 분석을 같은 잣대로 채점해 하나의 확률로 합치고 기록·채점한다(2026-12-02 사용자 요청).
 #   · 저장소 파일만 읽는다(KRX·금투협·한국투자에 로그인하지 않음, 비밀값 없음). 다시 돌려도 안전하다.
+#   · 2026-12-05 사용자 요청 "쓰이는 자료는 실시간으로 최대한 빠르게 추가": 야간장이 끝나는 06:02(야간 실시간 중계 night-rt 마지막 칸)에 바로 다시 계산한다.
+#     그때 야간선물 끝 값은 night-rt 가 적은 분 기록에서, 간밤 미국 값은 verdict/us_fast.py 가 공개 일봉(야후, 로그인·비밀값 없음)에서 받는다. 06:37 선물옵션·08:23 코스피 대시보드 확정 값이 오면 그 값으로 바뀐다.
 #   · 값이 앞 계산과 같으면 파일을 다시 쓰지 않아 커밋이 생기지 않는다(다른 예약의 push 와 부딪히지 않게).
 #   · 웹판: https://june1579-cmd.github.io/kospi-dashboard/verdict/ — 매초 다시 보는 계산은 웹판 화면이 한다(실시간 시세는 rtrelay 중계).
 # 손으로 돌리기: Actions 탭 → verdict → Run workflow
 on:
   workflow_run:               # 선물옵션 계산은 코스피 대시보드 갱신(아침 확정·잠정·확정)이 끝날 때마다 돌므로 그 뒤에 한 번, 1분봉이 더해진 뒤(16:35)에 한 번
-    workflows: [fo-dashboard, reach-bars, reach, reach-night, intraday-flow]     # reach = 06:50판(06:31~) — 야간선물·간밤 미국 값이 가장 먼저 들어오는 곳
+    workflows: [fo-dashboard, reach-bars, reach, reach-night, intraday-flow, night-rt]     # night-rt = 야간 실시간 중계(마지막 칸이 06:02 에 끝 값을 적고 끝남 — 야간선물·간밤 미국 값이 가장 먼저 들어오는 곳, 2026-12-05) · reach = 06:50판(06:31~)
     types: [completed]
   schedule:                   # 예비(위 연결이 빠진 날). 값이 같으면 아무것도 바꾸지 않는다
-    - cron: '55 21 * * 0-4'   # 06:55 KST 월~금 — 간밤 미국 장 반영(선물옵션 06:37) 뒤
+    - cron: '7 21 * * 1-5'    # 06:07 KST 화~토 — 야간장 마감(06:00) 직후: 야간선물 끝 값·간밤 미국 마감 직후 값(2026-12-05 추가, night-rt 연결이 빠진 날 대비)
+    - cron: '55 21 * * 0-5'   # 06:55 KST 월~토 — 간밤 미국 장 반영(선물옵션 06:37) 뒤(2026-12-05: 토요일 추가 — 금요일 밤 값이 주말 동안 빠져 있지 않게)
     - cron: '45 23 * * 0-4'   # 08:45 KST 월~금 — 야간선물 반영(아침 확정 08:23) 뒤
     - cron: '55 7 * * 1-5'    # 16:55 KST 월~금 — 종가 반영(잠정 15:43) 뒤
     - cron: '50 11 * * 1-5'   # 20:50 KST 월~금 — 애프터마켓 반영(확정 20:23) 뒤
@@ -52,6 +55,10 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: pip install -q pandas==2.3.3 numpy==2.5.3 scipy==1.18.1 scikit-learn==1.9.1
+      - name: 간밤 미국 장 마감 직후 값(확정 값이 아직 없고 뉴욕 장이 끝났을 때만 야후 일봉을 한 번 받음 — 2026-12-05)
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python verdict/us_fast.py
       - name: 채점·합치기·기록 → 웹판 자료(docs/verdict/data)
         run: |
           B=""; [ -d _bars/bars ] && B="--bars _bars"; F=""; [ -d _flow/flow ] && F="--flow _flow"

@@ -55,6 +55,7 @@ async def run(a):
     end = n0.replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0, microsecond=0)
     if end <= n0: end += timedelta(days=1)
     sess_end = datetime(d.year, d.month, d.day, tzinfo=KST) + timedelta(days=1, hours=6, minutes=2); end = min(end, sess_end)
+    sess_close = sess_end - timedelta(seconds=90)      # 06:00:30 — 이 뒤에 받은 마지막 봉 값을 '끝 값'으로 본다(2026-12-05)
     relay = os.environ.get('RT_RELAY_URL'); rkey = os.environ.get('RT_RELAY_KEY'); rws = None
     logf = None
     if a.log:
@@ -90,6 +91,26 @@ async def run(a):
             except Exception as e:
                 print('중계 전송 실패', type(e).__name__, str(e)[:80], flush=True); rws = None; lsent = time.time() + 5
         await asyncio.sleep(max(0.5, a.every - (time.time() - t0)))
+    # 야간장이 끝났으면(06:00:30 뒤) 마지막 봉을 한 번 더 받아 '끝 값'으로 적고 보낸다(2026-12-05 사용자 요청 "쓰이는 자료는 실시간으로 최대한 빠르게 추가").
+    #   · 분 기록 마지막 줄 bar=300000 → 통합 결론 계산(verdict/build.py)이 06:37 선물옵션·08:23 코스피 대시보드 수집을 기다리지 않고 바로 읽는다
+    #   · 중계 글 G.fin=true → 웹판 통합 결론이 새 계산이 올라올 때까지 이 끝 값을 그대로 쥐고 있는다. 끝 값을 못 받았으면 아무것도 적지 않는다(추정으로 채우지 않음)
+    if fc is not None and now() >= sess_close:
+        try: t, p = await asyncio.to_thread(quote, k, code, d)
+        except Exception as e: t, p = None, type(e).__name__
+        if t is None and lastt is not None and lastt >= '295900': t, p = lastt, lastp          # 방금 조회만 실패 — 06:00 직전 마지막 봉을 이미 받았으면 그 값
+        if t is not None and t >= '295900':
+            pct = round(100 * (p / fc - 1), 4)
+            if logf: logf.write(f"{now().strftime('%Y-%m-%d %H:%M:%S')},300000,{p},{pct}\n")
+            if relay and rkey:
+                m = {'v': 1, 'ts': int(time.time() * 1000), 'asof': now().strftime('%Y-%m-%d %H:%M:%S'), 'for_date': now().strftime('%Y-%m-%d'), 'night': True,
+                     'px': {'G': {'p': p, 'r': pct, 'fc': fc, 'sess': d.isoformat(), 'bar': t, 'code': code, 'fin': True}}, 'age': {'G': 0}}
+                try:
+                    if rws is None: rws = await websockets.connect(relay.replace('https://', 'wss://') + '/pub', additional_headers={'Authorization': 'Bearer ' + rkey}, open_timeout=10)
+                    await rws.send(json.dumps(m, separators=(',', ':'))); await asyncio.sleep(11)
+                    m['ts'] = int(time.time() * 1000); await rws.send(json.dumps(m, separators=(',', ':'))); await asyncio.sleep(1)      # 중계는 10초에 한 번만 저장한다 — 11초 뒤 한 번 더 보내 끝 값이 꼭 남게
+                except Exception as e: print('끝 값 중계 전송 실패', type(e).__name__, str(e)[:80], flush=True)
+            print('야간장 끝 값', t, p, f'{pct:+.2f}%', flush=True)
+        else: print('야간장 끝 값을 받지 못함 — 적지 않음', t, p, flush=True)
     print('끝 — 보낸 수', sent, '· 조회', k.calls, '번', flush=True)
 
 
