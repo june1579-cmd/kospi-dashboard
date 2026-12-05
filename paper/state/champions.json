@@ -1,0 +1,181 @@
+{
+ "reach_eve": {
+  "params": {
+   "score": "1% 도달 확률 차",
+   "th": 15,
+   "veh": "etf",
+   "t_in": 90000,
+   "exit": "15:15 에 팔기",
+   "sl": 0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-05"
+ },
+ "reach_pre": {
+  "params": {
+   "score": "1% 도달 확률 차",
+   "th": 15,
+   "veh": "etf",
+   "t_in": 90000,
+   "exit": "15:15 에 팔기",
+   "sl": 0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-05"
+ },
+ "reach_post": {
+  "params": {
+   "score": "1% 도달 확률 차",
+   "th": 15,
+   "veh": "etf",
+   "t_in": 91100,
+   "exit": "15:15 에 팔기",
+   "sl": 0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-05"
+ },
+ "reach_fade": {
+  "params": {
+   "q": "90% 자리",
+   "veh": "etf",
+   "sl": 1.0,
+   "t_last": 140000
+  },
+  "since": "2026-12-05"
+ },
+ "reach_fade9": {
+  "params": {
+   "q": "90% 자리",
+   "veh": "etf",
+   "sl": 1.0,
+   "t_last": 140000
+  },
+  "since": "2026-12-05"
+ },
+ "nxt": {
+  "params": {
+   "th": 1.0,
+   "t_out": 84900,
+   "sl": 0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-05"
+ },
+ "night": {
+  "params": {
+   "src": "하루",
+   "th": 1.5,
+   "t_out": 195500,
+   "sl": 0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-05"
+ },
+ "verdict": {
+  "params": {
+   "th": 5,
+   "veh": "etf",
+   "t_in": 90000,
+   "t_out": 151500,
+   "sl": 0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-05"
+ },
+ "kospi_q": {
+  "params": {
+   "up": 0.7,
+   "risk": 0.27,
+   "veh": "etf",
+   "t_in": 90000,
+   "t_out": 151500,
+   "sl": 0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-05"
+ },
+ "kospi_sig": {
+  "params": {
+   "veh": "etf",
+   "t_in": 90000,
+   "t_out": 151500,
+   "sl": 0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-05"
+ },
+ "fo": {
+  "params": {
+   "src": "야간선물",
+   "th": 0.7,
+   "veh": "fut",
+   "t_in": 84600,
+   "t_out": 110000,
+   "sl": 0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-05"
+ },
+ "money": {
+  "params": {
+   "kind": "누적",
+   "th": 3000,
+   "t_in": 100000,
+   "veh": "fut",
+   "sl": 0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-05"
+ },
+ "theme": {
+  "params": {
+   "T": 93000,
+   "N": 2,
+   "t_out": 151500,
+   "sl": 3.0
+  },
+  "since": "2026-12-05"
+ },
+ "stocks": {
+  "params": {
+   "N": 3,
+   "t_in": 90500,
+   "sl": 0,
+   "gate": "항상"
+  },
+  "since": "2026-12-05"
+ },
+ "ai": {
+  "params": {
+   "long": "쉼",
+   "veh": "etf",
+   "t_in": 90000,
+   "t_out": 151500,
+   "sl": 0
+  },
+  "since": "2026-12-05"
+ },
+ "base_long": {
+  "params": {},
+  "since": "2026-12-05"
+ },
+ "base_short": {
+  "params": {},
+  "since": "2026-12-05"
+ },
+ "base_rand": {
+  "params": {},
+  "since": "2026-12-05"
+ },
+ "ensemble": {
+  "params": {
+   "th": 0.5,
+   "w": "성적 가중",
+   "veh": "etf",
+   "t_in": 91100,
+   "sl": 0
+  },
+  "since": "2026-12-05"
+ }
+}
