@@ -237,6 +237,11 @@ class Data:
         try:
             ft = pd.read_csv(os.path.join(ROOT, 'reach', 'out', 'intra_table.csv')); s.feat = {r['date']: r for r in ft[['date', 'night', 'us_on', 'vix_on', 'park', 'pm10']].to_dict('records')}
         except Exception: s.feat = {}
+        # 연구소 통과 신호(분기물 콜벽 — 하루 쉬고 매수, 3거래일 보유) · VIX − 실현 변동성 신호(다음 날 시가 매수, 20거래일 보유): (매수일, 매도일) 목록
+        s.hold = {}
+        for key, f in (('lab', 'lab_sig.csv'), ('vrp', 'vrp_sig.csv')):
+            try: s.hold[key] = sorted((r['buy'], r.get('sell') or '') for r in csv.DictReader(open(os.path.join(D, 'data', f), encoding='utf-8')) if r.get('buy'))
+            except Exception: s.hold[key] = []
         s.tmap = jload(os.path.join(ROOT, 'theme', 'data', 'themes.json'), {}) or {}
         s.snap = jload(os.path.join(st, 'snap.json'), {})         # 전날 저녁에 찍어 둔 값(통합 명단 상위·AI 경고판 단계) — 날짜는 '쓸 날'
 
@@ -247,6 +252,15 @@ class Data:
     def sig_prev(s, d):
         i = bisect_left(s.qdates, d) - 1
         return s.sig.get(s.qdates[i], set()) if i >= 0 else set()
+
+    def holding(s, key, d, max_days):
+        """그날이 그 신호의 보유 기간 안인가 → (매수일, 며칠째) 또는 None. 매도일이 아직 안 적힌 신호는 매수일부터 max_days 거래일까지로 본다."""
+        for buy, sell in reversed(s.hold.get(key, [])):
+            if buy > d: continue
+            i0 = bisect_left(s.dates, buy); i1 = bisect_left(s.dates, d)
+            if (sell and d <= sell) or (not sell and i1 - i0 < max_days): return buy, i1 - i0 + 1
+            if buy < d: break
+        return None
 
     def flow(s, d):
         """돈의 흐름(실시간 수급): 코스피200 선물 외국인 누적 순매수(계약) — (하루 중 초, 값) 배열"""

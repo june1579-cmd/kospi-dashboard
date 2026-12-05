@@ -102,6 +102,18 @@ def kospi_sig_dir(X, d, p):
     return flip(dn, p), ('전 거래일 매수 최적화 신호' if s == {1} else '전 거래일 매도 최적화 신호' if s == {-1} else None)
 
 
+def _hold_dir(key, max_days, label):
+    def f(X, d, p):
+        h = X.holding(key, d, max_days)
+        if not h or (p['days'] == '매수일만' and h[1] != 1): return 0, None
+        return flip(1, p), f"{label} — 매수일 {h[0]}, 보유 {h[1]}일째"
+    return f
+
+
+lab_dir = _hold_dir('lab', 3, '연구소 통과 신호(분기물 콜벽 아래 + 벽 물량 증가)')
+vrp_dir = _hold_dir('vrp', 20, 'VIX − 실현 변동성 상위 20% 신호')
+
+
 # ---------------------------------------------------------------- 선물옵션(야간선물 · 간밤 미국 → 한국 장)
 def fo_dir(X, d, p):
     f = X.feat.get(d)
@@ -280,6 +292,14 @@ AGENTS = [
          desc='전 거래일에 매수 최적화 신호만 있으면 상승 쪽, 매도 최적화 신호만 있으면 하락 쪽으로 그날 하루만 들어간다.',
          default=G(veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
          grid=G(veh=VEH, t_in=[90000, 93000, 100000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
+    dict(id='kospi_vrp', board='코스피 대시보드', name='VIX − 실현 변동성 신호', time='전 거래일 저녁', dir=vrp_dir, plans=_dir_plans(vrp_dir),
+         desc='VIX − 실현 변동성 신호(다음 날 시가 매수, 20거래일 보유)의 보유 기간에 그날 하루씩 상승 쪽으로 들어간다.',
+         default=G(days='보유 기간 내내', veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
+         grid=G(days=['보유 기간 내내', '매수일만'], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
+    dict(id='lab', board='연구소', name='통과 신호(분기물 콜벽)', time='이틀 전 저녁', dir=lab_dir, plans=_dir_plans(lab_dir),
+         desc='연구소 통과 신호(분기물 콜벽 아래 1.5% 안 + 벽 물량 5일 증가 → 하루 쉬고 매수, 3거래일 보유)의 보유 기간에 그날 하루씩 상승 쪽으로 들어간다.',
+         default=G(days='보유 기간 내내', veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
+         grid=G(days=['보유 기간 내내', '매수일만'], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
     dict(id='fo', board='선물옵션', name='야간선물·간밤 미국 → 한국 장', time='06:50', dir=fo_dir, plans=fo_plans,
          desc='야간선물·간밤 S&P500 등락이 클 때 그 방향을 따라가거나(순방향) 거꾸로(역방향) 들어간다. 08:46 진입은 선물만.',
          default=G(src='야간선물', th=0.7, veh='fut', t_in=84600, t_out=110000, sl=0, mode='순방향'),
@@ -308,7 +328,7 @@ BY_ID = {a['id']: a for a in AGENTS}
 ENSEMBLE = dict(id='ensemble', board='통합(전 대시보드)', name='방향 합의', time='09:10',
                 desc='09:10 까지 방향을 낸 모든 에이전트(지금 쓰는 설정)의 방향을 그 전날까지의 성적으로 무게를 달아 합친다. 합의가 충분할 때만 들어간다.',
                 default=G(th=0.5, w='성적 가중', veh='etf', t_in=91100, sl=0), grid=G(th=[0.2, 0.5, 0.8], w=['성적 가중', '같은 무게'], veh=VEH, t_in=[91100, 93000, 100000], sl=SL),
-                members=['reach_eve', 'reach_pre', 'reach_post', 'verdict', 'kospi_q', 'kospi_sig', 'fo', 'ai'])
+                members=['reach_eve', 'reach_pre', 'reach_post', 'verdict', 'kospi_q', 'kospi_sig', 'kospi_vrp', 'lab', 'fo', 'ai'])
 
 
 def variants(a):
