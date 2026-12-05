@@ -1,12 +1,11 @@
 {
- "holder": "",
- "last": "short-backfill (main)",
- "released": "2026-12-05T10:48:04+00:00",
- "day": "2026-12-05",
- "n": 3,
+ "holder": "47558760196-1-backfill",
+ "who": "short-backfill (main)",
+ "at": "2026-12-05T19:18:25+00:00",
+ "until": "2026-12-05T20:03:25+00:00",
+ "day": "2026-12-06",
+ "n": 1,
  "log": [
-  "04:08 short-backfill (main)",
-  "10:51 short-backfill (main)",
-  "19:47 short-backfill (main)"
+  "04:18 short-backfill (main)"
  ]
 }
