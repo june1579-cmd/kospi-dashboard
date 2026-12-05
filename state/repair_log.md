@@ -2,6 +2,26 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-05 09:50 KST · upgrade:U-1205-1 · 업그레이드 U-1205-1 · 테마 강세(저녁 실시간 멈춤을 감시가 보게)
+
+- **문제**: 업그레이드 요청 `upgrade:U-1205-1`(12/05 08:55부터, 위험 낮음). 감시가 연 고장 요청은 없었습니다. 12/04 theme-rt 저녁 실행 47285170975 가 19시쯤 멈춰 job 시간 제한 270분에 걸린 20:26 까지 돌다 cancelled 로 끝났고, 감시 `run:theme-rt` 는 cancelled 를 세지 않아 알림·수리 요청이 없었음(theme-data `grp5/2026-12-04.csv.gz` 마지막 칸 19:10).
+- **원인**(요청의 근거대로): 18:44·18:55 '중계 전송 실패 ConnectionClosedError' 뒤 로그가 끊김 — 웹소켓 보내기에서 멈춘 것으로 의심하지만 멈춘 자리가 로그에 없어 **확인 불가**. 이번 일은 원인 고침이 아니라, 다시 멈추면 ① 끝 시각 3분 안에 실패로 끝나 감시가 보고 ② 멈춘 자리가 로그에 남게 하는 것.
+- **한 일**(커밋 0a47d4d, `theme/rt.py` 만):
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `theme/rt.py` main() — `end` 를 정한 줄 바로 뒤 | 없음(멈추면 job 시간 제한 270분까지 그대로 → cancelled) | `--once` 가 아닐 때 `faulthandler.dump_traceback_later(max(60, 끝까지 남은 초) + 180, exit=True)` — 끝 시각 3분 뒤에도 살아 있으면 모든 스레드의 멈춘 자리를 stderr 에 찍고 종료 코드 1(→ 실행 failure, 감시 `run:theme-rt` 가 봄) |
+| `theme/rt.py` while 루프 바로 뒤('끝 …' print 앞) | 없음 | `faulthandler.cancel_dump_traceback_later()` — 정상으로 빠져나오면 끔 |
+| `.github/workflows/theme-rt.yml`·cron·timeout-minutes·`--gap`/`--period`·호출 수·중계 주소·5분 기록 꼴 | 그대로 | 수정 없음(기록 저장 단계는 `if: always()` 라 실패해도 그대로 돎) |
+| 웹소켓 소켓 제한 시간·`money/rt.py`·`reach/rt.py` | 그대로 | 수정 없음(요청의 '하지 말 것') |
+| theme-rt 워크플로 | — | 손으로 돌리지 않음(한국투자 조회 · 토요일이라 '거래일이 아님'으로 바로 끝남) |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(화면 변경 아님) |
+| `ops/upgrade_queue.json` U-1205-1 | open | done(status · result · updated · by 만) |
+| 수리 요청 `upgrade:U-1205-1` | 열림 | 대기열 push 뒤 ops-sync 가 뺌 |
+
+- **확인 결과**: `python -m py_compile theme/rt.py` 통과. 저장소 밖 임시 파일 시험 — `dump_traceback_later(2, exit=True)` 뒤 sleep 하는 3줄이 2.01초 뒤 `Timeout (0:00:02)!` 과 스레드 traceback 을 찍고 종료 코드 1, 걸었다 끈 경우는 3초 쉰 뒤 '끝'·종료 코드 0. 워크플로 실행 단계는 `python theme/rt.py …` 가 마지막 명령이라 종료 코드 1이 그대로 단계 실패가 됨(yml 읽어 확인). push 는 토요일 09:49(평일 07:50~20:10 금지 시간 밖), theme-rt 는 push 로 돌지 않음(schedule·workflow_dispatch 만). **실제 확인(check)은 아직** — 12/07(월) theme-rt 세 실행이 '끝 …' 줄과 함께 success(저녁 20:02~20:06 끝), `grp5/2026-12-07.csv.gz` 마지막 칸 19:55~20:00 인지 보면 됩니다.
+- **알아 두실 것**: 다시 멈추면 저녁 실행이 20:05 무렵 '실패'로 끝나고 1시간 안에 감시가 `run:theme-rt` 수리 요청·카톡을 엽니다. 로그의 'Timeout (0:0' 로 시작하는 traceback 이 멈춘 자리입니다(그것으로 원인을 고칠 새 항목을 만들면 됨). 아침·낮 실행도 같은 장치가 걸려, 끝 시각 3분 뒤까지 끝나지 않으면 실패로 끝납니다.
+
 ## 2026-12-04 20:49 KST · upgrade:U-1204-5 · 업그레이드 U-1204-5 · 예측 검증(judge 17:51 예약을 깨우기 대상에)
 
 - **문제**: 업그레이드 요청 `upgrade:U-1204-5`(12/04 18:55부터, 위험 낮음). 감시가 연 고장 요청은 없었습니다. judge 의 평일 17:51 예약이 이틀 연속 제시간에 돌지 않음.
