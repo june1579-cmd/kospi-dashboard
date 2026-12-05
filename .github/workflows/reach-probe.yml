@@ -1,4 +1,4 @@
-# 장중 도달 확률 — 한국투자 API 시험(손으로만). 저장하지 않고 로그만 남긴다(2026-12-01).
+# 장중 도달 확률 — 한국투자 API 시험(손으로만). 저장하지 않고 로그만 남긴다(2026-12-01). KRX 로그인은 하지 않는다(2026-12-05 KRX 공개 API 인증키만 더함).
 name: reach-probe
 on:
   workflow_dispatch:
@@ -21,4 +21,5 @@ jobs:
       - env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          KRX_API_KEY: ${{ secrets.KRX_API_KEY }}     # 2026-12-05: KRX 공개 API(인증키 방식, 로그인 아님) 시험용 — fosrc_probe.py
         run: python "reach/${{ github.event.inputs.script || 'optprobe.py' }}"
