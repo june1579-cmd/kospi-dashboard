@@ -218,6 +218,10 @@ def theme_plans(X, d, p):
                  alt=dict(inst='K200', t_out=p['t_out'], sl=0, long_only=True)) for c, n in theme_picks(X, d, p)]
 
 
+def theme_eve_plans(X, d, p):
+    return [dict(inst='STKN:' + c, side=1, t_in=hms(sec(p['T']) + 60), t_out=p['t_out'], dir=1, sl_pct=p['sl'] or None, note=n + ' · 저녁') for c, n in theme_picks(X, d, p)]
+
+
 def stocks_plans(X, d, p):
     sn = X.snap.get(d) or {}
     cs = (sn.get('stocks') or [])[:p['N']]
@@ -312,6 +316,10 @@ AGENTS = [
          desc='그 시각 강세로 판정된 세부 테마 가운데 점수 상위 테마의 시가총액 1위 종목을 사서 그날 판다.',
          default=G(T=93000, N=2, t_out=T_OUT, sl=3.0),
          grid=G(T=[93000, 100000, 103000, 130000], N=[1, 2, 3], t_out=[113000, T_OUT], sl=[0, 2.0, 3.0, 5.0])),
+    dict(id='theme_eve', board='테마 강세', name='저녁 강세 테마 대장주', time='저녁', plans=theme_eve_plans, picks=theme_picks, stock=True, eve=True,
+         desc='정규장 뒤(16시 이후) 강세로 판정된 세부 테마의 시가총액 1위 종목을 통합 시세(KRX+NXT)로 사서 20시 전에 판다. 저녁 테마 기록이 있는 날(실시간 수집 날)만 계산한다.',
+         default=G(T=160000, N=2, t_out=195000, sl=3.0),
+         grid=G(T=[160000, 170000, 180000], N=[1, 2, 3], t_out=[190000, 195000], sl=[0, 2.0, 3.0])),
     dict(id='stocks', board='방어종목 명단', name='통합 명단 상위 종목', time='전날 저녁', plans=stocks_plans, stock=True, forward=True,
          desc='전날 저녁 통합 명단의 안정 관찰 상위 종목을 아침에 사서 15:15 에 판다(명단을 전날 찍어 둔 날부터만 계산).',
          default=G(N=3, t_in=90500, sl=0, gate='항상'),

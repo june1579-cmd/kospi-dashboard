@@ -251,7 +251,7 @@ def take_snapshot(X, nd, now):
     ai = jload(os.path.join(ROOT, 'ai_board', 'status.json'), {}) or {}
     s['ai_stage'] = (ai.get('composite') or {}).get('stage'); s['ai_built'] = ai.get('built_at')
     X.snap[nd] = s
-    for k in sorted(X.snap)[:-40]: X.snap.pop(k)
+    for k in sorted(X.snap)[:-120]: X.snap.pop(k)
     jsave(os.path.join(ST, 'snap.json'), X.snap); return True
 
 
@@ -302,6 +302,10 @@ def main():
 
     agents_out.sort(key=lambda x: (0 if x['id'] == 'ensemble' else 2 if x['base'] else 1))      # 통합 → 대시보드별 → 견줄 대상(파이썬 정렬은 같은 값끼리 순서를 지킨다)
     # 실전 기록(잠금 규칙의 start_live 부터) — 이 실행이 보기 전의 설정(prior)으로 낸 거래만, 한 번 적은 줄은 다시 계산하지 않는다
+    sha_p = os.path.join(ST, 'ledger.sha'); sha_of = lambda: hashlib.sha256(open(LIVE, 'rb').read()).hexdigest() if os.path.exists(LIVE) else ''
+    try: sha_prev = open(sha_p).read().strip()
+    except Exception: sha_prev = None
+    ledger_ok = sha_prev is None or sha_prev == sha_of()                 # 앞 실행 뒤로 누가 장부를 고쳤으면 False — 카카오톡으로 알린다
     live = read_live(); have = {(r['date'], r['agent'], r['inst'], int(r['t_in'])) for r in live}; added = 0
     for aid, tr in ctr.items():
         if A.BY_ID.get(aid, {}).get('base') and aid == 'base_rand': continue
@@ -336,11 +340,14 @@ def main():
                            else '이 판의 확률이 높은 날만 골라도 장중 수익이 나는지(확률 구간별 성적) 시험'))
     cov = dict(bars=dict(first=dates[0], last=last, days=len(dates)),
                etfx_days=len(X.B.get('etfx', {})), stk_days=len(X.B.get('stk', {})), hits_days=len(X.hits), verdict_days=len(X.verdict),
-               verdict_live=sum(1 for v in X.verdict.values() if v.get('src') == '기록'), flow_days=sum(1 for d in dates if X.flow(d) is not None), theme_days=sum(1 for d in dates if X.theme(d) is not None), snap_days=len(X.snap))
-    notes = ['정규장 뒤(15:20~20:00) 종목·ETF 분봉은 아직 모으지 않아 그 시간대 거래는 확인 불가 — 저녁 구간은 야간선물(18:00~20:00)만 거래한다.',
+               verdict_live=sum(1 for v in X.verdict.values() if v.get('src') == '기록'), hits_live=sum(1 for v in X.hits.values() if any((b or {}).get('src') == '기록' for b in v.values())),
+               stkn_days=len(X.B.get('stkn', {})), snap_hist=sum(1 for v in X.snap.values() if v.get('src') == '저장소 이력'), flow_days=sum(1 for d in dates if X.flow(d) is not None), theme_days=sum(1 for d in dates if X.theme(d) is not None), snap_days=len(X.snap))
+    notes = ['저녁 구간(15:30~20:00)은 야간선물(18:00~)과 저녁 테마 종목(KRX+NXT 통합 시세)만 거래한다. ETF 는 저녁에 이어지는 거래가 없어 거래하지 않는다.',
              'KODEX 레버리지·인버스·인버스2X 는 실제 1분봉이 있는 날은 그 값으로, 없는 날은 KODEX 200 분봉으로 만든 합성 값(슬리피지 0.02% 가정)으로 계산한다. 에이전트 표의 "합성" 칸이 그 비율이다.',
-             '장중 도달 확률·통합 결론의 과거 값은 저장소에 남은 만큼만(각각 약 30거래일) 쓴다. 기록이 짧은 에이전트는 건수가 찰 때까지 "관찰"이다.',
-             '통합 명단·AI 경고판 에이전트는 전날 저녁에 값을 찍어 둔 날부터만 계산한다(지난 값을 지금 값으로 대신하지 않는다).',
+             '장중 도달 확률의 지난 값은 실제로 낸 기록이 있으면 그 값, 없으면 그날 전까지 자료로만 다시 학습해 낸 값(재계산)이다. 09:10판 재계산은 시가까지만 반영한다.',
+             '통합 결론의 지난 값은 지금의 판 구성·무게를 지난 날에 적용한 재현값이다(판별 확률은 그날까지 끝난 사례만). 어떤 판을 쓸지 고르는 데 뒤 기간이 섞여 있어, 재현 기간의 성적은 실제보다 좋게 보일 수 있다 — 실제 기록은 2026-12-02 부터다.',
+             '통합 명단·AI 경고판 에이전트는 전날 저녁 값만 쓴다. 지난 날은 저장소 이력에 남은 그날 아침 8시 전 파일로 되살렸다(지금 값으로 대신하지 않는다).',
+             '저녁 테마 에이전트는 저녁 테마 기록이 있는 날(실시간 수집을 시작한 2026-12-03 부터)만 계산한다. 종목 값은 KRX+NXT 통합 1분봉이다.',
              '테마 강세 에이전트의 테마 구성·시가총액은 지금 지도(theme/data/themes.json)를 지난 날에도 그대로 쓴다.'] + X.notes[:20]
     hist = (jload(os.path.join(ST, 'promotions.json'), []) or []) + promos
     rounds = (jload(os.path.join(ST, 'rounds.json'), {}) or {}); rounds = dict(n=int(rounds.get('n', 0)) + (0 if a_.dry else 1), tried=int(rounds.get('tried', 0)) + (0 if a_.dry else tried), first=rounds.get('first') or now.strftime('%Y-%m-%d'))
@@ -349,13 +356,13 @@ def main():
     nd = next_trading_day(last)
     out = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), last_date=last, next_date=nd, start_live=RULES['start_live'], rules=dict(cost=RULES['cost'], gate=GATE, session=RULES['session'], returns=RULES['returns'], capital=RULES['capital_krw']),
                cov=cov, rounds=rounds, tried_now=tried, agents=agents_out, promotions=hist[-60:][::-1], feedback=fb, today=today_tr,
-               live=dict(n=len(live), added=added, by_date=sorted({r['date'] for r in live}), rows=[{k: r.get(k) for k in ('date', 'agent', 'name', 'side', 't_in', 't_out', 'px_in', 'px_out', 'why', 'net', 'late')} for r in sorted(live, key=lambda r: (r['date'], r['agent']))[-200:]][::-1]),
+               live=dict(n=len(live), added=added, ledger_ok=bool(ledger_ok), by_date=sorted({r['date'] for r in live}), rows=[{k: r.get(k) for k in ('date', 'agent', 'name', 'side', 't_in', 't_out', 'px_in', 'px_out', 'why', 'net', 'late')} for r in sorted(live, key=lambda r: (r['date'], r['agent']))[-200:]][::-1]),
                tod=tod(X, dates), timing=timing(X, prior, dates, cuts) if not a_.only else [], notes=notes,
                versions=f"numpy {np.__version__}", took=round(time.time() - t0))
     if a_.dry:
         jsave(os.path.join('/tmp', 'paper_dry.json'), out); print('시험 실행 — 저장하지 않음(/tmp/paper_dry.json)', flush=True); return 0
     jsave(os.path.join(a_.out, 'paper.json'), out)
-    write_live(live)
+    write_live(live); open(sha_p, 'w').write(sha_of() + '\n')
     for aid, p in champs.items():
         cs = champs_state.setdefault(aid, {}); cs['params'] = p; cs.setdefault('since', now.strftime('%Y-%m-%d'))
         if any(x['agent'] == aid for x in promos): cs['since'] = now.strftime('%Y-%m-%d')
@@ -363,9 +370,10 @@ def main():
     jsave(os.path.join(ST, 'feedback.json'), dict(built=out['built'], items=fb))
     jsave(os.path.join(ST, 'hist_hits.json'), {k: X.hits[k] for k in sorted(X.hits)[-400:]}); jsave(os.path.join(ST, 'hist_verdict.json'), {k: X.verdict[k] for k in sorted(X.verdict)[-400:]})
     snap_ok = take_snapshot(X, nd, now)
-    if promos:
-        os.makedirs(os.path.join(ROOT, 'alerts'), exist_ok=True)
-        L = [f"[모의투자 연구소] 설정 자동 변경 {len(promos)}건 ({now.strftime('%m/%d %H:%M')})"]
+    if promos or not ledger_ok:
+        os.makedirs(os.path.join(ROOT, 'alerts'), exist_ok=True); L = []
+        if not ledger_ok: L += [f"[모의투자 연구소] 실전 장부가 앞 계산 뒤에 바뀌어 있습니다 ({now.strftime('%m/%d %H:%M')})", '· paper/ledger/live.csv 를 계산 밖에서 누가 고쳤습니다. 저장소 이력(git log -p)으로 확인이 필요합니다.']
+        if promos: L.append(f"[모의투자 연구소] 설정 자동 변경 {len(promos)}건 ({now.strftime('%m/%d %H:%M')})")
         for x in promos[:6]: L += [f"· {x['name']}", f"  전: {x['before']}", f"  후: {x['after']}", f"  시험 구간 {x['test']['n']}건 · 평균 {x['test']['mean']:+.3f}% · 적중 {x['test']['hit']}% · p {x['p']}"]
         L.append('모의 거래 결과이며 투자 권유가 아닙니다.')
         open(os.path.join(ROOT, 'alerts', 'paper.txt'), 'w', encoding='utf-8').write('\n'.join(L) + '\n')

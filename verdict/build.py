@@ -302,7 +302,7 @@ def main():
             lst.append({'id': s['id'], 'name': s['name'], 's': o['s'], 'acc': o.get('acc'), 'acc_base': o.get('acc_base'), 'n': o.get('n'), 'rows': rows})
         whatif[tk] = lst
     # ---------- 과거 검증: 같은 식을 지난 날들에 적용한 '아침 단계'(밤사이 판까지 들어온 뒤) 값과 실제. 실시간 기록(pred_log)과 구분한다
-    back = {}
+    back = {}; back_long = {}
     for tk in tg:
         c = tg[tk][1]; pp = pooled_now[tk, 1][3]; b0 = pooled_now[tk, 1][1]; y = labels[tk, 1]; rows = []; st = {}
         ok = ~np.isnan(pp) & ~np.isnan(y)
@@ -313,6 +313,8 @@ def main():
         for i in np.where(ok)[0][-30:]:
             rows.append({'base_date': dates[i], 'target_date': dates[i + 1], 'p': round(float(pp[i]) * 100, 1), 'ret': round(float(c[i + 1] / c[i] - 1) * 100, 2), 'hit': bool((pp[i] > .5) == (y[i] > .5))})
         back[tk] = {'stats': st, 'rows': rows}
+        # 2026-12-05(모의투자 연구소, 사용자 지시 "250일치 진행"): 같은 값을 260거래일치로 따로 내보낸다 — 화면·verdict.json 은 그대로(30줄)
+        back_long[tk] = [{'base_date': dates[i], 'target_date': dates[i + 1], 'p': round(float(pp[i]) * 100, 1), 'ret': round(float(c[i + 1] / c[i] - 1) * 100, 2), 'hit': bool((pp[i] > .5) == (y[i] > .5))} for i in np.where(ok)[0][-260:]]
     # ---------- 폭(80% 범위): 표준화한 h일 수익률의 과거 분위수 × 지금 변동성
     vol = {}
     for tk, (nm, c) in tg.items():
@@ -499,6 +501,11 @@ def main():
     except Exception: pass
     if same: print('값이 앞 계산과 같아 파일을 다시 쓰지 않음(digest', V['digest'] + ')')
     else: json.dump(V, open(dst, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    if not a.out and not a.asof:                            # 과거 재현 260거래일치(모의투자 연구소가 읽음). 내용이 바뀐 날만 다시 쓴다
+        bl = {'note': "지금의 판 구성·무게를 지난 날에 적용한 '아침 단계' 재현값(판별 확률은 그날까지 끝난 사례만). 실시간 기록(pred_log)이 아니다.", 'rows': clean(back_long)}; blp = os.path.join(OUT, 'back_long.json')
+        try: same_bl = json.load(open(blp, encoding='utf-8')).get('rows') == bl['rows']
+        except Exception: same_bl = False
+        if not same_bl: json.dump(bl, open(blp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     t = targets['kospi']; print('기준일', D0, '코스피', t['close'], '· 단계', stage)
     for r in t['h']: print(f"  {r['h']:>2}거래일({r['target_date']}) 상승 {r['p']}% · 기준선 {r['base']}% · 실력 판 {r['k']}개 · 정직한 시험 BSS {r['honest'].get('bss')} 적중 {r['honest'].get('acc')}/{r['honest'].get('acc_base')} n={r['honest'].get('n')} · {r['grade']}")
     print('갭', gap['p'], gap['base'], gap['k'], '· 기록', len(sc), '줄 ·', '초·분 판', '있음' if micro else '없음', '·', notes)

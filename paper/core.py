@@ -134,7 +134,7 @@ class Data:
     def _load_bars(s):
         for k in ('etf', 'fut', 'n20', 'nxp'): s.B[k] = s._read(s.bars_dir, k)
         pb = os.path.join(s.pdata, 'bars') if s.pdata else None
-        s.B['etfx'] = s._read(pb, 'etfx'); s.B['stk'] = s._read(pb, 'stk')
+        s.B['etfx'] = s._read(pb, 'etfx'); s.B['stk'] = s._read(pb, 'stk'); s.B['stkn'] = s._read(pb, 'stkn')    # stkn = KRX+NXT 통합 1분봉(08:00~20:00, 저녁 거래용)
         s.basket = {x['code']: x['w'] for x in jload(os.path.join(ROOT, 'reach', 'basket.json'), {'stocks': []})['stocks']}
 
     def _arr(s, g):
@@ -195,6 +195,12 @@ class Data:
             d_ = Day(piv.index.to_numpy(), f(op.bfill()), f(hi.bfill()), f(lo.bfill()), f(cl.bfill()), 100.0, 1.0, 'stock', name=NAMES[inst])
             d_.synth = True                                     # 30종목 묶음: 종목마다 호가가 달라 슬리피지는 합성 가정(0.02%)을 쓴다
             return d_
+        if inst.startswith('STKN:'):
+            code = inst[5:]; g = s.B['stkn'].get(d)
+            if g is None: return None
+            g = g[g['code'] == code]
+            if len(g) < 60 or not (g['t'] >= 160000).any(): return None       # 저녁 봉이 없으면(NXT 에서 거래되지 않는 종목) 쉼
+            return Day(*s._arr(g), float(g.sort_values('t')['o'].iloc[0]), 1.0, 'stock', name=s.stock_name(code) + '(통합)')
         if inst.startswith('STK:'):
             code = inst[4:]; g = s.B['stk'].get(d)
             if g is None: return None
@@ -217,8 +223,9 @@ class Data:
         # 통합 결론: 코스피200 1거래일 방향 확률. back 은 과거 재현, log 는 실제 기록(장 열기 전 마지막 값)
         s.verdict = jload(os.path.join(st, 'hist_verdict.json'), {})
         v = jload(os.path.join(D, 'verdict', 'data', 'verdict.json'), {}) or {}
-        for r in ((v.get('back') or {}).get('k200') or {}).get('rows', []):
-            s.verdict.setdefault(r['target_date'], dict(p=r['p'], src='재현'))
+        bl = jload(os.path.join(D, 'verdict', 'data', 'back_long.json'), {}) or {}      # 과거 재현 260거래일치(2026-12-05~, verdict/build.py 가 따로 내보냄)
+        for r in list((bl.get('rows') or {}).get('k200') or []) + list(((v.get('back') or {}).get('k200') or {}).get('rows', [])):
+            if (s.verdict.get(r['target_date']) or {}).get('src') != '기록': s.verdict[r['target_date']] = dict(p=r['p'], src='재현')
         for r in (v.get('log') or {}).get('rows', []):
             if r.get('target') == 'k200' and r.get('h') == 1 and r.get('made', '') < r['target_date'] + ' 09:00':
                 cur = s.verdict.get(r['target_date'])
