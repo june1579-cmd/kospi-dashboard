@@ -8,15 +8,15 @@
 <script>if (/github\.io$/.test(location.hostname)) document.addEventListener('DOMContentLoaded', function(){ var wn = document.createElement('script'); wn.src = '../webnav.js'; document.head.appendChild(wn); });</script>
 <style>
 /* 설계: 표가 주인공(에이전트 성적표) → 줄을 누르면 아래에 자세히. 색은 기존 웹판과 같은 뜻(빨강 = 오름·이익, 파랑 = 내림·손실), 그래프 선은 한 가지 색. */
-:root{--up:#d62828;--dn:#1f5fd6;--ok:#15803d;--bad:#c62828;--mut:#5f6b76;--bd:#e3e6ea;--bg:#fff;--ink:#14181d;--s1:#257de0;--warn:#9a6700}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#121519;--ink:#e8eaed;--bd:#2c3239;--mut:#9aa3ad;--up:#ff5c5c;--dn:#5b9bff;--ok:#3ccf74;--bad:#ff6b6b;--s1:#338ced;--warn:#e3b341}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#121519;--ink:#e8eaed;--bd:#2c3239;--mut:#9aa3ad;--up:#ff5c5c;--dn:#5b9bff;--ok:#3ccf74;--bad:#ff6b6b;--s1:#338ced;--warn:#e3b341}
+:root{--up:#d62828;--dn:#1f5fd6;--ok:#15803d;--bad:#c62828;--mut:#5f6b76;--bd:#e3e6ea;--bg:#fff;--ink:#14181d;--s1:#257de0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#121519;--ink:#e8eaed;--bd:#2c3239;--mut:#9aa3ad;--up:#ff5c5c;--dn:#5b9bff;--ok:#3ccf74;--bad:#ff6b6b;--s1:#338ced}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#121519;--ink:#e8eaed;--bd:#2c3239;--mut:#9aa3ad;--up:#ff5c5c;--dn:#5b9bff;--ok:#3ccf74;--bad:#ff6b6b;--s1:#338ced}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
 .w{max-width:1040px;margin:0 auto;padding:12px 16px 48px}h1{font-size:20px;margin:6px 0 2px}h2{font-size:16px;margin:26px 0 6px;padding-top:10px;border-top:1px solid var(--bd)}h3{font-size:14px;margin:14px 0 4px}h1,h2,h3{text-wrap:balance}
 .mut{color:var(--mut);font-size:13px}.sm{font-size:12px}p{margin:6px 0}a{color:inherit}
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:10px 0}
 .card{border:1px solid var(--bd);border-radius:10px;padding:10px 12px}.card .k{font-size:12px;color:var(--mut)}.card b{font-size:19px;display:block;margin:2px 0;font-variant-numeric:tabular-nums}.card .d{font-size:12px;color:var(--mut)}
-.ok{color:var(--ok)}.bad{color:var(--bad)}.up{color:var(--up)}.dn{color:var(--dn)}.wn{color:var(--warn)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.up{color:var(--up)}.dn{color:var(--dn)}.wn{color:var(--s1)}
 .tw{overflow-x:auto;border:1px solid var(--bd);border-radius:10px;margin:6px 0}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:5px 7px;border-bottom:1px solid var(--bd);text-align:right;font-size:13px;white-space:nowrap}
 th{font-weight:600;color:var(--mut);font-size:12px;background:color-mix(in srgb,var(--bd) 35%,transparent)}td.l,th.l{text-align:left}td.wrap{white-space:normal;min-width:150px}
