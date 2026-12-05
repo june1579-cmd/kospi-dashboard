@@ -324,14 +324,16 @@ def main():
         info['synth_share'] = r2(100 * np.mean([t['synth'] for t in tr])) if tr else None
     fb = []
     for info in agents_out:
-        if info['base']: continue
+        if info['base'] or info['id'] == 'ensemble': continue
         ts = info['champ']['test']; al = info['champ']['all']
         if info['grade'] == '미달' and (al.get('n') or 0) >= GATE['feedback_min_trades']:
             dg = info.get('diag') or {}
-            why = '방향 자체가 장중(시가→15:15)에 맞지 않음' if dg and (dg.get('oc') or 0) < 50 else '방향은 절반 넘게 맞지만 비용을 넘지 못함' if dg else '거래 꼴이 비용을 넘지 못함'
+            why = ('방향 자체가 장중(시가→15:15)에 맞지 않음' if dg and (dg.get('oc') or 0) < 50 else '방향은 절반 넘게 맞지만 비용을 넘지 못함' if dg
+                   else '비용을 빼기 전에도 손실 — 신호가 난 뒤 값이 반대로 감' if (al.get('gross') or 0) <= 0 else '비용 전에는 이익이지만 비용을 넘지 못함')
             fb.append(dict(board=info['board'], agent=info['id'], name=info['name'], n=al['n'], hit=al.get('hit'), mean=al.get('mean'), test_n=ts.get('n', 0), test_mean=ts.get('mean'), diag=dg, why=why,
                            ask='이 판의 값이 장중 방향(시가→15:15)을 가리키도록 따로 채점·보정하거나, 갭에 이미 반영되는 몫을 뺀 값을 내도록 도전자 시험' if dg and (dg.get('gap') or 0) > (dg.get('oc') or 0) + 5
-                           else '이 판의 확률이 높은 날만 골라도 장중 수익이 나는지(확률 구간별 성적) 검증단 도전자로 시험'))
+                           else '신호가 난 뒤의 값(30분·1시간·마감)이 어떻게 됐는지 따로 채점하고, 신호 시점을 앞당기거나 식는 신호를 가려낼 수 있는지 시험' if not dg and (al.get('gross') or 0) <= 0
+                           else '이 판의 확률이 높은 날만 골라도 장중 수익이 나는지(확률 구간별 성적) 시험'))
     cov = dict(bars=dict(first=dates[0], last=last, days=len(dates)),
                etfx_days=len(X.B.get('etfx', {})), stk_days=len(X.B.get('stk', {})), hits_days=len(X.hits), verdict_days=len(X.verdict),
                verdict_live=sum(1 for v in X.verdict.values() if v.get('src') == '기록'), flow_days=sum(1 for d in dates if X.flow(d) is not None), theme_days=sum(1 for d in dates if X.theme(d) is not None), snap_days=len(X.snap))
