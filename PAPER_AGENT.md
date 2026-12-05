@@ -22,7 +22,7 @@
 - `paper/ledger/live.csv`(실전 기록)와 `paper/state/champions.json`(지금 쓰는 설정)은 워크플로만 씁니다. 손으로 고치지 않습니다. 설정은 잠금 기준을 통과한 도전자만 바꿉니다 — 좋아 보인다고 손으로 바꾸지 않습니다.
 - `paper/` 밖(다른 대시보드의 모형·화면)은 직접 고치지 않고 §6 으로 넘깁니다.
 - 실제 주문·증권사 모의계좌 주문을 내지 않습니다. 한국투자 키·KRX 로그인·비밀값을 쓰지 않고 대화·파일에 적지 않습니다(분봉 조회는 워크플로가 함).
-- 무거운 계산은 GitHub 에서만 합니다(`gh workflow run paper -R june1579-cmd/kospi-dashboard`). 저장소의 코드를 Claude 쪽에서 돌리지 않습니다(문법 확인 `python3 -m py_compile` 은 됨).
+- 무거운 계산은 GitHub 에서만 합니다(`gh workflow run paper.yml -R june1579-cmd/kospi-dashboard --ref main` — `--ref main` 을 빼면 gh 가 기본 가지를 못 찾아 실패할 수 있음). 저장소의 코드를 Claude 쪽에서 돌리지 않습니다(문법 확인 `python3 -m py_compile` 은 됨).
 
 ## 3. 읽을 자료
 
@@ -33,7 +33,7 @@
 
 ## 4. 매일 순서
 
-1. **준비**: 저장소를 받습니다(없으면 `add_repo` 로 push 권한, 있으면 `git pull --rebase`). `gh run list -R june1579-cmd/kospi-dashboard --workflow paper -L 3` 으로 오늘 21:11 실행을 봅니다. 아직 없거나 실패했으면 한 번만 직접 부르고(`gh workflow run paper`) 끝날 때까지 기다립니다(보통 5분 안). 그래도 실패면 로그의 까닭을 메모에 적고, 코드 문제면 고쳐서 다시 한 번만 부릅니다.
+1. **준비**: 저장소를 받습니다(없으면 `add_repo` 로 push 권한, 있으면 `git pull --rebase`). `gh run list -R june1579-cmd/kospi-dashboard --workflow paper -L 3` 으로 오늘 21:11 실행을 봅니다. 아직 없거나 실패했으면 한 번만 직접 부르고(`gh workflow run paper.yml -R june1579-cmd/kospi-dashboard --ref main`) 끝날 때까지 기다립니다(보통 5분 안). 그래도 실패면 로그의 까닭을 메모에 적고, 코드 문제면 고쳐서 다시 한 번만 부릅니다.
 2. **검증**(계산이 맞는가):
    - 잠금: 로그에 "잠금 규칙 맞음"이 있는지. `paper.json` 의 `last_date` 가 오늘(거래일)인지, `cov` 의 날 수가 줄지 않았는지.
    - 장부: `git log -p -1 -- paper/ledger/live.csv` 로 오늘 **더해진 줄만** 있는지(앞 줄이 바뀌었으면 고장 — 메모와 카카오톡). 모든 줄이 08:00~20:00 안이고 `cost` 가 0 보다 큰지.
@@ -43,9 +43,9 @@
    - 등급이 바뀐 에이전트, 오늘 설정이 자동으로 바뀐 것(`promotions`), 실전 성적(`live`)이 과거 성적과 어긋나는 것(실전 20건 이상인데 평균 0 이하이면 메모에 "실전 미달"로 적음 — 설정은 손대지 않음, 다음 도전자가 기준대로 바꿈).
    - 크게 잃은 거래(순수익률 −3% 아래)가 있으면 무슨 일이었는지 한두 줄(PlayMCP 시황 뉴스 제목, 필요하면 웹 검색). **이미 가진 자료로 미리 알 수 있었던 것**이면 §7 의 새 꼴 후보로 적습니다.
    - `diag` 를 봅니다: 방향이 종가 기준(`cc`)·갭(`gap`)으로는 맞는데 시가→15:15(`oc`)로는 50% 안팎이면, 그 판의 예측력은 밤사이 갭에 있고 당일 거래로는 먹을 수 없다는 뜻입니다 — §6 으로 넘길 근거입니다.
-4. **수정**(하루에 하나만): §7 의 방법으로 새 거래 꼴(값 하나 더하기)이나 새 에이전트 하나를 `paper/agents.py` 에 더합니다. 더할 근거가 없으면 더하지 않습니다 — 꼴을 많이 시험할수록 우연히 좋아 보이는 것이 나옵니다. 더했으면 `python3 -m py_compile paper/agents.py` 로 문법만 보고 push 한 뒤 `gh workflow run paper -f collect=no` 로 다시 계산시킵니다(장중 09:00~15:30 에는 부르지 않음).
+4. **수정**(하루에 하나만): §7 의 방법으로 새 거래 꼴(값 하나 더하기)이나 새 에이전트 하나를 `paper/agents.py` 에 더합니다. 더할 근거가 없으면 더하지 않습니다 — 꼴을 많이 시험할수록 우연히 좋아 보이는 것이 나옵니다. 더했으면 `python3 -m py_compile paper/agents.py` 로 문법만 보고 push 한 뒤 `gh workflow run paper.yml -R june1579-cmd/kospi-dashboard --ref main -f collect=no` 로 다시 계산시킵니다(장중 09:00~15:30 에는 부르지 않음).
 5. **넘기기**(다른 대시보드 수정·업그레이드): `paper/state/feedback.json` 의 항목 가운데 `paper/state/handover.json` 에 없는 것을 §6 의 길로 넘기고 handover 에 적습니다(하루 최대 2건). 넘긴 것의 결과(검증단 시험 결과, 수리 결과)를 다음 날부터 따라가 메모에 적습니다.
-6. **게시**: claude.ai 대시보드(artifact slug `ARTIFACT_SLUG`, 파일로 게시한 페이지)를 갱신합니다 — `mcp__claude-artifacts__get_artifact` 로 version 을 읽고 `mcp__claude-artifacts__publish_files` 를 files = `index.html`(`docs/paper/index.html`)·`data/paper.json`·`data/report.json` 으로 한 번 부릅니다(파일은 `/home/claude` 아래로 복사해서, title·icon 은 넣지 않음, 충돌이면 version 을 다시 읽고 한 번만 재시도). 웹판(`docs/paper/`)과 claude.ai 대시보드는 항상 같은 파일입니다.
+6. **게시**: claude.ai 대시보드(artifact slug `9cca2ff0-6f4b-4ca2-ad58-5dbca7515689`, 파일로 게시한 페이지)를 갱신합니다 — `mcp__claude-artifacts__get_artifact` 로 version 을 읽고 `mcp__claude-artifacts__publish_files` 를 files = `index.html`(`docs/paper/index.html`)·`data/paper.json`·`data/report.json` 으로 한 번 부릅니다(파일은 `/home/claude` 아래로 복사해서, title·icon 은 넣지 않음, 충돌이면 version 을 다시 읽고 한 번만 재시도). 웹판(`docs/paper/`)과 claude.ai 대시보드는 항상 같은 파일입니다.
 7. **메모와 알림**: `docs/paper/data/report.json` 맨 앞에 오늘 메모를 더해 push 합니다(§5, 최근 30건만). 카카오톡은 워크플로가 설정 변경 때 스스로 보냅니다. 그 밖에 이 작업이 보내는 것은 ① 장부 고장 ② 금요일의 한 주 요약(등급 수·실전 합계·바뀐 설정·넘긴 것) 둘뿐입니다 — `alerts/paper.txt` 를 고쳐 push 하면 안 되고(워크플로가 덮어씀), PlayMCP 의 `KakaotalkChat-MemoChat` 으로 보냅니다. PlayMCP 를 못 쓰면 메모에만 적습니다.
 
 ## 5. 메모 형식(`docs/paper/data/report.json`)
