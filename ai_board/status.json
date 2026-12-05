@@ -1,8 +1,8 @@
 {
- "built_at": "2026-12-05T19:37:37+09:00",
- "trigger": "push ",
+ "built_at": "2026-12-06T06:42:09+09:00",
+ "trigger": "workflow_dispatch 41 21 * * *",
  "marker": "2026-12-05T19:37:21+09:00 저녁",
- "request_applied": true,
+ "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
@@ -10,10 +10,7 @@
  "kr_last_session": "2026-12-04",
  "stale": [],
  "changed": [],
- "files_changed": [
-  "thresholds",
-  "runs"
- ],
+ "files_changed": [],
  "files": {
   "thresholds": "874218b521139d83a3100b4d562dfad9da394fcea33064857b311ab38e493e11",
   "indicators": "2230b44e728f04d47239ffead41502dee9c0932bc0928ef29ff17cbac2ea8c7e",
