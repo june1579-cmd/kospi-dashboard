@@ -51,12 +51,17 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 .tm td.nm{text-align:left;min-width:0;overflow-wrap:anywhere}
 .tm td.nm b{font-weight:600}
 .tm td.nm .ld{display:block;color:var(--mut);font-size:12px;line-height:1.35;margin-top:1px}
+.tm .show-m{display:none!important}
+.tm th .sortb{border:0;background:none;padding:0;border-radius:4px;font-size:12px;font-weight:500;color:var(--mut);white-space:nowrap}
+.tm th .sortb .ar{margin-left:3px;font-size:10px;opacity:.55}
+.tm th[aria-sort="descending"] .sortb,.tm th[aria-sort="ascending"] .sortb{color:var(--fg);font-weight:600}
+.tm th[aria-sort="descending"] .sortb .ar,.tm th[aria-sort="ascending"] .sortb .ar{opacity:1}
 .tm #lst tbody tr.row{cursor:pointer}
 .tm #lst tbody tr.row:hover{background:var(--bg)}
 .tm tr.det td{text-align:left;background:var(--bg);font-size:12.5px;padding:8px 10px}
 .tm tr.det dl{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 12px;margin:0 0 6px}
 .tm tr.det dt{color:var(--mut);font-size:11.5px}.tm tr.det dd{margin:0;font-variant-numeric:tabular-nums}
-@media (max-width:760px){.tm tr.det dl{grid-template-columns:repeat(2,1fr)}.tm .hide-m{display:none}
+@media (max-width:760px){.tm tr.det dl{grid-template-columns:repeat(2,1fr)}.tm .hide-m{display:none}.tm .show-m{display:block!important}
 /* 휴대폰: 한 묶음을 두 줄로 — 첫 줄 이름, 둘째 줄 점수 · 등락률 · 강세 지속 */
 .tm #lst thead{display:none}.tm #lst,.tm #lst tbody{display:block}
 .tm #lst tr.row{display:grid;grid-template-columns:64px 76px 1fr;column-gap:8px;border-bottom:1px solid var(--line);padding:7px 0}
@@ -145,7 +150,8 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 var $=function(s){return document.querySelector(s)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 var RT={host:'kospi-rt-relay.june1579.workers.dev',ws:null,tick:null,series:null,got:0,retry:1500,timer:null,relay:false,saved:null};
-var S=null,ST={layer:'T',view:'strong',open:null,rel:null,more:false};
+var S=null,ST={layer:'T',sort:'score',dir:-1,open:null,rel:null,more:false};   /* sort = 정렬 칸(score·ret·breadth·value), dir = -1 큰 값부터 · 1 작은 값부터 */
+var SORTS=[['score','점수'],['ret','등락률'],['breadth','오른 종목'],['value','거래대금']];
 var SN={2:['강세','s2'],1:['상대 강세','s1'],0:['보통',''],'-1':['상대 약세','w1'],'-2':['약세','w2']};
 function f1(v,d){return v==null?'–':Number(v).toFixed(d==null?1:d)}
 function sg(v,d,u){if(v==null)return '<span class="mut">–</span>';var c=v>0?'up':(v<0?'dn':'');return '<span class="num '+c+'">'+(v>0?'+':'')+Number(v).toFixed(d==null?2:d)+(u||'')+'</span>'}
@@ -195,9 +201,11 @@ function tiles(){
 }
 function tabs(){
   var h='';[['T','세부 테마'],['S','업종']].forEach(function(x){h+='<button data-l="'+x[0]+'" aria-pressed="'+(ST.layer===x[0])+'">'+x[1]+'</button>'});
-  h+='<span class="sep"></span>';[['strong','강세 순'],['weak','약세 순']].forEach(function(x){h+='<button data-v="'+x[0]+'" aria-pressed="'+(ST.view===x[0])+'">'+x[1]+'</button>'});
+  h+='<span class="sep"></span><span class="mut sm">정렬</span>';SORTS.forEach(function(x){var on=ST.sort===x[0];h+='<button data-s="'+x[0]+'" aria-pressed="'+on+'" title="'+x[1]+' 순으로 정렬 — 다시 누르면 순서를 뒤집습니다">'+x[1]+(on?(ST.dir<0?' ▼':' ▲'):'')+'</button>'});
   var el=$('#tabs');el.innerHTML=h;
-  el.onclick=function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.l){ST.layer=b.dataset.l;ST.rel=null;ST.open=null}if(b.dataset.v)ST.view=b.dataset.v;ST.more=false;draw()};
+  el.onclick=function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.l){ST.layer=b.dataset.l;ST.rel=null;ST.open=null}if(b.dataset.s)setSort(b.dataset.s);ST.more=false;draw()};
+}
+function setSort(k){if(ST.sort===k)ST.dir=-ST.dir;else{ST.sort=k;ST.dir=-1}ST.open=null
 }
 function predTxt(r,t){
   if(r.state!==2||!r.since)return '';
@@ -212,13 +220,15 @@ function list(){
   var t=RT.tick,th=$('#lst thead'),tb=$('#lst tbody');
   if(!t){th.innerHTML='';tb.innerHTML='<tr><td class="mut">아직 받은 값이 없습니다.</td></tr>';$('#lst-note').textContent='';return}
   var R=rowsOf(t).filter(function(r){return layerOf(r.gid)===ST.layer&&r.score!=null});
-  R.sort(function(a,b){return ST.view==='strong'?b.score-a.score:a.score-b.score});
+  var K=ST.sort,D=ST.dir;R.sort(function(a,b){var x=a[K],y=b[K];if(x==null&&y==null)return b.score-a.score;if(x==null)return 1;if(y==null)return -1;return D*(x-y)||b.score-a.score});   /* 값이 없는 줄은 맨 뒤 */
   var n=ST.more?R.length:Math.min(R.length,15);
-  th.innerHTML='<tr><th>'+(ST.layer==='T'?'테마':'업종')+'</th><th>점수</th><th>등락률</th><th class="hide-m">오른 종목</th><th class="hide-m">거래대금</th><th>강세 지속 · 유지 확률</th></tr>';
+  var hd=function(k,lab,cls){var on=ST.sort===k;return '<th'+(cls?' class="'+cls+'"':'')+' aria-sort="'+(on?(ST.dir<0?'descending':'ascending'):'none')+'"><button class="sortb" data-s="'+k+'" title="'+lab+' 순으로 정렬 — 다시 누르면 순서를 뒤집습니다">'+lab+'<span class="ar">'+(on?(ST.dir<0?'▼':'▲'):'↕')+'</span></button></th>'};
+  th.innerHTML='<tr><th>'+(ST.layer==='T'?'테마':'업종')+'</th>'+hd('score','점수')+hd('ret','등락률')+hd('breadth','오른 종목','hide-m')+hd('value','거래대금','hide-m')+'<th>강세 지속 · 유지 확률</th></tr>';
+  th.onclick=function(e){var b=e.target.closest('button[data-s]');if(!b)return;setSort(b.dataset.s);ST.more=false;draw()};
   var h='';
   for(var i=0;i<n;i++){var r=R[i],sn=SN[r.state]||SN[0],cls=r.state>0?'s':(r.state<0?'w':'');
     h+='<tr class="row" tabindex="0" data-g="'+esc(r.gid)+'"><td class="nm"><b>'+(i+1)+'. '+esc(gname(r.gid))+'</b> '+(sn[1]?'<span class="pill '+sn[1]+'">'+sn[0]+'</span>':'')+
-      '<span class="ld">'+(r.lead||[]).map(function(c){return esc(sname(c))}).join(' · ')+'</span></td>'+
+      '<span class="ld">'+(r.lead||[]).map(function(c){return esc(sname(c))}).join(' · ')+'</span><span class="ld show-m num">오른 종목 '+f1(r.breadth,0)+'% · 거래대금 '+eok(r.value)+(r.conc!=null?' (평소의 '+f1(r.conc,1)+'배)':'')+'</span></td>'+
       '<td class="num">'+f1(r.score,0)+'<div class="bar '+cls+'"><i style="width:'+Math.max(2,r.score)+'%"></i></div></td>'+
       '<td>'+sg(r.ret,2,'%')+'</td><td class="num hide-m">'+f1(r.breadth,0)+'%</td><td class="num hide-m">'+eok(r.value)+(r.conc!=null?'<span class="ld" style="display:block;color:var(--mut);font-size:12px">평소의 '+f1(r.conc,1)+'배</span>':'')+'</td>'+
       '<td class="nm" style="text-align:right">'+(predTxt(r,t)||'<span class="mut">–</span>')+'</td></tr>';
@@ -227,7 +237,7 @@ function list(){
   tb.innerHTML=h;
   tb.onclick=function(e){var tr=e.target.closest('tr.row');if(!tr)return;ST.open=ST.open===tr.dataset.g?null:tr.dataset.g;ST.rel=tr.dataset.g;list();relSel();rel()};
   tb.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){var tr=e.target.closest('tr.row');if(tr){e.preventDefault();tr.click()}}};
-  var note=$('#lst-note');note.innerHTML=(R.length>15?'<button id="more">'+(ST.more?'접기':'전체 '+R.length+'개 보기')+'</button> ':'')+'줄을 누르면 자세한 값과 과거 관계가 열립니다. 테마 아래 작은 글씨는 주도 종목(오른 폭 × 거래대금 순)입니다.';
+  var note=$('#lst-note');note.innerHTML=(R.length>15?'<button id="more">'+(ST.more?'접기':'전체 '+R.length+'개 보기')+'</button> ':'')+'점수·등락률·오른 종목·거래대금을 누르면 그 값으로 정렬하고, 한 번 더 누르면 순서가 뒤집힙니다. 줄을 누르면 자세한 값과 과거 관계가 열립니다. 테마 아래 작은 글씨는 주도 종목(오른 폭 × 거래대금 순)입니다.';
   var mb=$('#more');if(mb)mb.onclick=function(){ST.more=!ST.more;list()};
 }
 function detail(r,t){
