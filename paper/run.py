@@ -1,0 +1,375 @@
+# 모의투자 연구소 — 계산 본체(2026-12-05 사용자 요청). GitHub Actions(paper 워크플로)에서만 돌린다.
+#   ① 모든 에이전트의 모든 꼴(변형)을 분봉이 있는 전 기간에 가상 거래 → ② 앞 60% 날짜에서 고른 도전자 1개를 뒤 40% 날짜에서 시험,
+#   잠금 기준(paper/rules.json)을 통과하면 '지금 쓰는 설정'을 자동으로 바꿈 → ③ 통합 에이전트 → ④ 시각별 지도·진단 →
+#   ⑤ 실전 기록(2026-12-07~, 그날 장이 열리기 전의 설정으로만) → ⑥ 다음 거래일용 값 찍어 두기 → ⑦ 웹판 자료(docs/paper/data/paper.json)
+#   python paper/run.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme
+import argparse, csv, hashlib, json, os, sys, time
+from datetime import datetime, timedelta, timezone, date
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from paper.core import Data, simulate, RULES, jload, jsave, HERE, NAMES
+from paper import agents as A
+
+GATE = RULES['gate']; ST = os.path.join(HERE, 'state'); LIVE = os.path.join(HERE, 'ledger', 'live.csv')
+LIVE_COLS = ['date', 'agent', 'inst', 'name', 'side', 'dir', 't_in', 'px_in', 't_out', 'px_out', 'why', 'gross', 'cost', 'net', 'synth', 'late', 'params', 'note', 'made']
+kst_now = lambda: datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
+r2 = lambda v: None if v is None or v != v else round(float(v), 2)
+r3 = lambda v: None if v is None or v != v else round(float(v), 3)
+hm = lambda t: f'{int(t) // 10000:02d}:{int(t) // 100 % 100:02d}'
+LAB = {'t_in': '들어가는 시각', 't_out': '나오는 시각', 'veh': '사는 것', 'sl': '손절(코스피200 기준 %)', 'th': '기준', 'mode': '방향', 'score': '방향 잣대', 'exit': '나오는 법',
+       'up': '상승 확률 기준', 'risk': '위험 확률 기준', 'src': '보는 값', 'kind': '보는 값', 'q': '들어가는 자리', 't_last': '들어갈 수 있는 마지막 시각', 'T': '고르는 시각',
+       'N': '종목 수', 'gate': '조건', 'long': '정상 단계', 'w': '무게'}
+VEHN = {'etf': 'KODEX 200 / 인버스', 'lev': '레버리지 / 인버스2X', 'fut': '코스피200 선물 매수 / 매도'}
+
+
+def ptext(p):
+    out = []
+    for k, v in p.items():
+        if k in ('t_in', 't_out', 't_last', 'T'): v = hm(v)
+        elif k == 'veh': v = VEHN.get(v, v)
+        elif k == 'sl': v = '없음' if not v else f'{v}%'
+        out.append(f'{LAB.get(k, k)} {v}')
+    return ' · '.join(out)
+
+
+def run_plans(X, d, plans, tag=None):
+    out = []
+    for pl in plans or []:
+        if pl is None: continue
+        assert int(RULES['session']['first_in']) <= pl['t_in'] and pl['t_out'] <= int(RULES['session']['flat_by']), '당일 청산 규칙 밖의 주문'
+        day = X.day(pl['inst'], d)
+        if day is None: continue
+        r = simulate(day, pl['side'], pl['t_in'], pl['t_out'], tp_px=pl.get('tp_px'), sl_pct=pl.get('sl_pct'), touch_px=pl.get('touch_px'), t_last=pl.get('t_last'))
+        if r is None: continue
+        r.update(date=d, inst=pl['inst'], name=day.name, side=pl['side'], dir=pl.get('dir', pl['side']), note=pl.get('note') or '', synth=bool(day.synth), alt=pl.get('alt'))
+        out.append(r)
+    return out
+
+
+def trades_of(X, a, p, dates):
+    out = []
+    for d in dates:
+        try: pls = a['plans'](X, d, p)
+        except Exception as e:
+            X.notes.append(f"{a['id']} {d} 계산 오류 {repr(e)[:80]}"); pls = []
+        out += run_plans(X, d, pls)
+    return out
+
+
+def stats(tr):
+    if not tr: return dict(n=0)
+    x = np.array([t['net'] for t in tr], float); cum = np.cumsum(x); peak = np.maximum.accumulate(np.maximum(cum, 0))
+    return dict(n=len(x), days=len({t['date'] for t in tr}), hit=r2(100 * (x > 0).mean()), mean=r3(x.mean()), sum=r2(x.sum()), best=r2(x.max()), worst=r2(x.min()),
+                mdd=r2((peak - cum).max()), cost=r3(np.mean([t['cost'] for t in tr])), gross=r3(np.mean([t['gross'] for t in tr])))
+
+
+def boot_p(tr, seed):
+    """평균 순수익률이 0 이하일 확률 — 날짜 묶음 부트스트랩(같은 날 거래는 함께 뽑는다)"""
+    if len(tr) < 5: return None
+    by = {}
+    for t in tr: by.setdefault(t['date'], []).append(t['net'])
+    s = np.array([sum(v) for v in by.values()]); c = np.array([len(v) for v in by.values()]); n = len(s)
+    if n < 5: return None
+    rng = np.random.RandomState(seed % (2 ** 31)); idx = rng.randint(0, n, size=(GATE['boot'], n))
+    m = s[idx].sum(axis=1) / c[idx].sum(axis=1)
+    return round(float((m <= 0).mean()), 4)
+
+
+def seed_of(aid): return GATE['seed'] + int(hashlib.sha256(aid.encode()).hexdigest()[:6], 16)
+
+
+def split(tr, cut): return [t for t in tr if t['date'] < cut], [t for t in tr if t['date'] >= cut]
+
+
+def base_alts(X, tr, period_dates):
+    """견줄 값: 같은 날·같은 시각·같은 종목으로 '무조건 매수'·'무조건 매도'를 했을 때의 평균 순수익률(%).
+    방향을 고르는 눈이 없어도 얻는 몫(그 기간의 장중 쏠림)을 걸러 내려고 둔다. 살 수만 있는 묶음(NXT)은 그 기간 모든 날에 샀을 때와 견준다."""
+    if not tr or not any(t.get('alt') for t in tr): return dict(long=None, short=None, best=None)
+    L, S = [], []
+    a0 = next(t['alt'] for t in tr if t.get('alt'))
+    if a0.get('uncond'):
+        for d in period_dates:
+            r = run_plans(X, d, [dict(inst=a0['inst'], side=1, t_in=a0['t_in'], t_out=a0['t_out'], sl_pct=a0.get('sl') or None)])
+            if r: L.append(r[0]['net'])
+    else:
+        for t in tr:
+            alt = t.get('alt')
+            if not alt: continue
+            for dn, acc in ((1, L), (-1, S)):
+                if alt.get('inst'):
+                    if alt.get('long_only') and dn < 0: continue
+                    pl = dict(inst=alt['inst'], side=dn, t_in=t['t_in'], t_out=alt['t_out'], sl_pct=alt.get('sl') or None)
+                else: pl = A.veh_plan(X, t['date'], dn, alt['veh'], t['t_in'], alt['t_out'], sl_und=alt.get('sl'))
+                r = run_plans(X, t['date'], [pl])
+                if r: acc.append(r[0]['net'])
+    ml = float(np.mean(L)) if L else None; ms = float(np.mean(S)) if S else None
+    c = [v for v in (ml, ms) if v is not None]
+    return dict(long=r3(ml), short=r3(ms), best=r3(max(c)) if c else None)
+
+
+def grade_of(st_sel, st_test, p, base_best):
+    if not st_test.get('n'): return '기록 없음'
+    if st_test['mean'] <= 0: return '미달'
+    if (st_test['n'] >= GATE['min_test_trades'] and p is not None and p < GATE['p'] and (base_best is None or st_test['mean'] > base_best)
+            and st_sel.get('n') and st_sel['mean'] > 0): return '통과'
+    return '관찰'
+
+
+def evolve(X, aid, V, tr_fn, champ_p, dates):
+    """한 에이전트: 모든 꼴 계산 → 앞 구간에서 도전자 1개 고르기 → 뒤 구간에서 시험 → (잠금 기준 통과하면) 바꿀 설정.
+    돌려주는 것: 요약 dict, 지금 설정의 거래, 새 설정(없으면 None), 구간을 나눈 날짜"""
+    res = [(p, tr_fn(p)) for p in V]
+    uni = sorted({t['date'] for _, tr in res for t in tr})
+    cut = uni[int(len(uni) * GATE['select_frac'])] if len(uni) >= 5 else '9999'
+    sel_dates = [d for d in dates if d < cut]; test_dates = [d for d in dates if d >= cut]
+    ck = A.pkey(champ_p); champ_tr = next((tr for p, tr in res if A.pkey(p) == ck), None)
+    if champ_tr is None: champ_tr = tr_fn(champ_p)
+    best, best_s = None, None
+    for p, tr in res:
+        sel, _ = split(tr, cut)
+        if len(sel) < 8: continue
+        x = np.array([t['net'] for t in sel]); m = x.mean(); sd = x.std(ddof=1)
+        if m <= 0 or sd <= 0: continue
+        s = m / (sd / np.sqrt(len(x)))
+        if best is None or s > best_s + 1e-12 or (abs(s - best_s) <= 1e-12 and A.pkey(p) < A.pkey(best[0])): best, best_s = (p, tr), s
+    c_sel, c_test = split(champ_tr, cut); csl, cst = stats(c_sel), stats(c_test); cp = boot_p(c_test, seed_of(aid)); cb = base_alts(X, c_test, test_dates)
+    info = dict(n_var=len(V), n_var_traded=sum(1 for _, tr in res if tr), cut=cut if cut != '9999' else None, first=uni[0] if uni else None, last=uni[-1] if uni else None, days=len(uni))
+    new_p, chal = None, None
+    if best is not None and A.pkey(best[0]) != ck:
+        hp, htr = best; h_sel, h_test = split(htr, cut); hst = stats(h_test); hpv = boot_p(h_test, seed_of(aid + 'c')); hb = base_alts(X, h_test, test_dates)
+        why = []; c_mean = (cst.get('mean') or 0) if cst.get('n') else 0
+        if hst.get('n', 0) < GATE['min_test_trades']: why.append(f"시험 구간 거래 {hst.get('n', 0)}건(기준 {GATE['min_test_trades']}건)")
+        if hst.get('n') and hst['mean'] <= 0: why.append(f"시험 구간 평균 {hst['mean']:+.3f}%(0 이하)")
+        if hst.get('n') and (hpv is None or hpv >= GATE['p']): why.append(f"p {hpv if hpv is not None else '계산 불가'}(기준 {GATE['p']} 미만)")
+        if hst.get('n') and hst['mean'] < c_mean + GATE['min_edge_pct']: why.append('지금 설정보다 0.02%p 이상 낫지 않음')
+        if hst.get('n') and hb['best'] is not None and hst['mean'] < hb['best'] + GATE['min_edge_pct']: why.append(f"같은 날 무조건 매수·매도({hb['best']:+.3f}%)보다 0.02%p 이상 낫지 않음")
+        ok = not why
+        chal = dict(params=hp, text=ptext(hp), sel=stats(h_sel), test=hst, p=hpv, base=hb, passed=ok, why='통과 — 자동 반영' if ok else ' · '.join(why))
+        if ok: new_p = hp
+    info.update(champ=dict(params=champ_p, text=ptext(champ_p), all=stats(champ_tr), sel=csl, test=cst, p=cp, base=cb), chal=chal)
+    info['grade'] = grade_of(csl, cst, cp, cb['best'])
+    return info, champ_tr, new_p, cut
+
+
+def ensemble_trades(X, p, champs, ctr, dates):
+    """통합: 09:10 까지 방향을 낸 에이전트들의 방향을 그 전날까지의 성적(최근 40건 평균 순수익률, 0 아래는 0)으로 무게를 달아 합친다"""
+    out = []; hist = {m: sorted(ctr.get(m, []), key=lambda t: (t['date'], t['t_in'])) for m in A.ENSEMBLE['members']}
+    for d in dates:
+        num = den = 0.0; said = []
+        for m in A.ENSEMBLE['members']:
+            a = A.BY_ID[m]
+            try: dn, _ = a['dir'](X, d, champs[m])
+            except Exception: dn = 0
+            if dn is None: dn = 0
+            if p['w'] == '같은 무게': w = 1.0
+            else:
+                prev = [t['net'] for t in hist[m] if t['date'] < d][-40:]
+                w = max(0.0, float(np.mean(prev))) if len(prev) >= 5 else 0.0
+            if w <= 0: continue
+            num += w * dn; den += w
+            if dn: said.append(f"{a['name']} {'상승' if dn > 0 else '하락'}")
+        if den <= 0: continue
+        v = num / den
+        dn = 1 if v >= p['th'] else -1 if v <= -p['th'] else 0
+        if not dn: continue
+        pl = A.veh_plan(X, d, dn, p['veh'], p['t_in'], A.T_OUT, sl_und=p['sl'], note=f"합의 {v:+.2f} — " + ', '.join(said))
+        out += run_plans(X, d, [pl])
+    return out
+
+
+def timing(X, champs, dates, cuts):
+    """시각별 지도: (들어가는 시각 × 나오는 시각)마다 KODEX 200(하락 쪽은 인버스)으로 같은 방향을 거래했을 때의 성적. 비용 포함"""
+    TI = [90000, 91000, 93000, 100000, 110000, 130000, 140000]; TO = [93000, 100000, 110000, 130000, 143000, 151500]
+    out = []
+    srcs = [('always', '아무것도 안 봄(매일 매수)', lambda d: 1)] + [(a['id'], f"{a['board']} · {a['name']}", (lambda a_: lambda d: (a_['dir'](X, d, champs[a_['id']])[0] or 0))(a)) for a in A.AGENTS if a.get('dir')]
+    for sid, nm, f in srcs:
+        dirs = {}
+        for d in dates:
+            try: dirs[d] = f(d)
+            except Exception: dirs[d] = 0
+        cut = cuts.get(sid) or (dates[int(len(dates) * GATE['select_frac'])] if dates else '9999')
+        rows = []
+        for ti in TI:
+            for to in TO:
+                if to <= ti: continue
+                tr = []
+                for d, dn in dirs.items():
+                    if dn: tr += run_plans(X, d, [A.veh_plan(X, d, dn, 'etf', ti, to)])
+                if len(tr) < 5: continue
+                s1, s2 = split(tr, cut); a1, a2 = stats(s1), stats(s2)
+                rows.append(dict(t_in=hm(ti), t_out=hm(to), n=len(tr), hit=stats(tr)['hit'], mean=stats(tr)['mean'], sel_n=a1.get('n', 0), sel_mean=a1.get('mean'), test_n=a2.get('n', 0), test_mean=a2.get('mean'), test_hit=a2.get('hit')))
+        if rows: out.append(dict(id=sid, name=nm, rows=rows))
+    return out
+
+
+def tod(X, dates):
+    """하루 중 고가·저가가 나온 시각 분포와 시가 대비 평균 흐름(KODEX 200) — 무엇도 보지 않은 바탕 값"""
+    bins = [90000, 93000, 100000, 103000, 110000, 113000, 120000, 123000, 130000, 133000, 140000, 143000, 150000]
+    hi = np.zeros(len(bins)); lo = np.zeros(len(bins)); n = 0; path = {b: [] for b in bins[1:] + [151500]}
+    for d in dates:
+        k = X.day('K200', d)
+        if k is None or len(k.t) < 300: continue
+        n += 1; th = k.t[int(k.h.argmax())]; tl = k.t[int(k.l.argmin())]
+        hi[max(0, np.searchsorted(bins, th, 'right') - 1)] += 1; lo[max(0, np.searchsorted(bins, tl, 'right') - 1)] += 1
+        for b in path:
+            v = k.at(b)
+            if v: path[b].append((v / k.o[0] - 1) * 100)
+    if not n: return None
+    return dict(n=n, bins=[hm(b) for b in bins], hi=[r2(100 * v / n) for v in hi], lo=[r2(100 * v / n) for v in lo],
+                path=[dict(t=hm(b), mean=r3(np.mean(v)), up=r2(100 * np.mean(np.array(v) > 0))) for b, v in path.items() if v])
+
+
+def diag(X, a, p, dates):
+    """방향 진단: 그 방향이 ① 전날 종가→오늘 종가 ② 전날 종가→시가(갭) ③ 시가→15:15 로 각각 얼마나 맞았나(비용 없음)"""
+    cc = gp = oc = n = 0
+    for d in dates:
+        try: dn = a['dir'](X, d, p)[0]
+        except Exception: dn = 0
+        k = X.day('K200', d)
+        if not dn or k is None: continue
+        c = k.at(151600) or k.c[-1]; n += 1
+        cc += (c / k.pc - 1) * dn > 0; gp += (k.o[0] / k.pc - 1) * dn > 0; oc += (c / k.o[0] - 1) * dn > 0
+    return dict(n=n, cc=r2(100 * cc / n), gap=r2(100 * gp / n), oc=r2(100 * oc / n)) if n else None
+
+
+def next_trading_day(d):
+    hol = set((jload(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), {}) or {}).get('holidays', []))
+    x = date.fromisoformat(d) + timedelta(days=1)
+    while x.weekday() >= 5 or x.isoformat() in hol: x += timedelta(days=1)
+    return x.isoformat()
+
+
+def take_snapshot(X, nd, now):
+    """다음 거래일(nd)에 쓸 값 찍어 두기 — 통합 명단 안정 관찰 상위 10종목, AI 경고판 종합 단계. nd 08:00 전에만 찍는다(늦으면 그날은 쉼)."""
+    if now.strftime('%Y-%m-%d %H:%M') >= nd + ' 08:00': return False
+    s = {'made': now.strftime('%Y-%m-%d %H:%M')}
+    st = jload(os.path.join(ROOT, 'docs', 'stocks', 'stocks.json'), []) or []
+    top = sorted([x for x in st if isinstance(x, dict) and x.get('st_rank')], key=lambda x: x['st_rank'])[:10]
+    s['stocks'] = [dict(code=x['code'], name=x.get('name'), rank=x['st_rank'], market=x.get('market')) for x in top]
+    ai = jload(os.path.join(ROOT, 'ai_board', 'status.json'), {}) or {}
+    s['ai_stage'] = (ai.get('composite') or {}).get('stage'); s['ai_built'] = ai.get('built_at')
+    X.snap[nd] = s
+    for k in sorted(X.snap)[:-40]: X.snap.pop(k)
+    jsave(os.path.join(ST, 'snap.json'), X.snap); return True
+
+
+def read_live():
+    if not os.path.exists(LIVE): return []
+    rows = list(csv.DictReader(open(LIVE, encoding='utf-8')))
+    for r in rows:
+        for k in ('gross', 'cost', 'net', 'px_in', 'px_out'): r[k] = float(r[k])
+        for k in ('t_in', 't_out', 'side', 'dir'): r[k] = int(float(r[k]))
+    return rows
+
+
+def write_live(rows):
+    os.makedirs(os.path.dirname(LIVE), exist_ok=True)
+    with open(LIVE, 'w', encoding='utf-8', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=LIVE_COLS); w.writeheader()
+        for r in sorted(rows, key=lambda r: (r['date'], r['agent'], int(r['t_in']), r['inst'])): w.writerow({k: r.get(k, '') for k in LIVE_COLS})
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--bars', required=True); ap.add_argument('--pdata', default=None); ap.add_argument('--flow', default=None); ap.add_argument('--theme', default=None)
+    ap.add_argument('--out', default=os.path.join(ROOT, 'docs', 'paper', 'data')); ap.add_argument('--dry', action='store_true', help='상태·기록을 저장하지 않음(시험용)')
+    ap.add_argument('--only', default='', help='쉼표로 에이전트 id(시험용)'); a_ = ap.parse_args()
+    t0 = time.time(); now = kst_now()
+    X = Data(a_.bars, a_.pdata, a_.flow, a_.theme); dates = X.dates; last = dates[-1]
+    print('분봉', dates[0], '~', last, len(dates), '일', flush=True)
+    champs_state = jload(os.path.join(ST, 'champions.json'), {}) or {}
+    champs = {a['id']: dict((champs_state.get(a['id']) or {}).get('params') or a['default']) for a in A.AGENTS + [A.ENSEMBLE]}
+    prior = {k: dict(v) for k, v in champs.items()}                      # 이 실행이 보기 전의 설정 — 실전 기록은 이것으로만 적는다
+    agents_out, ctr, cuts, promos, tried = [], {}, {}, [], 0
+    todo = [a for a in A.AGENTS if not a_.only or a['id'] in a_.only.split(',')]
+    for a in todo + ([] if a_.only else [A.ENSEMBLE]):
+        aid = a['id']
+        if aid == 'ensemble': tr_fn = lambda p: ensemble_trades(X, p, prior, ctr, dates)
+        else: tr_fn = (lambda a__: lambda p: trades_of(X, a__, p, dates))(a)
+        info, ctr_a, new_p, cut = evolve(X, aid, A.variants(a), tr_fn, champs[aid], dates)
+        ctr[aid] = ctr_a; cuts[aid] = cut; tried += info['n_var']
+        if new_p is not None and not a.get('base'):
+            promos.append(dict(at=now.strftime('%Y-%m-%d %H:%M'), agent=aid, name=f"{a['board']} · {a['name']}", before=ptext(champs[aid]), after=ptext(new_p),
+                               test=info['chal']['test'], p=info['chal']['p'], old_test=info['champ']['test']))
+            champs[aid] = dict(new_p)
+        info.update(id=aid, board=a['board'], name=a['name'], time=a['time'], desc=a['desc'], base=bool(a.get('base')), forward=bool(a.get('forward')), stock=bool(a.get('stock')))
+        if a.get('base'): info['grade'] = '견줄 대상'
+        if a.get('dir'): info['diag'] = diag(X, a, prior[aid], dates)
+        agents_out.append(info)
+        print(f"{aid:11s} 꼴 {info['n_var']:4d} · 날 {info['days']:3d} · 지금 설정 {info['champ']['all'].get('n', 0):3d}건 평균 {info['champ']['all'].get('mean')} · 등급 {info['grade']}"
+              + (f" · 도전자 {'통과' if info['chal']['passed'] else '탈락'}" if info.get('chal') else '') + f" · {time.time() - t0:.0f}초", flush=True)
+
+    agents_out.sort(key=lambda x: (0 if x['id'] == 'ensemble' else 2 if x['base'] else 1))      # 통합 → 대시보드별 → 견줄 대상(파이썬 정렬은 같은 값끼리 순서를 지킨다)
+    # 실전 기록(잠금 규칙의 start_live 부터) — 이 실행이 보기 전의 설정(prior)으로 낸 거래만, 한 번 적은 줄은 다시 계산하지 않는다
+    live = read_live(); have = {(r['date'], r['agent'], r['inst'], int(r['t_in'])) for r in live}; added = 0
+    for aid, tr in ctr.items():
+        if A.BY_ID.get(aid, {}).get('base') and aid == 'base_rand': continue
+        for t in tr:
+            if t['date'] < RULES['start_live'] or (t['date'], aid, t['inst'], t['t_in']) in have: continue
+            live.append(dict(t, agent=aid, late=int(t['date'] < last), params=A.pkey(prior[aid]), made=now.strftime('%Y-%m-%d %H:%M'), synth=int(t['synth']))); added += 1
+    live_by = {}
+    for r in live: live_by.setdefault(r['agent'], []).append(r)
+
+    # 웹판 자료
+    for info in agents_out:
+        tr = ctr[info['id']]; by = {}
+        for t in tr: by[t['date']] = by.get(t['date'], 0) + t['net']
+        cum = 0; eq = []
+        for d in sorted(by): cum += by[d]; eq.append([d, r2(cum)])
+        info['eq'] = eq; info['live'] = stats(live_by.get(info['id'], []))
+        info['recent'] = [dict(date=t['date'], name=t['name'], side='매수' if t['side'] > 0 else '매도', t_in=hm(t['t_in']), px_in=t['px_in'], t_out=hm(t['t_out']), px_out=t['px_out'],
+                               why={'time': '시간', 'stop': '손절', 'target': '목표가', 'close': '마감'}[t['why']], net=t['net'], cost=t['cost'], note=t['note'], synth=t['synth']) for t in tr[-8:]][::-1]
+        info['by_dir'] = {k: stats([t for t in tr if t['dir'] == v]) for k, v in (('up', 1), ('dn', -1))}
+        info['synth_share'] = r2(100 * np.mean([t['synth'] for t in tr])) if tr else None
+    fb = []
+    for info in agents_out:
+        if info['base']: continue
+        ts = info['champ']['test']; al = info['champ']['all']
+        if info['grade'] == '미달' and (al.get('n') or 0) >= GATE['feedback_min_trades']:
+            dg = info.get('diag') or {}
+            why = '방향 자체가 장중(시가→15:15)에 맞지 않음' if dg and (dg.get('oc') or 0) < 50 else '방향은 절반 넘게 맞지만 비용을 넘지 못함' if dg else '거래 꼴이 비용을 넘지 못함'
+            fb.append(dict(board=info['board'], agent=info['id'], name=info['name'], n=al['n'], hit=al.get('hit'), mean=al.get('mean'), test_n=ts.get('n', 0), test_mean=ts.get('mean'), diag=dg, why=why,
+                           ask='이 판의 값이 장중 방향(시가→15:15)을 가리키도록 따로 채점·보정하거나, 갭에 이미 반영되는 몫을 뺀 값을 내도록 도전자 시험' if dg and (dg.get('gap') or 0) > (dg.get('oc') or 0) + 5
+                           else '이 판의 확률이 높은 날만 골라도 장중 수익이 나는지(확률 구간별 성적) 검증단 도전자로 시험'))
+    cov = dict(bars=dict(first=dates[0], last=last, days=len(dates)),
+               etfx_days=len(X.B.get('etfx', {})), stk_days=len(X.B.get('stk', {})), hits_days=len(X.hits), verdict_days=len(X.verdict),
+               verdict_live=sum(1 for v in X.verdict.values() if v.get('src') == '기록'), flow_days=sum(1 for d in dates if X.flow(d) is not None), theme_days=sum(1 for d in dates if X.theme(d) is not None), snap_days=len(X.snap))
+    notes = ['정규장 뒤(15:20~20:00) 종목·ETF 분봉은 아직 모으지 않아 그 시간대 거래는 확인 불가 — 저녁 구간은 야간선물(18:00~20:00)만 거래한다.',
+             'KODEX 레버리지·인버스·인버스2X 는 실제 1분봉이 있는 날은 그 값으로, 없는 날은 KODEX 200 분봉으로 만든 합성 값(슬리피지 0.02% 가정)으로 계산한다. 에이전트 표의 "합성" 칸이 그 비율이다.',
+             '장중 도달 확률·통합 결론의 과거 값은 저장소에 남은 만큼만(각각 약 30거래일) 쓴다. 기록이 짧은 에이전트는 건수가 찰 때까지 "관찰"이다.',
+             '통합 명단·AI 경고판 에이전트는 전날 저녁에 값을 찍어 둔 날부터만 계산한다(지난 값을 지금 값으로 대신하지 않는다).',
+             '테마 강세 에이전트의 테마 구성·시가총액은 지금 지도(theme/data/themes.json)를 지난 날에도 그대로 쓴다.'] + X.notes[:20]
+    hist = (jload(os.path.join(ST, 'promotions.json'), []) or []) + promos
+    rounds = (jload(os.path.join(ST, 'rounds.json'), {}) or {}); rounds = dict(n=int(rounds.get('n', 0)) + (0 if a_.dry else 1), tried=int(rounds.get('tried', 0)) + (0 if a_.dry else tried), first=rounds.get('first') or now.strftime('%Y-%m-%d'))
+    today_tr = [dict(agent=aid, date=t['date'], name=t['name'], side='매수' if t['side'] > 0 else '매도', t_in=hm(t['t_in']), t_out=hm(t['t_out']), px_in=t['px_in'], px_out=t['px_out'], net=t['net'], note=t['note'])
+                for aid, tr in ctr.items() for t in tr if t['date'] == last and not A.BY_ID.get(aid, {}).get('base')]
+    nd = next_trading_day(last)
+    out = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), last_date=last, next_date=nd, start_live=RULES['start_live'], rules=dict(cost=RULES['cost'], gate=GATE, session=RULES['session'], returns=RULES['returns'], capital=RULES['capital_krw']),
+               cov=cov, rounds=rounds, tried_now=tried, agents=agents_out, promotions=hist[-60:][::-1], feedback=fb, today=today_tr,
+               live=dict(n=len(live), added=added, by_date=sorted({r['date'] for r in live}), rows=[{k: r.get(k) for k in ('date', 'agent', 'name', 'side', 't_in', 't_out', 'px_in', 'px_out', 'why', 'net', 'late')} for r in sorted(live, key=lambda r: (r['date'], r['agent']))[-200:]][::-1]),
+               tod=tod(X, dates), timing=timing(X, prior, dates, cuts) if not a_.only else [], notes=notes,
+               versions=f"numpy {np.__version__}", took=round(time.time() - t0))
+    if a_.dry:
+        jsave(os.path.join('/tmp', 'paper_dry.json'), out); print('시험 실행 — 저장하지 않음(/tmp/paper_dry.json)', flush=True); return 0
+    jsave(os.path.join(a_.out, 'paper.json'), out)
+    write_live(live)
+    for aid, p in champs.items():
+        cs = champs_state.setdefault(aid, {}); cs['params'] = p; cs.setdefault('since', now.strftime('%Y-%m-%d'))
+        if any(x['agent'] == aid for x in promos): cs['since'] = now.strftime('%Y-%m-%d')
+    jsave(os.path.join(ST, 'champions.json'), champs_state); jsave(os.path.join(ST, 'promotions.json'), hist[-300:]); jsave(os.path.join(ST, 'rounds.json'), rounds)
+    jsave(os.path.join(ST, 'feedback.json'), dict(built=out['built'], items=fb))
+    jsave(os.path.join(ST, 'hist_hits.json'), {k: X.hits[k] for k in sorted(X.hits)[-400:]}); jsave(os.path.join(ST, 'hist_verdict.json'), {k: X.verdict[k] for k in sorted(X.verdict)[-400:]})
+    snap_ok = take_snapshot(X, nd, now)
+    if promos:
+        os.makedirs(os.path.join(ROOT, 'alerts'), exist_ok=True)
+        L = [f"[모의투자 연구소] 설정 자동 변경 {len(promos)}건 ({now.strftime('%m/%d %H:%M')})"]
+        for x in promos[:6]: L += [f"· {x['name']}", f"  전: {x['before']}", f"  후: {x['after']}", f"  시험 구간 {x['test']['n']}건 · 평균 {x['test']['mean']:+.3f}% · 적중 {x['test']['hit']}% · p {x['p']}"]
+        L.append('모의 거래 결과이며 투자 권유가 아닙니다.')
+        open(os.path.join(ROOT, 'alerts', 'paper.txt'), 'w', encoding='utf-8').write('\n'.join(L) + '\n')
+    print(f"끝: 꼴 {tried}개 · 설정 변경 {len(promos)}건 · 실전 기록 +{added}줄(모두 {len(live)}줄) · 다음 거래일 {nd} 값 찍기 {'함' if snap_ok else '안 함(늦음)'} · {time.time() - t0:.0f}초", flush=True)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

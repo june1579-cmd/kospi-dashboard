@@ -1,0 +1,274 @@
+# 모의투자 연구소 — 자료 읽기 · 가상 체결 · 비용 (2026-12-05 사용자 요청)
+#   모든 대시보드의 확률·신호를 그 시각에 알 수 있던 값만으로 읽어, 1분봉 위에서 당일 청산 모의 거래를 계산한다.
+#   규칙(비용·통과 기준)은 paper/rules.json 에 잠겨 있다. 이 파일은 규칙을 읽기만 한다.
+import csv, glob, gzip, json, os
+from bisect import bisect_left
+import numpy as np, pandas as pd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.join(ROOT, 'paper')
+RULES = json.load(open(os.path.join(HERE, 'rules.json'), encoding='utf-8'))
+C = RULES['cost']
+LEVX = {'LEV': ('122630', 2.0), 'INV': ('114800', -1.0), 'INV2': ('252670', -2.0)}
+NAMES = {'K200': 'KODEX 200', 'LEV': 'KODEX 레버리지', 'INV': 'KODEX 인버스', 'INV2': 'KODEX 200선물인버스2X', 'FUT': '코스피200 선물',
+         'NFUT': '코스피200 야간선물', 'NXTB': 'NXT 프리마켓 대형주 30 묶음'}
+
+
+def jload(p, default=None):
+    try: return json.load(open(p, encoding='utf-8'))
+    except Exception: return default
+
+
+def jsave(p, o):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    json.dump(o, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1, sort_keys=False)
+
+
+def tick_stock(p):
+    for lim, t in ((2000, 1), (5000, 5), (20000, 10), (50000, 50), (200000, 100), (500000, 500)):
+        if p < lim: return t
+    return 1000
+
+
+def tick_etf(p): return 1 if p < 2000 else 5
+
+
+class Day:
+    """한 종목의 하루 1분봉. t = HHMMSS 정수, pc = 전 거래일 마지막 값, L = 코스피200 대비 배수, cls = 비용 구분"""
+    __slots__ = ('t', 'o', 'h', 'l', 'c', 'pc', 'L', 'cls', 'synth', 'name')
+
+    def __init__(s, t, o, h, l, c, pc, L, cls, synth=False, name=''):
+        s.t, s.o, s.h, s.l, s.c, s.pc, s.L, s.cls, s.synth, s.name = t, o, h, l, c, pc, L, cls, synth, name
+
+    def slip(s, px):
+        if s.synth: return px * C['synth_slip_pct'] / 100
+        if s.cls == 'fut': return C['fut']['tick'] * C['fut']['slip_ticks']
+        if s.cls == 'etf': return tick_etf(px) * C['etf']['slip_ticks']
+        return tick_stock(px) * C['stock']['slip_ticks']
+
+    def snap(s, px):
+        """조건·목표 값을 호가 단위에 맞춘다(합성 값은 그대로)"""
+        if s.synth: return px
+        t = C['fut']['tick'] if s.cls == 'fut' else tick_etf(px) if s.cls == 'etf' else tick_stock(px)
+        return round(round(px / t) * t, 4)
+
+    def at(s, hhmmss):
+        """그 시각까지(그 시각 봉은 빼고) 끝난 마지막 봉의 종가 — 그 시각에 알 수 있던 값"""
+        i = bisect_left(s.t, hhmmss)
+        return None if i == 0 else float(s.c[i - 1])
+
+    def seen(s, hhmmss):
+        i = bisect_left(s.t, hhmmss)
+        return (None, None) if i == 0 else (float(s.h[:i].max()), float(s.l[:i].min()))
+
+
+def simulate(day, side, t_in, t_out, tp_px=None, sl_pct=None, touch_px=None, t_last=None):
+    """가상 체결. side +1 매수 / −1 매도(선물만). t_in 이후 첫 봉 시가에 들어가고 t_out 이후 첫 봉 시가(없으면 마지막 종가)에 나온다.
+    touch_px 가 있으면 t_in~t_last 사이 그 값에 닿은 봉에서 그 값으로 들어간다(지정가·조건 주문). 비용은 net 에서 뺀다."""
+    t = day.t; n = len(t)
+    i = bisect_left(t, t_in)
+    if i >= n: return None
+    j_out = bisect_left(t, t_out)
+    if touch_px is None:
+        if i >= j_out: return None
+        raw_in = float(day.o[i]); k0 = i
+    else:
+        lim = bisect_left(t, t_last or t_out); k0 = None
+        for k in range(i, min(lim, n)):
+            if day.l[k] <= touch_px <= day.h[k]: k0 = k; break
+        if k0 is None or k0 >= j_out: return None
+        raw_in = float(touch_px)
+    ein = raw_in + side * day.slip(raw_in)
+    sl_px = ein * (1 - side * sl_pct / 100) if sl_pct else None
+    if tp_px is not None and side * (tp_px - ein) <= 0: tp_px = None     # 들어갈 때 이미 목표가를 지나 있으면 목표가 없이 시간으로만 나온다
+    why, raw_out, k_out, limit_out = 'time', None, None, False
+    start = k0 if touch_px is None else k0 + 1                 # 조건 주문으로 들어간 봉의 뒤부터 본다(같은 봉 안의 순서는 알 수 없음)
+    end = min(j_out, n)
+    if end > start and (sl_px is not None or tp_px is not None):
+        H, Lw = day.h[start:end], day.l[start:end]; ks = kt = None
+        if sl_px is not None:
+            m = (Lw <= sl_px) if side > 0 else (H >= sl_px)
+            if m.any(): ks = int(m.argmax())
+        if tp_px is not None:
+            m = (H >= tp_px) if side > 0 else (Lw <= tp_px)
+            if m.any(): kt = int(m.argmax())
+        if ks is not None and (kt is None or ks <= kt):         # 한 봉에 둘 다 닿으면 손절 먼저
+            k_out = start + ks; why = 'stop'
+            o_ = float(day.o[k_out])                            # 봉이 손절 값보다 불리하게 시작했으면(갭) 그 시가에 나간 것으로 본다
+            raw_out = o_ if side * (o_ - sl_px) < 0 else float(sl_px)
+        elif kt is not None:
+            raw_out, why, k_out, limit_out = float(tp_px), 'target', start + kt, True
+    if raw_out is None:
+        if j_out < n: raw_out, k_out = float(day.o[j_out]), j_out
+        else: raw_out, k_out, why = float(day.c[-1]), n - 1, 'close'
+    eout = raw_out if limit_out else raw_out - side * day.slip(raw_out)
+    cc = C['fut' if day.cls == 'fut' else day.cls]
+    gross = side * (eout / ein - 1) * 100
+    cost = cc['fee_pct'] * 2 + cc['sell_tax_pct']
+    slip_cost = side * (raw_out / raw_in - 1) * 100 - gross       # 슬리피지로 깎인 몫(%)
+    return dict(t_in=int(t[k0]), px_in=round(ein, 4), t_out=int(t[k_out]), px_out=round(eout, 4), why=why,
+                gross=round(side * (raw_out / raw_in - 1) * 100, 4), cost=round(cost + slip_cost, 4), net=round(gross - cost, 4))
+
+
+class Data:
+    """자료 창고. bars = reach-bars 가지 bars/, pdata = paper-data 가지(레버리지·인버스·종목 분봉), flow = intraday-flow 가지, theme = theme-data 가지"""
+
+    def __init__(s, bars, pdata=None, flow=None, theme=None):
+        s.bars_dir, s.pdata, s.flow_dir, s.theme_dir = bars, pdata, flow, theme
+        s.B = {}; s.notes = []
+        s._load_bars()
+        s.dates = sorted(s.B['etf'].keys())
+        s.prev = {d: (s.dates[i - 1] if i else None) for i, d in enumerate(s.dates)}
+        s.nxt = {d: (s.dates[i + 1] if i + 1 < len(s.dates) else None) for i, d in enumerate(s.dates)}
+        s._load_signals()
+        s._day = {}; s._flow = {}; s._theme = {}
+
+    # ---------------------------------------------------------------- 분봉
+    def _read(s, base, kind):
+        fs = sorted(glob.glob(os.path.join(base, kind, '*.csv.gz'))) if base else []
+        if not fs: return {}
+        df = pd.concat([pd.read_csv(f, dtype={'code': str, 'time': str}) for f in fs], ignore_index=True)
+        df = df.dropna(subset=['o', 'h', 'l', 'c']); df['t'] = df['time'].astype(int)
+        return {d: g for d, g in df.groupby('date')}
+
+    def _load_bars(s):
+        for k in ('etf', 'fut', 'n20', 'nxp'): s.B[k] = s._read(s.bars_dir, k)
+        pb = os.path.join(s.pdata, 'bars') if s.pdata else None
+        s.B['etfx'] = s._read(pb, 'etfx'); s.B['stk'] = s._read(pb, 'stk')
+        s.basket = {x['code']: x['w'] for x in jload(os.path.join(ROOT, 'reach', 'basket.json'), {'stocks': []})['stocks']}
+
+    def _arr(s, g):
+        g = g.sort_values('t'); return g['t'].to_numpy(), g['o'].to_numpy(float), g['h'].to_numpy(float), g['l'].to_numpy(float), g['c'].to_numpy(float)
+
+    def _last_close(s, kind, d, code=None):
+        g = s.B.get(kind, {}).get(d)
+        if g is None: return None
+        if code is not None: g = g[g['code'] == code]
+        if not len(g): return None
+        g = g.sort_values('t'); return float(g['c'].iloc[-1])
+
+    def day(s, inst, d):
+        key = (inst, d)
+        if key in s._day: return s._day[key]
+        r = s._mk(inst, d); s._day[key] = r; return r
+
+    def _mk(s, inst, d):
+        p = s.prev.get(d)
+        if inst == 'K200':
+            g = s.B['etf'].get(d); pc = s._last_close('etf', p) if p else None
+            if g is None or pc is None: return None
+            return Day(*s._arr(g), pc, 1.0, 'etf', name=NAMES[inst])
+        if inst in LEVX:
+            code, L = LEVX[inst]; g = s.B['etfx'].get(d)
+            if g is not None and p:
+                g = g[g['code'] == code]; pc = s._last_close('etfx', p, code)
+                if len(g) > 300 and pc: return Day(*s._arr(g), pc, L, 'etf', name=NAMES[inst])
+            k = s.day('K200', d)                                # 실제 분봉이 없으면 KODEX 200 분봉으로 만든 '합성' 값
+            if k is None: return None
+            f = lambda x: 10000 * (1 + L * (x / k.pc - 1))
+            hi, lo = (f(k.h), f(k.l)) if L > 0 else (f(k.l), f(k.h))
+            return Day(k.t, f(k.o), hi, lo, f(k.c), 10000.0, L, 'etf', synth=True, name=NAMES[inst] + '(합성)')
+        if inst in ('FUT', 'NFUT'):
+            kind = 'fut' if inst == 'FUT' else 'n20'; g = s.B[kind].get(d)
+            if g is None: return None
+            code = g.groupby('code')['v'].sum().idxmax(); g = g[g['code'] == code]
+            if inst == 'NFUT':
+                pc = s._last_close('fut', d, code)              # 야간선물의 기준 = 그날 주간 선물 마지막 값
+            else:
+                pc = s._last_close('fut', p, code) if p else None
+                if pc is None:                                  # 월물이 바뀐 날: KODEX 200 갭으로 전날 값을 되짚는다
+                    k = s.day('K200', d); gg = g.sort_values('t')
+                    hit = gg[gg['t'] >= 90000]
+                    pc = float(hit['o'].iloc[0]) / (float(k.o[0]) / k.pc) if (k is not None and len(hit)) else None
+            if pc is None: return None
+            return Day(*s._arr(g), pc, 1.0, 'fut', name=NAMES[inst])
+        if inst == 'NXTB':
+            g = s.B['nxp'].get(d); gp = s.B['etf'].get(p) if p else None
+            if g is None: return None
+            piv = g.pivot_table(index='t', columns='code', values=['o', 'h', 'l', 'c'], aggfunc='last')
+            codes = [c for c in s.basket if c in piv['c'].columns and piv['c'][c].notna().sum() >= 20]
+            if len(codes) < 15: return None
+            w = np.array([s.basket[c] for c in codes]); w = w / w.sum()
+            cl = piv['c'][codes].ffill(); op = piv['o'][codes].fillna(cl.shift(1)).fillna(cl); hi = piv['h'][codes].fillna(cl); lo = piv['l'][codes].fillna(cl)
+            base = cl.bfill().iloc[0]                           # 묶음 값 = 100 × Σ w × (값 ÷ 그날 첫 값) — 전날 종가는 이 자료에 없어 pc 는 첫 값
+            f = lambda x: (100 * (x / base * w).sum(axis=1)).to_numpy()
+            d_ = Day(piv.index.to_numpy(), f(op.bfill()), f(hi.bfill()), f(lo.bfill()), f(cl.bfill()), 100.0, 1.0, 'stock', name=NAMES[inst])
+            d_.synth = True                                     # 30종목 묶음: 종목마다 호가가 달라 슬리피지는 합성 가정(0.02%)을 쓴다
+            return d_
+        if inst.startswith('STK:'):
+            code = inst[4:]; g = s.B['stk'].get(d)
+            if g is None: return None
+            g = g[g['code'] == code]
+            if len(g) < 60: return None
+            pc = s._last_close('stk', p, code) if p else None
+            return Day(*s._arr(g), pc or float(g.sort_values('t')['o'].iloc[0]), 1.0, 'stock', name=s.stock_name(code))
+        return None
+
+    def stock_name(s, code):
+        return (s.tmap.get('stocks', {}).get(code) or [code])[0]
+
+    # ---------------------------------------------------------------- 대시보드 신호(그 시각에 알 수 있던 값만)
+    def _load_signals(s):
+        D = os.path.join(ROOT, 'docs'); st = os.path.join(HERE, 'state')
+        # 장중 도달 확률: 날짜별 적중표의 판별 예측(16:20판 eve · 06:50판 pre · 09:10판 post). 30일만 남는 파일이라 state 에 쌓아 둔다.
+        s.hits = jload(os.path.join(st, 'hist_hits.json'), {})
+        for r in (jload(os.path.join(D, 'reach', 'data', 'hits.json'), {}) or {}).get('rows', []):
+            s.hits[r['date']] = {b: {k: v for k, v in x.items() if k in ('src', 'p_up1', 'p_dn1', 'hi_q10', 'hi_q50', 'hi_q90', 'lo_q10', 'lo_q50', 'lo_q90')} for b, x in r.get('boards', {}).items()}
+        # 통합 결론: 코스피200 1거래일 방향 확률. back 은 과거 재현, log 는 실제 기록(장 열기 전 마지막 값)
+        s.verdict = jload(os.path.join(st, 'hist_verdict.json'), {})
+        v = jload(os.path.join(D, 'verdict', 'data', 'verdict.json'), {}) or {}
+        for r in ((v.get('back') or {}).get('k200') or {}).get('rows', []):
+            s.verdict.setdefault(r['target_date'], dict(p=r['p'], src='재현'))
+        for r in (v.get('log') or {}).get('rows', []):
+            if r.get('target') == 'k200' and r.get('h') == 1 and r.get('made', '') < r['target_date'] + ' 09:00':
+                cur = s.verdict.get(r['target_date'])
+                if cur is None or cur.get('src') != '기록' or r['made'] >= cur.get('made', ''):
+                    s.verdict[r['target_date']] = dict(p=r['p_up'], src='기록', made=r['made'])
+        # 코스피 대시보드: 정밀 검증 확률·국면(금투협 자료가 하루 늦어 2거래일 전 값만 씀), 매수·매도 최적화 신호(전 거래일 저녁 값)
+        try:
+            q = pd.read_csv(os.path.join(D, 'data', 'q_daily.csv')); s.q = {r['date']: r for r in q.to_dict('records')}; s.qdates = sorted(s.q)
+        except Exception: s.q, s.qdates = {}, []
+        s.sig = {}
+        for f, side in (('buy3.csv', 1), ('sell3.csv', -1)):
+            try:
+                for r in csv.DictReader(open(os.path.join(D, 'data', f), encoding='utf-8')): s.sig.setdefault(r['date'], set()).add(side)
+            except Exception: pass
+        # 선물옵션·야간선물·간밤 미국: 장중 도달 확률이 쓰는 일별 표(야간선물 %, 간밤 S&P500 %, VIX 변화)
+        try:
+            ft = pd.read_csv(os.path.join(ROOT, 'reach', 'out', 'intra_table.csv')); s.feat = {r['date']: r for r in ft[['date', 'night', 'us_on', 'vix_on', 'park', 'pm10']].to_dict('records')}
+        except Exception: s.feat = {}
+        s.tmap = jload(os.path.join(ROOT, 'theme', 'data', 'themes.json'), {}) or {}
+        s.snap = jload(os.path.join(st, 'snap.json'), {})         # 전날 저녁에 찍어 둔 값(통합 명단 상위·AI 경고판 단계) — 날짜는 '쓸 날'
+
+    def q_asof(s, d, lag=2):
+        i = bisect_left(s.qdates, d) - lag
+        return s.q[s.qdates[i]] if i >= 0 else None
+
+    def sig_prev(s, d):
+        i = bisect_left(s.qdates, d) - 1
+        return s.sig.get(s.qdates[i], set()) if i >= 0 else set()
+
+    def flow(s, d):
+        """돈의 흐름(실시간 수급): 코스피200 선물 외국인 누적 순매수(계약) — (하루 중 초, 값) 배열"""
+        if d in s._flow: return s._flow[d]
+        r = None
+        if s.flow_dir:
+            p = os.path.join(s.flow_dir, 'flow', d[:7], d + '.csv')
+            if os.path.exists(p):
+                try:
+                    f = pd.read_csv(p, usecols=['ts', 'f_frgn_ntby_qty']).dropna()
+                    hh = f['ts'].str.split(':', expand=True).astype(int); f['s'] = hh[0] * 3600 + hh[1] * 60 + hh[2]
+                    f = f.sort_values('s'); r = (f['s'].to_numpy(), f['f_frgn_ntby_qty'].to_numpy(float))      # (초, 누적 순매수 계약)
+                except Exception: r = None
+        s._flow[d] = r; return r
+
+    def theme(s, d):
+        """테마 강세: 5분 눈금 묶음 점수·판정(t 'HH:MM', gid, score, state)"""
+        if d in s._theme: return s._theme[d]
+        r = None
+        if s.theme_dir:
+            p = os.path.join(s.theme_dir, 'grp5', d + '.csv.gz')
+            if os.path.exists(p):
+                try: r = pd.read_csv(p, usecols=['t', 'gid', 'n', 'ret', 'value', 'score', 'state'])
+                except Exception: r = None
+        s._theme[d] = r; return r

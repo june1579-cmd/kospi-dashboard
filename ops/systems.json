@@ -201,6 +201,25 @@
    ]
   },
   {
+   "id": "paper",
+   "label": "모의투자 연구소",
+   "workflows": [
+    "paper"
+   ],
+   "claude_tasks": [
+    "모의투자 연구소"
+   ],
+   "fresh": [
+    {
+     "br": "main",
+     "path": "docs/paper/data/paper.json",
+     "label": "웹판 자료",
+     "max_h": 30,
+     "trading_only": true
+    }
+   ]
+  },
+  {
    "id": "lab",
    "label": "연구소·Signal A",
    "workflows": [

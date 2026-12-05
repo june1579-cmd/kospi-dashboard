@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모의투자 연구소 — 대시보드 신호로 하는 당일 모의 거래</title>
+<meta name="robots" content="noindex">
+<script src="../webnav.js" defer></script>
+<style>
+/* 설계: 표가 주인공(에이전트 성적표) → 줄을 누르면 아래에 자세히. 색은 기존 웹판과 같은 뜻(빨강 = 오름·이익, 파랑 = 내림·손실), 그래프 선은 한 가지 색. */
+:root{--up:#d62828;--dn:#1f5fd6;--ok:#15803d;--bad:#c62828;--mut:#5f6b76;--bd:#e3e6ea;--bg:#fff;--ink:#14181d;--s1:#257de0;--warn:#9a6700}
+@media (prefers-color-scheme:dark){:root{--bg:#121519;--ink:#e8eaed;--bd:#2c3239;--mut:#9aa3ad;--up:#ff5c5c;--dn:#5b9bff;--ok:#3ccf74;--bad:#ff6b6b;--s1:#338ced;--warn:#e3b341}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+.w{max-width:1040px;margin:0 auto;padding:12px 14px 48px}h1{font-size:20px;margin:6px 0 2px}h2{font-size:16px;margin:26px 0 6px;padding-top:10px;border-top:1px solid var(--bd)}h3{font-size:14px;margin:14px 0 4px}
+.mut{color:var(--mut);font-size:13px}.sm{font-size:12px}p{margin:6px 0}a{color:inherit}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:10px 0}
+.card{border:1px solid var(--bd);border-radius:10px;padding:10px 12px}.card .k{font-size:12px;color:var(--mut)}.card b{font-size:19px;display:block;margin:2px 0;font-variant-numeric:tabular-nums}.card .d{font-size:12px;color:var(--mut)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.up{color:var(--up)}.dn{color:var(--dn)}.wn{color:var(--warn)}
+.tw{overflow-x:auto;border:1px solid var(--bd);border-radius:10px;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:5px 7px;border-bottom:1px solid var(--bd);text-align:right;font-size:13px;white-space:nowrap}
+th{font-weight:600;color:var(--mut);font-size:12px;background:color-mix(in srgb,var(--bd) 35%,transparent)}td.l,th.l{text-align:left}td.wrap{white-space:normal;min-width:150px}
+tr:last-child td{border-bottom:0}tr.pick td{background:color-mix(in srgb,var(--s1) 10%,transparent)}tr.grp td{background:color-mix(in srgb,var(--bd) 22%,transparent);font-weight:600;font-size:12px;color:var(--mut);text-align:left}
+tr.row{cursor:pointer}.tag{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:0 8px;font-size:12px;font-weight:600}
+.note{border-left:3px solid var(--bd);padding:4px 10px;margin:8px 0;color:var(--mut);font-size:13px}details{margin:8px 0}summary{cursor:pointer;color:var(--mut);font-size:13px}
+.st{margin:8px 0;padding:8px 10px;border-radius:8px;border:1px solid var(--bad);color:var(--bad);font-size:13px}
+.fig{position:relative;border:1px solid var(--bd);border-radius:10px;padding:10px 10px 6px;margin:6px 0}.fig svg{display:block;width:100%;height:auto;overflow:visible}.fig .ft{font-size:13px;font-weight:600;margin:0 2px 4px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;line-height:1.4;padding:5px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-110%);display:none;z-index:5}
+.lg{display:flex;gap:14px;font-size:12px;color:var(--mut);margin:2px 2px 4px}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}select,button.sw{font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:4px 8px}button.sw[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hm td{text-align:center;padding:0;border:2px solid var(--bg);height:34px;min-width:52px;font-size:12px;border-radius:4px}.hm th{background:none;text-align:center}.hm td.na{color:var(--mut)}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;font-size:13px;margin:6px 0}.kv dt{color:var(--mut)}.kv dd{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>모의투자 연구소</h1>
+<div class="mut">모든 대시보드의 확률·신호를 그 시각에 알 수 있던 값만으로 읽어, 1분봉 위에서 <b>당일에 사고 당일에 파는</b> 모의 거래를 자동으로 합니다. 수수료·세금·슬리피지를 뺀 값이고, 계산은 GitHub 에서만 하며 규칙은 잠가 둡니다. 실제 주문은 내지 않습니다.</div>
+<div id="app"><p class="mut">불러오는 중…</p></div>
+<p class="mut sm" style="margin-top:28px">모의 거래 결과이며 투자 권유가 아닙니다. 과거 성적이 앞으로의 수익을 뜻하지 않습니다.</p>
+</div>
+<script>
+'use strict';
+var D = null, PICK = null, HM = {src: null, part: 'all'};
+function esc(s){return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function nn(v){return v == null || isNaN(v);}
+function f(v, n){return nn(v) ? '–' : Number(v).toFixed(n == null ? 1 : n);}
+function sg(v, n, unit){ if (nn(v)) return '–'; var s = (v > 0 ? '+' : '') + Number(v).toFixed(n == null ? 2 : n) + (unit == null ? '%' : unit); return '<span class="' + (v > 0 ? 'up' : v < 0 ? 'dn' : '') + '">' + s + '</span>'; }
+function pc(v){return nn(v) ? '–' : Number(v).toFixed(0) + '%';}
+function md(d){return d ? d.slice(5).replace('-', '/') : '–';}
+function tbl(head, rows, cls){
+  var h = '<div class="tw"><table' + (cls ? ' class="' + cls + '"' : '') + '><thead><tr>' + head.map(function(x){var l = x.charAt(0) === '<'; return '<th' + (l ? ' class="l"' : '') + '>' + (l ? x.slice(1).replace('!', '') : x) + '</th>';}).join('') + '</tr></thead><tbody>';
+  rows.forEach(function(r){
+    if (r.grp){ h += '<tr class="grp"><td colspan="' + head.length + '">' + r.grp + '</td></tr>'; return; }
+    var cells = r.c || r; h += '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.id ? ' data-id="' + esc(r.id) + '"' : '') + '>' + cells.map(function(x, i){var l = head[i] && head[i].charAt(0) === '<'; return '<td' + (l ? ' class="l' + (head[i].indexOf('!') > 0 ? ' wrap' : '') + '"' : '') + '>' + x + '</td>';}).join('') + '</tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+function gradeTag(g){ var c = {'통과':'ok', '관찰':'wn', '미달':'bad'}[g] || 'mut'; return '<span class="tag ' + c + '">' + esc(g) + '</span>'; }
+function baseTxt(b){ if (!b || (nn(b.long) && nn(b.short))) return '–'; var a = []; if (!nn(b.long)) a.push('매수 ' + sg(b.long, 2)); if (!nn(b.short)) a.push('매도 ' + sg(b.short, 2)); return a.join(' · '); }
+
+// ───────── 그래프: 누적 순수익률(한 줄) — 십자선·말풍선
+function lineFig(a){
+  var eq = a.eq || []; if (eq.length < 2) return '<p class="mut">거래가 2일 이상 쌓이면 누적 그래프가 나옵니다.</p>';
+  var W = 1000, H = 250, L = 46, R = 14, T = 12, B = 26, n = eq.length;
+  var ys = eq.map(function(e){return e[1];}), lo = Math.min.apply(null, ys.concat([0])), hi = Math.max.apply(null, ys.concat([0])); if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
+  var pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  var x = function(i){return L + (W - L - R) * (n === 1 ? 0.5 : i / (n - 1));}, y = function(v){return T + (H - T - B) * (1 - (v - lo) / (hi - lo));};
+  var step = Math.pow(10, Math.floor(Math.log10((hi - lo) / 3))); if ((hi - lo) / step > 8) step *= 5; else if ((hi - lo) / step > 4) step *= 2;
+  var g = ''; for (var v = Math.ceil(lo / step) * step; v <= hi; v += step) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--bd)" stroke-width="' + (Math.abs(v) < 1e-9 ? 1.5 : 1) + '"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="var(--mut)">' + (v > 0 ? '+' : '') + (Math.abs(step) < 1 ? v.toFixed(1) : v.toFixed(0)) + '%</text>';
+  var lastM = '', xt = ''; eq.forEach(function(e, i){ var m = e[0].slice(0, 7); if (m !== lastM){ lastM = m; if (i > 0 || n < 40) xt += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="11" fill="var(--mut)">' + m.slice(2).replace('-', '/') + '</text>'; } });
+  var mark = function(d, label){ if (!d) return ''; var i = -1; for (var k = 0; k < n; k++) if (eq[k][0] >= d){ i = k; break; } if (i <= 0) return ''; return '<line x1="' + x(i) + '" x2="' + x(i) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--mut)" stroke-dasharray="4 4" stroke-width="1"/><text x="' + (x(i) + 5) + '" y="' + (T + 11) + '" font-size="11" fill="var(--mut)">' + label + '</text>'; };
+  var path = eq.map(function(e, i){return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(e[1]).toFixed(1);}).join('');
+  return '<div class="fig" data-fig="line"><div class="ft">누적 순수익률(거래별 % 단순 합계) — ' + esc(a.board) + ' · ' + esc(a.name) + '</div><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="누적 순수익률 그래프">' + g + xt + mark(a.cut, '뒤 구간(시험) 시작') + mark(D.start_live, '실전 기록 시작')
+    + '<path d="' + path + '" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/><line class="ch" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--mut)" stroke-width="1" style="display:none"/><circle class="cd" r="4.5" fill="var(--s1)" stroke="var(--bg)" stroke-width="2" style="display:none"/>'
+    + '<rect class="hit" x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '" fill="transparent"/></svg><div class="tip"></div></div>';
+}
+function wireLine(a){
+  var fig = document.querySelector('[data-fig="line"]'); if (!fig) return; var eq = a.eq, n = eq.length, svg = fig.querySelector('svg'), hit = fig.querySelector('.hit'), ch = fig.querySelector('.ch'), cd = fig.querySelector('.cd'), tip = fig.querySelector('.tip');
+  var W = 1000, H = 250, L = 46, R = 14, T = 12, B = 26; var ys = eq.map(function(e){return e[1];}), lo = Math.min.apply(null, ys.concat([0])), hi = Math.max.apply(null, ys.concat([0])); if (hi - lo < 1) { hi += 0.5; lo -= 0.5; } var pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  var mv = function(ev){ var r = svg.getBoundingClientRect(), px = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left) / r.width * W; var i = Math.max(0, Math.min(n - 1, Math.round((px - L) / (W - L - R) * (n - 1))));
+    var X = L + (W - L - R) * (i / (n - 1)), Y = T + (H - T - B) * (1 - (eq[i][1] - lo) / (hi - lo)); ch.setAttribute('x1', X); ch.setAttribute('x2', X); ch.style.display = ''; cd.setAttribute('cx', X); cd.setAttribute('cy', Y); cd.style.display = '';
+    tip.innerHTML = eq[i][0] + ' · 누적 ' + (eq[i][1] > 0 ? '+' : '') + eq[i][1].toFixed(2) + '%'; tip.style.display = 'block'; tip.style.left = Math.max(70, Math.min(r.width - 70, X / W * r.width)) + 'px'; tip.style.top = (Y / H * r.height + 10) + 'px'; };
+  var out = function(){ ch.style.display = 'none'; cd.style.display = 'none'; tip.style.display = 'none'; };
+  hit.addEventListener('mousemove', mv); hit.addEventListener('touchstart', mv, {passive: true}); hit.addEventListener('touchmove', mv, {passive: true}); hit.addEventListener('mouseleave', out); hit.addEventListener('touchend', out);
+}
+// ───────── 그래프: 하루 중 고가·저가가 나온 시각(두 묶음 막대)
+function todFig(t){
+  var W = 1000, H = 230, L = 36, R = 8, T = 16, B = 26, n = t.bins.length, mx = Math.max.apply(null, t.hi.concat(t.lo)), top = Math.ceil(mx / 10) * 10, bw = (W - L - R) / n, w = Math.min(22, bw * 0.3);
+  var y = function(v){return T + (H - T - B) * (1 - v / top);}, g = '';
+  for (var v = 0; v <= top; v += 10) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--bd)"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="var(--mut)">' + v + '%</text>';
+  var bar = function(x0, v, col, lab){ var h = Math.max(0, y(0) - y(v)), r = Math.min(4, h); return '<path class="b" data-t="' + lab + '" d="M' + x0 + ' ' + y(0) + 'V' + (y(v) + r) + 'Q' + x0 + ' ' + y(v) + ' ' + (x0 + r) + ' ' + y(v) + 'H' + (x0 + w - r) + 'Q' + (x0 + w) + ' ' + y(v) + ' ' + (x0 + w) + ' ' + (y(v) + r) + 'V' + y(0) + 'Z" fill="' + col + '"/>'; };
+  var ih = t.hi.indexOf(Math.max.apply(null, t.hi)), il = t.lo.indexOf(Math.max.apply(null, t.lo));
+  t.bins.forEach(function(b, i){ var cx = L + bw * (i + 0.5); g += bar(cx - w - 1, t.hi[i], 'var(--up)', b + '~ 고가가 나온 날 ' + t.hi[i] + '%') + bar(cx + 1, t.lo[i], 'var(--dn)', b + '~ 저가가 나온 날 ' + t.lo[i] + '%') + '<text x="' + cx + '" y="' + (H - 7) + '" text-anchor="middle" font-size="11" fill="var(--mut)">' + b + '</text>';
+    if (i === ih) g += '<text x="' + (cx - w / 2 - 1) + '" y="' + (y(t.hi[i]) - 4) + '" text-anchor="middle" font-size="11" fill="var(--ink)">' + t.hi[i] + '%</text>'; if (i === il) g += '<text x="' + (cx + w / 2 + 1) + '" y="' + (y(t.lo[i]) - 4) + '" text-anchor="middle" font-size="11" fill="var(--ink)">' + t.lo[i] + '%</text>'; });
+  return '<div class="fig" data-fig="tod"><div class="ft">하루 중 고가·저가가 나온 시각(30분 칸, KODEX 200, ' + t.n + '거래일)</div><div class="lg"><span><i style="background:var(--up)"></i>그날 고가</span><span><i style="background:var(--dn)"></i>그날 저가</span></div><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="고가·저가 시각 분포">' + g + '</svg><div class="tip"></div></div>';
+}
+function wireTips(sel){ var fig = document.querySelector(sel); if (!fig) return; var tip = fig.querySelector('.tip');
+  fig.querySelectorAll('[data-t]').forEach(function(el){ var show = function(){ var r = fig.getBoundingClientRect(), b = el.getBoundingClientRect(); tip.textContent = el.getAttribute('data-t'); tip.style.display = 'block'; tip.style.left = Math.max(90, Math.min(r.width - 90, b.left - r.left + b.width / 2)) + 'px'; tip.style.top = (b.top - r.top) + 'px'; };
+    el.addEventListener('mouseenter', show); el.addEventListener('touchstart', show, {passive: true}); el.addEventListener('mouseleave', function(){tip.style.display = 'none';}); }); }
+// ───────── 시각별 지도(들어가는 시각 × 나오는 시각)
+function heat(){
+  var T = D.timing || []; if (!T.length) return '<p class="mut">자료가 쌓이면 나옵니다.</p>';
+  if (!HM.src) HM.src = T[0].id; var src = T.filter(function(x){return x.id === HM.src;})[0] || T[0];
+  var ins = [], outs = []; src.rows.forEach(function(r){ if (ins.indexOf(r.t_in) < 0) ins.push(r.t_in); if (outs.indexOf(r.t_out) < 0) outs.push(r.t_out); }); ins.sort(); outs.sort();
+  var key = HM.part === 'test' ? 'test_mean' : 'mean', nk = HM.part === 'test' ? 'test_n' : 'n', mx = 0.05; src.rows.forEach(function(r){ if (!nn(r[key])) mx = Math.max(mx, Math.abs(r[key])); });
+  var h = '<div class="bar"><label class="mut" for="hsrc">방향을 정하는 곳</label><select id="hsrc">' + T.map(function(x){return '<option value="' + esc(x.id) + '"' + (x.id === src.id ? ' selected' : '') + '>' + esc(x.name) + '</option>';}).join('') + '</select>'
+    + '<button class="sw" data-part="all" aria-pressed="' + (HM.part === 'all') + '">전체 기간</button><button class="sw" data-part="test" aria-pressed="' + (HM.part === 'test') + '">뒤 구간(시험)만</button></div>';
+  h += '<div class="fig" data-fig="heat"><div class="ft">평균 순수익률(%) — 세로 = 들어가는 시각, 가로 = 나오는 시각</div><div class="tw" style="border:0"><table class="hm"><thead><tr><th></th>' + outs.map(function(o){return '<th>' + o + ' 매도</th>';}).join('') + '</tr></thead><tbody>';
+  ins.forEach(function(i){ h += '<tr><th>' + i + ' 진입</th>' + outs.map(function(o){ var r = src.rows.filter(function(x){return x.t_in === i && x.t_out === o;})[0]; if (!r || nn(r[key])) return '<td class="na">·</td>';
+      var v = r[key], a = Math.round(Math.min(1, Math.abs(v) / mx) * 55); return '<td data-t="' + i + ' → ' + o + ' · ' + r[nk] + '건 · 평균 ' + (v > 0 ? '+' : '') + v.toFixed(3) + '%' + (HM.part === 'test' ? ' · 적중 ' + f(r.test_hit, 0) + '%' : ' · 적중 ' + f(r.hit, 0) + '%') + '" style="background:color-mix(in oklab,' + (v >= 0 ? 'var(--up)' : 'var(--dn)') + ' ' + a + '%,color-mix(in srgb,var(--bd) 45%,var(--bg)))">' + (v > 0 ? '+' : '') + v.toFixed(2) + '</td>'; }).join('') + '</tr>'; });
+  h += '</tbody></table></div><div class="lg" style="margin-top:6px"><span><i style="background:var(--dn)"></i>손실 −' + mx.toFixed(2) + '%</span><span><i style="background:color-mix(in srgb,var(--bd) 45%,var(--bg))"></i>0</span><span><i style="background:var(--up)"></i>이익 +' + mx.toFixed(2) + '%</span><span>칸에 손을 대면 건수·적중률이 보입니다</span></div><div class="tip"></div></div>';
+  return h;
+}
+function bestTiming(){
+  var rows = []; (D.timing || []).forEach(function(s){ if (s.id === 'always') return; s.rows.forEach(function(r){ if (r.sel_n >= 8 && r.sel_mean > 0) rows.push({s: s.name, r: r}); }); });
+  rows.sort(function(a, b){return b.r.sel_mean - a.r.sel_mean;}); rows = rows.slice(0, 12);
+  if (!rows.length) return '<p class="mut">앞 구간 거래 8건 이상이면서 평균이 0보다 큰 시각이 아직 없습니다.</p>';
+  return tbl(['<방향을 정하는 곳!', '진입', '매도', '앞 구간 평균', '앞 건수', '뒤 구간 평균', '뒤 건수', '뒤 적중'], rows.map(function(x){var r = x.r; return [esc(x.s), r.t_in, r.t_out, sg(r.sel_mean, 3), r.sel_n, sg(r.test_mean, 3), r.test_n, pc(r.test_hit)];}));
+}
+// ───────── 에이전트 표·자세히
+function agentTable(){
+  var rows = [], last = null;
+  D.agents.forEach(function(a){ if (a.board !== last){ rows.push({grp: esc(a.board)}); last = a.board; }
+    var c = a.champ, al = c.all || {}, te = c.test || {}, lv = a.live || {};
+    rows.push({cls: 'row' + (a.id === PICK ? ' pick' : ''), id: a.id, c: [esc(a.name) + (a.forward ? ' <span class="mut sm">(실전만)</span>' : ''), gradeTag(a.grade), al.n || 0, pc(al.hit), sg(al.mean, 3), te.n ? sg(te.mean, 3) + ' <span class="mut sm">(' + te.n + '건)</span>' : '–', baseTxt(c.base), lv.n ? sg(lv.sum, 2) + ' <span class="mut sm">(' + lv.n + '건)</span>' : '–']}); });
+  return tbl(['<에이전트!', '등급', '거래', '적중', '평균', '뒤 구간 평균', '견줄 값(같은 날 무조건)', '실전 합계'], rows);
+}
+function detail(){
+  var a = D.agents.filter(function(x){return x.id === PICK;})[0]; if (!a) return '';
+  var c = a.champ, h = '<h3>' + esc(a.board) + ' · ' + esc(a.name) + ' ' + gradeTag(a.grade) + '</h3><p class="mut">' + esc(a.desc) + ' 신호를 아는 시각: ' + esc(a.time) + '.</p>';
+  h += '<dl class="kv"><dt>지금 쓰는 설정</dt><dd>' + (esc(c.text) || '고정') + '</dd><dt>시험한 꼴</dt><dd>' + a.n_var + '가지(거래가 한 번이라도 난 꼴 ' + a.n_var_traded + '가지)</dd><dt>자료 기간</dt><dd>' + (a.first ? a.first + ' ~ ' + a.last + ' · 거래가 난 날 ' + a.days + '일' + (a.cut ? ' · ' + a.cut + ' 부터 뒤 구간(시험)' : '') : '아직 없음') + '</dd>'
+    + (a.synth_share != null ? '<dt>합성 값 비율</dt><dd>' + f(a.synth_share, 0) + '%(실제 분봉이 없어 KODEX 200 으로 만든 값으로 계산한 거래)</dd>' : '') + '</dl>';
+  var st = function(nm, s, extra){ return [nm, s.n || 0, pc(s.hit), sg(s.mean, 3), sg(s.sum, 2), sg(s.gross, 3), nn(s.cost) ? '–' : f(s.cost, 3) + '%', nn(s.mdd) ? '–' : '−' + f(s.mdd, 2) + '%', extra || '']; };
+  h += tbl(['<구간', '거래', '적중', '평균(순)', '합계', '비용 전 평균', '거래당 비용', '가장 깊은 낙폭', 'p'], [st('전체', c.all), st('앞 구간(고르는 데 씀)', c.sel), st('뒤 구간(시험)', c.test, nn(c.p) ? '–' : f(c.p, 3)), st('실전(' + md(D.start_live) + '~)', a.live || {}), st('상승 쪽 거래', (a.by_dir || {}).up || {}), st('하락 쪽 거래', (a.by_dir || {}).dn || {})]);
+  if (c.base && (!nn(c.base.long) || !nn(c.base.short))) h += '<p class="mut">견줄 값(뒤 구간, 같은 날·같은 시각·같은 종목): 무조건 ' + baseTxt(c.base) + ' — 방향을 고르는 눈이 없어도 얻었을 몫입니다. 이보다 나아야 "통과"입니다.</p>';
+  if (a.diag) h += '<p class="mut">방향 진단(비용 없음, ' + a.diag.n + '일): 이 방향이 <b>전날 종가→오늘 종가</b>로는 ' + pc(a.diag.cc) + ', <b>전날 종가→시가(갭)</b>로는 ' + pc(a.diag.gap) + ', <b>시가→15:15(당일 거래가 먹을 수 있는 몫)</b>로는 ' + pc(a.diag.oc) + ' 맞았습니다.</p>';
+  if (a.chal) h += '<div class="note"><b>이번 도전자</b>(앞 구간에서 고른 1개) — ' + esc(a.chal.text) + '<br>앞 구간 ' + (a.chal.sel.n || 0) + '건 평균 ' + sg(a.chal.sel.mean, 3) + ' → 뒤 구간 ' + (a.chal.test.n || 0) + '건 평균 ' + sg(a.chal.test.mean, 3) + (nn(a.chal.p) ? '' : ' · p ' + f(a.chal.p, 3)) + '<br>판정: ' + (a.chal.passed ? '<span class="ok">' + esc(a.chal.why) + '</span>' : esc(a.chal.why)) + '</div>';
+  h += lineFig(a);
+  if ((a.recent || []).length) h += '<h3>최근 거래</h3>' + tbl(['날짜', '<종목', '', '진입', '매도', '나온 까닭', '순수익률', '<근거!'], a.recent.map(function(t){return [md(t.date), esc(t.name), t.side, t.t_in + ' ' + Number(t.px_in).toLocaleString(), t.t_out + ' ' + Number(t.px_out).toLocaleString(), t.why, sg(t.net, 2), esc(t.note)];}));
+  return h;
+}
+function render(){
+  var d = D, h = '', ag = d.agents.filter(function(a){return !a.base;});
+  var cnt = function(g){return ag.filter(function(a){return a.grade === g;}).length;}, lv = d.live || {}, lsum = 0; (lv.rows || []).forEach(function(r){ if (r.agent !== 'base_long' && r.agent !== 'base_short') lsum += Number(r.net) || 0; });
+  h += '<div class="mut sm">계산 ' + esc(d.built) + ' · 분봉 ' + d.cov.bars.first + ' ~ ' + d.cov.bars.last + '(' + d.cov.bars.days + '거래일) · 마지막 거래일 ' + d.last_date + ' · 다음 거래일 ' + d.next_date + '</div>';
+  h += '<div class="sum"><div class="card"><div class="k">실전 기록(' + md(d.start_live) + '~)</div><b>' + (lv.n ? (lsum > 0 ? '+' : '') + lsum.toFixed(2) + '%' : '아직 없음') + '</b><div class="d">' + (lv.n ? lv.n + '건 · ' + (lv.by_date || []).length + '거래일 · 거래별 순수익률 단순 합계(견줄 대상 제외)' : md(d.start_live) + ' 장부터 쌓입니다. 한 번 적은 줄은 다시 계산하지 않습니다.') + '</div></div>'
+    + '<div class="card"><div class="k">에이전트 등급</div><b><span class="ok">통과 ' + cnt('통과') + '</span> · 관찰 ' + cnt('관찰') + ' · <span class="bad">미달 ' + cnt('미달') + '</span></b><div class="d">기록 없음 ' + cnt('기록 없음') + ' · 모두 ' + ag.length + '개(견줄 대상 ' + (d.agents.length - ag.length) + '개 따로)</div></div>'
+    + '<div class="card"><div class="k">시험한 거래 꼴</div><b>' + Number(d.tried_now).toLocaleString() + '가지</b><div class="d">' + d.rounds.n + '번째 실행 · 누적 ' + Number(d.rounds.tried).toLocaleString() + '번 시험(' + esc(d.rounds.first) + '~)</div></div>'
+    + '<div class="card"><div class="k">설정 자동 변경</div><b>' + (d.promotions || []).length + '건</b><div class="d">잠금 기준을 통과한 도전자만 자동 반영합니다.</div></div></div>';
+  h += '<div id="memo"></div><h2>마지막 거래일(' + d.last_date + ')의 모의 거래</h2>';
+  h += (d.today || []).length ? tbl(['<에이전트', '<종목', '', '진입', '매도', '순수익률', '<근거!'], d.today.map(function(t){ var a = d.agents.filter(function(x){return x.id === t.agent;})[0] || {}; return [esc((a.board || '') + ' · ' + (a.name || t.agent)), esc(t.name), t.side, t.t_in + ' ' + Number(t.px_in).toLocaleString(), t.t_out + ' ' + Number(t.px_out).toLocaleString(), sg(t.net, 2), esc(t.note)]; })) : '<p class="mut">이날은 조건에 맞은 거래가 없었습니다.</p>';
+  h += '<h2>에이전트 성적표</h2><p class="mut">줄을 누르면 아래에 자세히 나옵니다. 평균 = 거래 한 번의 순수익률(비용 뺀 값). "뒤 구간" = 설정을 고르는 데 쓰지 않은 뒤쪽 40% 날짜. "실전" = ' + md(d.start_live) + ' 부터 그날 장이 열리기 전 설정으로 낸 거래.</p>' + agentTable() + '<div id="detail">' + detail() + '</div>';
+  h += '<h2>가장 좋은 매수·매도 시각 찾기</h2><p class="mut">같은 방향을 KODEX 200(하락 쪽은 인버스)으로 거래했을 때, 들어가는 시각과 나오는 시각에 따라 성적이 어떻게 달라지는지입니다. 비용 포함.</p><div id="heat">' + heat() + '</div><h3>앞 구간에서 좋았던 시각이 뒤 구간에서도 좋았나</h3><p class="mut">앞 구간 평균이 높은 순서 12개 — 뒤 구간 값이 함께 좋아야 믿을 만합니다.</p>' + bestTiming();
+  if (d.tod) { h += '<h2>바탕 값: 아무것도 보지 않았을 때의 하루</h2>' + todFig(d.tod) + '<details><summary>표로 보기 · 시가 대비 평균 흐름</summary>' + tbl(['시각', '고가가 나온 날', '저가가 나온 날'], d.tod.bins.map(function(b, i){return [b + '~', d.tod.hi[i] + '%', d.tod.lo[i] + '%'];})) + tbl(['시각', '시가 대비 평균', '시가보다 높았던 날'], d.tod.path.map(function(p){return [p.t, sg(p.mean, 3), pc(p.up)];})) + '</details>'; }
+  h += '<h2>대시보드에 돌려보내는 진단</h2><p class="mut">모의 거래 성적이 "미달"인 판은 까닭을 붙여 예측 검증단·업그레이드 에이전트에 넘깁니다. 그쪽의 잠금 기준을 통과한 수정만 대시보드에 자동 반영됩니다.</p>';
+  h += (d.feedback || []).length ? tbl(['<대시보드', '<에이전트', '거래', '적중', '평균', '<까닭!', '<요청!'], d.feedback.map(function(x){return [esc(x.board), esc(x.name), x.n, pc(x.hit), sg(x.mean, 3), esc(x.why), esc(x.ask)];})) : '<p class="mut">지금은 넘길 "미달" 판이 없습니다(거래 20건 이상인 판만 봅니다).</p>';
+  h += '<h3>설정 자동 변경 기록</h3>' + ((d.promotions || []).length ? tbl(['시각', '<에이전트', '<수정 전!', '<수정 후!', '뒤 구간'], d.promotions.map(function(p){return [esc(p.at), esc(p.name), esc(p.before), esc(p.after), (p.test.n || 0) + '건 · ' + sg(p.test.mean, 3) + ' · p ' + f(p.p, 3)];})) : '<p class="mut">아직 없습니다.</p>');
+  if ((lv.rows || []).length) h += '<h2>실전 기록 장부(최근 ' + lv.rows.length + '줄)</h2>' + tbl(['날짜', '<에이전트', '<종목', '', '진입', '매도', '까닭', '순수익률'], lv.rows.map(function(r){ var a = d.agents.filter(function(x){return x.id === r.agent;})[0] || {}; var tm = function(t){t = String(t); while (t.length < 6) t = '0' + t; return t.slice(0, 2) + ':' + t.slice(2, 4);}; return [md(r.date) + (Number(r.late) ? ' <span class="mut sm">(늦게 적음)</span>' : ''), esc(a.name || r.agent), esc(r.name), Number(r.side) > 0 ? '매수' : '매도', tm(r.t_in), tm(r.t_out), esc({time: '시간', stop: '손절', target: '목표가', close: '마감'}[r.why] || r.why), sg(Number(r.net), 2)]; }));
+  var c = d.rules.cost, g = d.rules.gate;
+  h += '<h2>잠금 규칙</h2><dl class="kv"><dt>주식</dt><dd>수수료 ' + c.stock.fee_pct + '% × 2 + 거래세 ' + c.stock.sell_tax_pct + '%(매도) + 호가 ' + c.stock.slip_ticks + '칸씩</dd><dt>ETF</dt><dd>수수료 ' + c.etf.fee_pct + '% × 2 + 호가 ' + c.etf.slip_ticks + '칸씩(거래세 없음)</dd><dt>선물</dt><dd>수수료 ' + c.fut.fee_pct + '% × 2 + 호가 ' + c.fut.slip_ticks + '칸(' + c.fut.tick + ')씩</dd><dt>체결</dt><dd>' + esc(c.fill) + '</dd><dt>시간</dt><dd>' + esc(d.rules.session.note) + '</dd><dt>수익률</dt><dd>' + esc(d.rules.returns) + '</dd><dt>자동 변경</dt><dd>' + esc(g.rule) + '</dd><dt>등급</dt><dd>' + esc(g.grade) + '</dd></dl>';
+  h += '<h3>자료 범위와 확인 불가</h3><p class="mut">레버리지·인버스 실제 분봉 ' + d.cov.etfx_days + '일 · 종목 분봉 ' + d.cov.stk_days + '일 · 장중 도달 확률 기록 ' + d.cov.hits_days + '일 · 통합 결론 ' + d.cov.verdict_days + '일(실제 기록 ' + d.cov.verdict_live + '일) · 장중 수급 ' + d.cov.flow_days + '일 · 테마 강세 ' + d.cov.theme_days + '일 · 전날 찍어 둔 값 ' + d.cov.snap_days + '일</p><ul class="mut">' + (d.notes || []).map(function(n){return '<li>' + esc(n) + '</li>';}).join('') + '</ul>';
+  document.getElementById('app').innerHTML = h; wire();
+}
+function memo(R){
+  var it = R && R.items && R.items[0], el = document.getElementById('memo'); if (!it || !el) return;
+  var li = function(t, a){ return (a && a.length) ? '<h3>' + t + '</h3><ul class="mut">' + a.map(function(x){return '<li>' + esc(x) + '</li>';}).join('') + '</ul>' : ''; };
+  el.innerHTML = '<h2>연구소 메모 — ' + esc(it.date) + '</h2><p>' + esc(it.summary) + '</p><details><summary>자세히(검증 · 평가 · 수정 · 넘긴 것) — ' + esc(it.by || '') + '</summary>' + li('검증', it.verify) + li('평가', it.evaluate) + li('수정', it.fix) + li('다른 에이전트에 넘긴 것', it.handover) + li('확인 불가', it.unknown) + '</details>';
+}
+function wire(){
+  document.querySelectorAll('tr.row').forEach(function(tr){ tr.addEventListener('click', function(){ PICK = tr.getAttribute('data-id'); document.querySelectorAll('tr.row').forEach(function(x){x.classList.toggle('pick', x === tr);}); document.getElementById('detail').innerHTML = detail(); wireDetail(); try { localStorage.setItem('paper_pick', PICK); } catch (e) {} }); });
+  wireDetail(); wireHeat(); wireTips('[data-fig="tod"]');
+}
+function wireDetail(){ var a = D.agents.filter(function(x){return x.id === PICK;})[0]; if (a && (a.eq || []).length > 1) wireLine(a); }
+function wireHeat(){ var s = document.getElementById('hsrc'); if (s) s.addEventListener('change', function(){ HM.src = s.value; document.getElementById('heat').innerHTML = heat(); wireHeat(); });
+  document.querySelectorAll('#heat button.sw').forEach(function(b){ b.addEventListener('click', function(){ HM.part = b.getAttribute('data-part'); document.getElementById('heat').innerHTML = heat(); wireHeat(); }); }); wireTips('[data-fig="heat"]'); }
+fetch('data/paper.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch(function(){ return fetch('data/paper.json').then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }).then(function(j){
+  D = j; try { PICK = localStorage.getItem('paper_pick'); } catch (e) {}
+  if (!D.agents.some(function(a){return a.id === PICK;})) { var c = D.agents.filter(function(a){return !a.base && (a.champ.all.n || 0) > 0;}); PICK = (c.filter(function(a){return a.id === 'ensemble';})[0] || c[0] || D.agents[0]).id; }
+  render();
+  fetch('data/report.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(memo).catch(function(){});
+}).catch(function(e){ document.getElementById('app').innerHTML = '<div class="st">자료를 읽지 못했습니다(' + esc(e.message) + '). 잠시 뒤 다시 열어 주세요.</div>'; });
+</script>
+</body>
+</html>
