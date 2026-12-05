@@ -3,7 +3,7 @@
 #   ① 모자란 1분봉 받기: KODEX 레버리지·인버스·인버스2X, 종목 에이전트가 살 수 있었던 종목(한국투자 조회만 — 주문은 내지 않는다, 가상 장부) → paper-data 가지
 #   ② 계산: 에이전트마다 모든 거래 꼴 시험 → 도전자 1개를 뒤 구간에서 시험 → 잠금 기준 통과 시 설정 자동 변경 → 실전 기록 → 다음 거래일용 값 찍기 → 웹판 자료
 #   ③ 자료·체결가 따로 대조(paper/verify.py — KRX 일별·한국투자 일별과 견줌) → docs/paper/data/verify.json
-#   ④ 카카오톡(alerts/paper.txt): 설정이 자동으로 바뀐 날 · 장부가 계산 밖에서 바뀐 날 · 대조에서 어긋남이 새로 나온 날만
+#   ④ 카카오톡(alerts/paper.txt): 설정이 자동으로 바뀐 날 · 장부가 계산 밖에서 바뀐 날만. 대조의 어긋남은 웹판에만 보인다(알림 없음)
 #   2026-12-05 사용자 지시 "로그인이 필요 없도록": 검증·알림을 전부 여기(GitHub)에서 한다. Claude 예약 작업은 로그인이 필요한 연결(PlayMCP)을 쓰지 않는다.
 #     예약 작업이 알릴 일이 있으면 alerts/paper.txt 를 올리면 된다(아래 push) — 그때는 계산 없이 카카오톡만 보낸다.
 #   2026-12-05 "판단과 검증에 필요한 과거 데이터": 장중 도달 확률 판의 지난 값 재계산(paper/board_history.py, 모자랄 때만) ·
@@ -79,6 +79,15 @@ jobs:
         with: {python-version: '3.12', cache: pip}
       - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
         if: ${{ env.skip != '1' }}
+      - name: 지난 값 채우기(장중 도달 확률 판 재계산 · 통합 명단·AI 경고판의 지난 저녁 값 — 모자랄 때만 · 분봉 받기보다 먼저 해서 되살린 명단 종목의 분봉도 받게 함)
+        if: ${{ env.skip != '1' }}
+        continue-on-error: true       # 못 채워도 계산은 한다(있는 날만으로)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
+          python paper/board_history.py --deriv _deriv/deriv/data --days 260 || echo "판 재계산 실패"
+          python paper/snap_history.py --bars _bars/bars || echo "저녁 값 되살리기 실패"
       - name: 모자란 1분봉 받기(레버리지·인버스·종목 — 조회만)
         if: ${{ env.skip != '1' && github.event.inputs.collect != 'no' }}
         continue-on-error: true       # 못 받아도 계산은 한다(레버리지·인버스는 합성 값, 종목은 다음 실행에서 다시)
@@ -86,16 +95,7 @@ jobs:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
         run: |
-          git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           python paper/collect.py --bars _bars/bars --pdata _pdata --theme _theme --days "${{ github.event.inputs.days || '400' }}"
-      - name: 지난 값 채우기(장중 도달 확률 판 재계산 · 통합 명단·AI 경고판의 지난 저녁 값 — 모자랄 때만)
-        if: ${{ env.skip != '1' }}
-        continue-on-error: true       # 못 채워도 계산은 한다(있는 날만으로)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python paper/board_history.py --deriv _deriv/deriv/data --days 260 || echo "판 재계산 실패"
-          python paper/snap_history.py --bars _bars/bars || echo "저녁 값 되살리기 실패"
       - name: 모의 거래 계산(모든 꼴 시험 · 도전자 시험 · 실전 기록 · 웹판 자료)
         if: ${{ env.skip != '1' }}
         run: python paper/run.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme
@@ -130,7 +130,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -q requests cryptography
-      - name: 카카오톡(설정 자동 변경 · 장부 이상 · 대조 어긋남 · 예약 작업이 올린 알림)
+      - name: 카카오톡(설정 자동 변경 · 장부 이상 · 예약 작업이 올린 알림)
         env:
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
           KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}

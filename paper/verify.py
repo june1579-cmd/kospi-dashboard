@@ -4,9 +4,13 @@
 #   ② KODEX 레버리지 1분봉 ↔ KRX ETF 일별(코스피 대시보드 수집 폴더 04_ETF시세_122630)          — 출처가 다름
 #   ③ KODEX 200·레버리지·인버스·인버스2X·종목 1분봉 ↔ 한국투자 일별 시세(조회만)                 — 같은 출처, 읽기·저장 실수를 잡음
 #   ④ 실전 장부와 마지막 거래일의 모든 진입가·청산가가 그날 저가~고가 안인가
-#   결과: docs/paper/data/verify.json. 어긋남이 새로 생기면 alerts/paper.txt 에 적어 카카오톡으로 알린다(워크플로가 보냄).
+#   결과: docs/paper/data/verify.json(웹판 '자료 대조' 칸). 카카오톡은 보내지 않는다 — 연구소 계열 알림은 "전보다 나은 결과가 나올 때만"(사용자 규칙).
+#     (2026-12-05 첫 실행에서 이 대조가 스스로 틀려 잘못된 알림 1건이 나갔다: ETF 분배금 수정주가·시간외 종가를 어긋남으로 셌음 → 아래 두 규칙으로 고치고 알림을 뺐다)
+#   읽는 법 두 가지:
+#     · 수정주가: 한국투자 지난 분봉은 ETF 분배금만큼 낮춰진 값(수정주가)으로 온다. 그래서 그날 시가·고가·저가가 일별(원주가)과 '같은 배율'로만 다르면 어긋남이 아니다(하루 안 수익률은 같음).
+#     · 마지막 거래일의 종가: 일별 종가에 시간외 단일가가 섞여 오므로 견주지 않는다(다음 날부터 견줌).
 #   python paper/verify.py --bars _bars/bars --pdata _pdata --deriv _deriv/deriv/data
-import argparse, csv, glob, json, os, subprocess, sys, time
+import argparse, csv, glob, json, os, sys, time
 from datetime import datetime, timedelta, timezone
 import pandas as pd
 
@@ -16,7 +20,7 @@ from paper.core import tick_etf, tick_stock
 
 OUT = os.path.join(ROOT, 'docs', 'paper', 'data', 'verify.json')
 kst = lambda: datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
-LATE = set()
+LATE = set(); FACT = {}       # FACT[(날짜, 종목)] = 분봉 ÷ 일별 원주가 배율(수정주가인 날만)
 ETFS = {'069500': 'KODEX 200', '122630': 'KODEX 레버리지', '114800': 'KODEX 인버스', '252670': 'KODEX 200선물인버스2X'}
 num = lambda v: pd.to_numeric(pd.Series(v).astype(str).str.replace(',', ''), errors='coerce').to_numpy()
 
@@ -35,14 +39,14 @@ def ohlc(df):
     return {k: v for k, v in r.to_dict('index').items()}
 
 
-def kis_daily(k, code, d1, d2):
+def kis_daily(k, code, d1, d2, adj='1'):
     """한국투자 일별 시세(원주가) — {날짜: (시가, 고가, 저가, 종가)}. 한 번에 100줄이라 창을 나눠 받는다"""
     from reach.kis import num as n_
     out = {}; e = datetime.fromisoformat(d2); s0 = datetime.fromisoformat(d1)
     while e >= s0:
         s = max(s0, e - timedelta(days=130))
         r = k.get('/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice', 'FHKST03010100',
-                  {'FID_COND_MRKT_DIV_CODE': 'J', 'FID_INPUT_ISCD': code, 'FID_INPUT_DATE_1': s.strftime('%Y%m%d'), 'FID_INPUT_DATE_2': e.strftime('%Y%m%d'), 'FID_PERIOD_DIV_CODE': 'D', 'FID_ORG_ADJ_PRC': '1'}, tries=4)
+                  {'FID_COND_MRKT_DIV_CODE': 'J', 'FID_INPUT_ISCD': code, 'FID_INPUT_DATE_1': s.strftime('%Y%m%d'), 'FID_INPUT_DATE_2': e.strftime('%Y%m%d'), 'FID_PERIOD_DIV_CODE': 'D', 'FID_ORG_ADJ_PRC': adj}, tries=4)
         if r.get('rt_cd') != '0': return None
         for x in r.get('output2') or []:
             d = x.get('stck_bsop_date')
@@ -51,19 +55,38 @@ def kis_daily(k, code, d1, d2):
     return out
 
 
-def cmp_day(b, day, tol, name):
+def cmp_day(b, day, tol, name, last=False):
     """분봉 요약 b 와 일별 (시가, 고가, 저가, 종가) 대조 → 어긋난 까닭(없으면 None).
-    분봉이 종가 단일가(15:30) 전에 끝난 날은 일별 고가·저가가 종가만큼 더 넓을 수 있다."""
-    o, h, l, c = day; full = b['t'] >= '153000'
+    분봉이 종가 단일가(15:30) 전에 끝난 날은 일별 고가·저가가 종가만큼 더 넓을 수 있다. last = 마지막 거래일(종가는 견주지 않음)."""
+    o, h, l, c = day; full = b['t'] >= '153000' and not last
     if abs(b['o'] - o) > tol: return f"{name} 시가 분봉 {b['o']:g} / 일별 {o:g}"
     if b.get('t0', '0') >= '093000':                       # 늦게 연 날(수능일·새해 첫 거래일): 분봉이 평소 시간대만 받아 장 끝부분이 없다 — 시가와 범위 안인지만 본다
         LATE.add(b.get('d', ''))
         return None if (b['h'] <= h + tol and b['l'] >= l - tol) else f"{name} 범위 밖 분봉 {b['l']:g}~{b['h']:g} / 일별 {l:g}~{h:g}"
     hi = b['h'] if full else max(b['h'], c); lo = b['l'] if full else min(b['l'], c)
-    if abs(hi - h) > tol: return f"{name} 고가 분봉 {hi:g} / 일별 {h:g}"
-    if abs(lo - l) > tol: return f"{name} 저가 분봉 {lo:g} / 일별 {l:g}"
+    if abs(hi - h) > tol and not (last and b['h'] <= h + tol): return f"{name} 고가 분봉 {hi:g} / 일별 {h:g}"
+    if abs(lo - l) > tol and not (last and b['l'] >= l - tol): return f"{name} 저가 분봉 {lo:g} / 일별 {l:g}"
     if full and abs(b['c'] - c) > tol: return f"{name} 종가 분봉 {b['c']:g} / 일별 {c:g}"
     return None
+
+
+def cmp_any(b, raw, adj, tol, name, last=False):
+    """원주가 일별과 같으면 통과. 아니면 수정주가 일별과 견주고, 그것도 아니면 '그날 값 전체가 같은 배율로만 다른지'(수정주가 배율) 본다.
+    → (어긋난 까닭 또는 None, 배율 또는 None)"""
+    r = cmp_day(b, raw, tol, name, last)
+    if r is None: return None, None
+    if adj and cmp_day(b, adj, tol, name, last) is None: return None, round(adj[0] / raw[0], 5) if raw[0] else None
+    o, h, l, c = raw
+    if o and h and l:
+        f = b['o'] / o; full = b['t'] >= '153000' and not last; late = b.get('t0', '0') >= '093000'
+        if abs(f - 1) < 0.05:                                                   # 분배금·권리 수정은 몇 % 안
+            sc = lambda v: v * f; t2 = max(tol, o * 0.0003)                      # 배율을 곱한 뒤 반올림 차이만큼 여유
+            if late: ok = b['h'] <= sc(h) + t2 and b['l'] >= sc(l) - t2
+            else:
+                hi = b['h'] if full else max(b['h'], sc(c)); lo = b['l'] if full else min(b['l'], sc(c))
+                ok = abs(hi - sc(h)) <= t2 and abs(lo - sc(l)) <= t2 and (not full or abs(b['c'] - sc(c)) <= t2)
+            if ok: return None, round(f, 5)
+    return r, None
 
 
 def main():
@@ -116,17 +139,19 @@ def main():
         from reach.kis import KIS
         k = KIS(gap=0.25)
         if not k.ok(): raise RuntimeError('KIS 키 없음')
-        bad, n, fail = [], 0, 0
+        bad, n, fail, adjn, fac = [], 0, 0, 0, {}
         for code, nm in ETFS.items():
-            dd = kis_daily(k, code, d1, d2)
+            dd = kis_daily(k, code, d1, d2); da = kis_daily(k, code, d1, d2, adj='0') or {}
             if dd is None: fail += 1; continue
             for d in dates:
                 b = E.get((d, code))
                 if not b or d not in dd: continue
-                n += 1; daily[d, code] = dd[d]; r = cmp_day(dict(b, d=d), dd[d], 0.01, nm)
+                n += 1; daily[d, code] = dd[d]; r, f_ = cmp_any(dict(b, d=d), dd[d], da.get(d), 0.01, nm, last=d == d2)
                 if r: bad.append(f'{d} {r}')
-        add('ETF 4종 1분봉 ↔ 한국투자 일별', '한국투자 일별 시세(같은 출처 — 읽기·저장 확인)', n, bad, fail)
-        bad, n, fail = [], 0, 0; by = {}
+                elif f_ and abs(f_ - 1) > 1e-4: adjn += 1; fac.setdefault(nm, set()).add(round(f_, 3)); FACT[d, code] = f_
+        add('ETF 4종 1분봉 ↔ 한국투자 일별', '한국투자 일별 시세(같은 출처 — 읽기·저장 확인)', n, bad, fail,
+            note=(f"분봉이 수정주가(분배금 반영)인 날 {adjn}건 — 그날 값이 같은 배율로만 달라 어긋남 아님: " + ' · '.join(f"{k_} 배율 {min(v)}~{max(v)}" for k_, v in fac.items())) if adjn else '')
+        bad, n, fail, adjn = [], 0, 0, 0; by = {}
         for (d, code) in SK: by.setdefault(code, []).append(d)
         for code, ds in sorted(by.items()):
             dd = kis_daily(k, code, min(ds), max(ds))
@@ -134,9 +159,10 @@ def main():
             for d in ds:
                 b = SK[d, code]
                 if d not in dd or b['n'] < 60: continue
-                n += 1; daily[d, code] = dd[d]; r = cmp_day(dict(b, d=d), dd[d], 0.01, code)
+                n += 1; daily[d, code] = dd[d]; r, f_ = cmp_any(dict(b, d=d), dd[d], None, 0.01, code, last=d == d2)
                 if r: bad.append(f'{d} {r}')
-        add('종목 1분봉 ↔ 한국투자 일별', '한국투자 일별 시세(같은 출처 — 읽기·저장 확인)', n, bad, fail)
+                elif f_ and abs(f_ - 1) > 1e-4: adjn += 1; FACT[d, code] = f_
+        add('종목 1분봉 ↔ 한국투자 일별', '한국투자 일별 시세(같은 출처 — 읽기·저장 확인)', n, bad, fail, note=f'분봉이 수정주가인 날 {adjn}건(같은 배율로만 다름)' if adjn else '')
     except Exception as e: add('ETF·종목 1분봉 ↔ 한국투자 일별', '한국투자 일별 시세', 0, [], note='확인 불가 — ' + repr(e)[:80])
     # ④ 체결가가 그날 저가~고가 안인가(실전 장부 + 마지막 거래일의 거래)
     try:
@@ -154,7 +180,7 @@ def main():
             code = key.get(r['inst'], r['inst'][4:] if r['inst'].startswith('STK:') else r['inst'])
             dv = daily.get((r['date'], code))
             if not dv: skip += 1; continue
-            lo, hi = dv[2], dv[1]; tk = 0.05 if code == 'FUT' else (tick_etf(lo) if code in ETFS else tick_stock(lo))
+            f_ = FACT.get((r['date'], code), 1.0); lo, hi = dv[2] * f_, dv[1] * f_; tk = 0.05 if code == 'FUT' else (tick_etf(lo) if code in ETFS else tick_stock(lo)); tk += lo * 0.0003 * (f_ != 1.0)
             n += 1
             for px in r['px']:
                 if px < lo - tk - 1e-6 or px > hi + tk + 1e-6: bad.append(f"{r['date']} {r['who']} {code} 값 {px:g} · 그날 {lo:g}~{hi:g}"); break
@@ -162,16 +188,10 @@ def main():
     except Exception as e: add('체결가가 그날 저가~고가 안', '일별 값', 0, [], note='확인 불가 — ' + repr(e)[:80])
 
     tot = sum(c['bad'] for c in checks)
-    try: prev = json.load(open(OUT, encoding='utf-8'))
-    except Exception: prev = {}
     res = dict(built=kst().strftime('%Y-%m-%d %H:%M KST'), ok=tot == 0, bad=tot, n=sum(c['n'] for c in checks), range=[d1, d2], checks=checks, took=round(time.time() - t0),
-               late_days=sorted(x for x in LATE if x), late_note='늦게 연 날(수능일·새해 첫 거래일 등)은 분봉이 평소 시간대만 있어 장 끝부분이 빠져 있다 — 시가와 범위만 대조했다')
+               late_days=sorted(x for x in LATE if x), late_note='늦게 연 날(수능일·새해 첫 거래일 등)은 분봉이 평소 시간대만 있어 장 끝부분이 빠져 있다 — 시가와 범위만 대조했다',
+               last_note=f'마지막 거래일({d2})의 종가는 일별 값에 시간외 단일가가 섞여 오므로 견주지 않았다(다음 날부터 견줌)')
     os.makedirs(os.path.dirname(OUT), exist_ok=True); json.dump(res, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    if tot and tot != prev.get('bad', 0):                                        # 어긋남이 새로 생기거나 달라진 날만 알림
-        ap_ = os.path.join(ROOT, 'alerts', 'paper.txt'); os.makedirs(os.path.dirname(ap_), exist_ok=True)
-        changed = bool(subprocess.run(['git', 'status', '--porcelain', '--', 'alerts/paper.txt'], cwd=ROOT, capture_output=True, text=True).stdout.strip())
-        L = [f"[모의투자 연구소] 자료 대조에서 어긋남 {tot}건 ({kst().strftime('%m/%d %H:%M')})"] + [f"· {c['name']}: {c['bad']}건 — {c['examples'][0]}" for c in checks if c['bad']][:5]
-        open(ap_, 'a' if changed else 'w', encoding='utf-8').write(('\n' if changed else '') + '\n'.join(L) + '\n')
     print(f"대조 끝: {res['n']}건 · 어긋남 {tot} · {res['took']}초", flush=True)
     return 0
 

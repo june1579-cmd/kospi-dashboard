@@ -175,6 +175,7 @@ function verify(V){
   var h = '<p>' + (V.ok ? '<span class="ok">어긋남 없음</span>' : '<span class="bad">어긋남 ' + V.bad + '건</span>') + ' · 견준 것 ' + Number(V.n).toLocaleString() + '건 · ' + esc(V.range[0]) + ' ~ ' + esc(V.range[1]) + ' · 대조 ' + esc(V.built) + '</p>';
   h += tbl(['<견준 것', '<견준 곳!', '건수', '어긋남', '<비고!'], V.checks.map(function(c){ return [esc(c.name), esc(c.src), Number(c.n).toLocaleString(), c.bad ? '<span class="bad">' + c.bad + '</span>' : (c.n ? '0' : '—'), esc([(c.examples || []).join(' / '), c.note, c.skipped ? '건너뜀 ' + c.skipped : ''].filter(Boolean).join(' · '))]; }));
   if ((V.late_days || []).length) h += '<p class="mut sm">' + esc(V.late_note) + ': ' + V.late_days.map(esc).join(', ') + '</p>';
+  if (V.last_note) h += '<p class="mut sm">' + esc(V.last_note) + '</p>';
   el.innerHTML = h;
 }
 function wire(){
