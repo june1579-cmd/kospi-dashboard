@@ -299,7 +299,8 @@
     "pc-notify",
     "pc-watchdog",
     "intraday-flow",
-    "kis-night-check"
+    "kis-night-check",
+    "kis-token"
    ],
    "fresh": [
     {
@@ -308,6 +309,12 @@
      "label": "분봉 기록 가지",
      "max_h": 48,
      "trading_only": true
+    },
+    {
+     "br": "kis-token",
+     "path": "token.json",
+     "label": "토큰 보관함(매일 06:10 갱신)",
+     "max_h": 30
     }
    ]
   },

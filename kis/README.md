@@ -25,6 +25,7 @@ Actions → **kis-connect-test** → Run workflow → `both`
 
 ## 참고
 - 접근토큰은 1분에 1번만 발급, 24시간 유효 → 파일에 저장해 재사용
+- 발급할 때마다 한투가 카카오톡 알림을 보냄 → GitHub 작업들은 **토큰 보관함**(`kis-token` 워크플로가 매일 06:10 한 번 받아 `kis-token` 가지에 암호화 저장, `reach/kis_vault.py`)을 같이 씀(2026-12-05). PC 분봉 수집기는 자기 `token.json` 으로 따로 저장해 씀
 - 모의투자 호출은 초당 1회 수준
 - KIS를 쓰는 워크플로는 `concurrency: kis-api` 한 줄로 묶어 같은 키가 동시에 돌지 않게 한다
 

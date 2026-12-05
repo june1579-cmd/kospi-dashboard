@@ -29,6 +29,21 @@ class K:
         return bool(self.key and self.secret)
 
     def auth(self):
+        if self.mode == "real":                 # 2026-12-05: 실전은 토큰 보관함(reach/kis_vault.py) 것을 먼저 쓴다 — 발급 카톡 알림 줄이기
+            try:
+                sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+                from reach import kis_vault as V
+                t, _, why = V.get(self.key, self.secret)
+                if t:
+                    self.token = t; print("KIS 토큰: 보관함 것 사용", flush=True); return True, ""
+                tok, exp = V.issue(self.key, self.secret, tries=3)
+                print(f"::warning::KIS 토큰 보관함을 못 써서 직접 발급함(카톡 알림 1번) — {why}", flush=True)
+                self.token = tok
+                try: print("KIS 토큰 보관함:", V.put(self.key, self.secret, tok, exp, why, "대체")[1], flush=True)
+                except Exception as e: print("KIS 토큰 보관함 쓰기 오류:", type(e).__name__, flush=True)
+                return True, ""
+            except Exception as e:
+                print("보관함 경로 실패 — 예전 방식으로 발급:", type(e).__name__, flush=True)
         try:
             r = requests.post(f"{self.base}/oauth2/tokenP", json={
                 "grant_type": "client_credentials", "appkey": self.key, "appsecret": self.secret}, timeout=15).json()

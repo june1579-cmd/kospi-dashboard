@@ -1,0 +1,58 @@
+# 한국투자(KIS) 접근토큰 보관함 갱신(2026-12-05, 사용자 요청 — "한투 토큰 문자가 카카오톡으로 너무 많이 온다").
+# 한투는 토큰을 받을 때마다 카톡 알림을 보낸다. 작업마다 새로 받던 것(12/4 하루 30번 넘게)을 하루 한 번 받아 암호화해
+# 가지 kis-token/token.json 에 두고, 모든 GitHub 작업(reach/kis.py · kis/minute_range_probe.py)이 꺼내 쓴다.
+# 설명: reach/kis_vault.py · kis/token_keeper.py
+#  06:10 KST 정기 — 야간선물 실시간(night-rt, ~06:02)이 끝난 뒤 · 06:31 장중 도달 확률 · 06:37 선물옵션 전(사용자 선택)
+#  12:40 KST 보정 — 작업이 새벽에 대체 발급한 날만 다시 받아 다음 날부터 06:10 에 맞춤(보통 날은 아무것도 안 함)
+#  카카오톡: 지난 24시간 '대체 발급'이 있었거나 갱신이 실패했을 때만(06:10 칸에서 하루 한 번). 보통 날은 보내지 않는다.
+#  PC 분봉 수집기(kis/pc/collector.py)는 지금처럼 따로 받는다(사용자 결정 2026-12-05).
+#  한투 로그인·KRX 로그인과 무관 — KRX 대기 줄(deriv-research 등)에 서지 않는다.
+name: kis-token
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '10 21 * * *'   # 06:10 KST 매일 — 정기 갱신
+    - cron: '40 3 * * *'    # 12:40 KST 매일 — 보정
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      force: {description: 'true 면 6시간 안이라도 새로 받음(한투 알림 1번)', default: 'false'}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: kis-token
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake, 2026-11-26)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: 토큰 갱신(필요할 때만 한투에서 받음)
+        env:
+          TZ: Asia/Seoul
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          KIS_VAULT_TOKEN: ${{ github.token }}
+        run: python kis/token_keeper.py --alert "$RUNNER_TEMP/kis_token_alert.txt" ${{ github.event.inputs.force == 'true' && '--force' || '' }}
+      - name: 카카오톡(대체 발급·갱신 실패 때만)
+        if: always()
+        env:
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+          KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+        run: |
+          F="$RUNNER_TEMP/kis_token_alert.txt"
+          if [ ! -s "$F" ]; then echo "보낼 글 없음"; exit 0; fi
+          pip install -q requests cryptography
+          python kakao_send.py --file "$F" --link "https://june1579-cmd.github.io/kospi-dashboard/ops/" --button "운영 점검 열기" || echo "카카오톡 발송 실패(위 로그 참고)"
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true

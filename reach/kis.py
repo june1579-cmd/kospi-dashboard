@@ -6,24 +6,59 @@ import requests
 
 BASE = "https://openapi.koreainvestment.com:9443"
 
+# 2026-12-05: 토큰 보관함(reach/kis_vault.py) — 06:10 에 한 번 받은 토큰을 모든 작업이 같이 쓴다(한투 토큰 발급 카톡 알림 줄이기).
+try:
+    from reach import kis_vault as _vault
+except Exception:
+    try:
+        import kis_vault as _vault                # python reach/xxx.py 처럼 reach 폴더가 경로 첫머리일 때
+    except Exception:
+        _vault = None
+
 
 class KIS:
     def __init__(self, gap=0.35):
         self.key = os.environ.get("KIS_REAL_APP_KEY"); self.secret = os.environ.get("KIS_REAL_APP_SECRET")
         self.gap = gap; self.tok = None; self.s = requests.Session(); self.calls = 0; self.errors = 0; self._last = 0.0
+        self.exp = None; self._bad = None; self.src = ""; self._recheck = 0.0
 
     def ok(self):
         return bool(self.key and self.secret)
 
     def token(self):
-        if self.tok: return self.tok
+        """보관함 토큰(만료 5분 넘게 남은 것)을 먼저 쓰고, 못 쓸 때만 한투에서 직접 받는다(대체 발급 — 받은 것은 보관함에 다시 넣음)."""
+        if self.tok:
+            if self.exp is None or _vault is None: return self.tok
+            left = (self.exp - _vault.now()).total_seconds()      # 만료 5분 전부터 1분마다 보관함을 다시 본다(06:10 갱신분으로 갈아타기)
+            if left > 300 or (left > 60 and time.time() < self._recheck): return self.tok
+        bad, self.tok, why = self._bad, None, "보관함 코드 없음"
+        if _vault and self.ok():
+            try:
+                t, e, why = _vault.get(self.key, self.secret, min_left=60, avoid=bad)
+            except Exception as ex:
+                t, e, why = None, None, f"보관함 오류 {type(ex).__name__}"
+            if t:
+                if t != getattr(self, "_shown", None):
+                    print(f"KIS 토큰: 보관함 것 사용(만료 {e:%m-%d %H:%M})", flush=True); self._shown = t
+                self.tok, self.exp, self._bad, self.src, self._recheck = t, e, None, "보관함", time.time() + 60
+                return self.tok
         for _ in range(6):                       # 토큰은 1분에 1번만 발급 — 거절되면 65초 쉬고 다시
             try:
                 r = self.s.post(BASE + "/oauth2/tokenP", timeout=20, json={"grant_type": "client_credentials", "appkey": self.key, "appsecret": self.secret}).json()
             except Exception as e:
                 r = {"error_description": repr(e)[:80]}
             if r.get("access_token"):
-                self.tok = r["access_token"]; return self.tok
+                self.tok, self._bad, self.src = r["access_token"], None, "직접"
+                exp = r.get("access_token_token_expired")
+                if _vault:
+                    self.exp = _vault.parse(exp)
+                    print(f"::warning::KIS 토큰 보관함을 못 써서 직접 발급함(카톡 알림 1번) — {why}", flush=True)
+                    try:
+                        ok, msg = _vault.put(self.key, self.secret, self.tok, exp or "", why, "대체")
+                        print("KIS 토큰 보관함:", msg, flush=True)
+                    except Exception as ex:
+                        print("KIS 토큰 보관함 쓰기 오류:", type(ex).__name__, flush=True)
+                return self.tok
             print("토큰 발급 대기:", str(r.get("error_code", "")), str(r.get("error_description", ""))[:60], flush=True); time.sleep(65)
         raise RuntimeError("KIS 토큰 발급 실패")
 
@@ -41,8 +76,8 @@ class KIS:
                 r = {"rt_cd": "E", "msg1": repr(e)[:80]}
             if r.get("msg_cd") == "EGW00201":    # 초당 한도 초과
                 self.errors += 1; time.sleep(1.2); continue
-            if r.get("msg_cd") in ("EGW00123", "EGW00121"):   # 토큰 만료·무효 → 새로 발급
-                self.tok = None; time.sleep(1); continue
+            if r.get("msg_cd") in ("EGW00123", "EGW00121"):   # 토큰 만료·무효 → 보관함 다시 보고, 같은 것이면 새로 발급
+                self._bad, self.tok = self.tok, None; time.sleep(1); continue
             if r.get("rt_cd") == "E":
                 self.errors += 1; time.sleep(2); continue
             return r
