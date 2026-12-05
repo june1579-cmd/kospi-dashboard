@@ -7,6 +7,7 @@
   "fo-dashboard.yml",
   "judge.yml",
   "kis-rate-recheck.yml",
+  "kis-token.yml",
   "krx-pub-watch.yml",
   "money-rt.yml",
   "night-rt.yml",
@@ -22,7 +23,7 @@
   "usk.yml",
   "watchdog.yml"
  ],
- "entries": 53,
+ "entries": 55,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
