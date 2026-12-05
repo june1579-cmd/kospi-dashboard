@@ -119,6 +119,9 @@ def main():
     try: surv = core.Survival((json.load(open(os.path.join(ROOT, 'docs', 'theme', 'data', 'theme.json'), encoding='utf-8')).get('surv') or {}).get('table'))
     except Exception: surv = core.Survival({})
     end = n0.replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0, microsecond=0)
+    # 2026-12-05 업그레이드 요청 U-1205-1: 끝 시각 3분 뒤에도 살아 있으면 모든 스레드의 멈춘 자리를 찍고 종료 코드 1로 끝냄(cancelled 대신 failure → 감시가 봄)
+    if not a.once:
+        import faulthandler; faulthandler.dump_traceback_later(max(60, (end - now()).total_seconds()) + 180, exit=True)
     relay = os.environ.get('RT_RELAY_URL'); rkey = os.environ.get('RT_RELAY_KEY')
 
     # ── 이어받기: 오늘 앞 작업이 남긴 5분 눈금 기록(theme-data 가지) → 없으면 중계의 carry ──
@@ -295,6 +298,8 @@ def main():
             print(n.strftime('%H:%M:%S'), ss, '· 종목', mkt['n'], '· 시장 평균', mkt['ret'], '% · 강세 묶음', ns, '· 한 바퀴', round(cyc[-1], 1), '초 · 호출', k.calls, '· 한도·오류', k.errors, flush=True)
         left = a.period - (time.time() - t0)
         if left > 0: time.sleep(left)
+    # 2026-12-05 업그레이드 요청 U-1205-1: 정상으로 빠져나왔으니 멈춤 감시를 끔
+    faulthandler.cancel_dump_traceback_later()
     print('끝', now().strftime('%H:%M:%S'), '· 바퀴', n_cycle, '· 호출', k.calls, '· 한도·오류', k.errors, '· 5분 눈금', len(T5), flush=True)
 
 
