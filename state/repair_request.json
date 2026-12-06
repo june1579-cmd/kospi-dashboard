@@ -1,4 +1,23 @@
 {
- "open": [],
+ "open": [
+  {
+   "key": "upgrade:U-1206-6",
+   "label": "업그레이드 U-1206-6 · 선물옵션·미국 옵션",
+   "text": "선물옵션 야간선물 단계 시간 제한 25분 → 평소 5분 — 한국투자 불통 때 웹판이 30분 늦음 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1206-6(do·check) · 위험 낮음",
+   "since": "2026-12-06 12:42"
+  },
+  {
+   "key": "upgrade:U-1206-7",
+   "label": "업그레이드 U-1206-7 · 감시·수리·업그레이드",
+   "text": "감시가 시간 제한에 걸려 끊긴 실행(취소로 끝남)을 못 봄 — 이번 주 4번 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1206-7(do·check) · 위험 낮음",
+   "since": "2026-12-06 12:42"
+  },
+  {
+   "key": "upgrade:U-1206-8",
+   "label": "업그레이드 U-1206-8 · 감시·수리·업그레이드",
+   "text": "운영 점검 숫자 보강 — 새 웹판 7쪽 크기, 감시·README 에서 빠진 워크플로를 자동으로 셈 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1206-8(do·check) · 위험 낮음",
+   "since": "2026-12-06 12:42"
+  }
+ ],
  "note": "열린 요청이 있을 때만 Claude 수리 에이전트가 일한다(REPAIR_AGENT.md). 문제가 사라지면 watchdog.py 가 지운다. upgrade: 요청은 ops/upgrade_queue.json 에서 끝남으로 바뀌면 빠진다."
 }
