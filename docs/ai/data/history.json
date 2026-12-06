@@ -6446,5 +6446,69 @@
   "text": "−36.0%(12.4, 9,362.48)",
   "unit": "%",
   "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
+ },
+ {
+  "date": "2026-11-30",
+  "key": "nand_spot",
+  "value": -21.6,
+  "text": "−21.6%(11.2→11.30, 512Gb TLC 16.152→12.659달러)",
+  "unit": "%",
+  "src": "https://www.trendforce.com/news/2026/12/02/insights-memory-spot-price-update-512gb-tlc-wafer-spot-prices-fall-8-18-on-weak-nand-demand-outlook-for-the-coming-quarter/"
+ },
+ {
+  "date": "2026-12-07",
+  "key": "metr_stall",
+  "value": 0.6,
+  "text": "0.6개월(마지막 기록 2026-11-20)",
+  "unit": "개월",
+  "src": "https://metr.org/blog/2026-11-20-q4-2026-capability-update"
+ },
+ {
+  "date": "2026-11-15",
+  "key": "btos",
+  "value": 25.0,
+  "text": "25.0%(11.15까지 2주)",
+  "unit": "%",
+  "src": "https://programs.com/resources/business-ai-adoption/"
+ },
+ {
+  "date": "2026-11-29",
+  "key": "btos",
+  "value": 24.6,
+  "text": "24.6%(11.29까지 2주)",
+  "unit": "%",
+  "src": "https://programs.com/resources/business-ai-adoption/"
+ },
+ {
+  "date": "2026-12-07",
+  "key": "moratoria",
+  "value": 3,
+  "text": "3곳(뉴욕, 텍사스 — ERCOT 전력 접속 중단 해제 미확인, 오리건 일부)",
+  "unit": "곳",
+  "src": "https://www.foley.com/insights/publications/2026/12/texas-large-loads-only-half-the-freeze-was-lifted-and-the-new-standard-interconnection-agreement-is-open-for-comment/"
+ },
+ {
+  "date": "2026-12-05",
+  "key": "x_gpu_h100",
+  "value": 2.84,
+  "text": "H100 SXM 2.84달러/시간(12.5 정산, 하루 −6.3%·1개월 −9.3%)",
+  "unit": "달러/시간",
+  "src": "https://data.ornn.com/markets"
+ },
+ {
+  "date": "2026-12-05",
+  "key": "x_gpu_b200",
+  "value": 8.63,
+  "text": "B200 8.63달러/시간(12.5 정산, 하루 −0.9%·1개월 −8.8%)",
+  "unit": "달러/시간",
+  "src": "https://data.ornn.com/markets"
+ },
+ {
+  "date": "2026-12-04",
+  "key": "x_cds_oracle",
+  "value": 385,
+  "text": "오라클 5년 CDS 약 385bp(12.4, 사상 최고 — 456X 리서치 1곳; 9fin은 11.25 376.5bp(S&P))",
+  "unit": "bp",
+  "src": "https://456xresearch.substack.com/p/nvidia-reportedly-set-to-delay-quarterly"
  }
 ]
