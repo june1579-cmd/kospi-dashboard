@@ -2,6 +2,43 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-06 10:00 KST · upgrade:U-1206-3 · 업그레이드 U-1206-3 · 모의투자 연구소(감시에 새 시스템 넣기)
+
+- **문제**: 업그레이드 요청 `upgrade:U-1206-3`(12/06 08:55부터, 위험 낮음). 감시가 연 고장 요청은 없었습니다. 12/05 새로 생긴 `paper.yml`(모의투자 연구소)·`kis-token.yml`(한국투자 토큰 보관함)이 `watchdog.py` 의 RUNS·FRESH 에 없어, 실패·멈춤이 생겨도 알림·수리 요청이 없음.
+- **원인**: 새 시스템을 만들 때 감시 목록에 넣지 않음(코드 고장 아님).
+- **한 일**(커밋 e21150d, `watchdog.py` 만):
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `watchdog.py` RUNS 끝 | `run:judge` 까지(29줄) | `run:paper`(paper.yml · main · need=2 · rerun=False · repair=False) 추가, 위에 `# 2026-12-06 업그레이드 요청 U-1206-3` |
+| `watchdog.py` FRESH 끝 | `stale:judge` 까지 | `stale:paper`(docs/paper/data/paper.json · age 128시간 · repair=False) · `stale:kis-token`(kis-token 가지 token.json · age 30시간 · repair=False) 추가, 줄마다 같은 주석 |
+| kis-token 실행 실패 감시(`run:`) | 없음 | 그대로 없음(워크플로가 실패 카톡을 스스로 보냄 — 요청대로 넣지 않음) |
+| 다른 감시 항목·`paper/`·`kis/`·`reach/kis*.py`·워크플로·cron | 그대로 | 수정 없음 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(화면 변경 아님) |
+| `ops/upgrade_queue.json` U-1206-3 | open | done(status · result · updated · by 만) |
+| 수리 요청 `upgrade:U-1206-3` | 열림 | 대기열 push 뒤 ops-sync 가 뺌 |
+
+- **확인 결과**: `WATCHDOG_DRY=1` 로 새 3줄을 실제 GitHub 자료에 돌림 — 모두 문제 없음(paper 최근 실행 47547233306 성공, paper.json 마지막 커밋 12/06 02:26, token.json 12/06 06:11). 손으로 돌린 감시 47589958680(09:51) 로그 `감시: 항목 55개 · 열린 문제 0개 · 알림 0통 · 확인 불가 0개`(전 52개).
+
+## 2026-12-06 10:00 KST · upgrade:U-1206-4 · 업그레이드 U-1206-4 · 감시·수리·업그레이드(꺼진 워크플로를 예약 지킴률에서 빼기)
+
+- **문제**: 업그레이드 요청 `upgrade:U-1206-4`(12/06 08:55부터, 위험 낮음). 운영 점검 예약 지킴률 66.3%(484/730) — GitHub 에서 꺼진 `pub-watch`(12/03부터 disabled_manually)의 cron 이 167칸 예정으로 들어감.
+- **원인**: `ops/audit.py` 가 워크플로 state 를 받아 두고도 예약 계산에 쓰지 않음(코드 고장 아님).
+- **한 일**(커밋 e21150d, `ops/audit.py` 만):
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `analyze_runs` 예약 계산 — CLOCK 처리 바로 다음 | 꺼진 워크플로도 예정 칸을 셈 | `(api.get(p) or {}).get('state', 'active') != 'active'` 이면 `schedule` 을 expected 0 · actual 0 · coverage/지연 None · `disabled: True` · delay_note · `backup`(원래 값)으로 |
+| `analyze_runs` flags | 꺼진 워크플로에도 '예약이 있는데 실행 없음' 이 붙을 수 있음 | 예약이 있는데 꺼진 워크플로는 '꺼짐(GitHub)' 한 줄, '예약이 있는데 실행 없음' 은 붙이지 않음 |
+| 워크플로 목록·실행 수·성공률·다른 지표 식 | 그대로 | 수정 없음 |
+| 웹판 `docs/ops/index.html`·`ops/systems.json`·워크플로 켜기/끄기 | 그대로 | 수정 없음(요청의 '하지 말 것') |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(웹판 타일은 자료만 바뀌어 저절로 반영) |
+| `ops/upgrade_queue.json` U-1206-4 | open | done(status · result · updated · by 만) |
+| 수리 요청 `upgrade:U-1206-4` | 열림 | 대기열 push 뒤 ops-sync 가 뺌 |
+
+- **확인 결과**: `python -m py_compile ops/audit.py` 통과. 꾸민 자료 시험(꺼진 것 하나 · 켜진 것 하나)에서 꺼진 쪽만 0/0 · disabled · '꺼짐(GitHub)' · backup. ops-audit 을 손으로 한 번 실행(47589956343, 09:51 성공) — `audit_7d.json` 에서 pub-watch `schedule.disabled true · expected 0 · flags ['꺼짐(GitHub)']`, 다른 워크플로 숫자 차이는 기간이 2시간 반 밀린 것뿐(ai-board 19→21 칸 등), 웹판 타일 식으로 예약 지킴률 66.3%(484/730) → 70.5%(399/566).
+- **알아 두실 것**: 손으로 돌린 ops-audit 때문에 오늘 운영 점검 자료가 한 번 더 커밋됐습니다(05b1731). `history.json` 의 오늘 줄(66.3%)은 내일 07:17 점검부터 새 식으로 쌓입니다.
+
 ## 2026-12-05 09:50 KST · upgrade:U-1205-1 · 업그레이드 U-1205-1 · 테마 강세(저녁 실시간 멈춤을 감시가 보게)
 
 - **문제**: 업그레이드 요청 `upgrade:U-1205-1`(12/05 08:55부터, 위험 낮음). 감시가 연 고장 요청은 없었습니다. 12/04 theme-rt 저녁 실행 47285170975 가 19시쯤 멈춰 job 시간 제한 270분에 걸린 20:26 까지 돌다 cancelled 로 끝났고, 감시 `run:theme-rt` 는 cancelled 를 세지 않아 알림·수리 요청이 없었음(theme-data `grp5/2026-12-04.csv.gz` 마지막 칸 19:10).
