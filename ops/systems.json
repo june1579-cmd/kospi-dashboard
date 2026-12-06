@@ -392,5 +392,19 @@
    ],
    "fresh": []
   }
- ]
+ ],
+ "no_watch": {
+  "watchdog.yml": "감시 자신",
+  "ops-audit.yml": "운영 점검 자신(업그레이드 에이전트가 매일 결과를 읽음)",
+  "ops-sync.yml": "수리 요청 맞추기 — 감시·점검 자신",
+  "wake-deploy.yml": "push 때만 도는 배포",
+  "cfclock-deploy.yml": "push 때만 도는 배포",
+  "rtrelay-deploy.yml": "push 때만 도는 배포",
+  "kis-token.yml": "스스로 실패 카톡을 보냄(U-1206-3) — 토큰 보관함은 stale:kis-token 이 감시",
+  "krx-pub-watch.yml": "측정 끝",
+  "combine-study.yml": "push 로 도는 시험용",
+  "kis-minute-probe.yml": "push 로 도는 시험용",
+  "money-rt-probe.yml": "push 로 도는 시험용",
+  "theme-probe.yml": "push 로 도는 시험용"
+ }
 }

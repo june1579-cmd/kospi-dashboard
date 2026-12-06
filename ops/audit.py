@@ -290,12 +290,30 @@ def repo_files():
             except OSError: continue
             big.append((sz, p)); dirs[p.split('/')[0] if '/' in p else '(맨 위)'] += sz
     big.sort(reverse=True)
-    pages = {p: os.path.getsize(p) for p in ['docs/page.html', 'docs/index.html', 'docs/ai/page.html', 'docs/ai/index.html', 'docs/fo/index.html', 'docs/lab/index.html', 'docs/stocks/index.html'] if os.path.exists(p)}
+    # 2026-12-06 업그레이드 요청 U-1206-8: 고정 7쪽 목록 → docs/ 아래 모든 .html(새 웹판이 생겨도 자동으로 잼), 큰 순
+    pages = dict(sorted(((p, os.path.getsize(p)) for p in glob.glob('docs/**/*.html', recursive=True)), key=lambda x: -x[1]))
     return dict(largest=[dict(path=p, kb=round(s / 1024)) for s, p in big[:15]],
                 dirs_mb={d: round(s / 1048576, 1) for d, s in dirs.most_common(12)},
                 total_mb=round(sum(dirs.values()) / 1048576, 1),
                 pages_kb={p: round(s / 1024, 1) for p, s in pages.items()},
                 over_50mb=[p for s, p in big if s > 50 * 1048576])
+
+
+# 2026-12-06 업그레이드 요청 U-1206-8: 감시(watchdog.py)·README 에서 빠진 워크플로를 자동으로 센다(찾기만 함 — 고치지 않음).
+# unwatched: 예약·push·workflow_run 으로 스스로 도는데 watchdog.py 에 wf='<파일명>' 이 없는 것(workflow_dispatch 만 있는 손 실행 전용은 뺌,
+#            ops/systems.json 의 no_watch 에 까닭과 함께 적힌 것도 뺌). readme_missing: README.md 에 워크플로 name 이 없는 것.
+def coverage(main_files, no_watch):
+    try: wd = open('watchdog.py', encoding='utf-8').read()
+    except Exception as ex: wd = ''; ERRS.append(f'watchdog.py 읽기 실패: {str(ex)[:80]}')
+    try: rd = open('README.md', encoding='utf-8').read()
+    except Exception as ex: rd = ''; ERRS.append(f'README.md 읽기 실패: {str(ex)[:80]}')
+    unwatched, readme_missing = [], []
+    for p, v in sorted(main_files.items()):
+        fn = os.path.basename(p)
+        auto = any(x in ('schedule', 'push', 'workflow_run') for x in v.get('triggers', []))
+        if auto and fn not in no_watch and f"wf='{fn}'" not in wd and f'wf="{fn}"' not in wd: unwatched.append(fn)
+        if v.get('name') and v['name'] not in rd: readme_missing.append(v['name'])
+    return dict(unwatched=unwatched, readme_missing=readme_missing, no_watch=sorted(no_watch))
 
 
 def ops_state():
@@ -321,7 +339,9 @@ def ops_state():
 
 
 def main():
-    systems = json.load(open('ops/systems.json', encoding='utf-8'))['systems']
+    sysjson = json.load(open('ops/systems.json', encoding='utf-8'))
+    systems = sysjson['systems']
+    no_watch = sysjson.get('no_watch', {})   # 2026-12-06 업그레이드 요청 U-1206-8
     sysmap = {w: s['id'] for s in systems for w in s.get('workflows', [])}
     files = load_workflow_files()
     try:
@@ -356,12 +376,14 @@ def main():
                             run_minutes=round(sum(w['dur_total'] for w in ws), 1), flagged=[w['name'] for w in ws if w['flags']],
                             stale=[f['label'] for f in fresh if f['system'] == s['id'] and f.get('stale')]))
     comp = sum(w['completed'] for w in wf); succ = sum(w['success'] for w in wf)
+    cov = coverage(main_files, no_watch)   # 2026-12-06 업그레이드 요청 U-1206-8
     out = dict(generated_at=k(NOW), days=DAYS, since=k(SINCE), repo=REPO,
                summary=dict(workflows=len(wf), active=sum(1 for w in wf if w['runs']), runs=len(runs), runs_first=k(min((t(r['created_at']) for r in runs), default=None)), completed=comp, success=succ, success_rate=pct(succ, comp),
                             failures=sum(1 for r in runs if r['conclusion'] in BAD), run_minutes=round(sum(w['dur_total'] for w in wf), 1),
-                            flagged_workflows=sum(1 for w in wf if w['flags']), stale_data=sum(1 for f in fresh if f.get('stale'))),
+                            flagged_workflows=sum(1 for w in wf if w['flags']), stale_data=sum(1 for f in fresh if f.get('stale')),
+                            unwatched=len(cov['unwatched']), readme_missing=len(cov['readme_missing'])),
                systems=sys_sum, workflows=sorted(wf, key=lambda w: (-len(w['flags']), -(w['runs'] or 0))), freshness=fresh,
-               branches=branches(), repo_files=repo_files(), ops=ops_state(), errors=ERRS)
+               branches=branches(), repo_files=repo_files(), coverage=cov, ops=ops_state(), errors=ERRS)
     try: out['repo_size_mb'] = round(gh_json(f'repos/{REPO}').get('size', 0) / 1024, 1)
     except Exception as ex: ERRS.append(f'저장소 정보 실패: {str(ex)[:80]}')
     os.makedirs('ops/out', exist_ok=True); os.makedirs('docs/ops/data', exist_ok=True)

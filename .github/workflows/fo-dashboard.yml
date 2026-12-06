@@ -117,7 +117,8 @@ jobs:
           if [ "${{ github.event_name }}" != "workflow_run" ] || python fo/us_due.py; then python fo/collect_us.py; else echo "미국 자료는 제때 들어와 있어 다시 받지 않음"; fi
       - name: 야간선물 시각별 값(한국투자 1분봉) · 원/달러 15:30 값 — 수집되는 대로 예측에 반영(2026-12-03)
         continue-on-error: true
-        timeout-minutes: 25
+        # 2026-12-06 업그레이드 요청 U-1206-6: 평소 1~4초 — 한국투자 불통 때 웹판을 25분씩 붙잡지 않게
+        timeout-minutes: ${{ github.event.inputs.night_backfill && github.event.inputs.night_backfill != '0' && 25 || 5 }}
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}

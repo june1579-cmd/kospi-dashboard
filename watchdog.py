@@ -136,6 +136,24 @@ def trading_day(d):
     return d.weekday() < 5 and d.isoformat() not in hol
 
 
+# 2026-12-06 업그레이드 요청 U-1206-7: 작업 시간 제한(timeout-minutes)에 걸려 끊긴 실행도 '취소'로 끝나므로 따로 가려낸다.
+# 끝난 지 36시간 안의 취소 실행만, 실제로 돌기 시작한(steps 가 있는) 작업이 30분 이상 돌다 취소된 것이 있으면 시간 초과로 본다.
+# 줄에서 기다리다 밀려난 작업은 steps 가 비어 있고, 늦게 온 예약이 스스로 취소한 실행은 1분 안에 끝난다. 읽기 실패·36시간 지난 것은 False.
+def timed_out(r):
+    try:
+        if r.get('conclusion') != 'cancelled': return False
+        if (NOW - t(r['updated_at'])).total_seconds() > 36 * 3600: return False
+        jobs = gh('api', f'repos/{REPO}/actions/runs/{r["id"]}/jobs?per_page=50').get('jobs', [])
+        for j in jobs:
+            if j.get('conclusion') != 'cancelled' or not j.get('steps'): continue
+            if not j.get('started_at') or not j.get('completed_at'): continue
+            if (t(j['completed_at']) - t(j['started_at'])).total_seconds() >= 30 * 60: return True
+        return False
+    except Exception as ex:
+        print('시간 초과 확인 실패', r.get('id'), ex)
+        return False
+
+
 def check_run(c, st):
     """돌려주는 값: (문제 글 or None, 방금 다시 돌렸는지)"""
     if c.get('event') == 'schedule':   # 예약 실행만 본다(손으로 돌린 시험 실행은 빼기). 2026-11-26: 깨우기 장치(ops/wake)가 부른 실행(이름에 '깨우기')도 예약 실행으로 본다
@@ -147,12 +165,14 @@ def check_run(c, st):
         rs = gh('api', f'repos/{REPO}/actions/workflows/{c["wf"]}/runs?branch={c["br"]}&per_page=6{ev}').get('workflow_runs', [])
     if not rs: return None, False
     if rs[0]['status'] != 'completed': return ('__keep__' if c['key'] in st else None), False     # 지금 도는 중(재시도 포함) — 판단 미룸
-    done = [r for r in rs if r['status'] == 'completed' and r['conclusion'] != 'cancelled'][:c['need']]
-    if len(done) < c['need'] or not all(r['conclusion'] in BAD for r in done): return None, False
+    # 2026-12-06 업그레이드 요청 U-1206-7: 취소 실행 중 시간 제한에 걸려 끊긴 것은 남겨 실패로 본다(여기까지 남은 cancelled 는 시간 초과뿐)
+    done = [r for r in rs if r['status'] == 'completed' and (r['conclusion'] != 'cancelled' or timed_out(r))][:c['need']]
+    if len(done) < c['need'] or not all(r['conclusion'] in BAD or r['conclusion'] == 'cancelled' for r in done): return None, False
     last = done[0]; age_h = (NOW - t(last['updated_at'])).total_seconds() / 3600
     if age_h < c['grace_h']: return ('__keep__' if c['key'] in st else None), False
     n = st.get(c['key'], {}).get('reruns', 0)
-    if c['rerun'] and n < MAX_RERUN and last.get('run_attempt', 1) <= MAX_RERUN:
+    # 2026-12-06 업그레이드 요청 U-1206-7: 시간 초과로 끊긴 실행은 자동으로 다시 돌리지 않음
+    if c['rerun'] and last['conclusion'] != 'cancelled' and n < MAX_RERUN and last.get('run_attempt', 1) <= MAX_RERUN:
         ok = True
         if c.get('safe_jobs'):
             jobs = gh('api', f'repos/{REPO}/actions/runs/{last["id"]}/jobs?per_page=50').get('jobs', [])
@@ -165,6 +185,8 @@ def check_run(c, st):
                 return f'__rerun__{n + 1}', True
             except Exception as ex:
                 print('다시 돌리기 실패', c['wf'], ex)
+    if last['conclusion'] == 'cancelled':   # 2026-12-06 업그레이드 요청 U-1206-7: 시간 초과 글
+        return f"{c['label']} 시간 제한에 걸려 끊김({t(last['updated_at']):%m/%d %H:%M}) · 실행 번호 {last['id']}", False
     why = '' if c['rerun'] else f" · 자동 재시도 안 함({c.get('why') or 'KRX 로그인 또는 총괄 세션 담당'})"
     return f"{c['label']} 실패({t(last['updated_at']):%m/%d %H:%M}{', 재시도 ' + str(n) + '번 뒤에도' if n else ''}){why} · 실행 번호 {last['id']}", False
 
