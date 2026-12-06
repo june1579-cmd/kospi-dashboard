@@ -2,6 +2,64 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-06 20:58 KST · upgrade:U-1206-6 · 업그레이드 U-1206-6 · 선물옵션·미국 옵션(야간선물 단계 시간 제한)
+
+- **문제**: 업그레이드 요청 `upgrade:U-1206-6`(12/06 12:42부터, 위험 낮음). 감시가 연 고장 요청은 없었습니다. 12/04 19:21~20:17 한국투자 불통 때 fo-dashboard 의 야간선물 단계가 25분 제한까지 붙잡혀(47314679382·47319144487) 선물옵션 웹판이 약 30분 늦음. 평소 이 단계는 1~4초.
+- **원인**: 단계 시간 제한이 손으로 과거분을 채울 때 기준(25분)으로 고정(코드 고장 아님).
+- **한 일**(커밋 dbbb448, `.github/workflows/fo-dashboard.yml` 그 단계 한 줄만):
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| 「야간선물 시각별 값(한국투자 1분봉) · 원/달러 15:30 값」 `timeout-minutes` | `25` | `${{ github.event.inputs.night_backfill && github.event.inputs.night_backfill != '0' && 25 \|\| 5 }}` — 손으로 과거분 채울 때만 25분, 평소 5분. 위에 `# 2026-12-06 업그레이드 요청 U-1206-6` 주석 |
+| continue-on-error·다른 단계·cron·krx 작업·`fo/night_bars.py`·`reach/kis*.py` | 그대로 | 수정 없음 |
+| fo-dashboard 손 실행 | — | 하지 않음(KRX·한국투자 조회 — 요청의 '하지 말 것') |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(화면 변경 아님) |
+| `ops/upgrade_queue.json` U-1206-6 | open | done(status · result · updated · by 만) |
+| 수리 요청 `upgrade:U-1206-6` | 열림 | 대기열 push 뒤 ops-sync 가 뺌 |
+
+- **확인 결과**: push 뒤 fo-dashboard 워크플로 state `active`, 그 커밋에 문법 오류 실행 없음(YAML 읽기도 통과). 다음 예약 실행(일요일이라 월요일 09:17 칸부터)에서 그 단계가 수 초인지, 한국투자 불통 날 5분에 끊기는지는 이 회차에 볼 수 없어 다음 운영 점검에서 확인할 일로 남깁니다.
+
+## 2026-12-06 20:58 KST · upgrade:U-1206-7 · 업그레이드 U-1206-7 · 감시·수리·업그레이드(시간 초과로 끊긴 실행 감시)
+
+- **문제**: 업그레이드 요청 `upgrade:U-1206-7`(12/06 12:42부터, 위험 낮음). 작업 시간 제한에 걸려 끊긴 실행이 '취소(cancelled)'로 끝나 감시가 빼고 봄 — 이번 주 4번(night-rt 46908795419·47132809906·47359533734, theme-rt 47285170975) 모두 '열린 문제 0'.
+- **원인**: `watchdog.py` check_run 이 cancelled 를 모두 뺌(코드 고장 아님).
+- **한 일**(커밋 dbbb448, `watchdog.py` 만):
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| 함수 `timed_out(r)` | 없음 | 추가 — cancelled 이고 끝난 지 36시간 안일 때만 작업 목록을 읽어, cancelled·steps 1개 이상·(completed_at − started_at) 30분 이상인 작업이 있으면 True. 읽기 실패·36시간 지난 것은 False |
+| check_run 실행 고르기 | `conclusion != 'cancelled'` | `conclusion != 'cancelled' or timed_out(r)` |
+| check_run 실패 판정 | `conclusion in BAD` | `conclusion in BAD or conclusion == 'cancelled'`(남은 cancelled 는 시간 초과뿐) |
+| 자동 다시 돌리기 | 실패면 조건에 따라 다시 돌림 | 마지막 실행이 시간 초과면 다시 돌리지 않음(`last['conclusion'] != 'cancelled'`) |
+| 문제 글 | `<이름> 실패(…)` | 시간 초과면 `<이름> 시간 제한에 걸려 끊김(MM/DD HH:MM) · 실행 번호 …` |
+| 감시 항목(RUNS·FRESH)·need·grace_h·rerun 값·timeout-minutes·카톡 형식·24시간 규칙 | 그대로 | 수정 없음 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+| `ops/upgrade_queue.json` U-1206-7 | open | done |
+| 수리 요청 `upgrade:U-1206-7` | 열림 | 대기열 push 뒤 ops-sync 가 뺌 |
+
+- **확인 결과**: `python -m py_compile watchdog.py` 통과. 저장소 밖 임시 시험(가짜 gh): 취소+작업 358분 → '시험 시간 제한에 걸려 끊김(…)'(다시 돌리기 시도 없음), 취소+20초 → 문제 아님, 취소+358분·steps 없음 → 아님, 취소+358분·40시간 전 → 아님, success → 아님, failure → 전과 같은 '실패' 글. 저장소 복사본에서 `WATCHDOG_DRY=1` 실제 GitHub 자료 → `감시: 항목 55개 · 열린 문제 0개 · 알림 0통 · 확인 불가 0개`(12/04·12/05 것은 36시간 규칙으로 안 잡힘).
+
+## 2026-12-06 20:58 KST · upgrade:U-1206-8 · 업그레이드 U-1206-8 · 감시·수리·업그레이드(운영 점검 숫자 보강)
+
+- **문제**: 업그레이드 요청 `upgrade:U-1206-8`(12/06 12:42부터, 위험 낮음). 운영 점검의 웹판 페이지 목록이 7개로 고정돼 12/01 뒤 생긴 7쪽을 재지 않음. 감시·README 에서 빠진 워크플로를 매번 손으로 찾음.
+- **원인**: `ops/audit.py` 고정 목록·자동 셈 없음(코드 고장 아님).
+- **한 일**(커밋 dbbb448, `ops/audit.py`·`ops/systems.json` 만):
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `repo_files` pages | 고정 7쪽 | `glob('docs/**/*.html', recursive=True)` 전부, 큰 순(`pages_kb` 꼴 그대로) |
+| 결과 `coverage` | 없음 | `unwatched`(예약·push·workflow_run 으로 도는데 watchdog.py 에 `wf='<파일명>'` 없음, 손 실행 전용·no_watch 제외) · `readme_missing`(README 에 name 없음) · `no_watch` |
+| `summary` | — | `unwatched`·`readme_missing` 개수 추가 |
+| `ops/systems.json` `no_watch` | 없음 | 12개와 까닭: watchdog·ops-audit·ops-sync(감시·점검 자신), wake-deploy·cfclock-deploy·rtrelay-deploy(배포), kis-token(스스로 카톡), krx-pub-watch(측정 끝), combine-study·kis-minute-probe·money-rt-probe·theme-probe(시험용). kis-rate-recheck·pc-watchdog 는 요청대로 넣지 않음 |
+| 다른 지표 식·watchdog.py·README.md·`docs/ops/index.html`·워크플로 | 그대로 | 수정 없음 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(자료 칸만 늘어남) |
+| `ops/upgrade_queue.json` U-1206-8 | open | done |
+| 수리 요청 `upgrade:U-1206-8` | 열림 | 대기열 push 뒤 ops-sync 가 뺌 |
+
+- **확인 결과**: `python -m py_compile ops/audit.py` 통과. ops-audit 손 실행 47646061670(20:51 시작, 성공, 커밋 d95ee24) — `repo_files.pages_kb` 14쪽(최대 docs/page.html 116.2KB), `coverage.unwatched` 3개, `readme_missing` 0개, 오류 0. 다른 숫자는 기간이 밀린 것만 다름.
+- **보기만 한 것(요청 밖, 고치지 않음)**: unwatched 3개 중 `fpanic-yearly.yml`(예약으로 도는 연 1회 작업)은 요청의 no_watch 처음 값에 없어 그대로 보이게 두었습니다. kis-rate-recheck·pc-watchdog 와 함께 감시에 넣을지는 업그레이드 에이전트 판단입니다.
+- **알아 두실 것**: 손으로 돌린 ops-audit 때문에 오늘 운영 점검 자료가 한 번 더 커밋됐습니다(d95ee24).
+
 ## 2026-12-06 10:00 KST · upgrade:U-1206-3 · 업그레이드 U-1206-3 · 모의투자 연구소(감시에 새 시스템 넣기)
 
 - **문제**: 업그레이드 요청 `upgrade:U-1206-3`(12/06 08:55부터, 위험 낮음). 감시가 연 고장 요청은 없었습니다. 12/05 새로 생긴 `paper.yml`(모의투자 연구소)·`kis-token.yml`(한국투자 토큰 보관함)이 `watchdog.py` 의 RUNS·FRESH 에 없어, 실패·멈춤이 생겨도 알림·수리 요청이 없음.
