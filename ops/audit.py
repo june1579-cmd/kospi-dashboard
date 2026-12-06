@@ -198,14 +198,21 @@ def analyze_runs(runs, files, sysmap, api):
                 bk = dict(w['schedule'])
                 w['schedule'] = dict(bk, expected=0, actual=0, coverage=None, delay_median=None, delay_max=None, clock=True,
                                      delay_note='정시 시계(cfclock)가 부름 — GitHub 예약은 예비(늦게 오면 스스로 멈춤)', backup=bk)
+            # 2026-12-06 업그레이드 요청 U-1206-4: GitHub 에서 꺼진 워크플로는 예약 지킴률을 재지 않는다(원래 숫자는 backup 에 남김)
+            if (api.get(p) or {}).get('state', 'active') != 'active':
+                bk = dict(w['schedule'])
+                w['schedule'] = dict(bk, expected=0, actual=0, coverage=None, delay_median=None, delay_max=None, disabled=True,
+                                     delay_note='GitHub 에서 꺼진 워크플로 — 예약 지킴률을 재지 않음', backup=bk)
+        off = bool((w.get('schedule') or {}).get('disabled'))   # 2026-12-06 업그레이드 요청 U-1206-4: 예약이 있는데 GitHub 에서 꺼진 워크플로
         flags = []
+        if off: flags.append('꺼짐(GitHub)')
         if streak >= 2: flags.append(f'연속 실패 {streak}번')
         elif streak == 1: flags.append('마지막 실행 실패')
         if len(done) >= 3 and (w['success_rate'] or 0) < 80: flags.append(f"성공률 {w['success_rate']}%")
         s = w.get('schedule')
         if s and s['expected'] >= 3 and (s['coverage'] or 0) < 70: flags.append(f"예약 지킴 {s['coverage']}%({s['actual']}/{s['expected']})")
         if s and (s['delay_max'] or 0) >= 60: flags.append(f"예약 지연 최대 {s['delay_max']:.0f}분")
-        if w['on_main'] and w['crons'] and not rs: flags.append('예약이 있는데 실행 없음')
+        if w['on_main'] and w['crons'] and not rs and not off: flags.append('예약이 있는데 실행 없음')   # 꺼진 워크플로에는 붙이지 않음(U-1206-4)
         if not w['crons'] and not rs: flags.append(f'{DAYS}일 동안 실행 없음')
         if w['dur_recent_median'] and w['dur_older_median'] and w['dur_recent_median'] > 2 and w['dur_recent_median'] > 1.5 * w['dur_older_median']:
             flags.append(f"걸린 시간 늘어남({w['dur_older_median']}→{w['dur_recent_median']}분)")

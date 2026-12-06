@@ -75,6 +75,8 @@ RUNS = [
     dict(key='run:theme-map', wf='theme-map.yml', br='main', label='테마·업종 구성표', need=2, grace_h=0, rerun=False, repair=True, event='schedule', why='네이버를 천천히 받음 — 막히면 앞 표를 그대로 씀'),
     # 2026-12-04 업그레이드 요청 U-1204-2
     dict(key='run:judge', wf='judge.yml', br='main', label='예측 검증 채점', need=1, grace_h=0, rerun=False, repair=False, why='예측 검증단(평일 18:37 Claude)이 확인·다시 부름 — 채점 기준·장부는 검증단 담당'),
+    # 2026-12-06 업그레이드 요청 U-1206-3
+    dict(key='run:paper', wf='paper.yml', br='main', label='모의투자 연구소 계산', need=2, grace_h=0, rerun=False, repair=False, why='모의투자 연구소 예약 작업(평일 21:37)이 확인·다시 부름 — 잠금 규칙·장부는 그 작업 담당'),
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)
 #                | us_am(화~토 08:40 뒤인데 오늘 06:30 뒤 갱신 없음 — 미국 장 다음 날 아침 자료) | us_pm(화~토 16:30 뒤인데 오늘 09:00 뒤 갱신 없음 — OCC 확정)
@@ -111,6 +113,10 @@ FRESH = [
     dict(key='stale:theme-data', br='theme-data', path='grp5', label='테마 강세 5분 기록 가지', rule='age', max_h=128, repair=False, hint='theme-rt 저장 단계·theme-hist 가 돌았는지 확인'),
     # 2026-12-04 업그레이드 요청 U-1204-2
     dict(key='stale:judge', br='main', path='docs/judge/data/daily.json', label='예측 검증 매일 채점', rule='age', max_h=128, repair=False, hint='judge(평일 17:51)·예측 검증단(18:37)이 돌았는지 확인'),
+    # 2026-12-06 업그레이드 요청 U-1206-3
+    dict(key='stale:paper', br='main', path='docs/paper/data/paper.json', label='모의투자 연구소 웹판 자료', rule='age', max_h=128, repair=False, hint='paper(평일 21:11)·모의투자 연구소 예약 작업(21:37)이 돌았는지 확인'),
+    # 2026-12-06 업그레이드 요청 U-1206-3
+    dict(key='stale:kis-token', br='kis-token', path='token.json', label='한국투자 토큰 보관함', rule='age', max_h=30, repair=False, hint='kis-token(매일 06:10 깨우기)이 돌았는지 확인 — 멈추면 한투 작업이 토큰을 따로 받아 한투 카톡이 늘어남'),
 ]
 
 
