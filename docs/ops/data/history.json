@@ -91,11 +91,11 @@
  },
  {
   "date": "2026-12-06",
-  "정상": 9,
+  "정상": 8,
   "개선 여지": 6,
-  "문제": 0,
-  "new_items": 4,
-  "success_rate": 99.3,
-  "schedule_coverage": 66.3
+  "문제": 1,
+  "new_items": 12,
+  "success_rate": 99.5,
+  "schedule_coverage": 70.5
  }
 ]
