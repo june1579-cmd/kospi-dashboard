@@ -1,23 +1,20 @@
 {
- "built_at": "2026-12-07T07:41:03+09:00",
- "trigger": "push ",
+ "built_at": "2026-12-07T08:26:57+09:00",
+ "trigger": "workflow_run dashboard-update",
  "marker": "2026-12-07T07:40:46+09:00 아침",
- "request_applied": true,
+ "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-12-04",
  "kr_last_session": "2026-12-04",
  "stale": [],
- "changed": [],
+ "changed": [
+  "WTI 유가 83.15달러→82.95달러(12.6)"
+ ],
  "files_changed": [
-  "thresholds",
-  "indicators",
   "macro",
-  "events",
-  "history",
-  "runs",
-  "news"
+  "runs"
  ],
  "files": {
   "thresholds": "c2827129e80254cfd38983aa2a34acd4618b53db1eb3c97513d5435f38f895cb",
@@ -25,10 +22,10 @@
   "market": "c84542d6d08cf8ca78a3d1db5bcf8e12b90a065923753e267c632b134cfeb041",
   "margin": "f0b6cc3decaa503b04e42bba8509daa19230df9c1c8081d0e94aa6e5d7d56324",
   "forced": "4cf503b2d3d867ac5bb9f03288f58550afd163b393469813f8c83310a5c76632",
-  "macro": "43ad1d30d34a7a11b74ccdd6ef4ce9df1baad9e268e0c400e5cee15e97aaae90",
+  "macro": "4ffe792b012ef9112b0d004e0086aacca5bdb131d0f33322b141deda7673d103",
   "events": "1cb600594e9f7e19319647480ebe894310a37bd6f6af3d16b4ef5c8fa79ce647",
   "history": "586d05c5f2d44a1dc437a2398b5d2970181ac00f8bec19d9d680ee8005a37792",
-  "runs": "e5e765bb9079b5def4879d73eddf4ab90d3dc04286282889fcf63d2767895848",
+  "runs": "b10b27521e66fe9726f937acbef7fe56bf91f3403cf342b92c4df02beaaac23d",
   "news": "afc011395998ab7efb22b0a17bb38d5405d367e926f6f8eb156097bd2b06a6ac",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
@@ -94,7 +91,7 @@
   "항복 완료 후보": "외국인 20일 합 −14.7→0.3조 원(5회 전 대비 개선)"
  },
  "alert": {
-  "text": "[AI 경고판 12/7 07:41] 종합 1.79 주의 (경고 3·주의 6·정상 1)\n단계: 지표 단계 변화 없음\n측정값: 낸드 웨이퍼 현물 1개월 변화 경고→위험(−21.6%)",
-  "kakao": "written"
+  "text": "",
+  "kakao": "none"
  }
 }
