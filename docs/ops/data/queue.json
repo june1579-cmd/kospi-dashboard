@@ -677,34 +677,34 @@
   {
    "id": "U-1206-3",
    "created": "2026-12-06 08:55",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "모의투자 연구소",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "감시에 새 시스템 모의투자 연구소·한투 토큰 보관함이 없음",
    "evidence": "12/05 새로 생긴 paper.yml(모의투자 연구소 — 평일 21:11·다음 날 06:13 예비, 7일 7/7 성공·모두 손 실행)과 kis-token.yml(한국투자 토큰 보관함 — 매일 06:10·12:40, 7일 2/2 성공)이 watchdog.py 의 RUNS·FRESH 어디에도 없음(grep 'paper'·'kis-token' 0줄). ops/systems.json 에는 둘 다 있음(docs/paper/data/paper.json 30시간 · kis-token 가지 token.json 30시간) — 운영 점검 웹판에만 보이고 실패·멈춤 알림·수리 요청은 없음. 보관함이 멈추면 한투 키를 쓰는 작업이 저마다 토큰을 새로 받아(12/04 하루 30번 넘게 — 변경내역_2026-12-05_한투토큰_보관함.txt) 한투 카톡이 다시 늘어나는데, kis-token 의 실패 카톡은 워크플로가 돌 때만 나가 아예 안 돈 날은 아무도 모름. 12/03 새 시스템(돈의 흐름·테마 강세·예측 검증)도 같은 식으로 U-1204-2 에서 감시에 넣음(예측 검증은 예약 작업 담당이라 repair=False).",
    "do": "watchdog.py 만 고침 — RUNS 끝에 dict(key='run:paper', wf='paper.yml', br='main', label='모의투자 연구소 계산', need=2, grace_h=0, rerun=False, repair=False, why='모의투자 연구소 예약 작업(평일 21:37)이 확인·다시 부름 — 잠금 규칙·장부는 그 작업 담당'), FRESH 끝에 dict(key='stale:paper', br='main', path='docs/paper/data/paper.json', label='모의투자 연구소 웹판 자료', rule='age', max_h=128, repair=False, hint='paper(평일 21:11)·모의투자 연구소 예약 작업(21:37)이 돌았는지 확인') 와 dict(key='stale:kis-token', br='kis-token', path='token.json', label='한국투자 토큰 보관함', rule='age', max_h=30, repair=False, hint='kis-token(매일 06:10 깨우기)이 돌았는지 확인 — 멈추면 한투 작업이 토큰을 따로 받아 한투 카톡이 늘어남'), 각 줄 위에 '# 2026-12-06 업그레이드 요청 U-1206-3' 주석. kis-token 의 실행 실패 감시(run:)는 넣지 않음(워크플로가 실패 카톡을 스스로 보냄 — 겹치지 않게). 하지 말 것: 다시 돌리기(rerun) 켜기(paper 는 한투 분봉 조회 최대 45분 · kis-token 은 새 토큰 = 한투 카톡), paper/·kis/·reach/kis*.py·워크플로·cron 고치기, 다른 감시 항목 바꾸기.",
    "check": "WATCHDOG_DRY=1 로 watchdog.py 를 실제 GitHub 자료에 돌려 새 3줄이 모두 문제 없음(지금 paper.json 12/06 02:26 · token.json 12/06 06:11). 다음 감시 실행 로그가 '항목 52개' → '항목 55개'·열린 문제 0.",
    "effect": "모의투자 연구소 계산이 두 번 연달아 실패하거나 웹판 자료·토큰 보관함이 멈추면 1시간 안에 알림 — 감시 항목 52 → 55개. 문제 없는 날의 카톡 수는 그대로.",
-   "result": "",
-   "updated": ""
+   "result": "watchdog.py 에 run:paper·stale:paper·stale:kis-token 3줄 추가(다시 돌리기·수리 요청 꺼짐). 시험 실행 3줄 모두 문제 없음, 감시 47589958680 로그 '항목 55개 · 열린 문제 0개' · e21150d",
+   "updated": "2026-12-06 10:00"
   },
   {
    "id": "U-1206-4",
    "created": "2026-12-06 08:55",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "운영 점검이 꺼진 워크플로의 예약도 세어 예약 지킴률이 낮게 보임",
    "evidence": "audit_7d.json(12/06 07:18) 전체 예약 지킴률 66.3%(484/730) — 웹판 '예약 지킴률' 타일과 docs/ops/data/history.json 이 같은 식. 그중 pub-watch 는 12/03 00:06 부터 GitHub 에서 꺼진 워크플로(state disabled_manually)인데 기본 가지 파일에 cron '13 * * * *' 이 남아 167칸이 예정으로 들어감(실제 88 — 꺼지기 전 것, 12/09 무렵 0/167). ops/audit.py 는 GitHub 워크플로 목록(state 포함)을 이미 받아(api) analyze_runs 에 넘기지만 예약 계산에 쓰지 않음. 정시 시계 워크플로를 빼는 방식(CLOCK, U-1203-4)은 이미 있음. pub-watch 만 빼도 396/563 = 70.3%, short-backfill(U-1206-2)까지 빼면 382/396 = 96.5%.",
    "do": "ops/audit.py 만 고침 — analyze_runs 의 예약 지킴률 계산 뒤(CLOCK 처리 바로 다음) `(api.get(p) or {}).get('state', 'active') != 'active'` 이면 bk = dict(w['schedule']) 로 원래 값을 남기고 w['schedule'] = dict(bk, expected=0, actual=0, coverage=None, delay_median=None, delay_max=None, disabled=True, delay_note='GitHub 에서 꺼진 워크플로 — 예약 지킴률을 재지 않음', backup=bk), flags 에는 '꺼짐(GitHub)' 한 줄(꺼진 워크플로에는 '예약이 있는데 실행 없음' 을 붙이지 않음). 워크플로 목록·실행 수·성공률은 그대로. 하지 말 것: 다른 지표 식, 웹판 페이지(docs/ops/index.html), ops/systems.json, 워크플로 끄기·켜기.",
    "check": "python -m py_compile ops/audit.py 통과. 다음 ops-audit(매일 07:17 깨우기, 또는 ops/trigger.txt 첫 줄 7 로 부른 실행) 뒤 audit_7d.json 에서 pub-watch 의 schedule.disabled true·expected 0·flags '꺼짐(GitHub)', 다른 워크플로의 schedule 숫자는 그대로, 전체 예약 지킴률(웹판 타일) 66.3% → 약 70%.",
    "effect": "꺼진 워크플로가 예약 지킴률을 끌어내리지 않음 — 66.3% → 약 70.3%, krx-pub-watch 를 끄면(U-1206-1) 그 9칸도 저절로 빠짐.",
-   "result": "",
-   "updated": ""
+   "result": "ops/audit.py analyze_runs — GitHub 에서 꺼진 워크플로는 schedule expected 0·disabled·backup, flags '꺼짐(GitHub)'. py_compile 통과, ops-audit 47589956343 뒤 pub-watch 0/0·꺼짐, 예약 지킴률 66.3%→70.5% · e21150d",
+   "updated": "2026-12-06 10:00"
   }
  ]
 }
