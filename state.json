@@ -304,11 +304,20 @@
     "vol_sum": 332825,
     "oi_rows": 1896,
     "settle_rows": 4506
+   },
+   {
+    "t": "12-07 07:36",
+    "rows": 4506,
+    "oi_sum": 775769,
+    "vol_sum": 332825,
+    "oi_rows": 1896,
+    "settle_rows": 4506
    }
   ],
   "first_rows": "16:11",
   "first_oi": "16:11",
   "last_change": "21:31",
   "first_settle": "21:31"
- }
+ },
+ "notified": "2026-12-07"
 }
