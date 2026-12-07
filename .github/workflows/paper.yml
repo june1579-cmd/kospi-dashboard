@@ -104,7 +104,7 @@ jobs:
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
-        run: python paper/collect_opt0.py --pdata _pdata --deriv _deriv/deriv/data --max-min 20
+        run: python paper/collect_opt0.py --pdata _pdata --deriv _deriv/deriv/data --max-min 10 --days 15     # 최근 만기일만(지난 1년치는 paper-opt0 워크플로로 한꺼번에)
       - name: 모의 거래 계산(모든 꼴 시험 · 도전자 시험 · 실전 기록 · 웹판 자료)
         if: ${{ env.skip != '1' }}
         run: python paper/run.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data
