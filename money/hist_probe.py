@@ -9,6 +9,30 @@ UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 S = requests.Session(); S.headers.update({'User-Agent': UA, 'Accept-Language': 'ko-KR,ko;q=0.9'})
 DAYS = ['20261207', '20261204', '20261201', '20261102', '20260901', '20260601', '20251201', '20241202', '20211201']
 
+def stage2():
+    """2차(2026-12-07): 분 단위가 없을 때 쓸 '일별' 투자자별 과거치가 어디까지 받아지는지 — 주식(코스피·코스닥)과 선물."""
+    from reach.kis import KIS
+    k = KIS(gap=0.5)
+    if not k.ok(): print('KIS 키 없음'); return
+    Q = '/uapi/domestic-stock/v1/quotations/'
+    print('■ 한국투자 시장별 투자자매매동향(일별) FHPTJ04040000 — 과거 범위', flush=True)
+    for a, b, nm in (('KSP', '0001', '코스피'), ('KSQ', '1001', '코스닥'), ('K2I', 'F001', '코스피200 선물'), ('K2I', 'OC01', '콜옵션'), ('K2I', 'OP01', '풋옵션'), ('KQI', 'F002', '코스닥150 선물')):
+        for d in ('20261204', '20220103', '20180102', '20150105', '20120102', '20080102', '20040102', '20000104'):
+            for div in (('U',) if a in ('KSP', 'KSQ') else ('U', 'F')):
+                r = k.get(Q + 'inquire-investor-daily-by-market', 'FHPTJ04040000', {'FID_COND_MRKT_DIV_CODE': div, 'FID_INPUT_ISCD': b, 'FID_INPUT_DATE_1': d, 'FID_INPUT_ISCD_1': a, 'FID_INPUT_DATE_2': d, 'FID_INPUT_ISCD_2': b}, tries=2)
+                rs = r.get('output') if isinstance(r.get('output'), list) else []
+                ds = sorted({x.get('stck_bsop_date') for x in rs if x.get('stck_bsop_date')})
+                ex = ''
+                if rs:
+                    x = rs[0]; ex = ' · 첫 줄 외국인 %s 개인 %s 기관 %s (백만원)' % (x.get('frgn_ntby_tr_pbmn'), x.get('prsn_ntby_tr_pbmn'), x.get('orgn_ntby_tr_pbmn'))
+                print(f'  {nm}({a}/{b}, 구분 {div}) 기준일 {d} → {r.get("rt_cd")} {str(r.get("msg1", "")).strip()[:30]} · {len(rs)}줄 · {ds[:1]}~{ds[-1:]}{ex}', flush=True)
+                if rs and d == '20261204': print('     칸:', [c for c in rs[0].keys() if c.endswith('ntby_tr_pbmn')], flush=True)
+    print('\n끝', dt.datetime.now(KST).strftime('%H:%M:%S'))
+
+if 'all' not in sys.argv:
+    stage2(); sys.exit(0)
+
+
 def get(url, params=None, ref=None, enc=None):
     time.sleep(1.2)
     try:
