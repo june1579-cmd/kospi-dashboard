@@ -147,3 +147,5 @@ def measure(rt_dir, date, cfg):
             row['error'] = str(e)[:160]
         out['feeds'][key] = row
     return out
+
+# 시험 문 시험(시운전 확인용 주석)
