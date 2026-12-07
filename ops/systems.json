@@ -206,7 +206,8 @@
    "label": "태양·그림자",
    "workflows": [
     "lead",
-    "lead-rt"
+    "lead-rt",
+    "lead-bars"
    ],
    "fresh": [
     {

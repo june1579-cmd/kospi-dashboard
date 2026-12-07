@@ -265,8 +265,8 @@ def main():
         for dt, v, _g, b_ in tr:
             by.setdefault(dt, []).append(v)
             if b_ is not None: bx.setdefault(dt, []).append(v - b_)
-        p = C.boot_p(by, gate['boot'], gate['seed']); g = C.grade(fr, te, p, rules)          # 등급은 잠금 규칙(lead/rules.json) 그대로
-        p_ex = C.boot_p(bx, gate['boot'], gate['seed'])                                        # 견줌(등급에는 쓰지 않음): 같은 날 무조건 진입보다 낫지 않을 확률
+        p = C.boot_p(by, gate['boot'], gate['seed']); p_ex = C.boot_p(bx, gate['boot'], gate['seed'])    # p_ex = 같은 날 무조건 진입보다 낫지 않을 확률
+        g = C.grade(fr, te, p, rules, p_ex)                                                    # 등급은 잠금 규칙(lead/rules.json)대로
         beats = None if te['excess'] is None else bool(te['excess'] > 0)
         daily = {}
         for dt, v, _g, b_ in TR[(fam, tgt, best)]:

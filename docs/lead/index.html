@@ -284,7 +284,7 @@ function drawStatic(){
   var vtxt=function(s){var v=s.variant;if(!v)return '–';return s.fam==='F2'?('되돌림 '+v.th+'%p · '+v.h+'분 보유'):(v.m+'분 폭 · '+v.z+'배 · '+v.h+'분 보유')};
   table($('sigtbl'),[['갈래','l'],['대상','l'],['등급','l'],['뒤 구간 평균'],['무조건 진입 대비'],['뒤 구간 건·일'],['비용 전'],['이긴 비율'],['우연일 확률'],['앞 구간 평균'],['고른 꼴','l']],
     S.signals.map(function(s){var f=s.front||{},t=s.test||{};return [s.fam_label,s.target_label,gpill(s.grade),{t:sg(t.mean,3)+'%',c:ud(t.mean)},{t:t.excess==null?'–':sg(t.excess,3)+'%p'+(s.p_ex==null?'':' (p '+nf(s.p_ex,3)+')'),c:ud(t.excess)},(t.n||0)+'건 · '+(t.days||0)+'일',sg(t.gross,3)+'%',nf(t.hit,0)+'%',s.p==null?'–':nf(s.p,3),{t:sg(f.mean,3)+'%',c:ud(f.mean)},vtxt(s)]}));
-  var rb=$('rulebox');rb.textContent='';[S.rules.rule,S.rules.grade,'무조건 진입 대비 = 같은 날 신호를 낼 수 있는 모든 분(09:05~15:10)에 같은 대상·방향·보유 시간·비용으로 들어갔을 때의 평균과 견준 값입니다. 그날 시장이 그냥 오르내린 몫을 가려 보려는 참고 값이고, 등급에는 쓰지 않습니다.','체결 가정: '+S.rules.fill,'수익률: '+S.rules.returns].forEach(function(x){if(x)rb.appendChild(el('p','',x))});
+  var rb=$('rulebox');rb.textContent='';[S.rules.rule,S.rules.grade,'무조건 진입 대비 = 같은 날 신호를 낼 수 있는 모든 분(09:05~15:10)에 같은 대상·방향·보유 시간·비용으로 들어갔을 때의 평균과 견준 값입니다. 그날 시장이 그냥 오르내린 몫을 가려 보려는 값이고, 2026-12-07부터 통과 기준에 들어갑니다.','체결 가정: '+S.rules.fill,'수익률: '+S.rules.returns].forEach(function(x){if(x)rb.appendChild(el('p','',x))});
   $('memnote').textContent=d8(S.live.window[0])+' ~ '+d8(S.live.window[1])+' 20거래일로 고른 명단입니다(거래대금 상위 '+c.NU+'종목 가운데 지수와 닮은 정도가 큰 절반 '+c.n_shape+'종목에서). 그 가운데 지수보다 먼저 간 종목은 '+nf(c.dist.pos,0)+'%뿐이고, 통계로 뚜렷하게 먼저인 종목은 '+c.dist.t2+'개, 뚜렷하게 늦는 종목은 '+c.dist.tm2+'개입니다. 다음 날에도 같은 쪽이었던 비율(표본 밖): 태양 '+nf(p.sun.same_side)+'% · 그림자 '+nf(p.shadow.same_side)+'%.';
   drawMembers(RT.tick);
   var lim=$('limits');lim.textContent='';[

@@ -258,11 +258,13 @@ def summarize(tr):
             'base': round(float(np.mean([b for _, b in bb])), 4) if bb else None, 'excess': round(float(np.mean([a - b for a, b in bb])), 4) if bb else None}
 
 
-def grade(front, test, p, rules):
-    """통과 / 관찰 / 미달 (lead/rules.json 의 gate)"""
-    g = rules['gate']
+def grade(front, test, p, rules, p_ex=None):
+    """통과 / 관찰 / 미달 (lead/rules.json 의 gate). gate.beat_base 가 켜져 있으면 '같은 날 무조건 진입보다 나을 것'도 본다(2026-12-07 사용자 승인)"""
+    g = rules['gate']; bb = bool(g.get('beat_base'))
     if not test['n'] or test['mean'] is None: return '자료 부족'
     if test['mean'] <= 0: return '미달'
+    if bb and test.get('excess') is not None and test['excess'] <= 0: return '미달'
     ok = (test['n'] >= g['min_test_trades'] and test['days'] >= g['min_test_days'] and p is not None and p < g['p']
           and front['n'] > 0 and (front['mean'] or 0) > 0)
+    if bb: ok = ok and (test.get('excess') or 0) > 0 and p_ex is not None and p_ex < g['p'] and (front.get('excess') or 0) > 0
     return '통과' if ok else '관찰'

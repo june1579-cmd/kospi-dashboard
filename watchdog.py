@@ -71,6 +71,7 @@ RUNS = [
     dict(key='run:theme-rt', wf='theme-rt.yml', br='main', label='테마 강세 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음'),
     # 2026-12-07 태양·그림자(lead) 추가
     dict(key='run:lead', wf='lead.yml', br='main', label='태양·그림자 과거 검증', need=1, grace_h=0, rerun=True, repair=True, why='저장소 자료만 읽어 다시 돌려도 안전 — 한국투자·KRX 안 부름'),
+    dict(key='run:lead-bars', wf='lead-bars.yml', br='main', label='태양·그림자 그날 1분봉 받기', need=2, grace_h=0, rerun=False, repair=True, why='다음 날 실행이 빠진 날을 다시 받음'),
     dict(key='run:lead-rt', wf='lead-rt.yml', br='main', label='태양·그림자 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음'),
     # 2026-12-04 업그레이드 요청 U-1204-2
     dict(key='run:theme-hist', wf='theme-hist.yml', br='main', label='테마 강세 과거 자료', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='한국투자 조회가 많음 — 다음 날 이어 받음'),

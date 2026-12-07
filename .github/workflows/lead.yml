@@ -24,7 +24,7 @@ concurrency:
   group: lead
   cancel-in-progress: false
 env:
-  RULES_SHA: '3f4b3e4591fc04e742343dd8e61452253e4f84dc09b05843afa3b3c8aaa561dc'
+  RULES_SHA: '319944664e401efcb86d0a332a6af4a11ee8dc576f43116028831b7fb3f9380a'
 jobs:
   run:
     runs-on: ubuntu-24.04
