@@ -1,5 +1,5 @@
 {
- "built": "2026-12-07 23:03 KST",
+ "built": "2026-12-08 00:13 KST",
  "rows": [
   {
    "board": "reach",
@@ -529,26 +529,26 @@
    "checks": {
     "방향": {
      "n": 8,
-     "ok": 6,
-     "rate": 75.0
+     "ok": 5,
+     "rate": 62.5
     },
     "고점 범위": {
      "n": 8,
-     "ok": 7,
-     "rate": 87.5
+     "ok": 6,
+     "rate": 75.0
     },
     "저점 범위": {
      "n": 8,
-     "ok": 7,
-     "rate": 87.5
+     "ok": 6,
+     "rate": 75.0
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 3,
+   "miss_n": 5,
    "recent": {
     "n": 5,
-    "miss": 2
+    "miss": 3
    }
   },
   {
