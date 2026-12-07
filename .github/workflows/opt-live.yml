@@ -1,0 +1,61 @@
+# 코스피200 옵션 행사가별 — 한국투자 조회로 '그날 임시값'(2026-12-07 사용자 결정 "옵션 행사가별 바로 보기: 방법 둘 다·범위 전부·
+# 거래량 임시값 표기·16:25 와 19:17 둘 다·장중 가능한 자주"). 수집·계산은 fo/opt_live.py.
+#   · 장중 1부 08:55 출발(12:25 까지) · 2부 12:22 출발(15:47 까지): 종목별 현재가를 계속 돌며 실시간 중계(rtrelay, 채널 opt)로 보냄 →
+#     웹판 선물옵션 '장중 실시간(임시)'이 바로 다시 그림. 10분마다·끝날 때 opt-live 가지 live/today.csv.gz 에 저장.
+#   · 16:20 출발: 장 마감 뒤 전체를 한 바퀴(약 6분) → 저장 → fo-dashboard 가 이어서 계산(workflow_run, 16:25쯤 웹판 반영).
+#   · 저녁 19:17 fo-dashboard 의 KRX 값이 들어오면 그것을 쓰고, 다음 날 아침 KRX 공개 API 확정값으로 바뀐다.
+#   · 한국투자 조회만(주문 없음). 같은 키를 theme-rt·money-rt·intraday-flow 와 나눠 쓰므로 초당 4건 안쪽, 한도 초과가 늘면 스스로 늦춤.
+#     KRX·금투협에 로그인하지 않는다. 토큰은 보관함(reach/kis_vault.py).
+# 손으로 돌리기: Actions → opt-live → Run workflow (mode = test 이면 가까운 60종목만 받고 찍기만 함, 저장·중계 없음)
+name: opt-live
+run-name: ${{ github.event.inputs.mode && format('{0} · {1}', github.workflow, github.event.inputs.mode) || github.workflow }}
+on:
+  schedule:
+    - cron: '55 23 * * 0-4'   # 08:55 KST 월~금 — 장중 1부(→ 12:25)
+    - cron: '22 3 * * 1-5'    # 12:22 KST 월~금 — 장중 2부(→ 15:47)
+    - cron: '20 7 * * 1-5'    # 16:20 KST 월~금 — 장 마감 뒤 마지막 임시값
+  workflow_dispatch:
+    inputs:
+      mode: {description: 'live / final / test', default: 'test'}
+      until: {description: 'live 일 때 끝낼 시각(HH:MM)', default: '15:47'}
+permissions:
+  contents: write
+concurrency:
+  group: opt-live
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 230
+    env: {TZ: Asia/Seoul}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            fo
+            reach
+            pkg
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2 websockets==15.0.1
+      - name: opt-live 가지 받기(없으면 새로)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          U="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}"
+          git clone -q --depth 1 -b opt-live "$U" _ol 2>/dev/null || { mkdir -p _ol && git -C _ol init -q && git -C _ol remote add origin "$U"; }
+      - name: 옵션 행사가별 받기
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          S="${{ github.event.schedule }}"; M="${{ github.event.inputs.mode }}"; U="${{ github.event.inputs.until }}"
+          case "$S" in
+            '55 23 * * 0-4') M=live; U=12:25 ;;
+            '22 3 * * 1-5')  M=live; U=15:47 ;;
+            '20 7 * * 1-5')  M=final ;;
+          esac
+          M="${M:-test}"; U="${U:-15:47}"
+          # 중계 키는 KIS 비밀에서 한쪽으로만 계산(money-rt·intraday-flow 와 같은 식) — 찍지 않는다
+          if [ "$M" = "test" ]; then R=""; K=""; else R="https://kospi-rt-relay.june1579.workers.dev"; K="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")"; fi
+          RT_RELAY_URL="$R" RT_RELAY_KEY="$K" python fo/opt_live.py --mode "$M" --until "$U" --repo "$( [ "$M" = test ] && echo '' || echo _ol )"
