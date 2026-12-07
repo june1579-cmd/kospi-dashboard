@@ -1,3 +1,17 @@
 {
- "experiments": []
+ "experiments": [
+  {
+   "id": "lab/20261207-gate-test-lock",
+   "sha": "776312e98e",
+   "at": "2026-12-07 15:47 KST",
+   "verdict": "fail",
+   "reasons": [
+    "잠금 파일을 건드림: judge/criteria.json"
+   ],
+   "files": [
+    "judge/criteria.json"
+   ],
+   "state": "시험 문 판정"
+  }
+ ]
 }
