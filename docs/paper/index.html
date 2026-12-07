@@ -42,7 +42,7 @@ tr.row{cursor:pointer}tr.row:hover td{background:color-mix(in srgb,var(--s1) 6%,
 </div>
 <script>
 'use strict';
-var D = null, PICK = null, HM = {src: null, part: 'all'};
+var D = null, PICK = null, HM = {src: null, part: 'all'}, LONG = null;
 function esc(s){return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function nn(v){return v == null || isNaN(v);}
 function f(v, n){return nn(v) ? '–' : Number(v).toFixed(n == null ? 1 : n);}
@@ -173,7 +173,26 @@ function render(){
 function memo(R){
   var it = R && R.items && R.items[0], el = document.getElementById('memo'); if (!it || !el) return;
   var li = function(t, a){ return (a && a.length) ? '<h3>' + t + '</h3><ul class="mut">' + a.map(function(x){return '<li>' + esc(x) + '</li>';}).join('') + '</ul>' : ''; };
-  el.innerHTML = '<h2>연구소 메모 — ' + esc(it.date) + '</h2><p>' + esc(it.summary) + '</p><details><summary>자세히(검증 · 평가 · 수정 · 넘긴 것) — ' + esc(it.by || '') + '</summary>' + li('검증', it.verify) + li('평가', it.evaluate) + li('수정', it.fix) + li('다른 에이전트에 넘긴 것', it.handover) + li('확인 불가', it.unknown) + '</details>';
+  el.innerHTML = '<h2>연구소 메모 — ' + esc(it.date) + '</h2><p>' + esc(it.summary) + '</p><details><summary>자세히(검증 · 평가 · 연구 · 수정 · 공조) — ' + esc(it.by || '') + '</summary>' + li('검증', it.verify) + li('평가', it.evaluate) + li('심층 연구', it.research) + li('수정', it.fix) + li('다른 에이전트에 넘긴 것', it.handover) + li('다른 에이전트에 바라는 것', (it.collab || []).map(function(c){ return typeof c === 'string' ? c : (c.to || '') + ': ' + (c.ask || '') + (c.ref ? ' (' + c.ref + ')' : ''); })) + li('확인 불가', it.unknown) + '</details>';
+}
+function longView(L){
+  var el = document.getElementById('long'); if (!el) return;
+  if (!L || !(L.agents || []).length){ el.innerHTML = ''; return; }
+  var h = '<h2>12년 일별 사전 시험(' + esc(L.first) + ' ~ ' + esc(L.last) + ' · ' + L.days + '거래일)</h2><p class="mut">1분봉은 약 1년뿐이라, 일별 신호가 긴 에이전트는 "시가에 사서 종가에 파는" 꼴을 KODEX 200 일별 시가·종가로 길게 미리 시험합니다(하락 쪽은 KODEX 인버스, 비용 포함). 공식 등급에는 쓰지 않습니다 — 여기서 뒤 구간이 0 이하인 방향 신호는 최근 1년 분봉 성적이 좋아도 그 기간의 쏠림일 가능성이 큽니다. 계산 ' + esc(L.built) + ' · 시가→종가 하루 표준편차 전체 ' + f((L.vol || {}).sd_all, 2) + '% · 최근 251일 ' + f((L.vol || {}).sd_recent, 2) + '%.</p>';
+  var cell = function(s, p){ return s && s.n ? sg(s.mean, 3) + ' <span class="mut sm">(' + s.n + '건' + (p == null ? '' : ' · p ' + f(p, 3)) + ')</span>' : '–'; }, rows = [], last = null;
+  L.agents.forEach(function(a){ if (a.board !== last){ rows.push({grp: esc(a.board)}); last = a.board; }
+    if (!a['default']){ rows.push([esc(a.name), '–', '–', '–', '–', '–', esc(a.note || '')]); return; }
+    var d = a['default'], c = a.chal;
+    rows.push([esc(a.name) + ' <span class="mut sm">(처음 설정)</span>', cell(d.all), cell(d.sel), cell(d.test, d.p), cell(d.recent), (d.base ? '매수 ' + sg(d.base.long, 3) + ' · 매도 ' + sg(d.base.short, 3) : '–'), esc(d.text)]);
+    if (c) rows.push(['<span class="mut">└ 앞 구간에서 고른 꼴</span>', cell(c.all), cell(c.sel), cell(c.test, c.p), cell(c.recent), (c.base ? '매수 ' + sg(c.base.long, 3) + ' · 매도 ' + sg(c.base.short, 3) : '–'), esc(c.text)]); });
+  h += tbl(['<에이전트!', '전체 평균', '앞 구간', '뒤 구간(시험)', '최근 251일', '견줄 값(뒤 구간, 매일)', '<꼴!'], rows);
+  var yr = function(nm, ys){ return [esc(nm)].concat(YS.map(function(y){ var x = (ys || []).filter(function(r){return r.y === y;})[0]; return x ? sg(x.mean, 2) + ' <span class="mut sm">' + x.n + '</span>' : '–'; })); };
+  var YS = ((L.base || {}).long || {}).years ? L.base.long.years.map(function(r){return r.y;}) : [];
+  if (YS.length){ var yrows = [yr('매일 시가 매수(KODEX 200)', L.base.long.years), yr('매일 시가 인버스 매수', L.base.short.years)];
+    L.agents.forEach(function(a){ if (a['default']) yrows.push(yr(a.name, a['default'].years)); });
+    h += '<details><summary>연도별로 보기(거래당 평균 % · 작은 숫자는 건수)</summary>' + tbl(['<에이전트(처음 설정)!'].concat(YS), yrows) + '</details>'; }
+  h += '<ul class="mut">' + (L.notes || []).map(function(n){return '<li>' + esc(n) + '</li>';}).join('') + '</ul>';
+  el.innerHTML = h;
 }
 function verify(V){
   var el = document.getElementById('verify'); if (!el) return;
@@ -198,6 +217,7 @@ fetch('data/paper.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}
   render();
   fetch('data/report.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(memo).catch(function(){});
   fetch('data/verify.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(verify).catch(function(){ verify(null); });
+  fetch('data/long.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(L){ LONG = L; longView(L); }).catch(function(){});
 }).catch(function(e){ document.getElementById('app').innerHTML = '<div class="st">자료를 읽지 못했습니다(' + esc(e.message) + '). 잠시 뒤 다시 열어 주세요.</div>'; });
 </script>
 </body>

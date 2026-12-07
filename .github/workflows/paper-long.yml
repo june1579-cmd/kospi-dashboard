@@ -1,0 +1,48 @@
+# 모의투자 연구소 — 12년 일별 사전 시험(2026-12-07 사용자 지시 "최대로 진행")
+#   1분봉은 약 1년뿐이라 뒤 구간이 100일이다. 일별 신호가 긴 에이전트(코스피 대시보드 신호·연구소 조합·장중 도달 확률 16:20판·06:50판 …)는
+#   '시가에 사서 종가에 파는' 꼴을 KODEX 200 일별 시가·종가로 2015년부터 미리 시험한다(paper/long.py → docs/paper/data/long.json).
+#   공식 등급·설정 자동 변경에는 쓰지 않는다 — 걸러내는 용도. 토요일 09:23 에 한 번, 그리고 연구 작업(PAPER_AGENT.md)이 필요할 때 부른다.
+#   한국투자는 모자란 일별 시세만 받는다(처음 약 70번, 그 뒤 2번 — 조회만). paper 와 같은 줄에 서서 겹치지 않는다. 장중(09:00~15:30)에는 부르지 않는다.
+name: paper-long
+on:
+  schedule:
+    - cron: '23 0 * * 6'    # 토 09:23 KST
+  workflow_dispatch:
+    inputs:
+      boards: {description: '장중 도달 확률 판을 다시 계산할 날 수(0 = 하지 않음)', default: '2700'}
+permissions:
+  contents: write
+concurrency:
+  group: paper
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TZ: Asia/Seoul
+      PYTHONHASHSEED: '0'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: paper-data, path: _pdata}
+      - uses: actions/checkout@v4
+        with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
+      - name: 12년 일별 사전 시험
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: python paper/long.py --pdata _pdata --deriv _deriv/deriv/data --boards "${{ github.event.inputs.boards || '2700' }}"
+      - name: 저장(일별 시세는 paper-data 가지, 결과는 main)
+        run: |
+          git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
+          cd _pdata && git add -A bars/daily && { git diff --cached --quiet || { git commit -q -m "일별 시세(KODEX 200·인버스) $(date '+%Y-%m-%d')"; for i in 1 2 3 4; do git pull -q --rebase origin paper-data && git push -q origin HEAD:paper-data && break || sleep 8; done; }; }; cd ..
+          git add docs/paper/data/long.json
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -q -m "모의투자 연구소 12년 사전 시험 $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break || sleep 10; done
