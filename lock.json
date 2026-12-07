@@ -1,9 +1,10 @@
 {
- "holder": "",
- "last": "stocks-daily (validation)",
- "released": "2026-12-07T11:30:22+00:00",
+ "holder": "47819653894-1-update",
+ "who": "dashboard-update (main)",
+ "at": "2026-12-07T12:24:29+00:00",
+ "until": "2026-12-07T13:14:29+00:00",
  "day": "2026-12-07",
- "n": 25,
+ "n": 26,
  "log": [
   "04:18 short-backfill (main)",
   "07:36 krx-pub-watch (main)",
@@ -29,6 +30,7 @@
   "18:57 money (main)",
   "19:18 fo-dashboard (main)",
   "20:23 dashboard-update (main)",
-  "20:28 stocks-daily (validation)"
+  "20:28 stocks-daily (validation)",
+  "21:24 dashboard-update (main)"
  ]
 }
