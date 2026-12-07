@@ -262,6 +262,18 @@ def main():
     C, csha = crit(); D = load(a.deriv).copy(); idx = D.index.to_numpy(); n = len(D); SG = segs(idx)
     nx = D.shift(-1); D['S_cc'] = 100 * (nx['c'] / D['c'] - 1); D.loc[D['S_cc'].abs() > 25, 'S_cc'] = np.nan
     D['S_oc'] = 100 * (nx['c'] / nx['o'] - 1); D.loc[D['S_oc'].abs() > 25, 'S_oc'] = np.nan          # J-1205-P1: 시가→종가(장중) 방향
+    try:                                                                  # J-1206-2: 달력 규칙 일정 변수(대상일 = 다음 거래일)
+        dix = pd.to_datetime(pd.Series(D.index.astype(str))); nxt_d = dix.shift(-1); opx = set(); nfp = []
+        for (yy, mo), g in dix.groupby([dix.dt.year, dix.dt.month]):
+            first = pd.Timestamp(int(yy), int(mo), 1); th2 = first + pd.Timedelta(days=(3 - first.weekday()) % 7 + 7); fr1 = first + pd.Timedelta(days=(4 - first.weekday()) % 7)
+            g2 = g[g <= th2]
+            if len(g2): opx.add(g2.iloc[-1])                                  # 둘째 목요일, 휴장이면 앞 거래일
+            nfp.append(fr1)
+        nfp = np.array(sorted(nfp), dtype='datetime64[ns]'); a0 = dix.to_numpy('datetime64[ns]'); a1 = nxt_d.to_numpy('datetime64[ns]')
+        D['ev_opx'] = nxt_d.isin(opx).astype(float).to_numpy()                # 대상일이 월물 옵션 만기일
+        j0 = np.searchsorted(nfp, a0, side='left'); jj = np.clip(j0, 0, len(nfp) - 1)
+        D['ev_nfp'] = np.where(~np.isnat(a1) & (nfp[jj] >= a0) & (nfp[jj] < a1), 1.0, 0.0)   # 오늘~대상일 사이에 미국 고용 발표(첫 금요일 밤)
+    except Exception as e: print('일정 변수 만들기 실패', repr(e)[:200], flush=True); D['ev_opx'] = np.nan; D['ev_nfp'] = np.nan
     D['park1'] = 100 * np.log(D['h'] / D['l']); D['park5'] = D['park1'].rolling(5).mean(); D['absown'] = D['own'].abs()
     us, us_note = us_feats(D, a.us)
     print('자료', idx[0], '~', idx[-1], n, '일 · 미국선물 아침 값 있는 날', int(D['nq_am'].notna().sum()), us_note or '', flush=True)
@@ -396,6 +408,12 @@ def main():
         for side, y_ in (('up', 'S_up_c'), ('dn', 'S_dn_c')):
             chall('한국 장중(09~16시) 미국선물 움직임 추가', 'eve', y_, side, ['es_kr'], [], sub=has_es, start=150, step=5, why='전날 저녁 판에 방향 정보 넣기')
         chall('한국 장중(09~16시) 미국선물 움직임 추가(종가 방향)', 'eve', 'S_cc', 'up', ['es_kr'], [], sub=has_es, start=150, step=5, why='전날 저녁 방향 예측 보강')
+    # 도전자 J-1206-2(2026-12-07 검증단): 일정 변수 1단계 — 월물 옵션 만기일·미국 고용 발표 밤을 폭 계산에 0/1 로 더함
+    if D['ev_opx'].notna().all():
+        print('일정 변수 날 수 · 옵션 만기', int(D['ev_opx'].sum()), '· 고용 발표', int(D['ev_nfp'].sum()), flush=True)
+        for t in ('eve', 'pre'):
+            for side, y_ in (('up', 'S_up_c'), ('dn', 'S_dn_c')):
+                chall('일정 변수(옵션 만기일·미국 고용 발표 밤) 추가', t, y_, side, [], ['ev_opx', 'ev_nfp'], why='예정된 일이 있는 날의 큰 변동(J-1206-2)')
     # 도전자 J-1205-P1(2026-12-07 검증단, 모의투자 연구소 제안): 시가→종가(장중) 방향
     #   ① 판마다 같은 입력으로 목표만 '시가 대비 종가'로 바꾼 방향 확률이 지난 250일 시가→종가 상승 비율(기준선)보다 나은가
     #   ② 06:50판 입력에 시가 갭(크기·방향)을 더한 장중 방향(= 09:10 에 낼 수 있는 값)이 갭 없는 꼴보다 나은가
