@@ -1,5 +1,5 @@
-# 모의투자 연구소 — 옵션 '그날 만기 계열' 1분봉 한꺼번에 받기(2026-12-07). 손으로만 부른다.
-#   매일 실행(paper)은 20분어치씩만 받는다. 지난 1년치(만기일 약 94일 · 한국투자 호출 약 1만 2천 번)를 한 번에 채울 때 쓴다.
+# 모의투자 연구소 — 옵션 '그날 만기 계열' 1분봉 한꺼번에 받기(2026-12-07). 손으로 부르거나 아래 한 번 예약으로 돈다.
+#   매일 실행(paper)은 최근 15일 안의 만기일만 10분어치씩 받는다. 지난 1년치(만기일 약 94일 · 한국투자 호출 약 1만 2천 번)를 한 번에 채울 때 쓴다.
 #   한국투자 조회만(주문 없음). paper 와 같은 줄(concurrency paper)에 서서 paper-data 가지에 동시에 쓰지 않는다.
 #   한국투자 호출이 겹치지 않게 실시간 수집이 끝난 저녁(20:15 뒤)·주말에만 부른다.
 name: paper-opt0
@@ -38,12 +38,13 @@ jobs:
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
-          python paper/collect_opt0.py --pdata _pdata --deriv _deriv/deriv/data --max-min "${{ github.event.inputs.max_min || '150' }}" --days "${{ github.event.inputs.days || '400' }}" --gap "${{ github.event.inputs.gap || '0.25' }}"
+          set -o pipefail
+          python paper/collect_opt0.py --pdata _pdata --deriv _deriv/deriv/data --max-min "${{ github.event.inputs.max_min || '150' }}" --days "${{ github.event.inputs.days || '400' }}" --gap "${{ github.event.inputs.gap || '0.25' }}" | tee "$RUNNER_TEMP/opt0.log"
       - name: 새로 받은 만기일이 있으면 계산을 한 번 더(분봉 받기 없이) — 옵션 에이전트가 채워진 자료로 다시 계산됨
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          N=$(git -C _pdata log -1 --format=%s | grep -o '([0-9]*일)' | tr -dc '0-9'); echo "새로 받은 날: ${N:-0}"
+          N=$(grep -o '^끝: [0-9]*일' "$RUNNER_TEMP/opt0.log" | tail -1 | tr -dc '0-9' || true); echo "새로 받은 날: ${N:-0}"      # 받기 스크립트의 마지막 줄 '끝: N일 · …'
           H=$(date +%H%M)
           if [ "${N:-0}" -gt 0 ] && { [ "$H" -ge 2015 ] || [ "$H" -lt 0700 ] || [ "$(date +%u)" -ge 6 ]; }; then gh workflow run paper.yml -R "${{ github.repository }}" --ref main -f collect=no && echo "본 계산을 다시 불렀습니다"; else echo "다시 계산하지 않음"; fi
 
