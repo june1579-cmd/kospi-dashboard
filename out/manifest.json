@@ -1,27 +1,27 @@
 {
- "run": "2026-12-07 21:24",
+ "run": "2026-12-07 22:24",
  "tag": "1840",
  "kospi_last": "2026-12-07",
  "kofia_last": "2026-12-04",
  "vkospi_last": "2026-12-07",
  "night_last": "2026-12-07",
  "errors": [],
- "data_line": "주의 1건(ETF시세_12 수집)",
+ "data_line": "정상",
  "health": {
   "오류": 0,
   "정정": 0,
-  "주의": 1,
+  "주의": 0,
   "참고": 0,
   "정상": 14
  },
  "files": {
   "ai_feed": {
-   "sha256": "63e4cbaeda3e0b54226a7e94435ade6199898a538fbbecbee3b99ab9c26cc463",
+   "sha256": "27f7f14899542702a490d779ee3dcd37e07ab91b699cdf2ead859e34b01e1c78",
    "bytes": 2019,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "5e94d58ae10eab992ecefcecadc4be53e751879a41719cab1273c3860cbe54ff",
+   "sha256": "88540361b26e17b06ba12350514673143a79c2a6fe167642fadff0d83db35857",
    "bytes": 4778,
    "last_date": "2026-12-06"
   },
@@ -46,7 +46,7 @@
    "last_date": "2026-12-07"
   },
   "am_stats": {
-   "sha256": "82a54af5e3b8d229c0218561cb07616a4aedefa0658fa7da297dd1b541e18bfe",
+   "sha256": "53a30d23aea8eba805c13f9fbaf9474e81317873bbeefc3556ee153bc721536c",
    "bytes": 1263,
    "last_date": "기준일"
   },
@@ -146,8 +146,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "c425bb82a154d944800ee592e6b03b7a3d72deb75d1a3fa41f6e2b6e520c949d",
-   "bytes": 2140,
+   "sha256": "7a8fe012c3133e656de94f90719850b40d1d2b31d437cbb92aa24303c0b2f1e7",
+   "bytes": 1986,
    "last_date": "web_cards"
   },
   "lab_sig": {
@@ -191,7 +191,7 @@
    "last_date": "2026-12-04"
   },
   "overnight": {
-   "sha256": "03dbb7e9b66be57d58f693ca62953edd113747ca5fad0d1032b5d5dd5c2fd973",
+   "sha256": "9093010c0b0c47a0d60822fd01dcc7c0dea777a71d8e9b3d563c5eef5a4d61e8",
    "bytes": 1177225,
    "last_date": "2026-12-04"
   },

@@ -1,31 +1,17 @@
 {
- "checked_at": "2026-12-07 21:26",
+ "checked_at": "2026-12-07 22:26",
  "tag": "1840",
- "level": "warn",
- "line": "주의 1건(ETF시세_12 수집)",
+ "level": "ok",
+ "line": "정상",
  "counts": {
   "오류": 0,
   "정정": 0,
-  "주의": 1,
+  "주의": 0,
   "참고": 0,
   "정상": 14
  },
- "issues": [
-  {
-   "key": "collect_04_ETF시세_122",
-   "status": "주의",
-   "name": "수집 실패(예비 출처로 채움): 04_ETF시세_122630_KODEX 레버리지",
-   "note": "KeyError('날짜')"
-  }
- ],
- "new": [
-  {
-   "key": "collect_04_ETF시세_122",
-   "status": "주의",
-   "name": "수집 실패(예비 출처로 채움): 04_ETF시세_122630_KODEX 레버리지",
-   "note": "KeyError('날짜')"
-  }
- ],
+ "issues": [],
+ "new": [],
  "resolved": [],
  "errors": [],
  "expected": {
