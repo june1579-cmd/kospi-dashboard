@@ -111,6 +111,7 @@ def _hold_dir(key, max_days, label):
     return f
 
 
+RE_ONE = lambda p: p.get('cash') != '하락 쪽'      # 재진입 조합: 현금일 때 쉬는 꼴만 한쪽(현금일 때 하락 쪽을 사는 꼴은 양쪽)
 lab_dir = _hold_dir('lab', 3, '연구소 통과 신호(분기물 콜벽 아래 + 벽 물량 증가)')
 vrp_dir = _hold_dir('vrp', 20, 'VIX − 실현 변동성 상위 20% 신호')
 
@@ -141,13 +142,22 @@ def money_dir(X, d, p):
     return flip(dn, p), f"선물 외국인 누적 순매수 {q[i]:+,.0f}계약({t_ // 10000:02d}:{t_ // 100 % 100:02d} 기준)"
 
 
-def _dir_plans(dirf, t0=90000):
+def one_sided(a, p):
+    """이 에이전트의 이 꼴이 한쪽 방향만 내는가(신호가 있는 날에만 한 방향으로 거래) — 에이전트 정의의 one_side(True 또는 설정을 받는 함수)"""
+    o = a.get('one_side') if isinstance(a, dict) else a
+    return bool(o(p)) if callable(o) else bool(o)
+
+
+def _dir_plans(dirf, t0=90000, one_side=None):
+    """one_side: 한쪽 방향만 내는 꼴 표시. 그런 꼴은 '같은 날 무조건 매수(매도)'와 거래가 똑같아 견줄 수 없으므로,
+    견줄 값을 '그 구간 모든 거래일에 같은 방향·같은 시각·같은 종목으로 무조건 거래한 것'으로 둔다(잠금 규칙 gate.one_sided — 2026-12-07 사용자 결정 "고치기")."""
     def f(X, d, p):
         dn, note = dirf(X, d, p)
         if not dn: return []
         t_in = max(p.get('t_in', t0), t0)
         if p.get('t_out', T_OUT) <= t_in: return []
         pl = veh_plan(X, d, dn, p['veh'], t_in, p.get('t_out', T_OUT), sl_und=p.get('sl', 0), note=note)
+        if pl and one_sided(one_side, p): pl['alt'].update(uncond=True, t_in=t_in, dn=dn)
         return [pl] if pl else []
     return f
 
@@ -485,11 +495,11 @@ AGENTS = [
          desc='전 거래일에 매수 최적화 신호만 있으면 상승 쪽, 매도 최적화 신호만 있으면 하락 쪽으로 그날 하루만 들어간다.',
          default=G(veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
          grid=G(veh=VEH, t_in=[90000, 93000, 100000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
-    dict(id='kospi_vrp', board='코스피 대시보드', name='VIX − 실현 변동성 신호', time='전 거래일 저녁', dir=vrp_dir, plans=_dir_plans(vrp_dir),
+    dict(id='kospi_vrp', board='코스피 대시보드', name='VIX − 실현 변동성 신호', time='전 거래일 저녁', dir=vrp_dir, plans=_dir_plans(vrp_dir, one_side=True), one_side=True,
          desc='VIX − 실현 변동성 신호(다음 날 시가 매수, 20거래일 보유)의 보유 기간에 그날 하루씩 상승 쪽으로 들어간다.',
          default=G(days='보유 기간 내내', veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
          grid=G(days=['보유 기간 내내', '매수일만'], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
-    dict(id='lab', board='연구소', name='통과 신호(분기물 콜벽)', time='이틀 전 저녁', dir=lab_dir, plans=_dir_plans(lab_dir),
+    dict(id='lab', board='연구소', name='통과 신호(분기물 콜벽)', time='이틀 전 저녁', dir=lab_dir, plans=_dir_plans(lab_dir, one_side=True), one_side=True,
          desc='연구소 통과 신호(분기물 콜벽 아래 1.5% 안 + 벽 물량 5일 증가 → 하루 쉬고 매수, 3거래일 보유)의 보유 기간에 그날 하루씩 상승 쪽으로 들어간다.',
          default=G(days='보유 기간 내내', veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
          grid=G(days=['보유 기간 내내', '매수일만'], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
@@ -526,11 +536,11 @@ AGENTS = [
          desc='정한 시각 직전 15·30·60분의 선물 등락이 클 때 그 방향을 이어 가거나 거꾸로 들어가 30분·60분 뒤(또는 15:15)에 나온다. 통합 결론의 분 단위 식과 같은 생김새이고, 계수를 맞추지 않은 고정 꼴이다.',
          default=G(T=100000, look=30, th=0.5, hold=60, veh='fut', mode='순방향'),
          grid=G(T=[100000, 110000, 130000, 140000], look=[15, 30, 60], th=[0.2, 0.5, 1.0], hold=[30, 60, 0], veh=['lev', 'fut'], mode=MODE)),
-    dict(id='fpanic', board='코스피 대시보드', name='외국인 투매 신호', time='전 거래일 저녁', dir=fpanic_dir, plans=_dir_plans(fpanic_dir),
+    dict(id='fpanic', board='코스피 대시보드', name='외국인 투매 신호', time='전 거래일 저녁', dir=fpanic_dir, plans=_dir_plans(fpanic_dir, one_side=True), one_side=True,
          desc='외국인 투매 신호가 최근 1·5·10거래일 안에 켜졌으면 그날 하루 상승 쪽(역방향은 하락 쪽)으로 들어간다.',
          default=G(n=5, veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
          grid=G(n=[1, 5, 10], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
-    dict(id='reentry', board='코스피 대시보드', name='재진입 조합 상태', time='전 거래일 저녁', dir=reentry_dir, plans=_dir_plans(reentry_dir),
+    dict(id='reentry', board='코스피 대시보드', name='재진입 조합 상태', time='전 거래일 저녁', dir=reentry_dir, plans=_dir_plans(reentry_dir, one_side=RE_ONE), one_side=RE_ONE,
          desc='재진입 조합의 상태가 "보유"인 날은 상승 쪽, "현금"인 날은 쉬거나 하락 쪽으로 그날 하루만 들어간다.',
          default=G(cash='쉼', veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
          grid=G(cash=['쉼', '하락 쪽'], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
@@ -538,7 +548,7 @@ AGENTS = [
          desc='전 거래일 애프터마켓(대형 50 종목) 등락이 클 때 다음 날 그 방향을 따라가거나 거꾸로 들어간다.',
          default=G(th=0.5, veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
          grid=G(th=[0.2, 0.5, 1.0], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
-    dict(id='labx', board='연구소', name='다른 통과 조합', time='전 거래일 저녁', dir=labx_dir, plans=_dir_plans(labx_dir),
+    dict(id='labx', board='연구소', name='다른 통과 조합', time='전 거래일 저녁', dir=labx_dir, plans=_dir_plans(labx_dir, one_side=True), one_side=True,
          desc='연구소에서 "통과" 등급인 조합(상승 쪽) 가운데 그날 보유 기간에 있는 것이 1·2·4개 이상이면 상승 쪽으로 그날 하루만 들어간다. 통과 목록은 지금 것을 지난 날에도 쓰므로 지난 성적은 좋게 보일 수 있다 — 등록 뒤 성적만 믿는다.',
          default=G(n=1, veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
          grid=G(n=[1, 2, 4], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
