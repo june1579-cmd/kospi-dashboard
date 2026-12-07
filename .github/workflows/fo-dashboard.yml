@@ -2,7 +2,8 @@ name: fo-dashboard
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 # 미국·한국 선물옵션 대시보드 — 수집·계산·웹판 게시를 전부 GitHub 안에서 한다.
 #   1) krx   : (19:17) ① 로그인 없이 — 한국투자(지수·선물 근월물 임시·프로그램 매매)·KRX 공개 API(옵션 행사가별·근월물 확정, 전날까지)
-#              ② KRX 로그인 — 투자자별·베이시스·풋/콜·내재변동성만(이어받기). 둘 다 deriv-research 가지에 저장
+#              ② KRX 로그인 — 투자자별·베이시스·풋/콜·내재변동성·옵션 행사가별(그날 잠정, 이어받기). 둘 다 deriv-research 가지에 저장
+#              (대시보드 수집 시간대에 쉬는 동안 KRX 줄을 양보 — U-1201-1 ①)
 #   1') open : (06:37·09:17·10:47) KRX 공개 API(인증키, 로그인 아님)로 전날 옵션 행사가별·선물 근월물 확정값 받기 — D일 자료는 D+1 아침에 열림
 #   2) build : 미국 공개 자료(CFTC·Cboe·VIX·야후) 수집 → 지표·방향 확률 계산 → docs/fo/ (웹판) 갱신
 #   2026-12-07(사용자 지시 "한투에서 할수있는건 하고 krx 승인 완료", U-1201-1): 같은 값을 로그인 없이 받는 것은 fo/collect_open.py 로 옮겨
@@ -88,9 +89,16 @@ jobs:
           KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
           KRX_ID: ${{ secrets.KRX_ID }}
           KRX_PW: ${{ secrets.KRX_PW }}
-        # 2026-12-07: index·front·program·chainx·chainwt·chainwm 은 위 '로그인 없이 받기'로 옮김(KRX 로그인 자료와 칸마다 같음 — 시험 4).
-        # 남은 4가지도 이어받기로 바꿈(기간 조회는 마지막 날 40일 전부터, 투자자별은 위클리를 처음부터 다시 받던 것 고침).
-        run: python deriv/collect.py full inv basis iv pcr
+          # 2026-12-07 U-1201-1 ①(사용자 승인): 대시보드 수집 시간대에 쉬는 동안 줄을 양보·재개(krx_lock.py yield/resume) — 같은 계정 동시 로그인 방지
+          KRX_LOCK_PY: ${{ runner.temp }}/krxlock/krx_lock.py
+          KRX_LOCK_WAIT_MIN: '30'
+          KRX_LOCK_TTL_MIN: '150'
+          KRX_LOCK_ON_TIMEOUT: proceed
+          KRX_RESUME_MAX_MIN: '40'
+        # 2026-12-07: index·front·program 은 위 '로그인 없이 받기'로 옮김(KRX 로그인 자료와 칸마다 같음 — 시험 4).
+        # 옵션 행사가별(chainx·chainwt·chainwm)은 같은 날 저녁에 보려고 다시 넣음(사용자 결정 "방법 둘 다") — 다음 날 아침 공개 API 확정값으로 바뀜.
+        # 기간 조회는 마지막 날 40일 전부터, 투자자별은 위클리를 처음부터 다시 받던 것 고침(이어받기).
+        run: python deriv/collect.py full inv basis iv pcr chainx chainwt chainwm
       - name: KRX 줄 비우기
         if: always()
         run: if [ -f "$RUNNER_TEMP/krxlock/krx_lock.py" ]; then python3 "$RUNNER_TEMP/krxlock/krx_lock.py" release || true; fi
