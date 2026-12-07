@@ -82,7 +82,6 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 </style>
 </head>
 <body>
-<div class="webnav-page" style="padding:6px 14px;font-size:12px;color:#6b7280">태양·그림자</div>
 <main class="ld" id="app">
   <h1>태양·그림자</h1>
   <p class="mut sm" id="sub">코스피 지수와 같은 모양으로 움직이되 <b>먼저 가는 종목 = 태양</b>, <b>늦게 따라오는 종목 = 그림자</b>. 그 시간차를 실시간 선과 과거 기록으로 봅니다. 주문은 내지 않습니다(계산만).</p>
@@ -217,7 +216,8 @@ function liveData(){
   }
   if(S&&S.sample){var a=S.sample,xs=a.t.map(function(_,i){return i*60+55});
     return {kind:'sample',date:d8(a.date),x:xs,idx:a.idx,sun:a.sun,shadow:a.shadow,
-      turns:(a.turns||[]).map(function(r){return [hm(r[0]*60)+':55',r[1],a.idx[r[0]],null,null,hm(r[2]*60)+':55',true]}),
+      turns:(a.turns||[]).map(function(r){var dt=function(arr){var lo=Math.max(0,r[0]-15),hi=Math.min(arr.length-1,r[0]+15),bj=-1,bv=-1e9,j;for(j=lo;j<=hi;j++){var v=r[1]*arr[j];if(v>bv){bv=v;bj=j}}return ((bj>lo&&bj<hi)||bj===r[0])?(bj-r[0])*60:null};
+        return [hm(r[0]*60)+':55',r[1],a.idx[r[0]],dt(a.sun),dt(a.shadow),hm(r[2]*60)+':55',r[0]+15<a.idx.length]}),
       sigs:(a.sigs||[]).map(function(r){var g=(S.live.grades||{})[r.fam+':'+(r.fam==='F3'?(r.d>0?'stock':'stockS'):(r.d>0?'etf200':'inv'))];return [hm(r.t*60),r.fam,r.d,g,r.code||null,r.name||null,null,r.t]}),tick:null}}
   return null
 }
@@ -245,7 +245,7 @@ function drawLive(){
   /* 고점·저점 표 */
   var tr=D.turns.slice().reverse(),done=D.turns.filter(function(r){return r[6]&&r[3]!=null&&r[4]!=null});
   var se=done.filter(function(r){return r[3]<0}).length,hl=done.filter(function(r){return r[4]>0}).length;
-  $('turnsum').textContent=D.kind==='sample'?'예시일의 지수 고점·저점입니다. 묶음별 시간차는 실시간 기록에서만 표시됩니다. 과거 전체의 통계는 아래 「지수가 꺾일 때」에 있습니다.':(D.turns.length?('지수가 0.3%p 넘게 되돌린 고점·저점 '+D.turns.length+'번'+(done.length?' · 앞뒤 15분이 다 지난 '+done.length+'번 가운데 태양이 먼저 꺾인 것 '+se+'번, 그림자가 늦게 꺾인 것 '+hl+'번':'')+'. 값이 약 40초마다 오는 동안에는 40초보다 짧은 차이는 가릴 수 없습니다.'):'아직 지수가 0.3%p 넘게 되돌린 고점·저점이 없습니다.');
+  $('turnsum').textContent=D.turns.length?((D.kind==='sample'?'예시일에 ':'')+'지수가 0.3%p 넘게 되돌린 고점·저점 '+D.turns.length+'번'+(done.length?' · 앞뒤 15분 안에서 묶음도 꺾인 '+done.length+'번 가운데 태양이 먼저 꺾인 것 '+se+'번, 그림자가 늦게 꺾인 것 '+hl+'번':'')+'. '+(D.kind==='sample'?'하루치라 우연이 큽니다 — 과거 전체의 통계는 아래 「지수가 꺾일 때」에 있습니다.':(t&&t.mode==='poll'?'':'값이 약 40초마다 오는 동안에는 40초보다 짧은 차이는 가릴 수 없습니다.'))):'아직 지수가 0.3%p 넘게 되돌린 고점·저점이 없습니다.';
   if(D.turns.length)table($('turns'),[['꺾인 시각','l'],['','l'],['지수'],['태양 묶음'],['그림자 묶음'],['알 수 있었던 시각']],tr.slice(0,14).map(function(r){return [r[0].slice(0,D.kind==='sample'?5:8),r[1]>0?'고점':'저점',{t:sg(r[2])+'%',c:ud(r[2])},dtTxt(r[3])+(r[3]!=null&&!r[6]?' (잠정)':''),dtTxt(r[4])+(r[4]!=null&&!r[6]?' (잠정)':''),r[5].slice(0,D.kind==='sample'?5:8)]}));else $('turns').textContent='';
   /* 신호 표 */
   var sgs=D.sigs.slice().reverse();
