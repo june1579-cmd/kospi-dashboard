@@ -15,6 +15,8 @@
   "night-rt.yml",
   "occ-walls.yml",
   "ops-audit.yml",
+  "opt-live.yml",
+  "paper-long.yml",
   "paper.yml",
   "pc-watchdog.yml",
   "pub-watch.yml",
@@ -26,7 +28,7 @@
   "usk.yml",
   "watchdog.yml"
  ],
- "entries": 61,
+ "entries": 65,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
