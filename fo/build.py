@@ -275,6 +275,33 @@ def opt_live(OL, after):
     return cx_add, w_add, f"한국투자 임시값 {meta.get('t', '')[:5]}({meta.get('tag', '')}) — 거래량은 협의대량이 빠져 KRX 보다 적을 수 있음", d
 
 
+def band_fill(df, kr, band, lab):
+    """기초자산가(spot)가 비었거나 0 인 날(최근 5일 안)의 줄을 코스피200 종가 ±band 범위로 줄이고 spot 을 그 종가로 채운다(계산용 — 파일은 그대로).
+    그날 저녁 KRX 잠정값이 그렇게 온다. 코스피200 종가가 없으면 그 날은 손대지 않는다(추정으로 채우지 않음)."""
+    if df is None or not len(df) or 'k200' not in kr: return df
+    sp = pd.to_numeric(df['spot'], errors='coerce'); med = sp.groupby(df['날짜']).median()
+    for d_ in sorted(df['날짜'].unique())[-5:]:
+        if med.get(d_, np.nan) > 0: continue
+        S_ = kr['k200'].get(d_, np.nan) if d_ in kr.index else np.nan
+        if not (S_ > 0): continue
+        m_ = (df['날짜'] == d_).to_numpy(); K_ = pd.to_numeric(df['K'], errors='coerce').to_numpy(); n0 = int(m_.sum())
+        df = df[~m_ | ((K_ >= S_ * (1 - band)) & (K_ <= S_ * (1 + band)))].copy(); df.loc[df['날짜'] == d_, 'spot'] = float(S_)
+        print(f'옵션 행사가별({lab}) {d_}: 기초자산가가 비어 코스피200 종가 {float(S_):.2f} 의 ±{band:.0%} 범위만 남김({n0} → {int((df["날짜"] == d_).sum())}줄)', flush=True)
+    return df
+
+
+def thu_gap(w, Dw, D, days):
+    """목요일 위클리가 상장돼 있지 않은 날인지: 마지막으로 받은 날(Dw)이 직전 계열의 만기일이고, 그 뒤 첫 목요일이 월물 만기(둘째 목요일)이면
+    그 주에는 목요일 위클리가 없다(다음 계열은 월물 만기일에 상장 — 2026-11·12 수집분으로 확인). 그럴 때의 설명을, 아니면 None."""
+    try:
+        last = w[w['날짜'] == Dw]; codes = sorted({c for c in last['code'].dropna().unique()})
+        if not codes or any(wk_expiry(c, 3, days) > Dw for c in codes): return None      # 아직 살아 있는 계열이 있었는데 못 받은 것 → 까닭 모름
+        d0 = dt.date.fromisoformat(Dw) + dt.timedelta(days=1); thu = d0 + dt.timedelta(days=(3 - d0.weekday()) % 7)
+        if thu != nth_wd(thu.year, thu.month, 3, 2) or D > adj(thu, days): return None
+        return f'이번 주는 월물 만기 주라 상장된 목요일 위클리가 없음(직전 계열 {codes[-1]} 은 {Dw} 만기 · 다음 계열은 월물 만기일 {adj(thu, days)} 에 상장) — 표에 없는 것이 정상'
+    except Exception: return None
+
+
 def build_chain(DV, kr, mexp, OL=None):
     days = kr.index.to_numpy()
     cx = rd(os.path.join(DV, 'opt_chainx_daily.csv.gz'))
@@ -286,6 +313,10 @@ def build_chain(DV, kr, mexp, OL=None):
     if LV is not None:
         cx = pd.concat([cx, LV[0]], ignore_index=True); print('옵션 행사가별: 한국투자 임시값', LV[3], len(LV[0]), '줄 더함 —', LV[2])
     cx = cx[cx['날짜'] >= '2015-01-01'].copy(); cx['ym'] = cx['ym'].astype(str).str[:6]
+    # 2026-12-07: 그날 저녁에 받은 KRX 줄은 기초자산가가 비어 와서(다음 날 아침 확정값으로 바뀜 — deriv/collect.py compact_chain_n) 행사가 범위(지수 ±25%)가
+    # 잘리지 않은 채 들어 있다. 그대로 쓰면 그날만 먼 행사가가 섞여 풋/콜 비율·집중 구간이 지난 날과 다른 기준이 된다(2026-12-07: 근월물 풋/콜 1.20 ↔ 같은 범위 0.93).
+    # 그런 날은 코스피200 종가로 같은 범위만 남기고 기초자산가 칸도 그 값으로 둔다(파일은 그대로 — 계산할 때만. 종가가 없으면 손대지 않음).
+    cx = band_fill(cx, kr, 0.25, '월물')
     exp_of = {ym: adj(nth_wd(int(ym[:4]), int(ym[4:]), 3, 2), days) for ym in cx['ym'].unique()}
     cx['expd'] = cx['ym'].map(exp_of); live = cx[cx['expd'] >= cx['날짜']]
     front = live.groupby('날짜')['ym'].min().rename('fym'); live = live.join(front, on='날짜')
@@ -296,12 +327,14 @@ def build_chain(DV, kr, mexp, OL=None):
         w = rd(os.path.join(DV, nm))
         if w is None: unk(f'{lab} 옵션 행사가별', f'deriv-research 가지에 {nm} 없음'); continue
         if LV is not None and ('owt' if wd == 3 else 'owm') in LV[1]: w = pd.concat([w, LV[1]['owt' if wd == 3 else 'owm']], ignore_index=True)
+        w = band_fill(w, kr, 0.20, lab)
         w['code'] = w['exp'].astype(str).str.extract(r'(\d{4}W\d)')[0]; wk[lab] = (w, wd)
         vol = vol.add(w.groupby(['날짜', 'cp'])['vol'].sum().unstack().reindex(columns=['C', 'P']).fillna(0), fill_value=0)
     kr['all_pcv_ma5'] = (vol['P'] / vol['C'].replace(0, np.nan)).rolling(5, min_periods=3).mean()
     # 가장 최근 날의 행사가별 표
     D = cx['날짜'].max(); alld = sorted(cx['날짜'].unique()); Dp = alld[-2] if len(alld) > 1 else None
-    spot = float(cx.loc[cx['날짜'] == D, 'spot'].median()); strike = []; top = []
+    spot = float(pd.to_numeric(cx.loc[cx['날짜'] == D, 'spot'], errors='coerce').median()); strike = []; top = []
+    if not (spot > 0) and 'k200' in kr and D in kr.index and kr['k200'].get(D, np.nan) > 0: spot = float(kr['k200'].get(D))
 
     def one(idn, label, expd, cur, prev):
         a = cur.pivot_table(index='K', columns='cp', values=['oi', 'vol'], aggfunc='sum').fillna(0)
@@ -315,13 +348,18 @@ def build_chain(DV, kr, mexp, OL=None):
         top.append({'id': idn, '만기': label, '만기일': expd, '콜미결제': oc.sum(), '풋미결제': opu.sum(), '풋콜_미결제': opu.sum() / oc.sum() if oc.sum() else None, '맥스페인': Ks[int(np.argmin(pain))],
                     '콜집중1': Ks[int(np.argmax(oc))], '콜집중1_미결제': oc.max(), '풋집중1': Ks[int(np.argmax(opu))], '풋집중1_미결제': opu.max(), '코스피200': spot, '기준일': D,
                     '출처': LV[2] if (LV is not None and D == LV[3]) else 'KRX'})
-    cur = cx[cx['날짜'] == D]; yms = sorted(y for y in cur['ym'].unique() if exp_of[y] >= D)[:2]
+    cur = cx[cx['날짜'] == D]; oi_ym = cur.groupby('ym')['oi'].sum()
+    # 만기일 저녁의 KRX 값은 그날 만기 계열의 미결제가 0 이다(정산 끝) → 표에는 다음 계열을 보인다. 장중 임시값처럼 미결제가 남아 있으면 그대로 보인다.
+    yms = sorted(y for y in cur['ym'].unique() if exp_of[y] > D or (exp_of[y] == D and oi_ym.get(y, 0) > 0))[:2]
     for n_, ym in enumerate(yms):
         one(f'm{n_ + 1}', f'월물 {ym[:4]}-{ym[4:]}', exp_of[ym], cur[cur['ym'] == ym], cx[(cx['날짜'] == Dp) & (cx['ym'] == ym)] if Dp else None)
     for lab, (w, wd) in wk.items():
         Dw = w['날짜'].max()
-        if Dw != D: unk(f'{lab} 행사가별 미결제', f'마지막 수집일 {Dw} — 월물 기준일 {D} 과 달라 표에서 뺌'); continue
-        c2 = w[w['날짜'] == Dw]; codes = [(wk_expiry(c, wd, days), c) for c in c2['code'].dropna().unique()]; codes = sorted(x for x in codes if x[0] and x[0] >= D)
+        if Dw != D:
+            gap = thu_gap(w, Dw, D, days) if wd == 3 else None
+            unk(f'{lab} 행사가별 미결제', gap or f'마지막 수집일 {Dw} — 월물 기준일 {D} 과 달라 표에서 뺌'); continue
+        c2 = w[w['날짜'] == Dw]; codes = [(wk_expiry(c, wd, days), c) for c in c2['code'].dropna().unique()]; oi_c = c2.groupby('code')['oi'].sum()
+        codes = sorted(x for x in codes if x[0] and (x[0] > D or (x[0] == D and oi_c.get(x[1], 0) > 0)))
         if not codes: continue
         e, code = codes[0]; wd_all = sorted(w['날짜'].unique()); pw = wd_all[-2] if len(wd_all) > 1 else None
         one('wt' if wd == 3 else 'wm', f'{lab} {code}', e, c2[c2['code'] == code], w[(w['날짜'] == pw) & (w['code'] == code)] if pw else None)
