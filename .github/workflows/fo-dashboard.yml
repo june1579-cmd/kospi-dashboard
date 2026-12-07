@@ -23,7 +23,7 @@ on:
     - cron: '17 18 * * 1-5'   # 03:17 KST
     - cron: '17 20 * * 1-5'   # 05:17 KST
   workflow_run:              # 2026-11-24: 코스피 대시보드 갱신(15:43 잠정 투자자별·VKOSPI, 08:23 야간선물 등)이 끝나면 바로 웹판도 다시 계산(KRX 로그인 없음)
-    workflows: [dashboard-update]
+    workflows: [dashboard-update, opt-live]   # 2026-12-07: opt-live(옵션 행사가별 한국투자 임시값 — 12:25·15:47·16:20 끝날 때)도 바로 다시 계산
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -175,6 +175,12 @@ jobs:
           ref: deriv-research
           path: _deriv
           sparse-checkout: deriv/data
+      - name: 옵션 행사가별 한국투자 임시값(opt-live 가지 — 없으면 건너뜀, 2026-12-07)
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: opt-live
+          path: _optlive
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -196,7 +202,7 @@ jobs:
           B="${{ github.event.inputs.night_backfill }}"
           if [ -n "$B" ] && [ "$B" != "0" ]; then python fo/night_bars.py --backfill "$B"; else python fo/night_bars.py; fi
       - name: 지표·방향 확률 계산 → 웹판 자료(docs/fo/data)
-        run: if [ -f fo/build.py ]; then python fo/build.py --deriv _deriv/deriv/data; else echo "build.py 없음 — 수집만"; fi
+        run: if [ -f fo/build.py ]; then python fo/build.py --deriv _deriv/deriv/data --optlive _optlive; else echo "build.py 없음 — 수집만"; fi
       - name: 결과 저장(main)
         run: |
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"

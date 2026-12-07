@@ -395,6 +395,6 @@
       .catch((err) => { loadErr = err; console.error(err); const e = document.getElementById('fo-err'); if (e) { e.hidden = false; e.textContent = '자료 파일 일부를 읽지 못했습니다. 잠시 뒤 [갱신]을 눌러 주십시오. (' + (err && err.message ? err.message : err) + ')'; } })
       .finally(runAll);
   };
-  window.foDash = { S, D, run, runAll };
+  window.foDash = { S, D, run, runAll, chart };   // chart: optlive.js(장중 실시간 옵션 행사가별, 2026-12-07)가 같은 그래프로 그리게
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

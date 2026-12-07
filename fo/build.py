@@ -254,11 +254,37 @@ def wk_expiry(code, wd, days):
     except Exception: return ''
 
 
-def build_chain(DV, kr, mexp):
+def opt_live(OL, after):
+    """2026-12-07(사용자 결정 "옵션 행사가별 바로 보기"): opt-live 가지 live/today.csv.gz — 한국투자 조회 임시값(fo/opt_live.py, 장중·16:20).
+    KRX 행사가별(deriv-research)의 마지막 날짜(after)보다 뒤 날짜일 때만 (월물 표, {owt·owm: 위클리 표}, 설명, 날짜). 미결제는 KRX 와 같고 거래량은 협의대량이 빠질 수 있다."""
+    p = os.path.join(OL or '', 'live', 'today.csv.gz')
+    if not OL or not os.path.exists(p): return None
+    L = pd.read_csv(p, dtype={'code': str, 'ym': str, 'exp': str, '날짜': str})
+    if not len(L): return None
+    d = str(L['날짜'].iloc[0])[:10]
+    if d <= str(after) or d > dt.datetime.now(KST).date().isoformat(): return None
+    try: meta = json.load(open(os.path.join(OL, 'live', 'meta.json'), encoding='utf-8'))
+    except Exception: meta = {}
+    base = lambda g: pd.DataFrame({'날짜': d, 'cp': g['cp'], 'K': pd.to_numeric(g['K'], errors='coerce'), 'settle': np.nan, 'close': pd.to_numeric(g['close'], errors='coerce'),
+                                   'vol': pd.to_numeric(g['vol'], errors='coerce'), 'oi': pd.to_numeric(g['oi'], errors='coerce'), 'spot': pd.to_numeric(g['spot'], errors='coerce')})
+    m = L[L['kind'] == 'om']; cx_add = base(m).assign(ym=m['ym'].astype(str).str[:6].to_numpy())
+    w_add = {}
+    for kind, nm in (('owt', '코스피위클리'), ('owm', '코스피위클리M')):
+        g = L[L['kind'] == kind]
+        if len(g): w_add[kind] = base(g).assign(ISU_CD='', ISU_NM='', exp=(nm + ' ' + g['exp'].astype(str)).to_numpy())
+    return cx_add, w_add, f"한국투자 임시값 {meta.get('t', '')[:5]}({meta.get('tag', '')}) — 거래량은 협의대량이 빠져 KRX 보다 적을 수 있음", d
+
+
+def build_chain(DV, kr, mexp, OL=None):
     days = kr.index.to_numpy()
     cx = rd(os.path.join(DV, 'opt_chainx_daily.csv.gz'))
     kr['m_pcoi'] = np.nan; kr['all_pcv_ma5'] = np.nan
     if cx is None: unk('코스피200 옵션 행사가별 미결제', 'deriv-research 가지에 opt_chainx_daily 없음'); return
+    LV = None
+    try: LV = opt_live(OL, cx['날짜'].max())
+    except Exception as e: print('opt-live 읽기 실패', repr(e)[:100])
+    if LV is not None:
+        cx = pd.concat([cx, LV[0]], ignore_index=True); print('옵션 행사가별: 한국투자 임시값', LV[3], len(LV[0]), '줄 더함 —', LV[2])
     cx = cx[cx['날짜'] >= '2015-01-01'].copy(); cx['ym'] = cx['ym'].astype(str).str[:6]
     exp_of = {ym: adj(nth_wd(int(ym[:4]), int(ym[4:]), 3, 2), days) for ym in cx['ym'].unique()}
     cx['expd'] = cx['ym'].map(exp_of); live = cx[cx['expd'] >= cx['날짜']]
@@ -269,6 +295,7 @@ def build_chain(DV, kr, mexp):
     for nm, wd, lab in (('opt_chainwt_daily.csv.gz', 3, '위클리(목)'), ('opt_chainwm_daily.csv.gz', 0, '위클리(월)')):
         w = rd(os.path.join(DV, nm))
         if w is None: unk(f'{lab} 옵션 행사가별', f'deriv-research 가지에 {nm} 없음'); continue
+        if LV is not None and ('owt' if wd == 3 else 'owm') in LV[1]: w = pd.concat([w, LV[1]['owt' if wd == 3 else 'owm']], ignore_index=True)
         w['code'] = w['exp'].astype(str).str.extract(r'(\d{4}W\d)')[0]; wk[lab] = (w, wd)
         vol = vol.add(w.groupby(['날짜', 'cp'])['vol'].sum().unstack().reindex(columns=['C', 'P']).fillna(0), fill_value=0)
     kr['all_pcv_ma5'] = (vol['P'] / vol['C'].replace(0, np.nan)).rolling(5, min_periods=3).mean()
@@ -286,7 +313,8 @@ def build_chain(DV, kr, mexp):
             strike.append(dict(exp=label, K=K, oi_C=oc[j], oi_P=opu[j], vol_C=a[('vol', 'C')].iloc[j], vol_P=a[('vol', 'P')].iloc[j],
                                doi_C=None if b is None or 'C' not in b or np.isnan(b['C'].iloc[j]) else oc[j] - b['C'].iloc[j], doi_P=None if b is None or 'P' not in b or np.isnan(b['P'].iloc[j]) else opu[j] - b['P'].iloc[j]))
         top.append({'id': idn, '만기': label, '만기일': expd, '콜미결제': oc.sum(), '풋미결제': opu.sum(), '풋콜_미결제': opu.sum() / oc.sum() if oc.sum() else None, '맥스페인': Ks[int(np.argmin(pain))],
-                    '콜집중1': Ks[int(np.argmax(oc))], '콜집중1_미결제': oc.max(), '풋집중1': Ks[int(np.argmax(opu))], '풋집중1_미결제': opu.max(), '코스피200': spot, '기준일': D})
+                    '콜집중1': Ks[int(np.argmax(oc))], '콜집중1_미결제': oc.max(), '풋집중1': Ks[int(np.argmax(opu))], '풋집중1_미결제': opu.max(), '코스피200': spot, '기준일': D,
+                    '출처': LV[2] if (LV is not None and D == LV[3]) else 'KRX'})
     cur = cx[cx['날짜'] == D]; yms = sorted(y for y in cur['ym'].unique() if exp_of[y] >= D)[:2]
     for n_, ym in enumerate(yms):
         one(f'm{n_ + 1}', f'월물 {ym[:4]}-{ym[4:]}', exp_of[ym], cur[cur['ym'] == ym], cx[(cx['날짜'] == Dp) & (cx['ym'] == ym)] if Dp else None)
@@ -577,7 +605,7 @@ def t_sources(us, kr, cf):
          ('선물 투자자별 계약 수·전 월물 미결제', '코스피 대시보드 수집(out/fut_daily.csv)', lv(kr, 'foreign_ct'), fv(kr, 'foreign_ct') + '~', '코스피 대시보드 갱신 때', ''),
          ('야간선물', '코스피 대시보드 수집(out/night_fut.csv), 없으면 한국투자 1분봉(fo/night_bars.py)', lv(kr, 'night_pct'), fv(kr, 'night_pct') + '~', '06:37 계산부터(06:00 마감 직후), 진행 중인 야간장 값은 20:17~05:17 계산마다', '날짜 = 주간 세션일(야간은 다음 날 06:00 마감)' + ((' · ' + '·'.join(md(d) for d in CTX.get('night_kis', [])) + ' 은 한국투자 1분봉 값') if CTX.get('night_kis') else '')),
          ('KRX 공표 풋/콜·대표 내재변동성', 'KRX 정보데이터시스템(로그인)', lv(kr, 'pcr_krx'), fv(kr, 'pcr_krx') + '~', '월~금 19:17', ''),
-         ('옵션 행사가별 미결제(월물·위클리)', 'KRX 공개 API(인증키, 로그인 없음)', lv(kr, 'm_pcoi'), fv(kr, 'm_pcoi') + '~', '다음 날 아침(D일 자료는 D+1 아침 공개 — 06:37·09:17·10:47 계산 때 받음)', '월물 4개·지수 ±25%, 위클리 ±20% 범위만 저장 · 2026-12-07 전 값은 KRX 정보데이터시스템(로그인)'),
+         ('옵션 행사가별 미결제(월물·위클리)', '한국투자 임시값(장중·16:20) → KRX 정보데이터시스템(로그인, 19:17 잠정) → KRX 공개 API(다음 날 아침 확정)', lv(kr, 'm_pcoi'), fv(kr, 'm_pcoi') + '~', '장중 몇 분마다(웹판 실시간 칸) · 16:25쯤 · 19:17 · 다음 날 아침', '월물 4개·지수 ±25%, 위클리 ±20% 범위만 저장 · 한국투자 거래량은 협의대량이 빠질 수 있는 임시값'),
          ('VKOSPI·코스피', '코스피 대시보드 수집(out/market_daily.csv)', lv(kr, 'vkospi'), fv(kr, 'vkospi') + '~', '코스피 대시보드 갱신 때', ''),
          ('원/달러', '코스피 대시보드 수집, 없으면 야후(일봉 → 15:30 값)', lv(kr, 'usdkrw'), fv(kr, 'usdkrw') + '~', '거래일마다(15:30 뒤 첫 계산)', ('최근 ' + '·'.join(md(d) for d in CTX.get('fx15', [])) + ' 은 야후 15:30 값(공식 값이 들어오면 바뀜)') if CTX.get('fx15') else '')]
     T['sources'] = [{'id': f's{i}', '지표': r[0], '출처': r[1], '기준': r[2], '기간': r[3], '갱신': r[4], '비고': r[5]} for i, r in enumerate(R)]
@@ -590,12 +618,12 @@ def t_sources(us, kr, cf):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--deriv', default=os.path.join(ROOT, '_deriv', 'deriv', 'data')); a = ap.parse_args(); DV = a.deriv
+    ap = argparse.ArgumentParser(); ap.add_argument('--deriv', default=os.path.join(ROOT, '_deriv', 'deriv', 'data')); ap.add_argument('--optlive', default=''); a = ap.parse_args(); DV = a.deriv
     us, opex = build_us(); px = rd(os.path.join(FD, 'px.csv')); pxc = px.pivot(index='date', columns='sym', values='close')
     v = rd(os.path.join(FD, 'vix.csv'))
     if v is not None: pxc = pxc.join(v.set_index('date')[['vix']], how='outer')
     cf = build_cftc(us); kr, mexp, qexp = build_kr(DV, px)
-    safe('옵션 행사가별 표', lambda: build_chain(DV, kr, mexp))
+    safe('옵션 행사가별 표', lambda: build_chain(DV, kr, mexp, a.optlive))
     if cf is not None: safe('CFTC 최신 보고서 표', lambda: t_cftc_latest(cf))
     safe('VIX 기간구조 표', lambda: t_term(us)); safe('월간 만기 전후 통계', lambda: t_opex(us, opex)); safe('비슷한 국면 표', lambda: t_analog(pxc['spx'].dropna()))
     safe('롤오버 표', lambda: t_roll(DV, kr, qexp)); safe('만기 일정', lambda: t_events(kr, us)); safe('미국→한국 표', lambda: t_us2kr(kr, pxc)); safe('선후 관계(교차상관)', lambda: t_xcorr(us, kr, cf))

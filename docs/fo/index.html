@@ -121,10 +121,14 @@
   <div class="fo-ctls"><label class="fo-ctl"><span>기간</span><select id="r-kpc"><option value="6m">6개월</option><option value="1y" selected>1년</option><option value="3y">3년</option><option value="10y">10년</option><option value="all">전체</option></select></label></div>
   <div class="fo-box" data-draw="kr_pc" style="min-height:240px">—</div>
   <p class="fo-note">날끼리 비교는 회색 선(KRX 공표 풋/콜, 월물 거래량)을 보십시오. 빨강·보라 선은 저장해 둔 행사가 범위(그날 지수 ±25%, 위클리 ±20%) 안의 합산이라, 지수가 크게 움직인 시기에는 범위가 날마다 달라져 오르내림을 그대로 믿기 어렵습니다(참고용). 그래서 방향 모형에는 넣지 않았습니다.</p>
-  <h3>행사가별 미결제약정 집중 구간(<b data-v="kr_strike_top:기준일:txt"></b>)</h3>
+  <h3>행사가별 미결제약정 집중 구간(<b data-v="kr_strike_top:기준일:txt"></b> · <span class="fo-mut" data-v="kr_strike_top:출처:txt"></span>)</h3>
   <div class="fo-ctls"><label class="fo-ctl"><span>만기</span><select id="s-exp" data-draw="exp_sel"></select></label></div>
   <div class="fo-box" data-draw="kr_strike" style="min-height:260px">—</div>
   <div data-table="kr_strike_top"></div>
+  <h4 id="h-kr-live">장중 실시간(임시) — 한국투자 조회 · <span id="kr-live-st" class="fo-mut">—</span></h4>
+  <div class="fo-ctls"><label class="fo-ctl"><span>만기</span><select id="s-exp-live"></select></label></div>
+  <div class="fo-box" id="c-kr-live" style="min-height:240px">—</div>
+  <p class="fo-note">평일 장중(09:00~15:45)에는 몇 분마다(지수 ±5% 안 행사가는 한 바퀴마다, 먼 행사가는 몇 바퀴에 한 번), 장 마감 뒤에는 16:20 값으로 다시 그립니다. 미결제는 KRX 와 같은 값이고, 거래량은 협의대량이 빠져 KRX 보다 적을 수 있는 임시값입니다. 저녁 19:17 KRX 값, 다음 날 아침 KRX 공개 API 확정값이 들어오면 위 그래프·표가 그 값으로 바뀝니다.</p>
   <p class="fo-note">맥스페인은 만기에 옵션 매수자가 받는 금액의 합이 가장 작아지는 행사가이며, 저장해 둔 행사가 범위(기준일 지수 <b data-v="kr_strike_top:코스피200:n2"></b>의 ±25%, 위클리 ±20%) 안에서만 계산했습니다. 지수가 급하게 움직여 범위 밖이 된 행사가의 미결제는 빠져 있으므로, 전체 행사가로 계산한 값과 다를 수 있습니다. 위클리 만기일은 이름(예: 2611W4 = 그 달 넷째 주)에서 규칙으로 계산한 날짜입니다.</p>
   <h3>VKOSPI</h3>
   <div class="fo-box" data-draw="kr_vk" style="min-height:210px">—</div>
@@ -244,9 +248,10 @@
 </section>
 </div>
 <script>document.getElementById('btn-reload').addEventListener('click', function () { location.href = location.pathname + '?r=' + Date.now(); });</script>
-<script src="app.js?v=20261203a"></script>
+<script src="app.js?v=20261207a"></script>
+<script src="optlive.js?v=20261207a"></script>
 <script src="usk.js"></script>
 <script src="uswalls.js?v=20261124c"></script>
-<script src="health.js?v=20261124c"></script>
+<script src="health.js?v=20261207a"></script>
 </body>
 </html>

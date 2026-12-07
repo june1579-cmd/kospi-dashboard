@@ -45,8 +45,8 @@
     if (/VIX|S&P500|ES·NQ/.test(n)) return 'us_y';
     if (/야간선물/.test(n)) return 'kr_night';
     if (/코스피200 지수/.test(n)) return 'kr_idx';
-    if (/공개 API/.test(src) && /행사가별/.test(n)) return 'kr_open';     // 2026-12-07: 옵션 행사가별은 KRX 공개 API(다음 날 아침)
-    if (/KRX 정보데이터시스템|한국투자\(그날/.test(src)) return 'kr_krx';      // 근월물은 한국투자 19:17 임시값으로 그날 들어옴
+    if (/KRX 정보데이터시스템|한국투자\(그날/.test(src)) return 'kr_krx';      // 2026-12-07: 근월물은 한국투자 19:17 임시값, 옵션 행사가별은 19:17 KRX 잠정값으로 그날 들어옴
+    if (/공개 API/.test(src) && /행사가별/.test(n)) return 'kr_open';     // (행사가별을 다음 날 아침 공개 API 로만 받을 때)
     if (/코스피 대시보드 수집/.test(src)) return 'kr_dash';
     return null;
   }
