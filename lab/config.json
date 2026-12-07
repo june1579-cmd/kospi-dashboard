@@ -25,8 +25,8 @@
  ],
  "rt_feeds": {
   "tick": {"file": "tick.csv", "label": "선물 체결 1초 기록", "used_by": "장중 도달 확률·통합 결론", "kind": "sec", "gap_s": 15, "expect": ["08:45", "15:30"]},
-  "x": {"file": "x.csv", "label": "선물 미결제·투자자 수급(약 10초)", "used_by": "장중 도달 확률", "kind": "sec", "gap_s": 60, "expect": ["08:45", "15:45"]},
-  "prog": {"file": "prog.csv", "label": "프로그램 매매(약 1분)", "used_by": "장중 도달 확률", "kind": "sec", "gap_s": 180, "expect": ["09:00", "15:30"]},
+  "x": {"file": "x.csv", "label": "선물 미결제·투자자 수급(약 5초)", "used_by": "장중 도달 확률", "kind": "sec", "gap_s": 60, "expect": ["08:45", "15:45"]},
+  "prog": {"file": "prog.csv", "label": "프로그램 매매(약 30초)", "used_by": "장중 도달 확률", "kind": "sec", "gap_s": 180, "expect": ["09:00", "15:30"]},
   "money": {"file": "money.csv", "label": "돈의 흐름 실시간(약 1분)", "used_by": "돈의 흐름", "kind": "sec", "gap_s": 180, "expect": ["08:00", "20:00"]},
   "theme": {"file": "grp5.csv.gz", "label": "테마 강세 5분 눈금", "used_by": "테마 강세", "kind": "slot5", "expect": ["08:05", "20:00"]},
   "night": {"file": "night.csv", "label": "야간선물(약 1분, 직전 밤)", "used_by": "통합 결론·선물옵션", "kind": "datetime", "gap_s": 180, "expect": ["18:00", "05:45"]}
