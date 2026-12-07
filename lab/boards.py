@@ -92,6 +92,16 @@ def _verdict(root):
     return out
 
 
+def _band(text):
+    """'831.08 ~ 860.15' 같은 범위 글 → (아래 끝, 위 끝). 읽지 못하면 None."""
+    try:
+        a, b = str(text).replace(',', '').split('~')
+        lo, hi = float(a), float(b)
+    except Exception:
+        return None
+    return (lo, hi) if lo <= hi else None
+
+
 def _fo(root):
     t = jload(os.path.join(root, 'docs/fo/data/tables.json'), {}) or {}
     out = []
@@ -103,15 +113,37 @@ def _fo(root):
                 checks[name] = ok[r.get(key)]
         if not checks:
             continue
-        errs = [abs(e) for e, k in ((num(r.get('h_err_pct')), '고점 범위'), (num(r.get('l_err_pct')), '저점 범위'))
-                if e is not None and checks.get(k) is False]
+        # 범위 밖이면 '예상 범위(80%)의 끝'에서 벗어난 크기(기준 종가의 %p, +는 실제가 위) — 다른 판과 같은 뜻으로 맞춤(2026-12-07).
+        # 전에는 예상 고점·저점 가운데 값에서 잰 크기의 절댓값(h_err_pct·l_err_pct)을 써서 '크게 벗어남'이 부풀고,
+        # 값이 늘 양수라 위·아래로 번갈아 벗어나도 '같은 쪽으로 잇달아 틀림'이 붙었다.
+        base = num(r.get('base_close'))
+        outs, errs = [], []
+        for act_key, band_key, err_key, name in (('act_h', 'h_band', 'h_err_pct', '고점 범위'), ('act_l', 'l_band', 'l_err_pct', '저점 범위')):
+            if checks.get(name) is not False:
+                continue
+            act, band, e = num(r.get(act_key)), _band(r.get(band_key)), num(r.get(err_key))
+            if act is not None and band and base:
+                if act > band[1]:
+                    outs.append((act - band[1]) / base * 100.0)
+                elif act < band[0]:
+                    outs.append((act - band[0]) / base * 100.0)
+                else:
+                    outs.append(0.0)                    # 적힌 범위 글의 반올림 안쪽 — 벗어난 크기는 0 으로 본다
+            elif e is not None:
+                errs.append(abs(e))                     # 범위 글을 읽지 못하면 전처럼 가운데 값에서 잰 크기
+        if outs:
+            miss = round(max(outs, key=abs), 2)
+        elif errs:
+            miss = round(max(errs), 2)
+        else:
+            miss = 0.0 if checks else None
         out.append({
             'id': 'fo|%s' % r.get('id'), 'board': 'fo',
             'sub': '%s · %s' % (r.get('tname'), r.get('stage')), 'item': '다음 거래일 방향·고점·저점',
             'date': r.get('date'), 'made': None, 'live': r.get('src') == '실시간 기록', 'late': False,
             'pred': '상승 확률 %s%% · 예상 고점 %s · 저점 %s' % (r.get('p_up'), r.get('pred_h'), r.get('pred_l')),
             'actual': num(r.get('act_ret')), 'checks': checks,
-            'miss': round(max(errs), 2) if errs else (0.0 if checks else None),
+            'miss': miss,
             'p': num(r.get('p_up')), 'brier': None})
     return out
 
