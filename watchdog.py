@@ -77,6 +77,8 @@ RUNS = [
     dict(key='run:judge', wf='judge.yml', br='main', label='예측 검증 채점', need=1, grace_h=0, rerun=False, repair=False, why='예측 검증단(평일 18:37 Claude)이 확인·다시 부름 — 채점 기준·장부는 검증단 담당'),
     # 2026-12-06 업그레이드 요청 U-1206-3
     dict(key='run:paper', wf='paper.yml', br='main', label='모의투자 연구소 계산', need=2, grace_h=0, rerun=False, repair=False, why='모의투자 연구소 예약 작업(평일 21:37)이 확인·다시 부름 — 잠금 규칙·장부는 그 작업 담당'),
+    dict(key='run:pc-watchdog', wf='pc-watchdog.yml', br='main', label='PC 분봉 수집기 감시', need=1, grace_h=0, rerun=False, repair=False, event='schedule', why='이미 보낸 카톡이 다시 갈 수 있음 — 다음 날 07:05 에 다시 봄'),   # 2026-12-07 업그레이드 요청 U-1207-3
+    dict(key='run:fpanic-yearly', wf='fpanic-yearly.yml', br='main', label='외국인 투매 신호 그해 조합 뽑기(1월 1일)', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='1월 3일 예비 실행이 있음 — 이미 뽑았으면 건너뜀'),   # 2026-12-07 업그레이드 요청 U-1207-3
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)
 #                | us_am(화~토 08:40 뒤인데 오늘 06:30 뒤 갱신 없음 — 미국 장 다음 날 아침 자료) | us_pm(화~토 16:30 뒤인데 오늘 09:00 뒤 갱신 없음 — OCC 확정)
