@@ -1,0 +1,68 @@
+# 모의투자 연구소 — 시험용 계산(2026-12-07). 아무것도 저장하지 않는다: 실전 장부·지금 설정·웹판 자료를 건드리지 않고, 지정한 가지의 코드로 계산만 해 본다.
+#   쓰는 곳: 새 에이전트·새 꼴·엔진 변경을 main 에 넣기 전에 확인(연구 작업 PAPER_AGENT.md §7, 사람 손 작업).
+#   한국투자·KRX 를 부르지 않는다(받아 둔 분봉 가지만 읽음) → 장중에도 돌려도 된다. 비밀값 없음. 자기 줄(paper-try)에서만 돈다.
+#   결과: 실행 로그의 에이전트별 한 줄 + artifact(paper_dry.json). gh run view <id> --log / gh run download <id>
+name: paper-try
+run-name: paper-try · ${{ github.event.inputs.ref }}${{ github.event.inputs.only && format(' · {0}', github.event.inputs.only) || '' }}
+on:
+  workflow_dispatch:
+    inputs:
+      ref: {description: '시험할 코드가 있는 가지(또는 커밋)', default: 'main'}
+      only: {description: '쉼표로 에이전트 id(비우면 전부)', default: ''}
+      long: {description: '12년 일별 사전 시험도 함께(yes/no)', default: 'no'}
+permissions:
+  contents: read
+concurrency:
+  group: paper-try-${{ github.event.inputs.ref }}
+  cancel-in-progress: true
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Seoul
+      PYTHONHASHSEED: '0'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ github.event.inputs.ref }}'}
+      - uses: actions/checkout@v4
+        with: {ref: reach-bars, path: _bars}
+      - uses: actions/checkout@v4
+        with: {ref: paper-data, path: _pdata}
+      - uses: actions/checkout@v4
+        with: {ref: intraday-flow, path: _flow, sparse-checkout: flow}
+      - uses: actions/checkout@v4
+        with: {ref: theme-data, path: _theme, sparse-checkout: grp5}
+      - uses: actions/checkout@v4
+        with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
+      - name: 문법 확인
+        run: python -m py_compile paper/*.py
+      - name: 시험 계산(저장하지 않음)
+        run: |
+          ONLY="${{ github.event.inputs.only }}"
+          DERIV=""; python paper/run.py --help 2>/dev/null | grep -q -- '--deriv' && DERIV="--deriv _deriv/deriv/data"
+          python paper/run.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme $DERIV --dry ${ONLY:+--only "$ONLY"}
+          python - <<'EOF'
+          import json
+          d = json.load(open('/tmp/paper_dry.json'))
+          print('등급', {g: sum(1 for a in d['agents'] if a.get('grade') == g) for g in sorted({a.get('grade') for a in d['agents']})})
+          for n in d.get('notes', [])[7:]: print('메모', n)
+          EOF
+      - name: 12년 일별 사전 시험(있을 때만)
+        if: ${{ github.event.inputs.long == 'yes' }}
+        run: |
+          [ -f paper/long.py ] && python paper/long.py --deriv _deriv/deriv/data --out /tmp/paper_long.json || echo "paper/long.py 없음"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-dry
+          path: |
+            /tmp/paper_dry.json
+            /tmp/paper_long.json
+          if-no-files-found: ignore
+          retention-days: 7
