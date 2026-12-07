@@ -158,6 +158,12 @@ def fwd_stats(tr, frm, dates):
                 ok=bool(days >= LC['min_days'] and len(x) >= LC['min_trades'] and sm > 0))
 
 
+def live_tot(rows):
+    """실전 장부 합계(견줄 대상 제외) — 웹판에는 최근 200줄만 보내므로 합계·건수는 여기서 전체로 센다(2026-12-07)."""
+    x = [float(r['net']) for r in rows if not A.BY_ID.get(r['agent'], {}).get('base')]
+    return dict(n_main=len(x), sum=r2(float(np.sum(x))) if x else 0.0)
+
+
 def bh_q(ps):
     """시험 횟수 보정(벤저미니–호흐버그): 여러 에이전트를 함께 시험했을 때의 보정 p. 표시만 하고 기준에는 쓰지 않는다."""
     xs = sorted((p, i) for i, p in ps if p is not None); m = len(xs); q = {}; prev = 1.0
@@ -455,8 +461,8 @@ def main():
     nd = next_trading_day(last)
     out = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), last_date=last, next_date=nd, start_live=RULES['start_live'], rules=dict(cost=RULES['cost'], gate=GATE, session=RULES['session'], returns=RULES['returns'], capital=RULES['capital_krw']),
                cov=cov, rounds=rounds, tried_now=tried, agents=agents_out, promotions=hist[-60:][::-1], feedback=fb, today=today_tr,
-               live=dict(n=len(live), added=added, ledger_ok=bool(ledger_ok), by_date=sorted({r['date'] for r in live}), rows=[{k: r.get(k) for k in ('date', 'agent', 'name', 'side', 't_in', 't_out', 'px_in', 'px_out', 'why', 'net', 'late')} for r in sorted(live, key=lambda r: (r['date'], r['agent']))[-200:]][::-1]),
-               live_opt=dict(n=len(live_o), added=added_o, by_date=sorted({r['date'] for r in live_o}), rows=[{k: r.get(k) for k in ('date', 'agent', 'name', 'side', 't_in', 't_out', 'px_in', 'px_out', 'why', 'net', 'late', 'prem', 'dte')} for r in sorted(live_o, key=lambda r: (r['date'], r['agent']))[-200:]][::-1]),
+               live=dict(n=len(live), added=added, ledger_ok=bool(ledger_ok), **live_tot(live), by_date=sorted({r['date'] for r in live}), rows=[{k: r.get(k) for k in ('date', 'agent', 'name', 'side', 't_in', 't_out', 'px_in', 'px_out', 'why', 'net', 'late')} for r in sorted(live, key=lambda r: (r['date'], r['agent']))[-200:]][::-1]),
+               live_opt=dict(n=len(live_o), added=added_o, **live_tot(live_o), by_date=sorted({r['date'] for r in live_o}), rows=[{k: r.get(k) for k in ('date', 'agent', 'name', 'side', 't_in', 't_out', 'px_in', 'px_out', 'why', 'net', 'late', 'prem', 'dte')} for r in sorted(live_o, key=lambda r: (r['date'], r['agent']))[-200:]][::-1]),
                family=dict(m=qm, method='벤저미니–호흐버그 보정 p — 뒤 구간 거래가 있는 에이전트(견줄 대상 제외)를 함께 시험한 횟수를 반영. 표시만 함'),
                live_confirm=LC,
                tod=tod(X, dates), timing=timing(X, prior, dates, cuts) if not a_.only else [], notes=notes,
