@@ -128,7 +128,7 @@ def night20_cache(bars_dir, path):
     정의는 장중 도달 확률 20:10판의 입력값과 같다(reach/intra.py n20) — 확률표가 아니라 원자료만 쓴다."""
     import glob
     old = rd(path) if os.path.exists(path) else None; out = dict(zip(old.date, old.n20)) if old is not None and len(old) else {}
-    fn = sorted(glob.glob(os.path.join(bars_dir, 'bars', 'n20', '*.csv.gz'))) if bars_dir else []; ff = sorted(glob.glob(os.path.join(bars_dir, 'bars', 'fut', '*.csv.gz'))) if bars_dir else []
+    fn = sorted(glob.glob(os.path.join(bars_dir, 'bars', 'n20', '*.csv.gz'))) if bars_dir else []; ff = (sorted(glob.glob(os.path.join(bars_dir, 'bars', 'fut', '*.csv.gz'))) + sorted(glob.glob(os.path.join(bars_dir, 'bars', 'futn', '*.csv.gz')))) if bars_dir else []   # 2026-12-08 U-1208-1: futn = 분기 만기일의 다음 분기물 주간 끝 분봉
     if fn and ff:
         N = pd.concat([pd.read_csv(x, dtype={'code': str}) for x in fn], ignore_index=True); F = pd.concat([pd.read_csv(x, dtype={'code': str}) for x in ff], ignore_index=True)
         N['time'] = N.time.astype(int); F['time'] = F.time.astype(int); FG = {k: g for k, g in F.groupby(['date', 'code'])}

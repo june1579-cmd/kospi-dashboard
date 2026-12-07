@@ -2,7 +2,8 @@
 # 한국투자는 1분봉을 약 1년치만 준다 → 매일 새 날을 더해 두면 이력이 계속 늘어난다.
 #   fut : 코스피200 선물 최근월물 주간 1분봉(08:45~15:45)
 #   etf : KODEX 200(069500) KRX 1분봉(09:00~15:30) — 코스피200 현물의 장중 모양(그날 지수 종가에 맞춰 지수로 환산해 씀)
-#   n20 : 야간선물 18:00~20:07 (20:10판 입력)
+#   n20 : 야간선물 18:00~20:07 (20:10판 입력) — 분기 만기일 저녁장은 다음 분기물(2026-12-08 U-1208-1)
+#   futn: 분기 만기일에만 — 다음 분기물의 주간 15:00~15:45 (그날 야간 등락의 기준 값. n20 을 받을 때 함께 받는다, 따로 고르는 종류가 아님)
 #   nxp : NXT 프리마켓 08:00~08:50, 대형주 30종목(reach/basket.json) (08:10판 입력·아침 NXT 목표)
 #   owt·owm·om : 코스피200 옵션 위클리(목)·위클리(월)·월물 최근월, 전날 종가 근처 행사가 11개(콜·풋 각각)의 1분봉(2026-12-01 사용자 요청)
 #        종목 코드: 위클리 = KRX 표준코드[3:8] + 'W' + 표준코드[8:11](예 KR4B09FN8102 → B09FNW810), 월물 = B/C + 01 + 연도 끝자리 + 월 + 행사가 정수 3자리.
@@ -25,7 +26,7 @@ FQ = '/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice'
 # 코스피200 선물 월물 코드와 만기일(둘째 목요일). 25년 12월물까지 옛 코드, 26년 3월물부터 새 코드(kis/pc/collector.py 와 같음)
 CONTRACTS = [('101W12', date(2025, 12, 11)), ('A01603', date(2026, 3, 12)), ('A01606', date(2026, 6, 11)), ('A01609', date(2026, 9, 10)), ('A01612', date(2026, 12, 10)),
              ('A01703', date(2027, 3, 11)), ('A01706', date(2027, 6, 10)), ('A01709', date(2027, 9, 9)), ('A01712', date(2027, 12, 9))]
-KINDS = ('fut', 'etf', 'n20', 'nxp', 'owt', 'owm', 'om', 'owtx', 'owmx', 'omx')
+KINDS = ('fut', 'etf', 'n20', 'nxp', 'owt', 'owm', 'om', 'owtx', 'owmx', 'omx', 'futn')   # futn 은 n20 과 함께만 받는다(U-1208-1)
 OPT_X = 30                                                 # 넓힌 행사가(콜·풋 각각) 최대 개수
 OPT_N = 5                                                  # 등가격 위아래 5개씩 = 11개
 
@@ -150,6 +151,7 @@ def main():
     days = [today - timedelta(days=i) for i in range(a.days + 1)]
     days = [d for d in days if d.weekday() < 5 and d.isoformat() not in hol]
     ready = {'fut': lambda d: d < today or hm >= 1550, 'etf': lambda d: d < today or hm >= 1535, 'n20': lambda d: d < today or hm >= 2008, 'nxp': lambda d: d < today or hm >= 855}
+    ready['futn'] = lambda d: False                           # 따로 받지 않는다(n20 이 만기일에 함께 받음, U-1208-1)
     for kd in ('owt', 'owm', 'om', 'owtx', 'owmx', 'omx'): ready[kd] = (lambda kd_: lambda d: (d < today or hm >= 1550) and kd_ in OP.get(d.isoformat(), {}))(kd)
     buf = {kd: [] for kd in KINDS}; meta = {}; t0 = time.time(); last_commit = time.time(); got = {kd: 0 for kd in KINDS}; fails = 0
 
@@ -183,7 +185,14 @@ def main():
         for kd in todo:
             if kd == 'fut': res = {fc: fut_bars(k, fc, ds, 'F', '154500', '084500')} if fc else {}
             elif kd == 'etf': res = {'069500': stock_bars(k, '069500', ds, 'J', '153000', '090000')}
-            elif kd == 'n20': res = {fc: fut_bars(k, fc, ds, 'CM', '200700', '180000', maxcalls=2)} if fc else {}
+            elif kd == 'n20':
+                # 2026-12-08 업그레이드 요청 U-1208-1: 분기 만기일 저녁장은 그날 낮에 끝난 월물이 아니라 다음 분기물(kis/night.py · reach/live.py 와 같게)
+                nc = front(d + timedelta(days=1)); xb = None
+                res = {nc: fut_bars(k, nc, ds, 'CM', '200700', '180000', maxcalls=2)} if nc else {}
+                if nc and nc != fc and res.get(nc):               # 만기일: 같은 월물의 주간 끝 값(야간 등락의 기준)이 있어야 쓸 수 있다
+                    xb = fut_bars(k, nc, ds, 'F', '154500', '150000', maxcalls=2)
+                    if not xb: res = {nc: None}                   # 기준을 못 받았으면 이번에는 두지 않고 다음에 다시
+                    else: buf['futn'] += [(iso, nc, *b) for b in xb]; S['futn'][iso] = len(xb)
             elif kd == 'nxp': res = {s['code']: stock_bars(k, s['code'], ds, 'NX', '085000', '080000', maxcalls=1) for s in basket}
             else:
                 res = {}

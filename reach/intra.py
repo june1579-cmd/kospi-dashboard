@@ -218,6 +218,8 @@ def table(bars, D, deriv=None):
     fut, etf, n20, nxp = (rd_bars(bars, k) for k in ('fut', 'etf', 'n20', 'nxp'))
     FG = {d: g for d, g in fut.groupby('date')}; EG = {d: g for d, g in etf.groupby('date')}; NG = {d: g for d, g in n20.groupby('date')}
     OG = opt_bars(bars, deriv)
+    # 2026-12-08 업그레이드 요청 U-1208-1: 분기 만기일 저녁장은 다음 분기물이라, 그 월물의 주간 끝 값(reach-bars 가지 bars/futn)을 야간 등락의 기준으로 쓴다
+    futn = rd_bars(bars, 'futn'); XB = {kx: float(gx.c.iloc[-1]) for kx, gx in futn[futn.time <= '154500'].groupby(['date', 'code'])} if len(futn) else {}
     kc = parts('krx_close'); kc = kc[kc.code.isin(W)] if len(kc) else kc
     kc['close'] = pd.to_numeric(kc['close'], errors='coerce') if len(kc) else None
     KC = {d: dict(zip(g.code, g.close)) for d, g in kc.groupby('date')} if len(kc) else {}
@@ -297,7 +299,9 @@ def table(bars, D, deriv=None):
         g = NG.get(d)
         if g is not None and pd.notna(Dd['fc']):
             x = g[g.time <= '200500']
-            if len(x) and x.time.iloc[-1] >= '195000': r['n20'] = 100 * (x.c.iloc[-1] / Dd['fc'] - 1)
+            if len(x) and x.time.iloc[-1] >= '195000':
+                nb_ = XB.get((d, x.code.iloc[-1])) if (f is not None and len(f) and x.code.iloc[-1] != f.code.iloc[-1]) else Dd['fc']   # U-1208-1: 야간 월물이 주간 월물과 다르면(만기일) 같은 월물의 주간 끝 값
+                if nb_: r['n20'] = 100 * (x.c.iloc[-1] / nb_ - 1)
         r['abs_n20'] = abs(r['n20']) if pd.notna(r.get('n20', np.nan)) else np.nan
         if pd.notna(k_) and e is not None: r['_chk_hi'] = 100 * (e.h.max() * k_ / Dd['h'] - 1); r['_chk_lo'] = 100 * (e.l.min() * k_ / Dd['l'] - 1)
         rows.append(r)
@@ -596,7 +600,7 @@ def run_2010(k, asof=None, late=None):
     for c in W:
         a, b = stock_now(k, c, 'NX'), stock_now(k, c, 'J')
         if a.get('ok') and b.get('ok') and b.get('cur') and (a.get('vol') or 0) > 0: v[c] = 100 * (a['cur'] / b['cur'] - 1)
-    am = wavg(v, W); i = index_now(k); code = front(today); f = fut_now(k, code) if code else {}
+    am = wavg(v, W); i = index_now(k); code = front(today + timedelta(days=1)); f = fut_now(k, code) if code else {}   # 2026-12-08 U-1208-1: 분기 만기일 저녁은 다음 분기물(그 밖의 날은 전과 같은 월물)
     nb = fut_bars(k, code, today.strftime('%Y%m%d'), 'CM', '200700', '180000', maxcalls=2) if code else None
     nb = [x for x in (nb or []) if x[0] <= '200500']; n20 = 100 * (nb[-1][4] / f['cur'] - 1) if (nb and nb[-1][0] >= '195000' and f.get('cur')) else np.nan
     own = 100 * (i['cur'] / i['prev'] - 1) if (i.get('ok') and i.get('prev')) else np.nan
