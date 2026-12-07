@@ -191,6 +191,9 @@ def night_futures(s8, e8, today, now, out):
         H = pd.DataFrame(json.loads(arr))
         if not {'date', 'close_price', 'change_value'}.issubset(H.columns) or len(H) < 20: raise ValueError(f'이력 열·행 수가 예상과 다름: {list(H.columns)} {len(H)}행')
         H = H.rename(columns={'date': '세션일', 'close_price': '종가', 'change_value': '대비', 'change_rate': '등락률', 'volume': '미결제약정'})
+        # 2026-12-07 업그레이드 요청 U-1207-1: 출처 이력에 빠진 열은 빈칸으로 채워 아래 고정 열 고르기(save)가 깨지지 않게 함(warn 에는 넣지 않음)
+        for c in ('등락률', '미결제약정'):
+            if c not in H.columns: H[c] = float('nan'); log(f'09b 차트로그: {c} 없음 — 빈칸으로 저장')
         for c in ('종가', '대비', '등락률', '미결제약정'):
             if c in H.columns: H[c] = pd.to_numeric(H[c], errors='coerce')
         H['시가'] = float('nan'); H['고가'] = float('nan'); H['저가'] = float('nan')
