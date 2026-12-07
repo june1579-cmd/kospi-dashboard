@@ -34,7 +34,7 @@ concurrency:
   group: paper
   cancel-in-progress: false
 env:
-  RULES_SHA: '8a58e492ee0bc6afe1e96901f875c4bd867264e929cba300f3899c46d5cfbbc1'
+  RULES_SHA: 'd1f8740280be0a948a64e5e42dc10d28fde0aad84463880c79ca25f40a05dd22'
 jobs:
   run:
     if: ${{ github.event_name != 'push' }}      # push = 예약 작업이 올린 알림 글 → 보내기만

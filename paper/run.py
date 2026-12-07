@@ -96,7 +96,9 @@ def split(tr, cut): return [t for t in tr if t['date'] < cut], [t for t in tr if
 
 def base_alts(X, tr, period_dates):
     """견줄 값: 같은 날·같은 시각·같은 종목으로 '무조건 매수'·'무조건 매도'를 했을 때의 평균 순수익률(%).
-    방향을 고르는 눈이 없어도 얻는 몫(그 기간의 장중 쏠림)을 걸러 내려고 둔다. 살 수만 있는 묶음(NXT)은 그 기간 모든 날에 샀을 때와 견준다."""
+    방향을 고르는 눈이 없어도 얻는 몫(그 기간의 장중 쏠림)을 걸러 내려고 둔다. 살 수만 있는 묶음(NXT)은 그 기간 모든 날에 샀을 때와 견준다.
+    한쪽만 거래하는 꼴(alt.uncond · alt.dn — 잠금 규칙 gate.one_sided, 2026-12-07)도 그 기간 모든 날에 같은 방향으로 무조건 거래한 것과 견준다:
+    같은 날 무조건 매수(매도)와는 거래가 똑같아 '날을 고른 눈'을 잴 수 없기 때문이다. 돌려주는 uncond = 모든 날 기준인지."""
     if not tr or not any(t.get('alt') for t in tr): return dict(long=None, short=None, best=None)
     L, S = [], []
     a0 = next(t['alt'] for t in tr if t.get('alt'))
@@ -116,11 +118,14 @@ def base_alts(X, tr, period_dates):
                     if r: acc.append(r[0]['net'])
         ml = float(np.mean(L)) if L else None; ms = float(np.mean(S)) if S else None
         c = [v for v in (ml, ms) if v is not None]
-        return dict(long=r3(ml), short=r3(ms), best=r3(max(c)) if c else None)
+        return dict(long=r3(ml), short=r3(ms), best=r3(max(c)) if c else None, uncond=bool(a0.get('uncond')))
     if a0.get('uncond'):
+        dn0 = 1 if a0.get('inst') else (-1 if (a0.get('dn') or 1) < 0 else 1)
         for d in period_dates:
-            r = run_plans(X, d, [dict(inst=a0['inst'], side=1, t_in=a0['t_in'], t_out=a0['t_out'], sl_pct=a0.get('sl') or None)])
-            if r: L.append(r[0]['net'])
+            if a0.get('inst'): pl = dict(inst=a0['inst'], side=1, t_in=a0['t_in'], t_out=a0['t_out'], sl_pct=a0.get('sl') or None)
+            else: pl = A.veh_plan(X, d, dn0, a0['veh'], a0['t_in'], a0['t_out'], sl_und=a0.get('sl'))      # 한쪽만 거래하는 꼴: 같은 방향·같은 시각·같은 종목·같은 손절로 매일
+            r = run_plans(X, d, [pl]) if pl else None
+            if r: (L if dn0 > 0 else S).append(r[0]['net'])
     else:
         for t in tr:
             alt = t.get('alt')
@@ -134,7 +139,7 @@ def base_alts(X, tr, period_dates):
                 if r: acc.append(r[0]['net'])
     ml = float(np.mean(L)) if L else None; ms = float(np.mean(S)) if S else None
     c = [v for v in (ml, ms) if v is not None]
-    return dict(long=r3(ml), short=r3(ms), best=r3(max(c)) if c else None)
+    return dict(long=r3(ml), short=r3(ms), best=r3(max(c)) if c else None, uncond=bool(a0.get('uncond')))
 
 
 def grade_of(st_sel, st_test, p, base_best, fwd_ok=True):
@@ -188,7 +193,7 @@ def evolve(X, aid, V, tr_fn, champ_p, dates, frm_of=None):
         if hst.get('n') and hst['mean'] <= 0: why.append(f"시험 구간 평균 {hst['mean']:+.3f}%(0 이하)")
         if hst.get('n') and (hpv is None or hpv >= GATE['p']): why.append(f"p {hpv if hpv is not None else '계산 불가'}(기준 {GATE['p']} 미만)")
         if hst.get('n') and hst['mean'] < c_mean + GATE['min_edge_pct']: why.append('지금 설정보다 0.02%p 이상 낫지 않음')
-        if hst.get('n') and hb['best'] is not None and hst['mean'] < hb['best'] + GATE['min_edge_pct']: why.append(f"같은 날 무조건 매수·매도({hb['best']:+.3f}%)보다 0.02%p 이상 낫지 않음")
+        if hst.get('n') and hb['best'] is not None and hst['mean'] < hb['best'] + GATE['min_edge_pct']: why.append(f"{'그 구간 모든 날 무조건 거래' if hb.get('uncond') else '같은 날 무조건 매수·매도'}({hb['best']:+.3f}%)보다 0.02%p 이상 낫지 않음")
         hf = fwd_stats(htr, frm_of(hp), dates) if frm_of else None
         if hf is not None and not hf['ok']: why.append(f"등록 뒤 실전 확인 {hf['days']}일 · {hf['n']}건 · 합계 {hf['sum']:+.2f}%(기준 {LC['min_days']}일 · {LC['min_trades']}건 · 합계 0 초과)")
         ok = not why

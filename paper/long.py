@@ -136,9 +136,13 @@ def main():
         def pack(p, tr):
             sel, test = R.split(tr, cut); td = {t['date'] for t in test}
             bl = [t['net'] for t in base['long'] if t['date'] in td]; bs = [t['net'] for t in base['short'] if t['date'] in td]
+            unc = A.one_sided(a, p)                                 # 한쪽만 거래하는 꼴: 같은 날이 아니라 뒤 구간 모든 날에 같은 방향으로 산 것과 견줌(잠금 규칙 gate.one_sided)
+            if unc:
+                dn_ = next((t['dir'] for t in tr), 1)
+                bl = [t['net'] for t in base['long'] if t['date'] >= cut] if dn_ > 0 else []; bs = [t['net'] for t in base['short'] if t['date'] >= cut] if dn_ < 0 else []
             rec = [t for t in tr if t['date'] >= dates[-251]]
             return dict(text=R.ptext({k_: v for k_, v in p.items() if k_ not in FIX}) or '고정', all=R.stats(tr), sel=R.stats(sel), test=R.stats(test), p=R.boot_p(test, R.seed_of(aid + 'long')),
-                        base=dict(long=R.r3(np.mean(bl)) if bl else None, short=R.r3(np.mean(bs)) if bs else None), years=years(tr), recent=R.stats(rec))
+                        base=dict(long=R.r3(np.mean(bl)) if bl else None, short=R.r3(np.mean(bs)) if bs else None, uncond=bool(unc)), years=years(tr), recent=R.stats(rec))
         info = dict(id=aid, board=a['board'], name=a['name'], n_var=len(V), first=uni[0], last=uni[-1], days=len(uni), cut=cut, default=pack(dflt, dtr))
         if best is not None and A.pkey(best[0]) != A.pkey(dflt): info['chal'] = pack(best[0], best[1])
         out.append(info)

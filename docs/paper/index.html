@@ -58,7 +58,7 @@ function tbl(head, rows, cls){
   return h + '</tbody></table></div>';
 }
 function gradeTag(g){ var c = {'통과':'ok', '관찰':'wn', '미달':'bad'}[g] || 'mut'; return '<span class="tag ' + c + '">' + esc(g) + '</span>'; }
-function baseTxt(b){ if (!b || (nn(b.long) && nn(b.short))) return '–'; var a = []; if (!nn(b.long)) a.push('매수 ' + sg(b.long, 2)); if (!nn(b.short)) a.push('매도 ' + sg(b.short, 2)); return a.join(' · '); }
+function baseTxt(b, nd){ if (!b || (nn(b.long) && nn(b.short))) return '–'; nd = nd || 2; var a = []; if (!nn(b.long)) a.push('매수 ' + sg(b.long, nd)); if (!nn(b.short)) a.push('매도 ' + sg(b.short, nd)); return a.join(' · ') + (b.uncond ? ' <span class="mut sm">(모든 날)</span>' : ''); }   // uncond = 한쪽만 거래하는 꼴 등: 같은 날이 아니라 그 구간 모든 날과 견줌
 
 // ───────── 그래프: 누적 순수익률(한 줄) — 십자선·말풍선
 function lineFig(a){
@@ -127,7 +127,7 @@ function agentTable(grp){
     var c = a.champ, al = c.all || {}, te = c.test || {}, lv = a.live || {};
     rows.push({cls: 'row' + (a.id === PICK ? ' pick' : ''), id: a.id, label: a.board + ' ' + a.name, c: [esc(a.name) + (a.forward ? ' <span class="mut sm">(실전만)</span>' : '') + (a.reg && a.reg > '2026-12-05' ? ' <span class="mut sm">(' + md(a.reg) + ' 등록)</span>' : ''), gradeTag(a.grade), al.n || 0, pc(al.hit), sg(al.mean, 3), te.n ? sg(te.mean, 3) + ' <span class="mut sm">(' + te.n + '건)</span>' : '–', nn(c.p) ? '–' : f(c.p, 3) + (nn(c.q) ? '' : ' <span class="mut sm">→ ' + f(c.q, 3) + '</span>'), baseTxt(c.base), a.base ? '–' : fwdTxt(c.fwd), lv.n ? sg(lv.sum, 2) + ' <span class="mut sm">(' + lv.n + '건)</span>' : '–']}); });
   if (!rows.length) return '<p class="mut">아직 없습니다.</p>';
-  return tbl(['<에이전트!', '등급', '거래', '적중', '평균', '뒤 구간 평균', 'p → 보정 p', '견줄 값(같은 날 무조건)', '등록 뒤 실전 확인', '실전 합계'], rows);
+  return tbl(['<에이전트!', '등급', '거래', '적중', '평균', '뒤 구간 평균', 'p → 보정 p', '견줄 값(무조건 거래)', '등록 뒤 실전 확인', '실전 합계'], rows);
 }
 function detail(){
   var a = D.agents.filter(function(x){return x.id === PICK;})[0]; if (!a) return '';
@@ -138,7 +138,7 @@ function detail(){
   var st = function(nm, s, extra){ return [nm, s.n || 0, pc(s.hit), sg(s.mean, 3), sg(s.sum, 2), sg(s.gross, 3), nn(s.cost) ? '–' : f(s.cost, 3) + '%', nn(s.mdd) ? '–' : '−' + f(s.mdd, 2) + '%', extra || '']; };
   h += tbl(['<구간', '거래', '적중', '평균(순)', '합계', '비용 전 평균', '거래당 비용', '가장 깊은 낙폭', 'p'], [st('전체', c.all), st('앞 구간(고르는 데 씀)', c.sel), st('뒤 구간(시험)', c.test, nn(c.p) ? '–' : f(c.p, 3) + (nn(c.q) ? '' : ' → 보정 ' + f(c.q, 3))), st('실전(' + md(a.live_from || D.start_live) + '~)', a.live || {}), st(a.group === 'opt' ? '사는 쪽(상승 쪽) 거래' : '상승 쪽 거래', (a.by_dir || {}).up || {}), st(a.group === 'opt' ? '파는 쪽(하락 쪽) 거래' : '하락 쪽 거래', (a.by_dir || {}).dn || {})]);
   if (a.group === 'opt') h += '<p class="mut">옵션의 수익률은 기초자산 기준 %입니다(프리미엄 손익 ÷ 등가격 행사가 + 콜 − 풋). 선물 거래와 같은 눈금이라 서로 견줄 수 있습니다. 매도 구조는 손실이 한없이 커질 수 있습니다.</p>';
-  if (c.base && (!nn(c.base.long) || !nn(c.base.short))) h += '<p class="mut">견줄 값(뒤 구간, 같은 날·같은 시각·같은 종목): 무조건 ' + baseTxt(c.base) + ' — 방향을 고르는 눈이 없어도 얻었을 몫입니다. 이보다 나아야 "통과"입니다.</p>';
+  if (c.base && (!nn(c.base.long) || !nn(c.base.short))) h += (c.base.uncond ? '<p class="mut">견줄 값(뒤 구간의 모든 거래일에 같은 방향·같은 시각·같은 종목으로 무조건 거래): ' + baseTxt(c.base) + ' — 날을 고르는 눈이 없어도 얻었을 몫입니다. 신호가 있는 날에만 한쪽으로 거래하는 꼴이라, 같은 날이 아니라 모든 날과 견줍니다(같은 날 무조건 거래와는 거래가 똑같음). 이보다 나아야 "통과"입니다.</p>' : '<p class="mut">견줄 값(뒤 구간, 같은 날·같은 시각·같은 종목): 무조건 ' + baseTxt(c.base) + ' — 방향을 고르는 눈이 없어도 얻었을 몫입니다. 이보다 나아야 "통과"입니다.</p>');
   if (a.diag) h += '<p class="mut">방향 진단(비용 없음, ' + a.diag.n + '일): 이 방향이 <b>전날 종가→오늘 종가</b>로는 ' + pc(a.diag.cc) + ', <b>전날 종가→시가(갭)</b>로는 ' + pc(a.diag.gap) + ', <b>시가→15:15(당일 거래가 먹을 수 있는 몫)</b>로는 ' + pc(a.diag.oc) + ' 맞았습니다.</p>';
   if (a.chal) h += '<div class="note"><b>이번 도전자</b>(앞 구간에서 고른 1개) — ' + esc(a.chal.text) + '<br>앞 구간 ' + (a.chal.sel.n || 0) + '건 평균 ' + sg(a.chal.sel.mean, 3) + ' → 뒤 구간 ' + (a.chal.test.n || 0) + '건 평균 ' + sg(a.chal.test.mean, 3) + (nn(a.chal.p) ? '' : ' · p ' + f(a.chal.p, 3)) + '<br>판정: ' + (a.chal.passed ? '<span class="ok">' + esc(a.chal.why) + '</span>' : esc(a.chal.why)) + '</div>';
   h += lineFig(a);
@@ -183,8 +183,8 @@ function longView(L){
   L.agents.forEach(function(a){ if (a.board !== last){ rows.push({grp: esc(a.board)}); last = a.board; }
     if (!a['default']){ rows.push([esc(a.name), '–', '–', '–', '–', '–', esc(a.note || '')]); return; }
     var d = a['default'], c = a.chal;
-    rows.push([esc(a.name) + ' <span class="mut sm">(처음 설정)</span>', cell(d.all), cell(d.sel), cell(d.test, d.p), cell(d.recent), (d.base ? '매수 ' + sg(d.base.long, 3) + ' · 매도 ' + sg(d.base.short, 3) : '–'), esc(d.text)]);
-    if (c) rows.push(['<span class="mut">└ 앞 구간에서 고른 꼴</span>', cell(c.all), cell(c.sel), cell(c.test, c.p), cell(c.recent), (c.base ? '매수 ' + sg(c.base.long, 3) + ' · 매도 ' + sg(c.base.short, 3) : '–'), esc(c.text)]); });
+    rows.push([esc(a.name) + ' <span class="mut sm">(처음 설정)</span>', cell(d.all), cell(d.sel), cell(d.test, d.p), cell(d.recent), (d.base ? baseTxt(d.base, 3) : '–'), esc(d.text)]);
+    if (c) rows.push(['<span class="mut">└ 앞 구간에서 고른 꼴</span>', cell(c.all), cell(c.sel), cell(c.test, c.p), cell(c.recent), (c.base ? baseTxt(c.base, 3) : '–'), esc(c.text)]); });
   h += tbl(['<에이전트!', '전체 평균', '앞 구간', '뒤 구간(시험)', '최근 251일', '견줄 값(뒤 구간, 매일)', '<꼴!'], rows);
   var yr = function(nm, ys){ return [esc(nm)].concat(YS.map(function(y){ var x = (ys || []).filter(function(r){return r.y === y;})[0]; return x ? sg(x.mean, 2) + ' <span class="mut sm">' + x.n + '</span>' : '–'; })); };
   var YS = ((L.base || {}).long || {}).years ? L.base.long.years.map(function(r){return r.y;}) : [];
