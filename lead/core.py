@@ -13,7 +13,7 @@
   · 시간차 상관 ρ(k) = 종목의 t분 수익률과 지수의 t+k분 수익률의 상관. k > 0 쪽이 크면 종목이 먼저(태양), k < 0 쪽이 크면 종목이 나중(그림자).
   · 앞섬 점수 L = Σ ρ(1..5) − Σ ρ(−1..−5). 날마다 하나씩 내서 창(20거래일) 안의 평균 ÷ 표준오차 = t 값.
   · 먼저 간 몫·늦게 온 몫(%) = 함께 움직인 정도(양인 ρ 의 합, −5~+5분) 가운데 k > 0 쪽·k < 0 쪽이 차지하는 비율, 평균 시간(분) = 그쪽 ρ 로 잰 k 의 평균.
-  · '지수와 같은 모양' = 5분 수익률 상관 0.4 이상인 종목만 태양·그림자 후보로 본다.
+  · '지수와 같은 모양' = 대상 300 가운데 지수와의 5분 수익률 상관이 큰 쪽 절반(150종목)만 태양·그림자 후보로 본다.
   · 베타 = 5분 수익률로 잰 지수 대비 민감도(0.5~2.0 으로 자름). 묶음 선(태양·그림자 평균)은 종목 수익률 ÷ 베타 의 가중 평균이라 '지수 크기'로 맞춰져 있다.
 받지 못한 값은 비운다(추정으로 채우지 않음). 주문은 하지 않는다 — 계산만.
 """
@@ -30,7 +30,7 @@ N_SUN, N_SHADOW = 10, 20  # 묶음에 넣는 종목 수(많아야) — t 값이 
 T_MIN_SUN = 1.0           # 태양: t 1 이상인 것 가운데 위에서 10개(1분 단위에서는 지수보다 먼저 가는 종목이 드물어 문턱을 낮춰 두고, 2 이상인지는 따로 표시)
 T_MIN = 2.0               # 그림자: t −2 이하(통계로 뚜렷한 것만)
 RHO0_MIN = 0.10           # 지수와 같은 분에 함께 움직이는 정도의 하한
-C5_MIN = 0.40             # '지수와 같은 모양'의 하한: 5분 수익률 상관 0.4 이상(사용자 정의 "코스피 지수의 그래프와 같은 모양" — 첫 계산 뒤 2026-12-07 추가, 신호 성적이 아니라 모양 기준)
+SHAPE_TOP = 0.5           # '지수와 같은 모양': 대상 300 가운데 5분 수익률 상관이 큰 쪽 절반만 태양·그림자 후보로 본다(사용자 정의 "코스피 지수의 그래프와 같은 모양" — 첫 계산 뒤 2026-12-07 추가, 신호 성적이 아니라 모양 기준. 고정 값 0.4 는 조용한 장에서 후보가 거의 사라져 순위로 바꿈)
 MIN_DAYS = 15             # 창 20일 가운데 자료가 있어야 하는 날 수
 BETA_LO, BETA_HI = 0.5, 2.0
 ZX = 1.5                  # 그림자 따라잡기: 지수 움직임이 평소의 몇 배 이상일 때만
@@ -207,6 +207,37 @@ def trade_net(op, t, h, d, tick_fn, fee_pct, tax_pct, slip_ticks=1, tick_abs=Non
     return 100.0 * gross - 2.0 * fee_pct - tax_pct, 100.0 * raw
 
 
+# ── 정의를 고친 기록(숨기지 않는다) ──
+FROZEN = '2026-12-07'     # 이 날 뒤로는 태양·그림자 정의를 건드리지 않는다
+SEEN_LAST = '20260310'    # 정의를 고치는 동안 성적을 본 마지막 날 — 뒤 구간이 이 날보다 뒤에서 시작해야 '깨끗한 표본 밖 시험'
+HISTORY = [
+    "첫 계산: 태양·그림자 = |t| 2 이상, 많아야 20·30종목",
+    "고침 1: '지수와 같은 모양'(5분 수익률 상관 0.4 이상) 조건을 넣고, 태양은 t 1 이상 가운데 큰 순 10종목 · 그림자는 t −2 이하 20종목으로",
+    "고침 2: 같은 모양 조건을 고정 값 0.4 → 대상 300종목 가운데 상관이 큰 쪽 절반으로(고정 값에서는 과거를 걸어가며 계산할 때 묶음이 자주 비었다: 태양 평균 3.1종목)",
+    "세 번 모두 뒤 구간 성적을 본 뒤에 고쳤다. 그래서 2026-03-10 까지의 뒤 구간 숫자는 깨끗한 표본 밖 시험이 아니다. 2026-12-07 에 정의를 동결했고, 그 뒤에 더해지는 날짜가 시험이다.",
+]
+
+
+def tick_vec(p, kind):
+    """값 배열의 호가 단위(kind = 'stock' | 'etf' | 숫자면 그 값 고정)"""
+    p = np.asarray(p, dtype=float)
+    if kind == 'stock': return np.select([p < 2000, p < 5000, p < 20000, p < 50000, p < 200000, p < 500000], [1, 5, 10, 50, 100, 500], 1000).astype(float)
+    if kind == 'etf': return np.where(p < 2000, 1.0, 5.0)
+    return np.full(p.shape, float(kind))
+
+
+def base_net(op, h, d, kind, fee_pct, tax_pct, slip_ticks=1):
+    """같은 날 '무조건 진입' 평균(견줌용 — 등급에는 쓰지 않는다): 신호를 낼 수 있는 모든 분(09:05~15:10)에 같은 방향·같은 보유 시간·같은 비용으로 들어갔을 때의 평균 순수익률(%).
+    그날 시장이 그냥 오르내린 몫이다. 없으면 None"""
+    op = np.asarray(op, dtype=float); t = np.arange(T_FIRST, T_LAST + 1); t = t[t + 1 + h < len(op)]
+    if not len(t): return None
+    a = op[t + 1]; b = op[t + 1 + h]; ok = (a > 0) & (b > 0)
+    if not ok.any(): return None
+    a = a[ok]; b = b[ok]; ta = tick_vec(a, kind) * slip_ticks; tb = tick_vec(b, kind) * slip_ticks
+    g = ((b - tb) / (a + ta) - 1.0) if d > 0 else ((a - ta) / (b + tb) - 1.0)
+    return float(100.0 * g.mean() - 2.0 * fee_pct - tax_pct)
+
+
 def boot_p(day_vals, B=2000, seed=20261207):
     """날짜 묶음 부트스트랩: 날짜를 복원 추출해 '거래 평균이 0 이하'였던 비율(한쪽 p). day_vals = {날짜: [순수익률…]}"""
     days = [d for d in sorted(day_vals) if len(day_vals[d])]
@@ -218,11 +249,13 @@ def boot_p(day_vals, B=2000, seed=20261207):
 
 
 def summarize(tr):
-    """거래 [(날짜, 순수익률, 비용 전 수익률)] → 건수·날 수·평균·단순 합계·이긴 비율·비용 전 평균"""
-    if not tr: return {'n': 0, 'days': 0, 'mean': None, 'sum': 0.0, 'hit': None, 'gross': None}
+    """거래 [(날짜, 순수익률, 비용 전 수익률, 같은 날 무조건 진입 평균 또는 None)] → 건수·날 수·평균·단순 합계·이긴 비율·비용 전 평균 + 견줌(무조건 진입 평균 · 초과 = 순수익률 − 무조건 진입)"""
+    if not tr: return {'n': 0, 'days': 0, 'mean': None, 'sum': 0.0, 'hit': None, 'gross': None, 'base': None, 'excess': None}
     v = np.array([x[1] for x in tr]); g = np.array([x[2] for x in tr])
+    bb = [(x[1], x[3]) for x in tr if len(x) > 3 and x[3] is not None]
     return {'n': int(len(v)), 'days': len({x[0] for x in tr}), 'mean': round(float(v.mean()), 4), 'sum': round(float(v.sum()), 2), 'hit': round(100.0 * float((v > 0).mean()), 1),
-            'gross': round(float(g.mean()), 4)}
+            'gross': round(float(g.mean()), 4),
+            'base': round(float(np.mean([b for _, b in bb])), 4) if bb else None, 'excess': round(float(np.mean([a - b for a, b in bb])), 4) if bb else None}
 
 
 def grade(front, test, p, rules):
