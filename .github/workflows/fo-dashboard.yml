@@ -1,8 +1,12 @@
 name: fo-dashboard
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 # 미국·한국 선물옵션 대시보드 — 수집·계산·웹판 게시를 전부 GitHub 안에서 한다.
-#   1) krx   : KRX 로그인 자료(투자자별·베이시스·풋/콜·내재변동성·옵션 행사가별)를 deriv-research 가지에 이어받기
+#   1) krx   : (19:17) ① 로그인 없이 — 한국투자(지수·선물 근월물 임시·프로그램 매매)·KRX 공개 API(옵션 행사가별·근월물 확정, 전날까지)
+#              ② KRX 로그인 — 투자자별·베이시스·풋/콜·내재변동성만(이어받기). 둘 다 deriv-research 가지에 저장
+#   1') open : (06:37·09:17·10:47) KRX 공개 API(인증키, 로그인 아님)로 전날 옵션 행사가별·선물 근월물 확정값 받기 — D일 자료는 D+1 아침에 열림
 #   2) build : 미국 공개 자료(CFTC·Cboe·VIX·야후) 수집 → 지표·방향 확률 계산 → docs/fo/ (웹판) 갱신
+#   2026-12-07(사용자 지시 "한투에서 할수있는건 하고 krx 승인 완료", U-1201-1): 같은 값을 로그인 없이 받는 것은 fo/collect_open.py 로 옮겨
+#   KRX 로그인 시간을 약 10분 → 1~2분으로 줄임(같은 계정 동시 로그인 위험 축소).
 # 웹판: https://june1579-cmd.github.io/kospi-dashboard/fo/   (Pages 가 main 의 docs/ 를 그대로 보여 준다)
 # 손으로 돌리기: Actions 탭 → fo-dashboard → Run workflow (krx 를 false 로 두면 KRX 로그인 없이 계산만 다시 한다)
 on:
@@ -52,6 +56,23 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: pip install -q -r requirements.txt
+      - name: 로그인 없는 수집기 코드(main 의 fo·reach·pkg)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: _main
+          sparse-checkout: |
+            fo
+            reach
+            pkg
+      - name: 로그인 없이 받기(한국투자 — 지수·선물 근월물 임시·프로그램 매매 / KRX 공개 API — 전날까지 옵션 행사가별·근월물 확정)
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          KRX_API_KEY: ${{ secrets.KRX_API_KEY }}     # KRX 공개 API 인증키(로그인 아님)
+        run: python _main/fo/collect_open.py kis open --deriv deriv/data
       - name: KRX 줄 서기(같은 계정으로 동시에 로그인하면 서로 끊긴다 — 한 번에 하나만, 2026-11-23)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,7 +88,9 @@ jobs:
           KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
           KRX_ID: ${{ secrets.KRX_ID }}
           KRX_PW: ${{ secrets.KRX_PW }}
-        run: python deriv/collect.py full index inv front basis iv pcr program chainx chainwt chainwm   # program(프로그램 매매 일별)은 2026-12-02 추가 — 그 전엔 연구용으로 11/17까지만 받아 끊겨 있었음
+        # 2026-12-07: index·front·program·chainx·chainwt·chainwm 은 위 '로그인 없이 받기'로 옮김(KRX 로그인 자료와 칸마다 같음 — 시험 4).
+        # 남은 4가지도 이어받기로 바꿈(기간 조회는 마지막 날 40일 전부터, 투자자별은 위클리를 처음부터 다시 받던 것 고침).
+        run: python deriv/collect.py full inv basis iv pcr
       - name: KRX 줄 비우기
         if: always()
         run: if [ -f "$RUNNER_TEMP/krxlock/krx_lock.py" ]; then python3 "$RUNNER_TEMP/krxlock/krx_lock.py" release || true; fi
@@ -78,8 +101,46 @@ jobs:
           git add -A deriv/data deriv/out || true
           git commit -q -m "선물옵션 대시보드용 KRX 이어받기 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || echo "변경 없음"
           for i in 1 2 3; do git pull --rebase -q origin deriv-research && git push -q origin HEAD:deriv-research && break || sleep 10; done
+  open:
+    # 2026-12-07: KRX 공개 API(인증키, 로그인 아님) — D일 옵션 행사가별·선물 근월물 확정값은 D+1 아침에 열린다. 받을 날이 없으면 몇 초 만에 끝남.
+    if: ${{ contains(fromJSON('["37 21 * * 1-5", "17 0 * * 1-5", "47 1 * * 2-6"]'), github.event.schedule || github.event.inputs.slot) || (github.event_name == 'workflow_dispatch' && !github.event.inputs.slot && github.event.inputs.krx != 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: deriv-open           # KRX 로그인 줄(deriv-research-v4)과 따로 — 로그인하지 않으므로 기다리지 않는다
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            fo
+            reach
+            pkg
+      - name: 한국 파생 자료(deriv-research 가지의 deriv/data)
+        uses: actions/checkout@v4
+        with:
+          ref: deriv-research
+          path: _deriv
+          sparse-checkout: |
+            deriv/data
+            deriv/out
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
+      - name: KRX 공개 API 로 전날까지 확정값 받기
+        env:
+          KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
+        run: python fo/collect_open.py open --deriv _deriv/deriv/data
+      - name: 결과 저장(deriv-research)
+        working-directory: _deriv
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A deriv/data deriv/out || true
+          git commit -q -m "선물옵션: KRX 공개 API 확정값 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
+          for i in 1 2 3 4; do git pull --rebase -q origin deriv-research && git push -q origin HEAD:deriv-research && break || sleep 15; done
   build:
-    needs: krx
+    needs: [krx, open]
     if: ${{ always() && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60

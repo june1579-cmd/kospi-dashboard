@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """미국·한국 선물옵션 대시보드 — 지표 계산과 웹판 자료 만들기(GitHub Actions 에서 실행).
 
-입력  fo/data/*.csv (collect_us.py) · out/*.csv (main, 코스피 대시보드 수집) · deriv-research 가지의 deriv/data (KRX 로그인 자료)
+입력  fo/data/*.csv (collect_us.py) · out/*.csv (main, 코스피 대시보드 수집) · deriv-research 가지의 deriv/data
+      (KRX 로그인 자료: 투자자별·풋/콜·내재변동성·베이시스 / 2026-12-07부터 로그인 없이: 지수·선물 근월물·프로그램 = 한국투자, 옵션 행사가별·근월물 확정값 = KRX 공개 API — fo/collect_open.py)
 출력  docs/fo/data/us_daily.csv · cftc.csv · kr_fut.csv · kr_opt.csv · us2kr_pts.csv · tables.json
 원칙  원자료를 추정으로 채우지 않는다. 받지 못한 값은 빈칸으로 두고 tables.json 의 unknown(확인하지 못한 값)에 적는다.
 사용  python fo/build.py --deriv _deriv/deriv/data
@@ -168,7 +169,7 @@ def build_kr(DV, px):
     # 코스피200 시가·종가: pykrx 장기 이력 → 대시보드 수집 최신 폴더 → 야후(마지막 수단)
     parts = []
     k = rd(os.path.join(DV, 'k200_long.csv'))
-    if k is not None: parts.append(pd.DataFrame({'date': k['날짜'].astype(str).str[:10], 'k200_open': k['시가'], 'k200_high': k.get('고가'), 'k200_low': k.get('저가'), 'k200': k['종가'], 'src': 'KRX(pykrx)'}))
+    if k is not None: parts.append(pd.DataFrame({'date': k['날짜'].astype(str).str[:10], 'k200_open': k['시가'], 'k200_high': k.get('고가'), 'k200_low': k.get('저가'), 'k200': k['종가'], 'src': np.where(k['원본'].astype(str).str.startswith('한국투자'), '한국투자', 'KRX(pykrx)') if '원본' in k else 'KRX(pykrx)'}))
     for f in sorted(glob.glob(os.path.join(ROOT, 'data', 'collect', 'dashboard_*', '04_코스피200_일별.csv')))[-3:]:
         k2 = pd.read_csv(f, encoding='utf-8-sig'); parts.append(pd.DataFrame({'date': k2['날짜'].astype(str).str[:10], 'k200_open': k2['시가'], 'k200_high': k2.get('고가'), 'k200_low': k2.get('저가'), 'k200': k2['종가'], 'src': 'KRX(대시보드 수집)'}))
     hi_ = px.pivot(index='date', columns='sym', values='high'); lo_ = px.pivot(index='date', columns='sym', values='low')
@@ -570,13 +571,13 @@ def t_sources(us, kr, cf):
          ('Cboe 풋/콜(전체·지수·개별주식·SPX)', 'Cboe 일별 시장 통계', lv(us, 'pc_total'), fv(us, 'pc_total') + '~', '거래일마다', 'SPX는 ' + fv(us, 'pc_spx') + '~'),
          ('Cboe 미결제약정 풋÷콜', 'Cboe 일별 시장 통계', lv(us, 'oi_pc'), fv(us, 'oi_pc') + '~', '거래일마다', ''),
          ('VIX 기간구조(9일~1년)', '야후(먼저) · Cboe 지수 이력(예비)', lv(us, 'vix'), fv(us, 'vix') + '~', '거래일마다', st.get('vix', {}).get('note', '')),
-         ('코스피200 지수', 'KRX(pykrx·대시보드 수집), 없으면 야후', kr.index[-1], kr.index[0][:7] + '~', '거래일마다', '마지막 값 출처: ' + str(kr['src'].iloc[-1])),
-         ('코스피200 선물 근월물 종가·미결제', 'KRX 정보데이터시스템(로그인)', lv(kr, 'fut_oi_front'), fv(kr, 'fut_oi_front') + '~', '월~금 19:17(KRX 이어받기)', ''),
+         ('코스피200 지수', 'KRX(pykrx 이력·대시보드 수집) · 한국투자(2026-12-07~ 저녁 값, 시·고·저·종), 없으면 야후', kr.index[-1], kr.index[0][:7] + '~', '거래일마다', '마지막 값 출처: ' + str(kr['src'].iloc[-1])),
+         ('코스피200 선물 근월물 종가·미결제', '한국투자(그날 19:17 임시) → KRX 공개 API(다음 날 아침 확정, 로그인 없음)', lv(kr, 'fut_oi_front'), fv(kr, 'fut_oi_front') + '~', '월~금 19:17 · 다음 날 아침 확정값으로 바뀜', '2026-12-07 전 값은 KRX 정보데이터시스템(로그인)'),
          ('선물 투자자별 순매수 금액(정규장)', 'KRX 정보데이터시스템(로그인)', lv(kr, 'foreign_amt'), fv(kr, 'foreign_amt') + '~', '월~금 19:17', ''),
          ('선물 투자자별 계약 수·전 월물 미결제', '코스피 대시보드 수집(out/fut_daily.csv)', lv(kr, 'foreign_ct'), fv(kr, 'foreign_ct') + '~', '코스피 대시보드 갱신 때', ''),
          ('야간선물', '코스피 대시보드 수집(out/night_fut.csv), 없으면 한국투자 1분봉(fo/night_bars.py)', lv(kr, 'night_pct'), fv(kr, 'night_pct') + '~', '06:37 계산부터(06:00 마감 직후), 진행 중인 야간장 값은 20:17~05:17 계산마다', '날짜 = 주간 세션일(야간은 다음 날 06:00 마감)' + ((' · ' + '·'.join(md(d) for d in CTX.get('night_kis', [])) + ' 은 한국투자 1분봉 값') if CTX.get('night_kis') else '')),
          ('KRX 공표 풋/콜·대표 내재변동성', 'KRX 정보데이터시스템(로그인)', lv(kr, 'pcr_krx'), fv(kr, 'pcr_krx') + '~', '월~금 19:17', ''),
-         ('옵션 행사가별 미결제(월물·위클리)', 'KRX 정보데이터시스템(로그인)', lv(kr, 'm_pcoi'), fv(kr, 'm_pcoi') + '~', '월~금 19:17', '월물 4개·지수 ±25%, 위클리 ±20% 범위만 저장'),
+         ('옵션 행사가별 미결제(월물·위클리)', 'KRX 공개 API(인증키, 로그인 없음)', lv(kr, 'm_pcoi'), fv(kr, 'm_pcoi') + '~', '다음 날 아침(D일 자료는 D+1 아침 공개 — 06:37·09:17·10:47 계산 때 받음)', '월물 4개·지수 ±25%, 위클리 ±20% 범위만 저장 · 2026-12-07 전 값은 KRX 정보데이터시스템(로그인)'),
          ('VKOSPI·코스피', '코스피 대시보드 수집(out/market_daily.csv)', lv(kr, 'vkospi'), fv(kr, 'vkospi') + '~', '코스피 대시보드 갱신 때', ''),
          ('원/달러', '코스피 대시보드 수집, 없으면 야후(일봉 → 15:30 값)', lv(kr, 'usdkrw'), fv(kr, 'usdkrw') + '~', '거래일마다(15:30 뒤 첫 계산)', ('최근 ' + '·'.join(md(d) for d in CTX.get('fx15', [])) + ' 은 야후 15:30 값(공식 값이 들어오면 바뀜)') if CTX.get('fx15') else '')]
     T['sources'] = [{'id': f's{i}', '지표': r[0], '출처': r[1], '기준': r[2], '기간': r[3], '갱신': r[4], '비고': r[5]} for i, r in enumerate(R)]

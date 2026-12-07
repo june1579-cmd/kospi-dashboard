@@ -1,6 +1,6 @@
 # 모의투자 연구소 — 자료·체결가 따로 대조(2026-12-05 사용자 지시 "로그인이 필요 없도록"). GitHub Actions(paper 워크플로)에서만 돌린다.
 #   그 전에는 Claude 예약 작업이 PlayMCP(로그인 필요)로 하던 일을 GitHub 로 옮기고, 한국투자와 출처가 다른 KRX 자료와의 대조를 더했다.
-#   ① 선물 1분봉  ↔ KRX 정보데이터시스템 일별(deriv-research 가지 fut_front_daily.csv)          — 출처가 다름
+#   ① 선물 1분봉  ↔ KRX 일별(deriv-research 가지 fut_front_daily.csv — 2026-12-07부터 KRX 공개 API 확정값) — 출처가 다름
 #   ② KODEX 레버리지 1분봉 ↔ KRX ETF 일별(코스피 대시보드 수집 폴더 04_ETF시세_122630)          — 출처가 다름
 #   ③ KODEX 200·레버리지·인버스·인버스2X·종목 1분봉 ↔ 한국투자 일별 시세(조회만)                 — 같은 출처, 읽기·저장 실수를 잡음
 #   ④ 실전 장부와 마지막 거래일의 모든 진입가·청산가가 그날 저가~고가 안인가
@@ -104,6 +104,7 @@ def main():
     # ① 선물 ↔ KRX
     try:
         fr = pd.read_csv(os.path.join(a.deriv, 'fut_front_daily.csv'), encoding='utf-8-sig', dtype=str); fd = fr[fr['TRD_DD'].str.contains('주간')].copy()
+        if '원본' in fd: fd = fd[~fd['원본'].fillna('').str.startswith('한국투자')]   # 2026-12-07: 그날 저녁 한국투자 임시 줄은 1분봉과 같은 출처라 대조에서 뺌(다음 날 KRX 공개 API 확정값으로 바뀐 뒤 대조)
         fd['date'] = fd['TRD_DD'].str[:10].str.replace('/', '-'); fd = fd.drop_duplicates('date', keep='last').set_index('date')
         for c_ in ('TDD_OPNPRC', 'TDD_HGPRC', 'TDD_LWPRC', 'TDD_CLSPRC'): fd[c_] = num(fd[c_])
         fd['ym'] = fd['ISU_NM'].astype(str).str.extract(r'(\d{6})')[0]
@@ -118,7 +119,7 @@ def main():
             n += 1; daily[d, 'FUT'] = (k_['TDD_OPNPRC'], k_['TDD_HGPRC'], k_['TDD_LWPRC'], k_['TDD_CLSPRC'])
             r = cmp_day(b, daily[d, 'FUT'], 0.051, '선물')
             if r: bad.append(f'{d} {r}')
-        add('선물 1분봉 ↔ KRX 일별', 'KRX 정보데이터시스템(출처 다름)', n, bad, skip)
+        add('선물 1분봉 ↔ KRX 일별', 'KRX 정보데이터시스템·KRX 공개 API(출처 다름)', n, bad, skip)
     except Exception as e: add('선물 1분봉 ↔ KRX 일별', 'KRX 정보데이터시스템', 0, [], note='확인 불가 — ' + repr(e)[:80])
     # ② KODEX 레버리지 ↔ KRX
     try:

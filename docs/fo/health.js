@@ -36,7 +36,7 @@
   // 판정 기준 시각은 '마지막으로 돌았어야 할 웹판 계산 시각'이다(웹판은 그 시각에 받은 자료까지만 담으므로).
   const LAG = {
     us_y: [0.5, '미국 장 마감 뒤 06:37 계산(야후)'], us_c: [13, 'Cboe 날짜별 파일 — 19:17 계산까지는 들어와야 함'],
-    kr_idx: [1.5, '한국 장 마감 뒤 19:17 계산'], kr_krx: [3.5, '19:17 KRX 이어받기 뒤'], kr_dash: [1, '코스피 대시보드 15:43 갱신 직후 계산'], kr_night: [18.5, '야간 06:00 마감 → 코스피 대시보드 08:23 갱신 직후 계산']
+    kr_idx: [1.5, '한국 장 마감 뒤 19:17 계산'], kr_krx: [3.5, '19:17 KRX 이어받기 뒤'], kr_open: [19.2, '다음 날 아침 KRX 공개 API(D일 자료는 D+1 아침 공개) → 10:47 계산'], kr_dash: [1, '코스피 대시보드 15:43 갱신 직후 계산'], kr_night: [18.5, '야간 06:00 마감 → 코스피 대시보드 08:23 갱신 직후 계산']
   };
   function kind(r) {
     const n = r['지표'] || '', src = r['출처'] || '';
@@ -45,7 +45,8 @@
     if (/VIX|S&P500|ES·NQ/.test(n)) return 'us_y';
     if (/야간선물/.test(n)) return 'kr_night';
     if (/코스피200 지수/.test(n)) return 'kr_idx';
-    if (/KRX 정보데이터시스템/.test(src)) return 'kr_krx';
+    if (/공개 API/.test(src) && /행사가별/.test(n)) return 'kr_open';     // 2026-12-07: 옵션 행사가별은 KRX 공개 API(다음 날 아침)
+    if (/KRX 정보데이터시스템|한국투자\(그날/.test(src)) return 'kr_krx';      // 근월물은 한국투자 19:17 임시값으로 그날 들어옴
     if (/코스피 대시보드 수집/.test(src)) return 'kr_dash';
     return null;
   }
