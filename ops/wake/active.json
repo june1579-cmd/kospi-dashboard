@@ -9,6 +9,8 @@
   "kis-rate-recheck.yml",
   "kis-token.yml",
   "krx-pub-watch.yml",
+  "lead-rt.yml",
+  "lead.yml",
   "money-rt.yml",
   "night-rt.yml",
   "occ-walls.yml",
@@ -24,7 +26,7 @@
   "usk.yml",
   "watchdog.yml"
  ],
- "entries": 58,
+ "entries": 61,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
