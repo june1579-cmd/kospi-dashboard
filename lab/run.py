@@ -131,6 +131,26 @@ def failures(recs, market, notes):
     return out
 
 
+def page_label(docs, name, page):
+    """판 이름: 웹판 바로가기 줄(webnav.js)에 적힌 이름 → 없으면 그 페이지의 제목 → 없으면 폴더 이름."""
+    import re
+    try:
+        nav = open(os.path.join(docs, 'webnav.js'), encoding='utf-8').read()
+        m = re.search(r"\['%s/',\s*'([^']+)'\]" % re.escape(name), nav)
+        if m:
+            return m.group(1).strip()
+    except Exception:
+        pass
+    try:
+        head = open(page, encoding='utf-8', errors='replace').read(4000)
+        m = re.search(r'<title>([^<]+)</title>', head)
+        if m:
+            return m.group(1).split(' — ')[0].strip()[:40]
+    except Exception:
+        pass
+    return name
+
+
 def new_pages(cfg, root=None):
     """웹판 폴더 가운데 연구소 설정(pages)에 없는 것 — 새로 생긴 판."""
     known = cfg.get('pages') or {}
@@ -138,8 +158,9 @@ def new_pages(cfg, root=None):
     out = []
     try:
         for name in sorted(os.listdir(docs)):
-            if name not in known and os.path.isfile(os.path.join(docs, name, 'index.html')):
-                out.append(name)
+            page = os.path.join(docs, name, 'index.html')
+            if name not in known and os.path.isfile(page):
+                out.append({'id': name, 'label': page_label(docs, name, page)})
     except Exception:
         pass
     return out
@@ -198,9 +219,9 @@ def diagnose(score, fails, rt_today, cfg, errors):
                       'weight': 3.0 if b.get('stage') == 3 else 2.0, 'standing': True,
                       'title': '%s — 공통 성적표에 아직 없음(%d단계에서 연결). 지금 있는 것: %s' % (b.get('label'), b.get('stage'), b.get('have')),
                       'n': None, 'route': '연구소 %d단계' % b.get('stage')})
-    for name in new_pages(cfg):
-        tasks.append({'track': '일정과 방식', 'board': name, 'weight': 40.0, 'standing': True,
-                      'title': '새 판 발견 — 웹판 docs/%s/ 가 생겼는데 연구소 대상에 없음. 무엇을 내고 어떻게 채점하는지 읽고, 연결부와 채점 방식 초안을 준비할 것(편입은 사용자 승인 뒤)' % name,
+    for pg in new_pages(cfg):
+        tasks.append({'track': '일정과 방식', 'board': pg['id'], 'weight': 40.0, 'standing': True,
+                      'title': '새 판 발견 — 「%s」(웹판 docs/%s/)가 생겼는데 연구소 대상에 없음. 무엇을 내고 어떻게 채점하는지 읽고, 연결부와 채점 방식 초안을 준비할 것(편입은 사용자 승인 뒤)' % (pg['label'], pg['id']),
                       'n': None, 'route': '연구소 — LAB_AGENT.md §12'})
     for e in errors:
         tasks.append({'track': '문제점 해결', 'board': 'lab', 'weight': 30.0, 'title': e, 'n': None,
