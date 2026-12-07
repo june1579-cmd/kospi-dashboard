@@ -4,12 +4,14 @@
 # 2026-12-01: 이 작업 안에서 새 판도 계산한다 — 오전 08:10판·08:50판·10:00판, 오후 13:00판·14:50판·15:40판(reach/intra.py·live.run_fo). 08:10판 때문에 오전 작업은 08:02 에 출발한다.
 # 2026-12-01 수집 넓히기: 같은 날짜 파일 옆에 _x(5초: 현물 코스피 투자자별·선물 미결제), _prog(30초: 프로그램 매매), _opt(60초: 옵션 월물·위클리 목·월 각 등가격 ±5 콜·풋)를 쌓는다.
 #   간격은 처음 값이고 호출 오류 수(meta.json errors)를 보며 조정한다.
+# 2026-12-07 호가 차이 기록(모의투자 연구소 — 비용 가정 '호가 1칸'을 실제 값으로 확인하려는 것): _spread(60초: KODEX 200·레버리지·인버스·인버스2X, 선물 근월물,
+#   만기가 가장 가까운 옵션 계열의 등가격 근처 행사가 4개 콜·풋의 매도 1·매수 1 호가와 잔량). 한 번에 조회 13번 안팎, 옵션 시세를 받는 틱과 30초 엇갈리게 받는다.
 # 저장: intraday-flow 가지의 flow/YYYY-MM/YYYY-MM-DD.csv (30분마다·끝날 때 커밋). 키 값은 어디에도 남기지 않는다.
 import argparse, csv, json, os, subprocess, sys, time
 from datetime import datetime, date, timedelta
 from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from reach.kis import KIS, front_code, index_now, fut_now, flow_now, FLOW_CANDS, FLOW_KEYS, opt_now, opt_board, program_now, weekly_codes
+from reach.kis import KIS, front_code, index_now, fut_now, flow_now, FLOW_CANDS, FLOW_KEYS, opt_now, opt_board, program_now, weekly_codes, ask_bid
 
 KST = ZoneInfo("Asia/Seoul")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -154,6 +156,13 @@ def main():
     except Exception as e:
         WK = []; print("위클리 종목 마스터 실패", repr(e)[:120], flush=True)
     last_prog = last_opt = 0.0; n_err0 = k.errors
+    fs_, ws = side("spread", ["ts", "kind", "code", "cp", "K", "exp", "bid", "ask", "bid_q", "ask_q"]); last_sp = time.time() - 30.0; n_sp = 0
+    def _exp_date(kind, ex):                                            # 만기 표기 → 날짜(월물 202612 = 둘째 목요일 · 위클리 2612W1 = 그 달 n 번째 목요일(목)·월요일(월))
+        try:
+            if kind == "om": y, m_, wd, n_ = int(ex[:4]), int(ex[4:6]), 3, 2
+            else: y, m_, wd, n_ = 2000 + int(ex[:2]), int(ex[2:4]), (3 if kind == "owt" else 0), int(ex[5])
+            d0 = date(y, m_, 1); d0 += timedelta(days=(wd - d0.weekday()) % 7); return d0 + timedelta(days=7 * (n_ - 1))
+        except Exception: return None
     meta_p = os.path.join(a.out, "flow", "meta.json")
     try: meta = json.load(open(meta_p, encoding="utf-8"))
     except Exception: meta = {}
@@ -187,6 +196,30 @@ def main():
         except Exception as e:
             k.gap = max(k.gap, 0.45)
             if n % 120 == 1: print("추가 수집 오류:", repr(e)[:160], flush=True)
+        try:                                                            # 2026-12-07 호가 차이 기록(실패해도 다른 수집은 계속)
+            if time.time() - last_sp >= 60 and time.time() - last_opt >= 25 and ((9, 0, 30) <= (tn.hour, tn.minute, tn.second) <= (15, 19, 30) or part == "test"):
+                last_sp = time.time(); ts = tn.strftime("%H:%M:%S"); g0 = k.gap; k.gap = 0.12
+                try:
+                    for ec in ("069500", "122630", "114800", "252670"):
+                        q = ask_bid(k, ec, "J"); ws.writerow([ts, "etf", ec, "", "", "", q.get("bid"), q.get("ask"), q.get("bid_q"), q.get("ask_q")])
+                    q = ask_bid(k, code, "F"); ws.writerow([ts, "fut", code, "", "", "", q.get("bid"), q.get("ask"), q.get("bid_q"), q.get("ask_q")])
+                    F = f.get("cur") or (last_fut or {}).get("cur"); best = None
+                    for kind in ("om", "owt", "owm"):                       # 만기가 가장 가까운(오늘 포함) 계열 하나
+                        for ex in {x[4] for x in WK if x[0] == kind}:
+                            ed = _exp_date(kind, ex)
+                            if ed and ed >= tn.date() and (best is None or ed < best[0]): best = (ed, kind, ex)
+                    if F and best:
+                        g = [x for x in WK if x[0] == best[1] and x[4] == best[2]]
+                        ks = sorted({x[3] for x in g}, key=lambda v: abs(v - F))[:4]
+                        for kk, sc, cp, K, ex in [x for x in g if x[3] in ks]:
+                            q = ask_bid(k, sc, "O"); ws.writerow([ts, kk, sc, cp, K, ex, q.get("bid"), q.get("ask"), q.get("bid_q"), q.get("ask_q")])
+                    n_sp += 1
+                    if n_sp == 1: print("호가 차이 첫 기록:", ts, "옵션 계열", best, flush=True)
+                finally:
+                    k.gap = g0
+        except Exception as e:
+            k.gap = max(k.gap, 0.45)
+            if n % 120 == 1: print("호가 차이 기록 오류:", repr(e)[:160], flush=True)
         if n == 1: print("첫 행:", {"fut": f.get("cur"), "fut_open": f.get("open"), "k200": i.get("cur"), "k200_open": i.get("open"), "frgn": fl.get("frgn_ntby_qty"), "fut_msg": f.get("msg"), "idx_msg": i.get("msg"), "fut_fields": f.get("fields", [])[:25]}, flush=True)
         if not post_done and (tn >= tn.replace(hour=9, minute=5, second=20) or a.post_now) and n >= 2:   # 09:10 전에 나오도록(09:07 호출 한도 재측정 전)
             fh.flush()
@@ -201,13 +234,13 @@ def main():
         if any(x[0] not in bdone for x in BOARDS.get(part, [])): fh.flush(); fo_.flush()     # 판 계산이 오늘 수집 파일(옵션·09:30 지수)을 바로 읽도록
         boards_due(part, bdone, k, code)
         if time.time() - last_commit > 1800:
-            fh.flush(); fx.flush(); fp.flush(); fo_.flush()
+            fh.flush(); fx.flush(); fp.flush(); fo_.flush(); fs_.flush()
             meta[day + "_" + part].update(calls_now=k.calls, errors_now=k.errors)
             json.dump(meta, open(meta_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
             commit(a.out, ["flow"], f"장중 선물 수급 {tn:%Y-%m-%d %H:%M}", "intraday-flow"); last_commit = time.time()
         time.sleep(max(0.0, a.interval - (time.time() - tick)))
-    fh.close(); fx.close(); fp.close(); fo_.close()
-    meta[day + "_" + part].update(rows=n, calls=k.calls, errors=k.errors, sides="x 5초·prog 30초·opt 60초")
+    fh.close(); fx.close(); fp.close(); fo_.close(); fs_.close()
+    meta[day + "_" + part].update(rows=n, calls=k.calls, errors=k.errors, sides="x 5초·prog 30초·opt 60초·spread 60초", spread_rows=n_sp)
     json.dump(meta, open(meta_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"끝: {n}행 · 호출 {k.calls} · 오류 {k.errors}", flush=True)
     if part != "test": commit(a.out, ["flow"], f"장중 선물 수급 {now():%Y-%m-%d %H:%M} ({part})", "intraday-flow")

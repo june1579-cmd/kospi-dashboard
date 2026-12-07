@@ -1,36 +1,35 @@
-# 호가(매도 1·매수 1 호가와 잔량) 조회 시험 — 2026-12-07. 저장하지 않고 로그만 남긴다(조회 12번 안팎).
-#   ETF: 주식현재가 호가/예상체결(FHKST01010200) · 선물·옵션: 선물옵션 시세호가(FHMIF10010000)
-import os, sys, json
+# 호가 차이 기록 시험(2026-12-07) — reach/flow.py 에 넣은 것과 같은 함수(ask_bid)·같은 고르기를 한 번 돌려 본다. 저장하지 않고 로그만 남긴다(조회 15번 안팎).
+import os, sys
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from reach.kis import KIS, front_code, weekly_codes, fut_now
+from reach.kis import KIS, front_code, weekly_codes, fut_now, ask_bid
 
-k = KIS(gap=0.3)
+k = KIS(gap=0.12)
 if not k.ok(): print('키 없음'); sys.exit(0)
+tn = datetime.now(ZoneInfo('Asia/Seoul'))
 
 
-def show(tag, r):
-    print('==', tag, '| rt_cd', r.get('rt_cd'), r.get('msg1', '')[:40])
-    for nm in ('output', 'output1', 'output2'):
-        o = r.get(nm)
-        if isinstance(o, list): o = o[0] if o else {}
-        if not o: continue
-        ks = [x for x in o.keys() if any(s in x for s in ('askp', 'bidp', 'prpr', 'rsqn', 'hour', 'aspr'))]
-        print('  ', nm, len(o), '칸 ·', {x: o[x] for x in ks[:16]})
+def _exp_date(kind, ex):
+    try:
+        if kind == "om": y, m_, wd, n_ = int(ex[:4]), int(ex[4:6]), 3, 2
+        else: y, m_, wd, n_ = 2000 + int(ex[:2]), int(ex[2:4]), (3 if kind == "owt" else 0), int(ex[5])
+        d0 = date(y, m_, 1); d0 += timedelta(days=(wd - d0.weekday()) % 7); return d0 + timedelta(days=7 * (n_ - 1))
+    except Exception: return None
 
 
-for code in ('069500', '122630', '114800', '252670'):
-    show('ETF ' + code, k.get('/uapi/domestic-stock/v1/quotations/inquire-asking-price-exp-ccn', 'FHKST01010200', {'FID_COND_MRKT_DIV_CODE': 'J', 'FID_INPUT_ISCD': code}))
-fc = front_code(); f = fut_now(k, fc); print('선물', fc, f.get('cur'))
-show('선물 ' + str(fc), k.get('/uapi/domestic-futureoption/v1/quotations/inquire-asking-price', 'FHMIF10010000', {'FID_COND_MRKT_DIV_CODE': 'F', 'FID_INPUT_ISCD': fc}))
-try:
-    WK = weekly_codes(); F = f.get('cur') or 0
-    for kind in ('owt', 'owm', 'om'):
-        g = [x for x in WK if x[0] == kind]
-        if not g: print(kind, '종목 없음'); continue
-        e0 = min(x[4] for x in g); g = [x for x in g if x[4] == e0]
-        K = min({x[3] for x in g}, key=lambda v: abs(v - F))
-        for kk, sc, cp, K_, ex in [x for x in g if x[3] == K]:
-            show(f'옵션 {kind} {sc} {cp} {K_} {ex}', k.get('/uapi/domestic-futureoption/v1/quotations/inquire-asking-price', 'FHMIF10010000', {'FID_COND_MRKT_DIV_CODE': 'O', 'FID_INPUT_ISCD': sc}))
-except Exception as e:
-    print('옵션 시험 실패', repr(e)[:200])
+for ec in ("069500", "122630", "114800", "252670"): print('etf', ec, ask_bid(k, ec, "J"))
+fc = front_code(); code = fc[0] if isinstance(fc, (tuple, list)) else fc
+f = fut_now(k, code); print('fut', code, f.get('cur'), ask_bid(k, code, "F"))
+WK = weekly_codes(); F = f.get("cur"); best = None
+print('만기 표기', {kind: sorted({x[4] for x in WK if x[0] == kind})[:4] for kind in ("om", "owt", "owm")})
+for kind in ("om", "owt", "owm"):
+    for ex in {x[4] for x in WK if x[0] == kind}:
+        ed = _exp_date(kind, ex)
+        if ed and ed >= tn.date() and (best is None or ed < best[0]): best = (ed, kind, ex)
+print('고른 계열', best)
+if F and best:
+    g = [x for x in WK if x[0] == best[1] and x[4] == best[2]]
+    ks = sorted({x[3] for x in g}, key=lambda v: abs(v - F))[:4]
+    for kk, sc, cp, K, ex in [x for x in g if x[3] in ks]: print(kk, sc, cp, K, ex, ask_bid(k, sc, "O"))
 print('호출', k.calls, '오류', k.errors)

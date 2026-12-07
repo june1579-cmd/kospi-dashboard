@@ -143,6 +143,19 @@ def opt_now(k, code):
             "msg": f"{r.get('rt_cd')} {r.get('msg1', '')}"[:40]}
 
 
+def ask_bid(k, code, mkt="J"):
+    """매도 1호가·매수 1호가와 그 잔량(2026-12-07, 호가 차이 기록용). mkt: J = 주식·ETF(KRX) · F = 선물 · O = 옵션"""
+    if mkt == "J":
+        r = k.get("/uapi/domestic-stock/v1/quotations/inquire-asking-price-exp-ccn", "FHKST01010200", {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code}, tries=2)
+        o = r.get("output1") or {}
+        if isinstance(o, list): o = o[0] if o else {}
+        return {"ask": num(o.get("askp1")), "bid": num(o.get("bidp1")), "ask_q": num(o.get("askp_rsqn1")), "bid_q": num(o.get("bidp_rsqn1"))}
+    r = k.get("/uapi/domestic-futureoption/v1/quotations/inquire-asking-price", "FHMIF10010000", {"FID_COND_MRKT_DIV_CODE": mkt, "FID_INPUT_ISCD": code}, tries=2)
+    o = r.get("output2") or {}
+    if isinstance(o, list): o = o[0] if o else {}
+    return {"ask": num(o.get("futs_askp1")), "bid": num(o.get("futs_bidp1")), "ask_q": num(o.get("askp_rsqn1")), "bid_q": num(o.get("bidp_rsqn1"))}
+
+
 def opt_board(k, ym):
     """월물 옵션 시세판(콜·풋 각 100줄): 행사가·현재가·누적 거래량·미결제·델타 등"""
     r = k.get("/uapi/domestic-futureoption/v1/quotations/display-board-callput", "FHPIF05030100", {"FID_COND_MRKT_DIV_CODE": "O", "FID_COND_SCR_DIV_CODE": "20503", "FID_MRKT_CLS_CODE": "CO",
