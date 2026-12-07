@@ -1,15 +1,6 @@
 {
  "tasks": [
   {
-   "track": "일정과 방식",
-   "board": "lead",
-   "weight": 40.0,
-   "standing": true,
-   "title": "새 판 발견 — 「태양·그림자」(웹판 docs/lead/)가 생겼는데 연구소 대상에 없음. 무엇을 내고 어떻게 채점하는지 읽고, 연결부와 채점 방식 초안을 준비할 것(편입은 사용자 승인 뒤)",
-   "n": null,
-   "route": "연구소 — LAB_AGENT.md §12"
-  },
-  {
    "track": "문제점 해결",
    "board": "lab",
    "weight": 30.0,
@@ -87,7 +78,7 @@
    "weight": 11.0,
    "title": "태양·그림자 — 신호 14개 가운데 관찰 3 · 미달 11. 미달의 원인(비용에 먹힘 / 방향부터 안 맞음 / 무조건 진입보다 못함)은 실패 원인 장부에 갈라 둠",
    "n": 14,
-   "route": "연구소"
+   "route": "연구소 실험 가지(lead/ 계산 코드) — 잠금 규칙 lead/rules.json·정의 lead/core.py 는 사용자만"
   },
   {
    "track": "빠른 실시간 수집",
@@ -184,15 +175,6 @@
   },
   {
    "track": "일정과 방식",
-   "board": "lead",
-   "weight": 2.0,
-   "standing": true,
-   "title": "태양·그림자 — 공통 성적표에 아직 없음(2단계에서 연결). 지금 있는 것: 걷기 전진 성적표·등급(lead/hist.py → docs/lead/data/lead.json)",
-   "n": null,
-   "route": "연구소 2단계"
-  },
-  {
-   "track": "일정과 방식",
    "board": "stocks",
    "weight": 2.0,
    "standing": true,
@@ -203,6 +185,6 @@
  ],
  "few_samples": 23,
  "note": "건수가 5건에 못 미쳐 판단을 미룬 칸 23개 — 건수가 적은 성적으로 결론을 내리지 않는다",
- "built": "2026-12-08 00:23 KST",
+ "built": "2026-12-08 00:25 KST",
  "date": "2026-12-07"
 }
