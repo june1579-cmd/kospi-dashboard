@@ -393,6 +393,21 @@
    ]
   },
   {
+   "id": "datahub",
+   "label": "자료 수집 현황",
+   "workflows": [
+    "datahub"
+   ],
+   "fresh": [
+    {
+     "br": "datahub-data",
+     "path": "status.json",
+     "label": "자료 수집 현황 상태 파일",
+     "max_h": 6
+    }
+   ]
+  },
+  {
    "id": "ops",
    "label": "감시·수리·업그레이드",
    "workflows": [
@@ -446,6 +461,7 @@
   "money-rt-probe.yml": "push 로 도는 시험용",
   "money-hist-probe.yml": "push 로 도는 시험용",
   "theme-probe.yml": "push 로 도는 시험용",
-  "kis-rate-recheck.yml": "측정용(매일 09:07) — 결과를 스스로 카톡으로 보내고 다른 단계가 읽지 않음, 줄일지는 주간 점검에서 판단(2026-12-07 업그레이드 에이전트)"
+  "kis-rate-recheck.yml": "측정용(매일 09:07) — 결과를 스스로 카톡으로 보내고 다른 단계가 읽지 않음, 줄일지는 주간 점검에서 판단(2026-12-07 업그레이드 에이전트)",
+  "datahub.yml": "자료 수집 현황 자신 — 멈추면 웹판 맨 위 「자료 상태 확인」이 빨갛게 바뀌고, 운영 점검의 최신성(6시간)이 따로 봄. 수집에는 영향 없음(2026-12-08)"
  }
 }

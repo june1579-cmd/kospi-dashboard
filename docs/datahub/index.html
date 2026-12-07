@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>자료 수집 현황</title>
+<meta name="theme-color" content="#16191d">
+<link rel="icon" href="../icon-192.png">
+<script src="../webnav.js" defer></script>
+<script src="judge.js"></script>
+<!-- 2026-12-08: 자료 수집 현황(사용자 요청 "수집되어 있는·수집되는 중인 모든 자료 조사 → 자료 수집 대시보드, 웹판 실시간").
+     사실(마지막 날짜·시각)은 GitHub 가 계산해 datahub-data 가지에 올린 status.json, 판정은 judge.js 가 지금 시각으로 한다.
+     실시간: ① GitHub 실행 기록을 2분마다 직접 읽음 ② 실시간 중계의 마지막 글 시각(맥박)을 20초마다 읽음 ③ 지난 시간은 매초 다시 셈. 노랑 신호 없음. -->
+<style>
+:root{--bg:#16191d;--card:#1f2328;--card2:#262b31;--line:#343a42;--t1:#eef0f2;--t2:#a3abb5;--t3:#7d8691;
+--good:#0aac23;--crit:#dc3c3d;--info:#338ced;--na:#8b939c;--late:#e76624;--r:12px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--t1);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:1080px;margin:0 auto;padding:14px 12px 70px}
+h1{font-size:21px;margin:6px 0 2px;letter-spacing:-.2px}
+h2{font-size:16px;margin:26px 0 9px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+h2 small{font-weight:500;color:var(--t3);font-size:12.5px}
+.meta{color:var(--t2);font-size:13px;display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
+.meta b{color:var(--t1);font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12px;color:var(--t2);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--na);flex:none;display:inline-block}
+.s-ok .dot,.dot.ok{background:var(--good)}.s-live .dot,.dot.live{background:var(--info)}.s-late .dot,.dot.late{background:var(--late)}
+.s-stop .dot,.dot.stop{background:var(--crit)}.s-fill .dot,.dot.fill{background:var(--info)}
+.s-live .dot,.dot.live{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(51,140,237,.55)}60%{box-shadow:0 0 0 6px rgba(51,140,237,0)}}
+@media (prefers-reduced-motion:reduce){.s-live .dot,.dot.live{animation:none}}
+.note{margin:10px 0 0;padding:9px 12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);font-size:13px;color:var(--t2)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:9px 11px;cursor:pointer;text-align:left;color:inherit;font:inherit}
+.tile .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.tile .l{color:var(--t2);font-size:12.5px;margin-top:1px;display:flex;align-items:center;gap:5px}
+.tile[aria-pressed="true"]{border-color:var(--t1)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:11px 13px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px}
+.hbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.hb{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:9px 11px}
+.hb .n{font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:6px}
+.hb .a{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.hb .w{font-size:12px;color:var(--t3)}
+ul.plain{list-style:none;margin:0;padding:0}
+ul.plain li{padding:6px 0;border-top:1px solid var(--line);font-size:13.5px;display:flex;gap:8px;align-items:baseline}
+ul.plain li:first-child{border-top:0}
+ul.plain .tm{color:var(--t2);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12.5px;flex:none;min-width:44px}
+ul.plain .x{flex:1;min-width:0}
+ul.plain .sub{color:var(--t3);font-size:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.chip{background:transparent;color:var(--t2);border:1px solid var(--line);border-radius:999px;padding:4px 11px;font:inherit;font-size:13px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--t1);color:var(--bg);border-color:var(--t1)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.tools select,.tools input{background:var(--card);color:var(--t1);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:inherit;font-size:14px;min-width:0}
+.tools input{flex:1}
+.grp{margin-top:14px}
+.grp>h3{font-size:14px;margin:0 0 6px;color:var(--t2);font-weight:600;display:flex;gap:8px;align-items:baseline}
+.grp>h3 small{color:var(--t3);font-weight:500;font-size:12px}
+details.ds{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:6px}
+details.ds[open]{border-color:#4a525c}
+details.ds summary{list-style:none;cursor:pointer;padding:8px 11px;display:grid;grid-template-columns:auto 1fr auto;gap:2px 9px;align-items:center}
+details.ds summary::-webkit-details-marker{display:none}
+.ds .st{grid-row:1/3;display:flex;align-items:center}
+.ds .nm{font-weight:600;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds .dt{font-size:13px;font-variant-numeric:tabular-nums;color:var(--t1);white-space:nowrap;text-align:right}
+.ds .why{grid-column:2/4;font-size:12.5px;color:var(--t2);min-width:0}
+.ds .why b{font-weight:600}
+.s-late .why b{color:var(--late)}.s-stop .why b{color:var(--crit)}.s-live .why b{color:var(--info)}.s-ok .why b{color:var(--good)}.s-fill .why b{color:var(--info)}
+.flag{display:inline-block;border:1px solid #6b3a22;color:#f0a37d;border-radius:6px;padding:0 6px;font-size:11.5px;margin-left:4px;white-space:nowrap}
+.ds .body{padding:2px 11px 11px;border-top:1px solid var(--line);font-size:13px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin-top:8px;color:var(--t2)}
+.kv b{color:var(--t1);font-weight:500;word-break:break-all}
+.kv code{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--t1);word-break:break-all}
+.bar{height:8px;background:var(--card2);border-radius:99px;overflow:hidden;margin:7px 0 5px}
+.bar i{display:block;height:100%;background:var(--info)}
+details.fold{margin-top:10px}
+details.fold>summary{cursor:pointer;color:var(--t2);font-size:14px;padding:6px 0}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:left;padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--t3);font-weight:500;border-top:0}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.muted{color:var(--t3)}.c-crit{color:var(--crit)}.c-good{color:var(--good)}.c-late{color:var(--late)}.c-info{color:var(--info)}
+footer{margin-top:30px;color:var(--t3);font-size:12.5px}
+@media (max-width:520px){.hide-s{display:none}h1{font-size:19px}}
+</style>
+</head>
+<body>
+<main>
+<h1>자료 수집 현황</h1>
+<div class="meta">
+  <span>지금 <b id="now">–</b></span><span class="pill" id="sess">–</span>
+  <span class="pill"><i class="dot" id="d-snap"></i><span id="t-snap">자료 상태 읽는 중</span></span>
+  <span class="pill"><i class="dot" id="d-runs"></i><span id="t-runs">실행 기록</span></span>
+  <span class="pill"><i class="dot" id="d-hb"></i><span id="t-hb">실시간 맥박</span></span>
+</div>
+<div class="note" id="banner" hidden></div>
+<div class="tiles" id="tiles"></div>
+
+<h2>지금 볼 것 <small id="prob-sub"></small></h2>
+<div class="card" id="problems"></div>
+
+<h2>실시간 수집 <small>실시간 중계에 마지막 값이 들어온 때 — 20초마다 확인</small></h2>
+<div class="hbs" id="hbs"></div>
+
+<div class="grid2" style="margin-top:10px">
+  <div class="card"><b>지금 도는 수집</b><ul class="plain" id="running"></ul></div>
+  <div class="card"><b>다음 예정</b> <span class="muted" style="font-size:12px">3시간 안</span><ul class="plain" id="next"></ul></div>
+</div>
+<div class="grid2" style="margin-top:10px">
+  <div class="card"><b>방금 끝난 실행</b><ul class="plain" id="recent"></ul></div>
+  <div class="card" id="pc"></div>
+</div>
+
+<h2>자료 전체 <small id="list-sub"></small></h2>
+<div class="chips" id="fchips"></div>
+<div class="tools"><select id="fgroup" aria-label="묶음"></select><input id="fq" type="search" placeholder="이름·출처·파일 경로로 찾기" aria-label="찾기"></div>
+<div id="list"></div>
+
+<details class="fold" id="f-wf"><summary>워크플로 전체 <span class="muted" id="wf-sub"></span></summary><div id="wftab"></div></details>
+<details class="fold" id="f-br"><summary>가지별 크기·마지막 갱신</summary><div id="brtab"></div></details>
+<details class="fold" id="f-cl"><summary>Claude 예약 작업 <span class="muted" id="cl-sub"></span></summary><div id="cltab"></div></details>
+
+<footer>
+  <p><b>읽는 법</b> — <span class="pill"><i class="dot ok"></i>정상</span> 와 있어야 할 날짜까지 옴 · <span class="pill"><i class="dot live"></i>수집 중</span> 지금 받고 있음 ·
+  <span class="pill"><i class="dot late"></i>늦음</span> 한 번 뒤짐 · <span class="pill"><i class="dot stop"></i>멈춤·끊김</span> 두 번 넘게 뒤지거나 실시간이 끊김 · <span class="pill"><i class="dot"></i>쉼·끝남</span> 지금은 받을 때가 아님.</p>
+  <p>마지막 날짜·빠진 날은 GitHub 가 파일을 직접 열어 센 값입니다(추정으로 채우지 않음). 빠진 날은 한국 거래일 달력과 견준 것이고, 야간장이 없는 연휴 앞날처럼 비는 것이 정상인 날은 뺐습니다.
+  PC 분봉 수집기는 PC 가 GitHub 로 보낸 알림까지만 보입니다. Claude 예약 작업은 업그레이드 에이전트가 매일 아침 적어 둔 목록입니다. 투자 권유 아님.</p>
+</footer>
+</main>
+<script>
+(function(){
+'use strict';
+var REPO='june1579-cmd/kospi-dashboard', RAW='https://raw.githubusercontent.com/'+REPO+'/datahub-data/status.json', API='https://api.github.com/repos/'+REPO;
+var S=null, src='', L={runs:null,runsAt:0,runsErr:'',hb:{},hbOk:false,hbAt:0}, F={st:'',g:'',q:''}, openIds={}, J=[], ctx=null;
+var $=function(id){return document.getElementById(id);};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function md(s){return s?s.slice(5).replace('-','/'):'';}
+function ubytes(rows){var seen={},t=0;rows.forEach(function(x){var d=x.d,k=d.br+':'+d.loc+(d.files===1?'':':'+d.id);if(seen[k])return;seen[k]=1;t+=d.bytes||0;});return t;}
+function mb(b){if(b==null)return '';return b>=1e9?(b/1e9).toFixed(2)+'GB':b>=1e6?(b/1e6).toFixed(1)+'MB':Math.max(1,Math.round(b/1e3))+'KB';}
+function hhmm(ms){var k=DH.k(ms);return DH.fmtHm(k.hm);}
+function agoEl(ms){return ms==null?'<span class="muted">–</span>':'<span data-ts="'+ms+'">'+DH.ago(Date.now()-ms)+'</span>';}
+var ST={ok:'정상',live:'수집 중',late:'늦음',stop:'멈춤·끊김',rest:'쉼',idle:'끝남·필요할 때',fill:'채우는 중',na:'확인 불가'};
+
+function fetchJson(u,ms){return new Promise(function(res,rej){var c=new AbortController(),t=setTimeout(function(){c.abort();},ms||15000);
+  fetch(u,{cache:'no-store',signal:c.signal}).then(function(r){clearTimeout(t);if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(res,rej);});}
+// 응답 앞부분만 읽고 끊는다(실시간 글이 수백 KB 라서 — 시각만 필요)
+function fetchHead(u,max){return new Promise(function(res,rej){var c=new AbortController(),t=setTimeout(function(){c.abort();},12000);
+  fetch(u,{cache:'no-store',signal:c.signal}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);
+    if(!r.body||!r.body.getReader)return r.text().then(function(x){clearTimeout(t);res(x.slice(0,max));});
+    var rd=r.body.getReader(),dec=new TextDecoder(),buf='';
+    (function pump(){rd.read().then(function(o){if(o.value)buf+=dec.decode(o.value,{stream:true});
+      if(o.done||buf.length>=max){clearTimeout(t);try{rd.cancel();}catch(e){}try{c.abort();}catch(e){}res(buf.slice(0,max));}else pump();},function(e){clearTimeout(t);buf?res(buf):rej(e);});})();
+  }).catch(function(e){clearTimeout(t);rej(e);});});}
+function hbTime(txt,type){var i=txt.indexOf('"'+type+'":{');if(i<0)return null;var s=txt.substr(i,420),m=/"ts":(\d{13})/.exec(s);if(m)return +m[1];
+  var d=/"date":"(\d{4}-\d{2}-\d{2})"/.exec(s),t=/"(?:at|asof|t)":"(\d{2}:\d{2}):(\d{2})"/.exec(s);return d&&t?DH.tsOf(d[1],t[1])+(+t[2])*1000:null;}
+
+function loadSnap(){
+  return fetchJson(RAW+'?t='+Date.now()).then(function(j){src='live';return j;},function(){return fetchJson('data/status.json?t='+Date.now()).then(function(j){src='saved';return j;});})
+    .then(function(j){if(!S||(j.gen_ts||0)>=(S.gen_ts||0))S=j;build();},function(){if(!S){$('banner').hidden=false;$('banner').textContent='자료 상태 파일을 읽지 못했습니다. 잠시 뒤 다시 열어 주세요.';}});
+}
+function loadRuns(){
+  if(src!=='live')return;
+  fetchJson(API+'/actions/runs?per_page=100').then(function(j){L.runs=(j.workflow_runs||[]).map(function(r){
+      return {id:r.id,wf:(r.path||'').split('/').pop(),name:r.name,title:(r.display_title||'').slice(0,60),st:r.status,cc:r.conclusion,ev:r.event,
+        start:Date.parse(r.run_started_at||r.created_at),end:r.status==='completed'?Date.parse(r.updated_at):null,url:r.html_url};});
+    L.runsAt=Date.now();L.runsErr='';build();},function(e){L.runsErr=String(e&&e.message||e);paintMeta();});
+}
+function loadHb(){
+  if(src!=='live'||!S||!S.relay)return;
+  var base=S.relay+'/last',n=0,ok=0,hb={};
+  function done(){if(++n<5)return;L.hbOk=ok>0;if(ok)for(var k2 in hb)L.hb[k2]=hb[k2];L.hbAt=Date.now();build();}
+  fetchJson(base+'?t='+Date.now(),10000).then(function(j){ok++;if(j&&j.ts)hb[j.night?':night':':now']=+j.ts;done();},done);
+  [['money','tick'],['theme','tick'],['lead','tick'],['opt','chain']].forEach(function(p){
+    fetchHead(base+'?ch='+p[0]+'&t='+Date.now(),3000).then(function(x){ok++;var t=hbTime(x,p[1]);if(t)hb[p[0]+':'+p[1]]=t;done();},done);});
+}
+
+function makeCtx(){
+  var now=(src==='saved'&&S.gen_ts)?S.gen_ts:Date.now(),wf={},running={},brWhen={};
+  S.wf.forEach(function(w){var o={};for(var k2 in w)o[k2]=w[k2];wf[w.name]=o;if(w.running)running[w.name]=true;});
+  (S.br||[]).forEach(function(b){brWhen[b.name]=DH.parseKst(b.when);});
+  if(L.runs){running={};var seen={};
+    L.runs.forEach(function(r){var w=null;for(var n in wf)if(wf[n].file===r.wf){w=wf[n];break;}if(!w)return;
+      if(r.st!=='completed')running[w.name]=true;
+      if(!seen[w.name]){seen[w.name]=1;w.last={st:r.st,cc:r.cc,ev:r.ev,at:null,startMs:r.start,endMs:r.end,title:r.title,url:r.url};}
+      if(r.st==='completed'&&r.cc==='success'&&!w._ok){w._ok=1;var prev=DH.parseKst(w.ok_at);if(!prev||r.end>prev)w.okMs=r.end;}});}
+  for(var n in wf){var w=wf[n];if(w.okMs==null)w.okMs=DH.parseKst(w.ok_at);else{var kk=DH.k(w.okMs);w.ok_at=kk.ymd+' '+DH.fmtHm(kk.hm);}}
+  return {now:now,cal:new DH.Cal(S.holidays),wf:wf,hb:L.hb,hbOk:L.hbOk,running:running,brWhen:brWhen};
+}
+
+function ruleText(f){var m;
+  if((m=/^d(\d)@(.+)$/.exec(f)))return '거래일마다 · '+m[2]+' 까지 '+(m[1]==='0'?'그날 치':m[1]+'거래일 전 치');
+  if((m=/^u\d@(.+)$/.exec(f)))return '미국 장마다 · 다음 날 '+m[1]+' 까지';
+  if((m=/^rt:(.+)-(.+)\/(\d+)$/.exec(f)))return '실시간 · '+m[1]+'~'+DH.fmtHm((+m[2].slice(0,2))*60+ +m[2].slice(3))+(+m[2].slice(0,2)>=24?'(다음 날)':'');
+  if((m=/^a:(\d+)(t?)$/.exec(f)))return m[1]+'시간 안에 갱신'+(m[2]?'(거래일 기준)':'');
+  if((m=/^w:(\d+)$/.exec(f)))return '주마다('+m[1]+'일 안)';
+  return {done:'끝난 자료',paused:'멈춰 둠',manual:'필요할 때만',bf:'과거 채우는 중'}[f]||f;}
+
+function sessText(now,cal){var t=DH.k(now);if(!cal.trade(t.ymd)){var y=DH.k(now-864e5).ymd;return (cal.trade(y)&&t.hm<360)?'야간선물(06:00 까지)':'휴장일';}
+  var h=t.hm;return h<360?'야간선물(06:00 까지)':h<480?'장 전':h<530?'NXT 프리마켓':h<540?'개장 직전':h<=930?'정규장':h<940?'장 마감 처리':h<1080?'NXT 애프터마켓':h<1200?'애프터마켓 · 야간선물':'야간선물';}
+
+function build(){
+  if(!S)return; ctx=makeCtx();
+  J=S.ds.map(function(d){return {d:d,j:DH.judge(d,ctx)};});
+  paintMeta();paintTiles();paintProblems();paintHb();paintRuns();paintPc();paintList();paintFolds();
+}
+function paintMeta(){
+  if(!S)return;var now=Date.now(),age=(now-S.gen_ts)/6e4;
+  $('sess').textContent=sessText(now,ctx?ctx.cal:new DH.Cal(S.holidays));
+  $('d-snap').className='dot '+(age<45?'ok':age<180?'late':'stop');
+  $('t-snap').innerHTML='자료 상태 확인 '+agoEl(S.gen_ts);
+  $('d-runs').className='dot '+(src!=='live'?'':L.runsErr?'late':L.runs?'ok':'');
+  $('t-runs').innerHTML=src!=='live'?'실행 기록: 저장된 값':L.runsErr?'실행 기록: 잠시 못 읽음(저장된 값 표시)':L.runs?'실행 기록 '+agoEl(L.runsAt):'실행 기록 읽는 중';
+  $('d-hb').className='dot '+(src!=='live'?'':L.hbAt?(L.hbOk?'ok':'late'):'');
+  $('t-hb').innerHTML=src!=='live'?'실시간 맥박: 이 화면에서는 볼 수 없음':L.hbAt?(L.hbOk?'실시간 맥박 '+agoEl(L.hbAt):'실시간 맥박: 중계를 읽지 못함'):'실시간 맥박 읽는 중';
+  var b=$('banner');
+  if(src==='saved'){b.hidden=false;b.innerHTML='이 화면은 <b>'+esc(S.gen)+' 에 저장된 값</b>입니다(GitHub·실시간 중계에 직접 닿지 못하는 화면). 정상·늦음 판정도 그 시각 기준입니다. 실시간은 웹판 「자료 수집」에서 보입니다.';}
+  else if(age>90){b.hidden=false;b.innerHTML='자료 상태 확인이 <b>'+DH.ago(now-S.gen_ts)+'</b>에 멈춰 있습니다. 수집은 정상일 수 있습니다 — 실행 기록과 실시간 맥박은 직접 읽은 값입니다.';}
+  else if(S.errors&&S.errors.length){b.hidden=false;b.textContent='상태 계산 중 읽지 못한 것 '+S.errors.length+'건: '+S.errors.slice(0,2).join(' / ');}
+  else b.hidden=true;
+}
+function paintTiles(){
+  var c={};J.forEach(function(x){c[x.j.s]=(c[x.j.s]||0)+1;});
+  var gaps=J.filter(function(x){return x.j.flags.length;}).length,run=0;if(ctx)for(var n in ctx.running)run++;
+  var T=[['','자료',J.length,''],['ok','정상',c.ok||0,'ok'],['live','수집 중',(c.live||0)+(c.fill||0),'live'],['late','늦음',c.late||0,'late'],['stop','멈춤·끊김',(c.stop||0)+(c.na||0),'stop'],['rest','쉼·끝남',(c.rest||0)+(c.idle||0),''],['flag','빠진 날 등',gaps,'late']];
+  $('tiles').innerHTML=T.map(function(t){return '<button class="tile" data-st="'+t[0]+'" aria-pressed="'+(F.st===t[0]&&t[0]!==''?'true':'false')+'"><div class="v">'+t[2]+'</div><div class="l">'+(t[3]?'<i class="dot '+t[3]+'"></i>':'')+t[1]+'</div></button>';}).join('')
+    +'<div class="tile" style="cursor:default"><div class="v">'+run+'</div><div class="l"><i class="dot '+(run?'live':'')+'"></i>도는 워크플로</div></div>';
+}
+function inSt(x,st){var s=x.j.s;if(!st)return true;if(st==='live')return s==='live'||s==='fill';if(st==='stop')return s==='stop'||s==='na';if(st==='rest')return s==='rest'||s==='idle';if(st==='flag')return x.j.flags.length>0;if(st==='prob')return s==='late'||s==='stop'||s==='na'||x.j.flags.length>0;return s===st;}
+function paintProblems(){
+  var P=J.filter(function(x){return x.j.s==='late'||x.j.s==='stop'||x.j.s==='na';}),G=J.filter(function(x){return x.j.flags.length&&P.indexOf(x)<0;});
+  $('prob-sub').textContent=P.length?('늦거나 멈춘 자료 '+P.length+'개'):'늦거나 멈춘 자료 없음';
+  var h='';
+  if(!P.length)h+='<div class="c-good" style="font-weight:600">지금 늦거나 멈춘 자료가 없습니다.</div>';
+  else h+='<ul class="plain">'+P.sort(function(a,b){return (a.j.s==='stop'?0:1)-(b.j.s==='stop'?0:1);}).map(function(x){return '<li class="s-'+x.j.s+'"><i class="dot"></i><span class="x"><b>'+esc(x.d.n)+'</b> <span class="muted">· '+esc(x.d.g)+'</span><br><span class="sub">'+esc(x.j.t)+' — '+esc(x.j.why)+'</span></span></li>';}).join('')+'</ul>';
+  if(G.length)h+='<div style="margin-top:9px;font-size:13px;color:var(--t2)">날짜는 따라오고 있지만 <b style="color:var(--t1)">중간에 빠진 날 등</b>이 있는 자료 '+G.length+'개: '+G.map(function(x){return esc(x.d.n)+' <span class="flag">'+esc(x.j.flags.join(' · '))+'</span>';}).join(' · ')+'</div>';
+  $('problems').innerHTML=h;
+}
+var HB=[[':now','장중 선물 수급(지금판)','intraday-flow','08:25~15:50'],['money:tick','돈의 흐름','money-rt','08:00~20:10'],['theme:tick','테마 강세','theme-rt','08:00~20:00'],['lead:tick','태양·그림자','lead-rt','08:55~15:35'],['opt:chain','옵션 임시값','opt-live','08:57~20:15'],[':night','야간선물','night-rt','18:00~06:00']];
+function paintHb(){
+  var now=Date.now();
+  $('hbs').innerHTML=HB.map(function(h){var ts=L.hb[h[0]],run=ctx&&ctx.running[h[2]],st='',txt='–';
+    if(src!=='live'){txt='웹판에서만';}
+    else if(ts==null){txt=L.hbAt?'값 없음':'읽는 중';st=run?'late':'';}
+    else{var a=(now-ts)/1000;st=run?(a<=180?'live':a<=900?'late':'stop'):'';txt=agoEl(ts);}
+    return '<div class="hb"><div class="n"><i class="dot '+st+'"></i>'+h[1]+'</div><div class="a">'+txt+'</div><div class="w">'+(run?'<span class="c-info">워크플로 도는 중</span>':'쉼')+' · '+h[3]+'</div></div>';}).join('');
+}
+function runList(){if(L.runs)return L.runs;return (S.runs||[]).map(function(r){return {id:r.id,wf:r.wf,name:r.name,title:r.title,st:r.st,cc:r.cc,ev:r.ev,start:DH.parseKst(r.at),end:DH.parseKst(r.end),url:null};});}
+function evText(e){return {schedule:'예약',workflow_dispatch:'부름',workflow_run:'이어 돎',push:'올림'}[e]||e||'';}
+function paintRuns(){
+  var R=runList(),now=Date.now();
+  var run=R.filter(function(r){return r.st!=='completed';});
+  $('running').innerHTML=run.length?run.slice(0,12).map(function(r){return '<li class="s-live"><i class="dot"></i><span class="x"><b>'+esc(r.name)+'</b> <span class="sub">'+(r.st==='queued'?'대기 중':'도는 중')+' · '+evText(r.ev)+'</span></span><span class="tm">'+agoEl(r.start)+'</span></li>';}).join(''):'<li class="muted">지금 도는 워크플로가 없습니다.</li>';
+  var done=R.filter(function(r){return r.st==='completed';}).slice(0,9);
+  $('recent').innerHTML=done.map(function(r){var bad=r.cc==='failure'||r.cc==='timed_out'||r.cc==='startup_failure',ok=r.cc==='success';
+    return '<li><i class="dot '+(ok?'ok':bad?'stop':'')+'"></i><span class="x"><b>'+esc(r.name)+'</b> <span class="sub">'+(ok?'성공':bad?'실패':r.cc==='cancelled'?'취소(겹침 정리 등)':esc(r.cc))+' · '+evText(r.ev)+'</span></span><span class="tm">'+(r.end?hhmm(r.end):'')+'</span></li>';}).join('')||'<li class="muted">기록 없음</li>';
+  var nx=[];S.wf.forEach(function(w){var best=null;(w.crons||[]).forEach(function(c){var t=DH.cronNext(c,now,3);if(t&&(best==null||t<best))best=t;});if(best)nx.push([best,w]);});
+  nx.sort(function(a,b){return a[0]-b[0];});
+  $('next').innerHTML=nx.slice(0,10).map(function(x){return '<li><span class="tm">'+hhmm(x[0])+'</span><span class="x"><b>'+esc(x[1].name)+'</b> <span class="sub">'+esc(x[1].sys||'')+'</span></span><span class="tm muted">'+Math.max(0,Math.round((x[0]-now)/6e4))+'분 뒤</span></li>';}).join('')||'<li class="muted">3시간 안에 예정된 예약이 없습니다.</li>';
+}
+function paintPc(){
+  var p=S.pc||{},msg=(p.msgs||[]).filter(function(m){return m.text;})[0],prog=(p.msgs||[]).filter(function(m){return m.kind==='progress'&&m.text;})[0],pct=null,h='<b>PC 분봉 수집기</b> <span class="muted" style="font-size:12px">PC 가 GitHub 로 보낸 알림 기준</span>';
+  if(prog){var m=/주식\s+([\d.]+)%/.exec(prog.text);if(m)pct=+m[1];}
+  var last=DH.parseKst(p.last_at),old=last!=null&&(Date.now()-last)>26*36e5;
+  h+='<div style="margin-top:6px;font-size:13.5px"><i class="dot '+(last==null?'':old?'stop':'ok')+'"></i> 마지막 알림 '+(last!=null?agoEl(last)+' <span class="muted">('+esc(p.last_kind||'')+')</span>':'없음')+(old?' <span class="c-crit">— 26시간 넘게 소식 없음</span>':'')+'</div>';
+  if(pct!=null)h+='<div class="bar"><i style="width:'+Math.min(100,pct)+'%"></i></div>';
+  if(prog)h+='<div style="font-size:12.5px;color:var(--t2);white-space:pre-line">'+esc(prog.text)+'</div><div class="muted" style="font-size:12px">진행 알림 '+esc(prog.at||'')+'</div>';
+  else if(msg)h+='<div style="font-size:12.5px;color:var(--t2);white-space:pre-line;margin-top:4px">'+esc(msg.text)+'</div><div class="muted" style="font-size:12px">'+esc(msg.at||'')+'</div>';
+  if(p.kofia_at)h+='<div style="font-size:12.5px;color:var(--t2);margin-top:6px">금투협 자료를 PC 가 보낸 때 '+esc(p.kofia_at)+'</div>';
+  if(p.d1!=null)h+='<div class="muted" style="font-size:12px">최근 24시간 알림 '+p.d1+'통</div>';
+  $('pc').innerHTML=h;
+}
+function dsRow(x){
+  var d=x.d,j=x.j,when=d.last?(md(d.last)+(d.lt?' '+d.lt:'')):'';
+  if(d.hb&&L.hb[d.hb]!=null&&j.s==='live')when=hhmm(L.hb[d.hb]);
+  var w=(d.wf||[]).map(function(n){var o=ctx.wf[n];if(!o)return esc(n)+' <span class="muted">(main 에 없음)</span>';var l=o.last||{},bad=l.cc==='failure'||l.cc==='timed_out';
+    return '<code>'+esc(n)+'</code> 마지막 성공 '+(o.okMs?agoEl(o.okMs):'<span class="muted">기록 없음</span>')+(o.d1?' · 24시간 성공 '+o.d1.ok+(o.d1.fail?' · <span class="c-crit">실패 '+o.d1.fail+'</span>':''):'')+(bad?' · <span class="c-crit">마지막 실행 실패</span>':'')+(ctx.running[n]?' · <span class="c-info">도는 중</span>':'');}).join('<br>');
+  if(d.task)w+=(w?'<br>':'')+'Claude 예약 작업 「'+esc(d.task)+'」';
+  var body='<div class="kv">'
+    +'<span>출처</span><b>'+esc(d.src)+'</b><span>받는 방식</span><b>'+esc(d.how)+'</b><span>주기·기준</span><b>'+esc(ruleText(d.f))+'</b>'
+    +'<span>기간</span><b>'+(d.first?esc(d.first)+' ~ ':'')+(d.last?esc(d.last)+(d.lt?' '+esc(d.lt):''):'–')+(d.days?' · '+d.days.toLocaleString()+'일':'')+(d.rows?' · '+d.rows.toLocaleString()+'줄':'')+'</b>'
+    +(d.miss_n?'<span>빠진 날</span><b class="c-late">'+d.miss_n+'일'+(d.miss_n>d.miss.length?'(최근 '+d.miss.length+'일만)':'')+' — '+d.miss.map(function(s){return s.slice(2).replace(/-/g,'/');}).join(', ')+'</b>':(d.gap?'<span>빠진 날</span><b>없음'+(d.skip_n?' <span class="muted">(비는 것이 정상인 날 '+d.skip_n+'일 제외)</span>':'')+'</b>':''))
+    +(d.dup?'<span>되풀이</span><b class="c-late">같은 날짜 줄 '+d.dup+'개 더</b>':'')
+    +'<span>위치</span><b><code>'+esc(d.br)+' : '+esc(d.loc)+'</code></b><span>크기</span><b>'+(d.files!=null?d.files.toLocaleString()+'개 · ':'')+mb(d.bytes)+'</b>'
+    +(w?'<span>받는 곳</span><b>'+w+'</b>':'')+(d.note?'<span>비고</span><b>'+esc(d.note)+'</b>':'')+(d.err&&d.err!=='파일 없음'?'<span>읽기</span><b class="c-late">'+esc(d.err)+'</b>':'')+'</div>';
+  return '<details class="ds s-'+j.s+'" data-id="'+esc(d.id)+'"'+(openIds[d.id]?' open':'')+'><summary><span class="st"><i class="dot"></i></span><span class="nm">'+esc(d.n)+'</span><span class="dt">'+esc(when)+'</span>'
+    +'<span class="why"><b>'+esc(j.t)+'</b> · '+esc(j.why)+j.flags.map(function(f){return '<span class="flag">'+esc(f)+'</span>';}).join('')+'</span></summary><div class="body">'+body+'</div></details>';
+}
+function paintList(){
+  var q=F.q.trim().toLowerCase(),n=0,h='';
+  (S.groups||[]).forEach(function(g){if(F.g&&F.g!==g)return;
+    var rows=J.filter(function(x){if(x.d.g!==g||!inSt(x,F.st))return false;if(!q)return true;return (x.d.n+' '+x.d.src+' '+x.d.how+' '+x.d.loc+' '+x.d.br+' '+(x.d.wf||[]).join(' ')+' '+x.d.id).toLowerCase().indexOf(q)>=0;});
+    if(!rows.length)return;n+=rows.length;
+    var bytes=ubytes(rows),bad=0;rows.forEach(function(x){if(x.j.s==='late'||x.j.s==='stop'||x.j.s==='na')bad++;});
+    h+='<section class="grp"><h3>'+esc(g)+' <small>'+rows.length+'개 · '+mb(bytes)+(bad?' · <span class="c-late">늦거나 멈춤 '+bad+'</span>':'')+'</small></h3>'+rows.map(dsRow).join('')+'</section>';});
+  $('list').innerHTML=h||'<div class="card muted">조건에 맞는 자료가 없습니다.</div>';
+  var tot=ubytes(J);
+  $('list-sub').textContent=n+'개 표시 · 전체 '+J.length+'개 · GitHub 에 '+mb(tot)+'(PC 폴더는 따로)';
+  var C=[['','전체'],['prob','문제만'],['live','수집 중'],['ok','정상'],['rest','쉼·끝남']];
+  $('fchips').innerHTML=C.map(function(c){return '<button class="chip" data-st="'+c[0]+'" aria-pressed="'+(F.st===c[0]?'true':'false')+'">'+c[1]+'</button>';}).join('');
+  var sel=$('fgroup');if(!sel.options.length){sel.innerHTML='<option value="">묶음 전체</option>'+(S.groups||[]).map(function(g){return '<option>'+esc(g)+'</option>';}).join('');}
+}
+function paintFolds(){
+  var now=Date.now(),act={};((S.wake||{}).workflows||[]).forEach(function(f){act[f]=1;});
+  $('wf-sub').textContent='· '+S.wf.length+'개';
+  $('wftab').innerHTML='<table><tr><th>워크플로</th><th class="hide-s">묶음</th><th>마지막 실행</th><th class="r">24시간</th><th class="r">다음 예약</th></tr>'+S.wf.map(function(w0){var w=ctx.wf[w0.name]||w0,l=w.last||{},bad=l.cc==='failure'||l.cc==='timed_out'||l.cc==='startup_failure',nx=null;
+    (w.crons||[]).forEach(function(c){var t=DH.cronNext(c,now,72);if(t&&(nx==null||t<nx))nx=t;});
+    var lt=l.endMs||l.startMs||DH.parseKst(l.end||l.at);
+    return '<tr><td><b>'+esc(w.name)+'</b>'+(act[w.file]?' <span class="muted" title="정해진 시각 깨우기 대상">⏰</span>':'')+(ctx.running[w.name]?' <span class="c-info">도는 중</span>':'')+'</td><td class="hide-s muted">'+esc(w.sys||'')+'</td><td>'+(lt?agoEl(lt):'<span class="muted">–</span>')+' '+(l.cc?(l.cc==='success'?'<span class="c-good">성공</span>':bad?'<span class="c-crit">실패</span>':'<span class="muted">'+(l.cc==='cancelled'?'취소':esc(l.cc))+'</span>'):'')+'</td><td class="r">'+(w.d1?w.d1.ok+(w.d1.fail?' / <span class="c-crit">'+w.d1.fail+'</span>':''):'')+'</td><td class="r">'+(nx?md(DH.k(nx).ymd)+' '+hhmm(nx):((w.after||[]).length?'<span class="muted">이어 돎</span>':'<span class="muted">손으로</span>'))+'</td></tr>';}).join('')+'</table><div class="muted" style="font-size:12px;margin-top:4px">24시간 = 성공 / 실패 횟수(저장된 값). ⏰ = 정해진 시각 깨우기 장치가 부르는 워크플로. 예약 시각은 GitHub 예약 기준이라 실제로는 조금 늦을 수 있습니다.</div>';
+  $('brtab').innerHTML='<table><tr><th>가지</th><th>마지막 갱신</th><th class="r">파일</th><th class="r">크기</th></tr>'+(S.br||[]).map(function(b){var t=DH.parseKst(b.when);return '<tr><td><b>'+esc(b.name)+'</b><div class="muted hide-s" style="font-size:12px">'+esc(b.msg||'')+'</div></td><td>'+(t?agoEl(t):'')+'</td><td class="r">'+(b.files!=null?b.files.toLocaleString():'<span class="muted">–</span>')+'</td><td class="r">'+(b.bytes!=null?mb(b.bytes):'<span class="muted">–</span>')+'</td></tr>';}).join('')+'</table><div class="muted" style="font-size:12px;margin-top:4px">파일·크기는 이 판이 자료를 읽는 가지만 셉니다.</div>';
+  var c=S.claude;
+  if(c&&c.tasks){var en=c.tasks.filter(function(t){return t.enabled;});$('cl-sub').textContent='· 켜진 것 '+en.length+'개 · '+esc(c.at||'')+' 기준';
+    $('cltab').innerHTML='<table><tr><th>예약 작업</th><th class="hide-s">모델</th><th>예약</th><th>마지막 실행</th></tr>'+c.tasks.map(function(t){var ok=/SUCCEEDED/.test(t.last_status||''),bad=/FAIL/.test(t.last_status||'');
+      return '<tr'+(t.enabled?'':' class="muted"')+'><td><b>'+esc(t.name)+'</b>'+(t.enabled?'':' (꺼짐)')+'</td><td class="hide-s muted">'+esc((t.model||'').replace('claude-',''))+'</td><td class="muted">'+esc((t.cron||'').replace('CRON_TZ=Asia/Seoul ',''))+'</td><td>'+esc(t.fired_kst||'–')+' '+(ok?'<span class="c-good">성공</span>':bad?'<span class="c-crit">실패</span>':'')+'</td></tr>';}).join('')+'</table><div class="muted" style="font-size:12px;margin-top:4px">업그레이드 에이전트가 매일 아침 적어 둔 목록입니다(그 뒤에 만든 예약은 다음 날 보입니다).</div>';}
+  else $('cltab').innerHTML='<div class="muted">목록 없음</div>';
+}
+function tick(){
+  var now=Date.now(),k=DH.k(now),s=new Date(now+9*36e5).getUTCSeconds();
+  $('now').textContent=md(k.ymd)+' '+DH.fmtHm(k.hm)+':'+(s<10?'0':'')+s;
+  var els=document.querySelectorAll('[data-ts]');for(var i=0;i<els.length;i++)els[i].textContent=DH.ago(now-(+els[i].getAttribute('data-ts')));
+}
+document.addEventListener('click',function(e){var t=e.target.closest('[data-st]');if(t&&S){var v=t.getAttribute('data-st');F.st=(F.st===v&&t.classList.contains('tile'))?'':v;paintTiles();paintList();if(t.classList.contains('tile'))$('list').scrollIntoView({behavior:'smooth',block:'start'});}});
+document.addEventListener('toggle',function(e){var d=e.target;if(d.classList&&d.classList.contains('ds')){if(d.open)openIds[d.getAttribute('data-id')]=1;else delete openIds[d.getAttribute('data-id')];}},true);
+$('fgroup').addEventListener('change',function(){F.g=this.value;paintList();});
+$('fq').addEventListener('input',function(){F.q=this.value;paintList();});
+setInterval(tick,1000);tick();
+loadSnap().then(function(){loadRuns();loadHb();});
+setInterval(loadSnap,60000);setInterval(function(){if(!document.hidden)loadRuns();},120000);setInterval(function(){if(!document.hidden)loadHb();},20000);
+setInterval(function(){if(S&&!document.hidden)build();},30000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&S){loadSnap();loadRuns();loadHb();}});
+})();
+</script>
+</body>
+</html>

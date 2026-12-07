@@ -1,0 +1,64 @@
+# 자료 수집 현황(datahub) — 2026-12-08 사용자 요청 "수집되어 있는·수집되는 중인 모든 자료 조사 → 자료 수집 대시보드·웹판 실시간".
+# 자료마다 마지막 날짜·빠진 날, 워크플로마다 마지막 실행을 모아 datahub-data 가지의 status.json 으로 올린다(웹판 docs/datahub/ 가 읽음).
+# · 수집 워크플로가 끝날 때마다 돈다(workflow_run) + 30분마다 예비 예약. 겹치면 줄을 서고, 기다리는 실행은 하나만 남는다.
+#   (pc-notify 는 같은 알림이 한꺼번에 여러 통 오는 일이 있어 넣지 않음 — PC 알림은 다음 실행 때 반영)
+# · main 에는 하루 한 번만 올린다(웹판 배포를 늘리지 않으려고) — 나머지는 한 커밋짜리 datahub-data 가지에 덮어쓴다.
+# · KRX·금투협·한국투자를 부르지 않는다. 비밀값 없음(GitHub 가 준 실행 토큰만). 다른 워크플로를 부르지 않는다.
+name: datahub
+on:
+  workflow_run:
+    workflows: [dashboard-update, fo-dashboard, usk, us-walls, occ-walls, money, theme, theme-hist, theme-map, lead, lead-bars, paper, reach, reach-bars, reach-night, ai-board, kofia-pc, opt-live, intraday-flow, money-rt, theme-rt, lead-rt, night-rt]
+    types: [completed]
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: datahub
+  cancel-in-progress: false
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q openpyxl
+      - name: 지난 결과 받기(바뀐 파일만 다시 읽으려고)
+        run: |
+          mkdir -p "$RUNNER_TEMP/dh"
+          if git fetch -q --depth=1 origin datahub-data 2>/dev/null; then
+            git show FETCH_HEAD:cache.json > "$RUNNER_TEMP/dh/cache.json" 2>/dev/null || rm -f "$RUNNER_TEMP/dh/cache.json"
+          fi
+      - name: 자료 수집 현황 계산
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATAHUB_OUT: ${{ runner.temp }}/dh
+        run: python datahub/status.py
+      - name: datahub-data 가지에 올리기(한 커밋으로 덮어씀)
+        run: |
+          cd "$RUNNER_TEMP/dh"
+          test -s status.json
+          python -c "import json;json.load(open('status.json',encoding='utf-8'))"
+          printf '# datahub-data\n자료 수집 현황(웹판 datahub/)이 읽는 상태 파일. main 의 datahub/status.py 가 워크플로 datahub 로 만들어 한 커밋으로 덮어쓴다.\n- status.json — 자료·워크플로·가지 상태(사실만)\n- cache.json — 파일 지문별 읽은 결과(바뀐 파일만 다시 읽으려고)\n' > README.md
+          git init -q -b datahub-data .
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add status.json cache.json README.md
+          git commit -q -m "자료 수집 현황 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:datahub-data
+      - name: 하루 한 번 main 의 예비 사본 갱신(웹판이 가지를 못 읽을 때 쓰는 값)
+        run: |
+          NEW=$(python -c "import json;print(json.load(open('$RUNNER_TEMP/dh/status.json',encoding='utf-8'))['gen'][:10])")
+          OLD=$(python -c "import json;print(json.load(open('docs/datahub/data/status.json',encoding='utf-8'))['gen'][:10])" 2>/dev/null || echo none)
+          HOUR=$(TZ=Asia/Seoul date +%H)
+          if [ "$NEW" != "$OLD" ] && [ "$HOUR" -ge 21 ]; then
+            cp "$RUNNER_TEMP/dh/status.json" docs/datahub/data/status.json
+            git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+            git add docs/datahub/data/status.json
+            git commit -q -m "자료 수집 현황 예비 사본 $NEW" && git pull -q --rebase && git push -q || echo "예비 사본 올리기 건너뜀"
+          else
+            echo "예비 사본은 그대로($OLD)"
+          fi
