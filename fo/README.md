@@ -10,7 +10,9 @@
 
 | 단계 | 파일 | 하는 일 | 결과 |
 |---|---|---|---|
-| 1. KRX 이어받기(`krx` 작업) | `deriv/collect.py` (deriv-research 가지) | 선물 투자자별·근월물·베이시스·풋/콜·내재변동성·옵션 행사가별(월물·위클리)을 받은 날 다음부터 이어받기 | deriv-research 가지 `deriv/data/` |
+| 1. 로그인 없이 받기(`krx` 작업 앞부분, 19:17) | `fo/collect_open.py kis open` (main) | 한국투자: 코스피200·코스피 지수(시·고·저·종), 선물 근월물 그날 임시 줄, 프로그램 매매 금액 / KRX 공개 API(인증키): 전날까지 옵션 행사가별·근월물 확정값 — KRX 로그인 자료와 칸마다 같음(2026-12-07 시험 4) | deriv-research 가지 `deriv/data/` (같은 파일·같은 칸) |
+| 1'. 아침 확정값(`open` 작업, 06:37·09:17·10:47) | `fo/collect_open.py open` (main) | KRX 공개 API — D일 옵션 행사가별·선물 근월물은 D+1 아침에 열림. 받을 날이 없으면 몇 초 만에 끝남 | 위와 같음 |
+| 2. KRX 이어받기(`krx` 작업 뒷부분, KRX 로그인) | `deriv/collect.py full inv basis iv pcr` (deriv-research 가지) | 선물 투자자별 순매수 금액·베이시스·대표 내재변동성·KRX 공표 풋/콜 — 로그인 없이는 같은 값이 안 되는 것만(2026-12-07부터, 이어받기로 약 1~2분) | 위와 같음 |
 | 2. 미국 공개 자료 | `fo/collect_us.py` | CFTC(ES·NQ 주체별), Cboe 풋/콜·미결제, VIX 기간구조(야후 먼저 · Cboe 예비, 2026-11-24), 야후 일봉 — 키 불필요 | `fo/data/*.csv`, `status.json` |
 | 3. 지표·확률 계산 | `fo/build.py`, `fo/model.py` | 일별 지표, 만기·롤오버·미국→한국 표, 방향 확률(걷기 전진 검증) | `docs/fo/data/` 파일 6개 |
 | 4. 웹판 | `docs/fo/index.html`, `app.js`, `style.css` | 파일 6개를 읽어 그리기만 함(숫자를 만들지 않음) | GitHub Pages |
@@ -20,7 +22,7 @@
 - 원자료를 추정으로 채우지 않습니다. 받지 못한 값은 빈칸으로 두고 웹판 「확인하지 못한 값」에 적습니다.
 - 방향 확률은 검증(앞 60% 학습 / 20% 검증 / 20% 보류)을 통과한 칸에서만 모형 값을 쓰고, 나머지는 과거 상승 비율(기준선)을 적습니다.
 - 같은 입력이면 같은 결과가 나오게 시드(20261122)·라이브러리 버전·스레드 수를 고정했습니다.
-- 비밀값은 KRX 로그인(`KRX_ID`·`KRX_PW`·`KRX_API_KEY`)만 쓰며 이미 저장소 Secrets 에 있는 것을 그대로 씁니다.
+- 비밀값은 KRX 로그인(`KRX_ID`·`KRX_PW`), KRX 공개 API 인증키(`KRX_API_KEY`), 한국투자 조회 키(`KIS_REAL_APP_KEY`·`KIS_REAL_APP_SECRET`, 토큰은 보관함 reach/kis_vault.py)를 쓰며 모두 저장소 Secrets 에 있는 것을 그대로 씁니다.
 - 색: 상승 = 빨강, 하락 = 파랑. 투자 권유 아님.
 
 ## 고치는 법
