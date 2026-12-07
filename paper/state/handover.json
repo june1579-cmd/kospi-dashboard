@@ -4,6 +4,7 @@
   "date": "2026-12-05",
   "to": "judge/queue.json",
   "id": "J-1205-P1",
-  "status": "ready"
+  "status": "tested_fail",
+  "result": "2026-12-07 검증단: 통과 못 함 — 새 장중 방향 확률 없음. 다시 넘기지 않음"
  }
 ]
