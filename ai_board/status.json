@@ -1,32 +1,45 @@
 {
- "built_at": "2026-12-07T22:27:46+09:00",
- "trigger": "workflow_run dashboard-update · 깨우기",
+ "built_at": "2026-12-08T06:42:11+09:00",
+ "trigger": "workflow_dispatch 41 21 * * *",
  "marker": "2026-12-07T19:38:23+09:00 저녁",
  "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
- "us_last_session": "2026-12-04",
+ "us_last_session": "2026-12-07",
  "kr_last_session": "2026-12-07",
  "stale": [],
- "changed": [],
- "files_changed": [],
+ "changed": [
+  "미국 하이일드 스프레드 3.48→3.55(12.4)",
+  "SOX 고점 대비 -36.03→-38.56(12.7)",
+  "미국 10년물 금리 5.08%→5.01%(12.4)",
+  "미국 하이일드 스프레드 3.48%→3.55%(12.4)",
+  "WTI 유가 83.48달러→81.30달러(12.7)"
+ ],
+ "files_changed": [
+  "thresholds",
+  "indicators",
+  "market",
+  "macro",
+  "history",
+  "runs"
+ ],
  "files": {
-  "thresholds": "31b4941d2a7e393d0df3db2f40089f82f296377e4a1a52a4c8eadb1f760ebafd",
-  "indicators": "3ae6a8f3012a46549dfeb13b38da373a3466ac1cab03c84047455bf9a771fc6b",
-  "market": "08bad1f197716d41d9cf2ce5b67693f0b4f3865a36259eb0f4940501ffc4b27d",
+  "thresholds": "db5406785f9fcfa381fb9ee31fd55f92e4baaf5e847a8dce9e444b338be2e6cd",
+  "indicators": "f81a14b77475f5c2d59387c105fa9ca88a34e5df2a2b4161c54bc6b8a7deeb59",
+  "market": "1ed2c890bf093e3ec049f325e1705738d507b8290fa5e0f41b591979c700daac",
   "margin": "efec4f941e85ecf814df7d0893b2cdd62ce5b1ffe0041291bce0c8e1ae43d20e",
   "forced": "0a716b1eea545610b59287b1867324e0c1b0b2aab37c4b4341c8bd4e843ae274",
-  "macro": "94e61d5761512deef292151f238bb86b7ece95bc437b9d922a1d13800cf5d808",
+  "macro": "4a0865c8f5f69199d0fb6b3f90c172231bb78ef3636c3eeebc48d54379702382",
   "events": "099bff364907cff9a18e6f94e7d7b36b46fbd4360140599b0b60b3a501e327e8",
-  "history": "fd2978e459e20e737e5ff0f1902f9c2bafd06b097b272162ff42e918d96f4653",
-  "runs": "7947d840ae5696d9c635766756b88d80bbefc08664f278fb6a38f914247b8bb1",
+  "history": "0d89e366e088b8b8e1109774c6cea2284f07aeb84dd0faed85cd6518da718c34",
+  "runs": "781c42ff18df07a50f1317fbbbb51efab55e211863e12420764f3fc7492c1e43",
   "news": "6af95d723c4ab853c365627f92ba2d1b82c8c394970af29d71c216e91dd21f01",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
  },
  "composite": {
-  "pos": 1.791,
+  "pos": 1.804,
   "stage": "주의",
   "counts": {
    "정상": 1,
@@ -61,7 +74,7 @@
    "stage": "주의"
   },
   "7": {
-   "pos": 2.801,
+   "pos": 2.928,
    "stage": "경고"
   },
   "8": {
@@ -78,14 +91,14 @@
   }
  },
  "near": [
-  "hy_oas"
+  "sox_dd"
  ],
  "flags": {
   "신용 청산 진행": "신용잔고 정점 대비 −36.3%",
   "항복 완료 후보": "외국인 20일 합 −11.3→0.2조 원(5회 전 대비 개선)"
  },
  "alert": {
-  "text": "",
-  "kakao": "none"
+  "text": "[AI 경고판 12/8 06:42] 종합 1.80 주의 (경고 3·주의 6·정상 1)\n단계: 지표 단계 변화 없음\n측정값: 미국 하이일드 스프레드 정상→주의(3.55%)\n원인: 미국 하이일드 스프레드 3.48→3.55(12.4)",
+  "kakao": "written"
  }
 }
