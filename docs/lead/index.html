@@ -144,7 +144,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 <script>
 'use strict';
 var S=null,RT={host:'kospi-rt-relay.june1579.workers.dev',ws:null,retry:1500,tick:null,series:null,relay:false,saved:null,timer:null};
-var FAM={F1:'선행 격차',F2:'태양 전환',F3:'그림자 따라잡기'};
+var FAM={F1:'선행 격차',F2:'태양 전환',F3:'그림자 따라잡기',F4:'선물 따라잡기'};
 var COL={idx:'var(--fg)',sun:'var(--c-sun)',shadow:'var(--c-sha)',fut:'var(--c-fut)'},LAB={idx:'코스피 지수',sun:'태양 묶음',shadow:'그림자 묶음',fut:'코스피200 선물'};
 function $(id){return document.getElementById(id)}
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}

@@ -25,7 +25,8 @@ K, W = C.K, C.W
 TH_I = 0.3            # 지수 고점·저점을 정하는 되돌림(%p)
 HALF = 15             # 고점·저점 앞뒤로 보는 분
 TARGETS = [('etf200', 'KODEX 200 매수', 1), ('lev', 'KODEX 레버리지 매수', 1), ('inv', 'KODEX 인버스 매수', -1), ('futL', '코스피200 선물 매수', 1), ('futS', '코스피200 선물 매도', -1)]
-FAM = {'F1': '선행 격차', 'F2': '태양 전환', 'F3': '그림자 따라잡기'}
+FAM = {'F1': '선행 격차', 'F2': '태양 전환', 'F3': '그림자 따라잡기', 'F4': '선물 따라잡기'}
+F4_GRID = C.F3_GRID   # 선물 따라잡기(2026-12-07 사용자 요청으로 더한 별도 갈래): 그림자 따라잡기와 같은 꼴을 지수 대신 코스피200 선물 움직임에 건다. 태양·그림자 정의는 그대로
 
 
 def r4(v, d=4):
@@ -129,6 +130,23 @@ def main():
         c = C.composite(rr, b, wt); ww = d['w'][[x[0] for x in rows]].astype(float); sw = min(float(ww.sum()), 0.9)
         xex = (d['x'] - (ww[:, None] * rr).sum(axis=0)) / (1.0 - sw)
         return c, xex, len(rows)
+
+    def fnorms(win, cl):
+        """선물 기준 평소 크기: 선물 움직임(s_xf), 그림자별로 선물을 따라가지 못한 폭(s_gf). 선물 분봉이 있는 날만"""
+        gx = {m: [] for m in (3, 5, 10)}; gg = {j: {m: [] for m in (3, 5, 10)} for j in cl['shadows']}
+        for i in win:
+            d = D[i]
+            if d['fut'] is None: continue
+            fr = C.logret(d['fut'][1])[:len(d['x'])]
+            for m in (3, 5, 10): gx[m].append(C.roll(fr, m)[C.T_FIRST:])
+            for j in cl['shadows']:
+                row = d['row'].get(allc[j])
+                if row is None: continue
+                rj = d['r'][row]
+                for m in (3, 5, 10): gg[j][m].append((cl['beta'][j] * C.roll(fr, m) - C.roll(rj, m))[C.T_FIRST:])
+        s_xf = {m: (float(np.concatenate(v).std()) if v else None) for m, v in gx.items()}
+        s_gf = {j: {m: (float(np.concatenate(v).std()) if v else None) for m, v in mm.items()} for j, mm in gg.items()}
+        return s_xf, s_gf
 
     def norms(win, cl):
         """그날 전 창에서 잰 평소 크기: 태양−지수 격차(s_m), 지수 움직임(s_x), 그림자별 따라가지 못한 폭(s_gap)"""
@@ -244,6 +262,22 @@ def main():
                     if bk not in sbase: sbase[bk] = C.base_net(opj, h, dr_, 'stock', cost['stock']['fee_pct'], cost['stock']['sell_tax_pct'], cost['stock']['slip_ticks'])
                     vals = [C.trade_net(opj, t, h, dr_, C.krx_tick, cost['stock']['fee_pct'], cost['stock']['sell_tax_pct'], cost['stock']['slip_ticks']) for t in ts]
                     add('F3', key, (m, z, h), d['date'], [v + (sbase[bk],) for v in vals if v is not None])
+        if d['fut'] is not None:                     # 선물 따라잡기: 선물이 크게 움직였는데 그림자 종목이 따라가지 못했을 때
+            s_xf, s_gf = fnorms(win, cl); fr = C.logret(d['fut'][1])[:len(d['x'])]; f4 = {}; fbase = {}
+            for j in cl['shadows']:
+                row = d['row'].get(allc[j])
+                if row is None: continue
+                rj = d['r'][row]; opj = d['op'][row]
+                for m, z, h in F4_GRID:
+                    sg = f4.get((j, m, z))
+                    if sg is None: sg = f4[(j, m, z)] = C.f3_signals(rj, fr, cl['beta'][j], (s_gf.get(j) or {}).get(m), s_xf.get(m), m, z)
+                    for dr_, key in ((1, 'stock'), (-1, 'stockS')):
+                        ts = C.no_overlap([q[0] for q in sg if q[1] == dr_], h)
+                        if not ts: continue
+                        bk = (j, h, dr_)
+                        if bk not in fbase: fbase[bk] = C.base_net(opj, h, dr_, 'stock', cost['stock']['fee_pct'], cost['stock']['sell_tax_pct'], cost['stock']['slip_ticks'])
+                        vals = [C.trade_net(opj, t, h, dr_, C.krx_tick, cost['stock']['fee_pct'], cost['stock']['sell_tax_pct'], cost['stock']['slip_ticks']) for t in ts]
+                        add('F4', key, (m, z, h), d['date'], [v + (fbase[bk],) for v in vals if v is not None])
         if di == oos[-1]:
             sample = dict(d=d, cl=cl, cS=cS, cH=cH, zz=zz, s_m=s_m, s_x=s_x, s_g=s_g, f1=f1, f2=f2, f3=f3, paths=paths)
     print('걷기 전진', len(oos), '일 · 꼴', len(TR), '개 ·', round(time.time() - t00, 1), '초', flush=True)
@@ -251,7 +285,8 @@ def main():
     # ── 앞 60% 에서 고르고 뒤 40% 에서만 시험 ──
     od = [dates[i] for i in oos]; nf = int(round(gate['select_frac'] * len(od))); front = set(od[:nf]); test = set(od[nf:])
     SIG = []; SEL = {}
-    tg_list = [('F1', t) for t in TARGETS] + [('F2', t) for t in TARGETS] + [('F3', ('stock', '그림자 종목 매수', 1)), ('F3', ('stockS', '그림자 종목 매도(참고 — 공매도 가정)', -1))]
+    tg_list = [('F1', t) for t in TARGETS] + [('F2', t) for t in TARGETS] + [('F3', ('stock', '그림자 종목 매수', 1)), ('F3', ('stockS', '그림자 종목 매도(참고 — 공매도 가정)', -1)),
+               ('F4', ('stock', '그림자 종목 매수', 1)), ('F4', ('stockS', '그림자 종목 매도(참고 — 공매도 가정)', -1))]
     for fam, (tgt, tlabel, _) in tg_list:
         vs = sorted(v for (f, t, v) in TR if f == fam and t == tgt)
         if not vs:
