@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>대시보드 연구소 — 틀린 것과 원인, 고친 것</title>
+<meta name="robots" content="noindex">
+<script src="../webnav.js" defer></script>
+<style>
+:root{--ok:#15803d;--bad:#c62828;--mut:#5f6b76;--bd:#e3e6ea;--bg:#fff;--ink:#14181d}
+@media (prefers-color-scheme:dark){:root{--bg:#121519;--ink:#e8eaed;--bd:#2c3239;--mut:#9aa3ad;--ok:#3ccf74;--bad:#ff6b6b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+.w{max-width:1040px;margin:0 auto;padding:12px 14px 48px}h1{font-size:20px;margin:6px 0 2px}h2{font-size:16px;margin:26px 0 6px;padding-top:10px;border-top:1px solid var(--bd)}
+.mut{color:var(--mut);font-size:13px}.sm{font-size:12px}p{margin:6px 0}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:10px 0}
+.card{border:1px solid var(--bd);border-radius:10px;padding:10px 12px}.card .k{font-size:12px;color:var(--mut)}.card b{font-size:19px;display:block;margin:2px 0}.card .d{font-size:12px;color:var(--mut)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.tw{overflow-x:auto;border:1px solid var(--bd);border-radius:10px;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:5px 7px;border-bottom:1px solid var(--bd);text-align:right;font-size:13px;white-space:nowrap}
+th{font-weight:600;color:var(--mut);font-size:12px;background:color-mix(in srgb,var(--bd) 35%,transparent)}td.l,th.l{text-align:left}td.wrap{white-space:normal;min-width:220px;text-align:left}
+tr:last-child td{border-bottom:0}
+.note{border-left:3px solid var(--bd);padding:4px 10px;margin:8px 0;color:var(--mut);font-size:13px}
+.st{margin:8px 0;padding:8px 10px;border-radius:8px;border:1px solid var(--bad);color:var(--bad);font-size:13px}
+ul{margin:6px 0;padding-left:20px}li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>대시보드 연구소</h1>
+<p class="mut" id="head">자료를 읽는 중…</p>
+<div id="err"></div>
+<div class="sum" id="sum"></div>
+
+<h2>연구 과제 후보 <span class="mut sm">— 여섯 갈래로 나눔, 무게가 큰 순</span></h2>
+<p class="mut" id="tnote"></p>
+<div class="tw"><table id="tasks"></table></div>
+
+<h2>공통 성적표 <span class="mut sm">— 숫자 옆 괄호는 건수. 건수가 적으면 결론을 내리지 않습니다</span></h2>
+<div class="tw"><table id="score"></table></div>
+<div id="later" class="note"></div>
+
+<h2>틀린 것과 원인 후보 <span class="mut sm">— 최근 것부터. 원인 후보는 규칙으로 가른 것이고, 메모는 연구소 총괄이 읽고 적은 것</span></h2>
+<div class="tw"><table id="fails"></table></div>
+
+<h2>실시간 수집 재기 <span class="mut sm">— 장이 끝난 뒤 그날 기록에서 끊김·늦은 시작·일찍 끝남을 잽니다</span></h2>
+<div id="rt"></div>
+
+<h2>총괄 메모</h2>
+<div id="notes" class="mut">아직 메모가 없습니다.</div>
+
+<h2>실험 등록부 <span class="mut sm">— 탈락한 것도 지우지 않습니다</span></h2>
+<div class="tw"><table id="reg"></table></div>
+
+<h2>수집기 자동 교체 규칙</h2>
+<ul id="rules"></ul>
+<p class="mut sm">채점·통과 기준과 스위치·예산은 잠겨 있고 사용자만 바꿉니다. 이 페이지는 투자 권유가 아닙니다.</p>
+</div>
+<script>
+(function(){
+var E=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var $=function(i){return document.getElementById(i)};
+function rate(c){return c?(c.rate==null?'—':c.rate+'%')+' <span class="mut sm">('+c.ok+'/'+c.n+')</span>':'<span class="mut">—</span>'}
+fetch('data/lab.json?'+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('자료 없음('+r.status+')');return r.json()}).then(function(d){
+  var b=d.built||{};
+  $('head').textContent='계산 '+(b.built||'')+' · 대상 '+(b.date||'')+' · '+(b.stage||'');
+  if((b.errors||[]).length)$('err').innerHTML='<div class="st">'+b.errors.map(E).join('<br>')+'</div>';
+  var done=d.done||{};
+  $('sum').innerHTML=[['쌓인 기록',b.records+'건','오늘 새로 '+b.added+'건'],['틀린 것',b.misses+'건','원인 후보를 붙여 장부에'],['과제 후보',(d.tasks||[]).length+'개','여섯 갈래'],['총괄 마지막 실행',done.date||'아직 없음',done.by||'']].map(function(x){return '<div class="card"><div class="k">'+E(x[0])+'</div><b>'+E(x[1])+'</b><div class="d">'+E(x[2])+'</div></div>'}).join('');
+  $('tnote').textContent=d.tasks_note||'';
+  $('tasks').innerHTML='<tr><th class="l">갈래</th><th class="l">무엇</th><th>건수</th><th class="l">넘기는 곳</th></tr>'+((d.tasks||[]).map(function(t){return '<tr><td class="l">'+E(t.track)+'</td><td class="wrap">'+E(t.title)+'</td><td>'+(t.n==null?'—':t.n)+'</td><td class="wrap">'+E(t.route)+'</td></tr>'}).join('')||'<tr><td class="l" colspan="4">없음</td></tr>');
+  var names=[];(d.score||[]).forEach(function(r){Object.keys(r.checks||{}).forEach(function(k){if(names.indexOf(k)<0)names.push(k)})});
+  $('score').innerHTML='<tr><th class="l">판</th><th class="l">구분</th><th>건수(실제 기록)</th>'+names.map(function(k){return '<th>'+E(k)+'</th>'}).join('')+'<th>확률 점수</th><th>최근 5건 중 틀림</th><th>마지막</th></tr>'+(d.score||[]).map(function(r){return '<tr><td class="l">'+E(r.label)+'</td><td class="l">'+E(r.sub)+'</td><td>'+r.n+' <span class="mut sm">('+r.n_live+')</span></td>'+names.map(function(k){return '<td>'+rate((r.checks||{})[k])+'</td>'}).join('')+'<td>'+(r.brier==null?'—':r.brier+' <span class="mut sm">('+r.brier_n+')</span>')+'</td><td>'+r.recent.miss+'/'+r.recent.n+'</td><td>'+E(r.last)+'</td></tr>'}).join('');
+  $('later').innerHTML='아직 성적표에 없는 판: '+(d.later||[]).map(function(x){return E(x.label)+' ('+x.stage+'단계)'}).join(' · ');
+  $('fails').innerHTML='<tr><th class="l">날짜</th><th class="l">판 · 구분</th><th class="l">틀린 것</th><th class="l">낸 값 → 실제</th><th class="l">원인 후보</th><th class="l">메모</th></tr>'+((d.failures||[]).map(function(f){var nt=f.note||{};return '<tr><td class="l">'+E(f.date)+'</td><td class="wrap">'+E((d.labels||{})[f.board]||f.board)+' · '+E(f.sub)+(f.live?'':' <span class="mut sm">(다시 계산)</span>')+'</td><td class="wrap">'+E(f.item)+' — '+E((f.failed||[]).join('·'))+'</td><td class="wrap">'+E(f.pred)+' → '+E(f.actual)+'</td><td class="wrap">'+(f.tags||[]).map(E).join('<br>')+'</td><td class="wrap">'+E(nt.cause||'')+(nt.fix?'<br><span class="mut">고칠 길: '+E(nt.fix)+'</span>':'')+'</td></tr>'}).join('')||'<tr><td class="l" colspan="6">없음</td></tr>');
+  var rt=(d.rt||[]).slice().reverse();
+  $('rt').innerHTML=rt.length?rt.slice(0,5).map(function(x){var f=x.feeds||{};return '<p><b>'+E(x.date)+'</b> <span class="mut sm">'+E(x.latency||'')+'</span></p><div class="tw"><table><tr><th class="l">기록</th><th class="l">쓰는 판</th><th>처음</th><th>마지막</th><th>건수</th><th>보통 간격</th><th class="l">상태</th></tr>'+Object.keys(f).map(function(k){var v=f[k];return '<tr><td class="l">'+E(v.label)+'</td><td class="l">'+E(v.used_by)+'</td><td>'+E(v.first||'—')+'</td><td>'+E(v.last||'—')+'</td><td>'+(v.n==null?'—':v.n)+'</td><td>'+(v.step_median_s==null?(v.cover_pct==null?'—':'눈금 '+v.cover_pct+'%'):v.step_median_s+'초')+'</td><td class="wrap '+((v.flags||[]).length?'bad':'')+'">'+E((v.flags||[]).join(', ')||v.state)+'</td></tr>'}).join('')+'</table></div>'}).join(''):'<p class="mut">아직 잰 날이 없습니다.</p>';
+  if((d.notes||[]).length)$('notes').innerHTML=d.notes.slice().reverse().map(function(n){return '<p><b>'+E(n.date)+'</b> <span class="mut sm">'+E(n.by||'')+'</span><br>'+(n.lines||[]).map(E).join('<br>')+'</p>'}).join('');
+  $('reg').innerHTML='<tr><th class="l">때</th><th class="l">실험</th><th class="l">판정</th><th class="l">사유</th></tr>'+((d.registry||[]).slice().reverse().map(function(x){var v={fail:'탈락',needs_approval:'승인 필요',held:'조건 충족(보류)',promoted:'반영',rolled_back:'되돌림'}[x.verdict]||x.verdict;return '<tr><td class="l">'+E(x.at)+'</td><td class="l">'+E(x.id)+'</td><td class="l '+(x.verdict=='fail'?'bad':'')+'">'+E(v)+'</td><td class="wrap">'+(x.reasons||[]).map(E).join('<br>')+'</td></tr>'}).join('')||'<tr><td class="l" colspan="4">아직 실험이 없습니다.</td></tr>');
+  $('rules').innerHTML=(d.collector_rules||[]).map(function(x){return '<li>'+E(x)+'</li>'}).join('');
+}).catch(function(e){$('head').textContent='';$('err').innerHTML='<div class="st">연구소 자료를 읽지 못했습니다: '+E(e.message)+'</div>'});
+})();
+</script>
+</body>
+</html>

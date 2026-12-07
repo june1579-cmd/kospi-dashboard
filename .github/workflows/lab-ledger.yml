@@ -1,0 +1,109 @@
+# 대시보드 연구소 — 매일 계산(2026-12-07 사용자 요청 "모든 대시보드를 자동으로 연구하고 진화")
+#   평일 21:45(예측 검증 17:51·모의투자 21:11 계산이 끝난 뒤) — 공통 장부·성적표·실패 원인 장부·실시간 수집 재기·진단
+#   키·로그인·한국투자 호출 없음(저장소에 이미 있는 자료만 읽음). Claude 를 쓰지 않는다. 표준 라이브러리만 써서 설치할 것도 없다.
+#   결과는 따로 둔 lab-data 가지에 쌓고, main 에는 웹판 자료(docs/research/data/lab.json) 한 파일만 올린다(하루 1~2번).
+#   스위치·예산: lab/config.json (사용자만 바꿈). 설명: LAB_AGENT.md
+#   alerts/lab.txt 가 main 에 올라오면(연구소 총괄이 올린 알림 글) 계산은 하지 않고 카카오톡만 보낸다.
+name: lab-ledger
+on:
+  schedule:
+    - cron: '45 12 * * 1-5'    # 21:45 KST 월~금
+  push:
+    branches: [main]
+    paths: ['alerts/lab.txt']
+  workflow_dispatch:
+    inputs:
+      date: {description: '대상 날짜(YYYY-MM-DD) — 비우면 오늘', default: ''}
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: lab-ledger-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: ${{ github.event_name != 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Seoul
+      PYTHONHASHSEED: '0'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 차단기·예산
+        id: guard
+        run: python3 lab/guard.py light
+      - name: 날짜
+        id: d
+        if: steps.guard.outputs.proceed == 'true'
+        run: |
+          D="${{ github.event.inputs.date }}"; [ -z "$D" ] && D=$(date '+%Y-%m-%d')
+          echo "date=$D" >> "$GITHUB_OUTPUT"; echo "대상 날짜: $D"
+      - name: 그날 실시간 기록 받기(재기만 함 — 수집기는 건드리지 않음)
+        if: steps.guard.outputs.proceed == 'true'
+        run: |
+          D="${{ steps.d.outputs.date }}"; mkdir -p _rt
+          git fetch -q --depth=1 origin intraday-flow theme-data || echo "실시간 기록 가지를 받지 못함"
+          for k in tick x prog money; do
+            git show "origin/intraday-flow:flow/${D:0:7}/${D}_$k.csv" > "_rt/$k.csv" 2>/dev/null || rm -f "_rt/$k.csv"
+          done
+          N=$(git ls-tree -r --name-only origin/intraday-flow 2>/dev/null | grep '_night\.csv$' | grep -v "/${D}_" | sort | tail -1)
+          if [ -n "$N" ]; then git show "origin/intraday-flow:$N" > _rt/night.csv 2>/dev/null && basename "$N" | cut -c1-10 > _rt/night.date || rm -f _rt/night.csv; fi
+          git show "origin/theme-data:grp5/$D.csv.gz" > _rt/grp5.csv.gz 2>/dev/null || rm -f _rt/grp5.csv.gz
+          ls -la _rt
+      - name: 지난 연구소 기록 받기(lab-data 가지)
+        if: steps.guard.outputs.proceed == 'true'
+        run: |
+          REPO="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$REPO" lab-data >/dev/null 2>&1; then
+            git clone -q --depth=1 --branch lab-data "$REPO" _ld
+          else
+            mkdir _ld && cd _ld && git init -q && git checkout -q --orphan lab-data && git remote add origin "$REPO"
+            printf '# lab-data\n\n대시보드 연구소의 기록 가지(계산 결과·실패 원인 장부·실험 등록부·총괄 메모). 설명은 main 의 LAB_AGENT.md.\n' > README.md
+          fi
+      - name: 계산(공통 장부·성적표·실패 원인·수집 재기·진단)
+        if: steps.guard.outputs.proceed == 'true'
+        run: python3 lab/run.py --date "${{ steps.d.outputs.date }}" --prev _ld --rt _rt --out _out --web docs/research/data/lab.json
+      - name: lab-data 가지에 저장
+        if: steps.guard.outputs.proceed == 'true'
+        run: |
+          cp -r _out/. _ld/
+          cd _ld
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -q -m "연구소 계산 ${{ steps.d.outputs.date }} $(date '+%H:%M')"
+          for i in 1 2 3 4; do git push -q origin lab-data && break || { git pull -q --rebase origin lab-data || true; sleep 8; }; done
+      - name: 웹판 자료 저장(main — 한 파일)
+        if: steps.guard.outputs.proceed == 'true' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add docs/research/data/lab.json
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -q -m "연구소 웹판 자료 ${{ steps.d.outputs.date }} $(date '+%H:%M')"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
+  notify:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: dashboard-update     # 카카오 토큰 연장이 다른 알림과 겹치지 않게 같은 줄에 선다
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests cryptography
+      - name: 카카오톡(연구소 총괄이 올린 글 — 반영·되돌림·수집기 교체·주간 요약)
+        env:
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+          KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+        run: |
+          git pull -q --rebase || true
+          if [ -s alerts/lab.txt ]; then
+            python kakao_send.py --file alerts/lab.txt --link "https://june1579-cmd.github.io/kospi-dashboard/research/" --button "연구소 열기" || echo "카카오톡 발송 실패(위 로그 참고)"
+            git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+            git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          fi

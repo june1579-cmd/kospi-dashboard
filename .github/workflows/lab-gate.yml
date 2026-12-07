@@ -1,0 +1,76 @@
+# 대시보드 연구소 — 시험 문(2026-12-07). lab/ 로 시작하는 실험 가지가 올라오면 돈다.
+#   판정 코드는 main 가지의 lab/gate.py 를 쓴다(바꾸려는 쪽이 자기 시험을 고칠 수 없게). 잠금 목록·자동 반영 범위는 main 의 lab/config.json.
+#   1단계: 잠금·범위·문법·시운전만 본다. 판정은 lab-data 가지의 gate/ 와 실험 등록부(registry.json)에 적는다.
+#   자동 반영은 여기서 하지 않는다(2단계의 lab-promote 가 main 쪽 코드로 다시 확인한 뒤에만).
+#   키·로그인·한국투자 호출 없음.
+name: lab-gate
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: lab-gate-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Seoul
+      PYTHONHASHSEED: '0'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: _base
+          sparse-checkout: |
+            lab
+      - name: 차단기·예산(main 의 것)
+        id: guard
+        run: python3 _base/lab/guard.py light
+      - name: 판정(main 의 시험 문)
+        id: gate
+        if: steps.guard.outputs.proceed == 'true'
+        run: |
+          python3 _base/lab/gate.py --head . --branch "${{ github.ref_name }}" --sha "${{ github.sha }}" --out _gate/result.json
+          echo "verdict=$(python3 -c "import json;print(json.load(open('_gate/result.json',encoding='utf-8'))['verdict'])")" >> "$GITHUB_OUTPUT"
+      - name: 판정 저장(lab-data 가지의 gate/ 와 실험 등록부)
+        if: steps.guard.outputs.proceed == 'true'
+        run: |
+          REPO="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$REPO" lab-data >/dev/null 2>&1; then
+            git clone -q --depth=1 --branch lab-data "$REPO" _ld
+          else
+            mkdir _ld && cd _ld && git init -q && git checkout -q --orphan lab-data && git remote add origin "$REPO" && cd ..
+          fi
+          python3 - <<'EOF'
+          import json, os
+          res = json.load(open('_gate/result.json', encoding='utf-8'))
+          os.makedirs('_ld/gate', exist_ok=True)
+          name = res['branch'].replace('/', '__')
+          json.dump(res, open('_ld/gate/%s.json' % name, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+          p = '_ld/registry.json'
+          try:
+              reg = json.load(open(p, encoding='utf-8'))
+          except Exception:
+              reg = {'experiments': []}
+          reg.setdefault('experiments', []).append({
+              'id': res['branch'], 'sha': res['sha'], 'at': res['at'], 'verdict': res['verdict'],
+              'reasons': res['reasons'][:4], 'files': res['files'][:20], 'state': '시험 문 판정'})
+          reg['experiments'] = reg['experiments'][-500:]
+          json.dump(reg, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+          EOF
+          cd _ld
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -q -m "시험 문 ${{ github.ref_name }} — ${{ steps.gate.outputs.verdict }}"
+          for i in 1 2 3 4; do git push -q origin lab-data && break || { git pull -q --rebase origin lab-data || true; sleep 8; }; done
+      - name: 탈락이면 실패로 표시
+        if: steps.gate.outputs.verdict == 'fail'
+        run: |
+          echo "시험 문 탈락 — 사유는 위 '판정' 단계와 lab-data 가지의 gate/ 에 있음"; exit 1

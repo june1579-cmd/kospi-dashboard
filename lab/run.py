@@ -1,0 +1,274 @@
+# -*- coding: utf-8 -*-
+"""대시보드 연구소 — 매일 계산(2026-12-07 사용자 요청 "모든 대시보드를 자동으로 연구하고 진화").
+GitHub Actions(lab-ledger)에서만 돈다. Claude 를 쓰지 않는다. 숫자를 모으고 가르기만 하고, 판단은 연구소 총괄(LAB_AGENT.md)이 한다.
+
+하는 일
+  1 공통 장부   : 네 판의 '낸 값과 실제'를 같은 꼴로 읽어 쌓는다(lab/boards.py) — 한 번 읽은 기록은 지우지 않는다
+  2 공통 성적표 : 판·구분별 건수와 적중(방향·범위·수익), 확률 점수. 숫자 옆에 늘 건수를 둔다
+  3 실패 원인 장부(갈래 6) : 틀린 건마다 원인 후보를 규칙으로 갈라 붙인다(큰 변동일·확신이 높았는데 틀림·범위를 크게 벗어남·
+                  같은 쪽으로 계속 틀림·늦게 나온 기록). 사람이 읽고 쓴 원인(연구소 총괄의 메모)은 따로 두고 덮어쓰지 않는다
+  4 수집 재기(갈래 2) : 그날 실시간 기록의 끊김·늦은 시작·일찍 끝남(lab/rt_speed.py)
+  5 진단       : 약한 곳과 연구 과제 후보를 여섯 갈래로 나눠 적는다
+
+  python3 lab/run.py --prev _ld --rt _rt --out _out --web docs/research/data/lab.json [--date 2026-12-07]
+  python3 lab/run.py --dry          (시험 문이 쓰는 시운전 — 아무 데도 쓰지 않는다)
+"""
+import argparse
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import boards                                              # noqa: E402
+import rt_speed                                            # noqa: E402
+from common import ROOT, config, jload, jsave, pct, stamp, today   # noqa: E402
+
+ORDER = ['reach', 'verdict', 'fo', 'paper']
+TRACKS = ['일정과 방식', '빠른 실시간 수집', '문제점 해결', '틀린 결과 개선', '더 필요한 자료', '실패 원인 분석']
+
+
+def is_miss(r):
+    return any(v is False for v in (r.get('checks') or {}).values())
+
+
+def scorecard(recs, cfg):
+    groups = {}
+    for r in recs:
+        groups.setdefault((r['board'], r['sub']), []).append(r)
+    rows = []
+    for (board, sub), rs in groups.items():
+        rs.sort(key=lambda x: (x.get('date') or '', x['id']))
+        row = {'board': board, 'label': ((cfg.get('boards') or {}).get(board) or {}).get('label') or board,
+               'sub': sub, 'n': len(rs), 'n_live': sum(1 for x in rs if x.get('live')),
+               'first': rs[0].get('date'), 'last': rs[-1].get('date'), 'checks': {}}
+        names = []
+        for x in rs:
+            for k in (x.get('checks') or {}):
+                if k not in names:
+                    names.append(k)
+        for k in names:
+            have = [x for x in rs if k in (x.get('checks') or {})]
+            ok = sum(1 for x in have if x['checks'][k])
+            row['checks'][k] = {'n': len(have), 'ok': ok, 'rate': pct(ok, len(have))}
+        br = [x['brier'] for x in rs if x.get('brier') is not None]
+        row['brier'] = round(sum(br) / len(br), 4) if br else None
+        row['brier_n'] = len(br)
+        row['miss_n'] = sum(1 for x in rs if is_miss(x))
+        last5 = rs[-5:]
+        row['recent'] = {'n': len(last5), 'miss': sum(1 for x in last5 if is_miss(x))}
+        if board == 'paper':
+            nets = [x['miss'] for x in rs if x.get('miss') is not None]
+            row['net_sum'] = round(sum(nets), 2) if nets else None     # 거래별 순수익률의 단순 합계
+        rows.append(row)
+    rows.sort(key=lambda x: (ORDER.index(x['board']) if x['board'] in ORDER else 99, x['sub']))
+    return rows
+
+
+def streak_ids(recs):
+    """같은 판·구분·항목에서 범위를 같은 쪽으로 세 번 넘게 잇달아 벗어난 기록의 id."""
+    groups, out = {}, set()
+    for r in recs:
+        m = r.get('miss')
+        band = [k for k, v in (r.get('checks') or {}).items() if '범위' in k and v is False]
+        if r['board'] == 'paper' or not band or not m:
+            continue
+        groups.setdefault((r['board'], r['sub'], r['item']), []).append(r)
+    for rs in groups.values():
+        rs.sort(key=lambda x: x.get('date') or '')
+        run = []
+        for r in rs:
+            if run and (r['miss'] > 0) == (run[-1]['miss'] > 0):
+                run.append(r)
+            else:
+                run = [r]
+            if len(run) >= 3:
+                out.update(x['id'] for x in run)
+    return out
+
+
+def failures(recs, market, notes):
+    streak = streak_ids(recs)
+    out = []
+    for r in recs:
+        if not is_miss(r):
+            continue
+        failed = [k for k, v in r['checks'].items() if v is False]
+        tags, kinds = [], set()
+        mk = market.get(r.get('date')) or {}
+        hi, lo, close = mk.get('hi'), mk.get('lo'), mk.get('close')
+        if close is not None and hi is not None and lo is not None and (abs(close) >= 3.0 or (hi - lo) >= 5.0):
+            tags.append('큰 변동일(종가 ±3% 이상 또는 하루 폭 5% 이상)')
+            kinds.add('사건')
+        p = r.get('p')
+        if '방향' in failed and p is not None:
+            if abs(p - 50.0) >= 15.0:
+                tags.append('확신이 높았는데 틀림(상승 확률 %.0f%%)' % p)
+                kinds.add('모형')
+            elif abs(p - 50.0) < 5.0:
+                tags.append('동전 던지기에 가까운 예측(상승 확률 %.0f%%) — 쓸 정보가 거의 없었음' % p)
+                kinds.add('자료')
+        m = r.get('miss')
+        if any('범위' in k for k in failed) and m is not None:
+            tags.append('범위를 크게 벗어남(%.2f%%p)' % abs(m) if abs(m) >= 1.0 else '범위를 조금 벗어남(%.2f%%p)' % abs(m))
+            kinds.add('모형')
+        if r['id'] in streak:
+            tags.append('같은 쪽으로 세 번 넘게 잇달아 틀림(치우침)')
+            kinds.add('모형')
+        if r.get('late'):
+            tags.append('늦게 나온 기록')
+            kinds.add('일정')
+        if not r.get('live'):
+            tags.append('다시 계산한 기록(실제로 낸 값이 아님)')
+        if not tags:
+            tags.append('규칙으로 가른 원인 없음 — 총괄이 직접 살필 것')
+        e = {k: r.get(k) for k in ('id', 'board', 'sub', 'item', 'date', 'made', 'live', 'pred', 'actual', 'miss', 'p')}
+        e.update({'failed': failed, 'tags': tags, 'kinds': sorted(kinds)})
+        if r['id'] in notes:
+            e['note'] = notes[r['id']]
+        out.append(e)
+    out.sort(key=lambda x: (x.get('date') or '', x['id']), reverse=True)
+    return out
+
+
+def diagnose(score, fails, rt_today, cfg, errors):
+    tasks, few = [], 0
+    route = lambda b: ((cfg.get('boards') or {}).get(b) or {}).get('route') or '연구소'
+    for row in score:
+        tag = '%s · %s' % (row['label'], row['sub'])
+        for name, c in row['checks'].items():
+            n, rate = c['n'], c['rate']
+            if n < 5:
+                few += 1
+                continue
+            if '범위' in name and rate <= 60.0:
+                tasks.append({'track': '틀린 결과 개선', 'board': row['board'], 'weight': (80.0 - rate) * min(n, 20) / 20.0,
+                              'title': '%s — %s 적중 %s%%(%d건), 목표 80%%보다 낮음: 범위가 좁거나 한쪽으로 치우침' % (tag, name, rate, n),
+                              'n': n, 'route': route(row['board'])})
+            elif '범위' in name and rate >= 95.0 and n >= 10:
+                tasks.append({'track': '틀린 결과 개선', 'board': row['board'], 'weight': 5.0,
+                              'title': '%s — %s 적중 %s%%(%d건): 범위가 필요 이상으로 넓을 수 있음' % (tag, name, rate, n),
+                              'n': n, 'route': route(row['board'])})
+            elif name == '방향' and n >= 10 and rate < 50.0:
+                tasks.append({'track': '실패 원인 분석', 'board': row['board'], 'weight': (50.0 - rate) * min(n, 30) / 30.0 + 5,
+                              'title': '%s — 방향 적중 %s%%(%d건), 절반에 못 미침: 기준선보다 나은지부터 확인' % (tag, rate, n),
+                              'n': n, 'route': route(row['board'])})
+            elif name == '수익' and n >= 10 and rate < 45.0:
+                tasks.append({'track': '틀린 결과 개선', 'board': row['board'], 'weight': (45.0 - rate) / 2.0,
+                              'title': '%s — 이긴 거래 %s%%(%d건)' % (tag, rate, n), 'n': n, 'route': route(row['board'])})
+    seen = set()
+    for f in fails:
+        if any('치우침' in t for t in f['tags']):
+            key = (f['board'], f['sub'], f['item'])
+            if key not in seen:
+                seen.add(key)
+                tasks.append({'track': '실패 원인 분석', 'board': f['board'], 'weight': 12.0,
+                              'title': '%s · %s · %s — 범위를 같은 쪽으로 잇달아 벗어남(마지막 %s)' % (
+                                  ((cfg.get('boards') or {}).get(f['board']) or {}).get('label') or f['board'],
+                                  f['sub'], f['item'], f['date']), 'n': None, 'route': route(f['board'])})
+    if rt_today:
+        for key, fd in (rt_today.get('feeds') or {}).items():
+            if fd.get('flags'):
+                tasks.append({'track': '빠른 실시간 수집', 'board': 'rt', 'weight': 15.0 if fd.get('early_end') else 8.0,
+                              'title': '%s(%s) — %s' % (fd.get('label'), rt_today.get('date'), ', '.join(fd['flags'])),
+                              'n': None, 'route': '연구소(수집 속도) → 수집기 교체는 lab/ 가지의 시험 문'})
+            elif fd.get('state') == '기록 없음':
+                tasks.append({'track': '빠른 실시간 수집', 'board': 'rt', 'weight': 6.0,
+                              'title': '%s(%s) — 그날 기록 파일이 없음(휴장일이면 정상)' % (fd.get('label'), rt_today.get('date')),
+                              'n': None, 'route': '연구소(수집 속도)'})
+    tasks.append({'track': '빠른 실시간 수집', 'board': 'rt', 'weight': 9.0, 'standing': True,
+                  'title': '늦음(지연)을 잴 수 없음 — 수집기가 값마다 받은 시각을 함께 남기게 해야 체결에서 화면까지의 시간을 잴 수 있음',
+                  'n': None, 'route': '연구소(수집 속도) — lab/ 가지로 수집기에 기록 한 칸 더하기'})
+    for b in cfg.get('later_boards') or []:
+        tasks.append({'track': '실패 원인 분석' if b.get('stage') == 3 else '일정과 방식', 'board': b.get('id'),
+                      'weight': 3.0 if b.get('stage') == 3 else 2.0, 'standing': True,
+                      'title': '%s — 공통 성적표에 아직 없음(%d단계에서 연결). 지금 있는 것: %s' % (b.get('label'), b.get('stage'), b.get('have')),
+                      'n': None, 'route': '연구소 %d단계' % b.get('stage')})
+    for e in errors:
+        tasks.append({'track': '문제점 해결', 'board': 'lab', 'weight': 30.0, 'title': e, 'n': None,
+                      'route': 'ops/upgrade_queue.json (U-번호)'})
+    tasks.sort(key=lambda x: -x['weight'])
+    for t in tasks:
+        t['weight'] = round(t['weight'], 1)
+    return {'tasks': tasks, 'few_samples': few,
+            'note': '건수가 5건에 못 미쳐 판단을 미룬 칸 %d개 — 건수가 적은 성적으로 결론을 내리지 않는다' % few}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--date', default='')
+    ap.add_argument('--root', default=ROOT)
+    ap.add_argument('--prev', default='')
+    ap.add_argument('--rt', default='')
+    ap.add_argument('--out', default='')
+    ap.add_argument('--web', default='')
+    ap.add_argument('--dry', action='store_true')
+    a = ap.parse_args()
+    date = a.date or today()
+    cfg = config(a.root)
+    prev = a.prev if a.prev and os.path.isdir(a.prev) else ''
+    out = a.out or tempfile.mkdtemp(prefix='lab_out_')
+
+    new, market_new, errors = boards.collect(a.root)
+    store = (jload(os.path.join(prev, 'records.json'), {}) if prev else {}) or {}
+    market = (jload(os.path.join(prev, 'market.json'), {}) if prev else {}) or {}
+    market.update(market_new)
+    added = 0
+    for r in new:
+        old = store.get(r['id'])
+        r['seen'] = (old or {}).get('seen') or stamp()
+        added += 0 if old else 1
+        store[r['id']] = r
+    recs = sorted(store.values(), key=lambda x: (x.get('date') or '', x['id']))
+
+    notes = (jload(os.path.join(prev, 'failures_notes.json'), {}) if prev else {}) or {}
+    score = scorecard(recs, cfg)
+    fails = failures(recs, market, notes)
+
+    rt_hist = (jload(os.path.join(prev, 'rt_history.json'), []) if prev else []) or []
+    rt_today = None
+    if a.rt and os.path.isdir(a.rt):
+        rt_today = rt_speed.measure(a.rt, date, cfg)
+        if any(f.get('state') != '기록 없음' for f in rt_today['feeds'].values()):
+            rt_hist = [x for x in rt_hist if x.get('date') != date] + [rt_today]
+            rt_hist = sorted(rt_hist, key=lambda x: x.get('date') or '')[-180:]
+    diag = diagnose(score, fails, rt_today, cfg, errors)
+
+    registry = (jload(os.path.join(prev, 'registry.json'), None) if prev else None) or {'experiments': []}
+    notes_idx = (jload(os.path.join(prev, 'notes', 'index.json'), []) if prev else []) or []
+    done = (jload(os.path.join(prev, 'state', 'done.json'), {}) if prev else {}) or {}
+    built = {'built': stamp(), 'date': date, 'stage': cfg.get('stage'), 'records': len(recs), 'added': added,
+             'misses': len(fails), 'errors': errors, 'tracks': TRACKS}
+
+    print('연구소 계산 %s — 기록 %d건(새로 %d), 틀린 것 %d건, 과제 후보 %d개, 수집 재기 %s' % (
+        date, len(recs), added, len(fails), len(diag['tasks']), '함' if rt_today else '안 함'))
+    for e in errors:
+        print('주의:', e)
+    if a.dry:
+        print('시운전 — 아무 데도 쓰지 않음')
+        return 0
+
+    jsave(os.path.join(out, 'records.json'), store)
+    jsave(os.path.join(out, 'market.json'), market)
+    jsave(os.path.join(out, 'scorecard.json'), {'built': built['built'], 'rows': score})
+    jsave(os.path.join(out, 'failures.json'), {'built': built['built'], 'n': len(fails), 'rows': fails})
+    jsave(os.path.join(out, 'rt_history.json'), rt_hist)
+    jsave(os.path.join(out, 'tasks.json'), dict(diag, built=built['built'], date=date))
+    jsave(os.path.join(out, 'registry.json'), registry)
+    jsave(os.path.join(out, 'state', 'built.json'), built)
+
+    if a.web:
+        slim = lambda f: {k: f.get(k) for k in ('board', 'sub', 'item', 'date', 'live', 'pred', 'actual', 'miss', 'failed', 'tags', 'kinds', 'note')}
+        labels = {k: v.get('label') for k, v in (cfg.get('boards') or {}).items()}
+        jsave(a.web, {
+            'built': built, 'labels': labels, 'score': score,
+            'failures': [slim(f) for f in fails[:60]], 'failures_n': len(fails),
+            'rt': rt_hist[-10:], 'tasks': diag['tasks'][:30], 'tasks_note': diag['note'],
+            'registry': (registry.get('experiments') or [])[-30:],
+            'notes': notes_idx[-14:], 'done': done,
+            'later': cfg.get('later_boards') or [], 'collector_rules': (cfg.get('collector_rules') or {}).get('rules') or []})
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

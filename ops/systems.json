@@ -220,6 +220,26 @@
    ]
   },
   {
+   "id": "research",
+   "label": "대시보드 연구소",
+   "workflows": [
+    "lab-ledger",
+    "lab-gate"
+   ],
+   "claude_tasks": [
+    "대시보드 연구소"
+   ],
+   "fresh": [
+    {
+     "br": "main",
+     "path": "docs/research/data/lab.json",
+     "label": "연구소 웹판 자료",
+     "max_h": 30,
+     "trading_only": true
+    }
+   ]
+  },
+  {
    "id": "lab",
    "label": "연구소·Signal A",
    "workflows": [
