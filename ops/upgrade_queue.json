@@ -906,14 +906,14 @@
    "system": "대시보드 연구소",
    "kind": "불필요",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "연구소 시험 문 설치 시험에 쓴 가지 2개 지우기 — lab/20261207-gate-test-lock·lab/20261207-gate-test-ok",
    "evidence": "2026-12-07 연구소 1단계 설치 때 시험 문(lab-gate)이 잠금 파일을 건드린 가지를 탈락시키고(gate-test-lock → fail) 허용 범위 안의 변경은 보류로 판정하는지(gate-test-ok → held) 확인하려고 올린 가지. 판정은 lab-data 가지의 gate/ 와 registry.json 에 남아 있어 가지는 더 필요 없음. 설치한 대화에서는 가지 삭제가 막혀 있어 지우지 못함. main 의 코드·워크플로에서 이 두 가지를 읽는 곳 없음.",
    "do": "사용자 결정(지우기). 승인하면 수리 에이전트가 두 가지의 마지막 커밋 번호를 state/repair_log.md 에 적고 `git push origin --delete lab/20261207-gate-test-lock lab/20261207-gate-test-ok`. 하지 말 것: lab-data 가지(연구소 기록)와 그 밖의 lab/ 실험 가지 지우기.",
    "check": "`git ls-remote --heads origin` 에 두 이름 없음. lab-data 의 registry.json 에 두 판정이 그대로 남아 있음.",
    "effect": "가지 2개 줄어듦. 실행·화면·카톡은 그대로.",
-   "result": "",
-   "updated": ""
+   "result": "2026-12-07 사용자 승인(\"U-1207-5 승인\") — 수리 에이전트가 진행",
+   "updated": "2026-12-07 21:00"
   }
  ]
 }
