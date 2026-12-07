@@ -3,6 +3,7 @@
 #             ② 거래 꼴(무엇을·언제 사서·언제 팔고·손절·목표) — grid 의 모든 꼴을 시험하고, 잠금 기준을 통과한 꼴만 '지금 쓰는 설정'이 된다.
 #   dir(X, d, p) 는 방향과 한 줄 설명을, plans(X, d, p) 는 가상 주문 목록을 돌려준다. X = core.Data, d = 날짜, p = 설정.
 import hashlib
+from bisect import bisect_left
 from itertools import product
 import numpy as np
 
@@ -251,6 +252,194 @@ def base_rand(X, d, p):
     return [veh_plan(X, d, dn, 'fut', 90000, T_OUT, note='동전 던지기')]
 
 
+# ================================================================ 2026-12-07 추가 — 밀린 가설 한꺼번에 등록(사용자 지시 "최대로 진행")
+#   등록한 다음 거래일부터의 성적만 '등록 뒤 실전'으로 따로 센다(paper/state/registry.json). 지난 날 성적은 참고 값이다.
+hm_ = lambda t: f"{int(t) // 10000:02d}:{int(t) // 100 % 100:02d}"
+
+
+# ---------------------------------------------------------------- 값 흐름(1분봉만 본다): 장 초반 흐름 · 분 단위 흐름
+def open_dir(X, d, p):
+    k = X.day('K200', d)
+    if k is None: return 0, None
+    now = k.at(hms(sec(90000) + p['win'] * 60))                           # 그 시각 전에 끝난 봉까지
+    if now is None: return 0, None
+    r = (now / (float(k.o[0]) if p['ref'] == '시가 대비' else k.pc) - 1) * 100
+    dn = 1 if r >= p['th'] else -1 if r <= -p['th'] else 0
+    return flip(dn, p), f"장 초반 {p['win']}분 {p['ref']} {r:+.2f}%"
+
+
+def open_plans(X, d, p):
+    dn, note = open_dir(X, d, p)
+    if not dn: return []
+    if p['when'] == '14:50~15:15': t_in, t_out = 145000, T_OUT
+    else: t_in, t_out = hms(sec(90000) + p['win'] * 60 + 60), (110000 if p['when'] == '이어서 11:00 까지' else T_OUT)
+    if t_out <= t_in: return []
+    pl = veh_plan(X, d, dn, p['veh'], t_in, t_out, sl_und=p['sl'], note=note)
+    return [pl] if pl else []
+
+
+def mom_dir(X, d, p):
+    f = X.day('FUT', d)
+    if f is None: return 0, None
+    a = f.at(p['T']); b = f.at(hms(sec(p['T']) - p['look'] * 60))
+    if a is None or b is None: return 0, None
+    r = (a / b - 1) * 100
+    dn = 1 if r >= p['th'] else -1 if r <= -p['th'] else 0
+    return flip(dn, p), f"{hm_(p['T'])} 직전 {p['look']}분 선물 {r:+.2f}%"
+
+
+def mom_plans(X, d, p):
+    dn, note = mom_dir(X, d, p)
+    if not dn: return []
+    t_in = hms(sec(p['T']) + 60); t_out = min(T_OUT, hms(sec(p['T']) + 60 + p['hold'] * 60)) if p['hold'] else T_OUT
+    if t_out <= t_in: return []
+    pl = veh_plan(X, d, dn, p['veh'], t_in, t_out, note=note)
+    return [pl] if pl else []
+
+
+# ---------------------------------------------------------------- 코스피 대시보드: 외국인 투매 신호 · 재진입 조합 상태 · 애프터마켓 → 다음 날 / 연구소: 다른 통과 조합
+def fpanic_dir(X, d, p):
+    x = X.fpanic_recent(d, p['n'])
+    return (flip(1, p), f"외국인 투매 신호 {x}(최근 {p['n']}거래일 안)") if x else (0, None)
+
+
+def reentry_dir(X, d, p):
+    st = X.state_asof(d)
+    if st is None: return 0, None
+    dn = 1 if st == '보유' else (-1 if p['cash'] == '하락 쪽' else 0)
+    return flip(dn, p), f"재진입 조합 상태 {st}(전 거래일까지)"
+
+
+def am_dir(X, d, p):
+    pv = X.prev.get(d); v = X.am.get(pv) if pv else None
+    if v is None: return 0, None
+    dn = 1 if v >= p['th'] else -1 if v <= -p['th'] else 0
+    return flip(dn, p), f"전 거래일 애프터마켓 대형 50 {v:+.2f}%"
+
+
+def labx_dir(X, d, p):
+    n = X.labx_open(d)
+    return (flip(1, p), f"연구소 통과 조합 {n}개가 보유 기간") if n >= p['n'] else (0, None)
+
+
+# ---------------------------------------------------------------- 돈의 흐름: 장중 프로그램 매매 · 현물 투자자별 · 선물 개인
+def _flow_dir(suffix, cols, scale, unit, label):
+    def f(X, d, p):
+        fl = X.flowx(d, suffix, cols[p['who']] if isinstance(cols, dict) else cols)
+        if fl is None: return 0, None
+        ts, q = fl; T = sec(p['t_in']); i = int(np.searchsorted(ts, T, 'right')) - 1
+        if i < 0 or T - ts[i] > 900: return 0, None                      # 그 시각 15분 안에 받은 값이 없으면 쉼
+        v = q[i]
+        if p['kind'] == '30분 변화':
+            j = int(np.searchsorted(ts, T - 1800, 'right')) - 1
+            if j < 0 or (T - 1800) - ts[j] > 900: return 0, None
+            v = q[i] - q[j]
+        v = v / scale
+        dn = 1 if v >= p['th'] else -1 if v <= -p['th'] else 0
+        return flip(dn, p), f"{label}{' ' + p['who'] if isinstance(cols, dict) else ''} {p['kind']} {v:+,.0f}{unit}({hm_(hms(int(ts[i])))} 기준)"
+    return f
+
+
+prog_dir = _flow_dir('_prog', {'비차익': 'nabt_smtn_ntby_tr_pbmn', '전체': 'whol_smtn_ntby_tr_pbmn'}, 100.0, '억', '프로그램 순매수')
+spot_dir = _flow_dir('_x', {'외국인': 's_frgn_ntby_tr_pbmn', '기관': 's_orgn_ntby_tr_pbmn', '개인': 's_prsn_ntby_tr_pbmn'}, 100.0, '억', '현물 순매수')
+ind_dir = _flow_dir('', 'f_prsn_ntby_qty', 1.0, '계약', '선물 개인 순매수')
+
+
+def _flow_plans(dirf):
+    def f(X, d, p):
+        dn, note = dirf(X, d, p)
+        if not dn: return []
+        pl = veh_plan(X, d, dn, p['veh'], hms(sec(p['t_in']) + 60), T_OUT, sl_und=p['sl'], note=note)
+        return [pl] if pl else []
+    return f
+
+
+# ---------------------------------------------------------------- 장중 도달 확률: 장중 판(10:00·13:00·14:50)의 '지금보다 높게 끝날 확률'
+MIDT = {'10:00판': ('b1000', 100200), '13:00판': ('b1300', 130200), '14:50판': ('b1450', 145200)}
+
+
+def mid_dir(X, d, p):
+    x = (X.mid.get(d) or {}).get(MIDT[p['board']][0])
+    if not x: return 0, None
+    s_ = x['p'] - 50
+    dn = 1 if s_ >= p['th'] else -1 if s_ <= -p['th'] else 0
+    return flip(dn, p), f"{p['board']} 지금보다 높게 끝날 확률 {x['p']:.0f}%"
+
+
+def mid_plans(X, d, p):
+    dn, note = mid_dir(X, d, p)
+    if not dn: return []
+    pl = veh_plan(X, d, dn, p['veh'], MIDT[p['board']][1], T_OUT, sl_und=p['sl'], note=note)
+    return [pl] if pl else []
+
+
+# ================================================================ 옵션(2026-12-07 사용자 답 "옵션까지 진행") — 장부·등급을 따로 둔다
+#   구조: straddle = 등가격 콜+풋(양매수·양매도) / strangle = 판이 말한 자리 바깥의 콜+풋 / call·put = 등가격 한쪽 매수.
+#   수익률은 기초자산 기준 %(paper/opt.py). 견줄 값 = 같은 날·같은 시각 같은 구조의 무조건 매수·무조건 매도(방향 매수는 콜 매수·풋 매수).
+def opt_pl(struct, side, t_in, t_out, dte, note, stop=0, touch=False, dirn=None, kc=None, kp=None, uncond=False):
+    o = dict(struct=struct, side=side, dte=dte, stop=stop, touch=touch, kc=kc, kp=kp)
+    if struct in ('call', 'put'): alt = dict(optL=dict(o, struct='call', side=1, stop=0), optS=dict(o, struct='put', side=1, stop=0))
+    else: alt = dict(optL=dict(o, side=1, stop=0, touch=False), optS=dict(o, side=-1, stop=0, touch=False))
+    alt.update(t_in=t_in, t_out=t_out, uncond=uncond)
+    return dict(opt=o, inst='OPT', side=side, t_in=t_in, t_out=t_out, dir=(dirn if dirn is not None else side), note=note, alt=alt)
+
+
+OB = {'06:50판': ('pre', 90500), '09:10판': ('post', 91100)}
+_width = lambda h, w: (h['hi_q90'] - h['lo_q10']) if w == '90% 폭' else (h['hi_q50'] - h['lo_q50'])
+
+
+def opt_width_plans(X, d, p):
+    """판이 낸 오늘 예상 폭이 지난 N 거래일의 예상 폭 가운데 넓은 쪽이면 양매수, 좁은 쪽이면 양매도(역방향은 거꾸로)"""
+    b, t0 = OB[p['board']]; h = (X.hits.get(d) or {}).get(b)
+    if not h: return []
+    W = _width(h, p['w']); i = bisect_left(X.dates, d)
+    prev = [_width(X.hits[x][b], p['w']) for x in X.dates[max(0, i - p['N']):i] if (X.hits.get(x) or {}).get(b)]
+    if len(prev) < p['N'] * 0.7: return []
+    rank = float(np.mean(np.array(prev) < W))
+    side = 1 if rank >= p['hi'] else -1 if rank <= 1 - p['hi'] else 0
+    if p['mode'] == '역방향': side = -side
+    t_in = max(p['t_in'], t0)
+    if not side or p['t_out'] <= t_in: return []
+    return [opt_pl('straddle', side, t_in, p['t_out'], p['dte'], f"{p['board']} 예상 폭 {W:.2f}%p — 지난 {p['N']}일 가운데 {rank * 100:.0f}% 자리")]
+
+
+def opt_edge_plans(X, d, p):
+    """판이 말한 예상 고가·저가 자리 바깥의 콜·풋을 판다(또는 산다). 그 시각에 이미 자리 밖이면 쉰다."""
+    b, t0 = OB[p['board']]; h = (X.hits.get(d) or {}).get(b); k = X.day('K200', d)
+    if not h or k is None: return []
+    hi, lo = (h['hi_q90'], h['lo_q10']) if p['q'] == '90% 자리' else (h['hi_q50'], h['lo_q50'])
+    now = k.at(t0)
+    if now is None: return []
+    r0 = (now / k.pc - 1) * 100
+    if not (lo < r0 < hi): return []
+    side = -1 if p['side'] == '바깥 양매도' else 1
+    return [opt_pl('strangle', side, t0, p['t_out'], p['dte'], f"{p['board']} 예상 고가 {hi:+.2f}% · 저가 {lo:+.2f}% 바깥(지금 {r0:+.2f}%)",
+                   touch=(p['stop'] == '행사가에 닿으면'), kc=(1 + hi / 100) / (1 + r0 / 100), kp=(1 + lo / 100) / (1 + r0 / 100))]
+
+
+ODIR = {'06:50판': 'reach_pre', '09:10판': 'reach_post', '통합 결론': 'verdict', '야간선물·간밤 미국': 'fo', '매수·매도 신호': 'kospi_sig', '장 초반 30분': 'open30'}
+
+
+def opt_dir_plans(X, d, p):
+    """다른 에이전트의 처음 설정이 낸 방향으로 등가격 콜(상승)·풋(하락)을 산다 — 잃을 수 있는 몫이 프리미엄으로 묶인다"""
+    a = BY_ID[ODIR[p['src']]]; dn, note = a['dir'](X, d, a['default'])
+    if not dn: return []
+    if p['mode'] == '역방향': dn = -dn
+    t_in = max(p['t_in'], 93200 if p['src'] == '장 초반 30분' else 91100)
+    if p['t_out'] <= t_in: return []
+    return [opt_pl('call' if dn > 0 else 'put', 1, t_in, p['t_out'], p['dte'], f"{p['src']}: {note or ''} → {'콜' if dn > 0 else '풋'} 매수", dirn=dn)]
+
+
+def opt_cal_plans(X, d, p):
+    """만기 달력만 본다: 만기일·만기 전날·만기 2일 전에 등가격 양매수·양매도. 견줄 값은 '매일' 같은 시각 같은 구조."""
+    if p['t_out'] <= p['t_in']: return []
+    return [opt_pl('straddle', 1 if p['side'] == '양매수' else -1, p['t_in'], p['t_out'], p['day'], f"달력: {p['day']} {hm_(p['t_in'])}~{hm_(p['t_out'])}", uncond=True)]
+
+
+def opt_base(side):
+    return lambda X, d, p: [opt_pl('straddle', side, 90500, T_OUT, '전부', '매일 09:05 등가격 양' + ('매수' if side > 0 else '매도') + ' → 15:15')]
+
+
 def G(**kw): return kw
 
 
@@ -328,9 +517,69 @@ AGENTS = [
          desc='전날 저녁 AI 경고판 종합 단계가 경고·위험이면 하락 쪽으로 그날 하루만 들어간다(단계를 전날 찍어 둔 날부터만 계산).',
          default=G(long='쉼', veh='etf', t_in=90000, t_out=T_OUT, sl=0),
          grid=G(long=['쉼', '정상이면 매수'], veh=VEH, t_in=[90000, 93000], t_out=[T_OUT], sl=[0, 1.0])),
+    # ── 2026-12-07 등록(밀린 가설) ─────────────────────────────────────────────────────────────
+    dict(id='open30', board='값 흐름', name='장 초반 흐름', time='09:15~10:00', dir=open_dir, plans=open_plans,
+         desc='장 초반(15·30·60분) 등락이 클 때 그 방향을 이어 가거나(순방향) 거꾸로(역방향) 들어간다. "14:50~15:15" 꼴은 초반 방향을 장 끝 25분에 쓴다. 대시보드 값 없이 1분봉만 본다.',
+         default=G(win=30, ref='시가 대비', th=0.7, when='이어서 15:15 까지', veh='fut', sl=0, mode='순방향'),
+         grid=G(win=[15, 30, 60], ref=['시가 대비', '전날 종가 대비'], th=[0.3, 0.7, 1.5], when=['이어서 11:00 까지', '이어서 15:15 까지', '14:50~15:15'], veh=['lev', 'fut'], sl=[0, 1.0], mode=MODE)),
+    dict(id='mom', board='값 흐름', name='분 단위 흐름', time='장중', dir=mom_dir, plans=mom_plans,
+         desc='정한 시각 직전 15·30·60분의 선물 등락이 클 때 그 방향을 이어 가거나 거꾸로 들어가 30분·60분 뒤(또는 15:15)에 나온다. 통합 결론의 분 단위 식과 같은 생김새이고, 계수를 맞추지 않은 고정 꼴이다.',
+         default=G(T=100000, look=30, th=0.5, hold=60, veh='fut', mode='순방향'),
+         grid=G(T=[100000, 110000, 130000, 140000], look=[15, 30, 60], th=[0.2, 0.5, 1.0], hold=[30, 60, 0], veh=['lev', 'fut'], mode=MODE)),
+    dict(id='fpanic', board='코스피 대시보드', name='외국인 투매 신호', time='전 거래일 저녁', dir=fpanic_dir, plans=_dir_plans(fpanic_dir),
+         desc='외국인 투매 신호가 최근 1·5·10거래일 안에 켜졌으면 그날 하루 상승 쪽(역방향은 하락 쪽)으로 들어간다.',
+         default=G(n=5, veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
+         grid=G(n=[1, 5, 10], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
+    dict(id='reentry', board='코스피 대시보드', name='재진입 조합 상태', time='전 거래일 저녁', dir=reentry_dir, plans=_dir_plans(reentry_dir),
+         desc='재진입 조합의 상태가 "보유"인 날은 상승 쪽, "현금"인 날은 쉬거나 하락 쪽으로 그날 하루만 들어간다.',
+         default=G(cash='쉼', veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
+         grid=G(cash=['쉼', '하락 쪽'], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
+    dict(id='am', board='코스피 대시보드', name='애프터마켓 → 다음 날', time='전 거래일 20:23', dir=am_dir, plans=_dir_plans(am_dir),
+         desc='전 거래일 애프터마켓(대형 50 종목) 등락이 클 때 다음 날 그 방향을 따라가거나 거꾸로 들어간다.',
+         default=G(th=0.5, veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
+         grid=G(th=[0.2, 0.5, 1.0], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
+    dict(id='labx', board='연구소', name='다른 통과 조합', time='전 거래일 저녁', dir=labx_dir, plans=_dir_plans(labx_dir),
+         desc='연구소에서 "통과" 등급인 조합(상승 쪽) 가운데 그날 보유 기간에 있는 것이 1·2·4개 이상이면 상승 쪽으로 그날 하루만 들어간다. 통과 목록은 지금 것을 지난 날에도 쓰므로 지난 성적은 좋게 보일 수 있다 — 등록 뒤 성적만 믿는다.',
+         default=G(n=1, veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
+         grid=G(n=[1, 2, 4], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
+    dict(id='prog', board='돈의 흐름', name='장중 프로그램 매매', time='장중', dir=prog_dir, plans=_flow_plans(prog_dir),
+         desc='그 시각까지 프로그램(비차익 또는 전체) 누적 순매수 금액(또는 30분 변화)이 클 때 그 방향으로 들어간다. 실시간 기록이 있는 날만 계산한다.',
+         default=G(who='비차익', kind='누적', th=2000, t_in=100000, veh='fut', sl=0, mode='순방향'),
+         grid=G(who=['비차익', '전체'], kind=['누적', '30분 변화'], th=[500, 2000, 5000], t_in=[93000, 100000, 110000, 130000, 140000], veh=['lev', 'fut'], sl=[0, 1.5], mode=MODE)),
+    dict(id='spot', board='돈의 흐름', name='장중 현물 투자자별', time='장중', dir=spot_dir, plans=_flow_plans(spot_dir),
+         desc='그 시각까지 코스피 현물의 외국인·기관·개인 누적 순매수 금액(또는 30분 변화)이 클 때 그 방향(역방향은 거꾸로)으로 들어간다. 실시간 기록이 있는 날만 계산한다.',
+         default=G(who='외국인', kind='누적', th=1500, t_in=100000, veh='fut', sl=0, mode='순방향'),
+         grid=G(who=['외국인', '기관', '개인'], kind=['누적', '30분 변화'], th=[500, 1500, 4000], t_in=[93000, 100000, 110000, 130000, 140000], veh=['lev', 'fut'], sl=[0, 1.5], mode=MODE)),
+    dict(id='money_ind', board='돈의 흐름', name='장중 선물 개인 수급', time='장중', dir=ind_dir, plans=_flow_plans(ind_dir),
+         desc='그 시각까지 코스피200 선물 개인 누적 순매수(또는 30분 변화)가 클 때 그 방향(역방향은 거꾸로)으로 들어간다. 개인 수급의 힘을 재는 판의 값이다.',
+         default=G(kind='누적', th=300, t_in=100000, veh='fut', sl=0, mode='역방향'),
+         grid=G(kind=['누적', '30분 변화'], th=[300, 1000, 3000], t_in=[93000, 100000, 110000, 130000, 140000], veh=['lev', 'fut'], sl=SL, mode=MODE)),
+    dict(id='reach_mid', board='장중 도달 확률', name='장중 판(10:00·13:00·14:50)', time='10:00·13:00·14:50', dir=mid_dir, plans=mid_plans,
+         desc='장중 판이 낸 "지금보다 높게 끝날 확률"이 50%에서 충분히 멀 때 그 방향으로 판이 나온 2분 뒤에 들어가 15:15 에 판다. 판의 값을 쌓기 시작한 날부터만 계산한다.',
+         default=G(board='10:00판', th=8, veh='fut', sl=0, mode='순방향'),
+         grid=G(board=['10:00판', '13:00판', '14:50판'], th=[3, 8, 15], veh=['lev', 'fut'], sl=[0, 1.0], mode=MODE)),
+    # ── 옵션(장부·등급 따로) ─────────────────────────────────────────────────────────────
+    dict(id='opt_width', board='옵션', name='예상 폭 → 양매수·양매도', time='06:50·09:10', plans=opt_width_plans, opt=True,
+         desc='장중 도달 확률 판이 낸 오늘 예상 폭이 지난 20·60거래일의 예상 폭 가운데 넓은 쪽이면 등가격 콜+풋을 사고(양매수), 좁은 쪽이면 판다(양매도). 역방향은 거꾸로.',
+         default=G(board='06:50판', w='90% 폭', N=20, hi=0.67, t_in=90500, t_out=T_OUT, dte='전부', mode='순방향'),
+         grid=G(board=['06:50판', '09:10판'], w=['90% 폭', '중간 폭'], N=[20, 60], hi=[0.67, 0.8], t_in=[90500, 93000, 100000], t_out=[130000, T_OUT], dte=['전부', '만기일만', '1일 이하'], mode=MODE)),
+    dict(id='opt_edge', board='옵션', name='예상 범위 바깥 콜·풋', time='06:50·09:10', plans=opt_edge_plans, opt=True,
+         desc='판이 말한 예상 고가 자리 위의 콜과 예상 저가 자리 아래의 풋을 판다(바깥 양매도) — 값이 예상 범위 안에 머물면 프리미엄이 남는다. 바깥 양매수는 거꾸로 범위를 벗어나는 쪽에 건다.',
+         default=G(board='06:50판', q='90% 자리', side='바깥 양매도', t_out=T_OUT, stop='없음', dte='전부'),
+         grid=G(board=['06:50판', '09:10판'], q=['90% 자리', '중간 자리'], side=['바깥 양매도', '바깥 양매수'], t_out=[130000, T_OUT], stop=['없음', '행사가에 닿으면'], dte=['전부', '만기일만', '1일 이하'])),
+    dict(id='opt_dir', board='옵션', name='방향 → 콜·풋 매수', time='09:10~', plans=opt_dir_plans, opt=True,
+         desc='다른 에이전트(처음 설정)가 낸 방향으로 등가격 콜(상승)이나 풋(하락)을 산다. 잃을 수 있는 몫이 낸 프리미엄으로 묶인다.',
+         default=G(src='09:10판', t_in=91100, t_out=T_OUT, dte='전부', mode='순방향'),
+         grid=G(src=['06:50판', '09:10판', '통합 결론', '야간선물·간밤 미국', '매수·매도 신호', '장 초반 30분'], t_in=[91100, 93200, 100000], t_out=[110000, 130000, T_OUT], dte=['전부', '만기일만', '1일 이하'], mode=MODE)),
+    dict(id='opt_cal', board='옵션', name='만기 달력 양매수·양매도', time='달력', plans=opt_cal_plans, opt=True,
+         desc='대시보드 값 없이 만기 달력만 본다: 만기일·만기 전날·만기 2일 전에 정한 시각에 등가격 콜+풋을 사거나 팔아 정한 시각에 나온다. 견줄 값은 매일 같은 시각 같은 구조다.',
+         default=G(day='만기일만', side='양매도', t_in=90500, t_out=T_OUT),
+         grid=G(day=['만기일만', '만기 전날만', '만기 2일 전만'], side=['양매수', '양매도'], t_in=[90500, 100000, 130000, 140000], t_out=[110000, 130000, 143000, T_OUT])),
     dict(id='base_long', board='견줄 대상', name='매일 시가 매수·15:15 매도', time='-', plans=base_long, base=True, desc='아무것도 보지 않고 매일 KODEX 200 을 시가에 사서 15:15 에 판다.', default=G(), grid=G()),
     dict(id='base_short', board='견줄 대상', name='매일 시가 인버스 매수·15:15 매도', time='-', plans=base_short, base=True, desc='아무것도 보지 않고 매일 KODEX 인버스를 시가에 사서 15:15 에 판다.', default=G(), grid=G()),
     dict(id='base_rand', board='견줄 대상', name='동전 던지기(선물)', time='-', plans=base_rand, base=True, desc='날짜로 정해지는 동전 던지기로 선물을 사거나 판다.', default=G(), grid=G()),
+    dict(id='opt_long', board='견줄 대상(옵션)', name='매일 등가격 양매수', time='-', plans=opt_base(1), base=True, opt=True, desc='아무것도 보지 않고 매일 09:05 에 만기가 가장 가까운 등가격 콜+풋을 사서 15:15 에 판다.', default=G(), grid=G()),
+    dict(id='opt_short', board='견줄 대상(옵션)', name='매일 등가격 양매도', time='-', plans=opt_base(-1), base=True, opt=True, desc='아무것도 보지 않고 매일 09:05 에 만기가 가장 가까운 등가격 콜+풋을 팔아 15:15 에 되산다.', default=G(), grid=G()),
 ]
 BY_ID = {a['id']: a for a in AGENTS}
 ENSEMBLE = dict(id='ensemble', board='통합(전 대시보드)', name='방향 합의', time='09:10',
