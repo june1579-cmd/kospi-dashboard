@@ -392,15 +392,15 @@ def opt_width_plans(X, d, p):
     """판이 낸 오늘 예상 폭이 지난 N 거래일의 예상 폭 가운데 넓은 쪽이면 양매수, 좁은 쪽이면 양매도(역방향은 거꾸로)"""
     b, t0 = OB[p['board']]; h = (X.hits.get(d) or {}).get(b)
     if not h: return []
-    W = _width(h, p['w']); i = bisect_left(X.dates, d)
-    prev = [_width(X.hits[x][b], p['w']) for x in X.dates[max(0, i - p['N']):i] if (X.hits.get(x) or {}).get(b)]
-    if len(prev) < p['N'] * 0.7: return []
+    W = _width(h, p['span']); i = bisect_left(X.dates, d)
+    prev = [_width(X.hits[x][b], p['span']) for x in X.dates[max(0, i - p['nd']):i] if (X.hits.get(x) or {}).get(b)]
+    if len(prev) < p['nd'] * 0.7: return []
     rank = float(np.mean(np.array(prev) < W))
     side = 1 if rank >= p['hi'] else -1 if rank <= 1 - p['hi'] else 0
     if p['mode'] == '역방향': side = -side
     t_in = max(p['t_in'], t0)
     if not side or p['t_out'] <= t_in: return []
-    return [opt_pl('straddle', side, t_in, p['t_out'], p['dte'], f"{p['board']} 예상 폭 {W:.2f}%p — 지난 {p['N']}일 가운데 {rank * 100:.0f}% 자리")]
+    return [opt_pl('straddle', side, t_in, p['t_out'], p['dte'], f"{p['board']} 예상 폭 {W:.2f}%p — 지난 {p['nd']}일 가운데 {rank * 100:.0f}% 자리")]
 
 
 def opt_edge_plans(X, d, p):
@@ -497,7 +497,7 @@ AGENTS = [
          desc='야간선물·간밤 S&P500 등락이 클 때 그 방향을 따라가거나(순방향) 거꾸로(역방향) 들어간다. 08:46 진입은 선물만.',
          default=G(src='야간선물', th=0.7, veh='fut', t_in=84600, t_out=110000, sl=0, mode='순방향'),
          grid=G(src=['야간선물', '간밤 S&P500', '둘의 평균'], th=[0.3, 0.7, 1.5], veh=['lev', 'fut'], t_in=[84600, 90100, 93000], t_out=[93000, 110000, T_OUT], sl=SL, mode=MODE)),
-    dict(id='money', board='돈의 흐름', name='장중 선물 외국인 수급', time='장중', dir=money_dir, plans=money_plans,
+    dict(id='money', board='돈의 흐름', name='장중 선물 외국인 수급', time='장중', dir=money_dir, plans=money_plans, known=lambda p: hms(sec(p['t_in']) + 60),
          desc='그 시각까지 코스피200 선물 외국인 누적 순매수(또는 30분 변화)가 클 때 그 방향으로 들어간다.',
          default=G(kind='누적', th=300, t_in=100000, veh='fut', sl=0, mode='순방향'),
          grid=G(kind=['누적', '30분 변화'], th=[300, 1000, 3000], t_in=[93000, 100000, 110000, 130000, 140000], veh=['lev', 'fut'], sl=SL, mode=MODE)),
@@ -518,11 +518,11 @@ AGENTS = [
          default=G(long='쉼', veh='etf', t_in=90000, t_out=T_OUT, sl=0),
          grid=G(long=['쉼', '정상이면 매수'], veh=VEH, t_in=[90000, 93000], t_out=[T_OUT], sl=[0, 1.0])),
     # ── 2026-12-07 등록(밀린 가설) ─────────────────────────────────────────────────────────────
-    dict(id='open30', board='값 흐름', name='장 초반 흐름', time='09:15~10:00', dir=open_dir, plans=open_plans,
+    dict(id='open30', board='값 흐름', name='장 초반 흐름', time='09:15~10:00', dir=open_dir, plans=open_plans, known=lambda p: hms(sec(90000) + p['win'] * 60 + 60),
          desc='장 초반(15·30·60분) 등락이 클 때 그 방향을 이어 가거나(순방향) 거꾸로(역방향) 들어간다. "14:50~15:15" 꼴은 초반 방향을 장 끝 25분에 쓴다. 대시보드 값 없이 1분봉만 본다.',
          default=G(win=30, ref='시가 대비', th=0.7, when='이어서 15:15 까지', veh='fut', sl=0, mode='순방향'),
          grid=G(win=[15, 30, 60], ref=['시가 대비', '전날 종가 대비'], th=[0.3, 0.7, 1.5], when=['이어서 11:00 까지', '이어서 15:15 까지', '14:50~15:15'], veh=['lev', 'fut'], sl=[0, 1.0], mode=MODE)),
-    dict(id='mom', board='값 흐름', name='분 단위 흐름', time='장중', dir=mom_dir, plans=mom_plans,
+    dict(id='mom', board='값 흐름', name='분 단위 흐름', time='장중', dir=mom_dir, plans=mom_plans, known=lambda p: hms(sec(p['T']) + 60),
          desc='정한 시각 직전 15·30·60분의 선물 등락이 클 때 그 방향을 이어 가거나 거꾸로 들어가 30분·60분 뒤(또는 15:15)에 나온다. 통합 결론의 분 단위 식과 같은 생김새이고, 계수를 맞추지 않은 고정 꼴이다.',
          default=G(T=100000, look=30, th=0.5, hold=60, veh='fut', mode='순방향'),
          grid=G(T=[100000, 110000, 130000, 140000], look=[15, 30, 60], th=[0.2, 0.5, 1.0], hold=[30, 60, 0], veh=['lev', 'fut'], mode=MODE)),
@@ -542,27 +542,27 @@ AGENTS = [
          desc='연구소에서 "통과" 등급인 조합(상승 쪽) 가운데 그날 보유 기간에 있는 것이 1·2·4개 이상이면 상승 쪽으로 그날 하루만 들어간다. 통과 목록은 지금 것을 지난 날에도 쓰므로 지난 성적은 좋게 보일 수 있다 — 등록 뒤 성적만 믿는다.',
          default=G(n=1, veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
          grid=G(n=[1, 2, 4], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
-    dict(id='prog', board='돈의 흐름', name='장중 프로그램 매매', time='장중', dir=prog_dir, plans=_flow_plans(prog_dir),
+    dict(id='prog', board='돈의 흐름', name='장중 프로그램 매매', time='장중', dir=prog_dir, plans=_flow_plans(prog_dir), known=lambda p: hms(sec(p['t_in']) + 60),
          desc='그 시각까지 프로그램(비차익 또는 전체) 누적 순매수 금액(또는 30분 변화)이 클 때 그 방향으로 들어간다. 실시간 기록이 있는 날만 계산한다.',
          default=G(who='비차익', kind='누적', th=2000, t_in=100000, veh='fut', sl=0, mode='순방향'),
          grid=G(who=['비차익', '전체'], kind=['누적', '30분 변화'], th=[500, 2000, 5000], t_in=[93000, 100000, 110000, 130000, 140000], veh=['lev', 'fut'], sl=[0, 1.5], mode=MODE)),
-    dict(id='spot', board='돈의 흐름', name='장중 현물 투자자별', time='장중', dir=spot_dir, plans=_flow_plans(spot_dir),
+    dict(id='spot', board='돈의 흐름', name='장중 현물 투자자별', time='장중', dir=spot_dir, plans=_flow_plans(spot_dir), known=lambda p: hms(sec(p['t_in']) + 60),
          desc='그 시각까지 코스피 현물의 외국인·기관·개인 누적 순매수 금액(또는 30분 변화)이 클 때 그 방향(역방향은 거꾸로)으로 들어간다. 실시간 기록이 있는 날만 계산한다.',
          default=G(who='외국인', kind='누적', th=1500, t_in=100000, veh='fut', sl=0, mode='순방향'),
          grid=G(who=['외국인', '기관', '개인'], kind=['누적', '30분 변화'], th=[500, 1500, 4000], t_in=[93000, 100000, 110000, 130000, 140000], veh=['lev', 'fut'], sl=[0, 1.5], mode=MODE)),
-    dict(id='money_ind', board='돈의 흐름', name='장중 선물 개인 수급', time='장중', dir=ind_dir, plans=_flow_plans(ind_dir),
+    dict(id='money_ind', board='돈의 흐름', name='장중 선물 개인 수급', time='장중', dir=ind_dir, plans=_flow_plans(ind_dir), known=lambda p: hms(sec(p['t_in']) + 60),
          desc='그 시각까지 코스피200 선물 개인 누적 순매수(또는 30분 변화)가 클 때 그 방향(역방향은 거꾸로)으로 들어간다. 개인 수급의 힘을 재는 판의 값이다.',
          default=G(kind='누적', th=300, t_in=100000, veh='fut', sl=0, mode='역방향'),
          grid=G(kind=['누적', '30분 변화'], th=[300, 1000, 3000], t_in=[93000, 100000, 110000, 130000, 140000], veh=['lev', 'fut'], sl=SL, mode=MODE)),
-    dict(id='reach_mid', board='장중 도달 확률', name='장중 판(10:00·13:00·14:50)', time='10:00·13:00·14:50', dir=mid_dir, plans=mid_plans,
+    dict(id='reach_mid', board='장중 도달 확률', name='장중 판(10:00·13:00·14:50)', time='10:00·13:00·14:50', dir=mid_dir, plans=mid_plans, known=lambda p: MIDT[p['board']][1],
          desc='장중 판이 낸 "지금보다 높게 끝날 확률"이 50%에서 충분히 멀 때 그 방향으로 판이 나온 2분 뒤에 들어가 15:15 에 판다. 판의 값을 쌓기 시작한 날부터만 계산한다.',
          default=G(board='10:00판', th=8, veh='fut', sl=0, mode='순방향'),
          grid=G(board=['10:00판', '13:00판', '14:50판'], th=[3, 8, 15], veh=['lev', 'fut'], sl=[0, 1.0], mode=MODE)),
     # ── 옵션(장부·등급 따로) ─────────────────────────────────────────────────────────────
     dict(id='opt_width', board='옵션', name='예상 폭 → 양매수·양매도', time='06:50·09:10', plans=opt_width_plans, opt=True,
          desc='장중 도달 확률 판이 낸 오늘 예상 폭이 지난 20·60거래일의 예상 폭 가운데 넓은 쪽이면 등가격 콜+풋을 사고(양매수), 좁은 쪽이면 판다(양매도). 역방향은 거꾸로.',
-         default=G(board='06:50판', w='90% 폭', N=20, hi=0.67, t_in=90500, t_out=T_OUT, dte='전부', mode='순방향'),
-         grid=G(board=['06:50판', '09:10판'], w=['90% 폭', '중간 폭'], N=[20, 60], hi=[0.67, 0.8], t_in=[90500, 93000, 100000], t_out=[130000, T_OUT], dte=['전부', '만기일만', '1일 이하'], mode=MODE)),
+         default=G(board='06:50판', span='90% 폭', nd=20, hi=0.67, t_in=90500, t_out=T_OUT, dte='전부', mode='순방향'),
+         grid=G(board=['06:50판', '09:10판'], span=['90% 폭', '중간 폭'], nd=[20, 60], hi=[0.67, 0.8], t_in=[90500, 93000, 100000], t_out=[130000, T_OUT], dte=['전부', '만기일만', '1일 이하'], mode=MODE)),
     dict(id='opt_edge', board='옵션', name='예상 범위 바깥 콜·풋', time='06:50·09:10', plans=opt_edge_plans, opt=True,
          desc='판이 말한 예상 고가 자리 위의 콜과 예상 저가 자리 아래의 풋을 판다(바깥 양매도) — 값이 예상 범위 안에 머물면 프리미엄이 남는다. 바깥 양매수는 거꾸로 범위를 벗어나는 쪽에 건다.',
          default=G(board='06:50판', q='90% 자리', side='바깥 양매도', t_out=T_OUT, stop='없음', dte='전부'),

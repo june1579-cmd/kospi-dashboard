@@ -1,0 +1,37 @@
+# 모의투자 연구소 — 옵션 '그날 만기 계열' 1분봉 한꺼번에 받기(2026-12-07). 손으로만 부른다.
+#   매일 실행(paper)은 20분어치씩만 받는다. 지난 1년치(만기일 약 94일 · 한국투자 호출 약 1만 2천 번)를 한 번에 채울 때 쓴다.
+#   한국투자 조회만(주문 없음). paper 와 같은 줄(concurrency paper)에 서서 paper-data 가지에 동시에 쓰지 않는다.
+#   한국투자 호출이 겹치지 않게 실시간 수집이 끝난 저녁(20:15 뒤)·주말에만 부른다.
+name: paper-opt0
+on:
+  workflow_dispatch:
+    inputs:
+      max_min: {description: '받는 시간 한도(분)', default: '150'}
+      days: {description: '며칠 전까지', default: '400'}
+permissions:
+  contents: write
+concurrency:
+  group: paper
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: paper-data, path: _pdata}
+      - uses: actions/checkout@v4
+        with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
+      - name: 옵션 만기일 계열 1분봉 받기
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
+          python paper/collect_opt0.py --pdata _pdata --deriv _deriv/deriv/data --max-min "${{ github.event.inputs.max_min || '150' }}" --days "${{ github.event.inputs.days || '400' }}"
