@@ -177,6 +177,10 @@ def main():
     if a.mode != 'test' and not trading_day(today): log('거래일이 아님 — 끝'); return
     end = t0.replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0, microsecond=0)
     if a.mode == 'live' and t0 >= end: log('끝낼 시각이 이미 지남 — 끝', a.until); return
+    # 2026-12-07: GitHub 예약은 몇 시간씩 늦게 올 수 있다(ops/wake/README.md). 다음 날 장 전에 돌면 전날 마감 값을 오늘 날짜로 적게 되므로 시각을 본다.
+    hm = t0.strftime('%H:%M')
+    if a.mode == 'live' and hm < '08:40': log('장중 수집은 08:40 뒤에만 시작 — 끝(늦게 온 실행)', hm); return
+    if a.mode == 'final' and hm < '15:45': log('마감 뒤 수집은 15:45 뒤에만 — 끝(늦게 온 실행)', hm); return
     k = KIS(gap=0.0); lim = Limiter(RPS_MAX)
     if not k.ok(): log('한국투자 키 없음 — 끝'); return
     ix = index_now(k); spot = ix.get('cur')                          # 토큰을 먼저 한 줄로 받아 둔다(동시 호출 전)

@@ -6,9 +6,11 @@
 #   · 저녁 19:17 fo-dashboard 의 KRX 값이 들어오면 그것을 쓰고, 다음 날 아침 KRX 공개 API 확정값으로 바뀐다.
 #   · 한국투자 조회만(주문 없음). 같은 키를 theme-rt·money-rt·intraday-flow 와 나눠 쓰므로 초당 3건 안쪽, 한도 초과가 늘면 스스로 늦춤.
 #     KRX·금투협에 로그인하지 않는다. 토큰은 보관함(reach/kis_vault.py).
-# 손으로 돌리기: Actions → opt-live → Run workflow (mode = test 이면 가까운 60종목만 받고 찍기만 함, 저장·중계 없음)
+#   · 2026-12-07 저녁: 첫날 GitHub 예약이 한 번도 오지 않아(08:55·12:22·16:20) 정해진 시각 깨우기 장치(ops/wake) 대상에 넣음 — 장치가 slot 에 예약 식을 넣어 부른다.
+#     늦게 온 예약 실행은 깨우기 중복 확인이 스스로 취소하고, 수집기도 시각을 본다(장중은 08:40 뒤, 마감 뒤 수집은 15:45 뒤에만 — 다음 날 장 전에 돌아 전날 값을 오늘 날짜로 적지 않게).
+# 손으로 돌리기: Actions → opt-live → Run workflow (mode = test 이면 가까운 60종목만 받고 찍기만 함, 저장·중계 없음. slot 은 비워 둠)
 name: opt-live
-run-name: ${{ github.event.inputs.mode && format('{0} · {1}', github.workflow, github.event.inputs.mode) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || (github.event.inputs.mode && format('{0} · {1}', github.workflow, github.event.inputs.mode) || github.workflow) }}
 on:
   schedule:
     - cron: '55 23 * * 0-4'   # 08:55 KST 월~금 — 장중 1부(→ 12:25)
@@ -16,9 +18,11 @@ on:
     - cron: '20 7 * * 1-5'    # 16:20 KST 월~금 — 장 마감 뒤 마지막 임시값
   workflow_dispatch:
     inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
       mode: {description: 'live / final / test', default: 'test'}
       until: {description: 'live 일 때 끝낼 시각(HH:MM)', default: '15:47'}
 permissions:
+  actions: write       # 깨우기 중복 확인이 늦게 온 예약 실행을 스스로 취소
   contents: write
 concurrency:
   group: opt-live
@@ -35,6 +39,11 @@ jobs:
             fo
             reach
             pkg
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2 websockets==15.0.1
@@ -49,7 +58,7 @@ jobs:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
         run: |
-          S="${{ github.event.schedule }}"; M="${{ github.event.inputs.mode }}"; U="${{ github.event.inputs.until }}"
+          S="${{ github.event.schedule || github.event.inputs.slot }}"; M="${{ github.event.inputs.mode }}"; U="${{ github.event.inputs.until }}"      # 깨우기(slot)는 예약과 같게
           case "$S" in
             '55 23 * * 0-4') M=live; U=12:25 ;;
             '22 3 * * 1-5')  M=live; U=15:47 ;;

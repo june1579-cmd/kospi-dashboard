@@ -4,13 +4,16 @@
 #   공식 등급·설정 자동 변경에는 쓰지 않는다 — 걸러내는 용도. 토요일 09:23 에 한 번, 그리고 연구 작업(PAPER_AGENT.md)이 필요할 때 부른다.
 #   한국투자는 모자란 일별 시세만 받는다(처음 약 70번, 그 뒤 2번 — 조회만). paper 와 같은 줄에 서서 겹치지 않는다. 장중(09:00~15:30)에는 부르지 않는다.
 name: paper-long
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
   schedule:
     - cron: '23 0 * * 6'    # 토 09:23 KST
   workflow_dispatch:
     inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
       boards: {description: '장중 도달 확률 판을 다시 계산할 날 수(0 = 하지 않음)', default: '2700'}
 permissions:
+  actions: write       # 깨우기 중복 확인이 늦게 온 예약 실행을 스스로 취소
   contents: write
 concurrency:
   group: paper
@@ -26,6 +29,11 @@ jobs:
       OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
       - uses: actions/checkout@v4
         with: {ref: paper-data, path: _pdata}
       - uses: actions/checkout@v4
