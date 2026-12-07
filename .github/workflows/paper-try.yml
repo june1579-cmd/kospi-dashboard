@@ -10,6 +10,7 @@ on:
       ref: {description: '시험할 코드가 있는 가지(또는 커밋)', default: 'main'}
       only: {description: '쉼표로 에이전트 id(비우면 전부)', default: ''}
       long: {description: '12년 일별 사전 시험도 함께(yes/no)', default: 'no'}
+      full: {description: 'yes = 저장 단계까지 그대로 해 봄(실행기 안에서만 쓰고 올리지 않음 — 이 워크플로는 쓰기 권한이 없다)', default: 'no'}
 permissions:
   contents: read
 concurrency:
@@ -57,6 +58,24 @@ jobs:
         if: ${{ github.event.inputs.long == 'yes' }}
         run: |
           [ -f paper/long.py ] && python paper/long.py --deriv _deriv/deriv/data --out /tmp/paper_long.json || echo "paper/long.py 없음"
+      - name: 저장 단계까지 시험(올리지 않음) — 본 계산(paper)과 같은 명령. 장부·등록 장부·웹판 자료가 어떻게 써질지 미리 본다
+        if: ${{ github.event.inputs.full == 'yes' }}
+        run: |
+          python paper/run.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data
+          echo "--- 바뀐 파일"; git status --short | head -40
+          python - <<'EOF'
+          import json, csv, collections, os
+          reg = json.load(open('paper/state/registry.json', encoding='utf-8'))
+          print('등록 장부: 에이전트', len(reg), '· 등록일별', dict(collections.Counter(r['reg'] for r in reg.values())), '· 꼴', sum(len(h) for r in reg.values() for h in r['by'].values()))
+          for f in ('paper/ledger/live.csv', 'paper/ledger/live_opt.csv'):
+              if not os.path.exists(f): print(f, '없음'); continue
+              rows = list(csv.DictReader(open(f, encoding='utf-8')))
+              print(f, len(rows), '줄 · 날짜별', dict(collections.Counter(r['date'] for r in rows)), '· 에이전트', sorted({r['agent'] for r in rows}))
+          d = json.load(open('docs/paper/data/paper.json', encoding='utf-8'))
+          print('웹판 자료: 마지막 거래일', d['last_date'], '· 에이전트', len(d['agents']), '· 실전', d['live']['n'], '줄(+%d)' % d['live']['added'], '· 옵션 장부', d['live_opt']['n'], '줄 · 장부 온전', d['live']['ledger_ok'])
+          print('알림 글', '있음' if os.path.exists('alerts/paper.txt') and os.path.getmtime('alerts/paper.txt') > os.path.getmtime('paper/rules.json') else '없음(또는 예전 것)')
+          EOF
+          mkdir -p /tmp/full && cp -r paper/state paper/ledger /tmp/full/ && cp docs/paper/data/paper.json /tmp/full/ && git status --short > /tmp/full/changed.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -64,5 +83,6 @@ jobs:
           path: |
             /tmp/paper_dry.json
             /tmp/paper_long.json
+            /tmp/full
           if-no-files-found: ignore
           retention-days: 7
