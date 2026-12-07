@@ -82,7 +82,7 @@ def main():
     grid = [int(t) for t in D[0]['t']]
     FUT = load_fut(a.fut, grid)
     allc = sorted({c for d in D for c in d['codes']}); gi = {c: i for i, c in enumerate(allc)}; nc = len(allc)
-    NUM = np.zeros((nd, nc, 2 * K + 1)); DR = np.zeros((nd, nc)); DX = np.zeros((nd, nc)); BXY = np.zeros((nd, nc)); BXX = np.zeros((nd, nc))
+    NUM = np.zeros((nd, nc, 2 * K + 1)); DR = np.zeros((nd, nc)); DX = np.zeros((nd, nc)); BXY = np.zeros((nd, nc)); BXX = np.zeros((nd, nc)); BYY = np.zeros((nd, nc))
     LD = np.full((nd, nc), np.nan); DV = np.zeros((nd, nc)); PRES = np.zeros((nd, nc), dtype=bool); WT = np.zeros((nd, nc))
     for i, d in enumerate(D):
         px = d['px'][:, :C.NREG].astype(float); d['r'] = C.logret(px); d['x'] = C.logret(d['idx'][:C.NREG].astype(float)); d['row'] = {c: j for j, c in enumerate(d['codes'])}
@@ -90,7 +90,7 @@ def main():
         rc = clip5(d['r'][:, 1:]); xc = clip5(d['x'][1:]); Xc = C.loo(rc, xc, d['w'])
         num, dr, dx = C.xstats(rc, Xc)
         NUM[i, g] = num; DR[i, g] = dr; DX[i, g] = dx; LD[i, g] = C.lead_score(C.rho_of(num, dr, dx))
-        bxy, bxx = C.beta5(rc, Xc); BXY[i, g] = bxy; BXX[i, g] = bxx
+        bxy, bxx, byy = C.beta5(rc, Xc); BXY[i, g] = bxy; BXX[i, g] = bxx; BYY[i, g] = byy
         DV[i, g] = d['dval']; PRES[i, g] = d['nbar'] >= 200; WT[i, g] = d['w']
         d['etf'] = {c: j for j, c in enumerate(d['etf_codes'])}
         d['fut'] = FUT.get(d['date'])
@@ -108,13 +108,15 @@ def main():
         with np.errstate(invalid='ignore', divide='ignore'):
             mu = np.nanmean(ld, axis=0); sd = np.nanstd(ld, axis=0, ddof=1); tt = mu / (sd / np.sqrt(n)); pos = np.nanmean(ld > 0, axis=0)
             beta = np.clip(BXY[win].sum(axis=0) / BXX[win].sum(axis=0), C.BETA_LO, C.BETA_HI)
-        beta = np.where(np.isfinite(beta), beta, 1.0); tau = C.tau_of(rho); L = C.lead_score(rho); rho0 = rho[:, K]
-        ok = np.isfinite(tt[uni]) & (rho0[uni] >= C.RHO0_MIN)
+            c5 = BXY[win].sum(axis=0) / np.sqrt(BXX[win].sum(axis=0) * BYY[win].sum(axis=0))
+        beta = np.where(np.isfinite(beta), beta, 1.0); c5 = np.where(np.isfinite(c5), c5, 0.0); tau = C.tau_of(rho); L = C.lead_score(rho); rho0 = rho[:, K]
+        sh = C.shares(rho)
+        ok = np.isfinite(tt[uni]) & (rho0[uni] >= C.RHO0_MIN) & (c5[uni] >= C.C5_MIN)
         u = uni[ok]
-        suns = [int(j) for j in u[np.argsort(-tt[u])] if tt[j] >= C.T_MIN][:C.N_SUN]
+        suns = [int(j) for j in u[np.argsort(-tt[u])] if tt[j] >= C.T_MIN_SUN][:C.N_SUN]
         shadows = [int(j) for j in u[np.argsort(tt[u])] if tt[j] <= -C.T_MIN][:C.N_SHADOW]
         wlast = WT[win[-1]]
-        return dict(uni=uni, suns=suns, shadows=shadows, tt=tt, tau=tau, L=L, rho=rho, rho0=rho0, beta=beta, pos=pos, n=n, adv=adv, w=wlast)
+        return dict(uni=uni, suns=suns, shadows=shadows, tt=tt, tau=tau, L=L, rho=rho, rho0=rho0, beta=beta, pos=pos, n=n, adv=adv, w=wlast, c5=c5, sh=sh, n_shape=int(ok.sum()))
 
     def comp_of(d, members, cl):
         """그날 묶음 선의 분 수익률과 '묶음을 뺀 지수'. 그날 자료가 없는 종목은 뺀다"""
@@ -260,8 +262,9 @@ def main():
         if not a_['days']: ladder.append(dict(id=key, label=lad_label[key], days=0)); continue
         rho = C.rho_of(a_['num'][None, :], np.array([a_['dr']]), np.array([a_['dx']]))[0]; Ls = np.array(a_['L']); Ls = Ls[np.isfinite(Ls)]
         tstat = float(Ls.mean() / (Ls.std(ddof=1) / np.sqrt(len(Ls)))) if len(Ls) > 2 and Ls.std(ddof=1) > 0 else None
-        ladder.append(dict(id=key, label=lad_label[key], days=a_['days'], tau=r4(C.tau_of(rho), 2), L=r4(C.lead_score(rho), 3), t=r4(tstat, 1), pos_days=r4(100.0 * float((Ls > 0).mean()), 0),
-                           rho=[r4(v, 3) for v in rho]))
+        sh = C.shares(rho[None, :])
+        ladder.append(dict(id=key, label=lad_label[key], days=a_['days'], L=r4(C.lead_score(rho), 3), t=r4(tstat, 1), pos_days=r4(100.0 * float((Ls > 0).mean()), 0),
+                           lead_share=r4(sh[0][0], 1), lead_min=r4(sh[1][0], 1), lag_share=r4(sh[2][0], 1), lag_min=r4(sh[3][0], 1), rho=[r4(v, 3) for v in rho]))
     pers = {}
     for key in ('sun', 'shadow'):
         v = np.array(PERS[key]); sgn = 1 if key == 'sun' else -1
@@ -278,7 +281,8 @@ def main():
     cl = classify(list(range(nd - W, nd))); s_m, s_x, s_g = norms(list(range(nd - W, nd)), cl)
     def rowof(j, kind):
         c = allc[j]
-        return dict(code=c, name=NAME.get(c, c), tau=r4(cl['tau'][j], 2), L=r4(cl['L'][j], 3), t=r4(cl['tt'][j], 1), pos=r4(100.0 * cl['pos'][j], 0), rho0=r4(cl['rho0'][j], 2), beta=r4(cl['beta'][j], 2),
+        return dict(code=c, name=NAME.get(c, c), L=r4(cl['L'][j], 3), t=r4(cl['tt'][j], 1), pos=r4(100.0 * cl['pos'][j], 0), rho0=r4(cl['rho0'][j], 2), c5=r4(cl['c5'][j], 2), beta=r4(cl['beta'][j], 2),
+                    lead_share=r4(cl['sh'][0][j], 1), lead_min=r4(cl['sh'][1][j], 1), lag_share=r4(cl['sh'][2][j], 1), lag_min=r4(cl['sh'][3][j], 1),
                     w=r4(100.0 * cl['w'][j], 2), adv=r4(cl['adv'][j] / 1e8, 0), days=int(cl['n'][j]), rho=[r4(v, 3) for v in cl['rho'][j]])
     suns = [rowof(j, 'sun') for j in cl['suns']]; shadows = [rowof(j, 'shadow') for j in cl['shadows']]
     def selvar(fam, tgt):
@@ -322,7 +326,7 @@ def main():
                data=dict(first=dates[0], last=dates[-1], days=nd, oos_days=len(od), oos_first=od[0], front_days=nf, test_days=len(od) - nf, front_last=od[nf - 1], test_first=od[nf] if nf < len(od) else None,
                          missing=miss, fut_days=sum(1 for i in oos if D[i]['fut'] is not None),
                          src='PC 분봉 수집기(한국투자 API, 조회만)의 전 종목 KRX 1분봉 → lead-data 가지 · 선물 1분봉 = reach-bars 가지'),
-               cfg=dict(W=W, NU=C.NU, K=K, KL=C.KL, n_sun=C.N_SUN, n_shadow=C.N_SHADOW, t_min=C.T_MIN, rho0_min=C.RHO0_MIN, th_idx=TH_I, half=HALF, zx=C.ZX,
+               cfg=dict(W=W, NU=C.NU, K=K, KL=C.KL, n_sun=C.N_SUN, n_shadow=C.N_SHADOW, t_min=C.T_MIN, t_min_sun=C.T_MIN_SUN, rho0_min=C.RHO0_MIN, c5_min=C.C5_MIN, n_shape=cl['n_shape'], th_idx=TH_I, half=HALF, zx=C.ZX,
                         grid=dict(F1=len(C.F1_GRID), F2=len(C.F2_GRID), F3=len(C.F3_GRID))),
                ladder=ladder, persist=pers, turn=turn, suns=suns, shadows=shadows, signals=SIG, sample=smp, live=live,
                rules=dict(rule=gate['rule'], grade=gate['grade'], fill=cost['fill'], returns=rules['returns'],
@@ -330,7 +334,8 @@ def main():
     os.makedirs(a.out, exist_ok=True); p = os.path.join(a.out, 'lead.json')
     json.dump(out, open(p, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print('저장', p, os.path.getsize(p), '바이트 · 태양', len(suns), '· 그림자', len(shadows), '· 걸린 시간', round(time.time() - t00, 1), '초')
-    print('사다리', [(x['label'], x.get('tau'), x.get('L'), x.get('t')) for x in ladder])
+    print('사다리', [(x['label'], x.get('L'), x.get('t'), x.get('lead_share'), x.get('lag_share'), x.get('lag_min')) for x in ladder])
+    print('같은 모양 후보', cl['n_shape'], '· 태양', [(x['name'], x['t'], x['lead_share'], x['c5']) for x in suns][:20]); print('그림자', [(x['name'], x['t'], x['lag_share'], x['lag_min'], x['c5']) for x in shadows][:30])
     print('표본 밖 유지', pers); print('고점·저점 시간차', turn['delta'], '· 고점', n_hi, '저점', n_lo)
     return 0
 
