@@ -4,7 +4,7 @@
 #     웹판 선물옵션 '장중 실시간(임시)'이 바로 다시 그림. 10분마다·끝날 때 opt-live 가지 live/today.csv.gz 에 저장.
 #   · 16:20 출발: 장 마감 뒤 전체를 한 바퀴(약 6분) → 저장 → fo-dashboard 가 이어서 계산(workflow_run, 16:25쯤 웹판 반영).
 #   · 저녁 19:17 fo-dashboard 의 KRX 값이 들어오면 그것을 쓰고, 다음 날 아침 KRX 공개 API 확정값으로 바뀐다.
-#   · 한국투자 조회만(주문 없음). 같은 키를 theme-rt·money-rt·intraday-flow 와 나눠 쓰므로 초당 4건 안쪽, 한도 초과가 늘면 스스로 늦춤.
+#   · 한국투자 조회만(주문 없음). 같은 키를 theme-rt·money-rt·intraday-flow 와 나눠 쓰므로 초당 3건 안쪽, 한도 초과가 늘면 스스로 늦춤.
 #     KRX·금투협에 로그인하지 않는다. 토큰은 보관함(reach/kis_vault.py).
 # 손으로 돌리기: Actions → opt-live → Run workflow (mode = test 이면 가까운 60종목만 받고 찍기만 함, 저장·중계 없음)
 name: opt-live
