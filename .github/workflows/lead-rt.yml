@@ -1,0 +1,88 @@
+# 태양·그림자 실시간 (2026-12-07 사용자 요청 "실시간으로 … 선 반영 주도주를 찾아 실시간 단기 움직임의 선행 그래프를 그려서 늦게 반응하는 종목을 찾아 고점과 저점을 분석")
+#   코스피 지수 · 태양 묶음 · 그림자 묶음의 오늘 선, 지수 고점·저점과 그때의 시간차, 신호(등급은 과거 검증 그대로), 오늘 순위를 중계(lead 채널)로 보낸다 → 웹판 docs/lead/ 가 받는다.
+#   값이 오는 길(한국투자 호출을 늘리지 않는다):
+#     지수 = 돈의 흐름 실시간(money 채널)  ·  종목 값 = 테마 강세 실시간이 받는 시세를 lead/hook.py 가 leadpx 채널로 함께 보낸 것(대상 300종목, 약 40초)
+#   2단계(자동): PC 분봉 수집기가 완료(pc-notify done)를 알린 뒤부터는 태양·그림자 30종목을 한 호출로 5초마다 직접 조회한다(초당 0.2건). 그 전에는 호출 0.
+#   두 시간대: 08:51 → 12:20, 11:41(값을 모으다 12:20 에 이어받음) → 15:40. 정규장만. 주문은 내지 않는다(조회·계산만). 자기 줄(lead-rt-am / lead-rt-pm)에서만 돈다.
+#   끝나면 마지막 값을 docs/lead/data/last.json(main)에, 하루 기록을 lead-data 가지 rt/ 에 남긴다.
+name: lead-rt
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '51 23 * * 0-4'   # 08:51 KST 월~금 — 앞 시간대
+    - cron: '41 2 * * 1-5'    # 11:41 KST 월~금 — 뒤 시간대
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
+permissions:
+  actions: write      # 깨우기 중복 확인(ops/wake/guard.py)이 늦게 온 예약 실행을 스스로 취소할 때 · PC 수집 완료 알림 읽기
+  contents: write
+concurrency:
+  group: lead-rt-${{ (contains(github.event.schedule || github.event.inputs.slot || '', '51 23') && 'am') || (contains(github.event.schedule || github.event.inputs.slot || '', '41 2 ') && 'pm') || 'manual' }}
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 265
+    env:
+      TZ: Asia/Seoul
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy==2.5.3 requests==2.34.2 websockets==15.0.1
+      - name: PC 분봉 수집이 끝났는지(끝났으면 2단계)
+        id: pc
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run list -R ${{ github.repository }} -w pc-notify.yml -L 100 --json displayTitle,createdAt > "$RUNNER_TEMP/pc.json" || echo "[]" > "$RUNNER_TEMP/pc.json"
+          P=$(python3 - "$RUNNER_TEMP/pc.json" <<'PY'
+          import json, sys
+          try: runs = json.load(open(sys.argv[1]))
+          except Exception: runs = []
+          # 시작·진행·완료 알림 가운데 가장 최근 것이 '완료'일 때만 2단계(새 수집이 돌고 있으면 1단계)
+          k = []
+          for r in runs:
+              w = str(r.get('displayTitle', '')).split()
+              if w and w[-1] in ('start', 'progress', 'done'): k.append((r.get('createdAt', ''), w[-1]))
+          k.sort()
+          print('1' if (k and k[-1][1] == 'done') else '0')
+          PY
+          )
+          echo "poll=$P" >> "$GITHUB_OUTPUT"; echo "PC 수집 완료 여부(1 = 끝남 → 2단계): $P"
+      - name: 값 모으기 → 계산 → 중계
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          LEAD_POLL: ${{ steps.pc.outputs.poll }}
+        run: |
+          HM=$(date +%H%M); U="${{ github.event.inputs.until }}"; F=""
+          if [ "$HM" -lt 1130 ]; then [ -z "$U" ] && U=12:20; else [ -z "$U" ] && U=15:40; [ "$HM" -lt 1220 ] && F="--from 12:20"; fi
+          # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(theme-rt·money-rt 와 같은 식) — 찍지 않는다
+          RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python lead/rt.py --until "$U" $F --out _out
+      - name: 저장(마지막 값 → main · 하루 기록 → lead-data 가지)
+        if: ${{ always() }}
+        run: |
+          git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
+          if [ -f _out/last.json ]; then
+            mkdir -p docs/lead/data && cp _out/last.json docs/lead/data/last.json && git add docs/lead/data/last.json
+            if ! git diff --cached --quiet; then
+              git commit -q -m "태양·그림자 실시간 마지막 값 $(date '+%Y-%m-%d %H:%M')"
+              for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break || sleep 8; done
+            fi
+          else echo "마지막 값 없음(보낸 적 없음)"; fi
+          ls _out/rt 2>/dev/null | grep -q . || { echo "하루 기록 없음"; exit 0; }
+          git clone -q --depth 1 -b lead-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _ld || { echo "자료 가지 없음 — 건너뜀"; exit 0; }
+          mkdir -p _ld/rt && cp _out/rt/* _ld/rt/ && cd _ld && git add -A rt
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -q -m "실시간 기록 $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin lead-data && git push -q origin HEAD:lead-data && break || sleep 8; done

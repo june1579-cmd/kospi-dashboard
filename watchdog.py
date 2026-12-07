@@ -69,6 +69,9 @@ RUNS = [
     dict(key='run:theme', wf='theme.yml', br='main', label='테마 강세 통계', need=1, grace_h=0, rerun=True, repair=True, why='저장소 자료만 읽어 다시 돌려도 안전 — 한국투자·KRX 안 부름'),
     # 2026-12-04 업그레이드 요청 U-1204-2
     dict(key='run:theme-rt', wf='theme-rt.yml', br='main', label='테마 강세 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음'),
+    # 2026-12-07 태양·그림자(lead) 추가
+    dict(key='run:lead', wf='lead.yml', br='main', label='태양·그림자 과거 검증', need=1, grace_h=0, rerun=True, repair=True, why='저장소 자료만 읽어 다시 돌려도 안전 — 한국투자·KRX 안 부름'),
+    dict(key='run:lead-rt', wf='lead-rt.yml', br='main', label='태양·그림자 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음'),
     # 2026-12-04 업그레이드 요청 U-1204-2
     dict(key='run:theme-hist', wf='theme-hist.yml', br='main', label='테마 강세 과거 자료', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='한국투자 조회가 많음 — 다음 날 이어 받음'),
     # 2026-12-04 업그레이드 요청 U-1204-2
@@ -113,6 +116,8 @@ FRESH = [
     dict(key='stale:theme', br='main', path='docs/theme/data/theme.json', label='테마 강세 웹판 통계', rule='age', max_h=128, repair=True),
     # 2026-12-04 업그레이드 요청 U-1204-2
     dict(key='stale:theme-data', br='theme-data', path='grp5', label='테마 강세 5분 기록 가지', rule='age', max_h=128, repair=False, hint='theme-rt 저장 단계·theme-hist 가 돌았는지 확인'),
+    # 2026-12-07 태양·그림자(lead) 추가
+    dict(key='stale:lead', br='main', path='docs/lead/data/lead.json', label='태양·그림자 웹판 자료', rule='age', max_h=128, repair=True),
     # 2026-12-04 업그레이드 요청 U-1204-2
     dict(key='stale:judge', br='main', path='docs/judge/data/daily.json', label='예측 검증 매일 채점', rule='age', max_h=128, repair=False, hint='judge(평일 17:51)·예측 검증단(18:37)이 돌았는지 확인'),
     # 2026-12-06 업그레이드 요청 U-1206-3

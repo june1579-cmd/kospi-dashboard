@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>태양·그림자</title>
+<meta name="description" content="코스피 지수와 같은 모양으로 움직이되 먼저 가는 종목(태양)과 늦게 따라오는 종목(그림자)을 찾아 그 시간차를 실시간 선과 과거 검증으로 본다">
+<meta name="robots" content="noindex">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="../webnav.js" defer onerror="this.remove()"></script>
+<style>
+/* 태양·그림자 — 지수 = 본문색, 태양 = 주황, 그림자 = 보라, 선물 = 청록(색 검증: 밝은·어두운 화면 모두 통과). 오른 값 = 빨강, 내린 값 = 파랑(한국 관례). 노랑은 쓰지 않는다. 모든 선택자는 .ld 안쪽. */
+:root{--font-sans:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;--font-serif:"Noto Serif KR","Apple SD Gothic Neo",Georgia,serif;
+--bg:#f6f7f9;--panel:#fff;--fg:#1b1f24;--mut:#6b7280;--line:#e5e7eb;--up:#d93a40;--dn:#2f6fdd;--ok:#1f9d55;--okbg:rgba(31,157,85,.12);
+--c-sun:#e8590c;--c-sha:#6a4ce2;--c-fut:#0e9f8e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1216;--panel:#171b21;--fg:#e6e8eb;--mut:#9aa3ad;--line:#2a3038;--up:#f0626a;--dn:#6b9cf0;--ok:#4cc38a;--okbg:rgba(76,195,138,.16);--c-sun:#e76624;--c-sha:#9887ef;--c-fut:#00a888;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1216;--panel:#171b21;--fg:#e6e8eb;--mut:#9aa3ad;--line:#2a3038;--up:#f0626a;--dn:#6b9cf0;--ok:#4cc38a;--okbg:rgba(76,195,138,.16);--c-sun:#e76624;--c-sha:#9887ef;--c-fut:#00a888;color-scheme:dark}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-sans);font-size:15px;line-height:1.55;overflow-x:hidden}
+[hidden]{display:none!important}
+.ld{max-width:980px;margin:0 auto;padding:10px 14px 48px}
+.ld h1{font-family:var(--font-serif);font-weight:400;font-size:24px;margin:6px 0 2px;line-height:1.25}
+.ld h2{font-size:17px;font-weight:600;margin:30px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+.ld h3{font-size:14px;font-weight:600;margin:16px 0 4px}
+.ld p{margin:0 0 10px}
+.ld .mut{color:var(--mut)}.ld .sm{font-size:12.5px}.ld .up{color:var(--up)}.ld .dn{color:var(--dn)}
+.ld .num{font-variant-numeric:tabular-nums}
+.ld button{font:inherit;font-size:13px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
+.ld button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.ld button:focus-visible{outline:2px solid var(--dn);outline-offset:2px}
+.ld .err{background:rgba(217,58,64,.12);color:var(--up);padding:10px;border-radius:8px;margin:0 0 12px}
+.ld .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0}
+.ld .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ld .pill{display:inline-block;font-size:11.5px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap;border:1px solid var(--line);color:var(--mut)}
+.ld .pill.on{color:var(--ok);border-color:var(--ok)}
+.ld .pill.pass{background:var(--okbg);color:var(--ok);border-color:transparent}
+.ld .pill.watch{color:var(--fg);border-color:var(--fg)}
+.ld .pill.fail{color:var(--mut)}
+.ld .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.ld .tile{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px;min-width:0}
+.ld .tile .k{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12px}
+.ld .tile b{display:block;font-size:20px;line-height:1.25;font-variant-numeric:tabular-nums;margin:2px 0;font-weight:600}
+.ld .tile b small{font-size:12px;font-weight:400;color:var(--mut);margin-left:2px}
+.ld .tile .d{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+@media (max-width:760px){.ld .tiles{grid-template-columns:repeat(2,1fr)}.ld .tile b{font-size:18px}}
+.ld .sw{display:inline-block;width:14px;height:3px;border-radius:2px;flex:none;vertical-align:middle}
+.ld .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;margin:6px 0 2px;align-items:center}
+.ld .legend span{display:inline-flex;align-items:center;gap:6px}
+.ld .chart{position:relative;width:100%}
+.ld .chart svg{display:block;width:100%;overflow:visible;touch-action:pan-y}
+.ld .chart .axis text{fill:var(--mut);font-size:11px;font-family:var(--font-sans)}
+.ld .chart .axis path,.ld .chart .axis line{stroke:var(--line)}
+.ld .chart .grid line{stroke:var(--line);stroke-dasharray:2 3}
+.ld .chart .zero{stroke:var(--mut);stroke-width:1;opacity:.6}
+.ld .tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.12);min-width:150px;z-index:5}
+.ld .tip .t{color:var(--mut);margin-bottom:3px}
+.ld .tip .r{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.ld .tip .r b{font-variant-numeric:tabular-nums;font-weight:600}
+.ld .tip .r span{display:inline-flex;align-items:center;gap:6px;color:var(--mut)}
+.ld .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ld table{border-collapse:collapse;width:100%;font-size:13px}
+.ld th,.ld td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top;white-space:nowrap}
+.ld th{color:var(--mut);font-weight:500;font-size:12px}
+.ld th:first-child,.ld td:first-child{text-align:left}
+.ld td.l,.ld th.l{text-align:left}
+.ld td.wrap{white-space:normal;min-width:120px}
+.ld .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:760px){.ld .two{grid-template-columns:1fr}}
+.ld .dv{display:grid;grid-template-columns:104px 1fr 1px 1fr;align-items:center;gap:0 6px;margin:7px 0;font-size:12.5px}
+.ld .dv .nm{font-weight:600;display:flex;align-items:center;gap:6px}
+.ld .dv .side{display:flex;align-items:center;gap:6px;height:22px}
+.ld .dv .side.l{flex-direction:row-reverse}
+.ld .dv .bar{height:16px;min-width:2px}
+.ld .dv .side.l .bar{background:var(--c-sha);border-radius:4px 0 0 4px}
+.ld .dv .side.r .bar{background:var(--c-sun);border-radius:0 4px 4px 0}
+.ld .dv .mid{background:var(--mut);height:22px;opacity:.5}
+.ld .dv .v{font-variant-numeric:tabular-nums;color:var(--fg)}
+.ld ul.plain{margin:0 0 10px;padding-left:18px}
+.ld ul.plain li{margin:3px 0}
+.ld details{margin:8px 0}
+.ld details summary{cursor:pointer;color:var(--mut);font-size:13px}
+.ld .foot{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);color:var(--mut);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="webnav-page" style="padding:6px 14px;font-size:12px;color:#6b7280">태양·그림자</div>
+<main class="ld" id="app">
+  <h1>태양·그림자</h1>
+  <p class="mut sm" id="sub">코스피 지수와 같은 모양으로 움직이되 <b>먼저 가는 종목 = 태양</b>, <b>늦게 따라오는 종목 = 그림자</b>. 그 시간차를 실시간 선과 과거 기록으로 봅니다. 주문은 내지 않습니다(계산만).</p>
+  <div id="err" class="err" hidden></div>
+
+  <section class="card" aria-label="오늘의 선">
+    <div class="row"><span class="pill" id="st">자료 읽는 중</span><span class="mut sm" id="st2"></span></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="legend" id="lg1" aria-label="범례"></div>
+    <div class="chart" id="ch1" role="img" aria-label="코스피 지수, 태양 묶음, 그림자 묶음의 하루 움직임 선 그래프"></div>
+    <div class="row" style="margin-top:6px"><button id="tb1" aria-pressed="false">표로 보기</button><span class="mut sm" id="ch1note"></span></div>
+    <div class="scroll" id="tbl1" hidden></div>
+    <h3>지수의 고점·저점과 시간차</h3>
+    <p class="mut sm" id="turnsum"></p>
+    <div class="scroll" id="turns"></div>
+    <h3>신호(참고)</h3>
+    <p class="mut sm" id="signote"></p>
+    <div class="scroll" id="sigs"></div>
+    <div id="rankbox" hidden>
+      <h3>지금 먼저 가는 종목 · 늦게 오는 종목 <span class="mut sm" id="rankinfo"></span></h3>
+      <div class="two"><div class="scroll" id="rk1"></div><div class="scroll" id="rk2"></div></div>
+    </div>
+  </section>
+
+  <h2>과거 기록으로 본 시간차</h2>
+  <p class="mut sm" id="hsum"></p>
+  <h3>누가 먼저 가고 누가 늦게 오나</h3>
+  <p class="mut sm">지수의 1분 움직임과 견주어, 지수보다 <b>1~5분 먼저</b> 같은 방향으로 간 몫과 <b>1~5분 늦게</b> 따라온 몫입니다. 날마다 그 전 20거래일로 고른 묶음을 그날 다시 잰 값(표본 밖)입니다.</p>
+  <div class="legend"><span><i class="sw" style="background:var(--c-sha)"></i>늦게 온 몫</span><span><i class="sw" style="background:var(--c-sun)"></i>먼저 간 몫</span></div>
+  <div id="ladder"></div>
+  <div class="scroll" id="laddertbl"></div>
+
+  <h3>지수가 꺾일 때 앞뒤 15분의 평균 모양</h3>
+  <p class="mut sm" id="turnnote"></p>
+  <div class="legend" id="lg2" aria-label="범례"></div>
+  <div class="chart" id="ch2" role="img" aria-label="지수 고점·저점 앞뒤 15분 동안 지수, 태양 묶음, 그림자 묶음, 선물의 평균 움직임"></div>
+  <div class="row" style="margin-top:6px"><button id="tb2" aria-pressed="false">표로 보기</button></div>
+  <div class="scroll" id="tbl2" hidden></div>
+  <div class="scroll" id="turnshare"></div>
+
+  <h2>신호 성적표</h2>
+  <p class="mut sm" id="gsum"></p>
+  <div class="scroll" id="sigtbl"></div>
+  <details><summary>등급과 견줌 값 읽는 법</summary><div class="sm" id="rulebox"></div></details>
+
+  <h2>태양·그림자 종목</h2>
+  <p class="mut sm" id="memnote"></p>
+  <h3><i class="sw" style="background:var(--c-sun)"></i> 태양 — 지수보다 먼저 가는 쪽</h3>
+  <div class="scroll" id="suns"></div>
+  <h3><i class="sw" style="background:var(--c-sha)"></i> 그림자 — 지수보다 늦게 오는 쪽</h3>
+  <div class="scroll" id="shadows"></div>
+  <h3>지수 비중이 가장 큰 종목(참고)</h3>
+  <div class="scroll" id="bigs"></div>
+
+  <h2>자료와 한계</h2>
+  <ul class="plain sm" id="limits"></ul>
+  <details><summary>정의를 고친 기록</summary><ul class="plain sm" id="history"></ul></details>
+  <p class="foot" id="foot">투자 권유 아님.</p>
+</main>
+<script>
+'use strict';
+var S=null,RT={host:'kospi-rt-relay.june1579.workers.dev',ws:null,retry:1500,tick:null,series:null,relay:false,saved:null,timer:null};
+var FAM={F1:'선행 격차',F2:'태양 전환',F3:'그림자 따라잡기'};
+var COL={idx:'var(--fg)',sun:'var(--c-sun)',shadow:'var(--c-sha)',fut:'var(--c-fut)'},LAB={idx:'코스피 지수',sun:'태양 묶음',shadow:'그림자 묶음',fut:'코스피200 선물'};
+function $(id){return document.getElementById(id)}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function today(){return new Date(Date.now()+9*3600e3).toISOString().slice(0,10)}
+function sg(v,d){return v==null||isNaN(v)?'–':(v>0?'+':'')+Number(v).toFixed(d==null?2:d)}
+function nf(v,d){return v==null||isNaN(v)?'–':Number(v).toFixed(d==null?1:d)}
+function ud(v){return v==null?'':v>0?'up':v<0?'dn':''}
+function d8(s){s=String(s||'').replace(/-/g,'');return s.length===8?s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6):s}
+function hm(sec){var m=Math.floor(sec/60)+540;return ('0'+Math.floor(m/60)).slice(-2)+':'+('0'+(m%60)).slice(-2)}
+function secOf(t){var p=String(t).split(':');return (+p[0]-9)*3600+(+p[1])*60+(+(p[2]||0))}
+function dtTxt(s){if(s==null)return '–';if(s===0)return '같은 때';var a=Math.abs(s),m=Math.floor(a/60),r=a%60;return (m?m+'분 ':'')+(r?r+'초 ':'')+(s<0?'먼저':'뒤')}
+function gpill(g){var e=el('span','pill '+(g==='통과'?'pass':g==='관찰'?'watch':'fail'),g||'–');return e}
+function table(box,head,rows){box.textContent='';var t=el('table'),th=el('thead'),tr=el('tr');head.forEach(function(h){var c=el('th',h[1]||'',h[0]);tr.appendChild(c)});th.appendChild(tr);t.appendChild(th);var tb=el('tbody');
+  rows.forEach(function(r){var x=el('tr');r.forEach(function(c,i){var td=el('td',(head[i]&&head[i][1])||'');if(c&&c.nodeType)td.appendChild(c);else if(c&&typeof c==='object'){td.textContent=c.t;if(c.c)td.className+=' '+c.c}else td.textContent=c==null?'–':c;td.className+=' num';x.appendChild(td)});tb.appendChild(x)});t.appendChild(tb);box.appendChild(t)}
+function legend(box,keys){box.textContent='';keys.forEach(function(k){var s=el('span'),i=el('i','sw');i.style.background=COL[k];s.appendChild(i);s.appendChild(document.createTextNode(LAB[k]));box.appendChild(s)})}
+
+/* ── 선 그래프(가는 선 2px · 십자선과 값 풍선 · 표식) ── */
+function lineChart(box,cfg){
+  box.textContent='';var W=Math.max(300,box.clientWidth||320),H=cfg.h||(W<520?250:300),m={t:12,r:12,b:24,l:40};
+  var svg=d3.select(box).append('svg').attr('viewBox','0 0 '+W+' '+H).attr('height',H);
+  var x=d3.scaleLinear().domain(cfg.xdom).range([m.l,W-m.r]);var all=[];cfg.series.forEach(function(s){s.v.forEach(function(v){if(v!=null&&isFinite(v))all.push(v)})});
+  var lo=d3.min(all),hi=d3.max(all);if(lo==null){lo=-1;hi=1}var pad=Math.max(0.05,(hi-lo)*0.12);var y=d3.scaleLinear().domain([Math.min(lo-pad,0-pad*0.2),Math.max(hi+pad,0+pad*0.2)]).range([H-m.b,m.t]).nice(5);
+  svg.append('g').attr('class','grid').selectAll('line').data(y.ticks(5)).join('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y).attr('y2',y);
+  svg.append('g').attr('class','axis').attr('transform','translate(0,'+(H-m.b)+')').call(d3.axisBottom(x).tickValues(cfg.xticks).tickFormat(cfg.xfmt).tickSize(3));
+  svg.append('g').attr('class','axis').attr('transform','translate('+m.l+',0)').call(d3.axisLeft(y).ticks(5).tickFormat(function(v){return sg(v,Math.abs(y.domain()[1]-y.domain()[0])<1?2:1)}).tickSize(0)).call(function(g){g.select('.domain').remove()});
+  if(y.domain()[0]<0&&y.domain()[1]>0)svg.append('line').attr('class','zero').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(0)).attr('y2',y(0));
+  if(cfg.vline!=null)svg.append('line').attr('class','zero').attr('x1',x(cfg.vline)).attr('x2',x(cfg.vline)).attr('y1',m.t).attr('y2',H-m.b);
+  var line=d3.line().defined(function(d){return d[1]!=null&&isFinite(d[1])}).x(function(d){return x(d[0])}).y(function(d){return y(d[1])}).curve(d3.curveLinear);
+  cfg.series.forEach(function(s){svg.append('path').attr('fill','none').attr('stroke',s.color).attr('stroke-width',2).attr('stroke-linejoin','round').attr('stroke-linecap','round').attr('d',line(cfg.x.map(function(t,i){return [t,s.v[i]]})))});
+  (cfg.marks||[]).forEach(function(k){var g=svg.append('g').attr('transform','translate('+x(k.x)+','+(y(k.y)+(k.dy||0))+')'+(k.rot?' rotate('+k.rot+')':''));
+    g.append('path').attr('d',d3.symbol().type(k.sym||d3.symbolTriangle).size(k.size||70)()).attr('fill',k.fill||'var(--fg)').attr('stroke',k.stroke||'var(--panel)').attr('stroke-width',2);if(k.title)g.append('title').text(k.title)});
+  cfg.series.forEach(function(s){for(var i=s.v.length-1;i>=0;i--){if(s.v[i]!=null&&isFinite(s.v[i])){svg.append('circle').attr('cx',x(cfg.x[i])).attr('cy',y(s.v[i])).attr('r',4).attr('fill',s.color).attr('stroke','var(--panel)').attr('stroke-width',2);break}}});
+  var hair=svg.append('line').attr('y1',m.t).attr('y2',H-m.b).attr('stroke','var(--mut)').attr('stroke-width',1).attr('opacity',0);var tip=el('div','tip');tip.hidden=true;box.appendChild(tip);
+  var bis=d3.bisector(function(d){return d}).center;
+  function show(ev){var px=d3.pointer(ev,svg.node())[0];var i=bis(cfg.x,x.invert(px));if(i<0||i>=cfg.x.length)return;
+    hair.attr('x1',x(cfg.x[i])).attr('x2',x(cfg.x[i])).attr('opacity',.7);tip.textContent='';tip.appendChild(el('div','t',cfg.tfmt(cfg.x[i])));
+    cfg.series.forEach(function(s){var r=el('div','r'),a=el('span'),sw=el('i','sw');sw.style.background=s.color;a.appendChild(sw);a.appendChild(document.createTextNode(s.label));r.appendChild(a);r.appendChild(el('b','',sg(s.v[i],cfg.dec==null?2:cfg.dec)+(cfg.unit||'')));tip.appendChild(r)});
+    if(cfg.extra){var ex=cfg.extra(i);if(ex)tip.appendChild(el('div','t',ex))}
+    tip.hidden=false;var bw=box.clientWidth,tx=x(cfg.x[i])*(bw/W);tip.style.left=Math.max(0,Math.min(bw-tip.offsetWidth,tx+(tx>bw/2?-tip.offsetWidth-10:10)))+'px';tip.style.top='6px'}
+  function hide(){hair.attr('opacity',0);tip.hidden=true}
+  svg.append('rect').attr('x',m.l).attr('y',m.t).attr('width',W-m.l-m.r).attr('height',H-m.t-m.b).attr('fill','transparent').on('pointermove',show).on('pointerdown',show).on('pointerleave',hide);
+}
+function dataTable(box,cfg,stepN){var idx=[],n=cfg.x.length,st=Math.max(1,Math.ceil(n/(stepN||40)));for(var i=0;i<n;i+=st)idx.push(i);if(idx[idx.length-1]!==n-1)idx.push(n-1);
+  table(box,[[cfg.xlabel||'시각','l']].concat(cfg.series.map(function(s){return [s.label]})),idx.map(function(i){return [cfg.tfmt(cfg.x[i])].concat(cfg.series.map(function(s){return {t:sg(s.v[i],cfg.dec==null?2:cfg.dec),c:ud(s.v[i])}}))}))}
+
+/* ── 실시간 연결(중계 lead 채널) ── */
+function conn(){
+  try{RT.ws=new WebSocket('wss://'+RT.host+'/sub?ch=lead')}catch(e){return again()}
+  RT.ws.onopen=function(){RT.retry=1500};
+  RT.ws.onmessage=function(e){if(e.data==='pong')return;try{var m=JSON.parse(e.data);RT.relay=true;if(m.type==='tick')RT.tick=m;else if(m.type==='series')RT.series=m;else return;queue()}catch(_){}};
+  RT.ws.onclose=again;RT.ws.onerror=function(){try{RT.ws.close()}catch(_){}};
+}
+function again(){RT.ws=null;setTimeout(conn,RT.retry);RT.retry=Math.min(30000,RT.retry*1.7)}
+function poll(){fetch('https://'+RT.host+'/last?ch=lead',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){RT.relay=true;if(j&&j.tick&&(!RT.tick||j.tick.ts>RT.tick.ts))RT.tick=j.tick;if(j&&j.series&&(!RT.series||j.series.date+j.series.at>RT.series.date+RT.series.at))RT.series=j.series;queue()}).catch(function(){})}
+/* 저장된 마지막 값(data/last.json) — 중계에 붙지 못하는 화면(claude.ai 대시보드)에서는 이것만 보인다 */
+function loadLast(){fetch('data/last.json?t='+Math.floor(Date.now()/60000),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.series)return;if(!RT.series||j.series.date+j.series.at>RT.series.date+RT.series.at){RT.series=j.series;RT.tick=j.tick||RT.tick;RT.saved=j.saved;queue()}}).catch(function(){})}
+function queue(){if(RT.timer)return;RT.timer=setTimeout(function(){RT.timer=null;drawLive()},150)}
+
+/* ── 오늘의 선 ── */
+var C1=null;
+function liveData(){
+  var s=RT.series,t=RT.tick;
+  if(s&&s.i&&s.i.length){
+    var st=s.step||30,x=[],I=[],U=[],H=[],k;for(k=0;k<s.i.length;k++){x.push(k*st+st-5);I.push(s.i[k]==null?null:s.i[k]/1000);U.push(s.s[k]==null?null:s.s[k]/1000);H.push(s.h[k]==null?null:s.h[k]/1000)}
+    var same=t&&t.date===s.date;
+    if(same&&t.now&&t.now.t){var ts=secOf(t.now.t);if(ts>x[x.length-1]){x.push(ts);I.push(t.now.idx);U.push(t.now.sun);H.push(t.now.shadow)}}
+    var fresh=!!(same&&RT.relay&&t.date===today()&&Date.now()-t.ts<120000);
+    return {kind:fresh?'live':'last',date:s.date,at:(same?t.at:s.at),x:x,idx:I,sun:U,shadow:H,turns:(same?t.turns:s.turns)||[],sigs:(same?t.sigs:s.sigs)||[],tick:same?t:null}
+  }
+  if(S&&S.sample){var a=S.sample,xs=a.t.map(function(_,i){return i*60+55});
+    return {kind:'sample',date:d8(a.date),x:xs,idx:a.idx,sun:a.sun,shadow:a.shadow,
+      turns:(a.turns||[]).map(function(r){return [hm(r[0]*60)+':55',r[1],a.idx[r[0]],null,null,hm(r[2]*60)+':55',true]}),
+      sigs:(a.sigs||[]).map(function(r){var g=(S.live.grades||{})[r.fam+':'+(r.fam==='F3'?(r.d>0?'stock':'stockS'):(r.d>0?'etf200':'inv'))];return [hm(r.t*60),r.fam,r.d,g,r.code||null,r.name||null,null,r.t]}),tick:null}}
+  return null
+}
+function valAt(D,key,sec){var i=d3.bisector(function(d){return d}).center(D.x,sec);return D[key][i]}
+function drawLive(){
+  var D=liveData();if(!D)return;var st=$('st'),t=D.tick;
+  st.className='pill'+(D.kind==='live'?' on':'');st.textContent=D.kind==='live'?'실시간':D.kind==='last'?'마지막 기록':'과거 예시일';
+  var mode=t?(t.mode==='poll'?'태양·그림자 종목 5초마다':'종목 값 약 40초마다(1단계)'):'';
+  $('st2').textContent=D.kind==='live'?(D.date+' '+D.at+' · '+mode+(t.src&&t.src.idx==='synthetic'?' · 지수는 대상 종목으로 대신 계산':'')):D.kind==='last'?(D.date+' '+D.at+' 기준 — 장이 열리면 실시간으로 바뀝니다'):(D.date+' 하루를 과거 자료로 다시 그린 것입니다(실시간 아님). 장이 열리면 오늘 선으로 바뀝니다');
+  var li=null,i;for(i=D.x.length-1;i>=0;i--){if(D.idx[i]!=null){li=i;break}}
+  var vi=li==null?null:D.idx[li],vs=li==null?null:D.sun[li],vh=li==null?null:D.shadow[li];
+  var tiles=$('tiles');tiles.textContent='';
+  [['idx','코스피 지수',vi,D.kind==='sample'?'09:00 뒤 움직임':'처음 값을 받은 뒤 움직임'],['sun','태양 묶음',vs,(vs!=null&&vi!=null)?'지수보다 '+sg(vs-vi)+'%p':''],['shadow','그림자 묶음',vh,(vh!=null&&vi!=null)?'지수보다 '+sg(vh-vi)+'%p':'']].forEach(function(r){
+    var c=el('div','tile'),k=el('span','k'),sw=el('i','sw');sw.style.background=COL[r[0]];k.appendChild(sw);k.appendChild(document.createTextNode(r[1]));c.appendChild(k);var b=el('b',ud(r[2]),sg(r[2]));b.appendChild(el('small','','%'));c.appendChild(b);c.appendChild(el('span','d',r[3]));tiles.appendChild(c)});
+  var gcount={통과:0,관찰:0,미달:0};if(S)S.signals.forEach(function(s){if(gcount[s.grade]!=null)gcount[s.grade]++});
+  var c4=el('div','tile');c4.appendChild(el('span','k','신호 등급(과거 검증)'));var b4=el('b','','통과 '+gcount.통과);b4.appendChild(el('small','','개'));c4.appendChild(b4);c4.appendChild(el('span','d','관찰 '+gcount.관찰+' · 미달 '+gcount.미달));tiles.appendChild(c4);
+  legend($('lg1'),['idx','sun','shadow']);
+  var marks=[];D.turns.forEach(function(r){var sx=secOf(r[0]);marks.push({x:sx,y:r[2]!=null?r[2]:valAt(D,'idx',sx),dy:r[1]>0?-9:9,rot:r[1]>0?180:0,size:38,title:(r[1]>0?'지수 고점 ':'지수 저점 ')+r[0].slice(0,5)})});
+  D.sigs.forEach(function(r){if(r[1]==='F3'||(r[3]!=='통과'&&r[3]!=='관찰'))return;var sx=secOf(r[0])+55;marks.push({x:sx,y:valAt(D,'idx',sx),sym:d3.symbolDiamond,size:80,fill:r[3]==='통과'?'var(--ok)':'var(--panel)',stroke:r[3]==='통과'?'var(--panel)':'var(--fg)',title:FAM[r[1]]+' '+(r[2]>0?'매수 쪽':'매도 쪽')+' '+r[0]+' ('+r[3]+')'})});
+  C1={x:D.x,xdom:[0,23400],xticks:[0,3600,7200,10800,14400,18000,21600],xfmt:function(v){return hm(v)},tfmt:function(v){return hm(v)+(D.kind==='sample'?'':':'+('0'+(Math.round(v)%60)).slice(-2))},unit:'%',marks:marks,xlabel:'시각',
+    series:[{label:LAB.idx,color:COL.idx,v:D.idx},{label:LAB.sun,color:COL.sun,v:D.sun},{label:LAB.shadow,color:COL.shadow,v:D.shadow}],
+    extra:function(i){var a=D.sun[i],b=D.shadow[i],c=D.idx[i];return (a!=null&&c!=null?'태양−지수 '+sg(a-c)+'%p':'')+(b!=null&&c!=null?' · 그림자−지수 '+sg(b-c)+'%p':'')}};
+  lineChart($('ch1'),C1);if(!$('tbl1').hidden)dataTable($('tbl1'),C1,40);
+  $('ch1note').textContent='세모 = 지수의 고점(▼)·저점(▲), 마름모 = 관찰·통과 등급 신호. 선은 종목 값 ÷ 베타를 가중 평균한 것이라 지수와 크기를 맞춰 볼 수 있습니다.';
+  /* 고점·저점 표 */
+  var tr=D.turns.slice().reverse(),done=D.turns.filter(function(r){return r[6]&&r[3]!=null&&r[4]!=null});
+  var se=done.filter(function(r){return r[3]<0}).length,hl=done.filter(function(r){return r[4]>0}).length;
+  $('turnsum').textContent=D.kind==='sample'?'예시일의 지수 고점·저점입니다. 묶음별 시간차는 실시간 기록에서만 표시됩니다. 과거 전체의 통계는 아래 「지수가 꺾일 때」에 있습니다.':(D.turns.length?('지수가 0.3%p 넘게 되돌린 고점·저점 '+D.turns.length+'번'+(done.length?' · 앞뒤 15분이 다 지난 '+done.length+'번 가운데 태양이 먼저 꺾인 것 '+se+'번, 그림자가 늦게 꺾인 것 '+hl+'번':'')+'. 값이 약 40초마다 오는 동안에는 40초보다 짧은 차이는 가릴 수 없습니다.'):'아직 지수가 0.3%p 넘게 되돌린 고점·저점이 없습니다.');
+  if(D.turns.length)table($('turns'),[['꺾인 시각','l'],['','l'],['지수'],['태양 묶음'],['그림자 묶음'],['알 수 있었던 시각']],tr.slice(0,14).map(function(r){return [r[0].slice(0,D.kind==='sample'?5:8),r[1]>0?'고점':'저점',{t:sg(r[2])+'%',c:ud(r[2])},dtTxt(r[3])+(r[3]!=null&&!r[6]?' (잠정)':''),dtTxt(r[4])+(r[4]!=null&&!r[6]?' (잠정)':''),r[5].slice(0,D.kind==='sample'?5:8)]}));else $('turns').textContent='';
+  /* 신호 표 */
+  var sgs=D.sigs.slice().reverse();
+  $('signote').textContent='과거 검증에서 「통과」한 신호는 아직 없습니다. 아래는 같은 계산을 오늘 값에 그대로 돌린 참고 표시이며, 등급은 과거 성적입니다(관찰 = 비용을 빼고도 뒤 구간에서 이익이 남았지만 건수·확실함이 모자람, 미달 = 비용을 빼면 손실).'+(D.kind==='live'&&t&&t.mode!=='poll'?' 지금은 종목 값이 약 40초마다 와서 신호가 과거 검증(1분봉)보다 최대 40초 늦을 수 있습니다.':'');
+  if(sgs.length)table($('sigs'),[['시각','l'],['등급(과거)','l'],['갈래','l'],['방향','l'],['대상','l']],sgs.slice(0,16).map(function(r){return [r[0],gpill(r[3]),FAM[r[1]]||r[1],r[1]==='F3'?(r[2]>0?'매수 쪽':'매도 쪽(참고)'):(r[2]>0?'지수 상승 쪽':'지수 하락 쪽'),r[1]==='F3'?(r[5]||r[4]||'그림자 종목'):(r[2]>0?'KODEX 200·레버리지·선물 매수':'인버스·선물 매도')]}));else $('sigs').textContent=D.kind==='sample'?'':'아직 나온 신호가 없습니다.';
+  /* 오늘 순위 */
+  var rk=t&&t.rank;$('rankbox').hidden=!rk;
+  if(rk){$('rankinfo').textContent='최근 '+rk.win_min+'분, 약 '+rk.step+'초 간격 값 '+rk.n+'개 · 참고(하루치라 흔들림이 큽니다) · 오늘 위쪽 30종목에 태양 명단 '+rk.sun_in_top+'/'+rk.n_sun+', 아래쪽 30종목에 그림자 명단 '+rk.shadow_in_bot+'/'+rk.n_shadow;
+    var tag=function(v){return v==='sun'?'태양':v==='shadow'?'그림자':''};
+    table($('rk1'),[['먼저 가는 종목','l'],['앞섬 점수'],['같이 움직임'],['명단','l']],rk.lead.map(function(r){return [r[1],sg(r[2],3),nf(r[3],2),tag(r[4])]}));
+    table($('rk2'),[['늦게 오는 종목','l'],['앞섬 점수'],['같이 움직임'],['명단','l']],rk.lag.map(function(r){return [r[1],sg(r[2],3),nf(r[3],2),tag(r[4])]}))}
+  drawMembers(t);
+}
+
+/* ── 과거 검증 ── */
+function drawStatic(){
+  var d=S.data,c=S.cfg,p=S.persist;
+  $('hsum').textContent='자료 '+d8(d.first)+' ~ '+d8(d.last)+' 가운데 '+d.days+'거래일(전 종목 1분봉) · 그 전 20거래일로 고르고 다음 날 재는 방식으로 '+d.oos_days+'일을 다시 걸었습니다(앞 '+d.front_days+'일에서 신호 꼴을 고르고 뒤 '+d.test_days+'일로 시험). 수집이 진행되는 대로 날짜가 늘어납니다.';
+  /* 사다리 */
+  var order=['fut','etf','sun','shadow'],rows=order.map(function(k){return S.ladder.filter(function(r){return r.id===k})[0]}).filter(Boolean),mx=d3.max(rows,function(r){return Math.max(r.lead_share,r.lag_share)})||1;
+  var box=$('ladder');box.textContent='';rows.forEach(function(r){var w=el('div','dv'),nm=el('span','nm',r.label);w.appendChild(nm);
+    var L=el('div','side l'),bl=el('i','bar');bl.style.width=(100*r.lag_share/mx*0.8)+'%';L.appendChild(bl);L.appendChild(el('span','v',nf(r.lag_share)+'%'));w.appendChild(L);w.appendChild(el('i','mid'));
+    var R=el('div','side r'),br=el('i','bar');br.style.width=(100*r.lead_share/mx*0.8)+'%';R.appendChild(br);R.appendChild(el('span','v',nf(r.lead_share)+'%'));w.appendChild(R);box.appendChild(w)});
+  table($('laddertbl'),[['','l'],['먼저 간 몫'],['늦게 온 몫'],['앞섬 점수'],['확실함(t)'],['지수보다 먼저였던 날']],rows.map(function(r){return [r.label,nf(r.lead_share)+'%',nf(r.lag_share)+'%',sg(r.L,3),sg(r.t,1),nf(r.pos_days,0)+'%']}));
+  /* 꺾일 때 */
+  var T=S.turn,dl=T.delta||{};
+  $('turnnote').textContent='지수가 '+T.thr+'%p 넘게 되돌린 고점 '+T.n_high+'번·저점 '+T.n_low+'번을 한데 겹친 평균입니다(저점은 뒤집어 고점처럼). 0분이 지수가 꺾인 때이고, 선의 꼭대기가 0분보다 왼쪽이면 지수보다 먼저 꺾인 것입니다.';
+  legend($('lg2'),['idx','sun','shadow','fut']);
+  var C2={x:T.t,xdom:[T.t[0],T.t[T.t.length-1]],xticks:[-15,-10,-5,0,5,10,15],xfmt:function(v){return (v>0?'+':'')+v+'분'},tfmt:function(v){return v===0?'지수가 꺾인 때':(v<0?(-v)+'분 전':v+'분 뒤')},unit:'%p',dec:3,vline:0,h:260,xlabel:'지수가 꺾인 때부터',
+    series:['idx','sun','shadow','fut'].filter(function(k){return T.paths[k]}).map(function(k){return {label:LAB[k],color:COL[k],v:T.paths[k]}})};
+  lineChart($('ch2'),C2);S._c2=C2;
+  table($('turnshare'),[['지수가 꺾일 때','l'],['먼저 꺾임'],['같은 분'],['나중에 꺾임']],['fut','sun','shadow'].filter(function(k){return dl[k]}).map(function(k){return [LAB[k],nf(dl[k].early,0)+'%',nf(dl[k].same,0)+'%',nf(dl[k].late,0)+'%']}));
+  /* 성적표 */
+  var g={통과:0,관찰:0,미달:0};S.signals.forEach(function(s){if(g[s.grade]!=null)g[s.grade]++});
+  $('gsum').textContent='수수료·세금·호가 한 칸씩의 손해를 뺀 수익률입니다. 통과 '+g.통과+' · 관찰 '+g.관찰+' · 미달 '+g.미달+'. '+(d.test_clean?'':'태양·그림자 정의를 세 번 고치는 동안 뒤 구간 성적을 봤기 때문에, 지금 뒤 구간('+d8(d.test_first)+' ~ '+d8(d.last)+') 숫자는 깨끗한 시험이 아닙니다. 정의는 '+d.frozen+'에 동결했고, 그 뒤에 더해지는 날짜가 진짜 시험입니다.');
+  var vtxt=function(s){var v=s.variant;if(!v)return '–';return s.fam==='F2'?('되돌림 '+v.th+'%p · '+v.h+'분 보유'):(v.m+'분 폭 · '+v.z+'배 · '+v.h+'분 보유')};
+  table($('sigtbl'),[['갈래','l'],['대상','l'],['등급','l'],['뒤 구간 평균'],['무조건 진입 대비'],['뒤 구간 건·일'],['비용 전'],['이긴 비율'],['우연일 확률'],['앞 구간 평균'],['고른 꼴','l']],
+    S.signals.map(function(s){var f=s.front||{},t=s.test||{};return [s.fam_label,s.target_label,gpill(s.grade),{t:sg(t.mean,3)+'%',c:ud(t.mean)},{t:t.excess==null?'–':sg(t.excess,3)+'%p'+(s.p_ex==null?'':' (p '+nf(s.p_ex,3)+')'),c:ud(t.excess)},(t.n||0)+'건 · '+(t.days||0)+'일',sg(t.gross,3)+'%',nf(t.hit,0)+'%',s.p==null?'–':nf(s.p,3),{t:sg(f.mean,3)+'%',c:ud(f.mean)},vtxt(s)]}));
+  var rb=$('rulebox');rb.textContent='';[S.rules.rule,S.rules.grade,'무조건 진입 대비 = 같은 날 신호를 낼 수 있는 모든 분(09:05~15:10)에 같은 대상·방향·보유 시간·비용으로 들어갔을 때의 평균과 견준 값입니다. 그날 시장이 그냥 오르내린 몫을 가려 보려는 참고 값이고, 등급에는 쓰지 않습니다.','체결 가정: '+S.rules.fill,'수익률: '+S.rules.returns].forEach(function(x){if(x)rb.appendChild(el('p','',x))});
+  $('memnote').textContent=d8(S.live.window[0])+' ~ '+d8(S.live.window[1])+' 20거래일로 고른 명단입니다(거래대금 상위 '+c.NU+'종목 가운데 지수와 닮은 정도가 큰 절반 '+c.n_shape+'종목에서). 그 가운데 지수보다 먼저 간 종목은 '+nf(c.dist.pos,0)+'%뿐이고, 통계로 뚜렷하게 먼저인 종목은 '+c.dist.t2+'개, 뚜렷하게 늦는 종목은 '+c.dist.tm2+'개입니다. 다음 날에도 같은 쪽이었던 비율(표본 밖): 태양 '+nf(p.sun.same_side)+'% · 그림자 '+nf(p.shadow.same_side)+'%.';
+  drawMembers(RT.tick);
+  var lim=$('limits');lim.textContent='';[
+    '태양 쪽은 약합니다. 1분 눈금에서 태양 묶음이 지수보다 먼저 간다는 증거는 표본 밖에서 뚜렷하지 않습니다(확실함 t '+sg((S.ladder.filter(function(r){return r.id==='sun'})[0]||{}).t,1)+', 다음 날에도 먼저였던 비율 '+nf(p.sun.same_side)+'%). 그림자 쪽(늦게 따라옴)은 뚜렷합니다(t '+sg((S.ladder.filter(function(r){return r.id==='shadow'})[0]||{}).t,1)+', '+nf(p.shadow.same_side)+'%).',
+    '그림자는 대부분 우선주입니다. 본주가 움직인 뒤 1~3분 늦게 따라오지만, 호가 간격과 거래세가 그 폭보다 커서 따라잡기 매매는 비용을 빼면 손실이었습니다.',
+    '선물과 KODEX 200이 지수보다 먼저 가는 것으로 나오는 데에는 계산 방식의 몫이 섞여 있습니다. 과거 검증의 지수는 종목 1분 종가로 다시 만든 시가총액 가중 지수라, 거래가 뜸한 종목의 옛 값이 섞여 실제보다 느리게 움직입니다.',
+    '실시간 1단계(지금): 종목 값은 테마 강세 수집이 받는 값을 함께 써서 약 40초마다 옵니다(한국투자 호출을 늘리지 않음). 40초보다 짧은 시간차는 보이지 않습니다. PC 분봉 수집이 끝나면 태양·그림자 30종목을 5초마다 받는 2단계로 자동으로 바뀝니다.',
+    '빠진 날: '+(d.missing&&d.missing.length?d.missing.map(d8).join(', ')+' (PC에서 아직 묶이지 않은 날 — 채워지면 자동으로 들어갑니다)':'없음')+'. 선물 1분봉이 있는 날 '+d.fut_days+'일.',
+    '원자료: '+d.src+'. 만든 때 '+S.built+'.'
+  ].forEach(function(x){lim.appendChild(el('li','',x))});
+  var hi=$('history');hi.textContent='';(d.history||[]).forEach(function(x){hi.appendChild(el('li','',x))});
+  $('foot').textContent='조회·계산만 하며 주문은 내지 않습니다. 통과 기준과 비용 가정은 잠금 파일(lead/rules.json)에 있고 사용자만 바꿉니다. 투자 권유 아님.';
+}
+function drawMembers(t){
+  if(!S)return;var mem=(t&&t.mem)||{},live=!!(t&&t.date===today());
+  var head=[['종목','l'],['확실함(t)'],['먼저 간 몫'],['늦게 온 몫'],['닮은 정도'],['베타'],['지수 비중'],['하루 거래대금'],[live?'오늘':'최근 값']];
+  var row=function(r){var v=mem[r.code];return [r.name,sg(r.t,1),nf(r.lead_share)+'%',nf(r.lag_share)+'%',nf(r.c5,2),nf(r.beta,2),nf(r.w,2)+'%',Math.round(r.adv).toLocaleString()+'억',v==null?'–':{t:sg(v)+'%',c:ud(v)}]};
+  table($('suns'),head,S.suns.map(row));table($('shadows'),head,S.shadows.map(row));table($('bigs'),head,(S.big||[]).map(row));
+}
+function tog(btn,box,fn){btn.addEventListener('click',function(){var on=box.hidden;box.hidden=!on;btn.setAttribute('aria-pressed',on?'true':'false');if(on)fn()})}
+tog($('tb1'),$('tbl1'),function(){if(C1)dataTable($('tbl1'),C1,40)});tog($('tb2'),$('tbl2'),function(){if(S&&S._c2)dataTable($('tbl2'),S._c2,31)});
+var rz=null;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){drawLive();if(S&&S._c2)lineChart($('ch2'),S._c2)},200)});
+fetch('data/lead.json?t='+Math.floor(Date.now()/60000),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('자료 파일 '+r.status);return r.json()}).then(function(j){S=j;drawStatic();drawLive()}).catch(function(e){var b=$('err');b.hidden=false;b.textContent='자료를 읽지 못했습니다: '+e.message});
+loadLast();poll();conn();setInterval(poll,60000);setInterval(loadLast,300000);setInterval(function(){if(RT.series)drawLive()},30000);
+</script>
+</body>
+</html>

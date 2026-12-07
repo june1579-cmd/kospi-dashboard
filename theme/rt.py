@@ -36,10 +36,15 @@ def sess_of(n):
     return 'done'
 
 
-def quotes(k, codes, mkt='UN'):
-    """여러 종목 시세 → {코드: (현재가, 기준가, 누적 거래대금 원)} 와 실패한 호출 수"""
-    out = {}; bad = 0
+def quotes(k, codes, mkt='UN', early=None, n_early=0):
+    """여러 종목 시세 → {코드: (현재가, 기준가, 누적 거래대금 원)} 와 실패한 호출 수.
+    early 가 있으면 앞쪽 n_early 종목을 받은 바로 그때 early(그때까지 받은 값)을 한 번 부른다(태양·그림자 lead 용, 2026-12-07 — 실패해도 조회는 이어진다)"""
+    out = {}; bad = 0; fired = early is None
     for i in range(0, len(codes), 30):
+        if not fired and i >= n_early:
+            fired = True
+            try: early(out)
+            except Exception: pass
         p = {}
         for j, c in enumerate(codes[i:i + 30], 1): p[f'FID_COND_MRKT_DIV_CODE_{j}'] = mkt; p[f'FID_INPUT_ISCD_{j}'] = c
         r = k.get(Q + 'intstock-multprice', 'FHKST11300006', p, tries=3)
@@ -113,6 +118,12 @@ def main():
     k = KIS(gap=a.gap)
     if not k.ok(): print('한국투자 키 없음 — 끝'); return
     M, G = core.load_map(); codes = sorted(M['stocks'], key=lambda c: -M['stocks'][c][3]); layer = {g[0]: g[1] for g in G}; members = {g[0]: g[3] for g in G}
+    # 태양·그림자(lead, 2026-12-07): 그 대상 종목(300)을 한 바퀴의 맨 앞에서 받고, 받자마자 중계 leadpx 채널로도 보낸다. 한국투자 호출은 늘지 않고, 실패해도 테마 강세는 그대로 돈다
+    lead_hook = None; n_lead = 0
+    try:
+        from lead import hook as lead_hook
+        codes, n_lead = lead_hook.order(codes)
+    except Exception as e: lead_hook = None; n_lead = 0; print('lead 고리 없음(테마 강세는 그대로):', type(e).__name__, flush=True)
     try: BASE = json.load(open(os.path.join(ROOT, 'theme', 'data', 'base.json'), encoding='utf-8'))
     except Exception: BASE = {}
     base = BASE.get('share') or None
@@ -194,7 +205,8 @@ def main():
                 except Exception as e: print('개장 전 기준값 실패', type(e).__name__, flush=True)
             time.sleep(min(20, max(1, (n.replace(hour=8, minute=0, second=0) - n).total_seconds()))); continue
         try:
-            q, bad = quotes(k, codes)
+            ev = (lambda o, _t=t0: lead_hook.push(o, _t, today)) if (lead_hook is not None and n_lead and ss == 'reg' and not a.once) else None
+            q, bad = quotes(k, codes, early=ev, n_early=n_lead)
             if len(q) < 0.7 * len(codes): raise RuntimeError(f'시세 {len(q)}/{len(codes)}개뿐(실패한 호출 {bad})')
             if first is None: first = {c: v[2] for c, v in q.items()}
             if ss == 'pre': snap = {c: (100.0 * (v[0] / v[1] - 1), v[2]) for c, v in q.items() if v[2] > 0 and (first.get(c, 0) == 0 or v[2] != first.get(c))}
