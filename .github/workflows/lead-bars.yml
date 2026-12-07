@@ -11,6 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      days: {description: '한 번 받아 볼 날(YYYYMMDD) — 사용자가 지시한 날만. 넣으면 PC 수집 중이어도 그 날만 받아 파일로만 남기고 lead-data 에는 올리지 않음', default: ''}
 permissions:
   actions: write
   contents: write
@@ -51,21 +52,24 @@ jobs:
           )
           echo "poll=$P" >> "$GITHUB_OUTPUT"; echo "PC 수집 완료 여부(1 = 끝남 → 받기 시작): $P"
       - uses: actions/checkout@v4
-        if: ${{ steps.pc.outputs.poll == '1' }}
+        if: ${{ steps.pc.outputs.poll == '1' || github.event.inputs.days != '' }}
         with: {ref: lead-data, path: _ld}
       - uses: actions/setup-python@v5
-        if: ${{ steps.pc.outputs.poll == '1' }}
+        if: ${{ steps.pc.outputs.poll == '1' || github.event.inputs.days != '' }}
         with: {python-version: '3.12'}
       - name: 받기 → 묶기
-        if: ${{ steps.pc.outputs.poll == '1' }}
+        if: ${{ steps.pc.outputs.poll == '1' || github.event.inputs.days != '' }}
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
         run: |
           pip install -q numpy==2.5.3 pandas==3.0.5 pyarrow==26.0.1 requests==2.34.2
-          python lead/bars.py --out _ld/bars --max 3
+          if [ -n "${{ github.event.inputs.days }}" ]; then mkdir -p _one/bars && python lead/bars.py --out _one/bars --days "${{ github.event.inputs.days }}"; else python lead/bars.py --out _ld/bars --max 3; fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event.inputs.days != '' }}
+        with: {name: lead-bars-one, path: _one/bars, retention-days: 7}
       - name: 저장(lead-data 가지)
-        if: ${{ always() && steps.pc.outputs.poll == '1' }}
+        if: ${{ always() && steps.pc.outputs.poll == '1' && github.event.inputs.days == '' }}
         run: |
           [ -d _ld/.git ] || { echo "자료 가지 없음"; exit 0; }
           cd _ld; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"

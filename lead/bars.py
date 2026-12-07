@@ -70,12 +70,12 @@ def collect(kis, ds, codes, src):
 
 
 def main(kis=None, now=None):
-    ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True); ap.add_argument('--max', type=int, default=3); ap.add_argument('--gap', type=float, default=0.15)
+    ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True); ap.add_argument('--max', type=int, default=3); ap.add_argument('--gap', type=float, default=0.15); ap.add_argument('--days', default='', help='받을 날을 직접 지정(YYYYMMDD,쉼표) — 한 번 돌려 볼 때')
     ap.add_argument('--themes', default=os.path.join(ROOT, 'theme', 'data', 'themes.json')); a = ap.parse_args()
     n = now or datetime.now(KST)
     try: hol = set(json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays') or [])
     except Exception: hol = set()
-    days = want_days(a.out, n.date(), hol, a.max, n.hour * 100 + n.minute)
+    days = [x for x in a.days.split(',') if x] if a.days else want_days(a.out, n.date(), hol, a.max, n.hour * 100 + n.minute)
     if not days: print('받을 날 없음'); return 0
     M = json.load(open(a.themes, encoding='utf-8')); codes = sorted(c for c, v in M['stocks'].items() if v[1] == 'K') + ETF
     if kis is None:
