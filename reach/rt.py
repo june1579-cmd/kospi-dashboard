@@ -202,7 +202,7 @@ async def run(a):
     if a.ticks:
         day = now().strftime('%Y-%m-%d'); tp = os.path.join(a.ticks, 'flow', day[:7], day + '_tick.csv'); os.makedirs(os.path.dirname(tp), exist_ok=True)
         nw = not os.path.exists(tp); tk = open(tp, 'a', buffering=1)
-        if nw: tk.write('ts,fut,cumvol,buy,sell,n,k200\n')
+        if nw: tk.write('ts,fut,cumvol,buy,sell,n,k200,lag\n')   # lag(2026-12-07 대시보드 연구소): 그 1초 동안 받은 선물 체결의 (받은 시각 − 거래소 체결 시각) 평균(초). 호출을 늘리지 않는다 — 이미 받는 체결 통보의 체결 시각 칸만 읽음
     while now() < end:
         try:
             async with websockets.connect(WS, ping_interval=None, open_timeout=15) as ws:
@@ -229,11 +229,15 @@ async def run(a):
                                     if not shown: shown = True; print('선물 체결 한 줄(칸 수', len(raw), ')', raw[:40], flush=True)
                                     v = fnum(raw[9]) or 0.0
                                     if lastp is not None and d['p'] != lastp: dirn = 1 if d['p'] > lastp else -1
-                                    lastp = d['p']; s1 = now().strftime('%H:%M:%S')
+                                    lastp = d['p']; n1 = now(); s1 = n1.strftime('%H:%M:%S')
                                     if s1 != sec:
-                                        if agg: tk.write(f"{sec},{agg[0]},{agg[1]},{agg[2]:.0f},{agg[3]:.0f},{agg[4]},{(st['S'] or {}).get('p', '')}\n")
-                                        sec = s1; agg = [d['p'], raw[10], 0.0, 0.0, 0]
+                                        if agg: tk.write(f"{sec},{agg[0]},{agg[1]},{agg[2]:.0f},{agg[3]:.0f},{agg[4]},{(st['S'] or {}).get('p', '')},{(f'{agg[5] / agg[6]:.2f}' if agg[6] else '')}\n")
+                                        sec = s1; agg = [d['p'], raw[10], 0.0, 0.0, 0, 0.0, 0]
                                     agg[0] = d['p']; agg[1] = raw[10]; agg[4] += 1
+                                    tt = str(d.get('t') or '')                      # 거래소 체결 시각 HHMMSS(초 단위로 잘려 있어 늦음이 평균 0.5초쯤 크게 나온다)
+                                    if len(tt) >= 6 and tt[:6].isdigit():
+                                        lg = (n1.hour * 3600 + n1.minute * 60 + n1.second + n1.microsecond / 1e6) - (int(tt[:2]) * 3600 + int(tt[2:4]) * 60 + int(tt[4:6]))
+                                        if -3600 < lg < 3600: agg[5] += lg; agg[6] += 1
                                     if dirn > 0: agg[2] += v
                                     elif dirn < 0: agg[3] += v
                                 except Exception as e:
