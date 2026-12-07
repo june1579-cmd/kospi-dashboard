@@ -9,6 +9,7 @@
   "kis-rate-recheck.yml",
   "kis-token.yml",
   "krx-pub-watch.yml",
+  "lead-bars.yml",
   "lead-rt.yml",
   "lead.yml",
   "money-rt.yml",
@@ -28,7 +29,7 @@
   "usk.yml",
   "watchdog.yml"
  ],
- "entries": 65,
+ "entries": 66,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
