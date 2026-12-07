@@ -1,0 +1,64 @@
+# 태양·그림자(선행·후행) — 과거 검증과 웹판 자료 계산 (2026-12-07 사용자 요청
+#   "실시간으로 하락이나 상승을 먼저 하는 선 반영 주도주를 찾아 … 늦게 반응하는 종목을 찾아 고점과 저점을 분석 · 선행 종목 = 태양, 늦게 반응하는 종목 = 그림자").
+#   ① 날마다 그날 전 20거래일만 보고 태양·그림자 종목을 고르고(코스피 거래대금 상위 300), 그날(표본 밖)에도 먼저·나중이었는지 잰다
+#   ② 지수 고점·저점 앞뒤의 시간차, 신호 세 갈래(선행 격차·태양 전환·그림자 따라잡기)의 비용 뺀 성적 → 통과/관찰/미달(lead/rules.json — 사용자만 바꿈)
+#   ③ 다음 거래일 명단과 신호 크기 기준 → docs/lead/data/lead.json (웹판 docs/lead/ 와 실시간 수집 lead-rt 가 읽는다)
+#   자료: lead-data 가지(1분 묶음) · reach-bars 가지(선물 1분봉). 저장소 파일만 읽는다 — 한국투자·KRX·카카오 호출 없음, 주문 없음.
+#   평일 20:33(저녁 실시간 수집이 끝난 뒤) + 코드·자료 요청(lead/trigger.txt)이 올라올 때. 자기 줄(lead)에서만 돈다 — 다른 수집·계산을 기다리게 하지 않는다.
+#   규칙(lead/rules.json: 비용·통과 기준)은 사용자만 바꾼다. 바꾸면 아래 RULES_SHA 도 함께 바꿔야 계산이 다시 돈다.
+name: lead
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '33 11 * * 1-5'   # 20:33 KST 월~금
+  push:
+    branches: [main]
+    paths: ['lead/hist.py', 'lead/core.py', 'lead/rules.json', 'lead/trigger.txt', '.github/workflows/lead.yml']
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+permissions:
+  actions: write      # 깨우기 중복 확인(ops/wake/guard.py)이 늦게 온 예약 실행을 스스로 취소할 때 씀
+  contents: write
+concurrency:
+  group: lead
+  cancel-in-progress: false
+env:
+  RULES_SHA: '3f4b3e4591fc04e742343dd8e61452253e4f84dc09b05843afa3b3c8aaa561dc'
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Seoul
+      PYTHONHASHSEED: '0'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - name: 잠금 규칙 확인
+        run: |
+          H=$(sha256sum lead/rules.json | cut -d' ' -f1)
+          if [ "$H" != "$RULES_SHA" ]; then echo "::error::lead/rules.json 이 잠금 값과 다릅니다. 규칙은 사용자만 바꿉니다(바꿨다면 RULES_SHA 도 함께)."; exit 1; fi
+          echo "잠금 규칙 맞음"
+      - uses: actions/checkout@v4
+        with: {ref: lead-data, path: _ld}
+      - uses: actions/checkout@v4
+        with: {ref: reach-bars, path: _rb, sparse-checkout: bars/fut}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q numpy==2.5.3
+      - name: 걷기 전진 검증 · 다음 거래일 명단 · 웹판 자료
+        run: python lead/hist.py --bars _ld/bars --fut _rb/bars/fut --out docs/lead/data
+      - name: 저장
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A docs/lead/data
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -q -m "태양·그림자 $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break || sleep 10; done
