@@ -20,7 +20,8 @@
            단 만기 당일 위클리의 정산가는 KRX 가 0, 공개 API 는 빈칸이라 빈칸으로 둔다(214줄, 쓰는 곳 없음).
          · fut_front_daily.csv : 근월물 주간 줄(정산가 포함 확정값) — 한투 임시 줄·KRX 저녁(잠정) 줄을 바꾼다.
            시험 4: 월물이 바뀌는 날 8일 포함 13일 모든 칸 같음(표준코드는 확인 숫자 규칙으로 계산, 등락 구분 칸만 빈칸).
-KRX 로그인으로 남는 것(deriv/collect.py): 투자자별(inv), 베이시스(basis), 대표 내재변동성(iv), KRX 공표 풋/콜(pcr).
+         · k200_long.csv / kospi_long.csv : 거래량·거래대금·상장시가총액(KOSPI 시리즈 일별시세, 2026-12-07 승인) — 확정 KRX 줄과 세 칸이 같은 지수 이름만 씀.
+KRX 로그인으로 남는 것(deriv/collect.py): 투자자별(inv), 베이시스(basis), 대표 내재변동성(iv), KRX 공표 풋/콜(pcr), 옵션 행사가별(그날 저녁 잠정).
 있던 KRX 확정 줄은 건드리지 않는다. 값이 없으면 빈칸으로 둔다(추정으로 채우지 않음). 비밀값은 로그에 찍지 않는다.
 
 실행: python fo/collect_open.py kis open --deriv <deriv-research 의 deriv/data>      (check: 쓰지 않고 대조만 — reach/fosrc_probe4.py)
@@ -435,6 +436,47 @@ def open_fill(dv):
         wr(df, p, f"{SRC_OPEN} {', '.join(dates)}")
 
 
+IDX_CAND = {'k200_long': ['코스피200'], 'kospi_long': ['코스피', '코스피(외국주포함)']}
+
+
+def open_index(dv):
+    """2026-12-07(사용자 "kospi 시리즈 일별시세정보 신청완료" → 승인 확인): KRX 공개 API idx/kospi_dd_trd(D 일 자료는 D+1 아침)로
+    k200_long·kospi_long 의 거래량·거래대금·상장시가총액을 채운다 — 한국투자 줄(빈칸)과 그날 저녁에 받은 KRX 잠정 줄이 대상.
+    어느 지수 이름이 기존 KRX(pykrx) 값과 같은지는 실행마다 '확정된 KRX 줄' 하나와 세 칸을 대조해 정한다(같은 이름이 없으면 채우지 않음).
+    시험 7(2026-12-07): 코스피200 은 확정된 날 세 칸 모두 같음(2020-01-02·11-27·12-03). 시·고·저·종도 공개 API 와 같은지 확인한 줄만 바꾼다."""
+    days = [d for d in trading_days(dv, 15) if d < TODAY]
+    for name, cands in IDX_CAND.items():
+        df, p = rd(dv, name)
+        if df is None: continue
+        d = df['날짜'].str[:10]; kisrow = df['원본'].str.startswith(SRC_KIS); prov = (df['수집시각'].str[:10] == d) & ~kisrow & ~df['원본'].str.startswith(SRC_OPEN)
+        need = [x.isoformat() for x in days if ((d == x.isoformat()) & (kisrow | prov)).any()]
+        if not need: continue
+        ref = df[~kisrow & ~prov & ~df['원본'].str.startswith(SRC_OPEN) & (d >= days[0].isoformat())]
+        if not len(ref): log(f'{name}: 대조할 확정 KRX 줄이 없어 채우지 않음'); continue
+        r0 = ref.iloc[-1]; rows, why = kopen('idx/kospi_dd_trd', r0['날짜'][:10].replace('-', ''))
+        if rows is None: log(f'{name}: 공개 API 지수 일별 응답 없음({why}) — 승인 전이면 다음 실행에서'); return
+        pick_nm = None
+        for nm in cands:
+            x = next((y for y in rows if str(y.get('IDX_NM', '')).replace(' ', '') == nm), None)
+            if x and all(num(x.get(a)) == num(r0[c]) for a, c in (('ACC_TRDVOL', '거래량'), ('ACC_TRDVAL', '거래대금'), ('MKTCAP', '상장시가총액'))): pick_nm = nm; break
+        if not pick_nm: log(f'{name}: 공개 API 이름 {cands} 가운데 {r0["날짜"][:10]} 확정 값과 같은 것이 없어 채우지 않음'); continue
+        put = 0
+        for ds in need:
+            rows, why = kopen('idx/kospi_dd_trd', ds.replace('-', ''))
+            if rows is None: log(f'{name} {ds}: 응답 없음({why})'); break
+            if not rows: log(f'{name} {ds}: 아직 안 열림'); break
+            x = next((y for y in rows if str(y.get('IDX_NM', '')).replace(' ', '') == pick_nm), None)
+            i = df.index[(d == ds) & (kisrow | prov)]
+            if x is None or not len(i): continue
+            i = i[-1]
+            if not all(abs((num(x.get(a)) or -1) - (num(df.at[i, c]) or -2)) < 0.006 for a, c in (('OPNPRC_IDX', '시가'), ('HGPRC_IDX', '고가'), ('LWPRC_IDX', '저가'), ('CLSPRC_IDX', '종가'))):
+                log(f'{name} {ds}: 시·고·저·종이 공개 API 와 달라 채우지 않음'); continue
+            for a_, c in (('ACC_TRDVOL', '거래량'), ('ACC_TRDVAL', '거래대금'), ('MKTCAP', '상장시가총액')): df.at[i, c] = str(int(num(x.get(a_))))
+            df.at[i, '수집시각'] = STAMP; df.at[i, '원본'] = f'{SRC_OPEN}(거래량·거래대금·시가총액 — {pick_nm}) · 시가·고가·저가·종가 같음 확인'; put += 1
+            time.sleep(0.3)
+        if put: wr(df, p, f'{SRC_OPEN} 거래량·거래대금·시가총액 {put}일({pick_nm})')
+
+
 # ------------------------------------------------------------------ 실행
 def main():
     ap = argparse.ArgumentParser()
@@ -452,6 +494,8 @@ def main():
     if 'open' in a.modes:
         try: open_fill(a.deriv)
         except Exception as e: log(f'open 실패: {e!r}'[:300])
+        try: open_index(a.deriv)
+        except Exception as e: log(f'open_index 실패: {e!r}'[:300])
     log('바뀐 파일: ' + ('; '.join(CHANGED) if CHANGED else '없음'))
     out = os.path.join(a.deriv, '..', 'out')
     if os.path.isdir(out):
