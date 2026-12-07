@@ -1,9 +1,10 @@
 {
- "holder": "",
- "last": "money (main)",
- "released": "2026-12-07T09:58:32+00:00",
+ "holder": "47798715318-1-krx",
+ "who": "fo-dashboard (main)",
+ "at": "2026-12-07T10:18:35+00:00",
+ "until": "2026-12-07T12:48:35+00:00",
  "day": "2026-12-07",
- "n": 22,
+ "n": 23,
  "log": [
   "04:18 short-backfill (main)",
   "07:36 krx-pub-watch (main)",
@@ -26,6 +27,7 @@
   "18:06 krx-pub-watch (main)",
   "18:26 krx-pub-watch (main)",
   "18:51 krx-pub-watch (main)",
-  "18:57 money (main)"
+  "18:57 money (main)",
+  "19:18 fo-dashboard (main)"
  ]
 }
