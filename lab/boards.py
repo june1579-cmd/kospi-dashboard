@@ -138,6 +138,47 @@ def _paper(root):
     return out
 
 
+def _lead(root):
+    """태양·그림자(2026-12-08 편입). 이 판은 날마다 예측을 내는 판이 아니라, 신호 꼴마다 과거를 걷기 전진으로 시험해
+    등급(통과/관찰/미달)을 스스로 매긴다. 그래서 '신호 하나 = 한 줄'로 읽고, 건수·이긴 비율·순수익은 판이 낸 묶음 값(agg)을 그대로 쓴다.
+    채점을 새로 하지 않는다 — 잠금 규칙 lead/rules.json 으로 판이 매긴 결과만 읽는다."""
+    d = jload(os.path.join(root, 'docs/lead/data/lead.json'), {}) or {}
+    asof = str(d.get('asof') or '')
+    date = '%s-%s-%s' % (asof[:4], asof[4:6], asof[6:8]) if len(asof) == 8 else None
+    data = d.get('data') or {}
+    out = []
+    for g in d.get('signals') or []:
+        t = g.get('test') or {}
+        n, mean = t.get('n'), num(t.get('mean'))
+        if not n or mean is None:
+            continue
+        grade = g.get('grade')
+        v = g.get('variant') or {}
+        checks = {}
+        if grade in ('통과', '미달'):
+            checks['통과 기준'] = grade == '통과'
+        out.append({
+            'id': 'lead|sig|%s:%s' % (g.get('fam'), g.get('target')), 'board': 'lead',
+            'sub': '%s → %s' % (g.get('fam_label'), g.get('target_label')), 'item': '신호 묶음(뒤 구간 시험)',
+            'date': date, 'made': d.get('built'), 'live': False, 'late': False,
+            'pred': '꼴 %s' % ' '.join('%s=%s' % (k, v[k]) for k in v),
+            'actual': mean, 'checks': checks, 'miss': mean, 'p': None, 'brier': None,
+            'agg': {'check': '이긴 거래', 'n': int(n), 'rate': num(t.get('hit')), 'days': t.get('days'), 'grade': grade,
+                    'mean': mean, 'gross': num(t.get('gross')), 'base': num(t.get('base')), 'excess': num(t.get('excess')),
+                    'pval': num(g.get('p')), 'asof': date, 'test_clean': data.get('test_clean')}})
+    for key, name in (('sun', '태양'), ('shadow', '그림자')):
+        ps = (d.get('persist') or {}).get(key) or {}
+        if ps.get('n') and num(ps.get('same_side')) is not None:
+            out.append({
+                'id': 'lead|persist|%s' % key, 'board': 'lead',
+                'sub': '%s 명단 — 다음 날에도 같은 쪽이었나' % name, 'item': '명단 유지(표본 밖)',
+                'date': date, 'made': d.get('built'), 'live': False, 'late': False,
+                'pred': '전 20거래일로 고른 명단', 'actual': num(ps.get('same_side')), 'checks': {}, 'miss': None,
+                'p': None, 'brier': None,
+                'agg': {'check': '명단 유지', 'n': int(ps['n']), 'rate': num(ps.get('same_side')), 'grade': None, 'asof': date}})
+    return out
+
+
 def collect(root):
     """네 판의 기록과 그날 시장 움직임(코스피200 고가·저가·종가 %, 예측 검증단 기록)을 돌려준다."""
     recs, market, errors = [], {}, []
@@ -145,7 +186,7 @@ def collect(root):
         recs, market = _reach(root)
     except Exception as e:
         errors.append('장중 도달 확률 기록을 읽지 못함: %s' % str(e)[:120])
-    for name, fn in (('통합 결론', _verdict), ('선물옵션', _fo), ('모의투자', _paper)):
+    for name, fn in (('통합 결론', _verdict), ('선물옵션', _fo), ('모의투자', _paper), ('태양·그림자', _lead)):
         try:
             recs += fn(root)
         except Exception as e:                            # 한 판을 못 읽어도 나머지는 계속

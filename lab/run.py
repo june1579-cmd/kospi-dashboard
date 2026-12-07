@@ -24,7 +24,7 @@ import boards                                              # noqa: E402
 import rt_speed                                            # noqa: E402
 from common import ROOT, config, jload, jsave, pct, stamp, today   # noqa: E402
 
-ORDER = ['reach', 'verdict', 'fo', 'paper']
+ORDER = ['reach', 'verdict', 'fo', 'paper', 'lead']
 TRACKS = ['일정과 방식', '빠른 실시간 수집', '문제점 해결', '틀린 결과 개선', '더 필요한 자료', '실패 원인 분석']
 
 
@@ -57,6 +57,17 @@ def scorecard(recs, cfg):
         row['miss_n'] = sum(1 for x in rs if is_miss(x))
         last5 = rs[-5:]
         row['recent'] = {'n': len(last5), 'miss': sum(1 for x in last5 if is_miss(x))}
+        ag = rs[-1].get('agg') if len(rs) == 1 else None
+        if ag:                                              # 판이 스스로 낸 묶음 성적(태양·그림자) — 그대로 옮긴다
+            n = ag.get('n') or 0
+            rate = ag.get('rate')
+            row['n'], row['n_live'] = n, 0
+            row['checks'] = {ag.get('check') or '적중': {'n': n, 'ok': int(round((rate or 0) * n / 100.0)), 'rate': rate}}
+            row['recent'] = {'n': 0, 'miss': 0}
+            row['grade'] = ag.get('grade')
+            if ag.get('mean') is not None:
+                row['note'] = '[%s] 거래당 순수익 %+.3f%% · 같은 날 무조건 진입 대비 %+.3f%% · 뒤 구간 %s일' % (
+                    ag.get('grade'), ag['mean'], ag.get('excess') or 0.0, ag.get('days'))
         if board == 'paper':
             nets = [x['miss'] for x in rs if x.get('miss') is not None]
             row['net_sum'] = round(sum(nets), 2) if nets else None     # 거래별 순수익률의 단순 합계
@@ -115,10 +126,22 @@ def failures(recs, market, notes):
         if r['id'] in streak:
             tags.append('같은 쪽으로 세 번 넘게 잇달아 틀림(치우침)')
             kinds.add('모형')
+        ag = r.get('agg')
+        if ag:                                              # 신호 묶음이 통과 기준에 못 미친 까닭을 숫자로 가른다
+            tags = []
+            g, m, ex = ag.get('gross'), ag.get('mean'), ag.get('excess')
+            if g is not None and m is not None and g > 0 > m:
+                tags.append('비용에 먹힘(비용 전 %+.3f%% → 비용 뒤 %+.3f%%)' % (g, m)); kinds.add('모형')
+            elif g is not None and g <= 0:
+                tags.append('방향부터 맞지 않음(비용 전에도 %+.3f%%)' % g); kinds.add('모형')
+            if ex is not None:
+                tags.append('같은 날 아무 때나 들어간 것보다 %s(%+.3f%%p)' % ('나음' if ex > 0 else '못함', ex))
+            if ag.get('test_clean') is False:
+                tags.append('뒤 구간을 이미 본 적이 있음 — 새 날짜가 쌓여야 깨끗한 시험이 됨'); kinds.add('자료')
         if r.get('late'):
             tags.append('늦게 나온 기록')
             kinds.add('일정')
-        if not r.get('live'):
+        if not r.get('live') and not r.get('agg'):
             tags.append('다시 계산한 기록(실제로 낸 값이 아님)')
         if not tags:
             tags.append('규칙으로 가른 원인 없음 — 총괄이 직접 살필 것')
@@ -191,6 +214,16 @@ def diagnose(score, fails, rt_today, cfg, errors):
             elif name == '수익' and n >= 10 and rate < 45.0:
                 tasks.append({'track': '틀린 결과 개선', 'board': row['board'], 'weight': (45.0 - rate) / 2.0,
                               'title': '%s — 이긴 거래 %s%%(%d건)' % (tag, rate, n), 'n': n, 'route': route(row['board'])})
+    lead = [r for r in score if r['board'] == 'lead' and r.get('grade')]
+    if lead:
+        cnt = {}
+        for r in lead:
+            cnt[r['grade']] = cnt.get(r['grade'], 0) + 1
+        tasks.append({'track': '틀린 결과 개선', 'board': 'lead', 'weight': 11.0,
+                      'title': '태양·그림자 — 신호 %d개 가운데 %s. 미달의 원인(비용에 먹힘 / 방향부터 안 맞음 / 무조건 진입보다 못함)은 실패 원인 장부에 갈라 둠' % (
+                          len(lead), ' · '.join('%s %d' % (k, cnt[k]) for k in ('통과', '관찰', '미달') if k in cnt)),
+                      'n': len(lead), 'route': route('lead')})
+    asof = max([f.get('date') or '' for f in fails if f['board'] == 'lead'] + [''])
     seen = set()
     for f in fails:
         if any('치우침' in t for t in f['tags']):
@@ -271,6 +304,9 @@ def main():
         if any(f.get('state') != '기록 없음' for f in rt_today['feeds'].values()):
             rt_hist = [x for x in rt_hist if x.get('date') != date] + [rt_today]
             rt_hist = sorted(rt_hist, key=lambda x: x.get('date') or '')[-180:]
+    la = max([r.get('date') or '' for r in recs if r['board'] == 'lead'] + [''])
+    if la and (date > la) and (int(date[:4]) * 372 + int(date[5:7]) * 31 + int(date[8:10])) - (int(la[:4]) * 372 + int(la[5:7]) * 31 + int(la[8:10])) > 30:
+        errors.append('태양·그림자 과거 검증 자료가 %s 에서 멈춰 있음(PC 분봉 수집이 끝나면 이어지는 것으로 정해짐 — 그때까지 성적은 그날까지의 것)' % la)
     diag = diagnose(score, fails, rt_today, cfg, errors)
 
     registry = (jload(os.path.join(prev, 'registry.json'), None) if prev else None) or {'experiments': []}
