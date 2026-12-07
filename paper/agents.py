@@ -413,6 +413,42 @@ def opt_width_plans(X, d, p):
     return [opt_pl('straddle', side, t_in, p['t_out'], p['dte'], f"{p['board']} 예상 폭 {W:.2f}%p — 지난 {p['nd']}일 가운데 {rank * 100:.0f}% 자리")]
 
 
+def _impl(X, d, t_in, dte_rule):
+    """(옵션 값에 든 폭 % = 등가격 콜+풋 ÷ 기초자산 × 100, 만기까지 날 수) — 그 시각 전에 끝난 봉만 본다(R-02, 2026-12-07)"""
+    O = getattr(X, 'O', None)
+    if O is None: return None
+    pk = O.pick(d, t_in, dte_rule)
+    if pk is None: return None
+    from paper.opt import CO                                    # 늦게 읽음(core ↔ agents 서로 부르기 피함)
+    g, K, F = pk; D = O.day(d); pr = g['ks'][K]
+    c = O.last(D['codes'][pr['C']], t_in, CO['fresh_min']); q = O.last(D['codes'][pr['P']], t_in, CO['fresh_min'])
+    if c is None or q is None or not F: return None
+    return (c + q) / F * 100, g['dte']
+
+
+def opt_implied_plans(X, d, p):
+    """판의 오늘 예상 폭 ÷ 옵션 값에 든 폭(등가격 양매수 값 ÷ 기초자산)을, 지난 nd 거래일 가운데 만기까지 날 수가 같은 날의 비율과 견준다.
+    순위가 높으면(판이 옵션 값보다 크게 움직인다고 봄) 양매수, 낮으면 양매도. 역방향은 거꾸로. (R-02)"""
+    b, t0 = OB[p['board']]; t_in = max(p['t_in'], t0)
+    if p['t_out'] <= t_in: return []
+    h = (X.hits.get(d) or {}).get(b)
+    if not h: return []
+    now = _impl(X, d, t_in, p['dte'])
+    if not now or now[0] <= 0: return []
+    R0 = _width(h, p['span']) / now[0]; i = bisect_left(X.dates, d); prev = []
+    for x in X.dates[max(0, i - p['nd']):i]:
+        hx = (X.hits.get(x) or {}).get(b)
+        if not hx: continue
+        ix = _impl(X, x, t_in, p['dte'])
+        if ix and ix[1] == now[1] and ix[0] > 0: prev.append(_width(hx, p['span']) / ix[0])
+    if len(prev) < 6: return []
+    rank = float(np.mean(np.array(prev) < R0))
+    side = 1 if rank >= p['hi'] else -1 if rank <= 1 - p['hi'] else 0
+    if p['mode'] == '역방향': side = -side
+    if not side: return []
+    return [opt_pl('straddle', side, t_in, p['t_out'], p['dte'], f"{p['board']} 예상 폭 {_width(h, p['span']):.2f}%p ÷ 옵션 값에 든 폭 {now[0]:.2f}%(만기 {now[1]}일 전) = {R0:.2f} — 같은 만기 거리 {len(prev)}일 가운데 {rank * 100:.0f}% 자리")]
+
+
 def opt_edge_plans(X, d, p):
     """판이 말한 예상 고가·저가 자리 바깥의 콜·풋을 판다(또는 산다). 그 시각에 이미 자리 밖이면 쉰다."""
     b, t0 = OB[p['board']]; h = (X.hits.get(d) or {}).get(b); k = X.day('K200', d)
@@ -573,6 +609,10 @@ AGENTS = [
          desc='장중 도달 확률 판이 낸 오늘 예상 폭이 지난 20·60거래일의 예상 폭 가운데 넓은 쪽이면 등가격 콜+풋을 사고(양매수), 좁은 쪽이면 판다(양매도). 역방향은 거꾸로.',
          default=G(board='06:50판', span='90% 폭', nd=20, hi=0.67, t_in=90500, t_out=T_OUT, dte='전부', mode='순방향'),
          grid=G(board=['06:50판', '09:10판'], span=['90% 폭', '중간 폭'], nd=[20, 60], hi=[0.67, 0.8], t_in=[90500, 93000, 100000], t_out=[130000, T_OUT], dte=['전부', '만기일만', '1일 이하'], mode=MODE)),
+    dict(id='opt_implied', board='옵션', name='예상 폭 ÷ 옵션 값에 든 폭', time='06:50·09:10', plans=opt_implied_plans, opt=True,
+         desc='판의 오늘 예상 폭을 그 시각 등가격 콜+풋 값에 든 폭(기초자산 대비)으로 나눈 비율을, 지난 거래일 가운데 만기까지 날 수가 같은 날의 비율과 견준다. 높은 쪽이면 양매수(옵션이 싸다고 봄), 낮은 쪽이면 양매도. 역방향은 거꾸로. (2026-12-07 등록, R-02)',
+         default=G(board='06:50판', span='90% 폭', nd=60, hi=0.67, t_in=90500, t_out=T_OUT, dte='전부', mode='순방향'),
+         grid=G(board=['06:50판', '09:10판'], span=['90% 폭', '중간 폭'], nd=[60, 120], hi=[0.67, 0.8], t_in=[90500, 93000], t_out=[130000, T_OUT], dte=['전부', '만기일만', '1일 이하'], mode=MODE)),
     dict(id='opt_edge', board='옵션', name='예상 범위 바깥 콜·풋', time='06:50·09:10', plans=opt_edge_plans, opt=True,
          desc='판이 말한 예상 고가 자리 위의 콜과 예상 저가 자리 아래의 풋을 판다(바깥 양매도) — 값이 예상 범위 안에 머물면 프리미엄이 남는다. 바깥 양매수는 거꾸로 범위를 벗어나는 쪽에 건다.',
          default=G(board='06:50판', q='90% 자리', side='바깥 양매도', t_out=T_OUT, stop='없음', dte='전부'),
