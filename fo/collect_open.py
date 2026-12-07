@@ -466,10 +466,11 @@ def open_index(dv):
             if rows is None: log(f'{name} {ds}: 응답 없음({why})'); break
             if not rows: log(f'{name} {ds}: 아직 안 열림'); break
             x = next((y for y in rows if str(y.get('IDX_NM', '')).replace(' ', '') == pick_nm), None)
+            px = next((y for y in rows if str(y.get('IDX_NM', '')).replace(' ', '') == cands[0]), None)   # 시·고·저·종 대조는 지수 이름 그대로(코스피는 거래량 등만 '외국주포함' 값과 같음 — 시험 7)
             i = df.index[(d == ds) & (kisrow | prov)]
-            if x is None or not len(i): continue
+            if x is None or px is None or not len(i): continue
             i = i[-1]
-            if not all(abs((num(x.get(a)) or -1) - (num(df.at[i, c]) or -2)) < 0.006 for a, c in (('OPNPRC_IDX', '시가'), ('HGPRC_IDX', '고가'), ('LWPRC_IDX', '저가'), ('CLSPRC_IDX', '종가'))):
+            if not all(abs((num(px.get(a)) or -1) - (num(df.at[i, c]) or -2)) < 0.006 for a, c in (('OPNPRC_IDX', '시가'), ('HGPRC_IDX', '고가'), ('LWPRC_IDX', '저가'), ('CLSPRC_IDX', '종가'))):
                 log(f'{name} {ds}: 시·고·저·종이 공개 API 와 달라 채우지 않음'); continue
             for a_, c in (('ACC_TRDVOL', '거래량'), ('ACC_TRDVAL', '거래대금'), ('MKTCAP', '상장시가총액')): df.at[i, c] = str(int(num(x.get(a_))))
             df.at[i, '수집시각'] = STAMP; df.at[i, '원본'] = f'{SRC_OPEN}(거래량·거래대금·시가총액 — {pick_nm}) · 시가·고가·저가·종가 같음 확인'; put += 1
