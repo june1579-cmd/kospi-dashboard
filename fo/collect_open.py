@@ -10,11 +10,16 @@
          · k200_long.csv / kospi_long.csv : 없는 날의 시가·고가·저가·종가. 거래량·거래대금·상장시가총액은 빈칸(확인 불가).
          · fut_front_daily.csv : 오늘 근월물 주간 한 줄(임시). 미결제 = 16:20 뒤 값, 거래대금 = 한투 천원 단위 ×1000,
                                  정산가·등락 구분 = 빈칸. 다음 날 아침 open 이 KRX 공개 API 확정값으로 바꾼다.
-         · program_daily.csv.gz : 코스피 프로그램 매매 일별(차익·비차익·전체). 그날 저녁 값은 잠정일 수 있어
-                                  최근 날짜의 한투 줄은 실행마다 다시 받아 바꾼다.
+         · program_daily.csv.gz : 코스피 프로그램 매매 일별(차익·비차익·전체) 매도·매수·순매수 금액. 한투는 백만원 단위(KRX 값을
+                                  백만원에서 반올림한 것과 90/90칸 같음) → ×1,000,000. 수량은 한투가 천주 단위라 빈칸(확인 불가).
+                                  그날 저녁 값은 잠정일 수 있어 최근 날짜의 한투 줄은 실행마다 다시 받아 바꾼다.
+         시험 4(2026-12-07): 지수 시·고·저·종 49/49일(코스피200·코스피), 선물 시·고·저·종·거래량 40/40일, 거래대금 차이 최대 500원.
   open — KRX 공개 API(data-dbg.krx.co.kr, 인증키 — 로그인 아님). D 일 자료는 D+1 아침에 열린다.
          · opt_chainx_daily / opt_chainwt_daily / opt_chainwm_daily.csv.gz : 옵션 행사가별(월물 결제월 4개 ±25%, 위클리 목·월 ±20%)
+           시험 4: 월물 5,804줄·위클리 목 1,128줄·위클리 월 1,128줄 모든 칸 같음(정산가 = 공개 API '다음 날 기준가', 기초자산 = 선물 표의 코스피200).
+           단 만기 당일 위클리의 정산가는 KRX 가 0, 공개 API 는 빈칸이라 빈칸으로 둔다(214줄, 쓰는 곳 없음).
          · fut_front_daily.csv : 근월물 주간 줄(정산가 포함 확정값) — 한투 임시 줄·KRX 저녁(잠정) 줄을 바꾼다.
+           시험 4: 월물이 바뀌는 날 8일 포함 13일 모든 칸 같음(표준코드는 확인 숫자 규칙으로 계산, 등락 구분 칸만 빈칸).
 KRX 로그인으로 남는 것(deriv/collect.py): 투자자별(inv), 베이시스(basis), 대표 내재변동성(iv), KRX 공표 풋/콜(pcr).
 있던 KRX 확정 줄은 건드리지 않는다. 값이 없으면 빈칸으로 둔다(추정으로 채우지 않음). 비밀값은 로그에 찍지 않는다.
 
@@ -219,7 +224,7 @@ PROG = {'차익': 'arbt', '비차익': 'nabt', '전체': 'whol'}
 # KRX 칸 ← 한국투자 칸(꼬리), 곱할 수. 시험(2026-12-07 fosrc_probe4) 에서 확정된 날 KRX 값과 같았던 칸만 채운다(나머지는 빈칸).
 PROG_COLS = {'ASK_TRDVOL': ('smtn_seln_vol', 1), 'BID_TRDVOL': ('smtn_shnu_vol', 1), 'NETBID_TRDVOL': ('smtn_ntby_qty', 1),
              'ASK_TRDVAL': ('smtn_seln_tr_pbmn', 1e6), 'BID_TRDVAL': ('smtn_shnu_tr_pbmn', 1e6), 'NETBID_TRDVAL': ('smtn_ntby_tr_pbmn', 1e6)}
-PROG_OK = set(PROG_COLS)          # fosrc_probe4 결과로 좁힌다
+PROG_OK = {'ASK_TRDVAL', 'BID_TRDVAL', 'NETBID_TRDVAL'}   # 시험 4: 금액 3칸만 같음(백만원 반올림), 수량 3칸은 한투가 천주 단위라 빈칸
 
 
 def kis_program_get(k, days=45):
