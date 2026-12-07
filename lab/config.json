@@ -19,6 +19,7 @@
  "later_boards": [
   {"id": "kospi", "label": "코스피(미수·신용 신호)", "stage": 2, "have": "전진 성적표(forward_score.py)·주 1회 신호 검증(signal_audit.py)"},
   {"id": "theme", "label": "테마 강세", "stage": 2, "have": "강세 유지 확률 매일 채점(theme/analyze.py)"},
+  {"id": "lead", "label": "태양·그림자", "stage": 2, "have": "걷기 전진 성적표·등급(lead/hist.py → docs/lead/data/lead.json)"},
   {"id": "stocks", "label": "통합 명단", "stage": 2, "have": "무작위 명단 대조(validation 가지 random_check.py)"},
   {"id": "money", "label": "돈의 흐름", "stage": 3, "have": "채점 없음 — 무엇을 예측으로 볼지부터 정해야 함"},
   {"id": "ai", "label": "AI 경고판", "stage": 3, "have": "단계 계산만 — 채점 없음"}
@@ -34,7 +35,7 @@
  "rt_slack_min": 10,
  "locks": [
   "judge/*", "docs/judge/*", "paper/*", "docs/paper/*", "ops/*", "docs/ops/*",
-  ".github/*", "lab/config.json", "lab/gate.py", "lab/guard.py",
+  ".github/*", "lead/rules.json", "lead/core.py", "lab/config.json", "lab/gate.py", "lab/guard.py",
   "LAB_AGENT.md", "JUDGE_AGENT.md", "PAPER_AGENT.md", "UPGRADE_AGENT.md", "REPAIR_AGENT.md",
   "watchdog.py", "kakao_send.py", "kakao_auth.py", "alerts/*", "state/*", "data/*",
   "reach/kis.py", "reach/kis_vault.py", "cfclock/*", "rtrelay/*", "requirements.txt"
