@@ -2,7 +2,9 @@
 #   ① 모든 에이전트의 모든 꼴(변형)을 분봉이 있는 전 기간에 가상 거래 → ② 앞 60% 날짜에서 고른 도전자 1개를 뒤 40% 날짜에서 시험,
 #   잠금 기준(paper/rules.json)을 통과하면 '지금 쓰는 설정'을 자동으로 바꿈 → ③ 통합 에이전트 → ④ 시각별 지도·진단 →
 #   ⑤ 실전 기록(2026-12-07~, 그날 장이 열리기 전의 설정으로만) → ⑥ 다음 거래일용 값 찍어 두기 → ⑦ 웹판 자료(docs/paper/data/paper.json)
-#   python paper/run.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme
+#   python paper/run.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data
+#   2026-12-07(사용자 지시 '최대로 진행 · 옵션까지'): 옵션 에이전트(장부·등급 따로) · 등록일 기록(paper/state/registry.json)과 '등록 뒤 실전 확인' ·
+#     시험 횟수 보정 p(표시만) · 장중 판 값 쌓기(hist_mid.json). 기존 에이전트의 거래 계산은 그대로다.
 import argparse, csv, hashlib, json, os, sys, time
 from datetime import datetime, timedelta, timezone, date
 import numpy as np
@@ -12,15 +14,19 @@ sys.path.insert(0, ROOT)
 from paper.core import Data, simulate, RULES, jload, jsave, HERE, NAMES
 from paper import agents as A
 
-GATE = RULES['gate']; ST = os.path.join(HERE, 'state'); LIVE = os.path.join(HERE, 'ledger', 'live.csv')
+GATE = RULES['gate']; ST = os.path.join(HERE, 'state'); LIVE = os.path.join(HERE, 'ledger', 'live.csv'); LIVE_OPT = os.path.join(HERE, 'ledger', 'live_opt.csv')
+LC = GATE.get('live_confirm') or dict(min_days=10, min_trades=5)
 LIVE_COLS = ['date', 'agent', 'inst', 'name', 'side', 'dir', 't_in', 'px_in', 't_out', 'px_out', 'why', 'gross', 'cost', 'net', 'synth', 'late', 'params', 'note', 'made']
+OPT_COLS = LIVE_COLS + ['prem', 'dte']                    # 옵션 장부: 프리미엄 대비 %(참고)·만기까지 거래일
 kst_now = lambda: datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
 r2 = lambda v: None if v is None or v != v else round(float(v), 2)
 r3 = lambda v: None if v is None or v != v else round(float(v), 3)
 hm = lambda t: f'{int(t) // 10000:02d}:{int(t) // 100 % 100:02d}'
 LAB = {'t_in': '들어가는 시각', 't_out': '나오는 시각', 'veh': '사는 것', 'sl': '손절(코스피200 기준 %)', 'th': '기준', 'mode': '방향', 'score': '방향 잣대', 'exit': '나오는 법',
        'up': '상승 확률 기준', 'risk': '위험 확률 기준', 'src': '보는 값', 'kind': '보는 값', 'q': '들어가는 자리', 't_last': '들어갈 수 있는 마지막 시각', 'T': '고르는 시각',
-       'N': '종목 수', 'gate': '조건', 'long': '정상 단계', 'w': '무게', 'days': '거래하는 날'}
+       'N': '종목 수', 'gate': '조건', 'long': '정상 단계', 'w': '무게', 'days': '거래하는 날',
+       'win': '보는 구간(분)', 'ref': '기준 값', 'when': '거래 구간', 'look': '되돌아보는 분', 'hold': '들고 있는 분(0 = 15:15 까지)', 'n': '기준 수', 'cash': '현금 상태일 때', 'who': '누구',
+       'board': '판', 'hi': '폭 순위 기준', 'side': '사는·파는 쪽', 'day': '거래하는 날', 'dte': '만기', 'stop': '손절'}
 VEHN = {'etf': 'KODEX 200 / 인버스', 'lev': '레버리지 / 인버스2X', 'fut': '코스피200 선물 매수 / 매도'}
 
 
@@ -39,6 +45,11 @@ def run_plans(X, d, plans, tag=None):
     for pl in plans or []:
         if pl is None: continue
         assert int(RULES['session']['first_in']) <= pl['t_in'] and pl['t_out'] <= int(RULES['session']['flat_by']), '당일 청산 규칙 밖의 주문'
+        if pl.get('opt'):                                    # 옵션 구조 거래(paper/opt.py) — 수익률은 기초자산 기준 %
+            r = X.O.trade(X, d, pl)
+            if r is None: continue
+            r.update(date=d, inst='OPT:' + pl['opt']['struct'], side=pl['side'], dir=pl.get('dir', pl['side']), note=pl.get('note') or '', alt=pl.get('alt'))
+            out.append(r); continue
         day = X.day(pl['inst'], d)
         if day is None: continue
         r = simulate(day, pl['side'], pl['t_in'], pl['t_out'], tp_px=pl.get('tp_px'), sl_pct=pl.get('sl_pct'), touch_px=pl.get('touch_px'), t_last=pl.get('t_last'))
@@ -89,6 +100,23 @@ def base_alts(X, tr, period_dates):
     if not tr or not any(t.get('alt') for t in tr): return dict(long=None, short=None, best=None)
     L, S = [], []
     a0 = next(t['alt'] for t in tr if t.get('alt'))
+    if a0.get('optL'):                                       # 옵션: 같은 구조의 무조건 매수·무조건 매도(달력 에이전트는 그 기간 '매일'과 견줌)
+        opl = lambda o_, alt: dict(opt=o_, inst='OPT', side=o_['side'], t_in=alt['t_in'], t_out=alt['t_out'])
+        if a0.get('uncond'):
+            for d in period_dates:
+                for o_, acc in ((dict(a0['optL'], dte='전부'), L), (dict(a0['optS'], dte='전부'), S)):
+                    r = run_plans(X, d, [opl(o_, a0)])
+                    if r: acc.append(r[0]['net'])
+        else:
+            for t in tr:
+                alt = t.get('alt')
+                if not alt or not alt.get('optL'): continue
+                for o_, acc in ((alt['optL'], L), (alt['optS'], S)):
+                    r = run_plans(X, t['date'], [opl(o_, alt)])
+                    if r: acc.append(r[0]['net'])
+        ml = float(np.mean(L)) if L else None; ms = float(np.mean(S)) if S else None
+        c = [v for v in (ml, ms) if v is not None]
+        return dict(long=r3(ml), short=r3(ms), best=r3(max(c)) if c else None)
     if a0.get('uncond'):
         for d in period_dates:
             r = run_plans(X, d, [dict(inst=a0['inst'], side=1, t_in=a0['t_in'], t_out=a0['t_out'], sl_pct=a0.get('sl') or None)])
@@ -109,15 +137,31 @@ def base_alts(X, tr, period_dates):
     return dict(long=r3(ml), short=r3(ms), best=r3(max(c)) if c else None)
 
 
-def grade_of(st_sel, st_test, p, base_best):
+def grade_of(st_sel, st_test, p, base_best, fwd_ok=True):
     if not st_test.get('n'): return '기록 없음'
     if st_test['mean'] <= 0: return '미달'
     if (st_test['n'] >= GATE['min_test_trades'] and p is not None and p < GATE['p'] and (base_best is None or st_test['mean'] > base_best)
-            and st_sel.get('n') and st_sel['mean'] > 0): return '통과'
+            and st_sel.get('n') and st_sel['mean'] > 0 and fwd_ok): return '통과'
     return '관찰'
 
 
-def evolve(X, aid, V, tr_fn, champ_p, dates):
+def fwd_stats(tr, frm, dates):
+    """등록 뒤 실전 확인(잠금 규칙 gate.live_confirm): frm(등록 다음 거래일 · 실전 시작일 뒤)부터의 거래만 센다"""
+    x = [t['net'] for t in tr if t['date'] >= frm]; days = sum(1 for d in dates if d >= frm)
+    sm = float(np.sum(x)) if x else 0.0
+    return dict(frm=frm, days=days, n=len(x), sum=r2(sm), mean=r3(np.mean(x)) if x else None, need_days=LC['min_days'], need_n=LC['min_trades'],
+                ok=bool(days >= LC['min_days'] and len(x) >= LC['min_trades'] and sm > 0))
+
+
+def bh_q(ps):
+    """시험 횟수 보정(벤저미니–호흐버그): 여러 에이전트를 함께 시험했을 때의 보정 p. 표시만 하고 기준에는 쓰지 않는다."""
+    xs = sorted((p, i) for i, p in ps if p is not None); m = len(xs); q = {}; prev = 1.0
+    for rank in range(m, 0, -1):
+        p, i = xs[rank - 1]; prev = min(prev, p * m / rank); q[i] = round(prev, 4)
+    return q, m
+
+
+def evolve(X, aid, V, tr_fn, champ_p, dates, frm_of=None):
     """한 에이전트: 모든 꼴 계산 → 앞 구간에서 도전자 1개 고르기 → 뒤 구간에서 시험 → (잠금 기준 통과하면) 바꿀 설정.
     돌려주는 것: 요약 dict, 지금 설정의 거래, 새 설정(없으면 None), 구간을 나눈 날짜"""
     res = [(p, tr_fn(p)) for p in V]
@@ -145,11 +189,14 @@ def evolve(X, aid, V, tr_fn, champ_p, dates):
         if hst.get('n') and (hpv is None or hpv >= GATE['p']): why.append(f"p {hpv if hpv is not None else '계산 불가'}(기준 {GATE['p']} 미만)")
         if hst.get('n') and hst['mean'] < c_mean + GATE['min_edge_pct']: why.append('지금 설정보다 0.02%p 이상 낫지 않음')
         if hst.get('n') and hb['best'] is not None and hst['mean'] < hb['best'] + GATE['min_edge_pct']: why.append(f"같은 날 무조건 매수·매도({hb['best']:+.3f}%)보다 0.02%p 이상 낫지 않음")
+        hf = fwd_stats(htr, frm_of(hp), dates) if frm_of else None
+        if hf is not None and not hf['ok']: why.append(f"등록 뒤 실전 확인 {hf['days']}일 · {hf['n']}건 · 합계 {hf['sum']:+.2f}%(기준 {LC['min_days']}일 · {LC['min_trades']}건 · 합계 0 초과)")
         ok = not why
-        chal = dict(params=hp, text=ptext(hp), sel=stats(h_sel), test=hst, p=hpv, base=hb, passed=ok, why='통과 — 자동 반영' if ok else ' · '.join(why))
+        chal = dict(params=hp, text=ptext(hp), sel=stats(h_sel), test=hst, p=hpv, base=hb, fwd=hf, passed=ok, why='통과 — 자동 반영' if ok else ' · '.join(why))
         if ok: new_p = hp
-    info.update(champ=dict(params=champ_p, text=ptext(champ_p), all=stats(champ_tr), sel=csl, test=cst, p=cp, base=cb), chal=chal)
-    info['grade'] = grade_of(csl, cst, cp, cb['best'])
+    cf = fwd_stats(champ_tr, frm_of(champ_p), dates) if frm_of else None
+    info.update(champ=dict(params=champ_p, text=ptext(champ_p), all=stats(champ_tr), sel=csl, test=cst, p=cp, base=cb, fwd=cf), chal=chal)
+    info['grade'] = grade_of(csl, cst, cp, cb['best'], cf['ok'] if cf else True)
     return info, champ_tr, new_p, cut
 
 
@@ -255,45 +302,74 @@ def take_snapshot(X, nd, now):
     jsave(os.path.join(ST, 'snap.json'), X.snap); return True
 
 
-def read_live():
-    if not os.path.exists(LIVE): return []
-    rows = list(csv.DictReader(open(LIVE, encoding='utf-8')))
+def read_live(path=None):
+    path = path or LIVE
+    if not os.path.exists(path): return []
+    rows = list(csv.DictReader(open(path, encoding='utf-8')))
     for r in rows:
         for k in ('gross', 'cost', 'net', 'px_in', 'px_out'): r[k] = float(r[k])
         for k in ('t_in', 't_out', 'side', 'dir'): r[k] = int(float(r[k]))
     return rows
 
 
-def write_live(rows):
-    os.makedirs(os.path.dirname(LIVE), exist_ok=True)
-    with open(LIVE, 'w', encoding='utf-8', newline='') as f:
-        w = csv.DictWriter(f, fieldnames=LIVE_COLS); w.writeheader()
-        for r in sorted(rows, key=lambda r: (r['date'], r['agent'], int(r['t_in']), r['inst'])): w.writerow({k: r.get(k, '') for k in LIVE_COLS})
+def write_live(rows, path=None, cols=None):
+    path = path or LIVE; cols = cols or LIVE_COLS
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=cols); w.writeheader()
+        for r in sorted(rows, key=lambda r: (r['date'], r['agent'], int(r['t_in']), r['inst'])): w.writerow({k: r.get(k, '') for k in cols})
+
+
+def load_registry(champs_state, now):
+    """등록일 장부: {에이전트: {'reg': 등록일, 'by': {날짜: [꼴 지문…]}}}. 처음 만들 때는 그때까지 있던 에이전트(champions.json)와 그 꼴을 설치일 2026-12-05 로 적는다.
+    그 뒤에 처음 나타난 에이전트·꼴은 그 계산을 한 날짜로 적는다 → 실전 확인은 그 다음 거래일부터 센다."""
+    reg = jload(os.path.join(ST, 'registry.json'), None); today = now.strftime('%Y-%m-%d'); first = reg is None
+    reg = reg or {}
+    hk = lambda p: hashlib.sha1(A.pkey(p).encode()).hexdigest()[:10]
+    look = {}
+    for a in A.AGENTS + [A.ENSEMBLE]:
+        aid = a['id']; r = reg.get(aid)
+        if r is None: r = reg[aid] = dict(reg='2026-12-05' if (first and aid in champs_state) else today, by={})
+        seen = {h: dt for dt, hs in r['by'].items() for h in hs}; new = []
+        for p in A.variants(a) + [champs_state.get(aid, {}).get('params') or a['default']]:
+            h = hk(p)
+            if h not in seen: seen[h] = r['reg'] if not r['by'] else today; new.append(h)
+        for h in new: r['by'].setdefault(seen[h], []).append(h)
+        look[aid] = seen
+    return reg, look, hk
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--bars', required=True); ap.add_argument('--pdata', default=None); ap.add_argument('--flow', default=None); ap.add_argument('--theme', default=None)
+    ap.add_argument('--deriv', default=None, help='deriv-research 가지의 deriv/data(옵션 계열 만기일을 읽는 데 씀)')
     ap.add_argument('--out', default=os.path.join(ROOT, 'docs', 'paper', 'data')); ap.add_argument('--dry', action='store_true', help='상태·기록을 저장하지 않음(시험용)')
     ap.add_argument('--only', default='', help='쉼표로 에이전트 id(시험용)'); a_ = ap.parse_args()
     t0 = time.time(); now = kst_now()
-    X = Data(a_.bars, a_.pdata, a_.flow, a_.theme); dates = X.dates; last = dates[-1]
+    X = Data(a_.bars, a_.pdata, a_.flow, a_.theme, a_.deriv); dates = X.dates; last = dates[-1]
     print('분봉', dates[0], '~', last, len(dates), '일', flush=True)
     champs_state = jload(os.path.join(ST, 'champions.json'), {}) or {}
     champs = {a['id']: dict((champs_state.get(a['id']) or {}).get('params') or a['default']) for a in A.AGENTS + [A.ENSEMBLE]}
     prior = {k: dict(v) for k, v in champs.items()}                      # 이 실행이 보기 전의 설정 — 실전 기록은 이것으로만 적는다
+    reg, reg_look, hk = load_registry(champs_state, now)                 # 등록일 장부(에이전트·꼴이 계산에 처음 나타난 날)
+    _ntd = {}
+    def frm_date(regdate):                                               # 등록 다음 거래일(실전 시작일보다 앞이면 실전 시작일)
+        if regdate not in _ntd: _ntd[regdate] = max(RULES['start_live'], next_trading_day(regdate))
+        return _ntd[regdate]
+    frm_agent = {aid: frm_date(r['reg']) for aid, r in reg.items()}
     agents_out, ctr, cuts, promos, tried = [], {}, {}, [], 0
     todo = [a for a in A.AGENTS if not a_.only or a['id'] in a_.only.split(',')]
     for a in todo + ([] if a_.only else [A.ENSEMBLE]):
         aid = a['id']
         if aid == 'ensemble': tr_fn = lambda p: ensemble_trades(X, p, prior, ctr, dates)
         else: tr_fn = (lambda a__: lambda p: trades_of(X, a__, p, dates))(a)
-        info, ctr_a, new_p, cut = evolve(X, aid, A.variants(a), tr_fn, champs[aid], dates)
+        info, ctr_a, new_p, cut = evolve(X, aid, A.variants(a), tr_fn, champs[aid], dates, frm_of=(lambda aid_: lambda p: frm_date(reg_look[aid_].get(hk(p), now.strftime('%Y-%m-%d'))))(aid))
         ctr[aid] = ctr_a; cuts[aid] = cut; tried += info['n_var']
         if new_p is not None and not a.get('base'):
             promos.append(dict(at=now.strftime('%Y-%m-%d %H:%M'), agent=aid, name=f"{a['board']} · {a['name']}", before=ptext(champs[aid]), after=ptext(new_p),
                                test=info['chal']['test'], p=info['chal']['p'], old_test=info['champ']['test']))
             champs[aid] = dict(new_p)
-        info.update(id=aid, board=a['board'], name=a['name'], time=a['time'], desc=a['desc'], base=bool(a.get('base')), forward=bool(a.get('forward')), stock=bool(a.get('stock')))
+        info.update(id=aid, board=a['board'], name=a['name'], time=a['time'], desc=a['desc'], base=bool(a.get('base')), forward=bool(a.get('forward')), stock=bool(a.get('stock')),
+                    group='opt' if a.get('opt') else 'main', reg=reg[aid]['reg'], live_from=frm_agent[aid])
         if a.get('base'): info['grade'] = '견줄 대상'
         if a.get('dir'): info['diag'] = diag(X, a, prior[aid], dates)
         agents_out.append(info)
@@ -302,18 +378,26 @@ def main():
 
     agents_out.sort(key=lambda x: (0 if x['id'] == 'ensemble' else 2 if x['base'] else 1))      # 통합 → 대시보드별 → 견줄 대상(파이썬 정렬은 같은 값끼리 순서를 지킨다)
     # 실전 기록(잠금 규칙의 start_live 부터) — 이 실행이 보기 전의 설정(prior)으로 낸 거래만, 한 번 적은 줄은 다시 계산하지 않는다
-    sha_p = os.path.join(ST, 'ledger.sha'); sha_of = lambda: hashlib.sha256(open(LIVE, 'rb').read()).hexdigest() if os.path.exists(LIVE) else ''
-    try: sha_prev = open(sha_p).read().strip()
-    except Exception: sha_prev = None
-    ledger_ok = sha_prev is None or sha_prev == sha_of()                 # 앞 실행 뒤로 누가 장부를 고쳤으면 False — 카카오톡으로 알린다
-    live = read_live(); have = {(r['date'], r['agent'], r['inst'], int(r['t_in'])) for r in live}; added = 0
+    sha_p = os.path.join(ST, 'ledger.sha'); sha_po = os.path.join(ST, 'ledger_opt.sha')
+    sha_of = lambda f=LIVE: hashlib.sha256(open(f, 'rb').read()).hexdigest() if os.path.exists(f) else ''
+    def sha_read(f):
+        try: return open(f).read().strip()
+        except Exception: return None
+    sha_prev, sha_prev_o = sha_read(sha_p), sha_read(sha_po)
+    ledger_ok = (sha_prev is None or sha_prev == sha_of()) and (sha_prev_o is None or sha_prev_o == sha_of(LIVE_OPT))      # 앞 실행 뒤로 누가 장부를 고쳤으면 False — 카카오톡으로 알린다
+    is_opt = lambda aid: bool(A.BY_ID.get(aid, {}).get('opt'))
+    live = read_live(); live_o = read_live(LIVE_OPT); added = added_o = 0
+    have = {(r['date'], r['agent'], r['inst'], int(r['t_in'])) for r in live + live_o}
     for aid, tr in ctr.items():
         if A.BY_ID.get(aid, {}).get('base') and aid == 'base_rand': continue
+        frm = frm_agent.get(aid, RULES['start_live'])                     # 실전 기록은 그 에이전트가 등록된 다음 거래일부터만(지난 날을 본 뒤 만든 에이전트의 지난 거래는 실전이 아니다)
         for t in tr:
-            if t['date'] < RULES['start_live'] or (t['date'], aid, t['inst'], t['t_in']) in have: continue
-            live.append(dict(t, agent=aid, late=int(t['date'] < last), params=A.pkey(prior[aid]), made=now.strftime('%Y-%m-%d %H:%M'), synth=int(t['synth']))); added += 1
+            if t['date'] < frm or (t['date'], aid, t['inst'], t['t_in']) in have: continue
+            row = dict(t, agent=aid, late=int(t['date'] < last), params=A.pkey(prior[aid]), made=now.strftime('%Y-%m-%d %H:%M'), synth=int(t['synth']))
+            if is_opt(aid): live_o.append(row); added_o += 1
+            else: live.append(row); added += 1
     live_by = {}
-    for r in live: live_by.setdefault(r['agent'], []).append(r)
+    for r in live + live_o: live_by.setdefault(r['agent'], []).append(r)
 
     # 웹판 자료
     for info in agents_out:
@@ -326,9 +410,11 @@ def main():
                                why={'time': '시간', 'stop': '손절', 'target': '목표가', 'close': '마감'}[t['why']], net=t['net'], cost=t['cost'], note=t['note'], synth=t['synth']) for t in tr[-8:]][::-1]
         info['by_dir'] = {k: stats([t for t in tr if t['dir'] == v]) for k, v in (('up', 1), ('dn', -1))}
         info['synth_share'] = r2(100 * np.mean([t['synth'] for t in tr])) if tr else None
+    qv, qm = bh_q([(x['id'], x['champ'].get('p')) for x in agents_out if not x['base'] and (x['champ']['test'] or {}).get('n')])
+    for info in agents_out: info['champ']['q'] = qv.get(info['id'])
     fb = []
     for info in agents_out:
-        if info['base'] or info['id'] == 'ensemble': continue
+        if info['base'] or info['id'] == 'ensemble' or info['board'] in ('옵션', '값 흐름'): continue      # 옵션·값 흐름은 돌려보낼 대시보드가 없다
         ts = info['champ']['test']; al = info['champ']['all']
         if info['grade'] == '미달' and (al.get('n') or 0) >= GATE['feedback_min_trades']:
             dg = info.get('diag') or {}
@@ -341,14 +427,20 @@ def main():
     cov = dict(bars=dict(first=dates[0], last=last, days=len(dates)),
                etfx_days=len(X.B.get('etfx', {})), stk_days=len(X.B.get('stk', {})), hits_days=len(X.hits), verdict_days=len(X.verdict),
                verdict_live=sum(1 for v in X.verdict.values() if v.get('src') == '기록'), hits_live=sum(1 for v in X.hits.values() if any((b or {}).get('src') == '기록' for b in v.values())),
-               stkn_days=len(X.B.get('stkn', {})), snap_hist=sum(1 for v in X.snap.values() if v.get('src') == '저장소 이력'), flow_days=sum(1 for d in dates if X.flow(d) is not None), theme_days=sum(1 for d in dates if X.theme(d) is not None), snap_days=len(X.snap))
+               stkn_days=len(X.B.get('stkn', {})), snap_hist=sum(1 for v in X.snap.values() if v.get('src') == '저장소 이력'), flow_days=sum(1 for d in dates if X.flow(d) is not None), theme_days=sum(1 for d in dates if X.theme(d) is not None), snap_days=len(X.snap),
+               opt_days=sum(1 for d in dates if X.O.day(d)), opt_liquid_days=sum(1 for t in ctr.get('opt_long', [])), mid_days=len(X.mid),
+               prog_days=sum(1 for d in dates if X.flowx(d, '_prog', 'whol_smtn_ntby_tr_pbmn') is not None))
     notes = ['저녁 구간(15:30~20:00)은 야간선물(18:00~)과 저녁 테마 종목(KRX+NXT 통합 시세)만 거래한다. ETF 는 저녁에 이어지는 거래가 없어 거래하지 않는다.',
              'KODEX 레버리지·인버스·인버스2X 는 실제 1분봉이 있는 날은 그 값으로, 없는 날은 KODEX 200 분봉으로 만든 합성 값(슬리피지 0.02% 가정)으로 계산한다. 에이전트 표의 "합성" 칸이 그 비율이다.',
              '장중 도달 확률의 지난 값은 실제로 낸 기록이 있으면 그 값, 없으면 그날 전까지 자료로만 다시 학습해 낸 값(재계산)이다. 09:10판 재계산은 시가까지만 반영한다.',
              '통합 결론의 지난 값은 지금의 판 구성·무게를 지난 날에 적용한 재현값이다(판별 확률은 그날까지 끝난 사례만). 어떤 판을 쓸지 고르는 데 뒤 기간이 섞여 있어, 재현 기간의 성적은 실제보다 좋게 보일 수 있다 — 실제 기록은 2026-12-02 부터다.',
              '통합 명단·AI 경고판 에이전트는 전날 저녁 값만 쓴다. 지난 날은 저장소 이력에 남은 그날 아침 8시 전 파일로 되살렸다(지금 값으로 대신하지 않는다).',
              '저녁 테마 에이전트는 저녁 테마 기록이 있는 날(실시간 수집을 시작한 2026-12-03 부터)만 계산한다. 종목 값은 KRX+NXT 통합 1분봉이다.',
-             '테마 강세 에이전트의 테마 구성·시가총액은 지금 지도(theme/data/themes.json)를 지난 날에도 그대로 쓴다.'] + X.notes[:20]
+             '테마 강세 에이전트의 테마 구성·시가총액은 지금 지도(theme/data/themes.json)를 지난 날에도 그대로 쓴다.',
+             '2026-12-07 에 등록한 에이전트(값 흐름·외국인 투매·재진입·애프터마켓·연구소 다른 조합·프로그램·현물 투자자·선물 개인·장중 판·옵션)는 지난 날을 본 뒤 만든 것이다. 지난 성적은 참고 값이고, 통과에는 등록 다음 거래일부터의 실전 확인(10거래일 이상 · 5건 이상 · 합계 0 초과)이 더 필요하다.',
+             '옵션은 체결이 있던 분의 1분봉만 있다. 직전 5분 안에 콜·풋이 모두 체결된 행사가만 등가격 후보로 보고, 들어갈 때 3분 안에 체결이 없으면 그 거래는 하지 않는다. 만기일(월·목) 당일 계열은 따로 받기 시작한 날부터만 있다 — 그 전 만기일은 다음 계열(거래가 적음)만 있어 대부분 쉰다.',
+             '옵션의 순수익률은 기초자산 기준 %(프리미엄 손익 ÷ 등가격 행사가 + 콜 − 풋)라서 선물 거래와 같은 눈금이다. 매도 구조는 손실이 한없이 커질 수 있고 증거금은 셈하지 않았다.',
+             '보정 p 는 여러 에이전트를 함께 시험한 횟수를 반영한 값(벤저미니–호흐버그)이다. 표시만 하고 등급 기준에는 쓰지 않는다.'] + X.notes[:20]
     hist = (jload(os.path.join(ST, 'promotions.json'), []) or []) + promos
     rounds = (jload(os.path.join(ST, 'rounds.json'), {}) or {}); rounds = dict(n=int(rounds.get('n', 0)) + (0 if a_.dry else 1), tried=int(rounds.get('tried', 0)) + (0 if a_.dry else tried), first=rounds.get('first') or now.strftime('%Y-%m-%d'))
     today_tr = [dict(agent=aid, date=t['date'], name=t['name'], side='매수' if t['side'] > 0 else '매도', t_in=hm(t['t_in']), t_out=hm(t['t_out']), px_in=t['px_in'], px_out=t['px_out'], net=t['net'], note=t['note'])
@@ -357,12 +449,17 @@ def main():
     out = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), last_date=last, next_date=nd, start_live=RULES['start_live'], rules=dict(cost=RULES['cost'], gate=GATE, session=RULES['session'], returns=RULES['returns'], capital=RULES['capital_krw']),
                cov=cov, rounds=rounds, tried_now=tried, agents=agents_out, promotions=hist[-60:][::-1], feedback=fb, today=today_tr,
                live=dict(n=len(live), added=added, ledger_ok=bool(ledger_ok), by_date=sorted({r['date'] for r in live}), rows=[{k: r.get(k) for k in ('date', 'agent', 'name', 'side', 't_in', 't_out', 'px_in', 'px_out', 'why', 'net', 'late')} for r in sorted(live, key=lambda r: (r['date'], r['agent']))[-200:]][::-1]),
+               live_opt=dict(n=len(live_o), added=added_o, by_date=sorted({r['date'] for r in live_o}), rows=[{k: r.get(k) for k in ('date', 'agent', 'name', 'side', 't_in', 't_out', 'px_in', 'px_out', 'why', 'net', 'late', 'prem', 'dte')} for r in sorted(live_o, key=lambda r: (r['date'], r['agent']))[-200:]][::-1]),
+               family=dict(m=qm, method='벤저미니–호흐버그 보정 p — 뒤 구간 거래가 있는 에이전트(견줄 대상 제외)를 함께 시험한 횟수를 반영. 표시만 함'),
+               live_confirm=LC,
                tod=tod(X, dates), timing=timing(X, prior, dates, cuts) if not a_.only else [], notes=notes,
                versions=f"numpy {np.__version__}", took=round(time.time() - t0))
     if a_.dry:
         jsave(os.path.join('/tmp', 'paper_dry.json'), out); print('시험 실행 — 저장하지 않음(/tmp/paper_dry.json)', flush=True); return 0
     jsave(os.path.join(a_.out, 'paper.json'), out)
     write_live(live); open(sha_p, 'w').write(sha_of() + '\n')
+    if live_o or os.path.exists(LIVE_OPT): write_live(live_o, LIVE_OPT, OPT_COLS); open(sha_po, 'w').write(sha_of(LIVE_OPT) + '\n')
+    jsave(os.path.join(ST, 'registry.json'), reg); jsave(os.path.join(ST, 'hist_mid.json'), {k: X.mid[k] for k in sorted(X.mid)[-400:]})
     for aid, p in champs.items():
         cs = champs_state.setdefault(aid, {}); cs['params'] = p; cs.setdefault('since', now.strftime('%Y-%m-%d'))
         if any(x['agent'] == aid for x in promos): cs['since'] = now.strftime('%Y-%m-%d')
@@ -377,7 +474,7 @@ def main():
         for x in promos[:6]: L += [f"· {x['name']}", f"  전: {x['before']}", f"  후: {x['after']}", f"  시험 구간 {x['test']['n']}건 · 평균 {x['test']['mean']:+.3f}% · 적중 {x['test']['hit']}% · p {x['p']}"]
         L.append('모의 거래 결과이며 투자 권유가 아닙니다.')
         open(os.path.join(ROOT, 'alerts', 'paper.txt'), 'w', encoding='utf-8').write('\n'.join(L) + '\n')
-    print(f"끝: 꼴 {tried}개 · 설정 변경 {len(promos)}건 · 실전 기록 +{added}줄(모두 {len(live)}줄) · 다음 거래일 {nd} 값 찍기 {'함' if snap_ok else '안 함(늦음)'} · {time.time() - t0:.0f}초", flush=True)
+    print(f"끝: 꼴 {tried}개 · 설정 변경 {len(promos)}건 · 실전 기록 +{added}줄(모두 {len(live)}줄) · 옵션 장부 +{added_o}줄(모두 {len(live_o)}줄) · 다음 거래일 {nd} 값 찍기 {'함' if snap_ok else '안 함(늦음)'} · {time.time() - t0:.0f}초", flush=True)
     return 0
 
 

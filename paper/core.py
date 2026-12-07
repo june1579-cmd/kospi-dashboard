@@ -113,15 +113,17 @@ def simulate(day, side, t_in, t_out, tp_px=None, sl_pct=None, touch_px=None, t_l
 class Data:
     """자료 창고. bars = reach-bars 가지 bars/, pdata = paper-data 가지(레버리지·인버스·종목 분봉), flow = intraday-flow 가지, theme = theme-data 가지"""
 
-    def __init__(s, bars, pdata=None, flow=None, theme=None):
-        s.bars_dir, s.pdata, s.flow_dir, s.theme_dir = bars, pdata, flow, theme
+    def __init__(s, bars, pdata=None, flow=None, theme=None, deriv=None):
+        s.bars_dir, s.pdata, s.flow_dir, s.theme_dir, s.deriv_dir = bars, pdata, flow, theme, deriv
         s.B = {}; s.notes = []
         s._load_bars()
         s.dates = sorted(s.B['etf'].keys())
         s.prev = {d: (s.dates[i - 1] if i else None) for i, d in enumerate(s.dates)}
         s.nxt = {d: (s.dates[i + 1] if i + 1 < len(s.dates) else None) for i, d in enumerate(s.dates)}
         s._load_signals()
-        s._day = {}; s._flow = {}; s._theme = {}
+        s._day = {}; s._flow = {}; s._theme = {}; s._flowx = {}
+        from paper.opt import Opt                                # 옵션 1분봉 창고(2026-12-07) — 달마다 처음 쓸 때 읽는다
+        s.O = Opt(bars, pdata, deriv, s.dates)
 
     # ---------------------------------------------------------------- 분봉
     def _read(s, base, kind):
@@ -251,6 +253,32 @@ class Data:
             except Exception: s.hold[key] = []
         s.tmap = jload(os.path.join(ROOT, 'theme', 'data', 'themes.json'), {}) or {}
         s.snap = jload(os.path.join(st, 'snap.json'), {})         # 전날 저녁에 찍어 둔 값(통합 명단 상위·AI 경고판 단계) — 날짜는 '쓸 날'
+        # ── 2026-12-07 추가(밀린 가설 등록). 모두 '전 거래일 저녁까지 나온 값'만 쓴다(읽는 쪽에서 날짜 < 그날 로 자른다).
+        try:
+            fp = pd.read_csv(os.path.join(D, 'data', 'fpanic.csv'), usecols=['date', 'on']); s.fpanic = sorted(fp[fp['on'] > 0]['date'].tolist())      # 외국인 투매 신호가 켜진 날
+        except Exception: s.fpanic = []
+        try:
+            re_ = pd.read_csv(os.path.join(D, 'data', 'reentry.csv'), usecols=['date', 'state']); s.reentry = sorted((str(a), str(b)) for a, b in zip(re_['date'], re_['state']))   # 재진입 조합: (바뀐 날, 보유·현금)
+        except Exception: s.reentry = []
+        try:
+            am = pd.read_csv(os.path.join(D, 'data', 'am_daily.csv'), usecols=['date', 'am_cw_top50']).dropna(); s.am = {str(a): float(b) * 100 for a, b in zip(am['date'], am['am_cw_top50'])}   # 애프터마켓 대형 50 등락(%)
+        except Exception: s.am = {}
+        s.labx = []                                                # 연구소의 통과 조합(상승 쪽)들의 (매수일, 매도일, 조합)
+        try:
+            cb = jload(os.path.join(D, 'lab', 'data', 'combos.json'), []) or []; tr = jload(os.path.join(D, 'lab', 'data', 'trades.json'), {}) or {}
+            for c in cb:
+                if c.get('grade') == '통과' and c.get('dir', 1) == 1:
+                    s.labx += [(t[1], t[3] or '', c['key']) for t in tr.get(c['key'], []) if t and len(t) > 3 and t[1]]
+            s.labx.sort()
+        except Exception: s.labx = []
+        # 장중 판(10:00·13:00·14:50)의 '지금보다 높게 끝날 확률' — 판 파일은 그날 것만 남아서 state 에 쌓아 둔다(그 시각에 나온 값 그대로)
+        s.mid = jload(os.path.join(st, 'hist_mid.json'), {}) or {}
+        for b in ('b1000', 'b1300', 'b1450'):
+            x = jload(os.path.join(D, 'reach', 'data', b + '.json'), {}) or {}
+            ex = next((e for e in (x.get('extra') or []) if isinstance(e, dict) and e.get('p') is not None and '종가' in str(e.get('name', ''))), None)
+            fd = x.get('for_date'); asof = str(x.get('asof') or '')
+            if ex and fd and asof[:10] == fd and not x.get('status'):
+                s.mid.setdefault(fd, {})[b] = dict(p=float(ex['p']), q10=ex.get('q10'), q50=ex.get('q50'), q90=ex.get('q90'), asof=asof)
 
     def q_asof(s, d, lag=2):
         i = bisect_left(s.qdates, d) - lag
@@ -268,6 +296,42 @@ class Data:
             if (sell and d <= sell) or (not sell and i1 - i0 < max_days): return buy, i1 - i0 + 1
             if buy < d: break
         return None
+
+    def state_asof(s, d):
+        """재진입 조합: 그날 장이 열리기 전(전 거래일까지)의 상태 — '보유' / '현금' / None"""
+        i = bisect_left(s.reentry, (d, '')) - 1
+        return s.reentry[i][1] if i >= 0 else None
+
+    def fpanic_recent(s, d, n):
+        """외국인 투매 신호: 전 거래일까지 최근 n 거래일 안에 켜진 날(없으면 None)"""
+        i = bisect_left(s.dates, d)
+        lo = s.dates[max(0, i - n)] if i > 0 else None
+        if lo is None: return None
+        j = bisect_left(s.fpanic, d) - 1
+        return s.fpanic[j] if j >= 0 and s.fpanic[j] >= lo else None
+
+    def labx_open(s, d):
+        """연구소 통과 조합 가운데 그날 보유 기간(매수일 ≤ 그날 ≤ 매도일)에 있는 조합 수. 매도일이 아직 없는 것은 매수일부터 5거래일까지"""
+        ks = set(); i1 = bisect_left(s.dates, d)
+        for buy, sell, key in s.labx:
+            if buy > d: break
+            if (sell and d <= sell) or (not sell and i1 - bisect_left(s.dates, buy) < 5): ks.add(key)
+        return len(ks)
+
+    def flowx(s, d, suffix, col):
+        """돈의 흐름 실시간 기록의 다른 칸: suffix '' = 선물 투자자별(계약) · '_x' = 현물 투자자별(백만원) · '_prog' = 프로그램 매매(백만원) → (하루 중 초, 값)"""
+        key = (d, suffix, col)
+        if key in s._flowx: return s._flowx[key]
+        r = None
+        if s.flow_dir:
+            p = os.path.join(s.flow_dir, 'flow', d[:7], d + suffix + '.csv')
+            if os.path.exists(p):
+                try:
+                    f = pd.read_csv(p, usecols=['ts', col]).dropna()
+                    hh = f['ts'].str.split(':', expand=True).astype(int); f['s'] = hh[0] * 3600 + hh[1] * 60 + hh[2]
+                    f = f.sort_values('s'); r = (f['s'].to_numpy(), f[col].to_numpy(float))
+                except Exception: r = None
+        s._flowx[key] = r; return r
 
     def flow(s, d):
         """돈의 흐름(실시간 수급): 코스피200 선물 외국인 누적 순매수(계약) — (하루 중 초, 값) 배열"""

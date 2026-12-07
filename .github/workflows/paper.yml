@@ -98,7 +98,7 @@ jobs:
           python paper/collect.py --bars _bars/bars --pdata _pdata --theme _theme --days "${{ github.event.inputs.days || '400' }}"
       - name: 모의 거래 계산(모든 꼴 시험 · 도전자 시험 · 실전 기록 · 웹판 자료)
         if: ${{ env.skip != '1' }}
-        run: python paper/run.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme
+        run: python paper/run.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data
       - name: 자료·체결가 따로 대조(KRX 일별 · 한국투자 일별 — 조회만)
         if: ${{ env.skip != '1' }}
         continue-on-error: true
