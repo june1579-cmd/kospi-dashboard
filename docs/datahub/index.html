@@ -2,8 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>자료 수집 현황</title>
+<meta name="claude:search" content="주식시장 자료 수집 현황판. 저장소에 쌓이는 자료 140종의 마지막 날짜, 빠진 날, 수집 워크플로의 실행 상태를 묶음별 목록으로 보고, 정상·늦음·멈춤으로 걸러 찾는다. 어두운 바탕의 카드와 목록 화면. 데이터 수집 모니터링 대시보드, 파이프라인 상태판.">
 <meta name="theme-color" content="#16191d">
 <link rel="icon" href="../icon-192.png">
 <script src="../webnav.js" defer></script>
@@ -177,7 +178,7 @@ function loadHb(){
 
 function makeCtx(){
   var now=(src==='saved'&&S.gen_ts)?S.gen_ts:Date.now(),wf={},running={},brWhen={};
-  S.wf.forEach(function(w){var o={};for(var k2 in w)o[k2]=w[k2];wf[w.name]=o;if(w.running)running[w.name]=true;});
+  S.wf.forEach(function(w){var o={};for(var k2 in w)o[k2]=w[k2];wf[w.name]=o;if(w.running&&w.file!=='datahub.yml')running[w.name]=true;});
   (S.br||[]).forEach(function(b){brWhen[b.name]=DH.parseKst(b.when);});
   if(L.runs){running={};var seen={};
     L.runs.forEach(function(r){var w=null;for(var n in wf)if(wf[n].file===r.wf){w=wf[n];break;}if(!w)return;
@@ -245,7 +246,8 @@ function paintHb(){
     else{var a=(now-ts)/1000;st=run?(a<=180?'live':a<=900?'late':'stop'):'';txt=agoEl(ts);}
     return '<div class="hb"><div class="n"><i class="dot '+st+'"></i>'+h[1]+'</div><div class="a">'+txt+'</div><div class="w">'+(run?'<span class="c-info">워크플로 도는 중</span>':'쉼')+' · '+h[3]+'</div></div>';}).join('');
 }
-function runList(){if(L.runs)return L.runs;return (S.runs||[]).map(function(r){return {id:r.id,wf:r.wf,name:r.name,title:r.title,st:r.st,cc:r.cc,ev:r.ev,start:DH.parseKst(r.at),end:DH.parseKst(r.end),url:null};});}
+function runList(){var R=L.runs||(S.runs||[]).filter(function(r){return !(r.wf==='datahub.yml'&&r.st!=='completed');}).map(function(r){return {id:r.id,wf:r.wf,name:r.name,title:r.title,st:r.st,cc:r.cc,ev:r.ev,start:DH.parseKst(r.at),end:DH.parseKst(r.end),url:null};});
+  return R.filter(function(r){return r.ev!=='dynamic'&&r.wf!=='pages-build-deployment';});}
 function evText(e){return {schedule:'예약',workflow_dispatch:'부름',workflow_run:'이어 돎',push:'올림'}[e]||e||'';}
 function paintRuns(){
   var R=runList(),now=Date.now();
@@ -262,7 +264,7 @@ function paintPc(){
   var p=S.pc||{},msg=(p.msgs||[]).filter(function(m){return m.text;})[0],prog=(p.msgs||[]).filter(function(m){return m.kind==='progress'&&m.text;})[0],pct=null,h='<b>PC 분봉 수집기</b> <span class="muted" style="font-size:12px">PC 가 GitHub 로 보낸 알림 기준</span>';
   if(prog){var m=/주식\s+([\d.]+)%/.exec(prog.text);if(m)pct=+m[1];}
   var last=DH.parseKst(p.last_at),old=last!=null&&(Date.now()-last)>26*36e5;
-  h+='<div style="margin-top:6px;font-size:13.5px"><i class="dot '+(last==null?'':old?'stop':'ok')+'"></i> 마지막 알림 '+(last!=null?agoEl(last)+' <span class="muted">('+esc(p.last_kind||'')+')</span>':'없음')+(old?' <span class="c-crit">— 26시간 넘게 소식 없음</span>':'')+'</div>';
+  h+='<div style="margin-top:6px;font-size:13.5px"><i class="dot '+(last==null?'':old?'stop':'ok')+'"></i> 마지막 알림 '+(last!=null?agoEl(last)+' <span class="muted">('+esc({start:'시작',progress:'진행',info:'알림',error:'오류',done:'완료'}[p.last_kind]||p.last_kind||'')+')</span>':'없음')+(old?' <span class="c-crit">— 26시간 넘게 소식 없음</span>':'')+'</div>';
   if(pct!=null)h+='<div class="bar"><i style="width:'+Math.min(100,pct)+'%"></i></div>';
   if(prog)h+='<div style="font-size:12.5px;color:var(--t2);white-space:pre-line">'+esc(prog.text)+'</div><div class="muted" style="font-size:12px">진행 알림 '+esc(prog.at||'')+'</div>';
   else if(msg)h+='<div style="font-size:12.5px;color:var(--t2);white-space:pre-line;margin-top:4px">'+esc(msg.text)+'</div><div class="muted" style="font-size:12px">'+esc(msg.at||'')+'</div>';
