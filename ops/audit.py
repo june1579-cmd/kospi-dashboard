@@ -21,6 +21,7 @@ import re
 import statistics
 import subprocess
 import sys
+import time
 from collections import Counter
 
 import yaml
@@ -39,15 +40,35 @@ CLOCK = {'reach.yml', 'reach-bars.yml', 'reach-night.yml', 'intraday-flow.yml'}
 ERRS = []
 
 
+# 2026-12-07 업그레이드 요청 U-1207-2: GitHub 일시 오류(HTTP 5xx·timeout·connection)면 20초·40초 쉬고 두 번 더(모두 3번), 그래도 안 되면 RuntimeError
+RETRY_WAITS = (20, 40)
+
+
+def _transient(msg):
+    m = (msg or '').lower()
+    return 'http 5' in m or 'timeout' in m or 'connection' in m
+
+
+def _gh_run(args, timeout):
+    for i in range(len(RETRY_WAITS) + 1):   # 2026-12-07 업그레이드 요청 U-1207-2
+        try:
+            r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired as ex:
+            if i < len(RETRY_WAITS): time.sleep(RETRY_WAITS[i]); continue
+            raise RuntimeError(f'시간 초과({timeout}초): {ex}'[:200])
+        if r.returncode == 0: return r
+        msg = (r.stderr or r.stdout).strip()
+        if _transient(msg) and i < len(RETRY_WAITS): time.sleep(RETRY_WAITS[i]); continue
+        raise RuntimeError(msg[:200])
+
+
 def gh_json(path):
-    r = subprocess.run(['gh', 'api', path], capture_output=True, text=True, timeout=90)
-    if r.returncode != 0: raise RuntimeError((r.stderr or r.stdout).strip()[:200])
+    r = _gh_run(['gh', 'api', path], 90)   # 2026-12-07 업그레이드 요청 U-1207-2
     return json.loads(r.stdout)
 
 
 def gh_lines(path, jq):
-    r = subprocess.run(['gh', 'api', '--paginate', path, '--jq', jq], capture_output=True, text=True, timeout=600)
-    if r.returncode != 0: raise RuntimeError((r.stderr or r.stdout).strip()[:200])
+    r = _gh_run(['gh', 'api', '--paginate', path, '--jq', jq], 600)   # 2026-12-07 업그레이드 요청 U-1207-2
     return [json.loads(x) for x in r.stdout.splitlines() if x.strip()]
 
 
@@ -347,7 +368,8 @@ def main():
     try:
         runs = fetch_runs(SINCE, NOW)      # 하루 단위로 나눠 받는다(1,000개 한도 — U-1128-1)
     except Exception as ex:
-        ERRS.append(f'실행 목록 실패: {str(ex)[:150]}'); runs = []
+        # 2026-12-07 업그레이드 요청 U-1207-2: 다시 시도 뒤에도 실패하면 결과 파일을 쓰지 않고(앞 자료 유지) 실패로 끝냄
+        print(f'실행 목록 실패 — 결과 파일을 쓰지 않음: {str(ex)[:150]}', flush=True); sys.exit(1)
     # 기본 가지 파일에 없고 기간 안 실행도 없는 워크플로(다른 가지에만 있는 것 포함)도 목록에 넣는다
     api = {}
     try:
