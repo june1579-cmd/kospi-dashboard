@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-07 15:53",
+ "checked_at": "2026-12-07 16:47",
  "tag": "1540",
  "level": "ok",
  "line": "정상",
@@ -12,18 +12,11 @@
  },
  "issues": [],
  "new": [],
- "resolved": [
-  {
-   "key": "collectw_09b_야간선물_공개",
-   "status": "주의",
-   "name": "수집 주의: 09b_야간선물_공개",
-   "note": "대조용 공개 출처 실패: KeyError(\"['미결제약정'] not in index\")"
-  }
- ],
+ "resolved": [],
  "errors": [],
  "expected": {
   "kospi": "2026-12-07",
-  "vkospi": "2026-12-04",
+  "vkospi": "2026-12-07",
   "kofia": "2026-12-04",
   "vix": "2026-12-04",
   "night": "2026-12-07"
