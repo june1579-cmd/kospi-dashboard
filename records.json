@@ -1,0 +1,3340 @@
+{
+ "reach|2026-12-04|eve|up": {
+  "id": "reach|2026-12-04|eve|up",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 고가",
+  "date": "2026-12-04",
+  "made": "2026-12-03 16:21 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -1.56 ~ +5.30%",
+  "actual": 3.5,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.2565,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|eve|dn": {
+  "id": "reach|2026-12-04|eve|dn",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 저가",
+  "date": "2026-12-04",
+  "made": "2026-12-03 16:21 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -5.59 ~ +1.95%",
+  "actual": -5.54,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.3133,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|b2010|up": {
+  "id": "reach|2026-12-04|b2010|up",
+  "board": "reach",
+  "sub": "20:10판",
+  "item": "그날 고가",
+  "date": "2026-12-04",
+  "made": "2026-12-03 20:08 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -2.68 ~ +3.95%",
+  "actual": 3.5,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.4421,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|b2010|dn": {
+  "id": "reach|2026-12-04|b2010|dn",
+  "board": "reach",
+  "sub": "20:10판",
+  "item": "그날 저가",
+  "date": "2026-12-04",
+  "made": "2026-12-03 20:08 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -6.63 ~ +1.11%",
+  "actual": -5.54,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.1581,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|pre|up": {
+  "id": "reach|2026-12-04|pre|up",
+  "board": "reach",
+  "sub": "06:50판",
+  "item": "그날 고가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 06:32 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +0.65 ~ +4.95%",
+  "actual": 3.5,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.1329,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|pre|dn": {
+  "id": "reach|2026-12-04|pre|dn",
+  "board": "reach",
+  "sub": "06:50판",
+  "item": "그날 저가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 06:32 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -3.43 ~ +1.49%",
+  "actual": -5.54,
+  "checks": {
+   "범위": false
+  },
+  "miss": -2.11,
+  "p": null,
+  "brier": 0.4851,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|b0810|up": {
+  "id": "reach|2026-12-04|b0810|up",
+  "board": "reach",
+  "sub": "08:10판",
+  "item": "그날 고가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 08:10 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +2.50 ~ +6.35%",
+  "actual": 3.5,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0077,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|b0810|dn": {
+  "id": "reach|2026-12-04|b0810|dn",
+  "board": "reach",
+  "sub": "08:10판",
+  "item": "그날 저가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 08:10 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -2.07 ~ +3.01%",
+  "actual": -5.54,
+  "checks": {
+   "범위": false
+  },
+  "miss": -3.47,
+  "p": null,
+  "brier": 0.7212,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|b0850|up": {
+  "id": "reach|2026-12-04|b0850|up",
+  "board": "reach",
+  "sub": "08:50판",
+  "item": "그날 고가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 08:50 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +1.76 ~ +5.45%",
+  "actual": 3.5,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0458,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|b0850|dn": {
+  "id": "reach|2026-12-04|b0850|dn",
+  "board": "reach",
+  "sub": "08:50판",
+  "item": "그날 저가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 08:50 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -2.27 ~ +2.05%",
+  "actual": -5.54,
+  "checks": {
+   "범위": false
+  },
+  "miss": -3.27,
+  "p": null,
+  "brier": 0.6888,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|post|up": {
+  "id": "reach|2026-12-04|post|up",
+  "board": "reach",
+  "sub": "09:10판",
+  "item": "그날 고가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 09:05 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +2.36 ~ +5.61%",
+  "actual": 3.5,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0149,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|post|dn": {
+  "id": "reach|2026-12-04|post|dn",
+  "board": "reach",
+  "sub": "09:10판",
+  "item": "그날 저가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 09:05 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -1.59 ~ +2.28%",
+  "actual": -5.54,
+  "checks": {
+   "범위": false
+  },
+  "miss": -3.95,
+  "p": null,
+  "brier": 0.7821,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|b1000|up": {
+  "id": "reach|2026-12-04|b1000|up",
+  "board": "reach",
+  "sub": "10:00판",
+  "item": "그날 고가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 10:00 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +3.33 ~ +6.03%",
+  "actual": 3.5,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|b1000|dn": {
+  "id": "reach|2026-12-04|b1000|dn",
+  "board": "reach",
+  "sub": "10:00판",
+  "item": "그날 저가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 10:00 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -0.72 ~ +1.30%",
+  "actual": -5.54,
+  "checks": {
+   "범위": false
+  },
+  "miss": -4.82,
+  "p": null,
+  "brier": 0.8575,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|b1300|up": {
+  "id": "reach|2026-12-04|b1300|up",
+  "board": "reach",
+  "sub": "13:00판",
+  "item": "그날 고가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 13:00 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +3.50 ~ +3.50%",
+  "actual": 3.5,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|b1300|dn": {
+  "id": "reach|2026-12-04|b1300|dn",
+  "board": "reach",
+  "sub": "13:00판",
+  "item": "그날 저가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 13:00 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -6.02 ~ -3.51%",
+  "actual": -5.54,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|b1450|up": {
+  "id": "reach|2026-12-04|b1450|up",
+  "board": "reach",
+  "sub": "14:50판",
+  "item": "그날 고가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 14:50 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +3.50 ~ +3.50%",
+  "actual": 3.5,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-04|b1450|dn": {
+  "id": "reach|2026-12-04|b1450|dn",
+  "board": "reach",
+  "sub": "14:50판",
+  "item": "그날 저가",
+  "date": "2026-12-04",
+  "made": "2026-12-04 14:50 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -7.05 ~ -5.50%",
+  "actual": -5.54,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|eve|up": {
+  "id": "reach|2026-12-03|eve|up",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 고가",
+  "date": "2026-12-03",
+  "made": "2026-12-02 16:21 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -1.43 ~ +5.56%",
+  "actual": 3.88,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.2287,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|eve|dn": {
+  "id": "reach|2026-12-03|eve|dn",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 저가",
+  "date": "2026-12-03",
+  "made": "2026-12-02 16:21 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -5.74 ~ +1.94%",
+  "actual": -0.1,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.2286,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|b2010|up": {
+  "id": "reach|2026-12-03|b2010|up",
+  "board": "reach",
+  "sub": "20:10판",
+  "item": "그날 고가",
+  "date": "2026-12-03",
+  "made": "2026-12-02 20:08 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -2.62 ~ +3.62%",
+  "actual": 3.88,
+  "checks": {
+   "범위": false
+  },
+  "miss": 0.26,
+  "p": null,
+  "brier": 0.4751,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|b2010|dn": {
+  "id": "reach|2026-12-03|b2010|dn",
+  "board": "reach",
+  "sub": "20:10판",
+  "item": "그날 저가",
+  "date": "2026-12-03",
+  "made": "2026-12-02 20:08 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -6.31 ~ +0.79%",
+  "actual": -0.1,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.4354,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|pre|up": {
+  "id": "reach|2026-12-03|pre|up",
+  "board": "reach",
+  "sub": "06:50판",
+  "item": "그날 고가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 06:32 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +0.23 ~ +4.33%",
+  "actual": 3.88,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.2127,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|pre|dn": {
+  "id": "reach|2026-12-03|pre|dn",
+  "board": "reach",
+  "sub": "06:50판",
+  "item": "그날 저가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 06:32 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -4.14 ~ +0.78%",
+  "actual": -0.1,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.2252,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|b0810|up": {
+  "id": "reach|2026-12-03|b0810|up",
+  "board": "reach",
+  "sub": "08:10판",
+  "item": "그날 고가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 08:10 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -0.13 ~ +2.78%",
+  "actual": 3.88,
+  "checks": {
+   "범위": false
+  },
+  "miss": 1.1,
+  "p": null,
+  "brier": 0.428,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|b0810|dn": {
+  "id": "reach|2026-12-03|b0810|dn",
+  "board": "reach",
+  "sub": "08:10판",
+  "item": "그날 저가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 08:10 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -5.06 ~ -0.41%",
+  "actual": -0.1,
+  "checks": {
+   "범위": false
+  },
+  "miss": 0.31,
+  "p": null,
+  "brier": 0.4484,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|b0850|up": {
+  "id": "reach|2026-12-03|b0850|up",
+  "board": "reach",
+  "sub": "08:50판",
+  "item": "그날 고가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 08:50 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -0.18 ~ +2.97%",
+  "actual": 3.88,
+  "checks": {
+   "범위": false
+  },
+  "miss": 0.91,
+  "p": null,
+  "brier": 0.4328,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|b0850|dn": {
+  "id": "reach|2026-12-03|b0850|dn",
+  "board": "reach",
+  "sub": "08:50판",
+  "item": "그날 저가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 08:50 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -4.68 ~ -0.56%",
+  "actual": -0.1,
+  "checks": {
+   "범위": false
+  },
+  "miss": 0.46,
+  "p": null,
+  "brier": 0.4622,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|post|up": {
+  "id": "reach|2026-12-03|post|up",
+  "board": "reach",
+  "sub": "09:10판",
+  "item": "그날 고가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 09:05 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +0.57 ~ +3.54%",
+  "actual": 3.88,
+  "checks": {
+   "범위": false
+  },
+  "miss": 0.34,
+  "p": null,
+  "brier": 0.2109,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|post|dn": {
+  "id": "reach|2026-12-03|post|dn",
+  "board": "reach",
+  "sub": "09:10판",
+  "item": "그날 저가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 09:05 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -3.80 ~ -0.14%",
+  "actual": -0.1,
+  "checks": {
+   "범위": false
+  },
+  "miss": 0.04,
+  "p": null,
+  "brier": 0.331,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|b1000|up": {
+  "id": "reach|2026-12-03|b1000|up",
+  "board": "reach",
+  "sub": "10:00판",
+  "item": "그날 고가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 10:00 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +1.38 ~ +3.63%",
+  "actual": 3.88,
+  "checks": {
+   "범위": false
+  },
+  "miss": 0.25,
+  "p": null,
+  "brier": 0.1831,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|b1000|dn": {
+  "id": "reach|2026-12-03|b1000|dn",
+  "board": "reach",
+  "sub": "10:00판",
+  "item": "그날 저가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 10:00 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -1.86 ~ -0.10%",
+  "actual": -0.1,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0347,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|b1300|up": {
+  "id": "reach|2026-12-03|b1300|up",
+  "board": "reach",
+  "sub": "13:00판",
+  "item": "그날 고가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 13:00 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +3.54 ~ +5.36%",
+  "actual": 3.88,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|b1300|dn": {
+  "id": "reach|2026-12-03|b1300|dn",
+  "board": "reach",
+  "sub": "13:00판",
+  "item": "그날 저가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 13:00 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -0.10 ~ -0.10%",
+  "actual": -0.1,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0003,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|b1450|up": {
+  "id": "reach|2026-12-03|b1450|up",
+  "board": "reach",
+  "sub": "14:50판",
+  "item": "그날 고가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 14:50 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +3.88 ~ +4.12%",
+  "actual": 3.88,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-03|b1450|dn": {
+  "id": "reach|2026-12-03|b1450|dn",
+  "board": "reach",
+  "sub": "14:50판",
+  "item": "그날 저가",
+  "date": "2026-12-03",
+  "made": "2026-12-03 14:50 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -0.10 ~ -0.10%",
+  "actual": -0.1,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|eve|up": {
+  "id": "reach|2026-12-02|eve|up",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 고가",
+  "date": "2026-12-02",
+  "made": "2026-12-01 16:21 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -1.47 ~ +5.80%",
+  "actual": 3.68,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.2172,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|eve|dn": {
+  "id": "reach|2026-12-02|eve|dn",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 저가",
+  "date": "2026-12-02",
+  "made": "2026-12-01 16:21 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -6.07 ~ +1.94%",
+  "actual": 0.46,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.2488,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|b2010|up": {
+  "id": "reach|2026-12-02|b2010|up",
+  "board": "reach",
+  "sub": "20:10판",
+  "item": "그날 고가",
+  "date": "2026-12-02",
+  "made": "2026-12-01 20:07 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +0.59 ~ +7.37%",
+  "actual": 3.68,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0532,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|b2010|dn": {
+  "id": "reach|2026-12-02|b2010|dn",
+  "board": "reach",
+  "sub": "20:10판",
+  "item": "그날 저가",
+  "date": "2026-12-02",
+  "made": "2026-12-01 20:07 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -4.22 ~ +3.49%",
+  "actual": 0.46,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0928,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|pre|up": {
+  "id": "reach|2026-12-02|pre|up",
+  "board": "reach",
+  "sub": "06:50판",
+  "item": "그날 고가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 06:32 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +1.77 ~ +6.72%",
+  "actual": 3.68,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0247,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|pre|dn": {
+  "id": "reach|2026-12-02|pre|dn",
+  "board": "reach",
+  "sub": "06:50판",
+  "item": "그날 저가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 06:32 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -2.70 ~ +2.64%",
+  "actual": 0.46,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0478,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|b0810|up": {
+  "id": "reach|2026-12-02|b0810|up",
+  "board": "reach",
+  "sub": "08:10판",
+  "item": "그날 고가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 08:10 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +1.75 ~ +5.50%",
+  "actual": 3.68,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0399,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|b0810|dn": {
+  "id": "reach|2026-12-02|b0810|dn",
+  "board": "reach",
+  "sub": "08:10판",
+  "item": "그날 저가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 08:10 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -2.77 ~ +2.25%",
+  "actual": 0.46,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0483,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|b0850|up": {
+  "id": "reach|2026-12-02|b0850|up",
+  "board": "reach",
+  "sub": "08:50판",
+  "item": "그날 고가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 08:50 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +1.79 ~ +5.61%",
+  "actual": 3.68,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0415,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|b0850|dn": {
+  "id": "reach|2026-12-02|b0850|dn",
+  "board": "reach",
+  "sub": "08:50판",
+  "item": "그날 저가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 08:50 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -2.70 ~ +1.53%",
+  "actual": 0.46,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0655,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|post|up": {
+  "id": "reach|2026-12-02|post|up",
+  "board": "reach",
+  "sub": "09:10판",
+  "item": "그날 고가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 09:05 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +2.42 ~ +6.42%",
+  "actual": 3.68,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|post|dn": {
+  "id": "reach|2026-12-02|post|dn",
+  "board": "reach",
+  "sub": "09:10판",
+  "item": "그날 저가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 09:05 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -1.99 ~ +2.21%",
+  "actual": 0.46,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0263,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|b1000|up": {
+  "id": "reach|2026-12-02|b1000|up",
+  "board": "reach",
+  "sub": "10:00판",
+  "item": "그날 고가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 10:00 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +3.68 ~ +5.98%",
+  "actual": 3.68,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|b1000|dn": {
+  "id": "reach|2026-12-02|b1000|dn",
+  "board": "reach",
+  "sub": "10:00판",
+  "item": "그날 저가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 10:00 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -0.08 ~ +2.03%",
+  "actual": 0.46,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0031,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|b1300|up": {
+  "id": "reach|2026-12-02|b1300|up",
+  "board": "reach",
+  "sub": "13:00판",
+  "item": "그날 고가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 13:00 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +3.68 ~ +3.68%",
+  "actual": 3.68,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|b1300|dn": {
+  "id": "reach|2026-12-02|b1300|dn",
+  "board": "reach",
+  "sub": "13:00판",
+  "item": "그날 저가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 13:00 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 -0.65 ~ +0.46%",
+  "actual": 0.46,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0045,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|b1450|up": {
+  "id": "reach|2026-12-02|b1450|up",
+  "board": "reach",
+  "sub": "14:50판",
+  "item": "그날 고가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 14:50 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +3.68 ~ +3.68%",
+  "actual": 3.68,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-02|b1450|dn": {
+  "id": "reach|2026-12-02|b1450|dn",
+  "board": "reach",
+  "sub": "14:50판",
+  "item": "그날 저가",
+  "date": "2026-12-02",
+  "made": "2026-12-02 14:50 KST",
+  "live": true,
+  "late": false,
+  "pred": "80% 범위 +0.11 ~ +0.46%",
+  "actual": 0.46,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0001,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-01|eve|up": {
+  "id": "reach|2026-12-01|eve|up",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 고가",
+  "date": "2026-12-01",
+  "made": "2026-11-30 16:22 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -2.00 ~ +5.21%",
+  "actual": 3.74,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.2958,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-01|eve|dn": {
+  "id": "reach|2026-12-01|eve|dn",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 저가",
+  "date": "2026-12-01",
+  "made": "2026-11-30 16:22 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -5.76 ~ +2.17%",
+  "actual": -0.12,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.2136,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-01|pre|up": {
+  "id": "reach|2026-12-01|pre|up",
+  "board": "reach",
+  "sub": "06:50판",
+  "item": "그날 고가",
+  "date": "2026-12-01",
+  "made": "2026-12-01 08:23 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -0.06 ~ +4.28%",
+  "actual": 3.74,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.2503,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-01|pre|dn": {
+  "id": "reach|2026-12-01|pre|dn",
+  "board": "reach",
+  "sub": "06:50판",
+  "item": "그날 저가",
+  "date": "2026-12-01",
+  "made": "2026-12-01 08:23 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -3.93 ~ +1.24%",
+  "actual": -0.12,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.1638,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-01|post|up": {
+  "id": "reach|2026-12-01|post|up",
+  "board": "reach",
+  "sub": "09:10판",
+  "item": "그날 고가",
+  "date": "2026-12-01",
+  "made": "2026-12-01 09:05 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 +1.30 ~ +4.55%",
+  "actual": 3.74,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.037,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-01|post|dn": {
+  "id": "reach|2026-12-01|post|dn",
+  "board": "reach",
+  "sub": "09:10판",
+  "item": "그날 저가",
+  "date": "2026-12-01",
+  "made": "2026-12-01 09:05 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -2.43 ~ +1.54%",
+  "actual": -0.12,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0485,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-01|b1300|up": {
+  "id": "reach|2026-12-01|b1300|up",
+  "board": "reach",
+  "sub": "13:00판",
+  "item": "그날 고가",
+  "date": "2026-12-01",
+  "made": "2026-12-01 13:00 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 +3.74 ~ +5.00%",
+  "actual": 3.74,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-01|b1300|dn": {
+  "id": "reach|2026-12-01|b1300|dn",
+  "board": "reach",
+  "sub": "13:00판",
+  "item": "그날 저가",
+  "date": "2026-12-01",
+  "made": "2026-12-01 13:00 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -0.12 ~ -0.12%",
+  "actual": -0.12,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0007,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-01|b1450|up": {
+  "id": "reach|2026-12-01|b1450|up",
+  "board": "reach",
+  "sub": "14:50판",
+  "item": "그날 고가",
+  "date": "2026-12-01",
+  "made": "2026-12-01 14:50 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 +3.74 ~ +3.74%",
+  "actual": 3.74,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-12-01|b1450|dn": {
+  "id": "reach|2026-12-01|b1450|dn",
+  "board": "reach",
+  "sub": "14:50판",
+  "item": "그날 저가",
+  "date": "2026-12-01",
+  "made": "2026-12-01 14:50 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -0.12 ~ -0.12%",
+  "actual": -0.12,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-30|eve|up": {
+  "id": "reach|2026-11-30|eve|up",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 고가",
+  "date": "2026-11-30",
+  "made": "2026-11-28 02:58 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -1.73 ~ +5.35%",
+  "actual": 6.79,
+  "checks": {
+   "범위": false
+  },
+  "miss": 1.44,
+  "p": null,
+  "brier": 0.2639,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-30|eve|dn": {
+  "id": "reach|2026-11-30|eve|dn",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 저가",
+  "date": "2026-11-30",
+  "made": "2026-11-28 02:58 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -5.93 ~ +1.92%",
+  "actual": 2.09,
+  "checks": {
+   "범위": false
+  },
+  "miss": 0.17,
+  "p": null,
+  "brier": 0.2414,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-30|pre|up": {
+  "id": "reach|2026-11-30|pre|up",
+  "board": "reach",
+  "sub": "06:50판",
+  "item": "그날 고가",
+  "date": "2026-11-30",
+  "made": "2026-11-30 06:44 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -0.08 ~ +4.11%",
+  "actual": 6.79,
+  "checks": {
+   "범위": false
+  },
+  "miss": 2.68,
+  "p": null,
+  "brier": 0.2659,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-30|pre|dn": {
+  "id": "reach|2026-11-30|pre|dn",
+  "board": "reach",
+  "sub": "06:50판",
+  "item": "그날 저가",
+  "date": "2026-11-30",
+  "made": "2026-11-30 06:44 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -4.28 ~ +0.83%",
+  "actual": 2.09,
+  "checks": {
+   "범위": false
+  },
+  "miss": 1.26,
+  "p": null,
+  "brier": 0.2284,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-30|post|up": {
+  "id": "reach|2026-11-30|post|up",
+  "board": "reach",
+  "sub": "09:10판",
+  "item": "그날 고가",
+  "date": "2026-11-30",
+  "made": "2026-11-30 09:05 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 +2.07 ~ +5.17%",
+  "actual": 6.79,
+  "checks": {
+   "범위": false
+  },
+  "miss": 1.62,
+  "p": null,
+  "brier": 0.0001,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-30|post|dn": {
+  "id": "reach|2026-11-30|post|dn",
+  "board": "reach",
+  "sub": "09:10판",
+  "item": "그날 저가",
+  "date": "2026-11-30",
+  "made": "2026-11-30 09:05 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -2.03 ~ +2.16%",
+  "actual": 2.09,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.0277,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-27|eve|up": {
+  "id": "reach|2026-11-27|eve|up",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 고가",
+  "date": "2026-11-27",
+  "made": "2026-11-27 03:14 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -1.32 ~ +5.59%",
+  "actual": 4.54,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.2174,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-27|eve|dn": {
+  "id": "reach|2026-11-27|eve|dn",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 저가",
+  "date": "2026-11-27",
+  "made": "2026-11-27 03:14 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -5.97 ~ +1.72%",
+  "actual": -0.98,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.1953,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-27|pre|up": {
+  "id": "reach|2026-11-27|pre|up",
+  "board": "reach",
+  "sub": "06:50판",
+  "item": "그날 고가",
+  "date": "2026-11-27",
+  "made": "2026-11-27 08:42 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 +0.19 ~ +4.22%",
+  "actual": 4.54,
+  "checks": {
+   "범위": false
+  },
+  "miss": 0.32,
+  "p": null,
+  "brier": 0.227,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-27|pre|dn": {
+  "id": "reach|2026-11-27|pre|dn",
+  "board": "reach",
+  "sub": "06:50판",
+  "item": "그날 저가",
+  "date": "2026-11-27",
+  "made": "2026-11-27 08:42 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -4.56 ~ +0.45%",
+  "actual": -0.98,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.1971,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-27|post|up": {
+  "id": "reach|2026-11-27|post|up",
+  "board": "reach",
+  "sub": "09:10판",
+  "item": "그날 고가",
+  "date": "2026-11-27",
+  "made": "2026-11-27 09:12 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 +0.74 ~ +3.77%",
+  "actual": 4.54,
+  "checks": {
+   "범위": false
+  },
+  "miss": 0.77,
+  "p": null,
+  "brier": 0.1833,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-27|post|dn": {
+  "id": "reach|2026-11-27|post|dn",
+  "board": "reach",
+  "sub": "09:10판",
+  "item": "그날 저가",
+  "date": "2026-11-27",
+  "made": "2026-11-27 09:12 KST",
+  "live": false,
+  "late": false,
+  "pred": "80% 범위 -4.01 ~ -0.07%",
+  "actual": -0.98,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.167,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-26|eve|up": {
+  "id": "reach|2026-11-26|eve|up",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 고가",
+  "date": "2026-11-26",
+  "made": "2026-11-26 12:53 KST",
+  "live": false,
+  "late": true,
+  "pred": "80% 범위 -0.62 ~ +6.48%",
+  "actual": 2.91,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.107,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "reach|2026-11-26|eve|dn": {
+  "id": "reach|2026-11-26|eve|dn",
+  "board": "reach",
+  "sub": "16:20판",
+  "item": "그날 저가",
+  "date": "2026-11-26",
+  "made": "2026-11-26 12:53 KST",
+  "live": false,
+  "late": true,
+  "pred": "80% 범위 -6.48 ~ +1.42%",
+  "actual": 0.3,
+  "checks": {
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": null,
+  "brier": 0.3183,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-02 19:05|장 마감 뒤 — 밤사이 판 전|kospi|1": {
+  "id": "verdict|2026-12-02 19:05|장 마감 뒤 — 밤사이 판 전|kospi|1",
+  "board": "verdict",
+  "sub": "장 마감 뒤 · 1거래일 뒤",
+  "item": "kospi 1거래일 뒤",
+  "date": "2026-12-03",
+  "made": "2026-12-02 19:05",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 54.3%",
+  "actual": 3.17,
+  "checks": {
+   "방향": true,
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": 54.3,
+  "brier": 0.2088,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-02 19:05|장 마감 뒤 — 밤사이 판 전|kospi|2": {
+  "id": "verdict|2026-12-02 19:05|장 마감 뒤 — 밤사이 판 전|kospi|2",
+  "board": "verdict",
+  "sub": "장 마감 뒤 · 2~10거래일 뒤",
+  "item": "kospi 2거래일 뒤",
+  "date": "2026-12-04",
+  "made": "2026-12-02 19:05",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 54.4%",
+  "actual": -2.01,
+  "checks": {
+   "방향": false,
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": 54.4,
+  "brier": 0.2959,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-02 19:05|장 마감 뒤 — 밤사이 판 전|k200|1": {
+  "id": "verdict|2026-12-02 19:05|장 마감 뒤 — 밤사이 판 전|k200|1",
+  "board": "verdict",
+  "sub": "장 마감 뒤 · 1거래일 뒤",
+  "item": "k200 1거래일 뒤",
+  "date": "2026-12-03",
+  "made": "2026-12-02 19:05",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 53.8%",
+  "actual": 3.18,
+  "checks": {
+   "방향": true,
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": 53.8,
+  "brier": 0.2134,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-02 19:05|장 마감 뒤 — 밤사이 판 전|k200|2": {
+  "id": "verdict|2026-12-02 19:05|장 마감 뒤 — 밤사이 판 전|k200|2",
+  "board": "verdict",
+  "sub": "장 마감 뒤 · 2~10거래일 뒤",
+  "item": "k200 2거래일 뒤",
+  "date": "2026-12-04",
+  "made": "2026-12-02 19:05",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 53.1%",
+  "actual": -2.24,
+  "checks": {
+   "방향": false,
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": 53.1,
+  "brier": 0.282,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-02 19:05|장 마감 뒤 — 밤사이 판 전|kosdaq|1": {
+  "id": "verdict|2026-12-02 19:05|장 마감 뒤 — 밤사이 판 전|kosdaq|1",
+  "board": "verdict",
+  "sub": "장 마감 뒤 · 1거래일 뒤",
+  "item": "kosdaq 1거래일 뒤",
+  "date": "2026-12-03",
+  "made": "2026-12-02 19:05",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 53.9%",
+  "actual": 3.27,
+  "checks": {
+   "방향": true,
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": 53.9,
+  "brier": 0.2125,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-02 19:05|장 마감 뒤 — 밤사이 판 전|kosdaq|2": {
+  "id": "verdict|2026-12-02 19:05|장 마감 뒤 — 밤사이 판 전|kosdaq|2",
+  "board": "verdict",
+  "sub": "장 마감 뒤 · 2~10거래일 뒤",
+  "item": "kosdaq 2거래일 뒤",
+  "date": "2026-12-04",
+  "made": "2026-12-02 19:05",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 53.0%",
+  "actual": -2.84,
+  "checks": {
+   "방향": false,
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": 53.0,
+  "brier": 0.2809,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-03 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|kospi|1": {
+  "id": "verdict|2026-12-03 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|kospi|1",
+  "board": "verdict",
+  "sub": "아침 · 1거래일 뒤",
+  "item": "kospi 1거래일 뒤",
+  "date": "2026-12-03",
+  "made": "2026-12-03 06:33",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 59.7%",
+  "actual": 3.17,
+  "checks": {
+   "방향": true,
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": 59.7,
+  "brier": 0.1624,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-03 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|kospi|2": {
+  "id": "verdict|2026-12-03 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|kospi|2",
+  "board": "verdict",
+  "sub": "아침 · 2~10거래일 뒤",
+  "item": "kospi 2거래일 뒤",
+  "date": "2026-12-04",
+  "made": "2026-12-03 06:33",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 52.1%",
+  "actual": -2.01,
+  "checks": {
+   "방향": false,
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": 52.1,
+  "brier": 0.2714,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-03 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|k200|1": {
+  "id": "verdict|2026-12-03 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|k200|1",
+  "board": "verdict",
+  "sub": "아침 · 1거래일 뒤",
+  "item": "k200 1거래일 뒤",
+  "date": "2026-12-03",
+  "made": "2026-12-03 06:33",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 64.4%",
+  "actual": 3.18,
+  "checks": {
+   "방향": true,
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": 64.4,
+  "brier": 0.1267,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-03 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|k200|2": {
+  "id": "verdict|2026-12-03 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|k200|2",
+  "board": "verdict",
+  "sub": "아침 · 2~10거래일 뒤",
+  "item": "k200 2거래일 뒤",
+  "date": "2026-12-04",
+  "made": "2026-12-03 06:33",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 51.6%",
+  "actual": -2.24,
+  "checks": {
+   "방향": false,
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": 51.6,
+  "brier": 0.2663,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-03 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|kosdaq|2": {
+  "id": "verdict|2026-12-03 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|kosdaq|2",
+  "board": "verdict",
+  "sub": "아침 · 2~10거래일 뒤",
+  "item": "kosdaq 2거래일 뒤",
+  "date": "2026-12-04",
+  "made": "2026-12-03 06:33",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 52.2%",
+  "actual": -2.84,
+  "checks": {
+   "방향": false,
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": 52.2,
+  "brier": 0.2725,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-03 15:54|장 마감 뒤 — 밤사이 판 전|kospi|1": {
+  "id": "verdict|2026-12-03 15:54|장 마감 뒤 — 밤사이 판 전|kospi|1",
+  "board": "verdict",
+  "sub": "장 마감 뒤 · 1거래일 뒤",
+  "item": "kospi 1거래일 뒤",
+  "date": "2026-12-04",
+  "made": "2026-12-03 15:54",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 54.3%",
+  "actual": -5.01,
+  "checks": {
+   "방향": false,
+   "범위": false
+  },
+  "miss": -0.1,
+  "p": 54.3,
+  "brier": 0.2948,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-03 15:54|장 마감 뒤 — 밤사이 판 전|k200|1": {
+  "id": "verdict|2026-12-03 15:54|장 마감 뒤 — 밤사이 판 전|k200|1",
+  "board": "verdict",
+  "sub": "장 마감 뒤 · 1거래일 뒤",
+  "item": "k200 1거래일 뒤",
+  "date": "2026-12-04",
+  "made": "2026-12-03 15:54",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 53.8%",
+  "actual": null,
+  "checks": {
+   "방향": false
+  },
+  "miss": null,
+  "p": 53.8,
+  "brier": 0.2894,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-03 15:54|장 마감 뒤 — 밤사이 판 전|kosdaq|1": {
+  "id": "verdict|2026-12-03 15:54|장 마감 뒤 — 밤사이 판 전|kosdaq|1",
+  "board": "verdict",
+  "sub": "장 마감 뒤 · 1거래일 뒤",
+  "item": "kosdaq 1거래일 뒤",
+  "date": "2026-12-04",
+  "made": "2026-12-03 15:54",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 54.0%",
+  "actual": -5.92,
+  "checks": {
+   "방향": false,
+   "범위": false
+  },
+  "miss": -1.05,
+  "p": 54.0,
+  "brier": 0.2916,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-04 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|kospi|1": {
+  "id": "verdict|2026-12-04 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|kospi|1",
+  "board": "verdict",
+  "sub": "아침 · 1거래일 뒤",
+  "item": "kospi 1거래일 뒤",
+  "date": "2026-12-04",
+  "made": "2026-12-04 06:33",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 56.8%",
+  "actual": -5.01,
+  "checks": {
+   "방향": false,
+   "범위": false
+  },
+  "miss": -0.1,
+  "p": 56.8,
+  "brier": 0.3226,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "verdict|2026-12-04 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|k200|1": {
+  "id": "verdict|2026-12-04 06:33|아침 — 애프터마켓·야간선물 20시·간밤 미국·야간선물 마감 반영|k200|1",
+  "board": "verdict",
+  "sub": "아침 · 1거래일 뒤",
+  "item": "k200 1거래일 뒤",
+  "date": "2026-12-04",
+  "made": "2026-12-04 06:33",
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 56.3%",
+  "actual": -5.26,
+  "checks": {
+   "방향": false,
+   "범위": true
+  },
+  "miss": 0.0,
+  "p": 56.3,
+  "brier": 0.317,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spx_2026-12-04": {
+  "id": "fo|spx_2026-12-04",
+  "board": "fo",
+  "sub": "S&P500 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-04",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 54.3% · 예상 고점 7455.8762 · 저점 7366.604",
+  "actual": -1.470571,
+  "checks": {
+   "방향": false,
+   "고점 범위": false,
+   "저점 범위": true
+  },
+  "miss": 1.13,
+  "p": 54.3,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spx_2026-12-03": {
+  "id": "fo|spx_2026-12-03",
+  "board": "fo",
+  "sub": "S&P500 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-03",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 54.3% · 예상 고점 7451.1702 · 저점 7362.0168",
+  "actual": 0.063776,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 54.3,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spx_2026-12-02": {
+  "id": "fo|spx_2026-12-02",
+  "board": "fo",
+  "sub": "S&P500 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-02",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 54.3% · 예상 고점 7456.7663 · 저점 7362.8691",
+  "actual": -0.039713,
+  "checks": {
+   "방향": false,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 54.3,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spx_2026-12-01": {
+  "id": "fo|spx_2026-12-01",
+  "board": "fo",
+  "sub": "S&P500 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-01",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 54.3% · 예상 고점 7401.2034 · 저점 7300.2888",
+  "actual": 0.809699,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 54.3,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spx_2026-11-30": {
+  "id": "fo|spx_2026-11-30",
+  "board": "fo",
+  "sub": "S&P500 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-30",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 54.298281% · 예상 고점 7356.872231 · 저점 7250.760123",
+  "actual": 0.647343,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 54.298281,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spx_2026-11-27": {
+  "id": "fo|spx_2026-11-27",
+  "board": "fo",
+  "sub": "S&P500 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-27",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 54.298281% · 예상 고점 7246.423917 · 저점 7132.445871",
+  "actual": 1.59702,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 54.298281,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spx_2026-11-25": {
+  "id": "fo|spx_2026-11-25",
+  "board": "fo",
+  "sub": "S&P500 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-25",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 54.298281% · 예상 고점 7259.590085 · 저점 7155.053603",
+  "actual": -0.254267,
+  "checks": {
+   "방향": false,
+   "고점 범위": true,
+   "저점 범위": false
+  },
+  "miss": 2.57,
+  "p": 54.298281,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spxo_2026-12-04": {
+  "id": "fo|spxo_2026-12-04",
+  "board": "fo",
+  "sub": "S&P500 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-04",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 21.4% · 예상 고점 7393.959 · 저점 7313.3",
+  "actual": -1.470571,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 21.4,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spxo_2026-12-03": {
+  "id": "fo|spxo_2026-12-03",
+  "board": "fo",
+  "sub": "S&P500 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-03",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 28.0% · 예상 고점 7399.0049 · 저점 7318.3917",
+  "actual": 0.063776,
+  "checks": {
+   "방향": false,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 28.0,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spxo_2026-12-02": {
+  "id": "fo|spxo_2026-12-02",
+  "board": "fo",
+  "sub": "S&P500 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-02",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 45.0% · 예상 고점 7435.1732 · 저점 7350.2705",
+  "actual": -0.039713,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 45.0,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spxo_2026-12-01": {
+  "id": "fo|spxo_2026-12-01",
+  "board": "fo",
+  "sub": "S&P500 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-01",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 65.6% · 예상 고점 7416.2261 · 저점 7325.0198",
+  "actual": 0.809699,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 65.6,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spxo_2026-11-30": {
+  "id": "fo|spxo_2026-11-30",
+  "board": "fo",
+  "sub": "S&P500 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-30",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 68.0% · 예상 고점 7378.574953 · 저점 7282.581723",
+  "actual": 0.647343,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 68.0,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spxo_2026-11-27": {
+  "id": "fo|spxo_2026-11-27",
+  "board": "fo",
+  "sub": "S&P500 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-27",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 84.6% · 예상 고점 7316.642038 · 저점 7213.536497",
+  "actual": 1.59702,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 84.6,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|spxo_2026-11-25": {
+  "id": "fo|spxo_2026-11-25",
+  "board": "fo",
+  "sub": "S&P500 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-25",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 2.6% · 예상 고점 7109.888091 · 저점 7015.387737",
+  "actual": -0.254267,
+  "checks": {
+   "방향": true,
+   "고점 범위": false,
+   "저점 범위": true
+  },
+  "miss": 1.24,
+  "p": 2.6,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndx_2026-12-04": {
+  "id": "fo|ndx_2026-12-04",
+  "board": "fo",
+  "sub": "나스닥100 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-04",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 55.5% · 예상 고점 27863.2956 · 저점 27392.4462",
+  "actual": -2.59172,
+  "checks": {
+   "방향": false,
+   "고점 범위": false,
+   "저점 범위": true
+  },
+  "miss": 2.13,
+  "p": 55.5,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndx_2026-12-03": {
+  "id": "fo|ndx_2026-12-03",
+  "board": "fo",
+  "sub": "나스닥100 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-03",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 55.5% · 예상 고점 27615.5128 · 저점 27152.7871",
+  "actual": 0.889483,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 55.5,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndx_2026-12-02": {
+  "id": "fo|ndx_2026-12-02",
+  "board": "fo",
+  "sub": "나스닥100 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-02",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 55.5% · 예상 고점 27785.4686 · 저점 27299.1001",
+  "actual": -0.567542,
+  "checks": {
+   "방향": false,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 55.5,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndx_2026-12-01": {
+  "id": "fo|ndx_2026-12-01",
+  "board": "fo",
+  "sub": "나스닥100 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-01",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 55.5% · 예상 고점 27340.039 · 저점 26829.6768",
+  "actual": 1.693451,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 55.5,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndx_2026-11-30": {
+  "id": "fo|ndx_2026-11-30",
+  "board": "fo",
+  "sub": "나스닥100 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-30",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 55.537785% · 예상 고점 27014.509955 · 저점 26479.039345",
+  "actual": 1.268556,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 55.537785,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndx_2026-11-27": {
+  "id": "fo|ndx_2026-11-27",
+  "board": "fo",
+  "sub": "나스닥100 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-27",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 55.537785% · 예상 고점 26351.292778 · 저점 25782.343149",
+  "actual": 2.608718,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 55.537785,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndx_2026-11-25": {
+  "id": "fo|ndx_2026-11-25",
+  "board": "fo",
+  "sub": "나스닥100 · 장 전",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-25",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 55.537785% · 예상 고점 26498.072662 · 저점 25970.438601",
+  "actual": -0.638088,
+  "checks": {
+   "방향": false,
+   "고점 범위": true,
+   "저점 범위": false
+  },
+  "miss": 3.81,
+  "p": 55.537785,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndxo_2026-12-04": {
+  "id": "fo|ndxo_2026-12-04",
+  "board": "fo",
+  "sub": "나스닥100 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-04",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 7.4% · 예상 고점 27348.6032 · 저점 26917.2172",
+  "actual": -2.59172,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 7.4,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndxo_2026-12-03": {
+  "id": "fo|ndxo_2026-12-03",
+  "board": "fo",
+  "sub": "나스닥100 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-03",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 47.8% · 예상 고점 27536.38 · 저점 27112.4369",
+  "actual": 0.889483,
+  "checks": {
+   "방향": false,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 47.8,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndxo_2026-12-02": {
+  "id": "fo|ndxo_2026-12-02",
+  "board": "fo",
+  "sub": "나스닥100 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-02",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 41.4% · 예상 고점 27634.5041 · 저점 27183.9951",
+  "actual": -0.567542,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 41.4,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndxo_2026-12-01": {
+  "id": "fo|ndxo_2026-12-01",
+  "board": "fo",
+  "sub": "나스닥100 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-01",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 68.4% · 예상 고점 27452.4802 · 저점 26979.7465",
+  "actual": 1.693451,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 68.4,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndxo_2026-11-30": {
+  "id": "fo|ndxo_2026-11-30",
+  "board": "fo",
+  "sub": "나스닥100 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-30",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 68.8% · 예상 고점 27144.621547 · 저점 26648.63071",
+  "actual": 1.268556,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": false
+  },
+  "miss": 0.77,
+  "p": 68.8,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndxo_2026-11-27": {
+  "id": "fo|ndxo_2026-11-27",
+  "board": "fo",
+  "sub": "나스닥100 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-27",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 85.4% · 예상 고점 26745.583097 · 저점 26223.371276",
+  "actual": 2.608718,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 85.4,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|ndxo_2026-11-25": {
+  "id": "fo|ndxo_2026-11-25",
+  "board": "fo",
+  "sub": "나스닥100 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-25",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 0.4% · 예상 고점 25552.579214 · 저점 25072.544426",
+  "actual": -0.638088,
+  "checks": {
+   "방향": true,
+   "고점 범위": false,
+   "저점 범위": true
+  },
+  "miss": 2.02,
+  "p": 0.4,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200e_2026-12-04": {
+  "id": "fo|k200e_2026-12-04",
+  "board": "fo",
+  "sub": "코스피200 · 전날 저녁",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-04",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 52.8% · 예상 고점 866.9417 · 저점 840.2269",
+  "actual": -5.255733,
+  "checks": {
+   "방향": false,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 52.8,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200e_2026-12-03": {
+  "id": "fo|k200e_2026-12-03",
+  "board": "fo",
+  "sub": "코스피200 · 전날 저녁",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-03",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 52.8% · 예상 고점 838.9388 · 저점 812.9567",
+  "actual": 3.180599,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 52.8,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200e_2026-12-02": {
+  "id": "fo|k200e_2026-12-02",
+  "board": "fo",
+  "sub": "코스피200 · 전날 저녁",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-02",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 52.8% · 예상 고점 844.0675 · 저점 816.4456",
+  "actual": 1.307644,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 52.8,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200e_2026-12-01": {
+  "id": "fo|k200e_2026-12-01",
+  "board": "fo",
+  "sub": "코스피200 · 전날 저녁",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-01",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 52.765225% · 예상 고점 825.119813 · 저점 798.418803",
+  "actual": 1.302453,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 52.765225,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200e_2026-11-30": {
+  "id": "fo|k200e_2026-11-30",
+  "board": "fo",
+  "sub": "코스피200 · 전날 저녁",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-30",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 52.765225% · 예상 고점 773.918829 · 저점 746.960729",
+  "actual": 6.789627,
+  "checks": {
+   "방향": true,
+   "고점 범위": false,
+   "저점 범위": true
+  },
+  "miss": 4.76,
+  "p": 52.765225,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200e_2026-11-27": {
+  "id": "fo|k200e_2026-11-27",
+  "board": "fo",
+  "sub": "코스피200 · 전날 저녁",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-27",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 52.765225% · 예상 고점 738.20833 · 저점 712.788432",
+  "actual": 4.322771,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 52.765225,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200e_2026-11-26": {
+  "id": "fo|k200e_2026-11-26",
+  "board": "fo",
+  "sub": "코스피200 · 전날 저녁",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-26",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 52.765225% · 예상 고점 726.097773 · 저점 700.467792",
+  "actual": 0.451776,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 52.765225,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200n_2026-12-04": {
+  "id": "fo|k200n_2026-12-04",
+  "board": "fo",
+  "sub": "코스피200 · 야간 갱신",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-04",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 63.5246% · 예상 고점 878.6306 · 저점 852.174",
+  "actual": -5.255733,
+  "checks": {
+   "방향": false,
+   "고점 범위": true,
+   "저점 범위": false
+  },
+  "miss": 4.89,
+  "p": 63.5246,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200n_2026-12-03": {
+  "id": "fo|k200n_2026-12-03",
+  "board": "fo",
+  "sub": "코스피200 · 야간 갱신",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-03",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 62.962963% · 예상 고점 851.172022 · 저점 825.337572",
+  "actual": 3.180599,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 62.962963,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200n_2026-12-02": {
+  "id": "fo|k200n_2026-12-02",
+  "board": "fo",
+  "sub": "코스피200 · 야간 갱신",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-02",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 73.140496% · 예상 고점 847.26352 · 저점 820.596664",
+  "actual": 1.307644,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 73.140496,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200n_2026-12-01": {
+  "id": "fo|k200n_2026-12-01",
+  "board": "fo",
+  "sub": "코스피200 · 야간 갱신",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-01",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 60.995851% · 예상 고점 829.837322 · 저점 803.404563",
+  "actual": 1.302453,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 60.995851,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200n_2026-11-30": {
+  "id": "fo|k200n_2026-11-30",
+  "board": "fo",
+  "sub": "코스피200 · 야간 갱신",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-30",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 56.666667% · 예상 고점 775.056737 · 저점 748.552672",
+  "actual": 6.789627,
+  "checks": {
+   "방향": true,
+   "고점 범위": false,
+   "저점 범위": false
+  },
+  "miss": 4.61,
+  "p": 56.666667,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200n_2026-11-27": {
+  "id": "fo|k200n_2026-11-27",
+  "board": "fo",
+  "sub": "코스피200 · 야간 갱신",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-27",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 52.301255% · 예상 고점 741.10182 · 저점 716.087204",
+  "actual": 4.322771,
+  "checks": {
+   "방향": true,
+   "고점 범위": false,
+   "저점 범위": true
+  },
+  "miss": 2.62,
+  "p": 52.301255,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200n_2026-11-26": {
+  "id": "fo|k200n_2026-11-26",
+  "board": "fo",
+  "sub": "코스피200 · 야간 갱신",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-26",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 55.462185% · 예상 고점 738.980295 · 저점 713.735939",
+  "actual": 0.451776,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 55.462185,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200_2026-12-04": {
+  "id": "fo|k200_2026-12-04",
+  "board": "fo",
+  "sub": "코스피200 · 아침",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-04",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 67.9558% · 예상 고점 880.4215 · 저점 854.4361",
+  "actual": -5.255733,
+  "checks": {
+   "방향": false,
+   "고점 범위": true,
+   "저점 범위": false
+  },
+  "miss": 5.15,
+  "p": 67.9558,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200_2026-12-03": {
+  "id": "fo|k200_2026-12-03",
+  "board": "fo",
+  "sub": "코스피200 · 아침",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-03",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 59.0028% · 예상 고점 848.5616 · 저점 823.2673",
+  "actual": 3.180599,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 59.0028,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200_2026-12-02": {
+  "id": "fo|k200_2026-12-02",
+  "board": "fo",
+  "sub": "코스피200 · 아침",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-02",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 80.6% · 예상 고점 850.4096 · 저점 824.333",
+  "actual": 1.307644,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 80.6,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200_2026-12-01": {
+  "id": "fo|k200_2026-12-01",
+  "board": "fo",
+  "sub": "코스피200 · 아침",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-01",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 61.559889% · 예상 고점 829.414231 · 저점 803.495234",
+  "actual": 1.302453,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 61.559889,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200_2026-11-30": {
+  "id": "fo|k200_2026-11-30",
+  "board": "fo",
+  "sub": "코스피200 · 아침",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-30",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 58.659218% · 예상 고점 775.717736 · 저점 749.69615",
+  "actual": 6.789627,
+  "checks": {
+   "방향": true,
+   "고점 범위": false,
+   "저점 범위": false
+  },
+  "miss": 4.52,
+  "p": 58.659218,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200_2026-11-27": {
+  "id": "fo|k200_2026-11-27",
+  "board": "fo",
+  "sub": "코스피200 · 아침",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-27",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 56.302521% · 예상 고점 742.157388 · 저점 717.598086",
+  "actual": 4.322771,
+  "checks": {
+   "방향": true,
+   "고점 범위": false,
+   "저점 범위": true
+  },
+  "miss": 2.47,
+  "p": 56.302521,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200_2026-11-26": {
+  "id": "fo|k200_2026-11-26",
+  "board": "fo",
+  "sub": "코스피200 · 아침",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-26",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 58.426966% · 예상 고점 739.926088 · 저점 715.122064",
+  "actual": 0.451776,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 58.426966,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200o_2026-12-04": {
+  "id": "fo|k200o_2026-12-04",
+  "board": "fo",
+  "sub": "코스피200 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-04",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 84.2% · 예상 고점 887.7347 · 저점 864.8801",
+  "actual": -5.255733,
+  "checks": {
+   "방향": false,
+   "고점 범위": true,
+   "저점 범위": false
+  },
+  "miss": 6.37,
+  "p": 84.2,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200o_2026-12-03": {
+  "id": "fo|k200o_2026-12-03",
+  "board": "fo",
+  "sub": "코스피200 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-03",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 53.2% · 예상 고점 843.7154 · 저점 821.4448",
+  "actual": 3.180599,
+  "checks": {
+   "방향": true,
+   "고점 범위": false,
+   "저점 범위": true
+  },
+  "miss": 2.38,
+  "p": 53.2,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200o_2026-12-02": {
+  "id": "fo|k200o_2026-12-02",
+  "board": "fo",
+  "sub": "코스피200 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-02",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 82.4% · 예상 고점 849.7101 · 저점 826.7709",
+  "actual": 1.307644,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 82.4,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200o_2026-12-01": {
+  "id": "fo|k200o_2026-12-01",
+  "board": "fo",
+  "sub": "코스피200 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-12-01",
+  "made": null,
+  "live": true,
+  "late": false,
+  "pred": "상승 확률 71.0% · 예상 고점 831.6313 · 저점 808.8716",
+  "actual": 1.302453,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 71.0,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200o_2026-11-30": {
+  "id": "fo|k200o_2026-11-30",
+  "board": "fo",
+  "sub": "코스피200 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-30",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 81.2% · 예상 고점 786.972786 · 저점 764.149678",
+  "actual": 6.789627,
+  "checks": {
+   "방향": true,
+   "고점 범위": false,
+   "저점 범위": false
+  },
+  "miss": 3.04,
+  "p": 81.2,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200o_2026-11-27": {
+  "id": "fo|k200o_2026-11-27",
+  "board": "fo",
+  "sub": "코스피200 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-27",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 57.2% · 예상 고점 740.526126 · 저점 718.92536",
+  "actual": 4.322771,
+  "checks": {
+   "방향": true,
+   "고점 범위": false,
+   "저점 범위": true
+  },
+  "miss": 2.69,
+  "p": 57.2,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "fo|k200o_2026-11-26": {
+  "id": "fo|k200o_2026-11-26",
+  "board": "fo",
+  "sub": "코스피200 · 개장 직후",
+  "item": "다음 거래일 방향·고점·저점",
+  "date": "2026-11-26",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "상승 확률 69.0% · 예상 고점 743.619462 · 저점 721.852549",
+  "actual": 0.451776,
+  "checks": {
+   "방향": true,
+   "고점 범위": true,
+   "저점 범위": true
+  },
+  "miss": 0.0,
+  "p": 69.0,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|reach_eve|KODEX 200|09:00": {
+  "id": "paper|calc|2026-12-04|reach_eve|KODEX 200|09:00",
+  "board": "paper",
+  "sub": "16:20판 방향",
+  "item": "KODEX 200 매수 (09:00 → 15:15)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "+1% 닿을 확률 61% · −1% 닿을 확률 53% · 예상 고가 +1.63% 저가 -1.21%",
+  "actual": -6.6377,
+  "checks": {
+   "수익": false
+  },
+  "miss": -6.64,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|reach_pre|KODEX 200|09:00": {
+  "id": "paper|calc|2026-12-04|reach_pre|KODEX 200|09:00",
+  "board": "paper",
+  "sub": "06:50판 방향",
+  "item": "KODEX 200 매수 (09:00 → 15:15)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "+1% 닿을 확률 85% · −1% 닿을 확률 40% · 예상 고가 +2.42% 저가 -0.55%",
+  "actual": -6.6377,
+  "checks": {
+   "수익": false
+  },
+  "miss": -6.64,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|reach_post|KODEX 200|09:11": {
+  "id": "paper|calc|2026-12-04|reach_post|KODEX 200|09:11",
+  "board": "paper",
+  "sub": "09:10판 방향",
+  "item": "KODEX 200 매수 (09:11 → 15:15)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "+1% 닿을 확률 100% · −1% 닿을 확률 15% · 예상 고가 +3.50% 저가 +0.99%",
+  "actual": -6.6061,
+  "checks": {
+   "수익": false
+  },
+  "miss": -6.61,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|reach_fade9|KODEX 200|12:19": {
+  "id": "paper|calc|2026-12-04|reach_fade9|KODEX 200|12:19",
+  "board": "paper",
+  "sub": "예상 범위 되돌림(09:10판)",
+  "item": "KODEX 200 매수 (12:19 → 13:09)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "예상 저가 -1.59% 에 닿으면 반대로 · 목표 +2.25%",
+  "actual": -1.0359,
+  "checks": {
+   "수익": false
+  },
+  "miss": -1.04,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|nxt|NXT 프리마켓 대형주 30 묶음|08:11": {
+  "id": "paper|calc|2026-12-04|nxt|NXT 프리마켓 대형주 30 묶음|08:11",
+  "board": "paper",
+  "sub": "08:10판 NXT 프리마켓",
+  "item": "NXT 프리마켓 대형주 30 묶음 매수 (08:11 → 08:49)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "NXT 프리마켓 첫 10분 +2.89%(전날 종가 대비)",
+  "actual": -1.0788,
+  "checks": {
+   "수익": false
+  },
+  "miss": -1.08,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|night|코스피200 야간선물|18:01": {
+  "id": "paper|calc|2026-12-04|night|코스피200 야간선물|18:01",
+  "board": "paper",
+  "sub": "20:10판 야간선물",
+  "item": "코스피200 야간선물 매도 (18:01 → 19:55)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "주간 선물 하루 등락 -5.32%",
+  "actual": -0.2565,
+  "checks": {
+   "수익": false
+  },
+  "miss": -0.26,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|verdict|KODEX 200|09:00": {
+  "id": "paper|calc|2026-12-04|verdict|KODEX 200|09:00",
+  "board": "paper",
+  "sub": "1거래일 방향 확률",
+  "item": "KODEX 200 매수 (09:00 → 15:15)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "통합 결론 상승 확률 56.3%(기록)",
+  "actual": -6.6377,
+  "checks": {
+   "수익": false
+  },
+  "miss": -6.64,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|kospi_q|KODEX 인버스|09:00": {
+  "id": "paper|calc|2026-12-04|kospi_q|KODEX 인버스|09:00",
+  "board": "paper",
+  "sub": "정밀 검증 확률·국면",
+  "item": "KODEX 인버스 매수 (09:00 → 15:15)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "전 거래일 확정 값: 10일 상승 확률 75% · 위험 확률 29% · 고변동 청산",
+  "actual": 6.6538,
+  "checks": {
+   "수익": true
+  },
+  "miss": 6.65,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|kospi_sig|KODEX 인버스|09:00": {
+  "id": "paper|calc|2026-12-04|kospi_sig|KODEX 인버스|09:00",
+  "board": "paper",
+  "sub": "매수·매도 최적화 신호",
+  "item": "KODEX 인버스 매수 (09:00 → 15:15)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "전 거래일 매도 최적화 신호",
+  "actual": 6.6538,
+  "checks": {
+   "수익": true
+  },
+  "miss": 6.65,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|kospi_vrp|KODEX 200|09:00": {
+  "id": "paper|calc|2026-12-04|kospi_vrp|KODEX 200|09:00",
+  "board": "paper",
+  "sub": "VIX − 실현 변동성 신호",
+  "item": "KODEX 200 매수 (09:00 → 15:15)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "VIX − 실현 변동성 상위 20% 신호 — 매수일 2026-11-23, 보유 10일째",
+  "actual": -6.6377,
+  "checks": {
+   "수익": false
+  },
+  "miss": -6.64,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|fo|코스피200 선물|08:46": {
+  "id": "paper|calc|2026-12-04|fo|코스피200 선물|08:46",
+  "board": "paper",
+  "sub": "야간선물·간밤 미국 → 한국 장",
+  "item": "코스피200 선물 매수 (08:46 → 11:00)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "야간선물 +1.15% · 간밤 S&P500 +0.06%",
+  "actual": 1.3801,
+  "checks": {
+   "수익": true
+  },
+  "miss": 1.38,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|money|코스피200 선물|10:01": {
+  "id": "paper|calc|2026-12-04|money|코스피200 선물|10:01",
+  "board": "paper",
+  "sub": "장중 선물 외국인 수급",
+  "item": "코스피200 선물 매도 (10:01 → 15:15)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "선물 외국인 누적 순매수 -499계약(10:00 기준)",
+  "actual": 7.509,
+  "checks": {
+   "수익": true
+  },
+  "miss": 7.51,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|theme|케이씨에스|09:31": {
+  "id": "paper|calc|2026-12-04|theme|케이씨에스|09:31",
+  "board": "paper",
+  "sub": "강세 테마 대장주",
+  "item": "케이씨에스 매수 (09:31 → 09:35)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "키오스크(KIOSK) 강세 점수 96(09:25)",
+  "actual": -3.2909,
+  "checks": {
+   "수익": false
+  },
+  "miss": -3.29,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|theme|카카오페이|09:31": {
+  "id": "paper|calc|2026-12-04|theme|카카오페이|09:31",
+  "board": "paper",
+  "sub": "강세 테마 대장주",
+  "item": "카카오페이 매수 (09:31 → 11:38)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "화폐/금융자동화기기(디지털화폐 등) 강세 점수 96(09:25)",
+  "actual": -3.3704,
+  "checks": {
+   "수익": false
+  },
+  "miss": -3.37,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|theme_eve|신세계(통합)|16:03": {
+  "id": "paper|calc|2026-12-04|theme_eve|신세계(통합)|16:03",
+  "board": "paper",
+  "sub": "저녁 강세 테마 대장주",
+  "item": "신세계(통합) 매수 (16:03 → 19:50)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "서울고속버스터미널 재개발 수혜 강세 점수 97(15:55) · 저녁",
+  "actual": -0.4253,
+  "checks": {
+   "수익": false
+  },
+  "miss": -0.43,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|theme_eve|한화비전(통합)|16:01": {
+  "id": "paper|calc|2026-12-04|theme_eve|한화비전(통합)|16:01",
+  "board": "paper",
+  "sub": "저녁 강세 테마 대장주",
+  "item": "한화비전(통합) 매수 (16:01 → 19:50)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "CCTV＆DVR 강세 점수 94(15:55) · 저녁",
+  "actual": 1.1509,
+  "checks": {
+   "수익": true
+  },
+  "miss": 1.15,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|stocks|우리손에프앤지|09:05": {
+  "id": "paper|calc|2026-12-04|stocks|우리손에프앤지|09:05",
+  "board": "paper",
+  "sub": "통합 명단 상위 종목",
+  "item": "우리손에프앤지 매수 (09:05 → 15:17)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "통합 명단 안정 관찰 1위 우리손에프앤지",
+  "actual": -2.689,
+  "checks": {
+   "수익": false
+  },
+  "miss": -2.69,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|stocks|오리온|09:05": {
+  "id": "paper|calc|2026-12-04|stocks|오리온|09:05",
+  "board": "paper",
+  "sub": "통합 명단 상위 종목",
+  "item": "오리온 매수 (09:05 → 15:15)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "통합 명단 안정 관찰 2위 오리온",
+  "actual": -0.3179,
+  "checks": {
+   "수익": false
+  },
+  "miss": -0.32,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ },
+ "paper|calc|2026-12-04|stocks|방림|09:05": {
+  "id": "paper|calc|2026-12-04|stocks|방림|09:05",
+  "board": "paper",
+  "sub": "통합 명단 상위 종목",
+  "item": "방림 매수 (09:05 → 15:15)",
+  "date": "2026-12-04",
+  "made": null,
+  "live": false,
+  "late": false,
+  "pred": "통합 명단 안정 관찰 3위 방림",
+  "actual": -0.9494,
+  "checks": {
+   "수익": false
+  },
+  "miss": -0.95,
+  "p": null,
+  "brier": null,
+  "seen": "2026-12-07 15:45 KST"
+ }
+}

@@ -1,0 +1,180 @@
+[
+ {
+  "date": "2026-12-04",
+  "built": "2026-12-07 15:45 KST",
+  "feeds": {
+   "tick": {
+    "label": "선물 체결 1초 기록",
+    "used_by": "장중 도달 확률·통합 결론",
+    "expect": [
+     "08:45",
+     "15:30"
+    ],
+    "n": 21101,
+    "first": "08:45:00",
+    "last": "15:34:59",
+    "step_median_s": 1.0,
+    "gap_over_s": 15,
+    "gap_n": 1,
+    "gap_max_s": 108,
+    "gap_total_s": 108,
+    "gaps": [
+     {
+      "from": "12:00:59",
+      "to": "12:02:47",
+      "sec": 108
+     }
+    ],
+    "late_start": false,
+    "early_end": false,
+    "flags": [
+     "끊김 1번(가장 긴 것 108초)"
+    ],
+    "state": "살펴볼 것 있음"
+   },
+   "x": {
+    "label": "선물 미결제·투자자 수급(약 10초)",
+    "used_by": "장중 도달 확률",
+    "expect": [
+     "08:45",
+     "15:45"
+    ],
+    "n": 4513,
+    "first": "08:39:48",
+    "last": "15:49:53",
+    "step_median_s": 5.0,
+    "gap_over_s": 60,
+    "gap_n": 1,
+    "gap_max_s": 369,
+    "gap_total_s": 369,
+    "gaps": [
+     {
+      "from": "09:05:52",
+      "to": "09:12:01",
+      "sec": 369
+     }
+    ],
+    "late_start": false,
+    "early_end": false,
+    "flags": [
+     "끊김 1번(가장 긴 것 369초)"
+    ],
+    "state": "살펴볼 것 있음"
+   },
+   "prog": {
+    "label": "프로그램 매매(약 1분)",
+    "used_by": "장중 도달 확률",
+    "expect": [
+     "09:00",
+     "15:30"
+    ],
+    "n": 725,
+    "first": "08:39:48",
+    "last": "15:49:43",
+    "step_median_s": 35.0,
+    "gap_over_s": 180,
+    "gap_n": 1,
+    "gap_max_s": 369,
+    "gap_total_s": 369,
+    "gaps": [
+     {
+      "from": "09:05:52",
+      "to": "09:12:01",
+      "sec": 369
+     }
+    ],
+    "late_start": false,
+    "early_end": false,
+    "flags": [
+     "끊김 1번(가장 긴 것 369초)"
+    ],
+    "state": "살펴볼 것 있음"
+   },
+   "money": {
+    "label": "돈의 흐름 실시간(약 1분)",
+    "used_by": "돈의 흐름",
+    "expect": [
+     "08:00",
+     "20:00"
+    ],
+    "n": 726,
+    "first": "08:00:00",
+    "last": "20:11:00",
+    "step_median_s": 60,
+    "gap_over_s": 180,
+    "gap_n": 0,
+    "gap_max_s": 120,
+    "gap_total_s": 0,
+    "gaps": [],
+    "late_start": false,
+    "early_end": false,
+    "flags": [],
+    "state": "이상 없음"
+   },
+   "theme": {
+    "label": "테마 강세 5분 눈금",
+    "used_by": "테마 강세",
+    "expect": [
+     "08:05",
+     "20:00"
+    ],
+    "n": 135,
+    "first": "08:00",
+    "last": "19:10",
+    "want": 144,
+    "missing_n": 10,
+    "missing": [
+     "19:15",
+     "19:20",
+     "19:25",
+     "19:30",
+     "19:35",
+     "19:40",
+     "19:45",
+     "19:50",
+     "19:55",
+     "20:00"
+    ],
+    "cover_pct": 93.1,
+    "late_start": false,
+    "early_end": true,
+    "flags": [
+     "일찍 끝남",
+     "빠진 눈금 10개"
+    ],
+    "state": "살펴볼 것 있음"
+   },
+   "night": {
+    "label": "야간선물(약 1분, 직전 밤)",
+    "used_by": "통합 결론·선물옵션",
+    "expect": [
+     "18:00",
+     "05:45"
+    ],
+    "n": 707,
+    "first": "12-03 18:01:09",
+    "last": "12-04 05:49:11",
+    "step_median_s": 60.0,
+    "gap_over_s": 180,
+    "gap_n": 1,
+    "gap_max_s": 189,
+    "gap_total_s": 189,
+    "gaps": [
+     {
+      "from": "12-03 23:55:02",
+      "to": "12-03 23:58:11",
+      "sec": 189
+     }
+    ],
+    "session": "2026-12-03",
+    "span_min": 708.0,
+    "early_end": false,
+    "flags": [
+     "끊김 1번(가장 긴 것 189초)"
+    ],
+    "state": "살펴볼 것 있음"
+   }
+  },
+  "latency": "확인 불가 — 기록에 받은 시각이 없어 체결에서 화면까지의 늦음은 잴 수 없음"
+ }
+]
