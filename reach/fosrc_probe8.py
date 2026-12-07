@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import fo.opt_live as ol  # noqa: E402
 from reach.kis import KIS, index_now  # noqa: E402
 
-k = KIS(gap=ol.BASE_GAP)
+k = KIS(gap=0.25)
 spot = index_now(k)['cur']; t0 = time.time()
 U, yms, _ = ol.universe(spot, ol.now().date())
 t1 = time.time(); got = 0
