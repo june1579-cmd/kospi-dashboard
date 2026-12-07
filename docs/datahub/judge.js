@@ -2,7 +2,8 @@
 // 스냅샷(status.json)의 '사실'(마지막 날짜·시각)과 자료마다 정해 둔 기준(f)을 지금 시각에 대어 정상·늦음·멈춤을 가른다. 노랑 신호 없음.
 // 기준 f:  d<n>@HH:MM  거래일 HH:MM 까지 n거래일 전 자료가 와 있어야 함(d0 = 그날 치)
 //          u1@HH:MM    미국 장 자료 — 다음 날 한국 시각 HH:MM 까지
-//          rt:HH:MM-HH:MM/N  실시간 — 그 시간대에 돌고, 저장된 기록은 N분 안쪽이어야 함(맥박 hb 가 있으면 3분)
+//          rt:HH:MM-HH:MM/N  실시간 — 그 시간대에 돌아야 함. 맥박(hb)이 있으면 3분 안, 없으면 받는 워크플로가 도는지와 저장된 기록(N분)으로 봄.
+//                            워크플로가 정상으로 끝나고 다음 실행을 기다리는 사이는 '실행 사이'(문제 아님), 실패로 끝났으면 '끊김'
 //          a:N / a:Nt  마지막 갱신이 N시간 안(t = 거래일 시간만 셈) · w:N  N일 안
 //          done 끝남 · paused 멈춰 둠 · manual 필요할 때만 · bf 과거 채우는 중
 (function (root) {
@@ -98,17 +99,30 @@
       var hb = ds.hb && ctx.hb ? ctx.hb[ds.hb] : null;
       out.hb = hb; out.win = m[1] + '~' + fmtHm(b);
       if (sessDay) {
-        var sinceStart = (now - tsOf(sessDay, m[1])) / 6e4;
-        if (ds.hb && ctx.hbOk && hb != null) {
+        var startMs = tsOf(sessDay, m[1]), sinceStart = (now - startMs) / 6e4;
+        var hbFresh = ds.hb && ctx.hbOk && hb != null && hb >= startMs - 6e5;       // 이번 시간대에 들어온 실시간 값
+        var hasRec = lastTs != null && ds.last >= sessDay;
+        var w0 = wfs[0], lr = w0 && w0.last ? w0.last : null;
+        var lrBad = lr && lr.st === 'completed' && (lr.cc === 'failure' || lr.cc === 'timed_out' || lr.cc === 'startup_failure');
+        if (!hbFresh && !hasRec && !running) {                                        // 오늘 시간대가 시작됐다는 흔적이 없음
+          if (sinceStart <= 12) return set('live', '시작 중', '시간대가 막 열림');
+          return set(sinceStart > 35 ? 'stop' : 'late', sinceStart > 35 ? '시작 안 함' : '늦음', '시간대가 ' + Math.round(sinceStart) + '분 전에 열렸는데 받는 워크플로가 돌지 않음');
+        }
+        if (hbFresh) {
           var age = (now - hb) / 1000;
           if (age <= 180) return set('live', '수집 중', '실시간 값 ' + ago(now - hb));
-          if (sinceStart < 6) return set('live', '시작 중', '시간대가 막 열림');
-          return set(age > 900 ? 'stop' : 'late', age > 900 ? '끊김' : '늦음', '실시간 값이 ' + ago(now - hb) + '에 멈춤');
+          if (running) return set(age > 900 ? 'stop' : 'late', age > 900 ? '끊김' : '늦음', '워크플로는 도는데 실시간 값이 ' + ago(now - hb) + '에 멈춤');
+          if (lrBad) return set('stop', '끊김', '받는 워크플로가 실패로 끝남 — 마지막 값 ' + ago(now - hb));
+          return set('rest', '실행 사이', '다음 실행을 기다림 — 마지막 값 ' + ago(now - hb));
         }
-        var recAge = lastTs != null && ds.last >= sessDay ? (now - lastTs) / 6e4 : sinceStart;
-        if (recAge <= maxMin) return set('live', '수집 중', lastTs != null && ds.last >= sessDay ? '저장된 기록 ' + ago(now - lastTs) : '시간대가 열림 — 첫 저장 전');
-        if (running) return set('live', '수집 중', '워크플로가 돌고 있음 — 저장된 기록은 ' + (lastTs != null ? ago(now - lastTs) : '아직 없음'));
-        return set(recAge > maxMin * 2.5 ? 'stop' : 'late', recAge > maxMin * 2.5 ? '끊김' : '늦음', '저장된 기록이 ' + (lastTs != null ? ago(now - lastTs) : '없음') + ' — ' + maxMin + '분 안쪽이어야 함');
+        if (running) {
+          if (ds.hb && ctx.hbOk && sinceStart > 12) return set('late', '늦음', '워크플로는 도는데 실시간 값이 아직 없음');
+          return set('live', '수집 중', hasRec ? '저장된 기록 ' + ago(now - lastTs) : '워크플로가 돌고 있음 — 첫 저장 전');
+        }
+        if (lrBad) return set('stop', '끊김', '받는 워크플로가 실패로 끝남' + (hasRec ? ' — 저장된 기록 ' + ago(now - lastTs) : ''));
+        var recAge = (now - lastTs) / 6e4;
+        if (recAge <= maxMin) return set('live', '수집 중', '저장된 기록 ' + ago(now - lastTs));
+        return set('rest', '실행 사이', '다음 실행을 기다림 — 저장된 기록 ' + ago(now - lastTs));
       }
       if (!ds.last) return set('na', '확인 불가', '날짜를 읽지 못함');
       if (ds.last >= lastSess) return set('rest', '쉼', '다음 시간대 ' + m[1] + ' · 지난 기록 ' + ds.last.slice(5).replace('-', '/') + (ds.lt ? ' ' + ds.lt : '') + ' 까지');
