@@ -238,7 +238,14 @@ def intra_boards(D, bars, deriv, us):
                 return np.where(seen[:, None] <= -L + 1e-9, 1.0, 1 - m.sf(te, thr))
             sp2 = dict(sp, need=sp.get('need', []) + [Pk + 'rc0', Pk + 'hi', Pk + 'lo'])
             df, P, Q = wf(sp2, sp['mu'], sp['sc'], fn); out[('b' + Tm, side)] = put(df, P, Q, 1)
-        ck = Pk + 'cl'                                                       # 도전자: 종가 방향에 한국 장중 미국선물(09시→그 시각)
+        ck = Pk + 'cl'
+        if ck in S and ck in T:                                              # 2026-12-07 연구소 요청 R-04: 장중 판 '지금보다 높게 끝날 확률'을 지난 날에 대해 걸어가며 다시 냄
+            try:
+                sp0 = S[ck]; dfc, Pc, _ = wf(sp0, sp0['mu'], sp0['sc'], lambda m, te: m.sf(te, np.zeros((1, 1))) * np.ones((1, len(SCORE_LV))))
+                yc0 = dfc[sp0['y']].to_numpy(float); okc = ~np.isnan(Pc[:, 0])
+                info.setdefault('close_up', {})[Tm] = dict(n=int(okc.sum()), rows=[[str(d), rn(100 * p_, 1), rn(v_, 3)] for d, p_, v_ in zip(dfc.index[okc], Pc[okc, 0], yc0[okc])])
+            except Exception as e: info.setdefault('close_up', {})[Tm] = dict(error=repr(e)[:200])
+        # 도전자: 종가 방향에 한국 장중 미국선물(09시→그 시각)
         if ck in S and ck in T and Tm + '_es' in T and T[Tm + '_es'].notna().sum() > 150:
             sp = dict(S[ck], need=S[ck].get('need', []) + [Tm + '_es']); p0 = lambda m, te: m.sf(te, np.zeros((1, 1))) * np.ones((1, len(SCORE_LV)))
             dfa, Pa, _ = wf(sp, sp['mu'], sp['sc'], p0); dfb, Pb, _ = wf(sp, sp['mu'] + [Tm + '_es'], sp['sc'], p0)
@@ -277,7 +284,13 @@ def main():
         print('새 판 다시 만들기 끝', {k: v.get('n_test') for k, v in iinfo.items() if 'n_test' in v}, flush=True)
     except Exception as e:
         res['intra']['error'] = repr(e)[:300]; print('새 판 다시 만들기 실패:', repr(e)[:300], flush=True)
-    res['intra']['info'] = iinfo
+    cu = iinfo.pop('close_up', None)
+    if cu:                                                               # 장중 판 '지금보다 높게 끝날 확률'(전진) — 모의투자 연구소 reach_mid 지난 성적용(R-04)
+        os.makedirs(a.out, exist_ok=True)
+        json.dump(dict(built=pd.Timestamp.now(tz='Asia/Seoul').strftime('%Y-%m-%d %H:%M KST'), cols=['date', 'p_up_close(%)', 'y(종가/그 시각 −1, %)'], boards=cu,
+                       note='10:00·13:00·14:50판의 그 시각 대비 종가가 높을 확률. 그날 앞까지의 날로만 맞춘 모형(전진, 5일 걸음, 처음 100일은 비움). reach/intra.py 의 종가(지금 대비) 꼴 그대로.'),
+                  open(os.path.join(a.out, 'intra_close.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        res['intra']['close_up_n'] = {k: v.get('n') for k, v in cu.items()}
     NM = {'up': '고가(전날 종가 대비 +x% 이상)', 'dn': '저가(전날 종가 대비 −x% 이하)'}
     bars_era = ~np.isnan(B.get(('b0810', 'up'), np.full(n, np.nan))); eve_era = ~np.isnan(B.get(('b2010', 'up'), np.full(n, np.nan)))
     SG2 = dict(SG); SG2['1분봉 시기(08:10판 있는 날)'] = bars_era; SG2['20:10판 있는 날'] = eve_era
