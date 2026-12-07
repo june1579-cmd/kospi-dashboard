@@ -6,5 +6,12 @@
   "id": "J-1205-P1",
   "status": "tested_fail",
   "result": "2026-12-07 검증단: 통과 못 함 — 새 장중 방향 확률 없음. 다시 넘기지 않음"
+ },
+ {
+  "key": "reach_pre·reach_post:갭 큰 날 갭 방향 도달 확률 과신 보정",
+  "date": "2026-12-07",
+  "to": "judge/queue.json",
+  "id": "J-1207-P1",
+  "status": "ready"
  }
 ]
