@@ -47,18 +47,44 @@ def log(m):
 # 대시보드 실행 기록(2026-11-15~18): 08:23·15:43·20:23 수동 실행이 2~11분, 나머지 예약 재시도는 1~3분.
 BUSY = [((8, 15), (8, 45)), ((9, 18), (9, 35)), ((10, 18), (10, 35)), ((15, 35), (16, 5)), ((16, 38), (16, 55)),
         ((17, 38), (17, 55)), ((20, 15), (20, 45)), ((21, 18), (21, 35)), ((22, 18), (22, 35))]
+# 2026-12-07(업그레이드 U-1201-1 ①, 사용자 승인 "u-1201-1 1번 진행"): 쉬는 동안 KRX 줄을 '양보'한다.
+#   전에는 쉬는 동안에도 줄을 쥐어, 대시보드 수집이 20분 기다린 뒤 줄 없이 로그인했다(같은 계정 동시 로그인, 12/01 약 2분).
+#   KRX_LOCK_PY(워크플로가 받아 둔 krx-lock 가지의 krx_lock.py)가 있으면: 쉬기 시작할 때 yield, 시간대가 끝나면 resume —
+#   아무도 안 들어왔으면 그대로(0), 대시보드가 쓰고 비운 뒤 다시 잡았으면 다시 로그인(2), 끝내 못 잡으면 남은 KRX 수집을 멈춤(3).
+#   KRX_LOCK_PY 가 없으면(다른 실행) 전처럼 쉬기만 한다. KRX 요청 속도·쉼·BUSY 표는 그대로.
+LOCK_PY = os.environ.get('KRX_LOCK_PY', '')
+LOGGED_IN = [False]
+
+
+def lock_cmd(cmd):
+    if not LOCK_PY or not os.path.exists(LOCK_PY): return None
+    import subprocess
+    try: r = subprocess.run([sys.executable, LOCK_PY, cmd], capture_output=True, text=True, timeout=60 * 50)
+    except Exception as ex: log(f'KRX 줄 {cmd} 실패: {ex!r}'[:200]); return None
+    for ln in (r.stdout or '').strip().splitlines()[-4:]: log('  ' + ln)
+    return r.returncode
+
+
 def wait_clear():
+    yielded = False
     while True:
         now = dt.datetime.now(KST)
-        if now.weekday() >= 5: return
+        if now.weekday() >= 5: break
         hm = (now.hour, now.minute); hit = [b for b in BUSY if b[0] <= hm < b[1]]
-        if not hit: return
+        if not hit: break
+        if not yielded and LOCK_PY: yielded = lock_cmd('yield') is not None
         end = now.replace(hour=hit[0][1][0], minute=hit[0][1][1], second=0)
-        log(f'대시보드 수집 시간대 — {end:%H:%M} KST 까지 대기'); time.sleep(max(30, (end - now).total_seconds() + 5))
+        log(f'대시보드 수집 시간대 — {end:%H:%M} KST 까지 대기{"(KRX 줄 양보)" if yielded else ""}'); time.sleep(max(30, (end - now).total_seconds() + 5))
+    if yielded:
+        rc = lock_cmd('resume')
+        if rc == 3:
+            log('KRX 줄을 다시 잡지 못함 — 같은 계정이 겹치지 않게 남은 KRX 수집을 멈춤'); raise SystemExit(3)
+        if rc == 2 and LOGGED_IN[0]: relogin()                # 그 사이 다른 작업이 같은 계정으로 로그인했으므로 세션을 새로 받는다
 
 
 wait_clear()  # pykrx 를 import 하는 순간 KRX 에 로그인하므로 그 전에 대시보드 시간대를 피한다
 from pykrx.website.krx.krxio import KrxWebIo  # noqa: E402,F401  (import 할 때 KRX_ID/PW 로 로그인)
+LOGGED_IN[0] = True
 
 
 from pykrx.website.comm.webio import get_session  # noqa: E402
@@ -612,6 +638,10 @@ def chainwt_fix(): drop_big_strike_days('opt_chainwt_daily', 0.20); chainwt()
 def chainwm_fix(): drop_big_strike_days('opt_chainwm_daily', 0.20); chainwm()
 
 
+# 2026-12-07 메모(사용자 지시 "한투에서 할수있는건 하고 krx 승인 완료", U-1201-1): 선물옵션 대시보드 19:17 KRX 로그인은 inv·basis·iv·pcr·chainx·chainwt·chainwm.
+#   index·front·program 은 main 의 fo/collect_open.py(한국투자·KRX 공개 API, 로그인 없음)가 같은 파일·같은 칸으로 채운다.
+#   옵션 행사가별은 같은 날 저녁에 보려고 KRX 로그인에 다시 넣었다(사용자 결정 "방법 둘 다") — 그날 저녁 줄은 잠정이고
+#   다음 날 아침 KRX 공개 API 확정값(정산가·기초자산 포함)으로 fo/collect_open.py 가 바꾼다. 아래 작업들은 손으로 다시 받을 때를 위해 남겨 둔다.
 TASKS = {'chainx_early': chainx_early, 'chainx_fix': chainx_fix, 'chainwt_fix': chainwt_fix, 'chainwm_fix': chainwm_fix, 'chainx': chainx, 'chainwt': chainwt, 'chainwm': chainwm, 'roll1': lambda: roll_part('roll1'), 'roll2': lambda: roll_part('roll2'), 'roll3': lambda: roll_part('roll3'), 'inv2': inv2, 'front2': front2, 'index': index_long, 'inv': inv, 'basis': basis, 'iv': iv, 'pcr': pcr, 'front': front, 'program': program, 'chain': chain}
 
 
