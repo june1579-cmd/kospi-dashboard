@@ -1,37 +1,36 @@
 {
- "generated_at": "2026-12-07 09:51",
+ "generated_at": "2026-12-08 07:18",
  "days": 7,
- "since": "2026-11-30 09:51",
+ "since": "2026-12-01 07:18",
  "repo": "june1579-cmd/kospi-dashboard",
  "summary": {
-  "workflows": 84,
-  "active": 49,
-  "runs": 2245,
-  "runs_first": "2026-11-30 09:52",
-  "completed": 1736,
-  "success": 1728,
+  "workflows": 95,
+  "active": 60,
+  "runs": 2634,
+  "runs_first": "2026-12-01 07:19",
+  "completed": 2041,
+  "success": 2031,
   "success_rate": 99.5,
-  "failures": 8,
-  "run_minutes": 12794.5,
-  "flagged_workflows": 48,
+  "failures": 10,
+  "run_minutes": 14565.3,
+  "flagged_workflows": 53,
   "stale_data": 1,
-  "unwatched": 0,
-  "readme_missing": 0
+  "unwatched": 5,
+  "readme_missing": 5
  },
  "systems": [
   {
    "id": "kospi",
    "label": "코스피 대시보드",
    "workflows": 8,
-   "runs": 190,
-   "completed": 118,
-   "success": 117,
-   "success_rate": 99.2,
+   "runs": 194,
+   "completed": 114,
+   "success": 113,
+   "success_rate": 99.1,
    "failures": 1,
-   "run_minutes": 781.3,
+   "run_minutes": 735.2,
    "flagged": [
-    "market-extra",
-    "reach"
+    "market-extra"
    ],
    "stale": []
   },
@@ -39,12 +38,12 @@
    "id": "ai",
    "label": "AI 경고판",
    "workflows": 2,
-   "runs": 166,
+   "runs": 168,
    "completed": 96,
    "success": 96,
    "success_rate": 100.0,
    "failures": 0,
-   "run_minutes": 74.5,
+   "run_minutes": 75.1,
    "flagged": [],
    "stale": []
   },
@@ -52,12 +51,12 @@
    "id": "fo",
    "label": "선물옵션·미국 옵션",
    "workflows": 5,
-   "runs": 277,
-   "completed": 183,
-   "success": 183,
+   "runs": 265,
+   "completed": 167,
+   "success": 167,
    "success_rate": 100.0,
    "failures": 0,
-   "run_minutes": 4705.2,
+   "run_minutes": 3496.8,
    "flagged": [
     "fo-dashboard",
     "occ-walls",
@@ -69,12 +68,12 @@
    "id": "verdict",
    "label": "통합 결론",
    "workflows": 2,
-   "runs": 162,
-   "completed": 152,
-   "success": 152,
+   "runs": 219,
+   "completed": 207,
+   "success": 207,
    "success_rate": 100.0,
    "failures": 0,
-   "run_minutes": 956.9,
+   "run_minutes": 1730.4,
    "flagged": [
     "night-rt",
     "verdict"
@@ -85,12 +84,12 @@
    "id": "judge",
    "label": "예측 검증",
    "workflows": 2,
-   "runs": 13,
-   "completed": 11,
-   "success": 11,
+   "runs": 17,
+   "completed": 14,
+   "success": 14,
    "success_rate": 100.0,
    "failures": 0,
-   "run_minutes": 26.6,
+   "run_minutes": 35.5,
    "flagged": [
     "judge"
    ],
@@ -99,13 +98,13 @@
   {
    "id": "money",
    "label": "돈의 흐름",
-   "workflows": 3,
-   "runs": 70,
-   "completed": 59,
-   "success": 59,
+   "workflows": 4,
+   "runs": 98,
+   "completed": 85,
+   "success": 85,
    "success_rate": 100.0,
    "failures": 0,
-   "run_minutes": 1329.2,
+   "run_minutes": 2107.2,
    "flagged": [
     "money-rt"
    ],
@@ -115,12 +114,12 @@
    "id": "theme",
    "label": "테마 강세",
    "workflows": 5,
-   "runs": 43,
-   "completed": 35,
-   "success": 30,
-   "success_rate": 85.7,
+   "runs": 58,
+   "completed": 47,
+   "success": 42,
+   "success_rate": 89.4,
    "failures": 5,
-   "run_minutes": 1688.3,
+   "run_minutes": 2429.1,
    "flagged": [
     "theme-hist",
     "theme-rt"
@@ -128,16 +127,44 @@
    "stale": []
   },
   {
+   "id": "lead",
+   "label": "태양·그림자",
+   "workflows": 3,
+   "runs": 8,
+   "completed": 8,
+   "success": 8,
+   "success_rate": 100.0,
+   "failures": 0,
+   "run_minutes": 26.0,
+   "flagged": [],
+   "stale": []
+  },
+  {
    "id": "paper",
    "label": "모의투자 연구소",
    "workflows": 1,
-   "runs": 7,
-   "completed": 7,
-   "success": 7,
+   "runs": 10,
+   "completed": 10,
+   "success": 10,
    "success_rate": 100.0,
    "failures": 0,
-   "run_minutes": 45.5,
+   "run_minutes": 61.1,
    "flagged": [],
+   "stale": []
+  },
+  {
+   "id": "research",
+   "label": "대시보드 연구소",
+   "workflows": 2,
+   "runs": 11,
+   "completed": 11,
+   "success": 10,
+   "success_rate": 90.9,
+   "failures": 1,
+   "run_minutes": 6.7,
+   "flagged": [
+    "lab-gate"
+   ],
    "stale": []
   },
   {
@@ -176,12 +203,12 @@
    "id": "collect",
    "label": "원자료 수집(KRX·금투협·공매도)",
    "workflows": 7,
-   "runs": 93,
-   "completed": 64,
-   "success": 64,
+   "runs": 99,
+   "completed": 67,
+   "success": 67,
    "success_rate": 100.0,
    "failures": 0,
-   "run_minutes": 210.4,
+   "run_minutes": 195.1,
    "flagged": [
     "short-backfill",
     "deriv-research",
@@ -199,7 +226,7 @@
    "success": 6,
    "success_rate": 100.0,
    "failures": 0,
-   "run_minutes": 30.9,
+   "run_minutes": 32.0,
    "flagged": [
     "quality-validation-dart",
     "quality-validation"
@@ -210,12 +237,12 @@
    "id": "kis",
    "label": "분봉 수집기·한국투자 API",
    "workflows": 9,
-   "runs": 134,
-   "completed": 104,
-   "success": 104,
+   "runs": 153,
+   "completed": 118,
+   "success": 118,
    "success_rate": 100.0,
    "failures": 0,
-   "run_minutes": 2177.9,
+   "run_minutes": 2430.2,
    "flagged": [
     "intraday-flow",
     "kis-connect-test",
@@ -241,15 +268,30 @@
    "stale": []
   },
   {
+   "id": "datahub",
+   "label": "자료 수집 현황",
+   "workflows": 1,
+   "runs": 34,
+   "completed": 29,
+   "success": 29,
+   "success_rate": 100.0,
+   "failures": 0,
+   "run_minutes": 22.3,
+   "flagged": [
+    "datahub"
+   ],
+   "stale": []
+  },
+  {
    "id": "ops",
    "label": "감시·수리·업그레이드",
    "workflows": 6,
-   "runs": 1070,
-   "completed": 888,
-   "success": 886,
+   "runs": 1249,
+   "completed": 1019,
+   "success": 1017,
    "success_rate": 99.8,
    "failures": 2,
-   "run_minutes": 680.2,
+   "run_minutes": 788.8,
    "flagged": [],
    "stale": []
   },
@@ -257,12 +299,12 @@
    "id": "probe",
    "label": "시험·탐색(일회성)",
    "workflows": 12,
-   "runs": 8,
-   "completed": 8,
-   "success": 8,
-   "success_rate": 100.0,
-   "failures": 0,
-   "run_minutes": 6.1,
+   "runs": 20,
+   "completed": 20,
+   "success": 19,
+   "success_rate": 95.0,
+   "failures": 1,
+   "run_minutes": 18.5,
    "flagged": [
     "combine-study",
     "fpanic-yearly",
@@ -273,6 +315,24 @@
     "top50-probe",
     "turn-pre",
     "turn-probe"
+   ],
+   "stale": []
+  },
+  {
+   "id": "unmapped",
+   "label": "분류 안 됨",
+   "workflows": 4,
+   "runs": 19,
+   "completed": 18,
+   "success": 18,
+   "success_rate": 100.0,
+   "failures": 0,
+   "run_minutes": 293.8,
+   "flagged": [
+    "opt-live",
+    "paper-long",
+    "paper-opt0",
+    "paper-try"
    ],
    "stale": []
   }
@@ -295,136 +355,72 @@
     "50 11 * * 1-5"
    ],
    "system": "verdict",
-   "runs": 152,
+   "runs": 206,
    "by_result": {
-    "success": 149,
-    "cancelled": 3
+    "success": 201,
+    "cancelled": 5
    },
-   "completed": 149,
-   "success": 149,
+   "completed": 201,
+   "success": 201,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_run": 142,
-    "workflow_dispatch": 2,
-    "schedule": 8
+    "workflow_run": 192,
+    "workflow_dispatch": 3,
+    "schedule": 11
    },
    "last": {
-    "at": "2026-12-07 09:29",
+    "at": "2026-12-08 07:07",
     "result": "success",
     "event": "workflow_run",
     "branch": "main",
-    "id": 47722712877
+    "id": 47930643921
    },
-   "last_success": "2026-12-07 09:30",
+   "last_success": "2026-12-08 07:08",
    "last_failure": null,
    "dur_median": 1.0,
-   "dur_p90": 1.4,
-   "dur_total": 161.0,
-   "dur_recent_median": 0.8,
+   "dur_p90": 1.5,
+   "dur_total": 216.7,
+   "dur_recent_median": 1.1,
    "dur_older_median": 1.0,
    "branches": {
-    "main": 152
+    "main": 206
    },
    "schedule": {
-    "expected": 14,
-    "actual": 8,
-    "coverage": 57.1,
-    "delay_median": 252.2,
-    "delay_max": 485.4,
-    "delay_over60": 6,
+    "expected": 17,
+    "actual": 11,
+    "coverage": 64.7,
+    "delay_median": 278.4,
+    "delay_max": 553.2,
+    "delay_over60": 9,
     "min_gap": 1440.0,
     "woken": 0,
     "dup_cancelled": 0,
     "delay_note": null
    },
    "flags": [
-    "예약 지킴 57.1%(8/14)",
-    "예약 지연 최대 485분"
+    "예약 지킴 64.7%(11/17)",
+    "예약 지연 최대 553분"
    ]
   },
   {
-   "name": "judge",
-   "path": ".github/workflows/judge.yml",
-   "on_main": true,
-   "triggers": [
-    "schedule",
-    "push",
-    "workflow_dispatch"
-   ],
-   "crons": [
-    "51 8 * * 1-5",
-    "51 1 * * 6"
-   ],
-   "system": "judge",
-   "runs": 12,
-   "by_result": {
-    "success": 10,
-    "cancelled": 2
-   },
-   "completed": 10,
-   "success": 10,
-   "success_rate": 100.0,
-   "fail_streak": 0,
-   "reruns": 0,
-   "events": {
-    "push": 5,
-    "schedule": 3,
-    "workflow_dispatch": 4
-   },
-   "last": {
-    "at": "2026-12-06 12:49",
-    "result": "success",
-    "event": "push",
-    "branch": "main",
-    "id": 47605193267
-   },
-   "last_success": "2026-12-06 12:50",
-   "last_failure": null,
-   "dur_median": 2.7,
-   "dur_p90": 3.2,
-   "dur_total": 25.7,
-   "dur_recent_median": 1.9,
-   "dur_older_median": 2.7,
-   "branches": {
-    "main": 8,
-    "judge-dev": 4
-   },
-   "schedule": {
-    "expected": 3,
-    "actual": 2,
-    "coverage": 66.7,
-    "delay_median": 662.2,
-    "delay_max": 1323.4,
-    "delay_over60": 1,
-    "min_gap": 1440.0,
-    "woken": 1,
-    "dup_cancelled": 2,
-    "delay_note": null
-   },
-   "flags": [
-    "예약 지킴 66.7%(2/3)",
-    "예약 지연 최대 1323분"
-   ]
-  },
-  {
-   "name": "night-rt",
-   "path": ".github/workflows/night-rt.yml",
+   "name": "opt-live",
+   "path": ".github/workflows/opt-live.yml",
    "on_main": true,
    "triggers": [
     "schedule",
     "workflow_dispatch"
    ],
    "crons": [
-    "0 9 * * 1-5",
-    "57 14 * * 1-5",
-    "52 20 * * 1-5"
+    "55 23 * * 0-4",
+    "22 3 * * 1-5",
+    "20 7 * * 1-5"
    ],
-   "system": "verdict",
-   "runs": 10,
+   "system": null,
+   "runs": 4,
    "by_result": {
-    "cancelled": 7,
+    "cancelled": 1,
     "success": 3
    },
    "completed": 3,
@@ -433,168 +429,99 @@
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "schedule": 4,
-    "workflow_dispatch": 6
+    "schedule": 1,
+    "workflow_dispatch": 3
    },
    "last": {
-    "at": "2026-12-05 07:13",
+    "at": "2026-12-08 05:50",
     "result": "cancelled",
     "event": "schedule",
     "branch": "main",
-    "id": 47436145504
+    "id": 47916023726
    },
-   "last_success": "2026-12-04 23:56",
+   "last_success": "2026-12-07 20:11",
    "last_failure": null,
-   "dur_median": 355.2,
-   "dur_p90": 355.2,
-   "dur_total": 795.9,
-   "dur_recent_median": null,
-   "dur_older_median": 355.2,
+   "dur_median": 9.5,
+   "dur_p90": 9.5,
+   "dur_total": 188.0,
+   "dur_recent_median": 9.5,
+   "dur_older_median": null,
    "branches": {
-    "main": 10
+    "main": 4
    },
    "schedule": {
-    "expected": 8,
-    "actual": 5,
-    "coverage": 62.5,
-    "delay_median": 0.9,
-    "delay_max": 0.9,
-    "delay_over60": 0,
-    "min_gap": 1440.0,
-    "woken": 5,
-    "dup_cancelled": 4,
-    "delay_note": null
-   },
-   "flags": [
-    "예약 지킴 62.5%(5/8)",
-    "오래 걸림(p90 355.2분)"
-   ]
-  },
-  {
-   "name": "theme-rt",
-   "path": ".github/workflows/theme-rt.yml",
-   "on_main": true,
-   "triggers": [
-    "schedule",
-    "workflow_dispatch"
-   ],
-   "crons": [
-    "54 22 * * 0-4",
-    "55 2 * * 1-5",
-    "55 6 * * 1-5"
-   ],
-   "system": "theme",
-   "runs": 9,
-   "by_result": {
-    "in_progress": 1,
-    "cancelled": 4,
-    "success": 3,
-    "failure": 1
-   },
-   "completed": 4,
-   "success": 3,
-   "success_rate": 75.0,
-   "fail_streak": 0,
-   "reruns": 0,
-   "events": {
-    "workflow_dispatch": 6,
-    "schedule": 3
-   },
-   "last": {
-    "at": "2026-12-07 07:54",
-    "result": "in_progress",
-    "event": "workflow_dispatch",
-    "branch": "main",
-    "id": 47712972123
-   },
-   "last_success": "2026-12-04 15:58",
-   "last_failure": {
-    "at": "2026-12-03 20:00",
-    "id": 47062107418
-   },
-   "dur_median": 213.2,
-   "dur_p90": 242.5,
-   "dur_total": 671.2,
-   "dur_recent_median": null,
-   "dur_older_median": 213.2,
-   "branches": {
-    "main": 9
-   },
-   "schedule": {
-    "expected": 4,
-    "actual": 4,
+    "expected": 1,
+    "actual": 1,
     "coverage": 100.0,
-    "delay_median": 0.9,
-    "delay_max": 0.9,
-    "delay_over60": 0,
+    "delay_median": 810.5,
+    "delay_max": 810.5,
+    "delay_over60": 1,
     "min_gap": 1440.0,
-    "woken": 4,
-    "dup_cancelled": 3,
+    "woken": 0,
+    "dup_cancelled": 0,
     "delay_note": null
    },
    "flags": [
-    "성공률 75.0%",
-    "오래 걸림(p90 242.5분)"
+    "예약 지연 최대 810분",
+    "분류 안 됨(ops/systems.json)"
    ]
   },
   {
-   "name": "theme-hist",
-   "path": ".github/workflows/theme-hist.yml",
+   "name": "paper-opt0",
+   "path": ".github/workflows/paper-opt0.yml",
    "on_main": true,
    "triggers": [
     "schedule",
     "workflow_dispatch"
    ],
    "crons": [
-    "25 11 * * 1-5"
+    "47 12 7 12 *"
    ],
-   "system": "theme",
-   "runs": 7,
+   "system": null,
+   "runs": 1,
    "by_result": {
-    "success": 5,
-    "cancelled": 2
+    "success": 1
    },
-   "completed": 5,
-   "success": 5,
+   "completed": 1,
+   "success": 1,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 5,
-    "schedule": 2
+    "workflow_dispatch": 1
    },
    "last": {
-    "at": "2026-12-05 16:49",
+    "at": "2026-12-07 21:24",
     "result": "success",
     "event": "workflow_dispatch",
     "branch": "main",
-    "id": 47495967462
+    "id": 47819723540
    },
-   "last_success": "2026-12-05 23:39",
+   "last_success": "2026-12-07 22:27",
    "last_failure": null,
-   "dur_median": 270.8,
-   "dur_p90": 278.6,
-   "dur_total": 982.6,
-   "dur_recent_median": 344.5,
-   "dur_older_median": 13.8,
+   "dur_median": 63.5,
+   "dur_p90": 63.5,
+   "dur_total": 63.5,
+   "dur_recent_median": 63.5,
+   "dur_older_median": null,
    "branches": {
-    "main": 7
+    "main": 1
    },
    "schedule": {
-    "expected": 2,
-    "actual": 2,
-    "coverage": 100.0,
-    "delay_median": 0.9,
-    "delay_max": 0.9,
+    "expected": 1,
+    "actual": 0,
+    "coverage": 0.0,
+    "delay_median": null,
+    "delay_max": null,
     "delay_over60": 0,
-    "min_gap": 1440.0,
-    "woken": 2,
-    "dup_cancelled": 2,
+    "min_gap": null,
+    "woken": 0,
+    "dup_cancelled": 0,
     "delay_note": null
    },
    "flags": [
-    "걸린 시간 늘어남(13.8→344.5분)",
-    "오래 걸림(p90 278.6분)"
+    "오래 걸림(p90 63.5분)",
+    "분류 안 됨(ops/systems.json)"
    ]
   },
   {
@@ -1487,49 +1414,49 @@
     "17 20 * * 1-5"
    ],
    "system": "fo",
-   "runs": 173,
+   "runs": 185,
    "by_result": {
-    "success": 101,
-    "skipped": 49,
-    "cancelled": 23
+    "skipped": 52,
+    "success": 109,
+    "cancelled": 24
    },
-   "completed": 101,
-   "success": 101,
+   "completed": 109,
+   "success": 109,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_run": 97,
-    "workflow_dispatch": 46,
-    "schedule": 30
+    "workflow_run": 100,
+    "workflow_dispatch": 54,
+    "schedule": 31
    },
    "last": {
-    "at": "2026-12-07 09:27",
-    "result": "success",
+    "at": "2026-12-08 07:07",
+    "result": "skipped",
     "event": "workflow_run",
     "branch": "main",
-    "id": 47722524301
+    "id": 47930622999
    },
-   "last_success": "2026-12-07 09:29",
+   "last_success": "2026-12-08 06:40",
    "last_failure": null,
-   "dur_median": 2.1,
+   "dur_median": 2.2,
    "dur_p90": 3.1,
-   "dur_total": 367.8,
-   "dur_recent_median": 2.1,
+   "dur_total": 357.0,
+   "dur_recent_median": 2.2,
    "dur_older_median": 2.2,
    "branches": {
-    "main": 173
+    "main": 185
    },
    "schedule": {
     "expected": 49,
-    "actual": 45,
-    "coverage": 91.8,
+    "actual": 51,
+    "coverage": 104.1,
     "delay_median": 0.9,
     "delay_max": 501.6,
     "delay_over60": 5,
     "min_gap": 1440.0,
-    "woken": 37,
-    "dup_cancelled": 22,
+    "woken": 43,
+    "dup_cancelled": 23,
     "delay_note": null
    },
    "flags": [
@@ -1548,19 +1475,19 @@
     "13 * * * *"
    ],
    "system": "fo",
-   "runs": 66,
+   "runs": 42,
    "by_result": {
-    "success": 62,
-    "cancelled": 4
+    "success": 40,
+    "cancelled": 2
    },
-   "completed": 62,
-   "success": 62,
+   "completed": 40,
+   "success": 40,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 62,
-    "schedule": 4
+    "workflow_dispatch": 40,
+    "schedule": 2
    },
    "last": {
     "at": "2026-12-02 23:13",
@@ -1572,12 +1499,12 @@
    "last_success": "2026-12-03 00:06",
    "last_failure": null,
    "dur_median": 51.8,
-   "dur_p90": 52.1,
-   "dur_total": 3213.7,
+   "dur_p90": 52.3,
+   "dur_total": 2076.0,
    "dur_recent_median": null,
    "dur_older_median": 51.8,
    "branches": {
-    "main": 66
+    "main": 42
    },
    "schedule": {
     "expected": 0,
@@ -1587,20 +1514,20 @@
     "delay_max": null,
     "delay_over60": 0,
     "min_gap": 60.0,
-    "woken": 62,
-    "dup_cancelled": 4,
+    "woken": 40,
+    "dup_cancelled": 2,
     "delay_note": "GitHub 에서 꺼진 워크플로 — 예약 지킴률을 재지 않음",
     "disabled": true,
     "backup": {
      "expected": 167,
-     "actual": 62,
-     "coverage": 37.1,
+     "actual": 40,
+     "coverage": 24.0,
      "delay_median": 0.9,
      "delay_max": 0.9,
      "delay_over60": 0,
      "min_gap": 60.0,
-     "woken": 62,
-     "dup_cancelled": 4,
+     "woken": 40,
+     "dup_cancelled": 2,
      "delay_note": "예약 간격이 짧아 지연은 간격보다 작게만 보임(지킴률을 볼 것)"
     }
    },
@@ -1609,83 +1536,63 @@
    ]
   },
   {
-   "name": "reach",
-   "path": ".github/workflows/reach.yml",
+   "name": "datahub",
+   "path": ".github/workflows/datahub.yml",
    "on_main": true,
    "triggers": [
+    "workflow_run",
     "schedule",
-    "push",
     "workflow_dispatch"
    ],
    "crons": [
-    "32 21 * * 0-4",
-    "15 22 * * 0-4",
-    "45 22 * * 0-4",
-    "35 23 * * 0-4",
-    "20 7 * * 1-5",
-    "50 7 * * 1-5",
-    "17 0 * * 6"
+    "7,37 * * * *"
    ],
-   "system": "kospi",
-   "runs": 44,
+   "system": "datahub",
+   "runs": 34,
    "by_result": {
-    "success": 24,
-    "cancelled": 20
+    "success": 29,
+    "cancelled": 5
    },
-   "completed": 24,
-   "success": 24,
+   "completed": 29,
+   "success": 29,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 13,
-    "schedule": 28,
-    "push": 3
+    "workflow_run": 31,
+    "workflow_dispatch": 3
    },
    "last": {
-    "at": "2026-12-07 06:31",
+    "at": "2026-12-08 07:09",
     "result": "success",
-    "event": "workflow_dispatch",
+    "event": "workflow_run",
     "branch": "main",
-    "id": 47704400582
+    "id": 47930909781
    },
-   "last_success": "2026-12-07 06:32",
+   "last_success": "2026-12-08 07:09",
    "last_failure": null,
-   "dur_median": 1.2,
-   "dur_p90": 6.5,
-   "dur_total": 69.8,
-   "dur_recent_median": 3.6,
-   "dur_older_median": 1.2,
+   "dur_median": 0.6,
+   "dur_p90": 1.1,
+   "dur_total": 22.3,
+   "dur_recent_median": 0.6,
+   "dur_older_median": null,
    "branches": {
-    "main": 44
+    "main": 34
    },
    "schedule": {
-    "expected": 0,
+    "expected": 11,
     "actual": 0,
-    "coverage": null,
+    "coverage": 0.0,
     "delay_median": null,
     "delay_max": null,
-    "delay_over60": 26,
-    "min_gap": 1440.0,
+    "delay_over60": 0,
+    "min_gap": 30.0,
     "woken": 0,
     "dup_cancelled": 0,
-    "delay_note": "정시 시계(cfclock)가 부름 — GitHub 예약은 예비(늦게 오면 스스로 멈춤)",
-    "clock": true,
-    "backup": {
-     "expected": 31,
-     "actual": 28,
-     "coverage": 90.3,
-     "delay_median": 275.6,
-     "delay_max": 821.4,
-     "delay_over60": 26,
-     "min_gap": 1440.0,
-     "woken": 0,
-     "dup_cancelled": 0,
-     "delay_note": null
-    }
+    "delay_note": "예약 간격이 짧아 지연은 간격보다 작게만 보임(지킴률을 볼 것)"
    },
    "flags": [
-    "걸린 시간 늘어남(1.2→3.6분)"
+    "예약 지킴 0.0%(0/11)"
    ]
   },
   {
@@ -1705,33 +1612,32 @@
    "system": "kis",
    "runs": 33,
    "by_result": {
-    "in_progress": 1,
-    "cancelled": 14,
-    "success": 18
+    "cancelled": 18,
+    "success": 15
    },
-   "completed": 18,
-   "success": 18,
+   "completed": 15,
+   "success": 15,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 15,
-    "schedule": 18
+    "schedule": 18,
+    "workflow_dispatch": 15
    },
    "last": {
-    "at": "2026-12-07 08:02",
-    "result": "in_progress",
-    "event": "workflow_dispatch",
+    "at": "2026-12-07 21:45",
+    "result": "cancelled",
+    "event": "schedule",
     "branch": "main",
-    "id": 47713702723
+    "id": 47823306973
    },
-   "last_success": "2026-12-04 15:50",
+   "last_success": "2026-12-07 15:50",
    "last_failure": null,
-   "dur_median": 109.7,
+   "dur_median": 227.9,
    "dur_p90": 247.9,
-   "dur_total": 2124.3,
-   "dur_recent_median": null,
-   "dur_older_median": 109.7,
+   "dur_total": 2370.7,
+   "dur_recent_median": 237.9,
+   "dur_older_median": 227.9,
    "branches": {
     "main": 33
    },
@@ -1741,22 +1647,22 @@
     "coverage": null,
     "delay_median": null,
     "delay_max": null,
-    "delay_over60": 7,
+    "delay_over60": 3,
     "min_gap": 1440.0,
-    "woken": 6,
-    "dup_cancelled": 14,
+    "woken": 7,
+    "dup_cancelled": 18,
     "delay_note": "정시 시계(cfclock)가 부름 — GitHub 예약은 예비(늦게 오면 스스로 멈춤)",
     "clock": true,
     "backup": {
      "expected": 20,
-     "actual": 10,
-     "coverage": 50.0,
-     "delay_median": 324.0,
+     "actual": 7,
+     "coverage": 35.0,
+     "delay_median": 4.2,
      "delay_max": 4084.2,
-     "delay_over60": 7,
+     "delay_over60": 3,
      "min_gap": 1440.0,
-     "woken": 6,
-     "dup_cancelled": 14,
+     "woken": 7,
+     "dup_cancelled": 18,
      "delay_note": null
     }
    },
@@ -1778,52 +1684,114 @@
     "58 6 * * 1-5"
    ],
    "system": "money",
-   "runs": 15,
+   "runs": 20,
    "by_result": {
-    "in_progress": 1,
-    "cancelled": 8,
-    "success": 6
+    "cancelled": 11,
+    "success": 9
    },
-   "completed": 6,
-   "success": 6,
+   "completed": 9,
+   "success": 9,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 11,
-    "schedule": 4
+    "schedule": 7,
+    "workflow_dispatch": 13
    },
    "last": {
-    "at": "2026-12-07 07:57",
-    "result": "in_progress",
-    "event": "workflow_dispatch",
+    "at": "2026-12-08 05:31",
+    "result": "cancelled",
+    "event": "schedule",
     "branch": "main",
-    "id": 47713260199
+    "id": 47912373405
    },
-   "last_success": "2026-12-04 20:12",
+   "last_success": "2026-12-07 20:12",
    "last_failure": null,
-   "dur_median": 241.7,
-   "dur_p90": 247.7,
-   "dur_total": 1224.2,
-   "dur_recent_median": null,
+   "dur_median": 242.2,
+   "dur_p90": 253.2,
+   "dur_total": 1960.8,
+   "dur_recent_median": 242.2,
    "dur_older_median": 241.7,
    "branches": {
-    "main": 15
+    "main": 20
    },
    "schedule": {
-    "expected": 6,
-    "actual": 6,
+    "expected": 8,
+    "actual": 8,
     "coverage": 100.0,
     "delay_median": 0.9,
     "delay_max": 0.9,
     "delay_over60": 0,
     "min_gap": 1440.0,
-    "woken": 6,
-    "dup_cancelled": 4,
+    "woken": 8,
+    "dup_cancelled": 7,
     "delay_note": null
    },
    "flags": [
-    "오래 걸림(p90 247.7분)"
+    "오래 걸림(p90 253.2분)"
+   ]
+  },
+  {
+   "name": "judge",
+   "path": ".github/workflows/judge.yml",
+   "on_main": true,
+   "triggers": [
+    "schedule",
+    "push",
+    "workflow_dispatch"
+   ],
+   "crons": [
+    "51 8 * * 1-5",
+    "51 1 * * 6"
+   ],
+   "system": "judge",
+   "runs": 16,
+   "by_result": {
+    "cancelled": 3,
+    "success": 13
+   },
+   "completed": 13,
+   "success": 13,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "schedule": 4,
+    "workflow_dispatch": 7,
+    "push": 5
+   },
+   "last": {
+    "at": "2026-12-08 07:10",
+    "result": "cancelled",
+    "event": "schedule",
+    "branch": "main",
+    "id": 47931064444
+   },
+   "last_success": "2026-12-07 18:48",
+   "last_failure": null,
+   "dur_median": 2.8,
+   "dur_p90": 3.2,
+   "dur_total": 34.6,
+   "dur_recent_median": 2.8,
+   "dur_older_median": 2.7,
+   "branches": {
+    "main": 12,
+    "judge-dev": 4
+   },
+   "schedule": {
+    "expected": 4,
+    "actual": 3,
+    "coverage": 75.0,
+    "delay_median": 0.9,
+    "delay_max": 1323.4,
+    "delay_over60": 1,
+    "min_gap": 1440.0,
+    "woken": 2,
+    "dup_cancelled": 3,
+    "delay_note": null
+   },
+   "flags": [
+    "예약 지연 최대 1323분"
    ]
   },
   {
@@ -1851,19 +1819,19 @@
     "schedule": 14
    },
    "last": {
-    "at": "2026-12-07 04:18",
+    "at": "2026-12-07 20:37",
     "result": "success",
     "event": "schedule",
     "branch": "main",
-    "id": 47690628170
+    "id": 47811956904
    },
-   "last_success": "2026-12-07 04:19",
+   "last_success": "2026-12-07 20:38",
    "last_failure": null,
-   "dur_median": 1.5,
+   "dur_median": 1.4,
    "dur_p90": 21.1,
-   "dur_total": 131.9,
-   "dur_recent_median": 1.4,
-   "dur_older_median": 20.8,
+   "dur_total": 112.3,
+   "dur_recent_median": 1.2,
+   "dur_older_median": 15.3,
    "branches": {
     "main": 14
    },
@@ -1881,6 +1849,174 @@
    },
    "flags": [
     "예약 지킴 8.4%(14/167)"
+   ]
+  },
+  {
+   "name": "theme-rt",
+   "path": ".github/workflows/theme-rt.yml",
+   "on_main": true,
+   "triggers": [
+    "schedule",
+    "workflow_dispatch"
+   ],
+   "crons": [
+    "54 22 * * 0-4",
+    "55 2 * * 1-5",
+    "55 6 * * 1-5"
+   ],
+   "system": "theme",
+   "runs": 14,
+   "by_result": {
+    "cancelled": 7,
+    "success": 6,
+    "failure": 1
+   },
+   "completed": 7,
+   "success": 6,
+   "success_rate": 85.7,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "schedule": 6,
+    "workflow_dispatch": 8
+   },
+   "last": {
+    "at": "2026-12-08 05:16",
+    "result": "cancelled",
+    "event": "schedule",
+    "branch": "main",
+    "id": 47909522818
+   },
+   "last_success": "2026-12-07 20:00",
+   "last_failure": {
+    "at": "2026-12-03 20:00",
+    "id": 47062107418
+   },
+   "dur_median": 242.7,
+   "dur_p90": 243.8,
+   "dur_total": 1402.2,
+   "dur_recent_median": 243.8,
+   "dur_older_median": 213.2,
+   "branches": {
+    "main": 14
+   },
+   "schedule": {
+    "expected": 6,
+    "actual": 6,
+    "coverage": 100.0,
+    "delay_median": 0.9,
+    "delay_max": 0.9,
+    "delay_over60": 0,
+    "min_gap": 1440.0,
+    "woken": 6,
+    "dup_cancelled": 6,
+    "delay_note": null
+   },
+   "flags": [
+    "오래 걸림(p90 243.8분)"
+   ]
+  },
+  {
+   "name": "night-rt",
+   "path": ".github/workflows/night-rt.yml",
+   "on_main": true,
+   "triggers": [
+    "schedule",
+    "workflow_dispatch"
+   ],
+   "crons": [
+    "0 9 * * 1-5",
+    "57 14 * * 1-5",
+    "52 20 * * 1-5"
+   ],
+   "system": "verdict",
+   "runs": 13,
+   "by_result": {
+    "success": 6,
+    "cancelled": 7
+   },
+   "completed": 6,
+   "success": 6,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "workflow_dispatch": 9,
+    "schedule": 4
+   },
+   "last": {
+    "at": "2026-12-08 05:52",
+    "result": "success",
+    "event": "workflow_dispatch",
+    "branch": "main",
+    "id": 47916467256
+   },
+   "last_success": "2026-12-08 06:02",
+   "last_failure": null,
+   "dur_median": 354.2,
+   "dur_p90": 355.2,
+   "dur_total": 1513.7,
+   "dur_recent_median": 353.2,
+   "dur_older_median": 355.2,
+   "branches": {
+    "main": 13
+   },
+   "schedule": {
+    "expected": 11,
+    "actual": 8,
+    "coverage": 72.7,
+    "delay_median": 0.9,
+    "delay_max": 0.9,
+    "delay_over60": 0,
+    "min_gap": 1440.0,
+    "woken": 8,
+    "dup_cancelled": 4,
+    "delay_note": null
+   },
+   "flags": [
+    "오래 걸림(p90 355.2분)"
+   ]
+  },
+  {
+   "name": "paper-try",
+   "path": ".github/workflows/paper-try.yml",
+   "on_main": true,
+   "triggers": [
+    "workflow_dispatch"
+   ],
+   "crons": [],
+   "system": null,
+   "runs": 12,
+   "by_result": {
+    "success": 12
+   },
+   "completed": 12,
+   "success": 12,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "workflow_dispatch": 12
+   },
+   "last": {
+    "at": "2026-12-07 21:44",
+    "result": "success",
+    "event": "workflow_dispatch",
+    "branch": "main",
+    "id": 47823156830
+   },
+   "last_success": "2026-12-07 21:46",
+   "last_failure": null,
+   "dur_median": 2.3,
+   "dur_p90": 3.0,
+   "dur_total": 32.2,
+   "dur_recent_median": 2.3,
+   "dur_older_median": null,
+   "branches": {
+    "main": 12
+   },
+   "flags": [
+    "분류 안 됨(ops/systems.json)"
    ]
   },
   {
@@ -1943,6 +2079,65 @@
    ]
   },
   {
+   "name": "theme-hist",
+   "path": ".github/workflows/theme-hist.yml",
+   "on_main": true,
+   "triggers": [
+    "schedule",
+    "workflow_dispatch"
+   ],
+   "crons": [
+    "25 11 * * 1-5"
+   ],
+   "system": "theme",
+   "runs": 8,
+   "by_result": {
+    "success": 6,
+    "cancelled": 2
+   },
+   "completed": 6,
+   "success": 6,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "workflow_dispatch": 6,
+    "schedule": 2
+   },
+   "last": {
+    "at": "2026-12-07 20:25",
+    "result": "success",
+    "event": "workflow_dispatch",
+    "branch": "main",
+    "id": 47810018801
+   },
+   "last_success": "2026-12-07 20:26",
+   "last_failure": null,
+   "dur_median": 142.3,
+   "dur_p90": 278.6,
+   "dur_total": 983.5,
+   "dur_recent_median": 0.9,
+   "dur_older_median": 270.8,
+   "branches": {
+    "main": 8
+   },
+   "schedule": {
+    "expected": 3,
+    "actual": 3,
+    "coverage": 100.0,
+    "delay_median": 0.9,
+    "delay_max": 0.9,
+    "delay_over60": 0,
+    "min_gap": 1440.0,
+    "woken": 3,
+    "dup_cancelled": 2,
+    "delay_note": null
+   },
+   "flags": [
+    "오래 걸림(p90 278.6분)"
+   ]
+  },
+  {
    "name": "uni-lab",
    "path": ".github/workflows/uni-lab.yml",
    "on_main": true,
@@ -1979,8 +2174,8 @@
    "dur_median": 17.8,
    "dur_p90": 19.5,
    "dur_total": 81.5,
-   "dur_recent_median": 17.8,
-   "dur_older_median": 16.3,
+   "dur_recent_median": null,
+   "dur_older_median": 17.8,
    "branches": {
     "main": 5
    },
@@ -1998,6 +2193,112 @@
    },
    "flags": [
     "예약 지연 최대 1383분"
+   ]
+  },
+  {
+   "name": "lab-gate",
+   "path": ".github/workflows/lab-gate.yml",
+   "on_main": true,
+   "triggers": [
+    "push"
+   ],
+   "crons": [],
+   "system": "research",
+   "runs": 4,
+   "by_result": {
+    "success": 3,
+    "failure": 1
+   },
+   "completed": 4,
+   "success": 3,
+   "success_rate": 75.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "push": 4
+   },
+   "last": {
+    "at": "2026-12-07 22:55",
+    "result": "success",
+    "event": "push",
+    "branch": "lab/20261207-tick-lag",
+    "id": 47835944582
+   },
+   "last_success": "2026-12-07 22:56",
+   "last_failure": {
+    "at": "2026-12-07 15:47",
+    "id": 47766533184
+   },
+   "dur_median": 0.3,
+   "dur_p90": 0.3,
+   "dur_total": 1.2,
+   "dur_recent_median": 0.3,
+   "dur_older_median": null,
+   "branches": {
+    "lab/20261207-tick-lag": 1,
+    "lab/20261207-fo-miss-edge": 1,
+    "lab/20261207-gate-test-ok": 1,
+    "lab/20261207-gate-test-lock": 1
+   },
+   "flags": [
+    "성공률 75.0%"
+   ]
+  },
+  {
+   "name": "paper-long",
+   "path": ".github/workflows/paper-long.yml",
+   "on_main": true,
+   "triggers": [
+    "schedule",
+    "workflow_dispatch"
+   ],
+   "crons": [
+    "23 0 * * 6"
+   ],
+   "system": null,
+   "runs": 2,
+   "by_result": {
+    "success": 2
+   },
+   "completed": 2,
+   "success": 2,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "workflow_dispatch": 2
+   },
+   "last": {
+    "at": "2026-12-07 21:24",
+    "result": "success",
+    "event": "workflow_dispatch",
+    "branch": "main",
+    "id": 47819679813
+   },
+   "last_success": "2026-12-07 21:28",
+   "last_failure": null,
+   "dur_median": 5.0,
+   "dur_p90": 4.5,
+   "dur_total": 10.1,
+   "dur_recent_median": 5.0,
+   "dur_older_median": null,
+   "branches": {
+    "main": 2
+   },
+   "schedule": {
+    "expected": 0,
+    "actual": 0,
+    "coverage": null,
+    "delay_median": null,
+    "delay_max": null,
+    "delay_over60": 0,
+    "min_gap": null,
+    "woken": 0,
+    "dup_cancelled": 0,
+    "delay_note": null
+   },
+   "flags": [
+    "분류 안 됨(ops/systems.json)"
    ]
   },
   {
@@ -2235,35 +2536,35 @@
    "triggers": [],
    "crons": [],
    "system": "ops",
-   "runs": 800,
+   "runs": 970,
    "by_result": {
-    "success": 640,
-    "cancelled": 160
+    "success": 762,
+    "cancelled": 208
    },
-   "completed": 640,
-   "success": 640,
+   "completed": 762,
+   "success": 762,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "dynamic": 800
+    "dynamic": 970
    },
    "last": {
-    "at": "2026-12-07 09:51",
+    "at": "2026-12-08 07:09",
     "result": "success",
     "event": "dynamic",
     "branch": "main",
-    "id": 47725136094
+    "id": 47930888494
    },
-   "last_success": "2026-12-07 09:51",
+   "last_success": "2026-12-08 07:09",
    "last_failure": null,
    "dur_median": 0.7,
    "dur_p90": 0.9,
-   "dur_total": 494.9,
+   "dur_total": 591.3,
    "dur_recent_median": 0.7,
    "dur_older_median": 0.8,
    "branches": {
-    "main": 800
+    "main": 970
    },
    "flags": []
   },
@@ -2280,37 +2581,37 @@
     "37 * * * *"
    ],
    "system": "ops",
-   "runs": 199,
+   "runs": 197,
    "by_result": {
-    "success": 185,
+    "success": 183,
     "cancelled": 14
    },
-   "completed": 185,
-   "success": 185,
+   "completed": 183,
+   "success": 183,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 174,
+    "workflow_dispatch": 173,
     "schedule": 14,
-    "push": 11
+    "push": 10
    },
    "last": {
-    "at": "2026-12-07 09:37",
+    "at": "2026-12-08 06:37",
     "result": "success",
     "event": "workflow_dispatch",
     "branch": "main",
-    "id": 47723674911
+    "id": 47925078227
    },
-   "last_success": "2026-12-07 09:38",
+   "last_success": "2026-12-08 06:38",
    "last_failure": null,
    "dur_median": 0.6,
-   "dur_p90": 0.9,
-   "dur_total": 122.5,
-   "dur_recent_median": 0.6,
+   "dur_p90": 1.0,
+   "dur_total": 127.1,
+   "dur_recent_median": 0.9,
    "dur_older_median": 0.6,
    "branches": {
-    "main": 199
+    "main": 197
    },
    "schedule": {
     "expected": 167,
@@ -2344,42 +2645,42 @@
    "system": "ai",
    "runs": 161,
    "by_result": {
-    "success": 91,
-    "skipped": 49,
+    "success": 89,
+    "skipped": 51,
     "cancelled": 21
    },
-   "completed": 91,
-   "success": 91,
+   "completed": 89,
+   "success": 89,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
+    "workflow_dispatch": 21,
     "workflow_run": 97,
     "push": 22,
-    "workflow_dispatch": 21,
     "schedule": 21
    },
    "last": {
-    "at": "2026-12-07 09:27",
+    "at": "2026-12-08 07:07",
     "result": "success",
-    "event": "workflow_run",
+    "event": "workflow_dispatch",
     "branch": "main",
-    "id": 47722524391
+    "id": 47930659171
    },
-   "last_success": "2026-12-07 09:28",
+   "last_success": "2026-12-08 07:08",
    "last_failure": null,
    "dur_median": 0.7,
    "dur_p90": 0.9,
-   "dur_total": 71.2,
-   "dur_recent_median": 0.6,
+   "dur_total": 70.1,
+   "dur_recent_median": 0.7,
    "dur_older_median": 0.7,
    "branches": {
     "main": 161
    },
    "schedule": {
-    "expected": 21,
+    "expected": 19,
     "actual": 21,
-    "coverage": 100.0,
+    "coverage": 110.5,
     "delay_median": 0.9,
     "delay_max": 0.9,
     "delay_over60": 0,
@@ -2412,39 +2713,39 @@
    "system": "kospi",
    "runs": 97,
    "by_result": {
-    "success": 48,
-    "cancelled": 49
+    "cancelled": 51,
+    "success": 46
    },
-   "completed": 48,
-   "success": 48,
+   "completed": 46,
+   "success": 46,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 60,
-    "schedule": 37
+    "schedule": 37,
+    "workflow_dispatch": 60
    },
    "last": {
-    "at": "2026-12-07 09:23",
-    "result": "success",
-    "event": "workflow_dispatch",
+    "at": "2026-12-08 07:07",
+    "result": "cancelled",
+    "event": "schedule",
     "branch": "main",
-    "id": 47722121686
+    "id": 47930521678
    },
-   "last_success": "2026-12-07 09:27",
+   "last_success": "2026-12-07 22:27",
    "last_failure": null,
-   "dur_median": 4.3,
-   "dur_p90": 12.1,
-   "dur_total": 346.8,
+   "dur_median": 4.1,
+   "dur_p90": 10.9,
+   "dur_total": 311.0,
    "dur_recent_median": 3.6,
-   "dur_older_median": 4.4,
+   "dur_older_median": 4.1,
    "branches": {
     "main": 97
    },
    "schedule": {
-    "expected": 44,
+    "expected": 45,
     "actual": 45,
-    "coverage": 102.3,
+    "coverage": 100.0,
     "delay_median": 0.9,
     "delay_max": 0.9,
     "delay_over60": 0,
@@ -2464,34 +2765,34 @@
    ],
    "crons": [],
    "system": "kis",
-   "runs": 66,
+   "runs": 81,
    "by_result": {
-    "success": 66
+    "success": 81
    },
-   "completed": 66,
-   "success": 66,
+   "completed": 81,
+   "success": 81,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 66
+    "workflow_dispatch": 81
    },
    "last": {
-    "at": "2026-12-05 15:04",
+    "at": "2026-12-07 17:40",
     "result": "success",
     "event": "workflow_dispatch",
     "branch": "main",
-    "id": 47487066305
+    "id": 47782525326
    },
-   "last_success": "2026-12-05 15:05",
+   "last_success": "2026-12-07 17:40",
    "last_failure": null,
    "dur_median": 0.3,
    "dur_p90": 0.5,
-   "dur_total": 23.8,
+   "dur_total": 29.2,
    "dur_recent_median": 0.3,
    "dur_older_median": 0.3,
    "branches": {
-    "main": 66
+    "main": 81
    },
    "flags": []
   },
@@ -2515,47 +2816,47 @@
     "35 22 * * 0-4"
    ],
    "system": "collect",
-   "runs": 63,
+   "runs": 76,
    "by_result": {
-    "success": 36,
-    "cancelled": 27
+    "cancelled": 32,
+    "success": 44
    },
-   "completed": 36,
-   "success": 36,
+   "completed": 44,
+   "success": 44,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 36,
-    "schedule": 27
+    "schedule": 32,
+    "workflow_dispatch": 44
    },
    "last": {
-    "at": "2026-12-07 07:35",
-    "result": "success",
-    "event": "workflow_dispatch",
+    "at": "2026-12-08 06:59",
+    "result": "cancelled",
+    "event": "schedule",
     "branch": "main",
-    "id": 47711072797
+    "id": 47929011223
    },
-   "last_success": "2026-12-07 07:36",
+   "last_success": "2026-12-07 21:31",
    "last_failure": null,
    "dur_median": 0.7,
    "dur_p90": 1.0,
-   "dur_total": 39.5,
-   "dur_recent_median": 0.9,
+   "dur_total": 43.9,
+   "dur_recent_median": 0.5,
    "dur_older_median": 0.7,
    "branches": {
-    "main": 63
+    "main": 76
    },
    "schedule": {
-    "expected": 36,
-    "actual": 36,
+    "expected": 44,
+    "actual": 44,
     "coverage": 100.0,
     "delay_median": 0.9,
     "delay_max": 0.9,
     "delay_over60": 0,
     "min_gap": 1440.0,
-    "woken": 36,
-    "dup_cancelled": 27,
+    "woken": 44,
+    "dup_cancelled": 32,
     "delay_note": null
    },
    "flags": []
@@ -2571,36 +2872,114 @@
    ],
    "crons": [],
    "system": "money",
-   "runs": 53,
+   "runs": 74,
    "by_result": {
-    "success": 51,
+    "success": 72,
     "cancelled": 2
    },
-   "completed": 51,
-   "success": 51,
+   "completed": 72,
+   "success": 72,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_run": 43,
-    "push": 10
+    "workflow_run": 60,
+    "push": 14
    },
    "last": {
-    "at": "2026-12-07 09:27",
+    "at": "2026-12-08 07:07",
     "result": "success",
     "event": "workflow_run",
     "branch": "main",
-    "id": 47722524268
+    "id": 47930623082
    },
-   "last_success": "2026-12-07 09:28",
+   "last_success": "2026-12-08 07:09",
    "last_failure": null,
-   "dur_median": 1.1,
-   "dur_p90": 2.4,
-   "dur_total": 102.8,
-   "dur_recent_median": 1.1,
+   "dur_median": 1.2,
+   "dur_p90": 2.7,
+   "dur_total": 140.1,
+   "dur_recent_median": 1.4,
    "dur_older_median": 1.1,
    "branches": {
-    "main": 53
+    "main": 74
+   },
+   "flags": []
+  },
+  {
+   "name": "reach",
+   "path": ".github/workflows/reach.yml",
+   "on_main": true,
+   "triggers": [
+    "schedule",
+    "push",
+    "workflow_dispatch"
+   ],
+   "crons": [
+    "32 21 * * 0-4",
+    "15 22 * * 0-4",
+    "45 22 * * 0-4",
+    "35 23 * * 0-4",
+    "20 7 * * 1-5",
+    "50 7 * * 1-5",
+    "17 0 * * 6"
+   ],
+   "system": "kospi",
+   "runs": 44,
+   "by_result": {
+    "success": 18,
+    "cancelled": 26
+   },
+   "completed": 18,
+   "success": 18,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "workflow_dispatch": 13,
+    "schedule": 28,
+    "push": 3
+   },
+   "last": {
+    "at": "2026-12-08 06:31",
+    "result": "success",
+    "event": "workflow_dispatch",
+    "branch": "main",
+    "id": 47923815936
+   },
+   "last_success": "2026-12-08 06:32",
+   "last_failure": null,
+   "dur_median": 1.6,
+   "dur_p90": 6.5,
+   "dur_total": 54.3,
+   "dur_recent_median": 1.1,
+   "dur_older_median": 1.7,
+   "branches": {
+    "main": 44
+   },
+   "schedule": {
+    "expected": 0,
+    "actual": 0,
+    "coverage": null,
+    "delay_median": null,
+    "delay_max": null,
+    "delay_over60": 26,
+    "min_gap": 1440.0,
+    "woken": 0,
+    "dup_cancelled": 0,
+    "delay_note": "정시 시계(cfclock)가 부름 — GitHub 예약은 예비(늦게 오면 스스로 멈춤)",
+    "clock": true,
+    "backup": {
+     "expected": 29,
+     "actual": 28,
+     "coverage": 96.6,
+     "delay_median": 277.2,
+     "delay_max": 821.4,
+     "delay_over60": 26,
+     "min_gap": 1440.0,
+     "woken": 0,
+     "dup_cancelled": 0,
+     "delay_note": null
+    }
    },
    "flags": []
   },
@@ -2614,35 +2993,35 @@
    ],
    "crons": [],
    "system": "ops",
-   "runs": 27,
+   "runs": 35,
    "by_result": {
-    "success": 27
+    "success": 35
    },
-   "completed": 27,
-   "success": 27,
+   "completed": 35,
+   "success": 35,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "push": 26,
+    "push": 34,
     "workflow_dispatch": 1
    },
    "last": {
-    "at": "2026-12-07 08:53",
+    "at": "2026-12-08 01:20",
     "result": "success",
     "event": "push",
     "branch": "main",
-    "id": 47718899415
+    "id": 47865121089
    },
-   "last_success": "2026-12-07 08:54",
+   "last_success": "2026-12-08 01:20",
    "last_failure": null,
    "dur_median": 0.6,
    "dur_p90": 0.9,
-   "dur_total": 19.8,
+   "dur_total": 24.7,
    "dur_recent_median": 0.6,
    "dur_older_median": 0.6,
    "branches": {
-    "main": 27
+    "main": 35
    },
    "flags": []
   },
@@ -2657,40 +3036,40 @@
    ],
    "crons": [],
    "system": "theme",
-   "runs": 23,
+   "runs": 31,
    "by_result": {
-    "success": 19,
+    "success": 27,
     "failure": 4
    },
-   "completed": 23,
-   "success": 19,
-   "success_rate": 82.6,
+   "completed": 31,
+   "success": 27,
+   "success_rate": 87.1,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_run": 17,
+    "workflow_run": 25,
     "push": 5,
     "workflow_dispatch": 1
    },
    "last": {
-    "at": "2026-12-07 07:27",
+    "at": "2026-12-08 05:17",
     "result": "success",
     "event": "workflow_run",
     "branch": "main",
-    "id": 47710176182
+    "id": 47909633354
    },
-   "last_success": "2026-12-07 07:28",
+   "last_success": "2026-12-08 05:18",
    "last_failure": {
     "at": "2026-12-03 17:00",
     "id": 47062525189
    },
-   "dur_median": 0.9,
-   "dur_p90": 1.2,
-   "dur_total": 21.8,
-   "dur_recent_median": 0.9,
+   "dur_median": 1.0,
+   "dur_p90": 1.3,
+   "dur_total": 30.7,
+   "dur_recent_median": 1.2,
    "dur_older_median": 0.9,
    "branches": {
-    "main": 23
+    "main": 31
    },
    "flags": []
   },
@@ -2710,8 +3089,8 @@
    "runs": 21,
    "by_result": {
     "in_progress": 1,
-    "success": 13,
-    "cancelled": 7
+    "cancelled": 7,
+    "success": 13
    },
    "completed": 13,
    "success": 13,
@@ -2720,30 +3099,30 @@
    "reruns": 0,
    "events": {
     "workflow_dispatch": 11,
-    "push": 3,
-    "schedule": 7
+    "schedule": 7,
+    "push": 3
    },
    "last": {
-    "at": "2026-12-07 09:51",
+    "at": "2026-12-08 07:17",
     "result": "in_progress",
     "event": "workflow_dispatch",
     "branch": "main",
-    "id": 47725155055
+    "id": 47932526639
    },
-   "last_success": "2026-12-07 08:40",
+   "last_success": "2026-12-07 09:52",
    "last_failure": null,
    "dur_median": 1.7,
    "dur_p90": 1.9,
    "dur_total": 22.7,
    "dur_recent_median": 1.6,
-   "dur_older_median": 1.7,
+   "dur_older_median": 1.8,
    "branches": {
     "main": 21
    },
    "schedule": {
-    "expected": 7,
+    "expected": 6,
     "actual": 7,
-    "coverage": 100.0,
+    "coverage": 116.7,
     "delay_median": 0.9,
     "delay_max": 0.9,
     "delay_over60": 0,
@@ -2769,39 +3148,40 @@
    "system": "fo",
    "runs": 19,
    "by_result": {
-    "cancelled": 9,
-    "success": 10
+    "in_progress": 1,
+    "success": 9,
+    "cancelled": 9
    },
-   "completed": 10,
-   "success": 10,
+   "completed": 9,
+   "success": 9,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "schedule": 9,
-    "workflow_dispatch": 10
+    "workflow_dispatch": 10,
+    "schedule": 9
    },
    "last": {
-    "at": "2026-12-05 12:40",
-    "result": "cancelled",
-    "event": "schedule",
+    "at": "2026-12-08 07:17",
+    "result": "in_progress",
+    "event": "workflow_dispatch",
     "branch": "main",
-    "id": 47474516218
+    "id": 47932526561
    },
-   "last_success": "2026-12-05 07:27",
+   "last_success": "2026-12-07 19:37",
    "last_failure": null,
    "dur_median": 9.9,
    "dur_p90": 15.1,
-   "dur_total": 109.0,
-   "dur_recent_median": null,
+   "dur_total": 101.9,
+   "dur_recent_median": 9.9,
    "dur_older_median": 9.9,
    "branches": {
     "main": 19
    },
    "schedule": {
-    "expected": 10,
+    "expected": 9,
     "actual": 10,
-    "coverage": 100.0,
+    "coverage": 111.1,
     "delay_median": 0.9,
     "delay_max": 0.9,
     "delay_over60": 0,
@@ -2824,35 +3204,35 @@
     "41 7 * * 1-5"
    ],
    "system": "kospi",
-   "runs": 15,
+   "runs": 18,
    "by_result": {
-    "success": 15
+    "success": 18
    },
-   "completed": 15,
-   "success": 15,
+   "completed": 18,
+   "success": 18,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "schedule": 3,
-    "workflow_dispatch": 12
+    "schedule": 4,
+    "workflow_dispatch": 14
    },
    "last": {
-    "at": "2026-12-05 01:24",
+    "at": "2026-12-08 06:00",
     "result": "success",
     "event": "schedule",
     "branch": "main",
-    "id": 47375659773
+    "id": 47917803820
    },
-   "last_success": "2026-12-05 01:27",
+   "last_success": "2026-12-08 06:00",
    "last_failure": null,
-   "dur_median": 2.4,
+   "dur_median": 2.0,
    "dur_p90": 41.5,
-   "dur_total": 286.9,
-   "dur_recent_median": null,
+   "dur_total": 291.0,
+   "dur_recent_median": 1.9,
    "dur_older_median": 2.4,
    "branches": {
-    "main": 15
+    "main": 18
    },
    "schedule": {
     "expected": 0,
@@ -2860,24 +3240,113 @@
     "coverage": null,
     "delay_median": null,
     "delay_max": null,
-    "delay_over60": 3,
+    "delay_over60": 4,
     "min_gap": 1440.0,
     "woken": 0,
     "dup_cancelled": 0,
     "delay_note": "정시 시계(cfclock)가 부름 — GitHub 예약은 예비(늦게 오면 스스로 멈춤)",
     "clock": true,
     "backup": {
-     "expected": 4,
-     "actual": 3,
-     "coverage": 75.0,
-     "delay_median": 523.9,
+     "expected": 5,
+     "actual": 4,
+     "coverage": 80.0,
+     "delay_median": 661.5,
      "delay_max": 1279.2,
-     "delay_over60": 3,
+     "delay_over60": 4,
      "min_gap": 1440.0,
      "woken": 0,
      "dup_cancelled": 0,
      "delay_note": null
     }
+   },
+   "flags": []
+  },
+  {
+   "name": "reach-probe",
+   "path": ".github/workflows/reach-probe.yml",
+   "on_main": true,
+   "triggers": [
+    "workflow_dispatch"
+   ],
+   "crons": [],
+   "system": "probe",
+   "runs": 18,
+   "by_result": {
+    "success": 17,
+    "failure": 1
+   },
+   "completed": 18,
+   "success": 17,
+   "success_rate": 94.4,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "workflow_dispatch": 18
+   },
+   "last": {
+    "at": "2026-12-07 16:25",
+    "result": "success",
+    "event": "workflow_dispatch",
+    "branch": "main",
+    "id": 47771642542
+   },
+   "last_success": "2026-12-07 16:25",
+   "last_failure": {
+    "at": "2026-12-07 13:04",
+    "id": 47746582081
+   },
+   "dur_median": 0.9,
+   "dur_p90": 1.2,
+   "dur_total": 17.3,
+   "dur_recent_median": 1.0,
+   "dur_older_median": 0.7,
+   "branches": {
+    "main": 18
+   },
+   "flags": []
+  },
+  {
+   "name": "wake-deploy",
+   "path": ".github/workflows/wake-deploy.yml",
+   "on_main": true,
+   "triggers": [
+    "push",
+    "workflow_dispatch"
+   ],
+   "crons": [],
+   "system": "ops",
+   "runs": 18,
+   "by_result": {
+    "success": 16,
+    "failure": 2
+   },
+   "completed": 18,
+   "success": 16,
+   "success_rate": 88.9,
+   "fail_streak": 0,
+   "reruns": 1,
+   "events": {
+    "push": 18
+   },
+   "last": {
+    "at": "2026-12-07 21:32",
+    "result": "success",
+    "event": "push",
+    "branch": "main",
+    "id": 47821114828
+   },
+   "last_success": "2026-12-07 21:33",
+   "last_failure": {
+    "at": "2026-12-01 08:20",
+    "id": 46535537623
+   },
+   "dur_median": 0.9,
+   "dur_p90": 1.2,
+   "dur_total": 17.8,
+   "dur_recent_median": 0.8,
+   "dur_older_median": 1.0,
+   "branches": {
+    "main": 18
    },
    "flags": []
   },
@@ -2927,51 +3396,6 @@
    "flags": []
   },
   {
-   "name": "wake-deploy",
-   "path": ".github/workflows/wake-deploy.yml",
-   "on_main": true,
-   "triggers": [
-    "push",
-    "workflow_dispatch"
-   ],
-   "crons": [],
-   "system": "ops",
-   "runs": 15,
-   "by_result": {
-    "success": 13,
-    "failure": 2
-   },
-   "completed": 15,
-   "success": 13,
-   "success_rate": 86.7,
-   "fail_streak": 0,
-   "reruns": 1,
-   "events": {
-    "push": 15
-   },
-   "last": {
-    "at": "2026-12-05 17:10",
-    "result": "success",
-    "event": "push",
-    "branch": "main",
-    "id": 47497730202
-   },
-   "last_success": "2026-12-05 17:11",
-   "last_failure": {
-    "at": "2026-12-01 08:20",
-    "id": 46535537623
-   },
-   "dur_median": 1.0,
-   "dur_p90": 1.2,
-   "dur_total": 15.1,
-   "dur_recent_median": 0.9,
-   "dur_older_median": 1.0,
-   "branches": {
-    "main": 15
-   },
-   "flags": []
-  },
-  {
    "name": "pc-watchdog",
    "path": ".github/workflows/pc-watchdog.yml",
    "on_main": true,
@@ -2998,13 +3422,13 @@
     "schedule": 7
    },
    "last": {
-    "at": "2026-12-07 07:05",
+    "at": "2026-12-08 07:05",
     "result": "success",
     "event": "workflow_dispatch",
     "branch": "main",
-    "id": 47707954440
+    "id": 47930276503
    },
-   "last_success": "2026-12-07 07:06",
+   "last_success": "2026-12-08 07:06",
    "last_failure": null,
    "dur_median": 0.3,
    "dur_p90": 0.3,
@@ -3015,9 +3439,9 @@
     "main": 14
    },
    "schedule": {
-    "expected": 7,
+    "expected": 6,
     "actual": 7,
-    "coverage": 100.0,
+    "coverage": 116.7,
     "delay_median": 0.9,
     "delay_max": 0.9,
     "delay_over60": 0,
@@ -3042,8 +3466,8 @@
    "system": "kis",
    "runs": 13,
    "by_result": {
-    "success": 7,
-    "cancelled": 6
+    "cancelled": 6,
+    "success": 7
    },
    "completed": 7,
    "success": 7,
@@ -3051,15 +3475,15 @@
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 7,
-    "schedule": 6
+    "schedule": 6,
+    "workflow_dispatch": 7
    },
    "last": {
-    "at": "2026-12-07 09:07",
-    "result": "success",
-    "event": "workflow_dispatch",
+    "at": "2026-12-07 16:48",
+    "result": "cancelled",
+    "event": "schedule",
     "branch": "main",
-    "id": 47720335195
+    "id": 47774808824
    },
    "last_success": "2026-12-07 09:11",
    "last_failure": null,
@@ -3072,9 +3496,9 @@
     "main": 13
    },
    "schedule": {
-    "expected": 6,
+    "expected": 7,
     "actual": 7,
-    "coverage": 116.7,
+    "coverage": 100.0,
     "delay_median": 0.9,
     "delay_max": 0.9,
     "delay_over60": 0,
@@ -3086,44 +3510,187 @@
    "flags": []
   },
   {
-   "name": "kofia-watch",
-   "path": ".github/workflows/kofia-watch.yml",
+   "name": "kis-token",
+   "path": ".github/workflows/kis-token.yml",
    "on_main": true,
    "triggers": [
+    "schedule",
     "workflow_dispatch"
    ],
-   "crons": [],
-   "system": "collect",
+   "crons": [
+    "10 21 * * *",
+    "40 3 * * *"
+   ],
+   "system": "kis",
    "runs": 10,
    "by_result": {
-    "success": 8,
-    "cancelled": 2
+    "success": 6,
+    "cancelled": 4
    },
-   "completed": 8,
-   "success": 8,
+   "completed": 6,
+   "success": 6,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 8,
-    "schedule": 2
+    "workflow_dispatch": 6,
+    "schedule": 4
    },
    "last": {
-    "at": "2026-12-01 08:07",
+    "at": "2026-12-08 06:10",
     "result": "success",
     "event": "workflow_dispatch",
     "branch": "main",
-    "id": 46533755757
+    "id": 47919907511
    },
-   "last_success": "2026-12-01 08:39",
+   "last_success": "2026-12-08 06:11",
    "last_failure": null,
-   "dur_median": 0.2,
-   "dur_p90": 0.4,
-   "dur_total": 33.6,
-   "dur_recent_median": null,
-   "dur_older_median": 0.2,
+   "dur_median": 0.3,
+   "dur_p90": 0.3,
+   "dur_total": 1.6,
+   "dur_recent_median": 0.2,
+   "dur_older_median": 0.3,
    "branches": {
     "main": 10
+   },
+   "schedule": {
+    "expected": 5,
+    "actual": 5,
+    "coverage": 100.0,
+    "delay_median": 0.9,
+    "delay_max": 0.9,
+    "delay_over60": 0,
+    "min_gap": 1440.0,
+    "woken": 5,
+    "dup_cancelled": 4,
+    "delay_note": null
+   },
+   "flags": []
+  },
+  {
+   "name": "paper",
+   "path": ".github/workflows/paper.yml",
+   "on_main": true,
+   "triggers": [
+    "schedule",
+    "push",
+    "workflow_dispatch"
+   ],
+   "crons": [
+    "11 12 * * 1-5",
+    "13 21 * * 1-5"
+   ],
+   "system": "paper",
+   "runs": 10,
+   "by_result": {
+    "success": 10
+   },
+   "completed": 10,
+   "success": 10,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "workflow_dispatch": 10
+   },
+   "last": {
+    "at": "2026-12-08 06:13",
+    "result": "success",
+    "event": "workflow_dispatch",
+    "branch": "main",
+    "id": 47920488296
+   },
+   "last_success": "2026-12-08 06:14",
+   "last_failure": null,
+   "dur_median": 4.1,
+   "dur_p90": 10.8,
+   "dur_total": 61.1,
+   "dur_recent_median": 4.5,
+   "dur_older_median": 4.0,
+   "branches": {
+    "main": 10
+   },
+   "schedule": {
+    "expected": 2,
+    "actual": 2,
+    "coverage": 100.0,
+    "delay_median": 0.9,
+    "delay_max": 0.9,
+    "delay_over60": 0,
+    "min_gap": 1440.0,
+    "woken": 2,
+    "dup_cancelled": 0,
+    "delay_note": null
+   },
+   "flags": []
+  },
+  {
+   "name": "reach-night",
+   "path": ".github/workflows/reach-night.yml",
+   "on_main": true,
+   "triggers": [
+    "schedule",
+    "workflow_dispatch"
+   ],
+   "crons": [
+    "9 11 * * 1-5"
+   ],
+   "system": "kospi",
+   "runs": 10,
+   "by_result": {
+    "success": 9,
+    "cancelled": 1
+   },
+   "completed": 9,
+   "success": 9,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "workflow_dispatch": 7,
+    "schedule": 3
+   },
+   "last": {
+    "at": "2026-12-07 20:07",
+    "result": "success",
+    "event": "workflow_dispatch",
+    "branch": "main",
+    "id": 47806866330
+   },
+   "last_success": "2026-12-07 20:08",
+   "last_failure": null,
+   "dur_median": 1.1,
+   "dur_p90": 2.1,
+   "dur_total": 20.7,
+   "dur_recent_median": 1.1,
+   "dur_older_median": 1.1,
+   "branches": {
+    "main": 10
+   },
+   "schedule": {
+    "expected": 0,
+    "actual": 0,
+    "coverage": null,
+    "delay_median": null,
+    "delay_max": null,
+    "delay_over60": 3,
+    "min_gap": 1440.0,
+    "woken": 0,
+    "dup_cancelled": 0,
+    "delay_note": "정시 시계(cfclock)가 부름 — GitHub 예약은 예비(늦게 오면 스스로 멈춤)",
+    "clock": true,
+    "backup": {
+     "expected": 5,
+     "actual": 3,
+     "coverage": 60.0,
+     "delay_median": 512.3,
+     "delay_max": 1304.8,
+     "delay_over60": 3,
+     "min_gap": 1440.0,
+     "woken": 0,
+     "dup_cancelled": 0,
+     "delay_note": null
+    }
    },
    "flags": []
   },
@@ -3141,39 +3708,40 @@
    "system": "fo",
    "runs": 10,
    "by_result": {
+    "in_progress": 1,
     "cancelled": 5,
-    "success": 5
+    "success": 4
    },
-   "completed": 5,
-   "success": 5,
+   "completed": 4,
+   "success": 4,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "schedule": 5,
-    "workflow_dispatch": 5
+    "workflow_dispatch": 5,
+    "schedule": 5
    },
    "last": {
-    "at": "2026-12-05 12:09",
-    "result": "cancelled",
-    "event": "schedule",
+    "at": "2026-12-08 06:47",
+    "result": "in_progress",
+    "event": "workflow_dispatch",
     "branch": "main",
-    "id": 47471615029
+    "id": 47926927892
    },
    "last_success": "2026-12-05 07:40",
    "last_failure": null,
    "dur_median": 52.8,
    "dur_p90": 52.8,
-   "dur_total": 263.9,
+   "dur_total": 211.1,
    "dur_recent_median": null,
    "dur_older_median": 52.8,
    "branches": {
     "main": 10
    },
    "schedule": {
-    "expected": 5,
+    "expected": 4,
     "actual": 5,
-    "coverage": 100.0,
+    "coverage": 125.0,
     "delay_median": 0.9,
     "delay_max": 0.9,
     "delay_over60": 0,
@@ -3185,21 +3753,17 @@
    "flags": []
   },
   {
-   "name": "reach-night",
-   "path": ".github/workflows/reach-night.yml",
+   "name": "kofia-pc",
+   "path": ".github/workflows/kofia-pc.yml",
    "on_main": true,
    "triggers": [
-    "schedule",
     "workflow_dispatch"
    ],
-   "crons": [
-    "9 11 * * 1-5"
-   ],
-   "system": "kospi",
-   "runs": 9,
+   "crons": [],
+   "system": "collect",
+   "runs": 8,
    "by_result": {
-    "success": 8,
-    "cancelled": 1
+    "success": 8
    },
    "completed": 8,
    "success": 8,
@@ -3207,50 +3771,24 @@
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "schedule": 3,
-    "workflow_dispatch": 6
+    "workflow_dispatch": 8
    },
    "last": {
-    "at": "2026-12-05 04:41",
+    "at": "2026-12-07 15:20",
     "result": "success",
-    "event": "schedule",
+    "event": "workflow_dispatch",
     "branch": "main",
-    "id": 47410891993
+    "id": 47763048368
    },
-   "last_success": "2026-12-05 04:41",
+   "last_success": "2026-12-07 15:21",
    "last_failure": null,
-   "dur_median": 1.1,
-   "dur_p90": 2.1,
-   "dur_total": 19.6,
-   "dur_recent_median": null,
-   "dur_older_median": 1.1,
+   "dur_median": 0.8,
+   "dur_p90": 0.9,
+   "dur_total": 7.0,
+   "dur_recent_median": 0.8,
+   "dur_older_median": 0.8,
    "branches": {
-    "main": 9
-   },
-   "schedule": {
-    "expected": 0,
-    "actual": 0,
-    "coverage": null,
-    "delay_median": null,
-    "delay_max": null,
-    "delay_over60": 3,
-    "min_gap": 1440.0,
-    "woken": 0,
-    "dup_cancelled": 0,
-    "delay_note": "정시 시계(cfclock)가 부름 — GitHub 예약은 예비(늦게 오면 스스로 멈춤)",
-    "clock": true,
-    "backup": {
-     "expected": 4,
-     "actual": 3,
-     "coverage": 75.0,
-     "delay_median": 512.3,
-     "delay_max": 1304.8,
-     "delay_over60": 3,
-     "min_gap": 1440.0,
-     "woken": 0,
-     "dup_cancelled": 0,
-     "delay_note": null
-    }
+    "main": 8
    },
    "flags": []
   },
@@ -3296,19 +3834,15 @@
    "flags": []
   },
   {
-   "name": "paper",
-   "path": ".github/workflows/paper.yml",
+   "name": "ai-board-alert",
+   "path": ".github/workflows/ai-board-alert.yml",
    "on_main": true,
    "triggers": [
-    "schedule",
     "push",
     "workflow_dispatch"
    ],
-   "crons": [
-    "11 12 * * 1-5",
-    "13 21 * * 1-5"
-   ],
-   "system": "paper",
+   "crons": [],
+   "system": "ai",
    "runs": 7,
    "by_result": {
     "success": 7
@@ -3322,26 +3856,70 @@
     "workflow_dispatch": 7
    },
    "last": {
-    "at": "2026-12-06 02:20",
+    "at": "2026-12-08 06:42",
     "result": "success",
     "event": "workflow_dispatch",
     "branch": "main",
-    "id": 47547233306
+    "id": 47925948043
    },
-   "last_success": "2026-12-06 02:27",
+   "last_success": "2026-12-08 06:43",
    "last_failure": null,
-   "dur_median": 4.0,
-   "dur_p90": 7.2,
-   "dur_total": 45.5,
-   "dur_recent_median": 4.0,
+   "dur_median": 0.7,
+   "dur_p90": 0.8,
+   "dur_total": 5.0,
+   "dur_recent_median": 0.8,
+   "dur_older_median": 0.6,
+   "branches": {
+    "main": 7
+   },
+   "flags": []
+  },
+  {
+   "name": "lab-ledger",
+   "path": ".github/workflows/lab-ledger.yml",
+   "on_main": true,
+   "triggers": [
+    "schedule",
+    "push",
+    "workflow_dispatch"
+   ],
+   "crons": [
+    "45 12 * * 1-5"
+   ],
+   "system": "research",
+   "runs": 7,
+   "by_result": {
+    "success": 7
+   },
+   "completed": 7,
+   "success": 7,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "workflow_dispatch": 7
+   },
+   "last": {
+    "at": "2026-12-08 00:25",
+    "result": "success",
+    "event": "workflow_dispatch",
+    "branch": "main",
+    "id": 47853899697
+   },
+   "last_success": "2026-12-08 00:26",
+   "last_failure": null,
+   "dur_median": 0.8,
+   "dur_p90": 0.9,
+   "dur_total": 5.5,
+   "dur_recent_median": 0.8,
    "dur_older_median": null,
    "branches": {
     "main": 7
    },
    "schedule": {
-    "expected": 0,
+    "expected": 1,
     "actual": 0,
-    "coverage": null,
+    "coverage": 0.0,
     "delay_median": null,
     "delay_max": null,
     "delay_over60": 0,
@@ -3353,140 +3931,59 @@
    "flags": []
   },
   {
-   "name": "kis-token",
-   "path": ".github/workflows/kis-token.yml",
+   "name": "lead",
+   "path": ".github/workflows/lead.yml",
    "on_main": true,
    "triggers": [
     "schedule",
+    "push",
     "workflow_dispatch"
    ],
    "crons": [
-    "10 21 * * *",
-    "40 3 * * *"
+    "33 11 * * 1-5"
    ],
-   "system": "kis",
+   "system": "lead",
    "runs": 6,
    "by_result": {
-    "success": 4,
-    "cancelled": 2
+    "success": 6
    },
-   "completed": 4,
-   "success": 4,
+   "completed": 6,
+   "success": 6,
    "success_rate": 100.0,
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 4,
-    "schedule": 2
+    "push": 5,
+    "workflow_dispatch": 1
    },
    "last": {
-    "at": "2026-12-07 06:10",
+    "at": "2026-12-07 23:16",
     "result": "success",
-    "event": "workflow_dispatch",
+    "event": "push",
     "branch": "main",
-    "id": 47702258793
+    "id": 47839884111
    },
-   "last_success": "2026-12-07 06:11",
+   "last_success": "2026-12-07 23:17",
    "last_failure": null,
-   "dur_median": 0.3,
-   "dur_p90": 0.3,
-   "dur_total": 1.1,
-   "dur_recent_median": 0.3,
+   "dur_median": 0.8,
+   "dur_p90": 0.9,
+   "dur_total": 5.0,
+   "dur_recent_median": 0.8,
    "dur_older_median": null,
    "branches": {
     "main": 6
    },
    "schedule": {
-    "expected": 3,
-    "actual": 3,
+    "expected": 1,
+    "actual": 1,
     "coverage": 100.0,
     "delay_median": 0.9,
     "delay_max": 0.9,
     "delay_over60": 0,
     "min_gap": 1440.0,
-    "woken": 3,
-    "dup_cancelled": 2,
+    "woken": 1,
+    "dup_cancelled": 0,
     "delay_note": null
-   },
-   "flags": []
-  },
-  {
-   "name": "kofia-pc",
-   "path": ".github/workflows/kofia-pc.yml",
-   "on_main": true,
-   "triggers": [
-    "workflow_dispatch"
-   ],
-   "crons": [],
-   "system": "collect",
-   "runs": 6,
-   "by_result": {
-    "success": 6
-   },
-   "completed": 6,
-   "success": 6,
-   "success_rate": 100.0,
-   "fail_streak": 0,
-   "reruns": 0,
-   "events": {
-    "workflow_dispatch": 6
-   },
-   "last": {
-    "at": "2026-12-05 15:11",
-    "result": "success",
-    "event": "workflow_dispatch",
-    "branch": "main",
-    "id": 47487669149
-   },
-   "last_success": "2026-12-05 15:12",
-   "last_failure": null,
-   "dur_median": 0.8,
-   "dur_p90": 0.9,
-   "dur_total": 5.4,
-   "dur_recent_median": 0.8,
-   "dur_older_median": 0.8,
-   "branches": {
-    "main": 6
-   },
-   "flags": []
-  },
-  {
-   "name": "reach-probe",
-   "path": ".github/workflows/reach-probe.yml",
-   "on_main": true,
-   "triggers": [
-    "workflow_dispatch"
-   ],
-   "crons": [],
-   "system": "probe",
-   "runs": 6,
-   "by_result": {
-    "success": 6
-   },
-   "completed": 6,
-   "success": 6,
-   "success_rate": 100.0,
-   "fail_streak": 0,
-   "reruns": 0,
-   "events": {
-    "workflow_dispatch": 6
-   },
-   "last": {
-    "at": "2026-12-05 17:47",
-    "result": "success",
-    "event": "workflow_dispatch",
-    "branch": "main",
-    "id": 47500920526
-   },
-   "last_success": "2026-12-05 17:48",
-   "last_failure": null,
-   "dur_median": 0.7,
-   "dur_p90": 1.1,
-   "dur_total": 4.9,
-   "dur_recent_median": 1.1,
-   "dur_older_median": 0.6,
-   "branches": {
-    "main": 6
    },
    "flags": []
   },
@@ -3532,47 +4029,6 @@
    "flags": []
   },
   {
-   "name": "ai-board-alert",
-   "path": ".github/workflows/ai-board-alert.yml",
-   "on_main": true,
-   "triggers": [
-    "push",
-    "workflow_dispatch"
-   ],
-   "crons": [],
-   "system": "ai",
-   "runs": 5,
-   "by_result": {
-    "success": 5
-   },
-   "completed": 5,
-   "success": 5,
-   "success_rate": 100.0,
-   "fail_streak": 0,
-   "reruns": 0,
-   "events": {
-    "workflow_dispatch": 5
-   },
-   "last": {
-    "at": "2026-12-07 07:41",
-    "result": "success",
-    "event": "workflow_dispatch",
-    "branch": "main",
-    "id": 47711614517
-   },
-   "last_success": "2026-12-07 07:42",
-   "last_failure": null,
-   "dur_median": 0.7,
-   "dur_p90": 0.7,
-   "dur_total": 3.3,
-   "dur_recent_median": 0.7,
-   "dur_older_median": 0.6,
-   "branches": {
-    "main": 5
-   },
-   "flags": []
-  },
-  {
    "name": "stocks-daily",
    "path": ".github/workflows/stocks-daily.yml",
    "on_main": false,
@@ -3592,19 +4048,19 @@
     "push": 5
    },
    "last": {
-    "at": "2026-12-04 20:26",
+    "at": "2026-12-07 20:26",
     "result": "success",
     "event": "push",
     "branch": "validation",
-    "id": 47325190926
+    "id": 47810064134
    },
-   "last_success": "2026-12-04 20:36",
+   "last_success": "2026-12-07 20:30",
    "last_failure": null,
-   "dur_median": 4.4,
+   "dur_median": 4.5,
    "dur_p90": 4.9,
-   "dur_total": 26.9,
-   "dur_recent_median": null,
-   "dur_older_median": 4.4,
+   "dur_total": 28.0,
+   "dur_recent_median": 4.5,
+   "dur_older_median": 4.7,
    "branches": {
     "validation": 5
    },
@@ -3663,10 +4119,10 @@
     "20 22 * * 0-4"
    ],
    "system": "theme",
-   "runs": 3,
+   "runs": 4,
    "by_result": {
-    "success": 2,
-    "cancelled": 1
+    "cancelled": 2,
+    "success": 2
    },
    "completed": 2,
    "success": 2,
@@ -3674,15 +4130,15 @@
    "fail_streak": 0,
    "reruns": 0,
    "events": {
-    "workflow_dispatch": 2,
-    "schedule": 1
+    "schedule": 2,
+    "workflow_dispatch": 2
    },
    "last": {
-    "at": "2026-12-07 07:20",
-    "result": "success",
-    "event": "workflow_dispatch",
+    "at": "2026-12-07 12:34",
+    "result": "cancelled",
+    "event": "schedule",
     "branch": "main",
-    "id": 47709532052
+    "id": 47743310090
    },
    "last_success": "2026-12-07 07:27",
    "last_failure": null,
@@ -3692,7 +4148,7 @@
    "dur_recent_median": 6.2,
    "dur_older_median": 5.7,
    "branches": {
-    "main": 3
+    "main": 4
    },
    "schedule": {
     "expected": 2,
@@ -3703,7 +4159,7 @@
     "delay_over60": 0,
     "min_gap": 1440.0,
     "woken": 2,
-    "dup_cancelled": 1,
+    "dup_cancelled": 2,
     "delay_note": null
    },
    "flags": []
@@ -3746,8 +4202,8 @@
    "dur_median": 4.0,
    "dur_p90": 4.0,
    "dur_total": 4.0,
-   "dur_recent_median": 4.0,
-   "dur_older_median": null,
+   "dur_recent_median": null,
+   "dur_older_median": 4.0,
    "branches": {
     "main": 2
    },
@@ -3798,8 +4254,49 @@
    "dur_median": 0.2,
    "dur_p90": 0.2,
    "dur_total": 0.5,
-   "dur_recent_median": 0.3,
+   "dur_recent_median": null,
    "dur_older_median": 0.2,
+   "branches": {
+    "main": 2
+   },
+   "flags": []
+  },
+  {
+   "name": "money-hist-probe",
+   "path": ".github/workflows/money-hist-probe.yml",
+   "on_main": true,
+   "triggers": [
+    "push",
+    "workflow_dispatch"
+   ],
+   "crons": [],
+   "system": "money",
+   "runs": 2,
+   "by_result": {
+    "success": 2
+   },
+   "completed": 2,
+   "success": 2,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "push": 2
+   },
+   "last": {
+    "at": "2026-12-07 21:35",
+    "result": "success",
+    "event": "push",
+    "branch": "main",
+    "id": 47821631326
+   },
+   "last_success": "2026-12-07 21:36",
+   "last_failure": null,
+   "dur_median": 2.0,
+   "dur_p90": 1.5,
+   "dur_total": 4.1,
+   "dur_recent_median": 2.0,
+   "dur_older_median": null,
    "branches": {
     "main": 2
    },
@@ -3882,6 +4379,157 @@
    "dur_older_median": 0.9,
    "branches": {
     "aci-study": 1
+   },
+   "flags": []
+  },
+  {
+   "name": "kofia-watch",
+   "path": ".github/workflows/kofia-watch.yml",
+   "on_main": true,
+   "triggers": [
+    "workflow_dispatch"
+   ],
+   "crons": [],
+   "system": "collect",
+   "runs": 1,
+   "by_result": {
+    "success": 1
+   },
+   "completed": 1,
+   "success": 1,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "workflow_dispatch": 1
+   },
+   "last": {
+    "at": "2026-12-01 08:07",
+    "result": "success",
+    "event": "workflow_dispatch",
+    "branch": "main",
+    "id": 46533755757
+   },
+   "last_success": "2026-12-01 08:39",
+   "last_failure": null,
+   "dur_median": 31.9,
+   "dur_p90": 31.9,
+   "dur_total": 31.9,
+   "dur_recent_median": null,
+   "dur_older_median": 31.9,
+   "branches": {
+    "main": 1
+   },
+   "flags": []
+  },
+  {
+   "name": "lead-bars",
+   "path": ".github/workflows/lead-bars.yml",
+   "on_main": true,
+   "triggers": [
+    "schedule",
+    "workflow_dispatch"
+   ],
+   "crons": [
+    "7 11 * * 1-5"
+   ],
+   "system": "lead",
+   "runs": 1,
+   "by_result": {
+    "success": 1
+   },
+   "completed": 1,
+   "success": 1,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "workflow_dispatch": 1
+   },
+   "last": {
+    "at": "2026-12-07 23:38",
+    "result": "success",
+    "event": "workflow_dispatch",
+    "branch": "main",
+    "id": 47844318003
+   },
+   "last_success": "2026-12-07 23:54",
+   "last_failure": null,
+   "dur_median": 16.4,
+   "dur_p90": 16.4,
+   "dur_total": 16.4,
+   "dur_recent_median": 16.4,
+   "dur_older_median": null,
+   "branches": {
+    "main": 1
+   },
+   "schedule": {
+    "expected": 0,
+    "actual": 0,
+    "coverage": null,
+    "delay_median": null,
+    "delay_max": null,
+    "delay_over60": 0,
+    "min_gap": 1440.0,
+    "woken": 0,
+    "dup_cancelled": 0,
+    "delay_note": null
+   },
+   "flags": []
+  },
+  {
+   "name": "lead-rt",
+   "path": ".github/workflows/lead-rt.yml",
+   "on_main": true,
+   "triggers": [
+    "schedule",
+    "workflow_dispatch"
+   ],
+   "crons": [
+    "51 23 * * 0-4",
+    "41 2 * * 1-5"
+   ],
+   "system": "lead",
+   "runs": 1,
+   "by_result": {
+    "success": 1
+   },
+   "completed": 1,
+   "success": 1,
+   "success_rate": 100.0,
+   "fail_streak": 0,
+   "reruns": 0,
+   "events": {
+    "workflow_dispatch": 1
+   },
+   "last": {
+    "at": "2026-12-07 16:42",
+    "result": "success",
+    "event": "workflow_dispatch",
+    "branch": "main",
+    "id": 47774010889
+   },
+   "last_success": "2026-12-07 16:47",
+   "last_failure": null,
+   "dur_median": 4.6,
+   "dur_p90": 4.6,
+   "dur_total": 4.6,
+   "dur_recent_median": 4.6,
+   "dur_older_median": null,
+   "branches": {
+    "main": 1
+   },
+   "schedule": {
+    "expected": 0,
+    "actual": 0,
+    "coverage": null,
+    "delay_median": null,
+    "delay_max": null,
+    "delay_over60": 0,
+    "min_gap": 1440.0,
+    "woken": 0,
+    "dup_cancelled": 0,
+    "delay_note": null
    },
    "flags": []
   },
@@ -4013,41 +4661,41 @@
    "label": "웹판 자료",
    "br": "main",
    "path": "docs/meta.json",
-   "last": "2026-12-07 09:27",
-   "age_h": 0.4,
+   "last": "2026-12-07 22:27",
+   "age_h": 8.9,
    "max_h": 30,
    "stale": false,
-   "age_cal_h": 0.4
+   "age_cal_h": 8.9
   },
   {
    "system": "kospi",
    "label": "카톡 발송 기록",
    "br": "main",
    "path": "state/kakao_sent.json",
-   "last": "2026-12-07 08:26",
-   "age_h": 1.4,
+   "last": "2026-12-07 20:26",
+   "age_h": 10.9,
    "max_h": 30,
    "stale": false,
-   "age_cal_h": 1.4
+   "age_cal_h": 10.9
   },
   {
    "system": "kospi",
    "label": "장중 도달 확률 06:50판",
    "br": "main",
    "path": "docs/reach/data/pre.json",
-   "last": "2026-12-07 06:31",
-   "age_h": 3.3,
+   "last": "2026-12-08 06:32",
+   "age_h": 0.8,
    "max_h": 30,
    "stale": false,
-   "age_cal_h": 3.3
+   "age_cal_h": 0.8
   },
   {
    "system": "ai",
    "label": "계산 결과",
    "br": "main",
    "path": "ai_board/status.json",
-   "last": "2026-12-07 09:27",
-   "age_h": 0.4,
+   "last": "2026-12-08 07:08",
+   "age_h": 0.2,
    "max_h": 30,
    "stale": false
   },
@@ -4056,8 +4704,8 @@
    "label": "웹판 자료",
    "br": "main",
    "path": "docs/ai/data",
-   "last": "2026-12-07 09:27",
-   "age_h": 0.4,
+   "last": "2026-12-08 07:08",
+   "age_h": 0.2,
    "max_h": 30,
    "stale": false
   },
@@ -4066,8 +4714,8 @@
    "label": "선물옵션 웹판 자료",
    "br": "main",
    "path": "docs/fo/data",
-   "last": "2026-12-07 09:29",
-   "age_h": 0.4,
+   "last": "2026-12-08 06:40",
+   "age_h": 0.6,
    "max_h": 40,
    "stale": false
   },
@@ -4076,11 +4724,11 @@
    "label": "미국 옵션 아침 추정",
    "br": "main",
    "path": "uswalls/latest.json",
-   "last": "2026-12-05 06:48",
-   "age_h": 9.9,
+   "last": "2026-12-08 06:48",
+   "age_h": 0.5,
    "max_h": 40,
    "stale": false,
-   "age_cal_h": 51.0
+   "age_cal_h": 0.5
   },
   {
    "system": "fo",
@@ -4088,109 +4736,131 @@
    "br": "main",
    "path": "uswalls/occ_latest.json",
    "last": "2026-12-05 12:15",
-   "age_h": 9.9,
+   "age_h": 31.3,
    "max_h": 40,
    "stale": false,
-   "age_cal_h": 45.6
+   "age_cal_h": 67.0
   },
   {
    "system": "fo",
    "label": "미국·한국 연동",
    "br": "deriv-research",
    "path": "deriv/us/out/dash.json",
-   "last": "2026-12-05 07:27",
-   "age_h": 9.9,
+   "last": "2026-12-07 19:37",
+   "age_h": 11.7,
    "max_h": 40,
    "stale": false,
-   "age_cal_h": 50.4
+   "age_cal_h": 11.7
   },
   {
    "system": "verdict",
    "label": "통합 결론 예측 기록",
    "br": "main",
    "path": "verdict/data/pred_log.csv",
-   "last": "2026-12-05 17:11",
-   "age_h": 9.9,
+   "last": "2026-12-08 06:33",
+   "age_h": 0.7,
    "max_h": 40,
    "stale": false,
-   "age_cal_h": 40.7
+   "age_cal_h": 0.7
   },
   {
    "system": "verdict",
    "label": "통합 결론 웹판 자료",
    "br": "main",
    "path": "docs/verdict/data",
-   "last": "2026-12-07 09:20",
-   "age_h": 0.5,
+   "last": "2026-12-08 06:41",
+   "age_h": 0.6,
    "max_h": 40,
    "stale": false,
-   "age_cal_h": 0.5
+   "age_cal_h": 0.6
   },
   {
    "system": "verdict",
    "label": "지수 일별 고가·저가",
    "br": "main",
    "path": "data/idx_ohlc.csv",
-   "last": "2026-12-05 01:26",
-   "age_h": 9.9,
+   "last": "2026-12-07 16:35",
+   "age_h": 14.7,
    "max_h": 40,
    "stale": false,
-   "age_cal_h": 56.4
+   "age_cal_h": 14.7
   },
   {
    "system": "judge",
    "label": "예측 검증 매일 채점",
    "br": "main",
    "path": "docs/judge/data/daily.json",
-   "last": "2026-12-05 10:54",
-   "age_h": 9.9,
+   "last": "2026-12-07 18:48",
+   "age_h": 12.5,
    "max_h": 40,
    "stale": false,
-   "age_cal_h": 47.0
+   "age_cal_h": 12.5
   },
   {
    "system": "judge",
    "label": "예측 검증 과거 재채점",
    "br": "main",
    "path": "docs/judge/data/audit.json",
-   "last": "2026-12-05 10:54",
-   "age_h": 9.9,
+   "last": "2026-12-07 18:48",
+   "age_h": 12.5,
    "max_h": 100,
    "stale": false,
-   "age_cal_h": 47.0
+   "age_cal_h": 12.5
   },
   {
    "system": "money",
    "label": "돈의 흐름 웹판 자료",
    "br": "main",
    "path": "docs/money/data/money.json",
-   "last": "2026-12-07 09:28",
-   "age_h": 0.4,
+   "last": "2026-12-08 07:09",
+   "age_h": 0.2,
    "max_h": 30,
    "stale": false,
-   "age_cal_h": 0.4
+   "age_cal_h": 0.2
   },
   {
    "system": "theme",
    "label": "테마 강세 웹판 통계",
    "br": "main",
    "path": "docs/theme/data/theme.json",
-   "last": "2026-12-07 07:27",
-   "age_h": 2.4,
+   "last": "2026-12-08 05:18",
+   "age_h": 2.0,
    "max_h": 30,
    "stale": false,
-   "age_cal_h": 2.4
+   "age_cal_h": 2.0
+  },
+  {
+   "system": "lead",
+   "label": "태양·그림자 웹판 자료",
+   "br": "main",
+   "path": "docs/lead/data/lead.json",
+   "last": "2026-12-07 23:16",
+   "age_h": 8.0,
+   "max_h": 30,
+   "stale": false,
+   "age_cal_h": 8.0
   },
   {
    "system": "paper",
    "label": "웹판 자료",
    "br": "main",
    "path": "docs/paper/data/paper.json",
-   "last": "2026-12-06 02:26",
-   "age_h": 9.9,
+   "last": "2026-12-07 22:32",
+   "age_h": 8.8,
    "max_h": 30,
    "stale": false,
-   "age_cal_h": 31.4
+   "age_cal_h": 8.8
+  },
+  {
+   "system": "research",
+   "label": "연구소 웹판 자료",
+   "br": "main",
+   "path": "docs/research/data/lab.json",
+   "last": "2026-12-08 00:25",
+   "age_h": 6.9,
+   "max_h": 30,
+   "stale": false,
+   "age_cal_h": 6.9
   },
   {
    "system": "lab",
@@ -4198,7 +4868,7 @@
    "br": "main",
    "path": "docs/lab/data",
    "last": "2026-11-24 14:37",
-   "age_h": 307.2,
+   "age_h": 328.7,
    "max_h": 72,
    "stale": true
   },
@@ -4207,52 +4877,52 @@
    "label": "선물·옵션 원자료",
    "br": "deriv-research",
    "path": "deriv/data",
-   "last": "2026-12-04 19:28",
-   "age_h": 14.4,
+   "last": "2026-12-07 19:20",
+   "age_h": 12.0,
    "max_h": 48,
    "stale": false,
-   "age_cal_h": 62.4
+   "age_cal_h": 12.0
   },
   {
    "system": "collect",
    "label": "금투협 PC 사본(12/01부터, PC 수집기가 바뀔 때만 보냄)",
    "br": "main",
    "path": "data/kofia_pc",
-   "last": "2026-12-05 15:12",
-   "age_h": 9.9,
+   "last": "2026-12-07 15:21",
+   "age_h": 15.9,
    "max_h": 48,
    "stale": false,
-   "age_cal_h": 42.7
+   "age_cal_h": 15.9
   },
   {
    "system": "stocks",
    "label": "명단 웹판 자료",
    "br": "main",
    "path": "docs/stocks/stocks.json",
-   "last": "2026-12-04 20:36",
-   "age_h": 13.3,
+   "last": "2026-12-07 20:30",
+   "age_h": 10.8,
    "max_h": 30,
    "stale": false,
-   "age_cal_h": 61.3
+   "age_cal_h": 10.8
   },
   {
    "system": "kis",
    "label": "분봉 기록 가지",
    "br": "intraday-data",
    "path": "(가지 끝)",
-   "last": "2026-12-04 16:14",
-   "age_h": 17.6,
+   "last": "2026-12-07 16:14",
+   "age_h": 15.1,
    "max_h": 48,
    "stale": false,
-   "age_cal_h": 65.6
+   "age_cal_h": 15.1
   },
   {
    "system": "kis",
    "label": "토큰 보관함(매일 06:10 갱신)",
    "br": "kis-token",
    "path": "token.json",
-   "last": "2026-12-07 06:11",
-   "age_h": 3.7,
+   "last": "2026-12-08 06:11",
+   "age_h": 1.1,
    "max_h": 30,
    "stale": false
   },
@@ -4261,143 +4931,231 @@
    "label": "예정치 기록(대시보드 갱신 때마다, 11/27 시험 가지에서 바꿈)",
    "br": "main",
    "path": "state/liq_nowcast_live.csv",
-   "last": "2026-12-07 09:27",
-   "age_h": 0.4,
+   "last": "2026-12-07 22:27",
+   "age_h": 8.9,
    "max_h": 70,
+   "stale": false
+  },
+  {
+   "system": "datahub",
+   "label": "자료 수집 현황 상태 파일",
+   "br": "datahub-data",
+   "path": "status.json",
+   "last": "2026-12-08 07:09",
+   "age_h": 0.1,
+   "max_h": 6,
    "stale": false
   }
  ],
  "branches": [
   {
-   "name": "intraday-flow",
-   "last": "2026-12-07 09:42",
+   "name": "datahub-data",
+   "last": "2026-12-08 07:09",
    "age_d": 0.0,
-   "msg": "장중 선물 수급 2026-12-07 09:42"
+   "msg": "자료 수집 현황 2026-12-08 07:09"
   },
   {
-   "name": "krx-lock",
-   "last": "2026-12-07 09:27",
+   "name": "deriv-research",
+   "last": "2026-12-08 06:38",
    "age_d": 0.0,
-   "msg": "비움: dashboard-update (main)"
+   "msg": "선물옵션: KRX 공개 API 확정값 2026-12-08 06:38"
+  },
+  {
+   "name": "kis-token",
+   "last": "2026-12-08 06:11",
+   "age_d": 0.0,
+   "msg": "KIS 토큰 보관 — 정기: 정기 갱신(보관함 토큰 만료됨(2026-12-08 06:11:03)) (2026-12-08 06:11:04 KST,"
   },
   {
    "name": "main",
-   "last": "2026-12-07 09:51",
+   "last": "2026-12-08 07:09",
    "age_d": 0.0,
-   "msg": "업그레이드 U-1207-3: 감시에 PC 분봉 수집기 감시·외국인 투매 그해 조합 뽑기 두 워크플로 넣기"
+   "msg": "돈의 흐름 2026-12-08 07:08"
+  },
+  {
+   "name": "intraday-flow",
+   "last": "2026-12-08 06:02",
+   "age_d": 0.1,
+   "msg": "야간선물 분 기록 2026-12-08 06:02"
+  },
+  {
+   "name": "lab/20261207-fo-miss-edge",
+   "last": "2026-12-07 22:55",
+   "age_d": 0.3,
+   "msg": "연구소 실험: 선물옵션 기록의 '범위를 벗어난 크기'를 예상 범위 끝에서 재기(부호 있음) — 다른 판과 같은 뜻으로"
+  },
+  {
+   "name": "lab/20261207-tick-lag",
+   "last": "2026-12-07 22:55",
+   "age_d": 0.3,
+   "msg": "연구소 실험: 선물 체결 1초 기록에 늦음(lag) 한 칸 — 받은 시각 − 거래소 체결 시각(초)"
+  },
+  {
+   "name": "lab-data",
+   "last": "2026-12-08 00:25",
+   "age_d": 0.3,
+   "msg": "연구소 계산 2026-12-07 00:25"
+  },
+  {
+   "name": "reach-bars",
+   "last": "2026-12-08 01:16",
+   "age_d": 0.3,
+   "msg": "1분봉 2026-12-08 (fut 0일, etf 0일, n20 5일, nxp 0일, owt 0일, owm 0일, om 0일, owtx 0일, "
+  },
+  {
+   "name": "krx-lock",
+   "last": "2026-12-07 22:26",
+   "age_d": 0.4,
+   "msg": "비움: dashboard-update (main)"
+  },
+  {
+   "name": "lead-data",
+   "last": "2026-12-07 20:52",
+   "age_d": 0.4,
+   "msg": "설명서: 실시간 기록(rt/) 형식과 묶음 만드는 스크립트"
+  },
+  {
+   "name": "paper-data",
+   "last": "2026-12-07 22:27",
+   "age_d": 0.4,
+   "msg": "옵션 만기일 계열 분봉 2026-12-07 (84일)"
+  },
+  {
+   "name": "paper-lab-1207b",
+   "last": "2026-12-07 21:29",
+   "age_d": 0.4,
+   "msg": "실전 장부 머리 숫자: 합계·건수를 전체 장부로 셈(웹판에는 최근 200줄만 가므로) · 견줄 대상 건수 따로"
+  },
+  {
+   "name": "paper-lab-1207c",
+   "last": "2026-12-07 21:44",
+   "age_d": 0.4,
+   "msg": "모의투자 연구소: 옵션 에이전트 opt_implied 시험(R-02 — 판의 예상 폭 ÷ 옵션 값에 든 폭)"
+  },
+  {
+   "name": "paper-lab-1207",
+   "last": "2026-12-07 21:05",
+   "age_d": 0.4,
+   "msg": "R-13(사용자 결정 \"고치기\"): 한쪽만 거래하는 꼴은 그 구간 모든 날 같은 방향 무조건 거래와 견줌"
+  },
+  {
+   "name": "validation",
+   "last": "2026-12-07 20:30",
+   "age_d": 0.4,
+   "msg": "통합 명단 매일 갱신 2026-12-07 20:30"
+  },
+  {
+   "name": "opt-live",
+   "last": "2026-12-07 20:11",
+   "age_d": 0.5,
+   "msg": "옵션 행사가별 임시값 2026-12-07 20:11:45 (장 마감 뒤)"
+  },
+  {
+   "name": "theme-data",
+   "last": "2026-12-07 20:00",
+   "age_d": 0.5,
+   "msg": "테마 강세 5분 기록 2026-12-07 20:00"
+  },
+  {
+   "name": "intraday-data",
+   "last": "2026-12-07 16:14",
+   "age_d": 0.6,
+   "msg": "분봉 2026-12-07"
+  },
+  {
+   "name": "lab/20261207-gate-test-lock",
+   "last": "2026-12-07 15:47",
+   "age_d": 0.6,
+   "msg": "시험 문 시험: 잠금 파일(judge/criteria.json)을 건드림 — 탈락해야 함"
+  },
+  {
+   "name": "lab/20261207-gate-test-ok",
+   "last": "2026-12-07 15:47",
+   "age_d": 0.6,
+   "msg": "시험 문 시험: 허용 범위 안의 변경 — 조건 충족(보류)이어야 함"
+  },
+  {
+   "name": "paper-next",
+   "last": "2026-12-07 16:02",
+   "age_d": 0.6,
+   "msg": "PAPER_AGENT: 주말도 21:37(매일 한 시각)"
+  },
+  {
+   "name": "krx-lock-test",
+   "last": "2026-12-07 12:38",
+   "age_d": 0.8,
+   "msg": "비움: fo-dashboard (main)"
+  },
+  {
+   "name": "short-history",
+   "last": "2026-12-07 10:54",
+   "age_d": 0.8,
+   "msg": "공매도 10년치 2026-12-07 10:54"
   },
   {
    "name": "krx-pub-watch",
    "last": "2026-12-07 07:36",
-   "age_d": 0.1,
-   "msg": "KRX 옵션 당일분 확인 2026-12-07 07:36"
-  },
-  {
-   "name": "kis-token",
-   "last": "2026-12-07 06:11",
-   "age_d": 0.2,
-   "msg": "KIS 토큰 보관 — 정기: 정기 갱신(보관함 토큰 만료됨(2026-12-07 06:11:03)) (2026-12-07 06:11:03 KST,"
-  },
-  {
-   "name": "short-history",
-   "last": "2026-12-07 04:19",
-   "age_d": 0.2,
-   "msg": "공매도 10년치 2026-12-07 04:19"
-  },
-  {
-   "name": "validation",
-   "last": "2026-12-06 09:01",
    "age_d": 1.0,
-   "msg": "명단 검증 결과 2026-12-06 09:01"
-  },
-  {
-   "name": "paper-data",
-   "last": "2026-12-06 02:24",
-   "age_d": 1.3,
-   "msg": "모의투자 분봉 2026-12-06 (레버리지·인버스 0건 · 종목 204건 · 저녁 통합 0건)"
-  },
-  {
-   "name": "theme-data",
-   "last": "2026-12-05 23:39",
-   "age_d": 1.4,
-   "msg": "테마 강세 과거 5분 기록 2026-09-08"
-  },
-  {
-   "name": "deriv-research",
-   "last": "2026-12-05 13:07",
-   "age_d": 1.9,
-   "msg": "통합 예측 연구소·인버스 연구 결과 2026-12-05 13:07"
-  },
-  {
-   "name": "reach-bars",
-   "last": "2026-12-05 01:26",
-   "age_d": 2.4,
-   "msg": "1분봉 2026-12-05 (fut 0일, etf 0일, n20 1일, nxp 0일, owt 0일, owm 1일, om 1일, owtx 0일, "
-  },
-  {
-   "name": "intraday-data",
-   "last": "2026-12-04 16:14",
-   "age_d": 2.7,
-   "msg": "분봉 2026-12-04"
+   "msg": "KRX 옵션 당일분 확인 2026-12-07 07:36"
   },
   {
    "name": "foreign-follow",
    "last": "2026-12-03 16:10",
-   "age_d": 3.7,
+   "age_d": 4.6,
    "msg": "바닥 뒤 외국인 순매수 신호 검증 결과 2026-12-03 16:10"
   },
   {
    "name": "pub-watch",
    "last": "2026-12-03 00:06",
-   "age_d": 4.4,
+   "age_d": 5.3,
    "msg": "공개 시각 확인 2026-12-03 00:06"
   },
   {
    "name": "reentry-wait",
    "last": "2026-12-02 09:00",
-   "age_d": 5.0,
+   "age_d": 5.9,
    "msg": "재진입 기다리는 날 검증 결과 2026-12-02 09:00"
   },
   {
    "name": "kofia-watch",
    "last": "2026-12-01 08:39",
-   "age_d": 6.0,
+   "age_d": 6.9,
    "msg": "금투협 공표 확인 2026-12-01 08:39"
   },
   {
    "name": "kis-probe",
    "last": "2026-11-25 21:27",
-   "age_d": 11.5,
+   "age_d": 12.4,
    "msg": "KIS 분봉 범위 시험 2026-11-25 21:27"
   },
   {
    "name": "probe",
    "last": "2026-11-24 16:58",
-   "age_d": 12.7,
+   "age_d": 13.6,
    "msg": "probe 결과 2026-11-24 16:58"
   },
   {
    "name": "liq-nowcast",
    "last": "2026-11-24 11:57",
-   "age_d": 12.9,
+   "age_d": 13.8,
    "msg": "liq-nowcast 시험 결과 2026-11-24 11:57 (all)"
   },
   {
    "name": "evolve/20261122-gate-check-lock",
    "last": "2026-11-22 21:34",
-   "age_d": 14.5,
+   "age_d": 15.4,
    "msg": "진화 시험 확인: 잠금 파일을 건드리면 탈락하는지"
   },
   {
    "name": "evolve/20261122-gate-check-ok",
    "last": "2026-11-22 21:34",
-   "age_d": 14.5,
+   "age_d": 15.4,
    "msg": "진화 시험 확인: 새 에이전트 실행 시간도 기록에 찍음"
   },
   {
    "name": "keycheck",
    "last": "2026-11-17 16:00",
-   "age_d": 19.7,
+   "age_d": 20.6,
    "msg": "DART 이름 재확인"
   }
  ],
@@ -4405,7 +5163,7 @@
   "largest": [
    {
     "path": "data/통합_원자료.xlsx",
-    "kb": 13436
+    "kb": 13509
    },
    {
     "path": "fo/data/px.csv",
@@ -4456,57 +5214,74 @@
     "kb": 692
    },
    {
-    "path": "docs/fo/data/kr_fut.csv",
-    "kb": 587
+    "path": "fo/data/vix.csv",
+    "kb": 617
    },
    {
-    "path": "data/after_market/nxt_stock_eod/2025-07.csv.gz",
-    "kb": 563
+    "path": "docs/fo/data/kr_fut.csv",
+    "kb": 587
    }
   ],
   "dirs_mb": {
-   "data": 39.7,
-   "docs": 13.5,
+   "data": 39.9,
+   "docs": 14.6,
    "out": 5.8,
    "pkg": 5.2,
-   "fo": 4.5,
+   "fo": 4.6,
    "reach": 2.1,
-   "uswalls": 1.0,
-   "money": 0.6,
+   "uswalls": 1.1,
+   "money": 0.7,
    "report": 0.6,
-   "ops": 0.5,
-   "(맨 위)": 0.5,
-   "paper": 0.3
+   "paper": 0.6,
+   "(맨 위)": 0.6,
+   "ops": 0.6
   },
-  "total_mb": 75.6,
+  "total_mb": 77.7,
   "pages_kb": {
    "docs/page.html": 118.5,
    "docs/ai/page.html": 69.8,
+   "docs/money/index.html": 62.0,
    "docs/verdict/index.html": 59.4,
    "docs/stocks/index.html": 45.1,
    "docs/reach/index.html": 44.6,
-   "docs/money/index.html": 43.1,
+   "docs/paper/index.html": 41.3,
    "docs/theme/index.html": 38.9,
-   "docs/fo/index.html": 36.1,
-   "docs/paper/index.html": 33.3,
+   "docs/fo/index.html": 36.9,
+   "docs/lead/index.html": 34.7,
+   "docs/datahub/index.html": 33.5,
    "docs/judge/index.html": 25.8,
    "docs/ops/index.html": 25.6,
    "docs/lab/index.html": 21.8,
    "docs/index.html": 10.7,
+   "docs/research/index.html": 9.1,
    "docs/ai/index.html": 8.6
   },
   "over_50mb": []
  },
  "coverage": {
-  "unwatched": [],
-  "readme_missing": [],
+  "unwatched": [
+   "lab-gate.yml",
+   "lab-ledger.yml",
+   "opt-live.yml",
+   "paper-long.yml",
+   "paper-opt0.yml"
+  ],
+  "readme_missing": [
+   "money-hist-probe",
+   "opt-live",
+   "paper-long",
+   "paper-opt0",
+   "paper-try"
+  ],
   "no_watch": [
    "cfclock-deploy.yml",
    "combine-study.yml",
+   "datahub.yml",
    "kis-minute-probe.yml",
    "kis-rate-recheck.yml",
    "kis-token.yml",
    "krx-pub-watch.yml",
+   "money-hist-probe.yml",
    "money-rt-probe.yml",
    "ops-audit.yml",
    "ops-sync.yml",
@@ -4519,38 +5294,20 @@
  "ops": {
   "repair_open": [
    {
-    "key": "stale:usk",
-    "label": "미국·한국 연동 자료(웹판 10절)",
-    "text": "미국·한국 연동 자료(웹판 10절) 멈춤(마지막 갱신 12/05 07:27, 50시간 전)",
-    "since": "2026-12-06 23:38"
-   },
-   {
-    "key": "upgrade:U-1207-1",
-    "label": "업그레이드 U-1207-1 · 코스피 대시보드",
-    "text": "야간선물 대조 출처(09b 차트로그)가 '미결제약정' 열이 없어 실패 — 카톡 자료 줄이 '주의' — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1207-1(do·check) · 위험 낮음",
-    "since": "2026-12-07 08:55"
-   },
-   {
-    "key": "upgrade:U-1207-2",
-    "label": "업그레이드 U-1207-2 · 감시·수리·업그레이드",
-    "text": "운영 점검이 GitHub 일시 오류(HTTP 502) 때 '실행 0번·성공률 없음'을 그대로 저장 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1207-2(do·check) · 위험 낮음",
-    "since": "2026-12-07 08:55"
-   },
-   {
-    "key": "upgrade:U-1207-3",
-    "label": "업그레이드 U-1207-3 · 감시·수리·업그레이드",
-    "text": "감시 밖 워크플로 2개 넣기 — PC 분봉 감시(pc-watchdog)·해마다 조합 뽑기(fpanic-yearly) — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1207-3(do·check) · 위험 낮음",
-    "since": "2026-12-07 08:55"
+    "key": "upgrade:U-1207-5",
+    "label": "업그레이드 U-1207-5 · 대시보드 연구소",
+    "text": "연구소 시험 문 설치 시험에 쓴 가지 2개 지우기 — lab/20261207-gate-test-lock·lab/20261207-gate-test-ok — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1207-5(do·check) · 위험 높음 · 사용자 승인됨",
+    "since": "2026-12-07 16:05"
    }
   ],
-  "repair_log_in_window": 17,
-  "repair_log_total": 22,
+  "repair_log_in_window": 16,
+  "repair_log_total": 23,
   "upgrade_queue": {
-   "done": 40,
+   "done": 45,
    "rejected": 2,
    "withdrawn": 2,
-   "needs_approval": 9,
-   "open": 3
+   "needs_approval": 11,
+   "approved": 1
   },
   "claude_tasks": {
    "at": "2026-12-07 08:52",
@@ -4560,5 +5317,5 @@
   }
  },
  "errors": [],
- "repo_size_mb": 683.7
+ "repo_size_mb": 758.3
 }
