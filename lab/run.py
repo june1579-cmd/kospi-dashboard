@@ -131,6 +131,20 @@ def failures(recs, market, notes):
     return out
 
 
+def new_pages(cfg, root=None):
+    """웹판 폴더 가운데 연구소 설정(pages)에 없는 것 — 새로 생긴 판."""
+    known = cfg.get('pages') or {}
+    docs = os.path.join(root or ROOT, 'docs')
+    out = []
+    try:
+        for name in sorted(os.listdir(docs)):
+            if name not in known and os.path.isfile(os.path.join(docs, name, 'index.html')):
+                out.append(name)
+    except Exception:
+        pass
+    return out
+
+
 def diagnose(score, fails, rt_today, cfg, errors):
     tasks, few = [], 0
     route = lambda b: ((cfg.get('boards') or {}).get(b) or {}).get('route') or '연구소'
@@ -184,6 +198,10 @@ def diagnose(score, fails, rt_today, cfg, errors):
                       'weight': 3.0 if b.get('stage') == 3 else 2.0, 'standing': True,
                       'title': '%s — 공통 성적표에 아직 없음(%d단계에서 연결). 지금 있는 것: %s' % (b.get('label'), b.get('stage'), b.get('have')),
                       'n': None, 'route': '연구소 %d단계' % b.get('stage')})
+    for name in new_pages(cfg):
+        tasks.append({'track': '일정과 방식', 'board': name, 'weight': 40.0, 'standing': True,
+                      'title': '새 판 발견 — 웹판 docs/%s/ 가 생겼는데 연구소 대상에 없음. 무엇을 내고 어떻게 채점하는지 읽고, 연결부와 채점 방식 초안을 준비할 것(편입은 사용자 승인 뒤)' % name,
+                      'n': None, 'route': '연구소 — LAB_AGENT.md §12'})
     for e in errors:
         tasks.append({'track': '문제점 해결', 'board': 'lab', 'weight': 30.0, 'title': e, 'n': None,
                       'route': 'ops/upgrade_queue.json (U-번호)'})
@@ -266,7 +284,7 @@ def main():
             'rt': rt_hist[-10:], 'tasks': diag['tasks'][:30], 'tasks_note': diag['note'],
             'registry': (registry.get('experiments') or [])[-30:],
             'notes': notes_idx[-14:], 'done': done,
-            'later': cfg.get('later_boards') or [], 'collector_rules': (cfg.get('collector_rules') or {}).get('rules') or []})
+            'later': cfg.get('later_boards') or [], 'new_pages': new_pages(cfg, a.root), 'collector_rules': (cfg.get('collector_rules') or {}).get('rules') or []})
     return 0
 
 
