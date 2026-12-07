@@ -194,21 +194,33 @@ START_CHAIN = '20150101'    # 옵션 전종목(날짜마다 1번, 응답이 큼)
 
 def inv(pre='KR___'):   # probe(2026-11-18): 투자자별 화면은 'KR___' 접두만 응답. 긴 기간은 매우 느려 120일 조각으로.
     """투자자별 거래실적 일별추이(정규장, 순매수 금액) — 상품 × 권리. 상품마다 상장 무렵부터."""
-    start = {'FUK2I': START_LONG, 'OPK2I': START_LONG, 'FUMKI': '20150701', 'OPMKI': '20150701', 'OPWKI': '20190901', 'OPWKM': '20230701'}
+    # 2026-12-07: 상장 첫 거래일(저장된 첫 줄)로 고침 — 전에는 그 달 1일이라 위클리 두 상품이 늘 '불완전'으로 보여 실행마다 처음부터 다시 받았다(약 2.5분 KRX 로그인)
+    start = {'FUK2I': START_LONG, 'OPK2I': START_LONG, 'FUMKI': '20150720', 'OPMKI': '20150720', 'OPWKI': '20190923', 'OPWKM': '20230731'}
+    ratio = {'OPWKI': 0.75}   # 위클리(목)는 월물 만기가 있는 주에 상장되지 않아 거래일의 약 81%만 줄이 있다(2019-09-23~2026-12-03: 1,436/1,767)
     jobs = [('FUK2I', 'ALL', False), ('OPK2I', 'C', False), ('OPK2I', 'P', False), ('OPWKI', 'C', False), ('OPWKI', 'P', False),
             ('OPWKM', 'C', False), ('OPWKM', 'P', False), ('FUMKI', 'ALL', False), ('OPMKI', 'C', False), ('OPMKI', 'P', False),
             ('FUK2I', 'ALL', True), ('OPK2I', 'C', True), ('OPK2I', 'P', True)]
     p0 = next((os.path.join(DATA, 'inv_daily' + x) for x in ('.csv.gz', '.csv') if os.path.exists(os.path.join(DATA, 'inv_daily' + x))), None)
     out = [pd.read_csv(p0)] if p0 else []
-    done = set(); last = {}
+    done = set(); last = {}; night_recent = None
+    known_td = trading_days(START_LONG)[1]
     if out:
         o = out[0]; o['상세'] = o.get('상세', pd.Series('', index=o.index)).fillna('')
         o['_d'] = pd.to_datetime(o['TRD_DD'].astype(str).str[:10], errors='coerce')
         for key, g in o.groupby(['상품', '권리', '상세', '장구분']):
-            prod = key[0]; n_exp = len(pd.bdate_range(start[prod], TODAY)) * 0.93   # 휴장일 감안
+            prod = key[0]
+            if key[3] == '야간': continue                                     # 야간은 아래에서 따로 이어받음
+            g_end = g['_d'].max().strftime('%Y-%m-%d'); s_iso = pd.Timestamp(start[prod]).strftime('%Y-%m-%d')
+            n_td = sum(1 for x in known_td if s_iso <= x <= g_end)               # 그 상품 상장일~마지막 받은 날의 거래일 수(코스피 일별 기준)
+            n_exp = (n_td * 0.98 if n_td else len(pd.bdate_range(start[prod], g_end)) * 0.93) * ratio.get(prod, 1.0)
             if len(g) >= n_exp: done.add((key[0], key[1], key[2] == 'Y', key[3])); last[(key[0], key[1], key[2] == 'Y')] = g['_d'].max()
             else: log(f'inv {key} 불완전({len(g)}행 < {int(n_exp)}) — 다시 받음')
-        keep = o.apply(lambda r: (r['상품'], r['권리'], r['상세'] == 'Y', r['장구분']) in done, axis=1)   # 야간 행은 아래에서 새로 받음(중복 방지)
+        keep = o.apply(lambda r: (r['상품'], r['권리'], r['상세'] == 'Y', r['장구분']) in done, axis=1)
+        night = o['장구분'] == '야간'
+        nlast = o.loc[night, '_d'].max() if night.any() else None
+        n_from = (nlast - pd.Timedelta(days=10)) if nlast is not None and pd.notna(nlast) else None
+        keep |= night & (o['_d'] < n_from) if n_from is not None else False      # 2026-12-07: 야간은 마지막 날 10일 전부터만 다시 받음(전에는 2025-06-01부터 전부)
+        night_recent = o[night & ~keep].drop(columns=['_d'])                      # 다시 받기에 실패하면 되돌려 놓을 최근 야간 줄
         out = [o[keep].drop(columns=['_d'])]
     for prod, opt, det in jobs:
         st = start[prod]
@@ -222,16 +234,22 @@ def inv(pre='KR___'):   # probe(2026-11-18): 투자자별 화면은 'KR___' 접�
             rows, _ = call('MDCSTAT13103' if det else 'MDCSTAT13102', chunk=120, inqTpCd='2', prtType='AMT', prtCheck='SUN', isuCd=pre + prod,
                            isuCd2='', isuOpt=opt, aggBasTpCd='0', strtDd=st, endDd=d8(END), share='1', money='1', **extra)
             df = frame(rows, 상품=prod, 상품명=PROD[prod], 권리=opt, 단위='AMT', 장구분='정규', 상세='Y' if det else '')
-            out.append(df); log(f'inv {prod} {opt} {"상세" if det else ""}: {len(df)}행')
-            save(pd.concat(out, ignore_index=True), 'inv_daily'); git_save(f'inv {prod} {opt}{" 상세" if det else ""}')
+            log(f'inv {prod} {opt} {"상세" if det else ""}: {len(df)}행')
+            if len(df): out.append(df); save(pd.concat(out, ignore_index=True), 'inv_daily'); git_save(f'inv {prod} {opt}{" 상세" if det else ""}')
         except Exception as e: log(f'inv {prod} {opt} 실패: {e!r}'[:300])
     wait_clear()
     try:
+        n_st = '20250601'
+        if out and len(out[0]) and (out[0]['장구분'] == '야간').any():
+            n_st = max(n_st, (pd.to_datetime(out[0].loc[out[0]['장구분'] == '야간', 'TRD_DD'].astype(str).str[:10], errors='coerce').max() + pd.Timedelta(days=1)).strftime('%Y%m%d'))
         rows, _ = call('MDCSTAT13102', chunk=120, inqTpCd='2', prtType='AMT', prtCheck='SUN', isuCd=pre + 'FUK2I', isuCd2='', isuOpt='ALL',
-                       aggBasTpCd='2', strtDd='20250601', endDd=d8(END), share='1', money='1')
-        out.append(frame(rows, 상품='FUK2I', 상품명=PROD['FUK2I'], 권리='ALL', 단위='AMT', 장구분='야간', 상세=''))
+                       aggBasTpCd='2', strtDd=n_st, endDd=d8(END), share='1', money='1')
+        if rows: out.append(frame(rows, 상품='FUK2I', 상품명=PROD['FUK2I'], 권리='ALL', 단위='AMT', 장구분='야간', 상세=''))
+        elif night_recent is not None and len(night_recent): out.append(night_recent); log('inv 야간: 받은 줄 없음 — 최근 야간 줄을 그대로 둠')
         save(pd.concat(out, ignore_index=True), 'inv_daily')
-    except Exception as e: log(f'inv 야간 실패: {e!r}'[:300])
+    except Exception as e:
+        log(f'inv 야간 실패: {e!r}'[:300])
+        if night_recent is not None and len(night_recent): out.append(night_recent); save(pd.concat(out, ignore_index=True), 'inv_daily')
 
 
 # 2차(국내 확장) — 상품 목록은 KRX 화면 콤보(B173.bld, 2026-11-18 확인). 상세(13103) 순매수 금액, 정규장.
@@ -279,11 +297,39 @@ def front2():
     if parts: save(pd.concat(parts, ignore_index=True), 'fut_front2_daily')
 
 
+RANGED_BACK = 40   # 2026-12-07: 이어받기 — 마지막 날짜 40일 전부터만 다시 받는다(전에는 2008년부터 전부, 실행마다 약 4분 KRX 로그인)
+
+
+def _dkey(df):
+    """기간 조회 표의 날짜 칸(TRD_DD 또는 BAS_DD) → 'YYYY-MM-DD'"""
+    c = 'TRD_DD' if 'TRD_DD' in df else ('BAS_DD' if 'BAS_DD' in df else None)
+    return df[c].astype(str).str[:10].str.replace('/', '-') if c else None
+
+
 def ranged(name, bld, **p):
+    """일별 추이 화면(기간 조회). 2026-12-07(사용자 지시 "한투에서 할수있는건 하고 krx 승인 완료", U-1201-1):
+    파일이 있으면 마지막 날짜 RANGED_BACK 일 전부터 END 까지만 받아, 받은 날짜의 기존 줄을 새로 받은 줄로 바꾼다
+    (그날 저녁에 받은 잠정값도 다음 실행에서 바뀐다). 받은 줄이 없으면 기존 파일을 그대로 둔다."""
     wait_clear()
+    old = None
+    for ext in ('.csv', '.csv.gz'):
+        f = os.path.join(DATA, name + ext)
+        if os.path.exists(f): old = pd.read_csv(f, dtype=str, keep_default_na=False, encoding='utf-8-sig'); break
+    ok_old = old is not None and len(old) and _dkey(old) is not None
+    start = START_LONG
+    if ok_old:
+        last = pd.to_datetime(_dkey(old), errors='coerce').max()
+        if pd.notna(last): start = max(START_LONG, (last - pd.Timedelta(days=RANGED_BACK)).strftime('%Y%m%d'))
     try:
-        rows, _ = call(bld, strtDd=START_LONG, endDd=d8(END), share='1', money='1', **p)
-        save(frame(rows), name)
+        rows, _ = call(bld, strtDd=start, endDd=d8(END), share='1', money='1', **p)
+        new = frame(rows)
+        if not ok_old or start == START_LONG: save(new, name); return
+        if not len(new): log(f'{name}: {start}~ 받은 줄 없음 — 기존 그대로'); return
+        nk = _dkey(new)
+        keep = old[~_dkey(old).isin(set(nk))]                                  # 새로 받은 날짜만 바꾼다(응답에 빠진 날의 기존 줄은 그대로)
+        df = pd.concat([keep, new.fillna('').astype(str)], ignore_index=True)
+        df = df.assign(_k=_dkey(df)).sort_values('_k', ascending=False, kind='stable').drop(columns='_k')
+        log(f'{name}: {start}~{d8(END)} {len(new)}줄 받아 바꿈({nk.min()}~{nk.max()})'); save(df, name)
     except Exception as e: log(f'{name} 실패: {e!r}'[:300])
 
 
