@@ -6538,8 +6538,8 @@
  {
   "date": "2026-12-07",
   "key": "foreign20",
-  "value": 0.26,
-  "text": "0.3조 원(11.10~12.7, 잠정 포함)",
+  "value": 0.25,
+  "text": "0.3조 원(11.10~12.7)",
   "unit": "조 원",
   "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/flows_daily.csv"
  },
