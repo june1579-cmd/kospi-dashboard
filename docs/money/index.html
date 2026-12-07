@@ -204,9 +204,10 @@ function lineChart(host,o){
   var g=svg.append('g').attr('class','grid');y.ticks(4).forEach(function(t){g.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(t)).attr('y2',y(t))});
   var ax=svg.append('g').attr('class','ax');
   y.ticks(4).forEach(function(t){ax.append('text').attr('x',m.l-6).attr('y',y(t)+4).attr('text-anchor','end').text(d3.format(',')(t))});
-  if(o.marks)o.marks.forEach(function(k){svg.append('line').attr('x1',x(k)).attr('x2',x(k)).attr('y1',m.t).attr('y2',H-m.b).attr('stroke','var(--line)').attr('stroke-width',1)});
+  if(o.marks)o.marks.forEach(function(k){var st=typeof k==='object',ki=st?k.i:k;svg.append('line').attr('x1',x(ki)).attr('x2',x(ki)).attr('y1',m.t).attr('y2',H-m.b).attr('stroke',st&&k.s?'var(--mut)':'var(--line)').attr('stroke-width',1).attr('stroke-dasharray',st&&k.d?'3 3':null).attr('opacity',st&&k.s?0.55:1)});
   var nt=Math.max(2,Math.floor((W-m.l-m.r)/90)),step=Math.max(1,Math.floor(n/nt));
-  if(o.ticks){var skip=Math.ceil(o.ticks.length/Math.max(2,Math.floor((W-m.l-m.r)/46)));o.ticks.forEach(function(k,j){if(j%skip)return;ax.append('text').attr('x',x(k)).attr('y',H-6).attr('text-anchor',j===0?'start':'middle').text(o.dates[k])})}
+  if(o.ticks){var used=[],put=function(k,txt){var xx=x(k);for(var u=0;u<used.length;u++)if(Math.abs(used[u]-xx)<(o.tickGap||44))return;used.push(xx);ax.append('text').attr('x',xx).attr('y',H-6).attr('text-anchor',xx<m.l+16?'start':(xx>W-m.r-16?'end':'middle')).text(txt)};
+    var TT=o.ticks.map(function(k,j){return typeof k==='object'?k:{i:k,t:o.dates[k]}});TT.filter(function(k){return k.must}).forEach(function(k){put(k.i,k.t)});TT.filter(function(k){return !k.must}).forEach(function(k){put(k.i,k.t)})}
   else for(var i=0;i<n;i+=step){ax.append('text').attr('x',x(i)).attr('y',H-6).attr('text-anchor',i===0?'start':'middle').text(o.short?o.dates[i]:(n>400?o.dates[i].slice(0,7):o.dates[i].slice(2)))}
   if(o.zero)svg.append('line').attr('class','zero').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(0)).attr('y2',y(0));
   var ends=[];
@@ -363,14 +364,14 @@ function rtDraw(){
   if(T.nx)tile('넥스트레이드 대형주 30 묶음',sg(T.nx.r,2)+'<small>%</small>','전날 종가 대비 · '+T.nx.at+' · '+T.nx.n+'종목',cl(T.nx.r));
   // 오늘 누적 그래프
   var S=RT.series,ok=S&&S.date===T.date&&S.t&&S.t.length>1;
-  $('#rt-ct').innerHTML=MK[mk]+' '+T.date.slice(5).replace('-','/')+' 하루 누적 순매수(억원)'+(ok?' <span class="mut sm">— 08:00~20:00 하루 틀 · 수집 '+S.t[0]+' ~ '+S.t[S.t.length-1]+' · 세로선 09:00 개장, 15:30 정규장 마감, 18:00 시간외 마감</span>':'');
-  var ckey=ok?(mk+'|'+S.t.length+'|'+S.ts+'|'+($('#rt-ch').clientWidth||0)):'none';
+  if(!ok)$('#rt-ct').textContent=MK[mk]+' 누적 순매수(억원)';
+  var ckey=ok?(mk+'|'+S.t.length+'|'+S.ts+'|'+($('#rt-ch').clientWidth||0)+'|'+JSON.stringify(MSEL)+'|'+Object.keys(MIN).length):'none';
   if(ckey!==RT.mkey){RT.mkey=ckey;drawMini(ok?S:null,T,mk);if(BG.unit==='분')drawBig()}
   if(ckey===RT.ckey){}
-  else if(ok){RT.ckey=ckey;var ci=function(n){return S.cols.indexOf(n)},DAY=[],pos={};for(var q=480;q<=1200;q++){var hh=('0'+Math.floor(q/60)).slice(-2)+':'+('0'+q%60).slice(-2);pos[hh]=DAY.length;DAY.push(hh)}
-    var ser=D.main.map(function(g){var i=ci(mk+'_'+g),v=DAY.map(function(){return null});S.t.forEach(function(t,k){if(pos[t]!=null)v[pos[t]]=S.rows[k][i]});return {n:g,c:COL[g],v:v}});
+  else if(ok){RT.ckey=ckey;var Bm=minBuild(D.main.map(function(g){return mk+'_'+g}),'rt',$('#rt-ch').clientWidth),ser=D.main.map(function(g,q){return {n:g,c:COL[g],v:Bm.vals[q]}});
     $('#rt-leg').innerHTML=ser.map(function(x){return '<span><i style="background:'+x.c+'"></i>'+x.n+'</span>'}).join('');
-    lineChart($('#rt-ch'),{dates:DAY,series:ser,h:230,zero:true,sign:true,dec:0,unit:'억',labels:true,short:true,ticks:[0,60,120,180,240,300,360,420,480,540,600,660,720],marks:[60,450,600],title:'하루 누적 순매수'})}
+    var hd=$('#rt-ct');hd.innerHTML=MK[mk]+' 누적 순매수(억원) <span class="mut sm">— '+minCap(Bm)+' · 점선 14:30·15:30</span> ';hd.appendChild(minSel('rt'));
+    lineChart($('#rt-ch'),{dates:Bm.dates,series:ser,h:230,zero:true,sign:true,dec:0,unit:'억',labels:true,short:true,ticks:Bm.ticks,marks:Bm.marks,title:'누적 순매수'})}
   else{RT.ckey=ckey;$('#rt-leg').innerHTML='';$('#rt-ch').innerHTML='<p class="mut sm" style="margin:6px 0">분 기록이 쌓이는 중입니다.</p>'}
   // 세부 표
   var h='';
@@ -419,17 +420,41 @@ function agoText(a){a=Math.max(0,Math.round(a));return a<90?a+'초':(a<5400?Math
 var DAYF=(function(){var d=[],p={};for(var q=480;q<=1200;q++){var h=('0'+Math.floor(q/60)).slice(-2)+':'+('0'+q%60).slice(-2);p[h]=d.length;d.push(h)}return {d:d,p:p}})();
 function dayCol(S,name){var i=S.cols.indexOf(name),v=DAYF.d.map(function(){return null});if(i<0)return v;S.t.forEach(function(t,k){if(DAYF.p[t]!=null)v[DAYF.p[t]]=S.rows[k][i]});return v}
 function lastOf(v){for(var i=v.length-1;i>=0;i--)if(v[i]!=null)return v[i];return null}
+/* ---------- 분 그래프 공통: 지난 날 분 기록(data/min/날짜.csv) + 오늘 실시간을 이어 붙이고, 그래프마다 보는 날 수를 고른다 */
+var MIN={},MINP={},MSEL={};try{MSEL=JSON.parse(localStorage.getItem('mf-min')||'{}')||{}}catch(_){MSEL={}}
+function minDays(){var a=(D.min_days||[]).slice(),T=RT.tick,S=RT.series;if(T&&S&&S.date===T.date){a=a.filter(function(d){return d<T.date});a.push(T.date)}return a}
+var minRedrawT=null;function minRedraw(){clearTimeout(minRedrawT);minRedrawT=setTimeout(function(){RT.ckey=null;RT.mkey=null;rtDraw();if(BG.unit==='분')drawBig()},120)}
+function minSrc(d){var S=RT.series;if(S&&S.date===d&&RT.tick&&RT.tick.date===d)return S;if(MIN[d])return MIN[d];
+  if(!MINP[d])MINP[d]=fetch('data/min/'+d+'.csv').then(function(r){if(!r.ok)throw new Error('x');return r.text()}).then(function(tx){var Ls=tx.trim().split('\n'),o={date:d,cols:Ls[0].split(',').slice(1),t:[],rows:[]};
+      for(var i=1;i<Ls.length;i++){var c=Ls[i].split(',');o.t.push(c[0].slice(0,5));o.rows.push(c.slice(1).map(function(v){return v===''?null:+v}))}MIN[d]=o;minRedraw()}).catch(function(){MIN[d]={date:d,cols:[],t:[],rows:[],bad:true};minRedraw()});
+  return null}
+function minN(key){var v=MSEL[key];return v==null?1:v}
+function minSel(key){var n=minDays().length,cur=minN(key),sel=el('select');sel.setAttribute('aria-label','보는 기간');sel.style.cssText='font:inherit;font-size:12px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:1px 4px;max-width:92px';
+  var opts=[[1,'오늘']];[2,3,5,10,20,40,60].forEach(function(k){if(k<n)opts.push([k,k+'일'])});if(n>1)opts.push([0,'전체 '+n+'일']);
+  opts.forEach(function(o){var e=el('option',null,o[1]);e.value=o[0];if(o[0]===cur)e.selected=true;sel.appendChild(e)});if(!opts.some(function(o){return o[0]===cur}))sel.value=n>1?0:1;
+  sel.onchange=function(){MSEL[key]=+sel.value;try{localStorage.setItem('mf-min',JSON.stringify(MSEL))}catch(_){}minRedraw()};return sel}
+/* names: 열 이름들 → {dates, vals[], ticks, marks, days, wait} — 하루 721칸(08:00~20:00)씩 이어 붙이고, 점이 너무 많으면 몇 분에 하나로 줄인다 */
+function minBuild(names,key,width){
+  var all=minDays(),n=minN(key),days=n?all.slice(-n):all,per=721,step=Math.max(1,Math.ceil(days.length*per/Math.max(600,(width||700)*2.2)));
+  var dates=[],vals=names.map(function(){return []}),ticks=[],marks=[],wait=0,one=days.length===1;
+  days.forEach(function(d,di){var S=minSrc(d);if(!S)wait++;var cols=names.map(function(nm){return S?dayCol(S,nm):null}),base=dates.length,at=function(q){return base+Math.round(q/step)};
+    for(var q=0;q<per;q+=step){dates.push((one?'':d.slice(5).replace('-','/')+' ')+DAYF.d[q]);names.forEach(function(nm,j){var v=null;if(cols[j])for(var e=Math.min(per-1,q+step-1);e>=q;e--)if(cols[j][e]!=null){v=cols[j][e];break}vals[j].push(v)})}
+    if(one){[0,60,120,180,240,300,420,540,600,660,720].forEach(function(q){ticks.push({i:at(q),t:DAYF.d[q]})});ticks.push({i:at(390),t:'14:30',must:true},{i:at(450),t:'15:30',must:true});marks.push(at(60),at(600))}
+    else{ticks.push({i:base,t:d.slice(5).replace('-','/'),must:di===days.length-1});if(di)marks.push({i:base,s:true})}
+    if(days.length<=5)marks.push({i:at(390),d:true,s:true},{i:at(450),d:true,s:true})});
+  return {dates:dates,vals:vals,ticks:ticks,marks:marks,days:days,wait:wait,step:step}}
+function minCap(B){return (B.days.length>1?B.days[0].slice(5).replace('-','/')+'~'+B.days[B.days.length-1].slice(5).replace('-','/')+' '+B.days.length+'일':'하루')+(B.step>1?' · '+B.step+'분에 한 점':'')+(B.wait?' · 지난 날 읽는 중':'')}
 function drawMini(S,T,mk){
   var host=$('#rt-mini');host.innerHTML='';if(!S){host.innerHTML='<p class="mut sm">분 기록이 쌓이는 중입니다.</p>';return}
   var items=[[MK[mk]+' 지수',mk,'',2,false]];
   D.groups.forEach(function(g){items.push([g+' 순매수',mk+'_'+g,'억',0,true])});
   if(mk==='kospi')items.push(['선물 외국인 순매수','fut_f_ct','계약',0,true]);
   items.push(['프로그램 순매수(KRX)','prog_'+mk+'_krx','억',0,true],['프로그램 순매수(넥스트레이드)','prog_'+mk+'_nxt','억',0,true],['넥스트레이드 대형주 30 묶음','nx_basket','%',2,true]);
-  items.forEach(function(it){var v=dayCol(S,it[1]),lv=lastOf(v),c=el('div','mini');
-    c.appendChild(el('div','mt','<span>'+it[0]+'</span><b class="'+(it[4]?cl(lv):'')+'">'+(lv==null?'–':(it[4]?sg(lv,it[3]):f(lv,it[3]))+it[2])+'</b>'));
-    var ch=el('div','chart');c.appendChild(ch);host.appendChild(c);
-    if(lv==null){ch.appendChild(el('p','mut sm','이 시간대에는 값이 없습니다.'));return}
-    lineChart(ch,{dates:DAYF.d,series:[{n:it[0],c:'var(--s1)',v:v}],h:120,zero:it[4],sign:it[4],dec:it[3],unit:it[2],short:true,ticks:[0,180,360,540,720],marks:[60,450,600],title:it[0]})});
+  items.forEach(function(it){var key='mini:'+it[1],c=el('div','mini'),ch=el('div','chart');host.appendChild(c);
+    var B=minBuild([it[1]],key,host.clientWidth/3),v=B.vals[0],lv=lastOf(dayCol(S,it[1])),mt=el('div','mt','<span>'+it[0]+'</span>'),r=el('span');
+    r.innerHTML='<b class="'+(it[4]?cl(lv):'')+'">'+(lv==null?'–':(it[4]?sg(lv,it[3]):f(lv,it[3]))+it[2])+'</b> ';r.appendChild(minSel(key));mt.appendChild(r);c.appendChild(mt);c.appendChild(ch);
+    if(lastOf(v)==null){ch.appendChild(el('p','mut sm',B.wait?'지난 날 분 기록을 읽는 중입니다.':'이 시간대에는 값이 없습니다.'));return}
+    lineChart(ch,{dates:B.dates,series:[{n:it[0],c:'var(--s1)',v:v}],h:120,zero:it[4],sign:it[4],dec:it[3],unit:it[2],short:true,ticks:B.ticks,marks:B.marks,tickGap:50,title:it[0]})});
 }
 /* ---------- 그래프 구역: 분·일·주·분기·년 단위 */
 var BG={set:'main',unit:'일',mk:'kospi',n:(window.innerWidth||1000)<600?30:60};
@@ -462,11 +487,13 @@ function drawBig(){
     var rk=mk==='all'?'kospi':mk,ok=T&&S&&S.date===T.date&&S.t.length>1;
     $('#bg-t1').textContent=MK[rk]+' 지수 — '+(T?T.date:'')+' 분 단위(08:00~20:00)';$('#bg-t2').textContent=MK[rk]+' 누적 순매수(억원) — 분 단위';
     if(!ok){$('#bg-idx').innerHTML='<p class="mut sm">오늘 분 기록이 아직 없습니다(평일 08:00부터 쌓입니다).</p>';$('#bg-ch').innerHTML='';$('#bg-leg').innerHTML='';$('#bg-note').textContent='';return}
-    var tk=[0,60,120,180,240,300,360,420,480,540,600,660,720],mkL=[60,450,600];
-    lineChart($('#bg-idx'),{dates:DAYF.d,series:[{n:MK[rk],c:'var(--idx)',v:dayCol(S,rk)}],h:180,dec:2,short:true,ticks:tk,marks:mkL,title:'지수'});
-    var SM=bgSet(),ser=SM.items.map(function(it,j){return {n:it.n,c:SM.colors[j],v:dayCol(S,it.col(rk))}});leg(ser);$('#bg-t2').textContent=MK[rk]+' '+SM.name+'('+SM.unitM+') — 분 단위';
-    lineChart($('#bg-ch'),{dates:DAYF.d,series:ser,h:340,zero:true,sign:true,dec:SM.decM,unit:SM.unitM,labels:true,short:true,ticks:tk,marks:mkL,title:SM.name});
-    $('#bg-note').textContent='분 단위는 오늘 하루치만 보입니다(실시간, 1분마다 이어 그림'+(mk==='all'?' · 합계는 분 단위가 없어 코스피로 표시':'')+'). 세로선은 09:00 개장, 15:30 정규장 마감, 18:00 시간외 마감.';return}
+    var SM=bgSet(),nm=[rk].concat(SM.items.map(function(it){return it.col(rk)})),B=minBuild(nm,'big',$('#bg-ch').clientWidth);
+    lineChart($('#bg-idx'),{dates:B.dates,series:[{n:MK[rk],c:'var(--idx)',v:B.vals[0]}],h:180,dec:2,short:true,ticks:B.ticks,marks:B.marks,title:'지수'});
+    var ser=SM.items.map(function(it,j){return {n:it.n,c:SM.colors[j],v:B.vals[j+1]}});leg(ser);
+    var h2=$('#bg-t2');h2.innerHTML=MK[rk]+' '+SM.name+'('+SM.unitM+') — 분 단위 <span class="mut sm">'+minCap(B)+'</span> ';h2.appendChild(minSel('big'));
+    $('#bg-t1').textContent=MK[rk]+' 지수 — 분 단위(하루 08:00~20:00)';
+    lineChart($('#bg-ch'),{dates:B.dates,series:ser,h:340,zero:true,sign:true,dec:SM.decM,unit:SM.unitM,labels:true,short:true,ticks:B.ticks,marks:B.marks,title:SM.name});
+    $('#bg-note').textContent='분 기록이 쌓인 날('+(minDays()[0]||'–')+'부터 '+minDays().length+'일)까지 기간을 골라 한 번에 볼 수 있습니다. 누적 값은 날마다 0에서 다시 시작합니다. 점선은 14:30·15:30, 여러 날을 볼 때 굵은 세로선은 날이 바뀌는 자리입니다.'+(mk==='all'?' 합계는 분 단위가 없어 코스피로 표시합니다.':'');return}
   var SET=bgSet(),NS=SET.items.length,s=D.series,px=mk==='kosdaq'?s.kosdaq:s.kospi,idx={},P=[],Z=function(){return SET.items.map(function(){return null})};
   var dayv=SET.daily(mk);                       // 날짜 → [항목별 값]
   var dates=s.dates.slice();if(SET.rt)dates=(D.rt_daily?D.rt_daily.dates:[]).filter(function(d){return dayv[d]&&!(T&&T.date===d&&T.date===kstToday())});   // 오늘 것은 저장된 중간값 대신 실시간 값을 쓴다

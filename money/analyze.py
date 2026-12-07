@@ -254,7 +254,8 @@ def main():
     except Exception as e: notes.append(f'넥스트레이드 투자자별 읽기 실패: {e!r}')
 
     # 실시간 분 기록(intraday-flow 가지 flow/*/날짜_money.csv — 워크플로가 _flow 로 받아 둠)의 하루 마지막 값: 선물 외국인·프로그램 매매·넥스트레이드 묶음의 일별 값(2026-12-03 부터만 있음)
-    rt_daily = None
+    rt_daily = None; min_days = sorted(x.stem for x in (OUT / 'min').glob('*.csv')) if (OUT / 'min').exists() else []
+    _had = list(min_days); min_days = []
     try:
         import glob
         RC = ['fut_f_ct', 'prog_kospi_krx', 'prog_kospi_nxt', 'prog_kosdaq_krx', 'prog_kosdaq_nxt', 'nx_basket']
@@ -262,9 +263,11 @@ def main():
         for fp in sorted(glob.glob(str(TOP / '_flow' / 'flow' / '*' / '*_money.csv'))):
             x = pd.read_csv(fp)
             if len(x) < 200: continue                      # 하루를 거의 다 받은 날만
+            (OUT / 'min').mkdir(exist_ok=True); (OUT / 'min' / (Path(fp).name[:10] + '.csv')).write_text(Path(fp).read_text(encoding='utf-8'), encoding='utf-8'); min_days.append(Path(fp).name[:10])   # 웹판 분 그래프가 읽는 사본
             rrows.append([Path(fp).name[:10]] + [r(x[c].dropna().iloc[-1], 3) if c in x and x[c].notna().any() else None for c in RC])
+        min_days = sorted(set(min_days) | set(_had))
         if rrows: rt_daily = {'dates': [w[0] for w in rrows], 'cols': {c: [w[i + 1] for w in rrows] for i, c in enumerate(RC)}}
-    except Exception as e: notes.append(f'실시간 분 기록 읽기 실패: {e!r}')
+    except Exception as e: notes.append(f'실시간 분 기록 읽기 실패: {e!r}'); min_days = sorted(set(min_days) | set(_had))
 
     # ---------------- 그래프용 시계열
     ser = {'dates': list(D), 'kospi': arr(mc['kospi']), 'kosdaq': arr(mc['kosdaq']) if 'kosdaq' in mc else None,
@@ -276,7 +279,7 @@ def main():
     out = {'ok': True, 'built': dt.datetime.now(KST).isoformat(timespec='seconds'), 'asof': {'market': D.max(), 'flows': last, 'kofia': lastv(kof['deposit'])[0] if 'deposit' in kof else None,
                                                                                           'funds': fu['date'].max() if len(fu) else None, 'foreign': lastv(fore['ratio'])[0] if 'ratio' in fore else None},
            'tiles': tiles, 'ratios': ratios, 'holdings': hold, 'flows': flows, 'groups': list(GROUPS), 'main': MAIN,
-           'impact': rows, 'now': now[:12], 'drive': drive, 'series': ser, 'status': st, 'notes': notes, 'nxt_inv': nxt_inv, 'rt_daily': rt_daily, 'kofia_got': kofia_meta.get('fetched_at_pc'),
+           'impact': rows, 'now': now[:12], 'drive': drive, 'series': ser, 'status': st, 'notes': notes, 'nxt_inv': nxt_inv, 'rt_daily': rt_daily, 'min_days': min_days, 'kofia_got': kofia_meta.get('fetched_at_pc'),
            'method': {'look': LOOK, 'minp': MINP, 'first': D.min(), 'days': len(D)}}
     txt = json.dumps(out, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     p = OUT / 'money.json'
