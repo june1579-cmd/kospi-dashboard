@@ -65,6 +65,8 @@ jobs:
       - name: KRX 줄 비우기
         if: always()
         run: if [ -f "$RUNNER_TEMP/krxlock/krx_lock.py" ]; then python3 "$RUNNER_TEMP/krxlock/krx_lock.py" release || true; fi
+      - name: 실시간 분 기록 받기(intraday-flow 가지 — 선물·프로그램·넥스트레이드 묶음의 일별 값용)
+        run: git clone -q --depth 1 -b intraday-flow "https://github.com/${{ github.repository }}" _flow || echo "분 기록 없이 계산"
       - name: 계산 → 웹판 자료(docs/money/data)
         run: python money/analyze.py
       - name: 결과 저장(main) — 바뀐 것이 있을 때만
