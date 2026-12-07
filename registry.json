@@ -26,6 +26,19 @@
     "lab/rt_speed.py"
    ],
    "state": "시험 문 판정"
+  },
+  {
+   "id": "lab/20261207-fo-miss-edge",
+   "sha": "7693f5cf97",
+   "at": "2026-12-07 22:55 KST",
+   "verdict": "held",
+   "reasons": [
+    "잠금·문법·시운전 통과. 전후 성적 비교 시험은 2단계에서 붙으므로 자동 반영은 아직 하지 않음"
+   ],
+   "files": [
+    "lab/boards.py"
+   ],
+   "state": "시험 문 판정"
   }
  ]
 }
