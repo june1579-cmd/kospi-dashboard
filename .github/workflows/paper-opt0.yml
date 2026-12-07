@@ -4,10 +4,13 @@
 #   한국투자 호출이 겹치지 않게 실시간 수집이 끝난 저녁(20:15 뒤)·주말에만 부른다.
 name: paper-opt0
 on:
+  schedule:
+    - cron: '16 11 7 12 *'    # 2026-12-07 20:16 KST 한 번 — 지난 1년치를 그날 밤 본 계산(21:11) 전에 채우려고 넣음. 다 받은 뒤에는 받을 것이 없어 바로 끝난다(해마다 12/7 에 한 번 더 돌아도 해가 없음)
   workflow_dispatch:
     inputs:
       max_min: {description: '받는 시간 한도(분)', default: '150'}
       days: {description: '며칠 전까지', default: '400'}
+      gap: {description: '조회 사이 쉼(초) — 0.2 = 초당 5번', default: '0.2'}
 permissions:
   contents: write
 concurrency:
@@ -34,4 +37,4 @@ jobs:
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
-          python paper/collect_opt0.py --pdata _pdata --deriv _deriv/deriv/data --max-min "${{ github.event.inputs.max_min || '150' }}" --days "${{ github.event.inputs.days || '400' }}"
+          python paper/collect_opt0.py --pdata _pdata --deriv _deriv/deriv/data --max-min "${{ github.event.inputs.max_min || '150' }}" --days "${{ github.event.inputs.days || '400' }}" --gap "${{ github.event.inputs.gap || '0.2' }}"
