@@ -443,6 +443,10 @@
    }
   },
   "calls_now": 14887,
-  "errors_now": 131
+  "errors_now": 131,
+  "rows": 1990,
+  "calls": 17206,
+  "errors": 245,
+  "sides": "x 5초·prog 30초·opt 60초"
  }
 }
