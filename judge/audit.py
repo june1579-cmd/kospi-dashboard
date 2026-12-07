@@ -254,6 +254,7 @@ def main():
     ap.add_argument('--us', default=os.path.join(ROOT, '_deriv', 'deriv', 'us', 'data', 'us_fut_hourly.csv.gz')); ap.add_argument('--out', default=OUT); ap.add_argument('--xc', default=os.environ.get('JUDGE_XC', '')); a = ap.parse_args()
     C, csha = crit(); D = load(a.deriv).copy(); idx = D.index.to_numpy(); n = len(D); SG = segs(idx)
     nx = D.shift(-1); D['S_cc'] = 100 * (nx['c'] / D['c'] - 1); D.loc[D['S_cc'].abs() > 25, 'S_cc'] = np.nan
+    D['S_oc'] = 100 * (nx['c'] / nx['o'] - 1); D.loc[D['S_oc'].abs() > 25, 'S_oc'] = np.nan          # J-1205-P1: 시가→종가(장중) 방향
     D['park1'] = 100 * np.log(D['h'] / D['l']); D['park5'] = D['park1'].rolling(5).mean(); D['absown'] = D['own'].abs()
     us, us_note = us_feats(D, a.us)
     print('자료', idx[0], '~', idx[-1], n, '일 · 미국선물 아침 값 있는 날', int(D['nq_am'].notna().sum()), us_note or '', flush=True)
@@ -355,7 +356,7 @@ def main():
     # 도전자: 같은 날·같은 칸에서 지금 꼴과 견줌
     def chall(name, t, yc_, side, add_mu, add_sc, sub=None, start=750, step=21, why=''):
         X = D if sub is None else D[sub]; mu, sc = feats(t, 'S', False); y = X[yc_].to_numpy(float); ix_ = X.index.to_numpy(); sg = segs(ix_)
-        lv = SCORE_LV if yc_ != 'S_cc' else np.array([0.0]); Hh = hitsn(y, side, lv) if yc_ != 'S_cc' else np.where(np.isnan(y), np.nan, (y > 0).astype(float))[:, None]
+        DIRS = ('S_cc', 'S_oc'); lv = SCORE_LV if yc_ not in DIRS else np.array([0.0]); Hh = hitsn(y, side, lv) if yc_ not in DIRS else np.where(np.isnan(y), np.nan, (y > 0).astype(float))[:, None]
         w0 = walk_full(X, yc_, side, mu, sc, start=start, step=step, lv=lv); w1 = walk_full(X, yc_, side, mu + add_mu, sc + add_sc, start=start, step=step, lv=lv)
         b0, b1 = brier(w0['P'], Hh), brier(w1['P'], Hh); o = dict(name=name, board=BOARD.get(t, t), target=yc_, why=why, segs={})
         if sub is not None: sg = {'특징 있는 구간 전체': np.ones(len(X), bool)}
@@ -382,6 +383,27 @@ def main():
         for side, y_ in (('up', 'S_up_c'), ('dn', 'S_dn_c')):
             chall('한국 장중(09~16시) 미국선물 움직임 추가', 'eve', y_, side, ['es_kr'], [], sub=has_es, start=150, step=5, why='전날 저녁 판에 방향 정보 넣기')
         chall('한국 장중(09~16시) 미국선물 움직임 추가(종가 방향)', 'eve', 'S_cc', 'up', ['es_kr'], [], sub=has_es, start=150, step=5, why='전날 저녁 방향 예측 보강')
+    # 도전자 J-1205-P1(2026-12-07 검증단, 모의투자 연구소 제안): 시가→종가(장중) 방향
+    #   ① 판마다 같은 입력으로 목표만 '시가 대비 종가'로 바꾼 방향 확률이 지난 250일 시가→종가 상승 비율(기준선)보다 나은가
+    #   ② 06:50판 입력에 시가 갭(크기·방향)을 더한 장중 방향(= 09:10 에 낼 수 있는 값)이 갭 없는 꼴보다 나은가
+    try:
+        yo = D['S_oc'].to_numpy(float); ho = np.where(np.isnan(yo), np.nan, (yo > 0).astype(float))
+        base_oc = pd.Series(ho).shift(1).rolling(250, min_periods=120).mean().to_numpy(); cc = C['challenger']; OC = {}
+        for t in ('eve', 'pre', 'fo', 'post'):
+            mu, sc = feats(t, 'S', False); w = walk_full(D, 'S_oc', 'up', mu, sc, lv=np.array([0.0])); po = w['P'][:, 0]
+            b0 = np.where(np.isnan(base_oc) | np.isnan(ho), np.nan, (base_oc - ho) ** 2); b1 = np.where(np.isnan(po) | np.isnan(ho), np.nan, (po - ho) ** 2)
+            o = dict(name='시가→종가(장중) 방향 확률 — 기준선(지난 250일 상승 비율) 대비', board=BOARD[t], target='S_oc', why='모의투자 연구소 진단: 방향 실력이 시가 갭에 몰려 있는지(J-1205-P1 ①)', segs={})
+            for nm, m in SG.items():
+                mm = m & ~np.isnan(b0) & ~np.isnan(b1)
+                x = stage(b1, b0, mm)
+                if x: o['segs'][nm] = dict(x, acc=rn(100 * np.mean((po[mm] > .5) == (ho[mm] > .5)), 1), acc_base=rn(100 * max(ho[mm].mean(), 1 - ho[mm].mean()), 1), up=rn(100 * ho[mm].mean(), 1), auc=auc(po[mm], ho[mm]))
+            v, h_ = o['segs'].get('검증(2016-01~2021-06)'), o['segs'].get('보류(2021-06~)')
+            o['verdict'] = '통과' if (v and h_ and v['imp'] >= cc['min_imp'] and h_['imp'] >= cc['min_imp'] and h_['p'] < cc['p']) else '통과 못 함'
+            j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target='S_oc', full=True, verdict=o['verdict'])); XC[f'ch|{j}|ix'] = idx.astype(str); XC[f'ch|{j}|b0'] = b0; XC[f'ch|{j}|b1'] = b1
+            res['chall'].append(o); OC[t] = o['segs'].get('보류(2021-06~)'); print('도전자', o['name'], o['board'], o['verdict'], {k: (v_['imp'], v_['p'], v_.get('acc')) for k, v_ in o['segs'].items()}, flush=True)
+        res['dir_oc'] = dict(by_board=OC, note='시가→종가(장중) 방향. J-1205-P1. imp = 기준선(지난 250일 시가→종가 상승 비율)보다 Brier 가 몇 % 낮은가')
+        chall('06:50판 입력 + 시가 갭(크기·방향) → 장중 방향', 'pre', 'S_oc', 'up', ['S_gap'], ['abs_gap'], why='09:10 에 아는 시가 갭이 남은 장 방향을 알려 주는가(J-1205-P1 ②)')
+    except Exception as e: print('시가→종가 방향 시험 실패', repr(e)[:200], flush=True)
     # 도전자 J-1203-8(2026-12-03 검증단): 확률 다시 맞추기 — 그날 전 500일의 (낸 확률, 실제)로 칸마다 단조 맞춤표를 만들어 다시 맞춤(전진)
     def pav_fit(x, h):
         o_ = np.argsort(x, kind='mergesort'); V = []; Wt = []; SX = []
