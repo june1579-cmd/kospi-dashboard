@@ -12,7 +12,8 @@
 |---|---|---|---|
 | 1. 로그인 없이 받기(`krx` 작업 앞부분, 19:17) | `fo/collect_open.py kis open` (main) | 한국투자: 코스피200·코스피 지수(시·고·저·종), 선물 근월물 그날 임시 줄, 프로그램 매매 금액 / KRX 공개 API(인증키): 전날까지 옵션 행사가별·근월물 확정값 — KRX 로그인 자료와 칸마다 같음(2026-12-07 시험 4) | deriv-research 가지 `deriv/data/` (같은 파일·같은 칸) |
 | 1'. 아침 확정값(`open` 작업, 06:37·09:17·10:47) | `fo/collect_open.py open` (main) | KRX 공개 API — D일 옵션 행사가별·선물 근월물은 D+1 아침에 열림. 받을 날이 없으면 몇 초 만에 끝남 | 위와 같음 |
-| 2. KRX 이어받기(`krx` 작업 뒷부분, KRX 로그인) | `deriv/collect.py full inv basis iv pcr` (deriv-research 가지) | 선물 투자자별 순매수 금액·베이시스·대표 내재변동성·KRX 공표 풋/콜 — 로그인 없이는 같은 값이 안 되는 것만(2026-12-07부터, 이어받기로 약 1~2분) | 위와 같음 |
+| 2. KRX 이어받기(`krx` 작업 뒷부분, KRX 로그인) | `deriv/collect.py full inv basis iv pcr chainx chainwt chainwm` (deriv-research 가지) | 선물 투자자별 순매수 금액·베이시스·대표 내재변동성·KRX 공표 풋/콜 + 옵션 행사가별(그날 저녁 잠정 — 다음 날 아침 공개 API 확정값으로 바뀜). 이어받기로 몇 분, 대시보드 수집 시간대에 쉬는 동안 KRX 줄을 양보(U-1201-1 ①) | 위와 같음 |
+| 0. 옵션 행사가별 한국투자 임시값(`opt-live` 워크플로) | `fo/opt_live.py` (main) | 장중 08:55~15:47 종목별 현재가를 계속 돌아 실시간 중계(채널 opt) → 웹판 '장중 실시간(임시)' 칸, 16:20 장 마감 뒤 전체 한 바퀴 → fo-dashboard 계산이 그날 행사가별로 씀. 미결제는 KRX 와 같고 거래량은 협의대량이 빠질 수 있는 임시값. 초당 3건 안쪽 | `opt-live` 가지(한 커밋짜리) `live/today.csv.gz` · `final/날짜.csv.gz` |
 | 2. 미국 공개 자료 | `fo/collect_us.py` | CFTC(ES·NQ 주체별), Cboe 풋/콜·미결제, VIX 기간구조(야후 먼저 · Cboe 예비, 2026-11-24), 야후 일봉 — 키 불필요 | `fo/data/*.csv`, `status.json` |
 | 3. 지표·확률 계산 | `fo/build.py`, `fo/model.py` | 일별 지표, 만기·롤오버·미국→한국 표, 방향 확률(걷기 전진 검증) | `docs/fo/data/` 파일 6개 |
 | 4. 웹판 | `docs/fo/index.html`, `app.js`, `style.css` | 파일 6개를 읽어 그리기만 함(숫자를 만들지 않음) | GitHub Pages |
