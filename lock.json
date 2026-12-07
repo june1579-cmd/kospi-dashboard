@@ -1,15 +1,8 @@
 {
  "holder": "",
- "last": "short-backfill (main)",
- "released": "2026-12-07T01:54:28+00:00",
+ "last": "시험",
+ "released": "2026-12-07T00:00:00+00:00",
  "day": "2026-12-07",
- "n": 6,
- "log": [
-  "04:18 short-backfill (main)",
-  "07:36 krx-pub-watch (main)",
-  "08:23 dashboard-update (main)",
-  "09:24 dashboard-update (main)",
-  "10:24 dashboard-update (main)",
-  "10:53 short-backfill (main)"
- ]
+ "n": 0,
+ "log": []
 }
