@@ -168,7 +168,8 @@
    "workflows": [
     "money",
     "money-rt",
-    "money-rt-probe"
+    "money-rt-probe",
+    "money-hist-probe"
    ],
    "fresh": [
     {
@@ -442,6 +443,7 @@
   "combine-study.yml": "push 로 도는 시험용",
   "kis-minute-probe.yml": "push 로 도는 시험용",
   "money-rt-probe.yml": "push 로 도는 시험용",
+  "money-hist-probe.yml": "push 로 도는 시험용",
   "theme-probe.yml": "push 로 도는 시험용",
   "kis-rate-recheck.yml": "측정용(매일 09:07) — 결과를 스스로 카톡으로 보내고 다른 단계가 읽지 않음, 줄일지는 주간 점검에서 판단(2026-12-07 업그레이드 에이전트)"
  }
