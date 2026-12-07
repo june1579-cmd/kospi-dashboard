@@ -26,7 +26,7 @@ LAB = {'t_in': '들어가는 시각', 't_out': '나오는 시각', 'veh': '사�
        'up': '상승 확률 기준', 'risk': '위험 확률 기준', 'src': '보는 값', 'kind': '보는 값', 'q': '들어가는 자리', 't_last': '들어갈 수 있는 마지막 시각', 'T': '고르는 시각',
        'N': '종목 수', 'gate': '조건', 'long': '정상 단계', 'w': '무게', 'days': '거래하는 날',
        'win': '보는 구간(분)', 'ref': '기준 값', 'when': '거래 구간', 'look': '되돌아보는 분', 'hold': '들고 있는 분(0 = 15:15 까지)', 'n': '기준 수', 'cash': '현금 상태일 때', 'who': '누구',
-       'board': '판', 'hi': '폭 순위 기준', 'side': '사는·파는 쪽', 'day': '거래하는 날', 'dte': '만기', 'stop': '손절'}
+       'board': '판', 'hi': '폭 순위 기준', 'side': '사는·파는 쪽', 'day': '거래하는 날', 'dte': '만기', 'stop': '손절', 'span': '폭 재는 법', 'nd': '견주는 날 수'}
 VEHN = {'etf': 'KODEX 200 / 인버스', 'lev': '레버리지 / 인버스2X', 'fut': '코스피200 선물 매수 / 매도'}
 
 
@@ -231,6 +231,7 @@ def timing(X, champs, dates, cuts):
     TI = [90000, 91000, 93000, 100000, 110000, 130000, 140000]; TO = [93000, 100000, 110000, 130000, 143000, 151500]
     out = []
     srcs = [('always', '아무것도 안 봄(매일 매수)', lambda d: 1)] + [(a['id'], f"{a['board']} · {a['name']}", (lambda a_: lambda d: (a_['dir'](X, d, champs[a_['id']])[0] or 0))(a)) for a in A.AGENTS if a.get('dir')]
+    known = {a['id']: a['known'](champs[a['id']]) for a in A.AGENTS if a.get('known')}       # 방향이 장중에 정해지는 에이전트: 그 시각 뒤에 들어가는 칸만 계산한다(그 전 칸은 미래 값을 보는 셈)
     for sid, nm, f in srcs:
         dirs = {}
         for d in dates:
@@ -239,6 +240,7 @@ def timing(X, champs, dates, cuts):
         cut = cuts.get(sid) or (dates[int(len(dates) * GATE['select_frac'])] if dates else '9999')
         rows = []
         for ti in TI:
+            if ti < known.get(sid, 0): continue
             for to in TO:
                 if to <= ti: continue
                 tr = []
@@ -371,7 +373,7 @@ def main():
         info.update(id=aid, board=a['board'], name=a['name'], time=a['time'], desc=a['desc'], base=bool(a.get('base')), forward=bool(a.get('forward')), stock=bool(a.get('stock')),
                     group='opt' if a.get('opt') else 'main', reg=reg[aid]['reg'], live_from=frm_agent[aid])
         if a.get('base'): info['grade'] = '견줄 대상'
-        if a.get('dir'): info['diag'] = diag(X, a, prior[aid], dates)
+        if a.get('dir') and not (a.get('known') and aid != 'money'): info['diag'] = diag(X, a, prior[aid], dates)      # 장중에 방향이 정해지는 새 에이전트는 '시가→15:15' 진단이 미래 값을 보는 셈이라 뺀다
         agents_out.append(info)
         print(f"{aid:11s} 꼴 {info['n_var']:4d} · 날 {info['days']:3d} · 지금 설정 {info['champ']['all'].get('n', 0):3d}건 평균 {info['champ']['all'].get('mean')} · 등급 {info['grade']}"
               + (f" · 도전자 {'통과' if info['chal']['passed'] else '탈락'}" if info.get('chal') else '') + f" · {time.time() - t0:.0f}초", flush=True)

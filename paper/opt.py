@@ -1,7 +1,7 @@
 # 모의투자 연구소 — 옵션(코스피200 위클리·월물) 가상 거래 (2026-12-07 사용자 답 "옵션까지 진행")
 #   자료: reach-bars 가지의 옵션 1분봉(owt·owtx 위클리 목 / owm·owmx 위클리 월 / om·omx 월물 — 체결이 있던 분만 있는 봉)
 #         + paper-data 가지 bars/opt0(그날 만기인 계열 — reach-bars 는 만기일에 다음 계열을 받으므로 따로 받는다).
-#   규칙(paper/rules.json cost.opt): 그 시각 직전 5분 안에 콜·풋이 모두 체결된 행사가 가운데 |콜 − 풋| 이 가장 작은 것이 등가격,
+#   규칙(paper/rules.json cost.opt): 그 시각 직전 5분 안에 콜·풋이 모두 체결됐고 그때까지 각각 20계약 이상 거래된 행사가 가운데 |콜 − 풋| 이 가장 작은 것이 등가격,
 #         그 조건을 채우는 계열 가운데 만기가 가장 가까운 것을 거래. 들어갈 때는 3분 안의 첫 체결 봉 시가에 호가 1칸 불리하게.
 #   수익률은 기초자산 기준 %: (프리미엄 손익 − 수수료) ÷ (등가격 행사가 + 콜 − 풋) × 100 → 선물 거래와 같은 눈금.
 #   그 시각에 알 수 있던 값만 쓴다: 등가격·계열 고르기는 t_in 전에 끝난 봉만 본다.
@@ -95,6 +95,7 @@ class Opt:
                 if not exp or exp < d: continue
                 cd = dict(t=x['t'].to_numpy(), o=x['o'].to_numpy(float), h=x['h'].to_numpy(float), l=x['l'].to_numpy(float), c=x['c'].to_numpy(float),
                           v=x['v'].to_numpy(float), cp=x['cp'].iloc[0], K=float(x['K'].iloc[0]), kind=kind, exp=exp)
+                cd['cv'] = np.cumsum(cd['v'])
                 codes[code] = cd
                 gk = (exp, kind); gg = grp.setdefault(gk, dict(kind=kind, exp=exp, dte=s.dte(d, exp), ks={}))
                 gg['ks'].setdefault(cd['K'], {})[cd['cp']] = code
@@ -108,6 +109,12 @@ class Opt:
         if i == 0: return None
         if sec(t) - sec(cd['t'][i - 1]) > fresh_min * 60 + 60: return None
         return float(cd['c'][i - 1])
+
+    @staticmethod
+    def traded(cd, t):
+        """t 전에 끝난 봉까지의 누적 거래량(계약)"""
+        i = bisect_left(cd['t'], t)
+        return float(cd['cv'][i - 1]) if i else 0.0
 
     @staticmethod
     def enter(cd, t, wait_min):
@@ -128,8 +135,10 @@ class Opt:
                 best = None
                 for K, pair in g['ks'].items():
                     if 'C' not in pair or 'P' not in pair: continue
-                    c = s.last(D['codes'][pair['C']], t_in, CO['fresh_min']); p = s.last(D['codes'][pair['P']], t_in, CO['fresh_min'])
+                    cc_, pp_ = D['codes'][pair['C']], D['codes'][pair['P']]
+                    c = s.last(cc_, t_in, CO['fresh_min']); p = s.last(pp_, t_in, CO['fresh_min'])
                     if c is None or p is None: continue
+                    if min(s.traded(cc_, t_in), s.traded(pp_, t_in)) < CO['min_cum_vol']: continue      # 그 시각까지 거래가 거의 없던 행사가는 등가격 후보에서 뺀다
                     if best is None or abs(c - p) < best[0] - 1e-9 or (abs(abs(c - p) - best[0]) <= 1e-9 and K < best[1]): best = (abs(c - p), K, c, p)
                 if best is None: continue
                 r = (g, best[1], best[1] + best[2] - best[3]); break
@@ -189,6 +198,6 @@ class Opt:
             pnl += sd * (fout - fin); gross += sd * (raw_out - raw_in); fee += CO['fee_pct'] / 100 * (fin + fout); prem += fin; t_last = max(t_last, tj)
             names.append(f"{'콜' if cd['cp'] == 'C' else '풋'} {cd['K']:g}")
         net_pts = pnl - fee
-        nm = f"{KNAME[g['kind']]} 만기 {g['dte']}일 전 · {SNAME[o['struct']]}{'매수' if o['side'] > 0 else '매도'}({' / '.join(names)})"
+        nm = f"{KNAME[g['kind']]} {'만기일' if g['dte'] == 0 else '만기 ' + str(g['dte']) + '일 전'} · {SNAME[o['struct']]}{'매수' if o['side'] > 0 else '매도'}({' / '.join(names)})"
         return dict(t_in=t_ent, px_in=round(prem, 2), t_out=t_last, px_out=round(prem + o['side'] * pnl, 2), why=why, gross=round(gross / F * 100, 4), cost=round((gross - net_pts) / F * 100, 4),
                     net=round(net_pts / F * 100, 4), prem=round(net_pts / prem * 100, 2) if prem > 0 else None, dte=g['dte'], name=nm, synth=False)

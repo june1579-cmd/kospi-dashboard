@@ -8,6 +8,8 @@
 #     예약 작업이 알릴 일이 있으면 alerts/paper.txt 를 올리면 된다(아래 push) — 그때는 계산 없이 카카오톡만 보낸다.
 #   2026-12-05 "판단과 검증에 필요한 과거 데이터": 장중 도달 확률 판의 지난 값 재계산(paper/board_history.py, 모자랄 때만) ·
 #     통합 명단·AI 경고판의 지난 저녁 값을 저장소 이력에서 되살리기(paper/snap_history.py) · 저녁 테마 종목의 KRX+NXT 통합 1분봉.
+#   2026-12-07 사용자 지시("최대로 진행 · 옵션까지"): 옵션 에이전트(장부 paper/ledger/live_opt.csv 따로) · 밀린 가설 등록 · 등록 뒤 실전 확인(잠금 규칙 gate.live_confirm) ·
+#     옵션 만기일 계열 분봉(paper/collect_opt0.py → paper-data 가지 bars/opt0). 시험용 계산은 paper-try 워크플로(저장 없음), 12년 일별 사전 시험은 paper-long.
 #   KRX 로그인 없음. 자기 줄(paper)에서만 돈다 — 다른 수집·계산 작업을 기다리게 하지 않는다. 저녁 실시간 수집(theme-rt·money-rt 20:12 끝) 뒤라 한국투자 호출이 겹치지 않는다.
 #   규칙(paper/rules.json: 비용·당일 청산·통과 기준)은 사용자만 바꾼다. 바꾸면 아래 RULES_SHA 도 함께 바꿔야 계산이 다시 돈다.
 #   연구(검증·수정·업그레이드)는 Claude 예약 작업 「모의투자 연구소」(평일 21:37, PAPER_AGENT.md)가 이 결과를 읽고 한다.
@@ -32,7 +34,7 @@ concurrency:
   group: paper
   cancel-in-progress: false
 env:
-  RULES_SHA: '1ac924eff67c68cf490951c121f063ea74542744b450b5529f206dd01482c3a5'
+  RULES_SHA: '8a58e492ee0bc6afe1e96901f875c4bd867264e929cba300f3899c46d5cfbbc1'
 jobs:
   run:
     if: ${{ github.event_name != 'push' }}      # push = 예약 작업이 올린 알림 글 → 보내기만
@@ -96,6 +98,13 @@ jobs:
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
         run: |
           python paper/collect.py --bars _bars/bars --pdata _pdata --theme _theme --days "${{ github.event.inputs.days || '400' }}"
+      - name: 옵션 만기일 계열 1분봉 받기(그날 만기인 위클리·월물 — 조회만, 2026-12-07)
+        if: ${{ env.skip != '1' && github.event.inputs.collect != 'no' }}
+        continue-on-error: true       # 못 받아도 계산은 한다(그 만기일은 옵션 거래를 쉼)
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: python paper/collect_opt0.py --pdata _pdata --deriv _deriv/deriv/data --max-min 20
       - name: 모의 거래 계산(모든 꼴 시험 · 도전자 시험 · 실전 기록 · 웹판 자료)
         if: ${{ env.skip != '1' }}
         run: python paper/run.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data
