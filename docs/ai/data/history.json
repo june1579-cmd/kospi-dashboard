@@ -6510,5 +6510,37 @@
   "text": "오라클 5년 CDS 약 385bp(12.4, 사상 최고 — 456X 리서치 1곳; 9fin은 11.25 376.5bp(S&P))",
   "unit": "bp",
   "src": "https://456xresearch.substack.com/p/nvidia-reportedly-set-to-delay-quarterly"
+ },
+ {
+  "date": "2026-12-07",
+  "key": "kospi_dd",
+  "value": -42.69,
+  "text": "−42.7%(12.7, 5,223.94)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
+ },
+ {
+  "date": "2026-12-04",
+  "key": "forced_liq",
+  "value": 24.42,
+  "text": "24억 원(12.4, 미수 대비 0.3%)",
+  "unit": "억 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/liq_daily.csv"
+ },
+ {
+  "date": "2026-12-04",
+  "key": "margin_dd",
+  "value": -36.3,
+  "text": "−36.3%(12.4, 24.61조 원 / 6.24 정점 38.63조 원)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/credit.csv"
+ },
+ {
+  "date": "2026-12-07",
+  "key": "foreign20",
+  "value": 0.26,
+  "text": "0.3조 원(11.10~12.7, 잠정 포함)",
+  "unit": "조 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/flows_daily.csv"
  }
 ]

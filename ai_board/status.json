@@ -1,6 +1,6 @@
 {
- "built_at": "2026-12-07T10:27:27+09:00",
- "trigger": "workflow_run dashboard-update · 깨우기",
+ "built_at": "2026-12-07T15:54:06+09:00",
+ "trigger": "workflow_run dashboard-update",
  "marker": "2026-12-07T07:40:46+09:00 아침",
  "request_applied": false,
  "ok": true,
@@ -10,22 +10,32 @@
  "kr_last_session": "2026-12-04",
  "stale": [],
  "changed": [
-  "WTI 유가 83.06달러→83.48달러(12.6)"
+  "코스피 고점 대비 -42.49→-42.69(12.7)",
+  "미수 반대매매(하루) 36.56→24.42(12.4)",
+  "신용융자 잔고 1년 정점 대비 -36.41→-36.3(12.4)",
+  "외국인 코스피 20거래일 순매수 0.32→0.26(12.7)",
+  "투자자 예탁금 90.5조 원→91.6조 원(12.4)"
  ],
  "files_changed": [
+  "thresholds",
+  "indicators",
+  "market",
+  "margin",
+  "forced",
   "macro",
+  "history",
   "runs"
  ],
  "files": {
-  "thresholds": "c2827129e80254cfd38983aa2a34acd4618b53db1eb3c97513d5435f38f895cb",
-  "indicators": "a99426dbaae4e98a756bddd6b8d5747d2b36f152a04cc4ea274effd0f5b164ef",
-  "market": "c84542d6d08cf8ca78a3d1db5bcf8e12b90a065923753e267c632b134cfeb041",
-  "margin": "f0b6cc3decaa503b04e42bba8509daa19230df9c1c8081d0e94aa6e5d7d56324",
-  "forced": "4cf503b2d3d867ac5bb9f03288f58550afd163b393469813f8c83310a5c76632",
-  "macro": "5539b53e732047214ac4e9a58861940312a4c6e78694bbda1243f70fac0e1463",
+  "thresholds": "98b399afc7865a8ecf42c5a3a87c3f8e11cf01ee1027d6268c559a5f6a1c5a07",
+  "indicators": "775d3dfeee03b4845e0a46d4b7c704b1524f0bd2b6419f153f3106763a0b12da",
+  "market": "08bad1f197716d41d9cf2ce5b67693f0b4f3865a36259eb0f4940501ffc4b27d",
+  "margin": "efec4f941e85ecf814df7d0893b2cdd62ce5b1ffe0041291bce0c8e1ae43d20e",
+  "forced": "0a716b1eea545610b59287b1867324e0c1b0b2aab37c4b4341c8bd4e843ae274",
+  "macro": "a58c0fef34812460cb1d0e4e0eb18093a310032418a8e2eea7223190e0d81170",
   "events": "1cb600594e9f7e19319647480ebe894310a37bd6f6af3d16b4ef5c8fa79ce647",
-  "history": "586d05c5f2d44a1dc437a2398b5d2970181ac00f8bec19d9d680ee8005a37792",
-  "runs": "3f256369ed6f5d548f0492836b2c6c368f26724fcfc970b65de6417b169f93f1",
+  "history": "ddf4ac1dfbddfc8b76d47a8a11fd9f05aaaa68a1ef6b36a6548a7785e5cc6c98",
+  "runs": "79e814468165b042f936514c5ab2f316c228eccb34c7bb99aa9cee8b1b68bfa9",
   "news": "afc011395998ab7efb22b0a17bb38d5405d367e926f6f8eb156097bd2b06a6ac",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
@@ -87,8 +97,8 @@
   "vkospi"
  ],
  "flags": {
-  "신용 청산 진행": "신용잔고 정점 대비 −36.4%",
-  "항복 완료 후보": "외국인 20일 합 −14.7→0.3조 원(5회 전 대비 개선)"
+  "신용 청산 진행": "신용잔고 정점 대비 −36.3%",
+  "항복 완료 후보": "외국인 20일 합 −11.3→0.3조 원(5회 전 대비 개선)"
  },
  "alert": {
   "text": "",
