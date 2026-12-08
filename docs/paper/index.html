@@ -178,14 +178,14 @@ function memo(R){
 function longView(L){
   var el = document.getElementById('long'); if (!el) return;
   if (!L || !(L.agents || []).length){ el.innerHTML = ''; return; }
-  var h = '<h2>12년 일별 사전 시험(' + esc(L.first) + ' ~ ' + esc(L.last) + ' · ' + L.days + '거래일)</h2><p class="mut">1분봉은 약 1년뿐이라, 일별 신호가 긴 에이전트는 "시가에 사서 종가에 파는" 꼴을 KODEX 200 일별 시가·종가로 길게 미리 시험합니다(하락 쪽은 KODEX 인버스, 비용 포함). 공식 등급에는 쓰지 않습니다 — 여기서 뒤 구간이 0 이하인 방향 신호는 최근 1년 분봉 성적이 좋아도 그 기간의 쏠림일 가능성이 큽니다. 계산 ' + esc(L.built) + ' · 시가→종가 하루 표준편차 전체 ' + f((L.vol || {}).sd_all, 2) + '% · 최근 251일 ' + f((L.vol || {}).sd_recent, 2) + '%.</p>';
+  var h = '<h2>12년 일별 사전 시험(' + esc(L.first) + ' ~ ' + esc(L.last) + ' · ' + L.days + '거래일)</h2><p class="mut">1분봉은 약 1년뿐이라, 일별 신호가 긴 에이전트는 "시가에 사서 종가에 파는" 꼴을 KODEX 200 일별 시가·종가로 길게 미리 시험합니다(하락 쪽은 KODEX 인버스, 비용 포함). '선물로' 칸은 같은 날·같은 방향을 코스피200 선물 시가→종가로 다시 센 값입니다(인버스 ETF 의 큰 호가 비용에 방향 실력이 묻히는지 보는 표시용). 공식 등급에는 쓰지 않습니다 — 여기서 뒤 구간이 0 이하인 방향 신호는 최근 1년 분봉 성적이 좋아도 그 기간의 쏠림일 가능성이 큽니다. 계산 ' + esc(L.built) + ' · 시가→종가 하루 표준편차 전체 ' + f((L.vol || {}).sd_all, 2) + '% · 최근 251일 ' + f((L.vol || {}).sd_recent, 2) + '%.</p>';
   var cell = function(s, p){ return s && s.n ? sg(s.mean, 3) + ' <span class="mut sm">(' + s.n + '건' + (p == null ? '' : ' · p ' + f(p, 3)) + ')</span>' : '–'; }, rows = [], last = null;
   L.agents.forEach(function(a){ if (a.board !== last){ rows.push({grp: esc(a.board)}); last = a.board; }
-    if (!a['default']){ rows.push([esc(a.name), '–', '–', '–', '–', '–', esc(a.note || '')]); return; }
+    if (!a['default']){ rows.push([esc(a.name), '–', '–', '–', '–', '–', '–', esc(a.note || '')]); return; }
     var d = a['default'], c = a.chal;
-    rows.push([esc(a.name) + ' <span class="mut sm">(처음 설정)</span>', cell(d.all), cell(d.sel), cell(d.test, d.p), cell(d.recent), (d.base ? baseTxt(d.base, 3) : '–'), esc(d.text)]);
-    if (c) rows.push(['<span class="mut">└ 앞 구간에서 고른 꼴</span>', cell(c.all), cell(c.sel), cell(c.test, c.p), cell(c.recent), (c.base ? baseTxt(c.base, 3) : '–'), esc(c.text)]); });
-  h += tbl(['<에이전트!', '전체 평균', '앞 구간', '뒤 구간(시험)', '최근 251일', '견줄 값(뒤 구간, 매일)', '<꼴!'], rows);
+    rows.push([esc(a.name) + ' <span class="mut sm">(처음 설정)</span>', cell(d.all), cell(d.sel), cell(d.test, d.p), (d.fut ? cell(d.fut.test, d.fut.p) : '–'), cell(d.recent), (d.base ? baseTxt(d.base, 3) : '–'), esc(d.text)]);
+    if (c) rows.push(['<span class="mut">└ 앞 구간에서 고른 꼴</span>', cell(c.all), cell(c.sel), cell(c.test, c.p), (c.fut ? cell(c.fut.test, c.fut.p) : '–'), cell(c.recent), (c.base ? baseTxt(c.base, 3) : '–'), esc(c.text)]); });
+  h += tbl(['<에이전트!', '전체 평균', '앞 구간', '뒤 구간(시험)', '뒤 구간 · 선물로', '최근 251일', '견줄 값(뒤 구간, 매일)', '<꼴!'], rows);
   var yr = function(nm, ys){ return [esc(nm)].concat(YS.map(function(y){ var x = (ys || []).filter(function(r){return r.y === y;})[0]; return x ? sg(x.mean, 2) + ' <span class="mut sm">' + x.n + '</span>' : '–'; })); };
   var YS = ((L.base || {}).long || {}).years ? L.base.long.years.map(function(r){return r.y;}) : [];
   if (YS.length){ var yrows = [yr('매일 시가 매수(KODEX 200)', L.base.long.years), yr('매일 시가 인버스 매수', L.base.short.years)];
