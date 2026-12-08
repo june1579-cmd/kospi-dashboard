@@ -328,14 +328,19 @@ function drawUsx(){
   if(!U||!U.rows||!U.rows.length){host.innerHTML='<p class="mut" style="margin:0">아직 자료가 없습니다 — 미국 야간 세션이 끝난 날(한국 18:00 뒤)부터 쌓입니다.</p>';return}
   var syms=U.syms,four=U.four||[],full=U.full_n||420,R=U.rows.slice().reverse();
   var money=function(v){return v==null?'<span class="mut">확인 불가</span>':'$'+f(v,v>=100?0:1)+'M'};
+  /* 평소 대비: 그 날 앞의 값이 20거래일 쌓이면 중앙값 대비 배율을 함께(그 전에는 '기준 쌓는 중') */
+  var med=function(a){a=a.filter(function(x){return x!=null}).sort(function(x,y){return x-y});var n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null};
+  var NEED=20,rel=function(sym,i){var prev=U.rows.slice(Math.max(0,i-60),i).map(function(r){return r[sym]&&r[sym].amt});if(prev.filter(function(x){return x!=null}).length<NEED)return null;var m=med(prev),v=U.rows[i][sym]&&U.rows[i][sym].amt;return m&&v!=null?v/m:null};
   var h='<div class="tw"><table><tr><th class="l" style="min-width:0">날짜(한국)</th><th>네 종목 합</th>'+syms.map(function(x){return '<th>'+x[0]+'<div class="mut" style="font-weight:400;font-size:11px">'+x[1]+'</div></th>'}).join('')+'</tr>';
-  R.forEach(function(r){
+  var full_n=U.rows.length;
+  R.forEach(function(r,ri){var i=full_n-1-ri;
     var tot=0,ok=true;four.forEach(function(sy){var o=r[sy];if(o&&o.amt!=null)tot+=o.amt;else ok=false});
-    h+='<tr><td class="l" style="min-width:0">'+md(r.date)+'</td><td class="num"><b>'+(ok?money(tot):'<span class="mut">확인 불가</span>')+'</b></td>'+syms.map(function(x){var o=r[x[0]];if(!o)return '<td class="mut">–</td>';
+    h+='<tr><td class="l" style="min-width:0">'+md(r.date)+'</td><td class="num"><b>'+(ok?money(tot):'<span class="mut">확인 불가</span>')+'</b></td>'+syms.map(function(sy){var x0=sy[0],o=r[x0];if(!o)return '<td class="mut">–</td>';
       var part=o.n!=null&&o.n<full*0.9?' <span class="mut" title="1분봉 '+o.n+'개 / '+full+'개">(일부)</span>':'';
-      return '<td class="num">'+money(o.amt)+part+'<div class="sm '+cl(o.r)+'">'+(o.r==null?'':'야간 끝 '+sg(o.r,2)+'%')+'</div></td>'}).join('')+'</tr>'});
+      var x=rel(x0,i);
+      return '<td class="num">'+money(o.amt)+part+(x!=null?' <span class="mut sm">(평소의 '+f(x,1)+'배)</span>':'')+'<div class="sm '+cl(o.r)+'">'+(o.r==null?'':'야간 끝 '+sg(o.r,2)+'%')+'</div></td>'}).join('')+'</tr>'});
   h+='</table></div>';
-  h+='<p class="mut sm" style="margin:6px 0 0">거래대금 = 한국투자증권 해외 시세 1분봉의 거래대금 합(백만 달러). 「야간 끝」 = 야간 세션 마지막 값의 앞 정규장 종가 대비 등락. '+
+  h+='<p class="mut sm" style="margin:6px 0 0">거래대금 = 한국투자증권 해외 시세 1분봉의 거래대금 합(백만 달러, 정규 거래소 칸). 「야간 끝」 = 야간 세션 마지막 값의 앞 정규장 종가 대비 등락. 앞 20거래일이 쌓이면 「평소(중앙값)의 몇 배」를 함께 보입니다 — 지금은 기준 쌓는 중. '+
     '읽을 때 주의 · 장외(대체거래소) 체결이 이 시세에 얼마나 들어 있는지 확인 불가 · 미국 시각 20:00~21:00(한국 10:00~11:00)의 대체거래소 거래는 빠짐 · 첫날 12/07 은 앞 3시간 봉을 제때 받지 못해 비어 있음 · '+
     '새 제도 초기라 거래가 늘어나는 중이어서 날짜끼리 견줄 때 주의 · 한국인만의 매수·매도는 한국예탁결제원 해외주식 결제 통계(약 2일 늦음)가 맞는 자료입니다(아직 자동 수집하지 않음).</p>';
   host.innerHTML=h;

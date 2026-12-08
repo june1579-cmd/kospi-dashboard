@@ -23,15 +23,16 @@
   }
   function lineHtml(el) {
     var m = S.px; if (!m || !m.t) return null;
-    var syms = (el.getAttribute('data-syms') || 'QQQ,SOXX,NVDA,MU').split(','), label = el.getAttribute('data-label') || '미국 낮 시세(참고)';
+    var syms = (el.getAttribute('data-syms') || 'QQQ,NVDA,MU,SOXX').split(','), label = el.getAttribute('data-label') || '미국 낮 시세(참고)';
     var age = ageSec(m.ts), off = age === null || age > STALE, stopped = off || !m.live;
     var when = off ? '지금은 중계가 쉬는 시간 — 마지막 값 ' + esc(String(m.ts || '').slice(5, 16).replace('-', '/')) : (m.live ? esc(m.stage_ko || '') + ' ' + esc(String(m.ts || '').slice(11, 16)) : esc(m.stage_ko || '') + ' — 미국 쪽 값이 오지 않는 시간(마지막 값)');
-    return '<b>' + esc(label) + '</b> <span style="' + MUT + '">' + when + '</span> &nbsp;' + syms.map(function (s) { return one(s, m.t[s], stopped); }).join(' &nbsp; ') +
-      ' <span style="' + MUT + '">— ' + (m.ref_date ? md(m.ref_date) + ' ' : '') + '정규장 종가 대비 · 확률 계산에는 쓰지 않음</span>';
+    var tail = ' <span style="' + MUT + '">— ' + (m.ref_date ? md(m.ref_date) + ' ' : '') + '정규장 종가 대비 · 1분 종가 · 같은 시간에 함께 움직이는지 보는 참고(예측 아님, 확률 계산에 쓰지 않음)</span>';
+    if (!off && m.hold) return '<b>' + esc(label) + '</b> <span style="' + MUT + '">' + esc(m.stage_ko || '') + '이 막 열림(' + esc(m.open_at || '') + ') — 첫 몇 분은 체결이 튀어 5분 뒤부터 보입니다</span>' + tail;
+    return '<b>' + esc(label) + '</b> <span style="' + MUT + '">' + when + '</span> &nbsp;' + syms.map(function (s) { return one(s, m.t[s], stopped); }).join(' &nbsp; ') + tail;
   }
   function alertHtml() {
     var a = S.alert, m = S.px, today = kstNow().slice(0, 10);
-    var th = a && a.th ? a.th : 1.5, base = '<b>미국 낮 시세 급변 알림</b> <span style="' + MUT + '">(한국 장중에 QQQ 가 앞 정규장 종가 대비 ±' + th + '% 를 넘으면 카카오톡 한 통, 방향마다 하루 한 번)</span> ';
+    var th = a && a.th ? a.th : 1.5, base = '<b>미국 낮 시세 급변 알림</b> <span style="' + MUT + '">(한국 장중에 QQQ 가 앞 정규장 종가 대비 ±' + th + '% 를 넘은 채 2분 넘게 이어지면 카카오톡 한 통, 방향마다 하루 한 번 — 이미 일어난 일을 확인하는 알림이고 예측이 아님)</span> ';
     if (!a || a.date !== today) return base + '<span style="' + MUT + '">오늘 알림 없음</span>';
     var parts = [];
     if (a.up) parts.push('<b style="' + UP + '">' + esc(a.up) + ' 오른 쪽 알림</b>');
@@ -50,9 +51,9 @@
   var SEMI = /반도체|HBM|CXL|코스피 전기·전자/;
   function tagInner() {
     var m = S.px; if (!m || !m.t) return '';
-    var age = ageSec(m.ts), stopped = age === null || age > STALE || !m.live;
-    if (!['SOXX', 'NVDA', 'MU'].some(function (s) { return m.t[s] && !no(m.t[s].r); })) return '';
-    return '미국 반도체(참고) ' + ['SOXX', 'NVDA', 'MU'].map(function (s) { return one(s, m.t[s], stopped); }).join(' · ') + (stopped ? ' <span style="' + MUT + '">(멈춤)</span>' : '');
+    var age = ageSec(m.ts), stopped = age === null || age > STALE || !m.live, SEM = ['NVDA', 'MU', 'SOXX'];
+    if (m.hold || !SEM.some(function (s) { return m.t[s] && !no(m.t[s].r); })) return '';
+    return '미국 반도체 함께 보기(참고) ' + SEM.map(function (s) { return one(s, m.t[s], stopped); }).join(' · ') + (stopped ? ' <span style="' + MUT + '">(멈춤)</span>' : '');
   }
   function tag(name) {
     if (!SEMI.test(String(name || ''))) return '';

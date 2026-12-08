@@ -9,9 +9,12 @@
   px    : 지금 값 — {ts, date, stage(야간 세션·프리마켓·애프터마켓…), live(지금 받는 중인가), td, ref_date, t: {종목: {n 이름, p 값, ref 기준 종가, r 등락%, bar 봉 시각(한국), age 초}}}
           기준 종가 = 애프터마켓 중에는 방금 끝난 정규장의 공식 종가, 그 밖에는 앞 거래일 정규장의 공식 종가(한국투자 일별 시세).
   alert : 급변 알림 상태 — {date, sym, th, up, down(알린 시각 또는 null), log}
-급변 알림(③): 미국 야간 세션이 열려 있고 한국 정규장(09:00~15:30) 중일 때, QQQ 가 기준 종가 대비 ±1.5% 를 넘은 채로 세 번(약 30초) 이어지고
-        그 사이 1분봉이 두 개 이상이면(한 번 튄 체결 하나로는 알리지 않음) alerts/usx.txt 를 main 에 올리고 워크플로 usx-alert 를 부른다 → 카카오톡 한 통.
-        하루에 방향마다 한 번(오른 쪽 한 번, 내린 쪽 한 번)까지.
+급변 알림(③): 미국 야간 세션이 열려 있고 한국 정규장(09:00~15:30) 중일 때, QQQ 가 기준 종가 대비 ±1.5% 를 넘은 채로 2분 넘게 이어지고
+        그 사이 1분봉이 셋 이상이면(한 번 튄 체결로는 알리지 않음) alerts/usx.txt 를 main 에 올리고 워크플로 usx-alert 를 부른다 → 카카오톡 한 통.
+        하루에 방향마다 한 번(오른 쪽 한 번, 내린 쪽 한 번)까지. 세션이 열린 뒤 15분(겨울 11:15) 전에는 판정하지 않는다 — 대체거래소 체결이 늦게 보고되고 첫 몇 분 값이 튄다.
+        조사(2026-12-09 「한국 낮 미국 시세 활용법」): 과거 NQ 로 보면 이런 날의 71% 는 11시에 이미 넘어 있었고, 창 안에서 새로 넘은 날에도 코스피200 은 이미 크게 움직인 뒤였다 —
+        그래서 이 알림은 '조기 경보'가 아니라 '확인 알림'이다. 글에 야간 세션 첫 값(이미 넘어 있었는지)과 같은 시각 코스피 등락(중계 money 채널)을 함께 적는다.
+화면 표시: 세션이 열린 뒤 5분(겨울 11:05) 전에는 hold 를 켜 값 대신 '막 열림'으로 보이게 한다(첫 체결이 기준 대비 몇 % 씩 튀었다 돌아오는 일이 있음).
         기록은 usx/data/alerts.csv. 작업이 다시 시작돼도 그 파일과 중계의 마지막 alert 글로 '이미 알렸는지'를 이어받는다.
 토막이 끝날 때(11:58·15:58·20:10) usx/data/rt_log.csv 에 한 줄(조회 수·한도 초과 수·보낸 글·알림·마지막 등락)을 더하고 usx/data/rt_last.json 에 마지막 값을 남긴다
         — 한도 초과가 전날보다 늘었는지 보는 근거이자, 중계에 붙지 못하는 화면(claude.ai 대시보드)이 읽는 '저장된 마지막 값'.
@@ -35,7 +38,8 @@ NY, KST = S.NY, S.KST
 P = '/uapi/overseas-price/v1/quotations/'
 TICK = [('QQQ', '나스닥100 ETF', 'NAS'), ('SOXX', '반도체 ETF', 'NAS'), ('NVDA', '엔비디아', 'NAS'), ('MU', '마이크론', 'NAS')]
 POLL, POLL_SLOW = 10.0, 20.0                   # 한 바퀴 간격(초) — 한도 초과 응답이 잦으면 느린 쪽으로
-ALERT_SYM, ALERT_PCT, ALERT_HOLD, ALERT_BARS = 'QQQ', 1.5, 3, 2     # 알림: 이 종목이 ±1.5% 를 넘은 채 3번(약 30초) 이어지고, 그 사이 1분봉이 2개 이상일 때
+ALERT_SYM, ALERT_PCT, ALERT_HOLD_S, ALERT_BARS = 'QQQ', 1.5, 120, 3     # 알림: 이 종목이 ±1.5% 를 넘은 채 120초 넘게 이어지고, 그 사이 1분봉이 3개 이상일 때
+HOLD_SHOW_MIN, HOLD_ALERT_MIN = 5, 15                                  # 세션이 열린 뒤 화면 표시를 미루는 분 · 알림 판정을 미루는 분
 ALERT_TXT = os.path.join(ROOT, 'alerts', 'usx.txt'); ALERT_CSV = os.path.join(ROOT, 'usx', 'data', 'alerts.csv')
 ACOLS = ['date', 'time', 'sym', 'dir', 'pct', 'price', 'ref', 'ref_date', 'stage', 'others']
 LOG_CSV = os.path.join(ROOT, 'usx', 'data', 'rt_log.csv'); LAST_JSON = os.path.join(ROOT, 'usx', 'data', 'rt_last.json')
@@ -98,13 +102,29 @@ def read_alerts(day):
     return out
 
 
-def alert_text(day, hm, d, q, vals, stage):
-    """카카오톡 한 통(200자 안). 숫자는 받은 값 그대로."""
+def kospi_now(relay, day):
+    """같은 시각 코스피 등락(%, 전일 대비) — 실시간 중계 money 채널의 마지막 글(돈의 흐름 실시간). 못 읽거나 5분 넘게 묵었으면 None"""
+    if not relay: return None
+    try:
+        j = json.loads(urllib.request.urlopen(urllib.request.Request(relay + '/last?ch=money', headers={'User-Agent': 'usx-rt'}), timeout=6).read().decode())
+        t = j.get('tick') or {}; k = ((t.get('idx') or {}).get('kospi') or {})
+        if t.get('date') != day or k.get('r') is None: return None
+        if t.get('ts') and abs(time.time() * 1000 - float(t['ts'])) > 300000: return None
+        return float(k['r'])
+    except Exception: return None
+
+
+def alert_text(day, hm, d, q, vals, stage, r_open=None, kospi=None):
+    """카카오톡 한 통(200자 안). 숫자는 받은 값 그대로. '확인 알림'임을 적고, 야간 세션 첫 값(이미 넘어 있었는지)과 같은 시각 코스피 등락을 함께."""
     sg = lambda v: f'{v:+.2f}%'
-    oth = ' · '.join(f'{s} {sg(v["r"])}' for s, v in vals.items() if s != ALERT_SYM and v.get('r') is not None and v.get('live'))
-    t = (f"[AI 경고판 · 미국 낮 시세] {day[5:].replace('-', '/')} {hm} QQQ {sg(q['r'])} — 앞 정규장 종가 {q['ref']:,.2f} → {q['p']:,.2f}({stage}). "
-         f"{'기준 ' + ('+' if d == 'up' else '−') + f'{ALERT_PCT}% 를 넘음'}." + (f' 같은 시각 {oth}.' if oth else '') + ' 거래가 적은 시간이라 값이 튈 수 있음. 투자 권유 아님')
-    return t[:200]
+    sign = '+' if d == 'up' else '−'
+    oth = ' · '.join(f'{s} {sg(v["r"])}' for s, v in vals.items() if s in ('NVDA', 'SOXX') and v.get('r') is not None and v.get('live'))
+    early = r_open is not None and ((d == 'up' and r_open >= ALERT_PCT) or (d == 'down' and r_open <= -ALERT_PCT))
+    t = (f"[AI 경고판 · 미국 낮 시세] {day[5:].replace('-', '/')} {hm} QQQ {sg(q['r'])}(앞 정규장 종가 대비, {stage}) — {sign}{ALERT_PCT}% 넘은 채 2분 넘게 유지. "
+         + (f"야간 세션 첫 값 {sg(r_open)}{' — 이미 넘어 있었음(아침 판 반영분)' if early else ''}. " if r_open is not None else '')
+         + (f'같은 시각 코스피 {sg(kospi)}. ' if kospi is not None else '') + (f'{oth}. ' if oth else '')
+         + '확인 알림 — 예측·매매 신호 아님. 투자 권유 아님')
+    return t if len(t) <= 200 else t.replace(f'{oth}. ', '')[:200]
 
 
 def push_alert(row, text, dry):
@@ -167,15 +187,17 @@ def main():
             ws = None
 
     # 오늘 이미 알린 방향 — 기록 파일이 먼저, 없으면 중계의 마지막 alert 글(앞 작업이 알렸지만 내 checkout 이 그 전 것일 때)
-    al = read_alerts(today)
+    al = read_alerts(today); r_open0 = (None, None)
     if relay and not a.once:
         try:
             j = json.loads(urllib.request.urlopen(urllib.request.Request(relay + '/last?ch=' + ch, headers={'User-Agent': 'usx-rt'}), timeout=15).read().decode())
             a0 = j.get('alert') or {}
             if a0.get('date') == today:
                 for d in ('up', 'down'): al[d] = al[d] or a0.get(d)
+            p0 = j.get('px') or {}
+            if p0.get('r_open') is not None and p0.get('td'): r_open0 = (float(p0['r_open']), S._d(p0['td']))     # 앞 토막이 잡아 둔 야간 세션 첫 값
         except Exception as e: log(f'중계의 앞 상태 읽기 실패(새로 시작) {type(e).__name__}')
-    alog = []; hold = {'up': 0, 'down': 0}; hbars = {'up': set(), 'down': set()}
+    alog = []; hold = {'up': None, 'down': None}; hbars = {'up': set(), 'down': set()}; r_open, r_open_td = r_open0
     closes = {}; vals = {s: {'n': n, 'p': None, 'ref': None, 'r': None, 'bar': None, 'age': None, 'live': False} for s, n, _ in TICK}
     tried = {}
     def ref_of(sym, ex, d):
@@ -211,7 +233,13 @@ def main():
         else:
             for v in vals.values(): v['live'] = False
         nk = datetime.now(KST)
-        msg = {'type': 'px', 'ts': nk.strftime('%Y-%m-%d %H:%M:%S'), 'at': nk.strftime('%H:%M:%S'), 'date': today, 'stage': st, 'stage_ko': S.NAMES.get(st, st), 'live': live,
+        ss = S.sessions(td) if td else {}
+        s0 = ss[st][0] if st in ('overnight', 'pre', 'regular') and ss.get(st) else None      # 지금 세션이 열린 시각(뉴욕 시각으로 계산 — 서머타임에도 맞음)
+        since = (now - s0).total_seconds() / 60 if s0 else 999.0
+        if st == 'overnight' and HOLD_SHOW_MIN <= since < HOLD_SHOW_MIN + 10 and r_open_td != td and vals[ALERT_SYM].get('live') and vals[ALERT_SYM].get('r') is not None:
+            r_open, r_open_td = vals[ALERT_SYM]['r'], td      # 야간 세션 첫 값(열린 뒤 5~15분 사이 첫 값) — 알림 글의 '이미 넘어 있었는지'. 뒤 토막은 중계의 px.r_open 을 이어받음
+        msg = {'type': 'px', 'ts': nk.strftime('%Y-%m-%d %H:%M:%S'), 'at': nk.strftime('%H:%M:%S'), 'date': today,
+               'hold': bool(live and since < HOLD_SHOW_MIN), 'open_at': s0.astimezone(KST).strftime('%H:%M') if s0 else None, 'r_open': r_open if (td and r_open_td == td) else None, 'stage': st, 'stage_ko': S.NAMES.get(st, st), 'live': live,
                'td': td.isoformat() if td else None, 'ref_date': ref_day(st, td).isoformat() if td else None,
                't': {s: {x: v.get(x) for x in ('n', 'p', 'ref', 'r', 'bar', 'bar_date', 'age', 'live')} for s, v in vals.items()},
                'src': '한국투자 해외 시세 1분봉의 가장 새 값 · 기준 종가 대비 % · 확률 계산에는 쓰지 않음'}
@@ -219,20 +247,19 @@ def main():
         if live or time.time() - t_hb >= 60: send(msg); t_hb = time.time()
         # ── 급변 알림(③): 야간 세션 + 한국 정규장 중 · QQQ ±1.5% 가 세 번 이어질 때 · 방향마다 하루 한 번
         q = vals[ALERT_SYM]
-        if live and st == 'overnight' and kr_regular(now) and q.get('live') and q.get('r') is not None:
+        if live and st == 'overnight' and since >= HOLD_ALERT_MIN and kr_regular(now) and q.get('live') and q.get('r') is not None:
             for d, hit in (('up', q['r'] >= ALERT_PCT), ('down', q['r'] <= -ALERT_PCT)):
-                hold[d] = hold[d] + 1 if hit else 0
-                if hit: hbars[d].add(q.get('bar'))
-                else: hbars[d] = set()
-                if hold[d] >= ALERT_HOLD and len(hbars[d]) >= ALERT_BARS and not al[d]:
+                if hit: hold[d] = hold[d] or time.time(); hbars[d].add(q.get('bar'))
+                else: hold[d] = None; hbars[d] = set()
+                if hit and time.time() - hold[d] >= ALERT_HOLD_S and len(hbars[d]) >= ALERT_BARS and not al[d]:
                     hm = datetime.now(KST).strftime('%H:%M'); al[d] = hm
                     row = {'date': today, 'time': hm, 'sym': ALERT_SYM, 'dir': d, 'pct': f"{q['r']:.3f}", 'price': f"{q['p']}", 'ref': f"{q['ref']}", 'ref_date': msg['ref_date'], 'stage': S.NAMES.get(st, st),
                            'others': ' '.join(f"{s}:{v['r']:+.2f}" for s, v in vals.items() if s != ALERT_SYM and v.get('r') is not None and v.get('live'))}
-                    text = alert_text(today, hm, d, q, vals, S.NAMES.get(st, st)); log('급변 알림: ' + text)
+                    text = alert_text(today, hm, d, q, vals, S.NAMES.get(st, st), r_open if r_open_td == td else None, kospi_now(relay, today)); log('급변 알림: ' + text)
                     alog.append({'at': hm, 'dir': d, 'r': q['r'], 'p': q['p']})
                     push_alert(row, text, a.test or a.once)
                     send({'type': 'alert', 'date': today, 'sym': ALERT_SYM, 'th': ALERT_PCT, 'up': al['up'], 'down': al['down'], 'log': alog[-4:]})
-        else: hold = {'up': 0, 'down': 0}; hbars = {'up': set(), 'down': set()}
+        else: hold = {'up': None, 'down': None}; hbars = {'up': set(), 'down': set()}
         if loops == 0: send({'type': 'alert', 'date': today, 'sym': ALERT_SYM, 'th': ALERT_PCT, 'up': al['up'], 'down': al['down'], 'log': alog[-4:]})
         loops += 1
         if a.once or time.time() - t_log >= 600:
