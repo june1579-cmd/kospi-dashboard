@@ -66,6 +66,25 @@ def wait_am(cwd, day, until):
         time.sleep(10)
 
 
+def loop_note(st, ts, dur, calls, errors, git_s, board_s, cap=80):
+    """한 바퀴가 끝날 때마다 부른다(2026-12-08 대시보드 연구소 — 수급 기록의 30초 넘는 멈춤이 무엇 때문인지 가르려는 것. 조회는 늘지 않는다).
+    걸린 시간을 세고, 30초 넘게 걸린 바퀴는 [시각, 걸린 초, 호출 수, 오류 수, 저장(git)에 쓴 초, 판 계산에 쓴 초]로 따로 적는다(많아야 cap 줄).
+    읽는 법: 걸린 초 ÷ 오류 수가 15 안팎이면 응답 시간 초과(한 번에 15초 기다림 + 2초 쉼), 1~2 면 한도 초과 응답(1.2초 쉼), 오류가 없는데 길면 저장·판 계산 쪽.
+    기록일 뿐이라 여기서 무슨 일이 나도 수집은 계속한다."""
+    try:
+        st["n"] = st.get("n", 0) + 1
+        for lim in (10, 30, 60):
+            if dur > lim: st["over%d" % lim] = st.get("over%d" % lim, 0) + 1
+        if dur > st.get("max_s", 0): st["max_s"] = round(dur, 1)
+        if dur > 30:
+            sl = st.setdefault("slow", [])
+            if len(sl) < cap: sl.append([ts, int(round(dur)), int(calls), int(errors), int(round(git_s)), int(round(board_s))])
+            else: st["slow_cut"] = st.get("slow_cut", 0) + 1
+    except Exception:
+        pass
+    return st
+
+
 # 이 작업 안에서 정해진 시각에 계산하는 판(2026-12-01): (판, 시, 분). 15:40판은 선물이 15:35 에 단일가로 들어가므로 15:36 에 계산한다.
 BOARDS = {"am": [("b0810", 8, 10), ("b0850", 8, 50), ("b1000", 10, 0)], "pm": [("b1300", 13, 0), ("b1450", 14, 50), ("b1540", 15, 36)]}
 
@@ -168,10 +187,12 @@ def main():
     except Exception: meta = {}
     meta[day + "_" + part] = {"flow_code": "/".join(flow_code) if flow_code else None, "fut_code": code, "probe": {kk: {x: v.get(x) for x in ("_msg", "_n", "frgn_ntby_qty")} for kk, v in probe.items()}}
     post_done = not (part == "am" or a.post_now); last_commit = time.time(); n = 0; last_fut = last_idx = None
+    lp = {"n": 0, "over10": 0, "over30": 0, "over60": 0, "max_s": 0, "slow": []}     # 2026-12-08 한 바퀴 시간 기록(loop_note) — slow 한 줄 = [시각, 걸린 초, 호출, 오류, 저장 초, 판 계산 초]
     while now() < end:
         tick = time.time(); tn = now()
         if tn.replace(hour=9, minute=6, second=0) <= tn < tn.replace(hour=9, minute=12, second=0) and part != "test":
             time.sleep(5); continue                                     # KIS 호출 한도 재측정(09:07)과 겹치지 않게
+        c0, e0, git_s, board_s = k.calls, k.errors, 0.0, 0.0
         f = fut_now(k, code); i = index_now(k)
         fl = flow_now(k, *flow_code) if flow_code else {}
         if f.get("ok"): last_fut = f
@@ -225,7 +246,7 @@ def main():
             if n % 120 == 1: print("호가 차이 기록 오류:", repr(e)[:160], flush=True)
         if n == 1: print("첫 행:", {"fut": f.get("cur"), "fut_open": f.get("open"), "k200": i.get("cur"), "k200_open": i.get("open"), "frgn": fl.get("frgn_ntby_qty"), "fut_msg": f.get("msg"), "idx_msg": i.get("msg"), "fut_fields": f.get("fields", [])[:25]}, flush=True)
         if not post_done and (tn >= tn.replace(hour=9, minute=5, second=20) or a.post_now) and n >= 2:   # 09:10 전에 나오도록(09:07 호출 한도 재측정 전)
-            fh.flush()
+            fh.flush(); _t = time.time()
             try:
                 git(ROOT, "pull", "-q", "--rebase", "origin", "main")      # 06:50판(pre.json)·학습값을 최신으로
                 from reach import live
@@ -233,17 +254,20 @@ def main():
                 commit(ROOT, ["docs/reach/data"], f"장중 도달 확률 09:10판 {tn:%Y-%m-%d %H:%M}", "main")
             except Exception as e:
                 print("09:10판 계산 실패:", repr(e)[:200], flush=True)
-            post_done = True
+            post_done = True; board_s += time.time() - _t
         if any(x[0] not in bdone for x in BOARDS.get(part, [])): fh.flush(); fo_.flush()     # 판 계산이 오늘 수집 파일(옵션·09:30 지수)을 바로 읽도록
-        boards_due(part, bdone, k, code)
+        _t = time.time(); boards_due(part, bdone, k, code); board_s += time.time() - _t
         if time.time() - last_commit > 1800:
+            _t = time.time()
             fh.flush(); fx.flush(); fp.flush(); fo_.flush(); fs_.flush()
-            meta[day + "_" + part].update(calls_now=k.calls, errors_now=k.errors)
+            meta[day + "_" + part].update(calls_now=k.calls, errors_now=k.errors, loop=lp)
             json.dump(meta, open(meta_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
             commit(a.out, ["flow"], f"장중 선물 수급 {tn:%Y-%m-%d %H:%M}", "intraday-flow"); last_commit = time.time()
+            git_s += time.time() - _t
+        loop_note(lp, tn.strftime("%H:%M:%S"), time.time() - tick, k.calls - c0, k.errors - e0, git_s, board_s)
         time.sleep(max(0.0, a.interval - (time.time() - tick)))
     fh.close(); fx.close(); fp.close(); fo_.close(); fs_.close()
-    meta[day + "_" + part].update(rows=n, calls=k.calls, errors=k.errors, sides="x 5초·prog 30초·opt 60초·spread 60초", spread_rows=n_sp)
+    meta[day + "_" + part].update(rows=n, calls=k.calls, errors=k.errors, sides="x 5초·prog 30초·opt 60초·spread 60초", spread_rows=n_sp, loop=lp)
     json.dump(meta, open(meta_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"끝: {n}행 · 호출 {k.calls} · 오류 {k.errors}", flush=True)
     if part != "test": commit(a.out, ["flow"], f"장중 선물 수급 {now():%Y-%m-%d %H:%M} ({part})", "intraday-flow")
