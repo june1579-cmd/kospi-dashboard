@@ -1,23 +1,69 @@
 {
- "built": "2026-12-08 11:36 KST",
+ "built": "2026-12-08 22:42 KST",
  "rows": [
   {
    "board": "reach",
    "label": "장중 도달 확률",
    "sub": "06:50판",
-   "n": 14,
-   "n_live": 8,
+   "n": 16,
+   "n_live": 10,
    "first": "2026-11-27",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "범위": {
-     "n": 14,
-     "ok": 10,
-     "rate": 71.4
+     "n": 16,
+     "ok": 12,
+     "rate": 75.0
     }
    },
-   "brier": 0.2061,
-   "brier_n": 14,
+   "brier": 0.1979,
+   "brier_n": 16,
+   "miss_n": 4,
+   "recent": {
+    "n": 5,
+    "miss": 0
+   }
+  },
+  {
+   "board": "reach",
+   "label": "장중 도달 확률",
+   "sub": "08:10판",
+   "n": 10,
+   "n_live": 10,
+   "first": "2026-12-02",
+   "last": "2026-12-08",
+   "checks": {
+    "범위": {
+     "n": 10,
+     "ok": 5,
+     "rate": 50.0
+    }
+   },
+   "brier": 0.2685,
+   "brier_n": 10,
+   "miss_n": 5,
+   "recent": {
+    "n": 5,
+    "miss": 2
+   }
+  },
+  {
+   "board": "reach",
+   "label": "장중 도달 확률",
+   "sub": "08:50판",
+   "n": 10,
+   "n_live": 10,
+   "first": "2026-12-02",
+   "last": "2026-12-08",
+   "checks": {
+    "범위": {
+     "n": 10,
+     "ok": 6,
+     "rate": 60.0
+    }
+   },
+   "brier": 0.2553,
+   "brier_n": 10,
    "miss_n": 4,
    "recent": {
     "n": 5,
@@ -27,67 +73,21 @@
   {
    "board": "reach",
    "label": "장중 도달 확률",
-   "sub": "08:10판",
-   "n": 8,
-   "n_live": 8,
-   "first": "2026-12-02",
-   "last": "2026-12-07",
+   "sub": "09:10판",
+   "n": 16,
+   "n_live": 10,
+   "first": "2026-11-27",
+   "last": "2026-12-08",
    "checks": {
     "범위": {
-     "n": 8,
-     "ok": 3,
-     "rate": 37.5
-    }
-   },
-   "brier": 0.2954,
-   "brier_n": 8,
-   "miss_n": 5,
-   "recent": {
-    "n": 5,
-    "miss": 4
-   }
-  },
-  {
-   "board": "reach",
-   "label": "장중 도달 확률",
-   "sub": "08:50판",
-   "n": 8,
-   "n_live": 8,
-   "first": "2026-12-02",
-   "last": "2026-12-07",
-   "checks": {
-    "범위": {
-     "n": 8,
-     "ok": 4,
+     "n": 16,
+     "ok": 8,
      "rate": 50.0
     }
    },
-   "brier": 0.2693,
-   "brier_n": 8,
-   "miss_n": 4,
-   "recent": {
-    "n": 5,
-    "miss": 3
-   }
-  },
-  {
-   "board": "reach",
-   "label": "장중 도달 확률",
-   "sub": "09:10판",
-   "n": 14,
-   "n_live": 8,
-   "first": "2026-11-27",
-   "last": "2026-12-07",
-   "checks": {
-    "범위": {
-     "n": 14,
-     "ok": 8,
-     "rate": 57.1
-    }
-   },
-   "brier": 0.1763,
-   "brier_n": 14,
-   "miss_n": 6,
+   "brier": 0.1909,
+   "brier_n": 16,
+   "miss_n": 8,
    "recent": {
     "n": 5,
     "miss": 3
@@ -97,42 +97,42 @@
    "board": "reach",
    "label": "장중 도달 확률",
    "sub": "10:00판",
-   "n": 8,
-   "n_live": 8,
+   "n": 10,
+   "n_live": 10,
    "first": "2026-12-02",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "범위": {
-     "n": 8,
-     "ok": 6,
-     "rate": 75.0
+     "n": 10,
+     "ok": 8,
+     "rate": 80.0
     }
    },
-   "brier": 0.145,
-   "brier_n": 8,
+   "brier": 0.1421,
+   "brier_n": 10,
    "miss_n": 2,
    "recent": {
     "n": 5,
-    "miss": 2
+    "miss": 0
    }
   },
   {
    "board": "reach",
    "label": "장중 도달 확률",
    "sub": "13:00판",
-   "n": 10,
-   "n_live": 8,
+   "n": 12,
+   "n_live": 10,
    "first": "2026-12-01",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "범위": {
-     "n": 10,
-     "ok": 10,
+     "n": 12,
+     "ok": 12,
      "rate": 100.0
     }
    },
-   "brier": 0.0007,
-   "brier_n": 10,
+   "brier": 0.0091,
+   "brier_n": 12,
    "miss_n": 0,
    "recent": {
     "n": 5,
@@ -143,19 +143,19 @@
    "board": "reach",
    "label": "장중 도달 확률",
    "sub": "14:50판",
-   "n": 10,
-   "n_live": 8,
+   "n": 12,
+   "n_live": 10,
    "first": "2026-12-01",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "범위": {
-     "n": 10,
-     "ok": 10,
+     "n": 12,
+     "ok": 12,
      "rate": 100.0
     }
    },
-   "brier": 0.0,
-   "brier_n": 10,
+   "brier": 0.001,
+   "brier_n": 12,
    "miss_n": 0,
    "recent": {
     "n": 5,
@@ -166,19 +166,19 @@
    "board": "reach",
    "label": "장중 도달 확률",
    "sub": "16:20판",
-   "n": 16,
-   "n_live": 8,
+   "n": 18,
+   "n_live": 10,
    "first": "2026-11-26",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "범위": {
-     "n": 16,
-     "ok": 14,
-     "rate": 87.5
+     "n": 18,
+     "ok": 16,
+     "rate": 88.9
     }
    },
-   "brier": 0.2275,
-   "brier_n": 16,
+   "brier": 0.2211,
+   "brier_n": 18,
    "miss_n": 2,
    "recent": {
     "n": 5,
@@ -189,76 +189,76 @@
    "board": "reach",
    "label": "장중 도달 확률",
    "sub": "20:10판",
-   "n": 8,
-   "n_live": 8,
+   "n": 10,
+   "n_live": 10,
    "first": "2026-12-02",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "범위": {
-     "n": 8,
-     "ok": 7,
-     "rate": 87.5
+     "n": 10,
+     "ok": 9,
+     "rate": 90.0
     }
    },
-   "brier": 0.2523,
-   "brier_n": 8,
+   "brier": 0.2462,
+   "brier_n": 10,
    "miss_n": 1,
    "recent": {
     "n": 5,
-    "miss": 1
+    "miss": 0
    }
   },
   {
    "board": "verdict",
    "label": "통합 결론",
    "sub": "아침 · 1거래일 뒤",
-   "n": 8,
-   "n_live": 8,
+   "n": 12,
+   "n_live": 12,
    "first": "2026-12-03",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "방향": {
-     "n": 8,
+     "n": 12,
      "ok": 5,
-     "rate": 62.5
+     "rate": 41.7
     },
     "범위": {
-     "n": 8,
-     "ok": 7,
-     "rate": 87.5
+     "n": 12,
+     "ok": 11,
+     "rate": 91.7
     }
    },
-   "brier": 0.204,
-   "brier_n": 8,
-   "miss_n": 3,
+   "brier": 0.3133,
+   "brier_n": 12,
+   "miss_n": 7,
    "recent": {
     "n": 5,
-    "miss": 2
+    "miss": 4
    }
   },
   {
    "board": "verdict",
    "label": "통합 결론",
    "sub": "아침 · 2~10거래일 뒤",
-   "n": 9,
-   "n_live": 9,
+   "n": 17,
+   "n_live": 17,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "방향": {
-     "n": 9,
+     "n": 17,
      "ok": 0,
      "rate": 0.0
     },
     "범위": {
-     "n": 9,
-     "ok": 9,
+     "n": 17,
+     "ok": 17,
      "rate": 100.0
     }
    },
-   "brier": 0.2766,
-   "brier_n": 9,
-   "miss_n": 9,
+   "brier": 0.2922,
+   "brier_n": 17,
+   "miss_n": 17,
    "recent": {
     "n": 5,
     "miss": 5
@@ -268,56 +268,56 @@
    "board": "verdict",
    "label": "통합 결론",
    "sub": "장 마감 뒤 · 1거래일 뒤",
-   "n": 9,
-   "n_live": 9,
+   "n": 12,
+   "n_live": 12,
    "first": "2026-12-03",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "방향": {
-     "n": 9,
-     "ok": 3,
-     "rate": 33.3
+     "n": 12,
+     "ok": 5,
+     "rate": 41.7
     },
     "범위": {
-     "n": 7,
-     "ok": 5,
-     "rate": 71.4
+     "n": 9,
+     "ok": 7,
+     "rate": 77.8
     }
    },
-   "brier": 0.265,
-   "brier_n": 9,
-   "miss_n": 6,
+   "brier": 0.2581,
+   "brier_n": 12,
+   "miss_n": 7,
    "recent": {
     "n": 5,
-    "miss": 5
+    "miss": 3
    }
   },
   {
    "board": "verdict",
    "label": "통합 결론",
    "sub": "장 마감 뒤 · 2~10거래일 뒤",
-   "n": 9,
-   "n_live": 9,
+   "n": 18,
+   "n_live": 18,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "방향": {
-     "n": 9,
-     "ok": 0,
-     "rate": 0.0
+     "n": 18,
+     "ok": 2,
+     "rate": 11.1
     },
     "범위": {
-     "n": 8,
-     "ok": 8,
+     "n": 15,
+     "ok": 15,
      "rate": 100.0
     }
    },
-   "brier": 0.2888,
-   "brier_n": 9,
-   "miss_n": 9,
+   "brier": 0.2825,
+   "brier_n": 18,
+   "miss_n": 16,
    "recent": {
     "n": 5,
-    "miss": 5
+    "miss": 3
    }
   },
   {
@@ -456,25 +456,58 @@
    "board": "fo",
    "label": "선물옵션",
    "sub": "코스피200 · 개장 직후",
-   "n": 8,
-   "n_live": 5,
+   "n": 9,
+   "n_live": 6,
    "first": "2026-11-26",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "방향": {
-     "n": 8,
+     "n": 9,
      "ok": 6,
-     "rate": 75.0
+     "rate": 66.7
     },
     "고점 범위": {
-     "n": 8,
+     "n": 9,
      "ok": 4,
-     "rate": 50.0
+     "rate": 44.4
     },
     "저점 범위": {
-     "n": 8,
-     "ok": 5,
-     "rate": 62.5
+     "n": 9,
+     "ok": 6,
+     "rate": 66.7
+    }
+   },
+   "brier": null,
+   "brier_n": 0,
+   "miss_n": 6,
+   "recent": {
+    "n": 5,
+    "miss": 4
+   }
+  },
+  {
+   "board": "fo",
+   "label": "선물옵션",
+   "sub": "코스피200 · 아침",
+   "n": 9,
+   "n_live": 5,
+   "first": "2026-11-26",
+   "last": "2026-12-08",
+   "checks": {
+    "방향": {
+     "n": 9,
+     "ok": 6,
+     "rate": 66.7
+    },
+    "고점 범위": {
+     "n": 9,
+     "ok": 7,
+     "rate": 77.8
+    },
+    "저점 범위": {
+     "n": 9,
+     "ok": 7,
+     "rate": 77.8
     }
    },
    "brier": null,
@@ -488,91 +521,58 @@
   {
    "board": "fo",
    "label": "선물옵션",
-   "sub": "코스피200 · 아침",
-   "n": 8,
-   "n_live": 4,
-   "first": "2026-11-26",
-   "last": "2026-12-07",
-   "checks": {
-    "방향": {
-     "n": 8,
-     "ok": 6,
-     "rate": 75.0
-    },
-    "고점 범위": {
-     "n": 8,
-     "ok": 6,
-     "rate": 75.0
-    },
-    "저점 범위": {
-     "n": 8,
-     "ok": 6,
-     "rate": 75.0
-    }
-   },
-   "brier": null,
-   "brier_n": 0,
-   "miss_n": 4,
-   "recent": {
-    "n": 5,
-    "miss": 2
-   }
-  },
-  {
-   "board": "fo",
-   "label": "선물옵션",
    "sub": "코스피200 · 야간 갱신",
-   "n": 8,
-   "n_live": 2,
+   "n": 9,
+   "n_live": 3,
    "first": "2026-11-26",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "방향": {
-     "n": 8,
+     "n": 9,
      "ok": 6,
-     "rate": 75.0
+     "rate": 66.7
     },
     "고점 범위": {
-     "n": 8,
-     "ok": 6,
-     "rate": 75.0
+     "n": 9,
+     "ok": 7,
+     "rate": 77.8
     },
     "저점 범위": {
-     "n": 8,
-     "ok": 6,
-     "rate": 75.0
+     "n": 9,
+     "ok": 8,
+     "rate": 88.9
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 4,
+   "miss_n": 5,
    "recent": {
     "n": 5,
-    "miss": 2
+    "miss": 3
    }
   },
   {
    "board": "fo",
    "label": "선물옵션",
    "sub": "코스피200 · 전날 저녁",
-   "n": 8,
-   "n_live": 4,
+   "n": 9,
+   "n_live": 5,
    "first": "2026-11-26",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "방향": {
-     "n": 8,
-     "ok": 6,
-     "rate": 75.0
+     "n": 9,
+     "ok": 7,
+     "rate": 77.8
     },
     "고점 범위": {
-     "n": 8,
-     "ok": 7,
-     "rate": 87.5
+     "n": 9,
+     "ok": 8,
+     "rate": 88.9
     },
     "저점 범위": {
-     "n": 8,
-     "ok": 8,
+     "n": 9,
+     "ok": 9,
      "rate": 100.0
     }
    },
@@ -588,25 +588,25 @@
    "board": "paper",
    "label": "모의투자",
    "sub": "06:50판 방향",
-   "n": 3,
-   "n_live": 1,
+   "n": 5,
+   "n_live": 2,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 3,
+     "n": 5,
      "ok": 0,
      "rate": 0.0
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 3,
+   "miss_n": 5,
    "recent": {
-    "n": 3,
-    "miss": 3
+    "n": 5,
+    "miss": 5
    },
-   "net_sum": -11.54
+   "net_sum": -19.34
   },
   {
    "board": "paper",
@@ -636,73 +636,73 @@
    "board": "paper",
    "label": "모의투자",
    "sub": "09:10판 방향",
-   "n": 3,
-   "n_live": 1,
+   "n": 5,
+   "n_live": 2,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 3,
+     "n": 5,
      "ok": 0,
      "rate": 0.0
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 3,
+   "miss_n": 5,
    "recent": {
-    "n": 3,
-    "miss": 3
+    "n": 5,
+    "miss": 5
    },
-   "net_sum": -10.11
+   "net_sum": -14.89
   },
   {
    "board": "paper",
    "label": "모의투자",
    "sub": "16:20판 방향",
-   "n": 3,
-   "n_live": 1,
+   "n": 5,
+   "n_live": 2,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 3,
-     "ok": 0,
-     "rate": 0.0
+     "n": 5,
+     "ok": 2,
+     "rate": 40.0
     }
    },
    "brier": null,
    "brier_n": 0,
    "miss_n": 3,
    "recent": {
-    "n": 3,
+    "n": 5,
     "miss": 3
    },
-   "net_sum": -11.54
+   "net_sum": -4.28
   },
   {
    "board": "paper",
    "label": "모의투자",
    "sub": "1거래일 방향 확률",
-   "n": 3,
-   "n_live": 1,
+   "n": 5,
+   "n_live": 2,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 3,
+     "n": 5,
      "ok": 0,
      "rate": 0.0
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 3,
+   "miss_n": 5,
    "recent": {
-    "n": 3,
-    "miss": 3
+    "n": 5,
+    "miss": 5
    },
-   "net_sum": -11.54
+   "net_sum": -19.34
   },
   {
    "board": "paper",
@@ -732,49 +732,49 @@
    "board": "paper",
    "label": "모의투자",
    "sub": "VIX − 실현 변동성 신호",
-   "n": 3,
-   "n_live": 1,
+   "n": 5,
+   "n_live": 2,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 3,
-     "ok": 0,
-     "rate": 0.0
+     "n": 5,
+     "ok": 2,
+     "rate": 40.0
     }
    },
    "brier": null,
    "brier_n": 0,
    "miss_n": 3,
    "recent": {
-    "n": 3,
+    "n": 5,
     "miss": 3
    },
-   "net_sum": -11.54
+   "net_sum": -4.28
   },
   {
    "board": "paper",
    "label": "모의투자",
    "sub": "강세 테마 대장주",
-   "n": 6,
-   "n_live": 2,
+   "n": 10,
+   "n_live": 4,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 6,
-     "ok": 2,
-     "rate": 33.3
+     "n": 10,
+     "ok": 4,
+     "rate": 40.0
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 4,
+   "miss_n": 6,
    "recent": {
     "n": 5,
-    "miss": 3
+    "miss": 2
    },
-   "net_sum": -5.34
+   "net_sum": -3.3
   },
   {
    "board": "paper",
@@ -804,73 +804,73 @@
    "board": "paper",
    "label": "모의투자",
    "sub": "매수·매도 최적화 신호",
-   "n": 3,
-   "n_live": 1,
+   "n": 5,
+   "n_live": 2,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 3,
+     "n": 5,
      "ok": 3,
-     "rate": 100.0
+     "rate": 60.0
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 0,
+   "miss_n": 2,
    "recent": {
-    "n": 3,
-    "miss": 0
+    "n": 5,
+    "miss": 2
    },
-   "net_sum": 11.47
+   "net_sum": 3.67
   },
   {
    "board": "paper",
    "label": "모의투자",
    "sub": "매일 시가 매수·15:15 매도",
-   "n": 1,
-   "n_live": 1,
+   "n": 2,
+   "n_live": 2,
    "first": "2026-12-07",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 1,
-     "ok": 0,
-     "rate": 0.0
+     "n": 2,
+     "ok": 1,
+     "rate": 50.0
     }
    },
    "brier": null,
    "brier_n": 0,
    "miss_n": 1,
    "recent": {
-    "n": 1,
+    "n": 2,
     "miss": 1
    },
-   "net_sum": -2.45
+   "net_sum": 1.18
   },
   {
    "board": "paper",
    "label": "모의투자",
    "sub": "매일 시가 인버스 매수·15:15 매도",
-   "n": 1,
-   "n_live": 1,
+   "n": 2,
+   "n_live": 2,
    "first": "2026-12-07",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 1,
+     "n": 2,
      "ok": 1,
-     "rate": 100.0
+     "rate": 50.0
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 0,
+   "miss_n": 1,
    "recent": {
-    "n": 1,
-    "miss": 0
+    "n": 2,
+    "miss": 1
    },
-   "net_sum": 2.41
+   "net_sum": -1.49
   },
   {
    "board": "paper",
@@ -899,26 +899,50 @@
   {
    "board": "paper",
    "label": "모의투자",
-   "sub": "분 단위 흐름",
-   "n": 1,
-   "n_live": 0,
-   "first": "2026-12-07",
-   "last": "2026-12-07",
+   "sub": "방향 합의",
+   "n": 2,
+   "n_live": 1,
+   "first": "2026-12-08",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 1,
+     "n": 2,
      "ok": 0,
      "rate": 0.0
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 1,
+   "miss_n": 2,
    "recent": {
-    "n": 1,
-    "miss": 1
+    "n": 2,
+    "miss": 2
    },
-   "net_sum": -2.23
+   "net_sum": -4.78
+  },
+  {
+   "board": "paper",
+   "label": "모의투자",
+   "sub": "분 단위 흐름",
+   "n": 3,
+   "n_live": 1,
+   "first": "2026-12-07",
+   "last": "2026-12-08",
+   "checks": {
+    "수익": {
+     "n": 3,
+     "ok": 0,
+     "rate": 0.0
+    }
+   },
+   "brier": null,
+   "brier_n": 0,
+   "miss_n": 3,
+   "recent": {
+    "n": 3,
+    "miss": 3
+   },
+   "net_sum": -4.77
   },
   {
    "board": "paper",
@@ -948,25 +972,25 @@
    "board": "paper",
    "label": "모의투자",
    "sub": "야간선물·간밤 미국 → 한국 장",
-   "n": 3,
-   "n_live": 1,
+   "n": 5,
+   "n_live": 2,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 3,
+     "n": 5,
      "ok": 1,
-     "rate": 33.3
+     "rate": 20.0
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 2,
+   "miss_n": 4,
    "recent": {
-    "n": 3,
-    "miss": 2
+    "n": 5,
+    "miss": 4
    },
-   "net_sum": -1.56
+   "net_sum": -4.8
   },
   {
    "board": "paper",
@@ -1020,58 +1044,10 @@
    "board": "paper",
    "label": "모의투자",
    "sub": "장 초반 흐름",
-   "n": 1,
-   "n_live": 0,
-   "first": "2026-12-07",
-   "last": "2026-12-07",
-   "checks": {
-    "수익": {
-     "n": 1,
-     "ok": 1,
-     "rate": 100.0
-    }
-   },
-   "brier": null,
-   "brier_n": 0,
-   "miss_n": 0,
-   "recent": {
-    "n": 1,
-    "miss": 0
-   },
-   "net_sum": 0.47
-  },
-  {
-   "board": "paper",
-   "label": "모의투자",
-   "sub": "장중 선물 개인 수급",
-   "n": 1,
-   "n_live": 0,
-   "first": "2026-12-07",
-   "last": "2026-12-07",
-   "checks": {
-    "수익": {
-     "n": 1,
-     "ok": 1,
-     "rate": 100.0
-    }
-   },
-   "brier": null,
-   "brier_n": 0,
-   "miss_n": 0,
-   "recent": {
-    "n": 1,
-    "miss": 0
-   },
-   "net_sum": 1.01
-  },
-  {
-   "board": "paper",
-   "label": "모의투자",
-   "sub": "장중 선물 외국인 수급",
    "n": 3,
    "n_live": 1,
-   "first": "2026-12-04",
-   "last": "2026-12-07",
+   "first": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
      "n": 3,
@@ -1086,103 +1062,151 @@
     "n": 3,
     "miss": 0
    },
-   "net_sum": 9.53
+   "net_sum": 3.71
+  },
+  {
+   "board": "paper",
+   "label": "모의투자",
+   "sub": "장중 선물 개인 수급",
+   "n": 3,
+   "n_live": 1,
+   "first": "2026-12-07",
+   "last": "2026-12-08",
+   "checks": {
+    "수익": {
+     "n": 3,
+     "ok": 3,
+     "rate": 100.0
+    }
+   },
+   "brier": null,
+   "brier_n": 0,
+   "miss_n": 0,
+   "recent": {
+    "n": 3,
+    "miss": 0
+   },
+   "net_sum": 5.97
+  },
+  {
+   "board": "paper",
+   "label": "모의투자",
+   "sub": "장중 선물 외국인 수급",
+   "n": 5,
+   "n_live": 2,
+   "first": "2026-12-04",
+   "last": "2026-12-08",
+   "checks": {
+    "수익": {
+     "n": 5,
+     "ok": 5,
+     "rate": 100.0
+    }
+   },
+   "brier": null,
+   "brier_n": 0,
+   "miss_n": 0,
+   "recent": {
+    "n": 5,
+    "miss": 0
+   },
+   "net_sum": 14.49
   },
   {
    "board": "paper",
    "label": "모의투자",
    "sub": "재진입 조합 상태",
-   "n": 1,
-   "n_live": 0,
+   "n": 3,
+   "n_live": 1,
    "first": "2026-12-07",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 1,
-     "ok": 0,
-     "rate": 0.0
+     "n": 3,
+     "ok": 2,
+     "rate": 66.7
     }
    },
    "brier": null,
    "brier_n": 0,
    "miss_n": 1,
    "recent": {
-    "n": 1,
+    "n": 3,
     "miss": 1
    },
-   "net_sum": -2.45
+   "net_sum": 4.81
   },
   {
    "board": "paper",
    "label": "모의투자",
    "sub": "저녁 강세 테마 대장주",
-   "n": 4,
-   "n_live": 1,
+   "n": 9,
+   "n_live": 4,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 4,
-     "ok": 1,
-     "rate": 25.0
+     "n": 9,
+     "ok": 2,
+     "rate": 22.2
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 3,
+   "miss_n": 7,
    "recent": {
-    "n": 4,
-    "miss": 3
+    "n": 5,
+    "miss": 4
    },
-   "net_sum": 0.4
+   "net_sum": 0.97
   },
   {
    "board": "paper",
    "label": "모의투자",
    "sub": "정밀 검증 확률·국면",
-   "n": 3,
-   "n_live": 1,
+   "n": 5,
+   "n_live": 2,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 3,
-     "ok": 1,
-     "rate": 33.3
+     "n": 5,
+     "ok": 3,
+     "rate": 60.0
     }
    },
    "brier": null,
    "brier_n": 0,
    "miss_n": 2,
    "recent": {
-    "n": 3,
+    "n": 5,
     "miss": 2
    },
-   "net_sum": 1.75
+   "net_sum": 9.01
   },
   {
    "board": "paper",
    "label": "모의투자",
    "sub": "통합 명단 상위 종목",
-   "n": 9,
-   "n_live": 3,
+   "n": 15,
+   "n_live": 6,
    "first": "2026-12-04",
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "checks": {
     "수익": {
-     "n": 9,
-     "ok": 6,
+     "n": 15,
+     "ok": 10,
      "rate": 66.7
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 3,
+   "miss_n": 5,
    "recent": {
     "n": 5,
-    "miss": 0
+    "miss": 2
    },
-   "net_sum": 41.14
+   "net_sum": 45.9
   },
   {
    "board": "lead",
