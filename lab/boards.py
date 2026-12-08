@@ -71,7 +71,11 @@ def _verdict(root):
             continue
         base, actual = num(r.get('base_close')), num(r.get('actual'))
         lo80, hi80 = num(r.get('lo80')), num(r.get('hi80'))
-        checks = {'방향': bool(r.get('hit'))}
+        # 2026-12-08 연구소: 기준 종가가 빈 줄(코스피200 '장 마감 뒤')은 판의 채점 식이 실제와 상관없이 '내렸다'로 계산한다(운영 대기열 U-1207-6).
+        #   12/08 에 실제로는 맞은 예측 2줄이 '틀림'으로 적혔다. 연구소는 채점을 새로 하지 않으므로 그런 줄은 맞음·틀림으로 세지 않고 '판정 보류'로 둔다
+        #   (줄은 남기고 방향·확률 점수에서만 뺀다). 판이 기준 종가를 채우면 저절로 풀린다.
+        hold = base is None
+        checks = {} if hold else {'방향': bool(r.get('hit'))}
         miss = None
         if r.get('in_band') is not None:
             checks['범위'] = bool(r.get('in_band'))
@@ -88,7 +92,9 @@ def _verdict(root):
             'item': '%s %s거래일 뒤' % (r.get('target'), h), 'date': r.get('target_date'),
             'made': r.get('made'), 'live': True, 'late': False,
             'pred': '상승 확률 %s%%' % r.get('p_up'), 'actual': num(r.get('ret')), 'checks': checks,
-            'miss': miss, 'p': num(r.get('p_up')), 'brier': num(r.get('brier'))})
+            'miss': miss, 'p': num(r.get('p_up')), 'brier': None if hold else num(r.get('brier'))})
+        if hold:
+            out[-1]['hold'] = '기준 종가 빈칸 — 판정 보류(U-1207-6)'
     return out
 
 
