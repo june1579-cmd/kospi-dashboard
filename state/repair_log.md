@@ -2,6 +2,41 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-08 09:57 KST · upgrade:U-1207-5 · upgrade:U-1208-4 · upgrade:U-1208-5 · 업그레이드 요청 3건(U-1208-6 은 다음 회차)
+
+- **문제**: 수리 요청 4건, 모두 업그레이드 요청(고장 요청 없음, '모의투자 연구소' 항목 없음). 한 회차 3건 한도에 따라 `created` 가 이른 U-1207-5(승인·위험 높음), U-1208-4·U-1208-5(위험 낮음)를 했고, U-1208-6(운영 점검 가지별 크기)은 다음 회차 몫입니다.
+
+### upgrade:U-1207-5 · 연구소 시험 문 시험 가지 2개 지우기 — **못 함(도구 거부)**
+- **두 가지의 마지막 커밋**: `lab/20261207-gate-test-lock` 776312e98e900dc45f786dac166f5b1aa7fbba96 · `lab/20261207-gate-test-ok` 3981d8cab16844676ba0c80a60b3d060485ca620. lab-data `registry.json` 에 두 판정(fail·held)이 그대로 있음을 확인. main 코드·워크플로에서 두 가지를 읽는 곳은 없음(운영 점검 자료 `audit_7d.json` 의 가지 목록에만 나옴).
+- **원인**: 실행 문서대로 지우기 전에 태그 `archive/lab/20261207-gate-test-lock-20261208`·`archive/lab/20261207-gate-test-ok-20261208` 을 만들어 push 했으나 `HTTP 403`(RPC failed)으로 거부 — 두 번 시도 모두 같음. 같은 세션의 main 가지 push 는 정상이라 태그(가지 밖 ref) 쓰기가 이 세션에서 막힌 것으로 보입니다. 태그 없이 지우는 것은 실행 문서 위반이고, 다른 길(API 로 ref 만들기)은 거부 우회라 하지 않았습니다.
+- **한 일**: 없음(가지 그대로). 대기열 `failed` + "사용자 결정 필요".
+
+### upgrade:U-1208-4 · 감시 밖 워크플로 3개 넣기
+- **원인**: `opt-live.yml`·`lab-ledger.yml`·`paper-long.yml` 이 감시 RUNS 에 없었음(12/07 새로 생김).
+
+### upgrade:U-1208-5 · README 워크플로 설명에 빠진 5개
+- **원인**: 12/07 새로 생긴 워크플로 4개와 `money-hist-probe` 의 name 이 README.md 에 없었음.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| 가지 `lab/20261207-gate-test-lock`·`lab/20261207-gate-test-ok` | 있음 | 그대로 — 태그 push 403 거부로 지우지 않음 |
+| 태그 `archive/lab/20261207-gate-test-*-20261208` | 없음 | 없음(push 거부) |
+| `lab-data` 가지·그 밖의 `lab/` 실험 가지 | 그대로 | 수정 없음 |
+| `watchdog.py` RUNS 끝(run:fpanic-yearly 다음) | 39줄(+FRESH 22 = 항목 61개) | `run:opt-live`(need 1·grace_h 0·rerun False·repair True·event schedule) · `run:lab-ledger`(repair False) · `run:paper-long`(repair False) 세 줄, why 는 `do` 그대로, 줄마다 `# 2026-12-08 업그레이드 요청 U-1208-4`. 항목 64개. 커밋 2416fbd |
+| 다른 감시 항목·need·grace_h·세 워크플로 파일·cron·`ops/wake`·카톡 형식·`lab/`·`paper/` | 그대로 | 수정 없음 |
+| `README.md` 시스템 표 워크플로 칸 | 선물옵션 줄 `fo-dashboard`… · 돈의 흐름 줄 …`money-rt-probe` · 모의투자 연구소 줄 `paper` | `opt-live`(평일 08:55·12:22·16:20 — 옵션 행사가별 장중 실시간 중계·마감 뒤 임시값) · `money-hist-probe`(hist_probe.py 바뀔 때·손으로 — 과거 분 자료 출처 시험, 저장 없음) · `paper-long`(토 09:23·연구 작업 — 2015년부터 12년 일별 사전 시험) · `paper-opt0`(손·한 번 예약 — 만기일 1분봉 1년치 받기) · `paper-try`(손으로 — 시험용 계산, 저장 없음). 커밋 334a8d8 |
+| 워크플로 파일·README 다른 내용 | 그대로 | 수정 없음 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(화면 변경 아님) |
+| `ops/upgrade_queue.json` U-1207-5·U-1208-4·U-1208-5 | approved · open · open | failed · done · done(status·result·updated·by 만, 커밋 1f2daaf) |
+| 수리 요청 `upgrade:U-1207-5·U-1208-4·U-1208-5` | 열림 | 대기열 push 뒤 ops-sync 가 뺌(U-1207-5 는 failed 로 빠지지만 가지는 남아 있음) |
+| 수리 요청 `upgrade:U-1208-6` | 열림 | 그대로(다음 회차) |
+
+- **확인 결과**:
+  - U-1207-5: `git ls-remote --heads origin` 에 두 가지가 아직 있음(지우지 않음).
+  - U-1208-4: `py_compile` 통과. 저장소 복사본에서 `WATCHDOG_DRY=1` 실제 자료 → `감시: 항목 64개 · 열린 문제 0개 · 알림 0통 · 확인 불가 0개`(61 → 64, 새 세 줄 문제 없음 — 확인 기준의 57 → 60 은 그 뒤 다른 항목이 늘어난 것). opt-live: 12/08 08:55 깨우기 47949045582 진행 중(판단 미룸), 12/08 05:50 늦게 온 예약 47916023726 은 바로 취소라 실패로 보지 않음. lab-ledger·paper-long 은 지금까지 손·연구 작업 실행만 있어(모두 성공) 첫 예약 실행부터 판정됩니다. `ops-audit` 손 실행 47957466736(09:51~09:53) **성공** — coverage.unwatched [] (0개).
+  - U-1208-5: 저장소 워크플로 name 전부를 README 와 대조 → 빠짐 0. 같은 ops-audit 실행에서 coverage.readme_missing []·summary.readme_missing 0·errors [].
+- **남은 일(사용자 결정 필요, 고치지 않음)**: U-1207-5 가지 2개는 태그를 만들 수 있는 곳(사용자 대화 또는 GitHub 화면)에서 ① 태그 두 개를 만든 뒤 가지를 지우거나 ② 태그 없이 지우기로 정해 주셔야 합니다. 되살릴 커밋 번호는 위에 적었습니다.
+
 ## 2026-12-07 09:58 KST · stale:usk · upgrade:U-1207-1 · upgrade:U-1207-2 · upgrade:U-1207-3 · 미국·한국 연동 자료(웹판 10절) 멈춤 + 업그레이드 요청 3건
 
 - **문제**: 수리 요청 4건 — 감시가 연 고장 요청 1건(`stale:usk`, 12/06 23:38부터)과 업그레이드 요청 3건(U-1207-1·2·3, 모두 위험 낮음·`open`). 고장 요청을 먼저 보고 업그레이드 3건을 했습니다(한 회차 3건 한도 안). U-1207-4 는 `needs_approval` 이라 이 회차 몫이 아닙니다.
