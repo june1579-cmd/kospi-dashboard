@@ -1,6 +1,6 @@
 {
  "v": 2,
- "asof": "2026-12-09 01:27 KST",
+ "asof": "2026-12-09 07:28 KST",
  "complete": "2026-12-07",
  "partial": [
   "2026-12-08"
@@ -40,8 +40,8 @@
   "compared": 0,
   "changed": 0
  },
- "calls": 119,
- "errors": 9,
+ "calls": 152,
+ "errors": 7,
  "syms": [
   "QQQ",
   "SPY",
