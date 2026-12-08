@@ -1,24 +1,6 @@
 {
  "open": [
   {
-   "key": "upgrade:U-1207-5",
-   "label": "업그레이드 U-1207-5 · 대시보드 연구소",
-   "text": "연구소 시험 문 설치 시험에 쓴 가지 2개 지우기 — lab/20261207-gate-test-lock·lab/20261207-gate-test-ok — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1207-5(do·check) · 위험 높음 · 사용자 승인됨",
-   "since": "2026-12-07 16:05"
-  },
-  {
-   "key": "upgrade:U-1208-4",
-   "label": "업그레이드 U-1208-4 · 감시·수리·업그레이드",
-   "text": "감시 밖 워크플로 3개 넣기 — 옵션 장중 실시간(opt-live)·연구소 매일 계산(lab-ledger)·12년 사전 시험(paper-long) — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1208-4(do·check) · 위험 낮음",
-   "since": "2026-12-08 08:48"
-  },
-  {
-   "key": "upgrade:U-1208-5",
-   "label": "업그레이드 U-1208-5 · 감시·수리·업그레이드",
-   "text": "README 워크플로 설명에 빠진 5개 적기 — opt-live·paper-long·paper-opt0·paper-try·money-hist-probe — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1208-5(do·check) · 위험 낮음",
-   "since": "2026-12-08 08:48"
-  },
-  {
    "key": "upgrade:U-1208-6",
    "label": "업그레이드 U-1208-6 · 감시·수리·업그레이드",
    "text": "운영 점검에 가지별 크기 더하기 — 저장소가 43시간에 +77.6MB 늘었는데 어디서 늘었는지 숫자가 없음 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1208-6(do·check) · 위험 낮음",

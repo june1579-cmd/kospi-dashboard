@@ -902,18 +902,18 @@
   {
    "id": "U-1207-5",
    "created": "2026-12-07 16:05",
-   "by": "대시보드 연구소(설치)",
+   "by": "수리 에이전트",
    "system": "대시보드 연구소",
    "kind": "불필요",
    "risk": "높음",
-   "status": "approved",
+   "status": "failed",
    "title": "연구소 시험 문 설치 시험에 쓴 가지 2개 지우기 — lab/20261207-gate-test-lock·lab/20261207-gate-test-ok",
    "evidence": "2026-12-07 연구소 1단계 설치 때 시험 문(lab-gate)이 잠금 파일을 건드린 가지를 탈락시키고(gate-test-lock → fail) 허용 범위 안의 변경은 보류로 판정하는지(gate-test-ok → held) 확인하려고 올린 가지. 판정은 lab-data 가지의 gate/ 와 registry.json 에 남아 있어 가지는 더 필요 없음. 설치한 대화에서는 가지 삭제가 막혀 있어 지우지 못함. main 의 코드·워크플로에서 이 두 가지를 읽는 곳 없음.",
    "do": "사용자 결정(지우기). 승인하면 수리 에이전트가 두 가지의 마지막 커밋 번호를 state/repair_log.md 에 적고 `git push origin --delete lab/20261207-gate-test-lock lab/20261207-gate-test-ok`. 하지 말 것: lab-data 가지(연구소 기록)와 그 밖의 lab/ 실험 가지 지우기.",
    "check": "`git ls-remote --heads origin` 에 두 이름 없음. lab-data 의 registry.json 에 두 판정이 그대로 남아 있음.",
    "effect": "가지 2개 줄어듦. 실행·화면·카톡은 그대로.",
-   "result": "2026-12-07 사용자 승인(\"U-1207-5 승인\") — 수리 에이전트가 진행",
-   "updated": "2026-12-07 21:00"
+   "result": "못 함(도구 거부): 지우기 전 만들 태그 archive/lab/20261207-gate-test-lock-20261208·-ok-20261208 push 가 HTTP 403 으로 거부돼 가지를 지우지 않음(우회 안 함). 두 가지 그대로 — 마지막 커밋 lock 776312e·ok 3981d8c. 태그·가지 삭제 권한이 있는 대화나 GitHub 화면에서 처리 필요(사용자 결정 필요).",
+   "updated": "2026-12-08 09:56"
   },
   {
    "id": "U-1207-6",
@@ -982,34 +982,34 @@
   {
    "id": "U-1208-4",
    "created": "2026-12-08 08:48",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "감시 밖 워크플로 3개 넣기 — 옵션 장중 실시간(opt-live)·연구소 매일 계산(lab-ledger)·12년 사전 시험(paper-long)",
    "evidence": "audit_7d.json(12/08 07:18) coverage.unwatched 5개: lab-gate·lab-ledger·opt-live·paper-long·paper-opt0(모두 12/07 새로 생김 — U-1207-3 뒤 0개였음). opt-live 는 장중 08:55·12:22 실시간 중계와 16:20 마감 뒤 1,640종목 임시값(→ fo-dashboard 가 이어 계산, 16:35쯤 웹판)을 맡고, 첫날 GitHub 예약이 한 번도 안 와 12/07 저녁 깨우기 대상에 넣음(12/07 test 0.7분·live 177.8분·final 9.5분 성공, 12/08 05:50 늦게 온 예약 스스로 취소) — 실패해도 지금은 아무도 모름. lab-ledger(평일 21:45 연구소 공통 장부·성적표, 7일 7/7)·paper-long(토 09:23 + 연구 작업이 부름, 7일 2/2)도 같음. lab-gate(실험 가지 push 때만 — 12/07 47766533184 는 '탈락해야 함' 시험이라 일부러 실패)·paper-opt0(손·한 번 예약)·paper-try(시험용, 저장 없음)는 업그레이드 에이전트가 ops/systems.json no_watch 에 까닭과 함께 넣음(12/08, 이 항목과 별개).",
    "do": "watchdog.py 의 RUNS 끝(run:fpanic-yearly 다음)에 세 줄만: dict(key='run:opt-live', wf='opt-live.yml', br='main', label='선물옵션 행사가별 장중·마감 뒤 임시값', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음 — 마감 뒤 값은 19:17 fo-dashboard KRX 값이 대신함') · dict(key='run:lab-ledger', wf='lab-ledger.yml', br='main', label='대시보드 연구소 매일 계산', need=1, grace_h=0, rerun=False, repair=False, event='schedule', why='연구소 총괄(월~토 22:40)이 확인·다시 부름 — 잠금 파일은 그 작업 담당') · dict(key='run:paper-long', wf='paper-long.yml', br='main', label='모의투자 12년 일별 사전 시험', need=1, grace_h=0, rerun=False, repair=False, event='schedule', why='한국투자 조회가 있어 장중에 다시 돌리지 않음 — 모의투자 연구 작업(매일 21:37)이 부름'). 줄마다 '# 2026-12-08 업그레이드 요청 U-1208-4' 주석(money-rt·paper 줄과 같은 꼴). 하지 말 것: 다른 감시 항목·need·grace_h 값, 세 워크플로 파일·cron·깨우기 표(ops/wake), 카톡 형식·24시간 다시 알림 규칙 고치기. lab/·paper/ 아래 파일은 건드리지 않음.",
    "check": "python -m py_compile watchdog.py. WATCHDOG_DRY=1 로 실제 자료에 돌려 항목 수가 3개 늘고(57 → 60) 새 세 줄에 문제 없음(opt-live 12/07 final 47806046849·lab-ledger 12/08 00:25 47853899697·paper-long 12/07 21:24 47819679813 모두 성공). 다음 ops-audit 의 coverage.unwatched 가 빈 목록(0개).",
    "effect": "옵션 장중 실시간·연구소 매일 계산·12년 사전 시험이 실패하면 1시간 안에 알림(지금은 아무도 모름). 감시 밖 워크플로 5 → 0(나머지 3개는 no_watch 로 정리됨). 문제 없는 날의 카톡 수는 그대로.",
-   "result": "",
-   "updated": ""
+   "result": "watchdog.py RUNS 끝에 run:opt-live·run:lab-ledger·run:paper-long 3줄(do 그대로, 커밋 2416fbd). WATCHDOG_DRY=1: 항목 61 → 64·열린 문제 0·확인 불가 0. ops-audit 손 실행 47957466736 성공 — coverage.unwatched [] (0개). lab-ledger·paper-long 은 아직 예약 실행이 없어 첫 예약 실행부터 판정됨.",
+   "updated": "2026-12-08 09:56"
   },
   {
    "id": "U-1208-5",
    "created": "2026-12-08 08:48",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "README 워크플로 설명에 빠진 5개 적기 — opt-live·paper-long·paper-opt0·paper-try·money-hist-probe",
    "evidence": "audit_7d.json(12/08 07:18) coverage.readme_missing 5개(ops/audit.py 336줄 — README.md 에 워크플로 name 이 없는 것). 12/06 U-1206-8 뒤 0개였다가 12/07 새로 생긴 워크플로 4개(옵션 행사가별 장중·마감 뒤 임시값 opt-live, 모의투자 12년 일별 사전 시험 paper-long·옵션 만기일 1분봉 1년치 채우기 paper-opt0·시험용 계산 paper-try)와 돈의 흐름 시험 money-hist-probe 가 빠짐. 각 .github/workflows/<이름>.yml 맨 위 주석에 하는 일·도는 때가 적혀 있음.",
    "do": "README.md 에서 같은 대시보드의 다른 워크플로가 설명된 자리(선물옵션 → fo-dashboard 근처, 모의투자 → paper 근처, 돈의 흐름 시험 → money-rt-probe 근처)에 다섯 개를 한 줄씩 더함: 이름(name 그대로) · 도는 때 · 하는 일(그 yml 머리 주석을 30~60자로 줄임). 하지 말 것: 워크플로 파일·README 의 다른 내용 고치기, 머리 주석에 없는 내용 지어내기.",
    "check": "grep 으로 README.md 에 opt-live·paper-long·paper-opt0·paper-try·money-hist-probe 가 모두 있음. 다음 ops-audit(07:17 또는 손 실행)의 coverage.readme_missing 이 빈 목록, summary.readme_missing 0.",
    "effect": "README 빠짐 5 → 0 — 웹판 '운영 점검'의 빠짐 숫자가 0 이 되고, 저장소를 보는 사람이 새 워크플로가 무엇인지 바로 앎.",
-   "result": "",
-   "updated": ""
+   "result": "README.md 시스템 표 워크플로 칸(선물옵션·돈의 흐름·모의투자 연구소 줄)에 opt-live·money-hist-probe·paper-long·paper-opt0·paper-try 를 yml 머리 주석 요약과 함께 더함(커밋 334a8d8). ops-audit 손 실행 47957466736 성공 — coverage.readme_missing []·summary.readme_missing 0.",
+   "updated": "2026-12-08 09:56"
   },
   {
    "id": "U-1208-6",
