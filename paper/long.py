@@ -61,6 +61,25 @@ def trade(P, d, dn):
     return dict(date=d, net=round(g - k, 4), gross=round(g, 4), cost=round(k, 4), dir=dn)
 
 
+def futd(deriv):
+    """코스피200 최근월 선물 일별 시가(08:45)·종가(15:45) — deriv-research fut_front_daily.csv. 없으면 빈 dict(조용히 건너뜀). R-16(2026-12-08)"""
+    try:
+        f = pd.read_csv(os.path.join(deriv, 'fut_front_daily.csv'), dtype=str, encoding='utf-8-sig')
+        num = lambda v: pd.to_numeric(v.astype(str).str.replace(',', ''), errors='coerce')
+        f['d'] = f['TRD_DD'].astype(str).str[:10].str.replace('/', '-'); f['o'] = num(f['TDD_OPNPRC']); f['c'] = num(f['TDD_CLSPRC'])
+        f = f[f['TRD_DD'].astype(str).str.contains('주간') & (f['o'] > 0) & (f['c'] > 0)].drop_duplicates('d', keep='first')      # 야간 줄(2009-11~2020-12)이 같은 날짜로 섞여 있음 — 주간만
+        return {r.d: (float(r.o), float(r.c)) for r in f.itertuples()}
+    except Exception: return {}
+
+
+def trade_fut(FU, d, dn):
+    """같은 날 같은 방향을 선물로(상승 = 매수, 하락 = 매도). 비용 = 수수료 × 2 + 호가 1칸 × 2(잠금 규칙 cost.fut)"""
+    x = FU.get(d)
+    if not x: return None
+    o, c = x; g = dn * (c / o - 1) * 100; cf = C['fut']; k = cf['fee_pct'] * 2 + cf['sell_tax_pct'] + 2 * cf['tick'] * cf['slip_ticks'] / o * 100
+    return dict(date=d, net=round(g - k, 4), gross=round(g, 4), cost=round(k, 4), dir=dn)
+
+
 def trades_of(X, P, a, p, dates):
     out = []
     for d in dates:
@@ -91,7 +110,7 @@ def years(tr):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--pdata', required=True); ap.add_argument('--deriv', required=True)
+    ap = argparse.ArgumentParser(); ap.add_argument('--pdata', default='_pdata', help='paper-data 가지를 받아 둔 폴더(시험 계산 paper-try 도 이 이름으로 받음)'); ap.add_argument('--deriv', required=True)
     ap.add_argument('--out', default=os.path.join(ROOT, 'docs', 'paper', 'data', 'long.json')); ap.add_argument('--boards', type=int, default=2700, help='장중 도달 확률 판을 다시 계산할 날 수(0 = 하지 않음)')
     a_ = ap.parse_args(); t0 = time.time(); now = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
     k = None
@@ -117,6 +136,8 @@ def main():
             notes.append('장중 도달 확률 판의 긴 재계산을 하지 못함: ' + repr(e)[:120]); print(notes[-1], flush=True)
     cutf = RULES['gate']['select_frac']; out = []
     base = {nm: [t for t in (trade(P, d, dn) for d in dates) if t] for nm, dn in (('long', 1), ('short', -1))}
+    FU = futd(a_.deriv); base_f = {nm: [t for t in (trade_fut(FU, d, dn) for d in dates) if t] for nm, dn in (('long', 1), ('short', -1))}
+    print(f'선물 일별 {len(FU)}일(이 가운데 시험 날짜 {sum(1 for d in dates if d in FU)}일)', flush=True)
     for aid in LONG_IDS:
         a = A.BY_ID[aid]; V, dflt = variants(a)
         res = [(p, trades_of(X, P, a, p, dates)) for p in V]
@@ -143,11 +164,23 @@ def main():
             rec = [t for t in tr if t['date'] >= dates[-251]]
             return dict(text=R.ptext({k_: v for k_, v in p.items() if k_ not in FIX}) or '고정', all=R.stats(tr), sel=R.stats(sel), test=R.stats(test), p=R.boot_p(test, R.seed_of(aid + 'long')),
                         base=dict(long=R.r3(np.mean(bl)) if bl else None, short=R.r3(np.mean(bs)) if bs else None, uncond=bool(unc)), years=years(tr), recent=R.stats(rec))
+        def pack_fut(p, tr):                                    # 같은 방향·같은 날을 선물로 다시 셈(하락 쪽 인버스 ETF 비용이 커서 방향 실력이 묻히는지 보려는 것 — 표시만)
+            if not FU: return None
+            ft = [t for t in (trade_fut(FU, x['date'], x['dir']) for x in tr) if t]
+            if not ft: return None
+            sel, test = R.split(ft, cut); td = {t['date'] for t in test}
+            unc = A.one_sided(a, p); dn_ = next((t['dir'] for t in ft), 1)
+            bl = [t['net'] for t in base_f['long'] if (t['date'] >= cut if unc else t['date'] in td)] if not (unc and dn_ < 0) else []
+            bs = [t['net'] for t in base_f['short'] if (t['date'] >= cut if unc else t['date'] in td)] if not (unc and dn_ > 0) else []
+            return dict(all=R.stats(ft), sel=R.stats(sel), test=R.stats(test), p=R.boot_p(test, R.seed_of(aid + 'longfut')),
+                        base=dict(long=R.r3(np.mean(bl)) if bl else None, short=R.r3(np.mean(bs)) if bs else None, uncond=bool(unc)), years=years(ft))
         info = dict(id=aid, board=a['board'], name=a['name'], n_var=len(V), first=uni[0], last=uni[-1], days=len(uni), cut=cut, default=pack(dflt, dtr))
-        if best is not None and A.pkey(best[0]) != A.pkey(dflt): info['chal'] = pack(best[0], best[1])
+        info['default']['fut'] = pack_fut(dflt, dtr)
+        if best is not None and A.pkey(best[0]) != A.pkey(dflt): info['chal'] = pack(best[0], best[1]); info['chal']['fut'] = pack_fut(best[0], best[1])
         out.append(info)
         dt_ = info['default']['test']
-        print(f"{aid:10s} 꼴 {len(V):3d} · 날 {len(uni):4d} · 처음 설정 뒤 구간 {dt_.get('n', 0)}건 평균 {dt_.get('mean')} p {info['default']['p']}" + (f" · 도전자 뒤 구간 {info['chal']['test'].get('n', 0)}건 평균 {info['chal']['test'].get('mean')} p {info['chal']['p']}" if info.get('chal') else ''), flush=True)
+        fq = (info['default'].get('fut') or {}).get('test') or {}
+        print(f"{aid:10s} 꼴 {len(V):3d} · 날 {len(uni):4d} · 처음 설정 뒤 구간 {dt_.get('n', 0)}건 평균 {dt_.get('mean')} p {info['default']['p']} · 선물로 {fq.get('n', 0)}건 {fq.get('mean')}" + (f" · 도전자 뒤 구간 {info['chal']['test'].get('n', 0)}건 평균 {info['chal']['test'].get('mean')} p {info['chal']['p']}" if info.get('chal') else ''), flush=True)
     sd_all = float(np.std([t['gross'] for t in base['long']], ddof=1)); sd_rec = float(np.std([t['gross'] for t in base['long'][-251:]], ddof=1))
     res = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), first=dates[0], last=dates[-1], days=len(dates), agents=out,
                base=dict(long=dict(all=R.stats(base['long']), years=years(base['long'])), short=dict(all=R.stats(base['short']), years=years(base['short']))),
@@ -155,7 +188,8 @@ def main():
                notes=['시가에 사서 종가에 파는 꼴만 본다(KODEX 200, 하락 쪽은 KODEX 인버스). 시각·손절·레버리지 꼴은 분봉이 있어야 해서 여기서는 가리지 못한다.',
                       '방향 함수는 모의투자 연구소의 에이전트와 같은 것이다. 꼴은 방향을 바꾸는 값(기준·순방향/역방향)만 다르게 본다. 앞 60% 날짜에서 고른 꼴 1개를 뒤 40% 날짜에서 시험한다.',
                       '연구소 통과 조합·대시보드 신호처럼 지난 자료로 고른 규칙은 고른 기간의 성적이 좋게 보인다. 뒤 구간과 연도별 값을 함께 본다.',
-                      '공식 등급과 설정 자동 변경에는 쓰지 않는다(분봉 기준 그대로). 걸러내고 방향을 잡는 용도다.'] + notes, took=round(time.time() - t0))
+                      '공식 등급과 설정 자동 변경에는 쓰지 않는다(분봉 기준 그대로). 걸러내고 방향을 잡는 용도다.',
+                      '선물로 다시 셈(fut, 2026-12-08~): 같은 날·같은 방향을 코스피200 최근월 선물 시가(08:45)→종가(15:45)로 — 하락 쪽 인버스 ETF 비용(호가 1칸이 큼)에 방향 실력이 묻히는지 보는 표시용. 시각이 ETF(09:00→15:30)와 조금 다르다.'] + notes, took=round(time.time() - t0))
     os.makedirs(os.path.dirname(a_.out), exist_ok=True); json.dump(res, open(a_.out, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(f"끝: {dates[0]} ~ {dates[-1]} {len(dates)}일 · 에이전트 {len(out)}개 · 일별 시세 새로 받은 줄 {got} · {time.time() - t0:.0f}초", flush=True)
     return 0
