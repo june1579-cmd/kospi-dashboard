@@ -496,7 +496,7 @@ def main():
     for ds in reg['datasets']:
         ids.add(ds['id'])
         row = {k: ds[k] for k in ('id', 'g', 'n', 'src', 'how', 'wf', 'br', 'p', 'f') if k in ds}
-        for k in ('task', 'hb', 'note', 'gap', 'new'):
+        for k in ('task', 'hb', 'hbmax', 'note', 'gap', 'new'):
             if ds.get(k): row[k] = ds[k]
         row['loc'] = ds.get('path') if 'path' in ds else ((ds.get('dir') or '(가지 전체)') + '/')
         flags = json.dumps([ds.get('p'), ds.get('re'), ds.get('path'), ds.get('dir'), bool(ds.get('gap')), bool(ds.get('uniq')), ds.get('skip')], ensure_ascii=False)

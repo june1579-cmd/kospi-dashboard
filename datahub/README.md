@@ -5,7 +5,7 @@
 
 ## 어떻게 도는가
 ```
-워크플로 datahub (수집 워크플로가 끝날 때마다 + 30분마다 예비 예약)
+워크플로 datahub (수집 워크플로가 끝날 때마다 — GitHub 30분 예약도 걸어 두었지만 이 저장소에서는 자주 빠져 예비일 뿐)
   └ datahub/status.py : registry.json 의 자료마다 파일을 열어 마지막 날짜·빠진 날을 세고, 워크플로 실행 기록을 모음
       └ datahub-data 가지(한 커밋으로 덮어씀) : status.json(웹판이 읽음) · cache.json(바뀐 파일만 다시 읽으려고)
 웹판 docs/datahub/index.html + judge.js

@@ -48,7 +48,7 @@
     var running = (ds.wf || []).some(function (n) { return ctx.running && ctx.running[n]; });
     var okAt = null; wfs.forEach(function (w) { var x = parseKst(w.ok_at); if (x && (okAt == null || x > okAt)) okAt = x; });
     var lastTs = ds.last ? tsOf(ds.last, ds.lt) : null;
-    var out = { s: 'idle', t: '', why: '', okAt: okAt, running: running, flags: [] };
+    var out = { s: 'idle', t: '', why: '', okAt: okAt, running: running, flags: [], lastTs: lastTs };
     if (ds.miss_n && f !== 'bf') out.flags.push('빠진 날 ' + ds.miss_n);
     if (ds.dup) out.flags.push('같은 날짜 ' + ds.dup + '줄 더');
     wfs.forEach(function (w) { if (w.last && w.last.st === 'completed' && (w.last.cc === 'failure' || w.last.cc === 'timed_out' || w.last.cc === 'startup_failure')) out.flags.push(w.name + ' 마지막 실행 실패'); });
@@ -58,6 +58,7 @@
     if (f === 'paused') return set('idle', '멈춰 둠', '일부러 멈춘 것');
     if (f === 'manual') return set('idle', '필요할 때', '정해진 주기 없음');
     if (ds.err === '파일 없음' || (!ds.files && ds.files != null)) {
+      if (/^rt:/.test(f) && running) return set('live', '수집 중', '받는 워크플로가 돌고 있음 — 첫 파일이 올라오기 전(가지에는 30분쯤마다 올라옴)');
       if (ds.new && t.ymd <= ds.new && !(t.ymd === ds.new && t.hm > 10 * 60 + 30)) return set('idle', '첫 기록 전', ds.new.slice(5).replace('-', '/') + ' 부터 쌓임');
       if ((m = /^rt:/.exec(f)) && ds.new) return set(running ? 'live' : 'late', running ? '수집 중' : '아직 없음', '가지에는 30분마다 올라옴');
       return set('stop', '파일 없음', '있어야 할 파일이 없음');
@@ -91,6 +92,7 @@
     }
     if ((m = /^rt:(\d{2}:\d{2})-(\d{2}:\d{2})\/(\d+)$/.exec(f))) {
       var a = hm(m[1]), b = hm(m[2]), maxMin = +m[3];
+      if (b > 1440 && lastTs != null && ds.lt && hm(ds.lt) < a) { lastTs += DAY; out.lastTs = lastTs; }   // 자정을 넘는 시간대: 파일 날짜는 시작한 날, 새벽 시각은 다음 날
       // 지금 속한 시간대: 오늘 시작분 또는(자정을 넘는 시간대면) 어제 시작분
       var sessDay = null;
       if (cal.trade(t.ymd) && t.hm >= a && t.hm <= b) sessDay = t.ymd;
@@ -109,9 +111,9 @@
           return set(sinceStart > 35 ? 'stop' : 'late', sinceStart > 35 ? '시작 안 함' : '늦음', '시간대가 ' + Math.round(sinceStart) + '분 전에 열렸는데 받는 워크플로가 돌지 않음');
         }
         if (hbFresh) {
-          var age = (now - hb) / 1000;
-          if (age <= 180) return set('live', '수집 중', '실시간 값 ' + ago(now - hb));
-          if (running) return set(age > 900 ? 'stop' : 'late', age > 900 ? '끊김' : '늦음', '워크플로는 도는데 실시간 값이 ' + ago(now - hb) + '에 멈춤');
+          var age = (now - hb) / 1000, hbMax = ds.hbmax || 180;                    // 글이 오는 간격이 긴 채널(옵션 임시값 5분)은 hbmax 로 넓힘
+          if (age <= hbMax) return set('live', '수집 중', '실시간 값 ' + ago(now - hb));
+          if (running) return set(age > hbMax * 5 ? 'stop' : 'late', age > hbMax * 5 ? '끊김' : '늦음', '워크플로는 도는데 실시간 값이 ' + ago(now - hb) + '에 멈춤');
           if (lrBad) return set('stop', '끊김', '받는 워크플로가 실패로 끝남 — 마지막 값 ' + ago(now - hb));
           return set('rest', '실행 사이', '다음 실행을 기다림 — 마지막 값 ' + ago(now - hb));
         }
@@ -125,7 +127,7 @@
         return set('rest', '실행 사이', '다음 실행을 기다림 — 저장된 기록 ' + ago(now - lastTs));
       }
       if (!ds.last) return set('na', '확인 불가', '날짜를 읽지 못함');
-      if (ds.last >= lastSess) return set('rest', '쉼', '다음 시간대 ' + m[1] + ' · 지난 기록 ' + ds.last.slice(5).replace('-', '/') + (ds.lt ? ' ' + ds.lt : '') + ' 까지');
+      if (ds.last >= lastSess) { var lk = ds.lt && lastTs != null ? k(lastTs) : null; return set('rest', '쉼', '다음 시간대 ' + m[1] + ' · 지난 기록 ' + (lk ? lk.ymd.slice(5).replace('-', '/') + ' ' + fmtHm(lk.hm) : ds.last.slice(5).replace('-', '/')) + ' 까지'); }
       var b3 = cal.between(ds.last, lastSess);
       return set(b3 >= 2 ? 'stop' : 'late', '빠짐', lastSess.slice(5).replace('-', '/') + ' 기록이 없음(마지막 ' + ds.last.slice(5).replace('-', '/') + ')');
     }

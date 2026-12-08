@@ -1,5 +1,5 @@
 {
- "_note": "자료 수집 현황(datahub)의 자료 목록 — 2026-12-08 전수 조사로 만듦. 한 줄 = 자료 하나. g 묶음 · n 이름 · src 출처 · how 받는 방식 · wf 받는 워크플로(name) · br 가지 · path 파일 또는 dir 폴더(+re 이름 규칙) · p 읽는 법 · f 최신 기준 · gap 빠진 거래일 검사 · hb 실시간 중계 맥박. 설명은 datahub/README.md.",
+ "_note": "자료 수집 현황(datahub)의 자료 목록 — 2026-12-08 전수 조사로 만듦. 한 줄 = 자료 하나. g 묶음 · n 이름 · src 출처 · how 받는 방식 · wf 받는 워크플로(name) · br 가지 · path 파일 또는 dir 폴더(+re 이름 규칙) · p 읽는 법 · f 최신 기준 · gap 빠진 거래일 검사 · hb 실시간 중계 맥박(hbmax = 맥박이 이 초 안이면 정상, 기본 180). 설명은 datahub/README.md.",
  "relay": "https://kospi-rt-relay.june1579.workers.dev",
  "groups": ["코스피 대시보드", "선물옵션·미국", "실시간·장중 기록", "분봉(GitHub 수집)", "돈의 흐름", "테마 강세", "태양·그림자", "모의투자 연구소", "공매도", "방어종목·검증 자료", "AI 경고판", "예측·채점 기록", "운영(토큰·점검)", "측정·시험(끝남)"],
  "datasets": [
@@ -45,7 +45,7 @@
   {"id":"fo.overseas","g":"선물옵션·미국","n":"해외 지수·선물 일별","src":"야후 등 공개 출처","how":"공개 웹","wf":["fo-dashboard"],"br":"deriv-research","path":"deriv/data/overseas_daily.csv","p":"csv","f":"done","note":"연구용으로 11/18 무렵 한 번 받은 것 — 매일 수집 대상이 아님(매일 받는 것은 inv·basis·iv·pcr·chainx·위클리). 미국 시세는 us_ohlc(usk)가 매일 받음"},
   {"id":"fo.k200_long","g":"선물옵션·미국","n":"코스피200 장기 일별","src":"KRX","how":"KRX 로그인","wf":["fo-dashboard"],"br":"deriv-research","path":"deriv/data/k200_long.csv","p":"csv","f":"d0@20:20","gap":true},
   {"id":"fo.kospi_long","g":"선물옵션·미국","n":"코스피 장기 일별","src":"KRX","how":"KRX 로그인","wf":["fo-dashboard"],"br":"deriv-research","path":"deriv/data/kospi_long.csv","p":"csv","f":"d0@20:20","gap":true},
-  {"id":"fo.optlive","g":"선물옵션·미국","n":"옵션 행사가별 당일 임시값","src":"한국투자 API","how":"한국투자 API","wf":["opt-live"],"br":"opt-live","path":"live/meta.json","p":"json:date+t","f":"rt:08:57-20:15/40","hb":"opt:chain","note":"19:17 KRX 확정치가 오기 전까지 쓰는 임시값"},
+  {"id":"fo.optlive","g":"선물옵션·미국","n":"옵션 행사가별 당일 임시값","src":"한국투자 API","how":"한국투자 API","wf":["opt-live"],"br":"opt-live","path":"live/meta.json","p":"json:date+t","f":"rt:08:57-20:15/40","hb":"opt:chain","note":"19:17 KRX 확정치가 오기 전까지 쓰는 임시값. 실시간 글은 5분마다 옴","hbmax":420},
   {"id":"fo.optfinal","g":"선물옵션·미국","n":"옵션 행사가별 장 마감 뒤 값(날마다)","src":"한국투자 API","how":"한국투자 API","wf":["opt-live"],"br":"opt-live","dir":"final","re":"^(\\d{4}-\\d{2}-\\d{2})\\.csv\\.gz$","p":"ddir","f":"d0@20:30","note":"한 커밋으로 덮어써 최근 날만 남음"},
   {"id":"fo.night_hourly","g":"선물옵션·미국","n":"야간선물 시간별","src":"한국투자 API","how":"한국투자 API","wf":["fo-dashboard"],"br":"main","path":"fo/data/night_hourly.csv","p":"csv","f":"d0@23:50","gap":true,"skip":["2026-02-13","2026-09-23"],"note":"연휴 앞날은 야간장이 없음"},
   {"id":"fo.fx1530","g":"선물옵션·미국","n":"15:30 원/달러","src":"야후(KRW=X 15분봉)","how":"공개 웹","wf":["fo-dashboard"],"br":"main","path":"fo/data/fx_1530.csv","p":"csv","f":"d0@20:20","gap":true},
@@ -53,8 +53,8 @@
   {"id":"fo.cftc","g":"선물옵션·미국","n":"CFTC 선물 포지션(주간)","src":"CFTC","how":"공개 웹","wf":["fo-dashboard"],"br":"main","path":"fo/data/cftc.csv","p":"csv","f":"w:11","note":"화요일 기준, 금요일(미국) 공표"},
   {"id":"fo.vix_term","g":"선물옵션·미국","n":"VIX 기간 구조(9일~1년)","src":"CBOE·야후","how":"공개 웹","wf":["fo-dashboard"],"br":"main","path":"fo/data/vix.csv","p":"csv","f":"u1@11:00"},
   {"id":"fo.px","g":"선물옵션·미국","n":"미국 지수·환율 등 일별 시세","src":"야후","how":"공개 웹","wf":["fo-dashboard"],"br":"main","path":"fo/data/px.csv","p":"csv","f":"u1@11:00"},
-  {"id":"us.cboe_index","g":"선물옵션·미국","n":"CBOE 지수 일별","src":"CBOE","how":"공개 웹","wf":["usk"],"br":"deriv-research","path":"deriv/us/data/cboe_index.csv.gz","p":"csv","f":"u1@08:00"},
-  {"id":"us.cboe_pcr","g":"선물옵션·미국","n":"CBOE 풋/콜 비율 일별","src":"CBOE","how":"공개 웹","wf":["usk"],"br":"deriv-research","path":"deriv/us/data/cboe_pcr_daily.csv.gz","p":"csv","f":"u1@08:00"},
+  {"id":"us.cboe_index","g":"선물옵션·미국","n":"CBOE 지수 일별","src":"CBOE","how":"공개 웹","wf":["usk"],"br":"deriv-research","path":"deriv/us/data/cboe_index.csv.gz","p":"csv","f":"u1@20:10","note":"CBOE 공식 파일은 아침 수집(07:17) 때는 아직 없고 저녁 수집(19:27) 때 전날 미국 장 치가 들어옴"},
+  {"id":"us.cboe_pcr","g":"선물옵션·미국","n":"CBOE 풋/콜 비율 일별","src":"CBOE","how":"공개 웹","wf":["usk"],"br":"deriv-research","path":"deriv/us/data/cboe_pcr_daily.csv.gz","p":"csv","f":"u1@20:10","note":"CBOE 공식 파일은 아침 수집(07:17) 때는 아직 없고 저녁 수집(19:27) 때 전날 미국 장 치가 들어옴"},
   {"id":"us.cboe_pcr_arch","g":"선물옵션·미국","n":"CBOE 풋/콜 비율 과거 보관분","src":"CBOE","how":"공개 웹","wf":["usk"],"br":"deriv-research","path":"deriv/us/data/cboe_pcr_archive.csv.gz","p":"csv","f":"done"},
   {"id":"us.cftc_tff","g":"선물옵션·미국","n":"CFTC TFF(주간)","src":"CFTC","how":"공개 웹","wf":["usk"],"br":"deriv-research","path":"deriv/us/data/cftc_tff.csv.gz","p":"csv","f":"w:11"},
   {"id":"us.fut_hourly","g":"선물옵션·미국","n":"미국 지수 선물 시간별","src":"야후","how":"공개 웹","wf":["usk"],"br":"deriv-research","path":"deriv/us/data/us_fut_hourly.csv.gz","p":"csv","f":"u1@08:00"},
