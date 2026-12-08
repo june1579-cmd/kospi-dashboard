@@ -44,7 +44,8 @@
    "workflows": [
     "ai-board",
     "ai-board-alert",
-    "ai-feed"
+    "ai-feed",
+    "usx-alert"
    ],
    "claude_tasks": [
     "AI 선행지표 경고판"
@@ -74,7 +75,8 @@
     "occ-walls",
     "pub-watch",
     "opt-live",
-    "usx"
+    "usx",
+    "usx-rt"
    ],
    "fresh": [
     {
@@ -109,6 +111,13 @@
      "path": "usx/data/sessions.csv",
      "label": "미국 23시간 세션 요약",
      "max_h": 40,
+     "trading_only": true
+    },
+    {
+     "br": "main",
+     "path": "usx/data/rt_log.csv",
+     "label": "미국 낮 시세 실시간 토막 기록",
+     "max_h": 30,
      "trading_only": true
     }
    ]

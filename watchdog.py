@@ -61,6 +61,9 @@ RUNS = [
     # 2026-12-02 사용자 지시 "쓸 수 있는 에이전트를 전부 연동": 야간선물 실시간(18:00·23:57 출발). 다시 돌리면 남은 야간장만 돌고 야간장 밖이면 바로 끝나므로 안전(조회만, 웹소켓·KRX·카톡 없음)
     # 2026-12-08 사용자 요청 "미국장 운영시간 변화로 업그레이드": 미국 23시간 분봉(화~금 07:27 · 토 10:12 · 평일 15:49·18:07). 한국 장중에 한국투자 조회 한도를 실시간 수집과 나눠 쓰지 않으려고 감시가 다시 돌리지는 않는다
     dict(key='run:usx', wf='usx.yml', br='main', label='미국 23시간 분봉·세션 요약', need=2, grace_h=0, rerun=False, repair=True, why='다음 예약 실행이 빠진 날을 이어 받음(us-bars 가지 state.json 의 pending) — 장중에는 다시 돌리지 않음'),
+    # 2026-12-09 업그레이드 요청 U-1208-7(사용자 승인): 미국 낮 시세 실시간 중계(07:58·11:59·15:59 출발) + 급변 카톡(불릴 때만)
+    dict(key='run:usx-rt', wf='usx-rt.yml', br='main', label='미국 낮 시세 실시간 중계', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음 — 한국 장중에는 손으로 돌리지 않음(한국투자 조회 한도)'),
+    dict(key='run:usx-alert', wf='usx-alert.yml', br='main', label='미국 낮 시세 급변 카톡 보내기', need=1, grace_h=0, rerun=False, repair=True, why='이미 나간 글이 한 번 더 갈 수 있음 — 실패 로그에 발송 200 이 없고 알림 글이 60분 안의 것일 때만 손으로 한 번 다시 실행(늦은 알림은 스스로 건너뜀)'),
     dict(key='run:night-rt', wf='night-rt.yml', br='main', label='야간선물 실시간 중계', need=1, grace_h=0, rerun=True, repair=True, why='다시 돌리면 남은 야간장만 돎 — 야간장 밖이면 바로 끝남'),
     dict(key='run:kofia-pc', wf='kofia-pc.yml', br='main', label='금투협 PC 사본 받기', need=1, grace_h=0, rerun=True, repair=True, why='같은 자료를 다시 합치는 것이라 다시 돌려도 안전 — KRX·카톡 없음'),
     # 2026-12-04 업그레이드 요청 U-1204-2

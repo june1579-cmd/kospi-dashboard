@@ -171,9 +171,9 @@ function loadRuns(){
 function loadHb(){
   if(src!=='live'||!S||!S.relay)return;
   var base=S.relay+'/last',n=0,ok=0,hb={};
-  function done(){if(++n<5)return;L.hbOk=ok>0;if(ok)for(var k2 in hb)L.hb[k2]=hb[k2];L.hbAt=Date.now();build();}
+  function done(){if(++n<6)return;L.hbOk=ok>0;if(ok)for(var k2 in hb)L.hb[k2]=hb[k2];L.hbAt=Date.now();build();}
   fetchJson(base+'?t='+Date.now(),10000).then(function(j){ok++;if(j&&j.ts)hb[j.night?':night':':now']=+j.ts;done();},done);
-  [['money','tick'],['theme','tick'],['lead','tick'],['opt','chain']].forEach(function(p){
+  [['money','tick'],['theme','tick'],['lead','tick'],['opt','chain'],['usx','px']].forEach(function(p){
     fetchHead(base+'?ch='+p[0]+'&t='+Date.now(),3000).then(function(x){ok++;var t=hbTime(x,p[1]);if(t)hb[p[0]+':'+p[1]]=t;done();},done);});
 }
 
@@ -238,7 +238,7 @@ function paintProblems(){
   if(G.length)h+='<div style="margin-top:9px;font-size:13px;color:var(--t2)">날짜는 따라오고 있지만 <b style="color:var(--t1)">중간에 빠진 날 등</b>이 있는 자료 '+G.length+'개: '+G.map(function(x){return esc(x.d.n)+' <span class="flag">'+esc(x.j.flags.join(' · '))+'</span>';}).join(' · ')+'</div>';
   $('problems').innerHTML=h;
 }
-var HB=[[':now','장중 선물 수급(지금판)','intraday-flow','08:25~15:50',180],['money:tick','돈의 흐름','money-rt','08:00~20:10',180],['theme:tick','테마 강세','theme-rt','08:00~20:00',180],['lead:tick','태양·그림자','lead-rt','08:55~15:35',180],['opt:chain','옵션 임시값(5분마다)','opt-live','08:57~20:15',420],[':night','야간선물','night-rt','18:00~06:00',180]];
+var HB=[[':now','장중 선물 수급(지금판)','intraday-flow','08:25~15:50',180],['money:tick','돈의 흐름','money-rt','08:00~20:10',180],['theme:tick','테마 강세','theme-rt','08:00~20:00',180],['lead:tick','태양·그림자','lead-rt','08:55~15:35',180],['opt:chain','옵션 임시값(5분마다)','opt-live','08:57~20:15',420],['usx:px','미국 낮 시세','usx-rt','08:00~20:10',180],[':night','야간선물','night-rt','18:00~06:00',180]];
 function paintHb(){
   var now=Date.now();
   $('hbs').innerHTML=HB.map(function(h){var ts=L.hb[h[0]],run=ctx&&ctx.running[h[2]],st='',txt='–';

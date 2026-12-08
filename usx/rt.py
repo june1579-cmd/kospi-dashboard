@@ -13,6 +13,8 @@
         그 사이 1분봉이 두 개 이상이면(한 번 튄 체결 하나로는 알리지 않음) alerts/usx.txt 를 main 에 올리고 워크플로 usx-alert 를 부른다 → 카카오톡 한 통.
         하루에 방향마다 한 번(오른 쪽 한 번, 내린 쪽 한 번)까지.
         기록은 usx/data/alerts.csv. 작업이 다시 시작돼도 그 파일과 중계의 마지막 alert 글로 '이미 알렸는지'를 이어받는다.
+토막이 끝날 때(11:58·15:58·20:10) usx/data/rt_log.csv 에 한 줄(조회 수·한도 초과 수·보낸 글·알림·마지막 등락)을 더하고 usx/data/rt_last.json 에 마지막 값을 남긴다
+        — 한도 초과가 전날보다 늘었는지 보는 근거이자, 중계에 붙지 못하는 화면(claude.ai 대시보드)이 읽는 '저장된 마지막 값'.
 한국투자 자료의 범위: 애프터마켓 봉은 뉴욕 19:00(한국 09:00, 서머타임 08:00)까지만 온다 → 그 뒤 ~ 야간 세션 시작 전에는 받지 않고 마지막 값을 '멈춤'으로 보인다.
 규칙: 조회만(주문·계좌 없음). 값이 없으면 비워 둔다(추정으로 채우지 않음). 키는 환경변수로만 읽고 찍지 않는다.
 한도 배려(같은 키를 실시간 수집기 넷·사용자 PC 분봉 수집기와 나눠 쓴다): 네 종목을 한꺼번에 부르지 않고 약 2.5초 간격으로 고르게 나눠 부른다(초당 0.4건, 어느 1초에도 1건 이하).
@@ -36,6 +38,8 @@ POLL, POLL_SLOW = 10.0, 20.0                   # 한 바퀴 간격(초) — 한�
 ALERT_SYM, ALERT_PCT, ALERT_HOLD, ALERT_BARS = 'QQQ', 1.5, 3, 2     # 알림: 이 종목이 ±1.5% 를 넘은 채 3번(약 30초) 이어지고, 그 사이 1분봉이 2개 이상일 때
 ALERT_TXT = os.path.join(ROOT, 'alerts', 'usx.txt'); ALERT_CSV = os.path.join(ROOT, 'usx', 'data', 'alerts.csv')
 ACOLS = ['date', 'time', 'sym', 'dir', 'pct', 'price', 'ref', 'ref_date', 'stage', 'others']
+LOG_CSV = os.path.join(ROOT, 'usx', 'data', 'rt_log.csv'); LAST_JSON = os.path.join(ROOT, 'usx', 'data', 'rt_last.json')
+LCOLS = ['date', 'time', 'start', 'stage', 'calls', 'errors', 'err_pct', 'sent', 'alert_up', 'alert_down', 'QQQ', 'SOXX', 'NVDA', 'MU']
 now_ny = lambda: datetime.now(NY)
 
 
@@ -182,7 +186,7 @@ def main():
         return closes.get(sym, {}).get(d)
 
     log(f"미국 낮 시세 실시간 시작 {today} {n0:%H:%M} → {end:%H:%M} · 채널 {ch} · 오늘 이미 알린 방향 {al}")
-    poll = POLL; err0 = k.errors; call0 = k.calls; t_err = time.time(); t_hb = 0.0; t_log = 0.0; loops = 0; last_stage = None
+    poll = POLL; err0 = k.errors; call0 = k.calls; t_err = time.time(); last_px = None; t_hb = 0.0; t_log = 0.0; loops = 0; last_stage = None
     while True:
         t0 = time.time(); now = now_ny()
         if not a.once and datetime.now(KST) >= end: break
@@ -206,10 +210,12 @@ def main():
                 else: v['live'] = False
         else:
             for v in vals.values(): v['live'] = False
-        msg = {'type': 'px', 'ts': datetime.now(KST).strftime('%Y-%m-%d %H:%M:%S'), 'date': today, 'stage': st, 'stage_ko': S.NAMES.get(st, st), 'live': live,
+        nk = datetime.now(KST)
+        msg = {'type': 'px', 'ts': nk.strftime('%Y-%m-%d %H:%M:%S'), 'at': nk.strftime('%H:%M:%S'), 'date': today, 'stage': st, 'stage_ko': S.NAMES.get(st, st), 'live': live,
                'td': td.isoformat() if td else None, 'ref_date': ref_day(st, td).isoformat() if td else None,
                't': {s: {x: v.get(x) for x in ('n', 'p', 'ref', 'r', 'bar', 'bar_date', 'age', 'live')} for s, v in vals.items()},
                'src': '한국투자 해외 시세 1분봉의 가장 새 값 · 기준 종가 대비 % · 확률 계산에는 쓰지 않음'}
+        last_px = msg
         if live or time.time() - t_hb >= 60: send(msg); t_hb = time.time()
         # ── 급변 알림(③): 야간 세션 + 한국 정규장 중 · QQQ ±1.5% 가 세 번 이어질 때 · 방향마다 하루 한 번
         q = vals[ALERT_SYM]
@@ -242,6 +248,23 @@ def main():
     try: ws and ws.close()
     except Exception: pass
     log(f'끝 — 보낸 글 {sent} · 조회 {k.calls}번 · 한도 초과 응답 {k.errors} · 오늘 알림 {al}')
+    if not (a.once or a.test) and loops:                         # 토막 기록(워크플로가 main 에 올림)
+        n1 = datetime.now(KST)
+        row = {'date': today, 'time': n1.strftime('%H:%M'), 'start': n0.strftime('%H:%M'), 'stage': S.NAMES.get(last_stage, last_stage or ''), 'calls': k.calls, 'errors': k.errors,
+               'err_pct': f'{100 * k.errors / k.calls:.1f}' if k.calls else '', 'sent': sent, 'alert_up': al['up'] or '', 'alert_down': al['down'] or '',
+               **{s: (f"{v['r']:.3f}" if v.get('r') is not None else '') for s, v in vals.items()}}
+        try:
+            os.makedirs(os.path.dirname(LOG_CSV), exist_ok=True); new = not os.path.exists(LOG_CSV)
+            with open(LOG_CSV, 'a', encoding='utf-8', newline='') as f:
+                w = csv.DictWriter(f, LCOLS, lineterminator='\n')
+                if new: w.writeheader()
+                w.writerow(row)
+            json.dump({'saved': n1.strftime('%Y-%m-%d %H:%M:%S'), 'note': '실시간 중계(채널 usx)의 이 토막 마지막 값 — 중계에 붙지 못하는 화면용. 확률 계산에는 쓰지 않음',
+                       'px': last_px, 'alert': {'date': today, 'sym': ALERT_SYM, 'th': ALERT_PCT, 'up': al['up'], 'down': al['down'], 'log': alog[-4:]},
+                       'seg': {k_: row[k_] for k_ in ('start', 'time', 'calls', 'errors', 'err_pct', 'sent')}},
+                      open(LAST_JSON, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+            log(f"토막 기록: 조회 {k.calls} · 한도 초과 {k.errors}({row['err_pct']}%) → usx/data/rt_log.csv · rt_last.json")
+        except Exception as e: log(f'토막 기록 실패 {type(e).__name__} {str(e)[:80]}')
     return 0
 
 
