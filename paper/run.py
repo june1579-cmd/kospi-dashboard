@@ -91,6 +91,9 @@ def boot_p(tr, seed):
 def seed_of(aid): return GATE['seed'] + int(hashlib.sha256(aid.encode()).hexdigest()[:6], 16)
 
 
+def sec_(t): t = int(t); return t // 10000 * 3600 + t // 100 % 100 * 60 + t % 100
+
+
 def split(tr, cut): return [t for t in tr if t['date'] < cut], [t for t in tr if t['date'] >= cut]
 
 
@@ -176,6 +179,15 @@ def evolve(X, aid, V, tr_fn, champ_p, dates, frm_of=None):
     """한 에이전트: 모든 꼴 계산 → 앞 구간에서 도전자 1개 고르기 → 뒤 구간에서 시험 → (잠금 기준 통과하면) 바꿀 설정.
     돌려주는 것: 요약 dict, 지금 설정의 거래, 새 설정(없으면 None), 구간을 나눈 날짜"""
     res = [(p, tr_fn(p)) for p in V]
+    if aid in os.environ.get('PAPER_DUMP', 'opt_cal').split(','):          # 연구용(시험 가지에서만): 꼴마다 앞·뒤 구간 성적
+        _u = sorted({t['date'] for _, tr in res for t in tr}); _cut = _u[int(len(_u) * GATE['select_frac'])] if len(_u) >= 5 else '9999'
+        _td = [d for d in dates if d >= _cut]
+        for p, tr in res:
+            a_, b_ = split(tr, _cut); sa, sb = stats(a_), stats(b_)
+            tp = p.get('t_out'); lag = sum(1 for t in tr if t.get('why') == 'close' or (tp and sec_(t['t_out']) - sec_(tp) > 300))
+            try: bb = base_alts(X, b_, _td) if b_ else {}
+            except Exception as e: bb = {'err': str(e)[:40]}
+            print('DUMP', aid, A.pkey(p), '| sel', sa.get('n'), sa.get('mean'), '| test', sb.get('n'), sb.get('mean'), sb.get('hit'), 'p', boot_p(b_, seed_of(aid)), '| base', json.dumps(bb, ensure_ascii=False), '| late_exit', lag, '| cut', _cut, flush=True)
     uni = sorted({t['date'] for _, tr in res for t in tr})
     cut = uni[int(len(uni) * GATE['select_frac'])] if len(uni) >= 5 else '9999'
     sel_dates = [d for d in dates if d < cut]; test_dates = [d for d in dates if d >= cut]
