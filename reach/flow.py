@@ -210,7 +210,10 @@ def main():
                             if ed and ed >= tn.date() and (best is None or ed < best[0]): best = (ed, kind, ex)
                     if F and best:
                         g = [x for x in WK if x[0] == best[1] and x[4] == best[2]]
-                        ks = sorted({x[3] for x in g}, key=lambda v: abs(v - F))[:4]
+                        allk = sorted({x[3] for x in g}, key=lambda v: abs(v - F))
+                        k10 = [v for v in allk if abs(v / 10 - round(v / 10)) < 1e-9][:2]    # 2026-12-08: 10 단위 행사가(월물에서 호가가 두꺼운 쪽)도 함께 — 첫날 가까운 4개가 모두 2.5 단위라 얇았음
+                        ks = (allk[:2] + [v for v in k10 if v not in allk[:2]])[:4]
+                        if len(ks) < 4: ks += [v for v in allk if v not in ks][:4 - len(ks)]
                         for kk, sc, cp, K, ex in [x for x in g if x[3] in ks]:
                             q = ask_bid(k, sc, "O"); ws.writerow([ts, kk, sc, cp, K, ex, q.get("bid"), q.get("ask"), q.get("bid_q"), q.get("ask_q")])
                     n_sp += 1
