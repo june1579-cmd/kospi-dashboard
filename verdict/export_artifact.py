@@ -14,6 +14,7 @@ esc = lambda t: t.replace('</', '<\\/')
 # 「확정 예측」 띠: 웹판은 ../judge/embed.js 를 불러 스스로 그린다. 여기서는 그 줄을 빼고, 같은 build() 를 페이지 안에 넣어 data/ 의 사본으로 그린다.
 strip, files, day = '', [], None
 s = s.replace('<script src="../judge/embed.js" defer></script>\n', '')
+s = s.replace('<script src="../usxlive.js" defer></script>\n', '')      # 2026-12-09 U-1208-7 ①: 미국 낮 시세 줄은 웹판에서만 실시간(claude.ai 판은 바깥 중계를 못 읽어 기본 글이 남는다)
 try:
     sys.path.insert(0, os.path.join(ROOT, 'reach')); import judge_strip as JS
     day = JS.pick_day()

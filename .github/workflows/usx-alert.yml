@@ -1,0 +1,45 @@
+name: usx-alert
+# 미국 낮 시세 급변 알림(2026-12-09, 업그레이드 요청 U-1208-7 ③ — 사용자 승인). usx-rt 가 alerts/usx.txt 를 main 에 올리고 이 워크플로를 부르면 그 글을 카카오톡 '나에게 보내기'로 보낸다.
+# 글은 한 통(200자 이내). 하루에 방향마다 한 번(오른 쪽·내린 쪽)까지만 온다 — 횟수는 usx/rt.py 가 정한다. 이 워크플로는 보내기만 한다(ai-board-alert 와 같은 틀).
+# 늦은 알림은 보내지 않는다: 알림 글이 올라온 지 60분이 넘었으면(줄이 밀렸거나 손으로 다시 돌렸을 때) 건너뛴다 — 급변 알림은 늦으면 오히려 헷갈린다.
+on:
+  push:
+    branches: [main]
+    paths: ['alerts/usx.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: usx-alert            # 다른 알림 줄에 서면 밀릴 수 있어 따로 선다(토큰은 보내기 직전 git pull 로 최신을 읽음)
+  cancel-in-progress: false
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests cryptography
+      - name: 카카오톡(미국 낮 시세 급변)
+        env:
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+          KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git pull -q --rebase || true     # 줄 서 있는 동안 토큰이 연장됐을 수 있다
+          # 알림 글이 언제 올라왔나(GitHub 에 물어봄 — 못 읽으면 방금 것으로 보고 보낸다)
+          T=$(gh api "repos/${{ github.repository }}/commits?path=alerts/usx.txt&per_page=1" --jq '.[0].commit.committer.date' 2>/dev/null || true)
+          AGE=0; [ -n "$T" ] && AGE=$(( $(date +%s) - $(date -d "$T" +%s) ))
+          if [ -s alerts/usx.txt ] && [ "$AGE" -gt 3600 ]; then
+            echo "알림 글이 올라온 지 $((AGE / 60))분 — 늦은 알림이라 보내지 않음"
+          elif [ -s alerts/usx.txt ]; then
+            python kakao_send.py --file alerts/usx.txt --link "https://june1579-cmd.github.io/kospi-dashboard/ai/" || { echo "카카오톡 발송 실패(위 로그 참고)"; FAIL=1; }
+            git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+            git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+            [ -z "$FAIL" ] || exit 1
+          else
+            echo "보낼 글 없음"
+          fi

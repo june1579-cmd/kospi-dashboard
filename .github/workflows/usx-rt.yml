@@ -1,0 +1,56 @@
+# 미국 낮 시세 실시간 중계(2026-12-09, 업그레이드 요청 U-1208-7 ①②③ — 사용자 승인 "U-1208-7 모든 대시보드 승인").
+# 한국 거래일 08:00 ~ 20:10 동안 QQQ·SOXX·NVDA·MU 의 가장 새 1분봉을 10초마다 한 바퀴 조회해(한국투자 해외 시세, 초당 0.4건) 실시간 중계(rtrelay/, 채널 usx)로 보낸다
+#   → 웹판 통합 결론·장중 도달 확률·테마 강세·AI 경고판의 '미국 낮 시세(참고)' 줄(docs/usxlive.js). 확률 계산에는 쓰지 않는다. 수집·알림은 usx/rt.py.
+#   · 작업 하나는 6시간까지라 셋으로 나눈다(money-rt 와 같은 틀): 07:58 출발(11:58 까지) · 11:59 출발(15:58 까지) · 15:59 출발(20:10 까지). 같은 줄(concurrency)에 서서 겹치지 않는다. 늦게 출발해도 남은 시간만 돈다.
+#   · 미국 쪽 분봉이 오지 않는 시간(애프터마켓 뉴욕 19:00 뒤 ~ 야간 세션 시작 전, 한국 09:00~11:00)에는 조회하지 않고 마지막 값을 '멈춤'으로 보낸다.
+#   · 급변 알림: 야간 세션 + 한국 정규장 중에 QQQ 가 앞 정규장 종가 대비 ±1.5% 를 넘은 채 세 번(1분봉 둘 이상) 이어지면 alerts/usx.txt 를 main 에 올리고 워크플로 usx-alert 를 부른다 → 카카오톡(방향마다 하루 한 번).
+#   · 조회만 한다(주문·계좌·실시간 연결 없음). KRX·금투협에 로그인하지 않는다. 한국투자 토큰은 보관함 것을 쓴다. 돈의 흐름 등 다른 실시간 수집 코드는 건드리지 않는다.
+# 손으로 돌리기: Actions → usx-rt → Run workflow (until 에 끝낼 시각, test 에 yes 를 넣으면 시험 채널로만 보내고 알림 파일은 쓰지 않음)
+name: usx-rt
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '58 22 * * 0-4'   # 07:58 KST 월~금(→ 11:58)
+    - cron: '59 2 * * 1-5'    # 11:59 KST 월~금(→ 15:58)
+    - cron: '59 6 * * 1-5'    # 15:59 KST 월~금(→ 20:10)
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
+      test: {description: 'yes 면 시험 채널(usx-test)로만 보내고 알림 파일은 쓰지 않음', default: 'no'}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: usx-rt
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 270
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ops/wake/guard.py || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2 websockets==15.0.1
+      - name: 조회 → 중계(+ 급변 알림)
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          UNTIL: ${{ github.event.inputs.until }}
+          TEST: ${{ github.event.inputs.test }}
+          GH_TOKEN: ${{ github.token }}     # 급변 알림 때 카카오톡 워크플로(usx-alert)를 부르는 데만 쓴다
+        run: |
+          HM=$((10#$(date +%H%M))); U="$UNTIL"
+          if [ -z "$U" ]; then if [ "$HM" -lt 1158 ]; then U=11:58; elif [ "$HM" -lt 1558 ]; then U=15:58; else U=20:10; fi; fi
+          X=""; [ "$TEST" = "yes" ] && X="--test"
+          # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(money-rt·night-rt·rtrelay-deploy 와 같은 식) — 찍지 않는다
+          RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python usx/rt.py --until "$U" $X

@@ -1,0 +1,241 @@
+# -*- coding: utf-8 -*-
+"""usx/rt.py — 미국 낮 시세 실시간 중계 + 급변 알림(2026-12-09, 업그레이드 요청 U-1208-7 ①②③ — 사용자 승인 "U-1208-7 모든 대시보드 승인").
+
+무엇을: 한국 거래일 08:00~20:10 에 QQQ·SOXX·NVDA·MU 의 가장 새 1분봉을 10초마다 한 바퀴 받아(한국투자 해외 시세, 초당 0.4건) 실시간 중계(rtrelay 채널 usx)에 싣는다.
+        웹판(통합 결론·장중 도달 확률·테마 강세·AI 경고판)이 그 값을 '미국 낮 시세(참고)' 줄로 보인다 — 확률 계산에는 넣지 않는다.
+왜 따로 도나: 승인 글에는 'money-rt 안에서'라고 적었지만, 돈의 흐름 실시간 수집(money/rt.py)에 손을 대지 않으려고 같은 조회량을 따로 떼었다(이 작업이 멈춰도 다른 수집에 영향 없음).
+
+보내는 글(채널 usx — 중계가 종류별 마지막 글을 기억한다)
+  px    : 지금 값 — {ts, date, stage(야간 세션·프리마켓·애프터마켓…), live(지금 받는 중인가), td, ref_date, t: {종목: {n 이름, p 값, ref 기준 종가, r 등락%, bar 봉 시각(한국), age 초}}}
+          기준 종가 = 애프터마켓 중에는 방금 끝난 정규장의 공식 종가, 그 밖에는 앞 거래일 정규장의 공식 종가(한국투자 일별 시세).
+  alert : 급변 알림 상태 — {date, sym, th, up, down(알린 시각 또는 null), log}
+급변 알림(③): 미국 야간 세션이 열려 있고 한국 정규장(09:00~15:30) 중일 때, QQQ 가 기준 종가 대비 ±1.5% 를 넘은 채로 세 번(약 30초) 이어지고
+        그 사이 1분봉이 두 개 이상이면(한 번 튄 체결 하나로는 알리지 않음) alerts/usx.txt 를 main 에 올리고 워크플로 usx-alert 를 부른다 → 카카오톡 한 통.
+        하루에 방향마다 한 번(오른 쪽 한 번, 내린 쪽 한 번)까지.
+        기록은 usx/data/alerts.csv. 작업이 다시 시작돼도 그 파일과 중계의 마지막 alert 글로 '이미 알렸는지'를 이어받는다.
+한국투자 자료의 범위: 애프터마켓 봉은 뉴욕 19:00(한국 09:00, 서머타임 08:00)까지만 온다 → 그 뒤 ~ 야간 세션 시작 전에는 받지 않고 마지막 값을 '멈춤'으로 보인다.
+규칙: 조회만(주문·계좌 없음). 값이 없으면 비워 둔다(추정으로 채우지 않음). 키는 환경변수로만 읽고 찍지 않는다. 한도 초과 응답이 잦으면 스스로 20초 간격으로 늦춘다.
+사용: python usx/rt.py --until 11:58            (워크플로 usx-rt — 하루 세 토막: ~11:58 · ~15:58 · ~20:10)
+      python usx/rt.py --once                   한 바퀴 조회해 값만 찍음(시험 — 중계·알림 없음)
+      python usx/rt.py --until HH:MM --test     시험: 중계 채널 usx-test 로 보내고 알림 파일은 쓰지 않음
+"""
+import argparse, csv, json, os, subprocess, sys, time, urllib.request
+from datetime import datetime, timedelta
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from usx import sessions as S                  # noqa: E402
+
+NY, KST = S.NY, S.KST
+P = '/uapi/overseas-price/v1/quotations/'
+TICK = [('QQQ', '나스닥100 ETF', 'NAS'), ('SOXX', '반도체 ETF', 'NAS'), ('NVDA', '엔비디아', 'NAS'), ('MU', '마이크론', 'NAS')]
+POLL, POLL_SLOW = 10.0, 20.0                   # 한 바퀴 간격(초) — 한도 초과 응답이 잦으면 느린 쪽으로
+ALERT_SYM, ALERT_PCT, ALERT_HOLD, ALERT_BARS = 'QQQ', 1.5, 3, 2     # 알림: 이 종목이 ±1.5% 를 넘은 채 3번(약 30초) 이어지고, 그 사이 1분봉이 2개 이상일 때
+ALERT_TXT = os.path.join(ROOT, 'alerts', 'usx.txt'); ALERT_CSV = os.path.join(ROOT, 'usx', 'data', 'alerts.csv')
+ACOLS = ['date', 'time', 'sym', 'dir', 'pct', 'price', 'ref', 'ref_date', 'stage', 'others']
+now_ny = lambda: datetime.now(NY)
+
+
+def log(m): print(f'[{datetime.now(KST):%H:%M:%S}] {m}', flush=True)
+
+
+def fnum(v):
+    try:
+        x = float(str(v).replace(',', ''))
+        return x if x == x and abs(x) != float('inf') else None
+    except Exception: return None
+
+
+def has_data(st, td, now):
+    """지금 한국투자 분봉이 들어오는 세션인가 — 야간 세션·프리마켓·정규장은 전부, 애프터마켓은 시작 뒤 3시간(뉴욕 19:00)까지."""
+    if st in ('overnight', 'pre', 'regular'): return True
+    if st == 'post': return now < S.sessions(td)['post'][0] + timedelta(hours=3)
+    return False
+
+
+def ref_day(st, td):
+    """등락의 기준일 — 애프터마켓 중에는 방금 끝난 그 거래일, 그 밖에는 앞 거래일."""
+    return td if st == 'post' else S.prev_trading_day(td)
+
+
+def kr_regular(now):
+    k = now.astimezone(KST); return '09:00' <= k.strftime('%H:%M') < '15:30'
+
+
+def last_bar(k, ex, sym):
+    """가장 새 1분봉 하나 → {p, kst 'YYYY-MM-DD HH:MM', td} 또는 None."""
+    r = k.get(P + 'inquire-time-itemchartprice', 'HHDFS76950200', {'AUTH': '', 'EXCD': ex, 'SYMB': sym, 'NMIN': '1', 'PINC': '1', 'NEXT': '', 'NREC': '1', 'FILL': '', 'KEYB': ''}, tries=2)
+    if r.get('rt_cd') != '0': return None
+    o = (r.get('output2') or [None])[0]
+    if not o: return None
+    p = fnum(o.get('last')); ky, kh, ty = o.get('kymd', ''), o.get('khms', ''), o.get('tymd', '')
+    if p is None or len(ky) != 8 or len(kh) < 4: return None
+    return {'p': p, 'kst': f'{ky[:4]}-{ky[4:6]}-{ky[6:]} {kh[:2]}:{kh[2:4]}', 'td': f'{ty[:4]}-{ty[4:6]}-{ty[6:]}' if len(ty) == 8 else ''}
+
+
+def closes_of(k, ex, sym):
+    r = k.get(P + 'dailyprice', 'HHDFS76240000', {'AUTH': '', 'EXCD': ex, 'SYMB': sym, 'GUBN': '0', 'BYMD': '', 'MODP': '0'}, tries=3); out = {}
+    for x in r.get('output2') or []:
+        d, c = x.get('xymd', ''), fnum(x.get('clos'))
+        if len(d) == 8 and c: out[f'{d[:4]}-{d[4:6]}-{d[6:]}'] = c
+    return out
+
+
+def read_alerts(day):
+    """오늘 이미 알린 방향 {'up': 'HH:MM', 'down': 'HH:MM'} — 기록 파일에서."""
+    out = {'up': None, 'down': None}
+    try:
+        for r in csv.DictReader(open(ALERT_CSV, encoding='utf-8')):
+            if r.get('date') == day and r.get('dir') in out and not out[r['dir']]: out[r['dir']] = r.get('time') or '?'
+    except FileNotFoundError: pass
+    return out
+
+
+def alert_text(day, hm, d, q, vals, stage):
+    """카카오톡 한 통(200자 안). 숫자는 받은 값 그대로."""
+    sg = lambda v: f'{v:+.2f}%'
+    oth = ' · '.join(f'{s} {sg(v["r"])}' for s, v in vals.items() if s != ALERT_SYM and v.get('r') is not None and v.get('live'))
+    t = (f"[AI 경고판 · 미국 낮 시세] {day[5:].replace('-', '/')} {hm} QQQ {sg(q['r'])} — 앞 정규장 종가 {q['ref']:,.2f} → {q['p']:,.2f}({stage}). "
+         f"{'기준 ' + ('+' if d == 'up' else '−') + f'{ALERT_PCT}% 를 넘음'}." + (f' 같은 시각 {oth}.' if oth else '') + ' 거래가 적은 시간이라 값이 튈 수 있음. 투자 권유 아님')
+    return t[:200]
+
+
+def push_alert(row, text, dry):
+    """알림 기록 한 줄 + alerts/usx.txt → main 에 올림(→ usx-alert 워크플로가 카카오톡). 실패해도 중계는 계속."""
+    os.makedirs(os.path.dirname(ALERT_CSV), exist_ok=True); new = not os.path.exists(ALERT_CSV)
+    with open(ALERT_CSV, 'a', encoding='utf-8', newline='') as f:
+        w = csv.DictWriter(f, ACOLS, lineterminator='\n')
+        if new: w.writeheader()
+        w.writerow(row)
+    os.makedirs(os.path.dirname(ALERT_TXT), exist_ok=True); open(ALERT_TXT, 'w', encoding='utf-8').write(text + '\n')
+    if dry: log('시험 실행 — 알림 파일을 올리지 않음'); return True
+    g = lambda *a: subprocess.run(['git', '-C', ROOT, *a], capture_output=True, text=True, timeout=90)
+    try:
+        g('config', 'user.name', 'dashboard-bot'); g('config', 'user.email', 'dashboard-bot@users.noreply.github.com')
+        g('add', '-A', 'alerts/usx.txt', 'usx/data/alerts.csv')
+        c = g('commit', '-q', '-m', f"미국 낮 시세 급변 알림 {row['date']} {row['time']} {row['sym']} {row['pct']}%")
+        if c.returncode != 0: log('알림 커밋 실패: ' + (c.stderr or c.stdout).strip()[:120]); return False
+        for i in range(4):
+            if g('pull', '-q', '--rebase', 'origin', 'main').returncode == 0 and g('push', '-q', 'origin', 'HEAD:main').returncode == 0: break
+            g('rebase', '--abort'); time.sleep(5 + 5 * i)
+        else:
+            log('알림 파일을 올리지 못함(되풀이 실패) — 기록은 이 작업 폴더에만 있음'); return False
+        # Actions 가 올린 파일로는 'push 로 뜨는 워크플로'가 뜨지 않는다 → 카카오톡 워크플로를 직접 부른다(ai-board 와 같은 방식)
+        r = subprocess.run(['gh', 'workflow', 'run', 'usx-alert.yml', '--ref', 'main'], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        log('알림 파일 올림 → 카카오톡 워크플로 ' + ('부름' if r.returncode == 0 else '부르기 실패: ' + (r.stderr or r.stdout).strip()[:120]))
+        return r.returncode == 0
+    except Exception as e:
+        log(f'알림 올리기 오류 {type(e).__name__} {str(e)[:80]}'); return False
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--until', default='20:10'); ap.add_argument('--once', action='store_true'); ap.add_argument('--test', action='store_true')
+    a = ap.parse_args()
+    from reach.kis import KIS
+    n0 = datetime.now(KST); today = n0.strftime('%Y-%m-%d')
+    try: hol = json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays') or []
+    except Exception: hol = []
+    hol = {(h if isinstance(h, str) else h.get('date', '')) for h in hol}
+    if not a.once and not a.test and (n0.weekday() >= 5 or today in hol): log(f'한국 거래일이 아님 — 끝 {today}'); return 0
+    k = KIS(gap=0.5)
+    if not k.ok(): log('한국투자 키 없음 — 끝'); return 0
+    end = n0.replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0, microsecond=0)
+    if not a.once and n0 >= end: log(f'끝낼 시각({a.until})이 이미 지남 — 끝'); return 0
+    relay = os.environ.get('RT_RELAY_URL'); rkey = os.environ.get('RT_RELAY_KEY'); ch = 'usx-test' if a.test else 'usx'
+
+    ws = None; sent = 0
+    def send(m):
+        nonlocal ws, sent
+        if a.once or not (relay and rkey): return
+        try:
+            if ws is None:
+                from websockets.sync.client import connect
+                ws = connect(relay.replace('https://', 'wss://') + '/pub?ch=' + ch, additional_headers={'Authorization': 'Bearer ' + rkey}, open_timeout=10, max_size=None)
+            ws.send(json.dumps(m, ensure_ascii=False, separators=(',', ':'))); sent += 1
+            if sent in (1, 10) or sent % 360 == 0: log(f"중계로 보냄 {sent}번째 · {m.get('type')}")
+        except Exception as e:
+            log(f'중계 전송 실패 {type(e).__name__} {str(e)[:80]}')
+            try: ws and ws.close()
+            except Exception: pass
+            ws = None
+
+    # 오늘 이미 알린 방향 — 기록 파일이 먼저, 없으면 중계의 마지막 alert 글(앞 작업이 알렸지만 내 checkout 이 그 전 것일 때)
+    al = read_alerts(today)
+    if relay and not a.once:
+        try:
+            j = json.loads(urllib.request.urlopen(urllib.request.Request(relay + '/last?ch=' + ch, headers={'User-Agent': 'usx-rt'}), timeout=15).read().decode())
+            a0 = j.get('alert') or {}
+            if a0.get('date') == today:
+                for d in ('up', 'down'): al[d] = al[d] or a0.get(d)
+        except Exception as e: log(f'중계의 앞 상태 읽기 실패(새로 시작) {type(e).__name__}')
+    alog = []; hold = {'up': 0, 'down': 0}; hbars = {'up': set(), 'down': set()}
+    closes = {}; vals = {s: {'n': n, 'p': None, 'ref': None, 'r': None, 'bar': None, 'age': None, 'live': False} for s, n, _ in TICK}
+    tried = {}
+    def ref_of(sym, ex, d):
+        if d not in closes.get(sym, {}) and time.time() - tried.get((sym, d), 0) >= 300:      # 없으면 5분에 한 번만 다시 받는다(조회를 늘리지 않게)
+            tried[(sym, d)] = time.time()
+            try: closes[sym] = closes_of(k, ex, sym)
+            except Exception as e: log(f'{sym} 일별 종가 실패 {type(e).__name__}'); closes.setdefault(sym, {})
+        return closes.get(sym, {}).get(d)
+
+    log(f"미국 낮 시세 실시간 시작 {today} {n0:%H:%M} → {end:%H:%M} · 채널 {ch} · 오늘 이미 알린 방향 {al}")
+    poll = POLL; err0 = k.errors; t_err = time.time(); t_hb = 0.0; t_log = 0.0; loops = 0; last_stage = None
+    while True:
+        t0 = time.time(); now = now_ny()
+        if not a.once and datetime.now(KST) >= end: break
+        st, td = S.stage(now); live = bool(td) and has_data(st, td, now)
+        if st != last_stage: log(f'미국 세션: {S.NAMES.get(st, st)}' + (f' · 거래일 {td}' if td else '') + ('' if live else ' — 분봉이 오지 않는 시간이라 받지 않음')); last_stage = st
+        if live:
+            rd = ref_day(st, td).isoformat()
+            for sym, name, ex in TICK:
+                v = vals[sym]
+                try:
+                    b = last_bar(k, ex, sym); ref = ref_of(sym, ex, rd)
+                    if b:
+                        age = int((datetime.now(KST) - datetime.strptime(b['kst'], '%Y-%m-%d %H:%M').replace(tzinfo=KST)).total_seconds())
+                        v.update(p=b['p'], bar=b['kst'][11:], bar_date=b['kst'][:10], age=max(0, age), ref=ref, r=None if not ref else round(100 * (b['p'] / ref - 1), 3), live=age <= 180)
+                    else: v['live'] = False
+                except Exception as e:
+                    v['live'] = False
+                    if loops % 30 == 0: log(f'{sym} 조회 실패 {type(e).__name__} {str(e)[:60]}')
+        else:
+            for v in vals.values(): v['live'] = False
+        msg = {'type': 'px', 'ts': datetime.now(KST).strftime('%Y-%m-%d %H:%M:%S'), 'date': today, 'stage': st, 'stage_ko': S.NAMES.get(st, st), 'live': live,
+               'td': td.isoformat() if td else None, 'ref_date': ref_day(st, td).isoformat() if td else None,
+               't': {s: {x: v.get(x) for x in ('n', 'p', 'ref', 'r', 'bar', 'bar_date', 'age', 'live')} for s, v in vals.items()},
+               'src': '한국투자 해외 시세 1분봉의 가장 새 값 · 기준 종가 대비 % · 확률 계산에는 쓰지 않음'}
+        if live or time.time() - t_hb >= 60: send(msg); t_hb = time.time()
+        # ── 급변 알림(③): 야간 세션 + 한국 정규장 중 · QQQ ±1.5% 가 세 번 이어질 때 · 방향마다 하루 한 번
+        q = vals[ALERT_SYM]
+        if live and st == 'overnight' and kr_regular(now) and q.get('live') and q.get('r') is not None:
+            for d, hit in (('up', q['r'] >= ALERT_PCT), ('down', q['r'] <= -ALERT_PCT)):
+                hold[d] = hold[d] + 1 if hit else 0
+                if hit: hbars[d].add(q.get('bar'))
+                else: hbars[d] = set()
+                if hold[d] >= ALERT_HOLD and len(hbars[d]) >= ALERT_BARS and not al[d]:
+                    hm = datetime.now(KST).strftime('%H:%M'); al[d] = hm
+                    row = {'date': today, 'time': hm, 'sym': ALERT_SYM, 'dir': d, 'pct': f"{q['r']:.3f}", 'price': f"{q['p']}", 'ref': f"{q['ref']}", 'ref_date': msg['ref_date'], 'stage': S.NAMES.get(st, st),
+                           'others': ' '.join(f"{s}:{v['r']:+.2f}" for s, v in vals.items() if s != ALERT_SYM and v.get('r') is not None and v.get('live'))}
+                    text = alert_text(today, hm, d, q, vals, S.NAMES.get(st, st)); log('급변 알림: ' + text)
+                    alog.append({'at': hm, 'dir': d, 'r': q['r'], 'p': q['p']})
+                    push_alert(row, text, a.test or a.once)
+                    send({'type': 'alert', 'date': today, 'sym': ALERT_SYM, 'th': ALERT_PCT, 'up': al['up'], 'down': al['down'], 'log': alog[-4:]})
+        else: hold = {'up': 0, 'down': 0}; hbars = {'up': set(), 'down': set()}
+        if loops == 0: send({'type': 'alert', 'date': today, 'sym': ALERT_SYM, 'th': ALERT_PCT, 'up': al['up'], 'down': al['down'], 'log': alog[-4:]})
+        loops += 1
+        if a.once or time.time() - t_log >= 600:
+            t_log = time.time()
+            log(f"{S.NAMES.get(st, st)}{'' if live else '(멈춤)'} · " + ' · '.join(f"{s} {v['p']}({v['r']:+.2f}% {v['bar']})" if v.get('r') is not None else f'{s} —' for s, v in vals.items()) + f" · 기준 {q.get('ref')}({msg['ref_date']}) · 조회 {k.calls} · 한도 초과 {k.errors} · 간격 {poll:.0f}초")
+        if a.once: break
+        if time.time() - t_err >= 300:               # 5분마다: 한도 초과 응답이 10번을 넘으면 20초 간격으로, 잠잠해지면 다시 10초로
+            d_err = k.errors - err0; err0 = k.errors; t_err = time.time(); np_ = POLL_SLOW if d_err > 10 else POLL
+            if np_ != poll: log(f'조회 간격 {poll:.0f}초 → {np_:.0f}초(지난 5분 한도 초과 응답 {d_err}번)'); poll = np_
+        time.sleep(max(1.0, (poll if live else 20.0) - (time.time() - t0)))
+    try: ws and ws.close()
+    except Exception: pass
+    log(f'끝 — 보낸 글 {sent} · 조회 {k.calls}번 · 한도 초과 응답 {k.errors} · 오늘 알림 {al}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

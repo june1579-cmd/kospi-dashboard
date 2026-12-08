@@ -25,10 +25,13 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 .web-err{background:#fde8e8;color:#8a1c1c;padding:10px;border-radius:8px;margin:0 0 12px}
 </style>
 <script src="../webnav.js" defer></script><!-- 2026-11-25: 최상단 웹판 바로가기 -->
+<script src="../usxlive.js" defer></script><!-- 2026-12-09 U-1208-7 ③: 미국 낮 시세 급변 알림 상태 -->
 </head>
 <body>
 <div id="dash-root">
 <div class="web-bar" id="web-bar"><span>웹판 · 자료 읽는 중…</span> <button type="button" onclick="location.href=location.pathname+'?r='+Date.now()">갱신</button> <a href="https://claude.ai/artifact/MQ4f2Z2hsn8K9gMrKM2vbq" target="_blank" rel="noopener">Claude 대시보드</a> <a href="../" rel="noopener">코스피 웹판</a></div>
+<div style="font-size:13px;margin:8px 0 2px" data-usx="alert">미국 낮 시세 급변 알림 — 평일 한국 장중에 웹판에서 상태가 보입니다</div><!-- 2026-12-09 U-1208-7 ③ -->
+<div style="font-size:13px;margin:2px 0 10px" data-usx="line">미국 낮 시세(참고) — 평일 08:00~20:10 에 웹판에서 실시간으로 보입니다</div>
 <div id="page"></div>
 <p class="web-bar" style="justify-content:center;margin-top:20px">투자 권유 아님</p>
 </div>
