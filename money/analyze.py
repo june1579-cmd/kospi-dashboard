@@ -8,6 +8,7 @@
   out/credit.csv · out/liq_daily.csv         금투협 신용융자·예탁금·미수금·반대매매(코스피 대시보드가 매일 갱신)
   data/통합_원자료.xlsx                       금투협 RP·파생예수금, 코스피 외국인 보유 비중·시총(2024.10~)
   money/holdings.json                        보유 기준 통계(느린 통계 — 예탁원 연 1회, 금감원 월 1회, 국민연금 월 1회. 손으로 갱신)
+  usx/data/sessions.csv                      미국 23시간 세션 요약(워크플로 usx) — 한국 낮 시간(미국 야간 세션) 거래대금·거래량(2026-12-09 추가, U-1208-7 ④)
 쓰는 것
   docs/money/data/money.json                 웹판·claude.ai 대시보드가 읽는 자료
 
@@ -269,6 +270,36 @@ def main():
         if rrows: rt_daily = {'dates': [w[0] for w in rrows], 'cols': {c: [w[i + 1] for w in rrows] for i, c in enumerate(RC)}}
     except Exception as e: notes.append(f'실시간 분 기록 읽기 실패: {e!r}'); min_days = sorted(set(min_days) | set(_had))
 
+    # ---------------- 한국 낮 시간의 미국 거래(참고) — 업그레이드 요청 U-1208-7 ④(2026-12-09 사용자 승인). 새 조회 없음(이미 받는 usx 요약을 읽기만 함)
+    #   미국 야간 세션(한국 11:00~18:00, 서머타임 10:00~17:00) 거래대금·거래량. 모든 나라 투자자 합계이고 매수·매도 방향이 없다 —
+    #   서학개미(한국 개인)만의 거래나 순매수가 아니다(국적별 거래는 공개되지 않음 — 확인 불가). 한국투자 시세에 장외(대체거래소) 체결이 얼마나 들어 있는지도 확인 불가.
+    usx_ov = None
+    try:
+        fp = TOP / 'usx' / 'data' / 'sessions.csv'
+        if fp.exists():
+            ux = pd.read_csv(fp, dtype=str).fillna('')
+            OVS = [['TSLA', '테슬라'], ['NVDA', '엔비디아'], ['TQQQ', '나스닥100 3배'], ['SOXL', '반도체 3배'], ['QQQ', '나스닥100 ETF'], ['SOXX', '반도체 ETF']]
+            ux = ux[(ux['date'] >= '2026-12-07') & ux['sym'].isin([x[0] for x in OVS])]
+            def fnum(v):
+                try: x = float(v); return x if math.isfinite(x) else None
+                except Exception: return None
+            urows = []
+            for d in sorted(ux['date'].unique()):
+                g = ux[ux['date'] == d]
+                if not (g['ov_last'] != '').any(): continue                       # 야간 세션이 아직 끝나지 않은 날(미리 만든 줄)은 뺀다
+                o = {'date': d}
+                for sym, _ in OVS:
+                    sr = g[g['sym'] == sym]                                             # (이름 r 은 이 파일의 반올림 함수 — 쓰지 않는다)
+                    if not len(sr): continue
+                    sr = sr.iloc[-1]; ref = fnum(sr['ref']); last = fnum(sr['ov_last']); amt = fnum(sr['ov_amt']) if 'ov_amt' in sr else None; n_ = fnum(sr['ov_n'])
+                    o[sym] = {'amt': round(amt / 1e6, 1) if amt else None, 'vol': fnum(sr['ov_vol']), 'n': int(n_) if n_ else None,
+                              'r': round(100 * (last / ref - 1), 2) if last and ref else None}
+                urows.append(o)
+            usx_ov = {'syms': OVS, 'four': ['TSLA', 'NVDA', 'TQQQ', 'SOXL'], 'rows': urows[-20:], 'full_n': 420,
+                      'note': '한국투자 해외 시세 1분봉(워크플로 usx)의 미국 야간 세션 거래대금 합(백만 달러)·거래량·봉 수와 야간 세션 끝 값의 등락(앞 정규장 종가 대비). '
+                              '모든 나라 투자자 합계·방향 없음 — 서학개미 거래·순매수가 아님(국적별 거래는 확인 불가).'}
+    except Exception as e: notes.append(f'미국 야간 세션 거래 읽기 실패: {e!r}')
+
     # ---------------- 그래프용 시계열
     ser = {'dates': list(D), 'kospi': arr(mc['kospi']), 'kosdaq': arr(mc['kosdaq']) if 'kosdaq' in mc else None,
            'mcap_kospi': arr(mc['kospi_mcap_jo'], 0), 'mcap_kosdaq': arr(mc['kosdaq_mcap_jo'], 0) if 'kosdaq_mcap_jo' in mc else None,
@@ -279,7 +310,7 @@ def main():
     out = {'ok': True, 'built': dt.datetime.now(KST).isoformat(timespec='seconds'), 'asof': {'market': D.max(), 'flows': last, 'kofia': lastv(kof['deposit'])[0] if 'deposit' in kof else None,
                                                                                           'funds': fu['date'].max() if len(fu) else None, 'foreign': lastv(fore['ratio'])[0] if 'ratio' in fore else None},
            'tiles': tiles, 'ratios': ratios, 'holdings': hold, 'flows': flows, 'groups': list(GROUPS), 'main': MAIN,
-           'impact': rows, 'now': now[:12], 'drive': drive, 'series': ser, 'status': st, 'notes': notes, 'nxt_inv': nxt_inv, 'rt_daily': rt_daily, 'min_days': min_days, 'kofia_got': kofia_meta.get('fetched_at_pc'),
+           'impact': rows, 'now': now[:12], 'drive': drive, 'series': ser, 'status': st, 'notes': notes, 'nxt_inv': nxt_inv, 'rt_daily': rt_daily, 'min_days': min_days, 'usx_ov': usx_ov, 'kofia_got': kofia_meta.get('fetched_at_pc'),
            'method': {'look': LOOK, 'minp': MINP, 'first': D.min(), 'days': len(D)}}
     txt = json.dumps(out, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     p = OUT / 'money.json'

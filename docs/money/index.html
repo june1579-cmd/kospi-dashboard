@@ -173,7 +173,13 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
   <div class="tw"><table id="imp-tbl"></table></div>
 </div>
 
-<h2>6. 자료와 읽는 법</h2>
+<h2>6. 한국 낮 시간의 미국 거래 <span class="mut sm">— 미국 야간 세션 거래대금(참고 · 모든 나라 투자자 합계)</span></h2>
+<p class="mut sm">2026-12-07 부터 미국 거래소가 한국 낮 시간(11:00~18:00, 미국 서머타임 때 10:00~17:00)에도 열립니다. 아래는 그 시간의 거래대금입니다 — 서학개미가 많이 사는 네 종목(테슬라·엔비디아·나스닥100 3배·반도체 3배)과, 견주어 볼 나스닥100·반도체 ETF.
+<b>이 숫자는 모든 나라 투자자의 거래를 더한 것이고 사고판 방향이 없습니다.</b> 한국 개인(서학개미)의 거래량이나 순매수를 뜻하지 않습니다 — 국적별 거래는 공개되지 않습니다(확인 불가). 「한국 낮에 미국 시장이 얼마나 활발했나」로만 읽어 주십시오.</p>
+<div class="card" id="usxov"><p class="mut" style="margin:0">자료를 읽는 중…</p></div>
+<!-- 2026-12-09 업그레이드 요청 U-1208-7 ④(사용자 승인): usx/data/sessions.csv(워크플로 usx) → money.json 의 usx_ov. 새 조회 없음 -->
+
+<h2>7. 자료와 읽는 법</h2>
 <div class="card sm" id="src"></div>
 <p class="mut sm">이 화면은 공개 통계를 정리한 것이며 투자 권유가 아닙니다.</p>
 </div>
@@ -242,7 +248,7 @@ function drawLede(){
   else L.push('과거 기준으로 뚜렷한 뒤 성적이 따라온 자리(상위·하위 20%)에 지금 들어와 있는 변수는 없습니다.');
   $('#lede').innerHTML='<b>한눈에</b><ul><li>'+L.join('</li><li>')+'</li></ul>';
   $('#asof').innerHTML='기준일 — 시세·시가총액 '+md(a.market)+' · 투자자별 순매수 '+md(a.flows)+' · 금투협(예탁금·신용) '+md(a.kofia)+(a.funds?' · 펀드 '+md(a.funds):'')+' · 외국인 보유 '+md(a.foreign)+' · 계산 '+(D.built||'').replace('T',' ').slice(0,16)+
-    ((D.status&&D.status.errors&&D.status.errors.length)?' · <span class="up">수집 문제 '+D.status.errors.length+'건(아래 6절)</span>':'');
+    ((D.status&&D.status.errors&&D.status.errors.length)?' · <span class="up">수집 문제 '+D.status.errors.length+'건(아래 7절)</span>':'');
 }
 function nowText(n){return MK[n.market]+' '+n.var+(n.kind==='순매수'?' '+n.w+'일 순매수':' '+n.w+'일 변화')+'가 최근 3년 가운데 '+(n.side==='top'?'상위':'하위')+' '+(n.side==='top'?(100-n.rank):n.rank)+'% 자리 — 과거 이런 때 뒤 '+n.h+'거래일 평균 <span class="num '+cl(n.mean)+'">'+sg(n.mean,2)+'%</span>(평소 '+sg(n.base,2)+'%), 오른 비율 '+f(n.up,0)+'%(평소 '+f(n.base_up,0)+'%)'}
 
@@ -315,6 +321,24 @@ function drawImpact(){
   rows.forEach(function(m){var c=function(o){return '<span class="'+cl(o.diff)+'">'+sg(o.mean,2)+'</span> <span class="mut">('+f(o.up,0)+'%)</span>'};
     h+='<tr><td>'+m.var+(m.kind==='잔고 변화'?' <span class="mut sm">변화</span>':'')+'</td><td class="num">'+m.w+'일 → '+m.h+'일</td><td class="l"><span class="pill'+(m.level===2?' s2':'')+'">'+m.verdict+'</span></td><td class="num">'+sg(m.base,2)+' <span class="mut">('+f(m.base_up,0)+'%)</span></td><td class="num">'+c(m.top)+'</td><td class="num">'+c(m.bot)+'</td><td class="num">'+(m.rank_now==null?'–':'하위부터 '+f(m.rank_now,0)+'%')+'</td></tr>'});
   $('#imp-tbl').innerHTML=h;
+}
+
+function drawUsx(){
+  var U=D.usx_ov,host=$('#usxov');if(!host)return;
+  if(!U||!U.rows||!U.rows.length){host.innerHTML='<p class="mut" style="margin:0">아직 자료가 없습니다 — 미국 야간 세션이 끝난 날(한국 18:00 뒤)부터 쌓입니다.</p>';return}
+  var syms=U.syms,four=U.four||[],full=U.full_n||420,R=U.rows.slice().reverse();
+  var money=function(v){return v==null?'<span class="mut">확인 불가</span>':'$'+f(v,v>=100?0:1)+'M'};
+  var h='<div class="tw"><table><tr><th class="l" style="min-width:0">날짜(한국)</th><th>네 종목 합</th>'+syms.map(function(x){return '<th>'+x[0]+'<div class="mut" style="font-weight:400;font-size:11px">'+x[1]+'</div></th>'}).join('')+'</tr>';
+  R.forEach(function(r){
+    var tot=0,ok=true;four.forEach(function(sy){var o=r[sy];if(o&&o.amt!=null)tot+=o.amt;else ok=false});
+    h+='<tr><td class="l" style="min-width:0">'+md(r.date)+'</td><td class="num"><b>'+(ok?money(tot):'<span class="mut">확인 불가</span>')+'</b></td>'+syms.map(function(x){var o=r[x[0]];if(!o)return '<td class="mut">–</td>';
+      var part=o.n!=null&&o.n<full*0.9?' <span class="mut" title="1분봉 '+o.n+'개 / '+full+'개">(일부)</span>':'';
+      return '<td class="num">'+money(o.amt)+part+'<div class="sm '+cl(o.r)+'">'+(o.r==null?'':'야간 끝 '+sg(o.r,2)+'%')+'</div></td>'}).join('')+'</tr>'});
+  h+='</table></div>';
+  h+='<p class="mut sm" style="margin:6px 0 0">거래대금 = 한국투자증권 해외 시세 1분봉의 거래대금 합(백만 달러). 「야간 끝」 = 야간 세션 마지막 값의 앞 정규장 종가 대비 등락. '+
+    '읽을 때 주의 · 장외(대체거래소) 체결이 이 시세에 얼마나 들어 있는지 확인 불가 · 미국 시각 20:00~21:00(한국 10:00~11:00)의 대체거래소 거래는 빠짐 · 첫날 12/07 은 앞 3시간 봉을 제때 받지 못해 비어 있음 · '+
+    '새 제도 초기라 거래가 늘어나는 중이어서 날짜끼리 견줄 때 주의 · 한국인만의 매수·매도는 한국예탁결제원 해외주식 결제 통계(약 2일 늦음)가 맞는 자료입니다(아직 자동 수집하지 않음).</p>';
+  host.innerHTML=h;
 }
 
 function drawSrc(){
@@ -544,7 +568,7 @@ function rtInit(){
   // 하루 한 번 나오는 값(예탁금·신용·확정 순매수)은 5분마다 자료 파일을 다시 읽어 바뀌었으면 화면에 넣는다
   setInterval(function(){if(document.hidden)return;fetch('data/money.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.ok&&j.built!==D.built){D=j;all();rtDraw()}}).catch(function(){})},300000);
 }
-function all(){drawLede();drawTiles();drawHold();drawFlows();drawKof();drawImpact();drawSrc();drawBig()}
+function all(){drawLede();drawTiles();drawHold();drawFlows();drawKof();drawImpact();drawUsx();drawSrc();drawBig()}
 function init(){
   var mks=[['kospi','코스피']];if(D.series.net.kosdaq)mks.push(['kosdaq','코스닥']);if(D.series.net.all)mks.push(['all','합계']);
   tabs($('#fl-tabs'),mks.concat(['|',[60,'3개월'],[250,'1년'],[750,'3년'],[0,'전체']]),function(){return null},function(){});

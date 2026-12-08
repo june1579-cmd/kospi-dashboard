@@ -23,12 +23,12 @@
 요약 칸(sessions.csv) — 전부 '값'(달러)이고 등락률은 ref 로 나눠 읽는 쪽이 낸다
   ref_date·ref·ref_src  기준 = 앞 거래일 정규장 공식 종가(없으면 정규장 마지막 1분봉)
   post                  앞 거래일 애프터마켓 끝 값 — 한국투자 분봉은 애프터마켓을 뉴욕 19:00(한국 겨울 09:00)까지만 준다(20:00 까지가 아님, 2026-12-08 확인)
-  ov_open·p1300·p1450·p1530(+t1530)·ov_last·ov_hi·ov_lo·ov_vol·ov_n   야간 세션: 첫 값 · 한국 13:00·14:50·15:30 시점 값(그 시각 이전 마지막 봉) · 끝 값 · 고가·저가·거래량·봉 수
+  ov_open·p1300·p1450·p1530(+t1530)·ov_last·ov_hi·ov_lo·ov_vol·ov_n·ov_amt   야간 세션: 첫 값 · 한국 13:00·14:50·15:30 시점 값(그 시각 이전 마지막 봉) · 끝 값 · 고가·저가·거래량(주)·봉 수·거래대금(달러, 1분봉 거래대금 합 — 2026-12-09 추가)
   pre2000·pre_last      프리마켓: 한국 20:00 시점 값 · 끝 값
   reg_close             그 거래일 정규장 공식 종가(다음 날 아침에 채워짐)
   d_pause·d1530·d_last·d_n  주간거래 칸(대체거래소): 쉬는 시간(뉴욕 20~21시) 끝 값 · 한국 15:30 시점 값 · 끝 값 · 봉 수
   정규장이 끝나면 다음 거래일 줄을 미리 만든다(기준만 채움) — 아침 07:27 실행이 '종가 뒤 애프터마켓 지금'을 화면에 내도록.
-  ov_open·p1300(겨울)·ov_hi·ov_lo·ov_vol·ov_n·d_pause·d_n 은 '자정 전 창'을 제때 받은 종목만 채운다(위 버릇).
+  ov_open·p1300(겨울)·ov_hi·ov_lo·ov_vol·ov_n·ov_amt·d_pause·d_n 은 '자정 전 창'을 제때 받은 종목만 채운다(위 버릇).
 규칙: 지나지 않은 시각의 칸은 비워 둔다(추정으로 채우지 않음). 조회가 끊겨 덜 받은 종목은 받은 데까지만 넣고 다음 실행이 이어 받는다(그동안 그 거래일은 complete 로 넘어가지 않음).
       주문·계좌 조회 없음(시세만). 키는 Secrets 이름으로만 읽는다. 한국투자 토큰은 보관함 것을 쓴다(reach/kis.py).
 사용: python usx/collect.py --bars _usb [--since 2026-11-16] [--dry]
@@ -48,11 +48,11 @@ SYMS = [('QQQ', '나스닥100 ETF', 'NAS', 'BAQ', True), ('SPY', 'S&P500 ETF', '
         ('MU', '마이크론', 'NAS', 'BAQ', False), ('TSM', 'TSMC(ADR)', 'NYS', 'BAY', False), ('AMD', 'AMD', 'NAS', 'BAQ', False), ('AVGO', '브로드컴', 'NAS', 'BAQ', False),
         ('TSLA', '테슬라', 'NAS', 'BAQ', False), ('EWY', '한국 ETF(EWY)', 'AMS', 'BAA', False), ('TQQQ', '나스닥100 3배 ETF', 'NAS', 'BAQ', False), ('SOXL', '반도체 3배 ETF', 'AMS', 'BAA', False)]
 COLS = ['kst', 'ny', 'sym', 'open', 'high', 'low', 'close', 'vol', 'amt']
-SCOLS = ['date', 'sym', 'ref_date', 'ref', 'ref_src', 'post', 'ov_open', 'p1300', 'p1450', 'p1530', 't1530', 'ov_last', 'ov_hi', 'ov_lo', 'ov_vol', 'ov_n',
+SCOLS = ['date', 'sym', 'ref_date', 'ref', 'ref_src', 'post', 'ov_open', 'p1300', 'p1450', 'p1530', 't1530', 'ov_last', 'ov_hi', 'ov_lo', 'ov_vol', 'ov_n', 'ov_amt',
          'pre2000', 'pre_last', 'reg_close', 'd_pause', 'd1530', 'd_last', 'd_n', 'asof']
 SESS_CSV = os.path.join(ROOT, 'usx', 'data', 'sessions.csv'); PAGE_JSON = os.path.join(ROOT, 'docs', 'fo', 'data', 'usx.json')
 MAX_BACK = 6          # 평소 실행이 거슬러 올라가는 거래일 수(빠진 날 이어 받기)
-WIN_F = ('ov_open', 'p1300', 'ov_hi', 'ov_lo', 'ov_vol', 'ov_n')      # '자정 전 창'을 제때 받았을 때만 채우는 칸(정규 거래소 칸) — 주간거래 칸은 d_pause·d_n
+WIN_F = ('ov_open', 'p1300', 'ov_hi', 'ov_lo', 'ov_vol', 'ov_n', 'ov_amt')      # '자정 전 창'을 제때 받았을 때만 채우는 칸(정규 거래소 칸) — 주간거래 칸은 d_pause·d_n
 in_win = lambda r, td: r['ny'][11:13] >= '20' and r['ny'][:10] < str(td)[:10]   # 자정 전 창: 거래일 td 의 앞머리 — 뉴욕 전날 20:00~23:59
 
 
@@ -184,7 +184,8 @@ def summarize(D, sym, xD, x0, dD, closes, now, head, dhead):
                     if col == 'p1530' and b: row['t1530'] = b[-1]['kst'][11:]
             if now >= Sd['overnight'][1]:
                 row['ov_last'] = fs(last(ov))
-                if head: row.update(ov_hi=fs(max(fnum(r['high']) or 0 for r in ov)), ov_lo=fs(min(fnum(r['low']) or 9e9 for r in ov)), ov_vol=fs(sum(fnum(r['vol']) or 0 for r in ov), 0), ov_n=str(len(ov)))
+                if head: row.update(ov_hi=fs(max(fnum(r['high']) or 0 for r in ov)), ov_lo=fs(min(fnum(r['low']) or 9e9 for r in ov)), ov_vol=fs(sum(fnum(r['vol']) or 0 for r in ov), 0), ov_n=str(len(ov)),
+                                    ov_amt=fs(sum(fnum(r['amt']) or 0 for r in ov), 0) if all(r.get('amt', '') != '' for r in ov) else '')
     pre = inside(xD, *Sd['pre'])
     if pre:
         if kn >= f'{D} 20:00': row['pre2000'] = fs(last([r for r in pre if r['kst'] <= f'{D} 20:00']))
