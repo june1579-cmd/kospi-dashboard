@@ -14,7 +14,10 @@
         하루에 방향마다 한 번(오른 쪽 한 번, 내린 쪽 한 번)까지.
         기록은 usx/data/alerts.csv. 작업이 다시 시작돼도 그 파일과 중계의 마지막 alert 글로 '이미 알렸는지'를 이어받는다.
 한국투자 자료의 범위: 애프터마켓 봉은 뉴욕 19:00(한국 09:00, 서머타임 08:00)까지만 온다 → 그 뒤 ~ 야간 세션 시작 전에는 받지 않고 마지막 값을 '멈춤'으로 보인다.
-규칙: 조회만(주문·계좌 없음). 값이 없으면 비워 둔다(추정으로 채우지 않음). 키는 환경변수로만 읽고 찍지 않는다. 한도 초과 응답이 잦으면 스스로 20초 간격으로 늦춘다.
+규칙: 조회만(주문·계좌 없음). 값이 없으면 비워 둔다(추정으로 채우지 않음). 키는 환경변수로만 읽고 찍지 않는다.
+한도 배려(같은 키를 실시간 수집기 넷·사용자 PC 분봉 수집기와 나눠 쓴다): 네 종목을 한꺼번에 부르지 않고 약 2.5초 간격으로 고르게 나눠 부른다(초당 0.4건, 어느 1초에도 1건 이하).
+        한도 초과로 거절된 조회는 다시 부르지 않고(그 종목은 앞 값 그대로 — 봉 시각이 3분 넘게 지나면 '멈춤'으로 보임) 다음 바퀴에 받는다.
+        지난 5분 거절 비율이 8% 를 넘으면 스스로 20초 간격(초당 0.2건)으로 늦추고, 4% 아래로 내려오면 10초로 돌아온다.
 사용: python usx/rt.py --until 11:58            (워크플로 usx-rt — 하루 세 토막: ~11:58 · ~15:58 · ~20:10)
       python usx/rt.py --once                   한 바퀴 조회해 값만 찍음(시험 — 중계·알림 없음)
       python usx/rt.py --until HH:MM --test     시험: 중계 채널 usx-test 로 보내고 알림 파일은 쓰지 않음
@@ -64,7 +67,7 @@ def kr_regular(now):
 
 def last_bar(k, ex, sym):
     """가장 새 1분봉 하나 → {p, kst 'YYYY-MM-DD HH:MM', td} 또는 None."""
-    r = k.get(P + 'inquire-time-itemchartprice', 'HHDFS76950200', {'AUTH': '', 'EXCD': ex, 'SYMB': sym, 'NMIN': '1', 'PINC': '1', 'NEXT': '', 'NREC': '1', 'FILL': '', 'KEYB': ''}, tries=2)
+    r = k.get(P + 'inquire-time-itemchartprice', 'HHDFS76950200', {'AUTH': '', 'EXCD': ex, 'SYMB': sym, 'NMIN': '1', 'PINC': '1', 'NEXT': '', 'NREC': '1', 'FILL': '', 'KEYB': ''}, tries=1)   # 거절되면 다시 부르지 않음(다음 바퀴에)
     if r.get('rt_cd') != '0': return None
     o = (r.get('output2') or [None])[0]
     if not o: return None
@@ -137,7 +140,7 @@ def main():
     except Exception: hol = []
     hol = {(h if isinstance(h, str) else h.get('date', '')) for h in hol}
     if not a.once and not a.test and (n0.weekday() >= 5 or today in hol): log(f'한국 거래일이 아님 — 끝 {today}'); return 0
-    k = KIS(gap=0.5)
+    k = KIS(gap=2.4)                       # 조회 사이 최소 2.4초 — 네 종목이 10초 바퀴에 고르게 퍼진다
     if not k.ok(): log('한국투자 키 없음 — 끝'); return 0
     end = n0.replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0, microsecond=0)
     if not a.once and n0 >= end: log(f'끝낼 시각({a.until})이 이미 지남 — 끝'); return 0
@@ -179,7 +182,7 @@ def main():
         return closes.get(sym, {}).get(d)
 
     log(f"미국 낮 시세 실시간 시작 {today} {n0:%H:%M} → {end:%H:%M} · 채널 {ch} · 오늘 이미 알린 방향 {al}")
-    poll = POLL; err0 = k.errors; t_err = time.time(); t_hb = 0.0; t_log = 0.0; loops = 0; last_stage = None
+    poll = POLL; err0 = k.errors; call0 = k.calls; t_err = time.time(); t_hb = 0.0; t_log = 0.0; loops = 0; last_stage = None
     while True:
         t0 = time.time(); now = now_ny()
         if not a.once and datetime.now(KST) >= end: break
@@ -192,12 +195,15 @@ def main():
                 try:
                     b = last_bar(k, ex, sym); ref = ref_of(sym, ex, rd)
                     if b:
-                        age = int((datetime.now(KST) - datetime.strptime(b['kst'], '%Y-%m-%d %H:%M').replace(tzinfo=KST)).total_seconds())
-                        v.update(p=b['p'], bar=b['kst'][11:], bar_date=b['kst'][:10], age=max(0, age), ref=ref, r=None if not ref else round(100 * (b['p'] / ref - 1), 3), live=age <= 180)
-                    else: v['live'] = False
+                        v.update(p=b['p'], bar=b['kst'][11:], bar_date=b['kst'][:10], kst=b['kst'], ref=ref, r=None if not ref else round(100 * (b['p'] / ref - 1), 3))
+                    elif ref and v.get('p') and v.get('ref') != ref:          # 기준일이 바뀌었는데 이번 조회가 거절됐으면 앞 값으로 다시 계산하지 않고 비운다
+                        v.update(ref=ref, r=None)
                 except Exception as e:
-                    v['live'] = False
                     if loops % 30 == 0: log(f'{sym} 조회 실패 {type(e).__name__} {str(e)[:60]}')
+                if v.get('kst'):                                            # 받은 봉의 나이 — 거절돼 앞 값을 쓰는 동안에도 늘어난다
+                    v['age'] = max(0, int((datetime.now(KST) - datetime.strptime(v['kst'], '%Y-%m-%d %H:%M').replace(tzinfo=KST)).total_seconds()))
+                    v['live'] = v['age'] <= 180
+                else: v['live'] = False
         else:
             for v in vals.values(): v['live'] = False
         msg = {'type': 'px', 'ts': datetime.now(KST).strftime('%Y-%m-%d %H:%M:%S'), 'date': today, 'stage': st, 'stage_ko': S.NAMES.get(st, st), 'live': live,
@@ -227,9 +233,11 @@ def main():
             t_log = time.time()
             log(f"{S.NAMES.get(st, st)}{'' if live else '(멈춤)'} · " + ' · '.join(f"{s} {v['p']}({v['r']:+.2f}% {v['bar']})" if v.get('r') is not None else f'{s} —' for s, v in vals.items()) + f" · 기준 {q.get('ref')}({msg['ref_date']}) · 조회 {k.calls} · 한도 초과 {k.errors} · 간격 {poll:.0f}초")
         if a.once: break
-        if time.time() - t_err >= 300:               # 5분마다: 한도 초과 응답이 10번을 넘으면 20초 간격으로, 잠잠해지면 다시 10초로
-            d_err = k.errors - err0; err0 = k.errors; t_err = time.time(); np_ = POLL_SLOW if d_err > 10 else POLL
-            if np_ != poll: log(f'조회 간격 {poll:.0f}초 → {np_:.0f}초(지난 5분 한도 초과 응답 {d_err}번)'); poll = np_
+        if time.time() - t_err >= 300:               # 5분마다: 거절 비율 8% 초과 → 20초 간격, 4% 미만 → 10초(그 사이면 그대로)
+            d_err = k.errors - err0; d_call = k.calls - call0; err0 = k.errors; call0 = k.calls; t_err = time.time()
+            rate = d_err / d_call if d_call else 0.0
+            np_ = POLL_SLOW if rate > 0.08 else POLL if rate < 0.04 else poll
+            if np_ != poll: log(f'조회 간격 {poll:.0f}초 → {np_:.0f}초(지난 5분 거절 {d_err}/{d_call}건 = {100 * rate:.1f}%)'); poll = np_
         time.sleep(max(1.0, (poll if live else 20.0) - (time.time() - t0)))
     try: ws and ws.close()
     except Exception: pass
