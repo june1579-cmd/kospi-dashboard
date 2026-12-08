@@ -2927,3 +2927,4 @@ date,kospi,kospi_chg_pct,kosdaq,vkospi,vkospi_high,vkospi_basis,basis,source
 2026-12-03,5518.27,3.17,756.13,47.03,47.16,종가(KRX),KRX 원자료(pykrx 자동 수집),"KRX 정보데이터시스템 코스피 일별 시세(pykrx 자동 수집, GitHub Actions 2026-12-03 20:25) · VKOSPI KRX(사용자 제공 파일) · 코스닥 다음 금융(원천 KRX)"
 2026-12-04,5241.55,-5.01,711.39,48.71,48.73,종가(KRX),KRX 원자료(pykrx 자동 수집),"KRX 정보데이터시스템 코스피 일별 시세(pykrx 자동 수집, GitHub Actions 2026-12-04 20:30) · VKOSPI KRX(사용자 제공 파일) · 코스닥 다음 금융(원천 KRX)"
 2026-12-07,5223.94,-0.34,707.27,50.8,51.12,종가(KRX),KRX 원자료(pykrx 자동 수집),"KRX 정보데이터시스템 코스피 일별 시세(pykrx 자동 수집, GitHub Actions 2026-12-07 20:25) · VKOSPI KRX(사용자 제공 파일) · 코스닥 다음 금융(원천 KRX)"
+2026-12-08,5328.41,2.0,729.53,,,,KRX 원자료(pykrx 자동 수집),"KRX 정보데이터시스템 코스피 일별 시세(pykrx 자동 수집, GitHub Actions 2026-12-08 15:52) · 코스닥 다음 금융(원천 KRX)"
