@@ -291,9 +291,10 @@ def main():
                 for sym, _ in OVS:
                     sr = g[g['sym'] == sym]                                             # (이름 r 은 이 파일의 반올림 함수 — 쓰지 않는다)
                     if not len(sr): continue
-                    sr = sr.iloc[-1]; ref = fnum(sr['ref']); last = fnum(sr['ov_last']); amt = fnum(sr['ov_amt']) if 'ov_amt' in sr else None; n_ = fnum(sr['ov_n'])
+                    # (이름 last 도 쓰지 않는다 — 위에서 '투자자별 순매수 마지막 날'로 쓰고 아래 asof.flows 에 들어감. 2026-12-09 이 이름이 덮여 asof.flows 가 숫자가 되며 웹판 전체가 멈췄음)
+                    sr = sr.iloc[-1]; ref = fnum(sr['ref']); ovl = fnum(sr['ov_last']); amt = fnum(sr['ov_amt']) if 'ov_amt' in sr else None; n_ = fnum(sr['ov_n'])
                     o[sym] = {'amt': round(amt / 1e6, 1) if amt else None, 'vol': fnum(sr['ov_vol']), 'n': int(n_) if n_ else None,
-                              'r': round(100 * (last / ref - 1), 2) if last and ref else None}
+                              'r': round(100 * (ovl / ref - 1), 2) if ovl and ref else None}
                 urows.append(o)
             usx_ov = {'syms': OVS, 'four': ['TSLA', 'NVDA', 'TQQQ', 'SOXL'], 'rows': urows[-20:], 'full_n': 420,
                       'note': '한국투자 해외 시세 1분봉(워크플로 usx)의 미국 야간 세션 거래대금 합(백만 달러)·거래량·봉 수와 야간 세션 끝 값의 등락(앞 정규장 종가 대비). '

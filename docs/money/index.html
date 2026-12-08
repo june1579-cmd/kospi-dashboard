@@ -194,7 +194,7 @@ function f(v,n){if(v==null||isNaN(v))return '확인 불가';return Number(v).toL
 function sg(v,n){if(v==null||isNaN(v))return '–';return (v>0?'+':'')+f(v,n)}
 function cl(v){return v>0?'up':(v<0?'dn':'')}
 function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
-function md(d){return d?d.slice(5).replace('-','/'):'–'}
+function md(d){return (typeof d==='string'&&d)?d.slice(5).replace('-','/'):'–'}
 function tabs(host,items,cur,cb){host.innerHTML='';items.forEach(function(it){if(it==='|'){host.appendChild(el('span','sep'));return}var b=el('button',null,it[1]);b.setAttribute('aria-pressed',String(it[0]===cur()));b.onclick=function(){cb(it[0]);tabsRefresh()};b._v=it[0];b._cur=cur;host.appendChild(b)})}
 function tabsRefresh(){document.querySelectorAll('.mf .tabs button').forEach(function(b){if(b._cur)b.setAttribute('aria-pressed',String(b._v===b._cur()))})}
 
@@ -573,7 +573,9 @@ function rtInit(){
   // 하루 한 번 나오는 값(예탁금·신용·확정 순매수)은 5분마다 자료 파일을 다시 읽어 바뀌었으면 화면에 넣는다
   setInterval(function(){if(document.hidden)return;fetch('data/money.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.ok&&j.built!==D.built){D=j;all();rtDraw()}}).catch(function(){})},300000);
 }
-function all(){drawLede();drawTiles();drawHold();drawFlows();drawKof();drawImpact();drawUsx();drawSrc();drawBig()}
+/* 구역 하나가 실패해도 나머지는 그린다(2026-12-09: 기준일 칸 하나가 잘못 들어와 웹판 전체가 멈췄던 일 뒤) */
+function all(){var bad=[];[['머리말',drawLede],['1절 타일',drawTiles],['2절 보유',drawHold],['3절 순매수',drawFlows],['4절 대기·차입',drawKof],['5절 영향',drawImpact],['6절 미국 거래',drawUsx],['7절 자료',drawSrc],['그래프',drawBig]].forEach(function(x){try{x[1]()}catch(e){bad.push(x[0]+'('+e.message+')');if(window.console)console.error(x[0],e)}});
+  var e=$('#err');if(e){if(bad.length){e.hidden=false;e.textContent='일부 구역을 그리지 못했습니다: '+bad.join(' · ')}else if(/^일부 구역/.test(e.textContent)){e.hidden=true;e.textContent=''}}}
 function init(){
   var mks=[['kospi','코스피']];if(D.series.net.kosdaq)mks.push(['kosdaq','코스닥']);if(D.series.net.all)mks.push(['all','합계']);
   tabs($('#fl-tabs'),mks.concat(['|',[60,'3개월'],[250,'1년'],[750,'3년'],[0,'전체']]),function(){return null},function(){});
