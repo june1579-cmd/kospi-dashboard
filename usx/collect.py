@@ -144,15 +144,19 @@ def win_done(td, now):
 
 
 def merge(old, new, td, now):
-    """가지에 있던 봉 + 이번에 받은 봉 → (합친 봉, 늦어서 버린 봉 수). 창 밖은 새 값으로 바꾸고(받는 중이던 마지막 봉 때문), 창 안은 먼저 받아 둔 것을 지키며 늦게 받은 것은 버린다."""
-    m = {(r['sym'], r['ny']): r for r in old}; ok = trusted(td, now); late = 0
+    """가지에 있던 봉 + 이번에 받은 봉 → (합친 봉, 늦어서 버린 봉 수, [저장분과 견준 창 봉 수, 그중 종가가 달라진 수]).
+    창 밖은 새 값으로 바꾸고(받는 중이던 마지막 봉 때문), 창 안은 먼저 받아 둔 것을 지키며 늦게 받은 것은 버린다.
+    늦게 다시 받은 창 봉이 저장분과 얼마나 다른지도 센다 — 한국투자가 여전히 섞는지 날마다 보는 눈금(값은 저장분 그대로 둠)."""
+    m = {(r['sym'], r['ny']): r for r in old}; ok = trusted(td, now); late = 0; cmp_ = [0, 0]
     for b in new:
         kk = (b['sym'], b['ny'])
         if in_win(b, td):
-            if kk in m: continue
+            if kk in m:
+                if not ok: cmp_[0] += 1; cmp_[1] += fnum(m[kk]['close']) != fnum(b['close'])
+                continue
             if not ok: late += 1; continue
         m[kk] = b
-    return list(m.values()), late
+    return list(m.values()), late, cmp_
 
 
 def summarize(D, sym, xD, x0, dD, closes, now, head, dhead):
@@ -294,10 +298,10 @@ def main():
     empty = [sym for sym in X if X[sym][1] and not X[sym][0]]
     if empty: notes.append('봉이 하나도 오지 않은 종목: ' + ', '.join(empty) + ' — 거래소 칸을 확인할 것')
     # ── 가지에 쓰기: 받은 데까지 실행마다 더한다. '자정 전 창' 봉은 제때 받은 것만 넣고, 넣은 것은 바꾸지 않는다(merge)
-    tds = sorted({b['td'] for sym in X for b in X[sym][0] if b['td'] >= start.isoformat() and S.is_trading_day(b['td'])}); pool = {}; late_n = 0
+    tds = sorted({b['td'] for sym in X for b in X[sym][0] if b['td'] >= start.isoformat() and S.is_trading_day(b['td'])}); pool = {}; late_n = 0; mixed = [0, 0]
     for td in sorted(set(tds) | {t0.isoformat()}):
         p = os.path.join(xdir, td[:7], td + '.csv.gz')
-        pool[td], late = merge(load(p), [b for sym in X for b in X[sym][0] if b['td'] == td and (sym, td) not in skip], td, now); late_n += late
+        pool[td], late, c_ = merge(load(p), [b for sym in X for b in X[sym][0] if b['td'] == td and (sym, td) not in skip], td, now); late_n += late; mixed = [mixed[0] + c_[0], mixed[1] + c_[1]]
         if td not in tds: continue
         if trusted(td, now) and win_done(td, now):                    # 창이 다 지났고 아직 섞이기 전에 끝까지 받은 종목 = 그 창을 제때 다 받은 종목
             win[td] = sorted(set(win.get(td, [])) | {sym for sym in X if X[sym][1] and (sym, td) not in skip and any(b['td'] == td for b in X[sym][0])})
@@ -306,11 +310,12 @@ def main():
     kd = sorted({b['kst'][:10] for sym in Dm for b in Dm[sym][0] if daytime(b) and b['kst'][:10] >= start.isoformat() and S.is_trading_day(b['kst'][:10])}); dpool = {}   # 한국 날짜 = 미국 거래일인 날만(일요일 날짜로 찍혀 오는 봉은 버림)
     for d in kd:
         p = os.path.join(ddir, d[:7], d + '.csv.gz')
-        dpool[d], late = merge(load(p), [b for sym in Dm for b in Dm[sym][0] if b['kst'][:10] == d and daytime(b) and (sym, d) not in dskip], d, now); late_n += late
+        dpool[d], late, c_ = merge(load(p), [b for sym in Dm for b in Dm[sym][0] if b['kst'][:10] == d and daytime(b) and (sym, d) not in dskip], d, now); late_n += late; mixed = [mixed[0] + c_[0], mixed[1] + c_[1]]
         if trusted(d, now) and win_done(d, now):
             dwin[d] = sorted(set(dwin.get(d, [])) | {sym for sym in Dm if Dm[sym][1] and (sym, d) not in dskip and any(b['kst'][:10] == d and in_win(b, d) for b in Dm[sym][0])})
         if dpool[d] and not a.dry and write_gz(p, dpool[d]): wrote.append('d ' + d)
     if late_n: log(f'자정 전 창 봉 {late_n:,}개는 늦게 받아(다음 날 체결과 섞였을 수 있어) 버림')
+    if mixed[0]: log(f'섞임 눈금: 먼저 받아 둔 자정 전 창 봉 {mixed[0]:,}개를 늦게 다시 받아 보니 종가가 달라진 것 {mixed[1]:,}개({100 * mixed[1] / mixed[0]:.0f}%) — 저장분은 그대로 둠')
     for td in tds:                                                    # 마감: 애프터마켓까지 끝났고 덜 받은 종목이 없으면(또는 이어 받기 범위를 벗어났으면) 순서대로 넘긴다
         if comp and td <= comp: continue
         if S.complete(td, now) and (not short or td < floor.isoformat()): comp = td
@@ -359,8 +364,8 @@ def main():
     os.makedirs(os.path.dirname(PAGE_JSON), exist_ok=True); json.dump(PJ, open(PAGE_JSON, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     keep = lambda m: {d: m[d] for d in sorted(m)[-40:]}
     st = {'v': 2, 'asof': now.astimezone(KST).strftime('%Y-%m-%d %H:%M KST'), 'complete': comp, 'partial': [td for td in tds if not comp or td > comp], 'x_days': len(files(xdir)), 'd_days': len(files(ddir)),
-          'win': keep(win), 'dwin': keep(dwin), 'wrote': wrote[-60:], 'short': short, 'late_dropped': late_n, 'calls': k.calls, 'errors': k.errors, 'syms': [s[0] for s in syms],
-          '_note': 'complete = 애프터마켓까지 다 받아 마감한 마지막 미국 거래일 · partial = 받는 중인 날(파일이 덜 참) · win·dwin = 자정 전 창(뉴욕 20:00~23:59)을 제때 다 받은 종목(정규 거래소 칸·주간거래 칸) — usx/collect.py 머리말'}
+          'win': keep(win), 'dwin': keep(dwin), 'wrote': wrote[-60:], 'short': short, 'late_dropped': late_n, 'mixed_check': {'compared': mixed[0], 'changed': mixed[1]}, 'calls': k.calls, 'errors': k.errors, 'syms': [s[0] for s in syms],
+          '_note': 'complete = 애프터마켓까지 다 받아 마감한 마지막 미국 거래일 · partial = 받는 중인 날(파일이 덜 참) · win·dwin = 자정 전 창(뉴욕 20:00~23:59)을 제때 다 받은 종목(정규 거래소 칸·주간거래 칸) · mixed_check = 먼저 받아 둔 창 봉을 늦게 다시 받았을 때 종가가 달라진 수(섞임이 계속되는지 보는 눈금) — usx/collect.py 머리말'}
     json.dump(st, open(spath, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     log(f"가지에 쓴 파일 {len(wrote)}개: {wrote[:10]}{' …' if len(wrote) > 10 else ''} · 마감한 날 {comp} · 받는 중 {st['partial']} · 끝 — 조회 {k.calls}번 · 오류 {k.errors}")
     return 0
