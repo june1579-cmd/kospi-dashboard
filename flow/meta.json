@@ -570,6 +570,11 @@
    }
   },
   "calls_now": 20402,
-  "errors_now": 1074
+  "errors_now": 1074,
+  "rows": 2033,
+  "calls": 21155,
+  "errors": 1120,
+  "sides": "x 5초·prog 30초·opt 60초·spread 60초",
+  "spread_rows": 179
  }
 }
