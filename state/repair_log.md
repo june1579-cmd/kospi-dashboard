@@ -2,6 +2,24 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-08 20:53 KST · upgrade:U-1208-6 · 업그레이드 U-1208-6 · 감시·수리·업그레이드
+
+- **문제**: 운영 점검(`ops/audit.py`)이 저장소 전체 크기(`repo_size_mb`) 하나만 적어, 43시간에 +77.6MB 늘었을 때 어느 가지·폴더 탓인지 손으로 재야 했음.
+- **원인**: 가지 목록(`branches()`)은 마지막 커밋 시각만 모으고 크기를 재지 않았음. 고장 요청 없음 · '모의투자 연구소' 항목 없음 — 이 요청 1건만.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `ops/audit.py` `branches()` 결과 `branches[i]` | name·last·age_d·msg | 더해서 `size_mb`(최신 파일 blob 합, MB 소수 한 자리)·`files`·`truncated` — `gh api repos/{repo}/git/trees/{가지}?recursive=1`. 가지 40개 넘으면 최근 30일 움직인 가지만. 실패하면 그 가지만 null + errors 한 줄(다시 시도는 `gh_json` 의 U-1207-2 규칙). 커밋 9823570 |
+| 결과 맨 위 `main_dirs` | 없음 | main 맨 위 폴더별 합(MB, 큰 순 15개, 맨 위 파일은 `(맨 위)`) |
+| 다른 칸 이름·계산(`repo_files`·`repo_size_mb` 등)·가지·파일 | 그대로 | 수정 없음 |
+| 화면(웹판 `docs/ops/index.html` · claude.ai 대시보드) | 그대로 | 수정 없음(`do` 의 하지 말 것) |
+| `ops/trigger.txt` | `7` + 12/07 메모 | `7` + 12/08 U-1208-6 확인 실행 메모(손 실행용, 837eddd) |
+| `ops/upgrade_queue.json` U-1208-6 | open | done(status·result·updated·by 만) |
+| 수리 요청 `upgrade:U-1208-6` | 열림 | 대기열 push 뒤 ops-sync 가 뺌 |
+
+- **확인 결과**: `python -m py_compile ops/audit.py` 통과. 로컬에서 `branches()` 만 돌려 35개 가지 모두 크기 확인(오류 0). `ops-audit` 손 실행 48053511632(push, 20:49:39~20:52:15 KST, **성공**, 2.6분 — 기준 47932526639 의 2.5분보다 0.1분 늘어 2분 기준 안). 결과 `docs/ops/data/audit_7d.json`(커밋 5be7f4d): 35개 가지 모두 `size_mb`·`files` 있음, `lead-data` 32.6MB(73개 — 기준 30MB 안팎), `errors` [], `main_dirs` 있음(data 40.1 · docs 14.8 · out 5.8 · pkg 5.2 · fo 4.6 …).
+- **보기만 한 것(요청 밖, 고치지 않음)**: 최신 파일 합이 큰 가지는 deriv-research 820.7MB · evolve/20261122-gate-check-lock·ok 각 397.3MB · validation 154.4MB · short-history 115.4MB(최신 파일 합이라 저장소 실제 크기·이력과는 다름). 이번 점검의 `repo_size_mb` 는 784.1MB.
+
 ## 2026-12-08 09:57 KST · upgrade:U-1207-5 · upgrade:U-1208-4 · upgrade:U-1208-5 · 업그레이드 요청 3건(U-1208-6 은 다음 회차)
 
 - **문제**: 수리 요청 4건, 모두 업그레이드 요청(고장 요청 없음, '모의투자 연구소' 항목 없음). 한 회차 3건 한도에 따라 `created` 가 이른 U-1207-5(승인·위험 높음), U-1208-4·U-1208-5(위험 낮음)를 했고, U-1208-6(운영 점검 가지별 크기)은 다음 회차 몫입니다.
