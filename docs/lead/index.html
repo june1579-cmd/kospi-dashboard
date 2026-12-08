@@ -136,6 +136,12 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
   <h3>지수 비중이 가장 큰 종목(참고)</h3>
   <div class="scroll" id="bigs"></div>
 
+  <h2>미국 태양 후보 <span class="mut sm">— 관찰(2026-12-09 추가)</span></h2>
+  <p class="mut sm">2026-12-07 부터 미국 주식이 한국 낮 시간에도 거래되면서, 미국 종목이 코스피보다 <b>먼저</b> 움직이는지 같은 식으로 재기 시작했습니다. 지수는 KODEX 200 1분봉, 보는 분은 미국 야간 세션과 한국 정규장이 겹치는 분(겨울 11:00~15:19)입니다. 창(앞 20거래일) 안에 15일이 쌓이기 전에는 판정하지 않습니다. <b>태양 묶음·신호에는 넣지 않았습니다</b> — 조건 충족이 이어지면 신호 성적으로 다시 검증한 뒤 사용자 승인으로 넣습니다.</p>
+  <p class="mut sm" id="ussum">자료를 읽는 중…</p>
+  <div class="scroll" id="ussun"></div>
+  <!-- 2026-12-09 업그레이드 요청 U-1208-7 ⑤(사용자 승인): lead/us_sun.py → data/us_sun.json. 확률·신호 계산에 쓰지 않음 -->
+
   <h2>자료와 한계</h2>
   <ul class="plain sm" id="limits"></ul>
   <details><summary>정의를 고친 기록</summary><ul class="plain sm" id="history"></ul></details>
@@ -307,6 +313,18 @@ function drawMembers(t){
 function tog(btn,box,fn){btn.addEventListener('click',function(){var on=box.hidden;box.hidden=!on;btn.setAttribute('aria-pressed',on?'true':'false');if(on)fn()})}
 tog($('tb1'),$('tbl1'),function(){if(C1)dataTable($('tbl1'),C1,40)});tog($('tb2'),$('tbl2'),function(){if(S&&S._c2)dataTable($('tbl2'),S._c2,31)});
 var rz=null;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){drawLive();if(S&&S._c2)lineChart($('ch2'),S._c2)},200)});
+function drawUs(U){
+  var b=$('ussum');if(!U||!U.syms){b.textContent='아직 자료가 없습니다.';return}
+  var w=U.window||{};b.textContent='창 '+(w.first||'–').slice(5).replace('-','/')+' ~ '+(w.last||'–').slice(5).replace('-','/')+'('+(w.days||0)+'거래일, 미국 야간 세션이 있던 날 '+(w.with_us||0)+'일) · 판정 문턱: 센 날 '+U.need+'일 이상, t ≥ '+U.th.t+', 같은 분 상관 ≥ '+U.th.rho0+' · 지수 = '+U.ref+' · 계산 '+String(U.built||'').slice(5,16).replace('T',' ');
+  var head=[['종목','l'],['판정','l'],['센 날'],['확실함(t)'],['같은 분 상관'],['먼저 간 몫'],['늦게 온 몫'],['최근 날 앞섬 점수'],['다음 날 확인']];
+  var rows=U.syms.map(function(x){var ld=x.days&&x.days.length?x.days[x.days.length-1]:null;
+    var st=el('span','pill '+(x.status==='태양 조건 충족'?'pass':x.status==='미충족'?'fail':'watch'),x.status);
+    return [x.sym+' '+x.name,st,x.n_valid+'/'+x.need,x.t==null?'–':sg(x.t,1),x.rho0==null?(ld?nf(ld.rho0,2)+' (최근 날)':'–'):nf(x.rho0,2),
+      x.lead_share==null?'–':nf(x.lead_share)+'%'+(x.lead_min!=null?' · '+nf(x.lead_min)+'분':''),x.lag_share==null?'–':nf(x.lag_share)+'%'+(x.lag_min!=null?' · '+nf(x.lag_min)+'분':''),
+      ld?{t:sg(ld.L,2)+' ('+ld.date.slice(5).replace('-','/')+(ld.n<ld.w?', '+ld.n+'/'+ld.w+'분':'')+')',c:ud(ld.L)}:'–',x.oos&&x.oos.n?x.oos.hit+'/'+x.oos.n+'일':'–']});
+  table($('ussun'),head,rows);
+}
+fetch('data/us_sun.json?t='+Math.floor(Date.now()/60000),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(drawUs).catch(function(){drawUs(null)});
 fetch('data/lead.json?t='+Math.floor(Date.now()/60000),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('자료 파일 '+r.status);return r.json()}).then(function(j){S=j;drawStatic();drawLive()}).catch(function(e){var b=$('err');b.hidden=false;b.textContent='자료를 읽지 못했습니다: '+e.message});
 loadLast();poll();conn();setInterval(poll,60000);setInterval(loadLast,300000);setInterval(function(){if(RT.series)drawLive()},30000);
 </script>
