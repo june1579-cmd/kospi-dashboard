@@ -73,7 +73,8 @@
     "us-walls",
     "occ-walls",
     "pub-watch",
-    "opt-live"
+    "opt-live",
+    "usx"
    ],
    "fresh": [
     {
@@ -100,6 +101,13 @@
      "br": "deriv-research",
      "path": "deriv/us/out/dash.json",
      "label": "미국·한국 연동",
+     "max_h": 40,
+     "trading_only": true
+    },
+    {
+     "br": "main",
+     "path": "usx/data/sessions.csv",
+     "label": "미국 23시간 세션 요약",
      "max_h": 40,
      "trading_only": true
     }

@@ -12,16 +12,24 @@
   일별 공식 종가(해외주식 기간별시세) — 등락의 기준(정규장 종가). 분봉의 16:00 봉은 장 마감 뒤 체결이 섞여 공식 종가와 다르다.
 저장
   us-bars 가지  x/YYYY-MM/<미국 거래일>.csv.gz · d/YYYY-MM/<한국 날짜>.csv.gz(뉴욕 20:00~04:00 창만)  (칸: kst,ny,sym,open,high,low,close,vol,amt)
-                x 파일은 그 거래일의 애프터마켓까지 끝난 뒤, d 파일은 그날 18시(야간 세션 끝) 뒤에 한 번 쓴다(받는 중인 날은 요약에만 쓰고 가지에는 안 올림).
+                실행마다 그때까지 받은 봉을 더해 올린다 — 받는 중인 날의 파일도 있다(state.json 의 partial). 애프터마켓까지 끝난 날은 complete 로 넘어간다.
   main          usx/data/sessions.csv(한국 날짜 = 미국 거래일마다 종목별 한 줄) · docs/fo/data/usx.json(선물옵션 웹판 12절이 읽음)
+한국투자 분봉의 버릇 — '자정 전 창'(2026-12-08 확인, 이 수집의 저장 방식이 여기서 나옴)
+  뉴욕 20:00~23:59(한국 겨울 10:00~13:59)의 봉은 다음 날 같은 시각의 체결이 들어오면 그 봉에 섞인다: 시가는 그날 것으로 남고 고가·저가·종가(·거래량)에 다음 날 것이 들어간다.
+  정규 거래소 칸·주간거래 칸이 모두 같다. 2026-11-13~12-08 의 17일 가운데 다음 날 세션이 지나간 11일(월~목)이 전부 그랬고, 금요일·휴장 전날(다음 날 세션이 없음)과 아직 다음 날이 오지 않은 날은 멀쩡했다.
+  그래서 ① 이 창의 봉은 그 거래일의 뉴욕 20:00(한국 다음 날 10:00) 전에 받은 것만 가지에 넣고 ② 한 번 넣은 것은 다시 받은 값으로 바꾸지 않으며 ③ 늦게 받은 것은 버린다(빈칸으로 둠).
+  당일 15:49·18:07 과 다음 날 07:27 실행이 모두 빠지면 그날 야간 세션 앞 3시간(한국 11:00~13:59)은 되살릴 수 없다 — 그 칸(야간 첫 값·13:00·고가·저가·거래량)은 빈칸이 된다.
+  state.json 의 win(정규 거래소 칸)·dwin(주간거래 칸)이 '이 창을 제때 다 받은 종목'이고, 요약의 그 칸들은 여기에 든 종목만 채운다.
 요약 칸(sessions.csv) — 전부 '값'(달러)이고 등락률은 ref 로 나눠 읽는 쪽이 낸다
   ref_date·ref·ref_src  기준 = 앞 거래일 정규장 공식 종가(없으면 정규장 마지막 1분봉)
-  post                  앞 거래일 애프터마켓 끝 값(한국 06~10시 구간의 끝)
+  post                  앞 거래일 애프터마켓 끝 값 — 한국투자 분봉은 애프터마켓을 뉴욕 19:00(한국 겨울 09:00)까지만 준다(20:00 까지가 아님, 2026-12-08 확인)
   ov_open·p1300·p1450·p1530(+t1530)·ov_last·ov_hi·ov_lo·ov_vol·ov_n   야간 세션: 첫 값 · 한국 13:00·14:50·15:30 시점 값(그 시각 이전 마지막 봉) · 끝 값 · 고가·저가·거래량·봉 수
   pre2000·pre_last      프리마켓: 한국 20:00 시점 값 · 끝 값
   reg_close             그 거래일 정규장 공식 종가(다음 날 아침에 채워짐)
   d_pause·d1530·d_last·d_n  주간거래 칸(대체거래소): 쉬는 시간(뉴욕 20~21시) 끝 값 · 한국 15:30 시점 값 · 끝 값 · 봉 수
-규칙: 지나지 않은 시각의 칸은 비워 둔다(추정으로 채우지 않음). 조회가 끊겨 덜 받은 종목은 그 실행에서 파일을 쓰지 않고 다음 실행이 이어 받는다.
+  정규장이 끝나면 다음 거래일 줄을 미리 만든다(기준만 채움) — 아침 07:27 실행이 '종가 뒤 애프터마켓 지금'을 화면에 내도록.
+  ov_open·p1300(겨울)·ov_hi·ov_lo·ov_vol·ov_n·d_pause·d_n 은 '자정 전 창'을 제때 받은 종목만 채운다(위 버릇).
+규칙: 지나지 않은 시각의 칸은 비워 둔다(추정으로 채우지 않음). 조회가 끊겨 덜 받은 종목은 받은 데까지만 넣고 다음 실행이 이어 받는다(그동안 그 거래일은 complete 로 넘어가지 않음).
       주문·계좌 조회 없음(시세만). 키는 Secrets 이름으로만 읽는다. 한국투자 토큰은 보관함 것을 쓴다(reach/kis.py).
 사용: python usx/collect.py --bars _usb [--since 2026-11-16] [--dry]
 """
@@ -44,6 +52,8 @@ SCOLS = ['date', 'sym', 'ref_date', 'ref', 'ref_src', 'post', 'ov_open', 'p1300'
          'pre2000', 'pre_last', 'reg_close', 'd_pause', 'd1530', 'd_last', 'd_n', 'asof']
 SESS_CSV = os.path.join(ROOT, 'usx', 'data', 'sessions.csv'); PAGE_JSON = os.path.join(ROOT, 'docs', 'fo', 'data', 'usx.json')
 MAX_BACK = 6          # 평소 실행이 거슬러 올라가는 거래일 수(빠진 날 이어 받기)
+WIN_F = ('ov_open', 'p1300', 'ov_hi', 'ov_lo', 'ov_vol', 'ov_n')      # '자정 전 창'을 제때 받았을 때만 채우는 칸(정규 거래소 칸) — 주간거래 칸은 d_pause·d_n
+in_win = lambda r, td: r['ny'][11:13] >= '20' and r['ny'][:10] < str(td)[:10]   # 자정 전 창: 거래일 td 의 앞머리 — 뉴욕 전날 20:00~23:59
 
 
 def log(m): print(f'[{datetime.now(KST):%H:%M:%S}] {m}', flush=True)
@@ -122,11 +132,37 @@ def write_gz(p, rows):
 def nyt(r): return datetime.strptime(r['ny'], '%Y-%m-%d %H:%M').replace(tzinfo=NY)
 
 
-def summarize(D, sym, xD, x0, dD, closes, now):
-    """거래일 D(= 한국 날짜 D) 한 줄. xD: D 의 정규 거래소 봉 · x0: 앞 거래일 봉 · dD: 한국 날짜 D 의 주간거래 봉. 지나지 않은 칸은 빈칸."""
+def trusted(td, now):
+    """거래일 td 의 '자정 전 창' 봉을 지금 받아도 믿을 수 있는가 — 섞이는 때는 뉴욕 달력으로 td 날 20:00 뒤(다음 세션이 그 창을 지나갈 때). 다음 날이 거래일이 아니면 섞이지 않는다."""
+    t = S._d(td)
+    return now < datetime(t.year, t.month, t.day, 20, tzinfo=NY) or not S.is_trading_day(t + timedelta(days=1))
+
+
+def win_done(td, now):
+    """거래일 td 의 '자정 전 창'이 다 지났는가(뉴욕 td 날 00:00)."""
+    t = S._d(td); return now >= datetime(t.year, t.month, t.day, tzinfo=NY)
+
+
+def merge(old, new, td, now):
+    """가지에 있던 봉 + 이번에 받은 봉 → (합친 봉, 늦어서 버린 봉 수). 창 밖은 새 값으로 바꾸고(받는 중이던 마지막 봉 때문), 창 안은 먼저 받아 둔 것을 지키며 늦게 받은 것은 버린다."""
+    m = {(r['sym'], r['ny']): r for r in old}; ok = trusted(td, now); late = 0
+    for b in new:
+        kk = (b['sym'], b['ny'])
+        if in_win(b, td):
+            if kk in m: continue
+            if not ok: late += 1; continue
+        m[kk] = b
+    return list(m.values()), late
+
+
+def summarize(D, sym, xD, x0, dD, closes, now, head, dhead):
+    """거래일 D(= 한국 날짜 D) 한 줄. xD: D 의 정규 거래소 봉 · x0: 앞 거래일 봉 · dD: 한국 날짜 D 의 주간거래 봉 · head·dhead: 그 종목이 '자정 전 창'을 제때 다 받았는가.
+    지나지 않은 칸, 창을 제때 못 받아 믿을 수 없는 칸은 빈칸."""
     Sd = S.sessions(D); T0 = S.prev_trading_day(D); S0 = S.sessions(T0); row = {c: '' for c in SCOLS}; row.update(date=D, sym=sym, ref_date=T0.isoformat())
     last = lambda b: fnum(b[-1]['close']) if b else None
     inside = lambda bars, a, b: [r for r in bars if a <= nyt(r) < b]
+    kn = now.astimezone(KST).strftime('%Y-%m-%d %H:%M'); dd = S._d(D)
+    in_w = lambda hm: datetime.strptime(f'{D} {hm}', '%Y-%m-%d %H:%M').replace(tzinfo=KST).astimezone(NY).hour >= 20      # 그 한국 시각이 자정 전 창 안인가(겨울 13:00 은 안, 서머타임에는 밖)
     ref = closes.get(T0.isoformat()) if now >= S0['regular'][1] + timedelta(minutes=20) else None; src = '공식 종가'
     if ref is None:
         reg = inside(x0, *S0['regular']); ref = last(reg); src = '정규장 마지막 1분봉'
@@ -136,26 +172,28 @@ def summarize(D, sym, xD, x0, dD, closes, now):
     if Sd['overnight']:
         ov = inside(xD, *Sd['overnight'])
         if ov:
-            row['ov_open'] = fs(fnum(ov[0]['open']))
+            if head: row['ov_open'] = fs(fnum(ov[0]['open']))
             for col, hm in (('p1300', '13:00'), ('p1450', '14:50'), ('p1530', '15:30')):
-                if now.astimezone(KST).strftime('%Y-%m-%d %H:%M') >= f'{D} {hm}':
+                if kn >= f'{D} {hm}' and (head or not in_w(hm)):
                     b = [r for r in ov if r['kst'] <= f'{D} {hm}']
                     row[col] = fs(last(b))
                     if col == 'p1530' and b: row['t1530'] = b[-1]['kst'][11:]
             if now >= Sd['overnight'][1]:
-                row.update(ov_last=fs(last(ov)), ov_hi=fs(max(fnum(r['high']) or 0 for r in ov)), ov_lo=fs(min(fnum(r['low']) or 9e9 for r in ov)),
-                           ov_vol=fs(sum(fnum(r['vol']) or 0 for r in ov), 0), ov_n=str(len(ov)))
+                row['ov_last'] = fs(last(ov))
+                if head: row.update(ov_hi=fs(max(fnum(r['high']) or 0 for r in ov)), ov_lo=fs(min(fnum(r['low']) or 9e9 for r in ov)), ov_vol=fs(sum(fnum(r['vol']) or 0 for r in ov), 0), ov_n=str(len(ov)))
     pre = inside(xD, *Sd['pre'])
     if pre:
-        if now.astimezone(KST).strftime('%Y-%m-%d %H:%M') >= f'{D} 20:00': row['pre2000'] = fs(last([r for r in pre if r['kst'] <= f'{D} 20:00']))
+        if kn >= f'{D} 20:00': row['pre2000'] = fs(last([r for r in pre if r['kst'] <= f'{D} 20:00']))
         if now >= Sd['pre'][1]: row['pre_last'] = fs(last(pre))
     if now >= Sd['regular'][1] + timedelta(minutes=20) and closes.get(D): row['reg_close'] = fs(closes[D])
     if dD:
-        kn = now.astimezone(KST).strftime('%Y-%m-%d %H:%M'); dd = S._d(D); d21 = datetime(dd.year, dd.month, dd.day, tzinfo=NY) - timedelta(hours=3); d04 = datetime(dd.year, dd.month, dd.day, 4, tzinfo=NY)
-        if now >= d21: row['d_pause'] = fs(last([r for r in dD if nyt(r) < d21]))                 # 쉬는 시간(뉴욕 20~21시) 끝 값
-        if kn >= f'{D} 15:30': row['d1530'] = fs(last([r for r in dD if r['kst'] <= f'{D} 15:30']))
-        if now >= d04: row['d_last'] = fs(last(dD)); row['d_n'] = str(len(dD))
-    row['asof'] = now.astimezone(KST).strftime('%Y-%m-%d %H:%M')
+        d21 = datetime(dd.year, dd.month, dd.day, tzinfo=NY) - timedelta(hours=3); d04 = datetime(dd.year, dd.month, dd.day, 4, tzinfo=NY)
+        if now >= d21 and dhead: row['d_pause'] = fs(last([r for r in dD if nyt(r) < d21]))                    # 쉬는 시간(뉴욕 20~21시) 끝 값
+        if kn >= f'{D} 15:30' and (dhead or not in_w('15:30')): row['d1530'] = fs(last([r for r in dD if r['kst'] <= f'{D} 15:30']))
+        if now >= d04:
+            row['d_last'] = fs(last(dD))
+            if dhead: row['d_n'] = str(len(dD))
+    row['asof'] = kn
     return row
 
 
@@ -165,27 +203,34 @@ def pct(a, b):
 
 
 def page_json(rows, live, now, notes):
-    """선물옵션 웹판 12절용. rows: sessions.csv 전체(dict 목록) · live: {sym: 가장 늦은 봉}."""
-    dates = sorted({r['date'] for r in rows}); D = dates[-1] if dates else None; names = {s[0]: s[1] for s in SYMS}; st, td = S.stage(now)
-    R = lambda r: {'sym': r['sym'], 'name': names.get(r['sym'], r['sym']), 'ref_date': r['ref_date'], 'ref': fnum(r['ref']), 'ref_src': r['ref_src'],
-                   'r_post': pct(r['post'], r['ref']), 'r_open': pct(r['ov_open'], r['ref']), 'r_1300': pct(r['p1300'], r['ref']), 'r_1450': pct(r['p1450'], r['ref']),
-                   'r_1530': pct(r['p1530'], r['ref']), 't1530': r['t1530'], 'r_ov': pct(r['ov_last'], r['ref']), 'ov_vol': fnum(r['ov_vol']), 'ov_n': fnum(r['ov_n']),
-                   'r_pre2000': pct(r['pre2000'], r['ref']), 'r_pre': pct(r['pre_last'], r['ref']), 'r_reg': pct(r['reg_close'], r['ref']), 'r_d1530': pct(r['d1530'], r['ref'])}
-    order = [s[0] for s in SYMS]; cur = sorted((R(r) for r in rows if r['date'] == D), key=lambda x: order.index(x['sym']) if x['sym'] in order else 99)
-    for x in cur:
-        lv = live.get(x['sym'])
-        if lv and lv['td'] == D and x['ref']:
+    """선물옵션 웹판 12절용. rows: sessions.csv 전체(dict 목록) · live: {sym: 가장 늦은 봉}. 등락률은 전부 기준(앞 거래일 정규장 종가) 대비 %."""
+    dates = sorted({r['date'] for r in rows}); names = {s[0]: s[1] for s in SYMS}; order = [s[0] for s in SYMS]; st, td = S.stage(now)
+    by = {(r['date'], r['sym']): r for r in rows}
+
+    def R(r, with_live):
+        x = {'sym': r['sym'], 'name': names.get(r['sym'], r['sym']), 'ref_date': r['ref_date'], 'ref': fnum(r['ref']), 'ref_src': r['ref_src'],
+             'r_post': pct(r['post'], r['ref']), 'r_open': pct(r['ov_open'], r['ref']), 'r_1300': pct(r['p1300'], r['ref']), 'r_1450': pct(r['p1450'], r['ref']),
+             'r_1530': pct(r['p1530'], r['ref']), 't1530': r['t1530'], 'r_ov': pct(r['ov_last'], r['ref']), 'ov_vol': fnum(r['ov_vol']), 'ov_n': fnum(r['ov_n']),
+             'r_pre2000': pct(r['pre2000'], r['ref']), 'r_pre': pct(r['pre_last'], r['ref']), 'r_reg': pct(r['reg_close'], r['ref']), 'r_d1530': pct(r['d1530'], r['ref'])}
+        p0 = by.get((r['ref_date'], r['sym']))                                    # 기준일 줄 — 그날 정규장이 앞 종가 대비 얼마였나(화면 '그날 +x%')
+        x['ref_chg'] = pct(p0['reg_close'], p0['ref']) if p0 else None
+        lv = live.get(r['sym']); S0 = S.sessions(r['ref_date'])
+        if with_live and lv and x['ref'] and S0 and nyt(lv) >= S0['regular'][1] and lv['td'] in (r['date'], r['ref_date']):   # 기준 종가 뒤의 가장 늦은 봉(가장 새 날짜 줄에만)
             x['last'] = {'px': fnum(lv['close']), 'kst': lv['kst'], 'stage': S.NAMES[S.stage(nyt(lv))[0]], 'r': pct(lv['close'], x['ref'])}
+        return x
+    days = [{'date': d, 'rows': sorted((R(r, d == dates[-1]) for r in rows if r['date'] == d), key=lambda x: order.index(x['sym']) if x['sym'] in order else 99)} for d in dates[-5:]]
     hist = []
     for d in dates[-25:]:
         h = {'date': d}
         for r in rows:
-            if r['date'] == d and r['sym'] in ('QQQ', 'SOXX', 'NVDA', 'SPY'): x = R(r); h[r['sym']] = {a: x[a] for a in ('r_post', 'r_open', 'r_1530', 'r_ov', 'r_pre', 'r_reg', 'r_d1530')}
+            if r['date'] == d and r['sym'] in ('QQQ', 'SPY', 'SOXX', 'NVDA'): x = R(r, False); h[r['sym']] = {a: x[a] for a in ('r_post', 'r_open', 'r_1530', 'r_ov', 'r_pre', 'r_reg', 'r_d1530')}
         hist.append(h)
     t = S.trade_date(now) if st != 'closed' else S.next_trading_day(now.astimezone(NY).date())
-    return {'built': now.astimezone(KST).strftime('%Y-%m-%d %H:%M KST'), 'src': '한국투자 해외 시세(무료 시세) 1분봉 — usx/collect.py · 워크플로 usx(화~토 07:27 · 평일 15:49·18:07)',
-            'date': D, 'stage': {'now': S.NAMES[st], 'trade_date': td.isoformat() if td else None}, 'times': S.kst_table(t), 'times_date': t.isoformat(),
-            'summer': now.astimezone(NY).utcoffset() == timedelta(hours=-4), 'rows': cur, 'hist': hist, 'notes': notes}
+    if dates and S.is_trading_day(dates[-1]) and S._d(dates[-1]) > t: t = S._d(dates[-1])       # 다음 거래일 줄을 이미 만들었으면 시간표도 그날 것으로
+    return {'built': now.astimezone(KST).strftime('%Y-%m-%d %H:%M KST'), 'src': '한국투자 해외 시세(무료 시세) 1분봉 — usx/collect.py · 워크플로 usx(화~금 07:27 · 토 10:12 · 평일 15:49·18:07)',
+            'date': dates[-1] if dates else None, 'stage': {'now': S.NAMES[st], 'trade_date': td.isoformat() if td else None}, 'times': S.kst_table(t), 'times_date': t.isoformat(),
+            'summer': now.astimezone(NY).utcoffset() == timedelta(hours=-4), 'cal': {'start': S.START_235.isoformat(), 'holidays': sorted(S.HOLIDAYS), 'early': sorted(S.EARLY)},
+            'days': days, 'hist': hist, 'notes': notes}
 
 
 def main():
@@ -194,22 +239,37 @@ def main():
     k = KIS(gap=0.5)             # 같은 키 한도(오류 없는 범위 초당 10건)를 실시간 수집기들과 나눠 쓴다 — 이 수집은 초당 2건 안쪽, 장중(09:00~15:47)에는 돌지 않는다
     if not k.ok(): log('키 없음 — 끝'); return 0
     now = datetime.now(NY); notes = []; syms = [s for s in SYMS if not a.syms or s[0] in a.syms.split(',')]
-    xdir = os.path.join(a.bars, 'x'); ddir = os.path.join(a.bars, 'd')
-    have = sorted(f[:10] for _, _, fs_ in os.walk(xdir) for f in fs_ if f.endswith('.csv.gz')) if os.path.isdir(xdir) else []
+    xdir = os.path.join(a.bars, 'x'); ddir = os.path.join(a.bars, 'd'); spath = os.path.join(a.bars, 'state.json')
+    files = lambda d: sorted(os.path.join(r, f) for r, _, fs_ in os.walk(d) for f in fs_ if f.endswith('.csv.gz')) if os.path.isdir(d) else []
+    fday = lambda p: os.path.basename(p)[:10]
+    have = [fday(p) for p in files(xdir)]
+    try: st0 = json.load(open(spath, encoding='utf-8'))
+    except Exception: st0 = {}
+    v2 = st0.get('v', 1) >= 2; win = {d: list(v) for d, v in (st0.get('win') or {}).items()}; dwin = {d: list(v) for d, v in (st0.get('dwin') or {}).items()}; wrote = []
+    # 한 번만(v1 → v2): 2026-12-08 22:09 과거 채우기 때 늦게 받아 섞여 있는 '자정 전 창' 봉을 지운다 — 다음 날이 거래일인 날짜만(금요일·휴장 전날 것은 멀쩡)
+    stale = lambda d: (not v2) and S.is_trading_day(S._d(d) + timedelta(days=1))
+    load = lambda p: [r for r in read_gz(p) if not (stale(fday(p)) and in_win(r, fday(p)))]
+    if not v2:
+        n_s = 0
+        for p in files(xdir) + files(ddir):
+            if not S.is_trading_day(fday(p)):                         # 미국 거래일이 아닌 날짜의 파일(일요일 날짜로 찍혀 온 주간거래 봉 몇 개) — 어느 세션 것인지 알 수 없어 지운다
+                if not a.dry: os.remove(p); wrote.append(('x ' if p.startswith(xdir) else 'd ') + fday(p) + '(거래일 아님 — 지움)')
+                continue
+            raw = read_gz(p); keep = load(p)
+            if len(keep) != len(raw):
+                n_s += len(raw) - len(keep)
+                if not a.dry and write_gz(p, keep): wrote.append(('x ' if p.startswith(xdir) else 'd ') + fday(p) + '(섞인 봉 지움)')
+        log(f'저장 방식 바꿈(v2): 늦게 받아 섞인 자정 전 창 봉 {n_s:,}개를 지움' + (' — 시험 실행이라 파일은 그대로' if a.dry else ''))
     cur = S.trade_date(now) if S.stage(now)[0] != 'closed' else S.prev_trading_day(S.next_trading_day(now.date()))   # 지금 열려 있거나 가장 늦게 열렸던 거래일
     floor = S.prev_trading_day(cur, MAX_BACK)
-    try: pending = dict(json.load(open(os.path.join(a.bars, 'state.json'), encoding='utf-8')).get('pending') or {})   # {거래일: [덜 받은 종목]} — 지난 실행이 남긴 숙제
-    except Exception: pending = {}
-    pending = {d: v for d, v in pending.items() if d >= floor.isoformat()}                                   # 너무 오래된 것은 포기(한국투자가 더는 주지 않을 수 있음)
+    comp = st0.get('complete') or max([d for d in have if S.complete(d, now)], default=None)             # 애프터마켓까지 다 받아 마감한 마지막 거래일
     if a.since: start = S._d(a.since); start = start if S.is_trading_day(start) else S.next_trading_day(start)
-    else:
-        start = S.next_trading_day(have[-1]) if have else S.prev_trading_day(cur, 2)
-        start = max(min([start, cur] + [S._d(d) for d in pending]), floor)
-    Ss = S.sessions(start); since = (Ss['overnight'] or Ss['pre'])[0].replace(tzinfo=None)
+    else: start = max(min(S.next_trading_day(comp) if comp else S.prev_trading_day(cur, 2), cur), floor)
+    since = datetime.combine(start - timedelta(days=1), datetime.min.time()).replace(hour=20)            # 그 거래일의 주간거래 시작(뉴욕 전날 20:00)
     t0 = S.prev_trading_day(start)                                    # 첫 줄의 기준(앞 거래일) — 파일이 없으면 그날 정규장부터 받는다
     if t0.isoformat() not in have: since = S.sessions(t0)['regular'][0].replace(tzinfo=None)
     mins = (now.replace(tzinfo=None) - since).total_seconds() / 60
-    log(f"지금 뉴욕 {now:%m-%d %H:%M} · {S.NAMES[S.stage(now)[0]]} · 받을 범위: 거래일 {start} ~ {cur} (뉴욕 {since:%m-%d %H:%M} 부터, 약 {mins / 60:.0f}시간) · 가지에 있는 날 {len(have)}개" + (f"(끝 {have[-1]})" if have else ''))
+    log(f"지금 뉴욕 {now:%m-%d %H:%M} · {S.NAMES[S.stage(now)[0]]} · 받을 범위: 거래일 {start} ~ {cur} (뉴욕 {since:%m-%d %H:%M} 부터, 약 {mins / 60:.0f}시간) · 가지에 있는 날 {len(have)}개 · 마감한 날 {comp or '없음'}")
     X = {}; Dm = {}; closes = {}; short = []; live = {}; skip = set(); dskip = set()     # skip: (종목, 거래일) — 한국투자 기록이 거기서 시작해 덜 찬 날(쓰지 않음)
     for sym, name, ex, dx, dfeed in syms:
         rows, whole, reached = fetch(k, ex, sym, 1, since, max_pages=int(mins / 120) + 6)
@@ -233,64 +293,76 @@ def main():
     if short: notes.append('조회가 끊겨 덜 받은 종목: ' + ', '.join(short) + ' — 다음 실행이 이어 받음')
     empty = [sym for sym in X if X[sym][1] and not X[sym][0]]
     if empty: notes.append('봉이 하나도 오지 않은 종목: ' + ', '.join(empty) + ' — 거래소 칸을 확인할 것')
-    # ── 가지에 쓰기: 끝난 거래일(x) · 18시가 지난 한국 날짜(d). 덜 받은 종목의 그 실행분은 쓰지 않는다
-    tds = sorted({b['td'] for sym in X for b in X[sym][0] if b['td'] >= start.isoformat()}); wrote = []
-    pool = {}                                                         # (거래일) → 봉 목록(가지 파일 + 이번에 받은 것)
+    # ── 가지에 쓰기: 받은 데까지 실행마다 더한다. '자정 전 창' 봉은 제때 받은 것만 넣고, 넣은 것은 바꾸지 않는다(merge)
+    tds = sorted({b['td'] for sym in X for b in X[sym][0] if b['td'] >= start.isoformat() and S.is_trading_day(b['td'])}); pool = {}; late_n = 0
     for td in sorted(set(tds) | {t0.isoformat()}):
-        p = os.path.join(xdir, td[:7], td + '.csv.gz'); old = read_gz(p); m = {(r['sym'], r['ny']): r for r in old}
-        for sym in X:
-            for b in X[sym][0]:
-                if b['td'] == td: m[(sym, b['ny'])] = b
-        pool[td] = list(m.values())
-        ok_syms = {sym for sym in X if X[sym][1]}
-        if td in tds and S.complete(td, now) and not a.dry:
-            oldk = {(o['sym'], o['ny']) for o in old}; keep = [r for r in pool[td] if (r['sym'] in ok_syms and (r['sym'], td) not in skip) or (r['sym'], r['ny']) in oldk]
-            if keep and write_gz(p, keep): wrote.append('x ' + td)
-            miss = sorted(set(pending.get(td, [])) - ok_syms | {sym for sym in X if not X[sym][1]})         # 이번에도 덜 받은 종목은 숙제로 남긴다(다음 실행이 이 거래일부터 다시 받음)
-            if miss: pending[td] = miss
-            else: pending.pop(td, None)
+        p = os.path.join(xdir, td[:7], td + '.csv.gz')
+        pool[td], late = merge(load(p), [b for sym in X for b in X[sym][0] if b['td'] == td and (sym, td) not in skip], td, now); late_n += late
+        if td not in tds: continue
+        if trusted(td, now) and win_done(td, now):                    # 창이 다 지났고 아직 섞이기 전에 끝까지 받은 종목 = 그 창을 제때 다 받은 종목
+            win[td] = sorted(set(win.get(td, [])) | {sym for sym in X if X[sym][1] and (sym, td) not in skip and any(b['td'] == td for b in X[sym][0])})
+        if not a.dry and write_gz(p, pool[td]): wrote.append('x ' + td)
     daytime = lambda b: b['ny'][11:13] >= '20' or b['ny'][11:13] < '04'      # 주간거래 창 = 뉴욕 20:00~04:00(한국 겨울 10~18시 · 서머타임 09~17시)
-    kd = sorted({b['kst'][:10] for sym in Dm for b in Dm[sym][0] if daytime(b)}); dpool = {}
+    kd = sorted({b['kst'][:10] for sym in Dm for b in Dm[sym][0] if daytime(b) and b['kst'][:10] >= start.isoformat() and S.is_trading_day(b['kst'][:10])}); dpool = {}   # 한국 날짜 = 미국 거래일인 날만(일요일 날짜로 찍혀 오는 봉은 버림)
     for d in kd:
-        p = os.path.join(ddir, d[:7], d + '.csv.gz'); old = read_gz(p); m = {(r['sym'], r['ny']): r for r in old}
-        for sym in Dm:
-            for b in Dm[sym][0]:
-                if b['kst'][:10] == d and daytime(b) and (sym, d) not in dskip: m[(sym, b['ny'])] = b
-        dpool[d] = list(m.values()); dd = S._d(d)
-        if dpool[d] and now >= datetime(dd.year, dd.month, dd.day, 4, tzinfo=NY) and not a.dry and all(Dm[s][1] for s in Dm):
-            if write_gz(p, dpool[d]): wrote.append('d ' + d)
+        p = os.path.join(ddir, d[:7], d + '.csv.gz')
+        dpool[d], late = merge(load(p), [b for sym in Dm for b in Dm[sym][0] if b['kst'][:10] == d and daytime(b) and (sym, d) not in dskip], d, now); late_n += late
+        if trusted(d, now) and win_done(d, now):
+            dwin[d] = sorted(set(dwin.get(d, [])) | {sym for sym in Dm if Dm[sym][1] and (sym, d) not in dskip and any(b['kst'][:10] == d and in_win(b, d) for b in Dm[sym][0])})
+        if dpool[d] and not a.dry and write_gz(p, dpool[d]): wrote.append('d ' + d)
+    if late_n: log(f'자정 전 창 봉 {late_n:,}개는 늦게 받아(다음 날 체결과 섞였을 수 있어) 버림')
+    for td in tds:                                                    # 마감: 애프터마켓까지 끝났고 덜 받은 종목이 없으면(또는 이어 받기 범위를 벗어났으면) 순서대로 넘긴다
+        if comp and td <= comp: continue
+        if S.complete(td, now) and (not short or td < floor.isoformat()): comp = td
+        else: break
     # ── 요약: 이번에 봉이 있는 거래일마다 종목별 한 줄
     old = list(csv.DictReader(open(SESS_CSV, encoding='utf-8'))) if os.path.exists(SESS_CSV) else []; M = {(r['date'], r['sym']): {c: r.get(c, '') for c in SCOLS} for r in old}; n_new = 0
-    for td in tds:
+    if not v2:                                                        # 한 번만: 섞인 봉으로 채웠던 칸을 비운다(위에서 지운 봉과 같은 날짜)
+        for (d, sym), r in M.items():
+            if stale(d):
+                for c in WIN_F + ('d_pause', 'd_n'):
+                    if r.get(c): r[c] = ''; n_new += 1
+    sum_days = list(tds)
+    if now >= S.sessions(cur)['regular'][1] and cur.isoformat() in tds:           # 정규장이 끝났으면 다음 거래일 줄을 미리 만든다(기준 = 방금 끝난 정규장 종가) — 아침에 '종가 뒤 애프터마켓 지금'을 보려는 것
+        nx = S.next_trading_day(cur).isoformat()
+        if nx not in sum_days: sum_days.append(nx)
+    for td in sum_days:
         if not S.is_trading_day(td): continue
         T0 = S.prev_trading_day(td).isoformat()
         for sym, *_ in syms:
-            xD = sorted((r for r in pool.get(td, []) if r['sym'] == sym), key=lambda r: r['ny']); x0 = sorted((r for r in pool.get(T0, []) if r['sym'] == sym), key=lambda r: r['ny'])
-            if T0 not in pool: x0 = sorted((r for r in read_gz(os.path.join(xdir, T0[:7], T0 + '.csv.gz')) if r['sym'] == sym), key=lambda r: r['ny'])
-            dD = sorted((r for r in dpool.get(td, []) if r['sym'] == sym), key=lambda r: r['ny'])
             if (sym, td) in skip: continue
-            row = summarize(td, sym, xD, x0, dD, closes.get(sym, {}), now)
+            xD = sorted((r for r in pool.get(td, []) if r['sym'] == sym), key=lambda r: r['ny']); x0 = sorted((r for r in pool.get(T0, []) if r['sym'] == sym), key=lambda r: r['ny'])
+            if T0 not in pool: x0 = sorted((r for r in load(os.path.join(xdir, T0[:7], T0 + '.csv.gz')) if r['sym'] == sym), key=lambda r: r['ny'])
+            dD = sorted((r for r in dpool.get(td, []) if r['sym'] == sym), key=lambda r: r['ny'])
+            head = sym in win.get(td, []); dhead = sym in dwin.get(td, [])
+            row = summarize(td, sym, xD, x0, dD, closes.get(sym, {}), now, head, dhead)
             if not row: continue
             prev = M.get((td, sym))
-            if prev:                                                  # 이미 채운 칸은 지우지 않는다(이번 실행이 덜 받았을 때)
+            if prev:                                                  # 이미 채운 칸은 지우지 않는다(이번 실행이 덜 받았을 때) — 창을 제때 못 받은 칸은 예외로 비운다
                 for c in SCOLS:
+                    if c in WIN_F and not head: continue
+                    if c in ('d_pause', 'd_n') and not dhead: continue
                     if row[c] == '' and prev.get(c, '') != '' and c != 'asof': row[c] = prev[c]
                 if all(row[c] == prev.get(c, '') for c in SCOLS if c != 'asof'): row['asof'] = prev.get('asof', row['asof'])
             if row != prev: n_new += 1
             M[(td, sym)] = row
     order = [s[0] for s in SYMS]; rows = sorted(M.values(), key=lambda r: (r['date'], order.index(r['sym']) if r['sym'] in order else 99))
+    lost = sorted({td for td in tds if S.sessions(td)['overnight'] and win_done(td, now) and not trusted(td, now) and any(s_[0] not in win.get(td, []) for s_ in syms)})
+    if lost: notes.append('야간 세션 앞부분(한국 11:00~13:59)을 제때 받지 못한 날: ' + ', '.join(d[5:].replace('-', '/') for d in lost[-5:]) + ' — 그 칸은 빈칸')
     PJ = page_json(rows, live, now, notes)
-    cur_rows = [r for r in PJ['rows'] if r['sym'] in ('QQQ', 'NVDA', 'SOXX')]
-    log(f"요약 {len(rows)}줄(바뀐 줄 {n_new}) · 최신 {PJ['date']} · " + ' · '.join(f"{r['sym']} 애프터 {r['r_post']} 15:30 {r['r_1530']} 야간끝 {r['r_ov']} 지금 {(r.get('last') or {}).get('r')}" for r in cur_rows))
+    cur_rows = [r for r in (PJ['days'][-1]['rows'] if PJ['days'] else []) if r['sym'] in ('QQQ', 'NVDA', 'SOXX')]
+    log(f"요약 {len(rows)}줄(바뀐 줄·칸 {n_new}) · 최신 {PJ['date']} · " + ' · '.join(f"{r['sym']} 애프터 {r['r_post']} 13:00 {r['r_1300']} 15:30 {r['r_1530']} 야간끝 {r['r_ov']} 지금 {(r.get('last') or {}).get('r')}" for r in cur_rows))
     if a.dry: log('시험 실행 — 파일을 쓰지 않음'); log(f'끝 — 조회 {k.calls}번 · 오류 {k.errors}'); return 0
     if n_new or not os.path.exists(SESS_CSV):
         os.makedirs(os.path.dirname(SESS_CSV), exist_ok=True)
         with open(SESS_CSV, 'w', encoding='utf-8', newline='') as f: w = csv.DictWriter(f, SCOLS, lineterminator='\n'); w.writeheader(); w.writerows(rows)
     os.makedirs(os.path.dirname(PAGE_JSON), exist_ok=True); json.dump(PJ, open(PAGE_JSON, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    st = {'asof': now.astimezone(KST).strftime('%Y-%m-%d %H:%M KST'), 'x_days': len(sorted(f for _, _, fs_ in os.walk(xdir) for f in fs_ if f.endswith('.csv.gz'))) if os.path.isdir(xdir) else 0,
-          'wrote': wrote, 'short': short, 'pending': pending, 'calls': k.calls, 'errors': k.errors, 'syms': [s[0] for s in syms]}
-    json.dump(st, open(os.path.join(a.bars, 'state.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    log(f"가지에 쓴 파일 {len(wrote)}개: {wrote[:12]}{' …' if len(wrote) > 12 else ''} · 끝 — 조회 {k.calls}번 · 오류 {k.errors}")
+    keep = lambda m: {d: m[d] for d in sorted(m)[-40:]}
+    st = {'v': 2, 'asof': now.astimezone(KST).strftime('%Y-%m-%d %H:%M KST'), 'complete': comp, 'partial': [td for td in tds if not comp or td > comp], 'x_days': len(files(xdir)), 'd_days': len(files(ddir)),
+          'win': keep(win), 'dwin': keep(dwin), 'wrote': wrote[-60:], 'short': short, 'late_dropped': late_n, 'calls': k.calls, 'errors': k.errors, 'syms': [s[0] for s in syms],
+          '_note': 'complete = 애프터마켓까지 다 받아 마감한 마지막 미국 거래일 · partial = 받는 중인 날(파일이 덜 참) · win·dwin = 자정 전 창(뉴욕 20:00~23:59)을 제때 다 받은 종목(정규 거래소 칸·주간거래 칸) — usx/collect.py 머리말'}
+    json.dump(st, open(spath, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    log(f"가지에 쓴 파일 {len(wrote)}개: {wrote[:10]}{' …' if len(wrote) > 10 else ''} · 마감한 날 {comp} · 받는 중 {st['partial']} · 끝 — 조회 {k.calls}번 · 오류 {k.errors}")
     return 0
 
 

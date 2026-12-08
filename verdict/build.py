@@ -89,7 +89,7 @@ def block_se(d, L, rng, reps=1000):
 
 def skill(p, base, y, mask, h, key):
     """기준선(그때까지의 상승 비율) 대비 실력. BSS > 0 이면 기준선보다 낫다. t = 평균 개선 ÷ (1.645 × 묶음 부트스트랩 표준오차) — t ≥ 1 이면 한쪽 5% 유의.
-    가중 s = t − 1 을 0~1 로 자름: 5% 유의 전에는 0, 그 두 배(t ≥ 2)에서 1. 판 13개 × 지평 10개를 한꺼번에 보므로 우연히 통과하는 칸을 줄이려고 문턱을 높게 둔다."""
+    가중 s = t − 1 을 0~1 로 자름: 5% 유의 전에는 0, 그 두 배(t ≥ 2)에서 1. 판 여러 개 × 지평 10개를 한꺼번에 보므로 우연히 통과하는 칸을 줄이려고 문턱을 높게 둔다."""
     ok = mask & ~np.isnan(p) & ~np.isnan(y) & ~np.isnan(base)
     n = int(ok.sum())
     if n < 60: return {'n': n, 'bss': None, 's': 0.0, 'acc': None, 'acc_base': None, 'note': '표본 부족(60 미만)'}
@@ -269,6 +269,16 @@ def main():
         except FileNotFoundError: pass
         except Exception as e: print('us_fast.json 을 읽지 못함', type(e).__name__, str(e)[:80])
     add('us_on', '간밤 S&P500 등락', '선물옵션 · 미국 → 한국', 'cont', us, on=True, txt=lambda v: f'{v:+.2f}%', how='us2kr_pts.us_on(지난 날) · tables.json us2kr_now(오늘, 06:37 확정) — 그 전에는 뉴욕 장 마감 직후 잠정 값(verdict/us_fast.py, 06:02 무렵)')
+    # 2026-12-08 사용자 요청 "미국장 운영시간 변화로 업그레이드": 미국 거래소 23시간 거래(2026-12-07~)로 한국 장중에도 미국 주식이 거래된다(야간 세션, 한국 11:00~18:00).
+    #   기준일 한국 15:30 시점의 나스닥100 ETF(QQQ) 값 ÷ 앞 미국 거래일 정규장 공식 종가 − 1. 기준일 장 마감 때 이미 아는 값이라 밤사이 판이 아니다(on=False).
+    #   기록이 12/07 부터라 표본이 찰 때까지(걷기 전진 120일 · 채점 60일) 가중 0 — 화면에는 '표본 부족'으로 나오고 확률에는 들어가지 않는다(관찰만).
+    #   미국 휴장일(야간 세션 없음)·수집이 빠진 날은 빈칸으로 둔다(추정으로 채우지 않음). 자료: usx/data/sessions.csv(워크플로 usx, 평일 15:49).
+    ux = rd(P('usx', 'data', 'sessions.csv')) if os.path.exists(P('usx', 'data', 'sessions.csv')) else None; xd = np.full(n, np.nan)
+    if ux is not None and len(ux) and {'date', 'sym', 'ref', 'p1530'} <= set(ux.columns):
+        uq = ux[ux.sym == 'QQQ'].drop_duplicates('date', keep='last')
+        ud_ = dict(zip(uq.date, (pd.to_numeric(uq.p1530, errors='coerce') / pd.to_numeric(uq.ref, errors='coerce') - 1) * 100)); xd = np.array([ud_.get(d, np.nan) for d in dates], float)
+    add('us_day', '미국 낮 시세(나스닥100 ETF, 한국 15:30)', '선물옵션 · 12. 미국 23시간', 'cont', xd, hs=[1, 2, 3], txt=lambda v: f'{v:+.2f}%',
+        how='usx/data/sessions.csv — QQQ 의 한국 15:30 시점 값 ÷ 앞 미국 거래일 정규장 공식 종가(한국투자 1분봉 · 워크플로 usx 평일 15:49). 미국 야간 세션이 생긴 2026-12-07 부터의 기록이라 표본이 찰 때까지 가중 0(관찰만)')
 
     # ---------- 판별 걷기 전진 확률·채점, 합치기
     ev0 = np.array([d >= '2018-01-01' for d in dates]); pre = np.array([d < SPLIT for d in dates]); post = ~pre

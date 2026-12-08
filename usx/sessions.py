@@ -3,7 +3,7 @@
 
 왜: 2026-12-06 21:00(뉴욕)부터 나스닥·NYSE 아르카 등 5개 거래소가 '야간 세션'(뉴욕 21:00~04:00)을 더해 하루 23시간·주 5일 거래한다.
     미국 시간에 기대는 코드가 저마다 16:00·16:30 같은 숫자와 휴장일 목록을 따로 들고 있어, 세션 경계가 늘어난 지금은 한 곳에서 묻게 한다.
-    (예전 목록은 그대로 두었다 — fo/us_due.py · fo/scorecard.py · dashboard_collect.py · health_check.py. `python usx/sessions.py --check` 가 서로 같은지 본다.)
+    (예전 목록은 그대로 두었다 — fo/us_due.py · fo/scorecard.py · dashboard_collect.py · health_check.py · docs/fo/health.js · docs/datahub/judge.js. `python usx/sessions.py --check` 가 서로 같은지 본다.)
 
 하루(거래일 T, 뉴욕 시각)
     야간 세션   T 전날 21:00 ~ T 04:00   (나스닥은 03:55 에 끝냄 · 지정가 주문만 · 체결은 거래일 T 로 집계 · 휴장일 전날 밤에는 열리지 않음)
@@ -25,7 +25,7 @@ from zoneinfo import ZoneInfo
 
 NY = ZoneInfo('America/New_York'); KST = ZoneInfo('Asia/Seoul')
 START_235 = date(2026, 12, 7)          # 첫 야간 세션이 속한 거래일(뉴욕 12/6 21:00 출발)
-# 뉴욕 증시 휴장일(NYSE 공지 — 2026·2027). 다른 네 파일의 목록과 같아야 한다.
+# 뉴욕 증시 휴장일(NYSE 공지 — 2026·2027). 다른 여섯 파일의 목록과 같아야 한다.
 HOLIDAYS = {'2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
             '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24'}
 EARLY = {'2026-11-27', '2026-12-24', '2027-11-26'}    # 조기 마감(정규장 13:00 · 애프터마켓 17:00 까지)
@@ -111,17 +111,18 @@ def kst_table(t):
 
 
 def _check():
-    """예전 휴장일 목록 네 곳이 이 파일과 같은지 — 다르면 1 로 끝난다(값은 고치지 않는다)."""
+    """예전 휴장일 목록 여섯 곳(파이썬 넷 · 웹판 스크립트 둘)이 이 파일과 같은지 — 다르면 1 로 끝난다(값은 고치지 않는다)."""
     import os, re
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); bad = 0
-    for f, name in (('fo/us_due.py', 'US_HOL'), ('fo/scorecard.py', 'US_HOL'), ('dashboard_collect.py', 'US_HOLIDAYS'), ('health_check.py', 'US_HOLIDAYS')):
+    for f, name in (('fo/us_due.py', 'US_HOL'), ('fo/scorecard.py', 'US_HOL'), ('dashboard_collect.py', 'US_HOLIDAYS'), ('health_check.py', 'US_HOLIDAYS'),
+                    ('docs/fo/health.js', 'US_HOL'), ('docs/datahub/judge.js', 'USH')):
         try: t = open(os.path.join(root, f), encoding='utf-8').read()
         except Exception as e: print(f'  {f}: 읽지 못함 {type(e).__name__}'); bad += 1; continue
-        m = re.search(name + r'\s*=\s*\{', t)
+        m = re.search(name + r'\s*=\s*(?:new\s+Set\s*\()?\s*([\{\[])', t)      # 파이썬 { … } · 자바스크립트 { … } 또는 new Set([ … ])
         if not m: print(f'  {f}: 목록을 찾지 못함'); bad += 1; continue
-        i = m.end() - 1; dep = 0
+        i = m.end() - 1; dep = 0; op = t[i]; cl = '}' if op == '{' else ']'
         for j in range(i, len(t)):
-            dep += t[j] == '{'; dep -= t[j] == '}'
+            dep += t[j] == op; dep -= t[j] == cl
             if dep == 0: break
         got = {x for x in re.findall(r'\d{4}-\d{2}-\d{2}', re.sub(r'#[^\n]*', '', t[i:j + 1])) if int(x[:4]) in KNOWN_YEARS}
         if got != HOLIDAYS: print(f'  {f}: 다름 — 이 파일에만 {sorted(HOLIDAYS - got)} · 그쪽에만 {sorted(got - HOLIDAYS)}'); bad += 1

@@ -23,7 +23,7 @@
 <header id="top">
   <h1>미국·한국 선물옵션 대시보드</h1>
   <p data-draw="passlist">—</p>
-  <nav class="fo-nav" aria-label="구역 이동"><button type="button" data-go="s0">성적표</button><button type="button" data-go="s1">한눈에</button><button type="button" data-go="s2">미국 선물</button><button type="button" data-go="s3">미국 옵션</button><button type="button" data-go="s4">한국 선물</button><button type="button" data-go="s5">한국 옵션</button><button type="button" data-go="s6">연관</button><button type="button" data-go="s7">검증</button><button type="button" data-go="s8">최근 흐름</button><button type="button" data-go="s9">자료</button><button type="button" data-go="s10">옵션 구조·검증</button><button type="button" data-go="s11">아침 추정</button></nav>
+  <nav class="fo-nav" aria-label="구역 이동"><button type="button" data-go="s0">성적표</button><button type="button" data-go="s1">한눈에</button><button type="button" data-go="s2">미국 선물</button><button type="button" data-go="s3">미국 옵션</button><button type="button" data-go="s4">한국 선물</button><button type="button" data-go="s5">한국 옵션</button><button type="button" data-go="s6">연관</button><button type="button" data-go="s7">검증</button><button type="button" data-go="s8">최근 흐름</button><button type="button" data-go="s9">자료</button><button type="button" data-go="s10">옵션 구조·검증</button><button type="button" data-go="s11">아침 추정</button><button type="button" data-go="s12">미국 23시간</button></nav>
 </header>
 
 <section class="fo-sec" id="s0">
@@ -37,7 +37,7 @@
   · <b>코스피200 2차 — 야간 갱신 22:36 · 23:36 · 01:17 · 03:17 · 05:17</b>: 진행 중인 야간장(18:00~06:00)의 그 시각 야간선물 값을 넣어 계산할 때마다 고칩니다(미국 장이 끝나기 전까지). 표에는 가장 늦게 고친 값과 그때 쓴 야간선물 시각이 남습니다.<br>
   · <b>코스피200 3차 — 아침 06:37</b>: 06:00에 끝난 미국 장(S&amp;P500·나스닥100·VIX·필라델피아 반도체·EWY)과 06:00에 끝난 야간선물 끝 값을 넣음(한국투자 1분봉으로 06:37에 바로 받음). 09:00 개장 전까지만 고침. 방향 확률도 야간선물 끝 값을 넣은 값으로 냅니다(야간선물 자료가 1년 남짓이라 짧은 표본으로만 확인 — 241거래일 적중 72.6%, 넣지 않은 모형 66.0%). 1번 구역 코스피200 “다음 1거래일” 카드도 같은 값입니다.<br>
   · <b>코스피200 4차 — 개장 직후 09:17</b>: 09:00 시가를 넣음(전일 종가 → 시가 갭이 확정된 뒤).<br>
-  · <b>S&amp;P500·나스닥100 1차 — 장 전 06:37</b>: 그날 새벽 06:00에 끝난 직전 미국 장까지의 자료. 그날 밤 개장 때까지 바뀌지 않습니다.<br>
+  · <b>S&amp;P500·나스닥100 1차 — 장 전 06:37</b>: 그날 새벽 06:00에 끝난 직전 미국 정규장까지의 자료. 그날 밤 정규장 개장(23:30) 때까지 바뀌지 않습니다 — 2026-12-07부터 한국 낮(11:00~18:00)에도 미국 주식이 거래되지만(야간 세션) 이 예측에는 넣지 않고, 그 움직임은 12번 구역에서 따로 봅니다.<br>
   · <b>S&amp;P500·나스닥100 4차 — 개장 직후 23:36</b>: 뉴욕 09:30(한국 23:30, 서머타임에는 22:30 → 22:36 계산) 시가를 넣음.<br>
   · 채점: 한국 장은 그날 19:17 계산, 미국 장은 다음 날 06:37 계산 때. 미국 서머타임에는 미국 장 마감이 05:00이지만 계산 시각은 같습니다. 계산 시각은 예약 시각이며 실제 반영은 몇 분 뒤입니다.</p>
   <p class="fo-note"><b>실시간 기록</b>은 장이 열리기 전에 낸 마지막 예측을 저장소(fo/data/pred_log.csv)에 남겨 두었다가 채점한 것이고(고치지 않음, <b data-v="score_meta:live_from:txt"></b>부터), <b>과거 검증</b>은 같은 규칙을 지난날에 그날까지의 자료만으로 적용한 값입니다(방향은 걷기 전진 예측 — 21거래일마다 다시 학습). 실제 고가·저가가 저장소에 없는 날은 채점하지 않고 빈칸으로 둡니다. 투자 권유 아님.</p>
@@ -227,9 +227,29 @@
   <p class="fo-note">GitHub 워크플로 <code>pub-watch</code>가 10분마다 각 출처의 기준값을 읽어, 값이 바뀐 첫 시각을 기록합니다(공개 시각은 “마지막 확인”과 “바뀐 시각” 사이). 이 절의 추정은 워크플로 <code>us-walls</code>가 화~토 06:47에 계산해 07:40에 카카오톡으로 보냅니다. 실패하면 실패 알림을 보내고, GitHub 감시가 다시 돌리며, 그래도 안 되면 수리 에이전트가 고칩니다. 투자 권유 아님.</p>
 </section>
 
+<section class="fo-sec" id="s12">
+  <h2>12. 미국 23시간 거래 — 한국 낮에도 움직이는 미국 시세</h2>
+  <p class="fo-note" id="x-meta">자료를 읽는 중…</p>
+  <h4 id="x-timecap">미국 거래일 하루의 순서(한국 시각)</h4>
+  <div id="x-times"></div>
+  <p class="fo-note">2026-12-07(한국 시각)부터 미국 거래소가 <b>야간 세션</b>을 열어, 미국 주식·ETF 가 평일 하루 23시간 거래됩니다. 한국 장이 열려 있는 낮에도 미국 시세가 움직인다는 뜻입니다. 다만 <b>공식 시가·종가, S&amp;P500·나스닥100 지수, 옵션·VIX 는 전과 같이 정규장(한국 23:30~06:00) 기준</b>이라, 이 대시보드의 다른 구역 숫자와 계산 시각은 바뀌지 않습니다. 미국 서머타임(2027-03-14부터)에는 위 한국 시각이 모두 한 시간 당겨집니다.</p>
+  <h3>세션별 등락 — 앞 거래일 정규장 종가에서 얼마나 움직였나</h3>
+  <div class="fo-ctls"><label class="fo-ctl"><span>미국 거래일</span><select id="x-day" aria-label="미국 거래일"></select></label></div>
+  <p class="fo-note" id="x-daycap"></p>
+  <div id="x-now"></div>
+  <p class="fo-note"><b>읽는 법</b> — 미국 거래일 하나는 한국 시각으로 그날 11:00(야간 세션 시작)부터 다음 날 10:00(애프터마켓 끝)까지입니다. 그래서 표의 날짜는 한국 날짜와 같고, “한국 13:00 · 14:50 · 15:30” 칸은 <b>그날 한국 장중·마감 시점에 미국 시세가 어디 있었는지</b>입니다. “애프터마켓 끝”은 기준 종가 바로 뒤의 움직임으로, 장 마감 뒤 나온 실적 발표의 반응이 여기 담깁니다(한국투자 분봉은 애프터마켓을 뉴욕 19:00 = 한국 09:00 무렵까지만 주므로, 사실상 <b>한국 장이 열릴 때의 미국 값</b>입니다). “가장 늦은 값”은 표를 계산한 시각의 마지막 체결입니다(아침 07:27 계산 때는 진행 중인 애프터마켓 값). 빈칸(—)은 아직 그 시각이 안 됐거나, 그 세션에 체결이 없었거나, 아래 까닭으로 믿을 수 없어 뺀 값이고, 추정으로 채우지 않습니다.</p>
+  <h3>날짜별 흐름 — 종목 하나씩</h3>
+  <div class="fo-ctls"><label class="fo-ctl"><span>종목</span><select id="x-sym" aria-label="종목"><option value="QQQ" selected>나스닥100 ETF(QQQ)</option><option value="SPY">S&amp;P500 ETF(SPY)</option><option value="SOXX">반도체 ETF(SOXX)</option><option value="NVDA">엔비디아(NVDA)</option></select></label></div>
+  <div id="x-hist"></div>
+  <p class="fo-note">야간 세션 칸은 2026-12-07 거래일부터 값이 있습니다. 그 전 날짜에도 값이 있는 “대체거래소 한국 15:30”은 국내 증권사 주간거래(미국 대체거래소) 5분봉의 값으로, 거래소 야간 세션이 생기기 전 한국 낮의 미국 시세를 볼 수 있는 유일한 기록입니다(두 값은 거래 장소가 달라 조금 다를 수 있음).<br>
+  <b>자료의 버릇</b> — 한국투자 분봉은 야간 세션 앞부분(뉴욕 자정 전 = 한국 11:00~13:59)의 봉에 <b>다음 날 같은 시각의 체결을 섞어 넣습니다</b>(2026-12-08 확인: 지난 17일 가운데 다음 날 세션이 지나간 11일이 모두 그랬음). 그래서 이 구간은 그날 안에 받아 둔 값만 쓰고, 제때 받지 못한 날은 “첫 값 · 13:00 · 야간 거래량”을 빈칸으로 둡니다. 12/07(시행 첫날)은 다음 날 밤에 받아 이 칸들이 비어 있습니다. 14:00 뒤의 값(14:50 · 15:30 · 야간 세션 끝)은 섞이지 않습니다.<br>
+  <b>주의</b> — 야간 세션은 거래가 적어(“야간 거래량” 칸) 체결 한 번에 값이 튈 수 있고, 지정가 주문만 받습니다. 이 표의 값은 <b>아직 방향 확률 계산에 쓰지 않습니다</b>(관찰만). 한국 장중에 본 미국 선물이 코스피 방향을 맞히는 힘은 앞선 검증에서 확인되지 않았고(예측 검증단 J-1203-2·3), 이 표가 쓸모 있는지는 거래일 60일이 쌓인 뒤 검증해서 정합니다.<br>
+  자료: 한국투자 해외 시세 1분봉 12종목(워크플로 <code>usx</code> — 화~금 07:27, 토 10:12, 평일 15:49·18:07 KST. 한국 장중에는 받지 않음). 기준 종가는 한국투자 일별 시세의 공식 종가입니다. 원본 1분봉은 저장소 <code>us-bars</code> 가지에, 날짜별 요약은 <code>usx/data/sessions.csv</code> 에 쌓입니다. 투자 권유 아님.</p>
+</section>
+
 <section class="fo-sec" id="s9">
   <h2>9. 자료 설명</h2>
-  <p class="fo-note">이 웹판의 숫자는 전부 GitHub 저장소의 <code>docs/fo/data</code> 파일 6개에서 나오고, 그 파일은 GitHub Actions 워크플로 <code>fo-dashboard</code>가 수집·계산해 올립니다(화~토 06:37 · 10:47 · 월~금 19:17 KST 자동, 코스피 대시보드 갱신이 끝날 때마다 한 번 더 — 위쪽 [지금 다시 계산] 단추로 수동). 페이지는 열 때마다 저장소에 올라온 최신 파일을 읽습니다.</p>
+  <p class="fo-note">이 웹판의 숫자는 전부 GitHub 저장소의 <code>docs/fo/data</code> 파일 6개에서 나오고, 그 파일은 GitHub Actions 워크플로 <code>fo-dashboard</code>가 수집·계산해 올립니다(화~토 06:37 · 10:47 · 월~금 19:17 KST 자동, 코스피 대시보드 갱신이 끝날 때마다 한 번 더 — 위쪽 [지금 다시 계산] 단추로 수동). 페이지는 열 때마다 저장소에 올라온 최신 파일을 읽습니다. 11·12번 구역은 각 구역 아래에 적은 다른 파일(다른 워크플로)을 읽습니다.</p>
   <div data-table="sources"></div>
   <h3>확인하지 못한 값</h3>
   <div data-table="unknown"></div>
@@ -252,6 +272,7 @@
 <script src="optlive.js?v=20261207a"></script>
 <script src="usk.js"></script>
 <script src="uswalls.js?v=20261124c"></script>
+<script src="usx.js?v=20261208a"></script><!-- 2026-12-08: 12절 미국 23시간 -->
 <script src="health.js?v=20261207a"></script>
 </body>
 </html>
