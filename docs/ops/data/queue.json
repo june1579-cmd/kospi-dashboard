@@ -1014,18 +1014,18 @@
   {
    "id": "U-1208-6",
    "created": "2026-12-08 08:48",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "운영 점검에 가지별 크기 더하기 — 저장소가 43시간에 +77.6MB 늘었는데 어디서 늘었는지 숫자가 없음",
    "evidence": "audit_28d.json(12/06 12:11) repo_size_mb 680.7 → audit_7d.json(12/08 07:18) 758.3(GitHub API size 773,634KB) — 43시간에 +77.6MB, 하루 약 +43MB. 12/06 주간 점검은 '하루 +3MB 유지'를 이번 주 중점으로 둠(ops/weekly/2026-12-06.md 101줄). 이번 점검에서 가지별 최신 파일 합을 손으로 재 보니 lead-data 32.3MB(69개 — 12/07 새로 생김, PC 분봉 1분 묶음 67일)·reach-bars 14.6MB·intraday-flow 12.5MB·paper-data 11.3MB(12/07 옵션 만기일 분봉 84일 채움)·lab-data 0.3MB·datahub-data 0.2MB(한 커밋을 덮어씀 — 8시간에 49번). main 커밋은 24시간 265개. 지금 ops/audit.py 는 저장소 전체 크기 하나(repo_size_mb)만 적어, 어느 가지·폴더가 늘었는지 매번 손으로 재야 함.",
    "do": "ops/audit.py 에 가지별 크기를 더함: 이미 모으는 branches 목록의 가지마다 gh api repos/{repo}/git/trees/{가지}?recursive=1 로 blob size 합(MB, 소수 한 자리)·파일 수·truncated 여부를 구해 결과의 branches[i] 에 size_mb·files 칸으로 넣고, main 은 맨 위 폴더별(docs·data·out·reach 등) 합을 main_dirs(큰 순 15개)로 넣음. 가지가 40개를 넘으면 최근 30일에 움직인 가지만. 호출이 실패하면 그 가지만 null 과 errors 한 줄(U-1207-2 의 다시 시도 규칙 그대로) — 실행 전체를 실패로 만들지 않음. 하지 말 것: 다른 칸 이름·계산 바꾸기, 가지·파일 지우기, 웹판 페이지(docs/ops/index.html) 고치기.",
    "check": "python -m py_compile ops/audit.py. ops/trigger.txt 첫 줄 7 로 ops-audit 손 실행 성공, docs/ops/data/audit_7d.json 의 branches 에 size_mb·files 가 있고 lead-data 가 30MB 안팎·errors 빈 목록, main_dirs 가 있음. 걸린 시간이 지금(12/08 07:17 깨우기 실행 47932526639 2.5분)보다 2분 넘게 늘지 않음.",
    "effect": "저장소가 늘 때 어느 가지·폴더 탓인지 매일 숫자로 봄 → 1GB 에 닿기 전에 줄일 곳을 근거와 함께 승인 요청으로 올릴 수 있음(지금은 손으로 재야 함). 화면·카톡·예약은 그대로.",
-   "result": "",
-   "updated": ""
+   "result": "ops/audit.py 에 branches[i].size_mb·files·truncated(git/trees 재귀 blob 합)와 main_dirs(main 맨 위 폴더 큰 순 15개)를 더함(9823570). ops-audit 손 실행 48053511632 성공 2.6분(전 2.5분): 35개 가지 모두 크기 있음, lead-data 32.6MB, main 78.4MB(data 40.1·docs 14.8), errors [] (자료 5be7f4d).",
+   "updated": "2026-12-08 20:53"
   }
  ]
 }
