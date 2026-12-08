@@ -74,11 +74,12 @@ jobs:
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           if [ -f _out/last.json ]; then
-            mkdir -p docs/lead/data && cp _out/last.json docs/lead/data/last.json && git add docs/lead/data/last.json
-            if ! git diff --cached --quiet; then
-              git commit -q -m "태양·그림자 실시간 마지막 값 $(date '+%Y-%m-%d %H:%M')"
-              for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break || sleep 8; done
-            fi
+            # 앞 시간대가 같은 파일을 먼저 올려 두었으므로(12:20), 최신 main 에 맞춘 뒤 덮어쓴다 — 그러지 않으면 같은 파일끼리 부딪혀 올라가지 않는다(2026-12-08 첫날 겪음)
+            for i in 1 2 3 4 5; do
+              git fetch -q origin main && git reset -q --hard origin/main && mkdir -p docs/lead/data && cp _out/last.json docs/lead/data/last.json && git add docs/lead/data/last.json || { sleep 8; continue; }
+              git diff --cached --quiet && { echo "마지막 값 변경 없음"; break; }
+              git commit -q -m "태양·그림자 실시간 마지막 값 $(date '+%Y-%m-%d %H:%M')" && git push -q origin HEAD:main && { echo "마지막 값 올림"; break; } || sleep 8
+            done
           else echo "마지막 값 없음(보낸 적 없음)"; fi
           ls _out/rt 2>/dev/null | grep -q . || { echo "하루 기록 없음"; exit 0; }
           git clone -q --depth 1 -b lead-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _ld || { echo "자료 가지 없음 — 건너뜀"; exit 0; }
