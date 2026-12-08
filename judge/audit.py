@@ -252,6 +252,17 @@ def intra_boards(D, bars, deriv, us):
             y = dfa[sp['y']].to_numpy(float); h = (y > 0).astype(float); ok = ~np.isnan(Pa[:, 0]); ba = (Pa[:, 0] - h) ** 2; bb = (Pb[:, 0] - h) ** 2
             st = stage(bb, ba, ok, L=5)
             info['chall_' + ck] = dict(st or {}, acc_base=rn(100 * np.mean((Pa[ok, 0] > .5) == (h[ok] > .5)), 1), acc_new=rn(100 * np.mean((Pb[ok, 0] > .5) == (h[ok] > .5)), 1), up=rn(100 * h[ok].mean(), 1))
+        # 도전자 J-1206-3(2026-12-08 검증단): 장 초반 움직임(시가→그 시각, Pk+'ro')으로 남은 장(→종가) 방향 — 장중 모멘텀.
+        #   판 자료(reach/intra.py)에 09:30 칸이 없어 10:00판은 시가→10:00(첫 60분)으로 대신함. 13:00판은 시가→13:00.
+        if ck in S and ck in T and Pk + 'ro' in T and T[Pk + 'ro'].notna().sum() > 120:
+            try:
+                sp = dict(S[ck], need=S[ck].get('need', []) + [Pk + 'ro']); p0 = lambda m, te: m.sf(te, np.zeros((1, 1))) * np.ones((1, len(SCORE_LV)))
+                dfa, Pa, _ = wf(sp, sp['mu'], sp['sc'], p0); dfb, Pb, _ = wf(sp, sp['mu'] + [Pk + 'ro'], sp['sc'], p0)
+                y = dfa[sp['y']].to_numpy(float); h = (y > 0).astype(float); ok = ~np.isnan(Pa[:, 0]) & ~np.isnan(Pb[:, 0]); ba = (Pa[:, 0] - h) ** 2; bb = (Pb[:, 0] - h) ** 2
+                st = stage(bb, ba, ok, L=5); ro_ = dfa[Pk + 'ro'].to_numpy(float)
+                info['mom_' + ck] = dict(st or {}, n_test=int(ok.sum()), acc_base=rn(100 * np.mean((Pa[ok, 0] > .5) == (h[ok] > .5)), 1), acc_new=rn(100 * np.mean((Pb[ok, 0] > .5) == (h[ok] > .5)), 1),
+                                         up=rn(100 * h[ok].mean(), 1), follow=rn(100 * np.mean((ro_[ok] > 0) == (h[ok] > .5)), 1), corr=rn(float(np.corrcoef(ro_[ok], y[ok])[0, 1]), 3) if ok.sum() > 10 else None)
+            except Exception as e: info['mom_' + ck] = dict(error=repr(e)[:200])
     return out, info, T
 
 
@@ -435,6 +446,29 @@ def main():
         res['dir_oc'] = dict(by_board=OC, note='시가→종가(장중) 방향. J-1205-P1. imp = 기준선(지난 250일 시가→종가 상승 비율)보다 Brier 가 몇 % 낮은가')
         chall('06:50판 입력 + 시가 갭(크기·방향) → 장중 방향', 'pre', 'S_oc', 'up', ['S_gap'], ['abs_gap'], why='09:10 에 아는 시가 갭이 남은 장 방향을 알려 주는가(J-1205-P1 ②)')
     except Exception as e: print('시가→종가 방향 시험 실패', repr(e)[:200], flush=True)
+    # 도전자 J-1207-P1(2026-12-08 검증단, 모의투자 연구소 제안): 갭이 큰 날(|갭|≥1%) 갭 방향 도달 확률의 과신
+    #   ① 맞춤표: 갭 방향 +1%·+3%(−1%·−3%) 칸의 평균 확률과 실제 도달 비율, Brier — 갭 큰 날 대 작은 날(갭은 사후 분류)
+    #   ② 꺾임 항: |갭|≥1% 일 때만 갭 값을 갖는 칸(gbig = 갭·1[|갭|≥1])을 위치에 더해 큰 갭의 기울기를 따로 맞춤(09:10판 = 현물 시가 갭, 08:50판 = 선물 시가 갭)
+    try:
+        g_ = D['S_gap']; D['gbig'] = g_.where(g_.abs() >= 1, 0.0).where(g_.notna()); fg_ = D['F_gap']; D['fgbig'] = fg_.where(fg_.abs() >= 1, 0.0).where(fg_.notna())
+        gv = g_.to_numpy(float); GC = {}
+        for t in ('pre', 'b0810', 'fo', 'post'):
+            for side in ('up', 'dn'):
+                if (t, side) not in W: continue
+                P_ = W[(t, side)]['P']; Hs = H[side]; base_m = (SG['보류(2021-06~)'] if t != 'b0810' else np.ones(n, bool)) & ~np.isnan(gv)
+                big = base_m & ((gv >= 1) if side == 'up' else (gv <= -1)); small = base_m & (np.abs(gv) < 1)
+                for L in (1.0, 3.0):
+                    j = int(np.argmin(np.abs(SCORE_LV - L))); p_ = P_[:, j]; hh = Hs[:, j]; ok = ~np.isnan(p_) & ~np.isnan(hh)
+                    row = {}
+                    for nm, m in (('갭 방향 큰 날', big & ok), ('갭 작은 날', small & ok)):
+                        if m.sum() >= 10: row[nm] = dict(n=int(m.sum()), p=rn(100 * p_[m].mean(), 1), hit=rn(100 * hh[m].mean(), 1), brier=rn(float(np.mean((p_[m] - hh[m]) ** 2)), 4))
+                    if row: GC[f"{BOARD.get(t, t)} {'+' if side == 'up' else '−'}{L:g}%"] = row
+        res['gap_cal'] = dict(rows=GC, note='J-1207-P1 ①. 갭 = 그날 현물 시가 갭(사후 분류). 08:10판 외에는 보류 구간(2021-06~). p = 판이 낸 평균 도달 확률, hit = 실제 도달 비율(%)')
+        print('갭 맞춤표', json.dumps(GC, ensure_ascii=False)[:1500], flush=True)
+        for t, col in (('post', 'gbig'), ('fo', 'fgbig')):
+            for side, y_ in (('up', 'S_up_c'), ('dn', 'S_dn_c')):
+                chall('갭 큰 날 꺾임 항(|갭|≥1% 기울기 따로)', t, y_, side, [col], [], why='큰 갭이 장중으로 이어 붙어 갭 방향 도달 확률이 과하게 나오는지(J-1207-P1)')
+    except Exception as e: print('갭 큰 날 시험 실패', repr(e)[:200], flush=True)
     # 도전자 J-1203-8(2026-12-03 검증단): 확률 다시 맞추기 — 그날 전 500일의 (낸 확률, 실제)로 칸마다 단조 맞춤표를 만들어 다시 맞춤(전진)
     def pav_fit(x, h):
         o_ = np.argsort(x, kind='mergesort'); V = []; Wt = []; SX = []
@@ -478,6 +512,11 @@ def main():
         if k_.startswith('chall_'):
             v = iinfo[k_]; res['chall'].append(dict(name='한국 장중 미국선물(09시→그 시각) 추가(남은 장 방향)', board=BOARD.get('b' + k_[6:10], k_), target=k_[6:], why='장중 판에 방향 정보 넣기',
                                                     segs={'1분봉 시기': v}, verdict='관찰 · 유망' if (v.get('imp') is not None and v['imp'] >= C['challenger']['min_imp'] and v.get('p', 1) < C['challenger']['p']) else '관찰 · 뚜렷하지 않음'))
+        elif k_.startswith('mom_'):                                       # J-1206-3 장 초반 움직임 → 남은 장 방향(이력 짧음 → 관찰 등급, 시험 150일 이상이어야 '유망')
+            v = iinfo[k_]; cc = C['challenger']; ok_ = v.get('imp') is not None and v['imp'] >= cc['min_imp'] and v.get('p', 1) < cc['p'] and v.get('n_test', 0) >= cc['min_days_short']
+            res['chall'].append(dict(name='장 초반 움직임(시가→그 시각) 추가(남은 장 방향)', board=BOARD.get('b' + k_[4:8], k_), target=k_[4:], why='장 초반 방향이 남은 장으로 이어지는가(J-1206-3, Gao 2018)',
+                                     segs={'1분봉 시기': v}, verdict=('관찰 · 유망' if ok_ else '관찰 · 뚜렷하지 않음') if 'error' not in v else '자료 부족'))
+            print('도전자 J-1206-3', k_, v, flush=True)
     for side in ('up', 'dn'):                                            # 08:10판 + 나스닥선물(같은 날끼리)
         if ('b0810+nq', side) in B and ('b0810@nq', side) in B:
             x = stage(B[('b0810+nq', side)], B[('b0810@nq', side)], np.ones(n, bool), L=5)

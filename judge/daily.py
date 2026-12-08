@@ -162,8 +162,9 @@ def score(rec, hi, lo, band=None):
         if not r or any(v is None for v in r['p']): continue
         h = [(y >= L) if side == 'up' else (y <= -L) for L in LVN]; out['b_' + side] = float(np.mean([(p / 100 - float(a)) ** 2 for p, a in zip(r['p'], h)]))
         q = [r['q'][0], r['q'][2]] if band is None else (band.get(side) or [None, None])
-        if None not in q:
-            out['in_' + side] = bool(q[0] <= y <= q[1]); out['is_' + side] = float((q[1] - q[0]) + 10 * max(q[0] - y, 0) + 10 * max(y - q[1], 0)); out['w_' + side] = float(q[1] - q[0])
+        if None not in q:                                              # 2026-12-08 검증단: 범위 끝은 소수 둘째 자리로 적혀 있으므로 실제 값도 같은 자리로 맞춰 견줌
+            yq = round(float(y), 2)                                    # (이미 닿은 저가·고가에 범위가 붙은 장중 판이 반올림 차이만으로 '벗어남'이 되던 문제)
+            out['in_' + side] = bool(q[0] <= yq <= q[1]); out['is_' + side] = float((q[1] - q[0]) + 10 * max(q[0] - yq, 0) + 10 * max(yq - q[1], 0)); out['w_' + side] = float(q[1] - q[0])
     return out
 
 
