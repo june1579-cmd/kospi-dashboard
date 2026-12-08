@@ -61,7 +61,9 @@ def fs(x, n=4):
 
 
 def fetch(k, ex, sym, nmin, since_ny, max_pages):
-    """뉴욕 벽시계 since_ny 뒤의 봉을 최신부터 거슬러 받는다 → ({'YYYYMMDDHHMMSS'(뉴욕): 봉}, 끝까지 받았는가). 이어 받기의 KEYB 는 '뉴욕 시각'이다(한국 시각을 넣으면 같은 쪽이 다시 온다 — 2026-12-08 시험)."""
+    """뉴욕 벽시계 since_ny 뒤의 봉을 최신부터 거슬러 받는다 → ({'YYYYMMDDHHMMSS'(뉴욕): 봉}, 끝까지 받았는가, since_ny 앞까지 닿았는가).
+    이어 받기의 KEYB 는 '뉴욕 시각'이다(한국 시각을 넣으면 같은 쪽이 다시 온다 — 2026-12-08 시험).
+    닿지 못하고 끝났으면(한국투자가 가진 기록이 거기까지) 가장 이른 거래일은 덜 찬 날일 수 있다 — 부르는 쪽이 그날을 쓰지 않는다."""
     rows = {}; keyb = ''; nxt = ''; stop = since_ny.strftime('%Y%m%d%H%M%S')
     for _ in range(max_pages):
         for a in range(4):
@@ -69,17 +71,18 @@ def fetch(k, ex, sym, nmin, since_ny, max_pages):
             if r.get('rt_cd') == '0': break
             time.sleep(1.5 + a)
         else:
-            return rows, False                                     # 조회가 끝내 안 됨 — 덜 받음
+            return rows, False, False                              # 조회가 끝내 안 됨 — 덜 받음
         keys = [x.get('xymd', '') + x.get('xhms', '') for x in (r.get('output2') or [])]
         good = [(kk, x) for kk, x in zip(keys, r.get('output2') or []) if len(kk) == 14 and kk.isdigit()]
-        if not good: return rows, True                             # 더 없음
+        if not good: return rows, True, False                      # 더 없음(기록의 끝)
         new = 0
         for kk, x in good:
             if kk not in rows: rows[kk] = x; new += 1
         first = min(kk for kk, _ in good)
-        if first < stop or not new: return rows, True              # 원하는 데까지 왔거나 더 거슬러 가지 않음
+        if first < stop: return rows, True, True                   # 원하는 데까지 옴
+        if not new: return rows, True, False                       # 더 거슬러 가지 않음(기록의 끝)
         keyb = (datetime.strptime(first, '%Y%m%d%H%M%S') - timedelta(minutes=nmin)).strftime('%Y%m%d%H%M%S'); nxt = '1'
-    return rows, False                                             # 쪽 수 한도에 걸림 — 덜 받음
+    return rows, False, False                                      # 쪽 수 한도에 걸림 — 덜 받음
 
 
 def norm(sym, x):
@@ -180,7 +183,7 @@ def page_json(rows, live, now, notes):
             if r['date'] == d and r['sym'] in ('QQQ', 'SOXX', 'NVDA', 'SPY'): x = R(r); h[r['sym']] = {a: x[a] for a in ('r_post', 'r_open', 'r_1530', 'r_ov', 'r_pre', 'r_reg', 'r_d1530')}
         hist.append(h)
     t = S.trade_date(now) if st != 'closed' else S.next_trading_day(now.astimezone(NY).date())
-    return {'built': now.astimezone(KST).strftime('%Y-%m-%d %H:%M KST'), 'src': '한국투자 해외 시세(무료 시세) 1분봉 — usx/collect.py · 워크플로 usx(평일 15:42·18:07, 화~토 10:12)',
+    return {'built': now.astimezone(KST).strftime('%Y-%m-%d %H:%M KST'), 'src': '한국투자 해외 시세(무료 시세) 1분봉 — usx/collect.py · 워크플로 usx(화~토 07:27 · 평일 15:49·18:07)',
             'date': D, 'stage': {'now': S.NAMES[st], 'trade_date': td.isoformat() if td else None}, 'times': S.kst_table(t), 'times_date': t.isoformat(),
             'summer': now.astimezone(NY).utcoffset() == timedelta(hours=-4), 'rows': cur, 'hist': hist, 'notes': notes}
 
@@ -188,7 +191,7 @@ def page_json(rows, live, now, notes):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--bars', required=True, help='us-bars 가지를 받아 둔 폴더'); ap.add_argument('--since', default='', help='이 미국 거래일부터 다시 받기(과거 채우기)')
     ap.add_argument('--dry', action='store_true', help='받아서 로그만(파일을 쓰지 않음)'); ap.add_argument('--syms', default='', help='시험용: 쉼표로 고른 종목만'); a = ap.parse_args()
-    k = KIS(gap=0.35)
+    k = KIS(gap=0.5)             # 같은 키 한도(오류 없는 범위 초당 10건)를 실시간 수집기들과 나눠 쓴다 — 이 수집은 초당 2건 안쪽, 장중(09:00~15:47)에는 돌지 않는다
     if not k.ok(): log('키 없음 — 끝'); return 0
     now = datetime.now(NY); notes = []; syms = [s for s in SYMS if not a.syms or s[0] in a.syms.split(',')]
     xdir = os.path.join(a.bars, 'x'); ddir = os.path.join(a.bars, 'd')
@@ -207,22 +210,26 @@ def main():
     if t0.isoformat() not in have: since = S.sessions(t0)['regular'][0].replace(tzinfo=None)
     mins = (now.replace(tzinfo=None) - since).total_seconds() / 60
     log(f"지금 뉴욕 {now:%m-%d %H:%M} · {S.NAMES[S.stage(now)[0]]} · 받을 범위: 거래일 {start} ~ {cur} (뉴욕 {since:%m-%d %H:%M} 부터, 약 {mins / 60:.0f}시간) · 가지에 있는 날 {len(have)}개" + (f"(끝 {have[-1]})" if have else ''))
-    X = {}; Dm = {}; closes = {}; short = []; live = {}
+    X = {}; Dm = {}; closes = {}; short = []; live = {}; skip = set(); dskip = set()     # skip: (종목, 거래일) — 한국투자 기록이 거기서 시작해 덜 찬 날(쓰지 않음)
     for sym, name, ex, dx, dfeed in syms:
-        rows, whole = fetch(k, ex, sym, 1, since, max_pages=int(mins / 120) + 6)
+        rows, whole, reached = fetch(k, ex, sym, 1, since, max_pages=int(mins / 120) + 6)
         bars = [b for b in (norm(sym, x) for x in rows.values()) if b]
         if not whole: short.append(sym)
+        elif not reached and bars: skip.add((sym, min(b['td'] for b in bars)))
         X[sym] = (sorted(bars, key=lambda r: r['ny']), whole)
         if bars: live[sym] = max(bars, key=lambda r: r['ny'])
         try: closes[sym] = daily(k, ex, sym)
         except Exception as e: closes[sym] = {}; log(f'  {sym} 일별 종가 실패 {type(e).__name__}')
         dn = 0
         if dfeed:
-            drows, dwhole = fetch(k, dx, sym, 5, since, max_pages=int(mins / 600) + 4)
+            drows, dwhole, dreached = fetch(k, dx, sym, 5, since, max_pages=int(mins / 600) + 4)
             db = [b for b in (norm(sym, x) for x in drows.values()) if b]; Dm[sym] = (sorted(db, key=lambda r: r['ny']), dwhole); dn = len(db)
+            if dwhole and not dreached and db: dskip.add((sym, min(b['kst'][:10] for b in db)))
         seg = {}
         for b in bars: seg[b['td']] = seg.get(b['td'], 0) + 1
-        log(f"  {sym:5s} {ex}: 1분봉 {len(bars)}개{'' if whole else ' (덜 받음)'} · 거래일별 {dict(sorted(seg.items())[-4:])} · 일별 종가 {len(closes[sym])}일" + (f' · 주간거래 5분봉 {dn}개' if dfeed else ''))
+        part = [d for s_, d in skip if s_ == sym]
+        log(f"  {sym:5s} {ex}: 1분봉 {len(bars)}개{'' if whole else ' (덜 받음)'} · 거래일 {len(seg)}일({min(seg) if seg else '-'}~) · 최근 {dict(sorted(seg.items())[-3:])} · 일별 종가 {len(closes[sym])}일"
+            + (f' · 주간거래 5분봉 {dn}개' if dfeed else '') + (f' · 기록 시작일 {part[0]} 은 덜 찬 날이라 쓰지 않음' if part else ''))
     if short: notes.append('조회가 끊겨 덜 받은 종목: ' + ', '.join(short) + ' — 다음 실행이 이어 받음')
     empty = [sym for sym in X if X[sym][1] and not X[sym][0]]
     if empty: notes.append('봉이 하나도 오지 않은 종목: ' + ', '.join(empty) + ' — 거래소 칸을 확인할 것')
@@ -237,7 +244,7 @@ def main():
         pool[td] = list(m.values())
         ok_syms = {sym for sym in X if X[sym][1]}
         if td in tds and S.complete(td, now) and not a.dry:
-            oldk = {(o['sym'], o['ny']) for o in old}; keep = [r for r in pool[td] if r['sym'] in ok_syms or (r['sym'], r['ny']) in oldk]
+            oldk = {(o['sym'], o['ny']) for o in old}; keep = [r for r in pool[td] if (r['sym'] in ok_syms and (r['sym'], td) not in skip) or (r['sym'], r['ny']) in oldk]
             if keep and write_gz(p, keep): wrote.append('x ' + td)
             miss = sorted(set(pending.get(td, [])) - ok_syms | {sym for sym in X if not X[sym][1]})         # 이번에도 덜 받은 종목은 숙제로 남긴다(다음 실행이 이 거래일부터 다시 받음)
             if miss: pending[td] = miss
@@ -248,7 +255,7 @@ def main():
         p = os.path.join(ddir, d[:7], d + '.csv.gz'); old = read_gz(p); m = {(r['sym'], r['ny']): r for r in old}
         for sym in Dm:
             for b in Dm[sym][0]:
-                if b['kst'][:10] == d and daytime(b): m[(sym, b['ny'])] = b
+                if b['kst'][:10] == d and daytime(b) and (sym, d) not in dskip: m[(sym, b['ny'])] = b
         dpool[d] = list(m.values()); dd = S._d(d)
         if dpool[d] and now >= datetime(dd.year, dd.month, dd.day, 4, tzinfo=NY) and not a.dry and all(Dm[s][1] for s in Dm):
             if write_gz(p, dpool[d]): wrote.append('d ' + d)
@@ -261,6 +268,7 @@ def main():
             xD = sorted((r for r in pool.get(td, []) if r['sym'] == sym), key=lambda r: r['ny']); x0 = sorted((r for r in pool.get(T0, []) if r['sym'] == sym), key=lambda r: r['ny'])
             if T0 not in pool: x0 = sorted((r for r in read_gz(os.path.join(xdir, T0[:7], T0 + '.csv.gz')) if r['sym'] == sym), key=lambda r: r['ny'])
             dD = sorted((r for r in dpool.get(td, []) if r['sym'] == sym), key=lambda r: r['ny'])
+            if (sym, td) in skip: continue
             row = summarize(td, sym, xD, x0, dD, closes.get(sym, {}), now)
             if not row: continue
             prev = M.get((td, sym))
