@@ -6,7 +6,7 @@ GitHub 가 돌린다(.github/workflows/ops-audit.yml). Claude 를 쓰지 않는�
   1 워크플로마다: 실행 수·결과별 수·성공률·연속 실패·마지막 성공·걸린 시간(중앙값·p90·합계)·다시 돌린 수·
     예약(schedule) 지킴률(예정 횟수 대비 실제)·예약 지연(중앙값·최대)·걸린 시간 추세
   2 자료 최신성: ops/systems.json 의 fresh 목록(파일·폴더·가지 끝) 마지막 커밋 시각
-  3 가지(branch)마다 마지막 커밋 시각
+  3 가지(branch)마다 마지막 커밋 시각·최신 파일 크기 합·파일 수, main 맨 위 폴더별 크기(main_dirs) — 2026-12-08 U-1208-6
   4 저장소: 크기, 큰 파일, 웹판 페이지 크기(아티팩트 256KB 한도 대비)
   5 감시·수리: 열린 수리 요청, 기간 안 수리 기록 수, 업그레이드 대기열 상태별 수
   6 Claude 예약 작업: ops/out/claude_tasks.json(업그레이드 에이전트가 적어 둔 것)이 있으면 요약만 옮김
@@ -298,7 +298,34 @@ def branches():
                 out.append(dict(name=b['name'], error=str(ex)[:80]))
     except Exception as ex:
         ERRS.append(f'가지 목록 실패: {str(ex)[:100]}')
-    return sorted(out, key=lambda x: x.get('age_d') or 0)
+    out = sorted(out, key=lambda x: x.get('age_d') or 0)
+    branch_sizes(out)   # 2026-12-08 업그레이드 요청 U-1208-6
+    return out
+
+
+# 2026-12-08 업그레이드 요청 U-1208-6: 가지마다 최신 파일(blob) 크기 합·파일 수·truncated 를 branches[i] 에 넣고, main 은 맨 위 폴더별 합을 MAIN_DIRS 에 둔다.
+# 가지가 40개를 넘으면 최근 30일에 움직인 가지만 잰다. 호출이 실패하면 그 가지만 null + ERRS 한 줄(다시 시도는 gh_json 의 U-1207-2 규칙) — 실행 전체는 계속.
+MAIN_DIRS = {}
+
+
+def branch_sizes(blist):
+    many = len(blist) > 40
+    for b in blist:
+        if 'error' in b: continue
+        if many and (b.get('age_d') is None or b['age_d'] > 30): continue
+        try:
+            tr = gh_json(f"repos/{REPO}/git/trees/{b['name']}?recursive=1")
+            blobs = [x for x in tr.get('tree', []) if x.get('type') == 'blob']
+            b['size_mb'] = round(sum(x.get('size') or 0 for x in blobs) / 1048576, 1)
+            b['files'] = len(blobs)
+            b['truncated'] = bool(tr.get('truncated'))
+            if b['name'] == 'main':
+                dirs = Counter()
+                for x in blobs: dirs[x['path'].split('/')[0] if '/' in x['path'] else '(맨 위)'] += x.get('size') or 0
+                MAIN_DIRS.update({d: round(s / 1048576, 1) for d, s in dirs.most_common(15)})
+        except Exception as ex:
+            b['size_mb'] = None; b['files'] = None
+            ERRS.append(f"가지 크기 실패 {b['name']}: {str(ex)[:80]}")
 
 
 def repo_files():
@@ -405,7 +432,7 @@ def main():
                             flagged_workflows=sum(1 for w in wf if w['flags']), stale_data=sum(1 for f in fresh if f.get('stale')),
                             unwatched=len(cov['unwatched']), readme_missing=len(cov['readme_missing'])),
                systems=sys_sum, workflows=sorted(wf, key=lambda w: (-len(w['flags']), -(w['runs'] or 0))), freshness=fresh,
-               branches=branches(), repo_files=repo_files(), coverage=cov, ops=ops_state(), errors=ERRS)
+               branches=branches(), main_dirs=MAIN_DIRS, repo_files=repo_files(), coverage=cov, ops=ops_state(), errors=ERRS)   # main_dirs: 2026-12-08 U-1208-6
     try: out['repo_size_mb'] = round(gh_json(f'repos/{REPO}').get('size', 0) / 1024, 1)
     except Exception as ex: ERRS.append(f'저장소 정보 실패: {str(ex)[:80]}')
     os.makedirs('ops/out', exist_ok=True); os.makedirs('docs/ops/data', exist_ok=True)
