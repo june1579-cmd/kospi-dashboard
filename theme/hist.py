@@ -7,6 +7,7 @@
            전 종목을 다 받으면 호출이 너무 많아(하루 1만 건), 묶음마다 거래대금 상위 종목만 받는다(테마 상위 5 · 업종 상위 8, 합쳐 최대 800종목) — 그래서 '근사'다.
            실시간 수집(theme-rt, 전 종목)이 쌓이면 통계는 그쪽 날짜를 먼저 쓴다. 날짜 하나를 끝낼 때마다 저장하므로 중간에 끊겨도 다음 실행이 이어 받는다.
   python theme/hist.py daily  --td _td [--days 250] [--limit 0]
+  python theme/hist.py daily  --td _td --dates 2026-07-07,2026-07-08   (빠진 날짜만 다시 받기 — 평일 20:10 뒤, 2026-12-09 U-1208-2)
   python theme/hist.py minute --td _td [--days 20] [--budget-min 280] [--max-stocks 800] [--limit 0]
 키는 환경변수로만 읽고 찍지 않는다."""
 import argparse, csv, glob, gzip, json, os, subprocess, sys, time
@@ -63,13 +64,15 @@ def do_daily(a, k, M):
     D = read_daily(a.td)
     if len(D) >= a.days * 0.8 and not a.force: print('일봉이 이미 있음', len(D), '일 — 건너뜀'); return
     codes = sorted(M['stocks'], key=lambda c: -M['stocks'][c][3]); codes = codes[:a.limit] if a.limit else codes
-    end = now().date(); wins = []
-    for i in range((a.days + 99) // 100):                 # 한 번에 100줄 — 날짜 창을 150일씩 뒤로
-        e = end - timedelta(days=150 * i); s = e - timedelta(days=149); wins.append((s.strftime('%Y%m%d'), e.strftime('%Y%m%d')))
+    end = now().date(); n_win = (a.days + 99) // 100        # 한 번에 100줄까지 — 날짜 창(150일)을 뒤로 옮겨 가며 받음
     t0 = time.time(); ok = 0
     for n, c in enumerate(codes, 1):
-        for s, e in wins:
-            r = k.get(Q + 'inquire-daily-itemchartprice', 'FHKST03010100', {'FID_COND_MRKT_DIV_CODE': 'J', 'FID_INPUT_ISCD': c, 'FID_INPUT_DATE_1': s, 'FID_INPUT_DATE_2': e,
+        e = end
+        for _ in range(n_win):
+            # 2026-12-09 업그레이드 요청 U-1208-2: 창을 150일씩 고정해 옮기면 창 안 거래일이 100일을 넘을 때 앞쪽 며칠이 잘려 빠졌다
+            #   (12/03 처음 받기 — 07-07~12-03 창이 102거래일이라 07-07·07-08 이 통째로 빠짐) → 다음 창은 받은 가장 이른 날 하루 전에서 끝낸다(호출 수·간격 그대로)
+            s = e - timedelta(days=149)
+            r = k.get(Q + 'inquire-daily-itemchartprice', 'FHKST03010100', {'FID_COND_MRKT_DIV_CODE': 'J', 'FID_INPUT_ISCD': c, 'FID_INPUT_DATE_1': s.strftime('%Y%m%d'), 'FID_INPUT_DATE_2': e.strftime('%Y%m%d'),
                                                                            'FID_PERIOD_DIV_CODE': 'D', 'FID_ORG_ADJ_PRC': '0'}, tries=3)
             rows = [x for x in (r.get('output2') or []) if x.get('stck_bsop_date')]
             if not rows: break
@@ -77,11 +80,44 @@ def do_daily(a, k, M):
             for x in rows:
                 d = x['stck_bsop_date']; d = f'{d[:4]}-{d[4:6]}-{d[6:]}'; cl = fnum(x.get('stck_clpr')); v = fnum(x.get('acml_tr_pbmn'))
                 if cl: D.setdefault(d, {})[c] = (cl, v or 0.0)
+            e = datetime.strptime(min(x['stck_bsop_date'] for x in rows), '%Y%m%d').date() - timedelta(days=1)
         if n % 300 == 0: print(f'일봉 {n}/{len(codes)} 종목 · {time.time() - t0:.0f}초 · 호출 {k.calls} · 한도·오류 {k.errors}', flush=True)
     today = now().strftime('%Y-%m-%d')
     if now().hour < 16 and today in D: del D[today]        # 장중에 받은 오늘 값은 하루가 끝나지 않은 값 — 버린다
     write_daily(a.td, D); print('일봉', len(D), '일 ·', min(D), '~', max(D), '· 성공한 호출', ok, flush=True)
     push(a.td, f'테마 강세 일봉 {len(D)}일 {now():%Y-%m-%d %H:%M}')
+
+
+def do_daily_dates(a, k, M):
+    """2026-12-09 업그레이드 요청 U-1208-2: 빠진 날짜만 전 종목 다시 받아 그 달 파일에 더한다(다른 날짜는 받지 않고 그대로 둠).
+    한국투자 조회 한도를 실시간 수집기와 나눠 쓰므로 평일 07:50~20:10 에는 받지 않는다. 호출 간격은 평소(--gap)와 같다."""
+    want = sorted({x.strip() for x in a.dates.split(',') if x.strip()})
+    t = now()
+    if t.weekday() < 5 and '0750' <= t.strftime('%H%M') < '2010': print('평일 07:50~20:10 — 실시간 수집기가 도는 시간이라 받지 않음(20:10 뒤에 다시)'); return
+    D = read_daily(a.td)
+    codes = sorted(M['stocks'], key=lambda c: -M['stocks'][c][3]); codes = codes[:a.limit] if a.limit else codes
+    s, e = want[0].replace('-', ''), want[-1].replace('-', '')
+    got = {d: {} for d in want}; t0 = time.time(); ok = 0
+    print('빠진 날 다시 받기:', ', '.join(want), '· 종목', len(codes), '· 전에 있던 종목', {d: len(D.get(d, {})) for d in want}, flush=True)
+    for n, c in enumerate(codes, 1):
+        r = k.get(Q + 'inquire-daily-itemchartprice', 'FHKST03010100', {'FID_COND_MRKT_DIV_CODE': 'J', 'FID_INPUT_ISCD': c, 'FID_INPUT_DATE_1': s, 'FID_INPUT_DATE_2': e,
+                                                                       'FID_PERIOD_DIV_CODE': 'D', 'FID_ORG_ADJ_PRC': '0'}, tries=3)
+        rows = [x for x in (r.get('output2') or []) if x.get('stck_bsop_date')]
+        if rows: ok += 1
+        for x in rows:
+            d = x['stck_bsop_date']; d = f'{d[:4]}-{d[4:6]}-{d[6:]}'
+            if d not in got: continue                       # 고른 날짜만(범위 안의 다른 날은 버림)
+            cl = fnum(x.get('stck_clpr')); v = fnum(x.get('acml_tr_pbmn'))
+            if cl: got[d][c] = (cl, v or 0.0)
+        if n % 300 == 0: print(f'빠진 날 {n}/{len(codes)} 종목 · {time.time() - t0:.0f}초 · 호출 {k.calls} · 한도·오류 {k.errors}', flush=True)
+    for d in want:
+        print(d, '받은 종목', len(got[d]), flush=True)
+        if got[d]: D.setdefault(d, {}).update(got[d])
+    months = {d[:7] for d in want if got[d]}
+    if not months: print('받은 것 없음 — 저장하지 않음', flush=True); return
+    write_daily(a.td, D, months=months)
+    print('저장', sorted(months), '· 성공한 호출', ok, '· 한도·오류', k.errors, flush=True)
+    push(a.td, f'테마 강세 일봉 빠진 날 다시 받음 {",".join(d for d in want if got[d])} {now():%Y-%m-%d %H:%M}')
 
 
 def leaders(M, G, D, top_t=5, top_s=8, cap=800):
@@ -174,12 +210,14 @@ def do_minute(a, k, M, G):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('what', choices=['daily', 'minute']); ap.add_argument('--td', required=True); ap.add_argument('--days', type=int, default=0)
     ap.add_argument('--limit', type=int, default=0); ap.add_argument('--budget-min', type=float, default=280); ap.add_argument('--max-stocks', type=int, default=800)
-    ap.add_argument('--gap', type=float, default=0.26); ap.add_argument('--force', action='store_true'); a = ap.parse_args()
+    ap.add_argument('--gap', type=float, default=0.26); ap.add_argument('--force', action='store_true')
+    ap.add_argument('--dates', default='', help='daily 와 함께: 빠진 날짜만 다시 받기(쉼표로, 예: 2026-07-07,2026-07-08) — 2026-12-09 U-1208-2'); a = ap.parse_args()
     from reach.kis import KIS
     k = KIS(gap=a.gap)
     if not k.ok(): print('한국투자 키 없음 — 끝'); return
     M, G = core.load_map()
-    if a.what == 'daily': a.days = a.days or 250; do_daily(a, k, M)
+    if a.what == 'daily' and a.dates: do_daily_dates(a, k, M)
+    elif a.what == 'daily': a.days = a.days or 250; do_daily(a, k, M)
     else: a.days = a.days or 20; do_minute(a, k, M, G)
 
 

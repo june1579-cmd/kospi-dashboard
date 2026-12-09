@@ -13,6 +13,7 @@ on:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
       dry: {description: 'true = 시험(종목 120개·3일, 저장 없음)', default: 'false'}
       days: {description: '과거 분봉 날짜 수', default: '20'}
+      redo: {description: '빠진 일봉 날짜만 다시 받기(쉼표로, 예 2026-07-07,2026-07-08 — 평일 20:10 뒤에만 받음). 넣으면 이 일만 함', default: ''}   # 2026-12-09 업그레이드 요청 U-1208-2
 permissions:
   actions: write
   contents: write
@@ -53,8 +54,11 @@ jobs:
         if: ${{ github.event.inputs.dry != 'true' }}
         run: git clone -q -b theme-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _td
       - name: 일봉(처음 한 번)
-        if: ${{ github.event.inputs.dry != 'true' }}
+        if: ${{ github.event.inputs.dry != 'true' && !github.event.inputs.redo }}
         run: python theme/hist.py daily --td _td
+      - name: 일봉 빠진 날만 다시 받기(손으로 redo 를 넣었을 때만 — 2026-12-09 U-1208-2)
+        if: ${{ github.event.inputs.dry != 'true' && github.event.inputs.redo }}
+        run: python theme/hist.py daily --td _td --dates "${{ github.event.inputs.redo }}"
       - name: 과거 분봉 → 5분 눈금
-        if: ${{ github.event.inputs.dry != 'true' }}
+        if: ${{ github.event.inputs.dry != 'true' && !github.event.inputs.redo }}
         run: python theme/hist.py minute --td _td --days "${{ github.event.inputs.days || '20' }}" --budget-min 270
