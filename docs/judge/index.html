@@ -42,7 +42,7 @@ function f(v, n){return (v == null || isNaN(v)) ? '–' : Number(v).toFixed(n ==
 function pct(v, n){return (v == null || isNaN(v)) ? '–' : Number(v).toFixed(n == null ? 1 : n) + '%';}
 function sg(v, n){return (v == null || isNaN(v)) ? '–' : (v > 0 ? '+' : '') + Number(v).toFixed(n == null ? 1 : n);}
 function tbl(head, rows){
-  var h = '<div class="tw"><table><thead><tr>' + head.map(function(x){var l = x.charAt(0) === '<'; return '<th' + (l ? ' class="l"' : '') + '>' + (l ? x.slice(1) : x) + '</th>';}).join('') + '</tr></thead><tbody>';
+  var h = '<div class="tw"><table><thead><tr>' + head.map(function(x){var l = x.charAt(0) === '<'; return '<th' + (l ? ' class="l"' : '') + '>' + (l ? x.slice(1) : x).replace('!', '') + '</th>';}).join('') + '</tr></thead><tbody>';
   rows.forEach(function(r){var cls = r.cls || ''; var cells = r.c || r; h += '<tr' + (cls ? ' class="' + cls + '"' : '') + '>' + cells.map(function(x, i){var l = head[i] && head[i].charAt(0) === '<'; return '<td' + (l ? ' class="l' + (head[i].indexOf('!') > 0 ? ' wrap' : '') + '"' : '') + '>' + x + '</td>';}).join('') + '</tr>';});
   return h + '</tbody></table></div>';
 }
@@ -165,6 +165,28 @@ function render(A, D, S, X, C, R){
     h += '<h3>통합 결론(코스피 상승 확률)</h3>' + (vr.length ? tbl(['<낸 시점 · 대상', '건수', '방향 적중', '점수', '기준선 점수', '80% 범위 적중'], vr) : '<p class="mut">아직 채점할 결과가 없습니다.</p>');
     var fr = []; Object.keys(d.fo || {}).forEach(function(k){ var x = d.fo[k]; if (k === 'error') return; fr.push([esc(x.label), x.n, pct(x.acc), f(x.brier, 4), pct(x.cover_h), pct(x.cover_l), f(x.mae_h, 2) + '%', f(x.mae_l, 2) + '%']); });
     h += '<h3>선물옵션 대시보드(코스피200)</h3>' + (fr.length ? tbl(['<낸 시점', '건수', '방향 적중', '점수', '고점 범위 적중', '저점 범위 적중', '고점 오차', '저점 오차'], fr) : '<p class="mut">아직 채점할 결과가 없습니다.</p>');
+    // ───────── 종목 패턴(2026-12-09 편입 — U-1209-4): 1거래일 시장 보정 확률 상위·하위 묶음
+    var SPd = d.stockpat || null;
+    if (SPd){
+      var sr = []; ['eve', 'am'].forEach(function(k){ var x = (SPd.summary || {})[k]; if (!x) return;
+        sr.push([esc(x.label), x.days + '일' + (x.frozen > x.days ? ' <span class="mut sm">(얼린 ' + x.frozen + ')</span>' : ''),
+                 x.spread == null ? '–' : sg(x.spread, 2) + '%p' + (x.spread_t == null ? '' : ' <span class="mut sm">(t ' + f(x.spread_t, 1) + ')</span>'),
+                 x.win == null ? '–' : pct(x.win, 0), x.top_x == null ? '–' : sg(x.top_x, 2) + '%p', x.bot_x == null ? '–' : sg(x.bot_x, 2) + '%p',
+                 x.acc == null ? '–' : pct(x.acc), f(x.brier, 4), '<span class="mut">' + esc(x.grade || '') + '</span>']); });
+      h += '<h3>종목 패턴(1거래일 시장 보정 확률 상위·하위 묶음)</h3><div class="mut">' + esc(SPd.rule || '') + '. ' + esc(SPd.note || '') + '</div>';
+      h += tbl(['<때', '채점한 날', '묶음 차이(상위−하위)', '상위가 이긴 날', '상위 지수 대비', '하위 지수 대비', '방향 적중', '점수', '<등급'], sr);
+      var rr = (SPd.recent || []).map(function(x){
+        var nm = function(L){ return (L || []).slice(0, 3).map(function(s){ return esc(s.name) + ' ' + sg(s.r, 1) + '%'; }).join(', '); };
+        return [esc(x.target || '–'), x.kind === 'eve' ? '저녁' : '아침', esc(String(x.made || '').slice(5, 16)),
+                x.status === '채점' ? (x.spread >= 0 ? good(sg(x.spread, 2) + '%p') : bad(sg(x.spread, 2) + '%p')) : '<span class="mut">' + esc(x.status) + '</span>',
+                x.top_r == null ? '–' : sg(x.top_r, 2) + '%', x.bot_r == null ? '–' : sg(x.bot_r, 2) + '%',
+                x.mkt ? '코스피 ' + sg(x.mkt.K, 2) + '% · 코스닥 ' + sg(x.mkt.Q, 2) + '%' : '–', nm(x.top), nm(x.bot)]; });
+      h += rr.length ? tbl(['<대상일', '<때', '낸 시각', '묶음 차이', '상위 평균', '하위 평균', '<지수', '<상위(앞 3)!', '<하위(앞 3)!'], rr)
+                     : '<p class="mut">아직 얼린 확정 예측이 없습니다 — 판의 저녁 계산(평일 20:41 출발)이 올라온 뒤부터 얼리고, 다음 거래일 장 마감 뒤(17:51)에 채점합니다.</p>';
+      var spc = (SPd.checks || []).slice().reverse().map(function(c){ return [esc(c.date), esc(c.board), /제외|없는/.test(c.kind) ? bad(esc(c.kind)) : esc(c.kind), esc(c.text)]; });
+      if (spc.length) h += tbl(['<대상일', '<판', '<종류', '<내용!'], spc);
+      if (SPd.error || SPd.freeze_error) h += '<p class="bad">' + esc(SPd.error || SPd.freeze_error) + '</p>';
+    }
     // ───────── 점검
     var ck = (d.checks || []).slice().reverse().map(function(c){ return [esc(c.date), esc(c.board), /제외|불일치|빠진|못 함/.test(c.kind) ? bad(esc(c.kind)) : esc(c.kind), esc(c.text)]; });
     h += '<h2>데이터 점검</h2><div class="mut">판이 제시간에 났는지, 기준가가 맞는지, 뒤에 다시 계산돼 값이 바뀌었는지, 빠진 판이 없는지 봅니다.</div>' + (ck.length ? tbl(['<대상일', '<판', '<종류', '<내용!'], ck) : '<p class="ok">이상 없음</p>');

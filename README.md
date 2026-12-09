@@ -82,6 +82,7 @@ GitHub 자체 예약(cron)이 이 저장소에서 몇 시간씩 늦거나 빠져
 - **원자료 칸·단위**: `stockpat-data` 가지 README. 받지 못한 값은 비우고 화면에 '확인 불가'. 코스닥 공매도 잔고는 아직 수집하지 않아 대차 잔고로 대신 본다.
 - **직접 추가**: `stockpat/watch.json` — Claude 에게 "종목 패턴에 ○○ 추가/빼기"라고 하면 고친다(웹판의 '내 종목에 추가'는 그 기기에서만 고정).
 - **시험**: `python stockpat/analyze.py --sd <stockpat-data 사본> --mode analyze --out /tmp/x`(장부에 쓰지 않음). 수집 시험은 Actions → stockpat → mode=sample, codes=종목들.
+- **편입**(2026-12-09 사용자 승인 U-1209-4): 대시보드 연구소가 판의 걷기 전진 등급·시장 보정·확정 장부·실시간 추정 성적을 매일 읽고(`lab/boards.py`·`lab/config.json`, 잠금에 `stockpat/rules.json`), 예측 검증단이 1거래일 시장 보정 상위·하위 10종목 묶음을 처음 올라온 판으로 얼려 다음 거래일 KRX 종가로 채점한다(`judge/daily.py`, 웹판 「예측 검증」 — 관찰, 자동 반영 없음).
 
 ## 미국 23시간 거래(2026-12-08 추가)
 

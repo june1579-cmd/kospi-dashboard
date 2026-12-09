@@ -29,6 +29,8 @@
 
 `docs/judge/data/` — `daily.json`(확정 예측 성적·점검·완충 상태·보정 범위 그림자), `audit.json`(과거 재채점: 판 사이 실력 `ladder.stage`, 맞는 몫 `lam`·`stab_use`, 움직임 `move`, 범위 `band`·`aci`, 방향·큰 변동 `dir`, 도전자 `chall`), `xcheck.json`(arch 의 SPA·MCS), `stab.json`·`aci.json`·`active.json`·`brief.json`. 그리고 `judge/state.json`(완충 상태 기록), `judge/queue.json`(도전자 대기열).
 
+종목 패턴(2026-12-09 편입 — U-1209-4 사용자 승인): `daily.json` 의 `stockpat`. `judge/daily.py` 가 판 자료(`docs/stockpat/data/stockpat.json`)의 커밋 이력에서 기준일·때(저녁/아침)마다 처음 올라온 판을 읽어 1거래일 시장 보정 확률 상위·하위 10종목 묶음을 장부(`judge/ledger.json` 의 `stockpat`)에 얼리고, 대상일 KRX 종가·기준가(theme-data 가지 `eod/날짜.csv`)로 묶음 차이·지수 대비·방향 적중·Brier 를 채점합니다. 기준일 장 마감 뒤~대상일 09:00 전에 내고 올린 판만 채점합니다. 잠금 기준에 이 판의 반영 규칙은 없으므로 관찰만 하고 자동 반영은 없습니다. 판의 모형(`stockpat/`)은 고치지 않고 §6 으로 넘깁니다.
+
 용어: 점수 = Brier(낮을수록 좋음) · 맞는 몫 λ = 뒤 판이 고친 폭 가운데 실제로 맞은 비율 · 완충 값 = 앞 판 + λ × (뒤 판 − 앞 판) · 그림자 = 화면의 본값은 그대로 두고 따로 채점만 하는 상태 · 보류 구간 = 2021-06 이후.
 
 ## 4. 매일 순서(18:37, Opus 5.5)

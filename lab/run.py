@@ -15,6 +15,7 @@ GitHub Actions(lab-ledger)에서만 돈다. Claude 를 쓰지 않는다. 숫자�
 """
 import argparse
 import os
+import re
 import sys
 import tempfile
 
@@ -24,7 +25,7 @@ import boards                                              # noqa: E402
 import rt_speed                                            # noqa: E402
 from common import ROOT, config, jload, jsave, pct, stamp, today   # noqa: E402
 
-ORDER = ['reach', 'verdict', 'fo', 'paper', 'lead']
+ORDER = ['reach', 'verdict', 'fo', 'paper', 'lead', 'stockpat']
 TRACKS = ['일정과 방식', '빠른 실시간 수집', '문제점 해결', '틀린 결과 개선', '더 필요한 자료', '실패 원인 분석']
 
 
@@ -58,21 +59,24 @@ def scorecard(recs, cfg):
         last5 = rs[-5:]
         row['recent'] = {'n': len(last5), 'miss': sum(1 for x in last5 if is_miss(x))}
         ag = rs[-1].get('agg') if len(rs) == 1 else None
-        if ag:                                              # 판이 스스로 낸 묶음 성적(태양·그림자) — 그대로 옮긴다
+        if ag:                                              # 판이 스스로 낸 묶음 성적(태양·그림자·종목 패턴) — 그대로 옮긴다
             n = ag.get('n') or 0
             rate = ag.get('rate')
-            row['n'], row['n_live'] = n, 0
+            row['n'], row['n_live'] = n, (n if ag.get('live') else 0)     # 종목 패턴 확정 장부·실시간 추정은 실제로 낸 기록
             row['checks'] = {ag.get('check') or '적중': {'n': n, 'ok': int(round((rate or 0) * n / 100.0)), 'rate': rate}}
             row['recent'] = {'n': 0, 'miss': 0}
             row['grade'] = ag.get('grade')
-            if ag.get('mean') is not None:
+            if ag.get('note'):                              # 판마다 다른 설명(종목 패턴 — 2026-12-09 편입)
+                row['note'] = ag['note']
+            elif ag.get('mean') is not None:
                 row['note'] = '[%s] 거래당 순수익 %+.3f%% · 같은 날 무조건 진입 대비 %+.3f%% · 뒤 구간 %s일' % (
                     ag.get('grade'), ag['mean'], ag.get('excess') or 0.0, ag.get('days'))
         if board == 'paper':
             nets = [x['miss'] for x in rs if x.get('miss') is not None]
             row['net_sum'] = round(sum(nets), 2) if nets else None     # 거래별 순수익률의 단순 합계
         rows.append(row)
-    rows.sort(key=lambda x: (ORDER.index(x['board']) if x['board'] in ORDER else 99, x['sub']))
+    nat = lambda t: re.sub(r'\d+', lambda m: m.group().zfill(4), t or '')    # 숫자는 크기 순(1·5·20·60거래일)
+    rows.sort(key=lambda x: (ORDER.index(x['board']) if x['board'] in ORDER else 99, nat(x['sub'])))
     return rows
 
 
@@ -138,6 +142,8 @@ def failures(recs, market, notes):
                 tags.append('같은 날 아무 때나 들어간 것보다 %s(%+.3f%%p)' % ('나음' if ex > 0 else '못함', ex))
             if ag.get('test_clean') is False:
                 tags.append('뒤 구간을 이미 본 적이 있음 — 새 날짜가 쌓여야 깨끗한 시험이 됨'); kinds.add('자료')
+            if ag.get('why'):                               # 판이 잠금 규칙으로 적은 미달 까닭(종목 패턴)
+                tags.append('판이 적은 미달 까닭: %s' % ag['why']); kinds.add('모형')
         if r.get('late'):
             tags.append('늦게 나온 기록')
             kinds.add('일정')
@@ -223,6 +229,15 @@ def diagnose(score, fails, rt_today, cfg, errors):
                       'title': '태양·그림자 — 신호 %d개 가운데 %s. 미달의 원인(비용에 먹힘 / 방향부터 안 맞음 / 무조건 진입보다 못함)은 실패 원인 장부에 갈라 둠' % (
                           len(lead), ' · '.join('%s %d' % (k, cnt[k]) for k in ('통과', '관찰', '미달') if k in cnt)),
                       'n': len(lead), 'route': route('lead')})
+    sp = [r for r in score if r['board'] == 'stockpat' and r.get('grade')]
+    if sp:                                                  # 종목 패턴(2026-12-09 편입) — 판이 매긴 걷기 전진 등급 묶음
+        cnt = {}
+        for r in sp:
+            cnt[r['grade']] = cnt.get(r['grade'], 0) + 1
+        tasks.append({'track': '틀린 결과 개선', 'board': 'stockpat', 'weight': 11.0,
+                      'title': '종목 패턴 — 걷기 전진 성적 %d칸 가운데 %s. 미달 칸의 까닭(판이 적은 것)은 실패 원인 장부에 둠 · 확정 장부와 예측 검증단의 상위·하위 묶음 채점이 쌓이기 전에는 결론을 서두르지 않음' % (
+                          len(sp), ' · '.join('%s %d' % (k, cnt[k]) for k in ('통과', '관찰', '미달') if k in cnt)),
+                      'n': len(sp), 'route': route('stockpat')})
     asof = max([f.get('date') or '' for f in fails if f['board'] == 'lead'] + [''])
     seen = set()
     for f in fails:

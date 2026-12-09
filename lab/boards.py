@@ -6,6 +6,7 @@
   · 통합 결론:     docs/verdict/data/verdict.json 의 log.rows (방향·80% 범위·Brier)
   · 선물옵션:      docs/fo/data/tables.json 의 score_recent (방향·예상 고점·저점 범위)
   · 모의투자:      docs/paper/data/paper.json (거래별 순수익)
+그 뒤 편입: 태양·그림자(docs/lead/data/lead.json, 2026-12-08) · 종목 패턴(docs/stockpat/data/stockpat.json, 2026-12-09) — 판이 매긴 성적을 묶음 한 줄로 읽음
 
 한 줄(기록)의 꼴
   id      판|…  — 같은 예측은 언제 읽어도 같은 id
@@ -179,14 +180,84 @@ def _lead(root):
     return out
 
 
+SP_KIND = {'eve': '저녁', 'am': '아침'}
+SP_KEY = {'p': '보정 전', 'p_adj': '시장 보정'}
+
+
+def _stockpat(root):
+    """종목 패턴(2026-12-09 편입, U-1209-4 사용자 승인). 판이 스스로 채점한 것만 읽는다 — 채점을 새로 하지 않는다.
+      · 걷기 전진 성적: grades(보정 전 1·5·20·60거래일 상승 확률) · grades_x(시장보다 강할 확률 1·5·20거래일) · adj(시장 보정 1거래일)
+        — 등급은 잠금 규칙 stockpat/rules.json 으로 판이 매긴 것. 칸마다 묶음 한 줄(agg)로 옮긴다(다시 계산한 기록이므로 실제 기록 0건).
+      · 확정 장부: ledger.summary(저녁·아침에 얼린 예측을 결과가 난 뒤 판이 채점한 것 — 실제로 낸 기록)
+      · 장중 실시간 추정: rt_score(정해진 시각의 추정을 그날 종가로 채점 — 관찰)
+    확정 예측의 상위·하위 묶음 채점은 예측 검증단이 따로 한다(docs/judge/data/daily.json 의 stockpat)."""
+    d = jload(os.path.join(root, 'docs/stockpat/data/stockpat.json'), {}) or {}
+    asof = str(d.get('asof') or '')
+    date = '%s-%s-%s' % (asof[:4], asof[4:6], asof[6:8]) if len(asof) == 8 else None
+    built = d.get('built')
+    out = []
+    pc = lambda v: None if num(v) is None else round(num(v) * 100.0, 1)            # 0~1 → %
+    sg = lambda v: '—' if num(v) is None else '%+.1f%%' % (num(v) * 100.0)
+
+    def add(rid, sub, item, g, rate, note, live=False, brier=None, check='방향 적중'):
+        n = int(num(g.get('n')) or 0)
+        if not n or rate is None:
+            return
+        grade = g.get('grade')
+        checks = {'통과 기준': grade == '통과'} if grade in ('통과', '미달') else {}
+        out.append({
+            'id': rid, 'board': 'stockpat', 'sub': sub, 'item': item, 'date': date, 'made': built,
+            'live': live, 'late': False, 'pred': item, 'actual': '%s %s%%' % (check, rate), 'checks': checks, 'miss': None,
+            'p': None, 'brier': num(brier),
+            'agg': {'check': check, 'n': n, 'rate': rate, 'grade': grade, 'live': live, 'note': note, 'why': g.get('why') if grade == '미달' else None,
+                    'asof': date}})
+
+    def span(g):
+        a, b = str(g.get('from') or ''), str(g.get('to') or '')
+        return '%s일(%s~%s)' % (g.get('n_days'), a[:4] + '-' + a[4:6] + '-' + a[6:8] if len(a) == 8 else a, b[4:6] + '-' + b[6:8] if len(b) == 8 else b)
+
+    for h, g in sorted((d.get('grades') or {}).items(), key=lambda x: int(x[0])):
+        add('stockpat|wf|raw|%s' % h, '방향 확률 %s거래일(걷기 전진)' % h, '종목별 %s거래일 뒤 상승 확률' % h, g, pc(g.get('acc')),
+            '[%s] 적중 %s%% · 기준선(그때까지 상승 비율) %s%% · Brier 기준선 대비 %s · 같은 날 순위 AUC %s · %s' % (
+                g.get('grade'), pc(g.get('acc')), pc(g.get('acc_base')), sg(g.get('bss')), g.get('cs_auc'), span(g)), brier=g.get('brier'))
+    for h, g in sorted((d.get('grades_x') or {}).items(), key=lambda x: int(x[0])):
+        add('stockpat|wf|excess|%s' % h, '시장보다 강할 확률 %s거래일(걷기 전진)' % h, '종목이 %s거래일 동안 지수보다 강할 확률' % h, g, pc(g.get('acc')),
+            '[%s] 적중 %s%% · 기준선 %s%% · Brier 기준선 대비 %s · 같은 날 순위 AUC %s · %s' % (
+                g.get('grade'), pc(g.get('acc')), pc(g.get('acc_base')), sg(g.get('bss')), g.get('cs_auc'), span(g)), brier=g.get('brier'))
+    a = d.get('adj') or {}
+    af, bf = a.get('after') or {}, a.get('before') or {}
+    if a:
+        ci = a.get('ci') or [None, None]
+        add('stockpat|wf|adj|1', '시장 보정 1거래일(걷기 전진)', '통합 결론 지수 확률로 보정한 1거래일 상승 확률', a, pc(af.get('acc')),
+            '[%s] 적중 보정 전 %s%% → 보정 뒤 %s%%(기준선 %s%%) · Brier 기준선 대비 %s → %s · 부트스트랩 %s ~ %s · %s' % (
+                a.get('grade'), pc(bf.get('acc')), pc(af.get('acc')), pc(af.get('acc_base')), sg(bf.get('bss')), sg(af.get('bss')),
+                sg(ci[0]), sg(ci[1]), span(a)))
+    for k, s in sorted(((d.get('ledger') or {}).get('summary') or {}).items()):
+        try:
+            kind, key, h = k.split('|')
+        except ValueError:
+            continue
+        add('stockpat|ledger|%s' % k, '확정 장부 · %s · %s %s거래일' % (SP_KIND.get(kind, kind), SP_KEY.get(key, key), h),
+            '%s에 얼린 %s거래일 뒤 상승 확률(%s)' % (SP_KIND.get(kind, kind), h, SP_KEY.get(key, key)), s, pc(s.get('acc')),
+            '적중 %s%% · Brier %s(기준선 %s, %s) · 실제로 낸 기록 %s건 · %s일(%s~%s)' % (
+                pc(s.get('acc')), s.get('brier'), s.get('brier_base'), sg(s.get('bss')), s.get('n'), s.get('days'), s.get('first'), s.get('last')),
+            live=True, brier=s.get('brier'))
+    for t, s in sorted((d.get('rt_score') or {}).items()):
+        add('stockpat|rt|%s' % t, '장중 실시간 추정 %s(관찰)' % t, '%s 현재가로 다시 낸 그날 상승 확률' % t, s, pc(s.get('acc')),
+            '적중 %s%% · Brier %s(저녁 확률 그대로면 %s) · 그 시각 등락 부호만 보면 %s%% · %s일' % (
+                pc(s.get('acc')), s.get('brier'), s.get('brier_eve'), pc(s.get('acc_sign')), s.get('days')),
+            live=True, brier=s.get('brier'))
+    return out
+
+
 def collect(root):
-    """네 판의 기록과 그날 시장 움직임(코스피200 고가·저가·종가 %, 예측 검증단 기록)을 돌려준다."""
+    """여러 판의 기록과 그날 시장 움직임(코스피200 고가·저가·종가 %, 예측 검증단 기록)을 돌려준다."""
     recs, market, errors = [], {}, []
     try:
         recs, market = _reach(root)
     except Exception as e:
         errors.append('장중 도달 확률 기록을 읽지 못함: %s' % str(e)[:120])
-    for name, fn in (('통합 결론', _verdict), ('선물옵션', _fo), ('모의투자', _paper), ('태양·그림자', _lead)):
+    for name, fn in (('통합 결론', _verdict), ('선물옵션', _fo), ('모의투자', _paper), ('태양·그림자', _lead), ('종목 패턴', _stockpat)):
         try:
             recs += fn(root)
         except Exception as e:                            # 한 판을 못 읽어도 나머지는 계속

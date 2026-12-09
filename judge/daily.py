@@ -8,7 +8,7 @@
 #   ④ 업그레이드: 잠금 기준(judge/criteria.json)을 통과하면 자동 반영, 나빠지면 자동으로 되돌림 — 상태는 judge/state.json
 #   python judge/daily.py --freeze   (얼리기만: 과거 재채점보다 먼저 돌린다)
 #   python judge/daily.py            (얼리기 + 채점)
-import glob, hashlib, json, os, sys, urllib.error, urllib.parse, urllib.request
+import glob, hashlib, io, json, os, sys, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 import numpy as np, pandas as pd
 
@@ -207,6 +207,153 @@ def fo_score(K):
                     mae_h=rn(v['eh'] / v['n'], 2), mae_l=rn(v['el'] / v['n'], 2)) for k, v in R.items()}
 
 
+# ------------------------------------------------------------------ 종목 패턴(2026-12-09 편입 — 업그레이드 요청 U-1209-4 사용자 승인)
+# 판(docs/stockpat/data/stockpat.json)은 저녁 계산(20:41 출발)과 아침 보정(07:47 출발) 때마다 통째로 다시 써진다. 그 파일의 커밋 이력에서
+# 기준일·때(저녁/아침)마다 '처음 올라온 판'을 읽어, 1거래일 '시장 보정' 상승 확률(p1a) 상위·하위 묶음을 장부(judge/ledger.json 의 stockpat)에 얼린다.
+# 채점: 대상일(기준일 다음 거래일)의 KRX 종가·기준가(theme-data 가지 eod/날짜.csv — 테마 강세 실시간이 15:40 에 저장)로 종목 등락,
+#       같은 시장 지수(data/idx_ohlc.csv 의 코스피·코스닥) 대비, 상위−하위 차이, 방향 적중, Brier. 채점 기준(judge/criteria.json)은 그대로 — 자동 반영 없음(관찰).
+SP_PATH = 'docs/stockpat/data/stockpat.json'
+SP_START = '2026-12-09 20:00'                  # 이 시각 뒤에 올라온 판만 본다(그 전은 시험 계산)
+SP_N, SP_ADV = 10, 30.0                        # 묶음 크기(상위·하위 각각), 거래대금 20일 평균 30억 원 이상(판이 모의투자로 넘기는 신호와 같은 기준)
+SP_LABEL = {'eve': '저녁 확정(장 마감 뒤 계산)', 'am': '아침 확정(통합 결론 아침 값으로 보정)'}
+SP_MKT = {'K': 'kospi', 'Q': 'kosdaq'}
+
+
+def sp_kind(J):
+    """판 자료 한 판이 무엇인가 → ('eve' | 'am', 낸 시각) 또는 (None, None). 손으로 돌린 다시 계산(analyze)·시험(sample)은 보지 않는다"""
+    if not isinstance(J, dict) or J.get('mode') != 'evening' or not J.get('ok', True): return None, None
+    m = J.get('morning') or {}
+    if m.get('made'): return 'am', m['made']                 # 아침 보정은 저녁 판에 'morning' 을 더해 다시 올린다(1거래일 시장 보정 확률만 바뀜)
+    return 'eve', J.get('built')
+
+
+def sp_basket(J):
+    """1거래일 시장 보정 확률 상위·하위 묶음 — 결과와 무관한 고정 규칙(거래대금 20일 평균 30억 원 이상 가운데 확률 순, 같으면 종목 번호 순)"""
+    cols = J.get('cols') or []; ix = {c: i for i, c in enumerate(cols)}
+    if any(k not in ix for k in ('code', 'name', 'mk', 'c', 'adv', 'p1', 'p1a')): return None
+    pool = []
+    for r in J.get('rows') or []:
+        p, adv, c = r[ix['p1a']], r[ix['adv']], r[ix['c']]
+        try:
+            if p is None or c is None or adv is None or float(adv) < SP_ADV: continue
+        except Exception: continue
+        pool.append(dict(code=str(r[ix['code']]), name=r[ix['name']], mk=r[ix['mk']], c=rn(c, 2), p=rn(p, 4), p_raw=rn(r[ix['p1']], 4)))
+    n = min(SP_N, len(pool) // 2)
+    if n < 2: return None
+    return dict(n_pool=len(pool), n=n, top=sorted(pool, key=lambda x: (-x['p'], x['code']))[:n], bot=sorted(pool, key=lambda x: (x['p'], x['code']))[:n])
+
+
+def sp_freeze(sp, now_s):
+    """판 자료의 커밋 이력에서 아직 보지 않은 판을 읽어, 저녁·아침 판의 처음 값을 얼린다 → (새로 얼린 수, 오류 글 또는 None)"""
+    fz = sp.setdefault('frozen', {}); seen = sp.setdefault('seen', []); ss = set(seen); new = 0
+    try: vs = versions(SP_PATH)
+    except Exception as e: return 0, '판 자료의 커밋 이력을 못 읽음: ' + repr(e)[:90]
+    for sha, t in vs:
+        if not t or t < SP_START or sha in ss: continue
+        try: J = content_at(SP_PATH, sha)
+        except urllib.error.HTTPError as e:
+            if e.code == 404: ss.add(sha); seen.append(sha); continue
+            return new, f'판 자료({sha[:7]})를 못 읽음: HTTP {e.code}'
+        except Exception as e: return new, f'판 자료({sha[:7]})를 못 읽음: ' + repr(e)[:80]
+        ss.add(sha); seen.append(sha)
+        kind, made = sp_kind(J); asof = str(J.get('asof') or '') if isinstance(J, dict) else ''
+        if not kind or len(asof) != 8: continue
+        d = f'{asof[:4]}-{asof[4:6]}-{asof[6:]}'; key = f'{d}_{kind}'
+        if key in fz: continue                                                   # 처음 값만 — 같은 기준일·같은 때의 뒤 커밋은 보지 않는다
+        b = sp_basket(J) or dict(n_pool=0, n=0, top=[], bot=[], note='묶음을 만들 수 없음(시장 보정 확률이 있는 종목이 4개 미만)')
+        fz[key] = dict(base=d, kind=kind, made=made, commit=t, sha=sha[:10], ver=J.get('ver'), frozen=now_s, **b); new += bool(b.get('n'))
+    sp['seen'] = seen[-400:]
+    return new, None
+
+
+def sp_eod(d, cache):
+    """대상일 KRX 종가·기준가(theme-data 가지 eod/날짜.csv) → {코드: (종가, 기준가)}, 아직 없으면 None"""
+    if d in cache: return cache[d]
+    repo = os.environ.get('GITHUB_REPOSITORY'); v = None
+    if not repo: raise RuntimeError('저장소 이름 없음')
+    try:
+        f = pd.read_csv(io.StringIO(gh(f'https://api.github.com/repos/{repo}/contents/eod/{d}.csv?ref=theme-data', raw=True).decode('utf-8')), dtype={'code': str})
+        v = {str(r.code).zfill(6): (float(r.close), float(r.base)) for r in f.itertuples() if pd.notna(r.close) and pd.notna(r.base) and float(r.base) > 0}
+    except urllib.error.HTTPError as e:
+        if e.code != 404: raise
+    cache[d] = v
+    return v
+
+
+def sp_score(sp, A, prev, C):
+    """얼린 묶음마다 대상일 결과로 채점. 이미 채점한 날은 앞 계산 결과(prev)를 그대로 쓴다(같은 장부 값·같은 종가) → 웹판에 넣을 dict"""
+    fz = sp.get('frozen') or {}; cal = list(A['kospi'].index); prev = prev or {}
+    old = {x['key']: x for x in prev.get('hist') or [] if x.get('status') == '채점'}
+    old_det = {x['key']: (x.get('top'), x.get('bot')) for x in prev.get('recent') or [] if x.get('top')}
+    hist, det, checks, cache, err = [], {}, [], {}, None
+    for key in sorted(fz):
+        e = fz[key]; d, kind = e['base'], e['kind']; lab = '종목 패턴 ' + ('저녁' if kind == 'eve' else '아침')
+        x = dict(key=key, base=d, kind=kind, made=e.get('made'), commit=e.get('commit'), n=e.get('n', 0), n_pool=e.get('n_pool'))
+        later = [y for y in cal if y > d]
+        if not e.get('top'): x['status'] = '묶음 없음'; hist.append(x); continue
+        if not later: x['status'] = '결과 기다림'; hist.append(x); continue
+        T = later[0]; x['target'] = T
+        lo_t, hi_t = f'{d} 15:30', f'{T} 09:00'                                 # 기준일 장이 끝난 뒤 ~ 대상일 장이 열리기 전에 내고 올린 것만(낸 시각·커밋 시각 둘 다)
+        bad = [nm for nm, v in (('낸 시각', e.get('made')), ('커밋 시각', e.get('commit'))) if not v or not (lo_t <= str(v)[:16] < hi_t)]
+        if bad:
+            x['status'] = '시각 밖(채점 제외)'; hist.append(x)
+            checks.append(dict(date=T, board=lab, kind='시각 밖(채점 제외)', text=f"{' · '.join(bad)} — 낸 {e.get('made')} · 커밋 {e.get('commit')} (허용 {lo_t} ~ {hi_t} 전)")); continue
+        if key in old and old[key].get('target') == T:
+            hist.append(old[key])
+            if key in old_det: det[key] = dict(top=old_det[key][0], bot=old_det[key][1])
+            continue
+        if err: x['status'] = '결과 기다림'; hist.append(x); continue
+        try: E = sp_eod(T, cache)
+        except Exception as ex: err = 'KRX 종가 파일을 못 읽음: ' + repr(ex)[:90]; x['status'] = '결과 기다림'; hist.append(x); continue
+        if not E: x['status'] = '결과 기다림(종가 파일 없음)'; hist.append(x); continue
+        mret = {mk: float(A[nm].loc[T, 'close']) / float(A[nm].loc[d, 'close']) - 1 for mk, nm in SP_MKT.items() if nm in A and T in A[nm].index and d in A[nm].index}
+        if not mret: x['status'] = '결과 기다림(지수 없음)'; hist.append(x); continue
+        side, ys, ps, miss, cmis = {}, [], [], [], []
+        for nm in ('top', 'bot'):
+            rr = []
+            for s in e[nm]:
+                v = E.get(s['code'])
+                if not v: miss.append(s['name']); continue
+                r = v[0] / v[1] - 1; m = mret.get(s['mk'])
+                if s.get('c') and abs(v[1] / float(s['c']) - 1) > 0.0005: cmis.append(f"{s['name']} {float(s['c']):,.0f}→{v[1]:,.0f}")
+                rr.append(dict(code=s['code'], name=s['name'], p=s['p'], r=rn(100 * r, 2), x=rn(100 * (r - m), 2) if m is not None else None))
+                ys.append(1.0 if r > 0 else 0.0); ps.append(float(s['p']))
+            side[nm] = rr
+        if not side['top'] or not side['bot']: x['status'] = '결과 기다림(종가에 종목 없음)'; hist.append(x); continue
+        mean = lambda L, k: (lambda v: float(np.mean(v)) if v else None)([y[k] for y in L if y[k] is not None])
+        tr, br_, tx, bx = mean(side['top'], 'r'), mean(side['bot'], 'r'), mean(side['top'], 'x'), mean(side['bot'], 'x')
+        P, Y = np.array(ps), np.array(ys)
+        x.update(status='채점', top_r=rn(tr, 3), bot_r=rn(br_, 3), top_x=rn(tx, 3), bot_x=rn(bx, 3), spread=rn(tr - br_, 3), m=int(len(P)), hit=int(np.sum((P > 0.5) == (Y == 1))),
+                 up=int(Y.sum()), brier=rn(float(np.mean((P - Y) ** 2)), 4), mkt={k: rn(100 * v, 2) for k, v in mret.items()}, missing=miss[:5])
+        chk = []                                                                  # 그날 채점의 점검 문구는 그 줄에 함께 둔다(다음 계산이 앞 결과를 그대로 쓸 때도 남게)
+        if miss: chk.append(dict(date=T, board=lab, kind='종가 파일에 없는 종목(그 종목만 빼고 채점)', text=', '.join(map(str, miss))[:160]))
+        if cmis: chk.append(dict(date=T, board=lab, kind='기준가 다름(권리락 등 — KRX 기준가로 채점)', text=', '.join(cmis)[:160]))
+        if chk: x['chk'] = chk
+        det[key] = side; hist.append(x)
+    checks += [c for y in hist if y.get('status') == '채점' for c in (y.get('chk') or [])]
+    checks.sort(key=lambda c: (c['date'], c['board']))
+    summ = {}
+    for kind in ('eve', 'am'):
+        H = [y for y in hist if y['kind'] == kind and y.get('status') == '채점']; o = dict(label=SP_LABEL[kind], days=len(H), frozen=sum(1 for y in hist if y['kind'] == kind))
+        if H:
+            S = np.array([y['spread'] for y in H], float); M = sum(y['m'] for y in H); sd = float(S.std(ddof=1)) if len(S) >= 3 else 0.0
+            avg = lambda k: (lambda v: rn(np.mean(v), 3) if v else None)([y[k] for y in H if y.get(k) is not None])
+            o.update(spread=rn(S.mean(), 3), spread_t=rn(S.mean() / (sd / np.sqrt(len(S))), 2) if sd > 0 else None, win=rn(100 * float(np.mean(S > 0)), 1),
+                     top_r=avg('top_r'), bot_r=avg('bot_r'), top_x=avg('top_x'), bot_x=avg('bot_x'), m=M, acc=rn(100 * sum(y['hit'] for y in H) / M, 1),
+                     brier=rn(sum(y['brier'] * y['m'] for y in H) / M, 4), up_rate=rn(100 * sum(y['up'] for y in H) / M, 1), first=H[0]['target'], last=H[-1]['target'])
+        mt = int((C.get('grade') or {}).get('min_test_days', 60))
+        o['grade'] = f'관찰 등급(채점 {len(H)}일 < {mt}일)' if len(H) < mt else '점수만 — 기준 파일에 이 판의 반영 규칙이 없음(관찰)'
+        summ[kind] = o
+    recent = []
+    for y in sorted(hist, key=lambda z: (z.get('target') or z['base'], z['kind']), reverse=True)[:20]:
+        z = dict(y)
+        if y['key'] in det: z.update(det[y['key']])
+        recent.append(z)
+    return dict(rule=f'1거래일 시장 보정 상승 확률 상위·하위 {SP_N}종목씩(거래대금 20일 평균 {SP_ADV:g}억 원 이상) · 기준일 장 마감 뒤~대상일 09:00 전에 처음 올라온 판만 · 대상일 KRX 종가·기준가로 채점',
+                note='종목 패턴 판이 낸 확정 예측을 검증단이 따로 얼려 채점합니다(2026-12-09 편입). 묶음 차이 = 상위 묶음 평균 등락 − 하위 묶음 평균 등락. 지수 대비 = 같은 시장 지수(코스피·코스닥)보다 얼마나 더 올랐나. 점수 = 묶음 종목의 방향 Brier(낮을수록 좋음, 늘 50% 로 찍으면 0.25). 자동 반영은 없습니다.',
+                start=SP_START, frozen=sum(1 for v in fz.values() if v.get('n')), summary=summ, hist=hist[-600:], recent=recent, checks=checks[-30:], error=err)
+
+
 def main():
     only_freeze = '--freeze' in sys.argv
     now = kst_now(); C_raw = open(os.path.join(ROOT, 'judge', 'criteria.json'), 'rb').read(); C = json.loads(C_raw.decode('utf-8')); csha = hashlib.sha256(C_raw).hexdigest()
@@ -215,8 +362,11 @@ def main():
     st = rd_json(STATE, {}) or {}; st.setdefault('stabilizer', {}); st.setdefault('history', [])
     ledger = rd_json(LEDGER, {}) or {}; cur = read_logs()
     new, err = freeze(cur, ledger, lam, aci)
+    sp = ledger.setdefault('stockpat', {}); sp_new, sp_err = sp_freeze(sp, now.strftime('%Y-%m-%d %H:%M'))        # 종목 패턴(2026-12-09 편입 — U-1209-4)
     json.dump(ledger, open(LEDGER, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), sort_keys=True)
-    print('장부: 새로 얼린 기록', new, '건 · 이력 확인 못 한 것', err, '건 · 모두', len(ledger), '건', flush=True)
+    n_led = sum(1 for k in ledger if k != 'stockpat')
+    print('장부: 새로 얼린 기록', new, '건 · 이력 확인 못 한 것', err, '건 · 모두', n_led, '건', flush=True)
+    print('종목 패턴 장부: 새로 얼린 판', sp_new, '· 모두', len(sp.get('frozen') or {}), '판' + (' · ' + sp_err if sp_err else ''), flush=True)
     if only_freeze: return
     # 실제 값(코스피200·코스피 일별)
     ox = pd.read_csv(os.path.join(ROOT, 'data', 'idx_ohlc.csv')); A = {}
@@ -224,7 +374,7 @@ def main():
         g = g.drop_duplicates('date', keep='last').sort_values('date').set_index('date'); g['prev'] = g['close'].shift(1); A[nm] = g
     K = A['k200']; last_out = K.index[-1]
     days = {}
-    for d in sorted(set(cur) | {k[:10] for k in ledger}):
+    for d in sorted(set(cur) | {k[:10] for k in ledger if k != 'stockpat'}):
         for b in ORDER:
             c_, f_ = (cur.get(d) or {}).get(b), ledger.get(f'{d}_{b}')
             if c_ or f_: days.setdefault(d, {})[b] = (c_, f_)
@@ -344,9 +494,14 @@ def main():
         V = {k: dict(n=v['n'], acc=rn(100 * v['hit'] / v['n'], 1), brier=rn(v['b'] / v['n'], 4), brier_base=rn(v['base'] / v['n'], 4), cover=rn(100 * v['cov'] / v['n'], 1)) for k, v in V.items()}
     except Exception as e: V = {'error': repr(e)[:160]}
     rev = {k: dict(n=v['n'], abs=rn(v['abs'] / v['n'], 1), toward=rn(100 * v['toward'] / v['moved'], 1) if v['moved'] else None, moved=v['moved']) for k, v in REV.items()}
+    # 종목 패턴 확정 예측 묶음 채점(2026-12-09 편입 — U-1209-4). 실패해도 다른 채점은 그대로 저장
+    try: SPX = sp_score(sp, A, (rd_json(os.path.join(OUT, 'daily.json'), {}) or {}).get('stockpat'), C)
+    except Exception as e: SPX = dict(error='종목 패턴 채점 실패: ' + repr(e)[:160], summary={}, recent=[], hist=[])
+    SPX.update(frozen_new=sp_new, freeze_error=sp_err)
+    print('종목 패턴 채점:', {k: (v.get('days'), v.get('spread')) for k, v in (SPX.get('summary') or {}).items()}, SPX.get('error') or '', flush=True)
     os.makedirs(OUT, exist_ok=True)
-    out = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), last_outcome=last_out, live_days=sum(1 for r in rows if r['hi'] is not None), lock_ok=lock_ok, criteria_sha=csha[:16], ledger_n=len(ledger), ledger_start=START,
-               levels=LVN, boards=board_score, revisions=rev, shadow=shadow, aci=acs, aci_state=aci_state, aci_info=dict(data_end=aci.get('data_end'), gamma=aci.get('gamma'), built=aci.get('built')), verdict=V, fo=fo_score(K),
+    out = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), last_outcome=last_out, live_days=sum(1 for r in rows if r['hi'] is not None), lock_ok=lock_ok, criteria_sha=csha[:16], ledger_n=n_led, ledger_start=START,
+               levels=LVN, boards=board_score, revisions=rev, shadow=shadow, aci=acs, aci_state=aci_state, aci_info=dict(data_end=aci.get('data_end'), gamma=aci.get('gamma'), built=aci.get('built')), verdict=V, fo=fo_score(K), stockpat=SPX,
                checks=checks[-60:], days=rows[-30:][::-1], history=st['history'][-30:], criteria={k: C[k] for k in ('challenger', 'stabilizer', 'promotion', 'aci', 'grade') if k in C},
                note='확정 예측 = 판이 정해진 시각에 처음 낸 값(장부에 얼려 두고 다시 고치지 않음). 점수 = 대표 5칸(0.5·1·1.5·2·3%) 평균 Brier, 낮을수록 좋음. 완충 값·보정 범위는 그림자로 함께 채점한다.')
     json.dump(out, open(os.path.join(OUT, 'daily.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
