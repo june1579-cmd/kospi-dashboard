@@ -33,6 +33,15 @@ REPO = "june1579-cmd/kospi-dashboard"
 TASK_NAME = "KIS_Minute_Collector"
 WORKERS = 8
 PAUSE = ("090500", "091500")          # 매일 한도 측정(09:07) 동안 쉼
+# 2026-12-09 업그레이드 요청 U-1208-8(①안, 사용자 승인): 평일 07:50~20:10(GitHub 실시간 수집기 넷이 같은 키로 도는 시간)에는 초당 2건 이하로 묶는다.
+#   이 PC 수집기가 초당 10~18건을 쓰면 같은 키 한도(초당 약 10건)를 거의 다 써서 실시간 수집기들이 호출의 3~5% 를 거절당했다(12/07·12/08 오후).
+#   밤·주말에는 지금처럼 스스로 속도를 올린다. 묶인 동안에는 스스로 올리기도 멈춰, 20:10 에 갑자기 빨라지지 않게 한다.
+DAY_CAP, DAY_WIN = 2.0, ("0750", "2010")
+
+
+def day_capped(t=None):
+    t = t or datetime.now()
+    return t.weekday() < 5 and DAY_WIN[0] <= t.strftime("%H%M") < DAY_WIN[1]
 
 # 코스피200 선물 월물 코드와 만기일(둘째 목요일). 25년 12월물까지 옛 코드, 26년 3월물부터 새 코드.
 CONTRACTS = [("101W12", date(2025, 12, 11)), ("A01603", date(2026, 3, 12)), ("A01606", date(2026, 6, 11)),
@@ -129,8 +138,9 @@ class Limiter:
                 time.sleep(20); continue
             break
         with self.lock:
+            rate = min(self.rate, DAY_CAP) if day_capped() else self.rate     # U-1208-8: 평일 낮 상한
             t = max(time.time(), self.next_t)
-            self.next_t = t + 1.0 / self.rate
+            self.next_t = t + 1.0 / rate
         d = t - time.time()
         if d > 0: time.sleep(d)
 
@@ -140,7 +150,7 @@ class Limiter:
             today = date.today().isoformat()
             if today != self.day:
                 self.day, self.over_today = today, 0
-            if (time.time() - self.last_change > 1800 and self.over_today < 20 and self.rate < self.ceiling):
+            if (time.time() - self.last_change > 1800 and self.over_today < 20 and self.rate < self.ceiling and not day_capped()):   # U-1208-8: 낮 상한 동안은 올리지 않음
                 self.rate = min(self.ceiling, self.rate * 1.25); self.last_change = time.time(); self._note("올림")
 
     def over(self):
