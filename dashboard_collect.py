@@ -451,15 +451,17 @@ def vix_fetch(out, days=40, now_utc=None):
     if not src: fail.append((fn, '출처(CBOE·야후·네이버·FRED) 모두 실패')); return
     dates = sorted(set().union(*[set(v) for v in src.values()]))[-days:]
     rows = []; bad = []
+    old_bad = []; recent = set(dates[-5:])   # 2026-12-09 업그레이드 요청 U-1209-3: '주의'에는 최근 5개 날짜 안의 출처 차이만, 그보다 오래된 차이는 '참고'로
     for d in dates:
         have = [(s, src[s][d]) for s in VIX_PRIORITY if s in src and d in src[s]]
         if not have: continue
         s0, v0 = have[0]; vals = [v for _, v in have]; spread = round(max(vals) - min(vals), 2)
         rows.append({'date': d, 'close': v0, 'source': s0, 'n_src': len(have), 'spread': spread, 'others': ' | '.join(f'{s.split(" ")[0]} {v}' for s, v in have[1:])})
-        if spread > 0.05: bad.append(f'{d} ' + ' / '.join(f'{s.split(" ")[0]} {v}' for s, v in have))
+        if spread > 0.05: (bad if d in recent else old_bad).append(f'{d} ' + ' / '.join(f'{s.split(" ")[0]} {v}' for s, v in have))   # 2026-12-09 업그레이드 요청 U-1209-3
     if not rows: fail.append((fn, f'확정된 날짜({cut}까지) 자료 없음')); return
     save(pd.DataFrame(rows), f'{out}/{fn}.csv', fn + f'(뉴욕 기준 {cut}까지 확정분, 출처 {len(src)}곳)')
     if bad: warn.append((fn, 'VIX 출처 간 차이 0.05 초과: ' + '; '.join(bad[-4:])))
+    if old_bad: info.append((fn, 'VIX 출처 간 차이 0.05 초과(최근 5개 날짜보다 오래된 날 — 참고): ' + '; '.join(old_bad[-4:])))   # 2026-12-09 업그레이드 요청 U-1209-3
     lastd = rows[-1]['date']
     if lastd < cut.isoformat() and (cut - dt.date.fromisoformat(lastd)).days >= 4: warn.append((fn, f'VIX 마지막 날짜 {lastd} — 확정 기준일 {cut}보다 4일 넘게 늦음'))
 
