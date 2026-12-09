@@ -5,6 +5,7 @@
 #   스위치·예산: lab/config.json (사용자만 바꿈). 설명: LAB_AGENT.md
 #   alerts/lab.txt 가 main 에 올라오면(연구소 총괄이 올린 알림 글) 계산은 하지 않고 카카오톡만 보낸다.
 name: lab-ledger
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
   schedule:
     - cron: '45 12 * * 1-5'    # 21:45 KST 월~금
@@ -14,9 +15,10 @@ on:
   workflow_dispatch:
     inputs:
       date: {description: '대상 날짜(YYYY-MM-DD) — 비우면 오늘', default: ''}
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}   # 2026-12-09 업그레이드 요청 U-1208-9: 21:45 예약이 이틀 연속 11~14시간 늦게 와 깨우기 대상에 넣음(U-1204-5 와 같은 꼴)
 permissions:
   contents: write
-  actions: read
+  actions: write      # 깨우기 중복 확인(ops/wake/guard.py)이 늦게 온 예약 실행을 스스로 취소할 때 씀(U-1208-9 — 전에는 read)
 concurrency:
   group: lab-ledger-${{ github.event_name }}
   cancel-in-progress: false
@@ -31,6 +33,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
       - name: 차단기·예산
         id: guard
         run: python3 lab/guard.py light
