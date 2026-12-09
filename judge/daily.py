@@ -494,6 +494,12 @@ def main():
         V = {k: dict(n=v['n'], acc=rn(100 * v['hit'] / v['n'], 1), brier=rn(v['b'] / v['n'], 4), brier_base=rn(v['base'] / v['n'], 4), cover=rn(100 * v['cov'] / v['n'], 1)) for k, v in V.items()}
     except Exception as e: V = {'error': repr(e)[:160]}
     rev = {k: dict(n=v['n'], abs=rn(v['abs'] / v['n'], 1), toward=rn(100 * v['toward'] / v['moved'], 1) if v['moved'] else None, moved=v['moved']) for k, v in REV.items()}
+    # 실제 값 따로 확인(2026-12-09 업그레이드 요청 U-1206-10 ②안 — 로그인 없는 GitHub 대조): 같은 실행에서 먼저 돈 judge/realcheck.py 의 결과를 읽어
+    #   0.05% 넘게 다른 날을 점검(checks)에 올린다. 오늘 만든 결과가 아니면(그 단계가 실패) 점검에 올리지 않고 stale 로만 적는다
+    RC = rd_json(os.path.join(OUT, 'realcheck.json'), {}) or {}; rc_fresh = str(RC.get('built') or '')[:10] == now.strftime('%Y-%m-%d')
+    if rc_fresh:
+        for m in RC.get('mismatch') or []: chk(m.get('date') or now.strftime('%Y-%m-%d'), '실제 값 따로 확인', '출처 간 차이 0.05% 초과', str(m.get('text'))[:200])
+    RCX = dict({k: RC.get(k) for k in ('built', 'status', 'note', 'src', 'dates', 'n_compared', 'max_diff')}, stale=not rc_fresh) if RC else dict(status='확인 불가', note='대조 결과 파일 없음', stale=True)
     # 종목 패턴 확정 예측 묶음 채점(2026-12-09 편입 — U-1209-4). 실패해도 다른 채점은 그대로 저장
     try: SPX = sp_score(sp, A, (rd_json(os.path.join(OUT, 'daily.json'), {}) or {}).get('stockpat'), C)
     except Exception as e: SPX = dict(error='종목 패턴 채점 실패: ' + repr(e)[:160], summary={}, recent=[], hist=[])
@@ -501,7 +507,7 @@ def main():
     print('종목 패턴 채점:', {k: (v.get('days'), v.get('spread')) for k, v in (SPX.get('summary') or {}).items()}, SPX.get('error') or '', flush=True)
     os.makedirs(OUT, exist_ok=True)
     out = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), last_outcome=last_out, live_days=sum(1 for r in rows if r['hi'] is not None), lock_ok=lock_ok, criteria_sha=csha[:16], ledger_n=n_led, ledger_start=START,
-               levels=LVN, boards=board_score, revisions=rev, shadow=shadow, aci=acs, aci_state=aci_state, aci_info=dict(data_end=aci.get('data_end'), gamma=aci.get('gamma'), built=aci.get('built')), verdict=V, fo=fo_score(K), stockpat=SPX,
+               levels=LVN, boards=board_score, revisions=rev, shadow=shadow, aci=acs, aci_state=aci_state, aci_info=dict(data_end=aci.get('data_end'), gamma=aci.get('gamma'), built=aci.get('built')), verdict=V, fo=fo_score(K), stockpat=SPX, realcheck=RCX,
                checks=checks[-60:], days=rows[-30:][::-1], history=st['history'][-30:], criteria={k: C[k] for k in ('challenger', 'stabilizer', 'promotion', 'aci', 'grade') if k in C},
                note='확정 예측 = 판이 정해진 시각에 처음 낸 값(장부에 얼려 두고 다시 고치지 않음). 점수 = 대표 5칸(0.5·1·1.5·2·3%) 평균 Brier, 낮을수록 좋음. 완충 값·보정 범위는 그림자로 함께 채점한다.')
     json.dump(out, open(os.path.join(OUT, 'daily.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))

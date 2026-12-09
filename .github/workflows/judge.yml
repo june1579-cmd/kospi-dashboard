@@ -70,6 +70,11 @@ jobs:
       - name: 과거 재채점(판과 판 사이 실력·수정 폭·범위·방향·도전자)
         if: steps.what.outputs.what != 'daily'
         run: python judge/audit.py --deriv _deriv/deriv/data --bars _bars/bars --us _deriv/deriv/us/data/us_fut_hourly.csv.gz --xc "$RUNNER_TEMP/judge_xc"
+      - name: 실제 값 따로 확인(코스피200 최근 5거래일 시·고·저·종 ↔ 네이버 공개 시세 — 로그인 없음, 실패해도 계속)
+        # 2026-12-09 업그레이드 요청 U-1206-10 ②안(사용자 승인): PlayMCP 연결이 끊겨도 채점에 쓰는 실제 값을 매일 다른 출처로 한 번 더 확인 → docs/judge/data/realcheck.json
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python judge/realcheck.py
       - name: 매일 채점(확정 예측·완충 그림자·보정 범위·자동 반영 판정)
         run: python judge/daily.py
       - name: 다시 재 보기(arch 의 SPA·MCS — 실패해도 계속)
