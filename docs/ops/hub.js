@@ -717,7 +717,10 @@
     return Promise.all(['data/live.json', 'data/runs.json', 'data/dh.json'].map(function (f) { return getJSON(f + '?t=' + Date.now(), 15000).catch(function () { return null; }); })).then(function (r) {
       if (!r[0] && !r[1] && !r[2]) return false;
       if (r[0]) { S.live = r[0]; S.commits = r[0].commits || null; } if (r[1]) { S.r26 = r[1]; addRows(r[1].rows); } if (r[2]) { S.dh = r[2]; addDh(r[2]); }
-      S.mode = 'saved'; S.saved = true; return true;
+      S.mode = 'saved'; S.saved = true;
+      var base = (S.live && S.live.gen_ts) || (S.r26 && S.r26.gen_ts) || Date.now(), p0 = performance.now();   // 저장 시각에 시계를 맞춤(지난 날 저장값을 오늘 일정에 겹치지 않게)
+      Date.now = function () { return base + (performance.now() - p0); }; CRON_CACHE = {};
+      return true;
     });
   }
 
@@ -768,7 +771,7 @@
   var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { S.tlScrolled = false; if (S.cat) { drawEdges(); paintTimeline(buildEvents()); } }, 200); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.cat) { liveLoop(); if (Date.now() - (S.dhAt || 0) > 60000) { S.dhAt = Date.now(); loadDh().then(paint, function () { }); } } });
   setInterval(function () {
-    var k = kd(Date.now()); $('clock').textContent = k.mo + '/' + k.d + ' ' + p2(k.h) + ':' + p2(k.mi) + ':' + p2(k.s);
+    var k = kd(Date.now()); $('clock').textContent = (S.saved ? '저장 시각 ' : '') + k.mo + '/' + k.d + ' ' + p2(k.h) + ':' + p2(k.mi) + ':' + p2(k.s);
     Array.prototype.forEach.call(document.querySelectorAll('[data-ago]'), function (el) { el.textContent = ago(+el.getAttribute('data-ago')); });
     if (S.cat && Date.now() - lastPaint > 30000 && !document.hidden) paint();
   }, 1000);
