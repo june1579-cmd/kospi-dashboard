@@ -194,7 +194,7 @@ for (let i = 0; i < 100; i++) {
 function mount(i) {
   const el = cellEls[i], c = cells[i], kind = kindOf(c);
   el.classList.toggle('empty', !c); el.classList.toggle('sel', selIdx === i); el.dataset.key = c ? c.c : '';
-  if (!c) { el.innerHTML = `<span class="plus">+</span><span class="no">${i + 1}</span>`; el.setAttribute('aria-label', `${i + 1}번 빈칸 — 넣기`); return; }
+  if (!c) { el.innerHTML = `${SNAP ? '' : '<span class="plus">+</span>'}<span class="no">${i + 1}</span>`; el.setAttribute('aria-label', `${i + 1}번 빈칸${SNAP ? '' : ' — 넣기'}`); return; }
   const nm = c.n || (SP[c.c] || {}).n || c.c;
   el.setAttribute('aria-label', `${i + 1}번 ${nm}`);
   const x = `<button type="button" class="x" data-x="${i}" aria-label="${esc(nm)} 빼기">×</button>`;
@@ -368,7 +368,7 @@ function renderStatus() {
   else if (wsOn && Date.now() - lastMsg < 40000) { dot.className = 'dot on'; conn.textContent = '실시간 연결됨' + (qAt ? ' · 전체 값 ' + ago((Date.now() - qAt) / 1000) : ''); }
   else if (wsOn) { dot.className = 'dot'; conn.textContent = '연결됨 — 수집 작업 값을 기다리는 중(장 시간 밖이거나 토막이 바뀌는 중)'; }
   else { dot.className = 'dot off'; conn.textContent = '끊김 — 다시 붙는 중'; }
-  const s = ST; if (!s) { $('ages').textContent = ''; return; }
+  const s = ST; if (!s || SNAP) { $('ages').textContent = ''; if (s && SNAP) renderSrc(); return; }
   const ws_ = s.ws || {}, c = s.cad || {};
   $('ages').textContent = [`가격·호가 ${c.q ? c.q + '초' : '—'}`, ws_.on ? `위쪽 40칸 호가 즉시(${ws_.n}건)` : `위쪽 칸 즉시 호가: ${ws_.why || '꺼짐'}`, s.est_at ? `가집계 ${s.est_at}` : null, s.fin_at ? `확정 ${s.fin_at}` : null, s.slow ? '한국투자 한도 때문에 잠시 느리게' : null].filter(Boolean).join(' · ');
   renderSrc();
