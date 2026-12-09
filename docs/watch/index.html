@@ -72,6 +72,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 .wt .cell .ob i{display:block;height:100%}
 .wt .cell .obn,.wt .cell .iv,.wt .cell .tm{font-size:11px;font-variant-numeric:tabular-nums;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wt .cell .iv b{font-weight:600}
+.wt .cell .an{display:none}
 .wt .cell .tm{display:flex;justify-content:space-between;gap:4px}
 .wt .cell .fz{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--mut);margin-right:3px;vertical-align:1px}
 .wt .cell .fz.on{background:var(--ok)}
@@ -90,6 +91,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
   .wt .cell svg.sp{height:30px}.wt .cell .iv{font-size:10px}.wt .cell .tm{font-size:10px}
   .wt .cell .vbox{min-height:40px}.wt .cell .vno{font-size:9.5px;padding:0 1px}.wt .cell .vno .l{display:none}.wt .cell .vno .s{display:inline}
   .wt .cell.vc .rt,.wt .cell.vc .tm span:first-child{display:none}.wt .cell.vc .tm span:last-child{display:inline}
+  .wt .cell .aw{display:none}.wt .cell .an{display:inline}
 }
 @container (min-width:200px){.wt .cell svg.sp{height:56px}.wt .cell .px{font-size:17px}}
 @media (max-width:640px){.wt{padding:8px 6px 36px}.wt .grid{gap:4px}.wt .cell{padding:4px 4px 3px;border-radius:8px;min-height:128px}.wt .cell .x{width:22px;height:22px;line-height:18px;font-size:13px}}
@@ -274,7 +276,7 @@ function ivLine(kind, key) {
     const c = m.ct; return `외 <b class="${cls(c['외국인'])}">${fmtQ(c['외국인'], 1)}</b> 기 <b class="${cls(c['기관 합계'])}">${fmtQ(c['기관 합계'], 1)}</b> 개 <b class="${cls(c['개인'])}">${fmtQ(c['개인'], 1)}</b> 계약`;
   }
   if (kind === 'i') return '투자자 — (코스피200 지수는 시장 투자자별 없음)';
-  if (kind === 'u' && ADR[key]) { const x = adrCalc(key); return x.why ? `본주 환산 — ${x.why}` : `본주 대비 <b class="${cls(x.pr)}">${x.pr >= 0 ? '+' : ''}${x.pr.toFixed(1)}%</b> · 환산 ${nf0.format(x.w)}원`; }
+  if (kind === 'u' && ADR[key]) { const x = adrCalc(key); return x.why ? `본주 환산 — ${x.why}` : `<span class="aw">본주 대비 </span><span class="an">본주 </span><b class="${cls(x.pr)}">${x.pr >= 0 ? '+' : ''}${x.pr.toFixed(1)}%</b><span class="aw"> · 환산 ${nf0.format(x.w)}원</span>`; }
   return '투자자별 공개 없음';
 }
 function upd(i) {
