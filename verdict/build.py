@@ -501,6 +501,7 @@ def main():
         last = {(r.base_date, r.target, int(r.h)): (float(r.p_up), int(r.k)) for r in old.itertuples()}      # 뒤에 적힌 줄이 남는다
         add_rows = []
         for tk, t in targets.items():
+            if t['close'] is None: continue      # 2026-12-09 업그레이드 요청 U-1207-6: 기준 종가를 아직 모르면(15:5x 에 코스피200 종가가 늦게 옴) 이 대상 줄을 적지 않음 — 뒤이은 계산이 기준 종가·범위가 온전한 줄을 적게
             for r in t['h']:
                 if r['p'] is None or last.get((D0, tk, r['h'])) == (float(r['p']), int(r['k'])): continue
                 add_rows.append([now.strftime('%Y-%m-%d %H:%M'), stage, D0, tk, r['h'], r['target_date'], t['close'], r['base'], r['p'], (r['band'] or {}).get('lo'), (r['band'] or {}).get('hi'), r['k']])
@@ -511,10 +512,16 @@ def main():
         # 채점은 달력 추정 날짜가 아니라 실제 거래일 순서로 한다(기준일에서 h번째 거래일)
         i0 = di.get(r.base_date); act_d = dates[i0 + int(r.h)] if (i0 is not None and i0 + int(r.h) < n) else None
         act = cl[r.target].get(act_d) if act_d else None; done = act is not None and not (isinstance(act, float) and np.isnan(act))
-        row = {'made': r.made_kst, 'stage': r.stage, 'base_date': r.base_date, 'target': r.target, 'h': int(r.h), 'target_date': act_d or r.target_date, 'base_close': r.base_close, 'p_up': r.p_up, 'lo80': r.lo80, 'hi80': r.hi80}
+        # 2026-12-09 업그레이드 요청 U-1207-6: 기록의 기준 종가가 빈칸이면(12/03·12/04·12/07·12/08 15:5x 코스피200 줄) 그 기준일의 실제 종가로 채워 채점한다
+        #   (빈칸이면 act > 빈값 이 늘 거짓이라 오른 날도 '틀림'). 기록 파일(pred_log.csv)은 그대로 두고, 범위(lo80·hi80)는 만들지 않음. 끝내 모르면 채점하지 않음
+        bc = r.base_close; bfill = False
+        if not pd.notna(bc): bc = cl[r.target].get(r.base_date); bfill = True
+        if bc is None or not pd.notna(bc): bc = None; done = False
+        row = {'made': r.made_kst, 'stage': r.stage, 'base_date': r.base_date, 'target': r.target, 'h': int(r.h), 'target_date': act_d or r.target_date, 'base_close': bc, 'p_up': r.p_up, 'lo80': r.lo80, 'hi80': r.hi80}
+        if bfill and bc is not None: row['base_fill'] = True      # 기준 종가를 채점 때 채움(기록에는 빈칸)
         if done:
-            up = act > r.base_close; hit = (r.p_up > 50) == up; inb = (r.lo80 <= act <= r.hi80) if pd.notna(r.lo80) else None
-            row.update({'actual': round(float(act), 2), 'ret': round((act / r.base_close - 1) * 100, 2), 'hit': bool(hit), 'in_band': None if inb is None else bool(inb), 'brier': round((r.p_up / 100 - float(up)) ** 2, 4)})
+            up = act > bc; hit = (r.p_up > 50) == up; inb = (r.lo80 <= act <= r.hi80) if pd.notna(r.lo80) else None
+            row.update({'actual': round(float(act), 2), 'ret': round((act / bc - 1) * 100, 2), 'hit': bool(hit), 'in_band': None if inb is None else bool(inb), 'brier': round((r.p_up / 100 - float(up)) ** 2, 4)})
             k = (r.target, int(r.h)); z = summ.setdefault(k, {'n': 0, 'hit': 0, 'band_n': 0, 'band_in': 0, 'brier': 0.0, 'brier_base': 0.0})
             z['n'] += 1; z['hit'] += int(hit); z['brier'] += (r.p_up / 100 - float(up)) ** 2; z['brier_base'] += (r.base_rate / 100 - float(up)) ** 2
             if inb is not None: z['band_n'] += 1; z['band_in'] += int(inb)
