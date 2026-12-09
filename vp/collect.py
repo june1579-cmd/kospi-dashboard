@@ -47,6 +47,12 @@ def is_tday(d):
     return d.weekday() < 5 and d.isoformat() not in HOL
 
 
+def unfinished(d_iso, close_hm=1545):
+    """오늘이고 아직 장이 끝나지 않았으면 True — 그 봉·그 날 값은 쓰지 않는다(장중에 받은 반쪽 값이 쌓이지 않게)"""
+    n = now()
+    return d_iso >= n.date().isoformat() and (n.hour * 100 + n.minute) < close_hm
+
+
 def fnum(v):
     try:
         s = str(v).replace(',', '').strip()
@@ -133,7 +139,7 @@ def kospi_daily(src):
     for r in read_csv(os.path.join(ROOT, 'data', 'idx_ohlc.csv')):
         if r.get('idx') != 'kospi': continue
         d = r['date']
-        if d in out: continue
+        if d in out or unfinished(d): continue
         o, h, l, c = (fnum(r.get(k)) for k in ('open', 'high', 'low', 'close'))
         if c and h and l: out[d] = {'date': d, 'o': o or c, 'h': h, 'l': l, 'c': c, 'v': None, 'val': None, 'src': 'main:idx_ohlc(거래량 없음)'}
     return [out[d] for d in sorted(out)]
@@ -266,7 +272,7 @@ def stock_daily(s, kis, code, vd, st):
             try: got = naver_daily(s, code, '19990101') or yahoo_daily(s, code, '19990101') or got
             except Exception: pass
     for r in got: have[r['date']] = r
-    rows = [have[d] for d in sorted(have)]
+    rows = [have[d] for d in sorted(have) if not unfinished(d)]
     write_csv(path, rows, ['date', 'o', 'h', 'l', 'c', 'v', 'src'])
     st['src'][f'stk_{code}'] = used; return len(rows)
 
@@ -409,7 +415,7 @@ def stock_inv(s, kis, code, vd, st, max_rows=1300):
         st['fail'].append(f'투자자별 {code}'); return len(have)
     for r in got:
         have[r['date']] = {'date': r['date'], 'frg': r.get('frg'), 'ins': r.get('ins'), 'ind': r.get('ind'), 'src': src}
-    rows = [have[d] for d in sorted(have)]
+    rows = [have[d] for d in sorted(have) if not unfinished(d, 2030)]
     write_csv(path, rows, ['date', 'frg', 'ins', 'ind', 'src'])
     st['src'][f'inv_{code}'] = src; return len(rows)
 
