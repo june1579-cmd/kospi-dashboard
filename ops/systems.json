@@ -471,6 +471,7 @@
     "ops-sync",
     "ops-notify",
     "pages-build-deployment",
+    "pages",
     "wake-deploy"
    ],
    "claude_tasks": [
