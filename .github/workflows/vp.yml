@@ -1,0 +1,127 @@
+# 매물대(거래량 프로파일) 대시보드 — 2026-12-09 사용자 요청 "매물대 코스피 선물 대형주 대시보드 … 과거 매물대별 변동 분석 → 패턴 → 상승·하락 예측(분·시·일·월·분기) → 이론 만들기·검증"
+#   자료 모으기(vp/collect.py) → 과거 분석·이론 검증·지금 상태(vp/study.py) → vp-data 가지(사본·모든 이론 표) + main docs/vp/data/vp.json(웹판 자료)
+#   읽기: deriv-research(코스피·코스피200·선물 일봉, 옵션 행사가별 미결제) · reach-bars(선물·KODEX 200 1분봉) · main(투자자별·오늘의 옵션 벽)
+#         · 공개 웹(네이버·야후 — 대형주 일봉·종목별 외국인·기관 순매매, 로그인 없음)
+#   한국투자(조회만, 주문 없음): 대형주 10종목 그날 1분봉 — 장 마감(15:40) 뒤에만, 하루 약 40건.
+#         지난 1년치 채우기는 PC 분봉 수집이 끝난 뒤(pc-notify done) 밤(20:15~07:30)에만 — 태양·그림자 lead-bars 와 같은 규칙(수집기와 한도를 다투지 않게).
+#   언제: reach-bars(16:35 정시 시계)·money·lead-bars 가 끝날 때마다 + 예비 예약 17:03·21:53. 입력 자료가 그대로면 계산·커밋을 건너뛴다.
+#   KRX·금투협 로그인 없음 · 카카오톡 없음(사용자 결정: 알림 없음).
+#   규칙(vp/rules.json: 비용·통과 기준)은 사용자만 바꾼다. 바꾸면 아래 RULES_SHA 도 함께 바꿔야 계산이 다시 돈다.
+name: vp
+on:
+  workflow_run:
+    workflows: [reach-bars, money, lead-bars]
+    types: [completed]
+  schedule:
+    - cron: '3 8 * * 1-5'     # 17:03 KST 월~금(예비)
+    - cron: '53 12 * * 1-5'   # 21:53 KST 월~금(예비)
+  workflow_dispatch:
+    inputs:
+      force: {description: '입력이 그대로여도 다시 계산(1)', default: ''}
+      backfill: {description: '1년치 1분봉 채우기를 PC 수집 여부와 상관없이(사용자 지시 때만, 1)', default: ''}
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: vp
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    env:
+      TZ: Asia/Seoul
+      RULES_SHA: '43389a94f0a9c2c0af4562dd30abde13d3de353894e711b8e931d0ab3bb57850'
+    steps:
+      - uses: actions/checkout@v4
+      - name: 규칙 잠금 확인
+        run: |
+          H=$(sha256sum vp/rules.json | cut -d' ' -f1)
+          if [ "$H" != "$RULES_SHA" ]; then echo "::error::vp/rules.json 이 잠금 값과 다릅니다. 규칙은 사용자만 바꿉니다(바꿨다면 RULES_SHA 도 함께)."; exit 1; fi
+      - name: PC 분봉 수집이 끝났는지(끝난 뒤에만 1년치 채우기)
+        id: pc
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run list -R ${{ github.repository }} -w pc-notify.yml -L 100 --json displayTitle,createdAt > "$RUNNER_TEMP/pc.json" || echo "[]" > "$RUNNER_TEMP/pc.json"
+          P=$(python3 - "$RUNNER_TEMP/pc.json" <<'PY'
+          import json, sys
+          try: runs = json.load(open(sys.argv[1]))
+          except Exception: runs = []
+          k = []
+          for r in runs:
+              w = str(r.get('displayTitle', '')).split()
+              if w and w[-1] in ('start', 'progress', 'done'): k.append((r.get('createdAt', ''), w[-1]))
+          k.sort()
+          print('1' if (k and k[-1][1] == 'done') else '0')
+          PY
+          )
+          echo "done=$P" >> "$GITHUB_OUTPUT"; echo "PC 수집 완료 여부(1 = 끝남): $P"
+      - uses: actions/checkout@v4
+        with: {ref: reach-bars, path: _rb}
+      - name: 자료 가지(vp-data)·deriv-research 일봉 받기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads origin vp-data >/dev/null 2>&1; then
+            git clone -q --depth 1 -b vp-data "$R" _vd
+          else
+            mkdir _vd && cd _vd && git init -q && git checkout -q --orphan vp-data && git remote add origin "$R"
+            printf '# vp-data — 매물대 대시보드 자료 가지 (2026-12-09~)\n\nmain 을 무겁게 하지 않으려고 따로 둔 자료 가지. 코드는 main 의 `vp/`, 웹판은 main 의 `docs/vp/`, 설명은 main 의 `vp/README.md`.\n' > README.md
+            cd ..
+          fi
+          mkdir -p _src
+          git fetch -q --depth 1 origin deriv-research
+          for f in kospi_long.csv k200_long.csv fut_front_daily.csv opt_chain_daily.csv.gz; do git show FETCH_HEAD:deriv/data/$f > _src/$f || echo "::warning::deriv-research $f 받기 실패"; done
+          ls -la _src
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: 자료 모으기
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          pip install -q numpy==2.5.3 pandas==3.0.5 requests==2.34.2
+          H=$((10#$(date +%H%M))); DOW=$(date +%u)
+          ARGS="--vd _vd --src _src"
+          # 한국투자: 장 마감 뒤(15:40~07:30)에만 — 장중 실시간 수집과 한도를 나누지 않게
+          if [ "$H" -ge 1540 ] || [ "$H" -lt 730 ] || [ "$DOW" -ge 6 ]; then ARGS="$ARGS --kis"; fi
+          BF=0
+          if [ "${{ steps.pc.outputs.done }}" = "1" ] && { [ "$H" -ge 2015 ] || [ "$H" -lt 730 ] || [ "$DOW" -ge 6 ]; }; then BF=1; fi
+          if [ "${{ github.event.inputs.backfill }}" = "1" ]; then BF=1; fi
+          if [ "$BF" = "1" ]; then ARGS="$ARGS --backfill --max-days 260"; fi
+          echo "실행 인자: $ARGS"
+          python vp/collect.py $ARGS
+      - name: 입력이 바뀌었는지(그대로면 계산 건너뜀)
+        id: fp
+        run: |
+          F=$( { sha256sum _vd/daily/*.csv 2>/dev/null; sha256sum _vd/bars/stk/*.csv.gz 2>/dev/null; sha256sum _rb/bars/fut/*.csv.gz _rb/bars/etf/*.csv.gz _rb/bars/n20/*.csv.gz 2>/dev/null; sha256sum vp/*.py vp/rules.json vp/universe.json; } | sha256sum | cut -c1-16)
+          OLD=$(cat _vd/fingerprint.txt 2>/dev/null || echo none)
+          echo "입력 지문 $F (지난 $OLD)"
+          if [ "$F" = "$OLD" ] && [ "${{ github.event.inputs.force }}" != "1" ] && [ -f docs/vp/data/vp.json ]; then echo "go=0" >> "$GITHUB_OUTPUT"; else echo "go=1" >> "$GITHUB_OUTPUT"; fi
+          echo "$F" > "$RUNNER_TEMP/fp.txt"
+      - name: 과거 분석·이론 검증·지금 상태
+        if: ${{ steps.fp.outputs.go == '1' }}
+        run: |
+          mkdir -p _vd/out
+          python vp/study.py --vd _vd --rb _rb --out docs/vp/data/vp.json --full _vd/out/theories.json
+          cp "$RUNNER_TEMP/fp.txt" _vd/fingerprint.txt
+      - name: 저장(vp-data 가지)
+        if: ${{ always() }}
+        run: |
+          cd _vd; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A; git diff --cached --quiet && { echo "vp-data 변경 없음"; exit 0; }
+          git commit -q -m "매물대 자료 $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4 5; do
+            if git ls-remote --exit-code --heads origin vp-data >/dev/null 2>&1; then git pull -q --rebase origin vp-data || true; fi
+            git push -q origin HEAD:vp-data && break || sleep 8
+          done
+      - name: 저장(main — 웹판 자료)
+        if: ${{ steps.fp.outputs.go == '1' }}
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add docs/vp/data/vp.json vp/universe.json
+          git diff --cached --quiet && { echo "main 변경 없음"; exit 0; }
+          git commit -q -m "매물대 계산 $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break || sleep 8; done

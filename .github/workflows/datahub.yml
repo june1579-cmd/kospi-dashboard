@@ -9,7 +9,7 @@
 name: datahub
 on:
   workflow_run:
-    workflows: [dashboard-update, fo-dashboard, usk, us-walls, occ-walls, money, theme-hist, lead-bars, paper, reach-bars, kofia-pc, opt-live, intraday-flow, money-rt, theme-rt, lead-rt, night-rt, usx, usx-rt, stockpat, stockpat-rt]
+    workflows: [dashboard-update, fo-dashboard, usk, us-walls, occ-walls, money, theme-hist, lead-bars, paper, reach-bars, kofia-pc, opt-live, intraday-flow, money-rt, theme-rt, lead-rt, night-rt, usx, usx-rt, stockpat, stockpat-rt, vp]
     types: [completed]
   schedule:
     - cron: '7,37 * * * *'

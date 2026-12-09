@@ -1,0 +1,51 @@
+{
+ "_note": "매물대 대시보드의 잠금 규칙(2026-12-09 사용자 답: 대상 = 코스피 지수 · 코스피200 선물(주간·야간) · 시가총액 상위 10종목 / 매물대 = 거래량·거래대금·투자자별·옵션 벽 겹침 / 예측 = 매물대 반응 확률·다음 매물대 도달 확률·다음 봉 방향·큰 변동 전 공통점 / 통과 기준 = 시간 단위별로 다르게 / 실시간 + 장 마감 뒤 갱신, 알림 없음). 이 파일은 사용자만 바꾼다. .github/workflows/vp.yml 의 RULES_SHA 와 맞지 않으면 계산이 멈춘다.",
+ "cost": {
+  "_src": "모의투자 연구소 잠금 규칙(paper/rules.json, 2026-12-05)과 같은 값",
+  "stock": {"fee_pct": 0.015, "sell_tax_pct": 0.2, "slip_ticks": 1},
+  "etf": {"fee_pct": 0.015, "sell_tax_pct": 0.0, "slip_ticks": 1},
+  "fut": {"fee_pct": 0.003, "sell_tax_pct": 0.0, "slip_ticks": 1, "tick": 0.05},
+  "fill": "분·시: 신호가 난 봉의 종가에 들어가 정해 둔 봉 수 뒤 종가에 나온다고 보고, 들어갈 때·나올 때 각각 호가 1칸 불리하게 + 수수료 + (주식 매도) 세금을 뺀다. 코스피 지수는 직접 사고팔 수 없어 KODEX 200 의 비용으로 센다."
+ },
+ "returns": "거래별 순수익률(비용 뺀 값, %)의 단순 합계 — 복리로 쌓지 않는다(2026-11-24 사용자 기준과 같음).",
+ "timeframes": {
+  "m1": {"label": "분", "bar": "1분봉", "profile": "직전 5거래일 1분봉으로 만든 매물대(그날 동안 고정)", "lookback_sessions": 5, "react_h": 10, "next_h": 120, "trend_k": 15, "big_h": 30, "atr_n": 14},
+  "h1": {"label": "시", "bar": "60분봉", "profile": "직전 20거래일 1분봉으로 만든 매물대(그날 동안 고정)", "lookback_sessions": 20, "react_h": 3, "next_h": 20, "trend_k": 6, "big_h": 6, "atr_n": 14},
+  "d1": {"label": "일", "bar": "일봉", "profile": "직전 60거래일 일봉으로 만든 매물대", "lookback": 60, "react_h": 5, "next_h": 40, "trend_k": 20, "big_h": 3, "atr_n": 14},
+  "mo": {"label": "월", "bar": "월봉", "profile": "직전 24개월 일봉으로 만든 매물대", "lookback": 24, "react_h": 2, "next_h": 12, "trend_k": 3, "big_h": 1, "atr_n": 12},
+  "qt": {"label": "분기", "bar": "분기봉", "profile": "직전 12분기(3년) 일봉으로 만든 매물대", "lookback": 12, "react_h": 2, "next_h": 8, "trend_k": 2, "big_h": 1, "atr_n": 8}
+ },
+ "profile": {"bins": 70, "value_area": 0.70, "hvn_min_ratio": 1.2, "hvn_max": 5, "hvn_sep_bins": 4, "lvn_max_ratio": 0.5, "smooth": [1, 2, 1]},
+ "events": {"touch_bounce_atr": 0.75, "touch_break_atr": 0.5, "zone_min_dist_atr": 0.25, "big_move_pct": 5.0},
+ "gate_intraday": {
+  "applies_to": ["m1", "h1"],
+  "select_frac": 0.6,
+  "min_front_trades": 30,
+  "min_test_trades": 100,
+  "min_test_days": 10,
+  "watch_min_trades": 30,
+  "watch_min_days": 5,
+  "p": 0.05,
+  "boot": 2000,
+  "seed": 20261209,
+  "grade": "통과 = 뒤 구간 100건·10일 이상 · 평균 순수익률 0 초과(날짜 묶음 부트스트랩 p<0.05) · 같은 날 무조건 진입보다 높음(초과 평균 0 초과, p<0.05) · 앞 구간도 평균·초과 모두 0 초과 / 관찰 = 뒤 구간 30건·5일 이상이고 평균과 초과가 모두 0 초과인데 위 조건 가운데 모자란 것이 있음 / 미달 = 뒤 구간 평균이 0 이하이거나 무조건 진입보다 못함 / 자료 부족 = 뒤 구간 거래 없음",
+  "benchmark": "같은 날 '무조건 진입' 평균 — 그날 같은 대상·방향·보유 봉 수·비용으로 모든 봉에 들어갔을 때의 평균 순수익률(태양·그림자 판과 같은 생각)."
+ },
+ "gate_lab": {
+  "applies_to": ["d1", "mo", "qt"],
+  "select_frac": 0.6,
+  "min_total": 35,
+  "min_hit": 0.85,
+  "min_part": 12,
+  "min_part_hit": 0.80,
+  "watch_total": 20,
+  "watch_hit": 0.70,
+  "perm": 1000,
+  "perm_p": 0.05,
+  "seed": 20261209,
+  "pooled_min_periods": 20,
+  "grade": "통과 = 전체 35건 이상·적중 85% 이상 · 앞(찾은 구간 60%)·뒤(시험 구간 40%) 각각 12건 이상·80% 이상 · 반증 버팀(반대 방향 적중 50% 미만, 결과 순서를 묶음째 섞은 1000번 가운데 같은 적중 이상이 5% 미만) — 연구소 기준(2026-11-22·11-23 사용자 결정)과 같은 숫자 / 관찰 = 전체 20건 이상, 앞·뒤 모두 70% 이상인데 통과 조건이 모자람 / 미달 = 그 밖. 거래는 겹치지 않게 센다(보유 중에 난 신호는 건너뜀). 여러 종목을 묶은 이론은 서로 다른 기간이 20개 이상이어야 한다.",
+  "hit": "적중 = 이론이 가리킨 방향으로 정해 둔 봉 수 뒤 수익률이 비용보다 큼(다음 매물대 도달은 가리킨 매물대에 먼저 닿음)"
+ },
+ "search": {"top_singles": 12, "keep_per_group": 6, "max_conditions": 2}
+}

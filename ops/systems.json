@@ -256,6 +256,22 @@
    ]
   },
   {
+   "id": "vp",
+   "label": "매물대",
+   "workflows": [
+    "vp"
+   ],
+   "fresh": [
+    {
+     "br": "main",
+     "path": "docs/vp/data/vp.json",
+     "label": "매물대 웹판 자료",
+     "max_h": 30,
+     "trading_only": true
+    }
+   ]
+  },
+  {
    "id": "paper",
    "label": "모의투자 연구소",
    "workflows": [
