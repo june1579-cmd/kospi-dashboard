@@ -104,7 +104,7 @@ FRESH = [
     # dict(key='stale:lab-b', br='deriv-research', path='deriv/lab/state_b/latest_status.json', label='연구소 갈래 B(총괄 세션)', rule='age', max_h=16, repair=False, hint='Claude 예약 세션이 돌지 않음(사용량 한도일 수 있음)'),
     # dict(key='stale:lab-d', br='deriv-research', path='deriv/lab/state_d/latest_status.json', label='연구소 갈래 D(총괄 세션)', rule='age', max_h=12, repair=False, hint='Claude 예약 세션이 돌지 않음(사용량 한도일 수 있음)'),
     dict(key='stale:reach', br='main', path='docs/reach/data/pre.json', label='장중 도달 확률 06:50판', rule='trading_am', repair=True),
-    dict(key='stale:usk', br='deriv-research', path='deriv/us/out/dash.json', label='미국·한국 연동 자료(웹판 10절)', rule='age', max_h=40, repair=True),
+    dict(key='stale:usk', br='deriv-research', path='deriv/us/out/dash.json', label='미국·한국 연동 자료(웹판 10절)', rule='age', max_h=40, repair=True, skip_weekend=True),   # 2026-12-09 업그레이드 요청 U-1207-4: 토·일 시간은 빼고 셈(토 07:27 ~ 월 19:27 쉬는 예약이라 주말마다 거짓 경보)
     dict(key='stale:uswalls', br='main', path='uswalls/latest.json', label='미국 옵션 아침 추정(웹판 11절)', rule='us_am', repair=True),
     dict(key='stale:occwalls', br='main', path='uswalls/occ_latest.json', label='미국 옵션 공식 확정(웹판 11절)', rule='us_pm', repair=True),
     # 2026-11-26 업그레이드 요청 U-1126-1: 방어종목 통합 명단 웹판(stocks-daily 가 매 거래일 갱신). 80시간 = 주말(금 저녁 → 월 저녁)을 넘기는 기준
@@ -207,11 +207,22 @@ def check_run(c, st):
     return f"{c['label']} 실패({t(last['updated_at']):%m/%d %H:%M}{', 재시도 ' + str(n) + '번 뒤에도' if n else ''}){why} · 실행 번호 {last['id']}", False
 
 
+# 2026-12-09 업그레이드 요청 U-1207-4: a~b 사이에 든 토·일(한국 시각 00:00~24:00) 시간 수 — skip_weekend 인 'age' 감시가 이만큼 빼고 잰다(기준 시간·글의 'N시간 전'은 그대로)
+def weekend_h(a, b):
+    s, d = 0.0, a.date()
+    while d <= b.date():
+        if d.weekday() >= 5:
+            lo = max(a, dt.datetime.combine(d, dt.time(0), KST)); hi = min(b, dt.datetime.combine(d + dt.timedelta(days=1), dt.time(0), KST))
+            if hi > lo: s += (hi - lo).total_seconds() / 3600
+        d += dt.timedelta(days=1)
+    return s
+
+
 def check_fresh(c):
     cm = gh('api', f'repos/{REPO}/commits?sha={c["br"]}&path={c["path"]}&per_page=1')
     if not cm: return f"{c['label']}: 파일이 없음({c['path']})"
     last = t(cm[0]['commit']['committer']['date']); age_h = (NOW - last).total_seconds() / 3600; stale = False
-    if c['rule'] == 'age': stale = age_h > c['max_h']
+    if c['rule'] == 'age': stale = (age_h - (weekend_h(last, NOW) if c.get('skip_weekend') else 0)) > c['max_h']   # 2026-12-09 업그레이드 요청 U-1207-4
     elif c['rule'] == 'trading_am': stale = trading_day(NOW.date()) and (NOW.hour, NOW.minute) >= (11, 30) and last.date() < NOW.date()
     elif c['rule'] == 'weekday_pm': stale = NOW.weekday() < 5 and (NOW.hour, NOW.minute) >= (21, 30) and last < NOW.replace(hour=19, minute=0, second=0, microsecond=0)
     elif c['rule'] == 'us_pm': stale = 1 <= NOW.weekday() <= 5 and (NOW.hour, NOW.minute) >= (16, 30) and last < NOW.replace(hour=9, minute=0, second=0, microsecond=0)
