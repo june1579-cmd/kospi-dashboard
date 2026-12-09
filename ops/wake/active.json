@@ -21,6 +21,8 @@
   "paper.yml",
   "pc-watchdog.yml",
   "pub-watch.yml",
+  "stockpat-rt.yml",
+  "stockpat.yml",
   "theme-hist.yml",
   "theme-map.yml",
   "theme-rt.yml",
@@ -31,7 +33,7 @@
   "usx.yml",
   "watchdog.yml"
  ],
- "entries": 73,
+ "entries": 78,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
