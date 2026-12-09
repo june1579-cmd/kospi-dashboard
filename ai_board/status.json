@@ -1,5 +1,5 @@
 {
- "built_at": "2026-12-09T16:48:31+09:00",
+ "built_at": "2026-12-09T17:47:56+09:00",
  "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2026-12-09T16:12:51+09:00 오후",
  "request_applied": false,
@@ -9,15 +9,8 @@
  "us_last_session": "2026-12-08",
  "kr_last_session": "2026-12-09",
  "stale": [],
- "changed": [
-  "VKOSPI 51.27→49.76(12.9)"
- ],
- "files_changed": [
-  "thresholds",
-  "indicators",
-  "history",
-  "runs"
- ],
+ "changed": [],
+ "files_changed": [],
  "files": {
   "thresholds": "8983d5947eb353acf5210e08323baa0d599b8135a38481b21fa01b70e8d6520b",
   "indicators": "4ff4f95ee2675be664f35baaebf6330789a51c9c15ef85ead02419ff81de5cb0",
@@ -93,7 +86,7 @@
   "항복 완료 후보": "외국인 20일 합 −5.4→−2.8조 원(5회 전 대비 개선)"
  },
  "alert": {
-  "text": "[AI 경고판 12/9 16:48] 종합 1.81 주의 (경고 3·주의 6·정상 1)\n단계: 지표 단계 변화 없음\n측정값: VKOSPI 위험→경고(49.8)\n원인: VKOSPI 51.27→49.76(12.9)",
-  "kakao": "written"
+  "text": "",
+  "kakao": "none"
  }
 }
