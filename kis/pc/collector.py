@@ -162,6 +162,7 @@ class KIS:
         self.down_since = None
         self.down_notified = False
         self.outages = 0
+        self.net_lock = threading.Lock()     # 2026-12-09 업그레이드 요청 U-1206-5: 끊김·복구 상태(down_since·down_notified)를 조회 스레드 여럿이 함께 바꾸지 않게
 
     def token(self, force=False):
         with self.tok_lock:
@@ -219,24 +220,33 @@ class KIS:
             self.lim.ok()
             return r
 
+    # 2026-12-09 업그레이드 요청 U-1206-5: 조회 스레드(WORKERS 8개 등)가 연결이 끊기거나 돌아온 순간 함께 들어와 저마다 같은 카톡을 보내던 것
+    #   (12/01~12/07 '연결 복구' 한 번에 7~23통) → 상태를 읽고 바꾸는 일은 net_lock 안에서 한 스레드만, 알림 보내기는 잠금 밖에서 한 번만.
     def _down(self, e, backoff):
-        if self.down_since is None:
-            self.down_since = time.time(); self.outages += 1
-            log.warning("연결 끊김: %r", e)
-        mins = (time.time() - self.down_since) / 60
-        if mins >= 30 and not self.down_notified:
-            self.down_notified = True
-            self.nt.send("error", f"[분봉 수집] 인터넷·서버 연결이 {int(mins)}분째 끊겨 있습니다. 돌아오면 자동으로 이어 받습니다.")
+        msg = None
+        with self.net_lock:
+            if self.down_since is None:
+                self.down_since = time.time(); self.outages += 1
+                log.warning("연결 끊김: %r", e)
+            mins = (time.time() - self.down_since) / 60
+            if mins >= 30 and not self.down_notified:
+                self.down_notified = True
+                msg = f"[분봉 수집] 인터넷·서버 연결이 {int(mins)}분째 끊겨 있습니다. 돌아오면 자동으로 이어 받습니다."
+        if msg: self.nt.send("error", msg)
         n = min(int(mins // 2), len(backoff) - 1)
         time.sleep(backoff[n])
 
     def _up(self):
-        if self.down_since is not None:
-            mins = (time.time() - self.down_since) / 60
-            log.info("연결 복구 (%.1f분 끊김)", mins)
-            if self.down_notified:
-                self.nt.send("info", f"[분봉 수집] 연결 복구 — {int(mins)}분 끊겼다가 다시 받는 중입니다.")
-            self.down_since, self.down_notified = None, False
+        if self.down_since is None: return          # 평소(끊김 없음)에는 잠금 없이 바로 돌아감 — 호출마다 불리므로
+        msg = None
+        with self.net_lock:
+            if self.down_since is not None:          # 잠금을 기다리는 동안 다른 스레드가 이미 복구 처리했으면 아무것도 안 함
+                mins = (time.time() - self.down_since) / 60
+                log.info("연결 복구 (%.1f분 끊김)", mins)
+                if self.down_notified:
+                    msg = f"[분봉 수집] 연결 복구 — {int(mins)}분 끊겼다가 다시 받는 중입니다."
+                self.down_since, self.down_notified = None, False
+        if msg: self.nt.send("info", msg)
 
 
 def minus1(hhmmss):

@@ -17,6 +17,9 @@ jobs:
   send:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # 2026-12-09 업그레이드 요청 U-1206-5(사용자 승인): 같은 종류·같은 글이 한꺼번에 오면(PC 조회 스레드가 '연결 복구'를 7~23번 보냄) 도는 것 1개와 기다리는 것 1개만 남고
+    #   나머지는 GitHub 가 취소한다. 글이 다르면 지금처럼 모두 간다. 글에 줄바꿈이 있어도 묶음 이름이 한 줄이 되게 toJSON 으로 감쌈(묶는 기준은 같음 · 이름 400자 제한 안 — 글은 190자 이내).
+    concurrency: {group: "pc-notify-${{ inputs.kind }}-${{ toJSON(inputs.message) }}", cancel-in-progress: false}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
