@@ -1,5 +1,5 @@
 {
- "run": "2026-12-09 15:38",
+ "run": "2026-12-09 15:55",
  "fail": [],
  "src": {
   "stk_005930": "naver",
@@ -33,19 +33,46 @@
   "night_n": 2508,
   "night_last": "2020-04-06"
  },
- "took_s": 9,
+ "took_s": 123,
  "log": [
   "코스피 일봉 7764 1996-01-03 ~ 2026-12-08 · 선물 주간 4669 · 야간 2508 · 월물 바꿈 75",
   "투자자별 코스피 2929 · 선물 4669 · 옵션 벽 2890 2026-12-09",
-  "   005930 일봉 6884 · 투자자별 1320 · naver naver_m",
-  "   000660 일봉 6887 · 투자자별 1320 · naver naver_m",
-  "   402340 일봉 1230 · 투자자별 1215 · naver naver_m",
-  "   373220 일봉 1188 · 투자자별 1174 · naver naver_m",
-  "   009150 일봉 6887 · 투자자별 1320 · naver naver_m",
-  "   207940 일봉 2471 · 투자자별 1320 · naver naver_m",
-  "   032830 일봉 4079 · 투자자별 1320 · naver naver_m",
-  "   005380 일봉 6887 · 투자자별 1320 · naver naver_m",
-  "   105560 일봉 4478 · 투자자별 1320 · naver naver_m",
-  "   068270 일봉 5277 · 투자자별 1320 · naver naver_m"
- ]
+  "   005930 일봉 6885 · 투자자별 1320 · naver naver_m",
+  "   000660 일봉 6888 · 투자자별 1320 · naver naver_m",
+  "   402340 일봉 1231 · 투자자별 1215 · naver naver_m",
+  "   373220 일봉 1189 · 투자자별 1174 · naver naver_m",
+  "   009150 일봉 6888 · 투자자별 1320 · naver naver_m",
+  "   207940 일봉 2472 · 투자자별 1320 · naver naver_m",
+  "   032830 일봉 4080 · 투자자별 1320 · naver naver_m",
+  "   005380 일봉 6888 · 투자자별 1320 · naver naver_m",
+  "   105560 일봉 4479 · 투자자별 1320 · naver naver_m",
+  "   068270 일봉 5278 · 투자자별 1320 · naver naver_m",
+  "1분봉(대형주): 빈 칸 60 · 이번에 받을 칸 60 (최근 7일 60 ) ",
+  "  받은 칸 60 · 실패 0 · 호출 260",
+  "코스피 지수 1분봉 시험 {\"FHKUP03500200\": {\"rt\": \"0\", \"rows\": 102, \"dates\": [\"20261209\", \"20261209\"], \"fields\": [\"stck_bsop_date\", \"stck_cntg_hour\", \"bstp_nmix_prpr\", \"bstp_nmix_oprc\", \"bstp_nmix_hgpr\", \"bstp_nmix_lwpr\", \"cntg_vol\", \"acml_tr_pbmn\"]}}"
+ ],
+ "minute_got": 60,
+ "minute_fail": 0,
+ "idx_minute_probe": {
+  "FHKUP03500200": {
+   "rt": "0",
+   "rows": 102,
+   "dates": [
+    "20261209",
+    "20261209"
+   ],
+   "fields": [
+    "stck_bsop_date",
+    "stck_cntg_hour",
+    "bstp_nmix_prpr",
+    "bstp_nmix_oprc",
+    "bstp_nmix_hgpr",
+    "bstp_nmix_lwpr",
+    "cntg_vol",
+    "acml_tr_pbmn"
+   ]
+  }
+ },
+ "kis_calls": 261,
+ "kis_errors": 20
 }
