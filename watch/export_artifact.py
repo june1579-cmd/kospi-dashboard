@@ -6,13 +6,28 @@ claude.ai 대시보드는 바깥 주소(실시간 중계·GitHub)를 읽지 못�
 """
 import json, os, sys, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = 'https://raw.githubusercontent.com/june1579-cmd/kospi-dashboard/watch-data/last.json'
+RELAY = 'https://kospi-rt-relay.june1579.workers.dev/last?ch=watch'                       # 실시간 중계가 기억한 마지막 값(가장 새것)
+SRC = 'https://raw.githubusercontent.com/june1579-cmd/kospi-dashboard/watch-data/last.json'   # 토막이 끝날 때 올린 값(예비)
 
 
-def load(src):
+def get(src):
     if src.startswith('http'):
         return json.loads(urllib.request.urlopen(urllib.request.Request(src, headers={'User-Agent': 'watch-export'}), timeout=30).read().decode())
     return json.load(open(src, encoding='utf-8'))
+
+
+def load(src=None):
+    """last.json 꼴로 돌려준다. 중계 /last 꼴({cfg:{type:'cfg'…}, q:{…}, sa:{…}})이면 바꿔 준다"""
+    tried = [src] if src else [RELAY, SRC]
+    for u in tried:
+        try:
+            j = get(u)
+            if isinstance(j.get('cfg'), dict) and j['cfg'].get('type') == 'cfg':
+                q = j.get('q') or {}
+                j = {'saved': f"{q.get('date', '')} {q.get('at', '')}".strip() or None, 'cfg': {'v': j['cfg'].get('v'), 'cells': j['cfg'].get('cells')}, 'q': q or None, 'sa': j.get('sa')}
+            if j.get('cfg'): print('읽음', u); return j
+        except Exception as e: print('못 읽음', u, type(e).__name__)
+    sys.exit('마지막 값을 읽지 못함')
 
 
 def verdict():
@@ -28,7 +43,7 @@ def verdict():
 
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else 'watch_out'; src = sys.argv[2] if len(sys.argv) > 2 else SRC
+    out = sys.argv[1] if len(sys.argv) > 1 else 'watch_out'; src = sys.argv[2] if len(sys.argv) > 2 else None
     os.makedirs(out, exist_ok=True)
     last = load(src)
     snap = {'saved': last.get('saved'), 'cfg': last.get('cfg'), 'q': last.get('q'), 'sa': last.get('sa'), 'verdict': verdict()}
