@@ -5,8 +5,24 @@
 // 보내는 쪽 키(RT_KEY)는 Worker 비밀. 기기 값은 해시만 저장한다.
 // 2026-12-03 채널 추가: 주소에 ?ch=이름(예 money — 돈의 흐름 실시간)을 붙이면 채널끼리만 주고받는다(기존 주소는 그대로 — 장중 도달 확률·통합 결론과 섞이지 않음).
 //   채널은 받은 글을 종류(type)별로 마지막 것을 하나씩 기억해 새로 붙은 화면에 모두 보내고(/last?ch= 은 {종류: 글} 묶음), 글 하나는 200KB 까지. 시세를 떼지 않고 그대로 돌려 준다(공개 통계라서).
+// 2026-12-09 관심 100칸(채널 watch) 추가 — 기존 채널·지금판의 동작은 그대로:
+//   · 종류 이름이 '_' 로 시작하는 글(예 _u = 1초 변화분)은 붙어 있는 화면에 돌려주기만 하고 기억·저장하지 않는다(저장 횟수·종류 8개 한도에 안 셈).
+//   · /cfg?ch= — 칸 구성(100칸) 저장. GET 은 누구나, POST 는 편집 비밀번호(처음 저장할 때 정함, 해시만 저장, 1시간 10번 틀리면 막힘).
+//     저장되면 같은 채널 화면·수집기에 {type:"cfg"} 로 바로 알리고 종류 cfg 로 기억한다. /cfgreset?ch= (보내는 쪽 키 필요) = 비밀번호 지우기(잊었을 때).
 const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
+const PRE = { ...CORS, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, authorization", "access-control-max-age": "86400" };
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
+// 2026-12-09 관심 100칸: 칸 100개 검사·정리(이름의 꺾쇠·따옴표 제거). 틀리면 null
+const cleanCells = (cells) => {
+  if (!Array.isArray(cells) || cells.length !== 100) return null;
+  const txt = (x, n) => String(x == null ? "" : x).replace(/[<>"'`\\]/g, "").slice(0, n); const out = [];
+  for (const c of cells) {
+    if (c === null || c === undefined || c === 0 || c === "") { out.push(null); continue; }
+    if (typeof c !== "object" || !/^[sx]$/.test(String(c.k)) || !/^[0-9A-Za-z_]{1,12}$/.test(String(c.c))) return null;
+    out.push({ k: String(c.k), c: String(c.c), n: txt(c.n, 40), m: txt(c.m, 4) });
+  }
+  return out;
+};
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 // PX_OPEN="1"(wrangler.toml, 2026-12-02 사용자 결정 "나만 보는 거야 상관없어 그냥 보이게 해")이면 기기 등록 없이 모두에게 시세까지 보낸다. 끄려면 값을 "0"으로.
 const strip = (msg) => { try { const j = JSON.parse(msg); delete j.px; delete j.path; if (j.ref_price) { delete j.ref_price.S_n; delete j.ref_price.F_n; } return JSON.stringify(j); } catch { return null; } };
@@ -21,8 +37,54 @@ export class Hub {
     if (this.last === null) { this.last = (await this.ctx.storage.get("last")) || ""; this.pub = this.last ? strip(this.last) : ""; }
   }
   async loadBy(ch) { if (!this.by) this.by = {}; if (!(ch in this.by)) this.by[ch] = (await this.ctx.storage.get("by:" + ch)) || {}; return this.by[ch]; }
+  async cfg(req, ch) {                           // 2026-12-09 관심 100칸 — 칸 구성 저장(채널마다 하나)
+    if (!this.cfgs) this.cfgs = {};
+    if (!(ch in this.cfgs)) this.cfgs[ch] = (await this.ctx.storage.get("cfg:" + ch)) || null;
+    const cur = this.cfgs[ch], pinH = await this.ctx.storage.get("pin:" + ch);
+    if (req.method === "GET") return J({ ok: true, ch, v: cur ? cur.v : 0, at: cur ? cur.at : null, cells: cur ? cur.cells : null, pin: !!pinH });
+    if (req.method !== "POST") return J({ ok: false, why: "GET·POST 만" }, 405);
+    let b = {}; try { b = JSON.parse(await req.text()); } catch { return J({ ok: false, why: "글 꼴 오류" }, 400); }
+    const pin = String(b.pin || ""); const okPin = (x) => /^[0-9A-Za-z]{4,16}$/.test(x);
+    if (!okPin(pin)) return J({ ok: false, why: "비밀번호는 숫자·영문 4~16자" }, 400);
+    const fk = "pinfail:" + ch; let fail = (await this.ctx.storage.get(fk)) || { n: 0, t: 0 };
+    if (Date.now() - fail.t > 3600e3) fail = { n: 0, t: Date.now() };
+    if (fail.n >= 10) return J({ ok: false, why: "비밀번호를 10번 틀려 1시간 동안 막힘" }, 429);
+    let salt = await this.ctx.storage.get("salt:" + ch); if (!salt) { salt = crypto.randomUUID(); await this.ctx.storage.put("salt:" + ch, salt); }
+    const h = await sha(salt + "|" + pin);
+    if (pinH && h !== pinH) { fail.n += 1; await this.ctx.storage.put(fk, fail); return J({ ok: false, why: "비밀번호가 다름", left: 10 - fail.n }, 403); }
+    if (fail.n) await this.ctx.storage.delete(fk);
+    let first = false;
+    if (!pinH) { await this.ctx.storage.put("pin:" + ch, h); first = true; }                 // 처음 저장하는 사람이 정한 비밀번호
+    if (b.newpin !== undefined) { const np = String(b.newpin); if (!okPin(np)) return J({ ok: false, why: "새 비밀번호는 숫자·영문 4~16자" }, 400); await this.ctx.storage.put("pin:" + ch, await sha(salt + "|" + np)); }
+    if (b.check && !Array.isArray(b.cells)) return J({ ok: true, pin: true, first, v: cur ? cur.v : 0 });
+    const clean = cleanCells(b.cells);
+    if (!clean) return J({ ok: false, why: "칸은 100개, 칸마다 {k:s|x, c:코드, n:이름}" }, 400);
+    if (b.v !== undefined && cur && Number(b.v) !== cur.v) return J({ ok: false, why: "다른 기기에서 먼저 바뀜", v: cur.v, at: cur.at, cells: cur.cells }, 409);
+    const nv = await this.saveCfg(ch, clean);
+    return J({ ok: true, v: nv.v, at: nv.at, first });
+  }
+  async saveCfg(ch, clean) {                     // 저장 → 같은 채널 화면·수집기에 바로 알림(종류 cfg 로 기억)
+    if (!this.cfgs) this.cfgs = {};
+    if (!(ch in this.cfgs)) this.cfgs[ch] = (await this.ctx.storage.get("cfg:" + ch)) || null;
+    const cur = this.cfgs[ch];
+    const nv = { v: (cur ? cur.v : 0) + 1, at: new Date().toISOString(), cells: clean };
+    this.cfgs[ch] = nv; await this.ctx.storage.put("cfg:" + ch, nv);
+    const msg = JSON.stringify({ type: "cfg", v: nv.v, at: nv.at, cells: clean });
+    const by = await this.loadBy(ch); by.cfg = msg; await this.ctx.storage.put("by:" + ch, by);
+    for (const s of this.ctx.getWebSockets("s:" + ch)) { try { s.send(msg); } catch {} }
+    return nv;
+  }
   async fetchCh(req, url) {                      // 채널(?ch=) — 종류별 마지막 글을 기억, 승인·기기 구분 없음. 같은 방 안에서 꼬리표(c:채널)로만 나눈다
-    const ch = url.searchParams.get("ch"); const by = await this.loadBy(ch);
+    const ch = url.searchParams.get("ch");
+    if (url.pathname === "/cfg") return this.cfg(req, ch);
+    if (url.pathname === "/cfgreset") {          // 보내는 쪽 키로만: 비밀번호 지우기 + (글에 cells 가 있으면) 칸 구성 저장 — 수집기가 처음 기본 칸을 넣을 때 씀(비밀번호는 사용자가 정하게 둠)
+      let b = {}; try { b = JSON.parse((await req.text()) || "{}"); } catch {}
+      let nv = null;
+      if (b.cells !== undefined) { const clean = cleanCells(b.cells); if (!clean) return J({ ok: false, why: "칸 꼴 오류" }, 400); nv = await this.saveCfg(ch, clean); }
+      if (!b.keep_pin) { await this.ctx.storage.delete("pin:" + ch); await this.ctx.storage.delete("pinfail:" + ch); }
+      return J({ ok: true, ch, pin: b.keep_pin ? !!(await this.ctx.storage.get("pin:" + ch)) : false, v: nv ? nv.v : undefined });
+    }
+    const by = await this.loadBy(ch);
     if (url.pathname === "/last") return new Response("{" + Object.keys(by).map((k) => JSON.stringify(k) + ":" + by[k]).join(",") + "}", { headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426, headers: CORS });
     const pair = new WebSocketPair();
@@ -71,6 +133,7 @@ export class Hub {
       const ch = (tags.find((x) => x.startsWith("c:")) || "").slice(2); if (!ch) return;
       let t = ""; try { t = String(JSON.parse(msg).type || ""); } catch { return; }
       if (!/^[a-z0-9_]{1,16}$/.test(t)) return;
+      if (t[0] === "_") { for (const s of this.ctx.getWebSockets("s:" + ch)) { try { s.send(msg); } catch {} } return; }   // 2026-12-09: '_' 종류는 돌려주기만(기억·저장 안 함)
       const by = await this.loadBy(ch);
       if (!(t in by) && Object.keys(by).length >= 8) return;
       by[t] = msg;
@@ -94,16 +157,17 @@ export class Hub {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
-    if (["/pub", "/approve", "/revoke"].includes(url.pathname)) {
+    if (req.method === "OPTIONS") return new Response(null, { headers: PRE });
+    if (["/pub", "/approve", "/revoke", "/cfgreset"].includes(url.pathname)) {
       const a = req.headers.get("Authorization") || "";
       if (!env.RT_KEY || a !== "Bearer " + env.RT_KEY) return new Response("forbidden", { status: 403 });
       if (url.pathname !== "/pub" && req.method !== "POST") return new Response("POST only", { status: 405 });
-    } else if (url.pathname !== "/sub" && url.pathname !== "/last") {
-      return J({ what: "kospi reach realtime relay", paths: ["/sub (websocket)", "/last"] });
+    } else if (url.pathname !== "/sub" && url.pathname !== "/last" && url.pathname !== "/cfg") {
+      return J({ what: "kospi reach realtime relay", paths: ["/sub (websocket)", "/last", "/cfg?ch="] });
     }
     const ch = url.searchParams.get("ch");
     if (ch !== null && !/^[a-z0-9-]{1,24}$/.test(ch)) return new Response("bad channel", { status: 400, headers: CORS });
+    if ((url.pathname === "/cfg" || url.pathname === "/cfgreset") && !ch) return J({ ok: false, why: "?ch= 필요" }, 400);
     // 채널도 같은 방("hub")을 쓴다 — 방을 따로 두면 깨어 있는 시간이 방마다 따로 쌓여 Cloudflare 무료 한도(하루 13,000 GB·초)를 넘길 수 있다(2026-12-03).
     return env.HUB.get(env.HUB.idFromName("hub")).fetch(req);
   },

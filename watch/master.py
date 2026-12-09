@@ -7,8 +7,8 @@
 import io, json, os, sys, urllib.request, zipfile
 from datetime import datetime, timedelta, timezone
 KST = timezone(timedelta(hours=9))
-SRC = {'K': ('https://new.real.download.dws.co.kr/common/master/kospi_code.mst.zip', 228),
-       'Q': ('https://new.real.download.dws.co.kr/common/master/kosdaq_code.mst.zip', 222)}
+SRC = {'K': ('https://new.real.download.dws.co.kr/common/master/kospi_code.mst.zip', 227),
+       'Q': ('https://new.real.download.dws.co.kr/common/master/kosdaq_code.mst.zip', 221)}
 KIND = {'ST': '주식', 'EF': 'ETF', 'EN': 'ETN', 'RT': '리츠', 'FE': 'ETF', 'MF': '기타', 'DR': '기타', 'IF': '기타', 'BC': '기타', 'SC': '기타', 'FS': '기타', 'IC': '기타'}
 
 
