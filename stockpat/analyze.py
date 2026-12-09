@@ -161,32 +161,39 @@ LCOLS = ['made', 'kind', 'base', 'code', 'h', 'p', 'p0', 'p_adj', 'p_mkt', 'ver'
 
 
 def ledger_load(sd):
-    p = os.path.join(sd, 'ledger', 'pred.csv'); R = []
-    if os.path.exists(p):
-        with open(p, encoding='utf-8') as f: R = list(csv.DictReader(f))
+    """장부 전부(달마다 나눈 ledger/pred/YYYY-MM.csv — 기준일의 달)"""
+    R = []
+    for p in sorted(glob.glob(os.path.join(sd, 'ledger', 'pred', '*.csv'))):
+        with open(p, encoding='utf-8') as f: R += list(csv.DictReader(f))
     return R
 
 
 def ledger_append(sd, rows):
-    p = os.path.join(sd, 'ledger', 'pred.csv'); os.makedirs(os.path.dirname(p), exist_ok=True)
+    """덧붙이기만 — 같은 (종류·기준일·종목·지평)이 이미 있으면 쓰지 않는다(처음 얼린 값을 지킴)"""
     have = {(r['kind'], r['base'], r['code'], r['h']) for r in ledger_load(sd)}
     new = [r for r in rows if (r['kind'], r['base'], r['code'], str(r['h'])) not in have]
-    first = not os.path.exists(p)
-    with open(p, 'a', newline='', encoding='utf-8') as f:
-        w = csv.DictWriter(f, LCOLS)
-        if first: w.writeheader()
-        for r in new: w.writerow({k: r.get(k, '') for k in LCOLS})
+    by = {}
+    for r in new: by.setdefault(f"{r['base'][:4]}-{r['base'][4:6]}", []).append(r)
+    for ym, rs in by.items():
+        p = os.path.join(sd, 'ledger', 'pred', ym + '.csv'); os.makedirs(os.path.dirname(p), exist_ok=True)
+        first = not os.path.exists(p)
+        with open(p, 'a', newline='', encoding='utf-8') as f:
+            w = csv.DictWriter(f, LCOLS)
+            if first: w.writeheader()
+            for r in rs: w.writerow({k: r.get(k, '') for k in LCOLS})
     return len(new)
 
 
 def ledger_score(sd, SD):
     """장부의 예측마다 결과가 났으면 채점 → (종류·지평별 요약, 최근 줄)"""
-    R = ledger_load(sd); out = {}; recent = []
+    R = ledger_load(sd); out = {}; recent = []; IX = {}
     for r in R:
         S = SD.get(r['code'])
         if S is None: continue
-        try: i = S['dates'].index(r['base'])
-        except ValueError: continue
+        ix = IX.get(r['code'])
+        if ix is None: ix = IX[r['code']] = {d: i for i, d in enumerate(S['dates'])}
+        i = ix.get(r['base'])
+        if i is None: continue
         h = int(r['h']); j = i + h
         if j >= len(S['P']): continue
         y = 1.0 if S['P'][j] > S['P'][i] else 0.0
@@ -210,13 +217,16 @@ def ledger_score(sd, SD):
 
 def rt_score(sd, SD):
     """장중 실시간 추정(stockpat/rt.py 가 정해진 시각에 남긴 것)을 그날 KRX 종가 결과로 채점 — 관찰 등급(확정 예측과 따로)"""
-    by = {}
-    for p in sorted(glob.glob(os.path.join(sd, 'rt', '*.csv'))):
+    by = {}; IX = {}
+    for p in sorted(glob.glob(os.path.join(sd, 'rt', '*.csv')))[-60:]:
         with open(p, encoding='utf-8') as f:
             for r in csv.DictReader(f):
                 S = SD.get(r['code']); d = d8(r['date'])
-                if S is None or d not in S['dates']: continue
-                i = S['dates'].index(d)
+                if S is None: continue
+                ix = IX.get(r['code'])
+                if ix is None: ix = IX[r['code']] = {dd: i for i, dd in enumerate(S['dates'])}
+                i = ix.get(d)
+                if i is None: continue
                 if i == 0: continue
                 y = 1.0 if S['P'][i] > S['P'][i - 1] else 0.0
                 try: e = float(r['est']); pm = float(r['p_model']); rr = float(r['r'])
