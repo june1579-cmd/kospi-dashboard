@@ -1,0 +1,27 @@
+# 관심 100칸 — 자료 길 시험(손으로만). 조회만 하고 주문은 하지 않는다. 실전 키 웹소켓(지금판)은 건드리지 않는다.
+name: watch-probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: watch-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2 websockets==15.0.1
+      - name: 시험
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          KIS_MOCK_APP_KEY: ${{ secrets.KIS_MOCK_APP_KEY }}
+          KIS_MOCK_APP_SECRET: ${{ secrets.KIS_MOCK_APP_SECRET }}
+        run: python watch/probe.py
