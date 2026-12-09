@@ -257,7 +257,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
     const inp=R.inputs||R.observed||{}; const extra=R.kind==='post'?Object.assign({},R.observed):inp;
     document.getElementById('inputs').innerHTML=Object.entries(extra).map(([k,v])=>`<div class="mut">${k}</div><div>${v==null?'확인 불가':(+v).toFixed(2)}</div>`).join('');
     const ev=document.getElementById('eval');
-    if(R.kind==='rt'){ev.innerHTML='<p>지금판은 <b class="fail">검증 전</b>입니다. 정해진 시각의 판(09:10·10:00·13:00·14:50)을 바탕으로, 그 뒤의 가격·고가·저가·남은 시간만 다시 반영한 값이라 따로 통과 기준을 거치지 않았습니다. 적중 기록은 정해진 시각의 판으로만 남깁니다.</p>';return;}
+    if(R.kind==='rt'){ev.innerHTML='<p>지금판은 <b class="fail">검증 전</b>입니다. 09:05부터는 장중 판(10:00·13:00·14:50판)과 같은 모형을 지금 가격·지금까지의 하루 폭·남은 시간으로 매번 다시 계산합니다(10:00 전에는 10:00판 모형을 남은 시간 비율로 늘려 씀). 따로 통과 기준을 거치지 않았고, 적중 기록은 정해진 시각의 판으로만 남깁니다.</p>';return;}
     if(!E){ev.textContent='검증 결과가 아직 없습니다.';return;}
     const EI=D.evalI, isNew=NEWB.some(x=>x[0]===S.time)&&S.time!=='b0850';
     const VN={'vol':'일별 변동성','flow':'일별 수급','vol+flow':'일별 둘 다','opt_iv':'장중 옵션 프리미엄','opt_flow':'장중 옵션 거래량·비대칭','opt':'장중 옵션 둘 다'};
@@ -287,7 +287,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
   function rtSet(m){ if(!m||!m.ladders)return; rtAt=Date.now();
     const lv=Array.from({length:m.levels_n||100},(_,i)=>+((i+1)/10).toFixed(1));
     D.rt={kind:'rt',label:'지금판(실시간)',built:m.asof+' KST',for_date:m.for_date,levels:lv,ladders:m.ladders,ref_price:m.ref_price||{},status:[],ts:m.ts,base:m.base,
-      note:m.pm?`프리마켓 지금판 — 08:10판 모형에 지금 NXT 대형주 묶음 등락(${m.pm.x>=0?'+':''}${(+m.pm.x).toFixed(2)}%, ${m.pm.n}종목)을 넣어 다시 봄`+(m.pm.frozen?' · 08:50이 지나 프리마켓 끝 값으로 고정':'')+' · 9:10판이 나오면 장중 지금판으로 바뀜 · 모형은 08:10 값으로 맞춘 것이라 다른 시각에는 검증이 없음':`바탕 ${m.base||'—'}(${String(m.base_asof||'').slice(11)}) · `+(m.has_n?`그 판의 “지금 가격 기준” 분포를 남은 시간에 맞춰 줄여(×${m.scale}) 지금 가격에서 다시 잼`:'09:10판을 지금까지의 고가·저가에서 잘라 다시 나눔 — “지금 가격 기준”은 10:00판부터')+' · 이미 닿은 칸은 100%',grade:'검증 전 — 참고용',rt_ok:true,rt_status:'실시간 수신 중',px:m.px||null,age:m.age||{}};
+      note:m.pm?`프리마켓 지금판 — 08:10판 모형에 지금 NXT 대형주 묶음 등락(${m.pm.x>=0?'+':''}${(+m.pm.x).toFixed(2)}%, ${m.pm.n}종목)을 넣어 다시 봄`+(m.pm.frozen?' · 08:50이 지나 프리마켓 끝 값으로 고정':'')+' · 9:10판이 나오면 장중 지금판으로 바뀜 · 모형은 08:10 값으로 맞춘 것이라 다른 시각에는 검증이 없음':m.live?`${m.base} · ${String(m.asof||'').slice(11,19)} — 남은 장에 지금보다 얼마나 더 오를·내릴지를 지금 가격·지금까지의 하루 폭·남은 시간(×${m.scale})으로 매번 다시 계산`+(m.live_note?` · ${m.live_note}`:'')+' · 이미 닿은 칸은 100%':`바탕 ${m.base||'—'}(${String(m.base_asof||'').slice(11)}) · `+(m.has_n?`그 판의 “지금 가격 기준” 분포를 남은 시간에 맞춰 줄여(×${m.scale}) 지금 가격에서 다시 잼`:'09:10판을 지금까지의 고가·저가에서 잘라 다시 나눔 — “지금 가격 기준”은 10:00판부터')+' · 이미 닿은 칸은 100%',grade:'검증 전 — 참고용',rt_ok:true,rt_status:'실시간 수신 중',px:m.px||null,age:m.age||{}};
     if(m.px){const o={},c=m.ref_price||{};[['S','현물'],['F','선물']].forEach(([k,n])=>{const x=m.px[k];if(!x)return;o[n+' 지금']=x.p;if(c[k+'_c'])o[n+' 전날 종가 대비(%)']=(x.p/c[k+'_c']-1)*100;o[n+' 시가']=x.o;o[n+' 고가(지금까지)']=x.h;o[n+' 저가(지금까지)']=x.l;});
       if(m.px.S&&m.px.F)o['선물 − 현물']=m.px.F.p-m.px.S.p;
       if(m.pm){o['NXT 프리마켓 묶음 지금(%)']=m.pm.x;o['시세 받은 종목 수(30 중)']=m.pm.n;(m.pm.extra||[]).forEach(e=>{o[e.name+' — 중간값']=e.q50;o[e.name+' — 오를 확률(%)']=e.p;});}

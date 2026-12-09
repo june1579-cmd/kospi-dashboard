@@ -134,6 +134,68 @@ def quant(levels, p, sign):
     return out
 
 
+class Live:
+    """2026-12-09(사용자 "지금판 실시간이 변동이 없음"): 09:10판만 있을 때는 고가·저가가 바뀔 때만 표가 바뀌었다.
+    장중 판(10:00·13:00·14:50판)과 같은 모형 — 남은 장에 지금보다 얼마나 더 오를·내릴지(20일 평균 하루 폭·지금까지의 하루 폭으로 위치·폭) — 을
+    지금 시세로 바로 계산해, 가격·고가·저가·남은 시간이 바뀔 때마다 표가 바뀌게 한다. 10:00 전에는 10:00판 모형을 남은 시간 비율로 늘려 쓴다(검증 전)."""
+    TT = (('1000', 600), ('1300', 780), ('1450', 890))
+    def __init__(self): self.t = 0.0; self.M = None; self.park = {}; self.why = ''
+    def models(self):
+        if self.M is not None and time.time() - self.t < 600: return self.M
+        self.t = time.time()
+        try:
+            from reach.intra import LS, PARAMS
+            P = json.load(open(PARAMS)); self.M = {k: LS.load(v) for k, v in P['models'].items() if k.endswith(('_ru', '_rd'))}
+            pre = {}
+            try: pre = json.load(open(os.path.join(DATA, 'pre.json'), encoding='utf-8'))
+            except Exception: pass
+            F = pre.get('features') or {}; d = P.get('daily') or {}
+            ok = pre.get('for_date') == now().strftime('%Y-%m-%d') and F.get('park20') is not None
+            self.park = {'S': F.get('park20') if ok else d.get('park'), 'F': (F.get('fpark20') if ok else d.get('fpark')) or (F.get('park20') if ok else d.get('park'))}
+            self.why = '' if ok else f"06:50판이 오늘 것이 아니라 20일 폭은 학습 때({d.get('date')}) 값"
+        except Exception as e:
+            print('실시간 모형을 읽지 못함 — 예전 방식으로 계산', type(e).__name__, str(e)[:80], flush=True); self.M = {}
+        return self.M
+
+
+def live_ladders(B, st, age, rc, LV):
+    """Live 모형으로 지금 바로 계산한 지금판. 모형이 없으면 None(예전 방식으로 돌아감)"""
+    M = LV.models()
+    if not M: return None
+    import numpy as np, pandas as pd
+    n = now(); hm = n.hour * 60 + n.minute + n.second / 60
+    T, t0 = '1000', 600
+    for k, m0 in LV.TT:
+        if hm >= m0: T, t0 = k, m0
+    sc = min(1.2, max(0.05, (rem(hm) / rem(t0)) ** 0.5))
+    lv = np.array(B['levels'], float); lvl = [float(x) for x in lv]; out = {}; rp = {}; used = False
+    for I in ('S', 'F'):
+        d = st.get(I); mu_, md_ = M.get(f'{T}_{I}_ru'), M.get(f'{T}_{I}_rd')
+        if not d or not d.get('h') or not d.get('l') or mu_ is None or md_ is None: continue
+        p, hi, lo = d['p'], d['h'], d['l']; pk = LV.park.get(I)
+        row = pd.DataFrame([{('park' if I == 'S' else 'fpark'): pk, f'{T}_{I}_rng': 100 * (hi - lo) / p}]).astype(float)
+        up = lambda y: mu_.sf(row, np.asarray(y, float) / sc)[0]            # P(남은 장 고가가 지금보다 y% 이상)
+        dn = lambda y: 1 - md_.sf(row, np.asarray(y, float) / sc)[0]        # P(남은 장 저가가 지금보다 y% 이하), y < 0
+        refs = {'c': (B.get('ref_price') or {}).get(I + '_c'), 'o': d.get('o') or (B.get('ref_price') or {}).get(I + '_o')}
+        rp[I + '_n'] = p
+        for r, ref in refs.items():
+            if not ref: continue
+            rp[f'{I}_{r}'] = ref
+            upx = ref * (1 + lv / 100); dnx = ref * (1 - lv / 100)
+            pu = np.where(hi >= upx - 1e-9, 1.0, up(100 * (upx / p - 1))); pd_ = np.where(lo <= dnx + 1e-9, 1.0, dn(100 * (dnx / p - 1)))
+            for side, pr, sign, ext in (('up', pu, 1, hi), ('dn', pd_, -1, lo)):
+                pr = [round(float(max(0.0, min(1.0, v))) * 100, 1) for v in pr]
+                out[f'{I}_{r}_{side}'] = {'p': pr, 'seen': round((ext / ref - 1) * 100, 1), 'q': {k: (None if v is None else float(v)) for k, v in quant(lvl, pr, sign).items()}}
+        out[f'{I}_n_up'] = {'p': [round(float(v) * 100, 1) for v in up(lv)]}
+        out[f'{I}_n_dn'] = {'p': [round(float(v) * 100, 1) for v in dn(-lv)]}
+        used = True
+    if not used: return None
+    lab = {'1000': '10:00판', '1300': '13:00판', '1450': '14:50판'}[T]
+    return {'v': 1, 'ts': int(time.time() * 1000), 'asof': n.strftime('%Y-%m-%d %H:%M:%S'), 'for_date': B['for_date'], 'base': f'{lab} 모형(지금 시세로 바로 계산)', 'base_asof': n.strftime('%Y-%m-%d %H:%M:%S'),
+            'scale': round(sc, 3), 'has_n': True, 'live': True, 'live_note': LV.why, 'levels_n': len(lv), 'ref_price': rp, 'ladders': out,
+            'px': {k: v for k, v in st.items() if v}, 'age': age or {}, 'rc': rc}
+
+
 def ladders(B, st, age=None, rc=0):
     """지금판: 바탕 판의 분포를 지금 가격·지금까지의 고가·저가·남은 시간으로 다시 본 확률표(검증 전).
     · 10:00판 이후: 바탕 판의 '지금 가격 기준' 분포(남은 장에 x% 더 오를·내릴 확률)를 남은 시간의 제곱근만큼 줄여 지금 가격에서 다시 잰다.
@@ -195,7 +257,7 @@ async def run(a):
     if not a.no_nxt:
         try: W = {x['code']: x['w'] for x in json.load(open(os.path.join(ROOT, 'reach', 'basket.json'), encoding='utf-8'))['stocks']}
         except Exception as e: print('묶음 종목을 읽지 못해 NXT 를 받지 않음', type(e).__name__, flush=True)
-    rws = None; rlast = 0.0; back = 1; boards = Boards(); nob = 0; rc = -1
+    rws = None; rlast = 0.0; back = 1; boards = Boards(); nob = 0; rc = -1; LV = Live()
     # 1초 기록(2026-12-02 사용자 요청 "1초 단위로 확인" — 투자자별 수급은 30초마다만 바뀌어 초 단위 시험에는 체결 자료가 필요):
     # 선물 체결을 1초마다 묶어 가격·누적 거래량·오른 체결량(buy)·내린 체결량(sell)·체결 수와 지수 값을 적는다. 방향은 직전 체결가 대비(같으면 앞 방향).
     tk = None; sec = None; agg = None; lastp = None; dirn = 0; shown = False
@@ -267,7 +329,14 @@ async def run(a):
                                 PB = pre.get((st['N'] or {}).get('p'), (st['N'] or {}).get('n'), hmn_() >= NX_END) if st['N'] else None
                                 out = premsg(st, ages, rc, PB); nob += 1
                                 if nob % 600 == 1: print('9:10판 전 — 시세' + ('·프리마켓 판' if 'ladders' in out else '만') + ' 보냄', now().strftime('%H:%M:%S'), st.get('N'), flush=True)
-                            else: out = ladders(B, st, ages, rc)
+                            else:
+                                out = None
+                                if B.get('asof', '')[-5:] >= '09:05':
+                                    try: out = live_ladders(B, st, ages, rc, LV)
+                                    except Exception as e:
+                                        if not getattr(LV, 'err', 0): print('실시간 모형 계산 오류 — 예전 방식', type(e).__name__, str(e)[:80], flush=True)
+                                        LV.err = 1
+                                if out is None: out = ladders(B, st, ages, rc)
                             # 오늘 1분 경로(코스피200 현물) — 통합 결론의 장중 그래프용(2026-12-03). 5초에 한 번만 붙인다
                             mm_ = now().strftime('%H%M')
                             if st['S'] and st['S'].get('p') and '0900' <= mm_ <= '1530': PATH[mm_] = st['S']['p']
