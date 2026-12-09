@@ -562,7 +562,7 @@
  },
  {
   "date": "2026-12-09",
-  "built": "2026-12-09 15:31 KST",
+  "built": "2026-12-09 21:46 KST",
   "feeds": {
    "tick": {
     "label": "선물 체결 1초 기록",
@@ -571,19 +571,30 @@
      "08:45",
      "15:30"
     ],
-    "n": 8442,
+    "n": 15441,
     "first": "08:45:00",
-    "last": "12:00:55",
-    "step_median_s": 1,
+    "last": "15:34:59",
+    "step_median_s": 1.0,
     "gap_over_s": 15,
-    "gap_n": 0,
-    "gap_max_s": 12,
-    "gap_total_s": 0,
-    "gaps": [],
+    "gap_n": 2,
+    "gap_max_s": 114,
+    "gap_total_s": 131,
+    "gaps": [
+     {
+      "from": "12:00:55",
+      "to": "12:02:49",
+      "sec": 114
+     },
+     {
+      "from": "13:59:43",
+      "to": "14:00:00",
+      "sec": 17
+     }
+    ],
     "late_start": false,
-    "early_end": true,
+    "early_end": false,
     "flags": [
-     "일찍 끝남"
+     "끊김 2번(가장 긴 것 114초)"
     ],
     "state": "살펴볼 것 있음"
    },
@@ -594,14 +605,14 @@
      "08:45",
      "15:45"
     ],
-    "n": 3486,
+    "n": 3862,
     "first": "08:39:47",
-    "last": "15:10:12",
+    "last": "15:49:51",
     "step_median_s": 5,
     "gap_over_s": 60,
-    "gap_n": 15,
+    "gap_n": 16,
     "gap_max_s": 365,
-    "gap_total_s": 1562,
+    "gap_total_s": 1625,
     "gaps": [
      {
       "from": "09:05:59",
@@ -630,10 +641,9 @@
      }
     ],
     "late_start": false,
-    "early_end": true,
+    "early_end": false,
     "flags": [
-     "일찍 끝남",
-     "끊김 15번(가장 긴 것 365초)"
+     "끊김 16번(가장 긴 것 365초)"
     ],
     "state": "살펴볼 것 있음"
    },
@@ -644,10 +654,10 @@
      "09:00",
      "15:30"
     ],
-    "n": 634,
+    "n": 701,
     "first": "08:39:47",
-    "last": "15:10:12",
-    "step_median_s": 35,
+    "last": "15:49:36",
+    "step_median_s": 35.0,
     "gap_over_s": 180,
     "gap_n": 1,
     "gap_max_s": 390,
@@ -660,9 +670,8 @@
      }
     ],
     "late_start": false,
-    "early_end": true,
+    "early_end": false,
     "flags": [
-     "일찍 끝남",
      "끊김 1번(가장 긴 것 390초)"
     ],
     "state": "살펴볼 것 있음"
@@ -674,9 +683,9 @@
      "08:00",
      "20:00"
     ],
-    "n": 240,
+    "n": 732,
     "first": "08:00:00",
-    "last": "11:59:00",
+    "last": "20:11:00",
     "step_median_s": 60,
     "gap_over_s": 180,
     "gap_n": 0,
@@ -684,11 +693,9 @@
     "gap_total_s": 0,
     "gaps": [],
     "late_start": false,
-    "early_end": true,
-    "flags": [
-     "일찍 끝남"
-    ],
-    "state": "살펴볼 것 있음"
+    "early_end": false,
+    "flags": [],
+    "state": "이상 없음"
    },
    "theme": {
     "label": "테마 강세 5분 눈금",
@@ -697,33 +704,17 @@
      "08:05",
      "20:00"
     ],
-    "n": 48,
+    "n": 145,
     "first": "08:00",
-    "last": "11:55",
+    "last": "20:00",
     "want": 144,
-    "missing_n": 97,
-    "missing": [
-     "12:00",
-     "12:05",
-     "12:10",
-     "12:15",
-     "12:20",
-     "12:25",
-     "12:30",
-     "12:35",
-     "12:40",
-     "12:45",
-     "12:50",
-     "12:55"
-    ],
-    "cover_pct": 32.6,
+    "missing_n": 0,
+    "missing": [],
+    "cover_pct": 100.0,
     "late_start": false,
-    "early_end": true,
-    "flags": [
-     "일찍 끝남",
-     "빠진 눈금 97개"
-    ],
-    "state": "살펴볼 것 있음"
+    "early_end": false,
+    "flags": [],
+    "state": "이상 없음"
    },
    "night": {
     "label": "야간선물(약 1분, 직전 밤)",
