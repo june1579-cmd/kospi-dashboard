@@ -162,12 +162,13 @@
   ]
  },
  "relay_channels": [
-  {"k": ":now", "t": "지금판(장중)", "hours": "08:00-20:10"},
-  {"k": ":night", "t": "야간선물", "hours": "18:00-06:05"},
+  {"k": ":now", "t": "지금판(장중 선물 수급)", "hours": "08:25-15:50"},
+  {"k": ":night", "t": "야간선물", "hours": "18:05-06:00"},
   {"k": "money:tick", "ch": "money", "type": "tick", "t": "돈의 흐름", "hours": "08:00-20:10"},
-  {"k": "theme:tick", "ch": "theme", "type": "tick", "t": "테마 강세", "hours": "08:00-20:10"},
-  {"k": "lead:tick", "ch": "lead", "type": "tick", "t": "태양·그림자", "hours": "08:00-20:10"},
-  {"k": "opt:chain", "ch": "opt", "type": "chain", "t": "옵션 행사가별", "hours": "08:55-15:50"},
+  {"k": "theme:tick", "ch": "theme", "type": "tick", "t": "테마 강세", "hours": "08:00-20:00"},
+  {"k": "lead:tick", "ch": "lead", "type": "tick", "t": "태양·그림자", "hours": "08:55-15:35"},
+  {"k": "spat:tick", "ch": "spat", "type": "tick", "t": "종목 패턴", "hours": "09:30-15:40"},
+  {"k": "opt:chain", "ch": "opt", "type": "chain", "t": "옵션 행사가별", "hours": "08:57-20:15"},
   {"k": "usx:px", "ch": "usx", "type": "px", "t": "미국 낮 시세", "hours": "08:00-20:10"}
  ]
 }

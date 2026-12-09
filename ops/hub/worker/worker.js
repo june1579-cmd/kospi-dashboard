@@ -11,7 +11,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods
 const CC = { success: "s", failure: "f", cancelled: "x", skipped: "k", timed_out: "t", neutral: "n", action_required: "a", startup_failure: "u", stale: "x" };
 const EV = { schedule: "S", workflow_dispatch: "D", push: "P", workflow_run: "R", dynamic: "Y" };
 // 실시간 중계 채널: [맥박 이름, 채널(없으면 기본), 글 종류]
-const HB = [["money:tick", "money", "tick"], ["theme:tick", "theme", "tick"], ["lead:tick", "lead", "tick"], ["opt:chain", "opt", "chain"], ["usx:px", "usx", "px"]];
+const HB = [["money:tick", "money", "tick"], ["theme:tick", "theme", "tick"], ["lead:tick", "lead", "tick"], ["spat:tick", "spat", "tick"], ["opt:chain", "opt", "chain"], ["usx:px", "usx", "px"]];   // 자료 수집 현황 registry.json 의 hb 와 같은 이름
 const MEM = {};   // 같은 Worker 안에서 잠깐 묶어 두는 값 { 열쇠: {t, v, p} }
 
 function J(obj, status, extra) {

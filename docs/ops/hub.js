@@ -364,15 +364,16 @@
         if (ns.cnt.stop) m.push('<span class="mini stop">문제 ' + ns.cnt.stop + '</span>');
         if (ns.cnt.late) m.push('<span class="mini late">늦음 ' + ns.cnt.late + '</span>');
         if (n.tool === 'relay') { var rs = toolState('relay'); if (rs.sum) m.push('<span class="mini">' + esc(rs.sum.replace('지금 받는 채널 ', '채널 ')) + '</span>'); }
-        html += '<button class="node s-' + ns.st + '" data-node="' + n.id + '" id="nd-' + n.id + '"><div class="nh">' + dot(ns.st) + esc(n.t) + '</div><div class="ns">' + esc(n.sub || '') + '</div>' + (m.length ? '<div class="nm2">' + m.join('') + '</div>' : '') + '</button>';
+        var est2 = n.agent && ns.st === 'na' && agentState(n.agent).estOnly;
+        html += '<button class="node s-' + ns.st + '" data-node="' + n.id + '" id="nd-' + n.id + '"><div class="nh">' + dot(est2 ? 'est' : ns.st) + esc(n.t) + '</div><div class="ns">' + esc(n.sub || '') + '</div>' + (m.length ? '<div class="nm2">' + m.join('') + '</div>' : '') + '</button>';
       });
       html += '</div></div>';
     });
     $('lanes').innerHTML = html;
     var L = F.loop || [];
     $('loop').innerHTML = '<span class="lt">운영 고리</span>' + L.map(function (n, i) {
-      var ns = nodeState(n), extra = n.queue ? (function () { var q = qCounts(); return ' · 승인 ' + q.appr + ' · 처리 ' + q.todo; })() : '';
-      return (i ? '<span class="ar" aria-hidden="true">' + (i === 1 ? '→' : '←') + '</span>' : '') + '<button class="lp" data-node="' + n.id + '">' + dot(ns.st) + esc(n.t) + '<small>' + esc((n.sub || '') + extra) + '</small></button>';
+      var ns = nodeState(n), extra = n.queue ? (function () { var q = qCounts(); return ' · 승인 ' + q.appr + ' · 처리 ' + q.todo; })() : '', est = n.agent && agentState(n.agent).estOnly;
+      return (i ? '<span class="ar" aria-hidden="true">' + (i === 1 ? '→' : '←') + '</span>' : '') + '<button class="lp" data-node="' + n.id + '">' + dot(est && ns.st === 'na' ? 'est' : ns.st) + esc(n.t) + '<small>' + esc((n.sub || '') + extra) + '</small></button>';
     }).join('');
     drawEdges();
   }
