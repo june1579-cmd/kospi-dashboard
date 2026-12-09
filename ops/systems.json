@@ -272,6 +272,23 @@
    ]
   },
   {
+   "id": "watch",
+   "label": "관심 100칸",
+   "workflows": [
+    "watch-rt",
+    "watch-probe"
+   ],
+   "fresh": [
+    {
+     "br": "watch-data",
+     "path": "last.json",
+     "label": "관심 100칸 마지막 값",
+     "max_h": 30,
+     "trading_only": true
+    }
+   ]
+  },
+  {
    "id": "paper",
    "label": "모의투자 연구소",
    "workflows": [
@@ -474,7 +491,8 @@
     "pages",
     "wake-deploy",
     "ops-hub",
-    "ops-hub-deploy"   ],
+    "ops-hub-deploy"
+   ],
    "claude_tasks": [
     "수리 에이전트",
     "업그레이드 에이전트",
@@ -523,6 +541,7 @@
   "lab-gate.yml": "실험 가지(lab/…) push 때만 도는 시험 문 — 일부러 탈락하는 시험이 있고 판정은 lab-data 가지에 남음(12/08 업그레이드 에이전트)",
   "paper-opt0.yml": "손으로 부르거나 한 번 예약으로 도는 지난 1년치 채우기 — 정기 실행 없음(12/08 업그레이드 에이전트)",
   "paper-try.yml": "시험용 계산 — 아무것도 저장하지 않음, 사람·연구 작업이 손으로 부름(12/08 업그레이드 에이전트)",
-  "ops-hub-deploy.yml": "push 때만 도는 배포(총괄 실시간 창구 — 안 되면 웹판이 GitHub 직접 읽기로 돎)"
+  "ops-hub-deploy.yml": "push 때만 도는 배포(총괄 실시간 창구 — 안 되면 웹판이 GitHub 직접 읽기로 돎)",
+  "stockpat-probe.yml": "push 로 도는 출처 시험(stockpat/probe.py 가 바뀔 때만, 저장 없음) — 12/10 업그레이드 에이전트"
  }
 }
