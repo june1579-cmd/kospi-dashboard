@@ -294,7 +294,7 @@ function drawDetail(d,r){
   var n=d.c.length,lv=liveOf(d.code),h='';
   var last=d.c[n-1],prev=d.c[n-2],chg=fin(prev)?last/prev-1:null;
   var nw=d.now||{},s=d.summ||{},st=d.stats||{};
-  h+='<div class="hd"><div><div class="big">'+won(lv&&fin(lv.p)?lv.p:last)+' <span class="'+cls(lv&&fin(lv.r)?lv.r:chg)+'" style="font-size:16px">'+pct(lv&&fin(lv.r)?lv.r:chg,2)+'</span></div><div class="sm mut">'+(d.mk==='Q'?'코스닥':'코스피')+' · 자료 기준 '+ymd(d.asof)+(lv&&fin(lv.p)?' · 실시간 '+esc(RT.tick.at||''):'')+(d.corp&&d.corp.length?' · 권리 변동 '+d.corp.map(md).join(', ')+'(수정주가로 이음)':'')+'</div></div>';
+  h+='<div class="hd"><div><div class="big" id="dbig">'+won(lv&&fin(lv.p)?lv.p:last)+' <span class="'+cls(lv&&fin(lv.r)?lv.r:chg)+'" style="font-size:16px">'+pct(lv&&fin(lv.r)?lv.r:chg,2)+'</span></div><div class="sm mut">'+(d.mk==='Q'?'코스닥':'코스피')+' · 자료 기준 '+ymd(d.asof)+(lv&&fin(lv.p)?' · 실시간 '+esc(RT.tick.at||''):'')+(d.corp&&d.corp.length?' · 권리 변동 '+d.corp.map(md).join(', ')+'(수정주가로 이음)':'')+'</div></div>';
   h+='<div class="row">'+(d.why||[]).map(function(w){return '<span class="pill">'+({watch:'내 종목',top:'거래대금 상위',list:'방어종목 명단',lead:'태양·그림자 대상'}[w]||w)+'</span>'}).join('')+'</div></div>';
   /* 예측 */
   var g=S.grades||{},adj=S.adj||{};
@@ -483,7 +483,7 @@ function setLive(){var t=RT.tick,ok=!!(t&&RT.relay);$('ldot').className='dot'+(o
   $('ltxt').textContent=ok?('실시간 '+(t.at||'')+' · '+(t.c?t.c.length:0)+'종목'+(t.flow_at?' · 가집계 '+t.flow_at:'')):(RT.saved?'저장된 마지막 값 '+(RT.saved.at||''):'실시간 연결 전(장중 08:00~20:00)')}
 function onTick(m){if(!m||m.type!=='tick'||!m.c)return;RT.tick=m;RT.map={};m.c.forEach(function(c,i){RT.map[c]=i});queue()}
 function queue(){if(RT.timer)return;RT.timer=setTimeout(function(){RT.timer=null;setLive();if(rows.length)table();if(SEL&&DET[SEL]){var lv=liveOf(SEL);if(lv)drawLiveHead()}},400)}
-function drawLiveHead(){/* 상세 머리의 실시간 값만 고친다 — 전체를 다시 그리지 않음 */}
+function drawLiveHead(){/* 상세 머리의 실시간 값만 고친다 — 전체를 다시 그리지 않음 */var el=$('dbig'),lv=liveOf(SEL);if(!el||!lv||!fin(lv.p))return;el.innerHTML=won(lv.p)+' <span class="'+cls(lv.r)+'" style="font-size:16px">'+pct(lv.r,2)+'</span>'+(fin(lv.e)?' <span class="sm mut" style="font-weight:400">실시간 추정 '+pp(lv.e)+'</span>':'')}
 function conn(){try{RT.ws=new WebSocket('wss://'+RT.host+'/sub?ch=spat')}catch(e){return again()}
   RT.ws.onopen=function(){RT.retry=1500};
   RT.ws.onmessage=function(e){if(e.data==='pong')return;try{var m=JSON.parse(e.data);RT.relay=true;onTick(m)}catch(_){}};
