@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>종목 패턴</title>
+<meta name="claude:search" content="한국 주식 개별 종목의 1년 주가 흐름과 투자자별 수급(외국인·기관·개인 등 12구분, 공매도·대차·신용·프로그램)을 보고, 누가 주가를 움직이는지와 1·5·20·60거래일 뒤 오를 확률을 걷기 전진으로 검증해 보여 주는 대시보드. 종목 표에서 고르면 캔들 그래프·누적 순매수·주체 판별표·패턴·적중 기록이 나온다. 종목 수급 분석판, 세력 평단 분석, 주가 방향 예측판.">
 <meta name="description" content="개별 종목의 1년 흐름과 수급 주체(투자자 12구분·공매도·대차·신용·프로그램)를 찾아 패턴을 보고, 1·5·20·60거래일 방향 확률을 걷기 전진으로 내고 채점한다">
 <meta name="robots" content="noindex">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
@@ -162,7 +163,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 (function(){
 'use strict';
 var REPO='june1579-cmd/kospi-dashboard', RAWW='https://raw.githubusercontent.com/'+REPO+'/stockpat-web/';
-var S=null, rows=[], C={}, F={g:'all',q:'',sort:'p1a'}, SEL=null, DET={}, PINS=[];
+var S=null, rows=[], C={}, F={g:'all',q:'',sort:'p1a'}, SEL=null, DET={}, PINS=[], WEB=/github\.io$/.test(location.hostname), ART=null;
 var RT={host:'kospi-rt-relay.june1579.workers.dev',ws:null,retry:1500,tick:null,relay:false,timer:null,saved:null,map:{}};
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -198,6 +199,7 @@ function load(first){
     drawAll();
     if(first&&/^[0-9A-Z]{6}$/.test(h))openStock(h);
     if(first)loadLast();
+    if(first&&!WEB)fetch('data/s/list.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.codes){ART={};j.codes.forEach(function(c){ART[c]=1});table()}}).catch(function(){});
   }).catch(function(e){$('err').hidden=false;$('err').textContent='자료를 못 읽었습니다('+e.message+'). 잠시 뒤 다시 열어 주세요.'});
 }
 function drawAll(){stamp();tiles();filters();table();verification();patterns();ledger();method()}
@@ -250,7 +252,7 @@ function table(){
     var ag=r.agree?r.agree[0]+'/'+r.agree[1]:'—';
     var acc=fin(r.acc1)?Math.round(r.acc1*100)+'%<span class="xs mut">('+r.n1+')</span>'+(r.ok1?' <span class="pill pass">통과</span>':''):'—';
     var w=(r.why||'').split('').map(function(c){return {W:'내',T:'상위',L:'명단',S:'태양'}[c]}).filter(Boolean);
-    h+='<tr class="clk'+(SEL===r.code?' sel':'')+'" data-c="'+r.code+'"><td class="nm"><b>'+esc(r.name)+'</b><span class="xs mut">'+r.code+' '+(r.mk==='Q'?'코스닥':'코스피')+'</span>'+(mine(r)?' <span class="tag">내 종목</span>':'')+'</td>'
+    h+='<tr class="clk'+(SEL===r.code?' sel':'')+'" data-c="'+r.code+'"><td class="nm"><b>'+esc(r.name)+'</b><span class="xs mut">'+r.code+' '+(r.mk==='Q'?'코스닥':'코스피')+'</span>'+(mine(r)?' <span class="tag">내 종목</span>':'')+(ART&&!ART[r.code]?' <span class="xs mut" title="이 화면에는 상세가 없음 — 웹판에서">·</span>':'')+'</td>'
       +'<td class="num">'+won(cur)+(lv&&fin(lv.p)?'<span class="dot on" title="실시간" style="margin-left:4px;width:6px;height:6px"></span>':'')+'</td><td class="num '+cls(chg)+'">'+pct(chg,2)+'</td>'
       +'<td class="l">'+who+'</td><td>'+prob(fin(r.p1a)?r.p1a:r.p1)+(fin(r.p1a)?'':'<span class="xs mut">*</span>')+'</td><td>'+prob(r.p5)+'</td><td>'+prob(r.p20)+'</td><td>'+prob(r.x1)+'</td><td class="num">'+acc+'</td><td class="l">'+(pats||'')+'</td><td class="num">'+ag+'</td><td class="l sm">'+esc(r.theme||'')+(fin(r.tstrong)?' <span class="chip b">강세 '+r.tstrong+'위</span>':'')+'</td></tr>';
   });
@@ -277,14 +279,15 @@ function addStock(){
 function getDetail(c){
   if(DET[c])return Promise.resolve(DET[c]);
   function gz(url){return fetch(url,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);if(!('DecompressionStream' in window))throw new Error('압축 풀기 지원 안 됨');return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()})}
-  return gz(RAWW+'s/'+c+'.json.gz?t='+Math.floor(Date.now()/300000)).catch(function(){return fetch('data/s/'+c+'.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}).then(function(j){DET[c]=j;return j});
+  var loc=function(){return fetch('data/s/'+c+'.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})};
+  return (WEB?gz(RAWW+'s/'+c+'.json.gz?t='+Math.floor(Date.now()/300000)).catch(loc):loc()).then(function(j){DET[c]=j;return j});
 }
 function openStock(c){
   SEL=c;var r=rows.filter(function(x){return x.code===c})[0];
   $('det').hidden=false;$('dtitle').textContent=(r?r.name+' ('+c+')':c)+' — 종목 상세';$('dbody').innerHTML='<p class="mut">불러오는 중…</p>';
   try{history.replaceState(null,'','#'+c)}catch(e){}
   table();
-  getDetail(c).then(function(d){if(SEL===c)drawDetail(d,r)}).catch(function(e){$('dbody').innerHTML='<p class="err">종목 상세를 못 읽었습니다('+esc(e.message)+'). 이 종목 자료가 아직 없거나 첫 수집 중일 수 있습니다.</p>'});
+  getDetail(c).then(function(d){if(SEL===c)drawDetail(d,r)}).catch(function(e){$('dbody').innerHTML=WEB?'<p class="err">종목 상세를 못 읽었습니다('+esc(e.message)+'). 이 종목 자료가 아직 없거나 첫 수집 중일 수 있습니다.</p>':'<p class="note">이 화면(claude.ai 대시보드)에는 내 종목·확률이 크게 쏠린 종목·거래대금 상위 등 100종목의 상세만 들어 있습니다. 이 종목의 상세는 웹판(종목 패턴)에서 볼 수 있습니다.</p>'});
   setTimeout(function(){$('det').scrollIntoView({behavior:'smooth',block:'start'})},50);
 }
 function drawDetail(d,r){

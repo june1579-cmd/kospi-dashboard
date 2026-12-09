@@ -597,7 +597,19 @@ def main():
         for c, det in web.items():
             with gzip.open(os.path.join(a.web, 's', c + '.json.gz'), 'wt', encoding='utf-8', compresslevel=9) as f: f.write(json.dumps(det, ensure_ascii=False, separators=(',', ':')))
         open(os.path.join(a.web, 'sum.json'), 'w', encoding='utf-8').write(s)
-        log('종목 상세', len(web), '개 →', a.web)
+        # claude.ai 대시보드용 묶음(art/): 그 화면은 바깥 주소를 못 읽어 종목 상세를 파일로 함께 올린다 — 내 종목 + 확률이 크게 쏠린 종목 + 거래대금 상위 + 명단 상위(최대 100)
+        ic = {k: i for i, k in enumerate(COLS)}; R_ = [r for r in rows if r[ic['c']] is not None]
+        pick = [r[0] for r in R_ if 'W' in (r[ic['why']] or '')]
+        pv = lambda r: r[ic['p1a']] if r[ic['p1a']] is not None else (r[ic['p1']] if r[ic['p1']] is not None else 0.5)
+        pick += [r[0] for r in sorted([r for r in R_ if (r[ic['adv']] or 0) >= 30], key=lambda r: -abs(pv(r) - 0.5))[:45]]
+        pick += [r[0] for r in sorted(R_, key=lambda r: -(r[ic['adv']] or 0))[:30]]
+        pick += [r[0] for r in sorted([r for r in R_ if r[ic['st_rank']]], key=lambda r: r[ic['st_rank']])[:15]]
+        pick = [c for c in dict.fromkeys(pick) if c in web][:100]
+        art = os.path.join(a.web, 'art', 's'); os.makedirs(art, exist_ok=True)
+        for f_ in glob.glob(os.path.join(art, '*.json')): os.remove(f_)
+        for c in pick: open(os.path.join(art, c + '.json'), 'w', encoding='utf-8').write(json.dumps(web[c], ensure_ascii=False, separators=(',', ':')))
+        json.dump({'built': made, 'codes': pick}, open(os.path.join(art, 'list.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        log('종목 상세', len(web), '개 →', a.web, '· claude.ai 묶음', len(pick), '개')
     log('끝')
     return 0
 
