@@ -12,7 +12,7 @@
       (시험: 같은 키 두 번째 접속은 'ALREADY IN USE appkey' 로 거절 → 토막이 바뀔 때 앞 작업이 놓을 때까지 5초마다 다시 붙음)
   · 투자자별(종목): 외국계 창구(회원사 glob_*, 위쪽 40칸 약 90초·나머지 약 5분) · 프로그램 순매수(통합, 같은 주기)
       · 외국인·기관 가집계(거래소가 09:30·10:00·11:20·13:20·14:30 에 고친 뒤 한 바퀴) · 장 마감 뒤 확정 개인·외국인·기관(15:45·16:10·18:05)
-  · 코스피·코스닥 = 돈의 흐름 실시간(money 채널)의 지수·시장 투자자별·프로그램 재사용 + 시장 전체 호가 잔량(업종 현재지수, 6초)
+  · 코스피·코스닥 = 돈의 흐름 실시간(money 채널)의 지수·시장 투자자별·프로그램 재사용 + 시장 전체 호가 잔량(업종 현재지수, 10초)
   · 코스피200 지수·주간 선물 = 장중 도달 확률 지금판(기본 채널) 재사용 + 선물 호가 5단계 합(모의 키 웹소켓 H0IFASP0)
     야간(18:00~06:00) = 통합 결론 야간 중계(기본 채널 px.G) + 야간 호가 조회(CM, 5초)
   · QQQ·SOXX·엔비디아·마이크론 = 낮(08:00~20:10)은 미국 낮 시세(usx 채널) 재사용, 밤은 이 작업이 해외 호가 조회(가격·10단계 합, 5초). 낮에도 호가 합은 10초마다
@@ -391,7 +391,7 @@ def rest_loop(k, A, H):
             continue
         # 2) 지수 시장 전체 호가 잔량(+값) — 6초
         idx = [x for x in ('KOSPI', 'KOSDAQ', 'K200') if x in sp]
-        if A.mode == 'day' and trade and idx and 8 * 60 + 59 <= m < 15 * 60 + 46 and t - last['idx'] >= 6:
+        if A.mode == 'day' and trade and idx and 8 * 60 + 59 <= m < 15 * 60 + 46 and t - last['idx'] >= 10:     # 시장 전체 호가 잔량은 천천히 바뀜 — 10초(같은 키 아끼기)
             last['idx'] = t
             for key in idx:
                 v = do_index(k, key)
@@ -401,7 +401,7 @@ def rest_loop(k, A, H):
                 if time.time() - o.get('tf', 0) > 8: setq(key, v, 'r'); put_pt(key, v['p'], v.get('b'))     # 돈의 흐름 값이 8초 넘게 안 오면 이 값으로
                 else: setq(key, {kk: v[kk] for kk in ('o', 'h', 'l', 'up', 'dn', 'm') if v.get(kk) is not None})
                 set_ob(key, a, dd, src='r')
-            S.cad['idx'] = 6; continue
+            S.cad['idx'] = 10; continue
         # 3) 선물 호가 — 주간은 웹소켓이 10초 넘게 안 줄 때만 3초, 야간(18:00~06:00)은 5초
         if 'K200F' in sp:
             fo = S.q.get('K200F') or {}
