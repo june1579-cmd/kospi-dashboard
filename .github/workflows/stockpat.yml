@@ -18,7 +18,7 @@ on:
       mode: {description: 'evening = 수집+분석 · morning = 아침 보정만 · analyze = 분석만(호출 없음) · sample = 시험 수집(codes)', default: 'evening'}
       codes: {description: 'sample 일 때 받을 종목(쉼표)', default: ''}
       gap: {description: '한국투자 호출 간격(초)', default: '0.35'}
-      budget: {description: '수집 예산(분)', default: '150'}
+      budget: {description: '수집 예산(분)', default: '200'}
 permissions:
   actions: write      # 깨우기 중복 확인(ops/wake/guard.py)
   contents: write
@@ -73,7 +73,7 @@ jobs:
           if [ "${{ steps.m.outputs.mode }}" = "sample" ]; then
             python stockpat/collect.py --sd _sd --td _td --codes "${{ github.event.inputs.codes }}" --gap "${{ github.event.inputs.gap || '1.0' }}" --budget-min "${{ github.event.inputs.budget || '25' }}" --commit-min 8
           else
-            python stockpat/collect.py --sd _sd --td _td --gap "${{ github.event.inputs.gap || '0.35' }}" --budget-min "${{ github.event.inputs.budget || '150' }}"
+            python stockpat/collect.py --sd _sd --td _td --gap "${{ github.event.inputs.gap || '0.35' }}" --budget-min "${{ github.event.inputs.budget || '200' }}"
           fi
       - name: 웹판 가지(stockpat-web) 받기 — 종목 상세는 main 을 무겁게 하지 않으려고 따로(저녁마다 한 커밋으로 덮어씀)
         if: ${{ steps.m.outputs.mode != 'sample' }}

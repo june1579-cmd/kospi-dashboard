@@ -1,0 +1,78 @@
+# 종목 패턴 실시간 (2026-12-09 사용자 선택 "장중 실시간까지")
+#   종목별 현재가·실시간 추정(오늘 종가가 어제보다 높을 확률 — 관찰, 확정 예측과 따로 채점)·외국인/기관 가집계·종목 프로그램을 중계(spat 채널)로 보낸다 → 웹판 docs/stockpat/ 가 받는다.
+#   값이 오는 길: 시세·가집계(상위) = 테마 강세 실시간이 받는 값을 stockpat/hook.py 가 spatpx 채널로 함께 보낸 것(한국투자 호출 0) ·
+#                관심 종목(최대 60) 가집계·프로그램만 이 작업이 10분마다 직접 조회(정규장만, 평균 초당 0.2건 안팎).
+#   세 시간대: 08:01 → 12:00 · 11:58 → 16:00 · 15:58 → 20:02(15:30 뒤에는 추정 없이 시세만). 자기 줄(stockpat-rt-am/pm/eve)에서만 돈다. 주문 없음, KRX 로그인 없음, 카카오톡 없음.
+#   끝나면 마지막 값을 docs/stockpat/data/last.json(main)에, 정해진 시각의 실시간 추정 기록을 stockpat-data 가지 rt/ 에 남긴다(저녁 분석이 채점).
+name: stockpat-rt
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '1 23 * * 0-4'    # 08:01 KST 월~금
+    - cron: '58 2 * * 1-5'    # 11:58 KST 월~금
+    - cron: '58 6 * * 1-5'    # 15:58 KST 월~금
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: stockpat-rt-${{ (contains(github.event.schedule || github.event.inputs.slot || '', '1 23') && 'am') || (contains(github.event.schedule || github.event.inputs.slot || '', '58 2 ') && 'pm') || (contains(github.event.schedule || github.event.inputs.slot || '', '58 6 ') && 'eve') || 'manual' }}
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 270
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2 websockets==15.0.1
+      - name: 받기 → 계산 → 중계
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          HM=$(date +%H%M); U="${{ github.event.inputs.until }}"
+          if [ -z "$U" ]; then if [ "$HM" -lt 1155 ]; then U=12:00; elif [ "$HM" -lt 1555 ]; then U=16:00; else U=20:02; fi; fi
+          # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(theme-rt·lead-rt 와 같은 식) — 찍지 않는다
+          RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python stockpat/rt.py --until "$U" --out _out
+      - name: 저장(마지막 값 → main · 실시간 추정 기록 → stockpat-data 가지)
+        if: ${{ always() }}
+        run: |
+          git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
+          if [ -f _out/last.json ]; then
+            for i in 1 2 3 4 5; do
+              git fetch -q origin main && git reset -q --hard origin/main && mkdir -p docs/stockpat/data && cp _out/last.json docs/stockpat/data/last.json && git add docs/stockpat/data/last.json || { sleep 8; continue; }
+              git diff --cached --quiet && { echo "마지막 값 변경 없음"; break; }
+              git commit -q -m "종목 패턴 실시간 마지막 값 $(date '+%Y-%m-%d %H:%M')" && git push -q origin HEAD:main && { echo "마지막 값 올림"; break; } || sleep 8
+            done
+          else echo "마지막 값 없음(보낸 적 없음)"; fi
+          ls _out/rt/*.csv >/dev/null 2>&1 || { echo "실시간 추정 기록 없음"; exit 0; }
+          git clone -q --depth 1 -b stockpat-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _sd || { echo "자료 가지 없음 — 건너뜀"; exit 0; }
+          for i in 1 2 3 4 5; do
+            ( cd _sd && git fetch -q origin stockpat-data && git reset -q --hard origin/stockpat-data )
+            python3 - <<'PY'
+          import csv, glob, os
+          for p in glob.glob('_out/rt/*.csv'):
+              q = os.path.join('_sd', 'rt', os.path.basename(p)); os.makedirs(os.path.dirname(q), exist_ok=True)
+              rows = {}; head = None
+              for src in (q, p):
+                  if not os.path.exists(src): continue
+                  with open(src, encoding='utf-8') as f:
+                      rd = csv.DictReader(f); head = head or rd.fieldnames
+                      for r in rd: rows[(r['t'], r['code'])] = r
+              with open(q, 'w', newline='', encoding='utf-8') as f:
+                  w = csv.DictWriter(f, head); w.writeheader(); [w.writerow(rows[k]) for k in sorted(rows)]
+          PY
+            cd _sd && git add -A rt && { git diff --cached --quiet && { echo "변경 없음"; exit 0; }; git commit -q -m "종목 패턴 실시간 추정 기록 $(date '+%Y-%m-%d %H:%M')"; git push -q origin HEAD:stockpat-data && { echo "기록 올림"; exit 0; }; }; cd ..; sleep 8
+          done

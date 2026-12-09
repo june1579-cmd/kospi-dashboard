@@ -208,6 +208,29 @@ def ledger_score(sd, SD):
     return summ, recent[:200], len(R)
 
 
+def rt_score(sd, SD):
+    """장중 실시간 추정(stockpat/rt.py 가 정해진 시각에 남긴 것)을 그날 KRX 종가 결과로 채점 — 관찰 등급(확정 예측과 따로)"""
+    by = {}
+    for p in sorted(glob.glob(os.path.join(sd, 'rt', '*.csv'))):
+        with open(p, encoding='utf-8') as f:
+            for r in csv.DictReader(f):
+                S = SD.get(r['code']); d = d8(r['date'])
+                if S is None or d not in S['dates']: continue
+                i = S['dates'].index(d)
+                if i == 0: continue
+                y = 1.0 if S['P'][i] > S['P'][i - 1] else 0.0
+                try: e = float(r['est']); pm = float(r['p_model']); rr = float(r['r'])
+                except Exception: continue
+                by.setdefault(r['t'], []).append((e, pm, rr, y, d))
+    out = {}
+    for t, v in sorted(by.items()):
+        a = np.array([x[:4] for x in v], float)
+        e, pm, rr, y = a[:, 0], a[:, 1], a[:, 2], a[:, 3]
+        out[t] = {'n': len(v), 'days': len({x[4] for x in v}), 'acc': r_(np.mean((e > 0.5) == (y == 1)), 4), 'brier': r_(np.mean((e - y) ** 2), 4),
+                  'brier_eve': r_(np.mean((pm - y) ** 2), 4), 'acc_sign': r_(np.mean((rr > 0) == (y == 1)), 4)}
+    return out
+
+
 # ─────────────────────────────── 본 계산
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--sd', required=True); ap.add_argument('--mode', default='evening'); ap.add_argument('--out', default=os.path.join(ROOT, 'docs', 'stockpat', 'data'))
@@ -447,6 +470,7 @@ def main():
                              'p_mkt': '' if pm is None else pm, 'ver': VER})
     n_new = ledger_append(a.sd, led_rows) if a.mode == 'evening' else 0
     led_sum, led_recent, led_n = ledger_score(a.sd, SD)
+    rts = rt_score(a.sd, SD)
     log('장부: 새로 얼린 줄', n_new, '· 전체', led_n)
     if adj_state is not None:
         adj_state['p1'] = {c: r_(p, 5) for c, p in now_p[1].items()}; adj_state['px1'] = {c: r_(p, 5) for c, p in now_px.get(1, {}).items()}; adj_state['beta'] = {c: r_(SD[c]['beta'][-1], 4) for c in now_p[1]}
@@ -507,7 +531,7 @@ def main():
                'o': [r_(v, 1) for v in S['O'][sl]], 'h': [r_(v, 1) for v in S['H'][sl]], 'l': [r_(v, 1) for v in S['L'][sl]], 'c': [r_(v, 1) for v in S['P'][sl]],
                'v': [None if not np.isfinite(v) else int(v) for v in S['vol'][sl]],
                'cum': {g: [r_((S['cum'][g][t] - (S['cum'][g][k0 - 1] if k0 > 0 else 0.0)) / 100.0, 1) for t in range(k0, n)] for g in C.GA},
-               'cost': {g: [r_(v, 1) for v in S['cost'][g][sl]] for g in ('frgn', 'orgn', 'prsn', 'frgn_reg', 'fund', 'pe', 'etc_corp') if g in S['cost']},
+               'cost': {g: [r_(v, 1) for v in S['cost'][g][sl]] for g in sorted({'frgn_reg', 'orgn', 'prsn', 'fund', 'pe', 'etc_corp'} | {x_ for x_ in (main_g, summ['driver'], summ['lead']) if x_}) if g in S['cost']},
                'sr': [r_(v, 2) for v in S['s_rt'][sl]], 'lb': [None if not np.isfinite(v) else int(v) for v in S['l_bal'][sl]], 'cr': [r_(v, 2) for v in S['c_rate'][sl]],
                'pg': [r_(v, 1) for v in (S['p_cum'][sl] - (S['p_cum'][k0 - 1] if k0 > 0 else 0))],
                'owners': [{k: (r_(v, 4) if isinstance(v, float) else v) for k, v in o.items()} for o in orow], 'summ': {k: (r_(v, 3) if isinstance(v, float) else v) for k, v in summ.items()},
@@ -555,7 +579,7 @@ def main():
            'status': status, 'collect': {'updated': ST.get('updated'), 'left': ST.get('left'), 'calls': ST.get('calls'), 'errors': ST.get('errors'), 'end': ST.get('end')},
            'grades': {str(h): res[h] for h in HS}, 'grades_x': {str(h): resx[h] for h in HX}, 'adj': adj, 'patterns': pat_out, 'pattern_base': base_pat, 'owners_cnt': owners_cnt,
            'coefs': {str(h): v[:20] for h, v in coefs.items()}, 'base_now': {str(h): r_(v, 4) for h, v in base_now.items()},
-           'ledger': {'n': led_n, 'new': n_new, 'summary': led_sum, 'recent': led_recent[:60]},
+           'ledger': {'n': led_n, 'new': n_new, 'summary': led_sum, 'recent': led_recent[:60]}, 'rt_score': rts,
            'verdict': {'built': O.get('vbuilt'), 'stage': O.get('vstage'), 'now': {m: {'base': v['base'], 'h': {str(h): x for h, x in v['h'].items()}} for m, v in vnow.items()}},
            'boards': {'theme_day': O.get('theme_day'), 'lead_asof': O.get('lead_asof'), 'short_bal_date': O.get('short_bal_date'), 'list_n': len(O['list'])},
            'gname': C.GN, 'pname': C.PNAME, 'cols': COLS, 'rows': rows, 'rules': {'grade': rules['grade']['text'], 'adj': rules['market_adjust']['text'], 'pat': rules['patterns']['text']}}

@@ -55,8 +55,9 @@ def quotes(k, codes, mkt='UN', early=None, n_early=0):
     return out, bad
 
 
-def gajip(k):
-    """외국인·기관 가집계 상위(코스피·코스닥 × 외국인·기관 × 순매수·순매도 상위 30) → {코드: 외국인+기관 순매수 억원}"""
+def gajip(k, detail=None):
+    """외국인·기관 가집계 상위(코스피·코스닥 × 외국인·기관 × 순매수·순매도 상위 30) → {코드: 외국인+기관 순매수 억원}
+    detail 이 있으면 {코드: (외국인, 기관) 억원} 도 채운다(종목 패턴 stockpat/hook.py 용, 2026-12-09 — 호출은 그대로)"""
     out = {}; ok = 0
     for mk in ('0001', '1001'):
         for etc in ('1', '2'):
@@ -67,7 +68,9 @@ def gajip(k):
                 ok += 1
                 for o in r.get('output') or []:
                     c = o.get('mksc_shrn_iscd'); f = fnum(o.get('frgn_ntby_tr_pbmn')); g = fnum(o.get('orgn_ntby_tr_pbmn'))
-                    if c and f is not None and g is not None: out[c] = round((f + g) / 100, 1)
+                    if c and f is not None and g is not None:
+                        out[c] = round((f + g) / 100, 1)
+                        if detail is not None: detail[c] = (round(f / 100, 1), round(g / 100, 1))
     return (out if ok else None)
 
 
@@ -124,6 +127,11 @@ def main():
         from lead import hook as lead_hook
         codes, n_lead = lead_hook.order(codes)
     except Exception as e: lead_hook = None; n_lead = 0; print('lead 고리 없음(테마 강세는 그대로):', type(e).__name__, flush=True)
+    # 종목 패턴(stockpat, 2026-12-09): 한 바퀴를 다 받은 뒤 그 대상 종목 값과 가집계를 중계 spatpx 채널로도 보낸다. 한국투자 호출은 늘지 않고, 실패해도 테마 강세는 그대로 돈다
+    sp_hook = None; GJD = {}
+    try:
+        from stockpat import hook as sp_hook
+    except Exception as e: sp_hook = None; print('종목 패턴 고리 없음(테마 강세는 그대로):', type(e).__name__, flush=True)
     try: BASE = json.load(open(os.path.join(ROOT, 'theme', 'data', 'base.json'), encoding='utf-8'))
     except Exception: BASE = {}
     base = BASE.get('share') or None
@@ -208,12 +216,15 @@ def main():
             ev = (lambda o, _t=t0: lead_hook.push(o, _t, today)) if (lead_hook is not None and n_lead and ss == 'reg' and not a.once) else None
             q, bad = quotes(k, codes, early=ev, n_early=n_lead)
             if len(q) < 0.7 * len(codes): raise RuntimeError(f'시세 {len(q)}/{len(codes)}개뿐(실패한 호출 {bad})')
+            if sp_hook is not None and not a.once:
+                try: sp_hook.push(q, GJD, fl_at, t0, today, ss)
+                except Exception: pass
             if first is None: first = {c: v[2] for c, v in q.items()}
             if ss == 'pre': snap = {c: (100.0 * (v[0] / v[1] - 1), v[2]) for c, v in q.items() if v[2] > 0 and (first.get(c, 0) == 0 or v[2] != first.get(c))}
             else: snap = {c: (100.0 * (v[0] / v[1] - 1), v[2]) for c, v in q.items() if v[2] > 0}
             if (ss in ('reg', 'after') or a.once) and time.time() - fl_t >= 120:
-                fl_t = time.time(); x = gajip(k)
-                if x is not None: fl = x; fl_at = now().strftime('%H:%M:%S')
+                fl_t = time.time(); gjd = {}; x = gajip(k, gjd)
+                if x is not None: fl = x; fl_at = now().strftime('%H:%M:%S'); GJD = gjd
             if ((ss == 'reg' or (ss == 'after' and n.hour * 60 + n.minute < 15 * 60 + 45)) or a.once) and time.time() - sv_t >= 170:
                 sv_t = time.time(); x = sector_inv(k, M['sectors'])
                 if x: sv = x; sv_at = now().strftime('%H:%M:%S')
