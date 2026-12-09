@@ -323,10 +323,46 @@ def do_us(k, sym):
     return out
 
 
+def add_pts(key, pairs, ss=None):
+    """(분, 값) 여럿을 오늘 선에 넣는다(이미 있는 분은 그대로). 선이 없으면 아무것도 안 함"""
+    n = 0
+    with S.lock:
+        s = S.ser.get(key)
+        if not s or (ss and s.get('ss') != ss): return 0
+        for mm, p in pairs:
+            if p and s['x0'] <= mm <= s['x1'] + 1 and mm not in s['pts']: s['pts'][mm] = p; n += 1
+    if n: S.sa_now = True
+    return n
+
+
+def fut_bars(k, code, night, sess_d, hh):
+    """선물 1분봉 한 쪽(끝 시각 hh 부터 거슬러 약 100개) → [(분, 값)], 가장 이른 'HHMMSS', 응답 정상 여부. 야간은 자정 뒤를 24시 넘김으로 적는다"""
+    r = k.get(FQ + 'inquire-time-fuopchartprice', 'FHKIF03020200', {'FID_COND_MRKT_DIV_CODE': 'CM' if night else 'F', 'FID_INPUT_ISCD': code, 'FID_HOUR_CLS_CODE': '60',
+                                                                   'FID_PW_DATA_INCU_YN': 'Y', 'FID_FAKE_TICK_INCU_YN': 'N', 'FID_INPUT_DATE_1': sess_d.strftime('%Y%m%d'), 'FID_INPUT_HOUR_1': hh}, tries=1)
+    ok = r.get('rt_cd') == '0'; out = []; first = None
+    for x in r.get('output2') or []:
+        if not isinstance(x, dict) or x.get('stck_bsop_date') != sess_d.strftime('%Y%m%d') or not x.get('stck_cntg_hour'): continue
+        h = x['stck_cntg_hour']; hr = int(h[:2]); d = sess_d + timedelta(days=1) if hr >= 24 else sess_d
+        mm = at_min(d, f'{hr % 24:02d}:{h[2:4]}'); out.append((mm, fnum(x.get('futs_prpr'))))
+        first = h if first is None or h < first else first
+    return out, first, ok
+
+
+def us_bars(k, sym):
+    r = k.get(OQ + 'inquire-time-itemchartprice', 'HHDFS76950200', {'AUTH': '', 'EXCD': 'NAS', 'SYMB': sym, 'NMIN': '1', 'PINC': '1', 'NEXT': '', 'NREC': '120', 'FILL': '', 'KEYB': ''}, tries=1)
+    out = []
+    for x in r.get('output2') or []:
+        ky, kh, p = x.get('kymd', ''), x.get('khms', ''), fnum(x.get('last'))
+        if p and len(ky) == 8 and len(kh) >= 4:
+            out.append((int(datetime(int(ky[:4]), int(ky[4:6]), int(ky[6:]), int(kh[:2]), int(kh[2:4]), tzinfo=KST).timestamp() // 60), p))
+    return out, r.get('rt_cd') == '0'
+
+
 # ───────────────────────── 조회 일꾼(따로 도는 실 하나) ─────────────────────────
 def rest_loop(k, A, H):
     last = {'q': 0.0, 'idx': 0.0, 'fob': 0.0, 'us': 0.0, 'bf': 0.0}
-    due = {}; est_done = {}; fin_done = {}; bf_q = []; bf_seen = set(); err_hist = []
+    due = {}; est_done = {}; fin_done = {}; bf_q = []; bf_seen = set(); err_hist = []; bf_try = {}
+    bf_fut = {}; us_done = set()      # 선물 세션별 앞부분 채우기 상태 · 미국 최근 2시간 채운 종목
     usref = {}            # 밤 미국 기준가(한국투자 base) — 등락은 base 대비
     while not S.stop:
         if not S.started: time.sleep(0.3); continue
@@ -421,6 +457,30 @@ def rest_loop(k, A, H):
                 if todo:
                     c = todo[0]; done.add(c); set_inv(c, 'fn', do_fin(k, c, d.strftime('%Y%m%d')))
                     S.fin_last = FIN_AT[slot]; continue
+        # 8a) 선물 오늘 선 앞부분(세션마다 한 번, 약 100분씩 거슬러) — 주간 08:45~ · 야간 18:00~
+        fo = S.q.get('K200F') or {}
+        if 'K200F' in sp and fo.get('p') and t - last['bf'] >= 2:
+            night = fo.get('ss') == 'night'
+            sd = ((n - timedelta(days=1)).date() if n.hour < 12 else n.date()) if night else d
+            sk = ('n' if night else 'd', sd.isoformat()); stt = bf_fut.setdefault(sk, {'hh': None, 'tries': 0, 'done': False})
+            if not stt['done'] and (night or (trade and m >= 8 * 60 + 46)):
+                last['bf'] = t
+                code = fo.get('code') or front_code()[0]
+                if stt['hh']: hh = stt['hh']
+                elif night: hh = '300000' if 6 <= n.hour < 18 else f'{(n.hour + 24) if n.hour < 12 else n.hour:02d}{n.minute:02d}00'
+                else: hh = '154600' if m >= 15 * 60 + 46 else f'{n.hour:02d}{n.minute:02d}00'
+                rows, first, ok = fut_bars(k, code, night, sd, hh)
+                add_pts('K200F', rows, 'night' if night else 'day')
+                if not ok: stt['tries'] += 1; stt['done'] = stt['tries'] >= 3
+                elif not rows or not first or first <= ('180100' if night else '084600') or first == stt['hh']: stt['done'] = True
+                else: stt['hh'] = first
+                continue
+        # 8b) 미국 최근 2시간(종목마다 한 번)
+        us_todo = [x for x in US_SYM if x in sp and x not in us_done and (S.q.get(x) or {}).get('p')]
+        if us_todo and t - last['bf'] >= 2:
+            last['bf'] = t; sym = us_todo[0]; rows, ok = us_bars(k, sym)
+            add_pts(sym, rows); us_done.add(sym) if (ok or bf_try.get(sym, 0) >= 2) else bf_try.__setitem__(sym, bf_try.get(sym, 0) + 1)
+            continue
         # 8) 오늘 선 앞부분 채우기(새로 넣은 종목) — 2초에 한 번, 30분씩 거슬러
         if day_on and bf_q and t - last['bf'] >= 2:
             last['bf'] = t; c = bf_q[0]
@@ -430,6 +490,10 @@ def rest_loop(k, A, H):
             hh = datetime.fromtimestamp(first * 60, KST).strftime('%H%M%S')
             r = k.get(Q + 'inquire-time-itemchartprice', 'FHKST03010200', {'FID_ETC_CLS_CODE': '', 'FID_COND_MRKT_DIV_CODE': 'UN', 'FID_INPUT_ISCD': c, 'FID_INPUT_HOUR_1': hh, 'FID_PW_DATA_INCU_YN': 'N'}, tries=1)
             rows = [x for x in (r.get('output2') or []) if isinstance(x, dict) and x.get('stck_bsop_date') == d.strftime('%Y%m%d') and x.get('stck_cntg_hour')]
+            if r.get('rt_cd') != '0':                   # 한도 초과 등 잠깐 실패 — 뒤로 보내 다시(세 번까지)
+                bf_try[c] = bf_try.get(c, 0) + 1; bf_q.pop(0)
+                if bf_try[c] < 3: bf_q.append(c)
+                continue
             if not rows: bf_q.pop(0); continue
             with S.lock:
                 s = S.ser.get(c)

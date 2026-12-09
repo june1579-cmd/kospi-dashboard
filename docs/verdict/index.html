@@ -6,6 +6,7 @@
 <title>통합 결론 대시보드</title>
 <meta name="description" content="지수 방향을 다루는 모든 판의 분석을 같은 잣대로 채점해 하나의 확률로 합치고, 1초 뒤부터 10거래일 뒤까지의 예측을 매초 다시 계산한다">
 <meta name="robots" content="noindex">
+<script>/* 2026-12-09 관심 100칸: ?mini=1 이면 장중 그래프·지금 확률만 보이는 작은 꼴(관심 100칸 칸 안에 넣기용). 평소 화면은 그대로 */if(/[?&]mini=1/.test(location.search))document.documentElement.classList.add('mini')</script>
 <script src="../webnav.js" defer></script>
 <script src="../judge/embed.js" defer></script>
 <script src="../usxlive.js" defer></script>
@@ -69,6 +70,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 .vd .card .v{font-family:var(--font-serif);font-size:26px;line-height:1.2}
 .vd details{margin:6px 0}.vd summary{cursor:pointer;color:var(--mut);font-size:13px}
 .vd ul{margin:0 0 10px;padding-left:18px}.vd li{margin:0 0 4px}
+html.mini body{background:var(--panel)}html.mini .vd{padding:2px 4px;max-width:none}html.mini .vd>*:not(.chart):not(.hero){display:none!important}html.mini #webnav,html.mini .webnav{display:none!important}html.mini .vd .chart{margin:0 0 4px;padding:4px 6px 2px}html.mini .vd .chart h2,html.mini #ch-sub,html.mini #ch-tip,html.mini .vd .hero .why{display:none!important}html.mini .vd .hero{margin:0;padding:6px 8px}
 @media (max-width:560px){.vd .hero .big{font-size:28px}.vd th,.vd td{padding:6px 6px;font-size:12.5px}.vd th.w-a{width:22%}.vd th.w-b{width:41%}.vd th.s-a{width:39%}.vd th.s-b{width:19%}.vd th.s-c{width:12%}}
 </style>
 </head>
