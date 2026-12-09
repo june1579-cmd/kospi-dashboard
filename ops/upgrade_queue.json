@@ -1146,14 +1146,14 @@
    "system": "종목 패턴",
    "kind": "새 판 편입",
    "risk": "높음",
-   "status": "approved",
+   "status": "done",
    "title": "[새 판] 종목 패턴(docs/stockpat/)을 대시보드 연구소 대상과 예측 검증단 장부에 넣기 — 사용자가 고른 '검증단·연구소 채점 등록(편입은 승인 뒤)'",
    "evidence": "2026-12-09 사용자 요청으로 만든 새 판: 코스피·코스닥 거래대금 상위 500 + 방어종목 명단 + 태양·그림자 대상 + 직접 추가(약 880종목)의 1년 흐름·수급 주체(투자자 12구분·공매도·대차·신용·프로그램)·패턴과 1·5·20·60거래일 방향 확률(걷기 전진, 잠금 규칙 stockpat/rules.json, RULES_SHA). 판이 스스로 확정 예측을 장부(stockpat-data 가지 ledger/pred/YYYY-MM.csv — 덧붙이기만)에 얼리고 채점한다(웹판 '장부'). 웹판 docs/stockpat/ 이 생겨 연구소 매일 계산이 '새 판 발견'(빨간 글자)으로 올릴 것. 편입은 lab/config.json(pages·boards)과 judge 를 고치는 일이라 승인 필요.",
    "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 8 · 추천대로(①②③)] 승인하면: ① lab/config.json pages 에 \"stockpat\": \"종목 패턴(… 편입)\" · boards 에 종목 패턴의 성적 읽기(docs/stockpat/data/stockpat.json 의 grades·adj·ledger.summary·rt_score — 채점은 판이 이미 함, 연구소는 읽기만) ② 예측 검증단: 1거래일 '시장 보정' 확률 상위·하위 종목 묶음의 확정 예측을 judge 장부에 얼리는 판으로 더하기(채점 기준 judge/criteria.json 은 그대로) ③ LAB_AGENT.md 「편입된 판」에 한 단락. 하지 말 것: stockpat/rules.json·워크플로 바꾸기, 판의 장부 지난 줄 고치기.",
    "check": "다음 21:45 lab-ledger 뒤 docs/research/data/lab.json 의 new_pages 에서 stockpat 이 빠지고 성적표에 종목 패턴 줄이 생김. 다음 17:51 judge 뒤 docs/judge/data 에 종목 패턴 장부가 보임.",
    "effect": "종목 패턴이 다른 판과 같은 잣대로 매일 성적·실패 원인 분석을 받고, 연구소 총괄이 개선 실험을 올릴 수 있음(사용자 선택 '검증단·연구소 채점 등록').",
-   "result": "2026-12-09 15:02 사용자 승인(종목 패턴을 만든 대화에서 \"U-1209-4 승인\") — 그 대화에서 바로 처리 중(다른 에이전트는 손대지 않기).",
-   "updated": "2026-12-09 15:02"
+   "result": "2026-12-09 사용자 승인(종목 패턴을 만든 대화에서 \"U-1209-4 승인\") — 그 대화에서 처리(1a5aa92·63fea96). ① lab/config.json pages·boards 에 stockpat(잠금에 stockpat/rules.json — 자동 교체 대상은 아님), lab/boards.py 가 판이 매긴 걷기 전진 등급 8칸·확정 장부·장중 실시간 추정을 묶음 줄로 읽음(채점 새로 안 함) ② judge/daily.py: 판 자료의 저녁·아침 판(처음 커밋, 기준일 15:30 뒤~대상일 09:00 전)에서 1거래일 시장 보정 상위·하위 10종목 묶음을 judge/ledger.json 의 stockpat 에 얼리고 대상일 KRX 종가(theme-data eod)로 채점 — 채점 기준·워크플로 그대로, 웹판 「예측 검증」 표 ③ LAB_AGENT.md 편입된 판·JUDGE_AGENT.md 읽을 것 한 단락. 확인: 손 실행 lab-ledger 48244415362 성공 — lab.json new_pages 에서 stockpat 빠지고 성적표에 종목 패턴 8줄 · judge(daily) 48244411494 성공 — daily.json 에 stockpat(얼린 판 0: 첫 저녁 판이 12/09 밤에 올라오면 12/10 17:51 첫 채점). 임시 사본 시험(가짜 날짜로 12/07 KRX 종가 채점·시각 밖 제외·다시 계산 때 API 1번) 통과.",
+   "updated": "2026-12-09 15:34"
   }
  ]
 }
