@@ -1,39 +1,33 @@
 {
- "built_at": "2026-12-09T16:13:08+09:00",
- "trigger": "push ",
+ "built_at": "2026-12-09T16:48:31+09:00",
+ "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2026-12-09T16:12:51+09:00 오후",
- "request_applied": true,
+ "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-12-08",
  "kr_last_session": "2026-12-09",
- "stale": [
-  {
-   "key": "vkospi",
-   "name": "VKOSPI",
-   "as_of": "2026-12-08",
-   "expected": "2026-12-09",
-   "level": "stale",
-   "why": "한국 마지막 거래일 종가(16:10 뒤)"
-  }
+ "stale": [],
+ "changed": [
+  "VKOSPI 51.27→49.76(12.9)"
  ],
- "changed": [],
  "files_changed": [
   "thresholds",
-  "runs",
-  "news"
+  "indicators",
+  "history",
+  "runs"
  ],
  "files": {
-  "thresholds": "686e99973bc07233d2e56c3ea54623affea3069bab76a98b39c659610380eb60",
-  "indicators": "392fc77d4bfb5fd599f8471eedae572d0a32f9832ff88ba92a682a68137ee32e",
+  "thresholds": "8983d5947eb353acf5210e08323baa0d599b8135a38481b21fa01b70e8d6520b",
+  "indicators": "4ff4f95ee2675be664f35baaebf6330789a51c9c15ef85ead02419ff81de5cb0",
   "market": "d421f7963e47cc18da058666decd34f356f35460aa8754c9051776c1dd1ae295",
   "margin": "034887047fdd7b35cc310268c8535db9a363c76331b7fe512d3b28014cc8ddaa",
   "forced": "6e630a32dedde51aebc62f6fcfdc42d061f2804101a0164011cefc9ed38402e2",
   "macro": "d1c3258de63edb6c139c47f31ae40c577f1333087ffec24f3fb2b570a10f0583",
   "events": "ea2f4c7627f61288c629c3bed5f42312789005b2da92b1e0df956f55a74429e3",
-  "history": "c72a355fd04bcec37d01b3a51bfd56060c44bcd496d9137fa735b58b7e083629",
-  "runs": "955254f7aa689ef95a400099a3e39c225c472cc1c16865974af2311bd2d4fc7f",
+  "history": "2da9283496c712e59e348747832bb4869b04f505bcbcf0639f8d79b44c980f77",
+  "runs": "2436c840e1042a10e1a00ceb511aad75565eb5cd9fab2a03b8d333e1645ea444",
   "news": "9ac5e2399ae4c624783b1032bffc7e6f8a191db9c95cbbf2a3b635176646655e",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
@@ -91,14 +85,15 @@
   }
  },
  "near": [
-  "sox_dd"
+  "sox_dd",
+  "vkospi"
  ],
  "flags": {
   "신용 청산 진행": "신용잔고 정점 대비 −35.7%",
   "항복 완료 후보": "외국인 20일 합 −5.4→−2.8조 원(5회 전 대비 개선)"
  },
  "alert": {
-  "text": "",
-  "kakao": "none"
+  "text": "[AI 경고판 12/9 16:48] 종합 1.81 주의 (경고 3·주의 6·정상 1)\n단계: 지표 단계 변화 없음\n측정값: VKOSPI 위험→경고(49.8)\n원인: VKOSPI 51.27→49.76(12.9)",
+  "kakao": "written"
  }
 }
