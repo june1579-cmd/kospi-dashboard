@@ -3,7 +3,7 @@
 #   읽기: deriv-research(코스피·코스피200·선물 일봉, 옵션 행사가별 미결제) · reach-bars(선물·KODEX 200 1분봉) · main(투자자별·오늘의 옵션 벽)
 #         · 공개 웹(네이버·야후 — 대형주 일봉·종목별 외국인·기관 순매매, 로그인 없음)
 #   한국투자(조회만, 주문 없음): 대형주 10종목 그날 1분봉 — 장 마감(15:40) 뒤에만, 하루 약 40건.
-#         지난 1년치 채우기는 PC 분봉 수집이 끝난 뒤(pc-notify done) 밤(20:15~07:30)에만 — 태양·그림자 lead-bars 와 같은 규칙(수집기와 한도를 다투지 않게).
+#         지난 1년치 채우기는 PC 분봉 수집이 끝난 뒤(pc-notify done) 밤(21:40~07:00)·주말에만, 초당 5건 — 태양·그림자 lead-bars 와 같은 규칙(수집기와 한도를 다투지 않게).
 #   언제: reach-bars(16:35 정시 시계)·money·lead-bars 가 끝날 때마다 + 예비 예약 17:03·21:53. 입력 자료가 그대로면 계산·커밋을 건너뛴다.
 #   KRX·금투협 로그인 없음 · 카카오톡 없음(사용자 결정: 알림 없음).
 #   규칙(vp/rules.json: 비용·통과 기준)은 사용자만 바꾼다. 바꾸면 아래 RULES_SHA 도 함께 바꿔야 계산이 다시 돈다.
@@ -88,7 +88,8 @@ jobs:
           # 한국투자: 장 마감 뒤(15:40~07:30)에만 — 장중 실시간 수집과 한도를 나누지 않게
           if [ "$H" -ge 1540 ] || [ "$H" -lt 730 ] || [ "$DOW" -ge 6 ]; then ARGS="$ARGS --kis"; fi
           BF=0
-          if [ "${{ steps.pc.outputs.done }}" = "1" ] && { [ "$H" -ge 2015 ] || [ "$H" -lt 730 ] || [ "$DOW" -ge 6 ]; }; then BF=1; fi
+          # 1년치 채우기: PC 분봉 수집이 끝났고, 다른 한국투자 수집(lead-bars 20:07·theme-hist 20:25·paper 21:11)이 끝난 21:40~07:00 또는 주말에만
+          if [ "${{ steps.pc.outputs.done }}" = "1" ] && { [ "$H" -ge 2140 ] || [ "$H" -lt 700 ] || [ "$DOW" -ge 6 ]; }; then BF=1; fi
           if [ "${{ github.event.inputs.backfill }}" = "1" ]; then BF=1; fi
           if [ "$BF" = "1" ]; then ARGS="$ARGS --backfill --max-days 260"; fi
           echo "실행 인자: $ARGS"

@@ -22,7 +22,7 @@
   │    · 선물·KODEX 200·야간선물 1분봉 = reach-bars 가지(읽기만)
   │    · 코스피 투자자별 = main money/data/inv_kospi.csv · 선물 투자자별 = main docs/fo/data/kr_fut.csv · 오늘의 옵션 벽 = docs/fo/data/tables.json
   │    · 대형주 일봉 = 네이버(수정주가) → 야후 → 한국투자 · 종목별 투자자별 순매수 = 네이버 모바일 → 다음 → 네이버 표(item/frgn) → 한국투자
-  │    · 대형주 1분봉 = 한국투자(조회만) — 장 마감(15:40) 뒤 그날 것만. 지난 1년치 채우기는 PC 분봉 수집이 끝난 뒤(pc-notify done) 밤에만
+  │    · 대형주 1분봉 = 한국투자(조회만) — 장 마감(15:40) 뒤 그날 것만. 지난 1년치 채우기는 PC 분봉 수집이 끝난 뒤(pc-notify done) 21:40~07:00·주말에만(초당 5건)
   └ vp/study.py    과거 분석·이론 검증·지금 상태 → main docs/vp/data/vp.json(웹판) · vp-data out/theories.json(모든 이론)
 웹판 docs/vp/index.html
   └ 실시간 중계(rtrelay)에서 코스피(money 채널: 지수·누적 거래대금), 선물·야간선물(기본 채널 px.F·px.G), 대형주(leadpx 채널)를 받아

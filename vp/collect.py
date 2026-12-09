@@ -607,7 +607,7 @@ def main():
 
     # 4) 대형주 1분봉(한국투자)
     if kis:
-        if a.backfill: kis.gap = 0.15
+        if a.backfill: kis.gap = 0.2      # 1년치 채우기는 초당 5건(다른 수집과 한도를 나눠 씀)
         try: stock_minutes(kis, codes, a.vd, st, a.backfill, a.max_days)
         except Exception as e: log('1분봉 받기 오류', type(e).__name__, str(e)[:120]); st['fail'].append('1분봉')
         if not st.get('idx_minute_probe'):
