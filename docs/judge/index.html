@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>예측 검증 — 코스피200 예측 성적과 흔들림</title>
 <meta name="robots" content="noindex">
+<script>(function(){try{var t=localStorage.getItem('webnav-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script><!-- 2026-12-09: 검정 배경 저장값을 그리기 전에 넣기(webnav.js 와 같은 값) -->
 <script src="../webnav.js" defer></script>
 <style>
 :root{--up:#d62828;--dn:#1f5fd6;--ok:#15803d;--bad:#c62828;--mut:#5f6b76;--bd:#e3e6ea;--bg:#fff;--ink:#14181d}
-@media (prefers-color-scheme:dark){:root{--bg:#121519;--ink:#e8eaed;--bd:#2c3239;--mut:#9aa3ad;--up:#ff5c5c;--dn:#5b9bff;--ok:#3ccf74;--bad:#ff6b6b}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121519;--ink:#e8eaed;--bd:#2c3239;--mut:#9aa3ad;--up:#ff5c5c;--dn:#5b9bff;--ok:#3ccf74;--bad:#ff6b6b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121519;--ink:#e8eaed;--bd:#2c3239;--mut:#9aa3ad;--up:#ff5c5c;--dn:#5b9bff;--ok:#3ccf74;--bad:#ff6b6b;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
 .w{max-width:1040px;margin:0 auto;padding:12px 14px 48px}h1{font-size:20px;margin:6px 0 2px}h2{font-size:16px;margin:26px 0 6px;padding-top:10px;border-top:1px solid var(--bd)}h3{font-size:14px;margin:14px 0 4px}
 .mut{color:var(--mut);font-size:13px}.sm{font-size:12px}p{margin:6px 0}

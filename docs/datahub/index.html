@@ -7,6 +7,7 @@
 <meta name="claude:search" content="주식시장 자료 수집 현황판. 저장소에 쌓이는 자료 140종의 마지막 날짜, 빠진 날, 수집 워크플로의 실행 상태를 묶음별 목록으로 보고, 정상·늦음·멈춤으로 걸러 찾는다. 어두운 바탕의 카드와 목록 화면. 데이터 수집 모니터링 대시보드, 파이프라인 상태판.">
 <meta name="theme-color" content="#16191d">
 <link rel="icon" href="../icon-192.png">
+<script>(function(){try{var t=localStorage.getItem('webnav-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script><!-- 2026-12-09: 검정 배경 저장값을 그리기 전에 넣기(webnav.js 와 같은 값) -->
 <script src="../webnav.js" defer></script>
 <script src="judge.js"></script>
 <!-- 2026-12-08: 자료 수집 현황(사용자 요청 "수집되어 있는·수집되는 중인 모든 자료 조사 → 자료 수집 대시보드, 웹판 실시간").
@@ -16,6 +17,8 @@
 <style>
 :root{--bg:#16191d;--card:#1f2328;--card2:#262b31;--line:#343a42;--t1:#eef0f2;--t2:#a3abb5;--t3:#7d8691;
 --good:#0aac23;--crit:#dc3c3d;--info:#338ced;--na:#8b939c;--late:#e76624;--r:12px}
+:root:not([data-theme="light"]){color-scheme:dark}
+:root[data-theme="light"]{--bg:#f4f5f7;--card:#ffffff;--card2:#eef0f3;--line:#d8dce1;--t1:#1b1f24;--t2:#4f5863;--t3:#6b7480;--good:#08891c;--crit:#c9302f;--info:#1f73d1;--na:#7d8691;--late:#c95414;color-scheme:light}/* 2026-12-09: 웹판 검정 배경 단추에서 밝게를 고르면 이 색(기본은 원래대로 검정) */
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--t1);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:1080px;margin:0 auto;padding:14px 12px 70px}

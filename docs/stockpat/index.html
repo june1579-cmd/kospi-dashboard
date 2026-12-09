@@ -8,12 +8,14 @@
 <meta name="description" content="개별 종목의 1년 흐름과 수급 주체(투자자 12구분·공매도·대차·신용·프로그램)를 찾아 패턴을 보고, 1·5·20·60거래일 방향 확률을 걷기 전진으로 내고 채점한다">
 <meta name="robots" content="noindex">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>(function(){try{var t=localStorage.getItem('webnav-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script><!-- 2026-12-09: 검정 배경 저장값을 그리기 전에 넣기(webnav.js 와 같은 값) -->
 <script src="../webnav.js" defer onerror="this.remove()"></script>
 <style>
 /* 종목 패턴 — 오른 값 = 빨강, 내린 값 = 파랑(한국 관례). 노랑은 쓰지 않는다. 모든 선택자는 .sp 안쪽. */
 :root{--font-sans:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;--font-serif:"Noto Serif KR","Apple SD Gothic Neo",Georgia,serif;
 --bg:#f6f7f9;--panel:#fff;--fg:#1b1f24;--mut:#6b7280;--line:#e5e7eb;--up:#d93a40;--dn:#2f6fdd;--ok:#1f9d55;--okbg:rgba(31,157,85,.12);--upbg:rgba(217,58,64,.10);--dnbg:rgba(47,111,221,.10);--hl:#7c3aed;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1216;--panel:#171b21;--fg:#e6e8eb;--mut:#9aa3ad;--line:#2a3038;--up:#f0626a;--dn:#6b9cf0;--ok:#4cc38a;--okbg:rgba(76,195,138,.16);--upbg:rgba(240,98,106,.14);--dnbg:rgba(107,156,240,.14);--hl:#a78bfa;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1216;--panel:#171b21;--fg:#e6e8eb;--mut:#9aa3ad;--line:#2a3038;--up:#f0626a;--dn:#6b9cf0;--ok:#4cc38a;--okbg:rgba(76,195,138,.16);--upbg:rgba(240,98,106,.14);--dnbg:rgba(107,156,240,.14);--hl:#a78bfa;color-scheme:dark}
 html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-sans);font-size:15px;line-height:1.55;overflow-x:hidden}
 [hidden]{display:none!important}
 .sp{max-width:1080px;margin:0 auto;padding:10px 14px 56px}

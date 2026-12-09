@@ -12,7 +12,8 @@
 --cds-font-size-title:22px;--cds-font-size-heading:17px;--cds-font-size-body:15px;--cds-font-size-caption:12.5px;--cds-font-weight-medium:600;
 --cds-gap-xs:6px;--cds-gap-sm:10px;--cds-gap-md:14px;--cds-gap-xl:28px;--cds-pad-xs:6px;--cds-pad-sm:10px;--cds-pad-md:14px;--cds-pad-lg:20px;--cds-radius:12px;--cds-border:var(--color-border-line);
 --cds-chart-grid:#e5e7eb;--cds-chart-axis:#9aa3ad;--cds-chart-reference:#9aa3ad;--cds-chart-muted:#b0b7c0;--cds-chart-status-critical:#c62828;--cds-text-secondary:#6b7280;--cds-surface-popover:#ffffff;--cds-shadow-popover:0 4px 16px rgba(0,0,0,.15);--cds-dur-slow:.3s}
-@media (prefers-color-scheme:dark){:root{--color-bg:#0f1216;--color-panel:#171b21;--color-fg:#e6e8eb;--color-fg-muted:#9aa3ad;--color-border-line:#2a3038;--color-ok:#66bb6a;--color-warn:#ffb74d;--color-bad:#ef5350;--cds-chart-grid:#2a3038;--cds-chart-axis:#8a93a0;--cds-chart-reference:#8a93a0;--cds-chart-muted:#5c6570;--cds-chart-status-critical:#ef5350;--cds-text-secondary:#9aa3ad;--cds-surface-popover:#1e232b;--cds-shadow-popover:0 4px 16px rgba(0,0,0,.5)}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--color-bg:#0f1216;--color-panel:#171b21;--color-fg:#e6e8eb;--color-fg-muted:#9aa3ad;--color-border-line:#2a3038;--color-ok:#66bb6a;--color-warn:#ffb74d;--color-bad:#ef5350;--cds-chart-grid:#2a3038;--cds-chart-axis:#8a93a0;--cds-chart-reference:#8a93a0;--cds-chart-muted:#5c6570;--cds-chart-status-critical:#ef5350;--cds-text-secondary:#9aa3ad;--cds-surface-popover:#1e232b;--cds-shadow-popover:0 4px 16px rgba(0,0,0,.5);color-scheme:dark}}
+:root[data-theme="dark"]{--color-bg:#0f1216;--color-panel:#171b21;--color-fg:#e6e8eb;--color-fg-muted:#9aa3ad;--color-border-line:#2a3038;--color-ok:#66bb6a;--color-warn:#ffb74d;--color-bad:#ef5350;--cds-chart-grid:#2a3038;--cds-chart-axis:#8a93a0;--cds-chart-reference:#8a93a0;--cds-chart-muted:#5c6570;--cds-chart-status-critical:#ef5350;--cds-text-secondary:#9aa3ad;--cds-surface-popover:#1e232b;--cds-shadow-popover:0 4px 16px rgba(0,0,0,.5);color-scheme:dark}
 html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:var(--font-anthropic-sans);font-size:var(--cds-font-size-body);line-height:1.5;overflow-x:hidden}
 #dash-root{max-width:1180px;margin:0 auto;padding:12px 14px 40px}
 [hidden]{display:none !important}
@@ -24,6 +25,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 @keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .web-err{background:#fde8e8;color:#8a1c1c;padding:10px;border-radius:8px;margin:0 0 12px}
 </style>
+<script>(function(){try{var t=localStorage.getItem('webnav-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script><!-- 2026-12-09: 검정 배경 저장값을 그리기 전에 넣기(webnav.js 와 같은 값) -->
 <script src="../webnav.js" defer></script><!-- 2026-11-25: 최상단 웹판 바로가기 -->
 <script src="../usxlive.js" defer></script><!-- 2026-12-09 U-1208-7 ③: 미국 낮 시세 급변 알림 상태 -->
 </head>

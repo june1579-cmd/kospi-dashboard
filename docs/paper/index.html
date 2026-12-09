@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>모의투자 연구소</title>
 <meta name="robots" content="noindex">
+<script>(function(){try{var t=localStorage.getItem('webnav-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script><!-- 2026-12-09: 검정 배경 저장값을 그리기 전에 넣기(webnav.js 와 같은 값) -->
 <script>if (/github\.io$/.test(location.hostname)) document.addEventListener('DOMContentLoaded', function(){ var wn = document.createElement('script'); wn.src = '../webnav.js'; document.head.appendChild(wn); });</script>
 <style>
 /* 설계: 표가 주인공(에이전트 성적표) → 줄을 누르면 아래에 자세히. 색은 기존 웹판과 같은 뜻(빨강 = 오름·이익, 파랑 = 내림·손실), 그래프 선은 한 가지 색. */
@@ -178,7 +179,7 @@ function memo(R){
 function longView(L){
   var el = document.getElementById('long'); if (!el) return;
   if (!L || !(L.agents || []).length){ el.innerHTML = ''; return; }
-  var h = '<h2>12년 일별 사전 시험(' + esc(L.first) + ' ~ ' + esc(L.last) + ' · ' + L.days + '거래일)</h2><p class="mut">1분봉은 약 1년뿐이라, 일별 신호가 긴 에이전트는 "시가에 사서 종가에 파는" 꼴을 KODEX 200 일별 시가·종가로 길게 미리 시험합니다(하락 쪽은 KODEX 인버스, 비용 포함). '선물로' 칸은 같은 날·같은 방향을 코스피200 선물 시가→종가로 다시 센 값입니다(인버스 ETF 의 큰 호가 비용에 방향 실력이 묻히는지 보는 표시용). 공식 등급에는 쓰지 않습니다 — 여기서 뒤 구간이 0 이하인 방향 신호는 최근 1년 분봉 성적이 좋아도 그 기간의 쏠림일 가능성이 큽니다. 계산 ' + esc(L.built) + ' · 시가→종가 하루 표준편차 전체 ' + f((L.vol || {}).sd_all, 2) + '% · 최근 251일 ' + f((L.vol || {}).sd_recent, 2) + '%.</p>';
+  var h = '<h2>12년 일별 사전 시험(' + esc(L.first) + ' ~ ' + esc(L.last) + ' · ' + L.days + '거래일)</h2><p class="mut">1분봉은 약 1년뿐이라, 일별 신호가 긴 에이전트는 "시가에 사서 종가에 파는" 꼴을 KODEX 200 일별 시가·종가로 길게 미리 시험합니다(하락 쪽은 KODEX 인버스, 비용 포함). "선물로" 칸은 같은 날·같은 방향을 코스피200 선물 시가→종가로 다시 센 값입니다(인버스 ETF 의 큰 호가 비용에 방향 실력이 묻히는지 보는 표시용). 공식 등급에는 쓰지 않습니다 — 여기서 뒤 구간이 0 이하인 방향 신호는 최근 1년 분봉 성적이 좋아도 그 기간의 쏠림일 가능성이 큽니다. 계산 ' + esc(L.built) + ' · 시가→종가 하루 표준편차 전체 ' + f((L.vol || {}).sd_all, 2) + '% · 최근 251일 ' + f((L.vol || {}).sd_recent, 2) + '%.</p>';
   var cell = function(s, p){ return s && s.n ? sg(s.mean, 3) + ' <span class="mut sm">(' + s.n + '건' + (p == null ? '' : ' · p ' + f(p, 3)) + ')</span>' : '–'; }, rows = [], last = null;
   L.agents.forEach(function(a){ if (a.board !== last){ rows.push({grp: esc(a.board)}); last = a.board; }
     if (!a['default']){ rows.push([esc(a.name), '–', '–', '–', '–', '–', '–', esc(a.note || '')]); return; }
