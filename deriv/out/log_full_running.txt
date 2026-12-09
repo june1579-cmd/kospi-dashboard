@@ -1,43 +1,4 @@
-[19:18:43] 시작 full ['inv', 'basis', 'iv', 'pcr', 'chainx', 'chainwt', 'chainwm'] — 로그인 계정 설정 있음
-[19:18:43] == inv
-[19:18:48] inv FUK2I ALL : 1행
-[19:18:49] 저장 inv_daily.csv.gz 41252행
-[19:18:54] inv OPK2I C : 1행
-[19:18:55] 저장 inv_daily.csv.gz 41253행
-[19:19:00] inv OPK2I P : 1행
-[19:19:01] 저장 inv_daily.csv.gz 41254행
-[19:19:07] inv OPWKI C : 0행
-[19:19:11] inv OPWKI P : 0행
-[19:19:13] inv OPWKM C : 1행
-[19:19:14] 저장 inv_daily.csv.gz 41255행
-[19:19:19] inv OPWKM P : 1행
-[19:19:20] 저장 inv_daily.csv.gz 41256행
-[19:19:27] inv FUMKI ALL : 1행
-[19:19:27] 저장 inv_daily.csv.gz 41257행
-[19:19:32] inv OPMKI C : 1행
-[19:19:33] 저장 inv_daily.csv.gz 41258행
-[19:19:38] inv OPMKI P : 1행
-[19:19:39] 저장 inv_daily.csv.gz 41259행
-[19:19:46] inv FUK2I ALL 상세: 1행
-[19:19:46] 저장 inv_daily.csv.gz 41260행
-[19:19:51] inv OPK2I C 상세: 1행
-[19:19:51] 저장 inv_daily.csv.gz 41261행
-[19:19:56] inv OPK2I P 상세: 1행
-[19:19:57] 저장 inv_daily.csv.gz 41262행
-[19:20:03] 저장 inv_daily.csv.gz 41270행
-[19:20:05] == basis
-[19:20:09] basis_daily: 20261028~20261208 210줄 받아 바꿈(2026-10-28~2026-12-08)
-[19:20:10] 저장 basis_daily.csv.gz 27706행
-[19:20:12] == iv
-[19:20:12] iv_daily: 20261028~20261208 30줄 받아 바꿈(2026-10-28~2026-12-08)
-[19:20:12] 저장 iv_daily.csv 4669행
-[19:20:14] == pcr
-[19:20:18] pcr_daily: 20261028~20261208 30줄 받아 바꿈(2026-10-28~2026-12-08)
-[19:20:18] 저장 pcr_daily.csv 4669행
-[19:20:19] == chainx
-[19:20:35] 저장 opt_chainx_daily.csv.gz 1584878행
-[19:20:39] == chainwt
-[19:20:47] 저장 opt_chainwt_daily.csv.gz 123024행
-[19:20:49] == chainwm
-[19:20:51] 위클리 이름 보기 2026: ['코스피위클리M C 2612W2   647.5', '코스피위클리M C 2612W2   650.0', '코스피위클리M C 2612W2   652.5'] / 열 ['날짜', 'ISU_CD', 'ISU_SRT_CD', 'ISU_NM', 'TDD_CLSPRC', 'FLUC_TP_CD', 'CMPPREVDD_PRC', 'TDD_OPNPRC', 'TDD_HGPRC', 'TDD_LWPRC', 'SPOT_PRC', 'SETL_PRC', 'ACC_TRDVOL', 'ACC_TRDVAL', 'ACC_OPNINT_QTY', 'SECUGRP_ID'] / 264행
-[19:20:52] 저장 opt_chainwm_daily.csv.gz 102868행
+[19:18:45] 시작 full ['inv', 'basis', 'iv', 'pcr', 'chainx', 'chainwt', 'chainwm'] — 로그인 계정 설정 있음
+[19:18:45] == inv
+[19:18:51] inv FUK2I ALL : 1행
+[19:18:52] 저장 inv_daily.csv.gz 41264행
