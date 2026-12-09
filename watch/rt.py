@@ -132,6 +132,7 @@ def apply_union(j, cells=None):
 
 
 def apply_lists(st, top, sp, v, cells=None):
+    if 'VERDICT' in sp: sp = set(sp) | {'KOSPI'}     # 2026-12-10 통합 결론 칸의 장중 상승 확률 선은 코스피 장중 값으로 계산 — 코스피 칸이 없어도 모음
     with S.lock:
         if isinstance(cells, list) and len(cells) == 100: S.cells = cells      # 마지막으로 바뀐 기기의 칸 — claude.ai 사본에 그대로 보임
         S.cfg_v = v
