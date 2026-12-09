@@ -1731,7 +1731,7 @@
   "live": true,
   "late": false,
   "pred": "상승 확률 53.8%",
-  "actual": null,
+  "actual": -5.26,
   "checks": {
    "방향": false
   },
@@ -3829,7 +3829,7 @@
   "live": true,
   "late": false,
   "pred": "상승 확률 53.1%",
-  "actual": null,
+  "actual": -5.89,
   "checks": {
    "방향": false
   },
@@ -3948,7 +3948,7 @@
   "live": true,
   "late": false,
   "pred": "상승 확률 53.8%",
-  "actual": null,
+  "actual": -0.67,
   "checks": {
    "방향": false
   },
@@ -6017,7 +6017,7 @@
   "live": true,
   "late": false,
   "pred": "상승 확률 54.8%",
-  "actual": null,
+  "actual": -4.13,
   "checks": {
    "방향": false
   },
@@ -6136,13 +6136,13 @@
   "live": true,
   "late": false,
   "pred": "상승 확률 53.1%",
-  "actual": null,
+  "actual": 1.19,
   "checks": {
-   "방향": false
+   "방향": true
   },
   "miss": null,
   "p": 53.1,
-  "brier": 0.282,
+  "brier": 0.22,
   "seen": "2026-12-08 22:42 KST"
  },
  "verdict|2026-12-04 15:55|장 마감 뒤 — 밤사이 판 전|kosdaq|2": {
@@ -6275,13 +6275,13 @@
   "live": true,
   "late": false,
   "pred": "상승 확률 53.8%",
-  "actual": null,
+  "actual": 1.87,
   "checks": {
-   "방향": false
+   "방향": true
   },
   "miss": null,
   "p": 53.8,
-  "brier": 0.2894,
+  "brier": 0.2134,
   "seen": "2026-12-08 22:42 KST"
  },
  "verdict|2026-12-07 15:55|장 마감 뒤 — 밤사이 판 전|kosdaq|1": {
@@ -7375,7 +7375,7 @@
   "live": true,
   "late": false,
   "pred": "상승 확률 55.5% · 예상 고점 26683.9329 · 저점 26252.8726",
-  "actual": 0.896634,
+  "actual": 0.896649,
   "checks": {
    "방향": true,
    "고점 범위": true,
@@ -7396,7 +7396,7 @@
   "live": true,
   "late": false,
   "pred": "상승 확률 65.0% · 예상 고점 26743.8056 · 저점 26351.1695",
-  "actual": 0.896634,
+  "actual": 0.896649,
   "checks": {
    "방향": true,
    "고점 범위": true,
@@ -7406,5 +7406,235 @@
   "p": 65.0,
   "brier": null,
   "seen": "2026-12-09 08:47 KST"
+ },
+ "stockpat|wf|raw|1": {
+  "id": "stockpat|wf|raw|1",
+  "board": "stockpat",
+  "sub": "방향 확률 1거래일(걷기 전진)",
+  "item": "종목별 1거래일 뒤 상승 확률",
+  "date": "2026-12-08",
+  "made": "2026-12-09 10:25",
+  "live": false,
+  "late": false,
+  "pred": "종목별 1거래일 뒤 상승 확률",
+  "actual": "방향 적중 53.2%",
+  "checks": {
+   "통과 기준": false
+  },
+  "miss": null,
+  "p": null,
+  "brier": 0.2523,
+  "agg": {
+   "check": "방향 적중",
+   "n": 5070,
+   "rate": 53.2,
+   "grade": "미달",
+   "live": false,
+   "note": "[미달] 적중 53.2% · 기준선(그때까지 상승 비율) 53.2% · Brier 기준선 대비 -1.1% · 같은 날 순위 AUC 0.5095 · 169일(2026-04-01~12-07)",
+   "why": "BSS -1.1% ≤ 0 · 부트스트랩 하한 ≤ 0 · 정확도가 기준선 이하 · 앞·뒤 절반 중 BSS ≤ 0",
+   "asof": "2026-12-08"
+  },
+  "seen": "2026-12-09 15:31 KST"
+ },
+ "stockpat|wf|raw|5": {
+  "id": "stockpat|wf|raw|5",
+  "board": "stockpat",
+  "sub": "방향 확률 5거래일(걷기 전진)",
+  "item": "종목별 5거래일 뒤 상승 확률",
+  "date": "2026-12-08",
+  "made": "2026-12-09 10:25",
+  "live": false,
+  "late": false,
+  "pred": "종목별 5거래일 뒤 상승 확률",
+  "actual": "방향 적중 50.2%",
+  "checks": {
+   "통과 기준": false
+  },
+  "miss": null,
+  "p": null,
+  "brier": 0.2601,
+  "agg": {
+   "check": "방향 적중",
+   "n": 4800,
+   "rate": 50.2,
+   "grade": "미달",
+   "live": false,
+   "note": "[미달] 적중 50.2% · 기준선(그때까지 상승 비율) 52.5% · Brier 기준선 대비 -4.0% · 같은 날 순위 AUC 0.4965 · 160일(2026-04-08~12-01)",
+   "why": "BSS -4.0% ≤ 0 · 부트스트랩 하한 ≤ 0 · 정확도가 기준선 이하 · 앞·뒤 절반 중 BSS ≤ 0",
+   "asof": "2026-12-08"
+  },
+  "seen": "2026-12-09 15:31 KST"
+ },
+ "stockpat|wf|raw|20": {
+  "id": "stockpat|wf|raw|20",
+  "board": "stockpat",
+  "sub": "방향 확률 20거래일(걷기 전진)",
+  "item": "종목별 20거래일 뒤 상승 확률",
+  "date": "2026-12-08",
+  "made": "2026-12-09 10:25",
+  "live": false,
+  "late": false,
+  "pred": "종목별 20거래일 뒤 상승 확률",
+  "actual": "방향 적중 49.4%",
+  "checks": {
+   "통과 기준": false
+  },
+  "miss": null,
+  "p": null,
+  "brier": 0.2734,
+  "agg": {
+   "check": "방향 적중",
+   "n": 3900,
+   "rate": 49.4,
+   "grade": "미달",
+   "live": false,
+   "note": "[미달] 적중 49.4% · 기준선(그때까지 상승 비율) 53.7% · Brier 기준선 대비 -9.5% · 같은 날 순위 AUC 0.447 · 130일(2026-04-29~11-10)",
+   "why": "BSS -9.5% ≤ 0 · 부트스트랩 하한 ≤ 0 · 정확도가 기준선 이하 · 앞·뒤 절반 중 BSS ≤ 0",
+   "asof": "2026-12-08"
+  },
+  "seen": "2026-12-09 15:31 KST"
+ },
+ "stockpat|wf|raw|60": {
+  "id": "stockpat|wf|raw|60",
+  "board": "stockpat",
+  "sub": "방향 확률 60거래일(걷기 전진)",
+  "item": "종목별 60거래일 뒤 상승 확률",
+  "date": "2026-12-08",
+  "made": "2026-12-09 10:25",
+  "live": false,
+  "late": false,
+  "pred": "종목별 60거래일 뒤 상승 확률",
+  "actual": "방향 적중 69.9%",
+  "checks": {
+   "통과 기준": false
+  },
+  "miss": null,
+  "p": null,
+  "brier": 0.2261,
+  "agg": {
+   "check": "방향 적중",
+   "n": 1500,
+   "rate": 69.9,
+   "grade": "미달",
+   "live": false,
+   "note": "[미달] 적중 69.9% · 기준선(그때까지 상승 비율) 69.1% · Brier 기준선 대비 -2.6% · 같은 날 순위 AUC 0.4619 · 50일(2026-06-30~09-09)",
+   "why": "검증 날 50일 < 999일 · BSS -2.6% ≤ 0 · 부트스트랩 하한 ≤ 0 · 앞·뒤 절반 중 BSS ≤ 0",
+   "asof": "2026-12-08"
+  },
+  "seen": "2026-12-09 15:31 KST"
+ },
+ "stockpat|wf|excess|1": {
+  "id": "stockpat|wf|excess|1",
+  "board": "stockpat",
+  "sub": "시장보다 강할 확률 1거래일(걷기 전진)",
+  "item": "종목이 1거래일 동안 지수보다 강할 확률",
+  "date": "2026-12-08",
+  "made": "2026-12-09 10:25",
+  "live": false,
+  "late": false,
+  "pred": "종목이 1거래일 동안 지수보다 강할 확률",
+  "actual": "방향 적중 53.3%",
+  "checks": {
+   "통과 기준": false
+  },
+  "miss": null,
+  "p": null,
+  "brier": 0.2496,
+  "agg": {
+   "check": "방향 적중",
+   "n": 5070,
+   "rate": 53.3,
+   "grade": "미달",
+   "live": false,
+   "note": "[미달] 적중 53.3% · 기준선 54.5% · Brier 기준선 대비 -0.5% · 같은 날 순위 AUC 0.4873 · 169일(~)",
+   "why": "BSS -0.5% ≤ 0 · 부트스트랩 하한 ≤ 0 · 정확도가 기준선 이하 · 앞·뒤 절반 중 BSS ≤ 0",
+   "asof": "2026-12-08"
+  },
+  "seen": "2026-12-09 15:31 KST"
+ },
+ "stockpat|wf|excess|5": {
+  "id": "stockpat|wf|excess|5",
+  "board": "stockpat",
+  "sub": "시장보다 강할 확률 5거래일(걷기 전진)",
+  "item": "종목이 5거래일 동안 지수보다 강할 확률",
+  "date": "2026-12-08",
+  "made": "2026-12-09 10:25",
+  "live": false,
+  "late": false,
+  "pred": "종목이 5거래일 동안 지수보다 강할 확률",
+  "actual": "방향 적중 52.6%",
+  "checks": {
+   "통과 기준": false
+  },
+  "miss": null,
+  "p": null,
+  "brier": 0.2543,
+  "agg": {
+   "check": "방향 적중",
+   "n": 4800,
+   "rate": 52.6,
+   "grade": "미달",
+   "live": false,
+   "note": "[미달] 적중 52.6% · 기준선 54.1% · Brier 기준선 대비 -1.5% · 같은 날 순위 AUC 0.498 · 160일(~)",
+   "why": "BSS -1.5% ≤ 0 · 부트스트랩 하한 ≤ 0 · 정확도가 기준선 이하 · 앞·뒤 절반 중 BSS ≤ 0",
+   "asof": "2026-12-08"
+  },
+  "seen": "2026-12-09 15:31 KST"
+ },
+ "stockpat|wf|excess|20": {
+  "id": "stockpat|wf|excess|20",
+  "board": "stockpat",
+  "sub": "시장보다 강할 확률 20거래일(걷기 전진)",
+  "item": "종목이 20거래일 동안 지수보다 강할 확률",
+  "date": "2026-12-08",
+  "made": "2026-12-09 10:25",
+  "live": false,
+  "late": false,
+  "pred": "종목이 20거래일 동안 지수보다 강할 확률",
+  "actual": "방향 적중 47.7%",
+  "checks": {
+   "통과 기준": false
+  },
+  "miss": null,
+  "p": null,
+  "brier": 0.2907,
+  "agg": {
+   "check": "방향 적중",
+   "n": 3900,
+   "rate": 47.7,
+   "grade": "미달",
+   "live": false,
+   "note": "[미달] 적중 47.7% · 기준선 50.5% · Brier 기준선 대비 -9.1% · 같은 날 순위 AUC 0.4644 · 130일(~)",
+   "why": "BSS -9.1% ≤ 0 · 부트스트랩 하한 ≤ 0 · 정확도가 기준선 이하 · 앞·뒤 절반 중 BSS ≤ 0",
+   "asof": "2026-12-08"
+  },
+  "seen": "2026-12-09 15:31 KST"
+ },
+ "stockpat|wf|adj|1": {
+  "id": "stockpat|wf|adj|1",
+  "board": "stockpat",
+  "sub": "시장 보정 1거래일(걷기 전진)",
+  "item": "통합 결론 지수 확률로 보정한 1거래일 상승 확률",
+  "date": "2026-12-08",
+  "made": "2026-12-09 10:25",
+  "live": false,
+  "late": false,
+  "pred": "통합 결론 지수 확률로 보정한 1거래일 상승 확률",
+  "actual": "방향 적중 56.4%",
+  "checks": {},
+  "miss": null,
+  "p": null,
+  "brier": null,
+  "agg": {
+   "check": "방향 적중",
+   "n": 4470,
+   "rate": 56.4,
+   "grade": "관찰",
+   "live": false,
+   "note": "[관찰] 적중 보정 전 53.0% → 보정 뒤 56.4%(기준선 53.0%) · Brier 기준선 대비 -1.1% → +1.8% · 부트스트랩 -0.2% ~ +4.0% · 149일(2026-04-29~12-07)",
+   "why": null,
+   "asof": "2026-12-08"
+  },
+  "seen": "2026-12-09 15:31 KST"
  }
 }
