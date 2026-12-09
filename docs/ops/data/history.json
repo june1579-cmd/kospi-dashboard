@@ -115,5 +115,14 @@
   "new_items": 3,
   "success_rate": 99.5,
   "schedule_coverage": 71.0
+ },
+ {
+  "date": "2026-12-09",
+  "정상": 10,
+  "개선 여지": 7,
+  "문제": 1,
+  "new_items": 2,
+  "success_rate": 99.6,
+  "schedule_coverage": 67.6
  }
 ]
