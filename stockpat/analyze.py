@@ -553,20 +553,26 @@ def main():
                 det['now'][str(h)] = {'p': r_(now_p[h][c], 4), 'base': r_(base_now.get(h), 4), 'contrib': contrib[h].get(c), 'px': r_(now_px.get(h, {}).get(c), 4)}
         if c in p1a_now: det['now']['1']['p_adj'] = r_(p1a_now[c], 4)
         web[c] = det
-    # 모의투자로 넘기는 신호: 날마다 1거래일 확률 상위(재현 = 걷기 전진, 기록 = 장부)
-    sig = {'built': made, 'note': '종목 패턴 1거래일 상승 확률 상위 종목. 재현 = 그날까지의 자료로만 학습한 걷기 전진 예측(나중에 다시 계산한 것), 기록 = 그날 저녁 장부에 얼린 값. 다음 거래일 시가 매수·종가 매도 꼴로 쓰라고 내는 것(실제 주문 없음).',
+    # 모의투자로 넘기는 신호: 날마다 1거래일 확률 상위(기록 = 그날 저녁 장부에 얼린 값 · 재현 = 걷기 전진으로 다시 낸 과거 값). 키는 '기준일'(예측을 낸 날) — 사고파는 날은 그다음 거래일
+    sig = {'built': made, 'note': '종목 패턴 1거래일 상승 확률 상위 종목(거래대금 20일 평균 30억 이상, 확률 55% 이상, 최대 5개). 기록 = 그날 저녁 장부에 얼린 값(시장 보정 값이 있으면 그것), 재현 = 그날까지의 자료로만 학습한 걷기 전진 예측(나중에 다시 계산). 다음 거래일 매수·매도 꼴로 쓰라고 내는 것(실제 주문 없음).',
            'days': {}}
+    liq = {c: (SD[c]['adv20'][-1] if np.isfinite(SD[c]['adv20'][-1]) else 0) for c in SD}
     P1, _ = oos.get(1, (None, None))
     if P1 is not None:
-        liq = {c: (SD[c]['adv20'][-1] or 0) for c in SD}
         for d in np.unique(D[np.isfinite(P1)]):
             k = (D == d) & np.isfinite(P1)
             cs = CODE[k]; ps = P1[k]; o = np.argsort(-ps)
-            pick = [[str(cs[i]), r_(float(ps[i]), 4)] for i in o if ps[i] >= 0.55 and liq.get(cs[i], 0) >= 3000][:5]
-            sig['days'][cal[int(d)]] = {'src': '재현', 'picks': pick}
-        cur = sorted(((c, p1a_now.get(c, p)) for c, p in now_p.get(1, {}).items() if SD[c]['dates'][-1] == last), key=lambda x: -x[1])
-        sig['days'][last] = {'src': '기록', 'picks': [[c, r_(p, 4)] for c, p in cur if p >= 0.55 and (SD[c]['adv20'][-1] or 0) >= 3000][:5],
-                             'adj': bool(p1a_now)}
+            sig['days'][cal[int(d)]] = {'src': '재현', 'picks': [[str(cs[i]), r_(float(ps[i]), 4)] for i in o if ps[i] >= 0.55 and liq.get(cs[i], 0) >= 3000][:5]}
+    led = {}
+    for r in ledger_load(a.sd):
+        if r.get('kind') != 'eve' or str(r.get('h')) != '1': continue
+        try: pv = float(r['p_adj']) if str(r.get('p_adj', '')).strip() != '' else float(r['p'])
+        except Exception: continue
+        e = led.setdefault(r['base'], {'made': r['made'], 'rows': []}); e['made'] = min(e['made'], r['made']); e['rows'].append((r['code'], pv))
+    for b, e in led.items():
+        rs = sorted(e['rows'], key=lambda x: -x[1])
+        sig['days'][b] = {'src': '기록', 'made': e['made'], 'picks': [[c, r_(pv, 4)] for c, pv in rs if pv >= 0.55 and liq.get(c, 0) >= 3000][:5]}
+    sig['days'] = dict(sorted(sig['days'].items())[-260:])
     json.dump(sig, open(os.path.join(a.out, 'signals.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
     status = {}

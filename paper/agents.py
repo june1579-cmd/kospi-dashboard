@@ -243,6 +243,16 @@ def stocks_plans(X, d, p):
                  alt=dict(inst='K200', t_out=T_OUT, sl=0, long_only=True)) for c in cs]
 
 
+def stockpat_plans(X, d, p):
+    """종목 패턴(2026-12-09): 전날 저녁 1거래일 상승 확률 상위 종목 → 그날 아침 사서 그날 판다. src '기록만' = 장부에 얼린 날만(재현 날은 쉼)"""
+    sp = (getattr(X, 'stockpat', None) or {}).get(d)
+    if not sp: return []
+    if p['src'] == '기록만' and sp.get('src') != '기록': return []
+    cs = [(c, pv) for c, pv in sp.get('picks', []) if pv >= p['th']][:p['N']]
+    return [dict(inst='STK:' + c, side=1, t_in=p['t_in'], t_out=p['t_out'], dir=1, sl_pct=p['sl'] or None, note=f"종목 패턴 1일 상승 {round(pv * 100)}%({sp.get('src')})",
+                 alt=dict(inst='K200', t_out=p['t_out'], sl=0, long_only=True)) for c, pv in cs]
+
+
 def ai_dir(X, d, p):
     sn = X.snap.get(d) or {}; s = sn.get('ai_stage')
     if not s: return 0, None
@@ -559,6 +569,10 @@ AGENTS = [
          desc='전날 저녁 통합 명단의 안정 관찰 상위 종목을 아침에 사서 15:15 에 판다(명단을 전날 찍어 둔 날부터만 계산).',
          default=G(N=3, t_in=90500, sl=0, gate='항상'),
          grid=G(N=[1, 3, 5], t_in=[90500, 93000], sl=[0, 2.0], gate=['항상', '통합 결론 50% 이상일 때만'])),
+    dict(id='stockpat', board='종목 패턴', name='1거래일 상승 확률 상위 종목', time='전날 저녁', plans=stockpat_plans, stock=True,
+         desc='전날 저녁 종목 패턴이 낸 1거래일 상승 확률(시장 보정 값이 있으면 그것) 상위 종목을 아침에 사서 그날 판다. 재현 = 걷기 전진으로 다시 낸 과거 값, 기록 = 그날 저녁 장부에 얼린 값(2026-12-09 사용자 요청 "모의투자로 신호 전달").',
+         default=G(N=3, th=0.55, t_in=90500, t_out=T_OUT, sl=0, src='전부'),
+         grid=G(N=[1, 3, 5], th=[0.55, 0.6], t_in=[90500, 93000], t_out=[T_OUT], sl=[0, 2.0], src=['전부', '기록만'])),
     dict(id='ai', board='AI 경고판', name='종합 단계', time='전날 저녁', dir=ai_dir, plans=_dir_plans(ai_dir), forward=True,
          desc='전날 저녁 AI 경고판 종합 단계가 경고·위험이면 하락 쪽으로 그날 하루만 들어간다(단계를 전날 찍어 둔 날부터만 계산).',
          default=G(long='쉼', veh='etf', t_in=90000, t_out=T_OUT, sl=0),
