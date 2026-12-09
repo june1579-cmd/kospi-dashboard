@@ -1,0 +1,115 @@
+# 관심 100칸 실시간(2026-12-09 사용자 요청 "관심있는 종목과 선물 코스피 나스닥 실시간 진행상황, 통합결론 실시간 그래프 한 줄에 5개씩 100칸,
+#   칸마다 넣었다 뺄 수 있고, 각각 투자자별 거래량·가격·호가 위아래 10개 합산" — 선택: 혼합 갱신·투자자별 전부·1번 줄만·QQQ·종일+밤·웹판+claude.ai).
+# 수집·계산은 watch/rt.py, 보내는 곳은 실시간 중계(rtrelay/, 채널 watch), 화면은 docs/watch/.
+#   · 작업 하나는 6시간까지라 다섯 토막: 낮 07:56(12:00 까지) · 11:58(16:00) · 15:58(20:10) / 밤 20:08(01:45) · 01:43(07:30).
+#     새 토막이 보내기 시작하면 앞 토막은 그 글을 보고 스스로 끝낸다(겹치는 몇 초 동안만 둘 다 돔). 늦게 출발해도 남은 시간만 돈다.
+#   · 한국투자: 실전 키는 조회만(평균 초당 2.5건 안쪽 — 한도 초과가 늘면 스스로 느려짐), 위쪽 40칸 호가는 모의투자 키 웹소켓(실전 키 웹소켓 = 지금판은 건드리지 않음).
+#     주문은 하지 않는다. KRX·금투협에 로그인하지 않는다.
+#   · 마지막 값(last.json)은 watch-data 가지(커밋 하나만 남김)에 올린다 → claude.ai 대시보드가 이 값으로 다시 그린다.
+#   · 낮 첫 토막은 검색용 종목 목록(docs/watch/data/master.json)을 한국투자 종목 마스터로 새로 만든다(바뀌었을 때만 main 에 올림).
+# 손으로 돌리기: Actions → watch-rt → Run workflow (task: run = 지금 시간대에 맞춰 돌기 · master = 종목 목록만 · reset_pin = 편집 비밀번호 지우기)
+name: watch-rt
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || (github.event.inputs.task && github.event.inputs.task != 'run' && format('{0} · {1}', github.workflow, github.event.inputs.task)) || github.workflow }}
+on:
+  schedule:
+    - cron: '56 22 * * 0-4'   # 07:56 KST 월~금(낮 1)
+    - cron: '58 2 * * 1-5'    # 11:58 KST 월~금(낮 2)
+    - cron: '58 6 * * 1-5'    # 15:58 KST 월~금(낮 3)
+    - cron: '8 11 * * 1-5'    # 20:08 KST 월~금(밤 1)
+    - cron: '43 16 * * 1-5'   # 01:43 KST 화~토(밤 2)
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      task: {description: 'run · master · reset_pin', default: 'run'}
+      until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: watch-rt-${{ (contains(github.event.schedule || github.event.inputs.slot || '', '56 22') && 'd1') || (contains(github.event.schedule || github.event.inputs.slot || '', '58 2 ') && 'd2') || (contains(github.event.schedule || github.event.inputs.slot || '', '58 6 ') && 'd3') || (contains(github.event.schedule || github.event.inputs.slot || '', '8 11 ') && 'n1') || (contains(github.event.schedule || github.event.inputs.slot || '', '43 16') && 'n2') || format('manual-{0}', github.event.inputs.task || 'run') }}
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 358
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2 websockets==15.0.1
+      - name: 시간대 정하기
+        id: slot
+        env:
+          SLOT: ${{ github.event.schedule || github.event.inputs.slot }}
+          U_IN: ${{ github.event.inputs.until }}
+        run: |
+          HM=$(date +%H%M); F=""
+          case "$SLOT" in
+            *"56 22"*) M=day; U=12:00;;
+            *"58 2 "*) M=day; F=12:00; U=16:00;;
+            *"58 6 "*) M=day; F=16:00; U=20:10;;
+            *"8 11 "*) M=night; F=20:10; U=01:45;;
+            *"43 16"*) M=night; F=01:45; U=07:30;;
+            *) if [ "$HM" -ge 0750 ] && [ "$HM" -lt 1158 ]; then M=day; U=12:00
+               elif [ "$HM" -ge 1158 ] && [ "$HM" -lt 1558 ]; then M=day; U=16:00
+               elif [ "$HM" -ge 1558 ] && [ "$HM" -lt 2008 ]; then M=day; U=20:10
+               elif [ "$HM" -ge 2008 ] || [ "$HM" -lt 0143 ]; then M=night; U=01:45
+               else M=night; U=07:30; fi;;
+          esac
+          [ -n "$U_IN" ] && U="$U_IN"
+          echo "mode=$M" >> "$GITHUB_OUTPUT"; echo "from=$F" >> "$GITHUB_OUTPUT"; echo "until=$U" >> "$GITHUB_OUTPUT"
+          echo "시간대: $M · 시작 ${F:-바로} · 끝 $U"
+      - name: 검색용 종목 목록(낮 첫 토막·손으로 master)
+        if: ${{ contains(github.event.schedule || github.event.inputs.slot || '', '56 22') || github.event.inputs.task == 'master' }}
+        run: |
+          python watch/master.py docs/watch/data/master.json || exit 0
+          git diff --quiet -- docs/watch/data/master.json && { echo "목록 그대로"; exit 0; }
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          cp docs/watch/data/master.json "$RUNNER_TEMP/master.json"
+          for i in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main && cp "$RUNNER_TEMP/master.json" docs/watch/data/master.json
+            git add docs/watch/data/master.json; git commit -q -m "관심 100칸: 검색용 종목 목록 $(date +%F)" || exit 0
+            git push -q origin HEAD:main && break || sleep 10
+          done
+      - name: 편집 비밀번호 지우기(손으로 reset_pin)
+        if: ${{ github.event.inputs.task == 'reset_pin' }}
+        env:
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          K="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")"
+          curl -fsS -X POST -H "Authorization: Bearer $K" -H 'content-type: text/plain' --data '{}' "https://kospi-rt-relay.june1579.workers.dev/cfgreset?ch=watch"; echo
+          echo "비밀번호를 지웠습니다 — 웹판에서 다음에 칸을 바꿀 때 새로 정합니다(칸 구성은 그대로)."
+      - name: 조회 → 중계
+        if: ${{ !github.event.inputs.task || github.event.inputs.task == 'run' }}
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          KIS_MOCK_APP_KEY: ${{ secrets.KIS_MOCK_APP_KEY }}
+          KIS_MOCK_APP_SECRET: ${{ secrets.KIS_MOCK_APP_SECRET }}
+        run: |
+          # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(money-rt·night-rt·rtrelay-deploy 와 같은 식) — 찍지 않는다
+          RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" \
+            python watch/rt.py --mode "${{ steps.slot.outputs.mode }}" ${{ steps.slot.outputs.from && format('--from {0}', steps.slot.outputs.from) || '' }} --until "${{ steps.slot.outputs.until }}" --out _wout
+      - name: 마지막 값 저장(watch-data 가지 — 커밋 하나만)
+        if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f _wout/last.json ] || { echo "저장할 값 없음"; exit 0; }
+          W="$RUNNER_TEMP/wd"; rm -rf "$W"; mkdir -p "$W"
+          git clone -q --depth 1 --branch watch-data "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" "$W/old" 2>/dev/null || true
+          cd "$W"; git init -q new; cd new; git checkout -q -b watch-data
+          cp "$GITHUB_WORKSPACE/_wout/last.json" last.json
+          : > body.csv
+          if [ -f ../old/rt_log.csv ]; then tail -n +2 ../old/rt_log.csv >> body.csv; fi
+          if [ -f "$GITHUB_WORKSPACE/_wout/rt_log.csv" ]; then tail -n +2 "$GITHUB_WORKSPACE/_wout/rt_log.csv" >> body.csv; fi
+          { echo "date,id,mode,end,calls,rate_err,sent,ws_msgs,stocks"; grep -v '^date,' body.csv | tail -n 399 || true; } > rt_log.csv; rm -f body.csv
+          git add -A; git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "관심 100칸 마지막 값 $(date '+%F %H:%M')"
+          for i in 1 2 3; do git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:watch-data && break || sleep 5; done

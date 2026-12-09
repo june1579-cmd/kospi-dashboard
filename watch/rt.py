@@ -1,0 +1,809 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""관심 100칸 — 실시간 수집·중계(2026-12-09 사용자 요청 "관심있는 종목과 선물·코스피·나스닥 실시간 진행상황, 통합결론 실시간 그래프를
+한 줄에 5개씩 총 100칸, 칸마다 종목이나 지수를 넣었다 뺄 수 있고, 각각 투자자별 거래량·가격·호가 위 아래 10개 합산").
+사용자 선택(2026-12-09): 갱신 '혼합' · 투자자별 '전부 겹쳐 표시' · 처음 칸 '1번 줄만' · 나스닥 'QQQ' · 시간 '종일+밤, 웹판+claude.ai'.
+
+값이 오는 길 — 조회만(주문·계좌 없음). 한국투자 실전 키 호출은 이 작업 평균 초당 2.5건 안쪽(같은 키를 테마 강세·돈의 흐름 실시간·PC 분봉 수집과 나눠 씀,
+  한도 초과가 늘면 스스로 느려짐). 받지 못한 값은 비운다(추정으로 채우지 않음). 키는 환경변수로만 읽고 찍지 않는다.
+  · 종목 가격·등락·거래량·호가 10단계 합(매도·매수 총잔량) = '여러 종목 시세'(30종목 한 번, 통합 UN = KRX+넥스트레이드) 3초마다 — 100칸 전부
+      (2026-12-09 시험: 이 조회에 total_askp_rsqn·total_bidp_rsqn 이 함께 옴 → 나머지 칸 호가도 60초 순환이 아니라 3초마다)
+  · 위쪽 40칸 종목 호가 10단계 합 = 모의투자 키 웹소켓(H0UNASP0 통합 호가)으로 바뀔 때마다 즉시. 실전 키 웹소켓(장중 도달 확률 지금판)은 건드리지 않는다
+      (시험: 같은 키 두 번째 접속은 'ALREADY IN USE appkey' 로 거절 → 토막이 바뀔 때 앞 작업이 놓을 때까지 5초마다 다시 붙음)
+  · 투자자별(종목): 외국계 창구(회원사 glob_*, 위쪽 40칸 약 90초·나머지 약 5분) · 프로그램 순매수(통합, 같은 주기)
+      · 외국인·기관 가집계(거래소가 09:30·10:00·11:20·13:20·14:30 에 고친 뒤 한 바퀴) · 장 마감 뒤 확정 개인·외국인·기관(15:45·16:10·18:05)
+  · 코스피·코스닥 = 돈의 흐름 실시간(money 채널)의 지수·시장 투자자별·프로그램 재사용 + 시장 전체 호가 잔량(업종 현재지수, 6초)
+  · 코스피200 지수·주간 선물 = 장중 도달 확률 지금판(기본 채널) 재사용 + 선물 호가 5단계 합(모의 키 웹소켓 H0IFASP0)
+    야간(18:00~06:00) = 통합 결론 야간 중계(기본 채널 px.G) + 야간 호가 조회(CM, 5초)
+  · QQQ·SOXX·엔비디아·마이크론 = 낮(08:00~20:10)은 미국 낮 시세(usx 채널) 재사용, 밤은 이 작업이 해외 호가 조회(가격·10단계 합, 5초). 낮에도 호가 합은 10초마다
+보내는 글(중계 채널 watch — 중계는 rtrelay/worker.js)
+  · q  (15초마다, 전부) 값·투자자별·시장 수급·상태 — 중계가 기억해 새로 붙은 화면이 바로 그림
+  · _u (1초마다, 바뀐 것만) 중계가 기억하지 않고 붙어 있는 화면에만 돌려 줌
+  · sa (2분마다) 오늘 선(2분 눈금, 기준가 대비 bp, 앞 값과의 차이)
+  · cfg(칸 구성)는 웹판이 중계 /cfg 로 저장 → 중계가 바로 알려 줌. 처음(아무 구성도 없을 때)만 이 작업이 1번 줄 기본 칸을 넣는다
+토막 넘기기: 새 작업이 q 를 보내기 시작하면 앞 작업은 그 글을 보고 스스로 끝낸다(--until 이 지나도 새 작업이 안 오면 15분 더 돈다).
+기록(--out): last.json(마지막 q·sa·칸 — claude.ai 대시보드·중계에 못 붙는 화면용) · rt_log.csv(토막마다 호출·한도 초과·보낸 수)
+  python watch/rt.py --mode day --from 08:00 --until 12:00 --out _out
+  python watch/rt.py --mode night --until 01:58 --out _out
+  python watch/rt.py --once                      한 바퀴 조회해 요약만 찍음(시험, 중계에 보내지 않음)
+"""
+import argparse, asyncio, csv, json, math, os, sys, threading, time, urllib.request
+from datetime import datetime, timedelta, timezone
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, 'usx'))
+from reach.kis import KIS, front_code      # noqa: E402
+
+KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
+Q = '/uapi/domestic-stock/v1/quotations/'; FQ = '/uapi/domestic-futureoption/v1/quotations/'; OQ = '/uapi/overseas-price/v1/quotations/'
+RELAY = os.environ.get('RT_RELAY_URL', 'https://kospi-rt-relay.june1579.workers.dev').rstrip('/'); RKEY = os.environ.get('RT_RELAY_KEY', '')
+CH = os.environ.get('WATCH_CH', 'watch')
+SPECIAL = {'VERDICT': '통합 결론', 'KOSPI': '코스피', 'KOSDAQ': '코스닥', 'K200': '코스피200', 'K200F': '코스피200 선물',
+           'QQQ': 'QQQ 나스닥100', 'SOXX': 'SOXX 반도체', 'NVDA': '엔비디아', 'MU': '마이크론'}
+US_SYM = ('QQQ', 'SOXX', 'NVDA', 'MU')
+IDX_CODE = {'KOSPI': '0001', 'KOSDAQ': '1001', 'K200': '2001'}
+DEFAULT = [{'k': 'x', 'c': c, 'n': SPECIAL[c]} for c in ('VERDICT', 'KOSPI', 'K200F', 'KOSDAQ', 'QQQ')] + [None] * 95
+GB = {'1': '09:30', '2': '10:00', '3': '11:20', '4': '13:20', '5': '14:30'}
+EST_AT = ['09:31', '10:01', '11:21', '13:21', '14:31']
+FIN_AT = ['15:45', '16:10', '18:05']
+TOP = 40                 # 위쪽 40칸 = 웹소켓 즉시
+WS_MAX = 41              # 한국투자 웹소켓 등록 한도(접속 하나)
+
+
+def log(*a): print(f'[{now():%H:%M:%S}]', *a, flush=True)
+
+
+def fnum(v):
+    try:
+        x = float(str(v).replace(',', '').strip())
+        return x if math.isfinite(x) else None
+    except Exception: return None
+
+
+def hmn(d=None):
+    d = d or now(); return d.hour * 60 + d.minute
+
+
+def at_min(d, hhmm):
+    return int(datetime(d.year, d.month, d.day, int(hhmm[:2]), int(hhmm[3:5]), tzinfo=KST).timestamp() // 60)
+
+
+def holidays():
+    try: H = json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays') or []
+    except Exception: H = []
+    return {(h if isinstance(h, str) else h.get('date', '')) for h in H}
+
+
+def kr_trading(d, H): return d.weekday() < 5 and d.isoformat() not in H
+
+
+def rget(url, timeout=12):
+    return json.loads(urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'watch-rt'}), timeout=timeout).read().decode())
+
+
+def rpost(url, body, key=None, timeout=12):
+    h = {'User-Agent': 'watch-rt', 'content-type': 'text/plain'}
+    if key: h['Authorization'] = 'Bearer ' + key
+    return json.loads(urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(body).encode(), headers=h, method='POST'), timeout=timeout).read().decode())
+
+
+# ───────────────────────── 함께 쓰는 상태 ─────────────────────────
+class St:
+    lock = threading.RLock()
+    cells = [None] * 100; cfg_v = 0
+    stocks = []; top = []; specials = set()
+    q = {}                 # 칸 열쇠(종목 코드·특수 이름) → 값
+    inv = {}               # 종목 → {fg, pg, es, fn}
+    mk = {}                # 시장 수급(돈의 흐름 값)
+    ser = {}               # 열쇠 → {x0, x1, b, ss, pts{분: 값}}
+    dirty = set(); inv_dirty = set(); mk_dirty = False; sa_now = True
+    feeds = {}; ws = {'on': False, 'n': 0, 'msgs': 0, 'why': '시작 전'}
+    cad = {}; started = False; stop = False; newer = None; ws_resync = False
+    est_last = None; fin_last = None; sent = 0; last_q_msg = None; last_sa_msg = None
+    q_every = 3.0; slow_until = 0.0
+
+
+S = St()
+
+
+def apply_cfg(cells, v):
+    with S.lock:
+        if not isinstance(cells, list) or len(cells) != 100: return False
+        S.cells = cells; S.cfg_v = v
+        st, top, sp = [], [], set()
+        for i, c in enumerate(cells):
+            if not c: continue
+            if c.get('k') == 's':
+                if c['c'] not in st: st.append(c['c'])
+                if i < TOP and c['c'] not in top: top.append(c['c'])
+            elif c.get('k') == 'x' and c['c'] in SPECIAL: sp.add(c['c'])
+        changed = (st != S.stocks or top != S.top or sp != S.specials)
+        S.stocks, S.top, S.specials = st, top, sp
+        for code in list(S.q):
+            if code not in SPECIAL and code not in st: S.q.pop(code, None); S.inv.pop(code, None); S.ser.pop(code, None)
+        if changed:
+            S.ws_resync = True; S.sa_now = True
+            for key in list(S.q):
+                if key in sp or key in st: S.dirty.add(key); SENT.pop(key, None)
+    log(f'칸 구성 v{v}: 종목 {len(st)}개(위쪽 40칸 {len(top)}개) · 특수 {sorted(sp)}')
+    return True
+
+
+# ───────────────────────── 오늘 선 ─────────────────────────
+def dom(key, d):
+    """열쇠별 그래프 시간 칸(분, epoch) — 종목 08:00~20:00, 지수 09:00~15:30, 선물 주간 08:45~15:45 / 야간 18:00~06:00, 미국은 최근 20시간"""
+    if key in IDX_CODE: return at_min(d, '09:00'), at_min(d, '15:30')
+    if key == 'K200F':
+        n = now()
+        if n.hour >= 18 or n.hour < 6 or (S.q.get('K200F') or {}).get('ss') == 'night':
+            sd = (n - timedelta(days=1)).date() if n.hour < 12 else n.date()
+            return at_min(sd, '18:00'), at_min(sd, '18:00') + 12 * 60
+        return at_min(d, '08:45'), at_min(d, '15:45')
+    if key in US_SYM:
+        m = int(time.time() // 60); return m - 20 * 60, m
+    return at_min(d, '08:00'), at_min(d, '20:00')
+
+
+def wanted(key):
+    return key in S.specials or key in S.stocks
+
+
+def put_pt(key, p, base=None, ts=None, ss=None):
+    if not p or not wanted(key): return
+    m = int((ts or time.time()) // 60); d = now().date()
+    with S.lock:
+        s = S.ser.get(key)
+        if s is not None and key not in US_SYM and not (s['x0'] - 60 <= m <= s['x1'] + 60) and dom(key, d)[0] != s['x0']: s = None   # 날·세션이 바뀜
+        if s is None or (ss and s.get('ss') != ss):
+            x0, x1 = dom(key, d); s = S.ser[key] = {'x0': x0, 'x1': x1, 'b': base, 'ss': ss, 'pts': {}}
+        if base: s['b'] = base
+        if key in US_SYM:
+            s['x1'] = int(time.time() // 60); s['x0'] = s['x1'] - 20 * 60
+            for k0 in [k0 for k0 in s['pts'] if k0 < s['x0']]: s['pts'].pop(k0, None)
+        if s['x0'] <= m <= s['x1'] + 1: s['pts'][m] = p
+
+
+def enc_series(keys, step=2):
+    out = {}
+    with S.lock:
+        for key in keys:
+            s = S.ser.get(key)
+            if not s or not s.get('b') or not s['pts']: continue
+            b = s['b']; ms = sorted(s['pts']); t0 = ms[0] - (ms[0] - s['x0']) % step if ms[0] >= s['x0'] else ms[0]
+            vals = []; last = None; i = 0
+            for m in range(t0, ms[-1] + 1, step):
+                while i < len(ms) and ms[i] <= m + step - 1: last = s['pts'][ms[i]]; i += 1
+                if last is None: continue
+                vals.append(int(round((last / b - 1) * 10000)))
+            if not vals: continue
+            dv = [vals[0]] + [vals[j] - vals[j - 1] for j in range(1, len(vals))]
+            out[key] = {'x0': s['x0'], 'x1': s['x1'], 't0': t0, 's': step, 'b': b, 'ss': s.get('ss'), 'v': dv}
+    return out
+
+
+def dec_series(items, today_min0):
+    n = 0; d = now().date(); nm = int(time.time() // 60)
+    for key, it in (items or {}).items():
+        try:
+            if key in US_SYM:
+                if it.get('x1', 0) < nm - 90: continue                      # 미국은 최근 20시간 — 너무 오래된 것만 버림
+            elif int(it.get('x0', 0)) != dom(key, d)[0]: continue            # 지난 날·끝난 세션의 선은 버림
+            b = float(it['b']); v = 0; m = int(it['t0']); st = int(it.get('s') or 2)
+            with S.lock:
+                s = S.ser.setdefault(key, {'x0': it['x0'], 'x1': it['x1'], 'b': b, 'ss': it.get('ss'), 'pts': {}})
+                for i, dv in enumerate(it['v']):
+                    v += dv
+                    mm = m + i * st
+                    if mm not in s['pts']: s['pts'][mm] = b * (1 + v / 10000)
+            n += 1
+        except Exception: continue
+    return n
+
+
+# ───────────────────────── 값 넣기 ─────────────────────────
+def setq(key, vals, src=None):
+    with S.lock:
+        o = S.q.setdefault(key, {})
+        for k_, v_ in vals.items():
+            if v_ is not None: o[k_] = v_
+        o['tp'] = time.time()
+        if src: o['src'] = src
+        S.dirty.add(key)
+
+
+def set_ob(key, a, d, a1=None, b1=None, src='r', t=None):
+    if a is None or d is None: return
+    with S.lock:
+        o = S.q.setdefault(key, {})
+        if src == 'r' and o.get('obs') == 'w' and time.time() - o.get('ta', 0) < 6: return     # 웹소켓 값이 더 새것
+        o.update({'a': a, 'd': d, 'ta': time.time(), 'obs': src})
+        if a1: o['a1'] = a1
+        if b1: o['b1'] = b1
+        if t: o['tob'] = t
+        S.dirty.add(key)
+
+
+def set_inv(code, part, val):
+    if val is None: return
+    with S.lock:
+        S.inv.setdefault(code, {})[part] = val; S.inv_dirty.add(code)
+
+
+# ───────────────────────── 한국투자 조회(실전 키) ─────────────────────────
+def do_quotes(k, codes):
+    out = {}; bad = 0
+    for i in range(0, len(codes), 30):
+        p = {}
+        for j, c in enumerate(codes[i:i + 30], 1): p[f'FID_COND_MRKT_DIV_CODE_{j}'] = 'UN'; p[f'FID_INPUT_ISCD_{j}'] = c
+        r = k.get(Q + 'intstock-multprice', 'FHKST11300006', p, tries=2)
+        if r.get('rt_cd') != '0': bad += 1; continue
+        for o in r.get('output') or []:
+            c = o.get('inter_shrn_iscd'); pr = fnum(o.get('inter2_prpr'))
+            if not c or not pr: continue
+            out[c] = {'p': pr, 'b': fnum(o.get('inter2_sdpr')), 'r': fnum(o.get('prdy_ctrt')), 'v': fnum(o.get('acml_vol')),
+                      'm': (round(fnum(o.get('acml_tr_pbmn')) / 1e8, 1) if fnum(o.get('acml_tr_pbmn')) is not None else None),
+                      'o': fnum(o.get('inter2_oprc')), 'h': fnum(o.get('inter2_hgpr')), 'l': fnum(o.get('inter2_lwpr')),
+                      'a': fnum(o.get('total_askp_rsqn')), 'd': fnum(o.get('total_bidp_rsqn')), 'a1': fnum(o.get('inter2_askp')), 'b1': fnum(o.get('inter2_bidp')),
+                      'n': (o.get('inter_kor_isnm') or '').strip(), 'hc': o.get('hour_cls_code'), 'er': fnum(o.get('intr_antc_cntg_prdy_ctrt')), 'ev': fnum(o.get('intr_antc_vol'))}
+    return out, bad
+
+
+def one(r, part='output'):
+    o = r.get(part)
+    if isinstance(o, list): o = o[0] if o else {}
+    return o if isinstance(o, dict) else {}
+
+
+def do_member(k, c):
+    o = one(k.get(Q + 'inquire-member', 'FHKST01010600', {'FID_COND_MRKT_DIV_CODE': 'UN', 'FID_INPUT_ISCD': c}, tries=1))
+    n = fnum(o.get('glob_ntby_qty'))
+    if n is None: return None
+    return [n, fnum(o.get('glob_total_shnu_qty')), fnum(o.get('glob_total_seln_qty')), now().strftime('%H:%M:%S')]
+
+
+def do_prog(k, c):
+    r = k.get(Q + 'program-trade-by-stock', 'FHPPG04650101', {'FID_COND_MRKT_DIV_CODE': 'UN', 'FID_INPUT_ISCD': c}, tries=1)
+    rows = [x for x in (r.get('output') or []) if isinstance(x, dict) and x.get('bsop_hour')]
+    if not rows: return None
+    x = max(rows, key=lambda y: y['bsop_hour']); qn = fnum(x.get('whol_smtn_ntby_qty')); v = fnum(x.get('whol_smtn_ntby_tr_pbmn'))
+    if qn is None: return None
+    h = x['bsop_hour']; return [qn, (round(v / 1e8, 2) if v is not None else None), f'{h[:2]}:{h[2:4]}:{h[4:6]}']
+
+
+def do_est(k, c):
+    r = k.get(Q + 'investor-trend-estimate', 'HHPTJ04160200', {'MKSC_SHRN_ISCD': c}, tries=1)
+    rows = [x for x in (r.get('output2') or []) if isinstance(x, dict) and x.get('bsop_hour_gb')]
+    if not rows: return None
+    x = max(rows, key=lambda y: str(y.get('bsop_hour_gb')))
+    f, o = fnum(x.get('frgn_fake_ntby_qty')), fnum(x.get('orgn_fake_ntby_qty'))
+    if f is None and o is None: return None
+    return [f, o, GB.get(str(x.get('bsop_hour_gb')), str(x.get('bsop_hour_gb')))]
+
+
+def do_fin(k, c, d8):
+    r = k.get(Q + 'inquire-investor', 'FHKST01010900', {'FID_COND_MRKT_DIV_CODE': 'J', 'FID_INPUT_ISCD': c}, tries=1)
+    for x in r.get('output') or []:
+        if not isinstance(x, dict) or x.get('stck_bsop_date') != d8: continue
+        v = [fnum(x.get(n)) for n in ('prsn_ntby_qty', 'frgn_ntby_qty', 'orgn_ntby_qty', 'prsn_ntby_tr_pbmn', 'frgn_ntby_tr_pbmn', 'orgn_ntby_tr_pbmn')]
+        if v[0] is None and v[1] is None: return None
+        return v[:3] + [(round(z / 100, 1) if z is not None else None) for z in v[3:]]          # 금액: 백만원 → 억원
+    return None
+
+
+def do_index(k, key):
+    o = one(k.get(Q + 'inquire-index-price', 'FHPUP02100000', {'FID_COND_MRKT_DIV_CODE': 'U', 'FID_INPUT_ISCD': IDX_CODE[key]}, tries=1))
+    p = fnum(o.get('bstp_nmix_prpr')); ch = fnum(o.get('bstp_nmix_prdy_vrss'))
+    if not p: return None
+    return {'p': p, 'b': (p - ch) if ch is not None else None, 'r': fnum(o.get('bstp_nmix_prdy_ctrt')), 'o': fnum(o.get('bstp_nmix_oprc')), 'h': fnum(o.get('bstp_nmix_hgpr')),
+            'l': fnum(o.get('bstp_nmix_lwpr')), 'a': fnum(o.get('total_askp_rsqn')), 'd': fnum(o.get('total_bidp_rsqn')), 'up': fnum(o.get('ascn_issu_cnt')), 'dn': fnum(o.get('down_issu_cnt')),
+            'm': (round(fnum(o.get('acml_tr_pbmn')) / 100, 0) if fnum(o.get('acml_tr_pbmn')) is not None else None)}      # 거래대금 백만원 → 억원
+
+
+def do_fut_ob(k, code, mkt):
+    r = k.get(FQ + 'inquire-asking-price', 'FHMIF10010000', {'FID_COND_MRKT_DIV_CODE': mkt, 'FID_INPUT_ISCD': code}, tries=1)
+    o1, o2 = one(r, 'output1'), one(r, 'output2')
+    a, d = fnum(o2.get('total_askp_rsqn')), fnum(o2.get('total_bidp_rsqn'))
+    if a is None: return None
+    t = o2.get('aspr_acpt_hour') or ''
+    return {'a': a, 'd': d, 'a1': fnum(o2.get('futs_askp1')), 'b1': fnum(o2.get('futs_bidp1')), 'p': fnum(o1.get('futs_prpr')), 'v': fnum(o1.get('acml_vol')),
+            'tob': f'{t[:2]}:{t[2:4]}:{t[4:6]}' if len(t) >= 6 else None}
+
+
+def do_us(k, sym):
+    """해외 호가(10단계) — 가격·기준가·매수/매도 10단계 잔량 합. KIS 기준가(base) 그대로."""
+    r = k.get(OQ + 'inquire-asking-price', 'HHDFS76200100', {'AUTH': '', 'EXCD': 'NAS', 'SYMB': sym}, tries=1)
+    if r.get('rt_cd') != '0': return None
+    o1, o2 = one(r, 'output1'), one(r, 'output2')
+    last = fnum(o1.get('last')); base = fnum(o1.get('base'))
+    bid = [fnum(o2.get(f'vbid{i}')) for i in range(1, 11)]; ask = [fnum(o2.get(f'vask{i}')) for i in range(1, 11)]
+    t = o1.get('dhms') or ''
+    out = {'a': sum(x for x in ask if x) if any(ask) else None, 'd': sum(x for x in bid if x) if any(bid) else None,
+           'a1': fnum(o2.get('pask1')), 'b1': fnum(o2.get('pbid1')), 'tob': f'{t[:2]}:{t[2:4]}:{t[4:6]}' if len(t) >= 6 else None}
+    if last: out.update({'p': last, 'kb': base})
+    return out
+
+
+# ───────────────────────── 조회 일꾼(따로 도는 실 하나) ─────────────────────────
+def rest_loop(k, A, H):
+    last = {'q': 0.0, 'idx': 0.0, 'fob': 0.0, 'us': 0.0, 'bf': 0.0}
+    due = {}; est_done = {}; fin_done = {}; bf_q = []; bf_seen = set(); err_hist = []
+    usref = {}            # 밤 미국 기준가(한국투자 base) — 등락은 base 대비
+    while not S.stop:
+        if not S.started: time.sleep(0.3); continue
+        n = now(); m = hmn(n); t = time.time(); d = n.date()
+        # 한도 초과가 1분에 3번 넘게 늘면 5분 동안 느리게(다른 실시간 수집에 양보)
+        err_hist.append((t, k.errors)); err_hist = [x for x in err_hist if t - x[0] <= 60]
+        if err_hist and k.errors - err_hist[0][1] >= 3 and t > S.slow_until: S.slow_until = t + 300; log('한도 초과가 늘어 5분 동안 느리게')
+        slow = t < S.slow_until; k.gap = 0.6 if slow else 0.4; S.q_every = 4.5 if slow else 3.0
+        with S.lock: stocks = list(S.stocks); top = set(S.top); sp = set(S.specials)
+        trade = kr_trading(d, H)
+        day_on = A.mode == 'day' and trade and 8 * 60 <= m < 20 * 60 + 1
+        # 1) 종목 시세(가격·호가 합) — 3초
+        if day_on and stocks and t - last['q'] >= S.q_every:
+            gap = t - last['q'] if last['q'] else None; last['q'] = t
+            res, bad = do_quotes(k, stocks)
+            for c, v in res.items():
+                a, dd, a1, b1 = v.pop('a'), v.pop('d'), v.pop('a1'), v.pop('b1')
+                setq(c, v, 'r'); set_ob(c, a, dd, a1, b1, 'r'); put_pt(c, v['p'], v.get('b'))
+            S.cad['q'] = round(gap, 1) if gap else None; S.cad['q_bad'] = bad
+            if any(c not in bf_seen for c in stocks):           # 새로 들어온 종목 — 오늘 선이 비었으면 앞부분 채우기 줄에
+                for c in stocks:
+                    if c in bf_seen: continue
+                    bf_seen.add(c)
+                    s = S.ser.get(c); first = min(s['pts']) if s and s['pts'] else None
+                    if first is None or first > at_min(d, '08:00') + 15 and int(time.time() // 60) - first < 600: bf_q.append(c)
+            continue
+        # 2) 지수 시장 전체 호가 잔량(+값) — 6초
+        idx = [x for x in ('KOSPI', 'KOSDAQ', 'K200') if x in sp]
+        if A.mode == 'day' and trade and idx and 8 * 60 + 59 <= m < 15 * 60 + 46 and t - last['idx'] >= 6:
+            last['idx'] = t
+            for key in idx:
+                v = do_index(k, key)
+                if not v: continue
+                a, dd = v.pop('a'), v.pop('d')
+                o = S.q.get(key) or {}
+                if time.time() - o.get('tf', 0) > 8: setq(key, v, 'r'); put_pt(key, v['p'], v.get('b'))     # 돈의 흐름 값이 8초 넘게 안 오면 이 값으로
+                else: setq(key, {kk: v[kk] for kk in ('o', 'h', 'l', 'up', 'dn', 'm') if v.get(kk) is not None})
+                set_ob(key, a, dd, src='r')
+            S.cad['idx'] = 6; continue
+        # 3) 선물 호가 — 주간은 웹소켓이 10초 넘게 안 줄 때만 3초, 야간(18:00~06:00)은 5초
+        if 'K200F' in sp:
+            fo = S.q.get('K200F') or {}
+            night = (m >= 18 * 60 or m < 6 * 60 + 1)
+            dayf = trade and 8 * 60 + 45 <= m < 15 * 60 + 46 and A.mode == 'day'
+            need = (dayf and not (fo.get('obs') == 'w' and time.time() - fo.get('ta', 0) < 10)) or night
+            if need and t - last['fob'] >= (5 if night else 3):
+                last['fob'] = t
+                code = fo.get('code') if night and fo.get('code') else front_code()[0]
+                v = do_fut_ob(k, code, 'CM' if night else 'F')
+                if v: set_ob('K200F', v['a'], v['d'], v.get('a1'), v.get('b1'), 'r', v.get('tob'))
+                S.cad['fob'] = 5 if night else 3; continue
+        # 4) 미국 — 낮: 호가 합만 10초(값은 usx), 밤: 값+호가 5초
+        us = [x for x in US_SYM if x in sp]
+        usx_fresh = time.time() - S.feeds.get('usx', 0) < 30
+        if us and t - last['us'] >= (10 if usx_fresh else 5):
+            last['us'] = t
+            for sym in us:
+                v = do_us(k, sym)
+                if not v: continue
+                set_ob(sym, v.pop('a'), v.pop('d'), v.pop('a1'), v.pop('b1'), 'r', v.pop('tob', None))
+                if 'p' in v and not usx_fresh:
+                    kb = v.pop('kb'); usref[sym] = kb or usref.get(sym)
+                    b = usref.get(sym); r = round((v['p'] / b - 1) * 100, 3) if b else None
+                    setq(sym, {'p': v['p'], 'b': b, 'r': r, 'bs': 'kis', 'live': True}, 'r'); put_pt(sym, v['p'], b)
+            S.cad['us'] = 10 if usx_fresh else 5; continue
+        # 5) 외국계 창구·프로그램 — 위쪽 40칸 90초, 나머지 300초(느릴 때 2배)
+        if day_on and stocks:
+            best = None
+            for c in stocks:
+                iv = (90 if c in top else 300) * (2 if slow else 1)
+                for part in ('fg', 'pg'):
+                    dt_ = due.get((c, part), 0)
+                    if dt_ <= t and (best is None or dt_ < best[0]): best = (dt_, c, part, iv)
+            if best:
+                _, c, part, iv = best; due[(c, part)] = t + iv
+                set_inv(c, part, do_member(k, c) if part == 'fg' else do_prog(k, c)); continue
+        # 6) 외국인·기관 가집계 — 거래소가 고친 시각 뒤 한 바퀴(작업 시작 때 이미 지났으면 바로)
+        if day_on and stocks and m >= 9 * 60 + 31:
+            slot = max([i for i, h in enumerate(EST_AT) if m >= int(h[:2]) * 60 + int(h[3:])], default=-1)
+            if slot >= 0:
+                done = est_done.setdefault(slot, set()); todo = [c for c in stocks if c not in done]
+                if todo:
+                    c = todo[0]; done.add(c); set_inv(c, 'es', do_est(k, c))
+                    if len(done) == len(stocks): S.est_last = EST_AT[slot]
+                    continue
+        # 7) 장 마감 뒤 확정 투자자별
+        if A.mode == 'day' and trade and stocks and m >= 15 * 60 + 45:
+            slot = max([i for i, h in enumerate(FIN_AT) if m >= int(h[:2]) * 60 + int(h[3:])], default=-1)
+            if slot >= 0:
+                done = fin_done.setdefault(slot, set())
+                todo = [c for c in stocks if c not in done and not (S.inv.get(c) or {}).get('fn')]
+                if todo:
+                    c = todo[0]; done.add(c); set_inv(c, 'fn', do_fin(k, c, d.strftime('%Y%m%d')))
+                    S.fin_last = FIN_AT[slot]; continue
+        # 8) 오늘 선 앞부분 채우기(새로 넣은 종목) — 2초에 한 번, 30분씩 거슬러
+        if day_on and bf_q and t - last['bf'] >= 2:
+            last['bf'] = t; c = bf_q[0]
+            s = S.ser.get(c); first = min(s['pts']) if s and s['pts'] else int(time.time() // 60)
+            start = at_min(d, '08:00')
+            if first <= start + 1 or c not in stocks: bf_q.pop(0); continue
+            hh = datetime.fromtimestamp(first * 60, KST).strftime('%H%M%S')
+            r = k.get(Q + 'inquire-time-itemchartprice', 'FHKST03010200', {'FID_ETC_CLS_CODE': '', 'FID_COND_MRKT_DIV_CODE': 'UN', 'FID_INPUT_ISCD': c, 'FID_INPUT_HOUR_1': hh, 'FID_PW_DATA_INCU_YN': 'N'}, tries=1)
+            rows = [x for x in (r.get('output2') or []) if isinstance(x, dict) and x.get('stck_bsop_date') == d.strftime('%Y%m%d') and x.get('stck_cntg_hour')]
+            if not rows: bf_q.pop(0); continue
+            with S.lock:
+                s = S.ser.get(c)
+                if s:
+                    for x in rows:
+                        h = x['stck_cntg_hour']; mm = at_min(d, f'{h[:2]}:{h[2:4]}'); p = fnum(x.get('stck_prpr'))
+                        if p and s['x0'] <= mm and mm not in s['pts']: s['pts'][mm] = p
+            if min(x['stck_cntg_hour'] for x in rows) <= '080100': bf_q.pop(0)
+            S.sa_now = S.sa_now or len(bf_q) == 0
+            continue
+        time.sleep(0.25)
+
+
+# ───────────────────────── 모의 키 웹소켓(위쪽 40칸 호가·선물 호가) ─────────────────────────
+def want_subs(A, H):
+    n = now(); m = hmn(n)
+    if A.mode != 'day' or not kr_trading(n.date(), H) or not (7 * 60 + 59 <= m < 20 * 60 + 1): return []
+    with S.lock: out = [('H0UNASP0', c) for c in S.top]; sp = set(S.specials)
+    if 'K200F' in sp and 8 * 60 + 45 <= m < 15 * 60 + 46: out.append(('H0IFASP0', front_code()[0]))
+    return out[:WS_MAX]
+
+
+def parse_ws(msg):
+    try: _, tr, cnt, body = msg.split('|', 3)
+    except ValueError: return
+    f = body.split('^'); n = max(1, int(cnt or 1)); w = len(f) // n
+    for i in range(n):
+        r = f[i * w:(i + 1) * w]
+        if tr in ('H0UNASP0', 'H0STASP0', 'H0NXASP0') and len(r) > 53:
+            t = r[1]; set_ob(r[0], fnum(r[43]), fnum(r[44]), fnum(r[3]), fnum(r[13]), 'w', f'{t[:2]}:{t[2:4]}:{t[4:6]}')
+        elif tr == 'H0IFASP0' and len(r) > 35:
+            t = r[1]; set_ob('K200F', fnum(r[34]), fnum(r[35]), fnum(r[2]), fnum(r[7]), 'w', f'{t[:2]}:{t[2:4]}:{t[4:6]}')
+        S.ws['msgs'] = S.ws.get('msgs', 0) + 1
+
+
+async def ws_loop(A, H):
+    import websockets
+    key, sec = os.environ.get('KIS_MOCK_APP_KEY'), os.environ.get('KIS_MOCK_APP_SECRET')
+    if not (key and sec): S.ws.update(on=False, why='모의 키 없음 — 위쪽 40칸도 3초 조회로'); return
+    ak = None; fails = 0
+    sm = lambda tr, c, on='1': json.dumps({'header': {'approval_key': ak, 'custtype': 'P', 'tr_type': on, 'content-type': 'utf-8'}, 'body': {'input': {'tr_id': tr, 'tr_key': c}}})
+    while not S.stop:
+        want = want_subs(A, H) if S.started else []
+        if not want: S.ws.update(on=False, n=0, why='쉬는 시간' if S.started else '시작 전'); await asyncio.sleep(5); continue
+        try:
+            if ak is None:
+                import requests
+                ak = await asyncio.to_thread(lambda: requests.post('https://openapivts.koreainvestment.com:29443/oauth2/Approval', timeout=15,
+                                                                   json={'grant_type': 'client_credentials', 'appkey': key, 'secretkey': sec}).json().get('approval_key'))
+                if not ak: raise RuntimeError('모의 접속키 못 받음')
+            async with websockets.connect('ws://ops.koreainvestment.com:31000', ping_interval=None, open_timeout=15, max_size=None) as ws:
+                cur = set()
+                for x in want: await ws.send(sm(*x)); cur.add(x); await asyncio.sleep(0.05)
+                S.ws.update(on=True, n=len(cur), why=''); S.ws_resync = False; ok_at = time.time()
+                while not S.stop:
+                    if S.ws_resync or time.time() - ok_at > 60:
+                        S.ws_resync = False; ok_at = time.time(); w2 = set(want_subs(A, H))
+                        if not w2: break
+                        for x in cur - w2: await ws.send(sm(*x, on='2')); await asyncio.sleep(0.05)
+                        for x in w2 - cur: await ws.send(sm(*x)); await asyncio.sleep(0.05)
+                        cur = w2; S.ws['n'] = len(cur)
+                    try: m = await asyncio.wait_for(ws.recv(), timeout=2)
+                    except asyncio.TimeoutError: continue
+                    if m and m[0] in '01': parse_ws(m); fails = 0; continue
+                    try: j = json.loads(m)
+                    except Exception: continue
+                    h = j.get('header') or {}
+                    if h.get('tr_id') == 'PINGPONG': await ws.send(m); continue
+                    msg1 = str((j.get('body') or {}).get('msg1', ''))
+                    if 'ALREADY IN USE' in msg1: S.ws.update(on=False, why='앞 작업이 아직 접속 중 — 기다림'); raise ConnectionError('in use')
+                    if 'MAX' in msg1.upper(): log('웹소켓 등록 한도 응답', msg1[:60])
+        except Exception as e:
+            fails += 1; S.ws.update(on=False, why=S.ws.get('why') or f'끊김 {type(e).__name__}')
+            if fails in (1, 5) or fails % 50 == 0: log('모의 웹소켓 다시 붙기', fails, type(e).__name__, str(e)[:60])
+            if fails % 20 == 0: ak = None
+            await asyncio.sleep(5)
+
+
+# ───────────────────────── 중계에서 받는 값(다른 실시간 판) ─────────────────────────
+def on_money(j):
+    S.feeds['money'] = time.time(); t = j.get('type')
+    if t == 'tick':
+        idx = j.get('idx') or {}
+        for key, nm in (('KOSPI', 'kospi'), ('KOSDAQ', 'kosdaq')):
+            x = idx.get(nm) or {}; p, r = fnum(x.get('p')), fnum(x.get('r'))
+            if p and r is not None:
+                b = p / (1 + r / 100); setq(key, {'p': p, 'r': r, 'b': round(b, 2), 'tf': time.time(), 't': j.get('asof'), 'mj': x.get('val_jo')}, 'm'); put_pt(key, p, b)
+        inv, at = j.get('inv') or {}, j.get('inv_at') or {}
+        mk = {}
+        for key, nm in (('KOSPI', 'kospi'), ('KOSDAQ', 'kosdaq')):
+            x = inv.get(nm) or {}
+            if x: mk[key] = {'f': x.get('외국인'), 'p': x.get('개인'), 'o': x.get('기관 합계'), 't': at.get(nm)}
+        fut = j.get('fut') or {}
+        if fut: mk['K200F'] = {'ct': fut.get('ct'), 'eok': fut.get('eok'), 't': (j.get('got') or {}).get('fut')}
+        pg = j.get('prog') or {}
+        for key, nm in (('KOSPI', 'kospi'), ('KOSDAQ', 'kosdaq')):
+            x = pg.get(nm) or {}
+            if x: mk.setdefault(key, {})['pg'] = {s: (x.get(s) or {}).get('all') for s in ('krx', 'nxt')}
+        with S.lock:
+            for kk, vv in mk.items(): S.mk.setdefault(kk, {}).update(vv)
+            S.mk_dirty = True
+    elif t == 'series':
+        cols, rows, ts = j.get('cols') or [], j.get('rows') or [], j.get('t') or []
+        if j.get('date') != now().strftime('%Y-%m-%d'): return
+        d = now().date()
+        for key, nm in (('KOSPI', 'kospi'), ('KOSDAQ', 'kosdaq')):
+            if nm not in cols or not wanted(key): continue
+            ci = cols.index(nm); b = (S.q.get(key) or {}).get('b')
+            for hh, row in zip(ts, rows):
+                p = row[ci] if ci < len(row) else None
+                if p and len(hh) == 5:
+                    mm = at_min(d, hh)
+                    with S.lock:
+                        s = S.ser.get(key)
+                        if s is None:
+                            x0, x1 = dom(key, d); s = S.ser[key] = {'x0': x0, 'x1': x1, 'b': b, 'ss': None, 'pts': {}}
+                        if s['x0'] <= mm <= s['x1'] and mm not in s['pts']: s['pts'][mm] = p
+
+
+def on_default(j):
+    px = j.get('px') or {}
+    if not px: return
+    S.feeds['reach'] = time.time(); ref = j.get('ref_price') or {}
+    if px.get('S') and fnum(px['S'].get('p')):
+        x = px['S']; b = fnum(ref.get('S_c'))
+        setq('K200', {'p': x['p'], 'o': x.get('o'), 'h': x.get('h'), 'l': x.get('l'), 'b': b, 'r': round((x['p'] / b - 1) * 100, 2) if b else None,
+                      'tf': time.time(), 't': f"{x.get('t', '')[:2]}:{x.get('t', '')[2:4]}:{x.get('t', '')[4:6]}"}, 'g'); put_pt('K200', x['p'], b)
+    if px.get('F') and fnum(px['F'].get('p')):
+        x = px['F']; b = fnum(ref.get('F_c'))
+        setq('K200F', {'p': x['p'], 'o': x.get('o'), 'h': x.get('h'), 'l': x.get('l'), 'b': b, 'r': round((x['p'] / b - 1) * 100, 2) if b else None, 'ss': 'day',
+                       'code': front_code()[0], 't': f"{x.get('t', '')[:2]}:{x.get('t', '')[2:4]}:{x.get('t', '')[4:6]}"}, 'g'); put_pt('K200F', x['p'], b, ss='day')
+    if px.get('G') and fnum(px['G'].get('p')):
+        x = px['G']; S.feeds['night'] = time.time(); fc = fnum(x.get('fc')); bar = str(x.get('bar') or '')
+        setq('K200F', {'p': x['p'], 'b': fc, 'r': fnum(x.get('r')), 'ss': 'night', 'code': x.get('code'), 'fin': bool(x.get('fin')),
+                       't': f'{bar[:2]}:{bar[2:4]}' if len(bar) >= 4 else None}, 'n'); put_pt('K200F', x['p'], fc, ss='night')
+    p = j.get('path') or {}
+    if wanted('K200') and p.get('d') == now().strftime('%Y-%m-%d') and p.get('t') and p.get('S'):
+        d = now().date(); b = fnum(ref.get('S_c'))
+        with S.lock:
+            s = S.ser.get('K200')
+            if s is None:
+                x0, x1 = dom('K200', d); s = S.ser['K200'] = {'x0': x0, 'x1': x1, 'b': b, 'ss': None, 'pts': {}}
+            for hh, v in zip(p['t'], p['S']):
+                if v and len(hh) == 4:
+                    mm = at_min(d, f'{hh[:2]}:{hh[2:]}')
+                    if s['x0'] <= mm <= s['x1'] and mm not in s['pts']: s['pts'][mm] = v
+
+
+def on_usx(j):
+    if j.get('type') != 'px': return
+    S.feeds['usx'] = time.time()
+    for sym, x in (j.get('t') or {}).items():
+        if sym not in US_SYM or not fnum(x.get('p')): continue
+        bar = x.get('bar') or ''; bd = x.get('bar_date') or ''
+        ts = None
+        try: ts = datetime.fromisoformat(f'{bd} {bar}').replace(tzinfo=KST).timestamp() if bd and bar else None
+        except Exception: pass
+        setq(sym, {'p': x['p'], 'b': fnum(x.get('ref')), 'r': fnum(x.get('r')), 't': bar, 'live': bool(x.get('live')), 'stg': j.get('stage_ko'), 'hold': bool(j.get('hold')), 'bs': 'usx'}, 'u')
+        put_pt(sym, x['p'], fnum(x.get('ref')), ts)
+
+
+def on_own(j, my_id):
+    t = j.get('type')
+    if t == 'cfg' and isinstance(j.get('cells'), list): apply_cfg(j['cells'], j.get('v', 0))
+    elif t in ('q', '_u') and j.get('id') and int(j['id']) > my_id and S.newer is None:
+        S.newer = int(j['id']); log('새 작업이 보내기 시작함 — 넘기고 끝냄', S.newer)
+
+
+async def feed(name, path, fn):
+    import websockets
+    url = RELAY.replace('https://', 'wss://') + path
+    while not S.stop:
+        try:
+            async with websockets.connect(url, open_timeout=15, max_size=None, ping_interval=None) as ws:
+                S.feeds.setdefault(name + '_on', 0); S.feeds[name + '_on'] = time.time()
+                while not S.stop:
+                    try: m = await asyncio.wait_for(ws.recv(), timeout=25)
+                    except asyncio.TimeoutError: await ws.send('ping'); continue
+                    if not m or m == 'pong': continue
+                    try: fn(json.loads(m))
+                    except Exception as e: log('받은 글 처리 오류', name, type(e).__name__, str(e)[:80])
+        except Exception as e:
+            log('중계 받기 끊김', name, type(e).__name__, str(e)[:60]); await asyncio.sleep(3)
+
+
+# ───────────────────────── 보내기 ─────────────────────────
+JOB_ID = int(time.time())
+SENT = {}                  # 열쇠 → 마지막으로 보낸 값(바뀐 칸만 _u 로 보내려고)
+KEEP = ('p', 'b', 'r', 'v', 'm', 'o', 'h', 'l', 'a', 'd', 'a1', 'b1', 'obs', 'tob', 't', 'hc', 'er', 'ev', 'ss', 'code', 'fin', 'live', 'stg', 'hold', 'bs', 'up', 'dn', 'mj', 'n', 'src')
+
+
+def cq(o):
+    x = {k_: o[k_] for k_ in KEEP if k_ in o and o[k_] is not None}
+    if 'tp' in o: x['age'] = round(time.time() - o['tp'], 1)
+    if 'ta' in o: x['aga'] = round(time.time() - o['ta'], 1)
+    return x
+
+
+def status(k, A):
+    f = {n: (round(time.time() - S.feeds[n], 1) if S.feeds.get(n) else None) for n in ('money', 'reach', 'night', 'usx')}
+    return {'id': JOB_ID, 'mode': A.mode, 'from': A.frm, 'until': A.until, 'calls': k.calls, 'err': k.errors, 'gap': k.gap, 'slow': time.time() < S.slow_until,
+            'ws': dict(S.ws), 'feeds': f, 'cad': dict(S.cad), 'est_at': S.est_last, 'fin_at': S.fin_last, 'n': {'stocks': len(S.stocks), 'top': len(S.top)}, 'sent': S.sent}
+
+
+def build_q(k, A):
+    with S.lock:
+        m = {'type': 'q', 'v': 1, 'id': JOB_ID, 'mode': A.mode, 'ts': int(time.time() * 1000), 'date': now().strftime('%Y-%m-%d'), 'at': now().strftime('%H:%M:%S'),
+             'cfg_v': S.cfg_v, 'items': {key: cq(o) for key, o in S.q.items() if wanted(key)}, 'inv': {c: dict(v) for c, v in S.inv.items() if c in S.stocks},
+             'mk': json.loads(json.dumps(S.mk)),
+             'st': status(k, A)}
+        for key, o in S.q.items():
+            c = cq(o); c.pop('age', None); c.pop('aga', None); SENT[key] = c
+        S.dirty.clear(); S.inv_dirty.clear(); S.mk_dirty = False
+    return m
+
+
+def build_u():
+    with S.lock:
+        if not (S.dirty or S.inv_dirty or S.mk_dirty): return None
+        items = {}
+        for key in S.dirty:
+            if key not in S.q or not wanted(key): continue
+            c = cq(S.q[key]); c.pop('age', None); c.pop('aga', None); prev = SENT.get(key) or {}
+            dif = {kk: vv for kk, vv in c.items() if prev.get(kk) != vv}
+            if dif: items[key] = dif; SENT[key] = c
+        m = {'type': '_u', 'id': JOB_ID, 'ts': int(time.time() * 1000), 'at': now().strftime('%H:%M:%S'), 'items': items}
+        if S.inv_dirty: m['inv'] = {c: dict(S.inv[c]) for c in S.inv_dirty if c in S.inv}
+        if S.mk_dirty: m['mk'] = json.loads(json.dumps(S.mk))
+        S.dirty.clear(); S.inv_dirty.clear(); S.mk_dirty = False
+    if not m['items'] and 'inv' not in m and 'mk' not in m: return None
+    return m
+
+
+def build_sa():
+    with S.lock: keys = list(S.ser); top = set(S.top) | set(S.specials)
+    items = enc_series(keys, 2)
+    m = {'type': 'sa', 'v': 1, 'id': JOB_ID, 'ts': int(time.time() * 1000), 'date': now().strftime('%Y-%m-%d'), 'items': items}
+    s = json.dumps(m, ensure_ascii=False, separators=(',', ':'))
+    if len(s) > 185000:                      # 중계 글 한 개 200KB 한도 — 아래쪽 칸은 4분 눈금으로
+        low = [k_ for k_ in keys if k_ not in top]; items.update(enc_series(low, 4)); m['items'] = items
+        s = json.dumps(m, ensure_ascii=False, separators=(',', ':'))
+    return m, s
+
+
+async def publisher(k, A):
+    import websockets
+    rws = None; t_q = 0.0; t_sa = 0.0; t_u = 0.0; t_file = 0.0; t_log = 0.0
+    while not S.stop:
+        await asyncio.sleep(0.25)
+        if not S.started: continue
+        t = time.time(); out = []
+        if t - t_u >= 1.0:
+            t_u = t; u = build_u()
+            if u: out.append(json.dumps(u, ensure_ascii=False, separators=(',', ':')))
+        if t - t_q >= 15:
+            t_q = t; qm = build_q(k, A); S.last_q_msg = qm; out.append(json.dumps(qm, ensure_ascii=False, separators=(',', ':')))
+        if t - t_sa >= 120 or (S.sa_now and t - t_sa >= 10):
+            t_sa = t; S.sa_now = False; sm, ss = build_sa(); S.last_sa_msg = sm; out.append(ss)
+        for s in out:
+            if A.once: continue
+            try:
+                if rws is None:
+                    rws = await websockets.connect(RELAY.replace('https://', 'wss://') + '/pub?ch=' + CH, additional_headers={'Authorization': 'Bearer ' + RKEY}, open_timeout=10, max_size=None, ping_interval=None)
+                await rws.send(s); S.sent += 1
+            except Exception as e:
+                log('중계 보내기 실패', type(e).__name__, str(e)[:60]); rws = None; break
+        if A.out and t - t_file >= 60:
+            t_file = t; save(A)
+        if t - t_log >= 300:
+            t_log = t; log(f'호출 {k.calls} · 한도 초과 {k.errors} · 보냄 {S.sent} · 웹소켓 {S.ws.get("on")} {S.ws.get("n")}건 받은 {S.ws.get("msgs")} · 주기 {S.cad}')
+    try: rws and await rws.close()
+    except Exception: pass
+
+
+def save(A):
+    if not A.out: return
+    try:
+        os.makedirs(A.out, exist_ok=True)
+        with S.lock: cfg = {'v': S.cfg_v, 'cells': S.cells}
+        json.dump({'saved': now().strftime('%Y-%m-%d %H:%M:%S'), 'cfg': cfg, 'q': S.last_q_msg, 'sa': S.last_sa_msg}, open(os.path.join(A.out, 'last.json'), 'w', encoding='utf-8'),
+                  ensure_ascii=False, separators=(',', ':'))
+    except Exception as e: log('파일 저장 실패', type(e).__name__)
+
+
+# ───────────────────────── 시작·끝 ─────────────────────────
+def clock(s, base):
+    if not s: return None
+    h, m = int(s[:2]), int(s[3:5]); x = base.replace(hour=h, minute=m, second=0, microsecond=0)
+    if x < base - timedelta(hours=6): x += timedelta(days=1)              # 밤 토막의 끝 시각(다음 날 새벽)
+    return x
+
+
+def init_cfg():
+    try: c = rget(RELAY + '/cfg?ch=' + CH)
+    except Exception as e: log('칸 구성 읽기 실패', type(e).__name__); return False
+    if c.get('v') and isinstance(c.get('cells'), list): return apply_cfg(c['cells'], c['v'])
+    if RKEY:
+        try:
+            r = rpost(RELAY + '/cfgreset?ch=' + CH, {'cells': DEFAULT, 'keep_pin': True}, RKEY)
+            log('처음 칸 구성(1번 줄) 넣음', r); return apply_cfg(DEFAULT, r.get('v', 1))
+        except Exception as e: log('기본 칸 넣기 실패', type(e).__name__, str(e)[:60])
+    return apply_cfg(DEFAULT, 0)
+
+
+def restore():
+    try: j = rget(RELAY + '/last?ch=' + CH, timeout=20)
+    except Exception as e: log('앞 작업 값 읽기 실패', type(e).__name__); return
+    d0 = at_min(now().date(), '00:00')
+    sa = j.get('sa') or {}; n = dec_series(sa.get('items'), d0) if isinstance(sa, dict) else 0
+    q = j.get('q') or {}
+    if isinstance(q, dict) and q.get('date') == now().strftime('%Y-%m-%d'):
+        with S.lock:
+            for c, v in (q.get('inv') or {}).items(): S.inv[c] = v
+            S.mk = q.get('mk') or {}
+            for key, o in (q.get('items') or {}).items():
+                if key in US_SYM or key == 'K200F' or key not in SPECIAL:
+                    o = dict(o); o.pop('age', None); o.pop('aga', None); o['tp'] = time.time() - 60; S.q[key] = o
+    log(f'앞 작업 값 이어받음: 오늘 선 {n}개 · 투자자별 {len(S.inv)}개')
+
+
+async def amain(A, k, H):
+    tasks = [asyncio.create_task(publisher(k, A)), asyncio.create_task(ws_loop(A, H)),
+             asyncio.create_task(feed('own', '/sub?ch=' + CH, lambda j: on_own(j, JOB_ID))),
+             asyncio.create_task(feed('money', '/sub?ch=money', on_money)), asyncio.create_task(feed('reach', '/sub', on_default)),
+             asyncio.create_task(feed('usx', '/sub?ch=usx', on_usx))]
+    n0 = now(); frm = clock(A.frm, n0); until = clock(A.until, n0) if A.until else n0 + timedelta(hours=6)
+    if frm and now() < frm:
+        log('시작 시각까지 준비만 함', frm.strftime('%H:%M'))
+        while now() < frm and not S.stop and S.newer is None: await asyncio.sleep(1)
+    S.started = True; log('보내기 시작 — 끝 시각', until.strftime('%m-%d %H:%M'), '(새 작업이 오면 그때)')
+    if A.once:
+        await asyncio.sleep(14); S.stop = True
+    while not S.stop:
+        await asyncio.sleep(1)
+        if S.newer is not None: log('넘김'); break
+        if now() >= until + timedelta(minutes=15): log('끝 시각 + 15분 — 끝'); break
+        if now() >= until and A.mode == 'night' and now().hour >= 7: log('밤 토막 끝(아침)'); break
+    S.stop = True
+    await asyncio.sleep(1.5)
+    for t in tasks: t.cancel()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--mode', choices=['day', 'night'], default=None); ap.add_argument('--from', dest='frm', default=None); ap.add_argument('--until', default=None)
+    ap.add_argument('--out', default=None); ap.add_argument('--once', action='store_true')
+    A = ap.parse_args()
+    n0 = now()
+    if A.mode is None: A.mode = 'day' if 7 * 60 + 50 <= hmn(n0) < 20 * 60 + 5 else 'night'
+    H = holidays()
+    k = KIS(gap=0.4)
+    if not k.ok(): log('한국투자 키 없음 — 끝'); return 0
+    if not A.once and not RKEY: log('중계 키 없음 — 끝'); return 1
+    log(f'관심 100칸 실시간 시작 · {A.mode} · 작업 {JOB_ID} · 끝 {A.until}')
+    init_cfg(); restore()
+    t = threading.Thread(target=rest_loop, args=(k, A, H), daemon=True); t.start()
+    try: asyncio.run(amain(A, k, H))
+    except KeyboardInterrupt: S.stop = True
+    S.stop = True; t.join(timeout=10)
+    save(A)
+    if A.once:
+        with S.lock:
+            for key, o in list(S.q.items())[:12]: print(' ', key, json.dumps(cq(o), ensure_ascii=False)[:300])
+            for c, v in list(S.inv.items())[:6]: print('  투자자', c, v)
+        print('  웹소켓', S.ws, '· 받은 판', {n: round(time.time() - v, 1) for n, v in S.feeds.items() if isinstance(v, float)})
+    if A.out:
+        p = os.path.join(A.out, 'rt_log.csv'); new = not os.path.exists(p)
+        with open(p, 'a', newline='', encoding='utf-8') as f:
+            w = csv.writer(f)
+            if new: w.writerow(['date', 'id', 'mode', 'end', 'calls', 'rate_err', 'sent', 'ws_msgs', 'stocks'])
+            w.writerow([n0.strftime('%Y-%m-%d'), JOB_ID, A.mode, now().strftime('%H:%M:%S'), k.calls, k.errors, S.sent, S.ws.get('msgs', 0), len(S.stocks)])
+    log(f'끝 · 호출 {k.calls} · 한도 초과 {k.errors} · 보냄 {S.sent}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
