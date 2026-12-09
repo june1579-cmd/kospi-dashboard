@@ -645,34 +645,34 @@
   {
    "id": "U-1206-1",
    "created": "2026-12-06 08:55",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "사용자 승인 — 대화",
    "system": "원자료 수집(KRX·금투협·공매도)",
    "kind": "불필요",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "측정이 끝난 krx-pub-watch·pub-watch 정리 — 12/07 16:10 부터 평일 9번 헛 KRX 줄 서기",
    "evidence": "krx-pub-watch(KRX 옵션 당일분 공개 시각 재기): krx_pub_watch.py 의 LAST_DAY = 2026-12-04 — 재는 날이 그 뒤면 '측정 기간(12/01~12/04)이 끝남 — 아무것도 하지 않음'으로 끝나지만, 워크플로(.github/workflows/krx-pub-watch.yml)는 그 앞 단계 'KRX 줄 서기'(krx-lock 가지 krx_lock.py acquire)를 먼저 해 줄을 잡고 하루 KRX 로그인 수에 셈. 마지막 측정은 12/07(월) 07:35 칸(전 거래일 12/04 정산가 확인 + 요약 카톡 한 번) — 그 뒤로는 평일 9칸(16:10·16:30·17:05·17:25·18:05·18:25·18:50·21:30·다음 날 07:35)이 줄만 잡게 됨. krx-lock 기록(lock.json 날짜별 마지막 판): 12/01~12/04 하루 줄 잡기 19·21·24·24번 중 krx-pub-watch 8·9·9·9번(하루 상한 30). 깨우기 표(ops/wake/active.json, entries 58)에 krx-pub-watch 9칸 그대로. pub-watch(미국 옵션 공개 시각 재기): 12/02 23:13 마지막 실행 뒤 스스로 꺼짐(GitHub 워크플로 state disabled_manually, 12/03 00:06) — 그런데 ops/wake/targets.json·active.json 에 남아 깨우기 장치가 매시 13분 부름(그 뒤 실행 0번 — 꺼진 워크플로라 GitHub 가 받지 않는 것으로 보이며, Cloudflare 쪽 기록은 확인 불가). audit_7d.json(12/06 07:18) pub-watch 예약 지킴 52.7%(88/167, 전날 113/167) — 운영 점검의 전체 예약 지킴률을 끌어내림. 두 워크플로 머리 주석에 '측정이 끝나면 이 파일은 지워도 된다', targets.json 메모에 '끝나면 빼도 됨'. (12/08 다시 확인: 12/07 16:10~21:30 깨우기 실행 8번(47769740720~47820863598)과 12/08 07:35 1번(47935763761)이 모두 KRX 줄을 잡고 로그인 횟수에 들어간 뒤 '측정 기간(12/01~12/04)이 끝남 — 아무것도 하지 않음'으로 0.5분에 끝남(21:30 실행 로그 'KRX 줄: 들어감 … 오늘 로그인 27번째'). 늦게 온 예약 실행 8번은 깨우기 중복 확인이 스스로 취소 — 하루 17번 헛 실행.) (12/09 다시 확인: 12/08 08:50~12/09 08:50 krx-pub-watch 깨우기 실행 9번 성공·늦게 온 예약 10번 스스로 취소 — 측정이 끝난 뒤의 헛 실행이 그대로.)",
-   "do": "사용자 결정(예약 변경 — 워크플로 끄기·깨우기 표 줄이기). 권장: ① krx-pub-watch 는 12/07(월) 07:35 칸(마지막 측정·요약 카톡)이 끝난 뒤에만 `gh workflow disable krx-pub-watch.yml -R june1579-cmd/kospi-dashboard` — 12/07 07:40 전에 승인되면 12/07 09:47 회차에서 함. 워크플로 파일·krx_pub_watch.py·krx-pub-watch 가지(krx_pub_log.csv)는 남김. ② ops/wake/targets.json 의 targets 에서 \"pub-watch.yml\"·\"krx-pub-watch.yml\" 두 줄을 빼고 _note 끝에 '2026-12-0X 뺌: pub-watch(12/02 측정 끝·꺼짐)·krx-pub-watch(12/07 측정 끝)' 한 줄 — push 하면 wake-deploy 가 표를 다시 만듦(krx-pub-watch 는 ①과 같이 12/07 07:35 뒤). ③ README '시스템 한눈에' 두 행에 '측정 끝(꺼짐)' 표시. 하지 말 것: pub-watch·krx-pub-watch 가지와 기록 지우기, 다른 깨우기 대상·cron·krx_lock.py 바꾸기, KRX 요청 속도·수집 항목 바꾸기.",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 3 · 추천대로 — 12/07 마지막 측정이 끝났으니 바로 진행. 깨우기 표는 U-1208-9(lab-ledger 추가)와 한 번에 고쳐 wake-deploy 한 번] 사용자 결정(예약 변경 — 워크플로 끄기·깨우기 표 줄이기). 권장: ① krx-pub-watch 는 12/07(월) 07:35 칸(마지막 측정·요약 카톡)이 끝난 뒤에만 `gh workflow disable krx-pub-watch.yml -R june1579-cmd/kospi-dashboard` — 12/07 07:40 전에 승인되면 12/07 09:47 회차에서 함. 워크플로 파일·krx_pub_watch.py·krx-pub-watch 가지(krx_pub_log.csv)는 남김. ② ops/wake/targets.json 의 targets 에서 \"pub-watch.yml\"·\"krx-pub-watch.yml\" 두 줄을 빼고 _note 끝에 '2026-12-0X 뺌: pub-watch(12/02 측정 끝·꺼짐)·krx-pub-watch(12/07 측정 끝)' 한 줄 — push 하면 wake-deploy 가 표를 다시 만듦(krx-pub-watch 는 ①과 같이 12/07 07:35 뒤). ③ README '시스템 한눈에' 두 행에 '측정 끝(꺼짐)' 표시. 하지 말 것: pub-watch·krx-pub-watch 가지와 기록 지우기, 다른 깨우기 대상·cron·krx_lock.py 바꾸기, KRX 요청 속도·수집 항목 바꾸기.",
    "check": "wake-deploy 성공 · ops/wake/active.json 의 workflows 에 두 이름이 없고 entries 58 → 48, skipped 빈 목록. GitHub 워크플로 목록에서 krx-pub-watch state 가 disabled_manually. 12/07 16:10 뒤 krx-lock lock.json 의 log 에 krx-pub-watch 가 없음(12/08 하루 기록에서도).",
    "effect": "평일 헛 KRX 줄 서기 9번 → 0번(하루 줄 잡기 24번대 → 15번대, 상한 30 여유가 커지고 줄 사이 120초 쉼이 9번 줄어 대시보드·선물옵션 수집이 덜 기다림), 헛 GitHub 실행 평일 9번·깨우기 호출 하루 24~33번 줄임.",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1206-2",
    "created": "2026-12-06 08:55",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "사용자 승인 — 대화",
    "system": "원자료 수집(KRX·금투협·공매도)",
    "kind": "불필요",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "공매도 10년치를 다 받은 short-backfill 이 계속 KRX 줄 서기·시각만 바뀐 커밋",
    "evidence": "short-history 가지 data/short/status.json: 거래 2016-01-04~2025-12-30(2,452일)·잔고 2016-06-30~2025-12-30(2,332일), left 0 — 마지막 자료 커밋 8382685(12/04 19:00 KST, 158파일). main data/short/status.json: 2026 거래 ~12/04·잔고 ~12/02, left 0. 그 뒤 12/05 10:51·19:47, 12/06 04:18 세 번은 로그가 '받을 것 0건 … 조회 0번, 저장 0건'인데도 매번 ① KRX 줄을 잡아 하루 로그인 수에 셈(krx-lock 12/05 3번 모두 short-backfill, 12/06 04:18 '오늘 로그인 1번째') ② main 에 status.json 의 updated 시각만 바뀐 커밋('공매도 2026 자료 …' 2e6ce46·8837c94·79f70dc)과 short-history 에 한 줄 커밋(e7e1da3·1ca645c·e1aa8f8) ③ main push 마다 Pages 빌드 1번(12/06 04:18 커밋 뒤 47558866429). 매일 새 거래일분은 dashboard-update 1840 확정 실행의 4c 단계(run_pipeline.py — short_collect.py --mode daily, 최근 10거래일 중 없는 날의 거래·잔고)가 따로 받음. 예약은 '17 * * * *'(매시) — 7일 예정 167칸 중 14번만 돌아(8.4%) 운영 점검 예약 지킴률을 끌어내림. 평일 KRX 줄 잡기 12/03·12/04 각 24번(상한 30) 중 short-backfill 1·2번. (12/07 다시 확인: 주말 이틀 '공매도 2026 자료' 커밋 3개(12/06 10:44·19:27, 12/07 04:19 — 32baba5·09cc3dc·47c3978) 모두 data/short/night.json·status.json 의 시각만 바뀜, 그때마다 웹판 배포.)",
-   "do": "사용자 결정(예약 끄기). 권장 ①: .github/workflows/short-backfill.yml 의 schedule(cron '17 * * * *')과 그 위 설명 주석만 빼고 workflow_dispatch 는 남김(빈 날이 생기면 손으로 mode=auto 한 번 — 4c 가 최근 10거래일을 매일 채우므로 예비로 충분). 머리 주석에 '2026-12-0X 10년치·2026 빈 날짜 다 받음 — 예약 끔(U-1206-2)' 한 줄. 대안 ②(예약 유지): '겹침 확인' 단계에서 data/short/status.json 의 left 가 0·error·blocked_at 이 비었고 last_trade 가 직전 거래일 이상이며 short-history 쪽 status.json 도 left 0 이면 KRX 줄 서기·수집·커밋을 모두 건너뜀, 조회가 0번이면 status.json 을 다시 쓰지 않음. 하지 말 것: short_collect.py 조회 방식·쉼, run_pipeline.py 4c, data/short·short-history 가지의 자료 지우기, krx_lock.py, 다른 워크플로.",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 4 · ①안 — 예약(cron)과 그 설명 주석만 빼고 workflow_dispatch 는 남김] 사용자 결정(예약 끄기). 권장 ①: .github/workflows/short-backfill.yml 의 schedule(cron '17 * * * *')과 그 위 설명 주석만 빼고 workflow_dispatch 는 남김(빈 날이 생기면 손으로 mode=auto 한 번 — 4c 가 최근 10거래일을 매일 채우므로 예비로 충분). 머리 주석에 '2026-12-0X 10년치·2026 빈 날짜 다 받음 — 예약 끔(U-1206-2)' 한 줄. 대안 ②(예약 유지): '겹침 확인' 단계에서 data/short/status.json 의 left 가 0·error·blocked_at 이 비었고 last_trade 가 직전 거래일 이상이며 short-history 쪽 status.json 도 left 0 이면 KRX 줄 서기·수집·커밋을 모두 건너뜀, 조회가 0번이면 status.json 을 다시 쓰지 않음. 하지 말 것: short_collect.py 조회 방식·쉼, run_pipeline.py 4c, data/short·short-history 가지의 자료 지우기, krx_lock.py, 다른 워크플로.",
    "check": "① 다음 7일 krx-lock 기록에 short-backfill 없음, main·short-history 에 '공매도 2026 자료'·'공매도 10년치' 커밋 없음, 1840 확정 실행 뒤 data/short/status.json 의 last_trade 가 거래일마다 늘어남(4c), 다음 audit_7d 에 short-backfill 예약 칸 없음. ②면 short-backfill 실행이 '할 일 없음 — 건너뜀'으로 끝나고 줄·커밋 없음.",
    "effect": "KRX 줄 잡기 하루 1~3번 줄임, 의미 없는 커밋 하루 4~6개(main·short-history)와 Pages 빌드 2~3번 줄임, 예약 지킴률에서 167칸이 빠져 숫자가 실제에 가까워짐(U-1206-1·U-1206-4 와 함께 66.3% → 약 96%).",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1206-3",
@@ -709,18 +709,18 @@
   {
    "id": "U-1206-5",
    "created": "2026-12-06 12:42",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "사용자 승인 — 대화",
    "system": "분봉 수집기·한국투자 API",
    "kind": "고장",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "PC 분봉 수집기 '연결 복구' 카톡이 같은 글로 7~23통씩 나감 — 이번 주 4번에 54통",
    "evidence": "pc-notify(PC 분봉 수집기 알림을 카톡으로 전달) 7일 66번 실행 — 12/01 11·12/02 12·12/03 19·12/04 23·12/05 1번(모두 success). 같은 분에 같은 글이 여러 번: 12/01 07:10 '[분봉 수집] 연결 복구 — 4546분 끊겼다가 다시 받는 중입니다.' 8통, 12/02 18:19 '… 68분 …' 7통, 12/03 15:44 '… 118분 …' 16통, 12/04 04:26 '… 722분 …' 23통(각 실행 로그의 MSG 줄로 확인) — 4번에 54통, 필요한 것은 4통. 원인: kis/pc/collector.py 의 KIS._up()(234~239줄)이 잠금 없이 down_since·down_notified 를 읽고 지움 — 조회 스레드(WORKERS 8개와 그 밖의 스레드)가 연결이 돌아온 순간 함께 들어와 저마다 알림을 보냄(_down() 의 '30분째 끊김' 알림도 같은 꼴). pc-notify.yml 에는 concurrency 가 없어 온 대로 모두 보냄. 매일 점검은 성공률(100%)만 봐서 놓쳤음. (12/08 매일 점검 다시 확인: 같은 '연결 복구 — 78분 끊겼다가' pc-notify 실행은 12/07 17:40:21~22 사이 모두 23번(47782521285~47782525326) — 이번 주 다섯 번째 몰림. 일부는 카카오 토큰 갱신 한도에 걸려 실제로 받은 통수는 확인 불가.) (12/09 다시 확인: 24시간 pc-notify 는 연결 복구 1통(12/08 19:48 '199분 끊겼다가' 실행 48043389072 하나)과 진행 알림 2통뿐 — 몰림은 다시 없었음. 12/09 06:50 진행 알림의 '끊김 36회'로 보아 끊겼다 돌아오는 일 자체는 계속되므로 고칠 방법은 그대로 필요.)",
-   "do": "사용자 결정(카톡 통수가 바뀜). ① GitHub 쪽(바로 효과, PC 손댈 일 없음): .github/workflows/pc-notify.yml 의 jobs.send 에 `concurrency: {group: \"pc-notify-${{ inputs.kind }}-${{ inputs.message }}\", cancel-in-progress: false}` 한 덩이 — 같은 종류·같은 글이 한꺼번에 오면 도는 것 1개와 기다리는 것 1개만 남고 나머지는 GitHub 가 취소함(23통 → 2통). 글이 다르면 지금처럼 모두 감. ② PC 쪽(근본): kis/pc/collector.py 의 KIS.__init__ 에 `self.net_lock = threading.Lock()` 을 두고 _up()·_down() 의 '읽고 바꾸는' 부분을 그 잠금 안에서 하되 알림 보내기(self.nt.send)는 잠금 밖에서 한 번만 — 저장소 파일만 고침. PC 에 반영(파일 바꾸고 수집기 다시 켜기 — kis/pc/사용법.txt)은 사용자가 함. 하지 말 것: 수집 속도·쉼·수집 항목, 다른 알림 글, pc-watchdog, kofia-pc 바꾸기. 수리 에이전트는 사용자 PC 에 들어가지 않음.",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 6 · ① pc-notify concurrency 는 바로 + ② 는 저장소 사본 kis/pc/collector.py 만 고침 — PC 반영은 사용자가 U-1208-8 ①과 한 번에] 사용자 결정(카톡 통수가 바뀜). ① GitHub 쪽(바로 효과, PC 손댈 일 없음): .github/workflows/pc-notify.yml 의 jobs.send 에 `concurrency: {group: \"pc-notify-${{ inputs.kind }}-${{ inputs.message }}\", cancel-in-progress: false}` 한 덩이 — 같은 종류·같은 글이 한꺼번에 오면 도는 것 1개와 기다리는 것 1개만 남고 나머지는 GitHub 가 취소함(23통 → 2통). 글이 다르면 지금처럼 모두 감. ② PC 쪽(근본): kis/pc/collector.py 의 KIS.__init__ 에 `self.net_lock = threading.Lock()` 을 두고 _up()·_down() 의 '읽고 바꾸는' 부분을 그 잠금 안에서 하되 알림 보내기(self.nt.send)는 잠금 밖에서 한 번만 — 저장소 파일만 고침. PC 에 반영(파일 바꾸고 수집기 다시 켜기 — kis/pc/사용법.txt)은 사용자가 함. 하지 말 것: 수집 속도·쉼·수집 항목, 다른 알림 글, pc-watchdog, kofia-pc 바꾸기. 수리 에이전트는 사용자 PC 에 들어가지 않음.",
    "check": "①: push 뒤 pc-notify 워크플로 state active. 다음에 같은 글이 한 분 안에 여러 번 오면 실행 목록이 success 1~2 + cancelled 나머지. ②: python -m py_compile kis/pc/collector.py, PC 에 반영한 뒤에는 '연결 복구' 실행이 한 번에 1개.",
    "effect": "연결이 돌아올 때마다 같은 카톡 7~23통 → 1~2통(이번 주 기준 약 50통 줄어듦). 새벽 연속 알림(12/04 04:26 23통) 없어짐. 헛 GitHub 실행도 그만큼 줄어듦.",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1206-6",
@@ -773,34 +773,34 @@
   {
    "id": "U-1206-9",
    "created": "2026-12-06 12:42",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "사용자 승인 — 대화",
    "system": "감시·수리·업그레이드",
    "kind": "개선",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "[구조] 웹판 배포(Pages)가 커밋마다 돎 — 7일 793번·시간당 최대 28번(GitHub 소프트 한도 10번)",
    "evidence": "main 커밋 7일 806개(평일 11/30 90·12/01 141·12/02 103·12/03 188·12/04 149개 — 지난주 평일 76~96개), 커밋마다 pages-build-deployment 1번 — 7일 793번(성공 639·겹쳐서 취소 154·실패 0), 4주 1,477번. 한 시간에 10개를 넘은 시간대 22곳(지난주 7곳), 최대 12/03 09시 28개. GitHub 문서(GitHub Pages limits): '시간당 빌드 10번 소프트 한도 — 직접 만든 GitHub Actions 워크플로로 빌드·게시하면 이 한도는 적용되지 않음', 한도를 넘으면 게시를 못 해 줄 수 있다고 적혀 있음. 806개 중 258개(32%)는 docs/ 를 건드리지 않는 커밋인데도 빌드가 돎(AI 경고판 요청·계산·반영 66, 감시 상태 21, 공매도 13, 수리 보고 13, 깨우기 장치 13 등). 많이 올리는 곳: 선물옵션 118·AI 경고판 133·통합 결론 70·대시보드 49·돈의 흐름 43. 아직 빌드 실패나 게시 지연은 없음. (12/08 다시 확인: 12/07 08:58~12/08 08:36 main 커밋 265개 · 웹판 배포 257번(그중 취소 64) — 지난 7일 평균(하루 약 115개)의 2배 넘음. 많이 올린 곳: 통합 결론 29·선물옵션 23·돈의 흐름 22·AI 경고판 계산 15·감시 상태 11.) (12/09 다시 확인: 12/08 08:50~12/09 08:50 main 커밋 221개 · 웹판 배포 219번(성공 154·취소 65). 많이 올린 곳: 통합 결론 34·선물옵션 31·돈의 흐름 26·AI 경고판 계산 16·테마 강세 통계 11.)",
-   "do": "사용자 결정(웹판 배포 방식 — 저장소 설정을 사용자가 바꿔야 함). 권장: ① 새 워크플로 .github/workflows/pages.yml — on: push(branches main, paths 'docs/**') + workflow_dispatch, permissions {contents: read, pages: write, id-token: write}, concurrency {group: pages, cancel-in-progress: false}, 단계는 checkout → actions/upload-pages-artifact(path: docs) → actions/deploy-pages. ② ①이 main 에 올라간 뒤 사용자가 저장소 Settings → Pages → Build and deployment → Source 를 'GitHub Actions' 로 바꿈(그때부터 커밋마다 돌던 옛 빌드가 멈춤). ③ README·ops/systems.json 에 한 줄. 되돌리기: Source 를 다시 'Deploy from a branch(main, /docs)' 로. 하지 말 것: docs/ 내용·웹판 주소·다른 워크플로의 커밋 방식 바꾸기. 대안: 그대로 두고 지켜봄(빌드 실패·게시 지연이 생기면 다시 올림).",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 12 · ①②③ — 단 pages.yml 은 처음엔 workflow_dispatch 로만 올림(전환 전 push 실행 실패 막기). ② Settings → Pages → Source 를 GitHub Actions 로 바꾸는 일은 사용자(장 마감 뒤·주말 권장) — 바꿨다고 알리면 push 조건(docs/**)을 켬] 사용자 결정(웹판 배포 방식 — 저장소 설정을 사용자가 바꿔야 함). 권장: ① 새 워크플로 .github/workflows/pages.yml — on: push(branches main, paths 'docs/**') + workflow_dispatch, permissions {contents: read, pages: write, id-token: write}, concurrency {group: pages, cancel-in-progress: false}, 단계는 checkout → actions/upload-pages-artifact(path: docs) → actions/deploy-pages. ② ①이 main 에 올라간 뒤 사용자가 저장소 Settings → Pages → Build and deployment → Source 를 'GitHub Actions' 로 바꿈(그때부터 커밋마다 돌던 옛 빌드가 멈춤). ③ README·ops/systems.json 에 한 줄. 되돌리기: Source 를 다시 'Deploy from a branch(main, /docs)' 로. 하지 말 것: docs/ 내용·웹판 주소·다른 워크플로의 커밋 방식 바꾸기. 대안: 그대로 두고 지켜봄(빌드 실패·게시 지연이 생기면 다시 올림).",
    "check": "전환 뒤 docs/ 를 건드리지 않는 커밋(예: 감시 상태)에는 배포 실행이 없고, docs/ 커밋 뒤 2~3분 안에 웹판에 반영. 웹판 주소·화면 그대로(운영 점검·대시보드 페이지 열어 확인). 다음 audit_7d 의 배포 실행 수가 793 → 550 아래.",
    "effect": "배포 실행 주 793번 → 약 550번 아래(겹치면 최신 것만 남음), 시간당 10번 소프트 한도 밖으로 — GitHub 가 게시를 늦추거나 막을 위험을 없앰. 화면·카톡 변화 없음.",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1206-10",
    "created": "2026-12-06 12:42",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "사용자 승인 — 대화",
    "system": "예측 검증",
    "kind": "추가",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "[예측 검증단 자체] '실제 값 따로 확인'이 12/04 부터 확인 불가 — PlayMCP 연결 끊김",
    "evidence": "docs/judge/data/report.json 12/04 메모의 unknown: '실제 값 따로 확인(PlayMCP 코스피200 일별)은 확인 불가 — PlayMCP 연결이 끊겨 다시 연결이 필요합니다', '한국은행 환율·PlayMCP 시황 뉴스 확인 불가(같은 까닭)'. 12/03 메모에서는 같은 확인이 됐음(12/01~12/03 시·고·저·종 일치). JUDGE_AGENT.md §4-2(실제 값 따로 확인)·§4-3(시황)·§4-6(카톡 예비 길)이 PlayMCP 에 기대고 있음. 모의투자 연구소는 12/05 사용자 지시(\"로그인이 필요 없도록 해\")로 대조를 GitHub(paper/verify.py)로 옮겨 12/06 1,684건 어긋남 0. 채점 자체(judge 워크플로)는 정상 — 10/10 성공, lock_ok true. (12/08 다시 확인: 12/07 검증단 메모 verify 에 '코스피200 일별 실제 값 확인이 다시 됨 — 12/01~12/07 다섯 날 시·고·저·종이 data/idx_ohlc.csv 와 모두 같음' → ①의 확인 방법은 12/07 에 한 번 충족. 다시 끊길 때를 막는 ②(로그인 없는 GitHub 대조)는 여전히 고를 수 있어 거두지 않음.)",
-   "do": "사용자 결정. ①(가장 간단) 사용자가 Claude 에서 PlayMCP 연결을 다시 맺음 — 다음 검증단 실행(평일 18:37)부터 따로 확인이 돌아옴. ②(로그인 없는 길) JUDGE_AGENT.md §4-2 의 따로 확인을 GitHub 대조로 바꿈 — judge 워크플로에 data/idx_ohlc.csv 의 최근 5거래일 코스피200 시·고·저·종을 다른 공개 출처와 견줘 결과를 docs/judge/data/ 에 적는 단계를 더하고(0.05% 넘게 다르면 daily.json 의 checks 에 올림), 검증단은 그 파일을 읽음. ②는 judge/ 와 JUDGE_AGENT.md 를 고치는 일이라 승인 뒤 검증단(또는 Claude 대화)이 진행. 어느 쪽이든 채점 기준(judge/criteria.json)·CRITERIA_SHA·장부(judge/ledger.json)는 건드리지 않음.",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 10 · ②안 — 로그인 없는 GitHub 대조] 사용자 결정. ①(가장 간단) 사용자가 Claude 에서 PlayMCP 연결을 다시 맺음 — 다음 검증단 실행(평일 18:37)부터 따로 확인이 돌아옴. ②(로그인 없는 길) JUDGE_AGENT.md §4-2 의 따로 확인을 GitHub 대조로 바꿈 — judge 워크플로에 data/idx_ohlc.csv 의 최근 5거래일 코스피200 시·고·저·종을 다른 공개 출처와 견줘 결과를 docs/judge/data/ 에 적는 단계를 더하고(0.05% 넘게 다르면 daily.json 의 checks 에 올림), 검증단은 그 파일을 읽음. ②는 judge/ 와 JUDGE_AGENT.md 를 고치는 일이라 승인 뒤 검증단(또는 Claude 대화)이 진행. 어느 쪽이든 채점 기준(judge/criteria.json)·CRITERIA_SHA·장부(judge/ledger.json)는 건드리지 않음.",
    "check": "① 다음 검증단 메모의 verify 에 'PlayMCP 코스피200 일별 … 같음', unknown 에 이 항목 없음. ② judge 실행 뒤 대조 결과 파일이 생기고 메모가 그 값을 적음.",
    "effect": "채점에 쓰는 실제 값(고가·저가·종가)을 매일 다른 출처로 한 번 더 확인 — 자료 오류가 채점·완충 자동 반영 판정에 들어가는 것을 그날 잡음(12/04 부터는 확인 없이 채점 중).",
    "result": "",
-   "updated": "",
+   "updated": "2026-12-09 14:48",
    "judge_note": "2026-12-07 18:40 예측 검증단: PlayMCP koreaStock-market_get_index 가 다시 됨 — 코스피200 12/01~12/07 시가·고가·저가·종가가 data/idx_ohlc.csv 와 모두 같음(12/04: 875.36·887.72·810.25·812.65, 12/07: 828.88·829.47·793.14·807.24). 연결이 돌아왔으므로 이 결정은 지금 급하지 않음 — 다시 끊기면 GitHub 대조로 바꾸는 안을 그때 보면 됨."
   },
   {
@@ -828,12 +828,12 @@
    "risk": "높음",
    "status": "needs_approval",
    "title": "오래 멈춘 시험 가지 3개 지우기 — keycheck(19일)·evolve 시험 2개(14일)",
-   "evidence": "가지 22개 가운데 14일 넘게 멈춘 것: keycheck(마지막 11/17 16:00 'DART 이름 재확인', 18.8일 — main 에 없는 것은 keycheck.yml 워크플로와 11월 중순의 옛 자료 사본뿐이고, main 의 코드·워크플로에서 이 가지를 읽는 곳 없음), evolve/20261122-gate-check-lock·evolve/20261122-gate-check-ok(11/22 21:34 '진화 시험 확인', 오늘 밤 14일 — 연구 멈춤, 코드에서 'evolve/' 를 읽는 곳 없음). 그다음은 liq-nowcast 12.0일·probe 11.8일·kis-probe 10.6일(시험 결과만 든 가지 — 다음 주에 14일). 28일 동안 한 번도 안 돈 main 워크플로는 kis-connect-test 하나(손 실행 전용 연결 시험, 비용 없음 — 그대로 둠). (12/09 다시 확인: 가지가 40개(12/08 운영 점검 35개)로 늘었음 — 12/07~12/08 실험 가지 paper-lab-* 5개·lab/2026120x-* 4개. 두 연구 작업은 가지 지우기가 막혀 있다고 적혀 있고(PAPER_AGENT.md 103줄 '지울지는 사용자가 정함'), 수리 에이전트의 U-1207-5 는 태그 push 403 으로 failed — 지우는 길을 GitHub 워크플로로 둘지는 12/13 주간 점검에서 함께 판단.)",
+   "evidence": "가지 22개 가운데 14일 넘게 멈춘 것: keycheck(마지막 11/17 16:00 'DART 이름 재확인', 18.8일 — main 에 없는 것은 keycheck.yml 워크플로와 11월 중순의 옛 자료 사본뿐이고, main 의 코드·워크플로에서 이 가지를 읽는 곳 없음), evolve/20261122-gate-check-lock·evolve/20261122-gate-check-ok(11/22 21:34 '진화 시험 확인', 오늘 밤 14일 — 연구 멈춤, 코드에서 'evolve/' 를 읽는 곳 없음). 그다음은 liq-nowcast 12.0일·probe 11.8일·kis-probe 10.6일(시험 결과만 든 가지 — 다음 주에 14일). 28일 동안 한 번도 안 돈 main 워크플로는 kis-connect-test 하나(손 실행 전용 연결 시험, 비용 없음 — 그대로 둠). (12/09 다시 확인: 가지가 40개(12/08 운영 점검 35개)로 늘었음 — 12/07~12/08 실험 가지 paper-lab-* 5개·lab/2026120x-* 4개. 두 연구 작업은 가지 지우기가 막혀 있다고 적혀 있고(PAPER_AGENT.md 103줄 '지울지는 사용자가 정함'), 수리 에이전트의 U-1207-5 는 태그 push 403 으로 failed — 지우는 길을 GitHub 워크플로로 둘지는 12/13 주간 점검에서 함께 판단.) (12/09 사용자 결정: 보류 — 지우는 길(U-1207-5 태그 push 403)과 새 실험 가지 11개를 12/13 주간 점검에서 함께 정리한 뒤 다시)",
    "do": "사용자 결정(지우기). 승인하면 수리 에이전트가 먼저 세 가지의 마지막 커밋 번호를 state/repair_log.md 에 적고(되살릴 때 씀) `git push origin --delete keycheck evolve/20261122-gate-check-lock evolve/20261122-gate-check-ok`. README '시스템 한눈에' 의 dart-keycheck 표시를 '가지 지움(12/0X)' 으로. 하지 말 것: 다른 가지(intraday-data·intraday-flow·short-history·theme-data·paper-data·reach-bars·validation·krx-lock·kis-token·deriv-research 등 자료·연구 가지)·main 워크플로 지우기.",
    "check": "`gh api repos/june1579-cmd/kospi-dashboard/branches` 에 세 이름 없음, 다음 운영 점검 자료의 branches 가 19개.",
    "effect": "가지 22 → 19개, 멈춘 시험 워크플로(dart-keycheck) 정리 — 점검 표가 짧아짐. 실행·화면·카톡·저장소 크기는 거의 그대로.",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1207-1",
@@ -886,18 +886,18 @@
   {
    "id": "U-1207-4",
    "created": "2026-12-07 08:55",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "사용자 승인 — 대화",
    "system": "감시·수리·업그레이드",
    "kind": "고장",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "감시 stale:usk 가 주말마다 거짓 경보 — 일 23:38 카톡·월 수리 헛 실행·매시 커밋",
    "evidence": "usk 예약은 화~토 07:17·월~금 19:27(main .github/workflows/usk.yml) — 토 07:27 갱신 뒤 월 19:27 까지 약 60시간 쉬는데, watchdog.py 93줄 stale:usk 는 deriv/us/out/dash.json 이 40시간(max_h=40) 넘게 그대로면 멈춤으로 봄. 그래서 토 07:27 + 40시간 = 일 23:27 뒤 첫 감시에 열림: 11/29 23:38(수리 에이전트 11/30 09:55 '고장이 아닙니다 — 감시 기준과 예약 간격이 주말에 맞지 않음', 11/30 19:38 '[감시 해결]' 카톡)과 12/06 23:38(커밋 ce300e4 — alerts/watchdog.txt '[감시] 미국·한국 연동 자료(웹판 10절) 멈춤(마지막 갱신 12/05 07:27, 40시간 전) · 수리 에이전트에 넘김', state/repair_request.json open 1건 → 12/07 09:47 수리 에이전트가 이 거짓 경보로 돎). 열려 있는 동안 'N시간 전' 글만 바뀌어 감시가 매시 커밋(12/06 23:38~12/07 08:38 10개, 그중 7개가 밤사이 웹판 배포를 부름). 실제 실행은 실패 0(usk 7일 성공 10·늦게 온 예약 스스로 취소 9). 위험 높음으로 올린 까닭: 카톡 횟수가 바뀜(거짓 경보 2통이 줄어듦).",
-   "do": "watchdog.py 만: stale:usk 줄에 skip_weekend=True 를 더하고, check_fresh 의 rule 'age' 에서 c.get('skip_weekend') 이면 마지막 갱신~지금 사이의 토·일(한국 시각 00:00~24:00) 시간을 빼고 age_h 를 셈(작은 함수 하나, 기준 40시간 그대로 — 평일 감시 민감도 같음). 글의 'N시간 전'은 지금처럼 달력 시간. '# 2026-12-0X 업그레이드 요청 U-1207-4' 주석. 하지 말 것: 다른 감시 항목·max_h 값·usk.yml 예약·카톡 형식 바꾸기.",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 2 · 추천대로 — 12/13~14 주말 전에] watchdog.py 만: stale:usk 줄에 skip_weekend=True 를 더하고, check_fresh 의 rule 'age' 에서 c.get('skip_weekend') 이면 마지막 갱신~지금 사이의 토·일(한국 시각 00:00~24:00) 시간을 빼고 age_h 를 셈(작은 함수 하나, 기준 40시간 그대로 — 평일 감시 민감도 같음). 글의 'N시간 전'은 지금처럼 달력 시간. '# 2026-12-0X 업그레이드 요청 U-1207-4' 주석. 하지 말 것: 다른 감시 항목·max_h 값·usk.yml 예약·카톡 형식 바꾸기.",
    "check": "python -m py_compile watchdog.py. 저장소 밖 가짜 시각 시험: 토 07:27 마지막 → 일 23:38·월 08:38·월 23:59 문제 아님, 화 16:01 문제(월 19:27·화 07:17 둘 다 빠진 경우), 수 07:27 마지막 → 목 23:28 문제(평일 40시간 그대로). WATCHDOG_DRY=1 실제 자료. 다음 주말(12/13 토~12/14 일) 일 23:38 카톡과 월 09:47 수리 실행이 없음.",
    "effect": "주마다 거짓 경보 카톡 2통(일 23:38 멈춤 · 월 19:38 해결)·월요일 수리 에이전트 헛 실행 1번·그 사이 매시 감시 커밋 약 20개와 웹판 배포가 없어짐. 진짜 멈춤은 평일 기준 40시간 그대로 잡음.",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1207-5",
@@ -918,18 +918,18 @@
   {
    "id": "U-1207-6",
    "created": "2026-12-07 22:57",
-   "by": "대시보드 연구소",
+   "by": "사용자 승인 — 대화",
    "system": "통합 결론",
    "kind": "고장",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "통합 결론 예측 기록의 코스피200 '장 마감 뒤' 줄에 기준 종가가 비어 있음 — 오른 날도 '틀림'으로 채점될 수 있음",
    "evidence": "verdict/data/pred_log.csv 157줄 가운데 30줄(대상 k200 · 만든 시각 12/03 15:54 · 12/04 15:55 · 12/07 15:55, 각 h=1~10)의 base_close·lo80·hi80 이 빈칸. 같은 시각의 kospi·kosdaq 줄과 12/02 19:05 의 k200 줄(831.29)은 값이 있음. 1~27분 뒤 다시 돈 계산(12/03 15:56 · 12/04 15:57 · 12/07 16:22)은 확률이 바뀐 h 만 새 줄로 적어서(verdict/build.py 495줄 — 같은 기준일·대상·h 의 마지막 (p, k) 가 같으면 건너뜀: 12/03 은 h=5·8, 12/04 는 h=6·10, 12/07 은 h=2 만) 나머지 h 는 빈 줄이 그대로 남음. 채점(build.py 506줄) `up = act > r.base_close` 는 기준 종가가 빈값이면 늘 False 라서, 상승 확률이 50% 를 넘는 줄(이 줄들은 53~56%)은 실제와 상관없이 hit=false 가 되고 Brier 도 '내렸다'로 계산됨. ret 는 빈값, 범위(in_band)는 채점에서 빠짐. 지금까지 채점된 3줄(12/03 15:54 의 h=1→12/04 · h=2→12/07, 12/04 15:55 의 h=1→12/07)은 실제로도 내린 날(코스피200 12/04 −5.26% · 12/07 −0.67%)이라 숫자가 아직 틀리지 않았음. 그러나 12/07 15:55 줄(h=1 → 12/08)부터는 코스피200 이 오르면 '틀림'으로 잘못 채점됨. 웹판 자료 docs/verdict/data/verdict.json 의 log.rows 에 그대로 나옴(k200 장 마감 뒤 줄의 base_close·ret·in_band 가 null). 대시보드 연구소 성적표(lab-data scorecard.json, 12/07 22:42)에서 '통합 결론 · 장 마감 뒤 · 1거래일 뒤'의 범위 건수(7건)가 방향 건수(9건)보다 적은 까닭. 15:55 에 k200 종가만 비는 까닭(build.py 434줄 c[-1] 이 빈값)은 확인하지 못함 — 확인할 것: 그 시각 코스피200 종가의 출처. 올린 까닭이 위험 높음인 것: 고치면 채점 숫자(통합 결론 적중·Brier)가 달라질 수 있음.",
-   "do": "사용자 결정(채점 숫자가 바뀔 수 있음). 승인하면 verdict/build.py 만: ① 채점 때 base_close 가 빈값이면 그 기준일의 실제 종가(cl[r.target] 의 r.base_date 값)로 채워서 방향·Brier·ret 를 계산 ② 기준 종가를 모를 때(targets 의 close 가 빈값)는 그 대상의 줄을 pred_log.csv 에 적지 않음 — 뒤이은 계산이 온전한 줄(기준 종가·범위 포함)을 적게. 하지 말 것: 이미 적힌 확률(p_up) 고치기, pred_log.csv 의 지난 줄 지우기·고쳐 쓰기, 낸 적 없는 범위(lo80·hi80)를 뒤늦게 만들어 넣기, 워크플로·예약·다른 파일 고치기.",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 1 · 추천대로 — 가장 먼저: 12/07 15:55 줄(12/08 실제 상승)이 이미 틀림으로 채점됨] 사용자 결정(채점 숫자가 바뀔 수 있음). 승인하면 verdict/build.py 만: ① 채점 때 base_close 가 빈값이면 그 기준일의 실제 종가(cl[r.target] 의 r.base_date 값)로 채워서 방향·Brier·ret 를 계산 ② 기준 종가를 모를 때(targets 의 close 가 빈값)는 그 대상의 줄을 pred_log.csv 에 적지 않음 — 뒤이은 계산이 온전한 줄(기준 종가·범위 포함)을 적게. 하지 말 것: 이미 적힌 확률(p_up) 고치기, pred_log.csv 의 지난 줄 지우기·고쳐 쓰기, 낸 적 없는 범위(lo80·hi80)를 뒤늦게 만들어 넣기, 워크플로·예약·다른 파일 고치기.",
    "check": "다음 verdict 계산 뒤 docs/verdict/data/verdict.json log.rows 에서 k200 '장 마감 뒤' 줄의 ret 가 비지 않고, 12/03 15:54 h=1 줄은 ret −5.26·hit false 그대로(이미 맞게 채점된 3줄의 hit·Brier 가 바뀌지 않음). 새로 적히는 15:5x 줄의 base_close 가 비지 않음.",
    "effect": "코스피200 '장 마감 뒤' 줄의 방향 채점이 실제와 맞게 됨(지금 식으로는 오른 날도 '틀림'). 지금까지 잘못 채점된 줄 0줄 — 앞으로 생길 잘못을 막음. 범위 채점에서 빠지는 줄(지금 k200 장 마감 뒤 전부)이 없어짐.",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1208-1",
@@ -950,34 +950,34 @@
   {
    "id": "U-1208-2",
    "created": "2026-12-08 00:44",
-   "by": "자료 수집 현황(전수 조사)",
+   "by": "사용자 승인 — 대화",
    "system": "테마 강세",
    "kind": "고장",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "테마 강세 전 종목 일봉에 2026-07-07 · 07-08 이틀이 통째로 없음 — 코스피 −4.91% · −5.35% 급락일",
    "evidence": "theme-data 가지 daily/2026-07.csv.gz 의 날짜가 07-06(2,621종목) 다음에 07-09(2,621종목)로 넘어감(datahub 전수 조사 2026-12-08). out/market_daily.csv 에는 2026-07-07(코스피 7656.31, −4.91%) · 07-08(7246.79, −5.35%)이 거래일로 있음. 일봉 300일(2025-09-10~2026-12-07) 가운데 빠진 거래일은 이 이틀뿐. 까닭은 확인하지 못함 — 확인할 것: theme/hist.py 가 일봉을 기간으로 나눠 받을 때의 경계. 이 일봉은 테마 강세의 '일봉 250일 관계'(상위 10%였던 날 함께 강했던 · 약했던 테마)에 쓰임. 위험 높음으로 올린 까닭: 한국투자 조회로 다시 받아야 하고, 채워지면 관계 통계 숫자가 달라질 수 있음.",
-   "do": "theme/hist.py 의 일봉 받기로 2026-07-07 · 07-08 두 날만 다시 받아 theme-data 가지 daily/2026-07.csv.gz 에 더함(장 밖 시간, 기존 호출 간격 그대로). 까닭을 찾았으면 같은 꼴이 다시 생기지 않게 그 부분만 고침. 하지 말 것: 다른 날짜 다시 받기, grp5(5분 눈금) · pred · eod 건드리기.",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 9 · 추천대로 — 한국투자 다시 받기는 실시간 수집기가 쉬는 20:10 뒤에만] theme/hist.py 의 일봉 받기로 2026-07-07 · 07-08 두 날만 다시 받아 theme-data 가지 daily/2026-07.csv.gz 에 더함(장 밖 시간, 기존 호출 간격 그대로). 까닭을 찾았으면 같은 꼴이 다시 생기지 않게 그 부분만 고침. 하지 말 것: 다른 날짜 다시 받기, grp5(5분 눈금) · pred · eod 건드리기.",
    "check": "daily/2026-07.csv.gz 에 두 날짜가 각각 2,600종목 안팎으로 생김(받지 못하면 '확인 불가'로 보고). 웹판 「자료 수집」의 '전 종목 일봉' 빠진 날 2 → 0. theme 워크플로가 다시 계산한 뒤 docs/theme/data/theme.json 이 정상으로 올라옴.",
    "effect": "올해 가장 큰 급락 이틀이 테마 관계 통계에 들어감.",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1208-3",
    "created": "2026-12-08 00:44",
-   "by": "자료 수집 현황(전수 조사)",
+   "by": "사용자 승인 — 대화",
    "system": "코스피 대시보드",
    "kind": "개선",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "코스피 대시보드의 원/달러 · 미국 금리가 출처(공개 수집 저장소) 때문에 하루 이틀 늦음",
    "evidence": "data/통합_원자료.xlsx 의 참고_원달러 마지막 줄 2026-12-03(12/04 · 12/07 없음), 참고_미국금리 마지막 줄 2026-12-03 — 12/07 22:26 확정 실행 뒤에도 그대로(out/fx_daily.csv 마지막 줄 2026-12-03, 출처 칸 '공개 수집 저장소 kr-flow-dashboard 국제 현물 환율'). 같은 저장소의 fo/data/fx_1530.csv(야후 KRW=X 15분봉)는 2026-12-07 15:30 값까지, fo/data/px.csv 의 usdkrw 는 2026-12-04 까지 있음. datahub 전수 조사(2026-12-08)에서 '늦음'으로 잡힌 자료는 140종 가운데 이 둘뿐. 위험 높음으로 올린 까닭: 출처를 바꾸거나 보태면 환율 줄의 값과 기준(뉴욕 마감 무렵 ↔ 야후 종가)이 달라짐 — 사용자 결정.",
-   "do": "사용자 결정 — ① 그대로 둠(하루 이틀 늦음을 받아들임 — 그러면 datahub/registry.json 의 k.fx · k.usrate 기준을 d2 로 늦춰 '늦음' 표시만 없앰) ② 공개 저장소에 그날 값이 없을 때만 야후 일별 종가로 채우고 출처 칸에 '야후(예비)'로 적음 — dashboard_collect.py 의 환율 · 미국 금리 받는 곳만 고침. 하지 말 것: 이미 들어온 과거 값 바꾸기.",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 11 · ②안 — 그날 값이 없을 때만 야후 일별 종가로 채우고 출처 칸 「야후(예비)」, 본 값이 오면 교체] 사용자 결정 — ① 그대로 둠(하루 이틀 늦음을 받아들임 — 그러면 datahub/registry.json 의 k.fx · k.usrate 기준을 d2 로 늦춰 '늦음' 표시만 없앰) ② 공개 저장소에 그날 값이 없을 때만 야후 일별 종가로 채우고 출처 칸에 '야후(예비)'로 적음 — dashboard_collect.py 의 환율 · 미국 금리 받는 곳만 고침. 하지 말 것: 이미 들어온 과거 값 바꾸기.",
    "check": "②면 다음 확정 실행 뒤 참고_원달러 · 참고_미국금리 마지막 날짜가 전 거래일(미국 장 기준)까지 오고, 값_교체_기록에 예비 값이 본 값으로 바뀐 내역이 남음. 웹판 「자료 수집」에서 두 자료가 '정상'.",
    "effect": "환율 · 미국 금리 줄이 하루 이틀 덜 늦음.",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1208-4",
@@ -1046,50 +1046,50 @@
   {
    "id": "U-1208-8",
    "created": "2026-12-08 23:02",
-   "by": "대시보드 연구소",
+   "by": "사용자 승인 — 대화",
    "system": "분봉 수집기·한국투자 API",
    "kind": "개선",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "PC 분봉 수집기가 켜져 있는 동안 같은 키의 호출 한도를 거의 다 써서, 실시간 수집기 넷이 호출의 3~5%를 거절당함",
    "evidence": "① PC 수집기 진행 알림(pc-notify 실행 47735483314 · 47978313354 · 47487066305 의 글): 12/07 11:24 '속도 11.5건/초 · 오늘 거절 13234(11.4%)' · 12/08 12:22 '속도 9.6건/초 · 오늘 거절 7323(10.4%)' · 12/05 15:04 '속도 18.0건/초 · 오늘 거절 2412(8.1%)'. 같은 키에서 오류 없이 쓸 수 있는 범위는 초당 10건(fo/opt_live.py 머리말 — 2026-12-07 재측정). ② GitHub 실시간 수집기의 한도·오류 수(각 실행 로그의 끝 줄), 12/08 오전 → 오후: theme-rt 139/31,311(0.4%) → 879/31,834(2.8%) · money-rt 176/26,621(0.7%) → 948/28,867(3.3%) · intraday-flow 수급 247/19,216(1.3%) → 1,120/21,155(5.3%) · opt-live 127/25,046(0.5%) → 548/19,786(2.8% — 오후 내내 최저 속도 초당 1.5건에 묶이고 한 바퀴 약 3.9분 → 5.0분). 12/07 오후도 같음(theme-rt 907 · money-rt 1,075 · 수급 872). 12/04 오후는 theme-rt 102 · money-rt 122 · 수급 182. ③ 늘기 시작한 시각이 PC 알림 시각과 맞음 — money-rt 로그의 30분별 오류 증가: 12/08 은 11:30→12:00 +24, 11:59→12:29 +52, 그 뒤 30분마다 +107~165(PC 알림 12:22) · 12/07 은 11:00→11:30 +43, 11:30→12:00 +121, 오후 30분마다 +111~153(PC 알림 11:24) · 12/04 오후는 30분마다 +11~21. ④ GitHub 쪽에는 오후에만 한국투자를 부르는 실행이 없음(12/08 07:30~16:10 실행 276건을 봄 — 오전·오후 모두 theme-rt·money-rt·intraday-flow·opt-live 와 조회 0번인 lead-rt). 옵션 실시간(opt-live) 탓도 아님: 12/07 의 급증은 opt-live 첫 실행(12:48) 전에 시작했고, 12/08 오전은 opt-live 가 08:56 부터 돌았는데도 오류율이 평소 그대로였음. ⑤ 12/08 00:03 · 00:06 · 00:36 · 01:01 에 야간선물 실시간(night-rt 47848167168 — 1분에 1번 조회)이 '초당 거래건수를 초과하였습니다' 응답을 받음. 그 시간(00:00~01:10) GitHub 에서 한국투자를 부르던 실행은 night-rt 하나뿐이었음. 영향: 12/08 수급 기록(_x.csv)의 30초 넘는 멈춤 37번 가운데 오후 22번, 테마 강세 한 바퀴가 오전 30~37초 → 오후 35~45초(로그에 찍힌 줄 기준). 확인하지 못한 것: PC 수집기가 실제로 그 시각에 켜졌는지(또는 연결이 돌아왔는지)는 PC 쪽 기록(logs · state/speed.json)을 볼 수 없어 진행 알림 시각으로만 짐작함. PC 에서 도는 collector.py 가 저장소 사본(kis/pc/collector.py)과 같은 판인지도 확인 불가(알림 글의 '(11.4%)' 표기가 저장소 사본에는 없음). 대시보드 연구소 2026-12-08 메모(lab-data 가지 notes/2026-12-08.md 갈래 2)에 표가 있음.",
-   "do": "사용자 결정(사용자 PC 에서 도는 수집기의 속도를 바꾸는 일 — 요청 속도·동시 수집). 안 ① 평일 07:50~20:10(실시간 수집기가 도는 시간)에는 PC 수집기를 초당 2건 안쪽으로 묶거나 쉬게 하고, 밤·주말에는 지금처럼 스스로 속도를 올리게 둠 — 연구소가 권하는 안. 안 ② 시간과 상관없이 상한을 초당 5건으로. 안 ③ 그대로 둠(PC 가 켜진 동안 실시간 수집기가 3~5%를 거절당하는 것을 받아들임). 고른 안은 PC 의 collector.py 속도 조절(Limiter 의 상한·시간대)과 저장소 사본 kis/pc/collector.py 에 같이 반영. 하지 말 것: reach/kis.py·토큰 코드 고치기, GitHub 수집기의 호출 수 늘리기, PC 수집을 아예 멈추기(분봉은 태양·그림자 과거 검증이 기다리는 자료).",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 13 · ①안 — 평일 07:50~20:10 초당 2건 이하, 밤·주말은 지금처럼. 저장소 사본 kis/pc/collector.py 에 반영, PC 반영은 사용자가 U-1206-5 ②와 한 번에] 사용자 결정(사용자 PC 에서 도는 수집기의 속도를 바꾸는 일 — 요청 속도·동시 수집). 안 ① 평일 07:50~20:10(실시간 수집기가 도는 시간)에는 PC 수집기를 초당 2건 안쪽으로 묶거나 쉬게 하고, 밤·주말에는 지금처럼 스스로 속도를 올리게 둠 — 연구소가 권하는 안. 안 ② 시간과 상관없이 상한을 초당 5건으로. 안 ③ 그대로 둠(PC 가 켜진 동안 실시간 수집기가 3~5%를 거절당하는 것을 받아들임). 고른 안은 PC 의 collector.py 속도 조절(Limiter 의 상한·시간대)과 저장소 사본 kis/pc/collector.py 에 같이 반영. 하지 말 것: reach/kis.py·토큰 코드 고치기, GitHub 수집기의 호출 수 늘리기, PC 수집을 아예 멈추기(분봉은 태양·그림자 과거 검증이 기다리는 자료).",
    "check": "바꾼 다음 거래일, PC 가 켜진 시간대에 — money-rt 로그의 30분별 오류 증가가 20~40 안쪽(12/08 오전 수준) · intraday-flow 의 flow/meta.json 오후 오류율 5.3% → 2% 아래 · opt-live 로그의 '한도 초과 응답' 줄이 바퀴마다 나오지 않음 · PC 진행 알림의 '오늘 거절' 비율 10% → 2% 아래.",
    "effect": "PC 가 켜진 동안 실시간 수집기 네 개가 버리는 호출이 3~5% → 1% 안팎, 옵션 행사가별 한 바퀴가 5.0분 → 3.9분(오전 수준)으로. 수급 기록의 30초 넘는 멈춤도 줄 것으로 보지만(오후 22번), 오전에도 15번 있어 0 이 되지는 않음 — 그 원인은 연구소가 따로 가르는 중(실험 가지 lab/20261208-flow-loop). 대신 PC 분봉 수집은 낮 동안 느려짐(지금 속도로 남은 약 61시간 — 밤·주말 속도는 그대로).",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1208-9",
    "created": "2026-12-08 23:02",
-   "by": "대시보드 연구소",
+   "by": "사용자 승인 — 대화",
    "system": "대시보드 연구소",
    "kind": "고침",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "연구소 매일 계산(lab-ledger) 21:45 예약이 이틀 연속 제시간에 안 옴 — 12/07 치는 14시간 늦게 장중에 돎",
    "evidence": "lab-ledger 실행 기록(gh api …/workflows/lab-ledger.yml/runs): 12/07 21:45 칸은 그날 오지 않아 총괄이 22:42 에 직접 부름(47833511521). 그 칸의 예약 실행은 12/08 11:36 KST 에 옴(47972189100, event=schedule — 13시간 51분 늦음). 날짜를 '오늘'로 잡는 계산이라 장중에 12/08 날짜의 덜 찬 계산(lab-data state/built.json '2026-12-08 11:36' · 기록 274건)을 만들었고, 총괄의 '오늘 계산이 있는가' 확인이 날짜만 보면 그대로 통과함 — 12/08 22:42 에 총괄이 만든 시각을 보고 다시 부름(48073127669, 365건). 12/08 21:45 칸도 23:00 까지 예약 실행이 없음. ops/wake/targets.json 의 targets 에 lab-ledger.yml 이 없음. 같은 일의 선례: U-1204-5(judge 17:51 예약 — 깨우기 대상에 넣어 해결). 한국투자·KRX 를 부르지 않는 워크플로라 장중에 돈 것 자체의 해는 없음. (12/09 다시 확인: 12/08 21:45 칸의 예약 실행이 12/09 08:47 KST 에 옴(48190056108, event=schedule — 11시간 늦음, 장 열기 13분 전). 운영 점검 7일 lab-ledger 예약 지킴 1/2·지연 831분.)",
-   "do": "U-1204-5 와 같은 꼴로 — ① .github/workflows/lab-ledger.yml 에 workflow_dispatch 입력 slot 과 첫 단계 깨우기 중복 확인(ops/wake/guard.py)을 더해, 깨우기가 제시간에 부르고 늦게 온 예약은 스스로 멈추게 함. 기존 입력 date, 차단기·예산 단계(lab/guard.py), push 경로(alerts/lab.txt → 카카오톡)는 그대로. ② ops/wake/targets.json 의 targets 에 \"lab-ledger.yml\" 추가. 하지 말 것: 예약 시각(21:45) 바꾸기, lab/config.json·lab/guard.py·lab/gate.py·LAB_AGENT.md 고치기, 계산 단계 고치기. 위험은 낮다고 보지만 연구소 자신의 워크플로(연구소 총괄에게는 잠금 파일)라 승인 요청으로 올림.",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 3 · 추천대로 — 깨우기 표는 U-1206-1(두 줄 빼기)과 한 번에] U-1204-5 와 같은 꼴로 — ① .github/workflows/lab-ledger.yml 에 workflow_dispatch 입력 slot 과 첫 단계 깨우기 중복 확인(ops/wake/guard.py)을 더해, 깨우기가 제시간에 부르고 늦게 온 예약은 스스로 멈추게 함. 기존 입력 date, 차단기·예산 단계(lab/guard.py), push 경로(alerts/lab.txt → 카카오톡)는 그대로. ② ops/wake/targets.json 의 targets 에 \"lab-ledger.yml\" 추가. 하지 말 것: 예약 시각(21:45) 바꾸기, lab/config.json·lab/guard.py·lab/gate.py·LAB_AGENT.md 고치기, 계산 단계 고치기. 위험은 낮다고 보지만 연구소 자신의 워크플로(연구소 총괄에게는 잠금 파일)라 승인 요청으로 올림.",
    "check": "wake-deploy 성공 뒤 다음 평일 21:45 KST 에 lab-ledger 실행 이름에 '· 깨우기'가 붙어 21:50 안에 시작하고, lab-data 가지 state/built.json 의 built 가 그날 21:4x. 늦게 온 예약 실행은 첫 단계에서 멈춤(계산·저장 안 함).",
    "effect": "연구소 계산이 매일 21:45 에 돌아 총괄(22:40)이 직접 부르지 않아도 됨. 장중에 덜 찬 '오늘' 계산이 만들어지는 일이 없어짐(대체 실행이 날짜만 보고 지나칠 위험도 없어짐).",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1208-10",
    "created": "2026-12-08 23:02",
-   "by": "대시보드 연구소",
+   "by": "사용자 승인 — 대화",
    "system": "대시보드 연구소",
    "kind": "추가",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "[연구소 설정 — 사용자 결정] 새 웹판 「자료 수집 현황」(docs/datahub/)은 판이 아님 — 연구소 대상 목록에 '판이 아님'으로 적기",
    "evidence": "연구소 매일 계산이 12/08 부터 과제 맨 위(무게 40)에 '새 판 발견 — 「자료 수집」(웹판 docs/datahub/)'을 올림(lab-data tasks.json). 지시문 §12 대로 읽어 봄 — datahub/README.md: 수집된 자료 140가지의 마지막 날짜·빠진 날과 워크플로 실행을 모아 보여 주는 현황 페이지이고 '자료를 고치거나 다시 받지 않는다(읽기만)'. 예측·신호·단계·명단을 내지 않아 맞았는지 가릴 실제 값이 없음 → §12 의 '판이 아닌 폴더(운영·설명 페이지)'. lab/config.json 의 pages 에 datahub 가 없어 매일 같은 과제가 다시 올라옴. 같은 요청은 대기열에 없음.",
-   "do": "lab/config.json 의 pages 에 한 줄: \"datahub\": \"판이 아님 — 자료 수집 현황(운영)\". 다른 값(switch·budget·boards·later_boards·locks·auto_allow)은 그대로. 잠금 파일이라 사용자 승인 뒤에만(연구소 총괄은 고치지 못함).",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 7 · 추천대로] lab/config.json 의 pages 에 한 줄: \"datahub\": \"판이 아님 — 자료 수집 현황(운영)\". 다른 값(switch·budget·boards·later_boards·locks·auto_allow)은 그대로. 잠금 파일이라 사용자 승인 뒤에만(연구소 총괄은 고치지 못함).",
    "check": "다음 lab-ledger 계산 뒤 lab-data tasks.json 에 '새 판 발견 — 자료 수집' 항목이 없음. docs/research/data/lab.json 의 new_pages 가 빈 목록.",
    "effect": "연구소 과제 목록 맨 위의 헛 항목 1개가 사라짐. 덧붙임: 이 페이지의 자료(docs/datahub/data/status.json — 자료별 마지막 날짜·빠진 날, PC 수집기 알림 글)는 연구소가 갈래 2·5 에서 읽을 거리로 씀(판으로 넣지 않고 읽기만).",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1209-1",
@@ -1100,12 +1100,12 @@
    "risk": "높음",
    "status": "needs_approval",
    "title": "[미국 태양 후보] 15거래일이 쌓인 뒤 — 미국 종목을 태양 묶음·신호에 넣을지 통과 기준으로 다시 검증",
-   "evidence": "U-1208-7 ⑤: 미국 12종목을 코스피 태양과 같은 식으로 날마다 잰다(lead/us_sun.py → docs/lead/data/us_sun.json). 창 20거래일 안에 15일이 쌓여야 판정(빨라야 2026-12 말). 12/08 첫날 같은 분 상관 0.25~0.75, 앞섬 점수 −0.25~+0.13(하루). 지금은 관찰만 — 태양 묶음·신호·실시간 선에는 넣지 않음.",
+   "evidence": "U-1208-7 ⑤: 미국 12종목을 코스피 태양과 같은 식으로 날마다 잰다(lead/us_sun.py → docs/lead/data/us_sun.json). 창 20거래일 안에 15일이 쌓여야 판정(빨라야 2026-12 말). 12/08 첫날 같은 분 상관 0.25~0.75, 앞섬 점수 −0.25~+0.13(하루). 지금은 관찰만 — 태양 묶음·신호·실시간 선에는 넣지 않음. (12/09 사용자 결정: 보류 — 15거래일이 쌓이는 12월 말 뒤 태양 조건 충족이 나오면 다시)",
    "do": "사용자 결정(지금은 기다림). us_sun.json 에 '태양 조건 충족'(t ≥ 1.0 · 같은 분 상관 ≥ 0.10)이 이어지는 종목이 나오면: ① 시험 가지에서 lead/hist.py 의 후보에 그 종목을 넣어 신호 성적(lead/rules.json 통과 기준 — 비용 뺀 표본 밖 성적, 바꾸지 않음)을 다시 계산 ② 통과/관찰/미달을 보고 ③ 사용자 승인 뒤에만 반영 — 실시간 선(lead-rt)에는 중계 usx 의 미국 값을 넣는 일까지 함께. 충족이 없으면 아무것도 하지 않고 관찰을 이어 감.",
    "check": "반영한다면: 다음 20:33 lead 계산의 signals 등급과 test_clean, 실시간 선에 미국 종목이 빠짐없이 들어가는지.",
    "effect": "미국 종목이 코스피보다 먼저 가는 것이 확인되면 태양 묶음이 한국 장중 미국 움직임을 반영. 확인되지 않으면 그대로.",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1209-2",
@@ -1126,34 +1126,34 @@
   {
    "id": "U-1209-3",
    "created": "2026-12-09 09:00",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "사용자 승인 — 대화",
    "system": "코스피 대시보드",
    "kind": "개선",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "카톡 자료 줄 '주의 1건(VIX)'이 이미 맞춘 3일치 차이로 1월 말까지 이어짐 — 새 차이만 '주의'로",
    "evidence": "report/health.json(12/09 08:26, 0831) '정정 1건·주의 1건(신호 취소, VIX_일별 수집)' — 주의는 'VIX 출처 간 차이 0.05 초과: 11/30 CBOE 21.85 / Yahoo 21.96 / 네이버 21.96; 12/01 19.08 / 19.26; 12/02 18.21 / 18.38', 12/08 0831 부터 매 판 같은 글. data/collect/dashboard_20261209_0831/13_VIX_일별.csv 40줄 가운데 차이가 0.05 넘는 날은 이 셋뿐이고 12/03 뒤는 모두 0.0. 저장 값은 CBOE 공식(우선순위 1)이며 FRED VIXCLS(CBOE 종가)도 21.85·19.08·18.21 로 같음(12/09 업그레이드 에이전트가 FRED 공개 CSV 로 확인) — 저장 값은 맞고 야후·네이버만 다름. dashboard_collect.py vix_fetch(days=40, 459~462줄)는 최근 40개 날짜 전체를 견줘 차이가 있으면 warn 에 넣으므로, 세 날이 40개 창에서 빠지는 2027년 1월 말(약 7주)까지 하루 세 번 '주의'가 이어짐 — 그동안 새 문제가 생겨도 자료 줄은 이미 '주의'라 눈에 덜 띔.",
-   "do": "사용자 결정(카톡 자료 줄 내용이 바뀜). 승인하면 수리 에이전트가 dashboard_collect.py 의 vix_fetch 만 고침: 출처 비교와 CSV 의 spread·others 칸은 그대로 두고, warn 에는 최근 5개 날짜 안의 차이만 넣고 그보다 오래된 차이는 info(README '참고')로 옮김. 줄마다 '# 2026-12-09 업그레이드 요청 U-1209-3' 주석. 하지 말 것: 출처 우선순위·저장 값·days=40·다른 수집 항목·health_check.py 판정 기준 바꾸기, 손으로 dashboard-update 돌리기(KRX 로그인).",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 5 · 추천대로] 사용자 결정(카톡 자료 줄 내용이 바뀜). 승인하면 수리 에이전트가 dashboard_collect.py 의 vix_fetch 만 고침: 출처 비교와 CSV 의 spread·others 칸은 그대로 두고, warn 에는 최근 5개 날짜 안의 차이만 넣고 그보다 오래된 차이는 info(README '참고')로 옮김. 줄마다 '# 2026-12-09 업그레이드 요청 U-1209-3' 주석. 하지 말 것: 출처 우선순위·저장 값·days=40·다른 수집 항목·health_check.py 판정 기준 바꾸기, 손으로 dashboard-update 돌리기(KRX 로그인).",
    "check": "python -m py_compile dashboard_collect.py. 다음 정시 dashboard-update 뒤 report/health.json 에서 VIX 주의가 빠지고(정정 건은 그대로), 13_VIX_일별.csv 의 줄 수·값이 고치기 전과 같으며, 수집 README 참고에 세 날의 차이가 남음.",
    "effect": "이미 맞춘 차이 때문에 카톡 자료 줄이 7주 동안 '주의'로 남지 않음 → 새 주의가 생기면 바로 눈에 띔. 값·신호는 그대로.",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   },
   {
    "id": "U-1209-4",
    "created": "2026-12-09 10:40",
-   "by": "Claude(종목 패턴 제작 세션)",
+   "by": "사용자 승인 — 대화",
    "system": "종목 패턴",
    "kind": "새 판 편입",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "[새 판] 종목 패턴(docs/stockpat/)을 대시보드 연구소 대상과 예측 검증단 장부에 넣기 — 사용자가 고른 '검증단·연구소 채점 등록(편입은 승인 뒤)'",
    "evidence": "2026-12-09 사용자 요청으로 만든 새 판: 코스피·코스닥 거래대금 상위 500 + 방어종목 명단 + 태양·그림자 대상 + 직접 추가(약 880종목)의 1년 흐름·수급 주체(투자자 12구분·공매도·대차·신용·프로그램)·패턴과 1·5·20·60거래일 방향 확률(걷기 전진, 잠금 규칙 stockpat/rules.json, RULES_SHA). 판이 스스로 확정 예측을 장부(stockpat-data 가지 ledger/pred/YYYY-MM.csv — 덧붙이기만)에 얼리고 채점한다(웹판 '장부'). 웹판 docs/stockpat/ 이 생겨 연구소 매일 계산이 '새 판 발견'(빨간 글자)으로 올릴 것. 편입은 lab/config.json(pages·boards)과 judge 를 고치는 일이라 승인 필요.",
-   "do": "승인하면: ① lab/config.json pages 에 \"stockpat\": \"종목 패턴(… 편입)\" · boards 에 종목 패턴의 성적 읽기(docs/stockpat/data/stockpat.json 의 grades·adj·ledger.summary·rt_score — 채점은 판이 이미 함, 연구소는 읽기만) ② 예측 검증단: 1거래일 '시장 보정' 확률 상위·하위 종목 묶음의 확정 예측을 judge 장부에 얼리는 판으로 더하기(채점 기준 judge/criteria.json 은 그대로) ③ LAB_AGENT.md 「편입된 판」에 한 단락. 하지 말 것: stockpat/rules.json·워크플로 바꾸기, 판의 장부 지난 줄 고치기.",
+   "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 8 · 추천대로(①②③)] 승인하면: ① lab/config.json pages 에 \"stockpat\": \"종목 패턴(… 편입)\" · boards 에 종목 패턴의 성적 읽기(docs/stockpat/data/stockpat.json 의 grades·adj·ledger.summary·rt_score — 채점은 판이 이미 함, 연구소는 읽기만) ② 예측 검증단: 1거래일 '시장 보정' 확률 상위·하위 종목 묶음의 확정 예측을 judge 장부에 얼리는 판으로 더하기(채점 기준 judge/criteria.json 은 그대로) ③ LAB_AGENT.md 「편입된 판」에 한 단락. 하지 말 것: stockpat/rules.json·워크플로 바꾸기, 판의 장부 지난 줄 고치기.",
    "check": "다음 21:45 lab-ledger 뒤 docs/research/data/lab.json 의 new_pages 에서 stockpat 이 빠지고 성적표에 종목 패턴 줄이 생김. 다음 17:51 judge 뒤 docs/judge/data 에 종목 패턴 장부가 보임.",
    "effect": "종목 패턴이 다른 판과 같은 잣대로 매일 성적·실패 원인 분석을 받고, 연구소 총괄이 개선 실험을 올릴 수 있음(사용자 선택 '검증단·연구소 채점 등록').",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-09 14:48"
   }
  ]
 }
