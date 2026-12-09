@@ -2,6 +2,8 @@
 name: watch-probe
 on:
   workflow_dispatch:
+    inputs:
+      which: {description: '시험 파일(probe·probe2)', default: 'probe2'}
 permissions:
   contents: read
 concurrency:
@@ -24,4 +26,4 @@ jobs:
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
           KIS_MOCK_APP_KEY: ${{ secrets.KIS_MOCK_APP_KEY }}
           KIS_MOCK_APP_SECRET: ${{ secrets.KIS_MOCK_APP_SECRET }}
-        run: python watch/probe.py
+        run: python watch/${{ github.event.inputs.which || 'probe' }}.py
