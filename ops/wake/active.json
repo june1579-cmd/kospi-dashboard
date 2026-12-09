@@ -8,7 +8,7 @@
   "judge.yml",
   "kis-rate-recheck.yml",
   "kis-token.yml",
-  "krx-pub-watch.yml",
+  "lab-ledger.yml",
   "lead-bars.yml",
   "lead-rt.yml",
   "lead.yml",
@@ -20,7 +20,6 @@
   "paper-long.yml",
   "paper.yml",
   "pc-watchdog.yml",
-  "pub-watch.yml",
   "stockpat-rt.yml",
   "stockpat.yml",
   "theme-hist.yml",
@@ -34,7 +33,7 @@
   "watch-rt.yml",
   "watchdog.yml"
  ],
- "entries": 83,
+ "entries": 74,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
