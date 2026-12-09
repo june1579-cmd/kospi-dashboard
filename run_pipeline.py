@@ -114,7 +114,9 @@ def main():
     try:
         base = pd.read_csv('pkg/datasets/fx_daily.csv'); fx = pd.read_excel(WB, sheet_name='참고_원달러'); fx['일자'] = pd.to_datetime(fx['일자'])
         last = pd.to_datetime(base['date']).max(); add = fx[fx['일자'] > last]
-        rows = [{'date': r['일자'].strftime('%Y-%m-%d'), 'usdkrw': r['원/달러(원)'], 'basis': '국제 현물 환율(뉴욕 마감 무렵) — 2026-10-23까지의 중간값과 기준이 약간 다름', 'source': '공개 수집 저장소 github.com/Jaey27/kr-flow-dashboard macro.json usdkrw'} for _, r in add.iterrows() if pd.notna(r['원/달러(원)'])]
+        yb = lambda r: str(r.get('출처', '')).startswith('야후(예비)')      # 2026-12-09 업그레이드 요청 U-1208-3: 야후 예비 값은 출처를 그대로 옮김(본 값이 오면 다음 실행에서 바뀜)
+        rows = [{'date': r['일자'].strftime('%Y-%m-%d'), 'usdkrw': r['원/달러(원)'], 'basis': '야후 KRW=X 일별 종가(예비 — 공개 수집 저장소 값 오면 교체)' if yb(r) else '국제 현물 환율(뉴욕 마감 무렵) — 2026-10-23까지의 중간값과 기준이 약간 다름',
+                 'source': str(r['출처']) if yb(r) else '공개 수집 저장소 github.com/Jaey27/kr-flow-dashboard macro.json usdkrw'} for _, r in add.iterrows() if pd.notna(r['원/달러(원)'])]
         txt = open('pkg/datasets/fx_daily.csv', encoding='utf-8').read()
         if not txt.endswith('\n'): txt += '\n'
         if rows: txt += pd.DataFrame(rows).to_csv(index=False, header=False)

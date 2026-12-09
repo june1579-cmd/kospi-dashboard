@@ -483,6 +483,34 @@ def oil_fetch(out, days=45, now_utc=None):
     try: save(df, f'{out}/{fn}.csv', fn)
     except Exception as e: info.append((fn, repr(e)[:120]))
 
+# ---------------------------------------------------------------- 16 환율·미국 금리 야후 예비(참고 칸 — 2026-12-09 업그레이드 요청 U-1208-3 ②안, 사용자 승인)
+# 「참고_원달러」·「참고_미국금리」의 본 값은 공개 수집 저장소(kr-flow-dashboard macro.json)에서 오는데 하루 이틀 늦을 때가 있다.
+# 그날 값이 아직 없을 때만 daily_update.py 가 이 파일의 야후 일별 종가로 채우고(출처 '야후(예비)') 본 값이 오면 교체한다. 여기서는 받기만 한다.
+#   원/달러 = KRW=X(그 거래소 날짜 하루가 끝난 것만), 미국 5·10·30년 = ^FVX·^TNX·^TYX(뉴욕 기준 끝난 날만). 미국 2년·실질·기대인플레·기간프리미엄은 야후에 없음(빈칸).
+def fxrate_fetch(out, days=20, now_utc=None):
+    fn = '16_환율금리_야후'; cut = us_final_date(now_utc); cols = {}
+    from zoneinfo import ZoneInfo
+    now_u = now_utc or dt.datetime.now(dt.timezone.utc)
+    for name, sym in (('usdkrw', 'KRW%3DX'), ('y5', '%5EFVX'), ('y10', '%5ETNX'), ('y30', '%5ETYX')):
+        try:
+            r = requests.get(f'https://query1.finance.yahoo.com/v8/finance/chart/{sym}', params={'range': '1mo', 'interval': '1d'}, headers={'User-Agent': UA}, timeout=30); js = r.json()
+            res = js['chart']['result'][0]; tz = ZoneInfo(res['meta'].get('exchangeTimezoneName') or 'America/New_York')
+            done = now_u.astimezone(tz).date() if name == 'usdkrw' else None
+            v = {}
+            for t, c in zip(res['timestamp'], res['indicators']['quote'][0]['close']):
+                if c is None: continue
+                d = dt.datetime.fromtimestamp(t, tz).date()
+                if d.weekday() >= 5 or (done is not None and d >= done) or (done is None and d > cut): continue
+                v.setdefault(d.isoformat(), round(float(c), 4))
+            if v: cols[name] = v
+        except Exception as e: info.append((fn + ' ' + name, repr(e)[:120]))
+    if not cols: return
+    dates = sorted(set().union(*[set(v) for v in cols.values()]))[-days:]
+    df = pd.DataFrame([{'date': d, 'usdkrw': cols.get('usdkrw', {}).get(d), 'y5': cols.get('y5', {}).get(d), 'y10': cols.get('y10', {}).get(d), 'y30': cols.get('y30', {}).get(d),
+                        'source': '야후 일별 종가(KRW=X·^FVX·^TNX·^TYX) — 예비'} for d in dates])
+    try: save(df, f'{out}/{fn}.csv', fn + f'(예비, 뉴욕 기준 {cut}까지)')
+    except Exception as e: info.append((fn, repr(e)[:120]))
+
 # ---------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--days', type=int, default=10); ap.add_argument('--out', default='.'); ap.add_argument('--allow-today', action='store_true', help='15:35 이후 오늘 줄 포함(투자자별은 18:30 전이면 잠정 표시)'); ap.add_argument('--tag', default='')
@@ -509,6 +537,8 @@ def main():
     daum_today(today, now, out, ref)
     vix_fetch(out)
     oil_fetch(out)
+    try: fxrate_fetch(out)          # 2026-12-09 업그레이드 요청 U-1208-3: 환율·미국 금리 야후 예비(실패해도 다른 수집은 그대로)
+    except Exception as e: info.append(('16_환율금리_야후', repr(e)[:120]))
     # KRX 값 ↔ 실시간 출처 대조(같은 날짜의 코스피 종가가 0.011 넘게 다르면 주의)
     try:
         k1 = pd.read_csv(f'{out}/01_코스피_일별시세.csv', encoding='utf-8-sig'); bad = []

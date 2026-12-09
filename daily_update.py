@@ -60,6 +60,11 @@ def rd(p):
     except Exception: df = pd.read_csv(p)
     return df if len(df) else None
 def dstr(d): return d.strftime('%Y-%m-%d') if hasattr(d, 'strftime') else str(d)
+YB = '야후(예비)'      # 2026-12-09 업그레이드 요청 U-1208-3: 공개 수집 저장소에 아직 없는 날만 야후 일별 종가로 채운 줄의 출처 머리
+def is_yb(df, d):
+    """그 날짜 줄이 야후 예비 값인가 — 본 값(공개 수집 저장소)이 오면 교체한다(U-1208-3)"""
+    h = df.index[df['일자'] == d]
+    return bool(len(h)) and '출처' in df.columns and str(df.at[h[0], '출처']).startswith(YB)
 NOW = None
 def cut(df, col, after=dt.time(15, 35)):
     """수집 파일의 오늘 줄은 15:35(정규장 마감 뒤) 이후 실행분만(야간선물은 06:10 이후: 전날 저녁장이 오늘 날짜로 표기됨), 미래 날짜 줄은 버린다."""
@@ -363,8 +368,9 @@ def main():
         fx = X['참고_원달러']
         for j, ds in enumerate(dates):
             d = pd.Timestamp(ds)
-            if (fx['일자'] == d).any() or ser.get('usdkrw', [None] * len(dates))[j] is None or d > last_k: continue
-            fx = upsert(fx, {'일자': d, '원/달러(원)': round(float(ser['usdkrw'][j]), 2)}, '참고_원달러', '공개 수집 저장소 kr-flow-dashboard 국제 현물 환율(뉴욕 마감 무렵, macro.json usdkrw)', srccol='출처')
+            if ser.get('usdkrw', [None] * len(dates))[j] is None or d > last_k: continue
+            if (fx['일자'] == d).any() and not is_yb(fx, d): continue          # 본 값이 이미 있으면 그대로(야후 예비 값만 본 값으로 교체 — 2026-12-09 U-1208-3)
+            fx = upsert(fx, {'일자': d, '원/달러(원)': round(float(ser['usdkrw'][j]), 2)}, '참고_원달러', '공개 수집 저장소 kr-flow-dashboard 국제 현물 환율(뉴욕 마감 무렵, macro.json usdkrw)', srccol='출처', force=True)
         X['참고_원달러'] = fx.sort_values('일자').reset_index(drop=True)
         ir = X['참고_미국금리']
         g = lambda k, j, n=2: (np.nan if ser.get(k, [None] * len(dates))[j] is None else round(float(ser[k][j]), n))
@@ -373,12 +379,47 @@ def main():
             if ser.get('y10', [None] * len(dates))[j] is None: continue
             new = {'일자': d, '미국 2년(%)': g('y2', j), '미국 5년(%)': g('y5', j), '미국 10년(%)': g('y10', j), '미국 30년(%)': g('y30', j), '미국 10년 실질(%)': g('real10', j), '10년 기대인플레(%)': g('bei10', j),
                    '2·10년 차(bp)': (np.nan if ser.get('s2s10', [None] * len(dates))[j] is None else int(ser['s2s10'][j])), '10년 기간프리미엄(%)': g('tp10', j, 4)}
+            if is_yb(ir, d):              # 야후 예비 줄 → 본 값으로 교체(바뀐 칸은 값_교체_기록에 — 2026-12-09 U-1208-3)
+                ir = upsert(ir, new, '참고_미국금리', '미 재무부·뉴욕 연준(공개 수집 저장소 경유), 미국 현지 날짜', srccol='출처', force=True); continue
             if (ir['일자'] == d).any():   # 기간프리미엄처럼 늦게 채워지는 칸만 보충
                 i = ir.index[ir['일자'] == d][0]
                 for c, v in new.items():
                     if c != '일자' and isna(ir.at[i, c]) and not isna(v): ir.at[i, c] = v; changes.append(('참고_미국금리', dstr(d), c, np.nan, '빈칸 채움(저장소 갱신)', v, '공개 수집 저장소 macro.json'))
             else: ir = upsert(ir, new, '참고_미국금리', '미 재무부·뉴욕 연준(공개 수집 저장소 경유), 미국 현지 날짜', srccol='출처')
         X['참고_미국금리'] = ir.sort_values('일자').reset_index(drop=True)
+    # 9b. 2026-12-09 업그레이드 요청 U-1208-3(②안, 사용자 승인): 공개 수집 저장소에 그날 값이 아직 없을 때만 야후 일별 종가(수집 16)로 채움 —
+    #   출처 '야후(예비)', 본 값이 오면 위에서 교체. 본 값 마지막 날 뒤의 날짜만(지난 빈 날은 채우지 않음). 겹치는 날로 두 출처를 견줘
+    #   원/달러 0.6%·금리 0.10%p(중앙값) 넘게 다르면 쓰지 않음. 미국 2년·실질·기대인플레·기간프리미엄·2·10년 차는 야후에 없어 빈칸(확인 불가). 실패해도 본 값은 그대로
+    try:
+        yb = rd(f('16_*.csv'))
+        if yb is not None:
+            yb['date'] = pd.to_datetime(yb['date']); yb = yb.sort_values('date'); nf = nr = 0; why = []
+            def agree(df, col, ycol, tol, rel):
+                m = df[~df['출처'].astype(str).str.startswith(YB)].set_index('일자')[col]
+                ov = [abs(float(r[ycol]) / float(m[r['date']]) - 1) * 100 if rel else abs(float(r[ycol]) - float(m[r['date']]))
+                      for _, r in yb.iterrows() if r['date'] in m.index and not isna(r.get(ycol)) and not isna(m[r['date']])]
+                return (float(np.median(ov)) if ov else None), len(ov)
+            fx = X['참고_원달러']; last_main = fx.loc[~fx['출처'].astype(str).str.startswith(YB), '일자'].max(); a_fx, n_fx = agree(fx, '원/달러(원)', 'usdkrw', 0.6, True)
+            if a_fx is None or a_fx > 0.6: why.append(f'원/달러 대조 탈락(겹친 {n_fx}일 중앙값 차이 {a_fx}%)')
+            else:
+                for _, r in yb.iterrows():
+                    d = r['date']
+                    if isna(r.get('usdkrw')) or d <= last_main or d > last_k or (fx['일자'] == d).any(): continue
+                    fx = upsert(fx, {'일자': d, '원/달러(원)': round(float(r['usdkrw']), 2)}, '참고_원달러', YB + ' 야후 KRW=X 일별 종가 — 공개 수집 저장소 값 오면 교체', srccol='출처'); nf += 1
+                X['참고_원달러'] = fx.sort_values('일자').reset_index(drop=True)
+            ir = X['참고_미국금리']; last_main = ir.loc[~ir['출처'].astype(str).str.startswith(YB), '일자'].max(); a_ir, n_ir = agree(ir, '미국 10년(%)', 'y10', 0.10, False)
+            if a_ir is None or a_ir > 0.10: why.append(f'미국 금리 대조 탈락(겹친 {n_ir}일 10년 중앙값 차이 {a_ir}%p)')
+            else:
+                for _, r in yb.iterrows():
+                    d = r['date']
+                    if isna(r.get('y10')) or d <= last_main or d.date() > now.date() or (ir['일자'] == d).any(): continue
+                    g_ = lambda k: (np.nan if isna(r.get(k)) else round(float(r[k]), 2))
+                    ir = upsert(ir, {'일자': d, '미국 5년(%)': g_('y5'), '미국 10년(%)': g_('y10'), '미국 30년(%)': g_('y30')}, '참고_미국금리',
+                                YB + ' 야후 ^FVX·^TNX·^TYX 일별 종가 — 2년·실질·기대인플레·기간프리미엄·2·10년 차는 확인 불가, 공개 수집 저장소 값 오면 교체', srccol='출처'); nr += 1
+                X['참고_미국금리'] = ir.sort_values('일자').reset_index(drop=True)
+            files_in.append(('16', f'환율·미국 금리 야후 예비(공개 수집 저장소에 아직 없는 날만 — 원/달러 {nf}일·미국 금리 {nr}일' + ('; ' + '; '.join(why) if why else '') + ')', '참고_원달러·참고_미국금리'))
+    except Exception as e:
+        print('환율·미국 금리 야후 예비 실패(본 값은 그대로):', repr(e)[:160])
     if led.get('daum_index'):
         pb = X['참고_공개수집_2024.10~']
         def pubrow(ds):
