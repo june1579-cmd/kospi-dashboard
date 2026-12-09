@@ -252,6 +252,21 @@ class Data:
             try: s.hold[key] = sorted((r['buy'], r.get('sell') or '') for r in csv.DictReader(open(os.path.join(D, 'data', f), encoding='utf-8')) if r.get('buy'))
             except Exception: s.hold[key] = []
         s.tmap = jload(os.path.join(ROOT, 'theme', 'data', 'themes.json'), {}) or {}
+        # 종목 패턴(2026-12-09 사용자 요청 "모의투자로 신호 전달"): 전날 저녁 1거래일 상승 확률 상위 종목. 키 = 사고파는 날(기준일의 다음 거래일).
+        #   기록 = 그날 저녁 장부에 얼린 값(그날 08:00 전에 나온 것만) · 재현 = 걷기 전진으로 다시 낸 과거 값(verdict 의 재현과 같은 뜻)
+        s.stockpat = {}
+        try:
+            from datetime import date, timedelta
+            hol = set((jload(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), {}) or {}).get('holidays', []))
+            def _nd(b):
+                x = date.fromisoformat(b) + timedelta(days=1)
+                while x.weekday() >= 5 or x.isoformat() in hol: x += timedelta(days=1)
+                return x.isoformat()
+            for b8, v in ((jload(os.path.join(D, 'stockpat', 'data', 'signals.json'), {}) or {}).get('days') or {}).items():
+                b = f'{b8[:4]}-{b8[4:6]}-{b8[6:8]}'; nd = s.nxt.get(b) or _nd(b)
+                if v.get('src') == '기록' and str(v.get('made') or '') >= nd + ' 08:00': continue
+                s.stockpat[nd] = dict(src=v.get('src'), picks=[(str(c), float(pv)) for c, pv in (v.get('picks') or [])])
+        except Exception: s.stockpat = {}
         s.snap = jload(os.path.join(st, 'snap.json'), {})         # 전날 저녁에 찍어 둔 값(통합 명단 상위·AI 경고판 단계) — 날짜는 '쓸 날'
         # ── 2026-12-07 추가(밀린 가설 등록). 모두 '전 거래일 저녁까지 나온 값'만 쓴다(읽는 쪽에서 날짜 < 그날 로 자른다).
         try:
