@@ -1,6 +1,6 @@
 {
- "built_at": "2026-12-09T08:27:06+09:00",
- "trigger": "workflow_run dashboard-update",
+ "built_at": "2026-12-09T09:28:12+09:00",
+ "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2026-12-09T07:40:03+09:00 아침",
  "request_applied": false,
  "ok": true,
@@ -8,15 +8,18 @@
  "notes": [],
  "us_last_session": "2026-12-08",
  "kr_last_session": "2026-12-08",
- "stale": [],
- "changed": [
-  "WTI 유가 82.28달러→82.15달러(12.8)"
+ "stale": [
+  {
+   "key": "elec_cpi",
+   "name": "원자료 elec_cpi",
+   "as_of": "2026-09",
+   "expected": "",
+   "level": "fail",
+   "why": "이번 수집 실패(HTTPError('404 Client Error: Not Found for url: https://fred.stlouisfed.org/graph/fredgrap) — 직전 값(2026-12-09T0"
+  }
  ],
- "files_changed": [
-  "thresholds",
-  "macro",
-  "runs"
- ],
+ "changed": [],
+ "files_changed": [],
  "files": {
   "thresholds": "74676150e150e04c3c808ee4beffcf968c0cb301c7eb3fbbc32a5167416287dd",
   "indicators": "4037ff54ebd36a3530de39cfbdb7dc377ab852e4be5b5f075ebfced3f7e567fe",
