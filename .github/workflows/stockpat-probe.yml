@@ -1,0 +1,31 @@
+# 종목 패턴 — 자료 출처 시험(2026-12-09, 손으로·코드가 바뀔 때만). 한국투자 조회 약 60건(초당 2건 이하), 저장소에 쓰지 않음.
+name: stockpat-probe
+on:
+  push:
+    branches: [main]
+    paths: ['stockpat/probe.py', '.github/workflows/stockpat-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stockpat-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2
+      - name: 시험
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: python stockpat/probe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: spprobe, path: /tmp/spprobe.json, retention-days: 3}
