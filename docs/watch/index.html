@@ -177,7 +177,7 @@ function fmtQ(x, sign) {
   return s + nf0.format(a);
 }
 const fmtE = (x) => x == null || !isFinite(x) ? '—' : (x > 0 ? '+' : '') + nf0.format(Math.round(x)) + '억';
-const hhmm = (m) => { const d = new Date(m * 60000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const hhmm = (m) => { const k = ((m + 540) % 1440 + 1440) % 1440; return String(Math.floor(k / 60)).padStart(2, '0') + ':' + String(k % 60).padStart(2, '0'); };   // 언제 어디서 보든 한국 시각
 const store = {get(k) { try { return localStorage.getItem('watch:' + k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('watch:' + k) : localStorage.setItem('watch:' + k, v); } catch (e) {} }};
 
 // ── 상태 ──
@@ -534,7 +534,8 @@ function bigChart(key, kind) {
   for (let m = Math.ceil(x0 / stepM) * stepM; m <= x1; m += stepM) ticks += `<line x1="${X(m)}" y1="${T}" x2="${X(m)}" y2="${h - B}" stroke="var(--line)"/><text x="${X(m)}" y="${h - 6}" text-anchor="middle">${w < 420 && (m / stepM) % 2 ? '' : hhmm(m)}</text>`;
   const pv = (bp) => s.b * (1 + bp / 10000), lab = (bp) => fmtP(kind, pv(bp));
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  svg.innerHTML = `${ticks}<line x1="${L}" y1="${Y(0)}" x2="${w - R}" y2="${Y(0)}" stroke="var(--mut)" stroke-dasharray="4 3"/><text x="${L - 4}" y="${Y(0) + 4}" text-anchor="end">기준</text><text x="${L - 4}" y="${T + 9}" text-anchor="end">${lab(hi)}</text><text x="${L - 4}" y="${h - B}" text-anchor="end">${lab(lo)}</text><path d="${d}" fill="none" stroke="${col}" stroke-width="1.8"/><circle id="dt-c" r="3.5" fill="${col}" cx="-10" cy="-10"/>`;
+  const yb = Y(0), near = (y) => Math.abs(y - yb) < 14;
+  svg.innerHTML = `${ticks}<line x1="${L}" y1="${yb}" x2="${w - R}" y2="${yb}" stroke="var(--mut)" stroke-dasharray="4 3"/><text x="${w - R}" y="${yb < T + 14 ? yb + 13 : yb - 4}" text-anchor="end">기준 ${lab(0)}</text>${near(T + 9) ? '' : `<text x="${L - 4}" y="${T + 9}" text-anchor="end">${lab(hi)}</text>`}${near(h - B) ? '' : `<text x="${L - 4}" y="${h - B}" text-anchor="end">${lab(lo)}</text>`}<path d="${d}" fill="none" stroke="${col}" stroke-width="1.8"/><circle id="dt-c" r="3.5" fill="${col}" cx="-10" cy="-10"/>`;
   const fig = $('dt-fig');
   const mv = (ev) => { const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); let best = all[0]; for (const p of all) if (Math.abs(p[0] - m) < Math.abs(best[0] - m)) best = p; const cc = $('dt-c'); cc.setAttribute('cx', X(best[0])); cc.setAttribute('cy', Y(best[1])); $('dt-tip').textContent = `${hhmm(best[0])} · ${lab(best[1])} (${(best[1] > 0 ? '+' : '') + (best[1] / 100).toFixed(2)}%)`; };
   fig.onpointermove = mv; fig.onpointerdown = mv;
