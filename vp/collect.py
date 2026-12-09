@@ -291,8 +291,64 @@ def inv_fut():
     return out    # 계약
 
 
+def _num(x):
+    try: return float(str(x).replace(',', '').replace('+', '').strip())
+    except Exception: return None
+
+
+def naver_m_trend(s, code, max_rows):
+    """네이버 증권 모바일 API — 날마다 외국인·기관·개인 순매수 수량(bizdate 로 앞날짜로 넘김)"""
+    out = {}; biz = ''; last = None
+    for _ in range(max(1, max_rows // 60 + 1)):
+        url = f'https://m.stock.naver.com/api/stock/{code}/trend?pageSize=60' + (f'&bizdate={biz}' if biz else '')
+        r = get(s, url, tries=2, timeout=20, headers={'Referer': 'https://m.stock.naver.com/', 'Accept': 'application/json'})
+        if not r: break
+        try: js = r.json()
+        except Exception:
+            log('  네이버 모바일 응답이 JSON 이 아님', r.text[:120].replace('\n', ' ')); break
+        rows = js if isinstance(js, list) else (js.get('result') or js.get('data') or js.get('trends') or [])
+        if not rows: break
+        for x in rows:
+            d = str(x.get('bizdate') or x.get('localTradedAt') or '')[:10].replace('-', '')
+            if len(d) != 8: continue
+            out[d] = {'date': f'{d[:4]}-{d[4:6]}-{d[6:]}', 'frg': _num(x.get('foreignerPureBuyQuant')), 'ins': _num(x.get('organPureBuyQuant')),
+                      'ind': _num(x.get('individualPureBuyQuant'))}
+        first = min(out) if out else None
+        if not first or first == last or len(out) >= max_rows: break
+        last = first; biz = (datetime.strptime(first, '%Y%m%d') - timedelta(days=1)).strftime('%Y%m%d')
+        time.sleep(0.2)
+    return [out[k] for k in sorted(out)]
+
+
+def daum_inv(s, code, max_rows):
+    """다음 금융 — 종목 투자자별(외국인·기관·개인 순매수 수량)"""
+    out = {}; per = 100
+    for page in range(1, max(1, max_rows // per) + 2):
+        r = get(s, f'https://finance.daum.net/api/investor/days?symbolCode=A{code}&page={page}&perPage={per}&pagination=true', tries=2, timeout=20,
+                headers={'Referer': f'https://finance.daum.net/quotes/A{code}', 'Accept': 'application/json'})
+        if not r: break
+        try: js = r.json()
+        except Exception:
+            log('  다음 응답이 JSON 이 아님', r.text[:120].replace('\n', ' ')); break
+        rows = js.get('data') or []
+        if not rows: break
+        def pick(x, *keys):
+            for k in x:
+                kl = k.lower()
+                if all(t in kl for t in keys): return _num(x[k])
+            return None
+        for x in rows:
+            d = str(x.get('date', ''))[:10]
+            if len(d) != 10: continue
+            out[d] = {'date': d, 'frg': pick(x, 'foreign', 'volume'), 'ins': pick(x, 'institution', 'volume'), 'ind': pick(x, 'individual', 'volume')}
+        if len(rows) < per or len(out) >= max_rows: break
+        time.sleep(0.25)
+    return [out[k] for k in sorted(out)]
+
+
 def naver_frgn_page(s, code, page):
-    r = get(s, f'https://finance.naver.com/item/frgn.naver?code={code}&page={page}', tries=2, timeout=20)
+    r = get(s, f'https://finance.naver.com/item/frgn.naver?code={code}&page={page}', tries=2, timeout=20,
+            headers={'Referer': f'https://finance.naver.com/item/main.naver?code={code}'})
     if not r: return None
     try: html = r.content.decode('euc-kr', 'replace')
     except Exception: html = r.text
@@ -306,11 +362,8 @@ def naver_frgn_page(s, code, page):
             t = re.sub(r'<[^>]+>', ' ', c); t = re.sub(r'\s+', '', t).replace(',', '').replace('%', '')
             vals.append(t)
         if len(vals) < 6: continue
-        def iv(x):
-            try: return float(x.replace('+', ''))
-            except Exception: return None
-        # 종가 · 전일비 · 등락률 · 거래량 · 기관 순매매량 · 외국인 순매매량 · 외국인 보유주수 · 보유율
-        out.append({'date': f'{m.group(1)}-{m.group(2)}-{m.group(3)}', 'c': iv(vals[0]), 'v': iv(vals[3]), 'ins': iv(vals[4]), 'frg': iv(vals[5])})
+        out.append({'date': f'{m.group(1)}-{m.group(2)}-{m.group(3)}', 'ins': _num(vals[4]), 'frg': _num(vals[5]), 'ind': None})
+    if not out: log('  네이버 frgn 표를 못 읽음 — 길이', len(html), html[:100].replace('\n', ' '))
     return out
 
 
@@ -330,28 +383,31 @@ def kis_inv_stock(kis, code, start):
     return [out[k] for k in sorted(out)] or None
 
 
-def stock_inv(s, kis, code, vd, st, max_pages=63):
+def stock_inv(s, kis, code, vd, st, max_rows=1300):
+    """종목별 외국인·기관(·개인) 순매수 — 네이버 모바일 → 다음 → 네이버 표 → 한국투자 순으로, 처음 되는 곳"""
     path = os.path.join(vd, 'daily', f'inv_{code}.csv'); have = {r['date']: r for r in read_csv(path)}
-    pages = 2 if len(have) > 200 else max_pages
-    got = []; empty = 0
-    for p in range(1, pages + 1):
-        x = naver_frgn_page(s, code, p)
-        if not x:
-            empty += 1
-            if empty >= 2: break
-            continue
-        got += x; time.sleep(0.25)
-        if len(x) < 20: break
-    src = 'naver'
-    if not got and kis:
-        try:
-            got = kis_inv_stock(kis, code, (now().date() - timedelta(days=5 * 366)).strftime('%Y%m%d')) or []; src = 'kis'
-        except Exception as e:
-            log('  ', code, '한국투자 투자자별 오류', type(e).__name__)
+    want = 60 if len(have) > 200 else max_rows
+    got, src = [], None
+    tries = [('naver_m', lambda: naver_m_trend(s, code, want)), ('daum', lambda: daum_inv(s, code, want))]
+    def frgn():
+        rows = []
+        for p in range(1, (3 if want <= 60 else want // 20 + 2)):
+            x = naver_frgn_page(s, code, p)
+            if not x: break
+            rows += x; time.sleep(0.25)
+            if len(x) < 20: break
+        return rows
+    tries.append(('naver_frgn', frgn))
+    if kis: tries.append(('kis', lambda: kis_inv_stock(kis, code, (now().date() - timedelta(days=5 * 366)).strftime('%Y%m%d')) or []))
+    for nm_, fn in tries:
+        try: got = fn() or []
+        except Exception as e: log('  ', code, nm_, '오류', type(e).__name__, str(e)[:80]); got = []
+        got = [r for r in got if r.get('frg') is not None or r.get('ins') is not None]
+        if len(got) >= 10: src = nm_; break
+        log('  ', code, nm_, '줄', len(got), '— 다음 출처로')
     if not got:
         st['fail'].append(f'투자자별 {code}'); return len(have)
     for r in got:
-        if r.get('frg') is None and r.get('ins') is None: continue
         have[r['date']] = {'date': r['date'], 'frg': r.get('frg'), 'ins': r.get('ins'), 'ind': r.get('ind'), 'src': src}
     rows = [have[d] for d in sorted(have)]
     write_csv(path, rows, ['date', 'frg', 'ins', 'ind', 'src'])

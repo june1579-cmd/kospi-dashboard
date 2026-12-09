@@ -406,6 +406,8 @@ def build_table(inst, kind, tf, bars, Z, extra):
         U = np.nanmin(np.where(cand_up > P[:, None] + md * A[:, None], cand_up, np.nan), axis=1) if n else np.array([])
         Dn = np.nanmax(np.where(cand_dn < P[:, None] - md * A[:, None], cand_dn, np.nan), axis=1) if n else np.array([])
     T['zU'] = U; T['zD'] = Dn
+    with np.errstate(invalid='ignore', divide='ignore'):
+        T['p0'] = (P - Dn) / (U - Dn)        # 무작위 걸음이면 위에 먼저 닿을 확률
     res, ret, ex = first_touch(h, l, c, U, Dn, cfg['next_h'], same)
     T['nout'] = res; T['nret'] = ret; T['nex'] = ex
     T['rr'] = fwd(c, cfg['react_h'], same)
@@ -527,6 +529,9 @@ def trades_stats(T, mask, d, target, tf, r, cost, hold, out, bench=None):
     hit = (out[idx] == d) if (target == 'next' and out is not None) else (ret > 0)
     disc = T.disc[idx]
     res = {'idx': idx, 'ret': ret, 'hit': hit, 'disc': disc, 'days': T.day[idx]}
+    if target == 'next' and 'p0' in T.R:
+        p0 = T.R['p0'].values[idx].astype(float)
+        res['exp'] = np.clip(p0 if d > 0 else 1 - p0, 0, 1)
     if bench is not None: res['ex'] = ret - bench[idx]
     return res
 
@@ -573,13 +578,25 @@ def grade_lab(T, st, G, d, target, tf, r, cost, hold, out, mask, pooled):
             'ret_sum': round(float(st['ret'].sum()), 3), 'ret_mean': round(float(st['ret'].mean()), 4)}
     base_ok = n >= G['min_total'] and hit >= G['min_hit'] and nf >= G['min_part'] and hf >= G['min_part_hit'] and nb >= G['min_part'] and hb >= G['min_part_hit']
     if pooled and periods < G['pooled_min_periods']: base_ok = False
+    rw_ok = True
+    if target == 'next' and 'exp' in st:
+        # 위·아래 매물대까지의 거리가 다르면 무작위로 움직여도 가까운 쪽에 먼저 닿는다 → 같은 거래의 '무작위 걸음 기대 적중'보다 나아야 함
+        e = st['exp']; ex_hit = float(np.nanmean(e)); var = float(np.nansum(e * (1 - e)))
+        z = (float(st['hit'].sum()) - float(np.nansum(e))) / math.sqrt(var) if var > 0 else 0.0
+        rw_p = 0.5 * math.erfc(z / math.sqrt(2))
+        info.update({'rw_exp': round(ex_hit, 4), 'rw_p': round(rw_p, 4)})
+        rw_ok = rw_p < G['perm_p'] and hit - ex_hit >= 0.05
+        ef = float(np.nanmean(e[f])) if nf else 0.0; eb = float(np.nanmean(e[b])) if nb else 0.0
+        info.update({'rw_exp_f': round(ef, 4), 'rw_exp_b': round(eb, 4)})
     if base_ok or (n >= G['watch_total'] and hit >= G['watch_hit']):
         rev = trades_stats(T, mask, -d, target, tf, r, cost, hold, out)
         rh = float(rev['hit'].mean()) if rev is not None and len(rev['hit']) else 0.0
-        pp = null_p(T, d, target, tf, r, cost, hold, out, n, hit, G)
+        pp = null_p(T, d, target, tf, r, cost, hold, out, n, hit, G) if target != 'next' else info.get('rw_p', 1.0)
         info.update({'rev_hit': round(rh, 4), 'perm_p': round(pp, 4)})
         if base_ok:
-            return ('통과' if (rh < 0.5 and pp < G['perm_p']) else '관찰'), info
+            return ('통과' if (rh < 0.5 and pp < G['perm_p'] and rw_ok) else '관찰'), info
+        if target == 'next' and not rw_ok:
+            return '미달', info
     w_ok = n >= G['watch_total'] and hf >= G['watch_hit'] and hb >= G['watch_hit'] and nf >= 5 and nb >= 5
     return ('관찰' if w_ok else '미달'), info
 
@@ -605,6 +622,7 @@ def search(T, tf, scope, targets=('dir', 'next', 'big', 'react'), top=12, keep=6
                 ret_all = np.where(ok, d * r * 100 - cost, np.nan)
                 s = pd.Series(ret_all).groupby(TT.day).transform('mean').values
                 bench[d] = s
+        p0a = TT.R['p0'].values.astype(float) if (target == 'next' and 'p0' in TT.R) else None
         for d in (1, -1):
             ret_d = d * r * 100 - cost
             hit_d = (outc == d) if (target == 'next') else (ret_d > 0)
@@ -620,7 +638,11 @@ def search(T, tf, scope, targets=('dir', 'next', 'big', 'react'), top=12, keep=6
                     s = x.std()
                     return float(x.mean() / (s / math.sqrt(max(2, nd)))) if s > 0 else None
                 if nn < G['min_part']: return None
-                return wilson_lb(int(hit_d[m].sum()), nn)
+                lb = wilson_lb(int(hit_d[m].sum()), nn)
+                if target == 'next' and p0a is not None:
+                    e = p0a[m] if d > 0 else 1 - p0a[m]
+                    return lb - float(np.nanmean(e))
+                return lb
             for i in cand:
                 sc = score(Fm[:, i])
                 if sc is not None: scores.append((sc, (i,)))

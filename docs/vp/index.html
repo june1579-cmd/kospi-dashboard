@@ -310,7 +310,7 @@ function drawTheo(){
     var n=intr?((t.n_f||0)+'/'+(t.n_b||0)):((t.n||0)+'<br><span class="sm mut">'+(t.n_f||0)+'/'+(t.n_b||0)+'</span>');
     var hit=intr?(pct(t.hit_b,0)+'<br><span class="sm mut">뒤 구간</span>'):(pct(t.hit,0)+'<br><span class="sm mut">'+pct(t.hit_f,0)+'/'+pct(t.hit_b,0)+'</span>');
     var ret=intr?('<span class="'+cls(t.ret_b)+'">'+sg(t.ret_b,3)+'</span><br><span class="sm mut">초과 '+sg(t.ex_b,3)+' · p '+(t.p_b!=null?t.p_b.toFixed(3):'–')+'</span>'):('<span class="'+cls(t.ret_mean)+'">'+sg(t.ret_mean,2)+'</span><br><span class="sm mut">합 '+sg(t.ret_sum,1)+'</span>');
-    var fal=intr?('<span class="sm mut">초과 p '+(t.p_ex!=null?t.p_ex.toFixed(3):'–')+'</span>'):(t.rev_hit!=null?('<span class="sm">반대 '+pct(t.rev_hit,0)+'<br>섞기 p '+t.perm_p.toFixed(3)+'</span>'):'<span class="mut">–</span>');
+    var fal=intr?('<span class="sm mut">초과 p '+(t.p_ex!=null?t.p_ex.toFixed(3):'–')+'</span>'):(t.rw_exp!=null?('<span class="sm">무작위 기대 '+pct(t.rw_exp,0)+'<br>p '+(t.rw_p!=null?t.rw_p.toFixed(3):'–')+(t.rev_hit!=null?' · 반대 '+pct(t.rev_hit,0):'')+'</span>'):(t.rev_hit!=null?('<span class="sm">반대 '+pct(t.rev_hit,0)+'<br>섞기 p '+t.perm_p.toFixed(3)+'</span>'):'<span class="mut">–</span>'));
     var act=(t.active||[]).map(nm).join(', ');
     return '<tr><td>'+g+'</td><td>'+TFN[t.tf]+'</td><td class="sm">'+esc(t.scope_ko)+(t.also&&t.also.length?'<br><span class="mut">+'+t.also.length+'</span>':'')+'</td><td class="sm">'+esc(TGT[t.target]||t.target)+'<br>'+dirk+'</td><td class="cond">'+t.cond_ko.map(esc).join('<br>+ ')+'</td><td class="r num">'+n+'</td><td class="r num">'+hit+'</td><td class="r num">'+ret+'</td><td class="r">'+fal+'</td><td class="sm">'+(act?'<span class="ok">'+esc(act)+'</span>':'<span class="mut">–</span>')+'</td></tr>'});
   var narrow=($('t-theo').parentNode.clientWidth||800)<640;
@@ -318,14 +318,14 @@ function drawTheo(){
     rows=show.map(function(t){var intr=(t.tf==='m1'||t.tf==='h1');
       var g=t.grade==='통과'?'<span class="pill pass">통과</span>':t.grade==='관찰'?'<span class="pill watch">관찰</span>':'<span class="pill">'+esc(t.grade)+'</span>';
       var dirk=t.target==='react'?(t.dir>0?'따라가기(돌파)':'되돌림(반응)'):(t.target==='next'?(t.dir>0?'위 매물대 먼저':'아래 매물대 먼저'):(t.dir>0?'<span class="up">상승</span>':'<span class="dn">하락</span>'));
-      var stat=intr?('뒤 '+(t.n_b||0)+'건 · 평균 <span class="'+cls(t.ret_b)+'">'+sg(t.ret_b,3)+'%</span> · 초과 '+sg(t.ex_b,3)+' · p '+(t.p_b!=null?t.p_b.toFixed(3):'–')):(t.n+'건 · 적중 '+pct(t.hit,0)+' (앞 '+pct(t.hit_f,0)+'·뒤 '+pct(t.hit_b,0)+')'+(t.rev_hit!=null?' · 반대 '+pct(t.rev_hit,0)+' · 섞기 p '+t.perm_p.toFixed(3):''));
+      var stat=intr?('뒤 '+(t.n_b||0)+'건 · 평균 <span class="'+cls(t.ret_b)+'">'+sg(t.ret_b,3)+'%</span> · 초과 '+sg(t.ex_b,3)+' · p '+(t.p_b!=null?t.p_b.toFixed(3):'–')):(t.n+'건 · 적중 '+pct(t.hit,0)+' (앞 '+pct(t.hit_f,0)+'·뒤 '+pct(t.hit_b,0)+')'+(t.rw_exp!=null?' · 무작위 기대 '+pct(t.rw_exp,0)+' · p '+(t.rw_p!=null?t.rw_p.toFixed(3):'–'):'')+(t.rev_hit!=null&&t.rw_exp==null?' · 반대 '+pct(t.rev_hit,0)+' · 섞기 p '+t.perm_p.toFixed(3):''));
       var act=(t.active||[]).map(nm).join(', ');
       return '<tr><td>'+g+' <b>'+TFN[t.tf]+'</b> · '+esc(t.scope_ko)+'<br><span class="sm">'+esc(TGT[t.target]||t.target)+' → '+dirk+'</span><br><span class="cond">'+t.cond_ko.map(esc).join(' + ')+'</span><br><span class="sm mut num">'+stat+'</span>'+(act?'<br><span class="sm ok">지금 켜짐: '+esc(act)+'</span>':'')+'</td></tr>'});
     h='';
   }
   $('t-theo').innerHTML=h+(rows.join('')||'<tr><td colspan="10" class="mut sm">조건에 맞는 이론이 없습니다.</td></tr>');
   $('t-theo').querySelectorAll('th.sort').forEach(function(th){th.onclick=function(){var k=th.getAttribute('data-k'); if(sel.sortK===k)sel.sortD=-sel.sortD; else {sel.sortK=k;sel.sortD=1} drawTheo()}});
-  $('theo-note').innerHTML='보이는 '+show.length+'개 / 조건에 맞는 '+L.length+'개'+(L.length>60?' · <a href="#" id="more">'+(sel.more?'줄이기':'모두 보기')+'</a>':'')+'. 건수는 겹치지 않게 센 거래(보유 중에 난 신호는 건너뜀). 분·시 = 앞(찾은 구간 60%)/뒤(시험 구간 40%) 건수, 순수익 = 뒤 구간 거래별 평균(비용 뺀 값)과 같은 날 무조건 진입보다 나은 몫(초과). 일·월·분기 = 전체 건수·적중(앞/뒤), 반증 = 반대 방향 적중과 무작위로 같은 수를 뽑았을 때 같은 적중 이상이 나올 확률(섞기 p). 「지금」= 마지막 봉에서 조건이 켜진 대상.';
+  $('theo-note').innerHTML='보이는 '+show.length+'개 / 조건에 맞는 '+L.length+'개'+(L.length>60?' · <a href="#" id="more">'+(sel.more?'줄이기':'모두 보기')+'</a>':'')+'. 건수는 겹치지 않게 센 거래(보유 중에 난 신호는 건너뜀). 분·시 = 앞(찾은 구간 60%)/뒤(시험 구간 40%) 건수, 순수익 = 뒤 구간 거래별 평균(비용 뺀 값)과 같은 날 무조건 진입보다 나은 몫(초과). 일·월·분기 = 전체 건수·적중(앞/뒤), 반증 = 반대 방향 적중과 무작위로 같은 수를 뽑았을 때 같은 적중 이상이 나올 확률(섞기 p). 다음 매물대 도달은 위·아래 거리 차이만으로 생기는 적중(무작위 기대)보다 높아야 합니다. 「지금」= 마지막 봉에서 조건이 켜진 대상.';
   var mo=$('more'); if(mo)mo.onclick=function(e){e.preventDefault();sel.more=!sel.more;drawTheo()}}
 
 /* ───────── 5·6. 과거 반응 통계 · 큰 변동 전 공통점 */

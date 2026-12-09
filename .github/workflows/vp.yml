@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 80
     env:
       TZ: Asia/Seoul
-      RULES_SHA: '43389a94f0a9c2c0af4562dd30abde13d3de353894e711b8e931d0ab3bb57850'
+      RULES_SHA: '7e7fe5771f4320411baf5506684dd08aab49b7e2f5b394a2f752586b5cbd496c'
     steps:
       - uses: actions/checkout@v4
       - name: 규칙 잠금 확인
