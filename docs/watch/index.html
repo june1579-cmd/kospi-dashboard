@@ -156,7 +156,9 @@ dialog.wd .msg{min-height:1.4em;font-size:13px;margin:6px 0}
 {
 'use strict';
 const RELAY = 'https://kospi-rt-relay.june1579.workers.dev';
-const SNAP = window.__WATCH_SNAP || null;
+let SNAP = window.__WATCH_SNAP || null;
+// 웹판(GitHub Pages)·내 PC 시험이 아니면(= claude.ai 대시보드) 실시간 중계에 못 붙으므로 '마지막 저장값' 꼴로 그린다 — 값은 함께 올린 data/last.json·data/verdict.json
+const STATIC = !!SNAP || !/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
 const QS = new URLSearchParams(location.search);
 const CH = ((QS.get('ch') || 'watch').replace(/[^a-z0-9-]/g, '')) || 'watch';
 const SP = {VERDICT: {n: '통합 결론', k: 'v'}, KOSPI: {n: '코스피', k: 'i'}, KOSDAQ: {n: '코스닥', k: 'i'}, K200: {n: '코스피200', k: 'i'}, K200F: {n: '코스피200 선물', k: 'f'},
@@ -194,13 +196,13 @@ for (let i = 0; i < 100; i++) {
 function mount(i) {
   const el = cellEls[i], c = cells[i], kind = kindOf(c);
   el.classList.toggle('empty', !c); el.classList.toggle('sel', selIdx === i); el.dataset.key = c ? c.c : '';
-  if (!c) { el.innerHTML = `${SNAP ? '' : '<span class="plus">+</span>'}<span class="no">${i + 1}</span>`; el.setAttribute('aria-label', `${i + 1}번 빈칸${SNAP ? '' : ' — 넣기'}`); return; }
+  if (!c) { el.innerHTML = `${STATIC ? '' : '<span class="plus">+</span>'}<span class="no">${i + 1}</span>`; el.setAttribute('aria-label', `${i + 1}번 빈칸${STATIC ? '' : ' — 넣기'}`); return; }
   const nm = c.n || (SP[c.c] || {}).n || c.c;
   el.setAttribute('aria-label', `${i + 1}번 ${nm}`);
   const x = `<button type="button" class="x" data-x="${i}" aria-label="${esc(nm)} 빼기">×</button>`;
   if (kind === 'v') {
-    el.innerHTML = `${x}<div class="h vh"><span class="nm">통합 결론</span><span class="vp" data-f="vp"></span></div><div class="vbox">${SNAP ? '<div data-f="vs" class="sm" style="padding:4px"></div>' : '<iframe src="../verdict/?mini=1" title="통합 결론 장중 그래프" loading="lazy" tabindex="-1"></iframe>'}</div><div class="tm"><span data-f="vt"></span><span></span></div>`;
-    if (!SNAP) fitVerdict(el);
+    el.innerHTML = `${x}<div class="h vh"><span class="nm">통합 결론</span><span class="vp" data-f="vp"></span></div><div class="vbox">${STATIC ? '<div data-f="vs" class="sm" style="padding:4px"></div>' : '<iframe src="../verdict/?mini=1" title="통합 결론 장중 그래프" loading="lazy" tabindex="-1"></iframe>'}</div><div class="tm"><span data-f="vt"></span><span></span></div>`;
+    if (!STATIC) fitVerdict(el);
     return;
   }
   const cd = kind === 's' ? c.c : kind === 'f' ? '' : kind === 'u' ? '' : '';
@@ -291,7 +293,7 @@ function fitVerdict(el) {
 }
 function verdictText(el) {
   const vp = f(el, 'vp'), vt = f(el, 'vt');
-  if (SNAP) { const v = SNAP.verdict || {}; vp.innerHTML = v.p != null ? `<span class="up">상승 ${v.p.toFixed(1)}%</span>` : '—'; const vs = f(el, 'vs'); if (vs) vs.textContent = v.text || '저장된 통합 결론 값이 없습니다'; vt.textContent = v.built ? v.built + ' 계산' : ''; return; }
+  if (STATIC) { const v = (SNAP && SNAP.verdict) || {}; vp.innerHTML = v.p != null ? `<span class="up">상승 ${v.p.toFixed(1)}%</span>` : '—'; const vs = f(el, 'vs'); if (vs) vs.textContent = v.text || '저장된 통합 결론 값이 없습니다'; vt.textContent = v.built ? v.built + ' 계산' : ''; return; }
   const fr = el.querySelector('iframe');
   try {
     const d = fr && fr.contentDocument; if (!d) return;
@@ -328,7 +330,7 @@ function onMsg(j) {
   lastMsg = Date.now();
   if (j.type === 'cfg') { applyCfg(j.cells, j.v); return; }
   if (j.type === 'q') {
-    qAt = SNAP ? (j.ts || Date.now()) : Date.now(); ST = j.st || ST;
+    qAt = STATIC ? (j.ts || Date.now()) : Date.now(); ST = j.st || ST;
     for (const k of Object.keys(Q)) delete Q[k];
     for (const [k, o] of Object.entries(j.items || {})) { Q[k] = o; delete RECV[k]; liveTail(k, o); }
     for (const k of Object.keys(INV)) delete INV[k];
@@ -346,7 +348,7 @@ function onMsg(j) {
 }
 let backoff = 1000;
 function connect() {
-  if (SNAP) return;
+  if (STATIC) return;
   try { ws = new WebSocket(RELAY.replace('https://', 'wss://') + '/sub?ch=' + CH); } catch (e) { setTimeout(connect, backoff); return; }
   ws.onopen = () => { wsOn = true; backoff = 1000; renderStatus(); };
   ws.onmessage = (e) => { if (e.data === 'pong') return; try { onMsg(JSON.parse(e.data)); } catch (err) {} };
@@ -364,13 +366,13 @@ function showErr(t) { $('err').hidden = !t; $('err').textContent = t || ''; }
 function ago(s) { if (s == null) return '—'; if (s < 60) return Math.round(s) + '초 전'; if (s < 3600) return Math.round(s / 60) + '분 전'; return Math.round(s / 3600) + '시간 전'; }
 function renderStatus() {
   const dot = $('dot'), conn = $('conn');
-  if (SNAP) { dot.className = 'dot'; conn.textContent = '마지막 저장값'; }
+  if (STATIC) { dot.className = 'dot'; conn.textContent = '마지막 저장값'; }
   else if (wsOn && Date.now() - lastMsg < 40000) { dot.className = 'dot on'; conn.textContent = '실시간 연결됨' + (qAt ? ' · 전체 값 ' + ago((Date.now() - qAt) / 1000) : ''); }
   else if (wsOn) { dot.className = 'dot'; conn.textContent = '연결됨 — 수집 작업 값을 기다리는 중(장 시간 밖이거나 토막이 바뀌는 중)'; }
   else { dot.className = 'dot off'; conn.textContent = '끊김 — 다시 붙는 중'; }
-  const s = ST; if (!s || SNAP) { $('ages').textContent = ''; if (s && SNAP) renderSrc(); return; }
+  const s = ST; if (!s || STATIC) { $('ages').textContent = ''; if (s && STATIC) renderSrc(); return; }
   const ws_ = s.ws || {}, c = s.cad || {};
-  $('ages').textContent = [`가격·호가 ${c.q ? c.q + '초' : '—'}`, ws_.on ? `위쪽 40칸 호가 즉시(${ws_.n}건)` : `위쪽 칸 즉시 호가: ${ws_.why || '꺼짐'}`, s.est_at ? `가집계 ${s.est_at}` : null, s.fin_at ? `확정 ${s.fin_at}` : null, s.slow ? '한국투자 한도 때문에 잠시 느리게' : null].filter(Boolean).join(' · ');
+  $('ages').textContent = [`가격·호가 ${c.q ? c.q + '초' : '—'}`, ws_.on ? `위쪽 40칸 호가 즉시(${ws_.n}건)` : `위쪽 칸 즉시 호가: ${ws_.why || '꺼짐'}`, s.est_at ? `가집계 ${s.est_at}` : null, s.fin_at ? `확정 ${s.fin_at}` : null, s.slow ? '한국투자 조회 한도 근처라 잠시 느리게(자동)' : null].filter(Boolean).join(' · ');
   renderSrc();
 }
 setInterval(renderStatus, 5000);
@@ -399,7 +401,7 @@ grid.addEventListener('click', (e) => {
 });
 grid.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('cell')) { e.preventDefault(); cellClick(+e.target.dataset.i); } });
 function cellClick(i) {
-  if (SNAP) { if (cells[i]) openDetail(i); return; }
+  if (STATIC) { if (cells[i]) openDetail(i); return; }
   if (editing) {
     if (selIdx == null) { if (cells[i]) { selIdx = i; cellEls[i].classList.add('sel'); } else openAdd(i); return; }
     if (selIdx === i) { cellEls[i].classList.remove('sel'); selIdx = null; return; }
@@ -409,7 +411,7 @@ function cellClick(i) {
   if (cells[i]) openDetail(i); else openAdd(i);
 }
 $('b-edit').onclick = () => {
-  if (SNAP) return; editing = !editing; $('b-edit').setAttribute('aria-pressed', editing); document.querySelector('.wt').classList.toggle('editing', editing); $('edit-tip').hidden = !editing;
+  if (STATIC) return; editing = !editing; $('b-edit').setAttribute('aria-pressed', editing); document.querySelector('.wt').classList.toggle('editing', editing); $('edit-tip').hidden = !editing;
   if (!editing && selIdx != null) { cellEls[selIdx].classList.remove('sel'); selIdx = null; }
 };
 $('b-theme').onclick = () => { const r = document.documentElement, cur = r.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); r.dataset.theme = cur === 'dark' ? 'light' : 'dark'; store.set('theme', r.dataset.theme); for (const k in drawn) drawn[k] = 0; schedule(['*']); };
@@ -436,14 +438,14 @@ $('dp-f').onsubmit = async (e) => {
   if (r.ok) { store.set('pin', np || pin); pinSet = true; const w = pinWait; pinWait = null; $('d-pin').close(); if (w) w(np || pin); else toast(np ? '비밀번호를 바꿨습니다' : '비밀번호 확인됨'); }
   else $('dp-msg').textContent = (r.j && r.j.why) || '저장하지 못했습니다(연결 확인).';
 };
-$('b-pin').onclick = () => { if (!SNAP) askPin(pinSet ? '비밀번호 확인 또는 바꾸기 — 바꾸려면 아래 버튼을 누르세요.' : null); };
+$('b-pin').onclick = () => { if (!STATIC) askPin(pinSet ? '비밀번호 확인 또는 바꾸기 — 바꾸려면 아래 버튼을 누르세요.' : null); };
 async function post(body) {
   try { const r = await fetch(RELAY + '/cfg?ch=' + CH, {method: 'POST', headers: {'content-type': 'text/plain'}, body: JSON.stringify(body)}); let j = null; try { j = await r.json(); } catch (e) {} return {ok: r.ok, status: r.status, j}; }
   catch (e) { return {ok: false, status: 0, j: {why: '실시간 중계에 닿지 않음'}}; }
 }
 let saving = false;
 async function save(next, why) {
-  if (SNAP || saving) return false; saving = true;
+  if (STATIC || saving) return false; saving = true;
   try {
     let pin = store.get('pin');
     for (let tries = 0; tries < 3; tries++) {
@@ -484,7 +486,7 @@ async function addItem(s) {
 
 // ── 자세히 ──
 let detIdx = null, detDrawn = 0;
-function openDetail(i) { detIdx = i; renderDetail(true); $('d-det').showModal(); $('dt-rm').hidden = !!SNAP; }
+function openDetail(i) { detIdx = i; renderDetail(true); $('d-det').showModal(); $('dt-rm').hidden = STATIC; }
 $('d-det').addEventListener('close', () => { detIdx = null; });
 $('dt-rm').onclick = () => { const i = detIdx; $('d-det').close(); if (i != null) removeAt(i); };
 function renderDetail(full) {
@@ -493,7 +495,7 @@ function renderDetail(full) {
   $('dt-h').textContent = nm;
   $('dt-sub').textContent = `${i + 1}번 칸 · ${kind === 's' ? key + (c.m ? (c.m === 'K' ? ' · 코스피' : ' · 코스닥') : '') : kind === 'v' ? '통합 결론 판' : kind === 'i' ? '지수' : kind === 'f' ? '코스피200 선물 ' + (o.ss === 'night' ? '야간' : '주간') + (o.code ? ' · ' + o.code : '') : '미국'}${o.t ? ' · ' + o.t : ''}`;
   if (kind === 'v') {
-    if (full) $('dt-body').innerHTML = SNAP ? `<p>${esc((SNAP.verdict || {}).text || '저장된 값 없음')}</p>` : `<iframe class="vfr" src="../verdict/?mini=1" title="통합 결론"></iframe><p class="sm"><a href="../verdict/" target="_blank" rel="noopener">통합 결론 판 전체 열기 ↗</a></p>`;
+    if (full) $('dt-body').innerHTML = STATIC ? `<p>${esc(((SNAP || {}).verdict || {}).text || '저장된 값 없음')}</p><p class="mut sm">${esc(((SNAP || {}).verdict || {}).built || '')} 계산 · 실시간 그래프는 웹판에서 보입니다.</p>` : `<iframe class="vfr" src="../verdict/?mini=1" title="통합 결론"></iframe><p class="sm"><a href="../verdict/" target="_blank" rel="noopener">통합 결론 판 전체 열기 ↗</a></p>`;
     return;
   }
   if (!full && Date.now() - detDrawn < 900) return; detDrawn = Date.now();
@@ -542,11 +544,29 @@ function bigChart(key, kind) {
 }
 
 // ── 시작 ──
-if (SNAP) {
-  $('snap').hidden = false; $('snap').textContent = `마지막 저장값 · ${SNAP.saved || '—'} — 실시간 값·칸 넣기/빼기는 웹판(관심 100칸)에서 됩니다.`; $('b-edit').hidden = true; $('b-pin').hidden = true;
+function vsum(v) {          // 통합 결론 요약(claude.ai 판) — verdict.json 의 코스피 다음 거래일 칸
+  try {
+    const t = (v.targets || {}).kospi || {}, h = (t.h || [{}])[0], b = h.band || {};
+    if (h.p == null) return {p: null, text: '통합 결론 값 없음', built: v.built};
+    return {p: h.p, built: v.built, text: `코스피 ${h.target_date} 종가가 ${t.base_date} 종가(${nf2.format(t.close)})보다 높을 확률 ${h.p.toFixed(1)}%` + (b.lo && b.hi ? ` · 80% 범위 ${nf0.format(b.lo)}~${nf0.format(b.hi)}` : '') + (v.stage ? ` · ${v.stage}` : '')};
+  } catch (e) { return {p: null, text: '통합 결론 값을 읽지 못함', built: null}; }
+}
+async function loadSnapFiles() {   // 함께 올린 파일: data/last.json(중계 /last 꼴 또는 저장 꼴) · data/verdict.json
+  const get = async (u) => { try { const r = await fetch(u, {cache: 'no-store'}); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+  let L = await get('data/last.json'); const V = await get('data/verdict.json');
+  if (!L) return null;
+  if (L.cfg && L.cfg.type === 'cfg') { const q = L.q || {}; L = {saved: q.date ? `${q.date} ${q.at || ''}` : null, cfg: {v: L.cfg.v, cells: L.cfg.cells}, q: L.q || null, sa: L.sa || null}; }
+  L.verdict = V ? vsum(V) : (L.verdict || null); return L;
+}
+async function initStatic() {
+  $('snap').hidden = false; $('snap').textContent = '마지막 저장값을 읽는 중…'; $('b-edit').hidden = true; $('b-pin').hidden = true;
+  if (!SNAP) SNAP = await loadSnapFiles();
+  if (!SNAP) { $('snap').textContent = '저장된 값을 읽지 못했습니다 — 실시간 값은 웹판(관심 100칸)에서 보입니다.'; return; }
+  $('snap').textContent = `마지막 저장값 · ${SNAP.saved || '—'} — 실시간 값·칸 넣기/빼기는 웹판(관심 100칸)에서 됩니다.`;
   const cf = SNAP.cfg || {}; applyCfg(cf.cells || Array(100).fill(null), cf.v || 0);
   if (SNAP.sa) onMsg(SNAP.sa); if (SNAP.q) onMsg(SNAP.q); renderStatus();
-} else { loadCfg().then(connect); }
+}
+if (STATIC) initStatic(); else loadCfg().then(connect);
 window.addEventListener('resize', () => { for (const k in drawn) drawn[k] = 0; schedule(['*']); });
 }
 </script>
