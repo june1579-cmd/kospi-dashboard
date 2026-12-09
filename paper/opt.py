@@ -187,6 +187,8 @@ class Opt:
                         ks_ = [D['codes'][c]['K'] for c, _ in L]; m = (H * F >= max(ks_)) | (Lw * F <= min(ks_))
                     if m.any(): t_exit, why = hms(sec(int(f.t[i0 + int(m.argmax())])) + 60), 'stop'
         pnl = gross = fee = prem = 0.0; t_last = t_ent; names = []
+        fo_ = X.day('FUT', d); fq = fo_.at(t_ent) if fo_ is not None else None; bas_ = (F - fq) if fq else None     # R-03 시험(로그만)
+        lags_, par_ = [], 0.0; fixd_, unfx_ = 0, 0
         for cd, sd, i, raw_in in ent:
             j = bisect_left(cd['t'], t_exit)
             if j <= i: j = i + 1
@@ -194,10 +196,23 @@ class Opt:
             else:
                 raw_out, tj = float(cd['c'][-1]), int(cd['t'][-1])
                 if why == 'time': why = 'close'
+            lag_ = (sec(tj) - sec(t_exit)) / 60; lags_.append(lag_); ro_ = raw_out
+            if lag_ > 5 or lag_ < 0:
+                est_ = None; pr_ = g['ks'].get(cd['K'], {}); oc_ = pr_.get('P' if cd['cp'] == 'C' else 'C')
+                if oc_ and bas_ is not None and fo_ is not None:
+                    ocd = D['codes'][oc_]; e2 = s.enter(ocd, t_exit, 5)
+                    if e2 is not None:
+                        fx_ = fo_.at(int(ocd['t'][e2[0]]))
+                        if fx_:
+                            S_ = fx_ + bas_; est_ = (e2[1] + S_ - cd['K']) if cd['cp'] == 'C' else (e2[1] - S_ + cd['K']); est_ = max(0.01, est_)
+                if est_ is None: unfx_ += 1
+                else: ro_ = est_; fixd_ += 1
+            fi_ = raw_in + sd * tick(raw_in); fo2_ = max(0.0, ro_ - sd * tick(ro_)); par_ += sd * (fo2_ - fi_) - CO['fee_pct'] / 100 * (fi_ + fo2_)
             fin = raw_in + sd * tick(raw_in); fout = max(0.0, raw_out - sd * tick(raw_out))
             pnl += sd * (fout - fin); gross += sd * (raw_out - raw_in); fee += CO['fee_pct'] / 100 * (fin + fout); prem += fin; t_last = max(t_last, tj)
             names.append(f"{'콜' if cd['cp'] == 'C' else '풋'} {cd['K']:g}")
         net_pts = pnl - fee
         nm = f"{KNAME[g['kind']]} {'만기일' if g['dte'] == 0 else '만기 ' + str(g['dte']) + '일 전'} · {SNAME[o['struct']]}{'매수' if o['side'] > 0 else '매도'}({' / '.join(names)})"
         return dict(t_in=t_ent, px_in=round(prem, 2), t_out=t_last, px_out=round(prem + o['side'] * pnl, 2), why=why, gross=round(gross / F * 100, 4), cost=round((gross - net_pts) / F * 100, 4),
-                    net=round(net_pts / F * 100, 4), prem=round(net_pts / prem * 100, 2) if prem > 0 else None, dte=g['dte'], name=nm, synth=False)
+                    net=round(net_pts / F * 100, 4), prem=round(net_pts / prem * 100, 2) if prem > 0 else None, dte=g['dte'], name=nm, synth=False,
+                    lagm=max(lags_, key=abs) if lags_ else 0, stale=any(x < 0 for x in lags_), net_par=round(par_ / F * 100, 4), fixd=fixd_, unfx=unfx_)

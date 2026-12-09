@@ -388,6 +388,19 @@ def main():
         agents_out.append(info)
         print(f"{aid:11s} 꼴 {info['n_var']:4d} · 날 {info['days']:3d} · 지금 설정 {info['champ']['all'].get('n', 0):3d}건 평균 {info['champ']['all'].get('mean')} · 등급 {info['grade']}"
               + (f" · 도전자 {'통과' if info['chal']['passed'] else '탈락'}" if info.get('chal') else '') + f" · {time.time() - t0:.0f}초", flush=True)
+        if a.get('opt'):                                                     # R-03 시험(로그만, main 에 넣지 않음)
+            T_ = [t for t in ctr_a if 'lagm' in t]
+            def _m(xs): return (f"{len(xs)}건 {np.mean(xs):+.3f}" if xs else '0건')
+            def _bk(t):
+                l = t['lagm']
+                return '묵은값' if t['stale'] else '≤1분' if l <= 1 else '2~5분' if l <= 5 else '6~15분' if l <= 15 else '16분+'
+            for part, sub in (('앞', [t for t in T_ if cut and t['date'] < cut]), ('뒤', [t for t in T_ if cut and t['date'] >= cut])):
+                late = [t for t in sub if t['stale'] or t['lagm'] > 5]
+                bk = {}
+                for t in sub: bk.setdefault(_bk(t), []).append(t['net'])
+                print(f"R03 {aid:11s} {part} 그대로 {_m([t['net'] for t in sub])} · 늦은 것 빼고 {_m([t['net'] for t in sub if t not in late])} · 패리티 {_m([t['net_par'] for t in sub])}"
+                      f" · 늦은 {len(late)}건(고침 {sum(t['fixd'] for t in late)} 다리 · 못 고침 {sum(t['unfx'] for t in late)} 다리) 늦은 것만 그대로 {_m([t['net'] for t in late])} 패리티 {_m([t['net_par'] for t in late])}"
+                      f" · 구간 " + ' '.join(f"{k}:{_m(v)}" for k, v in sorted(bk.items())), flush=True)
 
     agents_out.sort(key=lambda x: (0 if x['id'] == 'ensemble' else 2 if x['base'] else 1))      # 통합 → 대시보드별 → 견줄 대상(파이썬 정렬은 같은 값끼리 순서를 지킨다)
     # 실전 기록(잠금 규칙의 start_live 부터) — 이 실행이 보기 전의 설정(prior)으로 낸 거래만, 한 번 적은 줄은 다시 계산하지 않는다
