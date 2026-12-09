@@ -78,12 +78,14 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 .wt.editing .cell:not(.empty) .x{display:block}
 .wt .cell .vbox{position:relative;flex:1;min-height:96px;overflow:hidden;border-radius:6px}
 .wt .cell .vbox iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;background:var(--panel)}
-.wt .cell .vp{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.wt .cell .vp{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wt .cell .h.vh{flex-wrap:wrap;row-gap:0}
 @container (max-width:118px){
   .wt .cell .cd,.wt .cell .bd,.wt .cell .obn,.wt .cell .tm span:last-child{display:none}
   .wt .cell .nm{font-size:11px}.wt .cell .px{font-size:11.5px}.wt .cell .rt{font-size:11.5px}
   .wt .cell .pr{flex-direction:column;align-items:flex-start;gap:0}
   .wt .cell svg.sp{height:30px}.wt .cell .iv{font-size:10px}.wt .cell .tm{font-size:10px}
+  .wt .cell .h.vh .vp{flex-basis:100%;font-size:10px}.wt .cell .vbox{min-height:70px}
 }
 @container (min-width:200px){.wt .cell svg.sp{height:56px}.wt .cell .px{font-size:17px}}
 @media (max-width:640px){.wt{padding:8px 6px 36px}.wt .grid{gap:4px}.wt .cell{padding:4px 4px 3px;border-radius:8px;min-height:128px}.wt .cell .x{width:22px;height:22px;line-height:18px;font-size:13px}}
@@ -197,7 +199,7 @@ function mount(i) {
   el.setAttribute('aria-label', `${i + 1}번 ${nm}`);
   const x = `<button type="button" class="x" data-x="${i}" aria-label="${esc(nm)} 빼기">×</button>`;
   if (kind === 'v') {
-    el.innerHTML = `${x}<div class="h"><span class="nm">통합 결론</span><span class="vp" data-f="vp"></span></div><div class="vbox">${SNAP ? '<div data-f="vs" class="sm" style="padding:4px"></div>' : '<iframe src="../verdict/?mini=1" title="통합 결론 장중 그래프" loading="lazy" tabindex="-1"></iframe>'}</div><div class="tm"><span data-f="vt"></span><span></span></div>`;
+    el.innerHTML = `${x}<div class="h vh"><span class="nm">통합 결론</span><span class="vp" data-f="vp"></span></div><div class="vbox">${SNAP ? '<div data-f="vs" class="sm" style="padding:4px"></div>' : '<iframe src="../verdict/?mini=1" title="통합 결론 장중 그래프" loading="lazy" tabindex="-1"></iframe>'}</div><div class="tm"><span data-f="vt"></span><span></span></div>`;
     if (!SNAP) fitVerdict(el);
     return;
   }
@@ -326,7 +328,7 @@ function onMsg(j) {
   lastMsg = Date.now();
   if (j.type === 'cfg') { applyCfg(j.cells, j.v); return; }
   if (j.type === 'q') {
-    qAt = Date.now(); ST = j.st || ST;
+    qAt = SNAP ? (j.ts || Date.now()) : Date.now(); ST = j.st || ST;
     for (const k of Object.keys(Q)) delete Q[k];
     for (const [k, o] of Object.entries(j.items || {})) { Q[k] = o; delete RECV[k]; liveTail(k, o); }
     for (const k of Object.keys(INV)) delete INV[k];

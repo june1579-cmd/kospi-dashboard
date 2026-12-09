@@ -481,28 +481,36 @@ def rest_loop(k, A, H):
             last['bf'] = t; sym = us_todo[0]; rows, ok = us_bars(k, sym)
             add_pts(sym, rows); us_done.add(sym) if (ok or bf_try.get(sym, 0) >= 2) else bf_try.__setitem__(sym, bf_try.get(sym, 0) + 1)
             continue
-        # 8) 오늘 선 앞부분 채우기(새로 넣은 종목) — 2초에 한 번, 30분씩 거슬러
+        # 8) 오늘 선 앞부분 채우기(새로 넣은 종목) — 2초에 한 번, 30분씩 거슬러.
+        #    정규장(09:00~15:30)은 KRX(J), 그 밖은 넥스트레이드(NX)·거래 있는 분만 — 2026-12-09 시험: 넥스트레이드에 없는 종목·ETF 는 통합(UN) 분봉이 기준가·거래량 0 으로 채워져 옴
         if day_on and bf_q and t - last['bf'] >= 2:
             last['bf'] = t; c = bf_q[0]
             s = S.ser.get(c); first = min(s['pts']) if s and s['pts'] else int(time.time() // 60)
             start = at_min(d, '08:00')
             if first <= start + 1 or c not in stocks: bf_q.pop(0); continue
-            hh = datetime.fromtimestamp(first * 60, KST).strftime('%H%M%S')
-            r = k.get(Q + 'inquire-time-itemchartprice', 'FHKST03010200', {'FID_ETC_CLS_CODE': '', 'FID_COND_MRKT_DIV_CODE': 'UN', 'FID_INPUT_ISCD': c, 'FID_INPUT_HOUR_1': hh, 'FID_PW_DATA_INCU_YN': 'N'}, tries=1)
-            rows = [x for x in (r.get('output2') or []) if isinstance(x, dict) and x.get('stck_bsop_date') == d.strftime('%Y%m%d') and x.get('stck_cntg_hour')]
+            st_ = bf_try.setdefault(('h', c), {'hh': None, 'nx_left': 1})
+            hh = st_['hh'] or datetime.fromtimestamp(first * 60, KST).strftime('%H%M%S')
+            mkt = 'J' if '090000' < hh <= '153000' else 'NX'
+            if hh > '153000' and first > at_min(d, '15:30'): mkt = 'NX'
+            r = k.get(Q + 'inquire-time-itemchartprice', 'FHKST03010200', {'FID_ETC_CLS_CODE': '', 'FID_COND_MRKT_DIV_CODE': mkt, 'FID_INPUT_ISCD': c, 'FID_INPUT_HOUR_1': hh, 'FID_PW_DATA_INCU_YN': 'N'}, tries=1)
             if r.get('rt_cd') != '0':                   # 한도 초과 등 잠깐 실패 — 뒤로 보내 다시(세 번까지)
                 bf_try[c] = bf_try.get(c, 0) + 1; bf_q.pop(0)
                 if bf_try[c] < 3: bf_q.append(c)
                 continue
-            if not rows: bf_q.pop(0); continue
-            with S.lock:
-                s = S.ser.get(c)
-                if s:
-                    for x in rows:
-                        h = x['stck_cntg_hour']; mm = at_min(d, f'{h[:2]}:{h[2:4]}'); p = fnum(x.get('stck_prpr'))
-                        if p and s['x0'] <= mm and mm not in s['pts']: s['pts'][mm] = p
-            if min(x['stck_cntg_hour'] for x in rows) <= '080100': bf_q.pop(0)
-            S.sa_now = S.sa_now or len(bf_q) == 0
+            rows = [x for x in (r.get('output2') or []) if isinstance(x, dict) and x.get('stck_bsop_date') == d.strftime('%Y%m%d') and x.get('stck_cntg_hour')
+                    and (mkt == 'J' or (fnum(x.get('cntg_vol')) or 0) > 0)]
+            pairs = [(at_min(d, f"{x['stck_cntg_hour'][:2]}:{x['stck_cntg_hour'][2:4]}"), fnum(x.get('stck_prpr'))) for x in rows]
+            add_pts(c, pairs)
+            low = min((x['stck_cntg_hour'] for x in (r.get('output2') or []) if isinstance(x, dict) and x.get('stck_bsop_date') == d.strftime('%Y%m%d') and x.get('stck_cntg_hour')), default=None)
+            if mkt == 'J' and (low is None or low <= '090100'):
+                st_['hh'] = '090000'                    # 정규장 다 채움 → 08:00~09:00 넥스트레이드 한 번 시도
+                if st_['nx_left'] <= 0: bf_q.pop(0)
+                else: st_['nx_left'] -= 1
+            elif mkt == 'NX' and (low is None or low <= '080100' or not rows):
+                if hh > '153000': st_['hh'] = '153000'  # 저녁 → 정규장으로 넘어감
+                else: bf_q.pop(0)
+            elif low and low != hh: st_['hh'] = low
+            else: bf_q.pop(0)
             continue
         time.sleep(0.25)
 
@@ -829,7 +837,7 @@ async def amain(A, k, H):
     while not S.stop:
         await asyncio.sleep(1)
         if S.newer is not None: log('넘김'); break
-        if now() >= until + timedelta(minutes=15): log('끝 시각 + 15분 — 끝'); break
+        if now() >= until + timedelta(minutes=15 if CH == 'watch' else 0): log('끝 시각' + (' + 15분' if CH == 'watch' else '') + ' — 끝'); break
         if now() >= until and A.mode == 'night' and now().hour >= 7: log('밤 토막 끝(아침)'); break
     S.stop = True
     await asyncio.sleep(1.5)

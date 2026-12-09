@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""관심 100칸 — claude.ai 대시보드에 올릴 파일을 만든다(2026-12-09, 사용자 선택 '웹판+claude.ai — claude.ai 는 마지막 저장값').
+웹판(docs/watch/index.html)과 같은 페이지 코드에 마지막 저장값(watch-data 가지 last.json)과 통합 결론 요약(docs/verdict/data/verdict.json)을 넣는다.
+claude.ai 대시보드는 바깥 주소(실시간 중계·GitHub)를 읽지 못해 실시간 연결·칸 넣기/빼기는 웹판에서만 된다(페이지가 스스로 '마지막 저장값' 꼴로 그린다).
+  python watch/export_artifact.py /tmp/watch_out [last.json 경로 또는 주소]   →  /tmp/watch_out/index.html
+"""
+import json, os, sys, urllib.request
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = 'https://raw.githubusercontent.com/june1579-cmd/kospi-dashboard/watch-data/last.json'
+
+
+def load(src):
+    if src.startswith('http'):
+        return json.loads(urllib.request.urlopen(urllib.request.Request(src, headers={'User-Agent': 'watch-export'}), timeout=30).read().decode())
+    return json.load(open(src, encoding='utf-8'))
+
+
+def verdict():
+    try:
+        v = json.load(open(os.path.join(ROOT, 'docs', 'verdict', 'data', 'verdict.json'), encoding='utf-8'))
+        t = (v.get('targets') or {}).get('kospi') or {}; h = (t.get('h') or [{}])[0]; b = h.get('band') or {}
+        p = h.get('p'); lo, hi = b.get('lo'), b.get('hi')
+        text = (f"코스피 {h.get('target_date', '')} 종가가 {t.get('base_date', '')} 종가({t.get('close', 0):,.2f})보다 높을 확률 {p:.1f}%"
+                + (f" · 80% 범위 {lo:,.0f}~{hi:,.0f}" if lo and hi else '') + f" · {v.get('stage', '')}") if p is not None else '통합 결론 값 없음'
+        return {'p': p, 'text': text, 'built': v.get('built')}
+    except Exception as e:
+        return {'p': None, 'text': f'통합 결론 값을 읽지 못함({type(e).__name__})', 'built': None}
+
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else 'watch_out'; src = sys.argv[2] if len(sys.argv) > 2 else SRC
+    os.makedirs(out, exist_ok=True)
+    last = load(src)
+    snap = {'saved': last.get('saved'), 'cfg': last.get('cfg'), 'q': last.get('q'), 'sa': last.get('sa'), 'verdict': verdict()}
+    s = open(os.path.join(ROOT, 'docs', 'watch', 'index.html'), encoding='utf-8').read()
+    s = s.replace('<script src="../webnav.js" defer onerror="this.remove()"></script>\n', '')
+    mark = "<script>\n{\n'use strict';"
+    if s.count(mark) != 1: sys.exit('페이지 꼴이 바뀌어 사본을 넣을 자리를 찾지 못함')
+    js = json.dumps(snap, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+    s = s.replace(mark, '<script>window.__WATCH_SNAP = ' + js + ';</script>\n' + mark)
+    open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(s)
+    print('만듦', os.path.join(out, 'index.html'), f'{len(s) // 1024}KB · 저장 시각', snap['saved'], '· 칸 구성 v', (snap['cfg'] or {}).get('v'))
+
+
+if __name__ == '__main__':
+    main()
