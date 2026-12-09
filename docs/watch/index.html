@@ -183,7 +183,7 @@ const hhmm = (m) => { const k = ((m + 540) % 1440 + 1440) % 1440; return String(
 const store = {get(k) { try { return localStorage.getItem('watch:' + k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('watch:' + k) : localStorage.setItem('watch:' + k, v); } catch (e) {} }};
 
 // ── 상태 ──
-let cells = Array(100).fill(null), cfgV = 0, pinSet = false, editing = false, selIdx = null;
+let cells = Array(100).fill(null), cfgV = 0, pinSet = false, openEdit = false, editing = false, selIdx = null;   // openEdit: 비밀번호 없이 편집(2026-12-09 사용자 "비밀번호 제거")
 const Q = {}, INV = {}, SER = {}, RECV = {}; let MK = {}, ST = null, lastMsg = 0, qAt = null, ws = null, wsOn = false;
 const cellEls = [], drawn = {}; let dirty = new Set(), rafOn = false;
 
@@ -357,9 +357,10 @@ function connect() {
 }
 setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 25000);
 async function loadCfg() {
-  try { const r = await fetch(RELAY + '/cfg?ch=' + CH, {cache: 'no-store'}); const j = await r.json(); pinSet = !!j.pin; if (Array.isArray(j.cells)) applyCfg(j.cells, j.v); else applyCfg(Array(100).fill(null), 0); }
+  try { const r = await fetch(RELAY + '/cfg?ch=' + CH, {cache: 'no-store'}); const j = await r.json(); pinSet = !!j.pin; openEdit = !!j.open; applyOpen(); if (Array.isArray(j.cells)) applyCfg(j.cells, j.v); else applyCfg(Array(100).fill(null), 0); }
   catch (e) { showErr('칸 구성을 읽지 못했습니다 — 실시간 중계에 닿지 않음. 잠시 뒤 다시 시도합니다.'); setTimeout(loadCfg, 8000); }
 }
+function applyOpen() { $('b-pin').hidden = STATIC || openEdit; }   // 비밀번호 없이 편집이면 비밀번호 단추를 숨김
 function showErr(t) { $('err').hidden = !t; $('err').textContent = t || ''; }
 
 // ── 상태 줄·출처 ──
@@ -447,11 +448,13 @@ let saving = false;
 async function save(next, why) {
   if (STATIC || saving) return false; saving = true;
   try {
-    let pin = store.get('pin');
+    let pin = openEdit ? null : store.get('pin');
     for (let tries = 0; tries < 3; tries++) {
-      if (!pin) { pin = await askPin(); if (!pin) return false; }
-      const r = await post({pin, cells: next, v: cfgV});
-      if (r.ok) { store.set('pin', pin); pinSet = true; applyCfg(next, r.j.v); toast(why + ' — 저장됨'); return true; }
+      if (!openEdit && !pin) { pin = await askPin(); if (!pin) return false; }
+      const body = {cells: next, v: cfgV}; if (!openEdit) body.pin = pin;
+      const r = await post(body);
+      if (r.ok) { if (!openEdit) { store.set('pin', pin); pinSet = true; } applyCfg(next, r.j.v); toast(why + ' — 저장됨'); return true; }
+      if (openEdit && r.status === 400 && r.j && /비밀번호/.test(r.j.why || '')) { openEdit = false; applyOpen(); continue; }   // 다시 잠긴 채널이면 비밀번호를 묻는다
       if (r.status === 403) { store.set('pin', null); pin = null; continue; }
       if (r.status === 409 && r.j && r.j.cells) { applyCfg(r.j.cells, r.j.v); toast('다른 기기에서 먼저 바뀌어 최신 구성을 불러왔습니다 — 한 번 더 해 주세요'); return false; }
       showErr((r.j && r.j.why) || '저장하지 못했습니다'); setTimeout(() => showErr(''), 6000); return false;
@@ -472,7 +475,11 @@ const norm = (t) => String(t).toLowerCase().replace(/\s+/g, '');
 function renderRes(q) {
   const n = norm(q), used = new Set(cells.filter(Boolean).map((c) => c.c)); const out = [];
   for (const s of SP_LIST) if (!n || norm(s.n).includes(n) || norm(s.c).includes(n)) out.push(s);
-  if (n && MASTER) { for (const s of MASTER) { if (out.length >= 60) break; if (s[0].startsWith(n) || norm(s[1]).includes(n)) out.push({k: 's', c: s[0], n: s[1], m: s[2], tag: `${s[2] === 'K' ? '코스피' : '코스닥'} ${s[3]} · ${s[0]}`}); } }
+  if (n && MASTER) {           // 이름·코드가 똑같은 것 → 앞이 같은 것 → 들어 있는 것, 같은 무리 안에서는 주식 먼저
+    const ex = [], st = [], co = [], kind = (a, b) => (a[3] === '주식' ? 0 : 1) - (b[3] === '주식' ? 0 : 1);
+    for (const s of MASTER) { const nm = norm(s[1]), cd = s[0].toLowerCase(); if (nm === n || cd === n) ex.push(s); else if (nm.startsWith(n) || cd.startsWith(n)) st.push(s); else if (nm.includes(n)) co.push(s); }
+    for (const s of [...ex.sort(kind), ...st.sort(kind), ...co.sort(kind)]) { if (out.length >= 60) break; out.push({k: 's', c: s[0], n: s[1], m: s[2], tag: `${s[2] === 'K' ? '코스피' : '코스닥'} ${s[3]} · ${s[0]}`}); }
+  }
   else if (!n) out.push({hint: 1});
   $('da-res').innerHTML = out.map((s, j) => s.hint ? `<li class="mut sm" style="padding:6px 4px">종목 이름이나 코드를 넣으면 코스피·코스닥 주식·ETF가 나옵니다${MASTER ? '' : '(목록 읽는 중…)'}.</li>` :
     `<li><button type="button" data-j="${j}" ${used.has(s.c) ? 'aria-disabled="true"' : ''}><span>${esc(s.n)}</span><span>${esc(s.tag)}${used.has(s.c) ? ' · 이미 있음' : ''}</span></button></li>`).join('');

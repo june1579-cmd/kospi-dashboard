@@ -7,7 +7,8 @@
 #     주문은 하지 않는다. KRX·금투협에 로그인하지 않는다.
 #   · 마지막 값(last.json)은 watch-data 가지(커밋 하나만 남김)에 올린다 → claude.ai 대시보드가 이 값으로 다시 그린다.
 #   · 낮 첫 토막은 검색용 종목 목록(docs/watch/data/master.json)을 한국투자 종목 마스터로 새로 만든다(바뀌었을 때만 main 에 올림).
-# 손으로 돌리기: Actions → watch-rt → Run workflow (task: run = 지금 시간대에 맞춰 돌기 · master = 종목 목록만 · reset_pin = 편집 비밀번호 지우기)
+# 손으로 돌리기: Actions → watch-rt → Run workflow (task: run = 지금 시간대에 맞춰 돌기 · master = 종목 목록만 · open_edit = 비밀번호 없이 편집(2026-12-09 사용자 "비밀번호 제거" — 지금 상태)
+#   · lock_edit = 다시 비밀번호 쓰기(다음에 처음 저장하는 기기가 정함) · reset_pin = 편집 비밀번호 지우기)
 name: watch-rt
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || (github.event.inputs.task && github.event.inputs.task != 'run' && format('{0} · {1}', github.workflow, github.event.inputs.task)) || github.workflow }}
 on:
@@ -20,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
-      task: {description: 'run · master · reset_pin', default: 'run'}
+      task: {description: 'run · master · open_edit(비밀번호 없이 편집) · lock_edit(다시 비밀번호) · reset_pin', default: 'run'}
       until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
       ch: {description: '중계 채널(시험할 때만 watch-test 등)', default: 'watch'}
 permissions:
@@ -87,6 +88,16 @@ jobs:
           K="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")"
           curl -fsS -X POST -H "Authorization: Bearer $K" -H 'content-type: text/plain' --data '{}' "https://kospi-rt-relay.june1579.workers.dev/cfgreset?ch=watch"; echo
           echo "비밀번호를 지웠습니다 — 웹판에서 다음에 칸을 바꿀 때 새로 정합니다(칸 구성은 그대로)."
+      - name: 편집 비밀번호 켜고 끄기(손으로 open_edit·lock_edit)
+        if: ${{ github.event.inputs.task == 'open_edit' || github.event.inputs.task == 'lock_edit' }}
+        env:
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          OPEN: ${{ github.event.inputs.task == 'open_edit' && 'true' || 'false' }}
+          CH: ${{ github.event.inputs.ch || 'watch' }}
+        run: |
+          K="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")"
+          curl -fsS -X POST -H "Authorization: Bearer $K" -H 'content-type: text/plain' --data "{\"open\":$OPEN}" "https://kospi-rt-relay.june1579.workers.dev/cfgreset?ch=$CH"; echo
+          if [ "$OPEN" = true ]; then echo "비밀번호 없이 편집으로 바꿨습니다(있던 비밀번호도 지움, 칸 구성은 그대로)."; else echo "다시 비밀번호를 씁니다 — 다음에 처음 저장하는 기기가 정합니다(칸 구성은 그대로)."; fi
       - name: 조회 → 중계
         if: ${{ !github.event.inputs.task || github.event.inputs.task == 'run' }}
         env:

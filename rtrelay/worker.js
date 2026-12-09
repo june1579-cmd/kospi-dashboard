@@ -9,6 +9,8 @@
 //   · 종류 이름이 '_' 로 시작하는 글(예 _u = 1초 변화분)은 붙어 있는 화면에 돌려주기만 하고 기억·저장하지 않는다(저장 횟수·종류 8개 한도에 안 셈).
 //   · /cfg?ch= — 칸 구성(100칸) 저장. GET 은 누구나, POST 는 편집 비밀번호(처음 저장할 때 정함, 해시만 저장, 1시간 10번 틀리면 막힘).
 //     저장되면 같은 채널 화면·수집기에 {type:"cfg"} 로 바로 알리고 종류 cfg 로 기억한다. /cfgreset?ch= (보내는 쪽 키 필요) = 비밀번호 지우기(잊었을 때).
+//   · 2026-12-09 사용자 "비밀번호 제거": 채널에 '열림'(open) 표시가 있으면 비밀번호 없이 저장하고, 비밀번호를 새로 정할 수도 없다(남이 먼저 잠그지 못하게).
+//     열림·닫힘은 /cfgreset 글 {open:true|false} 로만 바꾼다(보내는 쪽 키 — 워크플로 watch-rt task=open_edit·lock_edit). GET /cfg 는 open 을 알려 준다.
 const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 const PRE = { ...CORS, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, authorization", "access-control-max-age": "86400" };
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
@@ -40,10 +42,18 @@ export class Hub {
   async cfg(req, ch) {                           // 2026-12-09 관심 100칸 — 칸 구성 저장(채널마다 하나)
     if (!this.cfgs) this.cfgs = {};
     if (!(ch in this.cfgs)) this.cfgs[ch] = (await this.ctx.storage.get("cfg:" + ch)) || null;
-    const cur = this.cfgs[ch], pinH = await this.ctx.storage.get("pin:" + ch);
-    if (req.method === "GET") return J({ ok: true, ch, v: cur ? cur.v : 0, at: cur ? cur.at : null, cells: cur ? cur.cells : null, pin: !!pinH });
+    const cur = this.cfgs[ch], pinH = await this.ctx.storage.get("pin:" + ch), open = !!(await this.ctx.storage.get("open:" + ch));
+    if (req.method === "GET") return J({ ok: true, ch, v: cur ? cur.v : 0, at: cur ? cur.at : null, cells: cur ? cur.cells : null, pin: !!pinH && !open, open });
     if (req.method !== "POST") return J({ ok: false, why: "GET·POST 만" }, 405);
     let b = {}; try { b = JSON.parse(await req.text()); } catch { return J({ ok: false, why: "글 꼴 오류" }, 400); }
+    if (open) {                                  // 열린 채널: 비밀번호 없이 저장(비밀번호 칸은 무시)
+      if (b.check && !Array.isArray(b.cells)) return J({ ok: true, open: true, pin: false, v: cur ? cur.v : 0 });
+      const clean = cleanCells(b.cells);
+      if (!clean) return J({ ok: false, why: "칸은 100개, 칸마다 {k:s|x, c:코드, n:이름}" }, 400);
+      if (b.v !== undefined && cur && Number(b.v) !== cur.v) return J({ ok: false, why: "다른 기기에서 먼저 바뀜", v: cur.v, at: cur.at, cells: cur.cells }, 409);
+      const nv = await this.saveCfg(ch, clean);
+      return J({ ok: true, v: nv.v, at: nv.at, open: true });
+    }
     const pin = String(b.pin || ""); const okPin = (x) => /^[0-9A-Za-z]{4,16}$/.test(x);
     if (!okPin(pin)) return J({ ok: false, why: "비밀번호는 숫자·영문 4~16자" }, 400);
     const fk = "pinfail:" + ch; let fail = (await this.ctx.storage.get(fk)) || { n: 0, t: 0 };
@@ -81,8 +91,10 @@ export class Hub {
       let b = {}; try { b = JSON.parse((await req.text()) || "{}"); } catch {}
       let nv = null;
       if (b.cells !== undefined) { const clean = cleanCells(b.cells); if (!clean) return J({ ok: false, why: "칸 꼴 오류" }, 400); nv = await this.saveCfg(ch, clean); }
-      if (!b.keep_pin) { await this.ctx.storage.delete("pin:" + ch); await this.ctx.storage.delete("pinfail:" + ch); }
-      return J({ ok: true, ch, pin: b.keep_pin ? !!(await this.ctx.storage.get("pin:" + ch)) : false, v: nv ? nv.v : undefined });
+      if (b.open === true) await this.ctx.storage.put("open:" + ch, true);
+      else if (b.open === false) await this.ctx.storage.delete("open:" + ch);
+      if (!b.keep_pin || b.open === true) { await this.ctx.storage.delete("pin:" + ch); await this.ctx.storage.delete("pinfail:" + ch); }
+      return J({ ok: true, ch, pin: !!(await this.ctx.storage.get("pin:" + ch)), open: !!(await this.ctx.storage.get("open:" + ch)), v: nv ? nv.v : undefined });
     }
     const by = await this.loadBy(ch);
     if (url.pathname === "/last") return new Response("{" + Object.keys(by).map((k) => JSON.stringify(k) + ":" + by[k]).join(",") + "}", { headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
