@@ -1152,8 +1152,8 @@
    "do": "[2026-12-09 사용자 승인(Claude 대화 '추천대로') · 처리 순서 8 · 추천대로(①②③)] 승인하면: ① lab/config.json pages 에 \"stockpat\": \"종목 패턴(… 편입)\" · boards 에 종목 패턴의 성적 읽기(docs/stockpat/data/stockpat.json 의 grades·adj·ledger.summary·rt_score — 채점은 판이 이미 함, 연구소는 읽기만) ② 예측 검증단: 1거래일 '시장 보정' 확률 상위·하위 종목 묶음의 확정 예측을 judge 장부에 얼리는 판으로 더하기(채점 기준 judge/criteria.json 은 그대로) ③ LAB_AGENT.md 「편입된 판」에 한 단락. 하지 말 것: stockpat/rules.json·워크플로 바꾸기, 판의 장부 지난 줄 고치기.",
    "check": "다음 21:45 lab-ledger 뒤 docs/research/data/lab.json 의 new_pages 에서 stockpat 이 빠지고 성적표에 종목 패턴 줄이 생김. 다음 17:51 judge 뒤 docs/judge/data 에 종목 패턴 장부가 보임.",
    "effect": "종목 패턴이 다른 판과 같은 잣대로 매일 성적·실패 원인 분석을 받고, 연구소 총괄이 개선 실험을 올릴 수 있음(사용자 선택 '검증단·연구소 채점 등록').",
-   "result": "",
-   "updated": "2026-12-09 14:48"
+   "result": "2026-12-09 15:02 사용자 승인(종목 패턴을 만든 대화에서 \"U-1209-4 승인\") — 그 대화에서 바로 처리 중(다른 에이전트는 손대지 않기).",
+   "updated": "2026-12-09 15:02"
   }
  ]
 }
