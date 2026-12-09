@@ -58,8 +58,8 @@
  {
   "date": "2026-09",
   "key": "ramp_q",
-  "value": 3.763,
-  "text": "+3.8%p(2·3분기 평균, 분기 평균 기준)",
+  "value": 3.761,
+  "text": "+3.8%p(2·3분기 평균; 분기 평균 47.67→52.95→55.20, 최신 월 11월 57.76)",
   "unit": "%p",
   "src": "https://fred.stlouisfed.org/series/RAMPAIALL"
  },
@@ -6662,5 +6662,21 @@
   "text": "49.8(12.9, KRX)",
   "unit": "",
   "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
+ },
+ {
+  "date": "2026-12-08",
+  "key": "hy_oas",
+  "value": 3.6,
+  "text": "3.60%(12.8)",
+  "unit": "%",
+  "src": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2"
+ },
+ {
+  "date": "2026-12-09",
+  "key": "sox_dd",
+  "value": -36.94,
+  "text": "−36.9%(12.9, 9,228.14)",
+  "unit": "%",
+  "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
  }
 ]

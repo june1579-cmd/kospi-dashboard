@@ -1,32 +1,46 @@
 {
- "built_at": "2026-12-09T22:27:48+09:00",
- "trigger": "workflow_run dashboard-update · 깨우기",
+ "built_at": "2026-12-10T06:42:08+09:00",
+ "trigger": "workflow_dispatch 41 21 * * *",
  "marker": "2026-12-09T19:39:28+09:00 저녁",
  "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
- "us_last_session": "2026-12-08",
+ "us_last_session": "2026-12-09",
  "kr_last_session": "2026-12-09",
  "stale": [],
- "changed": [],
- "files_changed": [],
+ "changed": [
+  "미국 하이일드 스프레드 3.63→3.6(12.8)",
+  "Ramp 유료 사용률 최근 2개 분기 평균 증가 3.763→3.761(9월)",
+  "SOX 고점 대비 -38.95→-36.94(12.9)",
+  "미국 10년물 금리 5.01%→5.01%(12.8)",
+  "미국 하이일드 스프레드 3.63%→3.60%(12.8)",
+  "WTI 유가 82.29달러→82.28달러(12.9)"
+ ],
+ "files_changed": [
+  "thresholds",
+  "indicators",
+  "market",
+  "macro",
+  "history",
+  "runs"
+ ],
  "files": {
-  "thresholds": "9a6df8942e6450c4d879b154efdcf3bd2a8ff7613d2dccd22fcab266f48cd7f3",
-  "indicators": "cafb45d7dbf639412b1722b7c30417ff79bc81b930e3f51bfd4d7b5e0584404c",
-  "market": "d421f7963e47cc18da058666decd34f356f35460aa8754c9051776c1dd1ae295",
+  "thresholds": "2601ca7d042c90dd8c56e0adca6262ae514a647da20a88729ea5db1aa79bec62",
+  "indicators": "4e17587dced469c3e822a0d7cf955593a79461257ad51a8976fc90c3ed7903d4",
+  "market": "0c84f17a9adc8e6aa4148f8f39c66782e0c1ca7316097e0856fee07bb7188be0",
   "margin": "034887047fdd7b35cc310268c8535db9a363c76331b7fe512d3b28014cc8ddaa",
   "forced": "6e630a32dedde51aebc62f6fcfdc42d061f2804101a0164011cefc9ed38402e2",
-  "macro": "fc282586b844685529b42d4ce374eb60836463c7d55f3da06dc817e25dce8c6d",
+  "macro": "7b4ec51fe53f1e225c3494e5fd1110570c7880e8b8b4c27109ef3e3561f6927e",
   "events": "ea2f4c7627f61288c629c3bed5f42312789005b2da92b1e0df956f55a74429e3",
-  "history": "b15a58cd1bd2e641a931b58dc13f6be7e0c5bc6a6b29a4ebaefe8fc7bfb96ec6",
-  "runs": "aa7e2910892c11442a711c867c4f0132a30d83c2637451401604172f38b432bd",
+  "history": "e7a6320461af1ea08fa18fe9553e3950e4924a0d217225e5f629e5dfe7eca35a",
+  "runs": "537f0a101c5856ea3df8a16238a57f699bda9d50314a95655a3e668491cac92b",
   "news": "6b521d0a36c9438956fb3312b19737574e6e1c2046488dd7351b67efbc57c2a9",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
  },
  "composite": {
-  "pos": 1.806,
+  "pos": 1.796,
   "stage": "주의",
   "counts": {
    "정상": 1,
@@ -61,7 +75,7 @@
    "stage": "주의"
   },
   "7": {
-   "pos": 2.948,
+   "pos": 2.847,
    "stage": "경고"
   },
   "8": {
@@ -78,7 +92,6 @@
   }
  },
  "near": [
-  "sox_dd",
   "vkospi"
  ],
  "flags": {
