@@ -26,7 +26,8 @@
     var syms = (el.getAttribute('data-syms') || 'QQQ,NVDA,MU,SOXX').split(','), label = el.getAttribute('data-label') || '미국 낮 시세(참고)';
     var age = ageSec(m.ts), off = age === null || age > STALE, stopped = off || !m.live;
     var when = off ? '지금은 중계가 쉬는 시간 — 마지막 값 ' + esc(String(m.ts || '').slice(5, 16).replace('-', '/')) : (m.live ? esc(m.stage_ko || '') + ' ' + esc(String(m.ts || '').slice(11, 16)) : esc(m.stage_ko || '') + ' — 미국 쪽 값이 오지 않는 시간(마지막 값)');
-    var tail = ' <span style="' + MUT + '">— ' + (m.ref_date ? md(m.ref_date) + ' ' : '') + '정규장 종가 대비 · 1분 종가 · 같은 시간에 함께 움직이는지 보는 참고(예측 아님, 확률 계산에 쓰지 않음)</span>';
+    var bar1 = syms.some(function (s) { return m.t[s] && m.t[s].rs === '정규장 마지막 1분봉'; });   // 공식 종가가 아직이면(애프터마켓 끝 + 2시간 전) 기준이 정규장 마지막 1분봉
+    var tail = ' <span style="' + MUT + '">— ' + (m.ref_date ? md(m.ref_date) + ' ' : '') + (bar1 ? '정규장 마지막 1분봉 대비' : '정규장 종가 대비') + ' · 1분 종가 · 같은 시간에 함께 움직이는지 보는 참고(예측 아님, 확률 계산에 쓰지 않음)</span>';
     if (!off && m.hold) return '<b>' + esc(label) + '</b> <span style="' + MUT + '">' + esc(m.stage_ko || '') + '이 막 열림(' + esc(m.open_at || '') + ') — 첫 몇 분은 체결이 튀어 5분 뒤부터 보입니다</span>' + tail;
     return '<b>' + esc(label) + '</b> <span style="' + MUT + '">' + when + '</span> &nbsp;' + syms.map(function (s) { return one(s, m.t[s], stopped); }).join(' &nbsp; ') + tail;
   }

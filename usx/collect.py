@@ -21,11 +21,12 @@
   당일 15:49·18:07 과 다음 날 07:27 실행이 모두 빠지면 그날 야간 세션 앞 3시간(한국 11:00~13:59)은 되살릴 수 없다 — 그 칸(야간 첫 값·13:00·고가·저가·거래량)은 빈칸이 된다.
   state.json 의 win(정규 거래소 칸)·dwin(주간거래 칸)이 '이 창을 제때 다 받은 종목'이고, 요약의 그 칸들은 여기에 든 종목만 채운다.
 요약 칸(sessions.csv) — 전부 '값'(달러)이고 등락률은 ref 로 나눠 읽는 쪽이 낸다
-  ref_date·ref·ref_src  기준 = 앞 거래일 정규장 공식 종가(없으면 정규장 마지막 1분봉)
+  ref_date·ref·ref_src  기준 = 앞 거래일 정규장 공식 종가(없으면 정규장 마지막 1분봉). 일별 시세의 그날 종가는 그 거래일 애프터마켓이 끝나고 2시간 뒤(CLOSE_OK)부터만
+                        공식 종가로 쓴다 — 그 전에는 애프터마켓 체결가가 들어 있다(2026-12-09 확인). 그래서 아침 07:27·토 10:12 실행의 기준은 정규장 마지막 1분봉이다
   post                  앞 거래일 애프터마켓 끝 값 — 한국투자 분봉은 애프터마켓을 뉴욕 19:00(한국 겨울 09:00)까지만 준다(20:00 까지가 아님, 2026-12-08 확인)
   ov_open·p1300·p1450·p1530(+t1530)·ov_last·ov_hi·ov_lo·ov_vol·ov_n·ov_amt   야간 세션: 첫 값 · 한국 13:00·14:50·15:30 시점 값(그 시각 이전 마지막 봉) · 끝 값 · 고가·저가·거래량(주)·봉 수·거래대금(달러, 1분봉 거래대금 합 — 2026-12-09 추가)
   pre2000·pre_last      프리마켓: 한국 20:00 시점 값 · 끝 값
-  reg_close             그 거래일 정규장 공식 종가(다음 날 아침에 채워짐)
+  reg_close             그 거래일 정규장 공식 종가(애프터마켓이 끝나고 2시간 뒤부터 = 다음 날 15:49 실행에서 채워짐. 그 전에는 빈칸)
   d_pause·d1530·d_last·d_n  주간거래 칸(대체거래소): 쉬는 시간(뉴욕 20~21시) 끝 값 · 한국 15:30 시점 값 · 끝 값 · 봉 수
   정규장이 끝나면 다음 거래일 줄을 미리 만든다(기준만 채움) — 아침 07:27 실행이 '종가 뒤 애프터마켓 지금'을 화면에 내도록.
   ov_open·p1300(겨울)·ov_hi·ov_lo·ov_vol·ov_n·ov_amt·d_pause·d_n 은 '자정 전 창'을 제때 받은 종목만 채운다(위 버릇).
@@ -52,6 +53,8 @@ SCOLS = ['date', 'sym', 'ref_date', 'ref', 'ref_src', 'post', 'ov_open', 'p1300'
          'pre2000', 'pre_last', 'reg_close', 'd_pause', 'd1530', 'd_last', 'd_n', 'asof']
 SESS_CSV = os.path.join(ROOT, 'usx', 'data', 'sessions.csv'); PAGE_JSON = os.path.join(ROOT, 'docs', 'fo', 'data', 'usx.json')
 MAX_BACK = 6          # 평소 실행이 거슬러 올라가는 거래일 수(빠진 날 이어 받기)
+CLOSE_OK = timedelta(hours=2)   # 일별 시세의 그날 종가(clos)를 공식 종가로 믿는 때 = 그 거래일 애프터마켓이 끝나고 2시간 뒤(뉴욕 22:00 · 겨울 한국 12:00).
+                                # 그 전에는 애프터마켓 체결가가 들어 있다(2026-12-09 확인: QQQ 07:27 648.98 · 07:59 648.96 → 12:00·15:49 649.73 = 공식 종가)
 WIN_F = ('ov_open', 'p1300', 'ov_hi', 'ov_lo', 'ov_vol', 'ov_n', 'ov_amt')      # '자정 전 창'을 제때 받았을 때만 채우는 칸(정규 거래소 칸) — 주간거래 칸은 d_pause·d_n
 in_win = lambda r, td: r['ny'][11:13] >= '20' and r['ny'][:10] < str(td)[:10]   # 자정 전 창: 거래일 td 의 앞머리 — 뉴욕 전날 20:00~23:59
 
@@ -167,7 +170,7 @@ def summarize(D, sym, xD, x0, dD, closes, now, head, dhead):
     inside = lambda bars, a, b: [r for r in bars if a <= nyt(r) < b]
     kn = now.astimezone(KST).strftime('%Y-%m-%d %H:%M'); dd = S._d(D)
     in_w = lambda hm: datetime.strptime(f'{D} {hm}', '%Y-%m-%d %H:%M').replace(tzinfo=KST).astimezone(NY).hour >= 20      # 그 한국 시각이 자정 전 창 안인가(겨울 13:00 은 안, 서머타임에는 밖)
-    ref = closes.get(T0.isoformat()) if now >= S0['regular'][1] + timedelta(minutes=20) else None; src = '공식 종가'
+    ref = closes.get(T0.isoformat()) if now >= S0['post'][1] + CLOSE_OK else None; src = '공식 종가'     # 그 전(아침 07:27·토 10:12 실행)은 아래 정규장 마지막 1분봉
     if ref is None:
         reg = inside(x0, *S0['regular']); ref = last(reg); src = '정규장 마지막 1분봉'
     if ref is None: return None
@@ -190,7 +193,7 @@ def summarize(D, sym, xD, x0, dD, closes, now, head, dhead):
     if pre:
         if kn >= f'{D} 20:00': row['pre2000'] = fs(last([r for r in pre if r['kst'] <= f'{D} 20:00']))
         if now >= Sd['pre'][1]: row['pre_last'] = fs(last(pre))
-    if now >= Sd['regular'][1] + timedelta(minutes=20) and closes.get(D): row['reg_close'] = fs(closes[D])
+    if now >= Sd['post'][1] + CLOSE_OK and closes.get(D): row['reg_close'] = fs(closes[D])          # 공식 종가로 믿을 수 있을 때만(그 전에는 빈칸)
     if dD:
         d21 = datetime(dd.year, dd.month, dd.day, tzinfo=NY) - timedelta(hours=3); d04 = datetime(dd.year, dd.month, dd.day, 4, tzinfo=NY)
         if now >= d21 and dhead: row['d_pause'] = fs(last([r for r in dD if nyt(r) < d21]))                    # 쉬는 시간(뉴욕 20~21시) 끝 값
@@ -218,7 +221,7 @@ def page_json(rows, live, now, notes):
              'r_1530': pct(r['p1530'], r['ref']), 't1530': r['t1530'], 'r_ov': pct(r['ov_last'], r['ref']), 'ov_vol': fnum(r['ov_vol']), 'ov_n': fnum(r['ov_n']),
              'r_pre2000': pct(r['pre2000'], r['ref']), 'r_pre': pct(r['pre_last'], r['ref']), 'r_reg': pct(r['reg_close'], r['ref']), 'r_d1530': pct(r['d1530'], r['ref'])}
         p0 = by.get((r['ref_date'], r['sym']))                                    # 기준일 줄 — 그날 정규장이 앞 종가 대비 얼마였나(화면 '그날 +x%')
-        x['ref_chg'] = pct(p0['reg_close'], p0['ref']) if p0 else None
+        x['ref_chg'] = pct(p0['reg_close'] or r['ref'], p0['ref']) if p0 else None   # 공식 종가가 아직이면 이 줄의 기준(정규장 마지막 1분봉 — 화면에 '(1분봉)' 표시)으로
         lv = live.get(r['sym']); S0 = S.sessions(r['ref_date'])
         if with_live and lv and x['ref'] and S0 and nyt(lv) >= S0['regular'][1] and lv['td'] in (r['date'], r['ref_date']):   # 기준 종가 뒤의 가장 늦은 봉(가장 새 날짜 줄에만)
             x['last'] = {'px': fnum(lv['close']), 'kst': lv['kst'], 'stage': S.NAMES[S.stage(nyt(lv))[0]], 'r': pct(lv['close'], x['ref'])}

@@ -6,8 +6,11 @@
 왜 따로 도나: 승인 글에는 'money-rt 안에서'라고 적었지만, 돈의 흐름 실시간 수집(money/rt.py)에 손을 대지 않으려고 같은 조회량을 따로 떼었다(이 작업이 멈춰도 다른 수집에 영향 없음).
 
 보내는 글(채널 usx — 중계가 종류별 마지막 글을 기억한다)
-  px    : 지금 값 — {ts, date, stage(야간 세션·프리마켓·애프터마켓…), live(지금 받는 중인가), td, ref_date, t: {종목: {n 이름, p 값, ref 기준 종가, r 등락%, bar 봉 시각(한국), age 초}}}
-          기준 종가 = 애프터마켓 중에는 방금 끝난 정규장의 공식 종가, 그 밖에는 앞 거래일 정규장의 공식 종가(한국투자 일별 시세).
+  px    : 지금 값 — {ts, date, stage(야간 세션·프리마켓·애프터마켓…), live(지금 받는 중인가), td, ref_date, t: {종목: {n 이름, p 값, ref 기준 종가, rs 기준 출처, r 등락%, bar 봉 시각(한국), age 초}}}
+          기준 종가 = 애프터마켓 중에는 방금 끝난 정규장의 종가, 그 밖에는 앞 거래일 정규장의 종가.
+          출처(rs): 그 거래일 애프터마켓이 끝나고 2시간(뉴욕 22:00 · 겨울 한국 12:00)이 지나야 한국투자 일별 시세의 종가를 '공식 종가'로 쓴다 —
+          그 전에는 일별 시세의 그날 종가가 애프터마켓 체결가라서(2026-12-09 확인: QQQ 07:59 648.96 → 12:00 649.73) '정규장 마지막 1분봉' 종가를 쓴다
+          (12/04·12/07·12/08 의 12종목에서 공식 종가와 차이 −0.09%~+0.11%).
   alert : 급변 알림 상태 — {date, sym, th, up, down(알린 시각 또는 null), log}
 급변 알림(③): 미국 야간 세션이 열려 있고 한국 정규장(09:00~15:30) 중일 때, QQQ 가 기준 종가 대비 ±1.5% 를 넘은 채로 2분 넘게 이어지고
         그 사이 1분봉이 셋 이상이면(한 번 튄 체결로는 알리지 않음) alerts/usx.txt 를 main 에 올리고 워크플로 usx-alert 를 부른다 → 카카오톡 한 통.
@@ -38,6 +41,8 @@ NY, KST = S.NY, S.KST
 P = '/uapi/overseas-price/v1/quotations/'
 TICK = [('QQQ', '나스닥100 ETF', 'NAS'), ('SOXX', '반도체 ETF', 'NAS'), ('NVDA', '엔비디아', 'NAS'), ('MU', '마이크론', 'NAS')]
 POLL, POLL_SLOW = 10.0, 20.0                   # 한 바퀴 간격(초) — 한도 초과 응답이 잦으면 느린 쪽으로
+CLOSE_OK = timedelta(hours=2)                  # 일별 시세의 그날 종가를 공식 종가로 믿는 때 = 그 거래일 애프터마켓이 끝나고 이만큼 뒤(그 전에는 애프터마켓 체결가 — 2026-12-09 확인)
+REG_SRC = '정규장 마지막 1분봉'
 ALERT_SYM, ALERT_PCT, ALERT_HOLD_S, ALERT_BARS = 'QQQ', 1.5, 120, 3     # 알림: 이 종목이 ±1.5% 를 넘은 채 120초 넘게 이어지고, 그 사이 1분봉이 3개 이상일 때
 HOLD_SHOW_MIN, HOLD_ALERT_MIN = 5, 15                                  # 세션이 열린 뒤 화면 표시를 미루는 분 · 알림 판정을 미루는 분
 ALERT_TXT = os.path.join(ROOT, 'alerts', 'usx.txt'); ALERT_CSV = os.path.join(ROOT, 'usx', 'data', 'alerts.csv')
@@ -90,6 +95,24 @@ def closes_of(k, ex, sym):
         d, c = x.get('xymd', ''), fnum(x.get('clos'))
         if len(d) == 8 and c: out[f'{d[:4]}-{d[4:6]}-{d[6:]}'] = c
     return out
+
+
+def reg_last(k, ex, sym, d):
+    """거래일 d 정규장의 마지막 1분봉 종가 — 가장 새 봉부터 120개씩 거슬러 받아(이어 받기 KEYB = 뉴욕 시각, usx/collect.py fetch 와 같은 방식) 정규장 안의 가장 늦은 봉.
+    많아야 4쪽. 못 찾으면 None(추정으로 채우지 않음)."""
+    a, b = (t.strftime('%Y%m%d%H%M%S') for t in S.sessions(d)['regular']); keyb = nxt = ''
+    for _ in range(4):
+        r = k.get(P + 'inquire-time-itemchartprice', 'HHDFS76950200', {'AUTH': '', 'EXCD': ex, 'SYMB': sym, 'NMIN': '1', 'PINC': '1', 'NEXT': nxt, 'NREC': '120', 'FILL': '', 'KEYB': keyb}, tries=2)
+        if r.get('rt_cd') != '0': return None
+        got = [(x.get('xymd', '') + x.get('xhms', ''), x) for x in (r.get('output2') or [])]
+        got = [(kk, x) for kk, x in got if len(kk) == 14 and kk.isdigit()]
+        if not got: return None
+        reg = [(kk, x) for kk, x in got if a <= kk < b]
+        if reg: return fnum(max(reg, key=lambda t: t[0])[1].get('last'))
+        first = min(kk for kk, _ in got)
+        if first < a: return None                                   # 정규장 앞까지 거슬러 왔는데 정규장 봉이 없음
+        keyb = (datetime.strptime(first, '%Y%m%d%H%M%S') - timedelta(minutes=1)).strftime('%Y%m%d%H%M%S'); nxt = '1'
+    return None
 
 
 def read_alerts(day):
@@ -198,14 +221,24 @@ def main():
             if p0.get('r_open') is not None and p0.get('td'): r_open0 = (float(p0['r_open']), S._d(p0['td']))     # 앞 토막이 잡아 둔 야간 세션 첫 값
         except Exception as e: log(f'중계의 앞 상태 읽기 실패(새로 시작) {type(e).__name__}')
     alog = []; hold = {'up': None, 'down': None}; hbars = {'up': set(), 'down': set()}; r_open, r_open_td = r_open0
-    closes = {}; vals = {s: {'n': n, 'p': None, 'ref': None, 'r': None, 'bar': None, 'age': None, 'live': False} for s, n, _ in TICK}
-    tried = {}
-    def ref_of(sym, ex, d):
-        if d not in closes.get(sym, {}) and time.time() - tried.get((sym, d), 0) >= 300:      # 없으면 5분에 한 번만 다시 받는다(조회를 늘리지 않게)
-            tried[(sym, d)] = time.time()
-            try: closes[sym] = closes_of(k, ex, sym)
-            except Exception as e: log(f'{sym} 일별 종가 실패 {type(e).__name__}'); closes.setdefault(sym, {})
-        return closes.get(sym, {}).get(d)
+    vals = {s: {'n': n, 'p': None, 'ref': None, 'rs': None, 'r': None, 'bar': None, 'age': None, 'live': False} for s, n, _ in TICK}
+    closes, closes_at, regbar, tried = {}, {}, {}, {}
+    def ref_of(sym, ex, dd, now):
+        """(기준 종가, 출처) — 거래일 dd 의 종가. 그날 애프터마켓이 끝나고 CLOSE_OK 가 지나기 전에는 정규장 마지막 1분봉,
+        그 뒤에는 그 뒤에 새로 받은 일별 시세 종가(공식 종가). 일별 시세는 5분에 한 번, 1분봉은 1분에 한 번까지만 다시 받는다(조회를 늘리지 않게)."""
+        d = dd.isoformat(); ok_at = S.sessions(dd)['post'][1] + CLOSE_OK
+        if now >= ok_at:
+            fresh = closes_at.get(sym) is not None and closes_at[sym] >= ok_at       # 애프터마켓 중에 받아 둔 값(애프터마켓 체결가)은 다시 받는다
+            if not (fresh and d in closes.get(sym, {})) and time.time() - tried.get((sym, 'd'), 0) >= 300:
+                tried[(sym, 'd')] = time.time()
+                try: closes[sym] = closes_of(k, ex, sym); closes_at[sym] = now_ny()
+                except Exception as e: log(f'{sym} 일별 종가 실패 {type(e).__name__}')
+            if closes_at.get(sym) is not None and closes_at[sym] >= ok_at and closes.get(sym, {}).get(d): return closes[sym][d], '공식 종가'
+        if not regbar.get((sym, d)) and time.time() - tried.get((sym, 'b', d), 0) >= 60:
+            tried[(sym, 'b', d)] = time.time()
+            try: regbar[(sym, d)] = reg_last(k, ex, sym, dd)
+            except Exception as e: log(f'{sym} {REG_SRC} 실패 {type(e).__name__}')
+        return (regbar[(sym, d)], REG_SRC) if regbar.get((sym, d)) else (None, None)
 
     log(f"미국 낮 시세 실시간 시작 {today} {n0:%H:%M} → {end:%H:%M} · 채널 {ch} · 오늘 이미 알린 방향 {al}")
     poll = POLL; err0 = k.errors; call0 = k.calls; t_err = time.time(); last_px = None; t_hb = 0.0; t_log = 0.0; loops = 0; last_stage = None
@@ -215,15 +248,17 @@ def main():
         st, td = S.stage(now); live = bool(td) and has_data(st, td, now)
         if st != last_stage: log(f'미국 세션: {S.NAMES.get(st, st)}' + (f' · 거래일 {td}' if td else '') + ('' if live else ' — 분봉이 오지 않는 시간이라 받지 않음')); last_stage = st
         if live:
-            rd = ref_day(st, td).isoformat()
+            rdd = ref_day(st, td)
             for sym, name, ex in TICK:
                 v = vals[sym]
                 try:
-                    b = last_bar(k, ex, sym); ref = ref_of(sym, ex, rd)
+                    b = last_bar(k, ex, sym); ref, rs = ref_of(sym, ex, rdd, now)
+                    if ref and v.get('ref') and v.get('ref_d') == rdd and (v['ref'], v.get('rs')) != (ref, rs):
+                        log(f"{sym} 기준 바뀜 {v['ref']}({v.get('rs')}) → {ref}({rs})")          # 같은 기준일에서 1분봉 → 공식 종가로 넘어갈 때
                     if b:
-                        v.update(p=b['p'], bar=b['kst'][11:], bar_date=b['kst'][:10], kst=b['kst'], ref=ref, r=None if not ref else round(100 * (b['p'] / ref - 1), 3))
-                    elif ref and v.get('p') and v.get('ref') != ref:          # 기준일이 바뀌었는데 이번 조회가 거절됐으면 앞 값으로 다시 계산하지 않고 비운다
-                        v.update(ref=ref, r=None)
+                        v.update(p=b['p'], bar=b['kst'][11:], bar_date=b['kst'][:10], kst=b['kst'], ref=ref, rs=rs, ref_d=rdd, r=None if not ref else round(100 * (b['p'] / ref - 1), 3))
+                    elif ref and v.get('p') and v.get('ref') != ref:          # 기준이 바뀌었는데 이번 조회가 거절됐으면 앞 값으로 다시 계산하지 않고 비운다
+                        v.update(ref=ref, rs=rs, ref_d=rdd, r=None)
                 except Exception as e:
                     if loops % 30 == 0: log(f'{sym} 조회 실패 {type(e).__name__} {str(e)[:60]}')
                 if v.get('kst'):                                            # 받은 봉의 나이 — 거절돼 앞 값을 쓰는 동안에도 늘어난다
@@ -241,7 +276,7 @@ def main():
         msg = {'type': 'px', 'ts': nk.strftime('%Y-%m-%d %H:%M:%S'), 'at': nk.strftime('%H:%M:%S'), 'date': today,
                'hold': bool(live and since < HOLD_SHOW_MIN), 'open_at': s0.astimezone(KST).strftime('%H:%M') if s0 else None, 'r_open': r_open if (td and r_open_td == td) else None, 'stage': st, 'stage_ko': S.NAMES.get(st, st), 'live': live,
                'td': td.isoformat() if td else None, 'ref_date': ref_day(st, td).isoformat() if td else None,
-               't': {s: {x: v.get(x) for x in ('n', 'p', 'ref', 'r', 'bar', 'bar_date', 'age', 'live')} for s, v in vals.items()},
+               't': {s: {x: v.get(x) for x in ('n', 'p', 'ref', 'rs', 'r', 'bar', 'bar_date', 'age', 'live')} for s, v in vals.items()},
                'src': '한국투자 해외 시세 1분봉의 가장 새 값 · 기준 종가 대비 % · 확률 계산에는 쓰지 않음'}
         last_px = msg
         if live or time.time() - t_hb >= 60: send(msg); t_hb = time.time()
@@ -264,7 +299,7 @@ def main():
         loops += 1
         if a.once or time.time() - t_log >= 600:
             t_log = time.time()
-            log(f"{S.NAMES.get(st, st)}{'' if live else '(멈춤)'} · " + ' · '.join(f"{s} {v['p']}({v['r']:+.2f}% {v['bar']})" if v.get('r') is not None else f'{s} —' for s, v in vals.items()) + f" · 기준 {q.get('ref')}({msg['ref_date']}) · 조회 {k.calls} · 한도 초과 {k.errors} · 간격 {poll:.0f}초")
+            log(f"{S.NAMES.get(st, st)}{'' if live else '(멈춤)'} · " + ' · '.join(f"{s} {v['p']}({v['r']:+.2f}% {v['bar']})" if v.get('r') is not None else f'{s} —' for s, v in vals.items()) + f" · 기준 {q.get('ref')}({msg['ref_date']}{' · 1분봉' if q.get('rs') == REG_SRC else ''}) · 조회 {k.calls} · 한도 초과 {k.errors} · 간격 {poll:.0f}초")
         if a.once: break
         if time.time() - t_err >= 300:               # 5분마다: 거절 비율 8% 초과 → 20초 간격, 4% 미만 → 10초(그 사이면 그대로)
             d_err = k.errors - err0; d_call = k.calls - call0; err0 = k.errors; call0 = k.calls; t_err = time.time()
