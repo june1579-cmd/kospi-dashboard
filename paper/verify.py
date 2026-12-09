@@ -70,7 +70,7 @@ def cmp_day(b, day, tol, name, last=False):
     return None
 
 
-def cmp_any(b, raw, adj, tol, name, last=False):
+def cmp_any(b, raw, adj, tol, name, last=False, wide=False):
     """원주가 일별과 같으면 통과. 아니면 수정주가 일별과 견주고, 그것도 아니면 '그날 값 전체가 같은 배율로만 다른지'(수정주가 배율) 본다.
     → (어긋난 까닭 또는 None, 배율 또는 None)"""
     r = cmp_day(b, raw, tol, name, last)
@@ -79,7 +79,7 @@ def cmp_any(b, raw, adj, tol, name, last=False):
     o, h, l, c = raw
     if o and h and l:
         f = b['o'] / o; full = b['t'] >= '153000' and not last; late = b.get('t0', '0') >= '093000'
-        if abs(f - 1) < 0.05:                                                   # 분배금·권리 수정은 몇 % 안
+        if abs(f - 1) < 0.05 or (wide and 0.1 < f < 10):                       # 분배금·권리 수정은 몇 % 안 · 종목(wide)은 무상증자·액면분할도(2026-12-09: 알테오젠 30% 무상증자 → 지난 분봉 배율 0.769 가 어긋남 16건으로 잡혔음)
             sc = lambda v: v * f; t2 = max(tol, o * 0.0003)                      # 배율을 곱한 뒤 반올림 차이만큼 여유
             if late: ok = b['h'] <= sc(h) + t2 and b['l'] >= sc(l) - t2
             else:
@@ -160,7 +160,7 @@ def main():
             for d in ds:
                 b = SK[d, code]
                 if d not in dd or b['n'] < 60: continue
-                n += 1; daily[d, code] = dd[d]; r, f_ = cmp_any(dict(b, d=d), dd[d], None, 0.01, code, last=d == d2)
+                n += 1; daily[d, code] = dd[d]; r, f_ = cmp_any(dict(b, d=d), dd[d], None, 0.01, code, last=d == d2, wide=True)
                 if r: bad.append(f'{d} {r}')
                 elif f_ and abs(f_ - 1) > 1e-4: adjn += 1; FACT[d, code] = f_
         add('종목 1분봉 ↔ 한국투자 일별', '한국투자 일별 시세(같은 출처 — 읽기·저장 확인)', n, bad, fail, note=f'분봉이 수정주가인 날 {adjn}건(같은 배율로만 다름)' if adjn else '')
