@@ -25,6 +25,8 @@ permissions:
 concurrency:
   group: stockpat
   cancel-in-progress: false
+env:
+  RULES_SHA: '27bd3e94ade024fb8d33098d156aed2d6d02d43b5d1487cb73e584d07ed3e618'
 jobs:
   run:
     runs-on: ubuntu-24.04
@@ -48,6 +50,11 @@ jobs:
           if [ -n "$S" ]; then case "$S" in *"47 22"*) M=morning;; *) M=evening;; esac; fi
           [ -z "$M" ] && M=evening
           echo "mode=$M" >> "$GITHUB_OUTPUT"; echo "할 일: $M"
+      - name: 잠금 규칙 확인(stockpat/rules.json — 사용자만 바꿈)
+        run: |
+          H=$(sha256sum stockpat/rules.json | cut -d' ' -f1)
+          if [ "$H" != "$RULES_SHA" ]; then echo "::error::stockpat/rules.json 이 잠금 값과 다릅니다. 규칙은 사용자만 바꿉니다(바꿨다면 RULES_SHA 도 함께)."; exit 1; fi
+          echo "잠금 규칙 맞음"
       - uses: actions/setup-python@v5
         with: {python-version: '3.12', cache: pip}
       - run: pip install -q requests==2.34.2 numpy==2.5.3
@@ -68,14 +75,27 @@ jobs:
           else
             python stockpat/collect.py --sd _sd --td _td --gap "${{ github.event.inputs.gap || '0.35' }}" --budget-min "${{ github.event.inputs.budget || '150' }}"
           fi
+      - name: 웹판 가지(stockpat-web) 받기 — 종목 상세는 main 을 무겁게 하지 않으려고 따로(저녁마다 한 커밋으로 덮어씀)
+        if: ${{ steps.m.outputs.mode != 'sample' }}
+        run: git clone -q --depth 1 -b stockpat-web "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _sw || mkdir -p _sw
       - name: 분석·예측·장부·웹판 자료
-        if: ${{ steps.m.outputs.mode != 'sample' && hashFiles('stockpat/analyze.py') != '' }}
-        run: python stockpat/analyze.py --sd _sd --mode "${{ steps.m.outputs.mode }}" --out docs/stockpat/data
+        if: ${{ steps.m.outputs.mode != 'sample' }}
+        run: python stockpat/analyze.py --sd _sd --mode "${{ steps.m.outputs.mode }}" --out docs/stockpat/data --web _sw
       - name: 저장(웹판 자료 → main · 장부 → stockpat-data)
         if: ${{ always() && steps.m.outputs.mode != 'sample' }}
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
-          cd _sd && git add -A && { git diff --cached --quiet || { git commit -q -m "종목 패턴 장부·자료 $(date '+%Y-%m-%d %H:%M')" && for i in 1 2 3 4 5; do git pull -q --rebase origin stockpat-data && git push -q origin HEAD:stockpat-data && break || sleep 8; done; }; }; cd ..
+          if [ "${{ steps.m.outputs.mode }}" != "analyze" ]; then
+            cd _sd && git add -A && { git diff --cached --quiet || { git commit -q -m "종목 패턴 장부·자료 $(date '+%Y-%m-%d %H:%M')" && for i in 1 2 3 4 5; do git pull -q --rebase origin stockpat-data && git push -q origin HEAD:stockpat-data && break || sleep 8; done; }; }; cd ..
+          fi
+          if [ -f _sw/sum.json ]; then
+            if [ "${{ steps.m.outputs.mode }}" = "morning" ] && [ -d _sw/.git ]; then
+              ( cd _sw && git add -A && { git diff --cached --quiet || { git commit -q -m "종목 패턴 아침 보정 $(date '+%Y-%m-%d %H:%M')" && git push -q origin HEAD:stockpat-web; }; } ) || echo "::warning::웹판 가지 올리기 실패"
+            else
+              ( cd _sw && rm -rf .git && git init -q && git checkout -q --orphan stockpat-web && git add -A && git commit -q -m "종목 패턴 웹판 자료 $(date '+%Y-%m-%d %H:%M')" \
+                && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:stockpat-web ) || echo "::warning::웹판 가지 올리기 실패"
+            fi
+          fi
           [ -d docs/stockpat/data ] || { echo "웹판 자료 없음"; exit 0; }
           git add -A docs/stockpat/data
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
