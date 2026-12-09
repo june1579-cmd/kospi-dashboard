@@ -1,0 +1,83 @@
+# 종목 패턴 — 개별 종목 1년 흐름·수급 주체·방향 예측·검증 (2026-12-09 사용자 요청
+#   "개별 종목 패턴 분석 대시보드, 1년간의 주가 흐름을 분석, 다른 대시보드와 호환으로 검증하고 분석, 수급의 주체를 찾아 패턴을 분석하고 주가의 방향을 예상하고 검증").
+#   선택(2026-12-09): 대상 = 코스피·코스닥 거래대금 상위 500 + 방어종목 명단 + 태양·그림자 대상 + 직접 추가(stockpat/watch.json) ·
+#                    수급 = 투자자 12구분 + 공매도·대차·신용·프로그램 · 예측 = 1·5·20·60거래일 · 연동 = 시장 판 교차검증·테마/태양그림자/명단·모의투자·검증 장부 · 장중 실시간(stockpat-rt).
+#   ① 저녁(평일 20:41 — 실시간 수집기가 끝난 뒤): 한국투자 조회로 그날 자료를 잇고(처음 실행은 1년치를 예산 안에서 받고 다음 날 이어 받음) → 분석·예측 → 장부에 얼림 → 웹판 자료
+#   ② 아침(평일 07:47): 한국투자 호출 없이 통합 결론 아침 값으로 '시장 보정' 확률만 다시 계산
+#   호출은 초당 약 2.8건(같은 키 한도는 실측 초당 18건 안팎 — 밤에는 모의투자 분봉 받기·야간선물 조회·PC 분봉 수집기와 나눠 씀). KRX·금투협 로그인 없음, 주문 없음, 카카오톡 없음.
+#   자료는 stockpat-data 가지(s/종목.csv · ledger/ · rt/), 웹판 자료는 main 의 docs/stockpat/data/.
+name: stockpat
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || (github.event.inputs.mode && format('{0} · {1}', github.workflow, github.event.inputs.mode)) || github.workflow }}
+on:
+  schedule:
+    - cron: '41 11 * * 1-5'   # 20:41 KST 월~금 — 저녁 수집·분석·예측
+    - cron: '47 22 * * 0-4'   # 07:47 KST 월~금 — 아침 시장 보정(호출 없음)
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      mode: {description: 'evening = 수집+분석 · morning = 아침 보정만 · analyze = 분석만(호출 없음) · sample = 시험 수집(codes)', default: 'evening'}
+      codes: {description: 'sample 일 때 받을 종목(쉼표)', default: ''}
+      gap: {description: '한국투자 호출 간격(초)', default: '0.35'}
+      budget: {description: '수집 예산(분)', default: '150'}
+permissions:
+  actions: write      # 깨우기 중복 확인(ops/wake/guard.py)
+  contents: write
+concurrency:
+  group: stockpat
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      TZ: Asia/Seoul
+      PYTHONHASHSEED: '0'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - name: 무엇을 할지
+        id: m
+        run: |
+          S="${{ github.event.schedule || github.event.inputs.slot }}"; M="${{ github.event.inputs.mode }}"
+          if [ -n "$S" ]; then case "$S" in *"47 22"*) M=morning;; *) M=evening;; esac; fi
+          [ -z "$M" ] && M=evening
+          echo "mode=$M" >> "$GITHUB_OUTPUT"; echo "할 일: $M"
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q requests==2.34.2 numpy==2.5.3
+      - name: 자료 가지(stockpat-data) 받기
+        run: git clone -q --depth 1 -b stockpat-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _sd
+      - name: theme-data 일봉(거래대금 순위용)
+        if: ${{ steps.m.outputs.mode == 'evening' || steps.m.outputs.mode == 'sample' }}
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse -b theme-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _td && git -C _td sparse-checkout set daily eod || echo "::warning::theme-data 를 못 받음 — 대상 종목은 지난 목록(universe.json)을 씀"
+      - name: 수집(한국투자 조회)
+        if: ${{ steps.m.outputs.mode == 'evening' || steps.m.outputs.mode == 'sample' }}
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          if [ "${{ steps.m.outputs.mode }}" = "sample" ]; then
+            python stockpat/collect.py --sd _sd --td _td --codes "${{ github.event.inputs.codes }}" --gap "${{ github.event.inputs.gap || '1.0' }}" --budget-min "${{ github.event.inputs.budget || '25' }}" --commit-min 8
+          else
+            python stockpat/collect.py --sd _sd --td _td --gap "${{ github.event.inputs.gap || '0.35' }}" --budget-min "${{ github.event.inputs.budget || '150' }}"
+          fi
+      - name: 분석·예측·장부·웹판 자료
+        if: ${{ steps.m.outputs.mode != 'sample' && hashFiles('stockpat/analyze.py') != '' }}
+        run: python stockpat/analyze.py --sd _sd --mode "${{ steps.m.outputs.mode }}" --out docs/stockpat/data
+      - name: 저장(웹판 자료 → main · 장부 → stockpat-data)
+        if: ${{ always() && steps.m.outputs.mode != 'sample' }}
+        run: |
+          git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
+          cd _sd && git add -A && { git diff --cached --quiet || { git commit -q -m "종목 패턴 장부·자료 $(date '+%Y-%m-%d %H:%M')" && for i in 1 2 3 4 5; do git pull -q --rebase origin stockpat-data && git push -q origin HEAD:stockpat-data && break || sleep 8; done; }; }; cd ..
+          [ -d docs/stockpat/data ] || { echo "웹판 자료 없음"; exit 0; }
+          git add -A docs/stockpat/data
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -q -m "종목 패턴 $(date '+%Y-%m-%d %H:%M') (${{ steps.m.outputs.mode }})"
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break || sleep 10; done
