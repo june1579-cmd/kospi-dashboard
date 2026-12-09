@@ -210,8 +210,14 @@
       o.st = bt && now - bt < 30 * HOUR ? (tk.st === 'stop' ? 'stop' : 'ok') : tk.st; o.lines.push(['토큰 보관함 갱신', bt ? mdhm(bt) + ' (' + ago(bt) + ')' : '확인 불가'], ['다음 갱신', (function () { var w = S.I.wf['kis-token.yml']; var n = w ? nextSlot(w.crons, 0, now) : null; return n ? mdhm(n) : '–'; })()]); }
     else if (id === 'krx') { var names = ['dashboard-update', 'money', 'fo-dashboard', 'short-backfill'], s = 'na'; names.forEach(function (n) { var ws = wfState(fileOf(n)); s = worst(s, ws.st === 'idle' ? 'na' : ws.st); o.lines.push([n, stTxt(ws.st) + (ws.real ? ' · ' + mdhm(ws.real.st) : '')]); }); o.st = s; }
     else if (id === 'relay') { var chs = (S.cat && S.cat.relay) || [], fresh = 0, exp = 0, s2 = 'ok', any = Object.keys(S.hb).length;
-      chs.forEach(function (c) { var a = relayAge(c.k), on = inHours(c.hours); if (on) exp++; if (a != null && a < 3 * MIN) fresh++; if (on && (a == null || a > 5 * MIN)) s2 = worst(s2, 'late'); o.lines.push([c.t, a == null ? (on ? '맥박 없음' : '쉬는 시간') : (a < 90e3 ? '방금' : ago(S.hb[c.k])) + (on ? '' : ' · 쉬는 시간')]); });
-      o.st = !S.hbAt ? 'na' : (exp && !any ? 'stop' : exp ? s2 : 'ok'); o.sum = '지금 받는 채널 ' + fresh + '개' + (exp ? ' / 시간대 안 ' + exp + '개' : ''); }
+      // 2026-12-09: 자료 수집 현황(datahub judge.js)과 같은 기준 — 채널마다 등록부 hbmax(없으면 3분)로 '받는 중'을 세고,
+      // 판정이 있으면 그 채널을 읽는 자료의 판정을 따른다(받는 워크플로가 실행 사이라 조용한 것은 고장이 아님). 판정이 없을 때만 5분(또는 hbmax) 넘음으로 본다.
+      chs.forEach(function (c) { var a = relayAge(c.k), on = inHours(c.hours), hm = 0, js = null;
+        ((S.dh && S.dh.ds) || []).forEach(function (d) { if (d.hb !== c.k) return; if (d.hbmax) hm = Math.max(hm, d.hbmax * 1000); var x = S.judged && S.judged[d.id]; if (x) { var m = x.j.s === 'late' || x.j.s === 'stop' ? 'late' : x.j.s === 'rest' ? 'rest' : 'ok'; js = js ? worst(js, m) : m; } });
+        var bad = on && (js ? js === 'late' : (a == null || a > Math.max(5 * MIN, hm)));
+        if (on) exp++; if (a != null && a < (hm || 3 * MIN)) fresh++; if (bad) { s2 = worst(s2, 'late'); o.bad = (o.bad || 0) + 1; }
+        o.lines.push([c.t, a == null ? (on ? (js === 'rest' ? '맥박 없음 · 실행 사이' : '맥박 없음') : '쉬는 시간') : (a < 90e3 ? '방금' : ago(S.hb[c.k])) + (on ? (bad ? ' · 늦음' : js === 'rest' && a >= (hm || 3 * MIN) ? ' · 실행 사이' : '') : ' · 쉬는 시간')]); });
+      o.judged = !!S.judged; o.st = !S.hbAt ? 'na' : (exp && !any ? 'stop' : exp ? s2 : 'ok'); o.sum = '지금 받는 채널 ' + fresh + '개' + (exp ? ' / 시간대 안 ' + exp + '개' : '') + (o.bad ? ' · 늦은 채널 ' + o.bad + '개' : ''); }
     else if (id === 'wake') { var wk = (S.live && S.live.wake) || {}, info = (S.I.tool.wake || {}).info || {}; o.st = wk.active || info.active ? 'ok' : 'stop'; o.lines.push(['켜짐', (wk.active || info.active) ? '켜짐(' + (wk.since || info.since || '') + '부터)' : '꺼짐'], ['깨우는 칸', (wk.entries || info.entries || '–') + '칸 · 워크플로 ' + (info.n || '–') + '개']); }
     else if (id === 'hubw') { o.st = S.mode === 'worker' ? 'ok' : S.mode === 'direct' ? 'late' : 'na'; o.lines.push(['지금 쓰는 길', S.mode === 'worker' ? '창구(15초)' : S.mode === 'direct' ? 'GitHub 직접(창구 안 됨)' : S.mode === 'saved' ? '저장된 값' : '확인 중'], ['토큰 남은 조회', S.rlW != null ? S.rlW + '번/시간' : '–']); }
     else if (id === 'kakao') { var kl = S.live && S.live.kakao && S.live.kakao.last; o.st = 'ok'; o.lines.push(['대시보드 카톡 마지막', kl || '확인 불가']); ['ops-notify.yml', 'ai-board-alert.yml', 'pc-notify.yml', 'usx-alert.yml'].forEach(function (f) { var ws = wfState(f); if (ws.real) o.lines.push([f.replace('.yml', ''), mdhm(ws.real.st) + ' · ' + (ws.real.c === 's' ? '보냄' : isFail(ws.real.c) ? '실패' : '취소')]); if (ws.st === 'stop') o.st = 'stop'; }); }
@@ -311,7 +317,8 @@
     if (S.judged) Object.keys(S.judged).forEach(function (k) { var x = S.judged[k]; if (x.j.s === 'stop' || x.j.s === 'late') P.push({ sev: x.j.s, k: 'ds', id: k, t: x.d.n + ' — ' + x.j.t, why: x.j.why, g: x.d.g }); });
     claudeFails().forEach(function (t) { P.push({ sev: 'stop', k: 'ct', t: t.name + ' — 실패', why: t.why || t.stT, at: parseKst(t.fired) }); });
     ['repair', 'upgrade', 'judge', 'paper', 'lab'].forEach(function (id) { var mk = liveOf(id); if (mk && (mk.state === 'failed' || mk.state === 'stopped') && now - (parseKst(mk.ended) || 0) < 26 * HOUR) P.push({ sev: 'stop', k: 'ag', id: id, t: (S.I.ag[id] || {}).t + ' — ' + (mk.state === 'failed' ? '실패' : '멈춤'), why: mk.note }); });
-    var rt = toolState('relay'); if (rt.st === 'late' || rt.st === 'stop') P.push({ sev: rt.st, k: 'tool', id: 'relay', t: '실시간 중계 — 맥박이 끊긴 채널', why: rt.sum });
+    var rt = toolState('relay');   // 판정이 있으면 늦은 채널은 위의 자료 줄로 이미 나옴 — 중계 전체가 조용할 때(또는 판정이 없을 때)만 따로 올림
+    if (rt.st === 'stop' || (rt.st === 'late' && !rt.judged)) P.push({ sev: rt.st, k: 'tool', id: 'relay', t: rt.st === 'stop' ? '실시간 중계 — 모든 채널 맥박 없음' : '실시간 중계 — 맥박이 끊긴 채널', why: rt.sum });
     var pc = toolState('pc'); if (pc.st === 'stop') P.push({ sev: 'stop', k: 'tool', id: 'pc', t: 'PC 분봉 수집기 — 26시간 넘게 알림 없음' });
     P.sort(function (a, b) { return (RANK[b.sev] - RANK[a.sev]) || ((b.at || 0) - (a.at || 0)); });
     return P;
