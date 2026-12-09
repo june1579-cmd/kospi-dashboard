@@ -238,6 +238,24 @@
    ]
   },
   {
+   "id": "stockpat",
+   "label": "종목 패턴",
+   "workflows": [
+    "stockpat",
+    "stockpat-rt",
+    "stockpat-probe"
+   ],
+   "fresh": [
+    {
+     "br": "main",
+     "path": "docs/stockpat/data/stockpat.json",
+     "label": "종목 패턴 웹판 요약",
+     "max_h": 30,
+     "trading_only": true
+    }
+   ]
+  },
+  {
    "id": "paper",
    "label": "모의투자 연구소",
    "workflows": [

@@ -86,6 +86,14 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 @media (max-width:760px){.sp .grp{grid-template-columns:1fr}}
 .sp .mini{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .sp .mini .k{font-size:12px;color:var(--mut)}
+.sp .cards{display:none}
+.sp .cardrow{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin:6px 0;cursor:pointer}
+.sp .cardrow.sel{border-color:var(--hl)}
+.sp .cardrow .l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.sp .cardrow .l2{display:flex;justify-content:space-between;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap;font-size:12.5px}
+.sp .cardrow .ps{display:flex;gap:4px;align-items:center}
+.sp .cardrow .ps .xs{margin-right:1px}
+@media (max-width:640px){.sp .tblwrap{display:none}.sp .cards{display:block}}
 .sp .footer{margin-top:34px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut)}
 </style>
 </head>
@@ -127,7 +135,8 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 </div>
 <div class="bar" id="filters" role="group" aria-label="고르기"></div>
 <div class="bar"><input id="addq" placeholder="직접 추가: 종목명 또는 6자리 코드" aria-label="직접 추가" style="flex:1;min-width:180px"><button id="addbtn">내 종목에 추가</button><span id="addmsg" class="sm mut"></span></div>
-<div class="scroll" style="max-height:620px"><table id="tbl"></table></div>
+<div class="scroll tblwrap" style="max-height:620px"><table id="tbl"></table></div>
+<div class="cards" id="cards"></div>
 <p class="xs mut" id="tblnote"></p>
 
 <section id="det" hidden>
@@ -247,6 +256,13 @@ function table(){
   });
   $('tbl').innerHTML=h;
   Array.prototype.forEach.call($('tbl').querySelectorAll('tr.clk'),function(tr){tr.onclick=function(){openStock(tr.getAttribute('data-c'))}});
+  /* 휴대폰: 표 대신 두 줄 카드(같은 자료) */
+  var ch='';shown.slice(0,F.q||F.g!=='all'?300:150).forEach(function(r){var lv=liveOf(r.code),cur=lv&&fin(lv.p)?lv.p:r.c,chg=lv&&fin(lv.r)?lv.r:r.r1;var main=r.lead||r.driver;
+    ch+='<div class="cardrow'+(SEL===r.code?' sel':'')+'" data-c="'+r.code+'"><div class="l1"><span class="nm"><b>'+esc(r.name)+'</b><span class="xs mut">'+r.code+'</span>'+(mine(r)?' <span class="tag">내 종목</span>':'')+'</span><span class="num">'+won(cur)+' <span class="'+cls(chg)+'">'+pct(chg,2)+'</span></span></div>'
+      +'<div class="l2"><span>'+(main?esc(gname(main))+(r.state?' <span class="chip '+(r.state==='매집'?'b':r.state==='분산'?'s':'')+'">'+r.state+'</span>':''):'<span class="mut">'+esc(r.last&&!fin(r.c)?r.last:'—')+'</span>')+((r.pat||[]).length?' <span class="xs mut">패턴 '+r.pat.length+'</span>':'')+'</span>'
+      +'<span class="ps"><span class="xs mut">1일</span>'+prob(fin(r.p1a)?r.p1a:r.p1)+'<span class="xs mut">5일</span>'+prob(r.p5)+'<span class="xs mut">20일</span>'+prob(r.p20)+'</span></div></div>'});
+  $('cards').innerHTML=ch;
+  Array.prototype.forEach.call($('cards').querySelectorAll('.cardrow'),function(el){el.onclick=function(){openStock(el.getAttribute('data-c'))}});
   $('tblnote').innerHTML=L.length+'종목 중 '+shown.length+'개 표시 · 1일↑ 에 * 이 붙은 것은 시장 보정 전 값(통합 결론 값이 없거나 날짜가 다를 때) · 확률 칸 색: 55% 이상 빨강, 45% 이하 파랑 · 주도 주체 = 선행(앞서 움직여 온) 주체가 있으면 그것, 없으면 가격 주체 · 상태 = 그 주체의 5일 순매수가 평소보다 1σ 넘게 많으면 매집, 적으면 분산.';
 }
 
