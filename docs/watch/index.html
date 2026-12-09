@@ -177,7 +177,17 @@ const STATIC = !!SNAP || !/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(lo
 const QS = new URLSearchParams(location.search);
 const CH = ((QS.get('ch') || 'watch').replace(/[^a-z0-9-]/g, '')) || 'watch';
 const SP = {VERDICT: {n: '통합 결론', k: 'v'}, KOSPI: {n: '코스피', k: 'i'}, KOSDAQ: {n: '코스닥', k: 'i'}, K200: {n: '코스피200', k: 'i'}, K200F: {n: '코스피200 선물', k: 'f'},
-  QQQ: {n: 'QQQ 나스닥100', k: 'u'}, SOXX: {n: 'SOXX 반도체', k: 'u'}, NVDA: {n: '엔비디아', k: 'u'}, MU: {n: '마이크론', k: 'u'}};
+  QQQ: {n: 'QQQ 나스닥100', k: 'u'}, SOXX: {n: 'SOXX 반도체', k: 'u'}, NVDA: {n: '엔비디아', k: 'u'}, MU: {n: '마이크론', k: 'u'}, SKHY: {n: 'SK하이닉스 ADR', k: 'u'}};
+// 2026-12-10 사용자 "하이닉스 adr" — 나스닥 SKHY(ADR 10주 = 본주 1주). 본주 환산 = ADR 값 × 10 × 원달러, 본주(SK하이닉스 000660) 지금 값과의 차이(%)를 함께 보임
+const ADR = {SKHY: {code: '000660', per: 10, nm: 'SK하이닉스'}};
+function adrCalc(key) {        // {w 본주 환산 원, kp 본주 값, pr 차이 %, fx} — 값이 하나라도 없으면 why 만
+  const a = ADR[key]; if (!a) return null;
+  const o = Q[key] || {}, k = Q[a.code] || {}, fx = ST && ST.fx;
+  if (o.p == null) return {a, why: 'ADR 값 확인 불가'};
+  if (!fx || !fx.r) return {a, why: '원달러 확인 불가'};
+  if (k.p == null) return {a, why: '본주 값 확인 불가'};
+  const w = o.p * a.per * fx.r; return {a, w, kp: k.p, kt: k.t || k.tob || '', pr: (w / k.p - 1) * 100, fx};
+}
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const nf0 = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 0});
@@ -264,6 +274,7 @@ function ivLine(kind, key) {
     const c = m.ct; return `외 <b class="${cls(c['외국인'])}">${fmtQ(c['외국인'], 1)}</b> 기 <b class="${cls(c['기관 합계'])}">${fmtQ(c['기관 합계'], 1)}</b> 개 <b class="${cls(c['개인'])}">${fmtQ(c['개인'], 1)}</b> 계약`;
   }
   if (kind === 'i') return '투자자 — (코스피200 지수는 시장 투자자별 없음)';
+  if (kind === 'u' && ADR[key]) { const x = adrCalc(key); return x.why ? `본주 환산 — ${x.why}` : `본주 대비 <b class="${cls(x.pr)}">${x.pr >= 0 ? '+' : ''}${x.pr.toFixed(1)}%</b> · 환산 ${nf0.format(x.w)}원`; }
   return '투자자별 공개 없음';
 }
 function upd(i) {
@@ -309,7 +320,7 @@ function spark(svg, key) {
 function schedule(keys) { for (const k of keys) dirty.add(k); if (!rafOn) { rafOn = true; requestAnimationFrame(flush); } }
 function flush() {
   rafOn = false; const ks = dirty; dirty = new Set();
-  cells.forEach((c, i) => { if (c && (ks.has(c.c) || ks.has('*') || (ks.has('mk') && (kindOf(c) === 'i' || kindOf(c) === 'f')))) upd(i); });
+  cells.forEach((c, i) => { if (c && (ks.has(c.c) || ks.has('*') || (ks.has('mk') && (kindOf(c) === 'i' || kindOf(c) === 'f')) || (ADR[c.c] && ks.has(ADR[c.c].code)))) upd(i); });   // ADR 칸은 본주 값이 바뀌어도 다시
   if (detIdx != null && (ks.has('*') || ks.has((cells[detIdx] || {}).c) || ks.has('mk'))) renderDetail(false);
 }
 
@@ -608,7 +619,7 @@ function removeAt(i) { if (!cells[i]) return; const nm = cells[i].n || cells[i].
 
 // ── 넣기(검색) ──
 let MASTER = null, MASTER_N = null, addIdx = null;
-const SP_LIST = Object.entries(SP).map(([c, v]) => ({k: 'x', c, n: v.n, tag: v.k === 'v' ? '통합 결론 판' : v.k === 'i' ? '지수' : v.k === 'f' ? '선물(주간·야간 자동)' : '미국'}));
+const SP_LIST = Object.entries(SP).map(([c, v]) => ({k: 'x', c, n: v.n, tag: v.k === 'v' ? '통합 결론 판' : v.k === 'i' ? '지수' : v.k === 'f' ? '선물(주간·야간 자동)' : ADR[c] ? `미국 나스닥 ADR ${c} · 10주 = 본주 1주` : '미국'}));
 async function openAdd(i) {
   addIdx = i; $('da-sub').textContent = `${i + 1}번 칸${i < 40 ? ' · 위쪽 40칸(호가 즉시)' : ''}`; $('da-q').value = ''; renderRes(''); $('d-add').showModal(); setTimeout(() => $('da-q').focus(), 60);
   if (!MASTER) { try { const r = await fetch('data/master.json', {cache: 'force-cache'}); const j = await r.json(); MASTER = j.s || []; MASTER_N = MASTER.map((s) => norm(s[1])); renderRes($('da-q').value); } catch (e) { MASTER = []; MASTER_N = []; renderRes($('da-q').value); } }
@@ -713,6 +724,15 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
     const m = MK.K200F; const rr = (n, kk) => `<tr><td>${n}</td><td class="n ${cls(m.ct[kk])}">${(m.ct[kk] > 0 ? '+' : '') + nf0.format(m.ct[kk] || 0)}</td><td class="n ${cls((m.eok || {})[kk])}">${fmtE((m.eok || {})[kk])}</td></tr>`;
     h += `<table><thead><tr><th>구분</th><th class="n">순매수(계약)</th><th class="n">금액</th></tr></thead><tbody>${rr('외국인', '외국인')}${rr('기관 합계', '기관 합계')}${rr('개인', '개인')}</tbody></table><p class="mut sm">${esc(m.t || '')} 기준 · 돈의 흐름 실시간 값</p>`;
   } else h += `<p class="mut sm">${kind === 'u' ? '미국은 투자자별 실시간 자료가 공개되지 않습니다.' : kind === 'f' ? '야간 선물은 투자자별 실시간 자료가 없습니다.' : '확인 불가'}</p>`;
+  if (kind === 'u' && ADR[key]) {   // ADR — 본주 환산 차이
+    const x = adrCalc(key), a = ADR[key];
+    h += `<h3>본주 환산(${esc(a.nm)} ${a.code})</h3>`;
+    h += x.why ? `<p class="mut sm">${esc(x.why)} — 값이 모이면 계산합니다.</p>` :
+      `<table><tr><th>ADR × ${a.per} × 원달러</th><td class="n">${nf2.format(o.p)} × ${a.per} × ${nf2.format(x.fx.r)} = <b>${nf0.format(x.w)}원</b></td></tr>
+<tr><th>본주 지금 값</th><td class="n">${nf0.format(x.kp)}원${x.kt ? ` <span class="mut">${esc(x.kt)}</span>` : ''}</td></tr>
+<tr><th>본주 대비</th><td class="n"><b class="${cls(x.pr)}">${x.pr >= 0 ? '+' : ''}${x.pr.toFixed(2)}%</b></td></tr></table>
+<p class="mut sm">ADR ${a.per}주 = 본주 1주(공시). 원달러 ${nf2.format(x.fx.r)}(${esc(x.fx.src || '')} ${esc(x.fx.at || '')}). ADR 값은 미국 시각 체결(${esc(o.stg || '세션 —')}), 본주는 한국 시각 체결이라 두 값의 시각이 다를 수 있습니다. 본주를 ADR 로 바꾸는 데 제약이 있어 차이가 이어질 수 있습니다.</p>`;
+  }
   $('dt-body').innerHTML = h; bigChart(key, kind);
 }
 function bigChart(key, kind) {

@@ -33,14 +33,16 @@ from datetime import datetime, timedelta, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, 'usx'))
 from reach.kis import KIS, front_code      # noqa: E402
+from usx import sessions as USS             # noqa: E402  미국 세션(야간 세션·프리마켓·정규장·애프터마켓) — 2026-12-10 SK하이닉스 ADR
 
 KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
 Q = '/uapi/domestic-stock/v1/quotations/'; FQ = '/uapi/domestic-futureoption/v1/quotations/'; OQ = '/uapi/overseas-price/v1/quotations/'
 RELAY = os.environ.get('RT_RELAY_URL', 'https://kospi-rt-relay.june1579.workers.dev').rstrip('/'); RKEY = os.environ.get('RT_RELAY_KEY', '')
 CH = os.environ.get('WATCH_CH', 'watch')
 SPECIAL = {'VERDICT': '통합 결론', 'KOSPI': '코스피', 'KOSDAQ': '코스닥', 'K200': '코스피200', 'K200F': '코스피200 선물',
-           'QQQ': 'QQQ 나스닥100', 'SOXX': 'SOXX 반도체', 'NVDA': '엔비디아', 'MU': '마이크론'}
-US_SYM = ('QQQ', 'SOXX', 'NVDA', 'MU')
+           'QQQ': 'QQQ 나스닥100', 'SOXX': 'SOXX 반도체', 'NVDA': '엔비디아', 'MU': '마이크론', 'SKHY': 'SK하이닉스 ADR'}
+US_SYM = ('QQQ', 'SOXX', 'NVDA', 'MU', 'SKHY')
+ADR = {'SKHY': ('000660', 10)}      # 2026-12-10 사용자 "하이닉스 adr" — 나스닥 SKHY, ADR 10주 = 본주 1주(공시). 본주 값·원달러로 본주 환산 차이를 웹판이 계산
 IDX_CODE = {'KOSPI': '0001', 'KOSDAQ': '1001', 'K200': '2001'}
 DEFAULT = [{'k': 'x', 'c': c, 'n': SPECIAL[c]} for c in ('VERDICT', 'KOSPI', 'K200F', 'KOSDAQ', 'QQQ')] + [None] * 95
 GB = {'1': '09:30', '2': '10:00', '3': '11:20', '4': '13:20', '5': '14:30'}
@@ -98,6 +100,7 @@ class St:
     ser = {}               # 열쇠 → {x0, x1, b, ss, pts{분: 값}}
     dirty = set(); inv_dirty = set(); mk_dirty = False; sa_now = True
     feeds = {}; ws = {'on': False, 'n': 0, 'msgs': 0, 'why': '시작 전'}
+    usx_seen = {}; fx = None             # usx 채널이 값을 준 미국 종목별 마지막 시각 · 원달러 {r, at, src}
     cad = {}; started = False; stop = False; newer = None; ws_resync = False
     est_last = None; fin_last = None; sent = 0; last_q_msg = None; last_sa_msg = None
     q_every = 3.0; slow_until = 0.0
@@ -133,6 +136,8 @@ def apply_union(j, cells=None):
 
 def apply_lists(st, top, sp, v, cells=None):
     if 'VERDICT' in sp: sp = set(sp) | {'KOSPI'}     # 2026-12-10 통합 결론 칸의 장중 상승 확률 선은 코스피 장중 값으로 계산 — 코스피 칸이 없어도 모음
+    for a_, (code_, _n) in ADR.items():                # 2026-12-10 ADR 칸이 있으면 본주(SK하이닉스)도 모음 — 본주 환산 차이 계산용
+        if a_ in sp and code_ not in st: st = list(st) + [code_]
     with S.lock:
         if isinstance(cells, list) and len(cells) == 100: S.cells = cells      # 마지막으로 바뀐 기기의 칸 — claude.ai 사본에 그대로 보임
         S.cfg_v = v
@@ -339,9 +344,9 @@ def do_fut_ob(k, code, mkt):
             'tob': f'{t[:2]}:{t[2:4]}:{t[4:6]}' if len(t) >= 6 else None}
 
 
-def do_us(k, sym):
-    """해외 호가(10단계) — 가격·기준가·매수/매도 10단계 잔량 합. KIS 기준가(base) 그대로."""
-    r = k.get(OQ + 'inquire-asking-price', 'HHDFS76200100', {'AUTH': '', 'EXCD': 'NAS', 'SYMB': sym}, tries=1)
+def do_us(k, sym, ex='NAS'):
+    """해외 호가(10단계) — 가격·기준가·매수/매도 10단계 잔량 합. KIS 기준가(base) 그대로. ex = NAS(나스닥) · BAQ(야간 세션 대체거래소, 2026-12-10 시험으로 확인)"""
+    r = k.get(OQ + 'inquire-asking-price', 'HHDFS76200100', {'AUTH': '', 'EXCD': ex, 'SYMB': sym}, tries=1)
     if r.get('rt_cd') != '0': return None
     o1, o2 = one(r, 'output1'), one(r, 'output2')
     last = fnum(o1.get('last')); base = fnum(o1.get('base'))
@@ -351,6 +356,46 @@ def do_us(k, sym):
            'a1': fnum(o2.get('pask1')), 'b1': fnum(o2.get('pbid1')), 'tob': f'{t[:2]}:{t[2:4]}:{t[4:6]}' if len(t) >= 6 else None}
     if last: out.update({'p': last, 'kb': base})
     return out
+
+
+def us_round(k, us, usx_fresh, usref):
+    """미국 한 바퀴 — 호가 합(+ usx 가 값을 주지 않는 종목은 값까지). 야간 세션에는 대체거래소(BAQ) 호가, 그 세션 체결이 아직 없으면 값은 나스닥 쪽 마지막 체결"""
+    try: ust, utd = USS.stage()
+    except Exception: ust, utd = None, None
+    on0 = None
+    if ust == 'overnight':
+        try: on0 = USS.sessions(utd)['overnight'][0].astimezone(KST).strftime('%H:%M:%S')
+        except Exception: on0 = None
+    for sym in us:
+        from_usx = usx_fresh and time.time() - S.usx_seen.get(sym, 0) < 30
+        v = do_us(k, sym, 'BAQ') if ust == 'overnight' else None
+        if v is not None and not (v.get('a') or v.get('d')): v = None                      # 대체거래소 호가가 비면 나스닥 쪽
+        if v is not None and 'p' in v and not from_usx and not (on0 and v.get('tob') and on0 <= v['tob'] <= now().strftime('%H:%M:%S')):
+            w = do_us(k, sym, 'NAS')                                                       # 이 세션 체결이 아직 없음 — 값은 나스닥 쪽 마지막 체결
+            if w and 'p' in w: v['p'], v['kb'] = w['p'], w.get('kb') or v.get('kb')
+        if v is None: v = do_us(k, sym, 'NAS')
+        if not v: continue
+        set_ob(sym, v.pop('a'), v.pop('d'), v.pop('a1'), v.pop('b1'), 'r', v.pop('tob', None))
+        if 'p' in v and not from_usx:
+            kb = v.pop('kb', None); usref[sym] = kb or usref.get(sym)
+            b = usref.get(sym); r = round((v['p'] / b - 1) * 100, 3) if b else None
+            setq(sym, {'p': v['p'], 'b': b, 'r': r, 'bs': 'kis', 'live': True, 'stg': USS.NAMES.get(ust) if ust else None}, 'r'); put_pt(sym, v['p'], b)
+
+
+def do_fx(k):
+    """원달러 — 야후 KRW=X 1분(가장 새 값, 3시간 안), 안 되면 한국투자 해외 현재가상세의 당일환율(t_rate, 하루 한 값). ADR 본주 환산용 — 둘 다 안 되면 비움(확인 불가)"""
+    try:
+        j = json.loads(urllib.request.urlopen(urllib.request.Request('https://query1.finance.yahoo.com/v8/finance/chart/KRW=X?interval=1m&range=1d', headers={'User-Agent': 'Mozilla/5.0'}), timeout=8).read())
+        m = j['chart']['result'][0]['meta']; r = fnum(m.get('regularMarketPrice')); ts = m.get('regularMarketTime')
+        if r and 900 < r < 2500 and ts and time.time() - ts < 3 * 3600:
+            S.fx = {'r': round(r, 2), 'at': datetime.fromtimestamp(ts, KST).strftime('%H:%M'), 'src': '야후 KRW=X', 'ts': time.time()}; return
+    except Exception as e: log('원달러(야후) 실패', type(e).__name__)
+    try:
+        o = one(k.get(OQ + 'price-detail', 'HHDFS76200200', {'AUTH': '', 'EXCD': 'NAS', 'SYMB': next(iter(ADR))}, tries=1))
+        r = fnum(o.get('t_rate'))
+        if r and 900 < r < 2500: S.fx = {'r': r, 'at': now().strftime('%m-%d'), 'src': '한국투자 당일환율', 'ts': time.time()}; return
+    except Exception as e: log('원달러(한국투자) 실패', type(e).__name__)
+    if S.fx and time.time() - S.fx.get('ts', time.time()) > 6 * 3600: S.fx = None
 
 
 def add_pts(key, pairs, ss=None):
@@ -446,20 +491,16 @@ def rest_loop(k, A, H):
                 v = do_fut_ob(k, code, 'CM' if night else 'F')
                 if v: set_ob('K200F', v['a'], v['d'], v.get('a1'), v.get('b1'), 'r', v.get('tob'))
                 S.cad['fob'] = 5 if night else 3; continue
-        # 4) 미국 — 낮: 호가 합만 10초(값은 usx), 밤: 값+호가 5초
+        # 4) 미국 — usx 채널이 값을 주는 종목(한국 낮 QQQ·SOXX·NVDA·MU)은 호가 합만 10초, 그 밖(밤 전부 · SK하이닉스 ADR)은 값+호가(5~10초).
+        #    2026-12-10: 야간 세션(한국 낮 11:00~18:00, 여름 10:00~17:00)에는 대체거래소(BAQ) 호가 — 그 세션 체결이 아직 없으면 값은 나스닥 쪽 마지막 체결(애프터마켓)
         us = [x for x in US_SYM if x in sp]
         usx_fresh = time.time() - S.feeds.get('usx', 0) < 30
         if us and t - last['us'] >= (10 if usx_fresh else 5):
             last['us'] = t
-            for sym in us:
-                v = do_us(k, sym)
-                if not v: continue
-                set_ob(sym, v.pop('a'), v.pop('d'), v.pop('a1'), v.pop('b1'), 'r', v.pop('tob', None))
-                if 'p' in v and not usx_fresh:
-                    kb = v.pop('kb'); usref[sym] = kb or usref.get(sym)
-                    b = usref.get(sym); r = round((v['p'] / b - 1) * 100, 3) if b else None
-                    setq(sym, {'p': v['p'], 'b': b, 'r': r, 'bs': 'kis', 'live': True}, 'r'); put_pt(sym, v['p'], b)
-            S.cad['us'] = 10 if usx_fresh else 5; continue
+            us_round(k, us, usx_fresh, usref)
+            S.cad['us'] = 10 if usx_fresh else 5
+            if any(x in ADR for x in us) and t - last.get('fx', 0) >= 60: last['fx'] = t; do_fx(k)
+            continue
         # 5) 외국계 창구·프로그램 — 위쪽 40칸 90초, 나머지 300초(느릴 때 2배)
         if day_on and stocks:
             best = None
@@ -691,6 +732,7 @@ def on_usx(j):
         ts = None
         try: ts = datetime.fromisoformat(f'{bd} {bar}').replace(tzinfo=KST).timestamp() if bd and bar else None
         except Exception: pass
+        S.usx_seen[sym] = time.time()
         setq(sym, {'p': x['p'], 'b': fnum(x.get('ref')), 'r': fnum(x.get('r')), 't': bar, 'live': bool(x.get('live')), 'stg': j.get('stage_ko'), 'hold': bool(j.get('hold')), 'bs': 'usx'}, 'u')
         put_pt(sym, x['p'], fnum(x.get('ref')), ts)
 
@@ -737,7 +779,8 @@ def cq(o):
 def status(k, A):
     f = {n: (round(time.time() - S.feeds[n], 1) if S.feeds.get(n) else None) for n in ('money', 'reach', 'night', 'usx')}
     return {'id': JOB_ID, 'mode': A.mode, 'from': A.frm, 'until': A.until, 'calls': k.calls, 'err': k.errors, 'gap': k.gap, 'slow': time.time() < S.slow_until,
-            'ws': dict(S.ws), 'feeds': f, 'cad': dict(S.cad), 'est_at': S.est_last, 'fin_at': S.fin_last, 'n': {'stocks': len(S.stocks), 'top': len(S.top), 'devs': (S.union_info or {}).get('devs'), 'over': (S.union_info or {}).get('over')}, 'sent': S.sent}
+            'ws': dict(S.ws), 'feeds': f, 'cad': dict(S.cad), 'est_at': S.est_last, 'fin_at': S.fin_last, 'n': {'stocks': len(S.stocks), 'top': len(S.top), 'devs': (S.union_info or {}).get('devs'), 'over': (S.union_info or {}).get('over')}, 'sent': S.sent,
+            'fx': dict(S.fx) if S.fx else None}
 
 
 def build_q(k, A):
@@ -872,7 +915,7 @@ def restore():
 
 
 async def amain(A, k, H):
-    tasks = [asyncio.create_task(publisher(k, A)), asyncio.create_task(ws_loop(A, H)),
+    tasks = [asyncio.create_task(publisher(k, A))] + ([] if os.environ.get('WATCH_NO_WS') else [asyncio.create_task(ws_loop(A, H))]) + [
              asyncio.create_task(feed('own', '/sub?ch=' + CH, lambda j: on_own(j, JOB_ID))),
              asyncio.create_task(feed('money', '/sub?ch=money', on_money)), asyncio.create_task(feed('reach', '/sub', on_default)),
              asyncio.create_task(feed('usx', '/sub?ch=usx', on_usx))]
