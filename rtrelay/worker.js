@@ -10,6 +10,9 @@
 //   · /cfg?ch= — 칸 구성(100칸) 저장. GET 은 누구나, POST 는 편집 비밀번호(처음 저장할 때 정함, 해시만 저장, 1시간 10번 틀리면 막힘).
 //     저장되면 같은 채널 화면·수집기에 {type:"cfg"} 로 바로 알리고 종류 cfg 로 기억한다. /cfgreset?ch= (보내는 쪽 키 필요) = 비밀번호 지우기(잊었을 때).
 //   · 2026-12-09 사용자 "비밀번호 제거": 채널에 '열림'(open) 표시가 있으면 비밀번호 없이 저장하고, 비밀번호를 새로 정할 수도 없다(남이 먼저 잠그지 못하게).
+//   · 2026-12-09 사용자 "컴퓨터마다 각각 다른 관심목록(방어종목의 관심목록처럼)": /cfg?ch=&dev=<기기 번호> 는 그 기기 칸만 저장·읽기(기기 번호는 웹판이 브라우저에 만든 글자).
+//     수집기는 /cfg?ch=&union=1 로 모든 기기 칸을 합친 목록(stocks·top·specials)을 읽고, 저장될 때마다 {type:"cfg", stocks, top, specials} 로 바로 받는다.
+//     30일 동안 열지 않은 기기는 합치기에서 빼고 지운다. 합친 종목 300개까지(넘는 것은 over), 위쪽 40칸 즉시 호가는 가장 최근에 연 기기부터 40종목까지.
 //     열림·닫힘은 /cfgreset 글 {open:true|false} 로만 바꾼다(보내는 쪽 키 — 워크플로 watch-rt task=open_edit·lock_edit). GET /cfg 는 open 을 알려 준다.
 const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 const PRE = { ...CORS, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, authorization", "access-control-max-age": "86400" };
@@ -39,54 +42,88 @@ export class Hub {
     if (this.last === null) { this.last = (await this.ctx.storage.get("last")) || ""; this.pub = this.last ? strip(this.last) : ""; }
   }
   async loadBy(ch) { if (!this.by) this.by = {}; if (!(ch in this.by)) this.by[ch] = (await this.ctx.storage.get("by:" + ch)) || {}; return this.by[ch]; }
-  async cfg(req, ch) {                           // 2026-12-09 관심 100칸 — 칸 구성 저장(채널마다 하나)
+  async cfgShared(ch) {                          // 같이 쓰는 칸 구성(기기 번호 없이) — 처음 기본 칸·옛 화면·기기 목록이 하나도 없을 때
     if (!this.cfgs) this.cfgs = {};
     if (!(ch in this.cfgs)) this.cfgs[ch] = (await this.ctx.storage.get("cfg:" + ch)) || null;
-    const cur = this.cfgs[ch], pinH = await this.ctx.storage.get("pin:" + ch), open = !!(await this.ctx.storage.get("open:" + ch));
-    if (req.method === "GET") return J({ ok: true, ch, v: cur ? cur.v : 0, at: cur ? cur.at : null, cells: cur ? cur.cells : null, pin: !!pinH && !open, open });
-    if (req.method !== "POST") return J({ ok: false, why: "GET·POST 만" }, 405);
-    let b = {}; try { b = JSON.parse(await req.text()); } catch { return J({ ok: false, why: "글 꼴 오류" }, 400); }
-    if (open) {                                  // 열린 채널: 비밀번호 없이 저장(비밀번호 칸은 무시)
-      if (b.check && !Array.isArray(b.cells)) return J({ ok: true, open: true, pin: false, v: cur ? cur.v : 0 });
-      const clean = cleanCells(b.cells);
-      if (!clean) return J({ ok: false, why: "칸은 100개, 칸마다 {k:s|x, c:코드, n:이름}" }, 400);
-      if (b.v !== undefined && cur && Number(b.v) !== cur.v) return J({ ok: false, why: "다른 기기에서 먼저 바뀜", v: cur.v, at: cur.at, cells: cur.cells }, 409);
-      const nv = await this.saveCfg(ch, clean);
-      return J({ ok: true, v: nv.v, at: nv.at, open: true });
-    }
+    return this.cfgs[ch];
+  }
+  async pinGate(ch, b, pinH) {                   // 잠긴 채널의 비밀번호 확인 — 통과면 {first}, 아니면 {resp}
     const pin = String(b.pin || ""); const okPin = (x) => /^[0-9A-Za-z]{4,16}$/.test(x);
-    if (!okPin(pin)) return J({ ok: false, why: "비밀번호는 숫자·영문 4~16자" }, 400);
+    if (!okPin(pin)) return { resp: J({ ok: false, why: "비밀번호는 숫자·영문 4~16자" }, 400) };
     const fk = "pinfail:" + ch; let fail = (await this.ctx.storage.get(fk)) || { n: 0, t: 0 };
     if (Date.now() - fail.t > 3600e3) fail = { n: 0, t: Date.now() };
-    if (fail.n >= 10) return J({ ok: false, why: "비밀번호를 10번 틀려 1시간 동안 막힘" }, 429);
+    if (fail.n >= 10) return { resp: J({ ok: false, why: "비밀번호를 10번 틀려 1시간 동안 막힘" }, 429) };
     let salt = await this.ctx.storage.get("salt:" + ch); if (!salt) { salt = crypto.randomUUID(); await this.ctx.storage.put("salt:" + ch, salt); }
     const h = await sha(salt + "|" + pin);
-    if (pinH && h !== pinH) { fail.n += 1; await this.ctx.storage.put(fk, fail); return J({ ok: false, why: "비밀번호가 다름", left: 10 - fail.n }, 403); }
+    if (pinH && h !== pinH) { fail.n += 1; await this.ctx.storage.put(fk, fail); return { resp: J({ ok: false, why: "비밀번호가 다름", left: 10 - fail.n }, 403) }; }
     if (fail.n) await this.ctx.storage.delete(fk);
     let first = false;
     if (!pinH) { await this.ctx.storage.put("pin:" + ch, h); first = true; }                 // 처음 저장하는 사람이 정한 비밀번호
-    if (b.newpin !== undefined) { const np = String(b.newpin); if (!okPin(np)) return J({ ok: false, why: "새 비밀번호는 숫자·영문 4~16자" }, 400); await this.ctx.storage.put("pin:" + ch, await sha(salt + "|" + np)); }
-    if (b.check && !Array.isArray(b.cells)) return J({ ok: true, pin: true, first, v: cur ? cur.v : 0 });
+    if (b.newpin !== undefined) { const np = String(b.newpin); if (!okPin(np)) return { resp: J({ ok: false, why: "새 비밀번호는 숫자·영문 4~16자" }, 400) }; await this.ctx.storage.put("pin:" + ch, await sha(salt + "|" + np)); }
+    return { first };
+  }
+  async cfg(req, ch, url) {                      // 2026-12-09 관심 100칸 — 칸 구성 저장. &dev=기기 번호 면 그 기기 것(기기마다 따로), &union=1 이면 모든 기기를 합친 목록
+    const pinH = await this.ctx.storage.get("pin:" + ch), open = !!(await this.ctx.storage.get("open:" + ch));
+    const dev = url.searchParams.get("dev");
+    if (dev !== null && !/^[a-z0-9]{6,24}$/.test(dev)) return J({ ok: false, why: "기기 번호 꼴 오류(영문 소문자·숫자 6~24자)" }, 400);
+    if (url.searchParams.get("union") && req.method === "GET") return J(await this.union(ch));
+    const key = dev ? "dcfg:" + ch + ":" + dev : null;
+    const cur = dev ? ((await this.ctx.storage.get(key)) || null) : await this.cfgShared(ch);
+    if (req.method === "GET") {
+      if (dev && cur && Date.now() - (cur.seen || 0) > 3600e3) {    // 열어 본 때(한 시간에 한 번만 적음 · 30일 안 열면 합치기에서 뺌) — 순서가 바뀌어 위쪽 40종목이 달라지면 수집기에 알림
+        cur.seen = Date.now(); await this.ctx.storage.put(key, cur);
+        const u = await this.union(ch); let old = null; try { old = JSON.parse((await this.loadBy(ch)).cfg || "null"); } catch {}
+        if (!old || JSON.stringify(old.top || null) !== JSON.stringify(u.top) || JSON.stringify(old.stocks || null) !== JSON.stringify(u.stocks)) await this.pushUnion(ch, old && Array.isArray(old.cells) ? old.cells : cur.cells);
+      }
+      return J({ ok: true, ch, dev: dev || undefined, v: cur ? cur.v : 0, at: cur ? cur.at : null, cells: cur ? cur.cells : null, pin: !!pinH && !open, open });
+    }
+    if (req.method !== "POST") return J({ ok: false, why: "GET·POST 만" }, 405);
+    let b = {}; try { b = JSON.parse(await req.text()); } catch { return J({ ok: false, why: "글 꼴 오류" }, 400); }
+    let first = false;
+    if (!open) { const g = await this.pinGate(ch, b, pinH); if (g.resp) return g.resp; first = g.first; }   // 열린 채널은 비밀번호 칸을 무시(새로 정할 수도 없음)
+    if (b.check && !Array.isArray(b.cells)) return J({ ok: true, open, pin: !open, first: open ? undefined : first, v: cur ? cur.v : 0 });
     const clean = cleanCells(b.cells);
     if (!clean) return J({ ok: false, why: "칸은 100개, 칸마다 {k:s|x, c:코드, n:이름}" }, 400);
-    if (b.v !== undefined && cur && Number(b.v) !== cur.v) return J({ ok: false, why: "다른 기기에서 먼저 바뀜", v: cur.v, at: cur.at, cells: cur.cells }, 409);
-    const nv = await this.saveCfg(ch, clean);
-    return J({ ok: true, v: nv.v, at: nv.at, first });
+    if (b.v !== undefined && cur && Number(b.v) !== cur.v) return J({ ok: false, why: dev ? "다른 창에서 먼저 바뀜" : "다른 기기에서 먼저 바뀜", v: cur.v, at: cur.at, cells: cur.cells }, 409);
+    let nv;
+    if (dev) { nv = { v: (cur ? cur.v : 0) + 1, at: new Date().toISOString(), seen: Date.now(), cells: clean }; await this.ctx.storage.put(key, nv); await this.pushUnion(ch, clean); }
+    else nv = await this.saveCfg(ch, clean);
+    return J({ ok: true, v: nv.v, at: nv.at, open, first: open ? undefined : first });
   }
-  async saveCfg(ch, clean) {                     // 저장 → 같은 채널 화면·수집기에 바로 알림(종류 cfg 로 기억)
-    if (!this.cfgs) this.cfgs = {};
-    if (!(ch in this.cfgs)) this.cfgs[ch] = (await this.ctx.storage.get("cfg:" + ch)) || null;
-    const cur = this.cfgs[ch];
-    const nv = { v: (cur ? cur.v : 0) + 1, at: new Date().toISOString(), cells: clean };
-    this.cfgs[ch] = nv; await this.ctx.storage.put("cfg:" + ch, nv);
-    const msg = JSON.stringify({ type: "cfg", v: nv.v, at: nv.at, cells: clean });
+  async union(ch) {                              // 모든 기기 목록 합치기 — 가장 최근에 연 기기부터. 위쪽 40칸(즉시 호가)은 그 순서로 40종목까지, 종목은 300개까지
+    const pre = "dcfg:" + ch + ":"; const now = Date.now(); const devs = [];
+    for (const [k, v] of await this.ctx.storage.list({ prefix: pre })) {
+      if (!v || !Array.isArray(v.cells) || now - (v.seen || 0) > 30 * 86400e3) { await this.ctx.storage.delete(k); continue; }
+      devs.push(v);
+    }
+    const nDev = devs.length;
+    const sh = await this.cfgShared(ch); const shAt = sh && sh.at ? Date.parse(sh.at) || 0 : 0;
+    if (sh && Array.isArray(sh.cells) && (now - shAt <= 30 * 86400e3 || !nDev)) devs.push({ seen: shAt, cells: sh.cells });   // 같이 쓰는 구성(옛 화면이 저장하던 곳) — 마지막 저장 뒤 30일까지는 함께 모음, 기기가 하나도 없으면 늘 씀
+    devs.sort((x, y) => (y.seen || 0) - (x.seen || 0));
+    const src = devs.slice(0, 21).map((d) => d.cells);
+    const top = [], stocks = [], sp = new Set(), seen = new Set();
+    for (const cells of src) for (let i = 0; i < 40 && top.length < 40; i++) { const c = cells[i]; if (c && c.k === "s" && !seen.has(c.c)) { seen.add(c.c); top.push(c.c); } }
+    stocks.push(...top);
+    for (const cells of src) for (const c of cells) { if (!c) continue; if (c.k === "x") sp.add(c.c); else if (!seen.has(c.c)) { seen.add(c.c); stocks.push(c.c); } }
+    const over = stocks.length > 300 ? stocks.splice(300) : [];
+    return { ok: true, ch, devs: nDev, stocks, top, specials: [...sp], over, uv: (await this.ctx.storage.get("uv:" + ch)) || 0 };
+  }
+  async pushUnion(ch, lastCells) {               // 합친 목록을 같은 채널 화면·수집기에 바로 알림(종류 cfg 로 기억). cells = 방금 바꾼 칸(claude.ai 사본·옛 화면용)
+    const u = await this.union(ch); const uv = (u.uv || 0) + 1; await this.ctx.storage.put("uv:" + ch, uv);
+    const msg = JSON.stringify({ type: "cfg", v: uv, at: new Date().toISOString(), cells: lastCells, stocks: u.stocks, top: u.top, specials: u.specials, over: u.over, devs: u.devs });
     const by = await this.loadBy(ch); by.cfg = msg; await this.ctx.storage.put("by:" + ch, by);
     for (const s of this.ctx.getWebSockets("s:" + ch)) { try { s.send(msg); } catch {} }
+  }
+  async saveCfg(ch, clean) {                     // 같이 쓰는 칸 구성 저장 → 합친 목록 알림
+    const cur = await this.cfgShared(ch);
+    const nv = { v: (cur ? cur.v : 0) + 1, at: new Date().toISOString(), cells: clean };
+    this.cfgs[ch] = nv; await this.ctx.storage.put("cfg:" + ch, nv);
+    await this.pushUnion(ch, clean);
     return nv;
   }
   async fetchCh(req, url) {                      // 채널(?ch=) — 종류별 마지막 글을 기억, 승인·기기 구분 없음. 같은 방 안에서 꼬리표(c:채널)로만 나눈다
     const ch = url.searchParams.get("ch");
-    if (url.pathname === "/cfg") return this.cfg(req, ch);
+    if (url.pathname === "/cfg") return this.cfg(req, ch, url);
     if (url.pathname === "/cfgreset") {          // 보내는 쪽 키로만: 비밀번호 지우기 + (글에 cells 가 있으면) 칸 구성 저장 — 수집기가 처음 기본 칸을 넣을 때 씀(비밀번호는 사용자가 정하게 둠)
       let b = {}; try { b = JSON.parse((await req.text()) || "{}"); } catch {}
       let nv = null;

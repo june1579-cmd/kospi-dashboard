@@ -101,22 +101,40 @@ class St:
     cad = {}; started = False; stop = False; newer = None; ws_resync = False
     est_last = None; fin_last = None; sent = 0; last_q_msg = None; last_sa_msg = None
     q_every = 3.0; slow_until = 0.0
+    union_info = None; q_rot = 0       # 기기별 목록을 합친 정보 · 종목이 120개 넘을 때 시세를 돌아가며 받는 자리
 
 
 S = St()
 
 
 def apply_cfg(cells, v):
+    """옛 중계(기기 구분 없음) — 칸 100개에서 수집 목록을 뽑는다"""
+    if not isinstance(cells, list) or len(cells) != 100: return False
+    st, top, sp = [], [], set()
+    for i, c in enumerate(cells):
+        if not c: continue
+        if c.get('k') == 's':
+            if c['c'] not in st: st.append(c['c'])
+            if i < TOP and c['c'] not in top: top.append(c['c'])
+        elif c.get('k') == 'x' and c['c'] in SPECIAL: sp.add(c['c'])
+    return apply_lists(st, top, sp, v, cells)
+
+
+def apply_union(j, cells=None):
+    """2026-12-09 사용자 "컴퓨터마다 각각 다른 관심목록" — 중계가 모든 기기 칸을 합친 목록(가장 최근에 연 기기부터, 위쪽 40칸 즉시 호가는 40종목까지, 종목 300개까지)"""
+    ok = lambda c: isinstance(c, str) and 0 < len(c) <= 12
+    st = [c for c in (j.get('stocks') or []) if ok(c)][:300]
+    top = [c for c in (j.get('top') or []) if ok(c) and c in st][:TOP]
+    sp = {c for c in (j.get('specials') or []) if c in SPECIAL}
+    S.union_info = {'devs': j.get('devs'), 'over': len(j.get('over') or [])}
+    cs = j.get('cells') if isinstance(j.get('cells'), list) and len(j['cells']) == 100 else cells
+    return apply_lists(st, top, sp, j.get('v', 0), cs)
+
+
+def apply_lists(st, top, sp, v, cells=None):
     with S.lock:
-        if not isinstance(cells, list) or len(cells) != 100: return False
-        S.cells = cells; S.cfg_v = v
-        st, top, sp = [], [], set()
-        for i, c in enumerate(cells):
-            if not c: continue
-            if c.get('k') == 's':
-                if c['c'] not in st: st.append(c['c'])
-                if i < TOP and c['c'] not in top: top.append(c['c'])
-            elif c.get('k') == 'x' and c['c'] in SPECIAL: sp.add(c['c'])
+        if isinstance(cells, list) and len(cells) == 100: S.cells = cells      # 마지막으로 바뀐 기기의 칸 — claude.ai 사본에 그대로 보임
+        S.cfg_v = v
         changed = (st != S.stocks or top != S.top or sp != S.specials)
         S.stocks, S.top, S.specials = st, top, sp
         for code in list(S.q):
@@ -125,7 +143,8 @@ def apply_cfg(cells, v):
             S.ws_resync = True; S.sa_now = True
             for key in list(S.q):
                 if key in sp or key in st: S.dirty.add(key); SENT.pop(key, None)
-    log(f'칸 구성 v{v}: 종목 {len(st)}개(위쪽 40칸 {len(top)}개) · 특수 {sorted(sp)}')
+    ui = S.union_info or {}
+    log(f'칸 구성 v{v}: 종목 {len(st)}개(위쪽 40칸 {len(top)}개) · 특수 {sorted(sp)}' + (f" · 기기 {ui.get('devs')}대 · 한도 넘음 {ui.get('over')}개" if ui else ''))
     return True
 
 
@@ -246,6 +265,16 @@ def do_quotes(k, codes):
                       'a': fnum(o.get('total_askp_rsqn')), 'd': fnum(o.get('total_bidp_rsqn')), 'a1': fnum(o.get('inter2_askp')), 'b1': fnum(o.get('inter2_bidp')),
                       'n': (o.get('inter_kor_isnm') or '').strip(), 'hc': o.get('hour_cls_code'), 'er': fnum(o.get('intr_antc_cntg_prdy_ctrt')), 'ev': fnum(o.get('intr_antc_vol'))}
     return out, bad
+
+
+def quote_set(stocks, rot):
+    """한 바퀴에 시세 받을 종목 — 120개까지는 전부(3초마다 30종목씩 4번까지), 넘으면 앞 60개(위쪽 40칸 먼저) + 나머지에서 60개씩 돌아가며"""
+    if len(stocks) <= 120: return stocks, 0
+    head, rest = stocks[:60], stocks[60:]
+    if rot >= len(rest): rot = 0
+    part = rest[rot:rot + 60]
+    if len(part) < 60: part += [c for c in rest[:60 - len(part)] if c not in part]
+    return head + part, (rot + 60) % len(rest)
 
 
 def one(r, part='output'):
@@ -377,11 +406,13 @@ def rest_loop(k, A, H):
         # 1) 종목 시세(가격·호가 합) — 3초
         if day_on and stocks and t - last['q'] >= S.q_every:
             gap = t - last['q'] if last['q'] else None; last['q'] = t
-            res, bad = do_quotes(k, stocks)
+            qs, S.q_rot = quote_set(stocks, S.q_rot)
+            res, bad = do_quotes(k, qs)
             for c, v in res.items():
                 a, dd, a1, b1 = v.pop('a'), v.pop('d'), v.pop('a1'), v.pop('b1')
                 setq(c, v, 'r'); set_ob(c, a, dd, a1, b1, 'r'); put_pt(c, v['p'], v.get('b'))
             S.cad['q'] = round(gap, 1) if gap else None; S.cad['q_bad'] = bad
+            S.cad['q_rest'] = round(math.ceil((len(stocks) - 60) / 60) * (gap or S.q_every), 0) if len(stocks) > 120 else None   # 61번째부터 한 바퀴 도는 데 걸리는 초
             if any(c not in bf_seen for c in stocks):           # 새로 들어온 종목 — 오늘 선이 비었으면 앞부분 채우기 줄에
                 for c in stocks:
                     if c in bf_seen: continue
@@ -665,7 +696,8 @@ def on_usx(j):
 
 def on_own(j, my_id):
     t = j.get('type')
-    if t == 'cfg' and isinstance(j.get('cells'), list): apply_cfg(j['cells'], j.get('v', 0))
+    if t == 'cfg' and isinstance(j.get('stocks'), list): apply_union(j)
+    elif t == 'cfg' and isinstance(j.get('cells'), list): apply_cfg(j['cells'], j.get('v', 0))
     elif t in ('q', '_u') and j.get('id') and int(j['id']) > my_id and S.newer is None:
         S.newer = int(j['id']); log('새 작업이 보내기 시작함 — 넘기고 끝냄', S.newer)
 
@@ -690,6 +722,7 @@ async def feed(name, path, fn):
 # ───────────────────────── 보내기 ─────────────────────────
 JOB_ID = int(time.time())
 SENT = {}                  # 열쇠 → 마지막으로 보낸 값(바뀐 칸만 _u 로 보내려고)
+SLIM = ('o', 'h', 'l', 'a1', 'b1', 'er', 'ev', 'hc', 'n', 'src')
 KEEP = ('p', 'b', 'r', 'v', 'm', 'o', 'h', 'l', 'a', 'd', 'a1', 'b1', 'obs', 'tob', 't', 'hc', 'er', 'ev', 'ss', 'code', 'fin', 'live', 'stg', 'hold', 'bs', 'up', 'dn', 'mj', 'n', 'src')
 
 
@@ -703,7 +736,7 @@ def cq(o):
 def status(k, A):
     f = {n: (round(time.time() - S.feeds[n], 1) if S.feeds.get(n) else None) for n in ('money', 'reach', 'night', 'usx')}
     return {'id': JOB_ID, 'mode': A.mode, 'from': A.frm, 'until': A.until, 'calls': k.calls, 'err': k.errors, 'gap': k.gap, 'slow': time.time() < S.slow_until,
-            'ws': dict(S.ws), 'feeds': f, 'cad': dict(S.cad), 'est_at': S.est_last, 'fin_at': S.fin_last, 'n': {'stocks': len(S.stocks), 'top': len(S.top)}, 'sent': S.sent}
+            'ws': dict(S.ws), 'feeds': f, 'cad': dict(S.cad), 'est_at': S.est_last, 'fin_at': S.fin_last, 'n': {'stocks': len(S.stocks), 'top': len(S.top), 'devs': (S.union_info or {}).get('devs'), 'over': (S.union_info or {}).get('over')}, 'sent': S.sent}
 
 
 def build_q(k, A):
@@ -715,6 +748,14 @@ def build_q(k, A):
         for key, o in S.q.items():
             c = cq(o); c.pop('age', None); c.pop('aga', None); SENT[key] = c
         S.dirty.clear(); S.inv_dirty.clear(); S.mk_dirty = False
+        if len(json.dumps(m, ensure_ascii=False, separators=(',', ':'))) > 185000:      # 종목이 아주 많을 때 — 위쪽 40칸·특수 칸 밖 종목은 시가·고가·저가·1호가·예상가를 빼고(다음 바뀜 때 다시 감)
+            keep = set(S.top) | set(S.specials)
+            for key, it in m['items'].items():
+                if key in keep: continue
+                for f_ in SLIM: it.pop(f_, None)
+                if key in SENT: SENT[key] = {kk: vv for kk, vv in SENT[key].items() if kk not in SLIM}
+            S.cad['q_slim'] = True
+        else: S.cad.pop('q_slim', None)
     return m
 
 
@@ -740,8 +781,10 @@ def build_sa():
     items = enc_series(keys, 2)
     m = {'type': 'sa', 'v': 1, 'id': JOB_ID, 'ts': int(time.time() * 1000), 'date': now().strftime('%Y-%m-%d'), 'items': items}
     s = json.dumps(m, ensure_ascii=False, separators=(',', ':'))
-    if len(s) > 185000:                      # 중계 글 한 개 200KB 한도 — 아래쪽 칸은 4분 눈금으로
-        low = [k_ for k_ in keys if k_ not in top]; items.update(enc_series(low, 4)); m['items'] = items
+    low = [k_ for k_ in keys if k_ not in top]; hi = [k_ for k_ in keys if k_ in top]
+    for ls, hs in ((4, 2), (6, 2), (10, 4), (15, 6), (30, 10)):      # 중계 글 한 개 200KB 한도 — 넘으면 아래쪽 칸부터 눈금(분)을 키움
+        if len(s) <= 185000: break
+        items = enc_series(hi, hs); items.update(enc_series(low, ls)); m['items'] = items
         s = json.dumps(m, ensure_ascii=False, separators=(',', ':'))
     return m, s
 
@@ -762,6 +805,7 @@ async def publisher(k, A):
             t_sa = t; S.sa_now = False; sm, ss = build_sa(); S.last_sa_msg = sm; out.append(ss)
         for s in out:
             if A.once: continue
+            if len(s.encode()) > 199000: log('글이 중계 한도(200KB)를 넘어 이번 것은 건너뜀', len(s.encode())); continue
             try:
                 if rws is None:
                     rws = await websockets.connect(RELAY.replace('https://', 'wss://') + '/pub?ch=' + CH, additional_headers={'Authorization': 'Bearer ' + RKEY}, open_timeout=10, max_size=None, ping_interval=None)
@@ -797,12 +841,16 @@ def clock(s, base):
 def init_cfg():
     try: c = rget(RELAY + '/cfg?ch=' + CH)
     except Exception as e: log('칸 구성 읽기 실패', type(e).__name__); return False
-    if c.get('v') and isinstance(c.get('cells'), list): return apply_cfg(c['cells'], c['v'])
-    if RKEY:
+    if not (c.get('v') and isinstance(c.get('cells'), list)) and RKEY:     # 같이 쓰는 구성(새 기기가 처음 받는 칸)이 아직 없으면 기본 1번 줄
         try:
             r = rpost(RELAY + '/cfgreset?ch=' + CH, {'cells': DEFAULT, 'keep_pin': True}, RKEY)
-            log('처음 칸 구성(1번 줄) 넣음', r); return apply_cfg(DEFAULT, r.get('v', 1))
+            log('처음 칸 구성(1번 줄) 넣음', r); c = {'v': r.get('v', 1), 'cells': DEFAULT}
         except Exception as e: log('기본 칸 넣기 실패', type(e).__name__, str(e)[:60])
+    try:
+        u = rget(RELAY + '/cfg?ch=' + CH + '&union=1')
+        if isinstance(u.get('stocks'), list): return apply_union(u, c.get('cells'))      # 기기마다 따로인 목록을 합친 것
+    except Exception as e: log('합친 목록 읽기 실패 — 같이 쓰는 칸으로', type(e).__name__)
+    if c.get('v') and isinstance(c.get('cells'), list): return apply_cfg(c['cells'], c['v'])
     return apply_cfg(DEFAULT, 0)
 
 

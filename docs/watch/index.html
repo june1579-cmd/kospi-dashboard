@@ -43,13 +43,13 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 .wt .edit-tip{font-size:12.5px;margin:0 0 8px;padding:7px 10px;border-radius:8px;background:var(--soft)}
 </style>
 <div class="top">
-  <div><h1>관심 100칸</h1><p class="mut sm" style="margin:2px 0 0">한 줄 5칸 × 20줄 — 칸마다 종목·지수·선물·나스닥·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·호가 10단계 합을 봅니다</p></div>
-  <div class="bar"><button type="button" id="b-edit" aria-pressed="false">편집</button><button type="button" id="b-pin">비밀번호</button><button type="button" id="b-theme" aria-label="밝기 바꾸기">밝기</button></div>
+  <div><h1>관심 100칸</h1><p class="mut sm" style="margin:2px 0 0">한 줄 5칸 × 20줄 — 칸마다 종목·지수·선물·나스닥·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·호가 10단계 합을 봅니다 · 칸 구성은 기기(브라우저)마다 따로 저장</p></div>
+  <div class="bar"><button type="button" id="b-edit" aria-pressed="false">편집</button><button type="button" id="b-dev" title="이 기기 목록 코드·다른 기기 목록 가져오기">이 기기</button><button type="button" id="b-pin">비밀번호</button><button type="button" id="b-theme" aria-label="밝기 바꾸기">밝기</button></div>
 </div>
 <p class="snap" id="snap" hidden></p>
 <p class="err" id="err" hidden></p>
 <div class="live" id="live"><span><span class="dot" id="dot"></span><span id="conn">연결 준비 중</span></span><span id="ages"></span></div>
-<p class="edit-tip" id="edit-tip" hidden>편집 중 — 빈칸을 누르면 넣기, 칸을 누른 뒤 다른 칸을 누르면 자리 바꾸기, × 는 빼기입니다. 위쪽 8줄(40칸)의 종목은 호가가 바뀔 때마다 바로 바뀝니다.</p>
+<p class="edit-tip" id="edit-tip" hidden>편집 중 — 빈칸을 누르면 넣기, 칸을 누른 뒤 다른 칸을 누르면 자리 바꾸기, × 는 빼기입니다. 이 목록은 이 기기(브라우저)에만 저장되고 다른 컴퓨터 목록은 그대로입니다. 위쪽 8줄(40칸)의 종목은 호가가 바뀔 때마다 바로 바뀝니다(여러 기기가 쓰면 가장 최근에 연 기기부터 40종목까지).</p>
 <div class="legend"><span><i style="background:var(--dn)"></i>매도 잔량·순매도·하락</span><span><i style="background:var(--up)"></i>매수 잔량·순매수·상승</span><span>창 = 외국계 창구 순매수 · 프 = 프로그램 순매수 · 외·기·개 = 외국인·기관·개인(장중 가집계, 마감 뒤 확정)</span></div>
 
 <style>
@@ -110,6 +110,7 @@ dialog.wd::backdrop{background:rgba(0,0,0,.45)}
 dialog.wd .in{padding:14px 16px 16px;overflow:auto;max-height:92vh}
 dialog.wd h2{font-size:18px;margin:0;line-height:1.3}
 dialog.wd .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:0 0 8px}
+dialog.wd .hd>button{flex:none;white-space:nowrap}
 dialog.wd button{font:inherit;font-size:13.5px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer;min-height:36px}
 dialog.wd button.pri{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 dialog.wd input{font:inherit;font-size:16px;width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
@@ -143,6 +144,16 @@ dialog.wd .msg{min-height:1.4em;font-size:13px;margin:6px 0}
   <div class="hd"><div><h2 id="da-h">칸에 넣기</h2><div class="mut sm" id="da-sub"></div></div><button type="button" data-close>닫기</button></div>
   <input type="search" id="da-q" placeholder="종목 이름 또는 코드 (예: 삼성전자, 005930, KODEX)" autocomplete="off" enterkeyhint="search">
   <ul class="res" id="da-res"></ul>
+</div></dialog>
+<dialog class="wd" id="d-dev" aria-labelledby="dv-h"><div class="in">
+  <div class="hd"><div><h2 id="dv-h">이 기기의 관심 목록</h2><div class="mut sm">100칸 구성은 기기(브라우저)마다 따로 저장됩니다 — 방어종목 판의 관심목록과 같습니다. 다른 컴퓨터에서 바꿔도 이 기기 목록은 그대로입니다.</div></div><button type="button" data-close>닫기</button></div>
+  <p class="sm" style="margin:6px 0">이 기기 코드 <b id="dv-code" style="font-family:var(--font-mono);font-size:15px;letter-spacing:.04em"></b> <button type="button" id="dv-copy">복사</button></p>
+  <p class="mut sm" id="dv-note"></p>
+  <form id="dv-f"><label class="sm" for="dv-in">다른 기기 목록 가져오기 — 그 기기의 '이 기기' 창에 보이는 코드를 넣으세요. 이 기기 목록이 그 목록으로 바뀌고, 그 기기 목록은 그대로 둡니다.</label>
+  <div style="display:flex;gap:8px;margin-top:6px"><input id="dv-in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="예: k3m9q2w7a8bz" maxlength="24" style="flex:1"><button type="submit" class="pri">가져오기</button></div>
+  <p class="msg" id="dv-msg"></p></form>
+  <p style="margin:4px 0 8px"><button type="button" id="dv-reset">이 기기 목록을 처음 칸(1번 줄)으로</button></p>
+  <p class="mut sm" id="dv-sum"></p>
 </div></dialog>
 <dialog class="wd" id="d-pin" aria-labelledby="dp-h"><div class="in">
   <div class="hd"><div><h2 id="dp-h">편집 비밀번호</h2><div class="mut sm" id="dp-sub"></div></div><button type="button" data-close>닫기</button></div>
@@ -181,6 +192,16 @@ function fmtQ(x, sign) {
 const fmtE = (x) => x == null || !isFinite(x) ? '—' : (x > 0 ? '+' : '') + nf0.format(Math.round(x)) + '억';
 const hhmm = (m) => { const k = ((m + 540) % 1440 + 1440) % 1440; return String(Math.floor(k / 60)).padStart(2, '0') + ':' + String(k % 60).padStart(2, '0'); };   // 언제 어디서 보든 한국 시각
 const store = {get(k) { try { return localStorage.getItem('watch:' + k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('watch:' + k) : localStorage.setItem('watch:' + k, v); } catch (e) {} }};
+
+// ── 기기마다 따로인 목록(2026-12-09 사용자 "컴퓨터마다 각각 다른 관심목록 — 방어종목의 관심목록처럼") ──
+// 이 브라우저에 기기 코드를 하나 만들어 두고, 칸 구성은 중계에 그 코드로 따로 저장한다(이 브라우저에도 사본). 수집 작업은 모든 기기 칸을 합친 종목을 모은다.
+const mkDev = () => { const a = new Uint8Array(12); crypto.getRandomValues(a); return Array.from(a, (b) => 'abcdefghijkmnpqrstuvwyz23456789'[b % 31]).join(''); };
+let DEV = store.get('dev'); if (!/^[a-z0-9]{6,24}$/.test(DEV || '')) { DEV = mkDev(); store.set('dev', DEV); }
+const devKept = store.get('dev') === DEV;           // false = 이 브라우저는 저장이 막혀 있음(사생활 보호 창 등) — 창을 닫으면 코드를 잊음
+const CK = 'cells:' + CH;
+const DEF_CELLS = () => ['VERDICT', 'KOSPI', 'K200F', 'KOSDAQ', 'QQQ'].map((c) => ({k: 'x', c, n: SP[c].n, m: ''})).concat(Array(95).fill(null));
+const cacheGet = () => { try { const c = JSON.parse(store.get(CK) || 'null'); return c && Array.isArray(c.cells) && c.cells.length === 100 ? c : null; } catch (e) { return null; } };
+let UNI = null;                                      // 수집 작업이 모으는 합친 목록 {devs, n, top, over}
 
 // ── 상태 ──
 let cells = Array(100).fill(null), cfgV = 0, pinSet = false, openEdit = false, editing = false, selIdx = null;   // openEdit: 비밀번호 없이 편집(2026-12-09 사용자 "비밀번호 제거")
@@ -251,7 +272,7 @@ function upd(i) {
   else bd.hidden = true;
   const ob = obParts(o), obEl = f(el, 'ob'), obn = f(el, 'obn');
   if (ob) { obEl.children[0].style.width = (100 - ob.pb) + '%'; obEl.children[1].style.width = ob.pb + '%'; obn.innerHTML = `<span class="dn">${fmtQ(ob.a)}</span> · <span class="up">${fmtQ(ob.d)}</span> 매수 ${ob.pb.toFixed(0)}%${o.obs === 'w' ? ' · 즉시' : ''}`; }
-  else { obEl.children[0].style.width = '50%'; obEl.children[1].style.width = '50%'; obn.textContent = kind === 'i' && key === 'K200' ? '호가 — 지수' : '호가 —'; }
+  else { obEl.children[0].style.width = '50%'; obEl.children[1].style.width = '50%'; obn.textContent = kind === 'i' && key === 'K200' ? '호가 — 지수' : kind === 's' && o.p == null && UNI && UNI.over.has(key) ? '수집 한도(종목 300개) 넘어 확인 불가' : '호가 —'; }
   f(el, 'iv').innerHTML = ivLine(kind, key);
   const age = RECV[key] ? (Date.now() - RECV[key]) / 1000 : (o.age != null ? o.age + (qAt ? (Date.now() - qAt) / 1000 : 0) : null);
   f(el, 'tm').innerHTML = `<span class="fz${age != null && age < 20 ? ' on' : ''}"></span>${esc(o.t || o.tob || '—')}`;
@@ -311,7 +332,12 @@ function applyCfg(cs, v) {
   if (v != null && v < cfgV) return;
   const old = cells; cells = cs.map((c) => c && c.c ? c : null); cfgV = v || cfgV;
   cells.forEach((c, i) => { const o = old[i]; if (!o || !c || o.c !== c.c || o.k !== c.k || !cellEls[i].firstChild) mount(i); else { cellEls[i].classList.toggle('sel', selIdx === i); } });
+  if (!STATIC && cfgV) store.set(CK, JSON.stringify({v: cfgV, cells}));     // 이 브라우저 사본(중계에서 이 기기 목록이 지워졌을 때 되살림)
 }
+window.addEventListener('storage', (e) => {            // 같은 브라우저의 다른 창에서 바꾸면 이 창도 따라감
+  if (STATIC || e.key !== 'watch:' + CK || !e.newValue) return;
+  try { const c = JSON.parse(e.newValue); if (c && c.v > cfgV) applyCfg(c.cells, c.v); } catch (err) {}
+});
 function decSA(items) {
   for (const [k, it] of Object.entries(items || {})) {
     let v = 0; const pts = []; (it.v || []).forEach((d, j) => { v += d; pts.push([it.t0 + j * it.s, v]); });
@@ -328,7 +354,10 @@ function liveTail(key, o) {
 }
 function onMsg(j) {
   lastMsg = Date.now();
-  if (j.type === 'cfg') { applyCfg(j.cells, j.v); return; }
+  if (j.type === 'cfg') {      // 칸 구성은 이 기기 것만 씀(중계 알림의 칸은 다른 기기 것일 수 있음) — 수집 작업이 모으는 합친 목록 정보만 받아 둠
+    if (Array.isArray(j.stocks)) { UNI = {devs: j.devs || 0, n: j.stocks.length, top: new Set(j.top || []), over: new Set(j.over || [])}; schedule(['*']); renderSrc(); }
+    return;
+  }
   if (j.type === 'q') {
     qAt = STATIC ? (j.ts || Date.now()) : Date.now(); ST = j.st || ST;
     for (const k of Object.keys(Q)) delete Q[k];
@@ -357,8 +386,19 @@ function connect() {
 }
 setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 25000);
 async function loadCfg() {
-  try { const r = await fetch(RELAY + '/cfg?ch=' + CH, {cache: 'no-store'}); const j = await r.json(); pinSet = !!j.pin; openEdit = !!j.open; applyOpen(); if (Array.isArray(j.cells)) applyCfg(j.cells, j.v); else applyCfg(Array(100).fill(null), 0); }
-  catch (e) { showErr('칸 구성을 읽지 못했습니다 — 실시간 중계에 닿지 않음. 잠시 뒤 다시 시도합니다.'); setTimeout(loadCfg, 8000); }
+  try {
+    const r = await fetch(`${RELAY}/cfg?ch=${CH}&dev=${DEV}`, {cache: 'no-store'}); const j = await r.json();
+    if (!j || !j.ok) throw new Error((j && j.why) || 'cfg');
+    pinSet = !!j.pin; openEdit = !!j.open; applyOpen(); showErr('');
+    if (Array.isArray(j.cells)) { applyCfg(j.cells, j.v); return; }
+    // 이 기기는 처음(또는 30일 넘게 안 열어 지워짐) — 이 브라우저에 남은 칸 → 지금까지 같이 쓰던 칸 → 기본 1번 줄 순서로 시작해 이 기기 목록으로 저장
+    let start = (cacheGet() || {}).cells || null, from = '이 브라우저에 남아 있던 칸';
+    if (!start) { try { const s2 = await (await fetch(`${RELAY}/cfg?ch=${CH}`, {cache: 'no-store'})).json(); if (Array.isArray(s2.cells)) { start = s2.cells; from = '지금까지 같이 쓰던 칸'; } } catch (e) {} }
+    if (!start) { start = DEF_CELLS(); from = '기본 1번 줄'; }
+    cfgV = 0; applyCfg(start, 0);
+    await save(start, `이 기기 목록을 새로 만듦(${from}에서 시작)`);
+  }
+  catch (e) { const c = cacheGet(); if (c && !cfgV) applyCfg(c.cells, 0); showErr('칸 구성을 읽지 못했습니다 — 실시간 중계에 닿지 않음' + (c ? '(이 브라우저에 남은 칸을 보여 줌)' : '') + '. 잠시 뒤 다시 시도합니다.'); setTimeout(loadCfg, 8000); }
 }
 function applyOpen() { $('b-pin').hidden = STATIC || openEdit; }   // 비밀번호 없이 편집이면 비밀번호 단추를 숨김
 function showErr(t) { $('err').hidden = !t; $('err').textContent = t || ''; }
@@ -381,7 +421,7 @@ function renderSrc() {
   const s = ST || {}, fd = s.feeds || {}, c = s.cad || {}, w = s.ws || {};
   const row = (a, b, cc, d) => `<tr><td>${a}</td><td>${b}</td><td class="n">${cc}</td><td>${d || ''}</td></tr>`;
   $('src').innerHTML = `<table><thead><tr><th>항목</th><th>갱신 주기</th><th class="n">마지막</th><th>출처</th></tr></thead><tbody>
-${row('종목 가격·등락·거래량·호가 10단계 합', c.q ? `약 ${c.q}초` : '3초', qAt ? ago((Date.now() - qAt) / 1000) : '—', '한국투자 여러 종목 시세(통합 KRX+NXT, 30종목씩)')}
+${row('종목 가격·등락·거래량·호가 10단계 합', (c.q ? `약 ${c.q}초` : '3초') + (c.q_rest ? ` · 61번째 종목부터는 약 ${c.q_rest}초에 한 번` : ''), qAt ? ago((Date.now() - qAt) / 1000) : '—', '한국투자 여러 종목 시세(통합 KRX+NXT, 30종목씩)')}
 ${row('위쪽 40칸 종목 호가 10단계 합', '바뀔 때마다', w.on ? `켜짐 ${w.n}건` : esc(w.why || '꺼짐'), '한국투자 실시간 호가(모의투자 키 웹소켓, 통합)')}
 ${row('외국계 창구 순매수(종목)', '위쪽 40칸 약 90초 · 나머지 약 5분', '—', '한국투자 회원사(외국계 합계)')}
 ${row('프로그램 순매수(종목)', '같은 주기', '—', '한국투자 종목 프로그램 매매(통합)')}
@@ -392,7 +432,7 @@ ${row('시장 전체 호가 잔량(코스피·코스닥·코스피200)', '10초'
 ${row('코스피200 지수·주간 선물', '체결될 때마다', ago(fd.reach), '장중 도달 확률 지금판(재사용) · 선물 호가 5단계 합은 실시간 호가')}
 ${row('야간 선물(18:00~06:00)', '5초', ago(fd.night), '통합 결론 야간 중계(재사용) · 야간 호가 조회 5초')}
 ${row('QQQ·SOXX·엔비디아·마이크론', '낮 10초 · 밤 5초', ago(fd.usx), '미국 낮 시세(재사용) · 밤은 한국투자 해외 호가(가격·10단계 합)')}
-</tbody></table><p class="mut sm">수집 작업 ${esc(s.mode === 'night' ? '밤' : '낮')} 토막 · 끝 ${esc(s.until || '—')} · 한국투자 호출 ${s.calls ?? '—'}번 · 한도 초과 ${s.err ?? '—'}번 · 보낸 글 ${s.sent ?? '—'}개 · 칸 구성 v${cfgV}</p>`;
+</tbody></table><p class="mut sm">수집 작업 ${esc(s.mode === 'night' ? '밤' : '낮')} 토막 · 끝 ${esc(s.until || '—')} · 한국투자 호출 ${s.calls ?? '—'}번 · 한도 초과 ${s.err ?? '—'}번 · 보낸 글 ${s.sent ?? '—'}개 · 이 기기 칸 v${cfgV}${UNI ? ` · 목록을 쓰는 기기 ${UNI.devs}대 · 모으는 종목 ${UNI.n}개(한도 300${UNI.over.size ? `, 넘은 ${UNI.over.size}개는 확인 불가` : ''})` : ''}</p>`;
 }
 
 // ── 칸 누르기 ──
@@ -439,9 +479,31 @@ $('dp-f').onsubmit = async (e) => {
   if (r.ok) { store.set('pin', np || pin); pinSet = true; const w = pinWait; pinWait = null; $('d-pin').close(); if (w) w(np || pin); else toast(np ? '비밀번호를 바꿨습니다' : '비밀번호 확인됨'); }
   else $('dp-msg').textContent = (r.j && r.j.why) || '저장하지 못했습니다(연결 확인).';
 };
+// ── 이 기기 창: 코드 보기·다른 기기 목록 가져오기·처음 칸으로 ──
+$('b-dev').onclick = () => {
+  if (STATIC) return; $('dv-code').textContent = DEV; $('dv-in').value = ''; $('dv-msg').textContent = '';
+  $('dv-note').textContent = devKept ? '다른 컴퓨터에서 이 목록을 그대로 쓰려면 그 컴퓨터의 이 창에서 이 코드를 넣고 가져오기를 누르세요(복사본이 생기고, 이후에는 각자 따로 바뀝니다).' : '이 브라우저는 저장이 막혀 있어(사생활 보호 창 등) 창을 닫으면 이 코드를 잊습니다 — 코드를 적어 두었다가 다음에 가져오기로 불러오세요.';
+  $('dv-sum').textContent = UNI ? `지금 목록을 쓰는 기기 ${UNI.devs}대 · 수집 작업이 모으는 종목 ${UNI.n}개(모든 기기 합, 한도 300) — 30일 동안 열지 않은 기기 목록은 자동으로 지워집니다.` : '30일 동안 열지 않은 기기 목록은 자동으로 지워집니다.';
+  $('d-dev').showModal();
+};
+$('dv-copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(DEV); $('dv-msg').textContent = '기기 코드를 복사했습니다.'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('dv-code')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); $('dv-msg').textContent = '코드를 골라 두었습니다 — 복사해 쓰세요.'; }
+};
+$('dv-f').onsubmit = async (e) => {
+  e.preventDefault(); const code = $('dv-in').value.trim().toLowerCase().replace(/[^a-z0-9]/g, ''), msg = (t) => { $('dv-msg').textContent = t; };
+  if (!/^[a-z0-9]{6,24}$/.test(code)) { msg('코드는 영문 소문자·숫자 6~24자입니다.'); return; }
+  if (code === DEV) { msg('이 기기의 코드입니다.'); return; }
+  let j = null; try { j = await (await fetch(`${RELAY}/cfg?ch=${CH}&dev=${code}`, {cache: 'no-store'})).json(); } catch (err) { msg('실시간 중계에 닿지 않습니다 — 잠시 뒤 다시 해 주세요.'); return; }
+  if (!j || !Array.isArray(j.cells)) { msg('그 코드의 목록이 없습니다(코드가 다르거나 30일 넘게 열지 않아 지워짐).'); return; }
+  const n = j.cells.filter(Boolean).length;
+  if (!confirm(`그 기기 목록(${n}칸)으로 이 기기 목록을 바꿉니다. 그 기기 목록은 그대로 둡니다.`)) return;
+  if (await save(j.cells, `다른 기기 목록(${n}칸)을 가져옴`)) $('d-dev').close();
+};
+$('dv-reset').onclick = async () => { if (!confirm('이 기기 목록을 처음 칸(1번 줄)으로 되돌립니다. 다른 기기 목록은 그대로입니다.')) return; if (await save(DEF_CELLS(), '이 기기 목록을 처음 칸으로 되돌림')) $('d-dev').close(); };
 $('b-pin').onclick = () => { if (!STATIC) askPin(pinSet ? '비밀번호 확인 또는 바꾸기 — 바꾸려면 아래 버튼을 누르세요.' : null); };
 async function post(body) {
-  try { const r = await fetch(RELAY + '/cfg?ch=' + CH, {method: 'POST', headers: {'content-type': 'text/plain'}, body: JSON.stringify(body)}); let j = null; try { j = await r.json(); } catch (e) {} return {ok: r.ok, status: r.status, j}; }
+  try { const r = await fetch(`${RELAY}/cfg?ch=${CH}&dev=${DEV}`, {method: 'POST', headers: {'content-type': 'text/plain'}, body: JSON.stringify(body)}); let j = null; try { j = await r.json(); } catch (e) {} return {ok: r.ok, status: r.status, j}; }
   catch (e) { return {ok: false, status: 0, j: {why: '실시간 중계에 닿지 않음'}}; }
 }
 let saving = false;
@@ -456,7 +518,7 @@ async function save(next, why) {
       if (r.ok) { if (!openEdit) { store.set('pin', pin); pinSet = true; } applyCfg(next, r.j.v); toast(why + ' — 저장됨'); return true; }
       if (openEdit && r.status === 400 && r.j && /비밀번호/.test(r.j.why || '')) { openEdit = false; applyOpen(); continue; }   // 다시 잠긴 채널이면 비밀번호를 묻는다
       if (r.status === 403) { store.set('pin', null); pin = null; continue; }
-      if (r.status === 409 && r.j && r.j.cells) { applyCfg(r.j.cells, r.j.v); toast('다른 기기에서 먼저 바뀌어 최신 구성을 불러왔습니다 — 한 번 더 해 주세요'); return false; }
+      if (r.status === 409 && r.j && r.j.cells) { applyCfg(r.j.cells, r.j.v); toast('이 기기의 다른 창에서 먼저 바뀌어 최신 구성을 불러왔습니다 — 한 번 더 해 주세요'); return false; }
       showErr((r.j && r.j.why) || '저장하지 못했습니다'); setTimeout(() => showErr(''), 6000); return false;
     }
     return false;
@@ -566,7 +628,7 @@ async function loadSnapFiles() {   // 함께 올린 파일: data/last.json(중�
   L.verdict = V ? vsum(V) : (L.verdict || null); return L;
 }
 async function initStatic() {
-  $('snap').hidden = false; $('snap').textContent = '마지막 저장값을 읽는 중…'; $('b-edit').hidden = true; $('b-pin').hidden = true;
+  $('snap').hidden = false; $('snap').textContent = '마지막 저장값을 읽는 중…'; $('b-edit').hidden = true; $('b-pin').hidden = true; $('b-dev').hidden = true;
   if (!SNAP) SNAP = await loadSnapFiles();
   if (!SNAP) { $('snap').textContent = '저장된 값을 읽지 못했습니다 — 실시간 값은 웹판(관심 100칸)에서 보입니다.'; return; }
   $('snap').textContent = `마지막 저장값 · ${SNAP.saved || '—'} — 실시간 값·칸 넣기/빼기는 웹판(관심 100칸)에서 됩니다.`;
