@@ -241,7 +241,7 @@ function liveOf(c){var t=RT.tick;if(!t||!RT.map)return null;var i=RT.map[c];if(i
 function keyOf(r){var k=F.sort;if(k==='live'){var l=liveOf(r.code);return l&&fin(l.r)?l.r:-9}if(k==='p1a'){return fin(r.p1a)?r.p1a:(fin(r.p1)?r.p1:-9)}var v=r[k];return fin(v)?v:-9}
 function table(){
   if(!rows.length){$('tbl').innerHTML='';return}
-  var L=rows.filter(pass);L.sort(function(a,b){var ma=mine(a)?1:0,mb=mine(b)?1:0;if(F.g==='all'&&ma!==mb)return mb-ma;return keyOf(b)-keyOf(a)});
+  var L=rows.filter(pass),nod=0;if(!F.q){L=L.filter(function(r){if(fin(r.c))return true;nod++;return false})}L.sort(function(a,b){var ma=mine(a)?1:0,mb=mine(b)?1:0;if(F.g==='all'&&ma!==mb)return mb-ma;return keyOf(b)-keyOf(a)});
   var lim=F.q||F.g!=='all'?600:300,shown=L.slice(0,lim);
   var h='<tr><th class="l">종목</th><th>현재가</th><th>오늘</th><th class="l">주도 주체 · 상태</th><th title="1거래일 뒤 종가가 오늘보다 높을 확률(통합 결론 지수 확률로 보정)">1일↑</th><th>5일↑</th><th>20일↑</th><th title="1거래일 동안 시장(지수)보다 더 오를 확률">시장대비</th><th title="걷기 전진 1거래일 적중(검증 날 수)">적중</th><th class="l">오늘 패턴</th><th title="통합 결론·시장 같은 주체 수급·테마 강세가 같은 쪽인 수">교차</th><th class="l">테마</th></tr>';
   shown.forEach(function(r){
@@ -265,7 +265,7 @@ function table(){
       +'<span class="ps"><span class="xs mut">1일</span>'+prob(fin(r.p1a)?r.p1a:r.p1)+'<span class="xs mut">5일</span>'+prob(r.p5)+'<span class="xs mut">20일</span>'+prob(r.p20)+'</span></div></div>'});
   $('cards').innerHTML=ch;
   Array.prototype.forEach.call($('cards').querySelectorAll('.cardrow'),function(el){el.onclick=function(){openStock(el.getAttribute('data-c'))}});
-  $('tblnote').innerHTML=L.length+'종목 중 '+shown.length+'개 표시 · 1일↑ 에 * 이 붙은 것은 시장 보정 전 값(통합 결론 값이 없거나 날짜가 다를 때) · 확률 칸 색: 55% 이상 빨강, 45% 이하 파랑 · 주도 주체 = 선행(앞서 움직여 온) 주체가 있으면 그것, 없으면 가격 주체 · 상태 = 그 주체의 5일 순매수가 평소보다 1σ 넘게 많으면 매집, 적으면 분산.';
+  $('tblnote').innerHTML=L.length+'종목 중 '+shown.length+'개 표시'+(nod?' · 자료가 아직 없는 '+nod+'종목은 숨김(찾기로 볼 수 있음 — 첫 수집이 끝나면 채워짐)':'')+' · 1일↑ 에 * 이 붙은 것은 시장 보정 전 값(통합 결론 값이 없거나 날짜가 다를 때) · 확률 칸 색: 55% 이상 빨강, 45% 이하 파랑 · 주도 주체 = 선행(앞서 움직여 온) 주체가 있으면 그것, 없으면 가격 주체 · 상태 = 그 주체의 5일 순매수가 평소보다 1σ 넘게 많으면 매집, 적으면 분산.';
 }
 
 /* ── 직접 추가 ── */
