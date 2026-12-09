@@ -1,31 +1,33 @@
 {
- "built_at": "2026-12-09T19:39:49+09:00",
- "trigger": "push ",
+ "built_at": "2026-12-09T20:27:42+09:00",
+ "trigger": "workflow_run dashboard-update",
  "marker": "2026-12-09T19:39:28+09:00 저녁",
- "request_applied": true,
+ "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-12-08",
  "kr_last_session": "2026-12-09",
  "stale": [],
- "changed": [],
+ "changed": [
+  "외국인 코스피 20거래일 순매수 -2.84→-2.83(12.9)"
+ ],
  "files_changed": [
   "thresholds",
-  "macro",
-  "runs",
-  "news"
+  "indicators",
+  "history",
+  "runs"
  ],
  "files": {
-  "thresholds": "625016ae09472990cebf5b1449a9bc4199177d8f928fbce879c713631f94d543",
-  "indicators": "4ff4f95ee2675be664f35baaebf6330789a51c9c15ef85ead02419ff81de5cb0",
+  "thresholds": "9a6df8942e6450c4d879b154efdcf3bd2a8ff7613d2dccd22fcab266f48cd7f3",
+  "indicators": "cafb45d7dbf639412b1722b7c30417ff79bc81b930e3f51bfd4d7b5e0584404c",
   "market": "d421f7963e47cc18da058666decd34f356f35460aa8754c9051776c1dd1ae295",
   "margin": "034887047fdd7b35cc310268c8535db9a363c76331b7fe512d3b28014cc8ddaa",
   "forced": "6e630a32dedde51aebc62f6fcfdc42d061f2804101a0164011cefc9ed38402e2",
   "macro": "fc282586b844685529b42d4ce374eb60836463c7d55f3da06dc817e25dce8c6d",
   "events": "ea2f4c7627f61288c629c3bed5f42312789005b2da92b1e0df956f55a74429e3",
-  "history": "2da9283496c712e59e348747832bb4869b04f505bcbcf0639f8d79b44c980f77",
-  "runs": "08f57052cbfb41a2e431d54651169a39418883cb8d4e8f83264eca841a433573",
+  "history": "b15a58cd1bd2e641a931b58dc13f6be7e0c5bc6a6b29a4ebaefe8fc7bfb96ec6",
+  "runs": "aa7e2910892c11442a711c867c4f0132a30d83c2637451401604172f38b432bd",
   "news": "6b521d0a36c9438956fb3312b19737574e6e1c2046488dd7351b67efbc57c2a9",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
