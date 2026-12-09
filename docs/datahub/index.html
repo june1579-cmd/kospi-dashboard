@@ -248,7 +248,7 @@ function paintHb(){
     return '<div class="hb"><div class="n"><i class="dot '+st+'"></i>'+h[1]+'</div><div class="a">'+txt+'</div><div class="w">'+(run?'<span class="c-info">워크플로 도는 중</span>':'쉼')+' · '+h[3]+'</div></div>';}).join('');
 }
 function runList(){var R=L.runs||(S.runs||[]).filter(function(r){return !(r.wf==='datahub.yml'&&r.st!=='completed');}).map(function(r){return {id:r.id,wf:r.wf,name:r.name,title:r.title,st:r.st,cc:r.cc,ev:r.ev,start:DH.parseKst(r.at),end:DH.parseKst(r.end),url:null};});
-  return R.filter(function(r){return r.ev!=='dynamic'&&r.wf!=='pages-build-deployment';});}
+  return R.filter(function(r){return r.ev!=='dynamic'&&r.wf!=='pages-build-deployment'&&r.wf!=='pages.yml';});}
 function evText(e){return {schedule:'예약',workflow_dispatch:'부름',workflow_run:'이어 돎',push:'올림'}[e]||e||'';}
 function paintRuns(){
   var R=runList(),now=Date.now();

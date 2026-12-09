@@ -49,7 +49,7 @@
   "ops-notify.yml": {"do": "업그레이드 에이전트 글을 카카오톡으로 보냄", "kind": "notify"},
   "ops-sync.yml": {"do": "업그레이드 대기열을 수리 요청·웹판 대기열과 맞춤", "kind": "ops"},
   "opt-live.yml": {"do": "코스피200 옵션 행사가별 그날 임시값을 중계·저장(장중·16:25)", "kind": "rt"},
-  "pages.yml": {"do": "웹판 배포(GitHub Actions 방식) — Pages 설정 전환 뒤 사용", "kind": "deploy"},
+  "pages.yml": {"do": "웹판 배포(GitHub Actions 방식) — docs/ 가 바뀐 main 커밋마다, 겹치면 최신 것만(2026-12-09 17:40 전환, 옛 빌드 대신)", "kind": "deploy"},
   "paper-long.yml": {"do": "모의투자 12년 일별 사전 시험(토요일)", "kind": "research"},
   "paper-opt0.yml": {"do": "옵션 만기 계열 1분봉 한꺼번에 받기(손으로·한 번 예약)", "kind": "collect"},
   "paper-try.yml": {"do": "모의투자 시험 계산(아무것도 저장하지 않음)", "kind": "test"},
@@ -103,7 +103,7 @@
  ],
  "tools": [
   {"id": "gha", "t": "GitHub Actions", "where": "GitHub 서버", "do": "워크플로가 도는 곳 — 수집·계산·게시·알림을 맡음(Claude 를 쓰지 않음)", "st": "runs"},
-  {"id": "pages", "t": "GitHub Pages(웹판)", "where": "june1579-cmd.github.io/kospi-dashboard", "do": "docs/ 의 웹판들을 공개 주소로 보여 줌 — docs/ 가 바뀔 때마다 다시 배포", "st": "pages", "wf": ["pages-build-deployment", "pages"]},
+  {"id": "pages", "t": "GitHub Pages(웹판)", "where": "june1579-cmd.github.io/kospi-dashboard", "do": "docs/ 의 웹판들을 공개 주소로 보여 줌 — docs/ 가 바뀐 커밋마다 pages 워크플로가 다시 배포(2026-12-09부터, 전에는 커밋마다 옛 빌드)", "st": "pages", "wf": ["pages-build-deployment", "pages"]},
   {"id": "claude", "t": "Claude 예약 작업", "where": "Claude(클라우드)", "do": "에이전트(수리·업그레이드·연구소·검증단·모의투자·AI 경고판)와 claude.ai 대시보드 게시를 맡음", "st": "claude"},
   {"id": "pc", "t": "PC 분봉 수집기", "where": "사용자 Windows PC (kis/pc/collector.py)", "do": "한국투자로 과거·당일 분봉을 받고 금투협을 읽어 GitHub 로 보냄 — 알림은 pc-notify 가 카톡으로", "sched": "평일 07:50~20:10 초당 2건 이하 · 밤·주말 그대로 (12/09 승인 — PC 반영은 사용자)", "st": "pc", "wf": ["pc-notify", "pc-watchdog", "kofia-pc"]},
   {"id": "kis", "t": "한국투자 Open API", "where": "한국투자증권 (조회만 · 주문 없음)", "do": "시세·분봉·투자자별·옵션 조회 — 토큰은 하루 한 번 받아 보관함(kis-token 가지)에서 꺼내 씀", "sched": "토큰 06:10 · 12:40 보정", "st": "kis", "wf": ["kis-token", "kis-rate-recheck"]},
@@ -142,7 +142,7 @@
    {"id": "a-judge", "lane": "an", "t": "예측 검증단", "sub": "채점 17:51 · 검토 18:37", "wf": ["judge"], "agent": "judge", "g": ["예측·채점 기록"], "link": "judge/"},
    {"id": "a-lab", "lane": "an", "t": "연구소", "sub": "대시보드 연구소 · 통합 예측", "wf": ["lab-ledger", "uni-lab"], "agent": "lab", "link": "research/"},
    {"id": "a-paper", "lane": "an", "t": "모의투자 연구소", "sub": "계산 21:11 · 연구 21:37", "wf": ["paper"], "agent": "paper", "g": ["모의투자 연구소"], "link": "paper/"},
-   {"id": "o-web", "lane": "out", "t": "웹판", "sub": "GitHub Pages", "tool": "pages", "wf": ["pages-build-deployment"]},
+   {"id": "o-web", "lane": "out", "t": "웹판", "sub": "GitHub Pages", "tool": "pages", "wf": ["pages"]},
    {"id": "o-claude", "lane": "out", "t": "claude.ai 대시보드", "sub": "Claude 게시 작업", "agent": "publish"},
    {"id": "o-kakao", "lane": "out", "t": "카카오톡", "sub": "알림 워크플로", "tool": "kakao", "wf": ["ops-notify", "ai-board-alert", "pc-notify", "usx-alert"]}
   ],

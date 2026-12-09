@@ -137,6 +137,7 @@
   }
 
   // ───── 상태 계산
+  function isDeploy(f) { return f === 'pages-build-deployment' || f === 'pages.yml'; }   // 웹판 배포(옛 빌드·2026-12-09부터 pages.yml) — 지금 도는 일·일정표·최근 기록에서 뺌
   function fileOf(name) { var w = S.I && S.I.wfn[name]; return w ? w.file : (name === 'pages-build-deployment' ? 'pages-build-deployment' : name + '.yml'); }
   function isFail(c) { return c === 'f' || c === 't' || c === 'u'; }
   function wfState(file) {
@@ -201,7 +202,7 @@
     var o = { st: 'na', lines: [] }, now = Date.now();
     if (id === 'gha') { var run = 0, fail = 0; Object.keys(S.byFile).forEach(function (f) { var ws = wfState(f); if (ws.run) run++; if (ws.st === 'stop') fail++; }); o.st = fail ? 'stop' : run ? 'live' : 'ok'; o.lines.push(['지금 도는 워크플로', run + '개'], ['마지막 실행이 실패인 것', fail + '개']);
       if (S.cat && S.cat.audit && S.cat.audit.summary) o.lines.push(['7일 성공률', S.cat.audit.summary.success_rate + '% (' + S.cat.audit.summary.runs + '번)']); }
-    else if (id === 'pages') { var ws = wfState('pages-build-deployment'); o.st = ws.st; o.lines.push(['마지막 배포', ws.real ? mdhm(ws.real.st) + ' · ' + (ws.real.c === 's' ? '정상' : isFail(ws.real.c) ? '실패' : '취소') : '확인 불가'], ['24시간 배포', ws.d1.n + '번']); }
+    else if (id === 'pages') { var wa = wfState('pages.yml'), wb = wfState('pages-build-deployment'), ws = wa.real && (!wb.real || wa.real.st >= wb.real.st) ? wa : wb; o.st = ws.st; o.lines.push(['마지막 배포', ws.real ? mdhm(ws.real.st) + ' · ' + (ws.real.c === 's' ? '정상' : isFail(ws.real.c) ? '실패' : '취소') : '확인 불가'], ['24시간 배포', (wa.d1.n + wb.d1.n) + '번'], ['배포 방식', wa.real ? 'GitHub Actions(pages.yml) — docs/ 가 바뀐 커밋만' : '옛 빌드(커밋마다)']); }
     else if (id === 'claude') { var T = S.cat ? S.cat.claude.tasks : [], on = T.filter(function (t) { return t.on; }), bad = claudeFails(); o.st = bad.length ? 'stop' : 'ok';
       o.lines.push(['켜진 예약', on.length + '개 (반복 ' + on.filter(function (t) { return !t.once; }).length + ')'], ['최근 실패', bad.length ? bad.map(function (t) { return t.name; }).join(', ') : '없음'], ['결과 확인 시각', S.cat ? (S.cat.claude.at || '확인 불가') : '–']); }
     else if (id === 'pc') { var pc = S.dh && S.dh.pc, t = pc ? parseKst(pc.last_at) : null; o.st = t == null ? 'na' : now - t > 26 * HOUR ? 'stop' : 'ok';
@@ -289,7 +290,7 @@
           else st = t > now ? 'wait' : now - t < 20 * MIN ? 'due' : (S.cover && t >= S.cover && !alt ? 'miss' : 'na');
           ev.push({ lane: lane, t: r0 && r0.st > t - 3 * MIN ? Math.min(r0.st, t + 150 * MIN) : t, plan: t, d: r0 && r0.sec ? r0.sec / 60 : r0 && (r0.c === 'r' || r0.c === 'q') ? Math.max(1, (now - r0.st) / MIN) : d, st: st, w: w, run: r0, k: 'wf' });
         });
-      } else if (w.file !== 'pages-build-deployment') {
+      } else if (!isDeploy(w.file)) {
         rs.forEach(function (r) { if (r.st < ds || r.st > ds + DAY) return; ev.push({ lane: 'evt', t: r.st, plan: null, d: r.sec ? r.sec / 60 : (r.c === 'r' || r.c === 'q') ? Math.max(1, (now - r.st) / MIN) : d, st: r.c === 'r' || r.c === 'q' ? 'live' : r.c === 's' || r.c === 'n' ? 'ok' : isFail(r.c) ? 'stop' : 'cancel', w: w, run: r, k: 'wf' }); });
       }
     });
@@ -336,7 +337,7 @@
   }
   function paintNow(events, P) {
     var now = Date.now(), run = [];
-    Object.keys(S.byFile).forEach(function (f) { if (f === 'pages-build-deployment') return; var ws = wfState(f); if (ws.run) run.push({ name: (S.I.wf[f] || {}).name || f.replace('.yml', ''), f: f, at: ws.run.st }); });
+    Object.keys(S.byFile).forEach(function (f) { if (isDeploy(f)) return; var ws = wfState(f); if (ws.run) run.push({ name: (S.I.wf[f] || {}).name || f.replace('.yml', ''), f: f, at: ws.run.st }); });
     run.sort(function (a, b) { return a.at - b.at; });
     var ags = [], est = [];
     S.cat.agents.forEach(function (a) { if (a.by !== 'Claude') return; var s = agentState(a.id); if (s.st === 'live' && !s.estOnly) ags.push(a.t); else if (s.estOnly) est.push(a.t); });
@@ -474,7 +475,7 @@
     $('soon').innerHTML = up.slice(0, 12).map(function (e) { var r = rows.filter(function (x) { return x[0] === e.lane; })[0]; return '<div class="nl" data-ev="' + e.lane + ':' + r[1].indexOf(e) + '"><span class="tm">' + hhmm(e.t) + '</span><span class="nm">' + esc(evName(e)) + '</span><span class="ag">' + (e.st === 'due' ? '시작 대기' : until(e.t)) + '</span></div>'; }).join('') ||
       '<div class="muted" style="font-size:13px">2시간 안 예약 없음</div>';
     $('soon').insertAdjacentHTML('beforeend', '<div class="note">매시 도는 것(감시 37분 · 자료 수집 현황 7·37분 · 총괄 요약)은 목록에서 뺐습니다.</div>');
-    var rec = Object.keys(S.runs).map(function (k) { return S.runs[k]; }).filter(function (r) { return r.c !== 'r' && r.c !== 'q' && r.c !== 'x' && r.c !== 'k' && r.f !== 'pages-build-deployment' && r.st > now - 12 * HOUR; })
+    var rec = Object.keys(S.runs).map(function (k) { return S.runs[k]; }).filter(function (r) { return r.c !== 'r' && r.c !== 'q' && r.c !== 'x' && r.c !== 'k' && !isDeploy(r.f) && r.st > now - 12 * HOUR; })
       .sort(function (a, b) { return (b.st + (b.sec || 0) * 1000) - (a.st + (a.sec || 0) * 1000); }).slice(0, 12);
     $('recent').innerHTML = rec.map(function (r) { var w = S.I.wf[r.f] || { name: r.f }; var st = r.c === 's' || r.c === 'n' ? 'ok' : 'stop'; var end = r.st + (r.sec || 0) * 1000;
       return '<div class="nl" data-wf="' + esc(r.f) + '"><span class="tm">' + hhmm(end) + '</span>' + dot(st) + '<span class="nm">' + esc(w.name) + (w.do ? ' — ' + esc(w.do) : '') + '</span><span class="ag">' + dur(r.sec) + '</span></div>'; }).join('') || '<div class="muted" style="font-size:13px">최근 실행 기록을 받는 중</div>';
