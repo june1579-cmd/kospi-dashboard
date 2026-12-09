@@ -1,0 +1,49 @@
+# 총괄 실시간 창구(Cloudflare Worker, ops/hub/worker/) 배포 — 2026-12-09 사용자 요청 "총괄 웹판 … 실시간 업무 상황"(답: 실시간).
+# 웹판이 GitHub 를 직접 읽으면 같은 인터넷 주소에서 시간당 60번까지라, 이 Worker 가 토큰으로 대신 읽어 15초마다 전달한다(읽기만).
+# ops/hub/worker/ 가 바뀌어 main 에 올라오거나 손으로 실행하면 배포한다(push·손 실행은 GitHub 예약과 달리 늦지 않음).
+# 필요한 Secrets(이름만 씀 — 정시 시계·깨우기 장치와 같은 것): CLOUDFLARE_API_TOKEN · CF_GH_DISPATCH_TOKEN(없으면 WAKE_GITHUB_TOKEN) · (있으면) CLOUDFLARE_ACCOUNT_ID
+name: ops-hub-deploy
+on:
+  push:
+    branches: [main]
+    paths: ['ops/hub/worker/**', '.github/workflows/ops-hub-deploy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ops-hub-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ops/hub/worker
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: 로컬 점검(가짜 GitHub·가짜 중계)
+        working-directory: ops/hub/worker
+        run: node test.mjs
+      - name: 배포
+        working-directory: ops/hub/worker
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GH_READ: ${{ secrets.CF_GH_DISPATCH_TOKEN || secrets.WAKE_GITHUB_TOKEN }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$GH_READ" ]; then
+            echo "::warning::Secrets 가 아직 없음(CLOUDFLARE_API_TOKEN·CF_GH_DISPATCH_TOKEN) — 웹판은 GitHub 직접 읽기로 돈다"; exit 0; fi
+          export CLOUDFLARE_API_TOKEN="$CF_TOKEN"
+          [ -n "$CF_ACC" ] && export CLOUDFLARE_ACCOUNT_ID="$CF_ACC"
+          npx -y wrangler@4 deploy
+          printf '%s' "$GH_READ" | npx -y wrangler@4 secret put GH_TOKEN
+      - name: 배포 확인(읽기만)
+        run: |
+          sleep 8
+          for p in "" "hub" "dh"; do
+            c=$(curl -s -o /tmp/r.json -w '%{http_code}' "https://kospi-ops-hub.june1579.workers.dev/$p")
+            echo "/$p → $c · $(head -c 220 /tmp/r.json)"
+          done

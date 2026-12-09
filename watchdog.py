@@ -91,6 +91,8 @@ RUNS = [
     dict(key='run:opt-live', wf='opt-live.yml', br='main', label='선물옵션 행사가별 장중·마감 뒤 임시값', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음 — 마감 뒤 값은 19:17 fo-dashboard KRX 값이 대신함'),   # 2026-12-08 업그레이드 요청 U-1208-4
     dict(key='run:lab-ledger', wf='lab-ledger.yml', br='main', label='대시보드 연구소 매일 계산', need=1, grace_h=0, rerun=False, repair=False, event='schedule', why='연구소 총괄(월~토 22:40)이 확인·다시 부름 — 잠금 파일은 그 작업 담당'),   # 2026-12-08 업그레이드 요청 U-1208-4
     dict(key='run:paper-long', wf='paper-long.yml', br='main', label='모의투자 12년 일별 사전 시험', need=1, grace_h=0, rerun=False, repair=False, event='schedule', why='한국투자 조회가 있어 장중에 다시 돌리지 않음 — 모의투자 연구 작업(매일 21:37)이 부름'),   # 2026-12-08 업그레이드 요청 U-1208-4
+    # 2026-12-09 사용자 요청 "총괄 웹판 — 워크플로·에이전트·도구 각각 하는 일·예약 시간·실시간 업무 상황": 총괄 요약 만들기(저장소 파일만 읽고 hub-data 가지에 덮어씀 — 다시 돌려도 안전)
+    dict(key='run:ops-hub', wf='ops-hub.yml', br='main', label='총괄 웹판 요약 만들기', need=2, grace_h=0, rerun=True, repair=True, why='저장소 파일만 읽어 다시 돌려도 안전 — 운영 파일 push·자료 수집 현황 뒤 실행이 곧 다시 만듦'),
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)
 #                | us_am(화~토 08:40 뒤인데 오늘 06:30 뒤 갱신 없음 — 미국 장 다음 날 아침 자료) | us_pm(화~토 16:30 뒤인데 오늘 09:00 뒤 갱신 없음 — OCC 확정)

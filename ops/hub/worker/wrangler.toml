@@ -1,0 +1,13 @@
+# 총괄 웹판 실시간 창구 — 배포는 .github/workflows/ops-hub-deploy.yml 이 한다(ops/hub/worker/ 가 바뀌어 main 에 올라오거나 손으로 실행할 때).
+name = "kospi-ops-hub"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# 실시간 중계(rtrelay/)의 마지막 글 시각을 읽는 연결(맥박) — 정시 시계(cfclock/)와 같은 방식
+[[services]]
+binding = "RT"
+service = "kospi-rt-relay"
+
+[observability]
+enabled = true

@@ -76,7 +76,7 @@
 **승인·거절**: 사용자가 아무 Claude 대화에서 "U-1126-2 승인"(또는 "거절")이라고 하면, 그 대화의 Claude 가 이 파일에서 그 항목의 `status` 를 `approved`(또는 `rejected`), `updated`·`by`("사용자 승인 — 대화")를 고쳐 push 합니다. Claude 예약 작업을 바꾸는 항목이면 그 대화에서 Claude 가 직접 바꾸고 `done` 으로 적습니다(수리 에이전트는 예약 작업을 바꾸지 않음).
 
 ## 6. 매일 순서(08:30, Opus 5.5)
-1. 준비: `add_repo`(owner "june1579-cmd", repo "kospi-dashboard", access "push", 오류여도 계속) 뒤 `git clone --depth 60 https://github.com/june1579-cmd/kospi-dashboard repo`(실패하면 1분 간격 3번). `git -C repo fetch --depth 40 origin deriv-research`. git user `dashboard-bot` / `dashboard-bot@users.noreply.github.com`.
+1. 준비: `add_repo`(owner "june1579-cmd", repo "kospi-dashboard", access "push", 오류여도 계속) 뒤 `git clone --depth 60 https://github.com/june1579-cmd/kospi-dashboard repo`(실패하면 1분 간격 3번). `git -C repo fetch --depth 40 origin deriv-research`. git user `dashboard-bot` / `dashboard-bot@users.noreply.github.com`. 준비가 끝나면 진행 표시(시작)를 남깁니다(9-1절).
 1-1. GitHub 실행 상태 확인: 감시(watchdog)의 마지막 깨우기 실행이 90분 넘게 없거나 최근 실행 3개가 연속 `startup_failure` 면, 점검은 계속하되 맨 먼저 `PushNotification`(없으면 ToolSearch "PushNotification")으로 "[운영 점검] GitHub 실행이 <시각>부터 시작되지 않음 — 카톡·웹판·감시 멈춤" 을 보냅니다. 11단계 push 뒤 `ops-notify` 가 10분 안에 성공하지 않아도 같은 방법으로 한 줄 보냅니다.
 2. 숫자 최신화: `docs/ops/data/audit_7d.json` 의 `generated_at` 이 2시간 안이면 그대로 씁니다. 아니면 `ops/trigger.txt` 를 첫 줄 `7`, 둘째 줄 `# <지금 KST> 매일 점검` 으로 바꿔 push → `gh run list -R june1579-cmd/kospi-dashboard -w ops-audit -L 1` 로 1분마다 확인(최대 15분)(실행 환경이 gh 를 못 쓰게 하면 GitHub 커넥터의 실행 목록 도구로 같은 일을 함) → `git pull`. 끝내 안 되면 있는 자료로 진행하고 "점검 자료 늦음"을 발견으로 적습니다.
 3. Claude 예약 작업: `mcp__claude-code-remote__list_triggers`(없으면 ToolSearch "list_triggers")를 `limit` 100 으로 부르고 `has_more` 면 `next_cursor` 로 끝까지. 켜진 것과 최근 7일 안에 돈 것을 `ops/out/claude_tasks.json` 과 `docs/ops/data/claude_tasks.json` 에 같은 내용으로 씁니다:
@@ -89,7 +89,7 @@
 8. 웹판 자료(아래 8절 형식): `docs/ops/data/latest.json` 새로 쓰기, `docs/ops/data/history.json` 에 오늘 한 줄 더하기(같은 날짜가 있으면 바꾸기, 최근 120줄만), `docs/ops/data/queue.json` 을 `ops/upgrade_queue.json` 과 같게.
 9. 기록: `ops/log.md` 맨 위에 덧붙입니다 — 날짜·시각·모드, 총평 한 줄, 시스템 상태 표, 새 항목 번호, 지난 업그레이드 결과 확인. 60개 넘으면 오래된 것부터 지웁니다.
 10. 카톡 글 `alerts/upgrade.txt` 를 통째로 새로 씁니다(9절). 
-11. 한 번에 커밋·push: `git add ops docs/ops alerts/upgrade.txt` → `git commit -m "업그레이드 에이전트 <YYYY-MM-DD HH:MM> 매일 점검"` → `git pull --rebase` → `git push`(거부되면 pull --rebase 뒤 3번까지). 이 push 로 GitHub 가 카톡(`ops-notify`)과 수리 요청 동기화(`ops-sync`)를 합니다.
+11. 한 번에 커밋·push(진행 표시 끝 — `ops/live/upgrade.json` 의 state done — 도 함께, 9-1절): `git add ops docs/ops alerts/upgrade.txt` → `git commit -m "업그레이드 에이전트 <YYYY-MM-DD HH:MM> 매일 점검"` → `git pull --rebase` → `git push`(거부되면 pull --rebase 뒤 3번까지). 이 push 로 GitHub 가 카톡(`ops-notify`)과 수리 요청 동기화(`ops-sync`)를 합니다.
 12. 마지막 메시지: 세 줄 이내(총평 · 새 요청 수(자동/승인 필요) · 가장 중요한 발견).
 
 ## 7. 주간 정밀 점검(일요일 12:10, Fable 5.2 — 끝내지 못하면 월요일 08:30 Opus 5.5 가 대신)
@@ -120,7 +120,7 @@
  "next": "2026-11-27 08:30"}
 ```
 `history.json`: `[{"date": "2026-11-26", "정상": 6, "개선 여지": 3, "문제": 1, "new_items": 3, "success_rate": 98.3, "schedule_coverage": 41.0}]` — `success_rate` 는 `audit_7d.json` 의 `summary.success_rate`, `schedule_coverage` 는 예약이 있는 워크플로마다 min(실제, 예정)을 더한 값 ÷ 예정 합계(%, 소수 한 자리 — 웹판 '예약 지킴률' 타일과 같은 식).
-웹판 페이지(`docs/ops/index.html`)는 이 파일들과 `audit_7d.json`·`claude_tasks.json`·`queue.json`·`weekly.json` 을 읽어 그립니다. 페이지 코드는 바꾸지 않습니다(바꿀 점은 대기열로).
+웹판 페이지(`docs/ops/` — 2026-12-09 부터 **총괄 웹판**, 같은 주소)의 「점검 보고」 칸(`docs/ops/report.js`)이 이 파일들과 `audit_7d.json`·`claude_tasks.json`·`queue.json`·`weekly.json` 을 예전 운영 점검 화면 그대로 읽어 그립니다. 첫 화면(지금 띠·자료 흐름도·에이전트 작업·승인 대기열·오늘 일정표)과 워크플로·에이전트·Claude 예약 작업·도구 칸은 `docs/ops/hub.js` 가 `docs/ops/data/hub.json`(목록 — 워크플로 `ops-hub` 가 `ops/hub/build.py` 로 만듦)과 총괄 실시간 창구(Cloudflare Worker `kospi-ops-hub`: 실행·커밋·`hub-data` 가지의 `live.json`·중계 맥박)를 읽어 그립니다. 페이지 코드는 바꾸지 않습니다(바꿀 점은 대기열로). 단 새 워크플로가 생겨 총괄 웹판에 '설명 없음(머리글)'으로 보이면, 쓸 수 있는 곳인 `ops/hub/catalog.json` 의 `wf` 에 한 줄(`do` 하는 일 · `kind` 종류)을 더해도 됩니다(공개 — 비밀값·예약 작업 본문 금지). 에이전트 진행 표시 `ops/live/<id>.json` 은 각 에이전트가 쓰므로 고치지 않습니다(이 에이전트 것 `upgrade.json` 만 9-1절대로).
 
 ## 9. 카카오톡 글(`alerts/upgrade.txt`)
 - 한 통 200자 이내, 여러 통은 `=====` 줄로 나눕니다. 매일 1~3통.
@@ -130,6 +130,16 @@
 - 지난 업그레이드가 숫자를 나쁘게 만들었으면 셋째 통으로 알립니다.
 - 주간 점검은 첫 통 머리말을 `[주간 정밀 점검 11/29]` 로.
 - 뉴스·투자 판단은 넣지 않습니다.
+
+## 9-1. 진행 표시(총괄 웹판) — 2026-12-09 추가
+
+사용자 요청(2026-12-09): "에이전트가 지금 일하는 중인지 정확히 보이게". 총괄 웹판(`docs/ops/`)이 이 표시로 「진행 중 · 끝남 · 실패」를 바로 보여 줍니다. 공개 저장소이므로 비밀값·개인 정보·예약 작업 본문은 쓰지 않습니다.
+- **시작**: 저장소를 준비한 바로 뒤, 일을 시작하기 전에 `ops/live/upgrade.json` 를 아래처럼 쓰고 **그 파일만** 커밋·push 합니다(커밋 글 `진행 표시: 업그레이드 에이전트 시작`, `git pull --rebase` 뒤 push).
+  `{"id": "upgrade", "name": "업그레이드 에이전트", "state": "running", "run": "매일", "started": "YYYY-MM-DD HH:MM", "ended": "", "model": "Opus 5.5", "note": "오늘 할 일 한 줄"}`
+  `run` 은 매일·주간·대체·1회 가운데 하나. push 가 거부되면 한 번만 다시 하고, 그래도 안 되면 표시 없이 본 작업을 계속합니다(표시 때문에 일을 멈추지 않음).
+- **끝**: 마지막 커밋에 같은 파일을 함께 넣습니다 — `state` 를 `done`(정상)·`failed`(실패)·`stopped`(사용량 한도 등으로 중간에 멈춤)로, `ended` 를 끝난 시각으로, `note` 를 결과 한 줄(예: "처리 3건 · 실패 0")로 바꿉니다. 따로 커밋할 것이 없으면 이 파일만 커밋합니다(커밋 글 `진행 표시: 업그레이드 에이전트 끝`).
+- 시각은 한국 시각(`TZ=Asia/Seoul date '+%Y-%m-%d %H:%M'`). 파일은 통째로 덮어씁니다(에이전트 하나 = 파일 하나). 다른 에이전트의 표시 파일은 건드리지 않습니다.
+- 주간 정밀 점검(일요일·월요일 대체)도 같은 파일을 씁니다(`run` "주간", `model` 은 실제로 도는 모델).
 
 ## 10. 꼭 지킬 것
 - **쓸 수 있는 곳은** `ops/`(단 `ops/audit.py` 코드 고침은 대기열로), `docs/ops/data/`, `alerts/upgrade.txt` 뿐입니다. 다른 코드·워크플로·자료·웹판 페이지·`state/` 는 고치지 않습니다.
