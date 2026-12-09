@@ -3,20 +3,17 @@
   "trade": {},
   "balance": {}
  },
- "updated": "2026-12-09 20:26",
+ "updated": "2026-12-09 21:26",
  "mode": "daily",
- "calls": 3,
- "saved": [
-  "trade 2026-12-09",
-  "balance 2026-12-07"
- ],
+ "calls": 1,
+ "saved": [],
  "error": null,
  "left": 1,
  "last_trade": "20261209",
  "last_balance": "20261207",
  "n_trade": 230,
  "n_balance": 228,
- "n_saved": 2,
+ "n_saved": 0,
  "skipped": null,
  "first_trade": "20260102",
  "first_balance": "20260102"
