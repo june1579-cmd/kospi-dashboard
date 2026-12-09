@@ -22,6 +22,7 @@ on:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
       task: {description: 'run · master · reset_pin', default: 'run'}
       until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
+      ch: {description: '중계 채널(시험할 때만 watch-test 등)', default: 'watch'}
 permissions:
   actions: write
   contents: write
@@ -93,12 +94,13 @@ jobs:
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
           KIS_MOCK_APP_KEY: ${{ secrets.KIS_MOCK_APP_KEY }}
           KIS_MOCK_APP_SECRET: ${{ secrets.KIS_MOCK_APP_SECRET }}
+          WATCH_CH: ${{ github.event.inputs.ch || 'watch' }}
         run: |
           # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(money-rt·night-rt·rtrelay-deploy 와 같은 식) — 찍지 않는다
           RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" \
             python watch/rt.py --mode "${{ steps.slot.outputs.mode }}" ${{ steps.slot.outputs.from && format('--from {0}', steps.slot.outputs.from) || '' }} --until "${{ steps.slot.outputs.until }}" --out _wout
       - name: 마지막 값 저장(watch-data 가지 — 커밋 하나만)
-        if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') }}
+        if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') && (github.event.inputs.ch || 'watch') == 'watch' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
