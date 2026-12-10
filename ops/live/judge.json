@@ -1,1 +1,1 @@
-{"id": "judge", "name": "예측 검증단", "state": "running", "run": "매일", "started": "2026-12-10 18:38", "ended": "", "model": "Opus 5.5", "note": "오늘 17:51 채점 결과 검증·평가·도전자 시험"}
+{"id": "judge", "name": "예측 검증단", "state": "done", "run": "매일", "started": "2026-12-10 18:38", "ended": "2026-12-10 18:45", "model": "Opus 5.5", "note": "범위 이탈 0 · 도전자 1건 시험(관찰·유망, 반영 없음) · 알림 없음"}

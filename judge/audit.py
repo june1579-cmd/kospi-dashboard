@@ -584,6 +584,9 @@ def main():
                 if short:
                     s_ = o['segs'].get('자료 있는 날 전체') or {}
                     o['verdict'] = '관찰 · 유망' if (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']) else '관찰 · 뚜렷하지 않음'
+                elif (o['segs'].get('검증(2016-01~2021-06)') or {}).get('imp') is None:      # 간밤 S&P500 기록(us2kr_pts)이 2022 부터 촘촘 → 검증 구간 없음 = 이력 짧은 변수(잠금 기준 rule_short)
+                    s_ = o['segs'].get('보류(2021-06~)') or {}
+                    o['verdict'] = '관찰 · 유망' if (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']) else '관찰 · 뚜렷하지 않음'
                 else:
                     v_, h_ = o['segs'].get('검증(2016-01~2021-06)'), o['segs'].get('보류(2021-06~)')
                     o['verdict'] = '통과' if (v_ and h_ and v_.get('imp') is not None and h_.get('imp') is not None and v_['imp'] >= cc['min_imp'] and h_['imp'] >= cc['min_imp'] and h_['p'] < cc['p']) else '통과 못 함'
