@@ -500,8 +500,30 @@ function oimData(){var O=D&&D.oim;if(!O||!O.dates||!O.dates.length||!O.oi)return
   return {O:O,L:L,dates:dates,ser:ser,src:src}}
 function lastI(a){for(var i=a.length-1;i>=0;i--)if(a[i]!=null)return i;return -1}
 function oimTag(){var d=oimData();if(!d)return '';var v=d.ser[d.O.subject.ym],i=lastI(v);return i<0?'':' · '+ymLab(d.O.subject.ym)+' 미결제 '+rct(v[i])}
+/* 투자자별(2026-12-10 사용자 요청 "투자자별로") — 월물별 투자자 자료가 없어, 코스피200 선물 전체 투자자별 순매수(계약)를 새 근월물이 된 다음 날부터 이어 더한다(오늘은 중계 실시간 값).
+   만기 주간 표는 롤오버가 서로 지워진 순매수. 투자자별 미결제(보유 물량)·주체별 롤오버 물량은 확인 불가 */
+var OIMC={'외국인':'var(--s1)','개인':'var(--s2)','기관 합계':'var(--s3)'};
+function oimSum(a){var s=0,n=0;a.forEach(function(v){if(v!=null){s+=v;n++}});return n?s:null}
+function oimInvData(O){var I=O.inv;if(!I)return null;var G=I.groups||['외국인','기관 합계','개인'],td=kstToday(),T=RT.tick,F=(T&&T.date===td&&T.fut&&T.fut.ct)?T.fut.ct:null;
+  var put=function(days,net,lo,hi){if(!F||!lo||td<lo||(hi&&td>hi))return;var k=days.indexOf(td);if(k<0){days.push(td);G.forEach(function(g){net[g].push(F[g]!=null?F[g]:null)})}else G.forEach(function(g){if(F[g]!=null)net[g][k]=F[g]})};
+  var days=(I.days||[]).slice(),net={};G.forEach(function(g){net[g]=((I.net||{})[g]||[]).slice()});put(days,net,I.start,null);
+  var W=null;if(I.rw){W={from:I.rw.from,to:I.rw.to,days:I.rw.days.slice(),net:{}};G.forEach(function(g){W.net[g]=(I.rw.net[g]||[]).slice()});put(W.days,W.net,W.from,W.to)}
+  return {I:I,G:G,F:F,td:td,days:days,net:net,W:W}}
+function oimInvHtml(O){var d=oimInvData(O);if(!d)return '';var I=d.I,G=d.G,fl=ymLab(I.front_ym),n=d.days.length;
+  var tl=function(k,v,s,c){return '<div class="tile"><span class="k">'+k+'</span><b class="'+(c||'')+'">'+v+'</b><span class="d mut">'+(s||'')+'</span></div>'};
+  var o='<h4 class="sm" style="margin:12px 0 4px">투자자별 — '+fl+'이 근월물이 된 뒤('+md(I.start)+'~) 누적 순매수 <span class="mut">(계약, 코스피200 선물 전체)</span></h4><div class="tiles">';
+  G.forEach(function(g){var cs=oimSum(d.net[g]),lv=n?d.net[g][n-1]:null,ld=n?d.days[n-1]:null;
+    o+=tl(g,cs==null?'–':sg(cs,0)+'<small>계약</small>',n?((ld===d.td&&d.F?'오늘 '+(lv==null?'–':sg(lv,0))+'(실시간)':md(ld)+' '+(lv==null?'–':sg(lv,0)))+' · '+n+'거래일 누적'):md(I.start)+'(첫 거래일)부터 쌓임',cs==null?'':cl(cs))});
+  o+='</div>'+(n>1?'<div class="chart" id="oim-inv-ch"></div>':'');
+  if(d.W&&d.W.days.length){var W=d.W,tb='<tr><th>투자자</th>'+W.days.map(function(x){return '<th>'+md(x)+'</th>'}).join('')+'<th>합계</th></tr>';
+    G.forEach(function(g){var s=oimSum(W.net[g]);tb+='<tr><td>'+g+'</td>'+W.net[g].map(function(v){return '<td class="num">'+(v==null?'–':sg(v,0))+'</td>'}).join('')+'<td class="num"><b>'+(s==null?'–':sg(s,0))+'</b></td></tr>'});
+    o+='<div class="mut sm" style="margin-top:8px">만기 주간('+md(W.from)+'~'+md(W.to)+') 투자자별 순매수(계약, 모든 월물) — 롤오버(근월 매도 + 차월 매수)는 서로 지워져 이 값에 들어가지 않습니다'+(d.F&&d.td>=W.from&&d.td<=W.to?' · 오늘은 실시간 값':'')+'</div><div class="tw"><table>'+tb+'</table></div>'}
+  return o}
+function oimInvChart(O){var h=$('#oim-inv-ch');if(!h)return;var d=oimInvData(O);if(!d||d.days.length<2)return;
+  var cum=function(a){var s=0;return a.map(function(v){if(v==null)return null;s+=v;return s})};
+  lineChart(h,{dates:d.days.map(function(x){return md(x)}),series:d.G.map(function(g){return {n:g,c:OIMC[g],v:cum(d.net[g])}}),h:170,zero:true,sign:true,dec:0,unit:'계약',labels:true,short:true,title:'투자자별 누적 순매수(계약) — '+md(d.I.start)+'부터'})}
 function drawOim(){var card=$('#oim-card');if(!card)return;var d=oimData();if(!d){card.hidden=true;return}card.hidden=false;
-  var O=d.O,L=d.L,key=(L?L._asof:'')+'|'+d.dates.length+'|'+(card.clientWidth||0)+'|'+D.built;if(key===OIMK)return;OIMK=key;
+  var O=d.O,L=d.L,TF=(RT.tick&&RT.tick.fut)?JSON.stringify(RT.tick.fut.ct)+RT.tick.date:'',key=(L?L._asof:'')+'|'+d.dates.length+'|'+(card.clientWidth||0)+'|'+D.built+'|'+TF;if(key===OIMK)return;OIMK=key;
   var sl=ymLab(O.subject.ym),pl=ymLab(O.prev.ym),nl=ymLab(O.next.ym),sv=d.ser[O.subject.ym],pv=d.ser[O.prev.ym],nv=d.ser[O.next.ym],i=lastI(sv),cur=i<0?null:sv[i],dd=i<0?null:d.dates[i];
   var j=-1;for(var k=i-1;k>=0;k--)if(sv[k]!=null){j=k;break}
   var src=i<0?'':(d.src[i]||''),live=src.indexOf('실시간')===0,lc=live?L[O.subject.ym]:null;
@@ -516,12 +538,13 @@ function drawOim(){var card=$('#oim-card');if(!card)return;var d=oimData();if(!d
   o+=tl(nl+' 미결제',ni<0?'–':rct(nv[ni])+'<small>계약</small>',(ni<0?'':md(d.dates[ni])+(d.src[ni]==='KRX'?' 마감':' '+(d.src[ni]||''))+' · ')+'다음에 쌓일 월물 · '+md(sw)+'(만기 주간)부터 이 칸이 '+nl+'로 바뀜')+'</div><div class="chart" id="oim-ch"></div>';
   var n=d.dates.length,tb='<tr><th>날짜</th><th>'+pl+'</th><th>'+sl+'</th><th>'+nl+'</th><th class="l">값</th></tr>';
   for(var q=n-1;q>=Math.max(0,n-8);q--)tb+='<tr><td>'+md(d.dates[q])+'</td><td class="num">'+rct(pv[q])+'</td><td class="num"><b>'+rct(sv[q])+'</b></td><td class="num">'+rct(nv[q])+'</td><td class="l mut">'+(d.src[q]==='KRX'?'KRX 마감':(d.src[q]||'–'))+'</td></tr>';
-  o+='<div class="tw"><table>'+tb+'</table></div>';
+  o+='<div class="tw"><table>'+tb+'</table></div>'+oimInvHtml(O);
   $('#oim-h').textContent=sl+'로 쌓이는 물량';
   $('#oim-sub').textContent=(O.roll_week?'만기 주간 — 롤오버를 받는 차월물':'근월물')+' · 월물이 바뀌면 저절로 다음 월물로 바뀜';
   $('#oim-body').innerHTML=o;
   lineChart($('#oim-ch'),{dates:d.dates.map(function(x){return md(x)}),series:[{n:pl,c:'var(--s2)',v:pv},{n:sl,c:'var(--s1)',v:sv},{n:nl,c:'var(--s3)',v:nv}],h:190,dec:0,unit:'계약',labels:true,short:true,floor0:true,title:'월물별 미결제(계약) — 날마다 마감 값, 맨 끝은 오늘'});
-  $('#oim-note').textContent='쌓이는 월물: 만기 주간(만기 0~6일 전)에는 롤오버를 받는 차월물, 그 밖에는 근월물. 만기 월물의 만기일 값은 최종 거래(15:20) 뒤 남은 미결제(현금 정산 물량)입니다. 출처: '+O.src_note+(O.krx_last?' · KRX 마지막 반영 '+md(O.krx_last):'')+'. 주체별(외국인·기관·개인) 물량은 월물별 투자자 자료가 공개되지 않아 확인 불가.'}
+  try{oimInvChart(O)}catch(e){if(window.console)console.error(e)}
+  $('#oim-note').textContent='쌓이는 월물: 만기 주간(만기 0~6일 전)에는 롤오버를 받는 차월물, 그 밖에는 근월물. 만기 월물의 만기일 값은 최종 거래(15:20) 뒤 남은 미결제(현금 정산 물량)입니다. 출처: '+O.src_note+(O.krx_last?' · KRX 마지막 반영 '+md(O.krx_last):'')+'. '+(O.inv?'투자자별: 코스피200 선물 전체(모든 월물)의 투자자별 순매수를 '+md(O.inv.start)+'부터 이어 더한 값입니다 — '+(O.inv.share?md(O.inv.share.date)+' 거래량의 '+f(O.inv.share.pct,1)+'%가 '+ymLab(O.inv.share.ym):'만기 뒤에는 거래 대부분이 '+ymLab(O.inv.front_ym))+'. 출처: '+O.inv.src+'. ':'')+'순매수 누적은 포지션 변화(매수−매도)이고, 월물별 투자자 보유 물량(미결제)과 주체별 롤오버 물량은 공개 자료가 없어 확인 불가입니다.'}
 function rtDraw(){
   try{drawRollRT()}catch(e){if(window.console)console.error(e)}
   try{drawOim()}catch(e){if(window.console)console.error(e)}

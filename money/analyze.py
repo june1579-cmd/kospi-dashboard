@@ -259,7 +259,7 @@ def main():
     _had = list(min_days); min_days = []
     try:
         import glob
-        RC = ['fut_f_ct', 'prog_kospi_krx', 'prog_kospi_nxt', 'prog_kosdaq_krx', 'prog_kosdaq_nxt', 'nx_basket']
+        RC = ['fut_f_ct', 'prog_kospi_krx', 'prog_kospi_nxt', 'prog_kosdaq_krx', 'prog_kosdaq_nxt', 'nx_basket', 'fut_p_ct', 'fut_i_ct']   # 선물 개인·기관(2026-12-10 '쌓이는 월물' 투자자별)
         rrows = []
         for fp in sorted(glob.glob(str(TOP / '_flow' / 'flow' / '*' / '*_money.csv'))):
             x = pd.read_csv(fp)
@@ -469,8 +469,8 @@ def main():
     #   만기 월물의 만기일 값은 KRX 가 0(정산)으로 적으므로 장중 기록의 최종 값(최종 거래 뒤 미결제)을 쓴다. 못 받은 날은 비워 둔다(추정 없음).
     oim = None
     try:
-        import glob, os, re, sys
-        if str(TOP) not in sys.path: sys.path.insert(0, str(TOP))          # reach.bars(월물 표) — 저장소 맨 위에서 찾는다
+        import glob, os, re
+        if str(TOP) not in sys.path: sys.path.insert(0, str(TOP))          # reach.bars(월물 표) — 저장소 맨 위에서 찾는다(sys 는 파일 맨 위에서 가져옴)
         from reach.bars import quarter_months, CONTRACTS
         nowk = dt.datetime.now(KST); tdy = nowk.date()
         try:
@@ -572,6 +572,38 @@ def main():
                    'rolled': cp.get('rolled'), 'rolled_from': {'date': kdp[-5]['date'], 'oi': cp.get('next_d5')} if (len(kdp) >= 5 and cp.get('next_d5') is not None) else None,
                    'krx_last': max((dd for (dd, y_) in kv if y_ in Y), default=None),
                    'src_note': 'KRX 공개 자료(선물 일별, 다음 날 아침 확정) · 오늘·KRX 미공개 날은 한국투자 장중 조회(30초)의 마지막 값'}
+            # 투자자별(2026-12-10 사용자 요청 "투자자별로"): 월물별 투자자 자료가 공개되지 않아 쌓이는 월물의 투자자별 미결제(보유 물량)는 확인 불가.
+            #   대신 코스피200 선물 전체(모든 월물)의 투자자별 순매수(계약 — 실시간 수집기 하루 마지막 값)를 마지막 만기 다음 거래일부터 이어 더한다.
+            #   만기 뒤에는 거래 대부분이 새 근월물이라 그 월물에 어느 쪽이 쌓는지 가늠할 수 있다(그날 근월물 거래량 비중을 함께 적음).
+            #   만기 주간 값은 따로 — 롤오버(근월 매도+차월 매수)는 순매수에서 서로 지워진다. 순매수 누적은 포지션 변화(매수−매도)이지 미결제가 아니다.
+            def _oim_inv():                                                     # (이름이 main 의 다른 값을 덮지 않게 함수 안에서 계산)
+                allq = sorted(set(CONTRACTS) | set(quarter_months(tdy, 4)), key=lambda x: x[1])
+                done = [e for c, e in allq if e < tdy or (e == tdy and nowk.time() >= dt.time(15, 45))]
+                lx = max(done) if done else None; st = None
+                if lx:
+                    st = lx + dt.timedelta(days=1)
+                    while not is_td(st): st += dt.timedelta(days=1)
+                fym = next((f'{e:%Y%m}' for c, e in allq if lx and e > lx), None)
+                RD = rt_daily or {'dates': [], 'cols': {}}; nd = len(RD['dates'])
+                GC = {'외국인': 'fut_f_ct', '기관 합계': 'fut_i_ct', '개인': 'fut_p_ct'}
+                pick = lambda lo, hi: [i for i, dd in enumerate(RD['dates']) if lo <= dd <= hi]
+                col = lambda c, ii: [(RD['cols'].get(c) or [None] * nd)[i] for i in ii]
+                ix = pick(f'{st}', '9999') if st else []
+                cp2 = cyc2.get(f'{lx}') or {}; kd2 = [k for k in (cp2.get('krx_days') or []) if k['date'] < f'{lx}']
+                rw_from = kd2[-5]['date'] if len(kd2) >= 5 else None
+                iw = pick(rw_from, f'{lx}') if rw_from else []
+                shr = None
+                vd = fo[(fo['date'] >= f'{st}') & (fo['src'] == 'KRX')] if st else fo.iloc[0:0]
+                if len(vd):
+                    dd = vd['date'].max(); v_ = vd[vd['date'] == dd]; tot = pd.to_numeric(v_['vol'], errors='coerce').sum()
+                    fv = pd.to_numeric(v_.loc[v_['ym'] == fym, 'vol'], errors='coerce').sum()
+                    if tot: shr = {'date': dd, 'pct': round(100 * fv / tot, 1), 'ym': fym}
+                return {'start': f'{st}' if st else None, 'front_ym': fym, 'last_exp': f'{lx}' if lx else None, 'groups': list(GC),
+                              'days': [RD['dates'][i] for i in ix], 'net': {g: col(c, ix) for g, c in GC.items()},
+                              'rw': {'from': rw_from, 'to': f'{lx}', 'days': [RD['dates'][i] for i in iw], 'net': {g: col(c, iw) for g, c in GC.items()}} if iw else None,
+                              'share': shr, 'src': '한국투자 시장별 투자자매매동향(코스피200 선물 전체, 실시간 수집기의 하루 마지막 값)'}
+            try: oim['inv'] = _oim_inv()
+            except Exception as e: notes.append(f'쌓이는 월물 투자자별 계산 실패: {e!r}')
     except Exception as e: notes.append(f'선물 월물 미결제 계산 실패: {e!r}')
 
     # ---------------- 그래프용 시계열
