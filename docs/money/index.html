@@ -93,6 +93,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 .mf .roll{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}
 .mf .roll .tiles{margin:6px 0}
 .mf .roll ul{margin:6px 0 0;padding-left:18px}
+.mf #rt-roll-card .roll{border:0;padding:0;margin:0}
 .mf #rt-col td.l,.mf #rt-col th.l{min-width:0}
 .mf #rt-col td{white-space:normal}
 .mf #rt-col td.num{white-space:nowrap}
@@ -120,7 +121,11 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
   <div class="rt-h"><b>지금(실시간)</b><span class="pill off" id="rt-st">연결 중</span><span class="mut sm" id="rt-as"></span></div>
   <div class="tabs" id="rt-tabs"></div>
   <div class="tiles" id="rt-tiles"></div>
-  <div id="rt-roll"></div>
+  <div class="roll" id="oim-card" hidden>   <!-- 2026-12-10 사용자 요청: 위 롤오버 칸과 자리 바꿈 — 쌓이는 월물이 위, 실시간 롤오버 칸은 3절 -->
+    <div class="rt-h"><b id="oim-h">쌓이는 물량</b><span class="mut sm" id="oim-sub"></span></div>
+    <div id="oim-body"></div>
+    <p class="mut sm" id="oim-note"></p>
+  </div>
   <h3 id="rt-ct"></h3>
   <div class="legend" id="rt-leg"></div>
   <div class="chart" id="rt-ch"></div>
@@ -174,11 +179,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
   <div class="tw"><table id="roll-tbl"></table></div>
   <p class="mut sm" id="roll-note"></p>
 </div>
-<div class="card" id="oim-card" hidden>
-  <h3><span id="oim-h">쌓이는 물량</span> <span class="mut sm" id="oim-sub"></span></h3>
-  <div id="oim-body"></div>
-  <p class="mut sm" id="oim-note"></p>
-</div>
+<div class="card" id="rt-roll-card" hidden><div id="rt-roll"></div></div>   <!-- 실시간 롤오버 칸(만기 주간) — 2026-12-10 위에서 옮김 -->
 
 <h2>4. 기다리는 돈과 빌린 돈</h2>
 <div class="tabs" id="kf-tabs"></div>
@@ -435,8 +436,9 @@ function rollFinNote(C,c){var xl=ymLab(C.next),krx=c.next_src&&c.next_src.indexO
   return '스프레드(SP '+String(C.ym||'').slice(2)+'-'+String(C.next||'').slice(2)+') 거래량 — '+(c.sp_week!=null?'만기 주간 '+(c.sp_n?c.sp_n+'거래일 ':'')+'합계 '+rct(c.sp_week)+' · ':'')+'만기일 '+rct(c.sp_day)+'계약. '
     +xl+' 마감 값: '+(c.next_src||'–')+(c.next_at?'('+c.next_at.slice(0,5)+' 뒤 고정)':'')+(krx?(c.next_close_rt!=null&&c.next_close_rt!==c.next_close?' — 장중 마지막 값 '+rct(c.next_close_rt)+'에서 바뀜':''):' — 다음 날 아침 KRX 확정값이 열리면 자동으로 바꿉니다')+'. '
     +'지난 만기의 롤오버율(장 마감)은 KRX 일별 자료가 만기일 만기 월물 미결제를 정산으로 0으로 적어 확인 불가 — 이번 만기부터 장중 기록으로 쌓습니다.'}
+function rollWrap(){var w=$('#rt-roll-card'),h=$('#rt-roll');if(w&&h)w.hidden=!h.innerHTML.trim()}
 function drawRollRT(){var h=$('#rt-roll');if(!h)return;var r=rollNow(),C0=(D&&D.roll&&D.roll.cur)||{},key=r?((r.L?r.L.ts:'j'+r.x.asof)+'|'+(h.clientWidth||0)+'|'+((D&&D.roll||{}).avg4)+'|'+(C0.close?C0.close.next_close+'/'+C0.close.next_src:'')):'none';if(key===ROLLK)return;ROLLK=key;
-  if(!r){h.innerHTML='';return}
+  if(!r){h.innerHTML='';rollWrap();return}
   var R=D.roll||{},C=R.cur||{},L=r.L,x=r.x,near=L?L.near:{oi:x.near,prev:x.near_prev},nx=L?L.next:{oi:x.next,prev:x.next_prev};
   var nl=ymLab(L?L.near.ym:C.ym),xl=ymLab(L?L.next.ym:C.next),exp=L?L.exp:C.exp,dte=Math.round((Date.parse(exp+'T00:00:00Z')-Date.parse(kstToday()+'T00:00:00Z'))/864e5);
   var ratio=L?L.ratio:x.ratio,rp=L?L.ratio_prev:x.ratio_prev,sp=L?(L.sp?L.sp.vol:null):x.sp_vol,spn=L&&L.sp?L.sp.name:('SP '+String(C.ym||'').slice(2)+'-'+String(C.next||'').slice(2));
@@ -466,7 +468,7 @@ function drawRollRT(){var h=$('#rt-roll');if(!h)return;var r=rollNow(),C0=(D&&D.
       :'<li>롤오버율 = 차월물 미결제 ÷ (근월물 + 차월물 미결제). 「전날 마감」은 지난 만기들(만기 전날 마감)과 같은 기준이라 바로 견줄 수 있습니다.</li>')
     +'<li>반영: 위 「선물 외국인 순매수」는 모든 월물을 더한 값이라, 롤오버('+nl+' 매도 + '+xl+' 매수)는 서로 지워져 순매수에 들어가지 않습니다. 옮겨 간 물량은 이 칸의 미결제·스프레드로 따로 봅니다.</li>'
     +'<li>투자자별(외국인 등) 롤오버 물량은 월물별 투자자 자료가 공개되지 않아 확인 불가입니다.</li></ul></div>';
-  h.innerHTML=o;
+  h.innerHTML=o;rollWrap();
   if(L&&L.s&&L.s.t&&L.s.t.length>1){var S=L.s,df=function(a,b){return a.map(function(v){return v==null||b==null?null:v-b})};
     lineChart($('#roll-ch'),{dates:S.t,series:[{n:xl+' 증감',c:'var(--s1)',v:df(S.next,nx.prev)},{n:nl+' 증감',c:'var(--s2)',v:df(S.near,near.prev)},{n:'스프레드',c:'var(--s4)',v:S.sp}],h:170,zero:true,sign:true,dec:0,unit:'계약',labels:true,short:true,title:'롤오버 흐름'})}
   else{['#roll-ch','#roll-ct'].forEach(function(q){q=$(q);if(q)q.remove()})}
