@@ -513,7 +513,7 @@ function drawOim(){var card=$('#oim-card');if(!card)return;var d=oimData();if(!d
     +tl('하루 증감',day==null?'–':sg(day,0)+'<small>계약</small>',lc&&lc.chg!=null?'전날 마감보다(실시간)':(j>=0?md(d.dates[j])+' → '+md(dd):''),day==null?'':cl(day));
   if(O.roll_week){var rf=O.rolled_from,rn=(rf&&cur!=null)?cur-rf.oi:null;o+=tl(sl+'로 넘어오는 물량',rct(rn)+'<small>계약</small>',rf?'만기 주간 '+md(rf.date)+' '+rct(rf.oi)+' → '+rct(cur):'5거래일 전 값 확인 불가')}
   else o+=tl(pl+' → '+sl+' 롤오버로 넘어온 물량',rct(O.rolled)+'<small>계약</small>',(O.rolled_from&&O.base)?md(O.rolled_from.date)+' '+rct(O.rolled_from.oi)+' → 만기일 '+md(O.base.date)+' '+rct(O.base.oi):'확인 불가');
-  o+=tl(nl+' 미결제',ni<0?'–':rct(nv[ni])+'<small>계약</small>','다음에 쌓일 월물 · '+md(sw)+'(만기 주간)부터 이 칸이 '+nl+'로 바뀜')+'</div><div class="chart" id="oim-ch"></div>';
+  o+=tl(nl+' 미결제',ni<0?'–':rct(nv[ni])+'<small>계약</small>',(ni<0?'':md(d.dates[ni])+(d.src[ni]==='KRX'?' 마감':' '+(d.src[ni]||''))+' · ')+'다음에 쌓일 월물 · '+md(sw)+'(만기 주간)부터 이 칸이 '+nl+'로 바뀜')+'</div><div class="chart" id="oim-ch"></div>';
   var n=d.dates.length,tb='<tr><th>날짜</th><th>'+pl+'</th><th>'+sl+'</th><th>'+nl+'</th><th class="l">값</th></tr>';
   for(var q=n-1;q>=Math.max(0,n-8);q--)tb+='<tr><td>'+md(d.dates[q])+'</td><td class="num">'+rct(pv[q])+'</td><td class="num"><b>'+rct(sv[q])+'</b></td><td class="num">'+rct(nv[q])+'</td><td class="l mut">'+(d.src[q]==='KRX'?'KRX 마감':(d.src[q]||'–'))+'</td></tr>';
   o+='<div class="tw"><table>'+tb+'</table></div>';
