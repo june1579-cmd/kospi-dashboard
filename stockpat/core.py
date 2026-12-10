@@ -28,15 +28,36 @@ def fnum(v):
         return np.nan
 
 
-def load_stock(path):
-    """→ dict(배열). 투자자 일별(종가)이 있는 날만 쓴다. 수정주가: 마지막 종가에서 거꾸로 등락률(전일 대비율, 기준가 기준 — 권리락·분할 반영)로 이어 붙임"""
+def fix_last(rows, fix):
+    """마지막 날 줄의 시가·종가·등락률을 KRX 정규장 공식 값으로 바로잡는다(2026-12-10 고침).
+    한국투자 일별 투자자 조회(FHPTJ04160001)는 저녁에 부르면 그날 줄의 종가·저가·등락률을 저녁 통합 값(NXT 시간외 포함)으로 준다 —
+    2026-12-09 저녁 첫 계산에서 852종목 중 754종목이 공식 종가와 달랐다(중앙값 0.42%, 큰 것 9.6%). 지난 날 줄은 다음 저녁 겹쳐 받기에서 공식 값으로 바뀐다.
+    fix = {날짜8: (공식 시가, 공식 종가)}(data/after_market/krx_close — 대시보드 수집이 15:53 에 올림). 반환: 무엇을 했는지 dict"""
+    last = rows[-1]; d = last['date']; f = (fix or {}).get(d)
+    if not f or not f[1]: return {'date': d, 'missing': True}
+    o_new, c_new = f; c_old, chg_old = fnum(last.get('c')), fnum(last.get('chg'))
+    # 기준가(전날 공식 종가 — 권리락이면 조정된 값) = 받은 종가 ÷ (1 + 받은 등락률). 등락률이 없으면 전날 줄의 종가
+    base = c_old / (1.0 + chg_old / 100.0) if (np.isfinite(c_old) and np.isfinite(chg_old) and chg_old > -99) else (fnum(rows[-2].get('c')) if len(rows) > 1 else np.nan)
+    last['c'] = c_new
+    if o_new: last['o'] = o_new
+    if np.isfinite(base) and base > 0: last['chg'] = (c_new / base - 1.0) * 100.0
+    h, l = fnum(last.get('h')), fnum(last.get('l')); lo_ = min(c_new, o_new or c_new); hi_ = max(c_new, o_new or c_new)
+    if np.isfinite(h): last['h'] = max(h, hi_)                      # 고가·저가는 공식 값이 없어 받은 값을 공식 시가·종가 범위로만 맞춤
+    if np.isfinite(l): last['l'] = min(l, lo_)
+    return {'date': d, 'c_before': c_old, 'c_after': c_new, 'changed': bool(np.isfinite(c_old) and abs(c_old - c_new) > 1e-9)}
+
+
+def load_stock(path, fix=None):
+    """→ dict(배열). 투자자 일별(종가)이 있는 날만 쓴다. 수정주가: 마지막 종가에서 거꾸로 등락률(전일 대비율, 기준가 기준 — 권리락·분할 반영)로 이어 붙임.
+    fix: 마지막 날 KRX 공식 시가·종가(fix_last 참고). 주면 S['px_fix'] 에 한 일을 남긴다"""
     rows = []
     with open(path, encoding='utf-8') as f:
         for r in csv.DictReader(f):
             if str(r.get('c', '')).strip() != '': rows.append(r)
     rows.sort(key=lambda r: r['date'])
     if len(rows) < 30: return None
-    S = {'dates': [r['date'] for r in rows]}
+    px_fix = fix_last(rows, fix) if fix is not None else None
+    S = {'dates': [r['date'] for r in rows], 'px_fix': px_fix}
     for k in rows[0].keys():
         if k == 'date': continue
         S[k] = np.array([fnum(r.get(k)) for r in rows], dtype=float)

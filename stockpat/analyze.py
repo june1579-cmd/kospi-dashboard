@@ -242,6 +242,24 @@ def rt_score(sd, SD):
 
 
 # ─────────────────────────────── 본 계산
+def krx_close_map(months=2):
+    """KRX 정규장 공식 시가·종가(data/after_market/krx_close/YYYY-MM.csv.gz — 대시보드 수집이 평일 15:53 에 올림, pykrx 전종목 시세) 최근 달
+    → {코드: {날짜8: (시가, 종가)}}. 마지막 날(저녁에 받은 줄) 종가를 바로잡는 데만 쓴다(core.fix_last)"""
+    d = os.path.join(ROOT, 'data', 'after_market', 'krx_close'); out = {}
+    try: fs = sorted(f for f in os.listdir(d) if f.endswith('.csv.gz'))[-months:]
+    except Exception: return out
+    for f in fs:
+        try:
+            with gzip.open(os.path.join(d, f), 'rt', encoding='utf-8-sig') as h:
+                for r in csv.DictReader(h):
+                    if 'pykrx' not in str(r.get('basis', '')): continue                 # 다음날 NXT 기준가로 보충한 줄은 쓰지 않음
+                    c, o = C.fnum(r.get('close')), C.fnum(r.get('open'))
+                    if not np.isfinite(c) or c <= 0: continue
+                    out.setdefault(str(r['code']).zfill(6), {})[str(r['date']).replace('-', '')] = (o if np.isfinite(o) and o > 0 else None, c)
+        except Exception as e: log('KRX 공식 종가 파일을 못 읽음', f, repr(e)[:80])
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--sd', required=True); ap.add_argument('--mode', default='evening'); ap.add_argument('--out', default=os.path.join(ROOT, 'docs', 'stockpat', 'data'))
     ap.add_argument('--web', default=''); ap.add_argument('--limit', type=int, default=0)
@@ -255,15 +273,15 @@ def main():
     uni = U.get('stocks') or []
     if a.limit: uni = uni[:a.limit]
     info = {x['code']: x for x in uni}
-    idx, mret, mflows = load_market(); O = other_boards()
-    log('대상', len(uni), '종목 · 시장 자료', {m: max(v) if v else None for m, v in idx.items()})
+    idx, mret, mflows = load_market(); O = other_boards(); KC = krx_close_map()
+    log('대상', len(uni), '종목 · 시장 자료', {m: max(v) if v else None for m, v in idx.items()}, '· KRX 공식 종가', len(KC), '종목')
 
     # 1) 종목별 계산
     SD = {}; skipped = {}
     for x in uni:
         c = x['code']; p = os.path.join(a.sd, 's', c + '.csv')
         if not os.path.exists(p): skipped[c] = '자료 없음'; continue
-        S = C.load_stock(p)
+        S = C.load_stock(p, KC.get(c, {}))
         if S is None or len(S['P']) < 80: skipped[c] = '1년 자료 부족(80거래일 미만)'; continue
         m = 'kosdaq' if x.get('mk') == 'Q' else 'kospi'
         mr = np.array([mret[m].get(d, np.nan) for d in S['dates']])
@@ -279,6 +297,10 @@ def main():
         S['E'] = C.patterns(S, lg, lc); S['mkt'] = m
         SD[c] = S
     log('계산한 종목', len(SD), '· 건너뜀', len(skipped))
+    pf = [S_.get('px_fix') or {} for S_ in SD.values()]
+    PXF = {'fixed': sum(1 for x_ in pf if x_.get('changed')), 'same': sum(1 for x_ in pf if 'c_after' in x_ and not x_.get('changed')),
+           'missing': sum(1 for x_ in pf if x_.get('missing')), 'src': 'KRX 정규장 공식 시가·종가(data/after_market/krx_close)'}
+    log('마지막 날 종가: KRX 공식 종가로 고침', PXF['fixed'], '· 원래 같음', PXF['same'], '· 공식 종가 없음', PXF['missing'])
     if not SD:
         json.dump({'ok': False, 'built': now().strftime('%Y-%m-%d %H:%M'), 'note': '자료가 아직 없음 — 첫 수집이 끝나면 채워짐', 'skipped': skipped}, open(os.path.join(a.out, 'stockpat.json'), 'w', encoding='utf-8'), ensure_ascii=False)
         return 0
@@ -591,7 +613,7 @@ def main():
         lasts = [x for x in lasts if x]
         status[src] = {'n': len(lasts), 'last': max(lasts) if lasts else None, 'min_last': min(lasts) if lasts else None}
     out = {'ok': True, 'built': made, 'mode': a.mode, 'ver': VER, 'asof': last, 'cal': [cal[0], last], 'n_days': nD,
-           'universe': {'n': len(uni), 'n_ok': len(SD), 'by': U.get('n_by'), 'value_days': U.get('value_days'), 'skipped': len(skipped)},
+           'universe': {'n': len(uni), 'n_ok': len(SD), 'by': U.get('n_by'), 'value_days': U.get('value_days'), 'skipped': len(skipped)}, 'px_fix': PXF,
            'status': status, 'collect': {'updated': ST.get('updated'), 'left': ST.get('left'), 'calls': ST.get('calls'), 'errors': ST.get('errors'), 'end': ST.get('end')},
            'grades': {str(h): res[h] for h in HS}, 'grades_x': {str(h): resx[h] for h in HX}, 'adj': adj, 'patterns': pat_out, 'pattern_base': base_pat, 'owners_cnt': owners_cnt,
            'coefs': {str(h): v[:20] for h, v in coefs.items()}, 'base_now': {str(h): r_(v, 4) for h, v in base_now.items()},

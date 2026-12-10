@@ -210,7 +210,9 @@ def fo_score(K):
 # ------------------------------------------------------------------ 종목 패턴(2026-12-09 편입 — 업그레이드 요청 U-1209-4 사용자 승인)
 # 판(docs/stockpat/data/stockpat.json)은 저녁 계산(20:41 출발)과 아침 보정(07:47 출발) 때마다 통째로 다시 써진다. 그 파일의 커밋 이력에서
 # 기준일·때(저녁/아침)마다 '처음 올라온 판'을 읽어, 1거래일 '시장 보정' 상승 확률(p1a) 상위·하위 묶음을 장부(judge/ledger.json 의 stockpat)에 얼린다.
-# 채점: 대상일(기준일 다음 거래일)의 KRX 종가·기준가(theme-data 가지 eod/날짜.csv — 테마 강세 실시간이 15:40 에 저장)로 종목 등락,
+# 채점: 대상일(기준일 다음 거래일)의 KRX 정규장 공식 종가(data/after_market/krx_close — 대시보드 수집이 15:53 에 올림) ÷ 그날 KRX 기준가
+#       (theme-data 가지 eod/날짜.csv — 권리락·분할이면 조정된 값; 못 읽으면 기준일 공식 종가)로 종목 등락,
+#       (2026-12-10 고침: 처음엔 15:40 에 찍은 eod 의 종가를 썼는데 공식 종가와 다른 종목이 있었다 — 12/09 는 2,657종목 중 143종목)
 #       같은 시장 지수(data/idx_ohlc.csv 의 코스피·코스닥) 대비, 상위−하위 차이, 방향 적중, Brier. 채점 기준(judge/criteria.json)은 그대로 — 자동 반영 없음(관찰).
 SP_PATH = 'docs/stockpat/data/stockpat.json'
 SP_START = '2026-12-09 20:00'                  # 이 시각 뒤에 올라온 판만 본다(그 전은 시험 계산)
@@ -266,6 +268,18 @@ def sp_freeze(sp, now_s):
     return new, None
 
 
+def sp_krx(dates):
+    """KRX 정규장 공식 종가(data/after_market/krx_close/YYYY-MM.csv.gz, pykrx 전종목 시세) → {날짜: {코드: 종가}} — 필요한 달만 읽는다"""
+    out = {}
+    for ym in sorted({str(x)[:7] for x in dates if x}):
+        fp = os.path.join(ROOT, 'data', 'after_market', 'krx_close', ym + '.csv.gz')
+        if not os.path.exists(fp): continue
+        f = pd.read_csv(fp, dtype={'code': str}, encoding='utf-8-sig')
+        f = f[f['basis'].astype(str).str.contains('pykrx') & (pd.to_numeric(f['close'], errors='coerce') > 0)]     # 다음날 NXT 기준가로 보충한 줄은 쓰지 않음
+        for d_, g in f.groupby('date'): out[str(d_)] = dict(zip(g['code'].astype(str).str.zfill(6), g['close'].astype(float)))
+    return out
+
+
 def sp_eod(d, cache):
     """대상일 KRX 종가·기준가(theme-data 가지 eod/날짜.csv) → {코드: (종가, 기준가)}, 아직 없으면 None"""
     if d in cache: return cache[d]
@@ -283,7 +297,12 @@ def sp_eod(d, cache):
 def sp_score(sp, A, prev, C):
     """얼린 묶음마다 대상일 결과로 채점. 이미 채점한 날은 앞 계산 결과(prev)를 그대로 쓴다(같은 장부 값·같은 종가) → 웹판에 넣을 dict"""
     fz = sp.get('frozen') or {}; cal = list(A['kospi'].index); prev = prev or {}
-    old = {x['key']: x for x in prev.get('hist') or [] if x.get('status') == '채점'}
+    old = {x['key']: x for x in prev.get('hist') or [] if x.get('status') == '채점' and x.get('src') == 'krx'}     # 공식 종가로 채점한 것만 다시 씀
+    need = set()
+    for e_ in fz.values():
+        later_ = [y for y in cal if y > e_['base']]
+        need |= {e_['base']} | ({later_[0]} if later_ else set())
+    KRX = sp_krx(need)
     old_det = {x['key']: (x.get('top'), x.get('bot')) for x in prev.get('recent') or [] if x.get('top')}
     hist, det, checks, cache, err = [], {}, [], {}, None
     for key in sorted(fz):
@@ -302,20 +321,23 @@ def sp_score(sp, A, prev, C):
             hist.append(old[key])
             if key in old_det: det[key] = dict(top=old_det[key][0], bot=old_det[key][1])
             continue
-        if err: x['status'] = '결과 기다림'; hist.append(x); continue
-        try: E = sp_eod(T, cache)
-        except Exception as ex: err = 'KRX 종가 파일을 못 읽음: ' + repr(ex)[:90]; x['status'] = '결과 기다림'; hist.append(x); continue
-        if not E: x['status'] = '결과 기다림(종가 파일 없음)'; hist.append(x); continue
+        KT, KD = KRX.get(T) or {}, KRX.get(d) or {}
+        if not KT: x['status'] = '결과 기다림(KRX 공식 종가 없음 — 대시보드 수집 15:53)'; hist.append(x); continue
+        E = None
+        if not err:
+            try: E = sp_eod(T, cache)
+            except Exception as ex: err = '그날 KRX 기준가 파일을 못 읽음(기준일 공식 종가로 대신): ' + repr(ex)[:90]
         mret = {mk: float(A[nm].loc[T, 'close']) / float(A[nm].loc[d, 'close']) - 1 for mk, nm in SP_MKT.items() if nm in A and T in A[nm].index and d in A[nm].index}
         if not mret: x['status'] = '결과 기다림(지수 없음)'; hist.append(x); continue
         side, ys, ps, miss, cmis = {}, [], [], [], []
         for nm in ('top', 'bot'):
             rr = []
             for s in e[nm]:
-                v = E.get(s['code'])
-                if not v: miss.append(s['name']); continue
-                r = v[0] / v[1] - 1; m = mret.get(s['mk'])
-                if s.get('c') and abs(v[1] / float(s['c']) - 1) > 0.0005: cmis.append(f"{s['name']} {float(s['c']):,.0f}→{v[1]:,.0f}")
+                cT = KT.get(s['code']); bT = ((E or {}).get(s['code']) or (None, None))[1] or KD.get(s['code'])
+                if not cT or not bT: miss.append(s['name']); continue
+                r = cT / bT - 1; m = mret.get(s['mk'])
+                if abs(r) > 0.30: miss.append(f"{s['name']}(30% 넘게 움직임 — 권리락·분할로 보고 뺌)"); continue      # 하루 가격 제한은 ±30%
+                if s.get('c') and abs(bT / float(s['c']) - 1) > 0.0005: cmis.append(f"{s['name']} {float(s['c']):,.0f}→{bT:,.0f}")
                 rr.append(dict(code=s['code'], name=s['name'], p=s['p'], r=rn(100 * r, 2), x=rn(100 * (r - m), 2) if m is not None else None))
                 ys.append(1.0 if r > 0 else 0.0); ps.append(float(s['p']))
             side[nm] = rr
@@ -323,11 +345,11 @@ def sp_score(sp, A, prev, C):
         mean = lambda L, k: (lambda v: float(np.mean(v)) if v else None)([y[k] for y in L if y[k] is not None])
         tr, br_, tx, bx = mean(side['top'], 'r'), mean(side['bot'], 'r'), mean(side['top'], 'x'), mean(side['bot'], 'x')
         P, Y = np.array(ps), np.array(ys)
-        x.update(status='채점', top_r=rn(tr, 3), bot_r=rn(br_, 3), top_x=rn(tx, 3), bot_x=rn(bx, 3), spread=rn(tr - br_, 3), m=int(len(P)), hit=int(np.sum((P > 0.5) == (Y == 1))),
+        x.update(status='채점', src='krx', top_r=rn(tr, 3), bot_r=rn(br_, 3), top_x=rn(tx, 3), bot_x=rn(bx, 3), spread=rn(tr - br_, 3), m=int(len(P)), hit=int(np.sum((P > 0.5) == (Y == 1))),
                  up=int(Y.sum()), brier=rn(float(np.mean((P - Y) ** 2)), 4), mkt={k: rn(100 * v, 2) for k, v in mret.items()}, missing=miss[:5])
         chk = []                                                                  # 그날 채점의 점검 문구는 그 줄에 함께 둔다(다음 계산이 앞 결과를 그대로 쓸 때도 남게)
-        if miss: chk.append(dict(date=T, board=lab, kind='종가 파일에 없는 종목(그 종목만 빼고 채점)', text=', '.join(map(str, miss))[:160]))
-        if cmis: chk.append(dict(date=T, board=lab, kind='기준가 다름(권리락 등 — KRX 기준가로 채점)', text=', '.join(cmis)[:160]))
+        if miss: chk.append(dict(date=T, board=lab, kind='공식 종가·기준가가 없는 종목(그 종목만 빼고 채점)', text=', '.join(map(str, miss))[:160]))
+        if cmis: chk.append(dict(date=T, board=lab, kind=f'판 종가와 KRX 기준가가 다름 {len(cmis)}종목(권리락·분할이거나 판이 공식 종가가 아닌 값을 씀 — 채점은 KRX 값)', text=', '.join(cmis)[:160]))
         if chk: x['chk'] = chk
         det[key] = side; hist.append(x)
     checks += [c for y in hist if y.get('status') == '채점' for c in (y.get('chk') or [])]
@@ -349,8 +371,8 @@ def sp_score(sp, A, prev, C):
         z = dict(y)
         if y['key'] in det: z.update(det[y['key']])
         recent.append(z)
-    return dict(rule=f'1거래일 시장 보정 상승 확률 상위·하위 {SP_N}종목씩(거래대금 20일 평균 {SP_ADV:g}억 원 이상) · 기준일 장 마감 뒤~대상일 09:00 전에 처음 올라온 판만 · 대상일 KRX 종가·기준가로 채점',
-                note='종목 패턴 판이 낸 확정 예측을 검증단이 따로 얼려 채점합니다(2026-12-09 편입). 묶음 차이 = 상위 묶음 평균 등락 − 하위 묶음 평균 등락. 지수 대비 = 같은 시장 지수(코스피·코스닥)보다 얼마나 더 올랐나. 점수 = 묶음 종목의 방향 Brier(낮을수록 좋음, 늘 50% 로 찍으면 0.25). 자동 반영은 없습니다.',
+    return dict(rule=f'1거래일 시장 보정 상승 확률 상위·하위 {SP_N}종목씩(거래대금 20일 평균 {SP_ADV:g}억 원 이상) · 기준일 장 마감 뒤~대상일 09:00 전에 처음 올라온 판만 · 대상일 KRX 공식 종가로 채점',
+                note='종목 패턴 판이 낸 확정 예측을 검증단이 따로 얼려 채점합니다(2026-12-09 편입). 등락은 KRX 정규장 공식 종가 ÷ 그날 KRX 기준가. 묶음 차이 = 상위 묶음 평균 등락 − 하위 묶음 평균 등락. 지수 대비 = 같은 시장 지수(코스피·코스닥)보다 얼마나 더 올랐나. 점수 = 묶음 종목의 방향 Brier(낮을수록 좋음, 늘 50% 로 찍으면 0.25). 자동 반영은 없습니다.',
                 start=SP_START, frozen=sum(1 for v in fz.values() if v.get('n')), summary=summ, hist=hist[-600:], recent=recent, checks=checks[-30:], error=err)
 
 

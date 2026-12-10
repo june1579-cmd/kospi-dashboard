@@ -210,7 +210,7 @@ function stamp(){
   var st=S.status||{},sx=[];var nm={inv:'투자자 12구분',short:'공매도',loan:'대차',credit:'신용',prog:'프로그램'};
   for(var k in nm){var x=st[k]||{};sx.push(nm[k]+' '+(x.last?md(x.last):'확인 불가')+(x.n?'':''))}
   var co=S.collect||{};
-  $('stamp').innerHTML='기준일 <b>'+esc(ymd(S.asof))+'</b> · 계산 '+esc(S.built)+(S.morning?' · 아침 보정 '+esc(S.morning.made):'')+' · 대상 '+S.universe.n_ok+'/'+S.universe.n+'종목 · 자료 마지막 날: '+sx.join(' · ')+(co.left?' · <span class="up">수집 남은 일 '+co.left+'건(다음 저녁 이어 받음)</span>':'');
+  $('stamp').innerHTML='기준일 <b>'+esc(ymd(S.asof))+'</b> · 계산 '+esc(S.built)+(S.morning?' · 아침 보정 '+esc(S.morning.made):'')+' · 대상 '+S.universe.n_ok+'/'+S.universe.n+'종목 · 자료 마지막 날: '+sx.join(' · ')+(co.left?' · <span class="up">수집 남은 일 '+co.left+'건(다음 저녁 이어 받음)</span>':'')+(S.px_fix?' · 마지막 날 종가: KRX 공식 종가로 맞춤 '+S.px_fix.fixed+'종목'+(S.px_fix.missing?' · <span class="up">공식 종가 확인 불가 '+S.px_fix.missing+'종목(저녁에 받은 값 그대로)</span>':''):'');
 }
 
 function tiles(){
@@ -468,6 +468,7 @@ function ledger(){
 function method(){
   var R=S.rules||{};
   $('method').innerHTML='<ul class="plain">'
+   +'<li><b>마지막 날 종가</b>: 한국투자 일별 조회는 저녁에 부르면 그날 줄의 종가·등락률을 NXT 시간외까지 합친 값으로 줄 때가 있어(2026-12-09: 852종목 중 754종목, 중앙값 0.42%), KRX 정규장 공식 시가·종가(대시보드 수집 15:53)로 바로잡습니다. 그날 고가·저가는 공식 값이 없어 받은 값을 공식 시가·종가 범위로만 맞춥니다. 지난 날 줄은 다음 저녁 겹쳐 받기에서 공식 값이 됩니다(2026-12-10 고침 — 12/09 저녁에 얼린 예측은 고치기 전 값으로 계산됨).</li>'
    +'<li><b>대상</b>: 코스피·코스닥 합산 거래대금 상위 500(최근 60거래일 평균) + 방어종목 통합 명단 + 태양·그림자 대상 + 직접 추가(내 종목). 지금 '+S.universe.n+'종목.</li>'
    +'<li><b>자료</b>(종목마다 1년, 매일 저녁 20:41 이어 받음): 시가·고가·저가·종가(수정주가)·거래량·거래대금 · 투자자 12구분(개인·외국인·기타외국인·금융투자·투신·사모·은행·보험·기타금융·연기금·기타법인·기타단체)의 순매수·매수+매도 금액 · 공매도 · 대차 · 신용(매매일 기준) · 프로그램.</li>'
    +'<li><b>수급 주체 찾기</b>: 같은 날 순매수(평소 거래대금 대비)와 등락의 상관 = 가격 주체 · 5일 순매수와 다음 5일 수익의 상관(t ≥ 2) = 선행 주체 · 가장 반대로 움직이는 주체 = 역행 주체 · 1년 순물량의 추정 평균단가.</li>'
