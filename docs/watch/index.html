@@ -67,7 +67,7 @@ dialog.wd h3.alh{margin:14px 0 2px;font-size:14px}dialog.wd .alrow .kmr{display:
 dialog.wd .alrow label{display:inline-flex;align-items:center}
 </style>
 <div class="top">
-  <div><h1>관심 100칸</h1><p class="mut sm" style="margin:2px 0 0">한 줄 5칸 × 20줄 — 칸마다 종목·지수·선물·나스닥·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·호가 10단계 합을 봅니다 · 칸 구성은 기기(브라우저)마다 따로 저장 · 칸은 끌어서 옮김(휴대폰은 꾹 누른 뒤)</p></div>
+  <div><h1>관심 100칸</h1><p class="mut sm" style="margin:2px 0 0"><span id="g-shape">한 줄 5칸 × 20줄</span> — 칸마다 종목·지수·선물·미국 종목·세계 지수·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·호가 10단계 합을 봅니다 · 칸 구성은 기기(브라우저)마다 따로 저장 · 칸은 끌어서 옮김(휴대폰은 꾹 누른 뒤)</p></div>
   <div class="bar"><label class="cols" title="한 줄에 보일 칸 수(1~20) — 이 기기에 저장">한 줄 <select id="b-cols" aria-label="한 줄 칸 수"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select>칸</label><button type="button" id="b-edit" aria-pressed="false">편집</button><button type="button" id="b-dev" title="이 기기 목록 코드·다른 기기 목록 가져오기">이 기기</button><button type="button" id="b-al" title="목표가 알림 · 목소리 · 속도">알림</button><button type="button" id="b-pin">비밀번호</button><button type="button" id="b-theme" aria-label="밝기 바꾸기">밝기</button></div>
 </div>
 <p class="snap" id="snap" hidden></p>
@@ -287,6 +287,7 @@ function applyCols(n) {
   n = Math.max(1, Math.min(20, Math.round(+n) || 5)); COLS = n; store.set('cols:' + CH, n);
   const g = document.getElementById('grid'); if (g) { g.style.setProperty('--cols', n); g.dataset.dense = n >= 14 ? '2' : n >= 9 ? '1' : '0'; }
   const sel = document.getElementById('b-cols'); if (sel) sel.value = String(n);
+  const gs = document.getElementById('g-shape'); if (gs) gs.textContent = `한 줄 ${n}칸 × ${Math.ceil(100 / n)}줄`;   // 2026-12-10: 칸 수를 바꾸면 머리말도 맞춤
 }
 const fmtP = (kind, p) => p == null ? '—' : kind === 's' ? nf0.format(p) : nf2.format(p);
 const nf3 = new Intl.NumberFormat('ko-KR', {minimumFractionDigits: 3, maximumFractionDigits: 3});
