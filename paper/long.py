@@ -18,7 +18,7 @@ from paper import agents as A
 from paper import run as R
 
 T0 = '2015-01-02'; CODES = {'K200': '069500', 'INV': '114800'}
-LONG_IDS = ['kospi_q', 'kospi_sig', 'kospi_vrp', 'fpanic', 'reentry', 'am', 'lab', 'labx', 'reach_eve', 'reach_pre']      # 같은 대시보드끼리 붙여 둔다(화면 묶음)
+LONG_IDS = ['kospi_q', 'kospi_sig', 'kospi_vrp', 'fpanic', 'reentry', 'trend', 'am', 'lab', 'labx', 'reach_eve', 'reach_pre']      # 같은 대시보드끼리 붙여 둔다(화면 묶음)
 FIX = dict(t_in=90000, t_out=A.T_OUT, sl=0, veh='etf', exit='15:15 에 팔기')       # 일별 자료로 가릴 수 없는 장중 꼴은 이 값으로 묶는다
 
 

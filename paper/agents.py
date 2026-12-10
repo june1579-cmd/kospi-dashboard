@@ -126,6 +126,14 @@ def fo_dir(X, d, p):
     return flip(dn, p), f"야간선물 {f['night']:+.2f}% · 간밤 S&P500 {f['us_on']:+.2f}%"
 
 
+# ---------------------------------------------------------------- 코스피 대시보드 큰 흐름(2026-12-10 사용자 요청 "추세에 따라 거래")
+TREND_N = {'vote3': '3개 다수결', 'ema67': '67일선', 'regime_px': '국면(가격)', 'combo': '조합'}
+def trend_dir(X, d, p):
+    st = X.trend_prev(d, p['sig']) if hasattr(X, 'trend_prev') else 0                  # 전 거래일 종가 기준 상태 — 그날 아침에 아는 값
+    if not st: return 0, None
+    return flip(st, p), f"{TREND_N[p['sig']]} {'상승' if st > 0 else '하락'} 흐름(전 거래일 종가 기준)"
+
+
 # ---------------------------------------------------------------- 돈의 흐름(장중 선물 외국인 누적 순매수)
 def money_dir(X, d, p):
     fl = X.flow(d)
@@ -594,6 +602,10 @@ AGENTS = [
          desc='재진입 조합의 상태가 "보유"인 날은 상승 쪽, "현금"인 날은 쉬거나 하락 쪽으로 그날 하루만 들어간다.',
          default=G(cash='쉼', veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
          grid=G(cash=['쉼', '하락 쪽'], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
+    dict(id='trend', board='코스피 대시보드', name='큰 흐름 따라 거래', time='전 거래일 저녁', dir=trend_dir, plans=_dir_plans(trend_dir),
+         desc='코스피 대시보드 큰 흐름(3개 다수결·67일선·국면 가격 규칙·조합)의 전 거래일 상태가 상승이면 사고 하락이면 판다(당일 청산). 기본은 사후 추세와 가장 잘 맞은 고정 규칙 3개 다수결(12년 77.8%)과 비용이 가장 싼 선물. 2026-12-10 사용자 요청.',
+         default=G(sig='vote3', veh='fut', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
+         grid=G(sig=list(TREND_N), veh=['etf', 'fut'], t_in=[90000], t_out=[T_OUT], sl=[0, 1.5], mode=MODE)),
     dict(id='am', board='코스피 대시보드', name='애프터마켓 → 다음 날', time='전 거래일 20:23', dir=am_dir, plans=_dir_plans(am_dir),
          desc='전 거래일 애프터마켓(대형 50 종목) 등락이 클 때 다음 날 그 방향을 따라가거나 거꾸로 들어간다.',
          default=G(th=0.5, veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
@@ -650,6 +662,12 @@ ENSEMBLE = dict(id='ensemble', board='통합(전 대시보드)', name='방향 �
                 desc='09:10 까지 방향을 낸 모든 에이전트(지금 쓰는 설정)의 방향을 그 전날까지의 성적으로 무게를 달아 합친다. 합의가 충분할 때만 들어간다.',
                 default=G(th=0.5, w='성적 가중', veh='etf', t_in=91100, sl=0), grid=G(th=[0.2, 0.5, 0.8], w=['성적 가중', '같은 무게'], veh=VEH, t_in=[91100, 93000, 100000], sl=SL),
                 members=['reach_eve', 'reach_pre', 'reach_post', 'verdict', 'kospi_q', 'kospi_sig', 'kospi_vrp', 'lab', 'fo', 'ai'])
+# 큰 흐름 따라 에이전트 고르기(2026-12-10 사용자 요청): 매달 첫 거래일, 큰 흐름(전 거래일 상태)이 상승인 날·하락인 날을 나눠 그 전 W 거래일의 같은 흐름 날 성적으로
+#   에이전트를 고르고(8일 이상 · 평균 > 0 인 위 K개), 그 달에는 그날 흐름에 맞는 에이전트의 거래를 따른다. 미래 값 없음. 후보 = 견줄 대상·옵션·종목 패턴(지난 값이 다시 계산됨)을 뺀 에이전트.
+TREND_PICK = dict(id='trend_pick', board='통합(전 대시보드)', name='큰 흐름 따라 에이전트 고르기', time='전 거래일 저녁',
+                  desc='매달 첫 거래일에 큰 흐름이 상승인 날과 하락인 날을 나눠, 그 전 W 거래일 동안 같은 흐름의 날에 성적이 좋았던 에이전트 K개(8일 이상 · 평균 > 0)를 고르고, 그 달에는 그날 흐름에 맞는 에이전트의 거래를 그대로 따른다(같은 거래가 겹치면 한 번). 2026-12-10 사용자 요청.',
+                  default=G(sig='vote3', K=3, W=120), grid=G(sig=['vote3', 'ema67', 'regime_px'], K=[1, 3], W=[60, 120]),
+                  members=[a['id'] for a in AGENTS if not a.get('base') and not a.get('opt') and a['id'] != 'stockpat'])
 
 
 def variants(a):
