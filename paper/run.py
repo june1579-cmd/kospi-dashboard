@@ -237,6 +237,40 @@ def ensemble_trades(X, p, champs, ctr, dates):
     return out
 
 
+def trend_pick_trades(X, p, ctr, dates):
+    """큰 흐름 따라 에이전트 고르기(2026-12-10 사용자 요청): 매달 첫 거래일에 큰 흐름(전 거래일 상태)별로, 그 전 p['W'] 거래일 가운데 같은 흐름이던 날의
+    '그날 수익'(같은 날 여러 건이면 평균) 평균이 0 보다 큰 에이전트를 8일 이상인 것만 위에서 p['K']개 고른다. 그 달에는 그날 흐름에 맞게 고른 에이전트의 거래를
+    그대로 따르고, 같은 거래(종목·들어가는 시각·방향)가 겹치면 한 번만 적는다. 고를 때는 그달 첫날 전의 거래만 본다(미래 값 없음)."""
+    mem = [m for m in A.TREND_PICK['members'] if m in ctr]
+    adr, byday = {}, {}
+    for m in mem:
+        dd = {}
+        for t in ctr[m]: dd.setdefault(t['date'], []).append(t['net']); byday.setdefault((m, t['date']), []).append(t)
+        adr[m] = {d: float(np.mean(v)) for d, v in dd.items()}
+    st = {d: X.trend_prev(d, p['sig']) for d in dates}
+    out, picks, cur = [], {}, None
+    for i, d in enumerate(dates):
+        if d[:7] != cur:
+            cur = d[:7]; hist = set(dates[max(0, i - p['W']):i]); picks = {}
+            for r in (1, -1):
+                sc = []
+                for m in mem:
+                    xs = [x for dd, x in adr[m].items() if dd in hist and st.get(dd) == r]
+                    if len(xs) >= 8 and np.mean(xs) > 0: sc.append((-float(np.mean(xs)), m))
+                picks[r] = [m for _, m in sorted(sc)[:p['K']]]
+        r = st.get(d, 0)
+        if not r: continue
+        seen = set()
+        for m in picks.get(r, []):
+            for t in sorted(byday.get((m, d), []), key=lambda t: t['t_in']):
+                k = (t['inst'], t['t_in'], t['side'])
+                if k in seen: continue
+                seen.add(k); tt = dict(t)
+                tt['note'] = f"{A.BY_ID[m]['name']} ← {'상승' if r > 0 else '하락'} 흐름에서 고름" + (f" · {t['note']}" if t.get('note') else '')
+                out.append(tt)
+    return sorted(out, key=lambda t: (t['date'], t['t_in']))
+
+
 def timing(X, champs, dates, cuts):
     """시각별 지도: (들어가는 시각 × 나오는 시각)마다 KODEX 200(하락 쪽은 인버스)으로 같은 방향을 거래했을 때의 성적. 비용 포함"""
     TI = [90000, 91000, 93000, 100000, 110000, 130000, 140000]; TO = [93000, 100000, 110000, 130000, 143000, 151500]
@@ -340,7 +374,7 @@ def load_registry(champs_state, now):
     reg = reg or {}
     hk = lambda p: hashlib.sha1(A.pkey(p).encode()).hexdigest()[:10]
     look = {}
-    for a in A.AGENTS + [A.ENSEMBLE]:
+    for a in A.AGENTS + [A.ENSEMBLE, A.TREND_PICK]:
         aid = a['id']; r = reg.get(aid)
         if r is None: r = reg[aid] = dict(reg='2026-12-05' if (first and aid in champs_state) else today, by={})
         seen = {h: dt for dt, hs in r['by'].items() for h in hs}; new = []
@@ -361,7 +395,7 @@ def main():
     X = Data(a_.bars, a_.pdata, a_.flow, a_.theme, a_.deriv); dates = X.dates; last = dates[-1]
     print('분봉', dates[0], '~', last, len(dates), '일', flush=True)
     champs_state = jload(os.path.join(ST, 'champions.json'), {}) or {}
-    champs = {a['id']: dict((champs_state.get(a['id']) or {}).get('params') or a['default']) for a in A.AGENTS + [A.ENSEMBLE]}
+    champs = {a['id']: dict((champs_state.get(a['id']) or {}).get('params') or a['default']) for a in A.AGENTS + [A.ENSEMBLE, A.TREND_PICK]}
     prior = {k: dict(v) for k, v in champs.items()}                      # 이 실행이 보기 전의 설정 — 실전 기록은 이것으로만 적는다
     reg, reg_look, hk = load_registry(champs_state, now)                 # 등록일 장부(에이전트·꼴이 계산에 처음 나타난 날)
     _ntd = {}
@@ -371,9 +405,10 @@ def main():
     frm_agent = {aid: frm_date(r['reg']) for aid, r in reg.items()}
     agents_out, ctr, cuts, promos, tried = [], {}, {}, [], 0
     todo = [a for a in A.AGENTS if not a_.only or a['id'] in a_.only.split(',')]
-    for a in todo + ([] if a_.only else [A.ENSEMBLE]):
+    for a in todo + ([] if a_.only else [A.ENSEMBLE, A.TREND_PICK]):
         aid = a['id']
         if aid == 'ensemble': tr_fn = lambda p: ensemble_trades(X, p, prior, ctr, dates)
+        elif aid == 'trend_pick': tr_fn = lambda p: trend_pick_trades(X, p, ctr, dates)      # 다른 에이전트의 '지금 설정' 거래를 다 계산한 뒤에 돈다
         else: tr_fn = (lambda a__: lambda p: trades_of(X, a__, p, dates))(a)
         info, ctr_a, new_p, cut = evolve(X, aid, A.variants(a), tr_fn, champs[aid], dates, frm_of=(lambda aid_: lambda p: frm_date(reg_look[aid_].get(hk(p), now.strftime('%Y-%m-%d'))))(aid))
         ctr[aid] = ctr_a; cuts[aid] = cut; tried += info['n_var']
@@ -427,7 +462,7 @@ def main():
     for info in agents_out: info['champ']['q'] = qv.get(info['id'])
     fb = []
     for info in agents_out:
-        if info['base'] or info['id'] == 'ensemble' or info['board'] in ('옵션', '값 흐름'): continue      # 옵션·값 흐름은 돌려보낼 대시보드가 없다
+        if info['base'] or info['id'] in ('ensemble', 'trend_pick') or info['board'] in ('옵션', '값 흐름'): continue      # 옵션·값 흐름은 돌려보낼 대시보드가 없다
         ts = info['champ']['test']; al = info['champ']['all']
         if info['grade'] == '미달' and (al.get('n') or 0) >= GATE['feedback_min_trades']:
             dg = info.get('diag') or {}
