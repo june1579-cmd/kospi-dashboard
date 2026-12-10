@@ -328,7 +328,9 @@ def main():
                 if not n1 or x1 is None: continue
                 x5, xD = oi_of.get((D5, nx)), oi_of.get((Dx, nx))
                 hist.append({'exp': Dx, 'ym': ym, 'next': nx, 'near_d1': n1, 'next_d1': x1, 'ratio': round(100 * x1 / (n1 + x1), 1),
-                             'next_d5': x5, 'next_d': xD, 'rolled': (xD - x5) if (xD is not None and x5 is not None) else None})
+                             'next_d5': x5, 'next_d': xD, 'rolled': (xD - x5) if (xD is not None and x5 is not None) else None,
+                             # 이월 비율(만기일 마감) = 만기일 마감 차월물 ÷ 만기 전날 마감 두 월물 합 — 만기 월물 최종 미결제 없이도 지난 만기와 견줄 수 있는 만기일 마감 기준
+                             'carry': round(100 * xD / (n1 + x1), 1) if xD is not None else None})
         # 이번(또는 막 지난) 만기 — 장중 기록. 만기일 = 분기 월 둘째 목요일(월물 표가 있으면 그 표 — 휴장으로 앞당긴 만기 반영)
         def exps_from(d0):
             try:
@@ -356,61 +358,106 @@ def main():
                 npv = fz(a0['near_oi']) - fz(a0['near_chg']) if a0['near_chg'] != '' else None
                 xpv = fz(a0['next_oi']) - fz(a0['next_chg']) if a0['next_chg'] != '' else None
                 nl, xl = fz(a1['near_oi']), fz(a1['next_oi'])
-                days.append({'date': d, 'asof': a1['ts'], 'near_prev': npv, 'next_prev': xpv, 'near': nl, 'next': xl, 'sp_vol': fz(a1['sp_vol']),
-                             'near_vol': fz(a1['near_vol']), 'next_vol': fz(a1['next_vol']),
-                             'ratio': round(100 * xl / (nl + xl), 2) if nl is not None and xl is not None and nl + xl else None,
-                             'ratio_prev': round(100 * xpv / (npv + xpv), 2) if npv is not None and xpv is not None and npv + xpv else None})
+                day = {'date': d, 'asof': a1['ts'], 'near_prev': npv, 'next_prev': xpv, 'near': nl, 'next': xl, 'sp_vol': fz(a1['sp_vol']),
+                       'near_vol': fz(a1['near_vol']), 'next_vol': fz(a1['next_vol']),
+                       'ratio': round(100 * xl / (nl + xl), 3) if nl is not None and xl is not None and nl + xl else None,
+                       'ratio_prev': round(100 * xpv / (npv + xpv), 3) if npv is not None and xpv is not None and npv + xpv else None}
+                if ne and d == f'{ne}':   # 만기일 — 미결제·거래량이 마지막으로 바뀐 뒤 첫 조회 시각(근월물 최종 거래 15:20, 차월물 마감 15:45)
+                    def fixed_at(co, cv):
+                        same = (RW[co] == a1[co]) & (RW[cv] == a1[cv]); k = len(RW) - 1
+                        while k > 0 and same.iloc[k - 1]: k -= 1
+                        return RW.iloc[k]['ts']
+                    day['near_fix'], day['next_fix'] = fixed_at('near_oi', 'near_vol'), fixed_at('next_oi', 'next_vol')
+                days.append(day)
             if days and ne:
                 ex = next((x for x in days if x['date'] == f'{ne}'), None); first = days[0]
                 cur = {'exp': f'{ne}', 'ym': f'{ne:%Y%m}', 'next': f'{xe:%Y%m}' if xe else None, 'days': days,
                        'ratio_d1': ex['ratio_prev'] if ex else None, 'near_d1': ex['near_prev'] if ex else None, 'next_d1': ex['next_prev'] if ex else None,
                        'next_d5': first['next_prev'] if (ne - dt.date.fromisoformat(first['date'])).days >= 6 else None}   # 만기 주간 첫날(금) 아침 값 = 5거래일 전 마감
         # 이번 만기의 5거래일 전 마감 차월물 미결제(이월 물량 기준)와 만기 전 5거래일의 근월·차월 미결제 — KRX 공개 API(인증키 방식, 로그인 아님) 선물 일별.
-        #   D 일 자료는 D+1 아침에 열린다. 받지 못하면 '확인 불가'로 둔다.
-        if cur and os.environ.get('KRX_API_KEY'):
-          try:
+        #   D 일 자료는 D+1 아침에 열린다. 받지 못하면 '확인 불가'로 둔다. 한 번 다 받은 만기는 roll_cycles.json 에 둔 값을 다시 쓴다(매 실행 다시 묻지 않기).
+        #   만기일 자체 행(다음 날 아침 공개)은 차월물 마감 미결제의 KRX 확정값 — 만기 월물 미결제는 정산으로 0 이라 쓰지 않는다.
+        cyc_fp = R / 'data' / 'roll_cycles.json'
+        try: cyc = json.load(open(cyc_fp, encoding='utf-8')) if cyc_fp.exists() else {}
+        except Exception as e: cyc = {}; notes.append(f'선물 롤오버: 지난 만기 기록 읽기 실패 {e!r}')
+        if cur:
+            old = cyc.get(cur['exp']) or {}; ne_d = dt.date.fromisoformat(cur['exp']); today_k = dt.datetime.now(KST).date()
+            kdays, kexp, kat = old.get('krx_days') or [], old.get('krx_exp'), old.get('krx_at')
+            pw = ne_d - dt.timedelta(days=1)
+            while pw.weekday() >= 5: pw -= dt.timedelta(days=1)
+            need_days = not (len(kdays) >= 5 and (kdays[-1]['date'] == f'{pw}' or (kat or '') > cur['exp']))
+            need_exp = today_k > ne_d and not (kexp and kexp.get('next') is not None)
+            if (need_days or need_exp) and os.environ.get('KRX_API_KEY'):
+              try:
                 import re, requests
                 fi = lambda v: (lambda t: int(float(t)) if t not in ('', '-') else None)(str(v).replace(',', '').strip())
-                ne_d = dt.date.fromisoformat(cur['exp']); kd = {}
-                for back in range(1, 13):
-                    d_ = ne_d - dt.timedelta(days=back)
-                    if d_.weekday() >= 5: continue
-                    try:
-                        js = requests.get('https://data-dbg.krx.co.kr/svc/apis/drv/fut_bydd_trd', params={'basDd': f'{d_:%Y%m%d}'},
-                                          headers={'AUTH_KEY': os.environ['KRX_API_KEY'], 'User-Agent': 'Mozilla/5.0'}, timeout=40).json()
-                    except Exception: continue
+                def krx_day(d_):
+                    js = requests.get('https://data-dbg.krx.co.kr/svc/apis/drv/fut_bydd_trd', params={'basDd': f'{d_:%Y%m%d}'},
+                                      headers={'AUTH_KEY': os.environ['KRX_API_KEY'], 'User-Agent': 'Mozilla/5.0'}, timeout=40).json()
                     o_, spv = {}, None
                     for x in (js or {}).get('OutBlock_1') or []:
                         nm = str(x.get('ISU_NM', '')).strip()
                         m_ = re.fullmatch(r'코스피200 F (\d{6}) \(주간\)', nm)
                         if m_ and x.get('PROD_NM') == '코스피200 선물': o_[m_.group(1)] = fi(x.get('ACC_OPNINT_QTY'))
                         elif 'SP' in nm and cur['ym'][2:] in nm.replace('-', '') and (cur['next'] or '')[2:] in nm.replace('-', '') and '(주간)' in nm: spv = fi(x.get('ACC_TRDVOL'))
-                    if o_: kd[f'{d_}'] = {'near': o_.get(cur['ym']), 'next': o_.get(cur['next']), 'sp_vol': spv}
-                    if len(kd) >= 5: break
-                ks = sorted(kd)
-                cur['krx_days'] = [dict(date=d, **kd[d]) for d in ks]
-                if len(ks) >= 5 and cur.get('next_d5') is None and kd[ks[-5]]['next'] is not None: cur['next_d5'] = kd[ks[-5]]['next']; cur['d5_date'] = ks[-5]
-                if not ks: notes.append('선물 롤오버: KRX 공개 API 에서 만기 전 5거래일 미결제를 받지 못함 — 이월 물량 확인 불가')
-          except Exception as e: notes.append(f'선물 롤오버: KRX 공개 API 읽기 실패 {e!r} — 이월 물량 확인 불가')
+                    return {'near': o_.get(cur['ym']), 'next': o_.get(cur['next']), 'sp_vol': spv} if o_ else None
+                if need_days:
+                    kd = {}
+                    for back in range(1, 13):
+                        d_ = ne_d - dt.timedelta(days=back)
+                        if d_.weekday() >= 5: continue
+                        try: v_ = krx_day(d_)
+                        except Exception: continue
+                        if v_: kd[f'{d_}'] = v_
+                        if len(kd) >= 5: break
+                    if kd: kdays = [dict(date=d, **kd[d]) for d in sorted(kd)]; kat = f'{today_k}'
+                if need_exp:
+                    try:
+                        v_ = krx_day(ne_d)
+                        if v_ and v_.get('next') is not None: kexp = dict(date=cur['exp'], **v_)
+                    except Exception: pass
+              except Exception as e: notes.append(f'선물 롤오버: KRX 공개 API 읽기 실패 {e!r} — 이월 물량 확인 불가')
+            cur['krx_days'] = kdays
+            if kexp: cur['krx_exp'] = kexp
+            if len(kdays) >= 5 and cur.get('next_d5') is None and kdays[-5].get('next') is not None: cur['next_d5'] = kdays[-5]['next']; cur['d5_date'] = kdays[-5]['date']
+            if not kdays: notes.append('선물 롤오버: KRX 공개 API 에서 만기 전 5거래일 미결제를 받지 못함 — 이월 물량 확인 불가')
+            # 장 마감 기준(2026-12-10 사용자 요청 "장마감기준으로 다시 계산") — 만기일 기록이 근월물 최종 거래(15:20) 뒤까지 있으면 계산.
+            #   근월물 최종 미결제 = 현금 정산 물량(KRX 일별은 0 으로 나오므로 장중 기록만 가능), 차월물 마감 = 15:45 마감 뒤 값 → 다음 날 아침 KRX 확정값이 열리면 그 값.
+            #   롤오버율(장 마감) = 차월물 마감 ÷ (근월물 최종 + 차월물 마감) · 이월 비율(만기일 마감) = 차월물 마감 ÷ 만기 전날 마감 두 월물 합(지난 만기와 견주는 값).
+            ex = next((x for x in cur['days'] if x['date'] == cur['exp']), None)
+            if ex and ex.get('near') is not None and ex['asof'] >= '15:21':
+                nf = ex['near']; n1, x1, x5 = cur.get('near_d1'), cur.get('next_d1'), cur.get('next_d5')
+                xc, xsrc, xat, xrt = (ex['next'], '한국투자 장중 조회 마지막 값', ex.get('next_fix'), None) if ex['asof'] >= '15:45' and ex.get('next') is not None else (None, None, None, None)
+                ke = cur.get('krx_exp') or {}
+                if ke.get('next') is not None: xrt, xc, xsrc, xat = xc, ke['next'], 'KRX 확정(다음 날 아침 공개)', None
+                spd = ke['sp_vol'] if ke.get('sp_vol') is not None else ex.get('sp_vol')
+                kdl = [k for k in kdays if k['date'] < cur['exp']]
+                cur['close'] = {'near_final': nf, 'near_at': ex.get('near_fix'), 'near_chg': (nf - n1) if n1 is not None else None,
+                                'next_close': xc, 'next_at': xat, 'next_src': xsrc, 'next_close_rt': xrt,
+                                'next_chg': (xc - x1) if (xc is not None and x1 is not None) else None,
+                                'ratio': round(100 * xc / (nf + xc), 3) if (xc is not None and nf + xc) else None,
+                                'carry': round(100 * xc / (n1 + x1), 3) if (xc is not None and n1 and x1 is not None) else None,
+                                'rolled': (xc - x5) if (xc is not None and x5 is not None) else None,
+                                'sp_day': spd, 'sp_week': (sum(k.get('sp_vol') or 0 for k in kdl) + (spd or 0)) if kdl else None, 'sp_n': len(kdl) + 1}
         # 지난 만기도 남긴다 — 장중 기록으로 계산한 만기는 KRX 월물별 과거 파일에 없을 수 있어 money/data/roll_cycles.json 에 쌓는다(워크플로가 커밋)
         try:
-            cyc_fp = R / 'data' / 'roll_cycles.json'
-            cyc = json.load(open(cyc_fp, encoding='utf-8')) if cyc_fp.exists() else {}
             if cur and cur.get('ratio_d1') is not None:
-                ldy = cur['days'][-1]; fin = ldy['next'] if (ldy['date'] == cur['exp'] and ldy['asof'] >= '15:45') else None
+                cl = cur.get('close') or {}; r1 = lambda v: round(v, 1) if v is not None else None
                 cyc[cur['exp']] = {'exp': cur['exp'], 'ym': cur['ym'], 'next': cur['next'], 'near_d1': cur['near_d1'], 'next_d1': cur['next_d1'], 'ratio': cur['ratio_d1'],
-                                   'next_d5': cur.get('next_d5'), 'next_d': fin, 'rolled': (fin - cur['next_d5']) if (fin is not None and cur.get('next_d5') is not None) else None,
-                                   'krx_days': cur.get('krx_days'), 'src': '장중 기록'}
+                                   'next_d5': cur.get('next_d5'), 'next_d': cl.get('next_close'), 'rolled': cl.get('rolled'),
+                                   'carry': r1(cl.get('carry')), 'ratio_close': r1(cl.get('ratio')), 'near_final': cl.get('near_final'), 'close': cl or None,
+                                   'krx_days': cur.get('krx_days'), 'krx_exp': cur.get('krx_exp'), 'krx_at': kat, 'src': '장중 기록'}
                 with open(cyc_fp, 'w', encoding='utf-8') as fo: json.dump(cyc, fo, ensure_ascii=False, indent=1)
             known = {h['exp'] for h in hist}
             for e_ in sorted(cyc):
                 if e_ not in known and e_ != (cur or {}).get('exp'):
-                    hist.append({k_: cyc[e_].get(k_) for k_ in ('exp', 'ym', 'next', 'near_d1', 'next_d1', 'ratio', 'next_d5', 'next_d', 'rolled', 'src')})
+                    hist.append({k_: cyc[e_].get(k_) for k_ in ('exp', 'ym', 'next', 'near_d1', 'next_d1', 'ratio', 'next_d5', 'next_d', 'rolled', 'carry', 'ratio_close', 'near_final', 'src')})
             hist.sort(key=lambda h: h['exp'])
         except Exception as e: notes.append(f'선물 롤오버: 지난 만기 기록 저장 실패 {e!r}')
-        rr = [h['ratio'] for h in hist]
-        roll = {'hist': hist[-40:], 'n': len(hist), 'avg4': round(sum(rr[-4:]) / len(rr[-4:]), 1) if rr else None,
-                'avg12': round(sum(rr[-12:]) / len(rr[-12:]), 1) if rr else None, 'cur': cur,
+        rr = [h['ratio'] for h in hist]; cc = [h['carry'] for h in hist if h.get('carry') is not None]; rl = [h['rolled'] for h in hist if h.get('rolled') is not None]
+        av = lambda a, k, dg=1: (round(sum(a[-k:]) / len(a[-k:]), dg) if dg else int(round(sum(a[-k:]) / len(a[-k:])))) if a else None
+        roll = {'hist': hist[-40:], 'n': len(hist), 'avg4': av(rr, 4), 'avg12': av(rr, 12), 'cur': cur,
+                'carry_avg4': av(cc, 4), 'carry_avg12': av(cc, 12), 'rolled_avg4': av(rl, 4, 0), 'rolled_avg12': av(rl, 12, 0),
                 'src': 'KRX 월물별 일별 시세(2008년부터, 선물옵션 연구 자료) · 이번 만기는 한국투자 장중 조회(30초)'}
     except Exception as e: notes.append(f'선물 롤오버 계산 실패: {e!r}')
 

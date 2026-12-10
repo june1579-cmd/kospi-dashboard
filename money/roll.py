@@ -198,8 +198,8 @@ def main():
             T = sorted(per)
             iv = lambda c: [num(per[t][c]) for t in T]
             npv = (qn['oi'] - qn['chg']) if qn['chg'] is not None else None; xpv = (qx['oi'] - qx['chg']) if qx['chg'] is not None else None
-            ratio = round(100 * qx['oi'] / (qn['oi'] + qx['oi']), 2) if (qn['oi'] + qx['oi']) else None
-            ratio_prev = round(100 * xpv / (npv + xpv), 2) if npv is not None and xpv is not None and (npv + xpv) else None
+            ratio = round(100 * qx['oi'] / (qn['oi'] + qx['oi']), 3) if (qn['oi'] + qx['oi']) else None
+            ratio_prev = round(100 * xpv / (npv + xpv), 3) if npv is not None and xpv is not None and (npv + xpv) else None
             msg = {'type': 'roll', 'v': 1, 'pid': PID, 'ts': int(time.time() * 1000), 'date': day, 'asof': r['ts'], 'exp': f'{near_e}', 'dte': dte, 'every': a.every,
                    'near': {'code': near_c, 'ym': f'{near_e:%Y%m}', 'oi': qn['oi'], 'chg': qn['chg'], 'prev': npv, 'vol': qn['vol'], 'px': qn['px']},
                    'next': {'code': next_c, 'ym': f'{next_e:%Y%m}', 'oi': qx['oi'], 'chg': qx['chg'], 'prev': xpv, 'vol': qx['vol'], 'px': qx['px']},

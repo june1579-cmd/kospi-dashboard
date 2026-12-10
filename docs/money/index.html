@@ -168,7 +168,8 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
   <div class="tw"><table id="fl-tbl"></table></div>
 </div>
 <div class="card" id="roll-card" hidden>
-  <h3>선물 만기 롤오버 — 만기별 <span class="mut sm">근월물에서 다음 분기물로 옮겨 간 정도 · 그래프는 만기 전날 마감 롤오버율</span></h3>
+  <h3>선물 만기 롤오버 — 만기별 <span class="mut sm">근월물에서 다음 분기물로 옮겨 간 정도 · 전날 마감 롤오버율과 만기일 마감 이월 비율</span></h3>
+  <div id="roll-fin"></div>
   <div class="chart" id="roll-hist"></div>
   <div class="tw"><table id="roll-tbl"></table></div>
   <p class="mut sm" id="roll-note"></p>
@@ -411,10 +412,25 @@ function rtQueue(){if(RT.timer)return;RT.timer=setTimeout(function(){RT.timer=nu
 /* ---------- 선물 만기 롤오버(2026-12-10 사용자 요청 "선물만기일에 롤오버를 하는 물량을 판에 표시, 반영") — 수집 money/roll.py(중계 종류 roll), 만기별 기록 money.json roll */
 var ROLLK=null;
 function rollNow(){var L=RT.roll;if(L&&L.date===kstToday())return {L:L};var c=D&&D.roll&&D.roll.cur;if(c&&c.days&&c.days.length){var x=c.days[c.days.length-1];if(x.date===kstToday())return {c:c,x:x}}return null}
-function rollTag(){var r=rollNow(),v=r?(r.L?r.L.ratio:r.x.ratio):null;return v==null?'':' · 만기 롤오버율 '+f(v,1)+'%'}
+function rollTag(){var r=rollNow();if(!r)return '';var C=(D&&D.roll&&D.roll.cur)||{},L=r.L,exp=L?L.exp:C.exp,v=L?L.ratio:r.x.ratio,fin=exp===kstToday()&&(L?L.asof:r.x.asof)>='15:45';
+  if(fin&&C.exp===exp&&C.close&&C.close.ratio!=null)v=C.close.ratio;return v==null?'':' · 만기 롤오버율'+(fin?'(장 마감) ':' ')+f(v,1)+'%'}
 function ymLab(s){return s?(+String(s).slice(4,6))+'월물':'–'}
 function rct(v){return v==null?'–':f(v,0)}
-function drawRollRT(){var h=$('#rt-roll');if(!h)return;var r=rollNow(),key=r?((r.L?r.L.ts:'j'+r.x.asof)+'|'+(h.clientWidth||0)+'|'+((D&&D.roll||{}).avg4)):'none';if(key===ROLLK)return;ROLLK=key;
+/* 장 마감 기준(2026-12-10 사용자 요청 "장마감기준으로 다시 계산") — 만기일 15:45 뒤: 근월물 최종 거래(15:20) 뒤 미결제 = 현금 정산 물량, 차월물 15:45 마감 미결제.
+   롤오버율(장 마감) = 차월물 마감 ÷ (근월물 최종 + 차월물 마감) · 이월 비율(만기일 마감) = 차월물 마감 ÷ 만기 전날 마감 두 월물 합(지난 만기와 같은 기준) */
+function rollFinTiles(C,c,R){var nl=ymLab(C.ym),xl=ymLab(C.next),pc=function(v){return v==null?'–':f(v,1)+'<small>%</small>'};
+  var av=function(a,b,n){return a==null?'':'지난 4번 평균 '+(n?rct(a):f(a,1)+'%')+(b==null?'':' · 12번 '+(n?rct(b):f(b,1)+'%'))};
+  var tl=function(k,v,d){return '<div class="tile"><span class="k">'+k+'</span><b>'+v+'</b><span class="d mut">'+(d||'')+'</span></div>'};
+  return '<div class="tiles">'
+    +tl('롤오버율(장 마감)',pc(c.ratio),xl+' 마감 ÷ ('+nl+' 최종 + '+xl+' 마감) · 전날 마감 '+(C.ratio_d1==null?'–':f(C.ratio_d1,1)+'%')+(R.avg4!=null?'(지난 4번 '+f(R.avg4,1)+'%)':''))
+    +tl('이월 비율(만기일 마감)',pc(c.carry),xl+' 마감 ÷ 전날 두 월물 합 '+(C.near_d1!=null&&C.next_d1!=null?rct(C.near_d1+C.next_d1):'–')+(R.carry_avg4!=null?' · '+av(R.carry_avg4,R.carry_avg12):''))
+    +tl(xl+'로 넘어온 물량',rct(c.rolled)+'<small>계약</small>',(C.next_d5!=null?(C.d5_date?md(C.d5_date)+' ':'5거래일 전 ')+rct(C.next_d5)+' → ':'')+'마감 '+rct(c.next_close)+' · 만기일 '+(c.next_chg==null?'–':sg(c.next_chg,0))+(R.rolled_avg4!=null?' · '+av(R.rolled_avg4,R.rolled_avg12,1):''))
+    +tl(nl+' 현금 정산',rct(c.near_final)+'<small>계약</small>','만기일 '+(c.near_chg==null?'–':sg(c.near_chg,0))+' · '+(c.near_at?c.near_at.slice(0,5):'15:20')+' 최종 거래 뒤 남은 미결제')+'</div>'}
+function rollFinNote(C,c){var xl=ymLab(C.next),krx=c.next_src&&c.next_src.indexOf('KRX')===0;
+  return '스프레드(SP '+String(C.ym||'').slice(2)+'-'+String(C.next||'').slice(2)+') 거래량 — '+(c.sp_week!=null?'만기 주간 '+(c.sp_n?c.sp_n+'거래일 ':'')+'합계 '+rct(c.sp_week)+' · ':'')+'만기일 '+rct(c.sp_day)+'계약. '
+    +xl+' 마감 값: '+(c.next_src||'–')+(c.next_at?'('+c.next_at.slice(0,5)+' 뒤 고정)':'')+(krx?(c.next_close_rt!=null&&c.next_close_rt!==c.next_close?' — 장중 마지막 값 '+rct(c.next_close_rt)+'에서 바뀜':''):' — 다음 날 아침 KRX 확정값이 열리면 자동으로 바꿉니다')+'. '
+    +'지난 만기의 롤오버율(장 마감)은 KRX 일별 자료가 만기일 만기 월물 미결제를 정산으로 0으로 적어 확인 불가 — 이번 만기부터 장중 기록으로 쌓습니다.'}
+function drawRollRT(){var h=$('#rt-roll');if(!h)return;var r=rollNow(),C0=(D&&D.roll&&D.roll.cur)||{},key=r?((r.L?r.L.ts:'j'+r.x.asof)+'|'+(h.clientWidth||0)+'|'+((D&&D.roll||{}).avg4)+'|'+(C0.close?C0.close.next_close+'/'+C0.close.next_src:'')):'none';if(key===ROLLK)return;ROLLK=key;
   if(!r){h.innerHTML='';return}
   var R=D.roll||{},C=R.cur||{},L=r.L,x=r.x,near=L?L.near:{oi:x.near,prev:x.near_prev},nx=L?L.next:{oi:x.next,prev:x.next_prev};
   var nl=ymLab(L?L.near.ym:C.ym),xl=ymLab(L?L.next.ym:C.next),exp=L?L.exp:C.exp,dte=Math.round((Date.parse(exp+'T00:00:00Z')-Date.parse(kstToday()+'T00:00:00Z'))/864e5);
@@ -422,17 +438,27 @@ function drawRollRT(){var h=$('#rt-roll');if(!h)return;var r=rollNow(),key=r?((r
   var dn=near.oi!=null&&near.prev!=null?near.oi-near.prev:null,dx=nx.oi!=null&&nx.prev!=null?nx.oi-nx.prev:null,d5=C.exp===exp?C.next_d5:null,r5=(d5!=null&&nx.oi!=null)?nx.oi-d5:null;
   var cmp=R.avg4!=null?'지난 만기(전날 마감) 4번 평균 '+f(R.avg4,1)+'% · 12번 '+f(R.avg12,1)+'%':'';
   var KD=(C.exp===exp&&C.krx_days)?C.krx_days.filter(function(k){return k.date<kstToday()}):[],spW=KD.length?KD.reduce(function(a,k){return a+(k.sp_vol||0)},0)+(sp||0):null;
+  var asof=L?L.asof:x.asof,c=null,C2=C;
+  if(dte===0&&asof>='15:45'){   /* 만기일 장 마감 뒤 — 장 마감 기준(최종). 저장된 계산(money.json)이 있으면 그 값, 없으면 지금 받은 값으로 */
+    if(C.exp===exp&&C.close&&C.close.next_close!=null)c=C.close;
+    else if(near.oi!=null&&nx.oi!=null)c={near_final:near.oi,next_close:nx.oi,near_chg:dn,next_chg:dx,ratio:near.oi+nx.oi?100*nx.oi/(near.oi+nx.oi):null,
+      carry:(near.prev!=null&&nx.prev!=null&&near.prev+nx.prev)?100*nx.oi/(near.prev+nx.prev):null,rolled:r5,sp_day:sp,sp_week:spW,sp_n:KD.length+1,next_src:'한국투자 장중 조회 마지막 값'};
+    if(C.exp!==exp)C2={ym:L?L.near.ym:C.ym,next:L?L.next.ym:C.next,ratio_d1:rp,near_d1:near.prev,next_d1:nx.prev,next_d5:null}}
   var tl=function(k,v,d,c){return '<div class="tile"><span class="k">'+k+'</span><b class="'+(c||'')+'">'+v+'</b><span class="d mut">'+(d||'')+'</span></div>'};
-  var o='<div class="roll"><div class="rt-h"><b>선물 만기 롤오버 — '+nl+' → '+xl+'</b><span class="mut sm">만기 '+md(exp)+(dte===0?'(오늘)':(dte>0?' · '+dte+'일 남음':' · 지남'))+' · '+(L?(L.every||30)+'초마다 조회 · 마지막 '+L.asof:'저장된 값 '+x.asof)+'</span></div>';
-  o+='<div class="tiles">'+tl('롤오버율',ratio==null?'–':f(ratio,1)+'<small>%</small>','전날 마감 '+(rp==null?'–':f(rp,1)+'%')+(cmp?' · '+cmp:''))
+  var o='<div class="roll"><div class="rt-h"><b>선물 만기 롤오버 — '+nl+' → '+xl+(c?' · 장 마감 기준(최종)':'')+'</b><span class="mut sm">만기 '+md(exp)+(dte===0?'(오늘)':(dte>0?' · '+dte+'일 남음':' · 지남'))+' · '
+    +(c?nl+' '+(c.near_at?c.near_at.slice(0,5):'15:20')+' 최종 거래 · '+xl+' 15:45 마감':(L?(L.every||30)+'초마다 조회 · 마지막 '+L.asof:'저장된 값 '+x.asof))+'</span></div>';
+  if(c)o+=rollFinTiles(C2,c,R)+'<div class="mut sm">'+rollFinNote(C2,c)+'</div><div class="mut sm" id="roll-ct" style="margin-top:8px">만기일 미결제 증감과 스프레드 누적 거래량(계약) — 분마다</div><div class="chart" id="roll-ch"></div>';
+  else o+='<div class="tiles">'+tl('롤오버율',ratio==null?'–':f(ratio,1)+'<small>%</small>','전날 마감 '+(rp==null?'–':f(rp,1)+'%')+(cmp?' · '+cmp:''))
     +tl(xl+'로 넘어온 물량',rct(nx.oi)+'<small>계약</small>','차월물 미결제 · 오늘 '+(dx==null?'–':sg(dx,0))+(r5!=null?' · 5거래일 전보다 '+sg(r5,0):''),dx==null?'':cl(dx))
     +tl(nl+'에 남은 물량',rct(near.oi)+'<small>계약</small>','근월물 미결제 · 오늘 '+(dn==null?'–':sg(dn,0))+(dte===0?' · 만기 뒤 현금 정산':''),dn==null?'':cl(dn))
     +tl('스프레드 거래량(오늘)',sp==null?'–':rct(sp)+'<small>계약</small>',(spW!=null?'만기 주간 합계 '+rct(spW)+' · ':'')+spn+' — '+nl+' 팔고 '+xl+' 사기를 한 번에')+'</div><div class="mut sm" id="roll-ct">오늘 미결제 증감과 스프레드 누적 거래량(계약) — 분마다</div><div class="chart" id="roll-ch"></div>';
   if(KD.length){var rq=function(a,b){return a!=null&&b!=null&&a+b?f(100*b/(a+b),1)+'%':'–'},tb='<tr><th>날짜</th><th>'+nl+' 미결제</th><th>'+xl+' 미결제</th><th>롤오버율</th><th>스프레드 거래량</th></tr>';
     KD.forEach(function(k){tb+='<tr><td>'+md(k.date)+'</td><td class="num">'+rct(k.near)+'</td><td class="num">'+rct(k.next)+'</td><td class="num">'+rq(k.near,k.next)+'</td><td class="num">'+rct(k.sp_vol)+'</td></tr>'});
-    tb+='<tr><td><b>'+md(kstToday())+' '+(L?L.asof:x.asof)+'</b></td><td class="num"><b>'+rct(near.oi)+'</b></td><td class="num"><b>'+rct(nx.oi)+'</b></td><td class="num"><b>'+rq(near.oi,nx.oi)+'</b></td><td class="num"><b>'+rct(sp)+'</b></td></tr>';
-    o+='<div class="mut sm" style="margin-top:8px">만기 주간 흐름 — 날마다 마감 값(KRX 공개 자료), 맨 아래는 오늘 지금</div><div class="tw"><table>'+tb+'</table></div>'}
-  o+='<ul class="mut sm"><li>롤오버율 = 차월물 미결제 ÷ (근월물 + 차월물 미결제). 「전날 마감」은 지난 만기들(만기 전날 마감)과 같은 기준이라 바로 견줄 수 있습니다.</li>'
+    var en=c?c.near_final:near.oi,ex_=c?c.next_close:nx.oi,es=c&&c.sp_day!=null?c.sp_day:sp;
+    tb+='<tr><td><b>'+md(kstToday())+' '+(c?'마감':asof)+'</b></td><td class="num"><b>'+rct(en)+'</b></td><td class="num"><b>'+rct(ex_)+'</b></td><td class="num"><b>'+rq(en,ex_)+'</b></td><td class="num"><b>'+rct(es)+'</b></td></tr>';
+    o+='<div class="mut sm" style="margin-top:8px">만기 주간 흐름 — 날마다 마감 값(KRX 공개 자료), 맨 아래는 오늘 '+(c?'마감('+nl+'은 최종 거래 뒤)':'지금')+'</div><div class="tw"><table>'+tb+'</table></div>'}
+  o+='<ul class="mut sm">'+(c?'<li>롤오버율(장 마감) = '+xl+' 마감 미결제 ÷ ('+nl+' 최종 미결제 + '+xl+' 마감 미결제). '+nl+'은 만기일 15:20 최종 거래 뒤 남은 미결제가 현금 정산됩니다. 이월 비율(만기일 마감) = '+xl+' 마감 미결제 ÷ 만기 전날 마감 두 월물 합 — 지난 만기와 같은 기준으로 견줄 수 있는 값입니다.</li>'
+      :'<li>롤오버율 = 차월물 미결제 ÷ (근월물 + 차월물 미결제). 「전날 마감」은 지난 만기들(만기 전날 마감)과 같은 기준이라 바로 견줄 수 있습니다.</li>')
     +'<li>반영: 위 「선물 외국인 순매수」는 모든 월물을 더한 값이라, 롤오버('+nl+' 매도 + '+xl+' 매수)는 서로 지워져 순매수에 들어가지 않습니다. 옮겨 간 물량은 이 칸의 미결제·스프레드로 따로 봅니다.</li>'
     +'<li>투자자별(외국인 등) 롤오버 물량은 월물별 투자자 자료가 공개되지 않아 확인 불가입니다.</li></ul></div>';
   h.innerHTML=o;
@@ -441,16 +467,22 @@ function drawRollRT(){var h=$('#rt-roll');if(!h)return;var r=rollNow(),key=r?((r
   else{['#roll-ch','#roll-ct'].forEach(function(q){q=$(q);if(q)q.remove()})}
 }
 function drawRollHist(){var card=$('#roll-card');if(!card)return;var R=D.roll;if(!R||!R.hist||!R.hist.length){card.hidden=true;return}card.hidden=false;
-  var H=R.hist.slice(-20),C=R.cur,last=H[H.length-1].exp,lab=H.map(function(h){return h.exp.slice(2,7)}),v=H.map(function(h){return h.ratio}),isCur=C&&C.exp>last;
-  if(isCur&&C.ratio_d1!=null){lab.push(C.exp.slice(2,7)+(C.exp>=kstToday()?' 이번':''));v.push(C.ratio_d1)}
-  lineChart($('#roll-hist'),{dates:lab,series:[{n:'롤오버율',c:'var(--s1)',v:v}],h:170,dec:1,unit:'%',short:true,labels:true,title:'만기별 롤오버율(만기 전날 마감)'});
-  var row=function(e,r,n1,x1,rl,why){return '<tr><td>'+e+'</td><td class="num">'+(r==null?'–':f(r,1)+'%')+'</td><td class="num">'+rct(n1)+'</td><td class="num">'+rct(x1)+'</td><td class="num">'+(rl==null?'<span class="mut">'+(why||'–')+'</span>':rct(rl))+'</td></tr>'};
-  var t='<tr><th>만기(근월물→차월물)</th><th>롤오버율</th><th>근월물 미결제(전날)</th><th>차월물 미결제(전날)</th><th>이월 물량(5거래일)</th></tr>';
-  if(isCur){var y=C.days[C.days.length-1],nxv=y?y.next:null,rl=C.next_d5!=null&&nxv!=null?nxv-C.next_d5:null;
-    t+=row(C.exp.slice(2)+' ('+ymLab(C.ym)+'→'+ymLab(C.next)+')'+(C.exp>=kstToday()?' 이번':' · 장중 기록'),C.ratio_d1,C.near_d1,C.next_d1,rl,C.next_d5==null?'확인 불가':'')}
-  H.slice(-8).reverse().forEach(function(h){t+=row(h.exp.slice(2)+' ('+ymLab(h.ym)+'→'+ymLab(h.next)+')'+(h.src?' · '+h.src:''),h.ratio,h.near_d1,h.next_d1,h.rolled)});
+  var H=R.hist.slice(-20),C=R.cur,last=H[H.length-1].exp,lab=H.map(function(h){return h.exp.slice(2,7)}),v=H.map(function(h){return h.ratio}),w=H.map(function(h){return h.carry==null?null:h.carry}),isCur=C&&C.exp>last;
+  var cc=isCur&&C.close&&C.close.next_close!=null?C.close:null;
+  if(isCur&&C.ratio_d1!=null){lab.push(C.exp.slice(2,7)+(C.exp>=kstToday()?' 이번':''));v.push(C.ratio_d1);w.push(cc?cc.carry:null)}
+  lineChart($('#roll-hist'),{dates:lab,series:[{n:'롤오버율',c:'var(--s1)',v:v},{n:'이월 비율',c:'var(--s2)',v:w}],h:190,dec:1,unit:'%',short:true,labels:true,title:'만기별 롤오버율(전날 마감)과 이월 비율(만기일 마감)'});
+  var fn=$('#roll-fin');if(fn)fn.innerHTML=(cc&&C.exp<kstToday())?'<div class="mut sm">'+ymLab(C.ym)+' 만기('+md(C.exp)+') — 장 마감 기준 최종</div>'+rollFinTiles(C,cc,R)+'<div class="mut sm" style="margin-bottom:8px">'+rollFinNote(C,cc)+'</div>':'';
+  var pc=function(x,why){return x==null?'<span class="mut">'+(why||'–')+'</span>':f(x,1)+'%'};
+  var row=function(e,r,rc,cy,n1,x1,xd,rl,why){return '<tr><td>'+e+'</td><td class="num">'+pc(r)+'</td><td class="num">'+pc(rc,'확인 불가')+'</td><td class="num">'+pc(cy)+'</td><td class="num">'+rct(n1)+'</td><td class="num">'+rct(x1)+'</td><td class="num">'+rct(xd)+'</td><td class="num">'+(rl==null?'<span class="mut">'+(why||'–')+'</span>':rct(rl))+'</td></tr>'};
+  var t='<tr><th>만기(근월물→차월물)</th><th>롤오버율(전날 마감)</th><th>롤오버율(장 마감)</th><th>이월 비율(만기일 마감)</th><th>근월물 미결제(전날)</th><th>차월물 미결제(전날)</th><th>차월물 미결제(만기일 마감)</th><th>이월 물량(5거래일)</th></tr>';
+  if(isCur){var y=C.days[C.days.length-1],nxv=cc?cc.next_close:(y?y.next:null),rl=cc?cc.rolled:(C.next_d5!=null&&nxv!=null?nxv-C.next_d5:null);
+    t+=row(C.exp.slice(2)+' ('+ymLab(C.ym)+'→'+ymLab(C.next)+')'+(cc?(C.exp>=kstToday()?' 이번 · 장 마감':' · 장중 기록'):(C.exp>=kstToday()?' 이번 · '+(y?y.asof:''):' · 장중 기록')),C.ratio_d1,cc?cc.ratio:null,cc?cc.carry:null,C.near_d1,C.next_d1,nxv,rl,C.next_d5==null?'확인 불가':'')}
+  H.slice(-8).reverse().forEach(function(h){t+=row(h.exp.slice(2)+' ('+ymLab(h.ym)+'→'+ymLab(h.next)+')'+(h.src?' · '+h.src:''),h.ratio,h.ratio_close,h.carry,h.near_d1,h.next_d1,h.next_d,h.rolled)});
   $('#roll-tbl').innerHTML=t;
-  $('#roll-note').textContent='최근 4번 평균 '+f(R.avg4,1)+'% · 12번(3년) '+f(R.avg12,1)+'% · 2008년부터 '+R.n+'번. 롤오버율은 만기 전날 마감 기준입니다(만기일 마감에는 만기 월물 미결제가 정산으로 0이 됨). 이월 물량 = 차월물 미결제가 만기 5거래일 전 마감부터 만기일 마감까지 늘어난 양'+(isCur?'(이번 만기는 마지막 수집 '+(C.days[C.days.length-1]||{}).asof+'까지)':'')+'. 투자자별 롤오버는 확인 불가. 출처: '+R.src+'.'}
+  $('#roll-note').textContent='롤오버율(전날 마감) = 차월물 ÷ (근월물 + 차월물) 미결제, 만기 전날 마감 — 최근 4번 평균 '+f(R.avg4,1)+'% · 12번(3년) '+f(R.avg12,1)+'% · 2008년부터 '+R.n+'번. '
+    +'이월 비율(만기일 마감) = 만기일 마감 차월물 ÷ 만기 전날 마감 두 월물 합'+(R.carry_avg4!=null?' — 최근 4번 '+f(R.carry_avg4,1)+'% · 12번 '+f(R.carry_avg12,1)+'%':'')+'. '
+    +'롤오버율(장 마감) = 차월물 마감 ÷ (근월물 최종 + 차월물 마감): KRX 일별 자료는 만기일 만기 월물 미결제를 정산으로 0으로 적어 지난 만기는 확인 불가, 2026년 12월 만기부터 장중 기록으로 계산합니다. '
+    +'이월 물량 = 차월물 미결제가 만기 5거래일 전 마감부터 만기일 마감까지 늘어난 양'+(R.rolled_avg4!=null?'(최근 4번 평균 '+rct(R.rolled_avg4)+'계약)':'')+'. 투자자별 롤오버는 확인 불가. 출처: '+R.src+'.'}
 function rtDraw(){
   try{drawRollRT()}catch(e){if(window.console)console.error(e)}
   var st=$('#rt-st'),as=$('#rt-as'),T=RT.tick,mk=RT.mk;
