@@ -1,31 +1,27 @@
 {
- "built_at": "2026-12-10T15:56:51+09:00",
- "trigger": "workflow_run dashboard-update",
- "marker": "2026-12-10T07:47:50+09:00 아침",
- "request_applied": false,
+ "built_at": "2026-12-10T16:12:41+09:00",
+ "trigger": "push ",
+ "marker": "2026-12-10T16:12:23+09:00 오후",
+ "request_applied": true,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-12-09",
- "kr_last_session": "2026-12-09",
- "stale": [],
- "changed": [
-  "코스피 고점 대비 -42.28→-41.29(12.10)",
-  "미수 반대매매(하루) 35.9→206.16(12.9)",
-  "신용융자 잔고 1년 정점 대비 -35.69→-35.53(12.9)",
-  "외국인 코스피 20거래일 순매수 -2.83→-3.71(12.10)",
-  "WTI 유가 81.73달러→82.01달러(12.9)",
-  "투자자 예탁금 91.3조 원→90.3조 원(12.9)"
+ "kr_last_session": "2026-12-10",
+ "stale": [
+  {
+   "key": "vkospi",
+   "name": "VKOSPI",
+   "as_of": "2026-12-09",
+   "expected": "2026-12-10",
+   "level": "stale",
+   "why": "한국 마지막 거래일 종가(16:10 뒤)"
+  }
  ],
+ "changed": [],
  "files_changed": [
-  "thresholds",
-  "indicators",
-  "market",
-  "margin",
-  "forced",
-  "macro",
-  "history",
-  "runs"
+  "runs",
+  "news"
  ],
  "files": {
   "thresholds": "27577d849d5fee816899d30dc371fbf90fdd8c3793003c5e96aa5c63828c718a",
@@ -36,8 +32,8 @@
   "macro": "c0fe6282ef3c8fb1b489e9632d56c0561cb01766ffd598a6ca94144602b33a3c",
   "events": "d57b142cbc495fefe0f2a3b379c4347055dbc2fc7619d4f9e6fba37929aa5819",
   "history": "01c09c689a87f72966430527875f91702e8c50de8227dd58f8f5f3f4b5b4822d",
-  "runs": "1531f25607cc08a298c2a6f38d2e8ef7fa6c19a221b6f039f31b427e5960e448",
-  "news": "4e897509c64dd88b85c3ee589cc7b5b19437a568f03a581f4cf8bac80e8a3db1",
+  "runs": "b4eaaa08da65f01cee849723fee9444550dce7ffd356aca8e0d22ed456363672",
+  "news": "711dbeec3c280fc8f65cdebe09ecdfa65837f4bdb1951ada56c2737cb7b70266",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
  },
@@ -100,7 +96,7 @@
   "신용 청산 진행": "신용잔고 정점 대비 −35.5%"
  },
  "alert": {
-  "text": "[AI 경고판 12/10 15:56] 종합 1.80 주의 (경고 3·주의 6·정상 1)\n단계: 지표 단계 변화 없음\n조건: 항복 완료 후보 풀림\n원인: 코스피 고점 대비 -42.28→-41.29(12.10)",
-  "kakao": "written"
+  "text": "",
+  "kakao": "none"
  }
 }
