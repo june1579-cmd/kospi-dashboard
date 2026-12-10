@@ -1204,18 +1204,18 @@
   {
    "id": "U-1210-2",
    "created": "2026-12-10 08:55",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "12/09 새 판 워크플로 4개 감시 넣기 — 종목 패턴·매물대·관심 100칸, README 에 총괄 2개",
    "evidence": "audit_7d.json(12/10 07:18) coverage.unwatched 5개: stockpat.yml·stockpat-rt.yml·vp.yml·watch-rt.yml·stockpat-probe.yml(모두 12/09 새로 생김 — U-1208-4 뒤 0개였음). stockpat-probe(push 로 도는 출처 시험, 저장 없음)는 업그레이드 에이전트가 ops/systems.json no_watch 에 까닭과 함께 넣음(이 항목과 별개). 나머지 넷은 한국투자 조회로 자료를 받는 정기 워크플로라 실패해도 지금은 아무도 모름: stockpat(평일 20:41 수집·분석·장부·07:47 아침 보정, 깨우기 대상, 7일 4/4 성공), stockpat-rt(08:01·11:58·15:58 출발, 깨우기 대상, 2/2 성공·취소 2는 깨우기 중복 정리), watch-rt(낮 07:56·11:58·15:58·밤 20:08·01:43 출발, 깨우기 대상, 7/7 성공), vp(reach-bars·money·lead-bars 가 끝날 때마다 + 예비 17:03·21:53, 24시간 24번 성공). 웹판 자료 docs/stockpat/data/stockpat.json·docs/vp/data/vp.json 도 자료 멈춤 감시 밖. coverage.readme_missing 2개: ops-hub·ops-hub-deploy(12/09 총괄 웹판 — README.md 에 이름이 없음, 각 yml 머리 주석에 하는 일이 있음).",
    "do": "① watchdog.py RUNS 끝(run:ops-hub 다음)에 네 줄, 줄마다 '# 2026-12-10 업그레이드 요청 U-1210-2' 주석: dict(key='run:stockpat', wf='stockpat.yml', br='main', label='종목 패턴 저녁 수집·분석·아침 보정', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='한국투자 조회가 많음 — 다음 저녁 실행이 이어 받음') · dict(key='run:stockpat-rt', wf='stockpat-rt.yml', br='main', label='종목 패턴 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음') · dict(key='run:watch-rt', wf='watch-rt.yml', br='main', label='관심 100칸 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음') · dict(key='run:vp', wf='vp.yml', br='main', label='매물대 계산', need=2, grace_h=0, rerun=False, repair=True, why='다른 워크플로가 끝날 때마다 다시 돎 — 다음 실행이 채움'). event 값은 깨우기 대상의 다른 줄(theme-rt·money-rt·usx-rt)과 같은 꼴로 맞추고, 깨우기 실행(workflow_dispatch '· 깨우기')을 세는지 그 줄들과 같게 확인. ② FRESH 에 두 줄: dict(key='stale:stockpat', br='main', path='docs/stockpat/data/stockpat.json', label='종목 패턴 웹판 자료', rule='age', max_h=128, repair=True) · dict(key='stale:vp', br='main', path='docs/vp/data/vp.json', label='매물대 웹판 자료', rule='age', max_h=128, repair=True). ③ README.md 「감시·수리·업그레이드」 줄의 워크플로 칸에 ops-hub(운영 파일이 바뀌거나 자료 수집 현황·감시·대기열 동기화가 끝날 때 + 30분 예비 — 총괄 웹판 요약 hub-data)·ops-hub-deploy(push 때만 — 총괄 실시간 창구 배포)를 yml 머리 주석 요약으로 더함. 하지 말 것: 다른 감시 항목·need·grace_h 값, 네 워크플로 파일·cron·깨우기 표(ops/wake), 카톡 형식·24시간 다시 알림 규칙, README 의 다른 내용.",
    "check": "python -m py_compile watchdog.py. WATCHDOG_DRY=1 로 실제 자료에 돌려 항목 수가 6개 늘고 새 줄에 문제 없음(stockpat 12/09 20:41 48294015199·vp 12/10 06:46 48412912558 성공 등). grep 으로 README.md 에 ops-hub·ops-hub-deploy. 다음 ops-audit 의 coverage.unwatched·readme_missing 이 빈 목록.",
    "effect": "새 판 셋(종목 패턴·매물대·관심 100칸)의 수집·계산이 실패하거나 웹판 자료가 멈추면 1시간 안에 알림(지금은 아무도 모름). 감시 밖 5 → 0, README 빠짐 2 → 0. 문제 없는 날의 카톡 수는 그대로.",
-   "result": "",
-   "updated": ""
+   "result": "watchdog.py RUNS 4줄(run:stockpat·stockpat-rt·watch-rt·vp)·FRESH 2줄(stale:stockpat·vp), README 에 ops-hub·ops-hub-deploy · fc3e399. 확인: py_compile 통과, WATCHDOG_DRY=1 항목 68→74·열린 문제 0(새 4줄 모두 문제 없음), audit coverage 같은 식으로 unwatched·readme_missing 빈 목록.",
+   "updated": "2026-12-10 09:51"
   },
   {
    "id": "U-1210-3",
