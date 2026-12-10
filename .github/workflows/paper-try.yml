@@ -11,6 +11,7 @@ on:
       only: {description: '쉼표로 에이전트 id(비우면 전부)', default: ''}
       long: {description: '12년 일별 사전 시험도 함께(yes/no)', default: 'no'}
       full: {description: 'yes = 저장 단계까지 그대로 해 봄(실행기 안에서만 쓰고 올리지 않음 — 이 워크플로는 쓰기 권한이 없다)', default: 'no'}
+      export: {description: 'yes = 지금 설정의 거래를 CSV 로 내보내기만(시험 계산은 건너뜀, 2026-12-10)', default: 'no'}
 permissions:
   contents: read
 concurrency:
@@ -43,7 +44,11 @@ jobs:
       - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
       - name: 문법 확인
         run: python -m py_compile paper/*.py
+      - name: 지금 설정의 거래 내보내기(저장하지 않음)
+        if: ${{ github.event.inputs.export == 'yes' }}
+        run: python paper/export_trades.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data --out /tmp/paper_trades.csv
       - name: 시험 계산(저장하지 않음)
+        if: ${{ github.event.inputs.export != 'yes' }}
         run: |
           ONLY="${{ github.event.inputs.only }}"
           DERIV=""; python paper/run.py --help 2>/dev/null | grep -q -- '--deriv' && DERIV="--deriv _deriv/deriv/data"
@@ -82,6 +87,7 @@ jobs:
           name: paper-dry
           path: |
             /tmp/paper_dry.json
+            /tmp/paper_trades.csv
             /tmp/paper_long.json
             /tmp/full
           if-no-files-found: ignore
