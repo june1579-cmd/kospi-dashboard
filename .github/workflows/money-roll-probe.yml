@@ -1,0 +1,23 @@
+name: money-roll-probe
+# 돈의 흐름 — 선물 롤오버 자료 시험(로그만 남김, 저장 없음). money/roll_probe.py 가 바뀌어 올라오거나 손으로 부를 때만.
+on:
+  push:
+    branches: [main]
+    paths: ['money/roll_probe.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env: {TZ: Asia/Seoul}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests cryptography pandas==2.3.3
+      - env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: python money/roll_probe.py
