@@ -93,6 +93,10 @@ RUNS = [
     dict(key='run:paper-long', wf='paper-long.yml', br='main', label='모의투자 12년 일별 사전 시험', need=1, grace_h=0, rerun=False, repair=False, event='schedule', why='한국투자 조회가 있어 장중에 다시 돌리지 않음 — 모의투자 연구 작업(매일 21:37)이 부름'),   # 2026-12-08 업그레이드 요청 U-1208-4
     # 2026-12-09 사용자 요청 "총괄 웹판 — 워크플로·에이전트·도구 각각 하는 일·예약 시간·실시간 업무 상황": 총괄 요약 만들기(저장소 파일만 읽고 hub-data 가지에 덮어씀 — 다시 돌려도 안전)
     dict(key='run:ops-hub', wf='ops-hub.yml', br='main', label='총괄 웹판 요약 만들기', need=2, grace_h=0, rerun=True, repair=True, why='저장소 파일만 읽어 다시 돌려도 안전 — 운영 파일 push·자료 수집 현황 뒤 실행이 곧 다시 만듦'),
+    dict(key='run:stockpat', wf='stockpat.yml', br='main', label='종목 패턴 저녁 수집·분석·아침 보정', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='한국투자 조회가 많음 — 다음 저녁 실행이 이어 받음'),   # 2026-12-10 업그레이드 요청 U-1210-2
+    dict(key='run:stockpat-rt', wf='stockpat-rt.yml', br='main', label='종목 패턴 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음'),   # 2026-12-10 업그레이드 요청 U-1210-2
+    dict(key='run:watch-rt', wf='watch-rt.yml', br='main', label='관심 100칸 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음'),   # 2026-12-10 업그레이드 요청 U-1210-2
+    dict(key='run:vp', wf='vp.yml', br='main', label='매물대 계산', need=2, grace_h=0, rerun=False, repair=True, why='다른 워크플로가 끝날 때마다 다시 돎 — 다음 실행이 채움'),   # 2026-12-10 업그레이드 요청 U-1210-2
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)
 #                | us_am(화~토 08:40 뒤인데 오늘 06:30 뒤 갱신 없음 — 미국 장 다음 날 아침 자료) | us_pm(화~토 16:30 뒤인데 오늘 09:00 뒤 갱신 없음 — OCC 확정)
@@ -135,6 +139,10 @@ FRESH = [
     dict(key='stale:paper', br='main', path='docs/paper/data/paper.json', label='모의투자 연구소 웹판 자료', rule='age', max_h=128, repair=False, hint='paper(평일 21:11)·모의투자 연구소 예약 작업(21:37)이 돌았는지 확인'),
     # 2026-12-06 업그레이드 요청 U-1206-3
     dict(key='stale:kis-token', br='kis-token', path='token.json', label='한국투자 토큰 보관함', rule='age', max_h=30, repair=False, hint='kis-token(매일 06:10 깨우기)이 돌았는지 확인 — 멈추면 한투 작업이 토큰을 따로 받아 한투 카톡이 늘어남'),
+    # 2026-12-10 업그레이드 요청 U-1210-2
+    dict(key='stale:stockpat', br='main', path='docs/stockpat/data/stockpat.json', label='종목 패턴 웹판 자료', rule='age', max_h=128, repair=True),
+    # 2026-12-10 업그레이드 요청 U-1210-2
+    dict(key='stale:vp', br='main', path='docs/vp/data/vp.json', label='매물대 웹판 자료', rule='age', max_h=128, repair=True),
 ]
 
 
