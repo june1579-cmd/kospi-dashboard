@@ -1,6 +1,6 @@
 {
- "built_at": "2026-12-10T10:28:28+09:00",
- "trigger": "workflow_run dashboard-update · 깨우기",
+ "built_at": "2026-12-10T15:56:51+09:00",
+ "trigger": "workflow_run dashboard-update",
  "marker": "2026-12-10T07:47:50+09:00 아침",
  "request_applied": false,
  "ok": true,
@@ -10,22 +10,33 @@
  "kr_last_session": "2026-12-09",
  "stale": [],
  "changed": [
-  "WTI 유가 82.20달러→81.73달러(12.9)"
+  "코스피 고점 대비 -42.28→-41.29(12.10)",
+  "미수 반대매매(하루) 35.9→206.16(12.9)",
+  "신용융자 잔고 1년 정점 대비 -35.69→-35.53(12.9)",
+  "외국인 코스피 20거래일 순매수 -2.83→-3.71(12.10)",
+  "WTI 유가 81.73달러→82.01달러(12.9)",
+  "투자자 예탁금 91.3조 원→90.3조 원(12.9)"
  ],
  "files_changed": [
+  "thresholds",
+  "indicators",
+  "market",
+  "margin",
+  "forced",
   "macro",
+  "history",
   "runs"
  ],
  "files": {
-  "thresholds": "bed9c89d4694cb96508e74119f4aabf01ab3fce80a9e09461d2a9885b905843c",
-  "indicators": "4e17587dced469c3e822a0d7cf955593a79461257ad51a8976fc90c3ed7903d4",
-  "market": "0c84f17a9adc8e6aa4148f8f39c66782e0c1ca7316097e0856fee07bb7188be0",
-  "margin": "034887047fdd7b35cc310268c8535db9a363c76331b7fe512d3b28014cc8ddaa",
-  "forced": "6e630a32dedde51aebc62f6fcfdc42d061f2804101a0164011cefc9ed38402e2",
-  "macro": "2aa79db516162a2e7543976351b69fb74117b8dee85f2a7e4aba54c1501d1692",
+  "thresholds": "27577d849d5fee816899d30dc371fbf90fdd8c3793003c5e96aa5c63828c718a",
+  "indicators": "5e579edd261eb97be2290810801ff4eeb248eefb14b095662d3548df27795b27",
+  "market": "298caa7226e1384ea8b0711f8467ccd56a684511b0b049653b29903049bac757",
+  "margin": "00b752f8d0f2d29b8cba400c8f827fa0d0b40ba904e7b190695d7c9b145dd4fc",
+  "forced": "4af51afe3a128fa8588971dba7fdf168455b6a215e23538f6af69093bab1a6ad",
+  "macro": "c0fe6282ef3c8fb1b489e9632d56c0561cb01766ffd598a6ca94144602b33a3c",
   "events": "d57b142cbc495fefe0f2a3b379c4347055dbc2fc7619d4f9e6fba37929aa5819",
-  "history": "e7a6320461af1ea08fa18fe9553e3950e4924a0d217225e5f629e5dfe7eca35a",
-  "runs": "2b8c74c6841d783fec979eb6702ed152be2db35a308bed5a0143cb69452ed4bf",
+  "history": "01c09c689a87f72966430527875f91702e8c50de8227dd58f8f5f3f4b5b4822d",
+  "runs": "1531f25607cc08a298c2a6f38d2e8ef7fa6c19a221b6f039f31b427e5960e448",
   "news": "4e897509c64dd88b85c3ee589cc7b5b19437a568f03a581f4cf8bac80e8a3db1",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
@@ -86,11 +97,10 @@
   "vkospi"
  ],
  "flags": {
-  "신용 청산 진행": "신용잔고 정점 대비 −35.7%",
-  "항복 완료 후보": "외국인 20일 합 −5.4→−2.8조 원(5회 전 대비 개선)"
+  "신용 청산 진행": "신용잔고 정점 대비 −35.5%"
  },
  "alert": {
-  "text": "",
-  "kakao": "none"
+  "text": "[AI 경고판 12/10 15:56] 종합 1.80 주의 (경고 3·주의 6·정상 1)\n단계: 지표 단계 변화 없음\n조건: 항복 완료 후보 풀림\n원인: 코스피 고점 대비 -42.28→-41.29(12.10)",
+  "kakao": "written"
  }
 }
