@@ -234,6 +234,19 @@ def push(sd, msg):
     print('저장(push) 실패 —', msg, flush=True); return False
 
 
+def adapt_gap(k, win, every=40, hi=0.03, top=1.2):
+    """다른 작업과 한국투자 초당 한도를 나눠 쓰므로, 40번 부를 때마다 한도 초과·오류 비율을 보고 호출 간격을 늘리거나(3% 넘으면 +0.1초, 1.2초까지)
+    깨끗하면 처음 간격으로 천천히 돌린다(-0.05초). 2026-12-10 저녁 다른 실시간 수집과 겹쳐 4,948번 중 421번이 한도·오류였음 — 모의투자 분봉 받기도 10% 오류"""
+    dc, de = k.calls - win['c'], k.errors - win['e']
+    if dc < every: return
+    if de / dc > hi and k.gap < top:
+        k.gap = round(min(top, k.gap + 0.1), 2); win['max'] = max(win['max'], k.gap)
+        print(f'한도 초과·오류가 잦음({de}/{dc}) — 호출 간격 {k.gap}초로 늘림', flush=True)
+    elif de == 0 and k.gap > win['gap0']:
+        k.gap = round(max(win['gap0'], k.gap - 0.05), 2)
+    win['c'], win['e'] = k.calls, k.errors
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--sd', required=True, help='자료 가지(stockpat-data) 폴더'); ap.add_argument('--td', default='', help='theme-data 가지(daily/·eod/) — 거래대금 순위')
@@ -272,7 +285,7 @@ def main():
                 if ld < end: tail.append(c)
         plan += [(src, c) for c in full] + [(src, c) for c in head] + [(src, c) for c in tail if c not in head]
     print('할 일', len(plan), '건(종목×출처)', flush=True)
-    last_commit = time.time(); n_done = 0; empty = 0; cache = {}
+    last_commit = time.time(); n_done = 0; empty = 0; cache = {}; win = {'gap0': k.gap, 'c': k.calls, 'e': k.errors, 'max': k.gap}
     for src, c in plan:
         if (time.time() - t0) / 60 > a.budget_min: print('예산 시간 다 씀 — 받은 데까지 저장', flush=True); break
         path = os.path.join(a.sd, 's', c + '.csv')
@@ -289,6 +302,7 @@ def main():
         else: empty += 1; ent['last'][src] = end; ent.setdefault('complete', {})[src] = True     # 자료 없음(거래정지·신규 등) — 오늘은 더 부르지 않음
         if got == 0 and ds and ds[-1] < end: ent['last'][src] = end                               # 새 줄이 없으면(그 출처가 아직 안 냄) 오늘은 그만
         n_done += 1
+        adapt_gap(k, win)
         if n_done in (1, 5, 20) or n_done % 200 == 0:
             el = time.time() - t0
             print(f'{n_done}/{len(plan)} · {c} {src} {got}줄 · {el / 60:.1f}분 · 호출 {k.calls} · 한도·오류 {k.errors} · 초당 {k.calls / max(1, el):.2f}', flush=True)
@@ -298,7 +312,7 @@ def main():
     S['updated'] = now().strftime('%Y-%m-%d %H:%M'); S['end'] = end; S['left'] = max(0, len(plan) - n_done); S['calls'] = k.calls; S['errors'] = k.errors
     json.dump(S, open(stp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     el = time.time() - t0
-    print(f'끝 · 한 일 {n_done}/{len(plan)} · 자료 없음 {empty} · 남은 일 {S["left"]} · {el / 60:.1f}분 · 호출 {k.calls} · 한도·오류 {k.errors}', flush=True)
+    print(f'끝 · 한 일 {n_done}/{len(plan)} · 자료 없음 {empty} · 남은 일 {S["left"]} · {el / 60:.1f}분 · 호출 {k.calls} · 한도·오류 {k.errors} · 호출 간격 처음 {win["gap0"]}초·가장 길 때 {win["max"]}초', flush=True)
     if not a.no_push: push(a.sd, f'종목 패턴 자료 {end} · 한 일 {n_done} · 남음 {S["left"]}')
     return 0
 
