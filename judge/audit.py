@@ -522,6 +522,76 @@ def main():
             x = stage(B[('b0810+nq', side)], B[('b0810@nq', side)], np.ones(n, bool), L=5)
             res['chall'].append(dict(name='06시 뒤 나스닥선물 움직임 추가', board='08:10판', target='S_up_c' if side == 'up' else 'S_dn_c', why='프리마켓 판에 미국 시간외 소식 반영', segs={'1분봉 시기': x} if x else {},
                                      verdict='관찰 · 유망' if (x and x['imp'] >= C['challenger']['min_imp'] and x['p'] < C['challenger']['p']) else '관찰 · 뚜렷하지 않음'))
+    # 도전자 J-1209-L1(2026-12-10 검증단, 대시보드 연구소 제안): 통합 결론의 밤사이 판(야간선물 등락·간밤 S&P500)을
+    #   '과거 대비 자리 5칸'(verdict/build.py 의 to_bins + wf_prob 그대로) 대신 걷기 전진 로지스틱 한 줄(연속값)로 읽으면 1거래일 방향·시가 갭 확률이 나아지는가.
+    #   판 하나씩(합치기 전 확률)을 같은 날끼리 견줌. 로지스틱은 그날 앞까지 결과가 나온 날로만 5거래일마다 다시 맞춤(값은 지난 값의 1~99% 자리로 자름, 약한 능선 벌점).
+    #   야간선물은 기록이 2025-06 부터라 '관찰' 등급만(잠금 기준 rule_short). 따로 두 값의 부호가 엇갈린 날 · 야간선물이 칸 경계 ±0.1%p 안인 날을 건수와 함께 봄.
+    try:
+        from verdict.build import to_bins as v_bins, wf_prob as v_wf
+        rdv = lambda *p_: pd.read_csv(os.path.join(ROOT, *p_), encoding='utf-8-sig')
+        mk = rdv('out', 'market_daily.csv'); mk = mk[mk.kospi.notna()].drop_duplicates('date').reset_index(drop=True); vd = mk.date.astype(str).tolist(); vn = len(vd)
+        alv = lambda df, col: df.drop_duplicates('date').set_index('date')[col].reindex(vd).to_numpy(float)
+        kf = rdv('docs', 'fo', 'data', 'kr_fut.csv'); nf = rdv('out', 'night_fut.csv'); u2 = rdv('docs', 'fo', 'data', 'us2kr_pts.csv')
+        oh = rdv('data', 'idx_ohlc.csv'); oh = oh[oh.idx == 'k200'].drop_duplicates('date').set_index('date').reindex(vd)
+        xs = {'night': alv(nf, 'night_pct')}; um = dict(zip(u2.date.astype(str), u2.us_on)); xu = np.full(vn, np.nan)
+        for i in range(vn - 1): xu[i] = um.get(vd[i + 1], np.nan)
+        xs['us_on'] = xu
+        def nxt_up(a_, b_):
+            y_ = np.full(vn, np.nan); ok_ = ~np.isnan(a_[1:]) & ~np.isnan(b_[:-1]); y_[:-1][ok_] = (a_[1:][ok_] > b_[:-1][ok_]).astype(float); return y_
+        ck = mk.kospi.to_numpy(float); c2 = alv(kf, 'k200'); o2 = oh['open'].to_numpy(float); cl2 = oh['close'].to_numpy(float)
+        YV = {'kospi 1거래일': nxt_up(ck, ck), 'k200 1거래일': nxt_up(c2, c2), 'k200 시가 갭': nxt_up(o2, cl2)}
+        def wf_logit(x, y, base, step=5, ridge=1.0, min_src=120):
+            p_ = np.full(vn, np.nan); beta = None
+            for i in range(vn):
+                if i % step == 0 or beta is None:
+                    ok_ = ~np.isnan(x[:i]) & ~np.isnan(y[:i])          # wf_prob(h=1)과 같게: i 행 앞까지 결과가 나온 날만
+                    if ok_.sum() < min_src: beta = None; continue
+                    xx = x[:i][ok_]; yy = y[:i][ok_]; lo_, hi_ = np.percentile(xx, [1, 99]); sd_ = max(float(np.std(xx)), 1e-9); z_ = np.clip(xx, lo_, hi_) / sd_
+                    A_ = np.column_stack([np.ones(len(z_)), z_]); b_ = np.zeros(2)
+                    for _ in range(25):
+                        pp_ = 1 / (1 + np.exp(-A_ @ b_)); g_ = A_.T @ (yy - pp_) - ridge * np.array([0.0, b_[1]]); Hm_ = (A_ * (pp_ * (1 - pp_))[:, None]).T @ A_ + ridge * np.diag([1e-6, 1.0])
+                        b_ = b_ + np.linalg.solve(Hm_, g_)
+                    beta = (b_, lo_, hi_, sd_)
+                if beta is None or np.isnan(x[i]): continue
+                b_, lo_, hi_, sd_ = beta; p_[i] = 1 / (1 + np.exp(-(b_[0] + b_[1] * np.clip(x[i], lo_, hi_) / sd_)))
+            p_[np.isnan(base)] = np.nan; return p_
+        def near_edge(x, w=0.1):
+            import bisect
+            r_ = np.zeros(vn, bool); past = []
+            for i, v in enumerate(x):
+                if np.isnan(v): continue
+                if len(past) >= 60:
+                    e_ = np.quantile(past, [0.2, 0.4, 0.6, 0.8]); r_[i] = bool(np.min(np.abs(e_ - v)) <= w)
+                bisect.insort(past, v)
+            return r_
+        vda = np.array(vd); VS = segs(vda); VS['통합 결론 보류(2023~)'] = vda >= '2023-01-01'
+        both = ~np.isnan(xs['night']) & ~np.isnan(xs['us_on']); flip = both & (np.sign(xs['night']) * np.sign(xs['us_on']) < 0); edge = near_edge(xs['night'])
+        cc = C['challenger']; L1 = {}
+        for sid, snm in (('night', '야간선물 등락'), ('us_on', '간밤 S&P500 등락')):
+            x = xs[sid]; bins_ = v_bins(x, 'cont')
+            for tnm, y in YV.items():
+                p0, base0, _ = v_wf(bins_, y, 1); p1 = wf_logit(x, y, base0)
+                b0 = np.where(np.isnan(p0) | np.isnan(p1) | np.isnan(y), np.nan, (p0 - y) ** 2); b1 = np.where(np.isnan(b0), np.nan, (p1 - y) ** 2)
+                o = dict(name='통합 결론 밤사이 판 연속값 읽기(5칸 → 걷기 전진 로지스틱)', board=f'통합 결론 · {snm}', target=tnm, why='칸 경계 근처 값을 옆 칸 비율로 읽는 문제(J-1209-L1)', segs={})
+                okd = ~np.isnan(b0); short = sid == 'night'
+                sg_ = {'자료 있는 날 전체': okd} if short else dict(VS)
+                sg_.update({'두 값 부호 엇갈린 날': okd & flip, '야간선물 칸 경계 ±0.1%p 안': okd & edge})
+                for nm, m in sg_.items():
+                    x_ = stage(b1, b0, m, L=10)
+                    if x_:
+                        mm = m & okd; x_['acc0'] = rn(100 * np.mean((p0[mm] > .5) == (y[mm] > .5)), 1); x_['acc1'] = rn(100 * np.mean((p1[mm] > .5) == (y[mm] > .5)), 1); o['segs'][nm] = x_
+                    else: o['segs'][nm] = dict(n=int((m & okd).sum()), note='40일 미만 — 점수 안 냄')
+                if short:
+                    s_ = o['segs'].get('자료 있는 날 전체') or {}
+                    o['verdict'] = '관찰 · 유망' if (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']) else '관찰 · 뚜렷하지 않음'
+                else:
+                    v_, h_ = o['segs'].get('검증(2016-01~2021-06)'), o['segs'].get('보류(2021-06~)')
+                    o['verdict'] = '통과' if (v_ and h_ and v_.get('imp') is not None and h_.get('imp') is not None and v_['imp'] >= cc['min_imp'] and h_['imp'] >= cc['min_imp'] and h_['p'] < cc['p']) else '통과 못 함'
+                j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target=tnm, full=not short, verdict=o['verdict'])); XC[f'ch|{j}|ix'] = vda; XC[f'ch|{j}|b0'] = b0; XC[f'ch|{j}|b1'] = b1
+                res['chall'].append(o); L1[f'{sid}|{tnm}'] = o
+                print('도전자 J-1209-L1', o['board'], tnm, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n')) for k, v_ in o['segs'].items()}, flush=True)
+        res['verdict_cont'] = dict(note='J-1209-L1. imp = 5칸(지금) 대비 로지스틱 연속값의 Brier 개선 %(양수 = 연속값이 나음). acc0·acc1 = 5칸·연속값 적중률(%).', n_flip=int(flip.sum()), n_edge=int(edge.sum()), n_night=int((~np.isnan(xs['night'])).sum()))
+    except Exception as e: print('J-1209-L1 시험 실패', repr(e)[:300], flush=True)
     # 완충 계수 정하기(잠금 기준 judge/criteria.json 의 stabilizer)
     sc_ = C['stabilizer']; use = {}
     for key, seg_nm, grade in (('pre>b0810', '1분봉 시기(08:10판 있는 날)', 'obs'), ('eve>b2010', '20:10판 있는 날', 'obs'), ('pre>fo', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('fo>post', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('eve>pre', '보류(2021-06~)', 'ver')):
