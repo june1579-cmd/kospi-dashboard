@@ -90,6 +90,9 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 .mf .rt .tiles{grid-template-columns:repeat(4,1fr)}
 @container mfz (max-width:732px){.mf .rt .tiles{grid-template-columns:repeat(2,1fr)}}
 .mf .rt .tile{background:var(--bg)}
+.mf .roll{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}
+.mf .roll .tiles{margin:6px 0}
+.mf .roll ul{margin:6px 0 0;padding-left:18px}
 .mf #rt-col td.l,.mf #rt-col th.l{min-width:0}
 .mf #rt-col td{white-space:normal}
 .mf #rt-col td.num{white-space:nowrap}
@@ -117,6 +120,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
   <div class="rt-h"><b>지금(실시간)</b><span class="pill off" id="rt-st">연결 중</span><span class="mut sm" id="rt-as"></span></div>
   <div class="tabs" id="rt-tabs"></div>
   <div class="tiles" id="rt-tiles"></div>
+  <div id="rt-roll"></div>
   <h3 id="rt-ct"></h3>
   <div class="legend" id="rt-leg"></div>
   <div class="chart" id="rt-ch"></div>
@@ -162,6 +166,12 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 <div class="card">
   <h3 id="fl-t3"></h3>
   <div class="tw"><table id="fl-tbl"></table></div>
+</div>
+<div class="card" id="roll-card" hidden>
+  <h3>선물 만기 롤오버 — 만기별 <span class="mut sm">근월물에서 다음 분기물로 옮겨 간 정도 · 그래프는 만기 전날 마감 롤오버율</span></h3>
+  <div class="chart" id="roll-hist"></div>
+  <div class="tw"><table id="roll-tbl"></table></div>
+  <p class="mut sm" id="roll-note"></p>
 </div>
 
 <h2>4. 기다리는 돈과 빌린 돈</h2>
@@ -392,13 +402,52 @@ function rtOpen(){
   if(RT.dead||(RT.ws&&RT.ws.readyState<2))return;
   try{RT.ws=new WebSocket('wss://'+RT.host+'/sub?ch=money')}catch(e){rtFail();return}
   RT.ws.onopen=function(){RT.retry=1500;RT.fail=0};
-  RT.ws.onmessage=function(e){if(e.data==='pong')return;try{var m=JSON.parse(e.data);if(m.type==='tick'){RT.tick=m;RT.got=Date.now()}else if(m.type==='series')RT.series=m;else if(m.type==='nxt')RT.nxt=m;else return;rtQueue()}catch(_){}};
+  RT.ws.onmessage=function(e){if(e.data==='pong')return;try{var m=JSON.parse(e.data);if(m.type==='tick'){RT.tick=m;RT.got=Date.now()}else if(m.type==='series')RT.series=m;else if(m.type==='nxt')RT.nxt=m;else if(m.type==='roll')RT.roll=m;else return;rtQueue()}catch(_){}};
   RT.ws.onclose=function(){rtFail()};RT.ws.onerror=function(){try{RT.ws.close()}catch(_){}};
 }
 function rtFail(){RT.fail++;if(RT.fail>=4&&!RT.tick){RT.dead=true;rtDraw();return}setTimeout(rtOpen,RT.retry);RT.retry=Math.min(RT.retry*1.7,30000);rtQueue()}
 setInterval(function(){if(D&&BG.unit!=='분'&&RT.tick&&!document.hidden)drawBig()},60000);
 function rtQueue(){if(RT.timer)return;RT.timer=setTimeout(function(){RT.timer=null;rtDraw()},400)}
+/* ---------- 선물 만기 롤오버(2026-12-10 사용자 요청 "선물만기일에 롤오버를 하는 물량을 판에 표시, 반영") — 수집 money/roll.py(중계 종류 roll), 만기별 기록 money.json roll */
+var ROLLK=null;
+function rollNow(){var L=RT.roll;if(L&&L.date===kstToday())return {L:L};var c=D&&D.roll&&D.roll.cur;if(c&&c.days&&c.days.length){var x=c.days[c.days.length-1];if(x.date===kstToday())return {c:c,x:x}}return null}
+function rollTag(){var r=rollNow(),v=r?(r.L?r.L.ratio:r.x.ratio):null;return v==null?'':' · 만기 롤오버율 '+f(v,1)+'%'}
+function ymLab(s){return s?(+String(s).slice(4,6))+'월물':'–'}
+function rct(v){return v==null?'–':f(v,0)}
+function drawRollRT(){var h=$('#rt-roll');if(!h)return;var r=rollNow(),key=r?((r.L?r.L.ts:'j'+r.x.asof)+'|'+(h.clientWidth||0)+'|'+((D&&D.roll||{}).avg4)):'none';if(key===ROLLK)return;ROLLK=key;
+  if(!r){h.innerHTML='';return}
+  var R=D.roll||{},C=R.cur||{},L=r.L,x=r.x,near=L?L.near:{oi:x.near,prev:x.near_prev},nx=L?L.next:{oi:x.next,prev:x.next_prev};
+  var nl=ymLab(L?L.near.ym:C.ym),xl=ymLab(L?L.next.ym:C.next),exp=L?L.exp:C.exp,dte=Math.round((Date.parse(exp+'T00:00:00Z')-Date.parse(kstToday()+'T00:00:00Z'))/864e5);
+  var ratio=L?L.ratio:x.ratio,rp=L?L.ratio_prev:x.ratio_prev,sp=L?(L.sp?L.sp.vol:null):x.sp_vol,spn=L&&L.sp?L.sp.name:('SP '+String(C.ym||'').slice(2)+'-'+String(C.next||'').slice(2));
+  var dn=near.oi!=null&&near.prev!=null?near.oi-near.prev:null,dx=nx.oi!=null&&nx.prev!=null?nx.oi-nx.prev:null,d5=C.exp===exp?C.next_d5:null,r5=(d5!=null&&nx.oi!=null)?nx.oi-d5:null;
+  var cmp=R.avg4!=null?'지난 만기(전날 마감) 4번 평균 '+f(R.avg4,1)+'% · 12번 '+f(R.avg12,1)+'%':'';
+  var tl=function(k,v,d,c){return '<div class="tile"><span class="k">'+k+'</span><b class="'+(c||'')+'">'+v+'</b><span class="d mut">'+(d||'')+'</span></div>'};
+  var o='<div class="roll"><div class="rt-h"><b>선물 만기 롤오버 — '+nl+' → '+xl+'</b><span class="mut sm">만기 '+md(exp)+(dte===0?'(오늘)':(dte>0?' · '+dte+'일 남음':' · 지남'))+' · '+(L?(L.every||30)+'초마다 조회 · 마지막 '+L.asof:'저장된 값 '+x.asof)+'</span></div>';
+  o+='<div class="tiles">'+tl('롤오버율',ratio==null?'–':f(ratio,1)+'<small>%</small>','전날 마감 '+(rp==null?'–':f(rp,1)+'%')+(cmp?' · '+cmp:''))
+    +tl(xl+'로 넘어온 물량',rct(nx.oi)+'<small>계약</small>','차월물 미결제 · 오늘 '+(dx==null?'–':sg(dx,0))+(r5!=null?' · 5거래일 전보다 '+sg(r5,0):''),dx==null?'':cl(dx))
+    +tl(nl+'에 남은 물량',rct(near.oi)+'<small>계약</small>','근월물 미결제 · 오늘 '+(dn==null?'–':sg(dn,0))+(dte===0?' · 만기 뒤 현금 정산':''),dn==null?'':cl(dn))
+    +tl('스프레드 거래량',sp==null?'–':rct(sp)+'<small>계약</small>',spn+' — '+nl+' 팔고 '+xl+' 사기를 한 번에')+'</div><div class="mut sm" id="roll-ct">오늘 미결제 증감과 스프레드 누적 거래량(계약) — 분마다</div><div class="chart" id="roll-ch"></div>';
+  o+='<ul class="mut sm"><li>롤오버율 = 차월물 미결제 ÷ (근월물 + 차월물 미결제). 「전날 마감」은 지난 만기들(만기 전날 마감)과 같은 기준이라 바로 견줄 수 있습니다.</li>'
+    +'<li>반영: 위 「선물 외국인 순매수」는 모든 월물을 더한 값이라, 롤오버('+nl+' 매도 + '+xl+' 매수)는 서로 지워져 순매수에 들어가지 않습니다. 옮겨 간 물량은 이 칸의 미결제·스프레드로 따로 봅니다.</li>'
+    +'<li>투자자별(외국인 등) 롤오버 물량은 월물별 투자자 자료가 공개되지 않아 확인 불가입니다.</li></ul></div>';
+  h.innerHTML=o;
+  if(L&&L.s&&L.s.t&&L.s.t.length>1){var S=L.s,df=function(a,b){return a.map(function(v){return v==null||b==null?null:v-b})};
+    lineChart($('#roll-ch'),{dates:S.t,series:[{n:xl+' 증감',c:'var(--s1)',v:df(S.next,nx.prev)},{n:nl+' 증감',c:'var(--s2)',v:df(S.near,near.prev)},{n:'스프레드',c:'var(--s4)',v:S.sp}],h:170,zero:true,sign:true,dec:0,unit:'계약',labels:true,short:true,title:'롤오버 흐름'})}
+  else{['#roll-ch','#roll-ct'].forEach(function(q){q=$(q);if(q)q.remove()})}
+}
+function drawRollHist(){var card=$('#roll-card');if(!card)return;var R=D.roll;if(!R||!R.hist||!R.hist.length){card.hidden=true;return}card.hidden=false;
+  var H=R.hist.slice(-20),C=R.cur,last=H[H.length-1].exp,lab=H.map(function(h){return h.exp.slice(2,7)}),v=H.map(function(h){return h.ratio}),isCur=C&&C.exp>last;
+  if(isCur&&C.ratio_d1!=null){lab.push(C.exp.slice(2,7)+' 이번');v.push(C.ratio_d1)}
+  lineChart($('#roll-hist'),{dates:lab,series:[{n:'롤오버율',c:'var(--s1)',v:v}],h:170,dec:1,unit:'%',short:true,labels:true,title:'만기별 롤오버율(만기 전날 마감)'});
+  var row=function(e,r,n1,x1,rl,why){return '<tr><td>'+e+'</td><td class="num">'+(r==null?'–':f(r,1)+'%')+'</td><td class="num">'+rct(n1)+'</td><td class="num">'+rct(x1)+'</td><td class="num">'+(rl==null?'<span class="mut">'+(why||'–')+'</span>':rct(rl))+'</td></tr>'};
+  var t='<tr><th>만기(근월물→차월물)</th><th>롤오버율</th><th>근월물 미결제(전날)</th><th>차월물 미결제(전날)</th><th>이월 물량(5거래일)</th></tr>';
+  if(isCur){var y=C.days[C.days.length-1],nxv=y?y.next:null,rl=C.next_d5!=null&&nxv!=null?nxv-C.next_d5:null;
+    t+=row(C.exp.slice(2)+' ('+ymLab(C.ym)+'→'+ymLab(C.next)+') 이번',C.ratio_d1,C.near_d1,C.next_d1,rl,C.next_d5==null?'확인 불가':'')}
+  H.slice(-8).reverse().forEach(function(h){t+=row(h.exp.slice(2)+' ('+ymLab(h.ym)+'→'+ymLab(h.next)+')',h.ratio,h.near_d1,h.next_d1,h.rolled)});
+  $('#roll-tbl').innerHTML=t;
+  $('#roll-note').textContent='최근 4번 평균 '+f(R.avg4,1)+'% · 12번(3년) '+f(R.avg12,1)+'% · 2008년부터 '+R.n+'번. 롤오버율은 만기 전날 마감 기준입니다(만기일 마감에는 만기 월물 미결제가 정산으로 0이 됨). 이월 물량 = 차월물 미결제가 만기 5거래일 전 마감부터 만기일 마감까지 늘어난 양'+(isCur?'(이번 만기는 마지막 수집 '+(C.days[C.days.length-1]||{}).asof+'까지)':'')+'. 투자자별 롤오버는 확인 불가. 출처: '+R.src+'.'}
 function rtDraw(){
+  try{drawRollRT()}catch(e){if(window.console)console.error(e)}
   var st=$('#rt-st'),as=$('#rt-as'),T=RT.tick,mk=RT.mk;
   $('#rt-tabs').hidden=!T;
   if(!T){RT.ckey=null;RT.mkey=null}
@@ -413,7 +462,7 @@ function rtDraw(){
   function tile(k,v,d,c){tl.appendChild(el('div','tile','<span class="k">'+k+'</span><b class="'+(c||'')+'">'+v+'</b><span class="d mut">'+(d||'')+'</span>'))}
   tile(MK[mk]+' 지수',X.p==null?'–':f(X.p,2),X.r==null?'':'<span class="'+cl(X.r)+'">'+sg(X.r,2)+'%</span> · 거래대금 '+(X.val_jo==null?'–':f(X.val_jo,1)+'조'));
   D.main.forEach(function(g){var v=I?I[g]:null;tile(g+' 순매수',I?eok(v):'–',I?('하루 합계 기준 '+rkText(RD[g])):(T.sess==='pre'||T.sess==='wait'||T.sess==='open'?'09:00부터':'값 없음'),cl(v))});
-  if(mk==='kospi')tile('선물 외국인 순매수',F?(F.ct['외국인']>0?'+':'')+f(F.ct['외국인'],0)+'<small>계약</small>':'–',F?eok(F.eok['외국인'])+' · 개인 '+sg(F.ct['개인'],0)+' · 기관 '+sg(F.ct['기관 합계'],0):'',F?cl(F.ct['외국인']):'');
+  if(mk==='kospi')tile('선물 외국인 순매수',F?(F.ct['외국인']>0?'+':'')+f(F.ct['외국인'],0)+'<small>계약</small>':'–',F?eok(F.eok['외국인'])+' · 개인 '+sg(F.ct['개인'],0)+' · 기관 '+sg(F.ct['기관 합계'],0)+rollTag():'',F?cl(F.ct['외국인']):'');
   tile('프로그램 순매수(KRX)',P.krx?eok(P.krx.all):'–',P.krx?('차익 '+eok(P.krx.arb)+' · 비차익 '+eok(P.krx.non)+' · '+P.krx.at):'',P.krx?cl(P.krx.all):'');
   tile('프로그램 순매수(넥스트레이드)',P.nxt?eok(P.nxt.all):'–',P.nxt?('비차익 '+eok(P.nxt.non)+' · '+P.nxt.at):'',P.nxt?cl(P.nxt.all):'');
   if(T.nx)tile('넥스트레이드 대형주 30 묶음',sg(T.nx.r,2)+'<small>%</small>','전날 종가 대비 · '+T.nx.at+' · '+T.nx.n+'종목',cl(T.nx.r));
@@ -443,6 +492,7 @@ function rtDraw(){
   var SE=T.src_every||{},se=function(k){var x=SE[k]||{};return x.sec?' · 값이 바뀐 간격 약 '+f(x.sec,x.sec<10?1:0)+'초(오늘 '+x.n+'번 잼)':(T.src_every?' · 값이 바뀐 간격 재는 중':'')};
   c+=row('지수(코스피·코스닥)',(EV.idx||1)+'초 조회'+se('idx'),G.idx,T.asof,late(G.idx,EV.idx||1));
   c+=row('선물 투자자별',(EV.fut||3)+'초 조회'+se('fut')+(krxOn?'':' · 09:00~18:00'),G.fut,G.fut_chg,krxOn?late(G.fut,EV.fut||3):'');
+  var RL=(RT.roll&&RT.roll.date===T.date)?RT.roll:null;c+=row('선물 만기 롤오버(근월·차월 미결제·스프레드)','30초 조회 · 만기 주간 08:45~15:50에만',RL?RL.asof:'',RL?'롤오버율 '+f(RL.ratio,1)+'%':'만기 주간이 아님');
   ['kospi','kosdaq'].forEach(function(m){var ie=IE[m]||{};c+=row(MK[m]+' 투자자별',(EV.inv||5)+'초 조회 · 값이 바뀐 간격 '+(ie.sec?'약 '+f(ie.sec,0)+'초(오늘 '+ie.n+'번 잼)':'재는 중')+(krxOn?'':' · 09:00~18:00'),(G.inv||{})[m],(T.inv_at||{})[m],krxOn?late((G.inv||{})[m],EV.inv||5):'')});
   var PK=(T.prog||{})[mk]||{};
   c+=row('프로그램 매매(KRX·넥스트레이드)',(EV.prog||10)+'초 조회 · 원천은 1분 단위',G.prog,MK[mk]+' KRX '+((PK.krx||{}).at||'–')+' · 넥스트레이드 '+((PK.nxt||{}).at||'–')+' 줄',T.sess==='done'?'':late(G.prog,EV.prog||10));
@@ -606,7 +656,7 @@ function rtInit(){
   setInterval(function(){if(document.hidden)return;fetch('data/money.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.ok&&j.built!==D.built){D=j;all();rtDraw()}}).catch(function(){})},300000);
 }
 /* 구역 하나가 실패해도 나머지는 그린다(2026-12-09: 기준일 칸 하나가 잘못 들어와 웹판 전체가 멈췄던 일 뒤) */
-function all(){var bad=[];[['머리말',drawLede],['1절 타일',drawTiles],['2절 보유',drawHold],['3절 순매수',drawFlows],['4절 대기·차입',drawKof],['5절 영향',drawImpact],['6절 미국 거래',drawUsx],['7절 자료',drawSrc],['그래프',drawBig]].forEach(function(x){try{x[1]()}catch(e){bad.push(x[0]+'('+e.message+')');if(window.console)console.error(x[0],e)}});
+function all(){var bad=[];[['머리말',drawLede],['1절 타일',drawTiles],['2절 보유',drawHold],['3절 순매수',drawFlows],['4절 대기·차입',drawKof],['5절 영향',drawImpact],['6절 미국 거래',drawUsx],['7절 자료',drawSrc],['그래프',drawBig],['3절 롤오버',drawRollHist],['롤오버 칸',function(){ROLLK=null;drawRollRT()}]].forEach(function(x){try{x[1]()}catch(e){bad.push(x[0]+'('+e.message+')');if(window.console)console.error(x[0],e)}});
   var e=$('#err');if(e){if(bad.length){e.hidden=false;e.textContent='일부 구역을 그리지 못했습니다: '+bad.join(' · ')}else if(/^일부 구역/.test(e.textContent)){e.hidden=true;e.textContent=''}}}
 function init(){
   var mks=[['kospi','코스피']];if(D.series.net.kosdaq)mks.push(['kosdaq','코스닥']);if(D.series.net.all)mks.push(['all','합계']);

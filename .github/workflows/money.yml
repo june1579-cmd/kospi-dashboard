@@ -67,7 +67,13 @@ jobs:
         run: if [ -f "$RUNNER_TEMP/krxlock/krx_lock.py" ]; then python3 "$RUNNER_TEMP/krxlock/krx_lock.py" release || true; fi
       - name: 실시간 분 기록 받기(intraday-flow 가지 — 선물·프로그램·넥스트레이드 묶음의 일별 값용)
         run: git clone -q --depth 1 -b intraday-flow "https://github.com/${{ github.repository }}" _flow || echo "분 기록 없이 계산"
+      - name: 선물 월물별 일별 시세 받기(선물옵션 연구 가지 — 만기별 롤오버율용)
+        run: |
+          mkdir -p _deriv
+          git fetch -q --depth 1 origin deriv-research && git show origin/deriv-research:deriv/data/fut_roll_daily.csv.gz > _deriv/fut_roll_daily.csv.gz || echo "롤오버 과거 자료 없이 계산"
       - name: 계산 → 웹판 자료(docs/money/data)
+        env:
+          KRX_API_KEY: ${{ secrets.KRX_API_KEY }}     # KRX 공개 API 인증키(로그인 아님) — 선물 만기 롤오버의 5거래일 전 미결제
         run: python money/analyze.py
       - name: 결과 저장(main) — 바뀐 것이 있을 때만
         run: |

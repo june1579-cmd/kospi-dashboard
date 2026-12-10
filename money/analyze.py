@@ -301,6 +301,101 @@ def main():
                               '모든 나라 투자자 합계·방향 없음 — 서학개미 거래·순매수가 아님(국적별 거래는 확인 불가).'}
     except Exception as e: notes.append(f'미국 야간 세션 거래 읽기 실패: {e!r}')
 
+    # ---------------- 선물 만기 롤오버(2026-12-10 사용자 요청 "선물만기일에 롤오버를 하는 물량을 판에 표시, 반영")
+    #   롤오버율 = 차월물 미결제 ÷ (근월물 + 차월물 미결제) — 만기 전날 마감 기준(만기일 KRX 마감 값은 만기 월물 미결제가 정산으로 0 이라 쓸 수 없다).
+    #   이월 물량(5거래일) = 차월물 미결제가 만기 5거래일 전 마감 → 만기일 마감 사이 늘어난 양.
+    #   과거: KRX 월물별 일별 시세(선물옵션 연구 가지 deriv/data/fut_roll_daily.csv.gz — 워크플로가 _deriv 로 받아 둠, 2008~).
+    #   이번 만기: 장중 기록(money/roll.py → intraday-flow flow/roll/날짜.csv, 워크플로가 _flow 로 받아 둠). 투자자별 롤오버는 월물별 투자자 자료가 없어 확인 불가.
+    roll = None
+    try:
+        import glob, os
+        hist = []
+        fp = TOP / '_deriv' / 'fut_roll_daily.csv.gz'
+        if fp.exists():
+            fr = pd.read_csv(fp, dtype={'ym': str}); fr = fr[fr['ym'].str[-2:].isin(['03', '06', '09', '12'])]
+            fdates = sorted(fr['날짜'].unique()); fpos = {x: i for i, x in enumerate(fdates)}
+            oi_of = {(a, b): int(c) for a, b, c in zip(fr['날짜'], fr['ym'], fr['oi']) if c == c}
+            def nq(ym):
+                y, m = int(ym[:4]), int(ym[4:]) + 3
+                return f'{y + (1 if m > 12 else 0)}{(m - 12 if m > 12 else m):02d}'
+            for ym, g in fr.groupby('ym'):
+                lv = g[g['vol'] > 0]
+                if lv.empty: continue
+                Dx = lv['날짜'].max(); i = fpos[Dx]
+                if Dx == fdates[-1] or i < 6: continue                           # 자료 끝 날은 아직 만기 전일 수 있다
+                D1, D5, nx = fdates[i - 1], fdates[i - 5], nq(ym)
+                n1, x1 = oi_of.get((D1, ym)), oi_of.get((D1, nx))
+                if not n1 or x1 is None: continue
+                x5, xD = oi_of.get((D5, nx)), oi_of.get((Dx, nx))
+                hist.append({'exp': Dx, 'ym': ym, 'next': nx, 'near_d1': n1, 'next_d1': x1, 'ratio': round(100 * x1 / (n1 + x1), 1),
+                             'next_d5': x5, 'next_d': xD, 'rolled': (xD - x5) if (xD is not None and x5 is not None) else None})
+        # 이번(또는 막 지난) 만기 — 장중 기록. 만기일 = 분기 월 둘째 목요일(월물 표가 있으면 그 표 — 휴장으로 앞당긴 만기 반영)
+        def exps_from(d0):
+            try:
+                from reach.bars import CONTRACTS
+                return [e for c, e in CONTRACTS]
+            except Exception:
+                out = []
+                for y in (d0.year, d0.year + 1):
+                    for m in (3, 6, 9, 12):
+                        d = dt.date(y, m, 1); d += dt.timedelta(days=(3 - d.weekday()) % 7 + 7); out.append(d)
+                return out
+        cur = None
+        rf = sorted(glob.glob(str(TOP / '_flow' / 'flow' / 'roll' / '*.csv')))
+        if rf:
+            ld = dt.date.fromisoformat(os.path.basename(rf[-1])[:10]); EX = sorted(exps_from(ld))
+            ne = next((e for e in EX if e >= ld), None); xe = next((e for e in EX if ne and e > ne), None)
+            fz = lambda v: float(v) if v not in ('', None) else None
+            days = []
+            for f in rf:
+                d = os.path.basename(f)[:10]
+                if not ne or not (ne - dt.timedelta(days=7) <= dt.date.fromisoformat(d) <= ne): continue
+                R = pd.read_csv(f, dtype=str).fillna(''); R = R[(R['near_oi'] != '') & (R['next_oi'] != '')]
+                if R.empty: continue
+                a0, a1 = R.iloc[0], R.iloc[-1]
+                npv = fz(a0['near_oi']) - fz(a0['near_chg']) if a0['near_chg'] != '' else None
+                xpv = fz(a0['next_oi']) - fz(a0['next_chg']) if a0['next_chg'] != '' else None
+                nl, xl = fz(a1['near_oi']), fz(a1['next_oi'])
+                days.append({'date': d, 'asof': a1['ts'], 'near_prev': npv, 'next_prev': xpv, 'near': nl, 'next': xl, 'sp_vol': fz(a1['sp_vol']),
+                             'near_vol': fz(a1['near_vol']), 'next_vol': fz(a1['next_vol']),
+                             'ratio': round(100 * xl / (nl + xl), 2) if nl is not None and xl is not None and nl + xl else None,
+                             'ratio_prev': round(100 * xpv / (npv + xpv), 2) if npv is not None and xpv is not None and npv + xpv else None})
+            if days and ne:
+                ex = next((x for x in days if x['date'] == f'{ne}'), None); first = days[0]
+                cur = {'exp': f'{ne}', 'ym': f'{ne:%Y%m}', 'next': f'{xe:%Y%m}' if xe else None, 'days': days,
+                       'ratio_d1': ex['ratio_prev'] if ex else None, 'near_d1': ex['near_prev'] if ex else None, 'next_d1': ex['next_prev'] if ex else None,
+                       'next_d5': first['next_prev'] if (ne - dt.date.fromisoformat(first['date'])).days >= 6 else None}   # 만기 주간 첫날(금) 아침 값 = 5거래일 전 마감
+        # 이번 만기의 5거래일 전 마감 차월물 미결제(이월 물량 기준)와 만기 전 5거래일의 근월·차월 미결제 — KRX 공개 API(인증키 방식, 로그인 아님) 선물 일별.
+        #   D 일 자료는 D+1 아침에 열린다. 받지 못하면 '확인 불가'로 둔다.
+        if cur and os.environ.get('KRX_API_KEY'):
+            import re, requests
+            fi = lambda v: (lambda t: int(float(t)) if t not in ('', '-') else None)(str(v).replace(',', '').strip())
+            ne_d = dt.date.fromisoformat(cur['exp']); kd = {}
+            for back in range(1, 13):
+                d_ = ne_d - dt.timedelta(days=back)
+                if d_.weekday() >= 5: continue
+                try:
+                    js = requests.get('https://data-dbg.krx.co.kr/svc/apis/drv/fut_bydd_trd', params={'basDd': f'{d_:%Y%m%d}'},
+                                      headers={'AUTH_KEY': os.environ['KRX_API_KEY'], 'User-Agent': 'Mozilla/5.0'}, timeout=40).json()
+                except Exception: continue
+                o_, spv = {}, None
+                for x in (js or {}).get('OutBlock_1') or []:
+                    nm = str(x.get('ISU_NM', '')).strip()
+                    m_ = re.fullmatch(r'코스피200 F (\d{6}) \(주간\)', nm)
+                    if m_ and x.get('PROD_NM') == '코스피200 선물': o_[m_.group(1)] = fi(x.get('ACC_OPNINT_QTY'))
+                    elif 'SP' in nm and cur['ym'][2:] in nm.replace('-', '') and (cur['next'] or '')[2:] in nm.replace('-', '') and '(주간)' in nm: spv = fi(x.get('ACC_TRDVOL'))
+                if o_: kd[f'{d_}'] = {'near': o_.get(cur['ym']), 'next': o_.get(cur['next']), 'sp_vol': spv}
+                if len(kd) >= 5: break
+            ks = sorted(kd)
+            cur['krx_days'] = [dict(date=d, **kd[d]) for d in ks]
+            if len(ks) >= 5 and cur.get('next_d5') is None and kd[ks[-5]]['next'] is not None: cur['next_d5'] = kd[ks[-5]]['next']; cur['d5_date'] = ks[-5]
+            if not ks: notes.append('선물 롤오버: KRX 공개 API 에서 만기 전 5거래일 미결제를 받지 못함 — 이월 물량 확인 불가')
+        rr = [h['ratio'] for h in hist]
+        roll = {'hist': hist[-40:], 'n': len(hist), 'avg4': round(sum(rr[-4:]) / len(rr[-4:]), 1) if rr else None,
+                'avg12': round(sum(rr[-12:]) / len(rr[-12:]), 1) if rr else None, 'cur': cur,
+                'src': 'KRX 월물별 일별 시세(2008년부터, 선물옵션 연구 자료) · 이번 만기는 한국투자 장중 조회(30초)'}
+    except Exception as e: notes.append(f'선물 롤오버 계산 실패: {e!r}')
+
     # ---------------- 그래프용 시계열
     ser = {'dates': list(D), 'kospi': arr(mc['kospi']), 'kosdaq': arr(mc['kosdaq']) if 'kosdaq' in mc else None,
            'mcap_kospi': arr(mc['kospi_mcap_jo'], 0), 'mcap_kosdaq': arr(mc['kosdaq_mcap_jo'], 0) if 'kosdaq_mcap_jo' in mc else None,
@@ -311,7 +406,7 @@ def main():
     out = {'ok': True, 'built': dt.datetime.now(KST).isoformat(timespec='seconds'), 'asof': {'market': D.max(), 'flows': last, 'kofia': lastv(kof['deposit'])[0] if 'deposit' in kof else None,
                                                                                           'funds': fu['date'].max() if len(fu) else None, 'foreign': lastv(fore['ratio'])[0] if 'ratio' in fore else None},
            'tiles': tiles, 'ratios': ratios, 'holdings': hold, 'flows': flows, 'groups': list(GROUPS), 'main': MAIN,
-           'impact': rows, 'now': now[:12], 'drive': drive, 'series': ser, 'status': st, 'notes': notes, 'nxt_inv': nxt_inv, 'rt_daily': rt_daily, 'min_days': min_days, 'usx_ov': usx_ov, 'kofia_got': kofia_meta.get('fetched_at_pc'),
+           'impact': rows, 'now': now[:12], 'drive': drive, 'series': ser, 'status': st, 'notes': notes, 'nxt_inv': nxt_inv, 'rt_daily': rt_daily, 'min_days': min_days, 'usx_ov': usx_ov, 'roll': roll, 'kofia_got': kofia_meta.get('fetched_at_pc'),
            'method': {'look': LOOK, 'minp': MINP, 'first': D.min(), 'days': len(D)}}
     txt = json.dumps(out, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     p = OUT / 'money.json'
