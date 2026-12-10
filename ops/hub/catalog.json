@@ -38,6 +38,8 @@
   "lead.yml": {"do": "태양·그림자 과거 검증·웹판 자료 계산", "kind": "calc"},
   "market-extra.yml": {"do": "코스피 대시보드 보조 수집만 따로(시험·과거 채우기, 손으로)", "kind": "test"},
   "money-hist-probe.yml": {"do": "돈의 흐름 과거 분 자료 출처 시험(저장 없음)", "kind": "test"},
+  "money-roll-probe.yml": {"do": "선물 롤오버 자료 길 시험(로그만, 저장 없음)", "kind": "test"},
+  "money-roll.yml": {"do": "선물 만기 주간에 근월·차월 미결제·거래량과 스프레드를 30초마다 중계·기록(만기 주간이 아니면 몇 초에 끝남)", "kind": "rt"},
   "money-rt-probe.yml": {"do": "돈의 흐름 실시간 자료 경로 시험(저장 없음)", "kind": "test"},
   "money-rt.yml": {"do": "투자자별 순매수·프로그램·지수를 10초마다 중계(08:00~20:00)", "kind": "rt"},
   "money.yml": {"do": "돈의 흐름 수집(KRX)·단기·중기·장기 영향 계산 → 웹판", "kind": "calc"},
@@ -85,6 +87,7 @@
   "verdict.yml": {"do": "통합 결론 — 모든 판을 같은 잣대로 채점해 하나의 확률로", "kind": "calc"},
   "vp.yml": {"do": "매물대 자료 모으기·이론 검증·지금 상태 계산", "kind": "calc"},
   "wake-deploy.yml": {"do": "깨우기 장치(Cloudflare) 배포 — 예약 표가 바뀔 때", "kind": "deploy"},
+  "watch-alert.yml": {"do": "관심 100칸 목표가에 닿으면 카톡(카톡을 켠 목표만, 수집 작업이 부름)", "kind": "notify"},
   "watch-probe.yml": {"do": "관심 100칸 자료 길 시험(손으로)", "kind": "test"},
   "watch-rt.yml": {"do": "관심 100칸 실시간 — 종목·선물·코스피·나스닥 칸 중계", "kind": "rt"},
   "watchdog.yml": {"do": "매시 실패·자료 멈춤 감시 → 실패한 작업 다시 돌리기·수리 요청·카톡", "kind": "ops"}

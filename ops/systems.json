@@ -278,6 +278,7 @@
    "label": "관심 100칸",
    "workflows": [
     "watch-rt",
+    "watch-alert",
     "watch-probe"
    ],
    "fresh": [
