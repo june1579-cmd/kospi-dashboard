@@ -1,38 +1,33 @@
 {
- "built_at": "2026-12-10T16:12:41+09:00",
- "trigger": "push ",
+ "built_at": "2026-12-10T16:48:23+09:00",
+ "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2026-12-10T16:12:23+09:00 오후",
- "request_applied": true,
+ "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-12-09",
  "kr_last_session": "2026-12-10",
- "stale": [
-  {
-   "key": "vkospi",
-   "name": "VKOSPI",
-   "as_of": "2026-12-09",
-   "expected": "2026-12-10",
-   "level": "stale",
-   "why": "한국 마지막 거래일 종가(16:10 뒤)"
-  }
+ "stale": [],
+ "changed": [
+  "VKOSPI 49.76→47.09(12.10)"
  ],
- "changed": [],
  "files_changed": [
-  "runs",
-  "news"
+  "thresholds",
+  "indicators",
+  "history",
+  "runs"
  ],
  "files": {
-  "thresholds": "27577d849d5fee816899d30dc371fbf90fdd8c3793003c5e96aa5c63828c718a",
-  "indicators": "5e579edd261eb97be2290810801ff4eeb248eefb14b095662d3548df27795b27",
+  "thresholds": "32ea8f269f3aea393ae1e3a766e64285d4556e9bfe7cae21574ca2a4dbd6563e",
+  "indicators": "a40becb7323e8690435fd9b3c9b98fe43d5ae66fe4e0e93c8a5c359b0a8b4031",
   "market": "298caa7226e1384ea8b0711f8467ccd56a684511b0b049653b29903049bac757",
   "margin": "00b752f8d0f2d29b8cba400c8f827fa0d0b40ba904e7b190695d7c9b145dd4fc",
   "forced": "4af51afe3a128fa8588971dba7fdf168455b6a215e23538f6af69093bab1a6ad",
   "macro": "c0fe6282ef3c8fb1b489e9632d56c0561cb01766ffd598a6ca94144602b33a3c",
   "events": "d57b142cbc495fefe0f2a3b379c4347055dbc2fc7619d4f9e6fba37929aa5819",
-  "history": "01c09c689a87f72966430527875f91702e8c50de8227dd58f8f5f3f4b5b4822d",
-  "runs": "b4eaaa08da65f01cee849723fee9444550dce7ffd356aca8e0d22ed456363672",
+  "history": "f366c0d2ff466c8f231af292603c599e74cea7f732c3557f0b9fa490b8a7176a",
+  "runs": "5453db796a16598042be5a8e0081cd594646a1f2fd749a40839adb279d9d1b18",
   "news": "711dbeec3c280fc8f65cdebe09ecdfa65837f4bdb1951ada56c2737cb7b70266",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
@@ -89,9 +84,7 @@
    "stage": "주의"
   }
  },
- "near": [
-  "vkospi"
- ],
+ "near": [],
  "flags": {
   "신용 청산 진행": "신용잔고 정점 대비 −35.5%"
  },
