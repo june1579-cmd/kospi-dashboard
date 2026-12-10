@@ -9,14 +9,15 @@
   "max_minutes_per_day": 150,
   "note": "연구소 워크플로(이름이 lab- 로 시작)의 하루 실행 수·실행 시간 상한. 넘으면 그날 남은 실행은 스스로 건너뛴다."
  },
- "stage": "1단계(뼈대) — 이미 채점하는 6개 판(태양·그림자 2026-12-08 · 종목 패턴 2026-12-09 편입) 성적표, 실패 원인 장부, 수집 속도 측정, 시험 문(잠금·문법·시운전), 차단기",
+ "stage": "1단계(뼈대) — 이미 채점하는 7개 판(태양·그림자 2026-12-08 · 종목 패턴 2026-12-09 · 매물대 2026-12-10 편입) 성적표, 실패 원인 장부, 수집 속도 측정, 시험 문(잠금·문법·시운전), 차단기",
  "boards": {
   "reach": {"label": "장중 도달 확률", "owner": "예측 검증단", "route": "judge/queue.json (J-번호)"},
   "verdict": {"label": "통합 결론", "owner": "예측 검증단", "route": "judge/queue.json (J-번호)"},
   "fo": {"label": "선물옵션", "owner": "예측 검증단", "route": "judge/queue.json (J-번호)"},
   "paper": {"label": "모의투자", "owner": "모의투자 연구소", "route": "PAPER_AGENT.md 의 인계"},
   "lead": {"label": "태양·그림자", "owner": "연구소(담당 조직 없음)", "route": "연구소 실험 가지(lead/ 계산 코드) — 잠금 규칙 lead/rules.json·정의 lead/core.py 는 사용자만"},
-  "stockpat": {"label": "종목 패턴", "owner": "연구소(담당 조직 없음) · 확정 예측 묶음 채점은 예측 검증단", "route": "연구소 실험 가지(stockpat/ 계산 코드 — 자동 교체 대상 아님, 통과해도 승인 필요) — 잠금 규칙 stockpat/rules.json·워크플로는 사용자만"}
+  "stockpat": {"label": "종목 패턴", "owner": "연구소(담당 조직 없음) · 확정 예측 묶음 채점은 예측 검증단", "route": "연구소 실험 가지(stockpat/ 계산 코드 — 자동 교체 대상 아님, 통과해도 승인 필요) — 잠금 규칙 stockpat/rules.json·워크플로는 사용자만"},
+  "vp": {"label": "매물대", "owner": "연구소(담당 조직 없음)", "route": "연구소 실험 가지(vp/ 계산 코드 — 자동 교체 대상 아님, 통과해도 승인 필요) — 잠금 규칙 vp/rules.json·워크플로는 사용자만"}
  },
  "later_boards": [
   {"id": "kospi", "label": "코스피(미수·신용 신호)", "stage": 2, "have": "전진 성적표(forward_score.py)·주 1회 신호 검증(signal_audit.py)"},
@@ -31,7 +32,9 @@
   "theme": "테마 강세(2단계)", "stocks": "통합 명단(2단계)", "money": "돈의 흐름(3단계)", "ai": "AI 경고판(3단계)",
   "judge": "판이 아님 — 예측 검증단", "ops": "판이 아님 — 운영 점검", "lab": "대상 아님 — 멈춘 콜 우위 연구소", "research": "판이 아님 — 연구소 자신", "datahub": "판이 아님 — 자료 수집 현황(운영)",
   "lead": "태양·그림자(2026-12-08 편입 — 판이 낸 신호 등급·묶음 성적·명단 유지를 읽음)",
-  "stockpat": "종목 패턴(2026-12-09 편입 — 판이 매긴 걷기 전진 등급·시장 보정 1거래일·확정 장부·장중 실시간 추정 성적을 읽음)"
+  "stockpat": "종목 패턴(2026-12-09 편입 — 판이 매긴 걷기 전진 등급·시장 보정 1거래일·확정 장부·장중 실시간 추정 성적을 읽음)",
+  "vp": "매물대(2026-12-10 편입 — 판이 매긴 시간 단위별 이론 등급 묶음을 읽음)",
+  "watch": "판이 아님 — 관심 100칸(실시간 보기 화면, 예측·신호 없음)"
  },
  "rt_feeds": {
   "tick": {"file": "tick.csv", "label": "선물 체결 1초 기록", "used_by": "장중 도달 확률·통합 결론", "kind": "sec", "gap_s": 15, "expect": ["08:45", "15:30"]},
@@ -44,7 +47,7 @@
  "rt_slack_min": 10,
  "locks": [
   "judge/*", "docs/judge/*", "paper/*", "docs/paper/*", "ops/*", "docs/ops/*",
-  ".github/*", "lead/rules.json", "lead/core.py", "stockpat/rules.json", "lab/config.json", "lab/gate.py", "lab/guard.py",
+  ".github/*", "lead/rules.json", "lead/core.py", "stockpat/rules.json", "vp/rules.json", "lab/config.json", "lab/gate.py", "lab/guard.py",
   "LAB_AGENT.md", "JUDGE_AGENT.md", "PAPER_AGENT.md", "UPGRADE_AGENT.md", "REPAIR_AGENT.md",
   "watchdog.py", "kakao_send.py", "kakao_auth.py", "alerts/*", "state/*", "data/*",
   "reach/kis.py", "reach/kis_vault.py", "cfclock/*", "rtrelay/*", "requirements.txt"

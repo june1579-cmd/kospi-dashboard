@@ -25,7 +25,7 @@ import boards                                              # noqa: E402
 import rt_speed                                            # noqa: E402
 from common import ROOT, config, jload, jsave, pct, stamp, today   # noqa: E402
 
-ORDER = ['reach', 'verdict', 'fo', 'paper', 'lead', 'stockpat']
+ORDER = ['reach', 'verdict', 'fo', 'paper', 'lead', 'stockpat', 'vp']
 TRACKS = ['일정과 방식', '빠른 실시간 수집', '문제점 해결', '틀린 결과 개선', '더 필요한 자료', '실패 원인 분석']
 
 
@@ -59,13 +59,16 @@ def scorecard(recs, cfg):
         last5 = rs[-5:]
         row['recent'] = {'n': len(last5), 'miss': sum(1 for x in last5 if is_miss(x))}
         ag = rs[-1].get('agg') if len(rs) == 1 else None
-        if ag:                                              # 판이 스스로 낸 묶음 성적(태양·그림자·종목 패턴) — 그대로 옮긴다
+        if ag:                                              # 판이 스스로 낸 묶음 성적(태양·그림자·종목 패턴·매물대) — 그대로 옮긴다
             n = ag.get('n') or 0
             rate = ag.get('rate')
             row['n'], row['n_live'] = n, (n if ag.get('live') else 0)     # 종목 패턴 확정 장부·실시간 추정은 실제로 낸 기록
-            row['checks'] = {ag.get('check') or '적중': {'n': n, 'ok': int(round((rate or 0) * n / 100.0)), 'rate': rate}}
+            row['checks'] = ({ag['check']: {'n': n, 'ok': int(round((rate or 0) * n / 100.0)), 'rate': rate}}
+                             if ag.get('check') else {})   # 매물대 묶음 줄은 적중 칸 없이 시험한 이론 수·등급 수만(2026-12-10)
             row['recent'] = {'n': 0, 'miss': 0}
             row['grade'] = ag.get('grade')
+            if ag.get('counts') is not None:
+                row['counts'] = ag['counts']
             if ag.get('note'):                              # 판마다 다른 설명(종목 패턴 — 2026-12-09 편입)
                 row['note'] = ag['note']
             elif ag.get('mean') is not None:
@@ -238,6 +241,20 @@ def diagnose(score, fails, rt_today, cfg, errors):
                       'title': '종목 패턴 — 걷기 전진 성적 %d칸 가운데 %s. 미달 칸의 까닭(판이 적은 것)은 실패 원인 장부에 둠 · 확정 장부와 예측 검증단의 상위·하위 묶음 채점이 쌓이기 전에는 결론을 서두르지 않음' % (
                           len(sp), ' · '.join('%s %d' % (k, cnt[k]) for k in ('통과', '관찰', '미달') if k in cnt)),
                       'n': len(sp), 'route': route('stockpat')})
+    vp = [r for r in score if r['board'] == 'vp' and r.get('counts') is not None]
+    if vp:                                                  # 매물대(2026-12-10 편입) — 판이 매긴 시간 단위별 이론 등급 묶음
+        tot = {}
+        for r in vp:
+            for k, v in r['counts'].items():
+                tot[k] = tot.get(k, 0) + (v or 0)
+        n_t = sum(r['n'] or 0 for r in vp)
+        hit = [r['sub'] for r in vp if (r['counts'].get('통과') or 0) > 0]
+        tasks.append({'track': '틀린 결과 개선', 'board': 'vp', 'weight': 10.0,
+                      'title': '매물대 — 시간 단위 %d개에서 이론 %s개를 시험해 통과 %s · 관찰 %s · 미달 %s · 자료 부족 %s. 판이 매긴 등급만 읽음(채점 새로 안 함).%s' % (
+                          len(vp), format(n_t, ','), format(tot.get('통과', 0), ','), format(tot.get('관찰', 0), ','),
+                          format(tot.get('미달', 0), ','), format(tot.get('자료 부족', 0), ','),
+                          (' 통과가 나온 칸(%s)은 여러 이론을 한꺼번에 시험한 가운데 나온 것이라 우연일 수 있음 — 다음 계산에도 남는지 볼 것' % ', '.join(hit)) if hit else ''),
+                      'n': n_t, 'route': route('vp')})
     asof = max([f.get('date') or '' for f in fails if f['board'] == 'lead'] + [''])
     seen = set()
     for f in fails:

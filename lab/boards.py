@@ -250,6 +250,57 @@ def _stockpat(root):
     return out
 
 
+VP_TF = (('m1', '①', '분'), ('h1', '②', '시'), ('d1', '③', '일'), ('mo', '④', '월'), ('qt', '⑤', '분기'))
+VP_TARGET = {'react': '매물대 반응', 'next': '다음 매물대 도달', 'dir': '다음 봉 방향', 'big': '큰 변동'}
+
+
+def _vp_dir(t):
+    """매물대 판 웹판과 같은 말로 이론이 가리키는 쪽을 적는다."""
+    up = (num(t.get('dir')) or 0) > 0
+    if t.get('target') == 'react':
+        return '따라가기(돌파)' if up else '되돌림(반응)'
+    if t.get('target') == 'next':
+        return '위 매물대 먼저' if up else '아래 매물대 먼저'
+    return '상승' if up else '하락'
+
+
+def _vp(root):
+    """매물대(2026-12-10 편입, U-1209-5 사용자 승인). 판이 잠금 규칙 vp/rules.json 으로 스스로 매긴 이론 등급만 읽는다 — 채점을 새로 하지 않는다.
+      시간 단위(분·시·일·월·분기)마다 묶음 한 줄: 시험한 이론 수, 통과·관찰·미달·자료 부족 수, 통과 이론의 조건과 뒤 구간 성적.
+      이론 하나하나는 계산할 때마다 순위·번호가 바뀌므로 줄로 쌓지 않는다(한 번 읽은 기록을 지우지 않는 장부에 묵은 이론이 남지 않게).
+      적중 칸이 없는 줄이라 실패 원인 장부에는 들어가지 않는다."""
+    d = jload(os.path.join(root, 'docs/vp/data/vp.json'), {}) or {}
+    built = d.get('built')
+    date = str(built)[:10] if built else None
+    counts, tested, tfs = d.get('counts') or {}, d.get('tested') or {}, d.get('tf') or {}
+    theories = d.get('theories') or []
+    out = []
+    for tf, mark, name in VP_TF:
+        n = int(num(tested.get(tf)) or 0)
+        if not n:
+            continue
+        c = {k: int(num(v) or 0) for k, v in (counts.get(tf) or {}).items()}
+        desc = []
+        for t in [x for x in theories if x.get('tf') == tf and x.get('grade') == '통과'][:3]:
+            desc.append('%s · %s %s — %s(뒤 구간 %s건·%s일, 적중 %s%%, 거래당 %+.3f%%, 무조건 진입 대비 %+.3f%%p, 우연일 확률 %s)' % (
+                t.get('scope_ko') or t.get('scope'), VP_TARGET.get(t.get('target'), t.get('target')), _vp_dir(t),
+                ' + '.join(t.get('cond_ko') or []), t.get('n_b'), t.get('days_b'),
+                '—' if num(t.get('hit_b')) is None else round(num(t.get('hit_b')) * 100.0, 1),
+                num(t.get('ret_b')) or 0.0, num(t.get('ex_b')) or 0.0, t.get('p_b')))
+        state = '통과 있음' if c.get('통과') else ('관찰만' if c.get('관찰') else '통과·관찰 없음')
+        note = '[%s] 이론 %d개 시험 — 통과 %d · 관찰 %d · 미달 %d · 자료 부족 %d%s' % (
+            state, n, c.get('통과', 0), c.get('관찰', 0), c.get('미달', 0), c.get('자료 부족', 0),
+            (' · 통과: ' + ' / '.join(desc)) if desc else '')
+        out.append({
+            'id': 'vp|tf|%s' % tf, 'board': 'vp', 'sub': '%s %s 단위 이론(%s)' % (mark, name, (tfs.get(tf) or {}).get('bar') or tf),
+            'item': '이론 등급 묶음', 'date': date, 'made': built, 'live': False, 'late': False,
+            'pred': '이론 %d개 시험' % n, 'actual': '통과 %d · 관찰 %d · 미달 %d · 자료 부족 %d' % (
+                c.get('통과', 0), c.get('관찰', 0), c.get('미달', 0), c.get('자료 부족', 0)),
+            'checks': {}, 'miss': None, 'p': None, 'brier': None,
+            'agg': {'check': None, 'n': n, 'rate': None, 'grade': None, 'note': note, 'counts': c, 'asof': date}})
+    return out
+
+
 def collect(root):
     """여러 판의 기록과 그날 시장 움직임(코스피200 고가·저가·종가 %, 예측 검증단 기록)을 돌려준다."""
     recs, market, errors = [], {}, []
@@ -257,7 +308,7 @@ def collect(root):
         recs, market = _reach(root)
     except Exception as e:
         errors.append('장중 도달 확률 기록을 읽지 못함: %s' % str(e)[:120])
-    for name, fn in (('통합 결론', _verdict), ('선물옵션', _fo), ('모의투자', _paper), ('태양·그림자', _lead), ('종목 패턴', _stockpat)):
+    for name, fn in (('통합 결론', _verdict), ('선물옵션', _fo), ('모의투자', _paper), ('태양·그림자', _lead), ('종목 패턴', _stockpat), ('매물대', _vp)):
         try:
             recs += fn(root)
         except Exception as e:                            # 한 판을 못 읽어도 나머지는 계속

@@ -14,7 +14,7 @@ on:
     paths: ['alerts/lab.txt']
   workflow_dispatch:
     inputs:
-      date: {description: '대상 날짜(YYYY-MM-DD) — 비우면 오늘', default: ''}
+      date: {description: '대상 날짜(YYYY-MM-DD) — 비우면 오늘(00:00~05:59 에는 어제)', default: ''}
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}   # 2026-12-09 업그레이드 요청 U-1208-9: 21:45 예약이 이틀 연속 11~14시간 늦게 와 깨우기 대상에 넣음(U-1204-5 와 같은 꼴)
 permissions:
   contents: write
@@ -45,7 +45,10 @@ jobs:
         id: d
         if: steps.guard.outputs.proceed == 'true'
         run: |
-          D="${{ github.event.inputs.date }}"; [ -z "$D" ] && D=$(date '+%Y-%m-%d')
+          D="${{ github.event.inputs.date }}"
+          if [ -z "$D" ]; then   # 2026-12-10: 00:00~05:59 에 날짜 없이 부르면(대체 실행 등) 어제 몫 — 그 시각에는 오늘 장 기록이 아직 없다
+            if [ "$((10#$(date +%H)))" -lt 6 ]; then D=$(date -d yesterday '+%Y-%m-%d'); else D=$(date '+%Y-%m-%d'); fi
+          fi
           echo "date=$D" >> "$GITHUB_OUTPUT"; echo "대상 날짜: $D"
       - name: 그날 실시간 기록 받기(재기만 함 — 수집기는 건드리지 않음)
         if: steps.guard.outputs.proceed == 'true'
