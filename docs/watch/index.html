@@ -54,11 +54,16 @@ dialog.wd .alpct{font-size:12px;font-variant-numeric:tabular-nums;white-space:no
 dialog.wd .alt{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
 dialog.wd .alt td{border-bottom:1px solid var(--line);padding:5px 4px;vertical-align:middle;font-variant-numeric:tabular-nums}
 dialog.wd .alt td.b{text-align:right;white-space:nowrap}dialog.wd .alt td.b button{padding:3px 10px;min-height:28px;font-size:12px}
+@media (max-width:560px){dialog.wd .alt tr{display:flex;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line);padding:3px 0}dialog.wd .alt td{border-bottom:0;padding:3px 4px}
+  dialog.wd .alt td:nth-child(2){flex:1;min-width:0}dialog.wd .alt td:nth-child(3){white-space:nowrap}dialog.wd .alt td.b{flex-basis:100%;text-align:right;padding-top:0}}   /* 휴대폰: 단추는 다음 줄(카톡 단추가 늘어 글자가 세로로 깨지던 것) */
 dialog.wd .alq{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}dialog.wd .alq button{padding:3px 10px;min-height:30px;font-size:12.5px}
 dialog.wd .alrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}dialog.wd .alrow label{font-size:13px}
 dialog.wd .alrow select{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg);max-width:100%}
 dialog.wd .alrow input[type=range]{width:180px;padding:0;border:0;background:transparent}
-dialog.wd .alrow input[type=checkbox]{width:auto;min-height:0;margin:0 6px 0 0;padding:0;vertical-align:-2px}
+dialog.wd .alrow input[type=checkbox],dialog.wd .alrow input[type=radio]{width:auto;min-height:0;margin:0 6px 0 0;padding:0;vertical-align:-2px}
+dialog.wd button.kk{font-size:12px;padding:2px 9px;min-height:28px;color:var(--mut)}dialog.wd button.kk.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+dialog.wd .alkk{font-size:13px;display:inline-flex;align-items:center;white-space:nowrap}dialog.wd .alkk input{width:auto;min-height:0;margin:0 5px 0 0;padding:0}
+dialog.wd h3.alh{margin:14px 0 2px;font-size:14px}dialog.wd .alrow .kmr{display:flex;flex-wrap:wrap;gap:4px 12px}
 dialog.wd .alrow label{display:inline-flex;align-items:center}
 </style>
 <div class="top">
@@ -68,7 +73,7 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 <p class="snap" id="snap" hidden></p>
 <p class="err" id="err" hidden></p>
 <div class="live" id="live"><span><span class="dot" id="dot"></span><span id="conn">연결 준비 중</span></span><span id="ages"></span></div>
-<p class="al-tap" id="al-tap" hidden>🔔 목소리는 이 화면을 한 번 누른 뒤부터 나옵니다(브라우저 규칙) — 카카오톡 알림은 누르지 않아도 갑니다. 누르지 않아도 목소리가 나는 창은 [알림] → '알림 창 받기'.</p>
+<p class="al-tap" id="al-tap" hidden>🔔 목소리는 이 화면을 한 번 누른 뒤부터 나옵니다(브라우저 규칙) — '카톡'을 켠 목표는 누르지 않아도 카카오톡으로 갑니다. 누르지 않아도 목소리가 나는 창은 [알림] → '알림 창 받기'.</p>
 <div class="al-log" id="al-log" aria-live="assertive"></div>
 <p class="edit-tip" id="edit-tip" hidden>편집 중 — 빈칸을 누르면 넣기, 칸을 끌어 다른 자리에 놓거나(휴대폰은 꾹 누른 뒤 끌기) 칸을 누른 뒤 다른 칸을 누르면 옮기기·자리 바꾸기, × 는 빼기입니다. 이 목록은 이 기기(브라우저)에만 저장되고 다른 컴퓨터 목록은 그대로입니다. 위쪽 8줄(40칸)의 종목은 호가가 바뀔 때마다 바로 바뀝니다(여러 기기가 쓰면 가장 최근에 연 기기부터 40종목까지).</p>
 <div class="legend"><span><i style="background:var(--dn)"></i>매도 잔량·순매도·하락</span><span><i style="background:var(--up)"></i>매수 잔량·순매수·상승</span><span>창 = 외국계 창구 순매수 · 프 = 프로그램 순매수 · 외·기·개 = 외국인·기관·개인(장중 가집계, 마감 뒤 확정)</span></div>
@@ -178,9 +183,8 @@ dialog.wd .msg{min-height:1.4em;font-size:13px;margin:6px 0}
   <ul class="res" id="da-res"></ul>
 </div></dialog>
 <dialog class="wd" id="d-al" aria-labelledby="al-h"><div class="in">
-  <div class="hd"><div><h2 id="al-h">목표가 알림</h2><div class="mut sm">칸(종목)마다 목표가 10개까지 — 칸을 눌러 자세히 창에서 넣습니다. 설정·목표가는 이 브라우저에 저장됩니다.</div></div><button type="button" data-close>닫기</button></div>
+  <div class="hd"><div><h2 id="al-h">목표가 알림</h2><div class="mut sm">칸(종목)마다 목표가 10개까지 — 칸을 눌러 자세히 창에서 넣습니다. 목표가·설정은 이 기기 것으로 중계에도 저장되고, 가격 목표는 수집 작업이 화면 없이도 지켜봅니다.</div></div><button type="button" data-close>닫기</button></div>
   <div class="alrow"><label><input type="checkbox" id="al-on"> 알림 켜기(목표가에 닿으면 화면에 알림)</label></div>
-  <div class="alrow"><label><input type="checkbox" id="al-kk"> 카카오톡으로도 받기 — 허락·화면 없이 수집 작업이 보냄(카카오톡 '나에게 보내기', 닿은 뒤 1분 안팎)</label></div>
   <div class="alrow"><label><input type="checkbox" id="al-snd"> 목소리로 읽기 — 상승률은 영어로("Up 4.06 percent")</label></div>
   <div class="alrow"><label for="al-voice">안내 목소리</label><select id="al-voice"></select></div>
   <div class="alrow"><label><input type="checkbox" id="al-ko"> 한국 종목 이름은 한국어 목소리로 먼저</label><select id="al-kovoice" aria-label="이름 읽을 한국어 목소리"></select></div>
@@ -190,10 +194,19 @@ dialog.wd .msg{min-height:1.4em;font-size:13px;margin:6px 0}
   <div class="alrow"><button type="button" id="al-cmd">누르지 않아도 목소리 나는 알림 창(윈도) 받기</button><span class="mut sm">브라우저는 화면을 한 번 누르기 전에는 소리를 막습니다 — 이 파일로 연 창은 누르지 않아도 읽습니다(크롬·엣지, 이 기기 목록 그대로)</span></div>
   <div class="alrow"><label><input type="checkbox" id="al-ntf"> 다른 창을 볼 때도 알림(브라우저 알림 — 처음 켤 때 허락)</label></div>
   <div class="alrow"><label for="al-rearm">울린 뒤</label><select id="al-rearm"><option value="0">한 번만(직접 다시 켜기)</option><option value="0.5">목표에서 0.5% 되돌아가면 다시 켜기</option><option value="1">1% 되돌아가면 다시 켜기</option><option value="2">2% 되돌아가면 다시 켜기</option></select></div>
+  <h3 class="alh">카카오톡</h3>
+  <p class="mut sm" style="margin:0 0 4px">자세히 창에서 '카톡'을 켠 목표만 보냅니다(기본 꺼짐). 허락·화면 없이 수집 작업이 카카오톡 '나에게 보내기'로 보냅니다.</p>
+  <div class="alrow"><label><input type="checkbox" id="al-kk"> 카카오톡 보내기(전체 스위치 — 끄면 카톡을 켠 목표도 모두 멈춤)</label></div>
+  <div class="alrow"><span class="sm">발송 방식</span><span class="kmr" role="radiogroup" aria-label="카카오톡 발송 방식">
+    <label><input type="radio" name="al-km" value="now"> 닿을 때마다 바로(1분 안팎)</label>
+    <label><input type="radio" name="al-km" value="dig"> 몇 분씩 모아 한 통</label><select id="al-ki" aria-label="모으는 시간"><option value="1">1분</option><option value="5">5분</option><option value="15">15분</option></select>
+    <label><input type="radio" name="al-km" value="day"> 장 마감 뒤 하루 요약(15:40)</label></span></div>
+  <div class="alrow"><label for="al-kc">하루 최대</label><select id="al-kc"><option value="10">10통</option><option value="30">30통</option><option value="100">100통</option></select><span class="mut sm" id="al-ks"></span></div>
+  <p class="mut sm">보내는 시간: 언제나(밤 미국장·야간선물 포함) · 글: 자세히 — 목표·지금 값·상승률(영어)·시각 + 호가 잔량 합 + 투자자별 한 줄. 모아 보내기·하루 요약은 목표마다 한 줄로 묶어 한 통(200자가 넘으면 이어서 다음 통). 하루 요약을 보낸 뒤(밤 사이) 울린 것은 다음 날 요약에 들어갑니다. 한도에 닿으면 그날은 더 보내지 않습니다.</p>
   <p class="mut sm" id="al-sync"></p>
   <h3 style="margin:12px 0 4px;font-size:14px">목표가 목록</h3><div id="al-list" class="sm"></div>
   <h3 style="margin:12px 0 4px;font-size:14px">최근 알림</h3><div id="al-hist" class="sm mut"></div>
-  <p class="mut sm" style="margin-top:10px">이 화면(탭)이 열려 있어야 울립니다. 휴대폰은 화면이 꺼지거나 다른 앱으로 가면 울리지 않을 수 있습니다. 값은 수집 작업이 보내는 시세(종목 3초 안팎·위쪽 40칸 호가 즉시)로 봅니다.</p>
+  <p class="mut sm" style="margin-top:10px">화면 알림·목소리는 이 화면(탭)이 열려 있을 때 나옵니다 — 휴대폰은 화면이 꺼지거나 다른 앱으로 가면 안 날 수 있습니다. 카카오톡은 화면이 없어도 갑니다('카톡'을 켠 목표만). 값은 수집 작업이 보내는 시세(종목 3초 안팎·위쪽 40칸 호가 즉시)로 봅니다.</p>
 </div></dialog>
 <dialog class="wd" id="d-dev" aria-labelledby="dv-h"><div class="in">
   <div class="hd"><div><h2 id="dv-h">이 기기의 관심 목록</h2><div class="mut sm">100칸 구성은 기기(브라우저)마다 따로 저장됩니다 — 방어종목 판의 관심목록과 같습니다. 다른 컴퓨터에서 바꿔도 이 기기 목록은 그대로입니다.</div></div><button type="button" data-close>닫기</button></div>
@@ -591,25 +604,27 @@ grid.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' 
 // 목표는 칸 자리가 아니라 종목 코드에 붙음(칸을 옮겨도 그대로). 설정·목표·최근 알림은 이 브라우저(localStorage)에만 저장.
 const AL_KEY = 'al:' + CH;
 let alHadLocal = false;
-const AL = (() => { const d = {v: 1, on: true, sound: true, voice: '', ko: true, koVoice: '', rate: 1, vol: 1, notify: false, rearm: 0, kakao: true, t: {}, log: []};
+const AL = (() => { const d = {v: 1, on: true, sound: true, voice: '', ko: true, koVoice: '', rate: 1, vol: 1, notify: false, rearm: 0, kakao: true, km: 'now', ki: 5, kc: 30, t: {}, log: []};   // kakao = 카톡 전체 스위치, 목표마다 k(기본 꺼짐) — 2026-12-10 사용자 "카카오톡 알림은 설정시에만 발송"
   try { const o = JSON.parse(store.get(AL_KEY) || 'null'); if (o && o.v === 1) { alHadLocal = true; return Object.assign(d, o); } } catch (e) {} return d; })();
 // 2026-12-10 사용자 "허락 없이 무조건 알림": 목표가·설정을 중계에도 둔다(/al) — 수집 작업이 직접 보고 닿으면 카카오톡으로 보낸다(브라우저 허락·화면 없이).
 //   이 창이 열려 있으면 중계의 _alert 를 받아 화면 알림·목소리. 통합 결론(상승 확률) 목표만 이 화면에서 계산.
-let alSrvV = 0, alPushT = 0, alPushing = false, alDirty = 0, alSyncTxt = '';
+let alSrvV = 0, alPushT = 0, alPushing = false, alDirty = 0, alSyncTxt = '', alKs = null, alInK = {i: null, on: false};
+const alKCount = () => Object.entries(AL.t).reduce((a, [c, ts]) => a + (c === 'VERDICT' ? 0 : (ts || []).filter((t) => t.k).length), 0);
 const alSave = () => { store.set(AL_KEY, JSON.stringify(AL)); alDirty++; alPushSoon(); };
 function alPushSoon() { if (STATIC) return; clearTimeout(alPushT); alPushT = setTimeout(alPush, 400); }
 async function alPush() {
   if (alPushing) { alPushSoon(); return; } alPushing = true; const dv = alDirty;
   try {
-    const body = {t: AL.t, rearm: AL.rearm, kakao: AL.kakao, on: AL.on, vs: {sound: AL.sound, voice: AL.voice, ko: AL.ko, koVoice: AL.koVoice, rate: AL.rate, vol: AL.vol}};
+    const body = {t: AL.t, rearm: AL.rearm, kakao: AL.kakao, on: AL.on, km: AL.km, ki: AL.ki, kc: AL.kc, vs: {sound: AL.sound, voice: AL.voice, ko: AL.ko, koVoice: AL.koVoice, rate: AL.rate, vol: AL.vol}};
     const r = await fetch(`${RELAY}/al?ch=${CH}&dev=${DEV}`, {method: 'POST', body: JSON.stringify(body)}); const j = await r.json();
-    if (j && j.ok && j.al) { alSrvV = Math.max(alSrvV, j.v); if (dv === alDirty) alAdopt(j.al, false); alSyncTxt = `중계 저장됨 ${alT(Date.now()).slice(0, 5)}${AL.kakao ? ' · 카카오톡 켜짐' : ''}`; }
+    if (j && j.ok && j.al) { alSrvV = Math.max(alSrvV, j.v); if (j.ks) alKs = j.ks; if (dv === alDirty) alAdopt(j.al, false); alSyncTxt = `중계 저장됨 ${alT(Date.now()).slice(0, 5)}`; }
     else alSyncTxt = '목표가를 중계에 저장하지 못함' + (j && j.why ? ' — ' + j.why : '') + '(이 브라우저에는 저장됨)';
   } catch (e) { alSyncTxt = '중계에 닿지 않아 이 브라우저에만 저장 — 15초 뒤 다시'; setTimeout(alPushSoon, 15000); }
   finally { alPushing = false; if ($('d-al').open) alRenderSet(); }
 }
 function alAdopt(rec, settings) {      // 중계 값을 따름(울림은 수집 작업이 적음)
   AL.t = rec.t || {}; if (rec.rearm != null) AL.rearm = +rec.rearm; if (rec.kakao != null) AL.kakao = rec.kakao !== false; if (settings && rec.on != null) AL.on = rec.on !== false;
+  if (['now', 'dig', 'day'].includes(rec.km)) AL.km = rec.km; if ([1, 5, 15].includes(rec.ki)) AL.ki = rec.ki; if ([10, 30, 100].includes(rec.kc)) AL.kc = rec.kc;   // 카톡 발송 방식·하루 최대는 중계 값
   if (settings && rec.vs) Object.assign(AL, {sound: rec.vs.sound !== false, voice: rec.vs.voice || '', ko: rec.vs.ko !== false, koVoice: rec.vs.koVoice || '', rate: +rec.vs.rate || 1, vol: rec.vs.vol == null ? 1 : +rec.vs.vol});
   store.set(AL_KEY, JSON.stringify(AL)); alBadges(); alTapNote();
   if (detIdx != null && $('d-det').open) alRenderDet(); if ($('d-al').open) alRenderSet();
@@ -619,6 +634,7 @@ async function alLoadRemote() {
   try {
     const j = await (await fetch(`${RELAY}/al?ch=${CH}&dev=${DEV}`, {cache: 'no-store'})).json();
     if (!j || !j.ok) return;
+    if (j.ks) alKs = j.ks;
     if (j.al) { alSrvV = Math.max(alSrvV, j.v || 0); alAdopt(j.al, !alHadLocal); alSyncTxt = `중계와 맞춤 ${alT(Date.now()).slice(0, 5)}`; }
     else if (Object.keys(AL.t).length) alPushSoon();                     // 이 브라우저에만 있던 목표(오늘 앞서 넣은 것) → 중계로 옮김
   } catch (e) { setTimeout(alLoadRemote, 15000); }
@@ -725,12 +741,13 @@ function alRenderDet() {
   const key = c.c, ts = AL.t[key] || [], v = alVal(key), k = alKind(key);
   const qs = k === 'v' ? [-10, -5, 5, 10] : [-5, -3, -1, 1, 3, 5];
   const pctTxt = (p) => alPct(key, p, v);
+  if (alInK.i !== i) alInK = {i, on: false};          // 다른 칸을 열면 '카톡' 고르기는 꺼진 채로 시작(켠 것만 보냄)
   box.innerHTML = `<h3>목표${k === 'v' ? ' 상승 확률' : '가'} 알림 <span class="mut sm">${ts.length}/10${AL.on ? '' : ' · 알림 꺼짐'}</span></h3>
-<p class="mut sm">지금 ${alFmt(key, v)} · 지금보다 위에 둔 목표는 그 값 이상, 아래에 둔 목표는 그 값 이하가 되면 울립니다${AL.sound ? '(목소리: 상승률을 영어로)' : ''}${k === 'v' ? '' : AL.kakao ? ' · 화면을 닫아도 카카오톡으로 옵니다' : ''}.</p>
+<p class="mut sm">지금 ${alFmt(key, v)} · 지금보다 위에 둔 목표는 그 값 이상, 아래에 둔 목표는 그 값 이하가 되면 울립니다${AL.sound ? '(목소리: 상승률을 영어로)' : ''}.${k === 'v' ? ' 통합 결론은 화면·목소리만(카카오톡 없음).' : ` '카톡'을 켠 목표만 화면을 닫아도 카카오톡으로 옵니다${AL.kakao ? '' : ' — 지금은 [알림]에서 카카오톡 전체가 꺼져 있어 보내지 않음'}.`}</p>
 ${ts.length ? `<table class="alt"><tbody>${ts.map((t, j) => `<tr><td>${j + 1}</td><td><b class="${t.d === 'u' ? 'up' : t.d === 'd' ? 'dn' : ''}">${t.d === 'u' ? '↑' : t.d === 'd' ? '↓' : '·'} ${esc(alFmt(key, t.p))}</b> <span class="mut">${t.d === 'u' ? '이상' : t.d === 'd' ? '이하' : '값 기다림'}</span> <span class="alpct" data-alp="${t.p}">${pctTxt(t.p)}</span></td>
 <td class="mut">${t.hit ? `울림 ${alT(t.hit).slice(0, 5)}` : t.on ? '기다림' : '꺼짐'}</td>
-<td class="b"><button type="button" data-alt="${j}">${t.hit ? '다시 켜기' : t.on ? '끄기' : '켜기'}</button> <button type="button" data-alr="${j}">지우기</button></td></tr>`).join('')}</tbody></table>` : ''}
-<form class="alrow" id="al-add"><input id="al-in" inputmode="decimal" autocomplete="off" placeholder="${k === 'v' ? '목표 상승 확률(%)' : '목표가'}" style="flex:1;min-width:120px"><span class="alpct" id="al-in-pct" aria-live="polite"></span><button type="submit" class="pri">추가</button></form>
+<td class="b">${k === 'v' ? '' : `<button type="button" class="kk${t.k ? ' on' : ''}" data-alk="${j}" aria-pressed="${t.k ? 'true' : 'false'}" title="이 목표를 카카오톡으로도 받기">카톡${t.k ? ' 켜짐' : ''}</button> `}<button type="button" data-alt="${j}">${t.hit ? '다시 켜기' : t.on ? '끄기' : '켜기'}</button> <button type="button" data-alr="${j}">지우기</button></td></tr>`).join('')}</tbody></table>` : ''}
+<form class="alrow" id="al-add"><input id="al-in" inputmode="decimal" autocomplete="off" placeholder="${k === 'v' ? '목표 상승 확률(%)' : '목표가'}" style="flex:1;min-width:120px"><span class="alpct" id="al-in-pct" aria-live="polite"></span>${k === 'v' ? '' : `<label class="alkk" title="넣는 목표를 카카오톡으로도 받기"><input type="checkbox" id="al-in-k"${alInK.on ? ' checked' : ''}> 카톡</label>`}<button type="submit" class="pri">추가</button></form>
 ${v != null ? `<div class="alq">${qs.map((q) => `<button type="button" data-alq="${q}">${q > 0 ? '+' : ''}${q}${k === 'v' ? '%p' : '%'}</button>`).join('')}</div>` : ''}
 <p class="msg" id="al-msg"></p><p class="sm"><button type="button" id="al-set2">알림 설정(목소리·속도)</button></p>`;
   const msg = (t) => { const m = $('al-msg'); if (m) m.textContent = t; };
@@ -739,12 +756,14 @@ ${v != null ? `<div class="alq">${qs.map((q) => `<button type="button" data-alq=
     const list = AL.t[key] || (AL.t[key] = []);
     if (list.length >= 10) { msg('한 칸에 목표는 10개까지입니다 — 하나를 지우고 넣어 주세요.'); return; }
     if (list.some((t) => Math.abs(t.p - p) < 1e-9)) { msg('같은 목표가 이미 있습니다.'); return; }
-    const cur = alVal(key); list.push({p, d: cur == null ? null : (p >= cur ? 'u' : 'd'), on: true, hit: 0, at: Date.now()}); list.sort((a, b) => b.p - a.p);
+    const cur = alVal(key); list.push({p, d: cur == null ? null : (p >= cur ? 'u' : 'd'), on: true, k: k !== 'v' && alInK.on, hit: 0, at: Date.now()}); list.sort((a, b) => b.p - a.p);
     alSave(); alBadges(key); alTapNote(); alRenderDet();
   };
   const inNum = () => parseFloat(String($('al-in').value).replace(/[,\s원$%]/g, ''));
   $('al-in').oninput = () => { const x = inNum(); $('al-in-pct').innerHTML = isFinite(x) && x > 0 ? pctTxt(x) : ''; };
   $('al-add').onsubmit = (e) => { e.preventDefault(); add(inNum()); };
+  const ik = $('al-in-k'); if (ik) ik.onchange = () => { alInK.on = ik.checked; };
+  box.querySelectorAll('[data-alk]').forEach((b) => b.onclick = () => { const t = ts[+b.dataset.alk]; if (!t) return; t.k = !t.k; alSave(); alBadges(key); alRenderDet(); });
   box.querySelectorAll('[data-alq]').forEach((b) => b.onclick = () => { const cur = alVal(key); if (cur == null) return; const q = +b.dataset.alq; add(alRound(key, k === 'v' ? cur + q : cur * (1 + q / 100))); });
   box.querySelectorAll('[data-alt]').forEach((b) => b.onclick = () => { const t = ts[+b.dataset.alt]; if (!t) return; if (t.hit) { t.hit = 0; t.hv = null; t.rearm = true; t.on = true; } else t.on = !t.on; alSave(); alBadges(key); alRenderDet(); });
   box.querySelectorAll('[data-alr]').forEach((b) => b.onclick = () => { ts.splice(+b.dataset.alr, 1); if (!ts.length) delete AL.t[key]; alSave(); alBadges(key); alRenderDet(); });
@@ -759,20 +778,29 @@ function alFillVoices() {
   $('al-vnote').textContent = !SS ? '이 브라우저는 목소리 읽기를 지원하지 않습니다.' : !vs.length ? '목소리 목록을 읽는 중이거나 이 기기에 목소리가 없습니다(기본 목소리로 읽음).' : `이 기기 목소리 ${vs.length}개 · 영어 ${en.length} · 한국어 ${ko.length}${ko.length ? '' : '(없으면 한국 종목은 코드를 영어로 읽음)'}`;
 }
 function alRenderSet() {
-  $('al-on').checked = AL.on; $('al-kk').checked = AL.kakao; $('al-sync').textContent = alSyncTxt; $('al-snd').checked = AL.sound; $('al-ko').checked = AL.ko; $('al-ntf').checked = AL.notify && 'Notification' in window && Notification.permission === 'granted';
+  $('al-on').checked = AL.on; $('al-kk').checked = AL.kakao; $('al-sync').textContent = alSyncTxt;
+  document.querySelectorAll('input[name="al-km"]').forEach((r) => { r.checked = r.value === AL.km; }); $('al-ki').value = String(AL.ki); $('al-kc').value = String(AL.kc);
+  { const nk = alKCount(), ks = alKs || {}, sent = ks.day === new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) ? ks.sent || 0 : 0;   // 오늘(한국 날짜) 보낸 통수
+    $('al-ks').textContent = `카톡 켠 목표 ${nk}개 · 오늘 보낸 카톡 ${sent}/${AL.kc}통${ks.n ? ` · 보낼 차례 기다림 ${ks.n}개` : ''}${AL.kakao ? '' : ' · 전체 스위치 꺼짐'}`; } $('al-snd').checked = AL.sound; $('al-ko').checked = AL.ko; $('al-ntf').checked = AL.notify && 'Notification' in window && Notification.permission === 'granted';
   $('al-rate').value = AL.rate; $('al-rate-v').textContent = (+AL.rate).toFixed(1) + '배'; $('al-vol').value = AL.vol; $('al-vol-v').textContent = Math.round(AL.vol * 100) + '%'; $('al-rearm').value = String(AL.rearm);
   const keys = Object.keys(AL.t).filter((k) => (AL.t[k] || []).length);
   $('al-list').innerHTML = keys.length ? keys.map((key) => { const ts = AL.t[key], here = cells.some((c) => c && c.c === key);
-    return `<div style="margin:3px 0"><b>${esc(alName(key))}</b>${here ? '' : ' <span class="mut">(칸에 없음 — 울리지 않음)</span>'} · ${ts.map((t) => `<span class="${t.hit ? 'mut' : t.d === 'u' ? 'up' : t.d === 'd' ? 'dn' : ''}">${t.d === 'u' ? '↑' : t.d === 'd' ? '↓' : '·'}${esc(alFmt(key, t.p))}${t.hit ? '✓' : t.on ? '' : '(꺼짐)'}</span><small>(${alPct(key, t.p, alVal(key))})</small>`).join(' ')}</div>`; }).join('')
+    return `<div style="margin:3px 0"><b>${esc(alName(key))}</b>${here ? '' : ' <span class="mut">(칸에 없음 — 울리지 않음)</span>'} · ${ts.map((t) => `<span class="${t.hit ? 'mut' : t.d === 'u' ? 'up' : t.d === 'd' ? 'dn' : ''}">${t.d === 'u' ? '↑' : t.d === 'd' ? '↓' : '·'}${esc(alFmt(key, t.p))}${t.hit ? '✓' : t.on ? '' : '(꺼짐)'}</span>${t.k && key !== 'VERDICT' ? '<span title="카카오톡으로도 받음">💬</span>' : ''}<small>(${alPct(key, t.p, alVal(key))})</small>`).join(' ')}</div>`; }).join('')
     + `<div class="alrow"><button type="button" id="al-rearm-all">울린 목표 모두 다시 켜기</button><button type="button" id="al-clear">목표가 모두 지우기</button></div>` : '<span class="mut">아직 없음 — 칸을 눌러 자세히 창에서 목표가를 넣으세요.</span>';
   $('al-hist').innerHTML = AL.log.length ? AL.log.slice(0, 12).map((x) => `<div>${alT(x.at, true)} · ${esc(x.nm || x.key)} ${esc(alFmt(x.key, x.p))} ${x.d === 'u' ? '이상' : '이하'} → ${esc(alFmt(x.key, x.v))}${x.r != null ? ' ' + fmtR(x.r) : ''}</div>`).join('') : '없음';
   const ra = $('al-rearm-all'); if (ra) ra.onclick = () => { for (const k of Object.keys(AL.t)) for (const t of AL.t[k]) if (t.hit) { t.hit = 0; t.hv = null; t.rearm = true; t.on = true; } alSave(); alBadges(); alRenderSet(); };
   const cl = $('al-clear'); if (cl) cl.onclick = () => { if (!confirm('이 브라우저의 목표가를 모두 지웁니다.')) return; AL.t = {}; alSave(); alBadges(); alRenderSet(); alTapNote(); };
 }
-function alOpenSet() { if (STATIC) return; alFillVoices(); alRenderSet(); if ($('d-det').open) $('d-det').close(); $('d-al').showModal(); }
+function alOpenSet() { if (STATIC) return; alFillVoices(); alRenderSet(); if ($('d-det').open) $('d-det').close(); $('d-al').showModal(); alRefreshKs(); }
+async function alRefreshKs() {          // 오늘 보낸 카톡 통수·기다리는 수만 다시 읽음(목표·설정은 그대로)
+  try { const j = await (await fetch(`${RELAY}/al?ch=${CH}&dev=${DEV}`, {cache: 'no-store'})).json(); if (j && j.ok && j.ks) { alKs = j.ks; if ($('d-al').open) alRenderSet(); } } catch (e) {}
+}
 $('b-al').onclick = alOpenSet;
 $('al-on').onchange = (e) => { AL.on = e.target.checked; alSave(); alBadges(); alTapNote(); if (AL.on) alCheck(Object.keys(AL.t)); };
-$('al-kk').onchange = (e) => { AL.kakao = e.target.checked; alSave(); };
+$('al-kk').onchange = (e) => { AL.kakao = e.target.checked; alSave(); alRenderSet(); };
+document.querySelectorAll('input[name="al-km"]').forEach((r) => r.onchange = () => { if (r.checked) { AL.km = r.value; alSave(); alRenderSet(); } });
+$('al-ki').onchange = (e) => { AL.ki = +e.target.value; AL.km = 'dig'; alSave(); alRenderSet(); };     // 모으는 시간을 고르면 '모아 한 통'으로
+$('al-kc').onchange = (e) => { AL.kc = +e.target.value; alSave(); alRenderSet(); };
 $('al-cmd').onclick = () => {          // 크롬·엣지를 '누르지 않아도 소리' 설정(--autoplay-policy)·따로 쓰는 창(프로필)으로 여는 윈도 실행 파일 — 이 기기 번호를 실어 같은 목록·목표가
   const url = location.origin + location.pathname + '?' + (CH === 'watch' ? '' : 'ch=' + encodeURIComponent(CH) + '&') + 'dev=' + DEV;
   const L = ['@echo off', 'rem Watch 100 alert window (2026-12-10) - opens the board so voice alerts play without a click.', 'rem Separate browser profile + autoplay flag; your normal browser is not changed.',

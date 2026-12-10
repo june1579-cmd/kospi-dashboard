@@ -751,8 +751,11 @@ def on_own(j, my_id):
 #   브라우저 허락·누름·열린 화면 없이도 울리게: 수집기가 기기별 목표가(중계 /al)를 1초마다 직접 본다.
 #   닿으면 중계에 울림을 적고(/alhit — 먼저 적은 쪽만 fresh, 토막이 겹친 작업이 두 번 보내지 않음) 카카오톡 '나에게 보내기'(워크플로 watch-alert)로 보낸다.
 #   열려 있는 화면은 중계의 _alert 로 알림·목소리. 통합 결론(상승 확률) 목표는 화면에서만 계산하므로 여기서 보지 않음.
-#   이 작업이 받은 값만 본다(앞 작업에서 이어받은 값으로는 울리지 않음). 카카오톡은 15초마다 묶어 한 번, 하루 100통까지. 시험 채널은 보내지 않고 글만 찍음(dry).
-ALS = {'devs': {}, 'at': 0.0, 'need': True, 'kq': [], 'kat': 0.0, 'day': '', 'sent': 0, 'fired': 0, 'n': -1, 'dm': {}}
+#   이 작업이 받은 값만 본다(앞 작업에서 이어받은 값으로는 울리지 않음). 시험 채널은 보내지 않고 글만 찍음(dry).
+#   2026-12-10 사용자 "카카오톡 알림은 설정시에만 발송, 발송 방식도 설정 추가": 카톡은 화면에서 카톡을 켠 목표만(중계가 판단해 보낼 줄에 넣음).
+#   글은 '자세히'(사용자 선택) — 목표·지금 값·상승률(영어)·시각 + 호가 잔량 합 + 투자자별 한 줄. 모음·하루 요약용 한 줄(s)도 함께 넘김.
+#   보내는 때(바로 · 1·5·15분 모음 · 15:40 하루 요약)와 하루 최대(10·30·100통)는 기기 설정 — 15초마다 중계 /alout 에서 지금 보낼 글을 꺼내 감(꺼낸 글은 중계에서 지워져 겹친 작업이 두 번 안 보냄).
+ALS = {'devs': {}, 'at': 0.0, 'need': True, 'oat': 0.0, 'day': '', 'sent': 0, 'fired': 0, 'n': -1, 'dm': {}}
 
 
 def al_load():
@@ -782,14 +785,61 @@ def al_name(code):
     return n or code
 
 
+def fq(x, sign=False):
+    """수량을 화면과 같은 꼴로(1.2만·3억) — 웹판 fmtQ"""
+    x = fnum(x)
+    if x is None: return '—'
+    a = abs(x); sg = '+' if sign and x > 0 else '-' if x < 0 else ''
+    if a >= 1e8: return sg + (f'{a / 1e8:.0f}' if a >= 1e9 else f'{a / 1e8:.1f}') + '억'
+    if a >= 1e4: return sg + (f'{a / 1e4:.0f}' if a >= 1e6 else f'{a / 1e4:.1f}') + '만'
+    return sg + f'{a:,.0f}'
+
+
+def al_detail(code):
+    """카카오톡 '자세히' 덧줄: (호가 잔량 합, 투자자별 한 줄, 호가 매수 %) — 없으면 빈 글"""
+    with S.lock:
+        o = dict(S.q.get(code) or {}); v = dict(S.inv.get(code) or {}); mk = json.loads(json.dumps(S.mk.get(code) or {}))
+    ob = iv = ''; pb = None
+    a, d = fnum(o.get('a')), fnum(o.get('d'))
+    if a is not None and d is not None and a + d > 0:
+        pb = d / (a + d) * 100; ob = f'호가 매도 {fq(a)} · 매수 {fq(d)} (매수 {pb:.0f}%)'
+    if code == 'K200F':
+        c = mk.get('ct') or {}
+        if o.get('ss') == 'night': iv = '야간 — 투자자별 실시간 없음'
+        elif c: iv = f"투자자 외 {fq(c.get('외국인'), 1)} · 기 {fq(c.get('기관 합계'), 1)} · 개 {fq(c.get('개인'), 1)} 계약"
+    elif code in ('KOSPI', 'KOSDAQ'):
+        e = lambda x: '—' if fnum(x) is None else f'{fnum(x):+,.0f}억'
+        if mk.get('f') is not None: iv = f"투자자 외 {e(mk.get('f'))} · 기 {e(mk.get('o'))} · 개 {e(mk.get('p'))}"
+    elif code not in SPECIAL and code not in US_SYM:
+        out = []
+        if v.get('fg'): out.append(f"창 {fq(v['fg'][0], 1)}")
+        if v.get('pg'): out.append(f"프 {fq(v['pg'][0], 1)}")
+        if v.get('fn'): out += [f"외 {fq(v['fn'][1], 1)}", f"기 {fq(v['fn'][2], 1)}", f"개 {fq(v['fn'][0], 1)}"]
+        elif v.get('es'): out += [f"외 {fq(v['es'][0], 1)}", f"기 {fq(v['es'][1], 1)}"]
+        if out: iv = '투자자 ' + ' · '.join(out)
+    return ob, iv, pb
+
+
 def al_msg(code, t, v, r):
+    """(자세한 글 m — 카톡 한 통 190자 안쪽, 한 줄 s — 모음·하루 요약용 120자 안쪽)"""
     rate = '' if r is None else (f'Up {abs(r):.2f} percent' if r > 0 else f'Down {abs(r):.2f} percent' if r < 0 else 'Unchanged')
-    return (f"[관심 100칸] {al_name(code)} 목표 {al_fmt(code, t['p'])} {'이상' if t['d'] == 'u' else '이하'} 도달 · 지금 {al_fmt(code, v)}"
-            + (f' · {rate}' if rate else '') + f" · {now():%H:%M:%S}")
+    nm, hm = al_name(code), now()
+    ob, iv, pb = al_detail(code)
+    parts = [f"[관심 100칸] {nm} 목표 {al_fmt(code, t['p'])} {'이상' if t['d'] == 'u' else '이하'} 도달", f"지금 {al_fmt(code, v)}" + (f' · {rate}' if rate else '') + f" · {hm:%H:%M:%S}"] + [x for x in (ob, iv) if x]
+    while len('\n'.join(parts)) > 172 and len(parts) > 2: parts.pop()          # 한 통 200자 — 하루 최대 알림 줄 자리를 남기고, 넘치면 투자자·호가 줄부터 뺌
+    m = '\n'.join(parts)
+    short_rate = '' if r is None else (f'Up {abs(r):.2f}%' if r > 0 else f'Down {abs(r):.2f}%' if r < 0 else '0.00%')
+    sl = (f"{hm:%H:%M} {nm} {'↑' if t['d'] == 'u' else '↓'}{al_fmt(code, t['p'])} 도달 {al_fmt(code, v)}" + (f' {short_rate}' if short_rate else '')
+          + (f' · 호가 매수 {pb:.0f}%' if pb is not None else '') + (f" · {iv.replace('투자자 ', '')}" if iv and not iv.startswith('야간') else ''))
+    return m[:172], sl[:120]
 
 
 def al_post(dev, code, t, hit, v, r):
-    try: return rpost(RELAY + '/alhit?ch=' + CH, {'dev': dev, 'code': code, 'p': t['p'], 'd': t['d'], 'hit': hit, 'v': v, 'r': r}, RKEY, timeout=8)
+    m = sl = ''
+    if hit > 0:
+        try: m, sl = al_msg(code, t, v, r)
+        except Exception as e: log('카톡 글 만들기 오류', type(e).__name__); m = sl = f"[관심 100칸] {code} 목표 {t['p']} 도달 · 지금 {v}"
+    try: return rpost(RELAY + '/alhit?ch=' + CH, {'dev': dev, 'code': code, 'p': t['p'], 'd': t['d'], 'hit': hit, 'v': v, 'r': r, 'm': m, 's': sl}, RKEY, timeout=8)
     except urllib.error.HTTPError as e:
         if e.code == 404: ALS['need'] = True; return {'fresh': False}         # 그새 지운 목표
         log('울림 적기 실패', e.code); return None
@@ -801,7 +851,7 @@ def al_tick():
     with S.lock: snap = {c: (fnum(o.get('p')), fnum(o.get('r')), o.get('tp', 0)) for c, o in S.q.items()}
     tnow = time.time()
     for dev, rec in list(ALS['devs'].items()):
-        rec = rec or {}; rearm = float(rec.get('rearm') or 0); kakao = rec.get('kakao') is not False
+        rec = rec or {}; rearm = float(rec.get('rearm') or 0)
         if rec.get('on') is False: continue                                        # 그 기기에서 알림을 끔
         for code, arr in list((rec.get('t') or {}).items()):
             if code == 'VERDICT': continue
@@ -819,28 +869,38 @@ def al_tick():
                     res = al_post(dev, code, t, hit, p, r)
                     if res is None: t['hit'] = 0; t['_wait'] = tnow + 10; continue                   # 중계에 못 적음 — 10초 뒤 다시
                     if res.get('fresh'):
-                        ALS['fired'] += 1; log(f'목표가 울림 {code} {tp_} {d} → {p}')
-                        if kakao: ALS['kq'].append(al_msg(code, t, p, r))
+                        ALS['fired'] += 1; log(f'목표가 울림 {code} {tp_} {d} → {p}' + (' · 카톡 줄' if res.get('kq') else ''))
                 elif t.get('hit') and rearm > 0 and ((d == 'u' and p <= tp_ * (1 - rearm / 100)) or (d == 'd' and p >= tp_ * (1 + rearm / 100))):
                     t['hit'] = 0
                     if al_post(dev, code, t, 0, p, r) is None: t['hit'] = 1; t['_wait'] = tnow + 10
-    if ALS['kq'] and tnow - ALS['kat'] >= 15: al_kakao()
+    if tnow - ALS['oat'] >= 15: al_out()
 
 
-def al_kakao():
-    msgs, ALS['kq'] = ALS['kq'][:10], ALS['kq'][10:]; ALS['kat'] = time.time()
+def al_out():
+    """중계에서 지금 보낼 카톡 글(기기 설정: 바로·모음·하루 요약, 하루 최대)을 꺼내 워크플로 watch-alert 로 보냄"""
+    ALS['oat'] = time.time()
+    try: j = rpost(RELAY + '/alout?ch=' + CH, {}, RKEY, timeout=10) or {}
+    except Exception as e: log('카톡 꺼내기 실패', type(e).__name__); return
+    msgs = [m for o in (j.get('out') or []) for m in (o.get('msgs') or []) if m]
+    drop = sum(int(o.get('dropped') or 0) for o in (j.get('out') or []))
+    if drop: log(f'카톡 하루 최대를 넘어 {drop}개 안 보냄')
+    if not msgs: return
     day = now().strftime('%Y-%m-%d')
     if ALS['day'] != day: ALS['day'], ALS['sent'] = day, 0
-    if ALS['sent'] >= 100: log('카카오톡 목표가 알림 오늘 100통 — 더 보내지 않음'); return
-    ALS['sent'] += len(msgs)
-    body = '\n=====\n'.join(m[:195] for m in msgs)
+    if ALS['sent'] >= 300: log('카톡 이 작업 하루 300통(안전 한도) — 더 보내지 않음'); return
+    msgs = msgs[:300 - ALS['sent']]; ALS['sent'] += len(msgs)
     repo = os.environ.get('GITHUB_REPOSITORY') or 'june1579-cmd/kospi-dashboard'     # REST 로 부름(-f 는 글 그대로 — @ 로 시작해도 파일로 읽지 않음)
-    cmd = ['gh', 'api', '-X', 'POST', f'repos/{repo}/actions/workflows/watch-alert.yml/dispatches', '-f', 'ref=main',
-           '-f', 'inputs[msg]=' + body, '-f', f'inputs[at]={int(time.time())}', '-f', 'inputs[dry]=' + ('' if CH == 'watch' else '1')]
-    try:
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=60)
-        log(f'카카오톡 목표가 알림 {len(msgs)}통 부름' + ('' if r.returncode == 0 else ' — 실패 ' + (r.stderr or r.stdout or '')[:160]))
-    except Exception as e: log('카카오톡 알림 부르기 실패', type(e).__name__)
+    for i in range(0, len(msgs), 20):                                               # 한 번에 20통까지(워크플로 5분 안에)
+        part = msgs[i:i + 20]; body = '\n=====\n'.join(m[:200] for m in part)
+        cmd = ['gh', 'api', '-X', 'POST', f'repos/{repo}/actions/workflows/watch-alert.yml/dispatches', '-f', 'ref=main',
+               '-f', 'inputs[msg]=' + body, '-f', f'inputs[at]={int(time.time())}', '-f', 'inputs[dry]=' + ('' if CH == 'watch' else '1')]
+        for k_ in range(2):
+            try:
+                r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=60)
+                log(f'카카오톡 목표가 알림 {len(part)}통 부름' + ('' if r.returncode == 0 else ' — 실패 ' + (r.stderr or r.stdout or '')[:160]))
+                if r.returncode == 0: break
+            except Exception as e: log('카카오톡 알림 부르기 실패', type(e).__name__)
+            time.sleep(3)
 
 
 def alert_loop(A):
@@ -1060,7 +1120,7 @@ def main():
     try: asyncio.run(amain(A, k, H))
     except KeyboardInterrupt: S.stop = True
     S.stop = True; t.join(timeout=10)
-    if ALS['kq'] and not A.once: al_kakao()                                   # 끝나기 전에 못 보낸 알림
+    if RKEY and not A.once and S.newer is None: al_out()                       # 끝나기 전에 보낼 때가 된 카톡(모음·요약 중 아직 때가 안 된 것은 중계에 남아 다음 작업이 보냄)
     save(A)
     if A.once:
         with S.lock:
