@@ -395,5 +395,24 @@
    "src": "전부"
   },
   "since": "2026-12-09"
+ },
+ "trend": {
+  "params": {
+   "sig": "vote3",
+   "veh": "fut",
+   "t_in": 90000,
+   "t_out": 151500,
+   "sl": 0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-10"
+ },
+ "trend_pick": {
+  "params": {
+   "sig": "vote3",
+   "K": 3,
+   "W": 120
+  },
+  "since": "2026-12-10"
  }
 }
