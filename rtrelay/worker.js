@@ -40,7 +40,7 @@ const cleanAl = (t) => {
     for (const x of t[c]) {
       const p = Number(x && x.p); if (!x || typeof x !== "object" || !isFinite(p) || p <= 0 || p >= 1e9) return null;
       const hit = Number(x.hit) || 0;
-      arr.push({ p, d: x.d === "u" || x.d === "d" ? x.d : null, on: x.on !== false, hit: hit > 0 && hit < now + 86400e3 ? Math.round(hit) : 0, hv: isFinite(Number(x.hv)) && x.hv !== null ? Number(x.hv) : null, rearm: x.rearm === true });
+      arr.push({ p, d: x.d === "u" || x.d === "d" ? x.d : null, on: x.on !== false, k: x.k === true, hit: hit > 0 && hit < now + 86400e3 ? Math.round(hit) : 0, hv: isFinite(Number(x.hv)) && x.hv !== null ? Number(x.hv) : null, rearm: x.rearm === true });
     }
     if (arr.length) out[c] = arr;
   }
@@ -51,6 +51,11 @@ const cleanVs = (v) => {          // 목소리 설정(다른 창·알림 창이 
   const num = (x, a, b, d) => { const n = Number(x); return isFinite(n) ? Math.max(a, Math.min(b, n)) : d; };
   return { sound: v.sound !== false, voice: txt(v.voice), ko: v.ko !== false, koVoice: txt(v.koVoice), rate: num(v.rate, 0.5, 2, 1), vol: num(v.vol, 0, 1, 1) };
 };
+// 카카오톡 보내기 줄(2026-12-10 사용자 "카카오톡 알림은 설정시에만 발송, 발송 방식도 설정 추가") — 기기마다 akq:채널:기기 = {day 한국 날짜, sent 그날 보낸 통수, items [{at, code, p, d, m 자세한 글, s 한 줄}], lastSum 하루 요약 보낸 날}
+//   km 'now' 닿을 때마다 바로 · 'dig' ki(1·5·15)분 모아 한 통 · 'day' 15:40 뒤 하루 요약 / kc 하루 최대(10·30·100통). 카카오톡 글 한 통 200자 한도.
+const KM = ["now", "dig", "day"], KI = [1, 5, 15], KC = [10, 30, 100];
+const kst = (ms) => { const d = new Date(ms + 9 * 3600e3), iso = d.toISOString(); return { day: iso.slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes(), hm: iso.slice(11, 16), md: iso.slice(5, 7) + "/" + iso.slice(8, 10) }; };
+const packMsgs = (head, lines) => { const out = []; let cur = head; for (const l of lines) { if ((cur + "\n" + l).length > 190) { out.push(cur); cur = "(이어서) " + l; } else cur += "\n" + l; } out.push(cur); return out.map((x) => x.slice(0, 200)); };
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 // PX_OPEN="1"(wrangler.toml, 2026-12-02 사용자 결정 "나만 보는 거야 상관없어 그냥 보이게 해")이면 기기 등록 없이 모두에게 시세까지 보낸다. 끄려면 값을 "0"으로.
 const strip = (msg) => { try { const j = JSON.parse(msg); delete j.px; delete j.path; if (j.ref_price) { delete j.ref_price.S_n; delete j.ref_price.F_n; } return JSON.stringify(j); } catch { return null; } };
@@ -119,14 +124,16 @@ export class Hub {
       const out = {}, now = Date.now();
       for (const [k, v] of await this.ctx.storage.list({ prefix: pre })) {
         const dev = k.slice(pre.length), dc = await this.ctx.storage.get("dcfg:" + ch + ":" + dev);
-        if (!dc || now - (dc.seen || 0) > 30 * 86400e3) continue; out[dev] = v;
+        if (!dc || now - (dc.seen || 0) > 30 * 86400e3) continue;
+        out[dev] = { ...v, kakao: false };       // 카톡은 중계가 /alhit 에서 목표마다(k) 판단 — 옛 수집기(목표마다 카톡 이전, 모든 목표를 보냄)가 교대 전에 보내지 않게 늘 false
       }
       return J({ ok: true, ch, devs: out });
     }
     const dev = url.searchParams.get("dev");
     if (!dev || !/^[a-z0-9]{6,24}$/.test(dev)) return J({ ok: false, why: "기기 번호 꼴 오류(영문 소문자·숫자 6~24자)" }, 400);
     const key = pre + dev, cur = (await this.ctx.storage.get(key)) || null;
-    if (req.method === "GET") return J({ ok: true, ch, dev, v: cur ? cur.v : 0, al: cur });
+    const ksOf = async () => { const q = await this.ctx.storage.get("akq:" + ch + ":" + dev), d = kst(Date.now()).day; return q ? { day: q.day, sent: q.day === d ? q.sent || 0 : 0, n: (q.items || []).length, lastSum: q.lastSum || "" } : { day: d, sent: 0, n: 0, lastSum: "" }; };
+    if (req.method === "GET") return J({ ok: true, ch, dev, v: cur ? cur.v : 0, al: cur, ks: await ksOf() });
     if (req.method !== "POST") return J({ ok: false, why: "GET·POST 만" }, 405);
     let b = {}; try { b = JSON.parse(await req.text()); } catch { return J({ ok: false, why: "글 꼴 오류" }, 400); }
     const pinH = await this.ctx.storage.get("pin:" + ch), open = !!(await this.ctx.storage.get("open:" + ch));
@@ -138,11 +145,14 @@ export class Hub {
     }
     const rec = { v: (cur ? cur.v : 0) + 1, at: new Date().toISOString(), t, rearm: [0, 0.5, 1, 2].includes(Number(b.rearm)) ? Number(b.rearm) : (cur ? cur.rearm || 0 : 0),
       kakao: b.kakao === undefined ? (cur ? cur.kakao !== false : true) : b.kakao !== false, on: b.on === undefined ? (cur ? cur.on !== false : true) : b.on !== false,
-      vs: cleanVs(b.vs) || (cur ? cur.vs || null : null) };
+      vs: cleanVs(b.vs) || (cur ? cur.vs || null : null),
+      km: KM.includes(b.km) ? b.km : (cur && KM.includes(cur.km) ? cur.km : "now"), ki: KI.includes(Number(b.ki)) ? Number(b.ki) : (cur && KI.includes(cur.ki) ? cur.ki : 5),
+      kc: KC.includes(Number(b.kc)) ? Number(b.kc) : (cur && KC.includes(cur.kc) ? cur.kc : 30) };
     await this.ctx.storage.put(key, rec);
+    if (!rec.kakao || !rec.on) { const qk = "akq:" + ch + ":" + dev, q = await this.ctx.storage.get(qk); if (q && (q.items || []).length) { q.items = []; await this.ctx.storage.put(qk, q); } }   // 전체 스위치·알림을 끄면 기다리던 카톡도 버림
     const msg = JSON.stringify({ type: "_alcfg", dh: (await sha("dev:" + dev)).slice(0, 16), v: rec.v });     // 기기 번호는 알리지 않고 가린 값만(같은 기기 다른 창·수집기가 다시 읽게)
     for (const s of this.ctx.getWebSockets("s:" + ch)) { try { s.send(msg); } catch {} }
-    return J({ ok: true, v: rec.v, al: rec });
+    return J({ ok: true, v: rec.v, al: rec, ks: await ksOf() });
   }
   async alhit(req, ch) {                         // 수집기(보내는 쪽 키): {dev, code, p, d, hit(ms|0), v, r} — 이미 울린 목표면 fresh:false(겹친 작업이 두 번 보내지 않게)
     let b = {}; try { b = JSON.parse(await req.text()); } catch { return J({ ok: false, why: "글 꼴 오류" }, 400); }
@@ -155,9 +165,48 @@ export class Hub {
     if (hit > 0 && t.hit) return J({ ok: true, fresh: false, hit: t.hit });
     if (hit === 0 && !t.hit) return J({ ok: true, fresh: false, hit: 0 });
     t.hit = hit > 0 ? Math.round(hit) : 0; t.hv = hit > 0 && isFinite(Number(b.v)) ? Number(b.v) : null; cur.v += 1; await this.ctx.storage.put(key, cur);
+    let kq = false;
+    if (hit > 0 && t.k === true && cur.kakao !== false && cur.on !== false && b.m) {
+      const K0 = kst(Date.now()), qk = "akq:" + ch + ":" + b.dev, q = (await this.ctx.storage.get(qk)) || { day: K0.day, sent: 0, items: [], lastSum: K0.min >= 15 * 60 + 40 ? K0.day : "" };   // 15:40 뒤 처음 생긴 줄이면 오늘 요약은 지난 것으로
+      q.items = (q.items || []).concat([{ at: t.hit, code: b.code, p: t.p, d: t.d, m: String(b.m).slice(0, 190), s: String(b.s || b.m).slice(0, 120) }]).slice(-300);
+      await this.ctx.storage.put(qk, q); kq = true;
+    }
     const msg = JSON.stringify({ type: "_alert", dh: (await sha("dev:" + b.dev)).slice(0, 16), code: b.code, p: t.p, d: t.d, hit: t.hit, v: isFinite(Number(b.v)) ? Number(b.v) : null, r: isFinite(Number(b.r)) && b.r !== null ? Number(b.r) : null, av: cur.v });
     for (const s of this.ctx.getWebSockets("s:" + ch)) { try { s.send(msg); } catch {} }
-    return J({ ok: true, fresh: true, hit: t.hit });
+    return J({ ok: true, fresh: true, hit: t.hit, kq });
+  }
+  async alout(req, ch) {                         // 수집기(보내는 쪽 키): 지금 보낼 카카오톡 글을 기기마다 꺼내 감(꺼낸 글은 지움 — 겹친 작업이 두 번 보내지 않게). {now} 은 시험용 시각
+    let b = {}; try { b = JSON.parse((await req.text()) || "{}"); } catch {}
+    const now = Number(b.now) > 0 ? Number(b.now) : Date.now(), K = kst(now), pre = "akq:" + ch + ":", out = [];
+    for (const [qk, q0] of await this.ctx.storage.list({ prefix: pre })) {
+      const dev = qk.slice(pre.length), rec = await this.ctx.storage.get("dal:" + ch + ":" + dev), q = q0 || {};
+      if (!rec || rec.kakao === false || rec.on === false) { if ((q.items || []).length) { q.items = []; await this.ctx.storage.put(qk, q); } continue; }
+      let ch_ = false;
+      if (q.day !== K.day) { q.day = K.day; q.sent = 0; ch_ = true; }
+      const live = (it) => ((rec.t || {})[it.code] || []).some((y) => y.p === it.p && y.d === it.d && y.k === true);   // 그새 카톡을 끄거나 지운 목표는 빼고
+      const items = (q.items || []).filter(live); if (items.length !== (q.items || []).length) { q.items = items; ch_ = true; }
+      const km = KM.includes(rec.km) ? rec.km : "now", ki = KI.includes(rec.ki) ? rec.ki : 5, kc = KC.includes(rec.kc) ? rec.kc : 30;
+      let msgs = null;
+      if (km === "day") {
+        if (K.min >= 15 * 60 + 40 && q.lastSum !== K.day) {      // 하루 한 번 15:40 뒤 — 앞 요약 뒤에 울린 것 전부(밤 사이 것은 다음 날)
+          q.lastSum = K.day; ch_ = true;
+          if (items.length) { const a = kst(items[0].at), z = kst(items[items.length - 1].at);
+            msgs = packMsgs(`[관심 100칸] 하루 요약 · 목표가 ${items.length}개 (${a.md} ${a.hm}${items.length > 1 ? "~" + (z.md === a.md ? "" : z.md + " ") + z.hm : ""})`, items.map((i) => i.s)); }
+        }
+      } else if (items.length && (km === "now" || now - items[0].at >= ki * 60e3)) {
+        if (km === "now") msgs = items.map((i) => i.m);
+        else { const a = kst(items[0].at), z = kst(items[items.length - 1].at); msgs = packMsgs(`[관심 100칸] 목표가 ${items.length}개 · ${a.hm}${items.length > 1 ? "~" + z.hm : ""} (${ki}분 모음)`, items.map((i) => i.s)); }
+      }
+      if (msgs) {
+        const left = Math.max(0, kc - (q.sent || 0)); let dropped = 0;
+        if (msgs.length > left) { dropped = msgs.length - left; msgs = msgs.slice(0, left); }
+        if (msgs.length && (q.sent || 0) + msgs.length >= kc) { const i = msgs.length - 1; msgs[i] = (msgs[i] + `\n(오늘 카톡 한도 ${kc}통 — 여기까지)`).slice(0, 200); }
+        q.sent = (q.sent || 0) + msgs.length; q.items = []; q.lastOut = now; ch_ = true;
+        if (msgs.length || dropped) out.push({ dh: (await sha("dev:" + dev)).slice(0, 16), msgs, dropped });
+      } else if ((q.sent || 0) >= kc && items.length) { q.items = []; ch_ = true; out.push({ dh: (await sha("dev:" + dev)).slice(0, 16), msgs: [], dropped: items.length }); }   // 오늘 한도를 넘은 뒤 울린 것은 버림
+      if (ch_) await this.ctx.storage.put(qk, q);
+    }
+    return J({ ok: true, ch, at: K.day + " " + K.hm, out, n: out.reduce((a, o) => a + o.msgs.length, 0) });
   }
   async union(ch) {                              // 모든 기기 목록 합치기 — 가장 최근에 연 기기부터. 위쪽 40칸(즉시 호가)은 그 순서로 40종목까지, 종목은 300개까지
     const pre = "dcfg:" + ch + ":"; const now = Date.now(); const devs = [];
@@ -195,6 +244,7 @@ export class Hub {
     if (url.pathname === "/cfg") return this.cfg(req, ch, url);
     if (url.pathname === "/al") return this.al(req, ch, url);
     if (url.pathname === "/alhit") return this.alhit(req, ch);
+    if (url.pathname === "/alout") return this.alout(req, ch);
     if (url.pathname === "/cfgreset") {          // 보내는 쪽 키로만: 비밀번호 지우기 + (글에 cells 가 있으면) 칸 구성 저장 — 수집기가 처음 기본 칸을 넣을 때 씀(비밀번호는 사용자가 정하게 둠)
       let b = {}; try { b = JSON.parse((await req.text()) || "{}"); } catch {}
       let nv = null;
@@ -279,7 +329,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: PRE });
     const alAll = url.pathname === "/al" && !!url.searchParams.get("all");     // 2026-12-10 목표가 전부 읽기는 보내는 쪽(수집기)만
-    if (["/pub", "/approve", "/revoke", "/cfgreset", "/alhit"].includes(url.pathname) || alAll) {
+    if (["/pub", "/approve", "/revoke", "/cfgreset", "/alhit", "/alout"].includes(url.pathname) || alAll) {
       const a = req.headers.get("Authorization") || "";
       if (!env.RT_KEY || a !== "Bearer " + env.RT_KEY) return new Response("forbidden", { status: 403, headers: CORS });
       if (url.pathname !== "/pub" && !alAll && req.method !== "POST") return new Response("POST only", { status: 405 });
@@ -288,7 +338,7 @@ export default {
     }
     const ch = url.searchParams.get("ch");
     if (ch !== null && !/^[a-z0-9-]{1,24}$/.test(ch)) return new Response("bad channel", { status: 400, headers: CORS });
-    if (["/cfg", "/cfgreset", "/al", "/alhit"].includes(url.pathname) && !ch) return J({ ok: false, why: "?ch= 필요" }, 400);
+    if (["/cfg", "/cfgreset", "/al", "/alhit", "/alout"].includes(url.pathname) && !ch) return J({ ok: false, why: "?ch= 필요" }, 400);
     // 채널도 같은 방("hub")을 쓴다 — 방을 따로 두면 깨어 있는 시간이 방마다 따로 쌓여 Cloudflare 무료 한도(하루 13,000 GB·초)를 넘길 수 있다(2026-12-03).
     return env.HUB.get(env.HUB.idFromName("hub")).fetch(req);
   },
