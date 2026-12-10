@@ -1,1 +1,1 @@
-{"id": "repair", "name": "수리 에이전트", "state": "running", "run": "매일", "started": "2026-12-10 09:47", "ended": "", "model": "Opus 5.5", "note": "업그레이드 U-1210-2: 새 판 워크플로 4개 감시 넣기"}
+{"id": "repair", "name": "수리 에이전트", "state": "done", "run": "매일", "started": "2026-12-10 09:47", "ended": "2026-12-10 09:51", "model": "Opus 5.5", "note": "처리 1건 · 실패 0 (U-1210-2 새 판 감시 6줄·README 2개)"}

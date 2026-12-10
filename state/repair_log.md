@@ -2,6 +2,22 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-10 09:47~09:53 KST · upgrade:U-1210-2 · 업그레이드 U-1210-2 · 감시·수리·업그레이드
+
+- **문제**: 12/09 새로 생긴 정기 워크플로 4개(stockpat·stockpat-rt·watch-rt·vp)와 웹판 자료 2개(`docs/stockpat/data/stockpat.json`·`docs/vp/data/vp.json`)가 감시 밖 — 실패하거나 멈춰도 아무도 모름. README 에 ops-hub·ops-hub-deploy 이름 빠짐(ops-audit 12/10 07:18 coverage.unwatched 5·readme_missing 2, 그중 stockpat-probe 는 업그레이드 에이전트가 no_watch 로 따로 처리).
+- **원인**: 새 판을 만들 때 감시 표·README 를 함께 고치지 않음(고장 아님).
+- **한 일**: `do` 그대로 — watchdog.py RUNS 끝(run:ops-hub 다음)에 4줄, FRESH 끝에 2줄, 줄마다 `# 2026-12-10 업그레이드 요청 U-1210-2`. event='schedule' 은 theme-rt·money-rt·usx-rt 와 같은 꼴이라 깨우기(`· 깨우기`)·정시 시계 실행도 예약 실행으로 셈(check_run 의 같은 분기). vp 는 workflow_run 으로 도므로 event 없음(do 대로). 커밋 fc3e399.
+- **확인**: `python -m py_compile watchdog.py` 통과. 시험 사본에서 `WATCHDOG_DRY=1` 로 실제 자료에 돌림 — 고치기 전 항목 68개 → 고친 뒤 74개(+6) · 열린 문제 0 · 알림 0 · 확인 불가 0. 새 4줄 check_run 모두 문제 없음(stockpat 12/10 07:47 48424002110 성공 · vp 12/10 09:30 48440335838 성공 · watch-rt 48434035585 성공 · stockpat-rt 최근 깨우기 실행 진행 중). 웹판 자료 마지막 갱신 stockpat 12/10 07:49 · vp 12/10 09:31(128시간 기준 안). README grep ops-hub·ops-hub-deploy 있음. ops/audit.py coverage() 와 같은 식으로 계산 — unwatched [] · readme_missing [](다음 ops-audit 에서 다시 확인됨).
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `watchdog.py` RUNS | 끝이 run:ops-hub | run:stockpat(need 1)·run:stockpat-rt(need 1)·run:watch-rt(need 1) — event schedule(깨우기 포함), run:vp(need 2) — 모두 rerun False · repair True |
+| `watchdog.py` FRESH | 끝이 stale:kis-token | stale:stockpat·stale:vp — age 128시간 · repair True |
+| `README.md` 「감시·수리·업그레이드」 워크플로 칸 | ops-hub·ops-hub-deploy 없음 | `ops-hub`(… + 30분 예비 — 총괄 웹판 요약 hub-data) · `ops-hub-deploy`(push 때만 — 총괄 실시간 창구 배포) 더함 |
+| 다른 감시 항목·need·grace_h, 네 워크플로 파일·cron·`ops/wake`, 카톡 형식 | 그대로 | 수정 없음 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+| `ops/upgrade_queue.json` U-1210-2 | open | done — ops-sync 가 수리 요청에서 뺌 |
+
 ## 2026-12-09 20:47~21:05 KST · upgrade:U-1208-2 · 업그레이드 U-1208-2 · 테마 강세
 
 - **문제**: 테마 강세 전 종목 일봉(theme-data 가지 `daily/2026-07.csv.gz`)에 2026-07-07 · 07-08(코스피 −4.91% · −5.35%) 이틀이 통째로 없음. 사용자 승인(approved), 14:58 회차가 까닭을 고치고(e7e3dbc) 받기만 20:10 뒤로 남김.
