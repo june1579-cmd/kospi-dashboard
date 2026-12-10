@@ -44,13 +44,13 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 .wt .edit-tip{font-size:12.5px;margin:0 0 8px;padding:7px 10px;border-radius:8px;background:var(--soft)}
 </style>
 <div class="top">
-  <div><h1>관심 100칸</h1><p class="mut sm" style="margin:2px 0 0">한 줄 5칸 × 20줄 — 칸마다 종목·지수·선물·나스닥·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·호가 10단계 합을 봅니다 · 칸 구성은 기기(브라우저)마다 따로 저장</p></div>
+  <div><h1>관심 100칸</h1><p class="mut sm" style="margin:2px 0 0">한 줄 5칸 × 20줄 — 칸마다 종목·지수·선물·나스닥·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·호가 10단계 합을 봅니다 · 칸 구성은 기기(브라우저)마다 따로 저장 · 칸은 끌어서 옮김(휴대폰은 꾹 누른 뒤)</p></div>
   <div class="bar"><button type="button" id="b-edit" aria-pressed="false">편집</button><button type="button" id="b-dev" title="이 기기 목록 코드·다른 기기 목록 가져오기">이 기기</button><button type="button" id="b-pin">비밀번호</button><button type="button" id="b-theme" aria-label="밝기 바꾸기">밝기</button></div>
 </div>
 <p class="snap" id="snap" hidden></p>
 <p class="err" id="err" hidden></p>
 <div class="live" id="live"><span><span class="dot" id="dot"></span><span id="conn">연결 준비 중</span></span><span id="ages"></span></div>
-<p class="edit-tip" id="edit-tip" hidden>편집 중 — 빈칸을 누르면 넣기, 칸을 누른 뒤 다른 칸을 누르면 자리 바꾸기, × 는 빼기입니다. 이 목록은 이 기기(브라우저)에만 저장되고 다른 컴퓨터 목록은 그대로입니다. 위쪽 8줄(40칸)의 종목은 호가가 바뀔 때마다 바로 바뀝니다(여러 기기가 쓰면 가장 최근에 연 기기부터 40종목까지).</p>
+<p class="edit-tip" id="edit-tip" hidden>편집 중 — 빈칸을 누르면 넣기, 칸을 끌어 다른 자리에 놓거나(휴대폰은 꾹 누른 뒤 끌기) 칸을 누른 뒤 다른 칸을 누르면 옮기기·자리 바꾸기, × 는 빼기입니다. 이 목록은 이 기기(브라우저)에만 저장되고 다른 컴퓨터 목록은 그대로입니다. 위쪽 8줄(40칸)의 종목은 호가가 바뀔 때마다 바로 바뀝니다(여러 기기가 쓰면 가장 최근에 연 기기부터 40종목까지).</p>
 <div class="legend"><span><i style="background:var(--dn)"></i>매도 잔량·순매도·하락</span><span><i style="background:var(--up)"></i>매수 잔량·순매수·상승</span><span>창 = 외국계 창구 순매수 · 프 = 프로그램 순매수 · 외·기·개 = 외국인·기관·개인(장중 가집계, 마감 뒤 확정)</span></div>
 
 <style>
@@ -60,6 +60,11 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 .wt .cell.empty .plus{font-size:22px;line-height:1}.wt .cell.empty .no{font-size:11px}
 .wt .cell.top40:not(.empty){box-shadow:inset 0 2px 0 var(--line)}
 .wt .cell.sel{outline:2px solid var(--sel);outline-offset:1px}
+.wt .cell{-webkit-touch-callout:none}
+.wt .cell.drag-src{opacity:.35}
+.wt .cell.drag-over{outline:2px dashed var(--sel);outline-offset:1px}
+.wt .cell.drag-ghost{position:fixed;left:0;top:0;margin:0;z-index:1000;pointer-events:none;opacity:.93;box-shadow:0 10px 28px rgba(0,0,0,.28);will-change:transform}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 .wt .cell .h{display:flex;align-items:baseline;gap:4px;min-width:0}
 .wt .cell .nm{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
 .wt .cell .cd{font-size:10.5px;color:var(--mut);flex:none}
@@ -534,6 +539,63 @@ grid.addEventListener('click', (e) => {
   const el = e.target.closest('.cell'); if (!el) return; cellClick(+el.dataset.i);
 });
 grid.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('cell')) { e.preventDefault(); cellClick(+e.target.dataset.i); } });
+// ── 끌어서 옮기기(2026-12-10 사용자 "칸을 드래그해서 옮길 수 있도록") ──
+// 마우스: 누른 채 6px 넘게 움직이면 끌기 · 손가락: 0.35초 꾹 누른 뒤 끌기(그 전에 움직이면 화면 넘기기 그대로).
+// 놓은 칸이 빈칸이면 옮기고, 종목이 있으면 두 칸 자리를 바꾼다(누르기로 바꾸는 것과 같음). 화면 위·아래 끝 가까이 가면 저절로 넘어감 · Esc 는 그만두기.
+const DR = {st: 0, i: -1, x0: 0, y0: 0, x: 0, y: 0, pid: null, touch: false, timer: 0, ghost: null, over: -1, dx: 0, dy: 0, raf: 0, ended: 0};
+function drAt(x, y) { const el = document.elementFromPoint(x, y), c = el && el.closest ? el.closest('#grid .cell') : null; return c && c !== DR.ghost ? +c.dataset.i : -1; }
+function drReset() {
+  clearTimeout(DR.timer); cancelAnimationFrame(DR.raf); if (DR.ghost) DR.ghost.remove();
+  if (DR.i >= 0 && cellEls[DR.i]) cellEls[DR.i].classList.remove('drag-src'); if (DR.over >= 0 && cellEls[DR.over]) cellEls[DR.over].classList.remove('drag-over');
+  document.body.classList.remove('dragging'); Object.assign(DR, {st: 0, i: -1, pid: null, timer: 0, ghost: null, over: -1, raf: 0});
+}
+function drStart() {
+  const el = cellEls[DR.i]; if (!el || !cells[DR.i]) { drReset(); return; }
+  if (selIdx != null) { cellEls[selIdx].classList.remove('sel'); selIdx = null; }
+  const r = el.getBoundingClientRect(); DR.dx = DR.x0 - r.left; DR.dy = DR.y0 - r.top;
+  const g = el.cloneNode(true); g.querySelectorAll('iframe').forEach((x) => x.remove()); g.classList.remove('sel'); g.classList.add('drag-ghost'); g.removeAttribute('tabindex'); g.setAttribute('aria-hidden', 'true');
+  g.style.width = r.width + 'px'; g.style.height = r.height + 'px'; grid.appendChild(g); DR.ghost = g; DR.st = 2;
+  el.classList.add('drag-src'); document.body.classList.add('dragging');
+  if (DR.touch && navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+  drMove(); DR.raf = requestAnimationFrame(drScroll);
+}
+function drMove() {
+  if (DR.st !== 2) return; DR.ghost.style.transform = `translate(${Math.round(DR.x - DR.dx)}px, ${Math.round(DR.y - DR.dy)}px)`;
+  const t = drAt(DR.x, DR.y);
+  if (t !== DR.over) { if (DR.over >= 0) cellEls[DR.over].classList.remove('drag-over'); DR.over = t; if (t >= 0 && t !== DR.i) cellEls[t].classList.add('drag-over'); }
+}
+function drScroll() {         // 화면 위·아래 끝 56px 안에 오면 저절로 넘김
+  if (DR.st !== 2) return; const m = 56, h = innerHeight; let v = 0;
+  if (DR.y < m) v = -Math.ceil((m - DR.y) / 3); else if (DR.y > h - m) v = Math.ceil((DR.y - (h - m)) / 3);
+  if (v) { scrollBy(0, v); drMove(); } DR.raf = requestAnimationFrame(drScroll);
+}
+function drEnd(cancel) {
+  const from = DR.i, to = DR.over, was = DR.st === 2; drReset(); if (!was) return; DR.ended = Date.now();
+  if (cancel || to < 0 || to === from || !cells[from]) return;
+  const nm = (x) => x ? ((x.k === 'x' && SP[x.c] && SP[x.c].n) || x.n || x.c) : '';
+  const next = cells.slice(), a = next[from], b = next[to]; next[to] = a; next[from] = b || null;
+  save(next, b ? `${from + 1}번 ${nm(a)} ↔ ${to + 1}번 ${nm(b)} 자리 바꿈` : `${nm(a)} ${from + 1}번 → ${to + 1}번 옮김`);
+}
+grid.addEventListener('pointerdown', (e) => {
+  if (STATIC || DR.st || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  if (e.target.closest('[data-x], button, a, input, select, textarea')) return;
+  const el = e.target.closest('.cell'); if (!el || !cells[+el.dataset.i]) return;
+  Object.assign(DR, {st: 1, i: +el.dataset.i, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pid: e.pointerId, touch: e.pointerType !== 'mouse'});
+  if (DR.touch) DR.timer = setTimeout(() => { if (DR.st === 1) drStart(); }, 350); else e.preventDefault();   // 마우스: 글자 고르기 막음(누르기는 그대로)
+});
+window.addEventListener('pointermove', (e) => {
+  if (!DR.st || e.pointerId !== DR.pid) return; DR.x = e.clientX; DR.y = e.clientY;
+  if (DR.st === 1) { const d = Math.hypot(DR.x - DR.x0, DR.y - DR.y0); if (DR.touch) { if (d > 10) drReset(); } else if (d > 6) drStart(); return; }
+  e.preventDefault(); drMove();
+}, {passive: false});
+window.addEventListener('pointerup', (e) => { if (DR.st && e.pointerId === DR.pid) drEnd(false); });
+window.addEventListener('pointercancel', (e) => { if (DR.st && e.pointerId === DR.pid) drEnd(true); });
+document.addEventListener('touchmove', (e) => { if (DR.st === 2) e.preventDefault(); }, {passive: false});      // 끄는 동안 화면이 같이 넘어가지 않게
+grid.addEventListener('contextmenu', (e) => { if (DR.st) e.preventDefault(); });                                // 꾹 누르기 메뉴 막음
+grid.addEventListener('click', (e) => { if (Date.now() - DR.ended < 450) { e.stopPropagation(); e.preventDefault(); } }, true);   // 끌기 끝의 누름은 무시
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && DR.st) drEnd(true); });
+window.addEventListener('blur', () => { if (DR.st) drEnd(true); });
+
 function cellClick(i) {
   if (STATIC) { if (cells[i]) openDetail(i); return; }
   if (editing) {
