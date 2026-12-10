@@ -12,6 +12,7 @@
   "lead-bars.yml",
   "lead-rt.yml",
   "lead.yml",
+  "money-roll.yml",
   "money-rt.yml",
   "night-rt.yml",
   "occ-walls.yml",
@@ -33,7 +34,7 @@
   "watch-rt.yml",
   "watchdog.yml"
  ],
- "entries": 74,
+ "entries": 76,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
