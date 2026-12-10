@@ -3,5 +3,3 @@ data/collect/*.zip
 __pycache__/
 *.pyc
 report/*.png
-_deriv/
-_roll/
