@@ -1,0 +1,46 @@
+# 관심 100칸 목표가 알림 → 카카오톡 '나에게 보내기'(2026-12-10 사용자 "허락 없이 무조건 알림").
+# 수집 작업(watch-rt, watch/rt.py)이 기기별 목표가에 닿은 것을 중계에 적고 이 워크플로를 부른다 — 브라우저 허락·화면 없이도 온다.
+# 글은 여러 통이면 ===== 줄로 나눔(한 통 200자 안쪽). 늦은 알림은 보내지 않는다: 알림이 생긴 지 15분이 넘었으면(줄이 밀렸을 때) 건너뜀.
+# dry=1(시험 채널)이면 보내지 않고 글만 찍는다. 횟수(15초마다 묶음·하루 100통)는 watch/rt.py 가 정한다. 이 워크플로는 보내기만 한다(pc-notify·usx-alert 와 같은 틀).
+name: watch-alert
+run-name: watch-alert${{ inputs.dry == '1' && ' (시험)' || '' }}
+on:
+  workflow_dispatch:
+    inputs:
+      msg: {description: '카카오톡으로 보낼 글(여러 통이면 ===== 줄로 나눔)', default: ''}
+      at: {description: '알림이 생긴 시각(유닉스 초)', default: ''}
+      dry: {description: '1 이면 보내지 않고 글만 찍음(시험)', default: ''}
+permissions:
+  contents: write
+concurrency:
+  group: watch-alert
+  cancel-in-progress: false
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests cryptography
+      - name: 카카오톡(관심 100칸 목표가)
+        env:
+          MSG: ${{ inputs.msg }}
+          AT: ${{ inputs.at }}
+          DRY: ${{ inputs.dry }}
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+          KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+        run: |
+          git pull -q --rebase || true     # 줄 서 있는 동안 토큰이 연장됐을 수 있다
+          printf '%s' "$MSG" > /tmp/watch_msg.txt
+          NOW=$(date +%s); AGE=0; case "$AT" in ''|*[!0-9]*) ;; *) AGE=$(( NOW - AT ));; esac
+          if [ ! -s /tmp/watch_msg.txt ]; then echo "보낼 글 없음"; exit 0; fi
+          if [ "$AGE" -gt 900 ]; then echo "알림이 생긴 지 $((AGE / 60))분 — 늦은 알림이라 보내지 않음:"; cat /tmp/watch_msg.txt; exit 0; fi
+          if [ "$DRY" = "1" ]; then echo "시험 — 보내지 않음(알림 뒤 ${AGE}초):"; cat /tmp/watch_msg.txt; exit 0; fi
+          python kakao_send.py --file /tmp/watch_msg.txt --link "https://june1579-cmd.github.io/kospi-dashboard/watch/" || { echo "카카오톡 발송 실패(위 로그 참고)"; FAIL=1; }
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          [ -z "$FAIL" ] || exit 1
