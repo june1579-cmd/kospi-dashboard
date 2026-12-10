@@ -106,8 +106,8 @@ jobs:
           KIS_MOCK_APP_KEY: ${{ secrets.KIS_MOCK_APP_KEY }}
           KIS_MOCK_APP_SECRET: ${{ secrets.KIS_MOCK_APP_SECRET }}
           WATCH_CH: ${{ github.event.inputs.ch || 'watch' }}
-          WATCH_NO_WS: ${{ (github.event.inputs.ch || 'watch') != 'watch' && '1' || '' }}
-          GH_TOKEN: ${{ github.token }}      # 목표가 알림 → 워크플로 watch-alert(카카오톡) 부르기 — 2026-12-10   # 시험 채널은 모의 키 웹소켓을 쓰지 않음(운영 수집기 접속과 겹치지 않게) — 2026-12-10
+          WATCH_NO_WS: ${{ (github.event.inputs.ch || 'watch') != 'watch' && '1' || '' }}   # 시험 채널은 모의 키 웹소켓을 쓰지 않음(운영 수집기 접속과 겹치지 않게) — 2026-12-10
+          GH_TOKEN: ${{ github.token }}      # 목표가 알림 → 워크플로 watch-alert(카카오톡) 부르기 — 2026-12-10
         run: |
           # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(money-rt·night-rt·rtrelay-deploy 와 같은 식) — 찍지 않는다
           RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" \
