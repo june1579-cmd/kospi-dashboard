@@ -1,5 +1,5 @@
 {
- "run": "2026-12-10 08:23",
+ "run": "2026-12-10 09:24",
  "tag": "0831",
  "allow_today": false,
  "krx_today_ok": null,
@@ -13,7 +13,6 @@
   "05_ETF상세_122630_KODEX 레버리지",
   "09_야간선물_일별",
   "09b_야간선물_공개",
-  "10_VKOSPI_일별",
   "10b_VKOSPI_KRX화면",
   "07_금투협_증시자금추이",
   "08_금투협_신용공여잔고추이",
@@ -21,7 +20,12 @@
   "14_유가_일별",
   "16_환율금리_야후(예비, 뉴욕 기준 2026-12-09까지)"
  ],
- "fail": [],
+ "fail": [
+  [
+   "10_VKOSPI_일별",
+   "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read timeout=30)\"))"
+  ]
+ ],
  "warn": [],
  "info": [
   [
