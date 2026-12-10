@@ -186,6 +186,7 @@
    "workflows": [
     "money",
     "money-rt",
+    "money-roll",
     "money-rt-probe",
     "money-hist-probe",
     "money-roll-probe"

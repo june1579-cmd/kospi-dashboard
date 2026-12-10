@@ -1,0 +1,56 @@
+# 돈의 흐름 — 선물 만기 롤오버(2026-12-10 사용자 요청 "선물만기일에 롤오버를 하는 물량을 판에 표시, 반영").
+# 만기 주간(만기일 포함 5거래일)의 08:45~15:50 에 30초마다 근월물·차월물 미결제약정·거래량과 스프레드(근월-차월) 거래량을 받아
+# 실시간 중계(채널 money, 종류 roll)로 보낸다 → 웹판 '지금(실시간)'의 롤오버 칸이 바로 그린다. 기록은 intraday-flow 가지 flow/roll/날짜.csv.
+#   · 만기 주간이 아니면 첫 단계에서 바로 끝난다(몇 초). 한국투자 조회만(30초에 3건), 로그인 없음, 주문 없음. money-rt 와 따로 돈다.
+#   · 작업 하나는 6시간까지라 둘로 나눈다: 08:43 출발(12:00 까지) · 11:58 출발(15:52 까지).
+# 손으로 돌리기: Actions → money-roll → Run workflow (force=true 면 만기 주간이 아니어도 시험으로 돈다)
+name: money-roll
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '43 23 * * 0-4'   # 08:43 KST 월~금
+    - cron: '58 2 * * 1-5'    # 11:58 KST 월~금
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
+      force: {description: '만기 주간이 아니어도 돌리기(시험) — true/false', default: 'false'}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: money-roll-${{ (contains(github.event.schedule || github.event.inputs.slot || '', '43 23') && 'am') || (contains(github.event.schedule || github.event.inputs.slot || '', '58 2 ') && 'pm') || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/checkout@v4
+        with: {ref: intraday-flow, path: _flow}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2 websockets==15.0.1 pandas==2.3.3 cryptography
+      - name: 롤오버 조회 → 중계
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          HM=$(date +%H%M); U="${{ github.event.inputs.until }}"
+          if [ -z "$U" ]; then if [ "$HM" -lt 1158 ]; then U=12:00; else U=15:52; fi; fi
+          F=""; [ "${{ github.event.inputs.force }}" = "true" ] && F="--force"
+          # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(money-rt 와 같은 식) — 찍지 않는다
+          RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python money/roll.py --until "$U" --flow _flow $F
+      - name: 기록 합치기(intraday-flow 가지 — 작업이 끊겼을 때도)
+        if: ${{ always() }}
+        run: |
+          D=$(date +%F); [ -f "_roll/${D}.csv" ] || { echo "오늘 기록 없음"; exit 0; }
+          python money/roll.py --merge "_roll/${D}.csv" --flow _flow
