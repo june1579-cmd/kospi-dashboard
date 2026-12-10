@@ -9,6 +9,7 @@ GitHub Actions(lab-ledger)에서만 돈다. Claude 를 쓰지 않는다. 숫자�
                   같은 쪽으로 계속 틀림·늦게 나온 기록). 사람이 읽고 쓴 원인(연구소 총괄의 메모)은 따로 두고 덮어쓰지 않는다
   4 수집 재기(갈래 2) : 그날 실시간 기록의 끊김·늦은 시작·일찍 끝남(lab/rt_speed.py)
   5 진단       : 약한 곳과 연구 과제 후보를 여섯 갈래로 나눠 적는다
+  6 자기 성적표 : 연구소가 쓸모 있는지 — 넘긴 일의 처리·고친 뒤 10거래일 전후·실험 판정·찾은 문제 종류(lab/selfscore.py — 잠금, 2026-12-10)
 
   python3 lab/run.py --prev _ld --rt _rt --out _out --web docs/research/data/lab.json [--date 2026-12-07]
   python3 lab/run.py --dry          (시험 문이 쓰는 시운전 — 아무 데도 쓰지 않는다)
@@ -23,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import boards                                              # noqa: E402
 import rt_speed                                            # noqa: E402
+import selfscore                                           # noqa: E402
 from common import ROOT, config, jload, jsave, pct, stamp, today   # noqa: E402
 
 ORDER = ['reach', 'verdict', 'fo', 'paper', 'lead', 'stockpat', 'vp']
@@ -344,11 +346,17 @@ def main():
     registry = (jload(os.path.join(prev, 'registry.json'), None) if prev else None) or {'experiments': []}
     notes_idx = (jload(os.path.join(prev, 'notes', 'index.json'), []) if prev else []) or []
     done = (jload(os.path.join(prev, 'state', 'done.json'), {}) if prev else {}) or {}
+    try:
+        ss = selfscore.compute(a.root, prev, recs, market, rt_hist, registry, date)
+    except Exception as e:                                  # 자기 성적표를 못 내도 나머지 계산은 그대로
+        ss = {'error': '자기 성적표를 내지 못함: %s' % str(e)[:160]}
+        errors.append(ss['error'])
     built = {'built': stamp(), 'date': date, 'stage': cfg.get('stage'), 'records': len(recs), 'added': added,
              'misses': len(fails), 'errors': errors, 'tracks': TRACKS}
 
     print('연구소 계산 %s — 기록 %d건(새로 %d), 틀린 것 %d건, 과제 후보 %d개, 수집 재기 %s' % (
         date, len(recs), added, len(fails), len(diag['tasks']), '함' if rt_today else '안 함'))
+    print('자기 성적표:', ss.get('line') or ss.get('error'))
     for e in errors:
         print('주의:', e)
     if a.dry:
@@ -363,12 +371,14 @@ def main():
     jsave(os.path.join(out, 'tasks.json'), dict(diag, built=built['built'], date=date))
     jsave(os.path.join(out, 'registry.json'), registry)
     jsave(os.path.join(out, 'state', 'built.json'), built)
+    jsave(os.path.join(out, 'selfscore.json'), ss)
+    jsave(os.path.join(out, 'state', 'self.json'), {k: ss.get(k) for k in ('date', 'built', 'line', 'short', 'error')})
 
     if a.web:
         slim = lambda f: {k: f.get(k) for k in ('board', 'sub', 'item', 'date', 'live', 'pred', 'actual', 'miss', 'failed', 'tags', 'kinds', 'note')}
         labels = {k: v.get('label') for k, v in (cfg.get('boards') or {}).items()}
         jsave(a.web, {
-            'built': built, 'labels': labels, 'score': score,
+            'built': built, 'labels': labels, 'score': score, 'self': ss,
             'failures': [slim(f) for f in fails[:60]], 'failures_n': len(fails),
             'rt': rt_hist[-10:], 'tasks': diag['tasks'][:30], 'tasks_note': diag['note'],
             'registry': (registry.get('experiments') or [])[-30:],

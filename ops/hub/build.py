@@ -389,14 +389,14 @@ def build_live(use_api=True):
         except Exception:
             pass
     lab = {}
-    for f in ('live', 'done'):
+    for f in ('live', 'done', 'self'):                    # self = 연구소 자기 성적표 한 줄(2026-12-10)
         t = git_show('origin/lab-data:state/%s.json' % f)
         try:
             lab[f] = json.loads(t) if t.strip() else None
         except Exception:
             lab[f] = None
     if lab.get('live') or lab.get('done'):
-        lv['lab'] = dict(lab.get('live') or {}, done=lab.get('done'))
+        lv['lab'] = dict(lab.get('live') or {}, done=lab.get('done'), self=lab.get('self'))
     q = rd('ops/upgrade_queue.json', {}) or {}
     items = q.get('items', [])
     counts = {}

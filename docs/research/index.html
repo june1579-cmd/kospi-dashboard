@@ -31,6 +31,14 @@ ul{margin:6px 0;padding-left:20px}li{margin:3px 0}
 <h1>대시보드 연구소</h1>
 <p class="mut" id="head">자료를 읽는 중…</p>
 <div id="err"></div>
+
+<h2 style="border-top:0;margin-top:12px">연구소 자기 성적표 <span class="mut sm">— 연구소가 쓸모 있는지: 넘긴 일이 처리됐는지, 고친 뒤 나아졌는지, 실험이 반영됐는지(2026-12-10)</span></h2>
+<div class="sum" id="selfsum"></div>
+<p class="mut sm" id="selfrule"></p>
+<div class="tw"><table id="selfho"></table></div>
+<div id="selfkind" class="note"></div>
+
+<h2>오늘 계산</h2>
 <div class="sum" id="sum"></div>
 
 <h2>연구 과제 후보 <span class="mut sm">— 여섯 갈래로 나눔, 무게가 큰 순</span></h2>
@@ -68,6 +76,27 @@ fetch('data/lab.json?'+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)
   if((b.errors||[]).length)$('err').innerHTML='<div class="st">'+b.errors.map(E).join('<br>')+'</div>';
   var done=d.done||{};
   $('sum').innerHTML=[['쌓인 기록',b.records+'건','오늘 새로 '+b.added+'건'],['틀린 것',b.misses+'건','원인 후보를 붙여 장부에'],['과제 후보',(d.tasks||[]).length+'개','여섯 갈래'],['총괄 마지막 실행',done.date||'아직 없음',done.by||'']].map(function(x){return '<div class="card"><div class="k">'+E(x[0])+'</div><b>'+E(x[1])+'</b><div class="d">'+E(x[2])+'</div></div>'}).join('');
+  var ss=d.self||{};
+  if(ss.error){$('selfsum').innerHTML='<div class="st">'+E(ss.error)+'</div>'}
+  else if(ss.handoffs){
+    var H=ss.handoffs,X=ss.experiments||{},F=ss.effects||{},hs=H.states||{},xs=X.states||{},fs=F.states||{},BU=H.buried||[];
+    var J=function(o,ks){var p=ks.filter(function(k){return o[k]}).map(function(k){return E(k)+' '+o[k]});return p.length?p.join(' · '):'없음'};
+    $('selfsum').innerHTML=[
+      ['넘긴 일',H.n+'건',J(hs,['끝','처리 중','대기','승인 대기','실패·거절'])+(H.avg_days==null?'':' · 끝날 때까지 평균 '+H.avg_days+'일('+H.days_n+'건)')],
+      ['묻힌 것',BU.length+'건','끝나지 않은 채 7일 넘게 그대로'+(BU.length?': '+BU.map(function(b){return E(b.id)}).join(', '):'')],
+      ['고친 뒤 전후(10거래일)',F.n+'건',J(fs,['나아짐','나빠짐','같음','재는 중','아직 안 고침','비교할 값 없음'])],
+      ['실험',X.n+'건',J(xs,['통과·보류','승인 필요','반영','되돌림','탈락'])]
+    ].map(function(c){return '<div class="card"><div class="k">'+c[0]+'</div><b'+(c[0]==='묻힌 것'&&BU.length?' class="bad"':'')+'>'+c[1]+'</b><div class="d">'+c[2]+'</div></div>'}).join('');
+    $('selfrule').textContent=ss.rule||'';
+    var EF=function(e){if(!e)return '';if(e.state==='잴 칸 없음'||e.state==='아직 안 고침')return '<span class="mut">'+E(e.state)+'</span>'+(e.why?'<br><span class="mut sm">'+E(e.why)+'</span>':'');
+      var f=function(s){s=s||{};return e.type==='cell'?(s.rate==null?'—':s.rate+'%')+' <span class="mut sm">('+s.ok+'/'+s.n+' · '+s.days+'일)</span>':(s.avg==null?'—':s.avg)+' <span class="mut sm">('+s.n+'일)</span>'};
+      var w=e.state==='재는 중'?e.sofar:e.state,cls=(w==='나아짐')?'ok':((w==='나빠짐')?'bad':'');
+      return E(e.label)+'<br>앞 '+f(e.before)+' → 뒤 '+f(e.after)+(e.diff==null?'':' · 차이 '+(e.diff>0?'+':'')+e.diff+(e.type==='cell'?'%p':''))+'<br><b class="'+cls+'">'+E(e.state==='재는 중'?'재는 중(뒤 '+e.after_days+'/10거래일'+(e.sofar?' — 지금까지 '+e.sofar:'')+')':e.state)+'</b>'};
+    $('selfho').innerHTML='<tr><th class="l">넘긴 날</th><th class="l">번호 · 받는 곳</th><th class="l">무엇</th><th class="l">종류</th><th class="l">처리</th><th>걸린 날</th><th class="l">고친 뒤 전후</th></tr>'+((H.rows||[]).slice().reverse().map(function(r){
+      var bu=(r.open_days!=null&&r.open_days>7);
+      return '<tr><td class="l">'+E(r.date)+'</td><td class="l">'+E(r.id)+'<br><span class="mut sm">'+E(r.to)+(r.auto?' · 기록에 없던 것(대기열에서 찾음)':'')+'</span></td><td class="wrap">'+E(r.title)+'</td><td class="l">'+E(r.kind)+'</td><td class="l'+(r.state==='실패·거절'||bu?' bad':'')+'">'+E(r.state)+(bu?' · 묻힘 '+r.open_days+'일':'')+'</td><td>'+(r.days==null?(r.open_days==null?'—':'<span class="mut">'+r.open_days+'일째</span>'):r.days+'일')+'</td><td class="wrap">'+EF(r.effect)+'</td></tr>'}).join('')||'<tr><td class="l" colspan="7">아직 넘긴 일이 없습니다.</td></tr>');
+    var K=ss.kinds||{};$('selfkind').innerHTML='찾은 문제 종류 — '+Object.keys(K).map(function(k){var v=K[k];return E(k)+' '+(v.handoffs+v.experiments)+' <span class="sm">(넘긴 일 '+v.handoffs+' · 실험 '+v.experiments+')</span>'}).join(' · ');
+  }
   $('tnote').textContent=d.tasks_note||'';
   $('tasks').innerHTML='<tr><th class="l">갈래</th><th class="l">무엇</th><th>건수</th><th class="l">넘기는 곳</th></tr>'+((d.tasks||[]).map(function(t){var nw=String(t.title).indexOf('새 판 발견')===0?' bad':'';return '<tr><td class="l'+nw+'">'+E(t.track)+'</td><td class="wrap'+nw+'">'+(nw?'<b>':'')+E(t.title)+(nw?'</b>':'')+'</td><td>'+(t.n==null?'—':t.n)+'</td><td class="wrap">'+E(t.route)+'</td></tr>'}).join('')||'<tr><td class="l" colspan="4">없음</td></tr>');
   var names=[];(d.score||[]).forEach(function(r){Object.keys(r.checks||{}).forEach(function(k){if(names.indexOf(k)<0)names.push(k)})});

@@ -406,9 +406,10 @@
   function paintAgentsNow() {
     $('agents-now').innerHTML = AG_ORDER.map(function (id) {
       var a = S.I.ag[id]; if (!a) return '';
-      var s = agentState(id), dotSt = s.estOnly ? 'est' : s.st;
+      var s = agentState(id), dotSt = s.estOnly ? 'est' : s.st, mk = liveOf(id);
+      var sf = (id === 'lab' && mk && mk.self && (mk.self.short || mk.self.line)) ? '<div class="as">자기 성적 — ' + esc(mk.self.short || mk.self.line) + '</div>' : '';   // 연구소 자기 성적표(2026-12-10)
       return '<div class="arow" data-ag="' + id + '" role="button" tabindex="0">' + dot(dotSt) + '<div style="min-width:0"><div class="an">' + esc(a.t) + ' <span class="muted" style="font-weight:500;font-size:12px">' + esc(a.by) + '</span></div><div class="as">' +
-        esc(s.txt || '아직 실행 기록 없음') + (s.note ? ' — ' + esc(s.note) : '') + '</div></div><div class="ar2">' + (s.next ? '다음 ' + mdhm(s.next) + '<br>' + until(s.next) : esc(a.sched || '')) + '</div></div>';
+        esc(s.txt || '아직 실행 기록 없음') + (s.note ? ' — ' + esc(s.note) : '') + '</div>' + sf + '</div><div class="ar2">' + (s.next ? '다음 ' + mdhm(s.next) + '<br>' + until(s.next) : esc(a.sched || '')) + '</div></div>';
     }).join('');
   }
   function orderOf(it) { var m = /처리 순서 (\d+)/.exec(it.do || ''); return m ? +m[1] : 999; }
