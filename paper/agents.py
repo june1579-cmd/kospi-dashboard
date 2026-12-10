@@ -568,7 +568,7 @@ AGENTS = [
     dict(id='theme', board='테마 강세', name='강세 테마 대장주', time='장중', plans=theme_plans, picks=theme_picks, stock=True,
          desc='그 시각 강세로 판정된 세부 테마 가운데 점수 상위 테마의 시가총액 1위 종목을 사서 그날 판다.',
          default=G(T=93000, N=2, t_out=T_OUT, sl=3.0),
-         grid=G(T=[93000, 100000, 103000, 130000], N=[1, 2, 3], t_out=[113000, T_OUT], sl=[0, 2.0, 3.0, 5.0])),
+         grid=G(T=[93000, 100000, 103000, 130000], N=[1, 2, 3], t_out=[113000, T_OUT, 153000], sl=[0, 2.0, 3.0, 5.0])),   # 153000 = 15:30 마감 단일가(2026-12-10 R-23)
     dict(id='theme_eve', board='테마 강세', name='저녁 강세 테마 대장주', time='저녁', plans=theme_eve_plans, picks=theme_picks, stock=True, eve=True,
          desc='정규장 뒤(16시 이후) 강세로 판정된 세부 테마의 시가총액 1위 종목을 통합 시세(KRX+NXT)로 사서 20시 전에 판다. 저녁 테마 기록이 있는 날(실시간 수집 날)만 계산한다.',
          default=G(T=160000, N=2, t_out=195000, sl=3.0),
@@ -580,7 +580,7 @@ AGENTS = [
     dict(id='stockpat', board='종목 패턴', name='1거래일 상승 확률 상위 종목', time='전날 저녁', plans=stockpat_plans, stock=True,
          desc='전날 저녁 종목 패턴이 낸 1거래일 상승 확률(시장 보정 값이 있으면 그것) 상위 종목을 아침에 사서 그날 판다. 재현 = 걷기 전진으로 다시 낸 과거 값, 기록 = 그날 저녁 장부에 얼린 값(2026-12-09 사용자 요청 "모의투자로 신호 전달").',
          default=G(N=3, th=0.55, t_in=90500, t_out=T_OUT, sl=0, src='전부'),
-         grid=G(N=[1, 3, 5], th=[0.55, 0.6], t_in=[90500, 93000], t_out=[T_OUT], sl=[0, 2.0], src=['전부', '기록만'])),
+         grid=G(N=[1, 3, 5], th=[0.55, 0.6], t_in=[90500, 93000], t_out=[T_OUT, 153000], sl=[0, 2.0], src=['전부', '기록만'])),   # 153000 = 15:30 마감 단일가(2026-12-10 R-23)
     dict(id='ai', board='AI 경고판', name='종합 단계', time='전날 저녁', dir=ai_dir, plans=_dir_plans(ai_dir), forward=True,
          desc='전날 저녁 AI 경고판 종합 단계가 경고·위험이면 하락 쪽으로 그날 하루만 들어간다(단계를 전날 찍어 둔 날부터만 계산).',
          default=G(long='쉼', veh='etf', t_in=90000, t_out=T_OUT, sl=0),
