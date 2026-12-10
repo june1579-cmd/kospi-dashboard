@@ -241,6 +241,14 @@ def main():
             meta[day + "_" + part].update(calls_now=k.calls, errors_now=k.errors)
             json.dump(meta, open(meta_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
             commit(a.out, ["flow"], f"장중 선물 수급 {tn:%Y-%m-%d %H:%M}", "intraday-flow"); last_commit = time.time()
+            # 2026-12-10 연구소(lab/20261210-flow-reopen): 받기(pull --rebase)가 같은 가지의 다른 커밋(12/10 처음 돈 '선물 롤오버 기록' 등)을
+            # 넘어 다시 쌓으면 git 이 수집 파일을 새로 써서, 열어 둔 파일이 지워진 옛 파일을 가리킨다 → 그 뒤 줄이 저장되지 않음
+            # (12/10 수급·프로그램 11:12~12:10 · 12:40~15:45 빠짐). 커밋할 때마다 다시 연다(머리줄은 파일이 있으면 쓰지 않음, 호출 수 그대로).
+            for h_ in (fh, fx, fp, fo_, fs_): h_.close()
+            fh = open(path, "a", newline="", encoding="utf-8"); w = csv.writer(fh)
+            fx, wx = side("x", ["ts", "fut_oi", "fut_oi_chg"] + [f"s_{x}" for x in XK]); fp, wp = side("prog", ["ts"] + PK)
+            fo_, wo = side("opt", ["ts", "kind", "code", "cp", "K", "cur", "vol", "oi", "oi_chg", "iv", "exp"])
+            fs_, ws = side("spread", ["ts", "kind", "code", "cp", "K", "exp", "bid", "ask", "bid_q", "ask_q"])
         time.sleep(max(0.0, a.interval - (time.time() - tick)))
     fh.close(); fx.close(); fp.close(); fo_.close(); fs_.close()
     meta[day + "_" + part].update(rows=n, calls=k.calls, errors=k.errors, sides="x 5초·prog 30초·opt 60초·spread 60초", spread_rows=n_sp)
