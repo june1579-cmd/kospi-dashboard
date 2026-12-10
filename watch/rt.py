@@ -248,8 +248,8 @@ def dec_series(items, today_min0):
     n = 0; d = now().date(); nm = int(time.time() // 60)
     for key, it in (items or {}).items():
         try:
-            if key in US_SYM:
-                if it.get('x1', 0) < nm - 90: continue                      # 미국은 최근 20시간 — 너무 오래된 것만 버림
+            if is_us(key):                                                   # 미국(칸에 넣은 U_ 종목 포함)은 최근 20시간 — 너무 오래된 것만 버림
+                if it.get('x1', 0) < nm - 90: continue
             elif int(it.get('x0', 0)) != dom(key, d)[0]: continue            # 지난 날·끝난 세션의 선은 버림
             b = float(it['b']); v = 0; m = int(it['t0']); st = int(it.get('s') or 2)
             with S.lock:
@@ -582,8 +582,9 @@ def fut_bars(k, code, night, sess_d, hh):
     return out, first, ok
 
 
-def us_bars(k, sym):
-    r = k.get(OQ + 'inquire-time-itemchartprice', 'HHDFS76950200', {'AUTH': '', 'EXCD': 'NAS', 'SYMB': sym, 'NMIN': '1', 'PINC': '1', 'NEXT': '', 'NREC': '120', 'FILL': '', 'KEYB': ''}, tries=1)
+def us_bars(k, sym, ex='NAS', nmin='10'):
+    """미국 분봉 120개(한국 시각). 10분봉이면 최근 20시간 넘게 — 프리·정규·애프터·주간거래 봉이 다 옴(2026-12-10 시험: AAPL·SPY(아멕스)·BRK/B·TSM(뉴욕))"""
+    r = k.get(OQ + 'inquire-time-itemchartprice', 'HHDFS76950200', {'AUTH': '', 'EXCD': ex, 'SYMB': sym, 'NMIN': nmin, 'PINC': '1', 'NEXT': '', 'NREC': '120', 'FILL': '', 'KEYB': ''}, tries=1)
     out = []
     for x in r.get('output2') or []:
         ky, kh, p = x.get('kymd', ''), x.get('khms', ''), fnum(x.get('last'))
@@ -592,11 +593,25 @@ def us_bars(k, sym):
     return out, r.get('rt_cd') == '0'
 
 
+def us_fill_pick(sp, done):
+    """미국 칸 선 앞부분을 채울 다음 종목 — (열쇠, 기호, 거래소, 첫 분) 또는 None.
+    앞부분이 이미 있으면(작업을 넘겨받으며 중계에서 선을 받음) done 에 넣고 건너뜀 · 선이 아직 없으면 다음 차례에"""
+    for key in [u for u in US_SYM if u in sp] + sorted(x for x in sp if str(x).startswith('U_')):
+        if key in done or not (S.q.get(key) or {}).get('p'): continue
+        with S.lock:
+            s = S.ser.get(key); first = min(s['pts']) if s and s['pts'] else None; x0 = s['x0'] if s else None
+        if first is None: continue
+        sym, ex = us_route(key)
+        if not ex or first <= x0 + 30: done.add(key); continue
+        return key, sym, ex, first
+    return None
+
+
 # ───────────────────────── 조회 일꾼(따로 도는 실 하나) ─────────────────────────
 def rest_loop(k, A, H):
     last = {'q': 0.0, 'idx': 0.0, 'fob': 0.0, 'us': 0.0, 'bf': 0.0}
     due = {}; est_done = {}; fin_done = {}; bf_q = []; bf_seen = set(); err_hist = []; bf_try = {}
-    bf_fut = {}; us_done = set()      # 선물 세션별 앞부분 채우기 상태 · 미국 최근 2시간 채운 종목
+    bf_fut = {}; us_done = set()      # 선물 세션별 앞부분 채우기 상태 · 미국 선 앞부분을 채웠거나 이미 있던 종목
     usref = {}            # 밤 미국 기준가(한국투자 base) — 등락은 base 대비
     while not S.stop:
         if not S.started: time.sleep(0.3); continue
@@ -713,11 +728,14 @@ def rest_loop(k, A, H):
                 elif not rows or not first or first <= ('180100' if night else '084600') or first == stt['hh']: stt['done'] = True
                 else: stt['hh'] = first
                 continue
-        # 8b) 미국 최근 2시간(종목마다 한 번)
-        us_todo = [x for x in US_SYM if x in sp and x not in us_done and (S.q.get(x) or {}).get('p')]
-        if us_todo and t - last['bf'] >= 2:
-            last['bf'] = t; sym = us_todo[0]; rows, ok = us_bars(k, sym)
-            add_pts(sym, rows); us_done.add(sym) if (ok or bf_try.get(sym, 0) >= 2) else bf_try.__setitem__(sym, bf_try.get(sym, 0) + 1)
+        # 8b) 미국 칸 선 앞부분(종목마다 한 번, 2026-12-10 사용자 "미국 종목 추가" · 오늘 흐름 미니 차트) — 칸을 막 넣으면 선이 그때부터라
+        #     10분봉 120개 한 번으로 최근 20시간을 채움(있는 분은 그대로, 첫 점보다 앞쪽만). 앞부분이 이미 있으면 부르지 않음
+        pk = us_fill_pick(sp, us_done) if t - last['bf'] >= 2 else None
+        if pk:
+            key, sym, ex, first = pk; last['bf'] = t; rows, ok = us_bars(k, sym, ex)
+            add_pts(key, [(mm, p) for mm, p in rows if mm < first])
+            if ok or bf_try.get(key, 0) >= 2: us_done.add(key)
+            else: bf_try[key] = bf_try.get(key, 0) + 1
             continue
         # 8) 오늘 선 앞부분 채우기(새로 넣은 종목) — 2초에 한 번, 30분씩 거슬러.
         #    정규장(09:00~15:30)은 KRX(J), 그 밖은 넥스트레이드(NX)·거래 있는 분만 — 2026-12-09 시험: 넥스트레이드에 없는 종목·ETF 는 통합(UN) 분봉이 기준가·거래량 0 으로 채워져 옴
