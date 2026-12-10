@@ -27,7 +27,7 @@
   python watch/rt.py --mode night --until 01:58 --out _out
   python watch/rt.py --once                      한 바퀴 조회해 요약만 찍음(시험, 중계에 보내지 않음)
 """
-import argparse, asyncio, csv, json, math, os, subprocess, sys, threading, time, urllib.error, urllib.request
+import argparse, asyncio, csv, json, math, os, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,6 +42,32 @@ CH = os.environ.get('WATCH_CH', 'watch')
 SPECIAL = {'VERDICT': '통합 결론', 'KOSPI': '코스피', 'KOSDAQ': '코스닥', 'K200': '코스피200', 'K200F': '코스피200 선물',
            'QQQ': 'QQQ 나스닥100', 'SOXX': 'SOXX 반도체', 'NVDA': '엔비디아', 'MU': '마이크론', 'SKHY': 'SK하이닉스 ADR'}
 US_SYM = ('QQQ', 'SOXX', 'NVDA', 'MU', 'SKHY')
+GL = {   # 2026-12-10 사용자 "전세계 지수도 추가" — 칸 열쇠: (이름, 야후 기호, 선물 야후 기호, 선물 이름, 도시, 단위('' 지수 · '%' 금리 · '$' 달러), 한국투자 해외지수 코드(야후가 안 될 때))
+    'GSPX': ('S&P 500', '^GSPC', 'ES=F', 'S&P 500 선물', '뉴욕', '', 'SPX'),
+    'GDJI': ('다우', '^DJI', 'YM=F', '다우 선물', '뉴욕', '', '.DJI'),
+    'GIXIC': ('나스닥 종합', '^IXIC', 'NQ=F', '나스닥100 선물', '뉴욕', '', 'COMP'),
+    'GNDX': ('나스닥 100', '^NDX', 'NQ=F', '나스닥100 선물', '뉴욕', '', 'NDX'),
+    'GRUT': ('러셀 2000', '^RUT', 'RTY=F', '러셀 2000 선물', '뉴욕', '', ''),
+    'GSOX': ('필라델피아 반도체', '^SOX', '', '', '뉴욕', '', 'SOX'),
+    'GVIX': ('VIX 변동성', '^VIX', '', '', '시카고', '', 'VIX'),
+    'GN225': ('닛케이 225', '^N225', 'NIY=F', '닛케이 선물(CME 엔)', '도쿄', '', ''),
+    'GTOPIX': ('토픽스(ETF 1306)', '1306.T', '', '', '도쿄', '', ''),          # 토픽스 지수는 야후·한국투자에 없음 — 토픽스를 따르는 ETF 값으로 대신(이름에 밝힘)
+    'GHSI': ('항셍', '^HSI', '', '', '홍콩', '', ''),
+    'GSSEC': ('상해종합', '000001.SS', '', '', '상하이', '', 'SHANG'),
+    'GSZSE': ('선전성분', '399001.SZ', '', '', '선전', '', ''),
+    'GTWII': ('대만 가권', '^TWII', '', '', '타이베이', '', ''),
+    'GNIFTY': ('인도 니프티 50', '^NSEI', '', '', '뭄바이', '', ''),
+    'GASX': ('호주 ASX 200', '^AXJO', '', '', '시드니', '', ''),
+    'GSX5E': ('유로스톡스 50', '^STOXX50E', '', '', '프랑크푸르트', '', 'SX5E'),
+    'GDAX': ('독일 DAX', '^GDAXI', '', '', '프랑크푸르트', '', ''),
+    'GFTSE': ('영국 FTSE 100', '^FTSE', '', '', '런던', '', ''),
+    'GCAC': ('프랑스 CAC 40', '^FCHI', '', '', '파리', '', ''),
+    'GDXY': ('달러 인덱스', 'DX-Y.NYB', '', '', '뉴욕', '', ''),
+    'GUS10Y': ('미국 10년물 금리', '^TNX', '', '', '시카고', '%', ''),
+    'GWTI': ('WTI 유가', 'CL=F', '', '', '뉴욕', '$', ''),
+    'GGOLD': ('금', 'GC=F', '', '', '뉴욕', '$', ''),
+}
+SPECIAL.update({k_: v_[0] for k_, v_ in GL.items()})
 ADR = {'SKHY': ('000660', 10)}      # 2026-12-10 사용자 "하이닉스 adr" — 나스닥 SKHY, ADR 10주 = 본주 1주(공시). 본주 값·원달러로 본주 환산 차이를 웹판이 계산
 IDX_CODE = {'KOSPI': '0001', 'KOSDAQ': '1001', 'K200': '2001'}
 DEFAULT = [{'k': 'x', 'c': c, 'n': SPECIAL[c]} for c in ('VERDICT', 'KOSPI', 'K200F', 'KOSDAQ', 'QQQ')] + [None] * 95
@@ -397,6 +423,114 @@ def do_fx(k):
         if r and 900 < r < 2500: S.fx = {'r': r, 'at': now().strftime('%m-%d'), 'src': '한국투자 당일환율', 'ts': time.time()}; return
     except Exception as e: log('원달러(한국투자) 실패', type(e).__name__)
     if S.fx and time.time() - S.fx.get('ts', time.time()) > 6 * 3600: S.fx = None
+
+
+# ───────────────────────── 세계 지수(2026-12-10 사용자 "전세계 지수도 추가") ─────────────────────────
+#   15초마다, 칸에 들어 있는 것만(사용자 선택). 야후 spark(여러 기호 한 번) → 안 되면 chart(한 기호씩) → 두 바퀴 넘게 안 되면 한국투자 해외지수(되는 것만).
+#   장 상태는 거래소 시간표(야후 currentTradingPeriod)와 마지막 체결 시각으로, '늦은 값'은 열린 장에서 마지막 체결이 8분 넘게 지난 값(거래소 15분 지연 등)으로 표시.
+#   그 나라 장이 닫혀 있으면 지수 선물(있는 것: S&P·다우·나스닥100·러셀·닛케이)을 함께 보낸다(사용자 선택 '지수 + 선물 함께'). 목표가 알림은 지수 값 기준.
+YUA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'Accept': 'application/json,text/plain,*/*'}
+
+
+def gl_parse(m, t_now):
+    """야후 메타 → {p, b, r, gs 장 상태, lt 현지 시각, t 한국 시각, dl 늦은 분}"""
+    p = fnum(m.get('regularMarketPrice')); b = fnum(m.get('chartPreviousClose')) or fnum(m.get('previousClose'))
+    ts = m.get('regularMarketTime'); off = int(m.get('gmtoffset') or 0); ctp = m.get('currentTradingPeriod') or {}
+    inn = lambda x: bool(x) and (x.get('start') or 0) <= t_now < (x.get('end') or 0)
+    lag = (t_now - ts) if ts else None
+    if inn(ctp.get('regular')) and lag is not None and lag < 3600: gs = 'open'
+    elif inn(ctp.get('pre')): gs = 'pre'
+    elif inn(ctp.get('post')): gs = 'post'
+    else: gs = 'closed'
+    dl = int(round(lag / 300) * 5) if gs == 'open' and lag is not None and 480 <= lag < 2400 else 0
+    r = round((p / b - 1) * 100, 3) if p and b else fnum(m.get('regularMarketChangePercent'))
+    return {'p': p, 'b': b, 'r': r, 'gs': gs, 'dl': dl,
+            'lt': datetime.fromtimestamp(ts, timezone(timedelta(seconds=off))).strftime('%H:%M') if ts else None,
+            't': datetime.fromtimestamp(ts, KST).strftime('%H:%M') if ts else None}
+
+
+def gl_fetch(syms):
+    """야후 — spark 20개씩, 빠진 것은 chart 로 한 기호씩(한 바퀴 12개까지). {기호: 메타}"""
+    out = {}
+    for i in range(0, len(syms), 20):
+        part = syms[i:i + 20]
+        try:
+            url = 'https://query1.finance.yahoo.com/v7/finance/spark?' + urllib.parse.urlencode({'symbols': ','.join(part), 'range': '1d', 'interval': '5m'})
+            j = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=YUA), timeout=8).read())
+            for r_ in (j.get('spark') or {}).get('result') or []:
+                m = ((r_.get('response') or [{}])[0] or {}).get('meta') or {}
+                if r_.get('symbol') and fnum(m.get('regularMarketPrice')): out[r_['symbol']] = m
+        except Exception as e: log('세계 지수(야후 spark) 실패', type(e).__name__)
+    for s_ in [x for x in syms if x not in out][:12]:
+        try:
+            url = f'https://query2.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(s_)}?interval=5m&range=1d'
+            m = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=YUA), timeout=8).read())['chart']['result'][0]['meta']
+            if fnum(m.get('regularMarketPrice')): m['_src'] = 'chart'; out[s_] = m
+        except Exception: pass
+    return out
+
+
+def gl_vals(key, have, t_now):
+    """칸 하나 값 — 지수 + (있으면) 선물"""
+    nm, y, fy, fn, city, unit, _kc = GL[key]; m = have.get(y)
+    if not m: return None
+    x = gl_parse(m, t_now)
+    v = {'p': x['p'], 'b': x['b'], 'r': x['r'], 'gs': x['gs'], 'gt': f"{city} {x['lt']}" if x['lt'] else None, 't': x['t'], 'dl': x['dl'],
+         'src': '야후' + (' chart' if m.get('_src') else '')}
+    if unit == '%' and x['p'] is not None and x['b'] is not None: v['bp'] = round((x['p'] - x['b']) * 100, 1)     # 금리는 bp 변화도
+    fm = have.get(fy) if fy else None
+    if fm:
+        f_ = gl_parse(fm, t_now); v['gf'] = {'n': fn, 'p': f_['p'], 'r': f_['r'], 'gs': f_['gs'], 't': f_['t'], 'dl': f_['dl']}
+    return v
+
+
+def gl_kis(kk, keys):
+    """야후가 두 바퀴 넘게 안 될 때 — 한국투자 해외지수 분봉의 지금 값(되는 지수만, 장 상태는 모름)"""
+    n = 0
+    for key in keys:
+        kc = GL[key][6]
+        if not kc: continue
+        try:
+            r = kk.get(OQ + 'inquire-time-indexchartprice', 'FHKST03030200', {'FID_COND_MRKT_DIV_CODE': 'N', 'FID_INPUT_ISCD': kc, 'FID_HOUR_CLS_CODE': '0', 'FID_PW_DATA_INCU_YN': 'Y'}, tries=1)
+            o1 = r.get('output1') or {}; b2 = r.get('output2') or []; p = fnum(o1.get('ovrs_nmix_prpr')); b = fnum(o1.get('ovrs_nmix_prdy_clpr'))
+            if not p: continue
+            hh = str((b2[0] if b2 else {}).get('stck_cntg_hour') or '')
+            setq(key, {'p': p, 'b': b, 'r': round((p / b - 1) * 100, 3) if b else fnum(o1.get('prdy_ctrt')), 'gs': 'unk', 'dl': 0,
+                       'gt': f'{GL[key][4]} {hh[:2]}:{hh[2:4]}' if len(hh) >= 4 else None, 'src': '한국투자 해외지수'}); n += 1
+        except Exception as e: log('세계 지수(한국투자) 실패', key, type(e).__name__)
+    return n
+
+
+def gl_loop(A):
+    """세계 지수 — 15초마다(칸에 들어 있는 것만, 이 작업이 보내는 동안)"""
+    last = 0.0; sigs = {}; fails = 0; kk = None
+    while not S.stop:
+        time.sleep(1)
+        if not S.started or S.newer is not None or time.time() - last < 15: continue
+        last = time.time()
+        try:
+            with S.lock: keys = sorted(k_ for k_ in S.specials if k_ in GL)
+            if not keys: continue
+            syms = []
+            for k_ in keys:
+                for s_ in GL[k_][1:3]:
+                    if s_ and s_ not in syms: syms.append(s_)
+            t = time.time(); have = gl_fetch(syms); got = 0
+            for key in keys:
+                v = gl_vals(key, have, t)
+                if not v: continue
+                got += 1; sig = json.dumps(v, sort_keys=True, ensure_ascii=False)
+                if sig != sigs.get(key): sigs[key] = sig; setq(key, v)
+            miss = [k_ for k_ in keys if GL[k_][1] not in have]
+            if got: S.feeds['gl'] = t
+            S.cad['gl'] = 15; S.cad['gl_miss'] = len(miss) or None
+            fails = fails + 1 if miss else 0
+            if miss and fails >= 2:
+                try:
+                    kk = kk or KIS(gap=1.0)
+                    if gl_kis(kk, miss): S.feeds['gl'] = time.time()
+                except Exception as e: log('세계 지수 한국투자 대신 받기 실패', type(e).__name__)
+        except Exception as e: log('세계 지수 실 오류', type(e).__name__, str(e)[:120])
 
 
 def add_pts(key, pairs, ss=None):
@@ -770,6 +904,7 @@ def al_load():
 
 def al_fmt(code, v):
     if v is None: return '—'
+    if code in GL: u = GL[code][5]; return f'${v:,.2f}' if u == '$' else f'{v:,.3f}%' if u == '%' else f'{v:,.2f}'
     if code in US_SYM: return f'${v:,.2f}'
     if code in SPECIAL: return f'{v:,.2f}'
     return f'{v:,.0f}원'
@@ -803,6 +938,12 @@ def al_detail(code):
     a, d = fnum(o.get('a')), fnum(o.get('d'))
     if a is not None and d is not None and a + d > 0:
         pb = d / (a + d) * 100; ob = f'호가 매도 {fq(a)} · 매수 {fq(d)} (매수 {pb:.0f}%)'
+    if code in GL:                                   # 세계 지수: (선물 줄, 장 상태 줄)
+        gf = o.get('gf') or {}
+        if gf.get('p') is not None: ob = f"{gf.get('n') or '선물'} {gf['p']:,.2f}" + (f" {gf['r']:+.2f}%" if gf.get('r') is not None else '')
+        st_ = {'open': '열림', 'pre': '장 전', 'post': '장 뒤', 'closed': '닫힘'}.get(o.get('gs'), '상태 —')
+        iv = f"{o.get('gt') or GL[code][4]} {st_}" + (f" · {o['dl']}분 늦은 값" if o.get('dl') else '')
+        return ob, iv, None
     if code == 'K200F':
         c = mk.get('ct') or {}
         if o.get('ss') == 'night': iv = '야간 — 투자자별 실시간 없음'
@@ -934,7 +1075,8 @@ async def feed(name, path, fn):
 JOB_ID = int(time.time())
 SENT = {}                  # 열쇠 → 마지막으로 보낸 값(바뀐 칸만 _u 로 보내려고)
 SLIM = ('o', 'h', 'l', 'a1', 'b1', 'er', 'ev', 'hc', 'n', 'src')
-KEEP = ('p', 'b', 'r', 'v', 'm', 'o', 'h', 'l', 'a', 'd', 'a1', 'b1', 'obs', 'tob', 't', 'hc', 'er', 'ev', 'ss', 'code', 'fin', 'live', 'stg', 'hold', 'bs', 'up', 'dn', 'mj', 'n', 'src')
+KEEP = ('p', 'b', 'r', 'v', 'm', 'o', 'h', 'l', 'a', 'd', 'a1', 'b1', 'obs', 'tob', 't', 'hc', 'er', 'ev', 'ss', 'code', 'fin', 'live', 'stg', 'hold', 'bs', 'up', 'dn', 'mj', 'n', 'src',
+        'gs', 'gt', 'dl', 'gf', 'bp')     # 세계 지수: 장 상태·현지 시각·늦은 분·선물{n,p,r,gs,t,dl}·금리 변화(bp)
 
 
 def cq(o):
@@ -945,7 +1087,7 @@ def cq(o):
 
 
 def status(k, A):
-    f = {n: (round(time.time() - S.feeds[n], 1) if S.feeds.get(n) else None) for n in ('money', 'reach', 'night', 'usx')}
+    f = {n: (round(time.time() - S.feeds[n], 1) if S.feeds.get(n) else None) for n in ('money', 'reach', 'night', 'usx', 'gl')}
     return {'id': JOB_ID, 'mode': A.mode, 'from': A.frm, 'until': A.until, 'calls': k.calls, 'err': k.errors, 'gap': k.gap, 'slow': time.time() < S.slow_until,
             'ws': dict(S.ws), 'feeds': f, 'cad': dict(S.cad), 'est_at': S.est_last, 'fin_at': S.fin_last, 'n': {'stocks': len(S.stocks), 'top': len(S.top), 'devs': (S.union_info or {}).get('devs'), 'over': (S.union_info or {}).get('over')}, 'sent': S.sent,
             'fx': dict(S.fx) if S.fx else None}
@@ -1119,6 +1261,7 @@ def main():
     init_cfg(); restore(); S.t0 = time.time()
     t = threading.Thread(target=rest_loop, args=(k, A, H), daemon=True); t.start()
     threading.Thread(target=alert_loop, args=(A,), daemon=True).start()       # 2026-12-10 목표가 알림(카카오톡)
+    threading.Thread(target=gl_loop, args=(A,), daemon=True).start()          # 2026-12-10 세계 지수(15초)
     try: asyncio.run(amain(A, k, H))
     except KeyboardInterrupt: S.stop = True
     S.stop = True; t.join(timeout=10)

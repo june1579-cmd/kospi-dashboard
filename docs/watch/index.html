@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>관심 100칸</title>
-<meta name="claude:search" content="관심 종목·코스피·코스닥·코스피200 선물·나스닥(QQQ)·통합 결론을 한 줄 5칸, 100칸 격자에 넣고 빼며 실시간으로 보는 관심 종목판입니다. 칸마다 가격과 등락, 오늘 선, 호가 10단계 매도·매수 잔량 합, 외국계 창구·프로그램·외국인·기관 수급이 보입니다. 시세판, 관심 종목 목록, 워치리스트라고도 부릅니다.">
+<meta name="claude:search" content="관심 종목·코스피·코스닥·코스피200 선물·나스닥(QQQ)·세계 지수·통합 결론을 한 줄 5칸, 100칸 격자에 넣고 빼며 실시간으로 보는 관심 종목판입니다. 칸마다 가격과 등락, 오늘 선, 호가 10단계 매도·매수 잔량 합, 외국계 창구·프로그램·외국인·기관 수급이 보입니다. 시세판, 관심 종목 목록, 워치리스트라고도 부릅니다.">
 <meta name="description" content="관심 종목·지수·선물·나스닥·통합 결론을 한 줄 5칸 100칸에 넣고 빼며, 실시간 가격·투자자별 수급·호가 10단계 합을 본다">
 <meta name="robots" content="noindex">
 <script>(function(){try{var t=localStorage.getItem('webnav-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script><!-- 2026-12-09: 검정 배경 저장값을 그리기 전에 넣기(webnav.js 와 같은 값) -->
@@ -100,7 +100,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .wt .cell svg.sp{display:block;width:100%;height:46px;flex:none}
 .wt .cell .ob{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--soft);flex:none}
 .wt .cell .ob i{display:block;height:100%}
-.wt .cell .obn,.wt .cell .iv,.wt .cell .tm{font-size:11px;font-variant-numeric:tabular-nums;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wt .cell .obn,.wt .cell .iv,.wt .cell .tm,.wt .cell .gx,.wt .cell .gs{font-size:11px;font-variant-numeric:tabular-nums;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wt .cell .gx{margin-top:4px}.wt .cell .gx b{font-weight:600}.wt .cell .gs{margin-top:2px}
 .wt .cell .iv b{font-weight:600}
 .wt .cell .an{display:none}
 .wt .cell .tm{display:flex;justify-content:space-between;gap:4px}
@@ -121,6 +122,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   .wt .cell svg.sp{height:30px}.wt .cell .iv{font-size:10px}.wt .cell .tm{font-size:10px}
   .wt .cell .vbox{min-height:40px}.wt .cell .vno{font-size:9.5px;padding:0 1px}.wt .cell .vno .l{display:none}.wt .cell .vno .s{display:inline}
   .wt .cell.vc .rt,.wt .cell.vc .tm span:first-child{display:none}.wt .cell.vc .tm span:last-child{display:inline}
+  .wt .cell.gc .bd:not([hidden]){display:inline-block;font-size:9.5px;padding:0 3px}.wt .cell.gc .gx,.wt .cell.gc .gs{white-space:normal;font-size:10px;line-height:1.25}   /* 세계 지수: 좁은 칸에서도 '선물' 표시·장 상태를 줄바꿈해 다 보임 */
   .wt .cell .aw{display:none}.wt .cell .an{display:inline}
 }
 @container (min-width:200px){.wt .cell svg.sp{height:56px}.wt .cell .px{font-size:17px}}
@@ -237,6 +239,21 @@ const QS = new URLSearchParams(location.search);
 const CH = ((QS.get('ch') || 'watch').replace(/[^a-z0-9-]/g, '')) || 'watch';
 const SP = {VERDICT: {n: '통합 결론', k: 'v'}, KOSPI: {n: '코스피', k: 'i'}, KOSDAQ: {n: '코스닥', k: 'i'}, K200: {n: '코스피200', k: 'i'}, K200F: {n: '코스피200 선물', k: 'f'},
   QQQ: {n: 'QQQ 나스닥100', k: 'u'}, SOXX: {n: 'SOXX 반도체', k: 'u'}, NVDA: {n: '엔비디아', k: 'u'}, MU: {n: '마이크론', k: 'u'}, SKHY: {n: 'SK하이닉스 ADR', k: 'u'}};
+// 2026-12-10 사용자 "전세계 지수도 추가" — 세계 지수 칸(k 'g'): g 묶음 · u 단위('' 지수 · '%' 금리 · '$' 달러) · f 선물 있음 · al 찾는 말 · en 목소리 이름. 값은 수집 작업이 15초마다(야후, 안 되면 한국투자 해외지수)
+const GLX = [
+  ['GSPX', 'S&P 500', '미국', '', 1, 'SPX 에스앤피 S&P500 스탠더드앤드푸어스 미국', 'S and P 500'], ['GDJI', '다우', '미국', '', 1, '다우존스 DJI DOW 미국', 'Dow Jones'],
+  ['GIXIC', '나스닥 종합', '미국', '', 1, '나스닥 NASDAQ IXIC 나스닥종합 미국', 'Nasdaq Composite'], ['GNDX', '나스닥 100', '미국', '', 1, '나스닥 NASDAQ NDX 나스닥100 미국', 'Nasdaq 100'],
+  ['GRUT', '러셀 2000', '미국', '', 1, '러셀 RUT RUSSELL 미국 중소형', 'Russell 2000'], ['GSOX', '필라델피아 반도체', '미국', '', 0, '반도체 SOX 필반 미국', 'Philadelphia semiconductor index'],
+  ['GVIX', 'VIX 변동성', '미국', '', 0, 'VIX 공포 변동성 미국', 'V I X'],
+  ['GN225', '닛케이 225', '아시아', '', 1, '닛케이 니케이 니케이225 N225 NIKKEI 일본', 'Nikkei 225'], ['GTOPIX', '토픽스(ETF 1306)', '아시아', '', 0, '토픽스 TOPIX 일본', 'TOPIX E T F'],
+  ['GHSI', '항셍', '아시아', '', 0, '항셍 HSI 홍콩 중국', 'Hang Seng'], ['GSSEC', '상해종합', '아시아', '', 0, '상해 상하이 SSEC SHANGHAI 중국', 'Shanghai Composite'],
+  ['GSZSE', '선전성분', '아시아', '', 0, '선전 심천 SHENZHEN 중국', 'Shenzhen Component'], ['GTWII', '대만 가권', '아시아', '', 0, '대만 가권 TAIEX TWII', 'Taiwan weighted index'],
+  ['GNIFTY', '인도 니프티 50', '아시아', '', 0, '인도 니프티 NIFTY', 'Nifty 50'], ['GASX', '호주 ASX 200', '아시아', '', 0, '호주 ASX', 'A S X 200'],
+  ['GSX5E', '유로스톡스 50', '유럽', '', 0, '유로스톡스 유로 STOXX SX5E 유럽', 'Euro Stoxx 50'], ['GDAX', '독일 DAX', '유럽', '', 0, 'DAX 닥스 독일 유럽', 'DAX'],
+  ['GFTSE', '영국 FTSE 100', '유럽', '', 0, 'FTSE 풋시 영국 유럽', 'FTSE 100'], ['GCAC', '프랑스 CAC 40', '유럽', '', 0, 'CAC 까끄 프랑스 유럽', 'CAC 40'],
+  ['GDXY', '달러 인덱스', '달러·금리·원자재', '', 0, '달러 DXY 달러인덱스', 'Dollar index'], ['GUS10Y', '미국 10년물 금리', '달러·금리·원자재', '%', 0, '금리 국채 10년물 TNX 미국채', 'U S ten year yield'],
+  ['GWTI', 'WTI 유가', '달러·금리·원자재', '$', 0, '유가 WTI 원유 기름 석유', 'W T I crude oil'], ['GGOLD', '금', '달러·금리·원자재', '$', 0, '금 GOLD 골드 금값', 'Gold']];
+for (const [c, n, g, u, fu, al, en] of GLX) SP[c] = {n, k: 'g', g, u, f: !!fu, al, en};
 // 2026-12-10 사용자 "하이닉스 adr" — 나스닥 SKHY(ADR 10주 = 본주 1주). 본주 환산 = ADR 값 × 10 × 원달러, 본주(SK하이닉스 000660) 지금 값과의 차이(%)를 함께 보임
 const ADR = {SKHY: {code: '000660', per: 10, nm: 'SK하이닉스'}};
 function adrCalc(key) {        // {w 본주 환산 원, kp 본주 값, pr 차이 %, fx} — 값이 하나라도 없으면 why 만
@@ -254,6 +271,13 @@ const nf2 = new Intl.NumberFormat('ko-KR', {minimumFractionDigits: 2, maximumFra
 const cls = (x) => x > 0 ? 'up' : x < 0 ? 'dn' : '';
 const kindOf = (c) => !c ? null : c.k === 's' ? 's' : (SP[c.c] || {}).k || 's';
 const fmtP = (kind, p) => p == null ? '—' : kind === 's' ? nf0.format(p) : nf2.format(p);
+const nf3 = new Intl.NumberFormat('ko-KR', {minimumFractionDigits: 3, maximumFractionDigits: 3});
+const fmtG = (key, p) => { if (p == null || !isFinite(p)) return '—'; const u = (SP[key] || {}).u; return u === '$' ? '$' + nf2.format(p) : u === '%' ? nf3.format(p) + '%' : nf2.format(p); };   // 세계 지수 값
+const GST = {open: '열림', pre: '장 전', post: '장 뒤', closed: '닫힘', unk: '상태 확인 불가'};
+function glMain(key, o) {      // 닫힌 동안 선물이 있으면 선물을 위에(사용자 선택 '지수 + 선물 함께')
+  const gf = o.gf; const top = o.gs && o.gs !== 'open' && gf && gf.p != null;
+  return {top, p: top ? gf.p : o.p, r: top ? gf.r : o.r, sub: top ? {lab: '지수', p: o.p, r: o.r} : gf && gf.p != null ? {lab: '선물', p: gf.p, r: gf.r, dl: gf.dl} : null};
+}
 const fmtR = (r) => r == null || !isFinite(r) ? '—' : (r > 0 ? '+' : '') + r.toFixed(2) + '%';
 function fmtQ(x, sign) {
   if (x == null || !isFinite(x)) return '—';
@@ -292,7 +316,7 @@ for (let i = 0; i < 100; i++) {
 }
 function mount(i) {
   const el = cellEls[i], c = cells[i], kind = kindOf(c);
-  el.classList.toggle('empty', !c); el.classList.toggle('sel', selIdx === i); el.classList.toggle('vc', !!c && kind === 'v'); el.dataset.key = c ? c.c : '';
+  el.classList.toggle('empty', !c); el.classList.toggle('sel', selIdx === i); el.classList.toggle('vc', !!c && kind === 'v'); el.classList.toggle('gc', !!c && kind === 'g'); el.dataset.key = c ? c.c : '';
   if (!c) { el.innerHTML = `${STATIC ? '' : '<span class="plus">+</span>'}<span class="no">${i + 1}</span>`; el.setAttribute('aria-label', `${i + 1}번 빈칸${STATIC ? '' : ' — 넣기'}`); return; }
   const nm = (c.k === 'x' && SP[c.c] && SP[c.c].n) || c.n || c.c;
   el.setAttribute('aria-label', `${i + 1}번 ${nm}`);
@@ -304,6 +328,13 @@ function mount(i) {
 <div class="vbox"><svg data-f="vs" role="img" aria-label="오늘 장중 상승 확률 선"></svg><div class="vno" data-f="vn"></div></div>
 <div class="tm"><span data-f="vt"></span><span data-f="vr"></span></div>${STATIC ? '' : '<iframe class="vsrc" src="../verdict/?mini=1" title="통합 결론 지금 값(숨김)" tabindex="-1" aria-hidden="true"></iframe>'}`;
     verdictDraw(el); alBadge(i);
+    return;
+  }
+  if (kind === 'g') {          // 세계 지수 칸 — 값·등락률, 아래 줄(닫힌 동안: 지수 / 열린 동안: 선물), 장 상태·현지 시각(늦은 값 표시)
+    el.innerHTML = `${x}<div class="h"><span class="nm">${esc(nm)}</span><span class="bd" data-f="bd" hidden></span><span class="alb" data-f="alb" hidden></span></div>
+<div class="pr"><span class="px" data-f="px">—</span><span class="rt" data-f="rt">—</span></div>
+<div class="gx" data-f="gx"></div><div class="gs" data-f="gs">—</div><div class="tm"><span data-f="tm"><span class="fz"></span>—</span><span data-f="ts"></span></div>`;
+    drawn[i] = 0; upd(i); alBadge(i);
     return;
   }
   const cd = kind === 's' ? c.c : kind === 'f' ? '' : kind === 'u' ? '' : '';
@@ -343,6 +374,7 @@ function upd(i) {
   const el = cellEls[i], c = cells[i]; if (!c) return;
   const kind = kindOf(c), key = c.c, o = Q[key] || {};
   if (kind === 'v') { verdictDraw(el); return; }
+  if (kind === 'g') { glDraw(el, key, o); return; }
   const px = f(el, 'px'), rt = f(el, 'rt');
   if (!px) return;
   px.textContent = fmtP(kind, o.p); rt.textContent = fmtR(o.r); rt.className = 'rt ' + cls(o.r); px.className = 'px ' + cls(o.r);
@@ -359,6 +391,17 @@ function upd(i) {
   f(el, 'tm').innerHTML = `<span class="fz${age != null && age < 20 ? ' on' : ''}"></span>${esc(o.t || o.tob || '—')}`;
   f(el, 'ts').textContent = kind === 's' && o.v != null ? '거래 ' + fmtQ(o.v) : kind === 'i' && o.m != null ? '대금 ' + fmtQ(o.m * 1e8) : '';
   const now = Date.now(); if (now - (drawn[i] || 0) > 1500) { drawn[i] = now; spark(f(el, 'sp'), key); }
+}
+function glRate(key, r, o) { return key === 'GUS10Y' && o && o.bp != null && r === o.r ? `${o.bp > 0 ? '+' : ''}${o.bp.toFixed(1)}bp` : fmtR(r); }
+function glDraw(el, key, o) {
+  const px = f(el, 'px'), rt = f(el, 'rt'); if (!px) return; const g = glMain(key, o);
+  px.textContent = fmtG(key, g.p); px.className = 'px ' + cls(g.r); rt.textContent = glRate(key, g.r, o); rt.className = 'rt ' + cls(g.r);
+  const bd = f(el, 'bd'); bd.hidden = !g.top; bd.textContent = g.top ? '선물' : ''; bd.title = g.top ? (o.gf.n || '선물') + ' — 지수 장이 닫혀 있어 선물을 위에' : '';
+  f(el, 'gx').innerHTML = g.sub ? `${g.sub.lab === '선물' ? esc((o.gf && o.gf.n) || '선물') : '지수'} ${fmtG(key, g.sub.p)} <b class="${cls(g.sub.r)}">${fmtR(g.sub.r)}</b>${g.sub.dl ? ` · ${g.sub.dl}분 늦음` : ''}` : '';
+  f(el, 'gs').textContent = o.p == null ? '확인 불가 — 아직 값 없음' : `${GST[o.gs] || '상태 —'}${o.gt ? ' · ' + o.gt : ''}${o.gs === 'closed' || o.gs === 'pre' || o.gs === 'post' ? ' 마지막' : ''}${o.dl ? ` · ${o.dl}분 늦은 값` : ''}`;
+  const age = RECV[key] ? (Date.now() - RECV[key]) / 1000 : (o.age != null ? o.age + (qAt ? (Date.now() - qAt) / 1000 : 0) : null);
+  f(el, 'tm').innerHTML = `<span class="fz${age != null && age < 20 ? ' on' : ''}"></span>${o.t ? '한국 ' + esc(o.t) : '—'}`;
+  f(el, 'ts').textContent = o.src && o.src !== '야후' ? o.src : '';
 }
 function seriesPts(key) {
   const s = SER[key]; if (!s) return null;
@@ -588,6 +631,7 @@ ${row('시장 전체 호가 잔량(코스피·코스닥·코스피200)', '10초'
 ${row('코스피200 지수·주간 선물', '체결될 때마다', ago(fd.reach), '장중 도달 확률 지금판(재사용) · 선물 호가 5단계 합은 실시간 호가')}
 ${row('야간 선물(18:00~06:00)', '5초', ago(fd.night), '통합 결론 야간 중계(재사용) · 야간 호가 조회 5초')}
 ${row('QQQ·SOXX·엔비디아·마이크론', '낮 10초 · 밤 5초', ago(fd.usx), '미국 낮 시세(재사용) · 밤은 한국투자 해외 호가(가격·10단계 합)')}
+${row('세계 지수(미국·아시아·유럽·달러·금리·원자재)', '15초(칸에 있는 것만)', ago(fd.gl), '야후(여러 기호 한 번 → 안 되면 한 기호씩) · 두 바퀴 넘게 안 되면 한국투자 해외지수(되는 것만) · 거래소가 늦춰 주는 값은 칸에 표시')}
 </tbody></table><p class="mut sm">수집 작업 ${esc(s.mode === 'night' ? '밤' : '낮')} 토막 · 끝 ${esc(s.until || '—')} · 한국투자 호출 ${s.calls ?? '—'}번 · 한도 초과 ${s.err ?? '—'}번 · 보낸 글 ${s.sent ?? '—'}개 · 이 기기 칸 v${cfgV}${UNI ? ` · 목록을 쓰는 기기 ${UNI.devs}대 · 모으는 종목 ${UNI.n}개(한도 300${UNI.over.size ? `, 넘은 ${UNI.over.size}개는 확인 불가` : ''})` : ''}</p>`;
 }
 
@@ -649,15 +693,16 @@ function alRemoteHit(j) {             // 수집 작업이 적은 울림(_alert) 
 }
 const alT = (ms, md) => { const k = new Date(ms + 9 * 3600e3).toISOString(); return (md ? (+k.slice(5, 7)) + '/' + (+k.slice(8, 10)) + ' ' : '') + k.slice(11, md ? 16 : 19); };   // 한국 시각(판의 다른 시각과 같게)
 const AL_EN = {VERDICT: 'Market verdict', KOSPI: 'KOSPI', KOSDAQ: 'KOSDAQ', K200: 'KOSPI 200', K200F: 'KOSPI 200 futures', QQQ: 'Q Q Q', SOXX: 'S O X X', NVDA: 'NVIDIA', MU: 'Micron', SKHY: 'SK hynix A D R'};
+for (const [c, v] of Object.entries(SP)) if (v.k === 'g') AL_EN[c] = v.en;     // 세계 지수 목소리 이름(영어)
 let VPROB = null;
 const alKind = (key) => key === 'VERDICT' ? 'v' : SP[key] ? SP[key].k : 's';
 const alName = (key) => (SP[key] && SP[key].n) || ((cells.find((c) => c && c.c === key) || {}).n) || key;
 const alVal = (key) => key === 'VERDICT' ? VPROB : (Q[key] && Q[key].p != null ? +Q[key].p : null);
-function alFmt(key, v) { if (v == null || !isFinite(v)) return '—'; const k = alKind(key); return k === 's' ? nf0.format(v) + '원' : k === 'u' ? '$' + nf2.format(v) : k === 'v' ? v.toFixed(1) + '%' : nf2.format(v); }
+function alFmt(key, v) { if (v == null || !isFinite(v)) return '—'; const k = alKind(key); return k === 's' ? nf0.format(v) + '원' : k === 'u' ? '$' + nf2.format(v) : k === 'v' ? v.toFixed(1) + '%' : k === 'g' ? fmtG(key, v) : nf2.format(v); }
 function alRound(key, v) {   // 빠른 추가 값 — 국내 주식은 호가 단위, 선물 0.05, 확률 0.5, 그 밖 0.01
   const k = alKind(key);
   if (k === 's') { const t = v < 2000 ? 1 : v < 5000 ? 5 : v < 20000 ? 10 : v < 50000 ? 50 : v < 200000 ? 100 : v < 500000 ? 500 : 1000; return Math.round(v / t) * t; }
-  if (k === 'f') return Math.round(v * 20) / 20; if (k === 'v') return vClip(Math.round(v * 2) / 2, 0.5, 99.5); return Math.round(v * 100) / 100;
+  if (k === 'f') return Math.round(v * 20) / 20; if (k === 'v') return vClip(Math.round(v * 2) / 2, 0.5, 99.5); if (k === 'g' && (SP[key] || {}).u === '%') return Math.round(v * 1000) / 1000; return Math.round(v * 100) / 100;
 }
 function alBadge(i) {         // 칸 머리 🔔n — 켜져 기다리는 목표 수(울린 것만 있으면 🔔✓)
   const c = cells[i], el = cellEls[i]; if (!c || !el) return; const b = f(el, 'alb'); if (!b) return;
@@ -709,7 +754,8 @@ function alUtter(text, voice, lang) {   // 목소리 오류가 나도 알림(화
 function alEnglish(key, v, r) {      // 영어 안내 — 값·상승률
   const k = alKind(key);
   if (k === 'v') return `Up probability reached ${v.toFixed(1)} percent.`;
-  const price = k === 's' ? `${Math.round(v).toLocaleString('en-US')} won` : k === 'u' ? `${v.toFixed(2)} dollars` : `${v.toLocaleString('en-US', {maximumFractionDigits: 2})} points`;
+  const gu = k === 'g' ? (SP[key] || {}).u : null;
+  const price = k === 's' ? `${Math.round(v).toLocaleString('en-US')} won` : k === 'u' || gu === '$' ? `${v.toFixed(2)} dollars` : gu === '%' ? `${v.toFixed(3)} percent` : `${v.toLocaleString('en-US', {maximumFractionDigits: 2})} points`;
   const mv = r == null || !isFinite(r) ? '' : r > 0 ? ` Up ${Math.abs(r).toFixed(2)} percent.` : r < 0 ? ` Down ${Math.abs(r).toFixed(2)} percent.` : ' Unchanged.';
   return `Target reached at ${price}.${mv}`;
 }
@@ -727,8 +773,8 @@ document.addEventListener('pointerdown', alUnlock, {capture: true}); document.ad
 // 자세히 창의 목표가 칸
 function alPct(key, p, v) {          // 목표가 지금 값에서 몇 % 떨어졌나(통합 결론은 %p) — 사용자 "알림 금액 설정시 옆에 몇 % 추가"
   if (v == null || !isFinite(v) || !v || p == null) return '<span class="mut">지금 대비 —</span>';
-  const k = alKind(key), x = k === 'v' ? p - v : (p / v - 1) * 100;
-  return `<span class="${x > 0 ? 'up' : x < 0 ? 'dn' : 'mut'}">${x > 0 ? '+' : ''}${x.toFixed(2)}${k === 'v' ? '%p' : '%'}</span>`;
+  const k = alKind(key), pp = k === 'v' || (k === 'g' && (SP[key] || {}).u === '%'), x = pp ? p - v : (p / v - 1) * 100;   // 확률·금리는 %p
+  return `<span class="${x > 0 ? 'up' : x < 0 ? 'dn' : 'mut'}">${x > 0 ? '+' : ''}${x.toFixed(pp && k === 'g' ? 3 : 2)}${pp ? '%p' : '%'}</span>`;
 }
 function alPctLive() {                 // 값이 바뀌면 자세히 창의 목표 % 만 고침(입력 칸은 그대로)
   const i = detIdx, c = i != null ? cells[i] : null; if (!c || !$('d-det').open) return; const v = alVal(c.c);
@@ -743,7 +789,7 @@ function alRenderDet() {
   const pctTxt = (p) => alPct(key, p, v);
   if (alInK.i !== i) alInK = {i, on: false};          // 다른 칸을 열면 '카톡' 고르기는 꺼진 채로 시작(켠 것만 보냄)
   box.innerHTML = `<h3>목표${k === 'v' ? ' 상승 확률' : '가'} 알림 <span class="mut sm">${ts.length}/10${AL.on ? '' : ' · 알림 꺼짐'}</span></h3>
-<p class="mut sm">지금 ${alFmt(key, v)} · 지금보다 위에 둔 목표는 그 값 이상, 아래에 둔 목표는 그 값 이하가 되면 울립니다${AL.sound ? '(목소리: 상승률을 영어로)' : ''}.${k === 'v' ? ' 통합 결론은 화면·목소리만(카카오톡 없음).' : ` '카톡'을 켠 목표만 화면을 닫아도 카카오톡으로 옵니다${AL.kakao ? '' : ' — 지금은 [알림]에서 카카오톡 전체가 꺼져 있어 보내지 않음'}.`}</p>
+<p class="mut sm">지금 ${alFmt(key, v)} · 지금보다 위에 둔 목표는 그 값 이상, 아래에 둔 목표는 그 값 이하가 되면 울립니다${AL.sound ? '(목소리: 상승률을 영어로)' : ''}.${k === 'v' ? ' 통합 결론은 화면·목소리만(카카오톡 없음).' : ` '카톡'을 켠 목표만 화면을 닫아도 카카오톡으로 옵니다${AL.kakao ? '' : ' — 지금은 [알림]에서 카카오톡 전체가 꺼져 있어 보내지 않음'}.`}${k === 'g' ? ' 세계 지수 목표는 지수 값 기준(장이 닫힌 동안 위에 보이는 선물 값으로는 울리지 않음).' : ''}</p>
 ${ts.length ? `<table class="alt"><tbody>${ts.map((t, j) => `<tr><td>${j + 1}</td><td><b class="${t.d === 'u' ? 'up' : t.d === 'd' ? 'dn' : ''}">${t.d === 'u' ? '↑' : t.d === 'd' ? '↓' : '·'} ${esc(alFmt(key, t.p))}</b> <span class="mut">${t.d === 'u' ? '이상' : t.d === 'd' ? '이하' : '값 기다림'}</span> <span class="alpct" data-alp="${t.p}">${pctTxt(t.p)}</span></td>
 <td class="mut">${t.hit ? `울림 ${alT(t.hit).slice(0, 5)}` : t.on ? '기다림' : '꺼짐'}</td>
 <td class="b">${k === 'v' ? '' : `<button type="button" class="kk${t.k ? ' on' : ''}" data-alk="${j}" aria-pressed="${t.k ? 'true' : 'false'}" title="이 목표를 카카오톡으로도 받기">카톡${t.k ? ' 켜짐' : ''}</button> `}<button type="button" data-alt="${j}">${t.hit ? '다시 켜기' : t.on ? '끄기' : '켜기'}</button> <button type="button" data-alr="${j}">지우기</button></td></tr>`).join('')}</tbody></table>` : ''}
@@ -979,7 +1025,7 @@ function removeAt(i) { if (!cells[i]) return; const nm = cells[i].n || cells[i].
 
 // ── 넣기(검색) ──
 let MASTER = null, MASTER_N = null, addIdx = null;
-const SP_LIST = Object.entries(SP).map(([c, v]) => ({k: 'x', c, n: v.n, tag: v.k === 'v' ? '통합 결론 판' : v.k === 'i' ? '지수' : v.k === 'f' ? '선물(주간·야간 자동)' : ADR[c] ? `미국 나스닥 ADR ${c} · 10주 = 본주 1주` : '미국'}));
+const SP_LIST = Object.entries(SP).map(([c, v]) => ({k: 'x', c, n: v.n, al: v.al || '', g: v.k === 'g', tag: v.k === 'v' ? '통합 결론 판' : v.k === 'i' ? '지수' : v.k === 'f' ? '선물(주간·야간 자동)' : v.k === 'g' ? `세계 지수 · ${v.g}${v.f ? ' · 닫힌 동안 선물 함께' : ''}${c === 'GTOPIX' ? ' · 토픽스를 따르는 ETF 값' : c === 'GWTI' || c === 'GGOLD' ? ' · 근월물 선물' : ''}` : ADR[c] ? `미국 나스닥 ADR ${c} · 10주 = 본주 1주` : '미국'}));
 async function openAdd(i) {
   addIdx = i; $('da-sub').textContent = `${i + 1}번 칸${i < 40 ? ' · 위쪽 40칸(호가 즉시)' : ''}`; $('da-q').value = ''; renderRes(''); $('d-add').showModal(); setTimeout(() => $('da-q').focus(), 60);
   if (!MASTER) { try { const r = await fetch('data/master.json', {cache: 'force-cache'}); const j = await r.json(); MASTER = j.s || []; MASTER_N = MASTER.map((s) => norm(s[1])); renderRes($('da-q').value); } catch (e) { MASTER = []; MASTER_N = []; renderRes($('da-q').value); } }
@@ -1001,7 +1047,7 @@ function renderRes(q) {
   // 띄어 쓰면 낱말이 모두 들어간 종목(순서 상관없음). 순서: 이름·코드가 똑같은 것 → 그 말로 시작하는 것 → 들어 있는 것, 같은 무리 안에서는 주식 → 리츠 → ETF, 그다음 가나다.
   const n = norm(q), words = String(q).toLowerCase().split(/\s+/).filter(Boolean), used = new Set(cells.filter(Boolean).map((c) => c.c)); const out = [];
   const hasAll = (t) => words.every((w) => t.includes(w));
-  for (const s of SP_LIST) if (!n || hasAll(norm(s.n)) || norm(s.c).includes(n)) out.push(s);
+  for (const s of SP_LIST) if (n ? hasAll(norm(s.n + ' ' + s.al)) || norm(s.c).includes(n) : !s.g) out.push(s);   // 빈 검색에는 세계 지수 묶음을 넣지 않음(이름으로 찾기)
   let head = '';
   if (n && MASTER) {
     const ex = [], st = [], co = [];
@@ -1014,7 +1060,7 @@ function renderRes(q) {
   }
   else if (n && !MASTER) head = '<li class="mut sm" style="padding:6px 4px">종목 목록 읽는 중…</li>';
   else if (!n) out.push({hint: 1});
-  $('da-res').innerHTML = head + out.map((s, j) => s.hint ? `<li class="mut sm" style="padding:6px 4px">종목 이름이나 코드를 넣으면 그 말이 들어간 코스피·코스닥 주식·ETF·리츠가 모두 나옵니다(띄어 쓰면 낱말이 모두 들어간 것)${MASTER ? '' : ' — 목록 읽는 중…'}.</li>` :
+  $('da-res').innerHTML = head + out.map((s, j) => s.hint ? `<li class="mut sm" style="padding:6px 4px">종목 이름이나 코드를 넣으면 그 말이 들어간 코스피·코스닥 주식·ETF·리츠가 모두 나옵니다(띄어 쓰면 낱말이 모두 들어간 것)${MASTER ? '' : ' — 목록 읽는 중…'}. 세계 지수도 이름으로 찾습니다 — 예: S&amp;P, 나스닥, 다우, 닛케이, 항셍, DAX, 달러, 금리, 유가, 금.</li>` :
     `<li><button type="button" data-j="${j}" ${used.has(s.c) ? 'aria-disabled="true"' : ''}><span>${hl(s.n, words)}</span><span>${esc(s.tag)}${used.has(s.c) ? ' · 이미 있음' : ''}</span></button></li>`).join('');
   $('da-res').scrollTop = 0;
   $('da-res').onclick = (e) => { const b = e.target.closest('button[data-j]'); if (!b) return; const s = out[+b.dataset.j]; addItem(s); };
@@ -1052,7 +1098,7 @@ function renderDetail(full) {
   const i = detIdx; if (i == null) return; const c = cells[i]; if (!c) { $('d-det').close(); return; }
   const kind = kindOf(c), key = c.c, o = Q[key] || {}, nm = (c.k === 'x' && SP[key] && SP[key].n) || c.n || key;
   $('dt-h').textContent = nm;
-  $('dt-sub').textContent = `${i + 1}번 칸 · ${kind === 's' ? key + (c.m ? (c.m === 'K' ? ' · 코스피' : ' · 코스닥') : '') : kind === 'v' ? '통합 결론 판' : kind === 'i' ? '지수' : kind === 'f' ? '코스피200 선물 ' + (o.ss === 'night' ? '야간' : '주간') + (o.code ? ' · ' + o.code : '') : '미국'}${o.t ? ' · ' + o.t : ''}`;
+  $('dt-sub').textContent = `${i + 1}번 칸 · ${kind === 's' ? key + (c.m ? (c.m === 'K' ? ' · 코스피' : ' · 코스닥') : '') : kind === 'v' ? '통합 결론 판' : kind === 'g' ? '세계 지수 · ' + ((SP[key] || {}).g || '') : kind === 'i' ? '지수' : kind === 'f' ? '코스피200 선물 ' + (o.ss === 'night' ? '야간' : '주간') + (o.code ? ' · ' + o.code : '') : '미국'}${o.t ? ' · ' + o.t : ''}`;
   if (kind === 'v') {
     if (full) $('dt-body').innerHTML = `<div class="big" id="vd-big"></div><div class="ob vbar" id="vd-bar" style="height:8px;margin:4px 0 8px"><i class="u" style="width:50%"></i><i class="d" style="width:50%"></i></div>
 <div class="fig" id="vd-fig"><svg id="vd-svg" role="img" aria-label="오늘 장중 상승 확률 선"></svg></div><div class="tip" id="vd-tip">그래프를 누르거나 훑으면 그 시각의 상승 확률·코스피가 보입니다.</div><div class="mut sm" id="vd-info"></div>
@@ -1061,6 +1107,7 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
     return;
   }
   if (!full && Date.now() - detDrawn < 900) return; detDrawn = Date.now();
+  if (kind === 'g') { $('dt-body').innerHTML = glDetail(key, o); return; }
   const ob = obParts(o), v = INV[key] || {};
   let h = `<div class="big"><b class="${cls(o.r)}">${fmtP(kind, o.p)}</b><span class="${cls(o.r)}">${fmtR(o.r)}</span><span class="mut sm">기준 ${fmtP(kind, o.b)}${o.bs === 'kis' ? '(한국투자 기준가)' : ''}</span></div>`;
   h += `<div class="mut sm">시 ${fmtP(kind, o.o)} · 고 ${fmtP(kind, o.h)} · 저 ${fmtP(kind, o.l)}${o.v != null ? ' · 거래량 ' + fmtQ(o.v) : ''}${o.m != null ? ' · 거래대금 ' + nf0.format(o.m) + '억' : ''}${o.up != null ? ` · 오른 종목 ${nf0.format(o.up)} · 내린 종목 ${nf0.format(o.dn)}` : ''}${o.stg ? ' · ' + esc(o.stg) : ''}</div>`;
@@ -1094,6 +1141,17 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
 <p class="mut sm">ADR ${a.per}주 = 본주 1주(공시). 원달러 ${nf2.format(x.fx.r)}(${esc(x.fx.src || '')} ${esc(x.fx.at || '')}). ADR 값은 미국 시각 체결(${esc(o.stg || '세션 —')}), 본주는 한국 시각 체결이라 두 값의 시각이 다를 수 있습니다. 본주를 ADR 로 바꾸는 데 제약이 있어 차이가 이어질 수 있습니다.</p>`;
   }
   $('dt-body').innerHTML = h; bigChart(key, kind);
+}
+function glDetail(key, o) {      // 세계 지수 자세히 — 지수·선물·장 상태·현지 시각·늦은 값·받는 곳(그래프·호가·투자자별 없음)
+  const sp = SP[key] || {}, gf = o.gf || null;
+  let h = `<div class="big"><b class="${cls(o.r)}">${fmtG(key, o.p)}</b><span class="${cls(o.r)}">${glRate(key, o.r, o)}</span><span class="mut sm">전일 종가 ${fmtG(key, o.b)}</span></div>`;
+  h += `<table><tr><th>장 상태</th><td>${esc(GST[o.gs] || '—')}${o.gt ? ' · 현지 ' + esc(o.gt) : ''}${o.t ? ` (한국 ${esc(o.t)})` : ''}</td></tr>`;
+  h += `<tr><th>늦은 값</th><td>${o.dl ? `약 ${o.dl}분 늦은 값 — 거래소가 늦춰 주는 시세` : o.gs === 'open' ? '바로 값(마지막 체결이 8분 안)' : '장이 닫혀 마지막 값'}</td></tr>`;
+  if (gf) h += `<tr><th>${esc(gf.n || '선물')}</th><td><b class="${cls(gf.r)}">${fmtG(key, gf.p)}</b> <span class="${cls(gf.r)}">${fmtR(gf.r)}</span> · ${esc(GST[gf.gs] || '—')}${gf.t ? ` · 한국 ${esc(gf.t)}` : ''}${gf.dl ? ` · 약 ${gf.dl}분 늦음` : ''}</td></tr>`;
+  else if (sp.f) h += `<tr><th>선물</th><td class="mut">확인 불가 — 아직 받지 못함</td></tr>`;
+  h += `<tr><th>받는 곳</th><td>${esc(o.src || '—')} · 15초마다</td></tr></table>`;
+  h += `<p class="mut sm">${key === 'GTOPIX' ? '토픽스 지수는 받을 수 있는 곳이 없어 토픽스를 따르는 ETF(1306) 값으로 보입니다 — 지수 값과 숫자가 다르고 등락률은 비슷합니다. ' : ''}${key === 'GWTI' || key === 'GGOLD' ? '근월물 선물 값입니다. ' : ''}${key === 'GUS10Y' ? '수익률(%)이며 등락은 bp(0.01%p)로도 보입니다. ' : ''}${sp.f ? '지수 장이 닫힌 동안 칸 위 큰 숫자는 선물 값입니다. ' : ''}세계 지수는 호가·투자자별 자료가 없습니다. 목표가 알림은 지수 값 기준입니다.</p>`;
+  return h;
 }
 function bigChart(key, kind) {
   const svg = $('dt-svg'); if (!svg) return; const r = seriesPts(key); const w = svg.clientWidth || 600, h = svg.clientHeight || 230;
