@@ -1,0 +1,6 @@
+[09:18:16] 시작 ['open'] · 2026-12-10 09:18 KST · KRX 로그인 없음
+[09:18:19] 공개 API 받을 날: 선물 근월물 ['2026-12-09'] · 옵션 행사가별 ['2026-12-09']
+[09:23:08] 공개 API 옵션 2026-12-09 오류 (ReadTimeout(ReadTimeoutError("HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read timeout=60)
+[09:23:08] 저장 fut_front_daily.csv 7349행 — KRX 공개 API 2026/12/09
+[09:26:24] k200_long: 공개 API 지수 일별 응답 없음(ReadTimeout(ReadTimeoutError("HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read timeout=60) — 승인 전이면 다음 실행에서
+[09:26:24] 바뀐 파일: fut_front_daily.csv: KRX 공개 API 2026/12/09
