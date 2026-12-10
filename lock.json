@@ -1,9 +1,10 @@
 {
- "holder": "",
- "last": "money (main)",
- "released": "2026-12-10T09:43:18+00:00",
+ "holder": "48523516436-1-krx",
+ "who": "fo-dashboard (main)",
+ "at": "2026-12-10T10:18:45+00:00",
+ "until": "2026-12-10T12:48:45+00:00",
  "day": "2026-12-10",
- "n": 7,
+ "n": 8,
  "log": [
   "08:23 dashboard-update (main)",
   "09:24 dashboard-update (main)",
@@ -11,6 +12,7 @@
   "15:44 dashboard-update (main)",
   "16:44 dashboard-update (main)",
   "17:45 dashboard-update (main)",
-  "18:41 money (main)"
+  "18:41 money (main)",
+  "19:18 fo-dashboard (main)"
  ]
 }
