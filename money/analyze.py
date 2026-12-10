@@ -350,9 +350,9 @@ def main():
             for f in rf:
                 d = os.path.basename(f)[:10]
                 if not ne or not (ne - dt.timedelta(days=7) <= dt.date.fromisoformat(d) <= ne): continue
-                R = pd.read_csv(f, dtype=str).fillna(''); R = R[(R['near_oi'] != '') & (R['next_oi'] != '')]
-                if R.empty: continue
-                a0, a1 = R.iloc[0], R.iloc[-1]
+                RW = pd.read_csv(f, dtype=str).fillna(''); RW = RW[(RW['near_oi'] != '') & (RW['next_oi'] != '')]   # (이름 R 은 이 파일의 폴더 경로 — 쓰지 않는다)
+                if RW.empty: continue
+                a0, a1 = RW.iloc[0], RW.iloc[-1]
                 npv = fz(a0['near_oi']) - fz(a0['near_chg']) if a0['near_chg'] != '' else None
                 xpv = fz(a0['next_oi']) - fz(a0['next_chg']) if a0['next_chg'] != '' else None
                 nl, xl = fz(a1['near_oi']), fz(a1['next_oi'])
@@ -368,28 +368,30 @@ def main():
         # 이번 만기의 5거래일 전 마감 차월물 미결제(이월 물량 기준)와 만기 전 5거래일의 근월·차월 미결제 — KRX 공개 API(인증키 방식, 로그인 아님) 선물 일별.
         #   D 일 자료는 D+1 아침에 열린다. 받지 못하면 '확인 불가'로 둔다.
         if cur and os.environ.get('KRX_API_KEY'):
-            import re, requests
-            fi = lambda v: (lambda t: int(float(t)) if t not in ('', '-') else None)(str(v).replace(',', '').strip())
-            ne_d = dt.date.fromisoformat(cur['exp']); kd = {}
-            for back in range(1, 13):
-                d_ = ne_d - dt.timedelta(days=back)
-                if d_.weekday() >= 5: continue
-                try:
-                    js = requests.get('https://data-dbg.krx.co.kr/svc/apis/drv/fut_bydd_trd', params={'basDd': f'{d_:%Y%m%d}'},
-                                      headers={'AUTH_KEY': os.environ['KRX_API_KEY'], 'User-Agent': 'Mozilla/5.0'}, timeout=40).json()
-                except Exception: continue
-                o_, spv = {}, None
-                for x in (js or {}).get('OutBlock_1') or []:
-                    nm = str(x.get('ISU_NM', '')).strip()
-                    m_ = re.fullmatch(r'코스피200 F (\d{6}) \(주간\)', nm)
-                    if m_ and x.get('PROD_NM') == '코스피200 선물': o_[m_.group(1)] = fi(x.get('ACC_OPNINT_QTY'))
-                    elif 'SP' in nm and cur['ym'][2:] in nm.replace('-', '') and (cur['next'] or '')[2:] in nm.replace('-', '') and '(주간)' in nm: spv = fi(x.get('ACC_TRDVOL'))
-                if o_: kd[f'{d_}'] = {'near': o_.get(cur['ym']), 'next': o_.get(cur['next']), 'sp_vol': spv}
-                if len(kd) >= 5: break
-            ks = sorted(kd)
-            cur['krx_days'] = [dict(date=d, **kd[d]) for d in ks]
-            if len(ks) >= 5 and cur.get('next_d5') is None and kd[ks[-5]]['next'] is not None: cur['next_d5'] = kd[ks[-5]]['next']; cur['d5_date'] = ks[-5]
-            if not ks: notes.append('선물 롤오버: KRX 공개 API 에서 만기 전 5거래일 미결제를 받지 못함 — 이월 물량 확인 불가')
+          try:
+                import re, requests
+                fi = lambda v: (lambda t: int(float(t)) if t not in ('', '-') else None)(str(v).replace(',', '').strip())
+                ne_d = dt.date.fromisoformat(cur['exp']); kd = {}
+                for back in range(1, 13):
+                    d_ = ne_d - dt.timedelta(days=back)
+                    if d_.weekday() >= 5: continue
+                    try:
+                        js = requests.get('https://data-dbg.krx.co.kr/svc/apis/drv/fut_bydd_trd', params={'basDd': f'{d_:%Y%m%d}'},
+                                          headers={'AUTH_KEY': os.environ['KRX_API_KEY'], 'User-Agent': 'Mozilla/5.0'}, timeout=40).json()
+                    except Exception: continue
+                    o_, spv = {}, None
+                    for x in (js or {}).get('OutBlock_1') or []:
+                        nm = str(x.get('ISU_NM', '')).strip()
+                        m_ = re.fullmatch(r'코스피200 F (\d{6}) \(주간\)', nm)
+                        if m_ and x.get('PROD_NM') == '코스피200 선물': o_[m_.group(1)] = fi(x.get('ACC_OPNINT_QTY'))
+                        elif 'SP' in nm and cur['ym'][2:] in nm.replace('-', '') and (cur['next'] or '')[2:] in nm.replace('-', '') and '(주간)' in nm: spv = fi(x.get('ACC_TRDVOL'))
+                    if o_: kd[f'{d_}'] = {'near': o_.get(cur['ym']), 'next': o_.get(cur['next']), 'sp_vol': spv}
+                    if len(kd) >= 5: break
+                ks = sorted(kd)
+                cur['krx_days'] = [dict(date=d, **kd[d]) for d in ks]
+                if len(ks) >= 5 and cur.get('next_d5') is None and kd[ks[-5]]['next'] is not None: cur['next_d5'] = kd[ks[-5]]['next']; cur['d5_date'] = ks[-5]
+                if not ks: notes.append('선물 롤오버: KRX 공개 API 에서 만기 전 5거래일 미결제를 받지 못함 — 이월 물량 확인 불가')
+          except Exception as e: notes.append(f'선물 롤오버: KRX 공개 API 읽기 실패 {e!r} — 이월 물량 확인 불가')
         rr = [h['ratio'] for h in hist]
         roll = {'hist': hist[-40:], 'n': len(hist), 'avg4': round(sum(rr[-4:]) / len(rr[-4:]), 1) if rr else None,
                 'avg12': round(sum(rr[-12:]) / len(rr[-12:]), 1) if rr else None, 'cur': cur,
