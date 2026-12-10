@@ -6718,5 +6718,29 @@
   "text": "47.1(12.10, KRX)",
   "unit": "",
   "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
+ },
+ {
+  "date": "2026-12-09",
+  "key": "hy_oas",
+  "value": 3.65,
+  "text": "3.65%(12.9)",
+  "unit": "%",
+  "src": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2"
+ },
+ {
+  "date": "2026-11",
+  "key": "elec_cpi",
+  "value": 3.74,
+  "text": "+3.7%(11월)",
+  "unit": "%",
+  "src": "https://fred.stlouisfed.org/series/CUUR0000SEHF01"
+ },
+ {
+  "date": "2026-12-10",
+  "key": "sox_dd",
+  "value": -39.9,
+  "text": "−39.9%(12.10, 8,794.95)",
+  "unit": "%",
+  "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
  }
 ]
