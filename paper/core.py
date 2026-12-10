@@ -237,6 +237,21 @@ class Data:
         try:
             q = pd.read_csv(os.path.join(D, 'data', 'q_daily.csv')); s.q = {r['date']: r for r in q.to_dict('records')}; s.qdates = sorted(s.q)
         except Exception: s.q, s.qdates = {}, []
+        # 코스피 대시보드 큰 흐름(2026-12-10 사용자 요청 "신뢰할 수 있는 대시보드의 코스피 추세로 거래·에이전트 고르기"): 그날 종가 기준 상태 +1 상승 · -1 하락 · 0 없음.
+        #   쓰는 값은 반드시 전 거래일 것(trend_prev) — 그날 아침에 아는 값. 3개 다수결·67일선은 고정 규칙, 조합은 2015~ 자료로 고른 규칙(값은 그날까지 자료만).
+        #   국면(가격) = 정밀 검증 국면의 가격 부분(코스피 > 20일선 이고 20일 수익 > 3% 상승 · < 20일선 이고 < -3% 하락). 신용 자료가 섞인 '고변동 청산'은 하루 늦게 나와 뺐다.
+        s.trend = {}
+        try:
+            tc = pd.read_csv(os.path.join(D, 'data', 'combo.csv'), dtype={'date': str})
+            kc = pd.Series({d: float(r['kospi']) for d, r in s.q.items() if r.get('kospi') == r.get('kospi')}).sort_index()
+            m20 = kc.rolling(20).mean(); r20 = kc / kc.shift(20) - 1
+            rpx = {d: (1 if (kc[d] > m20[d] and r20[d] > 0.03) else -1 if (kc[d] < m20[d] and r20[d] < -0.03) else 0) for d in kc.index}
+            for r in tc.to_dict('records'):
+                s.trend[r['date']] = {k: (int(r[k]) if r.get(k) == r.get(k) else 0) for k in ('vote3', 'ema67', 'combo', 'fast')}
+                s.trend[r['date']]['regime_px'] = rpx.get(r['date'], 0)
+        except Exception as e:
+            s.trend = {}; s.notes.append(f'큰 흐름 자료(docs/data/combo.csv)를 읽지 못함 {repr(e)[:80]}')
+        s.trend_days = sorted(s.trend)
         s.sig = {}
         for f, side in (('buy3.csv', 1), ('sell3.csv', -1)):
             try:
@@ -298,6 +313,11 @@ class Data:
     def q_asof(s, d, lag=2):
         i = bisect_left(s.qdates, d) - lag
         return s.q[s.qdates[i]] if i >= 0 else None
+
+    def trend_prev(s, d, sig):
+        """큰 흐름: d 의 전 거래일(그날 아침에 아는 마지막 날) 종가 기준 상태(+1·-1·0). 자료가 없으면 0"""
+        i = bisect_left(s.trend_days, d) - 1
+        return s.trend[s.trend_days[i]].get(sig, 0) if i >= 0 else 0
 
     def sig_prev(s, d):
         i = bisect_left(s.qdates, d) - 1
