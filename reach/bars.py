@@ -37,6 +37,27 @@ def front(d):
     return None
 
 
+def quarter_months(d0, n=3):
+    """d0 날(같은 날 포함) 이후 만기인 코스피200 선물 분기 월물 n 개 → [(코드, 만기일)] (2026-12-10, 돈의 흐름 '쌓이는 월물' 칸).
+    위 표를 먼저 쓰고, 표가 끝나면 둘째 목요일(휴장이면 앞 거래일, pkg/holidays_kr.json)·새 코드 A01{연도 끝자리}{월} 규칙으로 잇는다."""
+    out = [(c, e) for c, e in CONTRACTS if e >= d0]
+    if len(out) < n:
+        try:
+            hol = json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays') or []
+            hol = {(h if isinstance(h, str) else h.get('date', '')) for h in hol}
+        except Exception:
+            hol = set()
+        last = out[-1][1] if out else CONTRACTS[-1][1]
+        y, m = last.year, last.month
+        while len(out) < n:
+            m += 3
+            if m > 12: y, m = y + 1, m - 12
+            e = date(y, m, 1); e += timedelta(days=(3 - e.weekday()) % 7 + 7)
+            while e.isoformat() in hol or e.weekday() >= 5: e -= timedelta(days=1)
+            if e >= d0: out.append((f'A01{y % 10}{m:02d}', e))
+    return out[:n]
+
+
 def minus1(hh):
     t = int(hh[:2]) * 60 + int(hh[2:4]) - 1
     return f'{t // 60:02d}{t % 60:02d}00'

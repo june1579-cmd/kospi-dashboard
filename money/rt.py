@@ -35,7 +35,9 @@ GROUPS = {'외국인': ['frgn'], '개인': ['prsn'], '기관 합계': ['orgn'], 
           '보험·은행·기타금융': ['insu', 'bank', 'mrbn'], '기타법인': ['etc_orgt', 'etc_corp']}
 MAIN = ['외국인', '개인', '기관 합계']
 LOGCOLS = ['ts', 'kospi', 'kosdaq'] + [f'{m}_{g}' for m in MK for g in GROUPS] + ['fut_f_ct', 'fut_p_ct', 'fut_i_ct', 'fut_f_eok'] + \
-          [f'prog_{m}_{v}' for m in MK for v in ('krx', 'nxt')] + ['nx_basket']
+          [f'prog_{m}_{v}' for m in MK for v in ('krx', 'nxt')] + ['nx_basket'] + \
+          ['oi_1', 'oi_2', 'oi_3']   # 2026-12-10: 코스피200 선물 분기 월물 미결제(그날 기준 만기가 가까운 순 1·2·3번째 — reach.bars.quarter_months(그날, 3))
+FQ = '/uapi/domestic-futureoption/v1/quotations/inquire-price'
 
 
 def num(v):
@@ -68,6 +70,18 @@ def fut_inv(k):
     ek = {'외국인': num(o.get('frgn_ntby_tr_pbmn')), '개인': num(o.get('prsn_ntby_tr_pbmn')), '기관 합계': num(o.get('orgn_ntby_tr_pbmn'))}
     if any(v is None for v in ct.values()) or not sum(abs(num(o.get(f'{x}_{s}_vol')) or 0) for x in ('frgn', 'prsn', 'orgn') for s in ('seln', 'shnu')): return None
     return {'ct': {g: int(v) for g, v in ct.items()}, 'eok': {g: (None if v is None else round(v / 100, 1)) for g, v in ek.items()}}
+
+
+def oi_now(k, code):
+    """선물 월물 하나의 지금 미결제(2026-12-10 '쌓이는 월물' 칸) — 선물옵션 시세 FHMIF10000000. 미결제·전일 대비 증감·누적 거래량·현재가"""
+    r = k.get(FQ, 'FHMIF10000000', {'FID_COND_MRKT_DIV_CODE': 'F', 'FID_INPUT_ISCD': code}, tries=2)
+    o = r.get('output1') or r.get('output') or {}
+    if isinstance(o, list): o = o[0] if o else {}
+    if r.get('rt_cd') != '0' or not o: return None
+    oi = num(o.get('hts_otst_stpl_qty'))
+    if oi is None: return None
+    return {'oi': int(oi), 'chg': (lambda v: None if v is None else int(v))(num(o.get('otst_stpl_qty_icdc'))),
+            'vol': (lambda v: None if v is None else int(v))(num(o.get('acml_vol'))), 'px': num(o.get('futs_prpr'))}
 
 
 def idx_now(k, code):
@@ -198,6 +212,11 @@ def main():
     if not a.once and (n0.weekday() >= 5 or today in hol): print('거래일이 아님 — 끝', today); return
     k = KIS(gap=0.2)                            # 지수 1초 조회가 밀리지 않게(이 수집기 평균 초당 3건 안팎 — 한도는 머리말)
     if not k.ok(): print('한국투자 키 없음 — 끝'); return
+    try:
+        from reach.bars import quarter_months
+        CS = [(c, f'{e:%Y%m}', f'{e}') for c, e in quarter_months(n0.date(), 3)]   # 그날 만기가 가까운 분기 월물 3개(만기일엔 만기 월물 포함)
+    except Exception as e:
+        CS = []; print('월물 표 읽기 실패 — 미결제 조회 없이:', type(e).__name__, flush=True)
     B = json.load(open(os.path.join(ROOT, 'reach', 'basket.json'), encoding='utf-8'))['stocks']
     dist = DayDist(); th = TimeHist(a.log, today)
     end = n0.replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0, microsecond=0)
@@ -244,18 +263,27 @@ def main():
     # 한국투자 호출 한도는 같은 키로 초당 10건까지 오류 없음(12/03 재측정) — 다른 수집기와 나눠 쓰므로 이 수집기는 평균 초당 3건, 순간 최대 7건 안쪽으로 둔다.
     import threading
     inv = {m: None for m in MK}; inv_at = {m: None for m in MK}; idx = {m: None for m in MK}; fut = None
-    prog = {m: {'krx': None, 'nxt': None} for m in MK}; ST = {'nx': None, 'nxt_pub': None, 'stop': False, 'slow_fail': 0}
-    GOT = {'idx': None, 'fut': None, 'fut_chg': None, 'inv': {m: None for m in MK}, 'prog': None, 'nx': None, 'nxt_try': None}   # 항목별 마지막으로 받은 시각(HH:MM:SS) — 화면 '수집 현황'(2026-12-03)
+    prog = {m: {'krx': None, 'nxt': None} for m in MK}; ST = {'nx': None, 'nxt_pub': None, 'stop': False, 'slow_fail': 0, 'oi': None}
+    GOT = {'idx': None, 'fut': None, 'fut_chg': None, 'inv': {m: None for m in MK}, 'prog': None, 'nx': None, 'nxt_try': None, 'oi': None}   # 항목별 마지막으로 받은 시각(HH:MM:SS) — 화면 '수집 현황'(2026-12-03)
     hms = lambda: now().strftime('%H:%M:%S')
     chg = {m: [] for m in MK}; chg_t = {m: None for m in MK}        # 주식 투자자별 값이 바뀐 간격(초) — 거래소 갱신 주기 재기
     ivl = {'idx': [], 'fut': []}; ivl_t = {'idx': None, 'fut': None}; loops = []   # 지수·선물 값이 바뀐 간격(초)과 한 바퀴 도는 데 걸린 시간
     k2 = KIS(gap=0.35); k2.tok = k.token()                           # 느린 조회(프로그램·묶음)는 따로 — 지수 1초 조회가 밀리지 않게
 
     def slow():
-        t_prog = t_nx = t_pub = 0.0
+        t_prog = t_nx = t_pub = t_oi = 0.0
         while not ST['stop']:
             n = now(); ss = sess_of(n)
             try:
+                # 선물 월물 미결제(2026-12-10 사용자 요청 "3월물로 쌓이는 물량 추가 표시, 매번 물이 바뀔때마다 교체 표시"):
+                #   주간 선물 시간(08:44~15:52)에는 30초마다, 그 밖(장 전·마감 뒤)에는 10분마다 — 월물 3개, 한 번에 3건.
+                hm = n.hour * 60 + n.minute; win = 8 * 60 + 44 <= hm <= 15 * 60 + 52
+                if CS and ss not in ('wait', 'done') and time.time() - t_oi >= (30 if win else 600):
+                    t_oi = time.time(); cs = []
+                    for c, ym, ex in CS:
+                        v = oi_now(k2, c)
+                        cs.append(dict(v, code=c, ym=ym, exp=ex) if v else {'code': c, 'ym': ym, 'exp': ex, 'oi': None})
+                    if any(x.get('oi') is not None for x in cs): ST['oi'] = {'asof': now().strftime('%H:%M:%S'), 'c': cs}; GOT['oi'] = hms()
                 if ss not in ('wait', 'done') and time.time() - t_prog >= 10:
                     t_prog = time.time()
                     for m, (_, _, _, pc) in MK.items():
@@ -322,6 +350,8 @@ def main():
             if a.once:
                 for m, (_, _, _, pc) in MK.items():
                     for nm, div in (('krx', 'J'), ('nxt', 'NX')): prog[m][nm] = prog_now(k, pc, div)
+                cs = [dict(oi_now(k, c) or {'oi': None}, code=c, ym=ym, exp=ex) for c, ym, ex in CS]
+                ST['oi'] = {'asof': now().strftime('%H:%M:%S'), 'c': cs}
             fails = 0
         except Exception as e:
             fails += 1
@@ -333,17 +363,19 @@ def main():
         if nxt_pub and not nxt_sent: send({'type': 'nxt', 'v': 1, 'ts': int(time.time() * 1000), **nxt_pub}); nxt_sent = True
 
         hm = n.strftime('%H:%M')
+        oic = (ST['oi'] or {}).get('c') or []
         row = [idx['kospi'] and idx['kospi']['p'], idx['kosdaq'] and idx['kosdaq']['p']] + [(inv[m] or {}).get(g) for m in MK for g in GROUPS] + \
               [fut and fut['ct']['외국인'], fut and fut['ct']['개인'], fut and fut['ct']['기관 합계'], fut and fut['eok']['외국인']] + \
-              [(prog[m][v] or {}).get('all') for m in MK for v in ('krx', 'nxt')] + [nx and nx['r']]
+              [(prog[m][v] or {}).get('all') for m in MK for v in ('krx', 'nxt')] + [nx and nx['r']] + \
+              [(oic[i].get('oi') if i < len(oic) else None) for i in range(3)]
         rank_day = {m: {g: dist.rank(m, g, (inv[m] or {}).get(g)) for g in GROUPS} for m in MK if inv[m]}
         rank_time = {m: {g: th.rank(hm, f'{m}_{g}', (inv[m] or {}).get(g)) for g in MAIN} for m in MK if inv[m]} if len(th.days) >= 20 else None
-        tick = {'type': 'tick', 'v': 2, 'ts': int(time.time() * 1000), 'date': today, 'asof': n.strftime('%H:%M:%S'), 'sess': ss, 'idx': idx, 'inv': inv, 'inv_at': inv_at, 'fut': fut, 'prog': prog, 'nx': nx,
+        tick = {'type': 'tick', 'v': 2, 'ts': int(time.time() * 1000), 'date': today, 'asof': n.strftime('%H:%M:%S'), 'sess': ss, 'idx': idx, 'inv': inv, 'inv_at': inv_at, 'fut': fut, 'prog': prog, 'nx': nx, 'oi': ST['oi'],
                 'rank_day': rank_day, 'rank_day_asof': dist.asof, 'rank_time': rank_time, 'hist_days': len(th.days),
-                'every': {'idx': 2, 'fut': 3, 'inv': inv_poll, 'prog': 10, 'nx': 60}, 'got': GOT, 'inv_every': {m: {'sec': med(chg[m]), 'n': len(chg[m])} for m in MK},
+                'every': {'idx': 2, 'fut': 3, 'inv': inv_poll, 'prog': 10, 'nx': 60, 'oi': 30}, 'got': GOT, 'inv_every': {m: {'sec': med(chg[m]), 'n': len(chg[m])} for m in MK},
                 'src_every': {x: {'sec': med(ivl[x]), 'n': len(ivl[x])} for x in ivl}, 'loop_sec': med(loops)}
         if a.once: print(json.dumps(tick, ensure_ascii=False, indent=1)); print('조회', k.calls, '번 · 오류', k.errors); return
-        sig = json.dumps([idx, inv, fut, prog, nx], sort_keys=True)
+        sig = json.dumps([idx, inv, fut, prog, nx, ST['oi']], sort_keys=True)
         if sig != last_sig or time.time() - t_tick >= 30: send(tick); last_sig = sig; t_tick = time.time()
         if hm != last_min and any(v is not None for v in row):
             last_min = hm; S['t'].append(hm); S['rows'].append(row)
