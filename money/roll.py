@@ -124,6 +124,25 @@ def main():
     if not (0 <= dte <= 6) and not a.force:
         print(f'만기 주간이 아님(만기 {near_e}, {dte}일 남음) — 끝'); return
     if today.weekday() >= 5: print('주말 — 끝'); return
+    relay, rkey = os.environ.get('RT_RELAY_URL', ''), os.environ.get('RT_RELAY_KEY', '')
+    PID = os.environ.get('GITHUB_RUN_ID') or str(os.getpid())
+    hh, mm = map(int, a.until.split(':')); end = now().replace(hour=hh, minute=mm, second=0, microsecond=0)
+    def other_alive():
+        if not relay: return False
+        try:
+            import requests
+            r = requests.get(relay + '/last?ch=money', timeout=10).json().get('roll')
+            return bool(r and r.get('date') == day and r.get('pid') != PID and time.time() * 1000 - (r.get('ts') or 0) < 75000)
+        except Exception: return False
+    waited = False
+    while now() < end and other_alive():
+        if not waited: print('다른 롤오버 수집기가 돌고 있어 기다림(멈추면 이어받음)', now().strftime('%H:%M:%S'), flush=True); waited = True
+        time.sleep(30)
+    if now() >= end: print('끝 시각까지 다른 수집기가 돌았음 — 끝'); return
+    if waited:
+        print('이어받음', now().strftime('%H:%M:%S'), flush=True)
+        if a.flow and os.path.isdir(os.path.join(a.flow, '.git')):
+            subprocess.run(['git', '-C', a.flow, 'fetch', '-q', 'origin', 'intraday-flow'], capture_output=True); subprocess.run(['git', '-C', a.flow, 'reset', '-q', '--hard', 'origin/intraday-flow'], capture_output=True)
     from reach.kis import KIS
     k = KIS(gap=0.5)
     if not k.ok(): print('한국투자 키 없음 — 끝'); return
@@ -138,7 +157,6 @@ def main():
         print('  차월물 일별 미결제:', {d: hist[d] for d in past[-6:]} or '없음', flush=True)
     except Exception as e: print('  기간별 시세 실패', type(e).__name__, str(e)[:80], flush=True)
 
-    relay, rkey = os.environ.get('RT_RELAY_URL', ''), os.environ.get('RT_RELAY_KEY', '')
     ws = None
     def send(m):
         nonlocal ws
@@ -157,7 +175,6 @@ def main():
     local = os.path.join('_roll', day + '.csv')
     rows = merged(read_rows(os.path.join(a.flow, f'flow/roll/{day}.csv')) if a.flow else [], read_rows(local))   # 앞 작업이 남긴 그날 기록 이어받기
     os.makedirs('_roll', exist_ok=True); write_rows(local, rows)
-    hh, mm = map(int, a.until.split(':')); end = now().replace(hour=hh, minute=mm, second=0, microsecond=0)
     start = now().replace(hour=8, minute=45, second=0, microsecond=0)
     if now() < start: time.sleep(max(0, (start - now()).total_seconds()))
     first_keys = True; last_save = time.time(); n = 0; fails = 0
@@ -183,7 +200,7 @@ def main():
             npv = (qn['oi'] - qn['chg']) if qn['chg'] is not None else None; xpv = (qx['oi'] - qx['chg']) if qx['chg'] is not None else None
             ratio = round(100 * qx['oi'] / (qn['oi'] + qx['oi']), 2) if (qn['oi'] + qx['oi']) else None
             ratio_prev = round(100 * xpv / (npv + xpv), 2) if npv is not None and xpv is not None and (npv + xpv) else None
-            msg = {'type': 'roll', 'v': 1, 'ts': int(time.time() * 1000), 'date': day, 'asof': r['ts'], 'exp': f'{near_e}', 'dte': dte, 'every': a.every,
+            msg = {'type': 'roll', 'v': 1, 'pid': PID, 'ts': int(time.time() * 1000), 'date': day, 'asof': r['ts'], 'exp': f'{near_e}', 'dte': dte, 'every': a.every,
                    'near': {'code': near_c, 'ym': f'{near_e:%Y%m}', 'oi': qn['oi'], 'chg': qn['chg'], 'prev': npv, 'vol': qn['vol'], 'px': qn['px']},
                    'next': {'code': next_c, 'ym': f'{next_e:%Y%m}', 'oi': qx['oi'], 'chg': qx['chg'], 'prev': xpv, 'vol': qx['vol'], 'px': qx['px']},
                    'sp': ({'code': sp_c, 'name': sp_name, 'vol': qs['vol'], 'px': qs['px']} if qs else None),

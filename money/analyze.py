@@ -392,6 +392,22 @@ def main():
                 if len(ks) >= 5 and cur.get('next_d5') is None and kd[ks[-5]]['next'] is not None: cur['next_d5'] = kd[ks[-5]]['next']; cur['d5_date'] = ks[-5]
                 if not ks: notes.append('선물 롤오버: KRX 공개 API 에서 만기 전 5거래일 미결제를 받지 못함 — 이월 물량 확인 불가')
           except Exception as e: notes.append(f'선물 롤오버: KRX 공개 API 읽기 실패 {e!r} — 이월 물량 확인 불가')
+        # 지난 만기도 남긴다 — 장중 기록으로 계산한 만기는 KRX 월물별 과거 파일에 없을 수 있어 money/data/roll_cycles.json 에 쌓는다(워크플로가 커밋)
+        try:
+            cyc_fp = R / 'data' / 'roll_cycles.json'
+            cyc = json.load(open(cyc_fp, encoding='utf-8')) if cyc_fp.exists() else {}
+            if cur and cur.get('ratio_d1') is not None:
+                ldy = cur['days'][-1]; fin = ldy['next'] if (ldy['date'] == cur['exp'] and ldy['asof'] >= '15:45') else None
+                cyc[cur['exp']] = {'exp': cur['exp'], 'ym': cur['ym'], 'next': cur['next'], 'near_d1': cur['near_d1'], 'next_d1': cur['next_d1'], 'ratio': cur['ratio_d1'],
+                                   'next_d5': cur.get('next_d5'), 'next_d': fin, 'rolled': (fin - cur['next_d5']) if (fin is not None and cur.get('next_d5') is not None) else None,
+                                   'krx_days': cur.get('krx_days'), 'src': '장중 기록'}
+                with open(cyc_fp, 'w', encoding='utf-8') as fo: json.dump(cyc, fo, ensure_ascii=False, indent=1)
+            known = {h['exp'] for h in hist}
+            for e_ in sorted(cyc):
+                if e_ not in known and e_ != (cur or {}).get('exp'):
+                    hist.append({k_: cyc[e_].get(k_) for k_ in ('exp', 'ym', 'next', 'near_d1', 'next_d1', 'ratio', 'next_d5', 'next_d', 'rolled', 'src')})
+            hist.sort(key=lambda h: h['exp'])
+        except Exception as e: notes.append(f'선물 롤오버: 지난 만기 기록 저장 실패 {e!r}')
         rr = [h['ratio'] for h in hist]
         roll = {'hist': hist[-40:], 'n': len(hist), 'avg4': round(sum(rr[-4:]) / len(rr[-4:]), 1) if rr else None,
                 'avg12': round(sum(rr[-12:]) / len(rr[-12:]), 1) if rr else None, 'cur': cur,

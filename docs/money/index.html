@@ -442,13 +442,13 @@ function drawRollRT(){var h=$('#rt-roll');if(!h)return;var r=rollNow(),key=r?((r
 }
 function drawRollHist(){var card=$('#roll-card');if(!card)return;var R=D.roll;if(!R||!R.hist||!R.hist.length){card.hidden=true;return}card.hidden=false;
   var H=R.hist.slice(-20),C=R.cur,last=H[H.length-1].exp,lab=H.map(function(h){return h.exp.slice(2,7)}),v=H.map(function(h){return h.ratio}),isCur=C&&C.exp>last;
-  if(isCur&&C.ratio_d1!=null){lab.push(C.exp.slice(2,7)+' 이번');v.push(C.ratio_d1)}
+  if(isCur&&C.ratio_d1!=null){lab.push(C.exp.slice(2,7)+(C.exp>=kstToday()?' 이번':''));v.push(C.ratio_d1)}
   lineChart($('#roll-hist'),{dates:lab,series:[{n:'롤오버율',c:'var(--s1)',v:v}],h:170,dec:1,unit:'%',short:true,labels:true,title:'만기별 롤오버율(만기 전날 마감)'});
   var row=function(e,r,n1,x1,rl,why){return '<tr><td>'+e+'</td><td class="num">'+(r==null?'–':f(r,1)+'%')+'</td><td class="num">'+rct(n1)+'</td><td class="num">'+rct(x1)+'</td><td class="num">'+(rl==null?'<span class="mut">'+(why||'–')+'</span>':rct(rl))+'</td></tr>'};
   var t='<tr><th>만기(근월물→차월물)</th><th>롤오버율</th><th>근월물 미결제(전날)</th><th>차월물 미결제(전날)</th><th>이월 물량(5거래일)</th></tr>';
   if(isCur){var y=C.days[C.days.length-1],nxv=y?y.next:null,rl=C.next_d5!=null&&nxv!=null?nxv-C.next_d5:null;
-    t+=row(C.exp.slice(2)+' ('+ymLab(C.ym)+'→'+ymLab(C.next)+') 이번',C.ratio_d1,C.near_d1,C.next_d1,rl,C.next_d5==null?'확인 불가':'')}
-  H.slice(-8).reverse().forEach(function(h){t+=row(h.exp.slice(2)+' ('+ymLab(h.ym)+'→'+ymLab(h.next)+')',h.ratio,h.near_d1,h.next_d1,h.rolled)});
+    t+=row(C.exp.slice(2)+' ('+ymLab(C.ym)+'→'+ymLab(C.next)+')'+(C.exp>=kstToday()?' 이번':' · 장중 기록'),C.ratio_d1,C.near_d1,C.next_d1,rl,C.next_d5==null?'확인 불가':'')}
+  H.slice(-8).reverse().forEach(function(h){t+=row(h.exp.slice(2)+' ('+ymLab(h.ym)+'→'+ymLab(h.next)+')'+(h.src?' · '+h.src:''),h.ratio,h.near_d1,h.next_d1,h.rolled)});
   $('#roll-tbl').innerHTML=t;
   $('#roll-note').textContent='최근 4번 평균 '+f(R.avg4,1)+'% · 12번(3년) '+f(R.avg12,1)+'% · 2008년부터 '+R.n+'번. 롤오버율은 만기 전날 마감 기준입니다(만기일 마감에는 만기 월물 미결제가 정산으로 0이 됨). 이월 물량 = 차월물 미결제가 만기 5거래일 전 마감부터 만기일 마감까지 늘어난 양'+(isCur?'(이번 만기는 마지막 수집 '+(C.days[C.days.length-1]||{}).asof+'까지)':'')+'. 투자자별 롤오버는 확인 불가. 출처: '+R.src+'.'}
 function rtDraw(){
