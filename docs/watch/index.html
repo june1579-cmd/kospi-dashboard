@@ -68,7 +68,7 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 </style>
 <div class="top">
   <div><h1>관심 100칸</h1><p class="mut sm" style="margin:2px 0 0">한 줄 5칸 × 20줄 — 칸마다 종목·지수·선물·나스닥·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·호가 10단계 합을 봅니다 · 칸 구성은 기기(브라우저)마다 따로 저장 · 칸은 끌어서 옮김(휴대폰은 꾹 누른 뒤)</p></div>
-  <div class="bar"><button type="button" id="b-edit" aria-pressed="false">편집</button><button type="button" id="b-dev" title="이 기기 목록 코드·다른 기기 목록 가져오기">이 기기</button><button type="button" id="b-al" title="목표가 알림 · 목소리 · 속도">알림</button><button type="button" id="b-pin">비밀번호</button><button type="button" id="b-theme" aria-label="밝기 바꾸기">밝기</button></div>
+  <div class="bar"><label class="cols" title="한 줄에 보일 칸 수(1~20) — 이 기기에 저장">한 줄 <select id="b-cols" aria-label="한 줄 칸 수"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select>칸</label><button type="button" id="b-edit" aria-pressed="false">편집</button><button type="button" id="b-dev" title="이 기기 목록 코드·다른 기기 목록 가져오기">이 기기</button><button type="button" id="b-al" title="목표가 알림 · 목소리 · 속도">알림</button><button type="button" id="b-pin">비밀번호</button><button type="button" id="b-theme" aria-label="밝기 바꾸기">밝기</button></div>
 </div>
 <p class="snap" id="snap" hidden></p>
 <p class="err" id="err" hidden></p>
@@ -79,7 +79,10 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 <div class="legend"><span><i style="background:var(--dn)"></i>매도 잔량·순매도·하락</span><span><i style="background:var(--up)"></i>매수 잔량·순매수·상승</span><span>창 = 외국계 창구 순매수 · 프 = 프로그램 순매수 · 외·기·개 = 외국인·기관·개인(장중 가집계, 마감 뒤 확정)</span></div>
 
 <style>
-.wt .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.wt .grid{display:grid;grid-template-columns:repeat(var(--cols,5),minmax(0,1fr));gap:6px}   /* 2026-12-10 사용자 "칸 갯수 조절 기능 추가, 예) 한 줄에 1개 부터 20개까지" — 한 줄 칸 수(기기마다) */
+.wt .grid[data-dense="1"]{gap:3px}.wt .grid[data-dense="1"] .cell{padding:4px 4px 3px;border-radius:7px;min-height:118px}
+.wt .grid[data-dense="2"]{gap:2px}.wt .grid[data-dense="2"] .cell{padding:2px 2px 2px;border-radius:5px;min-height:96px}.wt .grid[data-dense="2"] .cell .x{width:16px;height:16px;line-height:13px;font-size:11px}
+.bar .cols{display:inline-flex;align-items:center;gap:3px;font-size:13px;color:var(--mut);white-space:nowrap}.bar .cols select{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:3px 4px;min-height:30px}
 .wt .cell{position:relative;container-type:inline-size;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 7px 5px;min-height:150px;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;gap:2px;user-select:none;-webkit-tap-highlight-color:transparent}
 .wt .cell.empty{background:transparent;border-style:dashed;align-items:center;justify-content:center;color:var(--mut)}
 .wt .cell.empty .plus{font-size:22px;line-height:1}.wt .cell.empty .no{font-size:11px}
@@ -116,7 +119,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .wt .cell .vbar i.u{background:var(--up)}.wt .cell .vbar i.d{background:var(--dn)}
 .wt .cell iframe.vsrc{position:absolute;left:-10000px;top:0;width:560px;height:240px;border:0;opacity:0;pointer-events:none}
 @container (max-width:118px){
-  .wt .cell .cd,.wt .cell .bd,.wt .cell .obn,.wt .cell .tm span:last-child{display:none}
+  .wt .cell .cd,.wt .cell .bd{font-size:9px}.wt .cell .bd{padding:0 2px}.wt .cell .obn{font-size:9.5px}.wt .cell .h{flex-wrap:wrap;column-gap:3px;row-gap:0}.wt .cell .h .nm{flex:1 1 100%}   /* 2026-12-10 '항상 다 보이게' — 숨기지 않고 작게, 이름은 한 줄을 다 쓰고 코드·표시는 아랫줄로 */
   .wt .cell .nm{font-size:11px;line-height:1.2;letter-spacing:-.2px}.wt .cell .px{font-size:11.5px}.wt .cell .rt{font-size:11.5px}
   .wt .cell .pr{flex-direction:column;align-items:flex-start;gap:0}
   .wt .cell svg.sp{height:30px}.wt .cell .iv{font-size:10px}.wt .cell .tm{font-size:10px}
@@ -126,6 +129,14 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   .wt .cell .aw{display:none}.wt .cell .an{display:inline}
 }
 @container (min-width:200px){.wt .cell svg.sp{height:56px}.wt .cell .px{font-size:17px}}
+@container (max-width:90px){.wt .cell .nm{font-size:10px}.wt .cell .px,.wt .cell .rt{font-size:10.5px}.wt .cell .cd,.wt .cell .bd,.wt .cell .alb{font-size:8.5px}
+  .wt .cell .iv,.wt .cell .tm,.wt .cell .obn,.wt .cell .gx,.wt .cell .gs{font-size:9px}.wt .cell svg.sp{height:24px}.wt .cell .ob{height:5px}}
+@container (max-width:66px){.wt .cell .nm{font-size:9px;letter-spacing:-.3px}.wt .cell .px,.wt .cell .rt{font-size:9.5px}.wt .cell .cd,.wt .cell .bd,.wt .cell .alb{font-size:7.5px}
+  .wt .cell .iv,.wt .cell .tm,.wt .cell .obn,.wt .cell .gx,.wt .cell .gs{font-size:8px}.wt .cell svg.sp{height:20px}.wt .cell .ob{height:4px}}
+@container (max-width:48px){.wt .cell .nm{font-size:8px}.wt .cell .px,.wt .cell .rt{font-size:8.5px}.wt .cell .cd,.wt .cell .bd,.wt .cell .alb{font-size:6.5px}
+  .wt .cell .iv,.wt .cell .tm,.wt .cell .obn,.wt .cell .gx,.wt .cell .gs{font-size:7px}.wt .cell svg.sp{height:16px}}
+@container (max-width:34px){.wt .cell .nm{font-size:7px;letter-spacing:-.4px}.wt .cell .px,.wt .cell .rt{font-size:7.5px}.wt .cell .cd,.wt .cell .bd,.wt .cell .alb{font-size:6px}
+  .wt .cell .iv,.wt .cell .tm,.wt .cell .obn,.wt .cell .gx,.wt .cell .gs{font-size:6px}.wt .cell svg.sp{height:12px}}
 @media (max-width:640px){.wt{padding:8px 6px 36px}.wt .grid{gap:4px}.wt .cell{padding:4px 4px 3px;border-radius:8px;min-height:128px}.wt .cell .x{width:22px;height:22px;line-height:18px;font-size:13px}}
 </style>
 <div class="grid" id="grid" aria-label="관심 100칸"></div>
@@ -269,7 +280,14 @@ const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({'&': 
 const nf0 = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 0});
 const nf2 = new Intl.NumberFormat('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const cls = (x) => x > 0 ? 'up' : x < 0 ? 'dn' : '';
-const kindOf = (c) => !c ? null : c.k === 's' ? 's' : (SP[c.c] || {}).k || 's';
+const kindOf = (c) => !c ? null : c.k === 's' ? 's' : (SP[c.c] || {}).k || (String(c.c).startsWith('U_') ? 'u' : 's');   // U_기호 = 미국 종목(2026-12-10)
+// ── 한 줄 칸 수(1~20, 기기마다 — 중계에 칸과 함께 저장, 이 브라우저에도 사본) ──
+let COLS = 5;                 // 시작할 때 이 브라우저 사본(cols:채널)으로, 중계 값이 오면 그것으로
+function applyCols(n) {
+  n = Math.max(1, Math.min(20, Math.round(+n) || 5)); COLS = n; store.set('cols:' + CH, n);
+  const g = document.getElementById('grid'); if (g) { g.style.setProperty('--cols', n); g.dataset.dense = n >= 14 ? '2' : n >= 9 ? '1' : '0'; }
+  const sel = document.getElementById('b-cols'); if (sel) sel.value = String(n);
+}
 const fmtP = (kind, p) => p == null ? '—' : kind === 's' ? nf0.format(p) : nf2.format(p);
 const nf3 = new Intl.NumberFormat('ko-KR', {minimumFractionDigits: 3, maximumFractionDigits: 3});
 const fmtG = (key, p) => { if (p == null || !isFinite(p)) return '—'; const u = (SP[key] || {}).u; return u === '$' ? '$' + nf2.format(p) : u === '%' ? nf3.format(p) + '%' : nf2.format(p); };   // 세계 지수 값
@@ -337,7 +355,7 @@ function mount(i) {
     drawn[i] = 0; upd(i); alBadge(i);
     return;
   }
-  const cd = kind === 's' ? c.c : kind === 'f' ? '' : kind === 'u' ? '' : '';
+  const cd = kind === 's' ? c.c : kind === 'f' ? '' : kind === 'u' ? (String(c.c).startsWith('U_') && nm !== usSym(c.c) ? usSym(c.c) : '') : '';   // 미국 종목은 기호(예 AAPL, 이름이 기호면 생략)
   el.innerHTML = `${x}<div class="h"><span class="nm">${esc(nm)}</span>${cd ? `<span class="cd">${esc(cd)}</span>` : ''}<span class="bd" data-f="bd" hidden></span><span class="alb" data-f="alb" hidden></span></div>
 <div class="pr"><span class="px" data-f="px">—</span><span class="rt" data-f="rt">—</span></div>
 <svg class="sp" data-f="sp" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -544,7 +562,7 @@ function decSA(items) {
 function liveTail(key, o) {
   const s = SER[key]; if (!s || !s.b || o.p == null) return;
   const m = Math.floor(Date.now() / 60000);
-  if (SP[key] && SP[key].k === 'u') { s.x1 = m; s.x0 = m - 1200; }
+  if ((SP[key] && SP[key].k === 'u') || String(key).startsWith('U_')) { s.x1 = m; s.x0 = m - 1200; }
   if (m < s.x0 || m > s.x1 + 1) return;
   s.tail.set(m, Math.round((o.p / s.b - 1) * 10000));
   if (s.tail.size > 900) { const ks = [...s.tail.keys()].sort((a, b) => a - b); for (const kk of ks.slice(0, 200)) s.tail.delete(kk); }
@@ -589,6 +607,7 @@ async function loadCfg() {
     const r = await fetch(`${RELAY}/cfg?ch=${CH}&dev=${DEV}`, {cache: 'no-store'}); const j = await r.json();
     if (!j || !j.ok) throw new Error((j && j.why) || 'cfg');
     pinSet = !!j.pin; openEdit = !!j.open; applyOpen(); showErr('');
+    if (j.cols) applyCols(j.cols);
     if (Array.isArray(j.cells)) { applyCfg(j.cells, j.v); return; }
     // 이 기기는 처음(또는 30일 넘게 안 열어 지워짐) — 이 브라우저에 남은 칸 → 지금까지 같이 쓰던 칸 → 기본 1번 줄 순서로 시작해 이 기기 목록으로 저장
     let start = (cacheGet() || {}).cells || null, from = '이 브라우저에 남아 있던 칸';
@@ -695,7 +714,7 @@ const alT = (ms, md) => { const k = new Date(ms + 9 * 3600e3).toISOString(); ret
 const AL_EN = {VERDICT: 'Market verdict', KOSPI: 'KOSPI', KOSDAQ: 'KOSDAQ', K200: 'KOSPI 200', K200F: 'KOSPI 200 futures', QQQ: 'Q Q Q', SOXX: 'S O X X', NVDA: 'NVIDIA', MU: 'Micron', SKHY: 'SK hynix A D R'};
 for (const [c, v] of Object.entries(SP)) if (v.k === 'g') AL_EN[c] = v.en;     // 세계 지수 목소리 이름(영어)
 let VPROB = null;
-const alKind = (key) => key === 'VERDICT' ? 'v' : SP[key] ? SP[key].k : 's';
+const alKind = (key) => key === 'VERDICT' ? 'v' : SP[key] ? SP[key].k : String(key).startsWith('U_') ? 'u' : 's';
 const alName = (key) => (SP[key] && SP[key].n) || ((cells.find((c) => c && c.c === key) || {}).n) || key;
 const alVal = (key) => key === 'VERDICT' ? VPROB : (Q[key] && Q[key].p != null ? +Q[key].p : null);
 function alFmt(key, v) { if (v == null || !isFinite(v)) return '—'; const k = alKind(key); return k === 's' ? nf0.format(v) + '원' : k === 'u' ? '$' + nf2.format(v) : k === 'v' ? v.toFixed(1) + '%' : k === 'g' ? fmtG(key, v) : nf2.format(v); }
@@ -1010,7 +1029,7 @@ async function save(next, why) {
     let pin = openEdit ? null : store.get('pin');
     for (let tries = 0; tries < 3; tries++) {
       if (!openEdit && !pin) { pin = await askPin(); if (!pin) return false; }
-      const body = {cells: next, v: cfgV}; if (!openEdit) body.pin = pin;
+      const body = {cells: next, v: cfgV, cols: COLS}; if (!openEdit) body.pin = pin;      // 한 줄 칸 수도 이 기기 것으로 함께
       const r = await post(body);
       if (r.ok) { if (!openEdit) { store.set('pin', pin); pinSet = true; } applyCfg(next, r.j.v); toast(why + ' — 저장됨'); return true; }
       if (openEdit && r.status === 400 && r.j && /비밀번호/.test(r.j.why || '')) { openEdit = false; applyOpen(); continue; }   // 다시 잠긴 채널이면 비밀번호를 묻는다
@@ -1025,9 +1044,20 @@ function removeAt(i) { if (!cells[i]) return; const nm = cells[i].n || cells[i].
 
 // ── 넣기(검색) ──
 let MASTER = null, MASTER_N = null, addIdx = null;
+// 2026-12-10 사용자 "미국 종목 추가" — 나스닥·뉴욕·아멕스 주식·ETF·ADR 전부(data/us_master.json, 처음 찾을 때 한 번 읽음). [기호, 한국어 이름, 영어 이름, 거래소, 종류]
+let USM = null, USM_N = null, USM_L = null;
+const usSym = (code) => String(code).slice(2).replace(/_/g, '/');
+const US_X = {NAS: '나스닥', NYS: '뉴욕', AMS: '아멕스'}, US_T = {S: '주식', D: 'ADR', E: 'ETF', N: 'ETN 등'}, US_T_ORD = {S: 0, D: 1, E: 2, N: 3};
+async function loadUS() {
+  if (USM) return;
+  try { const j = await (await fetch('data/us_master.json', {cache: 'force-cache'})).json(); USM = j.s || []; USM_L = USM.map((r) => String(r[0]).toLowerCase()); USM_N = USM.map((r) => norm(r[0] + ' ' + r[1] + ' ' + r[2])); }
+  catch (e) { USM = []; USM_L = []; USM_N = []; }
+  if ($('d-add').open) renderRes($('da-q').value);
+}
 const SP_LIST = Object.entries(SP).map(([c, v]) => ({k: 'x', c, n: v.n, al: v.al || '', g: v.k === 'g', tag: v.k === 'v' ? '통합 결론 판' : v.k === 'i' ? '지수' : v.k === 'f' ? '선물(주간·야간 자동)' : v.k === 'g' ? `세계 지수 · ${v.g}${v.f ? ' · 닫힌 동안 선물 함께' : ''}${c === 'GTOPIX' ? ' · 토픽스를 따르는 ETF 값' : c === 'GWTI' || c === 'GGOLD' ? ' · 근월물 선물' : ''}` : ADR[c] ? `미국 나스닥 ADR ${c} · 10주 = 본주 1주` : '미국'}));
 async function openAdd(i) {
   addIdx = i; $('da-sub').textContent = `${i + 1}번 칸${i < 40 ? ' · 위쪽 40칸(호가 즉시)' : ''}`; $('da-q').value = ''; renderRes(''); $('d-add').showModal(); setTimeout(() => $('da-q').focus(), 60);
+  loadUS();
   if (!MASTER) { try { const r = await fetch('data/master.json', {cache: 'force-cache'}); const j = await r.json(); MASTER = j.s || []; MASTER_N = MASTER.map((s) => norm(s[1])); renderRes($('da-q').value); } catch (e) { MASTER = []; MASTER_N = []; renderRes($('da-q').value); } }
 }
 const norm = (t) => String(t).toLowerCase().replace(/\s+/g, '');
@@ -1059,9 +1089,23 @@ function renderRes(q) {
     head = `<li class="mut sm" style="padding:4px 4px 6px">검색어 ‘${esc(String(q).trim())}’ — ${all.length ? `들어간 종목 <b>${all.length}개</b> 모두${parts ? `(${parts})` : ''}` : '들어간 종목이 없습니다'}${words.length > 1 ? ' · 낱말이 모두 들어간 것' : ''}</li>`;
   }
   else if (n && !MASTER) head = '<li class="mut sm" style="padding:6px 4px">종목 목록 읽는 중…</li>';
+  if (n && USM) {                 // 미국 — 기호가 똑같은 것 → 기호로 시작 → 이름에 낱말이 모두 들어간 것, 같은 무리 안에서 주식 → ADR → ETF → ETN, 그다음 기호순
+    const ex = [], st = [], co = [], have = new Set(out.map((s) => s.c));
+    for (let i = 0; i < USM.length; i++) { const l = USM_L[i]; if (l === n) ex.push(USM[i]); else if (l.startsWith(n)) st.push(USM[i]); else if (hasAll(USM_N[i])) co.push(USM[i]); }
+    const ord = (a, b) => ((US_T_ORD[a[4]] ?? 4) - (US_T_ORD[b[4]] ?? 4)) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+    const us = [...ex.sort(ord), ...st.sort(ord), ...co.sort(ord)], cntU = {};
+    const rows = us.map((r) => { const sp = SP[r[0]] && SP[r[0]].k === 'u' ? r[0] : null; cntU[r[4]] = (cntU[r[4]] || 0) + 1;   // QQQ·SOXX·엔비디아·마이크론·SK하이닉스 ADR 은 원래 칸 그대로
+      return {k: 'x', c: sp || 'U_' + r[0].replace(/\//g, '_'), n: sp ? SP[sp].n : /[가-힣]/.test(r[1] || '') ? r[1] : r[0], show: r[1] || r[0], m: sp ? '' : r[3], tag: `미국 ${US_X[r[3]] || r[3]} ${US_T[r[4]] || ''} · ${r[0]}${r[2] && r[2] !== r[1] ? ' · ' + r[2] : ''}`}; }).filter((x) => !have.has(x.c));
+    if (rows.length) {
+      const exN = ex.length ? rows.slice(0, ex.length).filter(Boolean) : [];
+      out.splice(out.findIndex((s) => s.k === 's') < 0 ? out.length : out.findIndex((s) => s.k === 's'), 0, ...exN);   // 기호가 똑같은 미국 종목은 국내 종목 앞에
+      out.push(...rows.slice(exN.length));
+    }
+    head += `<li class="mut sm" style="padding:2px 4px 6px">미국 ${us.length ? `<b>${us.length}개</b>(${Object.keys(cntU).sort((a, b) => US_T_ORD[a] - US_T_ORD[b]).map((k) => `${US_T[k]} ${cntU[k]}`).join(' · ')}) — 기호·한국어·영어 이름으로` : '들어간 종목 없음'}</li>`;
+  } else if (n && !USM) head += '<li class="mut sm" style="padding:2px 4px 6px">미국 종목 목록 읽는 중…</li>';
   else if (!n) out.push({hint: 1});
-  $('da-res').innerHTML = head + out.map((s, j) => s.hint ? `<li class="mut sm" style="padding:6px 4px">종목 이름이나 코드를 넣으면 그 말이 들어간 코스피·코스닥 주식·ETF·리츠가 모두 나옵니다(띄어 쓰면 낱말이 모두 들어간 것)${MASTER ? '' : ' — 목록 읽는 중…'}. 세계 지수도 이름으로 찾습니다 — 예: S&amp;P, 나스닥, 다우, 닛케이, 항셍, DAX, 달러, 금리, 유가, 금.</li>` :
-    `<li><button type="button" data-j="${j}" ${used.has(s.c) ? 'aria-disabled="true"' : ''}><span>${hl(s.n, words)}</span><span>${esc(s.tag)}${used.has(s.c) ? ' · 이미 있음' : ''}</span></button></li>`).join('');
+  $('da-res').innerHTML = head + out.map((s, j) => s.hint ? `<li class="mut sm" style="padding:6px 4px">종목 이름이나 코드를 넣으면 그 말이 들어간 코스피·코스닥 주식·ETF·리츠가 모두 나옵니다(띄어 쓰면 낱말이 모두 들어간 것)${MASTER ? '' : ' — 목록 읽는 중…'}. 미국 주식·ETF·ADR 도 기호·이름으로 찾습니다 — 예: AAPL, 애플, 테슬라, SPY, TSMC. 세계 지수도 이름으로 찾습니다 — 예: S&amp;P, 나스닥, 다우, 닛케이, 항셍, DAX, 달러, 금리, 유가, 금.</li>` :
+    `<li><button type="button" data-j="${j}" ${used.has(s.c) ? 'aria-disabled="true"' : ''}><span>${hl(s.show || s.n, words)}</span><span>${esc(s.tag)}${used.has(s.c) ? ' · 이미 있음' : ''}</span></button></li>`).join('');
   $('da-res').scrollTop = 0;
   $('da-res').onclick = (e) => { const b = e.target.closest('button[data-j]'); if (!b) return; const s = out[+b.dataset.j]; addItem(s); };
 }
@@ -1098,7 +1142,7 @@ function renderDetail(full) {
   const i = detIdx; if (i == null) return; const c = cells[i]; if (!c) { $('d-det').close(); return; }
   const kind = kindOf(c), key = c.c, o = Q[key] || {}, nm = (c.k === 'x' && SP[key] && SP[key].n) || c.n || key;
   $('dt-h').textContent = nm;
-  $('dt-sub').textContent = `${i + 1}번 칸 · ${kind === 's' ? key + (c.m ? (c.m === 'K' ? ' · 코스피' : ' · 코스닥') : '') : kind === 'v' ? '통합 결론 판' : kind === 'g' ? '세계 지수 · ' + ((SP[key] || {}).g || '') : kind === 'i' ? '지수' : kind === 'f' ? '코스피200 선물 ' + (o.ss === 'night' ? '야간' : '주간') + (o.code ? ' · ' + o.code : '') : '미국'}${o.t ? ' · ' + o.t : ''}`;
+  $('dt-sub').textContent = `${i + 1}번 칸 · ${kind === 's' ? key + (c.m ? (c.m === 'K' ? ' · 코스피' : ' · 코스닥') : '') : kind === 'v' ? '통합 결론 판' : kind === 'g' ? '세계 지수 · ' + ((SP[key] || {}).g || '') : kind === 'i' ? '지수' : kind === 'f' ? '코스피200 선물 ' + (o.ss === 'night' ? '야간' : '주간') + (o.code ? ' · ' + o.code : '') : String(key).startsWith('U_') ? `미국 ${US_X[c.m] || ''} · ${usSym(key)}` : '미국'}${o.t ? ' · ' + o.t : ''}`;
   if (kind === 'v') {
     if (full) $('dt-body').innerHTML = `<div class="big" id="vd-big"></div><div class="ob vbar" id="vd-bar" style="height:8px;margin:4px 0 8px"><i class="u" style="width:50%"></i><i class="d" style="width:50%"></i></div>
 <div class="fig" id="vd-fig"><svg id="vd-svg" role="img" aria-label="오늘 장중 상승 확률 선"></svg></div><div class="tip" id="vd-tip">그래프를 누르거나 훑으면 그 시각의 상승 확률·코스피가 보입니다.</div><div class="mut sm" id="vd-info"></div>
@@ -1195,6 +1239,8 @@ async function initStatic() {
   const cf = SNAP.cfg || {}; applyCfg(cf.cells || Array(100).fill(null), cf.v || 0);
   if (SNAP.sa) onMsg(SNAP.sa); if (SNAP.q) onMsg(SNAP.q); renderStatus(); drawVerdicts();
 }
+{ const v = Math.round(+store.get('cols:' + CH)); applyCols(v >= 1 && v <= 20 ? v : 5); }
+$('b-cols').onchange = (e) => { applyCols(e.target.value); if (!STATIC && cfgV) save(cells.slice(), `한 줄 ${COLS}칸`); };   // 바꾸면 바로 보이고 이 기기 것으로 저장
 if (STATIC) initStatic(); else { loadCfg().then(connect); alLoadRemote(); }
 window.addEventListener('resize', () => { for (const k in drawn) drawn[k] = 0; schedule(['*']); });
 }

@@ -68,7 +68,17 @@ GL = {   # 2026-12-10 사용자 "전세계 지수도 추가" — 칸 열쇠: (�
     'GGOLD': ('금', 'GC=F', '', '', '뉴욕', '$', ''),
 }
 SPECIAL.update({k_: v_[0] for k_, v_ in GL.items()})
-ADR = {'SKHY': ('000660', 10)}      # 2026-12-10 사용자 "하이닉스 adr" — 나스닥 SKHY, ADR 10주 = 본주 1주(공시). 본주 값·원달러로 본주 환산 차이를 웹판이 계산
+ADR = {'SKHY': ('000660', 10)}
+# 2026-12-10 사용자 "미국 종목 추가" — 나스닥·뉴욕·아멕스 주식·ETF·ADR 전부(docs/watch/data/us_master.json, watch/us_master.py 가 매일 아침 새로 만듦).
+#   칸 코드는 'U_' + 기호('/'→'_', 세계 지수 열쇠와 겹치지 않게), 칸의 m 은 거래소(NAS·NYS·AMS). 목록에 없는(새로 상장한) 기호는 NAS→NYS→AMS 차례로 시험해 맞는 곳을 기억.
+def _load_usm():
+    try:
+        j = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'watch', 'data', 'us_master.json'), encoding='utf-8'))
+        return {'U_' + r[0].replace('/', '_'): (r[0], r[3], r[1] or r[0]) for r in j.get('s') or [] if len(r) >= 4}
+    except Exception: return {}
+USM = _load_usm()
+US_DAY = {'NAS': 'BAQ', 'NYS': 'BAY', 'AMS': 'BAA'}        # 한국 낮 미국 주간거래(대체거래소) 거래소 코드
+is_us = lambda key: key in US_SYM or str(key).startswith('U_')      # 2026-12-10 사용자 "하이닉스 adr" — 나스닥 SKHY, ADR 10주 = 본주 1주(공시). 본주 값·원달러로 본주 환산 차이를 웹판이 계산
 IDX_CODE = {'KOSPI': '0001', 'KOSDAQ': '1001', 'K200': '2001'}
 DEFAULT = [{'k': 'x', 'c': c, 'n': SPECIAL[c]} for c in ('VERDICT', 'KOSPI', 'K200F', 'KOSDAQ', 'QQQ')] + [None] * 95
 GB = {'1': '09:30', '2': '10:00', '3': '11:20', '4': '13:20', '5': '14:30'}
@@ -127,6 +137,7 @@ class St:
     dirty = set(); inv_dirty = set(); mk_dirty = False; sa_now = True
     feeds = {}; ws = {'on': False, 'n': 0, 'msgs': 0, 'why': '시작 전'}
     usx_seen = {}; fx = None             # usx 채널이 값을 준 미국 종목별 마지막 시각 · 원달러 {r, at, src}
+    us_i = 0; us_ex = {}                 # 2026-12-10 미국 종목 돌기 자리 · 목록에 없는 기호의 거래소 기억
     t0 = 0.0                             # 이 작업이 값을 받기 시작한 때(목표가 알림은 이 뒤에 받은 값으로만)
     cad = {}; started = False; stop = False; newer = None; ws_resync = False
     est_last = None; fin_last = None; sent = 0; last_q_msg = None; last_sa_msg = None
@@ -146,7 +157,7 @@ def apply_cfg(cells, v):
         if c.get('k') == 's':
             if c['c'] not in st: st.append(c['c'])
             if i < TOP and c['c'] not in top: top.append(c['c'])
-        elif c.get('k') == 'x' and c['c'] in SPECIAL: sp.add(c['c'])
+        elif c.get('k') == 'x' and (c['c'] in SPECIAL or str(c['c']).startswith('U_')): sp.add(c['c'])
     return apply_lists(st, top, sp, v, cells)
 
 
@@ -155,7 +166,7 @@ def apply_union(j, cells=None):
     ok = lambda c: isinstance(c, str) and 0 < len(c) <= 12
     st = [c for c in (j.get('stocks') or []) if ok(c)][:300]
     top = [c for c in (j.get('top') or []) if ok(c) and c in st][:TOP]
-    sp = {c for c in (j.get('specials') or []) if c in SPECIAL}
+    sp = {c for c in (j.get('specials') or []) if c in SPECIAL or (isinstance(c, str) and c.startswith('U_') and 2 < len(c) <= 12)}
     S.union_info = {'devs': j.get('devs'), 'over': len(j.get('over') or [])}
     cs = j.get('cells') if isinstance(j.get('cells'), list) and len(j['cells']) == 100 else cells
     return apply_lists(st, top, sp, j.get('v', 0), cs)
@@ -171,7 +182,7 @@ def apply_lists(st, top, sp, v, cells=None):
         changed = (st != S.stocks or top != S.top or sp != S.specials)
         S.stocks, S.top, S.specials = st, top, sp
         for code in list(S.q):
-            if code not in SPECIAL and code not in st: S.q.pop(code, None); S.inv.pop(code, None); S.ser.pop(code, None)
+            if code not in SPECIAL and code not in st and code not in sp: S.q.pop(code, None); S.inv.pop(code, None); S.ser.pop(code, None)
         if changed:
             S.ws_resync = True; S.sa_now = True
             for key in list(S.q):
@@ -191,7 +202,7 @@ def dom(key, d):
             sd = (n - timedelta(days=1)).date() if n.hour < 12 else n.date()
             return at_min(sd, '18:00'), at_min(sd, '18:00') + 12 * 60
         return at_min(d, '08:45'), at_min(d, '15:45')
-    if key in US_SYM:
+    if is_us(key):
         m = int(time.time() // 60); return m - 20 * 60, m
     return at_min(d, '08:00'), at_min(d, '20:00')
 
@@ -205,11 +216,11 @@ def put_pt(key, p, base=None, ts=None, ss=None):
     m = int((ts or time.time()) // 60); d = now().date()
     with S.lock:
         s = S.ser.get(key)
-        if s is not None and key not in US_SYM and not (s['x0'] - 60 <= m <= s['x1'] + 60) and dom(key, d)[0] != s['x0']: s = None   # 날·세션이 바뀜
+        if s is not None and not is_us(key) and not (s['x0'] - 60 <= m <= s['x1'] + 60) and dom(key, d)[0] != s['x0']: s = None   # 날·세션이 바뀜
         if s is None or (ss and s.get('ss') != ss):
             x0, x1 = dom(key, d); s = S.ser[key] = {'x0': x0, 'x1': x1, 'b': base, 'ss': ss, 'pts': {}}
         if base: s['b'] = base
-        if key in US_SYM:
+        if is_us(key):
             s['x1'] = int(time.time() // 60); s['x0'] = s['x1'] - 20 * 60
             for k0 in [k0 for k0 in s['pts'] if k0 < s['x0']]: s['pts'].pop(k0, None)
         if s['x0'] <= m <= s['x1'] + 1: s['pts'][m] = p
@@ -385,6 +396,13 @@ def do_us(k, sym, ex='NAS'):
     return out
 
 
+def us_route(key):
+    """칸 열쇠 → (기호, 거래소). 목록에 없으면 기호는 '_'→'/', 거래소는 시험해 맞춘 곳(없으면 None)"""
+    if key in US_SYM: return key, 'NAS'
+    if key in USM: return USM[key][0], USM[key][1]
+    return key[2:].replace('_', '/'), S.us_ex.get(key)
+
+
 def us_round(k, us, usx_fresh, usref):
     """미국 한 바퀴 — 호가 합(+ usx 가 값을 주지 않는 종목은 값까지). 야간 세션에는 대체거래소(BAQ) 호가, 그 세션 체결이 아직 없으면 값은 나스닥 쪽 마지막 체결"""
     try: ust, utd = USS.stage()
@@ -393,20 +411,26 @@ def us_round(k, us, usx_fresh, usref):
     if ust == 'overnight':
         try: on0 = USS.sessions(utd)['overnight'][0].astimezone(KST).strftime('%H:%M:%S')
         except Exception: on0 = None
-    for sym in us:
-        from_usx = usx_fresh and time.time() - S.usx_seen.get(sym, 0) < 30
-        v = do_us(k, sym, 'BAQ') if ust == 'overnight' else None
-        if v is not None and not (v.get('a') or v.get('d')): v = None                      # 대체거래소 호가가 비면 나스닥 쪽
+    for it in us:
+        key, sym, ex = it if isinstance(it, tuple) else (it, it, 'NAS')
+        if ex is None:                                                                     # 목록에 없는 기호 — 거래소를 차례로 시험해 기억
+            for ex_ in ('NAS', 'NYS', 'AMS'):
+                w = do_us(k, sym, ex_)
+                if w and 'p' in w: ex = S.us_ex[key] = ex_; break
+            if ex is None: continue
+        from_usx = key in US_SYM and usx_fresh and time.time() - S.usx_seen.get(key, 0) < 30
+        v = do_us(k, sym, US_DAY.get(ex, 'BAQ')) if ust == 'overnight' else None
+        if v is not None and not (v.get('a') or v.get('d')): v = None                      # 대체거래소 호가가 비면 본 거래소 쪽
         if v is not None and 'p' in v and not from_usx and not (on0 and v.get('tob') and on0 <= v['tob'] <= now().strftime('%H:%M:%S')):
-            w = do_us(k, sym, 'NAS')                                                       # 이 세션 체결이 아직 없음 — 값은 나스닥 쪽 마지막 체결
+            w = do_us(k, sym, ex)                                                          # 이 세션 체결이 아직 없음 — 값은 본 거래소 쪽 마지막 체결
             if w and 'p' in w: v['p'], v['kb'] = w['p'], w.get('kb') or v.get('kb')
-        if v is None: v = do_us(k, sym, 'NAS')
+        if v is None: v = do_us(k, sym, ex)
         if not v: continue
-        set_ob(sym, v.pop('a'), v.pop('d'), v.pop('a1'), v.pop('b1'), 'r', v.pop('tob', None))
+        set_ob(key, v.pop('a'), v.pop('d'), v.pop('a1'), v.pop('b1'), 'r', v.pop('tob', None))
         if 'p' in v and not from_usx:
-            kb = v.pop('kb', None); usref[sym] = kb or usref.get(sym)
-            b = usref.get(sym); r = round((v['p'] / b - 1) * 100, 3) if b else None
-            setq(sym, {'p': v['p'], 'b': b, 'r': r, 'bs': 'kis', 'live': True, 'stg': USS.NAMES.get(ust) if ust else None}, 'r'); put_pt(sym, v['p'], b)
+            kb = v.pop('kb', None); usref[key] = kb or usref.get(key)
+            b = usref.get(key); r = round((v['p'] / b - 1) * 100, 3) if b else None
+            setq(key, {'p': v['p'], 'b': b, 'r': r, 'bs': 'kis', 'live': True, 'stg': USS.NAMES.get(ust) if ust else None}, 'r'); put_pt(key, v['p'], b)
 
 
 def do_fx(k):
@@ -628,14 +652,20 @@ def rest_loop(k, A, H):
                 S.cad['fob'] = 5 if night else 3; continue
         # 4) 미국 — usx 채널이 값을 주는 종목(한국 낮 QQQ·SOXX·NVDA·MU)은 호가 합만 10초, 그 밖(밤 전부 · SK하이닉스 ADR)은 값+호가(5~10초).
         #    2026-12-10: 야간 세션(한국 낮 11:00~18:00, 여름 10:00~17:00)에는 대체거래소(BAQ) 호가 — 그 세션 체결이 아직 없으면 값은 나스닥 쪽 마지막 체결(애프터마켓)
-        us = [x for x in US_SYM if x in sp]
+        #    2026-12-10 사용자 "미국 종목 추가": 칸에 넣은 미국 종목(U_ 코드) 전부 — 한 번에 6개씩 돌아가며, 한 바퀴 = 밤 5초·낮 10초(한국 08~18시),
+        #    많으면 밤 0.5초·낮 1초 × 종목 수로 자동으로 늘림(한국 낮에는 국내 종목 몫을 남기려고 더 느리게). S.cad['us'] = 한 바퀴 초.
+        us = [(x, x, 'NAS') for x in US_SYM if x in sp] + [(c,) + us_route(c) for c in sorted(sp) if str(c).startswith('U_')]
         usx_fresh = time.time() - S.feeds.get('usx', 0) < 30
-        if us and t - last['us'] >= (10 if usx_fresh else 5):
-            last['us'] = t
-            us_round(k, us, usx_fresh, usref)
-            S.cad['us'] = 10 if usx_fresh else 5
-            if any(x in ADR for x in us) and t - last.get('fx', 0) >= 60: last['fx'] = t; do_fx(k)
-            continue
+        if us:
+            dayk = 8 <= now().hour < 18
+            base = 10 if (usx_fresh or dayk) else 5; rot = max(base, len(us) * (1.0 if dayk else 0.5)); step = rot * min(1.0, 6 / len(us))
+            if t - last['us'] >= step:
+                last['us'] = t
+                i0 = S.us_i % len(us); chunk = (us + us)[i0:i0 + min(6, len(us))]; S.us_i = i0 + len(chunk)
+                us_round(k, chunk, usx_fresh, usref)
+                S.cad['us'] = round(rot); S.cad['usn'] = len(us)
+                if any(x[0] in ADR for x in chunk) and t - last.get('fx', 0) >= 60: last['fx'] = t; do_fx(k)
+                continue
         # 5) 외국계 창구·프로그램 — 위쪽 40칸 90초, 나머지 300초(느릴 때 2배)
         if day_on and stocks:
             best = None
@@ -905,13 +935,14 @@ def al_load():
 def al_fmt(code, v):
     if v is None: return '—'
     if code in GL: u = GL[code][5]; return f'${v:,.2f}' if u == '$' else f'{v:,.3f}%' if u == '%' else f'{v:,.2f}'
-    if code in US_SYM: return f'${v:,.2f}'
+    if is_us(code): return f'${v:,.2f}'
     if code in SPECIAL: return f'{v:,.2f}'
     return f'{v:,.0f}원'
 
 
 def al_name(code):
     if code in SPECIAL: return SPECIAL[code]
+    if code in USM: return USM[code][2]
     with S.lock:
         n = (S.q.get(code) or {}).get('n')
         if not n:
@@ -951,7 +982,7 @@ def al_detail(code):
     elif code in ('KOSPI', 'KOSDAQ'):
         e = lambda x: '—' if fnum(x) is None else f'{fnum(x):+,.0f}억'
         if mk.get('f') is not None: iv = f"투자자 외 {e(mk.get('f'))} · 기 {e(mk.get('o'))} · 개 {e(mk.get('p'))}"
-    elif code not in SPECIAL and code not in US_SYM:
+    elif code not in SPECIAL and not is_us(code):
         out = []
         if v.get('fg'): out.append(f"창 {fq(v['fg'][0], 1)}")
         if v.get('pg'): out.append(f"프 {fq(v['pg'][0], 1)}")

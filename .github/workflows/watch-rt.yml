@@ -68,16 +68,17 @@ jobs:
           [ -n "$U_IN" ] && U="$U_IN"
           echo "mode=$M" >> "$GITHUB_OUTPUT"; echo "from=$F" >> "$GITHUB_OUTPUT"; echo "until=$U" >> "$GITHUB_OUTPUT"
           echo "시간대: $M · 시작 ${F:-바로} · 끝 $U"
-      - name: 검색용 종목 목록(낮 첫 토막·손으로 master)
+      - name: 검색용 종목 목록(낮 첫 토막·손으로 master) — 국내 + 미국(2026-12-10 사용자 "미국 종목 추가")
         if: ${{ contains(github.event.schedule || github.event.inputs.slot || '', '56 22') || github.event.inputs.task == 'master' }}
         run: |
-          python watch/master.py docs/watch/data/master.json || exit 0
-          git diff --quiet -- docs/watch/data/master.json && { echo "목록 그대로"; exit 0; }
+          python watch/master.py docs/watch/data/master.json || true
+          python watch/us_master.py docs/watch/data/us_master.json || true      # 종목이 바뀌었을 때만 새로 씀(날짜만 바뀌면 그대로)
+          git diff --quiet -- docs/watch/data/master.json docs/watch/data/us_master.json && { echo "목록 그대로"; exit 0; }
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          cp docs/watch/data/master.json "$RUNNER_TEMP/master.json"
+          cp docs/watch/data/master.json "$RUNNER_TEMP/master.json"; cp docs/watch/data/us_master.json "$RUNNER_TEMP/us_master.json"
           for i in 1 2 3; do
-            git fetch -q origin main && git reset -q --hard origin/main && cp "$RUNNER_TEMP/master.json" docs/watch/data/master.json
-            git add docs/watch/data/master.json; git commit -q -m "관심 100칸: 검색용 종목 목록 $(date +%F)" || exit 0
+            git fetch -q origin main && git reset -q --hard origin/main && cp "$RUNNER_TEMP/master.json" docs/watch/data/master.json && cp "$RUNNER_TEMP/us_master.json" docs/watch/data/us_master.json
+            git add docs/watch/data/master.json docs/watch/data/us_master.json; git commit -q -m "관심 100칸: 검색용 종목 목록(국내·미국) $(date +%F)" || exit 0
             git push -q origin HEAD:main && break || sleep 10
           done
       - name: 편집 비밀번호 지우기(손으로 reset_pin)
