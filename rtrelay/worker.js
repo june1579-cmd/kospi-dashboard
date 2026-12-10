@@ -105,7 +105,7 @@ export class Hub {
         const u = await this.union(ch); let old = null; try { old = JSON.parse((await this.loadBy(ch)).cfg || "null"); } catch {}
         if (!old || JSON.stringify(old.top || null) !== JSON.stringify(u.top) || JSON.stringify(old.stocks || null) !== JSON.stringify(u.stocks)) await this.pushUnion(ch, old && Array.isArray(old.cells) ? old.cells : cur.cells);
       }
-      return J({ ok: true, ch, dev: dev || undefined, v: cur ? cur.v : 0, at: cur ? cur.at : null, cells: cur ? cur.cells : null, pin: !!pinH && !open, open });
+      return J({ ok: true, ch, dev: dev || undefined, v: cur ? cur.v : 0, at: cur ? cur.at : null, cells: cur ? cur.cells : null, cols: cur && cur.cols ? cur.cols : null, pin: !!pinH && !open, open });
     }
     if (req.method !== "POST") return J({ ok: false, why: "GET·POST 만" }, 405);
     let b = {}; try { b = JSON.parse(await req.text()); } catch { return J({ ok: false, why: "글 꼴 오류" }, 400); }
@@ -116,7 +116,9 @@ export class Hub {
     if (!clean) return J({ ok: false, why: "칸은 100개, 칸마다 {k:s|x, c:코드, n:이름}" }, 400);
     if (b.v !== undefined && cur && Number(b.v) !== cur.v) return J({ ok: false, why: dev ? "다른 창에서 먼저 바뀜" : "다른 기기에서 먼저 바뀜", v: cur.v, at: cur.at, cells: cur.cells }, 409);
     let nv;
-    if (dev) { nv = { v: (cur ? cur.v : 0) + 1, at: new Date().toISOString(), seen: Date.now(), cells: clean }; await this.ctx.storage.put(key, nv); await this.pushUnion(ch, clean); }
+    // 2026-12-10 사용자 "칸 갯수 조절 기능 추가, 예) 한 줄에 1개 부터 20개까지" — 한 줄 칸 수(1~20)도 기기마다(안 보내면 앞 값 유지)
+    const cols = Number.isInteger(Number(b.cols)) && Number(b.cols) >= 1 && Number(b.cols) <= 20 ? Number(b.cols) : (cur && cur.cols) || null;
+    if (dev) { nv = { v: (cur ? cur.v : 0) + 1, at: new Date().toISOString(), seen: Date.now(), cells: clean, cols }; await this.ctx.storage.put(key, nv); await this.pushUnion(ch, clean); }
     else nv = await this.saveCfg(ch, clean);
     return J({ ok: true, v: nv.v, at: nv.at, open, first: open ? undefined : first });
   }
