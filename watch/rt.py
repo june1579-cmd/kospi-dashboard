@@ -821,7 +821,7 @@ def al_detail(code):
 
 
 def al_msg(code, t, v, r):
-    """(자세한 글 m — 카톡 한 통 190자 안쪽, 한 줄 s — 모음·하루 요약용 120자 안쪽)"""
+    """(자세한 글 m — 카톡 한 통 172자 안쪽, 한 줄 s — 모음·하루 요약용 120자 안쪽, 짧은 한 줄 c — 여러 개가 한 통에 안 들어갈 때 70자 안쪽)"""
     rate = '' if r is None else (f'Up {abs(r):.2f} percent' if r > 0 else f'Down {abs(r):.2f} percent' if r < 0 else 'Unchanged')
     nm, hm = al_name(code), now()
     ob, iv, pb = al_detail(code)
@@ -831,15 +831,17 @@ def al_msg(code, t, v, r):
     short_rate = '' if r is None else (f'Up {abs(r):.2f}%' if r > 0 else f'Down {abs(r):.2f}%' if r < 0 else '0.00%')
     sl = (f"{hm:%H:%M} {nm} {'↑' if t['d'] == 'u' else '↓'}{al_fmt(code, t['p'])} 도달 {al_fmt(code, v)}" + (f' {short_rate}' if short_rate else '')
           + (f' · 호가 매수 {pb:.0f}%' if pb is not None else '') + (f" · {iv.replace('투자자 ', '')}" if iv and not iv.startswith('야간') else ''))
-    return m[:172], sl[:120]
+    cv = lambda x: al_fmt(code, x).replace('원', '')
+    cl = f"{hm:%H:%M} {nm} {'↑' if t['d'] == 'u' else '↓'}{cv(t['p'])} → {cv(v)}" + (f' {short_rate}' if short_rate else '')
+    return m[:172], sl[:120], cl[:70]
 
 
 def al_post(dev, code, t, hit, v, r):
-    m = sl = ''
+    m = sl = cl = ''
     if hit > 0:
-        try: m, sl = al_msg(code, t, v, r)
-        except Exception as e: log('카톡 글 만들기 오류', type(e).__name__); m = sl = f"[관심 100칸] {code} 목표 {t['p']} 도달 · 지금 {v}"
-    try: return rpost(RELAY + '/alhit?ch=' + CH, {'dev': dev, 'code': code, 'p': t['p'], 'd': t['d'], 'hit': hit, 'v': v, 'r': r, 'm': m, 's': sl}, RKEY, timeout=8)
+        try: m, sl, cl = al_msg(code, t, v, r)
+        except Exception as e: log('카톡 글 만들기 오류', type(e).__name__); m = sl = cl = f"[관심 100칸] {code} 목표 {t['p']} 도달 · 지금 {v}"
+    try: return rpost(RELAY + '/alhit?ch=' + CH, {'dev': dev, 'code': code, 'p': t['p'], 'd': t['d'], 'hit': hit, 'v': v, 'r': r, 'm': m, 's': sl, 'c': cl}, RKEY, timeout=8)
     except urllib.error.HTTPError as e:
         if e.code == 404: ALS['need'] = True; return {'fresh': False}         # 그새 지운 목표
         log('울림 적기 실패', e.code); return None

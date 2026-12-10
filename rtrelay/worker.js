@@ -55,6 +55,8 @@ const cleanVs = (v) => {          // 목소리 설정(다른 창·알림 창이 
 //   km 'now' 닿을 때마다 바로 · 'dig' ki(1·5·15)분 모아 한 통 · 'day' 15:40 뒤 하루 요약 / kc 하루 최대(10·30·100통). 카카오톡 글 한 통 200자 한도.
 const KM = ["now", "dig", "day"], KI = [1, 5, 15], KC = [10, 30, 100];
 const kst = (ms) => { const d = new Date(ms + 9 * 3600e3), iso = d.toISOString(); return { day: iso.slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes(), hm: iso.slice(11, 16), md: iso.slice(5, 7) + "/" + iso.slice(8, 10) }; };
+const packBest = (head, items) => { const a = packMsgs(head, items.map((i) => i.s)); return a.length > 1 ? packMsgs(head, items.map((i) => i.c || i.s)) : a; };   // 자세한 한 줄로 한 통에 들어가면 그대로, 아니면 짧은 한 줄로(그래도 넘치면 이어서)
+const rng = (a, z, withDay) => withDay ? `${a.md} ${a.hm}${a.md === z.md && a.hm === z.hm ? "" : "~" + (z.md === a.md ? "" : z.md + " ") + z.hm}` : `${a.hm}${a.hm === z.hm ? "" : "~" + z.hm}`;
 const packMsgs = (head, lines) => { const out = []; let cur = head; for (const l of lines) { if ((cur + "\n" + l).length > 190) { out.push(cur); cur = "(이어서) " + l; } else cur += "\n" + l; } out.push(cur); return out.map((x) => x.slice(0, 200)); };
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 // PX_OPEN="1"(wrangler.toml, 2026-12-02 사용자 결정 "나만 보는 거야 상관없어 그냥 보이게 해")이면 기기 등록 없이 모두에게 시세까지 보낸다. 끄려면 값을 "0"으로.
@@ -168,7 +170,7 @@ export class Hub {
     let kq = false;
     if (hit > 0 && t.k === true && cur.kakao !== false && cur.on !== false && b.m) {
       const K0 = kst(Date.now()), qk = "akq:" + ch + ":" + b.dev, q = (await this.ctx.storage.get(qk)) || { day: K0.day, sent: 0, items: [], lastSum: K0.min >= 15 * 60 + 40 ? K0.day : "" };   // 15:40 뒤 처음 생긴 줄이면 오늘 요약은 지난 것으로
-      q.items = (q.items || []).concat([{ at: t.hit, code: b.code, p: t.p, d: t.d, m: String(b.m).slice(0, 190), s: String(b.s || b.m).slice(0, 120) }]).slice(-300);
+      q.items = (q.items || []).concat([{ at: t.hit, code: b.code, p: t.p, d: t.d, m: String(b.m).slice(0, 190), s: String(b.s || b.m).slice(0, 120), c: String(b.c || b.s || b.m).slice(0, 70) }]).slice(-300);
       await this.ctx.storage.put(qk, q); kq = true;
     }
     const msg = JSON.stringify({ type: "_alert", dh: (await sha("dev:" + b.dev)).slice(0, 16), code: b.code, p: t.p, d: t.d, hit: t.hit, v: isFinite(Number(b.v)) ? Number(b.v) : null, r: isFinite(Number(b.r)) && b.r !== null ? Number(b.r) : null, av: cur.v });
@@ -191,11 +193,11 @@ export class Hub {
         if (K.min >= 15 * 60 + 40 && q.lastSum !== K.day) {      // 하루 한 번 15:40 뒤 — 앞 요약 뒤에 울린 것 전부(밤 사이 것은 다음 날)
           q.lastSum = K.day; ch_ = true;
           if (items.length) { const a = kst(items[0].at), z = kst(items[items.length - 1].at);
-            msgs = packMsgs(`[관심 100칸] 하루 요약 · 목표가 ${items.length}개 (${a.md} ${a.hm}${items.length > 1 ? "~" + (z.md === a.md ? "" : z.md + " ") + z.hm : ""})`, items.map((i) => i.s)); }
+            msgs = packBest(`[관심 100칸] 하루 요약 · 목표가 ${items.length}개 (${rng(a, z, true)})`, items); }
         }
       } else if (items.length && (km === "now" || now - items[0].at >= ki * 60e3)) {
         if (km === "now") msgs = items.map((i) => i.m);
-        else { const a = kst(items[0].at), z = kst(items[items.length - 1].at); msgs = packMsgs(`[관심 100칸] 목표가 ${items.length}개 · ${a.hm}${items.length > 1 ? "~" + z.hm : ""} (${ki}분 모음)`, items.map((i) => i.s)); }
+        else { const a = kst(items[0].at), z = kst(items[items.length - 1].at); msgs = packBest(`[관심 100칸] 목표가 ${items.length}개 · ${rng(a, z, false)} (${ki}분 모음)`, items); }
       }
       if (msgs) {
         const left = Math.max(0, kc - (q.sent || 0)); let dropped = 0;
