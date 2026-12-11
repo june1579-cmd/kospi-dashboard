@@ -15,6 +15,7 @@ import warnings; warnings.filterwarnings('ignore')
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, 'stockpat'))
 import core as C
+from store import Store
 import model as M
 
 KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
@@ -277,11 +278,11 @@ def main():
     log('대상', len(uni), '종목 · 시장 자료', {m: max(v) if v else None for m, v in idx.items()}, '· KRX 공식 종가', len(KC), '종목')
 
     # 1) 종목별 계산
-    SD = {}; skipped = {}
+    SD = {}; skipped = {}; SP = Store(a.sd)                            # 2026-12-11 U-1211-3: 바탕 s/코드.csv + 바뀐 줄 d/날짜.csv 를 모아 읽음
     for x in uni:
-        c = x['code']; p = os.path.join(a.sd, 's', c + '.csv')
-        if not os.path.exists(p): skipped[c] = '자료 없음'; continue
-        S = C.load_stock(p, KC.get(c, {}))
+        c = x['code']; rows_ = SP.list_rows(c)
+        if rows_ is None: skipped[c] = '자료 없음'; continue
+        S = C.load_stock(rows_, KC.get(c, {}))
         if S is None or len(S['P']) < 80: skipped[c] = '1년 자료 부족(80거래일 미만)'; continue
         m = 'kosdaq' if x.get('mk') == 'Q' else 'kospi'
         mr = np.array([mret[m].get(d, np.nan) for d in S['dates']])

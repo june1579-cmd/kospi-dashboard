@@ -4,7 +4,8 @@
 
 대상(universe.json): 코스피·코스닥 합산 거래대금 상위 500(최근 60거래일 평균, theme-data 일봉) + 방어종목 통합 명단 + 태양·그림자 대상
                      + 직접 추가(stockpat/watch.json). 사용자 선택(2026-12-09): "상위500·명단·직접추가".
-종목마다 1년치 일별 자료를 자료 가지(stockpat-data)의 s/<코드>.csv 한 파일에 날짜별 한 줄로 쌓는다(받지 못한 칸은 비움 — 추정으로 채우지 않음).
+종목마다 1년치 일별 자료를 자료 가지(stockpat-data)에 날짜별 한 줄로 쌓는다(받지 못한 칸은 비움 — 추정으로 채우지 않음).
+  저장(2026-12-11 U-1211-3): s/<코드>.csv 는 12/11 저녁 상태로 얼린 바탕이고, 새로 생기거나 바뀐 줄만 d/YYYYMMDD.csv 에 적는다(stockpat/store.py).
   · 투자자 12구분(FHPTJ04160001, 한 번에 30거래일): 개인·외국인(등록)·기타외국인(비등록)·금융투자·투신·사모·은행·보험·기타금융(종금)·연기금(기금)·
     기타법인·기타단체 — 순매수 금액(n_, 백만원)과 매수+매도 금액(g_, 백만원) + 그날 시가·고가·저가·종가(수정주가)·등락률·거래량·거래대금(원)
   · 공매도(FHPST04830000, 한 번에 100거래일): 수량·금액(원)·거래량 비중(%)
@@ -257,7 +258,9 @@ def main():
     from reach.kis import KIS
     k = KIS(gap=a.gap)
     if not k.ok(): print('한국투자 키 없음 — 끝'); return 0
-    t0 = time.time(); os.makedirs(os.path.join(a.sd, 's'), exist_ok=True)
+    t0 = time.time()
+    from stockpat.store import Store
+    store = Store(a.sd)                                                 # 2026-12-11 U-1211-3: 바탕 s/ + 바뀐 줄만 d/날짜.csv
     if a.td and os.path.isdir(os.path.join(a.td, 'daily')):
         U = build_universe(a.td, a.top, os.path.join(a.sd, 'universe.json'))
     else:
@@ -288,14 +291,13 @@ def main():
     last_commit = time.time(); n_done = 0; empty = 0; cache = {}; win = {'gap0': k.gap, 'c': k.calls, 'e': k.errors, 'max': k.gap}
     for src, c in plan:
         if (time.time() - t0) / 60 > a.budget_min: print('예산 시간 다 씀 — 받은 데까지 저장', flush=True); break
-        path = os.path.join(a.sd, 's', c + '.csv')
-        R = cache.get(c) or load_rows(path)
+        R = cache.get(c) or store.rows(c, COLS); before = Store.sig(R, COLS)
         ent = S['stocks'].setdefault(c, {'first': {}, 'last': {}, 'complete': {}})
         try:
             calls, got = fill(k, src, c, R, start, end, ent)
         except Exception as e:
             print('오류', c, src, type(e).__name__, str(e)[:80], flush=True); continue
-        save_rows(path, R); cache = {c: R}
+        store.update(c, R, COLS, before); cache = {c: R}
         col = SRC_COLS[src][3] if src == 'inv' else SRC_COLS[src][0]
         ds = sorted(d for d, r in R.items() if str(r.get(col, '')).strip() != '')
         if ds: ent['first'][src] = ds[0]; ent['last'][src] = max(ds[-1], (ent.get('last') or {}).get(src) or '')
@@ -307,9 +309,9 @@ def main():
             el = time.time() - t0
             print(f'{n_done}/{len(plan)} · {c} {src} {got}줄 · {el / 60:.1f}분 · 호출 {k.calls} · 한도·오류 {k.errors} · 초당 {k.calls / max(1, el):.2f}', flush=True)
         if not a.no_push and (time.time() - last_commit) / 60 > a.commit_min:
-            S['updated'] = now().strftime('%Y-%m-%d %H:%M'); json.dump(S, open(stp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+            store.flush(); S['updated'] = now().strftime('%Y-%m-%d %H:%M'); json.dump(S, open(stp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
             push(a.sd, f'종목 패턴 자료 {n_done}/{len(plan)} {now():%Y-%m-%d %H:%M}'); last_commit = time.time()
-    S['updated'] = now().strftime('%Y-%m-%d %H:%M'); S['end'] = end; S['left'] = max(0, len(plan) - n_done); S['calls'] = k.calls; S['errors'] = k.errors
+    store.flush(); S['updated'] = now().strftime('%Y-%m-%d %H:%M'); S['end'] = end; S['left'] = max(0, len(plan) - n_done); S['calls'] = k.calls; S['errors'] = k.errors
     json.dump(S, open(stp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     el = time.time() - t0
     print(f'끝 · 한 일 {n_done}/{len(plan)} · 자료 없음 {empty} · 남은 일 {S["left"]} · {el / 60:.1f}분 · 호출 {k.calls} · 한도·오류 {k.errors} · 호출 간격 처음 {win["gap0"]}초·가장 길 때 {win["max"]}초', flush=True)

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """종목 패턴 — 공통 계산(2026-12-09). 표준 라이브러리 + numpy 만 쓴다(결과가 실행마다 같게).
 
-  load_stock(path)          s/코드.csv → 날짜 정렬 배열(수정주가 이어 붙이기 포함)
+  load_stock(path|rows)     s/코드.csv 또는 store.Store.list_rows(코드)(바탕 s/ + d/, 2026-12-11) → 날짜 정렬 배열(수정주가 이어 붙이기 포함)
   derive(S, mkt)            수급 정규화(평소 거래대금 대비)·누적·z 점수·평균단가·공매도·대차·신용·프로그램·가격 특징
   owners(S, a, b)           구간 [a, b] 의 수급 주체 판별 — 동시 영향력·선행성·거래 비중·추정 평균단가
   patterns(S)               날짜별 패턴 조건(그날 종가까지 알 수 있는 값만) → {패턴 id: bool 배열}
@@ -51,9 +51,12 @@ def load_stock(path, fix=None):
     """→ dict(배열). 투자자 일별(종가)이 있는 날만 쓴다. 수정주가: 마지막 종가에서 거꾸로 등락률(전일 대비율, 기준가 기준 — 권리락·분할 반영)로 이어 붙임.
     fix: 마지막 날 KRX 공식 시가·종가(fix_last 참고). 주면 S['px_fix'] 에 한 일을 남긴다"""
     rows = []
-    with open(path, encoding='utf-8') as f:
-        for r in csv.DictReader(f):
-            if str(r.get('c', '')).strip() != '': rows.append(r)
+    if isinstance(path, list):                                          # 2026-12-11 U-1211-3: 저장 방식이 바뀌어 줄 목록으로도 받는다
+        rows = [r for r in path if str(r.get('c', '')).strip() != '']
+    else:
+        with open(path, encoding='utf-8') as f:
+            for r in csv.DictReader(f):
+                if str(r.get('c', '')).strip() != '': rows.append(r)
     rows.sort(key=lambda r: r['date'])
     if len(rows) < 30: return None
     px_fix = fix_last(rows, fix) if fix is not None else None

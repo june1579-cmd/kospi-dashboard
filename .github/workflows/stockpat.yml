@@ -5,7 +5,7 @@
 #   ① 저녁(평일 20:41 — 실시간 수집기가 끝난 뒤): 한국투자 조회로 그날 자료를 잇고(처음 실행은 1년치를 예산 안에서 받고 다음 날 이어 받음) → 분석·예측 → 장부에 얼림 → 웹판 자료
 #   ② 아침(평일 07:47): 한국투자 호출 없이 통합 결론 아침 값으로 '시장 보정' 확률만 다시 계산
 #   호출은 초당 약 2.8건(같은 키 한도는 실측 초당 18건 안팎 — 밤에는 모의투자 분봉 받기·야간선물 조회·PC 분봉 수집기와 나눠 씀). KRX·금투협 로그인 없음, 주문 없음, 카카오톡 없음.
-#   자료는 stockpat-data 가지(s/종목.csv · ledger/ · rt/), 웹판 자료는 main 의 docs/stockpat/data/.
+#   자료는 stockpat-data 가지(s/종목.csv = 12/11 저녁에 얼린 바탕 · d/날짜.csv = 그 뒤 새로 생기거나 바뀐 줄만(2026-12-11 U-1211-3, stockpat/store.py) · ledger/ · rt/), 웹판 자료는 main 의 docs/stockpat/data/.
 name: stockpat
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || (github.event.inputs.mode && format('{0} · {1}', github.workflow, github.event.inputs.mode)) || github.workflow }}
 on:
