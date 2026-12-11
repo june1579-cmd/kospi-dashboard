@@ -54,11 +54,14 @@ jobs:
       - name: 저장(분 신호 → xray-data, 채점 → main)
         if: ${{ steps.g.outputs.ok == '1' }}
         run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"      # pull --rebase 도 커밋할 수 있게(12/11 첫 실행에서 못 올림)
           if [ -d _xd/sig ]; then
-            ( cd _xd && git add -A sig && git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "X-Ray 분 신호 $(date '+%F %H:%M')" \
-              && for i in 1 2 3 4 5; do git push -q origin HEAD:xray-data && break || { git pull -q --rebase origin xray-data || true; sleep 8; }; done ) || echo "분 신호 바뀐 것 없음"
+            ( cd _xd && git config user.name "dashboard-bot" && git config user.email "dashboard-bot@users.noreply.github.com" && git add -A sig \
+              && git commit -q -m "X-Ray 분 신호 $(date '+%F %H:%M')" \
+              && { ok=0; for i in 1 2 3 4 5; do git push -q origin HEAD:xray-data && { ok=1; break; } || { git pull -q --rebase origin xray-data || git rebase --abort 2>/dev/null || true; sleep 8; }; done; [ "$ok" = 1 ] || echo "::warning::분 신호를 xray-data 에 못 올림"; } ) || echo "분 신호 바뀐 것 없음"
           fi
           git add xray/results docs/watch/data/xray.json 2>/dev/null || true      # 관심 100칸 칸 자세히 창 'X-Ray 검증 현황'
           if git diff --cached --quiet; then echo "채점 바뀐 것 없음"; exit 0; fi
-          git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "X-Ray 신호 채점 $(date '+%F %H:%M')"
-          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break || sleep 8; done
+          git commit -q -m "X-Ray 신호 채점 $(date '+%F %H:%M')"
+          ok=0; for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && { ok=1; break; } || { git rebase --abort 2>/dev/null || true; sleep 8; }; done
+          [ "$ok" = 1 ] || { echo "::error::채점 결과를 main 에 못 올림"; exit 1; }

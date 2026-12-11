@@ -143,6 +143,7 @@ jobs:
             mkdir -p "$X/d"; cd "$X/d"; git init -q; git checkout -q -b xray-data; git remote add origin "$R"
             printf '%s\n' '# X-Ray 검증 기록(2026-12-11~)' '' '키움 [1401] X-Ray 현재가 신호 검증용 — 관심 100칸 작업(watch/rt.py)이 모의 키 웹소켓의 남는 칸으로 받은 검증 종목(xray/codes.json)의 KRX 호가 10단계·체결.' 'rec/날짜/날짜_작업.csv.gz — 줄 모양은 watch/rt.py 의 X-Ray 검증 기록 설명. 계산·채점은 main 의 xray/.' > README.md
           fi
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"      # 밀려서 pull --rebase 할 때도 커밋할 수 있게
           n=0
           for f in "$GITHUB_WORKSPACE"/_wout/xr/*.csv; do
             [ -s "$f" ] || continue
@@ -152,4 +153,5 @@ jobs:
           [ "$n" -gt 0 ] || { echo "빈 기록뿐"; exit 0; }
           git add --sparse -A README.md rec 2>/dev/null || git add -A README.md rec
           git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "X-Ray 검증 기록 $(TZ=Asia/Seoul date '+%F %H:%M')" || { echo "바뀐 것 없음"; exit 0; }
-          for i in 1 2 3 4 5; do git push -q origin HEAD:xray-data && { echo "올림"; break; } || { git pull -q --rebase origin xray-data || true; sleep 8; }; done
+          ok=0; for i in 1 2 3 4 5; do git push -q origin HEAD:xray-data && { echo "올림"; ok=1; break; } || { git pull -q --rebase origin xray-data || git rebase --abort 2>/dev/null || true; sleep 8; }; done
+          [ "$ok" = 1 ] || { echo "::warning::X-Ray 기록을 xray-data 가지에 못 올림"; exit 0; }
