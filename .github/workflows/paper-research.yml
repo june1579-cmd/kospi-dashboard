@@ -39,13 +39,15 @@ jobs:
         run: |
           git fetch -q --depth=1 origin stockpat-data && mkdir -p /tmp/sp && git archive FETCH_HEAD s | tar -x -C /tmp/sp && ls /tmp/sp/s | wc -l
           git fetch -q --depth=1 origin lead-data && mkdir -p /tmp/lead && git archive FETCH_HEAD bars | tar -x -C /tmp/lead && du -sh /tmp/lead
-      - name: 네이버 공개 일봉(R-30)
-        run: python paper/research/naver_daily_1211.py /tmp/naver
+      - name: 네이버 공개 일봉(R-30) — 받아 둔 것(2026-12-11 13:13~13:21 KST)이 있으면 그것을 씀
+        run: |
+          if [ -f paper/research/data_1211/naver_daily.tar.gz ]; then tar -xzf paper/research/data_1211/naver_daily.tar.gz -C /tmp && ls /tmp/naver | wc -l
+          else python paper/research/naver_daily_1211.py /tmp/naver; fi
       - name: 묶음 시험
         run: |
           mkdir -p /tmp/research
           python paper/research/batch_1211.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data --sp /tmp/sp/s --lead /tmp/lead/bars --naver /tmp/naver --out /tmp/research
-          tar -czf /tmp/research/naver_daily.tar.gz -C /tmp naver
+          [ -f paper/research/data_1211/naver_daily.tar.gz ] || tar -czf /tmp/research/naver_daily.tar.gz -C /tmp naver
       - uses: actions/upload-artifact@v4
         if: always()
         with:

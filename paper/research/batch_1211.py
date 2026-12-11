@@ -115,20 +115,25 @@ def r24():
     for aid in [x['id'] for x in AG]:
         S = VSTAT[aid]; cut = CUT[aid]; ct = [t['net'] for t in CT[aid] if cut and t['date'] >= cut]
         row = dict(agent=aid, name=A.BY_ID[aid]['name'], n_var=S['n_var'], n_var_traded=S['n_var_traded'], cut=cut, champ_test_n=len(ct))
-        # DSR — 지금 설정의 뒤 구간 거래별 수익(왜도·첨도), 꼴들의 뒤 구간 샤프 분산, 꼴 수 N
-        srs = []
-        for tr in S['trades']:
-            x = np.array([v for d, v in tr if cut and d >= cut], float)
-            if len(x) >= 5 and x.std(ddof=1) > 0: srs.append(x.mean() / x.std(ddof=1))
-        x = np.array(ct, float)
-        if len(x) >= 5 and x.std(ddof=1) > 0 and len(srs) >= 2:
-            sr = x.mean() / x.std(ddof=1); mu, sd = x.mean(), x.std(ddof=0)
-            g3 = float(((x - mu) ** 3).mean() / sd ** 3); g4 = float(((x - mu) ** 4).mean() / sd ** 4)
-            N = len(srs); V = float(np.var(srs, ddof=1))
-            sr0 = math.sqrt(max(V, 0)) * ((1 - EG) * norm.ppf(1 - 1 / N) + EG * norm.ppf(1 - 1 / (N * math.e)))
-            den = 1 - g3 * sr + (g4 - 1) / 4 * sr ** 2
-            dsr = float(norm.cdf((sr - sr0) * math.sqrt(len(x) - 1) / math.sqrt(den))) if den > 0 else None
-            row.update(sr=r4(sr), skew=r3(g3), kurt=r3(g4), N_sr=N, var_sr=r4(V), sr0=r4(sr0), dsr=r4(dsr))
+        # DSR — 2026-12-11 첫 실행은 거래별 샤프로 셌으나 거래가 적고 값이 같은 꼴(손절이 모두 같은 값 등)의 표준편차가 0 에 가까워
+        #   샤프가 수천이 되는 꼴이 섞여(reach_eve sr0 615 · fpanic 1,536) 뜻을 잃음 → 논문대로 같은 날짜 묶음의 하루 수익으로 다시 셈:
+        #   뒤 구간 날짜(나누는 날부터 그 에이전트 거래가 난 마지막 날까지) 모든 날, 거래 없는 날 0. N = 그 구간에 거래가 5일 이상인 꼴 수.
+        bd = [d for d in S['uni'] if cut and d >= cut]
+        if len(bd) >= 10:
+            rows_i = [DI[d] for d in bd]; Mb = S['daily'][rows_i]
+            act = [(j, Mb[:, j]) for j in range(S['n_var']) if (Mb[:, j] != 0).sum() >= 5 and Mb[:, j].std(ddof=1) > 0]
+            srs = [y.mean() / y.std(ddof=1) for _, y in act]
+            cj = next((j for j, p in enumerate(S['V']) if A.pkey(p) == A.pkey(champs[aid])), None)
+            x = Mb[:, cj] if cj is not None else np.zeros(len(bd))
+            if len(srs) >= 2 and x.std(ddof=1) > 0:
+                sr = x.mean() / x.std(ddof=1); mu, sd = x.mean(), x.std(ddof=0)
+                g3 = float(((x - mu) ** 3).mean() / sd ** 3); g4 = float(((x - mu) ** 4).mean() / sd ** 4)
+                N = len(srs); V = float(np.var(srs, ddof=1))
+                sr0 = math.sqrt(max(V, 0)) * ((1 - EG) * norm.ppf(1 - 1 / N) + EG * norm.ppf(1 - 1 / (N * math.e)))
+                den = 1 - g3 * sr + (g4 - 1) / 4 * sr ** 2
+                dsr = float(norm.cdf((sr - sr0) * math.sqrt(len(x) - 1) / math.sqrt(den))) if den > 0 else None
+                row.update(sr=r4(sr), skew=r3(g3), kurt=r3(g4), N_sr=N, var_sr=r4(V), sr0=r4(sr0), dsr=r4(dsr), dsr_days=len(bd),
+                           sr_rank=r3(float(np.mean([s <= sr for s in srs]))))
         # PBO — 꼴별 날짜 수익(그날 거래 합, 없으면 0)을 16조각으로 CSCV
         uni = S['uni']; keep = [j for j in range(S['n_var']) if S['trades'][j]]
         if len(uni) >= 32 and len(keep) >= 2:
@@ -152,7 +157,7 @@ def r24():
         rows.append(row)
     pd.DataFrame(rows).to_csv(os.path.join(a_.out, 'r24_dsr_pbo.csv'), index=False, encoding='utf-8-sig')
     with_p = [r for r in rows if r.get('pbo') is not None]
-    return dict(method='DSR = 지금 설정의 뒤 구간 거래별 샤프를 꼴 수 N·꼴들 샤프 분산·왜도·첨도로 깎은 확률(베일리·로페즈 데 프라도 2014). PBO = 꼴별 날짜 수익 16조각 CSCV(12,870 조합)에서 앞 조각 1등 꼴이 뒤 조각 가운데 아래 절반일 비율(베일리 외 2017). 표시만 — 통과 기준은 그대로.',
+    return dict(method='DSR = 지금 설정의 뒤 구간 하루 수익 샤프(뒤 구간 모든 날, 거래 없는 날 0)를 꼴 수 N·꼴들 하루 샤프 분산·왜도·첨도로 깎은 확률(베일리·로페즈 데 프라도 2014). 첫 실행의 거래별 샤프는 표준편차가 0 에 가까운 꼴 때문에 뜻을 잃어 버림. PBO = 꼴별 날짜 수익 16조각 CSCV(12,870 조합)에서 앞 조각 1등 꼴이 뒤 조각 가운데 아래 절반일 비율(베일리 외 2017). 표시만 — 통과 기준은 그대로.',
                 agents=len(rows), pbo_counted=len(with_p), pbo_ge_05=sum(1 for r in with_p if r['pbo'] >= 0.5),
                 pbo_median=r3(np.median([r['pbo'] for r in with_p])) if with_p else None, rows=rows)
 
@@ -180,7 +185,9 @@ def r25():
         if not len(ds): return dict(n=0)
         return dict(trades=len(rows), days=len(ds), fixed=dict(sum=r3(xf.sum()), won=int(round(xf.sum() * 10000)), mdd=r3(mdd_of(xf)), worst=r3(xf.min())),
                     sized=dict(sum=r3(xs.sum()), won=int(round(xs.sum() * 10000)), mdd=r3(mdd_of(xs)), worst=r3(xs.min())),
-                    mean_size=r3(np.mean([f(d) for d, _ in rows])),
+                    mean_size=r3(np.mean([f(d) for d, _ in rows])), floor_share=r3(np.mean([f(d) <= 0.5 + 1e-9 for d, _ in rows])),
+                    daily_sharpe_fixed=r3(xf.mean() / xf.std(ddof=1)) if len(xf) > 2 and xf.std(ddof=1) > 0 else None,
+                    daily_sharpe_sized=r3(xs.mean() / xs.std(ddof=1)) if len(xs) > 2 and xs.std(ddof=1) > 0 else None,
                     judged=bool(mdd_of(xs) <= 0.8 * mdd_of(xf) and xs.sum() >= xf.sum()))
     live = pd.read_csv(os.path.join(HERE, 'ledger', 'live.csv'), dtype={'date': str})
     live = live[~live['agent'].map(lambda x: bool(A.BY_ID.get(x, {}).get('base')))]
@@ -223,6 +230,7 @@ def r26():
             pb = m.predict_proba(sc.transform(np.array([feat(t['date']) for t in bk])))[:, 1]
             xb = np.array([t['net'] for t in bk]); kept = xb[pb >= 0.5]; skip = xb[pb < 0.5]
             row.update(kept_n=int(len(kept)), kept_mean=r3(kept.mean()) if len(kept) else None, skipped_n=int(len(skip)), skipped_mean=r3(skip.mean()) if len(skip) else None,
+                       kept_vs_skipped_t=r3(welch(kept, skip)),
                        candidate=bool(len(kept) >= 30 and len(kept) and kept.mean() > xb.mean()),
                        coef={n: r3(c) for n, c in zip(names, m.coef_[0])})
         rows.append(row)
@@ -231,7 +239,7 @@ def r26():
         F = np.array(pool_F); sc = StandardScaler().fit(F); m = LogisticRegression(C=1.0, max_iter=2000).fit(sc.transform(F), np.array(pool_y))
         pb = m.predict_proba(sc.transform(np.array([f for _, f, _ in pool_back])))[:, 1]; xb = np.array([x for _, _, x in pool_back])
         pooled = dict(front_n=len(pool_y), back_n=len(xb), back_mean=r3(xb.mean()), kept_n=int((pb >= 0.5).sum()), kept_mean=r3(xb[pb >= 0.5].mean()) if (pb >= 0.5).any() else None,
-                      skipped_mean=r3(xb[pb < 0.5].mean()) if (pb < 0.5).any() else None,
+                      skipped_mean=r3(xb[pb < 0.5].mean()) if (pb < 0.5).any() else None, kept_vs_skipped_t=r3(welch(xb[pb >= 0.5], xb[pb < 0.5])),
                       candidate=bool((pb >= 0.5).sum() >= 30 and xb[pb >= 0.5].mean() > xb.mean()))
     pd.DataFrame(rows).to_csv(os.path.join(a_.out, 'r26_meta.csv'), index=False, encoding='utf-8-sig')
     return dict(method='에이전트마다 지금 설정 거래를 앞 구간(연구소가 나누는 날 앞)으로 로지스틱 회귀(정답 = 순수익 > 0, 특징 8개: 큰 흐름 · 전날 20일 변동성 · 야간선물 · 야간선물 없음 · 요일)를 학습하고 뒤 구간에서 "탈 확률 0.5 미만이면 건너뜀"을 한 번만 평가. 함께 묶은 모형(에이전트 칸 추가)도 한 번. 신호 세기는 에이전트마다 단위가 달라 이번엔 넣지 않음. 시도한 특징 조합: 1개(+묶은 모형 1개).',
@@ -261,15 +269,18 @@ def r27():
         for part, sub in (('전체', tr), ('뒤 구간', [t for t in tr if cut and t['date'] >= cut])):
             up = [t['net'] for t in sub if st2.get(t['date']) == 1]; dn = [t['net'] for t in sub if st2.get(t['date']) == 0]
             vu = [t['net'] for t in sub if vote.get(t['date'], 0) > 0]; vd = [t['net'] for t in sub if vote.get(t['date'], 0) < 0]
-            th, tv = welch(up, dn), welch(vu, vd)
-            rows.append(dict(agent=aid, part=part, hmm_up=sm(up), hmm_dn=sm(dn), hmm_t=r3(th), vote_up=sm(vu), vote_dn=sm(vd), vote_t=r3(tv),
-                             candidate=bool(part == '뒤 구간' and th is not None and abs(th) >= 2 and (tv is None or abs(th) > abs(tv)))))
+            b3 = [t['net'] for t in sub if st3.get(t['date']) == 0]; o3 = [t['net'] for t in sub if st3.get(t['date']) in (1, 2)]   # 3상태: 하락 국면 vs 나머지
+            th, tv, t3 = welch(up, dn), welch(vu, vd), welch(o3, b3)
+            best = max([abs(v) for v in (th, t3) if v is not None], default=None)
+            rows.append(dict(agent=aid, part=part, hmm_up=sm(up), hmm_dn=sm(dn), hmm_t=r3(th), hmm3_rest=sm(o3), hmm3_bear=sm(b3), hmm3_t=r3(t3), vote_up=sm(vu), vote_dn=sm(vd), vote_t=r3(tv),
+                             candidate=bool(part == '뒤 구간' and best is not None and best >= 2 and (tv is None or best > abs(tv)))))
     flat = [dict(agent=r['agent'], part=r['part'], hmm_up_n=r['hmm_up']['n'], hmm_up_mean=r['hmm_up']['mean'], hmm_dn_n=r['hmm_dn']['n'], hmm_dn_mean=r['hmm_dn']['mean'], hmm_t=r['hmm_t'],
+                 hmm3_rest_n=r['hmm3_rest']['n'], hmm3_rest_mean=r['hmm3_rest']['mean'], hmm3_bear_n=r['hmm3_bear']['n'], hmm3_bear_mean=r['hmm3_bear']['mean'], hmm3_t=r['hmm3_t'],
                  vote_up_n=r['vote_up']['n'], vote_up_mean=r['vote_up']['mean'], vote_dn_n=r['vote_dn']['n'], vote_dn_mean=r['vote_dn']['mean'], vote_t=r['vote_t'], candidate=r['candidate']) for r in rows]
     pd.DataFrame(flat).to_csv(os.path.join(a_.out, 'r27_hmm.csv'), index=False, encoding='utf-8-sig')
     pd.DataFrame(dict(date=list(st2), hmm2=list(st2.values()), hmm3=[st3.get(d) for d in st2], vote3=[vote[d] for d in st2])).to_csv(os.path.join(a_.out, 'r27_states.csv'), index=False)
-    return dict(method='KODEX 200 일수익·10일 변동성(표준화)으로 2·3상태 가우스 HMM 을 그날 아침(전 거래일까지 자료, 2015~ 늘어나는 창)마다 다시 맞추고, 전 거래일 상태를 평균 수익 순으로 이름 붙임(2상태: 0 하락 · 1 상승). 에이전트 지금 설정 거래를 상태별로 나눠 웰치 t, 큰 흐름(3개 다수결 +1/−1)과 견줌. 판정(먼저 적은 것): 뒤 구간에서 |t| 2 이상이고 큰 흐름보다 뚜렷하면 다음 단계 후보.',
-                days=len(st2), hmm2_up_share=r3(np.mean([v == 1 for v in st2.values()])) if st2 else None,
+    return dict(method='KODEX 200 일수익·10일 변동성(표준화)으로 2·3상태 가우스 HMM 을 그날 아침(전 거래일까지 자료, 2015~ 늘어나는 창)마다 다시 맞추고, 전 거래일 상태를 평균 수익 순으로 이름 붙임(2상태: 0 하락 · 1 상승). 에이전트 지금 설정 거래를 상태별로 나눠 웰치 t, 큰 흐름(3개 다수결 +1/−1)과 견줌. 3상태는 하락 국면(0) 대 나머지로 나눔. 판정(먼저 적은 것): 뒤 구간에서 |t| 2 이상이고 큰 흐름보다 뚜렷하면 다음 단계 후보(2·3상태 둘 다 봄).',
+                days=len(st2), hmm2_up_share=r3(np.mean([v == 1 for v in st2.values()])) if st2 else None, hmm3_share={k: r3(np.mean([v == k for v in st3.values()])) for k in (0, 1, 2)} if st3 else None,
                 agree_with_vote3=r3(np.mean(agree)) if agree else None, agree_n=len(agree), rows=rows, candidates=sorted({r['agent'] for r in rows if r['candidate']}))
 
 
@@ -401,7 +412,7 @@ def r30():
         g['chg_prev'] = (g['c'].shift(1) / g['c'].shift(2) - 1) * 100
         g['prev_date'] = g['date'].shift(1); g['code'] = c
         frames.append(g)
-    F = pd.concat(frames); F = F[F['date'] >= '2021-11-01']
+    F = pd.concat(frames); F = F[(F['date'] >= '2021-11-01') & (F['date'] <= dates[-1])]      # 받은 날 장중 값(그날 미완성 봉)은 뺌
     tk = np.vectorize(tick_stock)
     oin = F['o'].to_numpy(float); cout = F['c'].to_numpy(float)
     ein = oin + tk(oin) * SL; eout = cout - tk(cout) * SL
@@ -483,10 +494,17 @@ def r32():
                 tw = welch(on, off)
                 rows.append(dict(agent=aid, part=part, event=nm, on_n=len(on), on_mean=r3(np.mean(on)) if on else None, off_n=len(off), off_mean=r3(np.mean(off)) if off else None,
                                  t=r3(tw), flag=bool(tw is not None and tw <= -2)))
+    pooled = {}
+    for nm, S in ev.items():
+        for part in ('전체', '뒤 구간'):
+            allt = [t for aid in MAIN for t in CT[aid] if part == '전체' or (CUT[aid] and t['date'] >= CUT[aid])]
+            on = [t['net'] for t in allt if t['date'] in S]; off = [t['net'] for t in allt if t['date'] not in S]
+            pooled[f'{nm} · {part}'] = dict(on=sm(on), off=sm(off), t=r3(welch(on, off)), on_days=len({t['date'] for t in allt if t['date'] in S}))
+    n_tests = sum(1 for r in rows if r['t'] is not None)
     pd.DataFrame(rows).to_csv(os.path.join(a_.out, 'r32_events.csv'), index=False, encoding='utf-8-sig')
     return dict(method='미국 FOMC 결정일·CPI 발표일(미국 날짜)의 다음 한국 거래일, 옵션 월물 만기일(둘째 목요일, 휴장이면 앞 거래일)·동시 만기일로 날짜를 표시하고 에이전트 지금 설정 거래를 그날과 다른 날로 나눠 웰치 t. 판정(먼저 적은 것): 그날 손실이 t −2 이하면 "그날 쉬기"를 사용자에게 제안.',
                 sources=dict(fomc='federalreserve.gov FOMC 일정(2025-12-09~10 … 2026-12-08~09)', cpi='bls.gov CPI 발표 일정(2025-11월분은 2025-12-18 발표, 2026-01월분은 2026-02-13 으로 늦춰짐)'),
-                event_days={k: sorted(v) for k, v in ev.items()}, rows=rows, flags=[(r['agent'], r['part'], r['event'], r['on_n'], r['on_mean'], r['t']) for r in rows if r['flag']])
+                event_days={k: sorted(v) for k, v in ev.items()}, pooled_main=pooled, n_tests=n_tests, chance_flags=r3(n_tests * 0.025), rows=rows, flags=[(r['agent'], r['part'], r['event'], r['on_n'], r['on_mean'], r['t']) for r in rows if r['flag']])
 
 
 json.dump(OUT, open(os.path.join(a_.out, 'research_1211.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
