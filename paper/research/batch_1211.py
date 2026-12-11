@@ -500,11 +500,25 @@ def r32():
             allt = [t for aid in MAIN for t in CT[aid] if part == '전체' or (CUT[aid] and t['date'] >= CUT[aid])]
             on = [t['net'] for t in allt if t['date'] in S]; off = [t['net'] for t in allt if t['date'] not in S]
             pooled[f'{nm} · {part}'] = dict(on=sm(on), off=sm(off), t=r3(welch(on, off)), on_days=len({t['date'] for t in allt if t['date'] in S}))
+    # 같은 날 여러 에이전트 거래는 함께 움직이므로 날 단위로도 본다(그날 거래 평균 하나 = 표본 하나) · 시장(KODEX 200 시가→종가)도 같은 날로
+    k2oc = {r.date: (r.c / r.o - 1) * 100 for r in k2.itertuples() if r.o == r.o and r.o > 0}
+    daylevel = {}
+    for nm, S in ev.items():
+        for part in ('전체', '뒤 구간'):
+            by = {}
+            for aid in MAIN:
+                for t in CT[aid]:
+                    if part == '전체' or (CUT[aid] and t['date'] >= CUT[aid]): by.setdefault(t['date'], []).append(t['net'])
+            dm = {d: float(np.mean(v)) for d, v in by.items()}
+            on = [v for d, v in dm.items() if d in S]; off = [v for d, v in dm.items() if d not in S]
+            mk_on = [k2oc[d] for d in dm if d in S and d in k2oc]; mk_off = [k2oc[d] for d in dm if d not in S and d in k2oc]
+            daylevel[f'{nm} · {part}'] = dict(days_on=len(on), on_mean=r3(np.mean(on)) if on else None, off_mean=r3(np.mean(off)) if off else None, t=r3(welch(on, off)),
+                                              kodex200_oc_on=r3(np.mean(mk_on)) if mk_on else None, kodex200_oc_off=r3(np.mean(mk_off)) if mk_off else None)
     n_tests = sum(1 for r in rows if r['t'] is not None)
     pd.DataFrame(rows).to_csv(os.path.join(a_.out, 'r32_events.csv'), index=False, encoding='utf-8-sig')
     return dict(method='미국 FOMC 결정일·CPI 발표일(미국 날짜)의 다음 한국 거래일, 옵션 월물 만기일(둘째 목요일, 휴장이면 앞 거래일)·동시 만기일로 날짜를 표시하고 에이전트 지금 설정 거래를 그날과 다른 날로 나눠 웰치 t. 판정(먼저 적은 것): 그날 손실이 t −2 이하면 "그날 쉬기"를 사용자에게 제안.',
                 sources=dict(fomc='federalreserve.gov FOMC 일정(2025-12-09~10 … 2026-12-08~09)', cpi='bls.gov CPI 발표 일정(2025-11월분은 2025-12-18 발표, 2026-01월분은 2026-02-13 으로 늦춰짐)'),
-                event_days={k: sorted(v) for k, v in ev.items()}, pooled_main=pooled, n_tests=n_tests, chance_flags=r3(n_tests * 0.025), rows=rows, flags=[(r['agent'], r['part'], r['event'], r['on_n'], r['on_mean'], r['t']) for r in rows if r['flag']])
+                event_days={k: sorted(v) for k, v in ev.items()}, pooled_main=pooled, daylevel_main=daylevel, n_tests=n_tests, chance_flags=r3(n_tests * 0.025), rows=rows, flags=[(r['agent'], r['part'], r['event'], r['on_n'], r['on_mean'], r['t']) for r in rows if r['flag']])
 
 
 json.dump(OUT, open(os.path.join(a_.out, 'research_1211.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
