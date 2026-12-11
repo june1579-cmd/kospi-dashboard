@@ -24,7 +24,8 @@ def git(cwd, *a): return subprocess.run(['git', *a], cwd=cwd, capture_output=Tru
 
 def want_stocks(X, d):
     """그날 종목 에이전트의 어느 꼴이든 살 수 있었던 종목 전부 → (정규장 종목, 저녁 통합 시세 종목)
-    테마: 고르는 시각마다 상위 3 · 통합 명단: 전날 찍어 둔 상위 5 · 저녁 테마: 저녁 시각마다 상위 3 · 종목 패턴: 전날 저녁 상위 5"""
+    테마: 고르는 시각마다 상위 3 · 통합 명단: 전날 찍어 둔 상위 5 · 저녁 테마: 저녁 시각마다 상위 3 · 종목 패턴: 전날 저녁 상위 5 ·
+    야간선물 3종목(R-34): 야간선물이 가장 낮은 기준(0.3%) 이상 오른 날"""
     cs, ev = set(), set()
     for aid, acc in (('theme', cs), ('theme_eve', ev)):
         ag = A.BY_ID[aid]
@@ -33,6 +34,10 @@ def want_stocks(X, d):
     cs |= {c['code'] for c in ((X.snap.get(d) or {}).get('stocks') or [])[:max(A.BY_ID['stocks']['grid']['N'])]}
     if 'stockpat' in A.BY_ID:                                                     # 종목 패턴(2026-12-09): 그날 살 수 있었던 상위 종목
         cs |= {c for c, _ in ((getattr(X, 'stockpat', None) or {}).get(d) or {}).get('picks', [])[:max(A.BY_ID['stockpat']['grid']['N'])]}
+    if 'fo_stk' in A.BY_ID:                                                       # R-34(2026-12-11): 야간선물이 가장 낮은 기준 이상 오른 날의 3종목(지난 날도 채움)
+        v = (X.feat.get(d) or {}).get('night')
+        if v is not None and v == v and v >= min(A.BY_ID['fo_stk']['grid']['th']):
+            cs |= {c for c, _ in A.FO_STK}
     return sorted(cs), sorted(ev)
 
 
