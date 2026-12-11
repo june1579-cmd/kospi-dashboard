@@ -595,6 +595,43 @@ def main():
                 print('도전자 J-1209-L1', o['board'], tnm, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n')) for k, v_ in o['segs'].items()}, flush=True)
         res['verdict_cont'] = dict(note='J-1209-L1. imp = 5칸(지금) 대비 로지스틱 연속값의 Brier 개선 %(양수 = 연속값이 나음). acc0·acc1 = 5칸·연속값 적중률(%).', n_flip=int(flip.sum()), n_edge=int(edge.sum()), n_night=int((~np.isnan(xs['night'])).sum()))
     except Exception as e: print('J-1209-L1 시험 실패', repr(e)[:300], flush=True)
+    # 도전자 J-1211-C2(2026-12-11 검증단, Claude 대화 제안): 선물옵션 코스피200 예상 저점의 치우침 보정.
+    #   fo/data/backtest_k200.csv(판 k200e·k200n·k200·k200o, 판마다 약 250일)의 저가 80% 범위(l_lo~l_hi)를
+    #   그날 전에 결과가 난 날(target ≤ base_date)의 저가 오차((실제 저점 − 예상 저점) ÷ 기준 종가, %) 가운데 값만큼 옮김(창 20·60·120일, 걷기 전진).
+    #   점수 = 잠금 기준 score.range 구간 점수(폭 + 10 × 벗어난 만큼, % 단위). 이력이 짧아 '관찰' 등급만(rule_short). 앞·뒤 절반과 포함률을 함께 적음.
+    try:
+        fb = pd.read_csv(os.path.join(ROOT, 'fo', 'data', 'backtest_k200.csv'))
+        cc = C['challenger']; C2 = {}
+        for tk, g in fb.groupby('tkey'):
+            g = g.sort_values('target').reset_index(drop=True); bc = g.base_close.to_numpy(float)
+            lo = g.l_lo.to_numpy(float) / bc * 100 - 100; hi = g.l_hi.to_numpy(float) / bc * 100 - 100; md = g.pred_l.to_numpy(float) / bc * 100 - 100
+            y = g.act_l.to_numpy(float) / bc * 100 - 100; err = y - md; tg = g.target.astype(str).to_numpy(); bd = g.base_date.astype(str).to_numpy(); nn = len(g)
+            isc = lambda L_, H_: (H_ - L_) + (2 / 0.2) * np.maximum(L_ - y, 0) + (2 / 0.2) * np.maximum(y - H_, 0)
+            b0 = isc(lo, hi)
+            for N in (20, 60, 120):
+                sh = np.full(nn, np.nan)
+                for i in range(nn):
+                    past = err[(tg <= bd[i]) & ~np.isnan(err)]
+                    if len(past) >= N: sh[i] = float(np.median(past[-N:]))
+                b1 = np.where(np.isnan(sh), np.nan, isc(lo + sh, hi + sh)); okd = ~np.isnan(b1) & ~np.isnan(b0)
+                o = dict(name='선물옵션 저가 치우침 보정(걷기 전진 가운데 값)', board=f'선물옵션 {tk}', target=f'저가 80% 범위 · 창 {N}일', why='실제 저점이 예상보다 낮게 나오는 치우침(J-1211-C2)', segs={})
+                ii = np.where(okd)[0]; half = ii[len(ii) // 2] if len(ii) else 0
+                for nm, m in (('시험한 날 전체', okd), ('앞 절반', okd & (np.arange(nn) < half)), ('뒤 절반', okd & (np.arange(nn) >= half))):
+                    x_ = stage(b1, b0, m, L=5)
+                    if x_:
+                        x_['cover0'] = rn(100 * np.mean((y[m] >= lo[m]) & (y[m] <= hi[m])), 1); x_['cover1'] = rn(100 * np.mean((y[m] >= lo[m] + sh[m]) & (y[m] <= hi[m] + sh[m])), 1)
+                        x_['shift'] = rn(float(np.mean(sh[m])), 2); o['segs'][nm] = x_
+                    else: o['segs'][nm] = dict(n=int(m.sum()), note='40일 미만 — 점수 안 냄')
+                s_ = o['segs'].get('시험한 날 전체') or {}; f_ = o['segs'].get('앞 절반') or {}; k_ = o['segs'].get('뒤 절반') or {}
+                good = (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']
+                        and (f_.get('imp') or -1) > 0 and (k_.get('imp') or -1) > 0)
+                o['verdict'] = '관찰 · 유망' if good else '관찰 · 뚜렷하지 않음'
+                j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target=o['target'], full=False, verdict=o['verdict']))
+                XC[f'ch|{j}|ix'] = tg; XC[f'ch|{j}|b0'] = np.where(okd, b0, np.nan); XC[f'ch|{j}|b1'] = np.where(okd, b1, np.nan)
+                res['chall'].append(o); C2[f'{tk}|{N}'] = o
+                print('도전자 J-1211-C2', tk, N, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1')) for k, v_ in o['segs'].items()}, flush=True)
+        res['fo_lowbias'] = dict(note='J-1211-C2. imp = 지금 범위 대비 옮긴 범위의 구간 점수 개선 %(양수 = 옮긴 쪽이 나음). cover0·cover1 = 옮기기 전·후 80% 범위 포함률(%), shift = 평균 옮긴 폭(%, 음수 = 아래로).', n_rows=int(len(fb)))
+    except Exception as e: print('J-1211-C2 시험 실패', repr(e)[:300], flush=True)
     # 완충 계수 정하기(잠금 기준 judge/criteria.json 의 stabilizer)
     sc_ = C['stabilizer']; use = {}
     for key, seg_nm, grade in (('pre>b0810', '1분봉 시기(08:10판 있는 날)', 'obs'), ('eve>b2010', '20:10판 있는 날', 'obs'), ('pre>fo', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('fo>post', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('eve>pre', '보류(2021-06~)', 'ver')):
