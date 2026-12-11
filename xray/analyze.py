@@ -8,7 +8,8 @@
   · 사건 나누기: 같은 종목의 앞·뒤 호가 사이에 누적 거래량이 늘어난 구간의 체결(체결 줄을 누적 거래량으로 맞춤 — 도착 순서와 무관)을 빼고
       남는 잔량 변화 = 진입(+) 또는 취소(−). 처음 보는 잔량·화면 밖에서 바뀐 잔량은 '미분석'(키움도 회색으로 따로 둠).
   · 덩어리: 가격마다 들어온 순서대로 쌓고, 체결은 앞에서부터(가격·시간 우선), 취소는 같은 크기 덩어리를 뒤에서 찾아 뺌(없으면 뒤에서부터).
-  · 세력 = 덩어리 금액 ≥ 세력값(잠금 규칙 xray/rules.json — 5천만 원, 견줘 보기로 2천만·1억).
+  · 세력 = 덩어리(주문 한 건) 금액 ≥ 종목별 자동 세력값(잠금 규칙 xray/rules.json v3 — 그 종목에서 나눠 본 진입 금액의 상위 1% 경계,
+      앞선 기록 날(최대 5일)로 정하고 앞선 날이 모자라면 그날 그 시각까지의 진입으로). 고정 5천만·2천만·1억 원은 견줘 보기.
   · 1분마다(09:05~15:19) 신호를 적고, 1·5·15·30분 뒤 중간값(매도1·매수1 평균)과 당일 공식 종가 방향으로 채점. 신호는 0~1(0.5 위 = 오름 쪽).
   · 비교용: 누구나 보는 단순 잔량 비율(imb)과 최근 5분 등락(mom).
 결과: xray/results/score.json(main) · 분 단위 신호 xray-data 가지 sig/날짜.csv.gz · 날마다 기록 상태 xray/results/days.json. 한국투자 호출 없음.
@@ -26,14 +27,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULES = json.load(open(os.path.join(ROOT, 'xray', 'rules.json'), encoding='utf-8'))
 CODES = json.load(open(os.path.join(ROOT, 'xray', 'codes.json'), encoding='utf-8'))
 NAME = {s['code']: s['name'] for s in CODES['stocks']}
-V_BIG = float(RULES['big_value_krw']); V_ALT = [float(v) for v in RULES['big_value_alt']]
+V_FIX = float(RULES['big_value_krw']); V_ALT = [float(v) for v in RULES['big_value_alt']]
+BIG = RULES['big']; TOP = float(BIG['top_pct']) / 100.0; HIST_DAYS = int(BIG['hist_days'])
+MIN_HIST = int(BIG['min_hist']); MIN_WARM = int(BIG['min_warm'])
+B_FROM = float(BIG['bin_log10_from']); B_W = float(BIG['bin_log10_width']); B_N = int(BIG['bins'])
 W = int(RULES['window_min']) * 60
 T_FROM = sum(int(x) * m for x, m in zip(RULES['sample_from'].split(':'), (3600, 60)))
 T_TO = sum(int(x) * m for x, m in zip(RULES['sample_to'].split(':'), (3600, 60)))
 T_END = sum(int(x) * m for x, m in zip(RULES['session_end'].split(':'), (3600, 60)))
 HZ = [int(h) for h in RULES['horizons_min']]
-SIGS = ['force', 'force2', 'force5', 'flow', 'flow5', 'trade', 'trade_cum', 'imb', 'mom', 'force_lo', 'force_hi', 'flow_lo', 'flow_hi']
-COLS = ['date', 'code', 'min', 'mid', *SIGS, 'n_big_b', 'n_big_a', 'u_share']
+SIGS = ['force', 'force2', 'force5', 'flow', 'flow5', 'trade', 'trade_cum', 'imb', 'mom',
+        'force_fix', 'flow_fix', 'force_lo', 'force_hi', 'flow_lo', 'flow_hi']
+COLS = ['date', 'code', 'min', 'mid', *SIGS, 'thr', 'n_big_b', 'n_big_a', 'u_share']
 
 
 def log(*a): print(*a, flush=True)
@@ -50,6 +55,40 @@ def fnum(v):
         x = float(v)
         return x if math.isfinite(x) else None
     except (TypeError, ValueError): return None
+
+
+def hbin(v):
+    """진입 금액(원) → 로그 칸 번호(1만 원부터 0.05 자리씩)"""
+    if not v or v <= 0: return 0
+    return min(max(int(math.floor((math.log10(v) - B_FROM) / B_W + 1e-9)), 0), B_N - 1)
+
+
+def hq(h, top=None):
+    """칸별 건수 h 에서 위쪽 top(규칙: 상위 1%) 경계 금액 — 경계 칸 안은 로그 눈금으로 나눔"""
+    top = TOP if top is None else top; tot = float(sum(h))
+    if tot <= 0: return None
+    need = top * tot; acc = 0.0
+    for k in range(len(h) - 1, -1, -1):
+        n = h[k]
+        if n <= 0: continue
+        if acc + n >= need: return 10 ** (B_FROM + (k + 1) * B_W - (need - acc) / n * B_W)
+        acc += n
+    return 10 ** B_FROM
+
+
+def hist_for(DQ, day):
+    """그날 앞의 기록 날(최대 HIST_DAYS 일)의 종목별 진입 금액 칸을 더함 — 그날 이후 자료는 안 씀"""
+    prev = sorted(k for k in DQ if k < day); out = {}
+    for c in NAME:
+        h = [0] * B_N; used = 0
+        for k in reversed(prev):
+            e = ((DQ[k].get('codes') or {}).get(c) or {}).get('eh')
+            if not e: continue
+            for b, n in e.items(): h[int(b)] += int(n)
+            used += 1
+            if used >= HIST_DAYS: break
+        out[c] = h if used else None
+    return out
 
 
 # ───────────────────────── 기록 읽기 ─────────────────────────
@@ -91,6 +130,15 @@ class Stock:
         self.cum_b = self.cum_s = 0.0
         self.mids = {}                        # 분 → 중간값(등락·채점용)
         self.q = {'snap': 0, 'resync': 0, 'trade_vol': 0.0, 'acml_vol': 0.0, 'first': None, 'last': None}
+        self.th = None; self.th_src = None    # 종목별 자동 세력값(원) · 'h' 앞선 기록 날들로 · 'w' 그날 그 시각까지로
+        self.eh = [0] * B_N; self.n_ent = 0   # 그날 나눠 본 진입 금액 칸별 건수(다음 날 기준의 재료)
+
+    def set_hist(self, h):
+        if h and sum(h) >= MIN_HIST: self.th, self.th_src = hq(h), 'h'
+        else: self.th, self.th_src = None, 'w'
+
+    def update_th(self):
+        if self.th_src == 'w': self.th = hq(self.eh) if self.n_ent >= MIN_WARM else None
 
     # 덩어리 조작
     def _add(self, s, p, x, kind='n'):
@@ -141,14 +189,14 @@ class Stock:
 
     def step(self, lv, fb, fs, t):
         """앞 호가(self.lv) → 새 호가(lv), 그 사이 체결(fb 매수 쪽이 매도호가를 먹음, fs 그 반대). 큰 주문 사건을 self.ev 에"""
-        big = [0.0] * 8          # 기본 문턱 매수힘·매도힘, 낮은 문턱 매수·매도, 높은 문턱 매수·매도, 기본 문턱 5호가 안 매수·매도(키움 도움말: 5호가까지 분석)
-        thr = (V_BIG, V_ALT[0], V_ALT[1])
+        big = [0.0] * 10         # 자동 문턱 매수힘·매도힘, 고정 5천만·2천만·1억 원 매수·매도, 자동 문턱 5호가 안 매수·매도(키움 도움말: 5호가까지 분석)
+        thr = (self.th, V_FIX, V_ALT[0], V_ALT[1])
 
         def put(buy, qty, orig, p, in5):
             v = orig * p
             for i, th in enumerate(thr):
-                if v >= th: big[2 * i + (0 if buy else 1)] += qty
-            if in5 and v >= V_BIG: big[6 + (0 if buy else 1)] += qty
+                if th is not None and v >= th: big[2 * i + (0 if buy else 1)] += qty
+            if in5 and self.th is not None and v >= self.th: big[8 + (0 if buy else 1)] += qty
 
         for s, fills in (('a', fb), ('b', fs)):
             m0, m1 = side(self.lv, s), side(lv, s)
@@ -168,7 +216,7 @@ class Stock:
                     for take, orig in self._consume(s, p, f): put(s == 'a', take, orig, p, in5(p))        # 매도 덩어리가 체결되면 매수 쪽 힘
                 x = d + f
                 if x > 1e-9:
-                    self._add(s, p, x); put(s == 'b', x, x, p, in5(p))                                    # 매수호가 진입 = 매수 쪽 힘
+                    self._add(s, p, x); self.eh[hbin(x * p)] += 1; self.n_ent += 1; put(s == 'b', x, x, p, in5(p))                                    # 매수호가 진입 = 매수 쪽 힘
                 elif x < -1e-9:
                     for take, orig in self._cancel(s, p, -x): put(s == 'a', take, orig, p, in5(p))       # 매도호가 취소 = 매수 쪽 힘
             for p in list(self.ch[s].keys()):                                                       # 범위 안에서 사라진 가격
@@ -201,7 +249,7 @@ def side(lv, s):
 
 
 # ───────────────────────── 하루 처리 ─────────────────────────
-def day_signals(xd, day, close_map):
+def day_signals(xd, day, close_map, hist=None):
     paths = sorted(glob.glob(os.path.join(xd, 'rec', day, '*.csv.gz')))
     if not paths: return None, None
     # 1차: 체결을 종목별·누적 거래량 순으로(호가 줄보다 늦게 와도 맞출 수 있게)
@@ -221,7 +269,8 @@ def day_signals(xd, day, close_map):
         if not (line.startswith('F,') or line.startswith('A,')): continue
         f = line.split(',', 8)
         if len(f) < 8: bad += 1; continue
-        c = f[2]; S_ = st.get(c) or st.setdefault(c, Stock(c))
+        c = f[2]; S_ = st.get(c)
+        if S_ is None: S_ = st[c] = Stock(c); S_.set_hist((hist or {}).get(c))
         ms, t, hcls, ac = int(f[1]) if f[1].isdigit() else None, hms(f[3]), f[4].strip(), fnum(f[5])
         if t is None or ac is None or ms is None: bad += 1; continue
         if f[0] == 'F': lv = parse_lv(f[8] if len(f) > 8 else '')
@@ -261,12 +310,17 @@ def day_signals(xd, day, close_map):
             mm = S_.t // 60 + 1
             if T_FROM <= mm * 60 <= T_TO: rows.append(sample(day, S_, mm))
     # 채점용 앞날 중간값·종가
-    qual = {}
+    qual = {}; nrow = defaultdict(int); nfor = defaultdict(int); nflo = defaultdict(int)
+    for r_ in rows:
+        nrow[r_['code']] += 1; nfor[r_['code']] += r_['force'] is not None; nflo[r_['code']] += r_['flow'] is not None
     for c, S_ in st.items():
         q = S_.q
         qual[c] = {'name': NAME.get(c, c), 'snap': q['snap'], 'resync': q['resync'], 'trades': len(trades.get(c, [])),
                    'match': round(q['trade_vol'] / q['acml_vol'], 3) if q['acml_vol'] > 0 else None,
-                   'first': q['first'], 'last': q['last'], 'close': close_map.get((day, c))}
+                   'first': q['first'], 'last': q['last'], 'close': close_map.get((day, c)),
+                   'th': round(S_.th) if S_.th else None, 'th_src': S_.th_src, 'n_entries': S_.n_ent,
+                   'rows': nrow[c], 'force_ok': round(nfor[c] / nrow[c], 3) if nrow[c] else None, 'flow_ok': round(nflo[c] / nrow[c], 3) if nrow[c] else None,
+                   'eh': {str(k): v for k, v in enumerate(S_.eh) if v}}
     return rows, {'lines': n_lines, 'bad': bad, 'codes': qual}
 
 
@@ -276,22 +330,25 @@ def mid(lv):
 
 
 def sample(day, S_, mm):
-    lv = S_.lv; md = mid(lv); t0 = mm * 60
-    f1, tot = S_.force(lv, V_BIG); f2, _ = S_.force(lv, V_BIG, top=2); f5, _ = S_.force(lv, V_BIG, top=5); flo, _ = S_.force(lv, V_ALT[0]); fhi, _ = S_.force(lv, V_ALT[1])
-    sm = [0.0] * 8
+    S_.update_th()
+    lv = S_.lv; md = mid(lv); t0 = mm * 60; th = S_.th
+    if th is not None: f1, tot = S_.force(lv, th); f2, _ = S_.force(lv, th, top=2); f5, _ = S_.force(lv, th, top=5)
+    else: f1 = f2 = f5 = None; tot = {'a': None, 'b': None}
+    ffix, _ = S_.force(lv, V_FIX); flo, _ = S_.force(lv, V_ALT[0]); fhi, _ = S_.force(lv, V_ALT[1])
+    sm = [0.0] * 10
     for e in S_.ev:
         if e[0] > t0 - W:
-            for i in range(8): sm[i] += e[1 + i]
+            for i in range(10): sm[i] += e[1 + i]
     fl = lambda b, s: (b / (b + s)) if (b + s) > 0 else None
     tb = sum(x[1] for x in S_.tr if x[0] > t0 - W); ts = sum(x[2] for x in S_.tr if x[0] > t0 - W)
     m5 = S_.mids.get(mm - 5)
     mom = None if (md is None or m5 is None) else (0.6 if md > m5 else 0.4 if md < m5 else 0.5)
     imb = (S_.tot_b / (S_.tot_a + S_.tot_b)) if (S_.tot_a and S_.tot_b is not None and S_.tot_a + S_.tot_b > 0) else None
-    r = {'date': day, 'code': S_.code, 'min': f'{mm // 60:02d}:{mm % 60:02d}', 'mid': md,
-         'force': f1, 'force2': f2, 'force5': f5, 'flow': fl(sm[0], sm[1]), 'flow5': fl(sm[6], sm[7]), 'trade': fl(tb, ts), 'trade_cum': fl(S_.cum_b, S_.cum_s),
-         'imb': imb, 'mom': mom, 'force_lo': flo, 'force_hi': fhi, 'flow_lo': fl(sm[2], sm[3]), 'flow_hi': fl(sm[4], sm[5]),
-         'n_big_b': tot['b'], 'n_big_a': tot['a'], 'u_share': S_.u_share(lv)}
-    return r
+    return {'date': day, 'code': S_.code, 'min': f'{mm // 60:02d}:{mm % 60:02d}', 'mid': md,
+            'force': f1, 'force2': f2, 'force5': f5, 'flow': fl(sm[0], sm[1]), 'flow5': fl(sm[8], sm[9]),
+            'trade': fl(tb, ts), 'trade_cum': fl(S_.cum_b, S_.cum_s), 'imb': imb, 'mom': mom,
+            'force_fix': ffix, 'flow_fix': fl(sm[2], sm[3]), 'force_lo': flo, 'force_hi': fhi, 'flow_lo': fl(sm[4], sm[5]), 'flow_hi': fl(sm[6], sm[7]),
+            'thr': th, 'n_big_b': tot['b'], 'n_big_a': tot['a'], 'u_share': S_.u_share(lv)}
 
 
 def write_sig(xd, day, rows):
@@ -324,9 +381,35 @@ def close_prices():
 
 
 # ───────────────────────── 채점 ─────────────────────────
+class AucW:
+    """한 번 정렬해 두고 날짜별 뽑힌 횟수(가중)로 AUC 를 빠르게 셈 — 같은 값은 반씩(평균 순위와 같음).
+    날짜 묶음 부트스트랩에서 '날짜 k 를 m_k 번 이어 붙인 표본'의 AUC 와 같다."""
+
+    def __init__(self, x, y, dix):
+        x = np.asarray(x, float); o = np.argsort(x, kind='mergesort'); xs = x[o]
+        new = np.r_[True, xs[1:] != xs[:-1]] if len(xs) else np.zeros(0, bool)
+        self.g = np.cumsum(new) - 1; self.ng = int(self.g[-1]) + 1 if len(xs) else 0
+        self.y = np.asarray(y, float)[o]; self.d = np.asarray(dix, int)[o]
+
+    def __call__(self, m):
+        if not self.ng: return None
+        w = np.asarray(m, float)[self.d]; wp = w * self.y; wn = w - wp
+        gp = np.bincount(self.g, weights=wp, minlength=self.ng); gn = np.bincount(self.g, weights=wn, minlength=self.ng)
+        n1, n0 = gp.sum(), gn.sum()
+        if n1 <= 0 or n0 <= 0: return None
+        return float((gp * (np.cumsum(gn) - 0.5 * gn)).sum() / (n1 * n0))
+
+
 def auc(x, y):
     """y(1 오름·0 내림)에 대한 x 의 AUC — 같은 값은 평균 순위"""
-    n1 = int(y.sum()); n0 = len(y) - n1
+    y = np.asarray(y)
+    if len(y) == 0 or y.sum() == 0 or y.sum() == len(y): return None
+    return AucW(x, y, np.zeros(len(y), int))(np.ones(1))
+
+
+def _auc_rank(x, y):
+    """시험용 기준(순위로 직접 셈)"""
+    x = np.asarray(x, float); y = np.asarray(y); n1 = int(y.sum()); n0 = len(y) - n1
     if n1 == 0 or n0 == 0: return None
     order = np.argsort(x, kind='mergesort'); xs = x[order]; r = np.empty(len(x)); i = 0
     while i < len(xs):
@@ -361,63 +444,71 @@ def score(df, close_map):
     df = targets(df)
     days = sorted(df['date'].unique()); nd = len(days); G = RULES['grade']
     rng = np.random.default_rng(int(G['seed'])); B = int(G['boot'])
-    boot_days = [rng.integers(0, nd, nd) for _ in range(B)] if nd >= 2 else []
-    day_idx = {d: np.where(df['date'].values == d)[0] for d in days}
+    M = [np.bincount(rng.integers(0, nd, nd), minlength=nd) for _ in range(B)] if nd >= 2 else []   # 날짜별 뽑힌 횟수
+    dpos = {d: i for i, d in enumerate(days)}; dix_all = np.array([dpos[d] for d in df['date'].values], int)
+    half = np.array([1.0 if i < nd // 2 else 0.0 for i in range(nd)]); one = np.ones(nd)
+    q_lo, q_hi = (1 - G['ci']) / 2, 1 - (1 - G['ci']) / 2
+    R = {h: df['rc' if h == 'close' else f'r{h}'].values for h in [*HZ, 'close']}
     res = {}
     for sname in SIGS:
-        res[sname] = {}
+        res[sname] = {}; x_all = pd.to_numeric(df[sname], errors='coerce').values - 0.5
         for h in [*HZ, 'close']:
-            rc = 'rc' if h == 'close' else f'r{h}'
-            x = pd.to_numeric(df[sname], errors='coerce').values - 0.5; r = df[rc].values
-            ok = np.isfinite(x) & np.isfinite(r) & (r != 0)
+            r = R[h]; ok = np.isfinite(x_all) & np.isfinite(r) & (r != 0)
             if ok.sum() < 30: res[sname][str(h)] = {'n': int(ok.sum())}; continue
-            xx, rr = x[ok], r[ok]; yy = (rr > 0).astype(int)
-            a = auc(xx, yy); nz = xx != 0
+            xx, rr = x_all[ok], r[ok]; yy = (rr > 0).astype(int); dd = dix_all[ok]
+            A = AucW(xx, yy, dd); a = A(one); nz = xx != 0
             hit = float(np.mean(np.sign(xx[nz]) == np.sign(rr[nz]))) if nz.any() else None
             stg = np.abs(xx) >= float(RULES['strong'])
             o = {'n': int(ok.sum()), 'days': nd, 'auc': round(a, 4) if a is not None else None, 'hit': round(hit, 4) if hit is not None else None,
                  'up_rate': round(float(yy.mean()), 4),
                  'strong_n': int(stg.sum()), 'strong_hit': round(float(np.mean(np.sign(xx[stg]) == np.sign(rr[stg]))), 4) if stg.any() else None,
                  'strong_ret_bp': round(float(np.mean(np.sign(xx[stg]) * rr[stg])) * 1e4, 2) if stg.any() else None}
-            # 날짜 묶음 부트스트랩
-            if boot_days and a is not None:
-                okd = {d: day_idx[d][ok[day_idx[d]]] for d in days}
-                vals = []
-                for bd in boot_days:
-                    ix = np.concatenate([okd[days[k]] for k in bd]) if len(bd) else np.array([], int)
-                    if len(ix) < 30: continue
-                    v = auc(x[ix], (r[ix] > 0).astype(int))
-                    if v is not None: vals.append(v)
+            cnt = np.bincount(dd, minlength=nd)
+            if M and a is not None:                                  # 날짜 묶음 부트스트랩
+                vals = [v for v in (A(m) for m in M if (m * cnt).sum() >= 30) if v is not None]
                 if vals:
-                    lo, hi = np.quantile(vals, [(1 - G['ci']) / 2, 1 - (1 - G['ci']) / 2]); o['ci'] = [round(float(lo), 4), round(float(hi), 4)]
-            # 앞·뒤 절반
-            if nd >= 2:
-                hd = set(days[: nd // 2]); m1 = np.array([d in hd for d in df['date'].values])[ok]
-                a1 = auc(xx[m1], yy[m1]) if m1.sum() >= 30 else None; a2 = auc(xx[~m1], yy[~m1]) if (~m1).sum() >= 30 else None
+                    lo, hi = np.quantile(vals, [q_lo, q_hi]); o['ci'] = [round(float(lo), 4), round(float(hi), 4)]
+            if nd >= 2:                                              # 앞·뒤 절반
+                a1 = A(half) if (half * cnt).sum() >= 30 else None; a2 = A(1 - half) if ((1 - half) * cnt).sum() >= 30 else None
                 o['halves'] = [round(a1, 4) if a1 is not None else None, round(a2, 4) if a2 is not None else None]
             o['grade'] = grade(o, nd)
             res[sname][str(h)] = o
     # 비교: 주 신호 − 단순 잔량 비율 AUC 차이(같은 줄끼리)
-    cmp = {}
+    cmp = {}; b_all = pd.to_numeric(df[RULES['baseline']], errors='coerce').values - 0.5
     for sname in RULES['primary']:
-        cmp[sname] = {}
+        cmp[sname] = {}; x_all = pd.to_numeric(df[sname], errors='coerce').values - 0.5
         for h in [*HZ, 'close']:
-            rc = 'rc' if h == 'close' else f'r{h}'
-            x = pd.to_numeric(df[sname], errors='coerce').values - 0.5; b = pd.to_numeric(df[RULES['baseline']], errors='coerce').values - 0.5; r = df[rc].values
-            ok = np.isfinite(x) & np.isfinite(b) & np.isfinite(r) & (r != 0)
+            r = R[h]; ok = np.isfinite(x_all) & np.isfinite(b_all) & np.isfinite(r) & (r != 0)
             if ok.sum() < 30: continue
-            y = (r[ok] > 0).astype(int); d0 = (auc(x[ok], y) or 0) - (auc(b[ok], y) or 0)
-            o = {'n': int(ok.sum()), 'diff': round(d0, 4)}
-            if boot_days:
-                okd = {d: day_idx[d][ok[day_idx[d]]] for d in days}; vals = []
-                for bd in boot_days[:500]:
-                    ix = np.concatenate([okd[days[k]] for k in bd])
-                    if len(ix) < 30: continue
-                    yy = (r[ix] > 0).astype(int); a1, a2 = auc(x[ix], yy), auc(b[ix], yy)
-                    if a1 is not None and a2 is not None: vals.append(a1 - a2)
+            y = (r[ok] > 0).astype(int); dd = dix_all[ok]
+            A1, A2 = AucW(x_all[ok], y, dd), AucW(b_all[ok], y, dd)
+            o = {'n': int(ok.sum()), 'diff': round((A1(one) or 0) - (A2(one) or 0), 4)}
+            if M:
+                vals = []
+                for m in M[:500]:
+                    v1, v2 = A1(m), A2(m)
+                    if v1 is not None and v2 is not None: vals.append(v1 - v2)
                 if vals: o['ci'] = [round(float(np.quantile(vals, 0.025)), 4), round(float(np.quantile(vals, 0.975)), 4)]
             cmp[sname][str(h)] = o
-    return res, cmp, days
+    # 묶음별·종목별(부트스트랩 없이 AUC·적중률만)
+    keep = list(dict.fromkeys(RULES['primary'] + [RULES['baseline'], 'force_fix', 'flow_fix']))
+    X = {k: pd.to_numeric(df[k], errors='coerce').values - 0.5 for k in keep}
+
+    def brief(mask):
+        out = {}
+        for sname in keep:
+            out[sname] = {}
+            for h in [*HZ, 'close']:
+                r = R[h]; ok = mask & np.isfinite(X[sname]) & np.isfinite(r) & (r != 0)
+                if ok.sum() < 30: out[sname][str(h)] = {'n': int(ok.sum())}; continue
+                xx, rr = X[sname][ok], r[ok]; a = auc(xx, (rr > 0).astype(int)); nz = xx != 0
+                out[sname][str(h)] = {'n': int(ok.sum()), 'auc': round(a, 4) if a is not None else None,
+                                      'hit': round(float(np.mean(np.sign(xx[nz]) == np.sign(rr[nz]))), 4) if nz.any() else None}
+        return out
+    codes_arr = df['code'].astype(str).str.zfill(6).values
+    by_group = {g: brief(np.isin(codes_arr, list(cs))) for g, cs in (RULES.get('groups') or {}).items()}
+    by_code = {c: brief(codes_arr == c) for c in sorted(set(codes_arr))}
+    return res, cmp, days, by_group, by_code
 
 
 def grade(o, nd):
@@ -431,32 +522,46 @@ def grade(o, nd):
 
 # ───────────────────────── 시험 ─────────────────────────
 def selftest():
-    """가짜 호가: 매도1 에 큰 주문 진입 → 일부 체결 → 취소, 매수 쪽 새 가격 진입. 사건이 맞게 나뉘는지"""
-    S_ = Stock('000000')
+    """가짜 호가: 매도1 에 큰 주문 진입 → 일부 체결 → 취소, 매수 쪽 새 가격 진입, 5호가 밖 진입 — 사건 나누기 + 종목별 자동 기준 + 빠른 AUC"""
+    S_ = Stock('000000'); S_.th, S_.th_src = V_FIX, 'x'          # 시험에선 자동 기준을 5천만 원에 맞춰 둠(고정 5천만 칸과 같은 값이 나와야 함)
     def lv_of(asks, bids):
         d = {('a', i + 1): (p, q) for i, (p, q) in enumerate(asks)}; d.update({('b', i + 1): (p, q) for i, (p, q) in enumerate(bids)}); return d
     a0 = [(10100 + 100 * i, 100.0) for i in range(10)]; b0 = [(10000 - 100 * i, 100.0) for i in range(10)]
     L0 = lv_of(a0, b0); S_.resync(L0); S_.lv = L0
     a1 = list(a0); a1[0] = (10100, 100.0 + 6000.0); L1 = lv_of(a1, b0)          # 매도1 에 6,000주(6,060만 원) 진입 → 큰 주문(매도 쪽 힘)
-    S_.step(L1, {}, {}, 33000); S_.lv = L1
-    assert S_.ev[-1][2] == 6000.0 and S_.ev[-1][1] == 0.0 and S_.ev[-1][8] == 6000.0 and S_.ev[-1][7] == 0.0, S_.ev
+    S_.step(L1, {}, {}, 33000); S_.lv = L1; e = S_.ev[-1]
+    assert e[2] == 6000.0 and e[1] == 0.0 and e[4] == 6000.0 and e[10] == 6000.0 and e[9] == 0.0, S_.ev
     a2 = list(a1); a2[0] = (10100, 100.0 + 6000.0 - 1100.0); L2 = lv_of(a2, b0)   # 1,100주 체결(앞의 미분석 100 먼저, 그다음 큰 덩어리 1,000)
-    S_.step(L2, {10100: 1100.0}, {}, 33001); S_.lv = L2
-    assert abs(S_.ev[-1][1] - 1000.0) < 1e-9 and abs(S_.ev[-1][7] - 1000.0) < 1e-9, S_.ev   # 큰 매도 덩어리 체결 = 매수 쪽 힘 1,000
+    S_.step(L2, {10100: 1100.0}, {}, 33001); S_.lv = L2; e = S_.ev[-1]
+    assert abs(e[1] - 1000.0) < 1e-9 and abs(e[3] - 1000.0) < 1e-9 and abs(e[9] - 1000.0) < 1e-9, S_.ev   # 큰 매도 덩어리 체결 = 매수 쪽 힘 1,000
     a3 = a2[1:] + [(11100, 100.0)]                                                # 남은 5,000 취소 → 매도1(10,100) 사라지고 11,100 이 새로 보임
-    L3 = lv_of(a3, b0); S_.step(L3, {}, {}, 33002); S_.lv = L3
-    assert abs(S_.ev[-1][1] - 5000.0) < 1e-9 and abs(S_.ev[-1][7] - 5000.0) < 1e-9, S_.ev   # 큰 매도 취소 = 매수 쪽 힘
+    L3 = lv_of(a3, b0); S_.step(L3, {}, {}, 33002); S_.lv = L3; e = S_.ev[-1]
+    assert abs(e[1] - 5000.0) < 1e-9 and abs(e[9] - 5000.0) < 1e-9, S_.ev       # 큰 매도 취소 = 매수 쪽 힘
     b4 = [(10050, 7000.0)] + b0[:9]; L4 = lv_of(a3, b4)                           # 매수 쪽 새 가격 7,000주 진입(7,035만 원)
-    S_.step(L4, {}, {}, 33003); S_.lv = L4
-    assert abs(S_.ev[-1][1] - 7000.0) < 1e-9, S_.ev
-    f1, tot = S_.force(L4, V_BIG)
+    S_.step(L4, {}, {}, 33003); S_.lv = L4; e = S_.ev[-1]
+    assert abs(e[1] - 7000.0) < 1e-9 and abs(e[9] - 7000.0) < 1e-9, S_.ev
+    f1, tot = S_.force(L4, S_.th)
     assert f1 == 1.0 and tot['b'] == 7000.0, (f1, tot)
     a5 = list(a3); a5[6] = (a3[6][0], 100.0 + 6000.0); L5 = lv_of(a5, b4)         # 매도 7호가(10,800)에 6,000주(6,480만 원) — 5호가 밖
-    S_.step(L5, {}, {}, 33004); S_.lv = L5
-    assert abs(S_.ev[-1][2] - 6000.0) < 1e-9 and S_.ev[-1][8] == 0.0, S_.ev        # 전체 호가판엔 들어가고 5호가판엔 안 들어감
-    f1, _ = S_.force(L5, V_BIG); f5, _ = S_.force(L5, V_BIG, top=5)
+    S_.step(L5, {}, {}, 33004); S_.lv = L5; e = S_.ev[-1]
+    assert abs(e[2] - 6000.0) < 1e-9 and e[10] == 0.0, S_.ev                     # 전체 호가판엔 들어가고 5호가판엔 안 들어감
+    f1, _ = S_.force(L5, S_.th); f5, _ = S_.force(L5, S_.th, top=5)
     assert abs(f1 - 7000.0 / 13000.0) < 1e-9 and f5 == 1.0, (f1, f5)
-    print('시험 통과 — 진입·체결·취소·새 가격·세력강도·5호가판', [tuple(round(v) for v in e) for e in S_.ev])
+    assert S_.n_ent == 3 and sum(S_.eh) == 3, (S_.n_ent, S_.eh)                   # 진입 3번(6,000·7,000·6,000주)이 자동 기준 재료로
+    # 종목별 자동 기준: 100만 원 990건 + 1억 원 10건 → 상위 1% 경계 = 1억
+    h = [0] * B_N; h[hbin(1e6)] += 990; h[hbin(1e8)] += 10
+    assert abs(hq(h) / 1e8 - 1.0) < 1e-6, hq(h)
+    H_ = Stock('000001'); H_.set_hist(h); assert H_.th_src == 'h' and abs(H_.th / 1e8 - 1.0) < 1e-6, (H_.th_src, H_.th)
+    W_ = Stock('000002'); W_.set_hist(None); assert W_.th_src == 'w' and W_.th is None
+    W_.eh[hbin(1e6)] = MIN_WARM - 1; W_.n_ent = MIN_WARM - 1; W_.update_th(); assert W_.th is None, W_.th      # 진입이 모자라면 신호 없음
+    W_.eh[hbin(3e7)] += 5; W_.n_ent += 5; W_.update_th(); assert W_.th is not None and 2.8e7 <= W_.th <= 3.17e7, W_.th
+    small = [0] * B_N; small[hbin(1e6)] = MIN_HIST - 1; T_ = Stock('000003'); T_.set_hist(small); assert T_.th_src == 'w'   # 앞선 날 진입이 모자라면 그날 것으로
+    # 빠른 AUC = 순위 AUC(같은 값 포함), 날짜 가중 = 그 날을 그만큼 이어 붙인 표본
+    rg = np.random.default_rng(1); x = np.round(rg.normal(size=600), 1); y = (rg.random(600) < 1 / (1 + np.exp(-x))).astype(int); d = rg.integers(0, 4, 600)
+    assert abs(auc(x, y) - _auc_rank(x, y)) < 1e-12, (auc(x, y), _auc_rank(x, y))
+    m = np.array([2, 0, 1, 3]); ix = np.concatenate([np.where(d == k)[0] for k in range(4) for _ in range(m[k])])
+    assert abs(AucW(x, y, d)(m) - _auc_rank(x[ix], y[ix])) < 1e-12
+    print('시험 통과 — 진입·체결·취소·새 가격·세력강도·5호가판·종목별 자동 기준·빠른 AUC', [tuple(round(v) for v in e) for e in S_.ev])
 
 
 def main():
@@ -474,18 +579,19 @@ def main():
     dq_path = os.path.join(a.out, 'days.json')
     try: DQ = json.load(open(dq_path, encoding='utf-8'))
     except Exception: DQ = {}
-    for d in todo:
-        rows, q = day_signals(a.xd, d, cm)
+    for d in sorted(todo):
+        rows, q = day_signals(a.xd, d, cm, hist_for(DQ, d))
         if rows is None: log(d, '기록 없음'); continue
         write_sig(a.xd, d, rows); DQ[d] = q
-        log(d, '신호', len(rows), '줄 · 기록', q['lines'], '줄 · 못 읽은 줄', q['bad'], '·', {c: (v['snap'], v['trades'], v['match']) for c, v in q['codes'].items()})
+        log(d, '신호', len(rows), '줄 · 기록', q['lines'], '줄 · 못 읽은 줄', q['bad'], '·', {c: (v['snap'], v['trades'], v['match'], v['th'], v['th_src']) for c, v in q['codes'].items()})
     json.dump(DQ, open(dq_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1, sort_keys=True)
     df = read_sig(a.xd)
     if df is None or not len(df): log('채점할 신호 없음'); return 0
-    res, cmp, days = score(df, cm)
+    res, cmp, days, by_group, by_code = score(df, cm)
+    thr = {c: {d: ((DQ[d].get('codes') or {}).get(c) or {}).get('th') for d in sorted(DQ) if c in (DQ[d].get('codes') or {})} for c in NAME}
     import datetime as _dt
     out = {'built': (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(hours=9)).strftime('%Y-%m-%d %H:%M KST'), 'version': RULES['version'], 'days': days, 'n_days': len(days),
-           'codes': [s['code'] for s in CODES['stocks']], 'score': res, 'vs_baseline': cmp,
+           'codes': [s['code'] for s in CODES['stocks']], 'score': res, 'vs_baseline': cmp, 'by_group': by_group, 'by_code': by_code, 'thr': thr,
            'note': '키움 X-Ray 와 같은 생각을 한국투자 실시간 호가·체결로 다시 계산한 추정치 — 키움 화면 값과 똑같지 않음. 투자 권유 아님.'}
     json.dump(out, open(os.path.join(a.out, 'score.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     for s in RULES['primary'] + [RULES['baseline']]:
