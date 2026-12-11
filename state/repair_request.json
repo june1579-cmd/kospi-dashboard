@@ -1,17 +1,4 @@
 {
- "open": [
-  {
-   "key": "upgrade:U-1210-4",
-   "label": "업그레이드 U-1210-4 · 장중 수급 수집기(intraday-flow)",
-   "text": "12/10 장중 선물 수급·프로그램 기록이 11:12~12:10 · 12:40 뒤로 저장 안 됨 — 같은 가지의 '선물 롤오버 기록' 커밋을 받을 때 열어 둔 수집 파일이 끊김 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1210-4(do·check) · 위험 낮음",
-   "since": "2026-12-11 00:15"
-  },
-  {
-   "key": "upgrade:U-1211-3",
-   "label": "업그레이드 U-1211-3 · 종목 패턴",
-   "text": "[구조] 종목 패턴이 저장소를 하루 약 43MB 키움 — 종목 파일 884개를 매일 통째로 다시 쓰고 웹판 가지를 22MB 사본으로 덮어씀 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1211-3(do·check) · 위험 높음 · 사용자 승인됨",
-   "since": "2026-12-11 08:51"
-  }
- ],
+ "open": [],
  "note": "열린 요청이 있을 때만 Claude 수리 에이전트가 일한다(REPAIR_AGENT.md). 문제가 사라지면 watchdog.py 가 지운다. upgrade: 요청은 ops/upgrade_queue.json 에서 끝남으로 바뀌면 빠진다."
 }
