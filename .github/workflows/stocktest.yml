@@ -1,0 +1,47 @@
+name: stocktest
+# 2026-12-11 사용자 요청: 찾은 종목들을 두 기법으로 시험할 수 있는 날만큼 시험(이 가지에 올릴 때만 돎).
+# 읽기만 함 — KRX·한국투자·카카오·비밀값 없음, main·장부·웹판을 바꾸지 않음. 결과는 실행 결과물(artifact)로만 남김.
+# 네이버 값 · 연구소 1분봉 조각은 stocktest/data 에 받아 둔 그대로 씀(다시 받지 않음).
+on:
+  push:
+    branches: [stockfit-1211]
+    paths: ['stocktest/**', '.github/workflows/stocktest.yml']
+permissions:
+  contents: read
+concurrency:
+  group: stocktest
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q numpy pandas
+      - name: 분봉 자료(lead-data) 받기
+        run: |
+          git fetch -q --depth=1 origin lead-data
+          echo "lead-data $(git rev-parse FETCH_HEAD)"
+          mkdir -p /tmp/lead && git archive FETCH_HEAD bars | tar -x -C /tmp/lead
+          ls /tmp/lead/bars | tr '\n' ' '; echo
+      - name: main 의 신호 · 규칙 파일 받기
+        run: |
+          git fetch -q --depth=1 origin main
+          echo "main $(git rev-parse FETCH_HEAD)"
+          mkdir -p /tmp/sig && git archive FETCH_HEAD docs/data/q_daily.csv docs/data/buy3.csv docs/data/sell3.csv reach/out/intra_table.csv paper/rules.json theme/data/themes.json docs/stocks/stocks.json | tar -x -C /tmp/sig
+      - name: 네이버 값 점검(12/3 분봉 묶음 · 연구소 1분봉과 대조) → 12/4~ 시험 값
+        run: |
+          mkdir -p /tmp/stocktest
+          python stocktest/naver_check.py --naver stocktest/data/naver --lead /tmp/lead/bars \
+            --stk stocktest/data/ref/stk_2026-12.csv.gz --etfx stocktest/data/ref/etfx_2026-12.csv.gz \
+            --retf stocktest/data/ref/reach_etf_2026-12.csv.gz --codes stocktest/data/test_codes.txt --out /tmp/stocktest > /tmp/stocktest/check.log
+          python -c "import json;r=json.load(open('/tmp/stocktest/naver_check.json'));print(json.dumps(r['chosen'],ensure_ascii=False,indent=1));print(r['after_dates'],r['after_missing'])"
+      - name: 시험
+        run: python stocktest/test.py --lead /tmp/lead/bars --sig /tmp/sig --res results/stockfit-1211/summary.json --after /tmp/stocktest/after_prices.csv --check /tmp/stocktest/naver_check.json --out /tmp/stocktest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stocktest
+          path: /tmp/stocktest/

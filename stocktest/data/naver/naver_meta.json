@@ -1,0 +1,678 @@
+{
+ "fetched_kst": "2026-12-11 11:36",
+ "source": "https://fchart.stock.naver.com/sise.nhn?symbol={c}&timeframe={tf}&count={n}&requestType=0",
+ "codes": {
+  "000080": {
+   "name": "하이트진로",
+   "minute_n": 2741,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "000815": {
+   "name": "삼성화재우",
+   "minute_n": 1788,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "001450": {
+   "name": "현대해상",
+   "minute_n": 2738,
+   "minute_first": "202612030900",
+   "minute_last": "202612111134",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "002310": {
+   "name": "아세아제지",
+   "minute_n": 1443,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "002790": {
+   "name": "아모레퍼시픽홀딩스",
+   "minute_n": 2657,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "003230": {
+   "name": "삼양식품",
+   "minute_n": 3106,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "003490": {
+   "name": "대한항공",
+   "minute_n": 3861,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "004000": {
+   "name": "롯데정밀화학",
+   "minute_n": 2703,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "004370": {
+   "name": "농심",
+   "minute_n": 2712,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "005180": {
+   "name": "빙그레",
+   "minute_n": 2628,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "005385": {
+   "name": "현대차우",
+   "minute_n": 3112,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "005387": {
+   "name": "현대차2우B",
+   "minute_n": 3202,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "005945": {
+   "name": "NH투자증권우",
+   "minute_n": 1869,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "009420": {
+   "name": "한올바이오파마",
+   "minute_n": 3072,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "015760": {
+   "name": "한국전력",
+   "minute_n": 3322,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "023590": {
+   "name": "다우기술",
+   "minute_n": 2488,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "033780": {
+   "name": "KT&amp;G",
+   "minute_n": 3172,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "034020": {
+   "name": "두산에너빌리티",
+   "minute_n": 3884,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "039130": {
+   "name": "하나투어",
+   "minute_n": 2548,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "039490": {
+   "name": "키움증권",
+   "minute_n": 2948,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "051600": {
+   "name": "한전KPS",
+   "minute_n": 2836,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "051900": {
+   "name": "LG생활건강",
+   "minute_n": 2756,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "060980": {
+   "name": "HL홀딩스",
+   "minute_n": 2274,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "071050": {
+   "name": "한국금융지주",
+   "minute_n": 2947,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "079550": {
+   "name": "LIG디펜스앤에어로스페이스",
+   "minute_n": 3093,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "267260": {
+   "name": "HD현대일렉트릭",
+   "minute_n": 3655,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "271560": {
+   "name": "오리온",
+   "minute_n": 2700,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "272210": {
+   "name": "한화시스템",
+   "minute_n": 3414,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "282330": {
+   "name": "BGF리테일",
+   "minute_n": 2602,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "454910": {
+   "name": "두산로보틱스",
+   "minute_n": 3874,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "069500": {
+   "name": "KODEX 200",
+   "minute_n": 2550,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "114800": {
+   "name": "KODEX 인버스",
+   "minute_n": 2563,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "000270": {
+   "name": "기아",
+   "minute_n": 3349,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "000500": {
+   "name": "가온전선",
+   "minute_n": 3544,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "002380": {
+   "name": "KCC",
+   "minute_n": 2735,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "003570": {
+   "name": "SNT다이내믹스",
+   "minute_n": 2590,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "003610": {
+   "name": "방림",
+   "minute_n": 1109,
+   "minute_first": "202612030905",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "004170": {
+   "name": "신세계",
+   "minute_n": 2848,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "004710": {
+   "name": "한솔테크닉스",
+   "minute_n": 2932,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "004990": {
+   "name": "롯데지주",
+   "minute_n": 3144,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "005380": {
+   "name": "현대차",
+   "minute_n": 3538,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "005490": {
+   "name": "POSCO홀딩스",
+   "minute_n": 3324,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "005930": {
+   "name": "삼성전자",
+   "minute_n": 3954,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "006260": {
+   "name": "LS",
+   "minute_n": 3405,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "009150": {
+   "name": "삼성전기",
+   "minute_n": 3872,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "010130": {
+   "name": "고려아연",
+   "minute_n": 3065,
+   "minute_first": "202612030900",
+   "minute_last": "202612111136",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "011200": {
+   "name": "HMM",
+   "minute_n": 3372,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "011930": {
+   "name": "신성이엔지",
+   "minute_n": 2973,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "012330": {
+   "name": "현대모비스",
+   "minute_n": 3522,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "012750": {
+   "name": "에스원",
+   "minute_n": 2706,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "017670": {
+   "name": "SK텔레콤",
+   "minute_n": 3631,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "025770": {
+   "name": "한국정보통신",
+   "minute_n": 3327,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "032830": {
+   "name": "삼성생명",
+   "minute_n": 2989,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "034730": {
+   "name": "SK",
+   "minute_n": 3153,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "035420": {
+   "name": "NAVER",
+   "minute_n": 3671,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "035720": {
+   "name": "카카오",
+   "minute_n": 3896,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "039830": {
+   "name": "오로라",
+   "minute_n": 1710,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "042500": {
+   "name": "링네트",
+   "minute_n": 2978,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "051910": {
+   "name": "LG화학",
+   "minute_n": 3098,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "052400": {
+   "name": "코나아이",
+   "minute_n": 3390,
+   "minute_first": "202612030902",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "054050": {
+   "name": "NH농우바이오",
+   "minute_n": 1021,
+   "minute_first": "202612030900",
+   "minute_last": "202612111129",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "056190": {
+   "name": "SFA",
+   "minute_n": 2698,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "060250": {
+   "name": "NHN KCP",
+   "minute_n": 3279,
+   "minute_first": "202612030900",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "064260": {
+   "name": "다날",
+   "minute_n": 3573,
+   "minute_first": "202612030902",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "073560": {
+   "name": "우리손에프앤지",
+   "minute_n": 1002,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "078130": {
+   "name": "에스엠국일",
+   "minute_n": 1115,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "089850": {
+   "name": "유비벨록스",
+   "minute_n": 1469,
+   "minute_first": "202612030900",
+   "minute_last": "202612111128",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "100250": {
+   "name": "진양홀딩스",
+   "minute_n": 1510,
+   "minute_first": "202612030900",
+   "minute_last": "202612111135",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "100790": {
+   "name": "미래에셋벤처투자",
+   "minute_n": 3937,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "102260": {
+   "name": "동성케미컬",
+   "minute_n": 1179,
+   "minute_first": "202612030903",
+   "minute_last": "202612111137",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "115500": {
+   "name": "케이씨에스",
+   "minute_n": 3130,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "124500": {
+   "name": "아이티센글로벌",
+   "minute_n": 3409,
+   "minute_first": "202612030900",
+   "minute_last": "202612111139",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "136540": {
+   "name": "윈스테크넷",
+   "minute_n": 2923,
+   "minute_first": "202612030900",
+   "minute_last": "202612111130",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "178320": {
+   "name": "서진시스템",
+   "minute_n": 3891,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "181710": {
+   "name": "NHN",
+   "minute_n": 3246,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "192820": {
+   "name": "코스맥스",
+   "minute_n": 3045,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "214320": {
+   "name": "이노션",
+   "minute_n": 2399,
+   "minute_first": "202612030900",
+   "minute_last": "202612111138",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "277810": {
+   "name": "레인보우로보틱스",
+   "minute_n": 3716,
+   "minute_first": "202612030900",
+   "minute_last": "202612111139",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "290550": {
+   "name": "디케이티",
+   "minute_n": 3640,
+   "minute_first": "202612030900",
+   "minute_last": "202612111140",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "323280": {
+   "name": "태성",
+   "minute_n": 3584,
+   "minute_first": "202612030900",
+   "minute_last": "202612111139",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "336260": {
+   "name": "두산퓨얼셀",
+   "minute_n": 3561,
+   "minute_first": "202612030900",
+   "minute_last": "202612111139",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "347700": {
+   "name": "스피어",
+   "minute_n": 2767,
+   "minute_first": "202612030900",
+   "minute_last": "202612111139",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "377300": {
+   "name": "카카오페이",
+   "minute_n": 3142,
+   "minute_first": "202612030900",
+   "minute_last": "202612111139",
+   "day_n": 40,
+   "day_last": "20261211"
+  },
+  "489790": {
+   "name": "한화비전",
+   "minute_n": 3418,
+   "minute_first": "202612030900",
+   "minute_last": "202612111139",
+   "day_n": 40,
+   "day_last": "20261211"
+  }
+ }
+}
