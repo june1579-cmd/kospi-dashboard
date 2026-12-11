@@ -36,6 +36,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main          # 2026-12-11 업그레이드 요청 U-1211-1: 실행이 '만들어진 때'(요청 커밋)가 아니라 '시작하는 때'의 최신 main 에서 계산한다(verdict.yml 과 같음 — 아래 '결과 저장' 설명)
       - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake, 2026-11-26)
         if: ${{ github.event_name == 'schedule' }}
         env:
@@ -51,23 +53,45 @@ jobs:
         env:
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
         run: python ai_feed.py
+      - name: 이번 실행의 원자료 보관(충돌 때 최신 main 위에서 다시 계산하려고 — U-1211-1)
+        run: |
+          mkdir -p "$RUNNER_TEMP/aifeed"
+          for f in out/ai_feed.csv out/ai_feed_hist.csv; do [ -f "$f" ] && cp "$f" "$RUNNER_TEMP/aifeed/" || true; done
       - name: 경고판 계산(숫자 갱신·기준일 점검·단계·알림 글)
         env:
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}   # 하루 ±10% 변동 대조(SOXX)
         run: python ai_board.py --trigger "${{ github.event_name }} ${{ (github.event.schedule || github.event.inputs.slot) }}${{ github.event.workflow_run.name }}"
       - name: 결과 저장(commit & push)
         id: save
+        # 2026-12-11 업그레이드 요청 U-1211-1: 요청이 1분 안에 두 번 오면 줄 서 있던 두 번째 실행이 첫 실행 결과가 없는 옛 상태에서 계산해
+        #   ai_board/state.json·status.json·docs/ai/data/news.json 이 충돌, pull --rebase 되풀이로 못 풀고 'push 실패'(48008757216 · 48527253243).
+        #   → ① 위에서 최신 main 을 받아 시작 ② 그래도 충돌하면 내 결과를 버리고 최신 main 위에 이번 원자료를 다시 놓고 계산만 다시 해 올림(최대 3번)
+        #   ③ 끝내 못 올리면 전처럼 'push 실패'로 끝냄(감시가 보게). verdict.yml '결과 저장'과 같은 꼴.
+        env:
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}   # 다시 계산할 때 '경고판 계산' 단계와 같은 조건(하루 ±10% 변동 대조)
         run: |
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          for f in out/ai_feed.csv out/ai_feed_hist.csv; do [ -f "$f" ] && git add "$f"; done
-          git add docs/ai ai_board
-          [ -f alerts/ai_board.txt ] && git add alerts/ai_board.txt
-          git commit -q -m "AI 경고판 계산 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') (${{ github.event_name }})" || { echo "변경 없음"; exit 0; }
+          save() {
+            for f in out/ai_feed.csv out/ai_feed_hist.csv; do [ -f "$f" ] && git add "$f"; done
+            git add docs/ai ai_board
+            [ -f alerts/ai_board.txt ] && git add alerts/ai_board.txt
+            git commit -q -m "AI 경고판 계산 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') (${{ github.event_name }})"
+          }
+          save || { echo "변경 없음"; exit 0; }
           ok=0
           for i in 1 2 3 4 5; do
-            if git pull --rebase -q && git push -q; then ok=1; break; fi
+            if git pull --rebase -q; then
+              git push -q && { ok=1; break; }
+              sleep $((i * 5)); continue
+            fi
             git rebase --abort 2>/dev/null || true
-            sleep $((i * 5))
+            r=$(cat "$RUNNER_TEMP/aifeed_redo" 2>/dev/null || echo 0); r=$((r + 1)); echo "$r" > "$RUNNER_TEMP/aifeed_redo"
+            [ "$r" -le 3 ] || break
+            echo "다른 실행이 먼저 올려 충돌 — 최신 main 위에서 다시 계산($r)"
+            git fetch -q origin main && git reset -q --hard origin/main
+            for f in ai_feed.csv ai_feed_hist.csv; do [ -f "$RUNNER_TEMP/aifeed/$f" ] && cp "$RUNNER_TEMP/aifeed/$f" "out/$f"; done
+            python ai_board.py --trigger "${{ github.event_name }} ${{ (github.event.schedule || github.event.inputs.slot) }}${{ github.event.workflow_run.name }}"
+            save || { echo "최신 main 과 같음 — 올릴 것 없음"; ok=1; break; }
           done
           [ "$ok" = 1 ] || { echo "push 실패"; exit 1; }
       - name: 카카오톡 알림 부르기(변동이 있을 때만)
