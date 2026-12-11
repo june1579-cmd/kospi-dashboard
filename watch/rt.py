@@ -907,20 +907,22 @@ class XRLive:
                 for mm in range(S_.t // 60 + 1, t // 60 + 1):
                     if self.on_minute: self.on_minute(c, S_, mm)
                     S_.mids.setdefault(mm, XA.mid(S_.lv))
-            fb, fs = defaultdict(float), defaultdict(float); keep = []
+            fb, fs = defaultdict(float), defaultdict(float); keep = []; tv = 0.0
             for x in sorted(T):
                 a_, tt, px, v, cls = x
                 if a_ > ac: keep.append(x); continue
                 if S_.acml is not None and a_ > S_.acml:
                     if cls == '1': fb[px] += v; S_.cum_b += v; S_.tr.append((tt, v, 0.0))
                     elif cls == '5': fs[px] += v; S_.cum_s += v; S_.tr.append((tt, 0.0, v))
-                    S_.q['trade_vol'] += v
+                    tv += v
             self.tq[c] = keep
             gap = (rt_ - self.rt[c]) * 1000 if self.rt[c] is not None else None
-            if S_.lv is None or hcls != '0' or S_.hcls != '0' or gap is None or gap > 5000 or gap < 0 or (S_.acml is not None and ac < S_.acml):
+            # 5초 넘게 조용했던 것은 호가가 안 바뀐 것뿐 — 그 사이 누적 거래량이 체결로 다 설명되면 그대로 잇고, 모자라면(끊겨서 놓침) 다시 맞춤(2026-12-11 첫날: 조용한 종목이 자꾸 미분석으로 돌아감)
+            lost = gap is None or gap < 0 or (gap > 5000 and S_.acml is not None and ac - S_.acml > tv + 1e-6)
+            if S_.lv is None or hcls != '0' or S_.hcls != '0' or lost or (S_.acml is not None and ac < S_.acml):
                 if hcls == '0': S_.resync(lv)
             else:
-                S_.q['acml_vol'] += max(0.0, ac - S_.acml); S_.step(lv, fb, fs, t)
+                S_.q['acml_vol'] += max(0.0, ac - S_.acml); S_.q['trade_vol'] += tv; S_.step(lv, fb, fs, t)
             S_.lv, S_.acml, S_.t, S_.hcls = lv, ac, t, hcls; self.rt[c] = rt_
             S_.tot_a, S_.tot_b = ta, tb; S_.q['snap'] += 1
             while S_.ev and S_.ev[0][0] < t - XA.W: S_.ev.popleft()

@@ -284,21 +284,23 @@ def day_signals(xd, day, close_map, hist=None):
                 if T_FROM <= mm * 60 <= T_TO: rows.append(sample(day, S_, mm))
                 S_.mids.setdefault(mm, mid(S_.lv))
         # 체결 구간
-        fb, fs = defaultdict(float), defaultdict(float)
+        fb, fs = defaultdict(float), defaultdict(float); tv = 0.0
         L = trades.get(c, []); i = ptr[c]
         while i < len(L) and L[i][0] <= ac:
             a_, tt, px, v, cls = L[i]
             if S_.acml is not None and a_ > S_.acml:
                 if cls == '1': fb[px] += v; S_.cum_b += v; S_.tr.append((tt, v, 0.0))
                 elif cls == '5': fs[px] += v; S_.cum_s += v; S_.tr.append((tt, 0.0, v))
-                S_.q['trade_vol'] += v
+                tv += v
             i += 1
         ptr[c] = i
         gap = (ms - S_.ms) if S_.ms is not None else None
-        if S_.lv is None or hcls != '0' or S_.hcls != '0' or gap is None or gap > 5000 or gap < 0 or (S_.acml is not None and ac < S_.acml):
+        # 5초 넘게 조용했던 것은 호가가 안 바뀐 것뿐 — 그 사이 누적 거래량이 체결로 다 설명되면 그대로 잇고, 모자라면(끊겨서 놓침) 다시 맞춤(2026-12-11 첫날: 조용한 종목이 자꾸 미분석으로 돌아감)
+        lost = gap is None or gap < 0 or (gap > 5000 and S_.acml is not None and ac - S_.acml > tv + 1e-6)
+        if S_.lv is None or hcls != '0' or S_.hcls != '0' or lost or (S_.acml is not None and ac < S_.acml):
             if hcls == '0': S_.resync(lv)
-        else:
-            S_.q['acml_vol'] += max(0.0, ac - S_.acml)
+        else:                                                    # match = 접속매매 구간의 체결 ÷ 누적 거래량 증가(동시호가·끊김 구간은 둘 다 뺌)
+            S_.q['acml_vol'] += max(0.0, ac - S_.acml); S_.q['trade_vol'] += tv
             S_.step(lv, fb, fs, t)
         S_.lv, S_.acml, S_.t, S_.ms, S_.hcls = lv, ac, t, ms, hcls
         S_.tot_a, S_.tot_b = fnum(f[6]), fnum(f[7])
