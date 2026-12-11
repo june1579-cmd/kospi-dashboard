@@ -775,13 +775,91 @@ def rest_loop(k, A, H):
         time.sleep(0.25)
 
 
+# ───────────────────────── X-Ray 검증 기록(2026-12-11 사용자 선택 "관심 100칸 접속에 얹기") ─────────────────────────
+# 키움 [1401] X-Ray 현재가의 세력분포·입출·강도 신호가 뒤 주가 방향을 맞히는지 검증하려고, 고정한 검증 종목(xray/codes.json, 10개)의
+# KRX 호가 10단계(H0STASP0)·체결(H0STCNT0)을 이 작업의 모의 키 웹소켓에 남는 등록 칸으로 더 받아 적는다(정규장 08:59~15:31만).
+#   · 판의 칸(위쪽 40칸 통합 호가·선물 호가)이 늘 먼저 — 41칸이 모자라면 목록 뒤 종목부터 뺀다. 한국투자 조회 호출은 늘지 않는다.
+#   · 판 표시값(set_ob)에는 쓰지 않는다(판은 통합 호가 H0UNASP0 만 씀). 받은 값은 추정 없이 그대로 적고, 계산·채점은 xray/ 가 장 마감 뒤에 한다.
+# 기록(--out/xr/날짜_작업.csv, 저장 단계가 gzip 해 xray-data 가지 rec/날짜/ 로 올림) — 받은 순서대로 한 줄씩:
+#   F,받은ms,코드,시각,시간구분,누적거래량,총매도잔량,총매수잔량,a1:가격:잔량;...;b10:가격:잔량   (종목의 첫 호가·60초마다 — 10단계 전부)
+#   A,받은ms,코드,시각,시간구분,누적거래량,총매도잔량,총매수잔량,바뀐 단계만(a3:가격:잔량;b1:가격:잔량)
+#   T,받은ms,코드,시각,체결가,체결량,누적거래량,체결구분(1 매수·5 매도),매도1호가,매수1호가,체결강도
+#   R,받은ms,TR,원문 필드(^) — 종목·TR 마다 처음 2줄(필드 자리 확인용)
+XR_FILE = os.path.join(ROOT, 'xray', 'codes.json')
+
+
+class XRRec:
+    def __init__(self):
+        self.codes, self.set, self.f, self.path = [], set(), None, None
+        self.last, self.full_at, self.raw_n = {}, {}, {}
+        self.n = {'F': 0, 'A': 0, 'T': 0}; self.t_flush = time.time(); self.err = 0
+
+    def load(self):
+        try: self.codes = [str(x['code']) for x in (json.load(open(XR_FILE, encoding='utf-8')).get('stocks') or [])][:12]
+        except Exception as e: log('X-Ray 검증 종목을 못 읽음 — 기록 안 함', type(e).__name__); self.codes = []
+        self.set = set(self.codes)
+
+    def open(self, out):
+        if not out or not self.codes: return
+        try:
+            d = os.path.join(out, 'xr'); os.makedirs(d, exist_ok=True)
+            self.path = os.path.join(d, f'{now():%Y-%m-%d}_{JOB_ID}.csv'); self.f = open(self.path, 'a', encoding='utf-8')
+            log('X-Ray 검증 기록 준비', len(self.codes), '종목 →', self.path)
+        except Exception as e: log('X-Ray 검증 기록 파일을 못 엶', type(e).__name__); self.f = None
+
+    def subs(self, m, room):
+        """정규장(08:59~15:31)에만, 남는 칸(room) 안에서 종목마다 호가·체결 두 칸씩"""
+        if not self.f or not (8 * 60 + 59 <= m < 15 * 60 + 31): return []
+        out = []
+        for c in self.codes:
+            if room < 2: break
+            out += [('H0STASP0', c), ('H0STCNT0', c)]; room -= 2
+        return out
+
+    def _w(self, line):
+        try: self.f.write(line + '\n')
+        except Exception: self.err += 1
+
+    def on(self, tr, r):
+        if not self.f: return
+        ms = int((time.time() + 9 * 3600) % 86400 * 1000)
+        key = (tr, r[0])
+        if self.raw_n.get(key, 0) < 2: self.raw_n[key] = self.raw_n.get(key, 0) + 1; self._w(f'R,{ms},{tr},' + '^'.join(r))
+        if tr == 'H0STASP0' and len(r) > 53:
+            c = r[0]; lv = [(f'a{i + 1}', r[3 + i], r[23 + i]) for i in range(10)] + [(f'b{i + 1}', r[13 + i], r[33 + i]) for i in range(10)]
+            head = f'{ms},{c},{r[1]},{r[2]},{r[53]},{r[43]},{r[44]}'
+            prev = self.last.get(c); full = prev is None or time.time() - self.full_at.get(c, 0) > 60
+            if full:
+                self._w('F,' + head + ',' + ';'.join(f'{k}:{p}:{q}' for k, p, q in lv)); self.full_at[c] = time.time(); self.n['F'] += 1
+            else:
+                ch = [f'{k}:{p}:{q}' for (k, p, q), (_, p0, q0) in zip(lv, prev) if p != p0 or q != q0]
+                self._w('A,' + head + ',' + ';'.join(ch)); self.n['A'] += 1
+            self.last[c] = lv
+        elif tr == 'H0STCNT0' and len(r) > 21:
+            self._w(f'T,{ms},{r[0]},{r[1]},{r[2]},{r[12]},{r[13]},{r[21]},{r[10]},{r[11]},{r[18]}'); self.n['T'] += 1
+        if time.time() - self.t_flush > 2:
+            self.t_flush = time.time()
+            try: self.f.flush()
+            except Exception: self.err += 1
+
+    def close(self):
+        if self.f:
+            try: self.f.close()
+            except Exception: pass
+            log('X-Ray 검증 기록 끝', self.n, '· 쓰기 오류', self.err, '·', self.path); self.f = None
+
+
+XR = XRRec()
+
+
 # ───────────────────────── 모의 키 웹소켓(위쪽 40칸 호가·선물 호가) ─────────────────────────
 def want_subs(A, H):
     n = now(); m = hmn(n)
     if A.mode != 'day' or not kr_trading(n.date(), H) or not (7 * 60 + 59 <= m < 20 * 60 + 1): return []
     with S.lock: out = [('H0UNASP0', c) for c in S.top]; sp = set(S.specials)
     if 'K200F' in sp and 8 * 60 + 45 <= m < 15 * 60 + 46: out.append(('H0IFASP0', front_code()[0]))
-    return out[:WS_MAX]
+    out = out[:WS_MAX]
+    return out + XR.subs(m, WS_MAX - len(out))                       # X-Ray 검증 — 판의 칸을 채운 뒤 남는 칸만
 
 
 def parse_ws(msg):
@@ -790,6 +868,8 @@ def parse_ws(msg):
     f = body.split('^'); n = max(1, int(cnt or 1)); w = len(f) // n
     for i in range(n):
         r = f[i * w:(i + 1) * w]
+        if tr in ('H0STASP0', 'H0STCNT0') and r and r[0] in XR.set:   # X-Ray 검증 기록만(판 표시값에는 안 씀)
+            XR.on(tr, r); S.ws['xr'] = S.ws.get('xr', 0) + 1; continue
         if tr in ('H0UNASP0', 'H0STASP0', 'H0NXASP0') and len(r) > 53:
             t = r[1]; set_ob(r[0], fnum(r[43]), fnum(r[44]), fnum(r[3]), fnum(r[13]), 'w', f'{t[:2]}:{t[2:4]}:{t[4:6]}')
         elif tr == 'H0IFASP0' and len(r) > 35:
@@ -1305,12 +1385,13 @@ def main():
     if not A.once and not RKEY: log('중계 키 없음 — 끝'); return 1
     log(f'관심 100칸 실시간 시작 · {A.mode} · 작업 {JOB_ID} · 끝 {A.until}')
     init_cfg(); restore(); S.t0 = time.time()
+    if A.mode == 'day' and not A.once: XR.load(); XR.open(A.out)                # X-Ray 검증 기록(2026-12-11)
     t = threading.Thread(target=rest_loop, args=(k, A, H), daemon=True); t.start()
     threading.Thread(target=alert_loop, args=(A,), daemon=True).start()       # 2026-12-10 목표가 알림(카카오톡)
     threading.Thread(target=gl_loop, args=(A,), daemon=True).start()          # 2026-12-10 세계 지수(15초)
     try: asyncio.run(amain(A, k, H))
     except KeyboardInterrupt: S.stop = True
-    S.stop = True; t.join(timeout=10)
+    S.stop = True; t.join(timeout=10); XR.close()
     if RKEY and not A.once and S.newer is None: al_out()                       # 끝나기 전에 보낼 때가 된 카톡(모음·요약 중 아직 때가 안 된 것은 중계에 남아 다음 작업이 보냄)
     save(A)
     if A.once:
