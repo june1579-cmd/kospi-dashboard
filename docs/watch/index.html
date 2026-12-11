@@ -177,6 +177,9 @@ dialog.wd td.n,dialog.wd th.n{text-align:right;font-variant-numeric:tabular-nums
 dialog.wd h3{font-size:14px;margin:12px 0 2px}
 dialog.wd .obbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);margin:4px 0}
 dialog.wd .obbar i{display:block;height:100%}
+dialog.wd .xbar{position:relative;display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);margin:3px 0}dialog.wd .xbar i{display:block;height:100%}
+dialog.wd .xbar s{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--fg);opacity:.5}
+dialog.wd .xbadge{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:6px;font-size:11.5px;font-weight:500;color:var(--mut);vertical-align:1px}
 dialog.wd .res{list-style:none;margin:8px 0 0;padding:0;max-height:52vh;overflow:auto}
 dialog.wd .res li button{width:100%;text-align:left;border-radius:10px;margin:0 0 4px;display:flex;justify-content:space-between;gap:8px}
 dialog.wd .res li button span:last-child{color:var(--mut);font-size:12px;white-space:nowrap}
@@ -325,6 +328,7 @@ let UNI = null;                                      // 수집 작업이 모으�
 // ── 상태 ──
 let cells = Array(100).fill(null), cfgV = 0, pinSet = false, openEdit = false, editing = false, selIdx = null;   // openEdit: 비밀번호 없이 편집(2026-12-09 사용자 "비밀번호 제거")
 const Q = {}, INV = {}, SER = {}, RECV = {}; let MK = {}, ST = null, lastMsg = 0, qAt = null, ws = null, wsOn = false;
+let XRL = {}, XRJ = null;   // X-Ray(2026-12-11): XRL 수집 작업이 보낸 종목별 지금 값(xr) · XRJ data/xray.json 검증 현황
 const cellEls = [], drawn = {}; let dirty = new Set(), rafOn = false;
 
 // ── 격자 ──
@@ -540,6 +544,8 @@ function verdictDraw(el) {
 function drawVerdicts() { cells.forEach((c, i) => { if (c && c.c === 'VERDICT' && cellEls[i].firstChild) verdictDraw(cellEls[i]); }); }
 setInterval(() => { if (!STATIC) drawVerdicts(); }, 2000);
 if (!STATIC) { loadVJ(); setInterval(loadVJ, 120000); }
+async function loadXRJ() { try { const r = await fetch('data/xray.json', {cache: 'no-cache'}); if (r.ok) { const j = await r.json(); if (j && j.codes) { XRJ = j; if (detIdx != null) renderDetail(true); } } } catch (e) {} }
+loadXRJ(); if (!STATIC) setInterval(loadXRJ, 600000);
 let vResizeT = 0; window.addEventListener('resize', () => { clearTimeout(vResizeT); vResizeT = setTimeout(drawVerdicts, 150); });
 
 // ── 자료 받기 ──
@@ -581,7 +587,7 @@ function onMsg(j) {
     for (const k of Object.keys(Q)) delete Q[k];
     for (const [k, o] of Object.entries(j.items || {})) { Q[k] = o; delete RECV[k]; liveTail(k, o); }
     for (const k of Object.keys(INV)) delete INV[k];
-    Object.assign(INV, j.inv || {}); MK = j.mk || {};
+    Object.assign(INV, j.inv || {}); MK = j.mk || {}; XRL = j.xr || {};
     schedule(['*']); renderStatus(); alCheck(Object.keys(j.items || {})); return;
   }
   if (j.type === '_u') {
@@ -589,6 +595,7 @@ function onMsg(j) {
     for (const [k, o] of Object.entries(j.items || {})) { Q[k] = Object.assign(Q[k] || {}, o); RECV[k] = Date.now(); if ('p' in o) liveTail(k, Q[k]); ks.push(k); }
     for (const [c, v] of Object.entries(j.inv || {})) { INV[c] = v; ks.push(c); }
     if (j.mk) { MK = j.mk; ks.push('mk'); }
+    if (j.xr) { Object.assign(XRL, j.xr); ks.push(...Object.keys(j.xr)); }
     schedule(ks); alCheck(ks); return;
   }
   if (j.type === 'sa') { decSA(j.items); for (const k in drawn) drawn[k] = 0; schedule(['*']); }
@@ -642,6 +649,7 @@ function renderSrc() {
   $('src').innerHTML = `<table><thead><tr><th>항목</th><th>갱신 주기</th><th class="n">마지막</th><th>출처</th></tr></thead><tbody>
 ${row('종목 가격·등락·거래량·호가 10단계 합', (c.q ? `약 ${c.q}초` : '3초') + (c.q_rest ? ` · 61번째 종목부터는 약 ${c.q_rest}초에 한 번` : ''), qAt ? ago((Date.now() - qAt) / 1000) : '—', '한국투자 여러 종목 시세(통합 KRX+NXT, 30종목씩)')}
 ${row('위쪽 40칸 종목 호가 10단계 합', '바뀔 때마다', w.on ? `켜짐 ${w.n}건` : esc(w.why || '꺼짐'), '한국투자 실시간 호가(모의투자 키 웹소켓, 통합)')}
+${row('X-Ray 검증 10종목 호가 10단계·체결', '바뀔 때마다(정규장 08:59~15:31) · 계산 값 3초', w.xr_n ? `켜짐 ${w.xr_n}건` : '꺼짐(정규장 밖)', '한국투자 실시간 호가·체결(모의 키 웹소켓, KRX) — 검증 종목 칸을 누르면 자세히 창에 X-Ray')}
 ${row('외국계 창구 순매수(종목)', '위쪽 40칸 약 90초 · 나머지 약 5분', '—', '한국투자 회원사(외국계 합계)')}
 ${row('프로그램 순매수(종목)', '같은 주기', '—', '한국투자 종목 프로그램 매매(통합)')}
 ${row('외국인·기관 가집계(종목)', '09:30·10:00·11:20·13:20·14:30 뒤', esc(s.est_at || '—'), '한국투자 종목별 외인기관 추정가집계')}
@@ -1139,6 +1147,42 @@ function renderVerdictDetail(st) {   // 자세히 창(통합 결론) — 큰 숫
 function openDetail(i) { detIdx = i; renderDetail(true); alRenderDet(); $('d-det').showModal(); $('dt-rm').hidden = STATIC; }
 $('d-det').addEventListener('close', () => { detIdx = null; });
 $('dt-rm').onclick = () => { const i = detIdx; $('d-det').close(); if (i != null) removeAt(i); };
+// ── X-Ray(2026-12-11 사용자 "관심100 에서 볼수있나?" → 실시간 막대 + 검증 현황 · 칸 자세히 창 · '검증 중' 표시) ──
+// 키움 [1401] X-Ray 의 세력강도·입출강도·체결강도를 검증(xray/analyze.py)과 같은 계산으로 — 수집 작업이 X-Ray 기록용 실시간 호가·체결(KRX)로 3초마다 보냄(xr).
+// 세력 = 주문 한 건 금액이 종목별 자동 기준(그 종목 진입 금액 상위 1%) 이상. 검증 현황은 data/xray.json(매일 16:47 채점). 값이 없으면 '확인 불가'.
+const XR_CODES = ['000660', '005930', '483650', '009150', '192820', '402340', '290550', '006400', '036930', '373220'];   // xray/codes.json(이 값보다 받은 값이 먼저)
+const xrPct = (v) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(0) + '%';
+const xrWon = (v) => v == null || !isFinite(v) ? '—' : v >= 1e8 ? (v / 1e8).toFixed(v >= 1e9 ? 0 : 1) + '억 원' : nf0.format(Math.round(v / 1e4)) + '만 원';
+function xrBar(name, v, sub) {
+  if (v == null || !isFinite(v)) return `<tr><th>${name}</th><td colspan="2" class="mut">확인 불가 — ${name === '체결강도' ? '아직 체결이 없음' : '기준 넘는 세력 주문이 없거나 오늘 진입이 아직 모자람'}</td></tr>`;
+  const b = Math.max(0, Math.min(100, v * 100));
+  return `<tr><th>${name}</th><td style="width:56%"><div class="xbar" role="img" aria-label="${name} 매수 ${b.toFixed(0)}%"><i style="background:var(--dn);width:${100 - b}%"></i><i style="background:var(--up);width:${b}%"></i><s></s></div>${sub ? `<div class="mut sm">${sub}</div>` : ''}</td><td class="n ${v > 0.5 ? 'up' : v < 0.5 ? 'dn' : ''}">매수 ${xrPct(v)}</td></tr>`;
+}
+function xrDetail(key, o) {
+  const J = XRJ && XRJ.codes ? XRJ.codes[key] : null, L = XRL[key];
+  if (!L && !J && !XR_CODES.includes(key) && !(XRJ && XRJ.codes && key in XRJ.codes)) return '';
+  const V = L || (J && J.last) || null, live = !!L;
+  let h = `<h3>X-Ray 세력 분석<span class="xbadge">검증 중</span></h3>`;
+  if (V) {
+    h += `<table>${xrBar('세력강도', V.f, `5호가 ${xrPct(V.f5)} · 2호가 ${xrPct(V.f2)} — 지금 호가에 깔린 세력 주문`)}${xrBar('입출강도', V.fl, `5호가 ${xrPct(V.fl5)} — 최근 5분 세력 주문 진입·취소·체결`)}${xrBar('체결강도', V.tr, `오늘 누적 ${xrPct(V.tc)} — 최근 5분 실제 체결(기준과 무관)`)}</table>`;
+    const px = o.p || V.p, sh = px && V.th ? Math.ceil(V.th / px) : null;
+    h += `<table><tr><th>세력합</th><td class="n">매수 <b class="up">${fmtQ(V.sb)}</b>주 · 매도 <b class="dn">${fmtQ(V.sa)}</b>주</td></tr>`;
+    h += `<tr><th>세력 기준</th><td class="n">주문 1건 ${xrWon(V.th)} 이상${sh ? ` (≈ ${nf0.format(sh)}주)` : ''}<div class="mut sm">종목별 자동 — ${live ? (V.ts === 'h' ? '앞선 기록 날 진입으로' : `오늘 진입 ${nf0.format(V.ne || 0)}건으로`) : '그날 기준'} 정한 상위 ${XRJ ? XRJ.top_pct : 1}%</div></td></tr>`;
+    h += `<tr><th>미분석(회색)</th><td class="n">${xrPct(V.u)}</td></tr><tr><th>고정 5천만 원이면</th><td class="n">세력강도 ${xrPct(V.ff)} · 입출강도 ${xrPct(V.flf)}</td></tr></table>`;
+    h += `<p class="mut sm">${live ? `${esc(V.t)} 기준 · 3초마다 · 한국투자 실시간 호가·체결(KRX)로 다시 계산` : `${esc(J.day)} ${esc(V.min)} 마지막 분 값 — 실시간 값은 정규장(09:00~15:30)에만`}</p>`;
+  } else h += `<p class="mut sm">지금 값 없음 — 정규장(09:00~15:30)에 수집 작업이 계산합니다.</p>`;
+  if (XRJ && XRJ.score) {
+    const sc = XRJ.score, mine = J && J.score ? J.score : {};
+    const cell = (k, hz) => { const a = ((sc[k] || {})[hz] || [])[0], m = ((mine[k] || {})[hz] || [])[0]; return `<td class="n">${a == null ? '—' : a.toFixed(3)}${m != null ? `<div class="mut sm">이 종목 ${m.toFixed(3)}</div>` : ''}</td>`; };
+    const rowS = (nm, k) => `<tr><td>${nm}</td>${['5', '30', 'close'].map((hz) => cell(k, hz)).join('')}</tr>`;
+    h += `<table><thead><tr><th>맞힘 점수(AUC · 0.5 = 동전 던지기)</th><th class="n">5분 뒤</th><th class="n">30분 뒤</th><th class="n">당일 종가</th></tr></thead><tbody>${rowS('세력강도', 'force')}${rowS('입출강도', 'flow')}${rowS('체결강도', 'trade')}${rowS('비교: 단순 잔량 비율', 'imb')}</tbody></table>`;
+    h += `<p class="mut sm">검증 10종목 전체 · 채점 ${XRJ.n_days}일째(${XRJ.min_days_grade}일부터 통과·미달 등급, 그 전에는 '관찰') · 2차 보고 12/24 · ${esc(XRJ.built || '')}</p>`;
+    if (J && J.day) h += `<p class="mut sm">기록 ${esc(J.day)}: 호가 ${nf0.format(J.snap || 0)}번 · 체결 ${nf0.format(J.trades || 0)}건 · 체결 맞춤 ${xrPct(J.match)} · 세력 신호가 나온 분 ${xrPct(J.force_ok)}</p>`;
+  } else h += `<p class="mut sm">검증 현황: 아직 채점 전(매일 16:47 — 첫 채점 2026-12-11).</p>`;
+  const w = (ST && ST.ws) || {};
+  if (!STATIC) h += `<p class="mut sm">지금 X-Ray 기록 ${w.xr_n ? `켜짐(${w.xr_n}건)` : '꺼짐(정규장 밖이거나 토막이 바뀌는 중)'}.</p>`;
+  return h + `<p class="mut sm">키움 X-Ray 와 같은 생각을 다시 계산한 추정치라 키움 화면 숫자와 똑같지 않습니다. 12/24 검증 전까지는 참고만 하세요. 투자 권유 아님.</p>`;
+}
 function renderDetail(full) {
   const i = detIdx; if (i == null) return; const c = cells[i]; if (!c) { $('d-det').close(); return; }
   const kind = kindOf(c), key = c.c, o = Q[key] || {}, nm = (c.k === 'x' && SP[key] && SP[key].n) || c.n || key;
@@ -1160,6 +1204,7 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
   h += `<h3>호가 ${kind === 'f' ? '5' : '10'}단계 잔량 합${kind === 'i' ? ' — 시장 전체' : ''}</h3>`;
   if (ob) h += `<div class="obbar"><i style="background:var(--dn);width:${100 - ob.pb}%"></i><i style="background:var(--up);width:${ob.pb}%"></i></div><table><tr><th>매도 잔량 합</th><td class="n dn">${nf0.format(ob.a)}</td><th>매수 잔량 합</th><td class="n up">${nf0.format(ob.d)}</td></tr><tr><th>매수 − 매도</th><td class="n ${cls(ob.d - ob.a)}">${(ob.d - ob.a > 0 ? '+' : '') + nf0.format(ob.d - ob.a)}</td><th>매수 비중</th><td class="n">${ob.pb.toFixed(1)}%</td></tr><tr><th>1호가</th><td class="n">${o.a1 != null ? fmtP(kind, o.a1) + ' / ' + fmtP(kind, o.b1) : '—'}</td><th>받은 길</th><td class="n">${o.obs === 'w' ? '실시간(바뀔 때마다)' : '조회'}${o.tob ? ' · ' + esc(o.tob) : ''}</td></tr></table>`;
   else h += `<p class="mut sm">${kind === 'i' && key === 'K200' ? '지수는 호가가 없습니다(코스피·코스닥 칸에는 시장 전체 호가 잔량이 보입니다).' : kind === 'u' && !o.a ? '미국 호가는 한국투자 해외 호가에서 받습니다 — 아직 받지 못했습니다.' : '확인 불가 — 아직 받지 못했습니다.'}</p>`;
+  if (kind === 's') h += xrDetail(key, o);
   h += `<h3>투자자별</h3>`;
   if (kind === 's') {
     const r = (a, q, e, t) => `<tr><td>${a}</td><td class="n ${cls(q)}">${fmtQ(q, 1)}</td><td class="n ${cls(e)}">${e == null ? '—' : fmtE(e)}</td><td class="n mut">${esc(t || '')}</td></tr>`;

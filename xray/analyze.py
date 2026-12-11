@@ -21,7 +21,8 @@
 import argparse, glob, gzip, io, json, math, os, sys
 from collections import defaultdict, deque
 
-import numpy as np
+try: import numpy as np
+except ImportError: np = None        # 관심 100칸 실시간 계산(watch/rt.py)은 numpy 없이 Stock·sample 만 씀
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULES = json.load(open(os.path.join(ROOT, 'xray', 'rules.json'), encoding='utf-8'))
@@ -329,9 +330,10 @@ def mid(lv):
     return (min(a) + max(b)) / 2.0 if a and b else None
 
 
-def sample(day, S_, mm):
+def sample(day, S_, mm, t0=None):
+    """분 끝 상태로 신호 한 줄(t0 를 주면 그 초까지 5분 창 — 관심 100칸 실시간 표시)"""
     S_.update_th()
-    lv = S_.lv; md = mid(lv); t0 = mm * 60; th = S_.th
+    lv = S_.lv; md = mid(lv); t0 = mm * 60 if t0 is None else t0; th = S_.th
     if th is not None: f1, tot = S_.force(lv, th); f2, _ = S_.force(lv, th, top=2); f5, _ = S_.force(lv, th, top=5)
     else: f1 = f2 = f5 = None; tot = {'a': None, 'b': None}
     ffix, _ = S_.force(lv, V_FIX); flo, _ = S_.force(lv, V_ALT[0]); fhi, _ = S_.force(lv, V_ALT[1])
@@ -521,6 +523,41 @@ def grade(o, nd):
 
 
 # ───────────────────────── 시험 ─────────────────────────
+def write_board(path, out, DQ, df):
+    """관심 100칸 칸 자세히 창의 'X-Ray 검증 현황'(2026-12-11 사용자 선택 '실시간 막대 + 검증 현황 · 칸 자세히 창 · 검증 중 표시') — 작게"""
+    import pandas as pd
+    r4 = lambda v: None if v is None else round(float(v), 4)
+    keep = list(dict.fromkeys(RULES['primary'] + [RULES['baseline'], 'force_fix', 'flow_fix']))
+    hz = [str(h) for h in HZ] + ['close']
+    sc = {k: {h: [(out['score'].get(k, {}).get(h) or {}).get(x) for x in ('auc', 'hit', 'grade', 'n')] for h in hz} for k in keep}
+    bg = {g: {k: {h: [(v.get(k, {}).get(h) or {}).get('auc'), (v.get(k, {}).get(h) or {}).get('n')] for h in hz} for k in keep} for g, v in (out.get('by_group') or {}).items()}
+    codes = {}
+    last_day = max(DQ) if DQ else None
+    for c, nm in NAME.items():
+        e = {'name': nm}
+        for d in sorted(DQ, reverse=True):
+            q = (DQ[d].get('codes') or {}).get(c)
+            if q:
+                e.update({'day': d, 'th': q.get('th'), 'th_src': q.get('th_src'), 'n_entries': q.get('n_entries'), 'snap': q.get('snap'), 'trades': q.get('trades'),
+                          'match': q.get('match'), 'force_ok': q.get('force_ok'), 'flow_ok': q.get('flow_ok'), 'close': q.get('close')})
+                break
+        bc = (out.get('by_code') or {}).get(c) or {}
+        e['score'] = {k: {h: [(bc.get(k, {}).get(h) or {}).get('auc'), (bc.get(k, {}).get(h) or {}).get('n')] for h in hz} for k in RULES['primary'] + [RULES['baseline']]}
+        if last_day is not None and df is not None and len(df):                       # 그날 마지막 분 값(장 마감 뒤 자세히 창에)
+            g = df[(df['date'] == e.get('day', last_day)) & (df['code'].astype(str).str.zfill(6) == c)]
+            if len(g):
+                z = g.sort_values('min').iloc[-1]; val = lambda k: (None if pd.isna(z.get(k)) else r4(z.get(k)))
+                e['last'] = {'min': str(z['min']), 'f': val('force'), 'f5': val('force5'), 'f2': val('force2'), 'fl': val('flow'), 'fl5': val('flow5'), 'tr': val('trade'), 'tc': val('trade_cum'),
+                             'ff': val('force_fix'), 'flf': val('flow_fix'), 'sb': val('n_big_b'), 'sa': val('n_big_a'), 'th': val('thr'), 'u': val('u_share'), 'p': val('mid')}
+        codes[c] = e
+    j = {'built': out['built'], 'version': out['version'], 'days': out['days'], 'n_days': out['n_days'], 'min_days_grade': RULES['grade']['min_days_grade'],
+         'top_pct': RULES['big']['top_pct'], 'hist_days': RULES['big']['hist_days'], 'horizons': hz, 'score': sc, 'by_group': bg, 'codes': codes,
+         'note': '키움 X-Ray 와 같은 생각을 한국투자 실시간 호가·체결로 다시 계산한 추정치(검증 중 — 2026-12-24 2차 보고). 투자 권유 아님.'}
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    json.dump(j, open(path, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    log('관심 100칸 요약', path, os.path.getsize(path), 'B')
+
+
 def selftest():
     """가짜 호가: 매도1 에 큰 주문 진입 → 일부 체결 → 취소, 매수 쪽 새 가격 진입, 5호가 밖 진입 — 사건 나누기 + 종목별 자동 기준 + 빠른 AUC"""
     S_ = Stock('000000'); S_.th, S_.th_src = V_FIX, 'x'          # 시험에선 자동 기준을 5천만 원에 맞춰 둠(고정 5천만 칸과 같은 값이 나와야 함)
@@ -569,6 +606,7 @@ def main():
     ap.add_argument('--xd', default=None, help='xray-data 가지 사본'); ap.add_argument('--days', default=None)
     ap.add_argument('--out', default=os.path.join(ROOT, 'xray', 'results')); ap.add_argument('--selftest', action='store_true')
     ap.add_argument('--redo', action='store_true', help='신호를 모든 날 다시 만듦')
+    ap.add_argument('--board', default=os.path.join(ROOT, 'docs', 'watch', 'data', 'xray.json'), help='관심 100칸 자세히 창 요약(빈 값이면 안 씀)')
     a = ap.parse_args()
     if a.selftest: selftest(); return 0
     if not a.xd: log('--xd 필요'); return 2
@@ -594,6 +632,9 @@ def main():
            'codes': [s['code'] for s in CODES['stocks']], 'score': res, 'vs_baseline': cmp, 'by_group': by_group, 'by_code': by_code, 'thr': thr,
            'note': '키움 X-Ray 와 같은 생각을 한국투자 실시간 호가·체결로 다시 계산한 추정치 — 키움 화면 값과 똑같지 않음. 투자 권유 아님.'}
     json.dump(out, open(os.path.join(a.out, 'score.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    if a.board:
+        try: write_board(a.board, out, DQ, df)
+        except Exception as e: log('관심 100칸 요약 못 씀', type(e).__name__, str(e)[:80])
     for s in RULES['primary'] + [RULES['baseline']]:
         log(s, {h: (v.get('auc'), v.get('hit'), v.get('grade')) for h, v in res[s].items()})
     return 0
