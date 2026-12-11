@@ -2,6 +2,54 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-11 09:49~09:58 KST · upgrade:U-1210-3 · U-1211-1 · U-1211-2 · 업그레이드 3건(감시·수리·업그레이드 · AI 경고판 · 돈의 흐름)
+
+- **열린 요청 5건 중 처리 3건**: 고장 요청 없음, 모의투자 연구소 항목 없음. 한 회차 3건 한도·`created` 순서. **U-1210-4**(장중 수급 수집기)는 `do` 가 '장 마감 뒤(15:50 뒤) main 에 반영'이라 장중(09:49)인 이번 회차에서 손대지 않음(open 그대로) → 20:47 회차 몫. **U-1211-3**(종목 패턴 저장 방식, 사용자 승인)은 같은 시각(08:51) 세 건 가운데 대기열 순서 마지막이라 다음 회차 몫(approved 그대로) — 저장소 1GB 권장선까지 약 1.5일이라 20:47 회차가 먼저 할 것.
+
+### U-1210-3 · 자료 수집 현황·총괄 요약 몰아 올리기(위험 높음 · 사용자 승인 12/11 09:39 — datahub 10분 · ops-hub 5분)
+- **문제**: datahub-data(107KB)·hub-data(62KB) 덮어쓰기 가지에 24시간 성공 183·202번 통째 사본 → 저장소 하루 약 20MB.
+- **한 일**: 새 `ops/debounce.py`(읽기만 — `wait`: 가지의 마지막 올림 커밋 시각 + N분까지 기다림 / `same`: gen·gen_ts·api_calls 칸과 두 판 자신(datahub·ops-hub 실행, 두 가지)의 줄을 빼고 비교해 같으면 안 올림, 단 마지막 올림이 60분 넘었으면 올림 — 웹판 '자료 상태 확인 N분 전'·7시간 멈춤 경고가 옛 시각을 보지 않게). 커밋 8838135.
+- **읽는 곳·늦어지는 만큼**(바꾸기 전 조사): 웹판 자료 수집 현황 `docs/datahub/` 가 datahub-data/status.json 을 60초마다 직접 읽음 · 총괄 웹판 `docs/ops/hub.js` 가 자료 칸을 2분마다(Worker `/dh` 60초 보관) → **최대 10분 + 계산 1~2분 늦게** 바뀜. 총괄 웹판 진행 표시·대기열(live.json — Worker 15초 보관·15초마다, 직접 읽기 2분)·실행 기록(runs.json 5분마다, Worker 60초 보관) → **최대 5분 + 만들기 1분**.
+- **확인**: 두 YAML 문법 통과. 이 세션에서 경우별 시험(같은 사본 same · 시각 칸만 바꿈 same · 내용 바꿈 diff · 60분 넘음 diff · 없는 가지 → 기다리지 않음·diff). 실제 실행: ops-hub 48685512629·48685660472 는 기다리다(94초) 새 실행에 취소(설계대로, 시간 초과 아님 — 감시는 30분 넘게 돈 취소만 실패로 봄), 48685957477 '5분 지남, 바로 계산' → '올림: hub-data 09:57:13' 성공. datahub 손 실행 48685796672 '29초 기다림' → '올림: datahub-data 09:56:27' 성공. **24시간 '올림' 줄 수(하루 60번 아래)·GitHub size 하루 증가는 다음 운영 점검에서 확인.**
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `datahub.yml` concurrency | cancel-in-progress false(줄 서기) | true — 기다리는 앞 실행을 취소, 마지막 실행만 올림 |
+| `datahub.yml` 단계 | 받기 → 계산 → 매번 datahub-data 덮어쓰기 | 맨 앞 '몰아 올리기 — 마지막 올림 뒤 10분까지 기다림' · 올리기 전 시각 칸만 다르면 안 올림(60분 넘으면 올림) · 로그 '올림:' 줄 |
+| `datahub.yml` 시간 제한 | 12분 | 25분(기다림 몫) |
+| `ops-hub.yml` 단계 | 만들기 → 매번 hub-data 덮어쓰기 | 맨 앞 5분 기다림 · 같은 비교 · '올림:' 줄(cancel-in-progress 는 원래 true) |
+| `ops-hub.yml` 시간 제한 | 8분 | 15분 |
+| 다른 워크플로의 커밋 방식 · 가지 · 자료 내용 · 화면 · 30분 예비 예약 · main 예비 사본(21시 뒤 하루 한 번)·목록 main 커밋 | 그대로 | 수정 없음 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(자료가 늦게 바뀔 뿐) |
+| `ops/upgrade_queue.json` U-1210-3 | approved | done |
+
+### U-1211-1 · AI 경고판 push 충돌(위험 낮음)
+- **문제·원인**: 요청이 1분 안에 두 번 오면 줄 선 두 번째 실행이 요청 커밋(옛 상태)에서 계산 → state.json·status.json·news.json 충돌 → 'push 실패'(48008757216 · 48527253243, 7일 2번).
+- **한 일**: `ai-board.yml` 만 — 커밋 67ea616. 계산·경계값·알림 판정·cron·트리거·concurrency·카톡 부르기 조건은 그대로.
+- **확인**: YAML 문법 통과, verdict.yml '결과 저장'과 나란히 대조(같은 꼴, 다른 점: 기존 push 되풀이 5번 안에서 다시 계산 3번). 장난감 저장소에서 같은 꼴 재현(앞 실행이 state.json 을 먼저 올림) → '다른 실행이 먼저 올려 충돌 — 최신 main 위에서 다시 계산(1)' → 원자료 다시 놓고 계산해 올림(rc 0, 앞 실행 결과 위에 쌓임). 다시 계산한 status.json 은 built_at 이 늘 바뀌고 alert.kakao 는 최신 상태 기준으로 다시 판정 → 같은 변화로 카톡이 두 번 나가지 않음. **실제 두 번 요청 날의 두 실행 성공은 다음 운영 점검에서 확인.**
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `ai-board.yml` 받기 | `actions/checkout@v4`(실행을 만든 커밋) | `ref: main`(시작하는 때의 최신 main) |
+| `ai-board.yml` 원자료 | 수집 뒤 보관 없음 | '이번 실행의 원자료 보관' — out/ai_feed.csv·ai_feed_hist.csv → $RUNNER_TEMP/aifeed |
+| `ai-board.yml` 결과 저장 | pull --rebase·push 5번 되풀이(충돌이면 못 풀고 'push 실패') | 충돌이면 rebase --abort → fetch·reset --hard origin/main → 원자료 다시 놓고 `python ai_board.py --trigger …`(같은 명령·같은 env) → 같은 꼴로 commit → push, 다시 계산 최대 3번. 끝내 못 올리면 'push 실패' exit 1 |
+| `ai_board.py`·`ai_feed.py`·cron·트리거·concurrency·카톡 부르기·다른 워크플로 | 그대로 | 수정 없음 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+| `ops/upgrade_queue.json` U-1211-1 | open | done |
+
+### U-1211-2 · 새 워크플로 2개 감시·README(위험 낮음)
+- **한 일**: `do` 그대로 — 커밋 43ea840.
+- **확인**: `python -m py_compile watchdog.py` 통과. `WATCHDOG_DRY=1` 로 실제 자료에 두 항목 check_run → 둘 다 문제 없음(money-roll 12/11 08:43 깨우기 48675161873 성공 · watch-alert 12/10 '(시험)' 48454987671 등 성공). RUNS 50 → 52. README grep money-roll·money-roll-probe 있음. coverage.unwatched·readme_missing 은 다음 ops-audit 에서 확인.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `watchdog.py` RUNS | 끝이 run:vp | run:money-roll(need 1 · event schedule — 깨우기 실행도 셈, run:money-rt 와 같은 꼴) · run:watch-alert(need 1 · event 없음, run:usx-alert 와 같은 꼴) — 둘 다 rerun False · repair True, 줄마다 `# 2026-12-11 업그레이드 요청 U-1211-2` |
+| `README.md` 「돈의 흐름」 | money-roll·money-roll-probe·flow/roll 없음 | 워크플로 칸에 money-roll(만기 주간 08:43·11:58 출발 — 30초 중계, 깨우기 대상)·money-roll-probe(로그만), 자료 칸에 intraday-flow 가지 flow/roll/날짜.csv |
+| 다른 감시 항목·need·grace_h · 워크플로 파일·cron·깨우기 표 · 카톡 형식 · README 다른 내용 | 그대로 | 수정 없음 |
+| `ops/upgrade_queue.json` U-1211-2 | open | done |
+
+- **남은 일**: U-1210-4(15:50 뒤 반영 — 20:47 회차) · U-1211-3(종목 패턴 저장 방식 — 20:47 회차, 저장소 1GB 권장선이 가까우므로 먼저).
+
 ## 2026-12-10 09:47~09:53 KST · upgrade:U-1210-2 · 업그레이드 U-1210-2 · 감시·수리·업그레이드
 
 - **문제**: 12/09 새로 생긴 정기 워크플로 4개(stockpat·stockpat-rt·watch-rt·vp)와 웹판 자료 2개(`docs/stockpat/data/stockpat.json`·`docs/vp/data/vp.json`)가 감시 밖 — 실패하거나 멈춰도 아무도 모름. README 에 ops-hub·ops-hub-deploy 이름 빠짐(ops-audit 12/10 07:18 coverage.unwatched 5·readme_missing 2, 그중 stockpat-probe 는 업그레이드 에이전트가 no_watch 로 따로 처리).
