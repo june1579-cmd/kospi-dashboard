@@ -852,6 +852,12 @@ class XRRec:
 XR = XRRec()
 
 
+def ws_count(cur):
+    """웹소켓 등록 수 — 판 칸(n)과 X-Ray 검증 기록(xr_n)을 따로(판 화면의 '위쪽 40칸 호가 즉시 N건'에 검증 기록이 섞이지 않게)"""
+    xr = sum(1 for tr, c in cur if tr in ('H0STASP0', 'H0STCNT0') and c in XR.set)
+    S.ws['n'] = len(cur) - xr; S.ws['xr_n'] = xr
+
+
 # ───────────────────────── 모의 키 웹소켓(위쪽 40칸 호가·선물 호가) ─────────────────────────
 def want_subs(A, H):
     n = now(); m = hmn(n)
@@ -895,14 +901,14 @@ async def ws_loop(A, H):
             async with websockets.connect('ws://ops.koreainvestment.com:31000', ping_interval=None, open_timeout=15, max_size=None) as ws:
                 cur = set()
                 for x in want: await ws.send(sm(*x)); cur.add(x); await asyncio.sleep(0.05)
-                S.ws.update(on=True, n=len(cur), why=''); S.ws_resync = False; ok_at = time.time()
+                S.ws.update(on=True, why=''); ws_count(cur); S.ws_resync = False; ok_at = time.time()
                 while not S.stop:
                     if S.ws_resync or time.time() - ok_at > 60:
                         S.ws_resync = False; ok_at = time.time(); w2 = set(want_subs(A, H))
                         if not w2: break
                         for x in cur - w2: await ws.send(sm(*x, on='2')); await asyncio.sleep(0.05)
                         for x in w2 - cur: await ws.send(sm(*x)); await asyncio.sleep(0.05)
-                        cur = w2; S.ws['n'] = len(cur)
+                        cur = w2; ws_count(cur)
                     try: m = await asyncio.wait_for(ws.recv(), timeout=2)
                     except asyncio.TimeoutError: continue
                     if m and m[0] in '01': parse_ws(m); fails = 0; continue
