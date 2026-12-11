@@ -860,9 +860,24 @@ class Collector:
         self.write_status(txt)
         self.nt.send("done", "[분봉 수집 완료]\n" + txt.split("\n", 1)[1])
         (STATE / "completed.txt").write_text(datetime.now().isoformat())
-        if os.name == "nt":
-            subprocess.run(["schtasks", "/Delete", "/TN", TASK_NAME, "/F"], capture_output=True)
-        log.info("수집 완료 — 자동 재시작 등록 해제")
+        # 2026-12-11: 분봉 수집이 끝나도 금투협 읽기(U-1130-2)는 계속해야 하므로 자동 재시작 등록을 지우지 않는다(전에는 여기서 schtasks 삭제).
+        log.info("수집 완료 — 분봉 수집은 끝, 금투협 읽기만 계속(자동 재시작 등록 유지)")
+
+
+def kofia_only(env):
+    """2026-12-11: 분봉 수집 완료 뒤 모드 — 금투협(FreeSIS) 읽기만 돌린다(U-1130-2). KIS 는 부르지 않는다.
+    collector.py 가 바뀌면 새 코드로 다시 시작하고, STOP 파일이 있으면 멈춘다."""
+    lock = single_instance()
+    if lock is None: return 0
+    if (STATE / "STOP").exists(): log.info("STOP 파일이 있어 시작하지 않음"); return 0
+    keep_awake()
+    log.info("분봉 수집 완료 상태 — 금투협 읽기만 계속(07:00~21:00 30분마다)")
+    threading.Thread(target=kofia_loop, args=(env.get("GITHUB_TOKEN"),), daemon=True).start()
+    while not (STATE / "STOP").exists():
+        if code_changed():
+            lock.close(); respawn(); return 0
+        time.sleep(30)
+    return 0
 
 
 # ───────────────────────── 실행 ─────────────────────────
@@ -921,7 +936,7 @@ def main():
     if miss:
         print("[오류] settings.txt 에 값이 없습니다:", ", ".join(miss)); return 2
     if (STATE / "completed.txt").exists() and not (a.check or a.selftest):
-        log.info("이미 수집 완료됨 — 종료"); return 0
+        return kofia_only(env)                    # 2026-12-11: 분봉 수집이 끝난 뒤에는 금투협 읽기만 계속
 
     if a.check:
         c = Collector(env)
