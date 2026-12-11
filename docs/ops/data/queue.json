@@ -1226,14 +1226,14 @@
    "system": "감시·수리·업그레이드",
    "kind": "개선",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "[구조] 저장소 하루 +84MB(902MB) — 자료 수집 현황·총괄 요약 가지가 하루 약 300번 통째 사본",
-   "evidence": "GitHub API size 816,327KB(12/09 점검) → 902,507KB(12/10 08:40) = 24시간 +86,180KB(전날 +37.9MB, 12/06 주간 점검 때는 하루 +3MB). 권장 1GB(1,048,576KB)까지 146,069KB. 오늘 잰 24시간 새 개체(가지별 thin pack, 12/09 08:35 뒤): stockpat-data 29.8MB(12/09 20:54~23:36 첫 전 종목 적재 — 한 번으로 보임), main 3.6MB(276커밋), paper-lab-1209 2.8MB(main 과 겹침 포함), vp-data 2.0MB(24커밋 — 12/09 새 가지, 날마다), theme-data 2.0MB(07-07·07-08 다시 받기 — 한 번), intraday-flow 0.8, us-bars 0.4, reach-bars 0.3, lead-data 0.2, stockpat-paper 0.2, lab-data 0.04, krx-lock 0.01. deriv-research 는 재지 않음(12/09 3.1MB). 덮어쓰기 가지(부모 없는 커밋 하나를 매번 새로 올림): datahub-data 사본 한 벌 77KB × 24시간 성공 169번 ≈ 13MB, hub-data 52KB × 137번 ≈ 7MB(12/09 생김) — 덮인 사본은 어느 가지에도 안 보이지만 GitHub 가 정리하기 전까지 크기에 남음(정리 시점 확인 불가). 날마다 되풀이되는 몫 추정 약 30MB, 그중 약 20MB 가 두 덮어쓰기 가지 → 이 속도면 1GB 권장선까지 약 5일(오늘 속도면 2일). (12/11 다시 확인: GitHub API size 959,720KB — 24시간 +57,213KB, 1GB 권장선까지 88,856KB(약 1.5일). 24시간 실행 datahub 196번(성공 183)·ops-hub 237번(성공 202) — 어제 169·137 보다 늘어남, 사본 한 벌 datahub-data 107KB·hub-data 62KB. 어제 '한 번'으로 본 stockpat-data 29.8MB 는 저녁마다 되풀이(오늘 25.3MB) + stockpat-web 덮어쓰기 약 18MB → 종목 패턴 몫은 U-1211-3 으로 따로 올림.)",
+   "evidence": "GitHub API size 816,327KB(12/09 점검) → 902,507KB(12/10 08:40) = 24시간 +86,180KB(전날 +37.9MB, 12/06 주간 점검 때는 하루 +3MB). 권장 1GB(1,048,576KB)까지 146,069KB. 오늘 잰 24시간 새 개체(가지별 thin pack, 12/09 08:35 뒤): stockpat-data 29.8MB(12/09 20:54~23:36 첫 전 종목 적재 — 한 번으로 보임), main 3.6MB(276커밋), paper-lab-1209 2.8MB(main 과 겹침 포함), vp-data 2.0MB(24커밋 — 12/09 새 가지, 날마다), theme-data 2.0MB(07-07·07-08 다시 받기 — 한 번), intraday-flow 0.8, us-bars 0.4, reach-bars 0.3, lead-data 0.2, stockpat-paper 0.2, lab-data 0.04, krx-lock 0.01. deriv-research 는 재지 않음(12/09 3.1MB). 덮어쓰기 가지(부모 없는 커밋 하나를 매번 새로 올림): datahub-data 사본 한 벌 77KB × 24시간 성공 169번 ≈ 13MB, hub-data 52KB × 137번 ≈ 7MB(12/09 생김) — 덮인 사본은 어느 가지에도 안 보이지만 GitHub 가 정리하기 전까지 크기에 남음(정리 시점 확인 불가). 날마다 되풀이되는 몫 추정 약 30MB, 그중 약 20MB 가 두 덮어쓰기 가지 → 이 속도면 1GB 권장선까지 약 5일(오늘 속도면 2일). (12/11 다시 확인: GitHub API size 959,720KB — 24시간 +57,213KB, 1GB 권장선까지 88,856KB(약 1.5일). 24시간 실행 datahub 196번(성공 183)·ops-hub 237번(성공 202) — 어제 169·137 보다 늘어남, 사본 한 벌 datahub-data 107KB·hub-data 62KB. 어제 '한 번'으로 본 stockpat-data 29.8MB 는 저녁마다 되풀이(오늘 25.3MB) + stockpat-web 덮어쓰기 약 18MB → 종목 패턴 몫은 U-1211-3 으로 따로 올림.) (2026-12-11 09:39 사용자 승인 — Claude 대화 \"수리 진행\": 추천대로 몰아 올리기 datahub 10분·ops-hub 5분, 웹판 표시가 최대 N분 늦어지는 것 감수)",
    "do": "사용자 결정(다른 워크플로의 올리기 방식이 바뀜). 추천: datahub(자료 수집 현황)·ops-hub(총괄 요약)의 '덮어쓰기 가지에 올리기' 단계에 몰아 올리기(디바운스)를 둠 — 마지막 올림 뒤 N분(datahub 10분·ops-hub 5분 제안)이 될 때까지 기다렸다 올리고, 기다리는 동안 새 실행이 오면 concurrency(cancel-in-progress)로 앞 실행이 취소되어 마지막 상태만 올라감(마지막 상태는 늘 N분 안에 올라감). 시각 칸만 다른 사본(내용 해시가 같음)은 올리지 않음. 수리 에이전트는 바꾸기 전에 docs/datahub·docs/ops(hub.js)·Worker 가 이 두 가지를 얼마나 자주 읽는지 보고, 웹판 표시가 최대 N분 늦어지는 곳을 result 에 적음. 하지 말 것: 다른 워크플로의 커밋 방식, 가지 지우기, 자료 내용·화면 바꾸기, 30분 예비 예약 바꾸기. 효과가 모자라면 그다음 안(두 가지의 내용을 이미 있는 Cloudflare 창구에 두기)은 따로 결정.",
    "check": "바꾼 뒤 24시간 datahub·ops-hub 실행 로그의 '올림' 줄 수가 각각 하루 60번 아래. 웹판 자료 수집 현황·총괄 웹판이 N분 안에 새 상태를 보임. 다음 두 번의 운영 점검에서 GitHub API size 하루 증가가 +30MB 아래(한 번짜리 적재 빼고).",
    "effect": "덮어쓰기 사본 하루 약 300벌(약 20MB) → 100벌 안팎(약 6MB) — 1GB 권장선 도달을 미룸. 수집·계산·카톡은 그대로.",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-11 09:39"
   },
   {
    "id": "U-1210-4",
@@ -1288,14 +1288,14 @@
    "system": "종목 패턴",
    "kind": "개선",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "approved",
    "title": "[구조] 종목 패턴이 저장소를 하루 약 43MB 키움 — 종목 파일 884개를 매일 통째로 다시 쓰고 웹판 가지를 22MB 사본으로 덮어씀",
-   "evidence": "GitHub API size 902,507KB(12/10 08:40) → 959,720KB(12/11 08:45) = 24시간 +57,213KB. 권장 1GB(1,048,576KB)까지 88,856KB — 이 속도면 약 1.5일. 24시간 새 개체(가지별 git rev-list --objects --disk-usage, 12/11 08:4x): stockpat-data 25.3MB(커밋 8 — 12/10 21:18 '자료 4061/4415' 한 커밋이 s/ 884파일 23.5MB: 종목별 1년 파일 s/*.csv 885개 56.2MB 를 저녁마다 전부 다시 씀) · stockpat-web 약 18MB(stockpat.yml 95~96줄이 저녁마다 부모 없는 커밋으로 덮어씀 — 사본 22.5MB = s/*.json.gz 858개 16.1MB + art/s 89개 6.1MB, 압축 파일이라 앞 사본과 겹치지 않음) · main 9.3MB(커밋 267) · paper-data 4.6 · vp-data 2.0 · theme-data 1.2 · us-bars 0.8 · intraday-flow 0.5 · validation 0.4 · intraday-data·lab-data·lead-data 각 0.3 · 덮어쓰기 사본 datahub-data 107KB × 성공 183번·hub-data 62KB × 성공 202번(U-1210-3). 종목 패턴 몫(약 43MB)이 오늘 증가의 약 4분의 3. 어제 점검은 stockpat-data 29.8MB 를 '첫 적재 한 번'으로 봤는데 틀렸음 — 저녁마다 되풀이됨.",
+   "evidence": "GitHub API size 902,507KB(12/10 08:40) → 959,720KB(12/11 08:45) = 24시간 +57,213KB. 권장 1GB(1,048,576KB)까지 88,856KB — 이 속도면 약 1.5일. 24시간 새 개체(가지별 git rev-list --objects --disk-usage, 12/11 08:4x): stockpat-data 25.3MB(커밋 8 — 12/10 21:18 '자료 4061/4415' 한 커밋이 s/ 884파일 23.5MB: 종목별 1년 파일 s/*.csv 885개 56.2MB 를 저녁마다 전부 다시 씀) · stockpat-web 약 18MB(stockpat.yml 95~96줄이 저녁마다 부모 없는 커밋으로 덮어씀 — 사본 22.5MB = s/*.json.gz 858개 16.1MB + art/s 89개 6.1MB, 압축 파일이라 앞 사본과 겹치지 않음) · main 9.3MB(커밋 267) · paper-data 4.6 · vp-data 2.0 · theme-data 1.2 · us-bars 0.8 · intraday-flow 0.5 · validation 0.4 · intraday-data·lab-data·lead-data 각 0.3 · 덮어쓰기 사본 datahub-data 107KB × 성공 183번·hub-data 62KB × 성공 202번(U-1210-3). 종목 패턴 몫(약 43MB)이 오늘 증가의 약 4분의 3. 어제 점검은 stockpat-data 29.8MB 를 '첫 적재 한 번'으로 봤는데 틀렸음 — 저녁마다 되풀이됨. (2026-12-11 09:39 사용자 승인 — Claude 대화 \"수리 진행\": 추천대로 ① 진행, ② 는 (가) 브라우저에서 읽히는지(CORS) 먼저 시험하고 안 되면 (나) ①만)",
    "do": "사용자 결정(판의 저장 방식이 바뀜). 추천 ① stockpat-data: 종목별 1년 파일(s/종목.csv)을 저녁마다 통째로 다시 쓰지 말고 그날 새 줄만 날짜 파일(예: d/YYYYMMDD.csv — 전 종목의 그날 줄 한 파일)로 덧붙이고 1년 묶음은 계산할 때 모음(또는 월별 파일 s/YYYY-MM/종목.csv 로 나눠 그 달 파일만 바뀌게). 기존 s/ 는 지우지 않고 새 방식으로 옮긴 뒤, 같은 날 자료로 옮기기 전·뒤 계산 결과(stockpat.json 의 grades·adj·ledger.summary)가 같은지 대조. ② stockpat-web: 저녁마다 22.5MB 사본으로 덮어쓰는 것을 바꿈 — 먼저 docs/stockpat/ 웹판과 claude.ai 종목 패턴 판이 이 가지를 어디서 어떻게 읽는지(브라우저 fetch 주소) 보고 result 에 적은 뒤 (가) 저장소 밖 GitHub 릴리스 첨부 파일 하나를 매일 바꿔 올리기(GitHub 안내상 저장소 크기에 들지 않음 — 수리 에이전트가 확인, 브라우저에서 읽히는지(CORS) 먼저 시험) 또는 (나) 그대로 두고 ①만. 하지 말 것: stockpat/rules.json·RULES_SHA·잠금 규칙, 판정·확률 계산, 장부(ledger/pred) 지난 줄, 화면 구성, 지난 커밋 지우기(기록 고쳐 쓰기)·가지 지우기, 한국투자 호출 수 늘리기.",
    "check": "바꾼 뒤 저녁 두 번: stockpat-data·stockpat-web 의 24시간 새 개체 합(git rev-list --objects --disk-usage) 5MB 아래. 같은 날 자료 대조에서 stockpat.json 의 grades·ledger.summary 가 바꾸기 전과 같음. 웹판·claude.ai 종목 상세가 열림. 다음 두 번의 운영 점검에서 GitHub API size 하루 증가가 +20MB 아래(U-1210-3 과 함께).",
    "effect": "저장소 하루 증가 약 57MB → 약 15MB(종목 패턴 몫 약 43MB → 2~5MB) — 1GB 권장선 도달을 몇 주 뒤로. 수집·판정·카톡은 그대로.",
    "result": "",
-   "updated": ""
+   "updated": "2026-12-11 09:39"
   }
  ]
 }
