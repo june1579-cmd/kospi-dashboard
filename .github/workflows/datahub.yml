@@ -5,6 +5,9 @@
 #   자료를 받지 않고 계산만 하는 워크플로(ai-board · reach · reach-night · theme · theme-map · lead)는 목록에서 뺌. 그 자료는 다음 실행 때 함께 반영된다.
 #   (pc-notify 는 같은 알림이 한꺼번에 여러 통 오는 일이 있어 넣지 않음 — PC 알림은 다음 실행 때 반영)
 # · main 에는 하루 한 번만 올린다(웹판 배포를 늘리지 않으려고) — 나머지는 한 커밋짜리 datahub-data 가지에 덮어쓴다.
+# · 2026-12-11 업그레이드 요청 U-1210-3(사용자 승인 — 저장소가 하루 +57~86MB): datahub-data 에 몰아 올린다(ops/debounce.py).
+#   마지막 올림 뒤 10분이 될 때까지 기다렸다 계산·올림. 기다리는 동안 새 실행이 오면 앞 실행은 취소되고(cancel-in-progress) 마지막 상태만 올라감.
+#   시각 칸만 다른 사본은 올리지 않음(단 60분 넘으면 올림). 웹판 자료 수집 현황·총괄 웹판의 이 자료는 최대 10분(+계산 1~2분) 늦게 바뀐다.
 # · KRX·금투협·한국투자를 부르지 않는다. 비밀값 없음(GitHub 가 준 실행 토큰만). 다른 워크플로를 부르지 않는다.
 name: datahub
 on:
@@ -19,15 +22,17 @@ permissions:
   actions: read
 concurrency:
   group: datahub
-  cancel-in-progress: false
+  cancel-in-progress: true   # 2026-12-11 U-1210-3: 몰아 올리기 — 기다리는 앞 실행을 취소하고 마지막 실행만 올림(전: false, 줄 서기)
 jobs:
   status:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25   # 2026-12-11 U-1210-3: 몰아 올리기 기다림(최대 10분) 몫을 더함(전: 12)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
+      - name: 몰아 올리기 — 마지막 올림 뒤 10분까지 기다림(U-1210-3)
+        run: python ops/debounce.py wait --branch datahub-data --min 10
       - run: pip install -q openpyxl
       - name: 지난 결과 받기(바뀐 파일만 다시 읽으려고)
         run: |
@@ -42,15 +47,20 @@ jobs:
         run: python datahub/status.py
       - name: datahub-data 가지에 올리기(한 커밋으로 덮어씀)
         run: |
+          test -s "$RUNNER_TEMP/dh/status.json"
+          python -c "import json;json.load(open('$RUNNER_TEMP/dh/status.json',encoding='utf-8'))"
+          # 2026-12-11 U-1210-3: 시각 칸만 다른 사본은 올리지 않음(60분 넘으면 올림)
+          if [ "$(python ops/debounce.py same --branch datahub-data --dir "$RUNNER_TEMP/dh" --files status.json --beat 60)" = "same" ]; then
+            echo "내용 같음(시각 칸만 다름) — 올리지 않음"; exit 0
+          fi
           cd "$RUNNER_TEMP/dh"
-          test -s status.json
-          python -c "import json;json.load(open('status.json',encoding='utf-8'))"
           printf '# datahub-data\n자료 수집 현황(웹판 datahub/)이 읽는 상태 파일. main 의 datahub/status.py 가 워크플로 datahub 로 만들어 한 커밋으로 덮어쓴다.\n- status.json — 자료·워크플로·가지 상태(사실만)\n- cache.json — 파일 지문별 읽은 결과(바뀐 파일만 다시 읽으려고)\n' > README.md
           git init -q -b datahub-data .
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add status.json cache.json README.md
           git commit -q -m "자료 수집 현황 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:datahub-data
+          echo "올림: datahub-data $(TZ=Asia/Seoul date '+%H:%M:%S')"
       - name: 하루 한 번 main 의 예비 사본 갱신(웹판이 가지를 못 읽을 때 쓰는 값)
         run: |
           NEW=$(python -c "import json;print(json.load(open('$RUNNER_TEMP/dh/status.json',encoding='utf-8'))['gen'][:10])")

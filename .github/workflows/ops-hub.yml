@@ -4,6 +4,9 @@
 # 총괄 실시간 창구(Cloudflare Worker, ops/hub/worker/)가 hub-data 를 읽어 웹판 docs/ops/ 에 15초마다 전달한다.
 # 언제: 운영 파일이 바뀌어 올라올 때(에이전트 진행 표시 ops/live/ · 대기열 · 수리 기록 · 워크플로 파일 · 점검 자료)
 #       · 자료 수집 현황·감시·대기열 동기화가 끝날 때 · 30분 예비 예약 · 손으로. 겹치면 마지막 것만 돈다.
+# 2026-12-11 업그레이드 요청 U-1210-3(사용자 승인 — 저장소가 하루 +57~86MB): hub-data 에 몰아 올린다(ops/debounce.py).
+#   마지막 올림 뒤 5분이 될 때까지 기다렸다 만들기·올림. 기다리는 동안 새 실행이 오면 앞 실행은 취소되고 마지막 상태만 올라감.
+#   시각 칸만 다른 사본은 올리지 않음(단 60분 넘으면 올림). 총괄 웹판의 진행 표시·실행 기록은 최대 5분(+만들기 1분) 늦게 바뀐다.
 # KRX·한국투자·카카오톡·비밀값 없음(GitHub 가 준 실행 토큰만). 다른 워크플로를 부르지 않는다. 다시 돌려도 안전하다.
 name: ops-hub
 on:
@@ -34,7 +37,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15   # 2026-12-11 U-1210-3: 몰아 올리기 기다림(최대 5분) 몫을 더함(전: 8)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,6 +50,8 @@ jobs:
             docs/ops
             cfclock
             ai_board
+      - name: 몰아 올리기 — 마지막 올림 뒤 5분까지 기다림(U-1210-3)
+        run: python3 ops/debounce.py wait --branch hub-data --min 5
       - name: 연구소 진행 표시 받기(lab-data 가지)
         run: git fetch -q --depth=1 --filter=blob:none origin +lab-data:refs/remotes/origin/lab-data || echo "lab-data 를 받지 못함 — 연구소 표시 없이 진행"
       - name: 만들기
@@ -55,6 +60,10 @@ jobs:
         run: python3 ops/hub/build.py --out "$RUNNER_TEMP/hub"
       - name: hub-data 가지에 올리기(한 커밋으로 덮어씀)
         run: |
+          # 2026-12-11 U-1210-3: 시각 칸만 다른 사본은 올리지 않음(60분 넘으면 올림)
+          if [ "$(python3 ops/debounce.py same --branch hub-data --dir "$RUNNER_TEMP/hub" --files live.json runs.json hub.json --beat 60)" = "same" ]; then
+            echo "내용 같음(시각 칸만 다름) — 올리지 않음"; exit 0
+          fi
           cd "$RUNNER_TEMP/hub"
           printf '# hub-data\n총괄 웹판(docs/ops/)의 실시간 요약. main 의 ops/hub/build.py 가 워크플로 ops-hub 로 만들어 한 커밋으로 덮어쓴다.\n- live.json — 에이전트 진행 표시·대기열·수리 기록·최근 커밋\n- runs.json — 지난 26시간 워크플로 실행\n- hub.json — 목록(main 의 docs/ops/data/hub.json 과 같은 것)\n' > README.md
           git init -q -b hub-data .
@@ -62,6 +71,7 @@ jobs:
           git add live.json runs.json hub.json README.md
           git commit -q -m "총괄 요약 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:hub-data
+          echo "올림: hub-data $(TZ=Asia/Seoul date '+%H:%M:%S')"
       - name: 목록을 main 에 올리기(바뀌었을 때만)
         run: |
           NEW="$RUNNER_TEMP/hub/hub.json"; OLD=docs/ops/data/hub.json
