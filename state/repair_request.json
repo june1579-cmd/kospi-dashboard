@@ -1,28 +1,10 @@
 {
  "open": [
   {
-   "key": "upgrade:U-1210-3",
-   "label": "업그레이드 U-1210-3 · 감시·수리·업그레이드",
-   "text": "[구조] 저장소 하루 +84MB(902MB) — 자료 수집 현황·총괄 요약 가지가 하루 약 300번 통째 사본 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1210-3(do·check) · 위험 높음 · 사용자 승인됨",
-   "since": "2026-12-10 08:55"
-  },
-  {
    "key": "upgrade:U-1210-4",
    "label": "업그레이드 U-1210-4 · 장중 수급 수집기(intraday-flow)",
    "text": "12/10 장중 선물 수급·프로그램 기록이 11:12~12:10 · 12:40 뒤로 저장 안 됨 — 같은 가지의 '선물 롤오버 기록' 커밋을 받을 때 열어 둔 수집 파일이 끊김 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1210-4(do·check) · 위험 낮음",
    "since": "2026-12-11 00:15"
-  },
-  {
-   "key": "upgrade:U-1211-1",
-   "label": "업그레이드 U-1211-1 · AI 경고판",
-   "text": "AI 경고판 계산이 요청 두 번이 1분 안에 오면 push 충돌로 실패 — 최신 main 에서 시작·충돌 시 다시 계산 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1211-1(do·check) · 위험 낮음",
-   "since": "2026-12-11 08:51"
-  },
-  {
-   "key": "upgrade:U-1211-2",
-   "label": "업그레이드 U-1211-2 · 돈의 흐름",
-   "text": "새 워크플로 2개 감시·README — 돈의 흐름 롤오버(money-roll)·관심 100칸 목표가 카톡(watch-alert) — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1211-2(do·check) · 위험 낮음",
-   "since": "2026-12-11 08:51"
   },
   {
    "key": "upgrade:U-1211-3",
