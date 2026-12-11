@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 90
     env:
       TZ: Asia/Seoul
-      RULES_SHA: 511e89cba2d04afd3c9a8c327c905300ee0fe9414ebbb4f68c9e3a63fa9be264
+      RULES_SHA: e18f703153ee69490c14f72d63671d4d01ec7bd82c2152ff63af4cbbb3090116
     steps:
       - uses: actions/checkout@v4
       - name: 잠금 규칙 확인(xray/rules.json — 결과를 보기 전에 정한 규칙)

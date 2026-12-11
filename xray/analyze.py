@@ -32,7 +32,7 @@ T_FROM = sum(int(x) * m for x, m in zip(RULES['sample_from'].split(':'), (3600, 
 T_TO = sum(int(x) * m for x, m in zip(RULES['sample_to'].split(':'), (3600, 60)))
 T_END = sum(int(x) * m for x, m in zip(RULES['session_end'].split(':'), (3600, 60)))
 HZ = [int(h) for h in RULES['horizons_min']]
-SIGS = ['force', 'force2', 'flow', 'trade', 'trade_cum', 'imb', 'mom', 'force_lo', 'force_hi', 'flow_lo', 'flow_hi']
+SIGS = ['force', 'force2', 'force5', 'flow', 'flow5', 'trade', 'trade_cum', 'imb', 'mom', 'force_lo', 'force_hi', 'flow_lo', 'flow_hi']
 COLS = ['date', 'code', 'min', 'mid', *SIGS, 'n_big_b', 'n_big_a', 'u_share']
 
 
@@ -141,31 +141,36 @@ class Stock:
 
     def step(self, lv, fb, fs, t):
         """앞 호가(self.lv) → 새 호가(lv), 그 사이 체결(fb 매수 쪽이 매도호가를 먹음, fs 그 반대). 큰 주문 사건을 self.ev 에"""
-        big = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]          # 기본 문턱 매수힘·매도힘, 낮은 문턱 매수·매도, 높은 문턱 매수·매도
+        big = [0.0] * 8          # 기본 문턱 매수힘·매도힘, 낮은 문턱 매수·매도, 높은 문턱 매수·매도, 기본 문턱 5호가 안 매수·매도(키움 도움말: 5호가까지 분석)
         thr = (V_BIG, V_ALT[0], V_ALT[1])
 
-        def put(buy, qty, orig, p):
+        def put(buy, qty, orig, p, in5):
             v = orig * p
             for i, th in enumerate(thr):
                 if v >= th: big[2 * i + (0 if buy else 1)] += qty
+            if in5 and v >= V_BIG: big[6 + (0 if buy else 1)] += qty
 
         for s, fills in (('a', fb), ('b', fs)):
             m0, m1 = side(self.lv, s), side(lv, s)
             if not m0 or not m1:
                 for p, q in m1.items(): self._reconcile(s, p, q)
                 continue
-            if s == 'a': lo, hi = min(min(m0), min(m1)), min(max(m0), max(m1))
-            else: lo, hi = max(min(m0), min(m1)), max(max(m0), max(m1))
+            if s == 'a':
+                lo, hi = min(min(m0), min(m1)), min(max(m0), max(m1))
+                k5 = max(sorted(m0)[:5][-1], sorted(m1)[:5][-1]); in5 = lambda p: p <= k5            # 앞·뒤 호가 중 한쪽에서라도 5호가 안
+            else:
+                lo, hi = max(min(m0), min(m1)), max(max(m0), max(m1))
+                k5 = min(sorted(m0, reverse=True)[:5][-1], sorted(m1, reverse=True)[:5][-1]); in5 = lambda p: p >= k5
             for p in set(m0) | set(m1) | set(fills):
                 if not (lo <= p <= hi): continue
                 d = m1.get(p, 0.0) - m0.get(p, 0.0); f = fills.get(p, 0.0)
                 if f > 0:
-                    for take, orig in self._consume(s, p, f): put(s == 'a', take, orig, p)        # 매도 덩어리가 체결되면 매수 쪽 힘
+                    for take, orig in self._consume(s, p, f): put(s == 'a', take, orig, p, in5(p))        # 매도 덩어리가 체결되면 매수 쪽 힘
                 x = d + f
                 if x > 1e-9:
-                    self._add(s, p, x); put(s == 'b', x, x, p)                                    # 매수호가 진입 = 매수 쪽 힘
+                    self._add(s, p, x); put(s == 'b', x, x, p, in5(p))                                    # 매수호가 진입 = 매수 쪽 힘
                 elif x < -1e-9:
-                    for take, orig in self._cancel(s, p, -x): put(s == 'a', take, orig, p)       # 매도호가 취소 = 매수 쪽 힘
+                    for take, orig in self._cancel(s, p, -x): put(s == 'a', take, orig, p, in5(p))       # 매도호가 취소 = 매수 쪽 힘
             for p in list(self.ch[s].keys()):                                                       # 범위 안에서 사라진 가격
                 if lo <= p <= hi and p not in m1: self.ch[s].pop(p, None)
             for p, q in m1.items(): self._reconcile(s, p, q)                                       # 새로 보이게 된 가격·어긋남은 미분석으로
@@ -272,18 +277,18 @@ def mid(lv):
 
 def sample(day, S_, mm):
     lv = S_.lv; md = mid(lv); t0 = mm * 60
-    f1, tot = S_.force(lv, V_BIG); f2, _ = S_.force(lv, V_BIG, top=2); flo, _ = S_.force(lv, V_ALT[0]); fhi, _ = S_.force(lv, V_ALT[1])
-    sm = [0.0] * 6
+    f1, tot = S_.force(lv, V_BIG); f2, _ = S_.force(lv, V_BIG, top=2); f5, _ = S_.force(lv, V_BIG, top=5); flo, _ = S_.force(lv, V_ALT[0]); fhi, _ = S_.force(lv, V_ALT[1])
+    sm = [0.0] * 8
     for e in S_.ev:
         if e[0] > t0 - W:
-            for i in range(6): sm[i] += e[1 + i]
+            for i in range(8): sm[i] += e[1 + i]
     fl = lambda b, s: (b / (b + s)) if (b + s) > 0 else None
     tb = sum(x[1] for x in S_.tr if x[0] > t0 - W); ts = sum(x[2] for x in S_.tr if x[0] > t0 - W)
     m5 = S_.mids.get(mm - 5)
     mom = None if (md is None or m5 is None) else (0.6 if md > m5 else 0.4 if md < m5 else 0.5)
     imb = (S_.tot_b / (S_.tot_a + S_.tot_b)) if (S_.tot_a and S_.tot_b is not None and S_.tot_a + S_.tot_b > 0) else None
     r = {'date': day, 'code': S_.code, 'min': f'{mm // 60:02d}:{mm % 60:02d}', 'mid': md,
-         'force': f1, 'force2': f2, 'flow': fl(sm[0], sm[1]), 'trade': fl(tb, ts), 'trade_cum': fl(S_.cum_b, S_.cum_s),
+         'force': f1, 'force2': f2, 'force5': f5, 'flow': fl(sm[0], sm[1]), 'flow5': fl(sm[6], sm[7]), 'trade': fl(tb, ts), 'trade_cum': fl(S_.cum_b, S_.cum_s),
          'imb': imb, 'mom': mom, 'force_lo': flo, 'force_hi': fhi, 'flow_lo': fl(sm[2], sm[3]), 'flow_hi': fl(sm[4], sm[5]),
          'n_big_b': tot['b'], 'n_big_a': tot['a'], 'u_share': S_.u_share(lv)}
     return r
@@ -434,19 +439,24 @@ def selftest():
     L0 = lv_of(a0, b0); S_.resync(L0); S_.lv = L0
     a1 = list(a0); a1[0] = (10100, 100.0 + 6000.0); L1 = lv_of(a1, b0)          # 매도1 에 6,000주(6,060만 원) 진입 → 큰 주문(매도 쪽 힘)
     S_.step(L1, {}, {}, 33000); S_.lv = L1
-    assert S_.ev[-1][2] == 6000.0 and S_.ev[-1][1] == 0.0, S_.ev
+    assert S_.ev[-1][2] == 6000.0 and S_.ev[-1][1] == 0.0 and S_.ev[-1][8] == 6000.0 and S_.ev[-1][7] == 0.0, S_.ev
     a2 = list(a1); a2[0] = (10100, 100.0 + 6000.0 - 1100.0); L2 = lv_of(a2, b0)   # 1,100주 체결(앞의 미분석 100 먼저, 그다음 큰 덩어리 1,000)
     S_.step(L2, {10100: 1100.0}, {}, 33001); S_.lv = L2
-    assert abs(S_.ev[-1][1] - 1000.0) < 1e-9, S_.ev                                 # 큰 매도 덩어리 체결 = 매수 쪽 힘 1,000
+    assert abs(S_.ev[-1][1] - 1000.0) < 1e-9 and abs(S_.ev[-1][7] - 1000.0) < 1e-9, S_.ev   # 큰 매도 덩어리 체결 = 매수 쪽 힘 1,000
     a3 = a2[1:] + [(11100, 100.0)]                                                # 남은 5,000 취소 → 매도1(10,100) 사라지고 11,100 이 새로 보임
     L3 = lv_of(a3, b0); S_.step(L3, {}, {}, 33002); S_.lv = L3
-    assert abs(S_.ev[-1][1] - 5000.0) < 1e-9, S_.ev                                 # 큰 매도 취소 = 매수 쪽 힘
+    assert abs(S_.ev[-1][1] - 5000.0) < 1e-9 and abs(S_.ev[-1][7] - 5000.0) < 1e-9, S_.ev   # 큰 매도 취소 = 매수 쪽 힘
     b4 = [(10050, 7000.0)] + b0[:9]; L4 = lv_of(a3, b4)                           # 매수 쪽 새 가격 7,000주 진입(7,035만 원)
     S_.step(L4, {}, {}, 33003); S_.lv = L4
     assert abs(S_.ev[-1][1] - 7000.0) < 1e-9, S_.ev
     f1, tot = S_.force(L4, V_BIG)
     assert f1 == 1.0 and tot['b'] == 7000.0, (f1, tot)
-    print('시험 통과 — 진입·체결·취소·새 가격·세력강도', [tuple(round(v) for v in e) for e in S_.ev])
+    a5 = list(a3); a5[6] = (a3[6][0], 100.0 + 6000.0); L5 = lv_of(a5, b4)         # 매도 7호가(10,800)에 6,000주(6,480만 원) — 5호가 밖
+    S_.step(L5, {}, {}, 33004); S_.lv = L5
+    assert abs(S_.ev[-1][2] - 6000.0) < 1e-9 and S_.ev[-1][8] == 0.0, S_.ev        # 전체 호가판엔 들어가고 5호가판엔 안 들어감
+    f1, _ = S_.force(L5, V_BIG); f5, _ = S_.force(L5, V_BIG, top=5)
+    assert abs(f1 - 7000.0 / 13000.0) < 1e-9 and f5 == 1.0, (f1, f5)
+    print('시험 통과 — 진입·체결·취소·새 가격·세력강도·5호가판', [tuple(round(v) for v in e) for e in S_.ev])
 
 
 def main():
