@@ -172,7 +172,7 @@ def run(T, frames, paths, prob, krhol, log_path, now=None, meta=None):
     P1 = {r['tkey']: r for r in prob if r['h'] == 1}
     log = pd.read_csv(log_path, dtype={'target': str, 'base_date': str}) if os.path.exists(log_path) else pd.DataFrame(columns=LOGCOLS)
     nxt, recent, st = [], [], []
-    BT = []   # 2026-12-11 코스피200 과거 검증 행 내보내기(아래 export_bt)
+    BT_ROWS = []   # 2026-12-11 코스피200 과거 검증 행 내보내기(아래 export_bt) — 전역 상수 BT(과거 검증 일수 250)와 다른 이름
     for tkey, tname, mkt, stage, when in TARGETS:
         if tkey not in frames: continue
         is_open = bool(frames[tkey].get('open_mode')); use_dist = is_open or bool(frames[tkey].get('p_dist')); mix = False
@@ -235,7 +235,7 @@ def run(T, frames, paths, prob, krhol, log_path, now=None, meta=None):
             for k in ('base_close', 'p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi'): r[k] = float(r[k]) if pd.notna(r[k]) else np.nan
             L.append({**r, **grade(r, act.get(r['target'])), 'src': '실시간 기록'})
         B = [{**r, **grade(r, act.get(r['target'])), 'src': '과거 검증'} for r in bt.to_dict('records')]
-        if tkey in BT_KEYS: BT.extend(dict(r, tkey=tkey) for r in B[-BT_N:])
+        if tkey in BT_KEYS: BT_ROWS.extend(dict(r, tkey=tkey) for r in B[-BT_N:])
         livedone = {r['target']: r for r in L if np.isfinite(r['act_c'])}
         merged = {r['target']: r for r in B}; merged.update(livedone)
         days = sorted(d for d in merged if np.isfinite(merged[d]['act_c']))[-7:]
@@ -252,7 +252,7 @@ def run(T, frames, paths, prob, krhol, log_path, now=None, meta=None):
     log = log.sort_values(['target', 'tkey']).reset_index(drop=True)
     for k in LOGCOLS[4:13]: log[k] = pd.to_numeric(log[k], errors='coerce').round(4)
     log.to_csv(log_path, index=False)
-    export_bt(BT, os.path.join(os.path.dirname(log_path), 'backtest_k200.csv'))
+    export_bt(BT_ROWS, os.path.join(os.path.dirname(log_path), 'backtest_k200.csv'))
     T['score_next'] = nxt; T['score_recent'] = recent; T['score_stats'] = st
     first = log['target'].min() if len(log) else ''
     T['score_meta'] = [dict(id='meta', live_from=first, live_n=int(len(log)), made=now.strftime('%Y-%m-%d %H:%M KST'),

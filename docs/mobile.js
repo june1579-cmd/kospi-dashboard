@@ -125,16 +125,17 @@
     const fr = freshness(), fe = sec.querySelector('.rv-fresh'); fe.replaceChildren();
     if (fr) { fe.classList.toggle('rv-late', !!fr.late); const b = el('b', null, fr.text[0]); fe.append(b, document.createTextNode(' ' + fr.text[1] + fr.tail)); }
     const g = sec.querySelector('.rv-tiles'); g.replaceChildren();
+    // 2026-12-11 (U-1211-7): 이 판의 쓸모(빚 투자 하락·청산 위험)를 앞으로 — 급락·청산 확률 → 미수 반대매매(예정치) → 신용 → 코스피 → 외국인 → 켜진 신호(방향 실력 미확인)
     const m = last('market', r => num(r.kospi) != null), v = last('market', r => num(r.vkospi) != null);
-    if (m) g.append(tile('코스피 · ' + md(m.date), fmt(num(m.kospi), 2), '', sg(num(m.kospi_chg_pct), 2) + '%' + (num(m.kosdaq) != null ? ' · 코스닥 ' + fmt(num(m.kosdaq), 2) : '') + (v ? ' · VKOSPI ' + fmt(num(v.vkospi), 2) : '')));
-    const c = last('credit', r => num(r.credit_jo) != null);
-    if (c) g.append(tile('신용융자 · 금투협 ' + md(c.date), fmt(num(c.credit_jo), 2), '조원', '전일 대비 ' + sg(num(c.chg_pct), 2) + '% · 예탁금 ' + fmt(num(c.deposit_jo), 1) + '조원', num(c.chg_pct) != null && num(c.chg_pct) <= -2.5));
+    const q = last('q_daily', r => num(r.p_risk) != null);
+    if (q) g.append(tile('5일 내 급락·청산 확률 · ' + md(q.date), fmt(num(q.p_risk) * 100, 0), '%', '신호 기준 27% · 걷기 검증 AUC 0.72 · 국면 ' + (q.regime || '—'), num(q.p_risk) * 100 >= 27));
     const l = last('liq', r => num(r.liq_eok) != null);
     if (l) g.append(tile('미수 반대매매 비중 · ' + md(l.date), fmt(num(l.ratio_pct), 1), '%', fmt(num(l.liq_eok), 1) + '억원 · 5% 넘으면 패닉 구간' + (() => { const e = window.rvLiqNowRows ? window.rvLiqNowRows() : []; const r = e[e.length - 1]; return r ? ` · ${md(r.d)} 예정 ${Math.round(r.p)}억(80% 범위 ${Math.round(r.lo)}~${Math.round(r.hi)}억, 추정 — 확정치 나오면 바뀜)` : ''; })(), num(l.ratio_pct) != null && num(l.ratio_pct) >= 5));
+    const c = last('credit', r => num(r.credit_jo) != null);
+    if (c) g.append(tile('신용융자 · 금투협 ' + md(c.date), fmt(num(c.credit_jo), 2), '조원', '전일 대비 ' + sg(num(c.chg_pct), 2) + '% · 예탁금 ' + fmt(num(c.deposit_jo), 1) + '조원', num(c.chg_pct) != null && num(c.chg_pct) <= -2.5));
+    if (m) g.append(tile('코스피 · ' + md(m.date), fmt(num(m.kospi), 2), '', sg(num(m.kospi_chg_pct), 2) + '%' + (num(m.kosdaq) != null ? ' · 코스닥 ' + fmt(num(m.kosdaq), 2) : '') + (v ? ' · VKOSPI ' + fmt(num(v.vkospi), 2) : '')));
     const f = last('flows_daily', r => num(r.foreign_jo) != null);
     if (f) g.append(tile('외국인 순매수 · ' + md(f.date), sg(num(f.foreign_jo), 2), '조원', (/잠정/.test(f.basis || '') ? '잠정(정규장) · ' : '확정 · ') + '기관 ' + sg(num(f.inst_jo), 2) + ' · 개인 ' + sg(num(f.indiv_jo), 2), num(f.foreign_jo) != null && num(f.foreign_jo) <= -2));
-    const q = last('q_daily', r => num(r.p_risk) != null);
-    if (q) g.append(tile('5일 내 급락·청산 확률 · ' + md(q.date), fmt(num(q.p_risk) * 100, 0), '%', '신호 기준 27% · 국면 ' + (q.regime || '—'), num(q.p_risk) * 100 >= 27));
     if (m) {
       const day = String(m.date), on = [];
       rows('alarms').filter(r => String(r.date) === day).forEach(r => on.push(r.side + ' ' + r.type + (r.start === '시작' ? '(시작)' : '')));
@@ -142,7 +143,7 @@
       const fp = last('fpanic'); if (fp && String(fp.date) === day && +fp.on === 1) on.push('외국인 투매·개인 매수(' + fp.n10 + '/10)');
       const re = last('reentry'); const reTxt = re ? '재진입 조합 ' + re.state : '';
       const cancel = rows('health').filter(r => r.status === '정정').length;
-      const t = tile('켜진 신호 · ' + md(day), on.length ? on.length + '개' : '없음', '', [on.join(' · '), reTxt, cancel ? '정정 ' + cancel + '건(맨 위 빨간 띠)' : ''].filter(Boolean).join(' · '), cancel > 0);
+      const t = tile('켜진 신호 · ' + md(day), on.length ? on.length + '개' : '없음', '', ['방향 실력 미확인 — 참고', on.join(' · '), reTxt, cancel ? '정정 ' + cancel + '건(맨 위 빨간 띠)' : ''].filter(Boolean).join(' · '), cancel > 0);
       g.append(t);
     }
   }
@@ -172,7 +173,7 @@
       const tg = () => b.classList.toggle('rv-show', window.scrollY > 1200); window.addEventListener('scroll', tg, {passive: true}); tg();
     }
   }
-  const BADGE = {ind: '10/20 기준 고정 · 자동 갱신 아님', conc: '6~7월 자료 고정', oct: '그래프는 10/1부터 자동 · 투자자별 표는 10월 기록', past: '과거 국면 비교 · 고정'};
+  const BADGE = {ind: '만드는 코드 없음 · 자동 갱신 아님', conc: '6~7월 자료 고정', oct: '그래프는 10/1부터 자동 · 투자자별 표는 10월 기록', past: '과거 국면 비교 · 고정'};
   function tidyHeads(){
     root.querySelectorAll('.rv h2').forEach(h => { if (h.dataset.rvNum) return; h.dataset.rvNum = '1';
       const t = h.firstChild; if (t && t.nodeType === 3) t.textContent = t.textContent.replace(/^\s*\d+\.\s*/, ''); });

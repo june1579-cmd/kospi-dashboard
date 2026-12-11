@@ -80,6 +80,15 @@
 .rv .rv-qa-list li{margin-bottom:var(--cds-gap-xs)}
 .rv .rv-qa-h{font-size:var(--cds-font-size-caption);font-weight:var(--cds-font-weight-medium);margin:0 0 var(--cds-gap-xs)}
 .rv #qa-card .rv-tbl td.rv-miss{color:var(--color-fg-muted);font-style:italic}
+/* 2026-12-11 U-1211-6·7·8: 판 머리 검증 배지 · 하락·청산 위험 첫 줄 · 방향 실력 미확인 표시 · 멈춘 칸 표시 */
+.rv .rv-role{margin:var(--cds-gap-xs) 0 var(--cds-gap-sm);padding:var(--cds-pad-sm) var(--cds-pad-md);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);background:var(--color-panel);font-size:var(--cds-font-size-caption);line-height:1.6}
+.rv .rv-gb{display:inline-block;padding:0 8px;margin-right:4px;border-radius:999px;border:1px solid currentColor;font-weight:700;color:#2563eb;white-space:nowrap}
+.rv .rv-role-asof{color:var(--color-fg-muted)}
+.rv .rv-risklede{margin:0 0 var(--cds-gap-sm);line-height:1.6}
+.rv .rv-dirtag{margin:2px 0 var(--cds-gap-xs);font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);border-left:3px solid var(--color-border-line);padding-left:8px}
+.rv .rv-dirtag-i{font-weight:400;color:var(--color-fg-muted)}
+.rv .rv-stale{display:inline-block;margin-left:6px;padding:0 8px;border-radius:999px;background:var(--cds-chart-status-critical);color:#fff;font-size:var(--cds-font-size-caption);font-weight:700;vertical-align:middle}
+.rv .rv-stalebar{margin:0 0 var(--cds-gap-sm);padding:var(--cds-pad-sm) var(--cds-pad-md);border:1px solid var(--cds-chart-status-critical);border-radius:var(--cds-radius);font-size:var(--cds-font-size-caption);line-height:1.6}
 </style>
 
 <style>.webnav-page{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 12px;margin:0 0 12px;background:#1b1f24;border-radius:10px;font:600 13px/1.3 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}.webnav-page span{color:#9aa3ad;font-weight:500;font-size:12px;flex:none}.webnav-page a{flex:none;color:#e6e8eb;text-decoration:none;border:1px solid #3a414b;border-radius:999px;padding:4px 11px;white-space:nowrap}.webnav-page a[aria-current="page"]{background:#e6e8eb;color:#1b1f24;border-color:#e6e8eb}.webnav-page a:not([aria-current])::after{content:"\2197";margin-left:4px;font-size:11px;opacity:.75}</style>
@@ -87,6 +96,8 @@
 <div class="rv">
   <header class="rv-head" id="top">
     <h1>2026 미수 반대매매·신용 대시보드</h1>
+    <p class="rv-role" id="role-badge" data-keep-head><span class="rv-gb" title="총괄 웹판 「판별 용도·성적」의 등급 — 12/11 판정">일부 통과</span> <b>이 판의 쓸모 = 빚 투자(신용·미수) 하락·청산 위험 계기판.</b> 5일 내 급락·청산 확률은 걷기 검증을 통과했다(AUC 0.72). 10일 상승 확률과 매수·매도 신호는 <b>방향 실력 미확인</b>(10일 상승 AUC 0.52 · 통합 결론 채점에서 무게 0) — 참고만 한다. 다음 거래일 방향은 통합 결론, 장중 폭(고가·저가가 어디까지 가나)은 장중 도달 확률 판이 맡는다. <span class="rv-role-asof">(12/11 판정)</span></p>
+    <p class="rv-risklede" id="risk-lede"><b>하락·청산 위험</b> <span class="dash-skeleton">자료를 읽는 중…</span></p>
     <p class="rv-lede" id="lede-auto"><span class="dash-skeleton">최신 공시 기준 요약을 만드는 중…</span></p>
     <p class="rv-asof" id="asof-auto">기준: 자료를 읽는 중…</p>
     <p class="rv-asof">자료는 평일 08:31(전 거래일 확정·VKOSPI 반영)·15:37(정규장만 집계한 잠정치)·20:37(KRX 하루 전체 확정치) 세 번 자동 수집해 반영한다(GitHub Actions → 대시보드·웹판). 투자자별 순매수는 KRX 통계 기준 — 15:45 무렵 정규장분, 20시 이후 시간외·KRX 애프터마켓(16~20시)까지 합친 최종치. 넥스트레이드(NXT) 체결분은 들어가지 않아 증권사 앱의 'KRX+NXT 통합' 숫자와 하루 수천억 차이가 날 수 있다 — NXT 투자자별과 합친 '통합' 값은 아래 「애프터마켓 → 다음 날」 카드에. 저녁(15:40~20:00) 종목별 가격은 넥스트레이드 20:05 스냅샷을 20:37 실행에서 받는다. 시가·고가·저가처럼 받지 못한 칸은 추정으로 채우지 않고 비워 둔다. 수기 메모(10/27판): 코스피·투자자별·코스피200·레버리지 ETF 10/20~10/26은 KRX 정보데이터시스템 자동 수집(pykrx) 파일, 10/20~10/22는 먼저 받은 KRX 파일과 일치. VKOSPI 10/26은 KRX 종가를 공개 수집으로(시가·고가·저가 확인 불가). 원/달러 10/26부터는 국제 현물 환율(10/23까지의 중간값과 기준이 약간 다름). 레버리지 ETF 설정·환매는 상장좌수가 있는 날까지, 투자자별은 10/20까지. 야간선물 10/23 저녁장은 HTS 일자별(공개 사이트 종가 861.70 일치).</p>
@@ -98,6 +109,7 @@
     <div class="rv-grid">
       <div class="rv-card" style="grid-column:1/-1">
         <h3 id="q-title">코스피 국면과 검증 구간의 확률·매매</h3>
+        <p class="rv-dirtag">10일 상승 확률과 국면 매매(진입·청산)는 <b>방향 실력 미확인</b>(검증 AUC 0.52 · 통합 결론 채점에서 무게 0) — 참고만. 5일 내 급락·청산 확률은 검증 통과(AUC 0.72) — 이 판에서 먼저 볼 값이다.</p>
         <p class="rv-note">8. 정밀 검증(2006~2026 자료 · 12년 학습 · 연도별 검증)의 그래프. 해마다 앞 12년 자료로 학습한 모형이 그 해를 처음 보는 자료로 예측한 확률(2018년부터, 자료가 들어올 때마다 다시 계산). 위: 코스피와 국면 색 띠 — 고변동 청산 = 신용 5일 −3% 이하 또는 VKOSPI 5일 +25% 이상, 상승·하락 추세 = 20일선 위·아래이면서 20일 수익률 ±3% 밖, 나머지 횡보. 아래: 10일 상승 확률과 5일 내 급락·청산 확률(부스팅). 2018~2026 검증 AUC는 10일 상승 <span class="rv-v" data-source="q_models" data-field="auc" data-where="target=10일 상승&amp;model=부스팅" data-fmt="2">—</span>(0.5 = 동전 던지기), 급락·청산 <span class="rv-v" data-source="q_models" data-field="auc" data-where="target=5일 내 급락·청산&amp;model=부스팅" data-fmt="2">—</span>. 처음엔 2025~2026, 단추로 2년씩.</p>
         <div class="rv-seg rv-per" id="q-per" role="group" aria-label="2년 단위 기간"></div>
         <div class="rv-legend" id="q-legend"></div>
@@ -107,7 +119,7 @@
         <h3>확률이 바뀐 이유 <span id="qa-dates" style="font-weight:400;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)"></span></h3>
         <ul id="qa-sum" class="rv-qa-list"><li class="dash-skeleton">자료를 읽는 중…</li></ul>
         <div class="rv-grid" style="margin-top:var(--cds-gap-sm)">
-          <div><h4 class="rv-qa-h">10일 상승 확률 — 입력별 영향</h4><div class="rv-tbl-wrap"><table class="rv-tbl" id="qa-up-tbl"><thead><tr><th>입력</th><th class="rv-num">전 거래일</th><th class="rv-num">오늘</th><th class="rv-num">영향(%p)</th></tr></thead><tbody></tbody></table></div></div>
+          <div><h4 class="rv-qa-h">10일 상승 확률 — 입력별 영향 <span class="rv-dirtag-i">(방향 실력 미확인 — 참고)</span></h4><div class="rv-tbl-wrap"><table class="rv-tbl" id="qa-up-tbl"><thead><tr><th>입력</th><th class="rv-num">전 거래일</th><th class="rv-num">오늘</th><th class="rv-num">영향(%p)</th></tr></thead><tbody></tbody></table></div></div>
           <div><h4 class="rv-qa-h">5일 내 급락·청산 확률 — 입력별 영향</h4><div class="rv-tbl-wrap"><table class="rv-tbl" id="qa-risk-tbl"><thead><tr><th>입력</th><th class="rv-num">전 거래일</th><th class="rv-num">오늘</th><th class="rv-num">영향(%p)</th></tr></thead><tbody></tbody></table></div></div>
         </div>
         <p class="rv-note">자료가 들어올 때마다 자동. 영향(%p) = 그 입력만 전 거래일 값으로 되돌렸을 때와, 전 거래일에 그 입력만 오늘 값을 넣었을 때 확률이 달라지는 폭의 평균. 입력끼리 겹치는 부분이 있어 합이 실제 변화와 조금 다를 수 있다. 영향이 큰 6개와 그날 자료가 빈 입력(빈칸 = 그날 KRX 거래대금·고가·저가 등이 아직 없어 빈 값으로 계산, 들어오면 다시 계산)을 보인다. 국면은 확률이 아니라 지난 20일 상태 이름표다(고변동 청산 → 상승 추세 → 하락 추세 → 횡보 순으로 판정). 10일 상승 쪽 모형은 검증 AUC 0.53이라 참고만.</p>
@@ -241,6 +253,7 @@
       </div>
       <p class="rv-note" id="all-touch">휴대폰·태블릿: 그래프를 두 손가락으로 벌리면 기간이 좁아지고(확대) 오므리면 넓어진다(축소). 한 손가락으로 좌우로 밀면 기간이 과거·최근으로 옮겨지고, 세게 밀고 떼면 조금 더 미끄러지다 멈춘다(눈금은 제자리). 한 번 터치하면 그날 상세가 뜨고, 누른 채 좌우로 움직이면 상세 날짜가 앞뒤로 따라간다. 화면 아무 데나 다시 터치하면 닫힌다.</p>
       <div class="rv-chart dash-skeleton" id="all-chart" data-source="market credit liq liq_now events monthly flows_daily combo alarms fx_daily fut_daily etf_lev reentry buy3 sell3 trend_champ trend_champ_rules relief liq_lines liq_hist credit_hist fpanic fpanic_eps fpanic_now health lab_sig vrp_sig" style="min-height:860px"></div>
+      <p class="rv-dirtag">그래프의 ▲▼와 아래 신호 표(매수·매도 신호)는 <b>방향 실력 미확인</b>(통합 결론 채점에서 무게 0 · 알림으로 실제 나간 신호의 성적은 아래 「전진 성적표」, 20건이 되기 전에는 판단 보류) — 참고만.</p>
       <div class="rv-tbl-wrap" style="margin-top:var(--cds-gap-sm)">
         <table class="rv-tbl" id="sig-tbl" data-source="alarms reentry buy3 sell3">
           <thead><tr><th>신호</th><th>조건(셋 다 켜질 때)</th><th>2026 신호일(시작)</th><th class="rv-num">2015~2025 큰 전환 직전</th><th class="rv-num">헛신호(11년)</th></tr></thead>
@@ -255,6 +268,7 @@
   <section id="gapnext">
     <div class="rv-card">
       <h3 id="gap-title">다음 날 시초가 — 야간선물 기준</h3>
+      <p class="rv-dirtag">다음 거래일 방향은 통합 결론이 이미 합친다(간밤 S&amp;P500·야간선물) · 시가를 본 뒤 장중 방향으로 쓰지 말 것.</p>
       <p class="rv-note" id="gap-basis">야간선물 자료를 불러오는 중…</p>
       <div class="rv-kpis dash-skeleton" id="gap-kpis" data-source="night_fut gap_table" style="margin:var(--cds-gap-sm) 0"></div>
       <p class="rv-verdict" id="gap-read"></p>
@@ -280,6 +294,7 @@
   <section id="amnext">
     <div class="rv-card">
       <h3 id="am-title">애프터마켓(저녁 15:40~20:00) → 다음 날</h3>
+      <p class="rv-dirtag">다음 거래일 방향은 통합 결론이 이미 합친다(간밤 S&amp;P500·야간선물) · 시가를 본 뒤 장중 방향으로 쓰지 말 것.</p>
       <p class="rv-note" id="am-basis">애프터마켓 자료를 불러오는 중…</p>
       <div class="rv-kpis dash-skeleton" id="am-kpis" data-source="am_now am_bucket am_stats" style="margin:var(--cds-gap-sm) 0"></div>
       <p class="rv-verdict" id="am-read"></p>
@@ -372,6 +387,7 @@
   </section>
 
   <section id="trend11">
+    <p class="rv-dirtag">이 구역(큰 흐름 비교·해마다 1위 조합·매수×매도 조합·전진 성적표)은 방향 판단이다 — <b>실력 미확인</b>(통합 결론 채점에서 무게 0 · 연구소 기준 통과 조합도 과거 시험뿐) — 참고만.</p>
     <div class="rv-card">
       <h3 id="t11-title">큰 흐름 정확도 11년 비교 (2015~2026)</h3>
       <p class="rv-note">그날의 판단(상승/하락)이 실제 큰 흐름(코스피 10% 전환 기준, 사후 판정)과 같았던 날의 비율(%). '항상 상승'은 아무것도 안 하고 상승이라고만 했을 때. '연도별 검증'은 매년 그 전 해들까지 가장 잘 맞은 지표를 골라 그해에 쓴 결과로, 실제로 쓸 때와 같은 조건이다. 2차 검색에서 단일 지표 9,272개, 2개 조합 128만 개, 3개 다수결 175만 개, 머신러닝까지 시험했다. 미리 고른 결과는 3개 다수결이 평균 77%로 가장 높았고 매년 거의 같은 구성(ADX10>30 방향 + 67~77일선 + MACD 계열)이 뽑혔다. 90%를 넘은 해는 없었다. '1차 연도별 검증'은 앞서 3만 4천 개로 돌린 결과. '빠른 전환'은 맞힌 날 비율은 비슷하거나 조금 낮지만 전환을 훨씬 빨리 따라간다(아래 표). '그해 1위(사후)'는 그해 자료로 고른 1위 조합의 그해 일치율(아래 '해마다 그해 가장 잘 맞은 1위 조합' 표) — 미리 알 수 없는 사후 최적이라 다른 열과 같은 조건이 아니다.</p>
@@ -512,7 +528,10 @@
   </section>
 
   <section id="ind">
-    <h2>7. 보조지표 검증</h2>
+    <h2>7. 보조지표 검증 <span class="rv-stale">2026-10-20 멈춤</span></h2>
+    <p class="rv-stalebar" id="ind-stale"><b>이 칸(매매 점수·위험 점수·지표 순위·급락 경고)은 2026-10-20 뒤 갱신이 멈춘 옛 값이다</b> — 자료의 마지막 날짜 <span class="rv-v" data-source="ind_scores" data-field="date" data-where="last" data-fmt="ymd">—</span>. 이 점수를 매일 만드는 코드가 저장소에 없어 새 값이 들어오지 않는다(업그레이드 요청 U-1211-8). 지금 판단에는 쓰지 말 것 — 아래는 펼쳐야 보인다.</p>
+    <details class="rv-more rv-stalefold" id="ind-stalefold">
+    <summary>멈춘 값 펼쳐 보기(10/20 기준 · 지금 값 아님)</summary>
     <p class="rv-sec-note">후보 지표 수십 개를 2026년 일별 원자료로 계산해, 코스피 방향을 맞힌 매매 지표와 급락을 미리 경고한 위험 지표를 골랐다. 금투협 수치는 다음 날 공시되므로 하루 늦춰 썼고, 1~6월로 기준을 정해 7~10월에 그대로 적용해 확인했다. 표본이 1년이라 우연일 가능성도 크다.</p>
     <div class="rv-grid">
       <div class="rv-card" style="grid-column:1/-1">
@@ -574,6 +593,7 @@
         <p class="rv-note">지표 검증 결과일 뿐 투자 권유가 아니다. 많은 지표를 한꺼번에 시험했기 때문에 일부는 우연히 좋아 보일 수 있다.</p>
       </div>
     </div>
+    </details>
   </section>
 
   <section id="credit">

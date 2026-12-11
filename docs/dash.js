@@ -1182,6 +1182,7 @@
     });
   }
 
+  { const sf = document.getElementById('ind-stalefold'); if (sf) sf.addEventListener('toggle', e => { if (e.target.open) { try { drawScores(); } catch (err) { console.error(err); } } }); }   // 2026-12-11 U-1211-8: 멈춘 선행 지표 칸을 펼치면 그래프를 칸 폭에 맞춰 다시 그림
   document.getElementById('more').addEventListener('toggle', e => { if (e.target.open) { drawQuant(); drawScores(); drawOct(); drawFor(); drawLag(); drawYear(); drawCredit(); drawRatio(); drawChg(); drawMonthly(); } });
   const lastRow = (name, pred) => { const d = dash.data(name); if (d.status !== 'ok' || !Array.isArray(d.data)) return null; const rows = pred ? d.data.filter(pred) : d.data; return rows.length ? rows[rows.length - 1] : null; };
   const sgn = x => (x > 0 ? '+' : x < 0 ? '−' : '') + f2(Math.abs(x));
@@ -1198,12 +1199,31 @@
     if (nf) parts.push(`야간선물 ${md(nf.date)} 저녁장(${md(nf.night_date)} 표기분)까지`);
     return parts.join(', ') + '.';
   }
+  // 2026-12-11 (U-1211-7): 이 판의 주 용도 = 빚 투자 하락·청산 위험. 머리말 아래 줄(#risk-lede)과 9. 결론 첫 줄에 같은 글을 쓴다.
+  //   5일 내 급락·청산 확률(q_daily) · 미수 반대매매 예정치(liq_now, 확정치가 아직 없는 날 — 추정) · 금투협 확정치(liq). 방향(10일 상승·신호)은 넣지 않는다.
+  function riskLine(){
+    const q = lastRow('q_daily', r => num(r.p_risk) != null), l = lastRow('liq', r => num(r.liq_eok) != null), parts = [];
+    if (q) parts.push(`5일 내 급락·청산 확률 ${f0(+q.p_risk * 100)}%(${md(q.date)} · 신호 기준 27% ${+q.p_risk * 100 >= 27 ? '넘음' : '아래'} · 걷기 검증 AUC 0.72)`);
+    const ld = dash.data('liq'), ln = dash.data('liq_now');
+    const have = new Set(ld.status === 'ok' ? ld.data.filter(r => num(r.liq_eok) != null).map(r => String(r.date).slice(0, 10)) : []);
+    const pend = ln.status === 'ok' ? ln.data.filter(r => num(r.liq_eok) == null && num(r.pred_eok) != null && !have.has(String(r.date).slice(0, 10))) : [];
+    if (pend.length) { const r = pend[pend.length - 1]; parts.push(`미수 반대매매 예정치 ${md(String(r.date).slice(0, 10))}분 약 ${f0(+r.pred_eok)}억원(80% 범위 ${f0(+r.lo80)}~${f0(+r.hi80)}억, 추정 — 확정치 나오면 바뀜)`); }
+    if (l) parts.push(`금투협 확정치 ${md(l.date)}분 미수 반대매매 ${f1(+l.liq_eok)}억원(미수금 대비 ${f1(+l.ratio_pct)}% · 5% 넘으면 패닉 구간)`);
+    return parts.join(' · ');
+  }
+  function fillRiskLede(){
+    const el = document.getElementById('risk-lede'); if (!el) return;
+    const t = riskLine(), b = document.createElement('b'); b.textContent = '하락·청산 위험';
+    if (t) { el.replaceChildren(b, document.createTextNode(' — ' + t + '.')); return; }
+    if (['q_daily', 'liq'].every(k => BAD.includes(dash.data(k).status))) el.replaceChildren(b, document.createTextNode(' — 자료를 읽지 못했다.'));
+  }
   function buildAutoConcl(){
     const ul = document.getElementById('concl-auto-list'); if (!ul) return;
     const m = lastRow('market'), v = lastRow('market', r => num(r.vkospi) != null), q = lastRow('q_daily'), l = lastRow('liq'), c = lastRow('credit'), cr = lastRow('credit_ratio'), f = lastRow('flows_daily'), nf = lastRow('night_fut');
     const items = [];
+    { const rl = riskLine(); if (rl) items.push('하락·청산 위험(이 판의 주 용도): ' + rl); }   // 2026-12-11 U-1211-7: 첫 줄은 위험
     if (m) items.push(`코스피 ${md(m.date)} ${f2(+m.kospi)}(${sgn(+m.kospi_chg_pct)}%)` + (num(m.kosdaq) != null ? `, 코스닥 ${f2(+m.kosdaq)}` : '') + (v ? `, VKOSPI ${f2(+v.vkospi)}` + (v.date !== m.date ? `(${md(v.date)})` : '') : ''));
-    if (q) items.push(`정밀 검증(맨 위 그래프) ${md(q.date)}: 국면 ${q.regime}, 10일 상승 확률 ${f0(+q.p_up * 100)}%(검증 AUC 0.53 — 참고만), 5일 내 급락·청산 확률 ${f0(+q.p_risk * 100)}%(검증 AUC 0.72, 신호 기준 27%)` + (q.trade ? `, 전략 ${q.trade === 'enter' ? '진입' : '청산'}` : ''));
+    if (q) items.push(`정밀 검증(맨 위 그래프) ${md(q.date)}: 국면 ${q.regime}, 5일 내 급락·청산 확률 ${f0(+q.p_risk * 100)}%(검증 AUC 0.72, 신호 기준 27%), 10일 상승 확률 ${f0(+q.p_up * 100)}%(방향 실력 미확인 — 검증 AUC 0.52·통합 결론 무게 0, 참고만)` + (q.trade ? `, 전략 ${q.trade === 'enter' ? '진입' : '청산'}(방향 — 참고)` : ''));
     { const qa = dash.data('q_attr'); if (qa.status === 'ok') { const sgp = v => (v > 0 ? '+' : v < 0 ? '−' : '') + f1(Math.abs(v)); const ss = qa.data.filter(r => r.kind === 'sum');
       if (ss.length) items.push('확률이 바뀐 이유(맨 위 그래프 아래 표): ' + ss.map(s0 => { const tf = qa.data.filter(r => r.kind === 'feat' && r.target === s0.target && +r.missing !== 1).sort((a, b) => Math.abs(+b.contrib_pp) - Math.abs(+a.contrib_pp)).slice(0, 2);
         return `${s0.target} ${f1(+s0.p_prev)}% → ${f1(+s0.p_now)}%(` + tf.map(r => r.name + ' ' + sgp(+r.contrib_pp) + '%p').join(' · ') + (Math.abs(+s0.missing_pp) >= 0.05 ? ' · 그날 자료 빈칸 ' + sgp(+s0.missing_pp) + '%p' : '') + ')'; }).join(', ')); } }
@@ -1214,12 +1234,13 @@
     const top = (name, lab) => { const d = dash.data(name); if (d.status !== 'ok' || !m) return; const rows = d.data.filter(r => String(r.rank) === '1'); const t = rows.filter(r => r.date === m.date); if (!t.length) return; const st = rows.filter(r => r.start === '시작' && r.date <= m.date); sigs.push(`${lab} 최적화 1위 ${t[0].start === '시작' ? '시작' : '지속(' + md(st[st.length - 1].date) + '~)'}`); };
     top('buy3', '매수'); top('sell3', '매도');
     const re = lastRow('reentry'); if (re) sigs.push(`재진입 조합 ${re.state}(${md(re.date)} ${re.action} 뒤)`);
-    items.push('신호: ' + (sigs.length ? sigs.join(' · ') : '새로 켜진 것 없음'));
+    items.push('신호(방향 실력 미확인 — 참고): ' + (sigs.length ? sigs.join(' · ') : '새로 켜진 것 없음'));
     { const cm = champMap(), crs = champRules(); if (cm && crs.length) { const fits = stripFits(cm); const tops = crs.map((r, i) => ({k: 'y' + r.year, ord: i, r})).sort((a, b) => ((fits[b.k] || {}).r60 ?? -1) - ((fits[a.k] || {}).r60 ?? -1) || ((fits[b.k] || {}).r20 ?? -1) - ((fits[a.k] || {}).r20 ?? -1));
       const ups = crs.filter(r => (fits['y' + r.year] || {}).now === 1).length, dir = v => v === 1 ? '상승' : (v === -1 ? '하락' : '—');
       items.push(`큰 흐름: 최근 60거래일에 가장 잘 맞는 그해 1위 = ${tops.slice(0, 2).map(t => t.r.year + '년(' + f0((fits[t.k] || {}).r60) + '%, 지금 ' + dir((fits[t.k] || {}).now) + ')').join(' · ')}, ` + consLine(ups, crs.length - ups) + '(큰 흐름 비교 맨 아래 줄)'); } }
     if (nf) items.push(`야간선물 ${md(nf.date)} 저녁장 ${f2(+nf.night_close)}(${sgn(+nf.night_pct)}%)` + (num(nf.gap_next) != null ? `, 다음 날 시초가 갭 ${sgn(+nf.gap_next)}%` : (m && String(m.date) >= String(nf.night_date || '9') ? ', 다음 날 시초가 갭 확인 불가(그날 시가 자료 없음)' : ' → 다음 날 시초가 갭은 장이 열리면')));
     ul.replaceChildren(...items.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+    fillRiskLede();
     const h = document.getElementById('concl-asof'); if (h && m) h.textContent = md(m.date);
     const a = document.getElementById('asof-auto'); if (a) a.textContent = asofText();
   }

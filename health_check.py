@@ -312,6 +312,23 @@ def main():
             if miss: add('web_files', '웹판 화면 코드 파일', None, None, '오류', '웹판 페이지가 부르는 파일이 저장소 docs/ 에 없음: ' + ', '.join(miss[:4]) + ' — 그 부분이 화면에 나오지 않음')
     except Exception as e: add('web_files', '웹판 화면 코드 파일', None, None, '주의', '확인 실패: ' + repr(e)[:80])
 
+    # ------------------------------------------------------------------ 16 선행 지표 칸(docs/data/ind_scores.csv → 웹판·대시보드 '7. 보조지표 검증')
+    #   2026-12-11 U-1211-8: 이 점수를 매일 만드는 코드가 저장소에 없어 2026-10-20 뒤로 멈춰 있었는데, 화면에는 날짜 없이 지금 값처럼 보였다.
+    #   화면에 멈춤 표시(page.html 의 id="ind-stale")가 있으면 '참고'(카톡 자료 줄에는 안 뜸), 표시 없이 2거래일 넘게 멈추면 '주의', 장 날짜를 따라오면 '정상'.
+    try:
+        ip = os.path.join(a.docs, 'data', 'ind_scores.csv'); pg = os.path.join(a.docs, 'page.html')
+        if os.path.exists(ip) and K is not None and kl is not None:
+            I = pd.read_csv(ip); ds = pd.to_datetime(I['date'], errors='coerce').dropna() if 'date' in I.columns else pd.Series(dtype='datetime64[ns]')
+            il = ds.max().date() if len(ds) else None
+            if il is None: add('ind_lead', '선행 지표 칸', None, kl, '주의', 'ind_scores.csv 에서 날짜를 읽지 못함')
+            else:
+                lag = len(set(d_ for d_ in pd.to_datetime(K['일자']).dt.date if il < d_ <= kl))
+                marked = os.path.exists(pg) and 'id="ind-stale"' in open(pg, encoding='utf-8').read()
+                if lag <= 1: add('ind_lead', '선행 지표 칸', il, kl, '정상', '보조지표 점수가 장 날짜를 따라옴')
+                elif marked: add('ind_lead', '선행 지표 칸', il, kl, '참고', f'{md(il)}에서 멈춤({lag}거래일) — 만드는 코드가 저장소에 없음, 화면에 멈춤 표시함(U-1211-8)')
+                else: add('ind_lead', '선행 지표 칸', il, kl, '주의', f'{md(il)}에서 멈춤({lag}거래일)인데 화면에 멈춤 표시가 없음 — 지금 값처럼 보임')
+    except Exception as e: add('ind_lead', '선행 지표 칸', None, None, '주의', '확인 실패: ' + repr(e)[:80])
+
     # ------------------------------------------------------------------ 결과
     H = pd.DataFrame(rows); H['checked_at'] = f'{now:%Y-%m-%d %H:%M}'; H['tag'] = a.tag
     H['ord'] = H['status'].map(ORDER).fillna(9); H = H.sort_values(['ord']).drop(columns='ord').reset_index(drop=True)
@@ -319,7 +336,7 @@ def main():
     errs = H[H.status == '오류']; cauts = H[H.status == '주의']; fixes = H[H.status == '정정']
     SHORT = {'kospi': '코스피 종가', 'kospi_ohlc': '코스피 시고저', 'investor': '투자자별', 'vkospi': 'VKOSPI', 'kofia_funds': '금투협', 'kofia_credit': '금투협 신용', 'vix': 'VIX', 'vix_future': 'VIX 날짜', 'night': '야간선물',
              'fx': '환율', 'us_rates': '미국 금리', 'public_repo': '공개 저장소', 'fut': '선물', 'etf': 'ETF', 'am': '애프터마켓', 'x_vix_fix': 'VIX 정정', 'x_kospi_close': '종가 불일치', 'x_investor': '투자자별 대조',
-             'x_vkospi': 'VKOSPI 대조', 'x_night': '야간선물 대조', 'old_change': '과거 값 변경', 'step': '실행 단계', 'collect': '수집 기록', 'web_cards': '웹판 카드', 'web_files': '웹판 파일'}
+             'x_vkospi': 'VKOSPI 대조', 'x_night': '야간선물 대조', 'old_change': '과거 값 변경', 'step': '실행 단계', 'collect': '수집 기록', 'web_cards': '웹판 카드', 'web_files': '웹판 파일', 'ind_lead': '선행 지표'}
     def short(r):
         k = str(r['key'])
         if k.startswith('retract'): return '신호 취소'

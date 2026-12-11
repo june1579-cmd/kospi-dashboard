@@ -44,18 +44,15 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
 .stin{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:4px 0 6px;font-size:12px}.stin .sti{margin:0;grid-template-columns:auto auto auto}.stin .stb{margin:0}
 .sti.g .v,.sti.g .s{color:var(--ok)}.sti.r .v,.sti.r .s{color:var(--bad)}.sti.n .v,.sti.n .s{color:var(--mut)}
 .o{color:var(--ok);font-weight:700}.x{color:var(--bad);font-weight:700}.hs{color:var(--mut);font-size:11px}
+.role{margin:6px 0 8px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;font-size:13px;line-height:1.6}.gb{display:inline-block;padding:0 8px;margin-right:4px;border-radius:999px;border:1px solid currentColor;font-weight:700;color:var(--ok);white-space:nowrap}.dirtag{margin:10px 0 6px;font-size:12px;color:var(--mut);border-left:3px solid var(--bd);padding-left:8px}/* 2026-12-11 U-1211-6 */
 </style>
 </head>
 <body>
 <div class="w">
 <h1>장중 도달 확률 — 코스피200</h1>
+<p class="role" id="role-badge"><span class="gb">통과</span> <b>이 판의 쓸모 = 폭 — 오늘(다음 거래일) 고가·저가가 기준점에서 어디까지 닿을지.</b> 장 전·초반 판은 걷기 전진 시험을 통과했습니다(06:50판 7/8 · 08:50판 8/8 · 09:10판 8/8 · 16:20판 5/8 기준). 장중 새 판(08:10·10:00·13:00·14:50·15:40·20:10판)은 이력 1년이라 관찰 등급입니다. 다음 거래일 방향은 통합 결론이 맡습니다 — 아래 추가 예측의 방향 값은 참고만. <span class="mut">(12/11 판정)</span></p><!-- 2026-12-11 U-1211-6: 판 머리 검증 배지(총괄 웹판 판별 용도·성적과 같은 말) -->
 <p class="mut" data-usx="line" style="margin:2px 0 8px">미국 낮 시세(참고) — 평일 08:00~20:10 에 웹판에서 실시간으로 보입니다</p><!-- 2026-12-09 U-1208-7 ①: 미국 낮 시세(참고) — 확률 계산에는 쓰지 않음 -->
-<div class="stbox" id="stbox"><b>자료 수집·적용 상태</b> <span class="mut" id="stsum">자료 읽는 중…</span>
-<div class="stgrid" id="stgrid"></div>
-<p class="mut" style="margin:4px 0 0;font-size:11px">판을 누르면 그 판의 자료가 펼쳐집니다 · 칸 = 판 · 수집 시각 · 수집된 수/전체 · <span style="color:var(--ok)">녹색</span> 수집됨 · <span style="color:var(--bad)">빨강</span> 수집 전 · 회색 해당 없음</p></div>
 <p class="mut" id="sub">자료 읽는 중…</p>
-<div class="hitbox" id="hitbox"><b>날짜별 적중</b> <span class="mut">(현물·전날 종가 기준, %. 칸마다 예상(중간값) 고가/저가 → 차이 = 실제 − 예상, ○ = 실제가 그 판의 10~90% 예상 범위 안)</span><div class="stin" id="st-hits"></div><div id="hitsum" class="mut">—</div>
-<div class="tw" style="max-height:220px;margin-top:6px"><table><thead><tr><th class="l">날짜</th><th>실제 고가/저가</th><th>16:20판</th><th>06:50판</th><th>09:10판</th></tr></thead><tbody id="hitrows"></tbody></table></div></div>
 <div class="bar">
   <div class="seg" id="g-time" style="flex-wrap:wrap"><button data-v="eve" aria-pressed="false">16:20판(전날 오후)</button><button data-v="b2010" aria-pressed="false">20:10판(전날 저녁)</button><button data-v="pre" aria-pressed="true">06:50판(장 전)</button><button data-v="b0810" aria-pressed="false">08:10판(NXT)</button><button data-v="b0850" aria-pressed="false">08:50판(선물 개장)</button><button data-v="post" aria-pressed="false">09:10판(시가 뒤)</button><button data-v="b1000" aria-pressed="false">10:00판</button><button data-v="b1300" aria-pressed="false">13:00판</button><button data-v="b1450" aria-pressed="false">14:50판</button><button data-v="b1540" aria-pressed="false">15:40판(시간외)</button><button data-v="rt" aria-pressed="false" id="btn-rt">지금판(실시간) <span id="rt-dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#999;vertical-align:middle"></span></button></div>
   <div class="seg" id="g-inst"><button data-v="S" aria-pressed="true">현물</button><button data-v="F" aria-pressed="false">근월물 선물</button></div>
@@ -64,11 +61,17 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
 </div>
 <p class="mut" id="bnote"></p>
 <div class="sum" id="sum"></div>
-<div class="sum" id="extra"></div>
 <h2>0.1% 단위 도달 확률</h2>
 <p class="mut">“오를 확률” = 그날 고가가 기준점보다 +x% 이상 올라갈 확률, “내릴 확률” = 저가가 기준점보다 −x% 이하로 내려갈 확률. 둘은 같은 날 함께 일어날 수 있어 합이 100%가 아닙니다. 09:10판에서 이미 닿은 칸은 100%로 표시하고, 그 위 칸은 “지금까지 닿은 곳을 넘을” 조건부 확률입니다.</p>
 <div class="tw"><table id="lad"><thead><tr><th class="l">폭</th><th>오를 확률</th><th>가격</th><th>내릴 확률</th><th>가격</th></tr></thead><tbody></tbody></table></div>
 <label class="mut"><input type="checkbox" id="all"> 0.5% 미만 칸까지 모두 보기</label>
+<p class="dirtag">위 표의 ‘오를·내릴 확률’은 폭(고가·저가 도달)입니다. 아래 추가 예측의 방향 값(‘오를 확률(0% 넘을)’·‘높게 끝날 확률’)은 참고만 — 다음 거래일 방향은 통합 결론이 이미 합칩니다(간밤 S&amp;P500·야간선물). 시가를 본 뒤 장중 방향으로 쓰지 마세요(모의투자: 이 판의 방향으로 장중 거래하면 비용을 넘지 못함).</p>
+<div class="sum" id="extra"></div>
+<div class="stbox" id="stbox"><b>자료 수집·적용 상태</b> <span class="mut" id="stsum">자료 읽는 중…</span>
+<div class="stgrid" id="stgrid"></div>
+<p class="mut" style="margin:4px 0 0;font-size:11px">판을 누르면 그 판의 자료가 펼쳐집니다 · 칸 = 판 · 수집 시각 · 수집된 수/전체 · <span style="color:var(--ok)">녹색</span> 수집됨 · <span style="color:var(--bad)">빨강</span> 수집 전 · 회색 해당 없음</p></div>
+<div class="hitbox" id="hitbox"><b>날짜별 적중</b> <span class="mut">(현물·전날 종가 기준, %. 칸마다 예상(중간값) 고가/저가 → 차이 = 실제 − 예상, ○ = 실제가 그 판의 10~90% 예상 범위 안)</span><div class="stin" id="st-hits"></div><div id="hitsum" class="mut">—</div>
+<div class="tw" style="max-height:220px;margin-top:6px"><table><thead><tr><th class="l">날짜</th><th>실제 고가/저가</th><th>16:20판</th><th>06:50판</th><th>09:10판</th></tr></thead><tbody id="hitrows"></tbody></table></div></div>
 <h2>입력값</h2><div class="kv" id="inputs"></div>
 <h2>모형 검증(걷기 전진, 표본밖)</h2>
 <div class="stin" id="st-eval"></div>

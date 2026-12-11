@@ -321,7 +321,7 @@
     let box = document.getElementById('hot-box'); if (!box) { box = document.createElement('div'); box.id = 'hot-box'; box.className = 'calm'; }
     const head = root.querySelector('header.rv-head'), all = document.getElementById('all');
     if (head && !document.getElementById('top-notes')) { const notes = document.createElement('div'); notes.className = 'rv-head'; notes.id = 'top-notes';
-      Array.from(head.children).forEach(c => { if (c.tagName !== 'H1') notes.appendChild(c); }); head.after(notes); }
+      Array.from(head.children).forEach(c => { if (c.tagName !== 'H1' && !c.hasAttribute('data-keep-head')) notes.appendChild(c); }); head.after(notes); }   // 12/11 U-1211-6: 판 검증 배지(data-keep-head)는 제목 아래 그대로
     if (head) { if (box.previousElementSibling !== head) head.after(box); } else if (root.firstElementChild !== box) root.prepend(box);
     if (all && box.nextElementSibling !== all) box.after(all);
     // 매일 볼 필요가 없는 설명은 접어 둔다(11/14): 그래프 보는 법은 그래프 바로 아래, 머리말 설명은 기준일 줄 아래에 '펼치기'로

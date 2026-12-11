@@ -7,6 +7,7 @@
 <meta name="description" content="미국(ES·NQ·Cboe 풋/콜·VIX·CFTC)과 한국(코스피200 선물·옵션) 흐름, 지수 비교, 방향 확률 — GitHub Actions 가 수집·계산해 올린 자료까지 보여 준다">
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="style.css?v=20261201d">
+<style>/* 2026-12-11 U-1211-6 */.fo-role{margin:6px 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:13px;line-height:1.6}.fo-gb{display:inline-block;padding:0 8px;margin-right:4px;border-radius:999px;border:1px solid currentColor;font-weight:700;color:#2563eb;white-space:nowrap}.fo-dirtag{margin:4px 0 8px;font-size:12.5px;color:var(--mut);border-left:3px solid var(--line);padding-left:8px}</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script>(function(){try{var t=localStorage.getItem('webnav-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script><!-- 2026-12-09: 검정 배경 저장값을 그리기 전에 넣기(webnav.js 와 같은 값) -->
 <script src="../webnav.js" defer></script><!-- 2026-11-25: 최상단 웹판 바로가기 -->
@@ -23,6 +24,7 @@
 <p class="fo-err" id="fo-err" hidden></p>
 <header id="top">
   <h1>미국·한국 선물옵션 대시보드</h1>
+  <p class="fo-role" id="role-badge"><span class="fo-gb">일부 통과</span> <b>이 판의 쓸모 = 코스피200 다음 거래일 고가·저가 범위와 선물·옵션 포지션(옵션 벽·미결제·롤오버·CFTC).</b> 코스피200 1거래일 방향은 걷기 전진 검증을 통과했지만(적중 67.0% · 기준 55.1% · 934일), 다음 거래일 방향은 통합 결론이 이미 합칩니다. 미국 지수(S&amp;P500·나스닥100) 예측은 실력이 확인되지 않았습니다. 예상 저점이 실제보다 얕게 나오는 치우침이 있습니다(실제 저점이 더 낮음 — 보정 시험 중). <span style="color:var(--mut)">(12/11 판정)</span></p>
   <p data-draw="passlist">—</p>
   <nav class="fo-nav" aria-label="구역 이동"><button type="button" data-go="s0">성적표</button><button type="button" data-go="s1">한눈에</button><button type="button" data-go="s2">미국 선물</button><button type="button" data-go="s3">미국 옵션</button><button type="button" data-go="s4">한국 선물</button><button type="button" data-go="s5">한국 옵션</button><button type="button" data-go="s6">연관</button><button type="button" data-go="s7">검증</button><button type="button" data-go="s8">최근 흐름</button><button type="button" data-go="s9">자료</button><button type="button" data-go="s10">옵션 구조·검증</button><button type="button" data-go="s11">아침 추정</button><button type="button" data-go="s12">미국 23시간</button></nav>
 </header>
@@ -46,6 +48,7 @@
 
 <section class="fo-sec" id="s1">
   <h2>1. 한눈에 보기 — 방향 확률</h2>
+  <p class="fo-dirtag">다음 거래일 방향은 통합 결론이 이미 합칩니다(간밤 S&amp;P500·야간선물) · 시가를 본 뒤 장중 방향으로 쓰지 마세요 — 이 확률의 힘은 밤사이 갭에 있고, 장중(시가→종가) 거래로 옮기면 비용을 넘지 못했습니다(모의투자).</p>
   <p class="fo-note">확률은 “다음 1·5·20거래일 뒤 종가가 기준일 종가보다 높을 확률”입니다. 빨강 = 상승, 파랑 = 하락. 막대 위 가는 선은 상승 확률의 95% 신뢰구간(블록 부트스트랩)입니다. “기준선”이라고 적힌 칸은 모형이 아니라 표본 기간 전체의 상승 비율입니다.</p>
   <div class="fo-cards" id="cards" data-draw="cards">—</div>
   <h3 id="basis-h">근거 지표 3개(지수·기간별)</h3>

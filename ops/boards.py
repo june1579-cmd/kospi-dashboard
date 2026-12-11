@@ -233,7 +233,9 @@ def b_kospi():
     if last:
         age = (NOW.date() - datetime.strptime(last, '%Y-%m-%d').date()).days
         if age > 7:
-            flags.append(f'선행 지표 칸(지표 매매·위험 점수)이 {last} 뒤 멈춤 — {age}일째 그대로')
+            try: marked = 'id="ind-stale"' in open(os.path.join(ROOT, 'docs', 'page.html'), encoding='utf-8').read()
+            except Exception: marked = False
+            flags.append(f'선행 지표 칸(지표 매매·위험 점수)이 {last} 뒤 멈춤 — {age}일째 그대로' + (' · 화면에 멈춤 표시함(U-1211-8), 계산 되살리기는 사용자 결정 대기' if marked else ''))
     M = jload('docs', 'meta.json') or {}
     grade = '일부 통과' if m and (int(m.group(2)) + int(m.group(4))) > 0 else '관찰'
     return mk(grade, facts, flags, parse_t(M.get('built_at')), ['out/q_models.csv', 'docs/verdict/data/verdict.json', 'report/forward.md', 'out/fwd.csv', 'docs/data/ind_scores.csv'])
