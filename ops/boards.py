@@ -459,21 +459,21 @@ def a_upgrade():
             continue
         s = ' '.join(seg.get(i['id'], []))
         if not s:
-            eff['재지 않음'] += 1
+            eff['점검 메모 없음'] += 1
         elif re.search(r'되돌림 —|효과 없음', s):
             eff['효과 없음'] += 1
         elif re.search(r'효과 확인|효과 유지|해소|통과|성공|정상 작동|줄어|좋아|→ 0|0 →', s):
             eff['효과 확인'] += 1
         else:
-            eff['재는 중'] += 1
+            eff['결과 메모만'] += 1   # 숫자·경과는 적었지만 '효과 확인/없음' 판정 문구가 없음(재는 중 포함)
     med = lambda xs: f'{statistics.median(xs):.1f}시간' if xs else '—'
     handled = [['넘긴 일', f"{len(Q)}건 · 끝 {st.get('done', 0)} · 거둠·거절·실패 {closed - st.get('done', 0)} · 남음 {len(Q) - closed}"],
                ['끝날 때까지(가운데 값)', f"위험 낮음 {med(dur.get('낮음', []))} · 위험 높음 {med(dur.get('높음', []))}(사용자 승인 기다림 포함)"],
                ['승인 기다림', f"{st.get('needs_approval', 0)}건" + (f" · 가장 오래 {max(wait):.1f}일" if wait else '')]]
-    effect = [['고친 뒤 효과(운영 숫자)', f"확인 {eff.get('효과 확인', 0)} · 재는 중 {eff.get('재는 중', 0)} · 효과 없음 {eff.get('효과 없음', 0)} · 재지 않음 {eff.get('재지 않음', 0)}"],
+    effect = [['고친 뒤 효과(운영 숫자, 점검 메모 기준)', f"확인 {eff.get('효과 확인', 0)} · 결과 메모만 {eff.get('결과 메모만', 0)} · 효과 없음 {eff.get('효과 없음', 0)} · 메모 없음 {eff.get('점검 메모 없음', 0)}"],
               ['판 성적 효과', '해당 없음 — 운영만 봄(예측 성적은 예측 검증단 몫)']]
     proc = '좋음' if len(Q) and closed / len(Q) >= 0.8 and (not wait or max(wait) <= 7) else '보통'
-    efg = '운영 확인' if eff.get('효과 확인') and not eff.get('효과 없음', 0) > eff.get('효과 확인', 0) else '재는 중'
+    efg = '운영 확인' if eff.get('효과 확인') and eff.get('효과 없음', 0) < eff.get('효과 확인', 0) else '재는 중'
     return dict(proc=proc, effect=efg, handled=handled, eff=effect)
 
 
