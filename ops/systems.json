@@ -258,6 +258,22 @@
    ]
   },
   {
+   "id": "xray",
+   "label": "X-Ray 신호 검증",
+   "workflows": [
+    "xray"
+   ],
+   "fresh": [
+    {
+     "br": "main",
+     "path": "xray/results/score.json",
+     "label": "X-Ray 신호 채점(기록은 관심 100칸 낮 토막이 올림)",
+     "max_h": 30,
+     "trading_only": true
+    }
+   ]
+  },
+  {
    "id": "vp",
    "label": "매물대",
    "workflows": [

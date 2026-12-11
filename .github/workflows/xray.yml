@@ -1,0 +1,57 @@
+# 키움 [1401] X-Ray 현재가 신호 검증(2026-12-11 사용자 요청 "화면 읽는 법·활용법 정리 + 신호 검증", 자료 "한국투자 실시간 호가·체결").
+# 관심 100칸 작업(watch/rt.py)이 모의 키 웹소켓의 남는 칸으로 받아 xray-data 가지 rec/날짜/ 에 올린 검증 10종목(xray/codes.json)의
+# 호가 10단계·체결 기록에서 세력분포·세력합·세력강도·입출강도·체결강도를 다시 계산하고(xray/analyze.py), 1·5·15·30분 뒤·당일 종가 방향으로 채점한다.
+# 한국투자·KRX 호출 없음(기록과 main 의 공식 종가만 읽음). 결과: main xray/results/(score.json·days.json), xray-data 가지 sig/날짜.csv.gz.
+name: xray
+run-name: ${{ github.workflow }}
+on:
+  schedule:
+    - cron: '47 7 * * 1-5'    # 16:47 KST 월~금 — 관심 100칸 낮 2 토막(16:00 끝) 기록이 올라온 뒤
+  workflow_dispatch:
+    inputs:
+      days: {description: '신호를 다시 만들 날(쉼표, 비우면 아직 안 만든 날만)', default: ''}
+      redo: {description: '모든 날 신호 다시(true/false)', default: 'false'}
+permissions:
+  contents: write
+concurrency:
+  group: xray
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TZ: Asia/Seoul
+      RULES_SHA: 511e89cba2d04afd3c9a8c327c905300ee0fe9414ebbb4f68c9e3a63fa9be264
+    steps:
+      - uses: actions/checkout@v4
+      - name: 잠금 규칙 확인(xray/rules.json — 결과를 보기 전에 정한 규칙)
+        run: |
+          H=$(sha256sum xray/rules.json | cut -d' ' -f1)
+          if [ "$H" != "$RULES_SHA" ]; then echo "::error::xray/rules.json 이 잠금 값과 다릅니다(바꿨다면 version 을 올리고 RULES_SHA 도 함께)."; exit 1; fi
+          echo "잠금 규칙 맞음"
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q numpy==2.5.3 pandas
+      - name: 기록 받기(xray-data 가지)
+        id: g
+        run: |
+          if git clone -q --depth 1 --branch xray-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _xd; then
+            echo "ok=1" >> "$GITHUB_OUTPUT"; du -sh _xd/rec 2>/dev/null || true; ls _xd/rec 2>/dev/null | tail -5
+          else echo "기록 가지가 아직 없음(관심 100칸 낮 토막이 처음 올리면 생김)"; fi
+      - name: 신호 만들기·채점
+        if: ${{ steps.g.outputs.ok == '1' }}
+        run: |
+          [ -d _xd/rec ] || { echo "기록 없음"; exit 0; }
+          python xray/analyze.py --xd _xd ${{ github.event.inputs.days && format('--days {0}', github.event.inputs.days) || '' }} ${{ github.event.inputs.redo == 'true' && '--redo' || '' }}
+      - name: 저장(분 신호 → xray-data, 채점 → main)
+        if: ${{ steps.g.outputs.ok == '1' }}
+        run: |
+          if [ -d _xd/sig ]; then
+            ( cd _xd && git add -A sig && git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "X-Ray 분 신호 $(date '+%F %H:%M')" \
+              && for i in 1 2 3 4 5; do git push -q origin HEAD:xray-data && break || { git pull -q --rebase origin xray-data || true; sleep 8; }; done ) || echo "분 신호 바뀐 것 없음"
+          fi
+          git add xray/results 2>/dev/null || true
+          if git diff --cached --quiet; then echo "채점 바뀐 것 없음"; exit 0; fi
+          git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "X-Ray 신호 채점 $(date '+%F %H:%M')"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break || sleep 8; done
