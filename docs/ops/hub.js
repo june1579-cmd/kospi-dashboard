@@ -8,7 +8,7 @@
   var KST = 9 * 36e5, MIN = 6e4, HOUR = 36e5, DAY = 864e5;
   var S = { cat: null, I: null, live: null, runs: {}, byFile: {}, cover: null, r26: null, dh: null, hb: {}, hbAt: 0, commits: null, mode: 'init', okAt: 0, rl: null, rlReset: 0,
     workerDown: false, workerRetry: 0, apiAt: 0, apiGap: 60000, rawAt: 0, hbDirectAt: 0, judged: null, saved: false };
-  var UI = { tab: 'wf', wfF: 'all', wfSys: '', wfQ: '', qF: '', ctF: 'on', reportDone: false, grpOpen: {} };
+  var UI = { tab: 'wf', wfF: 'all', wfSys: '', wfQ: '', qF: '', ctF: 'on', reportDone: false, boardsDone: false, grpOpen: {} };
   function NARROW() { return (window.innerWidth || 1000) <= 560; }
   var ST = { ok: '정상', live: '도는 중', stop: '문제', late: '늦음', na: '확인 불가', idle: '쉼·필요할 때', wait: '예정', due: '시작 대기', est: '도는 중(추정)', cancel: '겹침 취소', miss: '기록 못 찾음', rest: '쉼', fill: '채우는 중' };
   var RANK = { stop: 5, late: 4, live: 3, ok: 2, fill: 2, idle: 1, rest: 1, na: 0 };
@@ -760,8 +760,9 @@
   function setTab(k, scroll) {
     UI.tab = k;
     Array.prototype.forEach.call(document.querySelectorAll('#tabs [data-tab]'), function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === k)); });
-    ['wf', 'ag', 'ct', 'to', 'rp'].forEach(function (x) { $('tab-' + x).hidden = x !== k; });
+    ['wf', 'ag', 'ct', 'to', 'rp', 'bd'].forEach(function (x) { $('tab-' + x).hidden = x !== k; });
     if (k === 'rp' && !UI.reportDone && window.OPSREPORT) { UI.reportDone = true; try { window.OPSREPORT(); } catch (err) { $('r-meta').textContent = '점검 보고를 그리지 못했습니다: ' + err.message; } }
+    if (k === 'bd' && !UI.boardsDone && window.OPSBOARDS) { UI.boardsDone = true; try { window.OPSBOARDS(); } catch (err) { $('b-meta').textContent = '판별 용도·성적을 그리지 못했습니다: ' + err.message; } }   // 2026-12-11 판별 용도·성적 칸
     if (S.cat) { if (k === 'wf') paintWf(); if (k === 'ag') paintAgents(); if (k === 'ct') paintClaude(); if (k === 'to') paintTools(); }
     if (scroll) $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
     try { history.replaceState(null, '', '#' + k); } catch (e2) { }
@@ -788,7 +789,7 @@
   // ───── 시작
   if (!window.DH) { var js = document.createElement('script'); js.src = 'judge.js'; js.onload = function () { if (S.cat) paint(); }; document.head.appendChild(js); }   // claude.ai 판: 같은 폴더의 사본
   window.addEventListener('load', function () { if (S.cat) drawEdges(); });
-  var h0 = (location.hash || '').replace('#', ''); if (['wf', 'ag', 'ct', 'to', 'rp'].indexOf(h0) >= 0) setTab(h0);
+  var h0 = (location.hash || '').replace('#', ''); if (['wf', 'ag', 'ct', 'to', 'rp', 'bd'].indexOf(h0) >= 0) setTab(h0);
   loadCat().then(function () {
     paint();
     return pollWorker().catch(function () { S.workerDown = true; S.workerRetry = Date.now() + 120000; return pollDirect(); });

@@ -128,6 +128,28 @@ def grade(r, act):
     return g
 
 
+# 2026-12-11 기록 보강(대화 — 판별 용도·성적 평가): 성적표가 메모리에서만 쓰던 코스피200 '과거 검증' 행(걷기 전진 방향 확률 · 예상 고가·저가와 범위 · 실제)을
+# 파일로 남긴다 — 예측 검증단이 '통합 결론에 선물옵션 모형 판 더하기'(J-1211-C1)·'예상 저점 치우침 보정'(J-1211-C2)을 같은 자료로 시험할 수 있게.
+# 화면·확률·카톡은 바뀌지 않는다(읽기 전용 사본). 실패해도 성적표 계산은 그대로 끝난다. 내용이 같으면 쓰지 않는다.
+BT_KEYS, BT_N = ('k200e', 'k200n', 'k200', 'k200o'), 500
+BT_COLS = ['tkey', 'base_date', 'target', 'base_close', 'p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi', 'act_h', 'act_l', 'act_c']
+
+
+def export_bt(rows, path):
+    try:
+        if not rows: return
+        df = pd.DataFrame([{k: r.get(k) for k in BT_COLS} for r in rows])
+        for k in BT_COLS[3:]: df[k] = pd.to_numeric(df[k], errors='coerce').round(4)
+        new = df.to_csv(index=False)
+        if os.path.exists(path):
+            with open(path, encoding='utf-8') as f:
+                if f.read() == new: return
+        with open(path, 'w', encoding='utf-8') as f: f.write(new)
+        print(f'과거 검증 행 내보냄: {os.path.basename(path)} {len(df)}줄')
+    except Exception as e:   # 기록 보강이 성적표를 멈추게 하지 않는다
+        print('과거 검증 행 내보내기 실패(성적표는 그대로):', type(e).__name__, e)
+
+
 def stats(rows, tname, period, pid):
     rows = list(rows); d = [r for r in rows if r['dir_hit']]; k = sum(r['dir_hit'] == '맞음' for r in d); lo, hi = wilson(k, len(d))
     up = [r for r in rows if np.isfinite(r['act_ret']) and r['act_ret'] != 0]
@@ -150,6 +172,7 @@ def run(T, frames, paths, prob, krhol, log_path, now=None, meta=None):
     P1 = {r['tkey']: r for r in prob if r['h'] == 1}
     log = pd.read_csv(log_path, dtype={'target': str, 'base_date': str}) if os.path.exists(log_path) else pd.DataFrame(columns=LOGCOLS)
     nxt, recent, st = [], [], []
+    BT = []   # 2026-12-11 코스피200 과거 검증 행 내보내기(아래 export_bt)
     for tkey, tname, mkt, stage, when in TARGETS:
         if tkey not in frames: continue
         is_open = bool(frames[tkey].get('open_mode')); use_dist = is_open or bool(frames[tkey].get('p_dist')); mix = False
@@ -212,6 +235,7 @@ def run(T, frames, paths, prob, krhol, log_path, now=None, meta=None):
             for k in ('base_close', 'p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi'): r[k] = float(r[k]) if pd.notna(r[k]) else np.nan
             L.append({**r, **grade(r, act.get(r['target'])), 'src': '실시간 기록'})
         B = [{**r, **grade(r, act.get(r['target'])), 'src': '과거 검증'} for r in bt.to_dict('records')]
+        if tkey in BT_KEYS: BT.extend(dict(r, tkey=tkey) for r in B[-BT_N:])
         livedone = {r['target']: r for r in L if np.isfinite(r['act_c'])}
         merged = {r['target']: r for r in B}; merged.update(livedone)
         days = sorted(d for d in merged if np.isfinite(merged[d]['act_c']))[-7:]
@@ -228,6 +252,7 @@ def run(T, frames, paths, prob, krhol, log_path, now=None, meta=None):
     log = log.sort_values(['target', 'tkey']).reset_index(drop=True)
     for k in LOGCOLS[4:13]: log[k] = pd.to_numeric(log[k], errors='coerce').round(4)
     log.to_csv(log_path, index=False)
+    export_bt(BT, os.path.join(os.path.dirname(log_path), 'backtest_k200.csv'))
     T['score_next'] = nxt; T['score_recent'] = recent; T['score_stats'] = st
     first = log['target'].min() if len(log) else ''
     T['score_meta'] = [dict(id='meta', live_from=first, live_n=int(len(log)), made=now.strftime('%Y-%m-%d %H:%M KST'),

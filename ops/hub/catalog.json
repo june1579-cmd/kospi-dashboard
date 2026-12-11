@@ -45,7 +45,7 @@
   "money.yml": {"do": "돈의 흐름 수집(KRX)·단기·중기·장기 영향 계산 → 웹판", "kind": "calc"},
   "night-rt.yml": {"do": "야간선물 지금 값을 5초마다 중계(18:00~다음 날 06:00)", "kind": "rt"},
   "occ-walls.yml": {"do": "미국 옵션 OCC 공식 미결제로 콜벽·풋벽 확정 → 카톡", "kind": "collect"},
-  "ops-audit.yml": {"do": "운영 점검 숫자(성공률·걸린 시간·예약 지킴·자료 최신성) 모으기", "kind": "ops"},
+  "ops-audit.yml": {"do": "운영 점검 숫자(성공률·걸린 시간·예약 지킴·자료 최신성) 모으기 + 판별 용도·성적 자료(boards.json — 총괄 웹판 '판별 용도·성적' 칸)", "kind": "ops"},
   "ops-hub.yml": {"do": "총괄 웹판 목록·실시간 요약(진행 표시·대기열·오늘 실행) 만들기", "kind": "ops"},
   "ops-hub-deploy.yml": {"do": "총괄 실시간 창구(Cloudflare) 배포 — ops/hub/worker/ 가 바뀔 때만", "kind": "deploy"},
   "ops-notify.yml": {"do": "업그레이드 에이전트 글을 카카오톡으로 보냄", "kind": "notify"},

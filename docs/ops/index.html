@@ -244,6 +244,38 @@ footer{margin-top:30px;color:var(--t3);font-size:12px;line-height:1.6}
   .tl-lab{width:84px}.tl-lab div{font-size:11px;padding:0 6px}
   .cards{grid-template-columns:1fr}
 }
+#tab-bd .meta{color:var(--t2);font-size:13px}
+#tab-bd .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;margin-top:10px}
+#tab-bd .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;text-align:left;cursor:pointer}
+#tab-bd .tile .v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+#tab-bd .tile .l{margin-top:4px}
+#tab-bd h2{margin-top:24px}
+#tab-bd details.lg{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:9px 13px;margin-top:10px;font-size:13px;color:var(--t2);line-height:1.9}
+#tab-bd details.lg summary{cursor:pointer;color:var(--t1);font-weight:650}
+#tab-bd .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
+#tab-bd .pcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 13px;min-width:0}
+#tab-bd .pcard .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin:0}
+#tab-bd .pcard .name{font-weight:700;font-size:15.5px}
+#tab-bd .pcard .name small{color:var(--t3);font-weight:500;font-size:12px;margin-left:6px}
+#tab-bd .pcard .what{color:var(--t1);margin:6px 0 7px;font-size:13.5px}
+#tab-bd .pcard .kv{grid-template-columns:auto 1fr;font-size:12.5px}
+#tab-bd .pcard .kv b{font-weight:500}
+#tab-bd .facts{margin-top:8px;border-top:1px solid var(--line);padding-top:7px;font-size:12.5px}
+#tab-bd .facts div{display:grid;grid-template-columns:minmax(96px,36%) minmax(0,1fr);gap:8px;padding:2px 0}#tab-bd .facts span,#tab-bd .facts b,#tab-bd .pcard .kv b,#tab-bd .pcard .what{white-space:normal;min-width:0;overflow-wrap:anywhere}
+#tab-bd .facts span{color:var(--t2)}#tab-bd .facts b{color:var(--t1);font-weight:600;font-variant-numeric:tabular-nums}
+#tab-bd .flags{margin-top:7px;font-size:12.5px;color:#f1a3a3}
+#tab-bd details.tr{margin-top:7px;font-size:12.5px;color:var(--t2)}
+#tab-bd details.tr summary{cursor:pointer;color:var(--t1)}
+#tab-bd details.tr div{padding:3px 0 0 12px}
+#tab-bd .foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--t3)}
+#tab-bd .badges{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+#tab-bd td.qid{white-space:nowrap}
+.gb{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 9px 2px 7px;border:1px solid var(--line);white-space:nowrap;color:var(--t1)}
+.gb i{font-style:normal;font-size:11px}
+.g-pass i,.g-part i{color:var(--good)}.g-pass{border-color:#245c2d}.g-part{border-color:#245c2d;border-style:dashed}
+.g-watch i{color:var(--info)}.g-watch{border-color:#28507d}
+.g-fail i{color:var(--crit)}.g-fail{border-color:#6b2a2b}
+.g-none i,.g-na i,.g-stop i{color:var(--na)}
 </style>
 </head>
 <body>
@@ -298,6 +330,7 @@ footer{margin-top:30px;color:var(--t3);font-size:12px;line-height:1.6}
     <button role="tab" data-tab="ct" aria-selected="false">Claude 예약 작업<small id="tc-ct"></small></button>
     <button role="tab" data-tab="to" aria-selected="false">도구<small id="tc-to"></small></button>
     <button role="tab" data-tab="rp" aria-selected="false">점검 보고</button>
+    <button role="tab" data-tab="bd" aria-selected="false">판별 용도·성적</button>
   </nav>
 
   <section class="tab" id="tab-wf" role="tabpanel">
@@ -348,6 +381,21 @@ footer{margin-top:30px;color:var(--t3);font-size:12px;line-height:1.6}
     <div id="r-tip"></div>
   </section>
 
+  <section class="tab" id="tab-bd" role="tabpanel" hidden>
+    <!-- 2026-12-11 사용자 요청: 대시보드 각각의 의미·용도와 지금 믿을 수 있는 정도, 에이전트 처리·효과(넘긴 일이 끝났나·판 성적이 좋아졌나). 자료 data/boards.json(ops/boards.py, 매일 ops-audit) -->
+    <div class="meta" id="b-meta">판별 용도·성적을 불러오는 중…</div>
+    <div class="tiles" id="b-tiles"></div>
+    <details class="lg"><summary>검증 상태 읽는 법</summary><div id="b-legend"></div></details>
+    <h2>판별 용도·성적 <small>무엇을 보는 판인가 · 언제 쓰나 · 지금 믿을 수 있나 · 실제 매매로 옮기면</small></h2>
+    <div class="chips" id="b-chips"></div>
+    <div class="grid" id="b-boards"></div>
+    <h2>에이전트 처리·효과 <small>넘긴 일이 끝났나 · 고친 뒤 판 성적이 실제로 좋아졌나</small></h2>
+    <div class="grid" id="b-agents"></div>
+    <h2>판 정리안 <small>승인은 Claude 대화에서 “U-… 승인” · 검증단 도전자는 잠금 기준으로 자동 판정</small></h2>
+    <div id="b-props"></div>
+    <div class="note" id="b-foot"></div>
+  </section>
+
   <footer id="foot"></footer>
 </main>
 <div class="dr" id="dr" hidden><div class="dr-bg" data-close></div><aside class="dr-p" role="dialog" aria-modal="true" aria-label="자세히"><button class="dr-x" data-close aria-label="닫기">×</button><div id="dr-body"></div></aside></div>
@@ -355,5 +403,6 @@ footer{margin-top:30px;color:var(--t3);font-size:12px;line-height:1.6}
 <script src="../datahub/judge.js"></script>
 <script src="hub.js"></script>
 <script src="report.js"></script>
+<script src="boards.js"></script>
 </body>
 </html>
