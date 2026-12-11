@@ -1,9 +1,9 @@
 {
- "made": "2026-12-10 19:56",
- "data_end": "2026-12-10",
+ "made": "2026-12-11 20:58",
+ "data_end": "2026-12-11",
  "eval": [
   "2016-01-04",
-  "2026-12-10"
+  "2026-12-11"
  ],
  "candidates": 342,
  "strategies": 135,
@@ -15,14 +15,14 @@
  "strat_watch": 0,
  "strat_held": 0,
  "family_chance": {
-  "signal_pass": 0.078,
-  "signal_watch": 0.366,
+  "signal_pass": 0.082,
+  "signal_watch": 0.352,
   "strat_pass": 0.0
  },
  "registered": 2,
  "new": [],
  "placebo_draws": 500,
- "seconds": 46,
+ "seconds": 65,
  "rule_candidates": 42,
- "rules_note": "규칙 후보 42개 · 바탕 신호: reproduce 정의 그대로(자료 끝 2026-12-10) · 조건 후보 해마다 2106개(지표 351개)"
+ "rules_note": "규칙 후보 42개 · 바탕 신호: reproduce 정의 그대로(자료 끝 2026-12-11) · 조건 후보 해마다 2106개(지표 351개)"
 }
