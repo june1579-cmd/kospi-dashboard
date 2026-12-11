@@ -403,8 +403,11 @@ def us_route(key):
     return key[2:].replace('_', '/'), S.us_ex.get(key)
 
 
-def us_round(k, us, usx_fresh, usref):
-    """미국 한 바퀴 — 호가 합(+ usx 가 값을 주지 않는 종목은 값까지). 야간 세션에는 대체거래소(BAQ) 호가, 그 세션 체결이 아직 없으면 값은 나스닥 쪽 마지막 체결"""
+def us_round(k, us, usx_fresh=None, usref=None):
+    """미국 한 바퀴 — 값·기준가·호가 합을 모두 한국투자 현재가 한 곳에서(HTS 현재가와 같은 값). 야간 세션에는 대체거래소(BAQ) 호가, 그 세션 체결이 아직 없으면 값은 본 거래소 쪽 마지막 체결.
+    2026-12-11 사용자 "주가 자체가 다르던데": 예전엔 QQQ·SOXX·엔비디아·마이크론 값을 usx 1분봉 채널이 주고 그 채널이 30초 넘게 조용하면 여기서 채워,
+    한국투자 애프터마켓 봉이 끝나는 09:00 뒤로 두 값이 번갈아 덮어씀(09:22~09:24 QQQ 628.41 ↔ 632.60). 이제 usx 는 값에 쓰지 않음(usx_fresh 는 옛 호출 호환용, 쓰지 않음)"""
+    usref = {} if usref is None else usref
     try: ust, utd = USS.stage()
     except Exception: ust, utd = None, None
     on0 = None
@@ -418,18 +421,20 @@ def us_round(k, us, usx_fresh, usref):
                 w = do_us(k, sym, ex_)
                 if w and 'p' in w: ex = S.us_ex[key] = ex_; break
             if ex is None: continue
-        from_usx = key in US_SYM and usx_fresh and time.time() - S.usx_seen.get(key, 0) < 30
         v = do_us(k, sym, US_DAY.get(ex, 'BAQ')) if ust == 'overnight' else None
         if v is not None and not (v.get('a') or v.get('d')): v = None                      # 대체거래소 호가가 비면 본 거래소 쪽
-        if v is not None and 'p' in v and not from_usx and not (on0 and v.get('tob') and on0 <= v['tob'] <= now().strftime('%H:%M:%S')):
+        if v is not None and 'p' in v and not (on0 and v.get('tob') and on0 <= v['tob'] <= now().strftime('%H:%M:%S')):
             w = do_us(k, sym, ex)                                                          # 이 세션 체결이 아직 없음 — 값은 본 거래소 쪽 마지막 체결
             if w and 'p' in w: v['p'], v['kb'] = w['p'], w.get('kb') or v.get('kb')
         if v is None: v = do_us(k, sym, ex)
         if not v: continue
         set_ob(key, v.pop('a'), v.pop('d'), v.pop('a1'), v.pop('b1'), 'r', v.pop('tob', None))
-        if 'p' in v and not from_usx:
+        if 'p' in v:
             kb = v.pop('kb', None); usref[key] = kb or usref.get(key)
             b = usref.get(key); r = round((v['p'] / b - 1) * 100, 3) if b else None
+            with S.lock:                                                                   # usx 가 남긴 봉 시각·'막 열림' 표시는 지움(값과 시각이 어긋나 보이지 않게)
+                o_ = S.q.get(key)
+                if o_: o_.pop('t', None); o_.pop('hold', None)
             setq(key, {'p': v['p'], 'b': b, 'r': r, 'bs': 'kis', 'live': True, 'stg': USS.NAMES.get(ust) if ust else None}, 'r'); put_pt(key, v['p'], b)
 
 
@@ -665,19 +670,18 @@ def rest_loop(k, A, H):
                 v = do_fut_ob(k, code, 'CM' if night else 'F')
                 if v: set_ob('K200F', v['a'], v['d'], v.get('a1'), v.get('b1'), 'r', v.get('tob'))
                 S.cad['fob'] = 5 if night else 3; continue
-        # 4) 미국 — usx 채널이 값을 주는 종목(한국 낮 QQQ·SOXX·NVDA·MU)은 호가 합만 10초, 그 밖(밤 전부 · SK하이닉스 ADR)은 값+호가(5~10초).
+        # 4) 미국 — 모든 미국 칸의 값+호가를 한국투자 현재가 한 곳에서(2026-12-11: usx 1분봉과 번갈아 덮어쓰던 것 없앰 — HTS 현재가와 같은 값).
         #    2026-12-10: 야간 세션(한국 낮 11:00~18:00, 여름 10:00~17:00)에는 대체거래소(BAQ) 호가 — 그 세션 체결이 아직 없으면 값은 나스닥 쪽 마지막 체결(애프터마켓)
         #    2026-12-10 사용자 "미국 종목 추가": 칸에 넣은 미국 종목(U_ 코드) 전부 — 한 번에 6개씩 돌아가며, 한 바퀴 = 밤 5초·낮 10초(한국 08~18시),
         #    많으면 밤 0.5초·낮 1초 × 종목 수로 자동으로 늘림(한국 낮에는 국내 종목 몫을 남기려고 더 느리게). S.cad['us'] = 한 바퀴 초.
         us = [(x, x, 'NAS') for x in US_SYM if x in sp] + [(c,) + us_route(c) for c in sorted(sp) if str(c).startswith('U_')]
-        usx_fresh = time.time() - S.feeds.get('usx', 0) < 30
         if us:
             dayk = 8 <= now().hour < 18
-            base = 10 if (usx_fresh or dayk) else 5; rot = max(base, len(us) * (1.0 if dayk else 0.5)); step = rot * min(1.0, 6 / len(us))
+            base = 10 if dayk else 5; rot = max(base, len(us) * (1.0 if dayk else 0.5)); step = rot * min(1.0, 6 / len(us))
             if t - last['us'] >= step:
                 last['us'] = t
                 i0 = S.us_i % len(us); chunk = (us + us)[i0:i0 + min(6, len(us))]; S.us_i = i0 + len(chunk)
-                us_round(k, chunk, usx_fresh, usref)
+                us_round(k, chunk, None, usref)
                 S.cad['us'] = round(rot); S.cad['usn'] = len(us)
                 if any(x[0] in ADR for x in chunk) and t - last.get('fx', 0) >= 60: last['fx'] = t; do_fx(k)
                 continue
@@ -907,17 +911,10 @@ def on_default(j):
 
 
 def on_usx(j):
-    if j.get('type') != 'px': return
-    S.feeds['usx'] = time.time()
-    for sym, x in (j.get('t') or {}).items():
-        if sym not in US_SYM or not fnum(x.get('p')): continue
-        bar = x.get('bar') or ''; bd = x.get('bar_date') or ''
-        ts = None
-        try: ts = datetime.fromisoformat(f'{bd} {bar}').replace(tzinfo=KST).timestamp() if bd and bar else None
-        except Exception: pass
-        S.usx_seen[sym] = time.time()
-        setq(sym, {'p': x['p'], 'b': fnum(x.get('ref')), 'r': fnum(x.get('r')), 't': bar, 'live': bool(x.get('live')), 'stg': j.get('stage_ko'), 'hold': bool(j.get('hold')), 'bs': 'usx'}, 'u')
-        put_pt(sym, x['p'], fnum(x.get('ref')), ts)
+    """usx 채널(QQQ·SOXX·엔비디아·마이크론 1분봉 — 통합 결론·장중 도달 확률 등 다른 대시보드용)은 살아 있는지만 기록한다.
+    2026-12-11 사용자 "주가 자체가 다르던데, %가 아니고": 관심 100칸 미국 칸 값은 한국투자 현재가 한 곳에서만 받는다(us_round) —
+    예전엔 이 1분봉 값(09:00 에 멈춘 애프터마켓 값)과 한국투자 현재가(HTS 현재가)가 번갈아 덮어써 09:00~11:00 에 값이 오락가락했다."""
+    if j.get('type') == 'px': S.feeds['usx'] = time.time()
 
 
 def on_own(j, my_id):
