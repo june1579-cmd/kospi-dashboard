@@ -84,14 +84,12 @@ REF = {}  # (src, code, date, slot) -> 값
 for fn in sorted(glob.glob(os.path.join(A.lead, '*', '*.npz'))):
     z = np.load(fn, allow_pickle=False); d = dash(str(z['date']))
     ti = {int(x): i for i, x in enumerate(z['t'])}
-    for j, c in enumerate(z['codes']):
-        for s in SLOTS:
-            v = float(z['op'][j, ti[s]])
-            if v > 0: REF[('lead', str(c), d, s)] = v
-    for j, c in enumerate(z['etf_codes']):
-        for s in SLOTS:
-            v = float(z['etf_op'][j, ti[s]])
-            if v > 0: REF[('lead', str(c), d, s)] = v
+    cols = [ti[s] for s in SLOTS]
+    for codes, arr in ((z['codes'], z['op']), (z['etf_codes'], z['etf_op'])):  # 한 번만 풀어 읽음
+        sub = arr[:, cols].astype(float)
+        for j, c in enumerate(codes):
+            for k, s in enumerate(SLOTS):
+                if sub[j, k] > 0: REF[('lead', str(c), d, s)] = float(sub[j, k])
 
 
 # ---------- 기준 ② 연구소 · reach 1분봉(그 분 봉의 시가)
@@ -123,7 +121,7 @@ def cmp(pairs):
 
 
 rep = dict(step1_sources_vs_lead={}, step2_naver={}, chosen={}, rule='exact = 같음 0.80 이상 · 1호가 안 0.95 이상 / approx = 1호가 안 0.85 이상')
-lead_days = sorted({k[2] for k in REF if k[0] == 'lead'})
+lead_days = set(k[2] for k in REF if k[0] == 'lead')
 # ① 연구소 · reach 1분봉이 lead 와 같은 뜻인가(12/1~12/3)
 for src in ('stk', 'etfx', 'reach'):
     for s in SLOTS:

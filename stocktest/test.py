@@ -110,9 +110,9 @@ for fn in sorted(glob.glob(os.path.join(A.lead, '20*', '*.npz'))):
         j = ci.get(c)
         v = [float(op[j, ti[s]]) for s in (900, 1100, 1515)] if j is not None and nb[j] >= 200 else [np.nan] * 3
         PX[c].append([x if x > 0 else np.nan for x in v])
-    ec = [str(c) for c in z['etf_codes']]
+    ec = [str(c) for c in z['etf_codes']]; eop = z['etf_op']  # 한 번만 풀어 읽음
     for e in EX:
-        v = [float(z['etf_op'][ec.index(e), ti[s]]) for s in (900, 1100, 1515)] if e in ec else [np.nan] * 3
+        v = [float(eop[ec.index(e), ti[s]]) for s in (900, 1100, 1515)] if e in ec else [np.nan] * 3
         EX[e].append([x if x > 0 else np.nan for x in v])
 LEAD_LAST = days[-1]
 check = json.load(open(A.check, encoding='utf-8')) if A.check and os.path.exists(A.check) else None
