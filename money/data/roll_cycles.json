@@ -7,8 +7,8 @@
   "next_d1": 117426.0,
   "ratio": 63.946,
   "next_d5": 11201,
-  "next_d": 137481.0,
-  "rolled": 126280.0,
+  "next_d": 137481,
+  "rolled": 126280,
   "carry": 74.9,
   "ratio_close": 72.8,
   "near_final": 51241.0,
@@ -16,16 +16,16 @@
    "near_final": 51241.0,
    "near_at": "15:20:29",
    "near_chg": -14967.0,
-   "next_close": 137481.0,
-   "next_at": "15:45:27",
-   "next_src": "한국투자 장중 조회 마지막 값",
-   "next_close_rt": null,
+   "next_close": 137481,
+   "next_at": null,
+   "next_src": "KRX 확정(다음 날 아침 공개)",
+   "next_close_rt": 137481.0,
    "next_chg": 20055.0,
    "ratio": 72.848,
    "carry": 74.867,
-   "rolled": 126280.0,
-   "sp_day": 31107.0,
-   "sp_week": 227071.0,
+   "rolled": 126280,
+   "sp_day": 31204,
+   "sp_week": 227168,
    "sp_n": 6
   },
   "krx_days": [
@@ -60,7 +60,12 @@
     "sp_vol": 65107
    }
   ],
-  "krx_exp": null,
+  "krx_exp": {
+   "date": "2026-12-10",
+   "near": 0,
+   "next": 137481,
+   "sp_vol": 31204
+  },
   "krx_at": null,
   "src": "장중 기록"
  }
