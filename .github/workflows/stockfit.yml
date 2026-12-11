@@ -1,0 +1,33 @@
+name: stockfit
+# 2026-12-11 사용자 요청 분석(이 가지에 올릴 때만 돎): 두 기법(매수·매도 최적화, 야간선물·간밤 미국)에 잘 맞는 종목.
+# 읽기만 함 — KRX·한국투자·카카오·비밀값 없음, main·장부·웹판을 바꾸지 않음. 결과는 실행 결과물(artifact)로만 남김.
+on:
+  push:
+    branches: [stockfit-1211]
+    paths: ['stockfit/**', '.github/workflows/stockfit.yml']
+permissions:
+  contents: read
+concurrency:
+  group: stockfit
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q numpy pandas scipy
+      - name: 분봉 자료(lead-data) 받기
+        run: |
+          git fetch -q --depth=1 origin lead-data
+          mkdir -p /tmp/lead && git archive FETCH_HEAD bars | tar -x -C /tmp/lead
+          ls /tmp/lead/bars | tr '\n' ' '; echo; du -sh /tmp/lead/bars
+      - name: 계산
+        run: python stockfit/run.py --lead /tmp/lead/bars --out out --perm 2000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stockfit
+          path: out/
