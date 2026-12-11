@@ -1,0 +1,8596 @@
+{
+ "built": "2026-12-11 13:33",
+ "note": "모의 거래 연구 결과이며 투자 권유가 아닙니다. 수익률은 거래별 순수익률(비용 뺀 %)의 단순 합.",
+ "items": {
+  "R-24": {
+   "method": "DSR = 지금 설정의 뒤 구간 하루 수익 샤프(뒤 구간 모든 날, 거래 없는 날 0)를 꼴 수 N·꼴들 하루 샤프 분산·왜도·첨도로 깎은 확률(베일리·로페즈 데 프라도 2014). 첫 실행의 거래별 샤프는 표준편차가 0 에 가까운 꼴 때문에 뜻을 잃어 버림. PBO = 꼴별 날짜 수익 16조각 CSCV(12,870 조합)에서 앞 조각 1등 꼴이 뒤 조각 가운데 아래 절반일 비율(베일리 외 2017). 표시만 — 통과 기준은 그대로.",
+   "agents": 35,
+   "pbo_counted": 26,
+   "pbo_ge_05": 4,
+   "pbo_median": 0.257,
+   "rows": [
+    {
+     "agent": "reach_eve",
+     "name": "16:20판 방향",
+     "n_var": 432,
+     "n_var_traded": 288,
+     "cut": "2026-07-09",
+     "champ_test_n": 95,
+     "sr": -0.1773,
+     "skew": 0.16,
+     "kurt": 5.622,
+     "N_sr": 216,
+     "var_sr": 0.0493,
+     "sr0": 0.6195,
+     "dsr": 0.0,
+     "dsr_days": 95,
+     "sr_rank": 0.273,
+     "pbo": 0.1898,
+     "pbo_combos": 12870,
+     "pbo_days": 236,
+     "pbo_vars": 288,
+     "flag": ""
+    },
+    {
+     "agent": "reach_pre",
+     "name": "06:50판 방향",
+     "n_var": 432,
+     "n_var_traded": 432,
+     "cut": "2026-07-15",
+     "champ_test_n": 86,
+     "sr": 0.1029,
+     "skew": 0.774,
+     "kurt": 6.353,
+     "N_sr": 432,
+     "var_sr": 0.0447,
+     "sr0": 0.6358,
+     "dsr": 0.0,
+     "dsr_days": 100,
+     "sr_rank": 0.891,
+     "pbo": 0.2719,
+     "pbo_combos": 12870,
+     "pbo_days": 249,
+     "pbo_vars": 432,
+     "flag": ""
+    },
+    {
+     "agent": "reach_post",
+     "name": "09:10판 방향",
+     "n_var": 432,
+     "n_var_traded": 432,
+     "cut": "2026-07-13",
+     "champ_test_n": 97,
+     "sr": -0.0246,
+     "skew": 0.293,
+     "kurt": 6.004,
+     "N_sr": 432,
+     "var_sr": 0.036,
+     "sr0": 0.5709,
+     "dsr": 0.0,
+     "dsr_days": 101,
+     "sr_rank": 0.593,
+     "pbo": 0.166,
+     "pbo_combos": 12870,
+     "pbo_days": 251,
+     "pbo_vars": 432,
+     "flag": ""
+    },
+    {
+     "agent": "reach_fade",
+     "name": "예상 범위 되돌림(06:50판)",
+     "n_var": 73,
+     "n_var_traded": 73,
+     "cut": "2026-07-08",
+     "champ_test_n": 16,
+     "sr": -0.1144,
+     "skew": 2.336,
+     "kurt": 17.043,
+     "N_sr": 73,
+     "var_sr": 0.0111,
+     "sr0": 0.2547,
+     "dsr": 0.0015,
+     "dsr_days": 86,
+     "sr_rank": 0.63,
+     "pbo": 0.3657,
+     "pbo_combos": 12870,
+     "pbo_days": 215,
+     "pbo_vars": 73,
+     "flag": ""
+    },
+    {
+     "agent": "reach_fade9",
+     "name": "예상 범위 되돌림(09:10판)",
+     "n_var": 73,
+     "n_var_traded": 73,
+     "cut": "2026-07-20",
+     "champ_test_n": 16,
+     "sr": -0.0885,
+     "skew": 1.079,
+     "kurt": 10.783,
+     "N_sr": 73,
+     "var_sr": 0.0113,
+     "sr0": 0.2576,
+     "dsr": 0.0009,
+     "dsr_days": 91,
+     "sr_rank": 0.685,
+     "pbo": 0.1188,
+     "pbo_combos": 12870,
+     "pbo_days": 227,
+     "pbo_vars": 73,
+     "flag": ""
+    },
+    {
+     "agent": "nxt",
+     "name": "08:10판 NXT 프리마켓",
+     "n_var": 24,
+     "n_var_traded": 24,
+     "cut": "2026-07-20",
+     "champ_test_n": 40,
+     "sr": -0.4129,
+     "skew": -1.207,
+     "kurt": 5.729,
+     "N_sr": 24,
+     "var_sr": 0.0209,
+     "sr0": 0.2864,
+     "dsr": 0.0,
+     "dsr_days": 84,
+     "sr_rank": 0.25,
+     "pbo": 0.1903,
+     "pbo_combos": 12870,
+     "pbo_days": 209,
+     "pbo_vars": 24,
+     "flag": ""
+    },
+    {
+     "agent": "night",
+     "name": "20:10판 야간선물",
+     "n_var": 48,
+     "n_var_traded": 48,
+     "cut": "2026-07-14",
+     "champ_test_n": 65,
+     "sr": 0.0871,
+     "skew": -0.627,
+     "kurt": 5.378,
+     "N_sr": 40,
+     "var_sr": 0.006,
+     "sr0": 0.169,
+     "dsr": 0.2206,
+     "dsr_days": 95,
+     "sr_rank": 0.875,
+     "pbo": 0.5157,
+     "pbo_combos": 12870,
+     "pbo_days": 237,
+     "pbo_vars": 48,
+     "flag": "과적합 의심(PBO 0.5 이상)"
+    },
+    {
+     "agent": "verdict",
+     "name": "1거래일 방향 확률",
+     "n_var": 864,
+     "n_var_traded": 864,
+     "cut": "2026-07-15",
+     "champ_test_n": 80,
+     "sr": 0.0272,
+     "skew": 0.819,
+     "kurt": 6.584,
+     "N_sr": 864,
+     "var_sr": 0.0401,
+     "sr0": 0.6434,
+     "dsr": 0.0,
+     "dsr_days": 94,
+     "sr_rank": 0.819,
+     "pbo": 0.0453,
+     "pbo_combos": 12870,
+     "pbo_days": 235,
+     "pbo_vars": 864,
+     "flag": ""
+    },
+    {
+     "agent": "kospi_q",
+     "name": "정밀 검증 확률·국면",
+     "n_var": 972,
+     "n_var_traded": 972,
+     "cut": "2026-07-13",
+     "champ_test_n": 94,
+     "sr": 0.057,
+     "skew": 0.142,
+     "kurt": 4.648,
+     "N_sr": 972,
+     "var_sr": 0.0558,
+     "sr0": 0.7668,
+     "dsr": 0.0,
+     "dsr_days": 96,
+     "sr_rank": 0.85,
+     "pbo": 0.3361,
+     "pbo_combos": 12870,
+     "pbo_days": 238,
+     "pbo_vars": 972,
+     "flag": ""
+    },
+    {
+     "agent": "kospi_sig",
+     "name": "매수·매도 최적화 신호",
+     "n_var": 108,
+     "n_var_traded": 108,
+     "cut": "2026-07-16",
+     "champ_test_n": 68,
+     "sr": 0.3394,
+     "skew": 0.462,
+     "kurt": 3.89,
+     "N_sr": 108,
+     "var_sr": 0.1685,
+     "sr0": 1.0499,
+     "dsr": 0.0,
+     "dsr_days": 68,
+     "sr_rank": 0.963,
+     "pbo": 0.1686,
+     "pbo_combos": 12870,
+     "pbo_days": 169,
+     "pbo_vars": 108,
+     "flag": ""
+    },
+    {
+     "agent": "kospi_vrp",
+     "name": "VIX − 실현 변동성 신호",
+     "n_var": 144,
+     "n_var_traded": 144,
+     "cut": "2026-07-21",
+     "champ_test_n": 73,
+     "sr": -0.0775,
+     "skew": 0.381,
+     "kurt": 5.547,
+     "N_sr": 72,
+     "var_sr": 0.1724,
+     "sr0": 1.0018,
+     "dsr": 0.0,
+     "dsr_days": 73,
+     "sr_rank": 0.486,
+     "pbo": 0.2882,
+     "pbo_combos": 12870,
+     "pbo_days": 181,
+     "pbo_vars": 144,
+     "flag": ""
+    },
+    {
+     "agent": "lab",
+     "name": "통과 신호(분기물 콜벽)",
+     "n_var": 144,
+     "n_var_traded": 144,
+     "cut": "2026-03-17",
+     "champ_test_n": 8,
+     "flag": ""
+    },
+    {
+     "agent": "fo",
+     "name": "야간선물·간밤 미국 → 한국 장",
+     "n_var": 972,
+     "n_var_traded": 702,
+     "cut": "2026-07-20",
+     "champ_test_n": 74,
+     "sr": 0.2018,
+     "skew": 0.924,
+     "kurt": 5.988,
+     "N_sr": 702,
+     "var_sr": 0.0467,
+     "sr0": 0.6811,
+     "dsr": 0.0,
+     "dsr_days": 94,
+     "sr_rank": 0.981,
+     "pbo": 0.2414,
+     "pbo_combos": 12870,
+     "pbo_days": 234,
+     "pbo_vars": 702,
+     "flag": ""
+    },
+    {
+     "agent": "money",
+     "name": "장중 선물 외국인 수급",
+     "n_var": 360,
+     "n_var_traded": 204,
+     "cut": "2026-12-07",
+     "champ_test_n": 4,
+     "flag": ""
+    },
+    {
+     "agent": "theme",
+     "name": "강세 테마 대장주",
+     "n_var": 144,
+     "n_var_traded": 132,
+     "cut": "2026-11-05",
+     "champ_test_n": 50,
+     "sr": -0.3858,
+     "skew": 1.093,
+     "kurt": 3.333,
+     "N_sr": 132,
+     "var_sr": 0.0541,
+     "sr0": 0.6108,
+     "dsr": 0.0,
+     "dsr_days": 26,
+     "sr_rank": 0.447,
+     "pbo": 0.1698,
+     "pbo_combos": 12870,
+     "pbo_days": 64,
+     "pbo_vars": 132,
+     "flag": ""
+    },
+    {
+     "agent": "theme_eve",
+     "name": "저녁 강세 테마 대장주",
+     "n_var": 54,
+     "n_var_traded": 54,
+     "cut": "2026-12-09",
+     "champ_test_n": 1,
+     "flag": ""
+    },
+    {
+     "agent": "stocks",
+     "name": "통합 명단 상위 종목",
+     "n_var": 24,
+     "n_var_traded": 24,
+     "cut": "2026-12-02",
+     "champ_test_n": 21,
+     "flag": ""
+    },
+    {
+     "agent": "stockpat",
+     "name": "1거래일 상승 확률 상위 종목",
+     "n_var": 96,
+     "n_var_traded": 48,
+     "cut": "2026-06-26",
+     "champ_test_n": 104,
+     "sr": -0.2139,
+     "skew": 0.725,
+     "kurt": 3.939,
+     "N_sr": 48,
+     "var_sr": 0.0094,
+     "sr0": 0.2186,
+     "dsr": 0.0079,
+     "dsr_days": 38,
+     "sr_rank": 0.5,
+     "pbo": 0.3544,
+     "pbo_combos": 12870,
+     "pbo_days": 93,
+     "pbo_vars": 48,
+     "flag": ""
+    },
+    {
+     "agent": "ai",
+     "name": "종합 단계",
+     "n_var": 24,
+     "n_var_traded": 0,
+     "cut": null,
+     "champ_test_n": 0,
+     "flag": ""
+    },
+    {
+     "agent": "open30",
+     "name": "장 초반 흐름",
+     "n_var": 432,
+     "n_var_traded": 432,
+     "cut": "2026-07-14",
+     "champ_test_n": 44,
+     "sr": 0.1303,
+     "skew": -0.182,
+     "kurt": 5.839,
+     "N_sr": 432,
+     "var_sr": 0.0636,
+     "sr0": 0.7584,
+     "dsr": 0.0,
+     "dsr_days": 101,
+     "sr_rank": 0.975,
+     "pbo": 0.1192,
+     "pbo_combos": 12870,
+     "pbo_days": 251,
+     "pbo_vars": 432,
+     "flag": ""
+    },
+    {
+     "agent": "mom",
+     "name": "분 단위 흐름",
+     "n_var": 432,
+     "n_var_traded": 432,
+     "cut": "2026-07-14",
+     "champ_test_n": 55,
+     "sr": -0.1195,
+     "skew": -1.119,
+     "kurt": 6.076,
+     "N_sr": 396,
+     "var_sr": 0.0325,
+     "sr0": 0.5378,
+     "dsr": 0.0,
+     "dsr_days": 102,
+     "sr_rank": 0.48,
+     "pbo": 0.3189,
+     "pbo_combos": 12870,
+     "pbo_days": 253,
+     "pbo_vars": 432,
+     "flag": ""
+    },
+    {
+     "agent": "fpanic",
+     "name": "외국인 투매 신호",
+     "n_var": 216,
+     "n_var_traded": 216,
+     "cut": "2026-09-04",
+     "champ_test_n": 9,
+     "sr": -0.5012,
+     "skew": -2.416,
+     "kurt": 8.069,
+     "N_sr": 144,
+     "var_sr": 0.5681,
+     "sr0": 2.0021,
+     "dsr": 0.0,
+     "dsr_days": 19,
+     "sr_rank": 0.347,
+     "pbo": 0.3661,
+     "pbo_combos": 12870,
+     "pbo_days": 46,
+     "pbo_vars": 216,
+     "flag": ""
+    },
+    {
+     "agent": "reentry",
+     "name": "재진입 조합 상태",
+     "n_var": 144,
+     "n_var_traded": 144,
+     "cut": "2026-07-14",
+     "champ_test_n": 46,
+     "sr": -0.0629,
+     "skew": 0.538,
+     "kurt": 12.292,
+     "N_sr": 144,
+     "var_sr": 0.0433,
+     "sr0": 0.5525,
+     "dsr": 0.0,
+     "dsr_days": 102,
+     "sr_rank": 0.535,
+     "pbo": 0.0096,
+     "pbo_combos": 12870,
+     "pbo_days": 254,
+     "pbo_vars": 144,
+     "flag": ""
+    },
+    {
+     "agent": "trend",
+     "name": "큰 흐름 따라 거래",
+     "n_var": 32,
+     "n_var_traded": 32,
+     "cut": "2026-07-14",
+     "champ_test_n": 102,
+     "sr": 0.1048,
+     "skew": -0.395,
+     "kurt": 5.581,
+     "N_sr": 32,
+     "var_sr": 0.0041,
+     "sr0": 0.1339,
+     "dsr": 0.388,
+     "dsr_days": 102,
+     "sr_rank": 1.0,
+     "pbo": 0.1119,
+     "pbo_combos": 12870,
+     "pbo_days": 254,
+     "pbo_vars": 32,
+     "flag": ""
+    },
+    {
+     "agent": "am",
+     "name": "애프터마켓 → 다음 날",
+     "n_var": 216,
+     "n_var_traded": 216,
+     "cut": "2026-07-15",
+     "champ_test_n": 60,
+     "sr": 0.0882,
+     "skew": 1.342,
+     "kurt": 7.69,
+     "N_sr": 216,
+     "var_sr": 0.0365,
+     "sr0": 0.5334,
+     "dsr": 0.0,
+     "dsr_days": 81,
+     "sr_rank": 0.926,
+     "pbo": 0.5821,
+     "pbo_combos": 12870,
+     "pbo_days": 201,
+     "pbo_vars": 216,
+     "flag": "과적합 의심(PBO 0.5 이상)"
+    },
+    {
+     "agent": "labx",
+     "name": "다른 통과 조합",
+     "n_var": 216,
+     "n_var_traded": 216,
+     "cut": "2026-04-20",
+     "champ_test_n": 23,
+     "sr": -0.0625,
+     "skew": -1.945,
+     "kurt": 7.522,
+     "N_sr": 216,
+     "var_sr": 0.4088,
+     "sr0": 1.7842,
+     "dsr": 0.0,
+     "dsr_days": 23,
+     "sr_rank": 0.394,
+     "pbo": 0.0141,
+     "pbo_combos": 12870,
+     "pbo_days": 56,
+     "pbo_vars": 216,
+     "flag": ""
+    },
+    {
+     "agent": "prog",
+     "name": "장중 프로그램 매매",
+     "n_var": 480,
+     "n_var_traded": 296,
+     "cut": "2026-12-07",
+     "champ_test_n": 0,
+     "flag": ""
+    },
+    {
+     "agent": "spot",
+     "name": "장중 현물 투자자별",
+     "n_var": 720,
+     "n_var_traded": 312,
+     "cut": "2026-12-07",
+     "champ_test_n": 0,
+     "flag": ""
+    },
+    {
+     "agent": "money_ind",
+     "name": "장중 선물 개인 수급",
+     "n_var": 360,
+     "n_var_traded": 132,
+     "cut": "2026-12-08",
+     "champ_test_n": 2,
+     "flag": ""
+    },
+    {
+     "agent": "reach_mid",
+     "name": "장중 판(10:00·13:00·14:50)",
+     "n_var": 72,
+     "n_var_traded": 0,
+     "cut": null,
+     "champ_test_n": 0,
+     "flag": ""
+    },
+    {
+     "agent": "opt_width",
+     "name": "예상 폭 → 양매수·양매도",
+     "n_var": 576,
+     "n_var_traded": 576,
+     "cut": "2026-08-04",
+     "champ_test_n": 66,
+     "sr": -0.048,
+     "skew": 0.439,
+     "kurt": 6.021,
+     "N_sr": 576,
+     "var_sr": 0.02,
+     "sr0": 0.4375,
+     "dsr": 0.0,
+     "dsr_days": 79,
+     "sr_rank": 0.401,
+     "pbo": 0.183,
+     "pbo_combos": 12870,
+     "pbo_days": 197,
+     "pbo_vars": 576,
+     "flag": ""
+    },
+    {
+     "agent": "opt_implied",
+     "name": "예상 폭 ÷ 옵션 값에 든 폭",
+     "n_var": 384,
+     "n_var_traded": 384,
+     "cut": "2026-08-19",
+     "champ_test_n": 42,
+     "sr": -0.0319,
+     "skew": 1.276,
+     "kurt": 7.396,
+     "N_sr": 384,
+     "var_sr": 0.0216,
+     "sr0": 0.4368,
+     "dsr": 0.0001,
+     "dsr_days": 70,
+     "sr_rank": 0.417,
+     "pbo": 0.3391,
+     "pbo_combos": 12870,
+     "pbo_days": 175,
+     "pbo_vars": 384,
+     "flag": ""
+    },
+    {
+     "agent": "opt_edge",
+     "name": "예상 범위 바깥 콜·풋",
+     "n_var": 96,
+     "n_var_traded": 96,
+     "cut": "2026-04-17",
+     "champ_test_n": 0,
+     "pbo": 0.7542,
+     "pbo_combos": 12870,
+     "pbo_days": 86,
+     "pbo_vars": 96,
+     "flag": "과적합 의심(PBO 0.5 이상)"
+    },
+    {
+     "agent": "opt_dir",
+     "name": "방향 → 콜·풋 매수",
+     "n_var": 324,
+     "n_var_traded": 324,
+     "cut": "2026-07-29",
+     "champ_test_n": 76,
+     "sr": -0.0121,
+     "skew": 0.945,
+     "kurt": 5.205,
+     "N_sr": 324,
+     "var_sr": 0.0222,
+     "sr0": 0.4352,
+     "dsr": 0.0,
+     "dsr_days": 84,
+     "sr_rank": 0.475,
+     "pbo": 0.7709,
+     "pbo_combos": 12870,
+     "pbo_days": 209,
+     "pbo_vars": 324,
+     "flag": "과적합 의심(PBO 0.5 이상)"
+    },
+    {
+     "agent": "opt_cal",
+     "name": "만기 달력 양매수·양매도",
+     "n_var": 96,
+     "n_var_traded": 72,
+     "cut": "2026-07-31",
+     "champ_test_n": 34,
+     "sr": -0.0428,
+     "skew": -0.469,
+     "kurt": 6.084,
+     "N_sr": 72,
+     "var_sr": 0.0169,
+     "sr0": 0.3137,
+     "dsr": 0.0006,
+     "dsr_days": 82,
+     "sr_rank": 0.458,
+     "pbo": 0.4209,
+     "pbo_combos": 12870,
+     "pbo_days": 204,
+     "pbo_vars": 72,
+     "flag": ""
+    }
+   ],
+   "_sec": 14
+  },
+  "R-33": {
+   "method": "에이전트마다 한 번 계산에서 시험하는 꼴 수(기록만 — 통과 기준을 바꾸는 것은 사용자 결정).",
+   "total_variants": 10216,
+   "agents": 35,
+   "rows": [
+    {
+     "agent": "reach_eve",
+     "n_var": 432,
+     "n_var_traded": 288
+    },
+    {
+     "agent": "reach_pre",
+     "n_var": 432,
+     "n_var_traded": 432
+    },
+    {
+     "agent": "reach_post",
+     "n_var": 432,
+     "n_var_traded": 432
+    },
+    {
+     "agent": "reach_fade",
+     "n_var": 73,
+     "n_var_traded": 73
+    },
+    {
+     "agent": "reach_fade9",
+     "n_var": 73,
+     "n_var_traded": 73
+    },
+    {
+     "agent": "nxt",
+     "n_var": 24,
+     "n_var_traded": 24
+    },
+    {
+     "agent": "night",
+     "n_var": 48,
+     "n_var_traded": 48
+    },
+    {
+     "agent": "verdict",
+     "n_var": 864,
+     "n_var_traded": 864
+    },
+    {
+     "agent": "kospi_q",
+     "n_var": 972,
+     "n_var_traded": 972
+    },
+    {
+     "agent": "kospi_sig",
+     "n_var": 108,
+     "n_var_traded": 108
+    },
+    {
+     "agent": "kospi_vrp",
+     "n_var": 144,
+     "n_var_traded": 144
+    },
+    {
+     "agent": "lab",
+     "n_var": 144,
+     "n_var_traded": 144
+    },
+    {
+     "agent": "fo",
+     "n_var": 972,
+     "n_var_traded": 702
+    },
+    {
+     "agent": "money",
+     "n_var": 360,
+     "n_var_traded": 204
+    },
+    {
+     "agent": "theme",
+     "n_var": 144,
+     "n_var_traded": 132
+    },
+    {
+     "agent": "theme_eve",
+     "n_var": 54,
+     "n_var_traded": 54
+    },
+    {
+     "agent": "stocks",
+     "n_var": 24,
+     "n_var_traded": 24
+    },
+    {
+     "agent": "stockpat",
+     "n_var": 96,
+     "n_var_traded": 48
+    },
+    {
+     "agent": "ai",
+     "n_var": 24,
+     "n_var_traded": 0
+    },
+    {
+     "agent": "open30",
+     "n_var": 432,
+     "n_var_traded": 432
+    },
+    {
+     "agent": "mom",
+     "n_var": 432,
+     "n_var_traded": 432
+    },
+    {
+     "agent": "fpanic",
+     "n_var": 216,
+     "n_var_traded": 216
+    },
+    {
+     "agent": "reentry",
+     "n_var": 144,
+     "n_var_traded": 144
+    },
+    {
+     "agent": "trend",
+     "n_var": 32,
+     "n_var_traded": 32
+    },
+    {
+     "agent": "am",
+     "n_var": 216,
+     "n_var_traded": 216
+    },
+    {
+     "agent": "labx",
+     "n_var": 216,
+     "n_var_traded": 216
+    },
+    {
+     "agent": "prog",
+     "n_var": 480,
+     "n_var_traded": 296
+    },
+    {
+     "agent": "spot",
+     "n_var": 720,
+     "n_var_traded": 312
+    },
+    {
+     "agent": "money_ind",
+     "n_var": 360,
+     "n_var_traded": 132
+    },
+    {
+     "agent": "reach_mid",
+     "n_var": 72,
+     "n_var_traded": 0
+    },
+    {
+     "agent": "opt_width",
+     "n_var": 576,
+     "n_var_traded": 576
+    },
+    {
+     "agent": "opt_implied",
+     "n_var": 384,
+     "n_var_traded": 384
+    },
+    {
+     "agent": "opt_edge",
+     "n_var": 96,
+     "n_var_traded": 96
+    },
+    {
+     "agent": "opt_dir",
+     "n_var": 324,
+     "n_var_traded": 324
+    },
+    {
+     "agent": "opt_cal",
+     "n_var": 96,
+     "n_var_traded": 72
+    }
+   ],
+   "bonferroni_note": "꼴 10216개를 모두 하나의 시험으로 보면 본페로니 기준 p 는 0.05÷10216 = 4.89e-06. 지금 기준 p<0.05 는 에이전트 안의 도전자 1개만 견줌.",
+   "_sec": 0
+  },
+  "R-25": {
+   "method": "크기 = 100만원 × (목표 변동성 ÷ 전 거래일까지 20일 KODEX 200 일변동성), 0.5~2배. 목표 변동성 = 2015~2024 20일 일변동성의 중앙값 0.894%(연구소 기간 밖에서 미리 정함). 그날 거래를 모두 더한 하루 손익으로 합계·최대 낙폭·최악 하루를 견줌. 판정(먼저 적은 것): 실전에서 최대 낙폭이 20% 이상 작고 합계가 같거나 나으면 사용자에게 제안.",
+   "target_vol": 0.894,
+   "live": {
+    "trades": 74,
+    "days": 4,
+    "fixed": {
+     "sum": -0.719,
+     "won": -7191,
+     "mdd": 18.749,
+     "worst": -16.576
+    },
+    "sized": {
+     "sum": -0.36,
+     "won": -3596,
+     "mdd": 9.374,
+     "worst": -8.288
+    },
+    "mean_size": 0.5,
+    "floor_share": 1.0,
+    "daily_sharpe_fixed": -0.014,
+    "daily_sharpe_sized": -0.014,
+    "judged": true
+   },
+   "live_opt": {
+    "trades": 14,
+    "days": 3,
+    "fixed": {
+     "sum": -2.79,
+     "won": -27901,
+     "mdd": 2.79,
+     "worst": -2.371
+    },
+    "sized": {
+     "sum": -1.395,
+     "won": -13950,
+     "mdd": 1.395,
+     "worst": -1.185
+    },
+    "mean_size": 0.5,
+    "floor_share": 1.0,
+    "daily_sharpe_fixed": -0.677,
+    "daily_sharpe_sized": -0.677,
+    "judged": true
+   },
+   "replay_main_all": {
+    "trades": 3391,
+    "days": 254,
+    "fixed": {
+     "sum": -347.611,
+     "won": -3476108,
+     "mdd": 423.468,
+     "worst": -71.471
+    },
+    "sized": {
+     "sum": -175.313,
+     "won": -1753134,
+     "mdd": 211.734,
+     "worst": -35.735
+    },
+    "mean_size": 0.515,
+    "floor_share": 0.904,
+    "daily_sharpe_fixed": -0.1,
+    "daily_sharpe_sized": -0.099,
+    "judged": true
+   },
+   "replay_main_back": {
+    "trades": 1333,
+    "days": 132,
+    "fixed": {
+     "sum": -37.802,
+     "won": -378021,
+     "mdd": 146.802,
+     "worst": -31.373
+    },
+    "sized": {
+     "sum": -18.901,
+     "won": -189010,
+     "mdd": 73.401,
+     "worst": -15.687
+    },
+    "mean_size": 0.5,
+    "floor_share": 1.0,
+    "daily_sharpe_fixed": -0.023,
+    "daily_sharpe_sized": -0.023,
+    "judged": true
+   },
+   "caution": "실전 장부는 2026-12-07 부터라 날 수가 적어 판정하지 않음. 재현(지난 날) 값은 참고.",
+   "_sec": 0
+  },
+  "R-26": {
+   "method": "에이전트마다 지금 설정 거래를 앞 구간(연구소가 나누는 날 앞)으로 로지스틱 회귀(정답 = 순수익 > 0, 특징 8개: 큰 흐름 · 전날 20일 변동성 · 야간선물 · 야간선물 없음 · 요일)를 학습하고 뒤 구간에서 \"탈 확률 0.5 미만이면 건너뜀\"을 한 번만 평가. 함께 묶은 모형(에이전트 칸 추가)도 한 번. 신호 세기는 에이전트마다 단위가 달라 이번엔 넣지 않음. 시도한 특징 조합: 1개(+묶은 모형 1개).",
+   "rows": [
+    {
+     "agent": "reach_eve",
+     "front_n": 141,
+     "back_n": 95,
+     "back_mean": -0.52,
+     "kept_n": 94,
+     "kept_mean": -0.505,
+     "skipped_n": 1,
+     "skipped_mean": -1.9,
+     "kept_vs_skipped_t": null,
+     "candidate": true,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.308,
+      "전날 20일 변동성": -0.254,
+      "야간선물": -0.036,
+      "야간선물 없음": 0.285,
+      "화": -0.381,
+      "수": -0.107,
+      "목": -0.163,
+      "금": -0.136
+     }
+    },
+    {
+     "agent": "reach_pre",
+     "front_n": 127,
+     "back_n": 86,
+     "back_mean": 0.291,
+     "kept_n": 2,
+     "kept_mean": 0.166,
+     "skipped_n": 84,
+     "skipped_mean": 0.294,
+     "kept_vs_skipped_t": null,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": 0.102,
+      "전날 20일 변동성": -0.102,
+      "야간선물": 0.286,
+      "야간선물 없음": 0.328,
+      "화": -0.103,
+      "수": -0.194,
+      "목": -0.152,
+      "금": -0.291
+     }
+    },
+    {
+     "agent": "reach_post",
+     "front_n": 146,
+     "back_n": 97,
+     "back_mean": -0.072,
+     "kept_n": 96,
+     "kept_mean": -0.084,
+     "skipped_n": 1,
+     "skipped_mean": 1.074,
+     "kept_vs_skipped_t": null,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.11,
+      "전날 20일 변동성": 0.116,
+      "야간선물": 0.039,
+      "야간선물 없음": 0.323,
+      "화": 0.059,
+      "수": -0.088,
+      "목": -0.145,
+      "금": -0.217
+     }
+    },
+    {
+     "agent": "reach_fade",
+     "front_n": 34,
+     "back_n": 16,
+     "back_mean": -0.343
+    },
+    {
+     "agent": "reach_fade9",
+     "front_n": 37,
+     "back_n": 16,
+     "back_mean": -0.241
+    },
+    {
+     "agent": "nxt",
+     "front_n": 59,
+     "back_n": 40,
+     "back_mean": -0.419,
+     "kept_n": 40,
+     "kept_mean": -0.419,
+     "skipped_n": 0,
+     "skipped_mean": null,
+     "kept_vs_skipped_t": null,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.916,
+      "전날 20일 변동성": 0.155,
+      "야간선물": 0.489,
+      "야간선물 없음": 0.728,
+      "화": -0.702,
+      "수": -0.066,
+      "목": -1.269,
+      "금": -0.22
+     }
+    },
+    {
+     "agent": "night",
+     "front_n": 87,
+     "back_n": 65,
+     "back_mean": 0.078,
+     "kept_n": 64,
+     "kept_mean": 0.074,
+     "skipped_n": 1,
+     "skipped_mean": 0.333,
+     "kept_vs_skipped_t": null,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.561,
+      "전날 20일 변동성": 0.045,
+      "야간선물": 0.234,
+      "야간선물 없음": 0.345,
+      "화": 0.269,
+      "수": -0.068,
+      "목": -0.003,
+      "금": -0.091
+     }
+    },
+    {
+     "agent": "verdict",
+     "front_n": 129,
+     "back_n": 80,
+     "back_mean": 0.079,
+     "kept_n": 1,
+     "kept_mean": 2.233,
+     "skipped_n": 79,
+     "skipped_mean": 0.052,
+     "kept_vs_skipped_t": null,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": 0.249,
+      "전날 20일 변동성": 0.033,
+      "야간선물": 0.292,
+      "야간선물 없음": 0.327,
+      "화": -0.215,
+      "수": -0.263,
+      "목": -0.152,
+      "금": -0.552
+     }
+    },
+    {
+     "agent": "kospi_q",
+     "front_n": 142,
+     "back_n": 94,
+     "back_mean": 0.169,
+     "kept_n": 52,
+     "kept_mean": 0.462,
+     "skipped_n": 42,
+     "skipped_mean": -0.194,
+     "kept_vs_skipped_t": 1.121,
+     "candidate": true,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.072,
+      "전날 20일 변동성": 0.329,
+      "야간선물": 0.175,
+      "야간선물 없음": -0.262,
+      "화": 0.145,
+      "수": 0.064,
+      "목": 0.101,
+      "금": 0.138
+     }
+    },
+    {
+     "agent": "kospi_sig",
+     "front_n": 101,
+     "back_n": 68,
+     "back_mean": 0.824,
+     "kept_n": 34,
+     "kept_mean": 1.039,
+     "skipped_n": 34,
+     "skipped_mean": 0.608,
+     "kept_vs_skipped_t": 0.73,
+     "candidate": true,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.126,
+      "전날 20일 변동성": 0.328,
+      "야간선물": 0.097,
+      "야간선물 없음": 0.0,
+      "화": 0.092,
+      "수": 0.178,
+      "목": 0.131,
+      "금": 0.251
+     }
+    },
+    {
+     "agent": "kospi_vrp",
+     "front_n": 108,
+     "back_n": 73,
+     "back_mean": -0.228,
+     "kept_n": 33,
+     "kept_mean": 0.121,
+     "skipped_n": 40,
+     "skipped_mean": -0.517,
+     "kept_vs_skipped_t": 0.926,
+     "candidate": true,
+     "coef": {
+      "큰 흐름(3개 다수결)": 0.039,
+      "전날 20일 변동성": -0.25,
+      "야간선물": 0.01,
+      "야간선물 없음": 0.311,
+      "화": -0.259,
+      "수": 0.09,
+      "목": -0.16,
+      "금": -0.042
+     }
+    },
+    {
+     "agent": "lab",
+     "front_n": 10,
+     "back_n": 8,
+     "back_mean": 0.041
+    },
+    {
+     "agent": "fo",
+     "front_n": 101,
+     "back_n": 74,
+     "back_mean": 0.495,
+     "kept_n": 58,
+     "kept_mean": 0.525,
+     "skipped_n": 16,
+     "skipped_mean": 0.386,
+     "kept_vs_skipped_t": 0.229,
+     "candidate": true,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.185,
+      "전날 20일 변동성": -0.099,
+      "야간선물": 0.253,
+      "야간선물 없음": 0.0,
+      "화": -0.026,
+      "수": -0.095,
+      "목": -0.243,
+      "금": -0.185
+     }
+    },
+    {
+     "agent": "money",
+     "front_n": 3,
+     "back_n": 4,
+     "back_mean": 1.074
+    },
+    {
+     "agent": "theme",
+     "front_n": 76,
+     "back_n": 50,
+     "back_mean": -0.995,
+     "kept_n": 0,
+     "kept_mean": null,
+     "skipped_n": 50,
+     "skipped_mean": -0.995,
+     "kept_vs_skipped_t": null,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": 0.024,
+      "전날 20일 변동성": -0.727,
+      "야간선물": -0.12,
+      "야간선물 없음": -0.018,
+      "화": -0.658,
+      "수": -0.602,
+      "목": -0.299,
+      "금": 0.012
+     }
+    },
+    {
+     "agent": "theme_eve",
+     "front_n": 5,
+     "back_n": 1,
+     "back_mean": -1.043
+    },
+    {
+     "agent": "stocks",
+     "front_n": 27,
+     "back_n": 21,
+     "back_mean": 0.873
+    },
+    {
+     "agent": "stockpat",
+     "front_n": 156,
+     "back_n": 104,
+     "back_mean": -0.775,
+     "kept_n": 3,
+     "kept_mean": 2.431,
+     "skipped_n": 101,
+     "skipped_mean": -0.871,
+     "kept_vs_skipped_t": 1.881,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": 0.0,
+      "전날 20일 변동성": 0.085,
+      "야간선물": -0.02,
+      "야간선물 없음": 0.0,
+      "화": -0.369,
+      "수": -0.301,
+      "목": -0.295,
+      "금": -0.056
+     }
+    },
+    {
+     "agent": "open30",
+     "front_n": 66,
+     "back_n": 44,
+     "back_mean": 0.392,
+     "kept_n": 0,
+     "kept_mean": null,
+     "skipped_n": 44,
+     "skipped_mean": 0.392,
+     "kept_vs_skipped_t": null,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": 0.359,
+      "전날 20일 변동성": 0.187,
+      "야간선물": -0.176,
+      "야간선물 없음": 0.0,
+      "화": 0.007,
+      "수": -0.463,
+      "목": -0.204,
+      "금": -0.215
+     }
+    },
+    {
+     "agent": "mom",
+     "front_n": 72,
+     "back_n": 55,
+     "back_mean": -0.218,
+     "kept_n": 55,
+     "kept_mean": -0.218,
+     "skipped_n": 0,
+     "skipped_mean": null,
+     "kept_vs_skipped_t": null,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.847,
+      "전날 20일 변동성": -0.203,
+      "야간선물": -0.563,
+      "야간선물 없음": 0.0,
+      "화": 0.543,
+      "수": 0.254,
+      "목": 0.142,
+      "금": 0.057
+     }
+    },
+    {
+     "agent": "fpanic",
+     "front_n": 27,
+     "back_n": 9,
+     "back_mean": -1.254
+    },
+    {
+     "agent": "reentry",
+     "front_n": 136,
+     "back_n": 46,
+     "back_mean": -0.299,
+     "kept_n": 46,
+     "kept_mean": -0.299,
+     "skipped_n": 0,
+     "skipped_mean": null,
+     "kept_vs_skipped_t": null,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.313,
+      "전날 20일 변동성": -0.25,
+      "야간선물": -0.108,
+      "야간선물 없음": 0.287,
+      "화": -0.424,
+      "수": -0.127,
+      "목": -0.253,
+      "금": -0.22
+     }
+    },
+    {
+     "agent": "trend",
+     "front_n": 152,
+     "back_n": 102,
+     "back_mean": 0.285,
+     "kept_n": 102,
+     "kept_mean": 0.285,
+     "skipped_n": 0,
+     "skipped_mean": null,
+     "kept_vs_skipped_t": null,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.148,
+      "전날 20일 변동성": -0.218,
+      "야간선물": -0.015,
+      "야간선물 없음": 0.278,
+      "화": -0.351,
+      "수": -0.224,
+      "목": -0.198,
+      "금": -0.11
+     }
+    },
+    {
+     "agent": "am",
+     "front_n": 79,
+     "back_n": 60,
+     "back_mean": 0.297,
+     "kept_n": 41,
+     "kept_mean": -0.492,
+     "skipped_n": 19,
+     "skipped_mean": 2.0,
+     "kept_vs_skipped_t": -3.223,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.009,
+      "전날 20일 변동성": -0.335,
+      "야간선물": 0.003,
+      "야간선물 없음": 0.296,
+      "화": -0.195,
+      "수": 0.046,
+      "목": 0.065,
+      "금": -0.011
+     }
+    },
+    {
+     "agent": "labx",
+     "front_n": 33,
+     "back_n": 23,
+     "back_mean": -0.178
+    },
+    {
+     "agent": "prog",
+     "front_n": 2,
+     "back_n": 0,
+     "back_mean": null
+    },
+    {
+     "agent": "spot",
+     "front_n": 0,
+     "back_n": 0,
+     "back_mean": null
+    },
+    {
+     "agent": "money_ind",
+     "front_n": 2,
+     "back_n": 2,
+     "back_mean": 0.891
+    },
+    {
+     "agent": "opt_width",
+     "front_n": 80,
+     "back_n": 66,
+     "back_mean": -0.063,
+     "kept_n": 19,
+     "kept_mean": -0.092,
+     "skipped_n": 47,
+     "skipped_mean": -0.051,
+     "kept_vs_skipped_t": -0.162,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": 0.058,
+      "전날 20일 변동성": -0.252,
+      "야간선물": 0.086,
+      "야간선물 없음": 0.0,
+      "화": 0.603,
+      "수": 0.279,
+      "목": 0.132,
+      "금": -0.024
+     }
+    },
+    {
+     "agent": "opt_implied",
+     "front_n": 60,
+     "back_n": 42,
+     "back_mean": -0.05,
+     "kept_n": 20,
+     "kept_mean": -0.307,
+     "skipped_n": 22,
+     "skipped_mean": 0.183,
+     "kept_vs_skipped_t": -1.331,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": 0.2,
+      "전날 20일 변동성": 0.2,
+      "야간선물": 0.45,
+      "야간선물 없음": 0.0,
+      "화": 0.505,
+      "수": 0.193,
+      "목": 0.315,
+      "금": 0.172
+     }
+    },
+    {
+     "agent": "opt_edge",
+     "front_n": 6,
+     "back_n": 0,
+     "back_mean": null
+    },
+    {
+     "agent": "opt_dir",
+     "front_n": 105,
+     "back_n": 76,
+     "back_mean": -0.017,
+     "kept_n": 53,
+     "kept_mean": -0.139,
+     "skipped_n": 23,
+     "skipped_mean": 0.262,
+     "kept_vs_skipped_t": -1.03,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.302,
+      "전날 20일 변동성": -0.232,
+      "야간선물": -0.377,
+      "야간선물 없음": -0.29,
+      "화": 0.486,
+      "수": 0.134,
+      "목": 0.01,
+      "금": -0.397
+     }
+    },
+    {
+     "agent": "opt_cal",
+     "front_n": 50,
+     "back_n": 34,
+     "back_mean": -0.088,
+     "kept_n": 34,
+     "kept_mean": -0.088,
+     "skipped_n": 0,
+     "skipped_mean": null,
+     "kept_vs_skipped_t": null,
+     "candidate": false,
+     "coef": {
+      "큰 흐름(3개 다수결)": -0.681,
+      "전날 20일 변동성": 0.91,
+      "야간선물": 0.557,
+      "야간선물 없음": 0.0,
+      "화": 0.404,
+      "수": 0.0,
+      "목": -0.632,
+      "금": -0.017
+     }
+    }
+   ],
+   "pooled": {
+    "front_n": 2359,
+    "back_n": 1551,
+    "back_mean": -0.031,
+    "kept_n": 1064,
+    "kept_mean": 0.009,
+    "skipped_mean": -0.12,
+    "kept_vs_skipped_t": 0.832,
+    "candidate": true
+   },
+   "candidates": [
+    "reach_eve",
+    "kospi_q",
+    "kospi_sig",
+    "kospi_vrp",
+    "fo"
+   ],
+   "_sec": 0
+  },
+  "R-27": {
+   "method": "KODEX 200 일수익·10일 변동성(표준화)으로 2·3상태 가우스 HMM 을 그날 아침(전 거래일까지 자료, 2015~ 늘어나는 창)마다 다시 맞추고, 전 거래일 상태를 평균 수익 순으로 이름 붙임(2상태: 0 하락 · 1 상승). 에이전트 지금 설정 거래를 상태별로 나눠 웰치 t, 큰 흐름(3개 다수결 +1/−1)과 견줌. 3상태는 하락 국면(0) 대 나머지로 나눔. 판정(먼저 적은 것): 뒤 구간에서 |t| 2 이상이고 큰 흐름보다 뚜렷하면 다음 단계 후보(2·3상태 둘 다 봄).",
+   "days": 255,
+   "hmm2_up_share": 0.973,
+   "hmm3_share": {
+    "0": 0.125,
+    "1": 0.11,
+    "2": 0.765
+   },
+   "agree_with_vote3": 0.565,
+   "agree_n": 255,
+   "rows": [
+    {
+     "agent": "reach_eve",
+     "part": "전체",
+     "hmm_up": {
+      "n": 229,
+      "mean": -0.146,
+      "sum": -33.495,
+      "t": -0.836
+     },
+     "hmm_dn": {
+      "n": 7,
+      "mean": 0.708,
+      "sum": 4.955,
+      "t": 0.853
+     },
+     "hmm_t": -1.008,
+     "hmm3_rest": {
+      "n": 207,
+      "mean": -0.125,
+      "sum": -25.937,
+      "t": -0.653
+     },
+     "hmm3_bear": {
+      "n": 29,
+      "mean": -0.09,
+      "sum": -2.603,
+      "t": -0.326
+     },
+     "hmm3_t": -0.106,
+     "vote_up": {
+      "n": 142,
+      "mean": 0.105,
+      "sum": 14.931,
+      "t": 0.527
+     },
+     "vote_dn": {
+      "n": 94,
+      "mean": -0.462,
+      "sum": -43.471,
+      "t": -1.511
+     },
+     "vote_t": 1.554,
+     "candidate": false
+    },
+    {
+     "agent": "reach_eve",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 95,
+      "mean": -0.52,
+      "sum": -49.367,
+      "t": -1.728
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 85,
+      "mean": -0.576,
+      "sum": -48.977,
+      "t": -1.739
+     },
+     "hmm3_bear": {
+      "n": 10,
+      "mean": -0.039,
+      "sum": -0.39,
+      "t": -0.08
+     },
+     "hmm3_t": -0.911,
+     "vote_up": {
+      "n": 2,
+      "mean": -1.365,
+      "sum": -2.73,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 93,
+      "mean": -0.501,
+      "sum": -46.637,
+      "t": -1.634
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "reach_pre",
+     "part": "전체",
+     "hmm_up": {
+      "n": 206,
+      "mean": 0.023,
+      "sum": 4.642,
+      "t": 0.129
+     },
+     "hmm_dn": {
+      "n": 7,
+      "mean": 0.375,
+      "sum": 2.625,
+      "t": 0.433
+     },
+     "hmm_t": -0.399,
+     "hmm3_rest": {
+      "n": 185,
+      "mean": -0.008,
+      "sum": -1.509,
+      "t": -0.042
+     },
+     "hmm3_bear": {
+      "n": 28,
+      "mean": 0.313,
+      "sum": 8.776,
+      "t": 1.366
+     },
+     "hmm3_t": -1.071,
+     "vote_up": {
+      "n": 126,
+      "mean": -0.142,
+      "sum": -17.866,
+      "t": -0.67
+     },
+     "vote_dn": {
+      "n": 87,
+      "mean": 0.289,
+      "sum": 25.133,
+      "t": 1.016
+     },
+     "vote_t": -1.215,
+     "candidate": false
+    },
+    {
+     "agent": "reach_pre",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 86,
+      "mean": 0.291,
+      "sum": 25.036,
+      "t": 1.029
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 77,
+      "mean": 0.279,
+      "sum": 21.474,
+      "t": 0.886
+     },
+     "hmm3_bear": {
+      "n": 9,
+      "mean": 0.396,
+      "sum": 3.562,
+      "t": 1.376
+     },
+     "hmm3_t": -0.274,
+     "vote_up": {
+      "n": 2,
+      "mean": -0.615,
+      "sum": -1.23,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 84,
+      "mean": 0.313,
+      "sum": 26.266,
+      "t": 1.084
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "reach_post",
+     "part": "전체",
+     "hmm_up": {
+      "n": 236,
+      "mean": 0.051,
+      "sum": 12.003,
+      "t": 0.312
+     },
+     "hmm_dn": {
+      "n": 7,
+      "mean": -1.27,
+      "sum": -8.89,
+      "t": -1.59
+     },
+     "hmm_t": 1.621,
+     "hmm3_rest": {
+      "n": 213,
+      "mean": -0.049,
+      "sum": -10.456,
+      "t": -0.275
+     },
+     "hmm3_bear": {
+      "n": 30,
+      "mean": 0.452,
+      "sum": 13.569,
+      "t": 1.725
+     },
+     "hmm3_t": -1.58,
+     "vote_up": {
+      "n": 145,
+      "mean": 0.055,
+      "sum": 8.047,
+      "t": 0.304
+     },
+     "vote_dn": {
+      "n": 98,
+      "mean": -0.05,
+      "sum": -4.934,
+      "t": -0.172
+     },
+     "vote_t": 0.307,
+     "candidate": false
+    },
+    {
+     "agent": "reach_post",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 97,
+      "mean": -0.072,
+      "sum": -6.951,
+      "t": -0.247
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 86,
+      "mean": -0.167,
+      "sum": -14.344,
+      "t": -0.519
+     },
+     "hmm3_bear": {
+      "n": 11,
+      "mean": 0.672,
+      "sum": 7.393,
+      "t": 1.541
+     },
+     "hmm3_t": -1.548,
+     "vote_up": {
+      "n": 2,
+      "mean": -0.12,
+      "sum": -0.24,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 95,
+      "mean": -0.071,
+      "sum": -6.711,
+      "t": -0.239
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "reach_fade",
+     "part": "전체",
+     "hmm_up": {
+      "n": 49,
+      "mean": 0.169,
+      "sum": 8.302,
+      "t": 0.658
+     },
+     "hmm_dn": {
+      "n": 1,
+      "mean": -1.107,
+      "sum": -1.107,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 45,
+      "mean": 0.147,
+      "sum": 6.609,
+      "t": 0.535
+     },
+     "hmm3_bear": {
+      "n": 5,
+      "mean": 0.117,
+      "sum": 0.586,
+      "t": 0.182
+     },
+     "hmm3_t": 0.042,
+     "vote_up": {
+      "n": 35,
+      "mean": 0.372,
+      "sum": 13.023,
+      "t": 1.139
+     },
+     "vote_dn": {
+      "n": 15,
+      "mean": -0.389,
+      "sum": -5.828,
+      "t": -1.141
+     },
+     "vote_t": 1.612,
+     "candidate": false
+    },
+    {
+     "agent": "reach_fade",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 16,
+      "mean": -0.343,
+      "sum": -5.482,
+      "t": -1.064
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 14,
+      "mean": -0.295,
+      "sum": -4.124,
+      "t": -0.807
+     },
+     "hmm3_bear": {
+      "n": 2,
+      "mean": -0.679,
+      "sum": -1.357,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 1,
+      "mean": 0.346,
+      "sum": 0.346,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 15,
+      "mean": -0.389,
+      "sum": -5.828,
+      "t": -1.141
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "reach_fade9",
+     "part": "전체",
+     "hmm_up": {
+      "n": 51,
+      "mean": -0.009,
+      "sum": -0.466,
+      "t": -0.044
+     },
+     "hmm_dn": {
+      "n": 2,
+      "mean": -1.015,
+      "sum": -2.03,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 47,
+      "mean": -0.061,
+      "sum": -2.866,
+      "t": -0.281
+     },
+     "hmm3_bear": {
+      "n": 6,
+      "mean": 0.062,
+      "sum": 0.37,
+      "t": 0.101
+     },
+     "hmm3_t": -0.19,
+     "vote_up": {
+      "n": 37,
+      "mean": 0.124,
+      "sum": 4.606,
+      "t": 0.464
+     },
+     "vote_dn": {
+      "n": 16,
+      "mean": -0.444,
+      "sum": -7.102,
+      "t": -1.852
+     },
+     "vote_t": 1.579,
+     "candidate": false
+    },
+    {
+     "agent": "reach_fade9",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 16,
+      "mean": -0.241,
+      "sum": -3.855,
+      "t": -0.838
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 14,
+      "mean": -0.172,
+      "sum": -2.411,
+      "t": -0.533
+     },
+     "hmm3_bear": {
+      "n": 2,
+      "mean": -0.722,
+      "sum": -1.444,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 1,
+      "mean": 2.213,
+      "sum": 2.213,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 15,
+      "mean": -0.404,
+      "sum": -6.067,
+      "t": -1.6
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "nxt",
+     "part": "전체",
+     "hmm_up": {
+      "n": 97,
+      "mean": -0.272,
+      "sum": -26.365,
+      "t": -4.007
+     },
+     "hmm_dn": {
+      "n": 2,
+      "mean": 0.147,
+      "sum": 0.294,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 86,
+      "mean": -0.229,
+      "sum": -19.707,
+      "t": -3.236
+     },
+     "hmm3_bear": {
+      "n": 13,
+      "mean": -0.49,
+      "sum": -6.364,
+      "t": -2.51
+     },
+     "hmm3_t": 1.255,
+     "vote_up": {
+      "n": 55,
+      "mean": -0.212,
+      "sum": -11.638,
+      "t": -2.394
+     },
+     "vote_dn": {
+      "n": 44,
+      "mean": -0.328,
+      "sum": -14.433,
+      "t": -3.204
+     },
+     "vote_t": 0.861,
+     "candidate": false
+    },
+    {
+     "agent": "nxt",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 40,
+      "mean": -0.419,
+      "sum": -16.766,
+      "t": -4.176
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 34,
+      "mean": -0.33,
+      "sum": -11.209,
+      "t": -3.338
+     },
+     "hmm3_bear": {
+      "n": 6,
+      "mean": -0.926,
+      "sum": -5.557,
+      "t": -2.951
+     },
+     "hmm3_t": 1.813,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 40,
+      "mean": -0.419,
+      "sum": -16.766,
+      "t": -4.176
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "night",
+     "part": "전체",
+     "hmm_up": {
+      "n": 150,
+      "mean": 0.087,
+      "sum": 13.013,
+      "t": 1.416
+     },
+     "hmm_dn": {
+      "n": 2,
+      "mean": -0.118,
+      "sum": -0.236,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 135,
+      "mean": 0.093,
+      "sum": 12.511,
+      "t": 1.439
+     },
+     "hmm3_bear": {
+      "n": 17,
+      "mean": 0.016,
+      "sum": 0.266,
+      "t": 0.086
+     },
+     "hmm3_t": 0.397,
+     "vote_up": {
+      "n": 85,
+      "mean": 0.079,
+      "sum": 6.742,
+      "t": 0.964
+     },
+     "vote_dn": {
+      "n": 67,
+      "mean": 0.09,
+      "sum": 6.036,
+      "t": 1.0
+     },
+     "vote_t": -0.088,
+     "candidate": false
+    },
+    {
+     "agent": "night",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 65,
+      "mean": 0.078,
+      "sum": 5.09,
+      "t": 0.848
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 56,
+      "mean": 0.092,
+      "sum": 5.15,
+      "t": 0.976
+     },
+     "hmm3_bear": {
+      "n": 9,
+      "mean": -0.007,
+      "sum": -0.06,
+      "t": -0.02
+     },
+     "hmm3_t": 0.285,
+     "vote_up": {
+      "n": 1,
+      "mean": 0.333,
+      "sum": 0.333,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 64,
+      "mean": 0.074,
+      "sum": 4.758,
+      "t": 0.794
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "verdict",
+     "part": "전체",
+     "hmm_up": {
+      "n": 203,
+      "mean": -0.244,
+      "sum": -49.611,
+      "t": -1.309
+     },
+     "hmm_dn": {
+      "n": 6,
+      "mean": 0.611,
+      "sum": 3.668,
+      "t": 0.62
+     },
+     "hmm_t": -0.853,
+     "hmm3_rest": {
+      "n": 185,
+      "mean": -0.339,
+      "sum": -62.752,
+      "t": -1.68
+     },
+     "hmm3_bear": {
+      "n": 24,
+      "mean": 0.7,
+      "sum": 16.809,
+      "t": 2.263
+     },
+     "hmm3_t": -2.814,
+     "vote_up": {
+      "n": 125,
+      "mean": -0.338,
+      "sum": -42.23,
+      "t": -1.504
+     },
+     "vote_dn": {
+      "n": 84,
+      "mean": -0.044,
+      "sum": -3.713,
+      "t": -0.142
+     },
+     "vote_t": -0.765,
+     "candidate": false
+    },
+    {
+     "agent": "verdict",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 80,
+      "mean": 0.079,
+      "sum": 6.303,
+      "t": 0.264
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 69,
+      "mean": -0.073,
+      "sum": -5.068,
+      "t": -0.219
+     },
+     "hmm3_bear": {
+      "n": 11,
+      "mean": 1.034,
+      "sum": 11.371,
+      "t": 2.286
+     },
+     "hmm3_t": -1.966,
+     "vote_up": {
+      "n": 1,
+      "mean": -1.9,
+      "sum": -1.9,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 79,
+      "mean": 0.104,
+      "sum": 8.203,
+      "t": 0.345
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "kospi_q",
+     "part": "전체",
+     "hmm_up": {
+      "n": 229,
+      "mean": -0.109,
+      "sum": -24.907,
+      "t": -0.613
+     },
+     "hmm_dn": {
+      "n": 7,
+      "mean": -1.141,
+      "sum": -7.985,
+      "t": -1.452
+     },
+     "hmm_t": 1.281,
+     "hmm3_rest": {
+      "n": 207,
+      "mean": -0.143,
+      "sum": -29.698,
+      "t": -0.74
+     },
+     "hmm3_bear": {
+      "n": 29,
+      "mean": -0.11,
+      "sum": -3.194,
+      "t": -0.368
+     },
+     "hmm3_t": -0.093,
+     "vote_up": {
+      "n": 141,
+      "mean": -0.332,
+      "sum": -46.828,
+      "t": -1.609
+     },
+     "vote_dn": {
+      "n": 95,
+      "mean": 0.147,
+      "sum": 13.936,
+      "t": 0.483
+     },
+     "vote_t": -1.304,
+     "candidate": false
+    },
+    {
+     "agent": "kospi_q",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 94,
+      "mean": 0.169,
+      "sum": 15.868,
+      "t": 0.558
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 82,
+      "mean": 0.189,
+      "sum": 15.479,
+      "t": 0.557
+     },
+     "hmm3_bear": {
+      "n": 12,
+      "mean": 0.032,
+      "sum": 0.39,
+      "t": 0.061
+     },
+     "hmm3_t": 0.249,
+     "vote_up": {
+      "n": 2,
+      "mean": 1.092,
+      "sum": 2.183,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 92,
+      "mean": 0.149,
+      "sum": 13.685,
+      "t": 0.482
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "kospi_sig",
+     "part": "전체",
+     "hmm_up": {
+      "n": 162,
+      "mean": 0.154,
+      "sum": 24.992,
+      "t": 0.744
+     },
+     "hmm_dn": {
+      "n": 7,
+      "mean": -1.141,
+      "sum": -7.985,
+      "t": -1.452
+     },
+     "hmm_t": 1.594,
+     "hmm3_rest": {
+      "n": 151,
+      "mean": 0.107,
+      "sum": 16.219,
+      "t": 0.481
+     },
+     "hmm3_bear": {
+      "n": 18,
+      "mean": 0.044,
+      "sum": 0.787,
+      "t": 0.146
+     },
+     "hmm3_t": 0.171,
+     "vote_up": {
+      "n": 97,
+      "mean": -0.514,
+      "sum": -49.841,
+      "t": -2.025
+     },
+     "vote_dn": {
+      "n": 72,
+      "mean": 0.928,
+      "sum": 66.848,
+      "t": 3.055
+     },
+     "vote_t": -3.643,
+     "candidate": false
+    },
+    {
+     "agent": "kospi_sig",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 68,
+      "mean": 0.824,
+      "sum": 56.017,
+      "t": 2.799
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 61,
+      "mean": 0.837,
+      "sum": 51.06,
+      "t": 2.561
+     },
+     "hmm3_bear": {
+      "n": 7,
+      "mean": 0.708,
+      "sum": 4.957,
+      "t": 2.433
+     },
+     "hmm3_t": 0.294,
+     "vote_up": {
+      "n": 1,
+      "mean": 0.67,
+      "sum": 0.67,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 67,
+      "mean": 0.826,
+      "sum": 55.347,
+      "t": 2.765
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "kospi_vrp",
+     "part": "전체",
+     "hmm_up": {
+      "n": 174,
+      "mean": -0.01,
+      "sum": -1.821,
+      "t": -0.049
+     },
+     "hmm_dn": {
+      "n": 7,
+      "mean": 0.708,
+      "sum": 4.955,
+      "t": 0.853
+     },
+     "hmm_t": -0.839,
+     "hmm3_rest": {
+      "n": 164,
+      "mean": -0.008,
+      "sum": -1.272,
+      "t": -0.035
+     },
+     "hmm3_bear": {
+      "n": 17,
+      "mean": 0.259,
+      "sum": 4.407,
+      "t": 0.528
+     },
+     "hmm3_t": -0.494,
+     "vote_up": {
+      "n": 106,
+      "mean": 0.163,
+      "sum": 17.244,
+      "t": 0.618
+     },
+     "vote_dn": {
+      "n": 75,
+      "mean": -0.188,
+      "sum": -14.11,
+      "t": -0.555
+     },
+     "vote_t": 0.818,
+     "candidate": false
+    },
+    {
+     "agent": "kospi_vrp",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 73,
+      "mean": -0.228,
+      "sum": -16.675,
+      "t": -0.662
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 65,
+      "mean": -0.305,
+      "sum": -19.839,
+      "t": -0.811
+     },
+     "hmm3_bear": {
+      "n": 8,
+      "mean": 0.395,
+      "sum": 3.164,
+      "t": 0.511
+     },
+     "hmm3_t": -0.815,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 73,
+      "mean": -0.228,
+      "sum": -16.675,
+      "t": -0.662
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "lab",
+     "part": "전체",
+     "hmm_up": {
+      "n": 14,
+      "mean": 0.743,
+      "sum": 10.405,
+      "t": 1.398
+     },
+     "hmm_dn": {
+      "n": 4,
+      "mean": 0.863,
+      "sum": 3.451,
+      "t": 0.647
+     },
+     "hmm_t": -0.083,
+     "hmm3_rest": {
+      "n": 17,
+      "mean": 0.771,
+      "sum": 13.106,
+      "t": 1.49
+     },
+     "hmm3_bear": {
+      "n": 1,
+      "mean": 0.75,
+      "sum": 0.75,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 15,
+      "mean": 1.228,
+      "sum": 18.421,
+      "t": 2.687
+     },
+     "vote_dn": {
+      "n": 3,
+      "mean": -1.522,
+      "sum": -4.565,
+      "t": -1.175
+     },
+     "vote_t": 2.002,
+     "candidate": false
+    },
+    {
+     "agent": "lab",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 6,
+      "mean": -0.09,
+      "sum": -0.539,
+      "t": -0.086
+     },
+     "hmm_dn": {
+      "n": 2,
+      "mean": 0.434,
+      "sum": 0.867,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 8,
+      "mean": 0.041,
+      "sum": 0.329,
+      "t": 0.047
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 5,
+      "mean": 0.979,
+      "sum": 4.894,
+      "t": 0.947
+     },
+     "vote_dn": {
+      "n": 3,
+      "mean": -1.522,
+      "sum": -4.565,
+      "t": -1.175
+     },
+     "vote_t": 1.509,
+     "candidate": false
+    },
+    {
+     "agent": "fo",
+     "part": "전체",
+     "hmm_up": {
+      "n": 170,
+      "mean": -0.036,
+      "sum": -6.103,
+      "t": -0.235
+     },
+     "hmm_dn": {
+      "n": 5,
+      "mean": 0.485,
+      "sum": 2.425,
+      "t": 1.11
+     },
+     "hmm_t": -1.126,
+     "hmm3_rest": {
+      "n": 153,
+      "mean": -0.017,
+      "sum": -2.615,
+      "t": -0.102
+     },
+     "hmm3_bear": {
+      "n": 22,
+      "mean": -0.048,
+      "sum": -1.064,
+      "t": -0.212
+     },
+     "hmm3_t": 0.111,
+     "vote_up": {
+      "n": 98,
+      "mean": -0.434,
+      "sum": -42.559,
+      "t": -2.532
+     },
+     "vote_dn": {
+      "n": 77,
+      "mean": 0.505,
+      "sum": 38.881,
+      "t": 2.045
+     },
+     "vote_t": -3.124,
+     "candidate": false
+    },
+    {
+     "agent": "fo",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 74,
+      "mean": 0.495,
+      "sum": 36.628,
+      "t": 1.964
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 66,
+      "mean": 0.514,
+      "sum": 33.902,
+      "t": 1.844
+     },
+     "hmm3_bear": {
+      "n": 8,
+      "mean": 0.341,
+      "sum": 2.726,
+      "t": 0.805
+     },
+     "hmm3_t": 0.341,
+     "vote_up": {
+      "n": 2,
+      "mean": -0.553,
+      "sum": -1.107,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 72,
+      "mean": 0.524,
+      "sum": 37.735,
+      "t": 2.031
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "money",
+     "part": "전체",
+     "hmm_up": {
+      "n": 7,
+      "mean": 2.231,
+      "sum": 15.62,
+      "t": 2.39
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 7,
+      "mean": 2.231,
+      "sum": 15.62,
+      "t": 2.39
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 7,
+      "mean": 2.231,
+      "sum": 15.62,
+      "t": 2.39
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "money",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 4,
+      "mean": 1.074,
+      "sum": 4.297,
+      "t": 2.141
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 4,
+      "mean": 1.074,
+      "sum": 4.297,
+      "t": 2.141
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 4,
+      "mean": 1.074,
+      "sum": 4.297,
+      "t": 2.141
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "theme",
+     "part": "전체",
+     "hmm_up": {
+      "n": 126,
+      "mean": -1.036,
+      "sum": -130.531,
+      "t": -4.093
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 104,
+      "mean": -1.199,
+      "sum": -124.723,
+      "t": -4.954
+     },
+     "hmm3_bear": {
+      "n": 22,
+      "mean": -0.264,
+      "sum": -5.809,
+      "t": -0.297
+     },
+     "hmm3_t": -1.015,
+     "vote_up": {
+      "n": 4,
+      "mean": -1.027,
+      "sum": -4.11,
+      "t": -1.454
+     },
+     "vote_dn": {
+      "n": 122,
+      "mean": -1.036,
+      "sum": -126.422,
+      "t": -3.976
+     },
+     "vote_t": 0.012,
+     "candidate": false
+    },
+    {
+     "agent": "theme",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 50,
+      "mean": -0.995,
+      "sum": -49.73,
+      "t": -2.205
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 28,
+      "mean": -1.569,
+      "sum": -43.922,
+      "t": -4.073
+     },
+     "hmm3_bear": {
+      "n": 22,
+      "mean": -0.264,
+      "sum": -5.809,
+      "t": -0.297
+     },
+     "hmm3_t": -1.346,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 50,
+      "mean": -0.995,
+      "sum": -49.73,
+      "t": -2.205
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "theme_eve",
+     "part": "전체",
+     "hmm_up": {
+      "n": 6,
+      "mean": 0.091,
+      "sum": 0.546,
+      "t": 0.252
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 6,
+      "mean": 0.091,
+      "sum": 0.546,
+      "t": 0.252
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 6,
+      "mean": 0.091,
+      "sum": 0.546,
+      "t": 0.252
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "theme_eve",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 1,
+      "mean": -1.043,
+      "sum": -1.043,
+      "t": null
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 1,
+      "mean": -1.043,
+      "sum": -1.043,
+      "t": null
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 1,
+      "mean": -1.043,
+      "sum": -1.043,
+      "t": null
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "stocks",
+     "part": "전체",
+     "hmm_up": {
+      "n": 48,
+      "mean": 0.159,
+      "sum": 7.626,
+      "t": 0.336
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 24,
+      "mean": 0.666,
+      "sum": 15.979,
+      "t": 0.745
+     },
+     "hmm3_bear": {
+      "n": 24,
+      "mean": -0.348,
+      "sum": -8.352,
+      "t": -1.129
+     },
+     "hmm3_t": 1.073,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 48,
+      "mean": 0.159,
+      "sum": 7.626,
+      "t": 0.336
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "stocks",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 21,
+      "mean": 0.873,
+      "sum": 18.336,
+      "t": 0.86
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 21,
+      "mean": 0.873,
+      "sum": 18.336,
+      "t": 0.86
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 21,
+      "mean": 0.873,
+      "sum": 18.336,
+      "t": 0.86
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "stockpat",
+     "part": "전체",
+     "hmm_up": {
+      "n": 254,
+      "mean": -0.885,
+      "sum": -224.778,
+      "t": -3.504
+     },
+     "hmm_dn": {
+      "n": 6,
+      "mean": -2.715,
+      "sum": -16.289,
+      "t": -3.461
+     },
+     "hmm_t": 2.22,
+     "hmm3_rest": {
+      "n": 242,
+      "mean": -1.07,
+      "sum": -258.909,
+      "t": -4.195
+     },
+     "hmm3_bear": {
+      "n": 18,
+      "mean": 0.991,
+      "sum": 17.842,
+      "t": 1.05
+     },
+     "hmm3_t": -2.109,
+     "vote_up": {
+      "n": 177,
+      "mean": -1.139,
+      "sum": -201.689,
+      "t": -3.721
+     },
+     "vote_dn": {
+      "n": 83,
+      "mean": -0.474,
+      "sum": -39.378,
+      "t": -1.134
+     },
+     "vote_t": -1.283,
+     "candidate": false
+    },
+    {
+     "agent": "stockpat",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 104,
+      "mean": -0.775,
+      "sum": -80.646,
+      "t": -1.85
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 89,
+      "mean": -1.207,
+      "sum": -107.462,
+      "t": -2.713
+     },
+     "hmm3_bear": {
+      "n": 15,
+      "mean": 1.788,
+      "sum": 26.816,
+      "t": 1.767
+     },
+     "hmm3_t": -2.71,
+     "vote_up": {
+      "n": 21,
+      "mean": -1.965,
+      "sum": -41.269,
+      "t": -1.575
+     },
+     "vote_dn": {
+      "n": 83,
+      "mean": -0.474,
+      "sum": -39.378,
+      "t": -1.134
+     },
+     "vote_t": -1.133,
+     "candidate": true
+    },
+    {
+     "agent": "ai",
+     "part": "전체",
+     "hmm_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "ai",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "open30",
+     "part": "전체",
+     "hmm_up": {
+      "n": 108,
+      "mean": -0.156,
+      "sum": -16.811,
+      "t": -0.612
+     },
+     "hmm_dn": {
+      "n": 2,
+      "mean": -0.389,
+      "sum": -0.779,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 99,
+      "mean": -0.14,
+      "sum": -13.893,
+      "t": -0.515
+     },
+     "hmm3_bear": {
+      "n": 11,
+      "mean": -0.336,
+      "sum": -3.697,
+      "t": -0.65
+     },
+     "hmm3_t": 0.335,
+     "vote_up": {
+      "n": 66,
+      "mean": -0.558,
+      "sum": -36.823,
+      "t": -1.538
+     },
+     "vote_dn": {
+      "n": 44,
+      "mean": 0.437,
+      "sum": 19.233,
+      "t": 1.501
+     },
+     "vote_t": -2.139,
+     "candidate": false
+    },
+    {
+     "agent": "open30",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 44,
+      "mean": 0.392,
+      "sum": 17.236,
+      "t": 1.316
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 41,
+      "mean": 0.393,
+      "sum": 16.126,
+      "t": 1.258
+     },
+     "hmm3_bear": {
+      "n": 3,
+      "mean": 0.37,
+      "sum": 1.11,
+      "t": 0.333
+     },
+     "hmm3_t": 0.02,
+     "vote_up": {
+      "n": 1,
+      "mean": -2.379,
+      "sum": -2.379,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 43,
+      "mean": 0.456,
+      "sum": 19.615,
+      "t": 1.533
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "mom",
+     "part": "전체",
+     "hmm_up": {
+      "n": 124,
+      "mean": -0.133,
+      "sum": -16.476,
+      "t": -1.003
+     },
+     "hmm_dn": {
+      "n": 3,
+      "mean": -0.039,
+      "sum": -0.116,
+      "t": -0.098
+     },
+     "hmm_t": -0.227,
+     "hmm3_rest": {
+      "n": 116,
+      "mean": -0.154,
+      "sum": -17.869,
+      "t": -1.097
+     },
+     "hmm3_bear": {
+      "n": 11,
+      "mean": 0.116,
+      "sum": 1.278,
+      "t": 0.552
+     },
+     "hmm3_t": -1.068,
+     "vote_up": {
+      "n": 69,
+      "mean": -0.159,
+      "sum": -10.983,
+      "t": -0.889
+     },
+     "vote_dn": {
+      "n": 58,
+      "mean": -0.097,
+      "sum": -5.608,
+      "t": -0.512
+     },
+     "vote_t": -0.24,
+     "candidate": false
+    },
+    {
+     "agent": "mom",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 55,
+      "mean": -0.218,
+      "sum": -11.996,
+      "t": -1.21
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 49,
+      "mean": -0.253,
+      "sum": -12.378,
+      "t": -1.267
+     },
+     "hmm3_bear": {
+      "n": 6,
+      "mean": 0.064,
+      "sum": 0.382,
+      "t": 0.216
+     },
+     "hmm3_t": -0.889,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 55,
+      "mean": -0.218,
+      "sum": -11.996,
+      "t": -1.21
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "fpanic",
+     "part": "전체",
+     "hmm_up": {
+      "n": 36,
+      "mean": -0.63,
+      "sum": -22.67,
+      "t": -1.15
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 28,
+      "mean": -0.57,
+      "sum": -15.963,
+      "t": -0.813
+     },
+     "hmm3_bear": {
+      "n": 8,
+      "mean": -0.838,
+      "sum": -6.707,
+      "t": -2.695
+     },
+     "hmm3_t": 0.35,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 36,
+      "mean": -0.63,
+      "sum": -22.67,
+      "t": -1.15
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "fpanic",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 9,
+      "mean": -1.254,
+      "sum": -11.282,
+      "t": -2.519
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 1,
+      "mean": -4.574,
+      "sum": -4.574,
+      "t": null
+     },
+     "hmm3_bear": {
+      "n": 8,
+      "mean": -0.838,
+      "sum": -6.707,
+      "t": -2.695
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 9,
+      "mean": -1.254,
+      "sum": -11.282,
+      "t": -2.519
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "reentry",
+     "part": "전체",
+     "hmm_up": {
+      "n": 175,
+      "mean": 0.136,
+      "sum": 23.872,
+      "t": 0.738
+     },
+     "hmm_dn": {
+      "n": 7,
+      "mean": 0.708,
+      "sum": 4.955,
+      "t": 0.853
+     },
+     "hmm_t": -0.672,
+     "hmm3_rest": {
+      "n": 150,
+      "mean": 0.208,
+      "sum": 31.252,
+      "t": 0.99
+     },
+     "hmm3_bear": {
+      "n": 32,
+      "mean": -0.076,
+      "sum": -2.425,
+      "t": -0.269
+     },
+     "hmm3_t": 0.808,
+     "vote_up": {
+      "n": 135,
+      "mean": 0.292,
+      "sum": 39.413,
+      "t": 1.619
+     },
+     "vote_dn": {
+      "n": 47,
+      "mean": -0.225,
+      "sum": -10.586,
+      "t": -0.481
+     },
+     "vote_t": 1.031,
+     "candidate": false
+    },
+    {
+     "agent": "reentry",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 46,
+      "mean": -0.299,
+      "sum": -13.752,
+      "t": -0.633
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 34,
+      "mean": -0.408,
+      "sum": -13.861,
+      "t": -0.664
+     },
+     "hmm3_bear": {
+      "n": 12,
+      "mean": 0.009,
+      "sum": 0.109,
+      "t": 0.017
+     },
+     "hmm3_t": -0.51,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 46,
+      "mean": -0.299,
+      "sum": -13.752,
+      "t": -0.633
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "trend",
+     "part": "전체",
+     "hmm_up": {
+      "n": 247,
+      "mean": 0.221,
+      "sum": 54.645,
+      "t": 1.333
+     },
+     "hmm_dn": {
+      "n": 7,
+      "mean": 0.7,
+      "sum": 4.902,
+      "t": 0.832
+     },
+     "hmm_t": -0.558,
+     "hmm3_rest": {
+      "n": 222,
+      "mean": 0.313,
+      "sum": 69.477,
+      "t": 1.721
+     },
+     "hmm3_bear": {
+      "n": 32,
+      "mean": -0.31,
+      "sum": -9.93,
+      "t": -1.157
+     },
+     "hmm3_t": 1.923,
+     "vote_up": {
+      "n": 150,
+      "mean": 0.113,
+      "sum": 16.941,
+      "t": 0.577
+     },
+     "vote_dn": {
+      "n": 104,
+      "mean": 0.41,
+      "sum": 42.606,
+      "t": 1.46
+     },
+     "vote_t": -0.867,
+     "candidate": false
+    },
+    {
+     "agent": "trend",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 102,
+      "mean": 0.285,
+      "sum": 29.082,
+      "t": 1.059
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 90,
+      "mean": 0.325,
+      "sum": 29.262,
+      "t": 1.091
+     },
+     "hmm3_bear": {
+      "n": 12,
+      "mean": -0.015,
+      "sum": -0.181,
+      "t": -0.029
+     },
+     "hmm3_t": 0.572,
+     "vote_up": {
+      "n": 2,
+      "mean": -1.396,
+      "sum": -2.792,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 100,
+      "mean": 0.319,
+      "sum": 31.873,
+      "t": 1.165
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "am",
+     "part": "전체",
+     "hmm_up": {
+      "n": 136,
+      "mean": 0.221,
+      "sum": 30.049,
+      "t": 0.905
+     },
+     "hmm_dn": {
+      "n": 3,
+      "mean": -0.101,
+      "sum": -0.302,
+      "t": -0.063
+     },
+     "hmm_t": 0.2,
+     "hmm3_rest": {
+      "n": 125,
+      "mean": 0.246,
+      "sum": 30.783,
+      "t": 0.927
+     },
+     "hmm3_bear": {
+      "n": 14,
+      "mean": -0.074,
+      "sum": -1.036,
+      "t": -0.259
+     },
+     "hmm3_t": 0.82,
+     "vote_up": {
+      "n": 75,
+      "mean": 0.246,
+      "sum": 18.484,
+      "t": 0.816
+     },
+     "vote_dn": {
+      "n": 64,
+      "mean": 0.176,
+      "sum": 11.263,
+      "t": 0.455
+     },
+     "vote_t": 0.144,
+     "candidate": false
+    },
+    {
+     "agent": "am",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 60,
+      "mean": 0.297,
+      "sum": 17.836,
+      "t": 0.793
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 52,
+      "mean": 0.315,
+      "sum": 16.387,
+      "t": 0.733
+     },
+     "hmm3_bear": {
+      "n": 8,
+      "mean": 0.181,
+      "sum": 1.449,
+      "t": 0.482
+     },
+     "hmm3_t": 0.235,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 60,
+      "mean": 0.297,
+      "sum": 17.836,
+      "t": 0.793
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "labx",
+     "part": "전체",
+     "hmm_up": {
+      "n": 52,
+      "mean": 0.384,
+      "sum": 19.987,
+      "t": 1.206
+     },
+     "hmm_dn": {
+      "n": 4,
+      "mean": 0.863,
+      "sum": 3.451,
+      "t": 0.647
+     },
+     "hmm_t": -0.349,
+     "hmm3_rest": {
+      "n": 53,
+      "mean": 0.467,
+      "sum": 24.73,
+      "t": 1.487
+     },
+     "hmm3_bear": {
+      "n": 3,
+      "mean": -0.431,
+      "sum": -1.292,
+      "t": -0.25
+     },
+     "hmm3_t": 0.513,
+     "vote_up": {
+      "n": 51,
+      "mean": 0.516,
+      "sum": 26.307,
+      "t": 1.623
+     },
+     "vote_dn": {
+      "n": 5,
+      "mean": -0.574,
+      "sum": -2.869,
+      "t": -0.481
+     },
+     "vote_t": 0.883,
+     "candidate": false
+    },
+    {
+     "agent": "labx",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 21,
+      "mean": -0.236,
+      "sum": -4.964,
+      "t": -0.374
+     },
+     "hmm_dn": {
+      "n": 2,
+      "mean": 0.434,
+      "sum": 0.867,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 23,
+      "mean": -0.178,
+      "sum": -4.096,
+      "t": -0.3
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 18,
+      "mean": -0.068,
+      "sum": -1.228,
+      "t": -0.098
+     },
+     "vote_dn": {
+      "n": 5,
+      "mean": -0.574,
+      "sum": -2.869,
+      "t": -0.481
+     },
+     "vote_t": 0.366,
+     "candidate": false
+    },
+    {
+     "agent": "prog",
+     "part": "전체",
+     "hmm_up": {
+      "n": 2,
+      "mean": -4.893,
+      "sum": -9.787,
+      "t": null
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 2,
+      "mean": -4.893,
+      "sum": -9.787,
+      "t": null
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 2,
+      "mean": -4.893,
+      "sum": -9.787,
+      "t": null
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "prog",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "spot",
+     "part": "전체",
+     "hmm_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "spot",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "money_ind",
+     "part": "전체",
+     "hmm_up": {
+      "n": 4,
+      "mean": 0.136,
+      "sum": 0.544,
+      "t": 0.133
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 4,
+      "mean": 0.136,
+      "sum": 0.544,
+      "t": 0.133
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 4,
+      "mean": 0.136,
+      "sum": 0.544,
+      "t": 0.133
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "money_ind",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 2,
+      "mean": 0.891,
+      "sum": 1.783,
+      "t": null
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 2,
+      "mean": 0.891,
+      "sum": 1.783,
+      "t": null
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 2,
+      "mean": 0.891,
+      "sum": 1.783,
+      "t": null
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "reach_mid",
+     "part": "전체",
+     "hmm_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "reach_mid",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "opt_width",
+     "part": "전체",
+     "hmm_up": {
+      "n": 139,
+      "mean": -0.147,
+      "sum": -20.41,
+      "t": -1.365
+     },
+     "hmm_dn": {
+      "n": 7,
+      "mean": 0.023,
+      "sum": 0.158,
+      "t": 0.054
+     },
+     "hmm_t": -0.389,
+     "hmm3_rest": {
+      "n": 130,
+      "mean": -0.093,
+      "sum": -12.122,
+      "t": -0.832
+     },
+     "hmm3_bear": {
+      "n": 16,
+      "mean": -0.508,
+      "sum": -8.13,
+      "t": -1.94
+     },
+     "hmm3_t": 1.456,
+     "vote_up": {
+      "n": 72,
+      "mean": -0.198,
+      "sum": -14.246,
+      "t": -1.413
+     },
+     "vote_dn": {
+      "n": 74,
+      "mean": -0.081,
+      "sum": -6.006,
+      "t": -0.526
+     },
+     "vote_t": -0.56,
+     "candidate": false
+    },
+    {
+     "agent": "opt_width",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 66,
+      "mean": -0.063,
+      "sum": -4.138,
+      "t": -0.426
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 55,
+      "mean": 0.109,
+      "sum": 5.984,
+      "t": 0.67
+     },
+     "hmm3_bear": {
+      "n": 11,
+      "mean": -0.92,
+      "sum": -10.122,
+      "t": -4.411
+     },
+     "hmm3_t": 3.892,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 66,
+      "mean": -0.063,
+      "sum": -4.138,
+      "t": -0.426
+     },
+     "vote_t": null,
+     "candidate": true
+    },
+    {
+     "agent": "opt_implied",
+     "part": "전체",
+     "hmm_up": {
+      "n": 101,
+      "mean": 0.091,
+      "sum": 9.194,
+      "t": 0.756
+     },
+     "hmm_dn": {
+      "n": 1,
+      "mean": 0.348,
+      "sum": 0.348,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 91,
+      "mean": 0.088,
+      "sum": 8.052,
+      "t": 0.708
+     },
+     "hmm3_bear": {
+      "n": 11,
+      "mean": 0.135,
+      "sum": 1.49,
+      "t": 0.328
+     },
+     "hmm3_t": -0.109,
+     "vote_up": {
+      "n": 48,
+      "mean": 0.241,
+      "sum": 11.568,
+      "t": 1.585
+     },
+     "vote_dn": {
+      "n": 54,
+      "mean": -0.038,
+      "sum": -2.026,
+      "t": -0.209
+     },
+     "vote_t": 1.183,
+     "candidate": false
+    },
+    {
+     "agent": "opt_implied",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 42,
+      "mean": -0.05,
+      "sum": -2.113,
+      "t": -0.266
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 35,
+      "mean": -0.046,
+      "sum": -1.602,
+      "t": -0.225
+     },
+     "hmm3_bear": {
+      "n": 7,
+      "mean": -0.073,
+      "sum": -0.511,
+      "t": -0.134
+     },
+     "hmm3_t": 0.047,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 42,
+      "mean": -0.05,
+      "sum": -2.113,
+      "t": -0.266
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "opt_edge",
+     "part": "전체",
+     "hmm_up": {
+      "n": 5,
+      "mean": -0.307,
+      "sum": -1.537,
+      "t": -1.193
+     },
+     "hmm_dn": {
+      "n": 1,
+      "mean": -0.219,
+      "sum": -0.219,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 4,
+      "mean": -0.495,
+      "sum": -1.978,
+      "t": -1.863
+     },
+     "hmm3_bear": {
+      "n": 2,
+      "mean": 0.111,
+      "sum": 0.221,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 6,
+      "mean": -0.293,
+      "sum": -1.757,
+      "t": -1.388
+     },
+     "vote_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "opt_edge",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_bear": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm3_t": null,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "opt_dir",
+     "part": "전체",
+     "hmm_up": {
+      "n": 174,
+      "mean": 0.042,
+      "sum": 7.282,
+      "t": 0.398
+     },
+     "hmm_dn": {
+      "n": 7,
+      "mean": -0.208,
+      "sum": -1.459,
+      "t": -0.498
+     },
+     "hmm_t": 0.58,
+     "hmm3_rest": {
+      "n": 160,
+      "mean": -0.008,
+      "sum": -1.264,
+      "t": -0.072
+     },
+     "hmm3_bear": {
+      "n": 21,
+      "mean": 0.337,
+      "sum": 7.087,
+      "t": 1.265
+     },
+     "hmm3_t": -1.197,
+     "vote_up": {
+      "n": 96,
+      "mean": 0.012,
+      "sum": 1.143,
+      "t": 0.09
+     },
+     "vote_dn": {
+      "n": 85,
+      "mean": 0.055,
+      "sum": 4.681,
+      "t": 0.346
+     },
+     "vote_t": -0.209,
+     "candidate": false
+    },
+    {
+     "agent": "opt_dir",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 76,
+      "mean": -0.017,
+      "sum": -1.329,
+      "t": -0.111
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 65,
+      "mean": -0.042,
+      "sum": -2.757,
+      "t": -0.24
+     },
+     "hmm3_bear": {
+      "n": 11,
+      "mean": 0.13,
+      "sum": 1.428,
+      "t": 0.391
+     },
+     "hmm3_t": -0.458,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 76,
+      "mean": -0.017,
+      "sum": -1.329,
+      "t": -0.111
+     },
+     "vote_t": null,
+     "candidate": false
+    },
+    {
+     "agent": "opt_cal",
+     "part": "전체",
+     "hmm_up": {
+      "n": 80,
+      "mean": 0.287,
+      "sum": 22.975,
+      "t": 1.891
+     },
+     "hmm_dn": {
+      "n": 4,
+      "mean": -0.667,
+      "sum": -2.667,
+      "t": -2.263
+     },
+     "hmm_t": 2.878,
+     "hmm3_rest": {
+      "n": 77,
+      "mean": 0.196,
+      "sum": 15.108,
+      "t": 1.274
+     },
+     "hmm3_bear": {
+      "n": 7,
+      "mean": 0.743,
+      "sum": 5.201,
+      "t": 1.561
+     },
+     "hmm3_t": -1.093,
+     "vote_up": {
+      "n": 45,
+      "mean": 0.322,
+      "sum": 14.485,
+      "t": 1.662
+     },
+     "vote_dn": {
+      "n": 39,
+      "mean": 0.149,
+      "sum": 5.824,
+      "t": 0.662
+     },
+     "vote_t": 0.58,
+     "candidate": false
+    },
+    {
+     "agent": "opt_cal",
+     "part": "뒤 구간",
+     "hmm_up": {
+      "n": 34,
+      "mean": -0.088,
+      "sum": -2.983,
+      "t": -0.385
+     },
+     "hmm_dn": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "hmm_t": null,
+     "hmm3_rest": {
+      "n": 30,
+      "mean": -0.253,
+      "sum": -7.586,
+      "t": -1.106
+     },
+     "hmm3_bear": {
+      "n": 4,
+      "mean": 1.151,
+      "sum": 4.603,
+      "t": 1.646
+     },
+     "hmm3_t": -1.909,
+     "vote_up": {
+      "n": 0,
+      "mean": null,
+      "sum": null,
+      "t": null
+     },
+     "vote_dn": {
+      "n": 34,
+      "mean": -0.088,
+      "sum": -2.983,
+      "t": -0.385
+     },
+     "vote_t": null,
+     "candidate": false
+    }
+   ],
+   "candidates": [
+    "opt_width",
+    "stockpat"
+   ],
+   "_sec": 24
+  },
+  "R-28": {
+   "cut": "2026-07-14",
+   "members": [
+    "reach_eve",
+    "reach_pre",
+    "reach_post",
+    "verdict",
+    "kospi_q",
+    "kospi_sig",
+    "kospi_vrp",
+    "lab",
+    "fo",
+    "ai"
+   ],
+   "active": [
+    "reach_eve",
+    "reach_pre",
+    "reach_post",
+    "verdict",
+    "kospi_q",
+    "kospi_sig",
+    "kospi_vrp",
+    "lab",
+    "fo"
+   ],
+   "clusters": {
+    "reach_eve": 4,
+    "reach_pre": 2,
+    "reach_post": 3,
+    "verdict": 2,
+    "kospi_q": 1,
+    "kospi_sig": 1,
+    "kospi_vrp": 4,
+    "lab": 5,
+    "fo": 2
+   },
+   "n_clusters": 5,
+   "corr_mean": 0.047,
+   "weights": {
+    "묶음 균등": {
+     "reach_eve": 0.1,
+     "reach_pre": 0.0667,
+     "reach_post": 0.2,
+     "verdict": 0.0667,
+     "kospi_q": 0.1,
+     "kospi_sig": 0.1,
+     "kospi_vrp": 0.1,
+     "lab": 0.2,
+     "fo": 0.0667
+    },
+    "역상관": {
+     "reach_eve": 0.4302,
+     "reach_pre": 0.3123,
+     "reach_post": 0.3719,
+     "verdict": 0.3421,
+     "kospi_q": 0.489,
+     "kospi_sig": 0.4737,
+     "kospi_vrp": 0.4389,
+     "lab": 0.5024,
+     "fo": 0.3438
+    }
+   },
+   "current": {
+    "params": {
+     "th": 0.5,
+     "w": "성적 가중",
+     "veh": "etf",
+     "t_in": 91100,
+     "sl": 0
+    },
+    "all": {
+     "n": 54,
+     "mean": 0.117,
+     "sum": 6.325,
+     "t": 0.356
+    },
+    "back": {
+     "n": 22,
+     "mean": 0.399,
+     "sum": 8.773,
+     "t": 0.781
+    }
+   },
+   "schemes": {
+    "묶음 균등": {
+     "all": {
+      "n": 47,
+      "mean": 0.544,
+      "sum": 25.562,
+      "t": 1.497
+     },
+     "back": {
+      "n": 24,
+      "mean": 0.436,
+      "sum": 10.471,
+      "t": 0.707
+     }
+    },
+    "역상관": {
+     "all": {
+      "n": 22,
+      "mean": -0.047,
+      "sum": -1.043,
+      "t": -0.099
+     },
+     "back": {
+      "n": 15,
+      "mean": -0.255,
+      "sum": -3.832,
+      "t": -0.391
+     }
+    }
+   },
+   "candidates": [],
+   "method": "앞 구간(ENSEMBLE 꼴 전체의 거래 날짜 60%)에서 회원 에이전트의 하루 수익 상관을 구해, 평균 연결로 상관 0.5 넘는 것끼리 묶고 ① 묶음마다 같은 무게를 회원끼리 나눔 ② 다른 회원과 양(+)의 상관 합이 클수록 무게를 줄임(1 ÷ (1 + 합)). 지금 ENSEMBLE 설정(기준·사는 것·시각)은 그대로 두고 무게만 바꿔 뒤 구간에서 견줌. 시도한 무게 방식 2개.",
+   "_sec": 2
+  },
+  "R-29": {
+   "flow_to_gap": {
+    "method": "방어종목 명단(413종목)의 일별 투자자 순매수(stockpat-data, 약 1년)를 거래대금으로 나눈 세기로 날마다 상위 20% − 하위 20% 의 다음 날 갭(전날 종가→시가)·다음 날 장중(시가→종가) 차이를 평균. 판정(먼저 적은 것): 갭 차이 t 2 이상.",
+    "stocks": 413,
+    "first": "20251103",
+    "last": "20261209",
+    "by": {
+     "both_int": {
+      "days": 270,
+      "gap_diff": {
+       "n": 270,
+       "mean": -0.051,
+       "sum": -13.888,
+       "t": -2.255
+      },
+      "oc_diff": {
+       "n": 270,
+       "mean": 0.142,
+       "sum": 38.426,
+       "t": 4.299
+      },
+      "candidate": false
+     },
+     "frgn_int": {
+      "days": 270,
+      "gap_diff": {
+       "n": 270,
+       "mean": -0.034,
+       "sum": -9.06,
+       "t": -1.444
+      },
+      "oc_diff": {
+       "n": 270,
+       "mean": 0.205,
+       "sum": 55.279,
+       "t": 6.452
+      },
+      "candidate": false
+     },
+     "inst_int": {
+      "days": 270,
+      "gap_diff": {
+       "n": 270,
+       "mean": -0.01,
+       "sum": -2.738,
+       "t": -0.508
+      },
+      "oc_diff": {
+       "n": 270,
+       "mean": -0.072,
+       "sum": -19.574,
+       "t": -2.099
+      },
+      "candidate": false
+     }
+    }
+   },
+   "last20_reversal": {
+    "method": "코스피 거래대금 상위 500(분봉 묶음, 1분봉 200개 이상)의 14:30→15:00 수익(r1)과 15:10→15:30 마감 단일가 수익(r2): 날마다 종목 횡단면 기울기(r2 를 r1 으로)를 구해 평균(파마–맥베스). R-23(15:15→15:30)과 시간이 겹쳐 R-23 판정에는 쓰지 않음. 판정(먼저 적은 것): 음(−)의 관계 t 2 이상(절대값).",
+    "days": 243,
+    "obs": 117549,
+    "slope": {
+     "n": 243,
+     "mean": -0.028,
+     "sum": -6.878,
+     "t": -3.071
+    },
+    "market_corr": -0.149,
+    "candidate": true
+   },
+   "_sec": 3
+  },
+  "R-30": {
+   "method": "방어종목 명단(413종목) 네이버 공개 일봉(수정주가, 2021-11~)에서 날마다 전날 하락률 상위 n 종목을 시가에 사서(호가 1칸 불리) 그날 종가에 팖(호가 1칸 불리), 수수료 0.015%×2 + 매도 거래세 0.20% 뺌. n = 5·10·20 셋을 시험. 공시 제외는 자료가 없어 하지 않음. 지금 명단을 지난 날에 쓴 것이라 살아남은 종목 쏠림이 있음. 판정(먼저 적은 것): 비용 뺀 거래당 평균 > 0 이고 2022~2026 가운데 4해 이상 플러스.",
+   "stocks": 413,
+   "first": "2021-11-01",
+   "last": "2026-12-10",
+   "every_stock_every_day": {
+    "n": 510084,
+    "mean": -0.518,
+    "sum": -264233.57,
+    "t": -159.665
+   },
+   "by_n": {
+    "5": {
+     "all": {
+      "n": 6260,
+      "mean": -0.586,
+      "sum": -3671.234,
+      "t": -11.622
+     },
+     "by_year": {
+      "2021": {
+       "n": 220,
+       "mean": -0.739,
+       "sum": -162.518,
+       "t": -2.964
+      },
+      "2022": {
+       "n": 1230,
+       "mean": -0.7,
+       "sum": -860.789,
+       "t": -7.33
+      },
+      "2023": {
+       "n": 1225,
+       "mean": -0.466,
+       "sum": -571.032,
+       "t": -4.017
+      },
+      "2024": {
+       "n": 1220,
+       "mean": -0.542,
+       "sum": -660.711,
+       "t": -5.601
+      },
+      "2025": {
+       "n": 1210,
+       "mean": -0.649,
+       "sum": -784.868,
+       "t": -6.447
+      },
+      "2026": {
+       "n": 1155,
+       "mean": -0.547,
+       "sum": -631.316,
+       "t": -3.42
+      }
+     },
+     "plus_years_2022_2026": 0,
+     "candidate": false
+    },
+    "10": {
+     "all": {
+      "n": 12520,
+      "mean": -0.585,
+      "sum": -7328.974,
+      "t": -18.666
+     },
+     "by_year": {
+      "2021": {
+       "n": 440,
+       "mean": -0.736,
+       "sum": -323.761,
+       "t": -4.631
+      },
+      "2022": {
+       "n": 2460,
+       "mean": -0.696,
+       "sum": -1711.323,
+       "t": -10.856
+      },
+      "2023": {
+       "n": 2450,
+       "mean": -0.489,
+       "sum": -1197.197,
+       "t": -7.089
+      },
+      "2024": {
+       "n": 2440,
+       "mean": -0.541,
+       "sum": -1319.977,
+       "t": -8.85
+      },
+      "2025": {
+       "n": 2420,
+       "mean": -0.63,
+       "sum": -1524.069,
+       "t": -9.881
+      },
+      "2026": {
+       "n": 2310,
+       "mean": -0.542,
+       "sum": -1252.648,
+       "t": -5.611
+      }
+     },
+     "plus_years_2022_2026": 0,
+     "candidate": false
+    },
+    "20": {
+     "all": {
+      "n": 25040,
+      "mean": -0.518,
+      "sum": -12971.852,
+      "t": -25.789
+     },
+     "by_year": {
+      "2021": {
+       "n": 880,
+       "mean": -0.663,
+       "sum": -583.151,
+       "t": -6.372
+      },
+      "2022": {
+       "n": 4920,
+       "mean": -0.58,
+       "sum": -2854.564,
+       "t": -13.77
+      },
+      "2023": {
+       "n": 4900,
+       "mean": -0.481,
+       "sum": -2356.029,
+       "t": -10.758
+      },
+      "2024": {
+       "n": 4880,
+       "mean": -0.509,
+       "sum": -2484.482,
+       "t": -12.681
+      },
+      "2025": {
+       "n": 4840,
+       "mean": -0.532,
+       "sum": -2575.012,
+       "t": -13.267
+      },
+      "2026": {
+       "n": 4620,
+       "mean": -0.459,
+       "sum": -2118.615,
+       "t": -7.604
+      }
+     },
+     "plus_years_2022_2026": 0,
+     "candidate": false
+    }
+   },
+   "_sec": 2
+  },
+  "R-31": {
+   "method": "모의 거래마다 ① 가격 띠(전 거래일 종가 대비 종목 ±10% · ETF·선물 ±5% 밖에서 들어감) ② 1건 금액 상한 1,000만원 ③ 하루 총액 상한 3,000만원(그날 들어간 순서대로) ④ 같은 에이전트·같은 종목·같은 시각 겹침 ⑤ 다른 에이전트와 같은 주문 겹침 ⑥ 하루 손실 한도 −50만원(그 시각까지 끝난 거래 합)을 검사해 \"막혔을 주문\"만 셈. 한도는 사용자가 정할 때까지 예시 값. 거래·장부·판정은 바꾸지 않음. 옵션은 가격 띠를 보지 않음.",
+   "limits": {
+    "band_stock": 10.0,
+    "band_other": 5.0,
+    "order_cap_krw": 10000000,
+    "day_cap_krw": 30000000,
+    "day_loss_krw": -500000,
+    "per_trade_krw": 1000000
+   },
+   "live": {
+    "orders": 74,
+    "days": 4,
+    "counts": {
+     "band": 1,
+     "order_cap": 0,
+     "day_cap": 0,
+     "dup_same_agent": 0,
+     "same_order_other_agent": 21,
+     "day_loss": 0
+    },
+    "blocked_net_sum": {
+     "band": 1.151,
+     "order_cap": 0.0,
+     "day_cap": 0.0,
+     "dup_same_agent": 0.0,
+     "same_order_other_agent": -12.041,
+     "day_loss": 0.0
+    },
+    "examples": {
+     "band": [
+      {
+       "date": "2026-12-07",
+       "agent": "theme_eve",
+       "inst": "STKN:004990",
+       "t_in": 160100,
+       "net": 1.151
+      }
+     ],
+     "order_cap": [],
+     "day_cap": [],
+     "dup_same_agent": [],
+     "same_order_other_agent": [
+      {
+       "date": "2026-12-07",
+       "agent": "kospi_vrp",
+       "inst": "K200",
+       "t_in": 90000,
+       "net": -2.453
+      },
+      {
+       "date": "2026-12-07",
+       "agent": "reach_eve",
+       "inst": "K200",
+       "t_in": 90000,
+       "net": -2.453
+      },
+      {
+       "date": "2026-12-07",
+       "agent": "reach_pre",
+       "inst": "K200",
+       "t_in": 90000,
+       "net": -2.453
+      },
+      {
+       "date": "2026-12-07",
+       "agent": "verdict",
+       "inst": "K200",
+       "t_in": 90000,
+       "net": -2.453
+      },
+      {
+       "date": "2026-12-08",
+       "agent": "kospi_vrp",
+       "inst": "K200",
+       "t_in": 90000,
+       "net": 3.626
+      }
+     ],
+     "day_loss": []
+    }
+   },
+   "replay": {
+    "orders": 3391,
+    "days": 254,
+    "counts": {
+     "band": 277,
+     "order_cap": 0,
+     "day_cap": 0,
+     "dup_same_agent": 0,
+     "same_order_other_agent": 1189,
+     "day_loss": 2
+    },
+    "blocked_net_sum": {
+     "band": 89.585,
+     "order_cap": 0.0,
+     "day_cap": 0.0,
+     "dup_same_agent": 0.0,
+     "same_order_other_agent": 48.419,
+     "day_loss": 1.338
+    },
+    "examples": {
+     "band": [
+      {
+       "date": "2026-02-03",
+       "agent": "reach_fade9",
+       "inst": "INV",
+       "t_in": 134200,
+       "net": -1.083
+      },
+      {
+       "date": "2026-03-04",
+       "agent": "reach_fade",
+       "inst": "K200",
+       "t_in": 90100,
+       "net": -1.036
+      },
+      {
+       "date": "2026-03-04",
+       "agent": "reach_fade9",
+       "inst": "K200",
+       "t_in": 111700,
+       "net": -1.036
+      },
+      {
+       "date": "2026-03-05",
+       "agent": "fo",
+       "inst": "FUT",
+       "t_in": 84600,
+       "net": 0.79
+      },
+      {
+       "date": "2026-03-05",
+       "agent": "trend",
+       "inst": "FUT",
+       "t_in": 90000,
+       "net": 1.101
+      }
+     ],
+     "order_cap": [],
+     "day_cap": [],
+     "dup_same_agent": [],
+     "same_order_other_agent": [
+      {
+       "date": "2025-11-27",
+       "agent": "kospi_sig",
+       "inst": "INV",
+       "t_in": 90000,
+       "net": -0.144
+      },
+      {
+       "date": "2025-11-27",
+       "agent": "reach_eve",
+       "inst": "K200",
+       "t_in": 90000,
+       "net": -0.303
+      },
+      {
+       "date": "2025-11-27",
+       "agent": "reach_pre",
+       "inst": "K200",
+       "t_in": 90000,
+       "net": -0.303
+      },
+      {
+       "date": "2025-11-27",
+       "agent": "reentry",
+       "inst": "K200",
+       "t_in": 90000,
+       "net": -0.303
+      },
+      {
+       "date": "2025-11-27",
+       "agent": "verdict",
+       "inst": "K200",
+       "t_in": 90000,
+       "net": -0.303
+      }
+     ],
+     "day_loss": [
+      {
+       "date": "2026-06-23",
+       "agent": "night",
+       "inst": "NFUT",
+       "t_in": 180100,
+       "net": 0.497
+      },
+      {
+       "date": "2026-04-02",
+       "agent": "night",
+       "inst": "NFUT",
+       "t_in": 180100,
+       "net": 0.841
+      }
+     ]
+    }
+   },
+   "_sec": 0
+  },
+  "R-32": {
+   "method": "미국 FOMC 결정일·CPI 발표일(미국 날짜)의 다음 한국 거래일, 옵션 월물 만기일(둘째 목요일, 휴장이면 앞 거래일)·동시 만기일로 날짜를 표시하고 에이전트 지금 설정 거래를 그날과 다른 날로 나눠 웰치 t. 판정(먼저 적은 것): 그날 손실이 t −2 이하면 \"그날 쉬기\"를 사용자에게 제안.",
+   "sources": {
+    "fomc": "federalreserve.gov FOMC 일정(2025-12-09~10 … 2026-12-08~09)",
+    "cpi": "bls.gov CPI 발표 일정(2025-11월분은 2025-12-18 발표, 2026-01월분은 2026-02-13 으로 늦춰짐)"
+   },
+   "event_days": {
+    "FOMC 다음 날": [
+     "2025-12-11",
+     "2026-01-29",
+     "2026-03-19",
+     "2026-04-30",
+     "2026-06-18",
+     "2026-07-30",
+     "2026-09-17",
+     "2026-10-29",
+     "2026-12-10"
+    ],
+    "CPI 다음 날": [
+     "2025-12-19",
+     "2026-01-14",
+     "2026-02-19",
+     "2026-03-12",
+     "2026-04-13",
+     "2026-05-13",
+     "2026-06-11",
+     "2026-07-15",
+     "2026-08-13",
+     "2026-09-14",
+     "2026-10-15",
+     "2026-11-11"
+    ],
+    "옵션 만기일(월물)": [
+     "2025-12-11",
+     "2026-01-08",
+     "2026-02-12",
+     "2026-03-12",
+     "2026-04-09",
+     "2026-05-14",
+     "2026-06-11",
+     "2026-07-09",
+     "2026-08-13",
+     "2026-09-10",
+     "2026-10-08",
+     "2026-11-12",
+     "2026-12-10"
+    ],
+    "동시 만기일(3·6·9·12월)": [
+     "2025-12-11",
+     "2026-03-12",
+     "2026-06-11",
+     "2026-09-10",
+     "2026-12-10"
+    ]
+   },
+   "pooled_main": {
+    "FOMC 다음 날 · 전체": {
+     "on": {
+      "n": 116,
+      "mean": -0.624,
+      "sum": -72.391,
+      "t": -3.907
+     },
+     "off": {
+      "n": 3275,
+      "mean": -0.084,
+      "sum": -275.22,
+      "t": -1.825
+     },
+     "t": -3.249,
+     "on_days": 9
+    },
+    "FOMC 다음 날 · 뒤 구간": {
+     "on": {
+      "n": 52,
+      "mean": -0.711,
+      "sum": -36.987,
+      "t": -3.332
+     },
+     "off": {
+      "n": 1281,
+      "mean": -0.001,
+      "sum": -0.815,
+      "t": -0.008
+     },
+     "t": -3.124,
+     "on_days": 5
+    },
+    "CPI 다음 날 · 전체": {
+     "on": {
+      "n": 162,
+      "mean": 0.001,
+      "sum": 0.11,
+      "t": 0.003
+     },
+     "off": {
+      "n": 3229,
+      "mean": -0.108,
+      "sum": -347.721,
+      "t": -2.359
+     },
+     "t": 0.461,
+     "on_days": 12
+    },
+    "CPI 다음 날 · 뒤 구간": {
+     "on": {
+      "n": 65,
+      "mean": -0.21,
+      "sum": -13.65,
+      "t": -1.003
+     },
+     "off": {
+      "n": 1268,
+      "mean": -0.019,
+      "sum": -24.152,
+      "t": -0.24
+     },
+     "t": -0.853,
+     "on_days": 5
+    },
+    "옵션 만기일(월물) · 전체": {
+     "on": {
+      "n": 166,
+      "mean": -0.122,
+      "sum": -20.207,
+      "t": -0.625
+     },
+     "off": {
+      "n": 3225,
+      "mean": -0.102,
+      "sum": -327.404,
+      "t": -2.203
+     },
+     "t": -0.101,
+     "on_days": 13
+    },
+    "옵션 만기일(월물) · 뒤 구간": {
+     "on": {
+      "n": 67,
+      "mean": -0.544,
+      "sum": -36.435,
+      "t": -3.624
+     },
+     "off": {
+      "n": 1266,
+      "mean": -0.001,
+      "sum": -1.367,
+      "t": -0.014
+     },
+     "t": -3.193,
+     "on_days": 6
+    },
+    "동시 만기일(3·6·9·12월) · 전체": {
+     "on": {
+      "n": 59,
+      "mean": -0.08,
+      "sum": -4.712,
+      "t": -0.173
+     },
+     "off": {
+      "n": 3332,
+      "mean": -0.103,
+      "sum": -342.899,
+      "t": -2.291
+     },
+     "t": 0.05,
+     "on_days": 5
+    },
+    "동시 만기일(3·6·9·12월) · 뒤 구간": {
+     "on": {
+      "n": 26,
+      "mean": -0.647,
+      "sum": -16.817,
+      "t": -3.369
+     },
+     "off": {
+      "n": 1307,
+      "mean": -0.016,
+      "sum": -20.985,
+      "t": -0.207
+     },
+     "t": -3.046,
+     "on_days": 2
+    }
+   },
+   "daylevel_main": {
+    "FOMC 다음 날 · 전체": {
+     "days_on": 9,
+     "on_mean": -0.601,
+     "off_mean": -0.093,
+     "t": -2.685,
+     "kodex200_oc_on": -0.473,
+     "kodex200_oc_off": -0.022
+    },
+    "FOMC 다음 날 · 뒤 구간": {
+     "days_on": 5,
+     "on_mean": -0.803,
+     "off_mean": -0.126,
+     "t": -1.947,
+     "kodex200_oc_on": -1.495,
+     "kodex200_oc_off": -0.356
+    },
+    "CPI 다음 날 · 전체": {
+     "days_on": 12,
+     "on_mean": -0.032,
+     "off_mean": -0.114,
+     "t": 0.336,
+     "kodex200_oc_on": 0.996,
+     "kodex200_oc_off": -0.088
+    },
+    "CPI 다음 날 · 뒤 구간": {
+     "days_on": 5,
+     "on_mean": -0.134,
+     "off_mean": -0.152,
+     "t": 0.036,
+     "kodex200_oc_on": 0.101,
+     "kodex200_oc_off": -0.411
+    },
+    "옵션 만기일(월물) · 전체": {
+     "days_on": 13,
+     "on_mean": -0.154,
+     "off_mean": -0.108,
+     "t": -0.179,
+     "kodex200_oc_on": -0.008,
+     "kodex200_oc_off": -0.038
+    },
+    "옵션 만기일(월물) · 뒤 구간": {
+     "days_on": 6,
+     "on_mean": -0.784,
+     "off_mean": -0.121,
+     "t": -1.096,
+     "kodex200_oc_on": -1.189,
+     "kodex200_oc_off": -0.36
+    },
+    "동시 만기일(3·6·9·12월) · 전체": {
+     "days_on": 5,
+     "on_mean": -0.242,
+     "off_mean": -0.108,
+     "t": -0.245,
+     "kodex200_oc_on": 0.688,
+     "kodex200_oc_off": -0.048
+    },
+    "동시 만기일(3·6·9·12월) · 뒤 구간": {
+     "days_on": 2,
+     "on_mean": -0.511,
+     "off_mean": -0.146,
+     "t": null,
+     "kodex200_oc_on": 0.045,
+     "kodex200_oc_off": -0.395
+    }
+   },
+   "n_tests": 122,
+   "chance_flags": 3.05,
+   "rows": [
+    {
+     "agent": "reach_eve",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 8,
+     "on_mean": -0.437,
+     "off_n": 228,
+     "off_mean": -0.11,
+     "t": -0.529,
+     "flag": false
+    },
+    {
+     "agent": "reach_eve",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 11,
+     "on_mean": 0.648,
+     "off_n": 225,
+     "off_mean": -0.159,
+     "t": 1.138,
+     "flag": false
+    },
+    {
+     "agent": "reach_eve",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 13,
+     "on_mean": -0.196,
+     "off_n": 223,
+     "off_mean": -0.117,
+     "t": -0.146,
+     "flag": false
+    },
+    {
+     "agent": "reach_eve",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 5,
+     "on_mean": 0.197,
+     "off_n": 231,
+     "off_mean": -0.128,
+     "t": 0.349,
+     "flag": false
+    },
+    {
+     "agent": "reach_eve",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 3,
+     "on_mean": -1.286,
+     "off_n": 92,
+     "off_mean": -0.495,
+     "t": -2.194,
+     "flag": true
+    },
+    {
+     "agent": "reach_eve",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 4,
+     "on_mean": -0.744,
+     "off_n": 91,
+     "off_mean": -0.51,
+     "t": -0.252,
+     "flag": false
+    },
+    {
+     "agent": "reach_eve",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 6,
+     "on_mean": -1.196,
+     "off_n": 89,
+     "off_mean": -0.474,
+     "t": -1.108,
+     "flag": false
+    },
+    {
+     "agent": "reach_eve",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 2,
+     "on_mean": -0.489,
+     "off_n": 93,
+     "off_mean": -0.52,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_pre",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 9,
+     "on_mean": -0.494,
+     "off_n": 204,
+     "off_mean": 0.057,
+     "t": -0.972,
+     "flag": false
+    },
+    {
+     "agent": "reach_pre",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 11,
+     "on_mean": -0.932,
+     "off_n": 202,
+     "off_mean": 0.087,
+     "t": -1.384,
+     "flag": false
+    },
+    {
+     "agent": "reach_pre",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 11,
+     "on_mean": -0.891,
+     "off_n": 202,
+     "off_mean": 0.084,
+     "t": -1.756,
+     "flag": false
+    },
+    {
+     "agent": "reach_pre",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 4,
+     "on_mean": -1.692,
+     "off_n": 209,
+     "off_mean": 0.067,
+     "t": -2.307,
+     "flag": true
+    },
+    {
+     "agent": "reach_pre",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 4,
+     "on_mean": -0.078,
+     "off_n": 82,
+     "off_mean": 0.309,
+     "t": -0.535,
+     "flag": false
+    },
+    {
+     "agent": "reach_pre",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 5,
+     "on_mean": -0.076,
+     "off_n": 81,
+     "off_mean": 0.314,
+     "t": -0.399,
+     "flag": false
+    },
+    {
+     "agent": "reach_pre",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 4,
+     "on_mean": -0.537,
+     "off_n": 82,
+     "off_mean": 0.331,
+     "t": -2.359,
+     "flag": true
+    },
+    {
+     "agent": "reach_pre",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 2,
+     "on_mean": -0.78,
+     "off_n": 84,
+     "off_mean": 0.317,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_post",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 8,
+     "on_mean": -0.783,
+     "off_n": 235,
+     "off_mean": 0.04,
+     "t": -1.503,
+     "flag": false
+    },
+    {
+     "agent": "reach_post",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 12,
+     "on_mean": -1.134,
+     "off_n": 231,
+     "off_mean": 0.072,
+     "t": -1.745,
+     "flag": false
+    },
+    {
+     "agent": "reach_post",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 11,
+     "on_mean": -0.86,
+     "off_n": 232,
+     "off_mean": 0.054,
+     "t": -1.455,
+     "flag": false
+    },
+    {
+     "agent": "reach_post",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 4,
+     "on_mean": -2.061,
+     "off_n": 239,
+     "off_mean": 0.048,
+     "t": -2.215,
+     "flag": true
+    },
+    {
+     "agent": "reach_post",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 3,
+     "on_mean": -1.493,
+     "off_n": 94,
+     "off_mean": -0.026,
+     "t": -2.434,
+     "flag": true
+    },
+    {
+     "agent": "reach_post",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 5,
+     "on_mean": -0.194,
+     "off_n": 92,
+     "off_mean": -0.065,
+     "t": -0.131,
+     "flag": false
+    },
+    {
+     "agent": "reach_post",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 3,
+     "on_mean": -1.033,
+     "off_n": 94,
+     "off_mean": -0.041,
+     "t": -1.397,
+     "flag": false
+    },
+    {
+     "agent": "reach_post",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": -1.854,
+     "off_n": 96,
+     "off_mean": -0.053,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": 2.374,
+     "off_n": 49,
+     "off_mean": 0.098,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 3,
+     "on_mean": -0.782,
+     "off_n": 47,
+     "off_mean": 0.203,
+     "t": -2.464,
+     "flag": true
+    },
+    {
+     "agent": "reach_fade",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 1,
+     "on_mean": 1.568,
+     "off_n": 49,
+     "off_mean": 0.115,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 50,
+     "off_mean": 0.144,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 16,
+     "off_mean": -0.343,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 2,
+     "on_mean": -0.612,
+     "off_n": 14,
+     "off_mean": -0.304,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 16,
+     "off_mean": -0.343,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 16,
+     "off_mean": -0.343,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade9",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 2,
+     "on_mean": 0.258,
+     "off_n": 51,
+     "off_mean": -0.059,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade9",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 1,
+     "on_mean": -1.12,
+     "off_n": 52,
+     "off_mean": -0.026,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade9",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 2,
+     "on_mean": -0.495,
+     "off_n": 51,
+     "off_mean": -0.03,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade9",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 53,
+     "off_mean": -0.047,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade9",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": 1.552,
+     "off_n": 15,
+     "off_mean": -0.36,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade9",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 16,
+     "off_mean": -0.241,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade9",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 1,
+     "on_mean": 0.268,
+     "off_n": 15,
+     "off_mean": -0.275,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_fade9",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 16,
+     "off_mean": -0.241,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "nxt",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 3,
+     "on_mean": -0.151,
+     "off_n": 96,
+     "off_mean": -0.267,
+     "t": 0.598,
+     "flag": false
+    },
+    {
+     "agent": "nxt",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 4,
+     "on_mean": -0.077,
+     "off_n": 95,
+     "off_mean": -0.271,
+     "t": 0.629,
+     "flag": false
+    },
+    {
+     "agent": "nxt",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 6,
+     "on_mean": -0.162,
+     "off_n": 93,
+     "off_mean": -0.27,
+     "t": 0.304,
+     "flag": false
+    },
+    {
+     "agent": "nxt",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 2,
+     "on_mean": 0.016,
+     "off_n": 97,
+     "off_mean": -0.269,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "nxt",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": 0.136,
+     "off_n": 39,
+     "off_mean": -0.433,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "nxt",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 1,
+     "on_mean": -0.883,
+     "off_n": 39,
+     "off_mean": -0.407,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "nxt",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 3,
+     "on_mean": -0.671,
+     "off_n": 37,
+     "off_mean": -0.399,
+     "t": -0.632,
+     "flag": false
+    },
+    {
+     "agent": "nxt",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": 0.136,
+     "off_n": 39,
+     "off_mean": -0.433,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "night",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 3,
+     "on_mean": -0.611,
+     "off_n": 149,
+     "off_mean": 0.098,
+     "t": -0.925,
+     "flag": false
+    },
+    {
+     "agent": "night",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 7,
+     "on_mean": 0.021,
+     "off_n": 145,
+     "off_mean": 0.087,
+     "t": -0.313,
+     "flag": false
+    },
+    {
+     "agent": "night",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 5,
+     "on_mean": -0.172,
+     "off_n": 147,
+     "off_mean": 0.093,
+     "t": -1.791,
+     "flag": false
+    },
+    {
+     "agent": "night",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 152,
+     "off_mean": 0.084,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "night",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": -2.138,
+     "off_n": 64,
+     "off_mean": 0.113,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "night",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 5,
+     "on_mean": 0.061,
+     "off_n": 60,
+     "off_mean": 0.08,
+     "t": -0.06,
+     "flag": false
+    },
+    {
+     "agent": "night",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 2,
+     "on_mean": -0.09,
+     "off_n": 63,
+     "off_mean": 0.084,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "night",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 65,
+     "off_mean": 0.078,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "verdict",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 8,
+     "on_mean": -0.528,
+     "off_n": 201,
+     "off_mean": -0.208,
+     "t": -0.502,
+     "flag": false
+    },
+    {
+     "agent": "verdict",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 12,
+     "on_mean": -0.884,
+     "off_n": 197,
+     "off_mean": -0.179,
+     "t": -1.035,
+     "flag": false
+    },
+    {
+     "agent": "verdict",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 10,
+     "on_mean": -1.161,
+     "off_n": 199,
+     "off_mean": -0.173,
+     "t": -1.86,
+     "flag": false
+    },
+    {
+     "agent": "verdict",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 4,
+     "on_mean": -1.673,
+     "off_n": 205,
+     "off_mean": -0.191,
+     "t": -1.909,
+     "flag": false
+    },
+    {
+     "agent": "verdict",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 4,
+     "on_mean": -0.078,
+     "off_n": 76,
+     "off_mean": 0.087,
+     "t": -0.226,
+     "flag": false
+    },
+    {
+     "agent": "verdict",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 5,
+     "on_mean": -0.076,
+     "off_n": 75,
+     "off_mean": 0.089,
+     "t": -0.168,
+     "flag": false
+    },
+    {
+     "agent": "verdict",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 3,
+     "on_mean": -0.57,
+     "off_n": 77,
+     "off_mean": 0.104,
+     "t": -1.549,
+     "flag": false
+    },
+    {
+     "agent": "verdict",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": -1.123,
+     "off_n": 79,
+     "off_mean": 0.094,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "kospi_q",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 7,
+     "on_mean": -0.175,
+     "off_n": 229,
+     "off_mean": -0.138,
+     "t": -0.053,
+     "flag": false
+    },
+    {
+     "agent": "kospi_q",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 12,
+     "on_mean": -1.112,
+     "off_n": 224,
+     "off_mean": -0.087,
+     "t": -1.599,
+     "flag": false
+    },
+    {
+     "agent": "kospi_q",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 12,
+     "on_mean": -0.437,
+     "off_n": 224,
+     "off_mean": -0.123,
+     "t": -0.551,
+     "flag": false
+    },
+    {
+     "agent": "kospi_q",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 4,
+     "on_mean": -1.358,
+     "off_n": 232,
+     "off_mean": -0.118,
+     "t": -1.415,
+     "flag": false
+    },
+    {
+     "agent": "kospi_q",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 3,
+     "on_mean": 0.361,
+     "off_n": 91,
+     "off_mean": 0.162,
+     "t": 0.246,
+     "flag": false
+    },
+    {
+     "agent": "kospi_q",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 5,
+     "on_mean": -0.269,
+     "off_n": 89,
+     "off_mean": 0.193,
+     "t": -0.481,
+     "flag": false
+    },
+    {
+     "agent": "kospi_q",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 5,
+     "on_mean": -0.109,
+     "off_n": 89,
+     "off_mean": 0.184,
+     "t": -0.489,
+     "flag": false
+    },
+    {
+     "agent": "kospi_q",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 2,
+     "on_mean": -0.78,
+     "off_n": 92,
+     "off_mean": 0.189,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "kospi_sig",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 5,
+     "on_mean": 0.09,
+     "off_n": 164,
+     "off_mean": 0.101,
+     "t": -0.011,
+     "flag": false
+    },
+    {
+     "agent": "kospi_sig",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 8,
+     "on_mean": -1.256,
+     "off_n": 161,
+     "off_mean": 0.168,
+     "t": -1.605,
+     "flag": false
+    },
+    {
+     "agent": "kospi_sig",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 8,
+     "on_mean": -0.133,
+     "off_n": 161,
+     "off_mean": 0.112,
+     "t": -0.301,
+     "flag": false
+    },
+    {
+     "agent": "kospi_sig",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 3,
+     "on_mean": -0.997,
+     "off_n": 166,
+     "off_mean": 0.12,
+     "t": -0.735,
+     "flag": false
+    },
+    {
+     "agent": "kospi_sig",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 2,
+     "on_mean": 1.272,
+     "off_n": 66,
+     "off_mean": 0.81,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "kospi_sig",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 3,
+     "on_mean": 0.725,
+     "off_n": 65,
+     "off_mean": 0.828,
+     "t": -0.109,
+     "flag": false
+    },
+    {
+     "agent": "kospi_sig",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 4,
+     "on_mean": 0.596,
+     "off_n": 64,
+     "off_mean": 0.838,
+     "t": -0.371,
+     "flag": false
+    },
+    {
+     "agent": "kospi_sig",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 2,
+     "on_mean": 0.424,
+     "off_n": 66,
+     "off_mean": 0.836,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "kospi_vrp",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 8,
+     "on_mean": -0.428,
+     "off_n": 173,
+     "off_mean": 0.038,
+     "t": -0.741,
+     "flag": false
+    },
+    {
+     "agent": "kospi_vrp",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 9,
+     "on_mean": 1.495,
+     "off_n": 172,
+     "off_mean": -0.06,
+     "t": 2.186,
+     "flag": false
+    },
+    {
+     "agent": "kospi_vrp",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 8,
+     "on_mean": 0.25,
+     "off_n": 173,
+     "off_mean": 0.007,
+     "t": 0.394,
+     "flag": false
+    },
+    {
+     "agent": "kospi_vrp",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 4,
+     "on_mean": 0.588,
+     "off_n": 177,
+     "off_mean": 0.004,
+     "t": 0.537,
+     "flag": false
+    },
+    {
+     "agent": "kospi_vrp",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 4,
+     "on_mean": -1.29,
+     "off_n": 69,
+     "off_mean": -0.167,
+     "t": -2.906,
+     "flag": true
+    },
+    {
+     "agent": "kospi_vrp",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 3,
+     "on_mean": 0.826,
+     "off_n": 70,
+     "off_mean": -0.274,
+     "t": 0.98,
+     "flag": false
+    },
+    {
+     "agent": "kospi_vrp",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 4,
+     "on_mean": -0.391,
+     "off_n": 69,
+     "off_mean": -0.219,
+     "t": -0.375,
+     "flag": false
+    },
+    {
+     "agent": "kospi_vrp",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 2,
+     "on_mean": -0.489,
+     "off_n": 71,
+     "off_mean": -0.221,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "lab",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": -1.769,
+     "off_n": 17,
+     "off_mean": 0.919,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "lab",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 1,
+     "on_mean": -0.067,
+     "off_n": 17,
+     "off_mean": 0.819,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "lab",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 1,
+     "on_mean": -0.067,
+     "off_n": 17,
+     "off_mean": 0.819,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "lab",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 18,
+     "off_mean": 0.77,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "lab",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": -1.769,
+     "off_n": 7,
+     "off_mean": 0.3,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "lab",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 1,
+     "on_mean": -0.067,
+     "off_n": 7,
+     "off_mean": 0.057,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "lab",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 1,
+     "on_mean": -0.067,
+     "off_n": 7,
+     "off_mean": 0.057,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "lab",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 8,
+     "off_mean": 0.041,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "fo",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 7,
+     "on_mean": -1.105,
+     "off_n": 168,
+     "off_mean": 0.024,
+     "t": -1.768,
+     "flag": false
+    },
+    {
+     "agent": "fo",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 8,
+     "on_mean": -0.546,
+     "off_n": 167,
+     "off_mean": 0.004,
+     "t": -0.727,
+     "flag": false
+    },
+    {
+     "agent": "fo",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 8,
+     "on_mean": -0.579,
+     "off_n": 167,
+     "off_mean": 0.006,
+     "t": -0.902,
+     "flag": false
+    },
+    {
+     "agent": "fo",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 3,
+     "on_mean": -1.695,
+     "off_n": 172,
+     "off_mean": 0.008,
+     "t": -2.307,
+     "flag": true
+    },
+    {
+     "agent": "fo",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 3,
+     "on_mean": -1.984,
+     "off_n": 71,
+     "off_mean": 0.6,
+     "t": -1.812,
+     "flag": false
+    },
+    {
+     "agent": "fo",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 4,
+     "on_mean": 0.617,
+     "off_n": 70,
+     "off_mean": 0.488,
+     "t": 0.133,
+     "flag": false
+    },
+    {
+     "agent": "fo",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 3,
+     "on_mean": 0.112,
+     "off_n": 71,
+     "off_mean": 0.511,
+     "t": -0.389,
+     "flag": false
+    },
+    {
+     "agent": "fo",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": -1.776,
+     "off_n": 73,
+     "off_mean": 0.526,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": 0.145,
+     "off_n": 6,
+     "off_mean": 2.579,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 7,
+     "off_mean": 2.231,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 1,
+     "on_mean": 0.145,
+     "off_n": 6,
+     "off_mean": 2.579,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": 0.145,
+     "off_n": 6,
+     "off_mean": 2.579,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": 0.145,
+     "off_n": 3,
+     "off_mean": 1.384,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 4,
+     "off_mean": 1.074,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 1,
+     "on_mean": 0.145,
+     "off_n": 3,
+     "off_mean": 1.384,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": 0.145,
+     "off_n": 3,
+     "off_mean": 1.384,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "theme",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 6,
+     "on_mean": -2.652,
+     "off_n": 120,
+     "off_mean": -0.955,
+     "t": -3.102,
+     "flag": true
+    },
+    {
+     "agent": "theme",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 6,
+     "on_mean": -1.699,
+     "off_n": 120,
+     "off_mean": -1.003,
+     "t": -0.616,
+     "flag": false
+    },
+    {
+     "agent": "theme",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 8,
+     "on_mean": -1.758,
+     "off_n": 118,
+     "off_mean": -0.987,
+     "t": -1.367,
+     "flag": false
+    },
+    {
+     "agent": "theme",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 4,
+     "on_mean": -2.791,
+     "off_n": 122,
+     "off_mean": -0.978,
+     "t": -2.969,
+     "flag": true
+    },
+    {
+     "agent": "theme",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 2,
+     "on_mean": -2.27,
+     "off_n": 48,
+     "off_mean": -0.941,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "theme",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 2,
+     "on_mean": -3.338,
+     "off_n": 48,
+     "off_mean": -0.897,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "theme",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 4,
+     "on_mean": -1.242,
+     "off_n": 46,
+     "off_mean": -0.973,
+     "t": -0.291,
+     "flag": false
+    },
+    {
+     "agent": "theme",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 2,
+     "on_mean": -2.27,
+     "off_n": 48,
+     "off_mean": -0.941,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "theme_eve",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": -1.043,
+     "off_n": 5,
+     "off_mean": 0.318,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "theme_eve",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 6,
+     "off_mean": 0.091,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "theme_eve",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 1,
+     "on_mean": -1.043,
+     "off_n": 5,
+     "off_mean": 0.318,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "theme_eve",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": -1.043,
+     "off_n": 5,
+     "off_mean": 0.318,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "theme_eve",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": -1.043,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "theme_eve",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 1,
+     "off_mean": -1.043,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "theme_eve",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 1,
+     "on_mean": -1.043,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "theme_eve",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": -1.043,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "stocks",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 3,
+     "on_mean": -0.73,
+     "off_n": 45,
+     "off_mean": 0.218,
+     "t": -1.337,
+     "flag": false
+    },
+    {
+     "agent": "stocks",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 48,
+     "off_mean": 0.159,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "stocks",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 3,
+     "on_mean": -0.73,
+     "off_n": 45,
+     "off_mean": 0.218,
+     "t": -1.337,
+     "flag": false
+    },
+    {
+     "agent": "stocks",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 3,
+     "on_mean": -0.73,
+     "off_n": 45,
+     "off_mean": 0.218,
+     "t": -1.337,
+     "flag": false
+    },
+    {
+     "agent": "stocks",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 3,
+     "on_mean": -0.73,
+     "off_n": 18,
+     "off_mean": 1.14,
+     "t": -1.464,
+     "flag": false
+    },
+    {
+     "agent": "stocks",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 21,
+     "off_mean": 0.873,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "stocks",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 3,
+     "on_mean": -0.73,
+     "off_n": 18,
+     "off_mean": 1.14,
+     "t": -1.464,
+     "flag": false
+    },
+    {
+     "agent": "stocks",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 3,
+     "on_mean": -0.73,
+     "off_n": 18,
+     "off_mean": 1.14,
+     "t": -1.464,
+     "flag": false
+    },
+    {
+     "agent": "stockpat",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 6,
+     "on_mean": -2.928,
+     "off_n": 254,
+     "off_mean": -0.88,
+     "t": -2.425,
+     "flag": true
+    },
+    {
+     "agent": "stockpat",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 13,
+     "on_mean": 3.338,
+     "off_n": 247,
+     "off_mean": -1.152,
+     "t": 2.568,
+     "flag": false
+    },
+    {
+     "agent": "stockpat",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 13,
+     "on_mean": 1.788,
+     "off_n": 247,
+     "off_mean": -1.07,
+     "t": 1.515,
+     "flag": false
+    },
+    {
+     "agent": "stockpat",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 3,
+     "on_mean": 12.621,
+     "off_n": 257,
+     "off_mean": -1.085,
+     "t": 9.4,
+     "flag": false
+    },
+    {
+     "agent": "stockpat",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 3,
+     "on_mean": -2.31,
+     "off_n": 101,
+     "off_mean": -0.73,
+     "t": -0.975,
+     "flag": false
+    },
+    {
+     "agent": "stockpat",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 4,
+     "on_mean": -1.502,
+     "off_n": 100,
+     "off_mean": -0.746,
+     "t": -1.54,
+     "flag": false
+    },
+    {
+     "agent": "stockpat",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 4,
+     "on_mean": -3.05,
+     "off_n": 100,
+     "off_mean": -0.684,
+     "t": -2.659,
+     "flag": true
+    },
+    {
+     "agent": "stockpat",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 104,
+     "off_mean": -0.775,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "ai",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "ai",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "ai",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "ai",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "ai",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "ai",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "ai",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "ai",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "open30",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 4,
+     "on_mean": -0.336,
+     "off_n": 106,
+     "off_mean": -0.153,
+     "t": -0.169,
+     "flag": false
+    },
+    {
+     "agent": "open30",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 6,
+     "on_mean": -0.953,
+     "off_n": 104,
+     "off_mean": -0.114,
+     "t": -0.682,
+     "flag": false
+    },
+    {
+     "agent": "open30",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 3,
+     "on_mean": 0.671,
+     "off_n": 107,
+     "off_mean": -0.183,
+     "t": 0.759,
+     "flag": false
+    },
+    {
+     "agent": "open30",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": 2.68,
+     "off_n": 109,
+     "off_mean": -0.186,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "open30",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 2,
+     "on_mean": -1.353,
+     "off_n": 42,
+     "off_mean": 0.475,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "open30",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 2,
+     "on_mean": -0.923,
+     "off_n": 42,
+     "off_mean": 0.454,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "open30",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 1,
+     "on_mean": -1.09,
+     "off_n": 43,
+     "off_mean": 0.426,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "open30",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 44,
+     "off_mean": 0.392,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "mom",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 3,
+     "on_mean": 0.428,
+     "off_n": 124,
+     "off_mean": -0.144,
+     "t": 0.707,
+     "flag": false
+    },
+    {
+     "agent": "mom",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 5,
+     "on_mean": 1.011,
+     "off_n": 122,
+     "off_mean": -0.177,
+     "t": 2.006,
+     "flag": false
+    },
+    {
+     "agent": "mom",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 7,
+     "on_mean": 0.437,
+     "off_n": 120,
+     "off_mean": -0.164,
+     "t": 1.199,
+     "flag": false
+    },
+    {
+     "agent": "mom",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 2,
+     "on_mean": 0.655,
+     "off_n": 125,
+     "off_mean": -0.143,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "mom",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": 2.007,
+     "off_n": 54,
+     "off_mean": -0.259,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "mom",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 2,
+     "on_mean": 0.73,
+     "off_n": 53,
+     "off_mean": -0.254,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "mom",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 2,
+     "on_mean": -0.256,
+     "off_n": 53,
+     "off_mean": -0.217,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "mom",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": 0.249,
+     "off_n": 54,
+     "off_mean": -0.227,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "fpanic",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": -1.653,
+     "off_n": 35,
+     "off_mean": -0.6,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "fpanic",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 1,
+     "on_mean": -0.067,
+     "off_n": 35,
+     "off_mean": -0.646,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "fpanic",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 1,
+     "on_mean": -0.067,
+     "off_n": 35,
+     "off_mean": -0.646,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "fpanic",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 36,
+     "off_mean": -0.63,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "fpanic",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 9,
+     "off_mean": -1.254,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "fpanic",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 9,
+     "off_mean": -1.254,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "fpanic",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 9,
+     "off_mean": -1.254,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "fpanic",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 9,
+     "off_mean": -1.254,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reentry",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 7,
+     "on_mean": -0.345,
+     "off_n": 175,
+     "off_mean": 0.179,
+     "t": -0.746,
+     "flag": false
+    },
+    {
+     "agent": "reentry",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 9,
+     "on_mean": 1.443,
+     "off_n": 173,
+     "off_mean": 0.092,
+     "t": 1.873,
+     "flag": false
+    },
+    {
+     "agent": "reentry",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 10,
+     "on_mean": 0.292,
+     "off_n": 172,
+     "off_mean": 0.151,
+     "t": 0.256,
+     "flag": false
+    },
+    {
+     "agent": "reentry",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 4,
+     "on_mean": 0.21,
+     "off_n": 178,
+     "off_mean": 0.157,
+     "t": 0.044,
+     "flag": false
+    },
+    {
+     "agent": "reentry",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 2,
+     "on_mean": -1.388,
+     "off_n": 44,
+     "off_mean": -0.249,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reentry",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 2,
+     "on_mean": 1.439,
+     "off_n": 44,
+     "off_mean": -0.378,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reentry",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 3,
+     "on_mean": -0.57,
+     "off_n": 43,
+     "off_mean": -0.28,
+     "t": -0.491,
+     "flag": false
+    },
+    {
+     "agent": "reentry",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": -1.123,
+     "off_n": 45,
+     "off_mean": -0.281,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "trend",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 9,
+     "on_mean": 0.484,
+     "off_n": 245,
+     "off_mean": 0.225,
+     "t": 0.455,
+     "flag": false
+    },
+    {
+     "agent": "trend",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 12,
+     "on_mean": 0.925,
+     "off_n": 242,
+     "off_mean": 0.2,
+     "t": 1.018,
+     "flag": false
+    },
+    {
+     "agent": "trend",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 13,
+     "on_mean": 0.897,
+     "off_n": 241,
+     "off_mean": 0.199,
+     "t": 1.445,
+     "flag": false
+    },
+    {
+     "agent": "trend",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 5,
+     "on_mean": 0.594,
+     "off_n": 249,
+     "off_mean": 0.227,
+     "t": 0.384,
+     "flag": false
+    },
+    {
+     "agent": "trend",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 4,
+     "on_mean": 1.109,
+     "off_n": 98,
+     "off_mean": 0.251,
+     "t": 2.983,
+     "flag": false
+    },
+    {
+     "agent": "trend",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 5,
+     "on_mean": 0.061,
+     "off_n": 97,
+     "off_mean": 0.297,
+     "t": -0.234,
+     "flag": false
+    },
+    {
+     "agent": "trend",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 5,
+     "on_mean": 0.748,
+     "off_n": 97,
+     "off_mean": 0.261,
+     "t": 1.052,
+     "flag": false
+    },
+    {
+     "agent": "trend",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 2,
+     "on_mean": 0.484,
+     "off_n": 100,
+     "off_mean": 0.281,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "am",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 4,
+     "on_mean": -0.686,
+     "off_n": 135,
+     "off_mean": 0.241,
+     "t": -1.714,
+     "flag": false
+    },
+    {
+     "agent": "am",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 8,
+     "on_mean": -1.581,
+     "off_n": 131,
+     "off_mean": 0.324,
+     "t": -2.264,
+     "flag": true
+    },
+    {
+     "agent": "am",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 7,
+     "on_mean": -0.201,
+     "off_n": 132,
+     "off_mean": 0.236,
+     "t": -0.501,
+     "flag": false
+    },
+    {
+     "agent": "am",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 2,
+     "on_mean": -2.139,
+     "off_n": 137,
+     "off_mean": 0.248,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "am",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 2,
+     "on_mean": -1.477,
+     "off_n": 58,
+     "off_mean": 0.358,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "am",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 4,
+     "on_mean": -0.725,
+     "off_n": 56,
+     "off_mean": 0.37,
+     "t": -1.158,
+     "flag": false
+    },
+    {
+     "agent": "am",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 3,
+     "on_mean": -0.341,
+     "off_n": 57,
+     "off_mean": 0.331,
+     "t": -1.608,
+     "flag": false
+    },
+    {
+     "agent": "am",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": -0.437,
+     "off_n": 59,
+     "off_mean": 0.31,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "labx",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": -1.769,
+     "off_n": 55,
+     "off_mean": 0.458,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "labx",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 3,
+     "on_mean": 0.507,
+     "off_n": 53,
+     "off_mean": 0.414,
+     "t": 0.19,
+     "flag": false
+    },
+    {
+     "agent": "labx",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 3,
+     "on_mean": -0.266,
+     "off_n": 53,
+     "off_mean": 0.457,
+     "t": -1.153,
+     "flag": false
+    },
+    {
+     "agent": "labx",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 56,
+     "off_mean": 0.419,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "labx",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": -1.769,
+     "off_n": 22,
+     "off_mean": -0.106,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "labx",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 1,
+     "on_mean": -0.067,
+     "off_n": 22,
+     "off_mean": -0.183,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "labx",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 1,
+     "on_mean": -0.067,
+     "off_n": 22,
+     "off_mean": -0.183,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "labx",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 23,
+     "off_mean": -0.178,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "prog",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 2,
+     "off_mean": -4.893,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "prog",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 2,
+     "off_mean": -4.893,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "prog",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 2,
+     "off_mean": -4.893,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "prog",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 2,
+     "off_mean": -4.893,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "prog",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "prog",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "prog",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "prog",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "spot",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "spot",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "spot",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "spot",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "spot",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "spot",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "spot",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "spot",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money_ind",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 4,
+     "off_mean": 0.136,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money_ind",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 4,
+     "off_mean": 0.136,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money_ind",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 4,
+     "off_mean": 0.136,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money_ind",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 4,
+     "off_mean": 0.136,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money_ind",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 2,
+     "off_mean": 0.891,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money_ind",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 2,
+     "off_mean": 0.891,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money_ind",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 2,
+     "off_mean": 0.891,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "money_ind",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 2,
+     "off_mean": 0.891,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_mid",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_mid",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_mid",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_mid",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_mid",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_mid",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_mid",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "reach_mid",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_width",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 6,
+     "on_mean": -0.956,
+     "off_n": 140,
+     "off_mean": -0.104,
+     "t": -1.89,
+     "flag": false
+    },
+    {
+     "agent": "opt_width",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 5,
+     "on_mean": 0.064,
+     "off_n": 141,
+     "off_mean": -0.146,
+     "t": 0.37,
+     "flag": false
+    },
+    {
+     "agent": "opt_width",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 3,
+     "on_mean": -0.561,
+     "off_n": 143,
+     "off_mean": -0.13,
+     "t": -0.64,
+     "flag": false
+    },
+    {
+     "agent": "opt_width",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": -1.544,
+     "off_n": 145,
+     "off_mean": -0.129,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_width",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 2,
+     "on_mean": -0.152,
+     "off_n": 64,
+     "off_mean": -0.06,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_width",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 2,
+     "on_mean": 1.089,
+     "off_n": 64,
+     "off_mean": -0.099,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_width",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 1,
+     "on_mean": -0.848,
+     "off_n": 65,
+     "off_mean": -0.051,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_width",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 66,
+     "off_mean": -0.063,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_implied",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 5,
+     "on_mean": 0.618,
+     "off_n": 97,
+     "off_mean": 0.066,
+     "t": 0.82,
+     "flag": false
+    },
+    {
+     "agent": "opt_implied",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 4,
+     "on_mean": -0.31,
+     "off_n": 98,
+     "off_mean": 0.11,
+     "t": -1.112,
+     "flag": false
+    },
+    {
+     "agent": "opt_implied",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 3,
+     "on_mean": -0.165,
+     "off_n": 99,
+     "off_mean": 0.101,
+     "t": -0.561,
+     "flag": false
+    },
+    {
+     "agent": "opt_implied",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": -0.355,
+     "off_n": 101,
+     "off_mean": 0.098,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_implied",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 2,
+     "on_mean": 0.068,
+     "off_n": 40,
+     "off_mean": -0.056,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_implied",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 2,
+     "on_mean": 0.15,
+     "off_n": 40,
+     "off_mean": -0.06,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_implied",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 2,
+     "on_mean": -0.602,
+     "off_n": 40,
+     "off_mean": -0.023,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_implied",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": -0.355,
+     "off_n": 41,
+     "off_mean": -0.043,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_edge",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 1,
+     "on_mean": 0.135,
+     "off_n": 5,
+     "off_mean": -0.378,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_edge",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 6,
+     "off_mean": -0.293,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_edge",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 6,
+     "off_mean": -0.293,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_edge",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 6,
+     "off_mean": -0.293,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_edge",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_edge",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_edge",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_edge",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 0,
+     "on_mean": null,
+     "off_n": 0,
+     "off_mean": null,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_dir",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 7,
+     "on_mean": -0.35,
+     "off_n": 174,
+     "off_mean": 0.048,
+     "t": -1.326,
+     "flag": false
+    },
+    {
+     "agent": "opt_dir",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 8,
+     "on_mean": -0.139,
+     "off_n": 173,
+     "off_mean": 0.04,
+     "t": -0.465,
+     "flag": false
+    },
+    {
+     "agent": "opt_dir",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 4,
+     "on_mean": -0.592,
+     "off_n": 177,
+     "off_mean": 0.046,
+     "t": -3.378,
+     "flag": true
+    },
+    {
+     "agent": "opt_dir",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 2,
+     "on_mean": -0.834,
+     "off_n": 179,
+     "off_mean": 0.042,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_dir",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 3,
+     "on_mean": -0.677,
+     "off_n": 73,
+     "off_mean": 0.01,
+     "t": -3.853,
+     "flag": true
+    },
+    {
+     "agent": "opt_dir",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 3,
+     "on_mean": 0.384,
+     "off_n": 73,
+     "off_mean": -0.034,
+     "t": 0.415,
+     "flag": false
+    },
+    {
+     "agent": "opt_dir",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 2,
+     "on_mean": -0.63,
+     "off_n": 74,
+     "off_mean": -0.001,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_dir",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": -0.749,
+     "off_n": 75,
+     "off_mean": -0.008,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_cal",
+     "part": "전체",
+     "event": "FOMC 다음 날",
+     "on_n": 8,
+     "on_mean": 0.57,
+     "off_n": 76,
+     "off_mean": 0.207,
+     "t": 0.848,
+     "flag": false
+    },
+    {
+     "agent": "opt_cal",
+     "part": "전체",
+     "event": "CPI 다음 날",
+     "on_n": 4,
+     "on_mean": 0.795,
+     "off_n": 80,
+     "off_mean": 0.214,
+     "t": 1.213,
+     "flag": false
+    },
+    {
+     "agent": "opt_cal",
+     "part": "전체",
+     "event": "옵션 만기일(월물)",
+     "on_n": 4,
+     "on_mean": 0.851,
+     "off_n": 80,
+     "off_mean": 0.211,
+     "t": 2.192,
+     "flag": false
+    },
+    {
+     "agent": "opt_cal",
+     "part": "전체",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 2,
+     "on_mean": 0.932,
+     "off_n": 82,
+     "off_mean": 0.225,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_cal",
+     "part": "뒤 구간",
+     "event": "FOMC 다음 날",
+     "on_n": 3,
+     "on_mean": 0.349,
+     "off_n": 31,
+     "off_mean": -0.13,
+     "t": 1.831,
+     "flag": false
+    },
+    {
+     "agent": "opt_cal",
+     "part": "뒤 구간",
+     "event": "CPI 다음 날",
+     "on_n": 2,
+     "on_mean": 0.524,
+     "off_n": 32,
+     "off_mean": -0.126,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_cal",
+     "part": "뒤 구간",
+     "event": "옵션 만기일(월물)",
+     "on_n": 2,
+     "on_mean": 0.584,
+     "off_n": 32,
+     "off_mean": -0.13,
+     "t": null,
+     "flag": false
+    },
+    {
+     "agent": "opt_cal",
+     "part": "뒤 구간",
+     "event": "동시 만기일(3·6·9·12월)",
+     "on_n": 1,
+     "on_mean": 0.338,
+     "off_n": 33,
+     "off_mean": -0.101,
+     "t": null,
+     "flag": false
+    }
+   ],
+   "flags": [
+    [
+     "reach_eve",
+     "뒤 구간",
+     "FOMC 다음 날",
+     3,
+     -1.286,
+     -2.194
+    ],
+    [
+     "reach_pre",
+     "전체",
+     "동시 만기일(3·6·9·12월)",
+     4,
+     -1.692,
+     -2.307
+    ],
+    [
+     "reach_pre",
+     "뒤 구간",
+     "옵션 만기일(월물)",
+     4,
+     -0.537,
+     -2.359
+    ],
+    [
+     "reach_post",
+     "전체",
+     "동시 만기일(3·6·9·12월)",
+     4,
+     -2.061,
+     -2.215
+    ],
+    [
+     "reach_post",
+     "뒤 구간",
+     "FOMC 다음 날",
+     3,
+     -1.493,
+     -2.434
+    ],
+    [
+     "reach_fade",
+     "전체",
+     "CPI 다음 날",
+     3,
+     -0.782,
+     -2.464
+    ],
+    [
+     "kospi_vrp",
+     "뒤 구간",
+     "FOMC 다음 날",
+     4,
+     -1.29,
+     -2.906
+    ],
+    [
+     "fo",
+     "전체",
+     "동시 만기일(3·6·9·12월)",
+     3,
+     -1.695,
+     -2.307
+    ],
+    [
+     "theme",
+     "전체",
+     "FOMC 다음 날",
+     6,
+     -2.652,
+     -3.102
+    ],
+    [
+     "theme",
+     "전체",
+     "동시 만기일(3·6·9·12월)",
+     4,
+     -2.791,
+     -2.969
+    ],
+    [
+     "stockpat",
+     "전체",
+     "FOMC 다음 날",
+     6,
+     -2.928,
+     -2.425
+    ],
+    [
+     "stockpat",
+     "뒤 구간",
+     "옵션 만기일(월물)",
+     4,
+     -3.05,
+     -2.659
+    ],
+    [
+     "am",
+     "전체",
+     "CPI 다음 날",
+     8,
+     -1.581,
+     -2.264
+    ],
+    [
+     "opt_dir",
+     "전체",
+     "옵션 만기일(월물)",
+     4,
+     -0.592,
+     -3.378
+    ],
+    [
+     "opt_dir",
+     "뒤 구간",
+     "FOMC 다음 날",
+     3,
+     -0.677,
+     -3.853
+    ]
+   ],
+   "_sec": 0
+  }
+ }
+}
