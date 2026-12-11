@@ -184,6 +184,22 @@ def fo_plans(X, d, p):
     return [pl] if pl else []
 
 
+# R-34(2026-12-11 사용자 요청 "연구소 할 일 진행"): 야간선물이 크게 오른 날 아침에 사는 3종목.
+#   종목은 2026-12-11 분석(stockfit-1211 가지 — 분봉 1년, 코스피 상위 200·방어종목 245개 가운데 '야간선물 +0.7% 이상 날 09:00→11:00'
+#   비용 뒤 성적이 앞 60%·뒤 40% 모두 플러스인 종목)에서 고른 것. 지난 날을 본 뒤 고른 종목이라 판정은 등록 다음 거래일부터의 실전으로만 한다.
+FO_STK = [('272210', '한화시스템'), ('009420', '한올바이오파마'), ('079550', 'LIG디펜스앤에어로스페이스')]
+
+
+def fo_stk_plans(X, d, p):
+    f = X.feat.get(d)
+    if not f: return []
+    v = f['night']
+    if v != v or v < p['th'] or p['t_out'] <= p['t_in']: return []
+    note = f"야간선물 {v:+.2f}% · 간밤 S&P500 {f['us_on']:+.2f}%"
+    return [dict(inst='STK:' + c, side=1, t_in=p['t_in'], t_out=p['t_out'], dir=1, sl_pct=p['sl'] or None, note=f'{note} → {n}',
+                 alt=dict(inst='K200', t_out=p['t_out'], sl=0, long_only=True)) for c, n in FO_STK]
+
+
 # ---------------------------------------------------------------- 08:10판(NXT 프리마켓) · 20:10판(야간선물)
 def nxt_plans(X, d, p):
     f = X.feat.get(d); day = X.day('NXTB', d)
@@ -561,6 +577,11 @@ AGENTS = [
          desc='야간선물·간밤 S&P500 등락이 클 때 그 방향을 따라가거나(순방향) 거꾸로(역방향) 들어간다. 08:46 진입은 선물만.',
          default=G(src='야간선물', th=0.7, veh='fut', t_in=84600, t_out=110000, sl=0, mode='순방향'),
          grid=G(src=['야간선물', '간밤 S&P500', '둘의 평균'], th=[0.3, 0.7, 1.5], veh=['lev', 'fut'], t_in=[84600, 90100, 93000], t_out=[93000, 110000, T_OUT], sl=SL, mode=MODE)),
+    dict(id='fo_stk', board='선물옵션', name='야간선물 매수 날 3종목(R-34)', time='06:50', plans=fo_stk_plans, stock=True,
+         desc='야간선물이 기준 이상 오른 날 09:00 에 한화시스템·한올바이오파마·LIG디펜스앤에어로스페이스를 종목마다 사서 그날 판다. '
+              '3종목은 2026-12-11 사용자 요청 분석(분봉 1년)에서 고른 것이라 지난 날 성적은 좋게 나오게 되어 있다 — 판정은 등록 다음 거래일부터의 실전으로만(R-34).',
+         default=G(th=0.7, t_in=90000, t_out=110000, sl=0),
+         grid=G(th=[0.3, 0.7, 1.5], t_in=[90000], t_out=[110000, T_OUT, 153000], sl=[0, 2.0, 3.0])),   # 153000 = 15:30 마감 단일가(R-23 과 같음)
     dict(id='money', board='돈의 흐름', name='장중 선물 외국인 수급', time='장중', dir=money_dir, plans=money_plans, known=lambda p: hms(sec(p['t_in']) + 60),
          desc='그 시각까지 코스피200 선물 외국인 누적 순매수(또는 30분 변화)가 클 때 그 방향으로 들어간다.',
          default=G(kind='누적', th=300, t_in=100000, veh='fut', sl=0, mode='순방향'),
@@ -667,7 +688,7 @@ ENSEMBLE = dict(id='ensemble', board='통합(전 대시보드)', name='방향 �
 TREND_PICK = dict(id='trend_pick', board='통합(전 대시보드)', name='큰 흐름 따라 에이전트 고르기', time='전 거래일 저녁',
                   desc='매달 첫 거래일에 큰 흐름이 상승인 날과 하락인 날을 나눠, 그 전 W 거래일 동안 같은 흐름의 날에 성적이 좋았던 에이전트 K개(8일 이상 · 평균 > 0)를 고르고, 그 달에는 그날 흐름에 맞는 에이전트의 거래를 그대로 따른다(같은 거래가 겹치면 한 번). 2026-12-10 사용자 요청.',
                   default=G(sig='vote3', K=3, W=120), grid=G(sig=['vote3', 'ema67', 'regime_px'], K=[1, 3], W=[60, 120]),
-                  members=[a['id'] for a in AGENTS if not a.get('base') and not a.get('opt') and a['id'] != 'stockpat'])
+                  members=[a['id'] for a in AGENTS if not a.get('base') and not a.get('opt') and a['id'] not in ('stockpat', 'fo_stk')])   # fo_stk(R-34)는 지난 날을 본 뒤 고른 종목이라 뺀다
 
 
 def variants(a):
