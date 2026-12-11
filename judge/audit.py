@@ -605,7 +605,7 @@ def main():
         for tk, g in fb.groupby('tkey'):
             g = g.sort_values('target').reset_index(drop=True); bc = g.base_close.to_numpy(float)
             lo = g.l_lo.to_numpy(float) / bc * 100 - 100; hi = g.l_hi.to_numpy(float) / bc * 100 - 100; md = g.pred_l.to_numpy(float) / bc * 100 - 100
-            y = g.act_l.to_numpy(float) / bc * 100 - 100; err = y - md; tg = g.target.astype(str).to_numpy(); bd = g.base_date.astype(str).to_numpy(); nn = len(g)
+            y = g.act_l.to_numpy(float) / bc * 100 - 100; err = y - md; tg = g.target.astype(str).to_numpy().astype('U10'); bd = g.base_date.astype(str).to_numpy().astype('U10'); nn = len(g)
             isc = lambda L_, H_: (H_ - L_) + (2 / 0.2) * np.maximum(L_ - y, 0) + (2 / 0.2) * np.maximum(y - H_, 0)
             b0 = isc(lo, hi)
             for N in (20, 60, 120):
