@@ -314,7 +314,9 @@
     "paper",
     "paper-long",
     "paper-opt0",
-    "paper-try"
+    "paper-try",
+    "paper-research",
+    "paper-research-r36"
    ],
    "claude_tasks": [
     "모의투자 연구소"
@@ -536,7 +538,9 @@
     "combine-study",
     "reach-probe",
     "research-reentry",
-    "research-foreign"
+    "research-foreign",
+    "stockfit",
+    "stocktest"
    ],
    "fresh": []
   }
