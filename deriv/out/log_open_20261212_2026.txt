@@ -1,0 +1,10 @@
+[20:26:17] 시작 ['open'] · 2026-12-12 20:26 KST · KRX 로그인 없음
+[20:26:21] 공개 API 받을 날: 선물 근월물 ['2026-12-11'] · 옵션 행사가별 ['2026-12-11']
+[20:26:25] 공개 API 옵션 2026-12-11: 월물 884 · 위클리 목 228 · 위클리 월 228행
+[20:26:25] 저장 fut_front_daily.csv 7351행 — KRX 공개 API 2026/12/11
+[20:26:37] 저장 opt_chainx_daily.csv.gz 1586582행 — KRX 공개 API 2026-12-11
+[20:26:38] 저장 opt_chainwt_daily.csv.gz 123500행 — KRX 공개 API 2026-12-11
+[20:26:39] 저장 opt_chainwm_daily.csv.gz 103608행 — KRX 공개 API 2026-12-11
+[20:26:40] 저장 k200_long.csv 7767행 — KRX 공개 API 거래량·거래대금·시가총액 1일(코스피200)
+[20:26:41] 저장 kospi_long.csv 7767행 — KRX 공개 API 거래량·거래대금·시가총액 1일(코스피(외국주포함))
+[20:26:41] 바뀐 파일: fut_front_daily.csv: KRX 공개 API 2026/12/11; opt_chainx_daily.csv.gz: KRX 공개 API 2026-12-11; opt_chainwt_daily.csv.gz: KRX 공개 API 2026-12-11; opt_chainwm_daily.csv.gz: KRX 공개 API 2026-12-11; k200_long.csv: KRX 공개 API 거래량·거래대금·시가총액 1일(코스피200); kospi_long.csv: KRX 공개 API 거래량·거래대금·시가총액 1일(코스피(외국주포함))
