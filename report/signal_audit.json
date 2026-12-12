@@ -1,7 +1,7 @@
 {
- "made": "2026-12-06 03:14",
- "data_end": "2026-12-04",
- "signals": 457,
+ "made": "2026-12-13 03:14",
+ "data_end": "2026-12-11",
+ "signals": 458,
  "eras": [
   {
    "label": "매도 민감형",
@@ -44,15 +44,15 @@
    "n5": 0,
    "hit5": null,
    "mean5": null,
-   "base5": 59.1,
+   "base5": 59.3,
    "n10": 0,
    "hit10": null,
    "mean10": null,
-   "base10": 70.6,
+   "base10": 54.5,
    "n20": 0,
    "hit20": null,
    "mean20": null,
-   "base20": 71.4
+   "base20": 58.3
   },
   {
    "label": "매도 엄격형",
@@ -95,15 +95,15 @@
    "n5": 0,
    "hit5": null,
    "mean5": null,
-   "base5": 59.1,
+   "base5": 59.3,
    "n10": 0,
    "hit10": null,
    "mean10": null,
-   "base10": 70.6,
+   "base10": 54.5,
    "n20": 0,
    "hit20": null,
    "mean20": null,
-   "base20": 71.4
+   "base20": 58.3
   },
   {
    "label": "매도 중간형",
@@ -146,15 +146,15 @@
    "n5": 0,
    "hit5": null,
    "mean5": null,
-   "base5": 59.1,
+   "base5": 59.3,
    "n10": 0,
    "hit10": null,
    "mean10": null,
-   "base10": 70.6,
+   "base10": 54.5,
    "n20": 0,
    "hit20": null,
    "mean20": null,
-   "base20": 71.4
+   "base20": 58.3
   },
   {
    "label": "매도 최적화 1위",
@@ -197,15 +197,15 @@
    "n5": 0,
    "hit5": null,
    "mean5": null,
-   "base5": 59.1,
+   "base5": 59.3,
    "n10": 0,
    "hit10": null,
    "mean10": null,
-   "base10": 70.6,
+   "base10": 54.5,
    "n20": 0,
    "hit20": null,
    "mean20": null,
-   "base20": 71.4
+   "base20": 58.3
   },
   {
    "label": "매도 최적화 2위",
@@ -248,15 +248,15 @@
    "n5": 0,
    "hit5": null,
    "mean5": null,
-   "base5": 59.1,
+   "base5": 59.3,
    "n10": 0,
    "hit10": null,
    "mean10": null,
-   "base10": 70.6,
+   "base10": 54.5,
    "n20": 0,
    "hit20": null,
    "mean20": null,
-   "base20": 71.4
+   "base20": 58.3
   },
   {
    "label": "매도 최적화 3위",
@@ -296,18 +296,18 @@
    "label": "매도 최적화 3위",
    "era": "실제 알림 뒤(2026-10-28~)",
    "signals": 3,
-   "n5": 2,
-   "hit5": 50.0,
-   "mean5": 3.25,
-   "base5": 59.1,
+   "n5": 3,
+   "hit5": 66.7,
+   "mean5": 3.29,
+   "base5": 59.3,
    "n10": 2,
    "hit10": 50.0,
    "mean10": 2.84,
-   "base10": 70.6,
+   "base10": 54.5,
    "n20": 1,
    "hit20": 100.0,
    "mean20": 6.45,
-   "base20": 71.4
+   "base20": 58.3
   },
   {
    "label": "매수 4일선 이격",
@@ -346,19 +346,19 @@
   {
    "label": "매수 4일선 이격",
    "era": "실제 알림 뒤(2026-10-28~)",
-   "signals": 1,
+   "signals": 2,
    "n5": 1,
    "hit5": 100.0,
    "mean5": 4.56,
-   "base5": 40.9,
+   "base5": 40.7,
    "n10": 1,
    "hit10": 0.0,
    "mean10": -3.75,
-   "base10": 29.4,
+   "base10": 45.5,
    "n20": 1,
    "hit20": 100.0,
    "mean20": 3.59,
-   "base20": 28.6
+   "base20": 41.7
   },
   {
    "label": "매수 민감형",
@@ -401,15 +401,15 @@
    "n5": 0,
    "hit5": null,
    "mean5": null,
-   "base5": 40.9,
+   "base5": 40.7,
    "n10": 0,
    "hit10": null,
    "mean10": null,
-   "base10": 29.4,
+   "base10": 45.5,
    "n20": 0,
    "hit20": null,
    "mean20": null,
-   "base20": 28.6
+   "base20": 41.7
   },
   {
    "label": "매수 엄격형",
@@ -452,15 +452,15 @@
    "n5": 2,
    "hit5": 50.0,
    "mean5": -1.37,
-   "base5": 40.9,
+   "base5": 40.7,
    "n10": 2,
    "hit10": 50.0,
    "mean10": 0.9,
-   "base10": 29.4,
+   "base10": 45.5,
    "n20": 1,
    "hit20": 100.0,
    "mean20": 3.59,
-   "base20": 28.6
+   "base20": 41.7
   },
   {
    "label": "매수 중간형",
@@ -503,15 +503,15 @@
    "n5": 0,
    "hit5": null,
    "mean5": null,
-   "base5": 40.9,
+   "base5": 40.7,
    "n10": 0,
    "hit10": null,
    "mean10": null,
-   "base10": 29.4,
+   "base10": 45.5,
    "n20": 0,
    "hit20": null,
    "mean20": null,
-   "base20": 28.6
+   "base20": 41.7
   },
   {
    "label": "매수 최적화 1위",
@@ -554,15 +554,15 @@
    "n5": 0,
    "hit5": null,
    "mean5": null,
-   "base5": 40.9,
+   "base5": 40.7,
    "n10": 0,
    "hit10": null,
    "mean10": null,
-   "base10": 29.4,
+   "base10": 45.5,
    "n20": 0,
    "hit20": null,
    "mean20": null,
-   "base20": 28.6
+   "base20": 41.7
   },
   {
    "label": "매수 최적화 2위",
@@ -605,15 +605,15 @@
    "n5": 0,
    "hit5": null,
    "mean5": null,
-   "base5": 40.9,
+   "base5": 40.7,
    "n10": 0,
    "hit10": null,
    "mean10": null,
-   "base10": 29.4,
+   "base10": 45.5,
    "n20": 0,
    "hit20": null,
    "mean20": null,
-   "base20": 28.6
+   "base20": 41.7
   },
   {
    "label": "매수 최적화 3위",
@@ -653,18 +653,18 @@
    "label": "매수 최적화 3위",
    "era": "실제 알림 뒤(2026-10-28~)",
    "signals": 1,
-   "n5": 0,
-   "hit5": null,
-   "mean5": null,
-   "base5": 40.9,
+   "n5": 1,
+   "hit5": 100.0,
+   "mean5": 0.83,
+   "base5": 40.7,
    "n10": 0,
    "hit10": null,
    "mean10": null,
-   "base10": 29.4,
+   "base10": 45.5,
    "n20": 0,
    "hit20": null,
    "mean20": null,
-   "base20": 28.6
+   "base20": 41.7
   }
  ],
  "placebo": [
@@ -672,7 +672,7 @@
    "label": "매도 민감형",
    "n10": 31,
    "hit10": 48.4,
-   "fake_mean10": 39.7,
+   "fake_mean10": 39.5,
    "fake_ge10": 18.8,
    "n20": 31,
    "hit20": 54.8,
@@ -683,7 +683,7 @@
    "label": "매도 엄격형",
    "n10": 10,
    "hit10": 80.0,
-   "fake_mean10": 45.0,
+   "fake_mean10": 44.6,
    "fake_ge10": 1.0,
    "n20": 10,
    "hit20": 70.0,
@@ -694,11 +694,11 @@
    "label": "매도 중간형",
    "n10": 10,
    "hit10": 60.0,
-   "fake_mean10": 49.3,
+   "fake_mean10": 48.8,
    "fake_ge10": 32.7,
    "n20": 10,
    "hit20": 60.0,
-   "fake_mean20": 51.9,
+   "fake_mean20": 51.8,
    "fake_ge20": 38.6
   },
   {
@@ -738,51 +738,51 @@
    "label": "매수 4일선 이격",
    "n10": 89,
    "hit10": 66.3,
-   "fake_mean10": 54.6,
+   "fake_mean10": 54.8,
    "fake_ge10": 2.0,
    "n20": 89,
    "hit20": 64.0,
    "fake_mean20": 55.9,
-   "fake_ge20": 2.0
+   "fake_ge20": 4.0
   },
   {
    "label": "매수 민감형",
    "n10": 19,
    "hit10": 57.9,
-   "fake_mean10": 56.1,
-   "fake_ge10": 45.5,
+   "fake_mean10": 56.4,
+   "fake_ge10": 47.5,
    "n20": 19,
    "hit20": 73.7,
-   "fake_mean20": 57.1,
+   "fake_mean20": 57.2,
    "fake_ge20": 12.9
   },
   {
    "label": "매수 엄격형",
    "n10": 7,
    "hit10": 85.7,
-   "fake_mean10": 63.2,
+   "fake_mean10": 63.5,
    "fake_ge10": 15.8,
    "n20": 6,
    "hit20": 100.0,
-   "fake_mean20": 63.6,
+   "fake_mean20": 63.9,
    "fake_ge20": 20.8
   },
   {
    "label": "매수 중간형",
    "n10": 9,
    "hit10": 66.7,
-   "fake_mean10": 56.9,
+   "fake_mean10": 57.5,
    "fake_ge10": 37.6,
    "n20": 9,
    "hit20": 77.8,
-   "fake_mean20": 58.2,
+   "fake_mean20": 58.4,
    "fake_ge20": 10.9
   },
   {
    "label": "매수 최적화 1위",
    "n10": 50,
    "hit10": 74.0,
-   "fake_mean10": 59.9,
+   "fake_mean10": 60.0,
    "fake_ge10": 1.0,
    "n20": 50,
    "hit20": 76.0,
@@ -793,7 +793,7 @@
    "label": "매수 최적화 2위",
    "n10": 69,
    "hit10": 65.2,
-   "fake_mean10": 58.4,
+   "fake_mean10": 58.5,
    "fake_ge10": 15.8,
    "n20": 69,
    "hit20": 75.4,
@@ -804,7 +804,7 @@
    "label": "매수 최적화 3위",
    "n10": 13,
    "hit10": 76.9,
-   "fake_mean10": 60.7,
+   "fake_mean10": 60.9,
    "fake_ge10": 15.8,
    "n20": 13,
    "hit20": 92.3,
@@ -813,10 +813,18 @@
   }
  ],
  "history": {
-  "commits": 112,
+  "commits": 135,
   "vanished": [
    [
     "2026-11-13",
+    "매수 최적화 2위"
+   ],
+   [
+    "2026-12-08",
+    "매수 최적화 2위"
+   ],
+   [
+    "2026-12-11",
     "매수 최적화 2위"
    ]
   ],
@@ -859,5 +867,5 @@
    "n_cut": 447
   }
  ],
- "problems": 2
+ "problems": 4
 }
