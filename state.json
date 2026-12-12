@@ -1,10 +1,8 @@
 {
  "v": 2,
- "asof": "2026-12-11 18:08 KST",
- "complete": "2026-12-10",
- "partial": [
-  "2026-12-11"
- ],
+ "asof": "2026-12-12 10:13 KST",
+ "complete": "2026-12-11",
+ "partial": [],
  "x_days": 19,
  "d_days": 20,
  "win": {
@@ -92,8 +90,7 @@
   ]
  },
  "wrote": [
-  "x 2026-12-11",
-  "d 2026-12-11"
+  "x 2026-12-11"
  ],
  "short": [],
  "late_dropped": 0,
@@ -101,7 +98,7 @@
   "compared": 0,
   "changed": 0
  },
- "calls": 64,
+ "calls": 152,
  "errors": 0,
  "syms": [
   "QQQ",
