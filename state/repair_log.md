@@ -2,6 +2,23 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-12 09:49~09:52 KST · upgrade:U-1212-2 · 업그레이드 U-1212-2 · X-Ray 신호 검증
+
+- **열린 요청 1건 처리**: 고장 요청 없음, 모의투자 연구소 항목 없음.
+- **문제**: 감시(`watchdog.py`)가 X-Ray 채점(`xray.yml`)을 보지 않음 — 12/11 첫날 16:47 예약이 돌지 않았는데 감시가 몰랐음(ops-audit 12/12 07:18 `coverage.unwatched = ['xray.yml']`).
+- **원인**: `RUNS` 목록에 `xray.yml` 줄이 없음(12/11 새로 만든 워크플로).
+- **한 일**: `do` 그대로 `RUNS` 끝에 한 줄 추가 — 커밋 1862d80.
+- **확인**: ⓐ `python3 -m py_compile watchdog.py` 통과. ⓑ `RUNS` 52 → 53, `run:xray` 있음. ⓒ 저장소 사본에서 `WATCHDOG_DRY=1 python3 watchdog.py`(실제 GitHub 자료, 다시 돌리기 없음): "항목 77개 · 열린 문제 0개 · 알림 0통 · 확인 불가 0개" — `run:xray` 문제 없음. ⓓ 감사(`ops/audit.py` `coverage()`)와 같은 식으로 셈: unwatched 0. 다음 ops-audit 에서 최종 확인.
+- **본 것**: xray 의 예약 실행은 지금까지 1건뿐 — 12/11 16:47 예약이 **17시간 4분 늦게** 12/12 09:51 시작(48908750596)해 첫 단계 「깨우기 중복 확인」에서 스스로 취소(정상 동작). 시간 초과가 아닌 취소라 감시는 실패로 세지 않음. 12/11 손 실행 6번(마지막 22:53, 48796470824)은 모두 성공. `event='schedule'` 이라 손 실행은 세지 않고 예약·깨우기 실행만 봄.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `watchdog.py` `RUNS` | 52줄 — `xray.yml` 없음 | 53줄 — `run:xray`(xray.yml · main · need 1 · grace_h 0 · 다시 돌리기 허용 · 수리 요청 · 예약·깨우기 실행만) |
+| `xray.yml` · `xray/rules.json` · RULES_SHA · `xray/analyze.py` · 깨우기 표 · `FRESH` | 그대로 | 수정 없음 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+| `ops/upgrade_queue.json` U-1212-2 | open | done |
+| 수리 요청 `upgrade:U-1212-2` | 열림 | `ops-sync` 가 queue push 를 받아 뺌(직접 고치지 않음) |
+
 ## 2026-12-11 20:49~21:20 KST · upgrade:U-1210-4 · U-1211-3 · 업그레이드 2건(장중 수급 수집기 · 종목 패턴 저장 방식)
 
 - **열린 요청 2건 모두 처리**: 고장 요청 없음, 모의투자 연구소 항목 없음. `created` 순서(U-1210-4 → U-1211-3).
