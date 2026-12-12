@@ -1590,18 +1590,18 @@
   {
    "id": "U-1212-2",
    "created": "2026-12-12 08:52",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "X-Ray 신호 검증",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "감시에 X-Ray 채점(xray) 넣기 — 첫날 16:47 예약이 안 돌았는데 감시가 몰랐음",
    "evidence": "ops-audit(12/12 07:18) coverage.unwatched = ['xray.yml'](하나뿐). watchdog.py RUNS 에 xray 없음(grep). 12/11 첫날 16:47 GitHub 예약이 돌지 않아(audit schedule 0/1) 대화가 손으로 네 번 부르고 22:37 깨우기 표에 넣음(eec70a1·dcc79e9) — 7일 6번 모두 손 실행, 채점 xray/results/score.json 12/11 22:53. X-Ray 검증 1차(12/17)·2차(12/24) 보고 예약이 이 채점을 읽음. xray.yml 은 xray-data 기록과 main 공식 종가만 읽음(머리글: 한국투자·KRX 호출 없음).",
    "do": "watchdog.py RUNS 에 한 줄만 더함: dict(key='run:xray', wf='xray.yml', br='main', label='X-Ray 신호 채점(평일 16:47)', need=1, grace_h=0, rerun=True, repair=True, event='schedule', why='기록·공식 종가만 읽어 다시 돌려도 안전 — 한국투자·KRX 안 부름')   # 2026-12-12 업그레이드 요청 U-1212-2 — U-1211-2 의 money-roll 줄과 같은 꼴(event schedule 은 깨우기 실행도 셈). xray.yml·xray/rules.json·RULES_SHA·xray/analyze.py·깨우기 표·FRESH 목록은 건드리지 않음.",
    "check": "python3 -m py_compile watchdog.py. WATCHDOG_DRY=1 로 실제 자료에 돌려 RUNS 항목 수가 1 늘고 run:xray 가 문제 없음(12/11 22:53 성공 실행). 다음 ops-audit 의 coverage.unwatched 가 빈 목록.",
    "effect": "감시 밖 워크플로 1 → 0. X-Ray 채점이 빠지거나 실패하면 1시간 안에 다시 돌리고 알림 — 12/17·12/24 검증 보고 전에 빠진 날을 앎. 카톡은 문제 있을 때만.",
-   "result": "",
-   "updated": ""
+   "result": "watchdog.py RUNS 에 run:xray 한 줄 추가(do 그대로, 커밋 1862d80). 확인: py_compile 통과 · RUNS 52→53 · WATCHDOG_DRY=1 실제 자료 실행 \"항목 77개 · 열린 문제 0 · 확인 불가 0\"(run:xray 문제 없음 — 예약 실행은 12/12 09:51 늦게 온 16:47 예약 1건이 깨우기 중복 확인으로 스스로 취소, 실패로 세지 않음) · 감사 coverage 식으로 셈 unwatched 0. 다음 ops-audit 에서 최종 확인.",
+   "updated": "2026-12-12 09:52"
   }
  ]
 }
