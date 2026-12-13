@@ -510,10 +510,16 @@ def main():
         for _, r in pl.iterrows():
             g = A.get(str(r['target']))
             if g is None or r['target_date'] not in g.index: continue
-            c = float(g.loc[r['target_date'], 'close']); up = c > float(r['base_close']); k = f"{str(r['stage'])[:14]} · {int(r['h'])}거래일 뒤" if int(r['h']) <= 1 else f"{str(r['stage'])[:14]} · 2~10거래일 뒤"
-            v = V.setdefault(k, dict(n=0, hit=0, b=0.0, base=0.0, cov=0)); v['n'] += 1; v['hit'] += int((float(r['p_up']) > 50) == up); v['b'] += (float(r['p_up']) / 100 - float(up)) ** 2
-            v['base'] += (float(r['base_rate']) / 100 - float(up)) ** 2; v['cov'] += int(float(r['lo80']) <= c <= float(r['hi80']))
-        V = {k: dict(n=v['n'], acc=rn(100 * v['hit'] / v['n'], 1), brier=rn(v['b'] / v['n'], 4), brier_base=rn(v['base'] / v['n'], 4), cover=rn(100 * v['cov'] / v['n'], 1)) for k, v in V.items()}
+            c = float(g.loc[r['target_date'], 'close'])
+            # 2026-12-14 업그레이드 요청 U-1213-11(사용자 승인): 기준 종가가 빈 줄(12/03~12/08 장 마감 뒤 k200 40줄 — 지난 줄은 고쳐 쓰지 않음)은
+            #   그 기준일의 실제 종가로 방향을 정한다(판 verdict/build.py·연구소 성적표와 같은 방식). 범위가 빈 줄은 범위 적중의 분모에서 뺀다(낸 적 없는 범위)
+            bc = float(r['base_close']) if pd.notna(r['base_close']) else (float(g.loc[str(r['base_date']), 'close']) if str(r['base_date']) in g.index else None)
+            if bc is None: continue
+            up = c > bc; k = f"{str(r['stage'])[:14]} · {int(r['h'])}거래일 뒤" if int(r['h']) <= 1 else f"{str(r['stage'])[:14]} · 2~10거래일 뒤"
+            v = V.setdefault(k, dict(n=0, hit=0, b=0.0, base=0.0, cov=0, nc=0)); v['n'] += 1; v['hit'] += int((float(r['p_up']) > 50) == up); v['b'] += (float(r['p_up']) / 100 - float(up)) ** 2
+            v['base'] += (float(r['base_rate']) / 100 - float(up)) ** 2
+            if pd.notna(r['lo80']) and pd.notna(r['hi80']): v['nc'] += 1; v['cov'] += int(float(r['lo80']) <= c <= float(r['hi80']))
+        V = {k: dict(n=v['n'], acc=rn(100 * v['hit'] / v['n'], 1), brier=rn(v['b'] / v['n'], 4), brier_base=rn(v['base'] / v['n'], 4), cover=rn(100 * v['cov'] / v['nc'], 1) if v['nc'] else None, n_cover=v['nc']) for k, v in V.items()}
     except Exception as e: V = {'error': repr(e)[:160]}
     rev = {k: dict(n=v['n'], abs=rn(v['abs'] / v['n'], 1), toward=rn(100 * v['toward'] / v['moved'], 1) if v['moved'] else None, moved=v['moved']) for k, v in REV.items()}
     # 실제 값 따로 확인(2026-12-09 업그레이드 요청 U-1206-10 ②안 — 로그인 없는 GitHub 대조): 같은 실행에서 먼저 돈 judge/realcheck.py 의 결과를 읽어
