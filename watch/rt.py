@@ -818,7 +818,10 @@ class XRRec:
         self.n = {'F': 0, 'A': 0, 'T': 0}; self.t_flush = time.time(); self.err = 0
 
     def load(self):
-        try: self.codes = [str(x['code']) for x in (json.load(open(XR_FILE, encoding='utf-8')).get('stocks') or [])][:12]
+        try:
+            j = json.load(open(XR_FILE, encoding='utf-8')); self.codes = [str(x['code']) for x in (j.get('stocks') or [])][:12]
+            end = str(j.get('end') or '')
+            if end and f'{now():%Y-%m-%d}' > end: log('X-Ray 검증 기간 끝(' + end + ', 사용자 "검증은 3일간만") — 기록·등록 안 함'); self.codes = []   # 2026-12-13
         except Exception as e: log('X-Ray 검증 종목을 못 읽음 — 기록 안 함', type(e).__name__); self.codes = []
         self.set = set(self.codes)
 

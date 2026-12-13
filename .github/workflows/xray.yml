@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 90
     env:
       TZ: Asia/Seoul
-      RULES_SHA: df2067cb60bad6ed98839147a24dfb72c0579dca1a373d72d18661c9ccaf29e9
+      RULES_SHA: 63892c5bdd43aa459c927066f64d29a67d3e016e86bd30cb7858691a78f1836a
     steps:
       - uses: actions/checkout@v4
       - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
