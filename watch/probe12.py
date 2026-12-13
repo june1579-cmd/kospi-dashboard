@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""관심 41칸 — 시험 12(2026-12-13 "종목명을 찍으면 네이버 차트"): PC 주소(stock.naver.com)도 모든 꼴이 열리는지 · 니프티·선전 코드 후보(조회만)
+"""관심 100칸 — 시험 12(2026-12-13 "종목명을 찍으면 네이버 차트"): PC 주소(stock.naver.com)도 모든 꼴이 열리는지 · 니프티·선전 코드 후보(조회만)
   차트 화면 제목이 '-' 이면 네이버가 그 코드를 모름."""
 import re, time, urllib.request
 H = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'Referer': 'https://stock.naver.com/'}

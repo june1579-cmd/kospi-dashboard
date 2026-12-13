@@ -392,7 +392,7 @@ def b_paper():
 
 NAMES = {'verdict': '통합 결론', 'kospi': '코스피 대시보드', 'fo': '선물옵션', 'reach': '장중 도달 확률', 'vp': '매물대', 'theme': '테마 강세',
          'lead': '태양·그림자', 'stockpat': '종목 패턴', 'stocks': '방어종목 명단', 'paper': '모의투자 연구소'}
-EXCLUDED = {'watch': '관심 41칸 — 자체 예측 없음', 'money': '돈의 흐름 — 채점 없음', 'ai': 'AI 경고판 — 채점 없음', 'judge': '예측 검증단 — 다른 판을 채점함',
+EXCLUDED = {'watch': '관심 100칸 — 자체 예측 없음', 'money': '돈의 흐름 — 채점 없음', 'ai': 'AI 경고판 — 채점 없음', 'judge': '예측 검증단 — 다른 판을 채점함',
             'research': '연구소 — 자체 예측 없음', 'datahub': '자료 수집 — 예측 없음', 'ops': '총괄 — 예측 없음', 'lab': '대시보드 연구소 — 멈춤·자체 예측 없음'}
 LIVE = lambda p: p['src'].startswith('실전')
 

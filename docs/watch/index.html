@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관심 41칸</title>
-<meta name="claude:search" content="관심 종목·코스피·코스닥·코스피200 선물·나스닥(QQQ)·세계 지수·통합 결론을 41칸 격자에 넣고 빼며 실시간으로 보는 관심 종목판입니다. 칸마다 가격과 등락, 오늘 선, 호가 10단계 매도·매수 잔량 합, 외국계 창구·프로그램·외국인·기관 수급이 보입니다. 시세판, 관심 종목 목록, 워치리스트라고도 부릅니다.">
-<meta name="description" content="관심 종목·지수·선물·나스닥·통합 결론을 41칸에 넣고 빼며, 실시간 가격·투자자별 수급·호가 10단계 합을 본다">
+<title>관심 100칸</title>
+<meta name="claude:search" content="관심 종목·코스피·코스닥·코스피200 선물·나스닥(QQQ)·세계 지수·통합 결론을 한 줄 5칸, 100칸 격자에 넣고 빼며 실시간으로 보는 관심 종목판입니다. 칸마다 가격과 등락, 오늘 선, 호가 10단계 매도·매수 잔량 합, 외국계 창구·프로그램·외국인·기관 수급이 보입니다. 시세판, 관심 종목 목록, 워치리스트라고도 부릅니다.">
+<meta name="description" content="관심 종목·지수·선물·나스닥·통합 결론을 한 줄 5칸 100칸에 넣고 빼며, 실시간 가격·투자자별 수급·호가 10단계 합을 본다">
 <meta name="robots" content="noindex">
 <script>(function(){try{var t=localStorage.getItem('webnav-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script><!-- 2026-12-09: 검정 배경 저장값을 그리기 전에 넣기(webnav.js 와 같은 값) -->
 <script src="../webnav.js" defer onerror="this.remove()"></script>
 <style>
-/* 관심 41칸(2026-12-09 관심 100칸으로 시작, 2026-12-13 사용자 "관심 100칸에서 관심 41칸으로 수정" → 41칸) — 오른 값·순매수·매수 잔량 = 빨강, 내린 값·순매도·매도 잔량 = 파랑(한국 관례). 노랑은 쓰지 않는다. 모든 선택자는 .wt 안쪽.
-   VOICE 시세판 — 숫자가 주인공, 꾸밈 없음 · IDEA 증권사 관심 종목 창(격자 칸) · PICTURE 41칸 격자 자체 · COLOUR 다른 웹판과 같은 바탕·빨강·파랑 · TYPE 시스템 고딕, 숫자 고정폭 */
+/* 관심 100칸(2026-12-09 시작, 2026-12-13 한때 41칸 → 같은 날 사용자 "다시 관심 100칸으로 수정") — 오른 값·순매수·매수 잔량 = 빨강, 내린 값·순매도·매도 잔량 = 파랑(한국 관례). 노랑은 쓰지 않는다. 모든 선택자는 .wt 안쪽.
+   VOICE 시세판 — 숫자가 주인공, 꾸밈 없음 · IDEA 증권사 관심 종목 창(격자 칸) · PICTURE 100칸 격자 자체 · COLOUR 다른 웹판과 같은 바탕·빨강·파랑 · TYPE 시스템 고딕, 숫자 고정폭 */
 :root{--font-sans:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;--font-serif:"Noto Serif KR","Apple SD Gothic Neo",Georgia,serif;
 --bg:#f6f7f9;--panel:#fff;--fg:#1b1f24;--mut:#6b7280;--line:#e5e7eb;--up:#d93a40;--dn:#2f6fdd;--ok:#1f9d55;--soft:#eef0f3;--sel:#1b1f24;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1216;--panel:#171b21;--fg:#e6e8eb;--mut:#9aa3ad;--line:#2a3038;--up:#f0626a;--dn:#6b9cf0;--ok:#4cc38a;--soft:#20262e;--sel:#e6e8eb;color-scheme:dark}}
@@ -67,7 +67,7 @@ dialog.wd h3.alh{margin:14px 0 2px;font-size:14px}dialog.wd .alrow .kmr{display:
 dialog.wd .alrow label{display:inline-flex;align-items:center}
 </style>
 <div class="top">
-  <div><h1>관심 41칸</h1><p class="mut sm" style="margin:2px 0 0"><span id="g-shape">한 줄 5칸 × 9줄</span> — 칸마다 종목·지수·선물·미국 종목·세계 지수·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·입출강도(종목 — 세력 주문 흐름, 그 밖은 호가 10단계 합)를 봅니다 · 칸 구성은 기기(브라우저)마다 따로 저장 · 칸은 끌어서 옮김(휴대폰은 꾹 누른 뒤) · 이름을 누르면 네이버 증권 차트(새 탭)</p></div>
+  <div><h1>관심 100칸</h1><p class="mut sm" style="margin:2px 0 0"><span id="g-shape">한 줄 5칸 × 20줄</span> — 칸마다 종목·지수·선물·미국 종목·세계 지수·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·입출강도(종목 — 세력 주문 흐름, 그 밖은 호가 10단계 합)를 봅니다 · 칸 구성은 기기(브라우저)마다 따로 저장 · 칸은 끌어서 옮김(휴대폰은 꾹 누른 뒤) · 이름을 누르면 네이버 증권 차트(새 탭)</p></div>
   <div class="bar"><label class="cols" title="한 줄에 보일 칸 수(1~20) — 이 기기에 저장">한 줄 <select id="b-cols" aria-label="한 줄 칸 수"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select>칸</label><button type="button" id="b-edit" aria-pressed="false">편집</button><button type="button" id="b-dev" title="이 기기 목록 코드·다른 기기 목록 가져오기">이 기기</button><button type="button" id="b-al" title="목표가 알림 · 목소리 · 속도">알림</button><button type="button" id="b-pin">비밀번호</button><button type="button" id="b-theme" aria-label="밝기 바꾸기">밝기</button></div>
 </div>
 <p class="snap" id="snap" hidden></p>
@@ -165,7 +165,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   .wt .cell .iv,.wt .cell .tm,.wt .cell .obn,.wt .cell .gx,.wt .cell .gs{font-size:6px}.wt .cell svg.sp{height:12px}}
 @media (max-width:640px){.wt{padding:8px 6px 36px}.wt .grid{gap:4px}.wt .cell{padding:4px 4px 3px;border-radius:8px;min-height:128px}.wt .cell .x{width:22px;height:22px;line-height:18px;font-size:13px}}
 </style>
-<div class="grid" id="grid" aria-label="관심 41칸"></div>
+<div class="grid" id="grid" aria-label="관심 100칸"></div>
 
 <style>
 .wt details{margin:18px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
@@ -269,7 +269,7 @@ dialog.wd .xsr button{font-size:12px;padding:2px 9px;min-height:28px}
   <p class="mut sm" style="margin-top:10px">화면 알림·목소리는 이 화면(탭)이 열려 있을 때 나옵니다 — 휴대폰은 화면이 꺼지거나 다른 앱으로 가면 안 날 수 있습니다. 카카오톡은 화면이 없어도 갑니다('카톡'을 켠 목표만). 값은 수집 작업이 보내는 시세(종목 3초 안팎·★ 실시간 종목은 호가가 바뀔 때마다)로 봅니다.</p>
 </div></dialog>
 <dialog class="wd" id="d-dev" aria-labelledby="dv-h"><div class="in">
-  <div class="hd"><div><h2 id="dv-h">이 기기의 관심 목록</h2><div class="mut sm">41칸 구성은 기기(브라우저)마다 따로 저장됩니다 — 방어종목 판의 관심목록과 같습니다. 다른 컴퓨터에서 바꿔도 이 기기 목록은 그대로입니다.</div></div><button type="button" data-close>닫기</button></div>
+  <div class="hd"><div><h2 id="dv-h">이 기기의 관심 목록</h2><div class="mut sm">100칸 구성은 기기(브라우저)마다 따로 저장됩니다 — 방어종목 판의 관심목록과 같습니다. 다른 컴퓨터에서 바꿔도 이 기기 목록은 그대로입니다.</div></div><button type="button" data-close>닫기</button></div>
   <p class="sm" style="margin:6px 0">이 기기 코드 <b id="dv-code" style="font-family:var(--font-mono);font-size:15px;letter-spacing:.04em"></b> <button type="button" id="dv-copy">복사</button></p>
   <p class="mut sm" id="dv-note"></p>
   <form id="dv-f"><label class="sm" for="dv-in">다른 기기 목록 가져오기 — 그 기기의 '이 기기' 창에 보이는 코드를 넣으세요. 이 기기 목록이 그 목록으로 바뀌고, 그 기기 목록은 그대로 둡니다.</label>
@@ -295,7 +295,7 @@ let SNAP = window.__WATCH_SNAP || null;
 const STATIC = !!SNAP || !/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
 const QS = new URLSearchParams(location.search);
 const CH = ((QS.get('ch') || 'watch').replace(/[^a-z0-9-]/g, '')) || 'watch';
-const NCELL = 41;                                    // 2026-12-13 사용자 "관심 100칸에서 관심 41칸으로 수정" → 선택 "41칸으로 줄임"(칸 수)
+const NCELL = 100, OLDN = 41;                        // 칸 수 — 2026-12-13 사용자 "관심 100칸에서 관심 41칸으로 수정"으로 41칸이었다가 같은 날 "다시 관심 100칸으로 수정"
 const SP = {VERDICT: {n: '통합 결론', k: 'v'}, KOSPI: {n: '코스피', k: 'i'}, KOSDAQ: {n: '코스닥', k: 'i'}, K200: {n: '코스피200', k: 'i'}, K200F: {n: '코스피200 선물', k: 'f'},
   QQQ: {n: 'QQQ 나스닥100', k: 'u'}, SOXX: {n: 'SOXX 반도체', k: 'u'}, NVDA: {n: '엔비디아', k: 'u'}, MU: {n: '마이크론', k: 'u'}, SKHY: {n: 'SK하이닉스 ADR', k: 'u'}};
 // 2026-12-10 사용자 "전세계 지수도 추가" — 세계 지수 칸(k 'g'): g 묶음 · u 단위('' 지수 · '%' 금리 · '$' 달러) · f 선물 있음 · al 찾는 말 · en 목소리 이름. 값은 수집 작업이 15초마다(야후, 안 되면 한국투자 해외지수)
@@ -417,13 +417,13 @@ let DEVH = '';                                       // 기기 번호를 가린 
 const devKept = store.get('dev') === DEV;           // false = 이 브라우저는 저장이 막혀 있음(사생활 보호 창 등) — 창을 닫으면 코드를 잊음
 const CK = 'cells:' + CH;
 const DEF_CELLS = () => ['VERDICT', 'KOSPI', 'K200F', 'KOSDAQ', 'QQQ'].map((c) => ({k: 'x', c, n: SP[c].n, m: ''})).concat(Array(NCELL - 5).fill(null));
-// 2026-12-13 관심 41칸 — 옛 100칸 구성(이 브라우저 사본·다른 기기·claude.ai 저장값)은 42번째부터의 것을 1~41번 빈칸으로 차례로 옮김(중계와 같은 규칙, 자리가 없으면 lost)
+// 2026-12-13 관심 100칸 — 옛 100칸 구성(이 브라우저 사본·다른 기기·claude.ai 저장값)은 42번째부터의 것을 1~41번 빈칸으로 차례로 옮김(중계와 같은 규칙, 자리가 없으면 lost)
 function fitCells(cs) {
   const out = cs.slice(0, NCELL).map((c) => c && c.c ? c : null); while (out.length < NCELL) out.push(null); const lost = [];
   for (const c of cs.slice(NCELL)) { if (!c || !c.c || out.some((x) => x && x.k === c.k && x.c === c.c)) continue; const i = out.indexOf(null); if (i < 0) lost.push(c); else out[i] = c; }
   return {cells: out, lost};
 }
-const cacheGet = () => { try { const c = JSON.parse(store.get(CK) || 'null'); return c && Array.isArray(c.cells) && (c.cells.length === NCELL || c.cells.length === 100) ? {v: c.v, cells: fitCells(c.cells).cells} : null; } catch (e) { return null; } };
+const cacheGet = () => { try { const c = JSON.parse(store.get(CK) || 'null'); return c && Array.isArray(c.cells) && (c.cells.length === NCELL || c.cells.length === OLDN) ? {v: c.v, cells: fitCells(c.cells).cells} : null; } catch (e) { return null; } };
 let UNI = null;                                      // 수집 작업이 모으는 합친 목록 {devs, n, top, over}
 
 // ── 상태 ──
@@ -802,7 +802,7 @@ let vResizeT = 0; window.addEventListener('resize', () => { clearTimeout(vResize
 
 // ── 자료 받기 ──
 function applyCfg(cs, v) {
-  if (!Array.isArray(cs) || (cs.length !== NCELL && cs.length !== 100)) return;
+  if (!Array.isArray(cs) || (cs.length !== NCELL && cs.length !== OLDN)) return;
   if (v != null && v < cfgV) return;
   const old = cells; cells = fitCells(cs).cells; cfgV = v || cfgV;
   cells.forEach((c, i) => { const o = old[i]; if (!o || !c || o.c !== c.c || o.k !== c.k || !cellEls[i].firstChild) mount(i); else { cellEls[i].classList.toggle('sel', selIdx === i); } });
@@ -873,7 +873,7 @@ async function loadCfg() {
     if (j.cols) applyCols(j.cols);
     if (Array.isArray(j.cells)) {
       applyCfg(j.cells, j.v);
-      if (j.lost && j.lost.length) showErr(`관심 41칸으로 줄이며 빈칸이 모자라 이 기기 목록에서 빠진 것: ${j.lost.map((c) => (SP[c.c] && SP[c.c].n) || c.n || c.c).join(' · ')} — 칸을 비우고 다시 넣어 주세요(칸을 한 번 저장하면 이 알림은 사라짐).`);
+      if (j.lost && j.lost.length) showErr(`칸을 옮기며 빈칸이 모자라 이 기기 목록에서 빠진 것: ${j.lost.map((c) => (SP[c.c] && SP[c.c].n) || c.n || c.c).join(' · ')} — 칸을 비우고 다시 넣어 주세요(칸을 한 번 저장하면 이 알림은 사라짐).`);
       return;
     }
     // 이 기기는 처음(또는 30일 넘게 안 열어 지워짐) — 이 브라우저에 남은 칸 → 지금까지 같이 쓰던 칸 → 기본 1번 줄 순서로 시작해 이 기기 목록으로 저장
@@ -912,7 +912,7 @@ ${row('종목 칸 입출강도·세력강도', '1초(호가가 바뀔 때 계산
 ${row('전 한 달 하루 평균 거래대금(세력 기준용)', '하루 한 번(종목마다)', s.xb ? `${s.xb.adv}종목` : '—', '한국투자 일봉 거래대금(통합, 안 되면 KRX) 합 ÷ 거래일 수')}
 ${row('X-Ray 검증 10종목 호가 10단계·체결', '바뀔 때마다(정규장 08:59~15:31) · 계산 값 3초', w.xr_n ? `켜짐 ${w.xr_n}건` : '꺼짐(정규장 밖)', '한국투자 실시간 호가·체결(모의 키 웹소켓, KRX) — 검증 종목 칸을 누르면 자세히 창에 X-Ray')}
 ${row('★ 종목 통합·시간외 기록(파일)', '받는 대로 · 08:00~20:00(통합 KRX+넥스트레이드) · 15:40~18:00(KRX 시간외 호가·체결)', w.ot_n ? `시간외 켜짐 ${w.ot_n}칸` : '—', '판이 받는 ★ 종목 통합 호가·체결과 남는 칸의 KRX 시간외를 그대로 적어 장 뒤 GitHub 릴리스(rtrec-달)에 올림 — 판 표시에는 안 씀')}
-${row('외국계 창구 순매수(종목)', '41칸 종목 약 90초(종목이 많으면 그 밖 약 5분)', '—', '한국투자 회원사(외국계 합계)')}
+${row('외국계 창구 순매수(종목)', '위쪽 41칸 약 90초 · 나머지 약 5분', '—', '한국투자 회원사(외국계 합계)')}
 ${row('프로그램 순매수(종목)', '같은 주기', '—', '한국투자 종목 프로그램 매매(통합)')}
 ${row('외국인·기관 가집계(종목)', '09:30·10:00·11:20·13:20·14:30 뒤', esc(s.est_at || '—'), '한국투자 종목별 외인기관 추정가집계')}
 ${row('확정 개인·외국인·기관(종목)', '15:45·16:10·18:05', esc(s.fin_at || '—'), '한국투자 종목 투자자(장 마감 뒤)')}
@@ -1035,7 +1035,7 @@ function alFire(key, t, j, v, rr) {
   const dir = xk ? (alSide(key) === '매수' ? 'u' : 'd') : t.d;           // 입출강도: 매수 쪽은 빨강, 매도 쪽은 파랑
   alShow(txt, dir, at);
   if (AL.sound) { try { alSpeak(key, v, r); } catch (e) {} }
-  if (AL.notify && 'Notification' in window && Notification.permission === 'granted') { try { new Notification(xk ? '관심 41칸 — 입출강도 도달' : '관심 41칸 — 목표가 도달', {body: `${nm} ${alFmt(key, t.p)} ${xk || t.d === 'u' ? '이상' : '이하'} · 지금 ${alFmt(key, v)}${r != null && isFinite(r) ? ' ' + fmtR(r) : ''}`, tag: `watch-${key}-${j}`, silent: !!AL.sound}); } catch (e) {} }
+  if (AL.notify && 'Notification' in window && Notification.permission === 'granted') { try { new Notification(xk ? '관심 100칸 — 입출강도 도달' : '관심 100칸 — 목표가 도달', {body: `${nm} ${alFmt(key, t.p)} ${xk || t.d === 'u' ? '이상' : '이하'} · 지금 ${alFmt(key, v)}${r != null && isFinite(r) ? ' ' + fmtR(r) : ''}`, tag: `watch-${key}-${j}`, silent: !!AL.sound}); } catch (e) {} }
   const i = cells.findIndex((c) => c && c.c === alBase(key));
   if (i >= 0) { const el = cellEls[i]; el.classList.remove('al-flash-u', 'al-flash-d'); void el.offsetWidth; el.classList.add(dir === 'u' ? 'al-flash-u' : 'al-flash-d'); setTimeout(() => el.classList.remove('al-flash-u', 'al-flash-d'), 5200); }
 }
@@ -1149,7 +1149,7 @@ $('al-ki').onchange = (e) => { AL.ki = +e.target.value; AL.km = 'dig'; alSave();
 $('al-kc').onchange = (e) => { AL.kc = +e.target.value; alSave(); alRenderSet(); };
 $('al-cmd').onclick = () => {          // 크롬·엣지를 '누르지 않아도 소리' 설정(--autoplay-policy)·따로 쓰는 창(프로필)으로 여는 윈도 실행 파일 — 이 기기 번호를 실어 같은 목록·목표가
   const url = location.origin + location.pathname + '?' + (CH === 'watch' ? '' : 'ch=' + encodeURIComponent(CH) + '&') + 'dev=' + DEV;
-  const L = ['@echo off', 'rem Watch 41 alert window (2026-12-10, renamed from Watch 100 on 2026-12-13) - opens the board so voice alerts play without a click.', 'rem Separate browser profile + autoplay flag; your normal browser is not changed.',
+  const L = ['@echo off', 'rem Watch 100 alert window (2026-12-10) - opens the board so voice alerts play without a click.', 'rem Separate browser profile + autoplay flag; your normal browser is not changed.',
     'set "URL=' + url + '"', 'set "PROF=%LOCALAPPDATA%\\Watch100Alert"', 'set "B="',
     'if exist "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe" set "B=%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe"',
     'if not defined B if exist "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe" set "B=%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe"',
@@ -1158,7 +1158,7 @@ $('al-cmd').onclick = () => {          // 크롬·엣지를 '누르지 않아도
     'if not defined B if exist "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe" set "B=%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe"',
     'if not defined B (echo Chrome or Edge not found. & pause & exit /b 1)',
     'start "" "%B%" --user-data-dir="%PROF%" --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check --app="%URL%"'];
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.join('\r\n') + '\r\n'], {type: 'application/octet-stream'})); a.download = 'Watch41-alert.cmd'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.join('\r\n') + '\r\n'], {type: 'application/octet-stream'})); a.download = 'Watch100-alert.cmd'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   $('al-vnote').textContent = '받은 Watch100-alert.cmd 를 두 번 누르면 알림 창이 열립니다(윈도가 경고하면 \'추가 정보 → 실행\'). 바탕화면에 두고 쓰세요.';
 };
 $('al-snd').onchange = (e) => { AL.sound = e.target.checked; alSave(); alTapNote(); };
@@ -1647,8 +1647,8 @@ async function loadSnapFiles() {   // 함께 올린 파일: data/last.json(중�
 async function initStatic() {
   $('snap').hidden = false; $('snap').textContent = '마지막 저장값을 읽는 중…'; $('b-edit').hidden = true; $('b-pin').hidden = true; $('b-dev').hidden = true; $('b-al').hidden = true;
   if (!SNAP) SNAP = await loadSnapFiles();
-  if (!SNAP) { $('snap').textContent = '저장된 값을 읽지 못했습니다 — 실시간 값은 웹판(관심 41칸)에서 보입니다.'; return; }
-  $('snap').textContent = `마지막 저장값 · ${SNAP.saved || '—'} — 실시간 값·칸 넣기/빼기는 웹판(관심 41칸)에서 됩니다.`;
+  if (!SNAP) { $('snap').textContent = '저장된 값을 읽지 못했습니다 — 실시간 값은 웹판(관심 100칸)에서 보입니다.'; return; }
+  $('snap').textContent = `마지막 저장값 · ${SNAP.saved || '—'} — 실시간 값·칸 넣기/빼기는 웹판(관심 100칸)에서 됩니다.`;
   const cf = SNAP.cfg || {}; applyCfg(cf.cells || Array(NCELL).fill(null), cf.v || 0);
   if (SNAP.sa) onMsg(SNAP.sa); if (SNAP.q) onMsg(SNAP.q); renderStatus(); drawVerdicts();
 }

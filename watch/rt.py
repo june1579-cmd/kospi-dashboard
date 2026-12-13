@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""관심 41칸(2026-12-13 사용자 "관심 100칸에서 관심 41칸으로 수정" → 선택 "41칸으로 줄임", 처음 이름 관심 100칸) — 실시간 수집·중계(2026-12-09 사용자 요청 "관심있는 종목과 선물·코스피·나스닥 실시간 진행상황, 통합결론 실시간 그래프를
+"""관심 100칸(2026-12-13 사용자 "관심 100칸에서 관심 41칸으로 수정"으로 41칸으로 줄였다가 같은 날 "다시 관심 100칸으로 수정"으로 되돌림) — 실시간 수집·중계(2026-12-09 사용자 요청 "관심있는 종목과 선물·코스피·나스닥 실시간 진행상황, 통합결론 실시간 그래프를
 한 줄에 5개씩 총 100칸, 칸마다 종목이나 지수를 넣었다 뺄 수 있고, 각각 투자자별 거래량·가격·호가 위 아래 10개 합산").
 사용자 선택(2026-12-09): 갱신 '혼합' · 투자자별 '전부 겹쳐 표시' · 처음 칸 '1번 줄만' · 나스닥 'QQQ' · 시간 '종일+밤, 웹판+claude.ai'.
 
 값이 오는 길 — 조회만(주문·계좌 없음). 한국투자 실전 키 호출은 이 작업 평균 초당 2.5건 안쪽(같은 키를 테마 강세·돈의 흐름 실시간·PC 분봉 수집과 나눠 씀,
   한도 초과가 늘면 스스로 느려짐). 받지 못한 값은 비운다(추정으로 채우지 않음). 키는 환경변수로만 읽고 찍지 않는다.
-  · 종목 가격·등락·거래량·호가 10단계 합(매도·매수 총잔량) = '여러 종목 시세'(30종목 한 번, 통합 UN = KRX+넥스트레이드) 3초마다 — 41칸 전부
+  · 종목 가격·등락·거래량·호가 10단계 합(매도·매수 총잔량) = '여러 종목 시세'(30종목 한 번, 통합 UN = KRX+넥스트레이드) 3초마다 — 100칸 전부
       (2026-12-09 시험: 이 조회에 total_askp_rsqn·total_bidp_rsqn 이 함께 옴 → 나머지 칸 호가도 60초 순환이 아니라 3초마다)
   · 실시간 종목(2026-12-13부터 비밀번호 관리 목록 ★, 그 전엔 위쪽 40칸) 호가 10단계 합 = 모의투자 키 웹소켓(H0UNASP0 통합 호가)으로 바뀔 때마다 즉시. 실전 키 웹소켓(장중 도달 확률 지금판)은 건드리지 않는다
       (시험: 같은 키 두 번째 접속은 'ALREADY IN USE appkey' 로 거절 → 토막이 바뀔 때 앞 작업이 놓을 때까지 5초마다 다시 붙음)
-  · 투자자별(종목): 외국계 창구(회원사 glob_*, 판 41칸 종목 약 90초·나머지 약 5분) · 프로그램 순매수(통합, 같은 주기)
+  · 투자자별(종목): 외국계 창구(회원사 glob_*, 위쪽 41칸 약 90초·나머지 약 5분) · 프로그램 순매수(통합, 같은 주기)
       · 외국인·기관 가집계(거래소가 09:30·10:00·11:20·13:20·14:30 에 고친 뒤 한 바퀴) · 장 마감 뒤 확정 개인·외국인·기관(15:45·16:10·18:05)
   · 코스피·코스닥 = 돈의 흐름 실시간(money 채널)의 지수·시장 투자자별·프로그램 재사용 + 시장 전체 호가 잔량(업종 현재지수, 10초)
   · 코스피200 지수·주간 선물 = 장중 도달 확률 지금판(기본 채널) 재사용 + 선물 호가 5단계 합(모의 키 웹소켓 H0IFASP0)
@@ -81,12 +81,13 @@ USM = _load_usm()
 US_DAY = {'NAS': 'BAQ', 'NYS': 'BAY', 'AMS': 'BAA'}        # 한국 낮 미국 주간거래(대체거래소) 거래소 코드
 is_us = lambda key: key in US_SYM or str(key).startswith('U_')      # 2026-12-10 사용자 "하이닉스 adr" — 나스닥 SKHY, ADR 10주 = 본주 1주(공시). 본주 값·원달러로 본주 환산 차이를 웹판이 계산
 IDX_CODE = {'KOSPI': '0001', 'KOSDAQ': '1001', 'K200': '2001'}
-NCELL = 41                # 2026-12-13 관심 41칸 — 칸 수(옛 100칸 구성도 받으면 41칸으로 옮김 — 중계 fitCells 와 같은 규칙)
+NCELL = 100               # 칸 수 — 2026-12-13 한때 41칸이었다가 사용자 "다시 관심 100칸으로 수정"으로 100칸(41칸 때 구성도 받으면 뒤를 빈칸으로 — 중계 fitCells 와 같은 규칙)
+OLDN = 41
 DEFAULT = [{'k': 'x', 'c': c, 'n': SPECIAL[c]} for c in ('VERDICT', 'KOSPI', 'K200F', 'KOSDAQ', 'QQQ')] + [None] * (NCELL - 5)
 GB = {'1': '09:30', '2': '10:00', '3': '11:20', '4': '13:20', '5': '14:30'}
 EST_AT = ['09:31', '10:01', '11:21', '13:21', '14:31']
 FIN_AT = ['15:45', '16:10', '18:05']
-TOP = 41                 # 판의 칸 전부(41칸) — 실시간 등록은 관리 목록(2026-12-13), 이 값은 조회 우선순위·관리 목록을 못 읽었을 때만
+TOP = 41                 # 위쪽 41칸 — 실시간 등록은 관리 목록(2026-12-13, 한도 41), 이 값은 조회 우선순위(외국계 창구 90초)·관리 목록을 못 읽었을 때만
 WS_MAX = 41              # 한국투자 웹소켓 등록 한도(접속 하나)
 
 
@@ -152,7 +153,7 @@ S = St()
 
 
 def fit_cells(cells):
-    """2026-12-13 관심 41칸 — 칸 41개로(100개면 42번째부터의 것을 1~41번 빈칸으로 차례로 옮기고, 이미 있는 것은 건너뛰고, 자리가 없으면 버림)"""
+    """칸 100개로 — 41칸 때 구성(41개)은 뒤를 빈칸으로, 100개보다 많으면 101번째부터의 것을 빈칸으로 차례로 옮김(이미 있는 것은 건너뜀, 자리가 없으면 버림)"""
     if not isinstance(cells, list): return None
     out = [c or None for c in cells[:NCELL]] + [None] * max(0, NCELL - len(cells))
     for c in cells[NCELL:]:
@@ -162,8 +163,8 @@ def fit_cells(cells):
 
 
 def apply_cfg(cells, v):
-    """옛 중계(기기 구분 없음) — 칸에서 수집 목록을 뽑는다(41칸, 옛 100칸도 41칸으로 옮겨)"""
-    if not isinstance(cells, list) or len(cells) not in (NCELL, 100): return False
+    """옛 중계(기기 구분 없음) — 칸에서 수집 목록을 뽑는다(100칸, 41칸 때 구성도 뒤를 빈칸으로)"""
+    if not isinstance(cells, list) or len(cells) not in (NCELL, OLDN): return False
     cells = fit_cells(cells)
     st, top, sp = [], [], set()
     for i, c in enumerate(cells):
@@ -182,7 +183,7 @@ def apply_union(j, cells=None):
     top = [c for c in (j.get('top') or []) if ok(c) and c in st][:TOP]
     sp = {c for c in (j.get('specials') or []) if c in SPECIAL or (isinstance(c, str) and c.startswith('U_') and 2 < len(c) <= 12)}
     S.union_info = {'devs': j.get('devs'), 'over': len(j.get('over') or [])}
-    cs = j.get('cells') if isinstance(j.get('cells'), list) and len(j['cells']) in (NCELL, 100) else cells
+    cs = j.get('cells') if isinstance(j.get('cells'), list) and len(j['cells']) in (NCELL, OLDN) else cells
     return apply_lists(st, top, sp, j.get('v', 0), cs)
 
 
@@ -191,7 +192,7 @@ def apply_lists(st, top, sp, v, cells=None):
     for a_, (code_, _n) in ADR.items():                # 2026-12-10 ADR 칸이 있으면 본주(SK하이닉스)도 모음 — 본주 환산 차이 계산용
         if a_ in sp and code_ not in st: st = list(st) + [code_]
     with S.lock:
-        if isinstance(cells, list) and len(cells) in (NCELL, 100): S.cells = fit_cells(cells)      # 마지막으로 바뀐 기기의 칸 — claude.ai 사본에 그대로 보임(41칸)
+        if isinstance(cells, list) and len(cells) in (NCELL, OLDN): S.cells = fit_cells(cells)      # 마지막으로 바뀐 기기의 칸 — claude.ai 사본에 그대로 보임(100칸)
         S.cfg_v = v
         changed = (st != S.stocks or top != S.top or sp != S.specials)
         S.stocks, S.top, S.specials = st, top, sp
@@ -797,7 +798,7 @@ def rest_loop(k, A, H):
         time.sleep(0.25)
 
 
-# ───────────────────────── X-Ray 검증 기록(2026-12-11 사용자 선택 "관심 41칸 접속에 얹기") ─────────────────────────
+# ───────────────────────── X-Ray 검증 기록(2026-12-11 사용자 선택 "관심 100칸 접속에 얹기") ─────────────────────────
 # 키움 [1401] X-Ray 현재가의 세력분포·입출·강도 신호가 뒤 주가 방향을 맞히는지 검증하려고, 고정한 검증 종목(xray/codes.json, 10개)의
 # KRX 호가 10단계(H0STASP0)·체결(H0STCNT0)을 이 작업의 모의 키 웹소켓에 남는 등록 칸으로 더 받아 적는다(정규장 08:59~15:31만).
 #   · 판의 칸(위쪽 40칸 통합 호가·선물 호가)이 늘 먼저 — 41칸이 모자라면 목록 뒤 종목부터 뺀다. 한국투자 조회 호출은 늘지 않는다.
@@ -952,11 +953,11 @@ UR = UNRec()
 
 
 class XRLive:
-    """X-Ray 실시간 계산(2026-12-11 사용자 '관심 41칸에서 볼 수 있나' → 선택: 실시간 막대 + 검증 현황 · 칸 자세히 창 · '검증 중' 표시).
+    """X-Ray 실시간 계산(2026-12-11 사용자 '관심 100칸에서 볼 수 있나' → 선택: 실시간 막대 + 검증 현황 · 칸 자세히 창 · '검증 중' 표시).
     검증(xray/analyze.py)과 같은 계산을 X-Ray 기록용으로 받은 호가·체결 그대로 함: 체결은 누적 거래량으로 호가와 맞추고(체결이 늦게 오면 1.5초까지 기다림),
     세력 기준은 종목별 자동(xray/results/days.json 의 앞선 기록 5일, 없으면 그날 진입으로). 판 칸 값·다른 계산에는 손대지 않는다."""
     WAIT = 1.5
-    ASP, CNT = ('H0STASP0',), ('H0STCNT0',)     # KRX 호가·체결(관심 41칸 입출강도는 통합 H0UNASP0·H0UNCNT0 — XRBoard)
+    ASP, CNT = ('H0STASP0',), ('H0STCNT0',)     # KRX 호가·체결(관심 100칸 입출강도는 통합 H0UNASP0·H0UNCNT0 — XRBoard)
 
     def __init__(self, clock=time.time):
         self.ok = False; self.why = '시작 전'; self.st = {}; self.tq = {}; self.bq = {}; self.rt = {}; self.day = None; self.XA = None
@@ -1030,7 +1031,7 @@ class XRLive:
             while S_.tr and S_.tr[0][0] < t - XA.W: S_.tr.popleft()
 
     def snap(self):
-        """종목별 지금 값(작게) — 관심 41칸 q·_u 글의 xr"""
+        """종목별 지금 값(작게) — 관심 100칸 q·_u 글의 xr"""
         if not self.ok: return {}
         out = {}; rd = lambda x: None if x is None else round(float(x), 3)
         for c, S_ in self.st.items():
@@ -1056,7 +1057,7 @@ class XRLive:
 XL = XRLive()
 
 
-# ───────────────────────── 관심 41칸 입출강도(2026-12-13 사용자 "메인 판 호가 10단계 잔량 합을 입출 강도와 교체") ─────────────────────────
+# ───────────────────────── 관심 100칸 입출강도(2026-12-13 사용자 "메인 판 호가 10단계 잔량 합을 입출 강도와 교체") ─────────────────────────
 #   통합 호가(H0UNASP0)와 통합 체결(H0UNCNT0)을 함께 받는 판 종목마다 X-Ray 검증과 같은 덩어리 계산(xray/analyze.py Stock)으로 입출강도를 낸다.
 #   세력 기준은 종목별 사용자 설정(중계 /xs, 사용자 선택 "종목마다 따로"):
 #     'p' 전 한 달 하루 평균 거래대금(일봉 거래대금 합 ÷ 거래일 수) × v% (0.01~0.5%, 기본 0.05%) · 'w' 주문 금액 v원 · 'q' 주문 v주(× 지금 중간값)
@@ -1101,7 +1102,7 @@ def month_back(d):
 
 
 class XRBoard(XRLive):
-    """관심 41칸 칸마다 입출강도 — 통합 호가·체결(41칸 계획에서 통합 체결이 '등록'인 종목만). XRLive 의 맞추기(drain)를 그대로 씀."""
+    """관심 100칸 칸마다 입출강도 — 통합 호가·체결(41칸 계획에서 통합 체결이 '등록'인 종목만). XRLive 의 맞추기(drain)를 그대로 씀."""
     ASP, CNT = ('H0UNASP0',), ('H0UNCNT0',)
 
     def __init__(self, clock=time.time):
@@ -1411,7 +1412,7 @@ def on_default(j):
 
 def on_usx(j):
     """usx 채널(QQQ·SOXX·엔비디아·마이크론 1분봉 — 통합 결론·장중 도달 확률 등 다른 대시보드용)은 살아 있는지만 기록한다.
-    2026-12-11 사용자 "주가 자체가 다르던데, %가 아니고": 관심 41칸 미국 칸 값은 한국투자 현재가 한 곳에서만 받는다(us_round) —
+    2026-12-11 사용자 "주가 자체가 다르던데, %가 아니고": 관심 100칸 미국 칸 값은 한국투자 현재가 한 곳에서만 받는다(us_round) —
     예전엔 이 1분봉 값(09:00 에 멈춘 애프터마켓 값)과 한국투자 현재가(HTS 현재가)가 번갈아 덮어써 09:00~11:00 에 값이 오락가락했다."""
     if j.get('type') == 'px': S.feeds['usx'] = time.time()
 
@@ -1529,7 +1530,7 @@ def al_msg(code, t, v, r):
         o = (XB.cache.get(c) or (None, 0, {}))[2] or {}
         buy = None if v is None else (v if side == '매수' else 100 - v)
         ev = f"5분 세력 매수 {o.get('nb', 0)}건·매도 {o.get('ns', 0)}건" if o else ''
-        parts = [f"[관심 41칸] {nm} 입출강도 {side} {t['p']:g}% 이상 도달", f"지금 {side} {v:.0f}%" + (f' (매수 {buy:.0f}%)' if side == '매도' and buy is not None else '') + f" · {hm:%H:%M:%S}",
+        parts = [f"[관심 100칸] {nm} 입출강도 {side} {t['p']:g}% 이상 도달", f"지금 {side} {v:.0f}%" + (f' (매수 {buy:.0f}%)' if side == '매도' and buy is not None else '') + f" · {hm:%H:%M:%S}",
                  f"세력 기준 {xk_basis(c, o)}" + (f' · {ev}' if ev else '')]
         ob, iv, pb = al_detail(c)
         parts += [x for x in (ob,) if x]
@@ -1540,7 +1541,7 @@ def al_msg(code, t, v, r):
     rate = '' if r is None else (f'Up {abs(r):.2f} percent' if r > 0 else f'Down {abs(r):.2f} percent' if r < 0 else 'Unchanged')
     nm, hm = al_name(code), now()
     ob, iv, pb = al_detail(code)
-    parts = [f"[관심 41칸] {nm} 목표 {al_fmt(code, t['p'])} {'이상' if t['d'] == 'u' else '이하'} 도달", f"지금 {al_fmt(code, v)}" + (f' · {rate}' if rate else '') + f" · {hm:%H:%M:%S}"] + [x for x in (ob, iv) if x]
+    parts = [f"[관심 100칸] {nm} 목표 {al_fmt(code, t['p'])} {'이상' if t['d'] == 'u' else '이하'} 도달", f"지금 {al_fmt(code, v)}" + (f' · {rate}' if rate else '') + f" · {hm:%H:%M:%S}"] + [x for x in (ob, iv) if x]
     while len('\n'.join(parts)) > 172 and len(parts) > 2: parts.pop()          # 한 통 200자 — 하루 최대 알림 줄 자리를 남기고, 넘치면 투자자·호가 줄부터 뺌
     m = '\n'.join(parts)
     short_rate = '' if r is None else (f'Up {abs(r):.2f}%' if r > 0 else f'Down {abs(r):.2f}%' if r < 0 else '0.00%')
@@ -1555,7 +1556,7 @@ def al_post(dev, code, t, hit, v, r):
     m = sl = cl = ''
     if hit > 0:
         try: m, sl, cl = al_msg(code, t, v, r)
-        except Exception as e: log('카톡 글 만들기 오류', type(e).__name__); m = sl = cl = f"[관심 41칸] {code} 목표 {t['p']} 도달 · 지금 {v}"
+        except Exception as e: log('카톡 글 만들기 오류', type(e).__name__); m = sl = cl = f"[관심 100칸] {code} 목표 {t['p']} 도달 · 지금 {v}"
     try: return rpost(RELAY + '/alhit?ch=' + CH, {'dev': dev, 'code': code, 'p': t['p'], 'd': t['d'], 'hit': hit, 'v': v, 'r': r, 'm': m, 's': sl, 'c': cl}, RKEY, timeout=8)
     except urllib.error.HTTPError as e:
         if e.code == 404: ALS['need'] = True; return {'fresh': False}         # 그새 지운 목표
@@ -1858,11 +1859,11 @@ def main():
     k = KIS(gap=0.4)
     if not k.ok(): log('한국투자 키 없음 — 끝'); return 0
     if not A.once and not RKEY: log('중계 키 없음 — 끝'); return 1
-    log(f'관심 41칸 실시간 시작 · {A.mode} · 작업 {JOB_ID} · 끝 {A.until}')
+    log(f'관심 100칸 실시간 시작 · {A.mode} · 작업 {JOB_ID} · 끝 {A.until}')
     init_cfg(); restore(); S.t0 = time.time()
     if A.mode == 'day' and not A.once: XR.load(); XR.open(A.out); XL.load(XR.codes)                # X-Ray 검증 기록(2026-12-11)
     if A.mode == 'day' and not A.once: UR.open(A.out)                                              # ★ 종목 통합·시간외 기록(2026-12-13)
-    XB.boot()                                                                                     # 2026-12-13 관심 41칸 입출강도
+    XB.boot()                                                                                     # 2026-12-13 관심 100칸 입출강도
     t = threading.Thread(target=rest_loop, args=(k, A, H), daemon=True); t.start()
     threading.Thread(target=alert_loop, args=(A,), daemon=True).start()       # 2026-12-10 목표가 알림(카카오톡)
     threading.Thread(target=gl_loop, args=(A,), daemon=True).start()          # 2026-12-10 세계 지수(15초)

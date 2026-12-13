@@ -1,4 +1,4 @@
-# 관심 41칸 실시간(2026-12-09 사용자 요청 "관심있는 종목과 선물 코스피 나스닥 실시간 진행상황, 통합결론 실시간 그래프 한 줄에 5개씩 100칸,
+# 관심 100칸 실시간(2026-12-09 사용자 요청 "관심있는 종목과 선물 코스피 나스닥 실시간 진행상황, 통합결론 실시간 그래프 한 줄에 5개씩 100칸,
 #   칸마다 넣었다 뺄 수 있고, 각각 투자자별 거래량·가격·호가 위아래 10개 합산" — 선택: 혼합 갱신·투자자별 전부·1번 줄만·QQQ·종일+밤·웹판+claude.ai).
 # 수집·계산은 watch/rt.py, 보내는 곳은 실시간 중계(rtrelay/, 채널 watch), 화면은 docs/watch/.
 #   · 작업 하나는 6시간까지라 다섯 토막: 낮 07:56(12:00 까지) · 11:58(16:00) · 15:58(20:10) / 밤 20:08(01:45) · 01:43(07:30).
@@ -79,7 +79,7 @@ jobs:
           cp docs/watch/data/master.json "$RUNNER_TEMP/master.json"; cp docs/watch/data/us_master.json "$RUNNER_TEMP/us_master.json"
           for i in 1 2 3; do
             git fetch -q origin main && git reset -q --hard origin/main && cp "$RUNNER_TEMP/master.json" docs/watch/data/master.json && cp "$RUNNER_TEMP/us_master.json" docs/watch/data/us_master.json
-            git add docs/watch/data/master.json docs/watch/data/us_master.json; git commit -q -m "관심 41칸: 검색용 종목 목록(국내·미국) $(date +%F)" || exit 0
+            git add docs/watch/data/master.json docs/watch/data/us_master.json; git commit -q -m "관심 100칸: 검색용 종목 목록(국내·미국) $(date +%F)" || exit 0
             git push -q origin HEAD:main && break || sleep 10
           done
       - name: 편집 비밀번호 지우기(손으로 reset_pin)
@@ -136,7 +136,7 @@ jobs:
           if [ -f ../old/rt_log.csv ]; then tail -n +2 ../old/rt_log.csv >> body.csv; fi
           if [ -f "$GITHUB_WORKSPACE/_wout/rt_log.csv" ]; then tail -n +2 "$GITHUB_WORKSPACE/_wout/rt_log.csv" >> body.csv; fi
           { echo "date,id,mode,end,calls,rate_err,sent,ws_msgs,stocks"; grep -v '^date,' body.csv | tail -n 399 || true; } > rt_log.csv; rm -f body.csv
-          git add -A; git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "관심 41칸 마지막 값 $(date '+%F %H:%M')"
+          git add -A; git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "관심 100칸 마지막 값 $(date '+%F %H:%M')"
           for i in 1 2 3; do git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:watch-data && break || sleep 5; done
       - name: ★ 종목 통합·시간외 기록 저장(GitHub 릴리스 rtrec-YYYY-MM — 2026-12-13 사용자 "시간외 nxt 도 자료를 수집할수있나?" → "수집")
         if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') && (github.event.inputs.ch || 'watch') == 'watch' }}
@@ -156,7 +156,7 @@ jobs:
             ls "$dm"*.csv.gz >/dev/null 2>&1 || continue
             gh release view "$T" -R "${{ github.repository }}" >/dev/null 2>&1 || \
               gh release create "$T" -R "${{ github.repository }}" --prerelease --target main --title "실시간 기록 $m (★ 종목 통합 호가·체결 · KRX 시간외)" \
-                --notes "관심 41칸 수집 작업(watch/rt.py)이 받은 ★ 종목 통합(KRX+넥스트레이드) 호가·체결(08:00~20:00)과 KRX 시간외(15:40~18:00) 호가·체결. 파일 = un_날짜_작업_시.csv.gz, 줄 모양은 watch/rt.py '★ 종목 통합·시간외 기록' 설명. 투자 권유 아님." || true
+                --notes "관심 100칸 수집 작업(watch/rt.py)이 받은 ★ 종목 통합(KRX+넥스트레이드) 호가·체결(08:00~20:00)과 KRX 시간외(15:40~18:00) 호가·체결. 파일 = un_날짜_작업_시.csv.gz, 줄 모양은 watch/rt.py '★ 종목 통합·시간외 기록' 설명. 투자 권유 아님." || true
             ok=0; for i in 1 2 3; do gh release upload "$T" "$dm"*.csv.gz -R "${{ github.repository }}" --clobber && { ok=1; break; } || sleep 10; done
             [ "$ok" = 1 ] && echo "$T 에 올림" || echo "::warning::통합·시간외 기록을 $T 에 못 올림"
           done
@@ -172,7 +172,7 @@ jobs:
             cd "$X/d"; git sparse-checkout set --no-cone /README.md "/rec/$T/" 2>/dev/null || true
           else
             mkdir -p "$X/d"; cd "$X/d"; git init -q; git checkout -q -b xray-data; git remote add origin "$R"
-            printf '%s\n' '# X-Ray 검증 기록(2026-12-11~)' '' '키움 [1401] X-Ray 현재가 신호 검증용 — 관심 41칸 작업(watch/rt.py)이 모의 키 웹소켓의 남는 칸으로 받은 검증 종목(xray/codes.json)의 KRX 호가 10단계·체결.' 'rec/날짜/날짜_작업.csv.gz — 줄 모양은 watch/rt.py 의 X-Ray 검증 기록 설명. 계산·채점은 main 의 xray/.' > README.md
+            printf '%s\n' '# X-Ray 검증 기록(2026-12-11~)' '' '키움 [1401] X-Ray 현재가 신호 검증용 — 관심 100칸 작업(watch/rt.py)이 모의 키 웹소켓의 남는 칸으로 받은 검증 종목(xray/codes.json)의 KRX 호가 10단계·체결.' 'rec/날짜/날짜_작업.csv.gz — 줄 모양은 watch/rt.py 의 X-Ray 검증 기록 설명. 계산·채점은 main 의 xray/.' > README.md
           fi
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"      # 밀려서 pull --rebase 할 때도 커밋할 수 있게
           n=0

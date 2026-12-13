@@ -4,7 +4,7 @@
 
 키움 X-Ray 는 호가 10단계가 바뀔 때마다 그 차이를 주문 한 건씩으로 쪼개 세력분포(큰 주문의 위치·순서)·입출분석(진입·취소·체결)·세력합을 보여 주고,
 세력강도·입출강도·체결강도 막대로 줄여 보여 준다(키움 분석엔진의 추정치). 여기서는 같은 생각을 한국투자 실시간 호가·체결 기록으로 다시 계산한다.
-  · 기록: xray-data 가지 rec/날짜/*.csv.gz (watch/rt.py — 관심 41칸 모의 키 웹소켓 남는 칸, 검증 종목 xray/codes.json)
+  · 기록: xray-data 가지 rec/날짜/*.csv.gz (watch/rt.py — 관심 100칸 모의 키 웹소켓 남는 칸, 검증 종목 xray/codes.json)
   · 사건 나누기: 같은 종목의 앞·뒤 호가 사이에 누적 거래량이 늘어난 구간의 체결(체결 줄을 누적 거래량으로 맞춤 — 도착 순서와 무관)을 빼고
       남는 잔량 변화 = 진입(+) 또는 취소(−). 처음 보는 잔량·화면 밖에서 바뀐 잔량은 '미분석'(키움도 회색으로 따로 둠).
   · 덩어리: 가격마다 들어온 순서대로 쌓고, 체결은 앞에서부터(가격·시간 우선), 취소는 같은 크기 덩어리를 뒤에서 찾아 뺌(없으면 뒤에서부터).
@@ -22,7 +22,7 @@ import argparse, glob, gzip, io, json, math, os, sys
 from collections import defaultdict, deque
 
 try: import numpy as np
-except ImportError: np = None        # 관심 41칸 실시간 계산(watch/rt.py)은 numpy 없이 Stock·sample 만 씀
+except ImportError: np = None        # 관심 100칸 실시간 계산(watch/rt.py)은 numpy 없이 Stock·sample 만 씀
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULES = json.load(open(os.path.join(ROOT, 'xray', 'rules.json'), encoding='utf-8'))
@@ -131,8 +131,8 @@ class Stock:
         self.cum_b = self.cum_s = 0.0
         self.mids = {}                        # 분 → 중간값(등락·채점용)
         self.q = {'snap': 0, 'resync': 0, 'trade_vol': 0.0, 'acml_vol': 0.0, 'first': None, 'last': None}
-        self.th = None; self.th_src = None    # 종목별 자동 세력값(원) · 'h' 앞선 기록 날들로 · 'w' 그날 그 시각까지로 · 'u' 사용자가 정함(관심 41칸)
-        self.lvn = 5                          # '5호가판'(force5·flow5 칸) 호가 수 — 검증은 5(키움 도움말), 관심 41칸 입출강도는 사용자가 1~10
+        self.th = None; self.th_src = None    # 종목별 자동 세력값(원) · 'h' 앞선 기록 날들로 · 'w' 그날 그 시각까지로 · 'u' 사용자가 정함(관심 100칸)
+        self.lvn = 5                          # '5호가판'(force5·flow5 칸) 호가 수 — 검증은 5(키움 도움말), 관심 100칸 입출강도는 사용자가 1~10
         self.eh = [0] * B_N; self.n_ent = 0   # 그날 나눠 본 진입 금액 칸별 건수(다음 날 기준의 재료)
 
     def set_hist(self, h):
@@ -334,7 +334,7 @@ def mid(lv):
 
 
 def sample(day, S_, mm, t0=None):
-    """분 끝 상태로 신호 한 줄(t0 를 주면 그 초까지 5분 창 — 관심 41칸 실시간 표시)"""
+    """분 끝 상태로 신호 한 줄(t0 를 주면 그 초까지 5분 창 — 관심 100칸 실시간 표시)"""
     S_.update_th()
     lv = S_.lv; md = mid(lv); t0 = mm * 60 if t0 is None else t0; th = S_.th
     if th is not None: f1, tot = S_.force(lv, th); f2, _ = S_.force(lv, th, top=2); f5, _ = S_.force(lv, th, top=5)
@@ -527,7 +527,7 @@ def grade(o, nd):
 
 # ───────────────────────── 시험 ─────────────────────────
 def write_board(path, out, DQ, df):
-    """관심 41칸 칸 자세히 창의 'X-Ray 검증 현황'(2026-12-11 사용자 선택 '실시간 막대 + 검증 현황 · 칸 자세히 창 · 검증 중 표시') — 작게"""
+    """관심 100칸 칸 자세히 창의 'X-Ray 검증 현황'(2026-12-11 사용자 선택 '실시간 막대 + 검증 현황 · 칸 자세히 창 · 검증 중 표시') — 작게"""
     import pandas as pd
     r4 = lambda v: None if v is None else round(float(v), 4)
     keep = list(dict.fromkeys(RULES['primary'] + [RULES['baseline'], 'force_fix', 'flow_fix']))
@@ -558,7 +558,7 @@ def write_board(path, out, DQ, df):
          'note': '키움 X-Ray 와 같은 생각을 한국투자 실시간 호가·체결로 다시 계산한 추정치(검증 중 — 2026-12-24 2차 보고). 투자 권유 아님.'}
     os.makedirs(os.path.dirname(path), exist_ok=True)
     json.dump(j, open(path, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    log('관심 41칸 요약', path, os.path.getsize(path), 'B')
+    log('관심 100칸 요약', path, os.path.getsize(path), 'B')
 
 
 def selftest():
@@ -609,7 +609,7 @@ def main():
     ap.add_argument('--xd', default=None, help='xray-data 가지 사본'); ap.add_argument('--days', default=None)
     ap.add_argument('--out', default=os.path.join(ROOT, 'xray', 'results')); ap.add_argument('--selftest', action='store_true')
     ap.add_argument('--redo', action='store_true', help='신호를 모든 날 다시 만듦')
-    ap.add_argument('--board', default=os.path.join(ROOT, 'docs', 'watch', 'data', 'xray.json'), help='관심 41칸 자세히 창 요약(빈 값이면 안 씀)')
+    ap.add_argument('--board', default=os.path.join(ROOT, 'docs', 'watch', 'data', 'xray.json'), help='관심 100칸 자세히 창 요약(빈 값이면 안 씀)')
     a = ap.parse_args()
     if a.selftest: selftest(); return 0
     if not a.xd: log('--xd 필요'); return 2
@@ -637,7 +637,7 @@ def main():
     json.dump(out, open(os.path.join(a.out, 'score.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     if a.board:
         try: write_board(a.board, out, DQ, df)
-        except Exception as e: log('관심 41칸 요약 못 씀', type(e).__name__, str(e)[:80])
+        except Exception as e: log('관심 100칸 요약 못 씀', type(e).__name__, str(e)[:80])
     for s in RULES['primary'] + [RULES['baseline']]:
         log(s, {h: (v.get('auc'), v.get('hit'), v.get('grade')) for h, v in res[s].items()})
     return 0

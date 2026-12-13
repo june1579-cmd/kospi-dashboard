@@ -1,8 +1,8 @@
 // 2026-12-09: '검정 배경' 단추(사용자 "이 밝기 말고 검정 배경 모드, 관심 100칸에서 사용하고 있는") — 같은 날 넣은 밝기 막대(검은 막)를 빼고 바꿈.
-//   1줄 오른쪽 끝(화면 위 오른쪽) 단추로 <html data-theme="dark|light"> 를 바꾼다 — 관심 41칸 '밝기' 단추와 같은 방식(지금 값이 없으면 기기 설정 기준).
-//   고른 값은 localStorage 'webnav-theme' 에 두어 모든 판이 같이 쓰고 열린 다른 창에도 바로 반영. 관심 41칸 자체 값('watch:theme')도 같이 맞춰 둔다
+//   1줄 오른쪽 끝(화면 위 오른쪽) 단추로 <html data-theme="dark|light"> 를 바꾼다 — 관심 100칸 '밝기' 단추와 같은 방식(지금 값이 없으면 기기 설정 기준).
+//   고른 값은 localStorage 'webnav-theme' 에 두어 모든 판이 같이 쓰고 열린 다른 창에도 바로 반영. 관심 100칸 자체 값('watch:theme')도 같이 맞춰 둔다
 //   (그 판은 자기 단추로 바꾸면 다시 그리기까지 하므로, 그 판에서는 이 단추가 그 판 단추(#b-theme)를 대신 누른다).
-//   판이 직접 data-theme 를 바꿔도(관심 41칸 단추) 여기서 알아채 같이 저장한다. 각 판 <head> 의 한 줄 스크립트가 저장값을 그리기 전에 먼저 넣어 번쩍임을 막는다.
+//   판이 직접 data-theme 를 바꿔도(관심 100칸 단추) 여기서 알아채 같이 저장한다. 각 판 <head> 의 한 줄 스크립트가 저장값을 그리기 전에 먼저 넣어 번쩍임을 막는다.
 //   판마다 :root[data-theme="dark"] · :root:not([data-theme="light"]) 색이 있어야 바뀐다(자료 수집은 원래 검정 — 밝게용 색 추가, 총괄은 검정 그대로).
 // 2026-12-09: 두 줄로 정리(사용자 "웹판 상단 메뉴 두줄로 정리") — 1줄 '시장'(지수·수급 판), 2줄 '종목' + '연구·운영'.
 //   각 줄은 넘치면 옆으로 밀어 본다(휴대폰). 줄 앞 이름은 제자리에 남고, 2줄을 '연구·운영' 칸까지 밀면 '연구'로 바뀐다.
@@ -10,7 +10,7 @@
 //   새 판 넣기: LINKS 에 [경로, 이름, 묶음] 한 줄 — 묶음 'm' 시장(1줄) · 's' 종목(2줄 앞) · 'r' 연구·운영(2줄 뒤). 묶음을 빼먹으면 연구·운영 끝에 붙는다.
 //   목록에 없는 주소에서는 어느 칸도 '지금 보는 판'으로 칠하지 않는다(전에는 코스피 대시보드 칸이 칠해졌음).
 // 2026-12-09: 총괄 웹판(ops/ — 예전 운영 점검 자리) 추가 — 맨 끝(두 줄 정리 뒤에는 연구·운영 묶음 끝).
-// 2026-12-09: 관심 41칸(watch/) 추가 — 통합 결론 다음 자리. 2026-12-13 사용자 "관심 100칸에서 관심 41칸으로 수정" → 이름 관심 41칸(주소 watch/ 그대로).
+// 2026-12-09: 관심 100칸(watch/) 추가 — 통합 결론 다음 자리. 2026-12-13 사용자 "관심 100칸에서 관심 41칸으로 수정"으로 41칸으로 줄였다가 같은 날 "다시 관심 100칸으로 수정"으로 되돌림(주소 watch/ 그대로).
 // 2026-12-09: 매물대(vp/) 추가.
 // 2026-12-09: 종목 패턴(stockpat/) 추가.
 // 2026-12-08: 자료 수집 현황(datahub/) 추가.
@@ -31,7 +31,7 @@
   var BASE = 'https://june1579-cmd.github.io/kospi-dashboard/';
   var GROUPS = [['m', '시장', 0, '시장'], ['s', '종목', 1, '종목'], ['r', '연구·운영', 1, '연구']];   // [묶음, 이름, 줄(0 위 · 1 아래), 줄 앞에 설 때 짧은 이름]
   var LINKS = [
-    ['verdict/', '통합 결론', 'm'], ['watch/', '관심 41칸', 'm'], ['', '코스피 대시보드', 'm'], ['fo/', '선물옵션', 'm'],
+    ['verdict/', '통합 결론', 'm'], ['watch/', '관심 100칸', 'm'], ['', '코스피 대시보드', 'm'], ['fo/', '선물옵션', 'm'],
     ['reach/', '장중 도달 확률', 'm'], ['money/', '돈의 흐름', 'm'], ['vp/', '매물대', 'm'], ['ai/', 'AI 경고판', 'm'],
     ['theme/', '테마 강세', 's'], ['lead/', '태양·그림자', 's'], ['stockpat/', '종목 패턴', 's'], ['stocks/', '방어종목 명단', 's'],
     ['lab/', '연구소', 'r'], ['judge/', '예측 검증', 'r'], ['paper/', '모의투자 연구소', 'r'], ['research/', '대시보드 연구소', 'r'], ['datahub/', '자료 수집', 'r'],
@@ -72,7 +72,7 @@
   function thCur() { var t = html.getAttribute('data-theme'); if (thOk(t)) return t; try { return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) { return 'light'; } }
   function thSet(t) {
     if (!thOk(t) || html.getAttribute('data-theme') === t) return;
-    var own = document.getElementById('b-theme');   // 관심 41칸: 그 판 단추로 바꿔야 그래프까지 다시 그린다
+    var own = document.getElementById('b-theme');   // 관심 100칸: 그 판 단추로 바꿔야 그래프까지 다시 그린다
     if (own && thCur() !== t) { try { own.click(); } catch (e) { } if (html.getAttribute('data-theme') === t) return; }
     html.setAttribute('data-theme', t);
   }
@@ -127,7 +127,7 @@
   function thUI() { var on = thCur() === 'dark'; tb.setAttribute('aria-pressed', on ? 'true' : 'false'); tb.title = on ? '검정 배경 끄기(밝은 배경으로)' : '검정 배경 켜기'; }
   thUI();
   tb.addEventListener('click', function () { thSet(thCur() === 'dark' ? 'light' : 'dark'); });
-  // 판이 직접 바꿔도(관심 41칸 '밝기' 단추) 알아채 저장·단추 모양·주소창 색을 맞춘다
+  // 판이 직접 바꿔도(관심 100칸 '밝기' 단추) 알아채 저장·단추 모양·주소창 색을 맞춘다
   if (window.MutationObserver) new MutationObserver(function () { var t = html.getAttribute('data-theme'); if (thOk(t)) thSave(t); thUI(); thColor(); }).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
   window.addEventListener('storage', function (e) { if (e.key === TH_KEY || e.key === null) { var t = thRead(); if (t) thSet(t); } });   // 다른 창에서 바꾸면 여기도
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', thUI); } catch (e) { }   // 저장값이 없을 때 기기 설정이 바뀌면 단추 모양도

@@ -267,7 +267,7 @@
     {
      "br": "main",
      "path": "xray/results/score.json",
-     "label": "X-Ray 신호 채점(기록은 관심 41칸 낮 토막이 올림)",
+     "label": "X-Ray 신호 채점(기록은 관심 100칸 낮 토막이 올림)",
      "max_h": 30,
      "trading_only": true
     }
@@ -291,7 +291,7 @@
   },
   {
    "id": "watch",
-   "label": "관심 41칸",
+   "label": "관심 100칸",
    "workflows": [
     "watch-rt",
     "watch-alert",
@@ -301,7 +301,7 @@
     {
      "br": "watch-data",
      "path": "last.json",
-     "label": "관심 41칸 마지막 값",
+     "label": "관심 100칸 마지막 값",
      "max_h": 30,
      "trading_only": true
     }

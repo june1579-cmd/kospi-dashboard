@@ -1,12 +1,12 @@
 # 키움 [1401] X-Ray 현재가 신호 검증(2026-12-11 사용자 요청 "화면 읽는 법·활용법 정리 + 신호 검증", 자료 "한국투자 실시간 호가·체결").
-# 관심 41칸 작업(watch/rt.py)이 모의 키 웹소켓의 남는 칸으로 받아 xray-data 가지 rec/날짜/ 에 올린 검증 10종목(xray/codes.json)의
+# 관심 100칸 작업(watch/rt.py)이 모의 키 웹소켓의 남는 칸으로 받아 xray-data 가지 rec/날짜/ 에 올린 검증 10종목(xray/codes.json)의
 # 호가 10단계·체결 기록에서 세력분포·세력합·세력강도·입출강도·체결강도를 다시 계산하고(xray/analyze.py), 1·5·15·30분 뒤·당일 종가 방향으로 채점한다.
-# 한국투자·KRX 호출 없음(기록과 main 의 공식 종가만 읽음). 결과: main xray/results/(score.json·days.json)·docs/watch/data/xray.json(관심 41칸 자세히 창), xray-data 가지 sig/날짜.csv.gz.
+# 한국투자·KRX 호출 없음(기록과 main 의 공식 종가만 읽음). 결과: main xray/results/(score.json·days.json)·docs/watch/data/xray.json(관심 100칸 자세히 창), xray-data 가지 sig/날짜.csv.gz.
 name: xray
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
   schedule:
-    - cron: '47 7 * * 1-5'    # 16:47 KST 월~금 — 관심 41칸 낮 2 토막(16:00 끝) 기록이 올라온 뒤
+    - cron: '47 7 * * 1-5'    # 16:47 KST 월~금 — 관심 100칸 낮 2 토막(16:00 끝) 기록이 올라온 뒤
   workflow_dispatch:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
@@ -45,7 +45,7 @@ jobs:
         run: |
           if git clone -q --depth 1 --branch xray-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _xd; then
             echo "ok=1" >> "$GITHUB_OUTPUT"; du -sh _xd/rec 2>/dev/null || true; ls _xd/rec 2>/dev/null | tail -5
-          else echo "기록 가지가 아직 없음(관심 41칸 낮 토막이 처음 올리면 생김)"; fi
+          else echo "기록 가지가 아직 없음(관심 100칸 낮 토막이 처음 올리면 생김)"; fi
       - name: 신호 만들기·채점
         if: ${{ steps.g.outputs.ok == '1' }}
         run: |
@@ -60,7 +60,7 @@ jobs:
               && git commit -q -m "X-Ray 분 신호 $(date '+%F %H:%M')" \
               && { ok=0; for i in 1 2 3 4 5; do git push -q origin HEAD:xray-data && { ok=1; break; } || { git pull -q --rebase origin xray-data || git rebase --abort 2>/dev/null || true; sleep 8; }; done; [ "$ok" = 1 ] || echo "::warning::분 신호를 xray-data 에 못 올림"; } ) || echo "분 신호 바뀐 것 없음"
           fi
-          git add xray/results docs/watch/data/xray.json 2>/dev/null || true      # 관심 41칸 칸 자세히 창 'X-Ray 검증 현황'
+          git add xray/results docs/watch/data/xray.json 2>/dev/null || true      # 관심 100칸 칸 자세히 창 'X-Ray 검증 현황'
           if git diff --cached --quiet; then echo "채점 바뀐 것 없음"; exit 0; fi
           git commit -q -m "X-Ray 신호 채점 $(date '+%F %H:%M')"
           ok=0; for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && { ok=1; break; } || { git rebase --abort 2>/dev/null || true; sleep 8; }; done

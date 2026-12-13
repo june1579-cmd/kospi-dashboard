@@ -2,8 +2,8 @@
 얼마나 되는지 확인 · 기준은 몇프로에 도달하면 (~%이상일때) 고점을 찍는지 저점을 찍는지 그리고 몇 주로 계산했을때 유의미한지"
 → 선택 "금요일 오후만 지금 분석" · 고점·저점 "자료가 있는 한도에서 최고 고점과 최고 저점" · 결과 "대화 답변 — 표 2~3개").
 
-  · 기록: xray-data 가지 rec/날짜/*.csv.gz (KRX 호가 10단계·체결 — 관심 41칸 수집 작업이 남김).
-  · 세력 기준(주식 수)마다 관심 41칸 칸과 같은 계산(watch/rt.py XRBoard ← xray/analyze.py Stock — 'q' 주식 수 기준)을 처음부터 다시 돌려
+  · 기록: xray-data 가지 rec/날짜/*.csv.gz (KRX 호가 10단계·체결 — 관심 100칸 수집 작업이 남김).
+  · 세력 기준(주식 수)마다 관심 100칸 칸과 같은 계산(watch/rt.py XRBoard ← xray/analyze.py Stock — 'q' 주식 수 기준)을 처음부터 다시 돌려
     10초마다 5호가 안(lvn=5)과 10호가 전체 입출강도(매수 쪽 %)를 남긴다. 창은 최근 5분(검증 규칙과 같음).
   · 고점·저점: 기록이 있는 정규장 구간(--from ~ 15:20) 안 체결가 최고·최저(처음 닿은 때).
   · 보는 것: ① 고점·저점 앞 10분과 그때 입출강도 ② 그 % 이상이 구간 안에서 몇 번 나왔는지(10%p 넘게 내려가야 다음 번으로 셈)
@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, 'watch'), os.path.join(ROOT, 'xray')]
 import numpy as np                    # noqa: E402
 import analyze as XA                  # noqa: E402
-import rt                             # noqa: E402  관심 41칸 수집기의 XRBoard(입출강도 계산)를 그대로 씀
+import rt                             # noqa: E402  관심 100칸 수집기의 XRBoard(입출강도 계산)를 그대로 씀
 
 SHARES = [100, 300, 500, 1000, 2000, 3000, 5000, 7600, 9200, 12000, 15000, 20000, 30000, 50000]
 HORIZONS = [1, 5, 15, 30]             # 분 뒤
