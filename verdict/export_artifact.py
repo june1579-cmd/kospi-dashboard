@@ -47,6 +47,10 @@ except Exception as e:                                         # 띠를 못 만�
 
 open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(s.replace(b, '<script type="application/json" id="snap">' + esc(V) + '</script>\n' + strip + b))
 open(os.path.join(out, 'data', 'verdict.json'), 'w', encoding='utf-8').write(V)
+# 2026-12-14 하루 움직임 예측: 채점·지난 날(data/daypath.json)과 오늘 장 전 판(장중 도달 확률의 path.json → data/rpath.json)을 함께 올린다
+for src, dst in ((os.path.join(ROOT, 'docs', 'verdict', 'data', 'daypath.json'), 'daypath.json'), (os.path.join(ROOT, 'docs', 'reach', 'data', 'path.json'), 'rpath.json')):
+    try: open(os.path.join(out, 'data', dst), 'w', encoding='utf-8').write(open(src, encoding='utf-8').read()); files.append('data/' + dst)
+    except Exception as e: print('하루 경로 자료를 넣지 못함:', dst, e)
 t = j['targets']['kospi']['h'][0]
 print(f"계산 {j['built']} · {j['stage']} · 기준일 {j['base_date']} · 코스피 {t['target_date']} 상승 {t['p']}%(기준선 {t['base']}%, 반영 판 {t['k']}개)")
 print('올릴 파일: index.html, data/verdict.json' + ''.join(', ' + f for f in files) + (f' · 확정 예측 대상일 {day}' if files else ' · 확정 예측 띠 없음'))

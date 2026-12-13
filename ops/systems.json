@@ -150,6 +150,13 @@
      "label": "지수 일별 고가·저가",
      "max_h": 40,
      "trading_only": true
+    },
+    {
+     "br": "main",
+     "path": "docs/verdict/data/daypath.json",
+     "label": "통합 결론 하루 경로 채점",
+     "max_h": 40,
+     "trading_only": true
     }
    ]
   },

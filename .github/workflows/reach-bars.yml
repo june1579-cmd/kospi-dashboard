@@ -83,6 +83,16 @@ jobs:
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "예측 그래프 모형·채점 $(date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
+      - name: 통합 결론 — 하루 움직임 예측 채점(코스피200 · 장 전 고정 선·장중 다시 그리기·시나리오·고점 저점 시각) — 2026-12-14
+        if: ${{ env.skip != '1' }}
+        continue-on-error: true
+        run: |
+          git pull -q --rebase || true
+          python verdict/daypath.py --bars _bars/bars --deriv _deriv/deriv/data
+          git add docs/verdict/data/daypath.json verdict/data/daypath_log.csv 2>/dev/null || true
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "통합 결론 하루 경로 채점 $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
       - name: 카카오톡(후보가 통과 기준을 넘으면 승인 요청 — 승인은 사용자만, reach/path_approved.json)
         if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' }}
         continue-on-error: true
