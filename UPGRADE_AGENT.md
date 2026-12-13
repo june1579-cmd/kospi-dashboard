@@ -34,6 +34,7 @@
 2. **최신성**: 결과 자료가 제때 갱신되는가, 예약 지킴률(예정 대비 실제 실행), 예약 지연(분).
 3. **효율**: 걸린 시간과 추세, 같은 자료를 두 번 받거나 같은 계산을 두 번 하는 곳, Claude 예약 작업 시간·사용량 한도 실패, **Claude 가 안 해도 되는 일(GitHub 로 옮길 일)**.
 4. **쓸모**: 결과가 실제로 쓰이는가(웹판·카톡·다른 단계에서 읽는가), 목표 대비 진척(연구 통과·검증 보고), 멈춘 프로젝트의 찌꺼기(꺼진 예약에만 묶인 워크플로·감시·가지).
+   - 판의 목적에 맞는 쓸 결과가 있는가(2026-12-13 사용자 승인 U-1211-16): `docs/ops/data/boards.json` 에서 그 판의 `grade`(통과한 결과가 없음 — 예: 통과 0·기준선 수준·채점 없음)와 `flags`·`fresh`(멈춘 칸)를 봅니다. 통과한 결과가 없거나 멈춘 칸이 있으면 실행이 모두 성공해도 그 시스템을 '개선 여지'(쓸모)로 매기고, 고칠 곳(그 판의 `owner` — 예측 검증단·대시보드 연구소·모의투자 연구소 등)으로 넘깁니다(그쪽 대기열·과제에 이미 있으면 번호만 적음). 예측 성적 자체를 고치는 일은 그쪽 몫이고, 4절 위험 판정 규칙은 그대로입니다.
 
 상태 이름은 네 가지만 씁니다: **정상 · 개선 여지 · 문제 · 확인 불가**. 노랑 신호는 쓰지 않습니다.
 
@@ -70,6 +71,7 @@
 - 다시 확인 덧붙임은 최근 2개만 남기고 오래된 것은 지웁니다(지운 내용은 `ops/log.md` 에 남아 있음).
 - `rejected` 는 14일 동안 같은 내용으로 다시 올리지 않습니다(근거가 크게 달라졌을 때만, 그 점을 적어서).
 - 하루 새 항목은 최대 5개(그중 `open` 최대 3개), 주간 점검은 최대 8개. 중요한 것부터.
+- `check` 의 숫자는 `do` 의 설계로 실제로 닿을 수 있는 값인지 올릴 때 계산해 적습니다(예: 간격 5분이면 하루 상한 288번 — 그보다 낮은 목표를 적으면 설계가 아니라 목표가 틀린 것). 확인할 날짜·다음 실행이 있으면 `check` 에 함께 적습니다(아래 6절 5단계가 챙김). (2026-12-13 사용자 승인 U-1213-9)
 - `done`·`failed`·`rejected`·`withdrawn` 이 60일 지나면 `ops/queue_archive.json` 으로 옮깁니다(주간 점검 때).
 - 이 파일을 push 하면 GitHub(`ops-sync`)가 수리 요청 파일과 웹판 `docs/ops/data/queue.json` 을 맞춥니다.
 
@@ -81,8 +83,9 @@
 2. 숫자 최신화: `docs/ops/data/audit_7d.json` 의 `generated_at` 이 2시간 안이면 그대로 씁니다. 아니면 `ops/trigger.txt` 를 첫 줄 `7`, 둘째 줄 `# <지금 KST> 매일 점검` 으로 바꿔 push → `gh run list -R june1579-cmd/kospi-dashboard -w ops-audit -L 1` 로 1분마다 확인(최대 15분)(실행 환경이 gh 를 못 쓰게 하면 GitHub 커넥터의 실행 목록 도구로 같은 일을 함) → `git pull`. 끝내 안 되면 있는 자료로 진행하고 "점검 자료 늦음"을 발견으로 적습니다.
 3. Claude 예약 작업: `mcp__claude-code-remote__list_triggers`(없으면 ToolSearch "list_triggers")를 `limit` 100 으로 부르고 `has_more` 면 `next_cursor` 로 끝까지. 켜진 것과 최근 7일 안에 돈 것을 `ops/out/claude_tasks.json` 과 `docs/ops/data/claude_tasks.json` 에 같은 내용으로 씁니다:
    `{"at": "<KST>", "tasks": [{"id","name","enabled","model","cron","next_run_kst","last_status","failure_reason","fired_kst","finished_kst","minutes"}]}` — **예약 작업 본문(prompt)은 저장하지 않습니다**(저장소가 공개).
-4. 읽기: `docs/ops/data/audit_7d.json`, `report/watchdog.md`, `state/repair_request.json`, `state/repair_log.md`(최근 3건), `ops/upgrade_queue.json`, `ops/log.md`(지난 평가), `report/health.json`·`report/pipeline_errors.json`(있으면), `alerts/*.txt`, 최근 24시간 커밋(`git log --since="26 hours ago" --stat` main·deriv-research), 실패 실행 로그(`gh run view <번호> -R june1579-cmd/kospi-dashboard --log-failed | tail -60`, 최대 5개 — gh 를 못 쓰면 GitHub 커넥터의 작업 로그 도구로).
+4. 읽기: `docs/ops/data/audit_7d.json`, `report/watchdog.md`, `state/repair_request.json`, `state/repair_log.md`(최근 3건), `ops/upgrade_queue.json`, `ops/log.md`(지난 평가), `report/health.json`·`report/pipeline_errors.json`(있으면), `alerts/*.txt`, `docs/ops/data/boards.json`(판별 용도·성적 — 3절 쓸모, U-1211-16), 최근 24시간 커밋(`git log --since="26 hours ago" --stat` main·deriv-research), 실패 실행 로그(`gh run view <번호> -R june1579-cmd/kospi-dashboard --log-failed | tail -60`, 최대 5개 — gh 를 못 쓰면 GitHub 커넥터의 작업 로그 도구로).
 5. 지난 업그레이드 결과 확인: 지난 평가 뒤 `done` 이 된 항목마다 `effect` 의 숫자가 실제로 좋아졌는지 봅니다. 나빠졌으면 되돌리는 새 항목(`open`, 종류 고장, "U-… 되돌리기")을 만듭니다.
+   - **효과 확인 날짜 챙기기**(2026-12-13 사용자 승인 U-1213-9): 새로 `done` 이 된 항목 가운데 `check` 에 날짜·다음 실행이 적힌 것은 `ops/followups.json` 의 `items` 에 `{"id", "due": "YYYY-MM-DD", "what": 볼 것, "expect": 기대 숫자}` 한 줄을 넣습니다(이미 있으면 그대로). 매일 점검은 `due` 가 오늘이거나 지난 줄을 **반드시** 확인해, 결과(맞음·미달·확인 불가 — 숫자와 함께)를 그 항목의 `result` 끝에 "(MM/DD 효과 확인: …)"로 덧붙이고 `ops/followups.json` 에서 그 줄을 지웁니다. 미달이면 새 항목(종류 고장, "U-… 효과 없음")으로 올립니다. 확인 불가가 이틀 이어지면 그 사실을 발견으로 적습니다.
 6. 평가: 시스템마다 상태(4가지)·한 줄 평가·근거 숫자 2~4개. 이어서 발견을 정리합니다(종류·시스템·근거·제안·위험). 감시가 이미 연 고장 수리 요청과 같은 것은 대기열에 다시 넣지 않습니다(그건 수리 에이전트가 이미 함).
 7. 대기열 고치기(5절 규칙).
 7-1. **모의투자 연구소와 공조**(2026-12-07 사용자 지시): 대기열에서 `by` 가 "모의투자 연구소"인 항목과, 연구소 메모(`docs/paper/data/report.json` 맨 앞 항목)의 `collab` 가운데 `to` 가 "업그레이드 에이전트"·"수리 에이전트"인 것을 그날 봅니다. 위험 판정은 4절 그대로입니다(낮추지 않음). 연구소가 바라는 것이 대기열에 아직 없으면 5절 형식으로 새 항목을 만들고(`by` 는 "모의투자 연구소(공조)"), 이미 끝난 것은 그 항목의 `result` 에 연구소가 읽을 수 있게(받게 된 자료의 가지·파일·칸 이름, 시작한 날) 적혀 있는지 확인합니다. 연구소의 파일(`paper/`·`docs/paper/`)은 고치지 않습니다.
@@ -99,6 +102,8 @@
   - **불필요**: 28일 동안 안 돈 워크플로, 꺼진 예약에만 묶인 워크플로·감시 항목·가지, 아무도 읽지 않는 결과 파일(웹판·카톡·다른 단계에서 쓰지 않음 — `grep` 으로 읽는 곳을 확인), 같은 자료를 두 번 받는 수집, 오래된 시험(probe) 워크플로, 14일 넘게 안 움직인 가지, Claude 가 하는데 GitHub 로 옮길 수 있는 일.
   - **추가**: 감시가 못 보는 곳(감시 목록에 없는 결과 파일·워크플로), 재시도·예비 경로가 없는 수집, 문서(README·AGENT.md)가 없는 시스템, 사용자 목표(각 AGENT.md·PLAN.md·메모 문서)에 비해 빠진 자료, 다음 단계가 막힌 연구.
   - **구조**: 예약 지연·빠짐의 근본 대책, KRX 대기 줄, 하루 카톡 통수와 겹침, 저장소 크기·웹판 페이지 256KB 한도, 비용(유료 API 사용량).
+    - 지난 7일에 새로 생긴 가지·판은 첫 적재 크기와 그 뒤 하루 증가를 따로 적습니다(새 판 첫 적재를 '되풀이 증가'로 잘못 보지 않게 — 2026-12-13 사용자 승인 U-1213-9).
+    - **저장소 관리 선**(2026-12-13 사용자 승인 U-1213-5 ②): 저장소가 2GB(2,048MB)에 닿거나 평일 하루 +50MB 가 3일 이어지면, 원자료 가지(lead-data·short-history·validation·xray-data)를 자료 전용 저장소로 옮기는 항목을 `needs_approval` 로 올립니다(옮기기는 그때 따로 승인). 매일 점검도 `repo_size_mb` 로 이 선을 보고, 닿으면 그날 올립니다. 커밋 역사 다시 쓰기(force push)·가지 지우기로 줄이지 않습니다. X-Ray 원기록(xray-data `rec/`)을 계속 쌓을지·채점 뒤 며칠 보관할지는 12/24 최종 보고 때 함께 정합니다.
   - **지난 4주 업그레이드 성적**: 제안 수·수용률·실패율·효과. 이 에이전트 자신의 문제(근거가 약했던 제안, 반복 제안)도 적고, 이 문서를 고칠 제안은 `needs_approval`("[업그레이드 에이전트 자체]")로 올립니다.
 - 결과: `ops/weekly/<YYYY-MM-DD>.md`(사람이 읽는 보고서 — 요약·시스템별 평가·불필요·추가·구조·지난 업그레이드 성적·다음 주 중점) + `docs/ops/data/weekly.json`(웹판용: `at`, `model`, `summary`, `sections`[{`title`, `items`[문장]}]). `latest.json` 의 `mode` 는 "weekly".
 - 대기열 정리(60일 지난 끝난 항목 → `ops/queue_archive.json`)도 이때 합니다.

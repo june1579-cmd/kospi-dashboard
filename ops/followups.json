@@ -1,0 +1,13 @@
+{
+ "note": "업그레이드 효과 확인 날짜(UPGRADE_AGENT.md 6절 5단계, 2026-12-13 사용자 승인 U-1213-9). 매일 점검이 due 가 된 줄을 확인해 결과를 그 항목 result 끝에 적고 이 줄을 지운다.",
+ "items": [
+  {"id": "U-1212-1", "due": "2026-12-14", "what": "15:5x 1차 카톡과 report/latest.json(vkospi_hold·signals_held)·report/sent_signals.json·report/retractions.json", "expect": "VKOSPI 보류 중 VKOSPI 신호(VK_SIGS)가 카톡 매수·매도 줄에 없음, 보류가 있으면 특이 줄 'VKOSPI 보류 n개', 새 취소(retractions) 0 — 보류 신호가 없던 날은 '해당 없음'으로 적고 다음 거래일로 미룸(최대 5거래일)"},
+  {"id": "U-1213-1", "due": "2026-12-15", "what": "us-walls·occ-walls·audit 의 취소(cancelled)된 실행에서 notify 작업이 skipped 인지, 카톡 '[미국옵션 … 실패]' 거짓 알림", "expect": "취소된 실행의 notify skipped · 거짓 실패 카톡 0통(진짜 실패는 그대로 알림)"},
+  {"id": "U-1213-4", "due": "2026-12-15", "what": "money workflow_run 실행 가운데 앞 실행(dashboard-update)이 예약으로 시작해 취소된 것 뒤의 build", "expect": "그런 build 는 skipped · docs/money/data/money.json 의 시각만 바뀐 커밋 0 · 화면 값·KRX 조회 그대로"},
+  {"id": "U-1213-5", "due": "2026-12-16", "what": "hub-data·datahub-data 하루 올림 횟수(12/14·12/15 평일)와 저장소 하루 증가", "expect": "12/11·12/12 횟수의 약 절반(ops-hub 기다림 10분 → 하루 상한 144번, datahub 20분 → 72번) · 총괄 웹판 진행 표시 최대 약 11분, 자료 수집 현황 최대 약 22분 늦음"},
+  {"id": "U-1213-2", "due": "2026-12-14", "what": "fo-dashboard 늦은 예약 '중복 정리' 취소 뒤 build", "expect": "취소된 실행에서 build skipped · 같은 칸 다시 계산 0"},
+  {"id": "U-1213-3", "due": "2026-12-14", "what": "verdict·theme 의 workflow_run 가운데 앞 실행이 skipped 이거나 예약으로 시작해 취소된 것", "expect": "build skipped · 헛계산 0"},
+  {"id": "U-1211-3", "due": "2026-12-14", "what": "종목 패턴 저녁 수집 커밋(stockpat-data)의 새 개체 크기와 d/날짜.csv", "expect": "저녁 커밋이 바뀐 줄만(d/20261214.csv) — 새 개체 약 1MB(예전 약 25MB), s/ 885파일 그대로"},
+  {"id": "U-1210-4", "due": "2026-12-14", "what": "intraday-flow 장중 30분 커밋마다 flow/날짜/*_x.csv 가 바뀌는지", "expect": "30분 커밋 뒤에도 수집 파일이 이어서 쌓임(끊김 0)"}
+ ]
+}
