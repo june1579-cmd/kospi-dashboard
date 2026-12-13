@@ -88,9 +88,15 @@ def main():
     except Exception: retr = []
     late = [{'label': lab, 'date': d, 'rule': rule} for d, lab, rule in starts if d < today and (d, lab) not in sent]
     for s_ in sig_new: s_['repeat'] = (today, s_['label']) in sent
-    sent |= {(d, lab) for d, lab, _ in starts}
-    json.dump(sorted(sent), open(sp, 'w', encoding='utf-8'), ensure_ascii=False)
     vk_hold = bool(vk_lag)
+    # 2026-12-13 업그레이드 요청 U-1212-1: 그날 VKOSPI 가 아직 없으면(vk_hold) VKOSPI 를 쓰는 신호(VK_SIGS)의 새 시작은 '보류' —
+    #   카톡 매수·매도 줄과 '▶대시보드 확인' 사유에서 빼고, 보낸 기록(sent_signals.json)에도 넣지 않는다.
+    #   VKOSPI 가 들어온 뒤에도 그대로면 그 실행(16:4x 2차·20:2x)에서 매수·매도 줄로, 다음 날로 넘어가면 '늦게 확인'으로 나간다.
+    #   보류 중에 사라지면 보낸 적이 없으므로 '취소' 알림(health_check.py — sent_signals.json 기준)도 나가지 않는다. 신호 정의·표·보고서(md)는 그대로.
+    held = [s_ for s_ in sig_new if vk_hold and s_['label'] in VK_SIGS and not s_.get('repeat')]
+    held_lab = {s_['label'] for s_ in held}
+    sent |= {(d, lab) for d, lab, _ in starts} - {(today, lab) for lab in held_lab}
+    json.dump(sorted(sent), open(sp, 'w', encoding='utf-8'), ensure_ascii=False)
     # 지속 중인 신호(오늘 줄이 '지속'인 것)의 시작일
     def since_of(df, rank):
         if df is None: return None
@@ -117,7 +123,7 @@ def main():
     top_buy = since_of(B3, 1); top_sell = since_of(S3, 1)
     sig_short = []
     for s in late: sig_short.append(f"★늦게 확인 {s['label']}({md(s['date'])})")
-    for s in sig_new: sig_short.append(('첫날 ' if s.get('repeat') else '★새 ') + s['label'])
+    for s in sig_new: sig_short.append(('첫날 ' if s.get('repeat') else ('보류 ' if s['label'] in held_lab else '★새 ')) + s['label'])
     if vk_hold: sig_short.append(f"VKOSPI {md(vk_row['date'])}까지 → VKOSPI 신호 보류")
     if top_buy and not any('매수 최적화 1위' in s['label'] for s in sig_new): sig_short.append(f"매수1위 지속({md(top_buy)}~)")
     if top_sell and not any('매도 최적화 1위' in s['label'] for s in sig_new): sig_short.append(f"매도1위 지속({md(top_sell)}~)")
@@ -130,8 +136,8 @@ def main():
     if len(msg1) > 200: msg1 = '\n'.join([hdr, k_line + ' ' + v_line, reg, cr_line, sig_line])[:200]
     # ---- 카톡(11/11 개편): 실행마다 한 통 — 코스피 등락 / 자료 성공·오류 / 매수·매도·특이 신호 / 외인·개인·기관 / 신용·반대매매 / (필요할 때만) 대시보드 확인 사유
     #      '자료:' 줄의 @@DATA@@ 는 run_pipeline.py 가 오류 목록으로 채운다(오류는 이 파일 밖에서 모인다)
-    buys = [s['label'].replace('매수 ', '') for s in sig_new if s['label'].startswith('매수')] + [s['label'].replace('매수 ', '') + f"({md(s['date'])}분)" for s in late if s['label'].startswith('매수')]
-    sells = [s['label'].replace('매도 ', '') for s in sig_new if s['label'].startswith('매도')] + [s['label'].replace('매도 ', '') + f"({md(s['date'])}분)" for s in late if s['label'].startswith('매도')]
+    buys = [s['label'].replace('매수 ', '') for s in sig_new if s['label'].startswith('매수') and s['label'] not in held_lab] + [s['label'].replace('매수 ', '') + f"({md(s['date'])}분)" for s in late if s['label'].startswith('매수')]
+    sells = [s['label'].replace('매도 ', '') for s in sig_new if s['label'].startswith('매도') and s['label'] not in held_lab] + [s['label'].replace('매도 ', '') + f"({md(s['date'])}분)" for s in late if s['label'].startswith('매도')]
     if re_today is not None and len(re_today):
         act = str(re_today.iloc[-1]['action']); (buys if '매수' in act else sells).append('재진입 ' + act)
     # 정밀 검증 전략의 진입·청산은 알림에서 뺐다(2026-11-15: 2018~2026 걷기 검증 −15.6% vs 코스피 보유 +113%로 도움이 안 됨 — 대시보드 8번 칸에는 그대로 표시)
@@ -155,12 +161,13 @@ def main():
     credit_d = None
     if len(C) > 1 and pd.notna(C.iloc[-2]['credit_jo']): credit_d = float(c['credit_jo']) - float(C.iloc[-2]['credit_jo'])
     dline = str(health.get('line') or '정상(VKOSPI 내일 확정)'); LIM = 200 - max(0, len(dline) - len('@@DATA@@'))      # '자료:' 줄이 채워진 뒤 200자를 넘지 않도록 한도를 잡는다
+    hold_note = [f"VKOSPI 보류 {len(held)}개(확정 뒤 알림)"] if held else []   # U-1212-1 (가): 특이 줄에만, 대시보드 확인 사유에는 넣지 않음
     def build_kakao(extra_special=()):
         sp_all = special + list(extra_special)
         L1 = f"[{md(today)} {SHORT.get(a.tag[:4], a.tag)}] 코스피 {m['kospi']:,.0f} ({'+' if m['kospi_chg_pct'] >= 0 else '−'}{abs(m['kospi_chg_pct']):.2f}%)"
         L2 = '자료: @@DATA@@'
         L3 = '매수 ' + ('★' + ', '.join(buys) if buys else '없음') + ' · 매도 ' + ('★' + ', '.join(sells) if sells else '없음')
-        L4 = ('특이\n' + '\n'.join('· ' + x for x in sp_all)) if sp_all else '특이: 없음'   # 항목마다 한 줄: 값(왜 특이한지)
+        L4 = ('특이\n' + '\n'.join('· ' + x for x in sp_all + hold_note)) if (sp_all or hold_note) else '특이: 없음'   # 항목마다 한 줄: 값(왜 특이한지)
         L5 = (f"외인 {eok(fr['foreign_jo'])} 개인 {eok(fr['indiv_jo'])} 기관 {eok(fr['inst_jo'])}" + (' (잠정)' if '잠정' in str(fr.get('basis', '')) else '')) if fr is not None else '외인·개인·기관: 오늘 줄 없음'
         L6 = f"신용 {c['credit_jo']:.1f}조" + (f"({eok(credit_d)})" if credit_d is not None else '') + f" 반대매매 {l['liq_eok']:,.0f}억·{l['ratio_pct']:.1f}% ({md(c['date'])})"
         why = (['매수 신호'] if buys else []) + (['매도 신호'] if sells else []) + sp_all
@@ -168,7 +175,7 @@ def main():
         out = '\n'.join(x for x in [L1, L2, L3, L4, L5, L6, L7] if x)
         if len(out) > LIM: out = '\n'.join(x for x in [L1, L2, L3, L4, L5, L6] if x)      # 200자 한도('자료' 줄 자리 포함): 넘치면 맨 끝 안내 줄부터 뺀다
         if len(out) > LIM:                                                                # 그래도 넘치면 특이 항목의 설명(괄호)을 뒤에서부터 뺀다
-            sp2 = list(sp_all)
+            sp2 = list(sp_all) + hold_note
             for i in range(len(sp2) - 1, -1, -1):
                 sp2[i] = sp2[i].rsplit('(', 1)[0]; out = '\n'.join([L1, L2, L3, '특이\n' + '\n'.join('· ' + x for x in sp2), L5, L6])
                 if len(out) <= LIM: break
@@ -180,7 +187,7 @@ def main():
         lines = [f"[{md(today)} 신호 상세]"]
         for s in late: lines.append(f"★ 늦게 확인(VKOSPI 반영) {s['label']} {md(s['date'])} 시작: {s['rule'][:50]}")
         if vk_hold: lines.append(f"판정 보류(그날 VKOSPI 없음, {md(vk_row['date'])}까지): 매수 최적화 1~3위·매도 민감·중간·엄격형 → 다음 날 08:31 확정")
-        for s in sig_new: lines.append(f"{'(이미 알림) ' if s.get('repeat') else '★ '}{s['label']} 시작: {s['rule'][:60]}")
+        for s in sig_new: lines.append(f"{'(이미 알림) ' if s.get('repeat') else ('(보류 — VKOSPI 확정 뒤 알림) ' if s['label'] in held_lab else '★ ')}{s['label']} 시작: {s['rule'][:60]}")
         for s in sig_off: lines.append(f"끝 {s['label']} ({md(s['until'])}까지)")
         if qtrade: lines.append(f"정밀 검증 전략 {'진입(다음 종가 매수, 10일 보유)' if qtrade == 'enter' else '청산'}")
         elif qhold: lines.append(f"정밀 검증 전략 보유 중({md(qhold['since'])} 종가 진입, {qhold['left']}거래일 뒤 청산 예정)")
@@ -236,7 +243,7 @@ def main():
                         'credit_jo': float(c['credit_jo']), 'deposit_jo': float(c['deposit_jo']), 'credit_date': c['date'], 'liq_eok': float(l['liq_eok']), 'liq_ratio': float(l['ratio_pct']), 'liq_date': l['date'],
                         'foreign_jo': None if fr is None else float(fr['foreign_jo']), 'inst_jo': None if fr is None else float(fr['inst_jo']), 'indiv_jo': None if fr is None else float(fr['indiv_jo']),
                         'regime': q['regime'], 'p_up': float(q['p_up']), 'p_risk': float(q['p_risk']), 'q_trade': qtrade, 'reentry_state': None if re_state is None else re_state['state']},
-             'signals_new': [s['label'] for s in sig_new if not s.get('repeat')] + [s['label'] + '(늦게 확인)' for s in late], 'signals_late': late, 'vkospi_hold': vk_hold, 'signals_on': [s['label'] for s in sig_on], 'signals_off': [s['label'] for s in sig_off], 'top_buy_since': top_buy, 'top_sell_since': top_sell,
+             'signals_new': [s['label'] for s in sig_new if not s.get('repeat')] + [s['label'] + '(늦게 확인)' for s in late], 'signals_late': late, 'vkospi_hold': vk_hold, 'signals_held': sorted(held_lab), 'signals_on': [s['label'] for s in sig_on], 'signals_off': [s['label'] for s in sig_off], 'top_buy_since': top_buy, 'top_sell_since': top_sell,
              'data_dates': {'kospi': today, 'kofia': c['date'], 'vkospi': vk_row['date'], 'night': None if NF is None or not len(NF) else NF.iloc[-1]['night_date']},
              'health': health, 'retractions': retr,
              'update_summary': {k: v for k, v in summ.items() if k != 'changes'}, 'changes_n': len(summ.get('changes', [])), 'kakao': kakao_msgs, 'kakao_check': check_why, 'kakao_full': msgs, 'diffs_vs_1540': diffs, 'consensus': cons, 'combo': combo}
@@ -252,7 +259,7 @@ def main():
                 '## 매매 신호', '']
     if late: md_lines += [f"- ★ 늦게 확인(VKOSPI 반영): **{s['label']}** {s['date']} — {s['rule']}" for s in late]
     if vk_hold: md_lines.append(f"- 판정 보류: {', '.join(VK_SIGS)} — VKOSPI {vk_row['date']}까지만 있음(다음 날 08:31 실행에서 확정)")
-    if sig_new: md_lines += [f"- {'새 신호(이미 알림)' if s.get('repeat') else '★ 새 신호'}: **{s['label']}** — {s['rule']}" for s in sig_new]
+    if sig_new: md_lines += [f"- {'새 신호(이미 알림)' if s.get('repeat') else ('새 신호(보류 — 카톡은 VKOSPI 확정 뒤)' if s['label'] in held_lab else '★ 새 신호')}: **{s['label']}** — {s['rule']}" for s in sig_new]
     if sig_on: md_lines += [f"- 지속: {s['label']}" + (f" ({md(top_buy)}~)" if '매수 최적화 1위' in s['label'] and top_buy else '') + (f" ({md(top_sell)}~)" if '매도 최적화 1위' in s['label'] and top_sell else '') for s in sig_on]
     if sig_off: md_lines += [f"- 끝: {s['label']} ({s['until']}까지)" for s in sig_off]
     if qtrade: md_lines.append(f"- 정밀 검증 전략: {'진입' if qtrade == 'enter' else '청산'}")
