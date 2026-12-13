@@ -3,6 +3,8 @@
 #   코스피 전 종목 + 지수 ETF 4개의 KRX 1분봉(09:00~15:30), 한국투자 조회만(하루 약 2,700건, 초당 6건쯤). 주문 없음.
 #   PC 수집기가 완료(pc-notify done)를 알리기 전에는 아무것도 받지 않는다(호출 0 — 수집기와 한도를 다투지 않게).
 #   평일 20:07(테마 강세 실시간이 20:02 에 끝난 뒤). 자기 줄(lead-bars)에서만 돈다.
+#   2026-12-14(사용자 "수집작업은 끄고, 오늘 부터 수집은?"): 12/11 첫 실행이 하루 약 18분(초당 3~4건)이라 사흘째에 40분 제한으로 끊겨 하나도 못 남김 →
+#     하루 받을 때마다 바로 묶고(lead/bars.py), 제한을 80분(받기 단계 70분)으로, 20:30 뒤에 올렸으면 lead 를 한 번 더 돌려 그날 저녁 과거 검증에 반영.
 name: lead-bars
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
@@ -21,7 +23,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 80
     env:
       TZ: Asia/Seoul
     steps:
@@ -59,6 +61,7 @@ jobs:
         with: {python-version: '3.12'}
       - name: 받기 → 묶기
         if: ${{ steps.pc.outputs.poll == '1' || github.event.inputs.days != '' }}
+        timeout-minutes: 70
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
@@ -70,9 +73,13 @@ jobs:
         with: {name: lead-bars-one, path: _one/bars, retention-days: 7}
       - name: 저장(lead-data 가지)
         if: ${{ always() && steps.pc.outputs.poll == '1' && github.event.inputs.days == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           [ -d _ld/.git ] || { echo "자료 가지 없음"; exit 0; }
           cd _ld; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A bars; git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "그날 1분봉 묶음 $(date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3 4 5; do git pull -q --rebase origin lead-data && git push -q origin HEAD:lead-data && break || sleep 8; done
+          for i in 1 2 3 4 5; do git pull -q --rebase origin lead-data && git push -q origin HEAD:lead-data && P=1 && break || sleep 8; done
+          # 20:33 정기 lead 계산보다 늦게 올렸으면 한 번 더 돌려 그날 저녁에 반영(2026-12-14)
+          if [ "${P:-0}" = 1 ] && [ "$(date +%H%M)" -ge 2030 ]; then gh workflow run lead.yml -R ${{ github.repository }} && echo "lead 다시 계산 요청" || echo "lead 요청 실패 — 다음 날 20:33 에 반영"; fi
