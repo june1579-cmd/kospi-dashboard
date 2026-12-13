@@ -5,9 +5,9 @@
 // 보내는 쪽 키(RT_KEY)는 Worker 비밀. 기기 값은 해시만 저장한다.
 // 2026-12-03 채널 추가: 주소에 ?ch=이름(예 money — 돈의 흐름 실시간)을 붙이면 채널끼리만 주고받는다(기존 주소는 그대로 — 장중 도달 확률·통합 결론과 섞이지 않음).
 //   채널은 받은 글을 종류(type)별로 마지막 것을 하나씩 기억해 새로 붙은 화면에 모두 보내고(/last?ch= 은 {종류: 글} 묶음), 글 하나는 200KB 까지. 시세를 떼지 않고 그대로 돌려 준다(공개 통계라서).
-// 2026-12-09 관심 41칸(채널 watch) 추가 — 2026-12-13 사용자 "관심 100칸에서 관심 41칸으로 수정" → 선택 "41칸으로 줄임": 이름 관심 41칸, 칸 41개. 기존 채널·지금판의 동작은 그대로:
+// 2026-12-09 관심 100칸(채널 watch) 추가 — 2026-12-13 사용자 "관심 100칸에서 관심 41칸으로 수정"으로 41칸으로 줄였다가 같은 날 "다시 관심 100칸으로 수정"으로 되돌림: 칸 100개. 기존 채널·지금판의 동작은 그대로:
 //   · 종류 이름이 '_' 로 시작하는 글(예 _u = 1초 변화분)은 붙어 있는 화면에 돌려주기만 하고 기억·저장하지 않는다(저장 횟수·종류 8개 한도에 안 셈).
-//   · /cfg?ch= — 칸 구성(41칸, 2026-12-13 전에는 100칸) 저장. GET 은 누구나, POST 는 편집 비밀번호(처음 저장할 때 정함, 해시만 저장, 1시간 10번 틀리면 막힘).
+//   · /cfg?ch= — 칸 구성(100칸, 2026-12-13 한때 41칸) 저장. GET 은 누구나, POST 는 편집 비밀번호(처음 저장할 때 정함, 해시만 저장, 1시간 10번 틀리면 막힘).
 //     저장되면 같은 채널 화면·수집기에 {type:"cfg"} 로 바로 알리고 종류 cfg 로 기억한다. /cfgreset?ch= (보내는 쪽 키 필요) = 비밀번호 지우기(잊었을 때).
 //   · 2026-12-09 사용자 "비밀번호 제거": 채널에 '열림'(open) 표시가 있으면 비밀번호 없이 저장하고, 비밀번호를 새로 정할 수도 없다(남이 먼저 잠그지 못하게).
 //   · 2026-12-09 사용자 "컴퓨터마다 각각 다른 관심목록(방어종목의 관심목록처럼)": /cfg?ch=&dev=<기기 번호> 는 그 기기 칸만 저장·읽기(기기 번호는 웹판이 브라우저에 만든 글자).
@@ -21,9 +21,9 @@
 const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 const PRE = { ...CORS, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, authorization", "access-control-max-age": "86400" };
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
-// 2026-12-09 관심 41칸: 칸 검사·정리(이름의 꺾쇠·따옴표 제거). 틀리면 null
-// 2026-12-13 관심 41칸: 칸 41개. 100개로 오면(옛 화면·옛 저장) 42번째부터의 것을 1~41번 빈칸으로 차례로 옮기고(이미 있는 것은 건너뜀), 빈칸이 없으면 lost 에 남김
-const NCELL = 41;
+// 2026-12-09 관심 100칸: 칸 검사·정리(이름의 꺾쇠·따옴표 제거). 틀리면 null
+// 2026-12-13 다시 관심 100칸(한때 41칸): 칸 100개. 41개로 오면(41칸 때 저장·41칸 옛 화면) 뒤를 빈칸으로 채우고, 41칸으로 줄일 때 자리가 없어 lost 에 남았던 칸은 42번째부터 빈칸에 돌려놓음
+const NCELL = 100, OLDN = 41;
 const fitCells = (arr) => {
   const out = arr.slice(0, NCELL).map((c) => c || null); while (out.length < NCELL) out.push(null);
   const lost = [];
@@ -35,9 +35,18 @@ const fitCells = (arr) => {
   }
   return { cells: out, lost };
 };
-const cleanCells = (cells) => { const r = cleanCells0(cells); return r ? fitCells(r) : null; };   // {cells: 41개, lost} 또는 null
+const growCfg = (c) => {                         // 저장된 칸이 41개거나 lost 가 있으면 100칸으로(빠졌던 칸은 42번째부터 빈칸에) — 바뀌었으면 새 값, 아니면 null
+  if (!c || !Array.isArray(c.cells) || (c.cells.length === NCELL && !c.lost)) return null;
+  const cells = fitCells(c.cells).cells;
+  for (const x of Array.isArray(c.lost) ? c.lost : []) {
+    if (!x || cells.some((y) => y && y.k === x.k && y.c === x.c)) continue;
+    let i = cells.indexOf(null, OLDN); if (i < 0) i = cells.indexOf(null); if (i < 0) break; cells[i] = x;
+  }
+  const out = { ...c, cells, fit100: new Date().toISOString() }; delete out.lost; delete out.fit41; return out;
+};
+const cleanCells = (cells) => { const r = cleanCells0(cells); return r ? fitCells(r) : null; };   // {cells: 100개, lost} 또는 null
 const cleanCells0 = (cells) => {
-  if (!Array.isArray(cells) || (cells.length !== NCELL && cells.length !== 100)) return null;
+  if (!Array.isArray(cells) || (cells.length !== NCELL && cells.length !== OLDN)) return null;
   const txt = (x, n) => String(x == null ? "" : x).replace(/[<>"'`\\]/g, "").slice(0, n); const out = [];
   for (const c of cells) {
     if (c === null || c === undefined || c === 0 || c === "") { out.push(null); continue; }
@@ -120,17 +129,14 @@ export class Hub {
     if (!this.cfgs) this.cfgs = {};
     if (!(ch in this.cfgs)) {
       let c = (await this.ctx.storage.get("cfg:" + ch)) || null;
-      if (c && Array.isArray(c.cells) && c.cells.length !== NCELL) { const f = fitCells(c.cells); c = { ...c, cells: f.cells, lost: f.lost.length ? f.lost : undefined, fit41: new Date().toISOString() }; await this.ctx.storage.put("cfg:" + ch, c); }   // 2026-12-13 41칸으로 옮김(한 번)
+      const g = growCfg(c); if (g) { c = g; await this.ctx.storage.put("cfg:" + ch, c); }   // 2026-12-13 다시 100칸으로(한 번)
       this.cfgs[ch] = c;
     }
     return this.cfgs[ch];
   }
-  async devCfg(key) {                            // 2026-12-13 기기 칸 구성 — 100칸으로 저장돼 있으면 41칸으로 옮겨 저장(한 번, 버전은 그대로 — 옛 화면이 열려 있어도 저장이 부딪히지 않게)
+  async devCfg(key) {                            // 2026-12-13 기기 칸 구성 — 41칸(또는 빠진 칸 lost)으로 저장돼 있으면 100칸으로 돌려 저장(한 번, 버전은 그대로 — 옛 화면이 열려 있어도 저장이 부딪히지 않게)
     let cur = (await this.ctx.storage.get(key)) || null;
-    if (cur && Array.isArray(cur.cells) && cur.cells.length !== NCELL) {
-      const f = fitCells(cur.cells); cur = { ...cur, cells: f.cells, fit41: new Date().toISOString() };
-      if (f.lost.length) cur.lost = f.lost; await this.ctx.storage.put(key, cur);
-    }
+    const g = growCfg(cur); if (g) { cur = g; await this.ctx.storage.put(key, cur); }
     return cur;
   }
   async pinGate(ch, b, pinH) {                   // 잠긴 채널의 비밀번호 확인 — 통과면 {first}, 아니면 {resp}
@@ -148,7 +154,7 @@ export class Hub {
     if (b.newpin !== undefined) { const np = String(b.newpin); if (!okPin(np)) return { resp: J({ ok: false, why: "새 비밀번호는 숫자·영문 4~16자" }, 400) }; await this.ctx.storage.put("pin:" + ch, await sha(salt + "|" + np)); }
     return { first };
   }
-  async cfg(req, ch, url) {                      // 2026-12-09 관심 41칸(2026-12-13 관심 41칸) — 칸 구성 저장. &dev=기기 번호 면 그 기기 것(기기마다 따로), &union=1 이면 모든 기기를 합친 목록
+  async cfg(req, ch, url) {                      // 2026-12-09 관심 100칸(2026-12-13 관심 100칸) — 칸 구성 저장. &dev=기기 번호 면 그 기기 것(기기마다 따로), &union=1 이면 모든 기기를 합친 목록
     const pinH = await this.ctx.storage.get("pin:" + ch), open = !!(await this.ctx.storage.get("open:" + ch));
     const dev = url.searchParams.get("dev");
     if (dev !== null && !/^[a-z0-9]{6,24}$/.test(dev)) return J({ ok: false, why: "기기 번호 꼴 오류(영문 소문자·숫자 6~24자)" }, 400);
@@ -169,8 +175,11 @@ export class Hub {
     if (!open) { const g = await this.pinGate(ch, b, pinH); if (g.resp) return g.resp; first = g.first; }   // 열린 채널은 비밀번호 칸을 무시(새로 정할 수도 없음)
     if (b.check && !Array.isArray(b.cells)) return J({ ok: true, open, pin: !open, first: open ? undefined : first, v: cur ? cur.v : 0 });
     const cc = cleanCells(b.cells);
-    if (!cc) return J({ ok: false, why: "칸은 41개(옛 화면의 100개도 받아 41개로 옮김), 칸마다 {k:s|x, c:코드, n:이름}" }, 400);
-    const clean = cc.cells;
+    if (!cc) return J({ ok: false, why: "칸은 100개(41칸 옛 화면의 41개도 받음), 칸마다 {k:s|x, c:코드, n:이름}" }, 400);
+    let clean = cc.cells;
+    if (b.cells.length === OLDN && cur && Array.isArray(cur.cells) && cur.cells.length === NCELL) {   // 41칸 옛 화면의 저장 — 42번째부터는 지금 저장된 것을 그대로(옛 화면이 뒤 칸을 지우지 않게, 앞에 옮긴 것은 뒤에서 뺌)
+      const head = clean.slice(0, OLDN); clean = head.concat(cur.cells.slice(OLDN).map((x) => x && !head.some((y) => y && y.k === x.k && y.c === x.c) ? x : null));
+    }
     if (b.v !== undefined && cur && Number(b.v) !== cur.v) return J({ ok: false, why: dev ? "다른 창에서 먼저 바뀜" : "다른 기기에서 먼저 바뀜", v: cur.v, at: cur.at, cells: cur.cells }, 409);
     let nv;
     // 2026-12-10 사용자 "칸 갯수 조절 기능 추가, 예) 한 줄에 1개 부터 20개까지" — 한 줄 칸 수(1~20)도 기기마다(안 보내면 앞 값 유지)
@@ -304,11 +313,11 @@ export class Hub {
         if (K.min >= 15 * 60 + 40 && q.lastSum !== K.day) {      // 하루 한 번 15:40 뒤 — 앞 요약 뒤에 울린 것 전부(밤 사이 것은 다음 날)
           q.lastSum = K.day; ch_ = true;
           if (items.length) { const a = kst(items[0].at), z = kst(items[items.length - 1].at);
-            msgs = packBest(`[관심 41칸] 하루 요약 · 알림 ${items.length}개 (${rng(a, z, true)})`, items); }
+            msgs = packBest(`[관심 100칸] 하루 요약 · 알림 ${items.length}개 (${rng(a, z, true)})`, items); }
         }
       } else if (items.length && (km === "now" || now - items[0].at >= ki * 60e3)) {
         if (km === "now") msgs = items.map((i) => i.m);
-        else { const a = kst(items[0].at), z = kst(items[items.length - 1].at); msgs = packBest(`[관심 41칸] 알림 ${items.length}개 · ${rng(a, z, false)} (${ki}분 모음)`, items); }
+        else { const a = kst(items[0].at), z = kst(items[items.length - 1].at); msgs = packBest(`[관심 100칸] 알림 ${items.length}개 · ${rng(a, z, false)} (${ki}분 모음)`, items); }
       }
       if (msgs) {
         const left = Math.max(0, kc - (q.sent || 0)); let dropped = 0;
@@ -325,7 +334,7 @@ export class Hub {
     const pre = "dcfg:" + ch + ":"; const now = Date.now(); const devs = [];
     for (const [k, v] of await this.ctx.storage.list({ prefix: pre })) {
       if (!v || !Array.isArray(v.cells) || now - (v.seen || 0) > 30 * 86400e3) { await this.ctx.storage.delete(k); continue; }
-      devs.push(v.cells.length === NCELL ? v : { ...v, cells: fitCells(v.cells).cells });   // 아직 안 연 옛 100칸 기기 — 41칸으로 맞춰 셈
+      devs.push(v.cells.length === NCELL && !v.lost ? v : { ...v, cells: (growCfg(v) || v).cells });   // 아직 안 연 41칸 때 기기 — 100칸으로 맞춰 셈
     }
     const nDev = devs.length;
     const sh = await this.cfgShared(ch); const shAt = sh && sh.at ? Date.parse(sh.at) || 0 : 0;
@@ -333,7 +342,8 @@ export class Hub {
     devs.sort((x, y) => (y.seen || 0) - (x.seen || 0));
     const src = devs.slice(0, 21).map((d) => d.cells);
     const top = [], stocks = [], sp = new Set(), seen = new Set();
-    for (const cells of src) for (let i = 0; i < NCELL && top.length < NCELL; i++) { const c = cells[i]; if (c && c.k === "s" && !seen.has(c.c)) { seen.add(c.c); top.push(c.c); } }
+    for (const cells of src) for (let i = 0; i < OLDN && top.length < OLDN; i++) {   // 위쪽 41칸 종목(실시간 41칸 처음 목록·조회 우선순위)
+      const c = cells[i]; if (c && c.k === "s" && !seen.has(c.c)) { seen.add(c.c); top.push(c.c); } }
     stocks.push(...top);
     for (const cells of src) for (const c of cells) { if (!c) continue; if (c.k === "x") sp.add(c.c); else if (!seen.has(c.c)) { seen.add(c.c); stocks.push(c.c); } }
     const over = stocks.length > 300 ? stocks.splice(300) : [];
