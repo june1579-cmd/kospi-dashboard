@@ -67,6 +67,11 @@
   }
   fetch('data/why.json?t=' + Date.now(), {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (D) {
     if (!D) { box.innerHTML = '<div class="why-meta">수익이 나지 않는 이유 자료(data/why.json)를 불러오지 못했습니다.</div>'; return; }
-    try { draw(D); } catch (e) { box.innerHTML = '<div class="why-meta">그리는 중 오류: ' + esc(e && e.message) + '</div>'; }
+    var lastW = -1;
+    function paint() { lastW = box.clientWidth; try { draw(D); } catch (e) { box.innerHTML = '<div class="why-meta">그리는 중 오류: ' + esc(e && e.message) + '</div>'; } }
+    paint();
+    if (window.ResizeObserver) new ResizeObserver(function () {      // 탭이 가려져 있다가 열리거나 화면 폭이 바뀌면 그래프를 그 폭에 맞춰 다시 그린다
+      var w = box.clientWidth; if (w && Math.abs(w - lastW) > 40) paint();
+    }).observe(box);
   });
 })();
