@@ -50,7 +50,10 @@ const cleanAl = (t) => {
 };
 // 2026-12-13 사용자 "각 종목마다 세력 기준을 정할수 있도록 … 전 한달 거래금액 나누기 거래일수 대비(선택 0.01~0.5%), 거래 금액, 주식수, 호가 조절 1~10"
 //   종목별 세력 기준 {코드: {m 'p'(평균 거래대금 %)·'w'(금액 원)·'q'(주식 수), v 값, n 호가 수 1~10}} — 종목 300개까지
-//   실시간 41칸 고르기 {off: 뺀 등록, on: 더한 등록} — 'UN:코드'(통합 호가) 'UC:코드'(통합 체결) 'IF:K200F'(선물 호가) 'XR:코드'(X-Ray 검증 호가·체결 두 칸)
+//   실시간 41칸 {m: 1, list: 관리 목록(종목 코드, 앞이 먼저), off: 뺀 등록} — 목록 종목마다 통합 호가+통합 체결, off 는 'UC:코드'(체결만 뺌) 'IF:K200F'(선물 호가) 'XR:코드'(X-Ray 검증 두 칸)
+//   2026-12-13 사용자 "추가하고 제거는 암호를 넣기 … 여러 컴퓨터에서 접속을 하고있기에 관리가 필요" → 선택 "비밀번호 관리 목록으로 고정"·"매번 물음":
+//   실시간 종목은 각 기기 위쪽 40칸이 아니라 관리 목록으로 정하고(처음 읽을 때 그때 합친 위쪽 40칸 종목으로 시작), 41칸을 바꾸는 글은 41칸 전용 비밀번호(rtpin)가 맞아야 함.
+//   비밀번호는 소금 친 해시만 저장(rtpin:채널), 1시간에 10번 틀리면 막음. 처음 비밀번호는 맨 처음 맞춰 보는 글이 정함(rtcheck). 지우기는 보내는 쪽 키 /cfgreset {rtpin_reset:true}.
 const XS_RANGE = { p: [0.01, 0.5], w: [1e5, 1e12], q: [1, 1e9] };
 const cleanXs = (x) => {
   if (!x || typeof x !== "object" || Array.isArray(x)) return null;
@@ -67,10 +70,11 @@ const cleanXs = (x) => {
 };
 const cleanRt = (r) => {
   if (!r || typeof r !== "object" || Array.isArray(r)) return null;
-  const one = (a) => { if (a === undefined) return []; if (!Array.isArray(a) || a.length > 120) return null; const o = [];
-    for (const t of a) { const x = String(t); if (!/^(UN|UC|XR):[0-9A-Za-z_]{1,12}$/.test(x) && x !== "IF:K200F") return null; if (!o.includes(x)) o.push(x); } return o; };
-  const off = one(r.off), on = one(r.on); if (!off || !on) return null;
-  return { off, on: on.filter((x) => !off.includes(x)) };
+  const off = []; if (r.off !== undefined) { if (!Array.isArray(r.off) || r.off.length > 120) return null;
+    for (const t of r.off) { const x = String(t); if (!/^(UN|UC|XR):[0-9A-Za-z_]{1,12}$/.test(x) && x !== "IF:K200F") return null; if (!off.includes(x)) off.push(x); } }
+  const list = []; if (r.list !== undefined) { if (!Array.isArray(r.list) || r.list.length > 60) return null;
+    for (const c of r.list) { const x = String(c); if (!/^[0-9A-Za-z_]{1,12}$/.test(x)) return null; if (!list.includes(x)) list.push(x); } }
+  return { m: 1, list, off: off.filter((x) => !(x.startsWith("UN:") && list.includes(x.slice(3)))) };   // 목록 종목의 'UN:' 뺌은 목록에서 빼는 것으로 대신
 };
 const cleanVs = (v) => {          // 목소리 설정(다른 창·알림 창이 이어받음)
   if (!v || typeof v !== "object") return null; const txt = (x) => String(x == null ? "" : x).replace(/[<>"'`\\]/g, "").slice(0, 80);
@@ -184,14 +188,43 @@ export class Hub {
     for (const s of this.ctx.getWebSockets("s:" + ch)) { try { s.send(msg); } catch {} }
     return J({ ok: true, v: rec.v, al: rec, ks: await ksOf() });
   }
-  async xs(req, ch) {                            // 2026-12-13 종목별 세력 기준·실시간 41칸 고르기 — GET 누구나(수집기도), POST 는 칸 구성과 같은 비밀번호
-    const key = "xs:" + ch, cur = (await this.ctx.storage.get(key)) || { v: 0, at: null, xs: {}, rt: { off: [], on: [] } };
-    if (req.method === "GET") return J({ ok: true, ch, v: cur.v, at: cur.at, xs: cur.xs || {}, rt: cur.rt || { off: [], on: [] } });
+  async rtGate(ch, b) {                          // 2026-12-13 실시간 41칸 전용 비밀번호 — 통과면 {first}, 아니면 {resp}. 칸 구성 비밀번호와 따로
+    const pin = String(b.rtpin || "");
+    if (!/^[0-9A-Za-z]{4,16}$/.test(pin)) return { resp: J({ ok: false, need: "rtpin", why: "실시간 41칸 관리 비밀번호를 넣어 주세요" }, 400) };
+    const fk = "rtpinfail:" + ch; let fail = (await this.ctx.storage.get(fk)) || { n: 0, t: 0 };
+    if (Date.now() - fail.t > 3600e3) fail = { n: 0, t: Date.now() };
+    if (fail.n >= 10) return { resp: J({ ok: false, need: "rtpin", why: "관리 비밀번호를 10번 틀려 1시간 동안 막힘" }, 429) };
+    let salt = await this.ctx.storage.get("rtsalt:" + ch); if (!salt) { salt = crypto.randomUUID(); await this.ctx.storage.put("rtsalt:" + ch, salt); }
+    const h = await sha(salt + "|rt|" + pin), cur = await this.ctx.storage.get("rtpin:" + ch);
+    if (cur && h !== cur) { fail.n += 1; await this.ctx.storage.put(fk, fail); return { resp: J({ ok: false, need: "rtpin", why: "관리 비밀번호가 다름", left: 10 - fail.n }, 403) }; }
+    if (fail.n) await this.ctx.storage.delete(fk);
+    if (!cur) { await this.ctx.storage.put("rtpin:" + ch, h); return { first: true }; }
+    return { first: false };
+  }
+  async xsCur(ch) {                              // 저장된 값 — 실시간 41칸이 아직 관리 목록이 아니면 지금 합친 위쪽 40칸 종목으로 시작(한 번)
+    const key = "xs:" + ch; let cur = (await this.ctx.storage.get(key)) || { v: 0, at: null, xs: {}, rt: null };
+    if (!cur.rt || !cur.rt.m) {
+      const u = await this.union(ch), old = cur.rt || {};
+      const list = [...(u.top || [])]; for (const t of old.on || []) if (String(t).startsWith("UN:") && !list.includes(String(t).slice(3))) list.push(String(t).slice(3));
+      cur = { ...cur, v: (cur.v || 0) + 1, at: new Date().toISOString(), rt: { m: 1, list: list.slice(0, 60), off: (old.off || []).filter((x) => !String(x).startsWith("UN:")) }, from: "union-top " + new Date().toISOString() };
+      await this.ctx.storage.put(key, cur);
+    }
+    return cur;
+  }
+  async xs(req, ch) {                            // 2026-12-13 종목별 세력 기준·실시간 41칸 — GET 누구나(수집기도). POST: 세력 기준(set)은 칸 구성과 같은 비밀번호, 41칸(rt)은 41칸 전용 비밀번호(rtpin)
+    const key = "xs:" + ch, cur = await this.xsCur(ch);
+    const rtSet = !!(await this.ctx.storage.get("rtpin:" + ch));
+    if (req.method === "GET") return J({ ok: true, ch, v: cur.v, at: cur.at, xs: cur.xs || {}, rt: cur.rt, rtpin: rtSet });
     if (req.method !== "POST") return J({ ok: false, why: "GET·POST 만" }, 405);
     let b = {}; try { b = JSON.parse(await req.text()); } catch { return J({ ok: false, why: "글 꼴 오류" }, 400); }
-    const pinH = await this.ctx.storage.get("pin:" + ch), open = !!(await this.ctx.storage.get("open:" + ch));
-    if (!open) { const g = await this.pinGate(ch, b, pinH); if (g.resp) return g.resp; }
-    let xs = { ...(cur.xs || {}) }, rt = cur.rt || { off: [], on: [] };
+    let first = false;
+    if (b.rt !== undefined || b.rtcheck) { const g = await this.rtGate(ch, b); if (g.resp) return g.resp; first = g.first; }
+    if (b.rtcheck && b.rt === undefined && b.set === undefined) return J({ ok: true, rtpin: true, first, v: cur.v });   // 비밀번호만 맞춰 봄(처음이면 정함)
+    if (b.set !== undefined) {
+      const pinH = await this.ctx.storage.get("pin:" + ch), open = !!(await this.ctx.storage.get("open:" + ch));
+      if (!open) { const g = await this.pinGate(ch, b, pinH); if (g.resp) return g.resp; }
+    }
+    let xs = { ...(cur.xs || {}) }, rt = cur.rt;
     if (b.set !== undefined) {                   // 종목별로 덮어씀(다른 종목 설정은 그대로 — 두 창이 서로 다른 종목을 바꿔도 안 부딪침)
       const s = cleanXs(b.set); if (!s) return J({ ok: false, why: "세력 기준 꼴 오류(평균 거래대금 0.01~0.5% · 금액 10만~1조 원 · 주식 1주 이상 · 호가 1~10)" }, 400);
       for (const [c, o] of Object.entries(s)) { if (o === null) delete xs[c]; else xs[c] = o; }
@@ -201,11 +234,11 @@ export class Hub {
       if (b.v !== undefined && Number(b.v) !== cur.v) return J({ ok: false, why: "다른 창에서 먼저 바뀜", v: cur.v, at: cur.at, xs: cur.xs || {}, rt: cur.rt }, 409);
       const r = cleanRt(b.rt); if (!r) return J({ ok: false, why: "실시간 칸 꼴 오류" }, 400); rt = r;
     }
-    const rec = { v: cur.v + 1, at: new Date().toISOString(), xs, rt };
+    const rec = { v: cur.v + 1, at: new Date().toISOString(), xs, rt, from: cur.from };
     await this.ctx.storage.put(key, rec);
     const msg = JSON.stringify({ type: "_xscfg", v: rec.v });  // 같은 채널 화면·수집기가 다시 읽게(값은 GET 으로)
     for (const s of this.ctx.getWebSockets("s:" + ch)) { try { s.send(msg); } catch {} }
-    return J({ ok: true, v: rec.v, at: rec.at, xs, rt });
+    return J({ ok: true, v: rec.v, at: rec.at, xs, rt, rtpin: rtSet || first, first: first || undefined });
   }
   async alhit(req, ch) {                         // 수집기(보내는 쪽 키): {dev, code, p, d, hit(ms|0), v, r} — 이미 울린 목표면 fresh:false(겹친 작업이 두 번 보내지 않게)
     let b = {}; try { b = JSON.parse(await req.text()); } catch { return J({ ok: false, why: "글 꼴 오류" }, 400); }
@@ -306,7 +339,8 @@ export class Hub {
       if (b.open === true) await this.ctx.storage.put("open:" + ch, true);
       else if (b.open === false) await this.ctx.storage.delete("open:" + ch);
       if (!b.keep_pin || b.open === true) { await this.ctx.storage.delete("pin:" + ch); await this.ctx.storage.delete("pinfail:" + ch); }
-      return J({ ok: true, ch, pin: !!(await this.ctx.storage.get("pin:" + ch)), open: !!(await this.ctx.storage.get("open:" + ch)), v: nv ? nv.v : undefined });
+      if (b.rtpin_reset === true) { await this.ctx.storage.delete("rtpin:" + ch); await this.ctx.storage.delete("rtpinfail:" + ch); }   // 2026-12-13 실시간 41칸 비밀번호 지우기(다음에 처음 맞춰 보는 글이 정함)
+      return J({ ok: true, ch, pin: !!(await this.ctx.storage.get("pin:" + ch)), open: !!(await this.ctx.storage.get("open:" + ch)), rtpin: !!(await this.ctx.storage.get("rtpin:" + ch)), v: nv ? nv.v : undefined });
     }
     const by = await this.loadBy(ch);
     if (url.pathname === "/last") return new Response("{" + Object.keys(by).map((k) => JSON.stringify(k) + ":" + by[k]).join(",") + "}", { headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });

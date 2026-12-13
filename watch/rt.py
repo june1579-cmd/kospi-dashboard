@@ -975,7 +975,7 @@ XL = XRLive()
 #   입출강도 = 최근 5분 세력 주문의 (매수 진입 + 매도 취소 + 매도 덩어리 체결) ÷ 양쪽 합 — 0~100%, 50% 위면 매수 쪽.
 #   정규장(시간 구분 '0')에만 셈 — 넥스트레이드만 열린 때(08:00~08:50·15:30~20:00)는 값 없음('—'). 검증(xray/)의 잠금 규칙·결과에는 손대지 않는다.
 XB_DEF = {'m': 'p', 'v': 0.05, 'n': 10}
-XS = {'xs': {}, 'rt': {'off': [], 'on': []}, 'v': None, 'at': 0.0, 'need': True, 'ok': False}
+XS = {'xs': {}, 'rt': {'m': 0, 'list': [], 'off': []}, 'v': None, 'at': 0.0, 'need': True, 'ok': False}   # rt.m = 1 이면 관리 목록(2026-12-13), 0 이면 아직 못 읽음 → 위쪽 40칸
 
 
 def xs_get(c):
@@ -994,14 +994,14 @@ def xs_load():
     except Exception as e:
         log('세력 기준 읽기 실패', type(e).__name__); return
     xs = j.get('xs') if isinstance(j.get('xs'), dict) else {}; rt_ = j.get('rt') if isinstance(j.get('rt'), dict) else {}
-    rt_ = {'off': [str(x) for x in (rt_.get('off') or [])][:120], 'on': [str(x) for x in (rt_.get('on') or [])][:120]}
+    rt_ = {'m': 1 if rt_.get('m') else 0, 'list': [str(x) for x in (rt_.get('list') or [])][:60], 'off': [str(x) for x in (rt_.get('off') or [])][:120]}
     first = XS['v'] is None; v = j.get('v'); XS['need'] = False; XS['ok'] = True
     if v == XS['v']: return
     rt_changed = rt_ != XS['rt']
     XS.update(xs=xs, rt=rt_, v=v)
     XB.apply_cfg()
     if rt_changed: S.ws_resync = True
-    log(f'세력 기준 v{v}: 종목별 설정 {len(xs)}개 · 실시간 칸 뺀 것 {len(rt_["off"])} · 더한 것 {len(rt_["on"])}' + (' (처음)' if first else ''))
+    log(f'세력 기준 v{v}: 종목별 설정 {len(xs)}개 · 실시간 관리 목록 {len(rt_["list"])}종목 · 뺀 등록 {len(rt_["off"])}' + (' (처음)' if first else ''))
 
 
 def month_back(d):
@@ -1152,12 +1152,14 @@ def ws_count(cur):
 # ───────────────────────── 모의 키 웹소켓(실시간 41칸) ─────────────────────────
 def want_subs(A, H):
     """2026-12-13 사용자 "실시간 체결 종목 41개를 관심 100 상단에 표시, 제거와 추가 기능 추가" — 등록 41칸을 우선순위대로 나눔:
-    ① 통합 호가(위쪽 40칸 + 사용자가 더한 판 종목) ② 선물 호가 ③ 통합 체결(① 종목 — 입출강도용) ④ X-Ray 검증(종목마다 호가·체결 두 칸).
+    ① 통합 호가(관리 목록 종목) ② 선물 호가 ③ 통합 체결(① 종목 — 입출강도용) ④ X-Ray 검증(종목마다 호가·체결 두 칸).
+    2026-12-13 사용자 "추가하고 제거는 암호를 넣기 … 여러 컴퓨터에서 접속" → 선택 "비밀번호 관리 목록으로 고정": ①은 각 기기 위쪽 40칸이 아니라
+    중계 /xs 의 관리 목록(비밀번호로만 바뀜, 앞이 먼저). 어느 기기 판에도 없는 목록 종목은 등록하지 않음(nob). 목록을 아직 못 읽었으면 위쪽 40칸.
     사용자가 뺀 등록(off)은 건너뛰고, 자리가 모자라면 뒤 순위부터 밀린다(full). 계획은 S.ws['plan'] [종류, 코드, 상태, 칸 수] 로 판 위 '실시간 41칸'에 보임."""
     n = now(); m = hmn(n)
     day = A.mode == 'day' and kr_trading(n.date(), H) and 7 * 60 + 59 <= m < 20 * 60 + 1
     with S.lock: top = list(S.top); stocks = set(S.stocks); sp = set(S.specials)
-    rt_ = XS.get('rt') or {}; off = set(rt_.get('off') or []); more = [x for x in (rt_.get('on') or []) if x not in off]
+    rt_ = XS.get('rt') or {}; off = set(rt_.get('off') or []); managed = bool(rt_.get('m'))
     out, plan = [], []; room = [WS_MAX]
 
     def put(kind, code, subs, live):
@@ -1166,9 +1168,11 @@ def want_subs(A, H):
         if room[0] < len(subs): plan.append([kind, code, 'full', len(subs)]); return False
         out.extend(subs); room[0] -= len(subs); plan.append([kind, code, 'on', len(subs)]); return True
 
-    un = top + [x[3:] for x in more if x.startswith('UN:') and x[3:] in stocks and x[3:] not in top]
-    un = list(dict.fromkeys(un))
-    un_on = [c for c in un if put('UN', c, [('H0UNASP0', c)], True)]
+    src = list(dict.fromkeys(rt_.get('list') or [])) if managed else top
+    un_on = []
+    for c in src:
+        if c not in stocks: plan.append(['UN', c, 'nob', 1]); continue          # 관리 목록에 있지만 어느 기기 판에도 없음 — 칸을 쓰지 않음
+        if put('UN', c, [('H0UNASP0', c)], True): un_on.append(c)
     if 'K200F' in sp:
         live = 8 * 60 + 45 <= m < 15 * 60 + 46
         put('IF', 'K200F', [('H0IFASP0', front_code()[0] if live else '')], live)
@@ -1176,7 +1180,7 @@ def want_subs(A, H):
     for c in XR.codes: put('XR', c, [('H0STASP0', c), ('H0STCNT0', c)], bool(XR.f) and 8 * 60 + 59 <= m < 15 * 60 + 31)
     XB.set_want({c for k_, c, st_, _ in plan if k_ == 'UC' and st_ == 'on'})
     if plan != S.ws.get('plan'): S.ws['plan'] = plan; S.plan_dirty = True
-    S.ws['room'] = room[0]
+    S.ws['room'] = room[0]; S.ws['managed'] = managed
     return out
 
 
