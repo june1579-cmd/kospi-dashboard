@@ -1,0 +1,95 @@
+{
+ "date": "2026-12-13",
+ "by": "모의투자 연구소(Opus 5.5) — 일요일 공조 점검",
+ "why": "업그레이드 주간 점검 U-1213-6(가지를 지울 길) 에 쓰라고 만든 연구소 실험 가지 목록. 전체 이력으로 main 과 견줌(git cherry · 파일 내용 대조).",
+ "keep": [
+  "paper-data(연구소 분봉 자료 — 지우면 안 됨)",
+  "stockpat-paper(종목 패턴 쪽 가지 — 연구소 것 아님, 판단하지 않음)"
+ ],
+ "branches": [
+  {
+   "name": "paper-next",
+   "what": "2026-12-07 개편 준비 가지",
+   "in_main": "main 에 모두 들어감(같은 고침)",
+   "advice": "지워도 됨"
+  },
+  {
+   "name": "paper-lab-1207",
+   "what": "R-13 한쪽 거래 견줄 값 시험",
+   "in_main": "main 에 모두 들어감",
+   "advice": "지워도 됨"
+  },
+  {
+   "name": "paper-lab-1207b",
+   "what": "웹판·run.py 시험",
+   "in_main": "main 에 모두 들어감",
+   "advice": "지워도 됨"
+  },
+  {
+   "name": "paper-lab-1207c",
+   "what": "agents.py 시험",
+   "in_main": "main 에 모두 들어감",
+   "advice": "지워도 됨"
+  },
+  {
+   "name": "paper-lab-1208",
+   "what": "R-10 opt_cal 꼴별 로그만(넣지 않기로 한 시험)",
+   "in_main": "결과는 log.json 에 있음",
+   "advice": "지워도 됨"
+  },
+  {
+   "name": "paper-lab-1208b",
+   "what": "long.py·웹판 시험",
+   "in_main": "main 에 같은 파일이 들어감",
+   "advice": "지워도 됨"
+  },
+  {
+   "name": "paper-lab-1209",
+   "what": "R-03 늦은 체결 영향 로그만",
+   "in_main": "결과는 log.json·PAPER_AGENT.md 기록에 있음",
+   "advice": "지워도 됨"
+  },
+  {
+   "name": "paper-lab-1210-close",
+   "what": "R-23 15:30 단일가 시험",
+   "in_main": "main 에 모두 들어감",
+   "advice": "지워도 됨"
+  },
+  {
+   "name": "paper-lab-1210-trades",
+   "what": "거래 전부 CSV 내보내기(paper/export_trades.py — 이 가지에만 있음)",
+   "in_main": "결과 표는 claude.ai 시트에 있음",
+   "advice": "보관 태그 뒤 지움"
+  },
+  {
+   "name": "paper-lab-1210-trend",
+   "what": "trend 에이전트 시험",
+   "in_main": "main 에 모두 들어감",
+   "advice": "지워도 됨"
+  },
+  {
+   "name": "paper-lab-1210-trend-b",
+   "what": "trend_pick 시험",
+   "in_main": "main 에 모두 들어감",
+   "advice": "지워도 됨"
+  },
+  {
+   "name": "paper-lab-1211-r34",
+   "what": "fo_stk 시험",
+   "in_main": "main 에 모두 들어감",
+   "advice": "지워도 됨"
+  },
+  {
+   "name": "paper-research-1211",
+   "what": "R-24~R-33 묶음 시험(시험용 워크플로 paper-research.yml · 네이버 일봉 묶음 naver_daily.tar.gz 은 이 가지에만)",
+   "in_main": "스크립트·결과(batch_1211.*)는 main 에 있음",
+   "advice": "보관 태그 뒤 지움"
+  },
+  {
+   "name": "paper-research-1211b",
+   "what": "R-36 시험(시험용 워크플로 paper-research-r36.yml 은 이 가지에만)",
+   "in_main": "스크립트·결과(r36_1211.*)는 main 에 있음",
+   "advice": "보관 태그 뒤 지움"
+  }
+ ]
+}
