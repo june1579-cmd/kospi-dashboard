@@ -237,6 +237,17 @@ def theme_part(a, X):
 
     def kclose(d):
         kd = kday(d); return None if kd is None else float(kd.c[-1])
+    LF = {}
+
+    def lead_fwd(d, h):                                         # 주도 종목 평균의 종가 → h거래일 뒤 종가 수익(%)
+        if h == 0: return 0.0
+        if (d, h) not in LF:
+            i = days.index(d); v = None
+            if i + h < len(days):
+                a0, a1 = D[d], D[days[i + h]]; xs = [a1[c][0] / a0[c][0] - 1 for c in L if c in a0 and c in a1 and a0[c][0] and abs(a1[c][0] / a0[c][0] - 1) < 0.6]
+                v = 100 * float(np.mean(xs)) if len(xs) >= 50 else None
+            LF[(d, h)] = v
+        return LF[(d, h)]
     OFFS = list(range(-12, 25)); study = {k: {o: [] for o in OFFS} for k in ('theme', 'lead', 'all', 'mkt')}
     V = {}                                                      # 변형 이름 → [(날짜, 순수익 %)]
     add = lambda name, d, x: V.setdefault(name, []).append((d, float(x)))
@@ -316,14 +327,17 @@ def theme_part(a, X):
                         xs.append(net_px(ins[k][1], float(po)))
                     if len(xs) < (1 if pl == 'lead' else 3): return None, None
                     x = float(np.mean(xs)); return x, (None if (k0 is None or kout is None) else x - ((kout / k0 - 1) * 100) - 0.02)
-                outs = [('종가까지', lambda k: Pd.SC[k, I1530], kclose(d))]
+                outs = [('종가까지', lambda k: Pd.SC[k, I1530], kclose(d), 0)]
                 if nxt and nxt in D:
                     for h, nm in ((1, '다음 날 종가까지'), (3, '3거래일 뒤 종가까지'), (5, '5거래일 뒤 종가까지')):
-                        if di + h < len(days): outs.append((nm, (lambda k, h=h: cl(code_of[k], h)), kclose(days[di + h])))
-                for nm, fo_, ko in outs:
+                        if di + h < len(days): outs.append((nm, (lambda k, h=h: cl(code_of[k], h)), kclose(days[di + h]), h))
+                for nm, fo_, ko, h in outs:
                     x, xh = hold(fo_, ko)
                     if x is not None: add(f'{nm} | {pn}', d, x)
                     if xh is not None: add(f'{nm} + 시장 빼기(선물 매도) | {pn}', d, xh)
+                    lb = lead_fwd(d, h)                                              # 견줄 값을 KODEX 200 대신 같은 종목 무리(주도 종목 평균)로: 들어간 눈금 → 그날 종가 → h거래일 뒤 종가
+                    if x is not None and lb is not None and MK[I1530] == MK[I1530] and MK[j] == MK[j]:
+                        add(f'{nm} + 시장 빼기(주도 종목 평균 대비) | {pn}', d, x - (MK[I1530] - MK[j]) - lb - 0.02)
                 # 식으면 나옴 + 시장 빼기
                 if t0 is not None and k0 is not None:
                     k1 = kpx(d, xc)
