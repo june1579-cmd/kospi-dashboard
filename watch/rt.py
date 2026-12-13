@@ -29,7 +29,7 @@
 """
 import argparse, asyncio, csv, json, math, os, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from collections import defaultdict, deque
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, 'usx'))
@@ -144,6 +144,7 @@ class St:
     est_last = None; fin_last = None; sent = 0; last_q_msg = None; last_sa_msg = None
     q_every = 3.0; slow_until = 0.0
     union_info = None; q_rot = 0       # 기기별 목록을 합친 정보 · 종목이 120개 넘을 때 시세를 돌아가며 받는 자리
+    plan_dirty = False                 # 2026-12-13 실시간 41칸 계획이 바뀜 — 다음 _u 에 ws 를 실어 판 위 칸이 바로 바뀌게
 
 
 S = St()
@@ -773,6 +774,14 @@ def rest_loop(k, A, H):
             elif low and low != hh: st_['hh'] = low
             else: bf_q.pop(0)
             continue
+        # 9) 입출강도 세력 기준('p')용 전 한 달 하루 평균 거래대금 — 통합 체결을 받는 종목만, 하루 한 번(3초에 한 번 부름)
+        if day_on and t - last.get('adv', 0.0) >= 3:
+            c = XB.adv_need(d)
+            if c:
+                last['adv'] = t
+                try: XB.adv_fetch(k, c, d)
+                except Exception as e: log('평균 거래대금 받기 오류', c, type(e).__name__)
+                continue
         time.sleep(0.25)
 
 
@@ -858,6 +867,7 @@ class XRLive:
     검증(xray/analyze.py)과 같은 계산을 X-Ray 기록용으로 받은 호가·체결 그대로 함: 체결은 누적 거래량으로 호가와 맞추고(체결이 늦게 오면 1.5초까지 기다림),
     세력 기준은 종목별 자동(xray/results/days.json 의 앞선 기록 5일, 없으면 그날 진입으로). 판 칸 값·다른 계산에는 손대지 않는다."""
     WAIT = 1.5
+    ASP, CNT = ('H0STASP0',), ('H0STCNT0',)     # KRX 호가·체결(관심 100칸 입출강도는 통합 H0UNASP0·H0UNCNT0 — XRBoard)
 
     def __init__(self, clock=time.time):
         self.ok = False; self.why = '시작 전'; self.st = {}; self.tq = {}; self.bq = {}; self.rt = {}; self.day = None; self.XA = None
@@ -882,17 +892,19 @@ class XRLive:
         if not self.ok or not r or r[0] not in self.st: return
         c = r[0]
         try:
-            if tr == 'H0STCNT0' and len(r) > 21:
+            if tr in self.CNT and len(r) > 21:
                 ac, px, v = fnum(r[13]), fnum(r[2]), fnum(r[12]); t = self.XA.hms(r[1])
                 if None not in (ac, px, v, t): self.tq[c].append((ac, t, px, v, (r[21] or '').strip()))
-            elif tr == 'H0STASP0' and len(r) > 53:
+            elif tr in self.ASP and len(r) > 53:
                 lv = {}
                 for i in range(10):
                     pa, qa, pb, qb = fnum(r[3 + i]), fnum(r[23 + i]), fnum(r[13 + i]), fnum(r[33 + i])
                     lv[('a', i + 1)] = (pa or 0.0, qa or 0.0); lv[('b', i + 1)] = (pb or 0.0, qb or 0.0)
                 self.bq[c].append((self.clock(), fnum(r[53]), self.XA.hms(r[1]), (r[2] or '').strip(), lv, fnum(r[43]), fnum(r[44])))
             self.drain(c)
-        except Exception as e: S.ws['xr_err'] = S.ws.get('xr_err', 0) + 1; S.ws['xr_why'] = type(e).__name__
+        except Exception as e: self.on_err(e)
+
+    def on_err(self, e): S.ws['xr_err'] = S.ws.get('xr_err', 0) + 1; S.ws['xr_why'] = type(e).__name__
 
     def drain(self, c, force=False):
         """쌓인 호가를 차례로 — 그 호가의 누적 거래량까지 체결이 다 왔거나 1.5초가 지나면 처리(xray/analyze.py day_signals 와 같은 순서)"""
@@ -955,20 +967,217 @@ class XRLive:
 XL = XRLive()
 
 
+# ───────────────────────── 관심 100칸 입출강도(2026-12-13 사용자 "메인 판 호가 10단계 잔량 합을 입출 강도와 교체") ─────────────────────────
+#   통합 호가(H0UNASP0)와 통합 체결(H0UNCNT0)을 함께 받는 판 종목마다 X-Ray 검증과 같은 덩어리 계산(xray/analyze.py Stock)으로 입출강도를 낸다.
+#   세력 기준은 종목별 사용자 설정(중계 /xs, 사용자 선택 "종목마다 따로"):
+#     'p' 전 한 달 하루 평균 거래대금(일봉 거래대금 합 ÷ 거래일 수) × v% (0.01~0.5%, 기본 0.05%) · 'w' 주문 금액 v원 · 'q' 주문 v주(× 지금 중간값)
+#     n = 호가 1~10단계 안의 세력 주문만 셈(기본 10).
+#   입출강도 = 최근 5분 세력 주문의 (매수 진입 + 매도 취소 + 매도 덩어리 체결) ÷ 양쪽 합 — 0~100%, 50% 위면 매수 쪽.
+#   정규장(시간 구분 '0')에만 셈 — 넥스트레이드만 열린 때(08:00~08:50·15:30~20:00)는 값 없음('—'). 검증(xray/)의 잠금 규칙·결과에는 손대지 않는다.
+XB_DEF = {'m': 'p', 'v': 0.05, 'n': 10}
+XS = {'xs': {}, 'rt': {'off': [], 'on': []}, 'v': None, 'at': 0.0, 'need': True, 'ok': False}
+
+
+def xs_get(c):
+    o = (XS.get('xs') or {}).get(c)
+    if isinstance(o, dict) and o.get('m') in ('p', 'w', 'q'):
+        try: return {'m': o['m'], 'v': float(o['v']), 'n': max(1, min(10, int(o['n'])))}
+        except (TypeError, ValueError, KeyError): pass
+    return dict(XB_DEF)
+
+
+def xs_load():
+    """종목별 세력 기준·실시간 41칸 고르기 읽기(시작·60초마다·화면이 바꿨다는 _xscfg 때)"""
+    XS['at'] = time.time()
+    try:
+        j = json.loads(urllib.request.urlopen(urllib.request.Request(RELAY + '/xs?ch=' + CH, headers={'User-Agent': 'watch-rt'}), timeout=12).read().decode())
+    except Exception as e:
+        log('세력 기준 읽기 실패', type(e).__name__); return
+    xs = j.get('xs') if isinstance(j.get('xs'), dict) else {}; rt_ = j.get('rt') if isinstance(j.get('rt'), dict) else {}
+    rt_ = {'off': [str(x) for x in (rt_.get('off') or [])][:120], 'on': [str(x) for x in (rt_.get('on') or [])][:120]}
+    first = XS['v'] is None; v = j.get('v'); XS['need'] = False; XS['ok'] = True
+    if v == XS['v']: return
+    rt_changed = rt_ != XS['rt']
+    XS.update(xs=xs, rt=rt_, v=v)
+    XB.apply_cfg()
+    if rt_changed: S.ws_resync = True
+    log(f'세력 기준 v{v}: 종목별 설정 {len(xs)}개 · 실시간 칸 뺀 것 {len(rt_["off"])} · 더한 것 {len(rt_["on"])}' + (' (처음)' if first else ''))
+
+
+def month_back(d):
+    """같은 날짜의 한 달 전(그 달에 없는 날이면 그 달 끝날)"""
+    y, mo = (d.year, d.month - 1) if d.month > 1 else (d.year - 1, 12)
+    last = (date(y + (mo == 12), mo % 12 + 1, 1) - timedelta(days=1)).day
+    return date(y, mo, min(d.day, last))
+
+
+class XRBoard(XRLive):
+    """관심 100칸 칸마다 입출강도 — 통합 호가·체결(41칸 계획에서 통합 체결이 '등록'인 종목만). XRLive 의 맞추기(drain)를 그대로 씀."""
+    ASP, CNT = ('H0UNASP0',), ('H0UNCNT0',)
+
+    def __init__(self, clock=time.time):
+        super().__init__(clock)
+        self.lk = threading.RLock(); self.want = set(); self.cfg = {}; self.adv = {}; self.adv_try = {}; self.hc = {}; self.cache = {}; self.t_up = {}; self.err = 0
+
+    def boot(self):
+        try:
+            if os.path.join(ROOT, 'xray') not in sys.path: sys.path.insert(0, os.path.join(ROOT, 'xray'))
+            import analyze as XA
+            self.XA = XA; self.day = now().strftime('%Y-%m-%d'); self.ok = True; self.why = ''
+        except Exception as e:
+            self.ok = False; self.why = f'입출강도 계산 못 켬({type(e).__name__})'; log(self.why, str(e)[:80])
+
+    def on_err(self, e): self.err += 1; S.ws['xb_why'] = type(e).__name__
+
+    def set_want(self, codes):
+        with self.lk:
+            codes = set(codes)
+            for c in [c for c in self.st if c not in codes]:            # 빠진 종목 — 장부를 지움(다시 넣으면 처음부터)
+                for d_ in (self.st, self.tq, self.bq, self.rt, self.cache, self.t_up, self.sent): d_.pop(c, None)
+            self.want = codes
+
+    def _new(self, c):
+        S_ = self.XA.Stock(c); S_.th_src = 'u'; self.st[c] = S_; self.tq[c] = []; self.bq[c] = deque(); self.rt[c] = None
+        self.cfg[c] = xs_get(c); S_.lvn = self.cfg[c]['n']
+
+    def apply_cfg(self):
+        """설정이 바뀐 종목은 앞 5분 사건을 비움(새 기준으로만 다시 쌓임) — 덩어리 장부는 그대로"""
+        with self.lk:
+            for c, S_ in self.st.items():
+                o = xs_get(c)
+                if o != self.cfg.get(c): self.cfg[c] = o; S_.lvn = o['n']; S_.ev.clear(); self.sent.pop(c, None)
+
+    def thr(self, c, S_):
+        o = self.cfg.get(c) or XB_DEF
+        if o['m'] == 'w': return o['v']
+        if o['m'] == 'q':
+            md = self.XA.mid(S_.lv) if S_.lv else None
+            return o['v'] * md if md else None
+        a = (self.adv.get(c) or {}).get('adv')
+        return a * o['v'] / 100.0 if a else None
+
+    def on(self, tr, r):
+        if not self.ok or not r or r[0] not in self.want: return
+        c = r[0]
+        with self.lk:
+            if c not in self.st: self._new(c)
+            if tr in self.ASP and len(r) > 2: h = (r[2] or '').strip() or '_'; self.hc[h] = self.hc.get(h, 0) + 1
+            S_ = self.st[c]; S_.th = self.thr(c, S_); S_.th_src = 'u'
+            super().on(tr, r); self.t_up[c] = time.time()
+
+    def one(self, c):
+        S_ = self.st.get(c)
+        if S_ is None or S_.lv is None or S_.t is None: return None
+        XA = self.XA; t0 = S_.t; sm = [0.0] * 10; nb = ns = 0
+        for e in S_.ev:
+            if e[0] > t0 - XA.W:
+                for i in range(10): sm[i] += e[1 + i]
+                nb += e[9] > 0; ns += e[10] > 0
+        fl = lambda b, s_: (b / (b + s_)) if (b + s_) > 0 else None
+        tb = sum(x[1] for x in S_.tr if x[0] > t0 - XA.W); ts = sum(x[2] for x in S_.tr if x[0] > t0 - XA.W)
+        f, tot = S_.force(S_.lv, S_.th, top=S_.lvn) if S_.th else (None, {'a': None, 'b': None})
+        rd = lambda x: None if x is None else round(float(x), 3)
+        o = self.cfg.get(c) or XB_DEF; a = self.adv.get(c) or {}; q = S_.q
+        return {'t': f'{t0 // 3600:02d}:{t0 % 3600 // 60:02d}:{t0 % 60:02d}', 'fl': rd(fl(sm[8], sm[9])), 'fla': rd(fl(sm[0], sm[1])),
+                'bv': round(sm[8]), 'sv': round(sm[9]), 'nb': nb, 'ns': ns, 'f': rd(f),
+                'sb': None if tot['b'] is None else round(tot['b']), 'sa': None if tot['a'] is None else round(tot['a']),
+                'tr': rd(fl(tb, ts)), 'tc': rd(fl(S_.cum_b, S_.cum_s)), 'th': round(S_.th) if S_.th else None,
+                'm': o['m'], 'v': o['v'], 'n': o['n'], 'adv': round(a['adv']) if a.get('adv') else None, 'an': a.get('n'), 'am': a.get('mk'),
+                'ok': round(q['trade_vol'] / q['acml_vol'], 3) if q['acml_vol'] > 0 else None, 'u': rd(S_.u_share(S_.lv)), 'p': XA.mid(S_.lv),
+                'hc': S_.hcls, 'rs': q['resync']}
+
+    def snap(self):
+        """종목별 지금 값 — q·_u 글의 xf. 알림(al_tick)이 쓰는 입출강도도 여기서 함께 적어 둠"""
+        if not self.ok: return {}
+        out = {}
+        with self.lk:
+            for c in list(self.st):
+                try: self.drain(c)
+                except Exception as e: self.on_err(e); continue
+                o = self.one(c)
+                if o is None: continue
+                out[c] = o; self.cache[c] = (o['fl'], self.t_up.get(c, 0.0), o)
+        return out
+
+    def delta(self, every=1.0):
+        return super().delta(every)
+
+    def al_snap(self):
+        """알림용 {XB_코드: (매수 %, None, 받은 때), XS_코드: (매도 %, …)} — 2분 넘게 새 호가가 없으면 뺌"""
+        out = {}; tnow = time.time()
+        for c, (fl, tu, _o) in list(self.cache.items()):
+            if fl is None or tnow - tu > 120: continue
+            out['XB_' + c] = (round(fl * 100, 1), None, tu); out['XS_' + c] = (round((1 - fl) * 100, 1), None, tu)
+        return out
+
+    # 전 한 달 하루 평균 거래대금 — 통합 체결을 받는 종목만, 하루 한 번(실패하면 30초 뒤 다시, 세 번까지)
+    def adv_need(self, d):
+        ds = d.isoformat(); tnow = time.time()
+        for c in sorted(self.want):
+            a = self.adv.get(c)
+            if a and a.get('day') == ds: continue
+            n_, t_ = self.adv_try.get((c, ds), (0, 0.0))
+            if n_ < 3 and tnow - t_ >= 30: return c
+        return None
+
+    def adv_fetch(self, k, c, d):
+        ds = d.isoformat(); n_, _ = self.adv_try.get((c, ds), (0, 0.0)); self.adv_try[(c, ds)] = (n_ + 1, time.time())
+        a, z = month_back(d), d - timedelta(days=1)
+        for mk in ('UN', 'J'):                    # 통합(KRX+넥스트레이드) 먼저 — 판의 호가·체결과 같은 범위. 안 되면 KRX
+            r = k.get(Q + 'inquire-daily-itemchartprice', 'FHKST03010100', {'FID_COND_MRKT_DIV_CODE': mk, 'FID_INPUT_ISCD': c, 'FID_INPUT_DATE_1': a.strftime('%Y%m%d'),
+                                                                           'FID_INPUT_DATE_2': z.strftime('%Y%m%d'), 'FID_PERIOD_DIV_CODE': 'D', 'FID_ORG_ADJ_PRC': '0'}, tries=1)
+            if r.get('rt_cd') != '0': continue
+            rows = {str(x.get('stck_bsop_date')): fnum(x.get('acml_tr_pbmn')) for x in (r.get('output2') or []) if isinstance(x, dict) and x.get('stck_bsop_date')}
+            vals = [v for dd, v in rows.items() if a.strftime('%Y%m%d') <= dd <= z.strftime('%Y%m%d') and v and v > 0]
+            if vals:
+                with self.lk: self.adv[c] = {'day': ds, 'adv': sum(vals) / len(vals), 'n': len(vals), 'mk': mk, 'from': a.isoformat(), 'to': z.isoformat()}
+                log(f'평균 거래대금 {c} {sum(vals) / len(vals) / 1e8:,.1f}억 ({len(vals)}일 · {"통합" if mk == "UN" else "KRX"})'); return True
+        return False
+
+    def status(self):
+        return {'on': self.ok, 'why': self.why, 'n': len(self.st), 'want': len(self.want), 'adv': sum(1 for a in self.adv.values() if a.get('day') == now().date().isoformat()),
+                'hc': dict(self.hc), 'err': self.err, 'cfg_v': XS.get('v')}
+
+
+XB = XRBoard()
+
+
 def ws_count(cur):
-    """웹소켓 등록 수 — 판 칸(n)과 X-Ray 검증 기록(xr_n)을 따로(판 화면의 '위쪽 40칸 호가 즉시 N건'에 검증 기록이 섞이지 않게)"""
+    """웹소켓 등록 수 — 판 칸(n: 통합 호가·선물 호가), 통합 체결(uc_n: 입출강도용), X-Ray 검증 기록(xr_n)을 따로(판 화면의 '위쪽 40칸 호가 즉시 N건'에 섞이지 않게)"""
     xr = sum(1 for tr, c in cur if tr in ('H0STASP0', 'H0STCNT0') and c in XR.set)
-    S.ws['n'] = len(cur) - xr; S.ws['xr_n'] = xr
+    uc = sum(1 for tr, c in cur if tr == 'H0UNCNT0')
+    S.ws['n'] = len(cur) - xr - uc; S.ws['xr_n'] = xr; S.ws['uc_n'] = uc; S.ws['tot'] = len(cur)
 
 
-# ───────────────────────── 모의 키 웹소켓(위쪽 40칸 호가·선물 호가) ─────────────────────────
+# ───────────────────────── 모의 키 웹소켓(실시간 41칸) ─────────────────────────
 def want_subs(A, H):
+    """2026-12-13 사용자 "실시간 체결 종목 41개를 관심 100 상단에 표시, 제거와 추가 기능 추가" — 등록 41칸을 우선순위대로 나눔:
+    ① 통합 호가(위쪽 40칸 + 사용자가 더한 판 종목) ② 선물 호가 ③ 통합 체결(① 종목 — 입출강도용) ④ X-Ray 검증(종목마다 호가·체결 두 칸).
+    사용자가 뺀 등록(off)은 건너뛰고, 자리가 모자라면 뒤 순위부터 밀린다(full). 계획은 S.ws['plan'] [종류, 코드, 상태, 칸 수] 로 판 위 '실시간 41칸'에 보임."""
     n = now(); m = hmn(n)
-    if A.mode != 'day' or not kr_trading(n.date(), H) or not (7 * 60 + 59 <= m < 20 * 60 + 1): return []
-    with S.lock: out = [('H0UNASP0', c) for c in S.top]; sp = set(S.specials)
-    if 'K200F' in sp and 8 * 60 + 45 <= m < 15 * 60 + 46: out.append(('H0IFASP0', front_code()[0]))
-    out = out[:WS_MAX]
-    return out + XR.subs(m, WS_MAX - len(out))                       # X-Ray 검증 — 판의 칸을 채운 뒤 남는 칸만
+    day = A.mode == 'day' and kr_trading(n.date(), H) and 7 * 60 + 59 <= m < 20 * 60 + 1
+    with S.lock: top = list(S.top); stocks = set(S.stocks); sp = set(S.specials)
+    rt_ = XS.get('rt') or {}; off = set(rt_.get('off') or []); more = [x for x in (rt_.get('on') or []) if x not in off]
+    out, plan = [], []; room = [WS_MAX]
+
+    def put(kind, code, subs, live):
+        if f'{kind}:{code}' in off: plan.append([kind, code, 'off', len(subs)]); return False
+        if not (day and live): plan.append([kind, code, 'idle', len(subs)]); return False
+        if room[0] < len(subs): plan.append([kind, code, 'full', len(subs)]); return False
+        out.extend(subs); room[0] -= len(subs); plan.append([kind, code, 'on', len(subs)]); return True
+
+    un = top + [x[3:] for x in more if x.startswith('UN:') and x[3:] in stocks and x[3:] not in top]
+    un = list(dict.fromkeys(un))
+    un_on = [c for c in un if put('UN', c, [('H0UNASP0', c)], True)]
+    if 'K200F' in sp:
+        live = 8 * 60 + 45 <= m < 15 * 60 + 46
+        put('IF', 'K200F', [('H0IFASP0', front_code()[0] if live else '')], live)
+    for c in un_on: put('UC', c, [('H0UNCNT0', c)], True)
+    for c in XR.codes: put('XR', c, [('H0STASP0', c), ('H0STCNT0', c)], bool(XR.f) and 8 * 60 + 59 <= m < 15 * 60 + 31)
+    XB.set_want({c for k_, c, st_, _ in plan if k_ == 'UC' and st_ == 'on'})
+    if plan != S.ws.get('plan'): S.ws['plan'] = plan; S.plan_dirty = True
+    S.ws['room'] = room[0]
+    return out
 
 
 def parse_ws(msg):
@@ -979,8 +1188,11 @@ def parse_ws(msg):
         r = f[i * w:(i + 1) * w]
         if tr in ('H0STASP0', 'H0STCNT0') and r and r[0] in XR.set:   # X-Ray 검증 기록만(판 표시값에는 안 씀)
             XR.on(tr, r); XL.on(tr, r); S.ws['xr'] = S.ws.get('xr', 0) + 1; continue
+        if tr == 'H0UNCNT0':                                           # 통합 체결 — 입출강도 계산에만
+            XB.on(tr, r); S.ws['uc'] = S.ws.get('uc', 0) + 1; continue
         if tr in ('H0UNASP0', 'H0STASP0', 'H0NXASP0') and len(r) > 53:
             t = r[1]; set_ob(r[0], fnum(r[43]), fnum(r[44]), fnum(r[3]), fnum(r[13]), 'w', f'{t[:2]}:{t[2:4]}:{t[4:6]}')
+            if tr == 'H0UNASP0': XB.on(tr, r)
         elif tr == 'H0IFASP0' and len(r) > 35:
             t = r[1]; set_ob('K200F', fnum(r[34]), fnum(r[35]), fnum(r[2]), fnum(r[7]), 'w', f'{t[:2]}:{t[2:4]}:{t[4:6]}')
         S.ws['msgs'] = S.ws.get('msgs', 0) + 1
@@ -1109,6 +1321,7 @@ def on_usx(j):
 def on_own(j, my_id):
     t = j.get('type')
     if t == '_alcfg': ALS['need'] = True; return          # 어느 기기가 목표가를 바꿈 — 다시 읽음
+    if t == '_xscfg': XS['need'] = True; return           # 2026-12-13 종목별 세력 기준·실시간 41칸이 바뀜 — 다시 읽음
     if t == 'cfg' and isinstance(j.get('stocks'), list): apply_union(j)
     elif t == 'cfg' and isinstance(j.get('cells'), list): apply_cfg(j['cells'], j.get('v', 0))
     elif t in ('q', '_u') and j.get('id') and int(j['id']) > my_id and S.newer is None:
@@ -1136,8 +1349,12 @@ def al_load():
     ALS['at'] = time.time()
 
 
+XK = ('XB_', 'XS_')         # 2026-12-13 입출강도 알림 열쇠 — XB_코드 매수 쪽 %, XS_코드 매도 쪽 %(= 100 − 매수 %)
+
+
 def al_fmt(code, v):
     if v is None: return '—'
+    if code[:3] in XK: return f'{v:.0f}%'
     if code in GL: u = GL[code][5]; return f'${v:,.2f}' if u == '$' else f'{v:,.3f}%' if u == '%' else f'{v:,.2f}'
     if is_us(code): return f'${v:,.2f}'
     if code in SPECIAL: return f'{v:,.2f}'
@@ -1145,6 +1362,7 @@ def al_fmt(code, v):
 
 
 def al_name(code):
+    if code[:3] in XK: return al_name(code[3:])
     if code in SPECIAL: return SPECIAL[code]
     if code in USM: return USM[code][2]
     with S.lock:
@@ -1196,8 +1414,31 @@ def al_detail(code):
     return ob, iv, pb
 
 
+def xk_basis(c, o=None):
+    """세력 기준 한 줄 — '16.2억(평균 거래대금 0.05%)·10호가'"""
+    o = o or (XB.cache.get(c) or (None, 0, {}))[2] or {}
+    m_, v_, n_, th = o.get('m'), o.get('v'), o.get('n'), o.get('th')
+    won = lambda x: '—' if x is None else (f'{x / 1e8:,.1f}억' if x >= 1e8 else f'{x / 1e4:,.0f}만')
+    vv = fnum(v_)
+    what = '' if vv is None else f'평균 거래대금 {vv:g}%' if m_ == 'p' else '금액' if m_ == 'w' else f'{vv:,.0f}주' if m_ == 'q' else ''
+    return f"{won(th)}{f'({what})' if what else ''}·{n_ or '—'}호가"
+
+
 def al_msg(code, t, v, r):
     """(자세한 글 m — 카톡 한 통 172자 안쪽, 한 줄 s — 모음·하루 요약용 120자 안쪽, 짧은 한 줄 c — 여러 개가 한 통에 안 들어갈 때 70자 안쪽)"""
+    if code[:3] in XK:                                                         # 2026-12-13 입출강도 알림
+        c = code[3:]; side = '매수' if code[:3] == 'XB_' else '매도'; nm, hm = al_name(c), now()
+        o = (XB.cache.get(c) or (None, 0, {}))[2] or {}
+        buy = None if v is None else (v if side == '매수' else 100 - v)
+        ev = f"5분 세력 매수 {o.get('nb', 0)}건·매도 {o.get('ns', 0)}건" if o else ''
+        parts = [f"[관심 100칸] {nm} 입출강도 {side} {t['p']:g}% 이상 도달", f"지금 {side} {v:.0f}%" + (f' (매수 {buy:.0f}%)' if side == '매도' and buy is not None else '') + f" · {hm:%H:%M:%S}",
+                 f"세력 기준 {xk_basis(c, o)}" + (f' · {ev}' if ev else '')]
+        ob, iv, pb = al_detail(c)
+        parts += [x for x in (ob,) if x]
+        while len('\n'.join(parts)) > 172 and len(parts) > 2: parts.pop()
+        sl = f"{hm:%H:%M} {nm} 입출 {side}≥{t['p']:g}% 도달 {v:.0f}% · {xk_basis(c, o)}" + (f' · {ev}' if ev else '')
+        cl = f"{hm:%H:%M} {nm} 입출 {side}{t['p']:g}%→{v:.0f}%"
+        return '\n'.join(parts)[:172], sl[:120], cl[:70]
     rate = '' if r is None else (f'Up {abs(r):.2f} percent' if r > 0 else f'Down {abs(r):.2f} percent' if r < 0 else 'Unchanged')
     nm, hm = al_name(code), now()
     ob, iv, pb = al_detail(code)
@@ -1227,6 +1468,7 @@ def al_post(dev, code, t, hit, v, r):
 def al_tick():
     if ALS['need'] or time.time() - ALS['at'] > 60: al_load()
     with S.lock: snap = {c: (fnum(o.get('p')), fnum(o.get('r')), o.get('tp', 0)) for c, o in S.q.items()}
+    snap.update(XB.al_snap())                                                          # 2026-12-13 입출강도(XB_·XS_)
     tnow = time.time()
     for dev, rec in list(ALS['devs'].items()):
         rec = rec or {}; rearm = float(rec.get('rearm') or 0)
@@ -1235,8 +1477,10 @@ def al_tick():
             if code == 'VERDICT': continue
             p, r, tp = snap.get(code, (None, None, 0))
             if p is None or tp < S.t0: continue
+            xk = code[:3] in XK
             for t in arr:
                 d, tp_ = t.get('d'), fnum(t.get('p'))
+                if xk: d = 'u'                                                      # 입출강도는 늘 '이상'
                 if d not in ('u', 'd') and tp_:                                         # 값이 오기 전에 넣은 목표 — 이 작업이 처음 본 값으로 방향을 정해 기억(울릴 때 중계에도 적음)
                     mk = f'{dev}|{code}|{tp_}'; d = ALS['dm'].get(mk)
                     if d is None: ALS['dm'][mk] = 'u' if tp_ >= p else 'd'; continue
@@ -1248,7 +1492,10 @@ def al_tick():
                     if res is None: t['hit'] = 0; t['_wait'] = tnow + 10; continue                   # 중계에 못 적음 — 10초 뒤 다시
                     if res.get('fresh'):
                         ALS['fired'] += 1; log(f'목표가 울림 {code} {tp_} {d} → {p}' + (' · 카톡 줄' if res.get('kq') else ''))
-                elif t.get('hit') and rearm > 0 and ((d == 'u' and p <= tp_ * (1 - rearm / 100)) or (d == 'd' and p >= tp_ * (1 + rearm / 100))):
+                elif t.get('hit') and xk and p <= tp_ - 10 and tnow * 1000 - (t.get('hit') or 0) >= 120e3:     # 입출강도: 10%p 넘게 내려갔고 울린 지 2분 지나면 다시 켬
+                    t['hit'] = 0
+                    if al_post(dev, code, t, 0, p, r) is None: t['hit'] = 1; t['_wait'] = tnow + 10
+                elif t.get('hit') and not xk and rearm > 0 and ((d == 'u' and p <= tp_ * (1 - rearm / 100)) or (d == 'd' and p >= tp_ * (1 + rearm / 100))):
                     t['hit'] = 0
                     if al_post(dev, code, t, 0, p, r) is None: t['hit'] = 1; t['_wait'] = tnow + 10
     if tnow - ALS['oat'] >= 15: al_out()
@@ -1284,7 +1531,11 @@ def al_out():
 def alert_loop(A):
     while not S.stop:
         time.sleep(1)
-        if not S.started or S.newer is not None or A.once or not RKEY: continue
+        if not S.started or S.newer is not None or A.once: continue
+        if XS['need'] or time.time() - XS['at'] > 60:                              # 2026-12-13 종목별 세력 기준·실시간 41칸(읽기는 보내는 쪽 키 없이)
+            try: xs_load()
+            except Exception as e: log('세력 기준 읽기 오류', type(e).__name__, str(e)[:80])
+        if not RKEY: continue
         try: al_tick()
         except Exception as e: log('목표가 확인 오류', type(e).__name__, str(e)[:80]); time.sleep(5)
 
@@ -1325,7 +1576,7 @@ def status(k, A):
     f = {n: (round(time.time() - S.feeds[n], 1) if S.feeds.get(n) else None) for n in ('money', 'reach', 'night', 'usx', 'gl')}
     return {'id': JOB_ID, 'mode': A.mode, 'from': A.frm, 'until': A.until, 'calls': k.calls, 'err': k.errors, 'gap': k.gap, 'slow': time.time() < S.slow_until,
             'ws': dict(S.ws), 'feeds': f, 'cad': dict(S.cad), 'est_at': S.est_last, 'fin_at': S.fin_last, 'n': {'stocks': len(S.stocks), 'top': len(S.top), 'devs': (S.union_info or {}).get('devs'), 'over': (S.union_info or {}).get('over')}, 'sent': S.sent,
-            'fx': dict(S.fx) if S.fx else None}
+            'fx': dict(S.fx) if S.fx else None, 'xb': XB.status()}
 
 
 def build_q(k, A):
@@ -1333,7 +1584,7 @@ def build_q(k, A):
         m = {'type': 'q', 'v': 1, 'id': JOB_ID, 'mode': A.mode, 'ts': int(time.time() * 1000), 'date': now().strftime('%Y-%m-%d'), 'at': now().strftime('%H:%M:%S'),
              'cfg_v': S.cfg_v, 'items': {key: cq(o) for key, o in S.q.items() if wanted(key)}, 'inv': {c: dict(v) for c, v in S.inv.items() if c in S.stocks},
              'mk': json.loads(json.dumps(S.mk)),
-             'st': status(k, A), 'xr': XL.snap()}
+             'st': status(k, A), 'xr': XL.snap(), 'xf': XB.snap()}
         for key, o in S.q.items():
             c = cq(o); c.pop('age', None); c.pop('aga', None); SENT[key] = c
         S.dirty.clear(); S.inv_dirty.clear(); S.mk_dirty = False
@@ -1351,8 +1602,13 @@ def build_q(k, A):
 def build_u():
     with S.lock:
         if not (S.dirty or S.inv_dirty or S.mk_dirty):
-            xr = XL.delta()
-            return {'type': '_u', 'id': JOB_ID, 'ts': int(time.time() * 1000), 'at': now().strftime('%H:%M:%S'), 'items': {}, 'xr': xr} if xr else None
+            xr = XL.delta(); xf = XB.delta(); ws_ = plan_out()
+            if not (xr or xf or ws_): return None
+            m = {'type': '_u', 'id': JOB_ID, 'ts': int(time.time() * 1000), 'at': now().strftime('%H:%M:%S'), 'items': {}}
+            if xr: m['xr'] = xr
+            if xf: m['xf'] = xf
+            if ws_: m['ws'] = ws_
+            return m
         items = {}
         for key in S.dirty:
             if key not in S.q or not wanted(key): continue
@@ -1363,10 +1619,18 @@ def build_u():
         if S.inv_dirty: m['inv'] = {c: dict(S.inv[c]) for c in S.inv_dirty if c in S.inv}
         if S.mk_dirty: m['mk'] = json.loads(json.dumps(S.mk))
         S.dirty.clear(); S.inv_dirty.clear(); S.mk_dirty = False
-    xr = XL.delta()
+    xr = XL.delta(); xf = XB.delta(); ws_ = plan_out()
     if xr: m['xr'] = xr
-    if not m['items'] and 'inv' not in m and 'mk' not in m and 'xr' not in m: return None
+    if xf: m['xf'] = xf
+    if ws_: m['ws'] = ws_
+    if not m['items'] and 'inv' not in m and 'mk' not in m and 'xr' not in m and 'xf' not in m and 'ws' not in m: return None
     return m
+
+
+def plan_out():
+    """실시간 41칸 계획이 바뀌었으면 웹소켓 상태(계획 포함)를 한 번 실어 보냄"""
+    if not S.plan_dirty: return None
+    S.plan_dirty = False; return dict(S.ws)
 
 
 def build_sa():
@@ -1499,6 +1763,7 @@ def main():
     log(f'관심 100칸 실시간 시작 · {A.mode} · 작업 {JOB_ID} · 끝 {A.until}')
     init_cfg(); restore(); S.t0 = time.time()
     if A.mode == 'day' and not A.once: XR.load(); XR.open(A.out); XL.load(XR.codes)                # X-Ray 검증 기록(2026-12-11)
+    XB.boot()                                                                                     # 2026-12-13 관심 100칸 입출강도
     t = threading.Thread(target=rest_loop, args=(k, A, H), daemon=True); t.start()
     threading.Thread(target=alert_loop, args=(A,), daemon=True).start()       # 2026-12-10 목표가 알림(카카오톡)
     threading.Thread(target=gl_loop, args=(A,), daemon=True).start()          # 2026-12-10 세계 지수(15초)

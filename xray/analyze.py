@@ -131,7 +131,8 @@ class Stock:
         self.cum_b = self.cum_s = 0.0
         self.mids = {}                        # 분 → 중간값(등락·채점용)
         self.q = {'snap': 0, 'resync': 0, 'trade_vol': 0.0, 'acml_vol': 0.0, 'first': None, 'last': None}
-        self.th = None; self.th_src = None    # 종목별 자동 세력값(원) · 'h' 앞선 기록 날들로 · 'w' 그날 그 시각까지로
+        self.th = None; self.th_src = None    # 종목별 자동 세력값(원) · 'h' 앞선 기록 날들로 · 'w' 그날 그 시각까지로 · 'u' 사용자가 정함(관심 100칸)
+        self.lvn = 5                          # '5호가판'(force5·flow5 칸) 호가 수 — 검증은 5(키움 도움말), 관심 100칸 입출강도는 사용자가 1~10
         self.eh = [0] * B_N; self.n_ent = 0   # 그날 나눠 본 진입 금액 칸별 건수(다음 날 기준의 재료)
 
     def set_hist(self, h):
@@ -206,10 +207,10 @@ class Stock:
                 continue
             if s == 'a':
                 lo, hi = min(min(m0), min(m1)), min(max(m0), max(m1))
-                k5 = max(sorted(m0)[:5][-1], sorted(m1)[:5][-1]); in5 = lambda p: p <= k5            # 앞·뒤 호가 중 한쪽에서라도 5호가 안
+                k5 = max(sorted(m0)[:self.lvn][-1], sorted(m1)[:self.lvn][-1]); in5 = lambda p: p <= k5            # 앞·뒤 호가 중 한쪽에서라도 5호가(lvn) 안
             else:
                 lo, hi = max(min(m0), min(m1)), max(max(m0), max(m1))
-                k5 = min(sorted(m0, reverse=True)[:5][-1], sorted(m1, reverse=True)[:5][-1]); in5 = lambda p: p >= k5
+                k5 = min(sorted(m0, reverse=True)[:self.lvn][-1], sorted(m1, reverse=True)[:self.lvn][-1]); in5 = lambda p: p >= k5
             for p in set(m0) | set(m1) | set(fills):
                 if not (lo <= p <= hi): continue
                 d = m1.get(p, 0.0) - m0.get(p, 0.0); f = fills.get(p, 0.0)

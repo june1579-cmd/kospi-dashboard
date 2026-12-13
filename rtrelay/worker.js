@@ -16,6 +16,8 @@
 //   · 2026-12-10 사용자 "허락 없이 무조건 알림": /al?ch=&dev= 기기별 목표가·설정(GET·POST), /al?ch=&all=1(보내는 쪽 키) 전부, /alhit?ch=(보내는 쪽 키) 울림 적기.
 //     수집기가 목표를 직접 보고 울림을 적으면 {type:"_alert", dh(기기 번호를 가린 값), code, p, d, hit, v, r} 를 같은 채널 화면에 보낸다(기억하지 않음). 카카오톡은 수집기가 보낸다.
 //     열림·닫힘은 /cfgreset 글 {open:true|false} 로만 바꾼다(보내는 쪽 키 — 워크플로 watch-rt task=open_edit·lock_edit). GET /cfg 는 open 을 알려 준다.
+//   · 2026-12-13 사용자 "각 종목마다 세력 기준을 정할수 있도록": /xs?ch= 종목별 세력 기준(평균 거래대금 %·금액·주식 수, 호가 1~10)과 실시간 41칸 고르기(뺀 것·더한 것).
+//     GET 은 누구나, POST 는 칸 구성과 같은 비밀번호. 저장되면 {type:"_xscfg", v} 를 같은 채널 화면·수집기에 알린다(값은 다시 GET).
 const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 const PRE = { ...CORS, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, authorization", "access-control-max-age": "86400" };
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
@@ -45,6 +47,30 @@ const cleanAl = (t) => {
     if (arr.length) out[c] = arr;
   }
   return out;
+};
+// 2026-12-13 사용자 "각 종목마다 세력 기준을 정할수 있도록 … 전 한달 거래금액 나누기 거래일수 대비(선택 0.01~0.5%), 거래 금액, 주식수, 호가 조절 1~10"
+//   종목별 세력 기준 {코드: {m 'p'(평균 거래대금 %)·'w'(금액 원)·'q'(주식 수), v 값, n 호가 수 1~10}} — 종목 300개까지
+//   실시간 41칸 고르기 {off: 뺀 등록, on: 더한 등록} — 'UN:코드'(통합 호가) 'UC:코드'(통합 체결) 'IF:K200F'(선물 호가) 'XR:코드'(X-Ray 검증 호가·체결 두 칸)
+const XS_RANGE = { p: [0.01, 0.5], w: [1e5, 1e12], q: [1, 1e9] };
+const cleanXs = (x) => {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+  const keys = Object.keys(x); if (keys.length > 300) return null; const out = {};
+  for (const c of keys) {
+    const o = x[c]; if (!/^[0-9A-Za-z_]{1,12}$/.test(c)) return null;
+    if (o === null) { out[c] = null; continue; }                 // null = 그 종목 설정 지우기(기본값으로)
+    if (!o || typeof o !== "object") return null;
+    const m = String(o.m), v = Number(o.v), n = Number(o.n), r = XS_RANGE[m];
+    if (!r || !isFinite(v) || v < r[0] || v > r[1] || !Number.isInteger(n) || n < 1 || n > 10) return null;
+    out[c] = { m, v: m === "q" ? Math.round(v) : m === "w" ? Math.round(v) : Math.round(v * 1e4) / 1e4, n };
+  }
+  return out;
+};
+const cleanRt = (r) => {
+  if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+  const one = (a) => { if (a === undefined) return []; if (!Array.isArray(a) || a.length > 120) return null; const o = [];
+    for (const t of a) { const x = String(t); if (!/^(UN|UC|XR):[0-9A-Za-z_]{1,12}$/.test(x) && x !== "IF:K200F") return null; if (!o.includes(x)) o.push(x); } return o; };
+  const off = one(r.off), on = one(r.on); if (!off || !on) return null;
+  return { off, on: on.filter((x) => !off.includes(x)) };
 };
 const cleanVs = (v) => {          // 목소리 설정(다른 창·알림 창이 이어받음)
   if (!v || typeof v !== "object") return null; const txt = (x) => String(x == null ? "" : x).replace(/[<>"'`\\]/g, "").slice(0, 80);
@@ -158,6 +184,29 @@ export class Hub {
     for (const s of this.ctx.getWebSockets("s:" + ch)) { try { s.send(msg); } catch {} }
     return J({ ok: true, v: rec.v, al: rec, ks: await ksOf() });
   }
+  async xs(req, ch) {                            // 2026-12-13 종목별 세력 기준·실시간 41칸 고르기 — GET 누구나(수집기도), POST 는 칸 구성과 같은 비밀번호
+    const key = "xs:" + ch, cur = (await this.ctx.storage.get(key)) || { v: 0, at: null, xs: {}, rt: { off: [], on: [] } };
+    if (req.method === "GET") return J({ ok: true, ch, v: cur.v, at: cur.at, xs: cur.xs || {}, rt: cur.rt || { off: [], on: [] } });
+    if (req.method !== "POST") return J({ ok: false, why: "GET·POST 만" }, 405);
+    let b = {}; try { b = JSON.parse(await req.text()); } catch { return J({ ok: false, why: "글 꼴 오류" }, 400); }
+    const pinH = await this.ctx.storage.get("pin:" + ch), open = !!(await this.ctx.storage.get("open:" + ch));
+    if (!open) { const g = await this.pinGate(ch, b, pinH); if (g.resp) return g.resp; }
+    let xs = { ...(cur.xs || {}) }, rt = cur.rt || { off: [], on: [] };
+    if (b.set !== undefined) {                   // 종목별로 덮어씀(다른 종목 설정은 그대로 — 두 창이 서로 다른 종목을 바꿔도 안 부딪침)
+      const s = cleanXs(b.set); if (!s) return J({ ok: false, why: "세력 기준 꼴 오류(평균 거래대금 0.01~0.5% · 금액 10만~1조 원 · 주식 1주 이상 · 호가 1~10)" }, 400);
+      for (const [c, o] of Object.entries(s)) { if (o === null) delete xs[c]; else xs[c] = o; }
+      if (Object.keys(xs).length > 300) return J({ ok: false, why: "종목 300개까지" }, 400);
+    }
+    if (b.rt !== undefined) {
+      if (b.v !== undefined && Number(b.v) !== cur.v) return J({ ok: false, why: "다른 창에서 먼저 바뀜", v: cur.v, at: cur.at, xs: cur.xs || {}, rt: cur.rt }, 409);
+      const r = cleanRt(b.rt); if (!r) return J({ ok: false, why: "실시간 칸 꼴 오류" }, 400); rt = r;
+    }
+    const rec = { v: cur.v + 1, at: new Date().toISOString(), xs, rt };
+    await this.ctx.storage.put(key, rec);
+    const msg = JSON.stringify({ type: "_xscfg", v: rec.v });  // 같은 채널 화면·수집기가 다시 읽게(값은 GET 으로)
+    for (const s of this.ctx.getWebSockets("s:" + ch)) { try { s.send(msg); } catch {} }
+    return J({ ok: true, v: rec.v, at: rec.at, xs, rt });
+  }
   async alhit(req, ch) {                         // 수집기(보내는 쪽 키): {dev, code, p, d, hit(ms|0), v, r} — 이미 울린 목표면 fresh:false(겹친 작업이 두 번 보내지 않게)
     let b = {}; try { b = JSON.parse(await req.text()); } catch { return J({ ok: false, why: "글 꼴 오류" }, 400); }
     if (!b.dev || !/^[a-z0-9]{6,24}$/.test(String(b.dev)) || !/^[0-9A-Za-z_]{1,12}$/.test(String(b.code))) return J({ ok: false, why: "dev·code 꼴 오류" }, 400);
@@ -195,11 +244,11 @@ export class Hub {
         if (K.min >= 15 * 60 + 40 && q.lastSum !== K.day) {      // 하루 한 번 15:40 뒤 — 앞 요약 뒤에 울린 것 전부(밤 사이 것은 다음 날)
           q.lastSum = K.day; ch_ = true;
           if (items.length) { const a = kst(items[0].at), z = kst(items[items.length - 1].at);
-            msgs = packBest(`[관심 100칸] 하루 요약 · 목표가 ${items.length}개 (${rng(a, z, true)})`, items); }
+            msgs = packBest(`[관심 100칸] 하루 요약 · 알림 ${items.length}개 (${rng(a, z, true)})`, items); }
         }
       } else if (items.length && (km === "now" || now - items[0].at >= ki * 60e3)) {
         if (km === "now") msgs = items.map((i) => i.m);
-        else { const a = kst(items[0].at), z = kst(items[items.length - 1].at); msgs = packBest(`[관심 100칸] 목표가 ${items.length}개 · ${rng(a, z, false)} (${ki}분 모음)`, items); }
+        else { const a = kst(items[0].at), z = kst(items[items.length - 1].at); msgs = packBest(`[관심 100칸] 알림 ${items.length}개 · ${rng(a, z, false)} (${ki}분 모음)`, items); }
       }
       if (msgs) {
         const left = Math.max(0, kc - (q.sent || 0)); let dropped = 0;
@@ -247,6 +296,7 @@ export class Hub {
     const ch = url.searchParams.get("ch");
     if (url.pathname === "/cfg") return this.cfg(req, ch, url);
     if (url.pathname === "/al") return this.al(req, ch, url);
+    if (url.pathname === "/xs") return this.xs(req, ch);
     if (url.pathname === "/alhit") return this.alhit(req, ch);
     if (url.pathname === "/alout") return this.alout(req, ch);
     if (url.pathname === "/cfgreset") {          // 보내는 쪽 키로만: 비밀번호 지우기 + (글에 cells 가 있으면) 칸 구성 저장 — 수집기가 처음 기본 칸을 넣을 때 씀(비밀번호는 사용자가 정하게 둠)
@@ -337,12 +387,12 @@ export default {
       const a = req.headers.get("Authorization") || "";
       if (!env.RT_KEY || a !== "Bearer " + env.RT_KEY) return new Response("forbidden", { status: 403, headers: CORS });
       if (url.pathname !== "/pub" && !alAll && req.method !== "POST") return new Response("POST only", { status: 405 });
-    } else if (url.pathname !== "/sub" && url.pathname !== "/last" && url.pathname !== "/cfg" && url.pathname !== "/al") {
+    } else if (url.pathname !== "/sub" && url.pathname !== "/last" && url.pathname !== "/cfg" && url.pathname !== "/al" && url.pathname !== "/xs") {
       return J({ what: "kospi reach realtime relay", paths: ["/sub (websocket)", "/last", "/cfg?ch="] });
     }
     const ch = url.searchParams.get("ch");
     if (ch !== null && !/^[a-z0-9-]{1,24}$/.test(ch)) return new Response("bad channel", { status: 400, headers: CORS });
-    if (["/cfg", "/cfgreset", "/al", "/alhit", "/alout"].includes(url.pathname) && !ch) return J({ ok: false, why: "?ch= 필요" }, 400);
+    if (["/cfg", "/cfgreset", "/al", "/alhit", "/alout", "/xs"].includes(url.pathname) && !ch) return J({ ok: false, why: "?ch= 필요" }, 400);
     // 채널도 같은 방("hub")을 쓴다 — 방을 따로 두면 깨어 있는 시간이 방마다 따로 쌓여 Cloudflare 무료 한도(하루 13,000 GB·초)를 넘길 수 있다(2026-12-03).
     return env.HUB.get(env.HUB.idFromName("hub")).fetch(req);
   },
