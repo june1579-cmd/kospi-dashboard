@@ -268,7 +268,8 @@
    "id": "xray",
    "label": "X-Ray 신호 검증",
    "workflows": [
-    "xray"
+    "xray",
+    "xray-study"
    ],
    "fresh": [
     {
@@ -302,7 +303,8 @@
    "workflows": [
     "watch-rt",
     "watch-alert",
-    "watch-probe"
+    "watch-probe",
+    "watch-naver"
    ],
    "fresh": [
     {
@@ -323,7 +325,10 @@
     "paper-opt0",
     "paper-try",
     "paper-research",
-    "paper-research-r36"
+    "paper-research-r36",
+    "paper-combo",
+    "theme-combo",
+    "why-test"
    ],
    "claude_tasks": [
     "모의투자 연구소"
@@ -519,7 +524,8 @@
     "pages",
     "wake-deploy",
     "ops-hub",
-    "ops-hub-deploy"
+    "ops-hub-deploy",
+    "bestfit"
    ],
    "claude_tasks": [
     "수리 에이전트",

@@ -1248,7 +1248,7 @@
    "do": "연구소 실험 가지 lab/20261210-flow-reopen(8eed8af)을 장 마감 뒤(15:50 뒤) main 에 반영: reach/flow.py 의 30분 커밋 바로 뒤에 수집 파일 다섯 개를 닫고 다시 엶(6줄, 한국투자 호출 수 그대로). 함께 볼 것: ① 12/10 오후 13:00·14:50·15:40판이 12:40 뒤 줄이 없는 수집 파일을 읽었는지(판 계산이 이 파일을 읽음 — 연구소는 확인 못 함) ② money-roll 이 만기 주간마다 같은 가지에 쓰므로, 다음 만기 주간(2027-03-05~03-11) 전에 반영돼야 함.",
    "check": "다음에 장중 다른 커밋이 intraday-flow 에 들어오는 날(늦어도 2027-03 만기 주간) 연구소 수집 재기에서 x·prog 가 15:4x 까지 이어지고 '일찍 끝남' 없음. 그 전에는 '장중 선물 수급' 30분 커밋마다 flow/날짜/*_x.csv 가 바뀌는지로 확인.",
    "effect": "롤오버 주간·다른 수집기와 같은 가지를 쓰는 날의 장중 수급·프로그램·옵션·호가 기록 유실을 막음(12/10 은 약 4시간치 유실 — 되살릴 수 없음).",
-   "result": "연구소 가지 lab/20261210-flow-reopen(8eed8af) 그대로 main 에 반영 — reach/flow.py 30분 커밋 뒤 수집 파일 5개 닫고 다시 엶(호출 수 그대로) — f978da3. 장난감 저장소에서 같은 꼴 재현: 다른 커밋을 넘어 받은 뒤 쓴 줄이 고치기 전엔 없고 고친 뒤엔 저장됨. 실제 확인은 다음 장(12/14 월)부터 30분 커밋마다 flow/날짜/*_x.csv 가 바뀌는지·롤오버 주간(2027-03-05~) x·prog 15:4x 까지. 함께 본 것 ①: 12/10 오후 판은 12:40 에 끊긴 옵션 파일을 읽음 — 13:00판은 12:39 값, 14:50·15:40판은 oimd·oimw·oskew·odimd 가 빈칸(opcr 만 옛 값), 20:10판은 15:40판 값을 씀. 판 상태 문구는 비어 있었음(그 판 모형이 옵션 값을 안 씀). 되살릴 수 없음.",
+   "result": "연구소 가지 lab/20261210-flow-reopen(8eed8af) 그대로 main 에 반영 — reach/flow.py 30분 커밋 뒤 수집 파일 5개 닫고 다시 엶(호출 수 그대로) — f978da3. 장난감 저장소에서 같은 꼴 재현: 다른 커밋을 넘어 받은 뒤 쓴 줄이 고치기 전엔 없고 고친 뒤엔 저장됨. 실제 확인은 다음 장(12/14 월)부터 30분 커밋마다 flow/날짜/*_x.csv 가 바뀌는지·롤오버 주간(2027-03-05~) x·prog 15:4x 까지. 함께 본 것 ①: 12/10 오후 판은 12:40 에 끊긴 옵션 파일을 읽음 — 13:00판은 12:39 값, 14:50·15:40판은 oimd·oimw·oskew·odimd 가 빈칸(opcr 만 옛 값), 20:10판은 15:40판 값을 씀. 판 상태 문구는 비어 있었음(그 판 모형이 옵션 값을 안 씀). 되살릴 수 없음. (12/14 효과 확인: 확인 불가 — 고친 뒤(12/11 장 마감 뒤) 첫 장이 오늘 — 12/15 다시)",
    "updated": "2026-12-11 21:18"
   },
   {
@@ -1296,7 +1296,7 @@
    "do": "사용자 결정(판의 저장 방식이 바뀜). 추천 ① stockpat-data: 종목별 1년 파일(s/종목.csv)을 저녁마다 통째로 다시 쓰지 말고 그날 새 줄만 날짜 파일(예: d/YYYYMMDD.csv — 전 종목의 그날 줄 한 파일)로 덧붙이고 1년 묶음은 계산할 때 모음(또는 월별 파일 s/YYYY-MM/종목.csv 로 나눠 그 달 파일만 바뀌게). 기존 s/ 는 지우지 않고 새 방식으로 옮긴 뒤, 같은 날 자료로 옮기기 전·뒤 계산 결과(stockpat.json 의 grades·adj·ledger.summary)가 같은지 대조. ② stockpat-web: 저녁마다 22.5MB 사본으로 덮어쓰는 것을 바꿈 — 먼저 docs/stockpat/ 웹판과 claude.ai 종목 패턴 판이 이 가지를 어디서 어떻게 읽는지(브라우저 fetch 주소) 보고 result 에 적은 뒤 (가) 저장소 밖 GitHub 릴리스 첨부 파일 하나를 매일 바꿔 올리기(GitHub 안내상 저장소 크기에 들지 않음 — 수리 에이전트가 확인, 브라우저에서 읽히는지(CORS) 먼저 시험) 또는 (나) 그대로 두고 ①만. 하지 말 것: stockpat/rules.json·RULES_SHA·잠금 규칙, 판정·확률 계산, 장부(ledger/pred) 지난 줄, 화면 구성, 지난 커밋 지우기(기록 고쳐 쓰기)·가지 지우기, 한국투자 호출 수 늘리기.",
    "check": "바꾼 뒤 저녁 두 번: stockpat-data·stockpat-web 의 24시간 새 개체 합(git rev-list --objects --disk-usage) 5MB 아래. 같은 날 자료 대조에서 stockpat.json 의 grades·ledger.summary 가 바꾸기 전과 같음. 웹판·claude.ai 종목 상세가 열림. 다음 두 번의 운영 점검에서 GitHub API size 하루 증가가 +20MB 아래(U-1210-3 과 함께).",
    "effect": "저장소 하루 증가 약 57MB → 약 15MB(종목 패턴 몫 약 43MB → 2~5MB) — 1GB 권장선 도달을 몇 주 뒤로. 수집·판정·카톡은 그대로.",
-   "result": "① 함: s/종목.csv 885개는 12/11 저녁(21:15 커밋) 상태로 얼린 바탕(지우지 않음), 새로 생기거나 바뀐 줄만 d/YYYYMMDD.csv(stockpat/store.py, collect·analyze·core 고침) — c648392. 대조: 12/10 저녁 수집(963f884→8db67da 중간 커밋 4개)을 새 방식으로 다시 놓으면 합친 885파일이 예전 s/ 와 글자까지 같음 · analyze 결과 stockpat.json(grades·adj·ledger.summary 포함)·signals.json 이 built 시각만 다름 · 새 개체 1.1MB(예전 25.2MB). Actions sample 48780955728 성공(바뀐 줄 없어 d/ 없음, s/ 안 건드림). ② 조사: 웹판 docs/stockpat 은 raw.githubusercontent.com/…/stockpat-web/s/코드.json.gz(5분 단위 캐시 깨기, 실패 시 data/s/코드.json), claude.ai 종목 패턴 판은 같은 가지 art/s/*.json(100개)을 파일로 올려 읽음. (가) 시험: 릴리스 파일 주소(github.com/…/releases/download → 302)는 Access-Control-Allow-Origin 이 없어 브라우저가 못 읽음(raw 는 *) → 사용자 선택대로 (나) ①만, stockpat-web 그대로. 저녁 두 번 새 개체·size 증가는 다음 운영 점검에서 확인.",
+   "result": "① 함: s/종목.csv 885개는 12/11 저녁(21:15 커밋) 상태로 얼린 바탕(지우지 않음), 새로 생기거나 바뀐 줄만 d/YYYYMMDD.csv(stockpat/store.py, collect·analyze·core 고침) — c648392. 대조: 12/10 저녁 수집(963f884→8db67da 중간 커밋 4개)을 새 방식으로 다시 놓으면 합친 885파일이 예전 s/ 와 글자까지 같음 · analyze 결과 stockpat.json(grades·adj·ledger.summary 포함)·signals.json 이 built 시각만 다름 · 새 개체 1.1MB(예전 25.2MB). Actions sample 48780955728 성공(바뀐 줄 없어 d/ 없음, s/ 안 건드림). ② 조사: 웹판 docs/stockpat 은 raw.githubusercontent.com/…/stockpat-web/s/코드.json.gz(5분 단위 캐시 깨기, 실패 시 data/s/코드.json), claude.ai 종목 패턴 판은 같은 가지 art/s/*.json(100개)을 파일로 올려 읽음. (가) 시험: 릴리스 파일 주소(github.com/…/releases/download → 302)는 Access-Control-Allow-Origin 이 없어 브라우저가 못 읽음(raw 는 *) → 사용자 선택대로 (나) ①만, stockpat-web 그대로. 저녁 두 번 새 개체·size 증가는 다음 운영 점검에서 확인. (12/14 효과 확인: 확인 불가 — 고친 뒤 첫 저녁 수집이 오늘 20:41(stockpat-data 마지막 커밋 12/11 21:17) — 12/15 다시)",
    "updated": "2026-12-11 21:18"
   },
   {
@@ -1516,7 +1516,7 @@
    "do": "승인 뒤: UPGRADE_AGENT.md 6절 4단계 '읽기'에 docs/ops/data/boards.json 을 더하고, 3절 '쓸모'에 '통과한 결과가 없는 판·멈춘 칸이 있으면 개선 여지(쓸모) — 고칠 곳(boards.json owner)으로 넘김'을 적음. 위험 판정 규칙은 그대로.",
    "check": "다음 매일 점검의 systems 에 쓸모 근거가 boards.json 숫자로 나옴.",
    "effect": "운영 '정상'과 목적 달성의 차이가 매일 점검에 드러남.",
-   "result": "2026-12-13 16:58 사용자 승인(Claude 대화 \"진행\" — 추천대로)·이 대화에서 처리. UPGRADE_AGENT.md 3절 \"쓸모\"에 판별 용도·성적(docs/ops/data/boards.json) 반영 줄, 6절 4단계에서 boards.json 읽기 — ed8ac5a. 효과는 다음 업그레이드 에이전트 보고의 쓸모 평가 칸에서 확인.",
+   "result": "2026-12-13 16:58 사용자 승인(Claude 대화 \"진행\" — 추천대로)·이 대화에서 처리. UPGRADE_AGENT.md 3절 \"쓸모\"에 판별 용도·성적(docs/ops/data/boards.json) 반영 줄, 6절 4단계에서 boards.json 읽기 — ed8ac5a. 효과는 다음 업그레이드 에이전트 보고의 쓸모 평가 칸에서 확인. (12/14 효과 확인: 맞음 — 이번 매일 점검이 docs/ops/data/boards.json(12/14 07:20)의 등급·멈춘 칸을 근거로 시스템을 매김: 통과 결과 없음(채점 없음 2 — 돈의 흐름·AI 경고판, 관찰 5 — 매물대·테마 강세·태양·그림자·종목 패턴·모의투자)·멈춘 칸(코스피 선행 지표 55일, 연구소 웹판 11/24)인 시스템은 실행이 모두 성공해도 '개선 여지')",
    "updated": "2026-12-13 16:58",
    "tag": "판별 용도·성적"
   },
@@ -1533,7 +1533,7 @@
    "do": "사용자 결정: ① 평일 06:44·16:40 무렵 verdict.json 을 올리는 게시 예약(Opus 5.5, 다른 게시 작업과 같은 꼴) 또는 ② claude.ai 판 머리에 '저장값 — 실시간은 웹판' 표시만.",
    "check": "claude.ai 판의 기준 시각이 웹판 계산 시각과 하루 안.",
    "effect": "claude.ai 에서 오래된 통합 결론을 지금 값으로 읽지 않게.",
-   "result": "2026-12-13 16:58 사용자 승인(Claude 대화 \"진행\" — 추천대로)·이 대화에서 처리. ① 예약 작업 \"통합 결론 대시보드 갱신\"(평일 06:48·16:48 KST, Opus 5.5) 새로 만듦 — 공개 저장소에서 verdict/export_artifact.py 로 묶어 claude.ai 판(579a514a…)에 index.html·data/verdict.json·brief.json·판 기록을 올림(data/ 파일 sha256 이 claude.ai 쪽과 모두 같으면 건너뜀 — index.html 은 서버가 기본 글꼴 틀을 씌워 늘 달라 비교하지 않음). 시각: 아침 계산(06:41 무렵) 뒤·1분봉 반영 계산(16:35 뒤) 뒤. 이 대화에서 한 번 올림: 12/12 06:41 계산(코스피 12/14 상승 71.6%·기준선 54.3%·반영 판 2개, 확정 예측 대상일 12/14) — claude.ai 판 기준 시각 12/09 → 12/12. 같은 문제: 종목 패턴 claude.ai 판도 갱신 예약이 없음(12/11 10:32 그대로) — 따로 요청 필요. 효과 확인: ops/followups.json 12/14.",
+   "result": "2026-12-13 16:58 사용자 승인(Claude 대화 \"진행\" — 추천대로)·이 대화에서 처리. ① 예약 작업 \"통합 결론 대시보드 갱신\"(평일 06:48·16:48 KST, Opus 5.5) 새로 만듦 — 공개 저장소에서 verdict/export_artifact.py 로 묶어 claude.ai 판(579a514a…)에 index.html·data/verdict.json·brief.json·판 기록을 올림(data/ 파일 sha256 이 claude.ai 쪽과 모두 같으면 건너뜀 — index.html 은 서버가 기본 글꼴 틀을 씌워 늘 달라 비교하지 않음). 시각: 아침 계산(06:41 무렵) 뒤·1분봉 반영 계산(16:35 뒤) 뒤. 이 대화에서 한 번 올림: 12/12 06:41 계산(코스피 12/14 상승 71.6%·기준선 54.3%·반영 판 2개, 확정 예측 대상일 12/14) — claude.ai 판 기준 시각 12/09 → 12/12. 같은 문제: 종목 패턴 claude.ai 판도 갱신 예약이 없음(12/11 10:32 그대로) — 따로 요청 필요. 효과 확인: ops/followups.json 12/14. (12/14 효과 확인: 06:48 회차 맞음 — 예약 작업 '통합 결론 대시보드 갱신' 12/14 06:48 실행 SUCCEEDED 1.5분, claude.ai 판 data/verdict.json built 2026-12-14 06:32 KST = 웹판 06:33 계산(웹판은 08:29 에 다시 계산 — 하루 안). 16:48 회차는 오늘 오후라 12/15 에 확인)",
    "updated": "2026-12-13 16:58",
    "tag": "판별 용도·성적"
   },
@@ -1584,7 +1584,7 @@
    "do": "report_signals.py 만 고침 — 신호 정의·VK_SIGS 목록·pkg/reproduce.py·기준값·out/buy3.csv 등 신호 표는 그대로. vk_hold 가 참이면 sig_new 가운데 VK_SIGS 에 든 것을 '보류'로 떼어: ① 카톡 L3 매수·매도 줄과 '▶대시보드 확인' 사유(why)에서 뺀다 ② report/sent_signals.json 에 (오늘, 그 신호)를 넣지 않는다 → VKOSPI 가 들어온 뒤에도 신호가 그대로면 1840 카톡(20:2x)에 '★새'로, 다음 날로 넘어가면 이미 있는 '늦게 확인' 길로 나감. ③ 사용자 고르기 — (가·추천) 카톡 특이 줄에 '보류 n개(VKOSPI 확정 뒤 알림)' 한 줄 / (나) 표시 없이 뺌. 카톡 통수는 그대로(2차 16:4x 는 지금처럼 '이미 보냄'). 하지 말 것: 1차 실행 시각을 늦추거나 VKOSPI 기다리는 시간 늘리기, 신호 조건·화면 바꾸기.",
    "check": "임시 사본에서 12/11·12/08 1540 1차 입력(out/*.csv·report/*.json 을 c15486d·e092f25 시점으로)으로 report_signals.py 를 돌려: 카톡 '매수' 줄에 최적화 2위가 없고(4일선 이격은 그대로) sent_signals.json 에 (2026-12-11, 매수 최적화 2위)가 없음. 이어 2차 입력(8d62088·0fce024)에서 health_check.py 가 취소를 새로 만들지 않음. VKOSPI 가 있는 날(vk_hold false) 입력으로 만든 카톡 글이 바꾸기 전과 한 글자도 같음. 배포 뒤 첫 평일 1540 1차에 VKOSPI 신호가 있으면 '보류'로만 나오고 retractions.json 에 새 줄이 없음.",
    "effect": "VKOSPI 보류 중 잘못 나간 신호·취소 4거래일 2번 → 0. VKOSPI 를 쓰는 신호 알림은 15:53 → 20:2x(최대 약 4시간 30분 늦지만 확정값). 다른 신호·카톡 통수는 그대로.",
-   "result": "2026-12-13 16:58 사용자 승인(Claude 대화 \"진행\" — 추천대로)·이 대화에서 처리. (가)로 고침: VKOSPI 보류 중인 VKOSPI 신호는 카톡 매수·매도 줄에서 빼고 보낸 기록(sent_signals)에도 넣지 않음, 특이 줄에만 \"VKOSPI 보류 n개(확정 뒤 알림)\" — VKOSPI 가 채워진 다음 실행이 처음 보내는 것처럼 보냄(report_signals.py, latest.json 에 signals_held 칸) — 18aadc9. 저장소 밖 사본 시험: 보류 없는 날은 kakao.txt·kakao_full.txt·sent_signals.json·latest.md 가 예전과 글자까지 같음(latest.json 은 signals_held 칸만 더함) / 보류 장면(VKOSPI 빈칸 + 최적화 2위 시작): 예전 \"매수 ★4일선 이격, 최적화 2위\"·2위 보냄 기록 → 새 \"매수 ★4일선 이격 · VKOSPI 보류 1개\"·기록 안 함 → VKOSPI 채운 다음 실행 \"매수 ★4일선 이격, 최적화 2위\"·그때 기록. 200자 줄임에서도 \"VKOSPI 보류 1개\"는 남음. 효과 확인: ops/followups.json 12/14.",
+   "result": "2026-12-13 16:58 사용자 승인(Claude 대화 \"진행\" — 추천대로)·이 대화에서 처리. (가)로 고침: VKOSPI 보류 중인 VKOSPI 신호는 카톡 매수·매도 줄에서 빼고 보낸 기록(sent_signals)에도 넣지 않음, 특이 줄에만 \"VKOSPI 보류 n개(확정 뒤 알림)\" — VKOSPI 가 채워진 다음 실행이 처음 보내는 것처럼 보냄(report_signals.py, latest.json 에 signals_held 칸) — 18aadc9. 저장소 밖 사본 시험: 보류 없는 날은 kakao.txt·kakao_full.txt·sent_signals.json·latest.md 가 예전과 글자까지 같음(latest.json 은 signals_held 칸만 더함) / 보류 장면(VKOSPI 빈칸 + 최적화 2위 시작): 예전 \"매수 ★4일선 이격, 최적화 2위\"·2위 보냄 기록 → 새 \"매수 ★4일선 이격 · VKOSPI 보류 1개\"·기록 안 함 → VKOSPI 채운 다음 실행 \"매수 ★4일선 이격, 최적화 2위\"·그때 기록. 200자 줄임에서도 \"VKOSPI 보류 1개\"는 남음. 효과 확인: ops/followups.json 12/14. (12/14 효과 확인: 확인 불가 — 고친 뒤 첫 1540 1차 카톡이 오늘 15:5x(이 점검 08:44). 주말 새 카톡 없음 — 12/15 다시)",
    "updated": "2026-12-13 16:58"
   },
   {
@@ -1632,7 +1632,7 @@
    "do": ".github/workflows/fo-dashboard.yml build 작업 if 의 `always()` 한 단어만 `!cancelled()` 로: `if: ${{ !cancelled() && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}`. krx·open 작업, guard 단계, cron, 한국투자·KRX 단계, fo/ 계산 코드, 깨우기 표는 그대로. open 작업은 guard 앞이라 지금처럼 돎(12/12 20:26 처럼 아침에 실패한 KRX 공개 API 를 다시 받아 준 일이 있어 그대로 둠). 같은 꼴의 us-walls·occ-walls·audit 는 카톡이 걸려 U-1213-1(승인)로 따로.",
    "check": "① python3 -c 로 yaml 읽힘. ② 바꾼 뒤 처음 오는 늦은 예약 실행: build 의 guard 다음 단계들이 cancelled, 실행 약 3분 이하(guard 120초 포함), 그 시각 '선물옵션 대시보드' main 커밋 없음. ③ 깨우기 실행(06:37·09:17·10:47·19:17·20:17·22:36·23:36·01:17·03:17·05:17)과 workflow_run 실행은 지금처럼 build 성공·커밋. ④ krx 작업이 실패·건너뜀이어도 build 는 돎(!cancelled() 는 앞 작업 실패·건너뜀에서도 참). ⑤ 다음 ops-audit: fo-dashboard dup_cancelled 실행 시간 중앙값 4.7 → 3분 아래, 그 시각 커밋 0.",
    "effect": "7일 약 50번·약 233분의 같은 칸 다시 계산 → 0 · main 커밋 주 약 50번 줄어듦(뒤따르는 통합 결론 연쇄 실행도) · 장중 한국투자 추가 호출 0. 화면 값·카톡·예약 시각 변화 없음(값은 깨우기 실행이 그대로 냄).",
-   "result": "fo-dashboard.yml build if 의 always() 한 단어만 !cancelled() 로 바꿈(ece66c2). ① yaml 읽힘·GitHub 워크플로 상태 active. ②~⑤(늦은 예약 실행 build 취소·3분 이하·커밋 없음, 깨우기·workflow_run 실행 그대로 성공)는 다음 늦은 예약 실행과 다음 ops-audit 에서 확인.",
+   "result": "fo-dashboard.yml build if 의 always() 한 단어만 !cancelled() 로 바꿈(ece66c2). ① yaml 읽힘·GitHub 워크플로 상태 active. ②~⑤(늦은 예약 실행 build 취소·3분 이하·커밋 없음, 깨우기·workflow_run 실행 그대로 성공)는 다음 늦은 예약 실행과 다음 ops-audit 에서 확인. (12/14 효과 확인: 확인 불가 — 고친 뒤(12/13 09:51) fo-dashboard 예약 실행이 아직 없음(평일 예약만, 첫 칸 12/14 09:17). 24시간 fo-dashboard 2번은 모두 workflow_run(49178719529 success · 49178758807 skipped) — 12/15 다시)",
    "updated": "2026-12-13 09:51"
   },
   {
@@ -1648,7 +1648,7 @@
    "do": "verdict.yml·theme.yml 의 build 작업에 if 를 더함(이미 있으면 && 로): `if: ${{ github.event_name != 'workflow_run' || !(github.event.workflow_run.conclusion == 'skipped' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.event == 'schedule')) }}` — 앞 실행이 건너뜀이거나 '예약(schedule)으로 시작해 취소'(= 깨우기 중복 정리)일 때만 건너뜀. 앞 실행이 성공·실패이거나 깨우기(workflow_dispatch) 실행의 취소(시간 초과 등)면 지금처럼 돎. verdict 의 예비 예약(06:07·06:55·08:45·16:55·20:50)·push·손 실행, 계산 코드·cron·concurrency 는 그대로. money.yml 은 KRX 로그인이 들어갈 수 있어 따로(U-1213-4, 승인).",
    "check": "① python3 -c 로 두 파일 yaml 읽힘. ② 다음 평일 24시간: verdict·theme 의 workflow_run 실행 가운데 앞 실행이 skipped 이거나 schedule-cancelled 인 것은 conclusion skipped(몇 초), 나머지는 success. ③ docs/verdict/data/verdict.json 이 06:0x(야간선물 마감 반영)·06:4x·08:4x·16:5x·20:5x 에 지금처럼 갱신, docs/theme/data/theme.json 이 theme-rt 깨우기 실행이 끝날 때마다 갱신. ④ 감시 run:verdict·run:theme 문제 없음.",
    "effect": "7일 verdict 약 189번(약 158분)·theme 약 25번(약 35분) 헛계산 → 0, 시각만 바뀐 테마 커밋 줄어듦, Actions 동시 실행 자리 확보. 화면 값·카톡·예약 그대로.",
-   "result": "verdict.yml·theme.yml build 작업에 if 추가(앞 실행 skipped 또는 schedule 로 시작해 cancelled 면 건너뜀, ece66c2). ① 두 파일 yaml 읽힘·GitHub 상태 active, theme push 실행이 정상 시작(49047752325). ②~④는 다음 평일 24시간 실행에서 확인.",
+   "result": "verdict.yml·theme.yml build 작업에 if 추가(앞 실행 skipped 또는 schedule 로 시작해 cancelled 면 건너뜀, ece66c2). ① 두 파일 yaml 읽힘·GitHub 상태 active, theme push 실행이 정상 시작(49047752325). ②~④는 다음 평일 24시간 실행에서 확인. (12/14 효과 확인: verdict 맞음 1건 — verdict 49178774167 skipped(앞 fo-dashboard 49178758807 이 skipped, 1초). theme 은 앞 실행이 건너뜀·예약 취소인 workflow_run 이 아직 없어 확인 불가 — 12/15 다시)",
    "updated": "2026-12-13 09:51"
   },
   {
@@ -1692,7 +1692,7 @@
    "risk": "높음",
    "status": "approved",
    "title": "[가지 정리] 가지를 지울 길이 없음 — 실험 가지 엿새에 24개(모두 58개)·승인된 지우기 2건 실패 → GitHub 워크플로로",
-   "evidence": "가지 58개(12/06 주간 점검 22개 · 12/08 35개). 12/07~12/12 엿새 동안 실험 가지 24개가 생김 — paper-lab-* 11·lab/* 8·paper-research-* 2·paper-next·stockpat-paper·stockfit-1211(각각 main 사본, 나무 크기 76~92MB — 개체가 main 과 겹쳐 저장 몫은 작음). PAPER_AGENT.md 103줄 '날마다 새 이름. 가지를 지우거나 덮어쓰는 올리기(-f)는 이 환경에서 막혀 있으니 하지 않습니다' — 지우는 길이 없어 쌓이기만 함. 사용자 승인을 받은 지우기 2건도 실패로 남음: U-1206-12(keycheck·evolve 시험 2개 — 12/11 보관 태그 push 가 막힘, 가지 삭제 권한 없음)·U-1207-5(lab 시험 문 가지 2개 — 태그 push HTTP 403, 12/11 다시 승인 뒤에도 막힘). REPAIR_AGENT.md 71줄은 '가지를 지울 때 먼저 보관 태그'를 요구하는데 Claude 실행 환경은 태그 push·가지 삭제를 둘 다 거부함. 14일 넘게 안 움직인 가지 6개: keycheck 25.8일(31MB)·evolve/20261122-gate-check-lock·-ok 20.6일·liq-nowcast 19.0일(52MB — 워크플로·감시가 읽는 곳 없음, grep)·probe 18.8일·kis-probe 17.6일(뒤 둘은 손 실행 시험의 결과 가지). (2026-12-13 16:58 사용자 승인 — Claude 대화 \"진행\"(추천대로) — 추천대로: ① branch-clean.yml(손 실행만·비밀값 없음·보관 태그 뒤 지움·목록 밖과 자료 가지는 코드에서 거부) ② 첫 목록 = 이미 승인된 5개(keycheck · evolve/20261122-gate-check-lock · evolve/20261122-gate-check-ok · lab/20261207-gate-test-lock · lab/20261207-gate-test-ok) ③ 규칙: 연구소·모의투자 연구소가 판정을 끝낸(main 반영 또는 탈락) 뒤 7일 지난 실험 가지를 주간 정밀 점검이 목록에 올리고, 사용자 승인 뒤 수리 에이전트가 실행. liq-nowcast·probe·kis-probe 는 이번 첫 목록에 넣지 않음)",
+   "evidence": "가지 58개(12/06 주간 점검 22개 · 12/08 35개). 12/07~12/12 엿새 동안 실험 가지 24개가 생김 — paper-lab-* 11·lab/* 8·paper-research-* 2·paper-next·stockpat-paper·stockfit-1211(각각 main 사본, 나무 크기 76~92MB — 개체가 main 과 겹쳐 저장 몫은 작음). PAPER_AGENT.md 103줄 '날마다 새 이름. 가지를 지우거나 덮어쓰는 올리기(-f)는 이 환경에서 막혀 있으니 하지 않습니다' — 지우는 길이 없어 쌓이기만 함. 사용자 승인을 받은 지우기 2건도 실패로 남음: U-1206-12(keycheck·evolve 시험 2개 — 12/11 보관 태그 push 가 막힘, 가지 삭제 권한 없음)·U-1207-5(lab 시험 문 가지 2개 — 태그 push HTTP 403, 12/11 다시 승인 뒤에도 막힘). REPAIR_AGENT.md 71줄은 '가지를 지울 때 먼저 보관 태그'를 요구하는데 Claude 실행 환경은 태그 push·가지 삭제를 둘 다 거부함. 14일 넘게 안 움직인 가지 6개: keycheck 25.8일(31MB)·evolve/20261122-gate-check-lock·-ok 20.6일·liq-nowcast 19.0일(52MB — 워크플로·감시가 읽는 곳 없음, grep)·probe 18.8일·kis-probe 17.6일(뒤 둘은 손 실행 시험의 결과 가지). (2026-12-13 16:58 사용자 승인 — Claude 대화 \"진행\"(추천대로) — 추천대로: ① branch-clean.yml(손 실행만·비밀값 없음·보관 태그 뒤 지움·목록 밖과 자료 가지는 코드에서 거부) ② 첫 목록 = 이미 승인된 5개(keycheck · evolve/20261122-gate-check-lock · evolve/20261122-gate-check-ok · lab/20261207-gate-test-lock · lab/20261207-gate-test-ok) ③ 규칙: 연구소·모의투자 연구소가 판정을 끝낸(main 반영 또는 탈락) 뒤 7일 지난 실험 가지를 주간 정밀 점검이 목록에 올리고, 사용자 승인 뒤 수리 에이전트가 실행. liq-nowcast·probe·kis-probe 는 이번 첫 목록에 넣지 않음) (12/14 다시 확인: 모의투자 연구소가 지울 실험 가지 목록 paper/research/branches_1213.json 을 냄(12/13) — 첫 목록 5개와 따로 U-1214-3 으로 승인 요청. 가지 58 → 60개(12/13 대화 시험으로 pc-bars 55.2MB·theme-bars 5.0MB 새로 생김))",
    "do": "사용자 결정(지우는 일). 추천: GitHub 워크플로로 지움 — ① 새 워크플로 branch-clean.yml(손 실행만, permissions contents: write, 비밀값 없음): ops/branch_clean.json 의 목록(가지 이름·승인 번호)을 읽어 가지마다 보관 태그 archive/<가지>-<YYYYMMDD> 를 만든 뒤 가지를 지우고, 결과(태그·마지막 커밋)를 ops/out/branch_clean.json 에 남김. 목록에 없는 가지와 자료 가지(main·deriv-research·validation·이름이 -data 로 끝나는 가지·intraday-flow·krx-lock·kis-token·opt-live·short-history·stockpat-web·us-bars·reach-bars)는 코드에서 거부. ② 첫 목록: 이미 두 번 승인된 5개(keycheck · evolve/20261122-gate-check-lock · evolve/20261122-gate-check-ok · lab/20261207-gate-test-lock · lab/20261207-gate-test-ok) — 수리 에이전트가 워크플로를 만들어 손으로 한 번 실행하고 U-1206-12·U-1207-5 의 result 에 태그 이름을 덧붙임. ③ 실험 가지 규칙(사용자가 정함): 예) 연구소·모의투자 연구소가 판정을 끝낸(main 반영 또는 탈락) 뒤 7일 지난 실험 가지를 주간 정밀 점검이 목록에 올리고, 사용자 승인 뒤 수리 에이전트가 실행. liq-nowcast·probe·kis-probe 를 첫 목록에 더할지도 함께 정함. 하지 말 것: 보관 태그 없이 지우기, 목록에 없는 가지 지우기, 자료 가지·main 건드리기, force push. (보관 태그가 커밋을 붙잡으므로 저장소 크기는 줄지 않음 — 가지 목록 정리가 목적.)",
    "check": "branch-clean 손 실행 성공 뒤 gh api repos/…/branches 에 다섯 가지가 없고 git ls-remote --tags 에 archive/… 태그 5개가 있음. 다음 ops-audit 의 branches 가 5 줄어듦. 되살리기: 태그에서 가지를 다시 만듦(시험으로 한 가지를 되살렸다 다시 지워 봄).",
    "effect": "실패로 남은 승인 2건(가지 5개)을 끝냄. 가지 58 → 53개, 규칙을 정하면 하루 4개씩 쌓이는 실험 가지를 주 단위로 정리. 수집·계산·화면·카톡 변화 없음.",
@@ -1724,7 +1724,7 @@
    "risk": "높음",
    "status": "approved",
    "title": "[일정] 새해 첫 거래일(2027-01-04) 10:00 개장 대비 — 시각이 정해진 장중 판·채점이 1시간 어긋남",
-   "evidence": "한국거래소는 새해 첫 거래일에 정규장을 1시간 늦은 10:00 에 열어 왔음(2022-01-03: 증권·파생상품 10:00 개장, 종료 15:30 그대로 — 2021-12-30 기사로 확인. 다른 해와 2027년 공지는 12/13 현재 확인 불가 — 보통 12월 중순 공지). 2027년 첫 거래일은 1/4(월)(pkg/holidays_kr.json: 12/31 연말 휴장·1/1 신정). 같은 파일의 short_sessions 에는 2026-11-19(수능) 한 줄뿐이고 2027-01-04 는 없음. 이 칸을 읽는 코드가 없음(grep short_sessions 0곳 — 파일 설명도 '화면 각주로만'). 시각이 정해진 것: 장중 도달 확률 08:50판·09:10판·10:00판(계산은 정시 시계, Claude 갱신 08:53·10:03) · 코스피 08:55 게시 · 실시간 수집 07:54~08:01 출발 · 예측 검증단의 판별 채점(80% 범위·방향). 10:00 개장이면 09:10판·10:00판은 '개장 뒤 10분·1시간' 값이 아니라 개장 전·개장 직후 값으로 계산되고 그대로 채점 장부에 들어감. 11/19 수능일(10:00~16:30)에 실제로 어땠는지는 기록이 없어 확인 불가(이 에이전트는 11/26 시작). (2026-12-13 16:58 사용자 승인 — Claude 대화 \"진행\"(추천대로) — (가) 선택: 판 시각 그대로, 그날 장중 판·실시간 판 머리에 \"오늘 개장 10:00(1시간 늦음)\" 표시 + 예측 검증단 장부에서 그날 장중 판 채점 \"보류\"(judge/criteria.json 그대로 — 제외 날짜 목록만). ① KRX 공지로 매매 시간 확인 뒤 short_sessions 한 줄(공지 없으면 넣지 않음))",
+   "evidence": "한국거래소는 새해 첫 거래일에 정규장을 1시간 늦은 10:00 에 열어 왔음(2022-01-03: 증권·파생상품 10:00 개장, 종료 15:30 그대로 — 2021-12-30 기사로 확인. 다른 해와 2027년 공지는 12/13 현재 확인 불가 — 보통 12월 중순 공지). 2027년 첫 거래일은 1/4(월)(pkg/holidays_kr.json: 12/31 연말 휴장·1/1 신정). 같은 파일의 short_sessions 에는 2026-11-19(수능) 한 줄뿐이고 2027-01-04 는 없음. 이 칸을 읽는 코드가 없음(grep short_sessions 0곳 — 파일 설명도 '화면 각주로만'). 시각이 정해진 것: 장중 도달 확률 08:50판·09:10판·10:00판(계산은 정시 시계, Claude 갱신 08:53·10:03) · 코스피 08:55 게시 · 실시간 수집 07:54~08:01 출발 · 예측 검증단의 판별 채점(80% 범위·방향). 10:00 개장이면 09:10판·10:00판은 '개장 뒤 10분·1시간' 값이 아니라 개장 전·개장 직후 값으로 계산되고 그대로 채점 장부에 들어감. 11/19 수능일(10:00~16:30)에 실제로 어땠는지는 기록이 없어 확인 불가(이 에이전트는 11/26 시작). (2026-12-13 16:58 사용자 승인 — Claude 대화 \"진행\"(추천대로) — (가) 선택: 판 시각 그대로, 그날 장중 판·실시간 판 머리에 \"오늘 개장 10:00(1시간 늦음)\" 표시 + 예측 검증단 장부에서 그날 장중 판 채점 \"보류\"(judge/criteria.json 그대로 — 제외 날짜 목록만). ① KRX 공지로 매매 시간 확인 뒤 short_sessions 한 줄(공지 없으면 넣지 않음)) (12/14 다시 확인: 모의투자 연구소 메모(12/13 collab) — 연구소 엔진은 '그 시각 뒤 첫 봉'으로 들어가 손볼 것 없음. 2027년 개장 시각 공지가 나오면 연구소 메모 쪽에도 한 줄 알려 달라는 요청 — 끝낼 때 result 에 적어 주세요)",
    "do": "사용자 결정(판 표시·채점 대상이 바뀜). ① 12월 중순 KRX 공지로 2027-01-04 매매 시간을 확인해 pkg/holidays_kr.json short_sessions 에 한 줄 넣음(공지가 다르면 그대로 적고, 공지가 없으면 넣지 않음). ② 그날 처리 방법을 고름: (가·추천) 판 시각은 그대로 두고, 그날 장중 판(09:10·10:00판)과 실시간 판 머리에 '오늘 개장 10:00(1시간 늦음)' 표시 + 예측 검증단 장부에서 그날 장중 판 채점을 '보류'로(채점 기준 파일 judge/criteria.json 은 그대로 — 제외 날짜 목록만) (나) 그날만 장중 판 시각을 1시간 미룸(정시 시계·Claude 예약을 그날만 바꿔야 해 손이 많이 감) (다) 그대로 둠(그날 값이 어긋나는 것을 알고 봄). ③ 고른 방법을 12/27 주간 점검 전까지 넣고, 1/4 저녁 매일 점검이 결과를 봄. 하지 말 것: 모형·채점 식 바꾸기, 휴장일 목록(holidays) 건드리기, 다른 날 예약 바꾸기.",
    "check": "1/4 09:10판·10:00판 화면에 개장 시각 표시가 보이고, docs/judge/data/daily.json 의 그날 장중 판 줄이 '보류'(또는 고른 방법대로). 1/5 판·채점은 평소대로.",
    "effect": "한 해 한 번(1/4)과 수능일(11월)마다 장중 판 값과 채점이 1시간 어긋난 채 장부에 들어가는 것을 막음. 다른 날은 변화 없음.",
@@ -1810,6 +1810,54 @@
    "check": "",
    "result": "",
    "updated": "2026-12-14 08:06"
+  },
+  {
+   "id": "U-1214-1",
+   "created": "2026-12-14 08:46",
+   "by": "업그레이드 에이전트(매일)",
+   "system": "감시·수리·업그레이드",
+   "kind": "추가",
+   "risk": "낮음",
+   "status": "open",
+   "title": "감시에 bestfit(판별 가장 잘 맞는 부분, 토 11:37) 넣기 — 운영 점검 '감시 밖 1'",
+   "evidence": "docs/ops/data/audit_7d.json(12/14 07:18) coverage.unwatched ['bestfit.yml'] — 예약(cron '37 2 * * 6' = 토 11:37 KST)으로 스스로 도는데 watchdog.py RUNS 에 wf='bestfit.yml' 줄이 없음. 12/13 사용자 요청으로 생긴 워크플로(24시간 실행 2번 성공). 결과 docs/ops/data/bestfit.json 은 총괄 웹판 '판별 용도·성적' 칸이 읽음(ops/hub/catalog.json). 주 1번이라 실패하면 다음 토요일까지 7일 동안 칸이 멈춘 줄 모름. 같은 꼴의 앞 사례 U-1212-2(xray). bestfit.yml 은 저장소·deriv-research 자료만 읽고 docs/ops/data/bestfit.json 하나만 커밋(비밀값·한국투자·KRX·카톡 없음 — 파일 머리글·단계 확인).",
+   "do": "watchdog.py 의 RUNS 목록 맨 끝(run:xray 줄 뒤)에 한 줄만 더함: dict(key='run:bestfit', wf='bestfit.yml', br='main', label='판별 가장 잘 맞는 부분(토 11:37)', need=1, grace_h=0, rerun=True, repair=True, why='저장소·선물옵션 원자료만 읽어 다시 돌려도 안전 — 한국투자·KRX·카톡 없음'),  # 2026-12-14 업그레이드 요청 U-1214-1. 하지 말 것: bestfit.yml·ops/bestfit.py·예약 시각·다른 RUNS 줄·ops/systems.json no_watch 는 고치지 않음, bestfit 를 손으로 돌리지 않음(결과 커밋이 생김).",
+   "check": "python3 -m py_compile watchdog.py 통과. WATCHDOG_DRY=1 로 실제 자료 실행에서 항목 수가 1 늘고 run:bestfit 열린 문제 없음(마지막 실행 12/13 성공). 다음 ops-audit(12/15 07:17)의 coverage.unwatched 가 빈 목록(지금 1개) — 12/15 매일 점검이 확인.",
+   "effect": "감시 밖 1 → 0. 토요일 판별 계산이 실패하면 감시가 한 번 다시 돌리고(안전) 안 되면 수리 요청을 엶 — 총괄 웹판 '가장 잘 맞는 부분'이 일주일 멈추는 일을 막음. 화면·카톡·예약 그대로.",
+   "result": "",
+   "updated": ""
+  },
+  {
+   "id": "U-1214-2",
+   "created": "2026-12-14 08:46",
+   "by": "업그레이드 에이전트(매일)",
+   "system": "종목 패턴",
+   "kind": "추가",
+   "risk": "높음",
+   "status": "needs_approval",
+   "title": "[claude.ai 판] 종목 패턴 claude.ai 판에 자동 갱신 예약이 없음 — 오늘 저녁부터 웹판보다 늦어짐",
+   "evidence": "Claude 예약 작업 목록(12/14 08:3x, 켜진 되풀이 26개)에 claude.ai 종목 패턴(slug 2b55f1cf…)을 올리는 작업이 없음 — 통합 결론(U-1211-17 로 12/13 생김)·테마 강세·태양·그림자·매물대·돈의 흐름·모의투자·방어종목 명단·장중 도달 확률은 있음. claude.ai 판 마지막 변경 12/13 20:56(수리 에이전트 U-1211-10 화면 고침 — 자료 파일은 12/11 저녁 계산 그대로: data/stockpat.json 283,625바이트 · data/s/ 90종목 · data/last.json). 웹판 docs/stockpat/data/stockpat.json built 12/11 21:15 · asof 20261211 — 지금은 같은 날 자료지만 오늘(12/14) 20:41 저녁 계산부터 claude.ai 판이 하루씩 뒤처짐. U-1211-17 결과에 '같은 문제: 종목 패턴 claude.ai 판도 갱신 예약이 없음 — 따로 요청 필요'로 남아 있음. 웹판 페이지(docs/stockpat/index.html 63,667바이트)는 data/s/ 가 있으면 그것을, 없으면 stockpat-web 가지를 읽어 claude.ai 판과 같은 파일로 둘 다 그려짐. 총괄 웹판·자료 수집 현황 claude.ai 판은 '저장된 값'으로 사용자가 정해(ops/hub/README.md·datahub/README.md) 여기에 넣지 않음.",
+   "do": "사용자가 고름. (가 — 추천) Claude 예약 작업 '종목 패턴 대시보드 갱신'을 새로 만듦 — 이 항목을 승인한 대화의 Claude 가 만들고 done 으로 적음(수리 에이전트는 예약 작업을 바꾸지 않음): 평일 21:3x KST 하루 1번(저녁 stockpat 20:41 계산이 21:15 무렵 끝난 뒤), Opus 5.5, 다른 갱신 작업(통합 결론 대시보드 갱신)과 같은 꼴 — 공개 저장소 clone(depth 1, main) → docs/stockpat/index.html·data/stockpat.json·data/last.json(있으면)·data/signals.json 을 그대로, 종목 상세는 stockpat-web 가지 s/<코드>.json.gz 가운데 claude.ai 판 data/s/list.json 의 종목만 풀어 data/s/<코드>.json 으로(list.json 도 함께) → list_files 로 data/ 아래 sha256 을 견줘 모두 같으면 '변경 없음'으로 끝, 다르면 publish_files 한 번(충돌이면 한 번만 다시). 저장소 안 코드 실행 없음·비밀값 없음·질문 없이·대시보드 주소 없이 3줄 보고(built·asof·종목 수, 끝에 '투자 권유 아님'). 아침 07:47 보정 뒤 회차는 넣지 않음(원하면 평일 08:0x 회차를 더함). (나) 예약 없이 claude.ai 판 머리에 '저장된 값(기준일 …) — 최신은 웹판' 한 줄만(수리 에이전트가 claude.ai index.html 만 고침). 하지 말 것: 계산·장부·stockpat/rules.json·웹판 코드는 고치지 않음, 카톡 없음.",
+   "check": "(가) 승인 뒤 첫 평일 21:3x 실행이 list_triggers last_run SUCCEEDED(또는 '변경 없음'), claude.ai 종목 패턴 data/stockpat.json 의 built·asof 가 그날 웹판 docs/stockpat/data/stockpat.json 과 같음, 켜진 되풀이 예약 26 → 27개 — 만든 다음 날 매일 점검이 확인. (나) claude.ai 판 머리에 기준일 줄이 보임.",
+   "effect": "claude.ai 종목 패턴 판이 웹판과 같은 날 자료(지금 방식이면 오늘 저녁부터 평일마다 하루씩 늦어짐). Claude 실행 평일 하루 +1번(약 2~3분, 6MB 안팎 올림).",
+   "result": "",
+   "updated": ""
+  },
+  {
+   "id": "U-1214-3",
+   "created": "2026-12-14 08:46",
+   "by": "모의투자 연구소(공조)",
+   "system": "모의투자 연구소",
+   "kind": "불필요",
+   "risk": "높음",
+   "status": "needs_approval",
+   "title": "[가지 정리] 모의투자 연구소 실험 가지 14개 지우기 — 연구소가 main 과 대조해 '지워도 됨' 11·'보관 태그 뒤' 3",
+   "evidence": "모의투자 연구소 메모(docs/paper/data/report.json 12/13 collab → 업그레이드 에이전트, ref U-1213-6)와 paper/research/branches_1213.json(12/13 일요일 공조 점검 — git cherry·파일 내용 대조): 지워도 됨 11(paper-next · paper-lab-1207·1207b·1207c·1208·1208b·1209·1210-close·1210-trend·1210-trend-b·1211-r34 — main 에 모두 들어갔거나 결과가 log.json 에 있음), 보관 태그 뒤 지움 3(paper-lab-1210-trades — paper/export_trades.py 가 이 가지에만 · paper-research-1211 — paper-research.yml·naver_daily.tar.gz 가 이 가지에만 · paper-research-1211b — paper-research-r36.yml 이 이 가지에만), 남김 paper-data·stockpat-paper. 메모에는 '12개'로 적혔으나 파일은 11 + 3 = 14개. 14개 모두 저장소에 있음(audit_7d 12/14 07:18 branches — 마지막 커밋 12/07 16:02 ~ 12/11 21:41). 저장소 가지 60개. U-1213-6(가지 지우기 워크플로, 승인 — 첫 목록 5개)이 아직 만들어지지 않음(수리 요청 열림). 연구소: '앞으로 같은 주제의 시험을 한 가지에 이어 붙여 새 가지를 줄이겠습니다'.",
+   "do": "U-1213-6 의 branch-clean 워크플로가 생기고 첫 목록 5개가 끝난 뒤, 같은 워크플로로 이 14개를 지움(사용자 승인 뒤 수리 에이전트). 보관 태그 archive/<가지>-<날짜> 를 14개 모두에 먼저 만듦(U-1213-6 규칙 — 태그를 만들 수 없으면 그 가지는 지우지 않음). 지우기 바로 전에 가지마다 마지막 커밋이 12/14 07:18 audit 의 last 시각과 같은지 확인하고, 그 뒤 새 커밋이 생긴 가지는 빼고 result 에 적음. 목록 밖 가지(paper-data·stockpat-paper·자료 가지)는 지우지 않음. 연구소 파일(paper/·docs/paper/)은 고치지 않음. 끝나면 result 에 지운 가지와 태그 이름을 연구소가 읽을 수 있게 적음.",
+   "check": "branch-clean 실행 성공 뒤 gh api repos/…/branches(per_page=100 쪽 넘김)에 14개가 없고 git ls-remote --tags 에 archive/… 14개. 다음 ops-audit branches 가 그만큼 줄어듦(60 → 46, U-1213-6 첫 목록 5개까지 끝나면 41 — 그사이 새로 생긴 가지는 따로 셈). 되살리기 시험: 태그 하나로 가지를 만들었다 다시 지움.",
+   "effect": "가지 60 → 46(U-1213-6 첫 목록까지 41). 저장소 크기는 거의 그대로(같은 개체를 main·태그가 계속 가리킴) — 가지 목록·운영 점검 숫자가 깨끗해짐. 수집·계산·화면·카톡 변화 없음.",
+   "result": "",
+   "updated": ""
   }
  ]
 }

@@ -93,8 +93,10 @@
   "wake-deploy.yml": {"do": "깨우기 장치(Cloudflare) 배포 — 예약 표가 바뀔 때", "kind": "deploy"},
   "watch-alert.yml": {"do": "관심 100칸 목표가에 닿으면 카톡(카톡을 켠 목표만, 수집 작업이 부름)", "kind": "notify"},
   "watch-probe.yml": {"do": "관심 100칸 자료 길 시험(손으로)", "kind": "test"},
+  "watch-naver.yml": {"do": "관심 100칸 미국 종목 네이버 차트 코드표 만들기(칸 이름을 누르면 네이버 차트 — docs/watch/data/us_naver.json) · 손으로만(예약 없음, 사용자 12/13 결정)", "kind": "test"},
   "watch-rt.yml": {"do": "관심 100칸 실시간 — 종목·선물·코스피·나스닥 칸 중계", "kind": "rt"},
   "xray.yml": {"do": "X-Ray 신호 검증 — 관심 100칸 낮 토막이 올린 검증 10종목 호가·체결 기록으로 세력·입출·체결강도를 다시 계산해 1·5·15·30분 뒤·종가로 채점(평일 16:47, 한국투자·KRX 호출 없음)", "kind": "calc"},
+  "xray-study.yml": {"do": "입출강도 기준 찾기 — xray-data 하루 기록으로 창·문턱·3분 안 고점·저점 시험(결과는 실행 기록 첨부, 저장소에 쓰지 않음) · 손으로만", "kind": "research"},
   "watchdog.yml": {"do": "매시 실패·자료 멈춤 감시 → 실패한 작업 다시 돌리기·수리 요청·카톡", "kind": "ops"}
  },
  "agents": [
