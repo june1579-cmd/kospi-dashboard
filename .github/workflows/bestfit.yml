@@ -1,0 +1,39 @@
+# 판별 '가장 잘 맞는 부분'(2026-12-13 사용자 요청 — 판마다 적중률 70% 이상인 부분·상위 3개, 시간 단위·조건별)
+#  계산: ops/bestfit.py — 판마다 예측 기록을 실제 값과 다시 맞대고 조건(확률 강도·국면·VKOSPI·요일·간밤 미국)별로 나눠 적중률·기준선·앞뒤 절반을 낸다
+#  결과: docs/ops/data/bestfit.json → 총괄 웹판 '판별 용도·성적' 칸의 판 카드마다 '가장 잘 맞는 부분'
+#  장중 도달 확률의 실제 고가·저가는 deriv-research 가지(deriv/data)에서 읽는다. 원자료는 읽기만 — KRX 로그인·카카오톡·비밀값 없음.
+#  부르는 길: ① 매주 토 11:37 KST(장중 도달 확률 검증 09:17·모의투자 긴 시험 09:23 뒤) ② 손으로 실행
+name: bestfit
+on:
+  schedule:
+    - cron: '37 2 * * 6'    # 토 11:37 KST
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: bestfit
+jobs:
+  bestfit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/checkout@v4
+        with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
+      - name: 판별 가장 잘 맞는 부분 계산
+        run: timeout 900 python3 ops/bestfit.py --deriv _deriv/deriv/data
+      - name: 저장
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add docs/ops/data/bestfit.json
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -q -m "판별 가장 잘 맞는 부분 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4; do
+            if git pull -q --rebase; then git push -q && exit 0; else git rebase --abort 2>/dev/null || true; fi
+            sleep $((i * 5))
+          done
+          echo "저장 실패(4번 시도)"; exit 1

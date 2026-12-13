@@ -15,6 +15,7 @@
   "ai-board-alert.yml": {"do": "AI 경고판 단계가 바뀌면 그 글을 카카오톡으로 보냄", "kind": "notify"},
   "ai-board.yml": {"do": "AI 선행지표 숫자 수집·단계 계산 → 웹판·카톡 (Claude 수집 요청도 받아 합침)", "kind": "calc"},
   "audit.yml": {"do": "매주 토요일 매매 신호·종목 명단 검증(가짜 신호·무작위 비교) 보고서", "kind": "research"},
+  "bestfit.yml": {"do": "판별 가장 잘 맞는 부분(판마다 적중률 70% 이상·상위 3개, 시간 단위·조건별 — bestfit.json, 총괄 웹판 '판별 용도·성적' 칸) · 매주 토 11:37", "kind": "ops"},
   "cfclock-deploy.yml": {"do": "정시 시계(Cloudflare) 배포 — cfclock/ 이 바뀔 때만", "kind": "deploy"},
   "combine-study.yml": {"do": "묶음 규칙과 연구소 신호를 한 계좌에서 같이 쓴 성적 계산(시험)", "kind": "test"},
   "datahub.yml": {"do": "자료 155개의 마지막 날짜·빠진 날과 워크플로 실행을 모아 자료 수집 판 갱신", "kind": "ops"},
