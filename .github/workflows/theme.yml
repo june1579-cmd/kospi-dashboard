@@ -9,7 +9,7 @@ on:
     types: [completed]
   push:
     branches: [main]
-    paths: ['theme/analyze.py', 'theme/core.py', '.github/workflows/theme.yml']
+    paths: ['theme/analyze.py', 'theme/core.py', 'theme/rules.json', '.github/workflows/theme.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -30,6 +30,9 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -q numpy==2.5.3 requests==2.34.2
       - name: 계산
+        env:
+          # 2026-12-14 사용자 결정: 유지 확률 통과 기준 = theme/rules.json(다른 판 통과 기준 7개의 평균). 규칙은 사용자만 바꾼다 — 바꾸면 이 값도 함께(다르면 통과 표시만 멈춤)
+          THEME_RULES_SHA: '7b290af0f0d2ae03c422da55a78b7220adb7746a1dee13c27150376f4ff4526d'
         run: python theme/analyze.py --td _td
       - name: 일봉 잇기 저장(theme-data)
         run: |

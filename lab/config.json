@@ -47,7 +47,7 @@
  "rt_slack_min": 10,
  "locks": [
   "judge/*", "docs/judge/*", "paper/*", "docs/paper/*", "ops/*", "docs/ops/*",
-  ".github/*", "lead/rules.json", "lead/core.py", "stockpat/rules.json", "vp/rules.json", "lab/config.json", "lab/gate.py", "lab/guard.py", "lab/selfscore.py",
+  ".github/*", "lead/rules.json", "lead/core.py", "stockpat/rules.json", "vp/rules.json", "theme/rules.json", "lab/config.json", "lab/gate.py", "lab/guard.py", "lab/selfscore.py",
   "LAB_AGENT.md", "JUDGE_AGENT.md", "PAPER_AGENT.md", "UPGRADE_AGENT.md", "REPAIR_AGENT.md",
   "watchdog.py", "kakao_send.py", "kakao_auth.py", "alerts/*", "state/*", "data/*",
   "reach/kis.py", "reach/kis_vault.py", "cfclock/*", "rtrelay/*", "requirements.txt"

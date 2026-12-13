@@ -10,11 +10,13 @@
  6) 예측 채점(score): pred/ 에 남긴 유지 확률을 그 뒤 실제와 견줌(브라이어 점수 · 확률 칸별 실제 비율 · 예상 종료 시각 오차)
     + 기준선(2026-12-13 U-1211-11 사용자 승인): '그 시각 칸의 과거 평균 유지율'(그날 전 60일의 5분 눈금 기록만)의 브라이어와 견준 개선 % ·
       날짜 묶음 부트스트랩 하한(5%). 통과 문턱은 사용자가 아직 정하지 않아 등급은 관찰·미달·자료 부족까지만(통과 표시 없음).
+      2026-12-14 사용자 "통과 기준을 평균화 해서 만든 뒤 보고해" → theme/rules.json(다른 판 통과 기준 7개의 평균): 26일 · 개선 0.9% · 4.2% 하한 > 0 · 앞·뒤 절반 > 0.
+      규칙 파일이 잠금 값(워크플로의 THEME_RULES_SHA)과 다르면 통과 표시를 멈추고 관찰까지만 적는다.
  7) 최근 날짜의 강세 시간표(days)
 모든 통계는 과거만 본다. 사례가 모자란 칸은 비운다(추정으로 채우지 않음).
   python theme/analyze.py --td _td
 """
-import argparse, csv, glob, gzip, json, os, sys
+import argparse, csv, glob, gzip, hashlib, json, os, sys
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
@@ -172,21 +174,47 @@ def base_rate(SR, d, bk, k, look=60, min_n=30):
     return y / n if n >= min_n else None
 
 
-def vs_base(rows, boot=2000, seed=20261213, min_days=5):
-    """rows = [(날짜, 예측 제곱 오차, 기준선 제곱 오차)] → 브라이어 · 기준선 · 개선 % · 날짜 묶음 부트스트랩 5% 하한 · 등급(관찰까지만)"""
+def load_rules():
+    """theme/rules.json(2026-12-14 사용자 결정 — 다른 판 통과 기준의 평균). 잠금 값(THEME_RULES_SHA)과 다르면 통과 규칙을 쓰지 않는다"""
+    p = os.path.join(ROOT, 'theme', 'rules.json')
+    try: raw = open(p, 'rb').read(); R = json.loads(raw.decode('utf-8'))
+    except Exception as e: return None, f'통과 규칙 파일을 읽지 못함({e!r:.80}) — 관찰까지만 표시'
+    h = hashlib.sha256(raw).hexdigest(); want = os.environ.get('THEME_RULES_SHA', '').strip()
+    if want and h != want: return None, 'theme/rules.json 이 잠금 값과 다름 — 통과 표시를 멈춤(규칙은 사용자만 바꿈)'
+    return R, None
+
+
+def _imp(a, b):
+    return 100.0 * (1 - a / b) if b > 0 else None
+
+
+def vs_base(rows, R=None, boot=2000, seed=20261213, min_days=5):
+    """rows = [(날짜, 예측 제곱 오차, 기준선 제곱 오차)] → 브라이어 · 기준선 · 개선 % · 날짜 묶음 부트스트랩 하한 · 앞·뒤 절반 · 등급
+    R = theme/rules.json(있으면 통과 판정, 없으면 관찰까지만). imp_lb5 는 예전과 같은 5% 하한(이어 보기용), imp_lb 는 규칙의 하한 위치"""
+    P = (R or {}).get('pass') or {}; min_days = int((R or {}).get('watch_min_days', min_days)); boot = int(P.get('boot', boot)); q = float(P.get('lb_q', 5.0))
     if not rows: return {'n': 0, 'days': 0, 'grade': '자료 부족'}
     ds = sorted({r[0] for r in rows}); di = {d: i for i, d in enumerate(ds)}
     sm = np.zeros(len(ds)); sb = np.zeros(len(ds))
     for d, a, b in rows: sm[di[d]] += a; sb[di[d]] += b
-    B = float(sm.sum() / len(rows)); Bb = float(sb.sum() / len(rows)); imp = 100.0 * (1 - sm.sum() / sb.sum()) if sb.sum() > 0 else None
-    lb = None
+    B = float(sm.sum() / len(rows)); Bb = float(sb.sum() / len(rows)); imp = _imp(sm.sum(), sb.sum())
+    lb = lb5 = None
     if len(ds) >= 2 and sb.sum() > 0:
         rng = np.random.default_rng(seed); ix = rng.integers(0, len(ds), size=(boot, len(ds)))
         num = sm[ix].sum(1); den = sb[ix].sum(1); v = 100.0 * (1 - num / np.where(den > 0, den, np.nan))
-        lb = float(np.nanpercentile(v, 5))
-    grade = '자료 부족' if len(ds) < min_days or imp is None else ('관찰' if imp > 0 else '미달')
-    return {'n': len(rows), 'days': len(ds), 'from': ds[0], 'to': ds[-1], 'brier': round(B, 4), 'brier_base': round(Bb, 4),
-            'imp_pct': None if imp is None else round(imp, 2), 'imp_lb5': None if lb is None else round(lb, 2), 'grade': grade}
+        lb5 = float(np.nanpercentile(v, 5)); lb = float(np.nanpercentile(v, q))
+    k = len(ds) // 2; h1 = _imp(sm[:k].sum(), sb[:k].sum()) if k else None; h2 = _imp(sm[k:].sum(), sb[k:].sum()) if len(ds) - k else None
+    out = {'n': len(rows), 'days': len(ds), 'from': ds[0], 'to': ds[-1], 'brier': round(B, 4), 'brier_base': round(Bb, 4),
+           'imp_pct': None if imp is None else round(imp, 2), 'imp_lb5': None if lb5 is None else round(lb5, 2),
+           'imp_lb': None if lb is None else round(lb, 2), 'lb_q': q, 'imp_h1': None if h1 is None else round(h1, 2), 'imp_h2': None if h2 is None else round(h2, 2)}
+    if len(ds) < min_days or imp is None: out['grade'] = '자료 부족'; return out
+    if P:
+        ck = {'days': len(ds) >= int(P['min_days']), 'imp': imp >= float(P['min_imp_pct']),
+              'lb': lb is not None and lb > float(P.get('lb_gt', 0.0)),
+              'halves': h1 is not None and h2 is not None and h1 > float(P.get('halves_gt', 0.0)) and h2 > float(P.get('halves_gt', 0.0))}
+        ck = {k: bool(v) for k, v in ck.items()}; out['checks'] = ck; out['need_days'] = max(0, int(P['min_days']) - len(ds))
+        if all(ck.values()): out['grade'] = '통과'; return out
+    out['grade'] = '관찰' if imp > 0 else '미달'
+    return out
 
 
 def score_preds(td, H):
@@ -220,10 +248,13 @@ def score_preds(td, H):
             out.append({'date': d, 'n': len(rs), 'brier30': m(b30), 'brier60': m(b60), 'brier_end': m(bend), 'end_err_med': None if not err else sorted(err)[len(err) // 2],
                         'base30': m(bb['p30']), 'base60': m(bb['p60'])})
     cal = {k: [[b * 10, v[0], round(100.0 * v[1] / v[0], 1)] for b, v in sorted(x.items())] for k, x in calib.items()}
-    vb = {'h30': vs_base(VB['p30']), 'h60': vs_base(VB['p60']),
+    R, rnote = load_rules()
+    vb = {'h30': vs_base(VB['p30'], R), 'h60': vs_base(VB['p60'], R),
           'base': '그 시각 칸(09:00~09:30·09:30~10:00·10시대 …)의 과거 평균 유지율 — 그날 전 60일 5분 눈금 기록만(그날 자료 안 씀), 칸 사례 30 미만이면 모든 칸 평균. 기준선을 낼 수 없는 예측(첫날 등)은 견주기에서 뺌',
-          'grade_rule': '관찰 = 채점 5일 이상이고 기준선보다 브라이어가 낮음(개선 % > 0) · 미달 = 기준선보다 못함 · 자료 부족 = 5일 미만. 통과 문턱(개선 %·부트스트랩 하한)은 사용자가 정함 — 정하기 전에는 통과 표시 없음(2026-12-13 승인)',
-          'pass_rule': None}
+          'grade_rule': (R or {}).get('text') or '관찰 = 채점 5일 이상이고 기준선보다 브라이어가 낮음(개선 % > 0) · 미달 = 기준선보다 못함 · 자료 부족 = 5일 미만',
+          'pass_rule': None if not R else dict((R.get('pass') or {}), how='다른 판 통과 기준 7개의 평균(theme/rules.json derivation — 2026-12-14 사용자 결정)',
+                                                boards=[[b['board'], b['min_days'], b['min_imp_pct'], b['lb_q'], b['halves']] for b in ((R.get('derivation') or {}).get('boards') or [])]),
+          'rule_note': rnote}
     return out[-30:], cal, vb
 
 

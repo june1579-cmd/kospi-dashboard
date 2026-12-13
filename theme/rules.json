@@ -1,0 +1,26 @@
+{
+ "note": "테마 강세 — 유지 확률 예측의 통과 기준(2026-12-14 사용자 \"통과 기준을 평균화 해서 만든 뒤 보고해\"). 저장소의 다른 판 통과 기준 7개를 칸마다 평균해 만듦. 바꾸기는 사용자만 — 바꾸면 .github/workflows/theme.yml 의 THEME_RULES_SHA 도 함께(다르면 통과 표시를 멈춤).",
+ "pass": {
+  "min_days": 26,
+  "min_imp_pct": 0.9,
+  "lb_q": 4.2,
+  "lb_gt": 0.0,
+  "halves_gt": 0.0,
+  "boot": 2000
+ },
+ "watch_min_days": 5,
+ "text": "통과 = 채점 26일 이상 · 기준선보다 브라이어 개선 0.9% 이상 · 날짜 묶음 부트스트랩 2,000번의 아래 4.2% 지점(하한) > 0 · 채점 날짜 앞 절반·뒤 절반 모두 개선 > 0. 관찰 = 5일 이상이고 개선 > 0 이지만 통과 조건 가운데 하나라도 못 채움 · 미달 = 개선 ≤ 0 · 자료 부족 = 5일 미만",
+ "derivation": {
+  "how": "칸마다 그 칸을 가진 판들의 값을 단순 평균. 날 수는 올림, 개선·하한은 소수 첫째 자리 반올림, 앞·뒤 절반은 판의 과반(7개 가운데 5개)이 요구해서 넣음. 부트스트랩 횟수는 모든 판이 2,000번",
+  "boards": [
+   {"board": "종목 패턴", "file": "stockpat/rules.json grade", "min_days": 60, "min_imp_pct": 0.0, "lb_q": 2.5, "halves": true, "memo": "1거래일 예측 60일 · BSS > 0 · 95% 하한 > 0 · 앞·뒤 절반 BSS > 0"},
+   {"board": "예측 검증단", "file": "judge/criteria.json", "min_days": 60, "min_imp_pct": 3.0, "lb_q": null, "halves": false, "memo": "시험 60일 미만은 관찰 · 도전자는 3% 이상 나아야(신뢰 하한 조건 없음)"},
+   {"board": "장중 도달 확률", "file": "reach/path.py", "min_days": null, "min_imp_pct": 3.0, "lb_q": 5.0, "halves": true, "memo": "3% 이상 · p<0.05 · 두 구간(날 수 조건 대신 2016년부터 긴 이력)"},
+   {"board": "태양·그림자", "file": "lead/rules.json gate", "min_days": 10, "min_imp_pct": 0.0, "lb_q": 5.0, "halves": true, "memo": "뒤 구간 10일·100건 · 평균·초과 > 0(p<0.05) · 앞 구간도 > 0"},
+   {"board": "매물대(장중)", "file": "vp/rules.json gate_intraday", "min_days": 10, "min_imp_pct": 0.0, "lb_q": 5.0, "halves": true, "memo": "태양·그림자와 같은 꼴"},
+   {"board": "모의투자", "file": "paper/rules.json gate", "min_days": 10, "min_imp_pct": 0.0, "lb_q": 5.0, "halves": false, "memo": "실전 확인 10일 · 평균 > 0(p<0.05) · 무조건 거래보다 나음"},
+   {"board": "X-Ray", "file": "xray/rules.json grade", "min_days": 3, "min_imp_pct": 0.0, "lb_q": 2.5, "halves": true, "memo": "3일 · AUC 95% 하한 > 0.5 · 앞·뒤 절반 AUC > 0.5"}
+  ],
+  "avg": {"min_days": 25.5, "min_imp_pct": 0.857, "lb_q": 4.167, "halves": "7개 가운데 5개"}
+ }
+}
