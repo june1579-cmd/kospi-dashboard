@@ -76,7 +76,19 @@ def night_from_kis(t, fc):
                 return None, f"KIS 야간 봉 없음({code}, 받은 {len(allr)}+{len(all2)}개 {seen[:1]}~{seen[-1:]})"[:160]
         last = max(rows, key=lambda x: x.get('stck_cntg_hour'))
         if last.get('stck_cntg_hour') < '295500': return None, f"야간 세션이 아직 안 끝남(마지막 {last.get('stck_cntg_hour')})"
-        c = pick(last, 'prpr'); return (100 * (c / fc - 1) if c else None), f'KIS 야간 1분봉({code}) 종가 {c}'
+        c = pick(last, 'prpr'); base, note = fc, ''
+        if code != front_code(date.fromisoformat(t))[0]:
+            # 2026-12-13: 만기일(분기 둘째 목요일) 저녁장은 다음 월물인데 fc 는 만기된 월물의 주간 종가라 기준이 어긋났다
+            # (12/10 저녁장: 3월물 795.10 ÷ 12월물 827.25 → −3.89%, 맞는 값은 3월물 주간 종가 819.05 기준 −2.92% — kis/night.py 와 같은 정의).
+            # 같은 월물의 그날 주간 종가(일봉, 시장 F)를 기준으로 쓴다. 못 받으면 계산하지 않는다(저장소 08:2x 수집값을 기다림).
+            d0 = t.replace('-', '')
+            r3 = k.get('/uapi/domestic-futureoption/v1/quotations/inquire-daily-fuopchartprice', 'FHKIF03020100', {'FID_COND_MRKT_DIV_CODE': 'F', 'FID_INPUT_ISCD': code,
+                       'FID_INPUT_DATE_1': d0, 'FID_INPUT_DATE_2': d0, 'FID_PERIOD_DIV_CODE': 'D'})
+            dc = [x for x in (r3.get('output2') or []) if x.get('stck_bsop_date') == d0]
+            base = pick(dc[0], 'prpr') if dc else None
+            if not base: return None, f'만기일 저녁장({code})인데 같은 월물 주간 종가를 못 받음 — 저장소 값을 기다림'
+            note = f' · 기준 = 같은 월물 주간 종가 {base}(만기일 월물 교체)'
+        return (100 * (c / base - 1) if c else None), f'KIS 야간 1분봉({code}) 종가 {c}{note}'
     except Exception as e:
         return None, repr(e)[:80]
 

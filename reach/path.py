@@ -20,7 +20,7 @@ sys.path.insert(0, ROOT)
 OUT = os.path.join(ROOT, 'docs', 'reach', 'data'); PARAMS = os.path.join(ROOT, 'reach', 'out', 'path_params.json')
 LOGD = os.path.join(OUT, 'path_log'); APPROVED = os.path.join(ROOT, 'reach', 'path_approved.json')
 warnings.filterwarnings('ignore'); KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
-QZ = (0.1, 0.5, 0.9); START, STEP, KEEP_LOG = 100, 5, 30; VER = 1   # VER: 모형 꼴이 바뀌면 올린다(지난 날 '재계산' 그림을 다시 만듦)
+QZ = (0.1, 0.5, 0.9); START, STEP, KEEP_LOG = 100, 5, 30; VER = 2   # VER: 모형 꼴이 바뀌면 올린다(지난 날 '재계산' 그림을 다시 만듦)
 GRADE = '관찰 등급 — 1분봉 이력이 약 1년뿐이라 06:50판·09:10판과 같은 통과 기준(2016년부터 두 구간)을 적용할 수 없음'
 
 
@@ -30,7 +30,7 @@ def grid(a, b, step=5): return [f'{m // 60:02d}{m % 60:02d}' for m in range(a, b
 G = {'S': {'pre': grid(485, 530), 'reg': grid(540, 930), 'eve': ['2000']}, 'F': {'day': grid(525, 945), 'ngt': grid(1085, 1200)}}
 SEGN = {'pre': 'NXT 프리마켓 대형주 묶음', 'reg': '코스피200', 'eve': '시간외·NXT 애프터마켓 대형주 묶음(20:00 끝 값만)', 'day': '선물 주간', 'ngt': '선물 야간'}
 BUCK = grid(540, 900, 30)                                  # 고가·저가 시간대: 09:00부터 30분씩 13칸
-LAB = {'pre': '06:50판', 'b0810': '08:10판', 'post': '09:10판', 'b1000': '10:00판', 'b1300': '13:00판', 'b1450': '14:50판', 'b1540': '15:40판'}
+LAB = {'eve': '16:20판(전날)', 'b2010': '20:10판(전날)', 'pre': '06:50판', 'b0810': '08:10판', 'post': '09:10판', 'b1000': '10:00판', 'b1300': '13:00판', 'b1450': '14:50판', 'b1540': '15:40판'}
 
 
 def _T(T):                                                 # 장중 판(10:00·13:00·14:50) 꼴
@@ -39,6 +39,9 @@ def _T(T):                                                 # 장중 판(10:00·1
 
 # 판마다: t0 = 이 시각 뒤만 그림, a = 기준 값(있으면 '그 값에서 얼마나 더'를 맞춘다), mu = 위치에 쓰는 자료, sc = 폭에 쓰는 자료
 ANCH = {
+    # 2026-12-13 다음날 그래프: 전날 16:20판(오늘 등락·폭만 앎)과 20:10판(야간선물 20시·저녁 묶음 20:00)으로 다음 거래일 08:00~20:00 을 미리 그린다
+    'eve': dict(t0='0000', S=dict(a=None, mu=['own'], sc=['park', 'abs_own']), F=dict(a=None, mu=['own'], sc=['fpark', 'abs_own'])),
+    'b2010': dict(t0='0000', S=dict(a=None, mu=['nf20', 'ev20'], sc=['park', 'abs_nf20']), F=dict(a=None, mu=['nf20', 'ev20'], sc=['fpark', 'abs_nf20'])),
     'pre': dict(t0='0000', S=dict(a=None, mu=['night', 'us_on', 'vix_on', 'own'], sc=['park', 'abs_night']), F=dict(a=None, mu=['night', 'us_on', 'vix_on', 'own'], sc=['fpark', 'abs_night'])),
     'b0810': dict(t0='0810', S=dict(a=None, mu=['night', 'us_on', 'pm10'], sc=['park', 'abs_pm10']), F=dict(a=None, mu=['night', 'us_on', 'pm10'], sc=['fpark', 'abs_pm10'])),
     'post': dict(t0='0905', S=dict(a='S0900', mu=['S0900', 'night'], sc=['park', 'abs_gapS']), F=dict(a='F0845', mu=['F0845', 'S0900'], sc=['fpark', 'abs_gapF'])),
@@ -129,6 +132,11 @@ def build(bars, D):
     for c in [c for c in P.columns if c[0] in 'SF' and c[1:].isdigit()]: P.loc[P[c].abs() > 25, c] = np.nan
     P['abs_night'] = P['night'].abs(); P['pm10'] = P.get('S0810'); P['abs_pm10'] = P['pm10'].abs(); P['abs_gapS'] = P['S0900'].abs(); P['abs_gapF'] = P['F0845'].abs()
     P['basF'] = P['F1535'] - P['S1530']
+    # 전날 저녁 값: 야간선물 20시(같은 월물 주간 종가 대비 %) · 저녁 묶음 20:00(KRX 종가 대비 %) — 20:10판과 같은 정의, 다음 거래일 줄에 싣는다
+    nfo = 100 * ((1 + P['F2000'] / 100) / (1 + P['F1545'] / 100) - 1); evo = 100 * ((1 + P['S2000'] / 100) / (1 + P['S1530'] / 100) - 1)
+    prv = [idx[pos[d] - 1] if pos[d] > 0 else None for d in P.index]
+    P['nf20'] = [nfo.get(x, np.nan) if x else np.nan for x in prv]; P['ev20'] = [evo.get(x, np.nan) if x else np.nan for x in prv]
+    P['abs_nf20'] = P['nf20'].abs(); P['abs_own'] = P['own'].abs()
     return P
 
 
@@ -195,8 +203,9 @@ def segs(key, I):
     return out
 
 
-def xy(P, key, I, sg, ts, extra=((), ())):
-    sp = ANCH[key][I]; mu = sp['mu'] + list(extra[0]); sc = sp['sc'] + list(extra[1])
+def xy(P, key, I, sg, ts, extra=((), ()), base=False):
+    """base=True: 방향 자료 없이(위치 = 평소 쏠림만, 폭 = 첫 폭 자료) — 후보 자료(extra)는 그대로 더한다"""
+    sp = ANCH[key][I]; mu = ([] if base else sp['mu']) + list(extra[0]); sc = (sp['sc'][:1] if base else sp['sc']) + list(extra[1])
     Y = P.reindex(columns=[I + t for t in ts]).to_numpy(float)
     a = P[sp['a']].to_numpy(float) if sp['a'] else np.zeros(len(P))
     need = [sp['a']] if sp['a'] else []
@@ -206,8 +215,7 @@ def xy(P, key, I, sg, ts, extra=((), ())):
 
 def walk(P, key, I, sg, ts, extra=((), ()), base=False):
     """걷기 전진 예측 (날, 시각, 분위) — 시험하지 않은 날은 빈칸. base=True 면 변동성만(방향 자료 없음)"""
-    M, S, Y, a, ok, mu, sc = xy(P, key, I, sg, ts, extra)
-    if base: M = M[:, :0]; S = S[:, :1]
+    M, S, Y, a, ok, mu, sc = xy(P, key, I, sg, ts, extra, base)
     Q = np.full(Y.shape + (len(QZ),), np.nan); rows = np.flatnonzero(ok)
     for st in range(START, len(rows), STEP):
         tr, te = rows[:st], rows[st:st + STEP]; Q[te] = MLS().fit(M[tr], S[tr], Y[tr]).predict(M[te], S[te]) + a[te, None, None]
@@ -256,21 +264,31 @@ def fit(bars, deriv):
     D = load(deriv); P = build(bars, D); C = cand_cols(list(P.index)); P = P.join(C)
     print('경로 표', P.index[0], '~', P.index[-1], len(P), '일 · 현물 정규장', int(P['S1000'].notna().sum()), '· 선물', int(P['F1000'].notna().sum()), '· 프리마켓', int(P['S0810'].notna().sum()),
           '· 저녁 묶음', int(P['S2000'].notna().sum()), '· 야간', int(P['F1900'].notna().sum()), flush=True)
-    ap = approved(); dates = list(P.index); models, ev, W = {}, [], {}
+    ap = approved(); dates = list(P.index); models, ev, W, DOK = {}, [], {}, {}
     # ① 본 모형: 걷기 전진 + 전체 자료로 맞춘 최종 모형
     for key in ANCH:
         for I in 'SF':
-            for sg, ts in segs(key, I):
+            SG = segs(key, I)
+            for sg, ts in SG:
                 Q, Y = walk(P, key, I, sg, ts); Qb, _ = walk(P, key, I, sg, ts, base=True); W[(key, I, sg)] = (Q, Qb, Y)
-                M, S, Yd, a, ok, mu, sc = xy(P, key, I, sg, ts)
+            # 2026-12-13: 방향 자료가 통과(변동성만 쓴 모형보다 3% 이상·p<0.05, 현물 정규장·선물 주간 기준)하지 못한 판은 '폭만' 그린다
+            #   (가운데 선 = 평소 쏠림만 · 판의 기준 값에서 평평하게). 통과 못 한 자료로 선을 기울이면 실제와 더 벌어진다(20:10판 야간선물 기울기 2.1배 등).
+            main = ('eve' if I == 'S' else 'ngt') if key == 'b1540' else ('reg' if I == 'S' else 'day')
+            c0 = cmp_(pin(W[(key, I, main)][0], W[(key, I, main)][2]), pin(W[(key, I, main)][1], W[(key, I, main)][2])) if (key, I, main) in W else {}
+            dok = c0.get('imp') is not None and c0['imp'] >= 3 and c0['p'] < 0.05; DOK[(key, I)] = dok
+            for sg, ts in SG:
+                Q, Qb, Y = W[(key, I, sg)]
+                M, S, Yd, a, ok, mu, sc = xy(P, key, I, sg, ts, base=not dok)
                 if ok.sum() < 60: continue
-                models[f'{key}|{I}|{sg}'] = dict(MLS().fit(M[ok], S[ok], Yd[ok]).params(), mu=mu, sc=sc, a=ANCH[key][I]['a'], t=ts, n=int(ok.sum()), cal=calib(Q, Y))
+                models[f'{key}|{I}|{sg}'] = dict(MLS().fit(M[ok], S[ok], Yd[ok]).params(), mu=mu, sc=sc, a=ANCH[key][I]['a'], t=ts, n=int(ok.sum()), cal=calib(Q if dok else Qb, Y), use='방향+폭' if dok else '폭만')
                 Lm, Lb = pin(Q, Y), pin(Qb, Y); c = cmp_(Lm, Lb); m = ~np.isnan(Lm)
                 if m.sum():
                     cov = float(((Y[m] >= Q[m][:, :, 0]) & (Y[m] <= Q[m][:, :, 2])).mean() * 100); mae = float(np.abs(Y[m] - Q[m][:, :, 1]).mean()); maeb = float(np.abs(Y[m] - Qb[m][:, :, 1]).mean())
                     e1, e0 = Q[m][:, -1, 1], (P[ANCH[key][I]['a']].to_numpy(float)[m] if ANCH[key][I]['a'] else 0.0); yy = Y[m][:, -1]; big = np.abs(e1 - e0) >= 0.1
                     ev.append(dict(key=key, board=LAB[key], inst='현물' if I == 'S' else '선물', seg=sg, seg_name=SEGN[sg], n=int(ok.sum()), n_test=c['n'], imp=c['imp'], p=c['p'], cover=round(cov, 1),
-                                   mae=round(mae, 3), mae_base=round(maeb, 3), dir=round(float((np.sign(e1 - e0) == np.sign(yy - e0))[big].mean() * 100), 1) if big.sum() >= 20 else None, dir_n=int(big.sum())))
+                                   mae=round(mae, 3), mae_base=round(maeb, 3), dir=round(float((np.sign(e1 - e0) == np.sign(yy - e0))[big].mean() * 100), 1) if big.sum() >= 20 else None, dir_n=int(big.sum()),
+                                   use='방향+폭' if dok else '폭만(방향 통과 못 함)'))
+                if not dok: W[(key, I, sg)] = (Qb, Qb, Y)       # 그리는 것과 날짜별 채점이 같게
     # ② 후보: 06:50판(첫 그림)의 현물 정규장·선물 주간 분위 손실로 비교. 모든 판에 같은 자료를 더해 그린다.
     def day_loss(extra=((), ()), base=False):
         L = []
@@ -298,9 +316,9 @@ def fit(bars, deriv):
         for key in ANCH:
             for I in 'SF':
                 for sg, ts in segs(key, I):
-                    M, S, Yd, a, ok, mu, sc = xy(P, key, I, sg, ts, ex)
+                    bb = not DOK.get((key, I), True); M, S, Yd, a, ok, mu, sc = xy(P, key, I, sg, ts, ex, bb)
                     if ok.sum() < 60: continue
-                    CW[(cid, key, I, sg)] = walk(P, key, I, sg, ts, ex)[0]
+                    CW[(cid, key, I, sg)] = walk(P, key, I, sg, ts, ex, bb)[0]
                     models[f'{key}|{I}|{sg}|{cid}'] = dict(MLS().fit(M[ok], S[ok], Yd[ok]).params(), mu=mu, sc=sc, a=ANCH[key][I]['a'], t=ts, n=int(ok.sum()), cal=calib(CW[(cid, key, I, sg)], Yd + a[:, None]))
     tm = timing(P); last = D.iloc[-1]; nowS = now().strftime('%Y-%m-%d %H:%M KST')
     for r in cands: r.pop('_L', None)
@@ -442,23 +460,41 @@ def _hl(P, key, st):
 def draw(verbose=False):
     try: P = json.load(open(PARAMS))
     except Exception: return None
-    pre = _j('pre')
-    if not pre or not pre.get('features'): return None
-    d = pre['for_date']; f = pre['features']; ap = approved(); nx = P.get('next') or {}
+    live_ = lambda b: b and b.get('for_date') and not any('시험' in x for x in (b.get('status') or []))
+    fds = [b['for_date'] for b in (_j('pre'), _j('eve'), _j('b2010')) if live_(b)]
+    if not fds: return None
+    d = max(fds); ap = approved(); nx = P.get('next') or {}        # 그릴 날 = 판들이 보는 가장 늦은 거래일(16:20 뒤에는 다음 거래일)
     if now().strftime('%Y-%m-%d') > d: return None        # 지난 날은 다시 그리지 않는다(나중 자료로 맞춘 모형이 '기록'으로 남지 않게)
-    base = dict(night=f.get('night'), us_on=f.get('us_on'), vix_on=f.get('vix_on'), own=f.get('own'), park=f.get('park20'), fpark=f.get('fpark20') or f.get('park20'))
-    base['abs_night'] = None if base['night'] is None else abs(base['night'])
-    for k in ('iv', 'ivrv', 'pcr', 'bdev', 'prog_na', 'f1', 'pnl1'): base[k] = f.get(k)
-    cc = cand_cols([d]).iloc[0]; base.update({k: (None if pd.isna(v) else float(v)) for k, v in cc.items()}); base['rng_p'] = nx.get('rng_p') if nx.get('base_date') == pre.get('base_date') else None
-    S_c, F_c = (pre.get('ref_price') or {}).get('S_c'), (pre.get('ref_price') or {}).get('F_c'); st = {}
     def board(k):
-        b = _j(k); return b if b and b.get('for_date') == d and not any('시험' in x for x in (b.get('status') or [])) else None
-    A = [('pre', dict(base), {'S': None, 'F': None}, pre.get('built'), {})]
-    b = board('b0810')
+        b = _j(k); return b if live_(b) and b.get('for_date') == d else None
+    pre, eve, b20 = board('pre'), board('eve'), board('b2010')
+    if pre and not pre.get('features'): pre = None
+    if not (pre or eve or b20): return None
+    num = lambda x: None if x is None or (isinstance(x, float) and np.isnan(x)) else float(x)
+    if pre:
+        f = pre['features']; base = dict(night=f.get('night'), us_on=f.get('us_on'), vix_on=f.get('vix_on'), own=f.get('own'), park=f.get('park20'), fpark=f.get('fpark20') or f.get('park20'))
+        for k in ('iv', 'ivrv', 'pcr', 'bdev', 'prog_na', 'f1', 'pnl1'): base[k] = f.get(k)
+    else:
+        src = (eve or {}).get('inputs') or (b20 or {}).get('observed') or {}
+        own_, pk = num(src.get('오늘 코스피200(%)')), num(src.get('20일 평균 하루 폭(%)'))
+        base = dict(night=None, us_on=None, vix_on=None, own=own_, park=pk, fpark=pk)
+    base['abs_night'] = None if base.get('night') is None else abs(base['night']); base['abs_own'] = None if base.get('own') is None else abs(base['own'])
+    if b20:
+        ob = b20.get('observed') or {}; base['nf20'], base['ev20'] = num(ob.get('야간선물 20시(주간 종가 대비 %)')), num(ob.get('저녁 묶음 등락 20:00(%)'))
+        base['abs_nf20'] = None if base['nf20'] is None else abs(base['nf20'])
+    cc = cand_cols([d]).iloc[0]; base.update({k: (None if pd.isna(v) else float(v)) for k, v in cc.items()})
+    base['rng_p'] = nx.get('rng_p') if nx.get('base_date') == (pre or eve or b20 or {}).get('base_date') else None
+    rp0 = next((b.get('ref_price') for b in (pre, eve, b20) if b and (b.get('ref_price') or {}).get('S_c')), {}) or {}
+    S_c, F_c = rp0.get('S_c'), rp0.get('F_c'); st = {}
+    A = []
+    if eve: A.append(('eve', dict(base), {'S': None, 'F': None}, eve.get('built'), {}))
+    if b20 and base.get('nf20') is not None: A.append(('b2010', dict(base), {'S': None, 'F': None}, b20.get('asof') or b20.get('built'), {}))
+    if pre: A.append(('pre', dict(base), {'S': None, 'F': None}, pre.get('built'), {}))
+    b = board('b0810') if pre else None
     if b:
         pm = (b.get('observed') or {}).get('NXT 프리마켓 묶음 08:10(%)')
         if pm is not None: A.append(('b0810', dict(base, pm10=pm, abs_pm10=abs(pm)), {'S': None, 'F': None}, b.get('asof'), {}))
-    b = board('post'); F_c2 = F_c
+    b = board('post') if pre else None; F_c2 = F_c
     if b:
         rp = b['ref_price']; F_c2 = rp.get('F_c') or F_c
         if rp.get('S_o') and rp.get('S_c'):
@@ -466,7 +502,7 @@ def draw(verbose=False):
             A.append(('post', dict(base, S0900=gS, F0845=gF, abs_gapS=abs(gS), abs_gapF=None if gF is None else abs(gF)), {'S': gS, 'F': gF}, b.get('asof'), {}))
             st['gS'], st['gF'] = gS, gF
     for k, T in (('b1000', '1000'), ('b1300', '1300'), ('b1450', '1450')):
-        b = board(k)
+        b = board(k) if pre else None
         if not b: continue
         rp, ob = b['ref_price'], b.get('observed') or {}; F_c2 = rp.get('F_c') or F_c2
         if not (rp.get('S_n') and rp.get('S_c')): continue
@@ -476,7 +512,7 @@ def draw(verbose=False):
         ft = dict(base); ft.update({f'S{T}': aS, f'F{T}': aF, f'roS{T}': None if gS is None else aS - gS, f'roF{T}': None if (gF is None or aF is None) else aF - gF,
                                     f'rngS{T}': None if hiS is None or loS is None else hiS - loS, f'rngF{T}': None if not (hiF and loF and rp.get('F_c')) else 100 * (hiF - loF) / rp['F_c']})
         A.append((k, ft, {'S': aS, 'F': aF}, b.get('asof'), dict(now=aS, ext_hi=hiS, ext_lo=loS, park=base['park'])))
-    b = board('b1540')
+    b = board('b1540') if pre else None
     if b:
         ob = b.get('observed') or {}; own_d = ob.get('오늘 코스피200(%)'); fl = ob.get('마감 직전 선물(15:34)'); aF = 100 * (fl / F_c2 - 1) if fl and F_c2 else None
         if own_d is not None: A.append(('b1540', dict(base, S1530=own_d, rng_d=ob.get('오늘 하루 폭(%)'), basF=None if aF is None else aF - own_d), {'S': own_d, 'F': aF}, b.get('asof'), {}))
@@ -484,11 +520,12 @@ def draw(verbose=False):
         out = []
         for key, ft, av, asof, hs in A:
             a = dict(key=key, label=LAB[key], asof=asof, S=_pred(P, key, 'S', ft, av['S'], cid), F=_pred(P, key, 'F', ft, av['F'], cid))
+            a['use'] = (P['models'].get(f'{key}|S|reg') or P['models'].get(f'{key}|S|eve') or {}).get('use')
             if not cid: a['hl'] = _hl(P, key, hs)
             if a['S'] or a['F']: out.append(a)
         return out
     lv = {}
-    L = (pre.get('ladders') or {})
+    L = ((pre or eve or b20 or {}).get('ladders') or {})
     for side, k in (('hi', 'S_c_up'), ('lo', 'S_c_dn')):
         if k in L and L[k].get('q'): lv[side] = L[k]['q']
     res = dict(src='기록', built=now().strftime('%Y-%m-%d %H:%M KST'), for_date=d, base=dict(S_c=S_c, F_c=F_c2 or F_c), anchors=anchors(), levels=lv, buckets=BUCK,
@@ -499,6 +536,8 @@ def draw(verbose=False):
     os.makedirs(LOGD, exist_ok=True); lf = os.path.join(LOGD, d + '.json')
     try: old = json.load(open(lf, encoding='utf-8'))
     except Exception: old = {}
+    try: pj = json.load(open(os.path.join(OUT, 'path.json'), encoding='utf-8')); res['prev_day'] = pj['for_date'] if pj.get('for_date') and pj['for_date'] < d else pj.get('prev_day')
+    except Exception: pass
     if old.get('src') == '기록':                             # 고정: 한 번 그린 판은 다시 그리지 않는다(06:50판만 그래프가 시작되는 08:00 전까지 고칠 수 있음)
         fz = now().strftime('%Y-%m-%d %H%M') >= d + ' 0800'
         def keep(new, prev):

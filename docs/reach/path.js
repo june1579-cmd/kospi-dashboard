@@ -100,9 +100,14 @@
     svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); svg.addEventListener('pointerleave', () => { tip.hidden = true; xh.setAttribute('opacity', 0); });
   }
 
+  // 첫 그림 = 06:50판(있으면). 06:50판 전에는 전날 그림(16:20·20:10판) 가운데 처음 것.
+  const firstIdx = (A) => { const i = A.findIndex((a) => a.key === 'pre'); return i >= 0 ? i : 0; };
+  const nm0 = (a) => (a.key === 'pre' ? `첫 그림(${a.label})` : `전날 그림(${a.label})`) + (a.use === '폭만' ? ' · 폭만' : '');
   function curvesOf(L, anchors, color, nameFn, opt = {}) {
-    // 첫 그림(고정) + 새 판마다 덧그림(옛 것일수록 흐리게). 띠는 첫 그림과, 구간마다 가장 최근 판에만.
-    const A = (anchors || []).filter((a) => prep(a).length), out = []; if (!A.length) return out;
+    // 첫 그림(고정) + 새 판마다 덧그림(옛 것일수록 흐리게). 띠는 첫 그림과, 구간마다 가장 최근 판에만. 첫 그림 앞의 전날 그림은 회색 점선.
+    const A0 = (anchors || []).filter((a) => prep(a).length), out = []; if (!A0.length) return out;
+    const f = firstIdx(A0), A = A0.slice(f);
+    if (!opt.noOver) A0.slice(0, f).forEach((a, i) => out.push({ kind: 'prev', name: `전날 그림(${a.label})${a.use === '폭만' ? ' · 폭만' : ''}`, tag: i === f - 1 ? '전날' : null, color: 'var(--tx2)', segs: prep(a), band: false, w: 1.25, op: 0.75, dash: true }));
     out.push({ kind: opt.kind || 'first', name: nameFn(A[0], 'first'), tag: opt.tag ? opt.tag(A[0], 'first') : null, color, segs: prep(A[0]), band: opt.band !== false, w: 2, dash: !!opt.dash });
     if (opt.noOver || A.length < 2) return out;
     const lastOf = {}; A.slice(1).forEach((a, i) => prep(a).forEach((s) => { lastOf[s.seg] = i; }));
@@ -114,11 +119,12 @@
   function draw() {
     const L = P.L, E = P.E || {}; if (!L) return;
     const A = L.anchors || [], last = A[A.length - 1], isToday = P.date === P.today;
-    $('p-sub').textContent = `${L.for_date} · ${L.src === '기록' ? '그날 실제로 그린 기록' : '재계산(그날 전까지 자료로만 다시 그림)'} · 전날 종가 대비 % (오른쪽 눈금 = 지수)` + (L.built && L.src === '기록' ? ` · 첫 그림 ${String(L.first_built || L.built).slice(11, 16)} · 마지막으로 그린 시각 ${String(L.built).slice(11, 16)}` : '');
-    const main = curvesOf(L, A, 'var(--s1)', (a, k) => (k === 'first' ? `첫 그림(${a.label})` : `새 판(${a.label})`), { lastColor: 'var(--s2)', noOver: !P.mid, tag: (a, k) => (k === 'first' ? '첫 그림' : a.label) });
+    $('p-sub').textContent = `${L.for_date} · ${L.src === '기록' ? '그날 실제로 그린 기록' : '재계산(그날 전까지 자료로만 다시 그림)'} · 전날 종가 대비 % (오른쪽 눈금 = 지수)` + (L.built && L.src === '기록' ? ` · 처음 그린 시각 ${String(L.first_built || L.built).slice(11, 16)} · 마지막으로 그린 시각 ${String(L.built).slice(11, 16)}` : '');
+    const main = curvesOf(L, A, 'var(--s1)', (a, k) => (k === 'first' ? nm0(a) : `새 판(${a.label})${a.use === '폭만' ? ' · 폭만' : ''}`), { lastColor: 'var(--s2)', noOver: !P.mid, tag: (a, k) => (k === 'first' ? (a.key === 'pre' ? '첫 그림' : '전날 그림') : a.label) });
     (L.merged || []).forEach((mg) => curvesOf(L, mg.anchors, 'var(--s3)', (a, k) => `승인된 후보 · ${mg.label} (${a.label})`, { kind: 'extra', band: false, noOver: true, dash: true, tag: () => '후보' }).forEach((c) => main.push(c)));
-    let leg = `<span><i style="border-color:var(--tx)"></i>실제${isToday && P.live && P.live.d === P.today ? '(실시간)' : ''}</span><span><i style="border-color:var(--s1)"></i>첫 그림 — 06:50판, 고정</span><span><i class="b" style="background:var(--s1)"></i>10~90% 범위</span>`;
-    if (P.mid && A.length > 1) leg += `<span><i style="border-color:var(--s2)"></i>새 판 덧그림 — 최근 ${esc(last.label)}${A.length > 2 ? ', 옛 판은 흐리게' : ''}</span>`;
+    let leg = `<span><i style="border-color:var(--tx)"></i>실제${isToday && P.live && P.live.d === P.today ? '(실시간)' : ''}</span><span><i style="border-color:var(--s1)"></i>${A.length && A[firstIdx(A)].key !== 'pre' ? `전날 그림 — ${esc(A[firstIdx(A)].label)} (06:50판이 나오면 바뀜)` : '첫 그림 — 06:50판, 고정'}</span><span><i class="b" style="background:var(--s1)"></i>10~90% 범위</span>`;
+    if (P.mid && firstIdx(A) > 0) leg += `<span><i class="d" style="border-color:var(--tx2)"></i>전날 그림(16:20·20:10판)</span>`;
+    if (P.mid && A.length - firstIdx(A) > 1) leg += `<span><i style="border-color:var(--s2)"></i>새 판 덧그림 — 최근 ${esc(last.label)}${A.length > 2 ? ', 옛 판은 흐리게' : ''}</span>`;
     if ((L.merged || []).length) leg += `<span><i class="d" style="border-color:var(--s3)"></i>승인된 후보</span>`;
     if (P.inst === 'S' && L.levels && L.levels.hi) leg += `<span><i class="d" style="border-color:var(--tx2)"></i>고가·저가 예상(중간값)</span>`;
     $('p-leg').innerHTML = leg; chart($('p-chart'), L, main, '예측 그래프');
@@ -133,7 +139,7 @@
       $('p-hl').innerHTML = h + '</div>';
       if (hl) hlTxt = `${esc(hl.label)} 기준으로 오늘 고가가 이미 나왔을 확률 ${hl.hl.hi.done}%, 저가 ${hl.hl.lo.done}%. `;
     } else $('p-hl').innerHTML = '';
-    $('p-note').innerHTML = `가운데 선 = 그 시각 값의 중간 예상, 띠 = 10~90% 범위(10번 중 8번 들어오도록 맞춘 폭). <b>첫 그림(06:50판)은 장 전에 그려 고정</b>하고 이것으로 채점합니다. 새 판(08:10·09:10·10:00·13:00·14:50·15:40)이 나오면 그 시각 뒤만 주황 선으로 덧그리고 옛 선은 흐리게 남깁니다. `
+    $('p-note').innerHTML = `가운데 선 = 그 시각 값의 중간 예상, 띠 = 10~90% 범위(10번 중 8번 들어오도록 맞춘 폭). <b>첫 그림(06:50판)은 장 전에 그려 고정</b>하고 이것으로 채점합니다. 다음 거래일 그래프는 전날 16:20판(오늘 등락·폭)과 20:10판(야간선물 20시·저녁 묶음)으로 먼저 그리고, 06:50판이 나오면 회색 점선으로 남깁니다. '폭만' = 그 판의 방향 자료가 시험을 통과하지 못해 가운데 선을 기울이지 않고 범위만 그린 것(전날 판·09:10판 이후). 새 판(08:10·09:10·10:00·13:00·14:50·15:40)이 나오면 그 시각 뒤만 주황 선으로 덧그리고 옛 선은 흐리게 남깁니다. `
       + (P.inst === 'S' ? '08:00~08:50과 20:00은 지수가 없어 NXT 대형주 30종목 묶음이며, 저녁은 20:00 끝 값만 예측합니다(세로 막대). ' : '15:45~18:00은 거래가 없어 비어 있습니다. ')
       + (P.inst === 'S' && src ? `시간대 표는 장 전 예상(30분 칸마다 %)${(L.hl || {}).hi != null ? ', 굵은 테두리 = 실제 고가·저가가 나온 칸' : ''}. ` : '') + hlTxt + `${esc(L.grade || (E.meta || {}).grade || '')} · 투자 권유 아님`;
     cand(L, E); evalBox(E); table(L, main);
@@ -148,8 +154,8 @@
         + (appr ? '승인되어 위 본 그래프에 초록 점선으로 합쳐 그립니다.' : pass ? '<b>통과했습니다 — 승인을 기다립니다.</b> Claude 대화에 “후보 승인”이라고 말씀하시면 본 그래프에 다른 색(초록 점선)으로 합쳐 그립니다.' : '아직 통과 전이라 본 그래프에는 넣지 않고, 아래에 따로 그려 매일 나란히 채점합니다. 통과하면 승인 요청을 보냅니다.')
         + ((cd.missing || []).length ? ` · 오늘 값이 없는 자료 ${cd.missing.length}개는 평소 값으로 대신함` : '') + '</p><div class="pleg"><span><i style="border-color:var(--tx)"></i>실제</span><span><i style="border-color:var(--s3)"></i>후보 — 첫 그림</span><span><i class="b" style="background:var(--s3)"></i>후보 10~90%</span><span><i class="d" style="border-color:var(--s1)"></i>본 모형 첫 그림</span></div><div class="pc" id="p-chart2"></div>';
       el.innerHTML = h + '<div id="p-cmp"></div>';
-      const cv = curvesOf(L, cd.anchors, 'var(--s3)', (a, k) => `후보 ${k === 'first' ? '첫 그림' : '최근 판'}(${a.label})`, { noOver: true, tag: () => '후보' });
-      const base = curvesOf(L, L.anchors, 'var(--s1)', (a) => `본 모형 첫 그림(${a.label})`, { kind: 'extra', band: false, dash: true, noOver: true, tag: () => '본 모형' });
+      const cv = curvesOf(L, cd.anchors, 'var(--s3)', (a) => `후보 ${a.key === 'pre' ? '첫 그림' : '전날 그림'}(${a.label})`, { noOver: true, tag: () => '후보' });
+      const base = curvesOf(L, L.anchors, 'var(--s1)', (a) => `본 모형 ${a.key === 'pre' ? '첫 그림' : '전날 그림'}(${a.label})`, { kind: 'extra', band: false, dash: true, noOver: true, tag: () => '본 모형' });
       chart($('p-chart2'), { ...L, levels: null }, cv.concat(base), '후보 모형 그래프');
       // 나란히 채점: 최근 20일 요약 + 날짜별(06:50판)
       const I = P.inst, nm = I === 'S' ? '현물' : '선물', s0 = (E.sum20 || []).filter((r) => r.inst === nm), s1 = ((E.cand_sum20 || {})[cd.id] || []).filter((r) => r.inst === nm);
@@ -200,7 +206,7 @@
   async function load(first) {
     try { P.T = await J('data/path.json'); P.today = P.T.for_date; } catch (e) { P.T = null; }
     try { P.E = await J('data/path_eval.json'); } catch (e) { P.E = P.E || {}; }
-    const ds = [...new Set([...(P.E.days || []).map((r) => r.date), ...(P.today ? [P.today] : [])])].sort().reverse(), sel = $('p-date');
+    const ds = [...new Set([...(P.E.days || []).map((r) => r.date), ...(P.today ? [P.today] : []), ...(P.T && P.T.prev_day ? [P.T.prev_day] : [])])].sort().reverse(), sel = $('p-date');
     if (!ds.length) { $('p-sub').textContent = '예측 그래프 자료가 아직 없습니다(평일 16:35 학습 뒤 생깁니다).'; return; }
     const cur = first ? ds[0] : (P.date || ds[0]); sel.innerHTML = ds.map((d) => `<option value="${d}"${d === cur ? ' selected' : ''}>${d}${d === P.today ? ' (최근)' : ''}</option>`).join('');
     if (first || cur === P.today) await pick(cur);

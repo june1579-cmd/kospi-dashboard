@@ -147,8 +147,12 @@ def main(out):
         sets = []; T = rd('path.json')
         logs = sorted(glob.glob(os.path.join(R, 'path_log', '*.json')))
         if T: sets.append(T)
+        if T and T.get('prev_day'):                                  # 16:20 뒤: 다음 거래일 그림 + 오늘(실제가 붙기 전이어도) 그림
+            fp = os.path.join(R, 'path_log', T['prev_day'] + '.json')
+            if os.path.exists(fp): sets.append(json.load(open(fp, encoding='utf-8')))
         for f in reversed(logs):
             L = json.load(open(f, encoding='utf-8'))
+            if any(x.get('for_date') == L.get('for_date') for x in sets[1:]): break
             if L.get('actual'):
                 if T and L.get('for_date') == T.get('for_date'): sets[0] = dict(T, actual=L['actual'], hl=L.get('hl'))
                 else: sets.append(L)
@@ -159,8 +163,9 @@ def main(out):
             d = L['for_date']; pa(f'{d}|머리', dict(src=L.get('src'), built=L.get('built'), first_built=L.get('first_built'), base=L.get('base'), levels=L.get('levels'), buckets=L.get('buckets'), hl=L.get('hl'),
                                                    cand=None if not L.get('cand') else dict(id=L['cand'].get('id'), label=L['cand'].get('label')), merged=[dict(id=m['id'], label=m['label']) for m in L.get('merged') or []]))
             for kind, A in [('본', L.get('anchors') or []), ('후보', (L.get('cand') or {}).get('anchors') or [])] + [('승인:' + m['id'], m.get('anchors') or []) for m in L.get('merged') or []]:
-                for a in (A if kind == '본' else A[:1]):          # 후보·승인된 후보는 첫 그림만(나란히 채점하는 것이 첫 그림)
-                    pa(f"{d}|곡선|{kind}|{a['key']}", dict(label=a.get('label'), S=segs(a, 'S'), F=segs(a, 'F'), hl=a.get('hl')))
+                fi = next((i for i, a in enumerate(A) if a['key'] == 'pre'), 0)   # 첫 그림 = 06:50판(있으면), 없으면 전날 그림 가운데 처음 것
+                for a in (A if kind == '본' else A[fi:fi + 1]):   # 후보·승인된 후보는 첫 그림만(나란히 채점하는 것이 첫 그림)
+                    pa(f"{d}|곡선|{kind}|{a['key']}", dict(key=a['key'], label=a.get('label'), use=a.get('use'), S=segs(a, 'S'), F=segs(a, 'F'), hl=a.get('hl')))
             for I in 'SF':
                 for x in (L.get('actual') or {}).get(I) or []:
                     if any(v is not None for v in x['v']): pa(f"{d}|실제|{I}|{x['seg']}", dict(t0=x['t'][0], n=len(x['t']), v=x['v']))

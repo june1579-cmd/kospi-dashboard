@@ -78,6 +78,7 @@ jobs:
           git pull -q --rebase || true
           rm -f /tmp/path_alert.txt
           python reach/path.py --fit --bars _bars/bars --deriv _deriv/deriv/data --alert /tmp/path_alert.txt
+          python reach/path.py --draw || true   # 새 모형으로 오늘(또는 16:20 뒤면 다음 거래일) 그래프를 다시 그림 — 이미 그린 판은 고정
           git add -A reach/out docs/reach/data 2>/dev/null || true
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "예측 그래프 모형·채점 $(date '+%Y-%m-%d %H:%M')"
