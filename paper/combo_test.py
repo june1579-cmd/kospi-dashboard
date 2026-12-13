@@ -119,6 +119,7 @@ def run_opt(X, d, side, t, pat):
             if pat == 'C': m = (f.l[i0:i1] <= f0 * 0.99) if side > 0 else (f.h[i0:i1] >= f0 * 1.01)
             else:
                 lv = f.pc * (1 + 0.01 * side); m = (f.h[i0:i1] >= lv) if side > 0 else (f.l[i0:i1] <= lv)
+                if side * (f0 - lv) >= 0: m = m & False            # 들어갈 때 이미 그 자리를 지나 있으면 목표 없이 시간으로만 나온다(ETF·선물 쪽 가상 체결과 같은 약속)
             if m.any(): t_trig = hms(sec(int(f.t[i0 + int(m.argmax())])) + 60)
     kt = tp = None
     if pat in ('B', 'C'):                                        # 비용을 빼고도 기초자산 기준 +1% 가 남는 프리미엄에 지정가 매도
