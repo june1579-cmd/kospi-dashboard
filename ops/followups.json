@@ -11,6 +11,8 @@
   {"id": "U-1210-4", "due": "2026-12-14", "what": "intraday-flow 장중 30분 커밋마다 flow/날짜/*_x.csv 가 바뀌는지", "expect": "30분 커밋 뒤에도 수집 파일이 이어서 쌓임(끊김 0)"},
   {"id": "U-1211-17", "due": "2026-12-14", "what": "예약 작업 '통합 결론 대시보드 갱신' 06:48·16:48 실행 기록과 claude.ai 통합 결론 판(579a514a…)의 data/verdict.json built", "expect": "두 실행 성공(또는 '변경 없음'), claude.ai 판 built 가 웹판 docs/verdict/data/verdict.json built 와 하루 안"},
   {"id": "U-1211-15", "due": "2026-12-15", "what": "예약 작업 '대시보드 연구소 총괄'(Opus 5.5) 12/14 22:40 실행과 12/15 00:10 대체 확인 기록, lab-data 완료 표식", "expect": "22:40 실행 성공(사용량 한도 실패 아님), 00:10 대체 확인 '대체 불필요', 완료 표식 by '총괄(Opus 5.5)'"},
-  {"id": "U-1210-1", "due": "2026-12-15", "what": "예약 작업 '태양·그림자 자료 넓히기(폴더 연결)' 실행 기록(06:21·21:21)과 lead-data 'PC 분봉' 커밋, PC 진행 알림(datahub-data status.json pc)", "expect": "PC 에 12/11 뒤 분봉이 생긴 날이면 작업이 스스로 옮겨 lead-data 커밋·lead.json days 248 넘게 · 마지막 실행 1분 넘음. PC 에 새 날이 없으면 '새 날 없음' 보고(해당 없음으로 적고 5거래일까지 미룸) · 다시 꺼졌으면(device_absent) 그 사실을 적음"}
+  {"id": "U-1210-1", "due": "2026-12-15", "what": "lead-bars 12/14 20:07 실행(gh run list -w lead-bars)과 lead-data 'bars' 새 커밋, docs/lead/data/lead.json data.days·last", "expect": "12/11·12/14 두 날 묶음이 올라감(실행 80분 안, 받지 못함 5% 미만) · lead.json days 248 → 250 · last 20261214 · 20:30 뒤에 올렸으면 lead 다시 계산이 돎 — 넓히기 예약 작업은 꺼진 그대로"},
+  {"id": "U-1213-11", "due": "2026-12-15", "what": "다음 judge 계산 뒤 docs/judge/data/daily.json 의 verdict 칸", "expect": "'장 마감 뒤 — 밤사이 판 · 1거래일 뒤' acc 42.9%(21건)·cover 76.5%(n_cover 17), '2~10거래일 뒤' 33.3%(66건)·cover 100%(52) — 그 뒤 새로 채점된 줄이 있으면 그만큼 바뀜, 아침 판 두 칸은 그대로"},
+  {"id": "U-1211-11", "due": "2026-12-15", "what": "docs/theme/data/theme.json score.vs_base 의 pass_rule·h30·h60(imp_lb·imp_h1·imp_h2·checks·need_days)과 웹판·claude.ai 테마 강세 '기준선과 견주기' 표", "expect": "pass_rule 26일·0.9%·4.2%·절반 요구, rule_note 없음(잠금 값 같음), 지금은 날 수가 모자라 '관찰'·통과까지 남은 날 표시, 통과 기준을 만든 방법 표가 펼쳐짐"}
  ]
 }
