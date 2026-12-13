@@ -106,7 +106,8 @@ def main():
            'rows': rows, 'built': time.strftime('%Y-%m-%d %H:%M:%S')}
     lock = []
     if A.lock and os.path.exists(A.lock):
-        for c in json.load(open(A.lock, encoding='utf-8')):
+        lk = json.load(open(A.lock, encoding='utf-8')); lk = lk.get('candidates', []) if isinstance(lk, dict) else lk
+        for c in lk:
             k = (c['shares'], c['hv'], c['win'], c['side'], c['avg'], c.get('mv', 0)); r = R.get(k)
             lock.append(dict(c, **({'found': False} if r is None else dict(r, found=True))))
     res['lock'] = lock
