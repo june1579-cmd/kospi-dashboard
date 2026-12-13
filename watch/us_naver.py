@@ -6,11 +6,11 @@
   → 네이버 목록에서 짝을 찾아 표로 둔다.
 길: ① 네이버 거래소별 종목 목록(뉴욕·아멕스·나스닥)과 미국 ETF 목록을 100개씩 넘기며 한 번에
     ② 그래도 없는 종목만 네이버 자동완성으로 앞 기호(BRK/B → BRK)를 물어 짝을 찾음 — 한 번에 최대 900번, 0.3초 간격.
-       찾은 것은 표에 두고 다음 날 다시 묻지 않음 · 못 찾으면 ''(네이버에 없음 → 웹판은 네이버 검색)로 적고 다음 날 다시 물음
+       찾은 것은 표에 두고 다시 묻지 않음 · 못 찾으면 ''(네이버에 없음 → 웹판은 네이버 검색)로 적고 다음에 돌릴 때 다시 물음
        · 자동완성이 잠깐 안 되면 '없음'으로 적지 않음(FULL=1 이면 처음부터 다시)
 나오는 것: docs/watch/data/us_naver.json {asof, n, m: {기호: 네이버 코드 | ''}} — 나스닥은 규칙(기호.O)과 다른 것·없는 것만, 뉴욕·아멕스는 전부.
 웹판은 칸에 뉴욕·아멕스 종목이 있을 때만 이 파일을 받는다. 조회만(네이버 공개 시세 화면이 쓰는 주소), 로그인·키 없음.
-쓰기: python watch/us_naver.py [나올 파일]   (워크플로 watch-naver 가 매일 한국 08:43 — 새 종목만 물음)"""
+쓰기: python watch/us_naver.py [나올 파일]   (워크플로 watch-naver — 2026-12-13 사용자 "매일 다시 확인하지마 필요하면 다시 진행": 예약 없이 필요할 때만 손으로)"""
 import json, os, random, re, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

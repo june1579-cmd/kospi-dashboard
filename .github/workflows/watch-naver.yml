@@ -1,13 +1,12 @@
 # 관심 41칸 — 미국 종목 네이버 증권 차트 코드표(2026-12-13 사용자 "종목명을 찍으면 … 차트 open" → "네이버로 진행").
 # 칸 이름을 누르면 네이버 차트를 여는데, 뉴욕·아멕스·우선주는 네이버 코드가 기호만으로 안 정해져 표로 둔다(watch/us_naver.py 머리말).
 # 조회만(네이버 공개 시세 주소) · 키·비밀값 없음 · 다른 수집 작업과 따로 돈다.
+# 2026-12-13 사용자 "매일 다시 확인하지마 필요하면 다시 진행" — 예약 없음, 필요할 때만 손으로(Actions → watch-naver → Run workflow).
 name: watch-naver
 on:
   workflow_dispatch:
     inputs:
       full: {description: '1 = 처음부터 다시(네이버에 없다고 적어 둔 것도 다시 물음)', default: '0'}
-  schedule:
-    - cron: '43 23 * * *'      # 매일 한국 08:43 — 낮 첫 토막(07:56)이 미국 목록을 새로 받은 뒤, 새 종목만 묻는다
 permissions:
   contents: write
 concurrency:
