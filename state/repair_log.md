@@ -2,6 +2,34 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-13 09:49~09:52 KST · upgrade:U-1213-2 · U-1213-3 · 업그레이드 2건(선물옵션 build 취소 · 통합 결론·테마 앞 실행 확인)
+
+- **열린 요청 2건 모두 처리**: 고장 요청 없음, 모의투자 연구소 항목 없음. `created` 같아 번호 순서(U-1213-2 → U-1213-3). 커밋 ece66c2.
+
+### U-1213-2 · 선물옵션·미국 옵션 — 늦은 예약이 취소된 뒤에도 build 가 끝까지 돎(위험 낮음)
+- **문제**: U-1203-3 으로 build 에 넣은 깨우기 중복 확인(guard)이 실행을 취소해도 build 가 멈추지 않음(7일 50번·약 233분, 시각만 바뀐 main 커밋).
+- **원인**: build 작업 `if` 가 `always()` 로 시작 — GitHub 는 취소 때 돌고 있는 작업의 if 를 다시 따져 참이면 멈추지 않음.
+- **한 일**: `do` 그대로 `always()` 한 단어만 `!cancelled()` 로(주석에 날짜·번호).
+- **확인**: ① `yaml.safe_load` 읽힘, GitHub 워크플로 상태 `active`(push 뒤). ②~⑤(늦은 예약 실행의 build 단계 cancelled·3분 이하·커밋 없음, 깨우기·workflow_run 실행은 그대로 성공, ops-audit 중앙값 3분 아래)는 다음 늦은 예약 실행·다음 ops-audit 에서. fo-dashboard 는 손으로 돌리지 않음(KIS 조회·커밋이 생김 — `do` 의 하지 말 것).
+
+### U-1213-3 · 통합 결론 — 앞 실행이 취소·건너뜀이어도 verdict·theme 가 돎(위험 낮음)
+- **문제**: verdict(7일 약 189번)·theme(약 25번) workflow_run 실행이 앞 실행 skipped·깨우기 중복 정리 cancelled 뒤에도 헛계산.
+- **원인**: 두 파일의 build 작업에 앞 실행 결과를 보는 조건이 없음.
+- **한 일**: `do` 그대로 두 파일 build 작업에 `if` 한 줄 추가(이전 if 없음) — 앞 실행이 skipped 이거나 schedule 로 시작해 cancelled 일 때만 건너뜀.
+- **확인**: ① 두 파일 yaml 읽힘, GitHub 상태 둘 다 `active`. theme.yml 이 바뀌어 push 로 돈 theme 실행 49047752325 success(push 는 조건 참 → 그대로 돎). ②~④(다음 평일 24시간 workflow_run 실행의 skipped/success 갈림, verdict.json·theme.json 갱신 시각, 감시 run:verdict·run:theme)는 다음 평일에.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `fo-dashboard.yml` build `if` | `always() && (… workflow_run.conclusion == 'success')` | `!cancelled() && (… workflow_run.conclusion == 'success')` |
+| `verdict.yml` build `if` | 없음(늘 돎) | `event_name != 'workflow_run' \|\| !(앞 conclusion == 'skipped' \|\| (앞 conclusion == 'cancelled' && 앞 event == 'schedule'))` |
+| `theme.yml` build `if` | 없음(늘 돎) | 위와 같음 |
+| krx·open 작업 · guard 단계 · cron · concurrency · 한국투자·KRX 단계 · `fo/`·`verdict/`·`theme/` 계산 코드 · 깨우기 표 · verdict 예비 예약 · money.yml | 그대로 | 수정 없음 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(값·카톡·예약 시각 변화 없음) |
+| `ops/upgrade_queue.json` U-1213-2 · U-1213-3 | open | done |
+| 수리 요청 `upgrade:U-1213-2` · `upgrade:U-1213-3` | 열림 | `ops-sync` 가 queue push 를 받아 뺌(직접 고치지 않음) |
+
+- **알아 두실 것**: 앞으로 Actions 목록에 verdict·theme 의 'skipped'(몇 초) 실행이 늘어나는 것은 정상입니다. 같은 꼴의 us-walls·occ-walls·audit(U-1213-1)·money(U-1213-4)는 승인 항목이라 이번에 손대지 않았습니다.
+
 ## 2026-12-12 09:49~09:52 KST · upgrade:U-1212-2 · 업그레이드 U-1212-2 · X-Ray 신호 검증
 
 - **열린 요청 1건 처리**: 고장 요청 없음, 모의투자 연구소 항목 없음.

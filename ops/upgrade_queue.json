@@ -1622,34 +1622,34 @@
   {
    "id": "U-1213-2",
    "created": "2026-12-13 08:51",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "선물옵션·미국 옵션",
    "kind": "고장",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "U-1203-3 효과 없음 — 선물옵션 늦은 예약이 '취소'된 뒤에도 끝까지 계산·커밋(7일 50번)",
    "evidence": "U-1203-3(12/03 done, 위험 낮음)이 build 작업에 깨우기 중복 확인을 넣었지만 build 의 `if: ${{ always() && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}`(fo-dashboard.yml 152줄) 때문에 guard 가 실행을 취소해도 build 가 멈추지 않음. 예: 48968543199(12/12 20:25 시작) — guard 로그 '예약 37 21 * * 1-5 원래 시각 12/11 21:37 UTC · 829분 늦게 옴 · 깨우기 장치가 이미 돌림(실행 48915141438) → 이 실행 취소'(120초 기다림) 뒤에도 미국 공개 자료 수집·야간선물 시각별 값(한국투자 1분봉)·지표 계산·결과 저장(main) 단계가 모두 success, 20:30 커밋 8bf9fff, 실행 결과만 cancelled. 12/06~12/13 예약 취소 50번 모두 2.6~6.4분(중앙 4.7분·합 232.8분) 돌았고 12/10~12/13 29번은 끝나는 시각마다 main 커밋(24시간(12/12 08:30~12/13 08:30) '선물옵션 대시보드' 커밋 10번 중 9번 — 12:30·13:13·15:47·16:15·17:17·18:35·19:39·20:30·01:11). 바뀐 것은 docs/fo/data/tables.json·fo/data/status.json·pred_log.csv 의 made_kst 등 시각(12/10 10:00·10:29·13:34, 12/11 12:38·13:26 pred_log diff — 예측 값 그대로). 장중 늦은 실행(12/10 09:57·10:29·13:30·14:12, 12/11 12:36·13:22 등)도 한국투자 1분봉을 부름. 감사(audit_7d)는 이 50번을 dup_cancelled(중복 정리, 정상)로 셈. 작업 단위 always() 가 없는 다른 guard 워크플로(update·watch-rt·judge 등)는 0.4~0.6분 만에 멈춤. GitHub 는 취소 때 돌고 있는 작업의 if 를 다시 따져 always() 면 취소하지 않음.",
    "do": ".github/workflows/fo-dashboard.yml build 작업 if 의 `always()` 한 단어만 `!cancelled()` 로: `if: ${{ !cancelled() && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}`. krx·open 작업, guard 단계, cron, 한국투자·KRX 단계, fo/ 계산 코드, 깨우기 표는 그대로. open 작업은 guard 앞이라 지금처럼 돎(12/12 20:26 처럼 아침에 실패한 KRX 공개 API 를 다시 받아 준 일이 있어 그대로 둠). 같은 꼴의 us-walls·occ-walls·audit 는 카톡이 걸려 U-1213-1(승인)로 따로.",
    "check": "① python3 -c 로 yaml 읽힘. ② 바꾼 뒤 처음 오는 늦은 예약 실행: build 의 guard 다음 단계들이 cancelled, 실행 약 3분 이하(guard 120초 포함), 그 시각 '선물옵션 대시보드' main 커밋 없음. ③ 깨우기 실행(06:37·09:17·10:47·19:17·20:17·22:36·23:36·01:17·03:17·05:17)과 workflow_run 실행은 지금처럼 build 성공·커밋. ④ krx 작업이 실패·건너뜀이어도 build 는 돎(!cancelled() 는 앞 작업 실패·건너뜀에서도 참). ⑤ 다음 ops-audit: fo-dashboard dup_cancelled 실행 시간 중앙값 4.7 → 3분 아래, 그 시각 커밋 0.",
    "effect": "7일 약 50번·약 233분의 같은 칸 다시 계산 → 0 · main 커밋 주 약 50번 줄어듦(뒤따르는 통합 결론 연쇄 실행도) · 장중 한국투자 추가 호출 0. 화면 값·카톡·예약 시각 변화 없음(값은 깨우기 실행이 그대로 냄).",
-   "result": "",
-   "updated": ""
+   "result": "fo-dashboard.yml build if 의 always() 한 단어만 !cancelled() 로 바꿈(ece66c2). ① yaml 읽힘·GitHub 워크플로 상태 active. ②~⑤(늦은 예약 실행 build 취소·3분 이하·커밋 없음, 깨우기·workflow_run 실행 그대로 성공)는 다음 늦은 예약 실행과 다음 ops-audit 에서 확인.",
+   "updated": "2026-12-13 09:51"
   },
   {
    "id": "U-1213-3",
    "created": "2026-12-13 08:51",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "통합 결론",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "취소·건너뜀으로 끝난 앞 실행 뒤에도 통합 결론·테마 강세 계산이 돎(7일 약 210번)",
    "evidence": "verdict.yml(workflow_run: fo-dashboard·reach-bars·reach·reach-night·intraday-flow·night-rt)·theme.yml(theme-rt·theme-hist·theme-map)은 types [completed] 이고 앞 실행 결과를 보는 조건이 없어, 앞 실행이 깨우기 중복 정리로 취소(cancelled)되거나 통째로 건너뜀(skipped)으로 끝나도 돈다(앞 결과를 보는 곳은 fo-dashboard 152줄뿐). 12/06~12/13 실행을 앞 실행이 끝난 시각과 맞춰 셈(추정): verdict workflow_run 353번 중 앞 실행 cancelled 뒤 약 116번(98분)·skipped 뒤 약 73번(60분) — skipped 는 대개 fo-dashboard 의 workflow_run 이 앞(dashboard-update) 취소로 건너뛴 것. theme workflow_run 51번 중 약 25번(35분)이 theme-rt 늦은 예약 취소(7일 15번) 뒤. 12/12(토) '테마 강세 통계' 커밋 2번(08:59 c6ebfa2·13:24 74025da)은 theme.json 'asof' 만 바뀜. verdict 는 값이 같으면 올리지 않아 커밋은 적음(토요일 1번). 둘 다 비밀값·한국투자·KRX 를 쓰지 않음(감시 why '저장소 자료만 읽어 다시 돌려도 안전').",
    "do": "verdict.yml·theme.yml 의 build 작업에 if 를 더함(이미 있으면 && 로): `if: ${{ github.event_name != 'workflow_run' || !(github.event.workflow_run.conclusion == 'skipped' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.event == 'schedule')) }}` — 앞 실행이 건너뜀이거나 '예약(schedule)으로 시작해 취소'(= 깨우기 중복 정리)일 때만 건너뜀. 앞 실행이 성공·실패이거나 깨우기(workflow_dispatch) 실행의 취소(시간 초과 등)면 지금처럼 돎. verdict 의 예비 예약(06:07·06:55·08:45·16:55·20:50)·push·손 실행, 계산 코드·cron·concurrency 는 그대로. money.yml 은 KRX 로그인이 들어갈 수 있어 따로(U-1213-4, 승인).",
    "check": "① python3 -c 로 두 파일 yaml 읽힘. ② 다음 평일 24시간: verdict·theme 의 workflow_run 실행 가운데 앞 실행이 skipped 이거나 schedule-cancelled 인 것은 conclusion skipped(몇 초), 나머지는 success. ③ docs/verdict/data/verdict.json 이 06:0x(야간선물 마감 반영)·06:4x·08:4x·16:5x·20:5x 에 지금처럼 갱신, docs/theme/data/theme.json 이 theme-rt 깨우기 실행이 끝날 때마다 갱신. ④ 감시 run:verdict·run:theme 문제 없음.",
    "effect": "7일 verdict 약 189번(약 158분)·theme 약 25번(약 35분) 헛계산 → 0, 시각만 바뀐 테마 커밋 줄어듦, Actions 동시 실행 자리 확보. 화면 값·카톡·예약 그대로.",
-   "result": "",
-   "updated": ""
+   "result": "verdict.yml·theme.yml build 작업에 if 추가(앞 실행 skipped 또는 schedule 로 시작해 cancelled 면 건너뜀, ece66c2). ① 두 파일 yaml 읽힘·GitHub 상태 active, theme push 실행이 정상 시작(49047752325). ②~④는 다음 평일 24시간 실행에서 확인.",
+   "updated": "2026-12-13 09:51"
   },
   {
    "id": "U-1213-4",
