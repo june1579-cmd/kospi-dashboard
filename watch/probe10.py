@@ -1,63 +1,73 @@
 #!/usr/bin/env python3
-"""관심 100칸 — 시험 10(2026-12-13 사용자 "종목마다 세력 기준 … 메인 판 잔량 합을 입출강도와 교체"): 조회만, 주문 없음.
-  ① 모의 키 웹소켓이 통합 체결(H0UNCNT0)·통합 호가(H0UNASP0) 등록을 받는지(관심 100칸 입출강도용) — 응답 글만 찍고 곧바로 풂.
-  ② 일봉(FHKST03010100)의 거래대금(acml_tr_pbmn) 단위 — 거래량×종가와 견줘 원인지 백만원인지, 최근 한 달 하루 평균.
-  키·접속 열쇠는 찍지 않는다. 관심 100칸 작업이 도는 시간(평일 07:56~다음 날 01:45)에는 모의 키가 겹치므로 그 밖에만 돌린다."""
-import asyncio, json, os, sys, time
-from datetime import datetime, timedelta, timezone
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
-import requests, websockets
-from reach.kis import KIS
-KST = timezone(timedelta(hours=9))
-CODES = ['005930', '000500', '356680']
+"""관심 41칸 — 시험 10(2026-12-13 사용자 "종목명을 찍으면 다음 주식 종목 차트 open" → "네이버로 진행"): 네이버 증권 차트 주소 규칙 찾기(조회만)
+  ① 네이버 증권 자동완성(ac.stock.naver.com)으로 국내 종목·ETF·지수·선물·미국 종목·세계 지수·금리·원자재의 코드와 주소 꼴
+  ② 미국 목록(docs/watch/data/us_master.json)에서 거래소·종류별 표본을 뽑아 네이버 코드(reutersCode)가 기호·거래소로 정해지는지
+  ③ 후보 차트 주소가 열리는지(상태 코드·마지막 주소·제목)"""
+import json, os, random, re, sys, time, urllib.parse, urllib.request
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+H = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+     'Referer': 'https://m.stock.naver.com/', 'Accept': 'application/json, text/html;q=0.9, */*;q=0.8'}
 
 
-async def ws_probe():
-    key, sec = os.environ.get('KIS_MOCK_APP_KEY'), os.environ.get('KIS_MOCK_APP_SECRET')
-    if not (key and sec): print('모의 키 없음'); return
-    ak = requests.post('https://openapivts.koreainvestment.com:29443/oauth2/Approval', timeout=15,
-                       json={'grant_type': 'client_credentials', 'appkey': key, 'secretkey': sec}).json().get('approval_key')
-    if not ak: print('접속 열쇠 못 받음'); return
-    sm = lambda tr, c, on='1': json.dumps({'header': {'approval_key': ak, 'custtype': 'P', 'tr_type': on, 'content-type': 'utf-8'}, 'body': {'input': {'tr_id': tr, 'tr_key': c}}})
-    subs = [('H0UNCNT0', c) for c in CODES] + [('H0UNASP0', CODES[0])]
-    async with websockets.connect('ws://ops.koreainvestment.com:31000', ping_interval=None, open_timeout=15, max_size=None) as ws:
-        for tr, c in subs: await ws.send(sm(tr, c)); await asyncio.sleep(0.2)
-        end = time.time() + 8; seen = 0
-        while time.time() < end:
-            try: msg = await asyncio.wait_for(ws.recv(), timeout=max(0.1, end - time.time()))
-            except asyncio.TimeoutError: break
-            if msg[:1] in ('0', '1'):
-                p = msg.split('|'); seen += 1
-                if seen <= 3: print('  실시간 자료', p[1], '건수', p[2], '앞 6칸', '^'.join(p[3].split('^')[:6]))
-                continue
-            try: j = json.loads(msg)
-            except Exception: print('  (모르는 글)', msg[:80]); continue
-            h, b = j.get('header') or {}, j.get('body') or {}
-            if h.get('tr_id') == 'PINGPONG': await ws.send(msg); continue
-            print('  등록 응답', h.get('tr_id'), h.get('tr_key'), '·', b.get('rt_cd'), b.get('msg_cd'), b.get('msg1'))
-        for tr, c in subs: await ws.send(sm(tr, c, '2')); await asyncio.sleep(0.1)
-        print('  실시간 자료 받은 수', seen, '(주말·장 밖이면 0 이 정상)')
+def get(u, raw=False):
+    r = urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=12)
+    b = r.read()
+    return (r.status, r.geturl(), b) if raw else json.loads(b)
 
 
-def daily_probe():
-    k = KIS(gap=0.35)
-    if not k.ok(): print('실전 키 없음'); return
-    t = datetime.now(KST); d2 = (t - timedelta(days=1)).strftime('%Y%m%d'); d1 = (t - timedelta(days=45)).strftime('%Y%m%d')
-    for c in CODES:
-        r = k.get('/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice', 'FHKST03010100',
-                  {'FID_COND_MRKT_DIV_CODE': 'J', 'FID_INPUT_ISCD': c, 'FID_INPUT_DATE_1': d1, 'FID_INPUT_DATE_2': d2, 'FID_PERIOD_DIV_CODE': 'D', 'FID_ORG_ADJ_PRC': '0'}, tries=2)
-        rows = [x for x in (r.get('output2') or []) if isinstance(x, dict) and x.get('stck_bsop_date')]
-        print(f'■ {c} 일봉 {len(rows)}줄 · rt_cd {r.get("rt_cd")} {r.get("msg1")}')
-        for x in rows[:3]:
-            vol, cl, val = float(x.get('acml_vol') or 0), float(x.get('stck_clpr') or 0), float(x.get('acml_tr_pbmn') or 0)
-            print(f"   {x['stck_bsop_date']} 종가 {cl:,.0f} 거래량 {vol:,.0f} 거래대금 {val:,.0f} · 거래대금 ÷ (거래량×종가) = {val / (vol * cl) if vol and cl else None}")
-        cut = (t - timedelta(days=30)).strftime('%Y%m%d')
-        m = [float(x.get('acml_tr_pbmn') or 0) for x in rows if cut <= x['stck_bsop_date'] <= d2]
-        if m: print(f'   최근 한 달({cut}~{d2}) {len(m)}거래일 · 하루 평균 거래대금 {sum(m) / len(m) / 1e8:,.1f}억(원 단위라면)')
+def ac(q, target='stock,index,marketindicator'):
+    u = 'https://ac.stock.naver.com/ac?' + urllib.parse.urlencode({'q': q, 'target': target})
+    try:
+        j = get(u)
+        return j.get('items') or []
+    except Exception as e:
+        print('  자동완성 오류', q, str(e)[:80]); return []
 
 
-if __name__ == '__main__':
-    print('지금', datetime.now(KST).strftime('%Y-%m-%d %H:%M KST'))
-    print('① 모의 키 웹소켓 통합 체결·호가 등록'); asyncio.run(ws_probe())
-    print('② 일봉 거래대금 단위'); daily_probe()
-    print('끝.')
+short = lambda x: f"{x.get('code')} {x.get('name')} [{x.get('typeCode')}/{x.get('nationCode')}] r={x.get('reutersCode')} url={x.get('url')}"
+print('① 자동완성 — 코드와 주소 꼴')
+for q in ['삼성전자', '005930', 'KODEX 200', '삼성전자우', '코스피', '코스닥', '코스피200', '코스피200 선물', 'KOSPI200 선물',
+          'AAPL', 'QQQ', 'SOXX', 'NVDA', 'MU', 'SKHY', 'KO', 'SPY', 'BRK.B', 'TSM', 'SOXL',
+          'S&P 500', '다우', '나스닥 종합', '나스닥 100', '러셀 2000', '필라델피아 반도체', 'VIX', '니케이', '토픽스', '항셍', '상해종합',
+          '선전성분', '대만 가권', '니프티', 'ASX 200', '유로스톡스 50', 'DAX', 'FTSE 100', 'CAC 40', '달러인덱스', '미국 10년', 'WTI', '금']:
+    its = ac(q)
+    print(f'■ {q}: ' + (' | '.join(short(x) for x in its[:4]) or '없음'))
+    time.sleep(0.3)
+
+print('\n② 미국 표본 — 네이버 코드 규칙')
+M = json.load(open(os.path.join(ROOT, 'docs/watch/data/us_master.json'), encoding='utf-8'))['s']      # [기호, 한국어, 영어, 거래소, 종류]
+random.seed(13)
+by = {}
+for row in M: by.setdefault((row[3], row[4]), []).append(row)
+samples = []
+for key, rows in sorted(by.items()): samples += random.sample(rows, min(7, len(rows)))
+samples += [r for r in M if '/' in r[0] or '.' in r[0]][:12]
+seen = set(); stat = {}
+for sym, ko, en, x, t in samples:
+    if sym in seen: continue
+    seen.add(sym)
+    q = sym.replace('/', '.')
+    its = [i for i in ac(q, 'stock') if i.get('nationCode') == 'USA']
+    hit = [i for i in its if (i.get('code') or '').upper() == q.upper()] or [i for i in its if (i.get('code') or '').upper().replace('.', '') == q.upper().replace('.', '')]
+    rc = hit[0].get('reutersCode') if hit else None
+    suf = (rc[len(q):] if rc and rc.upper().startswith(q.upper()) else ('?' if rc else '없음'))
+    stat.setdefault(x, {}).setdefault(suf, 0); stat[x][suf] += 1
+    print(f'  {x} {t} {sym:9} → {rc or "-":12} {(hit[0].get("name") if hit else "-")[:24]:24} url={hit[0].get("url") if hit else "-"} 후보 {[i.get("reutersCode") for i in its[:3]]}')
+    time.sleep(0.25)
+print('거래소별 뒤붙이:', json.dumps(stat, ensure_ascii=False))
+
+print('\n③ 차트 주소가 열리는지')
+for u in ['https://m.stock.naver.com/fchart/domestic/stock/005930', 'https://m.stock.naver.com/domestic/stock/005930/total',
+          'https://finance.naver.com/item/fchart.naver?code=005930', 'https://finance.naver.com/item/main.naver?code=005930', 'https://stock.naver.com/domestic/stock/005930',
+          'https://m.stock.naver.com/fchart/domestic/index/KOSPI', 'https://m.stock.naver.com/fchart/domestic/index/KPI200', 'https://m.stock.naver.com/domestic/index/FUT/total',
+          'https://m.stock.naver.com/fchart/domestic/index/FUT', 'https://finance.naver.com/sise/sise_index.naver?code=FUT',
+          'https://m.stock.naver.com/fchart/foreign/stock/AAPL.O', 'https://m.stock.naver.com/worldstock/stock/AAPL.O/total',
+          'https://m.stock.naver.com/fchart/foreign/index/.DJI', 'https://m.stock.naver.com/worldstock/index/.DJI/total']:
+    try:
+        s, final, b = get(u, raw=True)
+        tt = re.search(rb'<title>(.*?)</title>', b, re.S)
+        print(f'  {s} {u} → {final if final != u else "그대로"} · 제목 {tt.group(1).decode("utf-8", "replace").strip()[:40] if tt else "-"} · {len(b)}바이트')
+    except Exception as e:
+        print(f'  오류 {u} {str(e)[:80]}')
+    time.sleep(0.3)
+print('끝.')
