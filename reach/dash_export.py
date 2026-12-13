@@ -139,6 +139,43 @@ def main(out):
                     ja(f'{n}|└ 설명', s['note'])
     except Exception as e:                                   # 띠를 못 만들어도 나머지 CSV 는 그대로 만든다
         print('확정 예측 줄을 만들지 못함:', e)
+    # 「예측 그래프」(2026-12-13): 웹판 docs/reach/path.js 와 같은 값을 info.csv 에 board '예측 그래프' 줄로 싣는다(값 칸 = JSON 글).
+    #   날 = 오늘 그림(path.json)과, 실제 경로가 붙은 가장 최근 날(path_log). 곡선은 5분 간격이라 첫 시각(t0)과 값만 적는다.
+    try:
+        import glob
+        PB = '예측 그래프'; pa = lambda item, value: info.append(dict(board=PB, item=item, value=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, separators=(',', ':')), kind='path', use='n', need='n'))
+        sets = []; T = rd('path.json')
+        logs = sorted(glob.glob(os.path.join(R, 'path_log', '*.json')))
+        if T: sets.append(T)
+        for f in reversed(logs):
+            L = json.load(open(f, encoding='utf-8'))
+            if L.get('actual'):
+                if T and L.get('for_date') == T.get('for_date'): sets[0] = dict(T, actual=L['actual'], hl=L.get('hl'))
+                else: sets.append(L)
+                break
+        def segs(a, I): return [dict(seg=x['seg'], t0=x['t'][0], n=len(x['t']), q10=x['q10'], q50=x['q50'], q90=x['q90']) for x in (a.get(I) or [])]
+        pa('날짜 목록', [x['for_date'] for x in sets])
+        for L in sets:
+            d = L['for_date']; pa(f'{d}|머리', dict(src=L.get('src'), built=L.get('built'), first_built=L.get('first_built'), base=L.get('base'), levels=L.get('levels'), buckets=L.get('buckets'), hl=L.get('hl'),
+                                                   cand=None if not L.get('cand') else dict(id=L['cand'].get('id'), label=L['cand'].get('label')), merged=[dict(id=m['id'], label=m['label']) for m in L.get('merged') or []]))
+            for kind, A in [('본', L.get('anchors') or []), ('후보', (L.get('cand') or {}).get('anchors') or [])] + [('승인:' + m['id'], m.get('anchors') or []) for m in L.get('merged') or []]:
+                for a in (A if kind == '본' else A[:1]):          # 후보·승인된 후보는 첫 그림만(나란히 채점하는 것이 첫 그림)
+                    pa(f"{d}|곡선|{kind}|{a['key']}", dict(label=a.get('label'), S=segs(a, 'S'), F=segs(a, 'F'), hl=a.get('hl')))
+            for I in 'SF':
+                for x in (L.get('actual') or {}).get(I) or []:
+                    if any(v is not None for v in x['v']): pa(f"{d}|실제|{I}|{x['seg']}", dict(t0=x['t'][0], n=len(x['t']), v=x['v']))
+        E = rd('path_eval.json')
+        if E:
+            pa('채점|머리', dict(built=E['meta'].get('built'), data=E['meta'].get('data'), n=E['meta'].get('n'), grade=E['meta'].get('grade'), top=E['meta'].get('top'), timing=dict(n=(E.get('timing') or {}).get('n'), top2_hi=(E.get('timing') or {}).get('top2_hi'), top2_lo=(E.get('timing') or {}).get('top2_lo'),
+                                                                                                                                                              hi=(E.get('timing') or {}).get('hi'), lo=(E.get('timing') or {}).get('lo'), buckets=(E.get('timing') or {}).get('buckets'))))
+            top = E['meta'].get('top'); cs = {(r['key'], r['inst']): r for r in (E.get('cand_sum20') or {}).get(top, [])}
+            pa('채점|최근 20일', [dict(r, cand=cs.get((r['key'], r['inst']))) for r in E.get('sum20') or []])
+            pa('채점|걷기 전진', E.get('results') or [])
+            pa('채점|후보', (E.get('cands') or []) + [dict(id=None, label='—', board=n['board'], status='아직 시험 못 함', note=n['note']) for n in E.get('nohist') or []])
+            cd = {(r['date'], r['key']): r for r in E.get('cand_days') or [] if r.get('cand') == top}
+            pa('채점|날짜별(06:50판)', [dict(date=r['date'], src=r['src'], S=r.get('S'), F=r.get('F'), cS=(cd.get((r['date'], 'pre')) or {}).get('S'), cF=(cd.get((r['date'], 'pre')) or {}).get('F')) for r in (E.get('days') or []) if r['key'] == 'pre'][-15:])
+    except Exception as e:
+        print('예측 그래프 줄을 만들지 못함:', e)
     w(os.path.join(out, 'ladder.csv'), lad); w(os.path.join(out, 'quantiles.csv'), qs); w(os.path.join(out, 'eval.csv'), evr); w(os.path.join(out, 'info.csv'), info)
     w(os.path.join(out, 'hits.csv'), hr); w(os.path.join(out, 'hits_sum.csv'), hs); w(os.path.join(out, 'extra.csv'), ext); w(os.path.join(out, 'eval_intra.csv'), evi)
     print('CSV', {n: os.path.getsize(os.path.join(out, n)) for n in sorted(os.listdir(out)) if n.endswith('.csv')})
