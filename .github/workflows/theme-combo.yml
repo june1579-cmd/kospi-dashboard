@@ -1,0 +1,52 @@
+# 테마 강세 종목 조합 시험(2026-12-13 사용자 요청 — 네 가지 잘 맞는 기준 + 테마 강세 종목, 모의투자 창고에 없는 종목·방향까지)
+#  계산: paper/theme_combo.py
+#    collect — 테마가 강세로 올라선 순간(하루 최대 6번)의 구성 종목(시가총액 큰 순 5개) 1분봉을 한국투자(조회만, 토큰은 보관함 것)에서 받아 theme-bars 가지에 쌓음
+#    test    — 식는 기준을 앞 절반에서 고르고, 그 기준으로 종목 가상 거래(종목 고르기·방향·청산·지수 기준을 겹쳐 비교, 뒤 절반·12월 따로)
+#  읽기만 한다: 모의투자 연구소의 가상 체결·비용 규칙을 쓰고 장부·규칙·등급·웹판은 건드리지 않는다. 주문 없음. 결과는 실행 기록의 첨부 파일(theme-combo).
+#  부르는 길: 손으로만. 카카오톡·KRX 로그인 없음.
+name: theme-combo
+on:
+  workflow_dispatch:
+    inputs:
+      collect: {description: '종목 1분봉 받기(이미 받은 날은 건너뜀)', default: 'true'}
+permissions:
+  contents: write
+concurrency:
+  group: theme-combo
+jobs:
+  combo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/checkout@v4
+        with: {ref: theme-data, path: _td}
+      - uses: actions/checkout@v4
+        with: {ref: reach-bars, path: _bars}
+      - uses: actions/checkout@v4
+        with: {ref: paper-data, path: _pdata}
+      - uses: actions/checkout@v4
+        with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
+      - name: theme-bars 가지 준비
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q _tb && cd _tb
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          if git fetch -q --depth 1 origin theme-bars 2>/dev/null; then git checkout -q -b theme-bars FETCH_HEAD
+          else git checkout -q --orphan theme-bars; echo "# theme-bars — 테마 조합 시험용 종목 1분봉(paper/theme_combo.py collect, 한국투자 조회)" > README.md; git add README.md; git commit -q -m "theme-bars 시작"; fi
+      - name: 종목 1분봉 받기
+        if: ${{ github.event.inputs.collect == 'true' }}
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: python paper/theme_combo.py collect --td _td --tb _tb --gap 0.25 --max-min 150
+      - name: 조합 시험
+        run: timeout 2400 python paper/theme_combo.py test --td _td --tb _tb --bars _bars/bars --pdata _pdata --deriv _deriv/deriv/data --out theme_combo.json
+      - uses: actions/upload-artifact@v4
+        with: {name: theme-combo, path: theme_combo.json, retention-days: 30}
