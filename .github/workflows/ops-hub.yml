@@ -6,7 +6,8 @@
 #       · 자료 수집 현황·감시·대기열 동기화가 끝날 때 · 30분 예비 예약 · 손으로. 겹치면 마지막 것만 돈다.
 # 2026-12-11 업그레이드 요청 U-1210-3(사용자 승인 — 저장소가 하루 +57~86MB): hub-data 에 몰아 올린다(ops/debounce.py).
 #   마지막 올림 뒤 5분이 될 때까지 기다렸다 만들기·올림. 기다리는 동안 새 실행이 오면 앞 실행은 취소되고 마지막 상태만 올라감.
-#   시각 칸만 다른 사본은 올리지 않음(단 60분 넘으면 올림). 총괄 웹판의 진행 표시·실행 기록은 최대 5분(+만들기 1분) 늦게 바뀐다.
+#   시각 칸만 다른 사본은 올리지 않음(단 60분 넘으면 올림). 총괄 웹판의 진행 표시·실행 기록은 최대 10분(+만들기 1분) 늦게 바뀐다.
+# 2026-12-13 업그레이드 요청 U-1213-5 (나)(사용자 승인 — 저장소 1GB 넘음): 기다림 5분 → 10분(올림 횟수 약 절반).
 # KRX·한국투자·카카오톡·비밀값 없음(GitHub 가 준 실행 토큰만). 다른 워크플로를 부르지 않는다. 다시 돌려도 안전하다.
 name: ops-hub
 on:
@@ -37,7 +38,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15   # 2026-12-11 U-1210-3: 몰아 올리기 기다림(최대 5분) 몫을 더함(전: 8)
+    timeout-minutes: 20   # 2026-12-13 U-1213-5: 몰아 올리기 기다림(최대 10분) 몫을 더함(전: 15 · 그 전: 8)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,8 +51,8 @@ jobs:
             docs/ops
             cfclock
             ai_board
-      - name: 몰아 올리기 — 마지막 올림 뒤 5분까지 기다림(U-1210-3)
-        run: python3 ops/debounce.py wait --branch hub-data --min 5
+      - name: 몰아 올리기 — 마지막 올림 뒤 10분까지 기다림(U-1210-3 · U-1213-5)
+        run: python3 ops/debounce.py wait --branch hub-data --min 10
       - name: 연구소 진행 표시 받기(lab-data 가지)
         run: git fetch -q --depth=1 --filter=blob:none origin +lab-data:refs/remotes/origin/lab-data || echo "lab-data 를 받지 못함 — 연구소 표시 없이 진행"
       - name: 만들기

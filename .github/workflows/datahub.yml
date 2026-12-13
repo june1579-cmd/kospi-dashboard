@@ -7,7 +7,8 @@
 # · main 에는 하루 한 번만 올린다(웹판 배포를 늘리지 않으려고) — 나머지는 한 커밋짜리 datahub-data 가지에 덮어쓴다.
 # · 2026-12-11 업그레이드 요청 U-1210-3(사용자 승인 — 저장소가 하루 +57~86MB): datahub-data 에 몰아 올린다(ops/debounce.py).
 #   마지막 올림 뒤 10분이 될 때까지 기다렸다 계산·올림. 기다리는 동안 새 실행이 오면 앞 실행은 취소되고(cancel-in-progress) 마지막 상태만 올라감.
-#   시각 칸만 다른 사본은 올리지 않음(단 60분 넘으면 올림). 웹판 자료 수집 현황·총괄 웹판의 이 자료는 최대 10분(+계산 1~2분) 늦게 바뀐다.
+#   시각 칸만 다른 사본은 올리지 않음(단 60분 넘으면 올림). 웹판 자료 수집 현황·총괄 웹판의 이 자료는 최대 20분(+계산 1~2분) 늦게 바뀐다.
+# · 2026-12-13 업그레이드 요청 U-1213-5 (나)(사용자 승인 — 저장소 1GB 넘음): 기다림 10분 → 20분(올림 횟수 약 절반).
 # · KRX·금투협·한국투자를 부르지 않는다. 비밀값 없음(GitHub 가 준 실행 토큰만). 다른 워크플로를 부르지 않는다.
 name: datahub
 on:
@@ -26,13 +27,13 @@ concurrency:
 jobs:
   status:
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # 2026-12-11 U-1210-3: 몰아 올리기 기다림(최대 10분) 몫을 더함(전: 12)
+    timeout-minutes: 35   # 2026-12-13 U-1213-5: 몰아 올리기 기다림(최대 20분) 몫을 더함(전: 25 · 그 전: 12)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - name: 몰아 올리기 — 마지막 올림 뒤 10분까지 기다림(U-1210-3)
-        run: python ops/debounce.py wait --branch datahub-data --min 10
+      - name: 몰아 올리기 — 마지막 올림 뒤 20분까지 기다림(U-1210-3 · U-1213-5)
+        run: python ops/debounce.py wait --branch datahub-data --min 20
       - run: pip install -q openpyxl
       - name: 지난 결과 받기(바뀐 파일만 다시 읽으려고)
         run: |
