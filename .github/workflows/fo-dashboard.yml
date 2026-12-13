@@ -149,7 +149,7 @@ jobs:
           for i in 1 2 3 4; do git pull --rebase -q origin deriv-research && git push -q origin HEAD:deriv-research && break || sleep 15; done
   build:
     needs: [krx, open]
-    if: ${{ always() && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}   # 2026-12-13 업그레이드 요청 U-1213-2: always() → !cancelled() — 깨우기 중복 확인(guard)이 실행을 취소하면 build 도 멈추게(앞 작업 실패·건너뜀에서는 지금처럼 돎)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     concurrency:
