@@ -1,0 +1,40 @@
+# 수익이 나지 않는 이유 가르기 + 나아지는 길 네 방향 시험(2026-12-13 사용자 요청 — "수익이 나아지지않는 이유를 찾고 나아지기위해 필요한 것을 찾아")
+#  계산: paper/why_test.py — ① 테마 강세 판정을 분봉으로 다시 계산해 강세로 올라선 순간 전부의 앞뒤 값 흐름·들어가는 시각·손익 가르기·네 방향(비용/더 일찍/더 길게/매도·시장 빼기)
+#        ② '잘 맞는 부분' 신호를 1년 전체에서 다시 거래 + 맞힌 것과 벌 수 있는 구간 견주기 + 밤사이·장중 나눠 보기
+#  자료: pc-bars 가지(PC 분봉 수집기 자료를 paper/pc_extract.py 로 줄인 5분 묶음 — 손으로 올림) · theme-data · reach-bars · paper-data · deriv-research
+#  읽기만 한다: 가상 체결·비용 규칙을 그대로 쓰고 장부·규칙·등급·웹판은 건드리지 않는다. 결과는 실행 기록의 첨부 파일(why-test)로만 남긴다.
+#  부르는 길: 손으로만. KRX 로그인·한국투자·카카오톡·비밀값 없음.
+name: why-test
+on:
+  workflow_dispatch:
+    inputs:
+      start: {description: '지수 쪽 시작 날짜', default: '2025-12-01'}
+      end: {description: '지수 쪽 끝 날짜', default: '2026-12-11'}
+permissions:
+  contents: read
+concurrency:
+  group: why-test
+jobs:
+  why:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/checkout@v4
+        with: {ref: pc-bars, path: _pcb}
+      - uses: actions/checkout@v4
+        with: {ref: theme-data, path: _td}
+      - uses: actions/checkout@v4
+        with: {ref: reach-bars, path: _bars}
+      - uses: actions/checkout@v4
+        with: {ref: paper-data, path: _pdata}
+      - uses: actions/checkout@v4
+        with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2 pyarrow
+      - name: 이유 가르기
+        run: timeout 2400 python paper/why_test.py --bars _bars/bars --pdata _pdata --deriv _deriv/deriv/data --td _td --pcb _pcb/b5 --start "${{ github.event.inputs.start }}" --end "${{ github.event.inputs.end }}" --out why_test.json
+      - uses: actions/upload-artifact@v4
+        with: {name: why-test, path: why_test.json, retention-days: 30}

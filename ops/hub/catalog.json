@@ -75,6 +75,7 @@
   "stockpat-rt.yml": {"do": "종목 패턴 실시간 — 종목 추정·가집계·프로그램 중계", "kind": "rt"},
   "stockpat.yml": {"do": "종목 패턴 수집·분석·장부(저녁) + 아침 시장 보정", "kind": "calc"},
   "theme-combo.yml": {"do": "테마 강세 종목 조합 시험(강세로 올라선 순간 진입·식는 기준 청산, 종목 고르기·방향·지수 기준 비교 — 종목 1분봉은 theme-bars 가지) · 손으로만 · 결과는 실행 기록 첨부 파일", "kind": "research"},
+  "why-test.yml": {"do": "수익이 나지 않는 이유 가르기 + 나아지는 길 네 방향 시험(테마 강세 판정을 분봉으로 다시 계산 · 잘 맞는 부분 신호 1년 재시험 — PC 분봉은 pc-bars 가지) · 손으로만 · 결과는 실행 기록 첨부", "kind": "research"},
   "theme-hist.yml": {"do": "테마 강세 과거 일봉·분봉 받기(밤)", "kind": "collect"},
   "theme-map.yml": {"do": "테마·업종 구성표 갱신(네이버·한국투자)", "kind": "collect"},
   "theme-probe.yml": {"do": "테마 강세 자료 경로 시험(저장 없음)", "kind": "test"},
