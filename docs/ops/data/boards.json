@@ -1,5 +1,5 @@
 {
- "built": "2026-12-13 12:21 KST",
+ "built": "2026-12-14 07:20 KST",
  "note": "판별 검증 상태·숫자는 판의 자료 파일에서 매일 다시 읽음(ops/boards.py). 용도 글은 ops/hub/boards_meta.json. 투자 권유 아님.",
  "groups": [
   [
@@ -70,7 +70,7 @@
     ]
    ],
    "flags": [],
-   "fresh": "2026-12-12 06:41",
+   "fresh": "2026-12-14 06:32",
    "src": [
     "docs/verdict/data/verdict.json"
    ],
@@ -131,7 +131,7 @@
     ]
    ],
    "flags": [
-    "선행 지표 칸(지표 매매·위험 점수)이 2026-10-20 뒤 멈춤 — 54일째 그대로 · 화면에 멈춤 표시함(U-1211-8), 계산 되살리기는 사용자 결정 대기"
+    "선행 지표 칸(지표 매매·위험 점수)이 2026-10-20 뒤 멈춤 — 55일째 그대로 · 화면에 멈춤 표시함(U-1211-8), 계산 되살리기는 사용자 결정 대기"
    ],
    "fresh": "2026-12-11 22:26",
    "src": [
@@ -223,7 +223,7 @@
    "flags": [
     "80% 범위가 좁게 나옴: 08:10판·09:10판 — 범위 자동 보정(J-1203-5) 그림자 시험 중"
    ],
-   "fresh": "2026-12-11 16:21",
+   "fresh": "2026-12-14 06:31",
    "src": [
     "docs/reach/data/eval.json",
     "docs/reach/data/eval_intra.json",
@@ -260,7 +260,7 @@
     ]
    ],
    "flags": [],
-   "fresh": "2026-12-12 15:38",
+   "fresh": "2026-12-13 16:49",
    "src": [
     "docs/money/data/money.json"
    ],
@@ -283,17 +283,15 @@
    "facts": [
     [
      "이론",
-     "233개 · 시험 3,490건"
+     "110개 · 시험 110건"
     ],
     [
      "통과 · 관찰 · 미달",
-     "0 · 83 · 3407"
+     "0 · 5 · 105"
     ]
    ],
-   "flags": [
-    "시험이 많을수록 우연히 좋아 보이는 것도 늘어남(다중 시험) — 미리 정한 몇 개 이론으로 줄이는 안 제안"
-   ],
-   "fresh": "2026-12-12 09:54",
+   "flags": [],
+   "fresh": "2026-12-13 20:55",
    "src": [
     "docs/vp/data/vp.json"
    ],
@@ -321,7 +319,7 @@
     ]
    ],
    "flags": [],
-   "fresh": "2026-12-13 07:31",
+   "fresh": "2026-12-13 19:32",
    "src": [
     "docs/ai/data/indicators.json",
     "docs/ai/data/runs.json"
@@ -357,7 +355,7 @@
     ]
    ],
    "flags": [],
-   "fresh": "2026-12-13 09:50",
+   "fresh": "2026-12-13 21:00",
    "src": [
     "docs/theme/data/theme.json"
    ],
@@ -386,11 +384,11 @@
     ],
     [
      "과거 검증 자료",
-     "243일 (20251117~20261203)"
+     "248일 (20251117~20261210)"
     ]
    ],
    "flags": [],
-   "fresh": "2026-12-11 20:34",
+   "fresh": "2026-12-13 18:07",
    "src": [
     "docs/lead/data/lead.json"
    ],
@@ -600,7 +598,7 @@
     ]
    ],
    "flags": [],
-   "fresh": "2026-12-12 23:47",
+   "fresh": "2026-12-13 21:16",
    "src": [
     "docs/datahub/data/status.json"
    ],
@@ -624,7 +622,7 @@
     ]
    ],
    "flags": [],
-   "fresh": "2026-12-13 08:51",
+   "fresh": "2026-12-13 12:52",
    "src": [
     "docs/ops/data/latest.json"
    ],
@@ -641,21 +639,21 @@
    "handled": [
     [
      "넘긴 일",
-     "103건 · 끝 81 · 거둠·거절·실패 7 · 남음 15"
+     "112건 · 끝 93 · 거둠·거절·실패 7 · 남음 12"
     ],
     [
      "끝날 때까지(가운데 값)",
-     "위험 낮음 1.1시간 · 위험 높음 25.0시간(사용자 승인 기다림 포함)"
+     "위험 낮음 1.1시간 · 위험 높음 39.5시간(사용자 승인 기다림 포함)"
     ],
     [
      "승인 기다림",
-     "15건 · 가장 오래 4.4일"
+     "4건 · 가장 오래 5.2일"
     ]
    ],
    "eff": [
     [
      "고친 뒤 효과(운영 숫자, 점검 메모 기준)",
-     "확인 33 · 결과 메모만 32 · 효과 없음 1 · 메모 없음 15"
+     "확인 34 · 결과 메모만 33 · 효과 없음 1 · 메모 없음 25"
     ],
     [
      "판 성적 효과",
@@ -672,7 +670,7 @@
    "handled": [
     [
      "도전자",
-     "21건 · 시험해 탈락 10 · 그림자 3 · 자료 기다림 5 · 대기 2"
+     "23건 · 시험해 탈락 10 · 그림자 3 · 자료 기다림 4 · 대기 3"
     ],
     [
      "그림자 시험",
@@ -718,7 +716,7 @@
    "handled": [
     [
      "심층 연구 기록",
-     "23건 · 연구 줄 38개(waiting 13 · done 9 · doing 6 · todo 5 · dropped 5)"
+     "24건 · 연구 줄 39개(waiting 13 · done 10 · doing 6 · todo 5 · dropped 5)"
     ],
     [
      "다른 에이전트에 넘긴 것",
@@ -768,7 +766,7 @@
    "handled": [
     [
      "7일 GitHub 실행",
-     "3914번 · 성공 99.7% · 실패 10"
+     "4080번 · 성공 99.8% · 실패 10"
     ],
     [
      "감시가 연 문제",
@@ -776,7 +774,7 @@
     ],
     [
      "수리 요청(열림)",
-     "0건"
+     "8건"
     ]
    ],
    "eff": []
@@ -842,7 +840,7 @@
   {
    "id": "U-1211-9",
    "title": "[판 정리] 매물대 — 이론 220개·시험 2,826건에서 통과 0: 미리 정한 소수 이론으로 줄여 다중 시험을 줄이기",
-   "status": "needs_approval",
+   "status": "done",
    "risk": "높음",
    "system": "매물대",
    "where": "ops/upgrade_queue.json"
@@ -850,7 +848,7 @@
   {
    "id": "U-1211-10",
    "title": "[판 정리] 종목 패턴 — 1거래일 '상승 확률 상위 종목'이 매수 후보처럼 보이지 않게, 수급 주체 분석 중심으로",
-   "status": "needs_approval",
+   "status": "done",
    "risk": "높음",
    "system": "종목 패턴",
    "where": "ops/upgrade_queue.json"
@@ -858,7 +856,7 @@
   {
    "id": "U-1211-11",
    "title": "[판 정리] 테마 강세 — 강세 대장주 추격 경고 + 유지 확률에 기준선 비교·통과 기준",
-   "status": "needs_approval",
+   "status": "done",
    "risk": "높음",
    "system": "테마 강세",
    "where": "ops/upgrade_queue.json"
@@ -866,7 +864,7 @@
   {
    "id": "U-1211-12",
    "title": "[판 정리] 돈의 흐름·AI 경고판 — 무엇을 맞힐지 정하고 채점 만들기(연구소 3단계 앞당김)",
-   "status": "needs_approval",
+   "status": "approved",
    "risk": "높음",
    "system": "돈의 흐름",
    "where": "ops/upgrade_queue.json"
@@ -874,7 +872,7 @@
   {
    "id": "U-1211-13",
    "title": "[판 정리] 멈춘 연구소(콜 우위·11/24 멈춤) 웹판을 메뉴에서 '보관'으로",
-   "status": "needs_approval",
+   "status": "approved",
    "risk": "높음",
    "system": "연구소·Signal A",
    "where": "ops/upgrade_queue.json"
@@ -890,7 +888,7 @@
   {
    "id": "U-1211-15",
    "title": "[예약 작업] 연구소 총괄(월~토 22:40, Fable 5.2) 사용량 한도 실패 반복 → 평일 Opus 5.5 · 일요일 주간 검토는 Fable 유지",
-   "status": "needs_approval",
+   "status": "done",
    "risk": "높음",
    "system": "대시보드 연구소",
    "where": "ops/upgrade_queue.json"
@@ -898,7 +896,7 @@
   {
    "id": "U-1211-16",
    "title": "[에이전트] 업그레이드 에이전트의 '쓸모' 평가에 판별 용도·성적(boards.json) 반영",
-   "status": "needs_approval",
+   "status": "done",
    "risk": "높음",
    "system": "감시·수리·업그레이드",
    "where": "ops/upgrade_queue.json"
@@ -906,7 +904,7 @@
   {
    "id": "U-1211-17",
    "title": "[판 정리] 통합 결론 claude.ai 판 자동 갱신 없음 — 갱신 예약 추가 또는 '웹판 전용' 표시",
-   "status": "needs_approval",
+   "status": "done",
    "risk": "높음",
    "system": "통합 결론",
    "where": "ops/upgrade_queue.json"
@@ -914,7 +912,7 @@
   {
    "id": "U-1211-18",
    "title": "[선행 지표] 지표 매매·위험 점수를 코드로 옮겨 매일 계산(U-1211-8 의 ①)",
-   "status": "needs_approval",
+   "status": "approved",
    "risk": "높음",
    "system": "코스피 대시보드",
    "where": "ops/upgrade_queue.json"
@@ -922,7 +920,7 @@
   {
    "id": "U-1211-19",
    "title": "[선물옵션] 코스피200 과거 검증 행을 더 길게(2023년부터) — 통합 결론 도전자 J-1211-C1 정직한 시험용",
-   "status": "needs_approval",
+   "status": "approved",
    "risk": "높음",
    "system": "선물옵션",
    "where": "ops/upgrade_queue.json"
