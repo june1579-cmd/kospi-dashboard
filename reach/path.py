@@ -511,6 +511,7 @@ def draw(verbose=False):
             if m['id'] in om: m['anchors'] = keep(m['anchors'], om[m['id']].get('anchors'))
         if fz and old.get('levels'): res['levels'] = old['levels']
         if fz and old.get('built'): res['first_built'] = old.get('first_built') or old['built']
+        if fz and {a['key'] for a in res['anchors']} == {a['key'] for a in old.get('anchors') or []} and os.path.exists(os.path.join(OUT, 'path.json')): return old   # 새 판이 없으면 그대로(그린 시각도 그대로)
     json.dump(res, open(os.path.join(OUT, 'path.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     json.dump({**res, **{k: old[k] for k in ('actual', 'hl') if k in old}}, open(lf, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     if verbose: print('예측 그래프', d, '·', [a['key'] for a in res['anchors']], '· 후보', (res.get('cand') or {}).get('id'), flush=True)
