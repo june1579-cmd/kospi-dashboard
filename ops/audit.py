@@ -349,12 +349,14 @@ def repo_files():
 
 # 2026-12-06 업그레이드 요청 U-1206-8: 감시(watchdog.py)·README 에서 빠진 워크플로를 자동으로 센다(찾기만 함 — 고치지 않음).
 # unwatched: 예약·push·workflow_run 으로 스스로 도는데 watchdog.py 에 wf='<파일명>' 이 없는 것(workflow_dispatch 만 있는 손 실행 전용은 뺌,
-#            ops/systems.json 의 no_watch 에 까닭과 함께 적힌 것도 뺌). readme_missing: README.md 에 워크플로 name 이 없는 것.
+#            ops/systems.json 의 no_watch 에 까닭과 함께 적힌 것도 뺌). readme_missing: SYSTEM.md(시스템 설명서 — 2026-12-13 README.md 에서 옮김)에 워크플로 name 이 없는 것.
 def coverage(main_files, no_watch):
     try: wd = open('watchdog.py', encoding='utf-8').read()
     except Exception as ex: wd = ''; ERRS.append(f'watchdog.py 읽기 실패: {str(ex)[:80]}')
-    try: rd = open('README.md', encoding='utf-8').read()
-    except Exception as ex: rd = ''; ERRS.append(f'README.md 읽기 실패: {str(ex)[:80]}')
+    rd = ''
+    for doc in ('SYSTEM.md', 'README.md'):  # 2026-12-13: 설명서가 SYSTEM.md 로 옮겨짐(README.md 는 짧은 안내만)
+        try: rd = open(doc, encoding='utf-8').read(); break
+        except Exception as ex: ERRS.append(f'{doc} 읽기 실패: {str(ex)[:80]}')
     unwatched, readme_missing = [], []
     for p, v in sorted(main_files.items()):
         fn = os.path.basename(p)
