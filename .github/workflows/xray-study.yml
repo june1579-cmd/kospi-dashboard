@@ -1,0 +1,30 @@
+# 입출강도 기준 찾기(손으로만 — 2026-12-13 사용자 "지난 금요일 삼성전자 입출강도 … 몇프로에 도달하면 고점·저점 … 몇 주로 계산했을때 유의미한지").
+# xray-data 가지의 하루 기록으로 xray/flowstudy.py 를 돌려 결과(flowstudy.md·json)를 작업 결과물로 올린다. 한국투자·KRX 호출·비밀값 없음, 저장소에 쓰지 않음.
+name: xray-study
+on:
+  workflow_dispatch:
+    inputs:
+      day: {description: '기록 날짜', default: '2026-12-11'}
+      code: {description: '종목 코드', default: '005930'}
+      name: {description: '종목 이름', default: '삼성전자'}
+      from: {description: '구간 시작(HH:MM)', default: '12:00'}
+      to: {description: '구간 끝(HH:MM)', default: '15:20'}
+      perm: {description: '우연 가려내기 횟수', default: '1000'}
+permissions:
+  contents: read
+concurrency: {group: xray-study, cancel-in-progress: false}
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: xray-data, path: xd}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy==2.5.3 requests==2.34.2
+      - name: 기준 찾기
+        run: python xray/flowstudy.py --xd xd --day "${{ github.event.inputs.day }}" --code "${{ github.event.inputs.code }}" --name "${{ github.event.inputs.name }}" --from "${{ github.event.inputs.from }}" --to "${{ github.event.inputs.to }}" --perm "${{ github.event.inputs.perm }}" --out out
+      - uses: actions/upload-artifact@v4
+        with: {name: flowstudy, path: out/, retention-days: 30}
