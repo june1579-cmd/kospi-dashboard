@@ -97,7 +97,7 @@ jobs:
       - name: 입력이 바뀌었는지(그대로면 계산 건너뜀)
         id: fp
         run: |
-          F=$( { sha256sum _vd/daily/*.csv 2>/dev/null; sha256sum _vd/bars/stk/*.csv.gz 2>/dev/null; sha256sum _rb/bars/fut/*.csv.gz _rb/bars/etf/*.csv.gz _rb/bars/n20/*.csv.gz 2>/dev/null; sha256sum vp/*.py vp/rules.json vp/universe.json; } | sha256sum | cut -c1-16)
+          F=$( { sha256sum _vd/daily/*.csv 2>/dev/null; sha256sum _vd/bars/stk/*.csv.gz 2>/dev/null; sha256sum _rb/bars/fut/*.csv.gz _rb/bars/etf/*.csv.gz _rb/bars/n20/*.csv.gz 2>/dev/null; sha256sum vp/*.py vp/rules.json vp/universe.json vp/theories.json; } | sha256sum | cut -c1-16)
           OLD=$(cat _vd/fingerprint.txt 2>/dev/null || echo none)
           echo "입력 지문 $F (지난 $OLD)"
           if [ "$F" = "$OLD" ] && [ "${{ github.event.inputs.force }}" != "1" ] && [ -f docs/vp/data/vp.json ]; then echo "go=0" >> "$GITHUB_OUTPUT"; else echo "go=1" >> "$GITHUB_OUTPUT"; fi

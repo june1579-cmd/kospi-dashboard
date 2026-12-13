@@ -96,17 +96,19 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 <p class="sm mut">과거 같은 대상·같은 시간 단위에서 이 종류의 매물대에 같은 쪽에서 닿았을 때, 정해 둔 봉 수 안에 <b>되밀렸는지(반응)</b>·<b>뚫고 나갔는지(돌파)</b>의 비율입니다. 둘의 합이 100% 보다 작으면 나머지는 어느 쪽도 아니었던 경우입니다.</p>
 <div class="scroll"><table id="t-react"></table></div>
 
-<h2>이론과 검증</h2>
+<details id="theo-box"><summary id="theo-sum">이론과 검증 — 미리 정한 이론만 시험(펼치기)</summary>
+<p class="sm mut" id="theo-pre"></p>
 <div class="tiles" id="cnt"></div>
 <div class="row">
   <select id="f-tf" aria-label="시간 단위"></select>
-  <select id="f-grade" aria-label="등급"><option value="good">통과·관찰</option><option value="all">전체</option><option value="통과">통과만</option></select>
+  <select id="f-grade" aria-label="등급"><option value="all">전체</option><option value="good">통과·관찰</option><option value="통과">통과만</option></select>
   <select id="f-target" aria-label="예측 갈래"><option value="">예측 전체</option><option value="react">매물대 반응</option><option value="next">다음 매물대 도달</option><option value="dir">다음 봉 방향</option><option value="big">큰 변동(공통점)</option></select>
   <select id="f-scope" aria-label="대상"></select>
   <label class="sm"><input type="checkbox" id="f-active"> 지금 켜진 것만</label>
 </div>
 <div class="scroll"><table id="t-theo"></table></div>
 <p class="sm mut" id="theo-note"></p>
+</details>
 
 <h2>매물대별 과거 반응(모든 대상 묶음)</h2>
 <div class="row" id="tf-react"></div>
@@ -314,7 +316,7 @@ function drawTheo(){
     var ret=intr?('<span class="'+cls(t.ret_b)+'">'+sg(t.ret_b,3)+'</span><br><span class="sm mut">초과 '+sg(t.ex_b,3)+' · p '+(t.p_b!=null?t.p_b.toFixed(3):'–')+'</span>'):('<span class="'+cls(t.ret_mean)+'">'+sg(t.ret_mean,2)+'</span><br><span class="sm mut">합 '+sg(t.ret_sum,1)+'</span>');
     var fal=intr?('<span class="sm mut">초과 p '+(t.p_ex!=null?t.p_ex.toFixed(3):'–')+'</span>'):(t.rw_exp!=null?('<span class="sm">무작위 기대 '+pct(t.rw_exp,0)+'<br>p '+(t.rw_p!=null?t.rw_p.toFixed(3):'–')+(t.rev_hit!=null?' · 반대 '+pct(t.rev_hit,0):'')+'</span>'):(t.rev_hit!=null?('<span class="sm">반대 '+pct(t.rev_hit,0)+'<br>섞기 p '+t.perm_p.toFixed(3)+'</span>'):'<span class="mut">–</span>'));
     var act=(t.active||[]).map(nm).join(', ');
-    return '<tr><td>'+g+'</td><td>'+TFN[t.tf]+'</td><td class="sm">'+esc(t.scope_ko)+(t.also&&t.also.length?'<br><span class="mut">+'+t.also.length+'</span>':'')+'</td><td class="sm">'+esc(TGT[t.target]||t.target)+'<br>'+dirk+'</td><td class="cond">'+t.cond_ko.map(esc).join('<br>+ ')+'</td><td class="r num">'+n+'</td><td class="r num">'+hit+'</td><td class="r num">'+ret+'</td><td class="r">'+fal+'</td><td class="sm">'+(act?'<span class="ok">'+esc(act)+'</span>':'<span class="mut">–</span>')+'</td></tr>'});
+    return '<tr><td>'+g+'</td><td>'+TFN[t.tf]+'</td><td class="sm">'+esc(t.scope_ko)+(t.also&&t.also.length?'<br><span class="mut">+'+t.also.length+'</span>':'')+'</td><td class="sm">'+esc(TGT[t.target]||t.target)+'<br>'+dirk+'</td><td class="cond">'+(t.pid?'<b>'+esc(t.pid)+'</b> '+esc(t.pname)+'<br><span class="mut">':'')+t.cond_ko.map(esc).join('<br>+ ')+(t.pid?'</span>':'')+'</td><td class="r num">'+n+'</td><td class="r num">'+hit+'</td><td class="r num">'+ret+'</td><td class="r">'+fal+'</td><td class="sm">'+(act?'<span class="ok">'+esc(act)+'</span>':'<span class="mut">–</span>')+'</td></tr>'});
   var narrow=($('t-theo').parentNode.clientWidth||800)<640;
   if(narrow){
     rows=show.map(function(t){var intr=(t.tf==='m1'||t.tf==='h1');
@@ -322,7 +324,7 @@ function drawTheo(){
       var dirk=t.target==='react'?(t.dir>0?'따라가기(돌파)':'되돌림(반응)'):(t.target==='next'?(t.dir>0?'위 매물대 먼저':'아래 매물대 먼저'):(t.dir>0?'<span class="up">상승</span>':'<span class="dn">하락</span>'));
       var stat=intr?('뒤 '+(t.n_b||0)+'건 · 평균 <span class="'+cls(t.ret_b)+'">'+sg(t.ret_b,3)+'%</span> · 초과 '+sg(t.ex_b,3)+' · p '+(t.p_b!=null?t.p_b.toFixed(3):'–')):(t.n+'건 · 적중 '+pct(t.hit,0)+' (앞 '+pct(t.hit_f,0)+'·뒤 '+pct(t.hit_b,0)+')'+(t.rw_exp!=null?' · 무작위 기대 '+pct(t.rw_exp,0)+' · p '+(t.rw_p!=null?t.rw_p.toFixed(3):'–'):'')+(t.rev_hit!=null&&t.rw_exp==null?' · 반대 '+pct(t.rev_hit,0)+' · 섞기 p '+t.perm_p.toFixed(3):''));
       var act=(t.active||[]).map(nm).join(', ');
-      return '<tr><td>'+g+' <b>'+TFN[t.tf]+'</b> · '+esc(t.scope_ko)+'<br><span class="sm">'+esc(TGT[t.target]||t.target)+' → '+dirk+'</span><br><span class="cond">'+t.cond_ko.map(esc).join(' + ')+'</span><br><span class="sm mut num">'+stat+'</span>'+(act?'<br><span class="sm ok">지금 켜짐: '+esc(act)+'</span>':'')+'</td></tr>'});
+      return '<tr><td>'+g+' <b>'+TFN[t.tf]+'</b> · '+esc(t.scope_ko)+'<br><span class="sm">'+esc(TGT[t.target]||t.target)+' → '+dirk+'</span><br><span class="cond">'+(t.pid?'<b>'+esc(t.pid)+'</b> '+esc(t.pname)+' · ':'')+t.cond_ko.map(esc).join(' + ')+'</span><br><span class="sm mut num">'+stat+'</span>'+(act?'<br><span class="sm ok">지금 켜짐: '+esc(act)+'</span>':'')+'</td></tr>'});
     h='';
   }
   $('t-theo').innerHTML=h+(rows.join('')||'<tr><td colspan="10" class="mut sm">조건에 맞는 이론이 없습니다.</td></tr>');
@@ -376,7 +378,9 @@ var qT=null; function queue(){if(qT)return; qT=setTimeout(function(){qT=null;dra
 
 function start(j){S=j;
   var c=S.counts||{}, np=0,nw=0,nt=0; Object.keys(c).forEach(function(k){np+=c[k]['통과']||0;nw+=c[k]['관찰']||0}); Object.keys(S.tested||{}).forEach(function(k){nt+=S.tested[k]});
-  $('meta').innerHTML='계산 '+esc(S.built)+' · 대상 '+S.inst.length+'개(코스피·코스피200 선물 주간·야간·시가총액 상위 10종목, '+esc(S.universe_asof)+' 기준) · 이론 '+nt+'개 시험 → <b class="ok">통과 '+np+'</b> · 관찰 '+nw;
+  $('meta').innerHTML='계산 '+esc(S.built)+' · 대상 '+S.inst.length+'개(코스피·코스피200 선물 주간·야간·시가총액 상위 10종목, '+esc(S.universe_asof)+' 기준) · 미리 정한 이론 '+((S.preset&&S.preset.list)||[]).length+'개 · 시험 '+nt+'건 → <b class="ok">통과 '+np+'</b> · 관찰 '+nw;
+  $('theo-sum').textContent='이론과 검증 — 미리 정한 이론 '+((S.preset&&S.preset.list)||[]).length+'개 · 시험 '+nt+'건 · 통과 '+np+' · 관찰 '+nw+' (펼치기)';
+  if(S.preset&&S.preset.list){$('theo-pre').innerHTML='2026-12-13 부터 결과를 보기 전에 적어 둔 이론만 시험합니다(시간 단위 5개 × 묶음 2개 — 지수·선물 / 대형주). 통과 기준은 그대로(잠금 규칙). 그 전: '+esc(S.preset.before||'')+' — 시험이 많을수록 우연히 좋아 보이는 것도 늘어 줄였습니다.<br>'+S.preset.list.map(function(p){return '<b>'+esc(p.id)+'</b> '+esc(p.name)+' <span class="mut">— '+esc(p.why)+'</span>'}).join('<br>')}
   $('f-tf').innerHTML='<option value="">시간 단위 전체</option>'+['m1','h1','d1','mo','qt'].map(function(t){return '<option value="'+t+'">'+TFN[t]+'</option>'}).join('');
   var scopes={}; (S.theories||[]).forEach(function(t){scopes[t.scope]=t.scope_ko});
   $('f-scope').innerHTML='<option value="">대상 전체</option>'+Object.keys(scopes).map(function(k){return '<option value="'+esc(k)+'">'+esc(scopes[k])+'</option>'}).join('');

@@ -12,7 +12,8 @@
   2) 봉마다 매물대 상태(가치영역 위·안·아래, POC 와의 거리, 두꺼운·얇은 매물대, 미터치 POC, 모양, 투자자 평단, 옵션 벽,
      다른 지수의 위치·대형주 폭, 위 시간 단위 매물대와 겹침)를 0/1 특징으로 적는다.
   3) 예측 네 갈래의 결과(다음 봉 방향, 다음 매물대 먼저 닿기, 매물대에 닿은 뒤 반응, 큰 변동)를 적는다.
-  4) 특징 하나·둘의 조합을 앞 60% 기간에서만 골라(시간 단위·대상·예측마다 6개), 뒤 40% 기간에서 시험해 등급을 매긴다.
+  4) 미리 정한 이론(vp/theories.json, 11개 — 2026-12-13 U-1211-9)만 시간 단위 × 묶음 2개에서 시험해 등급을 매긴다(앞 60%·뒤 40%).
+     (2026-12-09~12-13 에는 특징 하나·둘의 조합을 앞 60% 기간에서 골랐다 — 시험 2,826건·통과 0 → 다중 시험을 줄이려고 바꿈. search() 는 남겨 둠.)
      분·시 = 태양·그림자 판과 같은 비용 차감 기준, 일·월·분기 = 연구소 기준(35건·85%·앞뒤 각 12건 80%·반증).
   5) 지금 상태(현재 매물대·확률·켜진 이론)와 그림 자료를 docs/vp/data/vp.json 으로 낸다.
 받지 못한 값은 비운다(추정으로 채우지 않음). 주문은 하지 않는다 — 계산만.
@@ -30,6 +31,8 @@ import engine as E
 KST = timezone(timedelta(hours=9))
 R = json.load(open(os.path.join(HERE, 'rules.json'), encoding='utf-8'))
 PCFG = R['profile']; TF = R['timeframes']; EV = R['events']
+# 2026-12-13 U-1211-9(사용자 승인): 미리 정한 이론만 시험 — 통과 기준(rules.json)은 그대로
+PRE = json.load(open(os.path.join(HERE, 'theories.json'), encoding='utf-8'))
 TFS = ['m1', 'h1', 'd1', 'mo', 'qt']
 NOTES = []
 
@@ -672,6 +675,36 @@ def search(T, tf, scope, targets=('dir', 'next', 'big', 'react'), top=12, keep=6
     return out
 
 
+def preset(T, tf, scope, theories):
+    """미리 정한 이론(vp/theories.json)만 시험 — 고르는 단계 없음(2026-12-13 U-1211-9). 등급 함수·기준은 search() 와 같다."""
+    intraday = tf in R['gate_intraday']['applies_to']
+    G = R['gate_intraday'] if intraday else R['gate_lab']
+    pooled = scope.startswith('묶음')
+    out = []; cache = {}
+    for th in theories:
+        target, d = th['target'], int(th['dir'])
+        TT = T.get('react') if target == 'react' else T.get('main')
+        base = {'tf': tf, 'scope': scope, 'target': target, 'dir': d, 'cond': list(th['cond']), 'pid': th['id'], 'pname': th['name'], 'score': None, '_mask_last': None}
+        if TT is None or not len(TT.R) or any(c not in TT.names for c in th['cond']):
+            out.append({**base, 'grade': '자료 부족', 'split': TT.split_date if TT is not None and len(TT.R) else None}); continue
+        if target not in cache:
+            r, cost, hold, outc, ok = target_arrays(TT, target, tf)
+            bench = {}
+            if intraday:
+                for dd in (1, -1):
+                    ret_all = np.where(ok, dd * r * 100 - cost, np.nan)
+                    bench[dd] = pd.Series(ret_all).groupby(TT.day).transform('mean').values
+            cache[target] = (r, cost, hold, outc, ok, bench)
+        r, cost, hold, outc, ok, bench = cache[target]
+        mask = ok.copy()
+        for c in th['cond']: mask &= TT.F[:, TT.names.index(c)]
+        st = trades_stats(TT, mask, d, target, tf, r, cost, hold, outc, bench.get(d))
+        if intraday: grade, info = grade_intraday(st, G)
+        else: grade, info = grade_lab(TT, st, G, d, target, tf, r, cost, hold, outc, mask, pooled)
+        out.append({**base, 'grade': grade, **info, 'split': TT.split_date})
+    return out
+
+
 # ═════════════════════════ 6. 실행
 def main():
     ap = argparse.ArgumentParser()
@@ -915,12 +948,13 @@ def main():
             return T
         groups = [(i, [i]) for i in tabs] + [('묶음:지수·선물', [i for i in ('kospi', 'fut') if i in tabs]), ('묶음:대형주', [i for i in STK if i in tabs]),
                                              ('묶음:전체', list(tabs))]
+        groups = [g for g in groups if g[0] in PRE['scopes']]      # 2026-12-13 U-1211-9: 미리 정한 묶음에서만
         nt = 0
         for scope, insts in groups:
             if scope.startswith('묶음') and len(insts) < 2: continue
             T = mk(insts, scope)
             if T is None: continue
-            res = search(T, tf, scope)
+            res = preset(T, tf, scope, PRE['theories'])
             # 지금 켜져 있는지: 각 대상의 마지막 봉
             latest = max(str(tabs[i]['date'].iloc[-1]) for i in insts if i in tabs and len(tabs[i]))
             for th in res:
@@ -1071,7 +1105,7 @@ def main():
     gorder = {'통과': 0, '관찰': 1, '미달': 2, '자료 부족': 3}
     uniq = {}; dup = 0
     for th in THEO:
-        k = (th['tf'], th['target'], th['dir'], tuple(th['cond']), th.get('n', th.get('n_b')), th.get('hit', th.get('hit_b')), th.get('n_f'))
+        k = (th['tf'], th.get('pid'), th['target'], th['dir'], tuple(th['cond']), th.get('n', th.get('n_b')), th.get('hit', th.get('hit_b')), th.get('n_f'))
         if k in uniq:
             uniq[k].setdefault('also', []).append(th['scope_ko']); dup += 1; continue
         uniq[k] = th
@@ -1089,6 +1123,8 @@ def main():
     J = {'built': now().strftime('%Y-%m-%d %H:%M'), 'rules_note': {'intraday': R['gate_intraday']['grade'], 'lab': R['gate_lab']['grade'], 'hit': R['gate_lab']['hit'], 'cost': R['cost']['fill']},
          'tf': {k: {'label': v['label'], 'bar': v['bar'], 'profile': v['profile'], 'react_h': v['react_h'], 'next_h': v['next_h'], 'big_h': v['big_h']} for k, v in TF.items()},
          'inst': INST, 'universe_asof': U['asof'], 'cov': COV, 'now': NOW, 'series': SER, 'theories': keep, 'counts': counts, 'tested': TESTED,
+         'preset': {'note': PRE['_note'], 'scopes': PRE['scopes'], 'list': [{k: t[k] for k in ('id', 'name', 'why', 'target', 'dir', 'cond')} for t in PRE['theories']], 'since': '2026-12-13',
+                    'before': '2026-12-09~12-13 특징 조합 탐색: 마지막 계산(12-13 16:51) 시험 3,500건 → 통과 0 · 관찰 83'},
          'react': REACT, 'common': COMMON, 'live': LIVE, 'feats_ko': FEATS_KO, 'zt_ko': ZT_KO, 'notes': NOTES[-40:], 'took_s': round(time.time() - t0)}
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     s = json.dumps(clean(J), ensure_ascii=False, separators=(',', ':'), allow_nan=False, default=str)
