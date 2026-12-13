@@ -1,5 +1,5 @@
 {
- "at": "2026-12-13 08:46",
+ "at": "2026-12-13 12:15",
  "tasks": [
   {
    "id": "trig_01TnW9VpTDZB2THkeqEX63gb",
@@ -124,12 +124,12 @@
    "enabled": true,
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 47 9,20 * * *",
-   "next_run_kst": "2026-12-13 09:48",
+   "next_run_kst": "2026-12-13 20:48",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-12-12 20:48",
-   "finished_kst": "2026-12-12 20:48",
-   "minutes": 0.1
+   "fired_kst": "2026-12-13 09:48",
+   "finished_kst": "2026-12-13 09:53",
+   "minutes": 4.5
   },
   {
    "id": "trig_01EgA9iYmFwRfEkidQ8K8Qc1",
@@ -138,11 +138,11 @@
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 30 8 * * *",
    "next_run_kst": "2026-12-14 08:30",
-   "last_status": "ROUTINE_RUN_STATUS_PENDING",
+   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
    "fired_kst": "2026-12-13 08:30",
-   "finished_kst": "",
-   "minutes": null
+   "finished_kst": "2026-12-13 08:54",
+   "minutes": 23.7
   },
   {
    "id": "trig_013Mz5yxo1g6zFxQryrSU5xJ",
@@ -150,12 +150,12 @@
    "enabled": true,
    "model": "claude-fable-5-2",
    "cron": "CRON_TZ=Asia/Seoul 10 12 * * 0",
-   "next_run_kst": "2026-12-13 12:10",
-   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
+   "next_run_kst": "2026-12-20 12:10",
+   "last_status": "ROUTINE_RUN_STATUS_PENDING",
    "failure_reason": "",
-   "fired_kst": "2026-12-06 12:10",
-   "finished_kst": "2026-12-06 12:50",
-   "minutes": 40.4
+   "fired_kst": "2026-12-13 12:10",
+   "finished_kst": "",
+   "minutes": null
   },
   {
    "id": "trig_01JzsKM2uQtLqZGWtXKaXx6P",
