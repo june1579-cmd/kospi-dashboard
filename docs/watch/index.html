@@ -67,7 +67,7 @@ dialog.wd h3.alh{margin:14px 0 2px;font-size:14px}dialog.wd .alrow .kmr{display:
 dialog.wd .alrow label{display:inline-flex;align-items:center}
 </style>
 <div class="top">
-  <div><h1>관심 41칸</h1><p class="mut sm" style="margin:2px 0 0"><span id="g-shape">한 줄 5칸 × 9줄</span> — 칸마다 종목·지수·선물·미국 종목·세계 지수·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·입출강도(종목 — 세력 주문 흐름, 그 밖은 호가 10단계 합)를 봅니다 · 칸 구성은 기기(브라우저)마다 따로 저장 · 칸은 끌어서 옮김(휴대폰은 꾹 누른 뒤)</p></div>
+  <div><h1>관심 41칸</h1><p class="mut sm" style="margin:2px 0 0"><span id="g-shape">한 줄 5칸 × 9줄</span> — 칸마다 종목·지수·선물·미국 종목·세계 지수·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·입출강도(종목 — 세력 주문 흐름, 그 밖은 호가 10단계 합)를 봅니다 · 칸 구성은 기기(브라우저)마다 따로 저장 · 칸은 끌어서 옮김(휴대폰은 꾹 누른 뒤) · 이름을 누르면 네이버 증권 차트(새 탭)</p></div>
   <div class="bar"><label class="cols" title="한 줄에 보일 칸 수(1~20) — 이 기기에 저장">한 줄 <select id="b-cols" aria-label="한 줄 칸 수"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select>칸</label><button type="button" id="b-edit" aria-pressed="false">편집</button><button type="button" id="b-dev" title="이 기기 목록 코드·다른 기기 목록 가져오기">이 기기</button><button type="button" id="b-al" title="목표가 알림 · 목소리 · 속도">알림</button><button type="button" id="b-pin">비밀번호</button><button type="button" id="b-theme" aria-label="밝기 바꾸기">밝기</button></div>
 </div>
 <p class="snap" id="snap" hidden></p>
@@ -119,6 +119,8 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 .wt .cell .h{display:flex;align-items:baseline;gap:4px;min-width:0}
 .wt .cell .nm{font-weight:600;font-size:13px;line-height:1.25;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;min-width:0;flex:1}
+.wt .cell a.nm{color:inherit;text-decoration:none;cursor:pointer;-webkit-touch-callout:none}.wt .cell a.nm:hover,.wt .cell a.nm:focus-visible{text-decoration:underline;text-underline-offset:2px}   /* 2026-12-13 이름 = 네이버 차트 */
+.wt.editing .cell a.nm{pointer-events:none}
 .wt .cell .cd{font-size:10.5px;color:var(--mut);flex:none}
 .wt .cell .bd{font-size:10px;border:1px solid var(--line);border-radius:6px;padding:0 4px;color:var(--mut);flex:none}
 .wt .cell .pr{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;column-gap:4px;row-gap:0;font-variant-numeric:tabular-nums}
@@ -222,7 +224,7 @@ dialog.wd .xsr button{font-size:12px;padding:2px 9px;min-height:28px}
 @media (max-width:640px){dialog.wd{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:14px 14px 0 0;max-height:88vh}dialog.wd .big b{font-size:24px}}
 </style>
 <dialog class="wd" id="d-det" aria-labelledby="dt-h"><div class="in">
-  <div class="hd"><div><h2 id="dt-h">—</h2><div class="mut sm" id="dt-sub"></div></div><button type="button" data-close>닫기</button></div>
+  <div class="hd"><div><h2 id="dt-h">—</h2><div class="mut sm" id="dt-sub"></div><a class="sm" id="dt-nv" target="_blank" rel="noopener" hidden>네이버 증권 차트 열기 ↗</a></div><button type="button" data-close>닫기</button></div>
   <div id="dt-body"></div>
   <div id="dt-xs"></div>
   <div id="dt-body2"></div>
@@ -327,6 +329,56 @@ const nf0 = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 0});
 const nf2 = new Intl.NumberFormat('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const cls = (x) => x > 0 ? 'up' : x < 0 ? 'dn' : '';
 const kindOf = (c) => !c ? null : c.k === 's' ? 's' : (SP[c.c] || {}).k || (String(c.c).startsWith('U_') ? 'u' : 's');   // U_기호 = 미국 종목(2026-12-10)
+// ── 이름을 누르면 네이버 증권 차트(2026-12-13 사용자 "종목명을 찍으면 다음 주식 종목 차트 open" → "네이버로 진행") ──
+// 새 탭으로 네이버페이 증권 차트(/fchart/…)를 연다 — 손가락 기기는 m.stock.naver.com, PC 는 stock.naver.com(옛 finance.naver.com 차트가 넘어가는 곳). 주소 꼴은 watch/probe10~12 시험.
+// 국내 종목·ETF = domestic/stock/코드 · 지수 = domestic/index/KOSPI·KOSDAQ·KPI200 · 선물 = domestic/index/FUT · 나스닥 = foreign/stock/기호.O
+// 뉴욕·아멕스는 '기호'·'기호.K'가 섞이고 우선주·클래스는 꼴이 바뀌어(BRK/B → BRKb) 코드표 data/us_naver.json(watch-naver 가 매일)로 — 표에 없으면 네이버 검색
+const NV_TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const NV_HOST = NV_TOUCH ? 'https://m.stock.naver.com' : 'https://stock.naver.com';
+const NV_IX = {KOSPI: 'KOSPI', KOSDAQ: 'KOSDAQ', K200: 'KPI200', K200F: 'FUT'};
+const NV_GL = {GSPX: 'foreign/index/.INX', GDJI: 'foreign/index/.DJI', GIXIC: 'foreign/index/.IXIC', GNDX: 'foreign/index/.NDX', GRUT: 'foreign/futures/RTYcv1',   // 러셀 2000 은 지수가 없어 선물
+  GSOX: 'foreign/index/.SOX', GVIX: 'foreign/index/.VIX', GN225: 'foreign/index/.N225', GTOPIX: 'foreign/index/.TOPX', GHSI: 'foreign/index/.HSI', GSSEC: 'foreign/index/.SSEC',
+  GTWII: 'foreign/index/.TWII', GASX: 'foreign/index/.AXJO', GSX5E: 'foreign/index/.STOXX50E', GDAX: 'foreign/index/.GDAXI', GFTSE: 'foreign/index/.FTSE', GCAC: 'foreign/index/.FCHI',
+  GSZSE: 'foreign/index/.SZSC', GNIFTY: 'foreign/index/.BSESN', GDXY: 'marketindex/exchange/.DXY', GWTI: 'marketindex/energy/CLcv1', GGOLD: 'marketindex/metals/GCcv1'};
+const NV_PAGE = {GUS10Y: 'https://m.stock.naver.com/marketindex/bond/US10YT=RR'};      // 금리는 차트 화면이 없어(PC 404 · 휴대폰 빈 화면) 시세 화면
+const NV_NOTE = {GRUT: '네이버에 러셀 2000 지수가 없어 러셀 2000 선물 차트', GSZSE: '네이버에 선전성분이 없어 심천종합 차트', GNIFTY: '네이버에 니프티 50이 없어 인도 SENSEX 차트', GUS10Y: '네이버 미국 국채 10년 화면'};
+let NVUS = null, nvusP = null;            // 뉴욕·아멕스 코드표 {기호: 네이버 코드 | ''(네이버에 없음)} — 그런 칸이 있을 때만 받음
+const nvSearch = (q) => q ? 'https://m.stock.naver.com/search?query=' + encodeURIComponent(q) : null;   // 검색은 휴대폰 주소에만 있음(PC 주소는 없음)
+function nvusLoad() {
+  if (NVUS || nvusP) return;
+  nvusP = fetch('data/us_naver.json', {cache: 'no-cache'}).then((r) => r.ok ? r.json() : null).catch(() => null).then((j) => {
+    NVUS = (j && j.m) || {};
+    cells.forEach((c, i) => { if (c && String(c.c).startsWith('U_')) nvRelink(i); });
+    if (detIdx != null && $('d-det').open) nvDetLink();
+  });
+}
+function nvHref(c) {
+  if (!c) return null;
+  const k = kindOf(c), key = String(c.c);
+  let p = null;
+  if (k === 's') p = /^[0-9A-Z]{6}$/.test(key) ? 'domestic/stock/' + key : null;
+  else if (k === 'i' || k === 'f') p = NV_IX[key] ? 'domestic/index/' + NV_IX[key] : null;
+  else if (k === 'g') { if (NV_PAGE[key]) return NV_PAGE[key]; p = NV_GL[key] || null; if (!p) return nvSearch(SP[key] && SP[key].n); }
+  else if (k === 'u') {
+    const us = key.startsWith('U_'), sym = us ? usSym(key) : key, ex = us ? (c.m || 'NAS') : 'NAS';
+    if (us && !NVUS) nvusLoad();
+    const rc = NVUS ? NVUS[sym] : undefined;
+    if (rc) p = 'foreign/stock/' + rc;
+    else if (rc === '') return nvSearch(sym.replace('/', ' '));
+    else if (ex === 'NAS') p = 'foreign/stock/' + sym + '.O';
+    else return nvSearch(sym.replace('/', ' '));          // 코드표를 받기 전(받으면 바로 차트 주소로 바꿈)
+  }
+  return p && /^[A-Za-z0-9._=\/-]+$/.test(p) ? `${NV_HOST}/fchart/${p}` : null;
+}
+function nvTitle(c, h, nm) { return `${nm} — ${NV_NOTE[c.c] || (h.includes('/search?') ? '네이버 증권 검색' : '네이버 증권 차트')}(새 탭)`; }
+function nvName(c, inner, nm) {           // 칸 이름 — 네이버 주소가 있으면 링크(새 탭), 없으면(통합 결론) 그냥 글자
+  const h = nvHref(c);
+  return h ? `<a class="nm nv" href="${esc(h)}" target="_blank" rel="noopener" draggable="false" title="${esc(nvTitle(c, h, nm))}">${inner}</a>` : `<span class="nm">${inner}</span>`;
+}
+function nvRelink(i) {                    // 코드표를 받은 뒤 그 칸 링크만 바꿈(검색 → 차트)
+  const c = cells[i], a = cellEls[i] && cellEls[i].querySelector('a.nv'), h = nvHref(c);
+  if (a && h) { a.href = h; a.title = nvTitle(c, h, (c.k === 'x' && SP[c.c] && SP[c.c].n) || c.n || c.c); }
+}
 // ── 한 줄 칸 수(1~20, 기기마다 — 중계에 칸과 함께 저장, 이 브라우저에도 사본) ──
 let COLS = 5;                 // 시작할 때 이 브라우저 사본(cols:채널)으로, 중계 값이 오면 그것으로
 function applyCols(n) {
@@ -406,14 +458,14 @@ function mount(i) {
     return;
   }
   if (kind === 'g') {          // 세계 지수 칸 — 값·등락률, 아래 줄(닫힌 동안: 지수 / 열린 동안: 선물), 장 상태·현지 시각(늦은 값 표시)
-    el.innerHTML = `${x}<div class="h"><span class="nm">${esc(nm)}</span><span class="bd" data-f="bd" hidden></span><span class="alb" data-f="alb" hidden></span></div>
+    el.innerHTML = `${x}<div class="h">${nvName(c, esc(nm), nm)}<span class="bd" data-f="bd" hidden></span><span class="alb" data-f="alb" hidden></span></div>
 <div class="pr"><span class="px" data-f="px">—</span><span class="rt" data-f="rt">—</span></div>
 <div class="gx" data-f="gx"></div><div class="gs" data-f="gs">—</div><div class="tm"><span data-f="tm"><span class="fz"></span>—</span><span data-f="ts"></span></div>`;
     drawn[i] = 0; upd(i); alBadge(i);
     return;
   }
   const cd = kind === 's' ? c.c : kind === 'f' ? '' : kind === 'u' ? (String(c.c).startsWith('U_') && nm !== usSym(c.c) ? usSym(c.c) : '') : '';   // 미국 종목은 기호(예 AAPL, 이름이 기호면 생략)
-  el.innerHTML = `${x}<div class="h"><span class="nm"><span class="star" data-f="star" hidden></span>${esc(nm)}</span>${cd ? `<span class="cd">${esc(cd)}</span>` : ''}<span class="bd" data-f="bd" hidden></span><span class="alb" data-f="alb" hidden></span></div>
+  el.innerHTML = `${x}<div class="h">${nvName(c, `<span class="star" data-f="star" hidden></span>${esc(nm)}`, nm)}${cd ? `<span class="cd">${esc(cd)}</span>` : ''}<span class="bd" data-f="bd" hidden></span><span class="alb" data-f="alb" hidden></span></div>
 <div class="pr"><span class="px" data-f="px">—</span><span class="rt" data-f="rt">—</span></div>
 <svg class="sp" data-f="sp" preserveAspectRatio="none" aria-hidden="true"></svg>
 <div class="ob" data-f="ob" title="호가 잔량 합 — 왼쪽 매도, 오른쪽 매수"><i style="background:var(--dn);width:50%"></i><i style="background:var(--up);width:50%"></i></div>
@@ -876,6 +928,7 @@ ${row('세계 지수(미국·아시아·유럽·달러·금리·원자재)', '15
 // ── 칸 누르기 ──
 grid.addEventListener('click', (e) => {
   const xb = e.target.closest('[data-x]'); if (xb) { e.stopPropagation(); removeAt(+xb.dataset.x); return; }
+  if (e.target.closest('a.nv')) { if (editing) e.preventDefault(); else return; }     // 이름 = 네이버 차트(새 탭, 브라우저가 엶) — 칸 옮기기 중에는 고르기로
   const el = e.target.closest('.cell'); if (!el) return; cellClick(+el.dataset.i);
 });
 grid.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('cell')) { e.preventDefault(); cellClick(+e.target.dataset.i); } });
@@ -1167,7 +1220,7 @@ function drEnd(cancel) {
 }
 grid.addEventListener('pointerdown', (e) => {
   if (STATIC || DR.st || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  if (e.target.closest('[data-x], button, a, input, select, textarea')) return;
+  if (e.target.closest('[data-x], button, a:not(.nv), input, select, textarea')) return;
   const el = e.target.closest('.cell'); if (!el || !cells[+el.dataset.i]) return;
   Object.assign(DR, {st: 1, i: +el.dataset.i, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pid: e.pointerId, touch: e.pointerType !== 'mouse'});
   if (DR.touch) DR.timer = setTimeout(() => { if (DR.st === 1) drStart(); }, 350); else e.preventDefault();   // 마우스: 글자 고르기 막음(누르기는 그대로)
@@ -1363,6 +1416,7 @@ function renderVerdictDetail(st) {   // 자세히 창(통합 결론) — 큰 숫
     const hh = Math.floor((540 + best[0]) / 60), mm = (540 + best[0]) % 60; tip.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · 상승 ${best[1].toFixed(1)}% · 코스피 ${nf2.format(best[2])} · 종가 80% ${nf0.format(best[3])}~${nf0.format(best[4])}`; };
   svg.onpointermove = mv; svg.onpointerdown = mv;
 }
+function nvDetLink() { const a = $('dt-nv'), c = detIdx != null ? cells[detIdx] : null, h = nvHref(c); a.hidden = !h; if (h) a.href = h; }
 function openDetail(i) { detIdx = i; renderDetail(true); xsRenderDet(); alRenderDet(); $('d-det').showModal(); $('dt-rm').hidden = STATIC; }
 $('d-det').addEventListener('close', () => { detIdx = null; });
 $('dt-rm').onclick = () => { const i = detIdx; $('d-det').close(); if (i != null) removeAt(i); };
@@ -1498,7 +1552,7 @@ function xsRenderAl() {
 function renderDetail(full) {
   const i = detIdx; if (i == null) return; const c = cells[i]; if (!c) { $('d-det').close(); return; }
   const kind = kindOf(c), key = c.c, o = Q[key] || {}, nm = (c.k === 'x' && SP[key] && SP[key].n) || c.n || key;
-  $('dt-h').textContent = nm;
+  $('dt-h').textContent = nm; nvDetLink();
   $('dt-sub').textContent = `${i + 1}번 칸 · ${kind === 's' ? key + (c.m ? (c.m === 'K' ? ' · 코스피' : ' · 코스닥') : '') : kind === 'v' ? '통합 결론 판' : kind === 'g' ? '세계 지수 · ' + ((SP[key] || {}).g || '') : kind === 'i' ? '지수' : kind === 'f' ? '코스피200 선물 ' + (o.ss === 'night' ? '야간' : '주간') + (o.code ? ' · ' + o.code : '') : String(key).startsWith('U_') ? `미국 ${US_X[c.m] || ''} · ${usSym(key)}` : '미국'}${o.t ? ' · ' + o.t : ''}`;
   if (kind === 'v') {
     if (full) $('dt-body2').innerHTML = '';

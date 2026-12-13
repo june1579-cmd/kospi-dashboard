@@ -6,7 +6,8 @@
   → 네이버 목록에서 짝을 찾아 표로 둔다.
 길: ① 네이버 거래소별 종목 목록(뉴욕·아멕스·나스닥)과 미국 ETF 목록을 100개씩 넘기며 한 번에
     ② 그래도 없는 종목만 네이버 자동완성으로 앞 기호(BRK/B → BRK)를 물어 짝을 찾음 — 한 번에 최대 900번, 0.3초 간격.
-       못 찾으면 ''(네이버에 없음)로 적어 다음 날 다시 묻지 않음(FULL=1 이면 처음부터 다시)
+       찾은 것은 표에 두고 다음 날 다시 묻지 않음 · 못 찾으면 ''(네이버에 없음 → 웹판은 네이버 검색)로 적고 다음 날 다시 물음
+       · 자동완성이 잠깐 안 되면 '없음'으로 적지 않음(FULL=1 이면 처음부터 다시)
 나오는 것: docs/watch/data/us_naver.json {asof, n, m: {기호: 네이버 코드 | ''}} — 나스닥은 규칙(기호.O)과 다른 것·없는 것만, 뉴욕·아멕스는 전부.
 웹판은 칸에 뉴욕·아멕스 종목이 있을 때만 이 파일을 받는다. 조회만(네이버 공개 시세 화면이 쓰는 주소), 로그인·키 없음.
 쓰기: python watch/us_naver.py [나올 파일]   (워크플로 watch-naver 가 매일 한국 08:43 — 새 종목만 물음)"""
@@ -100,11 +101,12 @@ def bulk():
 
 
 def ac(q):
+    """자동완성 — 못 받으면 None(그때는 '없음'으로 적지 않음: 잠깐 오류를 영영 없는 종목으로 굳히지 않게)"""
     try:
         return [x for x in get('https://ac.stock.naver.com/ac?' + urllib.parse.urlencode({'q': q, 'target': 'stock'}), tries=2).get('items') or []
                 if x.get('nationCode') == 'USA']
     except Exception as e:
-        print('  자동완성 오류', q, str(e)[:60]); return []
+        print('  자동완성 오류', q, str(e)[:60]); return None
 
 
 def main():
@@ -121,24 +123,28 @@ def main():
     m = {}; todo = []
     for sym, ko, en, x, t in M:
         rc = pick(sym, en, ko, cand.get(sym))
-        if rc is None and sym in old: rc = old[sym]                           # 앞서 찾은 것(또는 '' = 없음)
-        if rc is None: todo.append((sym, ko, en, x)); continue
+        if rc is None and old.get(sym): rc = old[sym]                        # 앞서 자동완성으로 찾은 것
+        if rc is None: todo.append((sym, ko, en, x)); continue               # 처음 보는 것 + 앞서 '없음'이었던 것(날마다 다시 물음 — 상장·이름 바뀜)
         if x == 'NAS' and rc == sym + '.O': continue                         # 나스닥 규칙 그대로면 적지 않음
         m[sym] = rc
-    print(f'② 목록에 없는 종목 {len(todo)}개 — 자동완성으로(최대 {AC_MAX}번)')
+    print(f'② 목록에 없는 종목 {len(todo)}개(앞서 없음 {sum(1 for t in todo if old.get(t[0]) == "")}) — 자동완성으로(최대 {AC_MAX}번)')
     bases = {}
     for sym, ko, en, x in todo: bases.setdefault(sym.split('/')[0], []).append((sym, ko, en, x))
     asked = 0; found = 0
     for base, group in sorted(bases.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         if asked >= AC_MAX: break
-        c2 = {}
-        for it in ac(base): add_cand(c2, it.get('code'), it.get('reutersCode'))
+        c2 = {}; its = ac(base)
         asked += 1; time.sleep(0.3)
+        if its is None:                                                       # 못 받음 — 앞 값 그대로 두고 넘어감
+            for sym, ko, en, x in group:
+                if sym in old: m[sym] = old[sym]
+            continue
+        for it in its: add_cand(c2, it.get('code'), it.get('reutersCode'))
         for sym, ko, en, x in group:
             rc = pick(sym, en, ko, c2.get(sym))
             if rc: found += 1
             if x == 'NAS' and rc == sym + '.O': continue
-            m[sym] = rc or ''                                                 # '' = 네이버에 없음(다음 날 다시 묻지 않음)
+            m[sym] = rc or ''                                                 # '' = 네이버에 없음(웹판은 네이버 검색으로) — 다음 날 다시 물음
     print(f'   물음 {asked}번 · 찾음 {found} · 못 찾음 {sum(1 for s, *_ in todo if m.get(s) == "")}')
     m = dict(sorted(m.items()))
     hit = sum(1 for v in m.values() if v); miss = sum(1 for v in m.values() if v == '')
