@@ -71,14 +71,21 @@ def pick(sym, en, ko, cands):
 def bulk():
     """네이버 거래소별 종목 목록 + 미국 ETF 목록 → {네이버 기호: [(코드, 꼴)]}"""
     cand = {}; got = {}
-    for name, fmt, key in (('뉴욕', 'https://api.stock.naver.com/stock/exchange/NYSE/marketValue?page={p}&pageSize=100', 'stocks'),
-                           ('아멕스', 'https://api.stock.naver.com/stock/exchange/AMEX/marketValue?page={p}&pageSize=100', 'stocks'),
-                           ('나스닥', 'https://api.stock.naver.com/stock/exchange/NASDAQ/marketValue?page={p}&pageSize=100', 'stocks'),
-                           ('미국 ETF', 'https://api.stock.naver.com/etf/priceTop?page={p}&pageSize=100&nationType=USA', 'etfs')):
-        rows = []; total = None
-        for p in range(1, 401):
+    for name, fmt, key in (('뉴욕', 'https://api.stock.naver.com/stock/exchange/NYSE/marketValue?page={p}&pageSize={n}', 'stocks'),
+                           ('아멕스', 'https://api.stock.naver.com/stock/exchange/AMEX/marketValue?page={p}&pageSize={n}', 'stocks'),
+                           ('나스닥', 'https://api.stock.naver.com/stock/exchange/NASDAQ/marketValue?page={p}&pageSize={n}', 'stocks'),
+                           ('미국 ETF', 'https://api.stock.naver.com/etf/priceTop?page={p}&pageSize={n}&nationType=USA', 'etfs')):
+        rows = []; total = None; n = None
+        for size in (100, 60, 50, 40, 30, 20, 10):                       # ETF 목록은 100개씩이 안 됨(400) — 되는 크기를 찾음(2026-12-13 첫 실행)
             try:
-                j = get(fmt.format(p=p))
+                j = get(fmt.format(p=1, n=size), tries=1); n = size; break
+            except Exception:
+                time.sleep(0.3)
+        if n is None:
+            print(f'  {name}: 받지 못함'); got[name] = (0, None); continue
+        for p in range(1, 1201):
+            try:
+                j = get(fmt.format(p=p, n=n))
             except Exception as e:
                 print(f'  {name} {p}쪽 오류 {str(e)[:60]} — 여기까지'); break
             r = j.get(key) or []; total = j.get('totalCount', total); rows += r
@@ -88,7 +95,7 @@ def bulk():
             rc = x.get('reutersCode'); sc = x.get('symbolCode')
             if rc and sc: add_cand(cand, sc, rc)
         got[name] = (len(rows), total)
-        print(f'  {name}: {len(rows)}개 받음(네이버 총 {total})')
+        print(f'  {name}: {len(rows)}개 받음(네이버 총 {total}, {n}개씩)')
     return cand, got
 
 
