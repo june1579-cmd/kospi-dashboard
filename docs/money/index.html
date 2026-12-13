@@ -564,7 +564,11 @@ function rtDraw(){
   function tile(k,v,d,c){tl.appendChild(el('div','tile','<span class="k">'+k+'</span><b class="'+(c||'')+'">'+v+'</b><span class="d mut">'+(d||'')+'</span>'))}
   tile(MK[mk]+' 지수',X.p==null?'–':f(X.p,2),X.r==null?'':'<span class="'+cl(X.r)+'">'+sg(X.r,2)+'%</span> · 거래대금 '+(X.val_jo==null?'–':f(X.val_jo,1)+'조'));
   D.main.forEach(function(g){var v=I?I[g]:null;tile(g+' 순매수',I?eok(v):'–',I?('하루 합계 기준 '+rkText(RD[g])):(T.sess==='pre'||T.sess==='wait'||T.sess==='open'?'09:00부터':'값 없음'),cl(v))});
-  if(mk==='kospi')tile('선물 외국인 순매수',F?(F.ct['외국인']>0?'+':'')+f(F.ct['외국인'],0)+'<small>계약</small>':'–',F?eok(F.eok['외국인'])+' · 개인 '+sg(F.ct['개인'],0)+' · 기관 '+sg(F.ct['기관 합계'],0)+(rollTag()||oimTag()):'',F?cl(F.ct['외국인']):'');
+  if(mk==='kospi'){   /* 선물(코스피200, 모든 월물) 투자자별 — 2026-12-14 사용자 요청으로 외국인 옆에 기관·개인 타일 */
+    var fct=function(g){return F&&F.ct[g]!=null?(F.ct[g]>0?'+':'')+f(F.ct[g],0)+'<small>계약</small>':'–'},fcl=function(g){return F&&F.ct[g]!=null?cl(F.ct[g]):''};
+    tile('선물 외국인 순매수',fct('외국인'),F?eok(F.eok['외국인'])+(rollTag()||oimTag()):'',fcl('외국인'));
+    tile('선물 기관 순매수',fct('기관 합계'),F?eok(F.eok['기관 합계'])+' · 기관 합계':'',fcl('기관 합계'));
+    tile('선물 개인 순매수',fct('개인'),F?eok(F.eok['개인']):'',fcl('개인'))}
   tile('프로그램 순매수(KRX)',P.krx?eok(P.krx.all):'–',P.krx?('차익 '+eok(P.krx.arb)+' · 비차익 '+eok(P.krx.non)+' · '+P.krx.at):'',P.krx?cl(P.krx.all):'');
   tile('프로그램 순매수(넥스트레이드)',P.nxt?eok(P.nxt.all):'–',P.nxt?('비차익 '+eok(P.nxt.non)+' · '+P.nxt.at):'',P.nxt?cl(P.nxt.all):'');
   if(T.nx)tile('넥스트레이드 대형주 30 묶음',sg(T.nx.r,2)+'<small>%</small>','전날 종가 대비 · '+T.nx.at+' · '+T.nx.n+'종목',cl(T.nx.r));
@@ -661,7 +665,7 @@ function drawMini(S,T,mk){
   var host=$('#rt-mini');host.innerHTML='';if(!S){host.innerHTML='<p class="mut sm">분 기록이 쌓이는 중입니다.</p>';return}
   var items=[[MK[mk]+' 지수',mk,'',2,false]];
   D.groups.forEach(function(g){items.push([g+' 순매수',mk+'_'+g,'억',0,true])});
-  if(mk==='kospi')items.push(['선물 외국인 순매수','fut_f_ct','계약',0,true]);
+  if(mk==='kospi')items.push(['선물 외국인 순매수','fut_f_ct','계약',0,true],['선물 기관 순매수','fut_i_ct','계약',0,true],['선물 개인 순매수','fut_p_ct','계약',0,true]);
   items.push(['프로그램 순매수(KRX)','prog_'+mk+'_krx','억',0,true],['프로그램 순매수(넥스트레이드)','prog_'+mk+'_nxt','억',0,true],['넥스트레이드 대형주 30 묶음','nx_basket','%',2,true]);
   items.forEach(function(it){var key='mini:'+it[1],c=el('div','mini'),ch=el('div','chart');host.appendChild(c);
     var B=minBuild([it[1]],key,host.clientWidth/3),v=B.vals[0],lv=lastOf(dayCol(S,it[1])),mt=el('div','mt','<span>'+it[0]+'</span>'),r=el('span','mr');
@@ -739,8 +743,9 @@ function bgSet(){
   var R=D.rt_daily||{dates:[],cols:{}},rt=function(cols){return function(mk){var o={};R.dates.forEach(function(d,i){o[d]=cols(mk).map(function(c){if(Array.isArray(c)){var a=(R.cols[c[0]]||[])[i],b=(R.cols[c[1]]||[])[i];return a==null&&b==null?null:(a||0)+(b||0)}return (R.cols[c]||[])[i]})});return o}};
   var since='일별 값은 실시간 분 기록을 쌓기 시작한 2026-12-03부터만 있습니다.';
   if(id==='inst')return inv(['금융투자','투신·사모','연기금','보험·은행·기타금융','기타법인'],'기관 세부·기타법인 순매수');
-  if(id==='fut')return {name:'선물 외국인 순매수',unitM:'계약',decM:0,unitD:'계약',decD:0,colors:PAL,rt:true,note:since+' 코스피200 선물이라 시장 선택과 관계없이 같습니다.',items:[{n:'선물 외국인',col:function(){return 'fut_f_ct'}}],
-    daily:rt(function(){return ['fut_f_ct']}),live:function(T){return T.fut?[T.fut.ct['외국인']]:null}};
+  if(id==='fut')return {name:'선물 투자자별 순매수',unitM:'계약',decM:0,unitD:'계약',decD:0,colors:PAL,rt:true,note:since+' 코스피200 선물(모든 월물)이라 시장 선택과 관계없이 같습니다.',
+    items:[{n:'선물 외국인',col:function(){return 'fut_f_ct'}},{n:'선물 개인',col:function(){return 'fut_p_ct'}},{n:'선물 기관',col:function(){return 'fut_i_ct'}}],
+    daily:rt(function(){return ['fut_f_ct','fut_p_ct','fut_i_ct']}),live:function(T){return T.fut?[T.fut.ct['외국인'],T.fut.ct['개인'],T.fut.ct['기관 합계']]:null}};
   if(id==='prog')return {name:'프로그램 순매수',unitM:'억',decM:0,unitD:'억',decD:0,colors:PAL,rt:true,note:since,items:[{n:'KRX',col:function(mk){return 'prog_'+mk+'_krx'}},{n:'넥스트레이드',col:function(mk){return 'prog_'+mk+'_nxt'}}],
     daily:rt(function(mk){return mk==='all'?[['prog_kospi_krx','prog_kosdaq_krx'],['prog_kospi_nxt','prog_kosdaq_nxt']]:['prog_'+mk+'_krx','prog_'+mk+'_nxt']}),
     live:function(T,mk){var g=function(m,v){return ((T.prog||{})[m]||{})[v]?T.prog[m][v].all:null},a=function(v){if(mk!=='all')return g(mk,v);var x=g('kospi',v),y=g('kosdaq',v);return x==null&&y==null?null:(x||0)+(y||0)};return [a('krx'),a('nxt')]}};
@@ -769,7 +774,7 @@ function init(){
   tabs($('#imp-tabs'),im.concat(['|',['단기','단기(1~5일)'],['중기','중기(20~60일)'],['장기','장기(120~250일)']]),function(){return null},function(){});
   $('#imp-tabs').querySelectorAll('button').forEach(function(b){var isM=b._v==='kospi'||b._v==='kosdaq';b._cur=function(){return isM?S.imk:S.cls};b.onclick=function(){if(isM)S.imk=b._v;else S.cls=b._v;tabsRefresh();drawImpact()}});
   var bt=[['분','분별'],['일','일별'],['주','주별'],['분기','분기별'],['년','년별'],'|',['kospi','코스피']];if(D.series.net.kosdaq)bt.push(['kosdaq','코스닥']);if(D.series.net.all)bt.push(['all','합계']);
-  bt=[['main','외국인·개인·기관'],['inst','기관 세부·기타법인'],['fut','선물 외국인'],['prog','프로그램 매매'],['nx','넥스트레이드 묶음'],'|'].concat(bt);
+  bt=[['main','외국인·개인·기관'],['inst','기관 세부·기타법인'],['fut','선물 투자자별'],['prog','프로그램 매매'],['nx','넥스트레이드 묶음'],'|'].concat(bt);
   bt=bt.concat(['|',[30,'최근 30'],[60,'60'],[120,'120'],[0,'전체']]);
   tabs($('#bg-tabs'),bt,function(){return null},function(){});
   $('#bg-tabs').querySelectorAll('button').forEach(function(b){var kind=typeof b._v==='number'?'n':(MK[b._v]?'mk':(['main','inst','fut','prog','nx'].indexOf(b._v)>=0?'set':'unit'));b._cur=function(){return BG[kind]};b.onclick=function(){BG[kind]=b._v;tabsRefresh();drawBig()}});
