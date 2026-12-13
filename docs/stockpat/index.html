@@ -118,18 +118,19 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
   <p class="xs mut" id="tilenote"></p>
 </section>
 
-<h2>종목</h2>
+<h2>종목 — 누가 움직이는가(수급 주체)</h2>
+<p class="sm note" id="nobuy"><b>방향 확률은 관찰 — 매수 후보 아님.</b> 모의투자에서 1거래일 상승 확률 상위 종목을 산 265거래는 적중 34.0% · 비용 뒤 평균 −0.93%(시험 구간 −0.78%)였습니다 — 비용 전에도 손실, 신호 뒤 값이 반대로 갔습니다. 이 판은 그 종목을 <b>누가 움직이는지</b>(가격 주체·선행 주체·평균단가)를 보는 데 쓰세요. 확률은 성적 확인용으로만 둡니다(계산·장부 그대로).</p>
 <div class="bar">
   <input id="q" type="search" placeholder="종목명·코드 찾기" aria-label="종목 찾기" style="flex:1;min-width:160px">
   <select id="sort" aria-label="정렬">
-    <option value="p1a">1거래일 상승 확률(시장 보정)</option>
-    <option value="p1">1거래일 상승 확률(보정 전)</option>
-    <option value="p5">5거래일 상승 확률</option>
-    <option value="p20">20거래일 상승 확률</option>
-    <option value="p60">60거래일 상승 확률</option>
-    <option value="x1">시장보다 강할 확률(1거래일)</option>
-    <option value="x5">시장보다 강할 확률(5거래일)</option>
     <option value="z_main">주도 주체 5일 수급(z)</option>
+    <option value="p1a">방향 확률 1거래일(관찰 — 매수 후보 아님, 시장 보정)</option>
+    <option value="p1">방향 확률 1거래일(관찰 — 매수 후보 아님, 보정 전)</option>
+    <option value="p5">방향 확률 5거래일(관찰)</option>
+    <option value="p20">방향 확률 20거래일(관찰)</option>
+    <option value="p60">방향 확률 60거래일(관찰)</option>
+    <option value="x1">시장 대비 방향 확률 1거래일(관찰)</option>
+    <option value="x5">시장 대비 방향 확률 5거래일(관찰)</option>
     <option value="r20">20일 등락</option>
     <option value="r250">1년 등락</option>
     <option value="adv">거래대금(20일 평균)</option>
@@ -165,7 +166,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 (function(){
 'use strict';
 var REPO='june1579-cmd/kospi-dashboard', RAWW='https://raw.githubusercontent.com/'+REPO+'/stockpat-web/';
-var S=null, rows=[], C={}, F={g:'all',q:'',sort:'p1a'}, SEL=null, DET={}, PINS=[], WEB=/github\.io$/.test(location.hostname), ART=null;
+var S=null, rows=[], C={}, F={g:'all',q:'',sort:'z_main'}, SEL=null, DET={}, PINS=[], WEB=/github\.io$/.test(location.hostname), ART=null;
 var RT={host:'kospi-rt-relay.june1579.workers.dev',ws:null,retry:1500,tick:null,relay:false,timer:null,saved:null,map:{}};
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -245,7 +246,7 @@ function table(){
   if(!rows.length){$('tbl').innerHTML='';return}
   var L=rows.filter(pass),nod=0;if(!F.q){L=L.filter(function(r){if(fin(r.c))return true;nod++;return false})}L.sort(function(a,b){var ma=mine(a)?1:0,mb=mine(b)?1:0;if(F.g==='all'&&ma!==mb)return mb-ma;return keyOf(b)-keyOf(a)});
   var lim=F.q||F.g!=='all'?600:300,shown=L.slice(0,lim);
-  var h='<tr><th class="l">종목</th><th>현재가</th><th>오늘</th><th class="l">주도 주체 · 상태</th><th title="1거래일 뒤 종가가 오늘보다 높을 확률(통합 결론 지수 확률로 보정)">1일↑</th><th>5일↑</th><th>20일↑</th><th title="1거래일 동안 시장(지수)보다 더 오를 확률">시장대비</th><th title="걷기 전진 1거래일 적중(검증 날 수)">적중</th><th class="l">오늘 패턴</th><th title="통합 결론·시장 같은 주체 수급·테마 강세가 같은 쪽인 수">교차</th><th class="l">테마</th></tr>';
+  var h='<tr><th class="l">종목</th><th>현재가</th><th>오늘</th><th class="l">주도 주체 · 상태</th><th title="방향 확률(관찰 — 매수 후보 아님): 1거래일 뒤 종가가 오늘보다 높을 확률(통합 결론 지수 확률로 보정). 모의투자에서 상위 종목 매수는 손실">1일↑<br><span class="xs mut">관찰</span></th><th title="방향 확률(관찰 — 매수 후보 아님)">5일↑<br><span class="xs mut">관찰</span></th><th title="방향 확률(관찰 — 매수 후보 아님)">20일↑<br><span class="xs mut">관찰</span></th><th title="1거래일 동안 시장(지수)보다 더 오를 확률">시장대비</th><th title="걷기 전진 1거래일 적중(검증 날 수)">적중</th><th class="l">오늘 패턴</th><th title="통합 결론·시장 같은 주체 수급·테마 강세가 같은 쪽인 수">교차</th><th class="l">테마</th></tr>';
   shown.forEach(function(r){
     var lv=liveOf(r.code),cur=lv&&fin(lv.p)?lv.p:r.c,chg=lv&&fin(lv.r)?lv.r:r.r1;
     var main=r.lead||r.driver,st=r.state?'<span class="chip '+(r.state==='매집'?'b':r.state==='분산'?'s':'')+'">'+r.state+'</span>':'';
@@ -264,7 +265,7 @@ function table(){
   var ch='';shown.slice(0,F.q||F.g!=='all'?300:150).forEach(function(r){var lv=liveOf(r.code),cur=lv&&fin(lv.p)?lv.p:r.c,chg=lv&&fin(lv.r)?lv.r:r.r1;var main=r.lead||r.driver;
     ch+='<div class="cardrow'+(SEL===r.code?' sel':'')+'" data-c="'+r.code+'"><div class="l1"><span class="nm"><b>'+esc(r.name)+'</b><span class="xs mut">'+r.code+'</span>'+(mine(r)?' <span class="tag">내 종목</span>':'')+'</span><span class="num">'+won(cur)+' <span class="'+cls(chg)+'">'+pct(chg,2)+'</span></span></div>'
       +'<div class="l2"><span>'+(main?esc(gname(main))+(r.state?' <span class="chip '+(r.state==='매집'?'b':r.state==='분산'?'s':'')+'">'+r.state+'</span>':''):'<span class="mut">'+esc(r.last&&!fin(r.c)?r.last:'—')+'</span>')+((r.pat||[]).length?' <span class="xs mut">패턴 '+r.pat.length+'</span>':'')+'</span>'
-      +'<span class="ps"><span class="xs mut">1일</span>'+prob(fin(r.p1a)?r.p1a:r.p1)+'<span class="xs mut">5일</span>'+prob(r.p5)+'<span class="xs mut">20일</span>'+prob(r.p20)+'</span></div></div>'});
+      +'<span class="ps"><span class="xs mut">방향(관찰) 1일</span>'+prob(fin(r.p1a)?r.p1a:r.p1)+'<span class="xs mut">5일</span>'+prob(r.p5)+'<span class="xs mut">20일</span>'+prob(r.p20)+'</span></div></div>'});
   $('cards').innerHTML=ch;
   Array.prototype.forEach.call($('cards').querySelectorAll('.cardrow'),function(el){el.onclick=function(){openStock(el.getAttribute('data-c'))}});
   $('tblnote').innerHTML=L.length+'종목 중 '+shown.length+'개 표시'+(nod?' · 자료가 아직 없는 '+nod+'종목은 숨김(찾기로 볼 수 있음 — 첫 수집이 끝나면 채워짐)':'')+' · 1일↑ 에 * 이 붙은 것은 시장 보정 전 값(통합 결론 값이 없거나 날짜가 다를 때) · 확률 칸 색: 55% 이상 빨강, 45% 이하 파랑 · 주도 주체 = 선행(앞서 움직여 온) 주체가 있으면 그것, 없으면 가격 주체 · 상태 = 그 주체의 5일 순매수가 평소보다 1σ 넘게 많으면 매집, 적으면 분산.';
@@ -298,9 +299,15 @@ function drawDetail(d,r){
   var nw=d.now||{},s=d.summ||{},st=d.stats||{};
   h+='<div class="hd"><div><div class="big" id="dbig">'+won(lv&&fin(lv.p)?lv.p:last)+' <span class="'+cls(lv&&fin(lv.r)?lv.r:chg)+'" style="font-size:16px">'+pct(lv&&fin(lv.r)?lv.r:chg,2)+'</span></div><div class="sm mut">'+(d.mk==='Q'?'코스닥':'코스피')+' · 자료 기준 '+ymd(d.asof)+(lv&&fin(lv.p)?' · 실시간 '+esc(RT.tick.at||''):'')+(d.corp&&d.corp.length?' · 권리 변동 '+d.corp.map(md).join(', ')+'(수정주가로 이음)':'')+'</div></div>';
   h+='<div class="row">'+(d.why||[]).map(function(w){return '<span class="pill">'+({watch:'내 종목',top:'거래대금 상위',list:'방어종목 명단',lead:'태양·그림자 대상'}[w]||w)+'</span>'}).join('')+'</div></div>';
+  /* 주체 요약 */
+  var main=d.main;
+  h+='<h3>수급 주체</h3><div class="grp">';
+  h+='<div class="mini"><div class="k">가격 주체(같은 날 순매수 ↔ 등락)</div><b>'+esc(gname(s.driver))+'</b> <span class="sm mut">상관 '+(fin(s.driver_imp)?s.driver_imp.toFixed(2):'—')+'</span></div>';
+  h+='<div class="mini"><div class="k">선행 주체(5일 순매수 → 다음 5일)</div><b>'+(s.lead?esc(gname(s.lead)):'뚜렷하지 않음')+'</b> <span class="sm mut">'+(fin(s.lead_t)?'t '+s.lead_t.toFixed(1):'t ≥ 2 인 주체 없음')+'</span></div>';
+  h+='<div class="mini"><div class="k">역행 주체(반대로 움직임)</div><b>'+esc(gname(s.contra))+'</b> <span class="sm mut">지금 상태: '+(d.state?esc(gname(main))+' '+d.state:'—')+'</span></div></div>';
   /* 예측 */
   var g=S.grades||{},adj=S.adj||{};
-  h+='<h3>방향 확률(오늘 저녁 확정)</h3><div class="tiles">';
+  h+='<h3>방향 확률(오늘 저녁 확정 · 관찰 — 매수 후보 아님)</h3><div class="tiles">';
   [['1','1거래일'],['5','5거래일'],['20','20거래일'],['60','60거래일']].forEach(function(x){var o=nw[x[0]]||{};var gg=(g[x[0]]||{}).grade;
     var main=x[0]==='1'&&fin(o.p_adj)?o.p_adj:o.p;
     h+='<div class="tile"><div class="k">'+x[1]+' 뒤 상승 '+gradePill(gg)+'</div><b>'+(fin(main)?Math.round(main*100)+'%':'—')+'<small>'+(fin(o.base)?'기준선 '+Math.round(o.base*100)+'%':'')+'</small></b><div class="d">'+(x[0]==='1'&&fin(o.p_adj)?'보정 전 '+pp(o.p)+' · 시장 보정 '+(adj.grade||'')+'<br>':'')+(fin(o.px)?'시장보다 강할 확률 '+pp(o.px):'')+'</div></div>'});
@@ -308,12 +315,6 @@ function drawDetail(d,r){
   if(lv&&fin(lv.e))h+='<p class="sm">실시간 추정(오늘 종가가 어제보다 높을 확률, 관찰): <b>'+pp(lv.e)+'</b> <span class="mut">— 확정 예측과 따로 채점합니다.</span></p>';
   var cb=(nw['1']||{}).contrib||[];
   if(cb.length)h+='<p class="sm"><b>1거래일 확률을 움직인 것</b>: '+cb.map(function(x){return '<span class="chip '+(x[2]>0?'b':'s')+'">'+esc(x[0])+' '+(fin(x[1])?(Math.abs(x[1])<5?x[1].toFixed(2):Math.round(x[1])):'')+(x[2]>0?' ↑':' ↓')+'</span>'}).join(' ')+'</p>';
-  /* 주체 요약 */
-  var main=d.main;
-  h+='<h3>수급 주체</h3><div class="grp">';
-  h+='<div class="mini"><div class="k">가격 주체(같은 날 순매수 ↔ 등락)</div><b>'+esc(gname(s.driver))+'</b> <span class="sm mut">상관 '+(fin(s.driver_imp)?s.driver_imp.toFixed(2):'—')+'</span></div>';
-  h+='<div class="mini"><div class="k">선행 주체(5일 순매수 → 다음 5일)</div><b>'+(s.lead?esc(gname(s.lead)):'뚜렷하지 않음')+'</b> <span class="sm mut">'+(fin(s.lead_t)?'t '+s.lead_t.toFixed(1):'t ≥ 2 인 주체 없음')+'</span></div>';
-  h+='<div class="mini"><div class="k">역행 주체(반대로 움직임)</div><b>'+esc(gname(s.contra))+'</b> <span class="sm mut">지금 상태: '+(d.state?esc(gname(main))+' '+d.state:'—')+'</span></div></div>';
   /* 그래프: 가격 + 평균단가 + 패턴 */
   h+='<h3>1년 주가 · 주체 평균단가 · 패턴</h3><div class="legend" id="lg1"></div><div class="chart" id="ch1"></div>';
   h+='<h3>누적 순매수(억원, 이 기간 처음 날 = 0)</h3><div class="legend" id="lg2"></div><div class="chart" id="ch2"></div>';
