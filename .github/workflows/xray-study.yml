@@ -12,7 +12,7 @@ on:
       from: {description: '구간 시작(HH:MM)', default: '12:00'}
       to: {description: '구간 끝(HH:MM)', default: '15:20'}
       perm: {description: '우연 가려내기 횟수', default: '1000'}
-      script: {description: '계산(flowstudy = 10초마다·5분 창, flowsec = 1초마다·5~60초 창, flowturn = 5~60초 창과 3분 안 고점·저점)', type: choice, options: [flowstudy, flowsec, flowturn, flowpick], default: flowstudy}
+      script: {description: '계산(flowstudy = 10초마다·5분 창, flowsec = 1초마다·5~60초 창, flowturn = 5~60초 창과 3분 안 고점·저점, flowpick = 고른 시각 조합, flowonce = 하루 한 번 최고점 기준)', type: choice, options: [flowstudy, flowsec, flowturn, flowpick, flowonce], default: flowstudy}
       src: {description: '기록(rec = X-Ray 검증 KRX 기록 · un = ★ 종목 통합 KRX+넥스트레이드 기록, 2026-12-14~)', type: choice, options: [rec, un], default: rec}
       args: {description: '더 넣을 인자(flowpick: --points 12:36,13:27,14:18 --side s --level 0.8)', default: ''}
 permissions:
