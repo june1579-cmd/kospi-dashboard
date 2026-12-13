@@ -270,6 +270,17 @@ footer{margin-top:30px;color:var(--t3);font-size:12px;line-height:1.6}
 #tab-bd .foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--t3)}
 #tab-bd .badges{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 #tab-bd td.qid{white-space:nowrap}
+#tab-bd .bf{margin-top:8px;border-top:1px solid var(--line);padding-top:7px;font-size:12.5px}
+#tab-bd .bf-h{color:var(--t1);font-weight:650}#tab-bd .bf-h small{color:var(--t3);font-weight:400;margin-left:6px}
+#tab-bd .bf ol,#tab-bd table.hz ol{margin:4px 0 0;padding-left:18px}#tab-bd .bf li,#tab-bd table.hz li{margin:3px 0;line-height:1.5}
+#tab-bd .bf li .r,#tab-bd table.hz li .r{font-variant-numeric:tabular-nums;margin-right:6px;color:var(--t1)}
+#tab-bd .bf li em,#tab-bd table.hz li em{display:block;font-style:normal;color:var(--t3);font-size:12px}
+#tab-bd .bt{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;font-size:11px;border:1px solid currentColor;white-space:nowrap}
+#tab-bd .bt.ok{color:#56c28a}#tab-bd .bt.nx{color:var(--t3)}
+#tab-bd .bf-l{margin-top:5px;color:var(--t2)}#tab-bd .bf-l span{color:#7fb0ff;margin-right:6px}
+#tab-bd .bf-n{color:var(--t3);margin-top:3px}
+#tab-bd table.hz td{vertical-align:top}#tab-bd table.hz td.u{white-space:nowrap;font-weight:650}
+#tab-bd #b-best .meta{margin-bottom:6px}
 .gb{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 9px 2px 7px;border:1px solid var(--line);white-space:nowrap;color:var(--t1)}
 .gb i{font-style:normal;font-size:11px}
 .g-pass i,.g-part i{color:var(--good)}.g-pass{border-color:#245c2d}.g-part{border-color:#245c2d;border-style:dashed}
@@ -386,6 +397,8 @@ footer{margin-top:30px;color:var(--t3);font-size:12px;line-height:1.6}
     <div class="meta" id="b-meta">판별 용도·성적을 불러오는 중…</div>
     <div class="tiles" id="b-tiles"></div>
     <details class="lg"><summary>검증 상태 읽는 법</summary><div id="b-legend"></div></details>
+    <h2>가장 잘 맞는 부분 <small>시간 단위별 적중률 70% 이상 · 정직한 시험과 실전 따로 · 매주 토 다시 계산(2026-12-13 추가)</small></h2>
+    <div id="b-best"></div>
     <h2>판별 용도·성적 <small>무엇을 보는 판인가 · 언제 쓰나 · 지금 믿을 수 있나 · 실제 매매로 옮기면</small></h2>
     <div class="chips" id="b-chips"></div>
     <div class="grid" id="b-boards"></div>

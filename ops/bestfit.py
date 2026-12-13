@@ -398,8 +398,9 @@ LIVE = lambda p: p['src'].startswith('실전')
 
 
 def pick(parts, k=3):
-    """상위 k: 범위 칸 제외 · 표본 충분 · (조건별이면) 앞·뒤 절반 모두 기준선 이상 · 실력 있는 칸 먼저 → 적중률 → 하한. 같은 부분은 2칸까지"""
-    c = [p for p in parts if p['kind'] != '범위' and p.get('rate') is not None and not p.get('replay')
+    """상위 k: 범위 칸 제외 · 표본 충분 · (조건별이면) 앞·뒤 절반 모두 기준선 이상 · 실력 있는 칸 먼저 → 적중률 → 하한. 같은 부분은 2칸까지.
+    요일 칸은 뺌(5갈래로 나눠 우연히 좋아 보이기 가장 쉽고 까닭을 대기 어려움 — 70% 목록에는 남김)"""
+    c = [p for p in parts if p['kind'] != '범위' and p.get('rate') is not None and not p.get('replay') and not p['cond'].startswith('요일')
          and p['n'] >= (MIN_L if LIVE(p) else (20 if p.get('unit') == '구간' else MIN_H)) and p.get('stable') is not False]
     c.sort(key=lambda p: (not p['skill'], -(p['rate'] or 0), -(p.get('lb') or 0)))
     out, seen = [], {}
@@ -426,7 +427,14 @@ def main():
                            live_small=sorted([p for p in liv if p['kind'] != '범위' and p['n'] >= 5], key=lambda p: (-p['n'], -(p['rate'] or 0)))[:4],
                            range=[p for p in ps if p['kind'] == '범위' and p['n'] >= (MIN_L if LIVE(p) else MIN_H)][:6]))
         print(f"{NAMES[bid]}: 칸 {len(ps)} · 70% 인정 {sum(p['ok70'] for p in ps if p['kind'] != '범위')}")
-    hz = {h: sorted([p for p in allp if p['ok70'] and p['kind'] != '범위' and p['hz'] == h], key=lambda p: -p['rate'])[:12] for h in HZ}
+    hz = {}
+    for h in HZ:   # 단위마다: 요일 칸은 뒤로, 한 판에서 3칸까지, 모두 12칸까지
+        xs = sorted([p for p in allp if p['ok70'] and p['kind'] != '범위' and p['hz'] == h], key=lambda p: (p['cond'].startswith('요일'), -p['rate'], -(p.get('lb') or 0)))
+        cnt, keep = {}, []
+        for p in xs:
+            if cnt.get(p['board'], 0) >= 3: continue
+            keep.append(p); cnt[p['board']] = cnt.get(p['board'], 0) + 1
+        hz[h] = keep[:12]
     out = dict(built=dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime('%Y-%m-%d %H:%M KST'),
                rule=dict(hit='적중 = 예측한 쪽이 실제로 일어남(방향·도달·사건·유지·매매 이김). 범위 칸(80%·10~90%)은 맞는 비율이 80% 근처면 설계대로라 순위에서 뺌',
                          base='기준선 = 그 칸에서 많이 나온 쪽만 찍었을 때 맞는 비율(매매·시장 이김은 50%)',
