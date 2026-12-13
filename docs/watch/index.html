@@ -432,7 +432,7 @@ function xfState(key) {        // 칸의 입출강도 — {v: 0~1 또는 null, x
   if (un) return {v: null, why: {off: '실시간 뺌', full: '41칸 자리 없음', idle: '쉬는 시간', on: '체결 자리 없음', nob: '판에 없음'}[un[2]] || '—'};
   return {v: null, why: '실시간 목록 밖(위 41칸 [관리]에서 넣기)'};
 }
-const RT_KIND = {UN: '통합 호가', UC: '통합 체결(입출강도)', IF: '선물 호가', XR: 'X-Ray 검증(호가·체결)'};
+const RT_KIND = {UN: '통합 호가', UC: '통합 체결(입출강도)', IF: '선물 호가', XR: 'X-Ray 검증(호가·체결)', OT: 'KRX 시간외 호가·체결(기록)'};
 const rtName = (c) => c === 'K200F' ? '코스피200 선물' : ((cells.find((x) => x && x.c === c) || {}).n) || (Q[c] && Q[c].n) || (XRJ && XRJ.codes && XRJ.codes[c] && XRJ.codes[c].name) || c;
 // 2026-12-13 사용자 "실시간 수집 종목은 따로 별표로 표기하고 추가하고 제거는 암호를 넣기 … 페이지 상단에 실시간 41칸에는 종목이름 표기 한도와 지금 받고 있는 종목 전부 표기"
 //   → 선택 "비밀번호 관리 목록으로 고정" · 잠금은 41칸만 · "매번 물음": 실시간 종목은 중계 /xs 관리 목록(모든 컴퓨터 같이), 넣기·빼기마다 관리 비밀번호.
@@ -463,8 +463,9 @@ function renderRtp() {
   if (un.length) lines.push(`<div class="nl"><b>★ 호가·체결(입출강도) ${un.length}종목 · ${un.length + on('UC').length}칸</b>${un.map((r) => `<span class="nm-on">${nm(r[1])}${rtNow('UC', r[1]) === 'on' ? '' : `<span class="mut">(호가만)</span>`}</span>`).join(' · ')}</div>`);
   if (on('IF').length) lines.push(`<div class="nl"><b>★ 선물 호가 1칸</b>코스피200 선물</div>`);
   if (on('XR').length) lines.push(`<div class="nl"><b>X-Ray 검증(KRX 호가·체결) ${on('XR').length}종목 · ${on('XR').length * 2}칸</b>${on('XR').map((r) => `<span class="nm-on">${nm(r[1])}</span>`).join(' · ')}</div>`);
+  if (on('OT').length) lines.push(`<div class="nl"><b>KRX 시간외 호가·체결(기록, 15:40~18:00) ${on('OT').length}종목 · ${on('OT').length * 2}칸</b>${on('OT').map((r) => `<span class="nm-on">${nm(r[1])}</span>`).join(' · ')}</div>`);
   const wait = pl.filter((r) => r[2] !== 'on' && !(r[0] === 'UC' && rtNow('UN', r[1]) !== 'on'));
-  const wl = (r) => `${nm(r[1])}${r[0] === 'UN' ? '' : r[0] === 'UC' ? ' 체결' : r[0] === 'XR' ? ' X-Ray' : ''}(${RT_WHY[r[2]] || r[2]})`;
+  const wl = (r) => `${nm(r[1])}${r[0] === 'UN' ? '' : r[0] === 'UC' ? ' 체결' : r[0] === 'XR' ? ' X-Ray' : r[0] === 'OT' ? ' 시간외' : ''}(${RT_WHY[r[2]] || r[2]})`;
   if (wait.length) lines.push(`<div class="nl wait"><b>지금 안 받음</b>${wait.map(wl).join(' · ')}</div>`);
   names.innerHTML = lines.join('');
   rtStars();
@@ -845,7 +846,7 @@ function renderStatus() {
   else { dot.className = 'dot off'; conn.textContent = '끊김 — 다시 붙는 중'; }
   const s = ST; if (!s || STATIC) { $('ages').textContent = ''; if (s && STATIC) renderSrc(); return; }
   const ws_ = s.ws || {}, c = s.cad || {};
-  $('ages').textContent = [`가격·호가 ${c.q ? c.q + '초' : '—'}`, ws_.on ? `실시간 ${ws_.tot != null ? ws_.tot : ws_.n}/41칸(호가 ${ws_.n} · 체결 ${ws_.uc_n || 0} · X-Ray ${ws_.xr_n || 0})` : `실시간 칸: ${ws_.why || '꺼짐'}`, s.est_at ? `가집계 ${s.est_at}` : null, s.fin_at ? `확정 ${s.fin_at}` : null, s.slow ? '한국투자 조회 한도 근처라 잠시 느리게(자동)' : null].filter(Boolean).join(' · ');
+  $('ages').textContent = [`가격·호가 ${c.q ? c.q + '초' : '—'}`, ws_.on ? `실시간 ${ws_.tot != null ? ws_.tot : ws_.n}/41칸(호가 ${ws_.n} · 체결 ${ws_.uc_n || 0} · X-Ray ${ws_.xr_n || 0}${ws_.ot_n ? ` · 시간외 ${ws_.ot_n}` : ''})` : `실시간 칸: ${ws_.why || '꺼짐'}`, s.est_at ? `가집계 ${s.est_at}` : null, s.fin_at ? `확정 ${s.fin_at}` : null, s.slow ? '한국투자 조회 한도 근처라 잠시 느리게(자동)' : null].filter(Boolean).join(' · ');
   renderSrc();
 }
 setInterval(renderStatus, 5000);
@@ -858,6 +859,7 @@ ${row('실시간 41칸(통합 호가·선물 호가·통합 체결·X-Ray 검증
 ${row('종목 칸 입출강도·세력강도', '1초(호가가 바뀔 때 계산) · 정규장만', s.xb ? `${s.xb.n}종목 계산 중` : '—', '통합 호가·체결로 X-Ray 검증과 같은 덩어리 계산 · 세력 기준은 종목별(기본: 전 한 달 하루 평균 거래대금 0.05%, 10호가) — 칸을 눌러 자세히 창에서 바꿈')}
 ${row('전 한 달 하루 평균 거래대금(세력 기준용)', '하루 한 번(종목마다)', s.xb ? `${s.xb.adv}종목` : '—', '한국투자 일봉 거래대금(통합, 안 되면 KRX) 합 ÷ 거래일 수')}
 ${row('X-Ray 검증 10종목 호가 10단계·체결', '바뀔 때마다(정규장 08:59~15:31) · 계산 값 3초', w.xr_n ? `켜짐 ${w.xr_n}건` : '꺼짐(정규장 밖)', '한국투자 실시간 호가·체결(모의 키 웹소켓, KRX) — 검증 종목 칸을 누르면 자세히 창에 X-Ray')}
+${row('★ 종목 통합·시간외 기록(파일)', '받는 대로 · 08:00~20:00(통합 KRX+넥스트레이드) · 15:40~18:00(KRX 시간외 호가·체결)', w.ot_n ? `시간외 켜짐 ${w.ot_n}칸` : '—', '판이 받는 ★ 종목 통합 호가·체결과 남는 칸의 KRX 시간외를 그대로 적어 장 뒤 GitHub 릴리스(rtrec-달)에 올림 — 판 표시에는 안 씀')}
 ${row('외국계 창구 순매수(종목)', '41칸 종목 약 90초(종목이 많으면 그 밖 약 5분)', '—', '한국투자 회원사(외국계 합계)')}
 ${row('프로그램 순매수(종목)', '같은 주기', '—', '한국투자 종목 프로그램 매매(통합)')}
 ${row('외국인·기관 가집계(종목)', '09:30·10:00·11:20·13:20·14:30 뒤', esc(s.est_at || '—'), '한국투자 종목별 외인기관 추정가집계')}

@@ -13,6 +13,7 @@ on:
       to: {description: '구간 끝(HH:MM)', default: '15:20'}
       perm: {description: '우연 가려내기 횟수', default: '1000'}
       script: {description: '계산(flowstudy = 10초마다·5분 창, flowsec = 1초마다·5~60초 창)', type: choice, options: [flowstudy, flowsec], default: flowstudy}
+      src: {description: '기록(rec = X-Ray 검증 KRX 기록 · un = ★ 종목 통합 KRX+넥스트레이드 기록, 2026-12-14~)', type: choice, options: [rec, un], default: rec}
 permissions:
   contents: read
 concurrency: {group: xray-study, cancel-in-progress: false}
@@ -27,7 +28,14 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -q numpy==2.5.3 requests==2.34.2
+      - name: 통합 기록 받기(릴리스 rtrec-YYYY-MM)
+        if: ${{ github.event.inputs.src == 'un' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAY: ${{ github.event.inputs.day }}
+        run: |
+          mkdir -p "xd/un/$DAY"; gh release download "rtrec-${DAY:0:7}" -R "${{ github.repository }}" -p "un_${DAY}_*" -D "xd/un/$DAY"; ls -la "xd/un/$DAY"
       - name: 기준 찾기
-        run: python "xray/${{ github.event.inputs.script || 'flowstudy' }}.py" --xd xd --day "${{ github.event.inputs.day }}" --code "${{ github.event.inputs.code }}" --name "${{ github.event.inputs.name }}" --from "${{ github.event.inputs.from }}" --to "${{ github.event.inputs.to }}" --perm "${{ github.event.inputs.perm }}" --out study_out
+        run: python "xray/${{ github.event.inputs.script || 'flowstudy' }}.py" --xd xd --day "${{ github.event.inputs.day }}" --code "${{ github.event.inputs.code }}" --name "${{ github.event.inputs.name }}" --from "${{ github.event.inputs.from }}" --to "${{ github.event.inputs.to }}" --perm "${{ github.event.inputs.perm }}" --src "${{ github.event.inputs.src || 'rec' }}" --out study_out
       - uses: actions/upload-artifact@v4
         with: {name: "${{ github.event.inputs.script || 'flowstudy' }}", path: study_out/, retention-days: 30}   # 저장소의 out/ 과 섞이지 않게 따로

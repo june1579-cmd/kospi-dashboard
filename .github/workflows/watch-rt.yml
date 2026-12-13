@@ -138,6 +138,28 @@ jobs:
           { echo "date,id,mode,end,calls,rate_err,sent,ws_msgs,stocks"; grep -v '^date,' body.csv | tail -n 399 || true; } > rt_log.csv; rm -f body.csv
           git add -A; git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "관심 41칸 마지막 값 $(date '+%F %H:%M')"
           for i in 1 2 3; do git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:watch-data && break || sleep 5; done
+      - name: ★ 종목 통합·시간외 기록 저장(GitHub 릴리스 rtrec-YYYY-MM — 2026-12-13 사용자 "시간외 nxt 도 자료를 수집할수있나?" → "수집")
+        if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') && (github.event.inputs.ch || 'watch') == 'watch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 저장소(가지)에 넣으면 하루 수십 MB 씩 저장소가 커지므로 달마다 릴리스 하나에 시간별 gzip 파일로 붙인다(같은 이름은 덮어씀).
+          ls _wout/un/*.csv >/dev/null 2>&1 || { echo "통합·시간외 기록 없음"; exit 0; }
+          Z="$RUNNER_TEMP/un"; rm -rf "$Z"; mkdir -p "$Z"
+          for f in _wout/un/*.csv; do
+            [ -s "$f" ] || continue
+            b=$(basename "$f" .csv); d=${b#un_}; m=${d:0:7}; mkdir -p "$Z/$m"
+            gzip -c "$f" > "$Z/$m/$b.csv.gz"; echo "$b: $(wc -l < "$f") 줄 → $(du -h "$Z/$m/$b.csv.gz" | cut -f1)"
+          done
+          for dm in "$Z"/*/; do
+            [ -d "$dm" ] || continue; m=$(basename "$dm"); T="rtrec-$m"
+            ls "$dm"*.csv.gz >/dev/null 2>&1 || continue
+            gh release view "$T" -R "${{ github.repository }}" >/dev/null 2>&1 || \
+              gh release create "$T" -R "${{ github.repository }}" --prerelease --target main --title "실시간 기록 $m (★ 종목 통합 호가·체결 · KRX 시간외)" \
+                --notes "관심 41칸 수집 작업(watch/rt.py)이 받은 ★ 종목 통합(KRX+넥스트레이드) 호가·체결(08:00~20:00)과 KRX 시간외(15:40~18:00) 호가·체결. 파일 = un_날짜_작업_시.csv.gz, 줄 모양은 watch/rt.py '★ 종목 통합·시간외 기록' 설명. 투자 권유 아님." || true
+            ok=0; for i in 1 2 3; do gh release upload "$T" "$dm"*.csv.gz -R "${{ github.repository }}" --clobber && { ok=1; break; } || sleep 10; done
+            [ "$ok" = 1 ] && echo "$T 에 올림" || echo "::warning::통합·시간외 기록을 $T 에 못 올림"
+          done
       - name: X-Ray 검증 기록 저장(xray-data 가지 rec/날짜/ — 2026-12-11 키움 [1401] X-Ray 신호 검증)
         if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') && (github.event.inputs.ch || 'watch') == 'watch' }}
         env:

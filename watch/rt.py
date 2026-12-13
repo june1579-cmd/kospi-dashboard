@@ -874,6 +874,83 @@ class XRRec:
 XR = XRRec()
 
 
+# ───────────────────────── ★ 종목 통합·시간외 기록(2026-12-13 사용자 "시간외 nxt 도 자료를 수집할수있나?" → "수집") ─────────────────────────
+# 판이 이미 받는 ★ 종목 통합(KRX+넥스트레이드) 호가(H0UNASP0)·체결(H0UNCNT0)을 08:00~20:00 그대로 적고, 15:40~18:00 은 KRX 시간외(장후 종가·단일가)
+# 호가(H0STOAA0)·체결(H0STOUP0)을 남는 칸(X-Ray 검증 기록이 15:31 에 비운 칸)으로 더 받아 적는다. 판 표시값·입출강도·X-Ray 검증 기록에는 손대지 않는다.
+# 기록(--out/un/un_날짜_작업_시.csv — 한 시간마다 새 파일, 저장 단계가 gzip 해 이달 기록 묶음(GitHub 릴리스 rtrec-YYYY-MM)에 올림. 저장소 크기를 키우지 않게):
+#   F·A·T 줄 = X-Ray 검증 기록과 같은 모양(xray/flowstudy.load 가 그대로 읽음) — 다만 통합 값. T 끝에 시간구분·장운영구분·시장구분을 덧붙임
+#   OA,받은ms,코드,시각,시간구분,누적거래량,총매도잔량,총매수잔량,시간외총매도잔량,시간외총매수잔량,예상체결가,예상체결량,예상거래량,a1:가격:잔량;…;b9:가격:잔량 (시간외 호가 9단계 — 바뀔 때마다 전부)
+#   OT,받은ms,코드,시각,체결가,체결량,누적거래량,체결구분,매도1호가,매수1호가,체결강도 (시간외 체결)
+#   R,받은ms,TR,원문 필드(^) — 파일마다 종목·TR 처음 2줄(필드 자리 확인용)
+OT_ON = (15 * 60 + 39, 18 * 60 + 1)                                    # 시간외 칸을 쓰는 때(분) — 장후 시간외 종가 15:40~16:00 · 단일가 16:00~18:00
+
+
+class UNRec:
+    def __init__(self):
+        self.dir, self.f, self.key, self.path = None, None, None, None
+        self.last, self.full_at, self.raw_n = {}, {}, {}
+        self.n = {'F': 0, 'A': 0, 'T': 0, 'OA': 0, 'OT': 0}; self.t_flush = time.time(); self.err = 0; self.files = 0
+
+    def open(self, out):
+        if not out: return
+        try: self.dir = os.path.join(out, 'un'); os.makedirs(self.dir, exist_ok=True); log('★ 종목 통합·시간외 기록 준비 →', self.dir)
+        except Exception as e: log('통합·시간외 기록 폴더를 못 만듦', type(e).__name__); self.dir = None
+
+    def _file(self):
+        n = now(); key = f'un_{n:%Y-%m-%d}_{JOB_ID}_{n:%H}'
+        if key != self.key:
+            if self.f:
+                try: self.f.close()
+                except Exception: pass
+            self.f = None; self.key = key; self.last, self.full_at, self.raw_n = {}, {}, {}      # 파일마다 처음은 전부(F) — 한 시간 파일만으로도 읽히게
+            try: self.path = os.path.join(self.dir, key + '.csv'); self.f = open(self.path, 'a', encoding='utf-8'); self.files += 1
+            except Exception: self.err += 1
+        return self.f
+
+    def _w(self, line):
+        f = self._file()
+        if f is None: return
+        try: f.write(line + '\n')
+        except Exception: self.err += 1
+
+    def on(self, tr, r):
+        if not self.dir or not r: return
+        try:
+            ms = int((time.time() + 9 * 3600) % 86400 * 1000); c = r[0]
+            self._file(); key = (tr, c)
+            if self.raw_n.get(key, 0) < 2: self.raw_n[key] = self.raw_n.get(key, 0) + 1; self._w(f'R,{ms},{tr},' + '^'.join(r))
+            if tr == 'H0UNASP0' and len(r) > 53:
+                lv = [(f'a{i + 1}', r[3 + i], r[23 + i]) for i in range(10)] + [(f'b{i + 1}', r[13 + i], r[33 + i]) for i in range(10)]
+                head = f'{ms},{c},{r[1]},{r[2]},{r[53]},{r[43]},{r[44]}'
+                prev = self.last.get(c)
+                if prev is None or time.time() - self.full_at.get(c, 0) > 60:
+                    self._w('F,' + head + ',' + ';'.join(f'{k}:{p}:{q}' for k, p, q in lv)); self.full_at[c] = time.time(); self.n['F'] += 1
+                else:
+                    self._w('A,' + head + ',' + ';'.join(f'{k}:{p}:{q}' for (k, p, q), (_, p0, q0) in zip(lv, prev) if p != p0 or q != q0)); self.n['A'] += 1
+                self.last[c] = lv
+            elif tr == 'H0UNCNT0' and len(r) > 21:
+                ext = ','.join(r[i] if len(r) > i else '' for i in (43, 44, 46))
+                self._w(f'T,{ms},{c},{r[1]},{r[2]},{r[12]},{r[13]},{r[21]},{r[10]},{r[11]},{r[18]},{ext}'); self.n['T'] += 1
+            elif tr == 'H0STOAA0' and len(r) > 49:
+                lv = ';'.join([f'a{i + 1}:{r[3 + i]}:{r[21 + i]}' for i in range(9)] + [f'b{i + 1}:{r[12 + i]}:{r[30 + i]}' for i in range(9)])
+                self._w(f'OA,{ms},{c},{r[1]},{r[2]},{r[49]},{r[39]},{r[40]},{r[41]},{r[42]},{r[43]},{r[44]},{r[45]},{lv}'); self.n['OA'] += 1
+            elif tr == 'H0STOUP0' and len(r) > 21:
+                self._w(f'OT,{ms},{c},{r[1]},{r[2]},{r[12]},{r[13]},{r[21]},{r[10]},{r[11]},{r[18]}'); self.n['OT'] += 1
+            if time.time() - self.t_flush > 2 and self.f:
+                self.t_flush = time.time(); self.f.flush()
+        except Exception: self.err += 1
+
+    def close(self):
+        if self.f:
+            try: self.f.close()
+            except Exception: pass
+            self.f = None
+        if self.dir: log('★ 종목 통합·시간외 기록 끝', self.n, '· 파일', self.files, '· 쓰기 오류', self.err)
+
+
+UR = UNRec()
+
+
 class XRLive:
     """X-Ray 실시간 계산(2026-12-11 사용자 '관심 41칸에서 볼 수 있나' → 선택: 실시간 막대 + 검증 현황 · 칸 자세히 창 · '검증 중' 표시).
     검증(xray/analyze.py)과 같은 계산을 X-Ray 기록용으로 받은 호가·체결 그대로 함: 체결은 누적 거래량으로 호가와 맞추고(체결이 늦게 오면 1.5초까지 기다림),
@@ -1155,10 +1232,11 @@ XB = XRBoard()
 
 
 def ws_count(cur):
-    """웹소켓 등록 수 — 판 칸(n: 통합 호가·선물 호가), 통합 체결(uc_n: 입출강도용), X-Ray 검증 기록(xr_n)을 따로(판 화면의 '위쪽 40칸 호가 즉시 N건'에 섞이지 않게)"""
+    """웹소켓 등록 수 — 판 칸(n: 통합 호가·선물 호가), 통합 체결(uc_n: 입출강도용), X-Ray 검증 기록(xr_n), 시간외 기록(ot_n)을 따로(판 화면의 '위쪽 40칸 호가 즉시 N건'에 섞이지 않게)"""
     xr = sum(1 for tr, c in cur if tr in ('H0STASP0', 'H0STCNT0') and c in XR.set)
     uc = sum(1 for tr, c in cur if tr == 'H0UNCNT0')
-    S.ws['n'] = len(cur) - xr - uc; S.ws['xr_n'] = xr; S.ws['uc_n'] = uc; S.ws['tot'] = len(cur)
+    ot = sum(1 for tr, c in cur if tr in ('H0STOAA0', 'H0STOUP0'))
+    S.ws['n'] = len(cur) - xr - uc - ot; S.ws['xr_n'] = xr; S.ws['uc_n'] = uc; S.ws['ot_n'] = ot; S.ws['tot'] = len(cur)
 
 
 # ───────────────────────── 모의 키 웹소켓(실시간 41칸) ─────────────────────────
@@ -1189,6 +1267,8 @@ def want_subs(A, H):
         live = 8 * 60 + 45 <= m < 15 * 60 + 46
         put('IF', 'K200F', [('H0IFASP0', front_code()[0] if live else '')], live)
     for c in un_on: put('UC', c, [('H0UNCNT0', c)], True)
+    if UR.dir and OT_ON[0] <= m < OT_ON[1]:                                 # 2026-12-13 KRX 시간외(장후 종가·단일가) 호가·체결 — ★ 종목, 기록에만
+        for c in un_on: put('OT', c, [('H0STOAA0', c), ('H0STOUP0', c)], True)
     for c in XR.codes: put('XR', c, [('H0STASP0', c), ('H0STCNT0', c)], bool(XR.f) and 8 * 60 + 59 <= m < 15 * 60 + 31)
     XB.set_want({c for k_, c, st_, _ in plan if k_ == 'UC' and st_ == 'on'})
     if plan != S.ws.get('plan'): S.ws['plan'] = plan; S.plan_dirty = True
@@ -1204,11 +1284,13 @@ def parse_ws(msg):
         r = f[i * w:(i + 1) * w]
         if tr in ('H0STASP0', 'H0STCNT0') and r and r[0] in XR.set:   # X-Ray 검증 기록만(판 표시값에는 안 씀)
             XR.on(tr, r); XL.on(tr, r); S.ws['xr'] = S.ws.get('xr', 0) + 1; continue
-        if tr == 'H0UNCNT0':                                           # 통합 체결 — 입출강도 계산에만
-            XB.on(tr, r); S.ws['uc'] = S.ws.get('uc', 0) + 1; continue
+        if tr == 'H0UNCNT0':                                           # 통합 체결 — 입출강도 계산 + ★ 종목 기록
+            UR.on(tr, r); XB.on(tr, r); S.ws['uc'] = S.ws.get('uc', 0) + 1; continue
+        if tr in ('H0STOAA0', 'H0STOUP0'):                             # KRX 시간외 호가·체결 — 기록에만(2026-12-13)
+            UR.on(tr, r); S.ws['ot'] = S.ws.get('ot', 0) + 1; continue
         if tr in ('H0UNASP0', 'H0STASP0', 'H0NXASP0') and len(r) > 53:
             t = r[1]; set_ob(r[0], fnum(r[43]), fnum(r[44]), fnum(r[3]), fnum(r[13]), 'w', f'{t[:2]}:{t[2:4]}:{t[4:6]}')
-            if tr == 'H0UNASP0': XB.on(tr, r)
+            if tr == 'H0UNASP0': XB.on(tr, r); UR.on(tr, r)
         elif tr == 'H0IFASP0' and len(r) > 35:
             t = r[1]; set_ob('K200F', fnum(r[34]), fnum(r[35]), fnum(r[2]), fnum(r[7]), 'w', f'{t[:2]}:{t[2:4]}:{t[4:6]}')
         S.ws['msgs'] = S.ws.get('msgs', 0) + 1
@@ -1779,13 +1861,14 @@ def main():
     log(f'관심 41칸 실시간 시작 · {A.mode} · 작업 {JOB_ID} · 끝 {A.until}')
     init_cfg(); restore(); S.t0 = time.time()
     if A.mode == 'day' and not A.once: XR.load(); XR.open(A.out); XL.load(XR.codes)                # X-Ray 검증 기록(2026-12-11)
+    if A.mode == 'day' and not A.once: UR.open(A.out)                                              # ★ 종목 통합·시간외 기록(2026-12-13)
     XB.boot()                                                                                     # 2026-12-13 관심 41칸 입출강도
     t = threading.Thread(target=rest_loop, args=(k, A, H), daemon=True); t.start()
     threading.Thread(target=alert_loop, args=(A,), daemon=True).start()       # 2026-12-10 목표가 알림(카카오톡)
     threading.Thread(target=gl_loop, args=(A,), daemon=True).start()          # 2026-12-10 세계 지수(15초)
     try: asyncio.run(amain(A, k, H))
     except KeyboardInterrupt: S.stop = True
-    S.stop = True; t.join(timeout=10); XR.close()
+    S.stop = True; t.join(timeout=10); XR.close(); UR.close()
     if RKEY and not A.once and S.newer is None: al_out()                       # 끝나기 전에 보낼 때가 된 카톡(모음·요약 중 아직 때가 안 된 것은 중계에 남아 다음 작업이 보냄)
     save(A)
     if A.once:

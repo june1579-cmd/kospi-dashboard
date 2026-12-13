@@ -136,10 +136,11 @@ def main():
     ap.add_argument('--name', default='삼성전자'); ap.add_argument('--from', dest='t_from', default='12:00'); ap.add_argument('--to', dest='t_to', default='15:20')
     ap.add_argument('--perm', type=int, default=1000); ap.add_argument('--out', default='study_out'); ap.add_argument('--shares', default='')
     ap.add_argument('--check', type=int, default=CHECK)
+    ap.add_argument('--src', default='rec', help="rec = X-Ray 검증 기록(KRX) · un = ★ 종목 통합(KRX+넥스트레이드) 기록")
     A = ap.parse_args(); os.makedirs(A.out, exist_ok=True)
     shares = [int(x) for x in A.shares.split(',') if x.strip()] if A.shares.strip() else SHARES
     tf = FS.hms(A.t_from.replace(':', '') + '00'); tt = FS.hms(A.t_to.replace(':', '') + '00')
-    t0 = time.time(); msgs, trades = FS.load(A.xd, A.day, A.code)
+    t0 = time.time(); msgs, trades = FS.load(A.xd, A.day, A.code, A.src)
     tr_in = [x for x in trades if tf <= x[0] < tt]
     if tr_in[0][0] > tf: tf = tr_in[0][0]
     L = tt - tf + 1

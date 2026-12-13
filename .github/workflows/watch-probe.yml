@@ -3,7 +3,7 @@ name: watch-probe
 on:
   workflow_dispatch:
     inputs:
-      which: {description: '시험 파일(probe·probe2)', default: 'probe2'}
+      which: {description: '시험 파일(probe·probe2·probe_ovtm = KRX 시간외 실시간 등록 시험)', default: 'probe2'}
 permissions:
   contents: read
 concurrency:

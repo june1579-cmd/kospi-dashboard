@@ -29,9 +29,10 @@ def hms(s): return int(s[:2]) * 3600 + int(s[2:4]) * 60 + int(s[4:6])
 def hm(t): return f'{int(t) // 3600:02d}:{int(t) % 3600 // 60:02d}:{int(t) % 60:02d}'
 
 
-def load(xd, day, code):
-    """기록을 한 번 읽어 (ms, TR, 필드 배열) 줄과 체결(시각초, 가격, 수량)로"""
-    paths = sorted(glob.glob(os.path.join(xd, 'rec', day, '*.csv.gz')))
+def load(xd, day, code, src='rec'):
+    """기록을 한 번 읽어 (ms, TR, 필드 배열) 줄과 체결(시각초, 가격, 수량)로.
+    src 'rec' = X-Ray 검증 기록(KRX, xray-data 가지 rec/날짜/), 'un' = ★ 종목 통합(KRX+넥스트레이드) 기록(릴리스 rtrec-YYYY-MM 을 un/날짜/ 에 받아 둔 것, 2026-12-14~)"""
+    paths = sorted(glob.glob(os.path.join(xd, src, day, '*.csv.gz')))
     msgs, trades, last = [], [], {}
     for line in XA.read_lines(paths):
         f = line.split(',')
@@ -119,11 +120,12 @@ def main():
     ap.add_argument('--name', default='삼성전자'); ap.add_argument('--from', dest='t_from', default='12:00'); ap.add_argument('--to', dest='t_to', default='15:20')
     ap.add_argument('--perm', type=int, default=1000); ap.add_argument('--out', default='out')
     ap.add_argument('--shares', default='', help='세력 기준 주식 수(쉼표) — 비우면 기본 14단계')
+    ap.add_argument('--src', default='rec', help="rec = X-Ray 검증 기록(KRX) · un = ★ 종목 통합(KRX+넥스트레이드) 기록")
     A = ap.parse_args(); os.makedirs(A.out, exist_ok=True)
     global SHARES
     if A.shares.strip(): SHARES = [int(x) for x in A.shares.split(',') if x.strip()]
     tf = hms(A.t_from.replace(':', '') + '00'); tt = hms(A.t_to.replace(':', '') + '00')
-    t0 = time.time(); msgs, trades = load(A.xd, A.day, A.code)
+    t0 = time.time(); msgs, trades = load(A.xd, A.day, A.code, A.src)
     print(f'기록 {len(msgs):,}줄(체결 {len(trades):,}) 읽음 {time.time() - t0:.0f}초', flush=True)
     tr_in = [x for x in trades if tf <= x[0] < tt]
     if not tr_in: print('구간 안 체결 없음'); return
