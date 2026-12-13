@@ -61,10 +61,11 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
 </div>
 <p class="mut" id="bnote"></p>
 <div class="sum" id="sum"></div>
-<h2>0.1% 단위 도달 확률</h2>
+<details id="ladfold"><summary style="cursor:pointer;font-size:1.15em;font-weight:700;margin:.8em 0 .4em">0.1% 단위 도달 확률 <span class="mut" style="font-weight:400;font-size:.8em">— 눌러서 펴기</span></summary>
 <p class="mut">“오를 확률” = 그날 고가가 기준점보다 +x% 이상 올라갈 확률, “내릴 확률” = 저가가 기준점보다 −x% 이하로 내려갈 확률. 둘은 같은 날 함께 일어날 수 있어 합이 100%가 아닙니다. 09:10판에서 이미 닿은 칸은 100%로 표시하고, 그 위 칸은 “지금까지 닿은 곳을 넘을” 조건부 확률입니다.</p>
 <div class="tw"><table id="lad"><thead><tr><th class="l">폭</th><th>오를 확률</th><th>가격</th><th>내릴 확률</th><th>가격</th></tr></thead><tbody></tbody></table></div>
 <label class="mut"><input type="checkbox" id="all"> 0.5% 미만 칸까지 모두 보기</label>
+</details>
 <p class="dirtag">위 표의 ‘오를·내릴 확률’은 폭(고가·저가 도달)입니다. 아래 추가 예측의 방향 값(‘오를 확률(0% 넘을)’·‘높게 끝날 확률’)은 참고만 — 다음 거래일 방향은 통합 결론이 이미 합칩니다(간밤 S&amp;P500·야간선물). 시가를 본 뒤 장중 방향으로 쓰지 마세요(모의투자: 이 판의 방향으로 장중 거래하면 비용을 넘지 못함).</p>
 <div class="sum" id="extra"></div>
 <div id="pathbox"></div><!-- 2026-12-13: 예측 그래프(08:00~20:00) — path.js 가 그린다 -->
