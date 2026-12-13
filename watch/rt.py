@@ -795,6 +795,13 @@ def rest_loop(k, A, H):
                 try: XB.adv_fetch(k, c, d)
                 except Exception as e: log('평균 거래대금 받기 오류', c, type(e).__name__)
                 continue
+        # 10) 선물 세력 기준('p')용 전 한 달 하루 평균 거래대금 — 세션(주간·야간)마다 하루 한 번(30초에 한 번까지, 세 번까지)
+        if FB.ok and A.mode in ('day', 'night') and t - last.get('fadv', 0.0) >= 30:
+            last['fadv'] = t; ss_ = FB.adv_need(d)
+            if ss_:
+                try: FB.adv_fetch(k, ss_, d)
+                except Exception as e: log('선물 평균 거래대금 받기 오류', ss_, type(e).__name__)
+                continue
         time.sleep(0.25)
 
 
@@ -1093,6 +1100,7 @@ def xs_load():
     rt_changed = rt_ != XS['rt']
     XS.update(xs=xs, rt=rt_, v=v)
     XB.apply_cfg()
+    FB.apply_cfg()                          # 2026-12-13 선물 세력 기준
     if rt_changed: S.ws_resync = True
     log(f'세력 기준 v{v}: 종목별 설정 {len(xs)}개 · 실시간 관리 목록 {len(rt_["list"])}종목 · 뺀 등록 {len(rt_["off"])}' + (' (처음)' if first else ''))
 
@@ -1266,6 +1274,7 @@ class FutBoard(XRLive):
         super().__init__(clock)
         self.lk = threading.RLock(); self.ss = None; self.last_ac = None; self.top = (None, None); self.lastp = None; self.dirn = 1
         self.raw = {}; self.bad = 0; self.err = 0; self.n = {'b': 0, 't': 0}; self.t_up = 0.0; self.cnt = None; self.src = ''
+        self.adv = {}; self.adv_try = {}; self.cfg_last = None; self.last_fl = (None, 0.0)
 
     def boot(self):
         try:
@@ -1295,12 +1304,66 @@ class FutBoard(XRLive):
         if t is not None and ss == 'night' and t < 12 * 3600: t += 86400          # 자정 넘은 야간은 이어서 셈(5분 창이 끊기지 않게)
         return t
 
+    def cfg(self):
+        """2026-12-13 사용자 "기준을 다른 종목처럼 변경할수 있도록" — 중계 /xs 의 K200F 설정(종목과 같은 칸: 'p' 전 한 달 하루 평균 거래대금 % ·
+        'w' 주문 금액 원 · 'q' 주문 계약 수, 호가 1~5). 정한 것이 없으면 'a'(세션 진입 금액 상위 1%) · 5호가"""
+        raw = (XS.get('xs') or {}).get(self.KEY)
+        if isinstance(raw, dict) and raw.get('m') in ('p', 'w', 'q'):
+            o = xs_get(self.KEY); o['n'] = min(5, o['n']); return o
+        return {'m': 'a', 'v': None, 'n': 5}
+
+    def apply_cfg(self):
+        """기준이 바뀌면 앞 5분 사건을 비움(새 기준으로만 다시 쌓임) — 덩어리 장부는 그대로(종목 칸과 같음)"""
+        with self.lk:
+            o = self.cfg()
+            if o == self.cfg_last: return
+            self.cfg_last = o; S_ = (self.st or {}).get(self.KEY)
+            if S_ is not None: S_.ev.clear(); S_.lvn = o['n']; self.sent = {}
+            log('선물 세력 기준', o)
+
     def thr(self, S_):
-        """세력 기준(원) — 사용자가 /xs 에 'w'(금액)·'q'(계약 수)를 정했으면 그것, 아니면 세션 진입 상위 1%"""
-        o = xs_get(self.KEY); md = self.XA.mid(S_.lv) if S_.lv else None
+        """세력 기준(원) — 1계약 금액(= 가격 × 25만 원) 단위"""
+        o = self.cfg(); md = self.XA.mid(S_.lv) if S_.lv else None; S_.lvn = o['n']
         if o['m'] == 'w': S_.th_src = 'u'; return o['v'], 'w'
-        if o['m'] == 'q' and md: S_.th_src = 'u'; return o['v'] * md, 'q'
+        if o['m'] == 'q': S_.th_src = 'u'; return (o['v'] * md if md else None), 'q'
+        if o['m'] == 'p':
+            S_.th_src = 'u'; a = self.adv.get(self.ss) or {}
+            return (a['adv'] * o['v'] / 100.0 if a.get('adv') else None), 'p'
         S_.th_src = 'w'; S_.update_th(); return S_.th, 'a'
+
+    # 전 한 달 하루 평균 거래대금(명목 = 거래량 × 종가 × 25만 원) — 세션(주간 F · 야간 CM)마다 하루 한 번. 날마다 그날의 근월물 줄만 씀(월물이 바뀐 달도 이어지게)
+    def adv_need(self, d):
+        ss = 'day' if 7 * 60 <= hmn(now()) < 18 * 60 else 'night'
+        a = self.adv.get(ss)
+        if a and a.get('day') == d.isoformat(): return None
+        n_, t_ = self.adv_try.get((ss, d.isoformat()), (0, 0.0))
+        return ss if (n_ < 3 and time.time() - t_ >= 30) else None
+
+    def adv_fetch(self, k, ss, d):
+        ds = d.isoformat(); n_, _ = self.adv_try.get((ss, ds), (0, 0.0)); self.adv_try[(ss, ds)] = (n_ + 1, time.time())
+        a, z = month_back(d), d - timedelta(days=1)
+        front = (lambda x: front_code(x)[0]) if ss == 'day' else (lambda x: front_code(x + timedelta(days=1))[0])   # 야간 세션 날짜 = 세션 시작일
+        mk = 'F' if ss == 'day' else 'CM'; vals = {}
+        for code in sorted({front(a + timedelta(days=i)) for i in range((z - a).days + 1)}):
+            r = k.get(FQ + 'inquire-daily-fuopchartprice', 'FHKIF03020100', {'FID_COND_MRKT_DIV_CODE': mk, 'FID_INPUT_ISCD': code, 'FID_INPUT_DATE_1': a.strftime('%Y%m%d'),
+                                                                            'FID_INPUT_DATE_2': z.strftime('%Y%m%d'), 'FID_PERIOD_DIV_CODE': 'D'}, tries=1)
+            if r.get('rt_cd') != '0': continue
+            for x in r.get('output2') or []:
+                q = str((x or {}).get('stck_bsop_date') or '')
+                if len(q) != 8: continue
+                dd = date(int(q[:4]), int(q[4:6]), int(q[6:]))
+                if not (a <= dd <= z) or front(dd) != code: continue
+                v, p = fnum(x.get('acml_vol')), fnum(x.get('futs_prpr'))
+                if v and p and v > 0 and p > 0: vals[dd] = v * p * FUT_MULT
+        if not vals: return False
+        with self.lk: self.adv[ss] = {'day': ds, 'adv': sum(vals.values()) / len(vals), 'n': len(vals), 'mk': mk}
+        log(f'선물 평균 거래대금({ss}) {sum(vals.values()) / len(vals) / 1e12:,.2f}조 ({len(vals)}일)'); return True
+
+    def al_snap(self):
+        """알림용(종목 칸과 같은 꼴) {XB_K200F: (매수 %, None, 받은 때), XS_K200F: (매도 %, …)} — 2분 넘게 새 값이 없으면 뺌"""
+        fl, tu = self.last_fl
+        if fl is None or time.time() - tu > 120: return {}
+        return {'XB_' + self.KEY: (round(fl * 100, 1), None, tu), 'XS_' + self.KEY: (round((1 - fl) * 100, 1), None, tu)}
 
     def on(self, tr, r):
         if not self.ok or not r: return
@@ -1352,12 +1415,13 @@ class FutBoard(XRLive):
         tb = sum(x[1] for x in S_.tr if x[0] > t0 - XA.W); ts = sum(x[2] for x in S_.tr if x[0] > t0 - XA.W)
         f, tot = S_.force(S_.lv, S_.th, top=S_.lvn) if S_.th else (None, {'a': None, 'b': None})
         rd = lambda x: None if x is None else round(float(x), 3)
-        md = XA.mid(S_.lv); o = xs_get(self.KEY); q = S_.q; tt = t0 % 86400
+        md = XA.mid(S_.lv); o = self.cfg(); q = S_.q; tt = t0 % 86400
         return {'t': f'{tt // 3600:02d}:{tt % 3600 // 60:02d}:{tt % 60:02d}', 'fl': rd(fl(sm[8], sm[9])), 'fla': rd(fl(sm[0], sm[1])),
                 'bv': round(sm[8]), 'sv': round(sm[9]), 'nb': nb, 'ns': ns, 'f': rd(f),
                 'sb': None if tot['b'] is None else round(tot['b']), 'sa': None if tot['a'] is None else round(tot['a']),
                 'tr': rd(fl(tb, ts)), 'tc': rd(fl(S_.cum_b, S_.cum_s)), 'th': round(S_.th) if S_.th else None,
-                'thq': round(S_.th / md, 1) if (S_.th and md) else None, 'm': self.src or 'a', 'v': o['v'] if self.src in ('w', 'q') else None, 'n': S_.lvn,
+                'thq': round(S_.th / md, 1) if (S_.th and md) else None, 'm': o['m'], 'v': o['v'], 'n': S_.lvn,
+                'adv': round((self.adv.get(self.ss) or {}).get('adv') or 0) or None, 'an': (self.adv.get(self.ss) or {}).get('n'),
                 'ok': round(q['trade_vol'] / q['acml_vol'], 3) if q['acml_vol'] > 0 else None, 'u': rd(S_.u_share(S_.lv)),
                 'p': round(md / FUT_MULT, 3) if md else None, 'hc': S_.hcls, 'rs': q['resync'], 'ss': self.ss, 'fut': 1,
                 'ne': S_.n_ent, 'cnt': self.cnt, 'nt': self.n['t'], 'nbk': self.n['b']}
@@ -1370,6 +1434,7 @@ class FutBoard(XRLive):
             except Exception as e: self.on_err(e); return {}
         if o is None: return {}
         if time.time() - self.t_up > 120: o['old'] = 1                                       # 2분 넘게 새 값 없음
+        self.last_fl = (o['fl'], self.t_up)
         return {self.KEY: o}
 
     def delta(self, every=1.0):
@@ -1791,6 +1856,7 @@ def al_tick():
     if ALS['need'] or time.time() - ALS['at'] > 60: al_load()
     with S.lock: snap = {c: (fnum(o.get('p')), fnum(o.get('r')), o.get('tp', 0)) for c, o in S.q.items()}
     snap.update(XB.al_snap())                                                          # 2026-12-13 입출강도(XB_·XS_)
+    snap.update(FB.al_snap())                                                          # 2026-12-13 선물 입출강도(XB_K200F·XS_K200F)
     tnow = time.time()
     for dev, rec in list(ALS['devs'].items()):
         rec = rec or {}; rearm = float(rec.get('rearm') or 0)
