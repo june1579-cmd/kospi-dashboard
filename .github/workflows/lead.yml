@@ -14,7 +14,7 @@ on:
     - cron: '33 11 * * 1-5'   # 20:33 KST 월~금
   push:
     branches: [main]
-    paths: ['lead/hist.py', 'lead/core.py', 'lead/us_sun.py', 'lead/rules.json', 'lead/trigger.txt', '.github/workflows/lead.yml']
+    paths: ['lead/hist.py', 'lead/core.py', 'lead/reg.py', 'lead/us_sun.py', 'lead/rules.json', 'lead/trigger.txt', '.github/workflows/lead.yml']
   workflow_dispatch:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
@@ -63,6 +63,8 @@ jobs:
       - run: pip install -q numpy==2.5.3
       - name: 걷기 전진 검증 · 다음 거래일 명단 · 웹판 자료
         run: python lead/hist.py --bars _ld/bars --fut _rb/bars/fut --out docs/lead/data
+      - name: 등록 패턴의 앞으로 검증(2026-12-13 — lead.json 에 reg 를 더함, 실패해도 본 계산은 그대로)
+        run: python lead/reg.py --bars _ld/bars --fut _rb/bars/fut --out docs/lead/data || echo "::warning::등록 패턴 계산 실패(위 로그) — 태양·그림자 본 계산은 그대로 저장"
       - name: 미국 태양 후보(관찰 — 태양 묶음·신호에는 넣지 않음, 2026-12-09 U-1208-7 ⑤)
         run: python lead/us_sun.py --us _usb/x --etf _rb/bars/etf --out docs/lead/data || echo "::warning::미국 태양 후보 계산 실패(위 로그) — 태양·그림자 본 계산은 그대로"
       - name: 저장

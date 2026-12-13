@@ -128,6 +128,15 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
   <div class="scroll" id="sigtbl"></div>
   <details><summary>등급과 견줌 값 읽는 법</summary><div class="sm" id="rulebox"></div></details>
 
+  <div id="regsec" hidden>
+  <h2>등록 패턴 <span class="mut sm">— 앞으로 검증(2026-12-13 등록)</span></h2>
+  <p class="sm" id="regrule"></p>
+  <p class="mut sm" id="reghow"></p>
+  <div class="scroll" id="regtbl"></div>
+  <div class="scroll" id="reglast"></div>
+  <p class="mut sm" id="reggrade"></p>
+  </div>
+
   <h2>태양·그림자 종목</h2>
   <p class="mut sm" id="memnote"></p>
   <h3><i class="sw" style="background:var(--c-sun)"></i> 태양 — 지수보다 먼저 가는 쪽</h3>
@@ -181,7 +190,7 @@ function lineChart(box,cfg){
   if(cfg.vline!=null)svg.append('line').attr('class','zero').attr('x1',x(cfg.vline)).attr('x2',x(cfg.vline)).attr('y1',m.t).attr('y2',H-m.b);
   var line=d3.line().defined(function(d){return d[1]!=null&&isFinite(d[1])}).x(function(d){return x(d[0])}).y(function(d){return y(d[1])}).curve(d3.curveLinear);
   cfg.series.forEach(function(s){svg.append('path').attr('fill','none').attr('stroke',s.color).attr('stroke-width',2).attr('stroke-linejoin','round').attr('stroke-linecap','round').attr('d',line(cfg.x.map(function(t,i){return [t,s.v[i]]})))});
-  (cfg.marks||[]).forEach(function(k){var g=svg.append('g').attr('transform','translate('+x(k.x)+','+(y(k.y)+(k.dy||0))+')'+(k.rot?' rotate('+k.rot+')':''));
+  (cfg.marks||[]).forEach(function(k){if(k.y==null||!isFinite(k.y)||!isFinite(k.x))return;var g=svg.append('g').attr('transform','translate('+x(k.x)+','+(y(k.y)+(k.dy||0))+')'+(k.rot?' rotate('+k.rot+')':''));
     g.append('path').attr('d',d3.symbol().type(k.sym||d3.symbolTriangle).size(k.size||70)()).attr('fill',k.fill||'var(--fg)').attr('stroke',k.stroke||'var(--panel)').attr('stroke-width',2);if(k.title)g.append('title').text(k.title)});
   cfg.series.forEach(function(s){for(var i=s.v.length-1;i>=0;i--){if(s.v[i]!=null&&isFinite(s.v[i])){svg.append('circle').attr('cx',x(cfg.x[i])).attr('cy',y(s.v[i])).attr('r',4).attr('fill',s.color).attr('stroke','var(--panel)').attr('stroke-width',2);break}}});
   var hair=svg.append('line').attr('y1',m.t).attr('y2',H-m.b).attr('stroke','var(--mut)').attr('stroke-width',1).attr('opacity',0);var tip=el('div','tip');tip.hidden=true;box.appendChild(tip);
@@ -291,6 +300,13 @@ function drawStatic(){
   var vtxt=function(s){var v=s.variant;if(!v)return '–';return s.fam==='F2'?('되돌림 '+v.th+'%p · '+v.h+'분 보유'):(v.m+'분 폭 · '+v.z+'배 · '+v.h+'분 보유')};
   table($('sigtbl'),[['갈래','l'],['대상','l'],['등급','l'],['뒤 구간 평균'],['무조건 진입 대비'],['뒤 구간 건·일'],['비용 전'],['이긴 비율'],['우연일 확률'],['앞 구간 평균'],['고른 꼴','l']],
     S.signals.map(function(s){var f=s.front||{},t=s.test||{};return [s.fam_label,s.target_label,gpill(s.grade),{t:sg(t.mean,3)+'%',c:ud(t.mean)},{t:t.excess==null?'–':sg(t.excess,3)+'%p'+(s.p_ex==null?'':' (p '+nf(s.p_ex,3)+')'),c:ud(t.excess)},(t.n||0)+'건 · '+(t.days||0)+'일',sg(t.gross,3)+'%',nf(t.hit,0)+'%',s.p==null?'–':nf(s.p,3),{t:sg(f.mean,3)+'%',c:ud(f.mean)},vtxt(s)]}));
+  if(S.reg){var G=S.reg;$('regsec').hidden=false;$('regrule').textContent=G.rule_text;$('reghow').textContent=G.how+' '+G.caution;
+    var cell=function(x){return x&&x.n?(x.n+'건 · '+x.days+'일'):'0건'},mm=function(x){return x&&x.mean!=null?{t:sg(x.mean,3)+'%',c:ud(x.mean)}:'–'};
+    table($('regtbl'),[['대상','l'],['상태','l'],['등록 뒤 거래'],['등록 뒤 평균'],['등록 뒤 우연일 확률'],['등록 전 거래(참고)'],['등록 전 평균(참고)'],['등록 전 가장 나쁜 날']],
+      G.items.map(function(r){var a=r.after||{},b=r.before||{};return [r.label,gpill(r.grade==='검증 전'||r.grade==='검증 중'?r.grade+' '+(a.n||0)+'/'+r.need:r.grade),cell(a),mm(a),a.p==null?'–':nf(a.p,3),cell(b),mm(b),b.worst_day==null?'–':sg(b.worst_day,2)+'%']}));
+    var ls=[];G.items.forEach(function(r){(r.last||[]).forEach(function(x){ls.push([d8(x[0]),x[1],r.label,{t:sg(x[2],3)+'%',c:ud(x[2])}])})});ls.sort(function(a,b){return a[0]+a[1]<b[0]+b[1]?1:-1});
+    if(ls.length)table($('reglast'),[['날짜','l'],['들어간 시각','l'],['대상','l'],['순수익률']],ls.slice(0,20));else $('reglast').textContent='';
+    $('reggrade').textContent='상태: '+G.grade_text+'. 등록 전 숫자는 꼴을 고를 때 이미 본 자료라 참고만 합니다.'}
   var rb=$('rulebox');rb.textContent='';[S.rules.rule,S.rules.grade,'무조건 진입 대비 = 같은 날 신호를 낼 수 있는 모든 분(09:05~15:10)에 같은 대상·방향·보유 시간·비용으로 들어갔을 때의 평균과 견준 값입니다. 그날 시장이 그냥 오르내린 몫을 가려 보려는 값이고, 2026-12-07부터 통과 기준에 들어갑니다.','체결 가정: '+S.rules.fill,'수익률: '+S.rules.returns].forEach(function(x){if(x)rb.appendChild(el('p','',x))});
   $('memnote').textContent=d8(S.live.window[0])+' ~ '+d8(S.live.window[1])+' 20거래일로 고른 명단입니다(거래대금 상위 '+c.NU+'종목 가운데 지수와 닮은 정도가 큰 절반 '+c.n_shape+'종목에서). 그 가운데 지수보다 먼저 간 종목은 '+nf(c.dist.pos,0)+'%뿐이고, 통계로 뚜렷하게 먼저인 종목은 '+c.dist.t2+'개, 뚜렷하게 늦는 종목은 '+c.dist.tm2+'개입니다. 다음 날에도 같은 쪽이었던 비율(표본 밖): 태양 '+nf(p.sun.same_side)+'% · 그림자 '+nf(p.shadow.same_side)+'%.';
   drawMembers(RT.tick);
