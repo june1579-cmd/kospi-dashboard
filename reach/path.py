@@ -60,8 +60,40 @@ CANDS = {
     'money': dict(label='전날 외국인·기관 순매수(코스피)', board='돈의 흐름', mu=['m_f', 'm_i'], sc=['m_fabs']),
     'margin': dict(label='신용잔고·예탁금 5일 변화·반대매매', board='미수 반대매매·신용 / 돈의 흐름', mu=['cr5', 'dep5'], sc=['liq']),
     'rng': dict(label='전날 하루 폭', board='장중 도달 확률(자체)', mu=[], sc=['rng_p']),
+    'cal': dict(label='옵션 만기일·발표일(한은 금통위·중국 월간 지표)', board='달력(자체)', mu=[], sc=['exp_m', 'exp_w', 'evt']),
 }
-NOHIST = [('테마 강세', '일별 이력이 아직 짧음(2026-12-03~)'), ('매물대', '일별 이력이 아직 짧음(2026-12-09~)'), ('태양·그림자', '일별 이력이 아직 짧음(2026-12-07~)'),
+# 장중 후보(2026-12-13 "9시 반 이후 예측률을 올릴 추가 자료"): 10:00·13:00·14:50판에 그 시각까지 알 수 있는 값을 더해 본다. {I} = S·F, {T} = 판 시각.
+#   비교 대상 = 지금 그리는 그 판의 그림(방향 통과 못 한 판은 '폭만'). 통과 기준은 같다(세 판 평균 3% 이상·p<0.05). 통과해도 승인 전에는 넣지 않는다.
+IKEYS = ('b1000', 'b1300', 'b1450')
+ICANDS = {
+    'i_rng': dict(label='오늘 지금까지의 하루 폭', board='1분봉(자체)', mu=[], sc=['rng{I}{T}']),
+    'i_rv': dict(label='오늘 지금까지의 실현 변동(5분 수익률 크기·최근 30분)', board='1분봉(자체)', mu=[], sc=['rv{I}{T}', 'rv30{I}{T}']),
+    'i_rvrng': dict(label='하루 폭 + 실현 변동', board='1분봉(자체)', mu=[], sc=['rng{I}{T}', 'rv{I}{T}', 'rv30{I}{T}']),
+    'i_mom': dict(label='최근 30분 등락(이어짐·되돌림)', board='1분봉(자체)', mu=['m30{I}{T}'], sc=[]),
+    'i_oiv': dict(label='장중 옵션 하루 내재 변동(위클리 등가격)', board='옵션 1분봉', mu=[], sc=['oimw{T}']),
+    'i_oivm': dict(label='장중 옵션 하루 내재 변동(월물 등가격)·09:30 대비 변화', board='옵션 1분봉', mu=[], sc=['oimd{T}', 'odimd{T}']),
+    'i_opcr': dict(label='장중 옵션 풋/콜 거래량', board='옵션 1분봉', mu=['opcr{T}'], sc=[]),
+    'i_oskew': dict(label='장중 옵션 풋/콜 비대칭', board='옵션 1분봉', mu=['oskew{T}'], sc=[]),
+    'i_bas': dict(label='그 시각 선물 괴리(선물 − 현물)', board='1분봉(자체)', mu=['bas{T}'], sc=[]),
+    'i_cal': dict(label='옵션 만기일·발표일', board='달력(자체)', mu=[], sc=['exp_m', 'exp_w', 'evt']),
+}
+# 달력: 한국은행 통화정책방향 결정회의(2026, 한국은행 공표 일정)·중국 국가통계국 '국민경제 운행' 발표일(2026 공표 일정, 한국 시각 11:00). 2025년 날은 확인하지 않아 넣지 않음.
+BOK = {'2026-01-15', '2026-02-26', '2026-04-10', '2026-05-28', '2026-07-16', '2026-08-27', '2026-10-22', '2026-11-26'}
+CNSTAT = {'2026-01-19', '2026-03-16', '2026-04-16', '2026-05-18', '2026-06-16', '2026-07-15', '2026-08-17', '2026-09-15', '2026-10-19', '2026-11-16', '2026-12-15'}
+
+
+def cal_cols(dates):
+    """달력 값: exp_m = 월물 옵션 만기일(둘째 목요일), exp_w = 위클리 만기일(그 밖의 월·목), evt = 한은 금통위·중국 월간 지표 발표일"""
+    out = []
+    for d in dates:
+        t = pd.Timestamp(d); m2 = t.weekday() == 3 and 8 <= t.day <= 14
+        out.append(dict(exp_m=float(m2), exp_w=float(t.weekday() in (0, 3) and not m2), evt=float(d in BOK or d in CNSTAT)))
+    return pd.DataFrame(out, index=pd.Index(dates, name='date'))
+NOHIST = [('미국 낮 시세(QQQ 등 23시간 분봉) — 장중 판', '2026-11-13부터 쌓는 중(약 20일) — 150일부터 시험'),
+          ('일본·대만·중국·홍콩 개장 반응(세계 지수 15초) — 장중 판', '과거 이력 없음 — 쌓는 중'),
+          ('실시간 호가 잔량·체결 강도 — 장중 판', '2026-12-14부터 수집. 몇 초~3분 뒤를 보는 자료라 30분 뒤 경로보다는 그 순간의 폭에 쓸 수 있는지 볼 예정(X-Ray 검증 12/17·12/24 보고)'),
+          ('선물 1초 체결 불균형 — 장중 판', '7일(12/03~12/11) 참고 시험: 5초 뒤만 약한 힘(상관 0.05~0.07, 평균 0.3~0.4bp로 1틱 0.6bp 미만), 30초~3분 뒤와 3분 안 고점·저점에는 힘 없음 — 경로 그래프에는 쓰지 않음'),
+          ('테마 강세', '일별 이력이 아직 짧음(2026-12-03~)'), ('매물대', '일별 이력이 아직 짧음(2026-12-09~)'), ('태양·그림자', '일별 이력이 아직 짧음(2026-12-07~)'),
           ('종목 패턴', '지수용 일별 값 없음'), ('AI 선행지표 경고판', '월·주 단위 지표라 하루 경로에 쓸 일별 값 없음'), ('모의투자 연구소', '예측 자료가 아니라 결과 기록')]
 
 
@@ -137,6 +169,19 @@ def build(bars, D):
     prv = [idx[pos[d] - 1] if pos[d] > 0 else None for d in P.index]
     P['nf20'] = [nfo.get(x, np.nan) if x else np.nan for x in prv]; P['ev20'] = [evo.get(x, np.nan) if x else np.nan for x in prv]
     P['abs_nf20'] = P['nf20'].abs(); P['abs_own'] = P['own'].abs()
+    # 장중 후보 값(그 시각까지): 실현 변동 rv = 5분 등락 제곱합의 제곱근, rv30 = 최근 30분, m30 = 최근 30분 등락, bas = 선물 − 현물(둘 다 전날 종가 대비 %)
+    new = {}
+    for T in ('1000', '1300', '1450'):
+        for I, t0 in (('S', '0900'), ('F', '0845')):
+            cols = [I + t for t in G[I]['reg' if I == 'S' else 'day'] if t0 <= t <= T]; X = P.reindex(columns=cols).to_numpy(float); dX = np.diff(X, axis=1)
+            new[f'rv{I}{T}'] = np.sqrt((dX ** 2).sum(1)); new[f'rv30{I}{T}'] = np.sqrt((dX[:, -6:] ** 2).sum(1)); new[f'm30{I}{T}'] = X[:, -1] - X[:, -7]
+        new[f'bas{T}'] = (P[f'F{T}'] - P[f'S{T}']).to_numpy(float)
+    P = pd.concat([P, pd.DataFrame(new, index=P.index), cal_cols(list(P.index))], axis=1)
+    try:                                                   # 장중 옵션 값: 새 판 학습이 만든 표(reach/out/intra_table.csv — 같은 워크플로에서 바로 앞 단계가 새로 씀)
+        it = pd.read_csv(os.path.join(ROOT, 'reach', 'out', 'intra_table.csv')).set_index('date')
+        oc = {f'{T}_{c}': f'{c}{T}' for T in ('1000', '1300', '1450') for c in ('opcr', 'oimd', 'oimw', 'oskew', 'odimd') if f'{T}_{c}' in it.columns}
+        P = P.join(it[list(oc)].rename(columns=oc))
+    except Exception as e: print('장중 옵션 값 못 읽음', type(e).__name__, flush=True)
     return P
 
 
@@ -163,7 +208,7 @@ def cand_cols(dates, D=None):
         k = pd.read_csv(os.path.join(ROOT, 'docs', 'fo', 'data', 'kr_fut.csv')).set_index('date'); X['fct20'] = asof(k['foreign_ct_c20']); X['fx1'] = asof(100 * k['usdkrw'].pct_change())
         o = pd.read_csv(os.path.join(ROOT, 'docs', 'fo', 'data', 'kr_opt.csv')).set_index('date'); X['vkospi'] = asof(o['vkospi']); X['m_pcoi'] = asof(o['m_pcoi'])
     except Exception as e: print('후보 자료(선물·옵션) 못 읽음', type(e).__name__, flush=True)
-    return X
+    return X.join(cal_cols(list(dates)))
 
 
 # ------------------------------------------------------------------ 모형
@@ -261,7 +306,7 @@ def timing(P):
 
 def fit(bars, deriv):
     from reach.model import load
-    D = load(deriv); P = build(bars, D); C = cand_cols(list(P.index)); P = P.join(C)
+    D = load(deriv); P = build(bars, D); C = cand_cols(list(P.index)); P = P.join(C[[c for c in C.columns if c not in P.columns]])
     print('경로 표', P.index[0], '~', P.index[-1], len(P), '일 · 현물 정규장', int(P['S1000'].notna().sum()), '· 선물', int(P['F1000'].notna().sum()), '· 프리마켓', int(P['S0810'].notna().sum()),
           '· 저녁 묶음', int(P['S2000'].notna().sum()), '· 야간', int(P['F1900'].notna().sum()), flush=True)
     ap = approved(); dates = list(P.index); models, ev, W, DOK = {}, [], {}, {}
@@ -309,6 +354,31 @@ def fit(bars, deriv):
             row['_L'] = L1
         cands.append(row); print('후보', cid, row.get('status'), row.get('imp'), row.get('p'), '일수', row['days'], flush=True)
     tested = [r for r in cands if r.get('imp') is not None]; top = max(tested, key=lambda r: r['imp'])['id'] if tested else None
+    # ②-2 장중 후보: 10:00·13:00·14:50판(현물 정규장·선물 주간)에 그 시각까지의 값을 더해, 지금 그리는 그림과 같은 날들에서 비교
+    icands = []
+    for cid, c in ICANDS.items():
+        per, hv = {}, []
+        for key in IKEYS:
+            T = ANCH[key]['t0']; Ls, L0s = [], []; have = np.ones(len(P), bool)
+            for I, sg in (('S', 'reg'), ('F', 'day')):
+                if (key, I, sg) not in W: continue
+                ex = ([x.format(I=I, T=T) for x in c['mu']], [x.format(I=I, T=T) for x in c['sc']]); ts = [t for t in G[I][sg] if t > T]
+                have &= P.reindex(columns=ex[0] + ex[1]).notna().all(1).to_numpy()
+                Q, Y = walk(P, key, I, sg, ts, ex, base=not DOK.get((key, I), True)); Ls.append(pin(Q, Y)); L0s.append(pin(W[(key, I, sg)][0], Y))
+            if not Ls: continue
+            L1 = np.where(have, np.nanmean(np.array(Ls), 0), np.nan); L0_ = np.nanmean(np.array(L0s), 0); per[key] = (L1, L0_); hv.append(have)
+        days_ = int(np.all(hv, 0).sum()) if hv else 0
+        row = dict(id=cid, label=c['label'], board=c['board'], days=days_, approved=cid in ap, scope='장중 판(10:00·13:00·14:50)')
+        if days_ < 150: row.update(status='이력 부족', note=f'장중 판 · 값이 있는 날 {days_}일(150일부터 시험)')
+        else:
+            A1 = np.nanmean(np.array([v[0] for v in per.values()]), 0); A0 = np.nanmean(np.array([v[1] for v in per.values()]), 0); A1 = np.where(np.all(hv, 0), A1, np.nan)
+            r = cmp_(A1, A0); row.update(n_test=r['n'], imp=r['imp'], p=r['p'])
+            by = {LAB[k]: cmp_(v[0], v[1]) for k, v in per.items()}
+            row['status'] = '통과 — 승인 대기' if (r['imp'] is not None and r['imp'] >= 3 and r['p'] < 0.05) else ('이력 부족' if r['imp'] is None else '시험 중 — 통과 전')
+            m = ~np.isnan(A1) & ~np.isnan(A0); row['last20'] = round(100 * (1 - A1[m][-20:].mean() / A0[m][-20:].mean()), 2) if m.sum() >= 20 else None
+            row['note'] = '장중 판 · ' + ' · '.join(f"{k} {v['imp']:+.1f}%" for k, v in by.items() if v.get('imp') is not None)
+            if r['imp'] is None: row['note'] = f"장중 판 · 시험할 날이 모자람({r['n']}일)"
+        icands.append(row); print('장중 후보', cid, row.get('status'), row.get('imp'), row.get('p'), '일수', row['days'], '|', row.get('note', ''), flush=True)
     show = sorted(set(([top] if top else []) + [r['id'] for r in cands if r['approved'] or '통과 —' in r['status']]))
     CW = {}
     for cid in show:                                         # 그려 둘 후보: 모든 판의 모형 + 걷기 전진 예측
@@ -406,14 +476,14 @@ def fit(bars, deriv):
     json.dump(dict(meta=dict(built=nowS, data=[P.index[0], P.index[-1]], n=len(P), grade=GRADE, top=top, show=show,
                              rule='걷기 전진(처음 100일 뒤 5일씩). 점수 = 분위 손실(10·50·90%, 5분 간격 평균). 비교 대상 = 변동성만 쓴 모형. 개선 = 비교 대상보다 손실을 몇 % 낮췄는지, p = 블록 부트스트랩. '
                                   '가운데 경로 오차 = 실제와 가운데 선의 평균 거리(%p). 방향 적중 = 가운데 선이 0.1%p 이상 움직인다고 본 날에 끝 방향이 맞은 비율.'),
-                   results=ev, cands=cands, nohist=[dict(board=a, note=b) for a, b in NOHIST],
+                   results=ev, cands=cands + icands, nohist=[dict(board=a, note=b) for a, b in NOHIST],
                    days=days[-len(ANCH) * 30:], cand_days=cand_days[-len(ANCH) * 30 * max(1, len(show)):], sum20=summ([r for r in days if r['date'] in set(dates[-20:])]),
                    cand_sum20={cid: summ([r for r in cand_days if r['cand'] == cid and r['date'] in set(dates[-20:])]) for cid in show},
                    timing=dict(buckets=BUCK, hi=tm['hi']['all'], lo=tm['lo']['all'], n=tm['hi']['n'], top2_hi=round(float(np.isin(P['S_hit'].dropna(), hb).mean() * 100), 1), top2_lo=round(float(np.isin(P['S_lot'].dropna(), lb_).mean() * 100), 1))),
               open(os.path.join(OUT, 'path_eval.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     for e in ev:
         if e['seg'] in ('reg', 'day', 'eve', 'ngt'): print(f"{e['board']} {e['inst']} {e['seg']}: 시험 {e['n_test']}일 · 개선 {e['imp']}% (p {e['p']}) · 범위 적중 {e['cover']}% · 가운데 오차 {e['mae']}%p(비교 {e['mae_base']}) · 방향 {e['dir']}%({e['dir_n']})", flush=True)
-    newly = [r for r in cands if '통과 — 승인 대기' in r['status']]
+    newly = [r for r in cands + icands if '통과 — 승인 대기' in r['status']]
     return newly
 
 
