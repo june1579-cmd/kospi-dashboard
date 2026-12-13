@@ -58,7 +58,7 @@ jobs:
           for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; sleep 10; done; exit 1
   notify:
     needs: calc
-    if: ${{ always() && (needs.calc.outputs.send == '1' || needs.calc.result != 'success') }}
+    if: ${{ !cancelled() && (needs.calc.outputs.send == '1' || needs.calc.result != 'success') }}   # 2026-12-13 업그레이드 요청 U-1213-1: 실행이 취소(깨우기 중복 정리)되면 알림 작업도 건너뜀 — 거짓 실패 카톡 막기, 진짜 실패는 그대로 알림
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:

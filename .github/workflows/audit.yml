@@ -39,7 +39,7 @@ jobs:
           for i in 1 2 3; do git pull -q --rebase && git push -q && break || sleep 10; done
   lists:
     needs: signals
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}   # 2026-12-13 U-1213-1: 취소된 실행에서는 돌지 않음(앞 작업이 실패해도 지금처럼 돎)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -63,7 +63,7 @@ jobs:
           for i in 1 2 3; do git pull -q --rebase && git push -q && break || sleep 10; done
   notify:
     needs: [signals, lists]
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}   # 2026-12-13 U-1213-1: 취소된 실행에서는 알리지 않음(실패는 지금처럼 알림)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:

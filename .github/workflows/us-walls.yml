@@ -79,7 +79,7 @@ jobs:
           echo "err=$E" >> "$GITHUB_OUTPUT"
   notify:
     needs: calc
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}   # 2026-12-13 업그레이드 요청 U-1213-1: 실행이 취소(깨우기 중복 정리)되면 알림 작업도 건너뜀 — 거짓 실패 카톡 막기, 진짜 실패는 그대로 알림
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
