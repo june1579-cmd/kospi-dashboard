@@ -1,5 +1,7 @@
-# 입출강도 기준 찾기(손으로만 — 2026-12-13 사용자 "지난 금요일 삼성전자 입출강도 … 몇프로에 도달하면 고점·저점 … 몇 주로 계산했을때 유의미한지").
-# xray-data 가지의 하루 기록으로 xray/flowstudy.py 를 돌려 결과(flowstudy.md·json)를 작업 결과물로 올린다. 한국투자·KRX 호출·비밀값 없음, 저장소에 쓰지 않음.
+# 입출강도 기준 찾기(손으로만 — 2026-12-13 사용자 "지난 금요일 삼성전자 입출강도 … 몇프로에 도달하면 고점·저점 … 몇 주로 계산했을때 유의미한지",
+# 이어서 "초단위로 다시계산" → "5초 10초 20초 30초 40초 50초 60초 내에 최대 %, 주식수별").
+# xray-data 가지의 하루 기록으로 xray/flowstudy.py(10초마다·5분 창) 또는 xray/flowsec.py(1초마다·5~60초 창)를 돌려 결과(md·json)를 작업 결과물로 올린다.
+# 한국투자·KRX 호출·비밀값 없음, 저장소에 쓰지 않음.
 name: xray-study
 on:
   workflow_dispatch:
@@ -10,6 +12,7 @@ on:
       from: {description: '구간 시작(HH:MM)', default: '12:00'}
       to: {description: '구간 끝(HH:MM)', default: '15:20'}
       perm: {description: '우연 가려내기 횟수', default: '1000'}
+      script: {description: '계산(flowstudy = 10초마다·5분 창, flowsec = 1초마다·5~60초 창)', type: choice, options: [flowstudy, flowsec], default: flowstudy}
 permissions:
   contents: read
 concurrency: {group: xray-study, cancel-in-progress: false}
@@ -25,6 +28,6 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -q numpy==2.5.3 requests==2.34.2
       - name: 기준 찾기
-        run: python xray/flowstudy.py --xd xd --day "${{ github.event.inputs.day }}" --code "${{ github.event.inputs.code }}" --name "${{ github.event.inputs.name }}" --from "${{ github.event.inputs.from }}" --to "${{ github.event.inputs.to }}" --perm "${{ github.event.inputs.perm }}" --out study_out
+        run: python "xray/${{ github.event.inputs.script || 'flowstudy' }}.py" --xd xd --day "${{ github.event.inputs.day }}" --code "${{ github.event.inputs.code }}" --name "${{ github.event.inputs.name }}" --from "${{ github.event.inputs.from }}" --to "${{ github.event.inputs.to }}" --perm "${{ github.event.inputs.perm }}" --out study_out
       - uses: actions/upload-artifact@v4
-        with: {name: flowstudy, path: study_out/, retention-days: 30}   # 저장소의 out/ 과 섞이지 않게 따로
+        with: {name: "${{ github.event.inputs.script || 'flowstudy' }}", path: study_out/, retention-days: 30}   # 저장소의 out/ 과 섞이지 않게 따로
