@@ -25,6 +25,6 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -q numpy==2.5.3 requests==2.34.2
       - name: 기준 찾기
-        run: python xray/flowstudy.py --xd xd --day "${{ github.event.inputs.day }}" --code "${{ github.event.inputs.code }}" --name "${{ github.event.inputs.name }}" --from "${{ github.event.inputs.from }}" --to "${{ github.event.inputs.to }}" --perm "${{ github.event.inputs.perm }}" --out out
+        run: python xray/flowstudy.py --xd xd --day "${{ github.event.inputs.day }}" --code "${{ github.event.inputs.code }}" --name "${{ github.event.inputs.name }}" --from "${{ github.event.inputs.from }}" --to "${{ github.event.inputs.to }}" --perm "${{ github.event.inputs.perm }}" --out study_out
       - uses: actions/upload-artifact@v4
-        with: {name: flowstudy, path: out/, retention-days: 30}
+        with: {name: flowstudy, path: study_out/, retention-days: 30}   # 저장소의 out/ 과 섞이지 않게 따로
