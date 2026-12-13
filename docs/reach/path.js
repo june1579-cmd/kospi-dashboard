@@ -170,7 +170,7 @@
       let t = '<details style="margin-top:6px"><summary>시험한 후보 자료 전부</summary><div class="tw2"><table><thead><tr><th class="l">자료</th><th class="l">대시보드</th><th>값 있는 날</th><th>시험(일)</th><th>개선</th><th>p</th><th>최근 20일</th><th class="l">상태</th></tr></thead><tbody>';
       C.slice().sort((a, b) => (b.imp == null ? -99 : b.imp) - (a.imp == null ? -99 : a.imp)).forEach((c) => { t += `<tr><td class="l">${esc(c.label)}</td><td class="l">${esc(c.board)}</td><td>${c.days}</td><td>${c.n_test == null ? '—' : c.n_test}</td><td>${c.imp == null ? '—' : sg(c.imp) + '%'}</td><td>${c.p == null ? '—' : c.p}</td><td>${c.last20 == null ? '—' : sg(c.last20) + '%'}</td><td class="l">${esc(c.status)}${c.note ? ' · ' + esc(c.note) : ''}</td></tr>`; });
       (E.nohist || []).forEach((n) => { t += `<tr><td class="l">—</td><td class="l">${esc(n.board)}</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td class="l">아직 시험 못 함 · ${esc(n.note)}</td></tr>`; });
-      el.insertAdjacentHTML('beforeend', t + '</tbody></table></div><p class="mut" style="font-size:12px;margin:4px 0 0">개선 = 06:50판 첫 그림(현물 정규장·선물 주간)의 점수를 본 모형보다 몇 % 낮췄는지. '장중 판'이라고 적힌 줄은 10:00·13:00·14:50판에 그 시각까지의 값(하루 폭·실현 변동·옵션·선물 괴리·달력)을 더해 지금 그리는 그림과 견준 것(세 판 평균). 후보를 여러 개 시험하므로 하나쯤은 우연히 좋아 보일 수 있습니다 — 그래서 통과해도 자동으로 넣지 않고 승인을 받습니다.</p></details>');
+      el.insertAdjacentHTML('beforeend', t + '</tbody></table></div><p class="mut" style="font-size:12px;margin:4px 0 0">개선 = 06:50판 첫 그림(현물 정규장·선물 주간)의 점수를 본 모형보다 몇 % 낮췄는지. 「장중 판」이라고 적힌 줄은 10:00·13:00·14:50판에 그 시각까지의 값(하루 폭·실현 변동·옵션·선물 괴리·달력)을 더해 지금 그리는 그림과 견준 것(세 판 평균). 후보를 여러 개 시험하므로 하나쯤은 우연히 좋아 보일 수 있습니다 — 그래서 통과해도 자동으로 넣지 않고 승인을 받습니다.</p></details>');
     }
   }
 
