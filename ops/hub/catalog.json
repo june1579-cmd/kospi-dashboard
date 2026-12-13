@@ -53,6 +53,7 @@
   "ops-sync.yml": {"do": "업그레이드 대기열을 수리 요청·웹판 대기열과 맞춤", "kind": "ops"},
   "opt-live.yml": {"do": "코스피200 옵션 행사가별 그날 임시값을 중계·저장(장중·16:25)", "kind": "rt"},
   "pages.yml": {"do": "웹판 배포(GitHub Actions 방식) — 지금은 손 실행만. 봇 커밋은 push 로 이 워크플로를 깨우지 못해 12/09 전환했다가 되돌림(옛 빌드가 배포)", "kind": "deploy"},
+  "paper-combo.yml": {"do": "잘 맞는 부분만 조합한 모의 투자 시험(판마다 상위 3개 × 패턴 4 × 상품 4, 무작위 비교) · 손으로만 · 결과는 실행 기록 첨부 파일", "kind": "research"},
   "paper-long.yml": {"do": "모의투자 12년 일별 사전 시험(토요일)", "kind": "research"},
   "paper-opt0.yml": {"do": "옵션 만기 계열 1분봉 한꺼번에 받기(손으로·한 번 예약)", "kind": "collect"},
   "paper-try.yml": {"do": "모의투자 시험 계산(아무것도 저장하지 않음)", "kind": "test"},
