@@ -6798,5 +6798,29 @@
   "text": "−37.4%(12.11, 9,167.84)",
   "unit": "%",
   "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
+ },
+ {
+  "date": "2026-12-07",
+  "key": "nand_spot",
+  "value": -29.4,
+  "text": "−29.4%(11.9→12.7, 512Gb TLC 14.267→10.069달러)",
+  "unit": "%",
+  "src": "https://www.trendforce.com/news/2026/12/09/insights-memory-spot-price-update-512gb-tlc-nand-wafer-spot-prices-tumble-20-46-amid-inventory-sell-offs/"
+ },
+ {
+  "date": "2026-12-14",
+  "key": "metr_stall",
+  "value": 0.8,
+  "text": "0.8개월(마지막 기록 2026-11-20)",
+  "unit": "개월",
+  "src": "https://metr.org/blog/2026-11-20-q4-2026-capability-update"
+ },
+ {
+  "date": "2026-12-14",
+  "key": "moratoria",
+  "value": 3,
+  "text": "3곳(뉴욕, 텍사스 — ERCOT 12.10 보고 뒤에도 전력 공급 중단 해제 미확인, 오리건 일부)",
+  "unit": "곳",
+  "src": "https://www.ercot.com/news/release/12102026-ercot-publishes-data"
  }
 ]
