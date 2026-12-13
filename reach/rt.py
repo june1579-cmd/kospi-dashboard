@@ -229,7 +229,7 @@ def ladders(B, st, age=None, rc=0):
             'px': {k: v for k, v in st.items() if v}, 'age': age or {}, 'rc': rc}   # px(시세)는 중계가 등록된 기기에만 보낸다
 
 
-PATH = {}; PATH_T = [0.0]
+PATH = {}; PATHF = {}; PATH_T = [0.0]   # PATHF = 선물 1분 경로(예측 그래프의 실제 선, 2026-12-13)
 
 
 def path_restore(relay):
@@ -239,6 +239,7 @@ def path_restore(relay):
             j = requests.get(relay.rstrip('/') + '/last', timeout=8).json() or {}; p = j.get('path') or {}
             if p.get('d') == now().strftime('%Y-%m-%d') and p.get('t') and p.get('S'):
                 for t, v in zip(p['t'], p['S']): PATH.setdefault(t, v)
+                for t, v in zip(p.get('tF') or [], p.get('F') or []): PATHF.setdefault(t, v)
                 print('오늘 1분 경로 되받음', len(PATH), '개', flush=True); return
         except Exception: pass
         time.sleep(3)
@@ -340,8 +341,9 @@ async def run(a):
                             # 오늘 1분 경로(코스피200 현물) — 통합 결론의 장중 그래프용(2026-12-03). 5초에 한 번만 붙인다
                             mm_ = now().strftime('%H%M')
                             if st['S'] and st['S'].get('p') and '0900' <= mm_ <= '1530': PATH[mm_] = st['S']['p']
+                            if st['F'] and st['F'].get('p') and '0845' <= mm_ <= '1545': PATHF[mm_] = st['F']['p']
                             if PATH and time.time() - PATH_T[0] >= 5:
-                                PATH_T[0] = time.time(); ks_ = sorted(PATH); out['path'] = {'d': now().strftime('%Y-%m-%d'), 't': ks_, 'S': [PATH[x] for x in ks_]}
+                                PATH_T[0] = time.time(); ks_ = sorted(PATH); kf_ = sorted(PATHF); out['path'] = {'d': now().strftime('%Y-%m-%d'), 't': ks_, 'S': [PATH[x] for x in ks_], 'tF': kf_, 'F': [PATHF[x] for x in kf_]}
                             if rws is None:
                                 rws = await websockets.connect(relay.replace('https://', 'wss://') + '/pub', additional_headers={'Authorization': 'Bearer ' + rkey}, open_timeout=10)
                             await rws.send(json.dumps(out, ensure_ascii=False, separators=(',', ':')))

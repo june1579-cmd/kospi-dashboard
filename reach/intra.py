@@ -240,6 +240,7 @@ def table(bars, D, deriv=None):
             if len(x2): b[c] = 100 * (x2.c.iloc[-1] / k_[c] - 1)
         PM[d] = (wavg(a, W), wavg(b, W))
     basis = 100 * (D['fc'] / D['c'] - 1); b5 = basis.rolling(5, min_periods=3).mean()
+    K_last = None
     days = sorted((set(FG) | set(EG) | set(PM) | set(NG) | set(AM)) & set(pos)); rows = []
     for d in days:
         i = pos[d]
@@ -258,7 +259,11 @@ def table(bars, D, deriv=None):
         r['am'] = AM.get(d, np.nan)
         c_d, o_d, c_p = Dd['c'], Dd['o'], Dp['c']; fprev = Dd['fprev'] if pd.notna(Dd.get('fprev')) else Dp['fc']
         e = EG.get(d); f = FG.get(d); k_ = np.nan
-        if e is not None and len(e) > 300 and e.time.iloc[-1] >= '152000' and pd.notna(c_d): k_ = c_d / e.c.iloc[-1]
+        if e is not None and len(e) > 300 and e.time.iloc[-1] >= '152000' and pd.notna(c_d): k_ = c_d / e.c.iloc[-1]; K_last = k_
+        elif e is not None and len(e) > 300 and e.time.iloc[-1] >= '151500' and pd.notna(c_d) and K_last:
+            # 2026-12-13: 12/01부터 그날 받은 KODEX200 1분봉에 종가 단일가(15:30) 봉이 빠져 있어 그 날들이 통째로 학습에서 빠졌다.
+            # 지수/ETF 비율은 하루 사이 거의 같으므로 마지막으로 구한 비율을 쓰고, 15:30 봉은 지수 종가로 만들어 붙인다(고가·저가·종가 목표가 종가까지 보게).
+            k_ = K_last; e = pd.concat([e, pd.DataFrame([dict(date=d, code=e.code.iloc[-1], time='153000', o=c_d / k_, h=c_d / k_, l=c_d / k_, c=c_d / k_, v=0)])], ignore_index=True)
         f_ok = f is not None and len(f) > 300 and f.time.iloc[-1] >= '153000'
         for T in TS:
             t6 = T + '00'; nowS = np.nan
@@ -469,7 +474,15 @@ def _save(key, res, log=True):
         keep['ladders'] = {k: dict(q=v['q'], seen=v.get('seen'), p_rep={'0.5': v['p'][4], '1.0': v['p'][9], '1.5': v['p'][14], '2.0': v['p'][19], '3.0': v['p'][29]}) for k, v in keep.get('ladders', {}).items()}   # 기록은 가볍게(대표 칸만)
         json.dump(keep, open(os.path.join(d, f"{res['for_date']}_{key}.json"), 'w', encoding='utf-8'), ensure_ascii=False)
     print(res['label'], '저장', res['for_date'], '· 상태', res['status'] or '정상', flush=True)
+    _redraw()
     return res
+
+
+def _redraw():
+    """예측 그래프(08:00~20:00 경로, reach/path.py)를 새 판에 맞춰 다시 그린다(2026-12-13). 실패해도 판 계산에는 영향이 없다."""
+    try:
+        from reach import path as _path; _path.draw()
+    except Exception as e: print('예측 그래프 다시 그리기 실패(판 계산에는 영향 없음)', type(e).__name__, str(e)[:80], flush=True)
 
 
 def _base(key, asof, st, P):

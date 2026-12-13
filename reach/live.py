@@ -109,6 +109,9 @@ def log(res, board):
     keep = {k: res[k] for k in ('kind', 'label', 'built', 'for_date', 'status', 'ref_price', 'ladders') if k in res}
     for v in keep['ladders'].values(): v['p'] = v['p'][:60]                    # 0.1~6% 만 남겨 가볍게
     json.dump(keep, open(os.path.join(d, f"{res['for_date']}_{board}.json"), 'w', encoding='utf-8'), ensure_ascii=False)
+    try:                                                   # 예측 그래프(08:00~20:00 경로)를 새 판에 맞춰 다시 그린다(2026-12-13) — 실패해도 판 계산에는 영향 없음
+        from reach import path as _path; _path.draw()
+    except Exception as e: print('예측 그래프 다시 그리기 실패(판 계산에는 영향 없음)', type(e).__name__, str(e)[:80], flush=True)
 
 
 def run_eve(wait=0, deriv=None):

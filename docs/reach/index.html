@@ -67,6 +67,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
 <label class="mut"><input type="checkbox" id="all"> 0.5% 미만 칸까지 모두 보기</label>
 <p class="dirtag">위 표의 ‘오를·내릴 확률’은 폭(고가·저가 도달)입니다. 아래 추가 예측의 방향 값(‘오를 확률(0% 넘을)’·‘높게 끝날 확률’)은 참고만 — 다음 거래일 방향은 통합 결론이 이미 합칩니다(간밤 S&amp;P500·야간선물). 시가를 본 뒤 장중 방향으로 쓰지 마세요(모의투자: 이 판의 방향으로 장중 거래하면 비용을 넘지 못함).</p>
 <div class="sum" id="extra"></div>
+<div id="pathbox"></div><!-- 2026-12-13: 예측 그래프(08:00~20:00) — path.js 가 그린다 -->
 <div class="stbox" id="stbox"><b>자료 수집·적용 상태</b> <span class="mut" id="stsum">자료 읽는 중…</span>
 <div class="stgrid" id="stgrid"></div>
 <p class="mut" style="margin:4px 0 0;font-size:11px">판을 누르면 그 판의 자료가 펼쳐집니다 · 칸 = 판 · 수집 시각 · 수집된 수/전체 · <span style="color:var(--ok)">녹색</span> 수집됨 · <span style="color:var(--bad)">빨강</span> 수집 전 · 회색 해당 없음</p></div>
@@ -308,11 +309,12 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
       :(open?`⚠ 실시간 멈춤 — 장중인데 ${Math.round(age)}초째 새 값이 없습니다(자동 복구가 3분마다 확인) · 마지막 값 ${D.rt.built.slice(11,19)}`:`실시간 쉬는 중 — 마지막 값 ${D.rt.built.slice(0,19)} (평일 장중에만 갱신)`)+reg;
     dot(live&&!lag?'#1a9850':(open?'#d73027':'#999')); draw(); }
   function rtOpen(){ if(ws&&ws.readyState<2)return; try{ws=new WebSocket('wss://'+RT+'/sub'+(dev?'?d='+dev:''));}catch(e){return;}
-    ws.onopen=()=>{retry=1000;}; ws.onmessage=e=>{if(e.data==='pong')return;try{const m=JSON.parse(e.data);if(m.type==='role'){role=m;if(S.time==='rt')rtDraw();return;}rtSet(m);}catch(_){}};
+    ws.onopen=()=>{retry=1000;}; ws.onmessage=e=>{if(e.data==='pong')return;try{const m=JSON.parse(e.data);if(m.type==='role'){role=m;if(S.time==='rt')rtDraw();return;}rtSet(m);try{window.dispatchEvent(new CustomEvent('rtmsg',{detail:m}));}catch(_){}}catch(_){}};
     ws.onclose=ev=>{ws=null;if(ev.code===4001)retry=300;if(!document.hidden)setTimeout(rtOpen,retry=Math.min(retry*2,30000));}; ws.onerror=()=>{try{ws.close();}catch(_){}}; }
   rtOpen(); setInterval(()=>{ if(ws&&ws.readyState===1)ws.send('ping'); else if(!document.hidden)rtOpen(); if(S.time==='rt')rtDraw(); else dot(D.rt&&Date.now()-D.rt.ts<20000?'#1a9850':'#999'); },5000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)rtOpen();});
 })();
 </script>
+<script src="path.js?v=20261213a"></script>
 </body>
 </html>
