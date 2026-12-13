@@ -484,7 +484,7 @@ function xfState(key) {        // 칸의 입출강도 — {v: 0~1 또는 null, x
   if (un) return {v: null, why: {off: '실시간 뺌', full: '41칸 자리 없음', idle: '쉬는 시간', on: '체결 자리 없음', nob: '판에 없음'}[un[2]] || '—'};
   return {v: null, why: '실시간 목록 밖(위 41칸 [관리]에서 넣기)'};
 }
-const RT_KIND = {UN: '통합 호가', UC: '통합 체결(입출강도)', IF: '선물 호가', XR: 'X-Ray 검증(호가·체결)', OT: 'KRX 시간외 호가·체결(기록)'};
+const RT_KIND = {UN: '통합 호가', UC: '통합 체결(입출강도)', IF: '선물 호가', FC: '선물 체결(입출강도)', XR: 'X-Ray 검증(호가·체결)', OT: 'KRX 시간외 호가·체결(기록)'};
 const rtName = (c) => c === 'K200F' ? '코스피200 선물' : ((cells.find((x) => x && x.c === c) || {}).n) || (Q[c] && Q[c].n) || (XRJ && XRJ.codes && XRJ.codes[c] && XRJ.codes[c].name) || c;
 // 2026-12-13 사용자 "실시간 수집 종목은 따로 별표로 표기하고 추가하고 제거는 암호를 넣기 … 페이지 상단에 실시간 41칸에는 종목이름 표기 한도와 지금 받고 있는 종목 전부 표기"
 //   → 선택 "비밀번호 관리 목록으로 고정" · 잠금은 41칸만 · "매번 물음": 실시간 종목은 중계 /xs 관리 목록(모든 컴퓨터 같이), 넣기·빼기마다 관리 비밀번호.
@@ -650,14 +650,15 @@ function upd(i) {
   else if (kind === 's' && o.hc && o.hc !== '0' && o.ev > 0) { bd.hidden = false; bd.textContent = '예상 ' + fmtR(o.er); }
   else bd.hidden = true;
   const ob = obParts(o), obEl = f(el, 'ob'), obn = f(el, 'obn');
-  if (kind === 's') {           // 2026-12-13 사용자 "메인 판에 표시에서 호가 10단계 잔량 합을 입출 강도와 교체" — 종목 칸은 입출강도
+  const futX = kind === 'f' && key === 'K200F' && XF.K200F && XF.K200F.fl != null && !XF.K200F.old;   // 2026-12-13 사용자 "선물,야간선물 입출강도를 만들어" — 값이 있을 때만 입출강도, 없으면 호가 합
+  if (kind === 's' || futX) {           // 2026-12-13 사용자 "메인 판에 표시에서 호가 10단계 잔량 합을 입출 강도와 교체" — 종목 칸은 입출강도
     const xs = xfState(key), b0 = obEl.children[0], b1 = obEl.children[1];
     if (xs.v != null) {
       const pb = Math.max(0, Math.min(100, xs.v * 100)), nn = (xs.x.nb || 0) + (xs.x.ns || 0);
       b0.style.background = 'var(--dn)'; b1.style.background = 'var(--up)'; b0.style.width = (100 - pb) + '%'; b1.style.width = pb + '%';
-      obn.innerHTML = `입출 <b class="${pb > 50 ? 'up' : pb < 50 ? 'dn' : ''}">매수 ${pb.toFixed(0)}%</b><span class="aw"> · ${xs.x.n}호가${nn ? ` · 세력 ${nn}회` : ''}</span>`;
+      obn.innerHTML = `입출 <b class="${pb > 50 ? 'up' : pb < 50 ? 'dn' : ''}">매수 ${pb.toFixed(0)}%</b><span class="aw"> · ${xs.x.n}호가${nn ? ` · 세력 ${nn}회` : ''}${xs.x.fut ? (xs.x.ss === 'night' ? ' · 야간' : ' · 주간') : ''}</span>`;
     } else { b0.style.background = 'var(--soft)'; b1.style.background = 'var(--soft)'; b0.style.width = '50%'; b1.style.width = '50%'; obn.innerHTML = `입출 —<span class="aw"> ${esc(xs.why)}</span>`; }
-    obEl.title = '입출강도 — 최근 5분 세력 주문(종목별 기준 이상)의 진입·취소·체결 중 왼쪽 매도 쪽, 오른쪽 매수 쪽' + (ob ? ` · 참고: 호가 잔량 합 매수 ${ob.pb.toFixed(0)}%` : '');
+    obEl.title = '입출강도 — 최근 5분 세력 주문(' + (futX ? '선물: 세션 진입 상위 1% 이상' : '종목별 기준 이상') + ')의 진입·취소·체결 중 왼쪽 매도 쪽, 오른쪽 매수 쪽' + (ob ? ` · 참고: 호가 잔량 합 매수 ${ob.pb.toFixed(0)}%` : '');
   }
   else if (ob) { obEl.children[0].style.width = (100 - ob.pb) + '%'; obEl.children[1].style.width = ob.pb + '%'; obn.innerHTML = `<span class="dn">${fmtQ(ob.a)}</span> · <span class="up">${fmtQ(ob.d)}</span> 매수 ${ob.pb.toFixed(0)}%${o.obs === 'w' ? ' · 즉시' : ''}`; }
   else { obEl.children[0].style.width = '50%'; obEl.children[1].style.width = '50%'; obn.textContent = kind === 'i' && key === 'K200' ? '호가 — 지수' : kind === 's' && o.p == null && UNI && UNI.over.has(key) ? '수집 한도(종목 300개) 넘어 확인 불가' : '호가 —'; }
@@ -1479,6 +1480,20 @@ function xfDetail(key, o) {
   h += `<tr><th>자료 상태</th><td class="n">체결 맞춤 ${xrPct(x.ok)} · 미분석 ${xrPct(x.u)} · 다시 맞춤 ${nf0.format(x.rs || 0)}번</td></tr></table>`;
   return h + `<p class="mut sm">${esc(x.t)} 기준 · 1초마다 · 한국투자 실시간 통합 호가·체결(KRX+넥스트레이드)로 X-Ray 검증과 같은 덩어리 계산 · 정규장에만 셈. 키움 화면 숫자와 똑같지 않은 추정치 · 투자 권유 아님.</p>`;
 }
+function futXfDetail() {       // 2026-12-13 사용자 "선물,야간선물 입출강도를 만들어"
+  const x = XF.K200F, nf = (ST && ST.ws && ST.ws.nf) || {}, fc = rtNow('FC', 'K200F');
+  let h = `<h3>입출강도 — 선물 세력 주문 흐름<span class="xbadge">칸에 보이는 값</span></h3>`;
+  if (!x) {
+    const why = nf.on === false && nf.why && nf.why !== '야간장 밖' ? `야간: ${nf.why}` : fc && fc !== 'on' ? `주간 선물 체결 등록 ${({full: '자리 없음(X-Ray 검증 12/15 끝나면 생김)', idle: '쉬는 시간', off: '뺌'})[fc] || fc}` : '아직 계산 값 없음(세션 첫 세력 기준이 쌓이는 중일 수 있음)';
+    return h + `<p class="mut sm">지금 값 없음 — ${esc(why)}. 주간 08:45~15:35 · 야간 18:00~06:00 연속 매매 때만 셉니다.</p>`;
+  }
+  const ctr = (v) => v == null ? '—' : nf0.format(Math.round(v)) + '계약';
+  h += `<table>${xrBar('입출강도', x.fl, `${x.n}호가 안 · 최근 5분 세력 매수 ${x.nb || 0}회·매도 ${x.ns || 0}회`)}${xrBar('세력강도', x.f, `${x.n}호가 안 지금 깔린 세력 주문 — 매수 ${ctr(x.sb)} · 매도 ${ctr(x.sa)}`)}${xrBar('체결강도', x.tr, `최근 5분 매수 체결 비율 · ${x.ss === 'night' ? '야간' : '주간'} 세션 누적 ${xrPct(x.tc)}`)}</table>`;
+  h += `<table><tr><th>세력 기준</th><td class="n">주문 1건 ${x.thq != null ? nf0.format(x.thq) + '계약' : '—'} 이상${x.th ? ` (≈ ${xsWon(x.th)})` : ''}<div class="mut sm">${x.m === 'w' ? '정한 금액' : x.m === 'q' ? '정한 계약 수' : `이번 ${x.ss === 'night' ? '야간' : '주간'} 세션에 나눠 본 진입 ${nf0.format(x.ne || 0)}건 중 금액 상위 1%(200건 전에는 값 없음)`} · 1계약 = 지수 × 25만 원</div></td></tr>`;
+  if (x.cnt && x.cnt[0]) h += `<tr><th>호가 건수</th><td class="n">매도 1~5호가 ${x.cnt[0].map((v) => v == null ? '—' : nf0.format(v)).join(' · ')}<br>매수 1~5호가 ${x.cnt[1].map((v) => v == null ? '—' : nf0.format(v)).join(' · ')}</td></tr>`;
+  h += `<tr><th>자료 상태</th><td class="n">${x.ss === 'night' ? '야간(실전 키 실시간)' : '주간(모의 키 실시간)'} · 체결 맞춤 ${xrPct(x.ok)} · 미분석 ${xrPct(x.u)} · 다시 맞춤 ${nf0.format(x.rs || 0)}번${x.old ? ' · <b class="dn">2분 넘게 새 값 없음</b>' : ''}</td></tr></table>`;
+  return h + `<p class="mut sm">${esc(x.t)} 기준 · 1초마다 · 한국투자 실시간 선물 호가(5단계)·체결로 종목 칸과 같은 덩어리 계산 · 5호가 밖에서 바뀐 잔량은 미분석 · 호가에 누적 거래량이 없어 같은 접속에서 온 순서로 체결을 맞춤 · 키움·미래에셋 화면 숫자와 똑같지 않은 추정치 · 투자 권유 아님</p>`;
+}
 function xsParse(m, t) {      // 넣은 값 → 숫자(금액은 '16.2억'·'5000만'·'1억 2000만'도)
   const s = String(t || '').replace(/[,\s원주%]/g, '');
   if (m !== 'w') return parseFloat(s);
@@ -1572,6 +1587,7 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
   if (ob) h += `<div class="obbar"><i style="background:var(--dn);width:${100 - ob.pb}%"></i><i style="background:var(--up);width:${ob.pb}%"></i></div><table><tr><th>매도 잔량 합</th><td class="n dn">${nf0.format(ob.a)}</td><th>매수 잔량 합</th><td class="n up">${nf0.format(ob.d)}</td></tr><tr><th>매수 − 매도</th><td class="n ${cls(ob.d - ob.a)}">${(ob.d - ob.a > 0 ? '+' : '') + nf0.format(ob.d - ob.a)}</td><th>매수 비중</th><td class="n">${ob.pb.toFixed(1)}%</td></tr><tr><th>1호가</th><td class="n">${o.a1 != null ? fmtP(kind, o.a1) + ' / ' + fmtP(kind, o.b1) : '—'}</td><th>받은 길</th><td class="n">${o.obs === 'w' ? '실시간(바뀔 때마다)' : '조회'}${o.tob ? ' · ' + esc(o.tob) : ''}</td></tr></table>`;
   else h += `<p class="mut sm">${kind === 'i' && key === 'K200' ? '지수는 호가가 없습니다(코스피·코스닥 칸에는 시장 전체 호가 잔량이 보입니다).' : kind === 'u' && !o.a ? '미국 호가는 한국투자 해외 호가에서 받습니다 — 아직 받지 못했습니다.' : '확인 불가 — 아직 받지 못했습니다.'}</p>`;
   if (kind === 's') h += xfDetail(key, o) + '<!--xs-->' + xrDetail(key, o);      // <!--xs--> 자리에 세력 기준·입출강도 알림(dt-xs)이 옴
+  else if (kind === 'f' && key === 'K200F') h += futXfDetail();                    // 2026-12-13 선물·야간선물 입출강도
   h += `<h3>투자자별</h3>`;
   if (kind === 's') {
     const r = (a, q, e, t) => `<tr><td>${a}</td><td class="n ${cls(q)}">${fmtQ(q, 1)}</td><td class="n ${cls(e)}">${e == null ? '—' : fmtE(e)}</td><td class="n mut">${esc(t || '')}</td></tr>`;

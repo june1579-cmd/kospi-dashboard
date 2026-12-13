@@ -1235,12 +1235,225 @@ class XRBoard(XRLive):
 XB = XRBoard()
 
 
+# ───────────────────────── 선물·야간선물 입출강도(2026-12-13 사용자 "선물,야간선물 입출강도를 만들어") ─────────────────────────
+#   코스피200 선물 칸(K200F)에 종목 칸과 같은 입출강도(xray/analyze.py Stock 덩어리 계산)를 낸다.
+#   · 낮(08:45~15:35 연속 매매): 이 작업의 모의 키 웹소켓에 선물 호가(H0IFASP0 — 이미 받는 칸)와 선물 체결(H0IFCNT0)을 함께 — 41칸 계획의 맨 뒤(FC).
+#   · 밤(18:00~다음 날 06:00, KRX 야간 파생): 실전 키 웹소켓(밤에는 다른 작업이 쓰지 않음)에 야간선물 호가(H0MFASP0)·체결(H0MFCNT0) 두 칸.
+#   선물 호가는 한국투자로 5단계(가격·잔량·건수)만 오고 누적 거래량이 없다 → 같은 접속에서 온 순서대로 맞춘다(호가가 올 때까지 온 체결 = 그 호가 앞의 체결).
+#   체결 방향은 직전 호가와 견줌(매도1 이상 = 매수 체결, 매수1 이하 = 매도 체결, 사이면 직전 체결가 대비).
+#   값 단위: 가격에 거래승수 25만 원을 곱해 '1계약 금액'으로 바꿔 계산 → 세력 기준이 원 단위(주식과 같음). 판에는 포인트·계약으로 보임.
+#   세력 기준: 사용자가 정하지 않았으면 그 세션에 나눠 본 진입 금액의 상위 1%(X-Ray 검증 v3 과 같은 규칙 — 세션 첫 200건까지는 값 없음).
+#   읽기만 한다(주문 없음). 받은 원문 처음 두 줄은 작업 기록에 찍는다(필드 자리 확인용 — 야간 필드는 2026-12-14 밤 첫 확인).
+FUT_MULT = 250000                       # 코스피200 선물 거래승수(1포인트 = 25만 원)
+FUT_DAY = (8 * 60 + 45, 15 * 60 + 35)  # 주간 연속 매매(15:35~15:45 는 종가 단일가)
+FUT_NIGHT = (18 * 60, 6 * 60)          # 야간 18:00 ~ 다음 날 06:00
+
+
+def night_live(H, n=None):
+    """KRX 야간 파생 시간인가 — 18:00 이후는 그날, 06:00 전은 전날이 거래일일 때"""
+    n = n or now(); m = hmn(n)
+    if m >= FUT_NIGHT[0]: d = n.date()
+    elif m < FUT_NIGHT[1]: d = n.date() - timedelta(days=1)
+    else: return False
+    return kr_trading(d, H)
+
+
+class FutBoard(XRLive):
+    ASP, CNT = ('H0IFASP0', 'H0MFASP0'), ('H0IFCNT0', 'H0MFCNT0')
+    KEY = 'K200F'
+
+    def __init__(self, clock=time.time):
+        super().__init__(clock)
+        self.lk = threading.RLock(); self.ss = None; self.last_ac = None; self.top = (None, None); self.lastp = None; self.dirn = 1
+        self.raw = {}; self.bad = 0; self.err = 0; self.n = {'b': 0, 't': 0}; self.t_up = 0.0; self.cnt = None; self.src = ''
+
+    def boot(self):
+        try:
+            if os.path.join(ROOT, 'xray') not in sys.path: sys.path.insert(0, os.path.join(ROOT, 'xray'))
+            import analyze as XA
+            self.XA = XA; self.ok = True; self.why = ''
+        except Exception as e:
+            self.ok = False; self.why = f'선물 입출강도 못 켬({type(e).__name__})'; log(self.why, str(e)[:80])
+
+    def on_err(self, e):
+        self.err += 1; S.ws['ff_why'] = type(e).__name__
+        if self.err in (1, 10) or self.err % 500 == 0: log('선물 입출강도 계산 오류', self.err, type(e).__name__, str(e)[:80])
+
+    def reset(self, ss):
+        """세션(주간·야간)이 바뀌면 장부를 새로 — 세력 기준(상위 1%)도 그 세션 진입으로 다시 쌓음"""
+        S_ = self.XA.Stock(self.KEY); S_.set_hist(None); S_.lvn = 5
+        self.st = {self.KEY: S_}; self.tq = {self.KEY: []}; self.bq = {self.KEY: deque()}; self.rt = {self.KEY: None}; self.sent = {}
+        self.ss = ss; self.last_ac = None; self.top = (None, None); self.lastp = None; self.dirn = 1; self.n = {'b': 0, 't': 0}; self.cnt = None
+        log('선물 입출강도 새 세션', ss)
+
+    def live(self, ss, n=None):
+        m = hmn(n or now())
+        return (FUT_DAY[0] <= m < FUT_DAY[1]) if ss == 'day' else (m >= FUT_NIGHT[0] or m < FUT_NIGHT[1])
+
+    def tsec(self, h, ss):
+        t = self.XA.hms(h)
+        if t is not None and ss == 'night' and t < 12 * 3600: t += 86400          # 자정 넘은 야간은 이어서 셈(5분 창이 끊기지 않게)
+        return t
+
+    def thr(self, S_):
+        """세력 기준(원) — 사용자가 /xs 에 'w'(금액)·'q'(계약 수)를 정했으면 그것, 아니면 세션 진입 상위 1%"""
+        o = xs_get(self.KEY); md = self.XA.mid(S_.lv) if S_.lv else None
+        if o['m'] == 'w': S_.th_src = 'u'; return o['v'], 'w'
+        if o['m'] == 'q' and md: S_.th_src = 'u'; return o['v'] * md, 'q'
+        S_.th_src = 'w'; S_.update_th(); return S_.th, 'a'
+
+    def on(self, tr, r):
+        if not self.ok or not r: return
+        try:
+            with self.lk:
+                ss = 'night' if tr.startswith('H0MF') else 'day'
+                if ss != self.ss: self.reset(ss)
+                if self.raw.get(tr, 0) < 2: self.raw[tr] = self.raw.get(tr, 0) + 1; log('선물 입출강도 원문', tr, '칸', len(r), '^'.join(r[:16]))
+                c = self.KEY; S_ = self.st[c]
+                if tr in self.CNT:
+                    if len(r) <= 10: return
+                    px, v, ac = fnum(r[5]), fnum(r[9]), fnum(r[10]); t = self.tsec(r[1], ss)
+                    if None in (px, v, ac, t) or px <= 0 or v <= 0: return
+                    a1, b1 = self.top
+                    if a1 is not None and px >= a1 - 1e-9: cls = '1'
+                    elif b1 is not None and px <= b1 + 1e-9: cls = '5'
+                    elif self.lastp is not None and px != self.lastp: cls = '1' if px > self.lastp else '5'
+                    else: cls = '1' if self.dirn > 0 else '5'
+                    self.dirn = 1 if cls == '1' else -1; self.lastp = px
+                    self.last_ac = ac if self.last_ac is None else max(self.last_ac, ac)
+                    self.tq[c].append((ac, t, float(round(px * FUT_MULT)), v, cls)); self.n['t'] += 1
+                elif tr in self.ASP:
+                    if len(r) < 36: return
+                    a1, b1 = fnum(r[2]), fnum(r[7])
+                    if not a1 or not b1 or a1 <= b1: self.bad += 1; return                 # 모양이 다르거나 단일가(호가 겹침)
+                    self.top = (a1, b1)
+                    if self.last_ac is None: return                                            # 첫 체결 전 — 맞출 누적 거래량이 없음
+                    lv = {}
+                    for i in range(5):
+                        pa, pb, qa, qb = fnum(r[2 + i]), fnum(r[7 + i]), fnum(r[22 + i]), fnum(r[27 + i])
+                        lv[('a', i + 1)] = (float(round(pa * FUT_MULT)) if pa else 0.0, qa or 0.0); lv[('b', i + 1)] = (float(round(pb * FUT_MULT)) if pb else 0.0, qb or 0.0)
+                    self.cnt = ([fnum(r[12 + i]) for i in range(5)], [fnum(r[17 + i]) for i in range(5)])       # 단계별 주문 건수(보기용)
+                    t = self.tsec(r[1], ss); hcls = '0' if self.live(ss) else '1'
+                    S_.th, self.src = self.thr(S_)
+                    self.bq[c].append((self.clock(), self.last_ac, t, hcls, lv, fnum(r[34]), fnum(r[35]))); self.n['b'] += 1
+                else: return
+                self.drain(c); self.t_up = time.time()
+        except Exception as e: self.on_err(e)
+
+    def one(self):
+        S_ = self.st.get(self.KEY) if self.st else None
+        if S_ is None or S_.lv is None or S_.t is None: return None
+        XA = self.XA; t0 = S_.t; sm = [0.0] * 10; nb = ns = 0
+        for e in S_.ev:
+            if e[0] > t0 - XA.W:
+                for i in range(10): sm[i] += e[1 + i]
+                nb += e[9] > 0; ns += e[10] > 0
+        fl = lambda b, s_: (b / (b + s_)) if (b + s_) > 0 else None
+        tb = sum(x[1] for x in S_.tr if x[0] > t0 - XA.W); ts = sum(x[2] for x in S_.tr if x[0] > t0 - XA.W)
+        f, tot = S_.force(S_.lv, S_.th, top=S_.lvn) if S_.th else (None, {'a': None, 'b': None})
+        rd = lambda x: None if x is None else round(float(x), 3)
+        md = XA.mid(S_.lv); o = xs_get(self.KEY); q = S_.q; tt = t0 % 86400
+        return {'t': f'{tt // 3600:02d}:{tt % 3600 // 60:02d}:{tt % 60:02d}', 'fl': rd(fl(sm[8], sm[9])), 'fla': rd(fl(sm[0], sm[1])),
+                'bv': round(sm[8]), 'sv': round(sm[9]), 'nb': nb, 'ns': ns, 'f': rd(f),
+                'sb': None if tot['b'] is None else round(tot['b']), 'sa': None if tot['a'] is None else round(tot['a']),
+                'tr': rd(fl(tb, ts)), 'tc': rd(fl(S_.cum_b, S_.cum_s)), 'th': round(S_.th) if S_.th else None,
+                'thq': round(S_.th / md, 1) if (S_.th and md) else None, 'm': self.src or 'a', 'v': o['v'] if self.src in ('w', 'q') else None, 'n': S_.lvn,
+                'ok': round(q['trade_vol'] / q['acml_vol'], 3) if q['acml_vol'] > 0 else None, 'u': rd(S_.u_share(S_.lv)),
+                'p': round(md / FUT_MULT, 3) if md else None, 'hc': S_.hcls, 'rs': q['resync'], 'ss': self.ss, 'fut': 1,
+                'ne': S_.n_ent, 'cnt': self.cnt, 'nt': self.n['t'], 'nbk': self.n['b']}
+
+    def snap(self):
+        if not self.ok or not self.st: return {}
+        with self.lk:
+            try:
+                self.drain(self.KEY); o = self.one()
+            except Exception as e: self.on_err(e); return {}
+        if o is None: return {}
+        if time.time() - self.t_up > 120: o['old'] = 1                                       # 2분 넘게 새 값 없음
+        return {self.KEY: o}
+
+    def delta(self, every=1.0):
+        return super().delta(every)
+
+
+FB = FutBoard()
+
+
+def xf_merge(a, b):
+    if not b: return a
+    out = dict(a or {}); out.update(b); return out
+
+
+def parse_nf(msg):
+    """야간선물 실시간(실전 키 접속) 글 — 호가·체결을 선물 입출강도로"""
+    try: _, tr, cnt, body = msg.split('|', 3)
+    except ValueError: return
+    f = body.split('^'); n = max(1, int(cnt or 1)); w = len(f) // n
+    for i in range(n):
+        r = f[i * w:(i + 1) * w]
+        if tr in ('H0MFASP0', 'H0MFCNT0'): FB.on(tr, r); S.ws['nf_msgs'] = S.ws.get('nf_msgs', 0) + 1
+
+
+def nf_set(**kw):
+    o = dict(S.ws.get('nf') or {}); o.update(kw)
+    if o != S.ws.get('nf'): S.ws['nf'] = o; S.plan_dirty = True
+
+
+async def night_fut_loop(A, H):
+    """야간선물 호가·체결 — 실전 키 웹소켓(18:00~06:00). 낮에는 장중 도달 확률 지금판(reach/rt.py)이 같은 키 접속을 쓰므로 밤에만 붙는다.
+    토막이 바뀔 때 앞 작업이 접속을 놓을 때까지 'ALREADY IN USE' 면 기다렸다 다시 붙음. 첫 2분 안에 시세가 안 오면 다시 붙음(등록 응답은 작업 기록에)."""
+    import websockets
+    key, sec = os.environ.get('KIS_REAL_APP_KEY'), os.environ.get('KIS_REAL_APP_SECRET')
+    if not (key and sec): nf_set(on=False, why='실전 키 없음'); return
+    ak = None; fails = 0
+    sm = lambda tr, c, on='1': json.dumps({'header': {'approval_key': ak, 'custtype': 'P', 'tr_type': on, 'content-type': 'utf-8'}, 'body': {'input': {'tr_id': tr, 'tr_key': c}}})
+    while not S.stop:
+        if not night_live(H): nf_set(on=False, why='야간장 밖'); await asyncio.sleep(20); continue
+        n_ = now(); sd = n_.date() if hmn(n_) >= FUT_NIGHT[0] else n_.date() - timedelta(days=1)
+        code = front_code(sd + timedelta(days=1))[0]                     # 야간 세션의 근월물(만기일 저녁장은 다음 월물 — kis/night.py contracts 와 같은 규칙)
+        try:
+            if ak is None:
+                import requests
+                ak = await asyncio.to_thread(lambda: requests.post('https://openapi.koreainvestment.com:9443/oauth2/Approval', timeout=15,
+                                                                   json={'grant_type': 'client_credentials', 'appkey': key, 'secretkey': sec}).json().get('approval_key'))
+                if not ak: raise RuntimeError('실전 접속키 못 받음')
+            async with websockets.connect('ws://ops.koreainvestment.com:21000', ping_interval=None, open_timeout=15, max_size=None) as ws:
+                for tr in ('H0MFASP0', 'H0MFCNT0'): await ws.send(sm(tr, code)); await asyncio.sleep(0.2)
+                t_conn = time.time(); got = 0; last = t_conn; shown = 0
+                nf_set(on=True, code=code, why='')
+                log('야간선물 실시간 붙음', code)
+                while not S.stop and night_live(H):
+                    try: m = await asyncio.wait_for(ws.recv(), timeout=2)
+                    except asyncio.TimeoutError: m = None
+                    if m and m[0] in '01':
+                        parse_nf(m); got += 1; last = time.time(); fails = 0
+                        if got == 1: nf_set(on=True, code=code, why='', since=now().strftime('%H:%M:%S'))
+                        continue
+                    if m:
+                        try: j = json.loads(m)
+                        except Exception: j = {}
+                        h = j.get('header') or {}
+                        if h.get('tr_id') == 'PINGPONG': await ws.send(m); continue
+                        msg1 = str((j.get('body') or {}).get('msg1', ''))
+                        if shown < 4: shown += 1; log('야간선물 등록 응답', h.get('tr_id'), code, msg1[:60])
+                        if 'ALREADY IN USE' in msg1: nf_set(on=False, why='앞 작업이 아직 접속 중 — 기다림'); raise ConnectionError('in use')
+                    if got == 0 and time.time() - t_conn > 120:
+                        nf_set(on=False, why=f'{code} 시세가 2분 넘게 안 옴 — 다시 붙음'); raise RuntimeError('야간선물 시세가 2분 넘게 안 옴')
+                    if got and time.time() - last > 180: raise RuntimeError('야간선물 시세가 3분 넘게 끊김')
+        except Exception as e:
+            fails += 1
+            if fails in (1, 5) or fails % 50 == 0: log('야간선물 웹소켓 다시 붙기', fails, type(e).__name__, str(e)[:60])
+            if fails % 20 == 0: ak = None
+            await asyncio.sleep(5)
+
+
 def ws_count(cur):
     """웹소켓 등록 수 — 판 칸(n: 통합 호가·선물 호가), 통합 체결(uc_n: 입출강도용), X-Ray 검증 기록(xr_n), 시간외 기록(ot_n)을 따로(판 화면의 '위쪽 40칸 호가 즉시 N건'에 섞이지 않게)"""
     xr = sum(1 for tr, c in cur if tr in ('H0STASP0', 'H0STCNT0') and c in XR.set)
     uc = sum(1 for tr, c in cur if tr == 'H0UNCNT0')
     ot = sum(1 for tr, c in cur if tr in ('H0STOAA0', 'H0STOUP0'))
-    S.ws['n'] = len(cur) - xr - uc - ot; S.ws['xr_n'] = xr; S.ws['uc_n'] = uc; S.ws['ot_n'] = ot; S.ws['tot'] = len(cur)
+    fc = sum(1 for tr, c in cur if tr == 'H0IFCNT0')
+    S.ws['n'] = len(cur) - xr - uc - ot - fc; S.ws['xr_n'] = xr; S.ws['uc_n'] = uc; S.ws['ot_n'] = ot; S.ws['fc_n'] = fc; S.ws['tot'] = len(cur)
 
 
 # ───────────────────────── 모의 키 웹소켓(실시간 41칸) ─────────────────────────
@@ -1267,13 +1480,17 @@ def want_subs(A, H):
     for c in src:
         if c not in stocks: plan.append(['UN', c, 'nob', 1]); continue          # 관리 목록에 있지만 어느 기기 판에도 없음 — 칸을 쓰지 않음
         if put('UN', c, [('H0UNASP0', c)], True): un_on.append(c)
+    if_on = False
     if 'K200F' in sp:
         live = 8 * 60 + 45 <= m < 15 * 60 + 46
-        put('IF', 'K200F', [('H0IFASP0', front_code()[0] if live else '')], live)
+        if_on = put('IF', 'K200F', [('H0IFASP0', front_code()[0] if live else '')], live)
     for c in un_on: put('UC', c, [('H0UNCNT0', c)], True)
     if UR.dir and OT_ON[0] <= m < OT_ON[1]:                                 # 2026-12-13 KRX 시간외(장후 종가·단일가) 호가·체결 — ★ 종목, 기록에만
         for c in un_on: put('OT', c, [('H0STOAA0', c), ('H0STOUP0', c)], True)
     for c in XR.codes: put('XR', c, [('H0STASP0', c), ('H0STCNT0', c)], bool(XR.f) and 8 * 60 + 59 <= m < 15 * 60 + 31)
+    if 'K200F' in sp:                                                       # 2026-12-13 선물 입출강도 — 선물 체결(호가는 위 IF 칸). 맨 뒤라 자리가 남을 때만(X-Ray 검증 12/15 끝나면 늘 남음)
+        live = 8 * 60 + 45 <= m < 15 * 60 + 46
+        put('FC', 'K200F', [('H0IFCNT0', front_code()[0] if live else '')], live and if_on)
     XB.set_want({c for k_, c, st_, _ in plan if k_ == 'UC' and st_ == 'on'})
     if plan != S.ws.get('plan'): S.ws['plan'] = plan; S.plan_dirty = True
     S.ws['room'] = room[0]; S.ws['managed'] = managed
@@ -1297,6 +1514,9 @@ def parse_ws(msg):
             if tr == 'H0UNASP0': XB.on(tr, r); UR.on(tr, r)
         elif tr == 'H0IFASP0' and len(r) > 35:
             t = r[1]; set_ob('K200F', fnum(r[34]), fnum(r[35]), fnum(r[2]), fnum(r[7]), 'w', f'{t[:2]}:{t[2:4]}:{t[4:6]}')
+            FB.on(tr, r)                                                       # 2026-12-13 선물 입출강도
+        elif tr == 'H0IFCNT0':
+            FB.on(tr, r); S.ws['fc'] = S.ws.get('fc', 0) + 1
         S.ws['msgs'] = S.ws.get('msgs', 0) + 1
 
 
@@ -1686,7 +1906,7 @@ def build_q(k, A):
         m = {'type': 'q', 'v': 1, 'id': JOB_ID, 'mode': A.mode, 'ts': int(time.time() * 1000), 'date': now().strftime('%Y-%m-%d'), 'at': now().strftime('%H:%M:%S'),
              'cfg_v': S.cfg_v, 'items': {key: cq(o) for key, o in S.q.items() if wanted(key)}, 'inv': {c: dict(v) for c, v in S.inv.items() if c in S.stocks},
              'mk': json.loads(json.dumps(S.mk)),
-             'st': status(k, A), 'xr': XL.snap(), 'xf': XB.snap()}
+             'st': status(k, A), 'xr': XL.snap(), 'xf': xf_merge(XB.snap(), FB.snap())}
         for key, o in S.q.items():
             c = cq(o); c.pop('age', None); c.pop('aga', None); SENT[key] = c
         S.dirty.clear(); S.inv_dirty.clear(); S.mk_dirty = False
@@ -1704,7 +1924,7 @@ def build_q(k, A):
 def build_u():
     with S.lock:
         if not (S.dirty or S.inv_dirty or S.mk_dirty):
-            xr = XL.delta(); xf = XB.delta(); ws_ = plan_out()
+            xr = XL.delta(); xf = xf_merge(XB.delta(), FB.delta()); ws_ = plan_out()
             if not (xr or xf or ws_): return None
             m = {'type': '_u', 'id': JOB_ID, 'ts': int(time.time() * 1000), 'at': now().strftime('%H:%M:%S'), 'items': {}}
             if xr: m['xr'] = xr
@@ -1721,7 +1941,7 @@ def build_u():
         if S.inv_dirty: m['inv'] = {c: dict(S.inv[c]) for c in S.inv_dirty if c in S.inv}
         if S.mk_dirty: m['mk'] = json.loads(json.dumps(S.mk))
         S.dirty.clear(); S.inv_dirty.clear(); S.mk_dirty = False
-    xr = XL.delta(); xf = XB.delta(); ws_ = plan_out()
+    xr = XL.delta(); xf = xf_merge(XB.delta(), FB.delta()); ws_ = plan_out()
     if xr: m['xr'] = xr
     if xf: m['xf'] = xf
     if ws_: m['ws'] = ws_
@@ -1830,7 +2050,7 @@ def restore():
 
 
 async def amain(A, k, H):
-    tasks = [asyncio.create_task(publisher(k, A))] + ([] if os.environ.get('WATCH_NO_WS') else [asyncio.create_task(ws_loop(A, H))]) + [
+    tasks = [asyncio.create_task(publisher(k, A))] + ([] if os.environ.get('WATCH_NO_WS') else [asyncio.create_task(ws_loop(A, H)), asyncio.create_task(night_fut_loop(A, H))]) + [
              asyncio.create_task(feed('own', '/sub?ch=' + CH, lambda j: on_own(j, JOB_ID))),
              asyncio.create_task(feed('money', '/sub?ch=money', on_money)), asyncio.create_task(feed('reach', '/sub', on_default)),
              asyncio.create_task(feed('usx', '/sub?ch=usx', on_usx))]
@@ -1867,6 +2087,7 @@ def main():
     if A.mode == 'day' and not A.once: XR.load(); XR.open(A.out); XL.load(XR.codes)                # X-Ray 검증 기록(2026-12-11)
     if A.mode == 'day' and not A.once: UR.open(A.out)                                              # ★ 종목 통합·시간외 기록(2026-12-13)
     XB.boot()                                                                                     # 2026-12-13 관심 100칸 입출강도
+    FB.boot()                                                                                     # 2026-12-13 선물·야간선물 입출강도
     t = threading.Thread(target=rest_loop, args=(k, A, H), daemon=True); t.start()
     threading.Thread(target=alert_loop, args=(A,), daemon=True).start()       # 2026-12-10 목표가 알림(카카오톡)
     threading.Thread(target=gl_loop, args=(A,), daemon=True).start()          # 2026-12-10 세계 지수(15초)
