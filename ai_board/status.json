@@ -1,7 +1,7 @@
 {
- "built_at": "2026-12-13T16:12:24+09:00",
+ "built_at": "2026-12-13T19:33:07+09:00",
  "trigger": "push ",
- "marker": "2026-12-13T16:11:19+09:00 오후",
+ "marker": "2026-12-13T19:32:02+09:00 저녁",
  "request_applied": true,
  "ok": true,
  "errors": [],
@@ -16,7 +16,7 @@
   "news"
  ],
  "files": {
-  "thresholds": "08b3839858feae54f72ba2437173b22587f18d0e6fa6ddc64f236914476ecc6f",
+  "thresholds": "5eeef96a638d35af80d0cd551b54412382203286ce8e2f608d9919e2b1ee4733",
   "indicators": "c329e73691ae09b36740912f07a872d4113a0985a924cfe4a31960e1b4e9f498",
   "market": "23e0533c936d45cfdb58da57198c1e54a38a88a1498e181a8fa21def5b5b778f",
   "margin": "90e422f6403579f8eb4d1cc0cdfb058be46db588f475c8da64ee29899833b5ec",
@@ -24,8 +24,8 @@
   "macro": "36a9c57350340db602c149f52448ad66cdaa89a5fa1a665520cae56e6831474f",
   "events": "c22ab3e3011db9a7448e8432410c9bcd42951362dea953ffc4d42dabe03dc76f",
   "history": "48e19a3eb12fed5330913efa234e050243fc1695d81f015a19ff7d0ee6dabc25",
-  "runs": "a344af5d1a8cb8b4f87de421924999a856b7f98778b1f8c7cb1bb32dc59affa3",
-  "news": "a033739836411e7e74031ea1362011b4652a4afd5ef086c5ea527006eaa2afae",
+  "runs": "c346e8930efa40f5c44d1852c41b64d2e7a6da6581432074a7f510f52c5c6dba",
+  "news": "bb097862d5d6f57f63102c73ee38d10bc4b847e265d67e6b1fb3657dd3132d28",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
  },
