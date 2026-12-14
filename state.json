@@ -1,10 +1,12 @@
 {
  "v": 2,
- "asof": "2026-12-12 10:13 KST",
+ "asof": "2026-12-14 15:50 KST",
  "complete": "2026-12-11",
- "partial": [],
- "x_days": 19,
- "d_days": 20,
+ "partial": [
+  "2026-12-14"
+ ],
+ "x_days": 20,
+ "d_days": 21,
  "win": {
   "2026-12-08": [
    "AMD",
@@ -61,6 +63,20 @@
    "TQQQ",
    "TSLA",
    "TSM"
+  ],
+  "2026-12-14": [
+   "AMD",
+   "AVGO",
+   "EWY",
+   "MU",
+   "NVDA",
+   "QQQ",
+   "SOXL",
+   "SOXX",
+   "SPY",
+   "TQQQ",
+   "TSLA",
+   "TSM"
   ]
  },
  "dwin": {
@@ -87,10 +103,17 @@
    "QQQ",
    "SOXX",
    "SPY"
+  ],
+  "2026-12-14": [
+   "NVDA",
+   "QQQ",
+   "SOXX",
+   "SPY"
   ]
  },
  "wrote": [
-  "x 2026-12-11"
+  "x 2026-12-14",
+  "d 2026-12-14"
  ],
  "short": [],
  "late_dropped": 0,
@@ -98,7 +121,7 @@
   "compared": 0,
   "changed": 0
  },
- "calls": 152,
+ "calls": 53,
  "errors": 0,
  "syms": [
   "QQQ",
