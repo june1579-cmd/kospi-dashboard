@@ -6878,5 +6878,29 @@
   "text": "−39.3%(12.14, 8,886.08)",
   "unit": "%",
   "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
+ },
+ {
+  "date": "2026-11-30",
+  "key": "x_capex_oracle",
+  "value": 30.8,
+  "text": "308억 달러(2027 회계연도 2분기, 9~11월) — 아주경제 1곳",
+  "unit": "십억 달러",
+  "src": "https://www.ajunews.com/view/20261215064507606"
+ },
+ {
+  "date": "2026-11-30",
+  "key": "x_ocf_oracle",
+  "value": 6.4,
+  "text": "64억 달러(2027 회계연도 2분기) — 아주경제 1곳, 잉여현금흐름 −244억 달러",
+  "unit": "십억 달러",
+  "src": "https://www.ajunews.com/view/20261215064507606"
+ },
+ {
+  "date": "2026-11-30",
+  "key": "x_rpo_oracle",
+  "value": 638,
+  "text": "6,380억 달러(직전 분기 6,640억, 약 −4%) — 아주경제 1곳",
+  "unit": "십억 달러",
+  "src": "https://www.ajunews.com/view/20261215064507606"
  }
 ]
