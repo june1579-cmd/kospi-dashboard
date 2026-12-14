@@ -7,6 +7,9 @@ ops/branch_clean.json 의 목록에 있는 가지만, 가지마다
   ③ 가지를 지운다(git ref 삭제 — force push 아님).
 결과(가지·마지막 커밋·태그·상태)는 ops/out/branch_clean.json.
 되살리기: --restore <가지> — 그 가지의 가장 늦은 보관 태그에서 가지를 다시 만든다(목록에 있는 가지만).
+  단, 그 가지의 워크플로 파일(.github/workflows)이 main 과 다르면 GitHub 가 실행 토큰의 가지 만들기를 거부한다(HTTP 403, 2026-12-14 실행 49280907680 — keycheck).
+  그때는 쓰기 권한이 있는 곳에서 손으로: git fetch origin refs/tags/archive/<가지>-<날짜> && git push origin 'archive/<가지>-<날짜>^{commit}:refs/heads/<가지>'
+  (또는 GitHub 화면 → Tags → 그 태그 → 가지 만들기). 2026-12-14 이 방법으로 keycheck 를 되살렸다가 이 워크플로로 다시 지워 확인함.
 거부: 목록에 없는 가지, main·deriv-research·validation·이름이 -data 로 끝나는 가지·자료 가지(PROTECT). 비밀값 없음(실행 토큰만).
 """
 import argparse
@@ -69,8 +72,10 @@ def restore(b, names):
     pat = re.compile(rf'^refs/tags/archive/{re.escape(b)}-(\d{{8}})$')
     tags = sorted((m.group(1), t['object']['sha'], t['ref'][10:]) for t in tags if (m := pat.match(t['ref'])))
     if not tags: row['status'] = '보관 태그 없음'; return [row]
-    _, sha, tag = tags[-1]
-    gh('-X', 'POST', f'repos/{REPO}/git/refs', '-f', f'ref=refs/heads/{b}', '-f', f'sha={sha}')
+    _, sha, tag = tags[-1]; row.update(sha=sha, tag=tag)
+    try: gh('-X', 'POST', f'repos/{REPO}/git/refs', '-f', f'ref=refs/heads/{b}', '-f', f'sha={sha}')
+    except RuntimeError as e:   # 워크플로 파일이 main 과 다른 가지는 실행 토큰으로 만들 수 없음 — 손으로(머리말)
+        row['status'] = '멈춤: 되살리기 거부(실행 토큰 — 워크플로 파일이 다른 가지) · 손으로: git push origin ' + f"'{tag}^{{commit}}:refs/heads/{b}'" + f' · {str(e)[-80:]}'; return [row]
     row.update(sha=sha, tag=tag, status='되살림' if ref_sha('heads', b) == sha else '멈춤: 되살린 뒤 확인 실패')
     return [row]
 

@@ -2,6 +2,7 @@
 #  ops/branch_clean.json 목록의 가지마다 보관 태그 archive/<가지>-<YYYYMMDD> 를 만들고 확인한 뒤 지운다(ops/branch_clean.py).
 #  목록에 없는 가지와 자료 가지(main·deriv-research·validation·-data 로 끝나는 가지·intraday-flow·krx-lock·kis-token·opt-live·short-history·stockpat-web·us-bars·reach-bars)는 코드에서 거부.
 #  결과: ops/out/branch_clean.json. 되살리기: restore 에 가지 이름 — 가장 늦은 보관 태그에서 다시 만든다.
+#   (그 가지의 워크플로 파일이 main 과 다르면 실행 토큰이 거부됨(HTTP 403) — 손으로 git push origin 'archive/<가지>-<날짜>^{commit}:refs/heads/<가지>', ops/branch_clean.py 머리말)
 #  목록에 넣는 일은 사용자 승인 뒤(주간 정밀 점검이 후보를 올리고 수리 에이전트가 실행).
 name: branch-clean
 on:
