@@ -1690,6 +1690,7 @@ def ws_count(cur):
 #   X-Ray 검증 종목과 겹치면 같은 등록을 같이 씀(칸을 두 번 세지 않음). 검증(xray/) 기록·계산은 그대로.
 NXT_SRC = ('https://new.real.download.dws.co.kr/common/master/nxt_kospi_code.mst.zip', 'https://new.real.download.dws.co.kr/common/master/nxt_kosdaq_code.mst.zip')
 NXT = {'set': None, 'at': 0.0}
+SUB_SEEN = {}                                      # TR → 처음 등록 응답 rt_cd
 KRX_ONLY = set()                                   # ② 통합 글이 안 와서 KRX 로 바꾼 종목(이 작업 동안)
 UN_SEEN = {}                                       # 코드 → 통합 호가·체결을 처음 받은 때
 UN_WAIT = {}                                       # 코드 → (지켜보기 시작한 때, 그때 누적 거래량)
@@ -1720,7 +1721,7 @@ def un_quiet(un_on, m):
     if not (9 * 60 + 1 <= m < 15 * 60 + 20) or not S.ws.get('on'): UN_WAIT.clear(); return
     tnow = time.time()
     for c in un_on:
-        if c in KRX_ONLY or c in UN_SEEN: UN_WAIT.pop(c, None); continue
+        if krx_feed(c) or c in UN_SEEN: UN_WAIT.pop(c, None); continue
         with S.lock: v = (S.q.get(c) or {}).get('v')
         w = UN_WAIT.get(c)
         if w is None: UN_WAIT[c] = (tnow, v); continue
@@ -1849,6 +1850,11 @@ async def ws_loop(A, H):
                     msg1 = str((j.get('body') or {}).get('msg1', ''))
                     if 'ALREADY IN USE' in msg1: S.ws.update(on=False, why='앞 작업이 아직 접속 중 — 기다림'); raise ConnectionError('in use')
                     if 'MAX' in msg1.upper(): log('웹소켓 등록 한도 응답', msg1[:60])
+                    rc = str((j.get('body') or {}).get('rt_cd', '')); tid = str(h.get('tr_id') or '')       # 2026-12-14 시간외(H0STOAA0·H0STOUP0) 줄이 0 — 등록 응답을 TR 마다 처음 한 번·실패는 모두 적음
+                    if tid and (tid not in SUB_SEEN or rc not in ('0', '')):
+                        if len(SUB_SEEN) < 40: log('웹소켓 등록 응답', tid, h.get('tr_key'), 'rt_cd', rc, msg1[:50])
+                        SUB_SEEN[tid] = rc
+                        if rc not in ('0', ''): se = S.ws.setdefault('sub_err', {}); se[tid] = msg1[:40]; S.plan_dirty = True
         except Exception as e:
             fails += 1; S.ws.update(on=False, why=S.ws.get('why') or f'끊김 {type(e).__name__}')
             if fails in (1, 5) or fails % 50 == 0: log('모의 웹소켓 다시 붙기', fails, type(e).__name__, str(e)[:60])
