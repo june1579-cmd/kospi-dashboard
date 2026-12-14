@@ -1,42 +1,42 @@
 {
- "at": "2026-12-14 20:56 KST",
- "run": "49280543614",
+ "at": "2026-12-14 21:00 KST",
+ "run": "49281194920",
  "mode": "지우기",
  "rows": [
   {
    "name": "keycheck",
    "approval": "U-1206-12 · U-1213-6",
-   "sha": "7ccbccafd1e36688973cd91e15d7f9f7fb3b1846",
+   "sha": "e142197bf150d2c51d5edeaa7bb26cfbcb1b441a",
    "tag": "archive/keycheck-20261214",
-   "status": "지움"
+   "status": "멈춤: 같은 이름 태그가 다른 커밋(7ccbcca)을 가리킴"
   },
   {
    "name": "evolve/20261122-gate-check-lock",
    "approval": "U-1206-12 · U-1213-6",
-   "sha": "70a4a1e5c544600e9abafa4e3a097c71577fb604",
-   "tag": "archive/evolve/20261122-gate-check-lock-20261214",
-   "status": "지움"
+   "sha": "",
+   "tag": "",
+   "status": "이미 없음"
   },
   {
    "name": "evolve/20261122-gate-check-ok",
    "approval": "U-1206-12 · U-1213-6",
-   "sha": "1012e519c1da7cca83e71d8dab1177342adc2406",
-   "tag": "archive/evolve/20261122-gate-check-ok-20261214",
-   "status": "지움"
+   "sha": "",
+   "tag": "",
+   "status": "이미 없음"
   },
   {
    "name": "lab/20261207-gate-test-lock",
    "approval": "U-1207-5 · U-1213-6",
-   "sha": "776312e98e900dc45f786dac166f5b1aa7fbba96",
-   "tag": "archive/lab/20261207-gate-test-lock-20261214",
-   "status": "지움"
+   "sha": "",
+   "tag": "",
+   "status": "이미 없음"
   },
   {
    "name": "lab/20261207-gate-test-ok",
    "approval": "U-1207-5 · U-1213-6",
-   "sha": "3981d8cab16844676ba0c80a60b3d060485ca620",
-   "tag": "archive/lab/20261207-gate-test-ok-20261214",
-   "status": "지움"
+   "sha": "",
+   "tag": "",
+   "status": "이미 없음"
   }
  ]
 }
