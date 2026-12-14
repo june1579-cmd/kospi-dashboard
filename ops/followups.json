@@ -13,6 +13,8 @@
   {"id": "U-1211-15", "due": "2026-12-15", "what": "예약 작업 '대시보드 연구소 총괄'(Opus 5.5) 12/14 22:40 실행과 12/15 00:10 대체 확인 기록, lab-data 완료 표식", "expect": "22:40 실행 성공(사용량 한도 실패 아님), 00:10 대체 확인 '대체 불필요', 완료 표식 by '총괄(Opus 5.5)'"},
   {"id": "U-1210-1", "due": "2026-12-15", "what": "lead-bars 12/14 20:07 실행(gh run list -w lead-bars)과 lead-data 'bars' 새 커밋, docs/lead/data/lead.json data.days·last", "expect": "12/11·12/14 두 날 묶음이 올라감(실행 80분 안, 받지 못함 5% 미만) · lead.json days 248 → 250 · last 20261214 · 20:30 뒤에 올렸으면 lead 다시 계산이 돎 — 넓히기 예약 작업은 꺼진 그대로"},
   {"id": "U-1213-11", "due": "2026-12-15", "what": "다음 judge 계산 뒤 docs/judge/data/daily.json 의 verdict 칸", "expect": "'장 마감 뒤 — 밤사이 판 · 1거래일 뒤' acc 42.9%(21건)·cover 76.5%(n_cover 17), '2~10거래일 뒤' 33.3%(66건)·cover 100%(52) — 그 뒤 새로 채점된 줄이 있으면 그만큼 바뀜, 아침 판 두 칸은 그대로"},
-  {"id": "U-1211-11", "due": "2026-12-15", "what": "docs/theme/data/theme.json score.vs_base 의 pass_rule·h30·h60(imp_lb·imp_h1·imp_h2·checks·need_days)과 웹판·claude.ai 테마 강세 '기준선과 견주기' 표", "expect": "pass_rule 26일·0.9%·4.2%·절반 요구, rule_note 없음(잠금 값 같음), 지금은 날 수가 모자라 '관찰'·통과까지 남은 날 표시, 통과 기준을 만든 방법 표가 펼쳐짐"}
+  {"id": "U-1211-11", "due": "2026-12-15", "what": "docs/theme/data/theme.json score.vs_base 의 pass_rule·h30·h60(imp_lb·imp_h1·imp_h2·checks·need_days)과 웹판·claude.ai 테마 강세 '기준선과 견주기' 표", "expect": "pass_rule 26일·0.9%·4.2%·절반 요구, rule_note 없음(잠금 값 같음), 지금은 날 수가 모자라 '관찰'·통과까지 남은 날 표시, 통과 기준을 만든 방법 표가 펼쳐짐"},
+  {"id": "U-1213-12", "due": "2026-12-15", "what": "12/14 21:45 lab-ledger 계산 뒤 lab-data failures.json 의 fo|k200_2026-12-11, scorecard.json", "expect": "벗어난 크기 3.07 → −1.02 안팎(범위 끝에서 잰 값), 선물옵션 틀린 건 수와 scorecard.json 의 모든 건수·적중률은 그대로"},
+  {"id": "U-1213-12", "due": "2026-12-15", "what": "12/15 장 마감 뒤 intraday-flow 가지의 flow/2026-12/2026-12-15_tick.csv", "expect": "머리줄 끝이 lag · 줄 수 15,000~21,500 · 끊김 1번(12:00 교대)만 · lag 가운데 값 0~2초 · micro 의 '1초 기록 읽기 실패' 없음. 나빠지면 reach/rt.py 만 되돌림(8c216a34 의 그 파일)"}
  ]
 }
