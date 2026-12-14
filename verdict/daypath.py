@@ -110,10 +110,13 @@ def main():
     except Exception: pass
 
     # ---- ① 장 전 고정 선(06:50판·08:10판) 걷기 전진 — reach/path.py 의 식 그대로, 방향을 쓰는 판만(통과한 판)
-    FQ = {}
-    for key in ('pre', 'b0810'):
-        Q, Yf = RP.walk(P, key, 'S', 'reg', ts if key == 'pre' else ts)                        # 08:10판은 0810 뒤 = 정규장 전체
-        FQ[key] = (pd.DataFrame({'i': range(len(P))}, index=P.index), Q)
+    # 2026-12-14 "하루치의 예측을 미리 하고 실제와 비교": 전날 저녁 판(16:20·20:10)도 함께 채점한다. 방향 자료가 통과하지 못해 '폭만' 그리는 판은 발행되는 그대로(폭만) 채점
+    FQ = {}; LABS = (('eve', '전날 16:20판'), ('b2010', '전날 20:10판'), ('pre', '06:50판'), ('b0810', '08:10판'))
+    try: pm = json.load(open(os.path.join(ROOT, 'reach', 'out', 'path_params.json'), encoding='utf-8'))['models']
+    except Exception: pm = {}
+    for key, _ in LABS:
+        base = (pm.get(f'{key}|S|reg') or {}).get('use', '폭만' if key in ('eve', 'b2010') else '') == '폭만'
+        Q, Yf = RP.walk(P, key, 'S', 'reg', ts, base=base); FQ[key] = (base, Q)
     def fq(key, d): Q = FQ[key][1][P.index.get_loc(d)]; return None if np.isnan(Q).any() else Q
     cal = {key: RP.calib(FQ[key][1], P[cols].to_numpy(float)) for key in FQ}                   # 띠 보정 배수(발행할 때 곱하는 값)
 
@@ -158,21 +161,22 @@ def main():
     for key in FQ:
         for d in test_days:
             y = Y[dates.index(d)]; q = fq(key, d)
+            if q is None: continue
             r = dates.index(d); hist = (int(np.median(Y[:r].argmax(1))), int(np.median(Y[:r].argmin(1))))
             for nm, fn in RULES.items(): ph, pl = fn(q[:, 1], hist); rule_err[key][nm].append(5 * (abs(ph - int(y.argmax())) + abs(pl - int(y.argmin()))) / 2)
     best_rule = min(RULES, key=lambda nm: np.mean(rule_err['b0810'][nm]))                       # 규칙은 08:10판 기준으로 하나만 고른다(네 후보를 같은 날들에서 비교 — 고른 뒤의 오차는 조금 좋게 보일 수 있음)
     sc_cnt = None
-    for key, lab in (('pre', '06:50판'), ('b0810', '08:10판')):
-        S = []; sb, sbb, stp, stb = [], [], [], []
-        for d in test_days:
+    for key, lab in LABS:
+        S = []; sb, sbb, stp, stb = [], [], [], []; kd = [d for d in test_days if fq(key, d) is not None]
+        for d in kd:
             r = dates.index(d); y = Y[r]; q = fq(key, d).copy(); k_ = cal[key]; q[:, 0] = q[:, 1] - k_ * (q[:, 1] - q[:, 0]); q[:, 2] = q[:, 1] + k_ * (q[:, 2] - q[:, 1])
             s = frozen_scores(q, y, ts, RULES[best_rule], (int(np.median(Y[:r].argmax(1))), int(np.median(Y[:r].argmin(1))))); s['cover_raw'] = float(((y >= fq(key, d)[:, 0]) & (y <= fq(key, d)[:, 2])).mean()); S.append(s)
             base_p = np.bincount([bucket(c) for c in Y[:r, -1]], minlength=3) + 1.0; base_p /= base_p.sum(); p = scen_p(*q[-1]); bk = bucket(y[-1]); oh = np.eye(3)[bk]
             sb.append(((p - oh) ** 2).sum()); sbb.append(((base_p - oh) ** 2).sum()); stp.append(int(p.argmax() == bk)); stb.append(int(base_p.argmax() == bk))
             if key == 'b0810': day_rows[d] = (q, s)
         agg = lambda f: float(np.mean([f(s) for s in S])); hit = lambda k, j: [s[k][j] for s in S if s[k][j] is not None]
-        mae = agg(lambda s: s['mae']); mz = agg(lambda s: s['mae_zero']); mh = float(np.mean([hist_mae[d] for d in test_days]))
-        frozen_eval.append(dict(key=key, label=lab, n=len(S), mae=r3(mae), mae_zero=r3(mz), mae_hist=r3(mh), imp_zero=r3(100 * (1 - mae / mz)), p_zero=r3(boot_p(np.array([s['mae'] - s['mae_zero'] for s in S]))),
+        mae = agg(lambda s: s['mae']); mz = agg(lambda s: s['mae_zero']); mh = float(np.mean([hist_mae[d] for d in kd]))
+        frozen_eval.append(dict(key=key, label=lab, use='폭만(방향 자료가 통과하지 못함)' if FQ[key][0] else '방향+폭', n=len(S), mae=r3(mae), mae_zero=r3(mz), mae_hist=r3(mh), imp_zero=r3(100 * (1 - mae / mz)), p_zero=r3(boot_p(np.array([s['mae'] - s['mae_zero'] for s in S]))),
                                 cover=r3(100 * agg(lambda s: s['cover'])), cover_raw=r3(100 * agg(lambda s: s['cover_raw'])), cal=cal[key],
                                 seg=[dict(seg=f'{CK[j][:2]}:{CK[j][2:]}~{CK[j + 1][:2]}:{CK[j + 1][2:]}', hit=r3(100 * np.mean(hit('seg', j))) if hit('seg', j) else None, n=len(hit('seg', j))) for j in range(len(CK) - 1)],
                                 lvl=[dict(t=f'{CK[j][:2]}:{CK[j][2:]}', hit=r3(100 * np.mean(hit('lvl', j))) if hit('lvl', j) else None, n=len(hit('lvl', j))) for j in range(len(CK))],
@@ -203,7 +207,7 @@ def main():
         if j.get('src') != '기록' or d not in dates: continue
         y = Y[dates.index(d)]
         for an in j.get('anchors') or []:
-            if an.get('key') not in ('pre', 'b0810') or (d, an['key']) in logged: continue
+            if an.get('key') not in ('eve', 'b2010', 'pre', 'b0810') or (d, an['key']) in logged: continue
             sg = next((s for s in an.get('S') or [] if s.get('seg') == 'reg' and s.get('t') == ts), None)
             if not sg: continue
             q = np.c_[sg['q10'], sg['q50'], sg['q90']].astype(float); s = frozen_scores(q, y, ts, RULES[(old or {}).get('hl_rule') or best_rule], tuple((old or {}).get('hl_hist') or (3, 3))); sh = [x for x in s['seg'] if x is not None]
