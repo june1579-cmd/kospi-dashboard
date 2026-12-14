@@ -52,8 +52,8 @@ def open_at(d, mkt):
 def md(d): return f'{int(d[5:7])}/{int(d[8:10])}({WD[pd.Timestamp(d).weekday()]})'
 
 
-def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan, open_mode=False, open_next=np.nan, p_dist=False):
-    """df: 날짜 색인, o·h·l·c. 돌려줌: 과거 검증 대상일(마지막 BT일) + 다음 거래일('NEXT')의 예상 고점·저점.
+def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan, open_mode=False, open_next=np.nan, p_dist=False, bt=BT):
+    """df: 날짜 색인, o·h·l·c. 돌려줌: 과거 검증 대상일(마지막 bt일 — 화면은 BT=250, 내보내기 전용 긴 창은 2023-01-02부터) + 다음 거래일('NEXT')의 예상 고점·저점.
     변동성 = sqrt(직전 10거래일 평균 고저 폭 × 내재변동성(VIX·VKOSPI)÷√252)  ← 2026-12-01 검증에서 종가 등락 표준편차보다 오차가 작았음
     중심   = 시초가 갭 회귀. X(간밤 미국 장 지표 여러 개)로 맞추고, 야간선물 값이 있는 날은 야간선물 하나로 맞춘 값을 쓴다(검증에서 오차가 가장 작았음)."""
     df = df[(df['c'] > 0)].copy()
@@ -70,7 +70,7 @@ def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan, open
     n = len(df); idx = df.index.to_numpy(); out = []
     Xs = None if X is None else np.nan_to_num(X.reindex(df.index).to_numpy(float)); nt = None if night is None else night.reindex(df.index).to_numpy(float)
     xs0 = np.full(n, np.nan) if X is None else X.reindex(df.index).iloc[:, 0].to_numpy(float)
-    for j in list(range(max(WQ + 30, n - BT - CAL), n)) + [n]:
+    for j in list(range(max(WQ + 30, n - bt - CAL), n)) + [n]:
         lo = max(1, j - WB); w0 = max(1, j - WQ); base = c[j - 1] if j < n else c[-1]; s_j = sig[j] if j < n else sig_next
         cen_h = np.zeros(j - w0); cen = 0.0; kind = ''; p_up = np.nan; p_n = 0
         if open_mode:   # 개장 직후: 중심 = 실제 시초가 갭. 고점·저점은 '시가에서 얼마나 더 갔나', 방향은 '시가에서 종가까지'의 과거 분포로
@@ -110,7 +110,7 @@ def ranges(df, iv=None, X=None, x_next=None, night=None, night_next=np.nan, open
             if len(p_) < 100: continue
             d = float(np.quantile(p_, 0.8)) * hw[i]; nl[i] = min(lo_[i] - d, R[f'pred_{k}'].iloc[i]); nh[i] = max(hi_[i] + d, R[f'pred_{k}'].iloc[i])
         R[f'{k}_lo'] = nl; R[f'{k}_hi'] = nh
-    R = R.drop(columns=['_ah', '_al']); keep = R['target'].isin(set(idx[-BT:])) | (R['target'] == 'NEXT')
+    R = R.drop(columns=['_ah', '_al']); keep = R['target'].isin(set(idx[-bt:])) | (R['target'] == 'NEXT')
     return R[keep].reset_index(drop=True), df
 
 
@@ -132,6 +132,18 @@ def grade(r, act):
 # 파일로 남긴다 — 예측 검증단이 '통합 결론에 선물옵션 모형 판 더하기'(J-1211-C1)·'예상 저점 치우침 보정'(J-1211-C2)을 같은 자료로 시험할 수 있게.
 # 화면·확률·카톡은 바뀌지 않는다(읽기 전용 사본). 실패해도 성적표 계산은 그대로 끝난다. 내용이 같으면 쓰지 않는다.
 BT_KEYS, BT_N = ('k200e', 'k200n', 'k200', 'k200o'), 500
+# 2026-12-14 업그레이드 요청 U-1211-19(사용자 승인 12-13 16:58): 통합 결론의 정직한 시험 구간(2023~)을 덮도록 내보내기만 긴 창으로 따로 계산한다.
+# 같은 ranges()·같은 범위 보정(CAL=250)·같은 방향 확률 규칙 — 판마다 날짜별 값은 짧은 창과 같고 앞쪽 날만 더 생긴다. 화면 통계(최근 20·60·250거래일)는 짧은 창 그대로.
+BT_FROM = '2023-01-02'
+
+
+def bt_p(R, pmap, use_dist, mix):
+    """ranges() 결과 → 과거 검증 행(방향 확률 p_up 포함). 장 전 시점은 걷기 전진 모형 값, 개장 직후·분포 방식은 p_open, 아침(mix)은 야간선물 있는 날만 분포 방식."""
+    bt = R[R['target'] != 'NEXT'].copy(); pmod = [100 * pmap[b] if b in pmap and np.isfinite(pmap[b]) else np.nan for b in bt['base_date']]
+    bt['p_up'] = bt['p_open'] if use_dist else pmod
+    if mix:
+        nk = (bt['cen_kind'] == '야간선물') & bt['p_open'].notna(); bt['p_up'] = np.where(nk, bt['p_open'], pmod); bt['p_model'] = pmod
+    return bt
 BT_COLS = ['tkey', 'base_date', 'target', 'base_close', 'p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi', 'act_h', 'act_l', 'act_c']
 
 
@@ -181,11 +193,10 @@ def run(T, frames, paths, prob, krhol, log_path, now=None, meta=None):
         act = {d: dict(h=r.h, l=r.l, c=r.c) for d, r in df.iterrows()}
         # 과거 검증: 방향 확률 — 장 전 시점은 걷기 전진 모형 값(기준일 p → 다음 거래일), 개장 직후는 시가 기준 분포 값
         pth = paths.get(tkey); pmap = dict(zip(pth['dates'], pth['p'])) if pth else {}
-        bt = R[R['target'] != 'NEXT'].copy(); pmod = [100 * pmap[b] if b in pmap and np.isfinite(pmap[b]) else np.nan for b in bt['base_date']]
-        bt['p_up'] = bt['p_open'] if use_dist else pmod
         mix = tkey == 'k200' and bool(frames[tkey].get('p_dist'))   # 아침 예측의 방향: 야간선물 끝 값이 있는 날은 야간선물 분포 방식, 없는 날은 모형(2026-12-03 검증: 241일 72.6% 대 66.0%)
+        use_dist0 = use_dist; bt = bt_p(R, pmap, use_dist, mix)
         if mix:
-            use_dist = False; nk = (bt['cen_kind'] == '야간선물') & bt['p_open'].notna(); bt['p_up'] = np.where(nk, bt['p_open'], pmod); bt['p_model'] = pmod
+            use_dist = False; nk = (bt['cen_kind'] == '야간선물') & bt['p_open'].notna()
             g = bt[nk & bt['p_model'].notna()].copy(); g['ret'] = [100 * (act[t]['c'] / b - 1) if t in act else np.nan for t, b in zip(g['target'], g['base_close'])]; g = g[g['ret'].notna() & (g['ret'] != 0)]
             if len(g): T['_k200_night'] = dict(n=int(len(g)), acc=float(100 * ((g['p_open'] >= 50) == (g['ret'] > 0)).mean()), acc_model=float(100 * ((g['p_model'] >= 50) == (g['ret'] > 0)).mean()), base=float(100 * (g['ret'] > 0).mean()), frm=str(g['target'].iloc[0]))
         tgt = next_day(df.index[-1], mkt, krhol); p1 = P1.get(tkey, {}); opened = now >= open_at(tgt, mkt)
@@ -235,7 +246,15 @@ def run(T, frames, paths, prob, krhol, log_path, now=None, meta=None):
             for k in ('base_close', 'p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi'): r[k] = float(r[k]) if pd.notna(r[k]) else np.nan
             L.append({**r, **grade(r, act.get(r['target'])), 'src': '실시간 기록'})
         B = [{**r, **grade(r, act.get(r['target'])), 'src': '과거 검증'} for r in bt.to_dict('records')]
-        if tkey in BT_KEYS: BT_ROWS.extend(dict(r, tkey=tkey) for r in B[-BT_N:])
+        if tkey in BT_KEYS:   # 내보내기 전용 긴 창(U-1211-19) — 실패하면 짧은 창 행을 그대로 내보낸다
+            BL = B[-BT_N:]
+            try:
+                nl = int((df.index >= BT_FROM).sum())
+                if nl > BT:
+                    RL, _ = ranges(**frames[tkey], bt=nl)
+                    BL = [{**r, **grade(r, act.get(r['target']))} for r in bt_p(RL, pmap, use_dist0, mix).to_dict('records') if str(r['target']) >= BT_FROM]
+            except Exception as e: print('과거 검증 긴 창 계산 실패(짧은 창으로 내보냄):', tkey, type(e).__name__, e)
+            BT_ROWS.extend(dict(r, tkey=tkey) for r in BL)
         livedone = {r['target']: r for r in L if np.isfinite(r['act_c'])}
         merged = {r['target']: r for r in B}; merged.update(livedone)
         days = sorted(d for d in merged if np.isfinite(merged[d]['act_c']))[-7:]
