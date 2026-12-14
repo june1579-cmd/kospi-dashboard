@@ -832,7 +832,7 @@
    "do": "사용자 결정(지우기). 승인하면 수리 에이전트가 먼저 세 가지의 마지막 커밋 번호를 state/repair_log.md 에 적고(되살릴 때 씀) `git push origin --delete keycheck evolve/20261122-gate-check-lock evolve/20261122-gate-check-ok`. README '시스템 한눈에' 의 dart-keycheck 표시를 '가지 지움(12/0X)' 으로. 하지 말 것: 다른 가지(intraday-data·intraday-flow·short-history·theme-data·paper-data·reach-bars·validation·krx-lock·kis-token·deriv-research 등 자료·연구 가지)·main 워크플로 지우기.",
    "check": "`gh api repos/june1579-cmd/kospi-dashboard/branches` 에 세 이름 없음, 다음 운영 점검 자료의 branches 가 19개.",
    "effect": "가지 22 → 19개, 멈춘 시험 워크플로(dart-keycheck) 정리 — 점검 표가 짧아짐. 실행·화면·카톡·저장소 크기는 거의 그대로.",
-   "result": "2026-12-11 09:42 사용자 승인(Claude 대화 \"승인 진행\"). 이 대화에서 보관 태그 archive/<가지>-20261211 push 가 연결 끊김으로 막혀(가지 삭제 권한도 없음) 규칙대로 지우지 않음 — 가지 그대로. 마지막 커밋 keycheck 7ccbcca·gate-check-lock 70a4a1e·gate-check-ok 1012e51. 지우려면 GitHub 가지 화면에서 직접 지우거나(지운 뒤 되살리기 가능), 보관 태그를 만들 수 있는 GitHub 워크플로가 필요(12/13 주간 점검에서 길 정하기). (2026-12-13 16:58 U-1213-6 승인 — 이 가지들은 U-1213-6 의 첫 목록에 들어가 수리 에이전트가 branch-clean 워크플로로 보관 태그를 만든 뒤 지움. 끝나면 태그 이름을 여기에 덧붙임)",
+   "result": "2026-12-11 09:42 사용자 승인(Claude 대화 \"승인 진행\"). 이 대화에서 보관 태그 archive/<가지>-20261211 push 가 연결 끊김으로 막혀(가지 삭제 권한도 없음) 규칙대로 지우지 않음 — 가지 그대로. 마지막 커밋 keycheck 7ccbcca·gate-check-lock 70a4a1e·gate-check-ok 1012e51. 지우려면 GitHub 가지 화면에서 직접 지우거나(지운 뒤 되살리기 가능), 보관 태그를 만들 수 있는 GitHub 워크플로가 필요(12/13 주간 점검에서 길 정하기). (2026-12-13 16:58 U-1213-6 승인 — 이 가지들은 U-1213-6 의 첫 목록에 들어가 수리 에이전트가 branch-clean 워크플로로 보관 태그를 만든 뒤 지움. 끝나면 태그 이름을 여기에 덧붙임) / 2026-12-14 21:06 수리 에이전트: U-1213-6 branch-clean(실행 49280543614)으로 보관 태그 뒤 지움 — 태그 archive/keycheck-20261214(7ccbcca)·archive/keycheck-20261214-2(e142197 — 되살리기 시험 때 생긴 커밋)·archive/evolve/20261122-gate-check-lock-20261214·archive/evolve/20261122-gate-check-ok-20261214.",
    "updated": "2026-12-13 16:58"
   },
   {
@@ -912,7 +912,7 @@
    "do": "사용자 결정(지우기). 승인하면 수리 에이전트가 두 가지의 마지막 커밋 번호를 state/repair_log.md 에 적고 `git push origin --delete lab/20261207-gate-test-lock lab/20261207-gate-test-ok`. 하지 말 것: lab-data 가지(연구소 기록)와 그 밖의 lab/ 실험 가지 지우기.",
    "check": "`git ls-remote --heads origin` 에 두 이름 없음. lab-data 의 registry.json 에 두 판정이 그대로 남아 있음.",
    "effect": "가지 2개 줄어듦. 실행·화면·카톡은 그대로.",
-   "result": "못 함(도구 거부): 지우기 전 만들 태그 archive/lab/20261207-gate-test-lock-20261208·-ok-20261208 push 가 HTTP 403 으로 거부돼 가지를 지우지 않음(우회 안 함). 두 가지 그대로 — 마지막 커밋 lock 776312e·ok 3981d8c. 태그·가지 삭제 권한이 있는 대화나 GitHub 화면에서 처리 필요(사용자 결정 필요). / 2026-12-11 09:42 사용자 다시 승인(Claude 대화 \"승인 진행\") — 이 대화에서 보관 태그 archive/<가지>-20261211 push 가 연결 끊김으로 막혀(가지 삭제 권한도 없음) 규칙대로 지우지 않음 — 가지 그대로. 마지막 커밋 lock 776312e·ok 3981d8c. (2026-12-13 16:58 U-1213-6 승인 — 이 가지들은 U-1213-6 의 첫 목록에 들어가 수리 에이전트가 branch-clean 워크플로로 보관 태그를 만든 뒤 지움. 끝나면 태그 이름을 여기에 덧붙임)",
+   "result": "못 함(도구 거부): 지우기 전 만들 태그 archive/lab/20261207-gate-test-lock-20261208·-ok-20261208 push 가 HTTP 403 으로 거부돼 가지를 지우지 않음(우회 안 함). 두 가지 그대로 — 마지막 커밋 lock 776312e·ok 3981d8c. 태그·가지 삭제 권한이 있는 대화나 GitHub 화면에서 처리 필요(사용자 결정 필요). / 2026-12-11 09:42 사용자 다시 승인(Claude 대화 \"승인 진행\") — 이 대화에서 보관 태그 archive/<가지>-20261211 push 가 연결 끊김으로 막혀(가지 삭제 권한도 없음) 규칙대로 지우지 않음 — 가지 그대로. 마지막 커밋 lock 776312e·ok 3981d8c. (2026-12-13 16:58 U-1213-6 승인 — 이 가지들은 U-1213-6 의 첫 목록에 들어가 수리 에이전트가 branch-clean 워크플로로 보관 태그를 만든 뒤 지움. 끝나면 태그 이름을 여기에 덧붙임) / 2026-12-14 21:06 수리 에이전트: U-1213-6 branch-clean(실행 49280543614)으로 보관 태그 뒤 지움 — 태그 archive/lab/20261207-gate-test-lock-20261214·archive/lab/20261207-gate-test-ok-20261214.",
    "updated": "2026-12-13 16:58"
   },
   {
@@ -1557,18 +1557,18 @@
   {
    "id": "U-1211-19",
    "created": "2026-12-11 13:40",
-   "by": "Claude 대화(사용자 요청 — 판별 용도·성적 평가, 2026-12-11)",
+   "by": "Claude 대화(사용자 요청 — 판별 용도·성적 평가, 2026-12-11) · 수리 에이전트",
    "system": "선물옵션",
    "kind": "개선",
    "risk": "높음",
-   "status": "approved",
+   "status": "done",
    "title": "[선물옵션] 코스피200 과거 검증 행을 더 길게(2023년부터) — 통합 결론 도전자 J-1211-C1 정직한 시험용",
    "evidence": "U-1211-5 로 fo/data/backtest_k200.csv 가 생겼지만 판마다 250행(2025-12-02~2026-12-09) — fo/scorecard.py 의 과거 검증 일수 BT=250 이라서. 통합 결론의 정직한 시험 구간(2023~)을 덮지 못해 J-1211-C1 은 자료 부족으로 멈춤. (2026-12-13 16:58 사용자 승인 — Claude 대화 \"진행\"(추천대로) — do 그대로: 내보내기 전용 긴 창, 화면 통계·CAL=250 그대로, 장 시간 밖에 실행 시간을 재 보고 적용)",
    "do": "승인 뒤: 내보내기 전용으로 긴 창(2023-01-02부터, 약 960거래일)을 따로 계산하거나 BT 를 늘림. 화면 통계(최근 20·60·250거래일)와 범위 보정(CAL=250)은 그대로. 장 시간 밖에 실행 시간을 재 보고 적용.",
    "check": "backtest_k200.csv 첫 날짜 ≤ 2023-01 · 성적표 숫자 전후 같음 · fo-dashboard 실행 시간 증가 폭 기록.",
    "effect": "선물옵션 모형이 통합 결론에 보탬이 되는지 같은 잣대로 시험할 수 있게 됨.",
-   "result": "",
-   "updated": "2026-12-13 16:58",
+   "result": "fo/scorecard.py 에 내보내기 전용 긴 창(BT_FROM 2023-01-02, 같은 ranges()·CAL=250·방향 확률 규칙) — 화면 통계는 BT=250 그대로(커밋 b819bf2). 확인: fo-dashboard 손 실행 49280276878 성공 → backtest_k200.csv 판마다 964행(2023-01-02~2026-12-14), 겹치는 250행 값 차이 0, tables.json score_stats·score_recent 전후 같음. 실행 시간: 로컬 build.py 84.2→87.6초(+3.5초), Actions 계산 단계 36초(직전 44~46초 — 실행기 차이 안). J-1211-C1 이 쓸 자료 준비됨. 참고: bestfit 의 '걷기 전진 250일' 이름표와 검증단 J-1211-C2 는 이제 긴 행을 읽음.",
+   "updated": "2026-12-14 21:06",
    "tag": "판별 용도·성적"
   },
   {
@@ -1686,34 +1686,34 @@
   {
    "id": "U-1213-6",
    "created": "2026-12-13 12:46",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "업그레이드 에이전트(주간) · 수리 에이전트",
    "system": "시험·탐색(일회성)",
    "kind": "불필요",
    "risk": "높음",
-   "status": "approved",
+   "status": "done",
    "title": "[가지 정리] 가지를 지울 길이 없음 — 실험 가지 엿새에 24개(모두 58개)·승인된 지우기 2건 실패 → GitHub 워크플로로",
    "evidence": "가지 58개(12/06 주간 점검 22개 · 12/08 35개). 12/07~12/12 엿새 동안 실험 가지 24개가 생김 — paper-lab-* 11·lab/* 8·paper-research-* 2·paper-next·stockpat-paper·stockfit-1211(각각 main 사본, 나무 크기 76~92MB — 개체가 main 과 겹쳐 저장 몫은 작음). PAPER_AGENT.md 103줄 '날마다 새 이름. 가지를 지우거나 덮어쓰는 올리기(-f)는 이 환경에서 막혀 있으니 하지 않습니다' — 지우는 길이 없어 쌓이기만 함. 사용자 승인을 받은 지우기 2건도 실패로 남음: U-1206-12(keycheck·evolve 시험 2개 — 12/11 보관 태그 push 가 막힘, 가지 삭제 권한 없음)·U-1207-5(lab 시험 문 가지 2개 — 태그 push HTTP 403, 12/11 다시 승인 뒤에도 막힘). REPAIR_AGENT.md 71줄은 '가지를 지울 때 먼저 보관 태그'를 요구하는데 Claude 실행 환경은 태그 push·가지 삭제를 둘 다 거부함. 14일 넘게 안 움직인 가지 6개: keycheck 25.8일(31MB)·evolve/20261122-gate-check-lock·-ok 20.6일·liq-nowcast 19.0일(52MB — 워크플로·감시가 읽는 곳 없음, grep)·probe 18.8일·kis-probe 17.6일(뒤 둘은 손 실행 시험의 결과 가지). (2026-12-13 16:58 사용자 승인 — Claude 대화 \"진행\"(추천대로) — 추천대로: ① branch-clean.yml(손 실행만·비밀값 없음·보관 태그 뒤 지움·목록 밖과 자료 가지는 코드에서 거부) ② 첫 목록 = 이미 승인된 5개(keycheck · evolve/20261122-gate-check-lock · evolve/20261122-gate-check-ok · lab/20261207-gate-test-lock · lab/20261207-gate-test-ok) ③ 규칙: 연구소·모의투자 연구소가 판정을 끝낸(main 반영 또는 탈락) 뒤 7일 지난 실험 가지를 주간 정밀 점검이 목록에 올리고, 사용자 승인 뒤 수리 에이전트가 실행. liq-nowcast·probe·kis-probe 는 이번 첫 목록에 넣지 않음) (12/14 다시 확인: 모의투자 연구소가 지울 실험 가지 목록 paper/research/branches_1213.json 을 냄(12/13) — 첫 목록 5개와 따로 U-1214-3 으로 승인 요청. 가지 58 → 60개(12/13 대화 시험으로 pc-bars 55.2MB·theme-bars 5.0MB 새로 생김))",
    "do": "사용자 결정(지우는 일). 추천: GitHub 워크플로로 지움 — ① 새 워크플로 branch-clean.yml(손 실행만, permissions contents: write, 비밀값 없음): ops/branch_clean.json 의 목록(가지 이름·승인 번호)을 읽어 가지마다 보관 태그 archive/<가지>-<YYYYMMDD> 를 만든 뒤 가지를 지우고, 결과(태그·마지막 커밋)를 ops/out/branch_clean.json 에 남김. 목록에 없는 가지와 자료 가지(main·deriv-research·validation·이름이 -data 로 끝나는 가지·intraday-flow·krx-lock·kis-token·opt-live·short-history·stockpat-web·us-bars·reach-bars)는 코드에서 거부. ② 첫 목록: 이미 두 번 승인된 5개(keycheck · evolve/20261122-gate-check-lock · evolve/20261122-gate-check-ok · lab/20261207-gate-test-lock · lab/20261207-gate-test-ok) — 수리 에이전트가 워크플로를 만들어 손으로 한 번 실행하고 U-1206-12·U-1207-5 의 result 에 태그 이름을 덧붙임. ③ 실험 가지 규칙(사용자가 정함): 예) 연구소·모의투자 연구소가 판정을 끝낸(main 반영 또는 탈락) 뒤 7일 지난 실험 가지를 주간 정밀 점검이 목록에 올리고, 사용자 승인 뒤 수리 에이전트가 실행. liq-nowcast·probe·kis-probe 를 첫 목록에 더할지도 함께 정함. 하지 말 것: 보관 태그 없이 지우기, 목록에 없는 가지 지우기, 자료 가지·main 건드리기, force push. (보관 태그가 커밋을 붙잡으므로 저장소 크기는 줄지 않음 — 가지 목록 정리가 목적.)",
    "check": "branch-clean 손 실행 성공 뒤 gh api repos/…/branches 에 다섯 가지가 없고 git ls-remote --tags 에 archive/… 태그 5개가 있음. 다음 ops-audit 의 branches 가 5 줄어듦. 되살리기: 태그에서 가지를 다시 만듦(시험으로 한 가지를 되살렸다 다시 지워 봄).",
    "effect": "실패로 남은 승인 2건(가지 5개)을 끝냄. 가지 58 → 53개, 규칙을 정하면 하루 4개씩 쌓이는 실험 가지를 주 단위로 정리. 수집·계산·화면·카톡 변화 없음.",
-   "result": "",
-   "updated": "2026-12-13 16:58"
+   "result": "새 branch-clean.yml(손 실행만·비밀값 없음)·ops/branch_clean.py·ops/branch_clean.json(첫 목록 5개) — 보관 태그를 만들고 다시 읽어 확인한 뒤에만 지움, 목록 밖·자료 가지·main 은 코드에서 거부(커밋 a4c8d06·ee87c87·9d04927·6bdd4b2). 확인: 실행 49280543614 로 5개 지움(태그 archive/keycheck-20261214 7ccbcca · archive/evolve/20261122-gate-check-lock-20261214 70a4a1e · archive/evolve/20261122-gate-check-ok-20261214 1012e51 · archive/lab/20261207-gate-test-lock-20261214 776312e · archive/lab/20261207-gate-test-ok-20261214 3981d8c), 가지 60→55. 되살리기 시험: 워크플로 restore 는 실행 토큰이 거부(403 — 그 가지의 워크플로 파일이 main 과 다름) → 수리 세션에서 태그로 keycheck 를 되살림 → 그 가지의 push 워크플로 dart-keycheck 가 돌아 커밋 e142197(DART 비밀값 이름 확인 결과 — 값 없음, OpenDART 시험 호출 1번) → archive/keycheck-20261214-2 로 보관 뒤 다시 지움(실행 49281886449). ③ 규칙(판정 끝 7일 뒤 주간 정밀 점검이 목록 후보 → 사용자 승인 → 수리 에이전트 실행)은 ops/branch_clean.json 머리말에 적음.",
+   "updated": "2026-12-14 21:06"
   },
   {
    "id": "U-1213-7",
    "created": "2026-12-13 12:46",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "업그레이드 에이전트(주간) · 수리 에이전트",
    "system": "분봉 수집기·한국투자 API",
    "kind": "불필요",
    "risk": "높음",
-   "status": "approved",
+   "status": "done",
    "title": "분봉 수집이 끝남(12/11) — 매일 09:07 한국투자 호출 한도 재측정(카톡 하루 1통)·07:05 PC 수집 감시 멈추기",
    "evidence": "PC 분봉 수집기가 12/11 13:20 '[분봉 수집 완료]' 를 보냄(pc-notify 실행 48712441968, 발송 200). kis/pc/collector.py 861~874줄: 완료 뒤에는 '금투협 읽기만 계속 — KIS 는 부르지 않는다'. 그런데 ① kis-rate-recheck(매일 09:07 — 2026-11-25 사용자 요청 '초당 호출 한도 매일 재측정', 초당 2.5~40건을 10초씩 올려 봄)는 완료 뒤에도 매일 돌고(7일 7번 — 12/12 토·12/13 일 09:07 실행 49043937904 포함) 날마다 카톡 1통('[KIS real 호출 한도 MM/DD]', 발송 200)을 보냄. 결과는 실행기 임시 폴더에만 쓰고 저장소·다른 코드가 읽지 않음(grep 0곳) — 머리글대로 PC 수집기 속도를 맞추려던 측정('PC 분봉 수집기는 09:05~09:15 에 쉬어 측정과 겹치지 않게'). 평일 09:07 은 실시간 수집기 여섯(테마 강세·돈의 흐름·종목 패턴·관심 100칸·태양·그림자·미국 낮 시세)이 같은 키를 쓰는 개장 직후 — 12/06 주간 점검 때 그 시간대 테마 강세 거절·오류 0.65%(다른 시간 0.26~0.39%). ② pc-watchdog(매일 07:05)은 머리글대로 '수집 완료 알림이 온 뒤에는 아무것도 하지 않음' — 7일 7번 빈 실행(깨우기 7번). (2026-12-13 16:58 사용자 승인 — Claude 대화 \"진행\"(추천대로) — 추천대로: ① kis-rate-recheck 예약(cron)·깨우기 표 줄을 내림(파일은 두고 손 실행만) ② pc-watchdog 예약·깨우기 줄을 내림(머리글에 되살리는 법) — do 의 \"함께 고칠 곳\"·\"하지 말 것\" 그대로)",
    "do": "사용자 결정(사용자가 만든 예약·카톡 횟수가 바뀜). 추천: ① kis-rate-recheck 의 예약(cron)과 깨우기 표 줄을 내림(파일은 두고 손 실행만 — 키·한도를 다시 볼 일이 생기면 손으로) 또는 주 1회(일요일 09:07)로. ② pc-watchdog 예약·깨우기 줄을 내림(수집을 다시 시작하면 되살림 — 머리글에 적어 둠). 금투협 PC 사본 감시(data/kofia_pc 48시간)는 그대로 두어 PC 가 멈추면 지금처럼 알게 됨. 함께 고칠 곳: ops/wake/targets.json 주석·깨우기 다시 배포(wake-deploy), watchdog.py 의 run:pc-watchdog 줄(예약이 없어지면 거짓 경보가 나지 않게), README·ops/hub/catalog.json 설명. 하지 말 것: kis/pc/collector.py·kofia-pc·pc-notify·한국투자 토큰 보관함(kis-token) 바꾸기, 워크플로 파일 지우기.",
    "check": "적용 뒤 3일: kis-rate-recheck·pc-watchdog 예약 실행 0(손 실행은 됨), '[KIS real 호출 한도]' 카톡 0통, 감시 열린 문제 0(run:pc-watchdog 거짓 경보 없음), 금투협 PC 사본 갱신 그대로(data/kofia_pc 평일 18:30 무렵), 깨우기 대상 32 → 30개·skipped 빈 목록.",
    "effect": "카톡 하루 1통(주 7통)·깨우기 주 14번·개장 직후 한도 측정 부하(최대 초당 40건)가 없어짐. 수집·화면 값은 그대로.",
-   "result": "",
-   "updated": "2026-12-13 16:58"
+   "result": "kis-rate-recheck(매일 09:07)·pc-watchdog(매일 07:05)의 예약을 주석으로 내리고(파일은 두고 손 실행만, 머리글에 되살리는 법) 깨우기 대상에서 뺌, watchdog.py run:pc-watchdog 줄 끔, catalog·systems·SYSTEM.md 설명(커밋 0781543 — README 는 12/13 사용자 결정으로 고치지 않음). 확인: wake-deploy 49280698109 성공 '워크플로 30개 · 예약 칸 75개'(32→30, skipped 없음), watchdog 시험 실행(WATCHDOG_DRY) 항목 76개·열린 문제 0. 3일 확인(예약 실행 0·'[KIS real 호출 한도]' 카톡 0·금투협 PC 사본 갱신 그대로)은 12/17 매일 점검.",
+   "updated": "2026-12-14 21:06"
   },
   {
    "id": "U-1213-8",
