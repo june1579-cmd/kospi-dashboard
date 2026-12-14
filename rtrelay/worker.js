@@ -46,6 +46,7 @@ const growCfg = (c) => {                         // 저장된 칸이 41개거나
 };
 // 칸에 호가 10단계 표가 보이는가 — 내용을 직접 골랐으면 o 가 들어 있을 때, 자동이면 칸 넓이(가로×세로)가 4칸 이상일 때(화면 index.html 의 showOf 와 같은 규칙)
 const obShown = (c) => typeof c.s === "string" ? c.s.includes("o") : (c.w || 1) * (c.h || 1) >= 4;
+const vpShown = (c) => typeof c.s === "string" ? c.s.includes("m") : (c.w || 1) * (c.h || 1) >= 6;   // 2026-12-14 매물대 표 — 자동이면 넓이 6칸부터
 const cleanCells = (cells) => { const r = cleanCells0(cells); return r ? fitCells(r) : null; };   // {cells: 100개, lost} 또는 null
 const cleanCells0 = (cells) => {
   if (!Array.isArray(cells) || (cells.length !== NCELL && cells.length !== OLDN)) return null;
@@ -54,11 +55,11 @@ const cleanCells0 = (cells) => {
     if (c === null || c === undefined || c === 0 || c === "") { out.push(null); continue; }
     if (typeof c !== "object" || !/^[sx]$/.test(String(c.k)) || !/^[0-9A-Za-z_]{1,12}$/.test(String(c.c))) return null;
     const o = { k: String(c.k), c: String(c.c), n: txt(c.n, 40), m: txt(c.m, 4) };
-    // 2026-12-14 사용자 "종목 칸들의 칸을 각각 크기 조절 … 크기를 키우면 보이는 내용도 수정가능 하도록" — 칸 크기 w·h(2~10칸, 없으면 1) · 보이는 내용 s(c 큰 차트·o 호가 10단계·t 입출강도 추이·i 수급·p 세력 매수 가격, "-" 는 기본만, 없으면 크기에 맞춰 자동)
+    // 2026-12-14 사용자 "종목 칸들의 칸을 각각 크기 조절 … 크기를 키우면 보이는 내용도 수정가능 하도록" — 칸 크기 w·h(2~10칸, 없으면 1) · 보이는 내용 s(c 큰 차트·o 호가 10단계·t 입출강도 추이·i 수급·p 세력 매수 가격·m 매물대 표, "-" 는 기본만, 없으면 크기에 맞춰 자동)
     const w = Number(c.w), h = Number(c.h);
     if (Number.isInteger(w) && w >= 2 && w <= 10) o.w = w;
     if (Number.isInteger(h) && h >= 2 && h <= 10) o.h = h;
-    if (typeof c.s === "string" && /^(-|[coitp]{1,5})$/.test(c.s)) o.s = c.s;
+    if (typeof c.s === "string" && /^(-|[coitpm]{1,6})$/.test(c.s)) o.s = c.s;
     out.push(o);
   }
   return out;
@@ -349,18 +350,18 @@ export class Hub {
     if (sh && Array.isArray(sh.cells) && (now - shAt <= 30 * 86400e3 || !nDev)) devs.push({ seen: shAt, cells: sh.cells });   // 같이 쓰는 구성(옛 화면이 저장하던 곳) — 마지막 저장 뒤 30일까지는 함께 모음, 기기가 하나도 없으면 늘 씀
     devs.sort((x, y) => (y.seen || 0) - (x.seen || 0));
     const src = devs.slice(0, 21).map((d) => d.cells);
-    const top = [], stocks = [], sp = new Set(), seen = new Set(), ob = new Set();
+    const top = [], stocks = [], sp = new Set(), seen = new Set(), ob = new Set(), vp = new Set();
     for (const cells of src) for (let i = 0; i < OLDN && top.length < OLDN; i++) {   // 위쪽 41칸 종목(실시간 41칸 처음 목록·조회 우선순위)
       const c = cells[i]; if (c && c.k === "s" && !seen.has(c.c)) { seen.add(c.c); top.push(c.c); } }
     stocks.push(...top);
     for (const cells of src) for (const c of cells) { if (!c) continue; if (c.k === "x") sp.add(c.c); else if (!seen.has(c.c)) { seen.add(c.c); stocks.push(c.c); } }
-    for (const cells of src) for (const c of cells) if (c && c.k === "s" && obShown(c) && ob.size < 60) ob.add(c.c);   // 2026-12-14 칸 내용에 호가 10단계가 보이는 종목 — 수집기가 이 종목만 10단계 표를 보냄
+    for (const cells of src) for (const c of cells) { if (c && c.k === "s" && obShown(c) && ob.size < 60) ob.add(c.c); if (c && c.k === "s" && vpShown(c) && vp.size < 60) vp.add(c.c); }   // 2026-12-14 칸 내용에 호가 10단계가 보이는 종목 — 수집기가 이 종목만 10단계 표를 보냄
     const over = stocks.length > 300 ? stocks.splice(300) : [];
-    return { ok: true, ch, devs: nDev, stocks, top, specials: [...sp], over, ob: [...ob], uv: (await this.ctx.storage.get("uv:" + ch)) || 0 };
+    return { ok: true, ch, devs: nDev, stocks, top, specials: [...sp], over, ob: [...ob], vp: [...vp], uv: (await this.ctx.storage.get("uv:" + ch)) || 0 };
   }
   async pushUnion(ch, lastCells) {               // 합친 목록을 같은 채널 화면·수집기에 바로 알림(종류 cfg 로 기억). cells = 방금 바꾼 칸(claude.ai 사본·옛 화면용)
     const u = await this.union(ch); const uv = (u.uv || 0) + 1; await this.ctx.storage.put("uv:" + ch, uv);
-    const msg = JSON.stringify({ type: "cfg", v: uv, at: new Date().toISOString(), cells: lastCells, stocks: u.stocks, top: u.top, specials: u.specials, over: u.over, ob: u.ob, devs: u.devs });
+    const msg = JSON.stringify({ type: "cfg", v: uv, at: new Date().toISOString(), cells: lastCells, stocks: u.stocks, top: u.top, specials: u.specials, over: u.over, ob: u.ob, vp: u.vp, devs: u.devs });
     const by = await this.loadBy(ch); by.cfg = msg; await this.ctx.storage.put("by:" + ch, by);
     for (const s of this.ctx.getWebSockets("s:" + ch)) { try { s.send(msg); } catch {} }
   }
