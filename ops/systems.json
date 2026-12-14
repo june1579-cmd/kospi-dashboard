@@ -525,7 +525,8 @@
     "wake-deploy",
     "ops-hub",
     "ops-hub-deploy",
-    "bestfit"
+    "bestfit",
+    "branch-clean"
    ],
    "claude_tasks": [
     "수리 에이전트",
