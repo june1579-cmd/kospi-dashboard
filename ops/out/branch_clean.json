@@ -1,6 +1,6 @@
 {
- "at": "2026-12-14 21:02 KST",
- "run": "49281569087",
+ "at": "2026-12-14 21:04 KST",
+ "run": "49281886449",
  "mode": "지우기",
  "rows": [
   {
@@ -8,7 +8,7 @@
    "approval": "U-1206-12 · U-1213-6",
    "sha": "e142197bf150d2c51d5edeaa7bb26cfbcb1b441a",
    "tag": "archive/keycheck-20261214-2",
-   "status": "멈춤: 보관 태그 확인 실패(지우지 않음)"
+   "status": "지움"
   },
   {
    "name": "evolve/20261122-gate-check-lock",
