@@ -19,6 +19,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from zoneinfo import ZoneInfo
 
 REPO = os.environ.get('GITHUB_REPOSITORY', 'june1579-cmd/kospi-dashboard')
@@ -61,7 +62,10 @@ def clean(items, dry, today):
         if not tag: row['status'] = '멈춤: 오늘 보관 태그 이름 9개가 모두 다른 커밋을 가리킴'; out.append(row); continue
         if dry: row['status'] = '시험(지우지 않음)' + (' · 태그 있음' if t else ''); out.append(row); continue
         if not t: gh('-X', 'POST', f'repos/{REPO}/git/refs', '-f', f'ref=refs/tags/{tag}', '-f', f'sha={sha}')
-        if ref_sha('tags', tag) != sha: row['status'] = '멈춤: 보관 태그 확인 실패(지우지 않음)'; out.append(row); continue
+        for _ in range(6):   # 만든 직후에는 읽기가 잠깐 늦을 수 있음(2026-12-14 실행 49281569087) — 2초씩 6번까지
+            if ref_sha('tags', tag) == sha: break
+            time.sleep(2)
+        else: row['status'] = '멈춤: 보관 태그 확인 실패(지우지 않음)'; out.append(row); continue
         gh('-X', 'DELETE', f'repos/{REPO}/git/refs/heads/{b}')
         row['status'] = '지움' if ref_sha('heads', b) is None else '멈춤: 지운 뒤에도 가지가 보임'
         out.append(row)
