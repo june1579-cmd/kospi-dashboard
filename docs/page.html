@@ -89,6 +89,8 @@
 .rv .rv-dirtag-i{font-weight:400;color:var(--color-fg-muted)}
 .rv .rv-stale{display:inline-block;margin-left:6px;padding:0 8px;border-radius:999px;background:var(--cds-chart-status-critical);color:#fff;font-size:var(--cds-font-size-caption);font-weight:700;vertical-align:middle}
 .rv .rv-stalebar{margin:0 0 var(--cds-gap-sm);padding:var(--cds-pad-sm) var(--cds-pad-md);border:1px solid var(--cds-chart-status-critical);border-radius:var(--cds-radius);font-size:var(--cds-font-size-caption);line-height:1.6}
+.rv .rv-ref{display:inline-block;margin-left:6px;padding:0 8px;border-radius:999px;border:1px solid var(--cds-border);color:var(--cds-text-secondary);font-size:var(--cds-font-size-caption);font-weight:700;vertical-align:middle}
+.rv .rv-refbar{border-color:var(--cds-border)}
 </style>
 
 <style>.webnav-page{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 12px;margin:0 0 12px;background:#1b1f24;border-radius:10px;font:600 13px/1.3 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}.webnav-page span{color:#9aa3ad;font-weight:500;font-size:12px;flex:none}.webnav-page a{flex:none;color:#e6e8eb;text-decoration:none;border:1px solid #3a414b;border-radius:999px;padding:4px 11px;white-space:nowrap}.webnav-page a[aria-current="page"]{background:#e6e8eb;color:#1b1f24;border-color:#e6e8eb}.webnav-page a:not([aria-current])::after{content:"\2197";margin-left:4px;font-size:11px;opacity:.75}</style>
@@ -529,10 +531,10 @@
   </section>
 
   <section id="ind">
-    <h2>7. 보조지표 검증 <span class="rv-stale">2026-10-20 멈춤</span></h2>
-    <p class="rv-stalebar" id="ind-stale"><b>이 칸(매매 점수·위험 점수·지표 순위·급락 경고)은 2026-10-20 뒤 갱신이 멈춘 옛 값이다</b> — 자료의 마지막 날짜 <span class="rv-v" data-source="ind_scores" data-field="date" data-where="last" data-fmt="ymd">—</span>. 이 점수를 매일 만드는 코드가 저장소에 없어 새 값이 들어오지 않는다(업그레이드 요청 U-1211-8). 지금 판단에는 쓰지 말 것 — 아래는 펼쳐야 보인다.</p>
+    <h2>7. 보조지표 검증 <span class="rv-ref">참고 · 실력 미확인</span></h2>
+    <p class="rv-stalebar rv-refbar" id="ind-ref"><b>매매 점수·위험 점수는 2026-12-14부터 다시 매일 계산한다</b>(아래 설명의 식 그대로 · 마지막 날짜 <span class="rv-v" data-source="ind_scores" data-field="date" data-where="last" data-fmt="ymd">—</span>). 옛 값(10/20까지 174일)과 대조하면 매매 점수는 평균 0.19점(최대 1.1점), 위험 점수는 평균 0.39점(최대 2.9점) 차이로 완전히 같지는 않다(10/20 하루 값은 매매 −45.6 그대로). 차이의 원인은 확인 불가 — 그 뒤 교체된 원자료나 옛 계산의 세부 방식 차이일 수 있다. 걷기 전진 검증(통합 결론과 같은 잣대, 기준선 대비 Brier)은 12/14 현재 채점 가능한 날이 30일뿐이라(60일 필요) <b>실력 확인 전 — 참고로만</b> 본다. 지표 순위·급락 경고 표와 '찾은 것'은 10/20 연구 결과 그대로다(업그레이드 U-1211-18).</p>
     <details class="rv-more rv-stalefold" id="ind-stalefold">
-    <summary>멈춘 값 펼쳐 보기(10/20 기준 · 지금 값 아님)</summary>
+    <summary>펼쳐 보기(점수 그래프·현재 값은 매일 · 순위·경고 표는 10/20 연구)</summary>
     <p class="rv-sec-note">후보 지표 수십 개를 2026년 일별 원자료로 계산해, 코스피 방향을 맞힌 매매 지표와 급락을 미리 경고한 위험 지표를 골랐다. 금투협 수치는 다음 날 공시되므로 하루 늦춰 썼고, 1~6월로 기준을 정해 7~10월에 그대로 적용해 확인했다. 표본이 1년이라 우연일 가능성도 크다.</p>
     <div class="rv-grid">
       <div class="rv-card" style="grid-column:1/-1">
@@ -542,7 +544,7 @@
         <div class="rv-chart dash-skeleton" id="score-chart" data-source="ind_scores" style="min-height:380px"></div>
       </div>
       <div class="rv-card">
-        <h3 id="now-title">현재 값 (10/20 기준)</h3>
+        <h3 id="now-title">현재 값 (마지막 계산일 기준)</h3>
         <p class="rv-note">백분위는 1월부터 그날까지 중 위치(%). 경고 기준은 1~6월로 정한 임계값.</p>
         <div class="rv-tbl-wrap">
           <table class="rv-tbl" id="now-tbl" data-source="ind_now" data-row-key="name">
@@ -586,10 +588,10 @@
         <ul class="rv-list">
           <li><b>가장 잘 맞은 매매 지표는 외국인 20일 누적 순매수</b>였다. 많이 산 상위 20% 구간 뒤 10일 평균 <span class="rv-v" data-source="ind_trade" data-field="top20_r10" data-where="name=외국인 20일 순매수" data-fmt="1">—</span>%, 많이 판 하위 20% 뒤 <span class="rv-v" data-source="ind_trade" data-field="bot20_r10" data-where="name=외국인 20일 순매수" data-fmt="1">—</span>%. 1~6월과 7~10월 모두 같은 방향으로 맞았다. 추세를 따르는 지표가 통했다.</li>
           <li><b>'공포에 사라'는 올해 안 맞았다.</b> VKOSPI가 높을수록, 미수 반대매매 5일 합계가 클수록 이후 20일 수익률은 낮았다. 미수 반대매매 정점 직후 1주 반등은 있었지만 한 달 기준으로는 더 빠졌다.</li>
-          <li><b>신용/예탁금 비율이 높을수록 이후 수익률이 낮았다</b>(상위 20% 구간 10일 <span class="rv-v" data-source="ind_trade" data-field="top20_r10" data-where="name=신용/예탁금 비율" data-fmt="1">—</span>%, 하위 20% <span class="rv-v" data-source="ind_trade" data-field="bot20_r10" data-where="name=신용/예탁금 비율" data-fmt="1">—</span>%). 지금 이 비율은 연중 상위 5%다.</li>
+          <li><b>신용/예탁금 비율이 높을수록 이후 수익률이 낮았다</b>(상위 20% 구간 10일 <span class="rv-v" data-source="ind_trade" data-field="top20_r10" data-where="name=신용/예탁금 비율" data-fmt="1">—</span>%, 하위 20% <span class="rv-v" data-source="ind_trade" data-field="bot20_r10" data-where="name=신용/예탁금 비율" data-fmt="1">—</span>%). 10/20 연구 때 이 비율은 연중 상위 5%였다.</li>
           <li><b>가장 좋은 위험 경고는 외국인 20일 순매수 <span class="rv-v" data-source="ind_risk" data-field="threshold" data-where="name=외국인 20일 순매수" data-fmt="1">—</span>조원 이하, VKOSPI <span class="rv-v" data-source="ind_risk" data-field="threshold" data-where="name=VKOSPI" data-fmt="1">—</span> 이상, 미수 반대매매 5일 합계 <span class="rv-v" data-source="ind_risk" data-field="threshold" data-where="name=미수 반대매매 5일 합계" data-fmt="0">—</span>억원 이상</b>이었다. 올해 −5% 급락일마다 외국인·미수 반대매매 지표가 대부분 미리 켜져 있었다(오른쪽 표). 다만 6~8월처럼 경고가 몇 주씩 켜져 있는 때가 많아 '언제' 터질지는 못 짚는다.</li>
           <li>RSI, 볼린저, 20일 이격도 같은 가격 기술지표는 올해 위험 예측력이 없었다(무작위 수준 이하).</li>
-          <li><b>현재(10/20):</b> 매매 점수 <span class="rv-v" data-source="ind_now" data-field="value" data-where="name=매매 점수(-100~%2B100)" data-fmt="1">—</span>로 약세 구간, 위험 점수 <span class="rv-v" data-source="ind_now" data-field="value" data-where="name=위험 점수(0~100)" data-fmt="1">—</span>로 경고선 아래. 외국인 20일 순매수(<span class="rv-v" data-source="ind_now" data-field="value" data-where="name=외국인 20일 순매수" data-fmt="2">—</span>조원)와 미수 반대매매 5일 합계(<span class="rv-v" data-source="ind_now" data-field="value" data-where="name=미수 반대매매 5일 합계" data-fmt="0">—</span>억원)는 경고 상태, VKOSPI(<span class="rv-v" data-source="ind_now" data-field="value" data-where="name=VKOSPI" data-fmt="2">—</span>)는 기준 아래로 내려왔다. 추가 급락 경고는 일부 남아 있고, 추세 지표는 아직 매수 쪽으로 돌지 않았다.</li>
+          <li><b>현재(마지막 계산일):</b> 매매 점수 <span class="rv-v" data-source="ind_now" data-field="value" data-where="name=매매 점수(-100~%2B100)" data-fmt="1">—</span>(<span class="rv-v" data-source="ind_now" data-field="status" data-where="name=매매 점수(-100~%2B100)">—</span>), 위험 점수 <span class="rv-v" data-source="ind_now" data-field="value" data-where="name=위험 점수(0~100)" data-fmt="1">—</span>(<span class="rv-v" data-source="ind_now" data-field="status" data-where="name=위험 점수(0~100)">—</span>). 외국인 20일 순매수 <span class="rv-v" data-source="ind_now" data-field="value" data-where="name=외국인 20일 순매수" data-fmt="2">—</span>조원(<span class="rv-v" data-source="ind_now" data-field="status" data-where="name=외국인 20일 순매수">—</span>), 미수 반대매매 5일 합계 <span class="rv-v" data-source="ind_now" data-field="value" data-where="name=미수 반대매매 5일 합계" data-fmt="0">—</span>억원(<span class="rv-v" data-source="ind_now" data-field="status" data-where="name=미수 반대매매 5일 합계">—</span>), VKOSPI <span class="rv-v" data-source="ind_now" data-field="value" data-where="name=VKOSPI" data-fmt="2">—</span>(<span class="rv-v" data-source="ind_now" data-field="status" data-where="name=VKOSPI">—</span>). 상태는 1~6월로 정한 옛 기준 그대로이고, 실력이 확인되기 전이라 참고로만 본다.</li>
         </ul>
         <p class="rv-note">지표 검증 결과일 뿐 투자 권유가 아니다. 많은 지표를 한꺼번에 시험했기 때문에 일부는 우연히 좋아 보일 수 있다.</p>
       </div>

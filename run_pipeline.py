@@ -102,6 +102,9 @@ def main():
     # 4 재계산
     kl = summ.get('kospi_last') or str(pd.read_excel(WB, sheet_name='코스피_일별')['일자'].max())[:10]
     ok4 = run([sys.executable, 'pkg/reproduce.py', WB, 'out', '--trend-end', kl], '4 재계산', timeout=900)
+    # 4a 선행 지표 점수(2026-12-14 업그레이드 U-1211-18): 7절 매매 점수·위험 점수를 설명의 식 그대로 매일 계산 → out/ind_scores.csv·ind_now.csv(웹판이 고정 파일 대신 씀)
+    #     실패하면 build_web 이 앞 실행의 out/ 파일(없으면 pkg/datasets/ 고정 파일)을 그대로 쓰고, 자료 점검 '선행 지표 칸'이 멈춤을 알린다
+    run([sys.executable, 'pkg/ind_scores.py', WB, 'out'], '4a 선행 지표', timeout=300)
     # 4b 애프터마켓(NXT 저녁 가격·세션별 거래대금·투자자별 → out/am_*.csv, data/after_market/ 누적) — 실패해도 다른 단계는 진행
     try: run([sys.executable, 'after_market.py', '--out', 'out', '--data', 'data/after_market', '--tag', tag], '4b 애프터마켓', timeout=1200)
     except Exception as e: errors.append('4b 애프터마켓: ' + repr(e))

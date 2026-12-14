@@ -1,0 +1,24 @@
+{
+ "asof": "2026-12-11",
+ "until": "2026-10-20",
+ "trade_score": {
+  "n_old": 174,
+  "n_both": 174,
+  "same_0_1": 81,
+  "within_0_5": 169,
+  "mae": 0.189,
+  "max": 1.1,
+  "last_old": -45.6,
+  "last_new": -45.6
+ },
+ "risk_score": {
+  "n_old": 170,
+  "n_both": 170,
+  "same_0_1": 50,
+  "within_0_5": 141,
+  "mae": 0.391,
+  "max": 2.9,
+  "last_old": 49.8,
+  "last_new": 50.5
+ }
+}

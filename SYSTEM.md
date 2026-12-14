@@ -8,7 +8,7 @@
 
 ```
 수집(dashboard_collect.py) → 공개 저장소(kr-flow-dashboard) → 엑셀 갱신(daily_update.py)
-→ 재계산(pkg/reproduce.py + quant.py) → 보고문(report_signals.py) → 카카오톡(kakao_send.py) → commit/push
+→ 재계산(pkg/reproduce.py + quant.py · 선행 지표 매매·위험 점수 pkg/ind_scores.py — 2026-12-14 U-1211-18) → 보고문(report_signals.py) → 카카오톡(kakao_send.py) → commit/push
 ```
 
 ## 시스템 한눈에

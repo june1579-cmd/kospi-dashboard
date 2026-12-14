@@ -964,7 +964,7 @@
     const bis = d3.bisector(r => P(r.date)).center;
     svg.append('rect').attr('x', ml).attr('width', W - 10 - ml).attr('y', 0).attr('height', H - B).attr('fill', 'transparent')
       .on('mousemove', e => { const [px, py] = d3.pointer(e, box); const r = rows[bis(rows, x.invert(px))]; rule.attr('x1', x(P(r.date))).attr('x2', x(P(r.date))).attr('opacity', 1);
-        showTip(tip, box, px, py, '2026-' + md(r.date), [[C()[1], '코스피 ', num(r.kospi) == null ? '—' : f2(num(r.kospi)) + (/보도치/.test(r.kospi_basis || '') ? ' (보도치)' : '')], [C()[0], '매매 점수 ', num(r.trade_score) == null ? '—' : d3.format('+.1f')(num(r.trade_score))], [CRIT, '위험 점수 ', num(r.risk_score) == null ? '—' : f1(num(r.risk_score))]]); })
+        showTip(tip, box, px, py, String(r.date), [[C()[1], '코스피 ', num(r.kospi) == null ? '—' : f2(num(r.kospi)) + (/보도치/.test(r.kospi_basis || '') ? ' (보도치)' : '')], [C()[0], '매매 점수 ', num(r.trade_score) == null ? '—' : d3.format('+.1f')(num(r.trade_score))], [CRIT, '위험 점수 ', num(r.risk_score) == null ? '—' : f1(num(r.risk_score))]]); })
       .on('mouseleave', () => { tip.hidden = true; rule.attr('opacity', 0); });
   }
 

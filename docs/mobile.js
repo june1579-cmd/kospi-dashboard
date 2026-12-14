@@ -173,7 +173,7 @@
       const tg = () => b.classList.toggle('rv-show', window.scrollY > 1200); window.addEventListener('scroll', tg, {passive: true}); tg();
     }
   }
-  const BADGE = {ind: '만드는 코드 없음 · 자동 갱신 아님', conc: '6~7월 자료 고정', oct: '그래프는 10/1부터 자동 · 투자자별 표는 10월 기록', past: '과거 국면 비교 · 고정'};
+  const BADGE = {ind: '점수 매일 계산 · 순위·경고 표는 10/20 연구', conc: '6~7월 자료 고정', oct: '그래프는 10/1부터 자동 · 투자자별 표는 10월 기록', past: '과거 국면 비교 · 고정'};
   function tidyHeads(){
     root.querySelectorAll('.rv h2').forEach(h => { if (h.dataset.rvNum) return; h.dataset.rvNum = '1';
       const t = h.firstChild; if (t && t.nodeType === 3) t.textContent = t.textContent.replace(/^\s*\d+\.\s*/, ''); });
