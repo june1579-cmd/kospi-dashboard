@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>한번에 보기 웹판</title>
+<meta name="description" content="한번에 보기 — 여러 판의 그래프·표·칸을 골라 한 화면에 놓고 보는 판">
+<link rel="icon" href="../icon-192.png" sizes="192x192">
+<link rel="stylesheet" href="gridstack.min.css">
+<!--
+  한번에 보기(all/) — 2026-12-14 사용자 "어떤 대시보드 판이든 그래프던 표 무엇이든 기능 그대로 옮겨 정렬해서 한번에 볼수 있는 대시보드 제작 …
+  크기 조절도 가능하고 기능그대로 가져와서 실시간으로 변화하는 내용을 원하는대로 정렬하고 수정할수 있도록".
+  사용자 선택(2026-12-14): 가져오기 = 원본 그대로 불러오기 · 고르기 = 둘 다(여기 '조각 넣기' + 각 판 '담기' 단추) · 배치 저장 = 기기마다 따로 ·
+                          수정 범위 = 끌어 옮기기·크기 조절 · 대상 = 전체 판 · 제작 = Fable 5.2 높음.
+  방식: 조각 하나 = 원본 판을 불러온 창(iframe, 이름 'emb:<id>'). 그 안에서 ../embed.js 가 고른 조각만 남긴다 — 판의 코드가 그대로 돌므로 기능·실시간이 원본과 같고,
+        원본 판을 고치면 여기도 따라 바뀐다. 이 판은 자료를 따로 만들지 않는다(수집·계산·예약 작업 없음).
+  배치: gridstack 14.1.1(MIT, 이 폴더에 같이 둠) — 24칸 틀에 끌어서 자유 배치·모서리 끌어 크기 조절. 좁은 화면(700px 미만)은 한 줄로 세우고 높이·순서만 바꾼다.
+  저장: 이 기기의 localStorage 'all:layout:v1'(embed.js 와 같이 씀). 다른 기기로 옮길 때는 '더 보기 → 내보내기·불러오기'.
+  고칠 때: 조각 찾는 법·'담기' 단추는 ../embed.js, 메뉴 칸은 ../webnav.js LINKS.
+-->
+<style>
+:root{--bg:#f6f7f9;--panel:#ffffff;--fg:#1b1f24;--mut:#6b7280;--line:#e5e7eb;--acc:#2f6fed;--head:#eef0f3;--bad:#c62828}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1216;--panel:#171b21;--fg:#e6e8eb;--mut:#9aa3ad;--line:#2a3038;--acc:#6ea0ff;--head:#1e232b;--bad:#ef5350}}
+:root[data-theme="dark"]{--bg:#0f1216;--panel:#171b21;--fg:#e6e8eb;--mut:#9aa3ad;--line:#2a3038;--acc:#6ea0ff;--head:#1e232b;--bad:#ef5350}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;font-size:14px;line-height:1.45}
+[hidden]{display:none!important}
+.ab{padding:8px 8px 40px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:2px 4px 8px}
+.top h1{font-size:18px;margin:0;font-weight:700}
+.top .sub{color:var(--mut);font-size:12.5px;flex:1 1 200px;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;position:relative}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:5px 13px;font:600 13px/1.3 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--mut)}
+.btn.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.pop{position:absolute;z-index:300;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:6px;min-width:190px}
+.pop button.it{display:block;width:100%;text-align:left;border:0;background:none;color:var(--fg);font:500 13px/1.3 inherit;font-family:inherit;padding:8px 10px;border-radius:7px;cursor:pointer}
+.pop button.it:hover{background:var(--head)}
+.pop button.it.bad{color:var(--bad)}
+.pop .lab{font-size:11.5px;color:var(--mut);padding:6px 10px 2px}
+.pop .seg{display:flex;gap:4px;padding:2px 8px 6px;align-items:center}
+.pop .seg button{flex:1 1 0;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:7px;padding:5px 0;font:600 12.5px/1.2 inherit;font-family:inherit;cursor:pointer;min-width:34px}
+.pop .seg button:hover{border-color:var(--mut)}
+.pop .seg .zv{flex:1 1 0;text-align:center;font-weight:700;font-size:13px;min-width:48px}
+.pop hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+#empty{border:1px dashed var(--line);border-radius:12px;padding:34px 16px;text-align:center;color:var(--mut);margin:6px 4px}
+#empty p{margin:0 0 14px}
+#empty .btn{margin:0 3px 6px}
+.foot{color:var(--mut);font-size:12.5px;text-align:center;margin:22px 0 0}
+/* 조각 창 */
+.grid-stack{min-height:60px}
+.grid-stack>.grid-stack-item>.grid-stack-item-content.wd{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.wh{flex:none;display:flex;align-items:center;gap:2px;height:22px;padding:0 2px 0 8px;background:var(--head);border-bottom:1px solid var(--line);cursor:move;user-select:none;-webkit-user-select:none;touch-action:none}
+.wt{flex:1 1 auto;min-width:0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg)}
+.wst{flex:none;font-size:11px;color:var(--mut);margin-right:2px}
+.wb{flex:none;border:0;background:none;color:var(--mut);width:24px;height:20px;border-radius:5px;font:700 14px/1 system-ui,sans-serif;cursor:pointer;padding:0}
+.wb:hover{background:var(--line);color:var(--fg)}
+.wc{flex:1 1 auto;min-height:0;position:relative;overflow:hidden;background:var(--bg);--z:1}
+.wc iframe{position:absolute;left:0;top:0;border:0;width:calc(100% / var(--z));height:calc(100% / var(--z));transform:scale(var(--z));transform-origin:0 0;background:var(--bg);display:block}
+.veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--mut);font-size:12.5px;z-index:2}
+.moving .wc iframe{pointer-events:none}
+.locked .wh{cursor:default}
+.locked .wb[data-a="del"]{display:none}
+.grid-stack>.grid-stack-item>.ui-resizable-handle{z-index:20}
+.grid-stack>.grid-stack-placeholder>.placeholder-content{border:2px dashed var(--acc);background:rgba(47,111,237,.10);border-radius:8px}
+/* 조각 넣기 창 */
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);padding:0;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+#d-pick{width:min(1280px,97vw);height:94vh;max-width:none;max-height:none}
+#d-pick .in{display:flex;flex-direction:column;height:100%}
+#d-pick .hd{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+#d-pick .hd b{font-size:15px;white-space:nowrap}
+#d-pick .hd span{color:var(--mut);font-size:12.5px;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pk-tabs{flex:none;display:flex;gap:6px;overflow-x:auto;padding:8px 10px;border-bottom:1px solid var(--line);scrollbar-width:thin}
+#pk-tabs .btn{flex:none;padding:4px 11px;font-weight:500}
+#pk-frame{flex:1 1 auto;min-height:0;border:0;width:100%;background:var(--bg)}
+#d-ask{padding:16px 16px 12px;max-width:min(420px,92vw)}
+#d-ask p{margin:0 0 14px}
+#d-ask .row{display:flex;gap:8px;justify-content:flex-end}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:400;background:#1b1f24;color:#e6e8eb;border:1px solid #3a414b;border-radius:10px;padding:9px 14px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:92vw}
+@media (max-width:699px){.ab{padding:6px 4px 36px}.top h1{font-size:16px}.wh{height:26px}.wb{width:30px;height:24px}}
+</style>
+<script>(function(){try{var t=localStorage.getItem('webnav-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script>
+<script src="../webnav.js" defer></script>
+<script src="gridstack-all.js" defer></script>
+</head>
+<body>
+<div class="ab">
+  <div class="top">
+    <h1>한번에 보기</h1>
+    <span class="sub" id="sub">여러 판의 그래프·표·칸을 골라 한 화면에 — 조각은 원본 판 그대로 움직입니다(실시간 포함)</span>
+    <div class="bar">
+      <button type="button" class="btn go" id="b-add">조각 넣기</button>
+      <button type="button" class="btn" id="b-lock" aria-pressed="false" title="켜면 옮기기·크기 조절·빼기가 잠깁니다">배치 잠금</button>
+      <button type="button" class="btn" id="b-pack" title="빈 자리를 위로 당겨 붙입니다">위로 붙이기</button>
+      <button type="button" class="btn" id="b-more" aria-haspopup="true">더 보기</button>
+    </div>
+  </div>
+  <div id="empty" hidden>
+    <p>아직 담은 조각이 없습니다. <b>조각 넣기</b>로 판을 열어 그래프·표·칸을 고르거나, 각 판 메뉴 줄의 <b>담기</b> 단추로 담아 주세요.</p>
+    <button type="button" class="btn go" id="e-add">조각 넣기</button>
+    <button type="button" class="btn" id="e-demo">예시 배치 넣기</button>
+  </div>
+  <div class="grid-stack" id="grid"></div>
+  <p class="foot">배치는 이 기기에만 저장됩니다 · 투자 권유 아님</p>
+</div>
+
+<dialog id="d-pick" aria-labelledby="pk-h">
+  <div class="in">
+    <div class="hd"><b id="pk-h">조각 넣기</b><span>판을 고른 뒤, 담을 그래프·표·칸을 누르고 아래 줄의 '담기'를 누르세요</span><button type="button" class="btn" id="pk-x">닫기</button></div>
+    <div id="pk-tabs"></div>
+    <iframe id="pk-frame" name="embpick" title="조각을 고를 판"></iframe>
+  </div>
+</dialog>
+<dialog id="d-ask"><p id="ask-t"></p><div class="row"><button type="button" class="btn" id="ask-n">취소</button><button type="button" class="btn go" id="ask-y">확인</button></div></dialog>
+<input type="file" id="f-in" accept="application/json,.json" hidden>
+
+<script>
+(function () {
+  'use strict';
+  var LKEY = 'all:layout:v1', COLS = 24, CELL = 20, GAP = 3, HEAD = 24, MOBILE = 700;
+  var ZS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+  // 예시 배치(처음 열었을 때·'예시 배치 넣기') — 사용자 예: 관심 100칸 삼성전자 · 돈의 흐름 선물 외국인 수급 · 수집 자료 통계 · 승인 대기 · 경고판.
+  // 조각 주소는 ../embed.js 의 locate() 가 만든 값 그대로(2026-12-14 기준). 원본 판 구조가 크게 바뀌어 못 찾으면 그 창에 '찾지 못했습니다'가 뜬다 — 빼고 다시 담으면 된다.
+  var DEMO = /*DEMO*/[{"p":"watch/","locs":[{"k":"e","s":[{"g":"div","c":"cell","n":5,"m":5,"a":["data-key","005930"]}],"t":"6번 삼성전자","i":"grid"}],"title":"관심 100칸 · 삼성전자","x":0,"y":0,"w":5,"h":12},{"p":"money/","locs":[{"k":"e","s":[{"g":"div","c":"mini","n":9,"m":9,"x":"선물 외국인 순매수"}],"t":"선물 외국인 순매수","i":"rt-mini"}],"title":"돈의 흐름 · 선물 외국인 순매수","x":5,"y":0,"w":9,"h":12},{"p":"datahub/","locs":[{"k":"e","s":[],"t":"157","i":"tiles"}],"title":"자료 수집 · 수집 자료 통계","x":14,"y":0,"w":10,"h":12},{"p":"ops/","locs":[{"k":"e","s":[{"g":"main","n":0,"m":0},{"g":"section","c":"sec","n":1,"m":2,"a":["aria-labelledby","h-q"]}],"t":"에이전트 작업 · 승인 대기열"}],"title":"총괄 · 에이전트 작업 · 승인 대기열","x":0,"y":12,"w":14,"h":31},{"p":"ai/","locs":[{"k":"e","s":[],"t":"통합 경고 지도","i":"stage-map"}],"title":"AI 경고판 · 통합 경고 지도","x":14,"y":12,"w":10,"h":31}]/*DEMO*/;
+  var $ = function (id) { return document.getElementById(id); };
+  var lay = read(), grid = null, mobile = false, W = {}, popEl = null, saveT = 0, building = false;
+
+  function read() {
+    try { var raw = localStorage.getItem(LKEY); if (raw === null) return { v: 1, items: demo(), first: 1 }; var o = JSON.parse(raw); if (o && Array.isArray(o.items)) return o; } catch (e) { }
+    return { v: 1, items: [] };
+  }
+  function demo() { return JSON.parse(JSON.stringify(DEMO)).map(function (it) { it.id = nid(); return it; }); }
+  function nid() { return 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function write() { delete lay.first; try { localStorage.setItem(LKEY, JSON.stringify(lay)); } catch (e) { toast('이 브라우저에서 저장이 막혀 있어 배치가 기억되지 않습니다'); } }
+  function toast(msg) { var t = $('toast'); if (t) t.remove(); t = document.createElement('div'); t.id = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(function () { if (t.parentNode) t.remove(); }, 4200); }
+  function item(id) { for (var i = 0; i < lay.items.length; i++) if (lay.items[i].id === id) return lay.items[i]; return null; }
+  function okItem(it) { return it && typeof it.id === 'string' && typeof it.p === 'string' && /^([a-z0-9_-]+\/)?$/i.test(it.p) && Array.isArray(it.locs) && it.locs.length > 0; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function rowsFor(px) { return clamp(Math.ceil((px + HEAD + GAP * 2 + 6) / CELL), 5, 60); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  // ───── 조각 창 만들기 ─────
+  function widgetEl(it) {
+    var el = document.createElement('div'); el.className = 'grid-stack-item'; el.setAttribute('gs-id', it.id);
+    el.innerHTML = '<div class="grid-stack-item-content wd"><div class="wh" title="끌어서 옮기기"><span class="wt"></span><span class="wst"></span>'
+      + '<button type="button" class="wb" data-a="menu" title="크기·배율·새로 고침" aria-label="조각 메뉴">⋯</button><button type="button" class="wb" data-a="del" title="이 조각 빼기" aria-label="빼기">×</button></div>'
+      + '<div class="wc"><div class="veil">불러오는 중…</div></div></div>';
+    el.querySelector('.wt').textContent = it.title || it.p || '코스피 대시보드';
+    el.querySelector('.wt').title = it.title || '';
+    var wc = el.querySelector('.wc'); wc.style.setProperty('--z', String(it.z || 1));
+    var f = document.createElement('iframe'); f.name = 'emb:' + it.id; f.title = it.title || '조각'; f.setAttribute('loading', 'lazy');
+    f.src = new URL('../' + it.p, location.href).href;
+    wc.insertBefore(f, wc.firstChild);
+    W[it.id] = { el: el, frame: f, veil: el.querySelector('.veil'), st: el.querySelector('.wst'), h: 0, state: '' };
+    setTimeout(function () { var w = W[it.id]; if (w && w.veil) { w.veil.remove(); w.veil = null; } }, 20000);   // 원본 판이 대답하지 않아도 가림막은 걷는다
+    return el;
+  }
+  function geom(it) {
+    if (mobile) return { w: 1, h: it.mh || it.h || rowsFor((it.ph || 260) * (it.z || 1)) };
+    var g = { w: clamp(it.w || 12, 2, COLS), h: it.h || rowsFor((it.ph || 260) * (it.z || 1)) };
+    if (typeof it.x === 'number' && typeof it.y === 'number') { g.x = clamp(it.x, 0, COLS - g.w); g.y = Math.max(0, it.y); } else g.autoPosition = true;
+    return g;
+  }
+  function build() {
+    building = true;
+    mobile = window.innerWidth < MOBILE;
+    if (grid) { grid.destroy(false); grid = null; }
+    var host = $('grid'); host.innerHTML = ''; W = {};
+    lay.items = lay.items.filter(okItem); lay.items.forEach(function (it) { delete it.af; });
+    grid = GridStack.init({
+      column: mobile ? 1 : COLS, cellHeight: CELL, margin: GAP, mode: mobile ? 'list' : 'float', animate: false,
+      handle: '.wh', draggable: { handle: '.wh', cancel: '.wb' }, resizable: { handles: mobile ? 's' : 'e,se,s,sw,w' }, alwaysShowResizeHandle: 'mobile',
+      staticGrid: !!lay.locked
+    }, host);
+    var list = lay.items.slice();
+    if (mobile) list.sort(function (a, b) { var ao = a.mo == null ? 1e6 + (a.y || 0) * 100 + (a.x || 0) : a.mo, bo = b.mo == null ? 1e6 + (b.y || 0) * 100 + (b.x || 0) : b.mo; return ao - bo; });
+    grid.batchUpdate();
+    list.forEach(function (it) { var el = widgetEl(it); host.appendChild(el); var g = geom(it); g.id = it.id; grid.makeWidget(el, g); });
+    grid.batchUpdate(false);
+    grid.on('change added removed', function () { if (!building) saveSoon(); });
+    grid.on('dragstart resizestart', function () { host.classList.add('moving'); closePop(); });
+    grid.on('dragstop resizestop', function () { host.classList.remove('moving'); saveSoon(); });
+    building = false;
+    ui(); pull(); write();
+  }
+  function pull() {                                 // 화면의 자리·크기를 배치 기록으로
+    if (!grid) return;
+    var order = [];
+    grid.getGridItems().forEach(function (el) {
+      var n = el.gridstackNode, it = n && item(n.id); if (!it) return;
+      if (mobile) { it.mh = n.h; order.push([n.y, it]); } else { it.x = n.x; it.y = n.y; it.w = n.w; it.h = n.h; }
+    });
+    if (mobile) order.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (o, i) { o[1].mo = i; });
+  }
+  function saveSoon() { clearTimeout(saveT); saveT = setTimeout(function () { pull(); write(); }, 150); }
+  function ui() {
+    $('empty').hidden = lay.items.length > 0;
+    $('b-lock').setAttribute('aria-pressed', lay.locked ? 'true' : 'false');
+    $('grid').classList.toggle('locked', !!lay.locked);
+    $('b-pack').hidden = mobile;
+    $('sub').textContent = lay.items.length ? '조각 ' + lay.items.length + '개 · 원본 판 그대로 움직입니다(실시간 포함) · 제목 줄을 끌어 옮기고 모서리를 끌어 크기 조절' : '여러 판의 그래프·표·칸을 골라 한 화면에';
+  }
+  function addItems(items, quiet) {
+    var n = 0;
+    (items || []).forEach(function (it) {
+      if (!okItem(it) || item(it.id)) return;
+      lay.items.push(it); n++;
+      if (grid) { var el = widgetEl(it); $('grid').appendChild(el); var g = geom(it); g.id = it.id; grid.makeWidget(el, g); it.af = 1; }
+    });
+    if (n) { ui(); saveSoon(); if (!quiet) toast('조각 ' + n + '개를 담았습니다'); }
+    return n;
+  }
+  function removeItem(id) {
+    var w = W[id]; lay.items = lay.items.filter(function (x) { return x.id !== id; });
+    if (w && grid) grid.removeWidget(w.el, true);
+    delete W[id]; ui(); saveSoon();
+  }
+  function fitHeight(id, keepAf) {
+    var w = W[id], it = item(id); if (!w || !it || !grid || !(w.h > 0)) return false;
+    var n = w.el.gridstackNode, h = rowsFor(w.h * (it.z || 1));
+    if (!n || n.h !== h) grid.update(w.el, { h: h });
+    if (!keepAf) delete it.af;
+    saveSoon(); return true;
+  }
+  function setZoom(id, z) { var w = W[id], it = item(id); if (!w || !it) return; it.z = z; w.frame.parentNode.style.setProperty('--z', String(z)); write(); }
+
+  // ───── 원본 판(창)에서 오는 소식 ─────
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || !e.data || typeof e.data.type !== 'string') return;
+    var d = e.data;
+    if (d.type === 'emb-st') {
+      var w = W[d.id]; if (!w) return;
+      w.h = +d.h || 0; w.state = d.st;
+      if (d.st !== 'wait' && w.veil) { w.veil.remove(); w.veil = null; }
+      w.st.textContent = d.st === 'miss' ? '못 찾음' : (d.st === 'hidden' ? '숨겨짐' : '');
+      var it = item(d.id);
+      if (it && it.af && d.st === 'ok' && w.h > 0) {               // 새로 담은 조각은 내용 높이에 맞춘다 — 처음 8초 동안은 내용이 채워지는 대로 다시 맞춤
+        if (!w.afEnd) { w.afEnd = Date.now() + 8000; setTimeout(function () { var x = item(d.id); if (x) { delete x.af; saveSoon(); } }, 8200); }
+        clearTimeout(w.afT); w.afT = setTimeout(function () { if (item(d.id) && item(d.id).af && Date.now() < w.afEnd + 300) fitHeight(d.id, true); }, 700);
+      }
+    } else if (d.type === 'emb-need') {
+      var it2 = item(d.id); if (it2 && e.source) e.source.postMessage({ type: 'emb-cfg', id: d.id, item: it2 }, location.origin);
+    } else if (d.type === 'emb-add') {
+      addItems(d.items);
+    } else if (d.type === 'emb-pick-close') {
+      if ($('d-pick').open) $('d-pick').close();
+    }
+  });
+  // 다른 창(각 판의 '담기' 단추)에서 담으면 여기에도 바로 나타난다
+  window.addEventListener('storage', function (e) {
+    if (e.key !== LKEY || !e.newValue) return;
+    try { var o = JSON.parse(e.newValue); if (o && Array.isArray(o.items)) addItems(o.items.filter(function (x) { return !item(x.id); })); } catch (err) { }
+  });
+
+  // ───── 조각 메뉴(⋯) ─────
+  function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
+  function openPop(anchor, html, onClick) {
+    closePop();
+    var p = popEl = document.createElement('div'); p.className = 'pop'; p.style.position = 'fixed'; p.innerHTML = html; document.body.appendChild(p);
+    var r = anchor.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
+    p.style.left = clamp(r.right - pw, 6, window.innerWidth - pw - 6) + 'px';
+    p.style.top = (r.bottom + ph + 8 > window.innerHeight ? Math.max(6, r.top - ph - 4) : r.bottom + 4) + 'px';
+    p.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) onClick(b.dataset.a, b, p); });
+  }
+  document.addEventListener('pointerdown', function (e) { if (popEl && !popEl.contains(e.target) && !e.target.closest('[data-a="menu"],#b-more')) closePop(); }, true);
+  window.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement && document.activeElement.tagName === 'IFRAME') closePop(); }, 0); });
+  function widgetMenu(id, btn) {
+    var it = item(id); if (!it) return;
+    var z = it.z || 1;
+    var h = (mobile || lay.locked ? '' : '<div class="lab">폭</div><div class="seg"><button data-a="w6">¼</button><button data-a="w8">⅓</button><button data-a="w12">½</button><button data-a="w16">⅔</button><button data-a="w24">전체</button></div>')
+      + (lay.locked ? '' : '<div class="lab">높이</div><div class="seg"><button data-a="fit">내용에 맞춤</button><button data-a="hh">절반</button><button data-a="h2">두 배</button></div>')
+      + '<div class="lab">내용 배율(글자·그래프 크기)</div><div class="seg"><button data-a="zm">−</button><span class="zv">' + Math.round(z * 100) + '%</span><button data-a="zp">+</button><button data-a="z1">100%</button></div>'
+      + '<hr><button class="it" data-a="reload">새로 고침</button><button class="it" data-a="open">원본 판 열기</button>'
+      + (lay.locked ? '' : '<button class="it bad" data-a="del">이 조각 빼기</button>');
+    openPop(btn, h, function (a, b, p) {
+      var w = W[id], n = w && w.el.gridstackNode; if (!w) return closePop();
+      if (/^w\d+$/.test(a) && n) { var nw = +a.slice(1); grid.update(w.el, { w: nw, x: clamp(n.x, 0, COLS - nw) }); saveSoon(); }
+      else if (a === 'fit') { if (!fitHeight(id)) toast('아직 내용 높이를 받지 못했습니다 — 잠시 뒤 다시 눌러 주세요'); }
+      else if (a === 'hh' && n) { grid.update(w.el, { h: Math.max(4, Math.round(n.h / 2)) }); saveSoon(); }
+      else if (a === 'h2' && n) { grid.update(w.el, { h: Math.min(120, n.h * 2) }); saveSoon(); }
+      else if (a === 'zm' || a === 'zp' || a === 'z1') {
+        var cur = item(id).z || 1, i = 0; ZS.forEach(function (v, k) { if (Math.abs(v - cur) < Math.abs(ZS[i] - cur)) i = k; });
+        var nz = a === 'z1' ? 1 : ZS[clamp(i + (a === 'zp' ? 1 : -1), 0, ZS.length - 1)];
+        setZoom(id, nz); p.querySelector('.zv').textContent = Math.round(nz * 100) + '%'; return;
+      }
+      else if (a === 'reload') { try { w.frame.contentWindow.location.reload(); } catch (e) { w.frame.src = w.frame.src; } closePop(); }
+      else if (a === 'open') { window.open(new URL('../' + it.p, location.href).href, '_blank', 'noopener'); closePop(); }
+      else if (a === 'del') { closePop(); removeItem(id); }
+    });
+  }
+  // 끌기·크기 조절 중에는 조각 창(iframe)이 마우스를 가져가지 않게 한다 — 누르는 순간부터(빠르게 끌면 첫 움직임이 벌써 창 안이라 끌기가 끊김)
+  $('grid').addEventListener('pointerdown', function (e) { if (!lay.locked && e.target.closest('.wh,.ui-resizable-handle') && !e.target.closest('.wb')) $('grid').classList.add('moving'); }, true);
+  ['pointerup', 'pointercancel', 'mouseup', 'touchend', 'blur'].forEach(function (n) { window.addEventListener(n, function () { $('grid').classList.remove('moving'); }, true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePop(); });
+  $('grid').addEventListener('click', function (e) {
+    var b = e.target.closest('.wb'); if (!b) return;
+    var el = b.closest('.grid-stack-item'), id = el && el.getAttribute('gs-id'); if (!id) return;
+    if (b.dataset.a === 'del') removeItem(id); else if (b.dataset.a === 'menu') { if (popEl) closePop(); else widgetMenu(id, b); }
+  });
+
+  // ───── 위 단추들 ─────
+  function ask(text, yes) { $('ask-t').textContent = text; var d = $('d-ask'); $('ask-y').onclick = function () { d.close(); yes(); }; $('ask-n').onclick = function () { d.close(); }; d.showModal(); }
+  function openPick() {
+    var tabs = $('pk-tabs'), links = ((window.WEBNAV || {}).LINKS || []).filter(function (l) { return l[0] !== 'all/'; });
+    var last = ''; try { last = localStorage.getItem('all:pick-last') || ''; } catch (e) { }
+    if (!links.some(function (l) { return l[0] === last; })) last = links.length ? links[0][0] : '';
+    function go(p) {
+      [].forEach.call(tabs.children, function (b) { b.setAttribute('aria-pressed', b.dataset.p === p ? 'true' : 'false'); });
+      $('pk-frame').src = new URL('../' + p, location.href).href;
+      try { localStorage.setItem('all:pick-last', p); } catch (e) { }
+    }
+    tabs.innerHTML = links.map(function (l) { return '<button type="button" class="btn" data-p="' + esc(l[0]) + '">' + esc(l[1]) + '</button>'; }).join('');
+    tabs.onclick = function (e) { var b = e.target.closest('button'); if (b) go(b.dataset.p); };
+    $('d-pick').showModal(); go(last);
+  }
+  $('d-pick').addEventListener('close', function () { $('pk-frame').src = 'about:blank'; });
+  $('pk-x').addEventListener('click', function () { $('d-pick').close(); });
+  $('b-add').addEventListener('click', openPick); $('e-add').addEventListener('click', openPick);
+  $('e-demo').addEventListener('click', function () { addItems(demo(), true); });
+  $('b-lock').addEventListener('click', function () { lay.locked = !lay.locked; if (grid) grid.setStatic(!!lay.locked); ui(); write(); });
+  $('b-pack').addEventListener('click', function () { if (grid && !mobile) { grid.compact('compact'); saveSoon(); } });
+  $('b-more').addEventListener('click', function (e) {
+    if (popEl) return closePop();
+    openPop(e.currentTarget, '<button class="it" data-a="exp">배치 내보내기(파일)</button><button class="it" data-a="imp">배치 불러오기(파일)</button><hr>'
+      + '<button class="it" data-a="demo">예시 배치 넣기</button><button class="it" data-a="reload">전부 새로 고침</button><hr><button class="it bad" data-a="clear">전부 빼기</button>', function (a) {
+      closePop();
+      if (a === 'exp') {
+        pull(); lay.items.forEach(function (it) { delete it.af; }); var d = new Date(), name = 'all-layout-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '.json';   // 한글 이름은 일부 브라우저에서 'download' 로 바뀌어 영문으로
+        var u = URL.createObjectURL(new Blob([JSON.stringify(lay, null, 1)], { type: 'application/json' })), l = document.createElement('a'); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+      } else if (a === 'imp') $('f-in').click();
+      else if (a === 'demo') addItems(demo(), true);
+      else if (a === 'reload') Object.keys(W).forEach(function (id) { try { W[id].frame.contentWindow.location.reload(); } catch (e2) { } });
+      else if (a === 'clear') ask('담은 조각을 전부 뺄까요? 이 기기의 배치가 비워집니다.', function () { lay.items = []; build(); });
+    });
+  });
+  $('f-in').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try { var o = JSON.parse(String(rd.result)); if (!o || !Array.isArray(o.items)) throw 0; var items = o.items.filter(okItem); if (!items.length) throw 0;
+        ask('불러온 배치(조각 ' + items.length + '개)로 지금 배치를 바꿀까요?', function () { lay = { v: 1, items: items, locked: !!o.locked }; build(); toast('배치를 불러왔습니다'); });
+      } catch (e) { toast('배치 파일을 읽지 못했습니다'); }
+    };
+    rd.readAsText(f);
+  });
+  var rT = 0;
+  window.addEventListener('resize', function () { clearTimeout(rT); rT = setTimeout(function () { if ((window.innerWidth < MOBILE) !== mobile) { pull(); build(); } }, 250); });
+
+  function start() { if (!window.GridStack) { $('sub').textContent = '배치 도구(gridstack)를 읽지 못했습니다 — 새로 고침 해 주세요'; return; } build(); }
+  if (document.readyState === 'complete' || window.GridStack) start(); else window.addEventListener('DOMContentLoaded', start);
+})();
+</script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+// 2026-12-14: 한번에 보기(all/) 추가 — 관심 100칸 다음 자리(사용자 "한번에 보기 대시보드 제작"). 모든 판에서 embed.js 를 읽어 메뉴 줄에 '담기' 단추가 생긴다(아래 window.WEBNAV 자리).
 // 2026-12-14: 멈춘 연구소(콜 우위·Signal A, 11/24 멈춤) 칸을 '연구·운영' 첫 칸에서 2줄 끝 '보관' 묶음으로 옮김(업그레이드 U-1211-13, 사용자 승인 12/13). 지우지 않음 — 주소 lab/ 그대로.
 // 2026-12-09: '검정 배경' 단추(사용자 "이 밝기 말고 검정 배경 모드, 관심 100칸에서 사용하고 있는") — 같은 날 넣은 밝기 막대(검은 막)를 빼고 바꿈.
 //   1줄 오른쪽 끝(화면 위 오른쪽) 단추로 <html data-theme="dark|light"> 를 바꾼다 — 관심 100칸 '밝기' 단추와 같은 방식(지금 값이 없으면 기기 설정 기준).
@@ -32,13 +33,21 @@
   var BASE = 'https://june1579-cmd.github.io/kospi-dashboard/';
   var GROUPS = [['m', '시장', 0, '시장'], ['s', '종목', 1, '종목'], ['r', '연구·운영', 1, '연구'], ['a', '보관', 1, '보관']];   // [묶음, 이름, 줄(0 위 · 1 아래), 줄 앞에 설 때 짧은 이름] — 'a' 보관(멈춘 판, 2줄 끝)
   var LINKS = [
-    ['verdict/', '통합 결론', 'm'], ['watch/', '관심 100칸', 'm'], ['', '코스피 대시보드', 'm'], ['fo/', '선물옵션', 'm'],
+    ['verdict/', '통합 결론', 'm'], ['watch/', '관심 100칸', 'm'], ['all/', '한번에 보기', 'm'], ['', '코스피 대시보드', 'm'], ['fo/', '선물옵션', 'm'],
     ['reach/', '장중 도달 확률', 'm'], ['money/', '돈의 흐름', 'm'], ['vp/', '매물대', 'm'], ['ai/', 'AI 경고판', 'm'],
     ['theme/', '테마 강세', 's'], ['lead/', '태양·그림자', 's'], ['stockpat/', '종목 패턴', 's'], ['stocks/', '방어종목 명단', 's'],
     ['judge/', '예측 검증', 'r'], ['paper/', '모의투자 연구소', 'r'], ['research/', '대시보드 연구소', 'r'], ['datahub/', '자료 수집', 'r'],
     ['ops/', '총괄', 'r'],
     ['lab/', '연구소(11/24 멈춤)', 'a']
   ];
+  // 2026-12-14: 한번에 보기(all/) — 판 목록을 밖에서도 읽게 내놓고(window.WEBNAV), 조각 불러오기 스크립트(embed.js)를 모든 판에서 읽는다.
+  //   embed.js 가 하는 일: 이 줄의 '담기' 단추(그래프·표·칸을 골라 한번에 보기에 담기) · 한번에 보기의 창 안에서는 고른 조각만 남기기. 못 읽어도 판은 그대로 돈다.
+  window.WEBNAV = { BASE: BASE, LINKS: LINKS };
+  try {
+    var es = document.createElement('script'), cs0 = document.currentScript && document.currentScript.src;
+    es.src = (cs0 ? cs0.replace(/webnav\.js.*$/, '') : BASE) + 'embed.js'; es.async = false; es.onerror = function () { es.remove(); };
+    document.head.appendChild(es);
+  } catch (e) { }
   var FADE_R = 'linear-gradient(90deg,#000 calc(100% - 26px),transparent)';
   var FADE_L = 'linear-gradient(90deg,transparent,#000 26px)';
   var FADE_LR = 'linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent)';
