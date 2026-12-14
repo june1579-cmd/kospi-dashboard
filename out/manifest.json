@@ -1,5 +1,5 @@
 {
- "run": "2026-12-14 09:24",
+ "run": "2026-12-14 10:24",
  "tag": "0831",
  "kospi_last": "2026-12-11",
  "kofia_last": "2026-12-10",
@@ -11,17 +11,17 @@
   "오류": 0,
   "정정": 2,
   "주의": 0,
-  "참고": 1,
-  "정상": 14
+  "참고": 0,
+  "정상": 15
  },
  "files": {
   "ai_feed": {
-   "sha256": "ff94b88694dc4ec78bd9430df2e40a918da4dc0da8a898586ec74586dd5f32fc",
+   "sha256": "2041c21b3ea9b20b952c5a31714b938bea88b8f7cbe62b230d08593a23bb1b1f",
    "bytes": 1959,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "53c3ba804e80ef47d1938cf2872960261dc7f03315388f84cd0ef1b5ec7651ae",
+   "sha256": "abb97de0055255406eae24ce8da877aa65bb01782071557e21e69d0b6085bb30",
    "bytes": 6779,
    "last_date": "2026-12-13"
   },
@@ -46,12 +46,12 @@
    "last_date": "2026-12-11"
   },
   "am_stats": {
-   "sha256": "a33f619060e2313565bcd5c740950ab8d178413736afa3e7cb7620bb2b84c926",
+   "sha256": "4576dc17a6882b95b88514e6637d9e9abe91130046bda6423d32b72620cb8f37",
    "bytes": 1262,
    "last_date": "기준일"
   },
   "am_stocks": {
-   "sha256": "3e5209b9b82d5f32f1d505202fc0c4100da2b5d7f5bf229c40bf951fae531ef7",
+   "sha256": "4f7d65f509440693ed3e14fc820445cccc0c7ff150c52ec943a05418222bfd93",
    "bytes": 3056,
    "last_date": "2026-12-11"
   },
@@ -146,9 +146,19 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "7487cc2ac3db3bc995bb556171140f0a7df6111d3c2353b1ed2e2d36a4db1a4c",
-   "bytes": 2678,
-   "last_date": "web_cards"
+   "sha256": "151d96a67aaa70641f165970cddc8602a7096b155d3126efe234f9a1e67bb427",
+   "bytes": 2609,
+   "last_date": "ind_lead"
+  },
+  "ind_now": {
+   "sha256": "bddec975e4da9b0d63baa66d9ee47f93d4e917aa7be6e6de0526ea6f8b620633",
+   "bytes": 483,
+   "last_date": "위험 점수(0~100)"
+  },
+  "ind_scores": {
+   "sha256": "94467774a207e7f5de7a6a892d9631d4261ab9f79e2edbdd05e5e1c97a09cb9b",
+   "bytes": 9952,
+   "last_date": "2026-12-11"
   },
   "lab_sig": {
    "sha256": "3e4c775ea41cf3fbf164ae7f38e1949b4b23a39fb690dea3ec64497cbcbaf3f2",
@@ -191,8 +201,8 @@
    "last_date": "2026-12-11"
   },
   "overnight": {
-   "sha256": "1944b817c6d38e1c145ce4de320325c8f781065ac1022212c829a729b4831581",
-   "bytes": 1179698,
+   "sha256": "0d690ef295815efd3590d217deb22eff570fa3bf737303d336d68b6de923c38d",
+   "bytes": 1179695,
    "last_date": "2026-12-11"
   },
   "overnight_stats": {
