@@ -127,6 +127,9 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 .wt .cell .xb td,.wt .cell .xb th{padding:0 2px;line-height:1.32;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:clip;font-weight:400}
 .wt .cell .xb th{text-align:left;color:var(--mut)}.wt .cell .xb .no{color:var(--mut)}.wt .cell .xb div.no{white-space:normal}.wt .cell .xb .pl{white-space:normal;line-height:1.35}.wt .cell .xb .pl b{font-weight:600}
 .wt .cell .xb svg.xt{display:block;width:100%;height:56px}
+.wt .cell .xb .vpw{max-height:216px;overflow-y:auto;border-top:1px solid var(--line);scrollbar-width:thin;cursor:default}
+.wt .cell .xb .vpw thead th{position:sticky;top:0;background:var(--panel);text-align:right;z-index:1;font-size:9.5px}
+.wt .cell .xb .vpw tr.cur td{background-color:color-mix(in srgb,var(--sel) 18%,transparent);font-weight:600}.wt .cell .xb .vpw tr.poc td:nth-child(2){font-weight:700}
 dialog.wd .szrow{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0;align-items:center}dialog.wd .szrow label{display:inline-flex;align-items:center;gap:4px}
 .wt .cell{-webkit-touch-callout:none}
 .wt .cell.drag-src{opacity:.35}
@@ -451,7 +454,8 @@ const Q = {}, INV = {}, SER = {}, RECV = {}; let MK = {}, ST = null, lastMsg = 0
 let XRL = {}, XRJ = null;   // X-Ray(2026-12-11): XRL 수집 작업이 보낸 종목별 지금 값(xr) · XRJ data/xray.json 검증 현황
 // 2026-12-13 입출강도: XF 수집 작업이 보낸 종목별 지금 값(xf — 통합 호가·체결로 1초마다) · XSV 중계 /xs 의 종목별 세력 기준·실시간 41칸 고르기 {v, xs, rt}
 let XF = {}, XSV = null;
-let LV = {}, PA = {}, SX = {}; const SXT = {};   // 2026-12-14 큰 칸 내용: LV 호가 10단계 [매도 값·매도 잔량·매수 값·매수 잔량] · PA 세력 매수 가격 · SX 입출강도·세력강도 추이(sx 글, 2분 눈금) · SXT 그 뒤 이 화면이 받은 값(분별)
+let LV = {}, PA = {}, SX = {}, VP = {}, VPD = null; const SXT = {};   // VP 매물대 표(vp·vpa 글 — 실제 체결가별 거래량·매수/매도 체결·세력 체결, VPD 그 날짜)
+//   // 2026-12-14 큰 칸 내용: LV 호가 10단계 [매도 값·매도 잔량·매수 값·매수 잔량] · PA 세력 매수 가격 · SX 입출강도·세력강도 추이(sx 글, 2분 눈금) · SXT 그 뒤 이 화면이 받은 값(분별)
 const XS_DEF = {m: 'p', v: 0.05, n: 10};
 const cellEls = [], drawn = {}; let dirty = new Set(), rafOn = false;
 
@@ -462,14 +466,14 @@ for (let i = 0; i < NCELL; i++) {
   grid.appendChild(el); cellEls.push(el);
 }
 // ── 칸 크기·자유 배치·큰 칸 내용(2026-12-14) ──
-// 칸마다 w·h(가로·세로 칸 수, 없으면 1)와 s(보이는 내용: c 큰 오늘 흐름 차트 · o 호가 10단계 표 · t 입출강도·세력강도 추이 · i 투자자 수급·외국계 창구 · p 세력 매수 가격, '-' 기본만, 없으면 크기에 맞춰 자동)를 칸 구성에 함께 저장(기기마다).
+// 칸마다 w·h(가로·세로 칸 수, 없으면 1)와 s(보이는 내용: c 큰 오늘 흐름 차트 · o 호가 10단계 표 · t 입출강도·세력강도 추이 · i 투자자 수급·외국계 창구 · p 세력 매수 가격 · m 매물대 표, '-' 기본만, 없으면 크기에 맞춰 자동)를 칸 구성에 함께 저장(기기마다).
 // 자리: 칸 번호(1~100)가 곧 격자 자리. 큰 칸이 덮는 자리의 칸은 번호 순서대로 다음 빈자리로 밀리고(빈칸이 그 자리를 내줌), 오른쪽 끝을 넘는 큰 칸은 다음 줄로 내려감.
-const SPAN_MAX = 10, SHOW_ALL = 'coitp';
-const SHOW_NM = {c: '큰 오늘 흐름 차트', o: '호가 10단계 표', t: '입출강도·세력강도 추이', i: '투자자 수급·외국계 창구', p: '세력 매수 가격'};
+const SPAN_MAX = 10, SHOW_ALL = 'coitpm';
+const SHOW_NM = {c: '큰 오늘 흐름 차트', o: '호가 10단계 표', t: '입출강도·세력강도 추이', i: '투자자 수급·외국계 창구', p: '세력 매수 가격', m: '매물대 표(실제 거래가격별)'};
 const spanOf = (c, k) => { const v = c ? +c[k] : 1; return Number.isInteger(v) && v >= 2 && v <= SPAN_MAX ? v : 1; };
 const showOk = (c) => { const kind = kindOf(c); return kind === 's' ? SHOW_ALL : kind === 'f' && c.c === 'K200F' ? 'ct' : kind === 'v' || kind === 'g' || !kind ? '' : 'c'; };   // 그 칸 종류에서 고를 수 있는 내용
-const showAuto = (c) => { const a = spanOf(c, 'w') * spanOf(c, 'h'); return a >= 9 ? 'coitp' : a >= 6 ? 'cotp' : a >= 4 ? 'co' : a >= 2 ? 'c' : ''; };   // 중계 obShown 과 같은 규칙(넓이 4칸부터 호가 10단계)
-const showSet = (c) => !!c && typeof c.s === 'string' && /^(-|[coitp]{1,5})$/.test(c.s);
+const showAuto = (c) => { const a = spanOf(c, 'w') * spanOf(c, 'h'); return a >= 9 ? 'coitpm' : a >= 6 ? 'cotpm' : a >= 4 ? 'co' : a >= 2 ? 'c' : ''; };   // 중계 obShown·vpShown 과 같은 규칙(넓이 4칸부터 호가 10단계, 6칸부터 매물대 표)
+const showSet = (c) => !!c && typeof c.s === 'string' && /^(-|[coitpm]{1,6})$/.test(c.s);
 function showOf(c) { if (!c) return ''; const s = showSet(c) ? c.s : showAuto(c), ok = showOk(c); return [...SHOW_ALL].filter((x) => s.includes(x) && ok.includes(x)).join(''); }
 let POS = [];
 function layout() {
@@ -762,6 +766,27 @@ function paHTML(key, o) {
   if (rest.length) h += `<div class="no" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">지금 깔린 세력 매수 ${rest.map((r) => `${nf0.format(r[0])}(${fmtQ(r[1])})`).join(' · ')}</div>`;
   return h;
 }
+// 매물대 표(2026-12-14 사용자 "실제 거래가격 별로 매물대 표로 정리해서 표시") — 오늘 실제 체결가마다 한 줄(높은 값부터, 전부 · 칸 안에서 넘겨 봄): 거래량 · 매수 체결(매도호가를 산 쪽) · 매도 체결(매수호가에 판 쪽) · 그 값에서 체결된 세력 매수/매도 주문.
+// 지금 값 줄을 가운데에 두고(직접 넘기면 그 자리 유지), 거래가 가장 많은 값은 굵게. 사실 기록만(앞으로의 등락은 계산하지 않음).
+function vpHTML(key, o) {
+  const a = VP[key], tip = '오늘 실제 체결가마다의 거래량(통합 체결 — 넥스트레이드에 없는 종목은 KRX) · 매수체결 = 매도호가를 사들인 양, 매도체결 = 매수호가에 판 양(동시호가 체결은 거래량에만) · 세력 = 그 값에서 체결된 세력 주문(종목별 기준 이상) 매수/매도 · 15초마다 · 참고용, 투자 권유 아님';
+  if (!a || !Array.isArray(a.p) || !a.p.length) return `<h4 title="${tip}">매물대 표</h4><div class="no">${xbNo(key, '통합 체결(입출강도)을 받는 종목만 · 15초마다 · 수집 작업이 옛 토막이면 다음 토막부터')}</div>`;
+  const px = o.p || (XF[key] || {}).p, base = (SER[key] || {}).b, n = a.p.length; let tot = 0, mx = 1, poc = 0, cur = -1, best = Infinity;
+  for (let j = 0; j < n; j++) { tot += a.v[j]; if (a.v[j] > mx) { mx = a.v[j]; poc = j; } if (px) { const d = Math.abs(a.p[j] - px); if (d < best) { best = d; cur = j; } } }
+  const cov = a.ac ? Math.min(100, tot / a.ac * 100) : null, today = vKst(vNowMs()).d, day = VPD && VPD !== today ? `${vMd(VPD)} ` : '오늘 ';
+  let h = `<h4 title="${tip}">매물대 표 <span>${day}실제 체결가 ${n}개</span></h4><div class="no vpm">합 ${fmtQ(tot)}주${cov != null ? ` · 거래의 ${cov.toFixed(0)}%` : ''}${a.fr && cov != null && cov < 95 ? ` · ${String(a.fr).slice(0, 2)}:${String(a.fr).slice(2, 4)}부터 셈` : ''}</div><div class="vpw"><table><colgroup><col style="width:22%"><col style="width:20%"><col style="width:17%"><col style="width:17%"><col style="width:24%"></colgroup><thead><tr><th>값</th><th>거래량</th><th>매수체결</th><th>매도체결</th><th title="그 값에서 체결된 세력 주문 — 매수/매도">세력체결</th></tr></thead><tbody>`;
+  for (let j = 0; j < n; j++) {
+    const p = a.p[j], fb = (a.fb || [])[j], fs = (a.fs || [])[j];
+    h += `<tr class="${j === cur ? 'cur' : ''}${j === poc ? ' poc' : ''}"><td class="${base ? cls(p - base) : ''}">${nf0.format(p)}</td><td style="background:linear-gradient(to left,color-mix(in srgb,var(--mut) 30%,transparent) ${Math.round(a.v[j] / mx * 100)}%,transparent 0)">${fmtQ(a.v[j])}</td><td class="up">${a.b[j] ? fmtQ(a.b[j]) : ''}</td><td class="dn">${a.s[j] ? fmtQ(a.s[j]) : ''}</td><td>${fb || fs ? `<span class="up">${fb ? fmtQ(fb) : '·'}</span>/<span class="dn">${fs ? fmtQ(fs) : '·'}</span>` : ''}</td></tr>`;
+  }
+  return h + '</tbody></table></div>';
+}
+function vpPut(b, h) {           // 다시 그려도 넘겨 본 자리는 그대로, 넘기지 않았으면 지금 값 줄을 가운데에
+  if (b._h === h) return; const w0 = b.querySelector('.vpw'), st = w0 ? w0.scrollTop : 0; b._h = h; b.innerHTML = h;
+  const w = b.querySelector('.vpw'); if (!w) return;
+  if (b._sc) w.scrollTop = st; else { const cr = w.querySelector('tr.cur'); if (cr) w.scrollTop = Math.max(0, cr.offsetTop - w.clientHeight / 2 + cr.offsetHeight / 2); }
+  for (const ev of ['wheel', 'touchmove', 'pointerdown']) w.addEventListener(ev, () => { b._sc = true; }, {passive: true, once: true});
+}
 function sxPts(key) {
   const it = SX[key], m = new Map();
   if (it && Array.isArray(it.fl)) it.fl.forEach((a, j) => { const b = (it.f || [])[j]; if (a >= 0 || b >= 0) m.set(it.t0 + j * it.s, [a >= 0 ? a : null, b >= 0 ? b : null]); });
@@ -790,6 +815,7 @@ function updBlocks(i) {
   if ((b = f(el, 'xo'))) put(b, lvHTML(key));
   if ((b = f(el, 'xi'))) put(b, ivHTML(key));
   if ((b = f(el, 'xp'))) put(b, paHTML(key, o));
+  if ((b = f(el, 'xm'))) vpPut(b, vpHTML(key, o));
   if ((b = f(el, 'xt'))) { const now = Date.now(); if (now - (+b.dataset.at || 0) > 1500 || !b.querySelector('svg')) { b.dataset.at = now; xtDraw(b, key); } }
 }
 function glRate(key, r, o) { return key === 'GUS10Y' && o && o.bp != null && r === o.r ? `${o.bp > 0 ? '+' : ''}${o.bp.toFixed(1)}bp` : fmtR(r); }
@@ -989,6 +1015,7 @@ function onMsg(j) {
     if (j.ws) { ST = ST || {}; ST.ws = j.ws; renderRtp(); }                     // 실시간 41칸 계획이 바뀜
     schedule(ks); alCheck(ks); return;
   }
+  if (j.type === 'vp' || j.type === 'vpa') { if (j.date !== VPD) { VP = {}; VPD = j.date || null; } Object.assign(VP, j.items || {}); schedule(Object.keys(j.items || {})); return; }
   if (j.type === 'sx') { SX = j.items || {}; for (const k of Object.keys(SXT)) { const it = SX[k]; if (it) { const end = it.t0 + (it.fl.length - 1) * it.s; for (const m of [...SXT[k].keys()]) if (m < end) SXT[k].delete(m); } } grid.querySelectorAll('[data-f="xt"]').forEach((b) => { b.dataset.at = 0; }); schedule(['*']); return; }
   if (j.type === 'sa') { decSA(j.items); for (const k in drawn) drawn[k] = 0; schedule(['*']); }
 }
@@ -1048,6 +1075,7 @@ ${row('실시간 41칸(통합 호가·선물 호가·통합 체결·X-Ray 검증
 ${row('종목 칸 입출강도·세력강도', '1초(호가가 바뀔 때 계산) · 정규장만', s.xb ? `${s.xb.n}종목 계산 중` : '—', '통합 호가·체결로 X-Ray 검증과 같은 덩어리 계산 · 세력 기준은 종목별(기본: 전 한 달 하루 평균 거래대금 0.05%, 10호가) — 칸을 눌러 자세히 창에서 바꿈')}
 ${row('큰 칸 내용 — 호가 10단계 표', '1초(바뀐 종목만)', Object.keys(LV).length ? `${Object.keys(LV).length}종목` : '—', "어느 기기든 칸 내용에 '호가 10단계'가 보이는 실시간(★) 종목만 — 통합 호가 가격·잔량 10단계")}
 ${row('큰 칸 내용 — 세력 매수 가격', '15초', Object.keys(PA).length ? `${Object.keys(PA).length}종목` : '—', '오늘 호가에 깔려 있다 체결된 세력 주문의 값별 수량·평균 매수가·평균 매도가 — 통합 체결(입출강도)을 받는 종목')}
+${row('큰 칸 내용 — 매물대 표(실제 거래가격별)', '15초(표가 보이는 종목) · 120초(체결 받는 종목 전부)', Object.keys(VP).length ? `${Object.keys(VP).length}종목` : '—', '통합 체결을 값별로 쌓음(오늘 하루) — 거래량·매수 체결·매도 체결·세력 주문 체결 · 넥스트레이드에 없는 종목은 KRX 체결')}
 ${row('큰 칸 내용 — 입출강도·세력강도 추이', '2분 눈금 · 120초마다(그 사이는 이 화면이 받은 값)', Object.keys(SX).length ? `${Object.keys(SX).length}종목` : '—', '15초마다 본 값의 분별 마지막 값 — 최근 20시간')}
 ${row('전 한 달 하루 평균 거래대금(세력 기준용)', '하루 한 번(종목마다)', s.xb ? `${s.xb.adv}종목` : '—', '한국투자 일봉 거래대금(통합, 안 되면 KRX) 합 ÷ 거래일 수')}
 ${row('X-Ray 검증 10종목 호가 10단계·체결', '바뀔 때마다(정규장 08:59~15:31) · 계산 값 3초', w.xr_n ? `켜짐 ${w.xr_n}건` : '꺼짐(정규장 밖)', '한국투자 실시간 호가·체결(모의 키 웹소켓, KRX) — 검증 종목 칸을 누르면 자세히 창에 X-Ray')}
@@ -1360,7 +1388,7 @@ function drEnd(cancel) {
 }
 grid.addEventListener('pointerdown', (e) => {
   if (STATIC || DR.st || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  if (e.target.closest('[data-x], [data-rz], button, a:not(.nv), input, select, textarea')) return;
+  if (e.target.closest('[data-x], [data-rz], .vpw, button, a:not(.nv), input, select, textarea')) return;
   const el = e.target.closest('.cell'); if (!el || !cells[+el.dataset.i]) return;
   Object.assign(DR, {st: 1, i: +el.dataset.i, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pid: e.pointerId, touch: e.pointerType !== 'mouse'});
   if (DR.touch) DR.timer = setTimeout(() => { if (DR.st === 1) drStart(); }, 350); else e.preventDefault();   // 마우스: 글자 고르기 막음(누르기는 그대로)
@@ -1418,7 +1446,7 @@ function szRenderDet() {
 ${ok ? `<div class="szrow"><label><input type="radio" name="sz-m" value="a"${man ? '' : ' checked'}> 크기에 맞춰 자동</label><label><input type="radio" name="sz-m" value="m"${man ? ' checked' : ''}> 직접 고르기</label></div>
 <div class="szrow" id="sz-ks">${[...SHOW_ALL].map((x) => `<label><input type="checkbox" data-k="${x}"${ok.includes(x) ? '' : ' disabled'}> ${SHOW_NM[x]}</label>`).join('')}</div>` : '<p class="mut sm">이 칸(통합 결론·세계 지수)은 크기만 바꿉니다 — 안의 그림·글자가 칸 크기에 맞춰 커집니다.</p>'}
 <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end"><span class="msg" id="sz-msg" aria-live="polite"></span><button type="button" class="pri" id="sz-ok">크기·내용 저장</button></div>
-<p class="mut sm">이 기기에만 저장됩니다. 자동은 넓이(가로×세로) 2칸부터 큰 차트, 4칸부터 호가 10단계, 6칸부터 입출강도 추이·세력 매수 가격, 9칸부터 투자자 수급까지 보입니다. 호가 10단계·입출강도 추이·세력 매수 가격은 실시간(★) 종목만 값이 있고, 종목이 아닌 칸은 큰 차트만(코스피200 선물은 입출강도 추이도) 고를 수 있습니다. 큰 칸에 덮이는 뒤 칸은 다음 빈자리로 밀립니다.</p>`;
+<p class="mut sm">이 기기에만 저장됩니다. 자동은 넓이(가로×세로) 2칸부터 큰 차트, 4칸부터 호가 10단계, 6칸부터 입출강도 추이·세력 매수 가격·매물대 표, 9칸부터 투자자 수급까지 보입니다. 호가 10단계·입출강도 추이·세력 매수 가격·매물대 표는 실시간(★) 종목만 값이 있고, 종목이 아닌 칸은 큰 차트만(코스피200 선물은 입출강도 추이도) 고를 수 있습니다. 큰 칸에 덮이는 뒤 칸은 다음 빈자리로 밀립니다.</p>`;
   const W = $('sz-w'), H = $('sz-h'), cur = () => sized(c, +W.value, +H.value), isMan = () => { const m = box.querySelector('input[name="sz-m"]:checked'); return !!m && m.value === 'm'; };
   const sync = (keep) => { if (!ok) return; const mm = isMan(), a = mm ? (keep ? null : showOf(c)) : showOf(Object.assign(cur(), {s: undefined})); box.querySelectorAll('#sz-ks input').forEach((b) => { if (a != null) b.checked = a.includes(b.dataset.k); b.disabled = !mm || !ok.includes(b.dataset.k); }); };
   sync(false); W.onchange = H.onchange = () => sync(true); box.querySelectorAll('input[name="sz-m"]').forEach((b) => { b.onchange = () => sync(true); });
@@ -1854,7 +1882,7 @@ async function loadSnapFiles() {   // 함께 올린 파일: data/last.json(중�
   const get = async (u) => { try { const r = await fetch(u, {cache: 'no-store'}); return r.ok ? await r.json() : null; } catch (e) { return null; } };
   let L = await get('data/last.json'); const V = await get('data/verdict.json');
   if (!L) return null;
-  if (L.cfg && L.cfg.type === 'cfg') { const q = L.q || {}; L = {saved: q.date ? `${q.date} ${q.at || ''}` : null, cfg: {v: L.cfg.v, cells: L.cfg.cells}, q: L.q || null, sa: L.sa || null, sx: L.sx || null}; }
+  if (L.cfg && L.cfg.type === 'cfg') { const q = L.q || {}; L = {saved: q.date ? `${q.date} ${q.at || ''}` : null, cfg: {v: L.cfg.v, cells: L.cfg.cells}, q: L.q || null, sa: L.sa || null, sx: L.sx || null, vpa: L.vpa || null, vp: L.vp || null}; }
   L.verdict = V ? vsum(V) : (L.verdict || null); if (V) L.V = V; return L;
 }
 async function initStatic() {
@@ -1863,7 +1891,7 @@ async function initStatic() {
   if (!SNAP) { $('snap').textContent = '저장된 값을 읽지 못했습니다 — 실시간 값은 웹판(관심 100칸)에서 보입니다.'; return; }
   $('snap').textContent = `마지막 저장값 · ${SNAP.saved || '—'} — 실시간 값·칸 넣기/빼기는 웹판(관심 100칸)에서 됩니다.`;
   const cf = SNAP.cfg || {}; applyCfg(cf.cells || Array(NCELL).fill(null), cf.v || 0);
-  if (SNAP.sa) onMsg(SNAP.sa); if (SNAP.sx) onMsg(SNAP.sx); if (SNAP.q) onMsg(SNAP.q); renderStatus(); drawVerdicts();
+  if (SNAP.sa) onMsg(SNAP.sa); if (SNAP.sx) onMsg(SNAP.sx); if (SNAP.vpa) onMsg(SNAP.vpa); if (SNAP.vp && (!SNAP.vpa || SNAP.vp.date === SNAP.vpa.date)) onMsg(SNAP.vp); if (SNAP.q) onMsg(SNAP.q); renderStatus(); drawVerdicts();
 }
 { const v = Math.round(+store.get('cols:' + CH)); applyCols(v >= 1 && v <= 20 ? v : 5); }
 $('b-cols').onchange = (e) => { applyCols(e.target.value); if (!STATIC && cfgV) save(cells.slice(), `한 줄 ${COLS}칸`); };   // 바꾸면 바로 보이고 이 기기 것으로 저장

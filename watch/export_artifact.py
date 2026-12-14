@@ -27,7 +27,7 @@ def load(src=None):
             j = get(u)
             if isinstance(j.get('cfg'), dict) and j['cfg'].get('type') == 'cfg':
                 q = j.get('q') or {}
-                j = {'saved': f"{q.get('date', '')} {q.get('at', '')}".strip() or None, 'cfg': {'v': j['cfg'].get('v'), 'cells': j['cfg'].get('cells')}, 'q': q or None, 'sa': j.get('sa'), 'sx': j.get('sx')}
+                j = {'saved': f"{q.get('date', '')} {q.get('at', '')}".strip() or None, 'cfg': {'v': j['cfg'].get('v'), 'cells': j['cfg'].get('cells')}, 'q': q or None, 'sa': j.get('sa'), 'sx': j.get('sx'), 'vpa': j.get('vpa'), 'vp': j.get('vp')}
             if j.get('cfg'): print('읽음', u); return j
         except Exception as e: print('못 읽음', u, type(e).__name__)
     sys.exit('마지막 값을 읽지 못함')
@@ -49,7 +49,7 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'watch_out'; src = sys.argv[2] if len(sys.argv) > 2 else None
     os.makedirs(out, exist_ok=True)
     last = load(src)
-    snap = {'saved': last.get('saved'), 'cfg': last.get('cfg'), 'q': last.get('q'), 'sa': last.get('sa'), 'sx': last.get('sx'), 'verdict': verdict()}
+    snap = {'saved': last.get('saved'), 'cfg': last.get('cfg'), 'q': last.get('q'), 'sa': last.get('sa'), 'sx': last.get('sx'), 'vpa': last.get('vpa'), 'vp': last.get('vp'), 'verdict': verdict()}
     s = open(os.path.join(ROOT, 'docs', 'watch', 'index.html'), encoding='utf-8').read()
     s = s.replace('<script src="../webnav.js" defer onerror="this.remove()"></script>\n', '')
     mark = "<script>\n{\n'use strict';"

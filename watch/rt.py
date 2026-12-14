@@ -143,7 +143,7 @@ class St:
     us_i = 0; us_ex = {}                 # 2026-12-10 미국 종목 돌기 자리 · 목록에 없는 기호의 거래소 기억
     t0 = 0.0                             # 이 작업이 값을 받기 시작한 때(목표가 알림은 이 뒤에 받은 값으로만)
     cad = {}; started = False; stop = False; newer = None; ws_resync = False
-    est_last = None; fin_last = None; sent = 0; last_q_msg = None; last_sa_msg = None; last_sx_msg = None
+    est_last = None; fin_last = None; sent = 0; last_q_msg = None; last_sa_msg = None; last_sx_msg = None; last_vpa_msg = None
     q_every = 3.0; slow_until = 0.0
     union_info = None; q_rot = 0       # 기기별 목록을 합친 정보 · 종목이 120개 넘을 때 시세를 돌아가며 받는 자리
     plan_dirty = False                 # 2026-12-13 실시간 41칸 계획이 바뀜 — 다음 _u 에 ws 를 실어 판 위 칸이 바로 바뀌게
@@ -184,6 +184,7 @@ def apply_union(j, cells=None):
     sp = {c for c in (j.get('specials') or []) if c in SPECIAL or (isinstance(c, str) and c.startswith('U_') and 2 < len(c) <= 12)}
     S.union_info = {'devs': j.get('devs'), 'over': len(j.get('over') or [])}
     lv_want([c for c in (j.get('ob') or []) if c in st][:60])       # 2026-12-14 칸 내용에 '호가 10단계'를 켠 종목
+    VP['want'] = {c for c in (j.get('vp') or []) if c in st}         # 2026-12-14 칸 내용에 '매물대 표'가 보이는 종목
     cs = j.get('cells') if isinstance(j.get('cells'), list) and len(j['cells']) in (NCELL, OLDN) else cells
     return apply_lists(st, top, sp, j.get('v', 0), cs)
 
@@ -1500,6 +1501,72 @@ def lv_set(r):
     if LV['lv'].get(r[0]) != v: LV['lv'][r[0]] = v; LV['dirty'].add(r[0])
 
 
+# 매물대 표(2026-12-14 사용자 "실제 거래가격 별로 매물대 표로 정리해서 표시" — 고른 것: 전체 체결 + 세력 표시 · 전부(칸 안에서 넘겨 보기) · 큰 칸 내용에 새로 추가 · 실시간(★) 종목만 · 오늘 하루)
+#   통합 체결(넥스트레이드에 없는 종목은 KRX 체결)이 올 때마다 실제 체결가별로 [거래량, 매수 체결(매도호가를 산 쪽), 매도 체결(매수호가에 판 쪽)]을 쌓는다 — 오늘 하루(날이 바뀌면 비움).
+#   세력 표시 = 그 값에서 체결된 세력 주문(XRBoard 가격 장부 pb): 세력 매수 주문 체결·세력 매도 주문 체결.
+#   보내기: vp(어느 기기든 칸 내용에 '매물대 표'가 보이는 종목만, 15초) · vpa(체결을 받는 종목 전부, 120초 — 새 토막이 이어받는 값, 화면도 처음 보일 때 씀). 중계가 둘 다 기억.
+VP = {'day': None, 't': {}, 'ac': {}, 'fr': {}, 'want': set()}
+
+
+def vp_day():
+    d = now().strftime('%Y-%m-%d')
+    if VP['day'] != d: VP.update(day=d, t={}, ac={}, fr={})
+    return d
+
+
+def vp_add(r):
+    try: px = int(float(r[2])); v = float(r[12])
+    except (TypeError, ValueError, IndexError): return
+    if px <= 0 or v <= 0: return
+    if VP.get('chk', 0) < time.time(): VP['chk'] = time.time() + 30; vp_day()          # 날짜 확인은 30초에 한 번
+    c = r[0]; t = VP['t'].get(c)
+    if t is None: t = VP['t'][c] = {}; VP['fr'].setdefault(c, (r[1] or '')[:4])
+    row = t.get(px)
+    if row is None: row = t[px] = [0.0, 0.0, 0.0]
+    row[0] += v; cls = (r[21] or '').strip() if len(r) > 21 else ''
+    if cls == '1': row[1] += v
+    elif cls == '5': row[2] += v
+    ac = fnum(r[13]) if len(r) > 13 else None
+    if ac: VP['ac'][c] = ac
+
+
+def build_vp(all_=False):
+    """값 높은 순 나란한 줄: p 값 · v 거래량 · b 매수 체결 · s 매도 체결 · fb 세력 매수 주문 체결 · fs 세력 매도 주문 체결 · ac 그 종목 오늘 누적 거래량(받은 마지막 값) · fr 세기 시작한 때(HHMM)"""
+    d = vp_day(); items = {}
+    with XB.lk:
+        for c, t in VP['t'].items():
+            if not t or (not all_ and c not in VP['want']): continue
+            S_ = XB.st.get(c); pb = (S_.pb if S_ is not None and S_.pb else None) or {}
+            ps = sorted(t, reverse=True); g = lambda p_, k: round((pb.get(float(p_)) or (0.0, 0.0))[k])
+            items[c] = {'p': ps, 'v': [round(t[p_][0]) for p_ in ps], 'b': [round(t[p_][1]) for p_ in ps], 's': [round(t[p_][2]) for p_ in ps],
+                        'fb': [g(p_, 0) for p_ in ps], 'fs': [g(p_, 1) for p_ in ps], 'ac': round(VP['ac'].get(c) or 0) or None, 'fr': VP['fr'].get(c)}
+    m = {'type': 'vpa' if all_ else 'vp', 'v': 1, 'id': JOB_ID, 'ts': int(time.time() * 1000), 'date': d, 'at': now().strftime('%H:%M:%S'), 'items': items}
+    return m, json.dumps(m, ensure_ascii=False, separators=(',', ':'))
+
+
+def vp_restore(j):
+    """앞 작업이 보낸 오늘 매물대 표(vpa 전부 + vp 고른 종목)를 이어받음 — 값마다 큰 쪽. 세력 체결은 XRBoard 씨앗(pa_seed)의 값별 줄을 이 표의 것으로 넓힘(pa 글은 16줄뿐)"""
+    d = vp_day(); n = 0
+    for key in ('vpa', 'vp'):
+        m = j.get(key)
+        if not isinstance(m, dict) or m.get('date') != d: continue
+        for c, it in (m.get('items') or {}).items():
+            try:
+                t = VP['t'].setdefault(c, {}); rows = []
+                for i, p_ in enumerate(it['p']):
+                    p_ = int(p_); row = t.setdefault(p_, [0.0, 0.0, 0.0])
+                    for k, name in enumerate(('v', 'b', 's')): row[k] = max(row[k], float(it[name][i]))
+                    fb, fs = float(it['fb'][i]), float(it['fs'][i])
+                    if fb or fs: rows.append([p_, fb, fs])
+                if it.get('ac'): VP['ac'][c] = max(VP['ac'].get(c) or 0, float(it['ac']))
+                if it.get('fr') and (c not in VP['fr'] or str(it['fr']) < VP['fr'][c]): VP['fr'][c] = str(it['fr'])
+                sd = XB.pa_seed.get(c)
+                if isinstance(sd, dict) and rows and len(rows) >= len(sd.get('lv') or []): sd['lv'] = rows
+                n += 1
+            except (TypeError, ValueError, KeyError, IndexError): continue
+    return n
+
+
 def xh_note(xf):
     m = int(time.time() // 60); pc = lambda v: None if v is None else int(round(v * 100))
     for c, o in (xf or {}).items():
@@ -1721,7 +1788,7 @@ def parse_ws(msg):
             xr_ = r[0] in KX['xr']
             if xr_: XR.on(tr, r); XL.on(tr, r); S.ws['xr'] = S.ws.get('xr', 0) + 1      # X-Ray 검증 기록(판 표시값에는 안 씀)
             if tr == 'H0STCNT0':
-                if r[0] in KX['cnt']: UR.on(tr, r); XB.on('H0UNCNT0', r); S.ws['uc'] = S.ws.get('uc', 0) + 1     # 넥스트레이드에 없는 ★ 종목 — KRX 체결을 통합 체결 자리에
+                if r[0] in KX['cnt']: UR.on(tr, r); XB.on('H0UNCNT0', r); vp_add(r); S.ws['uc'] = S.ws.get('uc', 0) + 1     # 넥스트레이드에 없는 ★ 종목 — KRX 체결을 통합 체결 자리에
             elif r[0] in KX['asp'] and len(r) > 53:                                                              # KRX 호가를 통합 호가 자리에(칸 호가 + 입출강도 + 기록)
                 t = r[1]; set_ob(r[0], fnum(r[43]), fnum(r[44]), fnum(r[3]), fnum(r[13]), 'w', f'{t[:2]}:{t[2:4]}:{t[4:6]}')
                 XB.on('H0UNASP0', r); UR.on(tr, r)
@@ -1730,7 +1797,7 @@ def parse_ws(msg):
             continue
         if tr in ('H0UNCNT0', 'H0UNASP0') and r and r[0] not in UN_SEEN: UN_SEEN[r[0]] = time.time()
         if tr == 'H0UNCNT0':                                           # 통합 체결 — 입출강도 계산 + ★ 종목 기록
-            UR.on(tr, r); XB.on(tr, r); S.ws['uc'] = S.ws.get('uc', 0) + 1; continue
+            UR.on(tr, r); XB.on(tr, r); vp_add(r); S.ws['uc'] = S.ws.get('uc', 0) + 1; continue
         if tr in ('H0STOAA0', 'H0STOUP0'):                             # KRX 시간외 호가·체결 — 기록에만(2026-12-13)
             UR.on(tr, r); S.ws['ot'] = S.ws.get('ot', 0) + 1; continue
         if tr in ('H0UNASP0', 'H0STASP0', 'H0NXASP0') and len(r) > 53:
@@ -2210,7 +2277,7 @@ def build_sa():
 
 async def publisher(k, A):
     import websockets
-    rws = None; t_q = 0.0; t_sa = 0.0; t_u = 0.0; t_file = 0.0; t_log = 0.0; t_sx = time.time() - 90
+    rws = None; t_q = 0.0; t_sa = 0.0; t_u = 0.0; t_file = 0.0; t_log = 0.0; t_sx = time.time() - 90; t_vp = time.time() - 5; t_vpa = time.time() - 60
     while not S.stop:
         await asyncio.sleep(0.25)
         if not S.started: continue
@@ -2228,6 +2295,16 @@ async def publisher(k, A):
                 xm, xs_ = build_sx()
                 if xm['items']: S.last_sx_msg = xm; out.append(xs_)
             except Exception as e: log('입출강도 추이 글 만들기 실패', type(e).__name__, str(e)[:60])
+        if t - t_vp >= 15:                      # 2026-12-14 매물대 표 — 고른 종목 15초, 전부 120초
+            t_vp = t
+            try:
+                if t - t_vpa >= 120:
+                    t_vpa = t; vm, vs = build_vp(True)
+                    if vm['items']: S.last_vpa_msg = vm; out.append(vs)
+                if VP['want']:
+                    vm, vs = build_vp(False)
+                    if vm['items']: out.append(vs)
+            except Exception as e: log('매물대 표 글 만들기 실패', type(e).__name__, str(e)[:60])
         for s in out:
             if A.once: continue
             if len(s.encode()) > 199000: log('글이 중계 한도(200KB)를 넘어 이번 것은 건너뜀', len(s.encode())); continue
@@ -2250,7 +2327,7 @@ def save(A):
     try:
         os.makedirs(A.out, exist_ok=True)
         with S.lock: cfg = {'v': S.cfg_v, 'cells': S.cells}
-        json.dump({'saved': now().strftime('%Y-%m-%d %H:%M:%S'), 'cfg': cfg, 'q': S.last_q_msg, 'sa': S.last_sa_msg, 'sx': S.last_sx_msg}, open(os.path.join(A.out, 'last.json'), 'w', encoding='utf-8'),
+        json.dump({'saved': now().strftime('%Y-%m-%d %H:%M:%S'), 'cfg': cfg, 'q': S.last_q_msg, 'sa': S.last_sa_msg, 'sx': S.last_sx_msg, 'vpa': S.last_vpa_msg}, open(os.path.join(A.out, 'last.json'), 'w', encoding='utf-8'),
                   ensure_ascii=False, separators=(',', ':'))
     except Exception as e: log('파일 저장 실패', type(e).__name__)
 
@@ -2293,8 +2370,8 @@ def restore():
             for key, o in (q.get('items') or {}).items():
                 if key in US_SYM or key == 'K200F' or key not in SPECIAL:
                     o = dict(o); o.pop('age', None); o.pop('aga', None); o['tp'] = time.time() - 60; S.q[key] = o
-    nx = xh_restore(j.get('sx'))
-    log(f'앞 작업 값 이어받음: 오늘 선 {n}개 · 투자자별 {len(S.inv)}개 · 입출강도 추이 {nx}개 · 세력 매수 가격 {len(XB.pa_seed)}개')
+    nx = xh_restore(j.get('sx')); nv = vp_restore(j)
+    log(f'앞 작업 값 이어받음: 오늘 선 {n}개 · 투자자별 {len(S.inv)}개 · 입출강도 추이 {nx}개 · 세력 매수 가격 {len(XB.pa_seed)}개 · 매물대 표 {nv}개')
 
 
 async def amain(A, k, H):
