@@ -1,10 +1,10 @@
 {
- "saved": "2026-12-14 11:58:07",
+ "saved": "2026-12-14 15:59:05",
  "note": "실시간 중계(채널 usx)의 이 토막 마지막 값 — 중계에 붙지 못하는 화면용. 확률 계산에는 쓰지 않음",
  "px": {
   "type": "px",
-  "ts": "2026-12-14 11:58:06",
-  "at": "11:58:06",
+  "ts": "2026-12-14 15:59:04",
+  "at": "15:59:04",
   "date": "2026-12-14",
   "hold": false,
   "open_at": "11:00",
@@ -17,47 +17,47 @@
   "t": {
    "QQQ": {
     "n": "나스닥100 ETF",
-    "p": 643.1,
-    "ref": 640.57,
-    "rs": "공식 종가",
-    "r": 0.395,
-    "bar": "11:57",
-    "bar_date": "2026-12-14",
-    "age": 58,
-    "live": true
+    "p": null,
+    "ref": null,
+    "rs": null,
+    "r": null,
+    "bar": null,
+    "bar_date": null,
+    "age": null,
+    "live": false
    },
    "SOXX": {
     "n": "반도체 ETF",
-    "p": 133.7,
-    "ref": 133.75,
-    "rs": "공식 종가",
-    "r": -0.037,
-    "bar": "11:57",
-    "bar_date": "2026-12-14",
-    "age": 60,
-    "live": true
+    "p": null,
+    "ref": null,
+    "rs": null,
+    "r": null,
+    "bar": null,
+    "bar_date": null,
+    "age": null,
+    "live": false
    },
    "NVDA": {
     "n": "엔비디아",
-    "p": 127.56,
-    "ref": 127.53,
-    "rs": "공식 종가",
-    "r": 0.024,
-    "bar": "11:58",
-    "bar_date": "2026-12-14",
-    "age": 3,
-    "live": true
+    "p": null,
+    "ref": null,
+    "rs": null,
+    "r": null,
+    "bar": null,
+    "bar_date": null,
+    "age": null,
+    "live": false
    },
    "MU": {
     "n": "마이크론",
-    "p": 761.95,
-    "ref": 756.75,
-    "rs": "공식 종가",
-    "r": 0.687,
-    "bar": "11:58",
-    "bar_date": "2026-12-14",
-    "age": 6,
-    "live": true
+    "p": null,
+    "ref": null,
+    "rs": null,
+    "r": null,
+    "bar": null,
+    "bar_date": null,
+    "age": null,
+    "live": false
    }
   },
   "src": "한국투자 해외 시세 1분봉의 가장 새 값 · 기준 종가 대비 % · 확률 계산에는 쓰지 않음"
@@ -71,11 +71,11 @@
   "log": []
  },
  "seg": {
-  "start": "07:59",
-  "time": "11:58",
-  "calls": 1392,
-  "errors": 3,
-  "err_pct": "0.2",
-  "sent": 526
+  "start": "12:00",
+  "time": "15:59",
+  "calls": 840,
+  "errors": 840,
+  "err_pct": "100.0",
+  "sent": 35
  }
 }
