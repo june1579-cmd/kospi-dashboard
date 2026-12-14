@@ -121,15 +121,25 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 .wt .cell .rzn{position:absolute;right:28px;bottom:4px;font-size:11px;font-weight:600;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:0 5px;z-index:4;font-variant-numeric:tabular-nums}
 .wt .cell.bc svg.sp{flex:1 1 64px;min-height:64px;height:auto}
 .wt .cell .xb{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:6px 14px;margin-top:3px;font-size:10.5px;font-variant-numeric:tabular-nums;min-width:0;flex:none}
+#dt-big .xb{font-size:12px !important;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:6px 14px;margin-top:3px;font-size:10.5px;font-variant-numeric:tabular-nums;min-width:0;flex:none}
 .wt .cell .xb>div{min-width:0;overflow:hidden}
+#dt-big .xb>div{min-width:0;overflow:hidden}
 .wt .cell .xb h4{margin:0 0 1px;font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wt .cell .xb h4 span{font-weight:400;color:var(--mut)}
+#dt-big .xb h4{margin:0 0 2px;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dt-big .xb h4 span{font-weight:400;color:var(--mut)}
 .wt .cell .xb table{width:100%;border-collapse:collapse;table-layout:fixed}
+#dt-big .xb table{width:100%;border-collapse:collapse;table-layout:fixed}
 .wt .cell .xb td,.wt .cell .xb th{padding:0 2px;line-height:1.32;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:clip;font-weight:400}
+#dt-big .xb td,#dt-big .xb th{padding:0 2px;line-height:1.32;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:clip;font-weight:400}
 .wt .cell .xb th{text-align:left;color:var(--mut)}.wt .cell .xb .no{color:var(--mut)}.wt .cell .xb div.no{white-space:normal}.wt .cell .xb .pl{white-space:normal;line-height:1.35}.wt .cell .xb .pl b{font-weight:600}
+#dt-big .xb th{text-align:left;color:var(--mut)}#dt-big .xb .no{color:var(--mut)}#dt-big .xb div.no{white-space:normal}#dt-big .xb .pl{white-space:normal;line-height:1.35}#dt-big .xb .pl b{font-weight:600}
 .wt .cell .xb svg.xt{display:block;width:100%;height:56px}
+#dt-big .xb svg.xt{display:block;width:100%;height:56px}
 .wt .cell .xb .vpw{max-height:216px;overflow-y:auto;border-top:1px solid var(--line);scrollbar-width:thin;cursor:default}
+#dt-big .xb .vpw{max-height:340px;overflow-y:auto;border-top:1px solid var(--line);scrollbar-width:thin;cursor:default}
 .wt .cell .xb .vpw thead th{position:sticky;top:0;background:var(--panel);text-align:right;z-index:1;font-size:9.5px}
+#dt-big .xb .vpw thead th{position:sticky;top:0;background:var(--panel);text-align:right;z-index:1;font-size:9.5px}
 .wt .cell .xb .vpw tr.cur td{background-color:color-mix(in srgb,var(--sel) 18%,transparent);font-weight:600}.wt .cell .xb .vpw tr.poc td:nth-child(2){font-weight:700}
+#dt-big .xb .vpw tr.cur td{background-color:color-mix(in srgb,var(--sel) 18%,transparent);font-weight:600}#dt-big .xb .vpw tr.poc td:nth-child(2){font-weight:700}
 dialog.wd .szrow{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0;align-items:center}dialog.wd .szrow label{display:inline-flex;align-items:center;gap:4px}
 .wt .cell{-webkit-touch-callout:none}
 .wt .cell.drag-src{opacity:.35}
@@ -248,6 +258,7 @@ dialog.wd .xsr button{font-size:12px;padding:2px 9px;min-height:28px}
   <div id="dt-body"></div>
   <div id="dt-xs"></div>
   <div id="dt-body2"></div>
+  <div id="dt-big"></div>
   <div id="dt-sz"></div>
   <div id="dt-al"></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button type="button" id="dt-rm">이 칸 빼기</button></div>
@@ -1636,7 +1647,7 @@ function renderVerdictDetail(st) {   // 자세히 창(통합 결론) — 큰 숫
   svg.onpointermove = mv; svg.onpointerdown = mv;
 }
 function nvDetLink() { const a = $('dt-nv'), c = detIdx != null ? cells[detIdx] : null, h = nvHref(c); a.hidden = !h; if (h) a.href = h; }
-function openDetail(i) { detIdx = i; renderDetail(true); xsRenderDet(); szRenderDet(); alRenderDet(); $('d-det').showModal(); $('dt-rm').hidden = STATIC; }
+function openDetail(i) { detIdx = i; renderDetail(true); xsRenderDet(); szRenderDet(); alRenderDet(); $('d-det').showModal(); $('dt-rm').hidden = STATIC; const m = $('dt-big').querySelector('[data-d="m"]'); if (m) { m._h = null; m._sc = false; renderDetail(false); } }   // 창이 열린 뒤 지금 값 줄을 가운데로
 $('d-det').addEventListener('close', () => { detIdx = null; });
 $('dt-rm').onclick = () => { const i = detIdx; $('d-det').close(); if (i != null) removeAt(i); };
 // ── X-Ray(2026-12-11 사용자 "관심100 에서 볼수있나?" → 실시간 막대 + 검증 현황 · 칸 자세히 창 · '검증 중' 표시) ──
@@ -1789,9 +1800,18 @@ function xsRenderAl() {
   box.querySelectorAll('input').forEach((inp) => inp.onchange = () => { const sd = (inp.dataset.xsp || inp.dataset.xson || inp.dataset.xsk || 'B')[0]; if (apply(sd)) xsRenderAl(); });
   box.querySelectorAll('[data-xsre]').forEach((b) => b.onclick = () => { const sd = b.dataset.xsre[0], j = +b.dataset.xsre.slice(1), ak = (sd === 'B' ? 'XB_' : 'XS_') + key, t = (AL.t[ak] || [])[j]; if (!t) return; t.hit = 0; t.hv = null; t.rearm = true; t.on = true; alSave(); alBadges(key); xsRenderAl(); });
 }
+// 자세히 창의 세력 매수 가격·매물대 표(2026-12-14 사용자 "자세히 창에 추가") — 칸 크기와 상관없이 종목 칸을 누르면 보임. 값이 바뀌면 같이 바뀌고, 넘겨 본 매물대 자리는 그대로
+function bigDet(kind, key, o, full) {
+  const box = $('dt-big'); if (kind !== 's') { box.innerHTML = ''; box._k = null; return; }
+  if (full || box._k !== key || !box.firstChild) { box._k = key; box.innerHTML = '<div class="xb"><div data-d="p"></div><div data-d="m"></div></div>'; }
+  const p = box.querySelector('[data-d="p"]'), m = box.querySelector('[data-d="m"]'), h = paHTML(key, o);
+  if (p._h !== h) { p._h = h; p.innerHTML = h; }
+  vpPut(m, vpHTML(key, o));
+}
 function renderDetail(full) {
   const i = detIdx; if (i == null) return; const c = cells[i]; if (!c) { $('d-det').close(); return; }
   const kind = kindOf(c), key = c.c, o = Q[key] || {}, nm = (c.k === 'x' && SP[key] && SP[key].n) || c.n || key;
+  bigDet(kind, key, o, full);
   $('dt-h').textContent = nm; nvDetLink();
   $('dt-sub').textContent = `${i + 1}번 칸 · ${kind === 's' ? key + (c.m ? (c.m === 'K' ? ' · 코스피' : ' · 코스닥') : '') : kind === 'v' ? '통합 결론 판' : kind === 'g' ? '세계 지수 · ' + ((SP[key] || {}).g || '') : kind === 'i' ? '지수' : kind === 'f' ? '코스피200 선물 ' + (o.ss === 'night' ? '야간' : '주간') + (o.code ? ' · ' + o.code : '') : String(key).startsWith('U_') ? `미국 ${US_X[c.m] || ''} · ${usSym(key)}` : '미국'}${o.t ? ' · ' + o.t : ''}`;
   if (kind === 'v') {
