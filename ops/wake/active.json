@@ -6,7 +6,6 @@
   "audit.yml",
   "fo-dashboard.yml",
   "judge.yml",
-  "kis-rate-recheck.yml",
   "kis-token.yml",
   "lab-ledger.yml",
   "lead-bars.yml",
@@ -20,7 +19,6 @@
   "opt-live.yml",
   "paper-long.yml",
   "paper.yml",
-  "pc-watchdog.yml",
   "stockpat-rt.yml",
   "stockpat.yml",
   "theme-hist.yml",
@@ -35,7 +33,7 @@
   "watchdog.yml",
   "xray.yml"
  ],
- "entries": 77,
+ "entries": 75,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
