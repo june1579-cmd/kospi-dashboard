@@ -6822,5 +6822,37 @@
   "text": "3곳(뉴욕, 텍사스 — ERCOT 12.10 보고 뒤에도 전력 공급 중단 해제 미확인, 오리건 일부)",
   "unit": "곳",
   "src": "https://www.ercot.com/news/release/12102026-ercot-publishes-data"
+ },
+ {
+  "date": "2026-12-14",
+  "key": "kospi_dd",
+  "value": -43.7,
+  "text": "−43.7%(12.14, 5,131.24)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
+ },
+ {
+  "date": "2026-12-11",
+  "key": "forced_liq",
+  "value": 30.67,
+  "text": "31억 원(12.11, 미수 대비 0.4%)",
+  "unit": "억 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/liq_daily.csv"
+ },
+ {
+  "date": "2026-12-11",
+  "key": "margin_dd",
+  "value": -34.84,
+  "text": "−34.8%(12.11, 25.17조 원 / 6.24 정점 38.63조 원)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/credit.csv"
+ },
+ {
+  "date": "2026-12-14",
+  "key": "foreign20",
+  "value": -5.55,
+  "text": "−5.6조 원(11.17~12.14, 잠정 포함)",
+  "unit": "조 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/flows_daily.csv"
  }
 ]
