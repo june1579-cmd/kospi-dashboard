@@ -86,7 +86,8 @@ RUNS = [
     dict(key='run:judge', wf='judge.yml', br='main', label='예측 검증 채점', need=1, grace_h=0, rerun=False, repair=False, why='예측 검증단(평일 18:37 Claude)이 확인·다시 부름 — 채점 기준·장부는 검증단 담당'),
     # 2026-12-06 업그레이드 요청 U-1206-3
     dict(key='run:paper', wf='paper.yml', br='main', label='모의투자 연구소 계산', need=2, grace_h=0, rerun=False, repair=False, why='모의투자 연구소 예약 작업(평일 21:37)이 확인·다시 부름 — 잠금 규칙·장부는 그 작업 담당'),
-    dict(key='run:pc-watchdog', wf='pc-watchdog.yml', br='main', label='PC 분봉 수집기 감시', need=1, grace_h=0, rerun=False, repair=False, event='schedule', why='이미 보낸 카톡이 다시 갈 수 있음 — 다음 날 07:05 에 다시 봄'),   # 2026-12-07 업그레이드 요청 U-1207-3
+    # 2026-12-14 업그레이드 요청 U-1213-7: pc-watchdog 예약을 내려(손 실행만) 이 줄도 끔 — 수집을 다시 시작하면 # 를 지워 되살림
+    # dict(key='run:pc-watchdog', wf='pc-watchdog.yml', br='main', label='PC 분봉 수집기 감시', need=1, grace_h=0, rerun=False, repair=False, event='schedule', why='이미 보낸 카톡이 다시 갈 수 있음 — 다음 날 07:05 에 다시 봄'),   # 2026-12-07 업그레이드 요청 U-1207-3
     dict(key='run:fpanic-yearly', wf='fpanic-yearly.yml', br='main', label='외국인 투매 신호 그해 조합 뽑기(1월 1일)', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='1월 3일 예비 실행이 있음 — 이미 뽑았으면 건너뜀'),   # 2026-12-07 업그레이드 요청 U-1207-3
     dict(key='run:opt-live', wf='opt-live.yml', br='main', label='선물옵션 행사가별 장중·마감 뒤 임시값', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음 — 마감 뒤 값은 19:17 fo-dashboard KRX 값이 대신함'),   # 2026-12-08 업그레이드 요청 U-1208-4
     dict(key='run:lab-ledger', wf='lab-ledger.yml', br='main', label='대시보드 연구소 매일 계산', need=1, grace_h=0, rerun=False, repair=False, event='schedule', why='연구소 총괄(월~토 22:40)이 확인·다시 부름 — 잠금 파일은 그 작업 담당'),   # 2026-12-08 업그레이드 요청 U-1208-4

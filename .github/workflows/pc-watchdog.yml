@@ -1,10 +1,13 @@
 # PC 분봉 수집기 감시 (2026-11-25, 사용자 요청). 매일 07:05 KST — 수집이 시작된 뒤 26시간 넘게 PC 알림이 없으면 카카오톡.
 # 수집 완료(done) 알림이 온 뒤에는 아무것도 하지 않는다. KIS 를 부르지 않는다.
+# 2026-12-14 업그레이드 요청 U-1213-7(사용자 승인 12-13 16:58): 12/11 13:20 '[분봉 수집 완료]' 뒤 매일 빈 실행이라 예약·깨우기를 내림 — 손 실행만.
+#   PC 가 멈추면 감시(watchdog)의 금투협 PC 사본(data/kofia_pc 48시간) 확인이 지금처럼 알려 준다.
+#   수집을 다시 시작하면 되살림: 아래 schedule 두 줄의 # 를 지우고, ops/wake/targets.json 에 pc-watchdog.yml, watchdog.py 의 run:pc-watchdog 줄의 # 를 되돌림.
 name: pc-watchdog
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
-  schedule:
-    - cron: '5 22 * * *'    # 07:05 KST
+  # schedule:
+  #   - cron: '5 22 * * *'    # 07:05 KST — 2026-12-14 U-1213-7 로 내림
   workflow_dispatch:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}

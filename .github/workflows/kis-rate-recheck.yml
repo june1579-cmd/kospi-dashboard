@@ -1,11 +1,14 @@
 # KIS 초당 호출 한도 매일 재측정(2026-11-25, 사용자 요청). 초당 2.5건부터 40건까지 10초씩 올려 보고 카카오톡으로 보고.
 # 매일 09:07 KST. 한 단계에서 거절이 30%를 넘으면 그 위는 돌리지 않는다. PC 분봉 수집기는 09:05~09:15 에 쉬어 측정과 겹치지 않게 한다.
 # 수집·자료·웹판은 건드리지 않는다.
+# 2026-12-14 업그레이드 요청 U-1213-7(사용자 승인 12-13 16:58): PC 분봉 수집이 12/11 끝나(그 뒤 PC 는 한국투자를 부르지 않음) 매일 예약·깨우기를 내림 — 손 실행만.
+#   키·한도를 다시 볼 일이 생기면 Actions → kis-rate-recheck → Run workflow(평일 장중 09:00~15:47 은 실시간 수집기와 한도를 나눠 쓰므로 피함).
+#   되살리기: 아래 schedule 두 줄의 # 를 지우고 ops/wake/targets.json 에 kis-rate-recheck.yml 을 다시 넣음.
 name: kis-rate-recheck
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
-  schedule:
-    - cron: '7 0 * * *'   # 매일 09:07 KST
+  # schedule:
+  #   - cron: '7 0 * * *'   # 매일 09:07 KST — 2026-12-14 U-1213-7 로 내림
   workflow_dispatch:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
