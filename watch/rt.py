@@ -1724,7 +1724,7 @@ def un_quiet(un_on, m):
         with S.lock: v = (S.q.get(c) or {}).get('v')
         w = UN_WAIT.get(c)
         if w is None: UN_WAIT[c] = (tnow, v); continue
-        if tnow - w[0] >= 50 and v is not None and w[1] is not None and v > w[1]:
+        if (tnow - w[0] >= 50 and v is not None and w[1] is not None and v > w[1]) or (v is None and tnow - w[0] >= 120 and UN_SEEN):   # 판에 없는 종목은 3초 조회 거래량이 없음 — 다른 종목은 오는데 2분 넘게 조용하면
             KRX_ONLY.add(c); UN_WAIT.pop(c, None); log('통합 글이 안 옴 → KRX 호가·체결로 바꿈', c)
 
 
@@ -1733,7 +1733,8 @@ def want_subs(A, H):
     """2026-12-13 사용자 "실시간 체결 종목 41개를 관심 100 상단에 표시, 제거와 추가 기능 추가" — 등록 41칸을 우선순위대로 나눔:
     ① 통합 호가(관리 목록 종목) ② 선물 호가 ③ 통합 체결(① 종목 — 입출강도용) ④ X-Ray 검증(종목마다 호가·체결 두 칸).
     2026-12-13 사용자 "추가하고 제거는 암호를 넣기 … 여러 컴퓨터에서 접속" → 선택 "비밀번호 관리 목록으로 고정": ①은 각 기기 위쪽 40칸이 아니라
-    중계 /xs 의 관리 목록(비밀번호로만 바뀜, 앞이 먼저). 어느 기기 판에도 없는 목록 종목은 등록하지 않음(nob). 목록을 아직 못 읽었으면 위쪽 40칸.
+    중계 /xs 의 관리 목록(비밀번호로만 바뀜, 앞이 먼저). 목록을 아직 못 읽었으면 위쪽 40칸.
+    2026-12-14 사용자 "100칸에서 종목을 빼도 수집은 계속 진행되도록" — 어느 기기 판에도 없는 목록 종목도 등록·기록·입출강도 계산을 계속함(예전 'nob' 없앰).
     사용자가 뺀 등록(off)은 건너뛰고, 자리가 모자라면 뒤 순위부터 밀린다(full). 계획은 S.ws['plan'] [종류, 코드, 상태, 칸 수] 로 판 위 '실시간 41칸'에 보임."""
     n = now(); m = hmn(n)
     day = A.mode == 'day' and kr_trading(n.date(), H) and 7 * 60 + 59 <= m < 20 * 60 + 1
@@ -1752,7 +1753,6 @@ def want_subs(A, H):
     un_quiet([c for k_, c, st_, _ in (S.ws.get('plan') or []) if k_ == 'UN' and st_ == 'on'], m)
     un_on = []; kx_a, kx_c, xr_on = set(), set(), set()
     for c in src:
-        if c not in stocks: plan.append(['UN', c, 'nob', 1]); continue          # 관리 목록에 있지만 어느 기기 판에도 없음 — 칸을 쓰지 않음
         kx = krx_feed(c)                                                      # 넥스트레이드에 없는 종목 — KRX 호가·체결
         if put('UN', c, [('H0STASP0' if kx else 'H0UNASP0', c)], True):
             un_on.append(c)

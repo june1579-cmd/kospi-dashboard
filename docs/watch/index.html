@@ -76,7 +76,7 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 <section class="rtp" id="rtp" aria-label="실시간 41칸"><div class="rtp-h"><span id="rtp-sum">실시간 41칸 — 읽는 중</span><button type="button" id="rtp-mg" aria-expanded="false" hidden>관리</button></div><div id="rtp-names"></div><div id="rtp-body" hidden></div></section>
 <p class="al-tap" id="al-tap" hidden>🔔 목소리는 이 화면을 한 번 누른 뒤부터 나옵니다(브라우저 규칙) — '카톡'을 켠 목표는 누르지 않아도 카카오톡으로 갑니다. 누르지 않아도 목소리가 나는 창은 [알림] → '알림 창 받기'.</p>
 <div class="al-log" id="al-log" aria-live="assertive"></div>
-<p class="edit-tip" id="edit-tip" hidden>편집 중 — 빈칸을 누르면 넣기, 칸을 끌어 다른 자리에 놓거나(휴대폰은 꾹 누른 뒤 끌기) 칸을 누른 뒤 다른 칸을 누르면 옮기기·자리 바꾸기, × 는 빼기, 칸 오른쪽 아래 모서리를 끌면 칸 크기(가로·세로 1~10칸)가 바뀌고 겹치는 뒤 칸은 다음 빈자리로 밀립니다. 이 목록은 이 기기(브라우저)에만 저장되고 다른 컴퓨터 목록은 그대로입니다. ★ 표시 종목이 실시간(호가가 바뀔 때마다 바로)이고, 실시간 종목은 칸 자리와 상관없이 위 '실시간 41칸'의 [관리]에서 관리 비밀번호로 넣고 뺍니다.</p>
+<p class="edit-tip" id="edit-tip" hidden>편집 중 — 빈칸을 누르면 넣기, 칸을 끌어 다른 자리에 놓거나(휴대폰은 꾹 누른 뒤 끌기) 칸을 누른 뒤 다른 칸을 누르면 옮기기·자리 바꾸기, × 는 빼기, 칸 오른쪽 아래 모서리를 끌면 칸 크기(가로·세로 1~10칸)가 바뀌고 겹치는 뒤 칸은 다음 빈자리로 밀립니다. 이 목록은 이 기기(브라우저)에만 저장되고 다른 컴퓨터 목록은 그대로입니다. 판 위 「실시간 41칸」 수집 목록 종목이 실시간(호가가 바뀔 때마다 바로)이고, 실시간 종목은 칸 자리와 상관없이 위 '실시간 41칸'의 [관리]에서 관리 비밀번호로 넣고 뺍니다.</p>
 <div class="legend"><span><i style="background:var(--dn)"></i>매도 쪽 입출강도·매도 잔량·순매도·하락</span><span><i style="background:var(--up)"></i>매수 쪽 입출강도·매수 잔량·순매수·상승</span><span>입출 = 최근 5분 세력 주문(종목별 기준 이상)의 진입·취소·체결 중 매수 쪽 비중</span><span>창 = 외국계 창구 순매수 · 프 = 프로그램 순매수 · 외·기·개 = 외국인·기관·개인(장중 가집계, 마감 뒤 확정)</span></div>
 
 <style>
@@ -89,6 +89,7 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 .wt .rtp .nl>b{font-weight:600;margin-right:4px}
 .wt .rtp .nl .nm-on{white-space:nowrap}
 .wt .rtp .nl .wait{color:var(--mut)}
+.wt .rtp .add input{min-width:13em}
 .wt .rtp #rtp-body{border-top:1px dashed var(--line);margin-top:8px;padding-top:2px}
 .wt .rtp .rg{margin:8px 0 3px;font-size:12px;color:var(--mut)}
 .wt .rtp .rg b{color:var(--fg);font-weight:600}
@@ -101,7 +102,7 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 .wt .rtp .chip button{font:inherit;font-size:13px;line-height:18px;min-height:0;padding:0 6px;border:0;background:transparent;color:var(--mut);border-radius:999px;cursor:pointer}
 .wt .rtp .chip button:hover{color:var(--fg);background:var(--soft)}
 .wt .rtp .add{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 2px;font-size:12.5px}
-.wt .rtp .add select,.wt .rtp .add button{font:inherit;font-size:12.5px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 8px;min-height:30px}
+.wt .rtp .add select,.wt .rtp .add input,.wt .rtp .add button{font:inherit;font-size:12.5px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 8px;min-height:30px}
 .wt .rtp p{font-size:12px;color:var(--mut);margin:6px 0 0}
 .wt .grid{display:grid;grid-template-columns:repeat(var(--cols,5),minmax(0,1fr));gap:6px}   /* 2026-12-10 사용자 "칸 갯수 조절 기능 추가, 예) 한 줄에 1개 부터 20개까지" — 한 줄 칸 수(기기마다) */
 .wt .grid[data-dense="1"]{gap:3px}.wt .grid[data-dense="1"] .cell{padding:4px 4px 3px;border-radius:7px;min-height:118px}
@@ -110,7 +111,6 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 .wt .cell{position:relative;container-type:inline-size;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 7px 5px;min-height:150px;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;gap:2px;user-select:none;-webkit-tap-highlight-color:transparent}
 .wt .cell.empty{background:transparent;border-style:dashed;align-items:center;justify-content:center;color:var(--mut)}
 .wt .cell.empty .plus{font-size:22px;line-height:1}.wt .cell.empty .no{font-size:11px}
-.wt .cell .star{font-weight:700;margin-right:2px;color:var(--fg)}.wt .cell .star.wait{color:var(--mut);font-weight:400}   /* 2026-12-13 ★ 실시간 수집 중 · ☆ 관리 목록에 있으나 지금 안 받음 */
 .wt .cell.sel{outline:2px solid var(--sel);outline-offset:1px}
 /* 2026-12-14 사용자 "종목 칸들의 칸을 각각 크기 조절해서 정렬할수 있도록 크기를 키우면 보이는 내용도 수정가능 하도록" — 칸마다 가로·세로 1~10칸, 모서리 손잡이, 큰 칸 내용 */
 .wt .cell .rz{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;display:none;z-index:3;border-bottom-right-radius:9px;opacity:.8;
@@ -298,7 +298,7 @@ dialog.wd .xsr button{font-size:12px;padding:2px 9px;min-height:28px}
   <p class="mut sm" id="al-sync"></p>
   <h3 style="margin:12px 0 4px;font-size:14px">목표가 목록</h3><div id="al-list" class="sm"></div>
   <h3 style="margin:12px 0 4px;font-size:14px">최근 알림</h3><div id="al-hist" class="sm mut"></div>
-  <p class="mut sm" style="margin-top:10px">화면 알림·목소리는 이 화면(탭)이 열려 있을 때 나옵니다 — 휴대폰은 화면이 꺼지거나 다른 앱으로 가면 안 날 수 있습니다. 카카오톡은 화면이 없어도 갑니다('카톡'을 켠 목표만). 값은 수집 작업이 보내는 시세(종목 3초 안팎·★ 실시간 종목은 호가가 바뀔 때마다)로 봅니다.</p>
+  <p class="mut sm" style="margin-top:10px">화면 알림·목소리는 이 화면(탭)이 열려 있을 때 나옵니다 — 휴대폰은 화면이 꺼지거나 다른 앱으로 가면 안 날 수 있습니다. 카카오톡은 화면이 없어도 갑니다('카톡'을 켠 목표만). 값은 수집 작업이 보내는 시세(종목 3초 안팎·실시간 수집 목록 종목은 호가가 바뀔 때마다)로 봅니다.</p>
 </div></dialog>
 <dialog class="wd" id="d-dev" aria-labelledby="dv-h"><div class="in">
   <div class="hd"><div><h2 id="dv-h">이 기기의 관심 목록</h2><div class="mut sm">100칸 구성은 기기(브라우저)마다 따로 저장됩니다 — 방어종목 판의 관심목록과 같습니다. 다른 컴퓨터에서 바꿔도 이 기기 목록은 그대로입니다.</div></div><button type="button" data-close>닫기</button></div>
@@ -537,12 +537,12 @@ function mount0(i) {
     return;
   }
   const cd = kind === 's' ? c.c : kind === 'f' ? '' : kind === 'u' ? (String(c.c).startsWith('U_') && nm !== usSym(c.c) ? usSym(c.c) : '') : '';   // 미국 종목은 기호(예 AAPL, 이름이 기호면 생략)
-  el.innerHTML = `${x}<div class="h">${nvName(c, `<span class="star" data-f="star" hidden></span>${esc(nm)}`, nm)}${cd ? `<span class="cd">${esc(cd)}</span>` : ''}<span class="bd" data-f="bd" hidden></span><span class="alb" data-f="alb" hidden></span></div>
+  el.innerHTML = `${x}<div class="h">${nvName(c, `${esc(nm)}`, nm)}${cd ? `<span class="cd">${esc(cd)}</span>` : ''}<span class="bd" data-f="bd" hidden></span><span class="alb" data-f="alb" hidden></span></div>
 <div class="pr"><span class="px" data-f="px">—</span><span class="rt" data-f="rt">—</span></div>
 <svg class="sp" data-f="sp" preserveAspectRatio="none" aria-hidden="true"></svg>
 <div class="ob" data-f="ob" title="호가 잔량 합 — 왼쪽 매도, 오른쪽 매수"><i style="background:var(--dn);width:50%"></i><i style="background:var(--up);width:50%"></i></div>
 <div class="obn" data-f="obn">호가 —</div><div class="iv" data-f="iv">—</div><div class="tm"><span data-f="tm"><span class="fz"></span>—</span><span data-f="ts"></span></div>`;
-  drawn[i] = 0; upd(i); alBadge(i); rtStarOne(i);
+  drawn[i] = 0; upd(i); alBadge(i);
 }
 function f(el, n) { return el.querySelector(`[data-f="${n}"]`); }
 // ── 입출강도·실시간 41칸(2026-12-13) ──
@@ -557,42 +557,43 @@ function xfState(key) {        // 칸의 입출강도 — {v: 0~1 또는 null, x
   return {v: null, why: '실시간 목록 밖(위 41칸 [관리]에서 넣기)'};
 }
 const RT_KIND = {UN: '통합 호가', UC: '통합 체결(입출강도)', IF: '선물 호가', FC: '선물 체결(입출강도)', XR: 'X-Ray 검증(호가·체결)', OT: 'KRX 시간외 호가·체결(기록)'};
-const rtName = (c) => c === 'K200F' ? '코스피200 선물' : ((cells.find((x) => x && x.c === c) || {}).n) || (Q[c] && Q[c].n) || (XRJ && XRJ.codes && XRJ.codes[c] && XRJ.codes[c].name) || c;
+const rtName = (c) => c === 'K200F' ? '코스피200 선물' : ((cells.find((x) => x && x.c === c) || {}).n) || (Q[c] && Q[c].n) || (XRJ && XRJ.codes && XRJ.codes[c] && XRJ.codes[c].name) || (MNAME && MNAME[c]) || c;
+const norm = (t) => String(t).toLowerCase().replace(/\s+/g, '');
+let MASTER = null, MASTER_N = null, MNAME = null, mLoading = false;      // 2026-12-14 판에 없는 관리 목록 종목 이름 — 종목 목록(data/master.json)에서
+async function loadMaster() {
+  if (mLoading || (MASTER && MNAME && MNAME._all)) return; mLoading = true;
+  if (!MASTER) try { const j = await (await fetch('data/master.json', {cache: 'force-cache'})).json(); MASTER = j.s || []; } catch (e) { MASTER = []; }
+  MASTER_N = MASTER.map((x) => norm(x[1])); MNAME = Object.assign({_all: 1}, MNAME || {}); for (const x of MASTER) MNAME[x[0]] = x[1]; mLoading = false; renderRtp();
+}
 // 2026-12-13 사용자 "실시간 수집 종목은 따로 별표로 표기하고 추가하고 제거는 암호를 넣기 … 페이지 상단에 실시간 41칸에는 종목이름 표기 한도와 지금 받고 있는 종목 전부 표기"
 //   → 선택 "비밀번호 관리 목록으로 고정" · 잠금은 41칸만 · "매번 물음": 실시간 종목은 중계 /xs 관리 목록(모든 컴퓨터 같이), 넣기·빼기마다 관리 비밀번호.
 const rtNow = (k, c) => (rtPlan().find((r) => r[0] === k && r[1] === c) || [])[2] || null;   // 그 등록의 지금 상태 on·full·idle·off·nob
-const RT_WHY = {full: '자리 없음', idle: '쉼', off: '뺌', nob: '판에 없음'};
-function rtStarOne(i) {          // 칸 이름 앞 ★(지금 받음) · ☆(관리 목록에 있으나 지금 안 받음)
-  const c = cells[i], el = cellEls[i]; if (!c || !el) return; const st = f(el, 'star'); if (!st) return;
-  const code = c.c, kind = kindOf(c), s0 = kind === 's' ? rtNow('UN', code) : code === 'K200F' ? rtNow('IF', 'K200F') : null;
-  const inList = kind === 's' && XSV && XSV.rt && (XSV.rt.list || []).includes(code);
-  if (s0 === 'on') { st.hidden = false; st.textContent = '★'; st.className = 'star'; st.title = kind === 's' ? `실시간 수집 중 — 통합 호가${rtNow('UC', code) === 'on' ? '·체결(입출강도)' : '만(체결 ' + (RT_WHY[rtNow('UC', code)] || '없음') + ')'}` : '실시간 수집 중 — 선물 호가'; }
-  else if (s0 || inList) { st.hidden = false; st.textContent = '☆'; st.className = 'star wait'; st.title = `실시간 관리 목록에 있으나 지금 안 받음(${RT_WHY[s0] || '계획 기다림'})`; }
-  else { st.hidden = true; st.textContent = ''; }
-}
-const rtStars = () => cells.forEach((c, i) => { if (c) rtStarOne(i); });
+const RT_WHY = {full: '자리 없음', idle: '쉼', off: '뺌', nob: '수집 작업이 새 방식으로 바뀌기 전', wait: '등록 기다림'};
 let rtMg = false;
 $('rtp-mg').onclick = () => { rtMg = !rtMg; renderRtp(); };
 function renderRtp() {
   const pl = rtPlan(), sum = $('rtp-sum'), names = $('rtp-names'), body = $('rtp-body'), mg = $('rtp-mg'); if (!sum || !body) return;
   const w = (ST && ST.ws) || {}, rt = (XSV && XSV.rt) || {m: 0, list: [], off: []}, can = !STATIC && !!XSV;
   mg.hidden = !can; mg.setAttribute('aria-expanded', rtMg ? 'true' : 'false'); body.hidden = !(can && rtMg);
-  if (!pl.length) { sum.textContent = `실시간 41칸 · 한도 41칸 — ${STATIC ? '저장된 계획 없음(확인 불가)' : '수집 작업 계획을 기다리는 중'}`; names.innerHTML = ''; body.innerHTML = ''; rtStars(); return; }
+  if (!pl.length) { sum.textContent = `실시간 41칸 · 한도 41칸 — ${STATIC ? '저장된 계획 없음(확인 불가)' : '수집 작업 계획을 기다리는 중'}`; names.innerHTML = ''; body.innerHTML = ''; return; }
   const used = pl.filter((r) => r[2] === 'on').reduce((a, r) => a + r[3], 0), on = (k) => pl.filter((r) => r[0] === k && r[2] === 'on');
   const stocks = new Set([...on('UN'), ...on('XR')].map((r) => r[1])).size + (on('IF').length ? 1 : 0);
   sum.innerHTML = `<b>실시간 41칸</b> · 한도 41칸 · 쓰는 칸 <b>${used}</b> · 남은 칸 ${Math.max(0, 41 - used)} · 지금 받는 종목 <b>${stocks}</b>개${w.on ? '' : ` · <span class="mut">${esc(w.why || '꺼짐')}</span>`}${w.managed === false ? ' · <span class="mut">관리 목록을 아직 못 읽어 위쪽 40칸으로 받는 중</span>' : ''}`;
   // 늘 보이는 줄 — 지금 받는 종목 이름 전부(종류별) + 기다리는 것
   const nm = (c) => esc(rtName(c));
-  const un = on('UN'), lines = [];
-  if (un.length) lines.push(`<div class="nl"><b>★ 호가·체결(입출강도) ${un.length}종목 · ${un.length + on('UC').length}칸</b>${un.map((r) => `<span class="nm-on">${nm(r[1])}${rtNow('UC', r[1]) === 'on' ? '' : `<span class="mut">(호가만)</span>`}</span>`).join(' · ')}</div>`);
-  if (on('IF').length) lines.push(`<div class="nl"><b>★ 선물 호가 1칸</b>코스피200 선물</div>`);
+  const un = on('UN'), lines = [], krx = new Set(w.krx || []), onBoard = new Set(cells.filter((x) => x).map((x) => x.c));
+  const unRow = (c) => pl.find((r) => r[0] === 'UN' && r[1] === c) || ['UN', c, 'wait', 1];
+  const lst = (rt.m ? (rt.list || []).map(unRow) : pl.filter((r) => r[0] === 'UN')).filter((r) => r[2] !== 'off');          // 2026-12-14 사용자 "호가 체결창 실시간 수집목록을 글자로" — 관리 목록 전부(받는 것 + 기다리는 것)
+  if (lst.some((r) => !onBoard.has(r[1]) && rtName(r[1]) === r[1])) loadMaster();
+  const tag = (r) => { const t = []; if (r[2] !== 'on') t.push(RT_WHY[r[2]] || r[2]); else if (rtNow('UC', r[1]) !== 'on') t.push('호가만'); if (krx.has(r[1])) t.push('KRX'); if (!onBoard.has(r[1])) t.push('판에 없음'); return t.length ? `<span class="mut">(${t.join('·')})</span>` : ''; };
+  lines.push(`<div class="nl"><b>호가·체결 실시간 수집 목록 ${lst.length}종목 · ${un.reduce((a, r) => a + r[3], 0) + on('UC').reduce((a, r) => a + r[3], 0)}칸</b>${lst.length ? lst.map((r) => `<span class="nm-on${r[2] === 'on' ? '' : ' wait'}">${nm(r[1])}${tag(r)}</span>`).join(' · ') : '<span class="mut">없음 — [관리]에서 종목을 넣으세요</span>'}</div>`);
+  if (on('IF').length) lines.push(`<div class="nl"><b>선물 호가${on('FC').length ? '·체결' : ''} ${on('IF').length + on('FC').length}칸</b>코스피200 선물</div>`);
   if (on('XR').length) lines.push(`<div class="nl"><b>X-Ray 검증(KRX 호가·체결) ${on('XR').length}종목 · ${on('XR').length * 2}칸</b>${on('XR').map((r) => `<span class="nm-on">${nm(r[1])}</span>`).join(' · ')}</div>`);
   if (on('OT').length) lines.push(`<div class="nl"><b>KRX 시간외 호가·체결(기록, 15:40~18:00) ${on('OT').length}종목 · ${on('OT').length * 2}칸</b>${on('OT').map((r) => `<span class="nm-on">${nm(r[1])}</span>`).join(' · ')}</div>`);
-  const wait = pl.filter((r) => r[2] !== 'on' && !(r[0] === 'UC' && rtNow('UN', r[1]) !== 'on'));
+  const wait = pl.filter((r) => r[2] !== 'on' && r[0] !== 'UN' && !(r[0] === 'UC' && rtNow('UN', r[1]) !== 'on'));
   const wl = (r) => `${nm(r[1])}${r[0] === 'UN' ? '' : r[0] === 'UC' ? ' 체결' : r[0] === 'XR' ? ' X-Ray' : r[0] === 'OT' ? ' 시간외' : ''}(${RT_WHY[r[2]] || r[2]})`;
   if (wait.length) lines.push(`<div class="nl wait"><b>지금 안 받음</b>${wait.map(wl).join(' · ')}</div>`);
   names.innerHTML = lines.join('');
-  rtStars();
   if (!(can && rtMg)) { body.innerHTML = ''; return; }
   // 관리 — 넣기·빼기는 매번 관리 비밀번호
   const chip = (r) => {
@@ -602,21 +603,36 @@ function renderRtp() {
     return `<span class="chip ${st}" title="${esc(c)} · ${RT_KIND[k]}">${lab}<button type="button" data-rt-rm="${esc(tok)}" aria-label="${nm(c)} ${RT_KIND[k]} 빼기">×</button></span>`;
   };
   let h = '';
-  const listRows = pl.filter((r) => r[0] === 'UN');
-  h += `<div class="rg"><b>관리 목록(★)</b> ${(rt.list || []).length}종목 — 종목마다 통합 호가+체결 2칸, 앞 종목이 먼저 · × 는 목록에서 빼기</div><div class="chips">${listRows.map(chip).join('') || '<span class="mut">없음</span>'}</div>`;
+  const listRows = rt.m ? (rt.list || []).map(unRow) : pl.filter((r) => r[0] === 'UN');
+  h += `<div class="rg"><b>실시간 수집 목록</b> ${(rt.list || []).length}종목 — 종목마다 호가+체결 2칸, 앞 종목이 먼저 · × 는 목록에서 빼기(아래 100칸에서 빼는 것과는 따로)</div><div class="chips">${listRows.map(chip).join('') || '<span class="mut">없음</span>'}</div>`;
   for (const k of ['UC', 'IF', 'XR']) {
     const rs = pl.filter((r) => r[0] === k && !(k === 'UC' && rtNow('UN', r[1]) !== 'on')); if (!rs.length) continue;
     h += `<div class="rg"><b>${RT_KIND[k]}</b>${k === 'UC' ? ' — 빼면 그 종목은 호가만(입출강도 없음)' : k === 'XR' ? ' — 12/17·12/24 검증 기록(빼면 그 종목 기록이 멈춤)' : ''}</div><div class="chips">${rs.map(chip).join('')}</div>`;
   }
   const inPlan = new Set(pl.map((r) => `${r[0]}:${r[1]}`)), stray = (rt.off || []).filter((t) => !inPlan.has(t));
   if (stray.length) h += `<div class="rg"><b>뺀 등록</b>(지금 계획 밖)</div><div class="chips">${stray.map((t) => { const [k, c] = t.split(':'); return chip([k, c, 'off', 1]); }).join('')}</div>`;
-  const cand = []; for (const c of cells) if (c && kindOf(c) === 's' && !(rt.list || []).includes(c.c) && !cand.some((x) => x.c === c.c)) cand.push(c);
-  h += `<div class="add"><label>이 기기 판 종목 넣기 <select id="rtp-pick">${cand.length ? cand.map((c) => `<option value="${esc(c.c)}">${esc(c.n || c.c)} ${esc(c.c)}</option>`).join('') : '<option value="">넣을 종목 없음(모두 목록에 있음)</option>'}</select></label><button type="button" id="rtp-add"${cand.length ? '' : ' disabled'}>＋ 호가·체결 2칸 넣기</button><span class="mut">남은 칸 ${Math.max(0, 41 - used)}</span></div>`;
-  h += `<p>넣기·빼기는 모든 컴퓨터에 같이 적용되고, 할 때마다 관리 비밀번호를 묻습니다${XSV && XSV.rtpin === false ? ' — <b>아직 비밀번호가 정해지지 않아 처음 넣는 번호가 관리 비밀번호가 됩니다</b>' : ''}. 수집 작업이 몇 초 안에 등록을 바꾸고, 자리가 모자라면 X-Ray 검증 → 체결 순으로 밀립니다. 어느 컴퓨터 판에도 없는 목록 종목은 칸을 쓰지 않습니다(판에 없음).</p>`;
+  h += `<div class="add"><label>종목 넣기 <input id="rtp-q" type="search" inputmode="search" autocomplete="off" placeholder="종목 이름이나 코드" aria-label="실시간 수집 목록에 넣을 종목 이름이나 코드" value="${esc(rtQ)}"></label><span class="mut">남은 칸 ${Math.max(0, 41 - used)} · 100칸 판에 없는 종목도 넣을 수 있음</span></div><div class="chips" id="rtp-res"></div>`;
+  h += `<p>넣기·빼기는 모든 컴퓨터에 같이 적용되고, 할 때마다 관리 비밀번호를 묻습니다${XSV && XSV.rtpin === false ? ' — <b>아직 비밀번호가 정해지지 않아 처음 넣는 번호가 관리 비밀번호가 됩니다</b>' : ''}. 수집 작업이 몇 초 안에 등록을 바꾸고, 자리가 모자라면 X-Ray 검증 → 체결 순으로 밀립니다. 아래 100칸 판에서 종목을 빼도 이 목록에 있으면 수집·기록·입출강도 계산은 계속됩니다. 넥스트레이드에 없는 종목은 KRX 호가·체결로 받습니다(KRX).</p>`;
   body.innerHTML = h;
   body.querySelectorAll('[data-rt-rm]').forEach((b) => b.onclick = () => rtEdit('rm', b.dataset.rtRm));
   body.querySelectorAll('[data-rt-back]').forEach((b) => b.onclick = () => rtEdit('back', b.dataset.rtBack));
-  const ad = $('rtp-add'); if (ad) ad.onclick = () => { const c = $('rtp-pick').value; if (c) rtEdit('add', 'UN:' + c); };
+  const qi = $('rtp-q'); if (qi) { qi.oninput = () => { rtQ = qi.value; rtRes(); }; rtRes(); }
+}
+let rtQ = '';
+function rtRes() {                  // 2026-12-14 실시간 수집 목록에 넣을 종목 찾기 — 이 기기 판 종목 + 종목 목록(코스피·코스닥 주식·ETF·리츠), 이름·코드
+  const box = $('rtp-res'); if (!box) return; const n = norm(rtQ), rt = (XSV && XSV.rt) || {list: []}, has = new Set(rt.list || []), out = [], seen = new Set();
+  const push = (c, nm) => { if (!/^[0-9A-Za-z]{6}$/.test(c) || has.has(c) || seen.has(c) || out.length >= 12) return; seen.add(c); out.push([c, nm]); };
+  if (!n) { for (const c of cells) if (c && kindOf(c) === 's') push(c.c, c.n || c.c); }
+  else {
+    loadMaster();
+    for (const c of cells) if (c && kindOf(c) === 's' && (norm(c.n || '').includes(n) || c.c.toLowerCase().startsWith(n))) push(c.c, c.n || c.c);
+    if (MASTER) { const ex = [], st = [], inc = [];
+      for (let i = 0; i < MASTER.length; i++) { const x = MASTER[i], m = MASTER_N[i], cd = x[0].toLowerCase(); if (m === n || cd === n) ex.push(x); else if (m.startsWith(n) || cd.startsWith(n)) st.push(x); else if (m.includes(n)) inc.push(x); }
+      for (const x of [...ex, ...st, ...inc]) push(x[0], x[1]); }
+  }
+  box.innerHTML = out.length ? out.map(([c, nm]) => `<span class="chip"><span>${esc(nm)} <span class="mut">${esc(c)}</span></span><button type="button" data-rt-add="${esc(c)}" data-nm="${esc(nm)}" aria-label="${esc(nm)} 실시간 수집 목록에 넣기">＋</button></span>`).join('')
+    : `<span class="mut">${n ? (MASTER ? (MASTER.length ? '찾는 종목 없음(이미 목록에 있거나 이름·코드가 다름)' : '종목 목록을 읽지 못함 — 이 기기 판 종목만 찾을 수 있음') : '종목 목록 읽는 중…') : '넣을 종목 없음(판 종목이 모두 목록에 있음) — 이름이나 코드로 찾으세요'}</span>`;
+  box.querySelectorAll('[data-rt-add]').forEach((b) => b.onclick = () => { if (MNAME && !MNAME[b.dataset.rtAdd]) MNAME[b.dataset.rtAdd] = b.dataset.nm; else if (!MNAME) MNAME = {[b.dataset.rtAdd]: b.dataset.nm}; rtEdit('add', 'UN:' + b.dataset.rtAdd); });
 }
 function askRtPin(what, err) {      // 관리 비밀번호 창 — 매번 물음(기억하지 않음). 넣은 값 또는 null
   return new Promise((res) => {
@@ -742,7 +758,7 @@ function upd(i) {
   const now = Date.now(); if (now - (drawn[i] || 0) > 1500) { drawn[i] = now; spark(f(el, 'sp'), key); }
 }
 // 큰 칸 내용(2026-12-14) — 값이 없으면 '확인 불가'와 까닭만(추정으로 채우지 않음)
-const xbNo = (key, what) => STATIC ? '확인 불가 — 저장값에 없음' : rtNow('UN', key) === 'on' || rtNow('UC', key) === 'on' ? `받는 중 — ${what}` : '확인 불가 — 실시간(★) 종목만(위 실시간 41칸 [관리]에서 넣기)';
+const xbNo = (key, what) => STATIC ? '확인 불가 — 저장값에 없음' : rtNow('UN', key) === 'on' || rtNow('UC', key) === 'on' ? `받는 중 — ${what}` : '확인 불가 — 실시간 수집 목록 종목만(위 실시간 41칸 [관리]에서 넣기)';
 function lvHTML(key) {
   const L = LV[key];
   if (!Array.isArray(L) || L.length < 4) return `<h4>호가 10단계</h4><div class="no">${xbNo(key, '수집 작업이 이 종목 10단계 표를 보내면 보임(칸을 저장한 뒤 몇 초, 수집 작업이 옛 토막이면 다음 토막부터)')}</div>`;
@@ -1082,15 +1098,15 @@ function renderSrc() {
   const row = (a, b, cc, d) => `<tr><td>${a}</td><td>${b}</td><td class="n">${cc}</td><td>${d || ''}</td></tr>`;
   $('src').innerHTML = `<table><thead><tr><th>항목</th><th>갱신 주기</th><th class="n">마지막</th><th>출처</th></tr></thead><tbody>
 ${row('종목 가격·등락·거래량·호가 10단계 합', (c.q ? `약 ${c.q}초` : '3초') + (c.q_rest ? ` · 61번째 종목부터는 약 ${c.q_rest}초에 한 번` : ''), qAt ? ago((Date.now() - qAt) / 1000) : '—', '한국투자 여러 종목 시세(통합 KRX+NXT, 30종목씩)')}
-${row('실시간 41칸(통합 호가·선물 호가·통합 체결·X-Ray 검증)', '바뀔 때마다', w.on ? `켜짐 ${w.tot != null ? w.tot : w.n}칸` : esc(w.why || '꺼짐'), '한국투자 실시간(모의투자 키 웹소켓 — 접속 하나에 41칸까지) · 판 위 「실시간 41칸」 [관리]에서 관리 비밀번호로 넣기·빼기(모든 컴퓨터 같이) · ★ 표시 종목')}
+${row('실시간 41칸(통합 호가·선물 호가·통합 체결·X-Ray 검증)', '바뀔 때마다', w.on ? `켜짐 ${w.tot != null ? w.tot : w.n}칸` : esc(w.why || '꺼짐'), '한국투자 실시간(모의투자 키 웹소켓 — 접속 하나에 41칸까지) · 판 위 「실시간 41칸」 [관리]에서 관리 비밀번호로 넣기·빼기(모든 컴퓨터 같이) · 판 위 수집 목록에 이름이 적힌 종목')}
 ${row('종목 칸 입출강도·세력강도', '1초(호가가 바뀔 때 계산) · 정규장만', s.xb ? `${s.xb.n}종목 계산 중` : '—', '통합 호가·체결로 X-Ray 검증과 같은 덩어리 계산 · 세력 기준은 종목별(기본: 전 한 달 하루 평균 거래대금 0.05%, 10호가) — 칸을 눌러 자세히 창에서 바꿈')}
-${row('큰 칸 내용 — 호가 10단계 표', '1초(바뀐 종목만)', Object.keys(LV).length ? `${Object.keys(LV).length}종목` : '—', "어느 기기든 칸 내용에 '호가 10단계'가 보이는 실시간(★) 종목만 — 통합 호가 가격·잔량 10단계")}
+${row('큰 칸 내용 — 호가 10단계 표', '1초(바뀐 종목만)', Object.keys(LV).length ? `${Object.keys(LV).length}종목` : '—', "어느 기기든 칸 내용에 '호가 10단계'가 보이는 실시간 수집 목록 종목만 — 통합 호가 가격·잔량 10단계")}
 ${row('큰 칸 내용 — 세력 매수 가격', '15초', Object.keys(PA).length ? `${Object.keys(PA).length}종목` : '—', '오늘 호가에 깔려 있다 체결된 세력 주문의 값별 수량·평균 매수가·평균 매도가 — 통합 체결(입출강도)을 받는 종목')}
 ${row('큰 칸 내용 — 매물대 표(실제 거래가격별)', '15초(표가 보이는 종목) · 120초(체결 받는 종목 전부)', Object.keys(VP).length ? `${Object.keys(VP).length}종목` : '—', '통합 체결을 값별로 쌓음(오늘 하루) — 거래량·매수 체결·매도 체결·세력 주문 체결 · 넥스트레이드에 없는 종목은 KRX 체결')}
 ${row('큰 칸 내용 — 입출강도·세력강도 추이', '2분 눈금 · 120초마다(그 사이는 이 화면이 받은 값)', Object.keys(SX).length ? `${Object.keys(SX).length}종목` : '—', '15초마다 본 값의 분별 마지막 값 — 최근 20시간')}
 ${row('전 한 달 하루 평균 거래대금(세력 기준용)', '하루 한 번(종목마다)', s.xb ? `${s.xb.adv}종목` : '—', '한국투자 일봉 거래대금(통합, 안 되면 KRX) 합 ÷ 거래일 수')}
 ${row('X-Ray 검증 10종목 호가 10단계·체결', '바뀔 때마다(정규장 08:59~15:31) · 계산 값 3초', w.xr_n ? `켜짐 ${w.xr_n}건` : '꺼짐(정규장 밖)', '한국투자 실시간 호가·체결(모의 키 웹소켓, KRX) — 검증 종목 칸을 누르면 자세히 창에 X-Ray')}
-${row('★ 종목 통합·시간외 기록(파일)', '받는 대로 · 08:00~20:00(통합 KRX+넥스트레이드) · 15:40~18:00(KRX 시간외 호가·체결)', w.ot_n ? `시간외 켜짐 ${w.ot_n}칸` : '—', '판이 받는 ★ 종목 통합 호가·체결과 남는 칸의 KRX 시간외를 그대로 적어 장 뒤 GitHub 릴리스(rtrec-달)에 올림 — 판 표시에는 안 씀')}
+${row('수집 목록 종목 통합·시간외 기록(파일)', '받는 대로 · 08:00~20:00(통합 KRX+넥스트레이드) · 15:40~18:00(KRX 시간외 호가·체결)', w.ot_n ? `시간외 켜짐 ${w.ot_n}칸` : '—', '수집 목록 종목 통합 호가·체결과 남는 칸의 KRX 시간외를 그대로 적어 장 뒤 GitHub 릴리스(rtrec-달)에 올림 — 판 표시에는 안 씀')}
 ${row('외국계 창구 순매수(종목)', '위쪽 41칸 약 90초 · 나머지 약 5분', '—', '한국투자 회원사(외국계 합계)')}
 ${row('프로그램 순매수(종목)', '같은 주기', '—', '한국투자 종목 프로그램 매매(통합)')}
 ${row('외국인·기관 가집계(종목)', '09:30·10:00·11:20·13:20·14:30 뒤', esc(s.est_at || '—'), '한국투자 종목별 외인기관 추정가집계')}
@@ -1457,7 +1473,7 @@ function szRenderDet() {
 ${ok ? `<div class="szrow"><label><input type="radio" name="sz-m" value="a"${man ? '' : ' checked'}> 크기에 맞춰 자동</label><label><input type="radio" name="sz-m" value="m"${man ? ' checked' : ''}> 직접 고르기</label></div>
 <div class="szrow" id="sz-ks">${[...SHOW_ALL].map((x) => `<label><input type="checkbox" data-k="${x}"${ok.includes(x) ? '' : ' disabled'}> ${SHOW_NM[x]}</label>`).join('')}</div>` : '<p class="mut sm">이 칸(통합 결론·세계 지수)은 크기만 바꿉니다 — 안의 그림·글자가 칸 크기에 맞춰 커집니다.</p>'}
 <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end"><span class="msg" id="sz-msg" aria-live="polite"></span><button type="button" class="pri" id="sz-ok">크기·내용 저장</button></div>
-<p class="mut sm">이 기기에만 저장됩니다. 자동은 넓이(가로×세로) 2칸부터 큰 차트, 4칸부터 호가 10단계, 6칸부터 입출강도 추이·세력 매수 가격·매물대 표, 9칸부터 투자자 수급까지 보입니다. 호가 10단계·입출강도 추이·세력 매수 가격·매물대 표는 실시간(★) 종목만 값이 있고, 종목이 아닌 칸은 큰 차트만(코스피200 선물은 입출강도 추이도) 고를 수 있습니다. 큰 칸에 덮이는 뒤 칸은 다음 빈자리로 밀립니다.</p>`;
+<p class="mut sm">이 기기에만 저장됩니다. 자동은 넓이(가로×세로) 2칸부터 큰 차트, 4칸부터 호가 10단계, 6칸부터 입출강도 추이·세력 매수 가격·매물대 표, 9칸부터 투자자 수급까지 보입니다. 호가 10단계·입출강도 추이·세력 매수 가격·매물대 표는 실시간 수집 목록 종목만 값이 있고, 종목이 아닌 칸은 큰 차트만(코스피200 선물은 입출강도 추이도) 고를 수 있습니다. 큰 칸에 덮이는 뒤 칸은 다음 빈자리로 밀립니다.</p>`;
   const W = $('sz-w'), H = $('sz-h'), cur = () => sized(c, +W.value, +H.value), isMan = () => { const m = box.querySelector('input[name="sz-m"]:checked'); return !!m && m.value === 'm'; };
   const sync = (keep) => { if (!ok) return; const mm = isMan(), a = mm ? (keep ? null : showOf(c)) : showOf(Object.assign(cur(), {s: undefined})); box.querySelectorAll('#sz-ks input').forEach((b) => { if (a != null) b.checked = a.includes(b.dataset.k); b.disabled = !mm || !ok.includes(b.dataset.k); }); };
   sync(false); W.onchange = H.onchange = () => sync(true); box.querySelectorAll('input[name="sz-m"]').forEach((b) => { b.onchange = () => sync(true); });
@@ -1554,7 +1570,7 @@ async function save(next, why) {
 function removeAt(i) { if (!cells[i]) return; const nm = cells[i].n || cells[i].c; const next = cells.slice(); next[i] = null; save(next, `${i + 1}번 ${nm} 뺌`); }
 
 // ── 넣기(검색) ──
-let MASTER = null, MASTER_N = null, addIdx = null;
+let addIdx = null;
 // 2026-12-10 사용자 "미국 종목 추가" — 나스닥·뉴욕·아멕스 주식·ETF·ADR 전부(data/us_master.json, 처음 찾을 때 한 번 읽음). [기호, 한국어 이름, 영어 이름, 거래소, 종류]
 let USM = null, USM_N = null, USM_L = null;
 const usSym = (code) => String(code).slice(2).replace(/_/g, '/');
@@ -1571,7 +1587,6 @@ async function openAdd(i) {
   loadUS();
   if (!MASTER) { try { const r = await fetch('data/master.json', {cache: 'force-cache'}); const j = await r.json(); MASTER = j.s || []; MASTER_N = MASTER.map((s) => norm(s[1])); renderRes($('da-q').value); } catch (e) { MASTER = []; MASTER_N = []; renderRes($('da-q').value); } }
 }
-const norm = (t) => String(t).toLowerCase().replace(/\s+/g, '');
 const KIND_ORD = {'주식': 0, '리츠': 1, 'ETF': 2};
 function hl(name, words) {        // 이름에서 찾은 낱말을 굵게(띄어쓰기·대소문자 무시) — 노랑 바탕은 쓰지 않음
   const raw = String(name); if (!words.length) return esc(raw);
