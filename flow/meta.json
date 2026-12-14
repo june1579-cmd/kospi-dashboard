@@ -914,6 +914,11 @@
    }
   },
   "calls_now": 20851,
-  "errors_now": 452
+  "errors_now": 452,
+  "rows": 1418,
+  "calls": 21511,
+  "errors": 461,
+  "sides": "x 5초·prog 30초·opt 60초·spread 60초",
+  "spread_rows": 165
  }
 }
