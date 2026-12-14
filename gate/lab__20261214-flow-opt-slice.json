@@ -1,0 +1,17 @@
+{
+ "branch": "lab/20261214-flow-opt-slice",
+ "sha": "3a35b7c65f",
+ "at": "2026-12-14 22:51 KST",
+ "verdict": "held",
+ "reasons": [
+  "잠금·문법·시운전 통과. 전후 성적 비교 시험은 2단계에서 붙으므로 자동 반영은 아직 하지 않음"
+ ],
+ "files": [
+  "reach/flow.py"
+ ],
+ "locked": [],
+ "outside": [],
+ "syntax": [],
+ "dry": null,
+ "ahead": 1
+}
