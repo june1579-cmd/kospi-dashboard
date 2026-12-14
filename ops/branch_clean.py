@@ -52,9 +52,13 @@ def clean(items, dry, today):
         if protected(b): row['status'] = '거부(자료 가지·main)'; out.append(row); continue
         sha = ref_sha('heads', b)
         if not sha: row['status'] = '이미 없음'; out.append(row); continue
-        row['sha'] = sha; tag = f'archive/{b}-{today}'; row['tag'] = tag
-        t = ref_sha('tags', tag)
-        if t and t != sha: row['status'] = f'멈춤: 같은 이름 태그가 다른 커밋({t[:7]})을 가리킴'; out.append(row); continue
+        row['sha'] = sha; tag, t = '', None
+        # 같은 날 되살렸다 다시 지우는 경우(가지에 새 커밋이 생김) 같은 이름 태그가 다른 커밋을 가리키면 -2·-3… 을 붙인다(옛 태그는 그대로) — 2026-12-14 keycheck
+        for k in range(1, 10):
+            tg = f'archive/{b}-{today}' + (f'-{k}' if k > 1 else ''); tt = ref_sha('tags', tg)
+            if tt is None or tt == sha: tag, t = tg, tt; break
+        row['tag'] = tag
+        if not tag: row['status'] = '멈춤: 오늘 보관 태그 이름 9개가 모두 다른 커밋을 가리킴'; out.append(row); continue
         if dry: row['status'] = '시험(지우지 않음)' + (' · 태그 있음' if t else ''); out.append(row); continue
         if not t: gh('-X', 'POST', f'repos/{REPO}/git/refs', '-f', f'ref=refs/tags/{tag}', '-f', f'sha={sha}')
         if ref_sha('tags', tag) != sha: row['status'] = '멈춤: 보관 태그 확인 실패(지우지 않음)'; out.append(row); continue
@@ -69,10 +73,10 @@ def restore(b, names):
     if b not in names or protected(b): row['status'] = '거부(목록에 없는 가지)'; return [row]
     if ref_sha('heads', b): row['status'] = '이미 있음'; return [row]
     tags = gh(f'repos/{REPO}/git/matching-refs/tags/archive/{b}-', ok404=True) or []
-    pat = re.compile(rf'^refs/tags/archive/{re.escape(b)}-(\d{{8}})$')
-    tags = sorted((m.group(1), t['object']['sha'], t['ref'][10:]) for t in tags if (m := pat.match(t['ref'])))
+    pat = re.compile(rf'^refs/tags/archive/{re.escape(b)}-(\d{{8}})(?:-(\d))?$')
+    tags = sorted((m.group(1), int(m.group(2) or 1), t['object']['sha'], t['ref'][10:]) for t in tags if (m := pat.match(t['ref'])))
     if not tags: row['status'] = '보관 태그 없음'; return [row]
-    _, sha, tag = tags[-1]; row.update(sha=sha, tag=tag)
+    _, _, sha, tag = tags[-1]; row.update(sha=sha, tag=tag)
     try: gh('-X', 'POST', f'repos/{REPO}/git/refs', '-f', f'ref=refs/heads/{b}', '-f', f'sha={sha}')
     except RuntimeError as e:   # 워크플로 파일이 main 과 다른 가지는 실행 토큰으로 만들 수 없음 — 손으로(머리말)
         row['status'] = '멈춤: 되살리기 거부(실행 토큰 — 워크플로 파일이 다른 가지) · 손으로: git push origin ' + f"'{tag}^{{commit}}:refs/heads/{b}'" + f' · {str(e)[-80:]}'; return [row]
