@@ -27,7 +27,7 @@
   python watch/rt.py --mode night --until 01:58 --out _out
   python watch/rt.py --once                      한 바퀴 조회해 요약만 찍음(시험, 중계에 보내지 않음)
 """
-import argparse, asyncio, csv, json, math, os, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import argparse, asyncio, csv, io, json, math, os, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
 from collections import defaultdict, deque
 from datetime import date, datetime, timedelta, timezone
 
@@ -930,7 +930,8 @@ class UNRec:
             ms = int((time.time() + 9 * 3600) % 86400 * 1000); c = r[0]
             self._file(); key = (tr, c)
             if self.raw_n.get(key, 0) < 2: self.raw_n[key] = self.raw_n.get(key, 0) + 1; self._w(f'R,{ms},{tr},' + '^'.join(r))
-            if tr == 'H0UNASP0' and len(r) > 53:
+            k_ = {'H0STASP0': 'H0UNASP0', 'H0STCNT0': 'H0UNCNT0'}.get(tr, tr)      # 넥스트레이드에 없는 종목은 KRX 값이 곧 통합 값 — 같은 줄 모양(R 줄에는 받은 TR 그대로)
+            if k_ == 'H0UNASP0' and len(r) > 53:
                 lv = [(f'a{i + 1}', r[3 + i], r[23 + i]) for i in range(10)] + [(f'b{i + 1}', r[13 + i], r[33 + i]) for i in range(10)]
                 head = f'{ms},{c},{r[1]},{r[2]},{r[53]},{r[43]},{r[44]}'
                 prev = self.last.get(c)
@@ -939,7 +940,7 @@ class UNRec:
                 else:
                     self._w('A,' + head + ',' + ';'.join(f'{k}:{p}:{q}' for (k, p, q), (_, p0, q0) in zip(lv, prev) if p != p0 or q != q0)); self.n['A'] += 1
                 self.last[c] = lv
-            elif tr == 'H0UNCNT0' and len(r) > 21:
+            elif k_ == 'H0UNCNT0' and len(r) > 21:
                 ext = ','.join(r[i] if len(r) > i else '' for i in (43, 44, 46))
                 self._w(f'T,{ms},{c},{r[1]},{r[2]},{r[12]},{r[13]},{r[21]},{r[10]},{r[11]},{r[18]},{ext}'); self.n['T'] += 1
             elif tr == 'H0STOAA0' and len(r) > 49:
@@ -1185,7 +1186,7 @@ class XRBoard(XRLive):
                 'tr': rd(fl(tb, ts)), 'tc': rd(fl(S_.cum_b, S_.cum_s)), 'th': round(S_.th) if S_.th else None,
                 'm': o['m'], 'v': o['v'], 'n': o['n'], 'adv': round(a['adv']) if a.get('adv') else None, 'an': a.get('n'), 'am': a.get('mk'),
                 'ok': round(q['trade_vol'] / q['acml_vol'], 3) if q['acml_vol'] > 0 else None, 'u': rd(S_.u_share(S_.lv)), 'p': XA.mid(S_.lv),
-                'hc': S_.hcls, 'rs': q['resync']}
+                'hc': S_.hcls, 'rs': q['resync'], 'fd': 'K' if c in KX['cnt'] else 'U'}
 
     def snap(self):
         """종목별 지금 값 — q·_u 글의 xf. 알림(al_tick)이 쓰는 입출강도도 여기서 함께 적어 둠"""
@@ -1514,11 +1515,58 @@ async def night_fut_loop(A, H):
 
 def ws_count(cur):
     """웹소켓 등록 수 — 판 칸(n: 통합 호가·선물 호가), 통합 체결(uc_n: 입출강도용), X-Ray 검증 기록(xr_n), 시간외 기록(ot_n)을 따로(판 화면의 '위쪽 40칸 호가 즉시 N건'에 섞이지 않게)"""
-    xr = sum(1 for tr, c in cur if tr in ('H0STASP0', 'H0STCNT0') and c in XR.set)
-    uc = sum(1 for tr, c in cur if tr == 'H0UNCNT0')
+    kb = lambda tr, c: (tr == 'H0STASP0' and c in KX['asp']) or (tr == 'H0STCNT0' and c in KX['cnt'])     # 넥스트레이드에 없는 ★ 종목의 KRX 등록 = 판 칸
+    xr = sum(1 for tr, c in cur if tr in ('H0STASP0', 'H0STCNT0') and c in XR.set and not kb(tr, c))
+    uc = sum(1 for tr, c in cur if tr == 'H0UNCNT0' or (tr == 'H0STCNT0' and c in KX['cnt']))
     ot = sum(1 for tr, c in cur if tr in ('H0STOAA0', 'H0STOUP0'))
     fc = sum(1 for tr, c in cur if tr == 'H0IFCNT0')
     S.ws['n'] = len(cur) - xr - uc - ot - fc; S.ws['xr_n'] = xr; S.ws['uc_n'] = uc; S.ws['ot_n'] = ot; S.ws['fc_n'] = fc; S.ws['tot'] = len(cur)
+
+
+# ───────────────────────── 넥스트레이드에 없는 종목은 KRX 호가·체결로(2026-12-14 09:28 첫 장중 확인) ─────────────────────────
+#   확인: 관리 목록 10종목 중 5종목(주성엔지니어링·삼성전자우·디앤디파마텍·아이씨티케이·엑스게이트)은 통합 호가·체결(H0UNASP0·H0UNCNT0)이 한 줄도 안 와 입출강도 값이 없었음.
+#   시험(watch/probe_nx.py): 그 5종목만 한국투자 넥스트레이드 종목 마스터에 없고 시장 구분 NX 현재가가 0 → 통합 실시간은 넥스트레이드 종목만 보냄.
+#   → 넥스트레이드에 없는 종목은 KRX 호가·체결(H0STASP0·H0STCNT0)로 받아 같은 계산·기록에 넣는다(넥스트레이드 거래가 없으니 KRX = 통합, 칸 수도 같음).
+#   ① 넥스트레이드 종목 마스터(공개 파일)에 없으면 KRX ② 마스터를 못 받았거나 마스터와 달리 통합 글이 안 오면(50초 넘게 거래량은 느는데 통합 글 없음) KRX 로 바꿈.
+#   X-Ray 검증 종목과 겹치면 같은 등록을 같이 씀(칸을 두 번 세지 않음). 검증(xray/) 기록·계산은 그대로.
+NXT_SRC = ('https://new.real.download.dws.co.kr/common/master/nxt_kospi_code.mst.zip', 'https://new.real.download.dws.co.kr/common/master/nxt_kosdaq_code.mst.zip')
+NXT = {'set': None, 'at': 0.0}
+KRX_ONLY = set()                                   # ② 통합 글이 안 와서 KRX 로 바꾼 종목(이 작업 동안)
+UN_SEEN = {}                                       # 코드 → 통합 호가·체결을 처음 받은 때
+UN_WAIT = {}                                       # 코드 → (지켜보기 시작한 때, 그때 누적 거래량)
+KX = {'asp': set(), 'cnt': set(), 'xr': set()}     # 지금 KRX 로 받는 판 종목(호가 / 체결) · X-Ray 검증 등록 중인 종목 — parse_ws 가 봄
+
+
+def nxt_load():
+    """넥스트레이드 종목 코드(한국투자 공개 마스터 2개). 못 받으면 None 그대로 — 그때는 ②만"""
+    NXT['at'] = time.time(); got = set()
+    try:
+        for u in NXT_SRC:
+            raw = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'watch-rt'}), timeout=20).read()
+            z = zipfile.ZipFile(io.BytesIO(raw)); t = z.read(z.namelist()[0]).decode('cp949', errors='replace')
+            got |= {x[0:9].strip() for x in t.splitlines() if len(x) > 30}
+    except Exception as e:
+        log('넥스트레이드 종목 목록 못 받음 — 통합 글이 안 오는 종목만 KRX 로', type(e).__name__, str(e)[:60]); return False
+    if len(got) < 100 or '005930' not in got: log('넥스트레이드 종목 목록이 이상함(쓰지 않음)', len(got)); return False
+    NXT['set'] = got; S.ws_resync = True; log(f'넥스트레이드 종목 {len(got)}개 읽음'); return True
+
+
+def krx_feed(c):
+    s = NXT['set']
+    return c in KRX_ONLY or (s is not None and c not in s)
+
+
+def un_quiet(un_on, m):
+    """통합으로 등록했는데 통합 글이 한 줄도 안 온 종목 찾기 — 정규장에 50초 넘게 거래량(3초 조회)은 느는데 통합 글이 없으면 KRX 로"""
+    if not (9 * 60 + 1 <= m < 15 * 60 + 20) or not S.ws.get('on'): UN_WAIT.clear(); return
+    tnow = time.time()
+    for c in un_on:
+        if c in KRX_ONLY or c in UN_SEEN: UN_WAIT.pop(c, None); continue
+        with S.lock: v = (S.q.get(c) or {}).get('v')
+        w = UN_WAIT.get(c)
+        if w is None: UN_WAIT[c] = (tnow, v); continue
+        if tnow - w[0] >= 50 and v is not None and w[1] is not None and v > w[1]:
+            KRX_ONLY.add(c); UN_WAIT.pop(c, None); log('통합 글이 안 옴 → KRX 호가·체결로 바꿈', c)
 
 
 # ───────────────────────── 모의 키 웹소켓(실시간 41칸) ─────────────────────────
@@ -1537,25 +1585,34 @@ def want_subs(A, H):
     def put(kind, code, subs, live):
         if f'{kind}:{code}' in off: plan.append([kind, code, 'off', len(subs)]); return False
         if not (day and live): plan.append([kind, code, 'idle', len(subs)]); return False
-        if room[0] < len(subs): plan.append([kind, code, 'full', len(subs)]); return False
-        out.extend(subs); room[0] -= len(subs); plan.append([kind, code, 'on', len(subs)]); return True
+        new = [x for x in subs if x not in out]                               # 이미 받는 등록(넥스트레이드에 없는 ★ 종목 + X-Ray 검증)은 칸을 다시 쓰지 않음
+        if room[0] < len(new): plan.append([kind, code, 'full', len(subs)]); return False
+        out.extend(new); room[0] -= len(new); plan.append([kind, code, 'on', len(new)]); return True
 
     src = list(dict.fromkeys(rt_.get('list') or [])) if managed else top
-    un_on = []
+    un_quiet([c for k_, c, st_, _ in (S.ws.get('plan') or []) if k_ == 'UN' and st_ == 'on'], m)
+    un_on = []; kx_a, kx_c, xr_on = set(), set(), set()
     for c in src:
         if c not in stocks: plan.append(['UN', c, 'nob', 1]); continue          # 관리 목록에 있지만 어느 기기 판에도 없음 — 칸을 쓰지 않음
-        if put('UN', c, [('H0UNASP0', c)], True): un_on.append(c)
+        kx = krx_feed(c)                                                      # 넥스트레이드에 없는 종목 — KRX 호가·체결
+        if put('UN', c, [('H0STASP0' if kx else 'H0UNASP0', c)], True):
+            un_on.append(c)
+            if kx: kx_a.add(c)
     if_on = False
     if 'K200F' in sp:
         live = 8 * 60 + 45 <= m < 15 * 60 + 46
         if_on = put('IF', 'K200F', [('H0IFASP0', front_code()[0] if live else '')], live)
-    for c in un_on: put('UC', c, [('H0UNCNT0', c)], True)
+    for c in un_on:
+        if put('UC', c, [('H0STCNT0' if c in kx_a else 'H0UNCNT0', c)], True) and c in kx_a: kx_c.add(c)
     if UR.dir and OT_ON[0] <= m < OT_ON[1]:                                 # 2026-12-13 KRX 시간외(장후 종가·단일가) 호가·체결 — ★ 종목, 기록에만
         for c in un_on: put('OT', c, [('H0STOAA0', c), ('H0STOUP0', c)], True)
-    for c in XR.codes: put('XR', c, [('H0STASP0', c), ('H0STCNT0', c)], bool(XR.f) and 8 * 60 + 59 <= m < 15 * 60 + 31)
+    for c in XR.codes:
+        if put('XR', c, [('H0STASP0', c), ('H0STCNT0', c)], bool(XR.f) and 8 * 60 + 59 <= m < 15 * 60 + 31): xr_on.add(c)
     if 'K200F' in sp:                                                       # 2026-12-13 선물 입출강도 — 선물 체결(호가는 위 IF 칸). 맨 뒤라 자리가 남을 때만(X-Ray 검증 12/15 끝나면 늘 남음)
         live = 8 * 60 + 45 <= m < 15 * 60 + 46
         put('FC', 'K200F', [('H0IFCNT0', front_code()[0] if live else '')], live and if_on)
+    KX['asp'], KX['cnt'], KX['xr'] = kx_a, kx_c, xr_on
+    if sorted(kx_a) != S.ws.get('krx'): S.ws['krx'] = sorted(kx_a); S.plan_dirty = True
     XB.set_want({c for k_, c, st_, _ in plan if k_ == 'UC' and st_ == 'on'})
     if plan != S.ws.get('plan'): S.ws['plan'] = plan; S.plan_dirty = True
     S.ws['room'] = room[0]; S.ws['managed'] = managed
@@ -1568,8 +1625,17 @@ def parse_ws(msg):
     f = body.split('^'); n = max(1, int(cnt or 1)); w = len(f) // n
     for i in range(n):
         r = f[i * w:(i + 1) * w]
-        if tr in ('H0STASP0', 'H0STCNT0') and r and r[0] in XR.set:   # X-Ray 검증 기록만(판 표시값에는 안 씀)
-            XR.on(tr, r); XL.on(tr, r); S.ws['xr'] = S.ws.get('xr', 0) + 1; continue
+        if tr in ('H0STASP0', 'H0STCNT0') and r and (r[0] in KX['xr'] or r[0] in KX['asp'] or r[0] in KX['cnt']):
+            xr_ = r[0] in KX['xr']
+            if xr_: XR.on(tr, r); XL.on(tr, r); S.ws['xr'] = S.ws.get('xr', 0) + 1      # X-Ray 검증 기록(판 표시값에는 안 씀)
+            if tr == 'H0STCNT0':
+                if r[0] in KX['cnt']: UR.on(tr, r); XB.on('H0UNCNT0', r); S.ws['uc'] = S.ws.get('uc', 0) + 1     # 넥스트레이드에 없는 ★ 종목 — KRX 체결을 통합 체결 자리에
+            elif r[0] in KX['asp'] and len(r) > 53:                                                              # KRX 호가를 통합 호가 자리에(칸 호가 + 입출강도 + 기록)
+                t = r[1]; set_ob(r[0], fnum(r[43]), fnum(r[44]), fnum(r[3]), fnum(r[13]), 'w', f'{t[:2]}:{t[2:4]}:{t[4:6]}')
+                XB.on('H0UNASP0', r); UR.on(tr, r)
+            if not xr_: S.ws['msgs'] = S.ws.get('msgs', 0) + 1
+            continue
+        if tr in ('H0UNCNT0', 'H0UNASP0') and r and r[0] not in UN_SEEN: UN_SEEN[r[0]] = time.time()
         if tr == 'H0UNCNT0':                                           # 통합 체결 — 입출강도 계산 + ★ 종목 기록
             UR.on(tr, r); XB.on(tr, r); S.ws['uc'] = S.ws.get('uc', 0) + 1; continue
         if tr in ('H0STOAA0', 'H0STOUP0'):                             # KRX 시간외 호가·체결 — 기록에만(2026-12-13)
@@ -1923,6 +1989,9 @@ def alert_loop(A):
         if XS['need'] or time.time() - XS['at'] > 60:                              # 2026-12-13 종목별 세력 기준·실시간 41칸(읽기는 보내는 쪽 키 없이)
             try: xs_load()
             except Exception as e: log('세력 기준 읽기 오류', type(e).__name__, str(e)[:80])
+        if A.mode == 'day' and NXT['set'] is None and time.time() - NXT['at'] > 300:               # 넥스트레이드 종목 목록을 못 받았으면 5분마다 다시
+            try: nxt_load()
+            except Exception as e: log('넥스트레이드 종목 목록 오류', type(e).__name__)
         if not RKEY: continue
         try: al_tick()
         except Exception as e: log('목표가 확인 오류', type(e).__name__, str(e)[:80]); time.sleep(5)
@@ -2153,6 +2222,7 @@ def main():
     if A.mode == 'day' and not A.once: XR.load(); XR.open(A.out); XL.load(XR.codes)                # X-Ray 검증 기록(2026-12-11)
     if A.mode == 'day' and not A.once: UR.open(A.out)                                              # ★ 종목 통합·시간외 기록(2026-12-13)
     XB.boot()                                                                                     # 2026-12-13 관심 100칸 입출강도
+    if A.mode == 'day' and not A.once: nxt_load()                                                  # 2026-12-14 넥스트레이드에 없는 종목은 KRX 호가·체결로
     FB.boot()                                                                                     # 2026-12-13 선물·야간선물 입출강도
     t = threading.Thread(target=rest_loop, args=(k, A, H), daemon=True); t.start()
     threading.Thread(target=alert_loop, args=(A,), daemon=True).start()       # 2026-12-10 목표가 알림(카카오톡)
