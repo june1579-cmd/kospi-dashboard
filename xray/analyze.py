@@ -134,6 +134,7 @@ class Stock:
         self.th = None; self.th_src = None    # 종목별 자동 세력값(원) · 'h' 앞선 기록 날들로 · 'w' 그날 그 시각까지로 · 'u' 사용자가 정함(관심 100칸)
         self.lvn = 5                          # '5호가판'(force5·flow5 칸) 호가 수 — 검증은 5(키움 도움말), 관심 100칸 입출강도는 사용자가 1~10
         self.eh = [0] * B_N; self.n_ent = 0   # 그날 나눠 본 진입 금액 칸별 건수(다음 날 기준의 재료)
+        self.pb = None; self.pbt = [0.0] * 4  # 관심 100칸 '세력 매수 가격'(2026-12-14)만 씀: 가격 → [세력 매수 주문 체결량, 세력 매도 주문 체결량] · 합 [매수 수량, 매수 금액, 매도 수량, 매도 금액]. 검증에서는 None(아무것도 안 함)
 
     def set_hist(self, h):
         if h and sum(h) >= MIN_HIST: self.th, self.th_src = hq(h), 'h'
@@ -194,11 +195,15 @@ class Stock:
         big = [0.0] * 10         # 자동 문턱 매수힘·매도힘, 고정 5천만·2천만·1억 원 매수·매도, 자동 문턱 5호가 안 매수·매도(키움 도움말: 5호가까지 분석)
         thr = (self.th, V_FIX, V_ALT[0], V_ALT[1])
 
-        def put(buy, qty, orig, p, in5):
+        def put(buy, qty, orig, p, in5, fill=False):
             v = orig * p
             for i, th in enumerate(thr):
                 if th is not None and v >= th: big[2 * i + (0 if buy else 1)] += qty
-            if in5 and self.th is not None and v >= self.th: big[8 + (0 if buy else 1)] += qty
+            if in5 and self.th is not None and v >= self.th:
+                big[8 + (0 if buy else 1)] += qty
+                if fill and self.pb is not None:          # 깔려 있던 세력 주문이 체결됨 — buy(매수 쪽 힘) = 매도 주문이 체결(세력이 판 값), 아니면 매수 주문이 체결(세력이 산 값)
+                    row = self.pb.setdefault(p, [0.0, 0.0]); k = 1 if buy else 0
+                    row[k] += qty; self.pbt[2 * k] += qty; self.pbt[2 * k + 1] += qty * p
 
         for s, fills in (('a', fb), ('b', fs)):
             m0, m1 = side(self.lv, s), side(lv, s)
@@ -215,7 +220,7 @@ class Stock:
                 if not (lo <= p <= hi): continue
                 d = m1.get(p, 0.0) - m0.get(p, 0.0); f = fills.get(p, 0.0)
                 if f > 0:
-                    for take, orig in self._consume(s, p, f): put(s == 'a', take, orig, p, in5(p))        # 매도 덩어리가 체결되면 매수 쪽 힘
+                    for take, orig in self._consume(s, p, f): put(s == 'a', take, orig, p, in5(p), True)  # 매도 덩어리가 체결되면 매수 쪽 힘
                 x = d + f
                 if x > 1e-9:
                     self._add(s, p, x); self.eh[hbin(x * p)] += 1; self.n_ent += 1; put(s == 'b', x, x, p, in5(p))                                    # 매수호가 진입 = 매수 쪽 힘

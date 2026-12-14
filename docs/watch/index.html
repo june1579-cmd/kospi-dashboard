@@ -67,7 +67,7 @@ dialog.wd h3.alh{margin:14px 0 2px;font-size:14px}dialog.wd .alrow .kmr{display:
 dialog.wd .alrow label{display:inline-flex;align-items:center}
 </style>
 <div class="top">
-  <div><h1>관심 100칸</h1><p class="mut sm" style="margin:2px 0 0"><span id="g-shape">한 줄 5칸 × 20줄</span> — 칸마다 종목·지수·선물·미국 종목·세계 지수·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·입출강도(종목 — 세력 주문 흐름, 그 밖은 호가 10단계 합)를 봅니다 · 칸 구성은 기기(브라우저)마다 따로 저장 · 칸은 끌어서 옮김(휴대폰은 꾹 누른 뒤) · 이름을 누르면 네이버 증권 차트(새 탭)</p></div>
+  <div><h1>관심 100칸</h1><p class="mut sm" style="margin:2px 0 0"><span id="g-shape">한 줄 5칸 × 20줄</span> — 칸마다 종목·지수·선물·미국 종목·세계 지수·통합 결론을 넣고 빼며 실시간 가격·투자자별 수급·입출강도(종목 — 세력 주문 흐름, 그 밖은 호가 10단계 합)를 봅니다 · 칸 구성은 기기(브라우저)마다 따로 저장 · 칸은 끌어서 옮김(휴대폰은 꾹 누른 뒤) · 칸 크기는 오른쪽 아래 모서리를 끌거나 칸을 눌러 '칸 크기·보이는 내용'에서(휴대폰) · 이름을 누르면 네이버 증권 차트(새 탭)</p></div>
   <div class="bar"><label class="cols" title="한 줄에 보일 칸 수(1~20) — 이 기기에 저장">한 줄 <select id="b-cols" aria-label="한 줄 칸 수"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select>칸</label><button type="button" id="b-edit" aria-pressed="false">편집</button><button type="button" id="b-dev" title="이 기기 목록 코드·다른 기기 목록 가져오기">이 기기</button><button type="button" id="b-al" title="목표가 알림 · 목소리 · 속도">알림</button><button type="button" id="b-pin">비밀번호</button><button type="button" id="b-theme" aria-label="밝기 바꾸기">밝기</button></div>
 </div>
 <p class="snap" id="snap" hidden></p>
@@ -76,7 +76,7 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 <section class="rtp" id="rtp" aria-label="실시간 41칸"><div class="rtp-h"><span id="rtp-sum">실시간 41칸 — 읽는 중</span><button type="button" id="rtp-mg" aria-expanded="false" hidden>관리</button></div><div id="rtp-names"></div><div id="rtp-body" hidden></div></section>
 <p class="al-tap" id="al-tap" hidden>🔔 목소리는 이 화면을 한 번 누른 뒤부터 나옵니다(브라우저 규칙) — '카톡'을 켠 목표는 누르지 않아도 카카오톡으로 갑니다. 누르지 않아도 목소리가 나는 창은 [알림] → '알림 창 받기'.</p>
 <div class="al-log" id="al-log" aria-live="assertive"></div>
-<p class="edit-tip" id="edit-tip" hidden>편집 중 — 빈칸을 누르면 넣기, 칸을 끌어 다른 자리에 놓거나(휴대폰은 꾹 누른 뒤 끌기) 칸을 누른 뒤 다른 칸을 누르면 옮기기·자리 바꾸기, × 는 빼기입니다. 이 목록은 이 기기(브라우저)에만 저장되고 다른 컴퓨터 목록은 그대로입니다. ★ 표시 종목이 실시간(호가가 바뀔 때마다 바로)이고, 실시간 종목은 칸 자리와 상관없이 위 '실시간 41칸'의 [관리]에서 관리 비밀번호로 넣고 뺍니다.</p>
+<p class="edit-tip" id="edit-tip" hidden>편집 중 — 빈칸을 누르면 넣기, 칸을 끌어 다른 자리에 놓거나(휴대폰은 꾹 누른 뒤 끌기) 칸을 누른 뒤 다른 칸을 누르면 옮기기·자리 바꾸기, × 는 빼기, 칸 오른쪽 아래 모서리를 끌면 칸 크기(가로·세로 1~10칸)가 바뀌고 겹치는 뒤 칸은 다음 빈자리로 밀립니다. 이 목록은 이 기기(브라우저)에만 저장되고 다른 컴퓨터 목록은 그대로입니다. ★ 표시 종목이 실시간(호가가 바뀔 때마다 바로)이고, 실시간 종목은 칸 자리와 상관없이 위 '실시간 41칸'의 [관리]에서 관리 비밀번호로 넣고 뺍니다.</p>
 <div class="legend"><span><i style="background:var(--dn)"></i>매도 쪽 입출강도·매도 잔량·순매도·하락</span><span><i style="background:var(--up)"></i>매수 쪽 입출강도·매수 잔량·순매수·상승</span><span>입출 = 최근 5분 세력 주문(종목별 기준 이상)의 진입·취소·체결 중 매수 쪽 비중</span><span>창 = 외국계 창구 순매수 · 프 = 프로그램 순매수 · 외·기·개 = 외국인·기관·개인(장중 가집계, 마감 뒤 확정)</span></div>
 
 <style>
@@ -112,6 +112,22 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 .wt .cell.empty .plus{font-size:22px;line-height:1}.wt .cell.empty .no{font-size:11px}
 .wt .cell .star{font-weight:700;margin-right:2px;color:var(--fg)}.wt .cell .star.wait{color:var(--mut);font-weight:400}   /* 2026-12-13 ★ 실시간 수집 중 · ☆ 관리 목록에 있으나 지금 안 받음 */
 .wt .cell.sel{outline:2px solid var(--sel);outline-offset:1px}
+/* 2026-12-14 사용자 "종목 칸들의 칸을 각각 크기 조절해서 정렬할수 있도록 크기를 키우면 보이는 내용도 수정가능 하도록" — 칸마다 가로·세로 1~10칸, 모서리 손잡이, 큰 칸 내용 */
+.wt .cell .rz{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;display:none;z-index:3;border-bottom-right-radius:9px;opacity:.8;
+  background:linear-gradient(135deg,transparent 50%,var(--mut) 50%,var(--mut) 58%,transparent 58%,transparent 70%,var(--mut) 70%,var(--mut) 78%,transparent 78%)}
+@media (hover:hover){.wt .cell:not(.empty):hover .rz{display:block}}
+.wt.editing .cell:not(.empty) .rz{display:block;width:26px;height:26px}
+.wt .cell.rzing{outline:2px dashed var(--sel);outline-offset:1px;z-index:6;box-shadow:0 6px 20px rgba(0,0,0,.22)}.wt .cell.rzing .rz{display:block}
+.wt .cell .rzn{position:absolute;right:28px;bottom:4px;font-size:11px;font-weight:600;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:0 5px;z-index:4;font-variant-numeric:tabular-nums}
+.wt .cell.bc svg.sp{flex:1 1 64px;min-height:64px;height:auto}
+.wt .cell .xb{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:6px 14px;margin-top:3px;font-size:10.5px;font-variant-numeric:tabular-nums;min-width:0;flex:none}
+.wt .cell .xb>div{min-width:0;overflow:hidden}
+.wt .cell .xb h4{margin:0 0 1px;font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wt .cell .xb h4 span{font-weight:400;color:var(--mut)}
+.wt .cell .xb table{width:100%;border-collapse:collapse;table-layout:fixed}
+.wt .cell .xb td,.wt .cell .xb th{padding:0 2px;line-height:1.32;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:clip;font-weight:400}
+.wt .cell .xb th{text-align:left;color:var(--mut)}.wt .cell .xb .no{color:var(--mut)}.wt .cell .xb div.no{white-space:normal}.wt .cell .xb .pl{white-space:normal;line-height:1.35}.wt .cell .xb .pl b{font-weight:600}
+.wt .cell .xb svg.xt{display:block;width:100%;height:56px}
+dialog.wd .szrow{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0;align-items:center}dialog.wd .szrow label{display:inline-flex;align-items:center;gap:4px}
 .wt .cell{-webkit-touch-callout:none}
 .wt .cell.drag-src{opacity:.35}
 .wt .cell.drag-over{outline:2px dashed var(--sel);outline-offset:1px}
@@ -155,6 +171,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   .wt .cell .aw{display:none}.wt .cell .an{display:inline}
 }
 @container (min-width:200px){.wt .cell svg.sp{height:56px}.wt .cell .px{font-size:17px}}
+@container (min-width:420px){.wt .cell.bc svg.sp{flex-basis:110px;min-height:110px}}
 @container (max-width:90px){.wt .cell .nm{font-size:10px}.wt .cell .px,.wt .cell .rt{font-size:10.5px}.wt .cell .cd,.wt .cell .bd,.wt .cell .alb{font-size:8.5px}
   .wt .cell .iv,.wt .cell .tm,.wt .cell .obn,.wt .cell .gx,.wt .cell .gs{font-size:9px}.wt .cell svg.sp{height:24px}.wt .cell .ob{height:5px}}
 @container (max-width:66px){.wt .cell .nm{font-size:9px;letter-spacing:-.3px}.wt .cell .px,.wt .cell .rt{font-size:9.5px}.wt .cell .cd,.wt .cell .bd,.wt .cell .alb{font-size:7.5px}
@@ -228,6 +245,7 @@ dialog.wd .xsr button{font-size:12px;padding:2px 9px;min-height:28px}
   <div id="dt-body"></div>
   <div id="dt-xs"></div>
   <div id="dt-body2"></div>
+  <div id="dt-sz"></div>
   <div id="dt-al"></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button type="button" id="dt-rm">이 칸 빼기</button></div>
 </div></dialog>
@@ -386,6 +404,7 @@ function applyCols(n) {
   const g = document.getElementById('grid'); if (g) { g.style.setProperty('--cols', n); g.dataset.dense = n >= 14 ? '2' : n >= 9 ? '1' : '0'; }
   const sel = document.getElementById('b-cols'); if (sel) sel.value = String(n);
   const gs = document.getElementById('g-shape'); if (gs) gs.textContent = `한 줄 ${n}칸 × ${Math.ceil(NCELL / n)}줄`;   // 2026-12-10: 칸 수를 바꾸면 머리말도 맞춤
+  if (g && g.children.length) layout();      // 2026-12-14 큰 칸 자리도 한 줄 칸 수에 맞춰 다시
 }
 const fmtP = (kind, p) => p == null ? '—' : kind === 's' ? nf0.format(p) : nf2.format(p);
 const nf3 = new Intl.NumberFormat('ko-KR', {minimumFractionDigits: 3, maximumFractionDigits: 3});
@@ -432,6 +451,7 @@ const Q = {}, INV = {}, SER = {}, RECV = {}; let MK = {}, ST = null, lastMsg = 0
 let XRL = {}, XRJ = null;   // X-Ray(2026-12-11): XRL 수집 작업이 보낸 종목별 지금 값(xr) · XRJ data/xray.json 검증 현황
 // 2026-12-13 입출강도: XF 수집 작업이 보낸 종목별 지금 값(xf — 통합 호가·체결로 1초마다) · XSV 중계 /xs 의 종목별 세력 기준·실시간 41칸 고르기 {v, xs, rt}
 let XF = {}, XSV = null;
+let LV = {}, PA = {}, SX = {}; const SXT = {};   // 2026-12-14 큰 칸 내용: LV 호가 10단계 [매도 값·매도 잔량·매수 값·매수 잔량] · PA 세력 매수 가격 · SX 입출강도·세력강도 추이(sx 글, 2분 눈금) · SXT 그 뒤 이 화면이 받은 값(분별)
 const XS_DEF = {m: 'p', v: 0.05, n: 10};
 const cellEls = [], drawn = {}; let dirty = new Set(), rafOn = false;
 
@@ -441,7 +461,44 @@ for (let i = 0; i < NCELL; i++) {
   const el = document.createElement('div'); el.className = 'cell empty'; el.tabIndex = 0; el.setAttribute('role', 'button'); el.dataset.i = i;
   grid.appendChild(el); cellEls.push(el);
 }
+// ── 칸 크기·자유 배치·큰 칸 내용(2026-12-14) ──
+// 칸마다 w·h(가로·세로 칸 수, 없으면 1)와 s(보이는 내용: c 큰 오늘 흐름 차트 · o 호가 10단계 표 · t 입출강도·세력강도 추이 · i 투자자 수급·외국계 창구 · p 세력 매수 가격, '-' 기본만, 없으면 크기에 맞춰 자동)를 칸 구성에 함께 저장(기기마다).
+// 자리: 칸 번호(1~100)가 곧 격자 자리. 큰 칸이 덮는 자리의 칸은 번호 순서대로 다음 빈자리로 밀리고(빈칸이 그 자리를 내줌), 오른쪽 끝을 넘는 큰 칸은 다음 줄로 내려감.
+const SPAN_MAX = 10, SHOW_ALL = 'coitp';
+const SHOW_NM = {c: '큰 오늘 흐름 차트', o: '호가 10단계 표', t: '입출강도·세력강도 추이', i: '투자자 수급·외국계 창구', p: '세력 매수 가격'};
+const spanOf = (c, k) => { const v = c ? +c[k] : 1; return Number.isInteger(v) && v >= 2 && v <= SPAN_MAX ? v : 1; };
+const showOk = (c) => { const kind = kindOf(c); return kind === 's' ? SHOW_ALL : kind === 'f' && c.c === 'K200F' ? 'ct' : kind === 'v' || kind === 'g' || !kind ? '' : 'c'; };   // 그 칸 종류에서 고를 수 있는 내용
+const showAuto = (c) => { const a = spanOf(c, 'w') * spanOf(c, 'h'); return a >= 9 ? 'coitp' : a >= 6 ? 'cotp' : a >= 4 ? 'co' : a >= 2 ? 'c' : ''; };   // 중계 obShown 과 같은 규칙(넓이 4칸부터 호가 10단계)
+const showSet = (c) => !!c && typeof c.s === 'string' && /^(-|[coitp]{1,5})$/.test(c.s);
+function showOf(c) { if (!c) return ''; const s = showSet(c) ? c.s : showAuto(c), ok = showOk(c); return [...SHOW_ALL].filter((x) => s.includes(x) && ok.includes(x)).join(''); }
+let POS = [];
+function layout() {
+  const n = COLS, occ = new Set(), K = (r, x) => r * 64 + x; POS = Array(NCELL).fill(null);
+  const free = (r, x, w, h) => { if (x + w > n) return false; for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) if (occ.has(K(r + a, x + b))) return false; return true; };
+  for (let i = 0; i < NCELL; i++) {
+    const c = cells[i]; if (!c) continue; const w = Math.min(spanOf(c, 'w'), n), h = spanOf(c, 'h'); let k = i;
+    while (!free(Math.floor(k / n), k % n, w, h)) k++;
+    const r = Math.floor(k / n), x = k % n; for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) occ.add(K(r + a, x + b));
+    POS[i] = {r, c: x, w, h};
+  }
+  for (let i = 0; i < NCELL; i++) { if (cells[i]) continue; const r = Math.floor(i / n), x = i % n; if (!occ.has(K(r, x))) { occ.add(K(r, x)); POS[i] = {r, c: x, w: 1, h: 1}; } }
+  let rows = 0;
+  cellEls.forEach((el, i) => {
+    const q = POS[i]; el.style.display = q ? '' : 'none'; if (!q) return;
+    el.style.gridColumn = `${q.c + 1} / span ${q.w}`; el.style.gridRow = `${q.r + 1} / span ${q.h}`; el.classList.toggle('big', q.w > 1 || q.h > 1); rows = Math.max(rows, q.r + q.h);
+  });
+  const gs = $('g-shape'); if (gs) gs.textContent = `한 줄 ${n}칸 × ${rows || Math.ceil(NCELL / n)}줄`;
+  for (const k in drawn) drawn[k] = 0; schedule(['*']);
+}
 function mount(i) {
+  mount0(i);
+  const el = cellEls[i], c = cells[i]; el.classList.remove('bc'); if (!c) return;
+  const sh = showOf(c), tm = el.querySelector('.tm');
+  el.classList.toggle('bc', sh.includes('c'));
+  if (tm && sh.replace('c', '')) { const xb = document.createElement('div'); xb.className = 'xb'; xb.innerHTML = [...sh].filter((x) => x !== 'c').map((x) => `<div data-f="x${x}"></div>`).join(''); el.insertBefore(xb, tm); updBlocks(i); }
+  if (!STATIC) { const hd = document.createElement('i'); hd.className = 'rz'; hd.dataset.rz = i; hd.title = '끌어서 칸 크기 조절(가로·세로 1~10칸)'; hd.setAttribute('aria-hidden', 'true'); el.appendChild(hd); }
+}
+function mount0(i) {
   const el = cellEls[i], c = cells[i], kind = kindOf(c);
   el.classList.toggle('empty', !c); el.classList.toggle('sel', selIdx === i); el.classList.toggle('vc', !!c && kind === 'v'); el.classList.toggle('gc', !!c && kind === 'g'); el.dataset.key = c ? c.c : '';
   if (!c) { el.innerHTML = `${STATIC ? '' : '<span class="plus">+</span>'}<span class="no">${i + 1}</span>`; el.setAttribute('aria-label', `${i + 1}번 빈칸${STATIC ? '' : ' — 넣기'}`); return; }
@@ -666,7 +723,74 @@ function upd(i) {
   const age = RECV[key] ? (Date.now() - RECV[key]) / 1000 : (o.age != null ? o.age + (qAt ? (Date.now() - qAt) / 1000 : 0) : null);
   f(el, 'tm').innerHTML = `<span class="fz${age != null && age < 20 ? ' on' : ''}"></span>${esc(o.t || o.tob || '—')}`;
   f(el, 'ts').textContent = kind === 's' && o.v != null ? '거래 ' + fmtQ(o.v) : kind === 'i' && o.m != null ? '대금 ' + fmtQ(o.m * 1e8) : '';
+  updBlocks(i);
   const now = Date.now(); if (now - (drawn[i] || 0) > 1500) { drawn[i] = now; spark(f(el, 'sp'), key); }
+}
+// 큰 칸 내용(2026-12-14) — 값이 없으면 '확인 불가'와 까닭만(추정으로 채우지 않음)
+const xbNo = (key, what) => STATIC ? '확인 불가 — 저장값에 없음' : rtNow('UN', key) === 'on' || rtNow('UC', key) === 'on' ? `받는 중 — ${what}` : '확인 불가 — 실시간(★) 종목만(위 실시간 41칸 [관리]에서 넣기)';
+function lvHTML(key) {
+  const L = LV[key];
+  if (!Array.isArray(L) || L.length < 4) return `<h4>호가 10단계</h4><div class="no">${xbNo(key, '수집 작업이 이 종목 10단계 표를 보내면 보임(칸을 저장한 뒤 몇 초, 수집 작업이 옛 토막이면 다음 토막부터)')}</div>`;
+  const [ap, aq, bp, bq] = L, mx = Math.max(1, ...aq, ...bq), bar = (q, col, dir) => `background:linear-gradient(to ${dir},color-mix(in srgb,var(--${col}) 26%,transparent) ${Math.round((q || 0) / mx * 100)}%,transparent 0)`;
+  let h = '<h4>호가 10단계 <span>매도 잔량·값 | 매수 값·잔량</span></h4><table>';
+  for (let j = 0; j < 10; j++) h += `<tr><td style="${bar(aq[j], 'dn', 'left')}">${aq[j] ? fmtQ(aq[j]) : ''}</td><td class="dn">${ap[j] ? nf0.format(ap[j]) : ''}</td><td class="up">${bp[j] ? nf0.format(bp[j]) : ''}</td><td style="${bar(bq[j], 'up', 'right')}">${bq[j] ? fmtQ(bq[j]) : ''}</td></tr>`;
+  return h + '</table>';
+}
+function ivHTML(key) {
+  const v = INV[key] || {}, r = (nm, q, sub) => `<tr><th>${nm}</th><td class="${cls(q)}">${q == null ? '—' : fmtQ(q, 1)}</td><td class="no" style="text-align:right;white-space:nowrap">${sub || ''}</td></tr>`;
+  let h = '<h4>투자자 수급 <span>순매수(주)</span></h4><table>';
+  h += r('외국계 창구', v.fg ? v.fg[0] : null, v.fg ? `매수 ${fmtQ(v.fg[1])}·매도 ${fmtQ(v.fg[2])}` : '확인 불가');
+  h += r('프로그램', v.pg ? v.pg[0] : null, v.pg ? '' : '확인 불가');
+  if (v.fn) h += r('외국인', v.fn[1], '확정') + r('기관', v.fn[2], '확정') + r('개인', v.fn[0], '확정');
+  else if (v.es) h += r('외국인', v.es[0], `가집계 ${esc(v.es[2])}`) + r('기관', v.es[1], `가집계 ${esc(v.es[2])}`) + r('개인', null, '마감 뒤');
+  else h += r('외국인·기관·개인', null, '확인 불가');
+  return h + '</table>';
+}
+// 세력 매수 가격(2026-12-14 사용자 "세력 매수 가격 분석 추가") — 오늘 호가에 깔려 있다가 체결된 세력 주문(종목별 기준 이상)의 값별 수량. 세력이 깔아 둔 매수 주문이 체결 = 세력이 산 값.
+// 평균 매수가·평균 매도가(수량으로 무게를 둔 평균)와 지금 값의 차이, 많이 산 값 5개, 지금 호가에 남은 세력 매수 주문. 앞으로의 등락은 계산하지 않음(사실 기록만).
+function paHTML(key, o) {
+  const a = PA[key], tip = '오늘 호가에 깔려 있다가 체결된 세력 주문(종목별 세력 기준 이상 · 설정한 호가 단계 안)의 값별 수량 — 시장가로 한 번에 사들인 쪽은 주문 크기를 알 수 없어 담지 못함 · 15초마다 · 참고용, 투자 권유 아님';
+  if (!a) return `<h4 title="${tip}">세력 매수 가격</h4><div class="no">${xbNo(key, '통합 체결(입출강도)을 받는 종목만 · 15초마다 · 수집 작업이 옛 토막이면 다음 토막부터')}</div>`;
+  const px = o.p || (XF[key] || {}).p, avg = (t) => t && t[0] > 0 ? t[1] / t[0] : null, ab = avg(a.b), as = avg(a.s);
+  const gap = (av) => av == null || !px ? '' : `지금 ${(px / av - 1) >= 0 ? '+' : ''}${((px / av - 1) * 100).toFixed(2)}%`;
+  const line = (nm, t, av, col) => `<div class="pl"><span class="no">${nm}</span> <b class="${col}">${av == null ? '—' : nf0.format(Math.round(av))}</b> <span class="no">${t && t[0] ? fmtQ(t[0]) + '주' : '없음'}</span>${av != null && px ? ` <span class="${cls(px - av)}">${gap(av)}</span>` : ''}</div>`;
+  let h = `<h4 title="${tip}">세력 매수 가격 <span>오늘 체결된 세력 주문</span></h4>${line('평균 매수가', a.b, ab, 'up')}${line('평균 매도가', a.s, as, 'dn')}`;
+  const rows = (a.lv || []).filter((r) => r[1] > 0).sort((x, y) => y[1] * y[0] - x[1] * x[0]).slice(0, 5).sort((x, y) => y[0] - x[0]), mx = Math.max(1, ...rows.map((r) => r[1]));
+  if (rows.length) h += '<table>' + rows.map((r) => `<tr><th class="${px ? cls(r[0] - px) : ''}" style="width:30%;text-align:right">${nf0.format(r[0])}</th><td style="text-align:left;background:linear-gradient(to right,color-mix(in srgb,var(--up) 26%,transparent) ${Math.round(r[1] / mx * 100)}%,transparent 0)">매수 ${fmtQ(r[1])}${r[2] ? ` <span class="no">· 매도 ${fmtQ(r[2])}</span>` : ''}</td></tr>`).join('') + '</table>';
+  else h += '<div class="no">오늘 체결된 세력 매수 주문 없음</div>';
+  const rest = (a.r || []).filter((r) => r[1] > 0).slice(0, 3);
+  if (rest.length) h += `<div class="no" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">지금 깔린 세력 매수 ${rest.map((r) => `${nf0.format(r[0])}(${fmtQ(r[1])})`).join(' · ')}</div>`;
+  return h;
+}
+function sxPts(key) {
+  const it = SX[key], m = new Map();
+  if (it && Array.isArray(it.fl)) it.fl.forEach((a, j) => { const b = (it.f || [])[j]; if (a >= 0 || b >= 0) m.set(it.t0 + j * it.s, [a >= 0 ? a : null, b >= 0 ? b : null]); });
+  if (SXT[key]) for (const [k, v] of SXT[key]) m.set(k, v);
+  return [...m.entries()].sort((x, y) => x[0] - y[0]);
+}
+function sxTail(keys) {            // 이 화면이 받은 지금 값을 분별로 덧붙임(sx 글은 120초마다)
+  if (STATIC) return; const m = Math.floor(Date.now() / 60000), pc = (v) => v == null ? null : Math.round(v * 100);
+  for (const k of keys) { const x = XF[k]; if (!x || x.old || (x.fl == null && x.f == null)) continue; const t = SXT[k] || (SXT[k] = new Map()); t.set(m, [pc(x.fl), pc(x.f)]); if (t.size > 900) for (const kk of [...t.keys()].sort((a, b) => a - b).slice(0, 200)) t.delete(kk); }
+}
+function xtDraw(box, key) {
+  const x = XF[key] || {}; let pts = sxPts(key), s = SER[key]; const lastM = pts.length ? pts[pts.length - 1][0] : 0;
+  if (s && !(lastM >= s.x0 && lastM <= s.x1 + 2)) s = null;      // 가격 선과 같은 시간 범위(다른 날 범위면 기록 범위로)
+  if (s) pts = pts.filter((p) => p[0] >= s.x0 - 1);
+  const pv = (v) => v == null ? '—' : (v * 100).toFixed(0) + '%';
+  let h = `<h4 title="입출강도 = 최근 5분 세력 주문의 진입·취소·체결 중 매수 쪽 비율 · 세력강도 = 지금 호가에 깔린 세력 주문 중 매수 쪽 비율 — 2분 눈금, 50% 위가 매수 쪽">입출강도·세력강도 추이 <span>입출 <b class="${x.fl > 0.5 ? 'up' : x.fl < 0.5 ? 'dn' : ''}">${pv(x.fl)}</b> 실선 · 세력 ${pv(x.f)} 점선</span></h4>`;
+  if (pts.length < 2) { box.innerHTML = h + `<div class="no">${SX[key] || XF[key] ? '아직 기록이 모자람 — 2분 눈금으로 쌓이는 중' : xbNo(key, '통합 체결(입출강도)을 받는 종목만')}</div>`; return; }
+  const w = Math.max(60, box.clientWidth || 150), hh = 56, x0 = s ? s.x0 : pts[0][0], x1 = Math.max(s ? s.x1 : 0, pts[pts.length - 1][0], x0 + 1);
+  const X = (m) => ((m - x0) / (x1 - x0)) * w, Y = (v) => 3 + (hh - 6) * (1 - v / 100), st = (SX[key] && SX[key].s) || 2;
+  const path = (ix) => { let d = '', last = null; for (const p of pts) { const v = p[1][ix]; if (v == null) continue; d += (last == null || p[0] - last > st * 3 ? 'M' : 'L') + X(p[0]).toFixed(1) + ' ' + Y(v).toFixed(1); last = p[0]; } return d; };
+  box.innerHTML = h + `<svg class="xt" viewBox="0 0 ${w} ${hh}" preserveAspectRatio="none" role="img" aria-label="입출강도·세력강도 추이"><line x1="0" y1="${Y(50)}" x2="${w}" y2="${Y(50)}" stroke="var(--line)" stroke-dasharray="3 3"/><path d="${path(1)}" fill="none" stroke="var(--mut)" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/><path d="${path(0)}" fill="none" stroke="var(--fg)" stroke-width="1.4" vector-effect="non-scaling-stroke"/><text x="2" y="${Y(50) - 2}" font-size="8" fill="var(--mut)">50%</text><text x="2" y="${hh - 1}" font-size="8" fill="var(--mut)">${hhmm(x0)}</text><text x="${w - 2}" y="${hh - 1}" font-size="8" fill="var(--mut)" text-anchor="end">${hhmm(x1)}</text></svg>`;
+}
+function updBlocks(i) {
+  const el = cellEls[i], c = cells[i]; if (!c) return; const key = c.c, o = Q[key] || {}, put = (b, h) => { if (b._h !== h) { b._h = h; b.innerHTML = h; } };
+  let b;
+  if ((b = f(el, 'xo'))) put(b, lvHTML(key));
+  if ((b = f(el, 'xi'))) put(b, ivHTML(key));
+  if ((b = f(el, 'xp'))) put(b, paHTML(key, o));
+  if ((b = f(el, 'xt'))) { const now = Date.now(); if (now - (+b.dataset.at || 0) > 1500 || !b.querySelector('svg')) { b.dataset.at = now; xtDraw(b, key); } }
 }
 function glRate(key, r, o) { return key === 'GUS10Y' && o && o.bp != null && r === o.r ? `${o.bp > 0 ? '+' : ''}${o.bp.toFixed(1)}bp` : fmtR(r); }
 function glDraw(el, key, o) {
@@ -696,7 +820,16 @@ function spark(svg, key) {
   const d = all.map((p, j) => (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
   const lv = all[all.length - 1][1], col = lv > 0 ? 'var(--up)' : lv < 0 ? 'var(--dn)' : 'var(--mut)';
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  svg.innerHTML = `<line x1="0" y1="${Y(0).toFixed(1)}" x2="${w}" y2="${Y(0).toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 3"/><path d="${d}" fill="none" stroke="${col}" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`;
+  let ex = '';
+  if (h >= 60 && w >= 150) {      // 2026-12-14 큰 오늘 흐름 차트 — 오늘 고점·저점 등락률과 시간 눈금
+    let ph = all[0], pl = all[0]; for (const p of all) { if (p[1] > ph[1]) ph = p; if (p[1] < pl[1]) pl = p; }
+    const pc = (v) => (v > 0 ? '+' : '') + (v / 100).toFixed(2) + '%', tx = (xx, yy, t, an, cl) => `<text x="${xx.toFixed(1)}" y="${yy.toFixed(1)}" font-size="9" fill="var(--${cl || 'mut'})" text-anchor="${an}">${t}</text>`;
+    const an = (p) => X(p[0]) > w - 60 ? 'end' : X(p[0]) < 60 ? 'start' : 'middle';
+    ex = tx(X(ph[0]), Math.max(9, Y(ph[1]) - 2), `고 ${pc(ph[1])} ${hhmm(ph[0])}`, an(ph), 'up') + tx(X(pl[0]), Math.min(h - 10, Y(pl[1]) + 10), `저 ${pc(pl[1])} ${hhmm(pl[0])}`, an(pl), 'dn');
+    const n = w >= 420 ? 6 : w >= 260 ? 4 : 2;
+    for (let j = 0; j <= n; j++) { const m = x0 + (x1 - x0) * j / n; ex += tx(Math.min(w - 1, Math.max(1, X(m))), h - 1, hhmm(Math.round(m)), j === 0 ? 'start' : j === n ? 'end' : 'middle') + (j && j < n ? `<line x1="${X(m).toFixed(1)}" y1="0" x2="${X(m).toFixed(1)}" y2="${h}" stroke="var(--line)" stroke-opacity=".5"/>` : ''); }
+  }
+  svg.innerHTML = `<line x1="0" y1="${Y(0).toFixed(1)}" x2="${w}" y2="${Y(0).toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 3"/><path d="${d}" fill="none" stroke="${col}" stroke-width="1.4" vector-effect="non-scaling-stroke"/>${ex}`;
 }
 function schedule(keys) { for (const k of keys) dirty.add(k); if (!rafOn) { rafOn = true; requestAnimationFrame(flush); } }
 function flush() {
@@ -806,7 +939,8 @@ function applyCfg(cs, v) {
   if (!Array.isArray(cs) || (cs.length !== NCELL && cs.length !== OLDN)) return;
   if (v != null && v < cfgV) return;
   const old = cells; cells = fitCells(cs).cells; cfgV = v || cfgV;
-  cells.forEach((c, i) => { const o = old[i]; if (!o || !c || o.c !== c.c || o.k !== c.k || !cellEls[i].firstChild) mount(i); else { cellEls[i].classList.toggle('sel', selIdx === i); } });
+  cells.forEach((c, i) => { const o = old[i]; if (!o || !c || o.c !== c.c || o.k !== c.k || !cellEls[i].firstChild || showOf(o) !== showOf(c)) mount(i); else { cellEls[i].classList.toggle('sel', selIdx === i); } });
+  layout();
   if (!STATIC && cfgV) store.set(CK, JSON.stringify({v: cfgV, cells}));     // 이 브라우저 사본(중계에서 이 기기 목록이 지워졌을 때 되살림)
 }
 window.addEventListener('storage', (e) => {            // 같은 브라우저의 다른 창에서 바꾸면 이 창도 따라감
@@ -841,7 +975,7 @@ function onMsg(j) {
     for (const k of Object.keys(Q)) delete Q[k];
     for (const [k, o] of Object.entries(j.items || {})) { Q[k] = o; delete RECV[k]; liveTail(k, o); }
     for (const k of Object.keys(INV)) delete INV[k];
-    Object.assign(INV, j.inv || {}); MK = j.mk || {}; XRL = j.xr || {}; XF = j.xf || {};
+    Object.assign(INV, j.inv || {}); MK = j.mk || {}; XRL = j.xr || {}; XF = j.xf || {}; LV = j.lv || {}; PA = j.pa || {}; sxTail(Object.keys(XF));
     schedule(['*']); renderStatus(); renderRtp(); alCheck(Object.keys(j.items || {})); return;
   }
   if (j.type === '_u') {
@@ -850,10 +984,12 @@ function onMsg(j) {
     for (const [c, v] of Object.entries(j.inv || {})) { INV[c] = v; ks.push(c); }
     if (j.mk) { MK = j.mk; ks.push('mk'); }
     if (j.xr) { Object.assign(XRL, j.xr); ks.push(...Object.keys(j.xr)); }
-    if (j.xf) { Object.assign(XF, j.xf); ks.push(...Object.keys(j.xf)); }
+    if (j.xf) { Object.assign(XF, j.xf); ks.push(...Object.keys(j.xf)); sxTail(Object.keys(j.xf)); }
+    if (j.lv) { Object.assign(LV, j.lv); ks.push(...Object.keys(j.lv)); }
     if (j.ws) { ST = ST || {}; ST.ws = j.ws; renderRtp(); }                     // 실시간 41칸 계획이 바뀜
     schedule(ks); alCheck(ks); return;
   }
+  if (j.type === 'sx') { SX = j.items || {}; for (const k of Object.keys(SXT)) { const it = SX[k]; if (it) { const end = it.t0 + (it.fl.length - 1) * it.s; for (const m of [...SXT[k].keys()]) if (m < end) SXT[k].delete(m); } } grid.querySelectorAll('[data-f="xt"]').forEach((b) => { b.dataset.at = 0; }); schedule(['*']); return; }
   if (j.type === 'sa') { decSA(j.items); for (const k in drawn) drawn[k] = 0; schedule(['*']); }
 }
 let backoff = 1000;
@@ -910,6 +1046,9 @@ function renderSrc() {
 ${row('종목 가격·등락·거래량·호가 10단계 합', (c.q ? `약 ${c.q}초` : '3초') + (c.q_rest ? ` · 61번째 종목부터는 약 ${c.q_rest}초에 한 번` : ''), qAt ? ago((Date.now() - qAt) / 1000) : '—', '한국투자 여러 종목 시세(통합 KRX+NXT, 30종목씩)')}
 ${row('실시간 41칸(통합 호가·선물 호가·통합 체결·X-Ray 검증)', '바뀔 때마다', w.on ? `켜짐 ${w.tot != null ? w.tot : w.n}칸` : esc(w.why || '꺼짐'), '한국투자 실시간(모의투자 키 웹소켓 — 접속 하나에 41칸까지) · 판 위 「실시간 41칸」 [관리]에서 관리 비밀번호로 넣기·빼기(모든 컴퓨터 같이) · ★ 표시 종목')}
 ${row('종목 칸 입출강도·세력강도', '1초(호가가 바뀔 때 계산) · 정규장만', s.xb ? `${s.xb.n}종목 계산 중` : '—', '통합 호가·체결로 X-Ray 검증과 같은 덩어리 계산 · 세력 기준은 종목별(기본: 전 한 달 하루 평균 거래대금 0.05%, 10호가) — 칸을 눌러 자세히 창에서 바꿈')}
+${row('큰 칸 내용 — 호가 10단계 표', '1초(바뀐 종목만)', Object.keys(LV).length ? `${Object.keys(LV).length}종목` : '—', "어느 기기든 칸 내용에 '호가 10단계'가 보이는 실시간(★) 종목만 — 통합 호가 가격·잔량 10단계")}
+${row('큰 칸 내용 — 세력 매수 가격', '15초', Object.keys(PA).length ? `${Object.keys(PA).length}종목` : '—', '오늘 호가에 깔려 있다 체결된 세력 주문의 값별 수량·평균 매수가·평균 매도가 — 통합 체결(입출강도)을 받는 종목')}
+${row('큰 칸 내용 — 입출강도·세력강도 추이', '2분 눈금 · 120초마다(그 사이는 이 화면이 받은 값)', Object.keys(SX).length ? `${Object.keys(SX).length}종목` : '—', '15초마다 본 값의 분별 마지막 값 — 최근 20시간')}
 ${row('전 한 달 하루 평균 거래대금(세력 기준용)', '하루 한 번(종목마다)', s.xb ? `${s.xb.adv}종목` : '—', '한국투자 일봉 거래대금(통합, 안 되면 KRX) 합 ÷ 거래일 수')}
 ${row('X-Ray 검증 10종목 호가 10단계·체결', '바뀔 때마다(정규장 08:59~15:31) · 계산 값 3초', w.xr_n ? `켜짐 ${w.xr_n}건` : '꺼짐(정규장 밖)', '한국투자 실시간 호가·체결(모의 키 웹소켓, KRX) — 검증 종목 칸을 누르면 자세히 창에 X-Ray')}
 ${row('★ 종목 통합·시간외 기록(파일)', '받는 대로 · 08:00~20:00(통합 KRX+넥스트레이드) · 15:40~18:00(KRX 시간외 호가·체결)', w.ot_n ? `시간외 켜짐 ${w.ot_n}칸` : '—', '판이 받는 ★ 종목 통합 호가·체결과 남는 칸의 KRX 시간외를 그대로 적어 장 뒤 GitHub 릴리스(rtrec-달)에 올림 — 판 표시에는 안 씀')}
@@ -1221,7 +1360,7 @@ function drEnd(cancel) {
 }
 grid.addEventListener('pointerdown', (e) => {
   if (STATIC || DR.st || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  if (e.target.closest('[data-x], button, a:not(.nv), input, select, textarea')) return;
+  if (e.target.closest('[data-x], [data-rz], button, a:not(.nv), input, select, textarea')) return;
   const el = e.target.closest('.cell'); if (!el || !cells[+el.dataset.i]) return;
   Object.assign(DR, {st: 1, i: +el.dataset.i, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pid: e.pointerId, touch: e.pointerType !== 'mouse'});
   if (DR.touch) DR.timer = setTimeout(() => { if (DR.st === 1) drStart(); }, 350); else e.preventDefault();   // 마우스: 글자 고르기 막음(누르기는 그대로)
@@ -1239,6 +1378,57 @@ grid.addEventListener('click', (e) => { if (Date.now() - DR.ended < 450) { e.sto
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && DR.st) drEnd(true); });
 window.addEventListener('blur', () => { if (DR.st) drEnd(true); });
 
+// ── 칸 크기 조절(2026-12-14) — 오른쪽 아래 모서리 손잡이를 끌면 가로·세로 칸 수가 바뀜(놓으면 저장). 휴대폰은 편집 중에 손잡이가 보이고, 자세히 창의 '칸 크기·보이는 내용'에서도 고름 ──
+const RZ = {on: false, i: -1, pid: null, x0: 0, y0: 0, w0: 1, h0: 1, w: 1, h: 1, uw: 1, uh: 1, mw: 1, tag: null};
+const cellNm = (x) => x ? ((x.k === 'x' && SP[x.c] && SP[x.c].n) || x.n || x.c) : '';
+function sized(c, w, h) { const o = Object.assign({}, c); if (w > 1) o.w = w; else delete o.w; if (h > 1) o.h = h; else delete o.h; return o; }
+function rzEnd(cancel) {
+  if (!RZ.on) return; const i = RZ.i, el = cellEls[i], c = cells[i]; RZ.on = false; DR.ended = Date.now();
+  el.classList.remove('rzing'); if (RZ.tag) { RZ.tag.remove(); RZ.tag = null; }
+  if (cancel || !c || (RZ.w === RZ.w0 && RZ.h === RZ.h0)) { layout(); return; }
+  const next = cells.slice(); next[i] = sized(c, RZ.w, RZ.h);
+  save(next, `${i + 1}번 ${cellNm(c)} 칸 크기 ${RZ.w}×${RZ.h}`).then((ok) => { if (!ok) layout(); });
+}
+grid.addEventListener('pointerdown', (e) => {
+  const hd = e.target.closest ? e.target.closest('[data-rz]') : null; if (!hd || STATIC || RZ.on || DR.st || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const el = hd.closest('.cell'), i = +el.dataset.i, c = cells[i], q = POS[i]; if (!c || !q) return;
+  e.preventDefault(); e.stopPropagation();
+  const r = el.getBoundingClientRect(), gs = getComputedStyle(grid), gx = parseFloat(gs.columnGap) || 0, gy = parseFloat(gs.rowGap) || gx;
+  Object.assign(RZ, {on: true, i, pid: e.pointerId, x0: e.clientX, y0: e.clientY, w0: q.w, h0: q.h, w: q.w, h: q.h, uw: (r.width + gx) / q.w, uh: (r.height + gy) / q.h, mw: Math.min(SPAN_MAX, COLS - q.c)});
+  el.classList.add('rzing'); const t = document.createElement('span'); t.className = 'rzn'; t.textContent = `${q.w}×${q.h}`; el.appendChild(t); RZ.tag = t;
+}, true);
+window.addEventListener('pointermove', (e) => {
+  if (!RZ.on || e.pointerId !== RZ.pid) return; e.preventDefault();
+  const w = Math.max(1, Math.min(RZ.mw, Math.round(RZ.w0 + (e.clientX - RZ.x0) / RZ.uw))), h = Math.max(1, Math.min(SPAN_MAX, Math.round(RZ.h0 + (e.clientY - RZ.y0) / RZ.uh)));
+  if (w === RZ.w && h === RZ.h) return; RZ.w = w; RZ.h = h;
+  const el = cellEls[RZ.i], q = POS[RZ.i]; el.style.gridColumn = `${q.c + 1} / span ${w}`; el.style.gridRow = `${q.r + 1} / span ${h}`; if (RZ.tag) RZ.tag.textContent = `${w}×${h}`;
+}, {passive: false});
+window.addEventListener('pointerup', (e) => { if (RZ.on && e.pointerId === RZ.pid) rzEnd(false); });
+window.addEventListener('pointercancel', (e) => { if (RZ.on && e.pointerId === RZ.pid) rzEnd(true); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && RZ.on) rzEnd(true); });
+window.addEventListener('blur', () => { if (RZ.on) rzEnd(true); });
+document.addEventListener('touchmove', (e) => { if (RZ.on) e.preventDefault(); }, {passive: false});
+// 자세히 창의 '칸 크기·보이는 내용' — 가로·세로 칸 수와 보이는 내용(자동 또는 직접 고르기)을 이 칸에만 저장
+function szRenderDet() {
+  const box = $('dt-sz'), i = detIdx, c = i == null ? null : cells[i]; if (STATIC || !c) { box.innerHTML = ''; return; }
+  const w = spanOf(c, 'w'), h = spanOf(c, 'h'), ok = showOk(c), man = showSet(c);
+  const opt = (n, v) => Array.from({length: n}, (_, k) => `<option value="${k + 1}"${k + 1 === v ? ' selected' : ''}>${k + 1}칸</option>`).join('');
+  box.innerHTML = `<h3>칸 크기·보이는 내용</h3>
+<div class="szrow"><label>가로 <select id="sz-w" aria-label="가로 칸 수">${opt(Math.max(Math.min(SPAN_MAX, COLS), w), w)}</select></label><label>세로 <select id="sz-h" aria-label="세로 칸 수">${opt(SPAN_MAX, h)}</select></label><span class="mut sm">PC는 칸 오른쪽 아래 모서리를 끌어도 됩니다</span></div>
+${ok ? `<div class="szrow"><label><input type="radio" name="sz-m" value="a"${man ? '' : ' checked'}> 크기에 맞춰 자동</label><label><input type="radio" name="sz-m" value="m"${man ? ' checked' : ''}> 직접 고르기</label></div>
+<div class="szrow" id="sz-ks">${[...SHOW_ALL].map((x) => `<label><input type="checkbox" data-k="${x}"${ok.includes(x) ? '' : ' disabled'}> ${SHOW_NM[x]}</label>`).join('')}</div>` : '<p class="mut sm">이 칸(통합 결론·세계 지수)은 크기만 바꿉니다 — 안의 그림·글자가 칸 크기에 맞춰 커집니다.</p>'}
+<div style="display:flex;gap:8px;align-items:center;justify-content:flex-end"><span class="msg" id="sz-msg" aria-live="polite"></span><button type="button" class="pri" id="sz-ok">크기·내용 저장</button></div>
+<p class="mut sm">이 기기에만 저장됩니다. 자동은 넓이(가로×세로) 2칸부터 큰 차트, 4칸부터 호가 10단계, 6칸부터 입출강도 추이·세력 매수 가격, 9칸부터 투자자 수급까지 보입니다. 호가 10단계·입출강도 추이·세력 매수 가격은 실시간(★) 종목만 값이 있고, 종목이 아닌 칸은 큰 차트만(코스피200 선물은 입출강도 추이도) 고를 수 있습니다. 큰 칸에 덮이는 뒤 칸은 다음 빈자리로 밀립니다.</p>`;
+  const W = $('sz-w'), H = $('sz-h'), cur = () => sized(c, +W.value, +H.value), isMan = () => { const m = box.querySelector('input[name="sz-m"]:checked'); return !!m && m.value === 'm'; };
+  const sync = (keep) => { if (!ok) return; const mm = isMan(), a = mm ? (keep ? null : showOf(c)) : showOf(Object.assign(cur(), {s: undefined})); box.querySelectorAll('#sz-ks input').forEach((b) => { if (a != null) b.checked = a.includes(b.dataset.k); b.disabled = !mm || !ok.includes(b.dataset.k); }); };
+  sync(false); W.onchange = H.onchange = () => sync(true); box.querySelectorAll('input[name="sz-m"]').forEach((b) => { b.onchange = () => sync(true); });
+  $('sz-ok').onclick = async () => {
+    const nc = cur(); if (ok) { if (isMan()) nc.s = [...box.querySelectorAll('#sz-ks input')].filter((b) => b.checked && !b.disabled).map((b) => b.dataset.k).join('') || '-'; else delete nc.s; }
+    const next = cells.slice(); next[i] = nc; $('sz-msg').textContent = '저장하는 중…';
+    const done = await save(next, `${i + 1}번 ${cellNm(c)} 칸 크기 ${spanOf(nc, 'w')}×${spanOf(nc, 'h')}·내용`);
+    if ($('sz-msg')) $('sz-msg').textContent = done ? '저장됨' : '저장하지 못했습니다'; if (done && detIdx === i) { szRenderDet(); $('sz-msg').textContent = '저장됨'; }
+  };
+}
 function cellClick(i) {
   if (STATIC) { if (cells[i]) openDetail(i); return; }
   if (editing) {
@@ -1418,7 +1608,7 @@ function renderVerdictDetail(st) {   // 자세히 창(통합 결론) — 큰 숫
   svg.onpointermove = mv; svg.onpointerdown = mv;
 }
 function nvDetLink() { const a = $('dt-nv'), c = detIdx != null ? cells[detIdx] : null, h = nvHref(c); a.hidden = !h; if (h) a.href = h; }
-function openDetail(i) { detIdx = i; renderDetail(true); xsRenderDet(); alRenderDet(); $('d-det').showModal(); $('dt-rm').hidden = STATIC; }
+function openDetail(i) { detIdx = i; renderDetail(true); xsRenderDet(); szRenderDet(); alRenderDet(); $('d-det').showModal(); $('dt-rm').hidden = STATIC; }
 $('d-det').addEventListener('close', () => { detIdx = null; });
 $('dt-rm').onclick = () => { const i = detIdx; $('d-det').close(); if (i != null) removeAt(i); };
 // ── X-Ray(2026-12-11 사용자 "관심100 에서 볼수있나?" → 실시간 막대 + 검증 현황 · 칸 자세히 창 · '검증 중' 표시) ──
@@ -1664,7 +1854,7 @@ async function loadSnapFiles() {   // 함께 올린 파일: data/last.json(중�
   const get = async (u) => { try { const r = await fetch(u, {cache: 'no-store'}); return r.ok ? await r.json() : null; } catch (e) { return null; } };
   let L = await get('data/last.json'); const V = await get('data/verdict.json');
   if (!L) return null;
-  if (L.cfg && L.cfg.type === 'cfg') { const q = L.q || {}; L = {saved: q.date ? `${q.date} ${q.at || ''}` : null, cfg: {v: L.cfg.v, cells: L.cfg.cells}, q: L.q || null, sa: L.sa || null}; }
+  if (L.cfg && L.cfg.type === 'cfg') { const q = L.q || {}; L = {saved: q.date ? `${q.date} ${q.at || ''}` : null, cfg: {v: L.cfg.v, cells: L.cfg.cells}, q: L.q || null, sa: L.sa || null, sx: L.sx || null}; }
   L.verdict = V ? vsum(V) : (L.verdict || null); if (V) L.V = V; return L;
 }
 async function initStatic() {
@@ -1673,7 +1863,7 @@ async function initStatic() {
   if (!SNAP) { $('snap').textContent = '저장된 값을 읽지 못했습니다 — 실시간 값은 웹판(관심 100칸)에서 보입니다.'; return; }
   $('snap').textContent = `마지막 저장값 · ${SNAP.saved || '—'} — 실시간 값·칸 넣기/빼기는 웹판(관심 100칸)에서 됩니다.`;
   const cf = SNAP.cfg || {}; applyCfg(cf.cells || Array(NCELL).fill(null), cf.v || 0);
-  if (SNAP.sa) onMsg(SNAP.sa); if (SNAP.q) onMsg(SNAP.q); renderStatus(); drawVerdicts();
+  if (SNAP.sa) onMsg(SNAP.sa); if (SNAP.sx) onMsg(SNAP.sx); if (SNAP.q) onMsg(SNAP.q); renderStatus(); drawVerdicts();
 }
 { const v = Math.round(+store.get('cols:' + CH)); applyCols(v >= 1 && v <= 20 ? v : 5); }
 $('b-cols').onchange = (e) => { applyCols(e.target.value); if (!STATIC && cfgV) save(cells.slice(), `한 줄 ${COLS}칸`); };   // 바꾸면 바로 보이고 이 기기 것으로 저장
