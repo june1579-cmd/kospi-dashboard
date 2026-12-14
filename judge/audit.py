@@ -201,10 +201,13 @@ def intra_boards(D, bars, deriv, us):
             b9 = at('ES=F', tt(9))
             for hh, nm in ((10, '1000'), (13, '1300')): T[nm + '_es'] = 100 * (at('ES=F', tt(hh)) / b9 - 1)
         if 'NQ=F' in G: T['nq_am'] = 100 * (at('NQ=F', tt(8)) / at('NQ=F', tt(6)) - 1); T['abs_nq_am'] = T['nq_am'].abs()
-    def wf(sp, mu, sc, fn, start=100, step=5):
+    class LSo(LS):                                                       # J-1213-L1: 프리마켓 값(pm10)을 줄이지 않고 그대로 더함(계수 1 고정)
+        def fit(self, df, y): return LS.fit(self, df, np.asarray(y, float) - df['pm10'].to_numpy(float))
+        def loc_scale(self, df): mu_, s_ = LS.loc_scale(self, df); return mu_ + df['pm10'].to_numpy(float), s_
+    def wf(sp, mu, sc, fn, start=100, step=5, cls=None):
         df = rows_for(T, sp); y = df[sp['y']].to_numpy(float); k = len(df); P = np.full((k, len(SCORE_LV)), np.nan); Q = np.full((k, 3), np.nan)
         for i in range(start, k, step):
-            m = LS(mu, sc).fit(df.iloc[:i], y[:i]); te = df.iloc[i:i + step]; P[i:i + step] = fn(m, te); Q[i:i + step] = np.column_stack([m.q(te, 0.1), m.q(te, 0.5), m.q(te, 0.9)])
+            m = (cls or LS)(mu, sc).fit(df.iloc[:i], y[:i]); te = df.iloc[i:i + step]; P[i:i + step] = fn(m, te); Q[i:i + step] = np.column_stack([m.q(te, 0.1), m.q(te, 0.5), m.q(te, 0.9)])
         return df, P, Q
     def put(df, P, Q, shift):
         PD_ = np.full((n, len(SCORE_LV)), np.nan); QD = np.full((n, 3), np.nan)
@@ -224,6 +227,37 @@ def intra_boards(D, bars, deriv, us):
             if board == 'b0810' and 'nq_am' in T and T['nq_am'].notna().sum() > 150:      # 도전자: 06시 뒤 나스닥선물
                 df2, P2, Q2 = wf(dict(sp, need=sp.get('need', []) + ['nq_am']), mu + ['nq_am'], sc, fn); out[('b0810+nq', side)] = put(df2, P2, Q2, shift)
                 df3, P3, Q3 = wf(dict(sp, need=sp.get('need', []) + ['nq_am']), mu, sc, fn); out[('b0810@nq', side)] = put(df3, P3, Q3, shift)
+            if board == 'b0810':                                             # 도전자 J-1213-L1(2026-12-14 검증단): ② pm10 그대로(계수 1) ③ |pm10|·|night| > 1.5% 인 날만 ②
+                try:
+                    muo = [c for c in mu if c != 'pm10']; dfo, Po, Qo = wf(sp, muo, sc, fn, cls=LSo); out[('b0810+pmfix', side)] = put(dfo, Po, Qo, shift)
+                    big = ((dfo['pm10'].abs() > 1.5) | (dfo['night'].abs() > 1.5)).to_numpy() if 'night' in dfo else (dfo['pm10'].abs() > 1.5).to_numpy()
+                    Pm = np.where(big[:, None], Po, P); Qm = np.where(big[:, None], Qo, Q); out[('b0810+pmmix', side)] = put(dfo, Pm, Qm, shift)
+                    BIGD = np.zeros(n, bool)
+                    for k_, d in enumerate(dfo.index):
+                        i = pos.get(d)
+                        if i is not None and i - shift >= 0 and big[k_]: BIGD[i - shift] = True
+                    info['J1213L1_big'] = BIGD
+                except Exception as e: info['J1213L1_err_' + side] = repr(e)[:200]
+    if '0810_gap' in S and 'gap' in T:                                       # J-1213-L1: 시가 갭 예측 자체(지금 꼴 대 pm10 그대로)
+        try:
+            sp = S['0810_gap']; z0 = lambda m, te: np.zeros((len(te), len(SCORE_LV)))
+            dfg, _, Qg0 = wf(sp, list(sp['mu']), list(sp['sc']), z0); _, _, Qg1 = wf(sp, [c for c in sp['mu'] if c != 'pm10'], list(sp['sc']), z0, cls=LSo)
+            yg = dfg['gap'].to_numpy(float); pmv = dfg['pm10'].to_numpy(float); ok = ~np.isnan(Qg0[:, 0]) & ~np.isnan(Qg1[:, 0]) & ~np.isnan(yg)
+            isc = lambda Q_: (Q_[:, 2] - Q_[:, 0]) + 10 * np.maximum(Q_[:, 0] - yg, 0) + 10 * np.maximum(yg - Q_[:, 2], 0)
+            nightv = dfg['night'].to_numpy(float) if 'night' in dfg else np.full(len(dfg), np.nan); bigg = (np.abs(pmv) > 1.5) | (np.abs(nightv) > 1.5)
+            G = dict(n=int(ok.sum()), first=str(dfg.index[ok][0]) if ok.any() else None, last=str(dfg.index[ok][-1]) if ok.any() else None)
+            for nm, m in (('전체', ok), ('|pm10|>1.5%', ok & (np.abs(pmv) > 1.5)), ('|pm10|≤1.5%(|pm10|≥0.3%)', ok & (np.abs(pmv) <= 1.5) & (np.abs(pmv) >= 0.3)), ('큰 날(|pm10| 또는 |night|>1.5%)', ok & bigg)):
+                if m.sum() < 5: G[nm] = dict(n=int(m.sum())); continue
+                G[nm] = dict(n=int(m.sum()), mae0=rn(np.mean(np.abs(Qg0[m, 1] - yg[m])), 3), mae1=rn(np.mean(np.abs(Qg1[m, 1] - yg[m])), 3),
+                             is0=rn(np.mean(isc(Qg0)[m]), 3), is1=rn(np.mean(isc(Qg1)[m]), 3),
+                             cover0=rn(100 * np.mean((yg[m] >= Qg0[m, 0]) & (yg[m] <= Qg0[m, 2])), 1), cover1=rn(100 * np.mean((yg[m] >= Qg1[m, 0]) & (yg[m] <= Qg1[m, 2])), 1),
+                             ratio_pred=rn(np.median(Qg0[m, 1] / pmv[m]), 3), ratio_act=rn(np.median(yg[m] / pmv[m]), 3), diff_act_pm=rn(np.mean(yg[m] - pmv[m]), 3))
+                st = stage(np.abs(Qg1[:, 1] - yg), np.abs(Qg0[:, 1] - yg), m, L=5)
+                if st: G[nm]['mae_stage'] = st
+                st2 = stage(isc(Qg1), isc(Qg0), m, L=5)
+                if st2: G[nm]['is_stage'] = st2
+            info['J1213L1_gap'] = G
+        except Exception as e: info['J1213L1_gap'] = dict(error=repr(e)[:200])
     for Tm in ('1000', '1300', '1450'):                                   # 장중 판: 남은 장 분포 → 하루 고가·저가 사다리(이미 닿은 칸은 100%)
         Pk = f'{Tm}_S_'
         if Pk + 'ru' not in S or Pk + 'ru' not in T: continue
@@ -307,6 +341,7 @@ def main():
         print('새 판 다시 만들기 끝', {k: v.get('n_test') for k, v in iinfo.items() if 'n_test' in v}, flush=True)
     except Exception as e:
         res['intra']['error'] = repr(e)[:300]; print('새 판 다시 만들기 실패:', repr(e)[:300], flush=True)
+    J13 = dict(gap=iinfo.pop('J1213L1_gap', None), big=iinfo.pop('J1213L1_big', None), err={k: iinfo.pop(k) for k in [k for k in iinfo if k.startswith('J1213L1_err')]})
     cu = iinfo.pop('close_up', None)
     if cu:                                                               # 장중 판 '지금보다 높게 끝날 확률'(전진) — 모의투자 연구소 reach_mid 지난 성적용(R-04)
         os.makedirs(a.out, exist_ok=True)
@@ -632,6 +667,28 @@ def main():
                 print('도전자 J-1211-C2', tk, N, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1')) for k, v_ in o['segs'].items()}, flush=True)
         res['fo_lowbias'] = dict(note='J-1211-C2. imp = 지금 범위 대비 옮긴 범위의 구간 점수 개선 %(양수 = 옮긴 쪽이 나음). cover0·cover1 = 옮기기 전·후 80% 범위 포함률(%), shift = 평균 옮긴 폭(%, 음수 = 아래로).', n_rows=int(len(fb)))
     except Exception as e: print('J-1211-C2 시험 실패', repr(e)[:300], flush=True)
+    # 도전자 J-1213-L1(2026-12-14 검증단, 대시보드 연구소 제안): 08:10판이 프리마켓 08:10 값(pm10)을 줄여 읽는 것 — ② pm10 그대로(계수 1, 폭은 지금 꼴)
+    #   ③ |pm10| 또는 |night| > 1.5% 인 날만 ②. 같은 날·같은 칸(대표 0.1~5% 50칸 Brier)과 80% 범위 구간 점수로 지금 꼴과 견줌. 이력 약 1년이라 '관찰' 등급만(rule_short).
+    try:
+        cc = C['challenger']; JR = dict(note='J-1213-L1. imp = 지금 꼴 대비 개선 %(양수 = 새 꼴이 나음). gap = 시가 갭 예측 자체(mae = 가운데 값 오차, is = 80% 범위 구간 점수, ratio_pred·ratio_act = 예측 가운데 값·실제 갭 ÷ pm10 의 가운데 값).', gap=J13['gap'], err=J13['err'], boards={})
+        bigd = J13['big'] if J13['big'] is not None else np.zeros(n, bool)
+        for key_, nm_ in (('b0810+pmfix', '08:10판 프리마켓 값 그대로(계수 1)'), ('b0810+pmmix', '08:10판 프리마켓 값 그대로 — 큰 날(|pm10|·|night|>1.5%)만')):
+            for side in ('up', 'dn'):
+                if (key_, side) not in B or ('b0810', side) not in B: continue
+                b0, b1 = B[('b0810', side)], B[(key_, side)]; okd = ~np.isnan(b0) & ~np.isnan(b1)
+                o = dict(name=nm_, board='08:10판', target='S_up_c' if side == 'up' else 'S_dn_c', why='08:10판이 프리마켓 값을 줄여 읽어 갭을 작게 보는지(J-1213-L1)', segs={})
+                for sn, m in (('시험한 날 전체', okd), ('큰 날(|pm10|·|night|>1.5%)', okd & bigd), ('그 밖의 날', okd & ~bigd)):
+                    x_ = stage(b1, b0, m, L=5)
+                    if x_: x_['band_base'] = band(W[('b0810', side)]['Q'], Y[side], m); x_['band_new'] = band(W[(key_, side)]['Q'], Y[side], m); o['segs'][sn] = x_
+                    else: o['segs'][sn] = dict(n=int(m.sum()), note='40일 미만 — 점수 안 냄')
+                s_ = o['segs'].get('시험한 날 전체') or {}
+                o['verdict'] = '관찰 · 유망' if (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']) else '관찰 · 뚜렷하지 않음'
+                j = len(XM); XM.append(dict(i=j, name=nm_, board='08:10판', target=o['target'], full=False, verdict=o['verdict']))
+                XC[f'ch|{j}|ix'] = idx.astype(str); XC[f'ch|{j}|b0'] = np.where(okd, b0, np.nan); XC[f'ch|{j}|b1'] = np.where(okd, b1, np.nan)
+                res['chall'].append(o); JR['boards'][f'{key_}|{side}'] = o
+                print('도전자 J-1213-L1', key_, side, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n')) for k, v_ in o['segs'].items()}, flush=True)
+        res['pm_gap'] = JR; print('J-1213-L1 갭', json.dumps(J13['gap'], ensure_ascii=False)[:1500], flush=True)
+    except Exception as e: print('J-1213-L1 시험 실패', repr(e)[:300], flush=True)
     # 완충 계수 정하기(잠금 기준 judge/criteria.json 의 stabilizer)
     sc_ = C['stabilizer']; use = {}
     for key, seg_nm, grade in (('pre>b0810', '1분봉 시기(08:10판 있는 날)', 'obs'), ('eve>b2010', '20:10판 있는 날', 'obs'), ('pre>fo', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('fo>post', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('eve>pre', '보류(2021-06~)', 'ver')):
