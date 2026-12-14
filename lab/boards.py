@@ -301,6 +301,49 @@ def _vp(root):
     return out
 
 
+def _money(root):
+    """돈의 흐름(2026-12-14 편입, U-1211-12 사용자 승인). 판이 money/score.py 로 스스로 매긴 채점(docs/money/data/money.json 의 score)만 읽는다.
+      주 과제(외국인+기관 순매수 방향 → 다음 거래일 종가 방향 · 시가 갭 방향)마다 묶음 한 줄. 외국인만·기관만 참고 줄은 읽지 않는다."""
+    d = jload(os.path.join(root, 'docs/money/data/money.json'), {}) or {}
+    sc = d.get('score') or {}
+    out = []
+    for r in sc.get('rows') or []:
+        if not r.get('main'):
+            continue
+        a, h, rc = r.get('all') or {}, r.get('honest') or {}, r.get('recent250') or {}
+        n = int(num(a.get('n')) or 0)
+        if not n:
+            continue
+        note = '[%s] %s → %s · 전 기간 %s일 적중 %s%% (기준선 %s%%, 차 %+.2f%%p, 5%% 하한 %s) · 2023~ %s%% vs %s%% · 최근 250일 %s%% vs %s%% · 통과 문턱 없음(사용자 결정)' % (
+            a.get('grade'), r.get('sig'), r.get('target_ko'), n, a.get('hit'), a.get('base_hit'), num(a.get('diff_pp')) or 0.0,
+            '—' if a.get('lb5_pp') is None else '%+.2f%%p' % num(a.get('lb5_pp')), h.get('hit'), h.get('base_hit'), rc.get('hit'), rc.get('base_hit'))
+        out.append({
+            'id': 'money|score|%s' % r.get('target'), 'board': 'money', 'sub': '외국인+기관 순매수 → %s' % r.get('target_ko'),
+            'item': '방향 채점 묶음', 'date': sc.get('asof'), 'made': d.get('built'), 'live': False, 'late': False,
+            'pred': '순매수 부호', 'actual': '적중 %s%% · 기준선 %s%%' % (a.get('hit'), a.get('base_hit')),
+            'checks': {}, 'miss': None, 'p': None, 'brier': None,
+            'agg': {'check': '방향', 'n': n, 'rate': num(a.get('hit')), 'grade': a.get('grade'), 'note': note, 'asof': sc.get('asof')}})
+    return out
+
+
+def _ai(root):
+    """AI 경고판(2026-12-14 편입, U-1211-12 사용자 승인). 판이 ai_board/score.py 로 매긴 채점(docs/ai/data/score.json)만 읽는다 — 묶음 한 줄."""
+    sc = jload(os.path.join(root, 'docs/ai/data/score.json'), {}) or {}
+    if not sc:
+        return []
+    x, lg = sc.get('sox') or {}, sc.get('stage_log') or {}
+    n = int(num(x.get('signal_days_done')) or 0)
+    note = '[%s] 경고 이상 뒤 60거래일 SOX −15%% — 끝난 신호 날 %s일(큰 하락 %s%%) · 기준선 %s일(%s%%) · 기다리는 날 신호 %s·기준선 %s · 단계 기록 %s부터 %s일(경고 이상 %s일) · 코스피 전기전자 확인 불가 · 통과 문턱 없음(사용자 결정)' % (
+        sc.get('grade'), n, x.get('signal_rate') if x.get('signal_rate') is not None else '—', x.get('base_days_done'),
+        x.get('base_rate') if x.get('base_rate') is not None else '—', (x.get('pending') or {}).get('signal'), (x.get('pending') or {}).get('base'),
+        lg.get('from'), lg.get('days'), lg.get('signal_days'))
+    date = (lg.get('now') or {}).get('date')
+    return [{'id': 'ai|score|sox60', 'board': 'ai', 'sub': '경고 단계 → 60거래일 안 SOX −15%', 'item': '큰 하락 채점 묶음', 'date': date, 'made': date,
+             'live': True, 'late': False, 'pred': '경고 이상 날 %s일' % lg.get('signal_days'),
+             'actual': '끝난 신호 날 %s일 · 기준선 %s일' % (n, x.get('base_days_done')), 'checks': {}, 'miss': None, 'p': None, 'brier': None,
+             'agg': {'check': None, 'n': n, 'rate': None, 'grade': sc.get('grade'), 'note': note, 'asof': date}}]
+
+
 def collect(root):
     """여러 판의 기록과 그날 시장 움직임(코스피200 고가·저가·종가 %, 예측 검증단 기록)을 돌려준다."""
     recs, market, errors = [], {}, []
@@ -308,7 +351,7 @@ def collect(root):
         recs, market = _reach(root)
     except Exception as e:
         errors.append('장중 도달 확률 기록을 읽지 못함: %s' % str(e)[:120])
-    for name, fn in (('통합 결론', _verdict), ('선물옵션', _fo), ('모의투자', _paper), ('태양·그림자', _lead), ('종목 패턴', _stockpat), ('매물대', _vp)):
+    for name, fn in (('통합 결론', _verdict), ('선물옵션', _fo), ('모의투자', _paper), ('태양·그림자', _lead), ('종목 패턴', _stockpat), ('매물대', _vp), ('돈의 흐름', _money), ('AI 경고판', _ai)):
         try:
             recs += fn(root)
         except Exception as e:                            # 한 판을 못 읽어도 나머지는 계속

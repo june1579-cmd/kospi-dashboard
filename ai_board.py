@@ -504,6 +504,11 @@ def main():
         if n in data and (data[n] or os.path.exists(f'{D}/{n}.json')): jdump(f'{D}/{n}.json', data[n])
     after_sha = {n: sha(f'{D}/{n}.json') for n in DATASETS if os.path.exists(f'{D}/{n}.json')}
     files_changed = [n for n in DATASETS if after_sha.get(n) != before_sha.get(n)]
+    # 채점(2026-12-14 업그레이드 U-1211-12): 종합 단계를 날마다 한 줄(ai_board/stage_daily.csv) 쌓고, 경고 이상 뒤 60거래일 SOX −15% 비율을 기준선과 견줌 → docs/ai/data/score.json
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ai_board')); import score as _score
+        sc = _score.update(NOW.strftime('%Y-%m-%d'), ev_new['composite'], BY); log(f'채점: {sc["grade"]} · 단계 기록 {sc["stage_log"]["days"]}일')
+    except Exception as e: errors.append(f'채점 실패: {e!r}'[:200])
 
     meta = jload(META, {}) or {}
     if files_changed: meta['exported_at'] = STAMP

@@ -27,7 +27,7 @@ import rt_speed                                            # noqa: E402
 import selfscore                                           # noqa: E402
 from common import ROOT, config, jload, jsave, pct, stamp, today   # noqa: E402
 
-ORDER = ['reach', 'verdict', 'fo', 'paper', 'lead', 'stockpat', 'vp']
+ORDER = ['reach', 'verdict', 'fo', 'paper', 'lead', 'stockpat', 'vp', 'money', 'ai']   # money·ai 2026-12-14 편입(U-1211-12)
 TRACKS = ['일정과 방식', '빠른 실시간 수집', '문제점 해결', '틀린 결과 개선', '더 필요한 자료', '실패 원인 분석']
 
 

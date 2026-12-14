@@ -1,0 +1,43 @@
+{
+ "task": "경고 단계 뒤 60거래일 안에 반도체 지수(SOX·코스피 전기전자) −15% 큰 하락이 기준선보다 잦은가",
+ "set_by": "사용자(2026-12-13 승인, U-1211-12)",
+ "signal": "종합 단계 경고 이상인 날",
+ "horizon_days": 60,
+ "drop_pct": -15.0,
+ "baseline": "단계와 상관없이 모든 날의 큰 하락 비율",
+ "grade": "자료 부족",
+ "grade_rule": "관찰 = 끝난 신호 날 20일·기준선 날 60일 이상이고 신호 날 큰 하락 비율이 기준선보다 높음 · 미달 = 그 밖 · 자료 부족 = 그 아래",
+ "pass_rule": null,
+ "sox": {
+  "signal_days_done": 0,
+  "signal_hits": 0,
+  "signal_rate": null,
+  "base_days_done": 0,
+  "base_hits": 0,
+  "base_rate": null,
+  "pending": {
+   "signal": 0,
+   "base": 37
+  },
+  "skipped_gaps": 2,
+  "first_close": "2026-06-22",
+  "last_close": "2026-12-11",
+  "src": "docs/ai/data/market.json 의 SOX 종가"
+ },
+ "kospi_elec": {
+  "grade": "확인 불가",
+  "why": "코스피 전기전자 지수 일별 자료를 받는 경로가 저장소에 없음 — 사용자 결정 필요(수집 경로)"
+ },
+ "stage_log": {
+  "from": "2026-12-14",
+  "days": 1,
+  "signal_days": 0,
+  "now": {
+   "date": "2026-12-14",
+   "stage": "주의",
+   "pos": 1.798
+  },
+  "file": "ai_board/stage_daily.csv",
+  "note": "종합 단계 기록은 2026-12-14 부터 — 그 전 날은 기록이 없어 채우지 않음"
+ }
+}

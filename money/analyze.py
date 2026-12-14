@@ -613,11 +613,18 @@ def main():
            'kof': {k: arr(kof[k], 2) for k in kof if k not in ('deposit_nv', 'credit_nv')},
            'fore': {k: arr(fore[k], 2) for k in fore}}
 
+    # ---------------- 채점(2026-12-14 업그레이드 U-1211-12): 외국인·기관 순매수 방향 → 다음 거래일 방향·시가 갭, 걷기 전진 기준선 대비 — money/score.py
+    try:
+        sys.path.insert(0, str(R)); import score as _score
+        sc = _score.build(G['kospi'], TOP / 'data' / 'idx_ohlc.csv')
+    except Exception as e:
+        sc = {'grade': '확인 불가', 'error': repr(e)[:200]}; notes.append(f'채점 계산 실패: {e!r}'[:200])
+
     out = {'ok': True, 'built': dt.datetime.now(KST).isoformat(timespec='seconds'), 'asof': {'market': D.max(), 'flows': last, 'kofia': lastv(kof['deposit'])[0] if 'deposit' in kof else None,
                                                                                           'funds': fu['date'].max() if len(fu) else None, 'foreign': lastv(fore['ratio'])[0] if 'ratio' in fore else None},
            'tiles': tiles, 'ratios': ratios, 'holdings': hold, 'flows': flows, 'groups': list(GROUPS), 'main': MAIN,
            'impact': rows, 'now': now[:12], 'drive': drive, 'series': ser, 'status': st, 'notes': notes, 'nxt_inv': nxt_inv, 'rt_daily': rt_daily, 'min_days': min_days, 'usx_ov': usx_ov, 'roll': roll, 'oim': oim, 'kofia_got': kofia_meta.get('fetched_at_pc'),
-           'method': {'look': LOOK, 'minp': MINP, 'first': D.min(), 'days': len(D)}}
+           'method': {'look': LOOK, 'minp': MINP, 'first': D.min(), 'days': len(D)}, 'score': sc}
     txt = json.dumps(out, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     p = OUT / 'money.json'
     try:
