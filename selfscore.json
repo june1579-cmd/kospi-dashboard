@@ -1,18 +1,18 @@
 {
- "built": "2026-12-12 00:15 KST",
- "date": "2026-12-11",
+ "built": "2026-12-14 21:46 KST",
+ "date": "2026-12-14",
  "rule": "앞 = 고친 날까지 10거래일, 뒤 = 고친 다음 거래일부터 10거래일(고정 — 건수가 적어도 숫자를 냄, 뒤 10거래일이 다 차기 전에는 재는 중). 같음 = 적중 차이 1%p 안 · 수집 지표 차이 5% 안. 묻힘 = 끝나지 않은 채 7일 넘게 그대로. 이 식은 잠겨 있어 연구소가 고치지 못합니다.",
- "line": "넘긴 일 9건(끝 7·처리 중 1·대기 1 · 끝날 때까지 평균 0.9일 · 묻힘 0) · 실험 5건(통과·보류 5) · 고친 뒤 전후 4건(재는 중 2·아직 안 고침 2)",
- "short": "넘긴 일 9(끝 7·묻힘 0) · 실험 5(반영 0) · 고친 뒤 나아짐 0/잰 것 0",
+ "line": "넘긴 일 12건(끝 10·처리 중 1·대기 1 · 끝날 때까지 평균 0.9일 · 묻힘 0) · 실험 6건(통과·보류 6) · 고친 뒤 전후 5건(재는 중 2·아직 안 고침 3)",
+ "short": "넘긴 일 12(끝 10·묻힘 0) · 실험 6(반영 0) · 고친 뒤 나아짐 0/잰 것 0",
  "handoffs": {
-  "n": 9,
+  "n": 12,
   "states": {
-   "끝": 7,
+   "끝": 10,
    "처리 중": 1,
    "대기": 1
   },
   "avg_days": 0.9,
-  "days_n": 7,
+  "days_n": 9,
   "buried": [],
   "rows": [
    {
@@ -71,15 +71,15 @@
       "avg": 1133.0
      },
      "after": {
-      "days": 2,
-      "n": 2,
-      "avg": 3870.5
+      "days": 3,
+      "n": 3,
+      "avg": 4721.3
      },
-     "diff": 2737.5,
+     "diff": 3588.3,
      "from": "2026-11-26",
-     "to": "2026-12-11",
+     "to": "2026-12-14",
      "fixed": "2026-12-09",
-     "after_days": 2
+     "after_days": 3
     }
    },
    {
@@ -142,7 +142,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 1,
+    "open_days": 4,
     "fixed": null,
     "measure": {
      "type": "cell",
@@ -228,7 +228,7 @@
     "note": "12-10 몫 대체 실행(12-11 00:15 무렵 넘김). 12-10 x 4,688초 · prog 4,014초, 12:40 에 끝. 다른 커밋이 같은 가지에 들어오는 날에만 차이가 보임(다음은 2027-03 만기 주간).",
     "effect": {
      "state": "재는 중",
-     "sofar": null,
+     "sofar": "나빠짐",
      "type": "rt",
      "label": "선물 미결제·투자자 수급(약 5초) 끊김 합계(초)",
      "before": {
@@ -237,15 +237,15 @@
       "avg": 2045.5
      },
      "after": {
-      "days": 0,
-      "n": 0,
-      "avg": null
+      "days": 1,
+      "n": 1,
+      "avg": 6423.0
      },
-     "diff": null,
+     "diff": 4377.5,
      "from": "2026-11-30",
-     "to": null,
+     "to": "2026-12-14",
      "fixed": "2026-12-11",
-     "after_days": 0
+     "after_days": 1
     }
    },
    {
@@ -260,7 +260,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 0,
+    "open_days": 3,
     "fixed": null,
     "measure": {
      "type": "cell",
@@ -274,21 +274,96 @@
      "state": "아직 안 고침",
      "why": "넘긴 일이 끝나면 고친 날부터 잽니다"
     }
+   },
+   {
+    "id": "J-1213-L1",
+    "to": "예측 검증단",
+    "date": "2026-12-13",
+    "state": "끝",
+    "status": "tested_fail",
+    "kind": "모형",
+    "board": "reach",
+    "title": "장중 도달 확률 08:10판 — 시가 갭 예측이 NXT 프리마켓 08:10 값보다 30~45% 작게 나옴(8일 가운데 7일 실제 갭이 더 큼)",
+    "auto": false,
+    "done": null,
+    "days": null,
+    "open_days": null,
+    "fixed": null,
+    "measure": {
+     "type": "cell",
+     "board": "reach",
+     "label_board": "장중 도달 확률",
+     "sub": "08:10판",
+     "check": "범위"
+    },
+    "note": "주간 깊은 검토(Fable 5.2). 12-11 08:10판 입력 직접 확인: 프리마켓 −3.50% → 갭 예측 가운데 −2.13% → 실제 −4.27%. 완충 값(J-1203-6, 12/15 판정)이 먼저 반영되면 그 위에서 남는 차이를 봄.",
+    "effect": {
+     "state": "아직 안 고침",
+     "why": "넘긴 일이 끝나면 고친 날부터 잽니다"
+    }
+   },
+   {
+    "id": "U-1213-11",
+    "to": "운영 대기열",
+    "date": "2026-12-13",
+    "state": "끝",
+    "status": "done",
+    "kind": "채점 기록",
+    "board": "verdict",
+    "title": "예측 검증단의 통합 결론 채점(judge/daily.py)이 기준 종가 빈칸 줄을 '내렸다'로 계산 — 오른 날 6줄이 틀림, 18줄이 범위 밖으로 세어짐",
+    "auto": false,
+    "done": "2026-12-14",
+    "days": 1,
+    "open_days": null,
+    "fixed": "2026-12-14",
+    "measure": {
+     "type": "none",
+     "why": "채점 식 고침 — 검증단 daily.json 의 통합 결론 '밤사이 판' 두 칸이 연구소 성적표와 같은 숫자(12/11 기준 42.9%·21건, 33.3%·66건)가 되는지로 확인"
+    },
+    "note": "주간 깊은 검토(Fable 5.2). 승인 요청(needs_approval). 검증단 식을 그대로 다시 세어 38.1%·25.8% 가 나오는 것을 확인.",
+    "effect": {
+     "state": "잴 칸 없음",
+     "why": "채점 식 고침 — 검증단 daily.json 의 통합 결론 '밤사이 판' 두 칸이 연구소 성적표와 같은 숫자(12/11 기준 42.9%·21건, 33.3%·66건)가 되는지로 확인"
+    }
+   },
+   {
+    "id": "U-1213-12",
+    "to": "운영 대기열",
+    "date": "2026-12-13",
+    "state": "끝",
+    "status": "done",
+    "kind": "설정",
+    "board": "lab",
+    "title": "시험 문을 통과한 채 엿새째 보류인 연구소 실험 2건(fo-miss-edge · tick-lag)을 main 에 반영할지 — 사용자 결정",
+    "auto": false,
+    "done": "2026-12-14",
+    "days": 1,
+    "open_days": null,
+    "fixed": "2026-12-14",
+    "measure": {
+     "type": "none",
+     "why": "반영 여부 결정 — 반영되면 failures.json 의 fo|k200_2026-12-11 벗어난 크기(3.07 → −1.02 안팎)와 _tick.csv 의 lag 칸으로 확인"
+    },
+    "note": "주간 깊은 검토(Fable 5.2). 승인 요청(needs_approval). flow-loop 은 main 과 부딪혀 빼고, rt-known-pause 는 기대 숫자 대조 뒤.",
+    "effect": {
+     "state": "잴 칸 없음",
+     "why": "반영 여부 결정 — 반영되면 failures.json 의 fo|k200_2026-12-11 벗어난 크기(3.07 → −1.02 안팎)와 _tick.csv 의 lag 칸으로 확인"
+    }
    }
   ]
  },
  "effects": {
-  "n": 4,
+  "n": 5,
   "states": {
    "재는 중": 2,
-   "아직 안 고침": 2
+   "아직 안 고침": 3
   },
   "judged": 0
  },
  "experiments": {
-  "n": 5,
+  "n": 6,
   "states": {
-   "통과·보류": 5
+   "통과·보류": 6
   },
   "rows": [
    {
@@ -340,6 +415,16 @@
     "files": [
      "reach/flow.py"
     ]
+   },
+   {
+    "id": "lab/20261212-rt-known-pause",
+    "at": "2026-12-13 00:13 KST",
+    "verdict": "held",
+    "state": "통과·보류",
+    "kind": "채점 기록",
+    "files": [
+     "lab/rt_speed.py"
+    ]
    }
   ]
  },
@@ -349,25 +434,25 @@
    "experiments": 3
   },
   "채점 기록": {
-   "handoffs": 1,
-   "experiments": 2
+   "handoffs": 2,
+   "experiments": 3
   },
   "일정": {
    "handoffs": 1,
    "experiments": 0
   },
   "모형": {
-   "handoffs": 2,
+   "handoffs": 3,
    "experiments": 0
   },
   "설정": {
-   "handoffs": 3,
+   "handoffs": 4,
    "experiments": 0
   }
  },
  "calendar": {
-  "n": 13,
+  "n": 14,
   "first": "2026-11-25",
-  "last": "2026-12-11"
+  "last": "2026-12-14"
  }
 }
