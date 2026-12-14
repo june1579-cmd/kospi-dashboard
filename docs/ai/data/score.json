@@ -17,11 +17,11 @@
   "base_rate": null,
   "pending": {
    "signal": 0,
-   "base": 37
+   "base": 38
   },
   "skipped_gaps": 2,
   "first_close": "2026-06-22",
-  "last_close": "2026-12-11",
+  "last_close": "2026-12-14",
   "src": "docs/ai/data/market.json 의 SOX 종가"
  },
  "kospi_elec": {
@@ -30,12 +30,12 @@
  },
  "stage_log": {
   "from": "2026-12-14",
-  "days": 1,
+  "days": 2,
   "signal_days": 0,
   "now": {
-   "date": "2026-12-14",
+   "date": "2026-12-15",
    "stage": "주의",
-   "pos": 1.798
+   "pos": 1.808
   },
   "file": "ai_board/stage_daily.csv",
   "note": "종합 단계 기록은 2026-12-14 부터 — 그 전 날은 기록이 없어 채우지 않음"

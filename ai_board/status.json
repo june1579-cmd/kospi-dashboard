@@ -1,32 +1,45 @@
 {
- "built_at": "2026-12-14T22:29:17+09:00",
- "trigger": "workflow_run dashboard-update · 깨우기",
+ "built_at": "2026-12-15T06:42:55+09:00",
+ "trigger": "workflow_dispatch 41 21 * * *",
  "marker": "2026-12-14T19:34:23+09:00 저녁",
  "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
- "us_last_session": "2026-12-11",
+ "us_last_session": "2026-12-14",
  "kr_last_session": "2026-12-14",
  "stale": [],
- "changed": [],
- "files_changed": [],
+ "changed": [
+  "미국 하이일드 스프레드 3.76→3.8(12.11)",
+  "SOX 고점 대비 -37.36→-39.28(12.14)",
+  "미국 10년물 금리 4.93%→4.88%(12.11)",
+  "미국 하이일드 스프레드 3.76%→3.80%(12.11)",
+  "WTI 유가 77.53달러→77.50달러(12.14)"
+ ],
+ "files_changed": [
+  "thresholds",
+  "indicators",
+  "market",
+  "macro",
+  "history",
+  "runs"
+ ],
  "files": {
-  "thresholds": "75c0e993616e977e906d2a86b84f4883673c6fc24804c5aeb4e1dca9356fb5e1",
-  "indicators": "7ee4335ec7a9d58e383380d47c6586322dd099fef680c049273559a529ce307e",
-  "market": "cf455bc2fa01ed077ca60db77684250cf081bef4959379d241b8f8f90acb3944",
+  "thresholds": "589f3dafee3909e595723d0cbf2593200b95fb43dca6fae9fa8a9e2f759099e6",
+  "indicators": "3aa25534ed23219b01267c839ba2e2067f7bda90dcf856dac5372b6dd2741e0f",
+  "market": "461c8097d0aaaa8c90c3b0a0c0573eefb23d70a3932c3f6d54c59f1312217e2b",
   "margin": "903b6330c866f9955023e18c17143b9ee48bc956c784e7b5940d70dd5e7dac54",
   "forced": "0f9404c996f7e8187a9ecb45764cd456e4271ba1084b8bcea899d837332e3aa1",
-  "macro": "b549d838d058f2656d7950f41c58ad265ec950db6365dc02afa08d4bbd621dbb",
+  "macro": "f665fdc32c28c27f18cd7258855b77cde79431abe6e055902913d445605ebfef",
   "events": "cc11f67d31c77d499171dc9f7bc42ab315c4e0172a5ce322fcbbe7e58c3dbe66",
-  "history": "ce4e287551ec0786096a8eab8ec55a7026999c56e55647d11392443746d1558a",
-  "runs": "8c9b4fb527498f2db879d3f59f219efe158c4cda935122aa094600be86a64702",
+  "history": "a56d5f2d3786b2511998e0006b279058c2f3b782c820b099b1f810439d19c412",
+  "runs": "5565b954cf601bf2785b0b1af37771823208b062546643f298aea2867cd08ac0",
   "news": "e8a401177226d2e2be054234e9931d8cb866f05f8caa04af9072e8e1e8579c6a",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
  },
  "composite": {
-  "pos": 1.798,
+  "pos": 1.808,
   "stage": "주의",
   "counts": {
    "정상": 1,
@@ -61,7 +74,7 @@
    "stage": "주의"
   },
   "7": {
-   "pos": 2.868,
+   "pos": 2.964,
    "stage": "경고"
   },
   "8": {
@@ -78,6 +91,7 @@
   }
  },
  "near": [
+  "sox_dd",
   "vkospi"
  ],
  "flags": {
