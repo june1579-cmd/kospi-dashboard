@@ -1,18 +1,17 @@
 {
- "built": "2026-12-14 22:53 KST",
- "date": "2026-12-14",
+ "built": "2026-12-15 21:46 KST",
+ "date": "2026-12-15",
  "rule": "앞 = 고친 날까지 10거래일, 뒤 = 고친 다음 거래일부터 10거래일(고정 — 건수가 적어도 숫자를 냄, 뒤 10거래일이 다 차기 전에는 재는 중). 같음 = 적중 차이 1%p 안 · 수집 지표 차이 5% 안. 묻힘 = 끝나지 않은 채 7일 넘게 그대로. 이 식은 잠겨 있어 연구소가 고치지 못합니다.",
- "line": "넘긴 일 14건(끝 10·처리 중 1·대기 1·승인 대기 2 · 끝날 때까지 평균 0.9일 · 묻힘 0) · 실험 7건(통과·보류 7) · 고친 뒤 전후 6건(재는 중 2·아직 안 고침 4)",
- "short": "넘긴 일 14(끝 10·묻힘 0) · 실험 7(반영 0) · 고친 뒤 나아짐 0/잰 것 0",
+ "line": "넘긴 일 14건(끝 11·처리 중 1·승인 대기 2 · 끝날 때까지 평균 1.6일 · 묻힘 0) · 실험 7건(통과·보류 7) · 고친 뒤 전후 6건(재는 중 2·아직 안 고침 4)",
+ "short": "넘긴 일 14(끝 11·묻힘 0) · 실험 7(반영 0) · 고친 뒤 나아짐 0/잰 것 0",
  "handoffs": {
   "n": 14,
   "states": {
-   "끝": 10,
+   "끝": 11,
    "처리 중": 1,
-   "대기": 1,
    "승인 대기": 2
   },
-  "avg_days": 0.9,
+  "avg_days": 1.6,
   "days_n": 9,
   "buried": [],
   "rows": [
@@ -72,15 +71,15 @@
       "avg": 1133.0
      },
      "after": {
-      "days": 3,
-      "n": 3,
-      "avg": 4721.3
+      "days": 4,
+      "n": 4,
+      "avg": 4315.0
      },
-     "diff": 3588.3,
+     "diff": 3182.0,
      "from": "2026-11-26",
-     "to": "2026-12-14",
+     "to": "2026-12-15",
      "fixed": "2026-12-09",
-     "after_days": 3
+     "after_days": 4
     }
    },
    {
@@ -143,7 +142,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 4,
+    "open_days": 5,
     "fixed": null,
     "measure": {
      "type": "cell",
@@ -216,10 +215,10 @@
     "board": "reach",
     "title": "장중 선물 수급·프로그램 기록이 같은 가지의 다른 커밋을 받은 뒤 저장 안 됨 — 커밋 뒤 수집 파일 다시 열기(lab/20261210-flow-reopen)",
     "auto": false,
-    "done": "2026-12-11",
-    "days": 1,
+    "done": "2026-12-15",
+    "days": 5,
     "open_days": null,
-    "fixed": "2026-12-11",
+    "fixed": "2026-12-15",
     "measure": {
      "type": "rt",
      "feed": "x",
@@ -229,39 +228,39 @@
     "note": "12-10 몫 대체 실행(12-11 00:15 무렵 넘김). 12-10 x 4,688초 · prog 4,014초, 12:40 에 끝. 다른 커밋이 같은 가지에 들어오는 날에만 차이가 보임(다음은 2027-03 만기 주간).",
     "effect": {
      "state": "재는 중",
-     "sofar": "나빠짐",
+     "sofar": null,
      "type": "rt",
      "label": "선물 미결제·투자자 수급(약 5초) 끊김 합계(초)",
      "before": {
       "days": 10,
-      "n": 6,
-      "avg": 2045.5
+      "n": 8,
+      "avg": 2724.0
      },
      "after": {
-      "days": 1,
-      "n": 1,
-      "avg": 6423.0
+      "days": 0,
+      "n": 0,
+      "avg": null
      },
-     "diff": 4377.5,
-     "from": "2026-11-30",
-     "to": "2026-12-14",
-     "fixed": "2026-12-11",
-     "after_days": 1
+     "diff": null,
+     "from": "2026-12-02",
+     "to": null,
+     "fixed": "2026-12-15",
+     "after_days": 0
     }
    },
    {
     "id": "J-1211-L1",
     "to": "예측 검증단",
     "date": "2026-12-11",
-    "state": "대기",
-    "status": "ready",
+    "state": "끝",
+    "status": "tested_fail",
     "kind": "모형",
     "board": "fo",
     "title": "선물옵션 코스피200 예상 고점·저점 범위 폭을 밤사이 움직임 크기(야간선물 등락 등)에 맞추기 — 큰 변동일에 움직인 쪽으로 벗어남",
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 3,
+    "open_days": null,
     "fixed": null,
     "measure": {
      "type": "cell",
@@ -313,10 +312,10 @@
     "board": "verdict",
     "title": "예측 검증단의 통합 결론 채점(judge/daily.py)이 기준 종가 빈칸 줄을 '내렸다'로 계산 — 오른 날 6줄이 틀림, 18줄이 범위 밖으로 세어짐",
     "auto": false,
-    "done": "2026-12-14",
-    "days": 1,
+    "done": "2026-12-15",
+    "days": 2,
     "open_days": null,
-    "fixed": "2026-12-14",
+    "fixed": "2026-12-15",
     "measure": {
      "type": "none",
      "why": "채점 식 고침 — 검증단 daily.json 의 통합 결론 '밤사이 판' 두 칸이 연구소 성적표와 같은 숫자(12/11 기준 42.9%·21건, 33.3%·66건)가 되는지로 확인"
@@ -337,10 +336,10 @@
     "board": "lab",
     "title": "시험 문을 통과한 채 엿새째 보류인 연구소 실험 2건(fo-miss-edge · tick-lag)을 main 에 반영할지 — 사용자 결정",
     "auto": false,
-    "done": "2026-12-14",
-    "days": 1,
+    "done": "2026-12-15",
+    "days": 2,
     "open_days": null,
-    "fixed": "2026-12-14",
+    "fixed": "2026-12-15",
     "measure": {
      "type": "none",
      "why": "반영 여부 결정 — 반영되면 failures.json 의 fo|k200_2026-12-11 벗어난 크기(3.07 → −1.02 안팎)와 _tick.csv 의 lag 칸으로 확인"
@@ -363,7 +362,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 0,
+    "open_days": 1,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -387,7 +386,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 0,
+    "open_days": 1,
     "fixed": null,
     "measure": {
      "type": "rt",
@@ -512,8 +511,8 @@
   }
  },
  "calendar": {
-  "n": 14,
+  "n": 15,
   "first": "2026-11-25",
-  "last": "2026-12-14"
+  "last": "2026-12-15"
  }
 }
