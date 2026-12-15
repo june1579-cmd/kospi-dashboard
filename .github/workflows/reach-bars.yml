@@ -93,6 +93,16 @@ jobs:
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "통합 결론 하루 경로 채점 $(date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
+      - name: 통합 결론 — 프리마켓(8시) 기준 고점·저점 검증·식·실제 기록 — 2026-12-16
+        if: ${{ env.skip != '1' }}
+        continue-on-error: true
+        run: |
+          git pull -q --rebase || true
+          python verdict/nxt_anchor.py --bars _bars/bars --deriv _deriv/deriv/data
+          git add docs/verdict/data/nxt_anchor.json verdict/data/nxt_anchor_log.csv 2>/dev/null || true
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "통합 결론 프리마켓 기준 검증 $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
       - name: 카카오톡(후보가 통과 기준을 넘으면 승인 요청 — 승인은 사용자만, reach/path_approved.json)
         if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' }}
         continue-on-error: true

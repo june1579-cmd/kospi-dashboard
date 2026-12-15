@@ -115,7 +115,7 @@ html.mini body{background:var(--panel)}html.mini .vd{padding:2px 4px;max-width:n
 <section class="chart" id="dp-sec" aria-label="하루 움직임 예측 — 채점과 분석" hidden>
 <h2>하루 움직임 예측 — 채점과 분석 <span class="tag">코스피200</span> <span class="tag">관찰 등급</span></h2>
 <div class="sm" id="dp-sum"></div>
-<details><summary>채점표 전체 보기(장 전 선 · 장중 갱신 · 시나리오 · 고점·저점 시각 · 실제 기록)</summary><div id="dp-eval"></div></details>
+<details><summary>채점표 전체 보기(장 전 선 · 장중 갱신 · 시나리오 · 고점·저점 시각 · 실제 기록)</summary><div id="dp-eval"></div><div id="nx-eval"></div></details>
 <h2 style="margin-top:12px">지난 날 예측과 실제 <button type="button" id="dp-prev" aria-label="앞 날">◀</button> <span id="dp-date" class="num"></span> <button type="button" id="dp-next" aria-label="다음 날">▶</button></h2>
 <p class="mut sm" id="dp-day-sub" style="margin:0 0 4px"></p>
 <div id="dp-ch"></div>
@@ -187,6 +187,7 @@ const ninv=p=>{let lo=-8,hi=8;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(ncdf(m)
 const sig=x=>1/(1+Math.exp(-x)), clip=(x,a,b)=>Math.max(a,Math.min(b,x));
 const kst=()=>{const k=new Date(Date.now()+9*3600e3);return {d:k.toISOString().slice(0,10),s:k.getUTCHours()*3600+k.getUTCMinutes()*60+k.getUTCSeconds(),hms:k.toISOString().slice(11,19)};};
 const OPEN=9*3600, CLOSE=15*3600+30*60, MEND=15*3600+20*60;
+let RBF={}, NA=null;   // RBF = 오늘 판 파일 원본(06:50판·08:50판·09:10판), NA = 프리마켓(8시) 기준 식·검증(data/nxt_anchor.json)
 let RB=null, RL=null;   // 장중 고점·저점: RB = 장중 도달 확률 판 파일(웹판에서만 직접 읽음), RL = 지금판 실시간
 let V=null, T='kospi', selH=1, px={S:null,F:null,ts:0,age:{}}, rtMsg=0, ws=null, retry=1000, wsEver=false;
 const WEB='https://june1579-cmd.github.io/kospi-dashboard/verdict/', onWeb=/github\.io$|^localhost$|^127\./.test(location.hostname);
@@ -203,6 +204,7 @@ async function load(){
   catch(e){why=e.message;const el=document.getElementById('snap');if(el){try{j=JSON.parse(el.textContent);}catch(_){}}}
   if(j&&j.targets){if(!V||j.built_ts!==V.built_ts||j.digest!==V.digest){V=j;staticDraw();}$('err').hidden=true;}
   if(onWeb){ const got=await Promise.all(['pre','post','eve','b0810','b0850','b1000','b1300','b1450','b2010'].map(f=>fetch('../reach/data/'+f+'.json?ts='+Math.floor(Date.now()/60000),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)));
+    RBF={pre:got[0],post:got[1],b0850:got[4]};
     let b=null; for(const j of got){ const L=j&&j.ladders, sc=j&&j.ref_price&&j.ref_price.S_c; if(!L||!L.S_c_up||!L.S_c_dn||!L.S_c_up.q||!L.S_c_dn.q||!sc||!j.for_date||!j.built)continue;
       if(!b||j.for_date+j.built>b.for_date+b.built)b={label:j.label,built:j.built,for_date:j.for_date,S_c:sc,up:{q:L.S_c_up.q,seen:L.S_c_up.seen},dn:{q:L.S_c_dn.q,seen:L.S_c_dn.seen}}; } if(b)RB=b; }
   if(!(j&&j.targets)&&!V){$('err').hidden=false;$('err').textContent='자료를 읽지 못했습니다 — '+why+' (잠시 뒤 [갱신])';}
@@ -214,7 +216,7 @@ let rtTries=0;
 function rtOpen(){ if(ws&&ws.readyState<2)return; if(!onWeb&&!wsEver&&rtTries>=1)return;   // 바깥 연결이 막힌 곳(claude.ai 안)에서는 한 번만 해 보고 그만둔다
   rtTries++; try{ws=new WebSocket('wss://'+RT+'/sub');}catch(e){return;}
   ws.onopen=()=>{retry=1000;wsEver=true;};
-  ws.onmessage=e=>{if(e.data==='pong')return;try{const m=JSON.parse(e.data);if(m.px){rtMsg=m.ts||Date.now(); chFeedReach(m); if(!m.night&&m.ladders&&m.ladders.S_c_up&&m.ladders.S_c_dn&&m.ladders.S_c_up.q&&m.ref_price&&m.ref_price.S_c)RL={label:(m.label||'지금판')+'(실시간)',built:m.asof||'',for_date:m.for_date,S_c:m.ref_price.S_c,up:m.ladders.S_c_up,dn:m.ladders.S_c_dn,ts:rtMsg}; if(m.night){px.G=m.px.G||null;px.tsG=rtMsg;} else px={S:m.px.S||px.S,F:m.px.F||px.F,N:m.px.N||null,pm:m.pm||null,G:px.G,tsG:px.tsG,ts:rtMsg,age:m.age||{},ref:m.ref_price||{},for_date:m.for_date};}}catch(_){}};
+  ws.onmessage=e=>{if(e.data==='pong')return;try{const m=JSON.parse(e.data);if(m.px){rtMsg=m.ts||Date.now(); chFeedReach(m); if(!m.night&&m.ladders&&m.ladders.S_c_up&&m.ladders.S_c_dn&&m.ladders.S_c_up.q&&m.ref_price&&m.ref_price.S_c)RL={label:(m.label||'지금판')+'(실시간)',built:m.asof||'',for_date:m.for_date,S_c:m.ref_price.S_c,up:m.ladders.S_c_up,dn:m.ladders.S_c_dn,ts:rtMsg,pre:!!m.pm}; if(m.night){px.G=m.px.G||null;px.tsG=rtMsg;} else px={S:m.px.S||px.S,F:m.px.F||px.F,N:m.px.N||null,pm:m.pm||null,G:px.G,tsG:px.tsG,ts:rtMsg,age:m.age||{},ref:m.ref_price||{},for_date:m.for_date};}}catch(_){}};
   ws.onclose=()=>{ws=null;if(!document.hidden)setTimeout(rtOpen,retry=Math.min(retry*2,30000));}; ws.onerror=()=>{try{ws.close();}catch(_){}}; }
 rtOpen(); setInterval(()=>{if(ws&&ws.readyState===1)ws.send('ping');else if(!document.hidden)rtOpen();},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)rtOpen();});
@@ -283,6 +285,29 @@ const m=FC.cmp;
 (function(){ const el=$('ch'), mv=e=>{ const sv=el.querySelector('svg'); if(!sv)return; const r=sv.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*CW; HOV=Math.max(0,Math.min(390,(x-46)/(CW-46-62)*390)); if(V)drawChart(kst()); };
   el.addEventListener('pointermove',mv); el.addEventListener('pointerdown',mv); el.addEventListener('pointerleave',()=>{HOV=null; if(V)drawChart(kst());}); })();
 
+// ---------- 프리마켓(8시) 기준 고점·저점(2026-12-16 사용자 "8시 동시호가" → "검증하고 개선 진행")
+//   NXT 대형주 묶음의 지금 등락으로 9시 시가를 추정(직선, verdict/nxt_anchor.py 가 맞춤) → 시가 × 06:50판의 '시가 기준' 고가·저가 중간값. 9시 뒤 9:10판이 나오기 전에는 실제 시가를 쓴다.
+//   검증(걷기 전진)에서 프리마켓 지금판(08:10판 모형)보다 3% 이상·p<0.05 로 나았던 시각만 쓴다(live.times[].use). 띠 = 그 식의 잔차 ÷ 20일 평균 하루 폭의 10·90% 점.
+function nxAnchor(k){ if(!NA||!NA.live||!NA.live.times)return null; const pre=RBF.pre, L=pre&&pre.ladders, f=pre&&pre.features||{}, Sc=pre&&pre.ref_price&&pre.ref_price.S_c;
+  if(!pre||pre.for_date!==k.d||!L||!L.S_o_up||!L.S_o_dn||!L.S_o_up.q||!L.S_o_dn.q||!Sc||!(f.park20>0))return null;
+  if(RBF.post&&RBF.post.for_date===k.d)return null; if(RL&&Date.now()-RL.ts<90000&&!RL.pre)return null;   // 9:10판(파일·실시간)이 나오면 그쪽이 시가를 이미 쓴다
+  const hm=k.hms.slice(0,2)+k.hms.slice(3,5); if(hm<'0800'||k.s>OPEN+900||px.for_date!==k.d)return null;
+  const U=NA.live.times.filter(t=>t.use); if(!U.length)return null; let g=null, t=null, lab='', src=L, op=false;
+  if(k.s>=OPEN&&px.S&&px.S.o){ op=true; g=(px.S.o/Sc-1)*100; t=U[U.length-1]; const b=RBF.b0850; if(b&&b.for_date===k.d&&b.ladders&&b.ladders.S_o_up&&b.ladders.S_o_up.q&&b.ladders.S_o_dn&&b.ladders.S_o_dn.q)src=b.ladders;
+    lab=`9시 시가 기준(시가 ${g>=0?'+':''}${g.toFixed(2)}% × ${src===L?'06:50판':'08:50판'} 시가 기준 중간값)`; }
+  else{ const N=px.N; if(!N||N.p==null||!(Date.now()-px.ts<120000||hm>='0850'))return null; t=U.filter(x=>x.t<=hm).slice(-1)[0]; if(!t)return null;
+    g=t.b3&&isFinite(f.night)&&f.night!=null&&isFinite(f.us_on)&&f.us_on!=null?t.b3[0]+t.b3[1]*N.p+t.b3[2]*f.night+t.b3[3]*f.us_on:t.b1[0]+t.b1[1]*N.p;
+    lab=`프리마켓 기준(NXT 묶음 ${N.p>=0?'+':''}${N.p.toFixed(2)}% → 예상 시가 ${g>=0?'+':''}${g.toFixed(2)}% × 06:50판 시가 기준 중간값)`; }
+  const an=o=>((1+g/100)*(1+o/100)-1)*100, up=an(Math.max(+src.S_o_up.q['0.5'],0)), dn=an(Math.min(+src.S_o_dn.q['0.5'],0)), pk=f.park20, r=NA.res&&NA.res[t.t];
+  return {label:lab,built:k.hms.slice(0,5),for_date:k.d,S_c:Sc,up:{q:{'0.1':up+pk*t.zh[0],'0.5':up,'0.9':up+pk*t.zh[1]},seen:null},dn:{q:{'0.1':dn+pk*t.zl[0],'0.5':dn,'0.9':dn+pk*t.zl[1]},seen:null},
+    nx:{g,t:t.t,note:op?'9:10판이 나오기 전 몇 분 동안만 씀 · 검증(2023-07부터 822일): 08:50판에 시가만 견준 값보다 오차 약 8% 작음, 최근 1년은 차이 없음':r?`검증 ${r.n}일: 프리마켓 지금판보다 고점·저점 오차 ${r.imp.toFixed(1)}% 작음(${r.screen.mae.toFixed(2)} → ${r.anchor.mae.toFixed(2)}%p, 관찰 등급)`:'관찰 등급'}}; }
+function nxStatic(){ const el=$('nx-eval'); if(!el||!NA||!NA.res)return; const tm=t=>t.slice(0,2)+':'+t.slice(2), R=NA.res, rc=NA.record||{}, nm={a0801:'8시 기준(08:01)',a0810:'8시 기준(08:10)',a0830:'8시 기준(08:30)',pre:'06:50판',b0810:'08:10판',b0850:'08:50판'};
+  el.innerHTML=`<h3>⑤ 프리마켓(8시) 기준 고점·저점 — 맨 위 네 칸이 08:00부터 9:10판 전까지 쓰는 식</h3><div class="tw"><table><thead><tr><th>프리마켓 시각</th><th class="r">프리마켓 지금판 오차</th><th class="r">8시 기준 오차</th><th class="r">개선</th><th class="r">p</th><th class="r">앞·뒤 절반</th><th class="r">80% 띠 포함률</th><th class="r">시가 추정 오차</th><th class="r">씀</th></tr></thead><tbody>`
+   +Object.keys(R).map(t=>{const r=R[t];return `<tr><td>${tm(t)}${t==='0800'?' 첫 가격':''}</td><td class="r num">${r.screen.mae.toFixed(2)}%p</td><td class="r num">${r.anchor.mae.toFixed(2)}%p</td><td class="r num">${r.imp>=0?'+':''}${r.imp.toFixed(1)}%</td><td class="r num">${r.p.toFixed(3)}</td><td class="r num">${r.imp_h1.toFixed(1)} · ${r.imp_h2.toFixed(1)}</td><td class="r num">${r.anchor.cover.toFixed(0)}%</td><td class="r num">${r.anchor.gap_err.toFixed(2)}%p</td><td class="r">${r.passed?'씀':'안 씀'}</td></tr>`;}).join('')
+   +`</tbody></table></div><p class="mut sm">${esc(NA.rule)} 시험 ${R['0810']?R['0810'].n:''}일(${R['0810']?esc(R['0810'].since)+' ~ '+esc(R['0810'].to):''}) · 같은 날들에서 06:50판 ${R['0810']?R['0810'].pre.toFixed(2):''}%p, 08:50판 ${R['0810']?R['0810'].fo.toFixed(2):''}%p. `
+   +(NA.real?`실제 발행된 08:10판 ${NA.real.n}일과 대조: 걷기 전진 재현과 실제 판의 차이 평균 ${NA.real.rep_vs_real.toFixed(2)}%p. `:'')
+   +`실제 기록(전날까지 맞춘 식으로 그날 채점): ${Object.keys(rc).length?Object.keys(rc).map(k2=>`${nm[k2]||k2} ${rc[k2].n}일 ${rc[k2].mae.toFixed(2)}%p`).join(' / '):'아직 없음 — 다음 채점(평일 16:35)부터 쌓입니다'}. ${esc(NA.grade)}. 계산 ${esc(NA.built)}.</p>`; }
+
 // ---------- 하루 움직임 예측(2026-12-14 사용자 요청 "하루 움직임을 예측하는 그래프를 만들고 실제와 비교되도록, 평가하고 분석") — 코스피200
 //   장 전 고정 선 = 장중 도달 확률의 예측 그래프 판(08:10판, 없으면 06:50판). 장중 = 지금 값에서 남은 구간을 매초 다시 그림(가운데 = 지금 값에서 평평, 범위 = verdict/daypath.py 가 맞춘 원뿔).
 //   시나리오 3개 = 종가가 전 종가보다 +0.5% 이상 / 그 사이 / −0.5% 이하. 채점·지난 날 = data/daypath.json.
@@ -291,6 +316,7 @@ const ln=(a,fx,fy)=>a.map((p,i)=>(i?'L':'M')+fx(p).toFixed(1)+' '+fy(p).toFixed(
 async function dpLoad(){ const g=u=>fetch(u+(onWeb?'?ts='+Math.floor(Date.now()/60000):''),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
   const [a,b]=await Promise.all([g('data/daypath.json'),g(onWeb?'../reach/data/path.json':'data/rpath.json')]);
   if(a&&a.live&&a.meta&&(!DP||DP.meta.built!==a.meta.built)){ DP=a; DPI=a.days.length-1; dpStatic(); dpDay(); } if(b&&b.anchors)RPA=b;
+  const na=await g('data/nxt_anchor.json'); if(na&&na.live&&(!NA||NA.built!==na.built)){ NA=na; nxStatic(); }
   const d=kst().d; if(onWeb&&RPA&&RPA.for_date!==d&&!RLOG[d]){ const l=await g('../reach/data/path_log/'+d+'.json'); if(l&&l.anchors&&l.for_date===d)RLOG[d]=l; }
   dpNext(); }
 // 미리 그린 하루치 예측(2026-12-14 "하루치의 예측을 미리 하고 실제와 비교"): 전날 16:20판 → 전날 20:10판 → 06:50판 → 08:10판. 고른 판을 하루 내내 고정해 두고 실제와 견준다(기본 = 가장 늦게 그린 판)
@@ -553,6 +579,7 @@ function tick(){
     (rv.k>0?`실력이 확인된 판 ${rv.k}개를 반영했습니다(기준선 ${f1(rv.base)}%). 등급: ${esc(rv.grade)}.`:`지금은 기준선(과거 상승 비율 ${f1(rv.base)}%)과 같습니다 — 장 마감 뒤 판들 가운데 다음 날 방향을 기준선보다 잘 맞힌 판이 없습니다. 야간선물(다음 날 08:23 뒤)·간밤 미국 장(06:37 뒤) 값이 들어오면 달라집니다.`));
   // 장중 고점·저점(최상단) — 2026-12-03
   { let R=V.range||null; if(RB&&(!R||RB.for_date+RB.built>R.for_date+R.built))R=RB; if(RL&&Date.now()-RL.ts<90000&&(!R||RL.for_date>=R.for_date))R=RL;
+    const RN=nxAnchor(k); if(RN)R=RN;   // 08:00 ~ 9:10판이 나올 때까지: 프리마켓(8시) 기준 — 검증에서 프리마켓 지금판보다 나았던 시각만
     const sg=x=>(x>=0?'+':'')+x.toFixed(2)+'%', col=x=>x>=0?'up':'dn', rc=(n,v,s)=>`<div><span>${n}</span><b>${v}</b><span>${s||''}</span></div>`;
     EXP=null;
     if(!R||T==='kosdaq'){ $('rng').innerHTML=['장중 상승률','장중 하락률','고점','저점'].map(n=>rc(n,'—',T==='kosdaq'?'코스닥은 장중 범위 판이 없음':'확인 불가')).join(''); $('rng-note').textContent=T==='kosdaq'?'장중 고점·저점 예상은 코스피200 판(장중 도달 확률)에서 옵니다 — 코스닥에는 같은 판이 없습니다.':'장중 도달 확률 판을 읽지 못했습니다.'; }
@@ -568,7 +595,7 @@ function tick(){
         +rc('장중 하락률 <span class="tag">'+(oD!=null?'관측':'예상')+'</span>',`<span class="${col(D.v)}">${sg(D.v)}</span>`,D.sub)
         +rc('고점',lv(U.v),oU!=null?(done?'오늘 확정':`끝까지 예상 ${lv(U.est)}`):(ref?`80% 범위 ${lv(U.a)} ~ ${lv(U.b)}`:'기준 종가가 달라 환산 못 함'))
         +rc('저점',lv(D.v),oD!=null?(done?'오늘 확정':`끝까지 예상 ${lv(D.est)}`):(ref?`80% 범위 ${lv(D.a)} ~ ${lv(D.b)}`:'기준 종가가 달라 환산 못 함'));
-      $('rng-note').textContent=`${md(R.for_date)}(${dow(R.for_date)}) 장 · 전 종가 대비(고점이 전 종가보다 낮으면 −, 저점이 높으면 +) · 근거: 장중 도달 확률 ${R.label||''} ${R.built||''}`+(T==='kospi'?(CV?` · 코스피는 코스피200 등락률 × ${CV.hi.b}(고점)·${CV.lo.b}(저점)로 환산 — ${CV.src}, 최근 ${CV.hi.n_test}거래일 평균 오차 고점 ±${CV.hi.mae}%p·저점 ±${CV.lo.mae}%p(1:1 환산이면 ±${CV.hi.mae_11}·±${CV.lo.mae_11}%p)`:' · 코스피는 코스피200 등락률로 환산'):'')+(liveS?' · 고점·저점은 실시간':''); } }
+      $('rng-note').textContent=`${md(R.for_date)}(${dow(R.for_date)}) 장 · 전 종가 대비(고점이 전 종가보다 낮으면 −, 저점이 높으면 +) · 근거: `+(R.nx?`${R.label} ${R.built||''} · ${R.nx.note}`:`장중 도달 확률 ${R.label||''} ${R.built||''}`)+(T==='kospi'?(CV?` · 코스피는 코스피200 등락률 × ${CV.hi.b}(고점)·${CV.lo.b}(저점)로 환산 — ${CV.src}, 최근 ${CV.hi.n_test}거래일 평균 오차 고점 ±${CV.hi.mae}%p·저점 ±${CV.lo.mae}%p(1:1 환산이면 ±${CV.hi.mae_11}·±${CV.lo.mae_11}%p)`:' · 코스피는 코스피200 등락률로 환산'):'')+(liveS?' · 고점·저점은 실시간':''); } }
   drawChart(k);
   // 실시간 칸
   const c2=V.targets.k200.close, cell=(n,v,s)=>`<div><span>${n}</span><b>${v}</b><span>${s||''}</span></div>`;
