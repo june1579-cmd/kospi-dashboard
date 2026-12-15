@@ -895,6 +895,7 @@ XR = XRRec()
 #   OA,받은ms,코드,시각,시간구분,누적거래량,총매도잔량,총매수잔량,시간외총매도잔량,시간외총매수잔량,예상체결가,예상체결량,예상거래량,a1:가격:잔량;…;b9:가격:잔량 (시간외 호가 9단계 — 바뀔 때마다 전부)
 #   OT,받은ms,코드,시각,체결가,체결량,누적거래량,체결구분,매도1호가,매수1호가,체결강도 (시간외 체결)
 #   R,받은ms,TR,원문 필드(^) — 파일마다 종목·TR 처음 2줄(필드 자리 확인용)
+OT_USE = False     # 2026-12-15 끔: 모의 접속은 H0STOAA0·H0STOUP0 등록은 받지만(SUBSCRIBE SUCCESS) 글을 한 줄도 안 보냄(12/14·12/15 15:40~16:20 0줄) — 20칸만 차지. 실전 접속은 지금판이 씀
 OT_ON = (15 * 60 + 39, 18 * 60 + 1)                                    # 시간외 칸을 쓰는 때(분) — 장후 시간외 종가 15:40~16:00 · 단일가 16:00~18:00
 
 
@@ -1765,7 +1766,7 @@ def want_subs(A, H):
     for c in un_on:
         if put('UC', c, [('H0STCNT0' if c in kx_a else 'H0UNCNT0', c)], True) and c in kx_a: kx_c.add(c)
     if UR.dir and OT_ON[0] <= m < OT_ON[1]:                                 # 2026-12-13 KRX 시간외(장후 종가·단일가) 호가·체결 — ★ 종목, 기록에만
-        for c in un_on: put('OT', c, [('H0STOAA0', c), ('H0STOUP0', c)], True)
+        for c in (un_on if OT_USE else []): put('OT', c, [('H0STOAA0', c), ('H0STOUP0', c)], True)
     for c in XR.codes:
         if put('XR', c, [('H0STASP0', c), ('H0STCNT0', c)], bool(XR.f) and 8 * 60 + 59 <= m < 15 * 60 + 31): xr_on.add(c)
     if 'K200F' in sp:                                                       # 2026-12-13 선물 입출강도 — 선물 체결(호가는 위 IF 칸). 맨 뒤라 자리가 남을 때만(X-Ray 검증 12/15 끝나면 늘 남음)
