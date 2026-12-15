@@ -85,7 +85,7 @@ date,symbol,name,close,chg_pct,source
 2026-12-10,ES=F,S&P500 선물,7053.0,-2.91,Yahoo Finance
 2026-12-11,ES=F,S&P500 선물,7068.75,0.22,Yahoo Finance
 2026-12-13,ES=F,S&P500 선물,7115.25,0.66,Yahoo Finance
-2026-12-14,ES=F,S&P500 선물,7064.5,-0.71,Yahoo Finance
+2026-12-14,ES=F,S&P500 선물,6991.75,-1.74,Yahoo Finance
 2007-01-08,QQQ,나스닥100 ETF(QQQ),43.88,,Twelve Data
 2007-01-09,QQQ,나스닥100 ETF(QQQ),44.1,0.5,Twelve Data
 2007-01-10,QQQ,나스닥100 ETF(QQQ),44.62,1.18,Twelve Data
@@ -20158,7 +20158,7 @@ date,symbol,name,close,chg_pct,source
 2026-12-12,USD/KRW,원달러,1325.9443,0.01,Twelve Data
 2026-12-13,USD/KRW,원달러,1325.667,-0.02,Twelve Data
 2026-12-14,USD/KRW,원달러,1324.6594,-0.08,Twelve Data
-2026-12-15,USD/KRW,원달러,1330.5419,0.44,Twelve Data
+2026-12-15,USD/KRW,원달러,1340.7895,1.22,Twelve Data
 2026-08-20,^GSPC,S&P500,7641.1602,,Yahoo Finance
 2026-08-21,^GSPC,S&P500,7674.3701,0.43,Yahoo Finance
 2026-08-24,^GSPC,S&P500,7652.8599,-0.28,Yahoo Finance
@@ -20320,7 +20320,7 @@ date,symbol,name,close,chg_pct,source
 2026-12-09,^SOX,필라델피아 반도체,9228.1396,3.29,Yahoo Finance
 2026-12-10,^SOX,필라델피아 반도체,8794.9502,-4.69,Yahoo Finance
 2026-12-11,^SOX,필라델피아 반도체,9167.8398,4.24,Yahoo Finance
-2026-12-14,^SOX,필라델피아 반도체,8886.083,-3.07,Yahoo Finance
+2026-12-14,^SOX,필라델피아 반도체,8886.0801,-3.07,Yahoo Finance
 2026-08-19,^VIX,VIX,14.89,,Yahoo Finance
 2026-08-20,^VIX,VIX,16.01,7.52,Yahoo Finance
 2026-08-21,^VIX,VIX,15.13,-5.5,Yahoo Finance
