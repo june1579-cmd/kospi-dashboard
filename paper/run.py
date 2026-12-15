@@ -344,6 +344,11 @@ def take_snapshot(X, nd, now):
     s['stocks'] = [dict(code=x['code'], name=x.get('name'), rank=x['st_rank'], market=x.get('market')) for x in top]
     ai = jload(os.path.join(ROOT, 'ai_board', 'status.json'), {}) or {}
     s['ai_stage'] = (ai.get('composite') or {}).get('stage'); s['ai_built'] = ai.get('built_at')
+    # R-42(2026-12-15): 테마별 시가총액 순서(상위 4, 표시 종목 제외) — 테마 대장주를 지난 날 다시 고를 때 '그 뒤 구성표'를 쓰지 않게 찍어 둔다
+    tst = X.tmap.get('stocks', {}) or {}
+    s['tlead'] = {th['id']: sorted([c for c in th.get('codes', []) if c in tst and not (len(tst[c]) > 4 and tst[c][4])], key=lambda c: (tst[c][3] or 0, c), reverse=True)[:4]
+                  for th in X.tmap.get('themes', []) if th.get('id')}
+    s['tlead_asof'] = X.tmap.get('asof')
     X.snap[nd] = s
     for k in sorted(X.snap)[:-120]: X.snap.pop(k)
     jsave(os.path.join(ST, 'snap.json'), X.snap); return True
@@ -436,14 +441,25 @@ def main():
     is_opt = lambda aid: bool(A.BY_ID.get(aid, {}).get('opt'))
     live = read_live(); live_o = read_live(LIVE_OPT); added = added_o = 0
     have = {(r['date'], r['agent'], r['inst'], int(r['t_in'])) for r in live + live_o}
+    # R-42(2026-12-15): 종목을 고르는 에이전트가 지난 날을 다시 계산하며 다른 종목을 고르면(구성표·시가총액 순서가 그 뒤 바뀜) 같은 결정의 줄이 두 번 생긴다
+    #   → 늦은 줄은 ① 같은 날·같은 에이전트·같은 근거(note) 줄이 이미 있거나 ② 그날 줄이 이미 N 개면 더하지 않는다. 자료가 늦게 들어온 진짜 늦은 줄(야간선물·옵션)은 그대로.
+    have_note = {(r['date'], r['agent'], r.get('note')) for r in live + live_o}
+    n_day = {}
+    for r in live + live_o: n_day[(r['date'], r['agent'])] = n_day.get((r['date'], r['agent']), 0) + 1
+    skip_late = []
     for aid, tr in ctr.items():
         if A.BY_ID.get(aid, {}).get('base') and aid == 'base_rand': continue
         frm = frm_agent.get(aid, RULES['start_live'])                     # 실전 기록은 그 에이전트가 등록된 다음 거래일부터만(지난 날을 본 뒤 만든 에이전트의 지난 거래는 실전이 아니다)
         for t in tr:
             if t['date'] < frm or (t['date'], aid, t['inst'], t['t_in']) in have: continue
+            if t['date'] < last and A.BY_ID.get(aid, {}).get('stock'):
+                nmax = (prior.get(aid) or {}).get('N')
+                if (t['date'], aid, t.get('note')) in have_note or (nmax and n_day.get((t['date'], aid), 0) >= nmax):
+                    skip_late.append(f"{t['date']} {aid} {t['name']}"); continue
             row = dict(t, agent=aid, late=int(t['date'] < last), params=A.pkey(prior[aid]), made=now.strftime('%Y-%m-%d %H:%M'), synth=int(t['synth']))
             if is_opt(aid): live_o.append(row); added_o += 1
             else: live.append(row); added += 1
+    if skip_late: print(f"늦은 줄 건너뜀(같은 결정이 이미 장부에 있음 — R-42) {len(skip_late)}건: " + ' · '.join(skip_late[:10]), flush=True)
     live_by = {}
     for r in live + live_o: live_by.setdefault(r['agent'], []).append(r)
 
