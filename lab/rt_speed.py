@@ -5,7 +5,7 @@
   · intraday-flow 가지: 선물 체결 1초(tick)·수급 약 10초(x)·프로그램 매매(prog)·돈의 흐름(money)·야간선물(night)
   · theme-data 가지:    테마 강세 5분 눈금(grp5)
 잴 수 없는 것은 추정하지 않고 '확인 불가'로 둔다. 지금 기록에는 '받은 시각'이 따로 없어서
-체결에서 화면까지의 늦음(지연)은 확인 불가다 — 수집기가 받은 시각을 함께 남기게 하는 것이 이 갈래의 첫 과제다.
+체결에서 화면까지의 늦음(지연)은 확인 불가였다 — 2026-12-15 부터 1초 기록의 lag 칸(받은 시각 − 체결 시각)이 있으면 그 구간만 잰다(중계·화면 쪽은 아직 확인 불가).
 """
 import csv
 import datetime
@@ -42,6 +42,41 @@ def _read_col(path, col):
         return []
     idx = head.index(col) if col in head else 0
     return [r[idx] for r in rows if len(r) > idx and r[idx]]
+
+
+LAG_SLOW_S = 2.0   # 늦음 깃발: lag 가운데 값이 이보다 크면(2026-12-15 연구소 — 12-15 첫 날 가운데 0.64초)
+
+
+def _lag(path):
+    """기록에 'lag' 칸(받은 시각 − 거래소 체결 시각, 초 — 2026-12-14 반영 tick-lag)이 있으면 요약, 없으면 None.
+    체결 시각이 1초 단위라 값에는 평균 약 0.5초가 단위 탓으로 더해져 있다(추정하지 않고 그대로 적는다)."""
+    opener = gzip.open if path.endswith('.gz') else open
+    with opener(path, 'rb') as f:
+        text = f.read().decode('utf-8', 'replace')
+    rows = csv.reader(io.StringIO(text))
+    head = next(rows, None) or []
+    if 'lag' not in head or 'ts' not in head:
+        return None
+    li, ti = head.index('lag'), head.index('ts')
+    vals, byh = [], {}
+    for r in rows:
+        if len(r) <= max(li, ti) or not r[li]:
+            continue
+        try:
+            v = float(r[li])
+        except ValueError:
+            continue
+        vals.append(v)
+        byh.setdefault(r[ti][:2], []).append(v)
+    if not vals:
+        return None
+    vals.sort()
+
+    def q(p):
+        return round(vals[min(len(vals) - 1, int(len(vals) * p))], 2)
+    return {'n': len(vals), 'median_s': q(0.5), 'p90_s': q(0.9), 'p99_s': q(0.99), 'max_s': round(vals[-1], 2),
+            'over_2s': sum(1 for v in vals if v > 2), 'neg': sum(1 for v in vals if v < 0),
+            'by_hour_median_s': {h: round(statistics.median(v), 2) for h, v in sorted(byh.items())}}
 
 
 def _gaps(times, thr):
@@ -125,6 +160,9 @@ def measure(rt_dir, date, cfg):
                     except Exception:
                         continue
                 row.update(_series(secs, int(sp.get('gap_s') or 60), _fmt))
+                lag = _lag(path)
+                if lag:
+                    row['lag'] = lag
                 first_m = min(secs) // 60 if secs else None
                 last_m = max(secs) // 60 if secs else None
             if sp.get('kind') != 'datetime' and first_m is not None:
@@ -140,10 +178,18 @@ def measure(rt_dir, date, cfg):
                 flags.append('끊김 %d번(가장 긴 것 %d초)' % (row['gap_n'], row.get('gap_max_s') or 0))
             if row.get('missing_n'):
                 flags.append('빠진 눈금 %d개' % row['missing_n'])
+            if (row.get('lag') or {}).get('median_s', 0) > LAG_SLOW_S:
+                flags.append('늦음(받은 시각 − 체결 시각 가운데 %.2f초)' % row['lag']['median_s'])
             row['flags'] = flags
             row['state'] = '살펴볼 것 있음' if flags else '이상 없음'
         except Exception as e:
             row['state'] = '읽지 못함'
             row['error'] = str(e)[:160]
         out['feeds'][key] = row
+    lags = ['%s: 가운데 %.2f초 · 90%% %.2f초 · 가장 큰 %.2f초(%d칸)' % (v.get('label'), v['lag']['median_s'], v['lag']['p90_s'],
+                                                                   v['lag']['max_s'], v['lag']['n'])
+            for v in out['feeds'].values() if v.get('lag')]
+    if lags:   # 2026-12-15: 받은 시각이 있는 기록만 잰다. 중계·화면 쪽 늦음은 아직 기록이 없다
+        out['latency'] = '받은 시각 − 거래소 체결 시각(체결 시각이 1초 단위라 약 0.5초가 단위 탓으로 더해짐) — ' + ' / '.join(lags) + \
+                         '. 중계·화면 쪽 늦음은 확인 불가'
     return out
