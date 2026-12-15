@@ -248,6 +248,21 @@ def b_money():
     ao = D.get('asof')
     nm = {'market': '시세', 'flows': '투자자별', 'kofia': '금투협', 'foreign': '외국인 보유', 'funds': '펀드'}
     ao = ' · '.join(f"{nm.get(k, k)} {v}" for k, v in ao.items() if v) if isinstance(ao, dict) else str(ao or '—')
+    sc = D.get('score') if isinstance(D.get('score'), dict) else None
+    if sc and sc.get('grade'):
+        # 2026-12-15 U-1215-1: 연구소 편입(U-1211-12) 뒤 money.json 의 score 를 그대로 읽음 — 등급을 새로 매기지 않는다
+        facts = []
+        for r in sc.get('rows') or []:
+            if not r.get('main'):
+                continue
+            a = r.get('all') or {}
+            n = a.get('n')
+            ns = f'{n:,}' if isinstance(n, int) else '—'
+            facts.append(['채점', f"{r.get('target_ko', '—')} {fnum(a.get('hit'))}% vs 기준선 {fnum(a.get('base_hit'))}%({ns}일)"])
+        if not facts:
+            facts = [['채점', '확인 불가']]
+        facts.append(['자료 기준일', ao])
+        return mk(sc['grade'], facts, [], parse_t(D.get('built')), ['docs/money/data/money.json'])
     facts = [['채점', '없음 — 무엇을 맞히는 판인지 정해야 함(연구소 3단계)'], ['자료 기준일', ao]]
     return mk('채점 없음', facts, [], parse_t(D.get('built')), ['docs/money/data/money.json'])
 
@@ -274,8 +289,15 @@ def b_ai():
     ind = jload('docs', 'ai', 'data', 'indicators.json') or []
     runs = jload('docs', 'ai', 'data', 'runs.json') or []
     c = Counter(x.get('stage') for x in ind)
-    facts = [['지금 단계', ' · '.join(f'{k} {c.get(k, 0)}' for k in ('경고', '주의', '정상'))], ['채점', '없음 — 무엇을 미리 알려 주는지 정해야 함(연구소 3단계)']]
     fr = parse_t(runs[-1].get('at')) if runs else None
+    S = jload('docs', 'ai', 'data', 'score.json')
+    if isinstance(S, dict) and S.get('grade'):
+        # 2026-12-15 U-1215-1: 연구소 편입(U-1211-12) 뒤 score.json 을 그대로 읽음 — 등급을 새로 매기지 않는다
+        sd = (S.get('sox') or {}).get('signal_days_done')
+        facts = [['지금 단계', ' · '.join(f'{k} {c.get(k, 0)}' for k in ('경고', '주의', '정상'))],
+                 ['채점', f"{(S.get('task') or '—')[:40]} · 끝난 신호 날 {sd if sd is not None else '—'}"]]
+        return mk(S['grade'], facts, [], fr, ['docs/ai/data/indicators.json', 'docs/ai/data/runs.json', 'docs/ai/data/score.json'])
+    facts = [['지금 단계', ' · '.join(f'{k} {c.get(k, 0)}' for k in ('경고', '주의', '정상'))], ['채점', '없음 — 무엇을 미리 알려 주는지 정해야 함(연구소 3단계)']]
     return mk('채점 없음', facts, [], fr, ['docs/ai/data/indicators.json', 'docs/ai/data/runs.json'])
 
 
