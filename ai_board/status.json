@@ -1,8 +1,8 @@
 {
- "built_at": "2026-12-15T16:13:42+09:00",
+ "built_at": "2026-12-15T16:15:55+09:00",
  "trigger": "push ",
  "marker": "2026-12-15T16:12:42+09:00 오후",
- "request_applied": true,
+ "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
@@ -19,11 +19,7 @@
   }
  ],
  "changed": [],
- "files_changed": [
-  "thresholds",
-  "runs",
-  "news"
- ],
+ "files_changed": [],
  "files": {
   "thresholds": "0304351cf4efbf90a7f113437d345ce20e5c2e486ecde77033f147bfb9c8555f",
   "indicators": "89c8ce16cf3526a66c375db416abf78c76a70f1f5da5ab763aaf894e317603cf",
