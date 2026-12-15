@@ -239,7 +239,15 @@ def theme_picks(X, d, p):
     if last['t'].iloc[0] < f5(sec(p['T']) - 900): return []               # 15분 넘게 묵은 눈금이면 쉼
     last = last[(last['state'] == 2) & (last['n'] >= 3)].sort_values(['score', 'gid'], ascending=[False, True])
     tm = {t['id']: t for t in X.tmap.get('themes', [])}; st = X.tmap.get('stocks', {}); out, used = [], set()
+    lead = ((getattr(X, 'snap', None) or {}).get(d) or {}).get('tlead')      # R-42: 전날 저녁에 찍어 둔 테마별 시가총액 순서가 있으면 그것으로 고른다(지금 구성표는 그 뒤 값)
     for _, r in last.iterrows():
+        if lead is not None:
+            cs = [c for c in lead.get(r['gid'], []) if c not in used]
+            if not cs: continue
+            c = cs[0]; used.add(c)
+            out.append((c, f"{tm.get(r['gid'], {}).get('name', r['gid'])} 강세 점수 {r['score']:.0f}({last['t'].iloc[0]})"))
+            if len(out) >= p['N']: break
+            continue
         cs = [c for c in tm.get(r['gid'], {}).get('codes', []) if c in st and c not in used and not (len(st[c]) > 4 and st[c][4])]
         if not cs: continue
         c = max(cs, key=lambda c_: (st[c_][3] or 0, c_)); used.add(c)
