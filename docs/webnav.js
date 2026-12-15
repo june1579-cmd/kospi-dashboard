@@ -28,6 +28,7 @@
 // 각 웹판 index.html 의 <head> 에서 defer 로 읽는다. 대시보드 페이지(page.html = 아티팩트 files/index.html)에도 같은 줄(.webnav-page)이 글로 들어 있어
 // 웹판에서는 이 파일이 만든 줄만 보이게 페이지 쪽 줄을 숨긴다(html.has-webnav). 다른 코드와 변수를 나누지 않는다.
 // 다른 페이지가 기대는 이름: #webnav · .webnav(통합 결론 작은 꼴에서 숨김) · html.has-webnav. 이 파일이 바꾸는 것: <html data-theme> · localStorage 'webnav-theme'·'watch:theme'.
+// 이 파일이 만드는 것(2026-12-16~): #wn-top(오른쪽 아래 TOP 단추, 맨 끝 코드). 판의 옛 '↑'(.rv-top)는 웹판에서 숨김.
 (function () {
   if (document.getElementById('webnav')) return;
   var BASE = 'https://june1579-cmd.github.io/kospi-dashboard/';
@@ -159,4 +160,56 @@
   window.addEventListener('resize', edges);
   window.addEventListener('load', edges);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(edges);
+
+  // 2026-12-16: TOP 단추(사용자 "Top 버튼 만들기, 어디서든 맨위로 갈수있는") — 화면 오른쪽 아래. 조금 내려가면 나타나고, 누르면 맨 위로.
+  //   창 전체가 아니라 안쪽 상자가 길게 밀리는 판이면 그 상자도 같이 맨 위로. 판 안에 들어간 작은 창(iframe: 한번에 보기 조각 · 관심 100칸 속 통합 결론)에는 만들지 않는다.
+  //   코스피 대시보드의 옛 '↑'(mobile.js .rv-top)는 웹판에서는 숨겨 이 단추 하나만 둔다(claude.ai 대시보드에서는 그대로).
+  //   돈의 흐름 '화면 크기'(#zctl)처럼 오른쪽 아래에 판 단추가 있으면 그 위로 비켜 선다. 판의 떠 있는 창(z-index 30 이상)보다는 아래.
+  var topWin = (function () { try { return window.top === window.self; } catch (e) { return false; } })();
+  if (topWin && !document.getElementById('wn-top')) {
+    var tcss = '.wn-top{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:25;'
+      + 'width:48px;height:48px;box-sizing:border-box;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;'
+      + 'background:rgba(27,31,36,.94);color:#e6e8eb;border:1px solid rgba(255,255,255,.24);border-radius:50%;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;'
+      + 'font:700 10px/1 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;letter-spacing:.04em;text-transform:none;'
+      + '-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;'
+      + 'opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .18s,transform .18s,visibility 0s linear .18s}'
+      + '.wn-top.wn-show{opacity:1;visibility:visible;transform:none;transition:opacity .18s,transform .18s,visibility 0s}'
+      + '.wn-top:hover{border-color:rgba(255,255,255,.5)}'
+      + '.wn-top:focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}'
+      + '.wn-top svg{width:18px;height:18px;display:block;flex:none}'
+      + 'html.has-webnav .rv-top{display:none!important}'
+      + 'html.emb .wn-top{display:none!important}'
+      + '@media print{.wn-top{display:none!important}}';
+    var st2 = document.createElement('style'); st2.textContent = tcss; document.head.appendChild(st2);
+    var up = document.createElement('button'); up.type = 'button'; up.className = 'wn-top'; up.id = 'wn-top';
+    up.setAttribute('aria-label', '맨 위로'); up.title = '맨 위로';
+    up.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 14.5l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TOP</span>';
+    document.body.appendChild(up);
+    var inner = null;   // 창 대신 길게 밀리는 안쪽 상자(있으면)
+    function scY() { var y = window.pageYOffset || html.scrollTop || document.body.scrollTop || 0; if (inner && inner.isConnected) y = Math.max(y, inner.scrollTop); return y; }
+    function upShow() { up.classList.toggle('wn-show', scY() > Math.max(300, window.innerHeight * 0.6)); }
+    function upPlace() {
+      var b = 0, z = document.getElementById('zctl');
+      if (z && z.getClientRects().length) { var r = z.getBoundingClientRect(); if (r.right > window.innerWidth - 90 && r.bottom > window.innerHeight - 160) b = Math.round(window.innerHeight - r.top) + 10; }
+      up.style.bottom = b ? b + 'px' : '';
+    }
+    document.addEventListener('scroll', function (e) {
+      var t = e.target;
+      if (t && t.nodeType === 1 && t !== html && t !== document.body && !nav.contains(t) && t.clientHeight > window.innerHeight * 0.5 && t.scrollHeight > t.clientHeight + 40) inner = t;
+      upShow();
+    }, { capture: true, passive: true });
+    up.addEventListener('click', function () {
+      var sm = true; try { sm = !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { }
+      var opt = 'scrollBehavior' in html.style;
+      function go(el) {
+        if (el === window) { if (opt) window.scrollTo({ top: 0, behavior: sm ? 'smooth' : 'auto' }); else window.scrollTo(0, 0); return; }
+        if (opt && el.scrollTo) el.scrollTo({ top: 0, behavior: sm ? 'smooth' : 'auto' }); else el.scrollTop = 0;
+      }
+      go(window);
+      if (inner && inner.isConnected && inner.scrollTop > 0) go(inner);
+    });
+    window.addEventListener('resize', function () { upPlace(); upShow(); });
+    window.addEventListener('load', function () { upPlace(); upShow(); setTimeout(upPlace, 1500); });
+    upPlace(); upShow();
+  }
 })();
