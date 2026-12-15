@@ -1,1 +1,1 @@
-{"id": "lab", "name": "대시보드 연구소 총괄", "state": "done", "run": "매일", "started": "2026-12-14 22:42", "ended": "2026-12-14 22:53", "model": "Opus 5.5", "note": "끝 — 수급 5초 기록 멈춤 115번의 97%가 옵션 몰아 받기 바퀴 → 실험 flow-opt-slice(보류)·U-1214-5, 한번에 보기 판이 아님 U-1214-4, 새로 틀린 69건 메모"}
+{"id": "lab", "name": "대시보드 연구소 총괄", "state": "running", "run": "매일", "started": "2026-12-15 22:42", "ended": "", "model": "Opus 5.5", "note": "오늘 새로 틀린 건 원인 가르기 · 어제 실험 flow-opt-slice 판정 확인"}
