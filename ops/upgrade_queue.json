@@ -1890,18 +1890,18 @@
   {
    "id": "U-1215-1",
    "created": "2026-12-15 08:47",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "업그레이드 에이전트(매일) · 수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "운영 점검 '판별 용도·성적'이 돈의 흐름·AI 경고판을 아직 '채점 없음'으로 — 새 채점 읽기",
    "evidence": "docs/ops/data/boards.json(12/15 07:21, ops-audit 깨우기 49406954743): money·ai 둘 다 grade '채점 없음', owner '연구소 3단계 예정(담당 없음)' — summary '채점 없음' 2. 그런데 U-1211-12(12/14 10:09 done, 커밋 8874bb5)로 docs/money/data/money.json score.grade '미달'(종가 방향 50.0% vs 기준선 54.2%, 2,930일 · 시가 갭 47.4% vs 59.8%), docs/ai/data/score.json grade '자료 부족'(끝난 신호 날 0), lab-data scorecard.json(12/14 22:53)에 money 2줄 '미달'·ai 1줄 '자료 부족', lab/config.json boards 에 money·ai 편입. 원인: ops/boards.py b_money()(244~252줄)·b_ai()(273~279줄)가 등급 '채점 없음'과 '연구소 3단계' 글을 고정으로 넣음, 담당·쓰임 글은 ops/hub/boards_meta.json money·ai 줄('연구소 3단계 예정(담당 없음)', '채점이 없음'). 이 칸은 총괄 웹판 '판별 용도·성적'과 이 에이전트의 쓸모 평가(3절, U-1211-16)가 읽음 — 잘못된 근거로 평가하게 됨. boards.json grades 사전에는 '자료 부족'이 없음.",
    "do": "① ops/boards.py b_money(): money.json 에 score 가 있으면 등급 = score.grade(미달·관찰·자료 부족 그대로), facts 의 '채점' 줄을 rows 가운데 main 이 true 인 줄마다 \"<target_ko> <all.hit>% vs 기준선 <all.base_hit>%(<all.n>일)\" 로, sources 는 그대로. score 가 없을 때만 지금처럼 '채점 없음'. ② b_ai(): docs/ai/data/score.json 이 있으면 등급 = 그 grade, facts '채점' = task 앞 40자 · 끝난 신호 날 sox.signal_days_done, sources 에 docs/ai/data/score.json 더함. 없으면 지금처럼. ③ boards.json 의 grades 사전에 '자료 부족': '채점 틀은 있으나 끝난 표본이 모자람 — 쌓일 때까지 참고만' 한 줄(이미 있으면 그대로). ④ ops/hub/boards_meta.json money·ai 줄의 owner 를 '대시보드 연구소(12/14 편입, U-1211-12)'로, use 의 '채점이 없음·정해야' 문장을 지금 사실로(money: '수급 상황판 — 다음 거래일 방향 채점은 기준선보다 못 맞힘(미달), 수급 숫자는 사실 자료로만', ai: '단계 판정 + 경고 뒤 60거래일 SOX −15% 채점 — 끝난 표본이 없어 자료 부족'). 하지 말 것: 다른 판 함수·등급 규칙·money.json·score.json·money/·ai_board/·lab/ 파일·웹판 페이지 코드 고치기, ops-audit 를 여러 번 손으로 돌리기(확인은 한 번 또는 다음 예약 실행).",
    "check": "python3 -m py_compile ops/boards.py. ops/trigger.txt 첫 줄 7 로 ops-audit 한 번(또는 다음 날 07:17 예약 실행) 뒤 docs/ops/data/boards.json: money grade '미달' · ai grade '자료 부족' · 두 판 owner '대시보드 연구소…' · summary 의 '채점 없음' 2 → 0 · 나머지 16개 판 grade 그대로(12/15 07:21 값 — 일부 통과 3·통과 2·관찰 5·해당 없음 5·멈춤 1) · grades 에 '자료 부족'. 확인 날짜: 처리한 다음 날 매일 점검.",
    "effect": "총괄 웹판과 매일 점검이 두 판을 실제 채점 상태로 봄 — '채점 없음' 2 → 0, 쓸모 평가 근거가 맞아짐. 수집·계산·카톡·대시보드 화면·예약 변화 없음.",
-   "result": "",
-   "updated": ""
+   "result": "ops/boards.py b_money()·b_ai() 가 money.json score·ai/score.json 의 grade 를 그대로 읽고, boards_meta.json grades 에 '자료 부족' 추가·money·ai owner/use 갱신(fc1f7aa). 확인: py_compile 통과 · ops-audit 손 실행 49533279694 성공(05ed48c) → money 미달 · ai 자료 부족 · 두 판 owner 대시보드 연구소 · '채점 없음' 2→0 · grades 에 '자료 부족'. 나머지 16판 중 verdict 만 일부 통과→관찰(20:31 verdict.json 갱신 탓 — 고치기 전 코드로도 같은 값).",
+   "updated": "2026-12-15 20:56"
   }
  ]
 }
