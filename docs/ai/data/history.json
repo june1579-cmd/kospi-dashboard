@@ -6958,5 +6958,13 @@
   "text": "−39.6%(12.15, 8,840.19)",
   "unit": "%",
   "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
+ },
+ {
+  "date": "2026-12-10",
+  "key": "dram_contract",
+  "value": 5.5,
+  "text": "+3~8%(2027년 1분기 전망)",
+  "unit": "%",
+  "src": "https://finance.biggo.com/news/b1b9aeb2-cde3-4a53-a219-fbc2f32421c5"
  }
 ]
