@@ -1,12 +1,12 @@
 {
  "stabilizer": {
   "eve>b2010": {
-   "status": "shadow",
-   "since": "2026-12-03"
+   "status": "on",
+   "since": "2026-12-15"
   },
   "pre>b0810": {
-   "status": "shadow",
-   "since": "2026-12-03"
+   "status": "on",
+   "since": "2026-12-15"
   },
   "pre>fo": {
    "status": "none",
@@ -35,6 +35,24 @@
    "lam": 0.447,
    "n_live": 1,
    "diff_pct": -10.7
+  },
+  {
+   "date": "2026-12-15 17:56",
+   "key": "eve>b2010",
+   "frm": "shadow",
+   "to": "on",
+   "lam": 0.433,
+   "n_live": 10,
+   "diff_pct": -0.5
+  },
+  {
+   "date": "2026-12-15 17:56",
+   "key": "pre>b0810",
+   "frm": "shadow",
+   "to": "on",
+   "lam": 0.415,
+   "n_live": 10,
+   "diff_pct": -13.3
   }
  ],
  "aci": {
