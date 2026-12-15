@@ -157,6 +157,13 @@
      "label": "통합 결론 하루 경로 채점",
      "max_h": 40,
      "trading_only": true
+    },
+    {
+     "br": "main",
+     "path": "docs/verdict/data/nxt_anchor.json",
+     "label": "통합 결론 프리마켓 기준 검증",
+     "max_h": 40,
+     "trading_only": true
     }
    ]
   },
