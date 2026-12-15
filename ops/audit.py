@@ -300,6 +300,7 @@ def branches():
         ERRS.append(f'가지 목록 실패: {str(ex)[:100]}')
     out = sorted(out, key=lambda x: x.get('age_d') or 0)
     branch_sizes(out)   # 2026-12-08 업그레이드 요청 U-1208-6
+    branch_pushes(out)   # 2026-12-15 업그레이드 요청 U-1213-10
     return out
 
 
@@ -326,6 +327,39 @@ def branch_sizes(blist):
         except Exception as ex:
             b['size_mb'] = None; b['files'] = None
             ERRS.append(f"가지 크기 실패 {b['name']}: {str(ex)[:80]}")
+
+
+# 2026-12-15 업그레이드 요청 U-1213-10: 커밋이 하나뿐인 가지(덮어쓰기 가지 — commits?sha=<가지>&per_page=2 의 길이가 1)에 한해
+# 지난 하루 올림(activity_type 이 force_push·push) 횟수를 branches[i].pushes_24h 로 넣는다(읽기 전용, Link 머리 next 로 최대 5쪽).
+# 호출이 실패하면 그 칸만 null + ERRS 한 줄(다시 시도는 _gh_run 의 U-1207-2 규칙) — 실행 전체는 계속.
+def _activity_page(path):
+    r = _gh_run(['gh', 'api', '-i', path], 90)
+    raw = r.stdout.replace('\r\n', '\n')
+    head, _, body = raw.partition('\n\n')
+    nxt = None
+    for line in head.splitlines():
+        if line.lower().startswith('link:'):
+            for part in line.split(':', 1)[1].split(','):
+                if 'rel="next"' in part:
+                    nxt = part.split('<', 1)[1].split('>', 1)[0].replace('https://api.github.com/', '')
+                    if 'per_page=' not in nxt: nxt += '&per_page=100'
+    return json.loads(body), nxt
+
+
+def branch_pushes(blist):
+    for b in blist:
+        if 'error' in b: continue
+        try:
+            if len(gh_json(f"repos/{REPO}/commits?sha={b['name']}&per_page=2")) != 1: continue
+            path, n = f"repos/{REPO}/activity?ref=refs/heads/{b['name']}&time_period=day&per_page=100", 0
+            for _ in range(5):
+                rows, path = _activity_page(path)
+                n += sum(1 for x in rows if x.get('activity_type') in ('force_push', 'push'))
+                if not path: break
+            b['pushes_24h'] = n
+        except Exception as ex:
+            b['pushes_24h'] = None
+            ERRS.append(f"가지 올림 횟수 실패 {b['name']}: {str(ex)[:80]}")
 
 
 def repo_files():
