@@ -6902,5 +6902,37 @@
   "text": "6,380억 달러(직전 분기 6,640억, 약 −4%) — 아주경제 1곳",
   "unit": "십억 달러",
   "src": "https://www.ajunews.com/view/20261215064507606"
+ },
+ {
+  "date": "2026-12-15",
+  "key": "kospi_dd",
+  "value": -45.03,
+  "text": "−45.0%(12.15, 5,010.04)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
+ },
+ {
+  "date": "2026-12-14",
+  "key": "forced_liq",
+  "value": 38.26,
+  "text": "38억 원(12.14, 미수 대비 0.5%)",
+  "unit": "억 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/liq_daily.csv"
+ },
+ {
+  "date": "2026-12-14",
+  "key": "margin_dd",
+  "value": -34.6,
+  "text": "−34.6%(12.14, 25.27조 원 / 6.24 정점 38.63조 원)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/credit.csv"
+ },
+ {
+  "date": "2026-12-15",
+  "key": "foreign20",
+  "value": -6.93,
+  "text": "−6.9조 원(11.18~12.15, 잠정 포함)",
+  "unit": "조 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/flows_daily.csv"
  }
 ]
