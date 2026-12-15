@@ -151,6 +151,8 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
 (function(){
   const S={time:'pre',inst:'S',ref:'c'}, D={};
   const get=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+  // 2026-12-15 업그레이드 요청 U-1213-8(사용자 승인 (가)): 개장이 늦은 날(pkg/holidays_kr.json short_sessions 가운데 open 이 09:00 뒤 — KRX 공지로 확인한 날만 적힘) 장중 판(09:10·10:00판)·지금판 머리에 표시. 판 시각·값은 그대로
+  const LATE={};get('https://raw.githubusercontent.com/june1579-cmd/kospi-dashboard/main/pkg/holidays_kr.json').then(h=>{((h&&h.short_sessions)||[]).forEach(x=>{const o=String(x.open||'');if(o.length!==5||o<='09:00')return;const m=+o.slice(0,2)*60+ +o.slice(3)-540;LATE[x.date]=`${o}(${m>=60?Math.floor(m/60)+'시간':''}${m%60?(m>=60?' ':'')+m%60+'분':''} 늦음)`;});if(Object.keys(LATE).length&&typeof draw==='function'&&load.done)draw();});
   const f1=v=>v==null?'—':(+v).toFixed(1), f2=v=>v==null?'—':(+v).toFixed(2);
   const NM={S:'현물',F:'선물',c:'전날 종가 기준',o:'시가 기준',n:'지금 가격 기준',eve:'16:20판',pre:'06:50판',post:'09:10판',b0810:'08:10판',b0850:'08:50판',b1000:'10:00판',b1300:'13:00판',b1450:'14:50판',b1540:'15:40판',b2010:'20:10판',rt:'지금판'};
   const NEWB=[['b0810','08:10판'],['b0850','08:50판'],['b1000','10:00판'],['b1300','13:00판'],['b1450','14:50판'],['b1540','15:40판'],['b2010','20:10판']], ETIME={b0850:'fo'};
@@ -241,6 +243,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
     const sub=document.getElementById('sub'), st=document.getElementById('status')||document.createElement('div');
     if(!R){sub.textContent=NM[S.time]+' 자료가 아직 없습니다.';st.innerHTML='';document.querySelector('#lad tbody').innerHTML='';document.getElementById('sum').innerHTML='';return;}
     sub.textContent=`${R.for_date} 장 · ${R.label} · 계산 ${R.built}`+(R.base_date?` · 기준 자료 ${R.base_date}`:'')+(R.for_date!==new Date(Date.now()+9*3600e3).toISOString().slice(0,10)?' (오늘 것 아님)':'');
+    if(LATE[R.for_date]&&(S.time==='post'||S.time==='b1000'||R.kind==='rt'))sub.textContent+=` · ⚠ ${R.for_date===new Date(Date.now()+9*3600e3).toISOString().slice(0,10)?'오늘':'이날'} 개장 ${LATE[R.for_date]} — 판 시각은 그대로라 장중 값이 개장 뒤 시간과 어긋남, 채점 보류`;   // 2026-12-15 U-1213-8
     const J=D.stj&&D.stj[NM[S.time]];st.replaceChildren();const sd=document.createElement('div');sd.className='st'+(J&&J.k==='ok'?' ok':'');
     const rec=(R.status||[]).join(' / ');sd.textContent=R.kind==='rt'?R.rt_status:(J?J.label:'상태 확인 불가')+(rec&&J&&!J.label.includes(rec)?' · 계산 기록: '+rec:'');if(R.kind==='rt')sd.className='st'+(R.rt_ok?' ok':'');st.appendChild(sd);
     const isA=!!R.ladders['A_c_up'];let ku=`${S.inst}_${S.ref}_up`, kd=`${S.inst}_${S.ref}_dn`;if(isA){ku='A_c_up';kd='A_c_dn';}

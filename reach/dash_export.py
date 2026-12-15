@@ -22,7 +22,22 @@ def w(path, rows):
         x = csv.DictWriter(f, list(rows[0].keys())); x.writeheader(); x.writerows(rows)
 
 
+def late_open():
+    """2026-12-15 업그레이드 요청 U-1213-8(사용자 승인 (가)): 개장이 늦은 날 = pkg/holidays_kr.json short_sessions 가운데 open 이 09:00 뒤인 날 → {날짜: '10:00(1시간 늦음)'}.
+    judge/daily.py late_open() 과 같은 규칙. 그날 장중 판(09:10·10:00판) 정보에 '개장 시각' 한 줄(claude.ai 판 머리 bnote 에 보임)."""
+    try: ss = json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('short_sessions') or []
+    except Exception: return {}
+    out = {}
+    for x in ss:
+        o = str(x.get('open') or '')
+        if len(o) != 5 or o <= '09:00': continue
+        m = int(o[:2]) * 60 + int(o[3:]) - 540
+        out[str(x.get('date'))] = f"{o}({((str(m // 60) + '시간') if m >= 60 else '') + ((' ' if m >= 60 else '') + str(m % 60) + '분' if m % 60 else '')} 늦음)"
+    return out
+
+
 def main(out):
+    LATE = late_open()   # 2026-12-15 U-1213-8
     os.makedirs(out, exist_ok=True); lad, qs, info, ext = [], [], [], []
     for k, b in ALL.items():
         B = rd(f'{k}.json')
@@ -48,6 +63,7 @@ def main(out):
         miss_ = [kk for kk, v in src_.items() if v is None and not kk.startswith('외국인')]       # 빠진 입력이 있으면 '정상'이라 쓰지 않는다
         st_ = list(B.get('status') or []) + ([f"빠진 입력: {'·'.join(miss_)} (과거 중앙값으로 대신)"] if miss_ and not any('빠진 입력' in s for s in (B.get('status') or [])) else [])
         I('대상 날짜', B['for_date'], 'head'); I('계산 시각', B['built'], 'head'); I('상태', ' / '.join(st_) or '정상', 'head')
+        if k in ('post', 'b1000') and B['for_date'] in LATE: I('개장 시각', f"이날 개장 {LATE[B['for_date']]} — 판 시각은 그대로라 장중 값이 개장 뒤 시간과 어긋남, 채점 보류", 'head', 'n')   # 2026-12-15 U-1213-8
         if k in NEW:
             I('값 기준 시각', B.get('asof')); I('모형 학습 시각', B.get('params_fitted'))
             if B.get('grade'): I('등급', B['grade'], 'meta', 'n')

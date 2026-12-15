@@ -27,6 +27,21 @@ DEADLINE = {'eve': 800, 'b2010': 800, 'pre': 859, 'b0810': 844, 'b0850': 905, 'p
 START = '2026-12-02'                                                                       # 장부를 쓰기 시작한 날(그 전 기록은 채점만 하고 점검 문구는 내지 않는다)
 REL = 'docs/reach/data/log/'
 kst_now = lambda: datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
+HOLD_B = ('post', 'b1000')                                                                  # 2026-12-15 업그레이드 요청 U-1213-8: 개장이 늦은 날 채점을 보류하는 장중 판(09:10판·10:00판)
+
+
+def late_open():
+    """2026-12-15 업그레이드 요청 U-1213-8(사용자 승인 (가)): 개장이 늦은 날 = pkg/holidays_kr.json short_sessions 가운데 open 이 09:00 뒤인 날.
+    돌려주는 값 {날짜: '10:00(1시간 늦음)'}. 그날 장중 판(HOLD_B)은 채점 '보류'(채점 기준 judge/criteria.json 은 그대로 — 제외 날짜만)."""
+    try: ss = json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('short_sessions') or []
+    except Exception: return {}
+    out = {}
+    for x in ss:
+        o = str(x.get('open') or '')
+        if len(o) != 5 or o <= '09:00': continue
+        m = int(o[:2]) * 60 + int(o[3:]) - 540
+        out[str(x.get('date'))] = f"{o}({((str(m // 60) + '시간') if m >= 60 else '') + ((' ' if m >= 60 else '') + str(m % 60) + '분' if m % 60 else '')} 늦음)"
+    return out
 
 
 def rn(v, n=3):
@@ -400,6 +415,7 @@ def main():
         for b in ORDER:
             c_, f_ = (cur.get(d) or {}).get(b), ledger.get(f'{d}_{b}')
             if c_ or f_: days.setdefault(d, {})[b] = (c_, f_)
+    LATE = late_open()   # 2026-12-15 업그레이드 요청 U-1213-8
     checks = []; rows = []; SC = {b: [] for b in ORDER}; SS = {b: [] for b in PREV}; SR = {b: [] for b in PREV}; REV = {}; AF = {b: [] for b in AB}; AA = {b: [] for b in AB}
     chk = lambda d, b, kind, text: checks.append(dict(date=d, board=b, kind=kind, text=text)) if d >= START else None
     for d in sorted(days):
@@ -426,6 +442,10 @@ def main():
             if c_ and c_['built'] != x['built'] and not x.get('after'):
                 e['recomputed'] = c_['built']; chk(d, LABEL[b], '다시 계산됨', f"확정 {x['built']} → 지금 파일 {c_['built']} · 채점은 확정 값으로")
             if f_ and str(f_.get('source', '')).startswith('지금 파일만'): chk(d, LABEL[b], '장부: 이력 확인 못 함', str(f_['source'])[:120])
+            if b in HOLD_B and d in LATE:   # 2026-12-15 업그레이드 요청 U-1213-8: 개장이 늦은 날 장중 판은 채점 보류(점수·완충·보정·판 사이 수정에 넣지 않음)
+                e['hold'] = '보류'; e['note'] = (e['note'] + ' · ' if e.get('note') else '') + f'채점 보류 — 이날 개장 {LATE[d]}'
+                chk(d, LABEL[b], '채점 보류', f'이날 개장 {LATE[d]} — 판 시각은 그대로라 장중 값이 개장 시각과 어긋남(pkg/holidays_kr.json short_sessions)')
+                row['boards'][b] = e; continue
             use[b] = x
             if have:
                 s = score(x['rec'], hi, lo); e['score'] = {k: (rn(v, 4) if not isinstance(v, bool) else v) for k, v in s.items()}
