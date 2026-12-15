@@ -1718,18 +1718,18 @@
   {
    "id": "U-1213-8",
    "created": "2026-12-13 12:46",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "업그레이드 에이전트(주간) · 수리 에이전트",
    "system": "코스피 대시보드",
    "kind": "추가",
    "risk": "높음",
-   "status": "approved",
+   "status": "done",
    "title": "[일정] 새해 첫 거래일(2027-01-04) 10:00 개장 대비 — 시각이 정해진 장중 판·채점이 1시간 어긋남",
    "evidence": "한국거래소는 새해 첫 거래일에 정규장을 1시간 늦은 10:00 에 열어 왔음(2022-01-03: 증권·파생상품 10:00 개장, 종료 15:30 그대로 — 2021-12-30 기사로 확인. 다른 해와 2027년 공지는 12/13 현재 확인 불가 — 보통 12월 중순 공지). 2027년 첫 거래일은 1/4(월)(pkg/holidays_kr.json: 12/31 연말 휴장·1/1 신정). 같은 파일의 short_sessions 에는 2026-11-19(수능) 한 줄뿐이고 2027-01-04 는 없음. 이 칸을 읽는 코드가 없음(grep short_sessions 0곳 — 파일 설명도 '화면 각주로만'). 시각이 정해진 것: 장중 도달 확률 08:50판·09:10판·10:00판(계산은 정시 시계, Claude 갱신 08:53·10:03) · 코스피 08:55 게시 · 실시간 수집 07:54~08:01 출발 · 예측 검증단의 판별 채점(80% 범위·방향). 10:00 개장이면 09:10판·10:00판은 '개장 뒤 10분·1시간' 값이 아니라 개장 전·개장 직후 값으로 계산되고 그대로 채점 장부에 들어감. 11/19 수능일(10:00~16:30)에 실제로 어땠는지는 기록이 없어 확인 불가(이 에이전트는 11/26 시작). (2026-12-13 16:58 사용자 승인 — Claude 대화 \"진행\"(추천대로) — (가) 선택: 판 시각 그대로, 그날 장중 판·실시간 판 머리에 \"오늘 개장 10:00(1시간 늦음)\" 표시 + 예측 검증단 장부에서 그날 장중 판 채점 \"보류\"(judge/criteria.json 그대로 — 제외 날짜 목록만). ① KRX 공지로 매매 시간 확인 뒤 short_sessions 한 줄(공지 없으면 넣지 않음)) (12/14 다시 확인: 모의투자 연구소 메모(12/13 collab) — 연구소 엔진은 '그 시각 뒤 첫 봉'으로 들어가 손볼 것 없음. 2027년 개장 시각 공지가 나오면 연구소 메모 쪽에도 한 줄 알려 달라는 요청 — 끝낼 때 result 에 적어 주세요)",
    "do": "사용자 결정(판 표시·채점 대상이 바뀜). ① 12월 중순 KRX 공지로 2027-01-04 매매 시간을 확인해 pkg/holidays_kr.json short_sessions 에 한 줄 넣음(공지가 다르면 그대로 적고, 공지가 없으면 넣지 않음). ② 그날 처리 방법을 고름: (가·추천) 판 시각은 그대로 두고, 그날 장중 판(09:10·10:00판)과 실시간 판 머리에 '오늘 개장 10:00(1시간 늦음)' 표시 + 예측 검증단 장부에서 그날 장중 판 채점을 '보류'로(채점 기준 파일 judge/criteria.json 은 그대로 — 제외 날짜 목록만) (나) 그날만 장중 판 시각을 1시간 미룸(정시 시계·Claude 예약을 그날만 바꿔야 해 손이 많이 감) (다) 그대로 둠(그날 값이 어긋나는 것을 알고 봄). ③ 고른 방법을 12/27 주간 점검 전까지 넣고, 1/4 저녁 매일 점검이 결과를 봄. 하지 말 것: 모형·채점 식 바꾸기, 휴장일 목록(holidays) 건드리기, 다른 날 예약 바꾸기.",
    "check": "1/4 09:10판·10:00판 화면에 개장 시각 표시가 보이고, docs/judge/data/daily.json 의 그날 장중 판 줄이 '보류'(또는 고른 방법대로). 1/5 판·채점은 평소대로.",
    "effect": "한 해 한 번(1/4)과 수능일(11월)마다 장중 판 값과 채점이 1시간 어긋난 채 장부에 들어가는 것을 막음. 다른 날은 변화 없음.",
-   "result": "",
-   "updated": "2026-12-13 16:58"
+   "result": "(가)대로 넣음(b622a6d): pkg/holidays_kr.json short_sessions 가운데 open 이 09:00 뒤인 날 → judge/daily.py 그날 09:10판·10:00판 채점 '보류'(criteria.json 그대로, 점수·완충·보정·판 사이 수정에서 뺌, 점검 '채점 보류') · 웹판 docs/reach 09:10판·10:00판·지금판 머리 '⚠ 오늘 개장 10:00(1시간 늦음)' · claude.ai 장중 도달 확률 판 머리(bnote)에 '개장 시각' 줄(reach/dash_export.py + 대시보드 페이지 v69). 확인(모의): 12/11 을 10:00 개장으로 넣어 채점 → 그날 09:10·10:00판만 hold '보류', 판 점수 n 12→11·9→8, 다른 날 그대로 · 웹판 머리 표시 확인. ① 2027-01-04 매매 시간은 12/15 현재 KRX 공지 없음(제3자 달력만 '10:00 개장 예정') → short_sessions 에 넣지 않음. 남은 일: 공지가 나오면 그 한 줄을 넣어야 1/4 표시·보류가 켜짐. 연구소 메모용: 2027 개장 시각 공지 아직 없음.",
+   "updated": "2026-12-15 09:56"
   },
   {
    "id": "U-1213-9",
@@ -1750,18 +1750,18 @@
   {
    "id": "U-1213-10",
    "created": "2026-12-13 12:46",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "업그레이드 에이전트(주간) · 수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "운영 점검 숫자에 덮어쓰기 가지의 하루 올림 횟수 더하기 — U-1210-3 확인 숫자를 매번 손으로 세야 함",
    "evidence": "U-1210-3(12/11)의 확인 기준은 'datahub-data·hub-data 올림이 하루 60번 아래'인데 ops/audit.py 결과에는 가지의 마지막 커밋·크기만 있고 올림 횟수가 없음. 오늘 주간 점검에서 GitHub activity API(repos/{repo}/activity?ref=refs/heads/<가지>&time_period=week, 쪽 넘김은 Link 머리의 next)를 손으로 불러 셈: datahub-data 12/10 197 → 12/12 58번, hub-data 224 → 92번, opt-live 평일 36~38번, watch-data 2~12번, kis-token 1~2번. 이 숫자가 없으면 덮어쓰기 사본이 저장소를 얼마나 키우는지(U-1213-5) 날마다 볼 수 없음.",
    "do": "ops/audit.py 의 branches 를 만드는 곳에 더함: 커밋이 하나뿐인 가지(덮어쓰기 가지 — commits?sha=<가지>&per_page=2 의 길이가 1)에 한해 gh api 'repos/{repo}/activity?ref=refs/heads/<가지>&time_period=day&per_page=100' 를 Link 머리의 next 로 최대 5쪽까지 읽어 activity_type 이 force_push·push 인 줄 수를 branches[i].pushes_24h 로 넣음(읽기 전용 — GitHub 가 준 실행 토큰으로 됨). 호출이 실패하면 그 칸만 null 과 errors 한 줄(U-1207-2 의 다시 시도 규칙 그대로) — 실행 전체를 실패로 만들지 않음. 하지 말 것: 다른 칸 이름·계산 바꾸기, 가지·파일 지우기, 웹판 페이지 고치기, 예약 바꾸기.",
    "check": "python -m py_compile ops/audit.py. ops/trigger.txt 첫 줄 7 로 ops-audit 손 실행 성공, docs/ops/data/audit_7d.json 의 branches 에서 hub-data·datahub-data·opt-live·watch-data·kis-token·stockpat-web 에 pushes_24h 숫자가 있고 errors 빈 목록. 걸린 시간이 1분 넘게 늘지 않음.",
    "effect": "덮어쓰기 가지의 하루 올림 횟수를 매일 점검이 숫자로 봄 — U-1210-3·U-1213-5 의 효과를 손으로 세지 않고 확인. 화면·카톡·예약은 그대로.",
-   "result": "",
-   "updated": ""
+   "result": "ops/audit.py branches() 뒤 branch_pushes(): 커밋 하나뿐인 가지만 activity API(time_period=day, Link next 최대 5쪽)로 force_push·push 를 세어 pushes_24h, 실패하면 null+errors(dfa5d9f). 확인: py_compile · ops-audit 손 실행 49433018014 성공(4분39초, 앞 실행 4분25초 — 14초 늚) · errors [] · datahub-data 47·hub-data 88·opt-live 37·watch-data 6·kis-token 1. stockpat-web 은 07:48 아침 보정이 두 번째 커밋을 붙여 09:55 실행에선 커밋 2개라 do 규칙대로 빠짐 — 07:17 예약 실행(저녁 덮어쓰기 직후 1개)에선 들어감.",
+   "updated": "2026-12-15 09:56"
   },
   {
    "id": "U-1213-11",
@@ -1814,18 +1814,18 @@
   {
    "id": "U-1214-1",
    "created": "2026-12-14 08:46",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "업그레이드 에이전트(매일) · 수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "감시에 bestfit(판별 가장 잘 맞는 부분, 토 11:37) 넣기 — 운영 점검 '감시 밖 1'",
    "evidence": "docs/ops/data/audit_7d.json(12/14 07:18) coverage.unwatched ['bestfit.yml'] — 예약(cron '37 2 * * 6' = 토 11:37 KST)으로 스스로 도는데 watchdog.py RUNS 에 wf='bestfit.yml' 줄이 없음. 12/13 사용자 요청으로 생긴 워크플로(24시간 실행 2번 성공). 결과 docs/ops/data/bestfit.json 은 총괄 웹판 '판별 용도·성적' 칸이 읽음(ops/hub/catalog.json). 주 1번이라 실패하면 다음 토요일까지 7일 동안 칸이 멈춘 줄 모름. 같은 꼴의 앞 사례 U-1212-2(xray). bestfit.yml 은 저장소·deriv-research 자료만 읽고 docs/ops/data/bestfit.json 하나만 커밋(비밀값·한국투자·KRX·카톡 없음 — 파일 머리글·단계 확인).",
    "do": "watchdog.py 의 RUNS 목록 맨 끝(run:xray 줄 뒤)에 한 줄만 더함: dict(key='run:bestfit', wf='bestfit.yml', br='main', label='판별 가장 잘 맞는 부분(토 11:37)', need=1, grace_h=0, rerun=True, repair=True, why='저장소·선물옵션 원자료만 읽어 다시 돌려도 안전 — 한국투자·KRX·카톡 없음'),  # 2026-12-14 업그레이드 요청 U-1214-1. 하지 말 것: bestfit.yml·ops/bestfit.py·예약 시각·다른 RUNS 줄·ops/systems.json no_watch 는 고치지 않음, bestfit 를 손으로 돌리지 않음(결과 커밋이 생김).",
    "check": "python3 -m py_compile watchdog.py 통과. WATCHDOG_DRY=1 로 실제 자료 실행에서 항목 수가 1 늘고 run:bestfit 열린 문제 없음(마지막 실행 12/13 성공). 다음 ops-audit(12/15 07:17)의 coverage.unwatched 가 빈 목록(지금 1개) — 12/15 매일 점검이 확인.",
    "effect": "감시 밖 1 → 0. 토요일 판별 계산이 실패하면 감시가 한 번 다시 돌리고(안전) 안 되면 수리 요청을 엶 — 총괄 웹판 '가장 잘 맞는 부분'이 일주일 멈추는 일을 막음. 화면·카톡·예약 그대로.",
-   "result": "",
-   "updated": ""
+   "result": "watchdog.py RUNS 맨 끝(run:xray 뒤)에 run:bestfit 한 줄(21316f2). 확인: py_compile 통과 · WATCHDOG_DRY=1 실제 자료 실행 항목 76→77, 열린 문제 0 · 12/15 09:55 ops-audit 손 실행(49433018014)에서 coverage.unwatched [] (전 1개).",
+   "updated": "2026-12-15 09:56"
   },
   {
    "id": "U-1214-2",
