@@ -142,6 +142,39 @@ def base_alts(X, tr, period_dates):
     return dict(long=r3(ml), short=r3(ms), best=r3(max(c)) if c else None, uncond=bool(a0.get('uncond')))
 
 
+def vs_k200(X, tr, cut, live):
+    """R-37(2026-12-16, 표시만 — 등급·통과 기준·장부에 쓰지 않음): 종목을 사는 에이전트의 거래마다 같은 날·같은 시각
+    (들어간 시각 → 그 꼴의 나오는 시각, 견줄 값과 같은 자리)에 KODEX 200 을 샀을 때의 순수익률을 빼서 '시장 대비 초과'를 본다.
+    비용 뺀 값끼리 뺀다(같은 돈으로 KODEX 200 을 샀을 때보다 얼마나 나았나). 실전 줄은 같은 날·종목·들어간 시각의 계산 거래가 가진
+    나오는 시각을 쓰고, 없으면 15:15 로 본다. live_ex1 = 실전 합계에서 절댓값이 가장 큰 한 건을 뺀 값(한 건에 기댄 성적인지 보려고)."""
+    memo = {}
+    def k(d, t_in, t_out):
+        key = (d, t_in, t_out)
+        if key not in memo:
+            try: r = run_plans(X, d, [dict(inst='K200', side=1, t_in=t_in, t_out=t_out)])
+            except Exception: r = None
+            memo[key] = r[0]['net'] if r else None
+        return memo[key]
+    def summ(pairs):
+        if not pairs: return dict(n=0)
+        ex = [a - b for a, b in pairs]; m = float(np.mean(ex)); sd = float(np.std(ex, ddof=1)) if len(ex) > 1 else 0.0
+        return dict(n=len(ex), own=r3(float(np.mean([a for a, _ in pairs]))), k200=r3(float(np.mean([b for _, b in pairs]))), mean=r3(m),
+                    t=r2(m / (sd / np.sqrt(len(ex)))) if sd > 0 else None, beat=r2(100 * float(np.mean([e > 0 for e in ex]))), sum=r2(sum(ex)))
+    out_of = {(t['date'], t['inst'], int(t['t_in'])): (t.get('alt') or {}).get('t_out') for t in tr}
+    P = []
+    for t in tr:
+        b = k(t['date'], int(t['t_in']), (t.get('alt') or {}).get('t_out') or 151500)
+        if b is not None: P.append((t['date'], t['net'], b))
+    Lp = []
+    for r in live:
+        b = k(r['date'], int(r['t_in']), out_of.get((r['date'], r['inst'], int(r['t_in']))) or 151500)
+        if b is not None: Lp.append((float(r['net']), b))
+    ln = [float(r['net']) for r in live]
+    has_cut = bool(cut) and cut != '9999'
+    return dict(all=summ([(a, b) for _, a, b in P]), test=summ([(a, b) for d, a, b in P if d >= cut]) if has_cut else dict(n=0), live=summ(Lp),
+                live_sum=r2(sum(ln)) if ln else None, live_ex1=r2(sum(ln) - max(ln, key=abs)) if len(ln) > 1 else None)
+
+
 def grade_of(st_sel, st_test, p, base_best, fwd_ok=True):
     if not st_test.get('n'): return '기록 없음'
     if st_test['mean'] <= 0: return '미달'
@@ -494,6 +527,9 @@ def main():
                                why={'time': '시간', 'stop': '손절', 'target': '목표가', 'close': '마감'}[t['why']], net=t['net'], cost=t['cost'], note=t['note'], synth=t['synth']) for t in tr[-8:]][::-1]
         info['by_dir'] = {k: stats([t for t in tr if t['dir'] == v]) for k, v in (('up', 1), ('dn', -1))}
         info['synth_share'] = r2(100 * np.mean([t['synth'] for t in tr])) if tr else None
+        if info.get('stock') and not info.get('base'):
+            try: info['vs_k200'] = vs_k200(X, tr, cuts.get(info['id']), live_by.get(info['id'], []))      # R-37 표시만
+            except Exception as e: print(f"KODEX 200 대비 초과(R-37) 계산 건너뜀 {info['id']}: {e}", flush=True)
     qv, qm = bh_q([(x['id'], x['champ'].get('p')) for x in agents_out if not x['base'] and (x['champ']['test'] or {}).get('n')])
     for info in agents_out: info['champ']['q'] = qv.get(info['id'])
     fb = []
