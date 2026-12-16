@@ -94,6 +94,9 @@ class Store:
                 else:
                     if px and not old.get('px'): old['px'] = px; self.changed.add(c); return 'px'      # 가격 선만 보탬
                     return 'keep'
+            elif src not in ('live', 'mix') and fsum(old) > 0 and fsum(new) < 0.5 * fsum(old):   # 다시 돌린 값끼리 — 이번에 세력 체결이 비었거나 반도 안 되면(평균 거래대금을 몰라 기준을 못 세운 때) 앞서 값을 지킴(2026-12-16 엑스게이트·아이씨티케이 값이 지워졌던 일)
+                if px and old.get('px') != px: old['px'] = px; self.changed.add(c); return 'px'
+                return 'keep'
             elif osrc in ('live', 'mix') or (src == 'live' and fsum(old) > 0 and fsum(new) < 0.5 * fsum(old)):   # live 끼리, 또는 다시 돌린 값 위에 세력이 빈 live
                 keep = 'mix' if (osrc == 'mix' or (osrc not in ('live', 'mix') and src == 'live')) else 'live'
                 new = merge_max(old, new); new.update(src=keep, at=at, th=it.get('th') or old.get('th'))
@@ -321,6 +324,9 @@ def selftest():
     ok(s.put('Y', '2026-12-16', r_, 'replay') == 'keep', '같은 다시 돌린 값은 그대로')
     s.put('Z', '2026-12-16', r_, 'replay'); ok(s.put('Z', '2026-12-16', z, 'live') == 'put' and s.code('Z')['days']['2026-12-16']['src'] == 'mix' and s.code('Z')['days']['2026-12-16']['fb'] == [3, 1], '다시 돌린 값 위에 세력이 빈 live → 합침(mix)')
     s.put('W', '2026-12-16', r_, 'replay'); ok(s.put('W', '2026-12-16', dict(r_, fb=[2, 1], fs=[0, 3]), 'live') == 'put' and s.code('W')['days']['2026-12-16']['src'] == 'live', '세력이 제대로 있는 live 는 그대로 덮음')
+    s2 = Store(tempfile.mkdtemp()); s2.put('V', '2026-12-15', r_, 'replay')
+    ok(s2.put('V', '2026-12-15', dict(z, px={'b': 100, 'v': [0, 1]}), 'replay') == 'px' and s2.code('V')['days']['2026-12-15']['fb'] == [3, 1] and s2.code('V')['days']['2026-12-15']['px']['b'] == 100, '세력이 빈 다시 돌린 값은 앞서 값을 못 덮음(가격 선만 보탬)')
+    ok(s2.put('V', '2026-12-15', dict(r_, fb=[4, 1]), 'replay') == 'put' and s2.code('V')['days']['2026-12-15']['fb'] == [4, 1], '세력이 제대로 있는 다시 돌린 값은 덮음')
     n, days = s.save(); idx = json.load(open(os.path.join(d, 'index.json')))
     ok(n == 4 and idx['days'] == ['2026-12-15', '2026-12-16'] and idx['codes']['X'] == ['2026-12-15'] and os.path.exists(os.path.join(d, 'X.json')), f'파일·목록 {idx}')
     # 다시 돌리기: 가짜 원문(두 작업이 겹침) → 같은 체결을 두 번 세지 않음
