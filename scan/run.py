@@ -341,15 +341,60 @@ def stage1():
     json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 
 
+DENY = re.compile(r'(key|secret|token|passw|credential|\.env|\.pem|id_rsa|cookie|session)', re.I)
+
+
+def list_paths(full, cap=60000):
+    d = '/tmp/r2/' + full.replace('/', '__')
+    shutil.rmtree(d, ignore_errors=True)
+    try:
+        r = subprocess.run(['git', 'clone', '--filter=blob:none', '--no-checkout', '--depth', '1', '--quiet',
+                            'https://github.com/%s.git' % full, d], capture_output=True, timeout=300, env=GIT_ENV)
+        if r.returncode != 0:
+            return None, None
+        b = subprocess.run(['git', '-C', d, 'rev-parse', '--abbrev-ref', 'HEAD'], capture_output=True, timeout=30, env=GIT_ENV).stdout.decode().strip()
+        p = subprocess.run(['git', '-C', d, '-c', 'core.quotePath=false', 'ls-tree', '-r', '-z', '--name-only', 'HEAD'],
+                           capture_output=True, timeout=300, env=GIT_ENV)
+        return [x.decode('utf-8', 'replace') for x in p.stdout.split(b'\0') if x][:cap], b
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def stage2():
     S = load_b64('scan/stage2.b64')
-    meta = {'stage': 2, 'files': []}
+    meta = {'stage': 2, 'files': [], 'lists': {}}
     os.makedirs(os.path.join(OUT, 'samples'), exist_ok=True)
+    os.makedirs('/tmp/r2', exist_ok=True)
+    os.makedirs('/tmp/r', exist_ok=True)
+    # inventory-only targets (paths + light inventory)
+    for full in S.get('inv', []):
+        try:
+            res = inventory(full)
+            pl, br = list_paths(full)
+            res['all_paths'] = pl; res['branch'] = br
+            meta['lists'][full] = res
+        except Exception as ex:
+            meta['lists'][full] = {'err': repr(ex)[:150]}
+    print('inventory targets', len(meta['lists']), flush=True)
     total = 0
     cap_file = S.get('cap_file', 25 * 1024 * 1024)
     cap_total = S.get('cap_total', 150 * 1024 * 1024)
     for j in S['jobs']:
-        for pth in j['paths']:
+        if j['src'] == 'gh' and j.get('patterns'):
+            pl, br = list_paths(j['full'])
+            if not pl:
+                meta['files'].append({'src': j['full'], 'ok': False, 'why': 'list failed'}); continue
+            j['branch'] = br or j.get('branch') or 'main'
+            chosen = []
+            for pat, lim in j['patterns']:
+                rx = re.compile(pat)
+                hit = [x for x in pl if rx.search(x) and not DENY.search(os.path.basename(x))]
+                meta['files'].append({'src': j['full'], 'pattern': pat, 'matched': len(hit), 'first': hit[:3], 'last': hit[-3:]})
+                chosen += hit[:lim]
+            j['paths'] = chosen
+        for pth in j.get('paths', []):
+            if DENY.search(os.path.basename(pth)):
+                continue
             if total >= cap_total: break
             if j['src'] == 'gh':
                 urls = ['https://raw.githubusercontent.com/%s/%s/%s' % (j['full'], j['branch'], urllib.parse.quote(pth)),
