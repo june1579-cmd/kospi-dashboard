@@ -2,6 +2,24 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-16 09:49~09:52 KST · upgrade:U-1216-1 · 업그레이드 U-1216-1 · 테마 강세
+
+- **열린 요청 1건**(고장 요청 없음): U-1216-1(위험 낮음, by '모의투자 연구소(공조)' — 연구소 항목이라 먼저 볼 차례).
+- **문제**: 연구소가 12/15 부터 `theme/data/themes.json` 의 `stocks[코드][3]`(시가총액)으로 테마별 순서를 전날 저녁에 찍어 두는데(R-42), 만드는 파일 머리말과 `SYSTEM.md` 에는 결과 파일 이름만 있고 읽는 곳·알릴 곳이 없음.
+- **원인**: 설명 부족(코드 고장 아님) — 꼴을 바꾸는 쪽(수리 에이전트·대화)이 연구소가 이 값을 쓰는 줄 알 길이 없음.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `theme/build_map.py` 맨 위 설명 글 | '결과: theme/data/themes.json …' 한 줄뿐 | 8·9줄 더함: 읽는 곳 7개(theme/core.py · vp/collect.py · lead/bars.py·hist.py·pc2bars.py · paper/core.py·pc_extract.py·theme_combo.py, 연구소 R-42 `stocks[코드][3]`) · 꼴(`themes[].id·codes`, `stocks[코드]` 칸 순서)을 바꾸면 대기열 항목 result 에 "themes.json 꼴 바뀜: …", 대화에서 바꾸면 `ops/upgrade_queue.json` 에 by "모의투자 연구소(공조)" 알림 항목 done 한 줄 |
+| `SYSTEM.md` 테마 강세 줄 결과 칸 | `theme/data/themes.json`(구성표) | `theme/data/themes.json`(구성표)(읽는 곳: 테마 강세·매물대·태양·그림자·모의투자 연구소 R-42 — 꼴을 바꾸면 연구소에 알림, `theme/build_map.py` 머리말) |
+| `build_map.py` 실행 코드 · `themes.json` 내용·꼴 · `theme-map` 예약·워크플로 · `paper/`·`docs/paper/` · `README.md` | 그대로 | 수정 없음(do 의 '하지 말 것') |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(설명 글만 바꿈) |
+| 수리 요청 `upgrade:U-1216-1` | 열림 | `ops/upgrade_queue.json` 의 그 항목 done — `ops-sync` 가 뺌 |
+
+- **커밋**: 고침 61c347d.
+- **확인**(check 그대로): `python3 -m py_compile theme/build_map.py` 통과 · `git diff` 바뀐 곳 2파일(3줄 더함·1줄 바꿈) · 설명 글을 뺀 `build_map.py` 의 AST 가 고치기 전과 같음(실행 줄 변화 0) · `themes.json` 꼴 기준(12/16 07:26판): 맨 위 키 asof·theme_asof·theme_src·note·themes·sectors·stocks, stocks 한 종목 5칸.
+- **남은 확인**: 12/17 07:20 `theme-map` 이 만든 `themes.json` 꼴이 위 기준과 같은지는 이번 회차에 볼 수 없음(확인 불가) — 실행 코드가 그대로라 바뀔 까닭은 없습니다.
+
 ## 2026-12-15 20:49~20:56 KST · upgrade:U-1215-1 · 업그레이드 U-1215-1 · 감시·수리·업그레이드
 
 - **열린 요청 1건**(고장 요청 없음, 모의투자 연구소 항목 없음): U-1215-1(위험 낮음, 오전 회차에서 넘어온 것).

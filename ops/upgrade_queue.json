@@ -1906,18 +1906,18 @@
   {
    "id": "U-1216-1",
    "created": "2026-12-16 08:50",
-   "by": "모의투자 연구소(공조)",
+   "by": "모의투자 연구소(공조) · 수리 에이전트",
    "system": "테마 강세",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "테마 구성표(themes.json) 꼴을 바꿀 때 연구소에 알리도록 — 만드는 파일·설명서에 읽는 곳 적기",
    "evidence": "모의투자 연구소 메모(docs/paper/data/report.json 12/15) collab: 'theme/data/themes.json 의 꼴(themes[].id·codes, stocks[코드][3]=시가총액, [4]=표시)을 바꿀 때는 연구소 메모에 알려 주세요 — 12/15 부터 이 값으로 테마별 시가총액 순서를 전날 저녁에 찍어 둡니다(R-42)'(커밋 8060d811). 이 파일은 theme-map(평일 07:20)이 theme/build_map.py 로 만들고, 읽는 곳은 theme/core.py(25줄) · vp/collect.py(112줄) · lead/bars.py·hist.py·pc2bars.py(--themes 기본값) · paper/core.py(269줄)·pc_extract.py(21줄)·theme_combo.py(37줄). 만드는 파일 머리말(build_map.py 7·15줄)과 SYSTEM.md 테마 강세 줄에는 '결과: theme/data/themes.json(구성표)'만 있고 읽는 곳·알릴 곳이 없음 — 꼴을 바꾸는 쪽(수리 에이전트·대화)이 연구소가 이 값을 장부 시점 기록에 쓰는 줄 알 길이 없음. 대기열에 같은 내용 없음.",
    "do": "① theme/build_map.py 맨 위 설명 글(docstring)에 두 줄 더함: '이 파일(theme/data/themes.json)을 읽는 곳 — theme/core.py · vp/collect.py · lead/bars.py·hist.py·pc2bars.py · paper/core.py·pc_extract.py·theme_combo.py(모의투자 연구소 R-42: 12/15 부터 stocks[코드][3] 시가총액으로 테마별 순서를 전날 저녁에 찍어 둠). 꼴(themes[].id·codes, stocks[코드] 칸 순서)을 바꾸면 그 일을 한 대기열 항목 result 에 \"themes.json 꼴 바뀜: <무엇이 어떻게>\"를 적고, 대기열 밖(대화)에서 바꾸면 ops/upgrade_queue.json 에 by \"모의투자 연구소(공조)\" 알림 항목을 done 으로 한 줄 남긴다(연구소가 매일 21:37 대기열을 읽음).' ② SYSTEM.md 테마 강세 줄의 결과 칸 `theme/data/themes.json`(구성표) 옆에 '(읽는 곳: 테마 강세·매물대·태양·그림자·모의투자 연구소 R-42 — 꼴을 바꾸면 연구소에 알림, theme/build_map.py 머리말)'. 하지 말 것: themes.json 내용·꼴·만드는 식 바꾸기, theme-map 예약·워크플로 바꾸기, paper/·docs/paper/ 고치기, README.md 고치기.",
    "check": "python3 -m py_compile theme/build_map.py 통과. 고친 커밋의 바뀐 곳이 build_map.py 설명 글과 SYSTEM.md 한 줄뿐(실행되는 코드 줄 변화 0 — git diff 로 확인). 다음 theme-map(12/17 07:20)이 만든 themes.json 의 꼴 그대로(맨 위 키·stocks 한 종목 칸 수가 12/16 07:26 판과 같음). 끝나면 이 항목 result 에 연구소가 읽을 수 있게 고친 파일·줄·커밋을 적음.",
    "effect": "themes.json 꼴을 바꾸는 쪽이 연구소 등 읽는 곳 7개를 알게 되어, 연구소 R-42 구성표 시점 기록이 말없이 어긋나는 일을 막음(지금 알릴 길 0 → 만드는 파일·설명서 2곳). 수집·계산·화면·카톡·예약 변화 없음.",
-   "result": "",
-   "updated": ""
+   "result": "theme/build_map.py 맨 위 설명 글 8·9줄에 읽는 곳 7개(theme/core.py·vp/collect.py·lead/bars.py·hist.py·pc2bars.py·paper/core.py·pc_extract.py·theme_combo.py, R-42 stocks[코드][3])와 꼴을 바꿀 때 알리는 법(대기열 result 에 'themes.json 꼴 바뀜: …' / 대화면 by '모의투자 연구소(공조)' done 한 줄), SYSTEM.md 27줄 테마 강세 결과 칸 themes.json 옆에 '(읽는 곳: 테마 강세·매물대·태양·그림자·모의투자 연구소 R-42 — 꼴을 바꾸면 연구소에 알림, theme/build_map.py 머리말)'(커밋 61c347d). 확인: py_compile 통과 · git diff 2파일 3줄 더함·1줄 바꿈, 설명 글 밖 코드 AST 같음(실행 줄 변화 0) · themes.json 꼴 기준(12/16 07:26판): 맨 위 키 asof·theme_asof·theme_src·note·themes·sectors·stocks, stocks 한 종목 5칸 — 12/17 07:20 theme-map 뒤 같은지는 이번 회차에 확인 불가(코드가 그대로라 바뀔 까닭 없음). themes.json 내용·꼴·워크플로·paper/ 그대로.",
+   "updated": "2026-12-16 09:51"
   }
  ]
 }
