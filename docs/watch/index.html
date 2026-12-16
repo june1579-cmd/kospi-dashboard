@@ -490,7 +490,7 @@ const Q = {}, INV = {}, SER = {}, RECV = {}; let MK = {}, ST = null, lastMsg = 0
 let XRL = {}, XRJ = null;   // X-Ray(2026-12-11): XRL 수집 작업이 보낸 종목별 지금 값(xr) · XRJ data/xray.json 검증 현황
 // 2026-12-13 입출강도: XF 수집 작업이 보낸 종목별 지금 값(xf — 통합 호가·체결로 1초마다) · XSV 중계 /xs 의 종목별 세력 기준·실시간 41칸 고르기 {v, xs, rt}
 let XF = {}, XSV = null;
-let LV = {}, PA = {}, SX = {}, VP = {}, VPD = null, VPTS = 0; const SXT = {};   // VP 매물대 표(vp·vpa 글 — 실제 체결가별 거래량·매수/매도 체결·세력 체결, VPD 그 날짜)
+let LV = {}, PA = {}, SX = {}, VP = {}, VPD = null, VPTS = 0, SAD = null; const SXT = {};   // VP 매물대 표(vp·vpa 글 — 실제 체결가별 거래량·매수/매도 체결·세력 체결, VPD 그 날짜)
 //   // 2026-12-14 큰 칸 내용: LV 호가 10단계 [매도 값·매도 잔량·매수 값·매수 잔량] · PA 세력 매수 가격 · SX 입출강도·세력강도 추이(sx 글, 2분 눈금) · SXT 그 뒤 이 화면이 받은 값(분별)
 const XS_DEF = {m: 'p', v: 0.05, n: 10};
 const cellEls = [], drawn = {}; let dirty = new Set(), rafOn = false;
@@ -857,7 +857,12 @@ async function vphEnsure(key) {
 }
 function vpSelReset() { const m = $('dt-big') && $('dt-big').querySelector('[data-d="m"]'); if (m) { m._h = null; m._sc = false; } detDrawn = 0; }
 function vpView(key) {
-  const hist = (VPH[key] || {}).days || {}, liveOk = !!(VP[key] && Array.isArray(VP[key].p) && VP[key].p.length && VPD), live = liveOk ? VPD : null;
+  // 2026-12-17 사용자 "16일 그래프가 안보임" — 아침 8시 새 수집 작업이 첫 표를 보내기 전엔 매물대 표(vpa)는 어제(12/16)인데 가격 선(sa)은 이미 오늘(12/17)이라
+  // 12/16 을 '오늘'로 보고 빈 오늘 선을 그렸음 → 가격 선 날짜가 더 새로우면 표의 날을 지난 날로 보고 저장 기록(가격 선 포함)과 합쳐 씀
+  const stale = !!(VPD && SAD && SAD > VPD);
+  let hist = (VPH[key] || {}).days || {};
+  if (stale && VP[key] && Array.isArray(VP[key].p) && VP[key].p.length) { const h0 = hist[VPD], m = h0 ? vpMax(h0, VP[key]) : VP[key]; if (h0 && h0.px) m.px = h0.px; hist = Object.assign({}, hist, {[VPD]: m}); }
+  const liveOk = !stale && !!(VP[key] && Array.isArray(VP[key].p) && VP[key].p.length && VPD), live = liveOk ? VPD : null;
   const avail = [...new Set([...Object.keys(hist), ...(live ? [live] : [])])].sort();
   let sel = DSEL.days ? avail.filter((d) => DSEL.days.has(d)) : [];
   if (!sel.length) sel = live ? [live] : avail.slice(-1);
@@ -1231,7 +1236,7 @@ function onMsg(j) {
   }
   if (j.type === 'vp' || j.type === 'vpa') { VPTS = Math.max(VPTS, (j.ts || 0) - 3000); if (j.date !== VPD) { VP = {}; VPD = j.date || null; } Object.assign(VP, j.items || {}); schedule(Object.keys(j.items || {})); return; }
   if (j.type === 'sx') { SX = j.items || {}; for (const k of Object.keys(SXT)) { const it = SX[k]; if (it) { const end = it.t0 + (it.fl.length - 1) * it.s; for (const m of [...SXT[k].keys()]) if (m < end) SXT[k].delete(m); } } grid.querySelectorAll('[data-f="xt"]').forEach((b) => { b.dataset.at = 0; }); schedule(['*']); return; }
-  if (j.type === 'sa') { decSA(j.items); for (const k in drawn) drawn[k] = 0; schedule(['*']); }
+  if (j.type === 'sa') { if (j.date) SAD = j.date; decSA(j.items); for (const k in drawn) drawn[k] = 0; schedule(['*']); }
 }
 let backoff = 1000;
 function connect() {
