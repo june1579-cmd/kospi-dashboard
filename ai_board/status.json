@@ -1,48 +1,47 @@
 {
- "built_at": "2026-12-16T15:56:07+09:00",
- "trigger": "workflow_run dashboard-update",
- "marker": "2026-12-16T07:35:47+09:00 아침",
- "request_applied": false,
+ "built_at": "2026-12-16T16:18:48+09:00",
+ "trigger": "push ",
+ "marker": "2026-12-16T16:17:48+09:00 오후",
+ "request_applied": true,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-12-15",
- "kr_last_session": "2026-12-15",
- "stale": [],
- "changed": [
-  "코스피 고점 대비 -45.03→-44.71(12.16)",
-  "미수 반대매매(하루) 38.26→64.35(12.15)",
-  "신용융자 잔고 1년 정점 대비 -34.6→-34.27(12.15)",
-  "외국인 코스피 20거래일 순매수 -6.94→-7.62(12.16)",
-  "WTI 유가 76.12달러→76.08달러(12.15)",
-  "투자자 예탁금 91.6조 원→89.8조 원(12.15)"
+ "kr_last_session": "2026-12-16",
+ "stale": [
+  {
+   "key": "vkospi",
+   "name": "VKOSPI",
+   "as_of": "2026-12-15",
+   "expected": "2026-12-16",
+   "level": "stale",
+   "why": "한국 마지막 거래일 종가(16:10 뒤)"
+  }
  ],
+ "changed": [],
  "files_changed": [
   "thresholds",
   "indicators",
-  "market",
-  "margin",
-  "forced",
-  "macro",
-  "history",
-  "runs"
+  "events",
+  "runs",
+  "news"
  ],
  "files": {
-  "thresholds": "902f518c140d3846778f6f366f327c4d279111dde300a4d691ec4442a753398e",
-  "indicators": "b5d92e75ae986e0c6616b4d8d4ee11c93603616f732bce1747c49f2035fdb54e",
+  "thresholds": "658d77ee5253441f86b306939c91b0a4f900cecad6fad108719c08b71bb64632",
+  "indicators": "9351e4385ce01200b4c5281debd5f2679d2d8ec1d4dd01be60b6736222fd759c",
   "market": "fd974f4d2827281687a15609259e1c0b3848f16f9c53b8f228d5e8ab8a06fc1e",
   "margin": "60463d77727270b8c292f264f9320035786db481be445a4ac76f380ed2d26ee3",
   "forced": "c55cab7edaf28d73e96536bf43291687a2b144f319604808d755faeb5986827d",
   "macro": "78c54deb45cadbb50d4f7700009a81439f497db2aff6d29c5101ab059860d75f",
-  "events": "d0a9b83b53740791c6551e18e2859a86222051a2befdff6de14e9196610a2220",
+  "events": "16068f795467bef836b685b6350a5c06e933284be0ad7872ecc3d6010f23ba47",
   "history": "60d27166041373ceb55af06f52ba271513449099d59c98dbd03d7f06ef877bd8",
-  "runs": "a937edeb41e90fc7be261f55cdf337f5d24f4f7e9537cdb514768321750bc9f2",
-  "news": "6cac1dd65c16ecb389a719fc328f8cc3e004e4696e3feff1a20ac80d213468a2",
+  "runs": "124658e5f01b782ca3968364e09992210ddfd0d09476600608d9eb132eb47a89",
+  "news": "e1661cf526a6926a67c287c0218195aa6f13b49536b2b763e7453bab704e9b8c",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
  },
  "composite": {
-  "pos": 1.809,
+  "pos": 1.783,
   "stage": "주의",
   "counts": {
    "정상": 1,
@@ -73,7 +72,7 @@
    "stage": "주의"
   },
   "6": {
-   "pos": 1.8,
+   "pos": 1.54,
    "stage": "주의"
   },
   "7": {
