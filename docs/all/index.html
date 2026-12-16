@@ -155,7 +155,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   function demo() { return JSON.parse(JSON.stringify(DEMO)).map(function (it) { it.id = nid(); return it; }); }
   function nid() { return 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function write() { delete lay.first; try { localStorage.setItem(LKEY, JSON.stringify(lay)); } catch (e) { toast('이 브라우저에서 저장이 막혀 있어 배치가 기억되지 않습니다'); } }
-  function toast(msg) { var t = $('toast'); if (t) t.remove(); t = document.createElement('div'); t.id = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(function () { if (t.parentNode) t.remove(); }, 4200); }
+  function toast(msg) { var t = $('toast'); if (t) t.remove(); t = document.createElement('div'); t.id = 'toast'; t.textContent = msg; (document.querySelector('dialog[open]') || document.body).appendChild(t); setTimeout(function () { if (t.parentNode) t.remove(); }, 4200); }
   function item(id) { for (var i = 0; i < lay.items.length; i++) if (lay.items[i].id === id) return lay.items[i]; return null; }
   function okItem(it) { return it && typeof it.id === 'string' && typeof it.p === 'string' && /^([a-z0-9_-]+\/)?$/i.test(it.p) && Array.isArray(it.locs) && it.locs.length > 0; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -290,9 +290,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       lay.items.push(it); n++;
       if (grid) { var el = widgetEl(it); $('grid').appendChild(el); var g = geom(it); g.id = it.id; grid.makeWidget(el, g); it.af = 1; }
     });
-    if (n) { sync(); saveSoon(); if (!quiet) toast('조각 ' + n + '개를 담았습니다'); }
+    if (n) { sync(); saveSoon(); if (!quiet) toast('조각 ' + n + '개를 담았습니다 — 맨 아래에 놓였습니다'); lastAdded = lay.items[lay.items.length - 1].id; if (!$('d-pick').open) showAdded(); }
     return n;
   }
+  // 새로 담은 조각이 화면 밖(맨 아래)에 놓여 안 보이는 일이 없게 그 자리로 굴려 보여 준다(조각 넣기 창을 닫을 때)
+  var lastAdded = null;
+  function showAdded() { var w = lastAdded && W[lastAdded]; lastAdded = null; if (w) setTimeout(function () { try { w.el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } }, 250); }
   function removeItem(id) {
     var w = W[id]; lay.items = lay.items.filter(function (x) { return x.id !== id; });
     if (w && grid) grid.removeWidget(w.el, true);
@@ -423,7 +426,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     tabs.onclick = function (e) { var b = e.target.closest('button'); if (b) go(b.dataset.p); };
     $('d-pick').showModal(); go(last);
   }
-  $('d-pick').addEventListener('close', function () { $('pk-frame').src = 'about:blank'; });
+  $('d-pick').addEventListener('close', function () { $('pk-frame').src = 'about:blank'; showAdded(); });
   $('pk-x').addEventListener('click', function () { $('d-pick').close(); });
   $('b-add').addEventListener('click', openPick); $('e-add').addEventListener('click', openPick);
   $('e-demo').addEventListener('click', function () { addItems(demo(), true); });

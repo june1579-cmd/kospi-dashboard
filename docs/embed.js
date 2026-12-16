@@ -478,7 +478,11 @@
   function isBlock(e, fine) {                // 고를 만한 덩어리인가 — 처음 누를 때는 한 줄짜리 글은 건너뛰고(칸·카드가 잡히게), '좁게'에서는 한 줄도 허용
     if (/^(TD|TH|TR|TBODY|THEAD|TFOOT|SPAN|A|B|I|EM|STRONG|SMALL|LABEL|OPTION|BR|CODE|TSPAN|PATH|G)$/i.test(e.tagName)) return false;
     var cs = getComputedStyle(e), d = cs.display; if (d === 'inline' || d === 'contents' || d === 'none') return false;
-    var r = e.getBoundingClientRect(); return fine ? (r.width >= 40 && r.height >= 14) : (r.width >= 80 && r.height >= 34);
+    var r = e.getBoundingClientRect(); if (fine) return r.width >= 40 && r.height >= 14;
+    // 2026-12-16 사용자 "핸드폰 에서 추가시 항목 표기 문제": 휴대폰에서는 관심 100칸 칸이 70px 안팎이라 '80px 이상' 기준에 걸려 칸 대신 칸 전체 묶음이 골라졌다.
+    //   폭 기준을 화면 폭에 맞추고(390px 화면이면 58px), 이름표(data-key 등)가 붙은 칸은 작아도 한 덩어리로 본다.
+    var named = false; for (var i = 0; i < 9 && !named; i++) if (e.getAttribute(ATTRS[i])) named = true;
+    return named ? (r.width >= 36 && r.height >= 28) : (r.width >= Math.min(80, window.innerWidth * 0.15) && r.height >= 34);
   }
   function blockFrom(t) {
     var e = t && t.nodeType === 1 ? t : (t ? t.parentElement : null); if (!e || e === html) return null;
