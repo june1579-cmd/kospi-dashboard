@@ -1,0 +1,46 @@
+# 입출강도 — 하루 가장 높은 수치가 장중 최고가에, 가장 낮은 수치가 최저가에 나오는 조합 찾기(손으로만).
+# 2026-12-16 사용자: "목적은 실제 고점과 저점을 찾는 것, 가장 높은수치가 고점에 나오고 가장 낮은 수치가 저점에 나올수 있도록 조합을 찾아서 보고해"
+# xray/flowpeak.py 를 기록 묶음(날·기록 종류)마다 나란히 돌려 결과(json)를 작업 결과물로 올린다. 5분·30분 뒤 등락은 계산하지 않음(자리 = 닿기 180초 전 ~ 뒤 60초).
+# 한국투자·KRX 호출·비밀값 없음, 저장소에 쓰지 않음.
+name: xray-peak
+on:
+  workflow_dispatch:
+    inputs:
+      sets:
+        description: '기록 묶음(JSON 목록: src rec|un · day · from · to · codes)'
+        default: '[{"src":"rec","day":"2026-12-14","from":"09:00","to":"15:20","codes":"all"},{"src":"rec","day":"2026-12-15","from":"09:00","to":"15:20","codes":"all"},{"src":"rec","day":"2026-12-11","from":"12:00","to":"15:20","codes":"all"},{"src":"un","day":"2026-12-15","from":"09:00","to":"15:20","codes":"005935,000500,347850,042700,456010,356680"}]'
+permissions:
+  contents: read
+jobs:
+  peak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        set: ${{ fromJSON(github.event.inputs.sets) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: xray-data, path: xd}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy==2.5.3 requests==2.34.2
+      - name: 통합 기록 받기(릴리스 rtrec-YYYY-MM)
+        if: ${{ matrix.set.src == 'un' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAY: ${{ matrix.set.day }}
+        run: |
+          mkdir -p "xd/un/$DAY"; gh release download "rtrec-${DAY:0:7}" -R "${{ github.repository }}" -p "un_${DAY}_*" -D "xd/un/$DAY"; ls -la "xd/un/$DAY" | head -30
+      - name: 조합 찾기
+        env:
+          SRC: ${{ matrix.set.src }}
+          DAY: ${{ matrix.set.day }}
+          T_FROM: ${{ matrix.set.from }}
+          T_TO: ${{ matrix.set.to }}
+          CODES: ${{ matrix.set.codes }}
+        run: |
+          python xray/flowpeak.py --xd xd --src "$SRC" --day "$DAY" --from "$T_FROM" --to "$T_TO" --codes "$CODES" --jobs 4 --out study_out
+      - uses: actions/upload-artifact@v4
+        with: {name: "flowpeak-${{ matrix.set.src }}-${{ matrix.set.day }}", path: study_out/, retention-days: 30}
