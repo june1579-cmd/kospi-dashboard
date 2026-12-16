@@ -6998,5 +6998,13 @@
   "text": "−7.6조 원(11.19~12.16, 잠정 포함)",
   "unit": "조 원",
   "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/flows_daily.csv"
+ },
+ {
+  "date": "2026-12-16",
+  "key": "vkospi",
+  "value": 49.35,
+  "text": "49.4(12.16, KRX)",
+  "unit": "",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
  }
 ]
