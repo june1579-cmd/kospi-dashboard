@@ -34,16 +34,17 @@ jobs:
         if: ${{ github.event.inputs.days != '' && github.event_name == 'workflow_dispatch' }}
         run: |
           pip install -q requests==2.34.2 websockets==15.0.1
-          U="$RUNNER_TEMP/un"; X="$RUNNER_TEMP/xd"; mkdir -p "$U"
+          U="$RUNNER_TEMP/un"; X="$RUNNER_TEMP/xd"; mkdir -p "$U"; K=""
           for d in $(echo "$DAYS" | tr ',' ' '); do
             case "$d" in 20[0-9][0-9]-[01][0-9]-[0-3][0-9]) ;; *) echo "날짜 꼴이 아님: $d"; continue;; esac
             gh release download "rtrec-${d:0:7}" -R "${{ github.repository }}" -p "un_${d}_*.csv.gz" -D "$U" --clobber 2>/dev/null || true
             n=$(ls "$U"/un_${d}_*.csv.gz 2>/dev/null | wc -l); echo "$d 통합 원문 $n 개"
-            if [ "$n" = 0 ]; then
-              [ -d "$X" ] || git clone -q --depth 1 --branch xray-data --filter=blob:none --sparse "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" "$X" || true
-              [ -d "$X" ] && (cd "$X" && git sparse-checkout add "/rec/$d/" 2>/dev/null; ls rec/$d 2>/dev/null | wc -l | xargs echo "$d X-Ray 검증 기록(KRX)")
-            fi
+            [ "$n" = 0 ] && K="$K /rec/$d/"
           done
+          if [ -n "$K" ]; then        # 통합 원문이 없는 날 — X-Ray 검증 기록(xray-data 가지, KRX)
+            git clone -q --depth 1 --branch xray-data --filter=blob:none --sparse "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" "$X" || true
+            if [ -d "$X" ]; then (cd "$X" && git sparse-checkout set --no-cone /README.md $K) || true; ls "$X"/rec/*/ 2>/dev/null | head -20 || true; fi
+          fi
       - name: 날짜별 기록 만들기
         run: |
           python xray/vph.py --selftest | tail -1
