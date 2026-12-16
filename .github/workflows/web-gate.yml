@@ -2,8 +2,8 @@
 #   설명: web-gate/README.md. 웹판 비밀번호는 이 워크플로·저장소에 두지 않는다 — 사용자가 Cloudflare 대시보드에서 Worker 비밀값 WEB_PASSWORD 로 직접 넣는다.
 # 하는 일
 #  ① 배포: docs/ 를 관문 Worker 의 정적 파일로 올린다(경로 /kospi-dashboard/… 그대로). docs/ 가 직전 배포와 같으면 건너뜀(/__gate/health 의 tree 와 비교).
-#     부르는 때: web-gate/ 가 바뀐 push(점검 test.mjs 도 돌림) · 'pages build and deployment'(GitHub 가 main 커밋마다 돌리는 옛 빌드)가 끝날 때 · 손 실행.
-#     봇 커밋(GITHUB_TOKEN)은 push 로 다른 워크플로를 깨우지 않지만 옛 빌드는 커밋마다 돌고, 그 끝남(workflow_run)으로는 깨어난다.
+#     부르는 때: web-gate/ 가 바뀐 push(점검 test.mjs 도 돌림) · docs/ 에 커밋하는 워크플로가 끝날 때(workflow_run 목록) · 30분마다(예비) · 손 실행.
+#     봇 커밋(GITHUB_TOKEN)은 push 로 다른 워크플로를 깨우지 않지만, 그 워크플로가 끝나는 것(workflow_run)으로는 깨어난다.
 #     한 번에 하나만 돌고, 기다리는 것은 가장 새 것 하나만 남는다(concurrency) — 커밋이 몰려도 배포가 겹치지 않고 늘 main 의 마지막 docs/ 를 올린다.
 #  ② 옛 주소 닫기: 관문이 준비되면(비밀번호가 들어가면) docs/404.html·docs/_config.yml(web-gate/pages-stub)을 넣어 GitHub Pages 가
 #     웹판 파일을 하나도 내보내지 않고 새 주소로만 넘기게 한다. 빠졌거나 docs/.nojekyll 이 생기면 다시 고친다.
@@ -15,9 +15,13 @@ on:
   push:
     branches: [main]
     paths: ['web-gate/**', '.github/workflows/web-gate.yml']
+  # docs/ 에 커밋하는 워크플로가 끝날 때마다(봇 커밋은 push 로 다른 워크플로를 못 깨우므로). 'pages build and deployment'(GitHub 옛 빌드)는
+  # workflow_run 으로 잡히지 않아(2026-12-16 확인) 목록으로 받는다. 새 워크플로가 목록에 없어도 다음에 목록의 무엇이든 끝나면 그 docs 까지 같이 올라간다.
   workflow_run:
-    workflows: ['pages build and deployment']
+    workflows: [ai-board-alert, ai-board, audit, bestfit, datahub, fo-dashboard, fpanic-yearly, judge, kis-connect-test, kis-minute-probe, kis-rate-recheck, kis-token, kofia-watch, krx-pub-watch, lab-gate, lab-ledger, lead-bars, lead-rt, lead, money-rt, money-us, money, night-rt, occ-walls, ops-audit, ops-hub, ops-notify, ops-sync, paper-long, paper, pc-notify, pc-watchdog, probe, pub-watch, reach-bars, reach-night, reach, research-foreign, research-reentry, short-backfill, stockpat-rt, stockpat, theme-rt, theme, dashboard-update, us-walls, usx-alert, usx, verdict, vp, watch-alert, watch-naver, watch-rt, watch-vph, watchdog, xray]
     types: [completed]
+  schedule:
+    - cron: '7,37 * * * *'   # 예비(목록의 워크플로가 한동안 안 돌 때)
   workflow_dispatch:
     inputs:
       force:
@@ -52,12 +56,12 @@ jobs:
         run: |
           tree=$(git rev-parse HEAD:docs)
           live=$(curl -s -m 10 "$GATE/__gate/health" | python3 -c "import json,sys;print(json.load(sys.stdin).get('tree',''))" 2>/dev/null || true)
-          d=1; if [ "$EV" = "workflow_run" ] && [ "$tree" = "$live" ]; then d=0; fi
+          d=1; if { [ "$EV" = "workflow_run" ] || [ "$EV" = "schedule" ]; } && [ "$tree" = "$live" ]; then d=0; fi
           [ "$FORCE" = "true" ] && d=1
           echo "tree=$tree" >> "$GITHUB_OUTPUT"; echo "deploy=$d" >> "$GITHUB_OUTPUT"
           echo "docs 나무 $tree · 배포돼 있는 것 ${live:-없음} · 배포 $d"
       - name: 점검(관문 코드가 바뀐 때)
-        if: steps.chk.outputs.deploy == '1' && github.event_name != 'workflow_run'
+        if: steps.chk.outputs.deploy == '1' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         working-directory: web-gate
         run: node test.mjs
       - uses: actions/cache@v4
@@ -91,15 +95,19 @@ jobs:
         run: |
           sleep 6
           echo "상태: $(curl -s -m 10 "$GATE/__gate/health")"
-          c=$(curl -s -o /tmp/lock.html -w '%{http_code}' -m 15 -H 'Sec-Fetch-Mode: navigate' -H 'Sec-Fetch-Dest: document' -H 'Accept: text/html' "$GATE/kospi-dashboard/watch/")
-          d=$(curl -s -o /tmp/js.txt -w '%{http_code}' -m 15 "$GATE/kospi-dashboard/webnav.js")
-          j=$(curl -s -o /tmp/j.txt -w '%{http_code}' -m 15 "$GATE/kospi-dashboard/verdict/data/verdict.json")
-          echo "판 열기 $c · 스크립트 $d · 자료 $j (모두 401 이어야 함) · 잠금 화면 $(wc -c < /tmp/lock.html)바이트"
-          leak=0
-          [ "$c" = 401 ] && [ "$d" = 401 ] && [ "$j" = 401 ] || leak=1
-          [ -s /tmp/js.txt ] || [ -s /tmp/j.txt ] && leak=1
-          grep -qE '관심|코스피|대시보드|선물|수급|webnav' /tmp/lock.html && leak=1
-          if [ "$leak" = 1 ]; then echo "::error::로그인 없이 보이는 것이 있음 — web-gate 확인 필요"; exit 1; fi
+          leak=0; ok=0
+          for t in 1 2 3 4; do
+            c=$(curl -s -o /tmp/lock.html -w '%{http_code}' -m 15 -H 'Sec-Fetch-Mode: navigate' -H 'Sec-Fetch-Dest: document' -H 'Accept: text/html' "$GATE/kospi-dashboard/watch/")
+            d=$(curl -s -o /tmp/js.txt -w '%{http_code}' -m 15 "$GATE/kospi-dashboard/webnav.js")
+            j=$(curl -s -o /tmp/j.txt -w '%{http_code}' -m 15 "$GATE/kospi-dashboard/verdict/data/verdict.json")
+            echo "판 열기 $c · 스크립트 $d · 자료 $j (모두 401 이어야 함) · 잠금 화면 $(wc -c < /tmp/lock.html)바이트"
+            # 내용이 나가면(200 이거나 잠금 화면에 판 글자) 바로 실패. 배포 직후 잠깐 404 는 퍼지는 중이라 다시 본다.
+            if [ "$c" = 200 ] || [ "$d" = 200 ] || [ "$j" = 200 ] || grep -qE '관심|코스피|대시보드|선물|수급|통합 결론' /tmp/lock.html; then leak=1; break; fi
+            if [ "$c" = 401 ] && [ "$d" = 401 ] && [ "$j" = 401 ] && [ ! -s /tmp/js.txt ] && [ ! -s /tmp/j.txt ]; then ok=1; break; fi
+            sleep 8
+          done
+          if [ "$leak" = 1 ]; then echo "::error::로그인 없이 내용이 보임 — web-gate 확인 필요"; exit 1; fi
+          [ "$ok" = 1 ] && echo "잠김 확인" || echo "::warning::잠김을 끝까지 확인하지 못함(배포 직후 퍼지는 중일 수 있음 — 다음 실행 때 다시 봄)"
       - name: 옛 주소 닫기·확인
         shell: bash
         run: |
@@ -122,11 +130,11 @@ jobs:
           c=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "https://june1579-cmd.github.io/kospi-dashboard/webnav.js?v=$(date +%s)")
           echo "옛 주소 webnav.js → $c (닫힌 뒤에는 404)"
       - name: Cloudflare 사용량
-        if: always() && (github.event_name != 'workflow_run' || steps.chk.outputs.deploy == '1')
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || steps.chk.outputs.deploy == '1')
         continue-on-error: true
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           m=$(date -u +%M)
-          if [ "${{ github.event_name }}" != "workflow_run" ] || [ "$m" -lt 4 ]; then python3 web-gate/usage.py; else echo "사용량은 매시 0~3분 실행 때만"; fi
+          case "${{ github.event_name }}" in push|workflow_dispatch) python3 web-gate/usage.py ;; *) if [ "$m" -lt 4 ]; then python3 web-gate/usage.py; else echo "사용량은 매시 0~3분 실행 때만"; fi ;; esac

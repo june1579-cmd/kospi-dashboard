@@ -46,7 +46,8 @@ Cloudflare Worker 요청은 계정 전체 하루 10만(UTC 0시 = 한국 오전 
 
 - `worker.js` 관문 · `test.mjs` 점검(`node test.mjs`, 무작위 시험 비밀번호) · `build.sh` docs/ → `_site/kospi-dashboard/`
 - `wrangler.toml` (정적 파일 `run_worker_first = true`, KV `GATE_KV`) · `usage.py` 요청 수 · `pages-stub/` 옛 주소용 안내 쪽
-- 배포: `.github/workflows/web-gate.yml` — web-gate/ push, 'pages build and deployment' 끝날 때(= main 커밋마다), 손 실행. docs/ 가 같으면 건너뜀.
+- 배포: `.github/workflows/web-gate.yml` — web-gate/ push · docs/ 에 커밋하는 워크플로(목록)가 끝날 때 · 30분마다(예비) · 손 실행. docs/ 가 같으면 건너뜀.
+  ('pages build and deployment' 는 workflow_run 으로 잡히지 않음 — 2026-12-16 확인. 새 수집 워크플로를 만들면 목록에 이름을 더하면 더 빨리 올라감)
 
 ## 되돌리기
 
