@@ -1,35 +1,31 @@
 #!/usr/bin/env python3
-"""선물 롤오버 자료 시험(로그만, 저장 없음) — 2026-12-10 만기일. 12월물·3월물 시세(거래량·미결제), 한국투자 선물 종목 마스터의 스프레드 코드, 스프레드 시세."""
-import io, os, sys, zipfile, datetime as dt, requests
+"""선물 롤오버 자료 시험 3차(로그만, 저장 없음) — 2026-12-16 사용자 요청 "선물 롤오버 물량 투자자별 분리, 평균가 표시".
+① KRX 공개 API 의 스프레드·월물 줄에 거래대금(평균가를 낼 수 있는지) ② 한국투자 선물 투자자별에 매수·매도 수량·금액이 따로 있는지(투자자별 평균가)
+③ 투자자별 일별(과거)이 선물에도 되는지 ④ 스프레드만의 투자자별 자료가 되는 코드가 있는지. 키는 환경변수로만 읽고 찍지 않는다."""
+import os, sys, json, datetime as dt, requests
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from reach.kis import KIS, pick
+from reach.kis import KIS
 KST = dt.timezone(dt.timedelta(hours=9)); print('시각', dt.datetime.now(KST).strftime('%H:%M:%S'))
-k = KIS(gap=0.5)
-P = '/uapi/domestic-futureoption/v1/quotations/inquire-price'
-def q(code, div='F'):
-    r = k.get(P, 'FHMIF10000000', {'FID_COND_MRKT_DIV_CODE': div, 'FID_INPUT_ISCD': code}, tries=2)
-    o = r.get('output1') or r.get('output') or {}
-    if isinstance(o, list): o = o[0] if o else {}
-    keys = {kk: o.get(kk) for kk in o if any(s in kk for s in ('prpr', 'vol', 'otst', 'tr_pbmn', 'name', 'prdt', 'mrkt_basis', 'dprt', 'hts_kor'))}
-    print(f'  {code}({div}) → {r.get("rt_cd")} {str(r.get("msg1",""))[:30]} | {keys}', flush=True)
-    return o
-print('■ 근월물·차월물 시세'); [q(c) for c in ('A01612', 'A01703', 'A01706')]
-print('■ 한국투자 선물 종목 마스터')
-for url in ('https://new.real.download.dws.co.kr/common/master/fo_idx_code_mts.mst.zip',):
+print('■ ① KRX 공개 API fut_bydd_trd — 코스피200 선물 줄(스프레드 포함)')
+for d in ('20261208', '20261209', '20261210'):
     try:
-        b = requests.get(url, timeout=30).content; z = zipfile.ZipFile(io.BytesIO(b))
-        for nm in z.namelist():
-            tx = z.read(nm).decode('cp949', 'replace').splitlines(); print(' ', nm, len(tx), '줄 | 앞 3줄:'); [print('    ', repr(l[:120])) for l in tx[:3]]
-            hit = [l for l in tx if ('SP' in l or '스프레드' in l or l[:1] in ('4', 'D') or '|4' in l[:12] or 'D01' in l[:16])]
-            print('  스프레드 후보', len(hit), '줄'); [print('    ', repr(l[:140])) for l in hit[:25]]
-            k2 = [l for l in tx if 'A01612' in l or 'A01703' in l or '202612' in l]; print('  12월·3월물 줄'); [print('    ', repr(l[:140])) for l in k2[:8]]
-    except Exception as e: print('  마스터 실패', type(e).__name__, str(e)[:120])
-print('■ 스프레드 코드 짐작 시험')
-for c in ('D01612703', 'D016C7030', 'D016C703', 'D0161273', '4016C703', 'D01612'):
-    q(c)
-print('■ 월물별 투자자 자료가 있는지(시장별 투자자 시세에 월물 코드)')
-for a, b in (('K2I', 'A01612'), ('K2I', 'A01703'), ('K2I', 'F001')):
-    r = k.get('/uapi/domestic-stock/v1/quotations/inquire-investor-time-by-market', 'FHPTJ04030000', {'FID_INPUT_ISCD': a, 'FID_INPUT_ISCD_2': b}, tries=2)
-    o = r.get('output'); o = o[0] if isinstance(o, list) and o else (o or {})
-    print(f'  {a}/{b} → {r.get("rt_cd")} {str(r.get("msg1",""))[:30]} | 외국인 계약 {o.get("frgn_ntby_qty")} 금액 {o.get("frgn_ntby_tr_pbmn")}', flush=True)
-print('끝', dt.datetime.now(KST).strftime('%H:%M:%S'))
+        js = requests.get('https://data-dbg.krx.co.kr/svc/apis/drv/fut_bydd_trd', params={'basDd': d}, headers={'AUTH_KEY': os.environ.get('KRX_API_KEY', ''), 'User-Agent': 'Mozilla/5.0'}, timeout=40).json()
+        rows = [x for x in (js or {}).get('OutBlock_1') or [] if '코스피200' in str(x.get('PROD_NM', '')) and '미니' not in str(x.get('PROD_NM', '')) and ('202612' in str(x.get('ISU_NM')) or '202703' in str(x.get('ISU_NM')))]
+        print(' ', d, '줄', len(rows))
+        for x in rows: print('    ', json.dumps(x, ensure_ascii=False)[:520])
+    except Exception as e: print('  실패', d, type(e).__name__, str(e)[:100])
+k = KIS(gap=0.6); Q = '/uapi/domestic-stock/v1/quotations/'
+def first(r):
+    o = r.get('output'); return (o[0] if o else {}) if isinstance(o, list) else (o or {})
+print('■ ② 한국투자 선물 투자자별(시세) K2I/F001 — 받은 칸 전부')
+r = k.get(Q + 'inquire-investor-time-by-market', 'FHPTJ04030000', {'FID_INPUT_ISCD': 'K2I', 'FID_INPUT_ISCD_2': 'F001'}, tries=2); print('  ', r.get('rt_cd'), r.get('msg1')); print('  ', json.dumps(first(r), ensure_ascii=False)[:2600])
+print('■ ④ 스프레드·월물만의 투자자별 — 코드 짐작')
+for a, b in (('K2I', 'F002'), ('K2I', 'F003'), ('K2I', 'FS01'), ('K2I', 'SP01'), ('K2I', 'S001'), ('K2S', 'F001'), ('K2I', 'F101'), ('SPR', 'F001'), ('K2I', 'FSP1'), ('WKI', 'F001'), ('MKI', 'F001')):
+    r = k.get(Q + 'inquire-investor-time-by-market', 'FHPTJ04030000', {'FID_INPUT_ISCD': a, 'FID_INPUT_ISCD_2': b}, tries=1); o = first(r)
+    print(f'  {a}/{b} → {r.get("rt_cd")} {str(r.get("msg1", ""))[:28]} | 외국인 순 {o.get("frgn_ntby_qty")} 매수 {o.get("frgn_shnu_vol")} 매도 {o.get("frgn_seln_vol")}', flush=True)
+print('■ ③ 투자자별 일별(과거) — 선물')
+for div, a, b in (('U', 'K2I', 'F001'), ('F', 'K2I', 'F001'), ('U', 'KSP', '0001')):
+    for d in ('20261210',):
+        r = k.get(Q + 'inquire-investor-daily-by-market', 'FHPTJ04040000', {'FID_COND_MRKT_DIV_CODE': div, 'FID_INPUT_ISCD': b, 'FID_INPUT_DATE_1': d, 'FID_INPUT_ISCD_1': a, 'FID_INPUT_DATE_2': d, 'FID_INPUT_ISCD_2': b}, tries=1)
+        o = r.get('output') or []; print(f'  {div} {a}/{b} {d} → {r.get("rt_cd")} {str(r.get("msg1", ""))[:28]} 줄 {len(o) if isinstance(o, list) else 1}'); print('    ', json.dumps(o[0] if isinstance(o, list) and o else o, ensure_ascii=False)[:1500])
+print('끝')

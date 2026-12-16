@@ -20,4 +20,5 @@ jobs:
       - env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
         run: python money/roll_probe.py
