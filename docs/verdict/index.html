@@ -580,22 +580,26 @@ function tick(){
   // 장중 고점·저점(최상단) — 2026-12-03
   { let R=V.range||null; if(RB&&(!R||RB.for_date+RB.built>R.for_date+R.built))R=RB; if(RL&&Date.now()-RL.ts<90000&&(!R||RL.for_date>=R.for_date))R=RL;
     const RN=nxAnchor(k); if(RN)R=RN;   // 08:00 ~ 9:10판이 나올 때까지: 프리마켓(8시) 기준 — 검증에서 프리마켓 지금판보다 나았던 시각만
-    const sg=x=>(x>=0?'+':'')+x.toFixed(2)+'%', col=x=>x>=0?'up':'dn', rc=(n,v,s)=>`<div><span>${n}</span><b>${v}</b><span>${s||''}</span></div>`;
+    const sg=x=>isFinite(x)?(x>=0?'+':'')+x.toFixed(2)+'%':'—', col=x=>x>=0?'up':'dn', rc=(n,v,s)=>`<div><span>${n}</span><b>${v}</b><span>${s||''}</span></div>`;
     EXP=null;
     if(!R||T==='kosdaq'){ $('rng').innerHTML=['장중 상승률','장중 하락률','고점','저점'].map(n=>rc(n,'—',T==='kosdaq'?'코스닥은 장중 범위 판이 없음':'확인 불가')).join(''); $('rng-note').textContent=T==='kosdaq'?'장중 고점·저점 예상은 코스피200 판(장중 도달 확률)에서 옵니다 — 코스닥에는 같은 판이 없습니다.':'장중 도달 확률 판을 읽지 못했습니다.'; }
     else{ const k2c=V.targets.k200.close, same=k2c&&Math.abs(R.S_c/k2c-1)<5e-4, ref=T==='k200'?R.S_c:(same?V.targets[T].close:null);
       const liveS=px.S&&px.S.h&&px.S.l&&px.for_date===R.for_date&&px.ts&&Date.now()-px.ts<8*3600e3&&k.s>=OPEN;
       const oU=liveS?(px.S.h/R.S_c-1)*100:(R.up.seen!=null?+R.up.seen:null), oD=liveS?(px.S.l/R.S_c-1)*100:(R.dn.seen!=null?+R.dn.seen:null);
       const CV=T==='kospi'&&V.conv&&V.conv.kospi||null, bH=CV?CV.hi.b:1, bL=CV?CV.lo.b:1;   // 코스피 = 코스피200 등락률 × 배율(고점·저점 따로)
-      const done=k.d>R.for_date||(k.d===R.for_date&&k.s>CLOSE), lv=x=>ref?f2(ref*(1+x/100)):'—';
-      const one=(o,ob,hi)=>{ const sc=hi?bH:bL, m=+o.q['0.5']*sc, a=+o.q['0.1']*sc, b=+o.q['0.9']*sc; if(ob!=null)ob*=sc; let est=m; if(ob!=null)est=hi?Math.max(m,ob):Math.min(m,ob);
+      const done=k.d>R.for_date||(k.d===R.for_date&&k.s>CLOSE), lv=x=>ref&&isFinite(x)?f2(ref*(1+x/100)):'—';
+      // 2026-12-16: 지금판(실시간)의 사다리는 전 종가 위(고가)·아래(저가)만 나타낸다 — 갭이 커서 중간값이 그 밖이면 값이 비어 온다(예전에는 0%로 잘못 보였음). 그때는 같은 날 판 파일의 값을 쓰고, 그것도 없으면 지금까지의 값만 보인다
+      const qfix=(o,side)=>{ if(o.q&&o.q['0.5']!=null)return o; const alt=RB&&RB.for_date===R.for_date?RB[side]:null; return alt&&alt.q&&alt.q['0.5']!=null?{q:alt.q,seen:o.seen,alt:true}:{q:null,seen:o.seen}; };
+      R={...R,up:qfix(R.up,'up'),dn:qfix(R.dn,'dn')};
+      const one=(o,ob,hi)=>{ const sc=hi?bH:bL; if(ob!=null)ob*=sc; if(!o.q)return ob!=null?{v:ob,sub:done?'오늘 확정':'지금까지 · 끝까지 예상은 판이 나타내지 못함(전 종가 '+(hi?'위':'아래')+'로 갈 확률 50% 미만)',est:ob}:{v:NaN,sub:'확인 불가',est:NaN,a:NaN,b:NaN};
+        const m=+o.q['0.5']*sc, a=o.q['0.1']==null?NaN:+o.q['0.1']*sc, b=o.q['0.9']==null?NaN:+o.q['0.9']*sc; let est=m; if(ob!=null)est=hi?Math.max(m,ob):Math.min(m,ob);
         return ob!=null?{v:ob,sub:done?'오늘 확정':`지금까지 · 끝까지 예상 ${sg(est)}`,est}:{v:m,sub:`예상(중앙값) · 80% 범위 ${sg(a)} ~ ${sg(b)}`,est:m,a,b}; };
-      const U=one(R.up,oU,true), D=one(R.dn,oD,false); if(R.for_date===k.d)EXP={t:T,hi:+R.up.q['0.5']*bH,lo:+R.dn.q['0.5']*bL};
+      const U=one(R.up,oU,true), D=one(R.dn,oD,false); if(R.for_date===k.d&&R.up.q&&R.dn.q)EXP={t:T,hi:+R.up.q['0.5']*bH,lo:+R.dn.q['0.5']*bL};
       $('rng').innerHTML=rc('장중 상승률 <span class="tag">'+(oU!=null?'관측':'예상')+'</span>',`<span class="${col(U.v)}">${sg(U.v)}</span>`,U.sub)
         +rc('장중 하락률 <span class="tag">'+(oD!=null?'관측':'예상')+'</span>',`<span class="${col(D.v)}">${sg(D.v)}</span>`,D.sub)
         +rc('고점',lv(U.v),oU!=null?(done?'오늘 확정':`끝까지 예상 ${lv(U.est)}`):(ref?`80% 범위 ${lv(U.a)} ~ ${lv(U.b)}`:'기준 종가가 달라 환산 못 함'))
         +rc('저점',lv(D.v),oD!=null?(done?'오늘 확정':`끝까지 예상 ${lv(D.est)}`):(ref?`80% 범위 ${lv(D.a)} ~ ${lv(D.b)}`:'기준 종가가 달라 환산 못 함'));
-      $('rng-note').textContent=`${md(R.for_date)}(${dow(R.for_date)}) 장 · 전 종가 대비(고점이 전 종가보다 낮으면 −, 저점이 높으면 +) · 근거: `+(R.nx?`${R.label} ${R.built||''} · ${R.nx.note}`:`장중 도달 확률 ${R.label||''} ${R.built||''}`)+(T==='kospi'?(CV?` · 코스피는 코스피200 등락률 × ${CV.hi.b}(고점)·${CV.lo.b}(저점)로 환산 — ${CV.src}, 최근 ${CV.hi.n_test}거래일 평균 오차 고점 ±${CV.hi.mae}%p·저점 ±${CV.lo.mae}%p(1:1 환산이면 ±${CV.hi.mae_11}·±${CV.lo.mae_11}%p)`:' · 코스피는 코스피200 등락률로 환산'):'')+(liveS?' · 고점·저점은 실시간':''); } }
+      $('rng-note').textContent=`${md(R.for_date)}(${dow(R.for_date)}) 장 · 전 종가 대비(고점이 전 종가보다 낮으면 −, 저점이 높으면 +) · 근거: `+(R.nx?`${R.label} ${R.built||''} · ${R.nx.note}`:`장중 도달 확률 ${R.label||''} ${R.built||''}`)+(R.up.alt||R.dn.alt?` · ${R.up.alt?'고점':''}${R.up.alt&&R.dn.alt?'·':''}${R.dn.alt?'저점':''} 예상은 ${RB.label} 값(지금판 사다리가 전 종가 ${R.up.alt?'아래의 고점':'위의 저점'}을 나타내지 못함)`:'')+(T==='kospi'?(CV?` · 코스피는 코스피200 등락률 × ${CV.hi.b}(고점)·${CV.lo.b}(저점)로 환산 — ${CV.src}, 최근 ${CV.hi.n_test}거래일 평균 오차 고점 ±${CV.hi.mae}%p·저점 ±${CV.lo.mae}%p(1:1 환산이면 ±${CV.hi.mae_11}·±${CV.lo.mae_11}%p)`:' · 코스피는 코스피200 등락률로 환산'):'')+(liveS?' · 고점·저점은 실시간':''); } }
   drawChart(k);
   // 실시간 칸
   const c2=V.targets.k200.close, cell=(n,v,s)=>`<div><span>${n}</span><b>${v}</b><span>${s||''}</span></div>`;
