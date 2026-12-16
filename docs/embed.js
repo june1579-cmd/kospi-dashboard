@@ -6,6 +6,8 @@
 //     ① 보이기(show)  — 한번에 보기의 창(iframe, window.name = 'emb:<조각 id>') 안에서 열리면 그 조각만 남기고 나머지를 숨긴다. 판의 코드는 그대로 돈다(실시간 포함).
 //     ② 고르기(pick)  — '담기' 단추를 누르거나 한번에 보기의 '조각 넣기' 창(window.name = 'embpick')에서 열리면, 화면에서 조각을 눌러 고른다.
 //     ③ '담기' 단추   — 보통으로 열린 판의 메뉴 줄(검정 배경 단추 옆)에 단추를 붙인다.
+//     ①-2 함께 쓰기(stage, 2026-12-16) — 같은 판의 조각이 2개 이상이면 한번에 보기가 그 판을 한 번만 불러(window.name = 'embs:<판>') 조각들을 각자 자리에 놓는다.
+//                 조각 수만큼 판을 겹쳐 부르던 것이 느린 원인이었다(아래 stage() 머리말). 원본과 달라질 조각은 ①(따로 창)로 돌려보낸다.
 //   조각 주소(locator): 가까운 id 에서 시작해 '태그.첫 클래스:몇 번째' 로 내려간다. data-key(관심 100칸 종목 코드) 같은 값이 있으면 그것으로 찾고,
 //   제목 글이 같은 것을 먼저 찾는다(순서가 바뀌어도 같은 조각). 제목(h1~h5)을 고르면 '그 제목부터 다음 같은 급 제목 전까지'가 한 조각.
 //   저장: localStorage 'all:layout:v1' = {v:1, items:[{id, p:판 경로, locs:[조각 주소…], title, x, y, w, h, z}]} — 기기마다 따로. 한번에 보기(all/index.html)와 같이 쓴다.
@@ -23,8 +25,9 @@
   var PNAME = (function () { var n = ''; (W.LINKS || []).forEach(function (l) { if (l[0] === PANEL) n = l[1]; }); return n || document.title || PANEL; })();
   var framed = false; try { framed = window.top !== window.self; } catch (e) { framed = true; }
   var wname = ''; try { wname = String(window.name || ''); } catch (e) { }
-  var MODE = framed && wname.indexOf('emb:') === 0 ? 'show' : (framed && wname === 'embpick' ? 'pick' : 'page');
-  var WID = MODE === 'show' ? wname.slice(4) : null;
+  var MODE = framed && wname.indexOf('emb:') === 0 ? 'show' : (framed && wname.indexOf('embs:') === 0 ? 'stage' : (framed && wname === 'embpick' ? 'pick' : 'page'));
+  var MUTE = MODE === 'show' && /:m$/.test(wname);                  // 같은 판이 다른 창에서도 돌 때 소리·시스템 알림은 한 창만(한번에 보기가 이름 끝에 ':m' 을 붙여 알려 줌)
+  var WID = MODE === 'show' ? wname.slice(4).replace(/:m$/, '') : null;
   var HSEL = 'h1,h2,h3,h4,h5';
   var ATTRS = ['data-key', 'data-code', 'data-id', 'data-k', 'data-sym', 'data-name', 'data-draw', 'data-tab', 'data-sec', 'aria-labelledby', 'data-i'];
   var doc = document, html = doc.documentElement;
@@ -114,7 +117,7 @@
     html.classList.add('emb');
     addStyle('html.emb,html.emb body{overflow:auto!important;min-height:0!important;height:auto!important;max-width:none!important}'
       + 'html.emb body{margin:0!important;padding:4px!important;box-sizing:border-box}'
-      + 'html.emb #webnav,html.emb .webnav-page,html.emb #zctl,html.emb .rv-top,[data-emb-x]{display:none!important}'   // 메뉴 줄·판의 떠 있는 단추(돈의 흐름 화면 크기·맨 위로)는 조각 창에서 뺀다
+      + 'html.emb #webnav,html.emb .webnav-page,html.emb #zctl,html.emb .rv-top,html.emb #wn-top,[data-emb-x]{display:none!important}'   // 메뉴 줄·판의 떠 있는 단추(돈의 흐름 화면 크기·맨 위로)는 조각 창에서 뺀다
       + '[data-emb-a]{width:auto!important;max-width:none!important;margin:0!important;padding:0!important;min-height:0!important;float:none!important}'   // 길 위의 상자: 폭 제한·여백 풀기
       + '[data-emb-s]' + NOTH + '{display:block!important}'                                                                                        // 조각 하나로 내려가는 상자: 칸 나눔(grid·flex) 풀기
       + '[data-emb-m]' + NOTH + '{display:flex!important}'
@@ -131,7 +134,9 @@
       if (!n) { n = doc.createElement('div'); n.id = 'emb-note'; (doc.body || html).appendChild(n); }
       if (n.textContent !== txt) n.textContent = txt;
     }
-    function exempt(c, top) {
+    var exC = new WeakMap();
+    function exempt(c, top) { var v = exC.get(c); if (v === undefined) { v = exempt0(c, top); exC.set(c, v); } return v; }   // 2026-12-16: 판이 바뀔 때마다 형제 전부의 스타일을 다시 묻지 않게 기억
+    function exempt0(c, top) {
       var tg = c.tagName;
       if (tg === 'SCRIPT' || tg === 'STYLE' || tg === 'LINK' || tg === 'TEMPLATE' || tg === 'DIALOG' || tg === 'NOSCRIPT' || c.id === 'emb-note') return true;
       var pos = getComputedStyle(c).position;
@@ -164,7 +169,7 @@
           var late = Date.now() - t0 > 12000;
           state = late ? 'miss' : 'wait'; html.classList.add('emb-wait');
           note(late ? (PANEL === 'watch/' ? '이 칸을 찾지 못했습니다 — 이 기기의 관심 100칸에 이 종목이 들어 있어야 보입니다(관심 100칸에서 칸에 넣어 주세요).' : '이 조각을 찾지 못했습니다 — 원본 판에서 지금 보이지 않거나 판이 바뀌었습니다. 빼고 다시 담아 주세요.') : '조각을 불러오는 중…');
-          if (!late) setTimeout(schedule, 700);
+          watch([doc.body]); setTimeout(schedule, late ? 5000 : 700);
           report(); return;
         }
         var keep = new Set(targets), anc = new Set();
@@ -175,6 +180,7 @@
         parents.forEach(function (p) {
           for (var i = 0; i < p.children.length; i++) { var c = p.children[i]; if (keep.has(c) || anc.has(c)) continue; if (exempt(c, p === doc.body)) continue; nh.push(c); }
         });
+        watch(parents);
         var nhs = new Set(nh);
         hidden.forEach(function (e) { if (!nhs.has(e)) e.removeAttribute('data-emb-x'); });
         nh.forEach(function (e) { if (!e.hasAttribute('data-emb-x')) e.setAttribute('data-emb-x', ''); });
@@ -203,6 +209,9 @@
       } finally { applying = false; }
     }
     function schedule() { if (queued) return; queued = true; Promise.resolve().then(apply); }
+    // 2026-12-16: 문서 전체가 아니라 '조각으로 내려가는 길'의 자식 바뀜만 지켜본다 — 전에는 판이 실시간으로 무엇을 고치든(조각 안쪽·숨긴 곳 포함) 매번 다시 계산했다
+    var mo = null;
+    function watch(list) { if (mo) mo.disconnect(); else mo = new MutationObserver(function () { if (!applying) schedule(); }); list.forEach(function (w) { mo.observe(w, { childList: true }); }); }
     function report() {
       var h = Math.ceil(doc.body ? doc.body.scrollHeight : 0);
       if (state === lastState && Math.abs(h - lastH) < 3) return;
@@ -213,10 +222,8 @@
       if (locs || !item || !item.locs) return;
       locs = item.locs;
       schedule();
-      new MutationObserver(function () { if (!applying) schedule(); }).observe(html, { childList: true, subtree: true });
       if (window.ResizeObserver && doc.body) new ResizeObserver(function () { report(); }).observe(doc.body);
-      setInterval(report, 2000);
-      setTimeout(schedule, 12500);
+      setInterval(schedule, 3000);                                   // 숨김·다시 보임 같은 느린 변화 확인
     }
     // 조각 안의 보통 링크는 새 창으로(창 안에서 다른 판으로 넘어가 버리지 않게)
     doc.addEventListener('click', function (e) {
@@ -228,13 +235,242 @@
       if (e.origin !== location.origin || !e.data) return;
       if (e.data.type === 'emb-cfg' && e.data.id === WID) start(e.data.item);
     });
-    var it = null, same = []; readLayout().items.forEach(function (x) { if (x.id === WID) it = x; if (x.p === PANEL) same.push(x.id); });
+    var it = null; readLayout().items.forEach(function (x) { if (x.id === WID) it = x; });
     // 같은 판의 조각이 여러 개면 소리·시스템 알림(관심 100칸 목표가 음성 등)은 첫 조각 창만 낸다 — 창마다 같은 알림이 겹쳐 울리지 않게. 화면 표시는 그대로.
-    if (same.length > 1 && same[0] !== WID) {
+    if (MUTE) {
       try { if (window.speechSynthesis) window.speechSynthesis.speak = function () { }; } catch (e) { }
       try { var NN = function () { }; NN.permission = 'denied'; NN.requestPermission = function () { return Promise.resolve('denied'); }; window.Notification = NN; } catch (e) { }
     }
     if (it) start(it); else { html.classList.add('emb-wait'); post({ type: 'emb-need', id: WID }); }
+  }
+
+  // ───────── ①-2 함께 쓰기(stage): 한 판을 한 번만 불러 그 판의 조각 여러 개를 각자 자리에 놓기 ─────────
+  // 2026-12-16 사용자 "한번에 보기 느림, 조각담기시 더 느려짐 원인분석 후 수정". 원인(잰 값): 조각 하나마다 원본 판을 통째로 한 번씩 불러, 조각 수만큼 판이 겹쳐 돌았다
+  //   (조각 20개 = 문서 30개 · DOM 노드 20만 개 · 실시간 연결 32개, 전부 한 줄기에서 돌아 불러올 때 화면이 멈춤). 조각 수가 아니라 '판 수'만큼만 돌게 바꾼다.
+  //   방식: 한번에 보기가 판마다 화면 크기의 투명한 창 하나(window.name = 'embs:<판>')를 격자 아래에 깔고, 이 함수가 그 판 안에서 조각들을
+  //   제자리(DOM)는 그대로 둔 채 position:fixed 로 떼어 각 조각 상자의 자리·크기에 놓는다. 나머지는 visibility:hidden(판의 코드는 그대로 돈다 — 실시간 포함).
+  //   자리는 한번에 보기가 window.__emb.stage.set([{id, loc, x, y, w, h}])·origin(x, y) 로 직접 알려 준다(같은 출처라 바로 부름 — 끌 때도 따라옴).
+  //   원본과 달라질 수 있는 조각은 '따로 창'(예전 방식)으로 돌려보낸다(상태 'solo'): 표·그래프 그림처럼 상자가 될 수 없는 것, 다른 조각 안에 든 것,
+  //   고정 위치가 어긋나는 것, 그리고 좁은 화면용 규칙(@media)이 그 폭에서 조각에 걸리는 것(좁은 창에서는 판이 좁은 화면 모양으로 바뀌는데 함께 쓰는 창은 넓으므로).
+  function stage() {
+    var P = {}, sheet = null, queued = false, applying = false, obs = null, mq = null, mT = 0, modal = false, natW = new WeakMap(), neuN = new WeakMap();
+    var TR = /rgba\(.*,\s*0\)|transparent/;
+    function readBg() {                                                             // 판 바탕색 — 투명하게 만들기 전 값으로 읽는다(검정 배경을 바꾸면 다시 읽음)
+      var had = html.classList.contains('embs'); if (had) html.classList.remove('embs');
+      var b = getComputedStyle(doc.body).backgroundColor; if (TR.test(b)) b = getComputedStyle(html).backgroundColor;
+      if (had) html.classList.add('embs');
+      if (!TR.test(b)) html.style.setProperty('--emb-bg', b);
+    }
+    readBg();
+    html.classList.add('embs');
+    new MutationObserver(function () { setTimeout(readBg, 0); }).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
+    try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { setTimeout(readBg, 0); }); } catch (e) { }
+    var stEl = addStyle('html.embs,html.embs body{overflow:hidden!important;background:transparent!important;background-image:none!important}'
+      + 'html.embs body{visibility:hidden!important}'
+      + '[data-emb-b]{visibility:visible!important;position:fixed!important;margin:0!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;'
+      + 'overflow:auto!important;box-sizing:border-box!important;z-index:1!important;float:none!important}'
+      + '[data-emb-b][data-emb-q]{height:auto!important}'                                           // 내용 높이 잴 때만
+      + '[data-emb-g]{background-color:var(--emb-bg,Canvas)!important}'                             // 바탕이 비치는 조각은 판 바탕색으로
+      + '[data-emb-n]{transform:none!important;filter:none!important;perspective:none!important;contain:none!important;container-type:normal!important;will-change:auto!important;'
+      + 'content-visibility:visible!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'   // 고정 위치를 가두는 조상 풀기
+      + '[data-emb-v],html.embs dialog{visibility:visible!important}'                               // 말풍선·알림·판의 창은 그대로 보이게
+      + 'html.embs body *{animation-play-state:paused!important}'                                   // 안 보이는 곳의 깜박임·움직임은 멈춘다(보이지 않아도 화면마다 계산돼 CPU 를 씀)
+      + 'html.embs [data-emb-b],html.embs [data-emb-b] *,html.embs [data-emb-v],html.embs [data-emb-v] *,html.embs dialog,html.embs dialog *{animation-play-state:running!important}');
+    sheet = stEl.sheet;
+    function cssq(id) { return '[data-emb-b="' + id + '"]'; }
+    function setRule(p) {
+      var s = p.rule.style;
+      s.setProperty('left', 'calc(' + p.x + 'px + var(--emb-ox,0px))', 'important'); s.setProperty('top', 'calc(' + p.y + 'px + var(--emb-oy,0px))', 'important');
+      s.setProperty('width', p.w + 'px', 'important'); s.setProperty('height', p.h + 'px', 'important');
+    }
+    function unmark(p) {
+      if (p.el) { p.el.removeAttribute('data-emb-b'); p.el.removeAttribute('data-emb-g'); p.el.removeAttribute('data-emb-q'); }
+      (p.neu || []).forEach(function (a) { var n = (neuN.get(a) || 1) - 1; neuN.set(a, n); if (n <= 0) a.removeAttribute('data-emb-n'); }); p.neu = null; p.el = null; p.ready = false;   // 같은 조상을 여러 조각이 같이 풀어 쓰므로 세어서 지운다
+    }
+    function say(p, st, why) {
+      if (p.st === st) return;
+      p.st = st; post({ type: 'emb-st', id: p.id, st: st, h: 0, why: why || '' });
+    }
+    // 상자가 될 수 있는 조각인가(자기 안에서 스크롤되는 덩어리)
+    function boxable(el) {
+      if (/^(TABLE|THEAD|TBODY|TFOOT|TR|TD|TH|SVG|CANVAS|IMG|VIDEO|IFRAME|SELECT|INPUT|BUTTON|A|SPAN|LABEL)$/i.test(el.tagName)) return false;
+      var d = getComputedStyle(el).display; return d === 'none' || /^(block|flex|grid|flow-root|list-item|inline-block|inline-flex|inline-grid)$/.test(d);
+    }
+    // 폭에 따라 바뀌는 규칙 모으기: @media (min/max-width) 와 @container (min/max-width)
+    var INH = /^(font|font-size|font-weight|font-family|line-height|letter-spacing|color|text-align|white-space|word-break|font-variant-numeric)$/, cq0 = new WeakMap();
+    function conds(t) {
+      var c = [], m, re = /(min|max)-(?:width|inline-size)\s*:\s*([\d.]+)(px|em|rem)/g, re2 = /(?:width|inline-size)\s*(<=|>=|<|>)\s*([\d.]+)(px|em|rem)/g;
+      while ((m = re.exec(t))) c.push([m[1], parseFloat(m[2]) * (m[3] === 'px' ? 1 : 16)]);
+      while ((m = re2.exec(t))) c.push([m[1].charAt(0) === '<' ? 'max' : 'min', parseFloat(m[2]) * (m[3] === 'px' ? 1 : 16)]);
+      return c;
+    }
+    function mqList() {
+      if (mq) return mq; mq = [];
+      function walk(rules, mc, cq) {
+        for (var i = 0; i < rules.length; i++) {
+          var r = rules[i];
+          if (window.CSSContainerRule && r instanceof CSSContainerRule) walk(r.cssRules, mc, { name: r.containerName || '', c: conds(r.containerQuery || r.conditionText || '') });
+          else if (r.type === 4 && r.cssRules) walk(r.cssRules, mc.concat(conds(r.conditionText || (r.media && r.media.mediaText) || '')), cq);   // @media
+          else if (r.cssRules && r.type !== 1) walk(r.cssRules, mc, cq);                                                                          // @supports·@layer 등 안쪽
+          else if (r.type === 1 && r.selectorText && (mc.length || (cq && cq.c.length))) mq.push({ c: mc, cq: cq && cq.c.length ? cq : null, sel: r.selectorText, inh: [].some.call(r.style, function (n) { return INH.test(n); }) });
+        }
+      }
+      for (var k = 0; k < doc.styleSheets.length; k++) { var sh = doc.styleSheets[k]; if (sh.ownerNode && sh.ownerNode.getAttribute && sh.ownerNode.getAttribute('data-emb')) continue; try { walk(sh.cssRules, [], null); } catch (e) { } }
+      return mq;
+    }
+    function holds(c, x) { for (var i = 0; i < c.length; i++) if (c[i][0] === 'max' ? !(x <= c[i][1]) : !(x >= c[i][1])) return false; return true; }
+    function containerOf(t, name) {                                                 // 그 요소가 기준으로 삼는 상자(@container)와 그 원래 폭 — 내가 풀어 둔 상자는 풀기 전 값으로
+      for (var a = t.parentElement; a && a !== html; a = a.parentElement) {
+        var info = cq0.get(a);
+        if (!info) { var cs = getComputedStyle(a); if (cs.containerType && cs.containerType !== 'normal') info = { name: cs.containerName || '', w: a.getBoundingClientRect().width }; }
+        if (info && (!name || (' ' + info.name + ' ').indexOf(' ' + name + ' ') >= 0)) return { el: a, w: info.w };
+      }
+      return null;
+    }
+    // 이 조각을 함께 쓰는 창에 놓으면 폭별 규칙 때문에 원본과 달라지는가. 'cq' = 지금 이 기기에서 걸려 있는 규칙이 빠짐 · 'mq' = 눌린 조각인데 좁은 화면 모양이 안 됨 · '' = 같음
+    function respHit(el, w, squeezed) {
+      var vw = window.innerWidth, L = mqList();
+      for (var i = 0; i < L.length; i++) {
+        var r = L[i];
+        try {
+          if (r.cq) {
+            var t = el.matches(r.sel) ? el : el.querySelector(r.sel); if (!t) continue;
+            var c = containerOf(t, r.cq.name); if (!c || c.el === el || el.contains(c.el)) continue;      // 조각 자신·안쪽 상자가 기준이면 어디서나 같다
+            if (r.c.length && !holds(r.c, vw)) continue;
+            if (holds(r.cq.c, c.w)) return 'cq';                                                          // 조각 바깥 기준 상자는 떼어 놓을 때 풀어야 해서, 지금 걸린 규칙이 빠진다
+            if (squeezed && holds(r.cq.c, w)) return 'mq';
+          } else if (squeezed && holds(r.c, w) !== holds(r.c, vw)) {
+            if (el.matches(r.sel) || el.querySelector(r.sel) || (r.inh && el.parentElement && el.parentElement.closest(r.sel))) return 'mq';
+          }
+        } catch (e) { }
+      }
+      return '';
+    }
+    function fixedTrap(a) {                                                         // 이 조상이 고정 위치를 가두는가
+      var cs = getComputedStyle(a);
+      return cs.transform !== 'none' || cs.filter !== 'none' || cs.perspective !== 'none' || (cs.contain && cs.contain !== 'none') || (cs.containerType && cs.containerType !== 'normal')
+        || /transform|filter|perspective/.test(cs.willChange || '') || (cs.contentVisibility && cs.contentVisibility !== 'visible') || ((cs.backdropFilter || cs.webkitBackdropFilter || 'none') !== 'none');
+    }
+    // 판 안에서의 원래 폭(떼어 놓기 전, 이 화면 폭 기준). 조각 상자가 이보다 많이 좁으면 '눌린' 것 — 그때만 좁은 화면용 규칙이 필요한지 본다.
+    //   (예: 관심 100칸 칸은 원래 폭이 250px 안팎이라 260px 상자에 놓아도 이 기기의 원본과 같은 모양. 총괄의 큰 구역을 300px 상자에 넣으면 눌림 → 좁은 화면 모양이 맞음)
+    function natural(el) {
+      var v = natW.get(el); if (v !== undefined || !el.getClientRects().length) return v;
+      var id = el.getAttribute('data-emb-b'); if (id !== null) el.removeAttribute('data-emb-b');           // 이미 떼어 놓은 조각이면 잠깐 제자리로 돌려 잰다
+      v = el.getClientRects().length ? el.getBoundingClientRect().width : undefined;
+      if (id !== null) el.setAttribute('data-emb-b', id);
+      if (v !== undefined) natW.set(el, v);
+      return v;
+    }
+    function why(loc, w, el) {                                                      // 함께 쓰기를 못 하는 까닭('' = 됨). 한번에 보기도 미리 물어본다(stage.can)
+      el = el || resolveEl(loc); if (!el) return '';
+      if (!boxable(el)) return 'box';
+      var nw = natural(el);
+      return respHit(el, w, !!(nw && w < nw * 0.72));
+    }
+    function floaters() {
+      var c = doc.querySelectorAll('[class*="tip"],[id*="tip"],[class*="toast"],[class*="pop"],[class*="menu"],[class*="modal"],[class*="drawer"],.dr,.al-log');
+      for (var i = 0; i < c.length; i++) {
+        var e = c[i]; if (e.hasAttribute('data-emb-v') || e.closest('[data-emb-b]')) continue;
+        var cs = getComputedStyle(e); if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
+        if (cs.position === 'fixed' || cs.display === 'none' || cs.opacity === '0' || !e.firstChild) e.setAttribute('data-emb-v', '');   // 지금 숨어 있다가 뜨는 것·화면에 고정된 것만
+      }
+      for (var k = doc.body.firstElementChild; k; k = k.nextElementSibling) {       // 이름으로 못 잡은 것: 문서 맨 바깥에 숨어 있다가 뜨는 창(고르기 상자 등)
+        if (k.hasAttribute('data-emb-v') || k.hasAttribute('data-emb-b') || /^(SCRIPT|STYLE|LINK|DIALOG|TEMPLATE)$/.test(k.tagName) || /^(webnav|zctl|wn-top)$/.test(k.id) || /^emb-/.test(k.id)) continue;
+        var ks = getComputedStyle(k); if ((ks.position === 'fixed' || ks.position === 'absolute') && ks.display === 'none') k.setAttribute('data-emb-v', '');
+      }
+    }
+    function checkModal() {                                                         // 판이 창(dialog)·서랍을 띄웠으면 한번에 보기에 알려 잘라 낸 틀을 푼다
+      var on = !!doc.querySelector('dialog[open]');
+      if (!on) { var v = doc.querySelectorAll('[data-emb-v]'); for (var i = 0; i < v.length && !on; i++) { var cs = getComputedStyle(v[i]); if (cs.position !== 'fixed' || cs.display === 'none') continue; var r = v[i].getBoundingClientRect(); if (r.width >= 240 && r.height >= 160) on = true; } }
+      if (on !== modal) { modal = on; post({ type: 'emb-modal', p: PANEL, on: on }); }
+    }
+    function apply() {
+      queued = false; if (!doc.body) return;
+      applying = true;
+      try {
+        var ids = Object.keys(P), watch = [doc.body], ox = parseFloat(html.style.getPropertyValue('--emb-ox')) || 0, oy = parseFloat(html.style.getPropertyValue('--emb-oy')) || 0, anyWait = false;
+        ids.forEach(function (id) {
+          var p = P[id], el = resolveEl(p.loc);
+          if (el !== p.el) { unmark(p); p.el = el; p.solo = false; }
+          if (!el) { var late = Date.now() - p.t0 > 12000; anyWait = true; say(p, late ? 'miss' : 'wait'); return; }
+        });
+        ids.forEach(function (id) {
+          var p = P[id], el = p.el; if (!el) return;
+          for (var a = el.parentElement; a && a !== doc.body && a !== html; a = a.parentElement) { if (watch.indexOf(a) < 0) watch.push(a); if (a.tagName === 'DETAILS' && !a.open) a.open = true; }
+          if (p.ready || p.solo) return;
+          var bad = '';
+          ids.forEach(function (o) { var q = P[o]; if (q === p || !q.el) return; if (q.el === el ? o < id : q.el.contains(el)) bad = 'nest'; });   // 다른 조각 안에 든 조각 · 같은 조각 두 번
+          bad = bad || why(p.loc, p.w, el);
+          if (!bad) {
+            p.neu = []; for (var b = el.parentElement; b && b !== html; b = b.parentElement) if (b.hasAttribute('data-emb-n') || fixedTrap(b)) { if (!cq0.has(b) && !b.hasAttribute('data-emb-n')) { var cb = getComputedStyle(b); if (cb.containerType && cb.containerType !== 'normal') cq0.set(b, { name: cb.containerName || '', w: b.getBoundingClientRect().width }); } b.setAttribute('data-emb-n', ''); neuN.set(b, (neuN.get(b) || 0) + 1); p.neu.push(b); }
+            var bgc = getComputedStyle(el); if (TR.test(bgc.backgroundColor) && bgc.backgroundImage === 'none') el.setAttribute('data-emb-g', '');
+            el.setAttribute('data-emb-b', id);
+            if (el.getClientRects().length) { var r = el.getBoundingClientRect(); if (Math.abs(r.left - (p.x + ox)) > 2 || Math.abs(r.top - (p.y + oy)) > 2 || Math.abs(r.width - p.w) > 2 || Math.abs(r.height - p.h) > 2) bad = 'pos'; }
+          }
+          if (bad) { unmark(p); p.el = el; p.solo = true; say(p, 'solo', bad); return; }
+          p.ready = true; setTimeout(function () { p.retried = false; }, 5000);
+        });
+        ids.forEach(function (id) {
+          var p = P[id]; if (!p.ready || !p.el) return;
+          if (!p.el.hasAttribute('data-emb-b')) p.el.setAttribute('data-emb-b', id);
+          var hid = p.el.getClientRects().length === 0;
+          if (hid && !p.rev) { p.rev = true; reveal(p.el); }
+          if (!hid && !natW.has(p.el)) { var y = why(p.loc, p.w, p.el); if (y) { var e0 = p.el; unmark(p); p.el = e0; p.solo = true; say(p, 'solo', y); return; } }   // 처음엔 숨겨져 있어 못 잰 조각: 보이게 된 뒤 다시 판정
+          if (!hid && !p.retried) {                                                 // 자리가 어긋났으면(판이 나중에 조상에 변형을 건 경우 등) 한 번 다시 맞춰 보고, 안 되면 따로 창으로
+            var rr = p.el.getBoundingClientRect(); if (Math.abs(rr.left - (p.x + ox)) > 2 || Math.abs(rr.top - (p.y + oy)) > 2) { p.retried = true; var e1 = p.el; unmark(p); p.el = e1; setTimeout(schedule, 0); return; }
+          }
+          say(p, hid ? 'hidden' : 'ok');
+        });
+        floaters();
+        if (obs) obs.disconnect(); else obs = new MutationObserver(function () { if (!applying) schedule(); });
+        watch.forEach(function (w) { obs.observe(w, { childList: true }); });          // 조각으로 내려가는 길만 지켜본다(판이 그 길을 다시 그리면 다시 표시)
+        if (anyWait) { clearTimeout(apply.t); apply.t = setTimeout(schedule, 800); }
+      } finally { applying = false; }
+    }
+    function reveal(t) {
+      for (var a = t; a && a !== doc.body; a = a.parentElement) {
+        if (!a.id || !(a.hidden || getComputedStyle(a).display === 'none')) continue;
+        var id = a.id, short = id.replace(/^(tab|pane|panel|view|sec)[-_]?/i, ''), sels = ['[aria-controls="' + id + '"]', '[data-tab="' + id + '"]', '[data-tab="' + short + '"]', 'a[href="#' + id + '"]'];
+        for (var i = 0; i < sels.length; i++) { var b = null; try { b = doc.querySelector(sels[i]); } catch (e) { } if (b && !a.contains(b)) { try { b.click(); } catch (e2) { } setTimeout(schedule, 60); return; } }
+      }
+    }
+    function schedule() { if (queued) return; queued = true; Promise.resolve().then(apply); }
+    function widthChanged() {                                                       // 폭이 바뀌면: 좁은 화면용 규칙 다시 확인 · 판이 그래프를 다시 그리게
+      clearTimeout(mT); mT = setTimeout(function () {
+        Object.keys(P).forEach(function (id) { var p = P[id]; if (!p.ready || !p.el) return; var y = why(p.loc, p.w, p.el); if (y) { var el = p.el; unmark(p); p.el = el; p.solo = true; say(p, 'solo', y); } });
+        schedule(); try { window.dispatchEvent(new Event('resize')); } catch (e) { }
+      }, 220);
+    }
+    window.__emb.stage = {
+      set: function (list) {
+        var seen = {}, ch = false, wch = false;
+        (list || []).forEach(function (o) {
+          seen[o.id] = 1; var p = P[o.id];
+          if (!p) { p = P[o.id] = { id: o.id, loc: o.loc, el: null, st: '', x: 0, y: 0, w: -1, h: -1, nat: 0, t0: Date.now(), ready: false }; p.rule = sheet.cssRules[sheet.insertRule(cssq(o.id) + '{}', sheet.cssRules.length)]; ch = true; }
+          if (p.x !== o.x || p.y !== o.y || p.w !== o.w || p.h !== o.h) { if (p.w !== o.w && p.w !== -1) wch = true; p.x = o.x; p.y = o.y; p.w = o.w; p.h = o.h; setRule(p); }
+        });
+        Object.keys(P).forEach(function (id) { if (seen[id]) return; var p = P[id]; unmark(p); for (var i = 0; i < sheet.cssRules.length; i++) if (sheet.cssRules[i] === p.rule) { sheet.deleteRule(i); break; } delete P[id]; ch = true; });
+        if (ch) schedule(); if (wch) widthChanged();
+      },
+      origin: function (x, y) { html.style.setProperty('--emb-ox', x + 'px'); html.style.setProperty('--emb-oy', y + 'px'); },
+      can: function (loc, w) { try { return why(loc, w); } catch (e) { return ''; } },
+      nat: function (id) {                                                            // 지금 폭에서의 내용 높이(높이 맞춤용) — 물어볼 때만 잰다
+        var p = P[id]; if (!p || !p.ready || !p.el || !p.el.getClientRects().length) return 0;
+        p.el.setAttribute('data-emb-q', ''); var h = Math.ceil(p.el.offsetHeight); p.el.removeAttribute('data-emb-q'); return h;
+      },
+      ids: function () { return Object.keys(P); },
+      dbg: function () { return Object.keys(P).map(function (id) { var p = P[id]; return id + ':' + p.st + (p.ready ? ':r' : '') + (p.solo ? ':s' : '') + (p.el ? (p.el.isConnected ? (p.el.hasAttribute('data-emb-b') ? ':m' : ':unmarked') : ':gone') : ':noel') + ':' + p.w + 'x' + p.h; }); }
+    };
+    window.addEventListener('scroll', function () { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); }, true);   // 판 자체는 굴리지 않는다(조각은 각자 안에서 굴림)
+    doc.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (a) { var hf = a.getAttribute('href') || ''; if (hf && hf.charAt(0) !== '#' && !/^javascript:/i.test(hf) && (!a.target || a.target === '_self')) { a.target = '_blank'; a.rel = 'noopener'; } }
+      setTimeout(function () { floaters(); checkModal(); }, 150);
+    }, true);
+    doc.addEventListener('keyup', function () { setTimeout(checkModal, 150); }, true);
+    new MutationObserver(function () { setTimeout(checkModal, 30); }).observe(html, { attributes: true, attributeFilter: ['open'], subtree: true });
+    setInterval(function () { schedule(); if (modal) checkModal(); }, 3000);                                                // 숨김·다시 보임 같은 느린 변화 확인
+    post({ type: 'emb-stage-ready', p: PANEL });
   }
 
   // ───────── ② 고르기 ─────────
@@ -288,14 +524,17 @@
     var msg = bar.querySelector('.emb-msg'), B = {}; [].forEach.call(bar.querySelectorAll('button'), function (b) { B[b.dataset.a] = b; });
     function elsOf(s) { return resolve(s.L); }
     function ui() {
+      need = true;
       var n = sel.length;
       msg.textContent = using ? '화면 조작 중 — 탭을 바꾸거나 접힌 곳을 펼친 뒤 \'화면 조작\'을 다시 눌러 끄고 고르세요' : n ? n + '개 고름 — 더 누르면 추가, 고른 것을 다시 누르면 빠집니다' : '한번에 보기에 담을 그래프·표·칸을 누르세요. 제목을 누르면 그 제목 아래 전체가 한 조각입니다.';
       B.up.disabled = B.down.disabled = B.clear.disabled = B.one.disabled = !n;
       B.each.style.display = n > 1 ? '' : 'none';
       B.one.textContent = n > 1 ? '묶어서 담기(창 하나)' : '담기';
     }
+    var need = true, lastT = 0;
     function draw() {
       raf = requestAnimationFrame(draw);
+      var now = performance.now(); if (!need && now - lastT < 300) return; need = false; lastT = now;      // 2026-12-16: 움직였을 때·0.3초마다만 다시 잰다(전에는 화면마다)
       var r = hov ? unionRect(hov.kind === 'h' ? rangeOf(hov.el) : [hov.el]) : null;
       if (r && doc.body.contains(hov.el)) { hl.style.display = 'block'; hl.style.left = r.x + 'px'; hl.style.top = r.y + 'px'; hl.style.width = r.w + 'px'; hl.style.height = r.h + 'px'; } else hl.style.display = 'none';
       sel.forEach(function (s, i) {
@@ -309,7 +548,7 @@
     }
     function inUI(t) { return t && t.closest && (t.closest('#emb-bar') || t.closest('#emb-toast') || t.closest('#webnav')); }
     function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
-    function onMove(e) { if (using || inUI(e.target)) { hov = null; return; } hov = blockFrom(e.target); }
+    function onMove(e) { need = true; if (using || inUI(e.target)) { hov = null; return; } hov = blockFrom(e.target); }
     function onClick(e) {
       if (using || inUI(e.target)) return;
       e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -356,7 +595,7 @@
     }
     function stop() {
       if (!picking) return; picking = false; cancelAnimationFrame(raf);
-      doc.removeEventListener('mousemove', onMove, true); doc.removeEventListener('click', onClick, true); doc.removeEventListener('keydown', onKey, true);
+      doc.removeEventListener('mousemove', onMove, true); doc.removeEventListener('click', onClick, true); doc.removeEventListener('keydown', onKey, true); window.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', onScroll, true);
       ['pointerdown', 'mousedown', 'mouseup', 'pointerup', 'dblclick', 'contextmenu'].forEach(function (n) { doc.removeEventListener(n, swallow, true); });
       sel.forEach(function (s) { if (s.box) s.box.remove(); }); hl.remove(); bar.remove(); css.remove(); html.classList.remove('emb-picking');
       if (pickUI) pickUI.setAttribute('aria-pressed', 'false');
@@ -369,7 +608,8 @@
       else if (a === 'up') step(1); else if (a === 'down') step(-1); else if (a === 'clear') { sel.forEach(function (s) { if (s.box) s.box.remove(); }); sel = []; ui(); }
       else if (a === 'one') give(false); else if (a === 'each') give(true); else if (a === 'quit') stop();
     });
-    doc.addEventListener('mousemove', onMove, true); doc.addEventListener('click', onClick, true); doc.addEventListener('keydown', onKey, true);
+    function onScroll() { need = true; }
+    doc.addEventListener('mousemove', onMove, true); doc.addEventListener('click', onClick, true); doc.addEventListener('keydown', onKey, true); window.addEventListener('scroll', onScroll, true); window.addEventListener('resize', onScroll, true);
     ['pointerdown', 'mousedown', 'mouseup', 'pointerup', 'dblclick', 'contextmenu'].forEach(function (n) { doc.addEventListener(n, swallow, true); });
     if (pickUI) pickUI.setAttribute('aria-pressed', 'true');
     pickStart.stop = stop;
@@ -389,6 +629,7 @@
 
   function boot() {
     if (MODE === 'show') show();
+    else if (MODE === 'stage') stage();
     else if (MODE === 'pick') { addStyle('#webnav,.webnav-page{display:none!important}'); pickStart(); }
     else if (PANEL !== 'all/') button();
   }
