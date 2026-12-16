@@ -1,0 +1,70 @@
+# 고점·저점 예측 연구(우리 기준, 손으로·예약으로) — 2026-12-16 사용자: "6번제외 진행, 미래에셋이나 키움등의 x-ray 기준이 중요하지 않고 우리가 새로운 기준으로 고점과 저점의 예측가능성을 늘리기 위한 연구"
+# ① xray/flowpred.py 를 기록 묶음(날·기록 종류)마다 나란히 → ② xray/flowpred_agg.py 가 모아 보고서(md)·고정 후보(json).
+# verify 에 날짜를 주면 고정 파일(lock)의 것만 그 날들에 그대로 대 봄(① 고정 후 새 날 검증).
+# 보는 시간은 1초~3분(신호 뒤 30초~3분 안 고점·저점)만. 한국투자·KRX 호출·비밀값 없음, 저장소에 쓰지 않음.
+name: xray-pred
+on:
+  workflow_dispatch:
+    inputs:
+      sets:
+        description: '기록 묶음(JSON 목록: src rec|un · day · from · to · codes · warm)'
+        default: '[{"src":"rec","day":"2026-12-11","from":"12:00","to":"15:20","codes":"all","warm":""},{"src":"rec","day":"2026-12-14","from":"09:00","to":"15:20","codes":"all","warm":""},{"src":"rec","day":"2026-12-15","from":"09:00","to":"15:20","codes":"all","warm":""},{"src":"un","day":"2026-12-14","from":"09:00","to":"15:20","codes":"all","warm":"08:00"},{"src":"un","day":"2026-12-15","from":"09:00","to":"15:20","codes":"all","warm":"08:00"}]'
+      verify: {description: '고정 후보만 대 볼 날(쉼표, 비우면 전체 연구)', default: ''}
+      lock: {description: '고정 파일', default: 'xray/locks/flowpred_2026-12-16.json'}
+permissions:
+  contents: read
+jobs:
+  pred:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        set: ${{ fromJSON(github.event.inputs.sets) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: xray-data, path: xd}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy==2.5.3 requests==2.34.2 scipy
+      - name: 통합 기록 받기(릴리스 rtrec-YYYY-MM)
+        if: ${{ matrix.set.src == 'un' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAY: ${{ matrix.set.day }}
+        run: |
+          mkdir -p "xd/un/$DAY"; gh release download "rtrec-${DAY:0:7}" -R "${{ github.repository }}" -p "un_${DAY}_*" -D "xd/un/$DAY" || true; ls -la "xd/un/$DAY" | head -30
+      - name: 지표·고점·저점
+        env:
+          SRC: ${{ matrix.set.src }}
+          DAY: ${{ matrix.set.day }}
+          T_FROM: ${{ matrix.set.from }}
+          T_TO: ${{ matrix.set.to }}
+          CODES: ${{ matrix.set.codes }}
+          WARM: ${{ matrix.set.warm }}
+        run: |
+          python xray/flowpred.py --xd xd --src "$SRC" --day "$DAY" --from "$T_FROM" --to "$T_TO" --codes "$CODES" --warm "$WARM" --jobs 3 --out study_out
+      - uses: actions/upload-artifact@v4
+        with: {name: "flowpred-${{ matrix.set.src }}-${{ matrix.set.day }}", path: study_out/, retention-days: 30}
+  agg:
+    needs: pred
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy==2.5.3 scipy scikit-learn
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'flowpred-*', path: pred_in}
+      - name: 모으기
+        env:
+          VERIFY: ${{ github.event.inputs.verify }}
+          LOCK: ${{ github.event.inputs.lock }}
+        run: |
+          if [ -n "$VERIFY" ]; then python xray/flowpred_agg.py --in pred_in --out agg_out --lock "$LOCK" --verify "$VERIFY"; else python xray/flowpred_agg.py --in pred_in --out agg_out; fi
+          cat agg_out/*.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        with: {name: flowpred-report, path: agg_out/, retention-days: 30}
