@@ -1,6 +1,6 @@
 {
- "built": "2026-12-15 22:51 KST",
- "date": "2026-12-15",
+ "built": "2026-12-16 21:46 KST",
+ "date": "2026-12-16",
  "rule": "앞 = 고친 날까지 10거래일, 뒤 = 고친 다음 거래일부터 10거래일(고정 — 건수가 적어도 숫자를 냄, 뒤 10거래일이 다 차기 전에는 재는 중). 같음 = 적중 차이 1%p 안 · 수집 지표 차이 5% 안. 묻힘 = 끝나지 않은 채 7일 넘게 그대로. 이 식은 잠겨 있어 연구소가 고치지 못합니다.",
  "line": "넘긴 일 15건(끝 11·처리 중 1·대기 1·승인 대기 2 · 끝날 때까지 평균 1.6일 · 묻힘 0) · 실험 8건(통과·보류 8) · 고친 뒤 전후 7건(재는 중 2·아직 안 고침 5)",
  "short": "넘긴 일 15(끝 11·묻힘 0) · 실험 8(반영 0) · 고친 뒤 나아짐 0/잰 것 0",
@@ -72,15 +72,15 @@
       "avg": 1133.0
      },
      "after": {
-      "days": 4,
-      "n": 4,
-      "avg": 4315.0
+      "days": 5,
+      "n": 5,
+      "avg": 4205.8
      },
-     "diff": 3182.0,
+     "diff": 3072.8,
      "from": "2026-11-26",
-     "to": "2026-12-15",
+     "to": "2026-12-16",
      "fixed": "2026-12-09",
-     "after_days": 4
+     "after_days": 5
     }
    },
    {
@@ -143,7 +143,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 5,
+    "open_days": 6,
     "fixed": null,
     "measure": {
      "type": "cell",
@@ -229,7 +229,7 @@
     "note": "12-10 몫 대체 실행(12-11 00:15 무렵 넘김). 12-10 x 4,688초 · prog 4,014초, 12:40 에 끝. 다른 커밋이 같은 가지에 들어오는 날에만 차이가 보임(다음은 2027-03 만기 주간).",
     "effect": {
      "state": "재는 중",
-     "sofar": null,
+     "sofar": "나빠짐",
      "type": "rt",
      "label": "선물 미결제·투자자 수급(약 5초) 끊김 합계(초)",
      "before": {
@@ -238,15 +238,15 @@
       "avg": 2724.0
      },
      "after": {
-      "days": 0,
-      "n": 0,
-      "avg": null
+      "days": 1,
+      "n": 1,
+      "avg": 3769.0
      },
-     "diff": null,
+     "diff": 1045.0,
      "from": "2026-12-02",
-     "to": null,
+     "to": "2026-12-16",
      "fixed": "2026-12-15",
-     "after_days": 0
+     "after_days": 1
     }
    },
    {
@@ -363,7 +363,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 1,
+    "open_days": 2,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -387,7 +387,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 1,
+    "open_days": 2,
     "fixed": null,
     "measure": {
      "type": "rt",
@@ -413,7 +413,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 0,
+    "open_days": 1,
     "fixed": null,
     "measure": {
      "type": "cell",
@@ -549,8 +549,8 @@
   }
  },
  "calendar": {
-  "n": 15,
+  "n": 16,
   "first": "2026-11-25",
-  "last": "2026-12-15"
+  "last": "2026-12-16"
  }
 }
