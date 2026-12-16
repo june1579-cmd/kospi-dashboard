@@ -89,6 +89,7 @@ EST_AT = ['09:31', '10:01', '11:21', '13:21', '14:31']
 FIN_AT = ['15:45', '16:10', '18:05']
 TOP = 41                 # 위쪽 41칸 — 실시간 등록은 관리 목록(2026-12-13, 한도 41), 이 값은 조회 우선순위(외국계 창구 90초)·관리 목록을 못 읽었을 때만
 WS_MAX = 41              # 한국투자 웹소켓 등록 한도(접속 하나)
+EXTRA_SPARE = 3          # 연구용 칸(미니·주식선물)이 쓰고도 늘 비워 둘 칸(2026-12-16 — ★ 종목을 더 넣을 자리)
 
 
 def log(*a): print(f'[{now():%H:%M:%S}]', *a, flush=True)
@@ -1931,9 +1932,13 @@ def want_subs(A, H):
     # 2026-12-16 사용자 "선물 입출강도"(빈 20칸) — 미니 코스피200 선물 2칸 + ★ 목록 종목의 주식선물(있는 종목만) 2칸씩. 맨 뒤 — 자리가 남을 때만, 판 칸과 상관없이(연구용 기록)
     live_f = 8 * 60 + 45 <= m < 15 * 60 + 46
     mc = mini_code(n.date()); MINI['code'] = mc
-    put('MF', 'K200MF', [('H0IFASP0', mc), ('H0IFCNT0', mc)], live_f)
+    # 2026-12-16 사용자 "항상 키의 한도가 넘지 않도록 … 기존에 수집중이던 자료가 절대 멈추지 않도록": 연구용 칸은 맨 뒤에서 남는 칸으로만(put 이 41칸을 넘기지 않음),
+    #   EXTRA_SPARE 칸은 늘 비워 두고, 한국투자가 한도 넘음을 한 번이라도 답하면 이 작업 동안 끔(extra_off)
+    ex = not S.ws.get('extra_off')
+    if ex and room[0] - 2 >= EXTRA_SPARE: put('MF', 'K200MF', [('H0IFASP0', mc), ('H0IFCNT0', mc)], live_f)
     zs = {}
-    for c in src:
+    for c in (src if ex else []):
+        if room[0] - 2 < EXTRA_SPARE: break
         fc_ = stkf_code(c, n.date())
         if fc_ and put('ZF', c, [('H0ZFASP0', fc_), ('H0ZFCNT0', fc_)], 8 * 60 + 59 <= m < 15 * 60 + 46): zs[fc_] = c
     if zs: fz_set(zs)
@@ -2025,7 +2030,9 @@ async def ws_loop(A, H):
                     if h.get('tr_id') == 'PINGPONG': await ws.send(m); continue
                     msg1 = str((j.get('body') or {}).get('msg1', ''))
                     if 'ALREADY IN USE' in msg1: S.ws.update(on=False, why='앞 작업이 아직 접속 중 — 기다림'); raise ConnectionError('in use')
-                    if 'MAX' in msg1.upper(): log('웹소켓 등록 한도 응답', msg1[:60])
+                    if 'MAX' in msg1.upper():
+                        log('웹소켓 등록 한도 응답', msg1[:60])
+                        if not S.ws.get('extra_off'): S.ws['extra_off'] = True; S.ws_resync = True; log('한도 넘음 응답 — 연구용 칸(미니·주식선물)을 이 작업 동안 끔(★ 종목·선물 칸이 먼저)')
                     rc = str((j.get('body') or {}).get('rt_cd', '')); tid = str(h.get('tr_id') or '')       # 2026-12-14 시간외(H0STOAA0·H0STOUP0) 줄이 0 — 등록 응답을 TR 마다 처음 한 번·실패는 모두 적음
                     if tid and (tid not in SUB_SEEN or rc not in ('0', '')):
                         if len(SUB_SEEN) < 40: log('웹소켓 등록 응답', tid, h.get('tr_key'), 'rt_cd', rc, msg1[:50])

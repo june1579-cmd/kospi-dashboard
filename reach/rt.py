@@ -298,7 +298,7 @@ async def run(a):
                         except Exception as e: print('주식선물 원자료 기록을 못 켬 — 중계는 그대로', type(e).__name__, flush=True)
                         fx_task = None
                     if FX is not None and not FX.dead:
-                        try: await FX.tick(ws, key, sub, nx_on, asyncio.sleep)
+                        try: await FX.tick(ws, key, sub, nx_on, asyncio.sleep, used=len(subs) + (len(W) if nx_on else 0))
                         except Exception as e:
                             FX.on_ = False; fx_err += 1
                             if fx_err >= 3: FX.dead = True
@@ -348,7 +348,12 @@ async def run(a):
                     elif msg:
                         j = json.loads(msg); h = j.get('header', {})
                         if h.get('tr_id') == 'PINGPONG': await ws.send(msg)
-                        else: acks.append(f"{h.get('tr_id')} {h.get('tr_key')}: {j.get('body', {}).get('msg1')}"); print('응답', acks[-1], flush=True)
+                        else:
+                            acks.append(f"{h.get('tr_id')} {h.get('tr_key')}: {j.get('body', {}).get('msg1')}"); print('응답', acks[-1], flush=True)
+                            if FX is not None and 'MAX SUBSCRIBE' in str(j.get('body', {}).get('msg1', '')).upper():      # 한도 넘음 — 주식선물을 바로 풀고 그날 끔(원래 수집이 먼저)
+                                FX.over()
+                                try: await FX.off(ws, key, sub, asyncio.sleep, '한도 넘음 응답')
+                                except Exception: FX.on_ = False
                     # 중계로 보내기: 바뀐 것이 있을 때만, 0.5초에 한 번까지(잠잠해도 15초에 한 번은 보내 살아 있음을 알림). 시세 값은 보내지 않고 확률표만 보낸다.
                     if relay and rkey and ((dirty and time.time() - rlast >= 0.5) or time.time() - rlast >= 15) and (st['S'] or st['F'] or st['N']):
                         try:

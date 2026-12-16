@@ -21,6 +21,11 @@ now = lambda: datetime.now(KST)
 TRS = ('H0ZFASP0', 'H0ZFCNT0')
 ON, OFF = 8 * 60 + 59, 15 * 60 + 46          # 주식선물 연속 매매를 받는 때(분) — watch/rt.py ZF 칸과 같음
 MAX_STK = 15                                  # 종목 수 한도(종목당 2칸 → 30칸 + 지수·선물 2칸 = 32 ≤ 41)
+# 2026-12-16 사용자 "항상 키의 한도가 넘지 않도록 기준을 확실히하고, 기존에 수집중이던 자료가 절대 멈추지 않도록" — 실전 접속 기준:
+#   · 한도 LIMIT 41칸에서 SPARE 3칸은 늘 비움. 원래 받던 것(지수·선물 2칸, 프리마켓 NXT 30칸)이 먼저고 주식선물은 남는 칸으로만(모자라면 뒤 종목부터 뺌).
+#   · NXT 묶음을 받는 동안에는 주식선물을 등록하지 않음. 한국투자가 한도 넘음(MAX SUBSCRIBE OVER)을 한 번이라도 답하면 그날은 주식선물을 끔.
+#   · 주식선물을 받는 중에 연결이 끊기거나 지수·선물 시세가 멎으면: 첫 번은 주식선물 없이 10분 돌린 뒤 다시, 두 번째는 그날 끔(원래 수집이 먼저).
+LIMIT, SPARE, RETRY_S = 41, 3, 600
 RELAY = os.environ.get('RT_RELAY_URL', 'https://kospi-rt-relay.june1579.workers.dev').rstrip('/')
 MASTER = 'https://new.real.download.dws.co.kr/common/master/fo_stk_code_mts.mst.zip'
 # 못 읽을 때 쓰는 표(2026-12-16 마스터 확인 — watch/rt.py STKF_PROD · ★ 목록과 같음)
@@ -86,7 +91,7 @@ class Fx:
     def __init__(self, out, codes, note=''):
         self.dir = os.path.join(out, 'fx'); os.makedirs(self.dir, exist_ok=True)
         self.codes = list(codes); self.job = 'r' + str(int(time.time())); self.note = note
-        self.on_ = False; self.t_sub = 0.0; self.fail = 0; self.dead = False
+        self.on_ = False; self.t_sub = 0.0; self.fail = 0; self.dead = False; self.hold = 0.0; self.n_on = 0
         self.f = None; self.key = None; self.n = {}; self.err = 0; self.files = 0; self.t_flush = time.time(); self.shown = 0
 
     # ── 등록 ──
@@ -97,27 +102,38 @@ class Fx:
     def connected(self):
         self.on_ = False                                    # 새 연결에는 등록이 없음
 
-    async def tick(self, ws, key, sub, busy, sleep):
-        """등록할 때·풀 때만 일함. busy = NXT 묶음을 아직 받는 중(41칸 한도)"""
+    async def tick(self, ws, key, sub, busy, sleep, used=2):
+        """등록할 때·풀 때만 일함. busy = NXT 묶음을 아직 받는 중 · used = 이 접속에 이미 등록된 칸 수(원래 받던 것)"""
         if self.dead or not self.codes: return
         w = self.window()
-        if w and not self.on_ and not busy:
-            self.on_ = True; self.t_sub = time.time()
-            for c, _u in self.codes:
+        if w and not self.on_ and not busy and time.time() >= self.hold:
+            k = max(0, min(len(self.codes), MAX_STK, (LIMIT - SPARE - used) // 2))      # 남는 칸으로만
+            if k <= 0: return
+            self.on_ = True; self.t_sub = time.time(); self.n_on = k
+            for c, _u in self.codes[:k]:
                 for tr in TRS: await ws.send(sub(key, tr, c)); await sleep(0.1)
-            print('주식선물 원자료 등록', len(self.codes), '종목 ·', len(self.codes) * 2, '칸', now().strftime('%H:%M:%S'), flush=True)
-        elif not w and self.on_:
-            self.on_ = False
-            for c, _u in self.codes:
-                for tr in TRS: await ws.send(sub(key, tr, c, on=False)); await sleep(0.05)
-            print('주식선물 원자료 등록 풂', now().strftime('%H:%M:%S'), '· 받은 줄', self.n, flush=True)
+            print('주식선물 원자료 등록', k, '종목 ·', k * 2, '칸 · 이 접속 합계', used + k * 2, '/', LIMIT, now().strftime('%H:%M:%S'), flush=True)
+        elif self.on_ and (not w or busy):
+            await self.off(ws, key, sub, sleep, '시간 끝' if not w else '다른 등록이 먼저')
 
-    def dropped(self):
-        """연결이 끊김 — 등록 직후(20초 안)면 센다. 두 번이면 그날은 끔(지수·선물 중계를 지키기 위해)"""
-        if self.on_ and time.time() - self.t_sub < 20:
+    async def off(self, ws, key, sub, sleep, why=''):
+        self.on_ = False
+        for c, _u in self.codes[:self.n_on]:
+            for tr in TRS: await ws.send(sub(key, tr, c, on=False)); await sleep(0.05)
+        print('주식선물 원자료 등록 풂', why, now().strftime('%H:%M:%S'), '· 받은 줄', self.n, flush=True)
+
+    def over(self):
+        """한국투자가 등록 한도 넘음을 답함 — 그날은 주식선물을 끔(풀기는 reach/rt.py 가 off 로)"""
+        if not self.dead: self.dead = True; print('등록 한도 넘음 응답 — 오늘은 주식선물 원자료를 받지 않음(원래 수집이 먼저)', flush=True)
+
+    def dropped(self, stall=False):
+        """연결이 끊김 — 주식선물을 받는 중이었으면 센다. 첫 번은 10분 쉬고 다시, 두 번째는 그날 끔(지수·선물 중계를 지키기 위해)"""
+        if self.on_ and not self.dead:
             self.fail += 1
-            if self.fail >= 2 and not self.dead:
-                self.dead = True; print('주식선물 등록 직후 연결이 두 번 끊김 — 오늘은 주식선물 원자료를 받지 않음(지수·선물 중계는 그대로)', flush=True)
+            if self.fail >= 2:
+                self.dead = True; print('주식선물을 받는 중 연결이 두 번 끊김 — 오늘은 주식선물 원자료를 받지 않음(지수·선물 중계는 그대로)', flush=True)
+            else:
+                self.hold = time.time() + RETRY_S; print('주식선물을 받는 중 연결이 끊김 — 10분 동안 주식선물 없이 돌린 뒤 다시 등록', flush=True)
         self.on_ = False
 
     # ── 기록 ──
