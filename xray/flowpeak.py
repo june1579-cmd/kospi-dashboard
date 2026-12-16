@@ -161,13 +161,20 @@ def study(args_, code, name):
         if nv < 600: return None
         xs = np.sort(x[v]); mx, mn = float(xs[-1]), float(xs[0])
         if mx - mn < 1e-9: return None
-        top = v & (x >= mx - TOL); bot = v & (x <= mn + TOL); tc, bc = float(top.sum()), float(bot.sum())
-        ih = ZHf @ top.astype(np.float32); il = ZLf @ bot.astype(np.float32)
-        zmax = np.where(ZHb, np.where(v, x, NI), NI).max(1); zmin = np.where(ZLb, np.where(v, x, PI), PI).min(1)
-        eh = 1.0 - np.searchsorted(xs, zmax, 'right') / nv; el = np.searchsorted(xs, zmin, 'left') / nv
-        return [bits(ih >= tc - 0.5), bits(ih > 0.5), round(float(eh[0]), 4), round(float((eh[1:] <= eh[0] + 1e-12).mean()), 3),
-                bits(il >= bc - 0.5), bits(il > 0.5), round(float(el[0]), 4), round(float((el[1:] <= el[0] + 1e-12).mean()), 3),
-                nv, int(np.argmax(top)) + T0, int(np.argmax(bot)) + T0, round(mx, 4), round(mn, 4), int(tc), int(bc)]
+        top = v & (x >= mx - TOL); bot = v & (x <= mn + TOL); tc, bc = float(top.sum()), float(bot.sum()); tf, bf = top.astype(np.float32), bot.astype(np.float32)
+        ih, il, jh, jl = ZHf @ tf, ZLf @ bf, ZHf @ bf, ZLf @ tf                       # 바로(최대→고점 자리, 최소→저점 자리) · 거꾸로(최소→고점 자리, 최대→저점 자리)
+        xh, xl = np.where(v, x, NI), np.where(v, x, PI); vf = v.astype(np.float32); nzh, nzl = ZHf @ vf, ZLf @ vf
+
+        def rank_(Zb, nz, hi):
+            """자리 안 최댓값(hi) 또는 최솟값 이상(이하)인 '자리 밖' 초의 비율 — 0 이면 자리 값이 그날 으뜸. 같은 값(100%·0% 로 붙는 조합)은 넘은 것으로 셈"""
+            if hi: z = np.where(Zb, xh, NI).max(1); allc = nv - np.searchsorted(xs, z, 'left'); inc = (Zb & (xh >= z[:, None])).sum(1)
+            else: z = np.where(Zb, xl, PI).min(1); allc = np.searchsorted(xs, z, 'right'); inc = (Zb & (xl <= z[:, None])).sum(1)
+            e = np.where(nz > 0, (allc - inc) / np.maximum(1.0, nv - nz), 1.0)
+            return [round(float(e[0]), 4), round(float((e[1:] <= e[0] + 1e-12).mean()), 3), round(float(np.median(e[1:])), 4)]
+        eh, el, fh, fl = rank_(ZHb, nzh, True), rank_(ZLb, nzl, False), rank_(ZHb, nzh, False), rank_(ZLb, nzl, True)
+        return [bits(ih >= tc - 0.5), bits(ih > 0.5), eh[0], eh[1], bits(il >= bc - 0.5), bits(il > 0.5), el[0], el[1],
+                nv, int(np.argmax(top)) + T0, int(np.argmax(bot)) + T0, round(mx, 4), round(mn, 4), int(tc), int(bc),
+                bits(jh >= bc - 0.5), bits(jl >= tc - 0.5), fh[0], fh[1], fl[0], fl[1], eh[2], el[2], fh[2], fl[2]]
 
     sec = np.frombuffer(R.sec, dtype=np.int32) - T0; ch = np.frombuffer(R.ch, dtype=np.int8); i5 = np.frombuffer(R.in5, dtype=np.int8) > 0
     q = np.frombuffer(R.q, dtype=np.float32).astype(float); o = np.frombuffer(R.o, dtype=np.float32).astype(float)
