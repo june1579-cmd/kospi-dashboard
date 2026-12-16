@@ -465,7 +465,7 @@ const Q = {}, INV = {}, SER = {}, RECV = {}; let MK = {}, ST = null, lastMsg = 0
 let XRL = {}, XRJ = null;   // X-Ray(2026-12-11): XRL 수집 작업이 보낸 종목별 지금 값(xr) · XRJ data/xray.json 검증 현황
 // 2026-12-13 입출강도: XF 수집 작업이 보낸 종목별 지금 값(xf — 통합 호가·체결로 1초마다) · XSV 중계 /xs 의 종목별 세력 기준·실시간 41칸 고르기 {v, xs, rt}
 let XF = {}, XSV = null;
-let LV = {}, PA = {}, SX = {}, VP = {}, VPD = null; const SXT = {};   // VP 매물대 표(vp·vpa 글 — 실제 체결가별 거래량·매수/매도 체결·세력 체결, VPD 그 날짜)
+let LV = {}, PA = {}, SX = {}, VP = {}, VPD = null, VPTS = 0; const SXT = {};   // VP 매물대 표(vp·vpa 글 — 실제 체결가별 거래량·매수/매도 체결·세력 체결, VPD 그 날짜)
 //   // 2026-12-14 큰 칸 내용: LV 호가 10단계 [매도 값·매도 잔량·매수 값·매수 잔량] · PA 세력 매수 가격 · SX 입출강도·세력강도 추이(sx 글, 2분 눈금) · SXT 그 뒤 이 화면이 받은 값(분별)
 const XS_DEF = {m: 'p', v: 0.05, n: 10};
 const cellEls = [], drawn = {}; let dirty = new Set(), rafOn = false;
@@ -1042,7 +1042,21 @@ function onMsg(j) {
     if (j.ws) { ST = ST || {}; ST.ws = j.ws; renderRtp(); }                     // 실시간 41칸 계획이 바뀜
     schedule(ks); alCheck(ks); return;
   }
-  if (j.type === 'vp' || j.type === 'vpa') { if (j.date !== VPD) { VP = {}; VPD = j.date || null; } Object.assign(VP, j.items || {}); schedule(Object.keys(j.items || {})); return; }
+  if (j.type === 'vpd') {            // 2026-12-16 매물대 표 바뀐 줄(2초) — 같은 값 줄을 바꿔 끼움. 전체 표(vp·vpa)보다 옛 글이면 버림
+    if (j.date !== VPD) { if (VPD && j.date < VPD) return; VP = {}; VPD = j.date || null; }
+    if ((j.ts || 0) < VPTS) return;
+    for (const [c, it] of Object.entries(j.items || {})) {
+      const a = VP[c] || (VP[c] = {p: [], v: [], b: [], s: [], fb: [], fs: [], ac: null, fr: null});
+      for (const [p, v, b, s2, fb, fs] of it.r || []) {
+        let i = a.p.indexOf(p);
+        if (i < 0) { i = a.p.findIndex((x) => x < p); if (i < 0) i = a.p.length; for (const k of ['p', 'v', 'b', 's', 'fb', 'fs']) a[k].splice(i, 0, 0); a.p[i] = p; }
+        a.v[i] = Math.max(a.v[i], v); a.b[i] = Math.max(a.b[i], b); a.s[i] = Math.max(a.s[i], s2); a.fb[i] = Math.max(a.fb[i], fb); a.fs[i] = Math.max(a.fs[i], fs);
+      }
+      if (it.ac) a.ac = it.ac;
+    }
+    schedule(Object.keys(j.items || {})); return;
+  }
+  if (j.type === 'vp' || j.type === 'vpa') { VPTS = Math.max(VPTS, (j.ts || 0) - 3000); if (j.date !== VPD) { VP = {}; VPD = j.date || null; } Object.assign(VP, j.items || {}); schedule(Object.keys(j.items || {})); return; }
   if (j.type === 'sx') { SX = j.items || {}; for (const k of Object.keys(SXT)) { const it = SX[k]; if (it) { const end = it.t0 + (it.fl.length - 1) * it.s; for (const m of [...SXT[k].keys()]) if (m < end) SXT[k].delete(m); } } grid.querySelectorAll('[data-f="xt"]').forEach((b) => { b.dataset.at = 0; }); schedule(['*']); return; }
   if (j.type === 'sa') { decSA(j.items); for (const k in drawn) drawn[k] = 0; schedule(['*']); }
 }
@@ -1662,7 +1676,7 @@ function renderVerdictDetail(st) {   // 자세히 창(통합 결론) — 큰 숫
   svg.onpointermove = mv; svg.onpointerdown = mv;
 }
 function nvDetLink() { const a = $('dt-nv'), c = detIdx != null ? cells[detIdx] : null, h = nvHref(c); a.hidden = !h; if (h) a.href = h; }
-function openDetail(i) { detIdx = i; renderDetail(true); xsRenderDet(); szRenderDet(); alRenderDet(); $('d-det').showModal(); $('dt-rm').hidden = STATIC; const m = $('dt-big').querySelector('[data-d="m"]'); if (m) { m._h = null; m._sc = false; renderDetail(false); } }   // 창이 열린 뒤 지금 값 줄을 가운데로
+function openDetail(i) { detIdx = i; renderDetail(true); xsRenderDet(); szRenderDet(); alRenderDet(); $('d-det').showModal(); $('dt-rm').hidden = STATIC; const m = $('dt-big').querySelector('[data-d="m"]'); if (m) { m._h = null; m._sc = false; } detDrawn = 0; renderDetail(false); }   // 창이 열린 뒤 실제 너비로 그래프를 다시(휴대폰에서 글자가 작아지지 않게)   // 창이 열린 뒤 지금 값 줄을 가운데로
 $('d-det').addEventListener('close', () => { detIdx = null; });
 $('dt-rm').onclick = () => { const i = detIdx; $('d-det').close(); if (i != null) removeAt(i); };
 // ── X-Ray(2026-12-11 사용자 "관심100 에서 볼수있나?" → 실시간 막대 + 검증 현황 · 칸 자세히 창 · '검증 중' 표시) ──
@@ -1842,7 +1856,7 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
   const ob = obParts(o), v = INV[key] || {};
   let h = `<div class="big"><b class="${cls(o.r)}">${fmtP(kind, o.p)}</b><span class="${cls(o.r)}">${fmtR(o.r)}</span><span class="mut sm">기준 ${fmtP(kind, o.b)}${o.bs === 'kis' ? '(한국투자 기준가)' : ''}</span></div>`;
   h += `<div class="mut sm">시 ${fmtP(kind, o.o)} · 고 ${fmtP(kind, o.h)} · 저 ${fmtP(kind, o.l)}${o.v != null ? ' · 거래량 ' + fmtQ(o.v) : ''}${o.m != null ? ' · 거래대금 ' + nf0.format(o.m) + '억' : ''}${o.up != null ? ` · 오른 종목 ${nf0.format(o.up)} · 내린 종목 ${nf0.format(o.dn)}` : ''}${o.stg ? ' · ' + esc(o.stg) : ''}</div>`;
-  h += `<div class="fig" id="dt-fig"><svg id="dt-svg" aria-label="${esc(nm)} 오늘 선"></svg></div><div class="tip" id="dt-tip">그래프를 누르거나 훑으면 그 시각 값이 보입니다.</div>`;
+  h += `<div class="fig" id="dt-fig"><svg id="dt-svg" aria-label="${esc(nm)} 오늘 선"></svg></div><div class="tip" id="dt-tip">그래프를 누르거나 훑으면 그 시각 값이 보입니다.</div>${kind === 's' ? vpSumHTML(key) : ''}`;
   h += `<h3>호가 ${kind === 'f' ? '5' : '10'}단계 잔량 합${kind === 'i' ? ' — 시장 전체' : ''}</h3>`;
   if (ob) h += `<div class="obbar"><i style="background:var(--dn);width:${100 - ob.pb}%"></i><i style="background:var(--up);width:${ob.pb}%"></i></div><table><tr><th>매도 잔량 합</th><td class="n dn">${nf0.format(ob.a)}</td><th>매수 잔량 합</th><td class="n up">${nf0.format(ob.d)}</td></tr><tr><th>매수 − 매도</th><td class="n ${cls(ob.d - ob.a)}">${(ob.d - ob.a > 0 ? '+' : '') + nf0.format(ob.d - ob.a)}</td><th>매수 비중</th><td class="n">${ob.pb.toFixed(1)}%</td></tr><tr><th>1호가</th><td class="n">${o.a1 != null ? fmtP(kind, o.a1) + ' / ' + fmtP(kind, o.b1) : '—'}</td><th>받은 길</th><td class="n">${o.obs === 'w' ? '실시간(바뀔 때마다)' : '조회'}${o.tob ? ' · ' + esc(o.tob) : ''}</td></tr></table>`;
   else h += `<p class="mut sm">${kind === 'i' && key === 'K200' ? '지수는 호가가 없습니다(코스피·코스닥 칸에는 시장 전체 호가 잔량이 보입니다).' : kind === 'u' && !o.a ? '미국 호가는 한국투자 해외 호가에서 받습니다 — 아직 받지 못했습니다.' : '확인 불가 — 아직 받지 못했습니다.'}</p>`;
@@ -1886,6 +1900,24 @@ function glDetail(key, o) {      // 세계 지수 자세히 — 지수·선물·
   h += `<p class="mut sm">${key === 'GTOPIX' ? '토픽스 지수는 받을 수 있는 곳이 없어 토픽스를 따르는 ETF(1306) 값으로 보입니다 — 지수 값과 숫자가 다르고 등락률은 비슷합니다. ' : ''}${key === 'GWTI' || key === 'GGOLD' ? '근월물 선물 값입니다. ' : ''}${key === 'GUS10Y' ? '수익률(%)이며 등락은 bp(0.01%p)로도 보입니다. ' : ''}${sp.f ? '지수 장이 닫힌 동안 칸 위 큰 숫자는 선물 값입니다. ' : ''}세계 지수는 호가·투자자별 자료가 없습니다. 목표가 알림은 지수 값 기준입니다.</p>`;
   return h;
 }
+// 그래프 아래 매물대 설명·요약(2026-12-16 사용자 "매수 매도 최다거래 금액, 세력 거래금액 중 비중 추가 실시간, 오른쪽 막대에서 회색 설명 추가") — 값이 올 때마다(2초) 다시 계산
+const vpWon = (v) => v == null || !isFinite(v) ? '—' : v >= 1e12 ? `${(v / 1e12).toFixed(2)}조` : v >= 1e8 ? `${(v / 1e8).toFixed(v >= 1e10 ? 0 : 1)}억` : `${nf0.format(Math.round(v / 1e4))}만`;
+function vpSumHTML(key) {
+  const a = VP[key]; if (!a || !Array.isArray(a.p) || !a.p.length) return '';
+  const sw = (c, o) => `<i style="display:inline-block;width:14px;height:8px;border-radius:2px;background:var(--${c});opacity:${o};margin-right:4px;vertical-align:middle"></i>`;
+  let tot = 0, fbA = 0, fsA = 0, bA = 0, sA = 0, mb = -1, ms = -1, mv = -1;
+  for (let j = 0; j < a.p.length; j++) {
+    const p = a.p[j]; tot += p * a.v[j]; bA += p * a.b[j]; sA += p * a.s[j]; fbA += p * ((a.fb || [])[j] || 0); fsA += p * ((a.fs || [])[j] || 0);
+    if (mv < 0 || p * a.v[j] > a.p[mv] * a.v[mv]) mv = j; if (a.b[j] > 0 && (mb < 0 || p * a.b[j] > a.p[mb] * a.b[mb])) mb = j; if (a.s[j] > 0 && (ms < 0 || p * a.s[j] > a.p[ms] * a.s[ms])) ms = j;
+  }
+  const pc = (x) => tot > 0 ? (x / tot * 100).toFixed(1) + '%' : '—', one = (j, arr) => j < 0 ? '없음' : `<b>${nf0.format(a.p[j])}</b> · ${vpWon(a.p[j] * arr[j])}(${fmtQ(arr[j])}주)`;
+  return `<div class="mut sm" id="dt-vpl" style="margin:4px 0 2px;line-height:1.7">오른쪽 막대 = 오늘 매물대: ${sw('mut', .5)}회색 = 그 값에서 체결된 전체 거래량(길수록 많음, 가장 긴 막대가 최다 거래 값) · ${sw('up', .75)}빨강 = 그중 세력 매수 주문 체결 · ${sw('dn', .75)}파랑 = 세력 매도 주문 체결</div>
+<div id="dt-vps" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:0 22px;font-size:12.5px;font-variant-numeric:tabular-nums;margin:2px 0 6px">
+${[['최다 거래 값', one(mv, a.v)], ['센 거래금액', `<b>${vpWon(tot)}</b>${a.ac ? ` <span class="mut">· 오늘 거래의 ${Math.min(100, a.v.reduce((x, y) => x + y, 0) / a.ac * 100).toFixed(0)}%</span>` : ''}`],
+  ['<span class="up">매수 체결</span> 최다 값', one(mb, a.b)], ['<span class="up">세력 매수</span> 체결', `<b>${vpWon(fbA)}</b> · 비중 <b class="up">${pc(fbA)}</b>`],
+  ['<span class="dn">매도 체결</span> 최다 값', one(ms, a.s)], ['<span class="dn">세력 매도</span> 체결', `<b>${vpWon(fsA)}</b> · 비중 <b class="dn">${pc(fsA)}</b>`]]
+  .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--line);white-space:nowrap"><span class="mut">${k}</span><span>${v}</span></div>`).join('')}</div><div class="mut sm" style="margin-bottom:6px">비중 = 세력 주문 체결 금액 ÷ 센 거래금액 · 매수 체결 = 매도호가를 사들인 쪽, 매도 체결 = 매수호가에 판 쪽 · 값이 올 때마다(약 2초) 바뀜</div>`;
+}
 function bigChart(key, kind) {
   const svg = $('dt-svg'); if (!svg) return; const r = seriesPts(key); const w = svg.clientWidth || 600, h = svg.clientHeight || 230;
   if (!r || r.all.length < 2) { svg.innerHTML = `<text x="${w / 2}" y="${h / 2}" text-anchor="middle">오늘 선이 아직 없습니다</text>`; return; }
@@ -1907,7 +1939,7 @@ function bigChart(key, kind) {
   const yb = Y(0), near = (y) => Math.abs(y - yb) < 14;
   svg.innerHTML = `${ticks}<line x1="${L}" y1="${yb}" x2="${w - R}" y2="${yb}" stroke="var(--mut)" stroke-dasharray="4 3"/><text x="${w - R}" y="${yb < T + 14 ? yb + 13 : yb - 4}" text-anchor="end">기준 ${lab(0)}</text>${near(T + 9) ? '' : `<text x="${L - 4}" y="${T + 9}" text-anchor="end">${lab(hi)}</text>`}${near(h - B) ? '' : `<text x="${L - 4}" y="${h - B}" text-anchor="end">${lab(lo)}</text>`}<path d="${d}" fill="none" stroke="${col}" stroke-width="1.8"/><circle id="dt-c" r="3.5" fill="${col}" cx="-10" cy="-10"/>`;
   if (s.b && (VPk || avB != null || avS != null)) {
-    let back = '', front = '';
+    let back = '', front = ''; const labs = [];
     if (VPk && Array.isArray(VPk.p) && VPk.p.length) {        // 매물대 막대 — 오른쪽 끝에서 왼쪽으로(가장 긴 막대 = 그림 폭의 30%) · 회색 = 거래량, 빨강/파랑 = 그 값의 세력 매수/매도 주문 체결
       const pts = VPk.p.map((p, j) => [Y(bpOf(p)), VPk.v[j], (VPk.fb || [])[j] || 0, (VPk.fs || [])[j] || 0, p]).filter((q) => q[0] >= T - 1 && q[0] <= h - B + 1);
       if (pts.length) {
@@ -1920,12 +1952,23 @@ function bigChart(key, kind) {
           if (wb > 0.3) back += `<rect x="${(xr - wb).toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${wb.toFixed(1)}" height="${bh}" fill="var(--up)" fill-opacity=".7"/>`;
           if (ws > 0.3) back += `<rect x="${(xr - wb - ws).toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${ws.toFixed(1)}" height="${bh}" fill="var(--dn)" fill-opacity=".7"/>`;
         }
-        front += `<text x="${(xr - poc[1] / mx * wmax - 3).toFixed(1)}" y="${(poc[0] + 3).toFixed(1)}" text-anchor="end" font-size="10">최다 거래 ${nf0.format(poc[4])}</text>`;
+        labs.push({y: poc[0], x: xr - poc[1] / mx * wmax - 3, an: 'end', t: `최다 거래 ${nf0.format(poc[4])}`, col: 'fg', fw: 400});
       }
     }
-    const hl = (av, col, nm) => { if (av == null) return ''; const y = Y(bpOf(av)); if (y < T - 1 || y > h - B + 1) return ''; return `<line x1="${L}" y1="${y.toFixed(1)}" x2="${w - R}" y2="${y.toFixed(1)}" stroke="var(--${col})" stroke-width="1.2" stroke-dasharray="6 3"/><text x="${L + 4}" y="${(y - 3).toFixed(1)}" fill="var(--${col})" font-size="10" font-weight="600">${nm} ${nf0.format(Math.round(av))}</text>`; };
+    const hl = (av, col, nm) => { if (av == null) return ''; const y = Y(bpOf(av)); if (y < T - 1 || y > h - B + 1) return ''; labs.push({y, x: L + 4, an: 'start', t: `${nm} ${nf0.format(Math.round(av))}`, col, fw: 600}); return `<line x1="${L}" y1="${y.toFixed(1)}" x2="${w - R}" y2="${y.toFixed(1)}" stroke="var(--${col})" stroke-width="1.2" stroke-dasharray="6 3"/>`; };
     front += hl(avB, 'up', '세력 평균 매수') + hl(avS, 'dn', '세력 평균 매도');
-    front += `<text x="${w - R}" y="${T + 9}" text-anchor="end" font-size="9.5" fill="var(--mut)">${VPk ? '오른쪽 막대 = 오늘 매물대(빨강·파랑 = 세력 매수·매도 체결)' : ''}</text>`;
+    // 글자 자리 잡기(2026-12-16 사용자 "세력 평균 매도 매수 글자가 겹쳐서 … 확인할 수가 없음") — 선 바로 위가 기본, 먼저 놓인 글자(기준·축 값 포함)와 겹치면 선 아래 → 더 위 → 더 아래로 옮기고, 글자 둘레에 바탕색 테두리
+    const tw = (t) => [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 10.2 : ch === ' ' ? 3.4 : 6.1), 0), boxes = [];
+    const hit = (x0, x1, y) => boxes.some((b) => x0 < b[1] + 4 && b[0] < x1 + 4 && Math.abs(y - b[2]) < 12.5);
+    { const yl = yb < T + 14 ? yb + 13 : yb - 4, t = `기준 ${lab(0)}`; boxes.push([w - R - tw(t), w - R, yl]); }
+    labs.sort((a, b) => (b.fw - a.fw) || (a.y - b.y));
+    for (const q of labs) {
+      const ww = tw(q.t), x0 = q.an === 'end' ? Math.max(L + 2, q.x - ww) : q.x, x1 = x0 + ww; let y = null;
+      for (const dy of [-4, 12, -17, 25, -30, 38, -43, 51]) { const yy = q.y + dy; if (yy < T + 9 || yy > h - B - 2) continue; if (!hit(x0, x1, yy)) { y = yy; break; } }
+      if (y == null) y = Math.min(h - B - 2, Math.max(T + 9, q.y - 4));
+      boxes.push([x0, x1, y]);
+      front += `<text x="${x0.toFixed(1)}" y="${y.toFixed(1)}" fill="var(--${q.col})" font-size="10.5" font-weight="${q.fw}" stroke="var(--panel)" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">${q.t}</text>`;
+    }
     svg.insertAdjacentHTML('afterbegin', back); const c = $('dt-c'); if (c) c.insertAdjacentHTML('beforebegin', front); else svg.insertAdjacentHTML('beforeend', front);
   }
   const fig = $('dt-fig');

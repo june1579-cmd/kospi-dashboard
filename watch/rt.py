@@ -1506,12 +1506,12 @@ def lv_set(r):
 #   통합 체결(넥스트레이드에 없는 종목은 KRX 체결)이 올 때마다 실제 체결가별로 [거래량, 매수 체결(매도호가를 산 쪽), 매도 체결(매수호가에 판 쪽)]을 쌓는다 — 오늘 하루(날이 바뀌면 비움).
 #   세력 표시 = 그 값에서 체결된 세력 주문(XRBoard 가격 장부 pb): 세력 매수 주문 체결·세력 매도 주문 체결.
 #   보내기: vp(어느 기기든 칸 내용에 '매물대 표'가 보이는 종목만, 15초) · vpa(체결을 받는 종목 전부, 120초 — 새 토막이 이어받는 값, 화면도 처음 보일 때 씀). 중계가 둘 다 기억.
-VP = {'day': None, 't': {}, 'ac': {}, 'fr': {}, 'want': set()}
+VP = {'day': None, 't': {}, 'ac': {}, 'fr': {}, 'want': set(), 'dirty': {}}
 
 
 def vp_day():
     d = now().strftime('%Y-%m-%d')
-    if VP['day'] != d: VP.update(day=d, t={}, ac={}, fr={})
+    if VP['day'] != d: VP.update(day=d, t={}, ac={}, fr={}, dirty={})
     return d
 
 
@@ -1524,11 +1524,33 @@ def vp_add(r):
     if t is None: t = VP['t'][c] = {}; VP['fr'].setdefault(c, (r[1] or '')[:4])
     row = t.get(px)
     if row is None: row = t[px] = [0.0, 0.0, 0.0]
+    VP['dirty'].setdefault(c, set()).add(px)
     row[0] += v; cls = (r[21] or '').strip() if len(r) > 21 else ''
     if cls == '1': row[1] += v
     elif cls == '5': row[2] += v
     ac = fnum(r[13]) if len(r) > 13 else None
     if ac: VP['ac'][c] = ac
+
+
+def build_vpd():
+    """매물대 표 바뀐 줄만(2026-12-16 사용자 "… 실시간") — 2초마다, 체결 받는 종목 전부: items {종목: {r: [[값, 거래량, 매수 체결, 매도 체결, 세력 매수 체결, 세력 매도 체결], …], ac}}.
+    줄 값은 그때까지의 합(더하는 값이 아님)이라 화면은 같은 값 줄을 바꿔 끼우기만 하면 됨. 전체 표(vpa 120초·vp 15초)가 바로잡는 기준."""
+    dirty, VP['dirty'] = VP['dirty'], {}
+    if not dirty: return None, None
+    d = vp_day(); items = {}; n = 0
+    with XB.lk:
+        for c, ps in dirty.items():
+            t = VP['t'].get(c)
+            if not t: continue
+            S_ = XB.st.get(c); pb = (S_.pb if S_ is not None and S_.pb else None) or {}; rows = []
+            for p_ in sorted(ps, reverse=True)[:80]:
+                row = t.get(p_)
+                if row is None: continue
+                f_ = pb.get(float(p_)) or (0.0, 0.0); rows.append([p_, round(row[0]), round(row[1]), round(row[2]), round(f_[0]), round(f_[1])])
+            if rows: items[c] = {'r': rows, 'ac': round(VP['ac'].get(c) or 0) or None}; n += len(rows)
+    if not items: return None, None
+    m = {'type': 'vpd', 'v': 1, 'id': JOB_ID, 'ts': int(time.time() * 1000), 'date': d, 'items': items}
+    return m, json.dumps(m, ensure_ascii=False, separators=(',', ':'))
 
 
 def build_vp(all_=False):
@@ -2284,7 +2306,7 @@ def build_sa():
 
 async def publisher(k, A):
     import websockets
-    rws = None; t_q = 0.0; t_sa = 0.0; t_u = 0.0; t_file = 0.0; t_log = 0.0; t_sx = time.time() - 90; t_vp = time.time() - 5; t_vpa = time.time() - 60
+    rws = None; t_q = 0.0; t_sa = 0.0; t_u = 0.0; t_file = 0.0; t_log = 0.0; t_sx = time.time() - 90; t_vp = time.time() - 5; t_vpa = time.time() - 60; t_vd = 0.0
     while not S.stop:
         await asyncio.sleep(0.25)
         if not S.started: continue
@@ -2302,6 +2324,12 @@ async def publisher(k, A):
                 xm, xs_ = build_sx()
                 if xm['items']: S.last_sx_msg = xm; out.append(xs_)
             except Exception as e: log('입출강도 추이 글 만들기 실패', type(e).__name__, str(e)[:60])
+        if t - t_vd >= 2:                       # 2026-12-16 매물대 표 바뀐 줄(실시간)
+            t_vd = t
+            try:
+                vm, vs = build_vpd()
+                if vs and len(vs) < 200000: out.append(vs)
+            except Exception as e: log('매물대 바뀐 줄 글 만들기 실패', type(e).__name__, str(e)[:60])
         if t - t_vp >= 15:                      # 2026-12-14 매물대 표 — 고른 종목 15초, 전부 120초
             t_vp = t
             try:
