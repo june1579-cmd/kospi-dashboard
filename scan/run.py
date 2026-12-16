@@ -419,8 +419,8 @@ def stage2():
             meta['files'].append({'src': key, 'path': pth, 'ok': True, 'bytes': len(got), 'truncated': len(got) >= cap_file, 'name': name})
         time.sleep(0.5)
     meta['total_bytes'] = total
-    print('samples', sum(1 for f in meta['files'] if f['ok']), 'bytes', total, flush=True)
     json.dump(meta, open(os.path.join(OUT, 'meta2.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    print('samples', sum(1 for f in meta['files'] if f.get('ok')), 'bytes', total, flush=True)
 
 
 if __name__ == '__main__':
