@@ -32,6 +32,12 @@ tr.row{cursor:pointer}tr.row:hover td{background:color-mix(in srgb,var(--s1) 6%,
 .hm td{text-align:center;padding:0;border:2px solid var(--bg);height:34px;min-width:52px;font-size:12px;border-radius:4px}.hm th{background:none;text-align:center}.hm td.na{color:var(--mut)}
 .kv{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;font-size:13px;margin:6px 0}.kv dt{color:var(--mut)}.kv dd{margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.cal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:4px 0 10px}.cal .hd{font-size:12px;color:var(--mut);text-align:center;padding:2px 0}
+.cal .cd,.cal .em{font:inherit;text-align:left;color:var(--ink);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:5px 7px;min-height:70px;font-variant-numeric:tabular-nums}.cal .cd{cursor:pointer}.cal .cd>span,.cal .em>span{display:block;line-height:1.35}
+.cal .dt{font-size:12px;color:var(--mut)}.cal .v{font-size:14px;font-weight:600}.cal .wo{font-size:12px}.cal .n{font-size:11px;color:var(--mut)}.cal .em{border-style:dashed;opacity:.55}
+.cal .cd.p{background:color-mix(in srgb,var(--up) 9%,var(--bg))}.cal .cd.m{background:color-mix(in srgb,var(--dn) 9%,var(--bg))}.cal .cd:hover{border-color:var(--mut)}.cal .cd[aria-pressed="true"]{outline:2px solid var(--s1);outline-offset:-1px}
+th.sk{cursor:pointer;user-select:none}th.sk:hover,th.sk[aria-sort]{color:var(--ink)}
+@media (max-width:560px){.cal{gap:3px}.cal .cd,.cal .em{padding:3px 4px;min-height:60px}.cal .v{font-size:12px;white-space:nowrap}.cal .wo{font-size:10px;white-space:nowrap;letter-spacing:-.3px}.cal .nb{display:none}}
 </style>
 </head>
 <body>
@@ -154,9 +160,9 @@ function render(){
     + '<div class="card"><div class="k">에이전트 등급</div><b><span class="ok">통과 ' + cnt('통과') + '</span> · 관찰 ' + cnt('관찰') + ' · <span class="bad">미달 ' + cnt('미달') + '</span></b><div class="d">기록 없음 ' + cnt('기록 없음') + ' · 모두 ' + ag.length + '개' + (ago.length ? ' · 옵션 ' + ago.length + '개 따로(통과 ' + cnto('통과') + ' · 관찰 ' + cnto('관찰') + ' · 미달 ' + cnto('미달') + ' · 기록 없음 ' + cnto('기록 없음') + ')' : '') + '</div></div>'
     + '<div class="card"><div class="k">시험한 거래 꼴</div><b>' + Number(d.tried_now).toLocaleString() + '가지</b><div class="d">' + d.rounds.n + '번째 실행 · 누적 ' + Number(d.rounds.tried).toLocaleString() + '번 시험(' + esc(d.rounds.first) + '~)</div></div>'
     + '<div class="card"><div class="k">설정 자동 변경</div><b>' + (d.promotions || []).length + '건</b><div class="d">잠금 기준(과거 시험 + 등록 뒤 실전 ' + ((d.live_confirm || {}).min_days || 10) + '거래일 확인)을 통과한 도전자만 자동 반영합니다.</div></div></div>';
-  h += '<div id="memo"></div><h2>마지막 거래일(' + d.last_date + ')의 모의 거래</h2>';
+  h += '<div id="memo"></div><div id="lcal"></div><h2>마지막 거래일(' + d.last_date + ')의 모의 거래</h2>';
   h += (d.today || []).length ? tbl(['<에이전트', '<종목', '', '진입', '매도', '순수익률', '<근거!'], d.today.map(function(t){ var a = d.agents.filter(function(x){return x.id === t.agent;})[0] || {}; return [esc((a.board || '') + ' · ' + (a.name || t.agent)), esc(t.name), t.side, t.t_in + ' ' + Number(t.px_in).toLocaleString(), t.t_out + ' ' + Number(t.px_out).toLocaleString(), sg(t.net, 2), esc(t.note)]; })) : '<p class="mut">이날은 조건에 맞은 거래가 없었습니다.</p>';
-  h += '<h2>에이전트 성적표</h2><p class="mut">줄을 누르면 아래에 자세히 나옵니다. 평균 = 거래 한 번의 순수익률(비용 뺀 값). "뒤 구간" = 설정을 고르는 데 쓰지 않은 뒤쪽 40% 날짜. "실전" = ' + md(d.start_live) + ' 부터 그날 장이 열리기 전 설정으로 낸 거래. "p → 보정 p" = 뒤 구간 평균이 0 이하일 확률과, 여러 에이전트를 함께 시험한 횟수(' + ((d.family || {}).m || '–') + '개)를 반영한 값(표시만). "등록 뒤 실전 확인" = 그 설정이 등록된 다음 거래일부터 지난 날 수 · 거래 수 · 순수익 합계 — ' + ((d.live_confirm || {}).min_days || 10) + '거래일 · ' + ((d.live_confirm || {}).min_trades || 5) + '건 · 합계 0 초과여야 통과가 됩니다.</p>' + agentTable('main')
+  h += '<div id="ltab"></div><h2>에이전트 성적표</h2><p class="mut">줄을 누르면 아래에 자세히 나옵니다. 평균 = 거래 한 번의 순수익률(비용 뺀 값). "뒤 구간" = 설정을 고르는 데 쓰지 않은 뒤쪽 40% 날짜. "실전" = ' + md(d.start_live) + ' 부터 그날 장이 열리기 전 설정으로 낸 거래. "p → 보정 p" = 뒤 구간 평균이 0 이하일 확률과, 여러 에이전트를 함께 시험한 횟수(' + ((d.family || {}).m || '–') + '개)를 반영한 값(표시만). "등록 뒤 실전 확인" = 그 설정이 등록된 다음 거래일부터 지난 날 수 · 거래 수 · 순수익 합계 — ' + ((d.live_confirm || {}).min_days || 10) + '거래일 · ' + ((d.live_confirm || {}).min_trades || 5) + '건 · 합계 0 초과여야 통과가 됩니다.</p>' + agentTable('main')
     + '<h2>옵션 에이전트 성적표(장부·등급 따로)</h2><p class="mut">코스피200 위클리·월물 옵션을 당일에 사고파는 모의 거래입니다(2026-12-07 추가). 수익률은 기초자산 기준 %라서 위 표와 같은 눈금입니다. 옵션 분봉이 있는 날 ' + (d.cov.opt_days == null ? '–' : d.cov.opt_days) + '일 가운데 등가격 콜·풋을 09:05 에 살 수 있었던 날은 ' + (d.cov.opt_liquid_days == null ? '–' : d.cov.opt_liquid_days) + '일입니다.</p>' + agentTable('opt') + '<div id="detail">' + detail() + '</div><div id="long"></div>';
   h += '<h2>가장 좋은 매수·매도 시각 찾기</h2><p class="mut">같은 방향을 KODEX 200(하락 쪽은 인버스)으로 거래했을 때, 들어가는 시각과 나오는 시각에 따라 성적이 어떻게 달라지는지입니다. 비용 포함.</p><div id="heat">' + heat() + '</div><h3>앞 구간에서 좋았던 시각이 뒤 구간에서도 좋았나</h3><p class="mut">앞 구간 평균이 높은 순서 12개 — 뒤 구간 값이 함께 좋아야 믿을 만합니다.</p>' + bestTiming();
   if (d.tod) { h += '<h2>바탕 값: 아무것도 보지 않았을 때의 하루</h2>' + todFig(d.tod) + '<details><summary>표로 보기 · 시가 대비 평균 흐름</summary>' + tbl(['시각', '고가가 나온 날', '저가가 나온 날'], d.tod.bins.map(function(b, i){return [b + '~', d.tod.hi[i] + '%', d.tod.lo[i] + '%'];})) + tbl(['시각', '시가 대비 평균', '시가보다 높았던 날'], d.tod.path.map(function(p){return [p.t, sg(p.mean, 3), pc(p.up)];})) + '</details>'; }
@@ -169,7 +175,7 @@ function render(){
   var c = d.rules.cost, g = d.rules.gate;
   h += '<h2>잠금 규칙</h2><dl class="kv"><dt>주식</dt><dd>수수료 ' + c.stock.fee_pct + '% × 2 + 거래세 ' + c.stock.sell_tax_pct + '%(매도) + 호가 ' + c.stock.slip_ticks + '칸씩</dd><dt>ETF</dt><dd>수수료 ' + c.etf.fee_pct + '% × 2 + 호가 ' + c.etf.slip_ticks + '칸씩(거래세 없음)</dd><dt>선물</dt><dd>수수료 ' + c.fut.fee_pct + '% × 2 + 호가 ' + c.fut.slip_ticks + '칸(' + c.fut.tick + ')씩</dd>' + (c.opt ? '<dt>옵션</dt><dd>수수료 ' + c.opt.fee_pct + '%(프리미엄 금액) × 2 + 호가 ' + c.opt.slip_ticks + '칸씩(프리미엄 ' + c.opt.tick_cut + ' 미만 ' + c.opt.tick_lo + ', 그 위 ' + c.opt.tick_hi + ') · ' + esc(c.opt.fill) + '</dd><dt>옵션 수익률</dt><dd>' + esc(c.opt.ret) + '</dd>' : '') + '<dt>체결</dt><dd>' + esc(c.fill) + '</dd><dt>시간</dt><dd>' + esc(d.rules.session.note) + '</dd><dt>수익률</dt><dd>' + esc(d.rules.returns) + '</dd><dt>자동 변경</dt><dd>' + esc(g.rule) + '</dd><dt>등급</dt><dd>' + esc(g.grade) + '</dd>' + (g.live_confirm ? '<dt>실전 확인</dt><dd>' + esc(g.live_confirm.rule) + '</dd>' : '') + '</dl>';
   h += '<h3>자료 범위와 확인 불가</h3><p class="mut">레버리지·인버스 실제 분봉 ' + d.cov.etfx_days + '일 · 종목 분봉 ' + d.cov.stk_days + '일 · 저녁 통합 시세 ' + (d.cov.stkn_days || 0) + '일 · 장중 도달 확률 ' + d.cov.hits_days + '일(실제 기록 ' + (d.cov.hits_live == null ? '확인 불가' : d.cov.hits_live) + '일, 나머지는 재계산) · 통합 결론 ' + d.cov.verdict_days + '일(실제 기록 ' + d.cov.verdict_live + '일, 나머지는 재현) · 장중 수급 ' + d.cov.flow_days + '일 · 테마 강세 ' + d.cov.theme_days + '일 · 전날 저녁 값 ' + d.cov.snap_days + '일(저장소 이력에서 되살린 날 ' + (d.cov.snap_hist || 0) + '일)</p><ul class="mut">' + (d.notes || []).map(function(n){return '<li>' + esc(n) + '</li>';}).join('') + '</ul>';
-  document.getElementById('app').innerHTML = h; wire();
+  document.getElementById('app').innerHTML = h; wire(); liveView();
 }
 function memo(R){
   var it = R && R.items && R.items[0], el = document.getElementById('memo'); if (!it || !el) return;
@@ -204,6 +210,107 @@ function verify(V){
   if (V.last_note) h += '<p class="mut sm">' + esc(V.last_note) + '</p>';
   el.innerHTML = h;
 }
+/* 실전 기록 달력 + 종류별 성적 표(2026-12-16 사용자 요청) — 자료: data/live.json(실전 장부 전체), 없으면 paper.json 의 최근 줄 */
+var LIVE = null, LC = {d: null}, LT = {kind: '전체', a: {k: 'sum', asc: false}, b: {k: 'sum', asc: false}};
+var LWHY = {time: '시간', stop: '손절', target: '목표가', close: '마감'};
+function won(v){ if (nn(v)) return '–'; var x = Math.round(Number(v) * 10000); return '<span class="' + (x > 0 ? 'up' : x < 0 ? 'dn' : '') + '">' + (x > 0 ? '+' : '') + x.toLocaleString('ko-KR') + '원</span>'; }
+function hm6(t){ if (t == null || t === '') return '–'; t = String(t); while (t.length < 6) t = '0' + t; return t.slice(0, 2) + ':' + t.slice(2, 4); }
+function lpx(v){ return nn(v) || v === '' ? '–' : Number(v).toLocaleString('ko-KR', {maximumFractionDigits: 2}); }
+function liveInfo(id, opt){ var a = (D.agents || []).filter(function(x){return x.id === id;})[0];
+  if (!a) return {name: id, board: '(지금 없는 에이전트)', kind: opt ? '옵션' : '주식·ETF·선물', base: false};
+  return {name: a.name || id, board: a.board || '–', kind: a.base ? '견줄 대상' : (a.group === 'opt' || opt) ? '옵션' : '주식·ETF·선물', base: !!a.base}; }
+function liveAll(){
+  var out = [], full = false, part = false;
+  var push = function(o, opt){ var i = liveInfo(o.agent, opt); out.push({date: String(o.date), agent: o.agent, aname: i.name, board: i.board, kind: i.kind, base: i.base, opt: opt, name: o.name, side: Number(o.side), t_in: o.t_in, t_out: o.t_out, px_in: o.px_in, px_out: o.px_out, why: o.why, net: (o.net == null || o.net === '') ? NaN : Number(o.net), late: Number(o.late) || 0}); };
+  if (LIVE && LIVE.rows) {
+    full = true;
+    var z = function(cols, rows, opt){ (rows || []).forEach(function(r){ var o = {}; (cols || []).forEach(function(c, i){ o[c] = r[i]; }); push(o, opt); }); };
+    z(LIVE.cols, LIVE.rows, false); z(LIVE.opt_cols || LIVE.cols, LIVE.opt_rows, true);
+  } else {
+    var lv = D.live || {}, lvo = D.live_opt || {};
+    (lv.rows || []).forEach(function(r){ push(r, false); }); (lvo.rows || []).forEach(function(r){ push(r, true); });
+    part = (lv.n || 0) > (lv.rows || []).length || (lvo.n || 0) > (lvo.rows || []).length;
+  }
+  return {rows: out.filter(function(r){ return !nn(r.net); }), full: full, part: part};
+}
+function lstat(rows){ var s = {n: rows.length, win: 0, sum: 0, worst: null, days: {}};
+  rows.forEach(function(r){ s.sum += r.net; if (r.net > 0) s.win++; if (s.worst == null || r.net < s.worst) s.worst = r.net; s.days[r.date] = 1; });
+  s.wr = s.n ? s.win / s.n * 100 : null; s.avg = s.n ? s.sum / s.n : null; s.nd = Object.keys(s.days).length; s.won = s.sum; return s; }
+function calView(A){
+  var el = document.getElementById('lcal'); if (!el) return;
+  var by = {}; A.rows.forEach(function(r){ (by[r.date] = by[r.date] || []).push(r); });
+  var ds = Object.keys(by).sort(), start = D.start_live || ds[0], end = ds.length ? ds[ds.length - 1] : D.last_date;
+  if (D.last_date && (!end || D.last_date > end)) end = D.last_date;
+  if (!start || !end) { el.innerHTML = ''; return; }
+  var h = '<h2>실전 기록 달력</h2><p class="mut">칸마다 그날 실전 거래(옵션 포함, 견줄 대상 뺌)의 순수익률 단순 합계와, 거래마다 100만원씩 했을 때의 원을 적었습니다. 빨강 = 이익, 파랑 = 손실, 작은 글씨 = 건수. 날짜를 누르면 그날 에이전트별 합계와 거래 목록이 달력 아래에 나옵니다(한 번 더 누르면 닫힘).</p>';
+  var y = +start.slice(0, 4), m = +start.slice(5, 7) - 1, ey = +end.slice(0, 4), em = +end.slice(5, 7) - 1;
+  while (y < ey || (y === ey && m <= em)) {
+    var nd = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), cells = '', lead = true;
+    h += '<h3>' + y + '년 ' + (m + 1) + '월</h3><div class="cal" role="group" aria-label="' + y + '년 ' + (m + 1) + '월 실전 기록">' + ['월', '화', '수', '목', '금'].map(function(w){return '<div class="hd">' + w + '</div>';}).join('');
+    for (var dd = 1; dd <= nd; dd++) {
+      var dow = new Date(Date.UTC(y, m, dd)).getUTCDay(); if (dow === 0 || dow === 6) continue;
+      if (lead) { for (var k = 1; k < dow; k++) cells += '<div></div>'; lead = false; }
+      var key = y + '-' + ('0' + (m + 1)).slice(-2) + '-' + ('0' + dd).slice(-2), rs = by[key];
+      if (rs) {
+        var mn = rs.filter(function(r){return !r.base;}), s = lstat(mn);
+        cells += '<button type="button" class="cd' + (mn.length && s.sum > 0 ? ' p' : mn.length && s.sum < 0 ? ' m' : '') + '" data-d="' + key + '" aria-pressed="' + (LC.d === key) + '" aria-label="' + (m + 1) + '월 ' + dd + '일 ' + mn.length + '건 합계 ' + f(s.sum, 2) + '%"><span class="dt">' + dd + '일</span><span class="v">' + (mn.length ? sg(s.sum) : '–') + '</span><span class="wo">' + (mn.length ? won(s.sum) : '&nbsp;') + '</span><span class="n">' + mn.length + '건' + (rs.length > mn.length ? '<i class="nb" style="font-style:normal"> · 견줄 대상 ' + (rs.length - mn.length) + '</i>' : '') + '</span></button>';
+      } else {
+        var why = key < start ? '시작 전' : key > end ? '' : '거래 없음';
+        cells += '<div class="em"><span class="dt">' + dd + '일</span>' + (why ? '<span class="n">' + why + '</span>' : '') + '</div>';
+      }
+    }
+    h += cells + '</div>';
+    m++; if (m > 11) { m = 0; y++; }
+  }
+  h += '<div id="lday">' + (LC.d && by[LC.d] ? dayView(LC.d, by[LC.d]) : '<p class="mut sm">날짜를 누르면 그날 거래가 여기에 나옵니다.</p>') + '</div>';
+  el.innerHTML = h;
+  el.querySelectorAll('button.cd').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-d'); LC.d = LC.d === k ? null : k; calView(A); var nb = document.querySelector('#lcal button.cd[data-d="' + k + '"]'); if (nb) nb.focus(); }); });
+}
+function dayView(key, rs){
+  var mn = rs.filter(function(r){return !r.base;}), s = lstat(mn), g = {};
+  rs.forEach(function(r){ (g[r.agent] = g[r.agent] || {r: r, xs: []}).xs.push(r); });
+  var ag = Object.keys(g).map(function(k){ var x = lstat(g[k].xs); x.r = g[k].r; return x; }).sort(function(a, b){ return (a.r.base - b.r.base) || (b.sum - a.sum); });
+  var h = '<h3>' + md(key) + ' 실전 기록 — ' + mn.length + '건 · 합계 ' + sg(s.sum) + ' · ' + won(s.sum) + ' · 이긴 거래 ' + s.win + '건' + (rs.length > mn.length ? ' <span class="mut sm">(견줄 대상 ' + (rs.length - mn.length) + '건은 합계에서 뺌)</span>' : '') + '</h3>';
+  h += '<p class="mut sm">에이전트별 합계(합계 큰 순, 견줄 대상은 맨 아래)</p>' + tbl(['<에이전트', '<판', '<구분', '건수', '이긴 수', '합계', '100만원 기준'], ag.map(function(x){ return [esc(x.r.aname), esc(x.r.board), esc(x.r.kind), x.n, x.win, sg(x.sum), won(x.sum)]; }));
+  var ts = rs.slice().sort(function(a, b){ return ((Number(a.t_in) || 0) - (Number(b.t_in) || 0)) || String(a.agent).localeCompare(String(b.agent)); });
+  h += '<p class="mut sm">거래 목록(진입 시각 순)</p>' + tbl(['<에이전트', '<종목', '', '진입', '매도', '까닭', '순수익률', '100만원 기준'], ts.map(function(r){ return [esc(r.aname) + (r.base ? ' <span class="mut sm">(견줄 대상)</span>' : r.opt ? ' <span class="mut sm">(옵션)</span>' : ''), esc(r.name), r.side > 0 ? '매수' : '매도', hm6(r.t_in) + ' ' + lpx(r.px_in), hm6(r.t_out) + ' ' + lpx(r.px_out), esc(LWHY[r.why] || r.why || '–') + (r.late ? ' <span class="mut sm">(늦게 적음)</span>' : ''), sg(r.net), won(r.net)]; }));
+  return h;
+}
+var LCOL_A = [{k: 'aname', t: '에이전트', s: 1}, {k: 'board', t: '판', s: 1}, {k: 'kind', t: '구분', s: 1}, {k: 'n', t: '횟수'}, {k: 'wr', t: '승률'}, {k: 'sum', t: '합계'}, {k: 'won', t: '100만원 기준'}, {k: 'avg', t: '거래당 평균'}, {k: 'worst', t: '가장 나쁜 거래'}, {k: 'nd', t: '거래한 날'}];
+var LCOL_B = [{k: 'board', t: '판', s: 1}, {k: 'kind', t: '구분', s: 1}, {k: 'na', t: '에이전트 수'}].concat(LCOL_A.slice(3));
+function lcell(c, x){ switch (c.k) { case 'aname': case 'board': case 'kind': return esc(x[c.k]); case 'wr': return pc(x.wr); case 'sum': return sg(x.sum); case 'won': return won(x.sum); case 'avg': return sg(x.avg, 3); case 'worst': return sg(x.worst); default: return nn(x[c.k]) ? '–' : String(x[c.k]); } }
+function stbl(id, cols, st, xs){
+  var c0 = cols.filter(function(c){return c.k === st.k;})[0] || {}, k = st.k === 'won' ? 'sum' : st.k;
+  xs = xs.slice().sort(function(a, b){ var va = a[k], vb = b[k];
+    if (c0.s) { var r = String(va).localeCompare(String(vb), 'ko'); return st.asc ? r : -r; }
+    var na = nn(va), nb = nn(vb); if (na || nb) return (na - nb) || (b.sum - a.sum);
+    return (st.asc ? va - vb : vb - va) || (b.sum - a.sum) || (b.n - a.n); });
+  var h = '<div class="tw"><table data-st="' + id + '"><thead><tr>' + cols.map(function(c){ var on = st.k === c.k; return '<th class="sk' + (c.s ? ' l' : '') + '" tabindex="0" data-k="' + c.k + '" aria-sort="' + (on ? (st.asc ? 'ascending' : 'descending') : 'none') + '" title="눌러서 정렬">' + c.t + (on ? (st.asc ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
+  return h + xs.map(function(x){ return '<tr>' + cols.map(function(c){ return '<td' + (c.s ? ' class="l"' : '') + '>' + lcell(c, x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+}
+function tabView(A){
+  var el = document.getElementById('ltab'); if (!el) return;
+  var KS = ['전체', '주식·ETF·선물', '옵션', '견줄 대상'], rs = A.rows.filter(function(r){ return LT.kind === '전체' || r.kind === LT.kind; }), ga = {}, gb = {};
+  rs.forEach(function(r){ (ga[r.agent] = ga[r.agent] || {r: r, xs: []}).xs.push(r); var b = gb[r.board] = gb[r.board] || {xs: [], ag: {}, ks: {}}; b.xs.push(r); b.ag[r.agent] = 1; b.ks[r.kind] = 1; });
+  var xa = Object.keys(ga).map(function(k){ var s = lstat(ga[k].xs); s.aname = ga[k].r.aname; s.board = ga[k].r.board; s.kind = ga[k].r.kind; return s; });
+  var xb = Object.keys(gb).map(function(k){ var s = lstat(gb[k].xs); s.board = k; s.kind = Object.keys(gb[k].ks).join(', '); s.na = Object.keys(gb[k].ag).length; return s; });
+  var mn = A.rows.filter(function(r){return !r.base;}), T = lstat(mn), ds = A.rows.map(function(r){return r.date;}).sort();
+  var h = '<h2>실전 기록 종류별 성적(' + md(D.start_live || ds[0]) + ' ~ ' + md(ds[ds.length - 1]) + ')</h2>';
+  h += '<p class="mut">' + md(D.start_live) + ' 부터 실전 장부에 적힌 모든 모의 거래(주식·ETF·선물, 옵션, 견줄 대상)를 에이전트별·판별로 모았습니다. 칸 제목을 누르면 그 칸으로 정렬하고, 한 번 더 누르면 반대 순서가 됩니다. 합계 = 거래별 순수익률 단순 합계(복리 아님) · 100만원 기준 = 거래마다 100만원씩 했을 때의 원 · 승률 = 순수익률이 0보다 큰 거래 비율 · 가장 나쁜 거래 = 한 번에 가장 크게 잃은 거래.</p>';
+  h += '<div class="sum"><div class="card"><div class="k">견줄 대상 뺀 모든 실전 거래</div><b>' + sg(T.sum) + ' · ' + won(T.sum) + '</b><div class="d">' + T.n + '건 · 승률 ' + pc(T.wr) + ' · 거래당 평균 ' + sg(T.avg, 3) + ' · 가장 나쁜 거래 ' + sg(T.worst) + ' · ' + T.nd + '거래일</div></div></div>';
+  if (A.part) h += '<p class="note">실전 장부 전체 파일을 아직 읽지 못해 최근 줄만으로 셌습니다(확인 불가 부분 있음). 다음 저녁 계산부터 전체로 셉니다.</p>';
+  h += '<div class="bar" role="group" aria-label="구분 고르기">' + KS.map(function(k){ return '<button type="button" class="sw" data-kind="' + k + '" aria-pressed="' + (LT.kind === k) + '">' + k + '</button>'; }).join('') + '</div>';
+  h += '<h3>에이전트별(' + xa.length + '개)</h3>' + (xa.length ? stbl('a', LCOL_A, LT.a, xa) : '<p class="mut">기록 없음</p>');
+  h += '<h3>판별(' + xb.length + '개)</h3>' + (xb.length ? stbl('b', LCOL_B, LT.b, xb) : '<p class="mut">기록 없음</p>');
+  el.innerHTML = h;
+  el.querySelectorAll('button.sw[data-kind]').forEach(function(b){ b.addEventListener('click', function(){ LT.kind = b.getAttribute('data-kind'); tabView(A); var nb = document.querySelector('#ltab button.sw[data-kind="' + LT.kind + '"]'); if (nb) nb.focus(); }); });
+  el.querySelectorAll('table[data-st] th.sk').forEach(function(th){
+    var go = function(){ var id = th.closest('table').getAttribute('data-st'), st = LT[id], k = th.getAttribute('data-k'), c = (id === 'a' ? LCOL_A : LCOL_B).filter(function(x){return x.k === k;})[0] || {};
+      if (st.k === k) st.asc = !st.asc; else { st.k = k; st.asc = !!c.s; }
+      tabView(A); var nt = document.querySelector('#ltab table[data-st="' + id + '"] th[data-k="' + k + '"]'); if (nt) nt.focus(); };
+    th.addEventListener('click', go); th.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }); });
+}
+function liveView(){ if (!D) return; var A = liveAll(); calView(A); tabView(A); }
 function wire(){
   document.querySelectorAll('tr.row').forEach(function(tr){ var go = function(){ PICK = tr.getAttribute('data-id'); document.querySelectorAll('tr.row').forEach(function(x){x.classList.toggle('pick', x === tr);}); document.getElementById('detail').innerHTML = detail(); wireDetail(); try { localStorage.setItem('paper_pick', PICK); } catch (e) {} };
     tr.addEventListener('click', go); tr.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }); });
@@ -216,6 +323,7 @@ fetch('data/paper.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}
   D = j; try { PICK = localStorage.getItem('paper_pick'); } catch (e) {}
   if (!D.agents.some(function(a){return a.id === PICK;})) { var c = D.agents.filter(function(a){return !a.base && (a.champ.all.n || 0) > 0;}); PICK = (c.filter(function(a){return a.id === 'ensemble';})[0] || c[0] || D.agents[0]).id; }
   render();
+  fetch('data/live.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(L){ if (L && L.rows) { LIVE = L; liveView(); } }).catch(function(){});
   fetch('data/report.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(memo).catch(function(){});
   fetch('data/verify.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(verify).catch(function(){ verify(null); });
   fetch('data/long.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(L){ LONG = L; longView(L); }).catch(function(){});

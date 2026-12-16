@@ -34,6 +34,7 @@
 ## 3. 읽을 자료
 
 - `docs/paper/data/paper.json` — 웹판 자료 전부: `agents`(에이전트마다 `group`(main·opt) · 등급 `grade` · 등록일 `reg` · 실전 시작 `live_from` · 지금 설정 `champ`{`all`·`sel`·`test`·`p`·`q`(보정 p)·`base`·`fwd`(등록 뒤 실전 확인)} · 도전자 `chal` · 방향 진단 `diag` · 누적 `eq` · 최근 거래 `recent` · 실전 `live`), `today`, `timing`(시각별 지도), `tod`, `feedback`(넘길 것), `promotions`, `cov`(자료 범위), `live`·`live_opt`(실전 장부), `family`(함께 시험한 수), `notes`.
+- `docs/paper/data/live.json` — 실전 장부 전체(본 장부 `rows` · 옵션 장부 `opt_rows`, 칸 이름은 `cols`·`opt_cols`). `run.py` 가 저녁 계산 때 장부를 그대로 옮겨 적음(고치거나 다시 계산하지 않음). 웹판 '실전 기록 달력'·'실전 기록 종류별 성적' 표가 읽음(2026-12-16).
 - `docs/paper/data/long.json` — 12년 일별 사전 시험(에이전트마다 처음 설정·도전자의 전체·앞·뒤 구간, 연도별 표, 최근 251일 값, 견줄 값).
 - `docs/paper/data/verify.json` — 자료·체결가 대조. `docs/paper/data/report.json` — 날마다의 메모.
 - `paper/research/log.json`(연구 기록 — 무엇을 물었고 무엇이 나왔나) · `paper/research/backlog.json`(연구할 것의 줄 — 우선순위·상태). **매번 먼저 읽습니다.** 이 작업은 날마다 새로 시작하므로, 이어 가려면 이 두 파일에 적어야 합니다.
@@ -62,7 +63,7 @@
    - 새 가설은 **먼저 줄에 적고**(`backlog.json` — 가설·근거·시험 방법·어느 자료) 그다음에 시험합니다. 결과를 본 뒤 가설을 고쳐 다시 맞추지 않습니다.
 5. **수정**(하루 3개까지, 근거를 적은 것만): §7 의 방법으로 새 거래 꼴(grid 에 값 더하기)이나 새 에이전트를 더합니다. 근거가 없으면 더하지 않습니다 — 꼴을 많이 시험할수록 우연히 좋아 보이는 것이 나옵니다(그래서 통과에 등록 뒤 실전 확인이 있습니다). 더한 것은 그날 계산부터 `registry.json` 에 등록일이 적히고, 실전 기록은 다음 거래일부터 쌓입니다. 일별 신호를 쓰는 에이전트는 `paper/long.py` 의 `LONG_IDS` 에도 넣어 12년 사전 시험을 받게 합니다.
 6. **공조**(§6): 넘길 것을 넘기고(하루 4건까지), 넘긴 것의 결과를 따라가고, 다른 에이전트가 만든 새 값(예: 검증단의 장중 방향 확률)을 에이전트로 받아 씁니다. 메모의 `collab` 에 "누구에게 무엇을 바라는지"를 적습니다 — 검증단·업그레이드·수리 에이전트가 날마다 읽습니다.
-7. **게시**: claude.ai 대시보드(artifact slug `9cca2ff0-6f4b-4ca2-ad58-5dbca7515689`, 파일로 게시한 페이지)를 갱신합니다 — `mcp__claude-artifacts__get_artifact` 로 version 을 읽고 `mcp__claude-artifacts__publish_files` 를 files = `index.html`(`docs/paper/index.html`)·`data/paper.json`·`data/report.json`·`data/verify.json`·`data/long.json`(있을 때)으로 한 번 부릅니다(파일은 `/home/claude` 아래로 복사해서, title·icon 은 넣지 않음, 충돌이면 version 을 다시 읽고 한 번만 재시도). 웹판(`docs/paper/`)과 claude.ai 대시보드는 항상 같은 파일입니다.
+7. **게시**: claude.ai 대시보드(artifact slug `9cca2ff0-6f4b-4ca2-ad58-5dbca7515689`, 파일로 게시한 페이지)를 갱신합니다 — `mcp__claude-artifacts__get_artifact` 로 version 을 읽고 `mcp__claude-artifacts__publish_files` 를 files = `index.html`(`docs/paper/index.html`)·`data/paper.json`·`data/report.json`·`data/verify.json`·`data/long.json`(있을 때)·`data/live.json`(실전 장부 전체 — 달력·종류별 성적 표, 있을 때)으로 한 번 부릅니다(파일은 `/home/claude` 아래로 복사해서, title·icon 은 넣지 않음, 충돌이면 version 을 다시 읽고 한 번만 재시도). 웹판(`docs/paper/`)과 claude.ai 대시보드는 항상 같은 파일입니다.
 8. **메모와 알림**: `docs/paper/data/report.json` 맨 앞에 오늘 메모를 더해 push 합니다(§5, 최근 30건만). 이 커밋에 진행 표시(끝)를 함께 넣습니다(8-1절). 금요일 메모에는 한 주 요약(등급 수·실전 합계·바뀐 설정·넘긴 것·연구에서 나온 것)을 함께 적습니다. 카카오톡은 ① 설정이 자동으로 바뀐 날 · 장부 지문이 어긋난 날(둘 다 워크플로가 스스로 보냄) ② 계산이 이틀 연속 실패한 날뿐입니다(연구소 계열 알림은 "전보다 나은 결과가 나올 때만"). ②는 `alerts/paper.txt` 에 알릴 글(첫 줄 `[모의투자 연구소] …`, 5줄 안)을 써서 push 하면 `paper` 워크플로가 계산 없이 카카오톡만 보냅니다. 그 밖에는 `alerts/paper.txt` 를 건드리지 않습니다(올리면 카카오톡이 나갑니다).
 
 ### 주말 순서(계산 없음 — 연구와 공조만)
@@ -172,3 +173,4 @@
 - 2026-12-11 밀린 할 일 묶음 시험(시험 가지 `paper-research-1211`, 실행 48713994369, 결과 `paper/research/batch_1211.json`): R-28·R-30 내림 · R-24·R-29 끝 · R-25·R-27·R-32·R-33 기다림(사용자 결정·자료) · R-26·R-31 진행 · R-35(외국인 순매수 → 다음 날 장중) 새로 적음. 사용자에게 넘긴 결정: R-25 변동성 맞춤 크기(위험 대비 나아짐 없음) · R-32 FOMC 다음 날 쉬기(9일) · R-31 한도 값 · R-33 기준.
 - 2026-12-13 일요일 공조 점검: 넘긴 것 3건(J-1205-P1·J-1207-P1 통과 못 함 · U-1211-11 처리 끝). 연구소 실험 가지 15개를 main 과 견줘 목록을 남김(`paper/research/branches_1213.json` — 지워도 됨 12 · 보관 태그 뒤 3) — 업그레이드 U-1213-6 용. R-39: 12/15 완충 값 반영은 연구소와 무관(08:10·20:10판 이름의 에이전트는 원자료만 씀). 10시 개장일은 엔진이 10:00 첫 봉 시가에 들어가거나 거래를 건너뜀.
 - 2026-12-15 R-42: 테마 대장주(시가총액 최대)를 지난 날 다시 고를 때 지금 구성표(theme/data/themes.json, 매일 07:26 갱신)를 써서, 순서가 뒤집히면 실전 장부에 같은 결정의 늦은 줄이 하나 더 붙었음(12/07 theme_eve 롯데지주 · 12/14 theme 대한항공 — 장부는 그대로 둠). 고침: take_snapshot 이 테마별 시가총액 순서(tlead, 상위 4)를 찍고 theme_picks 가 찍어 둔 날은 그것으로 고름 · 종목 에이전트의 늦은 줄은 같은 날·같은 근거 줄이 있거나 N 줄이 차 있으면 건너뜀(로그 "늦은 줄 건너뜀"). 찍어 둔 순서는 12/17 거래부터.
+- 2026-12-16 사용자 요청(실전 기록 날짜별 달력 + 12/07 부터 모든 모의 투자 종류별 수익성·승률·횟수 정렬 표, 에이전트 성적표 위): `run.py` 가 실전 장부 전체를 `docs/paper/data/live.json` 으로 내보내고(paper.json 의 `live.rows` 는 최근 200줄만이라 따로 둠), 웹판에 달력(칸 = 견줄 대상 뺀 그날 합계 %·100만원 기준 원·건수, 누르면 에이전트별 합계 + 거래 목록)과 에이전트별·판별 정렬 표(구분: 주식·ETF·선물 / 옵션 / 견줄 대상)를 더함. 장부·등급·기준은 그대로.
