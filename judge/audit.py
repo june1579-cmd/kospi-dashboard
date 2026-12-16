@@ -320,6 +320,14 @@ def main():
         D['ev_nfp'] = np.where(~np.isnat(a1) & (nfp[jj] >= a0) & (nfp[jj] < a1), 1.0, 0.0)   # 오늘~대상일 사이에 미국 고용 발표(첫 금요일 밤)
     except Exception as e: print('일정 변수 만들기 실패', repr(e)[:200], flush=True); D['ev_opx'] = np.nan; D['ev_nfp'] = np.nan
     D['park1'] = 100 * np.log(D['h'] / D['l']); D['park5'] = D['park1'].rolling(5).mean(); D['absown'] = D['own'].abs()
+    try:                                                                  # J-1206-1(2026-12-16 검증단): 옵션 기울기 = 풋 평균 − 콜 평균 내재변동성(KRX, 그날 장 마감 뒤 19시 수집 → 다음 날 아침 판이 아는 값)
+        v_ = pd.read_csv(os.path.join(a.deriv, 'iv_daily.csv'), encoding='utf-8-sig', dtype=str); v_['date'] = v_['BAS_DD'].astype(str).str[:10].str.replace('/', '-')
+        v_ = v_.drop_duplicates('date', keep='last').set_index('date').sort_index()
+        pv_ = pd.to_numeric(v_['PUT_AVG_IMP_VOLT'], errors='coerce').where(lambda x: x > 0); cv_ = pd.to_numeric(v_['CALL_AVG_IMP_VOLT'], errors='coerce').where(lambda x: x > 0)
+        sk_ = (pv_ - cv_).reindex(D.index)
+        D['skew_d'] = sk_ - sk_.shift(1).rolling(250, min_periods=120).mean()   # '유난히' = 지난 250일 평균(그날 앞까지)보다 얼마나 큰가
+        print('옵션 기울기 있는 날', int(D['skew_d'].notna().sum()), flush=True)
+    except Exception as e: print('옵션 기울기 만들기 실패', repr(e)[:200], flush=True); D['skew_d'] = np.nan
     us, us_note = us_feats(D, a.us)
     print('자료', idx[0], '~', idx[-1], n, '일 · 미국선물 아침 값 있는 날', int(D['nq_am'].notna().sum()), us_note or '', flush=True)
     res = dict(meta=dict(built=pd.Timestamp.now(tz='Asia/Seoul').strftime('%Y-%m-%d %H:%M KST'), data=[str(idx[0]), str(idx[-1])], n=n, seed=SEED, criteria_sha=csha[:16],
@@ -460,6 +468,10 @@ def main():
         for t in ('eve', 'pre'):
             for side, y_ in (('up', 'S_up_c'), ('dn', 'S_dn_c')):
                 chall('일정 변수(옵션 만기일·미국 고용 발표 밤) 추가', t, y_, side, [], ['ev_opx', 'ev_nfp'], why='예정된 일이 있는 날의 큰 변동(J-1206-2)')
+    # 도전자 J-1206-1(2026-12-16 검증단): 옵션 기울기(풋 − 콜 내재변동성, 지난 250일 평균 대비)를 저가 쪽 폭 계산에 더함 — 아침 판(06:50·08:50·09:10)
+    if D['skew_d'].notna().sum() > 1500:
+        for t in ('pre', 'fo', 'post'):
+            chall('옵션 기울기(풋−콜 변동성, 250일 평균 대비) 저가 폭에 추가', t, 'S_dn_c', 'dn', [], ['skew_d'], why='아래쪽 꼬리를 옵션 시장이 먼저 값을 매기는가(J-1206-1)')
     # 도전자 J-1205-P1(2026-12-07 검증단, 모의투자 연구소 제안): 시가→종가(장중) 방향
     #   ① 판마다 같은 입력으로 목표만 '시가 대비 종가'로 바꾼 방향 확률이 지난 250일 시가→종가 상승 비율(기준선)보다 나은가
     #   ② 06:50판 입력에 시가 갭(크기·방향)을 더한 장중 방향(= 09:10 에 낼 수 있는 값)이 갭 없는 꼴보다 나은가
