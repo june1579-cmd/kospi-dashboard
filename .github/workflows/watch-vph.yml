@@ -12,6 +12,8 @@ on:
     inputs:
       days: {description: '다시 돌릴 날(쉼표로, 예: 2026-12-14,2026-12-15) — 비우면 지금 중계 값만 저장', default: ''}
       force: {description: '1 = 실시간으로 쌓은 값(live)이 있어도 다시 돌린 값으로 덮음', default: '0'}
+      codes: {description: '이 종목만 저장(쉼표, 비우면 전부)', default: ''}
+      adv: {description: '평균 거래대금 보충 JSON {"종목": 원} — 중계에 없는 종목만', default: ''}
 permissions:
   contents: write
 concurrency:
@@ -26,6 +28,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       DAYS: ${{ github.event.inputs.days || '' }}
       FORCE: ${{ github.event.inputs.force || '0' }}
+      CODES: ${{ github.event.inputs.codes || '' }}
+      ADV: ${{ github.event.inputs.adv || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -49,7 +53,8 @@ jobs:
         run: |
           python xray/vph.py --selftest | tail -1
           A=""; [ -n "$DAYS" ] && A="--days $DAYS --un $RUNNER_TEMP/un --xd $RUNNER_TEMP/xd"; [ "$FORCE" = 1 ] && A="$A --force"
-          python xray/vph.py $A
+          [ -n "$CODES" ] && A="$A --codes $CODES"
+          python xray/vph.py $A --adv "$ADV"
       - name: 저장(main)
         run: |
           [ -z "$(git status --porcelain -- docs/watch/data/vph)" ] && { echo "바뀐 것 없음"; exit 0; }

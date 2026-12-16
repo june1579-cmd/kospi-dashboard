@@ -1085,6 +1085,7 @@ XL = XRLive()
 XB_DEF = {'m': 'a', 'v': 0, 'n': 5}
 XB_OLD = {'m': 'p', 'v': 0.05, 'n': 10}
 XB_FAVG = 60
+XB_KEEP = 1800                          # 2026-12-16 목록에서 빠진 종목 장부를 지우기 전 기다리는 초(XRBoard.set_want)
 XS = {'xs': {}, 'rt': {'m': 0, 'list': [], 'off': []}, 'v': None, 'at': 0.0, 'need': True, 'ok': False}   # rt.m = 1 이면 관리 목록(2026-12-13), 0 이면 아직 못 읽음 → 위쪽 40칸
 
 
@@ -1130,6 +1131,7 @@ class XRBoard(XRLive):
         super().__init__(clock)
         self.lk = threading.RLock(); self.want = set(); self.cfg = {}; self.adv = {}; self.adv_try = {}; self.hc = {}; self.cache = {}; self.t_up = {}; self.err = 0
         self.pa_seed = {}                 # 2026-12-14 세력 매수 가격 — 앞 작업이 보낸 오늘 값(토막이 바뀌어도 이어 쌓음)
+        self.gone = {}                    # 2026-12-16 목록에서 빠진 때 — XB_KEEP 동안 장부를 지우지 않음(set_want 머리말)
 
     def boot(self):
         try:
@@ -1142,10 +1144,24 @@ class XRBoard(XRLive):
     def on_err(self, e): self.err += 1; S.ws['xb_why'] = type(e).__name__
 
     def set_want(self, codes):
+        """2026-12-16 사용자 "삼성전자 이외에는 최근 3일간 데이터가 없어?" 확인: 엑스게이트·아이씨티케이 장부가 장중에 몇 번 통째로 지워져(xb n 8/want 10)
+        그날 세력 매수 가격·매물대 세력 체결이 0부터 다시 쌓였고, 그 탓에 평균 거래대금도 판에 안 실려 지난 날 다시 계산(xray/vph.py)에서도 세력 값이 비었다.
+        → 목록(통합 체결 '등록')에서 빠진 종목의 장부를 바로 지우지 않고 XB_KEEP(30분) 동안 둔다. 빠진 동안은 값을 받지 않고 판의 지금 값(xf)에서도 뺀다.
+          다시 들어오면 처음 호가에서 앞뒤 누적 거래량이 안 맞아 덩어리 장부만 다시 맞추고(analyze.Stock resync — 원래 끊김 처리), 세력 체결 장부(pb)는 이어 쌓는다.
+          등록 수·한국투자 호출은 그대로. 빠지고 들어올 때마다 작업 기록에 한 줄(원인 확인용)."""
         with self.lk:
-            codes = set(codes)
-            for c in [c for c in self.st if c not in codes]:            # 빠진 종목 — 장부를 지움(다시 넣으면 처음부터)
+            codes = set(codes); tnow = time.time()
+            back = sorted(c for c in codes if c in self.gone)
+            for c in back: self.gone.pop(c, None)
+            left = []
+            for c in [c for c in self.st if c not in codes]:
+                if c not in self.gone: self.gone[c] = tnow; left.append(c)
+                if tnow - self.gone[c] < XB_KEEP: continue
                 for d_ in (self.st, self.tq, self.bq, self.rt, self.cache, self.t_up, self.sent): d_.pop(c, None)
+                self.gone.pop(c, None); log('입출강도 장부 지움(목록에서 30분 넘게 빠짐)', c)
+            for c in [c for c in self.gone if c not in self.st]: self.gone.pop(c, None)
+            if left: log('입출강도 목록에서 빠짐(장부는 30분 둠)', left, '· 목록', len(codes))
+            if back: log('입출강도 목록에 다시 들어옴(장부 이어 씀)', back)
             self.want = codes
 
     def _new(self, c):
@@ -1223,6 +1239,7 @@ class XRBoard(XRLive):
         out = {}
         with self.lk:
             for c in list(self.st):
+                if c not in self.want: continue          # 2026-12-16 빠진 동안은 판에서 뺌(장부는 30분 둠)
                 try: self.drain(c)
                 except Exception as e: self.on_err(e); continue
                 o = self.one(c)
@@ -1290,7 +1307,8 @@ class XRBoard(XRLive):
 
     def status(self):
         return {'on': self.ok, 'why': self.why, 'n': len(self.st), 'want': len(self.want), 'adv': sum(1 for a in self.adv.values() if a.get('day') == now().date().isoformat()),
-                'hc': dict(self.hc), 'err': self.err, 'cfg_v': XS.get('v')}
+                'hc': dict(self.hc), 'err': self.err, 'cfg_v': XS.get('v'), 'gone': len(self.gone),
+                'advv': {c: round(a['adv']) for c, a in sorted(self.adv.items()) if a.get('adv')}}     # 2026-12-16 종목별 평균 거래대금 — 지난 날 다시 계산(xray/vph.py)이 씀
 
 
 XB = XRBoard()

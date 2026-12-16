@@ -11,9 +11,12 @@ src: live   = 수집 작업이 그날 실시간으로 쌓아 화면에 보인 �
      krx    = 통합 원문이 없는 날(2026-12-11)만: X-Ray 검증 기록(xray-data 가지 rec/날짜 — 검증 종목의 KRX 호가·체결)으로 다시 돌림(넥스트레이드 체결은 없음)
   · 다시 돌릴 때 세력 기준은 '지금' 설정(중계 /xs)과 지금 한 달 평균 거래대금(중계 q 글 xf.adv)을 씀 — 그날 값이 따로 남아 있지 않아서. 추정으로 채우지 않고 src 로 구분해 둠.
   · live 값이 있는 날은 다시 돌린 값으로 덮지 않음(--force 일 때만). 한국투자 호출 없음(키 한도·다른 수집에 영향 없음).
+  · mix = 그날 화면 값(live)에 세력 체결이 비거나 반도 안 될 때(수집 작업 장부가 장중에 지워졌던 날 — 2026-12-16 엑스게이트·아이씨티케이) 다시 돌린 값과 값마다 큰 쪽으로 합침.
+  · 평균 거래대금: 중계 q 글 xf.adv → 없으면 st.xb.advv(2026-12-16~) → 없으면 --adv '{"종목": 원}'(작업 기록의 '평균 거래대금' 줄 값).
 
   python xray/vph.py                                   지금 중계가 기억한 오늘 표를 저장(live)
   python xray/vph.py --days 2026-12-14,2026-12-15 --un <un 파일 폴더> [--xd <xray-data 사본>]   그날을 다시 돌림
+  python xray/vph.py --days … --un … --codes 356680,456010 [--adv '{"356680": 121300000000}']        그 종목만 다시 돌려 저장
   python xray/vph.py --selftest
 """
 import argparse, glob, gzip, json, os, sys, time, urllib.request
@@ -41,6 +44,9 @@ def ok_item(it):
         n = len(it['p'])
         return n > 0 and all(len(it[k]) == n for k in ARR) and all(it['p'][i] > it['p'][i + 1] for i in range(n - 1))
     except (TypeError, KeyError): return False
+
+
+def fsum(it): return sum(it.get('fb') or []) + sum(it.get('fs') or [])
 
 
 def merge_max(a, b):
@@ -73,10 +79,15 @@ class Store:
         new.update(ac=it.get('ac'), fr=it.get('fr'), src=src, at=datetime.now(KST).strftime('%Y-%m-%d %H:%M'))
         if it.get('th'): new['th'] = it['th']
         if old and not force:
-            if old.get('src') == 'live' and src != 'live': return 'keep'            # 실시간으로 쌓은 값이 있으면 다시 돌린 값으로 덮지 않음
-            if old.get('src') == 'live' and src == 'live':
-                new = merge_max(old, new); new.update(src='live', at=datetime.now(KST).strftime('%Y-%m-%d %H:%M'))
-                if all(old.get(k) == new.get(k) for k in ARR): return 'same'
+            at = datetime.now(KST).strftime('%Y-%m-%d %H:%M'); osrc = old.get('src')
+            if osrc in ('live', 'mix') and src not in ('live', 'mix'):           # 실시간으로 쌓은 값이 있으면 다시 돌린 값으로 덮지 않음 —
+                if fsum(new) > 0 and fsum(old) < 0.5 * fsum(new):                #   다만 그날 세력 체결이 비었거나 반도 안 되면(장부가 지워졌던 날) 값마다 큰 쪽으로 합침
+                    new = merge_max(old, new); new.update(src='mix', at=at, th=old.get('th') or it.get('th'))
+                else: return 'keep'
+            elif osrc in ('live', 'mix') or (src == 'live' and fsum(old) > 0 and fsum(new) < 0.5 * fsum(old)):   # live 끼리, 또는 다시 돌린 값 위에 세력이 빈 live
+                keep = 'mix' if (osrc == 'mix' or (osrc not in ('live', 'mix') and src == 'live')) else 'live'
+                new = merge_max(old, new); new.update(src=keep, at=at, th=it.get('th') or old.get('th'))
+                if all(old.get(k) == new.get(k) for k in ARR) and old.get('src') == keep: return 'same'
         f['days'][day] = new; self.changed.add(c); return 'put'
 
     def save(self):
@@ -214,14 +225,18 @@ def load_rt():
     return rt
 
 
-def replay(store, days, un, xd, force):
+def replay(store, days, un, xd, force, codes=None, adv_in=None):
     rt = load_rt()
     try:
         xs = (get(f'/xs?ch={CH}').get('xs')) or {}
-        adv = {c: v.get('adv') for c, v in ((get(f'/last?ch={CH}').get('q') or {}).get('xf') or {}).items() if isinstance(v, dict)}
+        q = get(f'/last?ch={CH}').get('q') or {}
+        adv = {c: (((q.get('st') or {}).get('xb') or {}).get('advv') or {}).get(c) for c in (((q.get('st') or {}).get('xb') or {}).get('advv') or {})}
+        adv.update({c: v.get('adv') for c, v in (q.get('xf') or {}).items() if isinstance(v, dict) and v.get('adv')})
     except Exception as e:
         log('지금 세력 기준을 못 읽음 — 다시 돌리지 않음', type(e).__name__); return 1
-    log('지금 세력 기준', xs, '· 평균 거래대금 아는 종목', sum(1 for a in adv.values() if a))
+    for c, v in (adv_in or {}).items():
+        if not adv.get(c): adv[c] = float(v)
+    log('지금 세력 기준', xs, '· 평균 거래대금 아는 종목', sum(1 for a in adv.values() if a), '·', {c: round(a / 1e8, 1) for c, a in sorted(adv.items()) if a and (not codes or c in codes)})
     for day in days:
         paths = sorted(glob.glob(os.path.join(un, f'un_{day}_*.csv.gz'))) if un else []; src = 'replay'
         groups = job_groups(paths, lambda b: b.split('_')[2])
@@ -230,9 +245,12 @@ def replay(store, days, un, xd, force):
             groups = job_groups(paths, lambda b: b.split('_')[1].split('.')[0])
         if not groups: log(day, '원문 없음 — 확인 불가'); continue
         t0 = time.time(); items, n, err = replay_day(rt, groups, xs, adv); st = defaultdict(int)
-        for c, it in items.items(): st[store.put(c, day, it, src, force)] += 1
+        for c, it in items.items():
+            if codes and c not in codes: continue
+            st[store.put(c, day, it, src, force)] += 1
         log(day, src, '파일', len(paths), '· 작업', len(groups), '· 줄', n, '· 종목', len(items), '· 저장', dict(st), '· 계산 오류', err, f'· {time.time() - t0:.0f}초')
-        for c, it in sorted(items.items())[:12]:
+        for c, it in sorted(items.items())[:60]:
+            if codes and c not in codes: continue
             tv = sum(it['v']); log('  ', c, '값', len(it['p']), '· 거래', tv, f"({tv / it['ac'] * 100:.0f}%)" if it.get('ac') else '', '· 세력 매수', sum(it['fb']), '매도', sum(it['fs']), '· 기준', it.get('th'))
     return 0
 
@@ -252,8 +270,17 @@ def selftest():
     ok(s.put('X', '2026-12-15', b, 'live') == 'same', '같으면 그대로')
     ok(s.put('X', '2026-12-16', {'p': [1, 2], 'v': [1, 1], 'b': [0, 0], 's': [0, 0], 'fb': [0, 0], 'fs': [0, 0]}, 'live') == 'bad', '값 순서가 틀리면 버림')
     ok(s.put('X', '2026-12-15', a, 'replay', force=True) == 'put' and s.code('X')['days']['2026-12-15']['src'] == 'replay', '--force 면 덮음')
+    z = {'p': [300, 200], 'v': [7, 10], 'b': [7, 1], 's': [0, 9], 'fb': [0, 0], 'fs': [0, 0], 'ac': 40, 'fr': '0800'}
+    r_ = {'p': [300, 200], 'v': [7, 9], 'b': [7, 1], 's': [0, 9], 'fb': [3, 1], 'fs': [0, 4], 'ac': 40, 'fr': '0800', 'th': 99}
+    ok(s.put('Y', '2026-12-16', z, 'live') == 'put' and s.put('Y', '2026-12-16', r_, 'replay') == 'put', '세력이 빈 live 위에 다시 돌린 값 → 합침')
+    m = s.code('Y')['days']['2026-12-16']
+    ok(m['src'] == 'mix' and m['fb'] == [3, 1] and m['fs'] == [0, 4] and m['v'] == [7, 10] and m['th'] == 99, f'mix: 세력은 다시 돌린 값, 거래량은 큰 쪽 {m}')
+    ok(s.put('Y', '2026-12-16', z, 'live') == 'same' and s.code('Y')['days']['2026-12-16']['src'] == 'mix', '그 뒤 세력이 빈 live 가 와도 mix 유지')
+    ok(s.put('Y', '2026-12-16', r_, 'replay') == 'keep', '같은 다시 돌린 값은 그대로')
+    s.put('Z', '2026-12-16', r_, 'replay'); ok(s.put('Z', '2026-12-16', z, 'live') == 'put' and s.code('Z')['days']['2026-12-16']['src'] == 'mix' and s.code('Z')['days']['2026-12-16']['fb'] == [3, 1], '다시 돌린 값 위에 세력이 빈 live → 합침(mix)')
+    s.put('W', '2026-12-16', r_, 'replay'); ok(s.put('W', '2026-12-16', dict(r_, fb=[2, 1], fs=[0, 3]), 'live') == 'put' and s.code('W')['days']['2026-12-16']['src'] == 'live', '세력이 제대로 있는 live 는 그대로 덮음')
     n, days = s.save(); idx = json.load(open(os.path.join(d, 'index.json')))
-    ok(n == 1 and idx['days'] == ['2026-12-15'] and idx['codes'] == {'X': ['2026-12-15']} and os.path.exists(os.path.join(d, 'X.json')), f'파일·목록 {idx}')
+    ok(n == 4 and idx['days'] == ['2026-12-15', '2026-12-16'] and idx['codes']['X'] == ['2026-12-15'] and os.path.exists(os.path.join(d, 'X.json')), f'파일·목록 {idx}')
     # 다시 돌리기: 가짜 원문(두 작업이 겹침) → 같은 체결을 두 번 세지 않음
     un = tempfile.mkdtemp()
     def w(name, rows):
@@ -278,10 +305,14 @@ def main():
     ap.add_argument('--days', default=''); ap.add_argument('--un', default=''); ap.add_argument('--xd', default='')
     ap.add_argument('--force', action='store_true'); ap.add_argument('--out', default=OUT); ap.add_argument('--selftest', action='store_true')
     ap.add_argument('--no-snapshot', action='store_true')
+    ap.add_argument('--codes', default='', help='이 종목만 저장(쉼표)'); ap.add_argument('--adv', default='', help='평균 거래대금 보충 JSON {"종목": 원}')
     A = ap.parse_args()
     if A.selftest: return selftest()
     store = Store(A.out); days = [d.strip() for d in A.days.split(',') if d.strip()]
-    if days: replay(store, days, A.un, A.xd, A.force)
+    codes = {c.strip() for c in A.codes.split(',') if c.strip()} or None
+    try: adv_in = json.loads(A.adv) if A.adv.strip() else None
+    except ValueError: log('--adv 가 JSON 이 아님 — 무시'); adv_in = None
+    if days: replay(store, days, A.un, A.xd, A.force, codes, adv_in)
     if not A.no_snapshot:
         try: snapshot(store)
         except Exception as e: log('중계 값 읽기 실패 — 오늘 표는 다음 예약 때', type(e).__name__, str(e)[:80])
