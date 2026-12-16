@@ -190,7 +190,7 @@ const OPEN=9*3600, CLOSE=15*3600+30*60, MEND=15*3600+20*60;
 let RBF={}, NA=null;   // RBF = 오늘 판 파일 원본(06:50판·08:50판·09:10판), NA = 프리마켓(8시) 기준 식·검증(data/nxt_anchor.json)
 let RB=null, RL=null;   // 장중 고점·저점: RB = 장중 도달 확률 판 파일(웹판에서만 직접 읽음), RL = 지금판 실시간
 let V=null, T='kospi', selH=1, px={S:null,F:null,ts:0,age:{}}, rtMsg=0, ws=null, retry=1000, wsEver=false;
-const WEB='https://june1579-cmd.github.io/kospi-dashboard/verdict/', onWeb=/github\.io$|^localhost$|^127\./.test(location.hostname);
+const WEB='https://june1579-cmd.github.io/kospi-dashboard/verdict/', onWeb=/github\.io$|\.workers\.dev$|^localhost$|^127\./.test(location.hostname);
 const buf=[];          // 1초마다 {t,S,F} — 최근 30분
 const pend={m1:[],m10:[],m60:[],m600:[]}; let score={};
 const SK=()=>'vd-micro-'+kst().d;

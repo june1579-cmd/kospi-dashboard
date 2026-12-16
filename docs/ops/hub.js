@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var REPO = 'june1579-cmd/kospi-dashboard', GH = 'https://github.com/' + REPO, API = 'https://api.github.com/repos/' + REPO, RAW = 'https://raw.githubusercontent.com/' + REPO;
-  var WORKER = 'https://kospi-ops-hub.june1579.workers.dev', PAGES = 'https://june1579-cmd.github.io/kospi-dashboard/';
+  var WORKER = 'https://kospi-ops-hub.june1579.workers.dev', PAGES = location.pathname.indexOf('/kospi-dashboard/') === 0 ? location.origin + '/kospi-dashboard/' : 'https://kospi-web.june1579.workers.dev/kospi-dashboard/';   // 2026-12-16 웹판 잠금: 판 주소는 지금 연 주소 기준
   var KST = 9 * 36e5, MIN = 6e4, HOUR = 36e5, DAY = 864e5;
   var S = { cat: null, I: null, live: null, runs: {}, byFile: {}, cover: null, r26: null, dh: null, hb: {}, hbAt: 0, commits: null, mode: 'init', okAt: 0, rl: null, rlReset: 0,
     workerDown: false, workerRetry: 0, apiAt: 0, apiGap: 60000, rawAt: 0, hbDirectAt: 0, judged: null, saved: false };

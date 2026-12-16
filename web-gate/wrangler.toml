@@ -1,0 +1,27 @@
+# 웹판 잠금 관문(kospi-web) — 2026-12-16. 설명: web-gate/README.md · 배포: .github/workflows/web-gate.yml
+# 주소: https://kospi-web.june1579.workers.dev/kospi-dashboard/
+# 비밀값(이름만): WEB_PASSWORD(사용자가 Cloudflare 대시보드에서 직접 넣음) · SESSION_KEY(워크플로가 처음 한 번 무작위로 만듦)
+name = "kospi-web"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+keep_vars = true          # 대시보드에서 넣은 값이 배포 때 지워지지 않게(비밀번호를 '비밀'이 아닌 '글'로 넣었을 때도)
+
+[assets]
+directory = "./_site"     # build.sh 가 docs/ 를 _site/kospi-dashboard/ 로 옮겨 놓는다(옛 github.io 와 같은 경로)
+binding = "ASSETS"
+run_worker_first = true   # 모든 요청이 먼저 관문을 거친다(로그인 전에는 파일을 하나도 내보내지 않게)
+html_handling = "auto-trailing-slash"
+not_found_handling = "none"
+
+[vars]
+DOCS_TREE = ""            # 배포한 docs/ 나무 번호(워크플로가 --var 로 넣음) — /__gate/health 로 보임, 같은 docs 면 다시 배포하지 않는다
+
+[[kv_namespaces]]
+binding = "GATE_KV"       # 틀린 비밀번호 시도 셈(틀릴 때만 씀). 2026-12-16 만듦(이름 kospi-web-gate)
+id = "74f2f9fc0f72457ca36feaee4151543e"
+
+[observability]
+enabled = true
+head_sampling_rate = 0.05 # 요청 기록은 20개 중 1개만(웹판 요청이 많아 기록 한도를 아낌)

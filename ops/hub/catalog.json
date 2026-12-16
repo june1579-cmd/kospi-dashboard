@@ -115,7 +115,7 @@
  ],
  "tools": [
   {"id": "gha", "t": "GitHub Actions", "where": "GitHub 서버", "do": "워크플로가 도는 곳 — 수집·계산·게시·알림을 맡음(Claude 를 쓰지 않음)", "st": "runs"},
-  {"id": "pages", "t": "GitHub Pages(웹판)", "where": "june1579-cmd.github.io/kospi-dashboard", "do": "docs/ 의 웹판들을 공개 주소로 보여 줌 — main 에 커밋이 올라올 때마다 다시 배포(GitHub 기본 빌드)", "st": "pages", "wf": ["pages-build-deployment", "pages"]},
+  {"id": "pages", "t": "웹판(잠금 관문)", "where": "kospi-web.june1579.workers.dev/kospi-dashboard — 옛 주소 june1579-cmd.github.io/kospi-dashboard 는 새 주소로 넘김", "do": "docs/ 의 웹판들을 비밀번호로 로그인한 사람에게만 보여 줌(Cloudflare Worker kospi-web, web-gate/) — main 의 docs/ 가 바뀌면 web-gate 워크플로가 다시 올림. 옛 GitHub Pages 에는 새 주소로 넘기는 안내 쪽만(2026-12-16)", "st": "pages", "wf": ["web-gate", "pages-build-deployment", "pages"]},
   {"id": "claude", "t": "Claude 예약 작업", "where": "Claude(클라우드)", "do": "에이전트(수리·업그레이드·연구소·검증단·모의투자·AI 경고판)와 claude.ai 대시보드 게시를 맡음", "st": "claude"},
   {"id": "pc", "t": "PC 분봉 수집기", "where": "사용자 Windows PC (kis/pc/collector.py)", "do": "한국투자로 과거·당일 분봉을 받고 금투협을 읽어 GitHub 로 보냄 — 알림은 pc-notify 가 카톡으로", "sched": "평일 07:50~20:10 초당 2건 이하 · 밤·주말 그대로 (12/09 승인 — PC 반영은 사용자)", "st": "pc", "wf": ["pc-notify", "pc-watchdog", "kofia-pc"]},
   {"id": "kis", "t": "한국투자 Open API", "where": "한국투자증권 (조회만 · 주문 없음)", "do": "시세·분봉·투자자별·옵션 조회 — 토큰은 하루 한 번 받아 보관함(kis-token 가지)에서 꺼내 씀", "sched": "토큰 06:10 · 12:40 보정", "st": "kis", "wf": ["kis-token", "kis-rate-recheck"]},
@@ -165,7 +165,7 @@
    {"id": "a-judge", "lane": "an", "t": "예측 검증단", "sub": "채점 17:51 · 검토 18:37", "wf": ["judge"], "agent": "judge", "g": ["예측·채점 기록"], "link": "judge/"},
    {"id": "a-paper", "lane": "an", "t": "모의투자 연구소", "sub": "계산 21:11 · 연구 21:37", "wf": ["paper"], "agent": "paper", "g": ["모의투자 연구소"], "link": "paper/"},
    {"id": "a-lab", "lane": "an", "t": "연구소", "sub": "대시보드 연구소 · 통합 예측", "wf": ["lab-ledger", "uni-lab"], "agent": "lab", "link": "research/"},
-   {"id": "o-web", "lane": "out", "t": "웹판", "sub": "GitHub Pages · 모든 판", "tool": "pages", "wf": ["pages-build-deployment"]},
+   {"id": "o-web", "lane": "out", "t": "웹판", "sub": "잠금 관문(kospi-web) · 모든 판", "tool": "pages", "wf": ["web-gate", "pages-build-deployment"]},
    {"id": "o-watch", "lane": "out", "t": "관심 100칸", "sub": "실시간 칸 · 목표가 알림", "wf": ["watch-rt", "watch-alert"], "link": "watch/"},
    {"id": "o-claude", "lane": "out", "t": "claude.ai 대시보드", "sub": "Claude 게시 작업", "agent": "publish"},
    {"id": "o-kakao", "lane": "out", "t": "카카오톡", "sub": "알림 워크플로", "tool": "kakao", "wf": ["ops-notify", "ai-board-alert", "pc-notify", "usx-alert"]}

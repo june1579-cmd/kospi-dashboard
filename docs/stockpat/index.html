@@ -166,7 +166,7 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 (function(){
 'use strict';
 var REPO='june1579-cmd/kospi-dashboard', RAWW='https://raw.githubusercontent.com/'+REPO+'/stockpat-web/';
-var S=null, rows=[], C={}, F={g:'all',q:'',sort:'z_main'}, SEL=null, DET={}, PINS=[], WEB=/github\.io$/.test(location.hostname), ART=null;
+var S=null, rows=[], C={}, F={g:'all',q:'',sort:'z_main'}, SEL=null, DET={}, PINS=[], WEB=/github\.io$|\.workers\.dev$/.test(location.hostname), ART=null;
 var RT={host:'kospi-rt-relay.june1579.workers.dev',ws:null,retry:1500,tick:null,relay:false,timer:null,saved:null,map:{}};
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}

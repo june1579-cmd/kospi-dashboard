@@ -387,7 +387,7 @@ function start(j){S=j;
   ['f-tf','f-grade','f-target','f-scope','f-active'].forEach(function(id){$(id).onchange=function(){sel.more=false;drawTheo()}});
   drawNow();drawChartAll();drawTheo();drawRstat();drawCommon();drawHelp();
   window.addEventListener('resize',function(){clearTimeout(window.__rz);window.__rz=setTimeout(drawChart,200)});
-  if(location.hostname.indexOf('github.io')>=0||location.hostname==='localhost'){sock('money',function(m){onMoney(m.tick?m:m)});sock('',onMain);sock('leadpx',onPx);poll();setInterval(poll,20000)}
+  if(location.hostname.indexOf('github.io')>=0||/\.workers\.dev$/.test(location.hostname)||location.hostname==='localhost'){sock('money',function(m){onMoney(m.tick?m:m)});sock('',onMain);sock('leadpx',onPx);poll();setInterval(poll,20000)}
 }
 fetch('data/vp.json?t='+Math.floor(Date.now()/60000),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('자료 파일 '+r.status);return r.json()}).then(start).catch(function(e){var b=$('err');b.hidden=false;b.textContent='자료를 읽지 못했습니다: '+e.message});
 })();

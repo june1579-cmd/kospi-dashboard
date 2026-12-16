@@ -34,8 +34,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # 2026-12-16 웹판 잠금(web-gate): 웹판 파일(docs/)은 잠금 관문 Worker 가 로그인한 사람에게만 내보낸다.
+      #   이 워크플로로 Pages 를 다시 배포해도 공개 주소에는 새 주소로 넘기는 안내 쪽만 올라가게 한다(docs/ 를 통째로 올리지 않음).
+      - name: 옛 주소용 안내 쪽만 모으기
+        run: mkdir -p _pages && cp web-gate/pages-stub/404.html _pages/404.html && touch _pages/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: _pages
       - id: deployment
         uses: actions/deploy-pages@v4

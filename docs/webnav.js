@@ -30,9 +30,37 @@
 // 웹판에서는 이 파일이 만든 줄만 보이게 페이지 쪽 줄을 숨긴다(html.has-webnav). 다른 코드와 변수를 나누지 않는다.
 // 다른 페이지가 기대는 이름: #webnav · .webnav(통합 결론 작은 꼴에서 숨김) · html.has-webnav. 이 파일이 바꾸는 것: <html data-theme> · localStorage 'webnav-theme'·'watch:theme'.
 // 이 파일이 만드는 것(2026-12-16~): #wn-top(오른쪽 아래 TOP 단추, 맨 끝 코드). 판의 옛 '↑'(.rv-top)는 웹판에서 숨김.
+// 2026-12-16: 웹판 잠금(web-gate — 사용자 "웹판 첫 화면만 우선 잠금 … 로그인 하기 전까지는 어떤 내용도 보이지 않도록"). 판은 잠금 관문 주소
+//   (kospi-web.june1579.workers.dev/kospi-dashboard/…)에서 열린다. 바로가기 주소는 지금 연 주소 기준(옛 github.io 에서 열려도 맞게).
+//   관문 주소에서는 1줄 끝에 '잠그기' 단추(이 기기 로그인 지우기 → 잠금 화면). 옛 주소에서 넘어올 때 실어 온 화면 설정(#kwmig=…)을 받아 넣는다
+//   (잠금 화면과 같은 규칙: 바로 앞 쪽이 옛 주소일 때만, 처음 한 번은 덮어쓰고 그 뒤로는 빈 값만 채움).
+(function () {
+  try {
+    var hs0 = location.hash ? location.hash.slice(1) : '';
+    if (/(^|&)kwmig=/.test(hs0)) {
+      var q0 = new URLSearchParams(hs0), raw0 = q0.get('kwmig'), orig0 = q0.get('kwh') || '';
+      history.replaceState(null, '', location.pathname + location.search + (orig0 ? '#' + orig0 : ''));
+      if ((document.referrer || '').indexOf('https://june1579-cmd.github.io/') === 0) {
+        var m0 = JSON.parse(raw0);
+        if (m0 && m0.v === 1 && m0.d && typeof m0.d === 'object') {
+          var first0 = !localStorage.getItem('kw:mig'), changed0 = 0;
+          Object.keys(m0.d).forEach(function (k) {
+            var v = m0.d[k]; if (typeof v !== 'string' || k.indexOf('kw:') === 0) return;
+            if ((first0 || localStorage.getItem(k) === null) && localStorage.getItem(k) !== v) { localStorage.setItem(k, v); changed0++; }
+          });
+          localStorage.setItem('kw:mig', String(Date.now()));
+          if (changed0 && !document.getElementById('webnav')) { location.reload(); return; }   // 판이 옛 설정 없이 이미 그렸으므로 한 번 다시 열기
+        }
+      }
+    }
+  } catch (e) { }
+})();
 (function () {
   if (document.getElementById('webnav')) return;
-  var BASE = 'https://june1579-cmd.github.io/kospi-dashboard/';
+  var BASE = (function () {
+    return location.pathname.indexOf('/kospi-dashboard/') === 0 && /^https?:$/.test(location.protocol) ? location.origin + '/kospi-dashboard/' : 'https://kospi-web.june1579.workers.dev/kospi-dashboard/';
+  })();
+  var GATED = /\.workers\.dev$/.test(location.hostname) || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.port === '8787');   // 잠금 관문 주소(시험: wrangler dev 8787)
   var GROUPS = [['m', '시장', 0, '시장'], ['s', '종목', 1, '종목'], ['r', '연구·운영', 1, '연구'], ['a', '보관', 1, '보관']];   // [묶음, 이름, 줄(0 위 · 1 아래), 줄 앞에 설 때 짧은 이름] — 'a' 보관(멈춘 판, 2줄 끝)
   var LINKS = [
     ['verdict/', '통합 결론', 'm'], ['watch/', '관심 100칸', 'm'], ['all/', '한번에 보기', 'm'], ['', '코스피 대시보드', 'm'], ['fo/', '선물옵션', 'm'],
@@ -73,6 +101,7 @@
     + '.webnav .wn-tb:hover{border-color:#8a93a0}'
     + '.webnav .wn-tb[aria-pressed="true"]{background:#3a414b;border-color:#c9cfd6}'
     + '.webnav .wn-tb svg{width:13px;height:13px;flex:none;display:block}'
+    + '.webnav a.wn-tb.wn-lk::after{content:none}'
     + '@media print{.webnav .wn-tb{display:none!important}}'
     + '@media (max-width:600px){.webnav{padding:6px 10px;gap:5px}.webnav a{padding:3px 10px}.webnav .wn-tb{padding:3px 9px}.webnav .wn-tb .wn-t2{display:none}}'
     + 'html.has-webnav .webnav-page{display:none!important}';
@@ -140,6 +169,13 @@
   function thUI() { var on = thCur() === 'dark'; tb.setAttribute('aria-pressed', on ? 'true' : 'false'); tb.title = on ? '검정 배경 끄기(밝은 배경으로)' : '검정 배경 켜기'; }
   thUI();
   tb.addEventListener('click', function () { thSet(thCur() === 'dark' ? 'light' : 'dark'); });
+  // 2026-12-16: '잠그기' 단추(잠금 관문 주소에서만) — 이 기기의 로그인을 지우고 잠금 화면으로. 다른 기기는 그대로.
+  if (GATED && window.top === window.self) {
+    var lb = document.createElement('a'); lb.className = 'wn-tb wn-lk'; lb.href = '/__logout'; lb.setAttribute('aria-label', '잠그기');
+    lb.title = '잠그기 — 이 기기에서 로그아웃(다시 열 때 비밀번호)';
+    lb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="wn-t2">잠그기</span>';
+    tb.parentNode.appendChild(lb);
+  }
   // 판이 직접 바꿔도(관심 100칸 '밝기' 단추) 알아채 저장·단추 모양·주소창 색을 맞춘다
   if (window.MutationObserver) new MutationObserver(function () { var t = html.getAttribute('data-theme'); if (thOk(t)) thSave(t); thUI(); thColor(); }).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
   window.addEventListener('storage', function (e) { if (e.key === TH_KEY || e.key === null) { var t = thRead(); if (t) thSet(t); } });   // 다른 창에서 바꾸면 여기도
