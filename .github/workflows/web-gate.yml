@@ -30,13 +30,16 @@ on:
         default: false
 permissions:
   contents: write
-concurrency:
-  group: web-gate
-  cancel-in-progress: false
 env:
   GATE: https://kospi-web.june1579.workers.dev
 jobs:
   gate:
+    # 앞 워크플로가 끝까지 성공한 때만(건너뜀·취소로 끝난 것은 커밋이 없음). 겹침 막기는 작업 단위로 —
+    # 건너뛴 실행이 기다리던 배포를 밀어내지 않게(한 번에 하나, 기다리는 것은 가장 새 것 하나).
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    concurrency:
+      group: web-gate
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
