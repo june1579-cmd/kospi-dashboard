@@ -5,8 +5,7 @@
 name: xray
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
-  schedule:
-    - cron: '47 7 * * 1-5'    # 16:47 KST 월~금 — 관심 100칸 낮 2 토막(16:00 끝) 기록이 올라온 뒤
+  # 2026-12-16 예약 내림(16:47 KST 월~금) — 검증이 12/11·12/14·12/15 로 끝나 새 기록이 없음(사용자 U-1213-13 ③ "선물 입출강도"). 손 실행만.
   workflow_dispatch:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
