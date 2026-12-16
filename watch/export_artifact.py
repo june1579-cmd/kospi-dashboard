@@ -3,6 +3,7 @@
 평소 갱신(예약 작업)은 이 스크립트를 돌리지 않고 파일 세 개를 그대로 올린다: index.html(= docs/watch/index.html) · data/last.json(중계 /last?ch=watch, 안 되면 watch-data 가지 last.json) ·
 data/verdict.json(= docs/verdict/data/verdict.json). 페이지가 GitHub Pages 가 아닌 곳에서 열리면 스스로 이 파일들을 읽어 '마지막 저장값' 꼴로 그린다.
 이 스크립트는 그 값을 페이지 안에 넣은 한 파일을 만들 때(손으로 확인·예비용) 쓴다.
+2026-12-16: 자세히 창의 세력 매집 기간 고르기는 data/vph/index.json·data/vph/<종목>.json(= docs/watch/data/vph/)도 읽는다 — 갱신할 때 이 파일들도 같은 경로로 함께 올린다.
 웹판(docs/watch/index.html)과 같은 페이지 코드에 마지막 저장값(watch-data 가지 last.json)과 통합 결론 요약(docs/verdict/data/verdict.json)을 넣는다.
 claude.ai 대시보드는 바깥 주소(실시간 중계·GitHub)를 읽지 못해 실시간 연결·칸 넣기/빼기는 웹판에서만 된다(페이지가 스스로 '마지막 저장값' 꼴로 그린다).
   python watch/export_artifact.py /tmp/watch_out [last.json 경로 또는 주소]   →  /tmp/watch_out/index.html

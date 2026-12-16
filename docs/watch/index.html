@@ -140,6 +140,10 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 #dt-big .xb .vpw thead th{position:sticky;top:0;background:var(--panel);text-align:right;z-index:1;font-size:9.5px}
 .wt .cell .xb .vpw tr.cur td{background-color:color-mix(in srgb,var(--sel) 18%,transparent);font-weight:600}.wt .cell .xb .vpw tr.poc td:nth-child(2){font-weight:700}
 #dt-big .xb .vpw tr.cur td{background-color:color-mix(in srgb,var(--sel) 18%,transparent);font-weight:600}#dt-big .xb .vpw tr.poc td:nth-child(2){font-weight:700}
+dialog.wd .ddays{display:flex;flex-wrap:wrap;gap:5px 6px;align-items:center;margin:6px 0 2px;font-size:12.5px}
+dialog.wd .dchip{width:auto !important;flex:0 0 auto !important;min-height:0 !important;font:inherit;font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;font-variant-numeric:tabular-nums;touch-action:manipulation}
+dialog.wd .dchip.on{background:var(--fg);color:var(--panel);border-color:var(--fg);font-weight:600}
+dialog.wd .dchip.alt{border-style:dashed;color:var(--mut)}dialog.wd .dchip.alt.on{background:color-mix(in srgb,var(--sel) 30%,transparent);color:var(--fg);border-style:solid;border-color:var(--sel)}
 dialog.wd .szrow{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0;align-items:center}dialog.wd .szrow label{display:inline-flex;align-items:center;gap:4px}
 .wt .cell{-webkit-touch-callout:none}
 .wt .cell.drag-src{opacity:.35}
@@ -781,28 +785,85 @@ function ivHTML(key) {
 }
 // 세력 매수 가격(2026-12-14 사용자 "세력 매수 가격 분석 추가") — 오늘 호가에 깔려 있다가 체결된 세력 주문(종목별 기준 이상)의 값별 수량. 세력이 깔아 둔 매수 주문이 체결 = 세력이 산 값.
 // 평균 매수가·평균 매도가(수량으로 무게를 둔 평균)와 지금 값의 차이, 많이 산 값 5개, 지금 호가에 남은 세력 매수 주문. 앞으로의 등락은 계산하지 않음(사실 기록만).
-function paHTML(key, o) {
-  const a = PA[key], tip = '오늘 호가에 깔려 있다가 체결된 세력 주문(종목별 세력 기준 이상 · 설정한 호가 단계 안)의 값별 수량 — 시장가로 한 번에 사들인 쪽은 주문 크기를 알 수 없어 담지 못함 · 15초마다 · 참고용, 투자 권유 아님';
+// ── 세력 매집 기간 고르기(2026-12-16 사용자 "데이터가 있는 기간부터 세력 매집 내용 기간 확장해서 그래프에서 선택할수 있도록 추가, 3일간 세력 평균 매수가 매도가 최다 거래"
+//    → 고른 것: 날짜 직접 고르기 "선택한 날짜만 볼수도 있고 선택한 날 전체를 합쳐 볼수도 있고" · 오늘 가격 선 + 기간 누적 선·막대 · 자세히 창 전체) ──
+// 지난 날 표는 data/vph/<종목>.json(xray/vph.py — 매일 장 마감 뒤 그날 화면 값 그대로 저장, 그 전 날은 원문을 같은 계산으로 다시 돌림). 오늘은 실시간 값(VP·PA).
+// 고른 날이 오늘 하나면 예전 그대로, 아니면 고른 날의 값별 수량을 더해 평균 매수·매도가(= Σ값×세력 체결 ÷ Σ세력 체결)·최다 거래·매물대를 다시 계산. 사실 기록만(앞으로의 등락은 계산하지 않음).
+let VPHI = null, VPHI_AT = 0; const VPH = {}, DSEL = {days: null, multi: false};
+const dWd = (d) => '일월화수목금토'[new Date(d + 'T12:00:00Z').getUTCDay()];
+async function vphEnsure(key) {
+  try {
+    if (!VPHI || Date.now() - VPHI_AT > 600000) { VPHI_AT = Date.now(); const r = await fetch('data/vph/index.json', {cache: 'no-cache'}); if (r.ok) { const j = await r.json(); if (j && j.codes) VPHI = j; } }
+    if (!VPHI || !VPHI.codes[key] || (VPH[key] && VPH[key]._asof === VPHI.asof)) return;
+    const r = await fetch(`data/vph/${encodeURIComponent(key)}.json`, {cache: 'no-cache'}); if (!r.ok) return;
+    const j = await r.json(); if (!j || !j.days) return; j._asof = VPHI.asof; VPH[key] = j;
+    if (detIdx != null && (cells[detIdx] || {}).c === key) { vpSelReset(); renderDetail(true); }
+  } catch (e) {}
+}
+function vpSelReset() { const m = $('dt-big') && $('dt-big').querySelector('[data-d="m"]'); if (m) { m._h = null; m._sc = false; } detDrawn = 0; }
+function vpView(key) {
+  const hist = (VPH[key] || {}).days || {}, liveOk = !!(VP[key] && Array.isArray(VP[key].p) && VP[key].p.length && VPD), live = liveOk ? VPD : null;
+  const avail = [...new Set([...Object.keys(hist), ...(live ? [live] : [])])].sort();
+  let sel = DSEL.days ? avail.filter((d) => DSEL.days.has(d)) : [];
+  if (!sel.length) sel = live ? [live] : avail.slice(-1);
+  const today = vKst(vNowMs()).d, nm = (d) => d === today ? '오늘' : `${vMd(d)}(${dWd(d)})`;
+  if (!sel.length || (sel.length === 1 && sel[0] === live)) return {a: VP[key], pa: PA[key], sel, avail, live, hist, liveOnly: true, lab: live && live !== today ? vMd(live) : '오늘', pre: '', nm};
+  const rows = new Map(); let ac = 0, acOk = true, fr = null; const src = new Set();
+  for (const d of sel) {
+    const it = d === live ? VP[key] : hist[d]; if (!it) continue; if (d !== live) src.add(it.src || 'live');
+    for (let j = 0; j < it.p.length; j++) { let r = rows.get(it.p[j]); if (!r) rows.set(it.p[j], r = [0, 0, 0, 0, 0]); r[0] += it.v[j]; r[1] += it.b[j]; r[2] += it.s[j]; r[3] += (it.fb || [])[j] || 0; r[4] += (it.fs || [])[j] || 0; }
+    if (it.ac) ac += it.ac; else acOk = false; if (sel.length === 1) fr = it.fr;
+  }
+  const ps = [...rows.keys()].sort((x, y) => y - x), a = {p: ps, v: [], b: [], s: [], fb: [], fs: [], ac: acOk && ac ? ac : null, fr}, pb = [0, 0], psl = [0, 0], lv = [];
+  for (const p of ps) { const r = rows.get(p); a.v.push(r[0]); a.b.push(r[1]); a.s.push(r[2]); a.fb.push(r[3]); a.fs.push(r[4]); pb[0] += r[3]; pb[1] += r[3] * p; psl[0] += r[4]; psl[1] += r[4] * p; if (r[3] || r[4]) lv.push([p, r[3], r[4]]); }
+  const one = sel.length === 1, lab = one ? nm(sel[0]) : `${vMd(sel[0])}~${sel[sel.length - 1] === today ? '오늘' : vMd(sel[sel.length - 1])} ${sel.length}일 합`;
+  return {a, pa: {b: pb, s: psl, n: lv.length, lv, r: sel.includes(live) ? ((PA[key] || {}).r || []) : []}, sel, avail, live, hist, liveOnly: false, lab, pre: one ? `${vMd(sel[0])} ` : `${sel.length}일 `, nm, src};
+}
+function vpDaysHTML(key, vw) {
+  if (!vw.avail.length) return '';
+  const today = vKst(vNowMs()).d, st = (d) => d === vw.live ? '실시간' : ({live: '그날 화면 값', replay: '원문을 다시 계산', krx: 'KRX만(넥스트레이드 제외) 다시 계산'})[(vw.hist[d] || {}).src] || '';
+  let h = `<div id="dt-days" class="ddays"><span class="mut">기간</span>${vw.avail.map((d) => `<button type="button" class="dchip${vw.sel.includes(d) ? ' on' : ''}" data-vd="${d}" aria-pressed="${vw.sel.includes(d)}" title="${d} · ${st(d)}">${d === today ? '오늘 ' : ''}${vMd(d)}(${dWd(d)})</button>`).join('')}
+<button type="button" class="dchip alt${DSEL.multi ? ' on' : ''}" data-vq="multi" aria-pressed="${DSEL.multi}" title="켜면 날짜를 누를 때마다 더하거나 빼서 합쳐 봄 · 끄면 누른 날 하루만">여러 날 합치기</button>${vw.avail.length > 1 ? `<button type="button" class="dchip alt" data-vq="3">최근 3일</button><button type="button" class="dchip alt" data-vq="all">전체</button>` : ''}<button type="button" class="dchip alt" data-vq="today">오늘만</button></div>`;
+  const notes = [];
+  if (!vw.liveOnly) notes.push(`<b>${vw.lab}</b> 기준 — 세력 평균 매수·매도가, 최다 거래, 매물대 막대, 아래 표가 모두 이 기간 값입니다(가격 선은 오늘)`);
+  if (vw.src && vw.src.has('krx')) notes.push('12/11은 통합 기록이 없어 KRX 체결만(넥스트레이드 제외)으로 다시 계산한 값');
+  if (vw.src && (vw.src.has('replay') || vw.src.has('krx'))) notes.push('다시 계산한 날의 세력 기준은 지금 설정을 씀(그날 설정은 남아 있지 않음)');
+  if (vw.avail.length === 1 && vw.liveOnly) notes.push('지난 날 기록이 아직 없습니다 — 매일 장 마감 뒤 하루씩 쌓입니다(이 종목이 실시간(★)이던 날만)');
+  return h + (notes.length ? `<div class="mut sm" style="margin:2px 0 4px">${notes.join(' · ')}</div>` : '');
+}
+function vpPick(el) {
+  const key = detIdx != null ? (cells[detIdx] || {}).c : null; if (!key) return; const vw = vpView(key), q = el.dataset.vq, d = el.dataset.vd;
+  if (q === 'today') { DSEL.days = null; DSEL.multi = false; }
+  else if (q === 'multi') { DSEL.multi = !DSEL.multi; if (!DSEL.multi && vw.sel.length > 1) DSEL.days = new Set(vw.sel.slice(-1)); }
+  else if (q === '3') { DSEL.days = new Set(vw.avail.slice(-3)); DSEL.multi = true; }
+  else if (q === 'all') { DSEL.days = new Set(vw.avail); DSEL.multi = true; }
+  else if (d) { if (DSEL.multi) { const s2 = new Set(vw.sel); if (s2.has(d)) s2.delete(d); else s2.add(d); DSEL.days = s2.size ? s2 : null; } else DSEL.days = new Set([d]); }
+  vpSelReset(); renderDetail(true);
+}
+{ let at = 0; const on = (e) => { const el = e.target.closest ? e.target.closest('#dt-days [data-vd], #dt-days [data-vq]') : null; if (!el) return; if (e.type === 'click' && Date.now() - at < 500) return; if (e.type === 'pointerdown') { if (e.button) return; at = Date.now(); } e.preventDefault(); vpPick(el); };
+  document.addEventListener('pointerdown', on); document.addEventListener('click', on); }   // 창 내용이 값이 올 때마다 다시 그려져도 눌림을 놓치지 않게 누르는 순간 처리(키보드는 click)
+function paHTML(key, o, vw) {
+  const a = vw ? vw.pa : PA[key], tip = '오늘 호가에 깔려 있다가 체결된 세력 주문(종목별 세력 기준 이상 · 설정한 호가 단계 안)의 값별 수량 — 시장가로 한 번에 사들인 쪽은 주문 크기를 알 수 없어 담지 못함 · 15초마다 · 참고용, 투자 권유 아님';
   if (!a) return `<h4 title="${tip}">세력 매수 가격</h4><div class="no">${xbNo(key, '통합 체결(입출강도)을 받는 종목만 · 15초마다 · 수집 작업이 옛 토막이면 다음 토막부터')}</div>`;
   const px = o.p || (XF[key] || {}).p, avg = (t) => t && t[0] > 0 ? t[1] / t[0] : null, ab = avg(a.b), as = avg(a.s);
   const gap = (av) => av == null || !px ? '' : `지금 ${(px / av - 1) >= 0 ? '+' : ''}${((px / av - 1) * 100).toFixed(2)}%`;
   const line = (nm, t, av, col) => `<div class="pl"><span class="no">${nm}</span> <b class="${col}">${av == null ? '—' : nf0.format(Math.round(av))}</b> <span class="no">${t && t[0] ? fmtQ(t[0]) + '주' : '없음'}</span>${av != null && px ? ` <span class="${cls(px - av)}">${gap(av)}</span>` : ''}</div>`;
-  let h = `<h4 title="${tip}">세력 매수 가격 <span>오늘 체결된 세력 주문</span></h4>${line('평균 매수가', a.b, ab, 'up')}${line('평균 매도가', a.s, as, 'dn')}`;
+  let h = `<h4 title="${tip}">세력 매수 가격 <span>${vw ? vw.lab : '오늘'} 체결된 세력 주문</span></h4>${line('평균 매수가', a.b, ab, 'up')}${line('평균 매도가', a.s, as, 'dn')}`;
   const rows = (a.lv || []).filter((r) => r[1] > 0).sort((x, y) => y[1] * y[0] - x[1] * x[0]).slice(0, 5).sort((x, y) => y[0] - x[0]), mx = Math.max(1, ...rows.map((r) => r[1]));
   if (rows.length) h += '<table>' + rows.map((r) => `<tr><th class="${px ? cls(r[0] - px) : ''}" style="width:30%;text-align:right">${nf0.format(r[0])}</th><td style="text-align:left;background:linear-gradient(to right,color-mix(in srgb,var(--up) 26%,transparent) ${Math.round(r[1] / mx * 100)}%,transparent 0)">매수 ${fmtQ(r[1])}${r[2] ? ` <span class="no">· 매도 ${fmtQ(r[2])}</span>` : ''}</td></tr>`).join('') + '</table>';
-  else h += '<div class="no">오늘 체결된 세력 매수 주문 없음</div>';
+  else h += `<div class="no">${vw ? vw.lab : '오늘'} 체결된 세력 매수 주문 없음</div>`;
   const rest = (a.r || []).filter((r) => r[1] > 0).slice(0, 3);
   if (rest.length) h += `<div class="no" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">지금 깔린 세력 매수 ${rest.map((r) => `${nf0.format(r[0])}(${fmtQ(r[1])})`).join(' · ')}</div>`;
   return h;
 }
 // 매물대 표(2026-12-14 사용자 "실제 거래가격 별로 매물대 표로 정리해서 표시") — 오늘 실제 체결가마다 한 줄(높은 값부터, 전부 · 칸 안에서 넘겨 봄): 거래량 · 매수 체결(매도호가를 산 쪽) · 매도 체결(매수호가에 판 쪽) · 그 값에서 체결된 세력 매수/매도 주문.
 // 지금 값 줄을 가운데에 두고(직접 넘기면 그 자리 유지), 거래가 가장 많은 값은 굵게. 사실 기록만(앞으로의 등락은 계산하지 않음).
-function vpHTML(key, o) {
-  const a = VP[key], tip = '오늘 실제 체결가마다의 거래량(통합 체결 — 넥스트레이드에 없는 종목은 KRX) · 매수체결 = 매도호가를 사들인 양, 매도체결 = 매수호가에 판 양(동시호가 체결은 거래량에만) · 세력 = 그 값에서 체결된 세력 주문(종목별 기준 이상) 매수/매도 · 15초마다 · 참고용, 투자 권유 아님';
+function vpHTML(key, o, vw) {
+  const a = vw ? vw.a : VP[key], tip = '오늘 실제 체결가마다의 거래량(통합 체결 — 넥스트레이드에 없는 종목은 KRX) · 매수체결 = 매도호가를 사들인 양, 매도체결 = 매수호가에 판 양(동시호가 체결은 거래량에만) · 세력 = 그 값에서 체결된 세력 주문(종목별 기준 이상) 매수/매도 · 15초마다 · 참고용, 투자 권유 아님';
   if (!a || !Array.isArray(a.p) || !a.p.length) return `<h4 title="${tip}">매물대 표</h4><div class="no">${xbNo(key, '통합 체결(입출강도)을 받는 종목만 · 15초마다 · 수집 작업이 옛 토막이면 다음 토막부터')}</div>`;
   const px = o.p || (XF[key] || {}).p, base = (SER[key] || {}).b, n = a.p.length; let tot = 0, mx = 1, poc = 0, cur = -1, best = Infinity;
   for (let j = 0; j < n; j++) { tot += a.v[j]; if (a.v[j] > mx) { mx = a.v[j]; poc = j; } if (px) { const d = Math.abs(a.p[j] - px); if (d < best) { best = d; cur = j; } } }
-  const cov = a.ac ? Math.min(100, tot / a.ac * 100) : null, today = vKst(vNowMs()).d, day = VPD && VPD !== today ? `${vMd(VPD)} ` : '오늘 ';
+  const cov = a.ac ? Math.min(100, tot / a.ac * 100) : null, today = vKst(vNowMs()).d, day = vw ? vw.lab + ' ' : VPD && VPD !== today ? `${vMd(VPD)} ` : '오늘 ';
   let h = `<h4 title="${tip}">매물대 표 <span>${day}실제 체결가 ${n}개</span></h4><div class="no vpm">합 ${fmtQ(tot)}주${cov != null ? ` · 거래의 ${cov.toFixed(0)}%` : ''}${a.fr && cov != null && cov < 95 ? ` · ${String(a.fr).slice(0, 2)}:${String(a.fr).slice(2, 4)}부터 셈` : ''}</div><div class="vpw"><table><colgroup><col style="width:22%"><col style="width:20%"><col style="width:17%"><col style="width:17%"><col style="width:24%"></colgroup><thead><tr><th>값</th><th>거래량</th><th>매수체결</th><th>매도체결</th><th title="그 값에서 체결된 세력 주문 — 매수/매도">세력체결</th></tr></thead><tbody>`;
   for (let j = 0; j < n; j++) {
     const p = a.p[j], fb = (a.fb || [])[j], fs = (a.fs || [])[j];
@@ -1678,7 +1739,7 @@ function renderVerdictDetail(st) {   // 자세히 창(통합 결론) — 큰 숫
   svg.onpointermove = mv; svg.onpointerdown = mv;
 }
 function nvDetLink() { const a = $('dt-nv'), c = detIdx != null ? cells[detIdx] : null, h = nvHref(c); a.hidden = !h; if (h) a.href = h; }
-function openDetail(i) { detIdx = i; renderDetail(true); xsRenderDet(); szRenderDet(); alRenderDet(); $('d-det').showModal(); $('dt-rm').hidden = STATIC; const m = $('dt-big').querySelector('[data-d="m"]'); if (m) { m._h = null; m._sc = false; } detDrawn = 0; renderDetail(false); }   // 창이 열린 뒤 실제 너비로 그래프를 다시(휴대폰에서 글자가 작아지지 않게)   // 창이 열린 뒤 지금 값 줄을 가운데로
+function openDetail(i) { detIdx = i; if (cells[i] && kindOf(cells[i]) === 's') vphEnsure(cells[i].c); renderDetail(true); xsRenderDet(); szRenderDet(); alRenderDet(); $('d-det').showModal(); $('dt-rm').hidden = STATIC; const m = $('dt-big').querySelector('[data-d="m"]'); if (m) { m._h = null; m._sc = false; } detDrawn = 0; renderDetail(false); }   // 창이 열린 뒤 실제 너비로 그래프를 다시(휴대폰에서 글자가 작아지지 않게)   // 창이 열린 뒤 지금 값 줄을 가운데로
 $('d-det').addEventListener('close', () => { detIdx = null; });
 $('dt-rm').onclick = () => { const i = detIdx; $('d-det').close(); if (i != null) removeAt(i); };
 // ── X-Ray(2026-12-11 사용자 "관심100 에서 볼수있나?" → 실시간 막대 + 검증 현황 · 칸 자세히 창 · '검증 중' 표시) ──
@@ -1837,9 +1898,10 @@ function xsRenderAl() {
 function bigDet(kind, key, o, full) {
   const box = $('dt-big'); if (kind !== 's') { box.innerHTML = ''; box._k = null; return; }
   if (full || box._k !== key || !box.firstChild) { box._k = key; box.innerHTML = '<div class="xb"><div data-d="p"></div><div data-d="m"></div></div>'; }
-  const p = box.querySelector('[data-d="p"]'), m = box.querySelector('[data-d="m"]'), h = paHTML(key, o);
+  const vw0 = vpView(key), vw = vw0.liveOnly ? undefined : vw0;
+  const p = box.querySelector('[data-d="p"]'), m = box.querySelector('[data-d="m"]'), h = paHTML(key, o, vw);
   if (p._h !== h) { p._h = h; p.innerHTML = h; }
-  vpPut(m, vpHTML(key, o));
+  vpPut(m, vpHTML(key, o, vw));
 }
 function renderDetail(full) {
   const i = detIdx; if (i == null) return; const c = cells[i]; if (!c) { $('d-det').close(); return; }
@@ -1907,7 +1969,7 @@ function glDetail(key, o) {      // 세계 지수 자세히 — 지수·선물·
 // 그래프 아래 매물대 설명·요약(2026-12-16 사용자 "매수 매도 최다거래 금액, 세력 거래금액 중 비중 추가 실시간, 오른쪽 막대에서 회색 설명 추가") — 값이 올 때마다(2초) 다시 계산
 const vpWon = (v) => v == null || !isFinite(v) ? '—' : v >= 1e12 ? `${(v / 1e12).toFixed(2)}조` : v >= 1e8 ? `${(v / 1e8).toFixed(v >= 1e10 ? 0 : 1)}억` : `${nf0.format(Math.round(v / 1e4))}만`;
 function vpSumHTML(key) {
-  const a = VP[key]; if (!a || !Array.isArray(a.p) || !a.p.length) return '';
+  const vw = vpView(key), a = vw.a, days = vpDaysHTML(key, vw); if (!a || !Array.isArray(a.p) || !a.p.length) return days;
   const sw = (c, o) => `<i style="display:inline-block;width:14px;height:8px;border-radius:2px;background:var(--${c});opacity:${o};margin-right:4px;vertical-align:middle"></i>`;
   let tot = 0, fbA = 0, fsA = 0, bA = 0, sA = 0, mb = -1, ms = -1, mv = -1;
   for (let j = 0; j < a.p.length; j++) {
@@ -1915,9 +1977,9 @@ function vpSumHTML(key) {
     if (mv < 0 || p * a.v[j] > a.p[mv] * a.v[mv]) mv = j; if (a.b[j] > 0 && (mb < 0 || p * a.b[j] > a.p[mb] * a.b[mb])) mb = j; if (a.s[j] > 0 && (ms < 0 || p * a.s[j] > a.p[ms] * a.s[ms])) ms = j;
   }
   const pc = (x) => tot > 0 ? (x / tot * 100).toFixed(1) + '%' : '—', one = (j, arr) => j < 0 ? '없음' : `<b>${nf0.format(a.p[j])}</b> · ${vpWon(a.p[j] * arr[j])}(${fmtQ(arr[j])}주)`;
-  return `<div class="mut sm" id="dt-vpl" style="margin:4px 0 2px;line-height:1.7">오른쪽 막대 = 오늘 매물대: ${sw('mut', .5)}회색 = 그 값에서 체결된 전체 거래량(길수록 많음, 가장 긴 막대가 최다 거래 값) · 회색 점선 = 최다 거래 값 · ${sw('up', .75)}빨강 = 그중 세력 매수 주문 체결 · ${sw('dn', .75)}파랑 = 세력 매도 주문 체결</div>
+  return `${days}<div class="mut sm" id="dt-vpl" style="margin:4px 0 2px;line-height:1.7">오른쪽 막대 = ${vw.lab} 매물대: ${sw('mut', .5)}회색 = 그 값에서 체결된 전체 거래량(길수록 많음, 가장 긴 막대가 최다 거래 값) · 회색 점선 = 최다 거래 값 · ${sw('up', .75)}빨강 = 그중 세력 매수 주문 체결 · ${sw('dn', .75)}파랑 = 세력 매도 주문 체결</div>
 <div id="dt-vps" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:0 22px;font-size:12.5px;font-variant-numeric:tabular-nums;margin:2px 0 6px">
-${[['최다 거래 값', one(mv, a.v)], ['센 거래금액', `<b>${vpWon(tot)}</b>${a.ac ? ` <span class="mut">· 오늘 거래의 ${Math.min(100, a.v.reduce((x, y) => x + y, 0) / a.ac * 100).toFixed(0)}%</span>` : ''}`],
+${[['최다 거래 값', one(mv, a.v)], ['센 거래금액', `<b>${vpWon(tot)}</b>${a.ac ? ` <span class="mut">· ${vw.liveOnly ? '오늘' : '기간'} 거래의 ${Math.min(100, a.v.reduce((x, y) => x + y, 0) / a.ac * 100).toFixed(0)}%</span>` : ''}`],
   ['<span class="up">매수 체결</span> 최다 값', one(mb, a.b)], ['<span class="up">세력 매수</span> 체결', `<b>${vpWon(fbA)}</b> · 비중 <b class="up">${pc(fbA)}</b>`],
   ['<span class="dn">매도 체결</span> 최다 값', one(ms, a.s)], ['<span class="dn">세력 매도</span> 체결', `<b>${vpWon(fsA)}</b> · 비중 <b class="dn">${pc(fsA)}</b>`]]
   .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--line);white-space:nowrap"><span class="mut">${k}</span><span>${v}</span></div>`).join('')}</div><div class="mut sm" style="margin-bottom:6px">비중 = 세력 주문 체결 금액 ÷ 센 거래금액 · 매수 체결 = 매도호가를 사들인 쪽, 매도 체결 = 매수호가에 판 쪽 · 값이 올 때마다(약 2초) 바뀜</div>`;
@@ -1928,7 +1990,7 @@ function bigChart(key, kind) {
   const {s, all} = r, L = 46, R = 10, T = 10, B = 22; const x0 = s.x0, x1 = Math.max(s.x1, all[all.length - 1][0]);
   let lo = 0, hi = 0; for (const p of all) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
   // 2026-12-16 사용자 "세력 매수 가격, 매물대 표 내용을 자세히 보기에서 최상위 그래프에 표기" — 종목이면 세력 평균 매수가·매도가 선과 오늘 매물대(값별 거래량·세력 체결) 막대를 같은 그래프에
-  const bpOf = (px) => s.b ? (px / s.b - 1) * 10000 : null, PAk = kind === 's' ? PA[key] : null, VPk = kind === 's' ? VP[key] : null, avgOf = (t) => t && t[0] > 0 ? t[1] / t[0] : null;
+  const bpOf = (px) => s.b ? (px / s.b - 1) * 10000 : null, VW = kind === 's' ? vpView(key) : null, PAk = VW ? VW.pa : null, VPk = VW ? VW.a : null, avgOf = (t) => t && t[0] > 0 ? t[1] / t[0] : null;
   const avB = avgOf(PAk && PAk.b), avS = avgOf(PAk && PAk.s);
   const vpEnds = VPk && Array.isArray(VPk.p) && VPk.p.length ? [VPk.p[0], VPk.p[VPk.p.length - 1]] : [];   // 오늘 거래된 가장 높은·낮은 값까지 보이게
   for (const av of [avB, avS, ...vpEnds]) { const v = av != null ? bpOf(av) : null; if (v != null && Math.abs(v) < 3000) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
@@ -1958,11 +2020,11 @@ function bigChart(key, kind) {
           if (ws > 0.3) back += `<rect x="${(xr - wb - ws).toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${ws.toFixed(1)}" height="${bh}" fill="var(--dn)" fill-opacity=".7"/>`;
         }
         front += `<line x1="${L}" y1="${poc[0].toFixed(1)}" x2="${w - R}" y2="${poc[0].toFixed(1)}" stroke="var(--mut)" stroke-width="1.2" stroke-dasharray="2 3"/>`;   // 2026-12-16 사용자 "최다 거래 위치 회색 점선으로 그래프에 표시"
-        labs.push({y: poc[0], x: xr - poc[1] / mx * wmax - 3, an: 'end', t: `최다 거래 ${nf0.format(poc[4])} ${pctB(poc[4])}`, col: 'mut', fw: 500});
+        labs.push({y: poc[0], x: xr - poc[1] / mx * wmax - 3, an: 'end', t: `${VW.pre}최다 거래 ${nf0.format(poc[4])} ${pctB(poc[4])}`, col: 'mut', fw: 500});
       }
     }
     const hl = (av, col, nm) => { if (av == null) return ''; const y = Y(bpOf(av)); if (y < T - 1 || y > h - B + 1) return ''; labs.push({y, x: L + 4, an: 'start', t: `${nm} ${nf0.format(Math.round(av))} ${pctB(av)}`, col, fw: 600}); return `<line x1="${L}" y1="${y.toFixed(1)}" x2="${w - R}" y2="${y.toFixed(1)}" stroke="var(--${col})" stroke-width="1.2" stroke-dasharray="6 3"/>`; };
-    front += hl(avB, 'up', '세력 평균 매수') + hl(avS, 'dn', '세력 평균 매도');
+    front += hl(avB, 'up', VW.pre + '세력 평균 매수') + hl(avS, 'dn', VW.pre + '세력 평균 매도');
     // 글자 자리 잡기(2026-12-16 사용자 "세력 평균 매도 매수 글자가 겹쳐서 … 확인할 수가 없음") — 선 바로 위가 기본, 먼저 놓인 글자(기준·축 값 포함)와 겹치면 선 아래 → 더 위 → 더 아래로 옮기고, 글자 둘레에 바탕색 테두리
     const tw = (t) => [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 10.2 : ch === ' ' ? 3.4 : 6.1), 0), boxes = [];
     const hit = (x0, x1, y) => boxes.some((b) => x0 < b[1] + 4 && b[0] < x1 + 4 && Math.abs(y - b[2]) < 12.5);
