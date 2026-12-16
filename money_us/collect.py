@@ -88,12 +88,16 @@ def etf():
             kf = {m.group(1): (m.group(2), m.group(3)) for m in re.finditer(r'"(\w+)":\{"visible":(?:true|false),"label":"[^"]*","formattedValue":"([^"]*)"[^{}]*?"formattedAsOfDate":"([^"]*)"', t)}
             if 'sharesOutstanding' not in kf: raise RuntimeError('좌수 칸을 찾지 못함')
             sh = fnum(kf['sharesOutstanding'][0]); d = datetime.strptime(kf['sharesOutstanding'][1], '%b %d, %Y').date().isoformat()
-            nav = next((fnum(kf[k][0]) for k in ('navAmount', 'nav', 'navPerShare') if k in kf and fnum(kf[k][0])), None)
-            ta = next((fnum(kf[k][0]) for k in ('totalNetAssetsFundLevel', 'totalNetAssets', 'netAssets') if k in kf and fnum(kf[k][0])), None)
-            if nav is None and ta and sh: nav = ta / sh
+            def money(v):                                       # '$829,115,442,304' · '829.1B' 같은 글 → 달러
+                v = str(v).strip(); mul = {'K': 1e3, 'M': 1e6, 'B': 1e9, 'T': 1e12}.get(v[-1:].upper(), 1)
+                x = fnum(re.sub(r'[^0-9.\-]', '', v)); return None if x is None else x * mul
+            raw = kf.get('totalNetAssetsFundLevel', ('', ''))
+            ta = money(raw[0]) if raw[0] and raw[1] == kf['sharesOutstanding'][1] else None        # 좌수와 같은 날짜의 순자산일 때만
+            nav = None if not (ta and sh) or not (1 < ta / sh < 100000) else ta / sh
+            log(f'ETF {sym}: 순자산 칸 {raw}')
             log(f'ETF {sym}: iShares {d} 좌수 {sh:,.0f} · 순자산가치 {nav} · 칸 이름 {sorted(kf)[:40]}')
             if sh is None: raise RuntimeError('좌수 값 없음')
-            if (d, sym) not in rows: rows[(d, sym)] = {'date': d, 'sym': sym, 'shares': f'{sh:.0f}', 'nav': f'{nav:.4f}' if nav else '', 'assets': f'{ta:.0f}' if ta else '', 'src': 'iShares 상품 쪽', 'collected': got}
+            if (d, sym) not in rows or (nav and not rows[(d, sym)].get('nav')): rows[(d, sym)] = {'date': d, 'sym': sym, 'shares': f'{sh:.0f}', 'nav': f'{nav:.4f}' if nav else '', 'assets': f'{ta:.0f}' if ta else '', 'src': 'iShares 상품 쪽', 'collected': got}
         except Exception as e: notes.append(f'{sym} 이번 수집 실패({str(e)[:40]})'); log(f'ETF {sym} 실패 {e}')
     allr = sorted(rows.values(), key=lambda r: (r['date'], r['sym']))
     write_csv('etf_shares.csv', ['date', 'sym', 'shares', 'nav', 'assets', 'src', 'collected'], allr)
@@ -113,7 +117,7 @@ def etf():
     tab = []
     for d in reversed(dates[-12:]):
         v = [flow.get(s, {}).get(d) for s, _ in ETFS]; ok = [x for x in v if x is not None]
-        tab.append([dk(d)] + v + [round(sum(ok), 1) if ok else None])
+        tab.append([dk(d)] + [x if x is not None else ('확인 불가' if s == 'QQQ' else '기록 없음') for x, (s, _) in zip(v, ETFS)] + [round(sum(ok), 1) if ok else None])
     cum = {}
     for s, _ in ETFS:
         acc = 0.0; a = []
@@ -128,10 +132,10 @@ def etf():
         if s == 'QQQ': tiles.append({'k': n, 'v': None, 'why': '확인 불가 — 운용사 쪽이 좌수를 화면에서만 채움'})
         elif not ds: tiles.append({'k': n, 'v': None, 'why': f"쌓는 중 — 좌수를 {len(by.get(s, []))}일째 받음(이틀 이어 받아야 하루치가 나옴)"})
         else: tiles.append({'k': n, 'v': x, 'unit': '백만 달러', 'd': dk(ds[-1])})
-    return {'period': f'{dk(last)} 장 마감 기준 좌수(가장 새 것 — ETF 마다 날짜는 표의 줄을 봄)', 'period_to': last, 'collected': got, 'tiles': tiles,
+    return {'period': f'{dk(last)} 하루치(그날 장 마감 좌수 − 앞 거래일 좌수)', 'period_to': last, 'collected': got, 'tiles': tiles,
             'table': {'cols': cols, 'rows': tab, 'unit': '백만 달러(+ 설정 = 돈이 들어옴, − 환매 = 돈이 나감)'},
             'series': {'x': dates, 'lines': [{'k': s, 'n': dict(ETFS)[s], 'v': v} for s, v in cum.items()], 'title': f'누적 설정·환매(백만 달러, {dk(dates[0])}부터)'},
-            'note': '하루 설정·환매 = (그날 좌수 − 앞 거래일 좌수) × 그날 순자산가치. 운용사가 다음 영업일 아침(동부)에 올린다. ' + (' · '.join(notes) if notes else '')}
+            'note': '하루 설정·환매 = (그날 좌수 − 앞 거래일 좌수) × 그날 순자산가치(iShares 는 순자산 총액 ÷ 좌수). 운용사가 다음 영업일 아침(동부)에 올린다. ' + (' · '.join(notes) if notes else '')}
 
 
 # ───────────────────────── FINRA 장외 공매도 거래량
@@ -347,7 +351,7 @@ def main():
     try: rt = json.load(open(os.path.join(DATA, 'rt_last.json'), encoding='utf-8'))
     except Exception: rt = None
     n = kst_now()
-    j = {'ok': True, 'built': n.strftime('%Y-%m-%d %H:%M'), 'built_et': n.astimezone(NY).strftime('%Y-%m-%d %H:%M'), 'delayed': out, 'missing': MISSING, 'missing_checked': '2026-12-16', 'rt_last': rt,
+    j = {'ok': True, 'built': n.strftime('%Y-%m-%d %H:%M'), 'built_et': n.astimezone(NY).strftime('%Y-%m-%d %H:%M'), 'delayed': out, 'missing': MISSING, 'missing_checked': '2026-12-16', 'rt_last': rt, 'us_holidays': sorted(S.HOLIDAYS), 'us_early': sorted(S.EARLY),
          'note': '미국은 투자자별 순매수·프로그램 매매를 장중에 공개하지 않는다. 실시간은 가격뿐이고, 나머지는 항목마다 적힌 만큼 늦다.'}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(j, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
