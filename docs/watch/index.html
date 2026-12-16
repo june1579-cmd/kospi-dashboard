@@ -862,7 +862,10 @@ function vpView(key) {
   const stale = !!(VPD && SAD && SAD > VPD);
   let hist = (VPH[key] || {}).days || {};
   if (stale && VP[key] && Array.isArray(VP[key].p) && VP[key].p.length) { const h0 = hist[VPD], m = h0 ? vpMax(h0, VP[key]) : VP[key]; if (h0 && h0.px) m.px = h0.px; hist = Object.assign({}, hist, {[VPD]: m}); }
-  const liveOk = !stale && !!(VP[key] && Array.isArray(VP[key].p) && VP[key].p.length && VPD), live = liveOk ? VPD : null;
+  // 2026-12-17 — 아침에 매물대 표(vpa)에 아직 안 들어온 종목도 오늘 가격 선(sa)이 있으면 [오늘]은 오늘(전엔 어제 기록이 나왔음)
+  const vpLive = !stale && !!(VP[key] && Array.isArray(VP[key].p) && VP[key].p.length && VPD), sp_ = seriesPts(key);
+  const saLive = !stale && !vpLive && !!SAD && SAD === vKst(vNowMs()).d && !!(sp_ && sp_.all.length > 1) && ((Q[key] || {}).v || 0) > 0;   // 오늘 거래가 생긴 뒤만(장 전 넥스트레이드에 없는 종목은 어제 기록)
+  const liveOk = vpLive || saLive, live = vpLive ? VPD : saLive ? SAD : null;
   const avail = [...new Set([...Object.keys(hist), ...(live ? [live] : [])])].sort();
   let sel = DSEL.days ? avail.filter((d) => DSEL.days.has(d)) : [];
   if (!sel.length) sel = live ? [live] : avail.slice(-1);
@@ -2110,7 +2113,7 @@ ${[['최다 거래 값', one(mv, a.v)], ['센 거래금액', `<b>${vpWon(tot)}</
 function bigChart(key, kind) {
   const svg = $('dt-svg'); if (!svg) return; const VW0 = kind === 's' ? vpView(key) : null, PS = VW0 && !VW0.liveOnly ? vpSeries(key, VW0) : null, r = PS || seriesPts(key); const w = svg.clientWidth || 600, h = svg.clientHeight || 230;
   if (!r || r.all.length < 2) { svg.innerHTML = `<text x="${w / 2}" y="${h / 2}" text-anchor="middle">오늘 선이 아직 없습니다</text>`; return; }
-  const {s, all} = r, L = 46, R = 10, T = 10, B = 22; const x0 = s.x0, x1 = Math.max(s.x1, all[all.length - 1][0]);
+  const {s, all} = r, R = 10, T = 10, B = 22; let L = 46; const x0 = s.x0, x1 = Math.max(s.x1, all[all.length - 1][0]);
   let lo = 0, hi = 0; for (const p of all) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
   // 2026-12-16 사용자 "세력 매수 가격, 매물대 표 내용을 자세히 보기에서 최상위 그래프에 표기" — 종목이면 세력 평균 매수가·매도가 선과 오늘 매물대(값별 거래량·세력 체결) 막대를 같은 그래프에
   const bpOf = (px) => s.b ? (px / s.b - 1) * 10000 : null, VW = VW0, PAk = VW ? VW.pa : null, VPk = VW ? VW.a : null, avgOf = (t) => t && t[0] > 0 ? t[1] / t[0] : null;
@@ -2120,6 +2123,8 @@ function bigChart(key, kind) {
   const vpEnds = VPk && Array.isArray(VPk.p) && VPk.p.length ? [VPk.p[0], VPk.p[VPk.p.length - 1]] : [];   // 오늘 거래된 가장 높은·낮은 값까지 보이게
   for (const av of [avB, avS, ...vpEnds]) { const v = av != null ? bpOf(av) : null; if (v != null && Math.abs(v) < 3000) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
   if (hi - lo < 30) { const mid = (hi + lo) / 2; hi = mid + 15; lo = mid - 15; }
+  // 2026-12-17 사용자 "웹판 pc 버전 그래프 다시 확인해" — 왼쪽 여백이 46px 고정이라 7자리 값(1,199,000)이 '199,000'으로 잘렸음 → 세로축 글자 폭(11px 숫자)에 맞춰 넓힘
+  { const aw = (t) => [...String(t)].reduce((a, ch) => a + (/[0-9]/.test(ch) ? 6.8 : /[,.]/.test(ch) ? 3.4 : 7), 0), f = (bp) => fmtP(kind, s.b ? s.b * (1 + bp / 10000) : bp); L = Math.max(46, Math.ceil(Math.max(aw(f(hi)), aw(f(lo))) + 9)); }
   const X = (m) => L + ((m - x0) / Math.max(1, x1 - x0)) * (w - L - R), Y = (v) => T + (h - T - B) * (1 - (v - lo) / (hi - lo));
   const d = all.map((p, j) => (j && !p[4] ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
   const lv = all[all.length - 1][1], col = lv > 0 ? 'var(--up)' : lv < 0 ? 'var(--dn)' : 'var(--mut)';
@@ -2152,7 +2157,7 @@ function bigChart(key, kind) {
     const hl = (av, col, nm) => { if (av == null) return ''; const y = Y(bpOf(av)); if (y < T - 1 || y > h - B + 1) return ''; labs.push({y, x: L + 4, an: 'start', t: `${nm} ${nf0.format(Math.round(av))} ${pctB(av)}`, col, fw: 600}); return `<line x1="${L}" y1="${y.toFixed(1)}" x2="${w - R}" y2="${y.toFixed(1)}" stroke="var(--${col})" stroke-width="1.2" stroke-dasharray="6 3"/>`; };
     front += hl(avB, 'up', VW.pre + '세력 평균 매수') + hl(avS, 'dn', VW.pre + '세력 평균 매도');
     // 글자 자리 잡기(2026-12-16 사용자 "세력 평균 매도 매수 글자가 겹쳐서 … 확인할 수가 없음") — 선 바로 위가 기본, 먼저 놓인 글자(기준·축 값 포함)와 겹치면 선 아래 → 더 위 → 더 아래로 옮기고, 글자 둘레에 바탕색 테두리
-    const tw = (t) => [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 10.2 : ch === ' ' ? 3.4 : 6.1), 0), boxes = [];
+    const tw = (t) => [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 10.7 : ch === ' ' ? 3.2 : /[0-9]/.test(ch) ? 6.5 : ch === '%' ? 9.2 : /[+\-]/.test(ch) ? 6.6 : 3.9), 0), boxes = [];   // 2026-12-17 실제 글자 폭에 맞춰 조금 넓힘
     if (SEP) for (const g of PS.segs) {          // 날짜 칸마다 그날 기준 선(짧은 선) — 글자는 칸에 들어갈 때만, 선을 짚으면 값
       const st = DS[g.d]; if (!st) continue; const xa = X(g.off) + 1, xb = X(g.off + g.span) - 1, sw = xb - xa, dd = vMd(g.d);
       const seg = (k, px, col, dash, nm, fw) => { if (px == null || !LN.has(k)) return; const y = Y(bpOf(px)); if (y < T - 1 || y > h - B + 1) return;
@@ -2160,12 +2165,12 @@ function bigChart(key, kind) {
         const t = `${nm} ${nf0.format(Math.round(px))}`; if (tw(t) <= sw - 6) labs.push({y, x: xa + 3, an: 'start', t, col, fw, x1: xb}); };
       seg('b', st.avB, 'up', '6 3', '매수', 600); seg('s', st.avS, 'dn', '6 3', '매도', 600); seg('m', st.poc, 'mut', '2 3', '최다', 500);
     }
-    const hit = (x0, x1, y) => boxes.some((b) => x0 < b[1] + 4 && b[0] < x1 + 4 && Math.abs(y - b[2]) < 12.5);
+    const hit = (x0, x1, y) => boxes.some((b) => x0 < b[1] + 4 && b[0] < x1 + 4 && Math.abs(y - b[2]) < 14.5);   // 2026-12-17 10.5px 글자 높이(약 14px)보다 작던 12.5 → 14.5
     { const yl = yb < T + 14 ? yb + 13 : yb - 4, t = `기준 ${lab(0)}`; boxes.push([w - R - tw(t), w - R, yl]); }
     labs.sort((a, b) => (b.fw - a.fw) || (a.y - b.y));
     for (const q of labs) {
       const ww = tw(q.t), x0 = q.an === 'end' ? Math.max(L + 2, q.x - ww) : q.x, x1 = x0 + ww; let y = null;
-      for (const dy of [-4, 12, -17, 25, -30, 38, -43, 51]) { const yy = q.y + dy; if (yy < T + 9 || yy > h - B - 2) continue; if (!hit(x0, x1, yy)) { y = yy; break; } }
+      for (const dy of [-4, 12, -19, 27, -34, 42, -49, 57, -64, 72]) { const yy = q.y + dy; if (yy < T + 9 || yy > h - B - 2) continue; if (!hit(x0, x1, yy)) { y = yy; break; } }
       if (y == null) y = Math.min(h - B - 2, Math.max(T + 9, q.y - 4));
       boxes.push([x0, x1, y]);
       front += `<text x="${x0.toFixed(1)}" y="${y.toFixed(1)}" fill="var(--${q.col})" font-size="10.5" font-weight="${q.fw}" stroke="var(--panel)" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">${q.t}</text>`;

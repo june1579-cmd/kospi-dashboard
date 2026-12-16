@@ -90,18 +90,20 @@ class Store:
         f = self.code(c); old = f['days'].get(day); new = {k: it[k] for k in ARR}
         new.update(ac=it.get('ac'), fr=it.get('fr'), src=src, at=datetime.now(KST).strftime('%Y-%m-%d %H:%M'))
         if it.get('th'): new['th'] = it['th']
-        px = it.get('px') if isinstance(it.get('px'), dict) and it['px'].get('v') and it['px'].get('b') else None
-        if px is None and old and old.get('px'): px = old['px']
+        # 2026-12-17 가격 선 고르기 — 원문 체결로 만든 선(px.src='trade')이 수집 작업 화면 선(sa: 체결 전에도 시세 조회 값으로 점을 찍어
+        #   장 전 구간이 전날 종가로 채워짐)보다 우선. 둘 다 같은 종류면 새 것.
+        pin = it.get('px') if isinstance(it.get('px'), dict) and it['px'].get('v') and it['px'].get('b') else None
+        pold = old.get('px') if old else None
+        px = pin if pin and (not pold or pin.get('src') == 'trade' or pold.get('src') != 'trade') else pold
         if px: new['px'] = px
         if old and not force:
             at = datetime.now(KST).strftime('%Y-%m-%d %H:%M'); osrc = old.get('src')
             if osrc in ('live', 'mix') and src not in ('live', 'mix'):           # 실시간으로 쌓은 값이 있으면 다시 돌린 값으로 덮지 않음 —
                 if fsum(new) > 0 and fsum(old) < 0.5 * fsum(new):                #   다만 그날 세력 체결이 비었거나 반도 안 되면(장부가 지워졌던 날) 값마다 큰 쪽으로 합침
                     new = merge_max(old, new); new.update(src='mix', at=at, th=old.get('th') or it.get('th'))
-                    if old.get('px'): new['px'] = old['px']                 # 그날 화면의 가격 선이 있으면 그것을
-                    elif px: new['px'] = px
+                    if px: new['px'] = px
                 else:
-                    if px and not old.get('px'): old['px'] = px; self.changed.add(c); return 'px'      # 가격 선만 보탬
+                    if px and old.get('px') != px: old['px'] = px; self.changed.add(c); return 'px'      # 가격 선만 보탬·바꿈
                     return 'keep'
             elif src not in ('live', 'mix') and fsum(old) > 0 and fsum(new) < 0.5 * fsum(old):   # 다시 돌린 값끼리 — 이번에 세력 체결이 비었거나 반도 안 되면(평균 거래대금을 몰라 기준을 못 세운 때) 앞서 값을 지킴(2026-12-16 엑스게이트·아이씨티케이 값이 지워졌던 일)
                 if px and old.get('px') != px: old['px'] = px; self.changed.add(c); return 'px'
@@ -203,7 +205,7 @@ def enc_px(mins, base, m0, step=2):
         if last is None: continue
         vals.append(int(round((last / base - 1) * 10000)))
     if not vals: return None
-    return {'x0': m0 + 480, 'x1': m0 + 1200, 't0': m0 + t0, 's': step, 'b': base, 'v': [vals[0]] + [vals[k] - vals[k - 1] for k in range(1, len(vals))]}
+    return {'x0': m0 + 480, 'x1': m0 + 1200, 't0': m0 + t0, 's': step, 'b': base, 'v': [vals[0]] + [vals[k] - vals[k - 1] for k in range(1, len(vals))], 'src': 'trade'}   # 첫 체결 분부터
 
 
 def replay_day(rt, groups, xs, adv, day=None):
@@ -343,6 +345,11 @@ def selftest():
     ok(s2.put('V', '2026-12-15', dict(r_, fb=[4, 1]), 'replay') == 'put' and s2.code('V')['days']['2026-12-15']['fb'] == [4, 1], '세력이 제대로 있는 다시 돌린 값은 덮음')
     s.note_adv('X', 1.2e11, '2026-12-15'); s.note_adv('X', 0, '2026-12-16'); s.note_adv('X', 1.3e11, '2026-12-14')
     ok(s.adv['X'] == [120000000000, '2026-12-15'], f'평균 거래대금 적기(0·옛 날은 무시) {s.adv}')
+    s3 = Store(tempfile.mkdtemp()); P_sa = {'b': 100, 'v': [0, 0, 5], 't0': 1}; P_tr = {'b': 100, 'v': [3, 2], 't0': 2, 'src': 'trade'}
+    s3.put('W', '2026-12-16', dict(r_, px=P_sa), 'live'); s3.put('W', '2026-12-16', dict(r_, px=P_tr), 'replay')
+    ok(s3.code('W')['days']['2026-12-16']['px'] == P_tr, '원문 체결 가격 선이 화면 선보다 우선(값은 화면 값 유지)')
+    s3.put('W', '2026-12-16', dict(r_, px=P_sa), 'live')
+    ok(s3.code('W')['days']['2026-12-16']['px'] == P_tr, '나중에 온 화면 선이 원문 체결 선을 덮지 않음')
     n, days = s.save(); idx = json.load(open(os.path.join(d, 'index.json')))
     ok(Store(d).adv.get('X') == [120000000000, '2026-12-15'] and idx.get('adv', {}).get('X'), '평균 거래대금은 목록 파일에 남고 다시 읽힘')
     ok(n == 4 and idx['days'] == ['2026-12-15', '2026-12-16'] and idx['codes']['X'] == ['2026-12-15'] and os.path.exists(os.path.join(d, 'X.json')), f'파일·목록 {idx}')
