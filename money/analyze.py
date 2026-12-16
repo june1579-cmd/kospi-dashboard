@@ -92,6 +92,99 @@ def verdict(m, kind='순매수'):
     return ' · '.join(parts), max(a, b)
 
 
+def roll_prices(notes):
+    """선물 롤오버 평균가(2026-12-16 사용자 요청 "선물 롤오버 물량 투자자별 분리, 평균가 표시") — 가장 최근 만기의 만기일까지 5거래일.
+    KRX 공개 API(fut_bydd_trd, 주간 줄)에서: 월물별 평균 체결가 = 거래대금 ÷ (거래량 × 25만원) · 스프레드(차월물 − 근월물) 거래량과 시가·고가·저가·종가.
+    스프레드 줄의 거래대금은 두 다리(근월물 + 차월물) 금액의 합이다(2026-12-10: 12조 8,440억 ÷ 31,204계약 ÷ 25만원 = 1,646.46 = 두 월물 가격의 합) →
+      두 다리 평균가의 중간값 mid = 거래대금 ÷ 거래량 ÷ 25만원 ÷ 2 는 정확히 나오고, 스프레드 평균가는 따로 공개되지 않아 차월물 쪽 평균가는
+      mid + 스프레드/2 에 그날 스프레드 저가~고가를 넣은 '범위'로만 적는다(추정으로 한 값을 찍지 않음).
+    투자자별로 나눈 롤오버 물량은 원자료가 없다(KRX 정보데이터시스템은 상품 단위만, 한국투자 투자자별은 전 월물 합계만 — 월물·스프레드 코드 시험 2026-12-10·12-16).
+    한 번 다 받은 만기는 money/data/roll_px.json 에 두고 다시 묻지 않는다."""
+    import os, requests
+    fp = R / 'data' / 'roll_px.json'
+    try: cache = json.load(open(fp, encoding='utf-8'))
+    except Exception: cache = {}
+    try: cyc = json.load(open(R / 'data' / 'roll_cycles.json', encoding='utf-8'))
+    except Exception: return None
+    today = dt.datetime.now(KST).date()
+    exps = sorted(e for e in cyc if e <= f'{today}' and cyc[e].get('ym') and cyc[e].get('next'))
+    if not exps: return None
+    e = exps[-1]; ym, nx = cyc[e]['ym'], cyc[e]['next']; got = cache.get(e)
+    if got and got.get('complete'): return got
+    if not os.environ.get('KRX_API_KEY'): return got
+    fv = lambda v: (lambda t: float(t) if t not in ('', '-') else None)(str(v).replace(',', '').strip())
+    days = []; d = dt.date.fromisoformat(e); n_try = 0
+    while len(days) < 5 and n_try < 12:
+        n_try += 1
+        if d.weekday() < 5 and d < today:
+            try:
+                js = requests.get('https://data-dbg.krx.co.kr/svc/apis/drv/fut_bydd_trd', params={'basDd': f'{d:%Y%m%d}'}, headers={'AUTH_KEY': os.environ['KRX_API_KEY'], 'User-Agent': 'Mozilla/5.0'}, timeout=40).json()
+                rw = {str(x.get('ISU_NM', '')).strip(): x for x in (js or {}).get('OutBlock_1') or [] if x.get('PROD_NM') == '코스피200 선물' and x.get('MKT_NM') == '정규'}
+                def leg(nm):
+                    x = rw.get(nm)
+                    if not x: return None
+                    v, a = fv(x.get('ACC_TRDVOL')), fv(x.get('ACC_TRDVAL'))
+                    return {'vol': int(v) if v is not None else None, 'avg': round(a / v / 250000, 2) if v and a else None, 'close': fv(x.get('TDD_CLSPRC'))}
+                a_, b_ = leg(f'코스피200 F {ym} (주간)'), leg(f'코스피200 F {nx} (주간)'); sx = rw.get(f'코스피200 SP {ym[2:]}-{nx[2:]} (주간)')
+                if a_ or b_:
+                    sp = None
+                    if sx:
+                        v, a = fv(sx.get('ACC_TRDVOL')), fv(sx.get('ACC_TRDVAL')); lo, hi = fv(sx.get('TDD_LWPRC')), fv(sx.get('TDD_HGPRC'))
+                        mid = a / v / 250000 / 2 if v and a else None
+                        sp = {'vol': int(v) if v is not None else None, 'open': fv(sx.get('TDD_OPNPRC')), 'high': hi, 'low': lo, 'close': fv(sx.get('TDD_CLSPRC')), 'mid': round(mid, 2) if mid else None,
+                              'next_lo': round(mid + lo / 2, 2) if mid and lo is not None else None, 'next_hi': round(mid + hi / 2, 2) if mid and hi is not None else None,
+                              'near_lo': round(mid - hi / 2, 2) if mid and hi is not None else None, 'near_hi': round(mid - lo / 2, 2) if mid and lo is not None else None}
+                    days.append({'date': f'{d}', 'near': a_, 'next': b_, 'sp': sp})
+            except Exception as ex: notes.append(f'선물 롤오버 평균가: KRX 공개 API {d} 읽기 실패 {ex!r}'[:160])
+        d -= dt.timedelta(days=1)
+    if not days: return got
+    days.sort(key=lambda x: x['date'])
+    W = [x['sp'] for x in days if x.get('sp') and x['sp'].get('vol') and x['sp'].get('mid')]
+    tv = sum(x['vol'] for x in W)
+    wavg = lambda k: round(sum(x[k] * x['vol'] for x in W) / tv, 2) if tv and all(x.get(k) is not None for x in W) else None
+    def legw(k):
+        L = [x[k] for x in days if x.get(k) and x[k].get('vol') and x[k].get('avg')]; t = sum(x['vol'] for x in L)
+        return {'vol': t, 'avg': round(sum(x['avg'] * x['vol'] for x in L) / t, 2)} if t else None
+    out = {'exp': e, 'ym': ym, 'next': nx, 'days': days, 'complete': any(x['date'] == e for x in days) and len(days) >= 5, 'got': dt.datetime.now(KST).strftime('%Y-%m-%d %H:%M'),
+           'week': {'from': days[0]['date'], 'to': days[-1]['date'], 'sp_vol': tv or None, 'mid': wavg('mid'), 'next_lo': wavg('next_lo'), 'next_hi': wavg('next_hi'), 'near_lo': wavg('near_lo'), 'near_hi': wavg('near_hi'),
+                    'sp_lo': min((x['low'] for x in W if x.get('low') is not None), default=None), 'sp_hi': max((x['high'] for x in W if x.get('high') is not None), default=None), 'near': legw('near'), 'next_leg': legw('next')},
+           'inv': None, 'inv_why': '확인 불가 — 투자자별로 나눈 스프레드(롤오버)·월물별 거래 자료가 공개되지 않음(KRX 는 상품 단위만, 한국투자는 전 월물 합계만). 아래 투자자별 값은 스프레드를 뺀 전 월물 합계',
+           'src': 'KRX 공개 API 일별(주간 거래) — 평균가 = 거래대금 ÷ (거래량 × 25만원)'}
+    cache[e] = out
+    try:
+        with open(fp, 'w', encoding='utf-8') as fo: json.dump(cache, fo, ensure_ascii=False, indent=1)
+    except Exception: pass
+    return out
+
+
+def fut_inv_days(notes):
+    """선물 투자자별 매수·매도 수량·금액의 그날 최종값을 날마다 쌓는다(money/data/fut_inv_daily.csv) — 투자자별 평균 매수가·매도가(전 월물 합계, 스프레드 제외 여부는 한국투자 문서에 없음).
+    값은 실시간 수집(money/rt.py)이 정규장 마감 뒤(15:46~) 중계에 남긴 fut_day. 한국투자는 지난 날을 다시 주지 않아 2026-12-16 앞 날짜는 확인 불가."""
+    import csv, urllib.request
+    fp = R / 'data' / 'fut_inv_daily.csv'; cols = ['date', 'asof', 'group', 'bq', 'ba', 'sq', 'sa', 'net']
+    try: rows = list(csv.DictReader(open(fp, encoding='utf-8')))
+    except Exception: rows = []
+    try:
+        j = json.loads(urllib.request.urlopen(urllib.request.Request('https://kospi-rt-relay.june1579.workers.dev/last?ch=money', headers={'User-Agent': 'money-analyze'}), timeout=15).read().decode())
+        fd = (j.get('tick') or {}).get('fut_day')
+        if fd and fd.get('date') and fd.get('gross'):
+            rows = [r for r in rows if r['date'] != fd['date']]
+            for g, v in fd['gross'].items(): rows.append({'date': fd['date'], 'asof': fd.get('asof'), 'group': g, 'bq': v['bq'], 'ba': v['ba'], 'sq': v['sq'], 'sa': v['sa'], 'net': (fd.get('ct') or {}).get(g)})
+            rows.sort(key=lambda r: (r['date'], r['group']))
+            with open(fp, 'w', encoding='utf-8', newline='') as fo:
+                w = csv.DictWriter(fo, cols, lineterminator='\n'); w.writeheader(); w.writerows(rows)
+    except Exception as ex: notes.append(f'선물 투자자별 평균가: 중계 읽기 실패 {ex!r}'[:140])
+    if not rows: return {'days': [], 'since': None, 'why': '쌓는 중 — 2026-12-16 부터 그날 최종값을 받음(지난 날은 한국투자가 다시 주지 않아 확인 불가)'}
+    by = {}
+    for r in rows:
+        try:
+            bq, sq, ba, sa = float(r['bq']), float(r['sq']), float(r['ba']), float(r['sa'])
+            by.setdefault(r['date'], {'date': r['date'], 'asof': r.get('asof'), 'g': {}})['g'][r['group']] = {'bq': int(bq), 'sq': int(sq), 'net': int(bq - sq), 'buy': round(ba * 400 / bq, 2) if bq else None, 'sell': round(sa * 400 / sq, 2) if sq else None}
+        except Exception: continue
+    ds = sorted(by)
+    return {'days': [by[d] for d in ds[-30:]], 'since': ds[0], 'src': '한국투자 선물 투자자별(전 월물 합계) 그날 최종 — 평균가 = 금액 ÷ (계약 × 25만원)'}
+
+
 def main():
     inv = {'kospi': rd(R / 'data' / 'inv_kospi.csv'), 'kosdaq': rd(R / 'data' / 'inv_kosdaq.csv')}
     mc = rd(R / 'data' / 'mcap.csv')
@@ -620,10 +713,14 @@ def main():
     except Exception as e:
         sc = {'grade': '확인 불가', 'error': repr(e)[:200]}; notes.append(f'채점 계산 실패: {e!r}'[:200])
 
+    try: roll_px = roll_prices(notes)
+    except Exception as e: roll_px = None; notes.append(f'선물 롤오버 평균가 계산 실패: {e!r}'[:160])
+    try: fut_px = fut_inv_days(notes)
+    except Exception as e: fut_px = None; notes.append(f'선물 투자자별 평균가 계산 실패: {e!r}'[:160])
     out = {'ok': True, 'built': dt.datetime.now(KST).isoformat(timespec='seconds'), 'asof': {'market': D.max(), 'flows': last, 'kofia': lastv(kof['deposit'])[0] if 'deposit' in kof else None,
                                                                                           'funds': fu['date'].max() if len(fu) else None, 'foreign': lastv(fore['ratio'])[0] if 'ratio' in fore else None},
            'tiles': tiles, 'ratios': ratios, 'holdings': hold, 'flows': flows, 'groups': list(GROUPS), 'main': MAIN,
-           'impact': rows, 'now': now[:12], 'drive': drive, 'series': ser, 'status': st, 'notes': notes, 'nxt_inv': nxt_inv, 'rt_daily': rt_daily, 'min_days': min_days, 'usx_ov': usx_ov, 'roll': roll, 'oim': oim, 'kofia_got': kofia_meta.get('fetched_at_pc'),
+           'impact': rows, 'now': now[:12], 'drive': drive, 'series': ser, 'status': st, 'notes': notes, 'nxt_inv': nxt_inv, 'rt_daily': rt_daily, 'min_days': min_days, 'usx_ov': usx_ov, 'roll': roll, 'roll_px': roll_px, 'fut_px': fut_px, 'oim': oim, 'kofia_got': kofia_meta.get('fetched_at_pc'),
            'method': {'look': LOOK, 'minp': MINP, 'first': D.min(), 'days': len(D)}, 'score': sc}
     txt = json.dumps(out, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     p = OUT / 'money.json'

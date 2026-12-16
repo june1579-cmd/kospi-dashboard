@@ -69,7 +69,14 @@ def fut_inv(k):
     ct = {'외국인': num(o.get('frgn_ntby_qty')), '개인': num(o.get('prsn_ntby_qty')), '기관 합계': num(o.get('orgn_ntby_qty'))}
     ek = {'외국인': num(o.get('frgn_ntby_tr_pbmn')), '개인': num(o.get('prsn_ntby_tr_pbmn')), '기관 합계': num(o.get('orgn_ntby_tr_pbmn'))}
     if any(v is None for v in ct.values()) or not sum(abs(num(o.get(f'{x}_{s}_vol')) or 0) for x in ('frgn', 'prsn', 'orgn') for s in ('seln', 'shnu')): return None
-    return {'ct': {g: int(v) for g, v in ct.items()}, 'eok': {g: (None if v is None else round(v / 100, 1)) for g, v in ek.items()}}
+    # 투자자별 매수·매도 수량과 금액(2026-12-16 사용자 요청 "선물 롤오버 물량 투자자별 분리, 평균가 표시") — 평균가 = 금액(백만원) × 4 ÷ 계약 수(코스피200 선물 1포인트 = 25만원).
+    #   전 월물 합계(월물별·스프레드만의 투자자 자료는 한국투자·KRX 어디에도 없음 — 2026-12-10·12-16 확인). bq·sq 계약, ba·sa 억원, buy·sell 평균 체결가(포인트).
+    gross = {}
+    for g, x in (('외국인', 'frgn'), ('개인', 'prsn'), ('기관 합계', 'orgn')):
+        bq, sq, ba, sa = (num(o.get(f'{x}_{c}')) for c in ('shnu_vol', 'seln_vol', 'shnu_tr_pbmn', 'seln_tr_pbmn'))
+        if None in (bq, sq, ba, sa): gross = None; break
+        gross[g] = {'bq': int(bq), 'sq': int(sq), 'ba': round(ba / 100, 1), 'sa': round(sa / 100, 1), 'buy': round(ba * 4 / bq, 2) if bq else None, 'sell': round(sa * 4 / sq, 2) if sq else None}
+    return {'ct': {g: int(v) for g, v in ct.items()}, 'eok': {g: (None if v is None else round(v / 100, 1)) for g, v in ek.items()}, 'gross': gross}
 
 
 def oi_now(k, code):
@@ -227,7 +234,8 @@ def main():
     if relay:
         try:
             j = json.loads(urllib.request.urlopen(urllib.request.Request(relay + '/last?ch=money', headers={'User-Agent': 'money-rt'}), timeout=15).read().decode())
-            s0 = j.get('series') or {}
+            s0 = j.get('series') or {}; FD0 = (j.get('tick') or {}).get('fut_day') or None
+            if not (FD0 and FD0.get('date') == today): FD0 = None
             if s0.get('date') == today and s0.get('t') and s0.get('cols') == LOGCOLS[1:]:
                 S = {'t': list(s0['t']), 'rows': [list(r) for r in s0['rows']]}; print('앞 작업의 분 기록', len(S['t']), '줄 이어받음', flush=True)
         except Exception as e: print('앞 기록 읽기 실패(새로 시작):', type(e).__name__, flush=True)
@@ -263,7 +271,7 @@ def main():
     # 한국투자 호출 한도는 같은 키로 초당 10건까지 오류 없음(12/03 재측정) — 다른 수집기와 나눠 쓰므로 이 수집기는 평균 초당 3건, 순간 최대 7건 안쪽으로 둔다.
     import threading
     inv = {m: None for m in MK}; inv_at = {m: None for m in MK}; idx = {m: None for m in MK}; fut = None
-    prog = {m: {'krx': None, 'nxt': None} for m in MK}; ST = {'nx': None, 'nxt_pub': None, 'stop': False, 'slow_fail': 0, 'oi': None}
+    prog = {m: {'krx': None, 'nxt': None} for m in MK}; ST = {'nx': None, 'nxt_pub': None, 'stop': False, 'slow_fail': 0, 'oi': None, 'fut_day': locals().get('FD0')}
     GOT = {'idx': None, 'fut': None, 'fut_chg': None, 'inv': {m: None for m in MK}, 'prog': None, 'nx': None, 'nxt_try': None, 'oi': None}   # 항목별 마지막으로 받은 시각(HH:MM:SS) — 화면 '수집 현황'(2026-12-03)
     hms = lambda: now().strftime('%H:%M:%S')
     chg = {m: [] for m in MK}; chg_t = {m: None for m in MK}        # 주식 투자자별 값이 바뀐 간격(초) — 거래소 갱신 주기 재기
@@ -330,7 +338,8 @@ def main():
                 if time.time() - t_fut >= 3:
                     t_fut = time.time(); f = fut_inv(k)
                     if f is not None:
-                        if f != fut:
+                        if '15:46:00' <= hms() < '17:55:00' and f.get('gross'): ST['fut_day'] = {'date': today, 'asof': hms(), 'gross': f['gross'], 'ct': f['ct']}   # 정규장 마감 뒤 그날 최종(야간 거래가 섞이기 전)
+                        if (f.get('ct'), f.get('eok')) != ((fut or {}).get('ct'), (fut or {}).get('eok')):
                             GOT['fut_chg'] = hms()
                             if fut is not None and ss == 'reg':
                                 if ivl_t['fut']: ivl['fut'] = (ivl['fut'] + [time.time() - ivl_t['fut']])[-300:]
@@ -370,7 +379,7 @@ def main():
               [(oic[i].get('oi') if i < len(oic) else None) for i in range(3)]
         rank_day = {m: {g: dist.rank(m, g, (inv[m] or {}).get(g)) for g in GROUPS} for m in MK if inv[m]}
         rank_time = {m: {g: th.rank(hm, f'{m}_{g}', (inv[m] or {}).get(g)) for g in MAIN} for m in MK if inv[m]} if len(th.days) >= 20 else None
-        tick = {'type': 'tick', 'v': 2, 'ts': int(time.time() * 1000), 'date': today, 'asof': n.strftime('%H:%M:%S'), 'sess': ss, 'idx': idx, 'inv': inv, 'inv_at': inv_at, 'fut': fut, 'prog': prog, 'nx': nx, 'oi': ST['oi'],
+        tick = {'type': 'tick', 'v': 2, 'ts': int(time.time() * 1000), 'date': today, 'asof': n.strftime('%H:%M:%S'), 'sess': ss, 'idx': idx, 'inv': inv, 'inv_at': inv_at, 'fut': fut, 'fut_day': ST.get('fut_day'), 'prog': prog, 'nx': nx, 'oi': ST['oi'],
                 'rank_day': rank_day, 'rank_day_asof': dist.asof, 'rank_time': rank_time, 'hist_days': len(th.days),
                 'every': {'idx': 2, 'fut': 3, 'inv': inv_poll, 'prog': 10, 'nx': 60, 'oi': 30}, 'got': GOT, 'inv_every': {m: {'sec': med(chg[m]), 'n': len(chg[m])} for m in MK},
                 'src_every': {x: {'sec': med(ivl[x]), 'n': len(ivl[x])} for x in ivl}, 'loop_sec': med(loops)}
