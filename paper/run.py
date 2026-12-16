@@ -164,6 +164,26 @@ def live_tot(rows):
     return dict(n_main=len(x), sum=r2(float(np.sum(x))) if x else 0.0)
 
 
+LIVE_KEYS = ('date', 'agent', 'name', 'side', 't_in', 't_out', 'px_in', 'px_out', 'why', 'net', 'late')
+LIVE_NUM = {'side': int, 't_in': int, 't_out': int, 'late': int, 'dte': int, 'px_in': float, 'px_out': float, 'net': float, 'prem': float}
+
+
+def live_pack(rows, keys):
+    """실전 장부 전체(웹판 달력·종류별 성적 표용, 2026-12-16 사용자 요청) — 장부 줄 그대로, 숫자 칸만 숫자로. 줄을 고치거나 다시 계산하지 않는다."""
+    out = []
+    for r in sorted(rows, key=lambda r: (r['date'], r['agent'], str(r.get('t_in')))):
+        row = []
+        for k in keys:
+            v = r.get(k)
+            if v == '': v = None
+            if v is not None and k in LIVE_NUM:
+                try: v = LIVE_NUM[k](float(v))
+                except (TypeError, ValueError): pass
+            row.append(v)
+        out.append(row)
+    return out
+
+
 def bh_q(ps):
     """시험 횟수 보정(벤저미니–호흐버그): 여러 에이전트를 함께 시험했을 때의 보정 p. 표시만 하고 기준에는 쓰지 않는다."""
     xs = sorted((p, i) for i, p in ps if p is not None); m = len(xs); q = {}; prev = 1.0
@@ -520,9 +540,12 @@ def main():
                live_confirm=LC,
                tod=tod(X, dates), timing=timing(X, prior, dates, cuts) if not a_.only else [], notes=notes,
                versions=f"numpy {np.__version__}", took=round(time.time() - t0))
+    ok_ = LIVE_KEYS + ('prem', 'dte')
+    live_doc = dict(built=out['built'], start_live=RULES['start_live'], cols=list(LIVE_KEYS), rows=live_pack(live, LIVE_KEYS), opt_cols=list(ok_), opt_rows=live_pack(live_o, ok_))
+    print(f"실전 기록 전체 파일: 본 장부 {len(live_doc['rows'])}줄 · 옵션 장부 {len(live_doc['opt_rows'])}줄 · 날짜 {len({r[0] for r in live_doc['rows'] + live_doc['opt_rows']})}일", flush=True)
     if a_.dry:
-        jsave(os.path.join('/tmp', 'paper_dry.json'), out); print('시험 실행 — 저장하지 않음(/tmp/paper_dry.json)', flush=True); return 0
-    jsave(os.path.join(a_.out, 'paper.json'), out)
+        jsave(os.path.join('/tmp', 'paper_dry.json'), out); json.dump(live_doc, open(os.path.join('/tmp', 'paper_live_dry.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('시험 실행 — 저장하지 않음(/tmp/paper_dry.json)', flush=True); return 0
+    jsave(os.path.join(a_.out, 'paper.json'), out); json.dump(live_doc, open(os.path.join(a_.out, 'live.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))   # 웹판 달력·종류별 성적 표(2026-12-16) — 장부 전체
     write_live(live); open(sha_p, 'w').write(sha_of() + '\n')
     if live_o or os.path.exists(LIVE_OPT): write_live(live_o, LIVE_OPT, OPT_COLS); open(sha_po, 'w').write(sha_of(LIVE_OPT) + '\n')
     jsave(os.path.join(ST, 'registry.json'), reg); jsave(os.path.join(ST, 'hist_mid.json'), {k: X.mid[k] for k in sorted(X.mid)[-400:]})
