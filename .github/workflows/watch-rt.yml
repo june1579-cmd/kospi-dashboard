@@ -160,6 +160,28 @@ jobs:
             ok=0; for i in 1 2 3; do gh release upload "$T" "$dm"*.csv.gz -R "${{ github.repository }}" --clobber && { ok=1; break; } || sleep 10; done
             [ "$ok" = 1 ] && echo "$T 에 올림" || echo "::warning::통합·시간외 기록을 $T 에 못 올림"
           done
+      - name: 선물 원자료 기록 저장(GitHub 릴리스 futrec-YYYY-MM — 2026-12-16 사용자 "선물 입출강도")
+        if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') && (github.event.inputs.ch || 'watch') == 'watch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 코스피200·미니 코스피200·주식선물 호가·체결 원문(watch/rt.py FutRec) — ★ 종목 기록처럼 달마다 릴리스 하나에 시간별 gzip 파일로(같은 이름은 덮어씀)
+          ls _wout/fx/*.csv >/dev/null 2>&1 || { echo "선물 원자료 기록 없음"; exit 0; }
+          Z="$RUNNER_TEMP/fx"; rm -rf "$Z"; mkdir -p "$Z"
+          for f in _wout/fx/*.csv; do
+            [ -s "$f" ] || continue
+            b=$(basename "$f" .csv); d=${b#fx_}; m=${d:0:7}; mkdir -p "$Z/$m"
+            gzip -c "$f" > "$Z/$m/$b.csv.gz"; echo "$b: $(wc -l < "$f") 줄 → $(du -h "$Z/$m/$b.csv.gz" | cut -f1)"
+          done
+          for dm in "$Z"/*/; do
+            [ -d "$dm" ] || continue; m=$(basename "$dm"); T="futrec-$m"
+            ls "$dm"*.csv.gz >/dev/null 2>&1 || continue
+            gh release view "$T" -R "${{ github.repository }}" >/dev/null 2>&1 || \
+              gh release create "$T" -R "${{ github.repository }}" --prerelease --target main --title "선물 원자료 $m (코스피200·미니·주식선물 호가·체결)" \
+                --notes "관심 100칸 수집 작업(watch/rt.py FutRec)이 받은 선물 호가·체결 원문 — 낮 모의 키(H0IFASP0·H0IFCNT0·H0ZFASP0·H0ZFCNT0), 밤 실전 키(H0MFASP0·H0MFCNT0). 파일 = fx_날짜_작업_시.csv.gz, 줄 = 받은ms,TR,원문 필드(^). 1초~3분 입출강도 연구(xray/flowfut.py)용 — 2026-12-16 사용자 '선물 입출강도'."
+            ok=0; for i in 1 2 3; do gh release upload "$T" "$dm"*.csv.gz -R "${{ github.repository }}" --clobber && { ok=1; break; } || sleep 10; done
+            [ "$ok" = 1 ] && echo "$T 에 올림" || echo "::warning::선물 원자료 기록을 $T 에 못 올림"
+          done
       - name: X-Ray 검증 기록 저장(xray-data 가지 rec/날짜/ — 2026-12-11 키움 [1401] X-Ray 신호 검증)
         if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') && (github.event.inputs.ch || 'watch') == 'watch' }}
         env:

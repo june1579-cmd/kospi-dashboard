@@ -33,7 +33,7 @@ from datetime import date, datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, 'usx'))
-from reach.kis import KIS, front_code      # noqa: E402
+from reach.kis import KIS, front_code, second_thursday      # noqa: E402
 from usx import sessions as USS             # noqa: E402  미국 세션(야간 세션·프리마켓·정규장·애프터마켓) — 2026-12-10 SK하이닉스 ADR
 
 KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
@@ -1288,6 +1288,46 @@ XB = XRBoard()
 FUT_MULT = 250000                       # 코스피200 선물 거래승수(1포인트 = 25만 원)
 FUT_DAY = (8 * 60 + 45, 15 * 60 + 35)  # 주간 연속 매매(15:35~15:45 는 종가 단일가)
 FUT_NIGHT = (18 * 60, 6 * 60)          # 야간 18:00 ~ 다음 날 06:00
+# 2026-12-16 사용자 "선물 입출강도"(X-Ray 검증이 끝나 빈 모의 키 20칸) → 선택: 코스피200 선물 원자료 기록 · 미니 코스피200 선물 · 주식선물(★ 관리 목록 종목),
+#   세력 기준 '자동과 고정 둘 다'(고정은 연구에서 계약 수로 견줌), 보는 방식 '1초~3분 연구만'(5분·30분 뒤 계산 안 함). 거래승수: 미니 5만 원 · 주식선물 10주
+MINI_MULT = 50000                       # 미니 코스피200 선물 1포인트 = 5만 원
+STKF_MULT = 10                          # 주식선물 1계약 = 기초 주식 10주
+MINI = {'code': None, 'ncode': None}    # 지금 받는 미니 근월물 코드(낮·밤) — 같은 TR(H0IF·H0MF)로 오는 코스피200 선물과 가르는 데 씀
+# 한국투자 주식선물 마스터(fo_stk_code_mts, 2026-12-16 watch/probe_fut.py 로 확인)의 상품 코드 — 코드 = A + 상품 + 연도 끝자리 + 월(다달이 둘째 목요일 만기).
+#   시작할 때 마스터를 다시 읽어 ★ 목록의 새 종목도 찾고, 못 읽으면 이 표로(주식선물이 없는 종목: 삼성전자우·가온전선·아이씨티케이·엑스게이트)
+STKF_PROD = {'005930': '11', '000660': '50', '009150': '23', '036930': 'HR', '347850': '2V', '042700': '0Z'}
+
+
+def month_front(d, prod):
+    """다달이 만기(둘째 목요일)인 선물의 최근월물 코드 — 만기 다음 날부터 다음 달물(코스피200 선물 front_code 와 같은 규칙, 휴장 앞당김은 없음)"""
+    y, m = d.year, d.month
+    if d > second_thursday(y, m):
+        m += 1
+        if m > 12: m = 1; y += 1
+    return f"A{prod}{y % 10}{m:02d}"
+
+
+def mini_code(d): return month_front(d, '05')               # 미니 코스피200 선물(마스터 'B|A05701|…|미니F 202701')
+
+
+def stkf_load():
+    """주식선물 상품 코드표를 한국투자 종목 마스터에서 다시 읽음(시작 때 한 번, 20초 안) — 못 읽으면 STKF_PROD 그대로"""
+    try:
+        b = urllib.request.urlopen(urllib.request.Request('https://new.real.download.dws.co.kr/common/master/fo_stk_code_mts.mst.zip', headers={'User-Agent': 'watch-rt'}), timeout=20).read()
+        z = zipfile.ZipFile(io.BytesIO(b)); got = {}
+        for nm in z.namelist():
+            for ln in z.read(nm).decode('cp949', 'replace').splitlines():
+                f = ln.split('|')
+                if len(f) < 10: continue
+                code, nmx, u = f[1].strip(), f[3], f[8].strip()
+                if len(code) == 6 and code[0] == 'A' and ' F 2' in nmx and len(u) == 6 and u.isdigit(): got.setdefault(u, code[1:3])
+        if len(got) > 50: STKF_PROD.update(got); log('주식선물 마스터', len(got), '종목')
+    except Exception as e: log('주식선물 마스터 못 읽음 — 저장된 표로', type(e).__name__, str(e)[:60])
+
+
+def stkf_code(u, d):
+    pr = STKF_PROD.get(u)
+    return month_front(d, pr) if pr else None
 
 
 def night_live(H, n=None):
@@ -1302,6 +1342,10 @@ def night_live(H, n=None):
 class FutBoard(XRLive):
     ASP, CNT = ('H0IFASP0', 'H0MFASP0'), ('H0IFCNT0', 'H0MFCNT0')
     KEY = 'K200F'
+    # 2026-12-16: 미니·주식선물도 같은 계산 — 거래승수와 원문 칸 자리만 다름(코스피200 선물은 예전 그대로)
+    MULT = FUT_MULT; NLV = 5; NAME = '선물'
+    CI = (5, 9, 10)                                                            # 체결: 현재가·체결량·누적 거래량
+    AI = {'ap': 2, 'bp': 7, 'ac': 12, 'bc': 17, 'aq': 22, 'bq': 27, 'ta': 34, 'tb': 35, 'min': 36}   # 호가 5단계(가격·건수·잔량·총잔량)
 
     def __init__(self, clock=time.time):
         super().__init__(clock)
@@ -1315,18 +1359,18 @@ class FutBoard(XRLive):
             import analyze as XA
             self.XA = XA; self.ok = True; self.why = ''
         except Exception as e:
-            self.ok = False; self.why = f'선물 입출강도 못 켬({type(e).__name__})'; log(self.why, str(e)[:80])
+            self.ok = False; self.why = f'{self.NAME} 입출강도 못 켬({type(e).__name__})'; log(self.why, str(e)[:80])
 
     def on_err(self, e):
         self.err += 1; S.ws['ff_why'] = type(e).__name__
-        if self.err in (1, 10) or self.err % 500 == 0: log('선물 입출강도 계산 오류', self.err, type(e).__name__, str(e)[:80])
+        if self.err in (1, 10) or self.err % 500 == 0: log(f'{self.NAME} 입출강도 계산 오류', self.err, type(e).__name__, str(e)[:80])
 
     def reset(self, ss):
         """세션(주간·야간)이 바뀌면 장부를 새로 — 세력 기준(상위 1%)도 그 세션 진입으로 다시 쌓음"""
-        S_ = self.XA.Stock(self.KEY); S_.set_hist(None); S_.lvn = 5
+        S_ = self.XA.Stock(self.KEY); S_.set_hist(None); S_.lvn = min(5, self.NLV)
         self.st = {self.KEY: S_}; self.tq = {self.KEY: []}; self.bq = {self.KEY: deque()}; self.rt = {self.KEY: None}; self.sent = {}
         self.ss = ss; self.last_ac = None; self.top = (None, None); self.lastp = None; self.dirn = 1; self.n = {'b': 0, 't': 0}; self.cnt = None
-        log('선물 입출강도 새 세션', ss)
+        log(f'{self.NAME} 입출강도 새 세션', ss)
 
     def live(self, ss, n=None):
         m = hmn(n or now())
@@ -1342,8 +1386,8 @@ class FutBoard(XRLive):
         'w' 주문 금액 원 · 'q' 주문 계약 수, 호가 1~5). 정한 것이 없으면 'a'(세션 진입 금액 상위 1%) · 5호가"""
         raw = (XS.get('xs') or {}).get(self.KEY)
         if isinstance(raw, dict) and raw.get('m') in ('p', 'w', 'q'):
-            o = xs_get(self.KEY); o['n'] = min(5, o['n']); return o
-        return {'m': 'a', 'v': None, 'n': 5}
+            o = xs_get(self.KEY); o['n'] = min(self.NLV, o['n']); return o
+        return {'m': 'a', 'v': None, 'n': min(5, self.NLV)}
 
     def apply_cfg(self):
         """기준이 바뀌면 앞 5분 사건을 비움(새 기준으로만 다시 쌓임) — 덩어리 장부는 그대로(종목 칸과 같음)"""
@@ -1352,10 +1396,10 @@ class FutBoard(XRLive):
             if o == self.cfg_last: return
             self.cfg_last = o; S_ = (self.st or {}).get(self.KEY)
             if S_ is not None: S_.ev.clear(); S_.lvn = o['n']; self.sent = {}
-            log('선물 세력 기준', o)
+            log(f'{self.NAME} 세력 기준', o)
 
     def thr(self, S_):
-        """세력 기준(원) — 1계약 금액(= 가격 × 25만 원) 단위"""
+        """세력 기준(원) — 1계약 금액(= 가격 × 거래승수) 단위"""
         o = self.cfg(); md = self.XA.mid(S_.lv) if S_.lv else None; S_.lvn = o['n']
         if o['m'] == 'w': S_.th_src = 'u'; return o['v'], 'w'
         if o['m'] == 'q': S_.th_src = 'u'; return (o['v'] * md if md else None), 'q'
@@ -1404,11 +1448,11 @@ class FutBoard(XRLive):
             with self.lk:
                 ss = 'night' if tr.startswith('H0MF') else 'day'
                 if ss != self.ss: self.reset(ss)
-                if self.raw.get(tr, 0) < 2: self.raw[tr] = self.raw.get(tr, 0) + 1; log('선물 입출강도 원문', tr, '칸', len(r), '^'.join(r[:16]))
-                c = self.KEY; S_ = self.st[c]
+                if self.raw.get(tr, 0) < 2: self.raw[tr] = self.raw.get(tr, 0) + 1; log(f'{self.NAME} 입출강도 원문', tr, '칸', len(r), '^'.join(r[:16]))
+                c = self.KEY; S_ = self.st[c]; M_ = self.MULT; cp, cv, ca = self.CI; I = self.AI
                 if tr in self.CNT:
-                    if len(r) <= 10: return
-                    px, v, ac = fnum(r[5]), fnum(r[9]), fnum(r[10]); t = self.tsec(r[1], ss)
+                    if len(r) <= max(cp, cv, ca): return
+                    px, v, ac = fnum(r[cp]), fnum(r[cv]), fnum(r[ca]); t = self.tsec(r[1], ss)
                     if None in (px, v, ac, t) or px <= 0 or v <= 0: return
                     a1, b1 = self.top
                     if a1 is not None and px >= a1 - 1e-9: cls = '1'
@@ -1417,21 +1461,21 @@ class FutBoard(XRLive):
                     else: cls = '1' if self.dirn > 0 else '5'
                     self.dirn = 1 if cls == '1' else -1; self.lastp = px
                     self.last_ac = ac if self.last_ac is None else max(self.last_ac, ac)
-                    self.tq[c].append((ac, t, float(round(px * FUT_MULT)), v, cls)); self.n['t'] += 1
+                    self.tq[c].append((ac, t, float(round(px * M_)), v, cls)); self.n['t'] += 1
                 elif tr in self.ASP:
-                    if len(r) < 36: return
-                    a1, b1 = fnum(r[2]), fnum(r[7])
+                    if len(r) < I['min']: return
+                    a1, b1 = fnum(r[I['ap']]), fnum(r[I['bp']])
                     if not a1 or not b1 or a1 <= b1: self.bad += 1; return                 # 모양이 다르거나 단일가(호가 겹침)
                     self.top = (a1, b1)
                     if self.last_ac is None: return                                            # 첫 체결 전 — 맞출 누적 거래량이 없음
                     lv = {}
-                    for i in range(5):
-                        pa, pb, qa, qb = fnum(r[2 + i]), fnum(r[7 + i]), fnum(r[22 + i]), fnum(r[27 + i])
-                        lv[('a', i + 1)] = (float(round(pa * FUT_MULT)) if pa else 0.0, qa or 0.0); lv[('b', i + 1)] = (float(round(pb * FUT_MULT)) if pb else 0.0, qb or 0.0)
-                    self.cnt = ([fnum(r[12 + i]) for i in range(5)], [fnum(r[17 + i]) for i in range(5)])       # 단계별 주문 건수(보기용)
+                    for i in range(self.NLV):
+                        pa, pb, qa, qb = fnum(r[I['ap'] + i]), fnum(r[I['bp'] + i]), fnum(r[I['aq'] + i]), fnum(r[I['bq'] + i])
+                        lv[('a', i + 1)] = (float(round(pa * M_)) if pa else 0.0, qa or 0.0); lv[('b', i + 1)] = (float(round(pb * M_)) if pb else 0.0, qb or 0.0)
+                    self.cnt = ([fnum(r[I['ac'] + i]) for i in range(self.NLV)], [fnum(r[I['bc'] + i]) for i in range(self.NLV)])       # 단계별 주문 건수(보기용)
                     t = self.tsec(r[1], ss); hcls = '0' if self.live(ss) else '1'
                     S_.th, self.src = self.thr(S_)
-                    self.bq[c].append((self.clock(), self.last_ac, t, hcls, lv, fnum(r[34]), fnum(r[35]))); self.n['b'] += 1
+                    self.bq[c].append((self.clock(), self.last_ac, t, hcls, lv, fnum(r[I['ta']]), fnum(r[I['tb']]))); self.n['b'] += 1
                 else: return
                 self.drain(c); self.t_up = time.time()
         except Exception as e: self.on_err(e)
@@ -1456,7 +1500,7 @@ class FutBoard(XRLive):
                 'thq': round(S_.th / md, 1) if (S_.th and md) else None, 'm': o['m'], 'v': o['v'], 'n': S_.lvn,
                 'adv': round((self.adv.get(self.ss) or {}).get('adv') or 0) or None, 'an': (self.adv.get(self.ss) or {}).get('n'),
                 'ok': round(q['trade_vol'] / q['acml_vol'], 3) if q['acml_vol'] > 0 else None, 'u': rd(S_.u_share(S_.lv)),
-                'p': round(md / FUT_MULT, 3) if md else None, 'hc': S_.hcls, 'rs': q['resync'], 'ss': self.ss, 'fut': 1,
+                'p': round(md / self.MULT, 3) if md else None, 'hc': S_.hcls, 'rs': q['resync'], 'ss': self.ss, 'fut': 1,
                 'ne': S_.n_ent, 'cnt': self.cnt, 'nt': self.n['t'], 'nbk': self.n['b']}
 
     def snap(self):
@@ -1475,6 +1519,90 @@ class FutBoard(XRLive):
 
 
 FB = FutBoard()
+
+
+class MiniFutBoard(FutBoard):
+    """2026-12-16 미니 코스피200 선물 입출강도 — 같은 TR(낮 H0IF·밤 H0MF), 거래승수 5만 원. 전 한 달 평균 거래대금('p' 기준)은 아직 안 씀"""
+    KEY = 'K200MF'; MULT = MINI_MULT; NAME = '미니 선물'
+
+    def adv_need(self, d): return None
+
+
+class StkFutBoard(FutBoard):
+    """2026-12-16 주식선물 입출강도 — H0ZFASP0(호가 10단계)·H0ZFCNT0(체결: 현재가 2번 칸), 거래승수 10주. 열쇠 = 'F' + 기초 종목 코드"""
+    ASP, CNT = ('H0ZFASP0',), ('H0ZFCNT0',)
+    MULT = STKF_MULT; NLV = 10
+    CI = (2, 9, 10)
+    AI = {'ap': 2, 'bp': 12, 'ac': 22, 'bc': 32, 'aq': 42, 'bq': 52, 'ta': 64, 'tb': 65, 'min': 66}
+
+    def __init__(self, u, clock=time.time):
+        self.KEY = 'F' + u; self.NAME = f'주식선물 {u}'; super().__init__(clock)
+
+    def adv_need(self, d): return None
+
+
+FBm = MiniFutBoard()
+FZB = {}                                 # 주식선물 코드 → StkFutBoard (want_subs 가 그날 근월물로 만듦)
+
+
+def fz_set(zs):
+    """그날 받을 주식선물 {선물 코드: 기초 종목} — 새 코드면 판을 만들어 켬(월물이 바뀌면 새 판)"""
+    for fc_, u in zs.items():
+        if fc_ not in FZB:
+            b = StkFutBoard(u); b.boot(); FZB[fc_] = b; log('주식선물 입출강도 켬', u, fc_)
+
+
+def fut_snap(delta=False):
+    """미니·주식선물 판의 지금 값(xf 에 덧붙임 — 판 화면은 아직 안 씀, 연구는 원자료로)"""
+    out = {}
+    for b in [FBm] + list(FZB.values()):
+        try: d = b.delta() if delta else b.snap()
+        except Exception: d = None
+        if d: out.update(d)
+    return out
+
+
+class FutRec:
+    """2026-12-16 사용자 "선물 입출강도" → "코스피200 선물 원자료 기록"(+ 미니·주식선물): 선물 호가·체결 원문을 받은 순서 그대로 적는다
+    (낮 모의 키 H0IFASP0·H0IFCNT0·H0ZFASP0·H0ZFCNT0, 밤 실전 키 H0MFASP0·H0MFCNT0). 1초~3분 연구(xray/flowfut.py)가 같은 FutBoard 계산으로 다시 돌림.
+    --out/fx/fx_날짜_작업_시.csv(한 시간마다 새 파일) 줄 = 받은ms(KST 하루 안),TR,원문 필드(^). 저장 단계가 gzip 해 릴리스 futrec-YYYY-MM 에 올림. 판 값·계산에는 손대지 않음"""
+    def __init__(self):
+        self.dir, self.f, self.key = None, None, None; self.n = {}; self.err = 0; self.files = 0; self.t_flush = time.time()
+
+    def open(self, out):
+        if not out: return
+        try: self.dir = os.path.join(out, 'fx'); os.makedirs(self.dir, exist_ok=True); log('선물 원자료 기록 준비 →', self.dir)
+        except Exception as e: log('선물 원자료 기록 폴더를 못 만듦', type(e).__name__); self.dir = None
+
+    def _file(self):
+        n = now(); key = f'fx_{n:%Y-%m-%d}_{JOB_ID}_{n:%H}'
+        if key != self.key:
+            if self.f:
+                try: self.f.close()
+                except Exception: pass
+            self.f = None; self.key = key
+            try: self.f = open(os.path.join(self.dir, key + '.csv'), 'a', encoding='utf-8'); self.files += 1
+            except Exception: self.err += 1
+        return self.f
+
+    def on(self, tr, r):
+        if not self.dir or not r: return
+        try:
+            f = self._file()
+            if f is None: return
+            f.write(f'{int((time.time() + 9 * 3600) % 86400 * 1000)},{tr},' + '^'.join(r) + '\n'); self.n[tr] = self.n.get(tr, 0) + 1
+            if time.time() - self.t_flush > 2: self.t_flush = time.time(); f.flush()
+        except Exception: self.err += 1
+
+    def close(self):
+        if self.f:
+            try: self.f.close()
+            except Exception: pass
+            self.f = None
+        if self.dir: log('선물 원자료 기록 끝', self.n, '· 파일', self.files, '· 쓰기 오류', self.err)
+
+
+FR = FutRec()
 
 
 def xf_merge(a, b):
@@ -1639,7 +1767,10 @@ def parse_nf(msg):
     f = body.split('^'); n = max(1, int(cnt or 1)); w = len(f) // n
     for i in range(n):
         r = f[i * w:(i + 1) * w]
-        if tr in ('H0MFASP0', 'H0MFCNT0'): FB.on(tr, r); S.ws['nf_msgs'] = S.ws.get('nf_msgs', 0) + 1
+        if tr in ('H0MFASP0', 'H0MFCNT0'):
+            FR.on(tr, r)                                                       # 2026-12-16 선물 원자료 기록
+            if r and r[0] == MINI['ncode']: FBm.on(tr, r); S.ws['nmf'] = S.ws.get('nmf', 0) + 1
+            else: FB.on(tr, r); S.ws['nf_msgs'] = S.ws.get('nf_msgs', 0) + 1
 
 
 def nf_set(**kw):
@@ -1659,6 +1790,7 @@ async def night_fut_loop(A, H):
         if not night_live(H): nf_set(on=False, why='야간장 밖'); await asyncio.sleep(20); continue
         n_ = now(); sd = n_.date() if hmn(n_) >= FUT_NIGHT[0] else n_.date() - timedelta(days=1)
         code = front_code(sd + timedelta(days=1))[0]                     # 야간 세션의 근월물(만기일 저녁장은 다음 월물 — kis/night.py contracts 와 같은 규칙)
+        mcode = mini_code(sd + timedelta(days=1)); MINI['ncode'] = mcode     # 2026-12-16 미니 코스피200 야간(같은 규칙)
         try:
             if ak is None:
                 import requests
@@ -1667,6 +1799,7 @@ async def night_fut_loop(A, H):
                 if not ak: raise RuntimeError('실전 접속키 못 받음')
             async with websockets.connect('ws://ops.koreainvestment.com:21000', ping_interval=None, open_timeout=15, max_size=None) as ws:
                 for tr in ('H0MFASP0', 'H0MFCNT0'): await ws.send(sm(tr, code)); await asyncio.sleep(0.2)
+                for tr in ('H0MFASP0', 'H0MFCNT0'): await ws.send(sm(tr, mcode)); await asyncio.sleep(0.2)      # 2026-12-16 미니 야간 — 안 되면 등록 응답만 남고 코스피200 은 그대로
                 t_conn = time.time(); got = 0; last = t_conn; shown = 0
                 nf_set(on=True, code=code, why='')
                 log('야간선물 실시간 붙음', code)
@@ -1683,7 +1816,7 @@ async def night_fut_loop(A, H):
                         h = j.get('header') or {}
                         if h.get('tr_id') == 'PINGPONG': await ws.send(m); continue
                         msg1 = str((j.get('body') or {}).get('msg1', ''))
-                        if shown < 4: shown += 1; log('야간선물 등록 응답', h.get('tr_id'), code, msg1[:60])
+                        if shown < 8: shown += 1; log('야간선물 등록 응답', h.get('tr_id'), h.get('tr_key') or code, msg1[:60])
                         if 'ALREADY IN USE' in msg1: nf_set(on=False, why='앞 작업이 아직 접속 중 — 기다림'); raise ConnectionError('in use')
                     if got == 0 and time.time() - t_conn > 120:
                         nf_set(on=False, why=f'{code} 시세가 2분 넘게 안 옴 — 다시 붙음'); raise RuntimeError('야간선물 시세가 2분 넘게 안 옴')
@@ -1701,8 +1834,9 @@ def ws_count(cur):
     xr = sum(1 for tr, c in cur if tr in ('H0STASP0', 'H0STCNT0') and c in XR.set and not kb(tr, c))
     uc = sum(1 for tr, c in cur if tr == 'H0UNCNT0' or (tr == 'H0STCNT0' and c in KX['cnt']))
     ot = sum(1 for tr, c in cur if tr in ('H0STOAA0', 'H0STOUP0'))
-    fc = sum(1 for tr, c in cur if tr == 'H0IFCNT0')
-    S.ws['n'] = len(cur) - xr - uc - ot - fc; S.ws['xr_n'] = xr; S.ws['uc_n'] = uc; S.ws['ot_n'] = ot; S.ws['fc_n'] = fc; S.ws['tot'] = len(cur)
+    fx = sum(1 for tr, c in cur if tr in ('H0ZFASP0', 'H0ZFCNT0') or (tr in ('H0IFASP0', 'H0IFCNT0') and c == MINI['code']))      # 2026-12-16 미니·주식선물
+    fc = sum(1 for tr, c in cur if tr == 'H0IFCNT0' and c != MINI['code'])
+    S.ws['n'] = len(cur) - xr - uc - ot - fc - fx; S.ws['xr_n'] = xr; S.ws['uc_n'] = uc; S.ws['ot_n'] = ot; S.ws['fc_n'] = fc; S.ws['fx_n'] = fx; S.ws['tot'] = len(cur)
 
 
 # ───────────────────────── 넥스트레이드에 없는 종목은 KRX 호가·체결로(2026-12-14 09:28 첫 장중 확인) ─────────────────────────
@@ -1794,6 +1928,16 @@ def want_subs(A, H):
     if 'K200F' in sp:                                                       # 2026-12-13 선물 입출강도 — 선물 체결(호가는 위 IF 칸). 맨 뒤라 자리가 남을 때만(X-Ray 검증 12/15 끝나면 늘 남음)
         live = 8 * 60 + 45 <= m < 15 * 60 + 46
         put('FC', 'K200F', [('H0IFCNT0', front_code()[0] if live else '')], live and if_on)
+    # 2026-12-16 사용자 "선물 입출강도"(빈 20칸) — 미니 코스피200 선물 2칸 + ★ 목록 종목의 주식선물(있는 종목만) 2칸씩. 맨 뒤 — 자리가 남을 때만, 판 칸과 상관없이(연구용 기록)
+    live_f = 8 * 60 + 45 <= m < 15 * 60 + 46
+    mc = mini_code(n.date()); MINI['code'] = mc
+    put('MF', 'K200MF', [('H0IFASP0', mc), ('H0IFCNT0', mc)], live_f)
+    zs = {}
+    for c in src:
+        fc_ = stkf_code(c, n.date())
+        if fc_ and put('ZF', c, [('H0ZFASP0', fc_), ('H0ZFCNT0', fc_)], 8 * 60 + 59 <= m < 15 * 60 + 46): zs[fc_] = c
+    if zs: fz_set(zs)
+    KX['zf'] = set(zs)
     KX['asp'], KX['cnt'], KX['xr'] = kx_a, kx_c, xr_on
     if sorted(kx_a) != S.ws.get('krx'): S.ws['krx'] = sorted(kx_a); S.plan_dirty = True
     XB.set_want({c for k_, c, st_, _ in plan if k_ == 'UC' and st_ == 'on'})
@@ -1830,10 +1974,19 @@ def parse_ws(msg):
                 XB.on(tr, r); UR.on(tr, r)
                 if r[0] in LV['want']: lv_set(r)
         elif tr == 'H0IFASP0' and len(r) > 35:
-            t = r[1]; set_ob('K200F', fnum(r[34]), fnum(r[35]), fnum(r[2]), fnum(r[7]), 'w', f'{t[:2]}:{t[2:4]}:{t[4:6]}')
-            FB.on(tr, r)                                                       # 2026-12-13 선물 입출강도
+            FR.on(tr, r)                                                       # 2026-12-16 선물 원자료 기록
+            if r[0] == MINI['code']: FBm.on(tr, r); S.ws['mf'] = S.ws.get('mf', 0) + 1
+            else:
+                t = r[1]; set_ob('K200F', fnum(r[34]), fnum(r[35]), fnum(r[2]), fnum(r[7]), 'w', f'{t[:2]}:{t[2:4]}:{t[4:6]}')
+                FB.on(tr, r)                                                   # 2026-12-13 선물 입출강도
         elif tr == 'H0IFCNT0':
-            FB.on(tr, r); S.ws['fc'] = S.ws.get('fc', 0) + 1
+            FR.on(tr, r)
+            if r and r[0] == MINI['code']: FBm.on(tr, r); S.ws['mf'] = S.ws.get('mf', 0) + 1
+            else: FB.on(tr, r); S.ws['fc'] = S.ws.get('fc', 0) + 1
+        elif tr in ('H0ZFASP0', 'H0ZFCNT0'):                                   # 2026-12-16 주식선물 — 입출강도 + 원자료 기록
+            FR.on(tr, r); b = FZB.get(r[0]) if r else None
+            if b: b.on(tr, r)
+            S.ws['zf'] = S.ws.get('zf', 0) + 1
         S.ws['msgs'] = S.ws.get('msgs', 0) + 1
 
 
@@ -2232,7 +2385,7 @@ def build_q(k, A):
         m = {'type': 'q', 'v': 1, 'id': JOB_ID, 'mode': A.mode, 'ts': int(time.time() * 1000), 'date': now().strftime('%Y-%m-%d'), 'at': now().strftime('%H:%M:%S'),
              'cfg_v': S.cfg_v, 'items': {key: cq(o) for key, o in S.q.items() if wanted(key)}, 'inv': {c: dict(v) for c, v in S.inv.items() if c in S.stocks},
              'mk': json.loads(json.dumps(S.mk)),
-             'st': status(k, A), 'xr': XL.snap(), 'xf': xf_merge(XB.snap(), FB.snap())}
+             'st': status(k, A), 'xr': XL.snap(), 'xf': xf_merge(xf_merge(XB.snap(), FB.snap()), fut_snap())}
         try:                                   # 2026-12-14 큰 칸 내용(호가 10단계 표·세력 매수 가격·추이 기록) — 여기서 탈이 나도 값 글은 그대로 나감
             xh_note(m['xf'])
             if LV['lv']: m['lv'] = {c: v for c, v in LV['lv'].items()}
@@ -2257,7 +2410,7 @@ def build_q(k, A):
 def build_u():
     with S.lock:
         if not (S.dirty or S.inv_dirty or S.mk_dirty):
-            xr = XL.delta(); xf = xf_merge(XB.delta(), FB.delta()); ws_ = plan_out()
+            xr = XL.delta(); xf = xf_merge(xf_merge(XB.delta(), FB.delta()), fut_snap(True)); ws_ = plan_out()
             lv_ = {c: LV['lv'][c] for c in list(LV['dirty']) if c in LV['lv']}; LV['dirty'].clear()      # 2026-12-14 호가 10단계 표(바뀐 종목만)
             if not (xr or xf or ws_ or lv_): return None
             m = {'type': '_u', 'id': JOB_ID, 'ts': int(time.time() * 1000), 'at': now().strftime('%H:%M:%S'), 'items': {}}
@@ -2276,7 +2429,7 @@ def build_u():
         if S.inv_dirty: m['inv'] = {c: dict(S.inv[c]) for c in S.inv_dirty if c in S.inv}
         if S.mk_dirty: m['mk'] = json.loads(json.dumps(S.mk))
         S.dirty.clear(); S.inv_dirty.clear(); S.mk_dirty = False
-    xr = XL.delta(); xf = xf_merge(XB.delta(), FB.delta()); ws_ = plan_out()
+    xr = XL.delta(); xf = xf_merge(xf_merge(XB.delta(), FB.delta()), fut_snap(True)); ws_ = plan_out()
     if xr: m['xr'] = xr
     if xf: m['xf'] = xf
     if ws_: m['ws'] = ws_
@@ -2449,12 +2602,15 @@ def main():
     XB.boot()                                                                                     # 2026-12-13 관심 100칸 입출강도
     if A.mode == 'day' and not A.once: nxt_load()                                                  # 2026-12-14 넥스트레이드에 없는 종목은 KRX 호가·체결로
     FB.boot()                                                                                     # 2026-12-13 선물·야간선물 입출강도
+    FBm.boot()                                                                                    # 2026-12-16 미니 코스피200 선물 입출강도
+    if A.mode == 'day' and not A.once: stkf_load()                                                # 2026-12-16 주식선물 코드표
+    if not A.once: FR.open(A.out)                                                                 # 2026-12-16 선물 원자료 기록(낮·밤)
     t = threading.Thread(target=rest_loop, args=(k, A, H), daemon=True); t.start()
     threading.Thread(target=alert_loop, args=(A,), daemon=True).start()       # 2026-12-10 목표가 알림(카카오톡)
     threading.Thread(target=gl_loop, args=(A,), daemon=True).start()          # 2026-12-10 세계 지수(15초)
     try: asyncio.run(amain(A, k, H))
     except KeyboardInterrupt: S.stop = True
-    S.stop = True; t.join(timeout=10); XR.close(); UR.close()
+    S.stop = True; t.join(timeout=10); XR.close(); UR.close(); FR.close()
     if RKEY and not A.once and S.newer is None: al_out()                       # 끝나기 전에 보낼 때가 된 카톡(모음·요약 중 아직 때가 안 된 것은 중계에 남아 다음 작업이 보냄)
     save(A)
     if A.once:

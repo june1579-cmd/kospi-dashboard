@@ -556,8 +556,9 @@ function xfState(key) {        // 칸의 입출강도 — {v: 0~1 또는 null, x
   if (un) return {v: null, why: {off: '실시간 뺌', full: '41칸 자리 없음', idle: '쉬는 시간', on: '체결 자리 없음', nob: '판에 없음'}[un[2]] || '—'};
   return {v: null, why: '실시간 목록 밖(위 41칸 [관리]에서 넣기)'};
 }
-const RT_KIND = {UN: '통합 호가', UC: '통합 체결(입출강도)', IF: '선물 호가', FC: '선물 체결(입출강도)', XR: 'X-Ray 검증(호가·체결)', OT: 'KRX 시간외 호가·체결(기록)'};
-const rtName = (c) => c === 'K200F' ? '코스피200 선물' : ((cells.find((x) => x && x.c === c) || {}).n) || (Q[c] && Q[c].n) || (XRJ && XRJ.codes && XRJ.codes[c] && XRJ.codes[c].name) || (MNAME && MNAME[c]) || c;
+const RT_KIND = {UN: '통합 호가', UC: '통합 체결(입출강도)', IF: '선물 호가', FC: '선물 체결(입출강도)', XR: 'X-Ray 검증(호가·체결)', OT: 'KRX 시간외 호가·체결(기록)',
+  MF: '미니 선물 호가·체결(입출강도·기록)', ZF: '주식선물 호가·체결(입출강도·기록)'};      // 2026-12-16 사용자 "선물 입출강도"(빈 20칸)
+const rtName = (c) => c === 'K200F' ? '코스피200 선물' : c === 'K200MF' ? '미니 코스피200 선물' : ((cells.find((x) => x && x.c === c) || {}).n) || (Q[c] && Q[c].n) || (XRJ && XRJ.codes && XRJ.codes[c] && XRJ.codes[c].name) || (MNAME && MNAME[c]) || c;
 const norm = (t) => String(t).toLowerCase().replace(/\s+/g, '');
 let MASTER = null, MASTER_N = null, MNAME = null, mLoading = false;      // 2026-12-14 판에 없는 관리 목록 종목 이름 — 종목 목록(data/master.json)에서
 async function loadMaster() {
@@ -577,7 +578,7 @@ function renderRtp() {
   mg.hidden = !can; mg.setAttribute('aria-expanded', rtMg ? 'true' : 'false'); body.hidden = !(can && rtMg);
   if (!pl.length) { sum.textContent = `실시간 41칸 · 한도 41칸 — ${STATIC ? '저장된 계획 없음(확인 불가)' : '수집 작업 계획을 기다리는 중'}`; names.innerHTML = ''; body.innerHTML = ''; return; }
   const used = pl.filter((r) => r[2] === 'on').reduce((a, r) => a + r[3], 0), on = (k) => pl.filter((r) => r[0] === k && r[2] === 'on');
-  const stocks = new Set([...on('UN'), ...on('XR')].map((r) => r[1])).size + (on('IF').length ? 1 : 0);
+  const stocks = new Set([...on('UN'), ...on('XR')].map((r) => r[1])).size + (on('IF').length ? 1 : 0) + on('MF').length + on('ZF').length;
   sum.innerHTML = `<b>실시간 41칸</b> · 한도 41칸 · 쓰는 칸 <b>${used}</b> · 남은 칸 ${Math.max(0, 41 - used)} · 지금 받는 종목 <b>${stocks}</b>개${w.on ? '' : ` · <span class="mut">${esc(w.why || '꺼짐')}</span>`}${w.managed === false ? ' · <span class="mut">관리 목록을 아직 못 읽어 위쪽 40칸으로 받는 중</span>' : ''}`;
   // 늘 보이는 줄 — 지금 받는 종목 이름 전부(종류별) + 기다리는 것
   const nm = (c) => esc(rtName(c));
@@ -588,10 +589,11 @@ function renderRtp() {
   const tag = (r) => { const t = []; if (r[2] !== 'on') t.push(RT_WHY[r[2]] || r[2]); else if (rtNow('UC', r[1]) !== 'on') t.push('호가만'); if (krx.has(r[1])) t.push('KRX'); if (!onBoard.has(r[1])) t.push('판에 없음'); return t.length ? `<span class="mut">(${t.join('·')})</span>` : ''; };
   lines.push(`<div class="nl"><b>호가·체결 실시간 수집 목록 ${lst.length}종목 · ${un.reduce((a, r) => a + r[3], 0) + on('UC').reduce((a, r) => a + r[3], 0)}칸</b>${lst.length ? lst.map((r) => `<span class="nm-on${r[2] === 'on' ? '' : ' wait'}">${nm(r[1])}${tag(r)}</span>`).join(' · ') : '<span class="mut">없음 — [관리]에서 종목을 넣으세요</span>'}</div>`);
   if (on('IF').length) lines.push(`<div class="nl"><b>선물 호가${on('FC').length ? '·체결' : ''} ${on('IF').length + on('FC').length}칸</b>코스피200 선물</div>`);
+  if (on('MF').length || on('ZF').length) lines.push(`<div class="nl"><b>선물 입출강도 연구(호가·체결 기록) ${on('MF').reduce((a, r) => a + r[3], 0) + on('ZF').reduce((a, r) => a + r[3], 0)}칸</b>${[...on('MF').map(() => '<span class="nm-on">미니 코스피200 선물</span>'), ...on('ZF').map((r) => `<span class="nm-on">${nm(r[1])} 주식선물</span>`)].join(' · ')}</div>`);
   if (on('XR').length) lines.push(`<div class="nl"><b>X-Ray 검증(KRX 호가·체결) ${on('XR').length}종목 · ${on('XR').length * 2}칸</b>${on('XR').map((r) => `<span class="nm-on">${nm(r[1])}</span>`).join(' · ')}</div>`);
   if (on('OT').length) lines.push(`<div class="nl"><b>KRX 시간외 호가·체결(기록, 15:40~18:00) ${on('OT').length}종목 · ${on('OT').length * 2}칸</b>${on('OT').map((r) => `<span class="nm-on">${nm(r[1])}</span>`).join(' · ')}</div>`);
   const wait = pl.filter((r) => r[2] !== 'on' && r[0] !== 'UN' && !(r[0] === 'UC' && rtNow('UN', r[1]) !== 'on'));
-  const wl = (r) => `${nm(r[1])}${r[0] === 'UN' ? '' : r[0] === 'UC' ? ' 체결' : r[0] === 'XR' ? ' X-Ray' : r[0] === 'OT' ? ' 시간외' : ''}(${RT_WHY[r[2]] || r[2]})`;
+  const wl = (r) => `${nm(r[1])}${r[0] === 'UN' ? '' : r[0] === 'UC' ? ' 체결' : r[0] === 'XR' ? ' X-Ray' : r[0] === 'OT' ? ' 시간외' : r[0] === 'ZF' ? ' 주식선물' : ''}(${RT_WHY[r[2]] || r[2]})`;
   if (wait.length) lines.push(`<div class="nl wait"><b>지금 안 받음</b>${wait.map(wl).join(' · ')}</div>`);
   names.innerHTML = lines.join('');
   if (!(can && rtMg)) { body.innerHTML = ''; return; }
