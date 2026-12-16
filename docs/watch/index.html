@@ -163,6 +163,8 @@ dialog.wd .dseg{border:0;background:transparent;color:var(--fg);padding:4px 12px
 dialog.wd .dseg.on{background:var(--fg);color:var(--panel);font-weight:600}
 dialog.wd .dqs{display:flex;flex-wrap:wrap;gap:5px}
 dialog.wd .dq{border:1px dashed var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:3px 10px;font-size:12px}
+dialog.wd .dln{border:1px solid var(--line);background:transparent;color:var(--mut);border-radius:999px;padding:3px 10px;font-size:12px;text-decoration:line-through}dialog.wd .dln.on{color:var(--fg);text-decoration:none;font-weight:600}dialog.wd .dln.on.up{color:var(--up);border-color:var(--up)}dialog.wd .dln.on.dn{color:var(--dn);border-color:var(--dn)}
+#dt-dayt{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;margin:4px 0 8px}#dt-dayt th,#dt-dayt td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}#dt-dayt th:first-child,#dt-dayt td:first-child{text-align:left}#dt-dayt th{font-weight:500;color:var(--mut);font-size:11.5px}
 dialog.wd .szrow{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0;align-items:center}dialog.wd .szrow label{display:inline-flex;align-items:center;gap:4px}
 .wt .cell{-webkit-touch-callout:none}
 .wt .cell.drag-src{opacity:.35}
@@ -808,7 +810,29 @@ function ivHTML(key) {
 //    → 고른 것: 날짜 직접 고르기 "선택한 날짜만 볼수도 있고 선택한 날 전체를 합쳐 볼수도 있고" · 오늘 가격 선 + 기간 누적 선·막대 · 자세히 창 전체) ──
 // 지난 날 표는 data/vph/<종목>.json(xray/vph.py — 매일 장 마감 뒤 그날 화면 값 그대로 저장, 그 전 날은 원문을 같은 계산으로 다시 돌림). 오늘은 실시간 값(VP·PA).
 // 고른 날이 오늘 하나면 예전 그대로, 아니면 고른 날의 값별 수량을 더해 평균 매수·매도가(= Σ값×세력 체결 ÷ Σ세력 체결)·최다 거래·매물대를 다시 계산. 사실 기록만(앞으로의 등락은 계산하지 않음).
-let VPHI = null, VPHI_AT = 0; const VPH = {}, DSEL = {days: null, mode: 'one', ym: null, rs: null};   // mode: one 하루 · multi 여러 날(누를 때마다 더하고 뺌) · range 기간(시작일 → 끝일) · ym 보는 달 · rs 기간 시작일(끝일을 기다림)
+let VPHI = null, VPHI_AT = 0; const VPH = {}, DSEL = {days: null, mode: 'one', ym: null, rs: null, agg: 'sep', ln: new Set(['b', 's', 'm'])};   // mode: one 하루 · multi 여러 날(누를 때마다 더하고 뺌) · range 기간(시작일 → 끝일) · ym 보는 달 · rs 기간 시작일(끝일을 기다림)
+// 2026-12-16 사용자 "여러 날 선택시 각 날짜 그래프 위에 각 날짜 별로 평균 매도 매수 최다거래 기준 표시 설정 추가, 여러날 선택시 합산 평균, 분리 선택할수 있도록 기본은 분리"
+// agg: sep 날짜별(기본) · sum 합산 평균 · ln: 그래프에 그릴 선(b 세력 평균 매수 · s 세력 평균 매도 · m 최다 거래) — 이 기기에 기억
+try { const a = localStorage.getItem('watch_vpagg'); if (a === 'sum' || a === 'sep') DSEL.agg = a; const l = JSON.parse(localStorage.getItem('watch_vpln') || 'null'); if (Array.isArray(l)) DSEL.ln = new Set(l.filter((x) => 'bsm'.includes(x))); } catch (e) {}
+const vpSave = () => { try { localStorage.setItem('watch_vpagg', DSEL.agg); localStorage.setItem('watch_vpln', JSON.stringify([...DSEL.ln])); } catch (e) {} };
+const vpF = (it) => { let t = 0; for (const x of (it && it.fb) || []) t += x; for (const x of (it && it.fs) || []) t += x; return t; };
+function vpItem(key, hist, live, d) {   // 오늘 칸은 실시간 값, 다만 저녁 8시 뒤 새 토막처럼 실시간 세력 체결이 비고 오늘 저장 기록이 더 많으면 저장 기록
+  if (d !== live) return hist[d]; const v = VP[key], h = hist[d]; return h && Array.isArray(h.p) && h.p.length && vpF(h) > vpF(v) ? h : v;
+}
+function vpDayStat(key, vw, d) {   // 하루치 세력 평균 매수·매도가(세력 주문 체결 가중 평균)와 최다 거래 값(거래량이 가장 많은 값) · 그날 전날 종가
+  const it = vpItem(key, vw.hist, vw.live, d); if (!it || !Array.isArray(it.p) || !it.p.length) return null;
+  let qb = 0, ab = 0, qs = 0, as = 0, mj = -1;
+  for (let j = 0; j < it.p.length; j++) { const p = it.p[j], fb = (it.fb || [])[j] || 0, fs = (it.fs || [])[j] || 0; qb += fb; ab += fb * p; qs += fs; as += fs * p; if (mj < 0 || it.v[j] > it.v[mj]) mj = j; }
+  const base = d === vw.live ? ((seriesPts(key) || {}).s || {}).b : ((vw.hist[d] || {}).px || {}).b;
+  return {d, avB: qb > 0 ? ab / qb : null, avS: qs > 0 ? as / qs : null, poc: mj >= 0 ? it.p[mj] : null, qb, qs, base: base || null};
+}
+const vpPct = (px, b) => { if (px == null || !b) return ''; const v = (px / b - 1) * 100; return `(${v > 0 ? '+' : ''}${v.toFixed(2)}%)`; };
+function vpDayTable(key, vw) {     // 분리 보기일 때 그래프 바로 아래 날짜별 표 — % 는 그날의 전날 종가 대비
+  if (vw.liveOnly || vw.sel.length < 2 || DSEL.agg === 'sum') return '';
+  const c = (px, b, cl) => px == null ? '<span class="mut">없음</span>' : `<b${cl ? ` class="${cl}"` : ''}>${nf0.format(Math.round(px))}</b> <span class="mut">${vpPct(px, b)}</span>`;
+  const rows = vw.sel.map((d) => { const st = vpDayStat(key, vw, d); return `<tr><td>${vw.nm(d)}</td>${st ? `<td>${c(st.avB, st.base, 'up')}</td><td>${c(st.avS, st.base, 'dn')}</td><td>${c(st.poc, st.base)}</td>` : '<td colspan="3" class="mut">확인 불가</td>'}</tr>`; }).join('');
+  return `<table id="dt-dayt"><thead><tr><th>날짜별</th><th>세력 평균 매수</th><th>세력 평균 매도</th><th>최다 거래</th></tr></thead><tbody>${rows}</tbody></table><div class="mut sm" style="margin:-4px 0 6px">% = 그날의 전날 종가 대비 · 그래프에는 날짜 칸마다 그날 선을 그림(칸이 좁으면 글자는 생략, 선을 짚으면 값) · 오른쪽 매물대 막대와 아래 요약은 ${vw.sel.length}일 합</div>`;
+}
 const dWd = (d) => '일월화수목금토'[new Date(d + 'T12:00:00Z').getUTCDay()];
 async function vphEnsure(key) {
   try {
@@ -829,7 +853,7 @@ function vpView(key) {
   if (!sel.length || (sel.length === 1 && sel[0] === live)) return {a: VP[key], pa: PA[key], sel, avail, live, hist, liveOnly: true, lab: live && live !== today ? vMd(live) : '오늘', pre: '', nm};
   const rows = new Map(); let ac = 0, acOk = true, fr = null; const src = new Set();
   for (const d of sel) {
-    const it = d === live ? VP[key] : hist[d]; if (!it) continue; if (d !== live) src.add(it.src || 'live');
+    const it = vpItem(key, hist, live, d); if (!it) continue; if (d !== live) src.add(it.src || 'live');
     for (let j = 0; j < it.p.length; j++) { let r = rows.get(it.p[j]); if (!r) rows.set(it.p[j], r = [0, 0, 0, 0, 0]); r[0] += it.v[j]; r[1] += it.b[j]; r[2] += it.s[j]; r[3] += (it.fb || [])[j] || 0; r[4] += (it.fs || [])[j] || 0; }
     if (it.ac) ac += it.ac; else acOk = false; if (sel.length === 1) fr = it.fr;
   }
@@ -883,9 +907,11 @@ function vpDaysHTML(key, vw) {
 <div class="dcal-s"><div class="mut sm">보는 기간</div><div class="dcal-sel">${vw.liveOnly ? (vw.live ? `오늘(${vMd(vw.live)}) 실시간` : vw.lab) : vw.lab}</div>
 <div class="dsegs" role="group" aria-label="고르는 방법">${mb('one', '하루')}${mb('multi', '여러 날')}${mb('range', '기간')}</div><div class="mut sm" style="margin:2px 0 6px">${tip}</div>
 <div class="dqs">${qb('today', '오늘')}${vw.avail.length > 1 ? qb('3', '최근 3일') + qb('5', '최근 5일') + qb('month', '이번 달') + qb('all', `전체 ${vw.avail.length}일`) : ''}</div>
-<div class="mut sm" style="margin-top:6px">점 있는 날 = 기록 있음(${vMd(vw.avail[0])}부터 ${vw.avail.length}일)</div></div></div>`;
+<div class="mut sm" style="margin-top:6px">점 있는 날 = 기록 있음(${vMd(vw.avail[0])}부터 ${vw.avail.length}일)</div>
+${vw.sel.length > 1 && !vw.liveOnly ? `<div class="mut sm" style="margin:8px 0 3px">여러 날 기준 선</div><div class="dsegs" role="group" aria-label="여러 날 기준 선">${[['sep', '날짜별'], ['sum', '합산 평균']].map(([k, t]) => `<button type="button" class="dseg${DSEL.agg === k ? ' on' : ''}" data-va="${k}" aria-pressed="${DSEL.agg === k}">${t}</button>`).join('')}</div>` : ''}
+<div class="mut sm" style="margin:8px 0 3px">그래프에 표시</div><div class="dqs" role="group" aria-label="그래프에 표시할 선">${[['b', '평균 매수', 'up'], ['s', '평균 매도', 'dn'], ['m', '최다 거래', '']].map(([k, t, cl]) => `<button type="button" class="dln${cl ? ' ' + cl : ''}${DSEL.ln.has(k) ? ' on' : ''}" data-vl="${k}" aria-pressed="${DSEL.ln.has(k)}">${t}</button>`).join('')}</div></div></div>`;
   const notes = [];
-  if (!vw.liveOnly) { const ps = vpSeries(key, vw); notes.push(`<b>${vw.lab}</b> 기준 — 위 값·가격 선, 세력 평균 매수·매도가, 최다 거래, 매물대 막대, 아래 표가 모두 이 기간 값입니다` + (!ps ? ' · 이 날짜의 가격 선 기록이 없어 그래프 선은 오늘 것' : ps.miss.length ? ` · 가격 선 기록이 없는 날: ${ps.miss.map(vMd).join(', ')}` : '')); }
+  if (!vw.liveOnly) { const ps = vpSeries(key, vw); notes.push(`<b>${vw.lab}</b> 기준 — 위 값·가격 선, 세력 평균 매수·매도가, 최다 거래, 매물대 막대, 아래 표가 모두 이 기간 값입니다${vw.sel.length > 1 ? (DSEL.agg === 'sum' ? ' · 기준 선 = 기간 합산 평균' : ' · 기준 선 = 날짜별(날짜 칸마다 그날 값)') : ''}` + (!ps ? ' · 이 날짜의 가격 선 기록이 없어 그래프 선은 오늘 것' : ps.miss.length ? ` · 가격 선 기록이 없는 날: ${ps.miss.map(vMd).join(', ')}` : '')); }
   if (vw.src && vw.src.has('krx')) notes.push('12/11은 통합 기록이 없어 KRX 체결만(넥스트레이드 제외)으로 다시 계산한 값');
   if (vw.src && (vw.src.has('replay') || vw.src.has('krx') || vw.src.has('mix'))) notes.push('다시 계산한 날의 세력 기준은 지금 설정을 씀(그날 설정은 남아 있지 않음)');
   if (vw.avail.length === 1 && vw.liveOnly) notes.push('지난 날 기록이 아직 없습니다 — 매일 장 마감 뒤 하루씩 쌓입니다(이 종목이 실시간(★)이던 날만)');
@@ -894,6 +920,8 @@ function vpDaysHTML(key, vw) {
 function vpPick(el) {
   const key = detIdx != null ? (cells[detIdx] || {}).c : null; if (!key) return; const vw = vpView(key), q = el.dataset.vq, d = el.dataset.vd, md = el.dataset.vm, nv = el.dataset.vn;
   const today = vKst(vNowMs()).d, last = (k) => new Set(vw.avail.slice(-k));
+  if (el.dataset.va) { DSEL.agg = el.dataset.va === 'sum' ? 'sum' : 'sep'; vpSave(); detDrawn = 0; renderDetail(true); return; }
+  if (el.dataset.vl) { const k = el.dataset.vl; if (DSEL.ln.has(k)) DSEL.ln.delete(k); else DSEL.ln.add(k); vpSave(); detDrawn = 0; renderDetail(true); return; }
   if (nv) { DSEL.ym = ymAdd(DSEL.ym || ymOf(today), +nv); detDrawn = 0; renderDetail(true); return; }          // 달만 넘김(고른 날은 그대로)
   if (md) { DSEL.mode = md; DSEL.rs = null; if (md === 'one' && vw.sel.length > 1) DSEL.days = new Set(vw.sel.slice(-1)); }
   else if (q === 'today') { DSEL.days = null; DSEL.mode = 'one'; DSEL.rs = null; DSEL.ym = ymOf(today); }
@@ -909,7 +937,7 @@ function vpPick(el) {
   }
   vpSelReset(); renderDetail(true);
 }
-{ let at = 0; const on = (e) => { const el = e.target.closest ? e.target.closest('#dt-days [data-vd], #dt-days [data-vq], #dt-days [data-vm], #dt-days [data-vn]') : null; if (!el || el.disabled) return; if (e.type === 'click' && Date.now() - at < 500) return; if (e.type === 'pointerdown') { if (e.button) return; at = Date.now(); } e.preventDefault(); vpPick(el); };
+{ let at = 0; const on = (e) => { const el = e.target.closest ? e.target.closest('#dt-days [data-vd], #dt-days [data-vq], #dt-days [data-vm], #dt-days [data-vn], #dt-days [data-va], #dt-days [data-vl]') : null; if (!el || el.disabled) return; if (e.type === 'click' && Date.now() - at < 500) return; if (e.type === 'pointerdown') { if (e.button) return; at = Date.now(); } e.preventDefault(); vpPick(el); };
   document.addEventListener('pointerdown', on); document.addEventListener('click', on); }   // 창 내용이 값이 올 때마다 다시 그려져도 눌림을 놓치지 않게 누르는 순간 처리(키보드는 click)
 function paHTML(key, o, vw) {
   const a = vw ? vw.pa : PA[key], tip = '오늘 호가에 깔려 있다가 체결된 세력 주문(종목별 세력 기준 이상 · 설정한 호가 단계 안)의 값별 수량 — 시장가로 한 번에 사들인 쪽은 주문 크기를 알 수 없어 담지 못함 · 15초마다 · 참고용, 투자 권유 아님';
@@ -2046,7 +2074,7 @@ function glDetail(key, o) {      // 세계 지수 자세히 — 지수·선물·
 // 그래프 아래 매물대 설명·요약(2026-12-16 사용자 "매수 매도 최다거래 금액, 세력 거래금액 중 비중 추가 실시간, 오른쪽 막대에서 회색 설명 추가") — 값이 올 때마다(2초) 다시 계산
 const vpWon = (v) => v == null || !isFinite(v) ? '—' : v >= 1e12 ? `${(v / 1e12).toFixed(2)}조` : v >= 1e8 ? `${(v / 1e8).toFixed(v >= 1e10 ? 0 : 1)}억` : `${nf0.format(Math.round(v / 1e4))}만`;
 function vpSumHTML(key) {
-  const vw = vpView(key), a = vw.a, days = vpDaysHTML(key, vw); if (!a || !Array.isArray(a.p) || !a.p.length) return days;
+  const vw = vpView(key), a = vw.a, days = vpDayTable(key, vw) + vpDaysHTML(key, vw); if (!a || !Array.isArray(a.p) || !a.p.length) return days;
   const sw = (c, o) => `<i style="display:inline-block;width:14px;height:8px;border-radius:2px;background:var(--${c});opacity:${o};margin-right:4px;vertical-align:middle"></i>`;
   let tot = 0, fbA = 0, fsA = 0, bA = 0, sA = 0, mb = -1, ms = -1, mv = -1;
   for (let j = 0; j < a.p.length; j++) {
@@ -2068,7 +2096,9 @@ function bigChart(key, kind) {
   let lo = 0, hi = 0; for (const p of all) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
   // 2026-12-16 사용자 "세력 매수 가격, 매물대 표 내용을 자세히 보기에서 최상위 그래프에 표기" — 종목이면 세력 평균 매수가·매도가 선과 오늘 매물대(값별 거래량·세력 체결) 막대를 같은 그래프에
   const bpOf = (px) => s.b ? (px / s.b - 1) * 10000 : null, VW = VW0, PAk = VW ? VW.pa : null, VPk = VW ? VW.a : null, avgOf = (t) => t && t[0] > 0 ? t[1] / t[0] : null;
-  const avB = avgOf(PAk && PAk.b), avS = avgOf(PAk && PAk.s);
+  const SEP = !!(PS && PS.multi && DSEL.agg !== 'sum'), LN = kind === 's' ? DSEL.ln : new Set(['b', 's', 'm']);
+  const avB = SEP || !LN.has('b') ? null : avgOf(PAk && PAk.b), avS = SEP || !LN.has('s') ? null : avgOf(PAk && PAk.s);
+  const DS = {}; if (SEP) for (const g of PS.segs) { const st = vpDayStat(key, VW, g.d); if (st) { DS[g.d] = st; for (const [k, v] of [['b', st.avB], ['s', st.avS], ['m', st.poc]]) { const b_ = v != null && LN.has(k) ? bpOf(v) : null; if (b_ != null && Math.abs(b_) < 3000) { lo = Math.min(lo, b_); hi = Math.max(hi, b_); } } } }
   const vpEnds = VPk && Array.isArray(VPk.p) && VPk.p.length ? [VPk.p[0], VPk.p[VPk.p.length - 1]] : [];   // 오늘 거래된 가장 높은·낮은 값까지 보이게
   for (const av of [avB, avS, ...vpEnds]) { const v = av != null ? bpOf(av) : null; if (v != null && Math.abs(v) < 3000) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
   if (hi - lo < 30) { const mid = (hi + lo) / 2; hi = mid + 15; lo = mid - 15; }
@@ -2097,14 +2127,21 @@ function bigChart(key, kind) {
           if (wb > 0.3) back += `<rect x="${(xr - wb).toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${wb.toFixed(1)}" height="${bh}" fill="var(--up)" fill-opacity=".7"/>`;
           if (ws > 0.3) back += `<rect x="${(xr - wb - ws).toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${ws.toFixed(1)}" height="${bh}" fill="var(--dn)" fill-opacity=".7"/>`;
         }
-        front += `<line x1="${L}" y1="${poc[0].toFixed(1)}" x2="${w - R}" y2="${poc[0].toFixed(1)}" stroke="var(--mut)" stroke-width="1.2" stroke-dasharray="2 3"/>`;   // 2026-12-16 사용자 "최다 거래 위치 회색 점선으로 그래프에 표시"
-        labs.push({y: poc[0], x: xr - poc[1] / mx * wmax - 3, an: 'end', t: `${VW.pre}최다 거래 ${nf0.format(poc[4])} ${pctB(poc[4])}`, col: 'mut', fw: 500});
+        if (!SEP && LN.has('m')) front += `<line x1="${L}" y1="${poc[0].toFixed(1)}" x2="${w - R}" y2="${poc[0].toFixed(1)}" stroke="var(--mut)" stroke-width="1.2" stroke-dasharray="2 3"/>`;   // 2026-12-16 사용자 "최다 거래 위치 회색 점선으로 그래프에 표시"
+        if (!SEP && LN.has('m')) labs.push({y: poc[0], x: xr - poc[1] / mx * wmax - 3, an: 'end', t: `${VW.pre}최다 거래 ${nf0.format(poc[4])} ${pctB(poc[4])}`, col: 'mut', fw: 500});
       }
     }
     const hl = (av, col, nm) => { if (av == null) return ''; const y = Y(bpOf(av)); if (y < T - 1 || y > h - B + 1) return ''; labs.push({y, x: L + 4, an: 'start', t: `${nm} ${nf0.format(Math.round(av))} ${pctB(av)}`, col, fw: 600}); return `<line x1="${L}" y1="${y.toFixed(1)}" x2="${w - R}" y2="${y.toFixed(1)}" stroke="var(--${col})" stroke-width="1.2" stroke-dasharray="6 3"/>`; };
     front += hl(avB, 'up', VW.pre + '세력 평균 매수') + hl(avS, 'dn', VW.pre + '세력 평균 매도');
     // 글자 자리 잡기(2026-12-16 사용자 "세력 평균 매도 매수 글자가 겹쳐서 … 확인할 수가 없음") — 선 바로 위가 기본, 먼저 놓인 글자(기준·축 값 포함)와 겹치면 선 아래 → 더 위 → 더 아래로 옮기고, 글자 둘레에 바탕색 테두리
     const tw = (t) => [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 10.2 : ch === ' ' ? 3.4 : 6.1), 0), boxes = [];
+    if (SEP) for (const g of PS.segs) {          // 날짜 칸마다 그날 기준 선(짧은 선) — 글자는 칸에 들어갈 때만, 선을 짚으면 값
+      const st = DS[g.d]; if (!st) continue; const xa = X(g.off) + 1, xb = X(g.off + g.span) - 1, sw = xb - xa, dd = vMd(g.d);
+      const seg = (k, px, col, dash, nm, fw) => { if (px == null || !LN.has(k)) return; const y = Y(bpOf(px)); if (y < T - 1 || y > h - B + 1) return;
+        front += `<line x1="${xa.toFixed(1)}" y1="${y.toFixed(1)}" x2="${xb.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--${col})" stroke-width="1.4" stroke-dasharray="${dash}"><title>${dd} ${nm} ${nf0.format(Math.round(px))} ${vpPct(px, st.base)}</title></line><line x1="${xa.toFixed(1)}" y1="${y.toFixed(1)}" x2="${xb.toFixed(1)}" y2="${y.toFixed(1)}" stroke="transparent" stroke-width="8"><title>${dd} ${nm} ${nf0.format(Math.round(px))} ${vpPct(px, st.base)}</title></line>`;
+        const t = `${nm} ${nf0.format(Math.round(px))}`; if (tw(t) <= sw - 6) labs.push({y, x: xa + 3, an: 'start', t, col, fw, x1: xb}); };
+      seg('b', st.avB, 'up', '6 3', '매수', 600); seg('s', st.avS, 'dn', '6 3', '매도', 600); seg('m', st.poc, 'mut', '2 3', '최다', 500);
+    }
     const hit = (x0, x1, y) => boxes.some((b) => x0 < b[1] + 4 && b[0] < x1 + 4 && Math.abs(y - b[2]) < 12.5);
     { const yl = yb < T + 14 ? yb + 13 : yb - 4, t = `기준 ${lab(0)}`; boxes.push([w - R - tw(t), w - R, yl]); }
     labs.sort((a, b) => (b.fw - a.fw) || (a.y - b.y));
@@ -2118,7 +2155,7 @@ function bigChart(key, kind) {
     svg.insertAdjacentHTML('afterbegin', back); const c = $('dt-c'); if (c) c.insertAdjacentHTML('beforebegin', front); else svg.insertAdjacentHTML('beforeend', front);
   }
   const fig = $('dt-fig');
-  const mv = (ev) => { const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); let best = all[0]; for (const p of all) if (Math.abs(p[0] - m) < Math.abs(best[0] - m)) best = p; const cc = $('dt-c'); cc.setAttribute('cx', X(best[0])); cc.setAttribute('cy', Y(best[1])); $('dt-tip').textContent = `${PS ? vMd(best[3]) + ' ' + hhmm(best[2]) : hhmm(best[0])} · ${lab(best[1])} (${(best[1] > 0 ? '+' : '') + (best[1] / 100).toFixed(2)}%)`; };
+  const mv = (ev) => { const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); let best = all[0]; for (const p of all) if (Math.abs(p[0] - m) < Math.abs(best[0] - m)) best = p; const cc = $('dt-c'); cc.setAttribute('cx', X(best[0])); cc.setAttribute('cy', Y(best[1])); const sd = SEP && DS[best[3]], f_ = (v) => v == null ? '없음' : nf0.format(Math.round(v)); $('dt-tip').textContent = `${PS ? vMd(best[3]) + ' ' + hhmm(best[2]) : hhmm(best[0])} · ${lab(best[1])} (${(best[1] > 0 ? '+' : '') + (best[1] / 100).toFixed(2)}%)` + (sd ? ` · 그날 세력 평균 매수 ${f_(sd.avB)} · 매도 ${f_(sd.avS)} · 최다 거래 ${f_(sd.poc)}` : ''); };
   fig.onpointermove = mv; fig.onpointerdown = mv;
 }
 
