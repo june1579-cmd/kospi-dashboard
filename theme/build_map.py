@@ -5,6 +5,8 @@
   · 큰 흐름: KRX 업종(한국투자 종목 마스터의 지수업종 대·중분류 — 코스피·코스닥 따로)
   · 종목: 한국투자 종목 마스터의 보통주·우선주(스팩 제외). 기준가·전일 시가총액(억원)·거래정지·관리 여부
 결과: theme/data/themes.json  (로그인 없음. 네이버가 막히면 앞의 표를 그대로 두고 끝낸다 — 추정으로 채우지 않음)
+이 파일(theme/data/themes.json)을 읽는 곳 — theme/core.py · vp/collect.py · lead/bars.py·hist.py·pc2bars.py · paper/core.py·pc_extract.py·theme_combo.py(모의투자 연구소 R-42: 12/15 부터 stocks[코드][3] 시가총액으로 테마별 순서를 전날 저녁에 찍어 둠).
+꼴(themes[].id·codes, stocks[코드] 칸 순서)을 바꾸면 그 일을 한 대기열 항목 result 에 "themes.json 꼴 바뀜: <무엇이 어떻게>"를 적고, 대기열 밖(대화)에서 바꾸면 ops/upgrade_queue.json 에 by "모의투자 연구소(공조)" 알림 항목을 done 으로 한 줄 남긴다(연구소가 매일 21:37 대기열을 읽음). (2026-12-16 U-1216-1)
 
   python theme/build_map.py            만들기
   python theme/build_map.py --check    있는 표의 요약만 찍음
