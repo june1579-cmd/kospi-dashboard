@@ -1,5 +1,5 @@
 {
- "built_at": "2026-12-16T09:28:34+09:00",
+ "built_at": "2026-12-16T10:30:50+09:00",
  "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2026-12-16T07:35:47+09:00 아침",
  "request_applied": false,
@@ -10,7 +10,7 @@
  "kr_last_session": "2026-12-15",
  "stale": [],
  "changed": [
-  "WTI 유가 76.05달러→75.88달러(12.15)"
+  "WTI 유가 75.88달러→76.12달러(12.15)"
  ],
  "files_changed": [
   "macro",
@@ -22,10 +22,10 @@
   "market": "35f5da3077b4e9bfc33562c32257a6c799513b87b519ab6045f329f736c82156",
   "margin": "d677d59b54066d60eff8534427247a91d8188eef917c46d142c81afa84d5b7a3",
   "forced": "31f1efd88e00103a4ff7da50ed7d5e200c097d005536e3cc6fc64330fd6f3004",
-  "macro": "94ac92e44830593e848772ce150d67db22e1992e43a8ef9dea0aaabd89b28a7f",
+  "macro": "3f431e6e4d635a2a7cbedaae96f1254f317b995755caf59bbc6830e22b9361b0",
   "events": "d0a9b83b53740791c6551e18e2859a86222051a2befdff6de14e9196610a2220",
   "history": "071a19a95b712cf01bf1dd3ad62d974d7639818b8121af3d86d6b9a306e1a996",
-  "runs": "c953e424c0fa640fb01f8636d3428ffcdb2ebd40c2cf9e440a5e6bd6b9468dad",
+  "runs": "e96ade8a70be6a3158060cb254cc02229a4e4de317645f3e4d281be361e6c4ad",
   "news": "6cac1dd65c16ecb389a719fc328f8cc3e004e4696e3feff1a20ac80d213468a2",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
