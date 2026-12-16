@@ -320,6 +320,13 @@ def main():
             ns = sum(1 for r in rows.values() if r['state'] == 2)
             print(n.strftime('%H:%M:%S'), ss, '· 종목', mkt['n'], '· 시장 평균', mkt['ret'], '% · 강세 묶음', ns, '· 한 바퀴', round(cyc[-1], 1), '초 · 호출', k.calls, '· 한도·오류', k.errors, flush=True)
         left = a.period - (time.time() - t0)
+        # 2026-12-16 연구소 실험(lab/20261216-theme-eod-tick): 애프터마켓 마지막(20:00) 5분 눈금이 바퀴가 떨어지는 자리에 따라 빠짐
+        # (12-15 · 12-16: 19:59:5x 에 바퀴가 끝나고 다음 바퀴가 20:00 뒤라 그대로 끝남 — 12-14 는 바퀴가 20:00 을 걸쳐 눈금이 있음).
+        # 다음 바퀴가 20:00 뒤에 시작될 차례인데 20:00 눈금이 아직 없으면 쉬지 않고 바로 한 바퀴 더 돌아 20:00 을 걸치게 한다.
+        # 그런 날에만 한 바퀴(약 90번 조회) 늘어난다. 다른 시간대·한 번 돌리기(--once)는 그대로.
+        if not a.once and left > 0 and ss == 'after' and (last5 is None or last5 < 20 * 60):
+            nx = now() + timedelta(seconds=left)
+            if nx.hour * 60 + nx.minute >= 20 * 60 and n.hour * 60 + n.minute >= 19 * 60 + 58: left = 0
         if left > 0: time.sleep(left)
     # 2026-12-05 업그레이드 요청 U-1205-1: 정상으로 빠져나왔으니 멈춤 감시를 끔
     faulthandler.cancel_dump_traceback_later()
