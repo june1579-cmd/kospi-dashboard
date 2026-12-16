@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       sets:
-        description: '기록 묶음(JSON 목록: src rec|un · day · from · to · codes)'
+        description: '기록 묶음(JSON 목록: src rec|un · day · from · to · codes · lead · tail · touch all|first · tag)'
         default: '[{"src":"rec","day":"2026-12-14","from":"09:00","to":"15:20","codes":"all"},{"src":"rec","day":"2026-12-15","from":"09:00","to":"15:20","codes":"all"},{"src":"rec","day":"2026-12-11","from":"12:00","to":"15:20","codes":"all"},{"src":"un","day":"2026-12-15","from":"09:00","to":"15:20","codes":"005935,000500,347850,042700,456010,356680"}]'
 permissions:
   contents: read
@@ -40,7 +40,10 @@ jobs:
           T_FROM: ${{ matrix.set.from }}
           T_TO: ${{ matrix.set.to }}
           CODES: ${{ matrix.set.codes }}
+          LEAD: ${{ matrix.set.lead }}
+          TAIL: ${{ matrix.set.tail }}
+          TOUCH: ${{ matrix.set.touch }}
         run: |
-          python xray/flowpeak.py --xd xd --src "$SRC" --day "$DAY" --from "$T_FROM" --to "$T_TO" --codes "$CODES" --jobs 4 --out study_out
+          python xray/flowpeak.py --xd xd --src "$SRC" --day "$DAY" --from "$T_FROM" --to "$T_TO" --codes "$CODES" --lead "${LEAD:-180}" --tail "${TAIL:-60}" --touch "${TOUCH:-all}" --jobs 4 --out study_out
       - uses: actions/upload-artifact@v4
-        with: {name: "flowpeak-${{ matrix.set.src }}-${{ matrix.set.day }}", path: study_out/, retention-days: 30}
+        with: {name: "flowpeak-${{ matrix.set.src }}-${{ matrix.set.day }}-${{ matrix.set.tag || 'base' }}", path: study_out/, retention-days: 30}

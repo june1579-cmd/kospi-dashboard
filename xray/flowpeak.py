@@ -22,7 +22,8 @@ import analyze as XA                  # noqa: E402
 import rt                             # noqa: E402
 import flowstudy as FS                # noqa: E402
 
-LEAD, TAIL = 180, 60                  # 고점·저점 자리: 닿기 180초 전 ~ 닿은 뒤 60초
+LEAD, TAIL = 180, 60                  # 고점·저점 자리: 닿기 180초 전 ~ 닿은 뒤 60초(--lead·--tail 로 바꿈. 2026-12-16 사용자 "앞 30초 ~ 3분까지 다시 계산" → --lead 180 --tail -30 = 닿기 3분 전 ~ 30초 전)
+TOUCH = 'all'                         # all = 그 값에 닿은 모든 때 · first = 처음 닿은 때만
 K_SHIFT = 40                          # 자리를 아무 데로 옮겨 보는 횟수(우연 기준)
 WARM = 30                             # 시작 뒤 30초는 보지 않음
 TOL = 0.005                           # 최댓값·최솟값과 0.5%p 안이면 같은 값으로
@@ -150,7 +151,7 @@ def study(args_, code, name):
     R, meta = replay(msgs, code, ths); del msgs
     P = np.array([p for _, p, _ in tr]); TT = np.array([t for t, _, _ in tr])
     H, L = float(P.max()), float(P.min()); th_ = sorted(set(TT[P == H].tolist())); tl_ = sorted(set(TT[P == L].tolist()))
-    zh, zl = zone(th_, T0, N), zone(tl_, T0, N)
+    zh, zl = zone(th_ if TOUCH == 'all' else th_[:1], T0, N), zone(tl_ if TOUCH == 'all' else tl_[:1], T0, N)
     rng = np.random.default_rng(zlib.crc32(f'{day}{code}{src}'.encode())); offs = [0] + rng.integers(900, N + 1 - 900, K_SHIFT).tolist()
     ZHb = np.stack([np.roll(zh, o) for o in offs]); ZLb = np.stack([np.roll(zl, o) for o in offs]); ZHf, ZLf = ZHb.astype(np.float32), ZLb.astype(np.float32)
     EV = np.arange(N + 1) >= WARM
@@ -216,7 +217,7 @@ def study(args_, code, name):
     hh = lambda t: f'{t // 3600:02d}:{t % 3600 // 60:02d}:{t % 60:02d}'
     return {'code': code, 'name': name, 'day': day, 'src': src, 'from': args_.t_from, 'to': args_.t_to, 'N': N, 'T0': T0, 'px0': px0, 'ths': [round(x, 1) for x in ths],
             'hi': {'px': H, 'first': hh(th_[0]), 'last': hh(th_[-1]), 'touch_sec': len(th_), 'zone': int(zh.sum())}, 'lo': {'px': L, 'first': hh(tl_[0]), 'last': hh(tl_[-1]), 'touch_sec': len(tl_), 'zone': int(zl.sum())},
-            'trades': len(tr), 'events': len(R.sec), 'meta': meta, 'K': K_SHIFT, 'keys': keys, 'rows': rows, 'sec': round(time.time() - t_start, 1)}
+            'lead': LEAD, 'tail': TAIL, 'touch': TOUCH, 'trades': len(tr), 'events': len(R.sec), 'meta': meta, 'K': K_SHIFT, 'keys': keys, 'rows': rows, 'sec': round(time.time() - t_start, 1)}
 
 
 def run(a):
@@ -235,7 +236,10 @@ def main():
     ap.add_argument('--xd', default='xd'); ap.add_argument('--day', required=True); ap.add_argument('--src', default='rec', choices=['rec', 'un'])
     ap.add_argument('--codes', default='all'); ap.add_argument('--from', dest='t_from', default='09:00'); ap.add_argument('--to', dest='t_to', default='15:20')
     ap.add_argument('--jobs', type=int, default=4); ap.add_argument('--out', default='study_out')
+    ap.add_argument('--lead', type=int, default=180); ap.add_argument('--tail', type=int, default=60); ap.add_argument('--touch', default='all', choices=['all', 'first'])
     A = ap.parse_args()
+    global LEAD, TAIL, TOUCH
+    LEAD, TAIL, TOUCH = A.lead, A.tail, A.touch
     import glob
     paths = sorted(glob.glob(os.path.join(A.xd, A.src, A.day, '*.csv.gz'))); cnt = {}
     for line in XA.read_lines(paths):
@@ -245,7 +249,7 @@ def main():
     names = {}
     try: names = {x[0]: x[1] for x in json.load(open(os.path.join(ROOT, 'docs', 'watch', 'data', 'master.json'), encoding='utf-8'))['s']}
     except Exception: pass
-    print(A.src, A.day, A.t_from, '~', A.t_to, '종목', codes, flush=True)
+    print(A.src, A.day, A.t_from, '~', A.t_to, '자리', -LEAD, '~', TAIL, TOUCH, '종목', codes, flush=True)
     todo = [(A, c, names.get(c, c)) for c in codes]
     if A.jobs > 1 and len(todo) > 1:
         with multiprocessing.Pool(A.jobs, maxtasksperchild=1) as p: list(p.imap_unordered(run, todo))
