@@ -216,6 +216,22 @@
    ]
   },
   {
+   "id": "money-us",
+   "label": "돈의 흐름(미국)",
+   "workflows": [
+    "money-us",
+    "money-us-rt"
+   ],
+   "fresh": [
+    {
+     "br": "main",
+     "path": "docs/money-us/data/money_us.json",
+     "label": "돈의 흐름 미국판 자료",
+     "max_h": 80
+    }
+   ]
+  },
+  {
    "id": "theme",
    "label": "테마 강세",
    "workflows": [
