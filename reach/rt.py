@@ -266,11 +266,20 @@ async def run(a):
         day = now().strftime('%Y-%m-%d'); tp = os.path.join(a.ticks, 'flow', day[:7], day + '_tick.csv'); os.makedirs(os.path.dirname(tp), exist_ok=True)
         nw = not os.path.exists(tp); tk = open(tp, 'a', buffering=1)
         if nw: tk.write('ts,fut,cumvol,buy,sell,n,k200,lag\n')   # lag(2026-12-07 대시보드 연구소): 그 1초 동안 받은 선물 체결의 (받은 시각 − 거래소 체결 시각) 평균(초). 호출을 늘리지 않는다 — 이미 받는 체결 통보의 체결 시각 칸만 읽음
+    # 주식선물 원자료 기록(2026-12-16 사용자 "실전키로 진행해야 맞는 것 아닌가?") — 이 접속에 등록만 더하고 원문을 파일에 적는다(reach/fxrec.py).
+    # 지수·선물 계산은 H0ZF 글을 보지 않는다. 준비는 뒤에서 하고(시작을 늦추지 않게), 어떤 오류든 기록만 끄고 중계는 그대로 둔다.
+    FX = None; fx_task = None; fx_err = 0; fx_body = 0.0
+    if getattr(a, 'fx', '') and not a.probe:
+        try:
+            from reach import fxrec
+            fx_task = asyncio.create_task(asyncio.to_thread(fxrec.make, a.fx))
+        except Exception as e: print('주식선물 원자료 기록을 못 켬 — 중계는 그대로', type(e).__name__, flush=True)
     while now() < end:
         try:
             async with websockets.connect(WS, ping_interval=None, open_timeout=15) as ws:
                 for tr, k in subs: await ws.send(sub(key, tr, k)); await asyncio.sleep(0.3)
                 back = 1; rc += 1; t_conn = time.time()
+                if FX is not None: FX.connected()
                 if W and nx_fail < 2 and hmn_() < NX_END and now().hour >= 7:
                     try:
                         for c in W: await ws.send(sub(key, 'H0NXCNT0', c)); await asyncio.sleep(0.1)
@@ -279,6 +288,21 @@ async def run(a):
                 while now() < end:
                     try: msg = await asyncio.wait_for(ws.recv(), timeout=1.0)
                     except asyncio.TimeoutError: msg = None
+                    if FX is not None and msg and msg[0] == '0' and msg[2:6] == 'H0ZF':      # 주식선물 원문 → 파일에만(아래 계산은 안 봄)
+                        FX.on(msg)
+                        if time.time() - fx_body < 0.2: continue                              # 아래 할 일(스스로 고치기·중계 살아 있음·등록 풀기)은 0.2초에 한 번은 꼭 돎 — 주식선물 글만 계속 와도
+                        msg = None
+                    fx_body = time.time()
+                    if fx_task is not None and fx_task.done():
+                        try: FX = fx_task.result()
+                        except Exception as e: print('주식선물 원자료 기록을 못 켬 — 중계는 그대로', type(e).__name__, flush=True)
+                        fx_task = None
+                    if FX is not None and not FX.dead:
+                        try: await FX.tick(ws, key, sub, nx_on, asyncio.sleep)
+                        except Exception as e:
+                            FX.on_ = False; fx_err += 1
+                            if fx_err >= 3: FX.dead = True
+                            print('주식선물 등록 오류', fx_err, type(e).__name__, str(e)[:80], '— 기록만 끔' if FX.dead else '— 다시 해 봄', flush=True)
                     if msg and msg[0] in '01':
                         for k, d, raw in parse(msg, subs):
                             if k[0] == 'N' and len(k) > 1:                 # NXT 종목 체결 → 묶음 등락만 고친다
@@ -360,8 +384,10 @@ async def run(a):
                 nx_fail += 1
                 if nx_fail >= 2: print('NXT 구독 직후 연결이 두 번 끊김 — 오늘은 NXT 를 받지 않음(지수·선물 중계는 그대로)', flush=True)
             nx_on = False
+            if FX is not None: FX.dropped()
             print('실시간 연결 끊김', type(e).__name__, str(e)[:100], '— 다시 연결', flush=True)
             await asyncio.sleep(back); back = min(back * 2, 30)
+    if FX is not None: FX.close()
     med = lambda v: sorted(v)[len(v) // 2] if v else None
     print('받은 건수', cnt, '· 보통 간격(초)', {k: round(med(v), 2) for k, v in gaps.items()}, '· 중계로 보낸 수', sent)
     if a.probe:
@@ -393,6 +419,7 @@ async def listen(sec):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int, default=0); ap.add_argument('--until', default='15:46'); ap.add_argument('--listen', type=int, default=0); ap.add_argument('--ticks', default=''); ap.add_argument('--no-nxt', action='store_true', help='NXT 프리마켓 구독을 끔')
+    ap.add_argument('--fx', default='', help='주식선물 호가·체결 원자료를 적을 폴더(reach/fxrec.py) — 비우면 안 받음')
     a = ap.parse_args()
     if a.listen: asyncio.run(listen(a.listen)); sys.exit(0)
     if not a.probe and not (os.environ.get('RT_RELAY_URL') and os.environ.get('RT_RELAY_KEY')): print('중계 주소·키가 없어 실시간 중계를 하지 않음'); sys.exit(0)

@@ -22,7 +22,7 @@
   "datahub.yml": {"do": "자료 155개의 마지막 날짜·빠진 날과 워크플로 실행을 모아 자료 수집 판 갱신", "kind": "ops"},
   "fo-dashboard.yml": {"do": "선물옵션 수집(한국투자·KRX)·계산 → 선물옵션 웹판·예측 성적표", "kind": "collect"},
   "fpanic-yearly.yml": {"do": "해마다 1월 1일 외국인 투매 신호 조합 10개를 다시 뽑음", "kind": "calc"},
-  "intraday-flow.yml": {"do": "장중 선물 투자자별 수급·시세를 5초마다 쌓고 09:10판·지금판 계산", "kind": "rt"},
+  "intraday-flow.yml": {"do": "장중 선물 투자자별 수급·시세를 5초마다 쌓고 09:10판·지금판 계산 · 같은 실전 접속으로 ★ 종목 주식선물 호가·체결 원문 기록(릴리스 futrec, 2026-12-16)", "kind": "rt"},
   "judge.yml": {"do": "예측 검증단 계산 — 처음 값 얼리기·과거 재채점·매일 채점", "kind": "calc"},
   "kis-connect-test.yml": {"do": "한국투자 API 연결 시험(조회만)", "kind": "test"},
   "kis-minute-probe.yml": {"do": "한국투자 과거 분봉을 받을 수 있는 범위 재기(시험)", "kind": "test"},

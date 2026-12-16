@@ -3,7 +3,7 @@
 """선물 입출강도 1초~3분 연구(2026-12-16 사용자 "선물 입출강도" — 빈 실시간 20칸 → 선택: 코스피200 선물 원자료 기록 · 미니 코스피200 선물 ·
 주식선물(★ 관리 목록 종목), 세력 기준 '자동과 고정 둘 다', 보는 방식 '1초~3분 연구만' — 5분·30분 뒤 등락은 계산하지 않는다).
 
-  · 기록: 릴리스 futrec-YYYY-MM 의 fx_날짜_작업_시.csv.gz(watch/rt.py FutRec — 받은ms,TR,원문). 관심 100칸과 같은 계산
+  · 기록: 릴리스 futrec-YYYY-MM 의 fx_날짜_작업_시.csv.gz(watch/rt.py FutRec — 받은ms,TR,원문 · 작업이 r 로 시작하면 실전 접속 reach/fxrec.py 의 주식선물, 같은 코드는 실전 기록만 씀). 관심 100칸과 같은 계산
     (watch/rt.py FutBoard·MiniFutBoard·StkFutBoard ← xray/analyze.py Stock)으로 처음부터 다시 돌린다. 세션: 낮 08:45~15:45 · 밤 18:00~다음 날 06:00.
   · 세력 기준: 자동(그 세션 진입 금액 상위 1% — 판의 선물 칸과 같음) + 고정 계약 수(종류마다 여러 개).
   · 입출강도 = 1초마다 창 N초(5·10·20·30·60초) 세력 주문의 (매수 진입 + 매도 취소 + 매도 덩어리 체결) ÷ 양쪽 합 — 판이 그 초에 안 사건만(xray/flowsec.py 와 같음),
@@ -76,15 +76,19 @@ def instruments(day, session, want, msgs):
 
 def load(src, day, session):
     """세션 안의 선물 원문 줄을 받은 때 순서로 — [(절대 ms, TR, 코드, 원문)] (필드는 다시 돌릴 때 나눔 — 하루치를 메모리에 다 펴지 않게).
-    작업이 넘어가는 때 두 연결이 같은 체결을 둘 다 적었으면 하나만(체결 원문은 누적 거래량이 있어 같은 줄 = 같은 체결)"""
+    작업이 넘어가는 때 두 연결이 같은 체결을 둘 다 적었으면 하나만(체결 원문은 누적 거래량이 있어 같은 줄 = 같은 체결).
+    2026-12-16 사용자 "실전키로 진행해야 맞는 것 아닌가?": 파일 이름의 작업이 r 로 시작하면 실전 접속 기록(reach/fxrec.py — 주식선물). 같은 코드에 실전 기록이 있으면
+    그것만 쓴다(모의 접속 기록과 섞지 않음 — 같은 호가가 두 번 들어가면 계산이 어긋남). 코드별 실전·모의 줄 수는 srcs 로 돌려줌(모의가 주식선물을 주는지 보는 용도)"""
     d = date.fromisoformat(day); files = []
     if session == 'day': hours = [(d, h) for h in range(8, 16)]
     else: hours = [(d, h) for h in range(18, 24)] + [(d + timedelta(days=1), h) for h in range(0, 7)]
     for dd, h in hours:
         files += [(dd, p) for p in glob.glob(os.path.join(src, f'fx_{dd.isoformat()}_*_{h:02d}.csv.gz'))]
-    rows, seen_cnt, dup = [], set(), 0
+    rows, seen_cnt, dup, srcs = [], set(), 0, {}
     for fi, (dd, p) in enumerate(sorted(files)):
         base = (dd - d).days * 86400000
+        job = os.path.basename(p).split('_')[2] if os.path.basename(p).count('_') >= 3 else ''
+        real = job.startswith('r')
         with gzip.open(p, 'rt', encoding='utf-8', errors='replace') as f:
             for k, line in enumerate(f):
                 a = line.rstrip('\n').split(',', 2)
@@ -93,12 +97,15 @@ def load(src, day, session):
                 except ValueError: continue
                 tr, raw = a[1], a[2]
                 if tr.endswith('CNT0'):
-                    if (tr, raw) in seen_cnt: dup += 1; continue
-                    seen_cnt.add((tr, raw))
-                j = raw.find('^')
-                rows.append((base + ms, fi, k, tr, raw[:j] if j > 0 else raw, raw))
+                    if (real, tr, raw) in seen_cnt: dup += 1; continue
+                    seen_cnt.add((real, tr, raw))
+                j = raw.find('^'); c = raw[:j] if j > 0 else raw
+                o = srcs.setdefault(f'{tr[:4]} {c}', {'real': 0, 'mock': 0}); o['real' if real else 'mock'] += 1
+                rows.append((base + ms, fi, k, tr, c, raw, real))
+    has_real = {k for k, v in srcs.items() if v['real'] > 0}
+    rows = [x for x in rows if x[6] or f'{x[3][:4]} {x[4]}' not in has_real]
     rows.sort(key=lambda x: (x[0], x[1], x[2]))
-    return [(ms, tr, c, raw) for ms, _, _, tr, c, raw in rows], len(files), dup
+    return [(ms, tr, c, raw) for ms, _, _, tr, c, raw, _ in rows], len(files), dup, {k: srcs[k] for k in sorted(srcs)}
 
 
 def replay(msgs, key, mk, basis):
@@ -178,7 +185,7 @@ def turning(H, Lo, R, k, tk):
 
 def study(key, name, mk, codes, trs, msgs_all, session, levels, rng):
     msgs = [(ms, tr, raw) for ms, tr, c, raw in msgs_all if tr in trs and c in codes]
-    if key == 'FSTK': return {'key': key, 'name': name, 'why': '주식선물 기록 0줄 — 모의 키가 주식선물(H0ZF) 실시간을 안 주거나 등록이 안 됨(확인 불가)'}
+    if key == 'FSTK': return {'key': key, 'name': name, 'why': '주식선물 기록 0줄 — 실전 접속(reach/rt.py --fx)·모의 접속 어느 쪽에서도 주식선물(H0ZF) 글이 안 옴(확인 불가)'}
     if len(msgs) < 200: return {'key': key, 'name': name, 'why': f'기록 {len(msgs)}줄 — 너무 적음(확인 불가)'}
     fx = FIXED.get(key) or FIXED['STK']; bases = ['auto'] + fx
     lo_t, hi_t = (8 * 3600 + 45 * 60, 15 * 3600 + 45 * 60) if session == 'day' else (18 * 3600, 30 * 3600)
@@ -237,7 +244,9 @@ def md(R, A_, meta):
     sd = lambda s: '매수' if s == 'b' else '매도'; bs = lambda b: '자동(상위 1%)' if b == 'auto' else f'{b}계약'
     L_ = [f"# 선물 입출강도 1초~3분 연구 — {A_.day} {'낮' if A_.session == 'day' else '밤'} 세션 · 기준 {', '.join(f'{x * 100:.0f}%' for x in A_.lv)}", '',
           '5분·30분 뒤 등락은 계산하지 않음(2026-12-13 사용자 결정). 여유 = 기준 − 구역 밖 최고값(클수록 단단함). 표의 % 는 입출강도(매수 쪽, 저점은 매도 쪽).',
-          f"기록 파일 {meta['files']}개 · 세션 안 줄 {meta['lines']:,} · 코드별 줄: " + (' · '.join(f'{k} {v:,}' for k, v in meta['codes'].items()) or '없음(확인 불가)'), '']
+          f"기록 파일 {meta['files']}개 · 쓰는 줄 {meta['lines']:,} · 코드별 줄: " + (' · '.join(f'{k} {v:,}' for k, v in meta['codes'].items()) or '없음(확인 불가)'),
+          '받은 접속별 줄(실전 = 장중 도달 확률 수집기 접속 · 모의 = 관심 100칸 접속 — 같은 코드에 실전 기록이 있으면 실전만 씀): '
+          + (' · '.join(f"{k} 실전 {v['real']:,}·모의 {v['mock']:,}" for k, v in (meta.get('srcs') or {}).items()) or '없음'), '']
     for r in R:
         L_ += [f"## {r['name']}", '']
         if r.get('why'): L_ += [f"- {r['why']}", '']; continue
@@ -276,14 +285,14 @@ def main():
     A_ = ap.parse_args(); os.makedirs(A_.out, exist_ok=True)
     A_.lv = [float(x) for x in A_.levels.split(',') if x.strip()]
     rt.stkf_load()
-    msgs, nf, dup = load(A_.src, A_.day, A_.session)
-    print('기록 파일', nf, '· 줄', len(msgs), '· 겹친 체결 뺌', dup, flush=True)
+    msgs, nf, dup, srcs = load(A_.src, A_.day, A_.session)
+    print('기록 파일', nf, '· 쓰는 줄', len(msgs), '· 겹친 체결 뺌', dup, '· 코드별 실전·모의 줄', srcs, flush=True)
     rng = np.random.default_rng(A_.seed); R = []
     ins, seen = instruments(A_.day, A_.session, A_.instr, msgs)
     print('기록에 있는 코드(TR 앞 4자리 · 코드: 줄)', seen, flush=True)
     for key, name, mk, codes, trs in ins:
         R.append(study(key, name, mk, codes, trs, msgs, A_.session, A_.lv, rng))
-    out = {'day': A_.day, 'session': A_.session, 'levels': A_.lv, 'files': nf, 'lines': len(msgs), 'dup': dup, 'codes': seen, 'res': R, 'built': time.strftime('%Y-%m-%d %H:%M:%S')}
+    out = {'day': A_.day, 'session': A_.session, 'levels': A_.lv, 'files': nf, 'lines': len(msgs), 'dup': dup, 'codes': seen, 'srcs': srcs, 'res': R, 'built': time.strftime('%Y-%m-%d %H:%M:%S')}
     json.dump(out, open(os.path.join(A_.out, 'flowfut.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     L_ = md(R, A_, out); open(os.path.join(A_.out, 'flowfut.md'), 'w', encoding='utf-8').write('\n'.join(L_) + '\n')
     print('\n'.join(L_[:3]))
