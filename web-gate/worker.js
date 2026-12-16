@@ -177,7 +177,7 @@ async function failed(env, g) {
 }
 
 // ── 화면 ────────────────────────────────────────────────────
-const MSG = { e: '비밀번호가 맞지 않습니다.', w: '시도가 많아 잠시 막혔습니다. 15분쯤 뒤에 다시 해 주세요.' };
+const MSG = { e: '비밀번호가 맞지 않습니다.', w: '시도가 많아 잠시 막혔습니다. 15~30분 뒤에 다시 해 주세요.' };
 
 function lock(req, nextRaw, e) {
   const next = safeNext(nextRaw);
