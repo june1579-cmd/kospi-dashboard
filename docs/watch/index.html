@@ -842,6 +842,27 @@ function vpView(key) {
 // 기록이 있는 날만 누를 수 있음(점) · 고른 날은 칠함 · 오늘은 테두리 · ‹ › 로 달을 넘김(기록이 있는 첫 달 ~ 이번 달).
 // 고르는 방법: 하루(누른 날만) · 여러 날(누를 때마다 더하거나 뺌) · 기간(시작일과 끝일을 차례로 누르면 그 사이 기록 있는 날 전부). 빠른 버튼: 오늘·최근 3일·최근 5일·이번 달·전체.
 const ymOf = (d) => d.slice(0, 7), ymAdd = (ym, k) => { const y = +ym.slice(0, 4), mo = +ym.slice(5, 7) - 1 + k; return `${y + Math.floor(mo / 12)}-${String(((mo % 12) + 12) % 12 + 1).padStart(2, '0')}`; };
+// 고른 날짜의 가격 선(2026-12-16 사용자 "다른 날짜를 선택하면 날짜 별로 그래프를 그려" · "날짜별로 정보를 전부 변경") — 지난 날은 기록 파일의 px(그날 2분 눈금 선·전날 종가), 오늘은 실시간 선.
+// 하루면 그날 08:00~20:00 그대로, 여러 날이면 날짜 순서로 옆으로 이어 붙임(날짜마다 칸막이). 등락률 기준 = 고른 첫 날의 전날 종가.
+const vTick = (v) => { const t = v < 2000 ? 1 : v < 5000 ? 5 : v < 20000 ? 10 : v < 50000 ? 50 : v < 200000 ? 100 : v < 500000 ? 500 : 1000; return Math.round(v / t) * t; };   // 가격 선 기록은 0.01% 눈금 → 호가 단위로 맞춰 실제 가격으로
+function vpSeries(key, vw) {
+  const segs = [], miss = [];
+  for (const d of vw.sel) {
+    if (d === vw.live) { const r = seriesPts(key); if (r && r.all.length > 1 && r.s.b) { segs.push({d, x0: r.s.x0, x1: Math.max(r.s.x1, r.all[r.all.length - 1][0]), b: r.s.b, pts: r.all}); continue; } }
+    const px = (vw.hist[d] || {}).px;
+    if (px && px.b && Array.isArray(px.v) && px.v.length > 1) { let v = 0; segs.push({d, x0: px.x0, x1: px.x1, b: px.b, pts: px.v.map((dv, j) => [px.t0 + j * px.s, v += dv])}); }
+    else miss.push(d);
+  }
+  if (!segs.length) return null;
+  const ref = segs[0].b, multi = segs.length > 1, all = []; let off = 0, hi = -Infinity, lo = Infinity, hiD = null, loD = null;
+  for (const g of segs) {
+    g.off = off; g.span = g.x1 - g.x0;
+    g.pts.forEach((q, j) => { const pxv = vTick(g.b * (1 + q[1] / 10000)), bp = (pxv / ref - 1) * 10000; all.push([multi ? off + (q[0] - g.x0) : q[0], bp, q[0], g.d, j === 0]); if (pxv > hi) { hi = pxv; hiD = g.d; } if (pxv < lo) { lo = pxv; loD = g.d; } });
+    off += g.span;
+  }
+  const px = (bp) => ref * (1 + bp / 10000), g0 = segs[0], gl = segs[segs.length - 1];
+  return {s: {x0: multi ? 0 : g0.x0, x1: multi ? off : g0.x1, b: ref}, all, segs, miss, multi, stat: {ref, open: px(all[0][1]), last: px(all[all.length - 1][1]), r: all[all.length - 1][1] / 100, hi, lo, hiD, loD, lastD: gl.d}};
+}
 function vpDaysHTML(key, vw) {
   if (!vw.avail.length) return '';
   const today = vKst(vNowMs()).d, has = new Set(vw.avail), sel = new Set(vw.sel), lo = ymOf(vw.avail[0]), hi = ymOf(today > vw.avail[vw.avail.length - 1] ? today : vw.avail[vw.avail.length - 1]);
@@ -864,7 +885,7 @@ function vpDaysHTML(key, vw) {
 <div class="dqs">${qb('today', '오늘')}${vw.avail.length > 1 ? qb('3', '최근 3일') + qb('5', '최근 5일') + qb('month', '이번 달') + qb('all', `전체 ${vw.avail.length}일`) : ''}</div>
 <div class="mut sm" style="margin-top:6px">점 있는 날 = 기록 있음(${vMd(vw.avail[0])}부터 ${vw.avail.length}일)</div></div></div>`;
   const notes = [];
-  if (!vw.liveOnly) notes.push(`<b>${vw.lab}</b> 기준 — 세력 평균 매수·매도가, 최다 거래, 매물대 막대, 아래 표가 모두 이 기간 값입니다(가격 선은 오늘)`);
+  if (!vw.liveOnly) { const ps = vpSeries(key, vw); notes.push(`<b>${vw.lab}</b> 기준 — 위 값·가격 선, 세력 평균 매수·매도가, 최다 거래, 매물대 막대, 아래 표가 모두 이 기간 값입니다` + (!ps ? ' · 이 날짜의 가격 선 기록이 없어 그래프 선은 오늘 것' : ps.miss.length ? ` · 가격 선 기록이 없는 날: ${ps.miss.map(vMd).join(', ')}` : '')); }
   if (vw.src && vw.src.has('krx')) notes.push('12/11은 통합 기록이 없어 KRX 체결만(넥스트레이드 제외)으로 다시 계산한 값');
   if (vw.src && (vw.src.has('replay') || vw.src.has('krx') || vw.src.has('mix'))) notes.push('다시 계산한 날의 세력 기준은 지금 설정을 씀(그날 설정은 남아 있지 않음)');
   if (vw.avail.length === 1 && vw.liveOnly) notes.push('지난 날 기록이 아직 없습니다 — 매일 장 마감 뒤 하루씩 쌓입니다(이 종목이 실시간(★)이던 날만)');
@@ -1970,7 +1991,14 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
   const ob = obParts(o), v = INV[key] || {};
   let h = `<div class="big"><b class="${cls(o.r)}">${fmtP(kind, o.p)}</b><span class="${cls(o.r)}">${fmtR(o.r)}</span><span class="mut sm">기준 ${fmtP(kind, o.b)}${o.bs === 'kis' ? '(한국투자 기준가)' : ''}</span></div>`;
   h += `<div class="mut sm">시 ${fmtP(kind, o.o)} · 고 ${fmtP(kind, o.h)} · 저 ${fmtP(kind, o.l)}${o.v != null ? ' · 거래량 ' + fmtQ(o.v) : ''}${o.m != null ? ' · 거래대금 ' + nf0.format(o.m) + '억' : ''}${o.up != null ? ` · 오른 종목 ${nf0.format(o.up)} · 내린 종목 ${nf0.format(o.dn)}` : ''}${o.stg ? ' · ' + esc(o.stg) : ''}</div>`;
-  h += `<div class="fig" id="dt-fig"><svg id="dt-svg" aria-label="${esc(nm)} 오늘 선"></svg></div><div class="tip" id="dt-tip">그래프를 누르거나 훑으면 그 시각 값이 보입니다.</div>${kind === 's' ? vpSumHTML(key) : ''}`;
+  const VWd = kind === 's' ? vpView(key) : null, PV = !!(VWd && !VWd.liveOnly), PSd = PV ? vpSeries(key, VWd) : null;
+  if (PV) {            // 2026-12-16 "날짜별로 정보를 전부 변경" — 고른 날짜(기간)의 종가·등락·시고저·거래량으로 머리 값을 바꿈
+    const a = VWd.a || {}, vol = (a.v || []).reduce((x, y) => x + y, 0), amt = (a.p || []).reduce((x, p_, j) => x + p_ * a.v[j], 0), one = VWd.sel.length === 1, st = PSd && PSd.stat, dn = (d) => one ? '' : ` ${vMd(d)}`;
+    h = st ? `<div class="big"><b class="${cls(st.r)}">${fmtP(kind, st.last)}</b><span class="${cls(st.r)}">${fmtR(st.r)}</span><span class="mut sm">${VWd.lab} ${st.lastD === VWd.live ? '지금 값' : '마지막 값'} · 기준 ${fmtP(kind, st.ref)}(${vMd(VWd.sel[0])} 전날 종가)</span></div>
+<div class="mut sm">시 ${fmtP(kind, st.open)} · 고 ${fmtP(kind, st.hi)}${dn(st.hiD)} · 저 ${fmtP(kind, st.lo)}${dn(st.loD)}${vol ? ` · 센 거래량 ${fmtQ(vol)} · 센 거래대금 ${vpWon(amt)}` : ''}</div>`
+      : `<div class="big"><b>—</b><span class="mut sm">${VWd.lab} — 이 날짜의 가격 선 기록이 없어 값은 확인 불가${vol ? ` · 센 거래량 ${fmtQ(vol)} · 센 거래대금 ${vpWon(amt)}` : ''}</span></div>`;
+  }
+  h += `<div class="fig" id="dt-fig"><svg id="dt-svg" aria-label="${esc(nm)} ${PV ? VWd.lab : '오늘'} 선"></svg></div><div class="tip" id="dt-tip">그래프를 누르거나 훑으면 그 시각 값이 보입니다.</div>${kind === 's' ? vpSumHTML(key) : ''}<!--top-->`;
   h += `<h3>호가 ${kind === 'f' ? '5' : '10'}단계 잔량 합${kind === 'i' ? ' — 시장 전체' : ''}</h3>`;
   if (ob) h += `<div class="obbar"><i style="background:var(--dn);width:${100 - ob.pb}%"></i><i style="background:var(--up);width:${ob.pb}%"></i></div><table><tr><th>매도 잔량 합</th><td class="n dn">${nf0.format(ob.a)}</td><th>매수 잔량 합</th><td class="n up">${nf0.format(ob.d)}</td></tr><tr><th>매수 − 매도</th><td class="n ${cls(ob.d - ob.a)}">${(ob.d - ob.a > 0 ? '+' : '') + nf0.format(ob.d - ob.a)}</td><th>매수 비중</th><td class="n">${ob.pb.toFixed(1)}%</td></tr><tr><th>1호가</th><td class="n">${o.a1 != null ? fmtP(kind, o.a1) + ' / ' + fmtP(kind, o.b1) : '—'}</td><th>받은 길</th><td class="n">${o.obs === 'w' ? '실시간(바뀔 때마다)' : '조회'}${o.tob ? ' · ' + esc(o.tob) : ''}</td></tr></table>`;
   else h += `<p class="mut sm">${kind === 'i' && key === 'K200' ? '지수는 호가가 없습니다(코스피·코스닥 칸에는 시장 전체 호가 잔량이 보입니다).' : kind === 'u' && !o.a ? '미국 호가는 한국투자 해외 호가에서 받습니다 — 아직 받지 못했습니다.' : '확인 불가 — 아직 받지 못했습니다.'}</p>`;
@@ -2001,6 +2029,7 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
 <tr><th>본주 대비</th><td class="n"><b class="${cls(x.pr)}">${x.pr >= 0 ? '+' : ''}${x.pr.toFixed(2)}%</b></td></tr></table>
 <p class="mut sm">ADR ${a.per}주 = 본주 1주(공시). 원달러 ${nf2.format(x.fx.r)}(${esc(x.fx.src || '')} ${esc(x.fx.at || '')}). ADR 값은 미국 시각 체결(${esc(o.stg || '세션 —')}), 본주는 한국 시각 체결이라 두 값의 시각이 다를 수 있습니다. 본주를 ADR 로 바꾸는 데 제약이 있어 차이가 이어질 수 있습니다.</p>`;
   }
+  if (PV) h = h.split('<!--top-->')[0] + '<p class="mut sm" style="margin:8px 0">호가 잔량·입출강도 흐름·투자자 수급·X-Ray 검증은 지난 날 기록이 없어 숨겼습니다 — 달력에서 [오늘]을 누르면 다시 보입니다.</p><!--xs-->';
   const [h1, h2] = h.split('<!--xs-->'); $('dt-body').innerHTML = h1; $('dt-body2').innerHTML = h2 || ''; bigChart(key, kind);
 }
 function glDetail(key, o) {      // 세계 지수 자세히 — 지수·선물·장 상태·현지 시각·늦은 값·받는 곳(그래프·호가·투자자별 없음)
@@ -2033,21 +2062,22 @@ ${[['최다 거래 값', one(mv, a.v)], ['센 거래금액', `<b>${vpWon(tot)}</
   .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--line);white-space:nowrap"><span class="mut">${k}</span><span>${v}</span></div>`).join('')}</div><div class="mut sm" style="margin-bottom:6px">비중 = 세력 주문 체결 금액 ÷ 센 거래금액 · 매수 체결 = 매도호가를 사들인 쪽, 매도 체결 = 매수호가에 판 쪽 · 값이 올 때마다(약 2초) 바뀜</div>`;
 }
 function bigChart(key, kind) {
-  const svg = $('dt-svg'); if (!svg) return; const r = seriesPts(key); const w = svg.clientWidth || 600, h = svg.clientHeight || 230;
+  const svg = $('dt-svg'); if (!svg) return; const VW0 = kind === 's' ? vpView(key) : null, PS = VW0 && !VW0.liveOnly ? vpSeries(key, VW0) : null, r = PS || seriesPts(key); const w = svg.clientWidth || 600, h = svg.clientHeight || 230;
   if (!r || r.all.length < 2) { svg.innerHTML = `<text x="${w / 2}" y="${h / 2}" text-anchor="middle">오늘 선이 아직 없습니다</text>`; return; }
   const {s, all} = r, L = 46, R = 10, T = 10, B = 22; const x0 = s.x0, x1 = Math.max(s.x1, all[all.length - 1][0]);
   let lo = 0, hi = 0; for (const p of all) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
   // 2026-12-16 사용자 "세력 매수 가격, 매물대 표 내용을 자세히 보기에서 최상위 그래프에 표기" — 종목이면 세력 평균 매수가·매도가 선과 오늘 매물대(값별 거래량·세력 체결) 막대를 같은 그래프에
-  const bpOf = (px) => s.b ? (px / s.b - 1) * 10000 : null, VW = kind === 's' ? vpView(key) : null, PAk = VW ? VW.pa : null, VPk = VW ? VW.a : null, avgOf = (t) => t && t[0] > 0 ? t[1] / t[0] : null;
+  const bpOf = (px) => s.b ? (px / s.b - 1) * 10000 : null, VW = VW0, PAk = VW ? VW.pa : null, VPk = VW ? VW.a : null, avgOf = (t) => t && t[0] > 0 ? t[1] / t[0] : null;
   const avB = avgOf(PAk && PAk.b), avS = avgOf(PAk && PAk.s);
   const vpEnds = VPk && Array.isArray(VPk.p) && VPk.p.length ? [VPk.p[0], VPk.p[VPk.p.length - 1]] : [];   // 오늘 거래된 가장 높은·낮은 값까지 보이게
   for (const av of [avB, avS, ...vpEnds]) { const v = av != null ? bpOf(av) : null; if (v != null && Math.abs(v) < 3000) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
   if (hi - lo < 30) { const mid = (hi + lo) / 2; hi = mid + 15; lo = mid - 15; }
   const X = (m) => L + ((m - x0) / Math.max(1, x1 - x0)) * (w - L - R), Y = (v) => T + (h - T - B) * (1 - (v - lo) / (hi - lo));
-  const d = all.map((p, j) => (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
+  const d = all.map((p, j) => (j && !p[4] ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
   const lv = all[all.length - 1][1], col = lv > 0 ? 'var(--up)' : lv < 0 ? 'var(--dn)' : 'var(--mut)';
   const span = x1 - x0, stepM = span > 900 ? 180 : span > 500 ? 120 : 60; let ticks = '';
-  for (let m = Math.ceil(x0 / stepM) * stepM; m <= x1; m += stepM) ticks += `<line x1="${X(m)}" y1="${T}" x2="${X(m)}" y2="${h - B}" stroke="var(--line)"/><text x="${X(m)}" y="${h - 6}" text-anchor="middle">${w < 420 && (m / stepM) % 2 ? '' : hhmm(m)}</text>`;
+  if (PS && PS.multi) for (const g of PS.segs) ticks += `<line x1="${X(g.off)}" y1="${T}" x2="${X(g.off)}" y2="${h - B}" stroke="var(--line)"/><text x="${X(g.off + g.span / 2)}" y="${h - 6}" text-anchor="middle">${vMd(g.d)}(${dWd(g.d)})</text>`;
+  else for (let m = Math.ceil(x0 / stepM) * stepM; m <= x1; m += stepM) ticks += `<line x1="${X(m)}" y1="${T}" x2="${X(m)}" y2="${h - B}" stroke="var(--line)"/><text x="${X(m)}" y="${h - 6}" text-anchor="middle">${w < 420 && (m / stepM) % 2 ? '' : hhmm(m)}</text>`;
   const pv = (bp) => s.b * (1 + bp / 10000), lab = (bp) => fmtP(kind, pv(bp));
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   const yb = Y(0), near = (y) => Math.abs(y - yb) < 14;
@@ -2088,7 +2118,7 @@ function bigChart(key, kind) {
     svg.insertAdjacentHTML('afterbegin', back); const c = $('dt-c'); if (c) c.insertAdjacentHTML('beforebegin', front); else svg.insertAdjacentHTML('beforeend', front);
   }
   const fig = $('dt-fig');
-  const mv = (ev) => { const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); let best = all[0]; for (const p of all) if (Math.abs(p[0] - m) < Math.abs(best[0] - m)) best = p; const cc = $('dt-c'); cc.setAttribute('cx', X(best[0])); cc.setAttribute('cy', Y(best[1])); $('dt-tip').textContent = `${hhmm(best[0])} · ${lab(best[1])} (${(best[1] > 0 ? '+' : '') + (best[1] / 100).toFixed(2)}%)`; };
+  const mv = (ev) => { const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); let best = all[0]; for (const p of all) if (Math.abs(p[0] - m) < Math.abs(best[0] - m)) best = p; const cc = $('dt-c'); cc.setAttribute('cx', X(best[0])); cc.setAttribute('cy', Y(best[1])); $('dt-tip').textContent = `${PS ? vMd(best[3]) + ' ' + hhmm(best[2]) : hhmm(best[0])} · ${lab(best[1])} (${(best[1] > 0 ? '+' : '') + (best[1] / 100).toFixed(2)}%)`; };
   fig.onpointermove = mv; fig.onpointerdown = mv;
 }
 
