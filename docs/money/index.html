@@ -480,17 +480,17 @@ function escx(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){retur
 function drawRollPx(){var h=$('#roll-px');if(!h)return;var P=D.roll_px;if(!P||!P.days||!P.days.length){h.innerHTML='';return}
   var nl=ymLab(P.ym),xl=ymLab(P.next),W=P.week||{},p2=function(v){return v==null?'확인 불가':f(v,2)},rg=function(a,b){return a==null||b==null?'확인 불가':f(a,2)+' ~ '+f(b,2)};
   var tl=function(k,v,d){return '<div class="tile"><span class="k">'+k+'</span><b>'+v+'</b><span class="d mut">'+(d||'')+'</span></div>'};
-  var o='<h4 class="sm" style="margin:12px 0 4px">롤오버 평균가 — '+nl+' → '+xl+' <span class="mut">('+md(W.from)+'~'+md(W.to)+', 스프레드 거래 · 주간 거래 기준'+(P.complete?'':' · 만기일 자료 아직 없음')+')</span></h4><div class="tiles">';
+  var o='<h4 class="sm" style="margin:12px 0 4px">롤오버 평균 매수가·매도가 — '+nl+' → '+xl+' <span class="mut">('+md(W.from)+'~'+md(W.to)+', 스프레드 거래 · 주간 거래 기준'+(P.complete?'':' · 만기일 자료 아직 없음')+')</span></h4><div class="tiles">';
   o+=tl('스프레드 거래량',W.sp_vol==null?'확인 불가':f(W.sp_vol,0)+'<small>계약</small>','한 계약 = '+nl+' 매도 + '+xl+' 매수 한 쌍');
-  o+=tl(xl+' 쪽 평균가(옮겨 탄 값)',rg(W.next_lo,W.next_hi),'스프레드 저가~고가로 낸 범위 · 거래량 가중');
-  o+=tl(nl+' 쪽 평균가(내린 값)',rg(W.near_lo,W.near_hi),'같은 방식');
+  o+=tl('롤오버 평균 매수가 ('+xl+')',rg(W.next_lo,W.next_hi),xl+'을 사서 옮겨 탄 평균 값 · 스프레드 저가~고가로 낸 범위 · 거래량 가중');
+  o+=tl('롤오버 평균 매도가 ('+nl+')',rg(W.near_lo,W.near_hi),nl+'을 팔고 내린 평균 값 · 같은 방식');
   o+=tl('두 월물 평균가의 중간',p2(W.mid),'스프레드 거래대금 ÷ 거래량 ÷ 2 (정확한 값)');
   o+=tl('스프레드 가격('+xl+' − '+nl+')',rg(W.sp_lo,W.sp_hi),'기간 저가 ~ 고가(포인트)');
-  o+='</div><div class="tw"><table><tr><th>거래일</th><th>스프레드 거래량</th><th>스프레드 시가</th><th>고가</th><th>저가</th><th>종가</th><th>두 월물 중간 평균가</th><th>'+xl+' 쪽 평균가(범위)</th><th>'+nl+' 일반 거래 평균가</th><th>'+xl+' 일반 거래 평균가</th></tr>';
+  o+='</div><div class="tw"><table><tr><th>거래일</th><th>스프레드 거래량</th><th>스프레드 시가</th><th>고가</th><th>저가</th><th>종가</th><th>두 월물 중간 평균가</th><th>롤오버 평균 매수가('+xl+', 범위)</th><th>'+nl+' 일반 거래 평균가</th><th>'+xl+' 일반 거래 평균가</th></tr>';
   P.days.forEach(function(x){var s=x.sp||{},a=x.near||{},b=x.next||{},n2=function(v){return '<td class="num">'+(v==null?'–':f(v,2))+'</td>'};
     o+='<tr><td>'+md(x.date)+(x.date===P.exp?' <span class="mut">만기</span>':'')+'</td><td class="num">'+(s.vol==null?'–':f(s.vol,0))+'</td>'+n2(s.open)+n2(s.high)+n2(s.low)+n2(s.close)+n2(s.mid)+'<td class="num">'+(s.next_lo==null?'–':f(s.next_lo,2)+' ~ '+f(s.next_hi,2))+'</td>'+n2(a.avg)+n2(b.avg)+'</tr>'});
   o+='</table></div><ul class="sm mut" style="margin:6px 0 0;padding-left:18px"><li><b>투자자별 분리: 확인 불가</b> — 스프레드(롤오버)·월물별 투자자 매매는 거래소가 유료 시세(코스콤 등)로만 내보내고, 이 판이 쓰는 무료 경로(한국투자 API는 코스피200 선물 전체 합계만, KRX 정보데이터시스템은 상품 단위만)에는 없습니다.</li>'
-    +'<li>평균가 = 거래대금 ÷ (거래량 × 25만원). 스프레드 줄의 거래대금은 두 월물 금액의 합이라 스프레드만의 평균가는 공개되지 않습니다 → '+xl+' 쪽 평균가는 「중간 평균가 + 스프레드 ÷ 2」에 그날 스프레드 저가·고가를 넣은 범위입니다.</li>'
+    +'<li>평균가 = 거래대금 ÷ (거래량 × 25만원). 스프레드 줄의 거래대금은 두 월물 금액의 합이라 스프레드만의 평균가는 공개되지 않습니다 → 롤오버 평균 매수가('+xl+')는 「중간 평균가 + 스프레드 ÷ 2」에 그날 스프레드 저가·고가를 넣은 범위입니다.</li>'
     +'<li>일반 거래 평균가는 스프레드를 뺀 그 월물만의 거래 평균입니다. 출처: '+escx(P.src||'')+' · 받은 때 '+escx(P.got||'')+'</li></ul>';
   h.innerHTML=o}
 /* 선물 투자자별 평균 매수가·매도가(전 월물 합계) — 오늘은 실시간(tick.fut.gross), 지난 날은 D.fut_px(2026-12-16 부터 쌓음) */
