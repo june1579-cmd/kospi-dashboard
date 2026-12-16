@@ -1911,7 +1911,7 @@ function vpSumHTML(key) {
     if (mv < 0 || p * a.v[j] > a.p[mv] * a.v[mv]) mv = j; if (a.b[j] > 0 && (mb < 0 || p * a.b[j] > a.p[mb] * a.b[mb])) mb = j; if (a.s[j] > 0 && (ms < 0 || p * a.s[j] > a.p[ms] * a.s[ms])) ms = j;
   }
   const pc = (x) => tot > 0 ? (x / tot * 100).toFixed(1) + '%' : '—', one = (j, arr) => j < 0 ? '없음' : `<b>${nf0.format(a.p[j])}</b> · ${vpWon(a.p[j] * arr[j])}(${fmtQ(arr[j])}주)`;
-  return `<div class="mut sm" id="dt-vpl" style="margin:4px 0 2px;line-height:1.7">오른쪽 막대 = 오늘 매물대: ${sw('mut', .5)}회색 = 그 값에서 체결된 전체 거래량(길수록 많음, 가장 긴 막대가 최다 거래 값) · ${sw('up', .75)}빨강 = 그중 세력 매수 주문 체결 · ${sw('dn', .75)}파랑 = 세력 매도 주문 체결</div>
+  return `<div class="mut sm" id="dt-vpl" style="margin:4px 0 2px;line-height:1.7">오른쪽 막대 = 오늘 매물대: ${sw('mut', .5)}회색 = 그 값에서 체결된 전체 거래량(길수록 많음, 가장 긴 막대가 최다 거래 값) · 회색 점선 = 최다 거래 값 · ${sw('up', .75)}빨강 = 그중 세력 매수 주문 체결 · ${sw('dn', .75)}파랑 = 세력 매도 주문 체결</div>
 <div id="dt-vps" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:0 22px;font-size:12.5px;font-variant-numeric:tabular-nums;margin:2px 0 6px">
 ${[['최다 거래 값', one(mv, a.v)], ['센 거래금액', `<b>${vpWon(tot)}</b>${a.ac ? ` <span class="mut">· 오늘 거래의 ${Math.min(100, a.v.reduce((x, y) => x + y, 0) / a.ac * 100).toFixed(0)}%</span>` : ''}`],
   ['<span class="up">매수 체결</span> 최다 값', one(mb, a.b)], ['<span class="up">세력 매수</span> 체결', `<b>${vpWon(fbA)}</b> · 비중 <b class="up">${pc(fbA)}</b>`],
@@ -1952,7 +1952,8 @@ function bigChart(key, kind) {
           if (wb > 0.3) back += `<rect x="${(xr - wb).toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${wb.toFixed(1)}" height="${bh}" fill="var(--up)" fill-opacity=".7"/>`;
           if (ws > 0.3) back += `<rect x="${(xr - wb - ws).toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${ws.toFixed(1)}" height="${bh}" fill="var(--dn)" fill-opacity=".7"/>`;
         }
-        labs.push({y: poc[0], x: xr - poc[1] / mx * wmax - 3, an: 'end', t: `최다 거래 ${nf0.format(poc[4])}`, col: 'fg', fw: 400});
+        front += `<line x1="${L}" y1="${poc[0].toFixed(1)}" x2="${w - R}" y2="${poc[0].toFixed(1)}" stroke="var(--mut)" stroke-width="1.2" stroke-dasharray="2 3"/>`;   // 2026-12-16 사용자 "최다 거래 위치 회색 점선으로 그래프에 표시"
+        labs.push({y: poc[0], x: xr - poc[1] / mx * wmax - 3, an: 'end', t: `최다 거래 ${nf0.format(poc[4])}`, col: 'mut', fw: 500});
       }
     }
     const hl = (av, col, nm) => { if (av == null) return ''; const y = Y(bpOf(av)); if (y < T - 1 || y > h - B + 1) return ''; labs.push({y, x: L + 4, an: 'start', t: `${nm} ${nf0.format(Math.round(av))}`, col, fw: 600}); return `<line x1="${L}" y1="${y.toFixed(1)}" x2="${w - R}" y2="${y.toFixed(1)}" stroke="var(--${col})" stroke-width="1.2" stroke-dasharray="6 3"/>`; };
