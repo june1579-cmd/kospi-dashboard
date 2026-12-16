@@ -1,0 +1,62 @@
+# 관심 100칸 — 매물대·세력 체결 날짜별 기록(2026-12-16 사용자 "데이터가 있는 기간부터 세력 매집 내용 기간 확장해서 그래프에서 선택할수 있도록 추가").
+# 자세히 창 그래프에서 날짜를 골라(하루만 또는 여러 날 합쳐서) 세력 평균 매수·매도가, 최다 거래 값, 매물대를 보게 하는 재료: docs/watch/data/vph/<종목>.json · index.json (xray/vph.py 머리말).
+#   · 예약(평일 20:20·23:40): 수집 작업이 그날 쌓아 화면에 보인 표를 중계에서 읽어 그대로 저장(live). 중계의 공개 읽기 주소만 씀.
+#   · 손으로(days 입력): 그날 ★ 종목 통합 호가·체결 원문(릴리스 rtrec-YYYY-MM)을 수집 작업과 같은 계산으로 다시 돌림(replay). 통합 원문이 없는 날은 X-Ray 검증 기록(xray-data, KRX)으로.
+# 한국투자 호출·키 없음 · 실시간 수집 작업(watch-rt)과 따로 돌고 그 작업 파일에는 손대지 않는다.
+name: watch-vph
+on:
+  schedule:
+    - cron: '20 11 * * 1-5'     # 20:20 KST — 넥스트레이드 애프터마켓(20:00) 끝난 뒤
+    - cron: '40 14 * * 1-5'     # 23:40 KST — 앞 예약이 밀리거나 실패했을 때를 위한 한 번 더(값마다 큰 쪽으로 합침)
+  workflow_dispatch:
+    inputs:
+      days: {description: '다시 돌릴 날(쉼표로, 예: 2026-12-14,2026-12-15) — 비우면 지금 중계 값만 저장', default: ''}
+      force: {description: '1 = 실시간으로 쌓은 값(live)이 있어도 다시 돌린 값으로 덮음', default: '0'}
+permissions:
+  contents: write
+concurrency:
+  group: watch-vph
+  cancel-in-progress: false
+jobs:
+  vph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Seoul
+      GH_TOKEN: ${{ github.token }}
+      DAYS: ${{ github.event.inputs.days || '' }}
+      FORCE: ${{ github.event.inputs.force || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: 원문 받기(다시 돌릴 날만)
+        if: ${{ github.event.inputs.days != '' && github.event_name == 'workflow_dispatch' }}
+        run: |
+          pip install -q requests==2.34.2 websockets==15.0.1
+          U="$RUNNER_TEMP/un"; X="$RUNNER_TEMP/xd"; mkdir -p "$U"
+          for d in $(echo "$DAYS" | tr ',' ' '); do
+            case "$d" in 20[0-9][0-9]-[01][0-9]-[0-3][0-9]) ;; *) echo "날짜 꼴이 아님: $d"; continue;; esac
+            gh release download "rtrec-${d:0:7}" -R "${{ github.repository }}" -p "un_${d}_*.csv.gz" -D "$U" --clobber 2>/dev/null || true
+            n=$(ls "$U"/un_${d}_*.csv.gz 2>/dev/null | wc -l); echo "$d 통합 원문 $n 개"
+            if [ "$n" = 0 ]; then
+              [ -d "$X" ] || git clone -q --depth 1 --branch xray-data --filter=blob:none --sparse "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" "$X" || true
+              [ -d "$X" ] && (cd "$X" && git sparse-checkout add "/rec/$d/" 2>/dev/null; ls rec/$d 2>/dev/null | wc -l | xargs echo "$d X-Ray 검증 기록(KRX)")
+            fi
+          done
+      - name: 날짜별 기록 만들기
+        run: |
+          python xray/vph.py --selftest | tail -1
+          A=""; [ -n "$DAYS" ] && A="--days $DAYS --un $RUNNER_TEMP/un --xd $RUNNER_TEMP/xd"; [ "$FORCE" = 1 ] && A="$A --force"
+          python xray/vph.py $A
+      - name: 저장(main)
+        run: |
+          [ -z "$(git status --porcelain -- docs/watch/data/vph)" ] && { echo "바뀐 것 없음"; exit 0; }
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          rm -rf "$RUNNER_TEMP/vph"; cp -r docs/watch/data/vph "$RUNNER_TEMP/vph"
+          for i in 1 2 3 4; do
+            git fetch -q origin main && git reset -q --hard origin/main && mkdir -p docs/watch/data/vph && cp "$RUNNER_TEMP"/vph/*.json docs/watch/data/vph/
+            git add docs/watch/data/vph; git commit -q -m "관심 100칸: 매물대·세력 체결 날짜별 기록 $(date '+%F %H:%M')" || exit 0
+            git push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
+          done
+          echo "::warning::날짜별 기록을 main 에 못 올림"

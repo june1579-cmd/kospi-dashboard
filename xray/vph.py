@@ -1,0 +1,293 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""관심 100칸 — 매물대·세력 체결 날짜별 기록(2026-12-16 사용자 "데이터가 있는 기간부터 세력 매집 내용 기간 확장해서 그래프에서 선택할수 있도록 추가,
+3일간 세력 평균 매수가 매도가 최다 거래" → 고른 것: 날짜 직접 고르기(하루만 또는 고른 날 합쳐서) · 오늘 가격 선 + 기간 누적 선·막대 · 자세히 창 전체).
+
+결과: docs/watch/data/vph/<종목>.json  {code, days: {날짜: {p 값(높은 순), v 거래량, b 매수 체결, s 매도 체결, fb 세력 매수 주문 체결, fs 세력 매도 주문 체결,
+                                                        ac 그날 누적 거래량, fr 세기 시작(HHMM), src, at}}}
+      docs/watch/data/vph/index.json    {asof, days: [날짜…], codes: {종목: [날짜…]}}
+src: live   = 수집 작업이 그날 실시간으로 쌓아 화면에 보인 값 그대로(중계가 기억한 vpa·vp 글) — 매일 장 마감 뒤 자동(예약)
+     replay = 그날 ★ 종목 통합 호가·체결 원문(GitHub 릴리스 rtrec-YYYY-MM 의 un_날짜_작업_시.csv.gz)을 수집 작업과 같은 계산(watch/rt.py XRBoard·vp_add)으로 다시 돌림
+     krx    = 통합 원문이 없는 날(2026-12-11)만: X-Ray 검증 기록(xray-data 가지 rec/날짜 — 검증 종목의 KRX 호가·체결)으로 다시 돌림(넥스트레이드 체결은 없음)
+  · 다시 돌릴 때 세력 기준은 '지금' 설정(중계 /xs)과 지금 한 달 평균 거래대금(중계 q 글 xf.adv)을 씀 — 그날 값이 따로 남아 있지 않아서. 추정으로 채우지 않고 src 로 구분해 둠.
+  · live 값이 있는 날은 다시 돌린 값으로 덮지 않음(--force 일 때만). 한국투자 호출 없음(키 한도·다른 수집에 영향 없음).
+
+  python xray/vph.py                                   지금 중계가 기억한 오늘 표를 저장(live)
+  python xray/vph.py --days 2026-12-14,2026-12-15 --un <un 파일 폴더> [--xd <xray-data 사본>]   그날을 다시 돌림
+  python xray/vph.py --selftest
+"""
+import argparse, glob, gzip, json, os, sys, time, urllib.request
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'docs', 'watch', 'data', 'vph')
+RELAY = (os.environ.get('RT_RELAY_URL') or 'https://kospi-rt-relay.june1579.workers.dev').rstrip('/')
+CH = os.environ.get('WATCH_CH') or 'watch'
+KEEP = 60                       # 종목마다 남길 날 수
+KST = timezone(timedelta(hours=9))
+ARR = ('p', 'v', 'b', 's', 'fb', 'fs')
+
+
+def log(*a): print(*a, flush=True)
+
+
+def get(path):
+    return json.loads(urllib.request.urlopen(urllib.request.Request(RELAY + path, headers={'User-Agent': 'watch-vph'}), timeout=25).read().decode())
+
+
+def ok_item(it):
+    try:
+        n = len(it['p'])
+        return n > 0 and all(len(it[k]) == n for k in ARR) and all(it['p'][i] > it['p'][i + 1] for i in range(n - 1))
+    except (TypeError, KeyError): return False
+
+
+def merge_max(a, b):
+    """같은 날 live 값 둘 — 값마다 큰 쪽(쌓이기만 하는 수라 큰 쪽이 나중 값)"""
+    rows = {}
+    for it in (a, b):
+        for i, p in enumerate(it['p']):
+            r = rows.setdefault(p, [0, 0, 0, 0, 0])
+            for k, name in enumerate(ARR[1:]): r[k] = max(r[k], it[name][i])
+    ps = sorted(rows, reverse=True); out = dict(b); out['p'] = ps
+    for k, name in enumerate(ARR[1:]): out[name] = [rows[p][k] for p in ps]
+    out['ac'] = max(a.get('ac') or 0, b.get('ac') or 0) or None
+    fr = [x for x in (a.get('fr'), b.get('fr')) if x]; out['fr'] = min(fr) if fr else None
+    return out
+
+
+class Store:
+    def __init__(self, out=OUT): self.out = out; self.files = {}; self.changed = set()
+
+    def code(self, c):
+        if c not in self.files:
+            try: j = json.load(open(os.path.join(self.out, f'{c}.json'), encoding='utf-8'))
+            except Exception: j = None
+            self.files[c] = j if isinstance(j, dict) and isinstance(j.get('days'), dict) else {'code': c, 'days': {}}
+        return self.files[c]
+
+    def put(self, c, day, it, src, force=False):
+        if not ok_item(it): return 'bad'
+        f = self.code(c); old = f['days'].get(day); new = {k: it[k] for k in ARR}
+        new.update(ac=it.get('ac'), fr=it.get('fr'), src=src, at=datetime.now(KST).strftime('%Y-%m-%d %H:%M'))
+        if it.get('th'): new['th'] = it['th']
+        if old and not force:
+            if old.get('src') == 'live' and src != 'live': return 'keep'            # 실시간으로 쌓은 값이 있으면 다시 돌린 값으로 덮지 않음
+            if old.get('src') == 'live' and src == 'live':
+                new = merge_max(old, new); new.update(src='live', at=datetime.now(KST).strftime('%Y-%m-%d %H:%M'))
+                if all(old.get(k) == new.get(k) for k in ARR): return 'same'
+        f['days'][day] = new; self.changed.add(c); return 'put'
+
+    def save(self):
+        os.makedirs(self.out, exist_ok=True); idx = {}
+        for p in glob.glob(os.path.join(self.out, '*.json')):
+            c = os.path.basename(p)[:-5]
+            if c != 'index': self.code(c)
+        for c, f in self.files.items():
+            for d in sorted(f['days'])[:-KEEP]: f['days'].pop(d, None); self.changed.add(c)
+            if not f['days']: continue
+            idx[c] = sorted(f['days'])
+            if c in self.changed:
+                json.dump(f, open(os.path.join(self.out, f'{c}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        days = sorted({d for v in idx.values() for d in v})
+        new = {'days': days, 'codes': dict(sorted(idx.items()))}
+        try: old = json.load(open(os.path.join(self.out, 'index.json'), encoding='utf-8'))
+        except Exception: old = {}
+        if self.changed or {k: old.get(k) for k in ('days', 'codes')} != new:
+            new['asof'] = datetime.now(KST).strftime('%Y-%m-%d %H:%M:%S')
+            json.dump(new, open(os.path.join(self.out, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        return len(self.changed), days
+
+
+def snapshot(store):
+    """중계가 기억한 오늘 표(vpa 전부 + vp 고른 종목) → live"""
+    j = get(f'/last?ch={CH}'); n = defaultdict(int); q = j.get('q') or {}; pa = q.get('pa') or {}
+    for key in ('vpa', 'vp'):
+        m = j.get(key)
+        if not isinstance(m, dict) or not m.get('date'): continue
+        if time.time() * 1000 - (m.get('ts') or 0) > 26 * 3600e3: log(key, '글이 26시간보다 오래됨 — 건너뜀', m.get('date')); continue
+        for c, it in (m.get('items') or {}).items():
+            it = dict(it)
+            if q.get('date') == m['date'] and isinstance(pa.get(c), dict) and pa[c].get('th'): it['th'] = pa[c]['th']
+            n[store.put(c, m['date'], it, 'live')] += 1
+        log(key, m.get('date'), m.get('at'), '종목', len(m.get('items') or {}))
+    log('저장(live)', dict(n)); return n
+
+
+# ───────────────────────── 다시 돌리기 ─────────────────────────
+class Any(set):
+    def __contains__(self, x): return True
+
+
+def job_groups(paths, job_of):
+    g = defaultdict(list)
+    for p in sorted(paths): g[job_of(os.path.basename(p))].append(p)
+    out = []
+    for job, ps in g.items():
+        first = None
+        for p in ps:
+            try:
+                with gzip.open(p, 'rt', encoding='utf-8', errors='replace') as f:
+                    for line in f:
+                        a = line.split(',', 2)
+                        if len(a) > 2 and a[1].isdigit(): first = int(a[1]); break
+            except (EOFError, OSError): pass
+            if first is not None: break
+        if first is not None: out.append((first, job, ps))
+    return sorted(out)
+
+
+def lines(groups):
+    """작업(토막)이 겹치는 몇 분은 뒤 작업이 시작한 때부터 뒤 작업 것만 — 같은 체결을 두 번 세지 않게"""
+    for i, (first, job, ps) in enumerate(groups):
+        cut = groups[i + 1][0] if i + 1 < len(groups) else None
+        for p in ps:
+            try:
+                with gzip.open(p, 'rt', encoding='utf-8', errors='replace') as f:
+                    for line in f:
+                        a = line.split(',', 2)
+                        if len(a) < 3 or not a[1].isdigit(): continue
+                        ms = int(a[1])
+                        if cut is not None and ms >= cut: break
+                        yield ms, line.rstrip('\n')
+            except (EOFError, OSError) as e: log('  파일 끝이 잘림(읽은 데까지)', os.path.basename(p), type(e).__name__)
+
+
+def replay_day(rt, groups, xs, adv):
+    """그날 원문 줄 → 수집 작업과 같은 계산. 돌려줌: {종목: 표}"""
+    clk = [0.0]
+    XB = rt.XRBoard(clock=lambda: clk[0]); XB.boot()
+    if not XB.ok: raise RuntimeError(XB.why)
+    rt.XB = XB; rt.XS['xs'] = xs or {}; XB.want = Any(); XB.adv = {c: {'adv': a} for c, a in (adv or {}).items() if a}
+    rt.VP.update(day=rt.now().strftime('%Y-%m-%d'), t={}, ac={}, fr={}, dirty={}, chk=time.time() + 9e9)      # 날짜 확인(오늘이 바뀌면 비움)은 끔
+    book = {}; n = defaultdict(int)
+    for ms, line in lines(groups):
+        k = line[:2]
+        if k == 'T,':
+            f = line.split(',')
+            if len(f) < 8: continue
+            r = [''] * 47; r[0], r[1], r[2], r[12], r[13], r[21] = f[2], f[3], f[4], f[5], f[6], f[7]
+            clk[0] = ms / 1000.0; XB.on('H0UNCNT0', r); rt.vp_add(r); n['T'] += 1
+        elif k in ('F,', 'A,'):
+            f = line.split(',', 8)
+            if len(f) < 8: continue
+            c = f[2]
+            if k == 'F,': lv = book[c] = {}
+            else:
+                lv = book.get(c)
+                if lv is None: continue
+            for tok in (f[8].split(';') if len(f) > 8 and f[8] else []):
+                try: kk, p, q = tok.split(':')
+                except ValueError: continue
+                lv[kk] = (p, q)
+            r = [''] * 60; r[0], r[1], r[2], r[53], r[43], r[44] = c, f[3], f[4], f[5], f[6], f[7]
+            for i in range(10):
+                a = lv.get(f'a{i + 1}') or ('0', '0'); b = lv.get(f'b{i + 1}') or ('0', '0')
+                r[3 + i], r[23 + i], r[13 + i], r[33 + i] = a[0], a[1], b[0], b[1]
+            clk[0] = ms / 1000.0; XB.on('H0UNASP0', r); n[k[0]] += 1
+    clk[0] += 10
+    out = {}
+    for c, t in rt.VP['t'].items():
+        if not t: continue
+        S_ = XB.st.get(c)
+        if S_ is not None:
+            try: XB.drain(c, force=True)
+            except Exception as e: log('  마무리 실패', c, type(e).__name__)
+        pb = (S_.pb if S_ is not None and S_.pb else None) or {}
+        ps = sorted(t, reverse=True); g = lambda p_, i: round((pb.get(float(p_)) or (0.0, 0.0))[i])
+        pth = None
+        if S_ is not None:
+            pth = S_.pth if getattr(S_, 'pth', None) is not None else S_.th
+            if pth in (None, float('inf')): pth = None
+        out[c] = {'p': ps, 'v': [round(t[p_][0]) for p_ in ps], 'b': [round(t[p_][1]) for p_ in ps], 's': [round(t[p_][2]) for p_ in ps],
+                  'fb': [g(p_, 0) for p_ in ps], 'fs': [g(p_, 1) for p_ in ps], 'ac': round(rt.VP['ac'].get(c) or 0) or None, 'fr': rt.VP['fr'].get(c),
+                  'th': round(pth) if pth else None}
+    return out, dict(n), XB.err
+
+
+def load_rt():
+    os.environ.setdefault('RT_RELAY_URL', RELAY); os.environ.setdefault('RT_RELAY_KEY', 'x')
+    for p in (ROOT, os.path.join(ROOT, 'watch')):
+        if p not in sys.path: sys.path.insert(0, p)
+    import rt
+    return rt
+
+
+def replay(store, days, un, xd, force):
+    rt = load_rt()
+    try:
+        xs = (get(f'/xs?ch={CH}').get('xs')) or {}
+        adv = {c: v.get('adv') for c, v in ((get(f'/last?ch={CH}').get('q') or {}).get('xf') or {}).items() if isinstance(v, dict)}
+    except Exception as e:
+        log('지금 세력 기준을 못 읽음 — 다시 돌리지 않음', type(e).__name__); return 1
+    log('지금 세력 기준', xs, '· 평균 거래대금 아는 종목', sum(1 for a in adv.values() if a))
+    for day in days:
+        paths = sorted(glob.glob(os.path.join(un, f'un_{day}_*.csv.gz'))) if un else []; src = 'replay'
+        groups = job_groups(paths, lambda b: b.split('_')[2])
+        if not groups and xd:
+            paths = sorted(glob.glob(os.path.join(xd, 'rec', day, '*.csv.gz'))); src = 'krx'
+            groups = job_groups(paths, lambda b: b.split('_')[1].split('.')[0])
+        if not groups: log(day, '원문 없음 — 확인 불가'); continue
+        t0 = time.time(); items, n, err = replay_day(rt, groups, xs, adv); st = defaultdict(int)
+        for c, it in items.items(): st[store.put(c, day, it, src, force)] += 1
+        log(day, src, '파일', len(paths), '· 작업', len(groups), '· 줄', n, '· 종목', len(items), '· 저장', dict(st), '· 계산 오류', err, f'· {time.time() - t0:.0f}초')
+        for c, it in sorted(items.items())[:12]:
+            tv = sum(it['v']); log('  ', c, '값', len(it['p']), '· 거래', tv, f"({tv / it['ac'] * 100:.0f}%)" if it.get('ac') else '', '· 세력 매수', sum(it['fb']), '매도', sum(it['fs']), '· 기준', it.get('th'))
+    return 0
+
+
+def selftest():
+    import tempfile
+    d = tempfile.mkdtemp(); s = Store(d); R = []
+    def ok(c, m): R.append(bool(c)); print(('PASS ' if c else 'FAIL ') + m)
+    a = {'p': [200, 100], 'v': [5, 6], 'b': [1, 2], 's': [3, 4], 'fb': [0, 1], 'fs': [1, 0], 'ac': 20, 'fr': '0800'}
+    ok(s.put('X', '2026-12-15', a, 'replay') == 'put', '다시 돌린 값 저장')
+    ok(s.put('X', '2026-12-15', dict(a, v=[9, 9]), 'live') == 'put' and s.code('X')['days']['2026-12-15']['src'] == 'live', 'live 가 다시 돌린 값을 덮음')
+    ok(s.put('X', '2026-12-15', a, 'replay') == 'keep' and s.code('X')['days']['2026-12-15']['v'] == [9, 9], 'live 는 다시 돌린 값으로 안 덮임')
+    b = {'p': [300, 200], 'v': [7, 10], 'b': [7, 1], 's': [0, 9], 'fb': [2, 0], 'fs': [0, 5], 'ac': 40, 'fr': '0900'}
+    ok(s.put('X', '2026-12-15', b, 'live') == 'put', 'live 둘은 합침')
+    m = s.code('X')['days']['2026-12-15']
+    ok(m['p'] == [300, 200, 100] and m['v'] == [7, 10, 9] and m['fs'] == [0, 5, 0] and m['ac'] == 40 and m['fr'] == '0800', f'값마다 큰 쪽 {m}')
+    ok(s.put('X', '2026-12-15', b, 'live') == 'same', '같으면 그대로')
+    ok(s.put('X', '2026-12-16', {'p': [1, 2], 'v': [1, 1], 'b': [0, 0], 's': [0, 0], 'fb': [0, 0], 'fs': [0, 0]}, 'live') == 'bad', '값 순서가 틀리면 버림')
+    ok(s.put('X', '2026-12-15', a, 'replay', force=True) == 'put' and s.code('X')['days']['2026-12-15']['src'] == 'replay', '--force 면 덮음')
+    n, days = s.save(); idx = json.load(open(os.path.join(d, 'index.json')))
+    ok(n == 1 and idx['days'] == ['2026-12-15'] and idx['codes'] == {'X': ['2026-12-15']} and os.path.exists(os.path.join(d, 'X.json')), f'파일·목록 {idx}')
+    # 다시 돌리기: 가짜 원문(두 작업이 겹침) → 같은 체결을 두 번 세지 않음
+    un = tempfile.mkdtemp()
+    def w(name, rows):
+        with gzip.open(os.path.join(un, name), 'wt', encoding='utf-8') as f: f.write('\n'.join(rows) + '\n')
+    lv = ';'.join([f'a{i + 1}:{10100 + 100 * i}:100' for i in range(10)] + [f'b{i + 1}:{10000 - 100 * i}:100' for i in range(10)])
+    w('un_2026-12-15_111_09.csv.gz', [f'F,32400000,AAA,090000,0,0,1000,1000,{lv}', 'T,32401000,AAA,090001,10000,30,30,5', 'A,32401100,AAA,090001,0,30,1000,970,b1:10000:70',
+                                      'T,32405000,AAA,090005,10100,20,50,1', 'T,32409000,AAA,090009,10100,5,55,1'])
+    w('un_2026-12-15_222_09.csv.gz', [f'F,32408000,AAA,090008,0,50,980,970,{lv.replace("a1:10100:100", "a1:10100:80").replace("b1:10000:100", "b1:10000:70")}', 'T,32409000,AAA,090009,10100,5,55,1'])
+    g = job_groups(sorted(glob.glob(os.path.join(un, '*.gz'))), lambda b_: b_.split('_')[2])
+    ok([x[1] for x in g] == ['111', '222'] and g[1][0] == 32408000, '작업을 시작 순서로')
+    L = list(lines(g)); ok(len(L) == 6 and sum(1 for _, x in L if x.startswith('T,')) == 3, f'겹친 구간은 뒤 작업 것만(줄 {len(L)})')
+    try:
+        rt = load_rt(); items, n_, err = replay_day(rt, g, {}, {})
+        it = items.get('AAA') or {}
+        ok(it.get('p') == [10100, 10000] and it.get('v') == [25, 30] and it.get('b') == [25, 0] and it.get('s') == [0, 30] and it.get('ac') == 55 and err == 0, f'다시 돌린 표 {it}')
+    except Exception as e: ok(False, f'다시 돌리기 {type(e).__name__} {e}')
+    print(f'{sum(R)}/{len(R)}'); return 0 if all(R) else 1
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--days', default=''); ap.add_argument('--un', default=''); ap.add_argument('--xd', default='')
+    ap.add_argument('--force', action='store_true'); ap.add_argument('--out', default=OUT); ap.add_argument('--selftest', action='store_true')
+    ap.add_argument('--no-snapshot', action='store_true')
+    A = ap.parse_args()
+    if A.selftest: return selftest()
+    store = Store(A.out); days = [d.strip() for d in A.days.split(',') if d.strip()]
+    if days: replay(store, days, A.un, A.xd, A.force)
+    if not A.no_snapshot:
+        try: snapshot(store)
+        except Exception as e: log('중계 값 읽기 실패 — 오늘 표는 다음 예약 때', type(e).__name__, str(e)[:80])
+    n, alld = store.save(); log('바뀐 종목', n, '· 기록된 날', alld)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
