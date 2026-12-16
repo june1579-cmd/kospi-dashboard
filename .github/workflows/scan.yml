@@ -1,0 +1,45 @@
+# Temporary branch-only job (scan-tmp). Not on main; the branch is deleted after use.
+name: scan
+on:
+  push:
+    branches: [scan-tmp]
+permissions:
+  contents: write
+concurrency:
+  group: scan-tmp
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: scan-tmp
+          fetch-depth: 1
+      - name: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scan/run.py
+      - name: save
+        if: always()
+        run: |
+          set -e
+          [ -f scan/out.tar.gz ] || { echo "no output"; exit 0; }
+          openssl rand -out /tmp/k.bin 32
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in scan/out.tar.gz -out /tmp/out.enc -pass file:/tmp/k.bin
+          openssl pkeyutl -encrypt -pubin -inkey scan/pub.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in /tmp/k.bin -out scan/res.key
+          rm -f /tmp/k.bin scan/out.tar.gz
+          mkdir -p scan/res
+          rm -f scan/res/part_*
+          split -b 40m -d -a 2 /tmp/out.enc scan/res/part_
+          rm -f /tmp/out.enc
+          git config user.name scan-bot
+          git config user.email scan-bot@users.noreply.github.com
+          git add -A scan/res scan/res.key
+          git commit -q -m "res $(date -u +%m%d%H%M)"
+          for i in 1 2 3; do
+            if git push -q origin HEAD:scan-tmp; then exit 0; fi
+            sleep $((i * 5)); git pull -q --rebase origin scan-tmp || true
+          done
+          exit 1
