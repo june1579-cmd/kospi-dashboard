@@ -1918,6 +1918,20 @@
    "effect": "themes.json 꼴을 바꾸는 쪽이 연구소 등 읽는 곳 7개를 알게 되어, 연구소 R-42 구성표 시점 기록이 말없이 어긋나는 일을 막음(지금 알릴 길 0 → 만드는 파일·설명서 2곳). 수집·계산·화면·카톡·예약 변화 없음.",
    "result": "theme/build_map.py 맨 위 설명 글 8·9줄에 읽는 곳 7개(theme/core.py·vp/collect.py·lead/bars.py·hist.py·pc2bars.py·paper/core.py·pc_extract.py·theme_combo.py, R-42 stocks[코드][3])와 꼴을 바꿀 때 알리는 법(대기열 result 에 'themes.json 꼴 바뀜: …' / 대화면 by '모의투자 연구소(공조)' done 한 줄), SYSTEM.md 27줄 테마 강세 결과 칸 themes.json 옆에 '(읽는 곳: 테마 강세·매물대·태양·그림자·모의투자 연구소 R-42 — 꼴을 바꾸면 연구소에 알림, theme/build_map.py 머리말)'(커밋 61c347d). 확인: py_compile 통과 · git diff 2파일 3줄 더함·1줄 바꿈, 설명 글 밖 코드 AST 같음(실행 줄 변화 0) · themes.json 꼴 기준(12/16 07:26판): 맨 위 키 asof·theme_asof·theme_src·note·themes·sectors·stocks, stocks 한 종목 5칸 — 12/17 07:20 theme-map 뒤 같은지는 이번 회차에 확인 불가(코드가 그대로라 바뀔 까닭 없음). themes.json 내용·꼴·워크플로·paper/ 그대로.",
    "updated": "2026-12-16 09:51"
+  },
+  {
+   "id": "U-1216-2",
+   "created": "2026-12-16 23:20",
+   "by": "대시보드 연구소",
+   "system": "대시보드 연구소",
+   "kind": "추가",
+   "risk": "높음",
+   "status": "needs_approval",
+   "title": "[연구소 설정 — 사용자 결정] 새 웹판 「돈의 흐름 — 미국」(docs/money-us/)은 판이 아님 — 연구소 대상 목록에 '판이 아님'으로 적기",
+   "evidence": "연구소 매일 계산(12-16 21:46)이 과제 맨 위(무게 40)에 '새 판 발견 — 「돈의 흐름」(웹판 docs/money-us/)'을 올림. 지시문 §12 대로 읽음 — money_us/collect.py 머리말(2026-12-16 사용자 요청 \"돈의흐름 미국판을 만들어 실시간 자료는 실시간으로 표기하고 그렇지 않은건 별도 칸을 구성해서 적용기간과 수집시간을 표기\")과 docs/money-us/data/money_us.json(키: delayed 7항목 · missing 8항목 · rt_last · note). 늦게 나오는 미국 공개 자료(ETF 설정·환매, 장외 공매도 거래량, CFTC 선물 포지션, 공매도 잔고, TGA, 역레포, 연준 총자산)와 실시간 가격을 적용 기간·수집 시각과 함께 보여 주는 화면이고, 확률·신호·단계·명단을 내지 않아 맞았는지 가릴 실제 값이 없음 → §12 의 '판이 아닌 폴더'. 선례 U-1209-6(관심 100칸) · U-1214-4(한번에 보기, 승인 대기). 같은 요청은 대기열에 없음(검색: money-us · money_us · 미국).",
+   "do": "사용자 결정(lab/config.json 은 잠금 파일). 승인하면 lab/config.json 의 pages 에 한 줄: \"money-us\": \"판이 아님 — 돈의 흐름 미국(늦게 나오는 공개 자료·실시간 가격 보기, 예측·신호 없음)\". 다른 값 그대로. 하지 말 것: boards·later_boards·auto_allow·locks 바꾸기. (이 판의 자료를 다른 판의 입력으로 쓸지는 연구소가 notes/data_ideas.md 에 후보로 따로 적음 — 이 요청과 무관)",
+   "check": "다음 lab-ledger 계산 뒤 lab-data tasks.json 에 '새 판 발견 — 「돈의 흐름」(웹판 docs/money-us/)' 항목이 없음.",
+   "effect": "과제 맨 위 헛 항목 1개가 사라짐. 화면·계산·예약·카톡 그대로."
   }
  ]
 }
