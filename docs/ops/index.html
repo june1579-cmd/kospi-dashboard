@@ -12,6 +12,8 @@
 <!-- 2026-12-09 사용자 요청 "총괄 웹판 — 샘플에서 워크플로·에이전트·도구 각각 하는 일과 예약 시간, 실시간 업무 상황" (예전 '운영 점검' 자리, 같은 주소).
      첫 화면: 지금 띠 → 자료 흐름도 → 에이전트 작업·승인 대기열 → 오늘 일정표(정한 순서). 아래 칸: 워크플로 · 에이전트 · Claude 예약 작업 · 도구 · 점검 보고(예전 운영 점검).
      자료: data/hub.json(목록, ops-hub) · 실시간 창구(kospi-ops-hub Worker: 실행·커밋·live.json·중계 맥박) · 자료 수집 현황 status.json · 업그레이드 에이전트의 data/*.json.
+     2026-12-16 사용자 요청 "층별 흐름도를 이용해서 총괄창 상단 자료흐름도를 개선해": 흐름도 6층(자료원 → 수집 → 저장·중계 → 분석 판 → 결론·검증 → 화면·알림), 판마다 한 칸,
+       칸을 누르면 이어진 길만(받아 오는 길 파랑 · 넘겨 주는 길 주황) + 아래 막대(#fsel), 한 번 더 누르면 자세히. 좁은 화면에서도 고른 칸의 길을 그린다.
      창구가 안 되면 GitHub 를 직접(조회 한도에 맞춰 간격 자동 조절), 그것도 안 되면 함께 올린 저장값을 보여 준다. 읽기만 한다 — 승인·실행은 채팅에서. 노랑 신호 없음. -->
 <style>
 :root{--bg:#16191d;--card:#1f2328;--card2:#262b31;--card3:#2b3138;--line:#343a42;--grid:#2c3238;--t1:#eef0f2;--t2:#a3abb5;--t3:#7d8691;
@@ -62,7 +64,7 @@ h3{font-size:14.5px;margin:0 0 8px;display:flex;align-items:baseline;gap:8px;fle
 /* 흐름도 */
 .flow{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 10px 10px}
 .flow svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.lanes{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:26px}
+.lanes{position:relative;display:grid;grid-template-columns:repeat(var(--ln,5),minmax(0,1fr));gap:30px}
 .lane .lt{color:var(--t3);font-size:12px;font-weight:650;letter-spacing:.2px;margin:0 2px 6px;display:flex;justify-content:space-between}
 .node{position:relative;display:block;width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 9px 7px;margin-bottom:8px;cursor:pointer;text-align:left;z-index:1}
 .node:hover,.node.hl{border-color:#5b6672;background:var(--card3)}
@@ -70,6 +72,28 @@ h3{font-size:14.5px;margin:0 0 8px;display:flex;align-items:baseline;gap:8px;fle
 .node .ns{color:var(--t3);font-size:11.5px;margin-top:2px;line-height:1.35}
 .node .nm2{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
 .node.s-stop{border-color:#6b2a2b}.node.s-late{border-color:#6e3a1f}.node.s-live{border-color:#28507d}
+.lane .lt .lno{display:inline-block;width:17px;height:17px;line-height:17px;text-align:center;border-radius:50%;background:var(--card3);color:var(--t2);font-size:11px;font-weight:700;margin-right:6px}
+.node{transition:opacity .15s}
+.node .nt2{min-width:0}
+.node.nc{padding:6px 9px 5px;margin-bottom:6px}
+.node.nc .nh{font-size:13px;flex-wrap:wrap;row-gap:3px}
+.node.nc .nx{display:flex;gap:3px;margin-left:auto}
+.node.nc .mini{font-size:10.5px;padding:0 5px}
+.lanes .node.sel{border-color:#dfe4ea;background:var(--card3);box-shadow:0 0 0 1px #dfe4ea}
+.lanes .node.nb-in{border-color:var(--s1)}.lanes .node.nb-out{border-color:var(--s2)}
+.lanes.has-sel .node:not(.sel):not(.nb){opacity:.3}
+/* 흐름도에서 고른 칸 막대(화면 아래 고정 · TOP 단추 자리 비움) */
+.fsel{position:fixed;left:0;right:0;bottom:0;z-index:24;background:var(--card2);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.4);padding:9px 78px calc(9px + env(safe-area-inset-bottom,0px)) 14px}
+.fsel[hidden]{display:none}
+.fsel .fi{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+.fsel .fn{display:flex;align-items:center;gap:7px;font-weight:700;font-size:15px;flex:none}
+.fsel .fn small{font-weight:500;font-size:12px;color:var(--t3)}
+.fsel .fd{flex:1 1 320px;min-width:0;color:var(--t2);font-size:12.5px;line-height:1.5}
+.fsel .fd b{font-weight:650}.fsel .fd b.i{color:#7db7f5}.fsel .fd b.o{color:#f2a070}
+.fsel .fb{display:flex;gap:6px;flex:none;align-items:center}
+.fsel .fb button,.fsel .fb a{font:inherit;font-size:13px;font-weight:650;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--t1);text-decoration:none;cursor:pointer;white-space:nowrap}
+.fsel .fb a{background:var(--t1);color:var(--bg);border-color:var(--t1)}
+.fsel .fb button[data-fs="x"]{border-color:transparent;background:transparent;color:var(--t2);padding:6px 8px}
 .lane-arrow{display:none}
 .loop{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:13px}
 .loop .lp{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 11px;cursor:pointer}
@@ -228,7 +252,6 @@ footer{margin-top:30px;color:var(--t3);font-size:12px;line-height:1.6}
   .lane .lnodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
   .lane .node{margin:0}
   .lane-arrow{display:block;text-align:center;color:var(--t3);font-size:12px;line-height:1;margin:1px 0 3px 86px}
-  .flow svg{display:none}
   .two,.two.eq{grid-template-columns:1fr}
   .wfr{grid-template-columns:14px minmax(0,1fr) 88px}
   .wfr .w2,.wfr .w3{grid-column:2 / 4}
@@ -305,9 +328,10 @@ footer{margin-top:30px;color:var(--t3);font-size:12px;line-height:1.6}
   </section>
 
   <section class="sec" aria-labelledby="h-flow">
-    <h2 id="h-flow">자료 흐름도 <small>자료원 → 수집 → 저장·중계 → 분석·판단 → 화면·알림 · 칸을 누르면 자세히</small></h2>
+    <h2 id="h-flow">자료 흐름도 <small>자료원 → 수집 → 저장·중계 → 분석 판 → 결론·검증 → 화면·알림 · 칸을 누르면 이어진 길, 한 번 더 누르면 자세히</small></h2>
     <div class="flow" id="flow"><svg id="flow-svg" aria-hidden="true"></svg><div class="lanes" id="lanes"></div></div>
     <div class="loop" id="loop"></div>
+    <div class="fsel" id="fsel" hidden></div>
   </section>
 
   <section class="sec" aria-labelledby="h-q">

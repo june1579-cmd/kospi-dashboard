@@ -361,44 +361,80 @@
   function evName(e) { return e.k === 'ct' ? e.task.name.replace(/\(Fable 사용량 한도 시 Opus 5\.5\)/, '') + ' (Claude)' : (e.w.do ? e.w.name + ' — ' + e.w.do : e.w.name); }
 
   // ───── 흐름도
+  // 2026-12-16 사용자 요청 "층별 흐름도를 이용해서 총괄창 상단 자료흐름도를 개선해":
+  //   · 층 번호 · 판마다 작은 칸(목록의 c:1) · 칸을 누르면 고름 — 이어진 칸만 남기고(나머지 흐리게) 받아 오는 길은 파랑, 넘겨 주는 길은 주황.
+  //   · 고른 칸은 아래 막대에 받는 곳·주는 곳과 '자세히'·'판 열기'. 같은 칸을 한 번 더 누르면 자세히(전에는 한 번에 자세히).
+  //   · 좁은 화면(전에는 선 없음): 고른 칸의 길만 위아래로 그린다. 목록 edges 의 셋째 값 1 = 조용한 길(고르거나 올렸을 때만).
+  var edgeHL = null, flowSel = null;
+  var F_IN = '#338ced', F_OUT = '#e76624';
+  function flowNode(id) { var F = S.cat.flow; return F.nodes.filter(function (x) { return x.id === id; })[0]; }
+  function flowNb(id) { var m = {}; (S.cat.flow.edges || []).forEach(function (e) { if (e[0] === id) m[e[1]] = 'out'; else if (e[1] === id) m[e[0]] = 'in'; }); return m; }
   function paintFlow() {
     var F = S.cat.flow, lanes = F.lanes || [], html = '';
+    if (flowSel && !flowNode(flowSel)) flowSel = null;
+    var nb = flowSel ? flowNb(flowSel) : null;
     lanes.forEach(function (ln, li) {
       var nodes = F.nodes.filter(function (n) { return n.lane === ln.id; });
-      html += (li ? '<div class="lane-arrow" aria-hidden="true">↓</div>' : '') + '<div class="lane" data-lane="' + ln.id + '"><div class="lt"><span>' + esc(ln.t) + '</span></div><div class="lnodes">';
+      html += (li ? '<div class="lane-arrow" aria-hidden="true">↓</div>' : '') + '<div class="lane" data-lane="' + ln.id + '"><div class="lt"><span><b class="lno">' + (li + 1) + '</b>' + esc(ln.t) + '</span></div><div class="lnodes">';
       nodes.forEach(function (n) {
-        var ns = nodeState(n), m = [];
-        if (ns.cnt.live) m.push('<span class="mini live">도는 중 ' + ns.cnt.live + '</span>');
+        var ns = nodeState(n), m = [], c = !!n.c;
+        if (ns.cnt.live) m.push('<span class="mini live">' + (c ? '도는 ' : '도는 중 ') + ns.cnt.live + '</span>');
         if (ns.cnt.stop) m.push('<span class="mini stop">문제 ' + ns.cnt.stop + '</span>');
         if (ns.cnt.late) m.push('<span class="mini late">늦음 ' + ns.cnt.late + '</span>');
         if (n.tool === 'relay') { var rs = toolState('relay'); if (rs.sum) m.push('<span class="mini">' + esc(rs.sum.replace('지금 받는 채널 ', '채널 ')) + '</span>'); }
         var est2 = n.agent && ns.st === 'na' && agentState(n.agent).estOnly;
-        html += '<button class="node s-' + ns.st + '" data-node="' + n.id + '" id="nd-' + n.id + '"><div class="nh">' + dot(est2 ? 'est' : ns.st) + esc(n.t) + '</div><div class="ns">' + esc(n.sub || '') + '</div>' + (m.length ? '<div class="nm2">' + m.join('') + '</div>' : '') + '</button>';
+        var cls = 'node s-' + ns.st + (c ? ' nc' : '') + (n.id === flowSel ? ' sel' : nb && nb[n.id] ? ' nb nb-' + nb[n.id] : '');
+        html += '<button class="' + cls + '" data-node="' + n.id + '" id="nd-' + n.id + '"' + (c && n.sub ? ' title="' + esc(n.sub) + '"' : '') + (n.id === flowSel ? ' aria-pressed="true"' : '') + '><div class="nh">' + dot(est2 ? 'est' : ns.st) + '<span class="nt2">' + esc(n.t) + '</span>' + (c && m.length ? '<span class="nx">' + m.join('') + '</span>' : '') + '</div>' +
+          (c ? '' : '<div class="ns">' + esc(n.sub || '') + '</div>' + (m.length ? '<div class="nm2">' + m.join('') + '</div>' : '')) + '</button>';
       });
       html += '</div></div>';
     });
-    $('lanes').innerHTML = html;
+    var box = $('lanes'); box.innerHTML = html; box.style.setProperty('--ln', lanes.length || 5); box.classList.toggle('has-sel', !!flowSel);
     var L = F.loop || [];
     $('loop').innerHTML = '<span class="lt">운영 고리</span>' + L.map(function (n, i) {
       var ns = nodeState(n), extra = n.queue ? (function () { var q = qCounts(); return ' · 승인 ' + q.appr + ' · 처리 ' + q.todo; })() : '', est = n.agent && agentState(n.agent).estOnly;
       return (i ? '<span class="ar" aria-hidden="true">' + (i === 1 ? '→' : '←') + '</span>' : '') + '<button class="lp" data-node="' + n.id + '">' + dot(est && ns.st === 'na' ? 'est' : ns.st) + esc(n.t) + '<small>' + esc((n.sub || '') + extra) + '</small></button>';
     }).join('');
-    drawEdges();
+    paintFlowSel(); drawEdges();
   }
-  var edgeHL = null;
+  // 고른 칸 막대(화면 아래): 받는 곳 · 주는 곳 · 자세히 · 판 열기
+  function paintFlowSel() {
+    var el = $('fsel'); if (!el) return;
+    var n = flowSel && flowNode(flowSel); if (!n) { el.hidden = true; el.innerHTML = ''; return; }
+    var ns = nodeState(n), nb = flowNb(n.id), ins = [], outs = [], nm = function (id) { var o = flowNode(id); return o ? o.t : id; };
+    (S.cat.flow.nodes || []).forEach(function (x) { if (nb[x.id] === 'in') ins.push(x.id); else if (nb[x.id] === 'out') outs.push(x.id); });
+    var est = n.agent && ns.st === 'na' && agentState(n.agent).estOnly;
+    el.innerHTML = '<div class="fi"><div class="fn">' + dot(est ? 'est' : ns.st) + esc(n.t) + '<small>' + esc(stTxt(ns.st)) + '</small></div>' +
+      '<div class="fd">' + (n.sub ? esc(n.sub) : '') + (ins.length ? (n.sub ? ' ｜ ' : '') + '<b class="i">받는 곳</b> ' + ins.map(nm).map(esc).join(' · ') : '') + (outs.length ? ' ｜ <b class="o">주는 곳</b> ' + outs.map(nm).map(esc).join(' · ') : '') + '</div>' +
+      '<div class="fb"><button type="button" data-fs="more">자세히</button>' + (n.link ? '<a href="' + PAGES + n.link + '" target="_blank" rel="noopener">판 열기 ↗</a>' : '') + '<button type="button" data-fs="x" aria-label="고른 칸 풀기">✕</button></div></div>';
+    el.hidden = false;
+  }
+  function flowPick(id) {
+    if (id && id === flowSel) return drNode(id);   // 고른 칸을 한 번 더 → 자세히
+    flowSel = id || null; edgeHL = null; paintFlow();
+  }
   function drawEdges() {
     var svg = $('flow-svg'), box = $('flow');
-    if (!svg || getComputedStyle(svg).display === 'none') return;
-    var R = box.getBoundingClientRect(), E = S.cat.flow.edges || [], out = '';
+    if (!svg || !S.cat || getComputedStyle(svg).display === 'none') return;
+    var R = box.getBoundingClientRect(), E = S.cat.flow.edges || [], back = '', front = '';
+    var act = flowSel || edgeHL, wide = !window.matchMedia || window.matchMedia('(min-width:1001px)').matches, f1 = function (v) { return v.toFixed(1); };
     svg.setAttribute('viewBox', '0 0 ' + R.width + ' ' + R.height);
     E.forEach(function (e) {
+      var on = act && (e[0] === act || e[1] === act);
+      if (!on && (e[2] || !wide || flowSel)) return;   // 조용한 길 · 좁은 화면 · 고른 칸이 있을 때: 이어진 길만
       var a = $('nd-' + e[0]), b = $('nd-' + e[1]); if (!a || !b) return;
-      var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
-      var x1 = ra.right - R.left, y1 = ra.top + ra.height / 2 - R.top, x2 = rb.left - R.left, y2 = rb.top + rb.height / 2 - R.top, dx = Math.max(16, (x2 - x1) / 2);
-      var hl = edgeHL && (e[0] === edgeHL || e[1] === edgeHL);
-      out += '<path d="M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C' + (x1 + dx).toFixed(1) + ' ' + y1.toFixed(1) + ' ' + (x2 - dx).toFixed(1) + ' ' + y2.toFixed(1) + ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '" fill="none" stroke="' + (hl ? '#338ced' : '#4a525c') + '" stroke-width="' + (hl ? 2 : 1.2) + '" stroke-opacity="' + (hl ? 1 : .55) + '"/>';
+      var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(), d;
+      var ax = ra.left + ra.width / 2 - R.left, ay = ra.top + ra.height / 2 - R.top, bx = rb.left + rb.width / 2 - R.left, by = rb.top + rb.height / 2 - R.top;
+      var aL = ra.left - R.left, aR = ra.right - R.left, aT = ra.top - R.top, aB = ra.bottom - R.top, bL = rb.left - R.left, bR = rb.right - R.left, bT = rb.top - R.top, bB = rb.bottom - R.top;
+      if (wide && bL - aR > 6) { var dx = Math.max(16, (bL - aR) / 2); d = 'M' + f1(aR) + ' ' + f1(ay) + ' C' + f1(aR + dx) + ' ' + f1(ay) + ' ' + f1(bL - dx) + ' ' + f1(by) + ' ' + f1(bL) + ' ' + f1(by); }
+      else if (wide) { var sx = Math.max(aR, bR) + 15; d = 'M' + f1(aR) + ' ' + f1(ay) + ' C' + f1(sx) + ' ' + f1(ay) + ' ' + f1(sx) + ' ' + f1(by) + ' ' + f1(bR) + ' ' + f1(by); }   // 같은 층 안: 오른쪽으로 돌아서
+      else if (Math.abs(by - ay) < 12) { var ty = Math.min(aT, bT) - 14; d = 'M' + f1(ax) + ' ' + f1(aT) + ' C' + f1(ax) + ' ' + f1(ty) + ' ' + f1(bx) + ' ' + f1(ty) + ' ' + f1(bx) + ' ' + f1(bT); }
+      else if (by > ay) { var my = (aB + bT) / 2; d = 'M' + f1(ax) + ' ' + f1(aB) + ' C' + f1(ax) + ' ' + f1(my) + ' ' + f1(bx) + ' ' + f1(my) + ' ' + f1(bx) + ' ' + f1(bT); }
+      else { var my2 = (aT + bB) / 2; d = 'M' + f1(ax) + ' ' + f1(aT) + ' C' + f1(ax) + ' ' + f1(my2) + ' ' + f1(bx) + ' ' + f1(my2) + ' ' + f1(bx) + ' ' + f1(bB); }
+      var p = '<path d="' + d + '" fill="none" stroke="' + (on ? (e[1] === act ? F_IN : F_OUT) : '#4a525c') + '" stroke-width="' + (on ? 2.2 : 1.1) + '" stroke-opacity="' + (on ? 1 : .5) + '"/>';
+      if (on) front += p; else back += p;
     });
-    svg.innerHTML = out;
+    svg.innerHTML = back + front;
   }
 
   // ───── 에이전트 지금 · 대기열
@@ -735,7 +771,7 @@
 
   // ───── 사용자 동작
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-close],[data-open],[data-wf],[data-ag],[data-tool],[data-node],[data-q],[data-ev],[data-qf],[data-qmore],[data-wff],[data-ctf],[data-tab],[data-tab-go]');
+    var t = e.target.closest('[data-close],[data-open],[data-wf],[data-ag],[data-tool],[data-node],[data-fs],[data-q],[data-ev],[data-qf],[data-qmore],[data-wff],[data-ctf],[data-tab],[data-tab-go]');
     if (!t) return;
     if (t.tagName === 'A' && !t.hasAttribute('data-wf') && !t.hasAttribute('data-ag') && !t.hasAttribute('data-tool') && !t.hasAttribute('data-tab-go')) return;
     if (t.tagName === 'A') e.preventDefault();
@@ -744,7 +780,8 @@
     if (t.hasAttribute('data-wf')) return drWf(t.getAttribute('data-wf'));
     if (t.hasAttribute('data-ag')) return drAgent(t.getAttribute('data-ag'));
     if (t.hasAttribute('data-tool')) return drTool(t.getAttribute('data-tool'));
-    if (t.hasAttribute('data-node')) return drNode(t.getAttribute('data-node'));
+    if (t.hasAttribute('data-node')) return t.classList.contains('node') ? flowPick(t.getAttribute('data-node')) : drNode(t.getAttribute('data-node'));   // 흐름도 칸: 고르기(한 번 더 누르면 자세히) · 운영 고리: 바로 자세히
+    if (t.hasAttribute('data-fs')) return t.getAttribute('data-fs') === 'more' ? (flowSel && drNode(flowSel)) : flowPick(null);
     if (t.hasAttribute('data-q')) return drQueue(t.getAttribute('data-q'));
     if (t.hasAttribute('data-ev')) return drEvent(t.getAttribute('data-ev'));
     if (t.hasAttribute('data-qf')) { UI.qF = t.getAttribute('data-qf'); UI.qAll = false; return paintQueue(); }
@@ -755,6 +792,7 @@
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !$('dr').hidden) closeDr();
+    else if ((e.key === 'Escape' || e.key === 'Esc') && flowSel) flowPick(null);   // 자세히 창이 닫혀 있을 때: 흐름도에서 고른 칸 풀기
     if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.getAttribute && e.target.getAttribute('role') === 'button') { e.preventDefault(); e.target.click(); }
   });
   function setTab(k, scroll) {
@@ -777,7 +815,8 @@
     tip.innerHTML = '<b>' + esc(ev.k === 'ct' ? ev.task.name : ev.w.name) + '</b><br>' + (ev.plan ? '예약 ' + hhmm(ev.plan) + ' · ' : '') + stTxt(ev.st) + (ev.run ? '<br>실행 ' + hhmm(ev.run.st) + (ev.run.sec != null ? ' · ' + dur(ev.run.sec) : '') : '') + (ev.k === 'wf' && ev.w.do ? '<br><span style="color:var(--t2)">' + esc(ev.w.do) + '</span>' : '');
     tip.style.display = 'block'; var r = t.getBoundingClientRect(); tip.style.left = Math.min(r.left, window.innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (r.bottom + 6) + 'px';
   });
-  document.addEventListener('mouseover', function (e) { var n = e.target.closest('.node'); var id = n ? n.getAttribute('data-node') : null; if (id !== edgeHL) { edgeHL = id; drawEdges(); } });
+  document.addEventListener('mouseover', function (e) { if (flowSel) return; var n = e.target.closest('.node'); var id = n ? n.getAttribute('data-node') : null; if (id !== edgeHL) { edgeHL = id; drawEdges(); } });
+  document.addEventListener('click', function (e) { if (flowSel && e.target.closest('#flow') && !e.target.closest('.node')) flowPick(null); });   // 흐름도 빈 곳을 누르면 고른 칸 풀기
   var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { S.tlScrolled = false; if (S.cat) { drawEdges(); paintTimeline(buildEvents()); } }, 200); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.cat) { liveLoop(); if (Date.now() - (S.dhAt || 0) > 60000) { S.dhAt = Date.now(); loadDh().then(paint, function () { }); } } });
   setInterval(function () {

@@ -128,11 +128,13 @@
   {"id": "open", "t": "공개 자료·무료 API", "where": "야후·Cboe·OCC·네이버·금투협·DART·FRED·Twelve Data·Tavily", "do": "로그인 없는 공개 자료와 무료 API 키 — 미국 옵션·지수·테마 구성·공시·거시 지표·뉴스"}
  ],
  "flow": {
+  "_note": "2026-12-16 사용자 요청 \"층별 흐름도를 이용해서 총괄창 상단 자료흐름도를 개선해\" — 층 5 → 6(분석·판단을 '분석 판'과 '결론·검증'으로 나눔), '판별 계산' 한 칸을 판마다 한 칸(작은 칸 c:1)으로 풀고 판 사이 길을 코드 기준으로 적음(통합 결론 ← verdict/build.py 의 자료 목록, 예측 검증 ← judge, 모의투자 ← paper/agents.py, 연구소 ← lab/config.json boards, 저장 ← 워크플로의 가지). edges 의 셋째 값 1 = 조용한 길(칸을 고르거나 올렸을 때만 그림 — 층을 건너뛰거나 같은 층 안의 길).",
   "lanes": [
    {"id": "src", "t": "자료원"},
    {"id": "col", "t": "수집"},
    {"id": "st", "t": "저장·중계"},
-   {"id": "an", "t": "분석·판단"},
+   {"id": "bd", "t": "분석 판"},
+   {"id": "an", "t": "결론·검증"},
    {"id": "out", "t": "화면·알림"}
   ],
   "nodes": [
@@ -147,22 +149,40 @@
    {"id": "t-main", "lane": "st", "t": "main 자료", "sub": "data · docs", "special": "main"},
    {"id": "t-br", "lane": "st", "t": "자료 가지", "sub": "intraday-flow · theme-data · lead-data …", "special": "br"},
    {"id": "t-relay", "lane": "st", "t": "실시간 중계", "sub": "Cloudflare", "tool": "relay"},
-   {"id": "a-verdict", "lane": "an", "t": "통합 결론", "sub": "모든 판을 하나의 확률로", "wf": ["verdict"], "link": "verdict/"},
-   {"id": "a-reach", "lane": "an", "t": "장중 도달 확률", "sub": "06:50 ~ 20:10판", "wf": ["reach", "reach-night"], "link": "reach/"},
-   {"id": "a-boards", "lane": "an", "t": "판별 계산", "sub": "돈의 흐름·테마·태양·그림자·종목 패턴·매물대·AI 경고판", "wf": ["money", "theme", "lead", "stockpat", "vp", "ai-board"], "g": ["돈의 흐름", "테마 강세", "태양·그림자", "매물대", "종목 패턴", "AI 경고판"]},
+   {"id": "b-kospi", "lane": "bd", "c": 1, "t": "코스피 대시보드", "sub": "미수 반대매매·신용 · 매매 신호", "wf": ["dashboard-update"], "link": "index.html"},
+   {"id": "b-fo", "lane": "bd", "c": 1, "t": "선물옵션", "sub": "미국·한국 선물옵션 · 방향 확률", "wf": ["fo-dashboard"], "link": "fo/"},
+   {"id": "b-reach", "lane": "bd", "c": 1, "t": "장중 도달 확률", "sub": "06:50 ~ 20:10판", "wf": ["reach", "reach-night"], "link": "reach/"},
+   {"id": "b-money", "lane": "bd", "c": 1, "t": "돈의 흐름", "sub": "투자자별 자금 흐름", "wf": ["money"], "g": ["돈의 흐름"], "link": "money/"},
+   {"id": "b-moneyus", "lane": "bd", "c": 1, "t": "돈의 흐름(미국)", "sub": "미국 시장 자금 흐름", "wf": ["money-us", "money-us-rt"], "link": "money-us/"},
+   {"id": "b-vp", "lane": "bd", "c": 1, "t": "매물대", "sub": "코스피·선물·대형주 매물대", "wf": ["vp"], "g": ["매물대"], "link": "vp/"},
+   {"id": "b-ai", "lane": "bd", "c": 1, "t": "AI 경고판", "sub": "AI 선행지표 단계", "wf": ["ai-board"], "g": ["AI 경고판"], "link": "ai/"},
+   {"id": "b-theme", "lane": "bd", "c": 1, "t": "테마 강세", "sub": "테마별 강세 · 지속 시간", "wf": ["theme"], "g": ["테마 강세"], "link": "theme/"},
+   {"id": "b-lead", "lane": "bd", "c": 1, "t": "태양·그림자", "sub": "지수보다 먼저 가는 종목 · 늦게 오는 종목", "wf": ["lead"], "g": ["태양·그림자"], "link": "lead/"},
+   {"id": "b-stockpat", "lane": "bd", "c": 1, "t": "종목 패턴", "sub": "개별 종목 흐름·수급 패턴", "wf": ["stockpat"], "g": ["종목 패턴"], "link": "stockpat/"},
+   {"id": "b-stocks", "lane": "bd", "c": 1, "t": "방어종목 명단", "sub": "하락장 방어·안정 종목", "g": ["방어종목·검증 자료"], "link": "stocks/"},
+   {"id": "a-verdict", "lane": "an", "t": "통합 결론", "sub": "판들을 하나의 확률로", "wf": ["verdict"], "link": "verdict/"},
    {"id": "a-judge", "lane": "an", "t": "예측 검증단", "sub": "채점 17:51 · 검토 18:37", "wf": ["judge"], "agent": "judge", "g": ["예측·채점 기록"], "link": "judge/"},
-   {"id": "a-lab", "lane": "an", "t": "연구소", "sub": "대시보드 연구소 · 통합 예측", "wf": ["lab-ledger", "uni-lab"], "agent": "lab", "link": "research/"},
    {"id": "a-paper", "lane": "an", "t": "모의투자 연구소", "sub": "계산 21:11 · 연구 21:37", "wf": ["paper"], "agent": "paper", "g": ["모의투자 연구소"], "link": "paper/"},
-   {"id": "o-web", "lane": "out", "t": "웹판", "sub": "GitHub Pages", "tool": "pages", "wf": ["pages-build-deployment"]},
+   {"id": "a-lab", "lane": "an", "t": "연구소", "sub": "대시보드 연구소 · 통합 예측", "wf": ["lab-ledger", "uni-lab"], "agent": "lab", "link": "research/"},
+   {"id": "o-web", "lane": "out", "t": "웹판", "sub": "GitHub Pages · 모든 판", "tool": "pages", "wf": ["pages-build-deployment"]},
+   {"id": "o-watch", "lane": "out", "t": "관심 100칸", "sub": "실시간 칸 · 목표가 알림", "wf": ["watch-rt", "watch-alert"], "link": "watch/"},
    {"id": "o-claude", "lane": "out", "t": "claude.ai 대시보드", "sub": "Claude 게시 작업", "agent": "publish"},
    {"id": "o-kakao", "lane": "out", "t": "카카오톡", "sub": "알림 워크플로", "tool": "kakao", "wf": ["ops-notify", "ai-board-alert", "pc-notify", "usx-alert"]}
   ],
   "edges": [
    ["s-krx", "c-kospi"], ["s-krx", "c-fo"], ["s-kis", "c-rt"], ["s-kis", "c-fo"], ["s-kis", "c-bars"], ["s-pc", "c-kospi"], ["s-pc", "c-bars"], ["s-open", "c-fo"], ["s-open", "c-kospi"],
    ["c-kospi", "t-main"], ["c-rt", "t-relay"], ["c-rt", "t-br"], ["c-fo", "t-main"], ["c-fo", "t-br"], ["c-bars", "t-br"],
-   ["t-main", "a-verdict"], ["t-relay", "a-verdict"], ["t-main", "a-boards"], ["t-br", "a-boards"], ["t-br", "a-reach"], ["t-relay", "a-reach"], ["t-main", "a-judge"], ["t-main", "a-lab"], ["t-br", "a-paper"],
-   ["a-verdict", "o-web"], ["a-reach", "o-web"], ["a-boards", "o-web"], ["a-judge", "o-web"], ["a-lab", "o-web"], ["a-paper", "o-web"],
-   ["a-reach", "o-claude"], ["a-boards", "o-claude"], ["a-verdict", "o-kakao"], ["a-boards", "o-kakao"]
+   ["t-main", "b-kospi"], ["t-main", "b-fo"], ["t-br", "b-fo"], ["t-br", "b-reach"], ["t-relay", "b-reach"], ["t-br", "b-money"], ["t-main", "b-moneyus"], ["t-br", "b-vp"], ["t-main", "b-ai"], ["t-br", "b-theme"], ["t-br", "b-lead"], ["t-br", "b-stockpat"], ["t-main", "b-stocks"],
+   ["t-relay", "b-money", 1], ["t-relay", "b-moneyus", 1], ["t-relay", "b-theme", 1], ["t-relay", "b-lead", 1], ["t-relay", "b-stockpat", 1],
+   ["b-theme", "b-stockpat", 1], ["b-lead", "b-stockpat", 1],
+   ["b-kospi", "a-verdict"], ["b-fo", "a-verdict"], ["t-relay", "a-verdict", 1], ["t-br", "a-verdict", 1],
+   ["b-reach", "a-judge"], ["b-fo", "a-judge"], ["b-stockpat", "a-judge"], ["a-verdict", "a-judge", 1],
+   ["b-kospi", "a-paper"], ["b-fo", "a-paper"], ["b-reach", "a-paper"], ["b-money", "a-paper"], ["b-theme", "a-paper"], ["b-stocks", "a-paper"], ["b-ai", "a-paper"], ["a-verdict", "a-paper", 1],
+   ["b-fo", "a-lab"], ["b-reach", "a-lab"], ["b-money", "a-lab"], ["b-vp", "a-lab"], ["b-ai", "a-lab"], ["b-lead", "a-lab"], ["b-stockpat", "a-lab"], ["a-verdict", "a-lab", 1], ["a-paper", "a-lab", 1],
+   ["a-verdict", "o-web"], ["a-judge", "o-web"], ["a-paper", "o-web"], ["a-lab", "o-web"], ["a-verdict", "o-watch"], ["a-verdict", "o-kakao"], ["t-relay", "o-watch", 1], ["a-verdict", "o-claude", 1],
+   ["b-kospi", "o-web", 1], ["b-fo", "o-web", 1], ["b-reach", "o-web", 1], ["b-money", "o-web", 1], ["b-moneyus", "o-web", 1], ["b-vp", "o-web", 1], ["b-ai", "o-web", 1], ["b-theme", "o-web", 1], ["b-lead", "o-web", 1], ["b-stockpat", "o-web", 1], ["b-stocks", "o-web", 1],
+   ["b-kospi", "o-claude", 1], ["b-fo", "o-claude", 1], ["b-reach", "o-claude", 1], ["b-ai", "o-claude", 1],
+   ["b-kospi", "o-kakao", 1], ["b-fo", "o-kakao", 1], ["b-ai", "o-kakao", 1], ["a-judge", "o-kakao", 1], ["a-paper", "o-kakao", 1], ["a-lab", "o-kakao", 1]
   ],
   "loop": [
    {"id": "p-watch", "t": "감시", "sub": "매시 37분 · 재시도", "agent": "watchdog", "wf": ["watchdog"]},
