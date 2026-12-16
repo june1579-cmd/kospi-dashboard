@@ -14,6 +14,9 @@ src: live   = 수집 작업이 그날 실시간으로 쌓아 화면에 보인 �
   · mix = 그날 화면 값(live)에 세력 체결이 비거나 반도 안 될 때(수집 작업 장부가 장중에 지워졌던 날 — 2026-12-16 엑스게이트·아이씨티케이) 다시 돌린 값과 값마다 큰 쪽으로 합침.
   · 평균 거래대금: 중계 q 글 xf.adv → 없으면 st.xb.advv(2026-12-16~) → 없으면 --adv '{"종목": 원}'(작업 기록의 '평균 거래대금' 줄 값).
 
+  · px = 그날 가격 선(2026-12-16 사용자 "다른 날짜를 선택하면 날짜 별로 그래프를 그려") — 판의 오늘 선과 같은 꼴 {x0, x1, t0, s, b 전날 종가, v 2분 눈금 등락(만분율) 차이}.
+    live 는 중계의 오늘 선(sa 글) 그대로, 다시 돌린 날은 체결 원문의 분별 마지막 체결가 + 원문 첫 체결 줄의 (체결가 − 전일 대비)로 전날 종가.
+
   python xray/vph.py                                   지금 중계가 기억한 오늘 표를 저장(live)
   python xray/vph.py --days 2026-12-14,2026-12-15 --un <un 파일 폴더> [--xd <xray-data 사본>]   그날을 다시 돌림
   python xray/vph.py --days … --un … --codes 356680,456010 [--adv '{"356680": 121300000000}']        그 종목만 다시 돌려 저장
@@ -78,16 +81,24 @@ class Store:
         f = self.code(c); old = f['days'].get(day); new = {k: it[k] for k in ARR}
         new.update(ac=it.get('ac'), fr=it.get('fr'), src=src, at=datetime.now(KST).strftime('%Y-%m-%d %H:%M'))
         if it.get('th'): new['th'] = it['th']
+        px = it.get('px') if isinstance(it.get('px'), dict) and it['px'].get('v') and it['px'].get('b') else None
+        if px is None and old and old.get('px'): px = old['px']
+        if px: new['px'] = px
         if old and not force:
             at = datetime.now(KST).strftime('%Y-%m-%d %H:%M'); osrc = old.get('src')
             if osrc in ('live', 'mix') and src not in ('live', 'mix'):           # 실시간으로 쌓은 값이 있으면 다시 돌린 값으로 덮지 않음 —
                 if fsum(new) > 0 and fsum(old) < 0.5 * fsum(new):                #   다만 그날 세력 체결이 비었거나 반도 안 되면(장부가 지워졌던 날) 값마다 큰 쪽으로 합침
                     new = merge_max(old, new); new.update(src='mix', at=at, th=old.get('th') or it.get('th'))
-                else: return 'keep'
+                    if old.get('px'): new['px'] = old['px']                 # 그날 화면의 가격 선이 있으면 그것을
+                    elif px: new['px'] = px
+                else:
+                    if px and not old.get('px'): old['px'] = px; self.changed.add(c); return 'px'      # 가격 선만 보탬
+                    return 'keep'
             elif osrc in ('live', 'mix') or (src == 'live' and fsum(old) > 0 and fsum(new) < 0.5 * fsum(old)):   # live 끼리, 또는 다시 돌린 값 위에 세력이 빈 live
                 keep = 'mix' if (osrc == 'mix' or (osrc not in ('live', 'mix') and src == 'live')) else 'live'
                 new = merge_max(old, new); new.update(src=keep, at=at, th=it.get('th') or old.get('th'))
-                if all(old.get(k) == new.get(k) for k in ARR) and old.get('src') == keep: return 'same'
+                if px: new['px'] = px
+                if all(old.get(k) == new.get(k) for k in ARR) and old.get('src') == keep and old.get('px') == new.get('px'): return 'same'
         f['days'][day] = new; self.changed.add(c); return 'put'
 
     def save(self):
@@ -121,6 +132,8 @@ def snapshot(store):
         for c, it in (m.get('items') or {}).items():
             it = dict(it)
             if q.get('date') == m['date'] and isinstance(pa.get(c), dict) and pa[c].get('th'): it['th'] = pa[c]['th']
+            sa = j.get('sa') or {}; sx_ = (sa.get('items') or {}).get(c)
+            if sa.get('date') == m['date'] and isinstance(sx_, dict) and sx_.get('v') and sx_.get('b'): it['px'] = {k: sx_.get(k) for k in ('x0', 'x1', 't0', 's', 'b', 'v')}
             n[store.put(c, m['date'], it, 'live')] += 1
         log(key, m.get('date'), m.get('at'), '종목', len(m.get('items') or {}))
     log('저장(live)', dict(n)); return n
@@ -165,8 +178,22 @@ def lines(groups):
             except (EOFError, OSError) as e: log('  파일 끝이 잘림(읽은 데까지)', os.path.basename(p), type(e).__name__)
 
 
-def replay_day(rt, groups, xs, adv):
+def enc_px(mins, base, m0, step=2):
+    """{하루 안의 분: 마지막 체결가} → 판의 오늘 선과 같은 꼴(watch/rt.py enc_series). m0 = 그날 00:00(KST)의 분(1970년부터)"""
+    ms = sorted(m for m in mins if 480 <= m <= 1200)
+    if not ms or not base: return None
+    t0 = ms[0] - (ms[0] - 480) % step; vals = []; last = None; i = 0
+    for m in range(t0, ms[-1] + 1, step):
+        while i < len(ms) and ms[i] <= m + step - 1: last = mins[ms[i]]; i += 1
+        if last is None: continue
+        vals.append(int(round((last / base - 1) * 10000)))
+    if not vals: return None
+    return {'x0': m0 + 480, 'x1': m0 + 1200, 't0': m0 + t0, 's': step, 'b': base, 'v': [vals[0]] + [vals[k] - vals[k - 1] for k in range(1, len(vals))]}
+
+
+def replay_day(rt, groups, xs, adv, day=None):
     """그날 원문 줄 → 수집 작업과 같은 계산. 돌려줌: {종목: 표}"""
+    pxm = defaultdict(dict); base = {}
     clk = [0.0]
     XB = rt.XRBoard(clock=lambda: clk[0]); XB.boot()
     if not XB.ok: raise RuntimeError(XB.why)
@@ -180,6 +207,17 @@ def replay_day(rt, groups, xs, adv):
             if len(f) < 8: continue
             r = [''] * 47; r[0], r[1], r[2], r[12], r[13], r[21] = f[2], f[3], f[4], f[5], f[6], f[7]
             clk[0] = ms / 1000.0; XB.on('H0UNCNT0', r); rt.vp_add(r); n['T'] += 1
+            try:
+                p_ = float(f[4])
+                if p_ > 0: pxm[f[2]][ms // 60000] = p_
+            except ValueError: pass
+        elif k == 'R,':                                   # 받은 원문 그대로(종목·종류마다 처음 두 줄) — 체결 줄에서 전날 종가 = 체결가 − 전일 대비
+            a = line.split(',', 3)
+            if len(a) > 3 and a[2] in ('H0UNCNT0', 'H0STCNT0'):
+                r = a[3].split('^')
+                try:
+                    if r[0] not in base and float(r[2]) > 0: base[r[0]] = float(r[2]) - float(r[4])
+                except (ValueError, IndexError): pass
         elif k in ('F,', 'A,'):
             f = line.split(',', 8)
             if len(f) < 8: continue
@@ -214,6 +252,10 @@ def replay_day(rt, groups, xs, adv):
         out[c] = {'p': ps, 'v': [round(t[p_][0]) for p_ in ps], 'b': [round(t[p_][1]) for p_ in ps], 's': [round(t[p_][2]) for p_ in ps],
                   'fb': [g(p_, 0) for p_ in ps], 'fs': [g(p_, 1) for p_ in ps], 'ac': round(rt.VP['ac'].get(c) or 0) or None, 'fr': rt.VP['fr'].get(c),
                   'th': round(pth) if pth else None}
+        if day and base.get(c):
+            m0 = int(datetime.strptime(day, '%Y-%m-%d').replace(tzinfo=KST).timestamp() // 60)
+            px = enc_px(pxm.get(c) or {}, base[c], m0)
+            if px: out[c]['px'] = px
     return out, dict(n), XB.err
 
 
@@ -244,14 +286,14 @@ def replay(store, days, un, xd, force, codes=None, adv_in=None):
             paths = sorted(glob.glob(os.path.join(xd, 'rec', day, '*.csv.gz'))); src = 'krx'
             groups = job_groups(paths, lambda b: b.split('_')[1].split('.')[0])
         if not groups: log(day, '원문 없음 — 확인 불가'); continue
-        t0 = time.time(); items, n, err = replay_day(rt, groups, xs, adv); st = defaultdict(int)
+        t0 = time.time(); items, n, err = replay_day(rt, groups, xs, adv, day); st = defaultdict(int)
         for c, it in items.items():
             if codes and c not in codes: continue
             st[store.put(c, day, it, src, force)] += 1
         log(day, src, '파일', len(paths), '· 작업', len(groups), '· 줄', n, '· 종목', len(items), '· 저장', dict(st), '· 계산 오류', err, f'· {time.time() - t0:.0f}초')
         for c, it in sorted(items.items())[:60]:
             if codes and c not in codes: continue
-            tv = sum(it['v']); log('  ', c, '값', len(it['p']), '· 거래', tv, f"({tv / it['ac'] * 100:.0f}%)" if it.get('ac') else '', '· 세력 매수', sum(it['fb']), '매도', sum(it['fs']), '· 기준', it.get('th'))
+            tv = sum(it['v']); log('  ', c, '값', len(it['p']), '· 거래', tv, f"({tv / it['ac'] * 100:.0f}%)" if it.get('ac') else '', '· 세력 매수', sum(it['fb']), '매도', sum(it['fs']), '· 기준', it.get('th'), '· 가격 선', (len(it['px']['v']), it['px']['b']) if it.get('px') else '없음')
     return 0
 
 
@@ -295,6 +337,12 @@ def selftest():
     try:
         rt = load_rt(); items, n_, err = replay_day(rt, g, {}, {})
         it = items.get('AAA') or {}
+        w('un_2026-12-15_333_09.csv.gz', ['R,32400000,H0UNCNT0,AAA^090000^10000^5^-200^-1.96', f'F,32400000,AAA,090000,0,0,1000,1000,{lv}', 'T,32401000,AAA,090001,10000,30,30,5', 'T,32521000,AAA,090201,10100,5,35,1', 'T,32700000,AAA,090500,10302,5,40,1'])
+        g3 = job_groups([os.path.join(un, 'un_2026-12-15_333_09.csv.gz')], lambda b_: b_.split('_')[2]); it3 = replay_day(rt, g3, {}, {}, '2026-12-15')[0]['AAA']; px = it3.get('px') or {}
+        m0 = int(datetime(2026, 12, 15, tzinfo=KST).timestamp() // 60)
+        ok(px.get('b') == 10200.0 and px.get('t0') == m0 + 540 and px.get('s') == 2 and px.get('v') == [-196, 98, 198] and px.get('x0') == m0 + 480 and px.get('x1') == m0 + 1200, f'가격 선: 전날 종가 10,200 · 2분 눈금 등락 {px}')
+        s.put('P', '2026-12-15', dict(a), 'live'); ok(s.put('P', '2026-12-15', dict(a, px=px), 'replay') == 'px' and s.code('P')['days']['2026-12-15']['px'] == px and s.code('P')['days']['2026-12-15']['src'] == 'live', 'live 날에는 가격 선만 보탬')
+        ok(s.put('P', '2026-12-15', dict(a), 'live') == 'same' and s.code('P')['days']['2026-12-15'].get('px') == px, '가격 선이 없는 live 가 다시 와도 가격 선은 남음')
         ok(it.get('p') == [10100, 10000] and it.get('v') == [25, 30] and it.get('b') == [25, 0] and it.get('s') == [0, 30] and it.get('ac') == 55 and err == 0, f'다시 돌린 표 {it}')
     except Exception as e: ok(False, f'다시 돌리기 {type(e).__name__} {e}')
     print(f'{sum(R)}/{len(R)}'); return 0 if all(R) else 1
