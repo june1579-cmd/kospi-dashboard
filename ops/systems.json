@@ -293,7 +293,9 @@
    "workflows": [
     "xray",
     "xray-study",
-    "fut-study"
+    "fut-study",
+    "xray-peak",
+    "xray-pred"
    ],
    "fresh": []
   },
@@ -320,7 +322,8 @@
     "watch-rt",
     "watch-alert",
     "watch-probe",
-    "watch-naver"
+    "watch-naver",
+    "watch-vph"
    ],
    "fresh": [
     {
@@ -542,7 +545,8 @@
     "ops-hub",
     "ops-hub-deploy",
     "bestfit",
-    "branch-clean"
+    "branch-clean",
+    "web-gate"
    ],
    "claude_tasks": [
     "수리 에이전트",
