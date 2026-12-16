@@ -67,7 +67,16 @@ def merge_max(a, b):
 
 
 class Store:
-    def __init__(self, out=OUT): self.out = out; self.files = {}; self.changed = set()
+    def __init__(self, out=OUT):
+        self.out = out; self.files = {}; self.changed = set()
+        # 2026-12-16 종목별 평균 거래대금(세력 기준 '평균 거래대금의 %' 종목에 필요) — 저녁 8시 뒤 새 수집 작업에는 없어서 장중 저장 때 적어 두고 밤 다시 계산에 씀
+        try: self.adv = {c: list(v) for c, v in (json.load(open(os.path.join(out, 'index.json'), encoding='utf-8')).get('adv') or {}).items() if isinstance(v, (list, tuple)) and len(v) == 2}
+        except Exception: self.adv = {}
+
+    def note_adv(self, c, v, day):
+        try: v = float(v)
+        except (TypeError, ValueError): return
+        if v > 0 and day and (c not in self.adv or str(day) >= str(self.adv[c][1])): self.adv[c] = [round(v), str(day)]
 
     def code(self, c):
         if c not in self.files:
@@ -116,10 +125,10 @@ class Store:
             if c in self.changed:
                 json.dump(f, open(os.path.join(self.out, f'{c}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         days = sorted({d for v in idx.values() for d in v})
-        new = {'days': days, 'codes': dict(sorted(idx.items()))}
+        new = {'days': days, 'codes': dict(sorted(idx.items())), 'adv': dict(sorted(self.adv.items()))}
         try: old = json.load(open(os.path.join(self.out, 'index.json'), encoding='utf-8'))
         except Exception: old = {}
-        if self.changed or {k: old.get(k) for k in ('days', 'codes')} != new:
+        if self.changed or {k: old.get(k) for k in ('days', 'codes', 'adv')} != {k: new.get(k) for k in ('days', 'codes', 'adv')}:
             new['asof'] = datetime.now(KST).strftime('%Y-%m-%d %H:%M:%S')
             json.dump(new, open(os.path.join(self.out, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         return len(self.changed), days
@@ -128,6 +137,9 @@ class Store:
 def snapshot(store):
     """중계가 기억한 오늘 표(vpa 전부 + vp 고른 종목) → live"""
     j = get(f'/last?ch={CH}'); n = defaultdict(int); q = j.get('q') or {}; pa = q.get('pa') or {}
+    for c, v in ((((q.get('st') or {}).get('xb') or {}).get('advv')) or {}).items(): store.note_adv(c, v, q.get('date'))
+    for c, v in (q.get('xf') or {}).items():
+        if isinstance(v, dict) and v.get('adv'): store.note_adv(c, v['adv'], q.get('date'))
     for key in ('vpa', 'vp'):
         m = j.get(key)
         if not isinstance(m, dict) or not m.get('date'): continue
@@ -281,6 +293,8 @@ def replay(store, days, un, xd, force, codes=None, adv_in=None):
         log('지금 세력 기준을 못 읽음 — 다시 돌리지 않음', type(e).__name__); return 1
     for c, v in (adv_in or {}).items():
         if not adv.get(c): adv[c] = float(v)
+    for c, (v, d_) in store.adv.items():          # 중계에 없으면(저녁 8시 뒤 새 작업) 장중 저장 때 적어 둔 값
+        if not adv.get(c): adv[c] = float(v)
     log('지금 세력 기준', xs, '· 평균 거래대금 아는 종목', sum(1 for a in adv.values() if a), '·', {c: round(a / 1e8, 1) for c, a in sorted(adv.items()) if a and (not codes or c in codes)})
     for day in days:
         paths = sorted(glob.glob(os.path.join(un, f'un_{day}_*.csv.gz'))) if un else []; src = 'replay'
@@ -327,7 +341,10 @@ def selftest():
     s2 = Store(tempfile.mkdtemp()); s2.put('V', '2026-12-15', r_, 'replay')
     ok(s2.put('V', '2026-12-15', dict(z, px={'b': 100, 'v': [0, 1]}), 'replay') == 'px' and s2.code('V')['days']['2026-12-15']['fb'] == [3, 1] and s2.code('V')['days']['2026-12-15']['px']['b'] == 100, '세력이 빈 다시 돌린 값은 앞서 값을 못 덮음(가격 선만 보탬)')
     ok(s2.put('V', '2026-12-15', dict(r_, fb=[4, 1]), 'replay') == 'put' and s2.code('V')['days']['2026-12-15']['fb'] == [4, 1], '세력이 제대로 있는 다시 돌린 값은 덮음')
+    s.note_adv('X', 1.2e11, '2026-12-15'); s.note_adv('X', 0, '2026-12-16'); s.note_adv('X', 1.3e11, '2026-12-14')
+    ok(s.adv['X'] == [120000000000, '2026-12-15'], f'평균 거래대금 적기(0·옛 날은 무시) {s.adv}')
     n, days = s.save(); idx = json.load(open(os.path.join(d, 'index.json')))
+    ok(Store(d).adv.get('X') == [120000000000, '2026-12-15'] and idx.get('adv', {}).get('X'), '평균 거래대금은 목록 파일에 남고 다시 읽힘')
     ok(n == 4 and idx['days'] == ['2026-12-15', '2026-12-16'] and idx['codes']['X'] == ['2026-12-15'] and os.path.exists(os.path.join(d, 'X.json')), f'파일·목록 {idx}')
     # 다시 돌리기: 가짜 원문(두 작업이 겹침) → 같은 체결을 두 번 세지 않음
     un = tempfile.mkdtemp()

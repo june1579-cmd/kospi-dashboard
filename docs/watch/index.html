@@ -816,9 +816,21 @@ let VPHI = null, VPHI_AT = 0; const VPH = {}, DSEL = {days: null, mode: 'one', y
 try { const a = localStorage.getItem('watch_vpagg'); if (a === 'sum' || a === 'sep') DSEL.agg = a; const l = JSON.parse(localStorage.getItem('watch_vpln') || 'null'); if (Array.isArray(l)) DSEL.ln = new Set(l.filter((x) => 'bsm'.includes(x))); } catch (e) {}
 const vpSave = () => { try { localStorage.setItem('watch_vpagg', DSEL.agg); localStorage.setItem('watch_vpln', JSON.stringify([...DSEL.ln])); } catch (e) {} };
 const vpF = (it) => { let t = 0; for (const x of (it && it.fb) || []) t += x; for (const x of (it && it.fs) || []) t += x; return t; };
-function vpItem(key, hist, live, d) {   // 오늘 칸은 실시간 값, 다만 저녁 8시 뒤 새 토막처럼 실시간 세력 체결이 비고 오늘 저장 기록이 더 많으면 저장 기록
-  if (d !== live) return hist[d]; const v = VP[key], h = hist[d]; return h && Array.isArray(h.p) && h.p.length && vpF(h) > vpF(v) ? h : v;
+// 2026-12-16 사용자 "16일 평균 매도 매수 표기 오류" — 저녁 8시 1분 수집이 쉬는 시간으로 넘어가면 실시간 표(vpa)의 세력 체결이 0 으로 비고 세력 매수 가격 요약(pa)도 사라짐
+// → 하루(오늘) 보기·칸이 '세력 0만'·평균선 없음으로 보였음. 실시간 세력 체결이 오늘 저장 기록보다 적으면 값마다 큰 쪽으로 합쳐(거래량은 실시간, 세력은 저장 기록) 씀.
+function vpMax(x, y) {
+  const rows = new Map(); for (const it of [x, y]) { if (!it || !Array.isArray(it.p)) continue; for (let j = 0; j < it.p.length; j++) { let r = rows.get(it.p[j]); if (!r) rows.set(it.p[j], r = [0, 0, 0, 0, 0]); ['v', 'b', 's', 'fb', 'fs'].forEach((k, i) => { r[i] = Math.max(r[i], ((it[k] || [])[j]) || 0); }); } }
+  const ps = [...rows.keys()].sort((a, b) => b - a), a = {p: ps, v: [], b: [], s: [], fb: [], fs: [], ac: Math.max((x || {}).ac || 0, (y || {}).ac || 0) || null, fr: [(x || {}).fr, (y || {}).fr].filter(Boolean).sort()[0] || null};
+  for (const p of ps) { const r = rows.get(p); a.v.push(r[0]); a.b.push(r[1]); a.s.push(r[2]); a.fb.push(r[3]); a.fs.push(r[4]); } return a;
 }
+function vpPaOf(a, r) { const pb = [0, 0], ps = [0, 0], lv = []; for (let j = 0; j < a.p.length; j++) { const p = a.p[j], fb = a.fb[j] || 0, fs = a.fs[j] || 0; pb[0] += fb; pb[1] += fb * p; ps[0] += fs; ps[1] += fs * p; if (fb || fs) lv.push([p, fb, fs]); } return {b: pb, s: ps, n: lv.length, lv, r: r || []}; }
+function vpToday(key) {
+  const v = VP[key], h = VPD ? ((VPH[key] || {}).days || {})[VPD] : null;
+  if (h && Array.isArray(h.p) && h.p.length && vpF(h) > vpF(v)) { const a = v && Array.isArray(v.p) && v.p.length ? vpMax(v, h) : h; return {a, pa: vpPaOf(a, (PA[key] || {}).r), saved: h.at || true}; }
+  if (!PA[key] && VPH[key] === undefined && VP[key]) vphEnsure(key);      // 칸에서도 오늘 저장 기록을 한 번 받아 둠
+  return {a: v, pa: PA[key], saved: false};
+}
+function vpItem(key, hist, live, d) { return d !== live ? hist[d] : vpToday(key).a; }
 function vpDayStat(key, vw, d) {   // 하루치 세력 평균 매수·매도가(세력 주문 체결 가중 평균)와 최다 거래 값(거래량이 가장 많은 값) · 그날 전날 종가
   const it = vpItem(key, vw.hist, vw.live, d); if (!it || !Array.isArray(it.p) || !it.p.length) return null;
   let qb = 0, ab = 0, qs = 0, as = 0, mj = -1;
@@ -850,7 +862,7 @@ function vpView(key) {
   let sel = DSEL.days ? avail.filter((d) => DSEL.days.has(d)) : [];
   if (!sel.length) sel = live ? [live] : avail.slice(-1);
   const today = vKst(vNowMs()).d, nm = (d) => d === today ? '오늘' : `${vMd(d)}(${dWd(d)})`;
-  if (!sel.length || (sel.length === 1 && sel[0] === live)) return {a: VP[key], pa: PA[key], sel, avail, live, hist, liveOnly: true, lab: live && live !== today ? vMd(live) : '오늘', pre: '', nm};
+  if (!sel.length || (sel.length === 1 && sel[0] === live)) { const T_ = vpToday(key); return {a: T_.a, pa: T_.pa, saved: T_.saved, sel, avail, live, hist, liveOnly: true, lab: live && live !== today ? vMd(live) : '오늘', pre: '', nm}; }
   const rows = new Map(); let ac = 0, acOk = true, fr = null; const src = new Set();
   for (const d of sel) {
     const it = vpItem(key, hist, live, d); if (!it) continue; if (d !== live) src.add(it.src || 'live');
@@ -914,6 +926,7 @@ ${vw.sel.length > 1 && !vw.liveOnly ? `<div class="mut sm" style="margin:8px 0 3
   if (!vw.liveOnly) { const ps = vpSeries(key, vw); notes.push(`<b>${vw.lab}</b> 기준 — 위 값·가격 선, 세력 평균 매수·매도가, 최다 거래, 매물대 막대, 아래 표가 모두 이 기간 값입니다${vw.sel.length > 1 ? (DSEL.agg === 'sum' ? ' · 기준 선 = 기간 합산 평균' : ' · 기준 선 = 날짜별(날짜 칸마다 그날 값)') : ''}` + (!ps ? ' · 이 날짜의 가격 선 기록이 없어 그래프 선은 오늘 것' : ps.miss.length ? ` · 가격 선 기록이 없는 날: ${ps.miss.map(vMd).join(', ')}` : '')); }
   if (vw.src && vw.src.has('krx')) notes.push('12/11은 통합 기록이 없어 KRX 체결만(넥스트레이드 제외)으로 다시 계산한 값');
   if (vw.src && (vw.src.has('replay') || vw.src.has('krx') || vw.src.has('mix'))) notes.push('다시 계산한 날의 세력 기준은 지금 설정을 씀(그날 설정은 남아 있지 않음)');
+  if (vw.liveOnly && vw.saved) notes.push(`실시간 수집이 쉬는 시간(저녁 8시 뒤)이라 세력 체결·평균 매수·매도는 오늘 저장 기록${typeof vw.saved === 'string' ? `(${vw.saved.slice(11)} 저장)` : ''}과 합친 값`);
   if (vw.avail.length === 1 && vw.liveOnly) notes.push('지난 날 기록이 아직 없습니다 — 매일 장 마감 뒤 하루씩 쌓입니다(이 종목이 실시간(★)이던 날만)');
   return h + (notes.length ? `<div class="mut sm" style="margin:2px 0 4px">${notes.join(' · ')}</div>` : '');
 }
@@ -940,7 +953,7 @@ function vpPick(el) {
 { let at = 0; const on = (e) => { const el = e.target.closest ? e.target.closest('#dt-days [data-vd], #dt-days [data-vq], #dt-days [data-vm], #dt-days [data-vn], #dt-days [data-va], #dt-days [data-vl]') : null; if (!el || el.disabled) return; if (e.type === 'click' && Date.now() - at < 500) return; if (e.type === 'pointerdown') { if (e.button) return; at = Date.now(); } e.preventDefault(); vpPick(el); };
   document.addEventListener('pointerdown', on); document.addEventListener('click', on); }   // 창 내용이 값이 올 때마다 다시 그려져도 눌림을 놓치지 않게 누르는 순간 처리(키보드는 click)
 function paHTML(key, o, vw) {
-  const a = vw ? vw.pa : PA[key], tip = '오늘 호가에 깔려 있다가 체결된 세력 주문(종목별 세력 기준 이상 · 설정한 호가 단계 안)의 값별 수량 — 시장가로 한 번에 사들인 쪽은 주문 크기를 알 수 없어 담지 못함 · 15초마다 · 참고용, 투자 권유 아님';
+  const a = vw ? vw.pa : vpToday(key).pa, tip = '오늘 호가에 깔려 있다가 체결된 세력 주문(종목별 세력 기준 이상 · 설정한 호가 단계 안)의 값별 수량 — 시장가로 한 번에 사들인 쪽은 주문 크기를 알 수 없어 담지 못함 · 15초마다 · 참고용, 투자 권유 아님';
   if (!a) return `<h4 title="${tip}">세력 매수 가격</h4><div class="no">${xbNo(key, '통합 체결(입출강도)을 받는 종목만 · 15초마다 · 수집 작업이 옛 토막이면 다음 토막부터')}</div>`;
   const px = o.p || (XF[key] || {}).p, avg = (t) => t && t[0] > 0 ? t[1] / t[0] : null, ab = avg(a.b), as = avg(a.s);
   const gap = (av) => av == null || !px ? '' : `지금 ${(px / av - 1) >= 0 ? '+' : ''}${((px / av - 1) * 100).toFixed(2)}%`;
@@ -956,7 +969,7 @@ function paHTML(key, o, vw) {
 // 매물대 표(2026-12-14 사용자 "실제 거래가격 별로 매물대 표로 정리해서 표시") — 오늘 실제 체결가마다 한 줄(높은 값부터, 전부 · 칸 안에서 넘겨 봄): 거래량 · 매수 체결(매도호가를 산 쪽) · 매도 체결(매수호가에 판 쪽) · 그 값에서 체결된 세력 매수/매도 주문.
 // 지금 값 줄을 가운데에 두고(직접 넘기면 그 자리 유지), 거래가 가장 많은 값은 굵게. 사실 기록만(앞으로의 등락은 계산하지 않음).
 function vpHTML(key, o, vw) {
-  const a = vw ? vw.a : VP[key], tip = '오늘 실제 체결가마다의 거래량(통합 체결 — 넥스트레이드에 없는 종목은 KRX) · 매수체결 = 매도호가를 사들인 양, 매도체결 = 매수호가에 판 양(동시호가 체결은 거래량에만) · 세력 = 그 값에서 체결된 세력 주문(종목별 기준 이상) 매수/매도 · 15초마다 · 참고용, 투자 권유 아님';
+  const a = vw ? vw.a : vpToday(key).a, tip = '오늘 실제 체결가마다의 거래량(통합 체결 — 넥스트레이드에 없는 종목은 KRX) · 매수체결 = 매도호가를 사들인 양, 매도체결 = 매수호가에 판 양(동시호가 체결은 거래량에만) · 세력 = 그 값에서 체결된 세력 주문(종목별 기준 이상) 매수/매도 · 15초마다 · 참고용, 투자 권유 아님';
   if (!a || !Array.isArray(a.p) || !a.p.length) return `<h4 title="${tip}">매물대 표</h4><div class="no">${xbNo(key, '통합 체결(입출강도)을 받는 종목만 · 15초마다 · 수집 작업이 옛 토막이면 다음 토막부터')}</div>`;
   const px = o.p || (XF[key] || {}).p, base = (SER[key] || {}).b, n = a.p.length; let tot = 0, mx = 1, poc = 0, cur = -1, best = Infinity;
   for (let j = 0; j < n; j++) { tot += a.v[j]; if (a.v[j] > mx) { mx = a.v[j]; poc = j; } if (px) { const d = Math.abs(a.p[j] - px); if (d < best) { best = d; cur = j; } } }

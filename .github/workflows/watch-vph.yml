@@ -1,11 +1,14 @@
 # 관심 100칸 — 매물대·세력 체결 날짜별 기록(2026-12-16 사용자 "데이터가 있는 기간부터 세력 매집 내용 기간 확장해서 그래프에서 선택할수 있도록 추가").
 # 자세히 창 그래프에서 날짜를 골라(하루만 또는 여러 날 합쳐서) 세력 평균 매수·매도가, 최다 거래 값, 매물대를 보게 하는 재료: docs/watch/data/vph/<종목>.json · index.json (xray/vph.py 머리말).
-#   · 예약(평일 20:20·23:40): 수집 작업이 그날 쌓아 화면에 보인 표를 중계에서 읽어 그대로 저장(live). 중계의 공개 읽기 주소만 씀.
+#   · 예약(평일 15:42·19:52·20:20·23:40): 수집 작업이 그날 쌓아 화면에 보인 표를 중계에서 읽어 그대로 저장(live). 중계의 공개 읽기 주소만 씀.
+#     20:20·23:40 은 그날을 원문으로도 다시 계산(8시 1분 뒤 중계의 세력 체결이 비는 문제 — 화면 값이 반도 안 되면 합침). 평균 거래대금은 장중 저장 때 index.json adv 에 적어 둔 값.
 #   · 손으로(days 입력): 그날 ★ 종목 통합 호가·체결 원문(릴리스 rtrec-YYYY-MM)을 수집 작업과 같은 계산으로 다시 돌림(replay). 통합 원문이 없는 날은 X-Ray 검증 기록(xray-data, KRX)으로.
 # 한국투자 호출·키 없음 · 실시간 수집 작업(watch-rt)과 따로 돌고 그 작업 파일에는 손대지 않는다.
 name: watch-vph
 on:
   schedule:
+    - cron: '42 6 * * 1-5'      # 15:42 KST — 장중 값·종목별 평균 거래대금 적어 두기(2026-12-16 추가)
+    - cron: '52 10 * * 1-5'     # 19:52 KST — 저녁 8시 1분 수집이 쉬는 시간으로 넘어가면 세력 체결이 비므로 그 전에 화면 값 저장(2026-12-16 추가)
     - cron: '20 11 * * 1-5'     # 20:20 KST — 넥스트레이드 애프터마켓(20:00) 끝난 뒤
     - cron: '40 14 * * 1-5'     # 23:40 KST — 앞 예약이 밀리거나 실패했을 때를 위한 한 번 더(값마다 큰 쪽으로 합침)
   workflow_dispatch:
@@ -26,7 +29,7 @@ jobs:
     env:
       TZ: Asia/Seoul
       GH_TOKEN: ${{ github.token }}
-      DAYS: ${{ github.event.inputs.days || '' }}
+      IN_DAYS: ${{ github.event.inputs.days || '' }}
       FORCE: ${{ github.event.inputs.force || '0' }}
       CODES: ${{ github.event.inputs.codes || '' }}
       ADV: ${{ github.event.inputs.adv || '' }}
@@ -34,8 +37,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
+      - name: 다시 계산할 날 정하기(손으로 돌리면 입력한 날 · 밤 예약이면 오늘 — 2026-12-16 8시 뒤 세력 체결이 빈 날도 채움, 화면 값이 반도 안 될 때만 합침)
+        run: |
+          H=$(date +%H); D="$IN_DAYS"
+          if [ "${{ github.event_name }}" = schedule ]; then if [ "$H" -ge 20 ]; then D=$(date +%F); elif [ "$H" -lt 6 ]; then D=$(date -d yesterday +%F); fi; fi
+          [ -n "$D" ] && echo "DAYS=$D" >> "$GITHUB_ENV" && echo "다시 계산할 날 $D" || echo "장중 예약 — 화면 값만 저장"
       - name: 원문 받기(다시 돌릴 날만)
-        if: ${{ github.event.inputs.days != '' && github.event_name == 'workflow_dispatch' }}
+        if: ${{ env.DAYS != '' }}
         run: |
           pip install -q requests==2.34.2 websockets==15.0.1
           U="$RUNNER_TEMP/un"; X="$RUNNER_TEMP/xd"; mkdir -p "$U"; K=""
