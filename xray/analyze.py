@@ -134,6 +134,7 @@ class Stock:
         self.th = None; self.th_src = None    # 종목별 자동 세력값(원) · 'h' 앞선 기록 날들로 · 'w' 그날 그 시각까지로 · 'u' 사용자가 정함(관심 100칸)
         self.lvn = 5                          # '5호가판'(force5·flow5 칸) 호가 수 — 검증은 5(키움 도움말), 관심 100칸 입출강도는 사용자가 1~10
         self.eh = [0] * B_N; self.n_ent = 0   # 그날 나눠 본 진입 금액 칸별 건수(다음 날 기준의 재료)
+        self.pth = None                       # 관심 100칸 기본 조건 '전체'(2026-12-16)일 때만: 세력 매수 가격 장부에 담을 주문 금액 기준(원). None 이면 self.th 그대로
         self.pb = None; self.pbt = [0.0] * 4  # 관심 100칸 '세력 매수 가격'(2026-12-14)만 씀: 가격 → [세력 매수 주문 체결량, 세력 매도 주문 체결량] · 합 [매수 수량, 매수 금액, 매도 수량, 매도 금액]. 검증에서는 None(아무것도 안 함)
 
     def set_hist(self, h):
@@ -201,7 +202,7 @@ class Stock:
                 if th is not None and v >= th: big[2 * i + (0 if buy else 1)] += qty
             if in5 and self.th is not None and v >= self.th:
                 big[8 + (0 if buy else 1)] += qty
-                if fill and self.pb is not None:          # 깔려 있던 세력 주문이 체결됨 — buy(매수 쪽 힘) = 매도 주문이 체결(세력이 판 값), 아니면 매수 주문이 체결(세력이 산 값)
+                if fill and self.pb is not None and (self.pth is None or v >= self.pth):          # 깔려 있던 세력 주문이 체결됨 — buy(매수 쪽 힘) = 매도 주문이 체결(세력이 판 값), 아니면 매수 주문이 체결(세력이 산 값)
                     row = self.pb.setdefault(p, [0.0, 0.0]); k = 1 if buy else 0
                     row[k] += qty; self.pbt[2 * k] += qty; self.pbt[2 * k + 1] += qty * p
 

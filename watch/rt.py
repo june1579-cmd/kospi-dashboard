@@ -1079,7 +1079,12 @@ XL = XRLive()
 #     n = 호가 1~10단계 안의 세력 주문만 셈(기본 10).
 #   입출강도 = 최근 5분 세력 주문의 (매수 진입 + 매도 취소 + 매도 덩어리 체결) ÷ 양쪽 합 — 0~100%, 50% 위면 매수 쪽.
 #   정규장(시간 구분 '0')에만 셈 — 넥스트레이드만 열린 때(08:00~08:50·15:30~20:00)는 값 없음('—'). 검증(xray/)의 잠금 규칙·결과에는 손대지 않는다.
-XB_DEF = {'m': 'p', 'v': 0.05, 'n': 10}
+#   2026-12-16 사용자 "현재 까지 최고점을 기본 조건으로 설정해 세력 입출 체결" → 10분 고점·저점 연구(xray/results/flowpred_2026-12-16.md)에서 가장 높았던 조합을 기본값으로:
+#     'a' 전체(주문 크기 기준 없음) · 입출 = 5호가 안 모든 주문의 판 식(매수 진입 + 매도 취소 + 매도 주문 체결) 300초 · 세력 = 10호가 전체 잔량 매수 쪽 비율의 60초 평균(1초 눈금, 호가가 안 바뀐 초는 앞 값) · 체결 = 최근 300초 실제 체결(그대로).
+#     종목별로 따로 정한 값(p·w·q)은 그대로(사용자 선택 "전체로 바꿈"). 세력 매수 가격(pa)은 '전체'에서도 앞 기본값(평균 거래대금 0.05%) 이상 주문만 담음.
+XB_DEF = {'m': 'a', 'v': 0, 'n': 5}
+XB_OLD = {'m': 'p', 'v': 0.05, 'n': 10}
+XB_FAVG = 60
 XS = {'xs': {}, 'rt': {'m': 0, 'list': [], 'off': []}, 'v': None, 'at': 0.0, 'need': True, 'ok': False}   # rt.m = 1 이면 관리 목록(2026-12-13), 0 이면 아직 못 읽음 → 위쪽 40칸
 
 
@@ -1145,7 +1150,7 @@ class XRBoard(XRLive):
 
     def _new(self, c):
         S_ = self.XA.Stock(c); S_.th_src = 'u'; self.st[c] = S_; self.tq[c] = []; self.bq[c] = deque(); self.rt[c] = None
-        self.cfg[c] = xs_get(c); S_.lvn = self.cfg[c]['n']
+        self.cfg[c] = xs_get(c); S_.lvn = self.cfg[c]['n']; S_.fq = deque()
         S_.pb = {}; seed = self.pa_seed.pop(c, None)            # 2026-12-14 세력 매수 가격 장부(가격 → [세력 매수 주문 체결량, 세력 매도 주문 체결량])
         if isinstance(seed, dict):
             try:
@@ -1158,10 +1163,13 @@ class XRBoard(XRLive):
         with self.lk:
             for c, S_ in self.st.items():
                 o = xs_get(c)
-                if o != self.cfg.get(c): self.cfg[c] = o; S_.lvn = o['n']; S_.ev.clear(); self.sent.pop(c, None)
+                if o != self.cfg.get(c): self.cfg[c] = o; S_.lvn = o['n']; S_.ev.clear(); S_.fq.clear(); self.sent.pop(c, None)
 
     def thr(self, c, S_):
         o = self.cfg.get(c) or XB_DEF
+        a = (self.adv.get(c) or {}).get('adv')
+        S_.pth = None if o['m'] != 'a' else (a * XB_OLD['v'] / 100.0 if a else float('inf'))
+        if o['m'] == 'a': return 1.0
         if o['m'] == 'w': return o['v']
         if o['m'] == 'q':
             md = self.XA.mid(S_.lv) if S_.lv else None
@@ -1188,13 +1196,23 @@ class XRBoard(XRLive):
                 nb += e[9] > 0; ns += e[10] > 0
         fl = lambda b, s_: (b / (b + s_)) if (b + s_) > 0 else None
         tb = sum(x[1] for x in S_.tr if x[0] > t0 - XA.W); ts = sum(x[2] for x in S_.tr if x[0] > t0 - XA.W)
-        f, tot = S_.force(S_.lv, S_.th, top=S_.lvn) if S_.th else (None, {'a': None, 'b': None})
-        rd = lambda x: None if x is None else round(float(x), 3)
         o = self.cfg.get(c) or XB_DEF; a = self.adv.get(c) or {}; q = S_.q
+        if o['m'] == 'a':                 # 전체: 10호가 전체 잔량(미분석 포함) 매수 쪽 비율 — 호가가 바뀐 초마다 하나씩 적어 60초 평균(반 넘게 있어야 값)
+            tot = {s_: sum(sorted(XA.side(S_.lv, s_).items(), reverse=(s_ == 'b'))[i][1] for i in range(min(10, len(XA.side(S_.lv, s_))))) for s_ in ('a', 'b')}
+            d_ = tot['a'] + tot['b']; fq = S_.fq
+            if d_ > 0 and (not fq or fq[-1][0] < t0): fq.append((t0, tot['b'] / d_))
+            while len(fq) > 1 and fq[1][0] <= t0 - XB_FAVG: fq.popleft()             # 창 앞의 마지막 하나는 남김(호가가 안 바뀐 초는 앞 값 그대로)
+            w_ = v_ = 0.0
+            for i_, (ts_, r_) in enumerate(fq):
+                e_ = fq[i_ + 1][0] if i_ + 1 < len(fq) else t0 + 1; d1 = e_ - max(ts_, t0 - XB_FAVG + 1)
+                if d1 > 0: w_ += d1; v_ += r_ * d1
+            f = v_ / w_ if w_ >= XB_FAVG // 2 else None                              # 60초 가운데 30초 넘게 호가를 알 때만
+        else: f, tot = S_.force(S_.lv, S_.th, top=S_.lvn) if S_.th else (None, {'a': None, 'b': None})
+        rd = lambda x: None if x is None else round(float(x), 3)
         return {'t': f'{t0 // 3600:02d}:{t0 % 3600 // 60:02d}:{t0 % 60:02d}', 'fl': rd(fl(sm[8], sm[9])), 'fla': rd(fl(sm[0], sm[1])),
                 'bv': round(sm[8]), 'sv': round(sm[9]), 'nb': nb, 'ns': ns, 'f': rd(f),
                 'sb': None if tot['b'] is None else round(tot['b']), 'sa': None if tot['a'] is None else round(tot['a']),
-                'tr': rd(fl(tb, ts)), 'tc': rd(fl(S_.cum_b, S_.cum_s)), 'th': round(S_.th) if S_.th else None,
+                'tr': rd(fl(tb, ts)), 'tc': rd(fl(S_.cum_b, S_.cum_s)), 'th': None if o['m'] == 'a' else round(S_.th) if S_.th else None,
                 'm': o['m'], 'v': o['v'], 'n': o['n'], 'adv': round(a['adv']) if a.get('adv') else None, 'an': a.get('n'), 'am': a.get('mk'),
                 'ok': round(q['trade_vol'] / q['acml_vol'], 3) if q['acml_vol'] > 0 else None, 'u': rd(S_.u_share(S_.lv)), 'p': XA.mid(S_.lv),
                 'hc': S_.hcls, 'rs': q['resync'], 'fd': 'K' if c in KX['cnt'] else 'U'}
@@ -1226,13 +1244,14 @@ class XRBoard(XRLive):
                 if S_.pb is None: continue
                 try:
                     t = S_.pbt; rows = sorted(S_.pb.items(), key=lambda kv: -(kv[1][0] + kv[1][1]) * kv[0])[:top]; rest = []
-                    if S_.lv is not None and S_.th:
+                    pth = S_.pth if S_.pth is not None else S_.th; pn = XB_OLD['n'] if S_.pth is not None else S_.lvn
+                    if S_.lv is not None and pth:
                         for sd in ('a', 'b'):
                             m = self.XA.side(S_.lv, sd); ps = sorted(m) if sd == 'a' else sorted(m, reverse=True)
-                            for p_ in ps[:S_.lvn]:
-                                q = sum(x[0] for x in S_.ch[sd].get(p_, []) if x[1] == 'n' and x[2] * p_ >= S_.th)
+                            for p_ in ps[:pn]:
+                                q = sum(x[0] for x in S_.ch[sd].get(p_, []) if x[1] == 'n' and x[2] * p_ >= pth)
                                 if q > 0: rest.append([int(p_), round(q) if sd == 'b' else 0, round(q) if sd == 'a' else 0])
-                    out[c] = {'b': [round(t[0]), round(t[1])], 's': [round(t[2]), round(t[3])], 'n': len(S_.pb), 'th': round(S_.th) if S_.th else None, 'lvn': S_.lvn,
+                    out[c] = {'b': [round(t[0]), round(t[1])], 's': [round(t[2]), round(t[3])], 'n': len(S_.pb), 'th': round(pth) if pth and pth != float('inf') else None, 'lvn': pn,
                               'lv': [[int(p_), round(v[0]), round(v[1])] for p_, v in sorted(rows, reverse=True)], 'r': sorted(rest, reverse=True)}
                 except Exception as e: self.on_err(e)
         return out
@@ -2224,6 +2243,7 @@ def xk_basis(c, o=None):
     m_, v_, n_, th = o.get('m'), o.get('v'), o.get('n'), o.get('th')
     won = lambda x: '—' if x is None else (f'{x / 1e8:,.1f}억' if x >= 1e8 else f'{x / 1e4:,.0f}만')
     vv = fnum(v_)
+    if m_ == 'a': return f"전체(기준 없음)·입출 {n_ or '—'}호가 300초·세력 10호가 잔량 60초 평균"
     what = '' if vv is None else f'평균 거래대금 {vv:g}%' if m_ == 'p' else '금액' if m_ == 'w' else f'{vv:,.0f}주' if m_ == 'q' else ''
     return f"{won(th)}{f'({what})' if what else ''}·{n_ or '—'}호가"
 
