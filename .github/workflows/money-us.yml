@@ -1,0 +1,52 @@
+# 돈의 흐름 미국판 — 늦게 나오는 공개 자료 수집(2026-12-16 사용자 요청 "돈의흐름 미국판을 만들어 … 실시간이 아닌 건 별도 칸에 적용기간과 수집시간을 표기").
+#   · 받는 것: ETF 설정·환매(State Street·iShares) · 장외 공매도 거래량·공매도 잔고(FINRA) · 지수 선물 투자자별 포지션(CFTC, 주 2회) · 재무부 계좌·역레포·연준 총자산.
+#     항목마다 '적용 기간'과 '수집 시각'을 붙여 docs/money-us/data/money_us.json 에 담는다(웹판 https://june1579-cmd.github.io/kospi-dashboard/money-us/). 수집·계산은 money_us/collect.py.
+#   · 도는 때(한국 시각): 화~토 06:25(CFTC 05:30·재무부 06:00 공개 뒤) · 화~토 08:25(FINRA 공매도 거래량 08:00 공개 뒤) · 월~금 23:50(ETF 좌수 — 운용사가 미국 아침에 올림).
+#   · 로그인·키 없음(공개 주소만). 한국투자·KRX·금투협을 부르지 않는다 → 다른 수집의 조회 한도와 겹치지 않음. 못 받은 항목은 앞 값을 두고 '이번 수집 실패'로 적는다.
+# 손으로 돌리기: Actions → money-us → Run workflow
+name: money-us
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '25 21 * * 1-5'   # 06:25 KST 화~토
+    - cron: '25 23 * * 1-5'   # 08:25 KST 화~토
+    - cron: '50 14 * * 1-5'   # 23:50 KST 월~금
+  push:
+    branches: [main]
+    paths: ['money_us/collect.py', '.github/workflows/money-us.yml']
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: money-us
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ops/wake/guard.py || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2 pandas==2.3.3 openpyxl==3.1.5
+      - name: 수집
+        run: python money_us/collect.py
+      - name: 저장
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add money_us/data docs/money-us/data
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -q -m "돈의 흐름 미국판 자료 $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; git rebase --abort 2>/dev/null || true; sleep $((i * 5)); done
+          echo "::warning::자료를 올리지 못함(다음 실행이 다시 올림)"
