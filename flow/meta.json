@@ -1043,6 +1043,11 @@
    }
   },
   "calls_now": 19192,
-  "errors_now": 508
+  "errors_now": 508,
+  "rows": 1726,
+  "calls": 22084,
+  "errors": 580,
+  "sides": "x 5초·prog 30초·opt 60초·spread 60초",
+  "spread_rows": 162
  }
 }
