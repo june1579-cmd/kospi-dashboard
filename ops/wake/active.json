@@ -32,10 +32,9 @@
   "usx-rt.yml",
   "usx.yml",
   "watch-rt.yml",
-  "watchdog.yml",
-  "xray.yml"
+  "watchdog.yml"
  ],
- "entries": 81,
+ "entries": 80,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
