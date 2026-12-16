@@ -581,9 +581,10 @@ def main():
         w0 = prv[1]; k_ = 0
         while k_ < 25:
             w0 -= dt.timedelta(days=1); k_ += 1 if is_td(w0) else 0
-        fp_oi = R / 'data' / 'fut_oi_daily.csv'; OC = ['date', 'ym', 'oi', 'vol', 'close', 'src']
+        fp_oi = R / 'data' / 'fut_oi_daily.csv'; OC = ['date', 'ym', 'oi', 'vol', 'close', 'src', 'avg']   # avg = 그날 주간 평균 체결가(거래대금 ÷ 거래량 ÷ 25만원, 2026-12-16 추가)
         fo = pd.read_csv(fp_oi, dtype={'date': str, 'ym': str, 'src': str}, keep_default_na=False, na_values=['']) if fp_oi.exists() else pd.DataFrame(columns=OC)
         fo['ym'] = fo['ym'].fillna('').astype(str)
+        if 'avg' not in fo: fo['avg'] = np.nan
         full = set(fo.loc[fo['src'].isin(['KRX', '휴장']), 'date'])          # 하루 전체(모든 월물)를 받은 날
         have = set(zip(fo['date'], fo['ym'])); add = []
         fpd = TOP / '_deriv' / 'fut_roll_daily.csv.gz'                        # 선물옵션 연구 자료(KRX 월물별 일별)
@@ -599,9 +600,10 @@ def main():
                 for y_, v_ in ((c_.get('ym'), kd_.get('near')), (c_.get('next'), kd_.get('next'))):
                     if y_ and v_ is not None and (kd_['date'], y_) not in have and kd_['date'] >= f'{w0}':
                         add.append({'date': kd_['date'], 'ym': y_, 'oi': v_, 'vol': None, 'close': None, 'src': 'KRX 롤오버칸'}); have.add((kd_['date'], y_))
+        noavg = set(fo.loc[(fo['src'] == 'KRX') & fo['ym'].isin(Y) & fo['avg'].isna() & (fo['date'] >= f'{w0}') & (pd.to_numeric(fo['vol'], errors='coerce') > 0), 'date'])   # 평균가가 없는 날은 한 번 다시 받는다
         need = []; d_ = w0
         while d_ < tdy:
-            if is_td(d_) and f'{d_}' not in full: need.append(d_)
+            if is_td(d_) and (f'{d_}' not in full or f'{d_}' in noavg): need.append(d_)
             d_ += dt.timedelta(days=1)
         if need and os.environ.get('KRX_API_KEY'):
             import requests
@@ -619,16 +621,20 @@ def main():
                     m_ = re.fullmatch(r'코스피200 F (\d{6}) \(주간\)', str(x.get('ISU_NM', '')).strip())
                     if m_ and x.get('PROD_NM') == '코스피200 선물':
                         add = [r_ for r_ in add if not (r_['date'] == f'{d_}' and r_['ym'] == m_.group(1))]
-                        add.append({'date': f'{d_}', 'ym': m_.group(1), 'oi': fi(x.get('ACC_OPNINT_QTY')), 'vol': fi(x.get('ACC_TRDVOL')), 'close': fi(x.get('TDD_CLSPRC')), 'src': 'KRX'}); got = True
+                        v1, a1 = fi(x.get('ACC_TRDVOL')), fi(x.get('ACC_TRDVAL'))
+                        add.append({'date': f'{d_}', 'ym': m_.group(1), 'oi': fi(x.get('ACC_OPNINT_QTY')), 'vol': v1, 'close': fi(x.get('TDD_CLSPRC')), 'src': 'KRX',
+                                    'avg': round(a1 / v1 / 250000, 2) if (v1 and a1) else None}); got = True
                 if got: got_n += 1
                 elif (tdy - d_).days >= 4: add.append({'date': f'{d_}', 'ym': '', 'oi': None, 'vol': None, 'close': None, 'src': '휴장'})   # 오래된 빈 날은 다시 묻지 않게
             if got_n == 0 and need: notes.append(f'선물 월물 미결제: KRX 공개 API 에서 {len(need)}일을 받지 못함(D 일 자료는 D+1 아침) — 그날 값은 장중 기록만')
         if add:
             fo = pd.concat([fo, pd.DataFrame(add, columns=OC)], ignore_index=True)
-            fo = fo.sort_values('src', key=lambda s: s.map({'KRX': 0, '휴장': 1}).fillna(2)).drop_duplicates(['date', 'ym'], keep='first')   # KRX 일별이 롤오버칸 값보다 앞선다
+            fo['_r'] = fo['src'].map({'KRX': 0, '휴장': 1}).fillna(2); fo['_a'] = fo['avg'].isna().astype(int)
+            fo = fo.sort_values(['date', 'ym', '_r', '_a'], kind='stable').drop_duplicates(['date', 'ym'], keep='first').drop(columns=['_r', '_a'])   # KRX 일별이 롤오버칸 값보다, 평균가 있는 줄이 없는 줄보다 앞선다
             fo = fo[fo['date'] >= f'{tdy - dt.timedelta(days=400)}'].sort_values(['date', 'ym'])
             fo.to_csv(fp_oi, index=False, columns=OC)
         kv = {(a.date, a.ym): a.oi for a in fo.itertuples() if a.ym and a.oi == a.oi}
+        kav = {(a.date, a.ym): (float(a.avg), int(float(a.vol))) for a in fo.itertuples() if a.ym and a.src == 'KRX' and a.avg == a.avg and a.vol == a.vol and float(a.vol) > 0}
         live = {}                                                               # (날짜, 월물) → (미결제, '장중 HH:MM')
         for fp in sorted(glob.glob(str(TOP / '_flow' / 'flow' / '*' / '*_money.csv'))):
             dd = os.path.basename(fp)[:10]
@@ -661,6 +667,8 @@ def main():
                    'next': {'ym': Y[2], 'exp': f'{aft[1]}', 'code': aft[0]}, 'roll_week': roll_wk, 'dates': dates,
                    'oi': {y_: [vals.get((dd, y_), (None, ''))[0] for dd in dates] for y_ in Y},
                    'src': [vals.get((dd, Y[1]), (None, ''))[1] for dd in dates],
+                   'avg': {y_: [kav.get((dd, y_), (None, None))[0] for dd in dates] for y_ in Y},     # 그날 주간 평균 체결가(KRX) — 2026-12-16 사용자 요청 "평균값을 낼 수 있는 선물 칸에 전부 표시"
+                   'vol': {y_: [kav.get((dd, y_), (None, None))[1] for dd in dates] for y_ in Y},
                    'base': {'date': f'{prv[1]}', 'oi': bse[0], 'src': bse[1]} if (bse and prv[1] <= tdy) else None,
                    'rolled': cp.get('rolled'), 'rolled_from': {'date': kdp[-5]['date'], 'oi': cp.get('next_d5')} if (len(kdp) >= 5 and cp.get('next_d5') is not None) else None,
                    'krx_last': max((dd for (dd, y_) in kv if y_ in Y), default=None),

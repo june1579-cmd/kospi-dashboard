@@ -87,8 +87,10 @@ def oi_now(k, code):
     if r.get('rt_cd') != '0' or not o: return None
     oi = num(o.get('hts_otst_stpl_qty'))
     if oi is None: return None
+    vol, amt = num(o.get('acml_vol')), num(o.get('acml_tr_pbmn'))       # 누적 거래대금은 천원 단위(2026-12-16 확인: 3월물 15,730,076,050 ÷ 83,832계약 ÷ 25만원 × 1000 = 750.55, 그날 저가~고가 안)
     return {'oi': int(oi), 'chg': (lambda v: None if v is None else int(v))(num(o.get('otst_stpl_qty_icdc'))),
-            'vol': (lambda v: None if v is None else int(v))(num(o.get('acml_vol'))), 'px': num(o.get('futs_prpr'))}
+            'vol': None if vol is None else int(vol), 'px': num(o.get('futs_prpr')),
+            'avg': round(amt * 1000 / vol / 250000, 2) if (vol and amt) else None}   # 그날 평균 체결가(2026-12-16 사용자 요청 — 선물 칸마다 평균가)
 
 
 def idx_now(k, code):

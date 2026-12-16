@@ -539,11 +539,12 @@ function oimInvData(O){var I=O.inv;if(!I)return null;var G=I.groups||['외국인
   var days=(I.days||[]).slice(),net={};G.forEach(function(g){net[g]=((I.net||{})[g]||[]).slice()});put(days,net,I.start,null);
   var W=null;if(I.rw){W={from:I.rw.from,to:I.rw.to,days:I.rw.days.slice(),net:{}};G.forEach(function(g){W.net[g]=(I.rw.net[g]||[]).slice()});put(W.days,W.net,W.from,W.to)}
   return {I:I,G:G,F:F,td:td,days:days,net:net,W:W}}
-function oimInvHtml(O){var d=oimInvData(O);if(!d)return '';var I=d.I,G=d.G,fl=ymLab(I.front_ym),n=d.days.length;
+function oimInvHtml(O){var d=oimInvData(O);if(!d)return '';var I=d.I,G=d.G,fl=ymLab(I.front_ym),n=d.days.length;var IA=invAvg(I.start||'0000');
   var tl=function(k,v,s,c){return '<div class="tile"><span class="k">'+k+'</span><b class="'+(c||'')+'">'+v+'</b><span class="d mut">'+(s||'')+'</span></div>'};
   var o='<h4 class="sm" style="margin:4px 0 4px">투자자별 — '+fl+'이 근월물이 된 뒤('+md(I.start)+'~) 누적 순매수 <span class="mut">(계약, 코스피200 선물 전체)</span></h4><div class="tiles">';
   G.forEach(function(g){var cs=oimSum(d.net[g]),lv=n?d.net[g][n-1]:null,ld=n?d.days[n-1]:null;
-    o+=tl(g,cs==null?'–':sg(cs,0)+'<small>계약</small>',n?((ld===d.td&&d.F?'오늘 '+(lv==null?'–':sg(lv,0))+'(실시간)':md(ld)+' '+(lv==null?'–':sg(lv,0)))+' · '+n+'거래일 누적'):md(I.start)+'(첫 거래일)부터 쌓임',cs==null?'':cl(cs))});
+    var iv=IA&&IA.g[g];
+    o+=tl(g,cs==null?'–':sg(cs,0)+'<small>계약</small>',(n?((ld===d.td&&d.F?'오늘 '+(lv==null?'–':sg(lv,0))+'(실시간)':md(ld)+' '+(lv==null?'–':sg(lv,0)))+' · '+n+'거래일 누적'):md(I.start)+'(첫 거래일)부터 쌓임')+(iv?'<br>평균 매수 '+p2(iv.buy)+' · 매도 '+p2(iv.sell)+' ('+(IA.n===1&&IA.live?'오늘':md(IA.first)+'~')+')':''),cs==null?'':cl(cs))});
   o+='</div>'+(n>1?'<div class="chart" id="oim-inv-ch"></div>':'');
   if(d.W&&d.W.days.length){var W=d.W,tb='<tr><th>투자자</th>'+W.days.map(function(x){return '<th>'+md(x)+'</th>'}).join('')+'<th>합계</th></tr>';
     G.forEach(function(g){var s=oimSum(W.net[g]);tb+='<tr><td>'+g+'</td>'+W.net[g].map(function(v){return '<td class="num">'+(v==null?'–':sg(v,0))+'</td>'}).join('')+'<td class="num"><b>'+(s==null?'–':sg(s,0))+'</b></td></tr>'});
@@ -553,8 +554,34 @@ function oimInvHtml(O){var d=oimInvData(O);if(!d)return '';var I=d.I,G=d.G,fl=ym
 function oimInvChart(O){var h=$('#oim-inv-ch');if(!h)return;var d=oimInvData(O);if(!d||d.days.length<2)return;
   var cum=function(a){var s=0;return a.map(function(v){if(v==null)return null;s+=v;return s})};
   lineChart(h,{dates:d.days.map(function(x){return md(x)}),series:d.G.map(function(g){return {n:g,c:OIMC[g],v:cum(d.net[g])}}),h:170,zero:true,sign:true,dec:0,unit:'계약',labels:true,short:true,title:'투자자별 누적 순매수(계약) — '+md(d.I.start)+'부터'})}
+/* 선물 칸 평균가(2026-12-16 사용자 요청 "상세내역은 지금 판에 두고 정리된 결론은 상단에 롤오버, 하루 증감 등 평균값을 낼 수 있는 선물 칸에 전부 표시").
+   평균 체결가 = 거래대금 ÷ (거래량 × 25만원). 날마다 값은 KRX 일별(주간 거래, D+1 아침), 오늘은 한국투자 실시간(30초). 기간 평균은 거래량 가중. 추정 없음 — 값이 없으면 '–'. */
+function oimAvg(O,y,from,L){var A=(O.avg||{})[y]||[],V=(O.vol||{})[y]||[],s=0,n=0,td=kstToday(),hasT=false,first=null;
+  (O.dates||[]).forEach(function(dd,i){if(dd>=from&&A[i]!=null&&V[i]){s+=A[i]*V[i];n+=V[i];if(dd===td)hasT=true;if(!first)first=dd}});
+  var l=L&&L[y];if(l&&!hasT&&l.avg!=null&&l.vol){s+=l.avg*l.vol;n+=l.vol;if(!first)first=td}
+  return n?{avg:s/n,vol:n,first:first}:null}
+function oimDayAvg(O,y,L){var l=L&&L[y];if(l&&l.avg!=null&&l.vol)return {avg:l.avg,vol:l.vol,live:true,date:kstToday()};
+  var A=(O.avg||{})[y]||[],V=(O.vol||{})[y]||[];for(var i=(O.dates||[]).length-1;i>=0;i--)if(A[i]!=null)return {avg:A[i],vol:V[i],live:false,date:O.dates[i]};return null}
+function invAvg(from){var FP=(D&&D.fut_px)||{},G=['외국인','기관 합계','개인'],acc={},td=kstToday(),T=RT.tick,LG=(T&&T.date===td&&T.fut&&T.fut.gross)?T.fut.gross:null,n=0,first=null;
+  G.forEach(function(g){acc[g]={bq:0,ba:0,sq:0,sa:0}});
+  var add=function(dd,gg){if(!gg)return;n++;if(!first||dd<first)first=dd;G.forEach(function(g){var v=gg[g];if(!v)return;if(v.buy!=null&&v.bq){acc[g].bq+=v.bq;acc[g].ba+=v.buy*v.bq}if(v.sell!=null&&v.sq){acc[g].sq+=v.sq;acc[g].sa+=v.sell*v.sq}})};
+  (FP.days||[]).forEach(function(x){if(x.date>=from&&!(LG&&x.date===td))add(x.date,x.g)});if(LG)add(td,LG);
+  if(!n)return null;var o={n:n,first:first,live:!!LG,g:{}};G.forEach(function(g){var a=acc[g];o.g[g]={buy:a.bq?a.ba/a.bq:null,sell:a.sq?a.sa/a.sq:null}});return o}
+function p2(v){return v==null?'–':f(v,2)}
+function oimSumHtml(O,L,d,cur,day,sl,pl){var ln=[],RP=D.roll_px,l=L&&L[O.subject.ym],px=l&&l.px!=null?l.px:null,W=RP&&RP.week;
+  if(!O.roll_week&&W&&RP.next===O.subject.ym&&RP.ym===O.prev.ym){var cmp='';
+    if(px!=null&&W.next_lo!=null&&W.next_hi!=null)cmp=' · 지금 '+sl+' '+p2(px)+(px<W.next_lo?' — 롤오버 평균 매수가보다 <span class="dn">'+f(W.next_lo-px,2)+' 낮음</span>':(px>W.next_hi?' — 롤오버 평균 매수가보다 <span class="up">'+f(px-W.next_hi,2)+' 높음</span>':' — 롤오버 평균 매수가 범위 안'));
+    ln.push('<b>롤오버</b> '+pl+' → '+sl+' '+rct(O.rolled)+'계약 · 평균 매수가('+sl+') <b>'+p2(W.next_lo)+' ~ '+p2(W.next_hi)+'</b> · 평균 매도가('+pl+') '+p2(W.near_lo)+' ~ '+p2(W.near_hi)+cmp)}
+  if(O.base&&cur!=null){var st=O.inv&&O.inv.start?O.inv.start:O.base.date,pa=oimAvg(O,O.subject.ym,st,L);
+    ln.push('<b>만기 뒤 더 쌓인 물량</b> <span class="'+cl(cur-O.base.oi)+'">'+sg(cur-O.base.oi,0)+'계약</span> ('+md(O.base.date)+' 마감 '+rct(O.base.oi)+' → '+rct(cur)+') · 그동안 '+sl+' 평균 체결가 <b>'+(pa?p2(pa.avg):'–')+'</b>'+(pa?' <span class="mut">('+md(pa.first)+'~, 거래량 '+rct(pa.vol)+'계약 가중)</span>':''))}
+  var da=oimDayAvg(O,O.subject.ym,L);
+  ln.push('<b>'+(da&&da.live?'오늘':'하루')+'</b> 증감 <span class="'+(day==null?'':cl(day))+'">'+(day==null?'–':sg(day,0)+'계약')+'</span> · '+(da?(da.live?'오늘':md(da.date))+' '+sl+' 평균 체결가 <b>'+p2(da.avg)+'</b> <span class="mut">(거래량 '+rct(da.vol)+'계약)</span>':sl+' 평균 체결가 –')+(px!=null?' · 지금 '+p2(px):''));
+  var ia=invAvg(O.inv&&O.inv.start?O.inv.start:'0000');
+  if(ia)ln.push('<b>투자자별 평균 매수가 / 매도가</b> '+['외국인','기관 합계','개인'].map(function(g){var v=ia.g[g];return g+' '+p2(v.buy)+' / '+p2(v.sell)}).join(' · ')+' <span class="mut">('+(ia.n===1&&ia.live?'오늘 실시간':md(ia.first)+'~ '+ia.n+'거래일'+(ia.live?', 오늘 실시간 포함':''))+' · 코스피200 선물 전 월물 합계)</span>');
+  else ln.push('<b>투자자별 평균 매수가 / 매도가</b> <span class="mut">12/16부터 그날 최종값을 쌓는 중 — 장중에는 실시간 값이 오면 표시</span>');
+  return '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:2px 0 12px;background:var(--bg);font-size:13.5px;line-height:1.75"><div class="mut sm" style="margin-bottom:2px">정리 — 선물 평균가 <span class="mut">(평균 체결가 = 거래대금 ÷ (거래량 × 25만원) · 상세는 「3. 누가 사고 누가 팔았나」의 롤오버 칸)</span></div>'+ln.map(function(x){return '<div>'+x+'</div>'}).join('')+'</div>'}
 function drawOim(){var card=$('#oim-card');if(!card)return;var d=oimData();if(!d){card.hidden=true;return}card.hidden=false;
-  var O=d.O,L=d.L,TF=(RT.tick&&RT.tick.fut)?JSON.stringify(RT.tick.fut.ct)+RT.tick.date:'',key=(L?L._asof:'')+'|'+d.dates.length+'|'+(card.clientWidth||0)+'|'+D.built+'|'+TF;if(key===OIMK)return;OIMK=key;
+  var O=d.O,L=d.L,TF=(RT.tick&&RT.tick.fut)?JSON.stringify(RT.tick.fut.ct)+JSON.stringify(RT.tick.fut.gross||'')+RT.tick.date:'',key=(L?L._asof:'')+'|'+d.dates.length+'|'+(card.clientWidth||0)+'|'+D.built+'|'+TF;if(key===OIMK)return;OIMK=key;
   var sl=ymLab(O.subject.ym),pl=ymLab(O.prev.ym),nl=ymLab(O.next.ym),sv=d.ser[O.subject.ym],pv=d.ser[O.prev.ym],nv=d.ser[O.next.ym],i=lastI(sv),cur=i<0?null:sv[i],dd=i<0?null:d.dates[i];
   var j=-1;for(var k=i-1;k>=0;k--)if(sv[k]!=null){j=k;break}
   var src=i<0?'':(d.src[i]||''),live=src.indexOf('실시간')===0,lc=live?L[O.subject.ym]:null;
@@ -562,13 +589,14 @@ function drawOim(){var card=$('#oim-card');if(!card)return;var d=oimData();if(!d
   var at=dd?(src==='KRX'?md(dd)+' 마감(KRX)':md(dd)+' '+src):'–';
   var sw=new Date(Date.parse(O.subject.exp+'T00:00:00Z')-6*864e5).toISOString().slice(0,10);
   var tl=function(k,v,s,c){return '<div class="tile"><span class="k">'+k+'</span><b class="'+(c||'')+'">'+v+'</b><span class="d mut">'+(s||'')+'</span></div>'};
-  var o=oimInvHtml(O)+'<h4 class="sm" style="margin:14px 0 4px">월물별 미결제 <span class="mut">(계약 — '+pl+'·'+sl+'·'+nl+')</span></h4><div class="tiles">'+tl(sl+' 미결제',rct(cur)+'<small>계약</small>',at+(O.base&&cur!=null&&dd>O.base.date?' · '+pl+' 만기일('+md(O.base.date)+') 마감 '+rct(O.base.oi)+'보다 '+sg(cur-O.base.oi,0):''))
-    +tl('하루 증감',day==null?'–':sg(day,0)+'<small>계약</small>',lc&&lc.chg!=null?'전날 마감보다(실시간)':(j>=0?md(d.dates[j])+' → '+md(dd):''),day==null?'':cl(day));
+  var RP=D.roll_px,RW=RP&&RP.week,stA=O.inv&&O.inv.start?O.inv.start:(O.base?O.base.date:'0000'),pa=oimAvg(O,O.subject.ym,stA,L),da=oimDayAvg(O,O.subject.ym,L),na=oimDayAvg(O,O.next.ym,L);
+  var o=oimSumHtml(O,L,d,cur,day,sl,pl)+oimInvHtml(O)+'<h4 class="sm" style="margin:14px 0 4px">월물별 미결제 <span class="mut">(계약 — '+pl+'·'+sl+'·'+nl+')</span></h4><div class="tiles">'+tl(sl+' 미결제',rct(cur)+'<small>계약</small>',at+(O.base&&cur!=null&&dd>O.base.date?' · '+pl+' 만기일('+md(O.base.date)+') 마감 '+rct(O.base.oi)+'보다 '+sg(cur-O.base.oi,0):'')+(pa?'<br>평균 체결가 '+p2(pa.avg)+' ('+md(pa.first)+'~, 거래량 가중)':''))
+    +tl('하루 증감',day==null?'–':sg(day,0)+'<small>계약</small>',(lc&&lc.chg!=null?'전날 마감보다(실시간)':(j>=0?md(d.dates[j])+' → '+md(dd):''))+(da?'<br>'+(da.live?'오늘':md(da.date))+' 평균 체결가 '+p2(da.avg):''),day==null?'':cl(day));
   if(O.roll_week){var rf=O.rolled_from,rn=(rf&&cur!=null)?cur-rf.oi:null;o+=tl(sl+'로 넘어오는 물량',rct(rn)+'<small>계약</small>',rf?'만기 주간 '+md(rf.date)+' '+rct(rf.oi)+' → '+rct(cur):'5거래일 전 값 확인 불가')}
-  else o+=tl(pl+' → '+sl+' 롤오버로 넘어온 물량',rct(O.rolled)+'<small>계약</small>',(O.rolled_from&&O.base)?md(O.rolled_from.date)+' '+rct(O.rolled_from.oi)+' → 만기일 '+md(O.base.date)+' '+rct(O.base.oi):'확인 불가');
-  o+=tl(nl+' 미결제',ni<0?'–':rct(nv[ni])+'<small>계약</small>',(ni<0?'':md(d.dates[ni])+(d.src[ni]==='KRX'?' 마감':' '+(d.src[ni]||''))+' · ')+'다음에 쌓일 월물 · '+md(sw)+'(만기 주간)부터 이 칸이 '+nl+'로 바뀜')+'</div><div class="chart" id="oim-ch"></div>';
-  var n=d.dates.length,tb='<tr><th>날짜</th><th>'+pl+'</th><th>'+sl+'</th><th>'+nl+'</th><th class="l">값</th></tr>';
-  for(var q=n-1;q>=Math.max(0,n-8);q--)tb+='<tr><td>'+md(d.dates[q])+'</td><td class="num">'+rct(pv[q])+'</td><td class="num"><b>'+rct(sv[q])+'</b></td><td class="num">'+rct(nv[q])+'</td><td class="l mut">'+(d.src[q]==='KRX'?'KRX 마감':(d.src[q]||'–'))+'</td></tr>';
+  else o+=tl(pl+' → '+sl+' 롤오버로 넘어온 물량',rct(O.rolled)+'<small>계약</small>',((O.rolled_from&&O.base)?md(O.rolled_from.date)+' '+rct(O.rolled_from.oi)+' → 만기일 '+md(O.base.date)+' '+rct(O.base.oi):'확인 불가')+((RW&&RP.next===O.subject.ym)?'<br>롤오버 평균 매수가 '+p2(RW.next_lo)+' ~ '+p2(RW.next_hi)+' · 매도가('+pl+') '+p2(RW.near_lo)+' ~ '+p2(RW.near_hi):''));
+  o+=tl(nl+' 미결제',ni<0?'–':rct(nv[ni])+'<small>계약</small>',(ni<0?'':md(d.dates[ni])+(d.src[ni]==='KRX'?' 마감':' '+(d.src[ni]||''))+' · ')+'다음에 쌓일 월물 · '+md(sw)+'(만기 주간)부터 이 칸이 '+nl+'로 바뀜'+(na?'<br>'+(na.live?'오늘':md(na.date))+' 평균 체결가 '+p2(na.avg)+' (거래량 '+rct(na.vol)+'계약)':''))+'</div><div class="chart" id="oim-ch"></div>';
+  var n=d.dates.length,tb='<tr><th>날짜</th><th>'+pl+'</th><th>'+sl+'</th><th>'+nl+'</th><th>'+sl+' 평균 체결가</th><th class="l">값</th></tr>',SA=(O.avg||{})[O.subject.ym]||[];
+  for(var q=n-1;q>=Math.max(0,n-8);q--)tb+='<tr><td>'+md(d.dates[q])+'</td><td class="num">'+rct(pv[q])+'</td><td class="num"><b>'+rct(sv[q])+'</b></td><td class="num">'+rct(nv[q])+'</td><td class="num">'+(function(){var k=(O.dates||[]).indexOf(d.dates[q]);if(k>=0&&SA[k]!=null)return p2(SA[k]);return (d.dates[q]===kstToday()&&lc&&lc.avg!=null)?p2(lc.avg):'–'})()+'</td><td class="l mut">'+(d.src[q]==='KRX'?'KRX 마감':(d.src[q]||'–'))+'</td></tr>';
   o+='<div class="tw"><table>'+tb+'</table></div>';   /* 투자자별은 2026-12-10 사용자 요청으로 칸 맨 위(위 o 첫머리) */
   $('#oim-h').textContent=sl+'로 쌓이는 물량';
   $('#oim-sub').textContent=(O.roll_week?'만기 주간 — 롤오버를 받는 차월물':'근월물')+' · 월물이 바뀌면 저절로 다음 월물로 바뀜';
