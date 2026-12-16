@@ -6,10 +6,10 @@
   "IDX5|dBA|c1|buy|rule": false
  },
  "probs": {
-  "IDX20|all|ens": 0.784,
-  "IDX10|all|ens": 0.775,
-  "IDX5|all|ens": 0.916,
-  "FUT3|all|ens": 0.629,
-  "FUT1|all|ens": 0.553
+  "IDX20|all|ens": 0.628,
+  "IDX10|all|ens": 0.72,
+  "IDX5|all|ens": 0.691,
+  "FUT3|all|ens": 0.53,
+  "FUT1|all|ens": 0.68
  }
 }
