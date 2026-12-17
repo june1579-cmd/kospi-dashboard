@@ -762,6 +762,53 @@ def main():
                     print('도전자 J-1211-L1', tk, col, var, ab, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1')) for k, v_ in o['segs'].items()}, flush=True)
         res['fo_width'] = LR
     except Exception as e: print('J-1211-L1 시험 실패', repr(e)[:300], flush=True)
+    # 도전자 J-1215-L1(2026-12-17 검증단, 대시보드 연구소 제안): 09:10판 하루 고가·저가 80% 범위에 '09:05 까지 이미 본 고가·저가'를 반영.
+    #   본 값 = 대상일 KODEX200 1분봉(reach-bars, 09:00~09:04 봉)의 고가·저가 × (지수 종가 ÷ ETF 종가) 를 전날 지수 종가 대비 %로(reach/intra.py table 과 같은 비율 잡기).
+    #   (가) 최소안: 고가 범위 아래 끝 = 본 고가, 위 끝·가운데는 본 고가 아래로 내려가지 않게 / 저가 범위 위 끝 = 본 저가, 아래 끝·가운데는 본 저가 위로 올라가지 않게.
+    #   (다) 대조: 본 값을 넘어선 쪽만 자름(고가 아래 끝 = max(아래 끝, 본 고가) 등 — 폭만 줄어듦).  (나) 남은 장 분포안은 이번에 하지 않음(09:05 칸 모형이 판 자료에 없음).
+    #   점수 = 잠금 기준 score.range 구간 점수. 1분봉 이력(약 1년)이라 '관찰' 등급만(rule_short): 전체 개선 ≥ min_imp·p < p·날 수 ≥ min_days_short·앞뒤 절반 모두 + · 포함률 78~82%.
+    #   판이 계산되는 09:05 에 아는 값만 씀(09:05 전 봉). 08:50판은 본 값이 없어 대상 아님.
+    try:
+        from reach.intra import rd_bars
+        etf = rd_bars(a.bars, 'etf'); posD = {d: i for i, d in enumerate(idx)}; cD = D['c'].to_numpy(float)
+        SH = np.full(n, np.nan); SL = np.full(n, np.nan); K_last = None
+        for d, e in sorted(etf.groupby('date'), key=lambda x: x[0]):
+            i = posD.get(d)
+            if i is None or i == 0 or np.isnan(cD[i]) or np.isnan(cD[i - 1]): continue
+            e = e.sort_values('time'); k_ = None
+            if len(e) > 300 and e.time.iloc[-1] >= '152000': k_ = cD[i] / float(e.c.iloc[-1]); K_last = k_
+            elif len(e) > 300 and e.time.iloc[-1] >= '151500' and K_last: k_ = K_last
+            bf = e[e.time < '090500']
+            if k_ is None or not len(bf): continue
+            SH[i - 1] = 100 * (float(bf.h.max()) * k_ / cD[i - 1] - 1); SL[i - 1] = 100 * (float(bf.l.min()) * k_ / cD[i - 1] - 1)   # 행 i-1 = 대상일 i
+        gapv = D['S_gap'].to_numpy(float); cc = C['challenger']; PS = dict(note='J-1215-L1. imp = 지금 09:10판 범위 대비 새 범위의 구간 점수 개선 %(양수 = 새 범위가 나음). cover0·cover1 = 바꾸기 전·후 80% 범위 포함률(%). width = 평균 폭(%p).',
+                                                                          n_seen=int((~np.isnan(SH)).sum()), rows={})
+        for side in ('up', 'dn'):
+            if ('post', side) not in W: continue
+            Q = W[('post', side)]['Q']; y = Y[side]; s = SH if side == 'up' else SL; lo, md, hi = Q[:, 0], Q[:, 1], Q[:, 2]
+            isc = lambda L_, H_: (H_ - L_) + (2 / 0.2) * np.maximum(L_ - y, 0) + (2 / 0.2) * np.maximum(y - H_, 0)
+            okd = ~np.isnan(s) & ~np.isnan(lo) & ~np.isnan(y); b0 = np.where(okd, isc(lo, hi), np.nan)
+            for var, vnm in (('min', '(가) 본 값으로 범위 끝 맞추기'), ('clip', '(다) 본 값을 넘은 쪽만 자르기')):
+                if side == 'up': L1 = s if var == 'min' else np.maximum(lo, s); H1 = np.maximum(hi, s)
+                else: H1 = s if var == 'min' else np.minimum(hi, s); L1 = np.minimum(lo, s)
+                b1 = np.where(okd, isc(L1, H1), np.nan); ii = np.where(okd)[0]; half = ii[len(ii) // 2] if len(ii) else 0
+                o = dict(name=f'09:10판 범위에 09:05 본 {"고가" if side == "up" else "저가"} 반영 — {vnm}', board=BOARD['post'], target=f'{"고가" if side == "up" else "저가"} 80% 범위', why='본 값을 쓰지 않아 있을 수 없는 칸에 범위를 두는지(J-1215-L1)', segs={})
+                for sn, m in (('시험한 날 전체', okd), ('앞 절반', okd & (np.arange(n) < half)), ('뒤 절반', okd & (np.arange(n) >= half)), ('|갭|>1% 인 날', okd & (np.abs(gapv) > 1))):
+                    x_ = stage(b1, b0, m, L=5)
+                    if x_:
+                        x_['cover0'] = rn(100 * np.mean((y[m] >= lo[m]) & (y[m] <= hi[m])), 1); x_['cover1'] = rn(100 * np.mean((y[m] >= L1[m]) & (y[m] <= H1[m])), 1)
+                        x_['width0'] = rn(float(np.mean(hi[m] - lo[m])), 2); x_['width1'] = rn(float(np.mean(H1[m] - L1[m])), 2); o['segs'][sn] = x_
+                    else: o['segs'][sn] = dict(n=int(m.sum()), note='40일 미만 — 점수 안 냄')
+                s_ = o['segs'].get('시험한 날 전체') or {}; f_ = o['segs'].get('앞 절반') or {}; k2 = o['segs'].get('뒤 절반') or {}
+                good = (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']
+                        and (f_.get('imp') or -1) > 0 and (k2.get('imp') or -1) > 0 and 78 <= (s_.get('cover1') or 0) <= 82)
+                o['verdict'] = '관찰 · 유망' if good else '관찰 · 뚜렷하지 않음'
+                j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target=o['target'], full=False, verdict=o['verdict']))
+                XC[f'ch|{j}|ix'] = idx.astype(str); XC[f'ch|{j}|b0'] = b0; XC[f'ch|{j}|b1'] = b1
+                res['chall'].append(o); PS['rows'][f'{side}|{var}'] = o
+                print('도전자 J-1215-L1', side, var, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1')) for k, v_ in o['segs'].items()}, flush=True)
+        res['post_seen'] = PS
+    except Exception as e: print('J-1215-L1 시험 실패', repr(e)[:300], flush=True)
     # 완충 계수 정하기(잠금 기준 judge/criteria.json 의 stabilizer)
     sc_ = C['stabilizer']; use = {}
     for key, seg_nm, grade in (('pre>b0810', '1분봉 시기(08:10판 있는 날)', 'obs'), ('eve>b2010', '20:10판 있는 날', 'obs'), ('pre>fo', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('fo>post', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('eve>pre', '보류(2021-06~)', 'ver')):
