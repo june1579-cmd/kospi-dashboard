@@ -1,6 +1,6 @@
 {
- "built_at": "2026-12-18T06:42:54+09:00",
- "trigger": "workflow_dispatch 41 21 * * *",
+ "built_at": "2026-12-18T07:08:54+09:00",
+ "trigger": "workflow_dispatch 7 22 * * *",
  "marker": "2026-12-17T19:33:22+09:00 저녁",
  "request_applied": false,
  "ok": true,
@@ -10,18 +10,10 @@
  "kr_last_session": "2026-12-17",
  "stale": [],
  "changed": [
-  "미국 하이일드 스프레드 3.91→3.89(12.16)",
-  "SOX 고점 대비 -35.97→-30.44(12.17)",
-  "미국 10년물 금리 4.84%→4.90%(12.16)",
-  "미국 하이일드 스프레드 3.91%→3.89%(12.16)",
-  "WTI 유가 78.34달러→80.63달러(12.17)"
+  "WTI 유가 80.63달러→80.62달러(12.17)"
  ],
  "files_changed": [
-  "thresholds",
-  "indicators",
-  "market",
   "macro",
-  "history",
   "runs"
  ],
  "files": {
@@ -30,10 +22,10 @@
   "market": "a9f6a2e8d2b02306034a9a4e27c07de6bcd155f7515d45ef9632a8f301ef7b41",
   "margin": "20a0f46f653bf68eba3fd3df80c4a608951fc905fa567197981940baf93dabd6",
   "forced": "cb72c097ec1917420594ea716bb1056ec79720b6ecfc56c2ec827b708994ff8d",
-  "macro": "aebbd8d19f2a4489c2f51332d9d1e58b3ab8f0c3aaf47bce1b785c0f40a3da80",
+  "macro": "e77220c579f1484a96ad855fb8b64bfdc2d34d59a83855c44222adb548e3ebf7",
   "events": "16068f795467bef836b685b6350a5c06e933284be0ad7872ecc3d6010f23ba47",
   "history": "017cd1b7679337c6f8b21a8d442a3af0d41436dad02b0146a1daa3945db1f075",
-  "runs": "be12713109b4e3c33527488d33031c81643c60b41bc537b866d2e1e80bdb8a0d",
+  "runs": "3c63eb6f745355d07962bda6abcc49426989b1e164cdc6bf462e5735ee159e58",
   "news": "e468274f7c3a8ef23da8ae733b609e0e4677693ec8c2ec5f0fa388aa390a1a55",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
