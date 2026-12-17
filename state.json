@@ -1,6 +1,6 @@
 {
  "v": 2,
- "asof": "2026-12-17 15:50 KST",
+ "asof": "2026-12-17 18:08 KST",
  "complete": "2026-12-16",
  "partial": [
   "2026-12-17"
@@ -167,22 +167,21 @@
   "2026-12-17": [
    "NVDA",
    "QQQ",
-   "SOXX"
+   "SOXX",
+   "SPY"
   ]
  },
  "wrote": [
-  "x 2026-12-16",
   "x 2026-12-17",
-  "d 2026-12-16",
   "d 2026-12-17"
  ],
  "short": [],
  "late_dropped": 0,
  "mixed_check": {
-  "compared": 2281,
-  "changed": 2230
+  "compared": 0,
+  "changed": 0
  },
- "calls": 187,
+ "calls": 64,
  "errors": 0,
  "syms": [
   "QQQ",
