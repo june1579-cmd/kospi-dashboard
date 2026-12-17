@@ -14,6 +14,9 @@ src: live   = 수집 작업이 그날 실시간으로 쌓아 화면에 보인 �
   · mix = 그날 화면 값(live)에 세력 체결이 비거나 반도 안 될 때(수집 작업 장부가 장중에 지워졌던 날 — 2026-12-16 엑스게이트·아이씨티케이) 다시 돌린 값과 값마다 큰 쪽으로 합침.
   · 평균 거래대금: 중계 q 글 xf.adv → 없으면 st.xb.advv(2026-12-16~) → 없으면 --adv '{"종목": 원}'(작업 기록의 '평균 거래대금' 줄 값).
 
+  · fx = 그날 입출·세력·체결강도 추이(2026-12-18 사용자 "장마감뒤 그래프 표기 오류" — 자정이 지나 그날이 '지난 날'이 되면 자세히 창의 추이 그래프가 사라졌음)
+    {t0 분, s 눈금(분), fl 입출강도 %, f 세력강도 %, tr 체결강도 %, -1 = 없음} — 중계의 수집 작업 추이(sx 글, 20시간 치)에서 그날 분만. 예약 때마다 분마다 합침(새 값 우선),
+    최근 FX_KEEP 날만 남김. 다시 돌린 날(replay)에는 없음(원문으로 다시 만들지 않음 — 추정으로 채우지 않음).
   · px = 그날 가격 선(2026-12-16 사용자 "다른 날짜를 선택하면 날짜 별로 그래프를 그려") — 판의 오늘 선과 같은 꼴 {x0, x1, t0, s, b 전날 종가, v 2분 눈금 등락(만분율) 차이}.
     live 는 중계의 오늘 선(sa 글) 그대로, 다시 돌린 날은 체결 원문의 분별 마지막 체결가 + 원문 첫 체결 줄의 (체결가 − 전일 대비)로 전날 종가.
 
@@ -31,6 +34,7 @@ OUT = os.path.join(ROOT, 'docs', 'watch', 'data', 'vph')
 RELAY = (os.environ.get('RT_RELAY_URL') or 'https://kospi-rt-relay.june1579.workers.dev').rstrip('/')
 CH = os.environ.get('WATCH_CH') or 'watch'
 KEEP = 60                       # 종목마다 남길 날 수
+FX_KEEP = 20                    # 2026-12-18 입출·세력·체결강도 추이(fx)를 남길 최근 날 수(파일 크기 — 하루 약 6KB)
 KST = timezone(timedelta(hours=9))
 ARR = ('p', 'v', 'b', 's', 'fb', 'fs')
 
@@ -64,6 +68,45 @@ def merge_max(a, b):
     out['ac'] = max(a.get('ac') or 0, b.get('ac') or 0) or None
     fr = [x for x in (a.get('fr'), b.get('fr')) if x]; out['fr'] = min(fr) if fr else None
     return out
+
+
+def fx_day(it, day):
+    """수집 작업 추이(sx 한 종목: t0·s·fl·f·tr, -1 = 없음) 가운데 그날(한국 시각 0~24시) 분만 → fx. 값이 두 개도 안 되면 None"""
+    try:
+        t0, st = int(it['t0']), max(1, int(it['s'])); A = [it.get(k) or [] for k in ('fl', 'f', 'tr')]
+        d0 = int(datetime.strptime(day, '%Y-%m-%d').replace(tzinfo=KST).timestamp() // 60)
+        val = lambda a, j: int(a[j]) if j < len(a) and a[j] is not None and a[j] >= 0 else -1
+        idx = [j for j in range(len(A[0])) if d0 <= t0 + j * st < d0 + 1440 and max(val(a, j) for a in A) >= 0]
+        if len(idx) < 2: return None
+        a_, b_ = idx[0], idx[-1] + 1
+        return dict({'t0': t0 + a_ * st, 's': st}, **{k: [val(a, j) for j in range(a_, b_)] for k, a in zip(('fl', 'f', 'tr'), A)})
+    except (KeyError, TypeError, ValueError): return None
+
+
+def fx_map(fx):
+    """fx → {분: [fl, f, tr]} (-1 = 없음)"""
+    out = {}
+    try:
+        for j in range(len(fx['fl'])):
+            v = [(fx.get(k) or [])[j] if j < len(fx.get(k) or []) else -1 for k in ('fl', 'f', 'tr')]
+            if max(v) >= 0: out[int(fx['t0']) + j * int(fx['s'])] = v
+    except (KeyError, TypeError, ValueError): pass
+    return out
+
+
+def fx_merge(old, new):
+    """분마다 합침 — 새 값(≥0)이 있으면 새 값, 없으면 앞 값. 눈금은 둘 중 촘촘한 쪽"""
+    a, b = fx_map(old), fx_map(new)
+    if not b: return old
+    for m, v in b.items():
+        if m in a: a[m] = [v[k] if v[k] >= 0 else a[m][k] for k in range(3)]
+        else: a[m] = v
+    st = min(int(x['s']) for x in (old, new) if x and x.get('s'))
+    ms = sorted(a); t0 = ms[0]; n = (ms[-1] - t0) // st + 1; arr = [[-1] * n for _ in range(3)]
+    for m in ms:
+        j = (m - t0) // st
+        if (m - t0) % st == 0 or arr[0][j] < 0: arr[0][j], arr[1][j], arr[2][j] = a[m]
+    return {'t0': t0, 's': st, 'fl': arr[0], 'f': arr[1], 'tr': arr[2]}
 
 
 class Store:
@@ -113,7 +156,17 @@ class Store:
                 new = merge_max(old, new); new.update(src=keep, at=at, th=it.get('th') or old.get('th'))
                 if px: new['px'] = px
                 if all(old.get(k) == new.get(k) for k in ARR) and old.get('src') == keep and old.get('px') == new.get('px'): return 'same'
+        if old and old.get('fx') and not new.get('fx'): new['fx'] = old['fx']          # 2026-12-18 추이는 따로 합침(put_fx) — 칸을 새로 써도 남김
         f['days'][day] = new; self.changed.add(c); return 'put'
+
+    def put_fx(self, c, day, fx):
+        """그날 칸(이미 있는 날만)에 추이 합치기"""
+        if not fx: return 'none'
+        d = self.code(c)['days'].get(day)
+        if not d: return 'noday'
+        m = fx_merge(d.get('fx'), fx) if d.get('fx') else fx
+        if m == d.get('fx'): return 'same'
+        d['fx'] = m; self.changed.add(c); return 'fx'
 
     def save(self):
         os.makedirs(self.out, exist_ok=True); idx = {}
@@ -122,6 +175,8 @@ class Store:
             if c != 'index': self.code(c)
         for c, f in self.files.items():
             for d in sorted(f['days'])[:-KEEP]: f['days'].pop(d, None); self.changed.add(c)
+            for d in sorted(f['days'])[:-FX_KEEP]:
+                if 'fx' in f['days'][d]: f['days'][d].pop('fx', None); self.changed.add(c)
             if not f['days']: continue
             idx[c] = sorted(f['days'])
             if c in self.changed:
@@ -139,6 +194,8 @@ class Store:
 def snapshot(store):
     """중계가 기억한 오늘 표(vpa 전부 + vp 고른 종목) → live"""
     j = get(f'/last?ch={CH}'); n = defaultdict(int); q = j.get('q') or {}; pa = q.get('pa') or {}
+    sx = j.get('sx') if isinstance(j.get('sx'), dict) else {}; sxi = sx.get('items') or {}; nfx = defaultdict(int)
+    if sx and time.time() * 1000 - (sx.get('ts') or 0) > 26 * 3600e3: sxi = {}
     for c, v in ((((q.get('st') or {}).get('xb') or {}).get('advv')) or {}).items(): store.note_adv(c, v, q.get('date'))
     for c, v in (q.get('xf') or {}).items():
         if isinstance(v, dict) and v.get('adv'): store.note_adv(c, v['adv'], q.get('date'))
@@ -152,8 +209,9 @@ def snapshot(store):
             sa = j.get('sa') or {}; sx_ = (sa.get('items') or {}).get(c)
             if sa.get('date') == m['date'] and isinstance(sx_, dict) and sx_.get('v') and sx_.get('b'): it['px'] = {k: sx_.get(k) for k in ('x0', 'x1', 't0', 's', 'b', 'v')}
             n[store.put(c, m['date'], it, 'live')] += 1
+            if isinstance(sxi.get(c), dict): nfx[store.put_fx(c, m['date'], fx_day(sxi[c], m['date']))] += 1
         log(key, m.get('date'), m.get('at'), '종목', len(m.get('items') or {}))
-    log('저장(live)', dict(n)); return n
+    log('저장(live)', dict(n), '· 추이(fx)', dict(nfx)); return n
 
 
 # ───────────────────────── 다시 돌리기 ─────────────────────────
@@ -375,6 +433,24 @@ def selftest():
         ok(s.put('P', '2026-12-15', dict(a), 'live') == 'same' and s.code('P')['days']['2026-12-15'].get('px') == px, '가격 선이 없는 live 가 다시 와도 가격 선은 남음')
         ok(it.get('p') == [10100, 10000] and it.get('v') == [25, 30] and it.get('b') == [25, 0] and it.get('s') == [0, 30] and it.get('ac') == 55 and err == 0, f'다시 돌린 표 {it}')
     except Exception as e: ok(False, f'다시 돌리기 {type(e).__name__} {e}')
+    # 2026-12-18 추이(fx)
+    d0 = int(datetime(2026, 12, 17, tzinfo=KST).timestamp() // 60)
+    sxi = {'t0': d0 - 60, 's': 2, 'fl': [50] * 30 + [-1] * 300 + [51, 52, -1, 53] + [-1] * 300, 'f': [40] * 30 + [-1] * 300 + [-1, 60, -1, 61] + [-1] * 300, 'tr': [-1] * 634}
+    fx = fx_day(sxi, '2026-12-17')
+    ok(fx and fx['t0'] == d0 - 60 + 330 * 2 and fx['s'] == 2 and fx['fl'] == [51, 52, -1, 53] and fx['f'] == [-1, 60, -1, 61] and fx['tr'] == [-1] * 4, f'그날 분만 꺼냄(앞날 분 버림) {fx}')
+    ok(fx_day(dict(sxi, fl=[-1] * 634, f=[-1] * 634), '2026-12-17') is None and fx_day({'t0': 'x'}, '2026-12-17') is None, '값이 없거나 꼴이 틀리면 없음')
+    s4 = Store(tempfile.mkdtemp()); s4.put('F', '2026-12-17', a, 'live')
+    ok(s4.put_fx('F', '2026-12-17', fx) == 'fx' and s4.code('F')['days']['2026-12-17']['fx'] == fx, '그날 칸에 추이 저장')
+    ok(s4.put_fx('F', '2026-12-18', fx) == 'noday' and s4.put_fx('F', '2026-12-17', None) == 'none' and s4.put_fx('F', '2026-12-17', fx) == 'same', '없는 날·빈 값·같은 값')
+    fx2 = {'t0': fx['t0'] + 2, 's': 1, 'fl': [70, 71, 72, -1], 'f': [-1, -1, 62, -1], 'tr': [30, 31, 32, 33]}
+    ok(s4.put_fx('F', '2026-12-17', fx2) == 'fx', '새 추이 합침')
+    g = s4.code('F')['days']['2026-12-17']['fx']
+    ok(g['s'] == 1 and g['t0'] == fx['t0'] and g['fl'] == [51, -1, 70, 71, 72, -1, 53] and g['f'] == [-1, -1, 60, -1, 62, -1, 61] and g['tr'] == [-1, -1, 30, 31, 32, 33, -1], f'분마다 새 값 우선·촘촘한 눈금 {g}')
+    ok(s4.put('F', '2026-12-17', dict(a, v=[8, 9]), 'live') == 'put' and s4.code('F')['days']['2026-12-17'].get('fx') == g, '그날 칸을 새로 써도 추이는 남음')
+    for k in range(25):
+        dk = f'2026-11-{k + 1:02d}'; s4.put('F', dk, a, 'live'); s4.code('F')['days'][dk]['fx'] = dict(fx)
+    s4.save(); dd = s4.code('F')['days']; withfx = [d_ for d_ in sorted(dd) if dd[d_].get('fx')]
+    ok(len(withfx) == FX_KEEP and withfx[-1] == '2026-12-17', f'추이는 최근 {FX_KEEP}날만 남김 {len(withfx)}')
     print(f'{sum(R)}/{len(R)}'); return 0 if all(R) else 1
 
 
