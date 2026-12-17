@@ -324,11 +324,28 @@ for d in LIVE_DATES:
                      worst_group=worst_g, top=[dict(id=k, name=AG.get(k, {}).get('name', k), sum=r2(v)) for k, v in top]))
     print('날', d, '합', r2(sum(r['net'] for r in rows)), '갭', r2(m.get('gap')), '장중', r2(m.get('oc')), '이유', codes, '주된', primary, '묶음', {k: r2(v) for k, v in grp.items()}, flush=True)
 
+# ── 장세 요약(판정 밖 보고) ─────────────────────────────────────────────────────
+pre_d = [d for d in sorted(MK) if d < LIVE0]; live_d = [d for d in LIVE_DATES if d in MK]
+revs = np.array([1 if MK[d]['rev'] else 0 for d in pre_d]); kk = len(live_d)
+wins = np.convolve(revs, np.ones(kk, int), 'valid') if len(revs) >= kk else np.array([])
+rev_live = sum(1 for d in live_d if MK[d]['rev'])
+gp = [(MK[d]['gap'], MK[d]['oc']) for d in pre_d if abs(MK[d]['gap']) >= 0.5]; gl = [(MK[d]['gap'], MK[d]['oc']) for d in live_d if abs(MK[d]['gap']) >= 0.5]
+MSUM = dict(year_from=pre_d[0] if pre_d else None, year_days=len(pre_d), live_days=kk,
+            rev_year_share=r2(100 * revs.mean()) if len(revs) else None, rev_live=rev_live,
+            rev_windows=int(len(wins)), rev_windows_ge=r2(100 * (wins >= rev_live).mean()) if len(wins) else None, rev_windows_max=int(wins.max()) if len(wins) else None,
+            gapfollow_hit_year=r2(100 * mean([1.0 if g * o > 0 else 0.0 for g, o in gp])) if gp else None, gapfollow_n_year=len(gp),
+            gapfollow_hit_live=r2(100 * mean([1.0 if g * o > 0 else 0.0 for g, o in gl])) if gl else None, gapfollow_n_live=len(gl),
+            big_year_share=r2(100 * mean([1.0 if MK[d]['big'] else 0.0 for d in pre_d])), big_live=sum(1 for d in live_d if MK[d]['big']),
+            abs_gap_year=r2(mean([abs(MK[d]['gap']) for d in pre_d])), abs_gap_live=r2(mean([abs(MK[d]['gap']) for d in live_d])),
+            oc_down_live=sum(1 for d in live_d if MK[d]['oc'] < 0), vk_live=[r2(MK[d]['vk']) for d in live_d],
+            weak=sum(1 for v in AGV.values() if v['weak']), agents=len(AGV))
+print('장세 요약', MSUM, flush=True)
+
 # ── 저장 ─────────────────────────────────────────────────────────────────────────
 built = time.strftime('%Y-%m-%d %H:%M')
 OUT = dict(built=built, asof=LIVE_DATES[-1], live_from=LIVE0, paper_built=PJ.get('built'), reasons=REASON, day_reasons=DAYR, tests=TEST,
            market={d: {k: (r3(v) if isinstance(v, float) else v) for k, v in MK[d].items()} for d in sorted(MK) if d >= '2025-11-01'},
-           agents=AGV, test_results=TESTS, days=DAYS, replay_err=ERR, took=round(time.time() - T0),
+           agents=AGV, test_results=TESTS, days=DAYS, msum=MSUM, replay_err=ERR, took=round(time.time() - T0),
            note='모의 거래 연구 결과이며 투자 권유가 아닙니다. 수익률은 거래별 %의 단순 합(복리 아님).')
 json.dump(OUT, open(os.path.join(a_.out, 'why_1218.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1, default=str)
 
@@ -339,11 +356,11 @@ def tsum(t):
                 test=[t['test']['m0'], t['test']['m1'], t['test']['n1'], t['test']['n0']], live=[t['live']['s0'], t['live']['s1'], t['live']['n1'], t['live']['n0']])
 
 
-WEB = dict(built=built, asof=LIVE_DATES[-1], live_from=LIVE0, reasons=REASON, day_reasons=DAYR, tests=TEST,
+WEB = dict(built=built, asof=LIVE_DATES[-1], live_from=LIVE0, reasons=REASON, day_reasons=DAYR, tests=TEST, msum=MSUM,
            agents=[dict(id=v['id'], name=v['name'], board=v['board'], grade=v['grade'], n=v['n'], days=v['days'], sum=v['sum'], hit=v['hit'], worst=v['worst'],
                         codes=v['codes'], primary=v['primary'], primary_text=v['primary_text'], contrib=v['contrib'], weak=v['weak'],
                         luck=v['luck'], luck_label=v['luck_label'], up_share=v['up_share'], gap_follow=v['gap_follow'], cost_sum=v['cost_sum'],
-                        stops=v['stops'], mates=v.get('mates'), rep_test=(v['rep']['test'] or {}).get('mean'), rep_all=(v['rep']['all'] or {}).get('mean'),
+                        stops=v['stops'], stop_sum=v['stop_sum'], late=v['late'], rev_loss=v['rev_loss'], diag_gap=v['diag_gap'], diag_oc=v['diag_oc'], top2=v['top2'], mates=v.get('mates'), rep_test=(v['rep']['test'] or {}).get('mean'), rep_all=(v['rep']['all'] or {}).get('mean'),
                         tests={k: tsum(t) for k, t in TESTS[v['id']].items()}) for v in sorted(AGV.values(), key=lambda v: v['sum'])],
            days=[dict(date=x['date'], bad=x['bad'], n=x['n'], sum=x['sum'], gap=x['gap'], oc=x['oc'], vk=x['vk'], codes=x['codes'], primary=x['primary'],
                       groups=x['groups'], dir=x['dir'], top=x['top']) for x in DAYS],
