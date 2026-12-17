@@ -1,0 +1,74 @@
+# 관심 100칸 — 입출강도 맞힘 점수 날마다(2026-12-17 사용자 "X-RAY 세력분석 제거, 임출강도 세력 주문 흐름에 맞힘 점수 % 로 추가, 매일 가장 잘맞았던 분 시 를 기록").
+# 선택: 점수 = 가리는 힘(AUC)을 % 로 · 기록 = 그날 가장 잘 맞은 시각 + 시간대(시) + 몇 분 안 · 켜짐 70·80·90% 셋 다 · 보는 시간 1초~3분만(5분·30분 뒤는 계산하지 않음).
+# 그날 ★ 종목 통합 원문(릴리스 rtrec-YYYY-MM)을 판의 입출강도 계산(watch/rt.py XRBoard)에 다시 넣어 판이 보여 준 1초 값을 만들고
+# 1초~3분 안 3분 고점·저점을 얼마나 가리는지 채점한다(xray/flowhit.py 머리말). 결과 docs/watch/data/fh/<종목>.json · index.json.
+# 한국투자 호출·키 없음(중계 공개 읽기 /xs·/last 만) · 실시간 수집 작업(watch-rt)과 따로 돌고 그 작업 파일·등록 수에는 손대지 않는다.
+name: watch-flowhit
+on:
+  schedule:
+    - cron: '33 7 * * 1-5'      # 16:33 KST — 11:58~15:58 토막 원문이 올라간 뒤(정규장 끝 15:30, 채점은 15:20 까지)
+    - cron: '47 11 * * 1-5'     # 20:47 KST — 앞 예약이 밀리거나 원문이 늦게 올라갔을 때 한 번 더(같은 값이면 그대로)
+  workflow_dispatch:
+    inputs:
+      days: {description: '채점할 날(쉼표, 예: 2026-12-14,2026-12-15) — 비우면 오늘', default: ''}
+      codes: {description: '이 종목만(쉼표, 비우면 전부)', default: ''}
+      check: {description: 'N초마다 판 계산(XRBoard.one)과 값이 같은지 대 봄(0 = 안 함)', default: '0'}
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: watch-flowhit
+  cancel-in-progress: false
+jobs:
+  fh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Seoul
+      GH_TOKEN: ${{ github.token }}
+      IN_DAYS: ${{ github.event.inputs.days || '' }}
+      CODES: ${{ github.event.inputs.codes || '' }}
+      CHECK: ${{ github.event.inputs.check || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ops/wake/guard.py || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: 채점할 날 정하기(손으로 날을 주면 그날들 · 예약·깨우기·빈 입력이면 오늘, 새벽 6시 전이면 어제)
+        run: |
+          D="$IN_DAYS"
+          if [ -z "$D" ]; then
+            # 예약이 자정을 넘겨 밀린 때는 어제를 채점
+            if [ "$(date +%H)" -lt 6 ]; then D=$(date -d yesterday +%F); else D=$(date +%F); fi
+          fi
+          echo "DAYS=$D" >> "$GITHUB_ENV"; echo "채점할 날 $D"
+      - name: 원문 받기
+        run: |
+          pip install -q numpy==2.5.3 requests==2.34.2 websockets==15.0.1
+          U="$RUNNER_TEMP/un"; mkdir -p "$U"
+          for d in $(echo "$DAYS" | tr ',' ' '); do
+            case "$d" in 20[0-9][0-9]-[01][0-9]-[0-3][0-9]) ;; *) echo "날짜 꼴이 아님: $d"; continue;; esac
+            gh release download "rtrec-${d:0:7}" -R "${{ github.repository }}" -p "un_${d}_*.csv.gz" -D "$U" --clobber 2>/dev/null || true
+            echo "$d 통합 원문 $(ls "$U"/un_${d}_*.csv.gz 2>/dev/null | wc -l) 개"
+          done
+      - name: 채점
+        run: |
+          python xray/flowhit.py --selftest | tail -1
+          A="--days $DAYS --un $RUNNER_TEMP/un --check $CHECK"; [ -n "$CODES" ] && A="$A --codes $CODES"
+          python xray/flowhit.py $A
+      - name: 저장(main)
+        run: |
+          [ -z "$(git status --porcelain -- docs/watch/data/fh)" ] && { echo "바뀐 것 없음"; exit 0; }
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          rm -rf "$RUNNER_TEMP/fh"; cp -r docs/watch/data/fh "$RUNNER_TEMP/fh"
+          for i in 1 2 3 4; do
+            git fetch -q origin main && git reset -q --hard origin/main && mkdir -p docs/watch/data/fh && cp "$RUNNER_TEMP"/fh/*.json docs/watch/data/fh/
+            git add docs/watch/data/fh; git commit -q -m "관심 100칸: 입출강도 맞힘 점수 $DAYS ($(date '+%F %H:%M'))" || exit 0
+            git push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
+          done
+          echo "::warning::맞힘 점수를 main 에 못 올림"
