@@ -2163,7 +2163,7 @@ function flowHTML(key) {
   const x = XF[key] || {}, pv = (v) => v == null ? '—' : `${Math.round(v * 100)}%`, cl = (v) => v == null ? '' : v > 0.5 ? 'up' : v < 0.5 ? 'dn' : '';
   const it = SX[key], noTr = !(it && Array.isArray(it.tr) && it.tr.some((v) => v >= 0));
   return `<div class="flg"><b style="color:var(--fg)">입출·세력·체결강도</b><span><i class="sw" style="border-top:2px solid var(--fg)"></i>입출강도 <b class="${cl(x.fl)}">${pv(x.fl)}</b></span><span><i class="sw" style="border-top:2px dashed var(--mut)"></i>세력강도 <b class="${cl(x.f)}">${pv(x.f)}</b></span><span><i class="sw" style="border-top:2px solid var(--ok)"></i>체결강도 <b class="${cl(x.tr)}">${pv(x.tr)}</b></span><span class="mut sm">지금${x.t ? ' ' + esc(x.t) : ''} · 50% 위 = 매수 쪽</span></div>
-<div class="fig fig2" id="dt-fig2"><svg id="dt-svg2" aria-label="입출강도·세력강도·체결강도 추이"></svg></div><div class="tip" id="dt-tip2">${noTr ? '체결강도 = 최근 5분 체결 가운데 매수 체결 비율 — 지난 기록은 수집 작업 새 토막(15:58·다음 날 아침)부터 쌓음, 그 전은 이 화면을 연 뒤 값만' : '그래프를 짚으면 그 시각 세 값이 보입니다 · 체결강도 = 최근 5분 체결 가운데 매수 체결 비율'}</div>`;
+<div class="fig fig2" id="dt-fig2"><svg id="dt-svg2" aria-label="입출강도·세력강도·체결강도 추이"></svg></div><div class="tip" id="dt-tip2">${noTr ? `체결강도 = 최근 5분 체결 가운데 매수 체결 비율 — 지난 기록은 수집 작업 새 토막(15:58·다음 날 아침)부터 쌓음${STATIC ? ', 이 저장값에는 아직 없음' : ', 그 전은 이 화면을 연 뒤 값만'}` : '그래프를 짚으면 그 시각 세 값이 보입니다 · 체결강도 = 최근 5분 체결 가운데 매수 체결 비율'}</div>`;
 }
 function flowCursor(m) {
   const F = window.__flowF; if (!F) return; const svg = $('dt-svg2'), c = $('dt-cur2'); if (!svg || !c) return;
