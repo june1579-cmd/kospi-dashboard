@@ -5,6 +5,7 @@
   "ai-board.yml",
   "audit.yml",
   "fo-dashboard.yml",
+  "fut-study.yml",
   "judge.yml",
   "kis-token.yml",
   "lab-ledger.yml",
@@ -32,9 +33,10 @@
   "usx-rt.yml",
   "usx.yml",
   "watch-rt.yml",
+  "watch-vph.yml",
   "watchdog.yml"
  ],
- "entries": 80,
+ "entries": 86,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
