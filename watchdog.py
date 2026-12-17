@@ -103,6 +103,10 @@ RUNS = [
     # 2026-12-16 뺌: run:xray — X-Ray 검증 12/15 로 끝, xray 예약 내림(손 실행만, 사용자 U-1213-13 ③)
     dict(key='run:fut-study', wf='fut-study.yml', br='main', label='선물 입출강도 1초~3분 연구(평일 16:27 낮 · 화~토 08:23 밤)', need=1, grace_h=0, rerun=True, repair=True, event='schedule', why='릴리스 기록만 읽어 다시 돌려도 안전 — 한국투자 계좌·KRX 안 부름(결과 md 는 같은 이름 덮어씀)'),   # 2026-12-16 사용자 "선물 입출강도"(U-1213-13 ③)
     dict(key='run:bestfit', wf='bestfit.yml', br='main', label='판별 가장 잘 맞는 부분(토 11:37)', need=1, grace_h=0, rerun=True, repair=True, why='저장소·선물옵션 원자료만 읽어 다시 돌려도 안전 — 한국투자·KRX·카톡 없음'),  # 2026-12-14 업그레이드 요청 U-1214-1
+    dict(key='run:money-us', wf='money-us.yml', br='main', label='돈의 흐름 미국판 늦은 자료 수집', need=1, grace_h=0, rerun=True, repair=True, why='공개 주소만 읽음 — 로그인·키·한국투자 없음, 다시 돌려도 안전'),   # 2026-12-17 업그레이드 요청 U-1217-2
+    dict(key='run:money-us-rt', wf='money-us-rt.yml', br='main', label='돈의 흐름 미국판 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음 — 한국투자 조회 한도'),   # 2026-12-17 업그레이드 요청 U-1217-2
+    dict(key='run:watch-vph', wf='watch-vph.yml', br='main', label='관심 100칸 날짜별 기록', need=1, grace_h=0, rerun=True, repair=True, why='중계 공개 읽기·릴리스 원문만 — 한국투자 호출 없음, 값마다 큰 쪽으로 합쳐 다시 돌려도 안전'),   # 2026-12-17 업그레이드 요청 U-1217-2
+    dict(key='run:web-gate', wf='web-gate.yml', br='main', label='웹판 잠금 관문 배포', need=2, grace_h=0, rerun=True, repair=True, skip_skipped=True, why='docs/ 를 관문에 다시 올릴 뿐 — 같으면 건너뜀'),   # 2026-12-17 업그레이드 요청 U-1217-2(skipped 실행이 절반이라 세지 않음)
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)
 #                | us_am(화~토 08:40 뒤인데 오늘 06:30 뒤 갱신 없음 — 미국 장 다음 날 아침 자료) | us_pm(화~토 16:30 뒤인데 오늘 09:00 뒤 갱신 없음 — OCC 확정)
@@ -194,7 +198,9 @@ def check_run(c, st):
         rs = [r for r in rs if r['event'] == 'schedule' or (r['event'] == 'workflow_dispatch' and ('깨우기' in (r.get('display_title') or '') or '정시 시계' in (r.get('display_title') or '')))][:6]
     else:
         ev = f'&event={c["event"]}' if c.get('event') else ''   # event 가 있으면 그 실행만 본다
-        rs = gh('api', f'repos/{REPO}/actions/workflows/{c["wf"]}/runs?branch={c["br"]}&per_page=6{ev}').get('workflow_runs', [])
+        rs = gh('api', f'repos/{REPO}/actions/workflows/{c["wf"]}/runs?branch={c["br"]}&per_page={30 if c.get("skip_skipped") else 6}{ev}').get('workflow_runs', [])
+    if c.get('skip_skipped'):   # 2026-12-17 업그레이드 요청 U-1217-2: 건너뛴(skipped) 실행은 세지 않음(web-gate — 건너뜀이 절반이라 실패를 가리지 않게). 다른 줄은 그대로
+        rs = [r for r in rs if r.get('conclusion') != 'skipped'][:6]
     if not rs: return None, False
     if rs[0]['status'] != 'completed': return ('__keep__' if c['key'] in st else None), False     # 지금 도는 중(재시도 포함) — 판단 미룸
     # 2026-12-06 업그레이드 요청 U-1206-7: 취소 실행 중 시간 제한에 걸려 끊긴 것은 남겨 실패로 본다(여기까지 남은 cancelled 는 시간 초과뿐)
