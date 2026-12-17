@@ -5,6 +5,7 @@
 # 낮 세션: 평일 16:27 KST(07:27 UTC — 11:58 수집 작업이 15:58 쯤, 장중 도달 확률 작업이 15:55 쯤 기록을 올린 뒤).
 # 밤 세션(전날 18:00~그날 06:00): 화~토 08:23 KST(월~금 23:23 UTC — 01:43 수집 작업이 07:56 쯤 올린 뒤). 기록이 없는 날(휴장)은 건너뜀.
 name: fut-study
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
   schedule:
     - cron: '27 7 * * 1-5'
@@ -16,7 +17,9 @@ on:
       instr: {description: '종류(all · K200F · K200MF · F005930 …)', default: 'all'}
       levels: {description: '입출강도 기준(쉼표, 0.85 = 85%)', default: '0.85'}
       save: {description: '결과 md 를 저장소(xray/results/fut/)에 올림', type: boolean, default: true}
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
 permissions:
+  actions: write
   contents: write
 concurrency: {group: fut-study, cancel-in-progress: false}
 jobs:
@@ -25,6 +28,11 @@ jobs:
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake, 2026-12-17 업그레이드 요청 U-1217-1)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ops/wake/guard.py || true
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -q numpy==2.5.3 requests==2.34.2
@@ -33,16 +41,19 @@ jobs:
         env:
           IN_DAY: ${{ github.event.inputs.day }}
           IN_SS: ${{ github.event.inputs.session }}
-          SCHED: ${{ github.event.schedule }}
+          SCHED: ${{ github.event.schedule || github.event.inputs.slot }}   # 깨우기(slot)는 예약과 같게
         run: |
           SS="${IN_SS:-day}"
           if [ "$SCHED" = '23 23 * * 1-5' ]; then SS=night; fi
-          if [ -n "$IN_DAY" ]; then DAY="$IN_DAY"
-          elif [ "$SS" = night ]; then DAY=$(TZ=Asia/Seoul date -d yesterday +%F)
-          else DAY=$(TZ=Asia/Seoul date +%F); fi
+          # 2026-12-17 업그레이드 요청 U-1217-1: 16:27 낮 예약이 자정을 넘겨 늦게 오면(KST 16시 전) 그날이 아니라 어제 낮 세션을 계산
+          #   (실행 49868836450 이 12/17 03:12 에 와 아직 안 열린 12/17 낮을 돌려 빈 결과). 손 실행(입력 없음)의 기본 '오늘'·밤 '어제'는 그대로.
+          if [ -n "$IN_DAY" ]; then DAY="$IN_DAY"; W="입력"
+          elif [ "$SS" = night ]; then DAY=$(TZ=Asia/Seoul date -d yesterday +%F); W="어제"
+          elif [ "$SCHED" = '27 7 * * 1-5' ] && [ "$(TZ=Asia/Seoul date +%-H)" -lt 16 ]; then DAY=$(TZ=Asia/Seoul date -d yesterday +%F); W="어제"
+          else DAY=$(TZ=Asia/Seoul date +%F); W="오늘"; fi
           NEXT=$(date -d "$DAY + 1 day" +%F)
           { echo "day=$DAY"; echo "ss=$SS"; echo "next=$NEXT"; } >> "$GITHUB_OUTPUT"
-          echo "세션 $SS · $DAY"
+          echo "세션 $SS · $W · $DAY"
       - name: 선물 원자료 받기(릴리스 futrec-YYYY-MM)
         env:
           GH_TOKEN: ${{ github.token }}

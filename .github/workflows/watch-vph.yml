@@ -5,6 +5,7 @@
 #   · 손으로(days 입력): 그날 ★ 종목 통합 호가·체결 원문(릴리스 rtrec-YYYY-MM)을 수집 작업과 같은 계산으로 다시 돌림(replay). 통합 원문이 없는 날은 X-Ray 검증 기록(xray-data, KRX)으로.
 # 한국투자 호출·키 없음 · 실시간 수집 작업(watch-rt)과 따로 돌고 그 작업 파일에는 손대지 않는다.
 name: watch-vph
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
   schedule:
     - cron: '42 6 * * 1-5'      # 15:42 KST — 장중 값·종목별 평균 거래대금 적어 두기(2026-12-16 추가)
@@ -17,7 +18,9 @@ on:
       force: {description: '1 = 실시간으로 쌓은 값(live)이 있어도 다시 돌린 값으로 덮음', default: '0'}
       codes: {description: '이 종목만 저장(쉼표, 비우면 전부)', default: ''}
       adv: {description: '평균 거래대금 보충 JSON {"종목": 원} — 중계에 없는 종목만', default: ''}
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
 permissions:
+  actions: write
   contents: write
 concurrency:
   group: watch-vph
@@ -35,12 +38,17 @@ jobs:
       ADV: ${{ github.event.inputs.adv || '' }}
     steps:
       - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake, 2026-12-17 업그레이드 요청 U-1217-1)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ops/wake/guard.py || true
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - name: 다시 계산할 날 정하기(손으로 돌리면 입력한 날 · 밤 예약이면 오늘 — 2026-12-16 8시 뒤 세력 체결이 빈 날도 채움, 화면 값이 반도 안 될 때만 합침)
         run: |
           H=$(date +%H); D="$IN_DAYS"
-          if [ "${{ github.event_name }}" = schedule ]; then if [ "$H" -ge 20 ]; then D=$(date +%F); elif [ "$H" -lt 6 ]; then D=$(date -d yesterday +%F); fi; fi
+          if [ "${{ (github.event_name == 'schedule' || github.event.inputs.slot) && 'schedule' || github.event_name }}" = schedule ]; then   # 깨우기(slot)도 예약과 같게(U-1217-1) if [ "$H" -ge 20 ]; then D=$(date +%F); elif [ "$H" -lt 6 ]; then D=$(date -d yesterday +%F); fi; fi
           [ -n "$D" ] && echo "DAYS=$D" >> "$GITHUB_ENV" && echo "다시 계산할 날 $D" || echo "장중 예약 — 화면 값만 저장"
       - name: 원문 받기(다시 돌릴 날만)
         if: ${{ env.DAYS != '' }}
