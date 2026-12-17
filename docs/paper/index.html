@@ -36,6 +36,7 @@ tr.row{cursor:pointer}tr.row:hover td{background:color-mix(in srgb,var(--s1) 6%,
 .cal .cd,.cal .em{font:inherit;text-align:left;color:var(--ink);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:5px 7px;min-height:70px;font-variant-numeric:tabular-nums}.cal .cd{cursor:pointer}.cal .cd>span,.cal .em>span{display:block;line-height:1.35}
 .cal .dt{font-size:12px;color:var(--mut)}.cal .v{font-size:14px;font-weight:600}.cal .wo{font-size:12px}.cal .n{font-size:11px;color:var(--mut)}.cal .em{border-style:dashed;opacity:.55}
 .cal .cd.p{background:color-mix(in srgb,var(--up) 9%,var(--bg))}.cal .cd.m{background:color-mix(in srgb,var(--dn) 9%,var(--bg))}.cal .cd:hover{border-color:var(--mut)}.cal .cd[aria-pressed="true"]{outline:2px solid var(--s1);outline-offset:-1px}
+.rc{display:inline-block;min-width:1.5em;text-align:center;border:1px solid var(--bd);border-radius:5px;padding:0 4px;margin:0 2px 2px 0;font-size:12px;color:var(--mut);cursor:help}.rc.m{color:var(--ink);border-color:var(--ink);font-weight:600}.why-leg{font-size:12px;color:var(--mut);line-height:1.6;margin:4px 0 10px}.why-leg b{color:var(--ink)}
 th.sk{cursor:pointer;user-select:none}th.sk:hover,th.sk[aria-sort]{color:var(--ink)}
 @media (max-width:560px){.cal{gap:3px}.cal .cd,.cal .em{padding:3px 4px;min-height:60px}.cal .v{font-size:12px;white-space:nowrap}.cal .wo{font-size:10px;white-space:nowrap;letter-spacing:-.3px}.cal .nb{display:none}}
 </style>
@@ -166,7 +167,7 @@ function render(){
     + '<div class="card"><div class="k">설정 자동 변경</div><b>' + (d.promotions || []).length + '건</b><div class="d">잠금 기준(과거 시험 + 등록 뒤 실전 ' + ((d.live_confirm || {}).min_days || 10) + '거래일 확인)을 통과한 도전자만 자동 반영합니다.</div></div></div>';
   h += '<div id="memo"></div><div id="lcal"></div><h2>마지막 거래일(' + d.last_date + ')의 모의 거래</h2>';
   h += (d.today || []).length ? tbl(['<에이전트', '<종목', '', '진입', '매도', '순수익률', '<근거!'], d.today.map(function(t){ var a = d.agents.filter(function(x){return x.id === t.agent;})[0] || {}; return [esc((a.board || '') + ' · ' + (a.name || t.agent)), esc(t.name), t.side, t.t_in + ' ' + Number(t.px_in).toLocaleString(), t.t_out + ' ' + Number(t.px_out).toLocaleString(), sg(t.net, 2), esc(t.note)]; })) : '<p class="mut">이날은 조건에 맞은 거래가 없었습니다.</p>';
-  h += '<div id="ltab"></div><h2>에이전트 성적표</h2><p class="mut">줄을 누르면 아래에 자세히 나옵니다. 평균 = 거래 한 번의 순수익률(비용 뺀 값). "뒤 구간" = 설정을 고르는 데 쓰지 않은 뒤쪽 40% 날짜. "실전" = ' + md(d.start_live) + ' 부터 그날 장이 열리기 전 설정으로 낸 거래. "p → 보정 p" = 뒤 구간 평균이 0 이하일 확률과, 여러 에이전트를 함께 시험한 횟수(' + ((d.family || {}).m || '–') + '개)를 반영한 값(표시만). "등록 뒤 실전 확인" = 그 설정이 등록된 다음 거래일부터 지난 날 수 · 거래 수 · 순수익 합계 — ' + ((d.live_confirm || {}).min_days || 10) + '거래일 · ' + ((d.live_confirm || {}).min_trades || 5) + '건 · 합계 0 초과여야 통과가 됩니다.</p>' + agentTable('main')
+  h += '<div id="ltab"></div><div id="lwhy"></div><h2>에이전트 성적표</h2><p class="mut">줄을 누르면 아래에 자세히 나옵니다. 평균 = 거래 한 번의 순수익률(비용 뺀 값). "뒤 구간" = 설정을 고르는 데 쓰지 않은 뒤쪽 40% 날짜. "실전" = ' + md(d.start_live) + ' 부터 그날 장이 열리기 전 설정으로 낸 거래. "p → 보정 p" = 뒤 구간 평균이 0 이하일 확률과, 여러 에이전트를 함께 시험한 횟수(' + ((d.family || {}).m || '–') + '개)를 반영한 값(표시만). "등록 뒤 실전 확인" = 그 설정이 등록된 다음 거래일부터 지난 날 수 · 거래 수 · 순수익 합계 — ' + ((d.live_confirm || {}).min_days || 10) + '거래일 · ' + ((d.live_confirm || {}).min_trades || 5) + '건 · 합계 0 초과여야 통과가 됩니다.</p>' + agentTable('main')
     + '<h2>옵션 에이전트 성적표(장부·등급 따로)</h2><p class="mut">코스피200 위클리·월물 옵션을 당일에 사고파는 모의 거래입니다(2026-12-07 추가). 수익률은 기초자산 기준 %라서 위 표와 같은 눈금입니다. 옵션 분봉이 있는 날 ' + (d.cov.opt_days == null ? '–' : d.cov.opt_days) + '일 가운데 등가격 콜·풋을 09:05 에 살 수 있었던 날은 ' + (d.cov.opt_liquid_days == null ? '–' : d.cov.opt_liquid_days) + '일입니다.</p>' + agentTable('opt') + '<div id="detail">' + detail() + '</div><div id="long"></div>';
   h += '<h2>가장 좋은 매수·매도 시각 찾기</h2><p class="mut">같은 방향을 KODEX 200(하락 쪽은 인버스)으로 거래했을 때, 들어가는 시각과 나오는 시각에 따라 성적이 어떻게 달라지는지입니다. 비용 포함.</p><div id="heat">' + heat() + '</div><h3>앞 구간에서 좋았던 시각이 뒤 구간에서도 좋았나</h3><p class="mut">앞 구간 평균이 높은 순서 12개 — 뒤 구간 값이 함께 좋아야 믿을 만합니다.</p>' + bestTiming();
   if (d.tod) { h += '<h2>바탕 값: 아무것도 보지 않았을 때의 하루</h2>' + todFig(d.tod) + '<details><summary>표로 보기 · 시가 대비 평균 흐름</summary>' + tbl(['시각', '고가가 나온 날', '저가가 나온 날'], d.tod.bins.map(function(b, i){return [b + '~', d.tod.hi[i] + '%', d.tod.lo[i] + '%'];})) + tbl(['시각', '시가 대비 평균', '시가보다 높았던 날'], d.tod.path.map(function(p){return [p.t, sg(p.mean, 3), pc(p.up)];})) + '</details>'; }
@@ -179,7 +180,7 @@ function render(){
   var c = d.rules.cost, g = d.rules.gate;
   h += '<h2>잠금 규칙</h2><dl class="kv"><dt>주식</dt><dd>수수료 ' + c.stock.fee_pct + '% × 2 + 거래세 ' + c.stock.sell_tax_pct + '%(매도) + 호가 ' + c.stock.slip_ticks + '칸씩</dd><dt>ETF</dt><dd>수수료 ' + c.etf.fee_pct + '% × 2 + 호가 ' + c.etf.slip_ticks + '칸씩(거래세 없음)</dd><dt>선물</dt><dd>수수료 ' + c.fut.fee_pct + '% × 2 + 호가 ' + c.fut.slip_ticks + '칸(' + c.fut.tick + ')씩</dd>' + (c.opt ? '<dt>옵션</dt><dd>수수료 ' + c.opt.fee_pct + '%(프리미엄 금액) × 2 + 호가 ' + c.opt.slip_ticks + '칸씩(프리미엄 ' + c.opt.tick_cut + ' 미만 ' + c.opt.tick_lo + ', 그 위 ' + c.opt.tick_hi + ') · ' + esc(c.opt.fill) + '</dd><dt>옵션 수익률</dt><dd>' + esc(c.opt.ret) + '</dd>' : '') + '<dt>체결</dt><dd>' + esc(c.fill) + '</dd><dt>시간</dt><dd>' + esc(d.rules.session.note) + '</dd><dt>수익률</dt><dd>' + esc(d.rules.returns) + '</dd><dt>자동 변경</dt><dd>' + esc(g.rule) + '</dd><dt>등급</dt><dd>' + esc(g.grade) + '</dd>' + (g.live_confirm ? '<dt>실전 확인</dt><dd>' + esc(g.live_confirm.rule) + '</dd>' : '') + '</dl>';
   h += '<h3>자료 범위와 확인 불가</h3><p class="mut">레버리지·인버스 실제 분봉 ' + d.cov.etfx_days + '일 · 종목 분봉 ' + d.cov.stk_days + '일 · 저녁 통합 시세 ' + (d.cov.stkn_days || 0) + '일 · 장중 도달 확률 ' + d.cov.hits_days + '일(실제 기록 ' + (d.cov.hits_live == null ? '확인 불가' : d.cov.hits_live) + '일, 나머지는 재계산) · 통합 결론 ' + d.cov.verdict_days + '일(실제 기록 ' + d.cov.verdict_live + '일, 나머지는 재현) · 장중 수급 ' + d.cov.flow_days + '일 · 테마 강세 ' + d.cov.theme_days + '일 · 전날 저녁 값 ' + d.cov.snap_days + '일(저장소 이력에서 되살린 날 ' + (d.cov.snap_hist || 0) + '일)</p><ul class="mut">' + (d.notes || []).map(function(n){return '<li>' + esc(n) + '</li>';}).join('') + '</ul>';
-  document.getElementById('app').innerHTML = h; wire(); liveView();
+  document.getElementById('app').innerHTML = h; wire(); liveView(); whyView();
 }
 function memo(R){
   var it = R && R.items && R.items[0], el = document.getElementById('memo'); if (!it || !el) return;
@@ -315,6 +316,53 @@ function tabView(A){
     th.addEventListener('click', go); th.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }); });
 }
 function liveView(){ if (!D) return; var A = liveAll(); calView(A); tabView(A); }
+/* 실전 부진 이유(2026-12-18 사용자 요청 "실적이 나쁜 모의투자를 분석하고 이유를 정의") — 자료: data/why.json(연구소 R-45·R-46 분석 때 값, 매일 바뀌지 않음) */
+var WHY = null;
+var WSHORT = {A: '원래 약함', B: '한 방향만', C: '밤사이 방향 따라감', D: '비용', E: '큰 손실 한두 번', F: '손절', G: '큰 움직임 장세', I: '설정 교체', J: '같은 내기', K: '늦게 적힘'};
+function whyChip(c, on, txt){ return '<span class="rc' + (on ? ' m' : '') + '" title="' + esc(c + ' ' + (txt || '')) + '">' + esc(c) + '</span>'; }
+function whyView(){
+  var el = document.getElementById('lwhy'); if (!el) return;
+  if (!WHY || !WHY.agents) { el.innerHTML = ''; return; }
+  var W = WHY, R = W.reasons || {}, DR = W.day_reasons || {}, TT = W.tests || {}, M = W.msum || {};
+  var h = '<h2>실전 부진 이유(' + md(W.live_from) + ' ~ ' + md(W.asof) + ')</h2>';
+  h += '<p class="mut">실전 합계가 마이너스인 에이전트(견줄 대상 빼고)마다, 계산 전에 정해 둔 이유 목록(연구소 할 일 R-45)으로 이유를 붙였습니다. 주된 이유 = 실전 손실을 가장 많이 설명하는 것. 운의 범위 = 1년 재연(지금 설정, 실전 전)에서 같은 길이 구간 합계가 이만큼 나빴던 비율 — 10% 이상이면 흔한 나쁜 구간, 2% 미만이면 고장 의심. 고칠 방향은 미리 정한 6가지를 1년 재연에 씌운 시험(R-46)이며 실전에는 반영하지 않았습니다. 이 표는 ' + esc(W.built || '') + ' 분석 값이라 매일 바뀌지 않습니다.</p>';
+  var nt = 0, passes = [], grp = {};
+  W.agents.forEach(function(a){
+    var tk = Object.keys(a.tests || {}); nt += tk.length;
+    tk.forEach(function(k){ var t = a.tests[k]; if (t && t.pass_) passes.push(a.name + ' — ' + k + ' ' + (TT[k] || '')); });
+    var g = a.primary || '-'; grp[g] = grp[g] || {n: 0, s: 0, who: []}; grp[g].n++; grp[g].s += Number(a.sum) || 0; grp[g].who.push(a.name);
+  });
+  var top = Object.keys(grp).filter(function(k){ return k !== '-'; }).sort(function(x, y){ return grp[x].s - grp[y].s; })[0];
+  h += '<div class="sum">';
+  h += '<div class="card"><div class="k">이번 장세 — 갭 되돌림</div><b>' + M.rev_live + '/' + M.live_days + '일</b><div class="d">갭(전날 끝 → 시가 ±0.5% 이상)과 장중(시가 → 15:16)이 반대로 간 날. 지난 1년은 ' + f(M.rev_year_share, 0) + '% · 같은 길이 구간 ' + M.rev_windows + '개 가운데 이만큼 몰린 것은 ' + f(M.rev_windows_ge, 1) + '% · 큰 갭이 장중에 이어진 날 ' + f(M.gapfollow_hit_live, 0) + '%(1년 ' + f(M.gapfollow_hit_year, 0) + '%)</div></div>';
+  if (top) h += '<div class="card"><div class="k">손실이 가장 큰 주된 이유</div><b>' + esc(top + ' ' + (WSHORT[top] || '')) + '</b><div class="d">' + grp[top].n + '개 에이전트 · 실전 합계 ' + sg(grp[top].s) + ' · ' + esc(grp[top].who.join(', ')) + '</div></div>';
+  h += '<div class="card"><div class="k">바탕 — 원래 약함</div><b>' + M.weak + '/' + M.agents + '개</b><div class="d">1년 재연(지금 설정)에서도 뒤 구간 평균이 0 이하이거나, 같은 날 무조건 매수·매도보다 못함</div></div>';
+  h += '<div class="card"><div class="k">고칠 방향 시험(1년 재연)</div><b>' + passes.length + '/' + nt + ' 통과</b><div class="d">' + esc(passes.join(' · ') || '통과한 것 없음') + '</div></div>';
+  h += '</div>';
+  var rows = W.agents.map(function(a){
+    var codes = (a.codes || []).map(function(c){ return whyChip(c, c === a.primary, R[c]); }).join('') + (a.weak ? whyChip('A', false, R.A) : '');
+    var tk = Object.keys(a.tests || {}), tp = tk.filter(function(k){ return a.tests[k] && a.tests[k].pass_; });
+    var ttl = tk.map(function(k){ var t = a.tests[k]; if (!t || t.err) return k + ' 오류'; return k + ' ' + (TT[k] || '') + ' — 앞 ' + f(t.sel[0], 3) + '→' + f(t.sel[1], 3) + ' · 뒤 ' + f(t.test[0], 3) + '→' + f(t.test[1], 3) + ' · 남은 수 앞 ' + t.sel[2] + '/' + t.sel[3] + ' 뒤 ' + t.test[2] + '/' + t.test[3] + (t.pass_ ? ' · 통과' : ''); }).join('\n');
+    var pr = a.primary ? '<b title="' + esc(R[a.primary] || '') + '">' + esc(a.primary + ' ' + (WSHORT[a.primary] || '')) + '</b>' : '<span class="mut">' + esc(a.primary_text || '–') + '</span>';
+    var lk = nn(a.luck) ? '<span class="mut">확인 불가</span>' : f(a.luck, 0) + '% · ' + esc(a.luck_label || '');
+    return [esc(a.name), esc(a.board), sg(a.sum), a.n, pr, codes, sg(a.rep_test, 3), lk, '<span title="' + esc(ttl) + '">' + (tp.length ? '<b>' + tp.map(function(k){ return esc(k + ' ' + (TT[k] || '')); }).join(' · ') + ' 통과</b>' : '통과 없음(' + tk.length + '가지)') + '</span>'];
+  });
+  h += '<h3>에이전트별(실전 합계 나쁜 순)</h3>' + tbl(['<에이전트', '<판', '실전 합계', '건수', '<주된 이유', '<붙은 이유', '1년 재연 뒤 구간(거래당)', '<운의 범위', '<고칠 방향 시험'], rows);
+  h += '<div class="why-leg">' + ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'I', 'J', 'K'].filter(function(c){ return R[c]; }).map(function(c){ return '<b>' + c + '</b> ' + esc(R[c]); }).join(' · ') + ' · 굵은 기호 = 주된 이유. 기호에 마우스를 올리면 뜻, 고칠 방향 칸에 올리면 시험 값이 나옵니다.</div>';
+  var dr = (W.days || []).filter(function(x){ return x.bad; }).map(function(x){
+    var pr = x.primary ? '<b>' + esc(x.primary + ' ' + (DR[x.primary] || '')) + '</b>' : '<span class="mut">정한 기준에 걸리지 않음</span>';
+    var gs = x.groups || {}, gt = ['index', 'stock', 'opt'].filter(function(k){ return gs[k] != null; }).map(function(k){ return ({index: '지수 방향', stock: '종목', opt: '옵션'})[k] + ' ' + sg(gs[k]); }).join(' · ');
+    return [md(x.date), sg(x.gap) + ' → ' + sg(x.oc), f(x.vk, 1), sg(x.sum) + ' <span class="mut sm">(' + x.n + '건)</span>', pr, (x.codes || []).map(function(c){ return whyChip(c, c === x.primary, DR[c]); }).join(''), gt, (x.top || []).map(function(t){ return esc(t.name) + ' ' + sg(t.sum); }).join(' · ')];
+  });
+  h += '<h3>크게 잃은 날</h3>' + tbl(['날짜', '갭 → 장중(KODEX 200)', '전날 VKOSPI', '그날 합계', '<주된 이유', '<붙은 이유', '<묶음별 합계', '<가장 크게 진 에이전트'], dr);
+  h += '<div class="why-leg">' + ['D1', 'D2', 'D3', 'D4', 'D5', 'D6'].filter(function(c){ return DR[c]; }).map(function(c){ return '<b>' + c + '</b> ' + esc(DR[c]); }).join(' · ') + ' · 주된 이유 = 그날 가장 크게 잃은 묶음에 붙은 것. 합계는 견줄 대상 뺀 실전 거래(옵션 포함)의 단순 합.</div>';
+  var trs = Object.keys(TT).map(function(k){
+    var tried = W.agents.filter(function(a){ return a.tests && a.tests[k] && !a.tests[k].err; }), ok = tried.filter(function(a){ return a.tests[k].pass_; });
+    return [esc(k + ' ' + TT[k]), tried.length, ok.length, ok.map(function(a){ var t = a.tests[k]; return esc(a.name) + ' — 앞 ' + f(t.sel[0], 3) + '→' + f(t.sel[1], 3) + ' · 뒤 ' + f(t.test[0], 3) + '→' + f(t.test[1], 3) + ' · 실전 ' + M.live_days + '일 합계 ' + f(t.live[0], 2) + '→' + f(t.live[1], 2); }).join('<br>') || '<span class="mut">–</span>'];
+  });
+  h += '<h3>고칠 방향 시험(1년 재연 · 실전 반영 없음)</h3><p class="mut sm">통과 = 거른 뒤 평균이 앞·뒤 구간 모두 나아지고, 뒤 구간 평균이 0 위, 남은 날(거래)이 앞·뒤 각 40% 이상이면서 20 이상. T1·T3·T4 는 하루 평균, T2·T5·T6 은 거래당 평균(%). 통과해도 지금 설정은 그대로이고, 그림자 기록·새 꼴은 사용자가 정합니다.</p>' + tbl(['<고칠 방향', '시험한 에이전트', '통과', '<통과한 것'], trs);
+  el.innerHTML = h;
+}
 function wire(){
   document.querySelectorAll('tr.row').forEach(function(tr){ var go = function(){ PICK = tr.getAttribute('data-id'); document.querySelectorAll('tr.row').forEach(function(x){x.classList.toggle('pick', x === tr);}); document.getElementById('detail').innerHTML = detail(); wireDetail(); try { localStorage.setItem('paper_pick', PICK); } catch (e) {} };
     tr.addEventListener('click', go); tr.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }); });
@@ -328,6 +376,7 @@ fetch('data/paper.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}
   if (!D.agents.some(function(a){return a.id === PICK;})) { var c = D.agents.filter(function(a){return !a.base && (a.champ.all.n || 0) > 0;}); PICK = (c.filter(function(a){return a.id === 'ensemble';})[0] || c[0] || D.agents[0]).id; }
   render();
   fetch('data/live.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(L){ if (L && L.rows) { LIVE = L; liveView(); } }).catch(function(){});
+  fetch('data/why.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(J){ if (J && J.agents) { WHY = J; whyView(); } }).catch(function(){});
   fetch('data/report.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(memo).catch(function(){});
   fetch('data/verify.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(verify).catch(function(){ verify(null); });
   fetch('data/long.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(L){ LONG = L; longView(L); }).catch(function(){});
