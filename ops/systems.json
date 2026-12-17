@@ -323,7 +323,8 @@
     "watch-alert",
     "watch-probe",
     "watch-naver",
-    "watch-vph"
+    "watch-vph",
+    "watch-flowhit"
    ],
    "fresh": [
     {
@@ -347,7 +348,8 @@
     "paper-research-r36",
     "paper-combo",
     "theme-combo",
-    "why-test"
+    "why-test",
+    "paper-research-why"
    ],
    "claude_tasks": [
     "모의투자 연구소"
@@ -574,7 +576,9 @@
     "research-reentry",
     "research-foreign",
     "stockfit",
-    "stocktest"
+    "stocktest",
+    "scan",
+    "money-us-probe"
    ],
    "fresh": []
   }
