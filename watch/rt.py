@@ -1652,7 +1652,7 @@ def xf_merge(a, b):
 #   호가 10단계 표: 어느 기기든 칸 내용에 '호가 10단계'를 켠 종목(중계 합친 목록의 ob)만, 통합 호가(H0UNASP0)가 올 때 가격·잔량 10단계를 적어 1초마다 바뀐 것만 보냄(lv).
 #   입출강도·세력강도 추이: 15초마다 본 값의 분별 마지막 값을 20시간 적어 두고 2분 눈금으로 120초마다 보냄(sx — 중계가 기억, 토막이 바뀌면 이어받음).
 LV = {'want': set(), 'lv': {}, 'dirty': set()}
-XH = {}                                 # 종목 → {분(epoch): (입출강도 %, 세력강도 %)}
+XH = {}                                 # 종목 → {분(epoch): (입출강도 %, 세력강도 %, 체결강도 %)} — 2026-12-17 체결강도 더함(사용자 "상단 그래프 바로 밑에 입출강도 세력강도 체결강도 실시간 그래프 표시")
 
 
 def lv_want(codes):
@@ -1760,7 +1760,7 @@ def xh_note(xf):
     m = int(time.time() // 60); pc = lambda v: None if v is None else int(round(v * 100))
     for c, o in (xf or {}).items():
         if not isinstance(o, dict) or o.get('old') or (o.get('fl') is None and o.get('f') is None): continue
-        XH.setdefault(c, {})[m] = (pc(o.get('fl')), pc(o.get('f')))
+        XH.setdefault(c, {})[m] = (pc(o.get('fl')), pc(o.get('f')), pc(o.get('tr')))
 
 
 def build_sx():
@@ -1768,16 +1768,17 @@ def build_sx():
     for c in list(XH):
         for mm in [mm for mm in XH[c] if mm < lo]: XH[c].pop(mm, None)
         if not XH[c]: XH.pop(c, None)
-    for step in (2, 4, 6, 10):
+    for step in (1, 2, 4, 6, 10):           # 2026-12-17 1분 눈금을 먼저(글 한도 안이면) — 자세히 창 실시간 추이 그래프
         items = {}
         for c, h in XH.items():
-            ms = sorted(h); t0 = ms[0] - ms[0] % step; fl = []; f = []; i = 0
+            ms = sorted(h); t0 = ms[0] - ms[0] % step; fl = []; f = []; tr = []; i = 0
             for mm in range(t0, ms[-1] + 1, step):
-                a = b = -1
+                a = b = e = -1
                 while i < len(ms) and ms[i] < mm + step:
-                    v = h[ms[i]]; a = -1 if v[0] is None else v[0]; b = -1 if v[1] is None else v[1]; i += 1
-                fl.append(a); f.append(b)
-            items[c] = {'t0': t0, 's': step, 'fl': fl, 'f': f}
+                    v = h[ms[i]]; a = -1 if v[0] is None else v[0]; b = -1 if v[1] is None else v[1]
+                    e = -1 if len(v) < 3 or v[2] is None else v[2]; i += 1
+                fl.append(a); f.append(b); tr.append(e)
+            items[c] = {'t0': t0, 's': step, 'fl': fl, 'f': f, 'tr': tr}
         m = {'type': 'sx', 'v': 1, 'id': JOB_ID, 'ts': int(time.time() * 1000), 'date': now().strftime('%Y-%m-%d'), 'items': items}
         s = json.dumps(m, ensure_ascii=False, separators=(',', ':'))
         if len(s) <= 185000: break
@@ -1790,9 +1791,11 @@ def xh_restore(sx):
     for c, it in (sx.get('items') or {}).items():
         try:
             t0, st = int(it['t0']), int(it['s']); h = XH.setdefault(c, {})
+            trs = it.get('tr') if isinstance(it.get('tr'), list) else []          # 2026-12-17 전 체결강도 없는 옛 글도 그대로
             for j, (a, b) in enumerate(zip(it['fl'], it['f'])):
-                if a < 0 and b < 0: continue
-                h.setdefault(t0 + j * st, (None if a < 0 else int(a), None if b < 0 else int(b)))
+                e = trs[j] if j < len(trs) else -1
+                if a < 0 and b < 0 and e < 0: continue
+                h.setdefault(t0 + j * st, (None if a < 0 else int(a), None if b < 0 else int(b), None if e < 0 else int(e)))
             n += 1
         except (TypeError, ValueError, KeyError): continue
     return n
