@@ -48,7 +48,8 @@ jobs:
       - name: 다시 계산할 날 정하기(손으로 돌리면 입력한 날 · 밤 예약이면 오늘 — 2026-12-16 8시 뒤 세력 체결이 빈 날도 채움, 화면 값이 반도 안 될 때만 합침)
         run: |
           H=$(date +%H); D="$IN_DAYS"
-          if [ "${{ (github.event_name == 'schedule' || github.event.inputs.slot) && 'schedule' || github.event_name }}" = schedule ]; then   # 깨우기(slot)도 예약과 같게(U-1217-1) if [ "$H" -ge 20 ]; then D=$(date +%F); elif [ "$H" -lt 6 ]; then D=$(date -d yesterday +%F); fi; fi
+          # 깨우기(slot)도 예약과 같게(U-1217-1) — 2026-12-17 이 설명이 줄 끝에 붙어 뒤의 if·fi 가 주석이 되어 문법 오류였던 것을 윗줄로 옮김
+          if [ "${{ (github.event_name == 'schedule' || github.event.inputs.slot) && 'schedule' || github.event_name }}" = schedule ]; then if [ "$H" -ge 20 ]; then D=$(date +%F); elif [ "$H" -lt 6 ]; then D=$(date -d yesterday +%F); fi; fi
           [ -n "$D" ] && echo "DAYS=$D" >> "$GITHUB_ENV" && echo "다시 계산할 날 $D" || echo "장중 예약 — 화면 값만 저장"
       - name: 원문 받기(다시 돌릴 날만)
         if: ${{ env.DAYS != '' }}
