@@ -2284,5 +2284,14 @@
   "unverified": "없음",
   "proposals": "신용 청산 진행: 신용잔고 정점 대비 −34.3%",
   "by": "GitHub Actions(ai-board)"
+ },
+ {
+  "at": "2026-12-17T09:29:29+09:00",
+  "type": "자동(숫자)",
+  "changed": "WTI 유가 78.89달러→78.75달러(12.16)",
+  "stages": "변화 없음(경고 3·주의 6·정상 1)",
+  "unverified": "없음",
+  "proposals": "신용 청산 진행: 신용잔고 정점 대비 −34.3%",
+  "by": "GitHub Actions(ai-board)"
  }
 ]
