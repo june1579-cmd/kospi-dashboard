@@ -2,6 +2,45 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-17 09:49~10:10 KST · upgrade:U-1217-1 · upgrade:U-1217-2 · 업그레이드 2건(X-Ray·선물 입출강도 연구 / 관심 100칸 · 감시·수리·업그레이드)
+
+- **열린 요청 2건**(고장 요청 없음, 모의투자 연구소 항목 없음): U-1217-1 · U-1217-2(둘 다 위험 낮음, created 같음 — 번호 순).
+
+### U-1217-1 · fut-study·watch-vph 깨우기 대상 넣기
+- **문제**: 12/16 새 예약 두 개가 깨우기 장치 대상 밖이라 GitHub 예약 지연을 그대로 탐. fut-study 평일 16:27 낮 예약 실행 49868836450 이 10시간 45분 늦은 12/17 03:12 에 와 DAY=2026-12-17(아직 안 열린 낮)로 빈 결과를 냄. watch-vph 는 7일 예약 지킴 1/3 · 지연 341분.
+- **원인**: `ops/wake/targets.json` 에 두 파일이 없음(대상 31개) + fut-study 날짜를 '실행 시각의 오늘'로 정해 자정을 넘겨 온 낮 예약이 다음 날짜를 잡음.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `ops/wake/targets.json` targets · _note | 31개 · fut-study·watch-vph 없음 | 33개 — 끝에 `fut-study.yml`·`watch-vph.yml`, _note 끝에 '2026-12-17 추가: … — 업그레이드 요청 U-1217-1' |
+| `fut-study.yml`·`watch-vph.yml` 깨우기 틀 | slot 입력·run-name·중복 확인 없음 · 권한 contents: write 만 | workflow_dispatch 입력 slot · run-name `… · 깨우기` · checkout 뒤 「깨우기 중복 확인」(schedule 일 때 `python3 ops/wake/guard.py \|\| true`) · `actions: write`(guard 가 늦은 예약 실행을 취소하려면 필요 — 다른 33개 대상과 같음) |
+| `fut-study.yml` 「날짜·세션 정하기」 | SCHED = `github.event.schedule` · 입력 없으면 낮 = 실행 시각 오늘 | SCHED = `schedule \|\| inputs.slot` · 낮 식 '27 7 * * 1-5' 인데 KST 16시 전이면 DAY=어제 · 로그 `세션 day · 오늘/어제/입력 · 날짜`. 손 실행 기본 '오늘'·밤 '어제'는 그대로 |
+| `watch-vph.yml` 「다시 계산할 날 정하기」 | `github.event_name = schedule` 일 때만 | slot 이 있으면 예약과 같게 |
+| 두 워크플로 cron · `xray/flowfut.py`·`xray/vph.py` 계산 · 결과 꼴 · 카톡 · 잘못 올라간 `xray/results/fut/2026-12-17_day.md` | 그대로 | 수정 없음(do 의 '하지 말 것' — 17일 md 는 오늘 16:27 실행이 덮어씀) |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+| 수리 요청 `upgrade:U-1217-1` | 열림 | `ops/upgrade_queue.json` 의 그 항목 done — `ops-sync` 가 뺌 |
+
+- **커밋**: 고침 86f7cd5.
+- **확인**: wake-deploy 49945210700 성공 → `ops/wake/active.json` active true · workflows 33(두 파일 들어감) · skipped [] · entries 86. 손 실행 save=false: 입력 없음 → `세션 day · 오늘 · 2026-12-17`(49945791654, 저장 단계 건너뜀) · slot='27 7 * * 1-5'(KST 09:55) → `세션 day · 어제 · 2026-12-16`, 이름 'fut-study · 깨우기'(49945878583, 저장 건너뜀). 로컬에서 03:12·15:59·16:27 × 낮 예약·손·밤 9경우도 맞음.
+- **알아 두실 것(내 조치로 생긴 일)**: 12/17 08:23 밤 예약(밤 12/16)이 09:54 까지 시작하지 않았는데, 위 시험 실행(workflow_dispatch)이 생겨 그 예약이 늦게 오면 guard 가 '깨우기가 이미 돌림'으로 취소하게 됨 → 같은 일을 손으로 한 번 돌림: day=2026-12-16 · night · save(49945989622, 성공) → `xray/results/fut/2026-12-16_night.md`(e919bf6, 기록 파일 15개 · 360만 줄). 늦은 GitHub 밤 예약이 오면 스스로 취소되는 것이 정상입니다.
+- **남은 확인(다음 회차·감시)**: 12/17 16:27 fut-study 가 '· 깨우기'로 2분 안에 돌고 `2026-12-17_day.md` 기록 파일 수가 0 이 아닌지 · 12/18 08:23 밤도 '· 깨우기' · 12/17 watch-vph 15:42·19:52·20:20·23:40 네 칸 · 12/18 07:18 ops-audit 의 watch-vph 하루 4/4 — 이번 회차에는 아직 오지 않은 시각이라 확인 불가.
+
+### U-1217-2 · 새 워크플로 감시·설명서
+- **문제**: audit_7d(12/17 07:18) coverage.unwatched = money-us-rt·money-us·watch-vph·web-gate, readme_missing = money-us-rt·money-us·web-gate·xray-peak·xray-pred.
+- **원인**: 12/16 대화로 생긴 워크플로를 `watchdog.py` RUNS·`SYSTEM.md` 에 아직 안 적음(코드 고장 아님).
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `watchdog.py` RUNS | 끝 줄 run:bestfit | 네 줄 더함(주석 '# 2026-12-17 업그레이드 요청 U-1217-2'): run:money-us(need 1 · rerun True) · run:money-us-rt(need 1 · rerun False · event schedule) · run:watch-vph(need 1 · rerun True) · run:web-gate(need 2 · rerun True · skip_skipped=True) — 글(label·why)은 do 그대로 |
+| `watchdog.py` check_run | skipped 실행도 셈 | `skip_skipped` 가 있는 줄만 실행 30개를 받아 conclusion 'skipped' 를 빼고 앞 6개를 봄. 다른 줄 동작은 그대로 |
+| `SYSTEM.md` | 다섯 이름 없음 | 표에 「돈의 흐름(미국)」 새 줄(`money-us` · `money-us-rt`) · 「웹판 잠금 관문」 새 줄(`web-gate`, `web-gate/README.md`) · X-Ray 절 선물 입출강도 연구 다음 줄에 「고점·저점 연구(손 실행)」(`xray-peak` · `xray-pred`) |
+| `README.md` · 워크플로 · 예약 · 카톡 문구 · 감시의 다른 줄 | 그대로 | 수정 없음(2026-12-13 사용자 결정 · do 의 '하지 말 것') |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+| 수리 요청 `upgrade:U-1217-2` | 열림 | `ops/upgrade_queue.json` 의 그 항목 done — `ops-sync` 가 뺌 |
+
+- **커밋**: 고침 6435902.
+- **확인**(check 그대로): `python3 -m py_compile watchdog.py` 통과 · 임시 복사본에서 WATCHDOG_DRY=1 실제 자료 실행 — 고치기 전 '항목 77개 · 열린 문제 0개' → 고친 뒤 '항목 81개 · 열린 문제 0개 · 확인 불가 0개' · web-gate 최근 30개 중 skipped 9개, 뺀 앞 2개 49944353819·49943346775 모두 success · ops-audit 손 실행 49946049067(성공, 8a3495a) → `ops/out/audit_7d.json` coverage.unwatched [] · readme_missing [].
+
 ## 2026-12-16 09:49~09:52 KST · upgrade:U-1216-1 · 업그레이드 U-1216-1 · 테마 강세
 
 - **열린 요청 1건**(고장 요청 없음): U-1216-1(위험 낮음, by '모의투자 연구소(공조)' — 연구소 항목이라 먼저 볼 차례).
