@@ -250,7 +250,7 @@ dialog.wd .big span{font-size:18px;font-weight:600}
 dialog.wd .mut{color:var(--mut)}dialog.wd .sm{font-size:12.5px}dialog.wd .up{color:var(--up)}dialog.wd .dn{color:var(--dn)}
 dialog.wd .fig{position:relative;height:230px;margin:8px 0 4px;touch-action:pan-y}
 dialog.wd .fig svg{position:absolute;inset:0;width:100%;height:100%}
-dialog.wd .fig.fig2{height:118px;margin:0 0 2px}dialog.wd .fig2 text.fo{font-size:10px;fill:var(--mut)}dialog.wd .flg{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;font-size:12.5px;margin:10px 0 0}dialog.wd .flg i.sw{display:inline-block;width:16px;height:0;margin:0 4px 3px 0;vertical-align:middle}
+dialog.wd .fig.fig2{height:72px;margin:0 0 2px}dialog.wd .fig2 text.fo{font-size:10px;fill:var(--mut)}dialog.wd .flh{font-size:12.5px;margin:6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}dialog.wd .flh i.sw{display:inline-block;width:16px;height:0;margin:0 4px 3px 0;vertical-align:middle}@media (max-width:560px){dialog.wd .fig.fig2{height:60px}dialog.wd .flh .fd{display:none}}dialog.wd .flg{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;font-size:12.5px;margin:10px 0 0}dialog.wd .flg i.sw{display:inline-block;width:16px;height:0;margin:0 4px 3px 0;vertical-align:middle}
 dialog.wd .fig text{font-size:11px;fill:var(--mut);font-variant-numeric:tabular-nums}
 dialog.wd .tip{min-height:1.4em;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
 dialog.wd table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0 10px}
@@ -1068,16 +1068,24 @@ function sxTail(keys) {            // 이 화면이 받은 지금 값을 분별�
   }
 }
 function xtDraw(box, key) {
+  // 2026-12-18 사용자 "세력강도 그래프 각각 표기" — 한 그래프에 겹쳐 그리던 입출강도(실선)·세력강도(점선)를 위·아래 두 칸으로 따로(높이는 그대로 56px).
+  //   0%·100%(그 5분에 한쪽만)와 앞뒤와 40%p 넘게 튄 값은 선으로 잇지 않고 점(자세히 창 그래프와 같은 규칙).
   const x = XF[key] || {}; let pts = sxPts(key), s = SER[key]; const lastM = pts.length ? pts[pts.length - 1][0] : 0;
   if (s && !(lastM >= s.x0 && lastM <= s.x1 + 2)) s = null;      // 가격 선과 같은 시간 범위(다른 날 범위면 기록 범위로)
   if (s) pts = pts.filter((p) => p[0] >= s.x0 - 1);
-  const pv = (v) => v == null ? '—' : (v * 100).toFixed(0) + '%';
-  let h = `<h4 title="입출강도 = 최근 5분 주문의 진입·취소·체결 중 매수 쪽 비율 · 세력강도 = 호가에 깔린 주문 중 매수 쪽 비율(기본 조건은 전체 주문, 종목별로 정했으면 그 기준) — 1~2분 눈금, 50% 위가 매수 쪽">입출강도·세력강도 추이 <span>입출 <b class="${x.fl > 0.5 ? 'up' : x.fl < 0.5 ? 'dn' : ''}">${pv(x.fl)}</b> 실선 · 세력 ${pv(x.f)} 점선</span></h4>`;
+  const pv = (v) => v == null ? '—' : (v * 100).toFixed(0) + '%', cl = (v) => v > 0.5 ? 'up' : v < 0.5 ? 'dn' : '';
+  let h = `<h4 title="입출강도 = 최근 5분 주문의 진입·취소·체결 중 매수 쪽 비율 · 세력강도 = 호가에 깔린 주문 중 매수 쪽 비율(기본 조건은 전체 주문, 종목별로 정했으면 그 기준) — 1~2분 눈금, 50% 위가 매수 쪽 · 위 칸 입출강도, 아래 칸 세력강도">입출강도·세력강도 추이 <span>입출 <b class="${x.fl == null ? '' : cl(x.fl)}">${pv(x.fl)}</b> · 세력 <b class="${x.f == null ? '' : cl(x.f)}">${pv(x.f)}</b></span></h4>`;
   if (pts.length < 2) { box.innerHTML = h + `<div class="no">${SX[key] || XF[key] ? '아직 기록이 모자람 — 1~2분 눈금으로 쌓이는 중' : xbNo(key, '통합 체결(입출강도)을 받는 종목만')}</div>`; return; }
   const w = Math.max(60, box.clientWidth || 150), hh = 56, x0 = s ? s.x0 : pts[0][0], x1 = Math.max(s ? s.x1 : 0, pts[pts.length - 1][0], x0 + 1);
-  const X = (m) => ((m - x0) / (x1 - x0)) * w, Y = (v) => 3 + (hh - 6) * (1 - v / 100), st = (SX[key] && SX[key].s) || 2;
-  const path = (ix) => { let d = '', last = null; for (const p of pts) { const v = p[1][ix]; if (v == null) continue; d += (last == null || p[0] - last > st * 3 ? 'M' : 'L') + X(p[0]).toFixed(1) + ' ' + Y(v).toFixed(1); last = p[0]; } return d; };
-  box.innerHTML = h + `<svg class="xt" viewBox="0 0 ${w} ${hh}" preserveAspectRatio="none" role="img" aria-label="입출강도·세력강도 추이"><line x1="0" y1="${Y(50)}" x2="${w}" y2="${Y(50)}" stroke="var(--line)" stroke-dasharray="3 3"/><path d="${path(1)}" fill="none" stroke="var(--mut)" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/><path d="${path(0)}" fill="none" stroke="var(--fg)" stroke-width="1.4" vector-effect="non-scaling-stroke"/><text x="2" y="${Y(50) - 2}" font-size="8" fill="var(--mut)">50%</text><text x="2" y="${hh - 1}" font-size="8" fill="var(--mut)">${hhmm(x0)}</text><text x="${w - 2}" y="${hh - 1}" font-size="8" fill="var(--mut)" text-anchor="end">${hhmm(x1)}</text></svg>`;
+  const X = (m) => ((m - x0) / (x1 - x0)) * w, st = (SX[key] && SX[key].s) || 2;
+  const band = (top, bh, ix, col, wd, nm) => { const Y = (v) => top + 1 + (bh - 2) * (1 - v / 100), segs = [], dots = []; let cur = null, last = null, lv = null;
+    for (const p of pts) { const v = p[1][ix]; if (v == null) continue; const q = [X(p[0]), Y(v)];
+      if (v <= 0 || v >= 100) { dots.push(q); cur = null; continue; }
+      if (cur && p[0] - last <= st * 3 && Math.abs(v - lv) < 40) cur.push(q); else { cur = [q]; segs.push(cur); }
+      last = p[0]; lv = v; }
+    let d = ''; for (const sg of segs) { if (sg.length < 2) dots.push(sg[0]); else d += sg.map((q, k) => (k ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(''); }
+    return `<line x1="0" y1="${Y(50).toFixed(1)}" x2="${w}" y2="${Y(50).toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 3"/>${d ? `<path d="${d}" fill="none" stroke="${col}" stroke-width="${wd}" vector-effect="non-scaling-stroke"/>` : ''}${dots.map((q) => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="1" fill="${col}"/>`).join('')}<text x="2" y="${top + 8}" font-size="8" fill="var(--mut)">${nm}</text>`; };
+  box.innerHTML = h + `<svg class="xt" viewBox="0 0 ${w} ${hh}" preserveAspectRatio="none" role="img" aria-label="입출강도(위)·세력강도(아래) 추이">${band(0, 26, 0, 'var(--fg)', 1.4, '입출')}<line x1="0" y1="27.5" x2="${w}" y2="27.5" stroke="var(--line)"/>${band(29, 27, 1, 'var(--mut)', 1.3, '세력')}<text x="${w - 2}" y="8" font-size="8" fill="var(--mut)" text-anchor="end">${hhmm(x0)}~${hhmm(x1)}</text></svg>`;
 }
 function updBlocks(i) {
   const el = cellEls[i], c = cells[i]; if (!c) return; const key = c.c, o = Q[key] || {}, put = (b, h) => { if (b._h !== h) { b._h = h; b.innerHTML = h; } };
@@ -1358,7 +1366,7 @@ ${row('종목 칸 입출강도·세력강도', '1초(호가가 바뀔 때 계산
 ${row('큰 칸 내용 — 호가 10단계 표', '1초(바뀐 종목만)', Object.keys(LV).length ? `${Object.keys(LV).length}종목` : '—', "어느 기기든 칸 내용에 '호가 10단계'가 보이는 실시간 수집 목록 종목만 — 통합 호가 가격·잔량 10단계")}
 ${row('큰 칸 내용 — 세력 매수 가격', '15초', Object.keys(PA).length ? `${Object.keys(PA).length}종목` : '—', '오늘 호가에 깔려 있다 체결된 세력 주문의 값별 수량·평균 매수가·평균 매도가 — 통합 체결(입출강도)을 받는 종목')}
 ${row('큰 칸 내용 — 매물대 표(실제 거래가격별)', '15초(표가 보이는 종목) · 120초(체결 받는 종목 전부)', Object.keys(VP).length ? `${Object.keys(VP).length}종목` : '—', '통합 체결을 값별로 쌓음(오늘 하루) — 거래량·매수 체결·매도 체결·세력 주문 체결 · 넥스트레이드에 없는 종목은 KRX 체결')}
-${row('큰 칸 내용 — 입출강도·세력강도 추이', '2분 눈금 · 120초마다(그 사이는 이 화면이 받은 값)', Object.keys(SX).length ? `${Object.keys(SX).length}종목` : '—', '15초마다 본 값의 분별 마지막 값 — 최근 20시간')}
+${row('큰 칸 내용 — 입출강도·세력강도 추이', '1~2분 눈금 · 120초마다(그 사이는 이 화면이 받은 값) · 2026-12-18 위·아래 칸으로 따로', Object.keys(SX).length ? `${Object.keys(SX).length}종목` : '—', '15초마다 본 값의 분별 마지막 값 — 최근 20시간')}
 ${row('전 한 달 하루 평균 거래대금(세력 기준용)', '하루 한 번(종목마다)', s.xb ? `${s.xb.adv}종목` : '—', '한국투자 일봉 거래대금(통합, 안 되면 KRX) 합 ÷ 거래일 수')}
 ${row('X-Ray 검증 10종목 호가 10단계·체결', '바뀔 때마다(정규장 08:59~15:31) · 계산 값 3초', w.xr_n ? `켜짐 ${w.xr_n}건` : '꺼짐(정규장 밖)', '한국투자 실시간 호가·체결(모의 키 웹소켓, KRX) — 검증 종목 칸을 누르면 자세히 창에 X-Ray')}
 ${row('수집 목록 종목 통합·시간외 기록(파일)', '받는 대로 · 08:00~20:00(통합 KRX+넥스트레이드) · KRX 시간외 단일가(16:00~18:00)는 확인 불가 — 이 접속에서는 값이 오지 않아 받지 않음(2026-12-15)', w.ot_n ? `시간외 켜짐 ${w.ot_n}칸` : '—', '수집 목록 종목 통합 호가·체결과 남는 칸의 KRX 시간외를 그대로 적어 장 뒤 GitHub 릴리스(rtrec-달)에 올림 — 판 표시에는 안 씀')}
@@ -2175,6 +2183,11 @@ function flowSrc(key, kind, VWd, PV) {    // 오늘 하루 = 실시간(기록 + 
   return pts.length > 1 ? {live: false, kind, d, pts, tr: pts.some((q) => q[3] != null)} : null;
 }
 const hmOf = (m) => new Date((Math.round(m * 60) + 9 * 3600) * 1000).toISOString().slice(11, 16);
+// 2026-12-18 사용자 "세력강도 그래프 각각 표기" — 한 그래프에 겹쳐 그리던 입출강도·세력강도·체결강도를 하나씩 따로(위에서부터 입출 → 세력 → 체결).
+//   세 그래프 모두 위 가격 그래프와 같은 시간축·여백·시간 눈금, 어느 하나를 짚으면 네 그래프가 같은 시각을 가리킴. 그래프마다 이름·지금(또는 마지막) 값.
+const FLS = [{ix: 1, nm: '입출강도', col: 'var(--fg)', wd: 1.6, d: '최근 5분 주문의 진입·취소·체결 가운데 매수 쪽 비율'},
+  {ix: 2, nm: '세력강도', col: 'var(--mut)', wd: 1.5, d: '호가에 깔린 세력 주문 가운데 매수 쪽 비율'},
+  {ix: 3, nm: '체결강도', col: 'var(--ok)', wd: 1.5, d: '최근 5분 체결 가운데 매수 체결 비율'}];
 function flowHTML(key, src) {
   const pc = (v) => v == null ? null : v * 100, pv = (v) => v == null ? '—' : `${Math.round(v)}%`, cl = (v) => v == null ? '' : v > 50 ? 'up' : v < 50 ? 'dn' : '';
   let v = [null, null, null], when = '';
@@ -2185,42 +2198,37 @@ function flowHTML(key, src) {
   const it = SX[key], noTr = src.live ? !(it && Array.isArray(it.tr) && it.tr.some((q) => q >= 0)) : !src.tr;
   const note = noTr ? `체결강도 기록은 수집 작업 12/17 15:58 토막부터${src.live ? (STATIC ? ' — 이 저장값에는 아직 없음' : ' — 그 전은 이 화면을 연 뒤 값만') : ' — 이날은 없음'} · ` : '';
   const kr = src.kind === 's';
-  return `<div class="flg"><b style="color:var(--fg)">입출·세력·체결강도</b><span><i class="sw" style="border-top:2px solid var(--fg)"></i>입출강도 <b class="${cl(v[0])}">${pv(v[0])}</b></span><span><i class="sw" style="border-top:2px dashed var(--mut)"></i>세력강도 <b class="${cl(v[1])}">${pv(v[1])}</b></span><span><i class="sw" style="border-top:2px solid var(--ok)"></i>체결강도 <b class="${cl(v[2])}">${pv(v[2])}</b></span><span class="mut sm">${when} · 50% 위 = 매수 쪽</span></div>
-<div class="fig fig2" id="dt-fig2"><svg id="dt-svg2" aria-label="입출강도·세력강도·체결강도 추이"></svg></div><div class="tip" id="dt-tip2">${note}짚으면 그 시각 값${kr ? ' · 회색 칸 = 시간외(정규장 09:00~15:30 밖) — 주문·체결이 적어 값이 크게 흔들림' : ''} · 점 = 0%·100%(그 5분에 한쪽만)이거나 앞뒤와 40%p 넘게 튄 값 · 체결강도 = 최근 5분 체결 가운데 매수 체결 비율</div>`;
+  const panel = (f, k) => `<div class="flh"><i class="sw" style="border-top:2px solid ${f.col}"></i>${f.nm} <b class="${cl(v[k])}">${pv(v[k])}</b><span class="mut sm fd"> — ${f.d}</span></div><div class="fig fig2" id="dt-f2-${k}"><svg id="dt-svg2-${k}" aria-label="${f.nm} 추이"></svg></div>`;
+  return `<div class="flw" id="dt-fig2"><div class="flg"><b style="color:var(--fg)">입출·세력·체결강도</b><span class="mut sm">${when} · 50% 위 = 매수 쪽 · 세 그래프 모두 위 가격 그래프와 같은 시간축</span></div>${FLS.map(panel).join('')}</div>
+<div class="tip" id="dt-tip2">${note}짚으면 그 시각 세 값${kr ? ' · 회색 칸 = 시간외(정규장 09:00~15:30 밖) — 주문·체결이 적어 값이 크게 흔들림' : ''} · 점 = 0%·100%(그 5분에 한쪽만)이거나 앞뒤와 40%p 넘게 튄 값</div>`;
 }
 function flowCursor(m) {
-  const F = window.__flowF; if (!F) return; const svg = $('dt-svg2'), c = $('dt-cur2'); if (!svg || !c) return;
+  const F = window.__flowF; if (!F) return;
   let best = null; for (const p of F.pts) if (best == null || Math.abs(p[0] - m) < Math.abs(best[0] - m)) best = p;
-  if (!best || Math.abs(best[0] - m) > 3) { c.setAttribute('x1', -10); c.setAttribute('x2', -10); return; }
-  const xx = F.X(best[0]).toFixed(1); c.setAttribute('x1', xx); c.setAttribute('x2', xx);
+  const hit = best && Math.abs(best[0] - m) <= 3, xx = hit ? F.X(best[0]).toFixed(1) : -10;
+  for (let k = 0; k < FLS.length; k++) { const c = $('dt-cur2-' + k); if (c) { c.setAttribute('x1', xx); c.setAttribute('x2', xx); } }
+  if (!hit) return;
   const pv = (v) => v == null ? '—' : `${Math.round(v)}%`, sec = Math.round(best[0] * 60), tt = new Date((sec + 9 * 3600) * 1000).toISOString().slice(11, 19);
   const tip = $('dt-tip2'); if (tip) tip.textContent = `${F.d ? vMd(F.d) + ' ' : ''}${tt}${F.out && F.out(best[0]) ? ' (시간외)' : ''} · 입출강도 ${pv(best[1])} · 세력강도 ${pv(best[2])} · 체결강도 ${pv(best[3])}`;
 }
 function flowChart(key, src) {
-  const svg = $('dt-svg2'); if (!svg) return;
-  const w = svg.clientWidth || 600, h = svg.clientHeight || 118, G = BIGX && BIGX.key === key ? BIGX : null, pts = src.live ? flowPts(key) : src.pts;
-  const L = G ? G.L : 46, R = G ? G.R : 10, T = 6, B = 6;
+  const sv0 = $('dt-svg2-0'); if (!sv0) return;
+  const w = sv0.clientWidth || 600, G = BIGX && BIGX.key === key ? BIGX : null, pts = src.live ? flowPts(key) : src.pts;
+  const L = G ? G.L : 46, R = G ? G.R : 10, T = 5, B = 5;
   const x0 = G ? G.x0 : (pts.length ? pts[0][0] : 0), x1 = G ? G.x1 : (pts.length ? Math.max(pts[pts.length - 1][0], x0 + 1) : 1);
-  const X = (m) => L + ((m - x0) / Math.max(1e-9, x1 - x0)) * (w - L - R), Y = (v) => T + (h - T - B) * (1 - Math.max(0, Math.min(100, v)) / 100);
-  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const X = (m) => L + ((m - x0) / Math.max(1e-9, x1 - x0)) * (w - L - R);
   // 정규장(09:00~15:30, 한국 종목만) 밖 = 시간외 — 회색 칸 + 흐린 선
   const ds = x0 - (((x0 + 540) % 1440) + 1440) % 1440, s0 = ds + 540, s1 = ds + 930, kr = src.kind === 's';
   const out = (m) => kr && (m < s0 || m > s1), cx = (m) => Math.max(L, Math.min(w - R, X(m)));
   const bands = kr ? [[x0, Math.min(s0, x1)], [Math.max(s1, x0), x1]].filter(([a, b]) => b > a) : [];
-  let g = '';
-  for (const [a, b] of bands) g += `<rect x="${cx(a).toFixed(1)}" y="${T}" width="${(cx(b) - cx(a)).toFixed(1)}" height="${h - T - B}" fill="var(--soft)"/>` + (cx(b) - cx(a) > 34 ? `<text x="${(cx(a) + 3).toFixed(1)}" y="${T + 10}" class="fo">시간외</text>` : '');
-  for (const m of (G && G.ticks) || []) g += `<line x1="${X(m).toFixed(1)}" y1="${T}" x2="${X(m).toFixed(1)}" y2="${h - B}" stroke="var(--line)"/>`;
-  g += `<line x1="${L}" y1="${Y(50)}" x2="${w - R}" y2="${Y(50)}" stroke="var(--mut)" stroke-dasharray="4 3"/>`;
-  for (const v of [100, 50, 0]) g += `<text x="${L - 4}" y="${(Y(v) + (v === 100 ? 8 : v === 0 ? -1 : 4)).toFixed(1)}" text-anchor="end">${v}%</text>`;
   const vis = pts.filter((p) => p[0] >= x0 - 1 && p[0] <= x1 + 1);
-  if (vis.length < 2) { svg.innerHTML = g + `<text x="${(L + w - R) / 2}" y="${h / 2}" text-anchor="middle">${src.live ? '아직 값이 없습니다 — 정규장(09:00~15:30)에 1초마다' : '이날 기록이 없습니다'}</text>`; window.__flowF = null; return; }
   // 1픽셀에 점이 많으면 픽셀마다 마지막 값(실제 값 그대로 — 0%와 100%를 평균 내 50%처럼 그리지 않음)
   let dr = vis; const pw = Math.max(40, w - L - R);
   if (vis.length > pw * 2) { dr = []; let ci = null; for (const p of vis) { const b_ = Math.floor(X(p[0])); if (b_ === ci) dr[dr.length - 1] = p; else { dr.push(p); ci = b_; } } }
   // 선 = 정규장 안과 시간외를 따로(시간외는 흐리게). 0%·100%(그 5분에 한쪽만)와 이웃 값과 40%p 넘게 튄 값(주문·체결이 몇 건 안 된 때)은 선으로 잇지 않음 —
   //   잇지 못한 외톨이 값은 점. 세로 막대처럼 보이던 널뛰기가 없어짐(값은 그대로 — 짚으면 그 시각 값).
   const JUMP = 40;
-  const draw = (ix, col, wd, dash) => { const segs = [], dots = []; let cur = null, lm = null, lo = null, lv = null;
+  const draw = (Y, ix, col, wd) => { const segs = [], dots = []; let cur = null, lm = null, lo = null, lv = null;
     for (const p of dr) { const v = p[ix]; if (v == null) { cur = null; continue; }
       const o = out(p[0]), xx = X(p[0]), yy = Y(v);
       if (v <= 0 || v >= 100) { dots.push([xx, yy, o]); cur = null; continue; }
@@ -2230,13 +2238,23 @@ function flowChart(key, src) {
     for (const sg of segs) { if (sg.q.length < 2) { dots.push([sg.q[0][0], sg.q[0][1], sg.o]); continue; }
       const d = sg.q.map((q, k) => (k ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(''); if (sg.o) dout += d; else din += d; }
     for (const [xx, yy, o] of dots) dd += `<circle cx="${xx.toFixed(1)}" cy="${yy.toFixed(1)}" r="${o ? 1.1 : 1.4}" fill="${col}"${o ? ' opacity=".45"' : ''}/>`;
-    const st = `fill="none" stroke="${col}" stroke-width="${wd}"${dash ? ` stroke-dasharray="${dash}"` : ''}`;
+    const st = `fill="none" stroke="${col}" stroke-width="${wd}"`;
     return (din ? `<path d="${din}" ${st}/>` : '') + (dout ? `<path d="${dout}" ${st} opacity=".45"/>` : '') + dd; };
-  svg.innerHTML = g + draw(2, 'var(--mut)', 1.3, '4 3') + draw(3, 'var(--ok)', 1.3, '') + draw(1, 'var(--fg)', 1.6, '') + `<line id="dt-cur2" x1="-10" y1="${T}" x2="-10" y2="${h - B}" stroke="var(--mut)" stroke-width="1"/>`;
-  window.__flowF = {pts: vis, X, d: src.live ? null : src.d, out};
-  const fig = $('dt-fig2');
-  const mv = (ev) => { const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); flowCursor(m); if (G && G.at) G.at(m); };
-  if (fig) { fig.onpointermove = mv; fig.onpointerdown = mv; }
+  FLS.forEach((f, k) => {
+    const svg = $('dt-svg2-' + k); if (!svg) return; const h = svg.clientHeight || 72, Y = (v) => T + (h - T - B) * (1 - Math.max(0, Math.min(100, v)) / 100);
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    let g = '';
+    for (const [a, b] of bands) g += `<rect x="${cx(a).toFixed(1)}" y="${T}" width="${(cx(b) - cx(a)).toFixed(1)}" height="${h - T - B}" fill="var(--soft)"/>` + (k === 0 && cx(b) - cx(a) > 34 ? `<text x="${(cx(a) + 3).toFixed(1)}" y="${T + 10}" class="fo">시간외</text>` : '');
+    for (const m of (G && G.ticks) || []) g += `<line x1="${X(m).toFixed(1)}" y1="${T}" x2="${X(m).toFixed(1)}" y2="${h - B}" stroke="var(--line)"/>`;
+    g += `<line x1="${L}" y1="${Y(50)}" x2="${w - R}" y2="${Y(50)}" stroke="var(--mut)" stroke-dasharray="4 3"/>`;
+    for (const v of [100, 50, 0]) g += `<text x="${L - 4}" y="${(Y(v) + (v === 100 ? 8 : v === 0 ? -1 : 4)).toFixed(1)}" text-anchor="end">${v}%</text>`;
+    const has = vis.some((p) => p[f.ix] != null);
+    svg.innerHTML = g + (has ? draw(Y, f.ix, f.col, f.wd) : `<text x="${(L + w - R) / 2}" y="${(h / 2 + 4).toFixed(1)}" text-anchor="middle">${vis.length < 2 ? (src.live ? '아직 값이 없습니다 — 정규장(09:00~15:30)에 1초마다' : '이날 기록이 없습니다') : f.nm + ' 값 없음'}</text>`) +
+      `<line id="dt-cur2-${k}" x1="-10" y1="${T}" x2="-10" y2="${h - B}" stroke="var(--mut)" stroke-width="1"/>`;
+  });
+  window.__flowF = vis.length ? {pts: vis, X, d: src.live ? null : src.d, out} : null;
+  const mvOf = (svg) => (ev) => { const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); flowCursor(m); if (G && G.at) G.at(m); };
+  FLS.forEach((f, k) => { const fig = $('dt-f2-' + k), svg = $('dt-svg2-' + k); if (fig && svg) { const mv = mvOf(svg); fig.onpointermove = mv; fig.onpointerdown = mv; } });
 }
 function bigChart(key, kind) {
   const svg = $('dt-svg'); if (!svg) return; const VW0 = kind === 's' ? vpView(key) : null, PS = VW0 && !VW0.liveOnly ? vpSeries(key, VW0) : null, r0 = PS || seriesPts(key), rc = !PS && r0 && kind === 's' ? vpCut(r0.all, (VP[key] || {}).fr) : null, r = rc && rc.length > 1 ? {s: r0.s, all: rc} : r0; const w = svg.clientWidth || 600, h = svg.clientHeight || 230;
