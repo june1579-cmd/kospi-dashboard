@@ -1,11 +1,17 @@
 {
- "at": "2026-12-17 20:24",
+ "at": "2026-12-18 08:23",
  "issues": [
   {
    "key": "retract_2026-12-11_매수 최적화 2위",
    "status": "정정",
    "name": "신호 취소",
    "note": "12/11 매수 최적화 2위 신호 취소 — 자료 확정·정정으로 조건이 맞지 않게 됨(이미 알림에 나갔던 신호, 12/11 확인)"
+  },
+  {
+   "key": "collect_10_VKOSPI_일별",
+   "status": "주의",
+   "name": "수집 실패(예비 출처로 채움): 10_VKOSPI_일별",
+   "note": "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read "
   }
  ]
 }
