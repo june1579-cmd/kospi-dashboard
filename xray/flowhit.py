@@ -49,6 +49,7 @@ HOURS = list(range(9, 16))
 MIN_EP = 2                                             # 시간대 점수: 그 시간대에 그 쪽 고점·저점이 2개 이상일 때만
 KEEP = 60                                              # 종목마다 남길 날 수
 STALE = 120                                            # 새 호가가 이만큼(초) 없으면 그 초는 값 없음
+WARM = 300                                             # 장 시작·판을 새로 시작한 뒤 이만큼(초)은 300초 창이 덜 차 값이 튐 — 채점에서 뺌(2026-12-17 첫 채점에서 12:00 직후 100% 가 '가장 잘 맞은 시각'으로 뽑힘)
 
 
 def log(*a): print(*a, flush=True)
@@ -96,7 +97,7 @@ def replay_day(rt, groups, xs, adv, codes=None, check=0):
     """그날 원문 → 종목마다 1초 입출강도(09:00:00~15:19:59, 그 초 끝 값)와 체결(거래소 초, 가격, 수량). 작업이 바뀌면 판을 새로"""
     L = T_TO - T_FROM; fl = {}; trades = {}; book = {}; clk = [0.0]; want = set(codes) if codes else vph.Any()
     XB, wins = new_board(rt, clk, xs, adv, want); XA = XB.XA; nxt = T_FROM; n = {'T': 0, 'A': 0, 'F': 0}; chk = {'n': 0, 'bad': 0, 'ex': []}
-    resets = []; cfg = {}; qual = {}
+    resets = []; reset_s = []; cfg = {}; qual = {}
 
     def keep_q():
         for c, S_ in XB.st.items():
@@ -126,7 +127,7 @@ def replay_day(rt, groups, xs, adv, codes=None, check=0):
     for gi, (first, job, ps) in enumerate(groups):
         cut = groups[gi + 1][0] if gi + 1 < len(groups) else None
         if gi > 0:                                                    # 수집 작업이 넘어감 — 실제 판처럼 장부를 새로(1초 값은 이어서 적음)
-            keep_q(); XB, wins = new_board(rt, clk, xs, adv, want); book = {}; resets.append(hm(first // 1000))
+            keep_q(); XB, wins = new_board(rt, clk, xs, adv, want); book = {}; resets.append(hm(first // 1000)); reset_s.append(first // 1000)
         for p in ps:
             try:
                 with gzip.open(p, 'rt', encoding='utf-8', errors='replace') as f:
@@ -172,7 +173,7 @@ def replay_day(rt, groups, xs, adv, codes=None, check=0):
     while nxt < T_TO: sample(nxt); nxt += 1
     keep_q()
     for o in qual.values(): o['ok'] = round(o['tv'] / o['av'], 3) if o['av'] > 0 else None
-    return fl, trades, {'n': n, 'check': chk, 'resets': resets, 'cfg': cfg, 'qual': qual, 'err': XB.err}
+    return fl, trades, {'n': n, 'check': chk, 'resets': resets, 'reset_s': reset_s, 'cfg': cfg, 'qual': qual, 'err': XB.err}
 
 
 # ───────────────────────── 채점 ─────────────────────────
@@ -202,10 +203,15 @@ def n_ep(idx, d, H, y):
     return int(len(np.unique(idx[y] + d[idx][y])))
 
 
-def score(f, trades):
-    """한 종목 하루 — f: 1초 입출강도(매수 쪽 0~1, 없으면 NaN, 길이 L) · trades: (거래소 초, 가격, 수량). 채점할 수 없으면 None"""
+def score(f, trades, warm=None):
+    """한 종목 하루 — f: 1초 입출강도(매수 쪽 0~1, 없으면 NaN, 길이 L) · trades: (거래소 초, 가격, 수량) · warm: 뺄 구간 [(시작 초, 끝 초)]
+    (장 시작·판을 새로 시작한 뒤 WARM 초 — 300초 창이 덜 차 값이 튐). 채점할 수 없으면 None"""
     L = T_TO - T_FROM
     if f is None or not trades: return None
+    f = np.array(f, dtype=float, copy=True)
+    for s0, s1 in [(T_FROM, T_FROM + WARM)] + list(warm or []):
+        i0, i1 = max(0, int(s0) - T_FROM), min(L, int(s1) - T_FROM)
+        if i1 > i0: f[i0:i1] = np.nan
     H, Lo, P = FT.secbars(trades, T_FROM, L)
     if np.isnan(P).all(): return None
     hs, ls = FT.turning(H, Lo, R, K)
@@ -333,10 +339,11 @@ def run(days, un, out, codes=None, check=0):
         nn = {}
         for c in sorted(set(fl) | set(trades)):
             if codes and c not in codes: continue
-            s = score(fl.get(c), trades.get(c))
+            wm = [(r_, r_ + WARM) for r_ in meta['reset_s']]
+            s = score(fl.get(c), trades.get(c), wm)
             if s is None: log('  ', c, '채점 못 함(값·체결 부족)'); continue
             q_ = meta['qual'].get(c) or {}
-            s.update(at=datetime.now(vph.KST).strftime('%Y-%m-%d %H:%M'), set=meta['cfg'].get(c), q={'ok': q_.get('ok'), 'rs': q_.get('rs'), 'jobs': len(groups), 'new': meta['resets']},
+            s.update(at=datetime.now(vph.KST).strftime('%Y-%m-%d %H:%M'), set=meta['cfg'].get(c), warm=[f'{hm(a_)}~{hm(b_)}' for a_, b_ in [(T_FROM, T_FROM + WARM)] + wm], q={'ok': q_.get('ok'), 'rs': q_.get('rs'), 'jobs': len(groups), 'new': meta['resets']},
                      chk=None if not check else {'n': meta['check']['n'], 'bad': meta['check']['bad']})
             r_ = st.put(c, day, s); nn[r_] = nn.get(r_, 0) + 1
             b_ = s['best']; m_ = b_.get('moment') or {}
@@ -391,6 +398,10 @@ def selftest():
     ok(len(s['top']) == 3 and s['dist'][3] == 50.0, f"다음 후보·값 분포 {s['top'][1:]} {s['dist']}")
     ok(s['best']['hz'] in HZ and s['best']['hour'] in HOURS, f"가장 잘 맞은 몇 분 안·시간대 {s['best']['hz']} {s['best']['hour']}")
     ok(score(np.full(L, np.nan), tr) is None, '입출강도 값이 없으면 채점 안 함')
+    f2 = f.copy(); r0 = 3 * 3600 + 840 - 60; f2[r0:r0 + 60] = 1.0                 # 판을 새로 시작한 12:13 직후 100% — 12:15 고점 앞
+    s2 = score(f2, tr); s3 = score(f2, tr, [(T_FROM + r0, T_FROM + r0 + WARM)])
+    ok(s2['best']['moment']['v'] == 100.0 and s3['best']['moment']['v'] == 90.0 and s3['n'] == s['n'] - WARM, f"판을 새로 시작한 뒤 5분은 뺌 {s2['best']['moment']['t']} → {s3['best']['moment']['t']}")
+    f3 = f.copy(); f3[0:WARM] = 1.0; ok(score(f3, tr)['best']['moment']['v'] == 90.0, '장 시작 뒤 5분도 뺌')
     import tempfile
     d = tempfile.mkdtemp(); st = Store(d); ok(st.put('X', '2026-12-16', s) == 'put' and st.put('X', '2026-12-16', s) == 'same', '저장·같으면 그대로')
     n, days = st.save(); idx = json.load(open(os.path.join(d, 'index.json')))
