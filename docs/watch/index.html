@@ -2200,19 +2200,23 @@ const FLS = [{ix: 1, nm: '입출강도', col: 'var(--fg)', wd: 1.6, d: '최근 5
   {ix: 3, nm: '체결강도', col: 'var(--ok)', wd: 1.5, d: '최근 5분 체결 가운데 매수 체결 비율'}];
 function flowHTML(key, src) {
   const pc = (v) => v == null ? null : v * 100, pv = (v) => v == null ? '—' : `${Math.round(v)}%`, cl = (v) => v == null ? '' : v > 50 ? 'up' : v < 50 ? 'dn' : '';
-  let v = [null, null, null], when = '';
+  let v = [null, null, null], at = ['', '', ''], when = '';
+  // 2026-12-18 그 시각에 값이 없는 줄(장 마감 뒤 입출·체결 등)은 그 줄의 마지막 값을 그 시각과 함께 — '—' 만 남지 않게(값을 지어내지 않고 기록된 값만)
+  const fill = (seq, base) => { for (let k = 0; k < 3; k++) { if (v[k] != null) continue;
+    for (const [pts, d] of seq) { let hit = null; for (let i = pts.length - 1; i >= 0; i--) if (pts[i][k + 1] != null) { hit = pts[i]; break; }
+      if (hit) { v[k] = hit[k + 1]; const lb = `${d ? vMd(d) + ' ' : ''}${hmOf(hit[0])}`; if (lb !== base) at[k] = lb; break; } } } };
   const x = src.live ? XF[key] : null;
-  if (x && !x.old && (x.fl != null || x.f != null || x.tr != null)) { v = [pc(x.fl), pc(x.f), pc(x.tr)]; when = `지금${x.t ? ' ' + esc(x.t) : ''}`; }
+  if (x && !x.old && (x.fl != null || x.f != null || x.tr != null)) { v = [pc(x.fl), pc(x.f), pc(x.tr)]; when = `지금${x.t ? ' ' + esc(x.t) : ''}`; fill([[flowPts(key), null]], ''); }
   else if (src.multi) { const has = src.days.filter((x) => x.pts.length > 1), lastD = has[has.length - 1], last = lastD ? lastD.pts[lastD.pts.length - 1] : null, none = src.days.filter((x) => x.pts.length < 2).map((x) => vMd(x.d));
-    if (last) { v = [last[1], last[2], last[3]]; when = `${vMd(lastD.d)} 마지막 ${hmOf(last[0])}`; } else when = '고른 날 모두 확인 불가(기록 없음)';
+    if (last) { v = [last[1], last[2], last[3]]; when = `${vMd(lastD.d)} 마지막 ${hmOf(last[0])}`; fill(has.slice().reverse().map((x) => [x.pts, x.d]), `${vMd(lastD.d)} ${hmOf(last[0])}`); } else when = '고른 날 모두 확인 불가(기록 없음)';
     when = `여러 날(${src.days.length}일) · 날마다 그날 기록 · ${when}${none.length && last ? ` · 확인 불가 ${none.join('·')}` : ''}`; }
-  else { const pts = src.live ? flowPts(key) : src.pts, last = pts.length ? pts[pts.length - 1] : null;
-    if (last) { v = [last[1], last[2], last[3]]; when = `${src.live ? '' : vMd(src.d) + ' '}마지막 ${hmOf(last[0])}`; } else when = '값 없음'; }
+  else { const pts = src.live ? flowPts(key) : src.pts, last = pts.length ? pts[pts.length - 1] : null, d0 = src.live ? null : src.d;
+    if (last) { v = [last[1], last[2], last[3]]; when = `${src.live ? '' : vMd(src.d) + ' '}마지막 ${hmOf(last[0])}`; fill([[pts, d0]], `${d0 ? vMd(d0) + ' ' : ''}${hmOf(last[0])}`); } else when = '값 없음'; }
   const it = SX[key], noTr = src.live ? !(it && Array.isArray(it.tr) && it.tr.some((q) => q >= 0)) : !src.tr;
   const note = (noTr ? `체결강도 기록은 수집 작업 12/17 15:58 토막부터${src.live ? (STATIC ? ' — 이 저장값에는 아직 없음' : ' — 그 전은 이 화면을 연 뒤 값만') : src.multi ? ' — 고른 날에는 없음' : ' — 이날은 없음'} · ` : '') +
     (src.multi ? '날짜 칸은 위 가격 그래프와 같음 · 날마다 그날 1분 기록(12/17부터 실시간 저장 · 원문이 남은 12/14부터는 원문으로 다시 계산해 빈 분을 채움 · 그 전 날은 확인 불가) · ' : '');
   const kr = src.kind === 's';
-  const panel = (f, k) => `<div class="flh"><i class="sw" style="border-top:2px solid ${f.col}"></i>${f.nm} <b class="${cl(v[k])}">${pv(v[k])}</b><span class="mut sm fd"> — ${f.d}</span></div><div class="fig fig2" id="dt-f2-${k}"><svg id="dt-svg2-${k}" aria-label="${f.nm} 추이"></svg></div>`;
+  const panel = (f, k) => `<div class="flh"><i class="sw" style="border-top:2px solid ${f.col}"></i>${f.nm} <b class="${cl(v[k])}">${pv(v[k])}</b>${at[k] ? `<span class="mut sm fat"> ${at[k]}</span>` : ''}<span class="mut sm fd"> — ${f.d}</span></div><div class="fig fig2" id="dt-f2-${k}"><svg id="dt-svg2-${k}" aria-label="${f.nm} 추이"></svg></div>`;
   return `<div class="flw" id="dt-fig2"><div class="flg"><b style="color:var(--fg)">입출·세력·체결강도</b><span class="mut sm">${when} · 50% 위 = 매수 쪽 · 세 그래프 모두 위 가격 그래프와 같은 시간축</span></div>${FLS.map(panel).join('')}</div>
 <div class="tip" id="dt-tip2">${note}짚으면 그 시각 세 값${kr ? ' · 회색 칸 = 시간외(정규장 09:00~15:30 밖) — 주문·체결이 적어 값이 크게 흔들림' : ''} · 점 = 0%·100%(그 5분에 한쪽만)이거나 앞뒤와 40%p 넘게 튄 값</div>`;
 }
