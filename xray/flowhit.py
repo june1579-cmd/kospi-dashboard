@@ -93,8 +93,9 @@ def new_board(rt, clk, xs, adv, want):
     return XB, wins
 
 
-def replay_day(rt, groups, xs, adv, codes=None, check=0):
-    """그날 원문 → 종목마다 1초 입출강도(09:00:00~15:19:59, 그 초 끝 값)와 체결(거래소 초, 가격, 수량). 작업이 바뀌면 판을 새로"""
+def replay_day(rt, groups, xs, adv, codes=None, check=0, on_sec=None):
+    """그날 원문 → 종목마다 1초 입출강도(09:00:00~15:19:59, 그 초 끝 값)와 체결(거래소 초, 가격, 수량). 작업이 바뀌면 판을 새로
+    on_sec(s, XB) — 2026-12-18 xray/fxfill.py(날짜별 추이 다시 계산)가 쓰는 갈고리: 매 초 판을 다 비운 뒤 부름(없으면 예전 그대로)"""
     L = T_TO - T_FROM; fl = {}; trades = {}; book = {}; clk = [0.0]; want = set(codes) if codes else vph.Any()
     XB, wins = new_board(rt, clk, xs, adv, want); XA = XB.XA; nxt = T_FROM; n = {'T': 0, 'A': 0, 'F': 0}; chk = {'n': 0, 'bad': 0, 'ex': []}
     resets = []; reset_s = []; cfg = {}; qual = {}
@@ -122,6 +123,7 @@ def replay_day(rt, groups, xs, adv, codes=None, check=0):
                 if o is None or o.get('fl') != v:
                     chk['bad'] += 1
                     if len(chk['ex']) < 5: chk['ex'].append((c, hm(s), v, None if o is None else o.get('fl')))
+        if on_sec is not None: on_sec(s, XB)
 
     done = False
     for gi, (first, job, ps) in enumerate(groups):

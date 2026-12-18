@@ -2182,9 +2182,13 @@ function fxPts(fx) {        // 날짜별 기록의 추이(fx: t0·s·fl·f·tr, 
   for (let j = 0; j < fx.fl.length; j++) { const a = fx.fl[j], b = (fx.f || [])[j], c = (fx.tr || [])[j]; if (a >= 0 || b >= 0 || c >= 0) out.push([fx.t0 + j * fx.s, a >= 0 ? a : null, b >= 0 ? b : null, c >= 0 ? c : null]); }
   return out;
 }
-function flowSrc(key, kind, VWd, PV) {    // 오늘 하루 = 실시간(기록 + 1초 값) · 지난 하루 = 그날 기록(fx) · 여러 날 = 없음
+function flowSrc(key, kind, VWd, PV) {    // 오늘 하루 = 실시간(기록 + 1초 값) · 지난 하루 = 그날 기록(fx) · 2026-12-18 여러 날 = 날마다 그날 기록(오늘은 실시간)
   if (!PV) return XF[key] || SX[key] || (FLB[key] && FLB[key].length) ? {live: true, kind} : null;
-  if (!VWd || VWd.sel.length !== 1) return null;
+  if (!VWd || !VWd.sel.length) return null;
+  if (VWd.sel.length > 1) {        // 사용자 "여러 날 보기에서 입출 세력 체결 그래프 표기" — 가격 그래프처럼 날짜를 나란히, 날마다 그날 기록(기록이 없는 날은 '확인 불가')
+    const days = VWd.sel.map((d) => ({d, pts: d === VWd.live ? flowPts(key) : fxPts((VWd.hist[d] || {}).fx)}));
+    return {live: false, multi: true, kind, days, tr: days.some((x) => x.pts.some((q) => q[3] != null))};
+  }
   const d = VWd.sel[0], fx = (VWd.hist[d] || {}).fx, pts = fxPts(fx);
   return pts.length > 1 ? {live: false, kind, d, pts, tr: pts.some((q) => q[3] != null)} : null;
 }
@@ -2199,10 +2203,14 @@ function flowHTML(key, src) {
   let v = [null, null, null], when = '';
   const x = src.live ? XF[key] : null;
   if (x && !x.old && (x.fl != null || x.f != null || x.tr != null)) { v = [pc(x.fl), pc(x.f), pc(x.tr)]; when = `지금${x.t ? ' ' + esc(x.t) : ''}`; }
+  else if (src.multi) { const has = src.days.filter((x) => x.pts.length > 1), lastD = has[has.length - 1], last = lastD ? lastD.pts[lastD.pts.length - 1] : null, none = src.days.filter((x) => x.pts.length < 2).map((x) => vMd(x.d));
+    if (last) { v = [last[1], last[2], last[3]]; when = `${vMd(lastD.d)} 마지막 ${hmOf(last[0])}`; } else when = '고른 날 모두 확인 불가(기록 없음)';
+    when = `여러 날(${src.days.length}일) · 날마다 그날 기록 · ${when}${none.length && last ? ` · 확인 불가 ${none.join('·')}` : ''}`; }
   else { const pts = src.live ? flowPts(key) : src.pts, last = pts.length ? pts[pts.length - 1] : null;
     if (last) { v = [last[1], last[2], last[3]]; when = `${src.live ? '' : vMd(src.d) + ' '}마지막 ${hmOf(last[0])}`; } else when = '값 없음'; }
   const it = SX[key], noTr = src.live ? !(it && Array.isArray(it.tr) && it.tr.some((q) => q >= 0)) : !src.tr;
-  const note = noTr ? `체결강도 기록은 수집 작업 12/17 15:58 토막부터${src.live ? (STATIC ? ' — 이 저장값에는 아직 없음' : ' — 그 전은 이 화면을 연 뒤 값만') : ' — 이날은 없음'} · ` : '';
+  const note = (noTr ? `체결강도 기록은 수집 작업 12/17 15:58 토막부터${src.live ? (STATIC ? ' — 이 저장값에는 아직 없음' : ' — 그 전은 이 화면을 연 뒤 값만') : src.multi ? ' — 고른 날에는 없음' : ' — 이날은 없음'} · ` : '') +
+    (src.multi ? '날짜 칸은 위 가격 그래프와 같음 · 날마다 그날 1분 기록(12/17부터 실시간 저장 · 원문이 남은 12/14부터는 원문으로 다시 계산해 빈 분을 채움 · 그 전 날은 확인 불가) · ' : '');
   const kr = src.kind === 's';
   const panel = (f, k) => `<div class="flh"><i class="sw" style="border-top:2px solid ${f.col}"></i>${f.nm} <b class="${cl(v[k])}">${pv(v[k])}</b><span class="mut sm fd"> — ${f.d}</span></div><div class="fig fig2" id="dt-f2-${k}"><svg id="dt-svg2-${k}" aria-label="${f.nm} 추이"></svg></div>`;
   return `<div class="flw" id="dt-fig2"><div class="flg"><b style="color:var(--fg)">입출·세력·체결강도</b><span class="mut sm">${when} · 50% 위 = 매수 쪽 · 세 그래프 모두 위 가격 그래프와 같은 시간축</span></div>${FLS.map(panel).join('')}</div>
@@ -2211,35 +2219,48 @@ function flowHTML(key, src) {
 function flowCursor(m) {
   const F = window.__flowF; if (!F) return;
   let best = null; for (const p of F.pts) if (best == null || Math.abs(p[0] - m) < Math.abs(best[0] - m)) best = p;
-  const hit = best && Math.abs(best[0] - m) <= 3, xx = hit ? F.X(best[0]).toFixed(1) : -10;
+  const hit = best && Math.abs(best[0] - m) <= (F.tol || 3), xx = hit ? F.X(best[0]).toFixed(1) : -10;
   for (let k = 0; k < FLS.length; k++) { const c = $('dt-cur2-' + k); if (c) { c.setAttribute('x1', xx); c.setAttribute('x2', xx); } }
   if (!hit) return;
-  const pv = (v) => v == null ? '—' : `${Math.round(v)}%`, sec = Math.round(best[0] * 60), tt = new Date((sec + 9 * 3600) * 1000).toISOString().slice(11, 19);
-  const tip = $('dt-tip2'); if (tip) tip.textContent = `${F.d ? vMd(F.d) + ' ' : ''}${tt}${F.out && F.out(best[0]) ? ' (시간외)' : ''} · 입출강도 ${pv(best[1])} · 세력강도 ${pv(best[2])} · 체결강도 ${pv(best[3])}`;
+  const rm = best.length > 4 ? best[4] : best[0], dd = best.length > 5 ? best[5] : F.d;
+  const pv = (v) => v == null ? '—' : `${Math.round(v)}%`, sec = Math.round(rm * 60), tt = new Date((sec + 9 * 3600) * 1000).toISOString().slice(11, 19);
+  const tip = $('dt-tip2'); if (tip) tip.textContent = `${dd ? vMd(dd) + ' ' : ''}${tt}${F.out && F.out(best) ? ' (시간외)' : ''} · 입출강도 ${pv(best[1])} · 세력강도 ${pv(best[2])} · 체결강도 ${pv(best[3])}`;
 }
 function flowChart(key, src) {
   const sv0 = $('dt-svg2-0'); if (!sv0) return;
-  const w = sv0.clientWidth || 600, G = BIGX && BIGX.key === key ? BIGX : null, pts = src.live ? flowPts(key) : src.pts;
+  const w = sv0.clientWidth || 600, G = BIGX && BIGX.key === key ? BIGX : null;
+  // 점 = [x(그래프 자리), 입출 %, 세력 %, 체결 %, 실제 분, 날짜]. 여러 날은 가격 그래프처럼 날마다 앞으로 붙인 자리(그 날 칸 안)
+  let pts;
+  if (src.multi) {
+    pts = [];
+    if (G && G.segs) { for (const g of G.segs) { const dd = src.days.find((x) => x.d === g.d); for (const q of dd ? dd.pts : []) if (q[0] >= g.x0 - 1 && q[0] <= g.x1 + 1) pts.push([g.off + (q[0] - g.x0), q[1], q[2], q[3], q[0], g.d]); } }
+    else for (const dd of src.days) for (const q of dd.pts) pts.push([q[0], q[1], q[2], q[3], q[0], dd.d]);       // 가격 선이 한 날뿐 — 그날 실제 분
+    pts.sort((a, b) => a[0] - b[0]);
+  } else pts = src.live ? flowPts(key) : src.pts;
   const L = G ? G.L : 46, R = G ? G.R : 10, T = 5, B = 5;
   const x0 = G ? G.x0 : (pts.length ? pts[0][0] : 0), x1 = G ? G.x1 : (pts.length ? Math.max(pts[pts.length - 1][0], x0 + 1) : 1);
   const X = (m) => L + ((m - x0) / Math.max(1e-9, x1 - x0)) * (w - L - R);
-  // 정규장(09:00~15:30, 한국 종목만) 밖 = 시간외 — 회색 칸 + 흐린 선
-  const ds = x0 - (((x0 + 540) % 1440) + 1440) % 1440, s0 = ds + 540, s1 = ds + 930, kr = src.kind === 's';
-  const out = (m) => kr && (m < s0 || m > s1), cx = (m) => Math.max(L, Math.min(w - R, X(m)));
-  const bands = kr ? [[x0, Math.min(s0, x1)], [Math.max(s1, x0), x1]].filter(([a, b]) => b > a) : [];
+  // 정규장(09:00~15:30, 한국 종목만) 밖 = 시간외 — 회색 칸 + 흐린 선. 점마다 그 점의 실제 분으로 그날 정규장을 셈(여러 날도)
+  const kr = src.kind === 's', sess = (m) => { const ds = m - (((m + 540) % 1440) + 1440) % 1440; return [ds + 540, ds + 930]; };
+  const realM = (p) => p.length > 4 ? p[4] : p[0], out = (p) => { if (!kr) return false; const m = realM(p), [a, b] = sess(m); return m < a || m > b; };
+  const cx = (m) => Math.max(L, Math.min(w - R, X(m)));
+  const SEGS = src.multi && G && G.segs ? G.segs : [{off: x0, x0, x1, span: x1 - x0, d: null}];
+  const bands = [];
+  if (kr) for (const g of SEGS) { const [a, b] = sess(g.x0 + 1), ax = g.off + (a - g.x0), bx = g.off + (b - g.x0), e = g.off + g.span;
+    for (const [p_, q_] of [[g.off, Math.min(ax, e)], [Math.max(bx, g.off), e]]) if (q_ > p_) bands.push([p_, q_]); }
   const vis = pts.filter((p) => p[0] >= x0 - 1 && p[0] <= x1 + 1);
   // 1픽셀에 점이 많으면 픽셀마다 마지막 값(실제 값 그대로 — 0%와 100%를 평균 내 50%처럼 그리지 않음)
   let dr = vis; const pw = Math.max(40, w - L - R);
   if (vis.length > pw * 2) { dr = []; let ci = null; for (const p of vis) { const b_ = Math.floor(X(p[0])); if (b_ === ci) dr[dr.length - 1] = p; else { dr.push(p); ci = b_; } } }
   // 선 = 정규장 안과 시간외를 따로(시간외는 흐리게). 0%·100%(그 5분에 한쪽만)와 이웃 값과 40%p 넘게 튄 값(주문·체결이 몇 건 안 된 때)은 선으로 잇지 않음 —
   //   잇지 못한 외톨이 값은 점. 세로 막대처럼 보이던 널뛰기가 없어짐(값은 그대로 — 짚으면 그 시각 값).
-  const JUMP = 40;
-  const draw = (Y, ix, col, wd) => { const segs = [], dots = []; let cur = null, lm = null, lo = null, lv = null;
+  const JUMP = 40, GAPM = Math.max(3, 2.5 * (x1 - x0) / pw);       // 잇는 최대 틈(분) — 1픽셀에 몇 분씩 모이는 넓은 범위(여러 날·휴대폰)에서도 이어지게
+  const draw = (Y, ix, col, wd) => { const segs = [], dots = []; let cur = null, lm = null, lo = null, lv = null, ld = null;
     for (const p of dr) { const v = p[ix]; if (v == null) { cur = null; continue; }
-      const o = out(p[0]), xx = X(p[0]), yy = Y(v);
+      const o = out(p), xx = X(p[0]), yy = Y(v), dd = p.length > 5 ? p[5] : null;
       if (v <= 0 || v >= 100) { dots.push([xx, yy, o]); cur = null; continue; }
-      if (cur && p[0] - lm <= 3 && o === lo && Math.abs(v - lv) < JUMP) cur.q.push([xx, yy]); else { cur = {o, q: [[xx, yy]]}; segs.push(cur); }
-      lm = p[0]; lo = o; lv = v; }
+      if (cur && realM(p) - lm <= GAPM && o === lo && dd === ld && Math.abs(v - lv) < JUMP) cur.q.push([xx, yy]); else { cur = {o, q: [[xx, yy]]}; segs.push(cur); }   // 날이 바뀌면 잇지 않음
+      lm = realM(p); lo = o; lv = v; ld = dd; }
     let din = '', dout = '', dd = '';
     for (const sg of segs) { if (sg.q.length < 2) { dots.push([sg.q[0][0], sg.q[0][1], sg.o]); continue; }
       const d = sg.q.map((q, k) => (k ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(''); if (sg.o) dout += d; else din += d; }
@@ -2255,10 +2276,12 @@ function flowChart(key, src) {
     g += `<line x1="${L}" y1="${Y(50)}" x2="${w - R}" y2="${Y(50)}" stroke="var(--mut)" stroke-dasharray="4 3"/>`;
     for (const v of [100, 50, 0]) g += `<text x="${L - 4}" y="${(Y(v) + (v === 100 ? 8 : v === 0 ? -1 : 4)).toFixed(1)}" text-anchor="end">${v}%</text>`;
     const has = vis.some((p) => p[f.ix] != null);
-    svg.innerHTML = g + (has ? draw(Y, f.ix, f.col, f.wd) : `<text x="${(L + w - R) / 2}" y="${(h / 2 + 4).toFixed(1)}" text-anchor="middle">${vis.length < 2 ? (src.live ? '아직 값이 없습니다 — 정규장(09:00~15:30)에 1초마다' : '이날 기록이 없습니다') : f.nm + ' 값 없음'}</text>`) +
+    let empty = '';                                                    // 여러 날 — 그 날 값이 없으면 그 날 칸 가운데 '확인 불가'(원자료를 추정으로 채우지 않음)
+    if (src.multi && G && G.segs && has) for (const sg of G.segs) if (!vis.some((p) => p[5] === sg.d && p[f.ix] != null)) empty += `<text x="${X(sg.off + sg.span / 2).toFixed(1)}" y="${(h / 2 + 4).toFixed(1)}" text-anchor="middle" class="fo">확인 불가</text>`;
+    svg.innerHTML = g + (has ? draw(Y, f.ix, f.col, f.wd) + empty : `<text x="${(L + w - R) / 2}" y="${(h / 2 + 4).toFixed(1)}" text-anchor="middle">${vis.length < 2 ? (src.live ? '아직 값이 없습니다 — 정규장(09:00~15:30)에 1초마다' : src.multi ? '고른 날 모두 확인 불가(기록 없음)' : '이날 기록 없음 — 확인 불가') : f.nm + ' 값 없음'}</text>`) +
       `<line id="dt-cur2-${k}" x1="-10" y1="${T}" x2="-10" y2="${h - B}" stroke="var(--mut)" stroke-width="1"/>`;
   });
-  window.__flowF = vis.length ? {pts: vis, X, d: src.live ? null : src.d, out} : null;
+  window.__flowF = vis.length ? {pts: vis, X, d: src.live ? null : src.d, out, realM, tol: GAPM} : null;
   const mvOf = (svg) => (ev) => { const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); flowCursor(m); if (G && G.at) G.at(m); };
   FLS.forEach((f, k) => { const fig = $('dt-f2-' + k), svg = $('dt-svg2-' + k); if (fig && svg) { const mv = mvOf(svg); fig.onpointermove = mv; fig.onpointerdown = mv; } });
 }
@@ -2345,10 +2368,10 @@ function bigChart(key, kind) {
   }
   const fig = $('dt-fig');
   const at = (m) => { let best = all[0]; for (const p of all) if (Math.abs(p[0] - m) < Math.abs(best[0] - m)) best = p; const cc = $('dt-c'); cc.setAttribute('cx', X(best[0])); cc.setAttribute('cy', Y(best[1])); const sd = SEP && DS[best[3]], f_ = (v) => v == null ? '없음' : nf0.format(Math.round(v)); $('dt-tip').textContent = `${PS ? vMd(best[3]) + ' ' + hhmm(best[2]) : hhmm(best[0])} · ${lab(best[1])} (${(best[1] > 0 ? '+' : '') + (best[1] / 100).toFixed(2)}%)` + (sd ? ` · 그날 세력 평균 매수 ${f_(sd.avB)} · 매도 ${f_(sd.avS)} · 최다 거래 ${f_(sd.poc)}` : ''); };
-  const mv = (ev) => { const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); at(m); if (!(PS && PS.multi)) flowCursor(m); };
+  const mv = (ev) => { const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); at(m); flowCursor(m); };
   fig.onpointermove = mv; fig.onpointerdown = mv;
-  const tk = []; if (!(PS && PS.multi)) for (let m = Math.ceil(x0 / stepM) * stepM; m <= x1; m += stepM) tk.push(m);
-  BIGX = PS && PS.multi ? null : {key, L, R, x0, x1, w, ticks: tk, at};   // 2026-12-17 아래 입출·세력·체결강도 그래프가 같은 시간축·여백을 씀(2026-12-18 지난 하루도)
+  const tk = []; if (PS && PS.multi) for (const g of PS.segs) tk.push(g.off); else for (let m = Math.ceil(x0 / stepM) * stepM; m <= x1; m += stepM) tk.push(m);
+  BIGX = {key, L, R, x0, x1, w, ticks: tk, at, segs: PS && PS.multi ? PS.segs.map((g) => ({d: g.d, off: g.off, x0: g.x0, x1: g.x1, span: g.span})) : null};   // 2026-12-18 여러 날도 — 날짜 칸(segs)   // 2026-12-17 아래 입출·세력·체결강도 그래프가 같은 시간축·여백을 씀(2026-12-18 지난 하루도)
 }
 
 // ── 시작 ──

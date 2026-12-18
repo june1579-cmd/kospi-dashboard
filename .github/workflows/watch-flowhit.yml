@@ -3,6 +3,8 @@
 # 그날 ★ 종목 통합 원문(릴리스 rtrec-YYYY-MM)을 판의 입출강도 계산(watch/rt.py XRBoard)에 다시 넣어 판이 보여 준 1초 값을 만들고
 # 1초~3분 안 3분 고점·저점을 얼마나 가리는지 채점한다(xray/flowhit.py 머리말). 결과 docs/watch/data/fh/<종목>.json · index.json.
 # 한국투자 호출·키 없음(중계 공개 읽기 /xs·/last 만) · 실시간 수집 작업(watch-rt)과 따로 돌고 그 작업 파일·등록 수에는 손대지 않는다.
+# 2026-12-18 사용자 "여러 날 보기에서 입출 세력 체결 그래프 표기" — 같은 원문으로 그날 입출·세력·체결강도 1분 추이(날짜별 기록 fx)도 다시 계산해 빈 분을 채움
+#   (xray/fxfill.py · 08:00~20:00 · 실시간으로 적힌 값이 먼저) — 원문이 다 올라간 20:47 예약과 손으로 돌릴 때만(16:33 예약은 채점만). 새 예약은 만들지 않음.
 name: watch-flowhit
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
@@ -14,6 +16,7 @@ on:
       days: {description: '채점할 날(쉼표, 예: 2026-12-14,2026-12-15) — 비우면 오늘', default: ''}
       codes: {description: '이 종목만(쉼표, 비우면 전부)', default: ''}
       check: {description: 'N초마다 판 계산(XRBoard.one)과 값이 같은지 대 봄(0 = 안 함)', default: '0'}
+      what: {description: '할 일 — both(채점 + 날짜별 추이) · fh(채점만) · fx(날짜별 추이만, 지난 날 채우기)', default: 'both'}
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
 permissions:
   actions: write
@@ -58,11 +61,13 @@ jobs:
             echo "$d 통합 원문 $(ls "$U"/un_${d}_*.csv.gz 2>/dev/null | wc -l) 개"
           done
       - name: 채점
+        if: ${{ github.event.inputs.what != 'fx' }}
         run: |
           python xray/flowhit.py --selftest | tail -1
           A="--days $DAYS --un $RUNNER_TEMP/un --check $CHECK"; [ -n "$CODES" ] && A="$A --codes $CODES"
           python xray/flowhit.py $A
       - name: 저장(main)
+        if: ${{ github.event.inputs.what != 'fx' }}
         run: |
           [ -z "$(git status --porcelain -- docs/watch/data/fh)" ] && { echo "바뀐 것 없음"; exit 0; }
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
@@ -73,3 +78,22 @@ jobs:
             git push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
           done
           echo "::warning::맞힘 점수를 main 에 못 올림"
+      - name: 날짜별 추이 다시 계산(입출·세력·체결강도 1분 — xray/fxfill.py)
+        if: ${{ github.event.inputs.what != 'fh' && github.event.schedule != '33 7 * * 1-5' && github.event.inputs.slot != '33 7 * * 1-5' }}
+        run: |
+          python xray/fxfill.py --selftest | tail -1
+          A="--days $DAYS --un $RUNNER_TEMP/un --dump $RUNNER_TEMP/fx.json"; [ -n "$CODES" ] && A="$A --codes $CODES"
+          python xray/fxfill.py $A
+      - name: 날짜별 추이 저장(main — 새로 받은 main 에 넣어 날짜별 기록 작업의 저장을 덮지 않음)
+        if: ${{ github.event.inputs.what != 'fh' && github.event.schedule != '33 7 * * 1-5' && github.event.inputs.slot != '33 7 * * 1-5' }}
+        run: |
+          [ -s "$RUNNER_TEMP/fx.json" ] || { echo "다시 계산한 추이 없음"; exit 0; }
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            python xray/fxfill.py --apply "$RUNNER_TEMP/fx.json"
+            [ -z "$(git status --porcelain -- docs/watch/data/vph)" ] && { echo "바뀐 것 없음"; exit 0; }
+            git add docs/watch/data/vph; git commit -q -m "관심 100칸: 날짜별 추이 다시 계산 $DAYS ($(date '+%F %H:%M'))" || exit 0
+            git push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
+          done
+          echo "::warning::날짜별 추이를 main 에 못 올림"
