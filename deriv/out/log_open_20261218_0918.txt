@@ -1,0 +1,5 @@
+[09:18:13] 시작 ['open'] · 2026-12-18 09:18 KST · KRX 로그인 없음
+[09:18:16] 공개 API 받을 날: 선물 근월물 ['2026-12-17'] · 옵션 행사가별 ['2026-12-17']
+[09:18:32] 공개 API 선물 2026-12-17 오류 — 멈춤 (http 404 404 [svc/apis/drv/fut_bydd_trd] API referenced by the path does )
+[09:18:48] k200_long: 공개 API 지수 일별 응답 없음(http 404 404 [svc/apis/idx/kospi_dd_trd] API referenced by the path does ) — 승인 전이면 다음 실행에서
+[09:18:48] 바뀐 파일: 없음
