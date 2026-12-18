@@ -20,7 +20,7 @@ class KIS:
     def __init__(self, gap=0.35):
         self.key = os.environ.get("KIS_REAL_APP_KEY"); self.secret = os.environ.get("KIS_REAL_APP_SECRET")
         self.gap = gap; self.tok = None; self.s = requests.Session(); self.calls = 0; self.errors = 0; self._last = 0.0
-        self.exp = None; self._bad = None; self.src = ""; self._recheck = 0.0
+        self.exp = None; self._bad = None; self.src = ""; self._recheck = 0.0; self.last_err = ""
 
     def ok(self):
         return bool(self.key and self.secret)
@@ -79,6 +79,7 @@ class KIS:
             if r.get("msg_cd") in ("EGW00123", "EGW00121"):   # 토큰 만료·무효 → 보관함 다시 보고, 같은 것이면 새로 발급
                 self._bad, self.tok = self.tok, None; time.sleep(1); continue
             if r.get("rt_cd") == "E":
+                self.last_err = str(r.get("msg1", ""))[:80]   # 2026-12-18 U-1218-2: 판 상태에 까닭을 남기려고 마지막 오류만 기억(동작은 그대로)
                 self.errors += 1; time.sleep(2); continue
             return r
         return r

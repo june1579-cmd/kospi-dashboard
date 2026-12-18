@@ -70,9 +70,34 @@ def wait_am(cwd, day, until):
 BOARDS = {"am": [("b0810", 8, 10), ("b0850", 8, 50), ("b1000", 10, 0)], "pm": [("b1300", 13, 0), ("b1450", 14, 50), ("b1540", 15, 36)]}
 
 
+def note_cause(key, k, c0, e0, scope="이 판 계산 중"):
+    """2026-12-18 업그레이드 요청 U-1218-2: 판 상태에 '받지 못함'이 있으면 까닭(한국투자 호출·오류 수, 마지막 오류)을 한 줄 덧붙인다.
+    판 파일(docs/reach/data/<판>.json)과 같은 계산의 기록(log/<날짜>_<판>.json)의 status 만 고친다 — 모형·확률 계산은 그대로"""
+    try:
+        p = os.path.join(ROOT, "docs", "reach", "data", key + ".json"); res = json.load(open(p, encoding="utf-8"))
+        st = res.get("status") or []
+        if not any("받지 못함" in x for x in st) or any(x.startswith("까닭:") for x in st): return
+        dc, de = k.calls - c0, k.errors - e0
+        if de > 0:
+            why = f"까닭: 한국투자 조회 실패 — {scope} 호출 {dc}번 중 오류 {de}번" + (f"(마지막 오류 {k.last_err.split('(')[0].replace('E ', '').strip()})" if getattr(k, "last_err", "") else "")
+            if k.calls and k.errors >= k.calls: why += f" · 작업 시작 뒤 호출 {k.calls}번 모두 실패(러너 연결 문제 의심)"
+        else:
+            why = f"까닭: 한국투자 호출은 오류 없이 끝났으나 값이 비어 옴({scope} 호출 {dc}번)"
+        st.append(why); res["status"] = st
+        json.dump(res, open(p, "w", encoding="utf-8"), ensure_ascii=False)
+        lp = os.path.join(ROOT, "docs", "reach", "data", "log", f"{res.get('for_date')}_{key}.json")
+        if os.path.exists(lp):
+            lg = json.load(open(lp, encoding="utf-8"))
+            if lg.get("built") == res.get("built"):                     # 같은 계산의 기록일 때만(시험 계산은 기록을 남기지 않음)
+                lg["status"] = list(st); json.dump(lg, open(lp, "w", encoding="utf-8"), ensure_ascii=False)
+        print(key, "상태에 까닭 덧붙임:", why, flush=True)
+    except Exception as e:
+        print(key, "까닭 덧붙이기 실패:", repr(e)[:120], flush=True)
+
+
 def run_board(key, k, code, late=None):
     """판 하나 계산해 main 의 docs/reach/data 에 올린다. 실패해도 수집은 계속한다"""
-    tn = now()
+    tn = now(); c0, e0 = k.calls, k.errors
     try:
         git(ROOT, "pull", "-q", "--rebase", "origin", "main")           # 06:50판(pre.json)·학습값을 최신으로
         from reach import intra, live
@@ -84,6 +109,7 @@ def run_board(key, k, code, late=None):
         elif key == "b0850": res = live.run_fo(fut_now(k, code), fut_code=code, asof=asof, late=late)
         elif key == "b1540": res = intra.run_1540(index_now(k), fut_now(k, code), fut_code=code, asof=asof, late=late)
         else: res = intra.run_intra(key[1:], index_now(k), fut_now(k, code), fut_code=code, asof=asof, late=late)
+        note_cause(key, k, c0, e0)                                      # 2026-12-18 U-1218-2
         commit(ROOT, ["docs/reach/data"], f"장중 도달 확률 {res['label']} {tn:%Y-%m-%d %H:%M}", "main")
     except Exception as e:
         print(key, "계산 실패:", repr(e)[:200], flush=True)
@@ -230,6 +256,7 @@ def main():
                 git(ROOT, "pull", "-q", "--rebase", "origin", "main")      # 06:50판(pre.json)·학습값을 최신으로
                 from reach import live
                 live.run_post(idx=last_idx, fut=last_fut, fut_code=code, asof=tn.strftime("%Y-%m-%d %H:%M"))
+                note_cause("post", k, 0, 0, "작업 시작 뒤")                 # 2026-12-18 U-1218-2: 09:10판은 그때까지 받은 값을 쓰므로 작업 전체 수로 적는다
                 commit(ROOT, ["docs/reach/data"], f"장중 도달 확률 09:10판 {tn:%Y-%m-%d %H:%M}", "main")
             except Exception as e:
                 print("09:10판 계산 실패:", repr(e)[:200], flush=True)
