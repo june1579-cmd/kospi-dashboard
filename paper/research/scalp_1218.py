@@ -225,6 +225,56 @@ for d in sorted(rt):
 print('5초·10초 시험 끝', round(time.time() - T0), '초 · 태양·그림자 날', len(rt), flush=True)
 
 
+# T13 통합 결론 '1분 뒤' 모형 재료로 날마다 앞 날들만 써서 다시 맞춘 로지스틱 회귀(체결 자료 _tick)
+def feats(df):
+    t = df['t'].values.astype(float); f = df['fut'].values.astype(float); k = pd.Series(df['k200'].values.astype(float)).replace(0, np.nan).ffill().values
+    b = pd.Series(f - k); bdev = (b - b.rolling(600, min_periods=120).mean().shift(1)).values      # 약 10분(1~2초 줄)
+    def ret(x, lag):
+        j = np.searchsorted(t, t - lag, side='right') - 1; out = np.full(len(x), np.nan); ok = j >= 0
+        out[ok] = (x[ok] / x[j[ok]] - 1) * 100; return out
+    X = np.column_stack([bdev, ret(f, 5), ret(f, 30), ret(k, 5)])
+    jf = np.searchsorted(t, t + 60, side='left'); y = np.full(len(t), np.nan); ok = jf < len(t)
+    y[ok] = np.sign(f[jf[ok]] - f[ok])
+    return t, f, X, y
+
+
+def logit_fit(X, y, it=25, lam=1e-3):
+    Xa = np.column_stack([np.ones(len(X)), X]); w = np.zeros(Xa.shape[1])
+    for _ in range(it):
+        z = np.clip(Xa @ w, -30, 30); p = 1 / (1 + np.exp(-z)); W = p * (1 - p)
+        H = (Xa * W[:, None]).T @ Xa + lam * np.eye(len(w)); g = Xa.T @ (y - p) - lam * w
+        step = np.linalg.solve(H, g); w += step
+        if np.max(np.abs(step)) < 1e-8: break
+    return w
+
+
+T13_D = []
+for d in [x for x in tdays if x <= LAST]:
+    df = read_csv(os.path.join(a_.flow, 'flow', d[:7], d + '_tick.csv'))
+    if df is None or 'fut' not in df or 'k200' not in df: continue
+    df = df[df['fut'] > 0].copy(); df['t'] = df['ts'].map(sec); df = df.sort_values('t').drop_duplicates('t')
+    T13_D.append((d,) + feats(df))
+hist_X, hist_y, hist_conf = [], [], []
+mu = sd = None
+for d, t, f, X, y in T13_D:
+    win = (t >= D_LO) & (t <= D_HI); ok = np.isfinite(X).all(1)
+    if len(hist_X) >= 2:
+        HX = np.concatenate(hist_X); Hy = np.concatenate(hist_y)
+        mu, sd = HX.mean(0), HX.std(0) + 1e-12
+        w = logit_fit((HX - mu) / sd, (Hy > 0).astype(float))
+        Xs = (np.nan_to_num(X) - mu) / sd; p = 1 / (1 + np.exp(-np.clip(np.column_stack([np.ones(len(Xs)), Xs]) @ w, -30, 30)))
+        conf = np.abs(p - 0.5)
+        if hist_conf:
+            th = float(np.quantile(np.concatenate(hist_conf), 0.9))
+            ev = [(t[i], 1 if p[i] > 0.5 else -1) for i in range(len(t)) if win[i] and ok[i] and conf[i] >= th]
+            for h in HOLD_S:
+                sim_ts(t, f, ev, h, 'FUT', d, ('T13', 'FUT', h, '')); sim_ts(t, f, ev, h, 'MINI', d, ('T13', 'MINI', h, ''))
+        hist_conf.append(conf[win & ok])
+    m = win & ok & np.isfinite(y) & (y != 0)
+    hist_X.append(X[m]); hist_y.append(y[m])
+print('T13 체결 자료 날', len(T13_D), flush=True)
+
+
 # ── 1분 자료 ──────────────────────────────────────────────────────────────────────
 def read_bars(pattern, code=None):
     out = []
@@ -353,7 +403,7 @@ print('주식 1분 묶음', stk_days, '일 · 관심 종목', len(stk_codes), '�
 NAMES = dict(T1='외국인 선물 순매수 60초 변화 따라가기', T2='개인 선물 순매수 60초 변화 거꾸로', T3='선물 체결 매수−매도 30초 합 따라가기',
              T4='프로그램 전체 순매수 60초 변화 따라가기', T5='베이시스(선물−현물) 10분 z ≥ 2 되돌림', T6='1분 등락이 크면(90% 분위)',
              T7='매물대(앞 5일 거래량 상위 3구간)에 닿으면 반등 쪽', T8='옵션 벽(월물 미결제 최대 행사가)에 닿으면 반대로', T9='태양−지수 선 60초 변화 따라가기',
-             T10='1분 등락 거래를 통합 결론 방향으로만', T11='09:10판 예상 고가·저가(가운데 값)에 닿으면 반대로', T12='미국 23시간(QQQ·SOXX) 1분 등락 따라 코스피200 선물')
+             T10='1분 등락 거래를 통합 결론 방향으로만', T11='09:10판 예상 고가·저가(가운데 값)에 닿으면 반대로', T12='미국 23시간(QQQ·SOXX) 1분 등락 따라 코스피200 선물', T13='통합 결론 1분 뒤 모형 재료(벌어짐·5초·30초 등락) 앞 날들로 다시 맞춘 확률 상위 10%')
 for (tk, prod, hold, var), rows in sorted(TR.items()):
     days = sorted({r[0] for r in rows})
     if not days: continue
