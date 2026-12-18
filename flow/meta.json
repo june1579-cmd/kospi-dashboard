@@ -1178,5 +1178,43 @@
   "errors": 453,
   "sides": "x 5초·prog 30초·opt 60초·spread 60초",
   "spread_rows": 168
+ },
+ "2026-12-18_am": {
+  "flow_code": "K2I/F001",
+  "fut_code": "A01703",
+  "probe": {
+   "K2I/F001": {
+    "_msg": "E ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='op",
+    "_n": 0,
+    "frgn_ntby_qty": null
+   },
+   "K2I/F": {
+    "_msg": "E ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='op",
+    "_n": 0,
+    "frgn_ntby_qty": null
+   },
+   "999/F001": {
+    "_msg": "E ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='op",
+    "_n": 0,
+    "frgn_ntby_qty": null
+   },
+   "0001/F001": {
+    "_msg": "E ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='op",
+    "_n": 0,
+    "frgn_ntby_qty": null
+   },
+   "K2I/S001": {
+    "_msg": "E ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='op",
+    "_n": 0,
+    "frgn_ntby_qty": null
+   },
+   "999/S001": {
+    "_msg": "E ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='op",
+    "_n": 0,
+    "frgn_ntby_qty": null
+   }
+  },
+  "calls_now": 278,
+  "errors_now": 278
  }
 }
