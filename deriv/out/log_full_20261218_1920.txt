@@ -1,0 +1,46 @@
+[19:18:59] 시작 full ['inv', 'basis', 'iv', 'pcr', 'chainx', 'chainwt', 'chainwm'] — 로그인 계정 설정 있음
+[19:18:59] == inv
+[19:19:03] inv FUK2I ALL : 1행
+[19:19:04] 저장 inv_daily.csv.gz 41358행
+[19:19:09] inv OPK2I C : 1행
+[19:19:09] 저장 inv_daily.csv.gz 41359행
+[19:19:14] inv OPK2I P : 1행
+[19:19:14] 저장 inv_daily.csv.gz 41360행
+[19:19:18] inv OPWKI C : 1행
+[19:19:18] 저장 inv_daily.csv.gz 41361행
+[19:19:22] inv OPWKI P : 1행
+[19:19:23] 저장 inv_daily.csv.gz 41362행
+[19:19:27] inv OPWKM C : 1행
+[19:19:28] 저장 inv_daily.csv.gz 41363행
+[19:19:32] inv OPWKM P : 1행
+[19:19:32] 저장 inv_daily.csv.gz 41364행
+[19:19:38] inv FUMKI ALL : 1행
+[19:19:38] 저장 inv_daily.csv.gz 41365행
+[19:19:42] inv OPMKI C : 1행
+[19:19:43] 저장 inv_daily.csv.gz 41366행
+[19:19:46] inv OPMKI P : 1행
+[19:19:47] 저장 inv_daily.csv.gz 41367행
+[19:19:52] inv FUK2I ALL 상세: 1행
+[19:19:53] 저장 inv_daily.csv.gz 41368행
+[19:19:56] inv OPK2I C 상세: 1행
+[19:19:57] 저장 inv_daily.csv.gz 41369행
+[19:20:00] inv OPK2I P 상세: 1행
+[19:20:01] 저장 inv_daily.csv.gz 41370행
+[19:20:06] 저장 inv_daily.csv.gz 41380행
+[19:20:07] == basis
+[19:20:11] basis_daily: 20261107~20261218 210줄 받아 바꿈(2026-11-09~2026-12-18)
+[19:20:11] 저장 basis_daily.csv.gz 27762행
+[19:20:13] == iv
+[19:20:13] iv_daily: 20261107~20261218 30줄 받아 바꿈(2026-11-09~2026-12-18)
+[19:20:13] 저장 iv_daily.csv 4677행
+[19:20:15] == pcr
+[19:20:18] pcr_daily: 20261107~20261218 30줄 받아 바꿈(2026-11-09~2026-12-18)
+[19:20:18] 저장 pcr_daily.csv 4677행
+[19:20:19] == chainx
+[19:20:34] 저장 opt_chainx_daily.csv.gz 1591834행
+[19:20:37] == chainwt
+[19:20:43] 위클리 이름 보기 2026: ['코스피위클리 C 2612W4   620.0', '코스피위클리 C 2612W4   622.5', '코스피위클리 C 2612W4   625.0'] / 열 ['날짜', 'ISU_CD', 'ISU_SRT_CD', 'ISU_NM', 'TDD_CLSPRC', 'FLUC_TP_CD', 'CMPPREVDD_PRC', 'TDD_OPNPRC', 'TDD_HGPRC', 'TDD_LWPRC', 'SPOT_PRC', 'SETL_PRC', 'ACC_TRDVOL', 'ACC_TRDVAL', 'ACC_OPNINT_QTY', 'SECUGRP_ID'] / 264행
+[19:20:43] opt_chainwt_daily 빈 응답 지난 거래일 1개 기록 — 다음부터 건너뜀
+[19:20:44] 저장 opt_chainwt_daily.csv.gz 124990행
+[19:20:46] == chainwm
+[19:20:48] 저장 opt_chainwm_daily.csv.gz 105106행
