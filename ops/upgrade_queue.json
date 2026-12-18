@@ -1984,18 +1984,18 @@
   {
    "id": "U-1218-1",
    "created": "2026-12-18 08:43",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "관심 100칸 / 감시·수리·업그레이드",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "새 워크플로 watch-flowhit 감시 대상·'깨우기' 실행 이름 넣기",
    "evidence": "audit_7d 12/18 07:18 coverage.unwatched ['watch-flowhit.yml'] — watchdog.py RUNS 에 없음. watch-flowhit.yml(12/17 10:12 새로, 사용자 요청 '입출강도 맞힘 점수')은 ops/wake/targets.json 39줄에 들어가 12/17 16:33(50001836911)·20:47(50045666166)에 정시 workflow_dispatch 로 불려 성공했으나, 파일에 run-name 줄이 없어 실행 이름에 '· 깨우기'가 붙지 않음 → ops/audit.py(205줄)와 watchdog.py check_run(event='schedule')이 깨운 실행을 예약 실행으로 세지 못함 — audit 은 늦게 와 스스로 취소한 예약 실행(12/17 23:34·12/18 02:20)만 보고 '예약 지연 최대 334분' 플래그. 다른 깨우기 대상(watch-vph·fut-study·money-us 8줄)은 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}. 결과 docs/watch/data/fh/index.json days 12/14~12/17 · 10종목. 같은 꼴의 앞선 요청 U-1217-2(감시)·U-1217-1(깨우기) 둘 다 done.",
    "do": "① .github/workflows/watch-flowhit.yml 의 name: 줄 바로 아래에 다른 깨우기 대상과 같은 run-name 한 줄(watch-vph.yml 8줄과 글자까지 같게)을 더함. ② watchdog.py RUNS 에 한 줄: key='run:watch-flowhit', wf='watch-flowhit.yml', br='main', label='관심 100칸 입출강도 맞힘 점수(평일 16:33·20:47)', need=1, grace_h=0, rerun=True, repair=True, event='schedule'(손 시험 실행은 빼고 예약·깨운 실행만 봄 — ①이 있어야 깨운 실행을 셈), why='릴리스 원문·중계 공개 읽기만 — 한국투자 호출 없음, 같은 날 다시 돌려도 같은 값이면 그대로'(파일 머리말과 다르면 실제대로) — 줄 끝 주석 '# 2026-12-18 업그레이드 요청 U-1218-1'. 하지 말 것: cron·깨우기 대상 목록(targets.json)·xray/flowhit.py 계산·결과 꼴·화면·카톡·SYSTEM.md 바꾸기(관심 100칸 줄에 이미 설명 있음). 셸 블록을 건드리지 않음(U-1217-1 때 줄 끝 설명이 if·fi 를 주석으로 만든 일이 있었음).",
    "check": "python3 -m py_compile watchdog.py · WATCHDOG_DRY=1 python3 watchdog.py 항목 하나 늘어남(12/17 수리 때 81)·열린 문제 0 · ops-audit 손 실행(또는 12/19 07:17 예약) coverage.unwatched [] · 오늘(12/18) 16:33·20:47 실행 이름이 'watch-flowhit · 깨우기' · 12/19 07:18 audit_7d watch-flowhit schedule.woken 2(12/18 두 칸 — 평일 하루 2칸이라 닿을 수 있는 값). '예약 지연' 플래그는 12/17 의 옛 늦은 실행이 7일 창에서 빠지는 12/25 쯤 없어짐 — 그 전에는 woken 수로 봄.",
    "effect": "감시 밖 워크플로 1 → 0, watch-flowhit 예약 지킴을 깨운 실행으로 바르게 셈(woken 0 → 평일 하루 2) — 실패해도 감시가 다시 돌리고 수리 요청을 냄.",
-   "result": "",
-   "updated": ""
+   "result": "watch-flowhit.yml name 아래 run-name(watch-vph 와 같은 글자) · watchdog.py RUNS 에 run:watch-flowhit(event schedule, rerun True) 한 줄(10b9fdd). 확인: py_compile 통과 · WATCHDOG_DRY 항목 81→82 열린 문제 0 · audit coverage 같은 식 로컬 계산 unwatched []. 12/18 16:33·20:47 실행 이름 '· 깨우기'·12/19 audit woken 2 는 아직 안 온 시각이라 다음 확인.",
+   "updated": "2026-12-18 09:52"
   }
  ]
 }

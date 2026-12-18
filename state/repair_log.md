@@ -2,6 +2,26 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-18 09:49~09:53 KST · upgrade:U-1218-1 · 업그레이드 U-1218-1 · 관심 100칸 / 감시·수리·업그레이드
+
+- **열린 요청 1건**(고장 요청 없음, 모의투자 연구소 항목 없음): U-1218-1(위험 낮음).
+
+### U-1218-1 · 새 워크플로 watch-flowhit 감시 대상·'깨우기' 실행 이름 넣기
+- **문제**: audit_7d(12/18 07:18) coverage.unwatched = ['watch-flowhit.yml'] · '예약 지연 최대 334분' 플래그.
+- **원인**: watch-flowhit 은 깨우기 대상(targets.json)에 들어가 12/17 16:33(50001836911)·20:47(50045666166) workflow_dispatch 로 제때 성공했으나, run-name 줄이 없어 이름이 그냥 'watch-flowhit' — 감시·운영 점검이 깨운 실행을 예약 실행으로 못 셈. 늦게 와 스스로 취소한 예약 실행(50077242628 12/17 23:34 · 50112566441 12/18 02:20)만 보여 지연으로 잡힘. 또 `watchdog.py` RUNS 에 줄이 없음(코드 고장 아님).
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `.github/workflows/watch-flowhit.yml` run-name | 없음(실행 이름 'watch-flowhit') | `name:` 바로 아래 `run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) \|\| github.workflow }}`(watch-vph.yml 8줄과 같은 글자) |
+| `watchdog.py` RUNS | watch-flowhit 없음(항목 81) | run:web-gate 앞에 한 줄: run:watch-flowhit · need 1 · grace_h 0 · rerun True · repair True · event schedule · label·why 는 do 그대로(파일 머리말 '한국투자 호출·키 없음 · 중계 공개 읽기·릴리스 원문'과 맞음) · 주석 '# 2026-12-18 업그레이드 요청 U-1218-1' |
+| cron · `ops/wake/targets.json` · `xray/flowhit.py` 계산 · 결과 꼴 · 셸 블록 · 카톡 · `SYSTEM.md` | 그대로 | 수정 없음(do 의 '하지 말 것') |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+| 수리 요청 `upgrade:U-1218-1` | 열림 | `ops/upgrade_queue.json` 의 그 항목 done — `ops-sync` 가 뺌 |
+
+- **커밋**: 고침 10b9fdd.
+- **확인**: `python3 -m py_compile watchdog.py` 통과 · `WATCHDOG_DRY=1 python3 watchdog.py` → 항목 82개(81→82) · 열린 문제 0 · 확인 불가 0 · `ops/audit.py` coverage 와 같은 식을 로컬로 계산 → unwatched [] · 워크플로 YAML 읽기 정상(run-name 값 확인). ops-audit 손 실행은 하지 않음(12/19 07:17 예약이 확인).
+- **남은 확인(다음 회차·감시)**: 12/18 16:33·20:47 실행 이름이 'watch-flowhit · 깨우기' 인지 · 12/19 07:18 audit_7d 의 watch-flowhit schedule.woken 2 · coverage.unwatched [] — 이번 회차에는 아직 오지 않은 시각이라 확인 불가. '예약 지연' 플래그는 12/17 옛 늦은 실행이 7일 창에서 빠지는 12/25 쯤 사라짐.
+
 ## 2026-12-17 09:49~10:10 KST · upgrade:U-1217-1 · upgrade:U-1217-2 · 업그레이드 2건(X-Ray·선물 입출강도 연구 / 관심 100칸 · 감시·수리·업그레이드)
 
 - **열린 요청 2건**(고장 요청 없음, 모의투자 연구소 항목 없음): U-1217-1 · U-1217-2(둘 다 위험 낮음, created 같음 — 번호 순).
