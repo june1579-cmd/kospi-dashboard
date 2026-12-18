@@ -106,6 +106,7 @@ RUNS = [
     dict(key='run:money-us', wf='money-us.yml', br='main', label='돈의 흐름 미국판 늦은 자료 수집', need=1, grace_h=0, rerun=True, repair=True, why='공개 주소만 읽음 — 로그인·키·한국투자 없음, 다시 돌려도 안전'),   # 2026-12-17 업그레이드 요청 U-1217-2
     dict(key='run:money-us-rt', wf='money-us-rt.yml', br='main', label='돈의 흐름 미국판 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음 — 한국투자 조회 한도'),   # 2026-12-17 업그레이드 요청 U-1217-2
     dict(key='run:watch-vph', wf='watch-vph.yml', br='main', label='관심 100칸 날짜별 기록', need=1, grace_h=0, rerun=True, repair=True, why='중계 공개 읽기·릴리스 원문만 — 한국투자 호출 없음, 값마다 큰 쪽으로 합쳐 다시 돌려도 안전'),   # 2026-12-17 업그레이드 요청 U-1217-2
+    dict(key='run:watch-flowhit', wf='watch-flowhit.yml', br='main', label='관심 100칸 입출강도 맞힘 점수(평일 16:33·20:47)', need=1, grace_h=0, rerun=True, repair=True, event='schedule', why='릴리스 원문·중계 공개 읽기만 — 한국투자 호출 없음, 같은 날 다시 돌려도 같은 값이면 그대로'),   # 2026-12-18 업그레이드 요청 U-1218-1
     dict(key='run:web-gate', wf='web-gate.yml', br='main', label='웹판 잠금 관문 배포', need=2, grace_h=0, rerun=True, repair=True, skip_skipped=True, why='docs/ 를 관문에 다시 올릴 뿐 — 같으면 건너뜀'),   # 2026-12-17 업그레이드 요청 U-1217-2(skipped 실행이 절반이라 세지 않음)
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)

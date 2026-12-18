@@ -4,6 +4,7 @@
 # 1초~3분 안 3분 고점·저점을 얼마나 가리는지 채점한다(xray/flowhit.py 머리말). 결과 docs/watch/data/fh/<종목>.json · index.json.
 # 한국투자 호출·키 없음(중계 공개 읽기 /xs·/last 만) · 실시간 수집 작업(watch-rt)과 따로 돌고 그 작업 파일·등록 수에는 손대지 않는다.
 name: watch-flowhit
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
   schedule:
     - cron: '33 7 * * 1-5'      # 16:33 KST — 11:58~15:58 토막 원문이 올라간 뒤(정규장 끝 15:30, 채점은 15:20 까지)
