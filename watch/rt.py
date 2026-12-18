@@ -475,7 +475,7 @@ def us_round(k, us, usx_fresh=None, usref=None):
             stg = USS.KIS_NAMES.get(ust) if ust else None
             if aft: stg = f"{stg or '휴장'} · 애프터 끝값 {datetime.fromtimestamp(aft * 60, KST):%H:%M}"
             setq(key, {'p': v['p'], 'b': b, 'r': r, 'bs': 'kis', 'live': True, 'stg': stg}, 'r')
-            if not aft: put_pt(key, v['p'], b)
+            if not aft and ust not in ('pause', 'closed'): put_pt(key, v['p'], b)            # 2026-12-18 쉬는 시간·휴장은 거래가 없어 선에 찍지 않음(선은 앞 값을 이어 그림)
 
 
 def do_fx(k):
@@ -2633,6 +2633,33 @@ def init_cfg():
     return apply_cfg(DEFAULT, 0)
 
 
+def us_clean():
+    """2026-12-18 미국 선 손질(작업 시작 때 한 번) — 앞 작업이 옛 시간표(쉬는 시간 한국 10:00~11:00 · 그동안 정규장 종가)로 찍은 점을 지움.
+    한국투자 기준 쉬는 시간·휴장 칸 안의 점은 모두(거래 없음 — 선은 앞 값을 이어 그림), 주간거래 칸 앞머리에서 앞 정규장 종가와 똑같은 값이 이어진 점(대체거래소 체결 전 본 거래소 종가를 찍은 것).
+    반환 = 지운 점 수"""
+    n = 0
+    try: W = USS.kis_windows(None, 30, 1)
+    except Exception: return 0
+    with S.lock:
+        for key, s in S.ser.items():
+            if not is_us(key) or not s.get('pts'): continue
+            pts = s['pts']
+            for a, b, k_ in W:
+                a_, b_ = int(a.timestamp() // 60), int(b.timestamp() // 60)
+                if k_ in ('pause', 'closed'):
+                    for m in [m for m in pts if a_ < m < b_]: pts.pop(m); n += 1
+                elif k_ == 'overnight':
+                    reg = [w for w in W if w[2] == 'regular' and w[1] <= a]
+                    if not reg: continue
+                    re_ = int(reg[-1][1].timestamp() // 60); rcs = [m for m in pts if m <= re_ + 1]
+                    rc = {pts[max(rcs)]} if rcs else set()
+                    if s.get('b'): rc.add(s['b'])
+                    for m in sorted(m for m in pts if a_ <= m < b_):
+                        if pts[m] in rc: pts.pop(m); n += 1
+                        else: break
+    return n
+
+
 def restore():
     try: j = rget(RELAY + '/last?ch=' + CH, timeout=20)
     except Exception as e: log('앞 작업 값 읽기 실패', type(e).__name__); return
@@ -2648,6 +2675,9 @@ def restore():
                 if key in US_SYM or key == 'K200F' or key not in SPECIAL:
                     o = dict(o); o.pop('age', None); o.pop('aga', None); o['tp'] = time.time() - 60; S.q[key] = o
     nx = xh_restore(j.get('sx')); nv = vp_restore(j)
+    try: nu = us_clean()
+    except Exception as e: nu = 'X:' + type(e).__name__
+    log(f'미국 선 손질(옛 시간표로 찍힌 점 지움) {nu}개')
     log(f'앞 작업 값 이어받음: 오늘 선 {n}개 · 투자자별 {len(S.inv)}개 · 입출강도 추이 {nx}개 · 세력 매수 가격 {len(XB.pa_seed)}개 · 매물대 표 {nv}개')
 
 
