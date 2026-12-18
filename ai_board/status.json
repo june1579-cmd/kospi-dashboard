@@ -1,30 +1,26 @@
 {
- "built_at": "2026-12-18T15:55:55+09:00",
- "trigger": "workflow_run dashboard-update",
- "marker": "2026-12-18T07:35:57+09:00 아침",
- "request_applied": false,
+ "built_at": "2026-12-18T16:15:01+09:00",
+ "trigger": "push ",
+ "marker": "2026-12-18T16:13:53+09:00 오후",
+ "request_applied": true,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-12-17",
- "kr_last_session": "2026-12-17",
- "stale": [],
- "changed": [
-  "코스피 고점 대비 -43.46→-43.49(12.18)",
-  "미수 반대매매(하루) 56.14→68.28(12.17)",
-  "신용융자 잔고 1년 정점 대비 -34.18→-33.41(12.17)",
-  "외국인 코스피 20거래일 순매수 -7.58→-6.78(12.18)",
-  "WTI 유가 80.45달러→81.51달러(12.17)",
-  "투자자 예탁금 88.0조 원→87.3조 원(12.17)"
+ "kr_last_session": "2026-12-18",
+ "stale": [
+  {
+   "key": "vkospi",
+   "name": "VKOSPI",
+   "as_of": "2026-12-17",
+   "expected": "2026-12-18",
+   "level": "stale",
+   "why": "한국 마지막 거래일 종가(16:10 뒤)"
+  }
  ],
+ "changed": [],
  "files_changed": [
-  "thresholds",
-  "indicators",
-  "market",
-  "margin",
-  "forced",
-  "macro",
-  "history",
+  "events",
   "runs"
  ],
  "files": {
@@ -34,9 +30,9 @@
   "margin": "335ec4678f25c3761a74bdaad962bf428358281ef4b739d2b72418e666593045",
   "forced": "8386f37166535e140da3a4f3a83285ee9aa25aa419721f37e7616fb3fa614565",
   "macro": "808f7eeb656fc4e2a72f6584b4b353eed06f99ed18484cecada630c725a50749",
-  "events": "c71c0d8290642d7939c67914d1f036ac55345c031871bfbde0b2a47e088ecba2",
+  "events": "f2c0d070503075c47370299b0468f77e29a19bbb4dd39a42df431880c1f5b928",
   "history": "59b3cce0b00c47958027e38481838870dfd534975618ca0f926e95402154f7a4",
-  "runs": "c8b5ebfe619ea19f1c541d1b1b13502142772363c68a1d08fb09ef5f31be0e4a",
+  "runs": "ad3d60acae59763d75caf2501bfaf508f48abeba978e41182b7cc212a384c689",
   "news": "450e9bd98014311d89135f39c3ad70673376869a1aab519389f19a6547a00e1e",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
