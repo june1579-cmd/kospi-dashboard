@@ -1,6 +1,6 @@
 {
  "v": 2,
- "asof": "2026-12-18 15:50 KST",
+ "asof": "2026-12-18 18:08 KST",
  "complete": "2026-12-17",
  "partial": [
   "2026-12-18"
@@ -192,19 +192,17 @@
   ]
  },
  "wrote": [
-  "x 2026-12-17",
   "x 2026-12-18",
-  "d 2026-12-17",
   "d 2026-12-18"
  ],
  "short": [],
  "late_dropped": 0,
  "mixed_check": {
-  "compared": 2297,
-  "changed": 2254
+  "compared": 0,
+  "changed": 0
  },
- "calls": 188,
- "errors": 1,
+ "calls": 64,
+ "errors": 0,
  "syms": [
   "QQQ",
   "SPY",
