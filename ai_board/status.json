@@ -1,8 +1,8 @@
 {
- "built_at": "2026-12-18T19:39:57+09:00",
+ "built_at": "2026-12-18T19:42:07+09:00",
  "trigger": "push ",
  "marker": "2026-12-18T19:38:56+09:00 저녁",
- "request_applied": true,
+ "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
@@ -10,13 +10,7 @@
  "kr_last_session": "2026-12-18",
  "stale": [],
  "changed": [],
- "files_changed": [
-  "thresholds",
-  "macro",
-  "events",
-  "runs",
-  "news"
- ],
+ "files_changed": [],
  "files": {
   "thresholds": "0be57a51a67819ae235ffc3602b2c3c89675293f1a29f1b98a0b5a402acfe915",
   "indicators": "6b383b3973d488bfd5dfab32ca50bbd5a5c7fb2cadb8d9e0eb5b950e14a38aaa",
