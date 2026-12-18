@@ -7118,5 +7118,21 @@
   "text": "44.2(12.18, KRX)",
   "unit": "",
   "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
+ },
+ {
+  "date": "2026-12-17",
+  "key": "hy_oas",
+  "value": 3.71,
+  "text": "3.71%(12.17)",
+  "unit": "%",
+  "src": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2"
+ },
+ {
+  "date": "2026-12-18",
+  "key": "sox_dd",
+  "value": -30.34,
+  "text": "−30.3%(12.18, 10,194.41)",
+  "unit": "%",
+  "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
  }
 ]
