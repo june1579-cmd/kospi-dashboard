@@ -421,6 +421,19 @@ def us_route(key):
     return key[2:].replace('_', '/'), S.us_ex.get(key)
 
 
+def us_after_last(key):
+    """끝난 거래일의 애프터마켓(정규장 마감 뒤~20:00 뉴욕) 분 선 마지막 (분, 값). 없으면 None.
+    2026-12-18 사용자 "미국 주식 주가 표시 상태": 애프터마켓이 끝나면(쉬는 시간·휴장, 야간 세션 첫 체결 전) 한국투자 현재가가 정규장 종가로 돌아가
+    칸 값이 애프터 마지막 값에서 정규장 종가로 튀었음(12/17 마이크론 애프터 804대 → 859.81, 선도 끝에서 세로로 튐) → 그때는 애프터 마지막 값을 씀"""
+    try:
+        fd = USS.prev_trading_day(USS.trade_date(datetime.now(USS.NY))); P = USS.sessions(fd)['post']
+        a, b = int(P[0].timestamp() // 60), int(P[1].timestamp() // 60) + 1
+    except Exception: return None
+    with S.lock:
+        s = S.ser.get(key); pts = [(m, p) for m, p in (s['pts'].items() if s else []) if a <= m <= b and p]
+    return max(pts) if pts else None
+
+
 def us_round(k, us, usx_fresh=None, usref=None):
     """미국 한 바퀴 — 값·기준가·호가 합을 모두 한국투자 현재가 한 곳에서(HTS 현재가와 같은 값). 야간 세션에는 대체거래소(BAQ) 호가, 그 세션 체결이 아직 없으면 값은 본 거래소 쪽 마지막 체결.
     2026-12-11 사용자 "주가 자체가 다르던데": 예전엔 QQQ·SOXX·엔비디아·마이크론 값을 usx 1분봉 채널이 주고 그 채널이 30초 넘게 조용하면 여기서 채워,
@@ -444,16 +457,25 @@ def us_round(k, us, usx_fresh=None, usref=None):
         if v is not None and 'p' in v and not (on0 and v.get('tob') and on0 <= v['tob'] <= now().strftime('%H:%M:%S')):
             w = do_us(k, sym, ex)                                                          # 이 세션 체결이 아직 없음 — 값은 본 거래소 쪽 마지막 체결
             if w and 'p' in w: v['p'], v['kb'] = w['p'], w.get('kb') or v.get('kb')
-        if v is None: v = do_us(k, sym, ex)
+            al = us_after_last(key)                                                        # 2026-12-18 본 거래소 값은 정규장 종가 — 애프터 마지막 값이 있으면 그것
+            if al and 'p' in v: v['p'] = al[1]; v['aft'] = al[0]
+        if v is None:
+            v = do_us(k, sym, ex)
+            if v and 'p' in v and ust in ('pause', 'closed', None):                         # 2026-12-18 쉬는 시간·휴장 — 애프터 마지막 값(없으면 한국투자 값 그대로)
+                al = us_after_last(key)
+                if al: v['p'] = al[1]; v['aft'] = al[0]
         if not v: continue
         set_ob(key, v.pop('a'), v.pop('d'), v.pop('a1'), v.pop('b1'), 'r', v.pop('tob', None))
         if 'p' in v:
-            kb = v.pop('kb', None); usref[key] = kb or usref.get(key)
+            kb = v.pop('kb', None); usref[key] = kb or usref.get(key); aft = v.pop('aft', None)
             b = usref.get(key); r = round((v['p'] / b - 1) * 100, 3) if b else None
             with S.lock:                                                                   # usx 가 남긴 봉 시각·'막 열림' 표시는 지움(값과 시각이 어긋나 보이지 않게)
                 o_ = S.q.get(key)
                 if o_: o_.pop('t', None); o_.pop('hold', None)
-            setq(key, {'p': v['p'], 'b': b, 'r': r, 'bs': 'kis', 'live': True, 'stg': USS.NAMES.get(ust) if ust else None}, 'r'); put_pt(key, v['p'], b)
+            stg = USS.NAMES.get(ust) if ust else None
+            if aft: stg = f"{stg or '휴장'} · 애프터 끝값 {datetime.fromtimestamp(aft * 60, KST):%H:%M}"
+            setq(key, {'p': v['p'], 'b': b, 'r': r, 'bs': 'kis', 'live': True, 'stg': stg}, 'r')
+            if not aft: put_pt(key, v['p'], b)
 
 
 def do_fx(k):
