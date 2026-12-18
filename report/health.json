@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-18 15:53",
+ "checked_at": "2026-12-18 16:46",
  "tag": "1540",
  "level": "fix",
  "line": "정정 1건(신호 취소)",
@@ -19,18 +19,11 @@
   }
  ],
  "new": [],
- "resolved": [
-  {
-   "key": "collect_10_VKOSPI_일별",
-   "status": "주의",
-   "name": "수집 실패(예비 출처로 채움): 10_VKOSPI_일별",
-   "note": "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read "
-  }
- ],
+ "resolved": [],
  "errors": [],
  "expected": {
   "kospi": "2026-12-18",
-  "vkospi": "2026-12-17",
+  "vkospi": "2026-12-18",
   "kofia": "2026-12-17",
   "vix": "2026-12-17",
   "night": "2026-12-18"
