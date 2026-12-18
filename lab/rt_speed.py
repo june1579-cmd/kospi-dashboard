@@ -32,16 +32,31 @@ def _fmt(sec):
     return '%02d:%02d:%02d' % (sec // 3600, sec % 3600 // 60, sec % 60)
 
 
-def _read_col(path, col):
+def _read_col(path, col, skip_empty=False):
+    """col 칸 값 목록. skip_empty=True 면 col 밖의 칸이 모두 빈 줄(값 없이 시각만 찍힌 줄)은 빼고,
+    뺀 줄 수를 함께 돌려준다 — (값 목록, 뺀 줄 수).
+
+    2026-12-18: 수집기가 한국투자에 연결하지 못한 동안에도 시각만 찍힌 빈 줄을 몇 분마다 남겨
+    (오전 실행 50178991901 — 호출 856 · 오류 856, 끝 24행), 이 재기가 그 빈 줄을 '받음'으로 세었다.
+    그래서 수급 기록 오전 3시간 넘는 빠짐이 '끊김 36번'으로만 보이고 '늦게 시작'이 안 잡혔다.
+    칸이 시각 하나뿐인 파일은 그대로 센다(뺄 값 칸이 없음)."""
     opener = gzip.open if path.endswith('.gz') else open
     with opener(path, 'rb') as f:
         text = f.read().decode('utf-8', 'replace')
     rows = csv.reader(io.StringIO(text))
     head = next(rows, None)
     if not head:
-        return []
+        return ([], 0) if skip_empty else []
     idx = head.index(col) if col in head else 0
-    return [r[idx] for r in rows if len(r) > idx and r[idx]]
+    out, empty = [], 0
+    for r in rows:
+        if not (len(r) > idx and r[idx]):
+            continue
+        if skip_empty and len(head) > 1 and not any(v.strip() for i, v in enumerate(r) if i != idx):
+            empty += 1
+            continue
+        out.append(r[idx])
+    return (out, empty) if skip_empty else out
 
 
 def _gaps(times, thr):
@@ -119,7 +134,9 @@ def measure(rt_dir, date, cfg):
                     row['early_end'] = got_min < want_min - slack
             else:
                 secs = []
-                for t in _read_col(path, 'ts'):
+                cols, empty_n = _read_col(path, 'ts', skip_empty=True)
+                row['empty_n'] = empty_n                     # 값 없이 시각만 찍힌 줄(받지 못한 동안) — 받은 것으로 세지 않음
+                for t in cols:
                     try:
                         secs.append(_sec(t))
                     except Exception:
@@ -140,6 +157,8 @@ def measure(rt_dir, date, cfg):
                 flags.append('끊김 %d번(가장 긴 것 %d초)' % (row['gap_n'], row.get('gap_max_s') or 0))
             if row.get('missing_n'):
                 flags.append('빠진 눈금 %d개' % row['missing_n'])
+            if row.get('empty_n'):
+                flags.append('값 없는 줄 %d개(시각만 — 받지 못한 동안, 받은 것으로 안 셈)' % row['empty_n'])
             row['flags'] = flags
             row['state'] = '살펴볼 것 있음' if flags else '이상 없음'
         except Exception as e:
