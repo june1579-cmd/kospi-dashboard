@@ -1,10 +1,10 @@
 {
- "saved": "2026-12-18 11:58:02",
+ "saved": "2026-12-18 15:59:04",
  "note": "실시간 중계(채널 usx)의 이 토막 마지막 값 — 중계에 붙지 못하는 화면용. 확률 계산에는 쓰지 않음",
  "px": {
   "type": "px",
-  "ts": "2026-12-18 11:58:00",
-  "at": "11:58:00",
+  "ts": "2026-12-18 15:59:03",
+  "at": "15:59:03",
   "date": "2026-12-18",
   "hold": false,
   "open_at": "11:00",
@@ -17,47 +17,47 @@
   "t": {
    "QQQ": {
     "n": "나스닥100 ETF",
-    "p": 660.6,
-    "ref": 667.538,
-    "rs": "정규장 마지막 1분봉",
-    "r": -1.039,
-    "bar": "11:57",
-    "bar_date": "2026-12-18",
-    "age": 52,
-    "live": true
+    "p": null,
+    "ref": null,
+    "rs": null,
+    "r": null,
+    "bar": null,
+    "bar_date": null,
+    "age": null,
+    "live": false
    },
    "SOXX": {
     "n": "반도체 ETF",
-    "p": 144.31,
-    "ref": 148.75,
-    "rs": "정규장 마지막 1분봉",
-    "r": -2.985,
-    "bar": "11:57",
-    "bar_date": "2026-12-18",
-    "age": 55,
-    "live": true
+    "p": null,
+    "ref": null,
+    "rs": null,
+    "r": null,
+    "bar": null,
+    "bar_date": null,
+    "age": null,
+    "live": false
    },
    "NVDA": {
     "n": "엔비디아",
-    "p": 133.82,
-    "ref": 137.94,
-    "rs": "정규장 마지막 1분봉",
-    "r": -2.987,
-    "bar": "11:57",
-    "bar_date": "2026-12-18",
-    "age": 57,
-    "live": true
+    "p": null,
+    "ref": null,
+    "rs": null,
+    "r": null,
+    "bar": null,
+    "bar_date": null,
+    "age": null,
+    "live": false
    },
    "MU": {
     "n": "마이크론",
-    "p": 802.18,
-    "ref": 862.773,
-    "rs": "정규장 마지막 1분봉",
-    "r": -7.023,
-    "bar": "11:57",
-    "bar_date": "2026-12-18",
-    "age": 60,
-    "live": true
+    "p": null,
+    "ref": null,
+    "rs": null,
+    "r": null,
+    "bar": null,
+    "bar_date": null,
+    "age": null,
+    "live": false
    }
   },
   "src": "한국투자 해외 시세 1분봉의 가장 새 값 · 기준 종가 대비 % · 확률 계산에는 쓰지 않음"
@@ -71,11 +71,11 @@
   "log": []
  },
  "seg": {
-  "start": "07:59",
-  "time": "11:58",
-  "calls": 2852,
-  "errors": 6,
-  "err_pct": "0.2",
-  "sent": 826
+  "start": "12:00",
+  "time": "15:59",
+  "calls": 840,
+  "errors": 840,
+  "err_pct": "100.0",
+  "sent": 35
  }
 }
