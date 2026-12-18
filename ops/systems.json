@@ -349,7 +349,9 @@
     "paper-combo",
     "theme-combo",
     "why-test",
-    "paper-research-why"
+    "paper-research-why",
+    "paper-research-cmp",
+    "paper-research-scalp"
    ],
    "claude_tasks": [
     "모의투자 연구소"
