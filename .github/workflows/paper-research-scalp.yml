@@ -41,13 +41,15 @@ jobs:
             bars/2026-10
             bars/2026-11
             bars/2026-12
+      - uses: actions/checkout@v4
+        with: {ref: us-bars, path: _us, sparse-checkout: x}
       - uses: actions/setup-python@v5
         with: {python-version: '3.12', cache: pip}
       - run: pip install -q pandas==2.3.3 numpy==2.5.3
       - name: R-48 스캘핑 시험
         run: |
           mkdir -p /tmp/research
-          python paper/research/scalp_1218.py --flow _flow --rbars _rbars --pdata _pdata --lead _lead --out /tmp/research
+          python paper/research/scalp_1218.py --flow _flow --rbars _rbars --pdata _pdata --lead _lead --us _us --out /tmp/research
       - uses: actions/upload-artifact@v4
         if: always()
         with:

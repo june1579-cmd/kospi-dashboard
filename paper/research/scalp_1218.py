@@ -10,7 +10,7 @@ import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ap = argparse.ArgumentParser()
-for k in ('flow', 'rbars', 'pdata', 'lead', 'out'): ap.add_argument('--' + k)
+for k in ('flow', 'rbars', 'pdata', 'lead', 'us', 'out'): ap.add_argument('--' + k)
 a_ = ap.parse_args(); os.makedirs(a_.out, exist_ok=True)
 T0 = time.time()
 LAST = '2026-12-17'                                    # 오늘(12/18 장중)은 뺌
@@ -178,11 +178,12 @@ for d in [x for x in pdays if x <= LAST and x in FLOW]:
 odays = sorted(os.path.basename(p)[:10] for p in glob.glob(os.path.join(a_.flow, 'flow', '20*', '20??-??-??_opt.csv')))
 for d in [x for x in odays if x <= LAST and x in FLOW]:
     df = read_csv(os.path.join(a_.flow, 'flow', d[:7], d + '_opt.csv'))
-    if df is None or 'oi' not in df: continue
+    if df is None or 'oi' not in df or 'kind' not in df or 'K' not in df or 'cp' not in df: continue
     df = df[(df['kind'] == 'om') & (df['ts'] >= '09:00:00')]
     if not len(df): continue
     ts0 = df['ts'].min(); s0 = df[df['ts'] == ts0]
-    ex = sorted(s0['exp'].astype(str).unique())[0]; s0 = s0[s0['exp'].astype(str) == ex]
+    if 'exp' in s0:
+        ex = sorted(s0['exp'].astype(str).unique())[0]; s0 = s0[s0['exp'].astype(str) == ex]
     fl = FLOW[d]; t = fl['t'].values.astype(float); fut = fl['fut'].values.astype(float)
     i0 = int(np.searchsorted(t, sec(ts0)))
     if i0 >= len(t): continue
@@ -293,6 +294,35 @@ for prod, BD in B1.items():
                 for hm in HOLD_M: sim_bars(t, o, c, ev, hm, prod, d, ('T11', prod, hm * 60, ''))
         prev_close = float(c[t <= 15 * 3600 + 45 * 60][-1]) if (t <= 15 * 3600 + 45 * 60).any() else prev_close
 
+# T12 미국 23시간 1분봉(QQQ·SOXX) → 코스피200 선물 1분(한국 11:00~15:10 겹치는 때)
+USB = {}
+for p in sorted(glob.glob(os.path.join(a_.us or '', 'x', '20*', '*.csv.gz'))):
+    try: df = pd.read_csv(p)
+    except Exception: continue
+    df = df[df['sym'].isin(['QQQ', 'SOXX'])].copy()
+    if not len(df): continue
+    df['kd'] = df['kst'].str[:10]; df['t'] = df['kst'].str[11:16].map(lambda x: int(x[:2]) * 3600 + int(x[3:5]) * 60)
+    for (sym, kd), g in df.groupby(['sym', 'kd']):
+        if kd <= LAST: USB.setdefault((sym, kd), []).append(g)
+FB = B1['FUT']
+for sym in ('QQQ', 'SOXX'):
+    th12 = Thr(3)
+    for d in sorted(k[1] for k in USB if k[0] == sym):
+        if d not in FB: continue
+        u = pd.concat(USB[(sym, d)]).sort_values('t').drop_duplicates('t')
+        ut = u['t'].values.astype(int); ur = ((u['close'].astype(float) / u['open'].astype(float) - 1) * 100).values
+        win_u = (ut >= 11 * 3600) & (ut <= D_HI)
+        g = FB[d]; t = g['t'].values.astype(int); o = g['o'].values.astype(float); c = g['c'].values.astype(float)
+        pos = {int(x): i for i, x in enumerate(t)}
+        th = th12.get()
+        if th is not None and th > 0:
+            ev = [(pos[int(ut[i])], int(np.sign(ur[i]))) for i in range(len(ut)) if win_u[i] and np.isfinite(ur[i]) and abs(ur[i]) >= th and ur[i] != 0 and int(ut[i]) in pos]
+            ev.sort()
+            for hm in HOLD_M:
+                sim_bars(t, o, c, ev, hm, 'FUT', d, ('T12', 'FUT', hm * 60, sym)); sim_bars(t, o, c, ev, hm, 'MINI', d, ('T12', 'MINI', hm * 60, sym))
+        th12.add(ur[win_u])
+print('미국 1분봉 날', len({k[1] for k in USB}), flush=True)
+
 # 주식(관심 종목) — 태양·그림자 1분 묶음
 npzs = sorted(glob.glob(os.path.join(a_.lead, 'bars', '20*', '2026????.npz')))
 th_s = Thr(10, 20); stk_days = 0; stk_codes = set()
@@ -323,7 +353,7 @@ print('주식 1분 묶음', stk_days, '일 · 관심 종목', len(stk_codes), '�
 NAMES = dict(T1='외국인 선물 순매수 60초 변화 따라가기', T2='개인 선물 순매수 60초 변화 거꾸로', T3='선물 체결 매수−매도 30초 합 따라가기',
              T4='프로그램 전체 순매수 60초 변화 따라가기', T5='베이시스(선물−현물) 10분 z ≥ 2 되돌림', T6='1분 등락이 크면(90% 분위)',
              T7='매물대(앞 5일 거래량 상위 3구간)에 닿으면 반등 쪽', T8='옵션 벽(월물 미결제 최대 행사가)에 닿으면 반대로', T9='태양−지수 선 60초 변화 따라가기',
-             T10='1분 등락 거래를 통합 결론 방향으로만', T11='09:10판 예상 고가·저가(가운데 값)에 닿으면 반대로')
+             T10='1분 등락 거래를 통합 결론 방향으로만', T11='09:10판 예상 고가·저가(가운데 값)에 닿으면 반대로', T12='미국 23시간(QQQ·SOXX) 1분 등락 따라 코스피200 선물')
 for (tk, prod, hold, var), rows in sorted(TR.items()):
     days = sorted({r[0] for r in rows})
     if not days: continue
