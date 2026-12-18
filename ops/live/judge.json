@@ -1,1 +1,1 @@
-{"id": "judge", "name": "예측 검증단", "state": "running", "run": "매일", "started": "2026-12-18 18:39", "ended": "", "model": "Opus 5.5", "note": "12-18 확정 예측 채점 확인·대기열 시험"}
+{"id": "judge", "name": "예측 검증단", "state": "done", "run": "매일", "started": "2026-12-18 18:39", "ended": "2026-12-18 18:48", "model": "Opus 5.5", "note": "도전자 1건 통과 못 함 · 수리 넘김 1 · 카톡 1"}
