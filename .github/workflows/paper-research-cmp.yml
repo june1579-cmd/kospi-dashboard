@@ -1,0 +1,29 @@
+name: paper-research-cmp
+# 2026-12-18 사용자 요청 "통합 명단 상위 종목과 방어종목 명단 안에 관심 종목 수익률 비교". 이 시험 가지(paper-research-1218c)에 올릴 때만 돈다.
+# 읽기만 함 — 네이버 금융 공개 일봉(로그인 없음)만 받음, 한국투자·KRX·카카오·비밀값 없음, 장부·설정·웹판을 바꾸지 않음. 결과는 실행 결과물로만.
+on:
+  push:
+    branches: [paper-research-1218c]
+    paths: ['paper/research/cmp_1218.py', '.github/workflows/paper-research-cmp.yml']
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: 비교 계산
+        run: |
+          mkdir -p /tmp/research
+          python paper/research/cmp_1218.py /tmp/research
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-research-cmp
+          path: /tmp/research/
+          retention-days: 30
