@@ -99,6 +99,60 @@ def complete(t, now=None, grace_min=5):
     return (now or datetime.now(NY)).astimezone(NY) >= S['post'][1] + timedelta(minutes=grace_min)
 
 
+# ───────── 한국투자(국내 증권사 HTS) 기준 시간표 — 관심 100칸이 쓰는 것 ─────────
+# 2026-12-18 사용자 "운영 되는 기준에 맞춰서 실시간 반영, 표시": 관심 100칸은 값을 한국투자에서 받으므로 한국투자가 실제로 주는 세션에 맞춘다.
+#   시험(watch/probe_us2.py, 2026-12-18 한국 10:36): 대체거래소(BAQ) 1분봉이 뉴욕 20:00(한국 10:00)부터 있음 · 나스닥(NAS) 애프터마켓 1분봉은 뉴욕 19:00(한국 09:00)에서 끝남
+#   (야후 통합 시세는 애프터마켓이 뉴욕 20:00 까지 — 한국투자는 그 마지막 한 시간을 주지 않음).
+#   주간거래   T 전날 20:00 ~ T 04:00   대체거래소(한국투자 BAQ·BAY·BAA) — 기준가 = 앞 정규장 종가
+#   프리마켓   T 04:00 ~ 09:30 · 정규장 T 09:30 ~ 16:00(조기 마감일 13:00) · 애프터마켓 T 16:00 ~ 19:00(조기 마감일 13:00 ~ 17:00 — 직접 확인 안 함)
+#   쉬는 시간  애프터마켓 끝 ~ 다음 주간거래 시작(보통 뉴욕 19:00~20:00 = 한국 겨울 09:00~10:00) · 그보다 긴 빈 때(주말·휴장일)는 휴장
+# 한국 시각(겨울 / 서머타임): 주간거래 10:00~18:00 / 09:00~17:00 · 프리 18:00~23:30 / 17:00~22:30 · 정규 23:30~06:00 / 22:30~05:00 · 애프터 06:00~09:00 / 05:00~08:00
+KIS_NAMES = {'overnight': '주간거래', 'pre': '프리마켓', 'regular': '정규장', 'post': '애프터마켓', 'pause': '쉬는 시간', 'closed': '휴장'}
+
+
+def kis_sessions(t):
+    """거래일 t 의 한국투자 기준 세션 (시작, 끝) — 뉴욕 시각. 거래일이 아니면 None"""
+    S = sessions(t)
+    if not S: return None
+    t = _d(t); at = lambda d, h, m=0: datetime.combine(d, time(h, m), NY); prev = t - timedelta(days=1)
+    reg = S['regular']; post = (reg[1], at(t, 17) if S['early_close'] else at(t, 19))
+    return {'overnight': (at(prev, 20), at(t, 4)) if t >= START_235 else None, 'pre': S['pre'], 'regular': reg, 'post': post,
+            'early_close': S['early_close'], 'known': S['known']}
+
+
+def kis_windows(now=None, back_h=26, fwd_h=8):
+    """now 앞뒤로 한국투자 기준 세션 칸 [(시작, 끝, 열쇠)] — 사이 빈 때는 'pause'(61분 이하) 또는 'closed'. 시각은 뉴욕(aware)"""
+    now = (now or datetime.now(NY)).astimezone(NY); d = now.date(); a, b = now - timedelta(hours=back_h), now + timedelta(hours=fwd_h)
+    t = prev_trading_day(d, 3); seg = []
+    while t <= next_trading_day(d, 2):
+        S = kis_sessions(t)
+        for k in ('overnight', 'pre', 'regular', 'post'):
+            if S and S[k]: seg.append((S[k][0], S[k][1], k))
+        t = next_trading_day(t)
+    seg.sort(); out = []
+    for i, (s0, s1, k) in enumerate(seg):
+        if i and seg[i - 1][1] < s0: out.append((seg[i - 1][1], s0, 'pause' if s0 - seg[i - 1][1] <= timedelta(minutes=61) else 'closed'))
+        out.append((s0, s1, k))
+    return [(max(s0, a), min(s1, b), k) for s0, s1, k in out if s1 > a and s0 < b]
+
+
+def kis_stage(now=None):
+    """한국투자 기준 지금 세션: ('overnight'|'pre'|'regular'|'post'|'pause'|'closed', 거래일 또는 None) — 쉬는 시간·휴장은 다음 거래일"""
+    now = (now or datetime.now(NY)).astimezone(NY)
+    for s0, s1, k in kis_windows(now, 1, 1):
+        if s0 <= now < s1:
+            if k in ('pause', 'closed'): return k, (trade_date(s1 + timedelta(minutes=1)) if k == 'pause' else None)
+            return k, trade_date(now) if k != 'overnight' else trade_date(s1 - timedelta(minutes=1))
+    return 'closed', None
+
+
+def kis_last_post(now=None):
+    """now 앞에서 가장 최근에 끝난 애프터마켓 (시작, 끝) — 뉴욕 시각. 없으면 None"""
+    now = (now or datetime.now(NY)).astimezone(NY)
+    ps = [(s0, s1) for s0, s1, k in kis_windows(now, 96, 1) if k == 'post' and s1 <= now]          # 끝난 것만(지금 열려 있는 애프터는 빼고)
+    return ps[-1] if ps else None
+
+
 def kst_table(t):
     """거래일 t 의 세션을 한국 시각 글로(화면·기록용). 예: {'overnight': '12/09 11:00~18:00', ...}"""
     S = sessions(t); out = {}

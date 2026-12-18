@@ -250,7 +250,7 @@ dialog.wd .big span{font-size:18px;font-weight:600}
 dialog.wd .mut{color:var(--mut)}dialog.wd .sm{font-size:12.5px}dialog.wd .up{color:var(--up)}dialog.wd .dn{color:var(--dn)}
 dialog.wd .fig{position:relative;height:230px;margin:8px 0 4px;touch-action:pan-y}
 dialog.wd .fig svg{position:absolute;inset:0;width:100%;height:100%}
-dialog.wd .fig.fig2{height:72px;margin:0 0 2px}dialog.wd .fig2 text.fo{font-size:10px;fill:var(--mut)}dialog.wd .flh{font-size:12.5px;margin:6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}dialog.wd .flh i.sw{display:inline-block;width:16px;height:0;margin:0 4px 3px 0;vertical-align:middle}@media (max-width:560px){dialog.wd .fig.fig2{height:60px}dialog.wd .flh .fd{display:none}}dialog.wd .flg{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;font-size:12.5px;margin:10px 0 0}dialog.wd .flg i.sw{display:inline-block;width:16px;height:0;margin:0 4px 3px 0;vertical-align:middle}
+dialog.wd .fig.fig2{height:72px;margin:0 0 2px}dialog.wd .fig text.fo{font-size:10px;fill:var(--mut)}dialog.wd .flh{font-size:12.5px;margin:6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}dialog.wd .flh i.sw{display:inline-block;width:16px;height:0;margin:0 4px 3px 0;vertical-align:middle}@media (max-width:560px){dialog.wd .fig.fig2{height:60px}dialog.wd .flh .fd{display:none}}dialog.wd .flg{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;font-size:12.5px;margin:10px 0 0}dialog.wd .flg i.sw{display:inline-block;width:16px;height:0;margin:0 4px 3px 0;vertical-align:middle}
 dialog.wd .fig text{font-size:11px;fill:var(--mut);font-variant-numeric:tabular-nums}
 dialog.wd .tip{min-height:1.4em;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
 dialog.wd table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0 10px}
@@ -1049,6 +1049,11 @@ function vpPut(b, h) {           // 다시 그려도 넘겨 본 자리는 그대
   for (const ev of ['wheel', 'touchmove', 'pointerdown']) w.addEventListener(ev, () => { b._sc = true; }, {passive: true, once: true});
 }
 const FLB = {};   // 2026-12-17 종목 → [[분(소수), 입출강도 %, 세력강도 %, 체결강도 %], …] 이 화면이 받은 1초 값
+// 2026-12-18 사용자 "운영 되는 기준에 맞춰서 실시간 반영, 표시" — 미국 칸은 한국투자(HTS) 기준 세션: 주간거래(대체거래소) 뉴욕 20:00~04:00 = 한국 겨울 10:00~18:00 ·
+//   프리마켓 18:00~23:30 · 정규장 23:30~06:00 · 애프터마켓 06:00~09:00(한국투자는 뉴욕 19:00 까지) · 쉬는 시간 09:00~10:00(서머타임엔 모두 1시간 빠름).
+//   USSN = {k, nm, win '10:00~18:00', nx '프리마켓 18:00', bands [[시작 분, 끝 분, 열쇠], …]} — 수집 작업(watch/rt.py us_sched)이 계산.
+let USSN = null;
+const USS_SHORT = {overnight: '주간거래', pre: '프리', regular: '정규장', post: '애프터', pause: '쉼', closed: '휴장'};
 function sxPts(key) {
   const it = SX[key], m = new Map();
   if (it && Array.isArray(it.fl)) it.fl.forEach((a, j) => { const b = (it.f || [])[j], c = (it.tr || [])[j]; if (a >= 0 || b >= 0 || c >= 0) m.set(it.t0 + j * it.s, [a >= 0 ? a : null, b >= 0 ? b : null, c >= 0 ? c : null]); });   // 2026-12-17 체결강도(tr) — 수집 작업이 그날 15:58 토막부터 보냄
@@ -1278,6 +1283,7 @@ function onMsg(j) {
     for (const [k, o] of Object.entries(j.items || {})) { Q[k] = o; delete RECV[k]; liveTail(k, o); }
     for (const k of Object.keys(INV)) delete INV[k];
     Object.assign(INV, j.inv || {}); MK = j.mk || {}; XRL = j.xr || {}; XF = j.xf || {}; LV = j.lv || {}; PA = j.pa || {}; sxTail(Object.keys(XF));
+    if (j.uss && j.uss.k) USSN = j.uss;       // 2026-12-18 한국투자 기준 미국 세션 시간표(수집 작업이 값 글에 실어 보냄)
     schedule(['*']); renderStatus(); renderRtp(); alCheck(Object.keys(j.items || {})); return;
   }
   if (j.type === '_u') {
@@ -2084,7 +2090,7 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
   const ob = obParts(o), v = INV[key] || {};
   let h = `<div class="big"><b class="${cls(o.r)}">${fmtP(kind, o.p)}</b><span class="${cls(o.r)}">${fmtR(o.r)}</span><span class="mut sm">기준 ${fmtP(kind, o.b)}${o.bs === 'kis' ? '(한국투자 기준가)' : ''}</span></div>`;
   const pz = (v) => v ? fmtP(kind, v) : '—';   // 2026-12-17 정규장 시가 전(장전 시간외만 체결)엔 시·고·저가 0 으로 와서 '—'
-  h += `<div class="mut sm">시 ${pz(o.o)} · 고 ${pz(o.h)} · 저 ${pz(o.l)}${o.v != null ? ' · 거래량 ' + fmtQ(o.v) : ''}${o.m != null ? ' · 거래대금 ' + nf0.format(o.m) + '억' : ''}${o.up != null ? ` · 오른 종목 ${nf0.format(o.up)} · 내린 종목 ${nf0.format(o.dn)}` : ''}${o.stg ? ' · ' + esc(o.stg) : ''}</div>`;
+  h += `<div class="mut sm">시 ${pz(o.o)} · 고 ${pz(o.h)} · 저 ${pz(o.l)}${o.v != null ? ' · 거래량 ' + fmtQ(o.v) : ''}${o.m != null ? ' · 거래대금 ' + nf0.format(o.m) + '억' : ''}${o.up != null ? ` · 오른 종목 ${nf0.format(o.up)} · 내린 종목 ${nf0.format(o.dn)}` : ''}${o.stg ? ' · ' + esc(o.stg) : ''}${kind === 'u' && USSN && USSN.win ? ` <span class="mut">(${o.stg && String(o.stg).startsWith(USSN.nm || '-') ? '' : esc(USSN.nm || '') + ' '}${esc(USSN.win)}${USSN.nx ? ' · 다음 ' + esc(USSN.nx) : ''} · 한국투자 기준)</span>` : ''}</div>`;
   const VWd = kind === 's' ? vpView(key) : null, PV = !!(VWd && !VWd.liveOnly), PSd = PV ? vpSeries(key, VWd) : null;
   if (PV) {            // 2026-12-16 "날짜별로 정보를 전부 변경" — 고른 날짜(기간)의 종가·등락·시고저·거래량으로 머리 값을 바꿈
     const a = VWd.a || {}, vol = (a.v || []).reduce((x, y) => x + y, 0), amt = (a.p || []).reduce((x, p_, j) => x + p_ * a.v[j], 0), one = VWd.sel.length === 1, st = PSd && PSd.stat, dn = (d) => one ? '' : ` ${vMd(d)}`;
@@ -2284,6 +2290,14 @@ function bigChart(key, kind) {
   const span = x1 - x0, stepM = span > 900 ? 180 : span > 500 ? 120 : 60; let ticks = '';
   if (PS && PS.multi) for (const g of PS.segs) ticks += `<line x1="${X(g.off)}" y1="${T}" x2="${X(g.off)}" y2="${h - B}" stroke="var(--line)"/><text x="${X(g.off + g.span / 2)}" y="${h - 6}" text-anchor="middle">${vMd(g.d)}(${dWd(g.d)})</text>`;
   else for (let m = Math.ceil(x0 / stepM) * stepM; m <= x1; m += stepM) ticks += `<line x1="${X(m)}" y1="${T}" x2="${X(m)}" y2="${h - B}" stroke="var(--line)"/><text x="${X(m)}" y="${h - 6}" text-anchor="middle">${w < 420 && (m / stepM) % 2 ? '' : hhmm(m)}</text>`;
+  // 2026-12-18 미국 칸 — 한국투자 기준 세션 칸을 그래프 뒤에(정규장 밖은 회색, 칸마다 이름) — 사용자 "운영 되는 기준에 맞춰서 실시간 반영, 표시"
+  if (kind === 'u' && USSN && Array.isArray(USSN.bands) && !PS) {
+    let bk = '';
+    for (const [a, b, k] of USSN.bands) { const xa = Math.max(L, X(Math.max(a, x0))), xb = Math.min(w - R, X(Math.min(b, x1))); if (xb - xa < 1) continue;
+      if (k !== 'regular') bk += `<rect x="${xa.toFixed(1)}" y="${T}" width="${(xb - xa).toFixed(1)}" height="${h - T - B}" fill="var(--soft)"${k === 'pause' || k === 'closed' ? '' : ' opacity=".7"'}/>`;
+      if (xb - xa > 24) bk += `<text x="${((xa + xb) / 2).toFixed(1)}" y="${T + 10}" text-anchor="middle" class="fo">${USS_SHORT[k] || ''}</text>`; }
+    ticks = bk + ticks;
+  }
   const pv = (bp) => s.b * (1 + bp / 10000), lab = (bp) => fmtP(kind, pv(bp));
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   const yb = Y(0), near = (y) => Math.abs(y - yb) < 14;

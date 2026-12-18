@@ -425,8 +425,8 @@ def us_after_last(key):
     """끝난 거래일의 애프터마켓(정규장 마감 뒤~20:00 뉴욕) 분 선 마지막 (분, 값). 없으면 None.
     2026-12-18 사용자 "미국 주식 주가 표시 상태": 애프터마켓이 끝나면(쉬는 시간·휴장, 야간 세션 첫 체결 전) 한국투자 현재가가 정규장 종가로 돌아가
     칸 값이 애프터 마지막 값에서 정규장 종가로 튀었음(12/17 마이크론 애프터 804대 → 859.81, 선도 끝에서 세로로 튐) → 그때는 애프터 마지막 값을 씀"""
-    try:
-        fd = USS.prev_trading_day(USS.trade_date(datetime.now(USS.NY))); P = USS.sessions(fd)['post']
+    try:                                                                                  # 2026-12-18 한국투자 기준 애프터마켓(뉴욕 16:00~19:00) — 그 뒤 값(옛 코드가 찍은 정규장 종가)은 빼고
+        P = USS.kis_last_post()
         a, b = int(P[0].timestamp() // 60), int(P[1].timestamp() // 60) + 1
     except Exception: return None
     with S.lock:
@@ -439,11 +439,11 @@ def us_round(k, us, usx_fresh=None, usref=None):
     2026-12-11 사용자 "주가 자체가 다르던데": 예전엔 QQQ·SOXX·엔비디아·마이크론 값을 usx 1분봉 채널이 주고 그 채널이 30초 넘게 조용하면 여기서 채워,
     한국투자 애프터마켓 봉이 끝나는 09:00 뒤로 두 값이 번갈아 덮어씀(09:22~09:24 QQQ 628.41 ↔ 632.60). 이제 usx 는 값에 쓰지 않음(usx_fresh 는 옛 호출 호환용, 쓰지 않음)"""
     usref = {} if usref is None else usref
-    try: ust, utd = USS.stage()
+    try: ust, utd = USS.kis_stage()       # 2026-12-18 사용자 "운영 되는 기준에 맞춰서 실시간 반영, 표시": 한국투자 기준(주간거래 뉴욕 20:00~04:00 = 한국 겨울 10:00~18:00, 애프터 ~19:00)
     except Exception: ust, utd = None, None
     on0 = None
     if ust == 'overnight':
-        try: on0 = USS.sessions(utd)['overnight'][0].astimezone(KST).strftime('%H:%M:%S')
+        try: on0 = USS.kis_sessions(utd)['overnight'][0].astimezone(KST).strftime('%H:%M:%S')
         except Exception: on0 = None
     for it in us:
         key, sym, ex = it if isinstance(it, tuple) else (it, it, 'NAS')
@@ -472,7 +472,7 @@ def us_round(k, us, usx_fresh=None, usref=None):
             with S.lock:                                                                   # usx 가 남긴 봉 시각·'막 열림' 표시는 지움(값과 시각이 어긋나 보이지 않게)
                 o_ = S.q.get(key)
                 if o_: o_.pop('t', None); o_.pop('hold', None)
-            stg = USS.NAMES.get(ust) if ust else None
+            stg = USS.KIS_NAMES.get(ust) if ust else None
             if aft: stg = f"{stg or '휴장'} · 애프터 끝값 {datetime.fromtimestamp(aft * 60, KST):%H:%M}"
             setq(key, {'p': v['p'], 'b': b, 'r': r, 'bs': 'kis', 'live': True, 'stg': stg}, 'r')
             if not aft: put_pt(key, v['p'], b)
@@ -716,8 +716,13 @@ def rest_loop(k, A, H):
         #    많으면 밤 0.5초·낮 1초 × 종목 수로 자동으로 늘림(한국 낮에는 국내 종목 몫을 남기려고 더 느리게). S.cad['us'] = 한 바퀴 초.
         us = [(x, x, 'NAS') for x in US_SYM if x in sp] + [(c,) + us_route(c) for c in sorted(sp) if str(c).startswith('U_')]
         if us:
+            # 2026-12-18 사용자 "운영 되는 기준에 맞춰서 실시간 반영, 표시": 한국투자 기준 세션에 맞춘 바퀴 — 쉬는 시간·휴장은 값이 안 바뀌어 30초,
+            #   주간거래(한국 낮 10:00~18:00)도 미국 칸이 6개 이하이고 조회가 밀리지 않으면 밤처럼 5초(재 보니 조회 1.3건/초 · 한도 2.5건/초 — 4종목 5초면 +0.4건/초)
+            try: ust_ = USS.kis_stage()[0]
+            except Exception: ust_ = None
             dayk = 8 <= now().hour < 18
-            base = 10 if dayk else 5; rot = max(base, len(us) * (1.0 if dayk else 0.5)); step = rot * min(1.0, 6 / len(us))
+            base = 30 if ust_ in ('pause', 'closed') else 5 if (not dayk or (ust_ == 'overnight' and len(us) <= 6 and time.time() >= S.slow_until)) else 10
+            rot = max(base, len(us) * (1.0 if dayk else 0.5)); step = rot * min(1.0, 6 / len(us))
             if t - last['us'] >= step:
                 last['us'] = t
                 i0 = S.us_i % len(us); chunk = (us + us)[i0:i0 + min(6, len(us))]; S.us_i = i0 + len(chunk)
@@ -2450,12 +2455,26 @@ def status(k, A):
             'fx': dict(S.fx) if S.fx else None, 'xb': XB.status()}
 
 
+def us_sched():
+    """2026-12-18 한국투자 기준 미국 세션 — 화면(칸 표시·자세히 창 그래프 칸)용. 시각은 분(유닉스 분)·한국 시각 글"""
+    try:
+        nw = datetime.now(USS.NY); W = USS.kis_windows(nw, 26, 8); st, td = USS.kis_stage(nw)
+        cur = next((w for w in W if w[0] <= nw < w[1]), None); nxt = next((w for w in W if w[0] > nw and w[2] not in ('pause', 'closed')), None)
+        hm = lambda x: x.astimezone(KST).strftime('%H:%M')
+        c0 = next((w for w in USS.kis_windows(nw, 72, 72) if w[0] <= nw < w[1]), None)            # 잘리지 않은 지금 칸(주말 휴장은 이틀 넘게)
+        return {'k': st, 'nm': USS.KIS_NAMES.get(st), 'td': td.isoformat() if td else None,
+                'win': f'{hm(c0[0])}~{hm(c0[1])}' if c0 else None, 'nx': f'{USS.KIS_NAMES[nxt[2]]} {hm(nxt[0])}' if nxt else None,
+                'bands': [[int(a.timestamp() // 60), int(b.timestamp() // 60), k_] for a, b, k_ in W]}
+    except Exception as e:
+        return {'k': None, 'why': type(e).__name__}
+
+
 def build_q(k, A):
     with S.lock:
         m = {'type': 'q', 'v': 1, 'id': JOB_ID, 'mode': A.mode, 'ts': int(time.time() * 1000), 'date': now().strftime('%Y-%m-%d'), 'at': now().strftime('%H:%M:%S'),
              'cfg_v': S.cfg_v, 'items': {key: cq(o) for key, o in S.q.items() if wanted(key)}, 'inv': {c: dict(v) for c, v in S.inv.items() if c in S.stocks},
              'mk': json.loads(json.dumps(S.mk)),
-             'st': status(k, A), 'xr': XL.snap(), 'xf': xf_merge(xf_merge(XB.snap(), FB.snap()), fut_snap())}
+             'st': status(k, A), 'xr': XL.snap(), 'xf': xf_merge(xf_merge(XB.snap(), FB.snap()), fut_snap()), 'uss': us_sched()}
         try:                                   # 2026-12-14 큰 칸 내용(호가 10단계 표·세력 매수 가격·추이 기록) — 여기서 탈이 나도 값 글은 그대로 나감
             xh_note(m['xf'])
             if LV['lv']: m['lv'] = {c: v for c, v in LV['lv'].items()}
