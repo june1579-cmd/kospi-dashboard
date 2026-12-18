@@ -1,6 +1,6 @@
 {
- "built_at": "2026-12-19T07:11:23+09:00",
- "trigger": "workflow_dispatch 7 22 * * *",
+ "built_at": "2026-12-19T07:28:03+09:00",
+ "trigger": "workflow_dispatch 23 22 * * *",
  "marker": "2026-12-18T19:38:56+09:00 저녁",
  "request_applied": false,
  "ok": true,
@@ -12,6 +12,14 @@
   {
    "key": "hy_oas",
    "name": "원자료 hy_oas",
+   "as_of": "2026-12-17",
+   "expected": "",
+   "level": "fail",
+   "why": "이번 수집 실패(HTTPError('403 Client Error: Forbidden for url: https://fred.stlouisfed.org/graph/fredgrap) — 직전 값(2026-12-19T0"
+  },
+  {
+   "key": "us10y",
+   "name": "원자료 us10y",
    "as_of": "2026-12-17",
    "expected": "",
    "level": "fail",
@@ -42,13 +50,8 @@
    "why": "이번 수집 실패(HTTPError('403 Client Error: Forbidden for url: https://fred.stlouisfed.org/graph/fredgrap) — 직전 값(2026-12-19T0"
   }
  ],
- "changed": [
-  "WTI 유가 80.97달러→81.05달러(12.18)"
- ],
- "files_changed": [
-  "macro",
-  "runs"
- ],
+ "changed": [],
+ "files_changed": [],
  "files": {
   "thresholds": "15100c1cddcbd4babb6559a15714fc171c9aebdd58fbc3ddfe32ca40b31eaff4",
   "indicators": "c0f52b9f20b2814cd78906d524c2ddab748b5be38fd5327ef0a4d5a4ed29eda9",
