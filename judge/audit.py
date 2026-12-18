@@ -809,6 +809,59 @@ def main():
                 print('도전자 J-1215-L1', side, var, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1')) for k, v_ in o['segs'].items()}, flush=True)
         res['post_seen'] = PS
     except Exception as e: print('J-1215-L1 시험 실패', repr(e)[:300], flush=True)
+    # 도전자 J-1215-J1(2026-12-18 검증단): J-1211-L1 의 k200n 개선이 06:00 마감 값(미래 값) 덕인지 확인 — 판 k200n 만,
+    #   x = 그 판의 과거 검증 기준 시각 값 |h26|(fo/data/night_hourly.csv, 02:00 야간선물 등락 %, 행 date = 기준일 밤, fo/build.py 가 k200n 과거 검증에 쓰는 값). 없는 날은 뺌.
+    #   나머지(격자·걷기 전진 5일·120일 이상·양쪽/움직인 쪽·잠금 기준 score.range·rule_short + 앞뒤 절반 + 포함률 78~82%)는 J-1211-L1 과 같음.
+    try:
+        fb = pd.read_csv(os.path.join(ROOT, 'fo', 'data', 'backtest_k200.csv')); g = fb[fb.tkey == 'k200n'].sort_values('target').reset_index(drop=True)
+        nh = pd.read_csv(os.path.join(ROOT, 'fo', 'data', 'night_hourly.csv'), encoding='utf-8-sig').drop_duplicates('date', keep='last'); nhm = dict(zip(nh.date.astype(str), pd.to_numeric(nh.h26, errors='coerce')))
+        cc = C['challenger']; NJ = dict(note='J-1215-J1. imp = 지금 범위 대비 폭을 바꾼 범위의 구간 점수 개선 %(양수 = 새 범위가 나음). x = |02:00 야간선물 등락|. cover0·cover1 = 바꾸기 전·후 80% 범위 포함률(%).', rows={})
+        AG = np.round(np.arange(0.6, 1.41, 0.1), 2); BG = np.round(np.arange(0.0, 0.51, 0.05), 2)
+        bc = g.base_close.to_numpy(float); nn = len(g); tg = g.target.astype(str).to_numpy().astype('U10'); bd = g.base_date.astype(str).to_numpy().astype('U10')
+        sx = np.array([nhm.get(b_, np.nan) for b_ in bd], float); ax = np.abs(sx); NJ['n_x'] = int((~np.isnan(ax)).sum())
+        for col, nm_side in (('h', '고가'), ('l', '저가')):
+            md = getattr(g, f'pred_{col}').to_numpy(float) / bc * 100 - 100; lo = getattr(g, f'{col}_lo').to_numpy(float) / bc * 100 - 100; hi = getattr(g, f'{col}_hi').to_numpy(float) / bc * 100 - 100
+            y = getattr(g, f'act_{col}').to_numpy(float) / bc * 100 - 100
+            isc = lambda L_, H_: (H_ - L_) + (2 / 0.2) * np.maximum(L_ - y, 0) + (2 / 0.2) * np.maximum(y - H_, 0)
+            b0 = isc(lo, hi); dl, du = md - lo, hi - md
+            for var, vnm in (('both', '양쪽 폭'), ('side', '움직인 쪽 폭만')):
+                def newb(a_, b_, ii):
+                    s_ = a_ + b_ * ax[ii]
+                    if var == 'both': return md[ii] - s_ * dl[ii], md[ii] + s_ * du[ii]
+                    upw = sx[ii] > 0
+                    return np.where(upw, md[ii] - dl[ii], md[ii] - s_ * dl[ii]), np.where(upw, md[ii] + s_ * du[ii], md[ii] + du[ii])
+                L1 = np.full(nn, np.nan); H1 = np.full(nn, np.nan); ab = None; last_fit = -99
+                for i in range(nn):
+                    if np.isnan(ax[i]): continue
+                    if ab is None or i - last_fit >= 5:
+                        past = np.where((tg <= bd[i]) & ~np.isnan(ax) & ~np.isnan(y))[0]
+                        if len(past) < 120: continue
+                        best = None
+                        for a_ in AG:
+                            for b_ in BG:
+                                Lp, Hp = newb(a_, b_, past); sc_ = float(np.mean((Hp - Lp) + 10 * np.maximum(Lp - y[past], 0) + 10 * np.maximum(y[past] - Hp, 0)))
+                                if best is None or sc_ < best[0]: best = (sc_, float(a_), float(b_))
+                        ab = best[1:]; last_fit = i
+                    l_, h_ = newb(ab[0], ab[1], np.array([i])); L1[i], H1[i] = l_[0], h_[0]
+                b1 = np.where(np.isnan(L1), np.nan, isc(L1, H1)); okd = ~np.isnan(b1) & ~np.isnan(b0) & ~np.isnan(y)
+                o = dict(name=f'선물옵션 k200n 범위 폭 × 02:00 야간선물 크기({vnm})', board='선물옵션 k200n', target=f'{nm_side} 80% 범위', why='J-1211-L1 의 k200n 개선이 그 시각에 아는 값으로도 남는지(J-1215-J1)', segs={}, ab=ab)
+                ii = np.where(okd)[0]; half = ii[len(ii) // 2] if len(ii) else 0
+                for sn, m in (('시험한 날 전체', okd), ('앞 절반', okd & (np.arange(nn) < half)), ('뒤 절반', okd & (np.arange(nn) >= half)), ('|x|>1% 인 날', okd & (ax > 1))):
+                    x_ = stage(b1, b0, m, L=5)
+                    if x_:
+                        x_['cover0'] = rn(100 * np.mean((y[m] >= lo[m]) & (y[m] <= hi[m])), 1); x_['cover1'] = rn(100 * np.mean((y[m] >= L1[m]) & (y[m] <= H1[m])), 1)
+                        x_['width0'] = rn(float(np.mean(hi[m] - lo[m])), 2); x_['width1'] = rn(float(np.mean(H1[m] - L1[m])), 2); o['segs'][sn] = x_
+                    else: o['segs'][sn] = dict(n=int(m.sum()), note='40일 미만 — 점수 안 냄')
+                s_ = o['segs'].get('시험한 날 전체') or {}; f_ = o['segs'].get('앞 절반') or {}; k_ = o['segs'].get('뒤 절반') or {}
+                good = (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']
+                        and (f_.get('imp') or -1) > 0 and (k_.get('imp') or -1) > 0 and 78 <= (s_.get('cover1') or 0) <= 82)
+                o['verdict'] = '관찰 · 유망' if good else '관찰 · 뚜렷하지 않음'
+                j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target=o['target'], full=False, verdict=o['verdict']))
+                XC[f'ch|{j}|ix'] = tg; XC[f'ch|{j}|b0'] = np.where(okd, b0, np.nan); XC[f'ch|{j}|b1'] = np.where(okd, b1, np.nan)
+                res['chall'].append(o); NJ['rows'][f'{col}|{var}'] = o
+                print('도전자 J-1215-J1', col, var, ab, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1')) for k, v_ in o['segs'].items()}, flush=True)
+        res['fo_width_h26'] = NJ
+    except Exception as e: print('J-1215-J1 시험 실패', repr(e)[:300], flush=True)
     # 완충 계수 정하기(잠금 기준 judge/criteria.json 의 stabilizer)
     sc_ = C['stabilizer']; use = {}
     for key, seg_nm, grade in (('pre>b0810', '1분봉 시기(08:10판 있는 날)', 'obs'), ('eve>b2010', '20:10판 있는 날', 'obs'), ('pre>fo', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('fo>post', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('eve>pre', '보류(2021-06~)', 'ver')):
