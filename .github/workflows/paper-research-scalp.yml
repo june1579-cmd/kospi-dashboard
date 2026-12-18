@@ -1,0 +1,56 @@
+name: paper-research-scalp
+# 2026-12-18 연구소 R-48(스캘핑 1초~3분 시험). 이 시험 가지(paper-research-1218d)에 올릴 때만 돈다.
+# 읽기만 함 — 한국투자·KRX·카카오·비밀값 없음, 장부·설정·웹판을 바꾸지 않음. 결과는 실행 결과물로만.
+on:
+  push:
+    branches: [paper-research-1218d]
+    paths: ['paper/research/scalp_1218.py', '.github/workflows/paper-research-scalp.yml']
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Seoul
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: intraday-flow
+          path: _flow
+          sparse-checkout: |
+            flow/2026-11
+            flow/2026-12
+      - uses: actions/checkout@v4
+        with:
+          ref: reach-bars
+          path: _rbars
+          sparse-checkout: |
+            bars/fut
+            bars/etf
+      - uses: actions/checkout@v4
+        with: {ref: paper-data, path: _pdata, sparse-checkout: bars/etfx}
+      - uses: actions/checkout@v4
+        with:
+          ref: lead-data
+          path: _lead
+          sparse-checkout: |
+            rt
+            bars/2026-10
+            bars/2026-11
+            bars/2026-12
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3
+      - name: R-48 스캘핑 시험
+        run: |
+          mkdir -p /tmp/research
+          python paper/research/scalp_1218.py --flow _flow --rbars _rbars --pdata _pdata --lead _lead --out /tmp/research
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-research-scalp
+          path: /tmp/research/
+          retention-days: 30
