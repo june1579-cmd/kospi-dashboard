@@ -1,6 +1,6 @@
 {
- "built_at": "2026-12-20T07:12:01+09:00",
- "trigger": "workflow_dispatch 7 22 * * *",
+ "built_at": "2026-12-20T07:27:54+09:00",
+ "trigger": "workflow_dispatch 23 22 * * *",
  "marker": "2026-12-19T19:32:34+09:00 저녁",
  "request_applied": false,
  "ok": true,
