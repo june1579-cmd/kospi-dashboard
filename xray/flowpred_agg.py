@@ -16,6 +16,8 @@ PEAK_LOCK = [  # 12/16 flowpeak(하루 최고·최저가 자리)에서 나은 �
     ('전체·10호가·수량·체결 건·300초·활동', '최대→고점(체결강도 5분)'), ('전체·5호가·수량·판 식(진입+반대쪽 취소·체결)·120초·활동', '최대→고점(처음 닿기 전)'),
     ('잔량·전체·5호가·평균10초', '최소→고점(거꾸로)'), ('잔량·전체·5호가·평균30초', '최소→고점(거꾸로)'),
     ('전체·5호가·건수·판 식(진입+반대쪽 취소·체결)·10초·활동', '자리 순위 으뜸'), ('전체·10호가·건수·취소만·60초·활동', '최소→저점')]
+SMALL = 30   # ① 새 날 검증: 사건(고점·저점·엇갈림) 30개 미만 칸은 값 대신 '표본 적음'
+SKIP = []    # 건너뛴 종목·날(체결 적음·오류) — load 가 채움
 
 
 def short(n):
@@ -27,7 +29,7 @@ def load(d):
     for f in sorted(glob.glob(os.path.join(d, '**', 'flowpred_*.json'), recursive=True)):
         if f.endswith('.names.json'): continue
         info = json.load(open(f))
-        if info.get('skip'): print('건너뜀', info['src'], info['day'], info['code'], info['skip'][:80]); continue
+        if info.get('skip'): print('건너뜀', info['src'], info['day'], info['code'], info['skip'][:80]); SKIP.append(info); continue
         z = np.load(f[:-5] + '.npz'); names = json.load(open(f[:-5] + '.names.json'))
         S.append(dict(info=info, z={k: z[k] for k in z.files}, names=names))
     if not S: return S, []
@@ -300,48 +302,172 @@ def main():
     open(os.path.join(A.out, 'flowpred_report.md'), 'w').write(R.text()); print(R.text())
 
 
+def nmean(x):
+    x = np.asarray(x, dtype=float); x = x[np.isfinite(x)]
+    return float(x.mean()) if len(x) else np.nan
+
+
 def verify(A, S, names, labels):
-    """① 고정 후 새 날 — 고정 파일의 것만 그대로 대 봄"""
-    lock = json.load(open(A.lock)); days = set(A.verify.split(',')); G = [s for s in pick_main(S) if s['info']['day'] in days]
+    """① 고정 후 새 날 — 고정 파일의 것만 그대로(방향·계수 그대로) 대 봄. 고정 파일은 읽기만 함.
+    지표 하나씩·짝·모형·구간(t2)·엇갈림(t4)·앞서 본 조합(peak) 모두. 사건(고점·저점·엇갈림) 30개 미만 칸은 값 대신 '표본 적음'.
+    가격만 기준선: 고정 날(lock days_seen) 기록이 함께 들어오면 고정 때와 같은 방법(fit_full)으로 그 날들로만 다시 맞춤(새 날은 보지 않음) —
+    같은 날로 가격+흐름 20 도 다시 맞춰 고정 계수와 같은지(재현) 확인. 고정 날 기록이 없으면 저장본(results/flowpred_price_only_<고정 날>.json) 계수를 씀."""
+    lock = json.load(open(A.lock)); days = {d.strip() for d in A.verify.split(',') if d.strip()}
+    M = pick_main(S); G = [s for s in M if s['info']['day'] in days]
+    seen = set(lock['days_seen']); GL = [s for s in M if s['info']['day'] in seen and s['info']['day'] not in days]
     R = Rep(); R.p(f"# 고정 후보 새 날 검증 — {', '.join(sorted(days))} · 종목·날 {len(G)} · 고정 {lock['made']}(본 날 {', '.join(lock['days_seen'])})")
-    R.p('고정할 때 고른 그대로(방향·계수 그대로) 새 날에 대 봄. 투자 권유 아님.')
+    R.p(f'고정할 때 고른 그대로(방향·계수 그대로) 새 날에 대 봄. 신호 뒤 30초~3분 안 고점·저점만 봄. 사건(고점·저점·엇갈림) {SMALL}개 미만 칸은 값 대신 "표본 적음". 투자 권유 아님.')
     if not G: R.p('새 날 결과 없음'); open(os.path.join(A.out, 'flowpred_verify.md'), 'w').write(R.text()); print(R.text()); return
+    # 자료
+    R.h('자료')
+    cnt = {}
+    for s in G: cnt[s['info']['day']] = cnt.get(s['info']['day'], 0) + 1
+    sk = [x for x in SKIP if x.get('day') in days]
+    R.p('날마다 종목 수: ' + ' · '.join(f'{d} {n}' for d, n in sorted(cnt.items())) + (' · 건너뜀 ' + ', '.join(f"{x['day'][5:]} {x.get('name', x.get('code'))}({str(x['skip'])[:24]})" for x in sk) if sk else ''))
+    rows = []
+    for s in G:
+        i = s['info']; rows.append([i['day'][5:], i['src'], i['name'], i['trades'], len(i['tps']['180hi']), len(i['tps']['180lo']), len(i['tps']['600hi']), len(i['tps']['600lo']), len(i['tps']['1800hi']), len(i['tps']['1800lo']), i['tps']['dayhi'][0], i['tps']['daylo'][0]])
+    R.tab(['날', '기록', '종목', '체결', '3분 고', '3분 저', '10분 고', '10분 저', '30분 고', '30분 저', '최고가', '최저가'], rows)
+    nev = {L: int(sum(len(s['info']['tps'][L]) for s in G)) for L in labels}
+    base = {L: float(np.mean([s['info']['base'][L] for s in G])) for L in labels}
+    R.p('사건 수(새 날 합): ' + ' · '.join(f'{LAB_KO[L]} {nev[L]}' for L in labels))
+    R.p('바탕 비율(아무 초에서 30초~3분 안에 그 고점·저점이 올 비율): ' + ' · '.join(f'{LAB_KO[L]} {base[L] * 100:.1f}%' for L in labels))
+    small = lambda L: nev[L] < SMALL
+    # 지표 하나씩
     R.h('지표 하나씩(AUC, 방향 맞춘 값 — 0.5 위면 고정 때와 같은 쪽)')
-    rows = []
+    R.p('A = 12/11 오후·12/14, B = 12/15(고정 때). "같은 쪽 종목·날" = 새 날 종목·날 가운데 방향 맞춘 AUC 가 0.5 위인 비율.')
+    rows = []; SS = {}
     for L, items in lock['single'].items():
-        li = labels.index(L)
+        li = labels.index(L); keep = tot = 0
         for it in items:
-            f = names.index(it['name']); v = np.nanmean([s['z']['AUC'][f, li] for s in G]); dv = 0.5 + (v - 0.5) * it['dir']
-            rows.append([LAB_KO[L], short(it['name']), '↑' if it['dir'] > 0 else '↓', fmt(0.5 + (it['A'] - 0.5) * it['dir']), fmt(0.5 + (it['B'] - 0.5) * it['dir']), fmt(dv)])
-    R.tab(['맞힘', '지표', '방향', 'A', 'B', '새 날'], rows)
-    R.h('짝')
-    rows = []
+            if it['name'] not in names: rows.append([LAB_KO[L], short(it['name']), '이름 없음', '', '', '', '', '', '', '']); continue
+            f = names.index(it['name']); d = it['dir']; v = np.array([s['z']['AUC'][f, li] for s in G], dtype=float); v = v[np.isfinite(v)]
+            dv = 0.5 + (float(v.mean()) - 0.5) * d if len(v) else np.nan; share = float(np.mean((v - 0.5) * d > 0)) if len(v) else np.nan
+            sm = small(L) or not len(v)
+            if not sm: tot += 1; keep += int(dv > 0.5)
+            rows.append([LAB_KO[L], short(it['name']), '↑' if d > 0 else '↓', fmt(0.5 + (it['A'] - 0.5) * d), fmt(0.5 + (it['B'] - 0.5) * d),
+                         '표본 적음' if sm else fmt(dv), '—' if sm else f'{share * 100:.0f}%', len(v), nev[L], '—' if sm else ('같은 쪽' if dv > 0.5 else '뒤집힘')])
+        SS[L] = (keep, tot)
+    R.tab(['맞힘', '지표', '방향', 'A', 'B', '새 날', '같은 쪽 종목·날', '종목·날', '사건', '판정'], rows)
+    # 짝
+    R.h('짝(고정 때 표준화·방향 그대로 더함)')
+    R.p('"앞/뒤 하나만" = 짝의 두 지표를 하나씩(방향 맞춤) 새 날에 댄 AUC — 짝이 하나보다 나은지 봄.')
+    rows = []; SP = {}
     for L, items in lock['pairs'].items():
-        li = labels.index(L)
+        li = labels.index(L); keep = better = tot = 0
         for it in items:
-            fa, fb = names.index(it['a']), names.index(it['b']); vals = []
+            if it['a'] not in names or it['b'] not in names: continue
+            fa, fb = names.index(it['a']), names.index(it['b']); vp, va, vb = [], [], []
             for s in G:
                 X = fill(s['z']['X10'][:, [fa, fb]], [it['a'], it['b']]); y = s['z']['Y10'][:, li]
-                vals.append(auc(X[:, 0] * it['da'] / it['sa'] + X[:, 1] * it['db'] / it['sb'], y))
-            rows.append([LAB_KO[L], f"{short(it['a'])} + {short(it['b'])}", fmt(it['A']), fmt(it['B']), fmt(float(np.nanmean(vals)))])
-    R.tab(['맞힘', '짝', 'A', 'B', '새 날'], rows)
-    R.h('모형(가격+흐름 20, 고정 계수)')
-    rows = []
-    for L, spec in lock['models'].items():
-        li = labels.index(L); aucs, t1, t5, bs = [], [], [], []
+                vp.append(auc(X[:, 0] * it['da'] / it['sa'] + X[:, 1] * it['db'] / it['sb'], y)); va.append(auc(X[:, 0] * it['da'], y)); vb.append(auc(X[:, 1] * it['db'], y))
+            p_, a_, b_ = nmean(vp), nmean(va), nmean(vb); one = max([x for x in (a_, b_) if np.isfinite(x)], default=np.nan)
+            sm = small(L) or not np.isfinite(p_)
+            if not sm: tot += 1; keep += int(p_ > 0.5); better += int(p_ > one)
+            rows.append([LAB_KO[L], f"{short(it['a'])} {'↑' if it['da'] > 0 else '↓'} + {short(it['b'])} {'↑' if it['db'] > 0 else '↓'}", fmt(it['A']), fmt(it['B']),
+                         '표본 적음' if sm else fmt(p_), '—' if sm else fmt(a_), '—' if sm else fmt(b_), nev[L],
+                         '—' if sm else ('같은 쪽' if p_ > 0.5 else '뒤집힘') + (' · 하나보다 나음' if p_ > one else ' · 하나보다 못함')])
+        SP[L] = (keep, better, tot)
+    R.tab(['맞힘', '짝(↑ 높을 때 · ↓ 낮을 때)', 'A', 'B', '새 날', '새 날 앞 하나만', '새 날 뒤 하나만', '사건', '판정'], rows)
+    # 모형
+    R.h('모형 — 가격+흐름 20(고정 계수) vs 가격만(고정 날로만 같은 방법으로 맞춘 기준선)')
+    R.p('위 1% = 종목·날마다 점수 위 1% 초(10초 간격)에서 30초~3분 안에 그 고점·저점이 온 비율(바탕과 견줌). 위 1% 맞은 점 = 그 초 가운데 실제로 온 초 수(새 날 합).')
+    pr = [i for i, n in enumerate(names) if n.startswith('가격')]
+    pdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results'); ppath = os.path.join(pdir, f"flowpred_price_only_{lock['made']}.json")
+    stored = None
+    if not GL and os.path.exists(ppath):
+        try: stored = json.load(open(ppath))
+        except Exception: stored = None
+    def ev(fn, li):
+        aucs, t1, t5, bs, h1 = [], [], [], [], 0
         for s in G:
-            sc = apply_model(spec, s['z']['X10'], names); y = s['z']['Y10'][:, li]; aucs.append(auc(sc, y)); o = np.argsort(-sc)
-            t1.append(y[o[:max(1, len(o) // 100)]].mean()); t5.append(y[o[:max(1, len(o) // 20)]].mean()); bs.append(y.mean())
-        rows.append([LAB_KO[L], fmt(float(np.nanmean(aucs))), f'{np.mean(t1) * 100:.1f}%', f'{np.mean(t5) * 100:.1f}%', f'{np.mean(bs) * 100:.1f}%'])
-    R.tab(['맞힘', '새 날 AUC', '위 1%', '위 5%', '바탕'], rows)
+            sc = fn(s['z']['X10']); y = s['z']['Y10'][:, li]; aucs.append(auc(sc, y)); o = np.argsort(-sc); k1 = max(1, len(o) // 100)
+            t1.append(y[o[:k1]].mean()); t5.append(y[o[:max(1, len(o) // 20)]].mean()); bs.append(y.mean()); h1 += int(y[o[:k1]].sum())
+        return nmean(aucs), float(np.mean(t1)), float(np.mean(t5)), float(np.mean(bs)), h1
+    rows = []; chk = []; SMd = {}; price_specs = {}
+    p_label = '가격만(고정 날로 다시 맞춤)' if GL else '가격만(저장본 계수)'
+    for L, spec in lock['models'].items():
+        li = labels.index(L); sm = small(L)
+        m1 = ev(lambda X: apply_model(spec, X, names), li); m0 = None
+        if GL:
+            po = fit_full(GL, names, li, pr); price_specs[L] = po; m0 = ev(lambda X: apply_model(po, X, names), li)
+            rf = fit_full(GL, names, li, [names.index(c) for c in spec['cols']])     # 재현 확인: 자료(평균·표준편차)가 같고 점수가 거의 같은가
+            dmu = max(abs(a - b) / max(1e-9, abs(c)) for a, b, c in zip(rf['mu'], spec['mu'], spec['sd'])); dsd = max(abs(a - b) / max(1e-9, abs(b)) for a, b in zip(rf['sd'], spec['sd']))
+            sa = np.concatenate([apply_model(spec, s['z']['X10'], names) for s in GL]); sb = np.concatenate([apply_model(rf, s['z']['X10'], names) for s in GL])
+            chk.append((L, max(dmu, dsd), float(np.corrcoef(sa, sb)[0, 1])))
+        elif stored and L in stored.get('models', {}):
+            po = stored['models'][L]; m0 = ev(lambda X: apply_model(po, X, names), li)
+        for nm_, m in ((p_label, m0), ('가격+흐름 20(고정 계수)', m1)):
+            if m is None: rows.append([LAB_KO[L], '가격만', '고정 날 기록·저장본 없음 — 셈 못 함', '', '', '', '']); continue
+            s1 = sm or m[4] < SMALL
+            rows.append([LAB_KO[L], nm_, '표본 적음' if sm else fmt(m[0]), '표본 적음' if s1 else f'{m[1] * 100:.1f}%', '표본 적음' if sm else f'{m[2] * 100:.1f}%', f'{m[3] * 100:.1f}%', m[4]])
+        SMd[L] = (m0, m1)
+    R.tab(['맞힘', '모형', '새 날 AUC', '위 1%', '위 5%', '바탕', '위 1% 맞은 점'], rows)
+    if chk:
+        mx = max(c[1] for c in chk); mc = min(c[2] for c in chk); ok = mx < 1e-4 and mc > 0.999
+        R.p('재현 확인 — 고정 날(' + ', '.join(sorted({s['info']['day'] for s in GL})) + f', 종목·날 {len(GL)})로 가격+흐름 20 을 같은 방법으로 다시 맞춤: 자료 평균·표준편차 차이 최대 {mx:.1e}, '
+            + '고정 계수 점수와의 상관 ' + ' · '.join(f'{LAB_KO[L]} {c:.5f}' for L, _, c in chk)
+            + (' → 고정 때 자료·방법이 그대로 재현됨(가격만도 고정 때 만들었을 것과 같은 방법·자료).' if ok else ' → 고정 때와 다름(가격만 비교는 참고로만).'))
+        json.dump(dict(made=time.strftime('%Y-%m-%d'), basis=f"고정 {lock['made']} 의 본 날로만, 고정 때와 같은 방법(fit_full·가격 지표 전부)으로 다시 맞춘 가격만 로지스틱 — 새 날은 보지 않음",
+                       days=sorted({s['info']['day'] for s in GL}), n=len(GL), reproduced=bool(ok), data_diff=float(mx), score_corr=float(mc), models=price_specs),
+                  open(os.path.join(A.out, f"flowpred_price_only_{lock['made']}.json"), 'w'), ensure_ascii=False, indent=1)
+    elif stored:
+        R.p(f"가격만 = 저장본 계수({os.path.basename(ppath)}, {stored.get('made', '')} 에 고정 날 {', '.join(stored.get('days', []))} 로만 다시 맞춘 것, 재현 확인 {'됨' if stored.get('reproduced') else '안 됨'}).")
+    # 앞서 본 조합
     R.h('앞서 본 조합(하루 최고·최저가 자리, flowpeak) — 구간 시험 그날 척도')
-    T2 = t2_pool(G); rows = []
+    T2 = t2_pool(G); scs = [str(x) for x in S[0]['info']['t2_scales']]; rows = []; sday = scs.index('day')
     for it in lock['peak']:
         if it['name'] not in names: continue
-        f = names.index(it['name']); si = 2
+        f = names.index(it['name'])
         for di, side in enumerate(('hi', 'lo')):
-            rows.append([short(it['name']), it['why'], '최고가' if side == 'hi' else '최저가', f"{T2[f, si, di, 0]}/{T2[f, si, di, 3]}", f"{T2[f, si, di, 2]}/{T2[f, si, di, 3]}", f"{T2[f, si, di, 4] / max(1, T2[f, si, di, 7]) * 100:.1f}% / {T2[f, si, di, 6] / max(1, T2[f, si, di, 7]) * 100:.1f}%"])
-    R.tab(['지표', '앞 시험', '자리', '바로 맞음', '거꾸로 맞음', '아무 시각(바로/거꾸로)'], rows)
+            n_, nn = int(T2[f, sday, di, 3]), int(T2[f, sday, di, 7]); cells, verd = [], []
+            for mi, mname in ((0, '바로'), (2, '거꾸로')):
+                k_, kn = int(T2[f, sday, di, mi]), int(T2[f, sday, di, 4 + mi]); r, rn = k_ / max(1, n_), kn / max(1, nn)
+                cells.append(f'{k_}/{n_}' + ('' if n_ < SMALL else f' ({r * 100:.0f}% vs {rn * 100:.1f}%)')); verd.append(f"{mname} {'나음' if r > rn else '못함'}")
+            rows.append([short(it['name']), it['why'], '최고가' if side == 'hi' else '최저가', cells[0], cells[1], '표본 적음' if n_ < SMALL else ' · '.join(verd)])
+    R.tab(['지표', '앞 시험', '자리', '바로 맞음(새 날 vs 아무 시각)', '거꾸로 맞음(새 날 vs 아무 시각)', '판정'], rows)
+    # 구간 시험(고정 후보)
+    R.h('구간 시험(고정 후보) — 고점(저점) 앞뒤 구간에서 지표 최대(최소)가 "닿기 3분 전~30초 전"에만 있었나')
+    R.p('바로 = 최대→고점·최소→저점, 거꾸로 = 최소→고점·최대→저점. 아무 시각 = 같은 셈을 아무 시각 30번(우연 기준). p = 새 날 맞음이 아무 시각보다 높은가(한쪽 정확 검정).')
+    rows = []; ST = [0, 0, 0]
+    for key, items in lock['t2'].items():
+        mname = '거꾸로' if key.endswith('거꾸로') else '바로'; rest = key[:-len(mname)]; side = rest[-2:]; sc = rest[:-2]
+        if sc not in scs or side not in ('hi', 'lo'): continue
+        si_ = scs.index(sc); di = ('hi', 'lo').index(side); mi = 0 if mname == '바로' else 2
+        title = f"{'그날' if sc == 'day' else str(int(sc) // 60) + '분'} {'고점' if side == 'hi' else '저점'}"
+        for it in items:
+            if it['name'] not in names: continue
+            f = names.index(it['name']); k_, n_, kn, nn = (int(T2[f, si_, di, j]) for j in (mi, 3, 4 + mi, 7))
+            sm = n_ < SMALL; r = k_ / max(1, n_); rn = kn / max(1, nn)
+            pv = fisher_exact([[k_, n_ - k_], [kn, nn - kn]], alternative='greater')[1] if not sm else np.nan
+            if not sm: ST[2] += 1; ST[0] += int(r > rn); ST[1] += int(r > rn and pv < 0.05)
+            rows.append([title, mname, short(it['name']), f"{it['A'] * 100:.0f}% / {it['Anull'] * 100:.1f}%", f"{it['B'] * 100:.0f}% / {it['Bnull'] * 100:.1f}%",
+                         f'{k_}/{n_}' + ('' if sm else f' ({r * 100:.0f}%)'), '—' if sm else f'{rn * 100:.1f}%', '—' if sm else fmt(pv, 3), '표본 적음' if sm else ('나음' if r > rn else '못함')])
+    R.tab(['맞힘', '', '지표', '고정 때 A 맞음 / 아무 시각', '고정 때 B 맞음 / 아무 시각', '새 날 맞음', '새 날 아무 시각', 'p(한쪽)', '판정'], rows)
+    # 엇갈림(고정 후보)
+    R.h('엇갈림(고정 후보) — 10분 새 고가(저가)인데 지표는 앞 10분 최대(최소)에 못 미침 → 30초~3분 안 고점(저점)')
+    Q = t4_pool(G); rows = []; S4 = [0, 0, 0]
+    for key, items in lock['t4'].items():
+        side = key[:2]; sc = int(key[2:]); di = ('hi', 'lo').index(side); si_ = (180, 600).index(sc)
+        title = f"새 {'고가' if side == 'hi' else '저가'} → {sc // 60}분 {'고점' if side == 'hi' else '저점'}"
+        for it in items:
+            if it['name'] not in names: continue
+            f = names.index(it['name']); e_, d_, hd, hn = (int(x) for x in Q[f, di, si_, 0])
+            sm = d_ < SMALL or e_ - d_ < SMALL; p = hd / max(1, d_); q = hn / max(1, e_ - d_)
+            pv = fisher_exact([[hd, d_ - hd], [hn, e_ - d_ - hn]], alternative='greater')[1] if not sm else np.nan
+            if not sm: S4[2] += 1; S4[0] += int(p > q); S4[1] += int(p > q and pv < 0.05)
+            rows.append([title, short(it['name']), f"{it['A'] * 100:.0f}% vs {it['Anon'] * 100:.0f}%", f'{d_}/{e_}', '표본 적음' if sm else f'{p * 100:.0f}% vs {q * 100:.0f}%',
+                         '—' if sm else fmt(pv, 3), '표본 적음' if sm else ('나음' if p > q else '못함')])
+    R.tab(['맞힘', '지표', '고정 때 A 엇갈림 뒤 vs 아닐 때', '새 날 엇갈림/사건', '새 날 엇갈림 뒤 vs 아닐 때', 'p(한쪽)', '판정'], rows)
+    # 요약
+    R.h('요약 — 버틴 것·무너진 것(표본 적음 칸은 셈에서 뺌)')
+    R.p('- 지표 하나씩(같은 쪽 유지 / 셈한 것): ' + ' · '.join(f'{LAB_KO[L]} {k}/{t}' for L, (k, t) in SS.items()))
+    R.p('- 짝(같은 쪽 · 하나보다 나음 / 셈한 것): ' + ' · '.join(f'{LAB_KO[L]} {k}·{b}/{t}' for L, (k, b, t) in SP.items()))
+    for L, (m0, m1) in SMd.items():
+        if small(L): R.p(f'- 모형 {LAB_KO[L]}: 표본 적음'); continue
+        R.p(f"- 모형 {LAB_KO[L]}: 가격+흐름 20 AUC {fmt(m1[0])} · 위 1% {m1[1] * 100:.1f}%" + (f" / 가격만 AUC {fmt(m0[0])} · 위 1% {m0[1] * 100:.1f}%" if m0 else ' / 가격만 없음') + f" (바탕 {m1[3] * 100:.1f}%)")
+    R.p(f'- 구간(아무 시각보다 나음 / 그중 p<0.05 / 셈한 것): {ST[0]} / {ST[1]} / {ST[2]}')
+    R.p(f'- 엇갈림(엇갈림 뒤가 아닐 때보다 나음 / 그중 p<0.05 / 셈한 것): {S4[0]} / {S4[1]} / {S4[2]}')
     open(os.path.join(A.out, 'flowpred_verify.md'), 'w').write(R.text()); print(R.text())
 
 
