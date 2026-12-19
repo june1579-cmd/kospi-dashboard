@@ -17,7 +17,7 @@
   "base_rate": null,
   "pending": {
    "signal": 0,
-   "base": 43
+   "base": 44
   },
   "skipped_gaps": 2,
   "first_close": "2026-06-22",
@@ -30,10 +30,10 @@
  },
  "stage_log": {
   "from": "2026-12-14",
-  "days": 6,
+  "days": 7,
   "signal_days": 0,
   "now": {
-   "date": "2026-12-19",
+   "date": "2026-12-20",
    "stage": "주의",
    "pos": 1.762
   },
