@@ -176,6 +176,7 @@ def main():
                         base=dict(long=R.r3(np.mean(bl)) if bl else None, short=R.r3(np.mean(bs)) if bs else None, uncond=bool(unc)), years=years(ft))
         info = dict(id=aid, board=a['board'], name=a['name'], n_var=len(V), first=uni[0], last=uni[-1], days=len(uni), cut=cut, default=pack(dflt, dtr))
         info['default']['fut'] = pack_fut(dflt, dtr)
+        info['dump'] = dict(etf=[[t['date'], t['dir'], round(t['net'], 4)] for t in dtr], fut=[[t['date'], t['dir'], round(t['net'], 4)] for t in (trade_fut(FU, x['date'], x['dir']) for x in dtr) if t] if FU else [])   # 연구 가지 전용(R-49)
         if best is not None and A.pkey(best[0]) != A.pkey(dflt): info['chal'] = pack(best[0], best[1]); info['chal']['fut'] = pack_fut(best[0], best[1])
         out.append(info)
         dt_ = info['default']['test']
@@ -184,6 +185,7 @@ def main():
     sd_all = float(np.std([t['gross'] for t in base['long']], ddof=1)); sd_rec = float(np.std([t['gross'] for t in base['long'][-251:]], ddof=1))
     res = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), first=dates[0], last=dates[-1], days=len(dates), agents=out,
                base=dict(long=dict(all=R.stats(base['long']), years=years(base['long'])), short=dict(all=R.stats(base['short']), years=years(base['short']))),
+               dump_base={nm: [[t['date'], round(t['net'], 4), round(t['gross'], 4)] for t in v] for nm, v in base.items()}, dump_base_fut={nm: [[t['date'], round(t['net'], 4)] for t in v] for nm, v in base_f.items()},   # 연구 가지 전용(R-49)
                vol=dict(sd_all=R.r2(sd_all), sd_recent=R.r2(sd_rec), note='KODEX 200 시가→종가 하루 수익률의 표준편차(%) — 전체 기간 / 최근 251거래일'),
                notes=['시가에 사서 종가에 파는 꼴만 본다(KODEX 200, 하락 쪽은 KODEX 인버스). 시각·손절·레버리지 꼴은 분봉이 있어야 해서 여기서는 가리지 못한다.',
                       '방향 함수는 모의투자 연구소의 에이전트와 같은 것이다. 꼴은 방향을 바꾸는 값(기준·순방향/역방향)만 다르게 본다. 앞 60% 날짜에서 고른 꼴 1개를 뒤 40% 날짜에서 시험한다.',
