@@ -11,12 +11,6 @@
    "label": "AI 경고판 수집 일부 실패",
    "text": "AI 경고판 원자료 5개 항목을 못 받음: 미국 하이일드 스프레드(ICE BofA OAS), 미국 10년물 금리, 미국 실업률(계절조정) 외",
    "since": "2026-12-19 07:38"
-  },
-  {
-   "key": "upgrade:U-1219-1",
-   "label": "업그레이드 U-1219-1 · 코스피 대시보드(장중 도달 확률) · 예측 검증",
-   "text": "[일정] 2027-01-04 개장 10:00 줄 넣기 — KRX 가 12/17 발표, short_sessions 에 아직 없음 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1219-1(do·check) · 위험 낮음",
-   "since": "2026-12-19 08:43"
   }
  ],
  "note": "열린 요청이 있을 때만 Claude 수리 에이전트가 일한다(REPAIR_AGENT.md). 문제가 사라지면 watchdog.py 가 지운다. upgrade: 요청은 ops/upgrade_queue.json 에서 끝남으로 바뀌면 빠진다."

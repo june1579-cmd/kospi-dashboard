@@ -2016,18 +2016,18 @@
   {
    "id": "U-1219-1",
    "created": "2026-12-19 08:43",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "코스피 대시보드(장중 도달 확률) · 예측 검증",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "[일정] 2027-01-04 개장 10:00 줄 넣기 — KRX 가 12/17 발표, short_sessions 에 아직 없음",
    "evidence": "U-1213-8 (가)(사용자 승인 12/15, b622a6d)로 '개장이 늦은 날' 09:10·10:00판 채점 보류와 장중 판 머리 표시 장치를 만들었고, 그 result 에 '2027-01-04 는 KRX 공지가 나와야 short_sessions 에 넣음 — 공지가 나오면 그 한 줄을 넣어야 1/4 표시·보류가 켜짐'이라 남김(ops/followups.json 12/19 확인 줄). 한국거래소·넥스트레이드가 2026-12-17 '2026년 연말 시장운영 일정 및 2027년 연초 개장일 매매거래시간'을 발표 — 보도 두 곳이 같은 내용: 메트로신문 2026-12-17 11:01(https://www.metroseoul.co.kr/article/20261217500231) · 비즈니스포스트 2026-12-17 16:34(https://www.businesspost.co.kr/BP?command=article_view&num=454758). 내용: 1/4 유가증권·코스닥·코넥스 정규시장 10:00 개장(1시간 늦음)·15:30 마감 그대로, 파생상품 정규시장 08:45 → 09:45, 넥스트레이드 프리마켓 없음·메인마켓 10:00:30~15:20, 올해 마지막 거래일 12/30·12/31 휴장(holidays 에 이미 있음). 지금 pkg/holidays_kr.json short_sessions 는 2026-11-19 수능 한 줄뿐. 이 줄을 읽는 곳은 judge/daily.py late_open·reach/dash_export.py·docs/reach/index.html(LATE) 셋뿐이고 모두 date·open 만 봄(grep short_sessions). 장치는 사용자 승인으로 이미 있음 — 이 항목은 공지로 확인된 날짜 한 줄(되돌리기 한 줄)이라 위험 낮음.",
    "do": "pkg/holidays_kr.json 의 short_sessions 끝에 한 줄을 더함: {\"date\": \"2027-01-04\", \"weekday\": \"월요일\", \"name\": \"2027년 첫 거래일(증시 개장식)\", \"open\": \"10:00\", \"close\": \"15:30\", \"deriv_open\": \"09:45\", \"nxt_premarket\": false, \"note\": \"휴장 아님. 증시 개장식으로 유가증권·코스닥·코넥스 정규시장 개장이 1시간 늦음(10:00~15:30). 파생상품 정규시장 09:45 개장. 넥스트레이드 프리마켓 없음·메인마켓 10:00:30~15:20. 영업일 계산에는 반영하지 않는다.\", \"source\": \"한국거래소·넥스트레이드 2026-12-17 발표 '2026년 연말 시장운영 일정 및 2027년 연초 개장일 매매거래시간'(보도: 메트로신문·비즈니스포스트 2026-12-17) — KRX 공지 원문 주소를 찾으면 그 주소로 바꿈\"}. 기존 수능 줄과 같은 꼴(키 순서 date·weekday·name·open·close 뒤 새 두 칸·note·source, 파일의 들여쓰기·ensure_ascii=False 그대로). deriv_open·nxt_premarket 두 칸은 지금 읽는 코드가 없음(기록용 — 아침 판 처리는 U-1219-2 사용자 결정). 하지 말 것: holidays·covers·다른 줄, judge/daily.py·reach/dash_export.py·docs/reach/index.html 코드, judge/criteria.json·CRITERIA_SHA, 판 모형·cron 바꾸기, 카톡.",
    "check": "python3 -c 로 pkg/holidays_kr.json 이 json 으로 읽히고 short_sessions 가 2줄 · 저장소 사본에서 judge/daily.py 의 late_open() 에 '2027-01-04': '10:00(1시간 늦음)' 이 더해짐(수능 2026-11-19 줄도 open 10:00 이라 원래대로 함께 나옴 — 두 날짜) · reach/dash_export.py 의 같은 함수도 같은 값 · 웹판 docs/reach/index.html 의 LATE 식(같은 계산)으로 '10:00(1시간 늦음)'. 화면·채점의 실제 확인은 ops/followups.json 의 2027-01-05 줄(이미 있음).",
    "effect": "1/4 09:10판·10:00판 채점이 '보류'로 빠지고 장중 판·지금판 머리에 '개장 10:00(1시간 늦음)' 표시 — 줄이 없으면 그날 두 판이 개장 전 값으로 채점돼 성적·완충·보정에 들어감.",
-   "result": "",
-   "updated": ""
+   "result": "pkg/holidays_kr.json short_sessions 끝에 2027-01-04 줄(open 10:00·close 15:30·deriv_open 09:45·nxt_premarket false, do 그대로)을 더함 — 커밋 70ea080. 확인: json 읽힘·short_sessions 2줄 · judge/daily.py·reach/dash_export.py late_open() 과 웹판 LATE 식 모두 {'2026-11-19','2027-01-04': '10:00(1시간 늦음)'}. 화면·채점 실제 확인은 followups 2027-01-05 줄.",
+   "updated": "2026-12-19 10:02"
   },
   {
    "id": "U-1219-2",
