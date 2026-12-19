@@ -1,8 +1,8 @@
 {
- "built_at": "2026-12-19T09:59:38+09:00",
- "trigger": "workflow_dispatch ",
- "marker": "2026-12-19T07:39:33+09:00 아침",
- "request_applied": false,
+ "built_at": "2026-12-19T16:17:10+09:00",
+ "trigger": "push ",
+ "marker": "2026-12-19T16:13:03+09:00 오후",
+ "request_applied": true,
  "ok": true,
  "errors": [],
  "notes": [],
@@ -50,18 +50,24 @@
    "why": "이번 수집 실패(HTTPError('403 Client Error: Forbidden for url: https://fred.stlouisfed.org/graph/fredgrap) — 직전 값(2026-12-19T0"
   }
  ],
- "changed": [],
- "files_changed": [],
+ "changed": [
+  "WTI 유가 81.05달러→81.25달러(12.18)"
+ ],
+ "files_changed": [
+  "thresholds",
+  "macro",
+  "runs"
+ ],
  "files": {
-  "thresholds": "f7b902e9915602b4d762d26a3139e9d4dd343b5b185338ef7829861ae5818860",
+  "thresholds": "76fc49897c9adedcecae87e69d4fea58d7e62d247b197e3196f7bf011a61b589",
   "indicators": "c0f52b9f20b2814cd78906d524c2ddab748b5be38fd5327ef0a4d5a4ed29eda9",
   "market": "5e7f117c3332ae33a0ca3406c652faaa89ba0f9f21b6301f31b0bbcd0b55c3be",
   "margin": "335ec4678f25c3761a74bdaad962bf428358281ef4b739d2b72418e666593045",
   "forced": "8386f37166535e140da3a4f3a83285ee9aa25aa419721f37e7616fb3fa614565",
-  "macro": "9a2e3022063eac50b28b6bf49622e09e4dcd43b10f16f6006c0004c409ba3112",
+  "macro": "db983e0af260039f7b26683bcc46caa09299769087639a9676617105e2fc7538",
   "events": "1b834b3e4cff017b222bae67dfd7ba76bb4c8c9073de63e661118b23768ce4b1",
   "history": "9d773cd1be1c0976be4468894304d1951e98aa902b86bb524e3777f093b66473",
-  "runs": "7657e5b189dc8e80f944801558590d2a521e42f762344fd03b9e00f10a8aaab4",
+  "runs": "6c85aee5c88a6b21ced41b3d0aa9b57ef71f6dde4b6e8eb30acb30feb620eebe",
   "news": "d45b94b8984d4915e8054e906a8b03daddbbee362633f73dd762100d752177d9",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
