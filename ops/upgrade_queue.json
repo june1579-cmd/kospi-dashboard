@@ -2080,7 +2080,7 @@
    "do": "ai_feed.py 의 fred() 와 그것이 쓰는 받기 부분만 고칩니다. ① 주소·params(id·cosd)·항목·출처 표기는 그대로. ② 차례로 한 번씩 받기: (가) 지금처럼 머리글 없이 → (나) 'User-Agent: kospi-dashboard-ai-feed/1.0 (+https://github.com/june1579-cmd/kospi-dashboard)'·'Accept: text/csv' → (다) 파일 맨 위 UA(브라우저). 403 이 오면 다시 시도하지 않고 바로 다음 머리글로(403 이 아닌 오류·시간 초과는 지금처럼 3번). ③ 한 실행 안에서 처음 성공한 머리글을 나머지 FRED 항목에 먼저 씀. 첫 항목에서 세 가지 모두 403 이면 나머지 FRED 항목은 (가) 한 번씩만. ④ 로그에 'FRED 머리글 <가|나|다> 로 받음' 또는 'FRED 403 — 머리글 3가지 모두 거부' 한 줄. 모두 403 이면 지금처럼 직전 값 유지·status 실패 그대로. ⑤ py_compile 뒤 ai-board 를 한 번 손으로 실행(workflow_dispatch). 하지 말 것: 출처·주소 바꾸기, API 키·비밀값 추가, dashboard_collect.py·docs/ai/data·경계값·화면·카톡 고치기, 야후·Twelve Data 항목 건드리기.",
    "check": "손 실행 1번의 작업 기록과 out/ai_feed.csv: (1) 머리글 하나로 받아지면 hy_oas·us10y·us_unemp·ramp_q·elec_cpi status '정상'·fetched_at 그 실행 시각, hy_oas·us10y as_of 2026-12-18(미국 12/18 금) — 다음 감시(매시 37분)에서 src:ai 닫힘. (2) 세 머리글 모두 403 이면 로그 한 줄로 확인되고 FRED 항목마다 걸린 시간이 지금 약 45초보다 짧아야 함(403 쉼 없앰) — 이때도 done(진단 끝), result 에 'IP 거부로 보임 — U-1220-2 결정 필요'. failed 는 코드가 죽거나 야후·Twelve Data 3개가 정상이 아닐 때만. 다음 정기 실행: 오늘 16:10 AI 경고판 예약 작업 뒤의 push 실행 · 12/21 06:41 깨우기.",
    "effect": "머리글 문제였으면 FRED 5개가 다시 날마다 갱신(하이일드·10년물 12/17 값 → 최신 미국 거래일), 감시 요청 src:ai 닫힘. 아니면 원인이 러너 IP 거부임이 오늘 안에 확인되어 U-1220-2 를 고를 근거가 되고, 실행마다 FRED 쪽 헛시간 약 4분 → 2분 안팎.",
-   "result": "ai_feed.py fred()에 머리글 (가)→(나)→(다) 차례·403 즉시 다음·성공 머리글 우선·모두 안 되면 (가) 한 번씩 · 로그 한 줄. 손 실행 50561728820(성공): 가 403 · 나 403 · 다 응답 끊김(ReadTimeout) → FRED 5개 여전히 실패, 야후·Twelve Data 3개 정상. 2~5번째 항목 약 9초(전 45초), 첫 항목은 (다) 시간 초과 3번으로 약 98초 · FRED 전체 약 225초→130초. IP 거부로 보임 — U-1220-2 결정 필요. 커밋 ac15ccf",
+   "result": "ai_feed.py fred()에 머리글 (가)→(나)→(다) 차례·403 즉시 다음·성공 머리글 우선·모두 안 되면 (가) 한 번씩 · 로그 한 줄. 손 실행 50561728820(성공): 가 403 · 나 403 · 다 응답 끊김(ReadTimeout) → FRED 5개 여전히 실패, 야후·Twelve Data 3개 정상. 2~5번째 항목 약 9초(전 45초), 첫 항목은 (다) 시간 초과 3번으로 약 98초 · FRED 전체 약 225초→130초. IP 거부로 보임 — U-1220-2 결정 필요. 커밋 ac15ccf (12/21 효과 확인: 진단대로 — FRED 거부는 그대로, U-1220-2 의 ALFRED 길로 5개 정상·감시 src:ai 닫힘)",
    "updated": "2026-12-20 09:58"
   },
   {
@@ -2096,7 +2096,7 @@
    "do": "사용자가 고른 길로 수리 에이전트가 ai_feed.py 의 FRED 받는 부분만 고침. ① 고르면: 사용자가 FRED 무료 키를 받아 GitHub 비밀값(예: FRED_API_KEY)에 넣은 뒤, fred() 가 키가 있으면 api.stlouisfed.org/fred/series/observations(file_type json)로, 없으면 지금 주소로 받게(5개 모두, 값·as_of 꼴 그대로). ② 고르면: us10y·us_unemp·elec_cpi 만 공식 출처로 옮기고 hy_oas·ramp_q 는 FRED 를 그대로 시도(실패면 직전 값 유지). 출처 이름·url 칸을 새 출처로. 어느 쪽이든 ai-board 손 실행 1번으로 확인. 하지 말 것: 경계값·단계 식·화면·카톡 횟수 바꾸기, 비밀값을 파일·로그에 적기. U-1220-1(머리글 시험)로 받아지면 이 항목은 거둠(withdrawn).",
    "check": "고친 뒤 ai-board 손 실행: out/ai_feed.csv 의 고른 항목 status '정상'·fetched_at 그 실행 시각 · hy_oas·us10y as_of 가 최신 미국 거래일 · 감시 src:ai 닫힘(다음 매시 37분).",
    "effect": "AI 경고판 보조 지표 4개·거시 3줄이 다시 날마다 갱신(지금 하이일드·10년물은 12/17 에 멈춤). ③(그대로)를 고르면 값이 하루씩 묵는 것을 받아들이는 것.",
-   "result": "러너에서 직접 시험(새 수동 워크플로 src-probe, 실행 50588795537 — 조회만, 저장소에 쓰지 않음): FRED 그래프 CSV 403 · FRED 공식 API 400(키 없음 — 길은 열림) · 같은 세인트루이스 연준의 ALFRED 그래프 CSV 200(BAMLH0A0HYM2 12/17 3.71 — 같은 시리즈 최신판) · 미 재무부 일별 수익률 CSV 200(10 Yr 12/18 4.98) · BLS 공개 API v1 200(LNS14000000 11월 4.0 · CUUR0000SEHF01 11월 305.957) · 한투 API 금리 종합(FHPST07020000) Y0202 미국 10년 T-NOTE 12/18 4.98·해외 기간별시세(FHKST03030100, 시장 I) Y0202 27일치 — 한투는 10년물(과 30년·1년·연방기금 금리)만 있고 하이일드·실업률·CPI·Ramp 는 없음. ai_feed.py fred(): FRED → (403·실패) ALFRED → (10년물 재무부 · 실업률·전기요금 CPI BLS) 순서, 출처·url 칸은 실제로 받은 곳, FRED 가 거부하고 ALFRED 가 되면 나머지 항목은 FRED 를 건너뜀(4d9042f). 손 실행 ai-board 50589110007: 5개 모두 ALFRED 로 받음 · '완료: 8/8 정상' · 밀림 0 — 하이일드 3.71(12/17)·10년물 4.99(12/17)·실업률 4.0(11월)·Ramp 3.761(3분기)·전기요금 CPI +3.74%(11월). 경계값·식·화면·카톡 그대로. ① FRED 키(새 비밀값)는 지금 필요 없음 — ALFRED 도 막히면 그때 다시.",
+   "result": "러너에서 직접 시험(새 수동 워크플로 src-probe, 실행 50588795537 — 조회만, 저장소에 쓰지 않음): FRED 그래프 CSV 403 · FRED 공식 API 400(키 없음 — 길은 열림) · 같은 세인트루이스 연준의 ALFRED 그래프 CSV 200(BAMLH0A0HYM2 12/17 3.71 — 같은 시리즈 최신판) · 미 재무부 일별 수익률 CSV 200(10 Yr 12/18 4.98) · BLS 공개 API v1 200(LNS14000000 11월 4.0 · CUUR0000SEHF01 11월 305.957) · 한투 API 금리 종합(FHPST07020000) Y0202 미국 10년 T-NOTE 12/18 4.98·해외 기간별시세(FHKST03030100, 시장 I) Y0202 27일치 — 한투는 10년물(과 30년·1년·연방기금 금리)만 있고 하이일드·실업률·CPI·Ramp 는 없음. ai_feed.py fred(): FRED → (403·실패) ALFRED → (10년물 재무부 · 실업률·전기요금 CPI BLS) 순서, 출처·url 칸은 실제로 받은 곳, FRED 가 거부하고 ALFRED 가 되면 나머지 항목은 FRED 를 건너뜀(4d9042f). 손 실행 ai-board 50589110007: 5개 모두 ALFRED 로 받음 · '완료: 8/8 정상' · 밀림 0 — 하이일드 3.71(12/17)·10년물 4.99(12/17)·실업률 4.0(11월)·Ramp 3.761(3분기)·전기요금 CPI +3.74%(11월). 경계값·식·화면·카톡 그대로. ① FRED 키(새 비밀값)는 지금 필요 없음 — ALFRED 도 막히면 그때 다시. (12/21 효과 확인: 맞음 — 06:41 깨우기 ai-board 50683725616 성공, 그 뒤 08:27 수집분까지 out/ai_feed.csv 8/8 정상 · FRED 5개 모두 출처 'ALFRED …(FRED 최신판)' · 하이일드 3.71·10년물 4.99 as_of 12/17(expect 의 '보통 1영업일 늦음' 안 — 미국 12/18 금 값은 미국 월요일에 나옴) · 감시 src:ai 닫힘(state/repair_request.json 에 없음))",
    "updated": "2026-12-20 15:40"
   },
   {
@@ -2144,7 +2144,7 @@
    "do": "ops/audit.py 만 고침. ① 취소된 실행 가운데 시간 제한에 끊긴 것을 가려 timed_out 으로 셈 — 1분 넘게 돈 취소 실행만 골라(취소는 7일 약 2,260건이라 전부 보지 않음) 그 실행의 주석(check-run annotations)에 'exceeded the maximum execution time' 이 있으면 실패로. 요약(summary)에 timed_out 수를 따로 적음. ② 구간이 1,000에 닿으면 1,000 아래가 될 때까지 되풀이해 반으로 나눔(가장 작게 15분), 그래도 닿거나 첫 쪽 total_count 와 받은 수가 다르면 errors 에 '몇 번 빠짐'으로 적음. 하지 말 것: 성공률 식의 다른 부분·시스템 분류·최신성 기준·예약 지킴률 식 바꾸기, watchdog.py 고치기(감시 쪽 30분 기준은 이 항목 밖).",
    "check": "고친 뒤 ops-audit 한 번(ops/trigger.txt 첫 줄 7): audit_7d.json errors 가 비고, summary.runs 가 지금 7,884 에서 빠졌던 만큼 늘어남(12/17 구간이 7일 창 안인 12/24 09시 전까지), usx 50423658323 이 workflows 의 usx by_result 에 timed_out 1 로 잡혀 선물옵션 failures 1(그 실행이 7일 창 안인 12/26 10시 전까지 — 지나면 audit_28d 로 확인). ops-audit 걸린 시간이 제한 20분 안(지금 약 8분).",
    "effect": "실패 수가 실제와 맞음(시간 초과 0 → 실제 수, 이번 주 1건), 바쁜 날 실행 누락 0 — 24시간 실행 수를 매일 점검이 손으로 다시 세지 않아도 됨.",
-   "result": "ops/audit.py: ① 1분 넘게 돈 취소 실행 가운데 그 워크플로 가장 짧은 작업 제한−1분 이상 돈 것만(시간 초과면 반드시 그만큼 돎 — 빠뜨림 없음) 작업 주석에 'exceeded the maximum execution time' 있으면 timed_out(실패), summary.timed_out·timed_out_check 추가. ② 1,000 에 닿으면 반으로 되풀이(가장 작게 15분), 그래도 닿거나 total_count>받은 수면 errors 'N번 빠짐'. ops-audit.yml 에 checks: read(주석 읽기용) 한 줄. 확인: ops-audit 50621722699(약 6분) errors 0 · timed_out 1(usx 50423658323, usx by_result timed_out 1) · 선물옵션 failures 1 · 후보 7건 · unwatched 0. 커밋 ffe0d3f.",
+   "result": "ops/audit.py: ① 1분 넘게 돈 취소 실행 가운데 그 워크플로 가장 짧은 작업 제한−1분 이상 돈 것만(시간 초과면 반드시 그만큼 돎 — 빠뜨림 없음) 작업 주석에 'exceeded the maximum execution time' 있으면 timed_out(실패), summary.timed_out·timed_out_check 추가. ② 1,000 에 닿으면 반으로 되풀이(가장 작게 15분), 그래도 닿거나 total_count>받은 수면 errors 'N번 빠짐'. ops-audit.yml 에 checks: read(주석 읽기용) 한 줄. 확인: ops-audit 50621722699(약 6분) errors 0 · timed_out 1(usx 50423658323, usx by_result timed_out 1) · 선물옵션 failures 1 · 후보 7건 · unwatched 0. 커밋 ffe0d3f. (12/21 효과 확인: 맞음 — 07:18 audit_7d errors [] · summary.timed_out 1(후보 7·찾음 1·확인 실패 0) · usx by_result timed_out 1 · 7일 실패 9 = 지난주 8 + 시간 초과 1)",
    "updated": "2026-12-20 21:02"
   },
   {
@@ -2254,6 +2254,54 @@
    "do": "사용자가 고름. 안 ① 식을 고침(수리 쪽, lab/selfscore.py 만): 등록부 실험 줄에 반영 기록(예: merged {sha, date, by: 대기열 번호})이 있으면 '반영'으로 셈 — 반영 기록은 총괄이 아니라 반영한 쪽(수리 에이전트·승인 대화)이 대기열 result 를 쓸 때 함께 적거나, 식이 운영 대기열에서 done 인 연구소 항목의 실험 가지 이름을 찾아 읽음(연구소가 자기 점수를 스스로 올리지 못하게). ② 그대로 두고 카톡·웹판 글자만 '반영 0(시험 문 자동 반영 기준)'으로 — 뜻을 분명히. ③ 그대로. 하지 말 것: 넘긴 일·전후 비교 식 바꾸기, 지난 숫자 고쳐 쓰기.",
    "check": "① 이면 다음 lab-ledger 뒤 state/self.json short 의 '반영' 수가 4(위 네 가지 이름과 같음), 나머지 숫자는 그대로.",
    "effect": "연구소가 한 일 가운데 실제로 쓰이는 것의 수가 바르게 보임. 채점·통과 기준, 다른 판, 카톡 통수 그대로."
+  },
+  {
+   "id": "U-1221-1",
+   "created": "2026-12-21 08:48",
+   "by": "업그레이드 에이전트(매일)",
+   "system": "코스피 대시보드(장중 도달 확률)",
+   "kind": "고장",
+   "risk": "낮음",
+   "status": "open",
+   "title": "06:50판 '정상' 계산이 올리기 충돌로 사라짐(작업은 성공) — 올리기 실패를 숨기는 반복 5곳",
+   "evidence": "12/21(월) reach 실행 넷: ① 06:31 정시 시계 'pre' 50682612684 — KIS 야간선물 1분봉 요청 3번 모두 빈 응답(06:34·06:39·06:43, 한 번에 약 2.3분, '받은 0+0개'), 12분 기다림 끝에 '야간선물 값이 없어 간밤 미국·VIX로 대신 계산'으로 06:45 저장(a96f566). ② 06:45 'pre?' 가 ①이 끝나기 전의 pre.json(12/18 것)을 보고 50684082427 을 부름 — ①이 끝난 뒤 돌아 06:46:36 KIS 1초 만에 '종가 791.6 · 상태 정상'으로 계산했지만, 부를 때(06:45:14)의 커밋을 받아 계산해 git pull --rebase 가 pre.json 에서 충돌 → 'for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done' 4번 모두 실패(로그 'hint: … skip this commit')했는데 작업은 '성공'으로 끝남 — 정상 판이 사라짐. ③ 07:20 'pre?' 가 상태 문구를 보고 50687777970 → 다시 빈 응답 3번 → 07:34 대신 계산 판(46adac8, log/2026-12-21_pre.json built 07:34·상태 문구 그대로). ④ 08:20 'pre?' 가 부른 50693973713 은 08:47 까지 작업이 생기지 않음(U-1221-2). 12/14(월)은 06:31 실행이 KIS 1.2초 만에 받아 상태 정상(1.3분). 같은 '|| sleep 10; done'(실패해도 성공) 꼴이 reach.yml·reach-night.yml·reach-bars.yml·judge.yml·lab-ledger.yml 5곳(grep). KIS 가 왜 빈 응답을 줬는지는 확인 불가 — night_from_kis 가 응답 코드·메시지를 남기지 않음(reach/live.py 58~76줄).",
+   "do": "① .github/workflows/reach.yml '저장' 단계 마지막 줄을 `for i in 1 2 3 4; do git pull -q --rebase -X theirs && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::장중 도달 확률을 올리지 못함'; exit 1` 꼴로 — 이 단계는 reach/out·docs/reach/data 의 계산 결과만 올리고 reach-pre 줄(cancel-in-progress false)이 실행을 차례로 돌리므로 충돌 때는 나중에 끝난 이번 계산을 남김. reach-night.yml·reach-bars.yml 은 올리는 파일이 그 워크플로의 계산 결과뿐인지 먼저 확인하고 같으면 같은 꼴, 아니면 '-X theirs' 없이. judge.yml·lab-ledger.yml 은 '-X theirs' 없이 `git rebase --abort` 와 4번 실패 뒤 exit 1 만. ② reach/live.py night_from_kis: 두 요청이 모두 빈 응답이면 why 문구에 각 요청의 rt_cd·msg_cd·msg1(있으면)과 걸린 초를 덧붙임(값·식·기다리는 시간 그대로, 160자 자르기 그대로). 하지 말 것: 06:50판 계산식·--wait 12·정시 시계(cfclock) SLOTS·KIS 요청 수·화면·카톡.",
+   "check": "① 저장소 밖 시험: 같은 파일을 서로 다르게 바꾼 두 커밋으로 올리기 줄을 돌려 나중 것이 남고 push 됨, 원격 push 를 막으면 4번 뒤 exit 1(작업 실패로 보임). ② 고친 뒤 첫 평일 06:31 reach 실행 성공(12/22 06:31). ③ 다음 '쉬는 날 다음 아침'(12/28 월 — 12/25 휴장·주말 뒤) 06:31~08:59 reach 실행 로그에 '올리지 못함' 0, 빈 응답이면 why 에 rt_cd·msg 가 찍힘 — 12/29 매일 점검이 봄.",
+   "effect": "월요일·휴장 다음 날 06:50판에서 받은 정상 값이 올리기 충돌로 사라지는 일 0(오늘 1번), 올리기 실패가 '성공'으로 숨는 워크플로 5 → 0(감시가 실패로 봄), KIS 빈 응답 원인을 다음 사례에서 바로 앎.",
+   "result": "",
+   "updated": ""
+  },
+  {
+   "id": "U-1221-2",
+   "created": "2026-12-21 08:48",
+   "by": "업그레이드 에이전트(매일)",
+   "system": "감시·수리·업그레이드",
+   "kind": "추가",
+   "risk": "낮음",
+   "status": "open",
+   "title": "감시가 작업 없이 30분 넘게 '대기(queued)'인 실행을 못 봄 — 06:50판 늦은 덮어쓰기 위험",
+   "evidence": "reach 50693973713(workflow_dispatch, 12/21 08:20:14 — 정시 시계 'pre?')이 08:47 까지 queued·작업 0개(jobs total_count 0). 같은 때 다른 실행 8개는 돌고 있었음(동시 작업 8 — 한도 아님), 12/17~12/21 실행 3,086개 가운데 이렇게 남은 것은 이것 하나(드묾). watchdog.py 에 queued 를 보는 곳 없음(grep 0). 이 실행이 09:00 뒤에 돌면 06:50판을 판 쓰는 시각 뒤에 덮어써 검증단 '늦거나 이른 계산'(judge/daily.py WINDOW pre 06:30~08:59)·모의투자 연구소 R-50 '늦은 판'(paper/core.py HITS_USE pre 09:00)에 걸림. 같은 줄(reach-pre)의 다음 날 06:31 실행이 기다리게 되는지는 확인 불가.",
+   "do": "watchdog.py 에 줄 하나: 실행마다 status=queued 실행 목록(gh api …/actions/runs?status=queued)을 보고, 만든 지 30분 넘었고 작업(jobs total_count)이 0개인 실행이 있으면 수리 요청 `stuck:<워크플로>`(실행 번호·만든 시각·'작업 없이 대기') — 스스로 취소·다시 돌리지 않음(수리 에이전트가 판단). 다음 감시에서 그 실행이 queued 가 아니면 닫음. 하지 말 것: 다른 감시 줄·재시도 규칙·카톡 문구 틀.",
+   "check": "저장소 밖 시험(가짜 목록: 35분 queued·작업 0 → 요청 · 10분 → 없음 · 작업 있음 → 없음 · 목록 못 받음 → 확인 불가만). 감시 손 실행 1번 성공·확인 불가 0, ops-audit coverage.unwatched 0 그대로.",
+   "effect": "GitHub 에서 멈춘 실행을 30~90분 안에 앎(지금은 못 봄) — 판 쓰는 시각 뒤 덮어쓰기·같은 줄 다음 실행 막힘을 사람이 미리 막을 수 있음.",
+   "result": "",
+   "updated": ""
+  },
+  {
+   "id": "U-1221-3",
+   "created": "2026-12-21 08:48",
+   "by": "업그레이드 에이전트(매일) · 모의투자 연구소(공조)",
+   "system": "감시·수리·업그레이드 · 시험·탐색(일회성) · 모의투자 연구소",
+   "kind": "개선",
+   "risk": "낮음",
+   "status": "open",
+   "title": "SYSTEM.md 맞추기 — src-probe 줄 없음 · 주간에 찾은 어긋남 4곳 · 판 기록 built 꼴을 읽는 곳(R-50)",
+   "evidence": "audit_7d(12/21 07:18) coverage.readme_missing [\"src-probe\"] — 12/20 15:00 새 수동 워크플로(9cbff16). 12/20 주간 점검 ⑤: SYSTEM.md 의 '정해진 시각 장치 두 개'(지금 Cloudflare Worker 5개 — cfclock·rtrelay·web-gate·ops/hub/worker·ops/wake) · 깨우기 대상 목록이 '그 전 13개'에 멈춤(ops/wake/active.json 지금 34개) · X-Ray 표 줄 없음 · 자료 '144종'(주간 점검 셈 157). 모의투자 연구소 12/20 메모 collab(업그레이드·수리 앞): docs/reach/data/log/<날짜>_<판>.json 의 built 꼴(\"YYYY-MM-DD HH:MM KST\")을 바꾸거나 빼면 알려 달라 — 12/20 부터 R-50 이 이 값으로 '판이 늦은 날'을 거름(paper/core.py 113·228줄), 꼴이 바뀌면 거름이 조용히 꺼짐.",
+   "do": "SYSTEM.md 만 고침: ① 워크플로 설명에 src-probe 한 줄(손으로만·조회만·저장 없음 — AI 경고판 FRED 대체 출처·한투 금리 확인, 12/20) ② 위 네 곳을 지금 값으로(근거 파일: wrangler.toml 이 있는 폴더·ops/wake/active.json·datahub/registry.json — 고칠 때 다시 셈) ③ 장중 도달 확률 판 기록(log/<날짜>_<판>.json) 설명 옆에 'built 꼴을 읽는 곳: 모의투자 연구소 R-50(paper/core.py) — 꼴을 바꾸거나 빼면 대기열에 모의투자 연구소 알림 항목을 남길 것' 한 줄. README.md 는 고치지 않음(UPGRADE_AGENT.md 10절). 코드·워크플로·화면 그대로.",
+   "check": "다음 ops-audit 의 coverage.readme_missing [] · SYSTEM.md 에 src-probe·R-50 줄 · 숫자 네 곳이 근거 파일과 같음(수리 기록에 센 값).",
+   "effect": "문서 빠짐 1 → 0, 판 기록 꼴을 바꾸는 쪽이 연구소 거름(R-50)이 꺼지는 것을 미리 앎 — 연구소 요청을 문서에 남김.",
+   "result": "",
+   "updated": ""
   }
  ]
 }

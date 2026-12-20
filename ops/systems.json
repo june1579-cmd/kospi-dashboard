@@ -83,7 +83,8 @@
      "br": "main",
      "path": "docs/fo/data",
      "label": "선물옵션 웹판 자료",
-     "max_h": 40
+     "max_h": 40,
+     "trading_only": true
     },
     {
      "br": "main",
