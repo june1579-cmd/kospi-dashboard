@@ -7134,5 +7134,29 @@
   "text": "−30.3%(12.18, 10,194.41)",
   "unit": "%",
   "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
+ },
+ {
+  "date": "2026-12-14",
+  "key": "nand_spot",
+  "value": -34.2,
+  "text": "−34.2%(11.16→12.14, 512Gb TLC 14.238→9.375달러)",
+  "unit": "%",
+  "src": "https://www.trendforce.com/news/2026/12/16/insights-memory-spot-price-update-ddr5-prices-fall-5-28-nand-price-declines-expected-to-moderate/"
+ },
+ {
+  "date": "2026-12-21",
+  "key": "metr_stall",
+  "value": 1.0,
+  "text": "1.0개월(11.20 기록 뒤)",
+  "unit": "개월",
+  "src": "https://metr.org/blog/2026-11-20-q4-2026-capability-update"
+ },
+ {
+  "date": "2026-12-15",
+  "key": "x_cds_oracle",
+  "value": 376,
+  "text": "376bp(12.15, 한 주 −25bp — 블룸버그 데이터 인용 코탁네오 1곳)",
+  "unit": "bp",
+  "src": "https://www.kotakneo.com/news/global-markets/coreweave-debt-concerns-deepen-as-cds-spreads-jump-149-basis-points-despite-a-43-billion-loan-facility"
  }
 ]
