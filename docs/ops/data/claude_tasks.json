@@ -1,5 +1,5 @@
 {
- "at": "2026-12-20 08:30",
+ "at": "2026-12-20 12:24",
  "tasks": [
   {
    "id": "trig_01Mg7W84f7NCsun5hKzwcAqE",
@@ -39,6 +39,19 @@
    "fired_kst": "2026-12-18 22:51",
    "finished_kst": "2026-12-18 22:56",
    "minutes": 5.4
+  },
+  {
+   "id": "trig_01Mt45K9kgoY3xZVdAf2TfyA",
+   "name": "태양·그림자 자료 넓히기(PC 분봉 → lead-data, 폴더 연결)",
+   "enabled": false,
+   "model": "claude-opus-5-5",
+   "cron": "CRON_TZ=Asia/Seoul 21 6,21 * * *",
+   "next_run_kst": "",
+   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
+   "failure_reason": "ROUTINE_RUN_FAILURE_REASON_UNSPECIFIED",
+   "fired_kst": "2026-12-13 21:21",
+   "finished_kst": "2026-12-13 21:23",
+   "minutes": 1.7
   },
   {
    "id": "trig_01LfwU2cgDZxeoLXLJmfRA1X",
@@ -242,11 +255,11 @@
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 30 8 * * *",
    "next_run_kst": "2026-12-21 08:30",
-   "last_status": "ROUTINE_RUN_STATUS_PENDING",
+   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "ROUTINE_RUN_FAILURE_REASON_UNSPECIFIED",
    "fired_kst": "2026-12-20 08:30",
-   "finished_kst": "",
-   "minutes": null
+   "finished_kst": "2026-12-20 08:45",
+   "minutes": 15.0
   },
   {
    "id": "trig_013Mz5yxo1g6zFxQryrSU5xJ",
@@ -254,12 +267,12 @@
    "enabled": true,
    "model": "claude-fable-5-2",
    "cron": "CRON_TZ=Asia/Seoul 10 12 * * 0",
-   "next_run_kst": "2026-12-20 12:10",
-   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
+   "next_run_kst": "2026-12-27 12:10",
+   "last_status": "ROUTINE_RUN_STATUS_PENDING",
    "failure_reason": "ROUTINE_RUN_FAILURE_REASON_UNSPECIFIED",
-   "fired_kst": "2026-12-13 12:10",
-   "finished_kst": "2026-12-13 13:00",
-   "minutes": 50.0
+   "fired_kst": "2026-12-20 12:10",
+   "finished_kst": "",
+   "minutes": null
   },
   {
    "id": "trig_01H7T7MTZqr6cDwzcEwtqQNs",
@@ -293,12 +306,12 @@
    "enabled": true,
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 47 9,20 * * *",
-   "next_run_kst": "2026-12-20 09:48",
+   "next_run_kst": "2026-12-20 20:48",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "ROUTINE_RUN_FAILURE_REASON_UNSPECIFIED",
-   "fired_kst": "2026-12-19 20:48",
-   "finished_kst": "2026-12-19 20:52",
-   "minutes": 3.1
+   "fired_kst": "2026-12-20 09:48",
+   "finished_kst": "2026-12-20 09:59",
+   "minutes": 10.5
   },
   {
    "id": "trig_01CfA1YqpXt6bzho8u94DE1s",
@@ -346,24 +359,11 @@
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 55 15,20 * * 1-5",
    "next_run_kst": "2026-12-21 15:55",
-   "last_status": "실행 기록 없음(last_run 빈칸 — 마지막 출발 2026-12-18 20:55, U-1127-4 거둠)",
+   "last_status": "",
    "failure_reason": "",
    "fired_kst": "2026-12-18 20:55",
    "finished_kst": "",
    "minutes": null
-  },
-  {
-   "id": "trig_01Mt45K9kgoY3xZVdAf2TfyA",
-   "name": "태양·그림자 자료 넓히기(PC 분봉 → lead-data, 폴더 연결)",
-   "enabled": false,
-   "model": "claude-opus-5-5",
-   "cron": "CRON_TZ=Asia/Seoul 21 6,21 * * *",
-   "next_run_kst": "",
-   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
-   "failure_reason": "ROUTINE_RUN_FAILURE_REASON_UNSPECIFIED",
-   "fired_kst": "2026-12-13 21:21",
-   "finished_kst": "2026-12-13 21:23",
-   "minutes": 1.7
   },
   {
    "id": "trig_01GMYMpvx8FxBQ3f7xQ11wkn",

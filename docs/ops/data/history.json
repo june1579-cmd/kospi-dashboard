@@ -217,11 +217,11 @@
  },
  {
   "date": "2026-12-20",
-  "정상": 11,
-  "개선 여지": 11,
+  "정상": 10,
+  "개선 여지": 12,
   "문제": 1,
-  "new_items": 2,
+  "new_items": 10,
   "success_rate": 99.8,
-  "schedule_coverage": 45.9
+  "schedule_coverage": 46.1
  }
 ]
