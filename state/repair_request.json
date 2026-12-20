@@ -17,6 +17,24 @@
    "label": "업그레이드 U-1220-8 · 시험·탐색(일회성) · 대시보드 연구소",
    "text": "[가지 정리] 판정 끝난 가지 4개 + 곧 7일 차는 2개 지우기 후보 · 임시 조사 가지 scan-tmp(29.5MB) 처리 · 보호 목록 보강 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1220-8(do·check) · 위험 높음 · 사용자 승인됨",
    "since": "2026-12-20 13:16"
+  },
+  {
+   "key": "upgrade:U-1221-1",
+   "label": "업그레이드 U-1221-1 · 코스피 대시보드(장중 도달 확률)",
+   "text": "06:50판 '정상' 계산이 올리기 충돌로 사라짐(작업은 성공) — 올리기 실패를 숨기는 반복 5곳 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1221-1(do·check) · 위험 낮음",
+   "since": "2026-12-21 08:48"
+  },
+  {
+   "key": "upgrade:U-1221-2",
+   "label": "업그레이드 U-1221-2 · 감시·수리·업그레이드",
+   "text": "감시가 작업 없이 30분 넘게 '대기(queued)'인 실행을 못 봄 — 06:50판 늦은 덮어쓰기 위험 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1221-2(do·check) · 위험 낮음",
+   "since": "2026-12-21 08:48"
+  },
+  {
+   "key": "upgrade:U-1221-3",
+   "label": "업그레이드 U-1221-3 · 감시·수리·업그레이드 · 시험·탐색(일회성) · 모의투자 연구소",
+   "text": "SYSTEM.md 맞추기 — src-probe 줄 없음 · 주간에 찾은 어긋남 4곳 · 판 기록 built 꼴을 읽는 곳(R-50) — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1221-3(do·check) · 위험 낮음",
+   "since": "2026-12-21 08:48"
   }
  ],
  "note": "열린 요청이 있을 때만 Claude 수리 에이전트가 일한다(REPAIR_AGENT.md). 문제가 사라지면 watchdog.py 가 지운다. upgrade: 요청은 ops/upgrade_queue.json 에서 끝남으로 바뀌면 빠진다."
