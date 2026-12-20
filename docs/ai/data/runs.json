@@ -2518,5 +2518,14 @@
   "unverified": "없음",
   "proposals": "신용 청산 진행: 신용잔고 정점 대비 −33.4%",
   "by": "GitHub Actions(ai-board)"
+ },
+ {
+  "at": "2026-12-20T16:10:54+09:00",
+  "type": "오후 매일",
+  "changed": "당국 조치 단계 글 덧붙임(새 조치 없음 — 경고 유지); 새 주목 뉴스 없음(일요일, 12.20 07:32 뒤 검색 6회)",
+  "stages": "변화 없음(경고 3·주의 6·정상 1)",
+  "unverified": "검색에서 본 'US launches review of advanced Nvidia AI chip sales to China'(시킹알파, 로이터 인용)는 2025.12.19 기사라 올리지 않음; 원/달러는 일요일 휴장이라 새 주간 종가 없음; status.stale 없음",
+  "proposals": "없음(7번 위험·A+5와 신용 청산 진행은 GitHub 판정 그대로); 신용 청산 진행: 신용잔고 정점 대비 −33.4%",
+  "by": "Claude 예약 작업"
  }
 ]
