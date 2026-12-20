@@ -24,7 +24,9 @@ from zoneinfo import ZoneInfo
 
 REPO = os.environ.get('GITHUB_REPOSITORY', 'june1579-cmd/kospi-dashboard')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROTECT = {'main', 'deriv-research', 'validation', 'intraday-flow', 'krx-lock', 'kis-token', 'opt-live', 'short-history', 'stockpat-web', 'us-bars', 'reach-bars'}
+# 2026-12-20 U-1220-8 ①(사용자 승인): 워크플로·웹판이 읽는 자료 가지 4개 더함 — pc-bars(why-test.yml)·theme-bars(theme-combo.yml)·pub-watch(docs/fo/uswalls.js)·probe(probe.yml)
+PROTECT = {'main', 'deriv-research', 'validation', 'intraday-flow', 'krx-lock', 'kis-token', 'opt-live', 'short-history', 'stockpat-web', 'us-bars', 'reach-bars',
+           'pc-bars', 'theme-bars', 'pub-watch', 'probe'}
 KST = ZoneInfo('Asia/Seoul')
 
 
