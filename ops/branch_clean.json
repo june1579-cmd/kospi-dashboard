@@ -1,69 +1,10 @@
 {
  "_note": "branch-clean 워크플로(손 실행만)가 지울 가지 목록 — 2026-12-14 U-1213-6(사용자 승인 12-13 16:58). 가지마다 보관 태그 archive/<가지>-<YYYYMMDD> 를 먼저 만들고, 태그가 그 가지 끝 커밋을 가리키는 것을 확인한 뒤에만 지운다. 이미 없는 가지는 건너뛴다. 목록에 넣는 규칙(2026-12-13 사용자 승인 U-1213-6 ③): 연구소·모의투자 연구소가 판정을 끝낸(main 반영 또는 탈락) 뒤 7일 지난 실험 가지를 주간 정밀 점검이 후보로 올리고, 사용자 승인 뒤 수리 에이전트가 여기에 더해 실행한다. 자료 가지·main 은 ops/branch_clean.py 가 코드에서 거부한다. 되살리기: Run workflow 에 restore=<가지 이름> — 가장 늦은 보관 태그에서 가지를 다시 만든다(그 가지의 워크플로 파일이 main 과 다르면 실행 토큰이 거부 — 손으로 git push origin 'archive/<가지>-<날짜>^{commit}:refs/heads/<가지>').",
  "branches": [
-  {
-   "name": "paper-next",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1207",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1207b",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1207c",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1208",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1208b",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1209",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1210-close",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1210-trend",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1210-trend-b",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1211-r34",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1210-trades",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-research-1211",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-research-1211b",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1215",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  },
-  {
-   "name": "paper-lab-1216",
-   "approval": "U-1214-3 (2026-12-20 사용자 승인)"
-  }
+  {"name": "keycheck", "approval": "U-1206-12 · U-1213-6"},
+  {"name": "evolve/20261122-gate-check-lock", "approval": "U-1206-12 · U-1213-6"},
+  {"name": "evolve/20261122-gate-check-ok", "approval": "U-1206-12 · U-1213-6"},
+  {"name": "lab/20261207-gate-test-lock", "approval": "U-1207-5 · U-1213-6"},
+  {"name": "lab/20261207-gate-test-ok", "approval": "U-1207-5 · U-1213-6"}
  ]
 }
