@@ -1,0 +1,26 @@
+name: src-probe
+# 자료 출처 시험(수동 실행만) — 2026-12-20 사용자 지시 '문제 3건 해결 방안 찾아서 해결 (한투 api 도 자료 수집이 가능한지 확인)'.
+# ops/src_probe.py 를 돌려 결과를 실행 기록·요약에만 남긴다. 저장소·가지·웹판에 아무것도 쓰지 않는다(contents: read).
+# 한투 토큰은 보관함 것만 쓰고 새로 발급하지 않는다(카톡 알림 없음).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: src-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q requests
+      - name: 시험
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: python ops/src_probe.py
