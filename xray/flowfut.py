@@ -35,6 +35,25 @@ HZ = [10, 30, 60, 120, 180]
 PRE, POST = 180, 60
 NPERM = 2000
 FIXED = {'K200F': [5, 10, 20, 50, 100], 'K200MF': [10, 20, 50, 100], 'STK': [50, 100, 300, 1000]}      # 고정 세력 기준(계약 수)
+# 2026-12-20 연구 개선 2건(사용자 승인 "나머지는 승인" — 12/17 첫 결과 보고에서 제안):
+#  ① WARM: 세션 첫 2분은 창(5~60초)·평균(30·60초)이 덜 차 입출강도가 몇 건만으로 튄다 → 'A. 하루 한 번'의 넘음·구역 안/밖 최고에서 뺌
+#     (B. 3분 고점·저점 검정은 그대로 — 아무 초와 견주는 우연 가려내기라 앞부분 튐이 결과를 한쪽으로 몰지 않음).
+#  ② 주식선물 고정 기준: 종목마다 체결 크기가 달라 한 줄(50·100·300·1000계약)로는 대부분 사건 0개 → 그 세션 체결 한 건 크기 중앙값의
+#     2·5·10·20배에 가장 가까운 1·2·3·5×10^k 값(같은 종목은 날마다 거의 같은 값이 나오게). 지수선물(K200F·K200MF)은 지금 고정값 그대로.
+WARM = 120
+STK_MULT = (2, 5, 10, 20)
+
+
+def stk_grid(qs):
+    """주식선물 고정 기준(계약 수) — 체결 한 건 크기 중앙값 m 의 2·5·10·20배를 가장 가까운 1·2·3·5×10^k(로그 거리)로(최소 2계약, 겹치면 하나)"""
+    m = float(np.median(qs)) if len(qs) else 1.0
+    nice = [s_ * 10 ** e for e in range(0, 6) for s_ in (1, 2, 3, 5)]
+    out = []
+    for k in STK_MULT:
+        v = max(2.0, m * k)
+        nv = int(min(nice, key=lambda c: abs(np.log(c / v))))
+        if nv not in out: out.append(nv)
+    return out, m
 TICK = {'K200F': 0.05, 'K200MF': 0.02}
 NAMES = {'K200F': '코스피200 선물', 'K200MF': '미니 코스피200 선물'}
 
@@ -187,11 +206,13 @@ def study(key, name, mk, codes, trs, msgs_all, session, levels, rng):
     msgs = [(ms, tr, raw) for ms, tr, c, raw in msgs_all if tr in trs and c in codes]
     if key == 'FSTK': return {'key': key, 'name': name, 'why': '주식선물 기록 0줄 — 실전 접속(reach/rt.py --fx)·모의 접속 어느 쪽에서도 주식선물(H0ZF) 글이 안 옴(확인 불가)'}
     if len(msgs) < 200: return {'key': key, 'name': name, 'why': f'기록 {len(msgs)}줄 — 너무 적음(확인 불가)'}
-    fx = FIXED.get(key) or FIXED['STK']; bases = ['auto'] + fx
+    fx = FIXED.get(key); bases = ['auto'] + (fx or [])             # 주식선물은 첫 회(자동) 체결 크기를 보고 고정 기준을 붙임(②)
     lo_t, hi_t = (8 * 3600 + 45 * 60, 15 * 3600 + 45 * 60) if session == 'day' else (18 * 3600, 30 * 3600)
     res = {'key': key, 'name': name, 'n_msgs': len(msgs), 'codes': sorted(codes), 'bases': {}, 'A': [], 'B': []}
     t0 = time.time(); cpi = None; tk = None; tf = L = None; H = Lo = P = None
-    for basis in bases:
+    bi = 0
+    while bi < len(bases):
+        basis = bases[bi]; bi += 1
         E, trades, mt = replay(msgs, key, mk, basis)
         if E is None: res['why'] = mt.get('why'); return res
         if tf is None:
@@ -206,7 +227,12 @@ def study(key, name, mk, codes, trs, msgs_all, session, levels, rng):
             hs, ls = turning(H, Lo, 180, 2, tk)
             nd = {'b': FT.next_delay(hs, L), 's': FT.next_delay(ls, L)}
             res.update({'from': hm(tf), 'to': hm(tf + L - 1), 'tick': tk, 'hi': float(np.nanmax(H)), 'hi_t': hm(tf + hi_i), 'lo': float(np.nanmin(Lo)), 'lo_t': hm(tf + lo_i),
-                        'n_hi3': len(hs), 'n_lo3': len(ls), 'n_trades': len(tr_in)})
+                        'n_hi3': len(hs), 'n_lo3': len(ls), 'n_trades': len(tr_in), 'warm': WARM,
+                        'hi_in_warm': bool(hi_i < WARM), 'lo_in_warm': bool(lo_i < WARM)})
+            warm_ok = np.arange(L) >= WARM
+            if fx is None:
+                g, m = stk_grid([x[2] for x in tr_in]); bases += g
+                res['fixed_from'] = f'체결 한 건 중앙값 {m:g}계약 × {"·".join(map(str, STK_MULT))} → {"·".join(map(str, g))}계약'
         res['bases'][str(basis)] = mt
         if not mt.get('n_ev'): continue
         for N in WINS:
@@ -218,10 +244,13 @@ def study(key, name, mk, codes, trs, msgs_all, session, levels, rng):
                     x = FP.avg(x0, M); xv = np.nan_to_num(x, nan=-1.0); ok = np.isfinite(x)
                     for X in levels:
                         st = FP.starts(x, X)
-                        inz = [i for i in st if Z[i]]; outz = [i for i in st if not Z[i]]
-                        mx_out = float(xv[~Z].max()) if (~Z).any() else -1.0; mx_in = float(xv[Z].max()) if Z.any() else -1.0
-                        a = {'basis': basis, 'win': N, 'avg': M, 'side': side, 'level': X, 'n': len(st), 'n_in': len(inz), 'once': len(st) == 1 and len(inz) == 1,
-                             'only': len(st) >= 1 and not outz, 'margin': round(X - max(mx_out, 0.0), 4), 'peak_in': round(max(mx_in, 0.0), 4), 'max_out': round(max(mx_out, 0.0), 4)}
+                        sa = [i for i in st if i >= WARM]                        # ① A 판정은 세션 첫 2분 넘음을 뺌
+                        inz = [i for i in sa if Z[i]]; outz = [i for i in sa if not Z[i]]
+                        zo, zi = ~Z & warm_ok, Z & warm_ok
+                        mx_out = float(xv[zo].max()) if zo.any() else -1.0; mx_in = float(xv[zi].max()) if zi.any() else -1.0
+                        a = {'basis': basis, 'win': N, 'avg': M, 'side': side, 'level': X, 'n': len(sa), 'n_in': len(inz), 'once': len(sa) == 1 and len(inz) == 1,
+                             'only': len(sa) >= 1 and not outz, 'margin': round(X - max(mx_out, 0.0), 4), 'peak_in': round(max(mx_in, 0.0), 4), 'max_out': round(max(mx_out, 0.0), 4),
+                             'n_warm': len(st) - len(sa)}
                         if inz: a['t'] = hm(tf + inz[0])
                         res['A'].append(a)
                         if not st or not ok.any(): continue
@@ -244,6 +273,7 @@ def md(R, A_, meta):
     sd = lambda s: '매수' if s == 'b' else '매도'; bs = lambda b: '자동(상위 1%)' if b == 'auto' else f'{b}계약'
     L_ = [f"# 선물 입출강도 1초~3분 연구 — {A_.day} {'낮' if A_.session == 'day' else '밤'} 세션 · 기준 {', '.join(f'{x * 100:.0f}%' for x in A_.lv)}", '',
           '5분·30분 뒤 등락은 계산하지 않음(2026-12-13 사용자 결정). 여유 = 기준 − 구역 밖 최고값(클수록 단단함). 표의 % 는 입출강도(매수 쪽, 저점은 매도 쪽).',
+          f"'A. 하루 한 번'은 세션 첫 {WARM // 60}분(창·평균이 덜 찬 구간)의 넘음을 빼고 판정(2026-12-20 개선). 주식선물 고정 기준은 종목 체결 크기에 맞춤.",
           f"기록 파일 {meta['files']}개 · 쓰는 줄 {meta['lines']:,} · 코드별 줄: " + (' · '.join(f'{k} {v:,}' for k, v in meta['codes'].items()) or '없음(확인 불가)'),
           '받은 접속별 줄(실전 = 장중 도달 확률 수집기 접속 · 모의 = 관심 100칸 접속 — 같은 코드에 실전 기록이 있으면 실전만 씀): '
           + (' · '.join(f"{k} 실전 {v['real']:,}·모의 {v['mock']:,}" for k, v in (meta.get('srcs') or {}).items()) or '없음'), '']
@@ -251,6 +281,7 @@ def md(R, A_, meta):
         L_ += [f"## {r['name']}", '']
         if r.get('why'): L_ += [f"- {r['why']}", '']; continue
         L_ += [f"- 구간 {r['from']}~{r['to']} · 체결 {r['n_trades']:,}건 · 최고 {r['hi']:g}({r['hi_t']}) · 최저 {r['lo']:g}({r['lo_t']}) · 3분 고점 {r['n_hi3']}개 · 3분 저점 {r['n_lo3']}개 · 틱 {r['tick']:g}",
+               (f"- 고정 기준: {r['fixed_from']}" if r.get('fixed_from') else '- 고정 기준: 지수선물 고정값') + (' · 최고가가 첫 2분 안(구역이 덜 봄)' if r.get('hi_in_warm') else '') + (' · 최저가가 첫 2분 안' if r.get('lo_in_warm') else ''),
                '- 세력 기준별 맞추기: ' + ' · '.join(f"{bs(k if k == 'auto' else int(k))} 사건 {v.get('n_ev', 0):,}개(체결 맞춤 {v.get('match')})" for k, v in r['bases'].items()), '']
         for side, nm in (('b', '최고점(매수 쪽)'), ('s', '최저점(매도 쪽)')):
             A = [a for a in r['A'] if a['side'] == side]
