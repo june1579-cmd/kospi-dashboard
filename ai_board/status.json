@@ -1,5 +1,5 @@
 {
- "built_at": "2026-12-20T09:55:06+09:00",
+ "built_at": "2026-12-20T15:06:46+09:00",
  "trigger": "workflow_dispatch ",
  "marker": "2026-12-20T07:32:34+09:00 아침",
  "request_applied": false,
@@ -8,60 +8,24 @@
  "notes": [],
  "us_last_session": "2026-12-18",
  "kr_last_session": "2026-12-18",
- "stale": [
-  {
-   "key": "hy_oas",
-   "name": "원자료 hy_oas",
-   "as_of": "2026-12-17",
-   "expected": "",
-   "level": "fail",
-   "why": "이번 수집 실패(ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): R) — 직전 값(2026-12-19T0"
-  },
-  {
-   "key": "us10y",
-   "name": "원자료 us10y",
-   "as_of": "2026-12-17",
-   "expected": "",
-   "level": "fail",
-   "why": "이번 수집 실패(HTTPError('403 Client Error: Forbidden for url: https://fred.stlouisfed.org/graph/fredgrap) — 직전 값(2026-12-19T0"
-  },
-  {
-   "key": "us_unemp",
-   "name": "원자료 us_unemp",
-   "as_of": "2026-11",
-   "expected": "",
-   "level": "fail",
-   "why": "이번 수집 실패(HTTPError('403 Client Error: Forbidden for url: https://fred.stlouisfed.org/graph/fredgrap) — 직전 값(2026-12-19T0"
-  },
-  {
-   "key": "ramp_q",
-   "name": "원자료 ramp_q",
-   "as_of": "2026-09",
-   "expected": "",
-   "level": "fail",
-   "why": "이번 수집 실패(HTTPError('403 Client Error: Forbidden for url: https://fred.stlouisfed.org/graph/fredgrap) — 직전 값(2026-12-19T0"
-  },
-  {
-   "key": "elec_cpi",
-   "name": "원자료 elec_cpi",
-   "as_of": "2026-11",
-   "expected": "",
-   "level": "fail",
-   "why": "이번 수집 실패(HTTPError('403 Client Error: Forbidden for url: https://fred.stlouisfed.org/graph/fredgrap) — 직전 값(2026-12-19T0"
-  }
+ "stale": [],
+ "changed": [
+  "WTI 유가 81.25달러→80.69달러(12.18)"
  ],
- "changed": [],
- "files_changed": [],
+ "files_changed": [
+  "macro",
+  "runs"
+ ],
  "files": {
   "thresholds": "fad0e270ee24ef6fbf8253e4d3ede0f8af0a271e31dbf6af781cdd8afa1da8da",
   "indicators": "c0f52b9f20b2814cd78906d524c2ddab748b5be38fd5327ef0a4d5a4ed29eda9",
   "market": "5e7f117c3332ae33a0ca3406c652faaa89ba0f9f21b6301f31b0bbcd0b55c3be",
   "margin": "335ec4678f25c3761a74bdaad962bf428358281ef4b739d2b72418e666593045",
   "forced": "8386f37166535e140da3a4f3a83285ee9aa25aa419721f37e7616fb3fa614565",
-  "macro": "db983e0af260039f7b26683bcc46caa09299769087639a9676617105e2fc7538",
+  "macro": "026b983d45d1ac399215dd4fcea58f648444f66a1f50979a9aa93f3511cc1ee5",
   "events": "706adbeb14717d994f08fab32ae673d2d4f938b969abeb4de54336c7bb3312ab",
   "history": "9d773cd1be1c0976be4468894304d1951e98aa902b86bb524e3777f093b66473",
-  "runs": "c64599f2fca0193d979779dc0543c5b4e9208b0ca5b8a203c6fec1b95a242cfb",
+  "runs": "2996c316372378561f6955fdcab36982ed41d0123a2116957b8ae85ac8a874fe",
   "news": "d45b94b8984d4915e8054e906a8b03daddbbee362633f73dd762100d752177d9",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
