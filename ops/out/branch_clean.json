@@ -1,42 +1,119 @@
 {
- "at": "2026-12-14 21:04 KST",
- "run": "49281886449",
+ "at": "2026-12-20 14:32 KST",
+ "run": "50586454188",
  "mode": "지우기",
  "rows": [
   {
-   "name": "keycheck",
-   "approval": "U-1206-12 · U-1213-6",
-   "sha": "e142197bf150d2c51d5edeaa7bb26cfbcb1b441a",
-   "tag": "archive/keycheck-20261214-2",
+   "name": "paper-next",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "bac2fa8ba5964ed7d72e89a76b82efcc6415410f",
+   "tag": "archive/paper-next-20261220",
    "status": "지움"
   },
   {
-   "name": "evolve/20261122-gate-check-lock",
-   "approval": "U-1206-12 · U-1213-6",
-   "sha": "",
-   "tag": "",
-   "status": "이미 없음"
+   "name": "paper-lab-1207",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "afe2ce089e39c03d97829e18e6a88947957e59bb",
+   "tag": "archive/paper-lab-1207-20261220",
+   "status": "지움"
   },
   {
-   "name": "evolve/20261122-gate-check-ok",
-   "approval": "U-1206-12 · U-1213-6",
-   "sha": "",
-   "tag": "",
-   "status": "이미 없음"
+   "name": "paper-lab-1207b",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "5592e6714829c7a5db204ca0de48ec2d03ed4c5c",
+   "tag": "archive/paper-lab-1207b-20261220",
+   "status": "지움"
   },
   {
-   "name": "lab/20261207-gate-test-lock",
-   "approval": "U-1207-5 · U-1213-6",
-   "sha": "",
-   "tag": "",
-   "status": "이미 없음"
+   "name": "paper-lab-1207c",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "9adeba450f52d72f726dc90a67b099ed074104df",
+   "tag": "archive/paper-lab-1207c-20261220",
+   "status": "지움"
   },
   {
-   "name": "lab/20261207-gate-test-ok",
-   "approval": "U-1207-5 · U-1213-6",
-   "sha": "",
-   "tag": "",
-   "status": "이미 없음"
+   "name": "paper-lab-1208",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "99251ca6fc0c08966e6b7df5239ff83862f68784",
+   "tag": "archive/paper-lab-1208-20261220",
+   "status": "지움"
+  },
+  {
+   "name": "paper-lab-1208b",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "b1d4cd8b7e633686c25b33e5bd26e611e70e8887",
+   "tag": "archive/paper-lab-1208b-20261220",
+   "status": "지움"
+  },
+  {
+   "name": "paper-lab-1209",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "fc4992c98f467720ac2f0e7eff78600abae0fae2",
+   "tag": "archive/paper-lab-1209-20261220",
+   "status": "지움"
+  },
+  {
+   "name": "paper-lab-1210-close",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "4c1ba625962b4677f6bcc9e0a80d063950aa57b7",
+   "tag": "archive/paper-lab-1210-close-20261220",
+   "status": "지움"
+  },
+  {
+   "name": "paper-lab-1210-trend",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "bebbf584ee9efe1815fbae6bf190ae94288a5515",
+   "tag": "archive/paper-lab-1210-trend-20261220",
+   "status": "지움"
+  },
+  {
+   "name": "paper-lab-1210-trend-b",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "90ef4cd089e79ce646824e1b3d9638dc8d4382e5",
+   "tag": "archive/paper-lab-1210-trend-b-20261220",
+   "status": "지움"
+  },
+  {
+   "name": "paper-lab-1211-r34",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "1b3e3a3b4d35d4a004ba06269ec8765a2f6b18b6",
+   "tag": "archive/paper-lab-1211-r34-20261220",
+   "status": "지움"
+  },
+  {
+   "name": "paper-lab-1210-trades",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "d67208a835d2de915fd79b496df8b0202728eed2",
+   "tag": "archive/paper-lab-1210-trades-20261220",
+   "status": "지움"
+  },
+  {
+   "name": "paper-research-1211",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "baaa702287ff70009b999f20ece671a064e7efe0",
+   "tag": "archive/paper-research-1211-20261220",
+   "status": "지움"
+  },
+  {
+   "name": "paper-research-1211b",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "730a951555920f88c963e6932016610ad759ac3c",
+   "tag": "archive/paper-research-1211b-20261220",
+   "status": "지움"
+  },
+  {
+   "name": "paper-lab-1215",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "503de05097028d9a02811641363e5e04aac9ce09",
+   "tag": "archive/paper-lab-1215-20261220",
+   "status": "지움"
+  },
+  {
+   "name": "paper-lab-1216",
+   "approval": "U-1214-3 (2026-12-20 사용자 승인)",
+   "sha": "a7357cee8c88c2bdb04b4c0fe8959777e2368d85",
+   "tag": "archive/paper-lab-1216-20261220",
+   "status": "지움"
   }
  ]
 }
