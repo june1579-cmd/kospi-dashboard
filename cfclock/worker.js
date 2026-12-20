@@ -49,13 +49,19 @@ async function readJson(env, path) {
 }
 
 // 오늘(한국) 만들어진 intraday-flow 실행 중 [fromHm, toHm) 사이에 생긴 것이 진행 중·대기 중인지
-async function flowRunning(env, today, fromHm, toHm) {
+// 2026-12-20 업그레이드 요청 U-1219-3: 12/18 08:45 오전 예비 예약(50211966292)이 181분 늦게 11:46 에 생겨 'am' 줄에서 queued 로 기다렸는데,
+// 12:02 'pm?' 확인이 생긴 시각만 보고 이것을 오후 작업으로 세어 오후 수집이 12:15 에야 출발했다(교대 빈틈 682초).
+// 이제 그 몫(part)의 실행만 센다: (1) 이름이 'intraday-flow · 정시 시계 <part>' 인 실행, 또는 (2) 예약(schedule) 실행 중 이미 도는(in_progress) 것.
+// queued 인 예약 실행은 다른 줄을 기다리는 늦은 예비일 수 있어 세지 않는다(같은 줄의 늦은 예비는 guard.py 가 정시 시계 실행을 보고 스스로 멈춤).
+async function flowRunning(env, today, fromHm, toHm, part) {
   const r = await gh(env, `/actions/workflows/intraday-flow.yml/runs?per_page=20`);
   if (!r.ok) return null;
   const runs = (await r.json()).workflow_runs || [];
   return runs.some((x) => {
     const k = kst(Date.parse(x.created_at));
-    return k.date === today && k.hm >= fromHm && k.hm < toHm && (x.status === "in_progress" || x.status === "queued" || x.status === "waiting" || x.status === "pending");
+    if (!(k.date === today && k.hm >= fromHm && k.hm < toHm && (x.status === "in_progress" || x.status === "queued" || x.status === "waiting" || x.status === "pending"))) return false;
+    if (String(x.display_title || "").endsWith("정시 시계 " + part)) return true;
+    return x.event === "schedule" && x.status === "in_progress";
   });
 }
 
@@ -81,7 +87,7 @@ export async function act(env, task, t) {
   }
   if (task === "am?" || task === "pm?") {
     const [a, b] = task === "am?" ? ["06:00", "11:30"] : ["11:30", "15:50"];
-    const run = await flowRunning(env, t.date, a, b);
+    const run = await flowRunning(env, t.date, a, b, task.slice(0, 2));
     if (run) return `${task.slice(0, 2)} 수급 수집 이미 진행 중`;
     return `${task.slice(0, 2)} 수급 수집 없음 → ` + await dispatch(env, "intraday-flow.yml", { part: task.slice(0, 2) });
   }

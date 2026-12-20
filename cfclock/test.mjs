@@ -2,7 +2,7 @@
 import { tick, SLOTS, kst } from "./worker.js";
 const log = [];
 let state = { pre: { for_date: "2026-11-27", built: "2026-11-27 06:45 KST", status: [] }, eve: { built: "2026-11-26 16:23 KST", status: [] },
-  runs: [{ created_at: "2026-11-26T23:13:05Z", status: "in_progress" }] };
+  runs: [{ created_at: "2026-11-26T23:13:05Z", status: "in_progress", event: "workflow_dispatch", display_title: "intraday-flow · 정시 시계 am" }] };   // 2026-12-20 U-1219-3: 실제 실행처럼 이름·event 를 붙임(몫을 이름으로 셈)
 globalThis.fetch = async (url, opt = {}) => {
   log.push((opt.method || "GET") + " " + url.replace("https://api.github.com/repos/june1579-cmd/kospi-dashboard", "") + (opt.body ? " " + opt.body : ""));
   if (url.includes("/dispatches")) return new Response(null, { status: 204 });
@@ -23,6 +23,17 @@ for (const [s, note] of [["2026-11-26T21:31:00Z","금 06:31 pre"],["2026-11-26T2
   ["2026-11-27T03:02:00Z","금 12:02 pm? (없음)"],["2026-11-27T07:21:00Z","금 16:21 eve"],["2026-11-27T07:45:00Z","금 16:45 eve? (옛것)"],["2026-11-26T23:02:00Z","금 08:02 am? (진행 중)"],["2026-11-27T07:35:00Z","금 16:35 bars"],["2026-11-27T11:07:00Z","금 20:07 night"],["2026-11-27T11:20:00Z","금 20:20 night? (없음)"],["2026-11-27T22:43:00Z","토 07:43"],["2026-11-27T05:02:00Z","금 14:02"]]) {
   log.length = 0; const out = await tick(env, at(s)); console.log("\n#", note); out.forEach(l => console.log(" ", l)); log.forEach(l => console.log("   ↳", l));
 }
+// 2026-12-20 업그레이드 요청 U-1219-3: 12/18 꼴 — 08:45 오전 예비 예약이 181분 늦게 11:46 에 생겨 'am' 줄에서 queued(오전 정시 시계 실행은 아직 도는 중)
+{ const keep = state.runs;
+  for (const [runs, s, note] of [
+    [[{ created_at: "2026-12-18T02:46:12Z", status: "queued", event: "schedule", display_title: "intraday-flow" }, { created_at: "2026-12-17T23:02:14Z", status: "in_progress", event: "workflow_dispatch", display_title: "intraday-flow · 정시 시계 am" }], "2026-12-18T03:02:00Z", "목 12:02 pm? — 11:46 에 생긴 queued 예약(늦은 오전 예비) → pm 요청이 나가야 함"],
+    [[{ created_at: "2026-12-18T03:02:15Z", status: "in_progress", event: "workflow_dispatch", display_title: "intraday-flow · 정시 시계 pm" }], "2026-12-18T03:15:00Z", "목 12:15 pm? — 정시 시계 pm 실행이 도는 중 → 요청 없음"],
+    [[{ created_at: "2026-12-18T02:35:20Z", status: "in_progress", event: "schedule", display_title: "intraday-flow" }], "2026-12-18T03:02:00Z", "목 12:02 pm? — 11:35 오후 예약이 제때 와서 도는 중 → 요청 없음"],
+    [[{ created_at: "2026-12-18T02:46:12Z", status: "queued", event: "schedule", display_title: "intraday-flow" }], "2026-12-18T03:15:00Z", "목 12:15 pm? — queued 예약만 있음 → pm 요청"],
+    [[{ created_at: "2026-12-17T23:02:14Z", status: "in_progress", event: "workflow_dispatch", display_title: "intraday-flow · 정시 시계 pm" }], "2026-12-17T23:13:00Z", "목 08:13 am? — 이름이 pm 인 실행만 있음(대칭) → am 요청"]]) {
+    state.runs = runs; log.length = 0; const out = await tick(env, at(s)); console.log("\n#", note); out.forEach(l => console.log(" ", l)); log.filter(l => l.startsWith("POST")).forEach(l => console.log("   ↳", l));
+  }
+  state.runs = keep; }
 state.pre.status = ["야간선물 없음"]; log.length = 0;
 console.log("\n# 07:20 pre? (빠진 값 있음)"); (await tick(env, at("2026-11-26T22:20:00Z"))).forEach(l => console.log(" ", l));
 
