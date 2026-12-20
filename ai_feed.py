@@ -90,17 +90,90 @@ def fred_get(params, timeout=20):
         else: log('FRED 머리글 3가지 모두 안 됨 — ' + ' · '.join(f'{nm}: {"403" if _is403(e) else repr(e)[:80]}' for nm, e in errs))
     raise errs[-1][1]
 
-def fred(sid, start):
-    """FRED 그래프 CSV → [(date, float)] (빈 값·'.' 은 건너뜀).
-       FRED 는 브라우저 흉내 User-Agent 를 붙이면 응답을 끊는다(2026-11-20 확인) — 기본 헤더로 먼저 받고, 403 이면 fred_get 이 머리글을 바꿔 본다."""
-    txt = fred_get(params={'id': sid, 'cosd': start}).text
-    rows = list(csv.reader(io.StringIO(txt)))
+# 2026-12-20 업그레이드 요청 U-1220-2 ②(사용자 승인 "나머지는 승인"): GitHub 러너에서 직접 확인(src-probe 실행 50588795537, 12/20 15:01 KST) —
+#   FRED 그래프 CSV 403(러너 거부) · 같은 세인트루이스 연준의 ALFRED 그래프 CSV 200(같은 시리즈의 최신판 — 열 이름만 'ID_YYYYMMDD') ·
+#   미 재무부 일별 수익률 CSV 200(10년물 원출처) · BLS 공개 API v1(키 없이, 하루 25번 한도) 200(실업률 LNS14000000·전기요금 CPI CUUR0000SEHF01 원출처).
+#   한투 API 금리 종합(Y0202 미국 10년 T-NOTE)도 같은 값(12/18 4.98)이 나왔지만 이 작업에는 한투 키가 없어 키 없는 재무부를 씀.
+# 받는 순서: FRED → (403·실패) ALFRED → (10년물·실업률·전기요금만) 원출처. 값·as_of 꼴은 그대로, 출처·url 칸만 실제로 받은 곳.
+# 하이일드 OAS·Ramp AI Index 는 FRED/ALFRED 밖 무료 원출처가 없어 둘 다 안 되면 지금처럼 그 항목 실패(직전 값 유지).
+ALFRED_URL = 'https://alfred.stlouisfed.org/graph/alfredgraph.csv'
+SRC_USED = {}                                      # sid → (출처 글, url) — FRED 가 아닌 곳에서 받았을 때만
+_ALF = {'ok': False}
+
+def _rows(txt, sid, tag):
     out = []
-    for r in rows[1:]:
+    for r in list(csv.reader(io.StringIO(txt)))[1:]:
         if len(r) >= 2 and r[1] not in ('', '.'):
             out.append((r[0][:10], float(r[1])))
-    if not out: raise RuntimeError(f'FRED {sid} 값 없음')
+    if not out: raise RuntimeError(f'{tag} {sid} 값 없음')
     return out
+
+def treasury_10y(start):
+    """미 재무부 일별 국채 수익률(Daily Treasury Par Yield Curve) CSV 의 '10 Yr' → [(date, float)] 오래된 순"""
+    out = {}
+    for y in range(int(start[:4]), NOW.year + 1):
+        r = get(f'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{y}/all',
+                ua='kospi-dashboard-ai-feed/1.0 (+https://github.com/june1579-cmd/kospi-dashboard)', timeout=20,
+                params={'type': 'daily_treasury_yield_curve', 'field_tdr_date_value': str(y), 'page': '', '_format': 'csv'})
+        rows = list(csv.reader(io.StringIO(r.text)))
+        i = rows[0].index('10 Yr')
+        for x in rows[1:]:
+            if len(x) > i and x[i] not in ('', 'N/A'):
+                m, d_, yy = x[0].split('/'); out[f'{yy}-{int(m):02d}-{int(d_):02d}'] = float(x[i])
+    rows = sorted((d, v) for d, v in out.items() if d >= start)
+    if not rows: raise RuntimeError('재무부 10년물 값 없음')
+    return rows
+
+def bls(series):
+    """BLS 공개 API v1(키 없이) 월별 값 → [(YYYY-MM-01, float)] 오래된 순(M13 연평균은 뺌)"""
+    def f(start):
+        r = requests.post('https://api.bls.gov/publicAPI/v1/timeseries/data/', timeout=30,
+                          json={'seriesid': [series], 'startyear': start[:4], 'endyear': str(NOW.year)},
+                          headers={'Content-Type': 'application/json', 'User-Agent': 'kospi-dashboard-ai-feed/1.0 (+https://github.com/june1579-cmd/kospi-dashboard)'})
+        r.raise_for_status(); js = r.json()
+        if js.get('status') != 'REQUEST_SUCCEEDED': raise RuntimeError(f'BLS {series} {js.get("status")} {" ".join(js.get("message") or [])[:80]}')
+        data = ((js.get('Results') or {}).get('series') or [{}])[0].get('data') or []
+        rows = sorted((f"{x['year']}-{x['period'][1:]}-01", float(x['value'])) for x in data
+                      if str(x.get('period', '')).startswith('M') and x['period'] != 'M13' and x.get('value') not in ('', '-'))
+        rows = [(d, v) for d, v in rows if d >= start[:7] + '-01']
+        if not rows: raise RuntimeError(f'BLS {series} 값 없음')
+        return rows
+    return f
+
+ALT = {'DGS10': ('미 재무부 일별 국채 수익률(10 Yr)', 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve', treasury_10y),
+       'UNRATE': ('BLS LNS14000000(실업률 원출처)', 'https://data.bls.gov/timeseries/LNS14000000', bls('LNS14000000')),
+       'CUUR0000SEHF01': ('BLS CUUR0000SEHF01(전기요금 CPI 원출처)', 'https://data.bls.gov/timeseries/CUUR0000SEHF01', bls('CUUR0000SEHF01'))}
+
+def fred(sid, start):
+    """FRED 그래프 CSV → [(date, float)] (빈 값·'.' 은 건너뜀).
+       FRED 는 브라우저 흉내 User-Agent 를 붙이면 응답을 끊는다(2026-11-20 확인) — 기본 헤더로 먼저 받고, 403 이면 fred_get 이 머리글을 바꿔 본다.
+       2026-12-20 U-1220-2 ②: FRED 가 안 되면 ALFRED → 원출처(ALT) 순서. 이번 실행에서 FRED 가 3가지 머리글 모두 거부했고
+       ALFRED 가 한 번 받아졌으면 나머지 항목은 FRED 를 건너뛴다(항목마다 10~20초 기다리지 않게)."""
+    errs = []
+    if not (_FRED['dead'] and _ALF['ok']):
+        try:
+            out = _rows(fred_get(params={'id': sid, 'cosd': start}).text, sid, 'FRED')
+            SRC_USED.pop(sid, None); return out
+        except Exception as e:
+            errs.append(f'FRED {"403" if _is403(e) else repr(e)[:60]}')
+    try:
+        out = _rows(_get_h(ALFRED_URL, None, 20, {'id': sid, 'cosd': start}).text, sid, 'ALFRED')
+        _ALF['ok'] = True; SRC_USED[sid] = (f'ALFRED {sid}(FRED 최신판)', f'https://alfred.stlouisfed.org/series?seid={sid}')
+        log(f'{sid}: FRED 대신 ALFRED 로 받음'); return out
+    except Exception as e:
+        errs.append(f'ALFRED {"403" if _is403(e) else repr(e)[:60]}')
+    if sid in ALT:
+        name, url, f = ALT[sid]
+        try:
+            out = f(start); SRC_USED[sid] = (name, url); log(f'{sid}: FRED·ALFRED 대신 {name} 로 받음'); return out
+        except Exception as e:
+            errs.append(f'원출처 {repr(e)[:60]}')
+    raise RuntimeError(f'{sid} 받기 실패 — ' + ' · '.join(errs))
+
+def src(sid, base, suffix=''):
+    """출처·url 칸: FRED 에서 받았으면 지금 글 그대로, 다른 곳이면 그곳"""
+    if sid in SRC_USED: return SRC_USED[sid][0] + suffix, SRC_USED[sid][1]
+    return base + suffix, f'https://fred.stlouisfed.org/series/{sid}'
 
 def ny_done(d):
     now = dt.datetime.now(NY)
@@ -162,14 +235,14 @@ def item_daily(key, sid, name, unit, fmt, board_key=''):
     rows = fred(sid, (NOW - dt.timedelta(days=60)).strftime('%Y-%m-%d'))
     (d, v), (pd_, pv) = last2(rows)
     return dict(key=key, board_key=board_key, name=name, value=v, unit=unit, as_of=d, prev_value=pv, prev_as_of=pd_,
-                text=fmt(v, d), source=f'FRED {sid}', url=f'https://fred.stlouisfed.org/series/{sid}')
+                text=fmt(v, d), **dict(zip(('source', 'url'), src(sid, f'FRED {sid}'))))
 
 def item_unrate():
     rows = fred('UNRATE', (NOW - dt.timedelta(days=200)).strftime('%Y-%m-%d'))
     (d, v), (pd_, pv) = last2(rows)
     return dict(key='us_unemp', board_key='us_unemp', name='미국 실업률(계절조정)', value=v, unit='%', as_of=d[:7],
                 prev_value=pv, prev_as_of=(pd_ or '')[:7], text=f'{v:.1f}%({int(d[5:7])}월)',
-                source='FRED UNRATE', url='https://fred.stlouisfed.org/series/UNRATE')
+                **dict(zip(('source', 'url'), src('UNRATE', 'FRED UNRATE'))))
 
 def item_ramp():
     rows = fred('RAMPAIALL', (NOW - dt.timedelta(days=500)).strftime('%Y-%m-%d'))
@@ -188,7 +261,7 @@ def item_ramp():
            f'최신 월 {int(last_d[5:7])}월 {last_v:.2f})')
     return dict(key='ramp_q', board_key='ramp_q', name='Ramp AI Index 분기 증가 폭(최근 2개 분기 평균)', value=round(val, 3),
                 unit='%p', as_of=end_m, prev_value=(round(prev, 3) if prev is not None else ''), prev_as_of='',
-                text=txt, source='FRED RAMPAIALL(완결 분기만 계산)', url='https://fred.stlouisfed.org/series/RAMPAIALL')
+                text=txt, **dict(zip(('source', 'url'), src('RAMPAIALL', 'FRED RAMPAIALL', '(완결 분기만 계산)'))))
 
 def item_elec():
     rows = fred('CUUR0000SEHF01', (NOW - dt.timedelta(days=800)).strftime('%Y-%m-%d'))
@@ -203,8 +276,7 @@ def item_elec():
     gap = '' if newest == d else f' — {int(newest[5:7])}월은 전년 같은 달 원자료가 없어 계산 불가'
     return dict(key='elec_cpi', board_key='elec_cpi', name='미국 전기요금 CPI 전년비(계절조정 전)', value=round(v, 2), unit='%',
                 as_of=d, prev_value=(round(pv, 2) if pv is not None else ''), prev_as_of=pd_ or '',
-                text=f'{sgn(v)}%({int(d[5:7])}월){gap}', source='FRED CUUR0000SEHF01',
-                url='https://fred.stlouisfed.org/series/CUUR0000SEHF01')
+                text=f'{sgn(v)}%({int(d[5:7])}월){gap}', **dict(zip(('source', 'url'), src('CUUR0000SEHF01', 'FRED CUUR0000SEHF01'))))
 
 def item_sox():
     rows = yahoo('^SOX', '2y')
