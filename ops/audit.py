@@ -76,14 +76,35 @@ RUNS_JQ = '.workflow_runs[] | {id,name,path,head_branch,event,status,conclusion,
 RUNS_CAP = 1000   # GitHub actions/runs 는 created 같은 거르기 조건이 있으면 한 번에 최대 1,000개만 돌려준다
 
 
+RUNS_JQ_TC = '(.total_count | {_tc: .}), (' + RUNS_JQ + ')'   # 2026-12-20 U-1220-5: 쪽마다 total_count 도 함께 받음(받은 수와 맞춰 봄)
+MIN_SPAN = dt.timedelta(minutes=15)   # 2026-12-20 U-1220-5: 한도에 닿은 구간을 반으로 나누는 가장 작은 크기
+
+
 def fetch_runs(since, now, get=None):
     """기간 안 실행 목록을 UTC 하루 단위 구간으로 나눠 받아 id 로 겹침 없이 합친다.
     2026-11-29 고침(U-1128-1): 한 번에 받으면 1,000개 한도에 잘려 7일 창 앞부분(11/28 기준 약 7시간)이 빠지고 28일 점검은 약 7일치만 봤다.
-    한 구간이 한도(1,000개)에 닿으면 반으로 나눠 다시 받고, 그래도 닿으면 ERRS 에 적는다(그 구간 일부 빠짐)."""
+    2026-12-20 고침(U-1220-5): 한 구간이 한도(1,000개)에 닿으면 1,000 아래가 될 때까지 되풀이해 반으로 나눈다(가장 작게 15분 — 12/17 09:00~20:59 KST 반 구간이 1,005번이라 한 번 나누기로는 모자랐다).
+    그래도 닿거나, 첫 쪽 total_count 가 받은 수보다 크면 ERRS 에 '몇 번 빠짐'으로 적는다. get(a, b) 은 목록 또는 (목록, total_count) 를 돌려준다."""
     def iso(d): return d.strftime('%Y-%m-%dT%H:%M:%SZ')
     if get is None:
-        def get(a, b): return gh_lines(f'repos/{REPO}/actions/runs?per_page=100&created={iso(a)}..{iso(b)}', RUNS_JQ)
+        def get(a, b):
+            rows = gh_lines(f'repos/{REPO}/actions/runs?per_page=100&created={iso(a)}..{iso(b)}', RUNS_JQ_TC)
+            return [r for r in rows if '_tc' not in r], next((r['_tc'] for r in rows if '_tc' in r), None)
     sec = dt.timedelta(seconds=1)
+
+    def fetch(a, b):
+        res = get(a, b)
+        part, tc = res if isinstance(res, tuple) else (res, None)
+        got = len({r['id'] for r in part})
+        if len(part) >= RUNS_CAP:
+            if b - a >= 2 * MIN_SPAN:
+                mid = a + dt.timedelta(seconds=int((b - a).total_seconds() // 2))
+                return fetch(a, mid) + fetch(mid + sec, b)
+            ERRS.append(f'실행 목록 한도({RUNS_CAP}) — {k(a)}~{k(b)} 일부 빠짐' + (f'({tc - got}번 빠짐)' if tc and tc > got else ''))
+        elif tc is not None and tc > got:
+            ERRS.append(f'실행 목록 — {k(a)}~{k(b)} {tc - got}번 빠짐(total_count {tc} · 받음 {got})')
+        return part
+
     a = since.replace(microsecond=0); end = now.replace(microsecond=0) + sec
     spans = []        # [시작, 끝] — created 범위는 양 끝을 포함하므로 끝은 다음 구간 시작 1초 전
     while a < end:
@@ -91,18 +112,59 @@ def fetch_runs(since, now, get=None):
         spans.append((a, b - sec)); a = b
     seen = {}
     for a, b in spans:
-        part = get(a, b)
-        if len(part) >= RUNS_CAP and b > a:
-            mid = a + dt.timedelta(seconds=int((b - a).total_seconds() // 2))
-            part = []
-            for x, y in ((a, mid), (mid + sec, b)):
-                half = get(x, y)
-                if len(half) >= RUNS_CAP: ERRS.append(f'실행 목록 한도({RUNS_CAP}) — {k(x)}~{k(y)} 일부 빠짐')
-                part += half
-        elif len(part) >= RUNS_CAP:
-            ERRS.append(f'실행 목록 한도({RUNS_CAP}) — {k(a)}~{k(b)} 일부 빠짐')
-        for r in part: seen.setdefault(r['id'], r)
+        for r in fetch(a, b): seen.setdefault(r['id'], r)
     return sorted(seen.values(), key=lambda r: (r['created_at'], r['id']), reverse=True)
+
+
+# 2026-12-20 업그레이드 요청 U-1220-5: 작업 시간 제한(timeout-minutes)에 걸려 끊긴 실행은 GitHub 가 결론을 'cancelled' 로 줘서 실패 수·성공률에서 빠졌다
+# (예: usx 12/19 10:12 깨우기 50423658323 — 45분 제한). 취소된 실행 가운데 1분 넘게 돈 것만, 그리고 그 워크플로(기본 가지 파일)의 가장 짧은 작업 제한
+# (없으면 GitHub 기본 360분)보다 1분 덜 돈 것까지만 골라(시간 초과라면 반드시 그만큼 돌았으므로 빠뜨리지 않음 — 취소 약 2,260건/7일을 다 보지 않으려고)
+# 그 실행 작업의 주석(check-run annotations)에 'exceeded the maximum execution time' 이 있으면 결론을 'timed_out' 으로 바꿔 실패로 센다.
+# 기본 가지가 아닌 실행·파일이 없는 워크플로는 1분 조건만 본다. 확인이 TIMEOUT_CHECK_MAX 건을 넘거나 읽기가 실패하면 ERRS 에 적는다.
+TIMEOUT_MSG = 'exceeded the maximum execution time'
+TIMEOUT_CHECK_MAX = 300
+
+
+def job_timeout_min(path, cache={}):
+    if path not in cache:
+        v = None
+        try:
+            y = yaml.safe_load(open(path, encoding='utf-8')) or {}
+            ts = [j.get('timeout-minutes', 360) for j in (y.get('jobs') or {}).values() if isinstance(j, dict)]
+            ts = [x for x in ts if isinstance(x, (int, float))]
+            v = min(ts) if ts else 360
+        except Exception: v = None
+        cache[path] = v
+    return cache[path]
+
+
+def mark_timed_out(runs):
+    cand = []
+    for r in runs:
+        if r.get('conclusion') != 'cancelled': continue
+        d = mins(t(r.get('run_started_at')), t(r.get('updated_at')))
+        if d is None or d <= 1: continue
+        lim = job_timeout_min(r['path']) if r.get('head_branch') == 'main' and os.path.exists(r['path']) else None
+        if lim is not None and d < lim - 1: continue
+        cand.append(r)
+    if len(cand) > TIMEOUT_CHECK_MAX:
+        ERRS.append(f'시간 초과 확인 — 후보 {len(cand)}건 가운데 최근 {TIMEOUT_CHECK_MAX}건만 봄')
+        cand = sorted(cand, key=lambda r: r['created_at'], reverse=True)[:TIMEOUT_CHECK_MAX]
+    n = 0; fails = 0
+    for r in cand:
+        try:
+            jobs = gh_json(f"repos/{REPO}/actions/runs/{r['id']}/jobs?per_page=50").get('jobs', [])
+            hit = False
+            for j in jobs:
+                if j.get('conclusion') != 'cancelled': continue
+                if any(TIMEOUT_MSG in (a.get('message') or '') for a in gh_json(f"repos/{REPO}/check-runs/{j['id']}/annotations?per_page=50")):
+                    hit = True; break
+            if hit: r['conclusion'] = 'timed_out'; r['cut_by_timeout'] = True; n += 1
+        except Exception as ex:
+            fails += 1
+            if fails <= 3: ERRS.append(f"시간 초과 확인 실패 {r['id']}: {str(ex)[:80]}")
+    if fails > 3: ERRS.append(f'시간 초과 확인 실패 모두 {fails}건')
+    return dict(candidates=len(cand), found=n, check_failed=fails)
 
 
 def t(s):
@@ -433,6 +495,7 @@ def main():
     except Exception as ex:
         # 2026-12-07 업그레이드 요청 U-1207-2: 다시 시도 뒤에도 실패하면 결과 파일을 쓰지 않고(앞 자료 유지) 실패로 끝냄
         print(f'실행 목록 실패 — 결과 파일을 쓰지 않음: {str(ex)[:150]}', flush=True); sys.exit(1)
+    tmo = mark_timed_out(runs)   # 2026-12-20 업그레이드 요청 U-1220-5: 시간 제한에 끊긴 취소 실행 → timed_out(실패)
     # 기본 가지 파일에 없고 기간 안 실행도 없는 워크플로(다른 가지에만 있는 것 포함)도 목록에 넣는다
     api = {}
     try:
@@ -464,7 +527,9 @@ def main():
     cov = coverage(main_files, no_watch)   # 2026-12-06 업그레이드 요청 U-1206-8
     out = dict(generated_at=k(NOW), days=DAYS, since=k(SINCE), repo=REPO,
                summary=dict(workflows=len(wf), active=sum(1 for w in wf if w['runs']), runs=len(runs), runs_first=k(min((t(r['created_at']) for r in runs), default=None)), completed=comp, success=succ, success_rate=pct(succ, comp),
-                            failures=sum(1 for r in runs if r['conclusion'] in BAD), run_minutes=round(sum(w['dur_total'] for w in wf), 1),
+                            failures=sum(1 for r in runs if r['conclusion'] in BAD),
+                            timed_out=sum(1 for r in runs if r['conclusion'] == 'timed_out'), timed_out_check=tmo,   # 2026-12-20 U-1220-5: 시간 제한에 끊긴 실행 수(실패에 포함)
+                            run_minutes=round(sum(w['dur_total'] for w in wf), 1),
                             flagged_workflows=sum(1 for w in wf if w['flags']), stale_data=sum(1 for f in fresh if f.get('stale')),
                             unwatched=len(cov['unwatched']), readme_missing=len(cov['readme_missing'])),
                systems=sys_sum, workflows=sorted(wf, key=lambda w: (-len(w['flags']), -(w['runs'] or 0))), freshness=fresh,

@@ -20,6 +20,7 @@ on:
 permissions:
   contents: write
   actions: write
+  checks: read   # 2026-12-20 U-1220-5: 시간 제한에 끊긴 실행을 가리려고 작업 주석(check-run annotations)을 읽기만 함
 concurrency:
   group: ops-audit
 jobs:
