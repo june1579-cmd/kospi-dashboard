@@ -2,6 +2,64 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-20 20:49~21:03 KST · run:stockpat-rt · upgrade:U-1220-3 · upgrade:U-1220-5 · upgrade:U-1220-6 · 종목 패턴 실시간 / 업그레이드 3건
+
+- **열린 요청 6건**: 고장 요청 run:stockpat-rt(먼저) · 업그레이드 U-1220-3·5·6·7·8(모두 created 12-20 13:16, 대기열 순서). 한 회차 최대 3건이라 U-1220-3·5·6 만 함 — U-1220-7(Cloudflare 사용량)·U-1220-8(가지 정리 남은 몫)은 다음 회차. 모의투자 연구소 항목 없음.
+
+### run:stockpat-rt · 종목 패턴 실시간 실패(12/18 20:00) — 나흘째 열림
+- **문제·원인**: 그대로 — 실행 50244303624 의 GitHub 러너 종료. 아침 회차 뒤 stockpat-rt 실행 없음(일요일), 새 실패 없음.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `stockpat-rt.yml` · `stockpat/` 코드 | 그대로 | 수정 없음(고칠 코드 없음) |
+| 다시 돌리기 | — | 하지 않음(지난 시간대 · 주말) |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+| 수리 요청 `run:stockpat-rt` | 열림 | 열림 — 12/21(월) 08:01 실행이 성공하면 감시가 닫음 |
+
+### U-1220-3 · 연휴·늦은 개장 날 감시 거짓 경보 2곳
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `watchdog.py` stale:stocks | `max_h=80`(주말만 넘김 — 12/24 저녁→12/28 저녁 96시간, 12/30→1/4 120시간이면 거짓 '멈춤') | `max_h=128`(다른 age 줄과 같음) · 날짜·이유 주석 |
+| 128 미만 age 줄(ai 30 · ai-board 30 · kis-token 30 · usk 40) | 그대로 | 수정 없음 — ai-board·kis-token 은 매일 예약, usk 는 평일 예약(휴장일 확인 없이 돎)·주말 시간 뺌이라 휴장일에도 갱신됨 |
+| `watchdog.py` check_rt 시작 | 거래일 09:10 고정 | `rt_start()`: `pkg/holidays_kr.json` short_sessions 날은 (deriv_open·open 이른 시각 + 10분) — 2027-01-04 09:55 · 11/19 꼴 10:10, 그 밖 09:10 |
+| `cfclock/worker.js` rtCheck | 평일 09:09~15:27 고정(휴장일 표 안 읽음) | 휴장일 표·short_sessions 를 배포 때 묶어 넣음(`import … holidays_kr.json` — 3분마다 GitHub 에서 읽지 않음). 휴장일 '장중 아님(휴장일)', 늦은 개장일은 같은 식(`rtStart`)으로 시작 |
+| `.github/workflows/cfclock-deploy.yml` paths | `cfclock/**` · 자기 파일 | + `pkg/holidays_kr.json`(표가 바뀌면 다시 배포) |
+| `cfclock/test.mjs` | — | 12/25 10:00 복구 안 함 · 1/4 09:20 복구 안 함 · 1/4 10:05 감시(복구 1) · 12/21 09:09 평소대로 감시 |
+| 복구 횟수·간격·SLOTS·cron·카톡 문구·nightCheck·수집기 | 그대로 | 수정 없음(do 의 '하지 말 것') |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+
+- **커밋**: c4fd2c8.
+- **확인**: `node test.mjs` — 고치기 전과 비교해 기존 줄 결과 모두 같음, 새 줄 4개 기대대로. `wrangler deploy --dry-run` 으로 표가 묶여 들어감을 확인(1/4 줄·deriv_open). cfclock-deploy 50621461481 성공(Uploaded·Deployed). `watchdog.py` rt_start: 1/4 09:55 · 11/19 10:10 · 12/21 09:10, 12/25 trading_day False.
+- **남은 확인(check)**: 12/28 04:37~20:37·1/3~1/4 감시에 stale:stocks 없음 · 1/4 09:09~09:54 rt-test 'relay' 복구 0번·'지금판 멈춤' 카톡 0통(1/5 점검).
+
+### U-1220-5 · 점검 숫자(ops/audit.py) 빈틈 2개
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| 시간 제한에 끊긴 실행 | 결론 'cancelled' 라 SKIP — 실패·성공률에서 빠짐 | `mark_timed_out()`: 1분 넘게 돈 취소 실행 가운데 그 워크플로 가장 짧은 작업 제한(없으면 360분)−1분 이상 돈 것만(시간 초과면 반드시 그만큼 돎 — 빠뜨림 없이 확인 수만 줄임) 작업 주석에 'exceeded the maximum execution time' 이 있으면 `timed_out`(실패). 기본 가지가 아닌 실행은 1분 조건만. summary 에 `timed_out`·`timed_out_check` |
+| 실행 목록 1,000 한도 | 하루 구간이 닿으면 반으로 한 번만 | 1,000 아래가 될 때까지 되풀이해 반으로(가장 작게 15분). 그래도 닿거나 total_count > 받은 수면 errors 에 'N번 빠짐' |
+| `.github/workflows/ops-audit.yml` | permissions contents·actions | + `checks: read`(주석 읽기만 — 실행 토큰이 주석 API 를 읽는 데 필요해 한 줄 더함) |
+| 성공률 식의 다른 부분·분류·최신성·예약 지킴률 · watchdog.py 30분 기준 | 그대로 | 수정 없음(do 의 '하지 말 것') |
+
+- **커밋**: ffe0d3f(+ ops/trigger.txt 09ce2d3 로 다시 돌림).
+- **확인**: 가짜 구간 시험(분당 0.5·1.4·3개 누락 0, 70개면 '빠짐' 적힘, 목록만 돌려주는 옛 꼴도 동작) · 실제 7일 취소 실행 후보 7건 확인 8초. ops-audit 50621722699 성공(약 6분, 제한 20분): `errors` [] · `summary.timed_out` 1(usx 50423658323 — usx by_result timed_out 1) · 선물옵션 failures 1 · unwatched 0. 실행 수 7,866(창이 12:21 → 20:54 로 옮겨 7,884 와 바로 비교는 안 됨, 12/17 구간 '일부 빠짐' 줄은 없어짐).
+
+### U-1220-6 · 성공으로 끝나 감시에 안 걸리는 수집 실패 2곳
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| 미국 돈의 흐름 항목 실패 | 감시 없음(화면을 열어야 앎) | `src:money-us`(수리 요청): `docs/money-us/data/money_us.json` delayed 가운데 '확인 불가', 또는 stale 이면서 마지막으로 받은 때(`collected`)가 24시간 넘은 항목. `fail_at` 은 실패할 때마다 새로 적혀 처음 실패 시각이 남지 않아 `collected` 로 잼 |
+| 실시간·선물 원문 릴리스 | 감시 없음 | `stale:rtrec`·`stale:futrec`(알림만): 어제가 거래일이면 08:40 뒤 `rtrec-YYYY-MM` 에 `un_<어제>_*`, `futrec-YYYY-MM` 에 `fx_<어제>_*` 가 있는지 자산 이름만 봄(내용 안 받음). 휴장일 다음 날·08:40 전은 앞 상태 유지 |
+| 수집기·워크플로 올리기 단계·깨우기 대상·카톡 틀·기존 감시 줄 | 그대로 | 수정 없음(do 의 '하지 말 것') |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+
+- **커밋**: f1f8035.
+- **확인**: 시험(저장소에 안 올림) — 지금 7개 ok → 없음 · 한 항목 stale·collected 49시간 전 → 알림 글 · 4시간 전 → 없음 · '확인 불가' → 알림 · 12/18·12/19 09:00 원문 있음 · 12/19 08:00·12/20·12/26 안 봄 · 릴리스가 아직 없는 달(1/5) → 알림. 감시 손 실행 50621894714 성공('확인 불가 0개', 새 열림 0) · ops-audit unwatched 0.
+- **남은 확인(check)**: 12/22 08:40 뒤 감시에서 12/21 원문 '있음'.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| 수리 요청 `upgrade:U-1220-3·5·6` | 열림 | `ops/upgrade_queue.json` 그 항목 done — `ops-sync` 가 뺌 |
+| 수리 요청 `upgrade:U-1220-7·8` | 열림 | 열림 — 다음 회차(한 회차 3건) |
+
 ## 2026-12-20 09:49~10:00 KST · run:stockpat-rt · src:ai · upgrade:U-1219-3 · upgrade:U-1220-1 · 종목 패턴 실시간 / AI 경고판 수집 일부 실패 / 업그레이드 2건
 
 - **열린 요청 4건**: 고장 요청 run:stockpat-rt · src:ai(먼저) · 업그레이드 U-1219-3(대시보드 연구소, created 12-19 22:46) · U-1220-1(created 12-20 08:40) — 둘 다 위험 낮음. 모의투자 연구소 항목 없음.
