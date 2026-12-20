@@ -278,6 +278,47 @@ def check_content():
         bad = fresh and O.get('status') in ('partial', 'fail', 'timeout')
         out['src:occwalls'] = ('미국 옵션 공식 확정 문제', f"미국 옵션 공식 확정(OCC) {O.get('status')}: {(O.get('note') or ' / '.join(O.get('errors') or []))[:120]}" if bad else None)
     except Exception as ex: print('미국 옵션 공식 확정 상태 읽기 실패', ex)
+    # 2026-12-20 업그레이드 요청 U-1220-6: 미국 돈의 흐름 — 수집기는 항목이 실패해도 앞 값을 두고(stale) 성공으로 끝나므로 내용을 본다.
+    # '확인 불가'이거나, stale 이면서 마지막으로 받은 때(collected — fail_at 은 실패할 때마다 새로 적혀 '처음 실패한 때'가 남지 않음)가 24시간 넘은 항목이 있으면 수리 요청.
+    try:
+        M = json.load(open('docs/money-us/data/money_us.json', encoding='utf-8')); bad = []
+        for x in M.get('delayed', []):
+            if x.get('status') == '확인 불가': bad.append(f"{x.get('name') or x.get('id')}({str(x.get('why') or '')[:40]})")
+            elif x.get('status') == 'stale':
+                ref = x.get('collected') or x.get('fail_at')
+                try: old = (NOW - dt.datetime.strptime(str(ref)[:16], '%Y-%m-%d %H:%M').replace(tzinfo=KST)).total_seconds() > 24 * 3600
+                except Exception: old = True
+                if old: bad.append(f"{x.get('name') or x.get('id')}({str(x.get('fail_why') or '')[:40]})")
+        out['src:money-us'] = ('미국 돈의 흐름 수집 일부 실패', f"미국 돈의 흐름 {len(bad)}개 항목을 못 받음: {', '.join(bad[:2])}{' 외' if len(bad) > 2 else ''}" if bad else None)
+    except Exception as ex: print('미국 돈의 흐름 상태 읽기 실패', ex)
+    return out
+
+
+# 2026-12-20 업그레이드 요청 U-1220-6: 그날 호가·체결 원문은 토막 끝에 릴리스(rtrec-YYYY-MM · futrec-YYYY-MM)로 올리는데, 못 올려도 경고만 남기고 성공으로 끝난다.
+# 어제가 거래일이면 오늘 08:40 뒤에 어제 원문이 릴리스에 있는지 자산 이름만 본다(rtrec 에 un_<날짜>_* · futrec 에 fx_<날짜>_* 1개 이상). 알림만(수리 요청 없음).
+# 어제가 휴장일·주말이거나 08:40 전이면 보지 않고 앞 상태를 둔다('__keep__').
+def release_assets(tag):
+    try: rid = gh('api', f'repos/{REPO}/releases/tags/{tag}')['id']
+    except RuntimeError as ex:
+        if '404' in str(ex) or 'Not Found' in str(ex): return []
+        raise
+    names, page = [], 1
+    while page <= 20:
+        rows = gh('api', f'repos/{REPO}/releases/{rid}/assets?per_page=100&page={page}')
+        names += [a.get('name', '') for a in rows]
+        if len(rows) < 100: break
+        page += 1
+    return names
+
+
+def check_rec():
+    y = NOW.date() - dt.timedelta(days=1)
+    keys = {'stale:rtrec': ('rtrec', 'un_', '실시간 원문(★ 종목 통합 호가·체결) 릴리스'), 'stale:futrec': ('futrec', 'fx_', '선물 원문(주식선물 호가·체결) 릴리스')}
+    if not trading_day(y) or (NOW.hour, NOW.minute) < (8, 40): return {k: (v[2], '__keep__') for k, v in keys.items()}
+    out = {}
+    for k, (rel, pre, lab) in keys.items():
+        tag = f'{rel}-{y:%Y-%m}'; have = [n for n in release_assets(tag) if n.startswith(f'{pre}{y.isoformat()}_')]
+        out[k] = (lab, None if have else f"{lab} 빠짐 — {y:%m/%d} {pre}{y.isoformat()}_* 가 {tag} 에 없음 · 토막 끝 올리기 경고 확인")
     return out
 
 
@@ -368,7 +409,10 @@ def main():
     except Exception as ex: wake = {}; errs.append(f'깨우기 장치: 확인 불가({str(ex)[:80]})')
     try: rtc = check_rt()
     except Exception as ex: rtc = {}; errs.append(f'지금판 실시간: 확인 불가({str(ex)[:80]})')
+    try: rec = check_rec()   # 2026-12-20 업그레이드 요청 U-1220-6: 실시간·선물 원문 릴리스(알림만)
+    except Exception as ex: rec = {}; errs.append(f'원문 릴리스: 확인 불가({str(ex)[:80]})')
     extra = [dict(key=k, label=lab, text=txt, repair=True, content=True) for k, (lab, txt) in {**check_content(), **wake, **rtc}.items()]
+    extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in rec.items()]
     for c in RUNS + FRESH + extra:
         try:
             if c.get('content'): txt = c['text']
