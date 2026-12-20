@@ -2102,18 +2102,18 @@
   {
    "id": "U-1220-3",
    "created": "2026-12-20 13:16",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드 · 방어종목 명단 · 코스피 대시보드(지금판)",
    "kind": "고장",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "연휴·늦은 개장 날 감시 거짓 경보 2곳 — 명단 80시간 기준(12/28)·지금판 감시 09:10 고정(1/4)",
    "evidence": "① watchdog.py FRESH 의 stale:stocks 만 max_h=80(주석 '80시간 = 주말(금 저녁 → 월 저녁)을 넘기는 기준', repair=True)이고, 나이 규칙(check_fresh 의 'age')은 달력 시간을 그대로 잼(휴장일 표 안 읽음). 명단 docs/stocks/stocks.json 은 평일 20:3x 에만 갱신(12/14~12/18 커밋 20:30~20:36 KST). 12/25(금)이 휴장이라 12/24 20:3x → 12/28 20:3x = 96시간 → 12/28(월) 04:3x 부터 저녁 갱신 때까지 '멈춤' 알림 + 수리 요청. 12/31·1/1 휴장 때는 12/30 20:3x → 1/4 20:3x = 120시간 → 1/3(일) 04:3x 부터 1/4 저녁까지. 다른 'age' 줄(verdict·money·theme·lead·judge·paper·stockpat·vp 등)은 128시간(주석 '연말 휴장을 넘기는 기준')이라 조용함. 휴장일에 Claude 예약 '통합 명단 매일 갱신'이 커밋을 만드는지는 확인 불가(만들면 알림 없음). ② 지금판 감시: watchdog.py check_rt 는 거래일 09:10~15:25, cfclock/worker.js rtCheck 는 평일 09:09~15:27 로 고정(휴장일 표·short_sessions 안 읽음). 2027-01-04 는 pkg/holidays_kr.json short_sessions 에 개장 10:00·파생 09:45·NXT 프리마켓 없음(U-1219-1, 70ea080). 지금판 값은 체결이 와야 중계에 들어가므로 1/4 09:09~09:45 에는 마지막 값이 정시 시계 기준 150초·감시 기준 300초를 넘김 → 정시 시계가 rt-test 복구를 하루 한도 3번까지 쓰고(두 번째부터 감시를 부름), 감시가 '지금판(실시간) 멈춤' 카톡 + 수리 요청을 낼 것으로 보임(코드 판독 — 그날을 실제로 돌려 본 것은 아님). 12/25 는 감시가 '거래일 아님'으로 넘어가 카톡은 없고 정시 시계의 복구 헛실행 3번만 남음(설계 주석 '하루 3번까지 — 휴장일에 헛돌지 않게'). 감시·정시 시계·깨우기가 생긴 뒤 평일 휴장은 12/25 가 처음(직전 평일 휴장 10/09).",
    "do": "① watchdog.py: stale:stocks 의 max_h 80 → 128(다른 줄과 같은 기준, 주석도 고침). 128 미만인 다른 'age' 줄(stale:ai 30 · stale:ai-board 30 · stale:kis-token 30 · stale:usk 40)은 주말·휴장에도 갱신되는지 확인만 하고, 휴장일에 안 도는 것이 있으면 같은 꼴로 맞춤. ② watchdog.py check_rt: 그날이 short_sessions 에 있으면 감시 시작을 (deriv_open·open 가운데 이른 시각 + 10분)으로, 없으면 지금처럼 09:10. cfclock/worker.js rtCheck: 같은 표로 휴장일은 '장중 아님', short_sessions 인 날은 시작 시각을 같은 식으로(표를 3분마다 GitHub 에서 읽지 않게 — 배포 때 넣어 두거나 하루 한 번만 읽기, 방법은 수리 에이전트가 고름). cfclock/test.mjs 에 12/25 10:00(휴장 — 복구 안 함) · 1/4 09:20(아직 장 전 — 복구 안 함) · 1/4 10:05(감시 시작) 줄을 더하고 cfclock-deploy 로 배포. 하지 말 것: 복구 횟수(3번)·간격·SLOTS 의 다른 칸·GitHub 예약(cron)·카톡 문구 바꾸기, 야간 감시(nightCheck) 고치기(휴장일 밤 헛실행 3번은 설계 한도 — 바꾸려면 따로 승인), 수집기(reach/rt.py)·판 계산 고치기.",
    "check": "① 12/28(월) 04:37~20:37 감시에 stale:stocks 가 없음(report/watchdog.md·state/repair_request.json), 1/3~1/4 도 같음. ② cfclock/test.mjs 새 줄 3개 통과·cfclock-deploy 성공, 1/4(월) 09:09~09:54 에 rt-test 'relay' 복구 실행 0번·'지금판(실시간) 멈춤' 카톡 0통, 그날 10:00 뒤 지금판 값 정상. 평소 거래일(12/21~12/24)의 09:09 감시 시작과 복구 동작은 그대로. 확인 날짜: 12/28 · 2027-01-04(1/5 점검이 봄).",
    "effect": "연휴 뒤 거짓 '멈춤' 알림·수리 요청 0(막지 않으면 12/28 약 16시간, 1/3~1/4 약 40시간 열림), 1/4 아침 거짓 '지금판 멈춤' 카톡 0, 복구 3번 한도가 진짜 장중 몫으로 남음.",
-   "result": "",
-   "updated": ""
+   "result": "① watchdog.py stale:stocks max_h 80→128(주석 고침). 128 미만 age 줄 ai·ai-board·kis-token(매일 예약)·usk(평일 예약, 주말 시간 뺌)은 휴장일에도 돎 → 그대로. ② watchdog.py rt_start: short_sessions 날은 (deriv_open·open 이른 시각+10분) — 1/4 09:55·11/19 꼴 10:10, 그 밖 09:10. cfclock/worker.js: pkg/holidays_kr.json 을 배포 때 묶어 넣음(3분마다 읽지 않음, cfclock-deploy paths 에 표 추가) — 휴장일 '장중 아님', 늦은 개장일 같은 식. test.mjs 새 줄 4개(12/25 10:00 복구 안 함 · 1/4 09:20 안 함 · 1/4 10:05 감시 · 12/21 09:09 그대로) 통과, 기존 줄 결과 같음. cfclock-deploy 50621461481 성공(배포됨). 커밋 c4fd2c8. 남은 확인: 12/28·1/3~1/4 stale:stocks 없음, 1/4 09:09~09:54 복구 0번(1/5 점검).",
+   "updated": "2026-12-20 21:02"
   },
   {
    "id": "U-1220-4",
@@ -2134,34 +2134,34 @@
   {
    "id": "U-1220-5",
    "created": "2026-12-20 13:16",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "점검 숫자(ops/audit.py) 빈틈 2개 — 시간 제한에 끊긴 실행을 실패로 세지 않음 · 실행 1,000번 넘는 구간이 빠짐",
    "evidence": "① ops/audit.py 36~37줄: BAD = failure·timed_out·startup_failure, SKIP 에 cancelled. 작업 시간 제한(timeout-minutes)에 걸려 끊긴 실행은 GitHub 가 결론을 'cancelled' 로 주므로 실패 수·성공률에서 빠짐. 실제 사례: usx 12/19 10:12 깨우기 50423658323 이 45분 제한에 끊겼는데(실행 주석 'The job has exceeded the maximum execution time of 45m0s') audit_7d(12/20 12:21)는 선물옵션 175/175·7일 실패 8로 셈. watchdog.py timed_out()(179~192줄)은 '30분 넘게 돌다 취소'만 잡아, 제한이 30분 미만인 작업(ai-board 15분·verdict 20·theme 20·money-us 15·bestfit 25·web-gate 12 등)은 감시도 못 봄. ② audit.py 실행 목록 받기(80~104줄)는 UTC 하루 구간이 1,000에 닿으면 반으로 한 번만 나눔 → 12/17 09:00~20:59(KST) 반 구간이 다시 1,000에 닿아 '일부 빠짐'(audit_7d·audit_28d errors — 12/19·12/20 같은 줄). 그 구간 실제 실행은 1,005번(3시간 토막 265·156·357·227 — gh api 로 셈), 12/18 같은 구간은 997번이라 다음 바쁜 날 또 남. 7일 실행 7,884번 가운데 web-gate 2,006·ops-hub 1,325·pages-build-deployment 1,243·datahub 1,024 가 71%.",
    "do": "ops/audit.py 만 고침. ① 취소된 실행 가운데 시간 제한에 끊긴 것을 가려 timed_out 으로 셈 — 1분 넘게 돈 취소 실행만 골라(취소는 7일 약 2,260건이라 전부 보지 않음) 그 실행의 주석(check-run annotations)에 'exceeded the maximum execution time' 이 있으면 실패로. 요약(summary)에 timed_out 수를 따로 적음. ② 구간이 1,000에 닿으면 1,000 아래가 될 때까지 되풀이해 반으로 나눔(가장 작게 15분), 그래도 닿거나 첫 쪽 total_count 와 받은 수가 다르면 errors 에 '몇 번 빠짐'으로 적음. 하지 말 것: 성공률 식의 다른 부분·시스템 분류·최신성 기준·예약 지킴률 식 바꾸기, watchdog.py 고치기(감시 쪽 30분 기준은 이 항목 밖).",
    "check": "고친 뒤 ops-audit 한 번(ops/trigger.txt 첫 줄 7): audit_7d.json errors 가 비고, summary.runs 가 지금 7,884 에서 빠졌던 만큼 늘어남(12/17 구간이 7일 창 안인 12/24 09시 전까지), usx 50423658323 이 workflows 의 usx by_result 에 timed_out 1 로 잡혀 선물옵션 failures 1(그 실행이 7일 창 안인 12/26 10시 전까지 — 지나면 audit_28d 로 확인). ops-audit 걸린 시간이 제한 20분 안(지금 약 8분).",
    "effect": "실패 수가 실제와 맞음(시간 초과 0 → 실제 수, 이번 주 1건), 바쁜 날 실행 누락 0 — 24시간 실행 수를 매일 점검이 손으로 다시 세지 않아도 됨.",
-   "result": "",
-   "updated": ""
+   "result": "ops/audit.py: ① 1분 넘게 돈 취소 실행 가운데 그 워크플로 가장 짧은 작업 제한−1분 이상 돈 것만(시간 초과면 반드시 그만큼 돎 — 빠뜨림 없음) 작업 주석에 'exceeded the maximum execution time' 있으면 timed_out(실패), summary.timed_out·timed_out_check 추가. ② 1,000 에 닿으면 반으로 되풀이(가장 작게 15분), 그래도 닿거나 total_count>받은 수면 errors 'N번 빠짐'. ops-audit.yml 에 checks: read(주석 읽기용) 한 줄. 확인: ops-audit 50621722699(약 6분) errors 0 · timed_out 1(usx 50423658323, usx by_result timed_out 1) · 선물옵션 failures 1 · 후보 7건 · unwatched 0. 커밋 ffe0d3f.",
+   "updated": "2026-12-20 21:02"
   },
   {
    "id": "U-1220-6",
    "created": "2026-12-20 13:16",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "수리 에이전트",
    "system": "돈의 흐름(미국) · 관심 100칸 · 선물 입출강도 연구",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "성공으로 끝나 감시에 안 걸리는 수집 실패 2곳에 감시 줄 넣기 — 미국 돈의 흐름 항목 실패 · 실시간 원문(릴리스) 올리기 실패",
    "evidence": "① money_us/collect.py 338~359줄: 항목 7개마다 받기에 실패하면 status 를 'stale'(앞 값 유지 + fail_at·fail_why) 또는 '확인 불가'로 적고 0 으로 끝남 → 워크플로는 성공. watchdog.py 의 내용 감시는 src:ai·src:fo·src:uswalls·src:occwalls 넷뿐이라 미국판은 화면을 열어야 앎. 지금은 7개 모두 ok(docs/money-us/data/money_us.json built 12/19 08:26). ② 그날 호가·체결 원문은 토막 끝에 릴리스(rtrec-YYYY-MM · futrec-YYYY-MM)에 3번 올려 보고 안 되면 '::warning::' 만 남기고 성공으로 끝남(watch-rt.yml 155~161줄, intraday-flow.yml 113~134줄). 이 원문을 읽는 fut-study 는 '기록 없음(휴장·수집 안 됨)'이면 건너뛰고 성공(fut-study.yml 78줄), 토요일 고점·저점 고정 후보 검증(Claude)도 '자료 있는 날'만 봄 → 원문이 빠진 날이 조용히 사라짐. 릴리스 자산은 audit 최신성 35줄·감시 FRESH 24줄·자료 수집 목록 어디에도 없음. 지금 12/18 원문은 있음(rtrec-2026-12 에 un_2026-12-18_* · futrec-2026-12 에 fx_2026-12-18_*·flowfut_2026-12-18_*). ③ 참고(이 항목에서 고치지 않음): 1/1 '그해 조합 뽑기'(fpanic-yearly)는 GitHub 예약 두 번(1/1 06:07·1/3 06:07)뿐이고 깨우기 대상에서 일부러 뺀 것(ops/wake/targets.json '1년 1번') — 감시 run:fpanic-yearly 는 실패만 보고 '안 옴'은 못 봄. 업그레이드 에이전트가 1/2 매일 점검에서 직접 확인(ops/followups.json).",
    "do": "watchdog.py 에 감시 줄만 더함. ① 내용 감시 src:money-us — money_us.json 의 delayed 가운데 status 가 '확인 불가'이거나, 'stale' 이면서 fail_at 이 24시간 넘은 항목이 있으면 알림(수리 요청 엶, 항목 이름·fail_why 한 줄). ② 거래일 다음 날 아침(08:40 뒤) 전 거래일 원문이 릴리스에 있는지 — rtrec-YYYY-MM 에 un_<날짜>_* 1개 이상, futrec-YYYY-MM 에 fx_<날짜>_* 1개 이상(자산 이름만 봄, 내용은 받지 않음). 없으면 stale:rtrec · stale:futrec 알림(수리 요청 없이 알림만, 힌트 '토막 끝 올리기 경고 확인'). 휴장일 다음 날은 보지 않음(trading_day). 하지 말 것: 수집기·워크플로의 올리기 단계·깨우기 대상·카톡 문구 틀 바꾸기, 기존 감시 줄 고치기.",
    "check": "다음 감시(매시 37분) 로그에 새 줄 3개가 문제없이 지나가고 report/watchdog.md 에 새 열림 없음(지금 미국판 7개 ok·12/18 원문 있음). 시험(저장소에 올리지 않음): money_us.json 사본의 한 항목을 stale·fail_at 이틀 전으로 바꿔 넣으면 알림 글이 나옴. 12/21(월) 원문이 12/22 08:40 뒤 감시에서 '있음'. ops-audit 뒤 coverage.unwatched 0 그대로.",
    "effect": "미국 공식 자료 수집 실패·실시간 원문 빠짐을 다음 날 아침 안에 앎(감시 0곳 → 2곳). 주간 고점·저점 검증과 선물 연구의 날 수가 조용히 줄어드는 일을 막음.",
-   "result": "",
-   "updated": ""
+   "result": "watchdog.py 감시 줄 3개: src:money-us(수리 요청 — '확인 불가' 또는 stale 이면서 collected 가 24시간 넘음. fail_at 은 실패마다 새로 적혀 처음 실패 시각이 안 남아 collected 로 잼) · stale:rtrec·stale:futrec(알림만 — 어제가 거래일이면 08:40 뒤 un_/fx_<어제>_* 자산 이름 확인, 휴장일 다음 날·08:40 전은 안 봄). 시험: 지금 7개 ok → 없음 · stale 49시간·확인 불가 → 알림 · stale 4시간 → 없음 · 12/18·12/19 원문 있음 · 릴리스 없는 달 → 알림. 감시 손 실행 50621894714 성공(확인 불가 0, 새 열림 0) · ops-audit unwatched 0. 커밋 f1f8035. 남은 확인: 12/22 08:40 뒤 12/21 원문 '있음'.",
+   "updated": "2026-12-20 21:02"
   },
   {
    "id": "U-1220-7",
