@@ -182,6 +182,7 @@ def main():
     except Exception as e:
         WK = []; print("위클리 종목 마스터 실패", repr(e)[:120], flush=True)
     last_prog = last_opt = 0.0; n_err0 = k.errors
+    opt_q = []; OPT_SLICE = 8                                           # 2026-12-14 연구소: 옵션은 대기 줄에서 바퀴마다 8건씩(66건 ≈ 9바퀴 ≈ 45~60초)
     fs_, ws = side("spread", ["ts", "kind", "code", "cp", "K", "exp", "bid", "ask", "bid_q", "ask_q"]); last_sp = time.time() - 30.0; n_sp = 0
     def _exp_date(kind, ex):                                            # 만기 표기 → 날짜(월물 202612 = 둘째 목요일 · 위클리 2612W1 = 그 달 n 번째 목요일(목)·월요일(월))
         try:
@@ -208,22 +209,33 @@ def main():
             wx.writerow([tn.strftime("%H:%M:%S"), f.get("oi"), f.get("oi_chg")] + [sp.get(x) for x in XK])
             if time.time() - last_prog >= 30:
                 pr = program_now(k); wp.writerow([tn.strftime("%H:%M:%S")] + [pr.get(x) for x in PK]); last_prog = time.time()
-            if time.time() - last_opt >= 60 and (f.get("cur") or last_fut):
-                last_opt = time.time(); F = f.get("cur") or (last_fut or {}).get("cur"); ts = tn.strftime("%H:%M:%S")
-                g0 = k.gap; k.gap = 0.12                                    # 옵션 45건을 빨리 받고 5초 수집으로 돌아가도록 이때만 간격을 줄인다
+            # 2026-12-14 대시보드 연구소(lab/20261214-flow-opt-slice): 옵션 66건(월물·위클리 목·월 × 등가격 ±5 × 콜·풋)을 한 바퀴에 몰아 받던 것을
+            # 대기 줄에 넣고 바퀴마다 OPT_SLICE 건씩 나눠 받는다. 몰아 받는 바퀴가 18~90초 걸려 그동안 5초 수급 기록이 멈췄다
+            # (12/14 _x 의 30초 넘는 멈춤 115번 가운데 111번이 옵션 받는 바퀴에서 시작 — 12/11 50번 중 49번, 12/04 8번 중 8번).
+            # 옵션 목록을 새로 만드는 주기(60초)·건수(66)·받는 종목은 그대로 — 한 종목이 다시 받히는 간격만 바퀴 수에 따라 60초 안팎으로 퍼진다.
+            # 읽는 쪽 reach/intra.py live_opt 는 종목(code)마다 그 시각 직전 마지막 값을 쓰므로 종목마다 시각이 달라도 그대로 읽힌다.
+            if not opt_q and time.time() - last_opt >= 60 and (f.get("cur") or last_fut):
+                last_opt = time.time(); F = f.get("cur") or (last_fut or {}).get("cur")
                 for kind in ("om", "owt", "owm"):                                # 시세판은 먼 행사가 100개만 줘서(12/01 시험) 종목 마스터의 등가격 근처를 하나씩 받는다
                     g = [x for x in WK if x[0] == kind]
                     if not g: continue
                     e0 = min(x[4] for x in g); g = [x for x in g if x[4] == e0]                                # 가장 가까운 만기
                     ks = sorted({x[3] for x in g}, key=lambda v: abs(v - F))[:11]          # 등가격 위아래 5개씩
-                    for kk, sc, cp, K, ex in [x for x in g if x[3] in ks]:
+                    opt_q.extend((kind, sc, cp, K, ex) for kk, sc, cp, K, ex in g if K in ks)
+            if opt_q:
+                ts = tn.strftime("%H:%M:%S"); g0 = k.gap; k.gap = 0.12           # 이 몇 건만 빨리 받고 5초 수집으로 돌아가도록 이때만 간격을 줄인다
+                try:
+                    for _ in range(min(OPT_SLICE, len(opt_q))):
+                        kind, sc, cp, K, ex = opt_q.pop(0)
                         q = opt_now(k, sc); wo.writerow([ts, kind, sc, cp, K, q.get("cur"), q.get("vol"), q.get("oi"), None, q.get("iv"), ex])
-                k.gap = g0
+                finally:
+                    k.gap = g0
         except Exception as e:
             k.gap = max(k.gap, 0.45)
             if n % 120 == 1: print("추가 수집 오류:", repr(e)[:160], flush=True)
         try:                                                            # 2026-12-07 호가 차이 기록(실패해도 다른 수집은 계속)
-            if time.time() - last_sp >= 60 and time.time() - last_opt >= 25 and ((9, 0, 30) <= (tn.hour, tn.minute, tn.second) <= (15, 19, 30) or part == "test"):
+            # 2026-12-14 연구소: 호가 차이는 옵션 대기 줄이 빈 바퀴에서만(전엔 '옵션 뒤 25초' — 옵션 바퀴가 25초를 넘기면 같은 바퀴에 13건이 더 붙었음: 12/14 74번)
+            if time.time() - last_sp >= 60 and not opt_q and ((9, 0, 30) <= (tn.hour, tn.minute, tn.second) <= (15, 19, 30) or part == "test"):
                 last_sp = time.time(); ts = tn.strftime("%H:%M:%S"); g0 = k.gap; k.gap = 0.12
                 try:
                     for ec in ("069500", "122630", "114800", "252670"):
