@@ -105,3 +105,36 @@
 - 과거치: 확인 불가. 실적 발표일 꼬리표는 9번(정해진 발표 일정)과 묶을 수 있음.
 - 무엇을 줄이나: 아침 판의 '갭이 06:00 뒤 사라진 날'(12-18). 이런 날이 얼마나 잦은지부터 셀 것 — out/night_fut.csv 의 야간 끝값 대비 다음 날 시가(gap_next 칸 뜻 확인 필요 — 12-17 줄 −0.16 은 실제 −3.2% 와 안 맞음, 08:25 수집 때 채운 값으로 보임).
 - 판단: 평일 후보로 쌓음. 시험은 검증단 몫(예측 변수) — 출처가 정해진 뒤.
+
+## 2026-12-20 주간 깊은 조사(Fable 5.2) — 공식 쪽·약관을 직접 열어 확인한 것만
+
+조사는 로그인 없는 웹 검색과 공개 문서로만 했고, 실제로 받아 보는 시험은 하지 않았습니다(받아 본 것은 저장소에 이미 있는 값뿐). 열지 못한 것은 "확인 불가"입니다.
+
+### 15. 14번(한국 06:00~08:40 의 미국 소식)의 답 — 새 출처는 없고, **저장소가 이미 받고 있습니다**
+- 저장소 안: `usx`(한국투자 해외 시세, 2026-12-08~, 과거 채우기 11-16~)가 QQQ·SPY·SOXX·NVDA·MU 등 12종목 1분봉을 받고, 화~금 **07:27** 수집이 "정규장 종가 + 애프터마켓 지금까지"를 남김(`usx/data/sessions.csv` 의 `post` 칸 = 애프터마켓 끝 값, 원본 1분봉은 us-bars 가지). 애프터마켓 봉은 뉴욕 19:00(한국 09:00)까지.
+- 12-18 값(직접 읽음): MU 859.81 → 793.20(**−7.75%**) · SOXX −3.15% · NVDA −2.46% · QQQ −0.94%. 24일치(11-16~12-18)에서 SOXX 시간외 |등락| 가운데 0.82% · 2% 넘은 날 3일(11-18 +3.49 · 11-23 +2.59 · 12-18 −3.15).
+- 과거: 24거래일뿐. 한국투자 1분봉은 "적어도 17거래일 전까지"(12-08 변경 내역) — 더 긴 과거는 **확인 불가**.
+- 바깥 무료 출처(약관·문서 직접 확인): 쓸 수 있는 것이 없음.
+  - Stooq: 내려받기 주소가 브라우저 검증 쪽으로 돌려보냄, 공식 규칙 쪽은 열리지 않음 — 확인 불가(https://stooq.com/db/h/).
+  - 야후 차트(ES=F·NQ=F): 공식 문서 없음, 약관이 자동 수집 금지(https://legal.yahoo.com/ie/en/yahoo/terms/otos/index.html). 저장소는 이미 일봉에 야후를 쓰지만 새로 넓히지 않음.
+  - 나스닥 누리집: 약관이 자동 캡처 금지(https://www.nasdaq.com/legal).
+  - CME: 2026-12-12 부터 로그인 없는 10분 늦은 시세가 없어지고 매시 한 번 값만(https://www.cmegroup.com/articles/2026/update-to-our-market-data-online-access-policy.html), 무료 기계용 자료 없음.
+  - Cboe One 유료(월 1,500달러부터 — https://www.cboe.com/us/equities/market_data_services/cboe_one), IEX 는 다음 날 내려받기만 무료.
+  - Twelve Data(저장소에 키 있음): 무료 요금제는 시간외 "No", Pro(월 99달러부터)부터 04:00~20:00(미 동부) 1·5·15·30분봉(https://twelvedata.com/pricing.md · https://support.twelvedata.com/en/articles/5195429-pre-post-market-data). 지수 선물은 문서에서 확인 불가.
+  - Alpha Vantage: 시간외 포함 분봉이 2000-01 부터 있으나 문서에 유료 끝점으로 적힘(https://www.alphavantage.co/documentation/) — 값은 확인 불가.
+- 판단: ① 새 수집 없이 **실패 꼬리표**로 씀 — "그날 아침 미국 시간외 급변(SOXX ±2% 또는 MU·NVDA ±5% 넘음)". ② 예측 변수로는 넘기지 않음 — 같은 생각의 지수 선물판(J-1203-2, 06시 뒤 나스닥선물)이 통과 못 했고, 반도체 시간외는 24일(큰 날 3일)뿐. 150일은 2027-06 무렵. 검증단이 J-1208-U2 에 "06:00~06:30 시간외도 함께 보기"를 이미 덧붙였으므로 그쪽이 볼 때 `usx` 가 자료라는 것만 알림(주간 메모).
+- 유료 제안(값·기대 효과): 과거 시간외 분봉이 필요해지면 Twelve Data Pro 월 99달러(한 달만 써서 과거를 받는 식이 가능한지는 확인 불가). 기대 효과는 **작음** — 지수 선물판이 이미 통과 못 함. 지금은 권하지 않음.
+
+### 16. 대형 반도체 실적 발표 일정(실패 꼬리표·검증단 J-1203-7 '일정 변수'의 자료 후보)
+- 어디서: ① 회사 IR 보도자료 — 마이크론은 4주 전(2026-11-19)에 날짜를 알림(https://investors.micron.com/news/press-release/2026/Micron-Technology-to-Report-Fiscal-First-Quarter-Results-on-December-17-2026/default.aspx). 자료 배포 시각은 알림에 없음(이번엔 16:01 미 동부). ② SEC EDGAR — 무료·열쇠 없음, 회사별 제출 목록(data.sec.gov/submissions/CIK….json)이 실시간에 가깝게 갱신(https://www.sec.gov/page/edgar-application-programming-interfaces-old), 규칙은 초당 10번 안 · User-Agent 에 이름·연락처(https://www.sec.gov/os/accessing-edgar-data).
+- 몇 시에: 미국 장 마감 뒤 16:00~16:10(미 동부) = 한국 06:00~06:10(겨울) · 05:00~05:10(여름). **겨울에는 야간선물 마감(06:00) 뒤라 아침 판 입력에 안 들어감.**
+- 과거: EDGAR 2001년~(전문 검색). 8-K 의 '실적' 항목(2.02) 표시가 목록에 있는지는 **확인 불가**.
+- 한계: EDGAR 는 낸 뒤에야 알 수 있음(미리 아는 날짜는 IR 알림). 나스닥 실적 달력은 약관상 자동 수집 금지.
+- 쓸 곳: 실패 원인 장부의 "그날 새벽 대형 반도체 실적 발표" 꼬리표(마이크론·엔비디아·브로드컴 — 분기마다 3~4번). 예측 변수는 검증단 J-1203-7(자료 대기)이 정함.
+
+### 17. 사실 확인(이번 주 틀림의 '사건' 딱지 — 날짜가 있는 보도)
+- 12-17(미국): S&P500 +3.19% · 나스닥100 +4.4% · 필라델피아 반도체 +8.6% — 반도체 이틀째 반등, 엔비디아 약 +12%(Reuters 전재 https://virginiabusiness.com/us-stocks-surge-as-nvidia-and-chip-stocks-lead-tech-rally/ · https://www.latintimes.com/wall-street-nvidia-ai-rally-micron-slides-603009).
+- 마이크론: 12-17 16:01 자료 배포 · 16:02 8-K, 시간외 16:15 −4.3% → 저녁 5% 넘게 하락, 나스닥100 선물 −0.7%(https://stockanalysis.com/news/mu-q1-fy2027-earnings-beat/ · https://stocktwits.com/news-articles/markets/equity/nasdaq-futures-ease-after-micron-earnings-fail-to-impress-following-strong-ai-bounce-nvda-mu-mrna-goog-in-focus/cNdd5hjRa26). 까닭으로 든 것: 다음 분기 매출 전망이 높은 기대에 못 미침.
+- 12-18(한국): 코스피 5,145.57(−0.16%) 출발 · 종가 −0.06% — 마이크론 전망 실망·외국인 11거래일 순매도(https://news.mtn.co.kr/article/2026121816012076604). 코스피200 시가·야간선물 끝값은 보도에서 못 찾아 저장소 값(788.96 · 814.7)으로만 확인.
+- 12-14 · 12-15(미국): S&P500 −1.15% · −1.30%(AP 전재 — 14일 금리 걱정에 은행주 약세, 15일 AI 수익성·물가·금리 걱정).
+- 12-17 한국 방산주 장 초반 하락 까닭: 찾지 않음 — 확인 불가.
