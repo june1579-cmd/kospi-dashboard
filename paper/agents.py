@@ -35,9 +35,15 @@ def flip(dirn, p): return -dirn if p.get('mode') == '역방향' else dirn
 
 
 # ---------------------------------------------------------------- 장중 도달 확률(16:20판 · 06:50판 · 09:10판)
+def _hb(X, d, b):
+    """그날 결정에 쓸 판 값 — 판을 쓰는 시각 뒤에 만들어진 실제 기록('late')이면 그 시각에 없던 값이라 None(R-50, 2026-12-20)"""
+    h = (X.hits.get(d) or {}).get(b)
+    return None if (h and h.get('late')) else h
+
+
 def _reach_dir(board):
     def f(X, d, p):
-        b = (X.hits.get(d) or {}).get(board)
+        b = _hb(X, d, board)
         if not b: return 0, None
         if p['score'] == '1% 도달 확률 차': s = b['p_up1'] - b['p_dn1']; th = p['th']
         else: s = (b['hi_q50'] + b['lo_q50']) * 10; th = p['th']          # 예상 고가·저가 가운데가 전날 종가에서 치우친 정도(%p × 10)
@@ -61,7 +67,7 @@ def _reach_plans(board, t0):
 
 def _reach_fade(board, t0):
     def f(X, d, p):
-        b = (X.hits.get(d) or {}).get(board)
+        b = _hb(X, d, board)
         if not b: return []
         hi, lo = (b['hi_q90'], b['lo_q10']) if p['q'] == '90% 자리' else (b['hi_q50'], b['lo_q50'])
         mid = (b['hi_q50'] + b['lo_q50']) / 2
@@ -442,7 +448,7 @@ _width = lambda h, w: (h['hi_q90'] - h['lo_q10']) if w == '90% 폭' else (h['hi_
 
 def opt_width_plans(X, d, p):
     """판이 낸 오늘 예상 폭이 지난 N 거래일의 예상 폭 가운데 넓은 쪽이면 양매수, 좁은 쪽이면 양매도(역방향은 거꾸로)"""
-    b, t0 = OB[p['board']]; h = (X.hits.get(d) or {}).get(b)
+    b, t0 = OB[p['board']]; h = _hb(X, d, b)
     if not h: return []
     W = _width(h, p['span']); i = bisect_left(X.dates, d)
     prev = [_width(X.hits[x][b], p['span']) for x in X.dates[max(0, i - p['nd']):i] if (X.hits.get(x) or {}).get(b)]
@@ -473,7 +479,7 @@ def opt_implied_plans(X, d, p):
     순위가 높으면(판이 옵션 값보다 크게 움직인다고 봄) 양매수, 낮으면 양매도. 역방향은 거꾸로. (R-02)"""
     b, t0 = OB[p['board']]; t_in = max(p['t_in'], t0)
     if p['t_out'] <= t_in: return []
-    h = (X.hits.get(d) or {}).get(b)
+    h = _hb(X, d, b)
     if not h: return []
     now = _impl(X, d, t_in, p['dte'])
     if not now or now[0] <= 0: return []
@@ -493,7 +499,7 @@ def opt_implied_plans(X, d, p):
 
 def opt_edge_plans(X, d, p):
     """판이 말한 예상 고가·저가 자리 바깥의 콜·풋을 판다(또는 산다). 그 시각에 이미 자리 밖이면 쉰다."""
-    b, t0 = OB[p['board']]; h = (X.hits.get(d) or {}).get(b); k = X.day('K200', d)
+    b, t0 = OB[p['board']]; h = _hb(X, d, b); k = X.day('K200', d)
     if not h or k is None: return []
     hi, lo = (h['hi_q90'], h['lo_q10']) if p['q'] == '90% 자리' else (h['hi_q50'], h['lo_q50'])
     now = k.at(t0)

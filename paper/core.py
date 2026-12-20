@@ -110,6 +110,9 @@ def simulate(day, side, t_in, t_out, tp_px=None, sl_pct=None, touch_px=None, t_l
                 gross=round(side * (raw_out / raw_in - 1) * 100, 4), cost=round(cost + slip_cost, 4), net=round(gross - cost, 4))
 
 
+HITS_USE = {'eve': 90000, 'pre': 90000, 'post': 91100}   # R-50: 판 값을 그날 처음 쓰는 시각 — 이 시각 뒤에 만들어진 기록은 그날 결정에 쓰지 않음
+
+
 class Data:
     """자료 창고. bars = reach-bars 가지 bars/, pdata = paper-data 가지(레버리지·인버스·종목 분봉), flow = intraday-flow 가지, theme = theme-data 가지"""
 
@@ -222,6 +225,17 @@ class Data:
         s.hits = jload(os.path.join(st, 'hist_hits.json'), {})
         for r in (jload(os.path.join(D, 'reach', 'data', 'hits.json'), {}) or {}).get('rows', []):
             s.hits[r['date']] = {b: {k: v for k, v in x.items() if k in ('src', 'p_up1', 'p_dn1', 'hi_q10', 'hi_q50', 'hi_q90', 'lo_q10', 'lo_q50', 'lo_q90')} for b, x in r.get('boards', {}).items()}
+        # R-50(2026-12-20): 실제 기록 값이 그 판을 쓰는 시각(16:20판·06:50판 09:00 · 09:10판 09:11) 뒤에 만들어졌으면 'late' 표시 — 그날 결정에는 쓰지 않는다
+        #   (2026-12-18 09:10판은 09:20 에 만들어짐). 지난 날 폭 평균 같은 다음 날 쓰임은 그대로. 판 파일이 없으면 지금 표시를 그대로 둔다.
+        for d_, bs in s.hits.items():
+            for b, x in bs.items():
+                if not isinstance(x, dict) or x.get('src') != '기록' or b not in HITS_USE: continue
+                lg = jload(os.path.join(D, 'reach', 'data', 'log', f'{d_}_{b}.json'), None)
+                bt = str((lg or {}).get('built') or '')
+                if len(bt) < 16: continue
+                hm = int(bt[11:13]) * 10000 + int(bt[14:16]) * 100
+                if bt[:10] > d_ or (bt[:10] == d_ and hm >= HITS_USE[b]): x['late'] = bt[:16]
+                else: x.pop('late', None)
         # 통합 결론: 코스피200 1거래일 방향 확률. back 은 과거 재현, log 는 실제 기록(장 열기 전 마지막 값)
         s.verdict = jload(os.path.join(st, 'hist_verdict.json'), {})
         v = jload(os.path.join(D, 'verdict', 'data', 'verdict.json'), {}) or {}
