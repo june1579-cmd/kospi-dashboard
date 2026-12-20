@@ -5,7 +5,7 @@ name: cfclock-deploy
 on:
   push:
     branches: [main]
-    paths: ['cfclock/**', '.github/workflows/cfclock-deploy.yml']
+    paths: ['cfclock/**', '.github/workflows/cfclock-deploy.yml', 'pkg/holidays_kr.json']   # 2026-12-20 U-1220-3: worker.js 가 휴장일·늦은 개장일 표를 배포 때 묶어 넣으므로 표가 바뀌면 다시 배포
   workflow_dispatch:
     inputs:
       test_dispatch: {description: '토큰으로 실제 실행 요청 시험(reach.yml what 값: eve/pre, 비우면 안 함)', default: ''}

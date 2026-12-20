@@ -124,8 +124,9 @@ FRESH = [
     dict(key='stale:usk', br='deriv-research', path='deriv/us/out/dash.json', label='미국·한국 연동 자료(웹판 10절)', rule='age', max_h=40, repair=True, skip_weekend=True),   # 2026-12-09 업그레이드 요청 U-1207-4: 토·일 시간은 빼고 셈(토 07:27 ~ 월 19:27 쉬는 예약이라 주말마다 거짓 경보)
     dict(key='stale:uswalls', br='main', path='uswalls/latest.json', label='미국 옵션 아침 추정(웹판 11절)', rule='us_am', repair=True),
     dict(key='stale:occwalls', br='main', path='uswalls/occ_latest.json', label='미국 옵션 공식 확정(웹판 11절)', rule='us_pm', repair=True),
-    # 2026-11-26 업그레이드 요청 U-1126-1: 방어종목 통합 명단 웹판(stocks-daily 가 매 거래일 갱신). 80시간 = 주말(금 저녁 → 월 저녁)을 넘기는 기준
-    dict(key='stale:stocks', br='main', path='docs/stocks/stocks.json', label='방어종목 통합 명단 웹판', rule='age', max_h=80, repair=True),
+    # 2026-11-26 업그레이드 요청 U-1126-1: 방어종목 통합 명단 웹판(stocks-daily 가 매 거래일 갱신).
+    # 2026-12-20 업그레이드 요청 U-1220-3: 80 → 128시간(다른 'age' 줄과 같은 기준) — 평일 휴장이 끼면 80시간을 넘김(12/24 저녁 → 12/28 저녁 96시간, 12/30 저녁 → 1/4 저녁 120시간). 128시간 = 연말 휴장을 넘기는 기준
+    dict(key='stale:stocks', br='main', path='docs/stocks/stocks.json', label='방어종목 통합 명단 웹판', rule='age', max_h=128, repair=True),
     # 2026-11-29 업그레이드 요청 U-1128-3: 선물·옵션 원자료(fo-dashboard 가 평일 저녁 이어받음). 128시간 = 연말 휴장(12/31·1/1, 수 저녁 → 다음 월 저녁 약 120시간)을 넘기는 기준. 알림만(수리 요청은 열지 않음)
     dict(key='stale:deriv-data', br='deriv-research', path='deriv/data', label='선물·옵션 원자료', rule='age', max_h=128, repair=False, hint='fo-dashboard 의 KRX 이어받기 실행 확인 — 수리 에이전트는 deriv/collect.py·deriv/trigger.txt 를 건드리지 않음'),
     # 2026-11-30 업그레이드 요청 U-1129-4: 장중 분봉 기록 가지(Claude 예약 「장중 분봉 매일 쌓기」 평일 16:13 만 채움). 128시간 = 연말 휴장(12/31·1/1, 수 16시 → 다음 월 16시 120시간)을 넘기는 기준. 알림만(수리 요청은 열지 않음)
@@ -332,11 +333,24 @@ def sync_only():
     return 0
 
 
+# 2026-12-20 업그레이드 요청 U-1220-3: 늦은 개장일(pkg/holidays_kr.json short_sessions — 예: 2027-01-04 개장 10:00·파생 09:45)에는
+# 지금판 감시 시작을 (deriv_open·open 가운데 이른 시각 + 10분)으로 미룬다. 표에 없는 날은 지금처럼 09:10. 정시 시계(cfclock/worker.js rtStart)도 같은 식.
+def rt_start(d):
+    try: ss = json.load(open('pkg/holidays_kr.json', encoding='utf-8')).get('short_sessions', [])
+    except Exception: ss = []
+    for s in ss:
+        if s.get('date') == d.isoformat():
+            hms = [x for x in (s.get('deriv_open'), s.get('open')) if x]
+            if hms:
+                h, m = map(int, min(hms).split(':')); return h * 60 + m + 10
+    return 9 * 60 + 10
+
+
 def check_rt():
     """2026-12-02(사용자 요청 '오류 감시'): 지금판(실시간) 중계의 마지막 값이 장중(평일 09:10~15:25)에 5분 넘게 멈춰 있으면 알린다.
     자동 복구는 정시 시계(cfclock)가 3분마다 한다 — 여기는 그래도 안 풀릴 때 카카오톡으로 알리는 몫."""
     hm = NOW.hour * 60 + NOW.minute; lab = '지금판(실시간 도달 확률)'
-    if not trading_day(NOW.date()) or not (9 * 60 + 10 <= hm <= 15 * 60 + 25): return {'rt:down': (lab, '__keep__')}
+    if not trading_day(NOW.date()) or not (rt_start(NOW.date()) <= hm <= 15 * 60 + 25): return {'rt:down': (lab, '__keep__')}   # 2026-12-20 U-1220-3: 늦은 개장일은 시작을 미룸
     import urllib.request
     try:
         j = json.load(urllib.request.urlopen(urllib.request.Request('https://kospi-rt-relay.june1579.workers.dev/last', headers={'User-Agent': 'kospi-watchdog'}), timeout=15))

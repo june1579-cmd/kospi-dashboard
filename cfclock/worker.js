@@ -2,6 +2,11 @@
 // GitHub 예약(schedule)은 몇 시간씩 늦거나 빠지므로, 정확한 Cloudflare 예약이 정해진 시각에 GitHub 작업 실행을 요청한다.
 // 계산은 GitHub Actions 가 한다. 이 코드는 시각 확인 → 결과·실행 상태 확인 → 필요하면 실행 요청만 한다.
 // 비밀값: GH_TOKEN(이 저장소 Actions 쓰기·Contents 읽기만 되는 토큰)은 Worker 비밀로만 둔다.
+// 2026-12-20 업그레이드 요청 U-1220-3: 휴장일·늦은 개장일 표(pkg/holidays_kr.json)를 배포 때 함께 묶어 넣는다(3분마다 GitHub 에서 읽지 않음).
+// 표가 바뀌면 cfclock-deploy 가 다시 배포한다(그 워크플로의 paths 에 pkg/holidays_kr.json).
+import CAL from "../pkg/holidays_kr.json" with { type: "json" };
+const HOLIDAYS = new Set(CAL.holidays || []);
+const SHORT = Object.fromEntries((CAL.short_sessions || []).map((s) => [s.date, s]));
 const REPO = "june1579-cmd/kospi-dashboard";
 const API = "https://api.github.com/repos/" + REPO;
 
@@ -97,9 +102,18 @@ export async function act(env, task, t) {
 // ---- 지금판(실시간) 감시·자동 복구 (2026-12-02 사용자 요청 "오류 감시")
 // 장중(평일 09:09~15:27) 3분마다 중계의 마지막 값 시각을 본다. 150초 넘게 멈춰 있으면 중계만 따로 돌리는 실행(rt-test relay)을 출발시킨다(하루 3번까지 — 휴장일에 헛돌지 않게).
 // 두 번째 복구부터는 감시(watchdog)도 바로 불러 카카오톡 알림이 나가게 한다.
+// 2026-12-20 업그레이드 요청 U-1220-3: 늦은 개장일(short_sessions)은 감시 시작을 (deriv_open·open 가운데 이른 시각 + 10분)으로 미룸 — 감시(watchdog.py rt_start)와 같은 식. 표에 없는 날은 09:09 그대로.
+export function rtStart(date) {
+  const s = SHORT[date];
+  const hms = s ? [s.deriv_open, s.open].filter(Boolean).sort() : [];
+  if (!hms.length) return "09:09";
+  const [h, m] = hms[0].split(":").map(Number), v = h * 60 + m + 10;
+  return `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
+}
+
 export async function rtCheck(env, ms) {
   const t = kst(ms);
-  if (t.dow === 0 || t.dow === 6 || t.hm < "09:09" || t.hm > "15:27") return [`${t.date} ${t.hm} 지금판 감시: 장중 아님`];
+  if (t.dow === 0 || t.dow === 6 || HOLIDAYS.has(t.date) || t.hm < rtStart(t.date) || t.hm > "15:27") return [`${t.date} ${t.hm} 지금판 감시: 장중 아님${HOLIDAYS.has(t.date) ? "(휴장일)" : t.hm < rtStart(t.date) && t.hm >= "09:09" ? "(늦은 개장일 — " + rtStart(t.date) + "부터)" : ""}`];   // 2026-12-20 U-1220-3
   if (!env.RT) return [`${t.date} ${t.hm} 지금판 감시: 중계 연결(RT) 없음`];
   let age = null, why = "";
   try { const r = await env.RT.fetch("https://rt/last"); const j = await r.json(); age = j && j.ts ? (ms - j.ts) / 1000 : null; if (age === null) why = "값 없음"; }

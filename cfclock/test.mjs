@@ -43,7 +43,10 @@ const mk = (ageSec, ms) => ({ GH_TOKEN: "x", RT: { fetch: async () => new Respon
 for (const [s, age, runs, note] of [["2026-12-02T01:00:00Z", 5, [], "10:00 정상"], ["2026-12-02T01:00:00Z", 400, [], "10:00 멈춤 → 복구 1"],
   ["2026-12-02T04:00:00Z", 400, [{ created_at: "2026-12-02T01:00:10Z", status: "completed", display_title: "rt-test relay" }], "13:00 멈춤 → 복구 2 + 감시"],
   ["2026-12-02T04:00:00Z", 400, [{ created_at: "2026-12-02T03:58:10Z", status: "in_progress", display_title: "rt-test relay" }], "13:00 막 출발함"],
-  ["2026-12-02T04:00:00Z", null, [1, 2, 3].map(() => ({ created_at: "2026-12-02T01:00:10Z", status: "completed", display_title: "rt-test relay" })), "3번 다 씀"], ["2026-12-02T07:00:00Z", 400, [], "16:00 장중 아님"]]) {
+  ["2026-12-02T04:00:00Z", null, [1, 2, 3].map(() => ({ created_at: "2026-12-02T01:00:10Z", status: "completed", display_title: "rt-test relay" })), "3번 다 씀"], ["2026-12-02T07:00:00Z", 400, [], "16:00 장중 아님"],
+  // 2026-12-20 업그레이드 요청 U-1220-3: 휴장일·늦은 개장일(pkg/holidays_kr.json)
+  ["2026-12-25T01:00:00Z", 400, [], "12/25(금) 10:00 휴장 — 복구 안 함"], ["2027-01-04T00:20:00Z", 400, [], "1/4(월) 09:20 늦은 개장일 아직 장 전 — 복구 안 함"],
+  ["2027-01-04T01:05:00Z", 400, [], "1/4(월) 10:05 감시 시작 → 복구 1"], ["2026-12-21T00:09:00Z", 400, [], "12/21(월) 09:09 평소 거래일 — 그대로 감시 → 복구 1"]]) {
   state.runs = runs; log.length = 0; const ms = at(s); const out = await rtCheck(mk(age, ms), ms); console.log("\n#", note); out.forEach(l => console.log(" ", l)); log.filter(l => l.startsWith("POST")).forEach(l => console.log("   ↳", l));
 }
 
