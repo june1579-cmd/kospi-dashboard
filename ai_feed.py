@@ -44,10 +44,56 @@ def get(url, ua=UA, timeout=30, **kw):
             err = e; time.sleep(3 * (i + 1))
     raise err
 
+# 2026-12-20 업그레이드 요청 U-1220-1: 12/19 07:39 부터 FRED 가 GitHub 러너에 403 을 돌려줌(머리글 문제인지 러너 IP 거부인지 가리기).
+# 같은 주소·params 에 머리글만 차례로 바꿔 한 번씩: (가) 지금처럼 머리글 없이 → (나) 이 저장소를 밝힌 UA·Accept text/csv → (다) 파일 맨 위 UA(브라우저).
+# 403 은 다시 시도하지 않고 바로 다음 머리글로(403 이 아닌 오류·시간 초과는 지금처럼 3번 — 그 오류로 항목 실패).
+# 한 실행 안에서 처음 성공한 머리글을 나머지 FRED 항목에 먼저 쓰고, 첫 항목에서 세 가지가 모두 안 되면 나머지 항목은 (가) 한 번씩만.
+FRED_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv'
+FRED_HDRS = [('가', None),
+             ('나', {'User-Agent': 'kospi-dashboard-ai-feed/1.0 (+https://github.com/june1579-cmd/kospi-dashboard)', 'Accept': 'text/csv'}),
+             ('다', {'User-Agent': UA})]
+_FRED = {'pick': None, 'dead': False}
+
+def _is403(e): return isinstance(e, requests.HTTPError) and e.response is not None and e.response.status_code == 403
+
+def _get_h(url, headers, timeout, params):
+    err = None
+    for i in range(3):
+        try:
+            r = requests.get(url, headers=headers, timeout=timeout, params=params)
+            r.raise_for_status(); return r
+        except Exception as e:
+            err = e
+            if _is403(e): break                    # 403 은 쉬지 않고 바로 다음 머리글로
+            time.sleep(3 * (i + 1))
+    raise err
+
+def fred_get(params, timeout=20):
+    if _FRED['dead']:                              # 첫 항목에서 세 가지 모두 안 됨 → (가) 한 번만
+        r = requests.get(FRED_URL, timeout=timeout, params=params); r.raise_for_status(); return r
+    pick = _FRED['pick']
+    order = ([pick] + [h for h in FRED_HDRS if h[0] != pick[0]]) if pick else FRED_HDRS
+    errs = []
+    for n, (name, hdr) in enumerate(order):
+        try:
+            r = _get_h(FRED_URL, hdr, timeout, params)
+        except Exception as e:
+            errs.append((name, e))
+            if _is403(e) or n == len(order) - 1: continue
+            raise                                  # 403 이 아닌 오류(3번 시도 끝) — 지금처럼 그 항목 실패
+        if not pick or pick[0] != name: log(f'FRED 머리글 {name} 로 받음')
+        _FRED['pick'] = (name, hdr)
+        return r
+    if not pick:
+        _FRED['dead'] = True
+        if all(_is403(e) for _, e in errs): log('FRED 403 — 머리글 3가지 모두 거부')
+        else: log('FRED 머리글 3가지 모두 안 됨 — ' + ' · '.join(f'{nm}: {"403" if _is403(e) else repr(e)[:80]}' for nm, e in errs))
+    raise errs[-1][1]
+
 def fred(sid, start):
     """FRED 그래프 CSV → [(date, float)] (빈 값·'.' 은 건너뜀).
-       FRED 는 브라우저 흉내 User-Agent 를 붙이면 응답을 끊는다(2026-11-20 확인) — 기본 헤더로 받는다."""
-    txt = get('https://fred.stlouisfed.org/graph/fredgraph.csv', ua=None, timeout=20, params={'id': sid, 'cosd': start}).text
+       FRED 는 브라우저 흉내 User-Agent 를 붙이면 응답을 끊는다(2026-11-20 확인) — 기본 헤더로 먼저 받고, 403 이면 fred_get 이 머리글을 바꿔 본다."""
+    txt = fred_get(params={'id': sid, 'cosd': start}).text
     rows = list(csv.reader(io.StringIO(txt)))
     out = []
     for r in rows[1:]:
