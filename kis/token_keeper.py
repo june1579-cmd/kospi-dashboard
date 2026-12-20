@@ -3,10 +3,12 @@
 kis-token 워크플로가 돈다: 매일 06:10 KST(정기) + 12:40 KST(보정). 설명은 reach/kis_vault.py.
 
 갱신 규칙(한투: 토큰 유효 1일 · 발급 1분 1회 · 6시간 안 재신청은 같은 토큰을 주면서 알림은 또 감)
-  · 보관함 토큰이 없거나 곧 만료되거나, 다음 06:10 정기 갱신 30분 전보다 먼저 만료되면 '갱신 필요'
-  · 갱신 필요 + (토큰 없음 또는 받은 지 6시간 넘음) → 새로 받는다(알림 1번)
-  · 갱신 필요인데 받은 지 6시간 안이면(작업이 새벽에 대체 발급한 날) 지금은 두고 12:40 보정 때 받는다 → 다음 날부터 다시 06:10 에 맞춰짐
-  · 보통 날: 06:10 에만 받고 12:40 보정은 아무것도 안 함
+  · 2026-12-20 업그레이드 요청 U-1220-4 (가)(사용자 승인): 하루 두 번 갱신 — 06:10·12:40 두 칸 모두 같은 식
+    · 보관함 토큰이 없거나 남은 수명이 18시간 미만이면 '갱신 필요'
+    · 갱신 필요 + (토큰 없음 또는 받은 지 6시간 넘음) → 새로 받는다(알림 1번)
+    · 갱신 필요인데 받은 지 6시간 안이면 지금은 두고 다음 칸(06:10 또는 12:40)에 받는다
+    → 보관함 토큰이 늘 6시간 넘게 남아, 새벽 06:06~06:10 에 돌던 수집 작업이 만료 직전에 먼저 받는 일(대체 발급)이 없어짐.
+      (옛 규칙: 다음 06:10 정기 갱신 30분 전보다 먼저 만료될 때만 갱신 → 갱신 시각과 만료 시각이 겹쳐 평일 새벽마다 대체 발급)
 알림: 06:10 실행이 지난 24시간 '대체 발급'(보관함을 못 써서 작업이 직접 받음)을 찾으면, 또는 갱신이 실패하면 --alert 파일에 카톡 글을 쓴다
       (워크플로가 그 파일이 있을 때만 카카오톡 발송). 보통 날에는 카톡을 보내지 않는다.
 토큰·비밀값은 찍지 않는다.
@@ -24,6 +26,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from reach import kis_vault as V  # noqa: E402
 
 MAIN = dt.time(6, 10)
+MIN_LEFT_H, MIN_AGE_H = 18, 6          # U-1220-4 (가): 남은 수명 18시간 미만이면 갱신 · 받은 지 6시간 안이면 다음 칸으로
+
+
+def decide(tok, left_h, age_h, force=False):
+    """(갱신 필요, 지금 받기) — 토큰 없음·남은 수명 18시간 미만이면 필요, 받은 지 6시간 안이면 미룸(같은 토큰+알림만 옴)"""
+    due = (not tok) or left_h is None or left_h < MIN_LEFT_H
+    now_ = force or (due and (not tok or age_h is None or age_h >= MIN_AGE_H))
+    return due, now_
 
 
 def next_main(t):
@@ -61,8 +71,9 @@ def main():
     issued = V.parse((doc or {}).get('issued_at'))
     age_h = (t - issued).total_seconds() / 3600 if issued else None
     lines.append(f'보관함: {"있음" if tok else "못 씀 — " + why2}' + (f' · 받은 지 {age_h:.1f}시간 · 만료 {exp:%m-%d %H:%M}' if tok and age_h is not None else ''))
-    due = (not tok) or exp < nm - dt.timedelta(minutes=30)
-    if a.force or (due and (not tok or age_h is None or age_h >= 6)):
+    left_h = (exp - t).total_seconds() / 3600 if tok and exp else None
+    due, go = decide(tok, left_h, age_h, a.force)
+    if go:
         reason = '손으로 강제 갱신' if a.force else ('정기 갱신' if tok else f'정기 갱신({why2})')
         try:
             new, nexp = V.issue(key, secret)
@@ -77,9 +88,9 @@ def main():
             rc = 1; lines.append(f'갱신 실패: {e}')
             alert.append(f'· 토큰 갱신 실패({str(e)[:80]}) — 작업들이 각자 받아 한투 알림이 늘 수 있습니다. 다음 실행 때 다시 시도합니다.')
     elif due:
-        lines.append('갱신 필요하지만 받은 지 6시간 안 — 같은 토큰이 오고 알림만 가므로 12:40 보정 때 받음')
+        lines.append('갱신 필요하지만 받은 지 6시간 안 — 같은 토큰이 오고 알림만 가므로 다음 칸(06:10·12:40)에 받음')
     else:
-        lines.append('갱신 필요 없음(다음 정기 갱신까지 유효)')
+        lines.append(f'갱신 필요 없음(남은 수명 {left_h:.1f}시간 ≥ {MIN_LEFT_H}시간)')
 
     if is_main:                                           # 지난 24시간 대체 발급 모아 알리기(06:10 칸 하루 한 번)
         doc2, _ = V.read()
