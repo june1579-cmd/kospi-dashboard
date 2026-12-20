@@ -35,6 +35,12 @@
    "label": "업그레이드 U-1220-7 · 감시·수리·업그레이드",
    "text": "Cloudflare 무료 한도(하루 요청 10만) 사용량을 날짜별 파일로 남기고 80%에 알림 — 장치 5개가 한 한도를 같이 씀 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1220-7(do·check) · 위험 낮음",
    "since": "2026-12-20 13:16"
+  },
+  {
+   "key": "upgrade:U-1220-8",
+   "label": "업그레이드 U-1220-8 · 시험·탐색(일회성) · 대시보드 연구소",
+   "text": "[가지 정리] 판정 끝난 가지 4개 + 곧 7일 차는 2개 지우기 후보 · 임시 조사 가지 scan-tmp(29.5MB) 처리 · 보호 목록 보강 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1220-8(do·check) · 위험 높음 · 사용자 승인됨",
+   "since": "2026-12-20 13:16"
   }
  ],
  "note": "열린 요청이 있을 때만 Claude 수리 에이전트가 일한다(REPAIR_AGENT.md). 문제가 사라지면 watchdog.py 가 지운다. upgrade: 요청은 ops/upgrade_queue.json 에서 끝남으로 바뀌면 빠진다."
