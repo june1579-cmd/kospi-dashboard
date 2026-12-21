@@ -335,6 +335,25 @@ def check_cf():
     return {'cf:usage': (lab, f"Cloudflare 요청 하루 {n:,} — 한도 10만의 {n // 1000}%({r['date']} UTC{'' if r.get('final') else ' 지금까지'}) · 넘으면 중계소·깨우기까지 막힐 수 있음")}
 
 
+# 2026-12-21 업그레이드 요청 U-1221-2: 작업(jobs) 없이 30분 넘게 '대기(queued)'인 실행 — GitHub 에서 멈춘 실행(예: reach 50693973713, 12/21 08:20 만든 뒤 08:47 까지 작업 0개).
+# 판 쓰는 시각 뒤에 늦게 돌아 덮어쓰는 것을 사람이 미리 막도록 수리 요청 stuck:<워크플로 파일 이름>(실행 번호·만든 시각)만 연다 — 스스로 취소·다시 돌리지 않음(수리 에이전트 판단).
+# 다음 감시에서 그 워크플로에 그런 실행이 없으면 닫힘. 목록을 못 받으면 예외 → '확인 불가'만(열린 stuck 요청은 그대로 둠).
+def check_queued(st):
+    out = {k: (v.get('label', k), None) for k, v in st.items() if k.startswith('stuck:')}   # 지금 안 걸리면 닫힘
+    rs = gh('api', f'repos/{REPO}/actions/runs?status=queued&per_page=100').get('workflow_runs', [])
+    hit = {}
+    for r in rs:
+        if (NOW - t(r['created_at'])).total_seconds() < 30 * 60: continue
+        if gh('api', f'repos/{REPO}/actions/runs/{r["id"]}/jobs?per_page=1').get('total_count', 0): continue
+        wf = os.path.splitext(os.path.basename(r.get('path') or ''))[0] or str(r.get('workflow_id'))
+        hit.setdefault(wf, []).append(r)
+    for wf, rows in hit.items():
+        r = min(rows, key=lambda x: x['created_at']); c = t(r['created_at'])
+        more = f' 외 {len(rows) - 1}개' if len(rows) > 1 else ''
+        out[f'stuck:{wf}'] = (f"{r.get('name') or wf} 실행 대기", f"{r.get('name') or wf} 실행 {r['id']}{more} — {c:%m/%d %H:%M} 만든 뒤 {(NOW - c).total_seconds() / 60:.0f}분째 작업 없이 대기(queued) · 스스로 취소·다시 돌리지 않음")
+    return out
+
+
 def check_wake():
     """2026-11-26(U-1126-2): 깨우기 장치(Cloudflare Worker)가 켜져 있으면(ops/wake/active.json) 감시 자신이 최근 3시간 안에 깨워졌는지 본다.
     장치가 멈추면(토큰 만료·Cloudflare 문제) GitHub 예비 예약만 남아 다시 몇 시간씩 늦어지므로 알린다."""
@@ -426,7 +445,9 @@ def main():
     except Exception as ex: rec = {}; errs.append(f'원문 릴리스: 확인 불가({str(ex)[:80]})')
     try: cfu = check_cf()   # 2026-12-21 업그레이드 요청 U-1220-7: Cloudflare 하루 요청 수(알림만)
     except Exception as ex: cfu = {}; errs.append(f'Cloudflare 사용량: 확인 불가({str(ex)[:80]})')
-    extra = [dict(key=k, label=lab, text=txt, repair=True, content=True) for k, (lab, txt) in {**check_content(), **wake, **rtc}.items()]
+    try: stq = check_queued(st)   # 2026-12-21 업그레이드 요청 U-1221-2: 작업 없이 30분 넘게 대기인 실행(수리 요청)
+    except Exception as ex: stq = {}; errs.append(f'대기 실행: 확인 불가({str(ex)[:80]})')
+    extra = [dict(key=k, label=lab, text=txt, repair=True, content=True) for k, (lab, txt) in {**check_content(), **wake, **rtc, **stq}.items()]
     extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in {**rec, **cfu}.items()]
     for c in RUNS + FRESH + extra:
         try:
