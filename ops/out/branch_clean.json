@@ -1,20 +1,13 @@
 {
- "at": "2026-12-20 15:07 KST",
- "run": "50589355199",
+ "at": "2026-12-21 09:53 KST",
+ "run": "50703780067",
  "mode": "지우기",
  "rows": [
   {
-   "name": "lab/20261210-flow-reopen",
-   "approval": "U-1220-8 (a) · 2026-12-20 사용자 승인",
-   "sha": "8eed8af860824a370c458ec1237622fbaab34911",
-   "tag": "archive/lab/20261210-flow-reopen-20261220",
-   "status": "지움"
-  },
-  {
-   "name": "krx-lock-test",
-   "approval": "U-1220-8 (d) · 2026-12-20 사용자 승인",
-   "sha": "3d2d6c075b64874d7f0389cb37e6495b0681a98e",
-   "tag": "archive/krx-lock-test-20261220",
+   "name": "lab/20261208-verdict-nobase",
+   "approval": "U-1220-8 (b) · 2026-12-20 사용자 승인 · 판정(12/13 접음) 뒤 7일 12/20 18:37 지남",
+   "sha": "2ebccf17b87829eeefa764d07e0c0813cffb1642",
+   "tag": "archive/lab/20261208-verdict-nobase-20261221",
    "status": "지움"
   }
  ]
