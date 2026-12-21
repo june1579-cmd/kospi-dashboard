@@ -1,27 +1,31 @@
 {
- "run": "2026-12-21 15:43",
+ "run": "2026-12-21 16:45",
  "tag": "1540",
  "kospi_last": "2026-12-21",
  "kofia_last": "2026-12-18",
  "vkospi_last": "2026-12-18",
  "night_last": "2026-12-21",
- "errors": [],
- "data_line": "정상",
+ "errors": [
+  "수집 실패: pykrx: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "수집 실패: 10_VKOSPI_일별: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "수집 실패: 10b_VKOSPI_KRX화면: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+ ],
+ "data_line": "오류 3건·주의 2건(pykrx 수집, VKOSPI_일 수집 등)",
  "health": {
-  "오류": 0,
+  "오류": 3,
   "정정": 0,
-  "주의": 0,
+  "주의": 2,
   "참고": 1,
-  "정상": 14
+  "정상": 13
  },
  "files": {
   "ai_feed": {
-   "sha256": "079ae92592e77c07173748d2ebaa6b342a418198ba9edbe9784e6403cabc072f",
+   "sha256": "5e4dba4c167eba495e75988f495fbffd60cc9c7b072076b26afb12d4449e5b56",
    "bytes": 2084,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "ee1f9d7aa29ebc7d0ca40c5d62e26b9a0061949b244cee558232fd5742df2553",
+   "sha256": "3e266f82154b1c03cfc3e8b1856bea6c3628987351e19b4fccdd9d58c8d0bc68",
    "bytes": 8802,
    "last_date": "2026-12-20"
   },
@@ -46,7 +50,7 @@
    "last_date": "2026-12-18"
   },
   "am_stats": {
-   "sha256": "51aa903b2309ab70fc48e3027747b36452dd5028f72d3532b8c12129f66da353",
+   "sha256": "b5a105129fd5d802cc5a8fee14c1db5d2f9660eaf8df9acf9ac459c02698f657",
    "bytes": 1262,
    "last_date": "기준일"
   },
@@ -131,8 +135,8 @@
    "last_date": "2026-12-21"
   },
   "fwd": {
-   "sha256": "d2f9c4b15949765ee1bcf74f75b8c375be74f2b8d869953eebdef4f0fe83fe6e",
-   "bytes": 2613,
+   "sha256": "2b64805fe2835062fd44600c14f1cdcb5aab99a1cee1cd57b75e083809a0ab15",
+   "bytes": 2763,
    "last_date": "row"
   },
   "fx_daily": {
@@ -146,8 +150,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "6e4a913098f77a83ac55dc6a92c3b7ba2f4a0e00712fe6fedf63378360753544",
-   "bytes": 2202,
+   "sha256": "fb9bd36b02cbac43c5b6918b5d4f6efe6de5c5e3bf4e91ece2d63213690bacf5",
+   "bytes": 2832,
    "last_date": "ind_lead"
   },
   "ind_now": {
@@ -201,7 +205,7 @@
    "last_date": "2026-12-18"
   },
   "overnight": {
-   "sha256": "b0de7401205e8ea8126cbddad0e02cb0c6c1f336d63b72a3a50cdae112c5cbb3",
+   "sha256": "12ab9914ed8283dfd7011ffff2795fc7a1cdac1bccd7db439b21ac5cc259e84a",
    "bytes": 1182171,
    "last_date": "2026-12-18"
   },
