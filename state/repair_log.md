@@ -2,6 +2,66 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-21 09:49~09:59 KST · run:stockpat-rt · upgrade:U-1220-7 · upgrade:U-1220-8 · upgrade:U-1221-1 · 종목 패턴 실시간 / 업그레이드 3건
+
+- **열린 요청 6건**: 고장 요청 run:stockpat-rt(먼저) · 업그레이드 U-1220-7·8(created 12-20 13:16) · U-1221-1·2·3(created 12-21 08:48). 한 회차 최대 3건이라 created 순으로 U-1220-7·U-1220-8·U-1221-1 — U-1221-2(queued 감시)·U-1221-3(SYSTEM.md)은 다음 회차. by 가 '모의투자 연구소'로 시작하는 항목 없음(U-1221-3 은 '업그레이드 에이전트(매일) · 모의투자 연구소(공조)').
+
+### run:stockpat-rt · 종목 패턴 실시간 실패(12/18 20:00) — 닷새째 열림
+- **문제·원인**: 그대로 — 실행 50244303624 의 GitHub 러너 종료. 오늘(월) 08:01 실행 50692067667(workflow_dispatch, 정시 시계)이 지금 도는 중(in_progress) — 새 실패 없음.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `stockpat-rt.yml` · `stockpat/` 코드 | 그대로 | 수정 없음(고칠 코드 없음) |
+| 다시 돌리기 | — | 하지 않음(오늘 실행이 도는 중) |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+| 수리 요청 `run:stockpat-rt` | 열림 | 열림 — 50692067667 이 성공으로 끝나면 감시가 닫음 |
+
+### U-1220-7 · Cloudflare 하루 사용량 날짜별 파일·80% 알림
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `web-gate/usage.py` | 로그에만 찍음(push·손 실행, 또는 배포 실행이면서 UTC 0~3분) | `--file docs/ops/data/cf_usage.json`: 어제(UTC) final 줄이 없으면 UTC 00:10 뒤 첫 실행이 읽어 `{date,total,by_worker,final,at}` 한 줄(최근 60일). 오늘 값은 5만을 넘은 뒤 1만 단위가 바뀔 때만(final=false). 적을 것도 `--print` 도 없으면 Cloudflare 를 부르지 않음. 로그 줄·80% `::warning::` 그대로 |
+| `.github/workflows/web-gate.yml` 사용량 단계 | `if:` push·손 실행·배포한 실행만 | `if: always()` — 모든 실행에서 돌고, 파일이 바뀐 때만 커밋·4번 재시도 push(git 이름 설정 — 첫 실행 50703734981 이 rebase 이름 없음으로 못 올려 296bba3 로 고침) |
+| `watchdog.py` | Cloudflare 감시 없음 | `cf:usage`(알림만, 수리 요청 없음): 어제·오늘(UTC) total ≥ 80,000 이면 'Cloudflare 요청 하루 N — 한도 10만의 N%' |
+| Worker 코드·관문 동작·cron·비밀값·총괄 웹판 화면 | 그대로 | 수정 없음(do 의 '하지 말 것') |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(자료 파일만 docs/ops/data 에 더함) |
+
+- **커밋**: 152ecd2 · 296bba3.
+- **확인**: 가짜 Cloudflare 응답 시험 9경우(00:05 기다림·00:30 어제 적음·이미 있으면 API 0번·오늘 4천/5만7천 그대로·5만5천·8만1천 적음·다음 날 중간값 줄을 최종으로 바꿈·--file 없으면 옛 동작) · 감시 시험(없음·19%·어제 85,000·오늘 81,000·그제 95,000 — 8만 이상인 어제·오늘만 알림). web-gate push 실행 50704006426 성공 → 5aebbc8 `cf_usage.json` 첫 줄 **2026-12-20 합계 8,223**(kospi-web 5,807 · kospi-wake 1,452 · kospi-rt-relay 610 · kospi-reach-clock 335 · kospi-ops-hub 19 — 합 = total). 감시 손 실행 50704247592 성공 · 확인 불가 0 · 알림 0.
+- **남은 확인(check)**: 12/24 무렵 줄 3개 이상(주말 포함)·사용량 커밋 하루 1번.
+
+### U-1220-8 · 가지 정리 — 이번 회차 (b) 만
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `ops/branch_clean.json` branches | (a)·(d)(12/20 대화에서 지움) | (b) `lab/20261208-verdict-nobase` 하나(판정 12/13 접음 → 7일 12/20 18:37 지남) |
+| 가지 `lab/20261208-verdict-nobase` | 있음(2ebccf1) | 지움 — branch-clean 50703780067, 보관 태그 `archive/lab/20261208-verdict-nobase-20261221`(2ebccf1) 먼저, `ops/out/branch_clean.json` '지움'(03a420f) · `git ls-remote` 에 가지 없음, 태그 있음 · 가지 68 → 67 |
+| (e) `lab/20261207-fo-miss-edge`·`lab/20261207-tick-lag` | 있음 | 그대로 — 7일이 12/21 16:01 에 차서 다음 회차 |
+| (c) stockpat-paper · (f) scan-tmp · stockfit-1211 · 자료 가지 | 그대로 | 수정 없음(항목 result 의 '하지 말 것') |
+| 대기열 U-1220-8 | approved | approved 그대로(result 에 (b) 결과 덧붙임) — (e) 뒤 done |
+
+### U-1221-1 · 올리기 실패를 숨기던 반복 5곳 · KIS 빈 응답 까닭
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `reach.yml` 저장 | `for i in 1 2 3 4; do git pull -q --rebase && git push -q && break \|\| sleep 10; done` — 4번 다 실패해도 성공, 멈춘 rebase 그대로 | `git pull -q --rebase -X theirs && git push -q && exit 0; git rebase --abort; sleep 10` 4번, 다 안 되면 `::error::장중 도달 확률을 올리지 못함` · exit 1 |
+| `reach-night.yml` · `reach-bars.yml`(5곳) | 같은 꼴 | `-X theirs` **없이** 같은 꼴 — 판을 저장하면 `reach/intra.py _redraw()` 가 다른 워크플로와 같이 쓰는 `docs/reach/data/path.json`·`path_log` 를 다시 그려 '그 워크플로 계산 결과뿐'이 아님(reach-bars 는 path.py --draw 도) |
+| `judge.yml` · `lab-ledger.yml`(main 웹판 자료 한 곳) | 같은 꼴 | `-X theirs` 없이 같은 꼴(lab-ledger 의 lab-data 가지 push 는 다른 꼴이라 그대로) |
+| `reach/live.py` night_from_kis | 두 요청 모두 빈 응답이면 '받은 0+0개'만 | 끝에 ` · 응답 ①rt_cd/msg_cd/msg1 N초 ②…` (값·식·--wait 12·KIS 요청 수·160자 자르기 그대로) |
+| 06:50판 계산식·정시 시계 SLOTS·화면·카톡 | 그대로 | 수정 없음(do 의 '하지 말 것') |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+
+- **커밋**: faed021.
+- **확인**: 저장소 밖 시험(맨 저장소 + 두 복제) — ① 같은 pre.json 을 다르게 바꾼 두 커밋: 나중 것(상태 정상)이 남고 앞 커밋의 다른 파일 변경도 보존, 종료 0 ② 원격 pre-receive 거부: 4번 뒤 `::error::` · 종료 1 ③ `-X theirs` 없는 꼴 충돌: rebase 되돌린 뒤 종료 1(rebase 진행 중 아님). 가짜 KIS 응답: 빈 응답 둘 → why 114자에 ①0/MCA00000 ②1/EGW00133 와 초, 봉이 있는 경우는 전과 같음. 다섯 파일 YAML 읽기 정상.
+- **남은 확인(check)**: 12/22(화) 06:31 reach 성공 · 12/28(월) 06:31~08:59 '올리지 못함' 0(12/29 매일 점검).
+
+### 보기만 한 것(요청 밖, 고치지 않음)
+- U-1221-2 가 걱정한 일이 오늘 실제로 생김: 08:20 '정시 시계 pre?' 실행 50693973713 이 09:00:29 에야 작업을 시작해 09:01 에 `docs/reach/data/pre.json` 을 덮어씀(built '2026-12-21 09:00 KST', 상태 정상 — 판 쓰는 시각 08:59 뒤). 검증단 '늦은 계산'·모의투자 연구소 R-50 '늦은 판'에 걸릴 수 있음. 감시 줄은 U-1221-2(다음 회차)에서 넣음.
+- 같은 '실패해도 성공' 반복(`|| sleep 10; done`)이 do 밖 14개 워크플로에 남아 있음(paper-long·watchdog·theme-map·stockpat·theme·money·paper·audit·fut-study·intraday-flow·night-rt·fo-dashboard·watch-rt·lead) — 이번 do 범위가 아니라 그대로.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| 수리 요청 `upgrade:U-1220-7` · `upgrade:U-1221-1` | 열림 | `ops/upgrade_queue.json` 그 항목 done — `ops-sync` 가 뺌 |
+| 수리 요청 `upgrade:U-1220-8` | 열림 | 열림 — (e) 가 남음(12/21 16:01 뒤) |
+| 수리 요청 `upgrade:U-1221-2·3` | 열림 | 열림 — 다음 회차(한 회차 3건) |
+
 ## 2026-12-20 20:49~21:03 KST · run:stockpat-rt · upgrade:U-1220-3 · upgrade:U-1220-5 · upgrade:U-1220-6 · 종목 패턴 실시간 / 업그레이드 3건
 
 - **열린 요청 6건**: 고장 요청 run:stockpat-rt(먼저) · 업그레이드 U-1220-3·5·6·7·8(모두 created 12-20 13:16, 대기열 순서). 한 회차 최대 3건이라 U-1220-3·5·6 만 함 — U-1220-7(Cloudflare 사용량)·U-1220-8(가지 정리 남은 몫)은 다음 회차. 모의투자 연구소 항목 없음.
