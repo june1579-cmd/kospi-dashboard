@@ -41,4 +41,5 @@ jobs:
           git add -A docs/reach/data 2>/dev/null || true
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "장중 도달 확률 20:10판 $(date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
+          # 2026-12-21 업그레이드 요청 U-1221-1: 4번 다 실패해도 '성공'으로 끝나던 반복 — 멈춘 rebase 는 되돌리고 4번 다 안 되면 실패로 끝냄 ('-X theirs' 없음 — 판 저장 때 다른 판과 같이 쓰는 예측 그래프 path.json 을 다시 그림)
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::장중 도달 확률 20:10판을 올리지 못함'; exit 1

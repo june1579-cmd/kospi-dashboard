@@ -63,17 +63,22 @@ def night_from_kis(t, fc):
         if not k.ok() or not fc: return None, '키 없음'
         code, _ = front_code(date.fromisoformat(t) + timedelta(days=1))
         d1 = (date.fromisoformat(t) + timedelta(days=1)).strftime('%Y%m%d')
+        t1 = time.time()
         r = k.get('/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice', 'FHKIF03020200', {'FID_COND_MRKT_DIV_CODE': 'CM', 'FID_INPUT_ISCD': code, 'FID_HOUR_CLS_CODE': '60',
                   'FID_PW_DATA_INCU_YN': 'Y', 'FID_FAKE_TICK_INCU_YN': 'N', 'FID_INPUT_DATE_1': d1, 'FID_INPUT_HOUR_1': '060000'})
-        allr = r.get('output2') or []
+        allr = r.get('output2') or []; s1 = time.time() - t1
         rows = [x for x in allr if x.get('stck_bsop_date') == t.replace('-', '')]
         if not rows:   # 요청 방식 둘째: 세션 날짜 t, 시각 300000(24시 넘는 표기)
+            t2 = time.time()
             r2 = k.get('/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice', 'FHKIF03020200', {'FID_COND_MRKT_DIV_CODE': 'CM', 'FID_INPUT_ISCD': code, 'FID_HOUR_CLS_CODE': '60',
                        'FID_PW_DATA_INCU_YN': 'Y', 'FID_FAKE_TICK_INCU_YN': 'N', 'FID_INPUT_DATE_1': t.replace('-', ''), 'FID_INPUT_HOUR_1': '300000'})
-            all2 = r2.get('output2') or []; rows = [x for x in all2 if x.get('stck_bsop_date') == t.replace('-', '')]
+            all2 = r2.get('output2') or []; s2 = time.time() - t2; rows = [x for x in all2 if x.get('stck_bsop_date') == t.replace('-', '')]
             if not rows:
                 seen = sorted({(x.get('stck_bsop_date'), x.get('stck_cntg_hour')) for x in allr + all2})
-                return None, f"KIS 야간 봉 없음({code}, 받은 {len(allr)}+{len(all2)}개 {seen[:1]}~{seen[-1:]})"[:160]
+                # 2026-12-21 업그레이드 요청 U-1221-1 ②: 두 요청이 모두 빈 응답이면 KIS 가 준 rt_cd·msg_cd·msg1 과 걸린 초를 덧붙인다(12/21 06:34~06:43 빈 응답 3번 — 까닭이 남지 않았음). 값·식·기다림 그대로
+                rc = (lambda x, sec: f"{x.get('rt_cd', '')}/{x.get('msg_cd', '')}/{str(x.get('msg1', '')).strip()[:28]} {sec:.1f}초")
+                tail = f" · 응답 ①{rc(r, s1)} ②{rc(r2, s2)}" if not allr and not all2 else ''
+                return None, f"KIS 야간 봉 없음({code}, 받은 {len(allr)}+{len(all2)}개 {seen[:1]}~{seen[-1:]}){tail}"[:160]
         last = max(rows, key=lambda x: x.get('stck_cntg_hour'))
         if last.get('stck_cntg_hour') < '295500': return None, f"야간 세션이 아직 안 끝남(마지막 {last.get('stck_cntg_hour')})"
         c = pick(last, 'prpr'); base, note = fc, ''

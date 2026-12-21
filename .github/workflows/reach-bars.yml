@@ -61,7 +61,8 @@ jobs:
           git add data/idx_ohlc.csv 2>/dev/null || true
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "지수 일별 고가·저가 $(date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
+          # 2026-12-21 업그레이드 요청 U-1221-1: 4번 다 실패해도 '성공'으로 끝나던 반복 — 멈춘 rebase 는 되돌리고 4번 다 안 되면 실패로 끝냄 ('-X theirs' 없음 — 같은 파일을 다른 워크플로도 씀)
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::지수 일별 고가·저가를 올리지 못함'; exit 1
       - name: 새 판 모형 학습·검증
         if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' }}
         run: |
@@ -70,7 +71,8 @@ jobs:
           git add -A reach/out docs/reach/data 2>/dev/null || true
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "장중 도달 확률 새 판 모형 $(date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
+          # 2026-12-21 업그레이드 요청 U-1221-1: 4번 다 실패해도 '성공'으로 끝나던 반복 — 멈춘 rebase 는 되돌리고 4번 다 안 되면 실패로 끝냄 ('-X theirs' 없음 — 같은 파일을 다른 워크플로도 씀)
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::장중 도달 확률 새 판 모형을 올리지 못함'; exit 1
       - name: 예측 그래프(08:00~20:00) 모형 학습·채점·후보 비교 — 2026-12-13
         if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' }}
         continue-on-error: true
@@ -82,7 +84,8 @@ jobs:
           git add -A reach/out docs/reach/data 2>/dev/null || true
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "예측 그래프 모형·채점 $(date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
+          # 2026-12-21 업그레이드 요청 U-1221-1: 4번 다 실패해도 '성공'으로 끝나던 반복 — 멈춘 rebase 는 되돌리고 4번 다 안 되면 실패로 끝냄 ('-X theirs' 없음 — 같은 파일을 다른 워크플로도 씀)
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::예측 그래프 모형·채점을 올리지 못함'; exit 1
       - name: 통합 결론 — 하루 움직임 예측 채점(코스피200 · 장 전 고정 선·장중 다시 그리기·시나리오·고점 저점 시각) — 2026-12-14
         if: ${{ env.skip != '1' }}
         continue-on-error: true
@@ -92,7 +95,8 @@ jobs:
           git add docs/verdict/data/daypath.json verdict/data/daypath_log.csv 2>/dev/null || true
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "통합 결론 하루 경로 채점 $(date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
+          # 2026-12-21 업그레이드 요청 U-1221-1: 4번 다 실패해도 '성공'으로 끝나던 반복 — 멈춘 rebase 는 되돌리고 4번 다 안 되면 실패로 끝냄 ('-X theirs' 없음 — 같은 파일을 다른 워크플로도 씀)
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::통합 결론 하루 경로 채점을 올리지 못함'; exit 1
       - name: 통합 결론 — 프리마켓(8시) 기준 고점·저점 검증·식·실제 기록 — 2026-12-16
         if: ${{ env.skip != '1' }}
         continue-on-error: true
@@ -102,7 +106,8 @@ jobs:
           git add docs/verdict/data/nxt_anchor.json verdict/data/nxt_anchor_log.csv 2>/dev/null || true
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "통합 결론 프리마켓 기준 검증 $(date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
+          # 2026-12-21 업그레이드 요청 U-1221-1: 4번 다 실패해도 '성공'으로 끝나던 반복 — 멈춘 rebase 는 되돌리고 4번 다 안 되면 실패로 끝냄 ('-X theirs' 없음 — 같은 파일을 다른 워크플로도 씀)
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::통합 결론 프리마켓 기준 검증을 올리지 못함'; exit 1
       - name: 카카오톡(후보가 통과 기준을 넘으면 승인 요청 — 승인은 사용자만, reach/path_approved.json)
         if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' }}
         continue-on-error: true

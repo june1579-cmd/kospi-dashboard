@@ -92,7 +92,8 @@ jobs:
           git add docs/research/data/lab.json
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "연구소 웹판 자료 ${{ steps.d.outputs.date }} $(date '+%H:%M')"
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done
+          # 2026-12-21 업그레이드 요청 U-1221-1: 4번 다 실패해도 '성공'으로 끝나던 반복 — 멈춘 rebase 는 되돌리고 4번 다 안 되면 실패로 끝냄
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::연구소 웹판 자료를 올리지 못함'; exit 1
   notify:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
