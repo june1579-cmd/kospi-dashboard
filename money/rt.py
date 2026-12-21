@@ -319,6 +319,11 @@ def main():
         xs = sorted(xs); return None if len(xs) < 5 else round(xs[len(xs) // 2], 1)
 
     inv_poll = 5.0
+    # 2026-12-21 연구소(lab/20261221-money-rt-errlog): 12/21 11:59~16:00 실행이 조회 1,698번 가운데 1,697번 오류로 4시간 빈칸이었는데
+    # 로그에 오류 까닭이 없어 원인을 가를 수 없었다. 호출을 더하지 않고 (1) 30분 줄에 마지막 오류를 함께 찍고 (2) 1분 단위로 센 오류 비율이
+    # 10분 내리 95% 를 넘으면 경고 한 줄(::warning::)을 남긴다(오류 비율이 50% 아래로 내려오면 다시 볼 수 있게 풂). 동작·간격·호출 수는 그대로.
+    ERRW = []; ERR_ON = False; t_errw = time.time(); err_c0 = (0, 0)
+    last_err = lambda: (k.last_err or k2.last_err or '').replace('\n', ' ')[:80]
     t_idx = 0.0
     t_inv = t_fut = t_ser = t_tick = t_stat = 0.0; last_sig = None; last_min = S['t'][-1] if S['t'] else None; fails = 0; nxt_sent = False
     print('돈의 흐름 실시간 시작', today, n0.strftime('%H:%M'), '→', end.strftime('%H:%M'), '· 하루 합계 분포 기준일', dist.asof, '· 쌓인 분 기록', len(th.days), '일', flush=True)
@@ -395,7 +400,16 @@ def main():
             t_ser = time.time(); send({'type': 'series', 'v': 1, 'ts': int(time.time() * 1000), 'date': today, 'cols': LOGCOLS[1:], 't': S['t'], 'rows': S['rows']})
         if time.time() - t_stat >= 1800:
             t_stat = time.time(); print(n.strftime('%H:%M'), '조회', k.calls + k2.calls, '번 · 오류', k.errors + k2.errors, '· 보낸 글', sent, '· 값이 바뀐 간격(초, 중앙값·횟수)',
-                                        {**{m: (med(chg[m]), len(chg[m])) for m in MK}, **{x: (med(ivl[x]), len(ivl[x])) for x in ivl}}, '· 한 바퀴', med(loops), '초', flush=True)
+                                        {**{m: (med(chg[m]), len(chg[m])) for m in MK}, **{x: (med(ivl[x]), len(ivl[x])) for x in ivl}}, '· 한 바퀴', med(loops), '초', '· 마지막 오류', last_err() or '없음', flush=True)
+        if time.time() - t_errw >= 60:
+            t_errw = time.time(); c1 = (k.calls + k2.calls, k.errors + k2.errors)
+            ERRW = (ERRW + [(c1[0] - err_c0[0], c1[1] - err_c0[1])])[-10:]; err_c0 = c1
+            wc, we = sum(x[0] for x in ERRW), sum(x[1] for x in ERRW)
+            if not ERR_ON and len(ERRW) == 10 and wc >= 20 and all(x[0] and x[1] >= 0.95 * x[0] for x in ERRW):
+                ERR_ON = True
+                print(f'::warning::돈의 흐름 실시간 {n.strftime("%H:%M")} — 10분 내리 한국투자 조회 오류 95% 넘음(호출 {wc} · 오류 {we} · 마지막 오류 {last_err() or "기록 없음"}). 러너 연결 문제일 수 있음(U-1218-2 와 같은 꼴)', flush=True)
+            elif ERR_ON and ERRW and ERRW[-1][0] and ERRW[-1][1] < 0.5 * ERRW[-1][0]:
+                ERR_ON = False; print(n.strftime('%H:%M'), '한국투자 조회 오류 비율이 50% 아래로 돌아옴', ERRW[-1], flush=True)
         if ss == 'done' and nxt_sent: break
         loops = (loops + [time.time() - t0])[-120:]
         time.sleep(max(0.15, (1.0 if ss != 'done' else 30) - (time.time() - t0)))
