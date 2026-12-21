@@ -7158,5 +7158,37 @@
   "text": "376bp(12.15, 한 주 −25bp — 블룸버그 데이터 인용 코탁네오 1곳)",
   "unit": "bp",
   "src": "https://www.kotakneo.com/news/global-markets/coreweave-debt-concerns-deepen-as-cds-spreads-jump-149-basis-points-despite-a-43-billion-loan-facility"
+ },
+ {
+  "date": "2026-12-21",
+  "key": "kospi_dd",
+  "value": -41.96,
+  "text": "−42.0%(12.21, 5,290.34)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
+ },
+ {
+  "date": "2026-12-18",
+  "key": "forced_liq",
+  "value": 34.98,
+  "text": "35억 원(12.18, 미수 대비 0.4%)",
+  "unit": "억 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/liq_daily.csv"
+ },
+ {
+  "date": "2026-12-18",
+  "key": "margin_dd",
+  "value": -33.12,
+  "text": "−33.1%(12.18, 25.84조 원 / 6.24 정점 38.63조 원)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/credit.csv"
+ },
+ {
+  "date": "2026-12-21",
+  "key": "foreign20",
+  "value": -6.92,
+  "text": "−6.9조 원(11.24~12.21, 잠정 포함)",
+  "unit": "조 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/flows_daily.csv"
  }
 ]
