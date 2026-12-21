@@ -809,6 +809,51 @@ def main():
                 print('도전자 J-1215-L1', side, var, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1')) for k, v_ in o['segs'].items()}, flush=True)
         res['post_seen'] = PS
     except Exception as e: print('J-1215-L1 시험 실패', repr(e)[:300], flush=True)
+    # 도전자 J-1217-J1(2026-12-21 검증단): J-1215-L1 (가)(본 값 쪽 끝 = 09:05 본 고가·저가) + 반대쪽 끝만 범위 자동 보정(aci_run 꼴, 잠금 기준 aci.gamma·target).
+    #   a(t) 는 본 값이 있는 날만 차례로 걷고, 그날 전까지 '새 범위'를 벗어났는지만으로 갱신(그날 결과는 다음 날부터). 반대쪽 끝 = loc + s × z 분위수(1 − a/2 · 저가는 a/2), 본 값을 넘지 않게.
+    #   대조: 지금 꼴(b0)과 (가) 단독(b_ga). 통과 = rule_short(3%·p<0.05·150일) + 앞·뒤 절반 모두 + · 포함률 78~82%(지금 꼴 대비).
+    try:
+        cc = C['challenger']; ga = C['aci']['gamma']; tgt = C['aci']['target']
+        PJ = dict(note=f'J-1217-J1. imp = 지금 09:10판 범위 대비 개선 %(양수 = 새 범위가 나음), imp_vs_ga = (가) 단독 대비. 반대쪽 끝 보정 빠르기 {ga} · 목표 벗어남 {tgt}. cover0·cover1 = 바꾸기 전·후 80% 범위 포함률(%).', rows={})
+        for side in ('up', 'dn'):
+            if ('post', side) not in W or 'loc' not in W[('post', side)]: continue
+            Wp = W[('post', side)]; Q = Wp['Q']; y = Y[side]; s = SH if side == 'up' else SL; lo, hi = Q[:, 0], Q[:, 2]
+            isc = lambda L_, H_: (H_ - L_) + (2 / 0.2) * np.maximum(L_ - y, 0) + (2 / 0.2) * np.maximum(y - H_, 0)
+            okd = ~np.isnan(s) & ~np.isnan(lo) & ~np.isnan(y) & (Wp['zi'] >= 0) & ~np.isnan(Wp['loc'])
+            b0 = np.where(okd, isc(lo, hi), np.nan)
+            if side == 'up': Lg, Hg = s, np.maximum(hi, s)
+            else: Lg, Hg = np.minimum(lo, s), s
+            bg = np.where(okd, isc(Lg, Hg), np.nan)
+            L1 = np.full(n, np.nan); H1 = np.full(n, np.nan); a_ = tgt; AT = np.full(n, np.nan)
+            for i in np.where(okd)[0]:
+                z = Wp['z'][int(Wp['zi'][i])]; aa = min(0.98, max(0.01, a_)); AT[i] = aa
+                if side == 'up': L1[i] = s[i]; H1[i] = max(Wp['loc'][i] + Wp['s'][i] * np.interp(1 - aa / 2, ZQ, z), s[i])
+                else: H1[i] = s[i]; L1[i] = min(Wp['loc'][i] + Wp['s'][i] * np.interp(aa / 2, ZQ, z), s[i])
+                a_ = a_ + ga * (tgt - float(y[i] < L1[i] or y[i] > H1[i]))
+            b1 = np.where(okd, isc(L1, H1), np.nan); ii = np.where(okd)[0]; half = ii[len(ii) // 2] if len(ii) else 0
+            nm_s = '고가' if side == 'up' else '저가'
+            o = dict(name=f'09:10판 {nm_s} 범위: 본 값 쪽 끝 + 반대쪽 끝 자동 보정', board=BOARD['post'], target=f'{nm_s} 80% 범위', why='본 값 반영 뒤 모자란 포함률을 반대쪽 끝 보정으로 맞추면 개선이 남는지(J-1217-J1)', segs={},
+                     a_last=rn(float(a_), 4), a_mean=rn(float(np.nanmean(AT)), 4) if okd.any() else None)
+            for sn, m in (('시험한 날 전체', okd), ('앞 절반', okd & (np.arange(n) < half)), ('뒤 절반', okd & (np.arange(n) >= half)), ('|갭|>1% 인 날', okd & (np.abs(gapv) > 1))):
+                x_ = stage(b1, b0, m, L=5)
+                if x_:
+                    x_['cover0'] = rn(100 * np.mean((y[m] >= lo[m]) & (y[m] <= hi[m])), 1); x_['cover1'] = rn(100 * np.mean((y[m] >= L1[m]) & (y[m] <= H1[m])), 1)
+                    x_['cover_ga'] = rn(100 * np.mean((y[m] >= Lg[m]) & (y[m] <= Hg[m])), 1)
+                    x_['width0'] = rn(float(np.mean(hi[m] - lo[m])), 2); x_['width1'] = rn(float(np.mean(H1[m] - L1[m])), 2)
+                    v_ga = stage(b1, bg, m, L=5)
+                    if v_ga: x_['imp_vs_ga'] = v_ga['imp']; x_['p_vs_ga'] = v_ga['p']
+                    o['segs'][sn] = x_
+                else: o['segs'][sn] = dict(n=int(m.sum()), note='40일 미만 — 점수 안 냄')
+            s_ = o['segs'].get('시험한 날 전체') or {}; f_ = o['segs'].get('앞 절반') or {}; k2 = o['segs'].get('뒤 절반') or {}
+            good = (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']
+                    and (f_.get('imp') or -1) > 0 and (k2.get('imp') or -1) > 0 and 78 <= (s_.get('cover1') or 0) <= 82)
+            o['verdict'] = '관찰 · 유망' if good else '관찰 · 뚜렷하지 않음'
+            j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target=o['target'], full=False, verdict=o['verdict']))
+            XC[f'ch|{j}|ix'] = idx.astype(str); XC[f'ch|{j}|b0'] = b0; XC[f'ch|{j}|b1'] = b1
+            res['chall'].append(o); PJ['rows'][side] = o
+            print('도전자 J-1217-J1', side, o['verdict'], o['a_last'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1'), v_.get('imp_vs_ga')) for k, v_ in o['segs'].items()}, flush=True)
+        res['post_seen_aci'] = PJ
+    except Exception as e: print('J-1217-J1 시험 실패', repr(e)[:300], flush=True)
     # 도전자 J-1215-J1(2026-12-18 검증단): J-1211-L1 의 k200n 개선이 06:00 마감 값(미래 값) 덕인지 확인 — 판 k200n 만,
     #   x = 그 판의 과거 검증 기준 시각 값 |h26|(fo/data/night_hourly.csv, 02:00 야간선물 등락 %, 행 date = 기준일 밤, fo/build.py 가 k200n 과거 검증에 쓰는 값). 없는 날은 뺌.
     #   나머지(격자·걷기 전진 5일·120일 이상·양쪽/움직인 쪽·잠금 기준 score.range·rule_short + 앞뒤 절반 + 포함률 78~82%)는 J-1211-L1 과 같음.
