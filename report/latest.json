@@ -1,13 +1,13 @@
 {
  "date": "2026-12-21",
  "tag": "1540",
- "run_at": "2026-12-21 16:46",
+ "run_at": "2026-12-21 17:47",
  "prelim": true,
  "values": {
   "kospi": 5290.34,
   "kospi_chg_pct": 2.72,
-  "vkospi": 44.17,
-  "vkospi_date": "2026-12-18",
+  "vkospi": 42.26,
+  "vkospi_date": "2026-12-21",
   "credit_jo": 25.836,
   "deposit_jo": 85.304,
   "credit_date": "2026-12-18",
@@ -18,14 +18,14 @@
   "inst_jo": 1.2962,
   "indiv_jo": -0.904,
   "regime": "상승 추세",
-  "p_up": 0.658,
+  "p_up": 0.646,
   "p_risk": 0.112,
   "q_trade": "exit",
   "reentry_state": "현금"
  },
  "signals_new": [],
  "signals_late": [],
- "vkospi_hold": true,
+ "vkospi_hold": false,
  "signals_held": [],
  "signals_on": [
   "매도 최적화 3위"
@@ -36,91 +36,25 @@
  "data_dates": {
   "kospi": "2026-12-21",
   "kofia": "2026-12-18",
-  "vkospi": "2026-12-18",
+  "vkospi": "2026-12-21",
   "night": "2026-12-21"
  },
  "health": {
-  "checked_at": "2026-12-21 16:46",
+  "checked_at": "2026-12-21 17:47",
   "tag": "1540",
-  "level": "error",
-  "line": "오류 3건·주의 2건(pykrx 수집, VKOSPI_일 수집 등)",
+  "level": "ok",
+  "line": "정상",
   "counts": {
-   "오류": 3,
+   "오류": 0,
    "정정": 0,
-   "주의": 2,
+   "주의": 0,
    "참고": 1,
-   "정상": 13
+   "정상": 14
   },
-  "issues": [
-   {
-    "key": "collect_pykrx",
-    "status": "오류",
-    "name": "수집 실패: pykrx",
-    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-   },
-   {
-    "key": "collect_10_VKOSPI_일별",
-    "status": "오류",
-    "name": "수집 실패: 10_VKOSPI_일별",
-    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-   },
-   {
-    "key": "collect_10b_VKOSPI_K",
-    "status": "오류",
-    "name": "수집 실패: 10b_VKOSPI_KRX화면",
-    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-   },
-   {
-    "key": "vkospi",
-    "status": "주의",
-    "name": "VKOSPI",
-    "note": "12/21분 미도착(12/18까지) — VKOSPI 를 쓰는 신호(최적화 1~3위·매도 민감·중간·엄격형)는 판정 보류"
-   },
-   {
-    "key": "collect_05_ETF상세_122",
-    "status": "주의",
-    "name": "수집 실패(예비 출처로 채움): 05_ETF상세_122630_KODEX 레버리지",
-    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-   }
-  ],
-  "new": [
-   {
-    "key": "collect_pykrx",
-    "status": "오류",
-    "name": "수집 실패: pykrx",
-    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-   },
-   {
-    "key": "collect_10_VKOSPI_일별",
-    "status": "오류",
-    "name": "수집 실패: 10_VKOSPI_일별",
-    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-   },
-   {
-    "key": "collect_10b_VKOSPI_K",
-    "status": "오류",
-    "name": "수집 실패: 10b_VKOSPI_KRX화면",
-    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-   },
-   {
-    "key": "vkospi",
-    "status": "주의",
-    "name": "VKOSPI",
-    "note": "12/21분 미도착(12/18까지) — VKOSPI 를 쓰는 신호(최적화 1~3위·매도 민감·중간·엄격형)는 판정 보류"
-   },
-   {
-    "key": "collect_05_ETF상세_122",
-    "status": "주의",
-    "name": "수집 실패(예비 출처로 채움): 05_ETF상세_122630_KODEX 레버리지",
-    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-   }
-  ],
+  "issues": [],
+  "new": [],
   "resolved": [],
-  "errors": [
-   "수집 실패: pykrx: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
-   "수집 실패: 10_VKOSPI_일별: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
-   "수집 실패: 10b_VKOSPI_KRX화면: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-  ],
+  "errors": [],
   "expected": {
    "kospi": "2026-12-21",
    "vkospi": "2026-12-21",
@@ -131,10 +65,10 @@
  },
  "retractions": [],
  "update_summary": {
-  "run": "2026-12-21 16:45 1540",
+  "run": "2026-12-21 17:46 1540",
   "kospi_last": "2026-12-21",
   "kofia_last": "2026-12-18",
-  "vkospi_last": "2026-12-18",
+  "vkospi_last": "2026-12-21",
   "night_last": "2026-12-21",
   "files": [
    [
@@ -154,7 +88,7 @@
    ],
    [
     "10b",
-    "VKOSPI 당일 포함(KRX 화면, 반영 0일)",
+    "VKOSPI 당일 포함(KRX 화면, 반영 1일)",
     "VKOSPI_일별"
    ],
    [
@@ -215,17 +149,17 @@
   ],
   "warnings": []
  },
- "changes_n": 0,
+ "changes_n": 4,
  "kakao": [
-  "[12/21 잠정] 코스피 5,290 (+2.72%)\n자료: @@DATA@@\n매수 없음 · 매도 ★최적화 2위\n특이\n· 상승 합의 6→7/12(큰 흐름 다수 의견 뒤집힘)\n외인 −4,211억 개인 −9,040억 기관 +1.3조 (잠정)\n신용 25.8조(+1,110억) 반대매매 35억·0.4% (12/18)"
+  "[12/21 잠정] 코스피 5,290 (+2.72%)\n자료: @@DATA@@\n매수 없음 · 매도 ★최적화 2위\n특이\n· 상승 합의 6→7/12(큰 흐름 다수 의견 뒤집힘)\n외인 −4,211억 개인 −9,040억 기관 +1.3조 (잠정)\n신용 25.8조(+1,110억) 반대매매 35억·0.4% (12/18)\n▶대시보드 확인"
  ],
  "kakao_check": [
   "매도 신호",
   "상승 합의 6→7/12(큰 흐름 다수 의견 뒤집힘)"
  ],
  "kakao_full": [
-  "[대시보드 12/21 잠정 15:37(투자자별 정규장만)]\n코스피 5,290.34(+2.72%) VKOSPI 44.17(12/18)\n상승 추세 · 10일↑ 66% · 5일 급락 11%\n신용 25.84조 예탁 85.3조 비율 30%(12/18)\n신호: 첫날 매도 최적화 2위 / VKOSPI 12/18까지 → VKOSPI 신호 보류 / 정밀검증 청산 / 재진입",
-  "[12/21 신호 상세]\n판정 보류(그날 VKOSPI 없음, 12/18까지): 매수 최적화 1~3위·매도 민감·중간·엄격형 → 다음 날 08:31 확정\n(이미 알림) 매도 최적화 2위 시작: (RSI14>70 또는 개인 60일 순매수>0) 그리고 VIX<20\n정밀 검증 전략 청산"
+  "[대시보드 12/21 잠정 15:37(투자자별 정규장만)]\n코스피 5,290.34(+2.72%) VKOSPI 42.26\n상승 추세 · 10일↑ 65% · 5일 급락 11%\n신용 25.84조 예탁 85.3조 비율 30%(12/18)\n신호: 첫날 매도 최적화 2위 / 정밀검증 청산 / 재진입 현금",
+  "[12/21 신호 상세]\n(이미 알림) 매도 최적화 2위 시작: (RSI14>70 또는 개인 60일 순매수>0) 그리고 VIX<20\n정밀 검증 전략 청산"
  ],
  "diffs_vs_1540": [],
  "consensus": {

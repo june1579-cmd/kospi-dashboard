@@ -1,85 +1,19 @@
 {
- "checked_at": "2026-12-21 16:46",
+ "checked_at": "2026-12-21 17:47",
  "tag": "1540",
- "level": "error",
- "line": "오류 3건·주의 2건(pykrx 수집, VKOSPI_일 수집 등)",
+ "level": "ok",
+ "line": "정상",
  "counts": {
-  "오류": 3,
+  "오류": 0,
   "정정": 0,
-  "주의": 2,
+  "주의": 0,
   "참고": 1,
-  "정상": 13
+  "정상": 14
  },
- "issues": [
-  {
-   "key": "collect_pykrx",
-   "status": "오류",
-   "name": "수집 실패: pykrx",
-   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-  },
-  {
-   "key": "collect_10_VKOSPI_일별",
-   "status": "오류",
-   "name": "수집 실패: 10_VKOSPI_일별",
-   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-  },
-  {
-   "key": "collect_10b_VKOSPI_K",
-   "status": "오류",
-   "name": "수집 실패: 10b_VKOSPI_KRX화면",
-   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-  },
-  {
-   "key": "vkospi",
-   "status": "주의",
-   "name": "VKOSPI",
-   "note": "12/21분 미도착(12/18까지) — VKOSPI 를 쓰는 신호(최적화 1~3위·매도 민감·중간·엄격형)는 판정 보류"
-  },
-  {
-   "key": "collect_05_ETF상세_122",
-   "status": "주의",
-   "name": "수집 실패(예비 출처로 채움): 05_ETF상세_122630_KODEX 레버리지",
-   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-  }
- ],
- "new": [
-  {
-   "key": "collect_pykrx",
-   "status": "오류",
-   "name": "수집 실패: pykrx",
-   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-  },
-  {
-   "key": "collect_10_VKOSPI_일별",
-   "status": "오류",
-   "name": "수집 실패: 10_VKOSPI_일별",
-   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-  },
-  {
-   "key": "collect_10b_VKOSPI_K",
-   "status": "오류",
-   "name": "수집 실패: 10b_VKOSPI_KRX화면",
-   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-  },
-  {
-   "key": "vkospi",
-   "status": "주의",
-   "name": "VKOSPI",
-   "note": "12/21분 미도착(12/18까지) — VKOSPI 를 쓰는 신호(최적화 1~3위·매도 민감·중간·엄격형)는 판정 보류"
-  },
-  {
-   "key": "collect_05_ETF상세_122",
-   "status": "주의",
-   "name": "수집 실패(예비 출처로 채움): 05_ETF상세_122630_KODEX 레버리지",
-   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
-  }
- ],
+ "issues": [],
+ "new": [],
  "resolved": [],
- "errors": [
-  "수집 실패: pykrx: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
-  "수집 실패: 10_VKOSPI_일별: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
-  "수집 실패: 10b_VKOSPI_KRX화면: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
- ],
+ "errors": [],
  "expected": {
   "kospi": "2026-12-21",
   "vkospi": "2026-12-21",
