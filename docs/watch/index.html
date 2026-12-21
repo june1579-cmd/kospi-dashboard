@@ -164,7 +164,7 @@ dialog.wd .dseg.on{background:var(--fg);color:var(--panel);font-weight:600}
 dialog.wd .dqs{display:flex;flex-wrap:wrap;gap:5px}
 dialog.wd .dq{border:1px dashed var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:3px 10px;font-size:12px}
 dialog.wd .dln{border:1px solid var(--line);background:transparent;color:var(--mut);border-radius:999px;padding:3px 10px;font-size:12px;text-decoration:line-through}dialog.wd .dln.on{color:var(--fg);text-decoration:none;font-weight:600}dialog.wd .dln.on.up{color:var(--up);border-color:var(--up)}dialog.wd .dln.on.dn{color:var(--dn);border-color:var(--dn)}
-#dt-poct{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;margin:4px 0 8px}#dt-poct th,#dt-poct td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}#dt-poct th:first-child,#dt-poct td:first-child{text-align:left}#dt-poct th{font-weight:500;color:var(--mut);font-size:11.5px}#dt-poct tr.now td{background:var(--soft)}
+#dt-poct{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;margin:4px 0 8px}#dt-poct th,#dt-poct td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}#dt-poct th:first-child,#dt-poct td:first-child{text-align:left}#dt-poct th{font-weight:500;color:var(--mut);font-size:11.5px}#dt-poct tr.now td{background:var(--soft)}@media (max-width:480px){#dt-poct{font-size:11.5px}#dt-poct th,#dt-poct td{padding:3px 3px}#dt-poct th{font-size:10.5px}}
 #dt-dayt{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;margin:4px 0 8px}#dt-dayt th,#dt-dayt td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}#dt-dayt th:first-child,#dt-dayt td:first-child{text-align:left}#dt-dayt th{font-weight:500;color:var(--mut);font-size:11.5px}
 dialog.wd .szrow{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0;align-items:center}dialog.wd .szrow label{display:inline-flex;align-items:center;gap:4px}
 .wt .cell{-webkit-touch-callout:none}
@@ -865,15 +865,18 @@ function vpDayTable(key, vw) {     // 분리 보기일 때 그래프 바로 아�
 // 2026-12-22 사용자 "과거 현재 일 최다거래 % 기록표 추가" — 기록이 있는 모든 날(오늘 포함, 새 날이 위)의 최다 거래 값·표기 시각·%(고른 날과 따로, 늘 보임)
 function vpPocTable(key, vw) {
   if (!vw || !Array.isArray(vw.avail) || !vw.avail.length) return '';
+  const late = [];                                   // 그날 기록이 정규장(09:00) 뒤에 시작한 날 — 그 전 거래가 빠진 최다 거래·시각(fr = 세기 시작한 때)
   const rows = vw.avail.slice().reverse().map((d) => {
-    const it = vpItem(key, vw.hist, vw.live, d), nm = vw.nm(d);
+    const it = vpItem(key, vw.hist, vw.live, d), fr = it && /^\d{4}$/.test(String(it.fr || '')) ? String(it.fr) : null, lt = !!(fr && fr > '0900'), nm = vw.nm(d) + (lt ? '<span class="mut"> *</span>' : '');
+    if (lt) late.push(`${vMd(d)} ${fr.slice(0, 2)}:${fr.slice(2)}`);
     if (!it || !Array.isArray(it.p) || !it.p.length) return `<tr><td>${nm}</td><td colspan="4" class="mut">확인 불가</td></tr>`;
     let mj = -1, tv = 0, tf = 0;
     for (let j = 0; j < it.p.length; j++) { tv += it.v[j] || 0; tf += ((it.fb || [])[j] || 0) + ((it.fs || [])[j] || 0); if (mj < 0 || it.v[j] > it.v[mj]) mj = j; }
-    const poc = it.p[mj], pf = ((it.fb || [])[mj] || 0) + ((it.fs || [])[mj] || 0), t = vpPkT(key, d, vw.live, poc);
-    return `<tr${d === vw.live ? ' class="now"' : ''}><td>${nm}</td><td><b>${nf0.format(poc)}</b></td><td>${t ? `${t}${d === vw.live ? '<span class="mut">부터</span>' : ''}` : '<span class="mut">확인 불가</span>'}</td><td>${tf > 0 ? (pf / tf * 100).toFixed(1) + '%' : '<span class="mut">—</span>'}</td><td>${tv > 0 ? (it.v[mj] / tv * 100).toFixed(1) + '%' : '<span class="mut">—</span>'}</td></tr>`;
+    const poc = it.p[mj], pf = ((it.fb || [])[mj] || 0) + ((it.fs || [])[mj] || 0), t = vpPkT(key, d, vw.live, poc), hk = ((((VPH[key] || {}).days || {})[d]) || {}).pk;
+    const why = !t && hk && hk.q != null && (hk.q < 0.97 || hk.q > 1.03) ? ` title="원문 거래량이 그날 표의 ${Math.round(hk.q * 100)}% — 원문 일부가 빠져 시각을 믿을 수 없음"` : '';
+    return `<tr${d === vw.live ? ' class="now"' : ''}><td>${nm}</td><td><b>${nf0.format(poc)}</b></td><td>${t ? `${t}${d === vw.live ? '<span class="mut">부터</span>' : ''}` : `<span class="mut"${why}>확인 불가</span>`}</td><td>${tf > 0 ? (pf / tf * 100).toFixed(1) + '%' : '<span class="mut">—</span>'}</td><td>${tv > 0 ? (it.v[mj] / tv * 100).toFixed(1) + '%' : '<span class="mut">—</span>'}</td></tr>`;
   }).join('');
-  return `<div class="mut sm" style="margin:8px 0 2px"><b style="color:var(--fg)">날짜별 최다 거래 기록</b> · 기록이 있는 날 ${vw.avail.length}일(새 날이 위) · 오늘은 실시간</div><table id="dt-poct"><thead><tr><th>날짜</th><th>최다 거래</th><th>표기 시각</th><th>총세력 %</th><th>전체 거래 %</th></tr></thead><tbody>${rows}</tbody></table><div class="mut sm" style="margin:-4px 0 6px">최다 거래 = 그날 거래량이 가장 많은 체결가 · 표기 시각 = 그 값이 그날 최다 거래가 된 때(그 체결의 거래소 시각 — 그 뒤로 그날 끝까지, 오늘은 지금까지 최다 거래) · 총세력 % = 그 값의 세력 매수 + 매도 주문 체결 ÷ 그날 총 세력 거래량 · 전체 거래 % = 그 값의 거래량 ÷ 그날 전체 거래량 · 시각을 모르는 날(원문이 없는 날, 그날 표와 최다 값이 다른 날)은 확인 불가</div>`;
+  return `<div class="mut sm" style="margin:8px 0 2px"><b style="color:var(--fg)">날짜별 최다 거래 기록</b> · 기록이 있는 날 ${vw.avail.length}일(새 날이 위) · 오늘은 실시간</div><table id="dt-poct"><thead><tr><th>날짜</th><th>최다 거래</th><th>표기 시각</th><th>총세력 %</th><th>전체 거래 %</th></tr></thead><tbody>${rows}</tbody></table><div class="mut sm" style="margin:-4px 0 6px">최다 거래 = 그날 거래량이 가장 많은 체결가 · 표기 시각 = 그 값이 그날 최다 거래가 된 때(그 체결의 거래소 시각 — 그 뒤로 그날 끝까지, 오늘은 지금까지 최다 거래) · 총세력 % = 그 값의 세력 매수 + 매도 주문 체결 ÷ 그날 총 세력 거래량 · 전체 거래 % = 그 값의 거래량 ÷ 그날 전체 거래량 · 시각을 모르는 날(원문이 없거나 일부 빠진 날, 그날 표와 최다 값이 다른 날)은 확인 불가${late.length ? ` · <b>*</b> = 그날 기록이 늦게 시작한 날(${late.join(' · ')}부터) — 그 전 거래가 빠진 최다 거래·시각·%` : ''}</div>`;
 }
 const dWd = (d) => '일월화수목금토'[new Date(d + 'T12:00:00Z').getUTCDay()];
 // 2026-12-17 사용자 "임출강도 세력 주문 흐름에 맞힘 점수 % 로 추가, 매일 가장 잘맞았던 분 시 를 기록" — xray/flowhit.py(watch-flowhit, 평일 16:33·20:47)가
