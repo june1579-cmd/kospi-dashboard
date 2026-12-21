@@ -9,6 +9,7 @@
 #     웹판 파일을 하나도 내보내지 않고 새 주소로만 넘기게 한다. 빠졌거나 docs/.nojekyll 이 생기면 다시 고친다.
 #     준비 전에는 옛 주소를 그대로 둔다(비밀번호가 없어 아무도 못 들어가는 틈이 생기지 않게).
 #  ③ 사용량: Cloudflare Worker 요청(무료 계정 전체 하루 10만 — 넘으면 중계소까지 막힘)을 Worker 별로 적는다(한 시간에 한 번쯤). 8만을 넘으면 경고.
+#     2026-12-21(U-1220-7): 하루 합계를 docs/ops/data/cf_usage.json 에 날짜별로 남긴다(최근 60일).
 # 비밀값(이름만): CLOUDFLARE_API_TOKEN · CLOUDFLARE_ACCOUNT_ID(있으면)
 name: web-gate
 on:
@@ -132,12 +133,25 @@ jobs:
           fi
           c=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "https://june1579-cmd.github.io/kospi-dashboard/webnav.js?v=$(date +%s)")
           echo "옛 주소 webnav.js → $c (닫힌 뒤에는 404)"
+      # 2026-12-21 업그레이드 요청 U-1220-7: 모든 실행에서 돈다 — 어제(UTC) 최종 합계가 docs/ops/data/cf_usage.json 에 없으면 UTC 날짜가 바뀐 뒤 첫 실행(방아쇠 무관)이 적고,
+      #   오늘 값은 5만을 넘은 뒤 1만 단위가 바뀔 때만 적는다(커밋 하루 1번 기본). 로그 줄(매시 0~3분 등)은 전과 같음. 감시(watchdog.py)가 8만 이상이면 알림.
       - name: Cloudflare 사용량
-        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || steps.chk.outputs.deploy == '1')
+        if: always()
         continue-on-error: true
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          EV: ${{ github.event_name }}
+          DEP: ${{ steps.chk.outputs.deploy }}
+        shell: bash
         run: |
-          m=$(date -u +%M)
-          case "${{ github.event_name }}" in push|workflow_dispatch) python3 web-gate/usage.py ;; *) if [ "$m" -lt 4 ]; then python3 web-gate/usage.py; else echo "사용량은 매시 0~3분 실행 때만"; fi ;; esac
+          m=$(date -u +%M); pr=""
+          case "$EV" in push|workflow_dispatch) pr="--print" ;; *) if [ "$DEP" = 1 ] && [ "$m" -lt 4 ]; then pr="--print"; fi ;; esac
+          f=docs/ops/data/cf_usage.json
+          python3 web-gate/usage.py --file "$f" $pr
+          git add -N "$f" 2>/dev/null || true
+          if git diff --quiet -- "$f"; then exit 0; fi
+          git add "$f"
+          git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "Cloudflare 사용량 기록 $(date -u +%F)"
+          for i in 1 2 3 4; do git pull -q --rebase origin main && git push -q origin HEAD:main && { echo "사용량 파일 올림"; exit 0; }; git rebase --abort 2>/dev/null || true; sleep $((i * 5)); done
+          echo "::warning::사용량 파일을 못 올림 — 다음 실행 때 다시 적음"

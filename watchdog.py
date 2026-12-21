@@ -322,6 +322,19 @@ def check_rec():
     return out
 
 
+# 2026-12-21 업그레이드 요청 U-1220-7: Cloudflare Worker 요청(무료 계정 전체 하루 10만, 5개 Worker 가 같이 씀 — 넘으면 중계소·깨우기까지 막힐 수 있음).
+# web-gate 가 적는 docs/ops/data/cf_usage.json 의 어제·오늘(UTC) total 이 8만 이상이면 알림만(수리 요청 없음). 파일이 없으면 볼 것 없음.
+def check_cf():
+    lab = 'Cloudflare 하루 요청 수'
+    try: rows = json.load(open('docs/ops/data/cf_usage.json', encoding='utf-8')).get('days', [])
+    except FileNotFoundError: return {'cf:usage': (lab, None)}
+    u = dt.datetime.now(dt.timezone.utc).date(); days = {u.isoformat(), (u - dt.timedelta(days=1)).isoformat()}
+    hot = [r for r in rows if r.get('date') in days and int(r.get('total') or 0) >= 80_000]
+    if not hot: return {'cf:usage': (lab, None)}
+    r = max(hot, key=lambda x: int(x['total'])); n = int(r['total'])
+    return {'cf:usage': (lab, f"Cloudflare 요청 하루 {n:,} — 한도 10만의 {n // 1000}%({r['date']} UTC{'' if r.get('final') else ' 지금까지'}) · 넘으면 중계소·깨우기까지 막힐 수 있음")}
+
+
 def check_wake():
     """2026-11-26(U-1126-2): 깨우기 장치(Cloudflare Worker)가 켜져 있으면(ops/wake/active.json) 감시 자신이 최근 3시간 안에 깨워졌는지 본다.
     장치가 멈추면(토큰 만료·Cloudflare 문제) GitHub 예비 예약만 남아 다시 몇 시간씩 늦어지므로 알린다."""
@@ -411,8 +424,10 @@ def main():
     except Exception as ex: rtc = {}; errs.append(f'지금판 실시간: 확인 불가({str(ex)[:80]})')
     try: rec = check_rec()   # 2026-12-20 업그레이드 요청 U-1220-6: 실시간·선물 원문 릴리스(알림만)
     except Exception as ex: rec = {}; errs.append(f'원문 릴리스: 확인 불가({str(ex)[:80]})')
+    try: cfu = check_cf()   # 2026-12-21 업그레이드 요청 U-1220-7: Cloudflare 하루 요청 수(알림만)
+    except Exception as ex: cfu = {}; errs.append(f'Cloudflare 사용량: 확인 불가({str(ex)[:80]})')
     extra = [dict(key=k, label=lab, text=txt, repair=True, content=True) for k, (lab, txt) in {**check_content(), **wake, **rtc}.items()]
-    extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in rec.items()]
+    extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in {**rec, **cfu}.items()]
     for c in RUNS + FRESH + extra:
         try:
             if c.get('content'): txt = c['text']
