@@ -1,9 +1,9 @@
 key,board_key,name,value,unit,as_of,prev_value,prev_as_of,text,stage,near,source,url,fetched_at,status
-hy_oas,hy_oas,미국 하이일드 스프레드(ICE BofA OAS),3.71,%,2026-12-17,3.89,2026-12-16,3.71%(12.17),주의,,ALFRED BAMLH0A0HYM2(FRED 최신판),https://alfred.stlouisfed.org/series?seid=BAMLH0A0HYM2,2026-12-21T17:49:31+09:00,정상
-us10y,,미국 10년물 금리,4.99,%,2026-12-17,4.9,2026-12-16,4.99%(12.17),,,ALFRED DGS10(FRED 최신판),https://alfred.stlouisfed.org/series?seid=DGS10,2026-12-21T17:49:31+09:00,정상
-wti,,WTI 유가(NYMEX 근월물),81.25,달러/배럴,2026-12-18,81.51,2026-12-17,"81.25달러(12.18, 근월물, −0.32%)",,,Yahoo CL=F(NYMEX WTI 근월물),https://finance.yahoo.com/quote/CL%3DF/history/,2026-12-21T17:49:31+09:00,정상
-us_unemp,us_unemp,미국 실업률(계절조정),4.0,%,2026-11,4.1,2026-10,4.0%(11월),정상,,ALFRED UNRATE(FRED 최신판),https://alfred.stlouisfed.org/series?seid=UNRATE,2026-12-21T17:49:31+09:00,정상
-ramp_q,ramp_q,Ramp AI Index 분기 증가 폭(최근 2개 분기 평균),3.761,%p,2026-09,4.451,,"+3.8%p(2·3분기 평균; 분기 평균 47.67→52.95→55.20, 최신 월 11월 57.76)",정상,,ALFRED RAMPAIALL(FRED 최신판)(완결 분기만 계산),https://alfred.stlouisfed.org/series?seid=RAMPAIALL,2026-12-21T17:49:31+09:00,정상
-elec_cpi,elec_cpi,미국 전기요금 CPI 전년비(계절조정 전),3.74,%,2026-11,4.37,2026-09,+3.7%(11월),주의,,ALFRED CUUR0000SEHF01(FRED 최신판),https://alfred.stlouisfed.org/series?seid=CUUR0000SEHF01,2026-12-21T17:49:31+09:00,정상
-sox_dd,sox_dd,필라델피아 반도체지수 2026년 고점 대비,-30.34,%,2026-12-18,-30.44,2026-12-17,"−30.3%(12.18, 10,194.41)",경고,,"Yahoo ^SOX(고점 2026-06-22 14,634.72)",https://finance.yahoo.com/quote/%5ESOX/history/,2026-12-21T17:49:31+09:00,정상
-crwv_px,,코어위브 주가(CDS 보조 참고),55.51,달러,2026-12-18,51.61,2026-12-17,55.51달러(12.18) · 5거래일 +36.2% · 20거래일 +23.6%,,,Twelve Data CRWV,https://finance.yahoo.com/quote/CRWV/history/,2026-12-21T17:49:31+09:00,정상
+hy_oas,hy_oas,미국 하이일드 스프레드(ICE BofA OAS),3.71,%,2026-12-17,3.89,2026-12-16,3.71%(12.17),주의,,ALFRED BAMLH0A0HYM2(FRED 최신판),https://alfred.stlouisfed.org/series?seid=BAMLH0A0HYM2,2026-12-21T19:34:50+09:00,정상
+us10y,,미국 10년물 금리,4.99,%,2026-12-17,4.9,2026-12-16,4.99%(12.17),,,ALFRED DGS10(FRED 최신판),https://alfred.stlouisfed.org/series?seid=DGS10,2026-12-21T19:34:50+09:00,정상
+wti,,WTI 유가(NYMEX 근월물),81.25,달러/배럴,2026-12-18,81.51,2026-12-17,"81.25달러(12.18, 근월물, −0.32%)",,,Yahoo CL=F(NYMEX WTI 근월물),https://finance.yahoo.com/quote/CL%3DF/history/,2026-12-21T19:34:50+09:00,정상
+us_unemp,us_unemp,미국 실업률(계절조정),4.0,%,2026-11,4.1,2026-10,4.0%(11월),정상,,ALFRED UNRATE(FRED 최신판),https://alfred.stlouisfed.org/series?seid=UNRATE,2026-12-21T19:34:50+09:00,정상
+ramp_q,ramp_q,Ramp AI Index 분기 증가 폭(최근 2개 분기 평균),3.761,%p,2026-09,4.451,,"+3.8%p(2·3분기 평균; 분기 평균 47.67→52.95→55.20, 최신 월 11월 57.76)",정상,,ALFRED RAMPAIALL(FRED 최신판)(완결 분기만 계산),https://alfred.stlouisfed.org/series?seid=RAMPAIALL,2026-12-21T19:34:50+09:00,정상
+elec_cpi,elec_cpi,미국 전기요금 CPI 전년비(계절조정 전),3.74,%,2026-11,4.37,2026-09,+3.7%(11월),주의,,ALFRED CUUR0000SEHF01(FRED 최신판),https://alfred.stlouisfed.org/series?seid=CUUR0000SEHF01,2026-12-21T19:34:50+09:00,정상
+sox_dd,sox_dd,필라델피아 반도체지수 2026년 고점 대비,-30.34,%,2026-12-18,-30.44,2026-12-17,"−30.3%(12.18, 10,194.41)",경고,,"Yahoo ^SOX(고점 2026-06-22 14,634.72)",https://finance.yahoo.com/quote/%5ESOX/history/,2026-12-21T19:34:50+09:00,정상
+crwv_px,,코어위브 주가(CDS 보조 참고),55.51,달러,2026-12-18,51.61,2026-12-17,55.51달러(12.18) · 5거래일 +36.2% · 20거래일 +23.6%,,,Twelve Data CRWV,https://finance.yahoo.com/quote/CRWV/history/,2026-12-21T19:34:50+09:00,정상
