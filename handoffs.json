@@ -284,6 +284,21 @@
     "why": "식 고침 — 다음 계산의 state/self.json '반영' 수가 4(fo-miss-edge · tick-lag · flow-reopen · flow-opt-slice)인지로 확인"
    },
    "note": "주간 깊은 검토(Fable 5.2). 연구소가 자기 점수를 스스로 올리지 않도록 반영 기록은 반영한 쪽·대기열에서 읽게 하는 안을 적음"
+  },
+  {
+   "id": "U-1221-6",
+   "date": "2026-12-21",
+   "to": "운영 대기열",
+   "kind": "수집",
+   "board": "money",
+   "title": "돈의 흐름 실시간 11:59~16:00 4시간 빈칸 — 러너 한 대가 한국투자에 못 붙음(오류 1,697/1,698, 작업은 성공). 연결 확인·새 러너 넘기기를 money-rt 에도",
+   "measure": {
+    "type": "rt",
+    "feed": "money",
+    "metric": "gap_total_s",
+    "label": "돈의 흐름 실시간 1분 기록 끊김 합(초)"
+   },
+   "note": "총괄(Opus 5.5). 연구소는 진단 로그만 실험 가지 lab/20261221-money-rt-errlog(조건 충족·보류)"
   }
  ]
 }
