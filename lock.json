@@ -1,26 +1,11 @@
 {
- "holder": "",
- "last": "dashboard-update (main)",
- "released": "2026-12-21T13:27:30+00:00",
- "day": "2026-12-21",
- "n": 17,
+ "holder": "50924409278-1-update",
+ "who": "dashboard-update (main)",
+ "at": "2026-12-21T23:23:47+00:00",
+ "until": "2026-12-22T00:13:47+00:00",
+ "day": "2026-12-22",
+ "n": 1,
  "log": [
-  "08:23 dashboard-update (main)",
-  "09:24 dashboard-update (main)",
-  "10:24 dashboard-update (main)",
-  "15:43 dashboard-update (main)",
-  "15:56 money (main)",
-  "15:59 money (main)",
-  "16:45 dashboard-update (main)",
-  "16:48 money (main)",
-  "17:45 dashboard-update (main)",
-  "17:49 money (main)",
-  "19:18 fo-dashboard (main)",
-  "20:23 dashboard-update (main)",
-  "20:28 stocks-daily (validation)",
-  "20:32 money (main)",
-  "20:35 money (main)",
-  "21:24 dashboard-update (main)",
-  "22:24 dashboard-update (main)"
+  "08:23 dashboard-update (main)"
  ]
 }
