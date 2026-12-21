@@ -1,5 +1,5 @@
 {
- "built_at": "2026-12-21T16:50:50+09:00",
+ "built_at": "2026-12-21T17:51:54+09:00",
  "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2026-12-21T16:12:20+09:00 오후",
  "request_applied": false,
@@ -8,28 +8,26 @@
  "notes": [],
  "us_last_session": "2026-12-18",
  "kr_last_session": "2026-12-21",
- "stale": [
-  {
-   "key": "vkospi",
-   "name": "VKOSPI",
-   "as_of": "2026-12-18",
-   "expected": "2026-12-21",
-   "level": "stale",
-   "why": "한국 마지막 거래일 종가(16:10 뒤)"
-  }
+ "stale": [],
+ "changed": [
+  "VKOSPI 44.17→42.26(12.21)"
  ],
- "changed": [],
- "files_changed": [],
+ "files_changed": [
+  "thresholds",
+  "indicators",
+  "history",
+  "runs"
+ ],
  "files": {
-  "thresholds": "037a8bf40bb61a6280ec37512561508fdf4083cd3b765a347ca05625806d974f",
-  "indicators": "3f035a6174b4462d282441ee048f0e104f5926391e64fc12870ec34fc320239f",
+  "thresholds": "f4b0f3753d08cc7f3ba4d8b824c9fac3ea738fbcf0285cc0e35ea3cd1cebd281",
+  "indicators": "daa4de3994c5c43ac6a623a3bd63446bb0ab3ec5361fbd703a25a6bd23b5c87b",
   "market": "d3cb146fedcb61bbc38fc703c86fb087958402006d5fed2e7e7e5fe80f3600d0",
   "margin": "79908d4b76a31d4007efebe7e2fde9022bc50422525160a9f6bcd33c53e8eb27",
   "forced": "7aa876a67cc99028be7897d8bfb3d97c8f0b70c0d299ce43b42e36b98080d6e9",
   "macro": "73842824c757159387e0cd0e523a7f4cf48a5af1f7a77fcfb461181b1e21bfc1",
   "events": "073ec698aa074b135ae338cc159d0de55fb2de3b4ad230cb6e71e9bc724519b4",
-  "history": "6f0fdadfcdc6b542c060e527d6b8cff0674844b5aeaab2035ea0df361121f084",
-  "runs": "365992a3a9f682b97c102d5ddad0a363282278f533518c75bcd3fd1ba53aac51",
+  "history": "16aa62d0ea20ab69afe9c8f26d81b8bb9b47fd64f515d6d70850efd7d61bd2db",
+  "runs": "10fddd378977ae3833b9c7b2513bc6fc5445ac637bf66dd9b5bc6b18cdcbf752",
   "news": "c93ff2d44cc0cf1411a93544f4229e896de0b209f93b36ac8a3a21c45d160273",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
