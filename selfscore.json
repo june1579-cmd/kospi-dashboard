@@ -1,25 +1,25 @@
 {
- "built": "2026-12-18 22:52 KST",
- "date": "2026-12-18",
+ "built": "2026-12-21 21:46 KST",
+ "date": "2026-12-21",
  "rule": "앞 = 고친 날까지 10거래일, 뒤 = 고친 다음 거래일부터 10거래일(고정 — 건수가 적어도 숫자를 냄, 뒤 10거래일이 다 차기 전에는 재는 중). 같음 = 적중 차이 1%p 안 · 수집 지표 차이 5% 안. 묻힘 = 끝나지 않은 채 7일 넘게 그대로. 이 식은 잠겨 있어 연구소가 고치지 못합니다.",
- "line": "넘긴 일 17건(끝 12·처리 중 1·대기 1·승인 대기 3 · 끝날 때까지 평균 1.6일 · 묻힘 1) · 실험 10건(통과·보류 10) · 고친 뒤 전후 8건(재는 중 2·아직 안 고침 6)",
- "short": "넘긴 일 17(끝 12·묻힘 1) · 실험 10(반영 0) · 고친 뒤 나아짐 0/잰 것 0",
+ "line": "넘긴 일 20건(끝 14·처리 중 1·대기 1·승인 대기 4 · 끝날 때까지 평균 1.9일 · 묻힘 1) · 실험 12건(통과·보류 12) · 고친 뒤 전후 9건(재는 중 4·아직 안 고침 5)",
+ "short": "넘긴 일 20(끝 14·묻힘 1) · 실험 12(반영 0) · 고친 뒤 나아짐 0/잰 것 0",
  "handoffs": {
-  "n": 17,
+  "n": 20,
   "states": {
-   "끝": 12,
+   "끝": 14,
    "처리 중": 1,
-   "승인 대기": 3,
+   "승인 대기": 4,
    "대기": 1
   },
-  "avg_days": 1.6,
-  "days_n": 9,
+  "avg_days": 1.9,
+  "days_n": 11,
   "buried": [
    {
     "id": "J-1209-L1",
     "to": "예측 검증단",
     "title": "통합 결론 아침판 — 야간선물·간밤 S&P500 을 5칸 대신 연속값으로 읽기(칸 경계에서 방향이 뒤집힘)",
-    "open_days": 8
+    "open_days": 11
    }
   ],
   "rows": [
@@ -79,15 +79,15 @@
       "avg": 1133.0
      },
      "after": {
-      "days": 7,
-      "n": 7,
-      "avg": 5391.6
+      "days": 8,
+      "n": 8,
+      "avg": 4863.9
      },
-     "diff": 4258.6,
+     "diff": 3730.9,
      "from": "2026-11-26",
-     "to": "2026-12-18",
+     "to": "2026-12-21",
      "fixed": "2026-12-09",
-     "after_days": 7
+     "after_days": 8
     }
    },
    {
@@ -150,7 +150,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 8,
+    "open_days": 11,
     "fixed": null,
     "measure": {
      "type": "cell",
@@ -245,15 +245,15 @@
       "avg": 2724.0
      },
      "after": {
-      "days": 3,
-      "n": 3,
-      "avg": 6827.0
+      "days": 4,
+      "n": 4,
+      "avg": 5412.8
      },
-     "diff": 4103.0,
+     "diff": 2688.8,
      "from": "2026-12-02",
-     "to": "2026-12-18",
+     "to": "2026-12-21",
      "fixed": "2026-12-15",
-     "after_days": 3
+     "after_days": 4
     }
    },
    {
@@ -370,7 +370,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 4,
+    "open_days": 7,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -386,16 +386,16 @@
     "id": "U-1214-5",
     "to": "운영 대기열",
     "date": "2026-12-14",
-    "state": "승인 대기",
-    "status": "needs_approval",
+    "state": "끝",
+    "status": "done",
     "kind": "수집",
     "board": "reach",
     "title": "선물 수급 5초 기록이 옵션 66건 몰아 받기 동안 멈춤 — 실험 lab/20261214-flow-opt-slice 반영 여부(승인 요청, 하루 호출 수 늘어남)",
     "auto": false,
-    "done": null,
-    "days": null,
-    "open_days": 4,
-    "fixed": null,
+    "done": "2026-12-20",
+    "days": 6,
+    "open_days": null,
+    "fixed": "2026-12-20",
     "measure": {
      "type": "rt",
      "feed": "x",
@@ -404,8 +404,25 @@
     },
     "note": "총괄(Opus 5.5). 12-14 6,423초 · 30초 넘는 멈춤 115번(원기록). 기대 1,200초 아래",
     "effect": {
-     "state": "아직 안 고침",
-     "why": "넘긴 일이 끝나면 고친 날부터 잽니다"
+     "state": "재는 중",
+     "sofar": "나아짐",
+     "type": "rt",
+     "label": "선물 수급(약 5초) 기록 — 하루 동안 60초 넘게 끊긴 시간의 합(초, 날마다 있는 09:06~09:12 쉼 포함)",
+     "before": {
+      "days": 10,
+      "n": 10,
+      "avg": 4190.4
+     },
+     "after": {
+      "days": 1,
+      "n": 1,
+      "avg": 1170.0
+     },
+     "diff": -3020.4,
+     "from": "2026-12-07",
+     "to": "2026-12-21",
+     "fixed": "2026-12-20",
+     "after_days": 1
     }
    },
    {
@@ -447,7 +464,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 2,
+    "open_days": 5,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -471,7 +488,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 1,
+    "open_days": 4,
     "fixed": null,
     "measure": {
      "type": "cell",
@@ -485,21 +502,112 @@
      "state": "아직 안 고침",
      "why": "넘긴 일이 끝나면 고친 날부터 잽니다"
     }
+   },
+   {
+    "id": "U-1219-3",
+    "to": "운영 대기열",
+    "date": "2026-12-19",
+    "state": "끝",
+    "status": "done",
+    "kind": "일정",
+    "board": "reach",
+    "title": "정시 시계 12:02 'pm?' 확인이 늦게 온 오전 예비 실행(181분 늦음)을 오후 작업으로 세어 오후 수집이 12:15 에야 출발(12/18 교대 빈틈 682초)",
+    "auto": false,
+    "done": "2026-12-20",
+    "days": 1,
+    "open_days": null,
+    "fixed": "2026-12-20",
+    "measure": {
+     "type": "rt",
+     "feed": "tick",
+     "metric": "gap_max_s",
+     "label": "선물 체결 1초 가장 긴 끊김 — 오전·오후 교대 빈틈(평소 96~120초)"
+    },
+    "note": "총괄(Opus 5.5). 근거: 실행 50211966292 guard 로그 '예약 45 23 * * 0-4 … 181분 늦게 옴' · 50215713521 created 12:15:15 · cfclock/worker.js flowRunning 51~60줄",
+    "effect": {
+     "state": "재는 중",
+     "sofar": "나빠짐",
+     "type": "rt",
+     "label": "선물 체결 1초 가장 긴 끊김 — 오전·오후 교대 빈틈(평소 96~120초)",
+     "before": {
+      "days": 10,
+      "n": 10,
+      "avg": 101.8
+     },
+     "after": {
+      "days": 1,
+      "n": 1,
+      "avg": 118.0
+     },
+     "diff": 16.2,
+     "from": "2026-12-07",
+     "to": "2026-12-21",
+     "fixed": "2026-12-20",
+     "after_days": 1
+    }
+   },
+   {
+    "id": "U-1220-11",
+    "to": "운영 대기열",
+    "date": "2026-12-20",
+    "state": "승인 대기",
+    "status": "needs_approval",
+    "kind": "채점 기록",
+    "board": "lab",
+    "title": "수집 재기(lab/rt_speed.py) 보류 실험 넷을 한 가지로 합친 lab/20261220-rt-speed-all 반영 여부(승인 요청) — 1/4 전에",
+    "auto": false,
+    "done": null,
+    "days": null,
+    "open_days": 1,
+    "fixed": null,
+    "measure": {
+     "type": "none",
+     "why": "연구소 재기 식을 고치는 일 — 반영 뒤 12-18·12-15 를 다시 계산한 rt_history 줄이 미리 적은 숫자(notes/weekly-2026-12-20.md)와 같은지로 확인"
+    },
+    "note": "주간 깊은 검토(Fable 5.2). 시험 문 12-20 18:36 조건 충족(보류). 시운전이 수집 재기를 돌리지 않아 실제 기록으로는 돌려 보지 못함 — 요청 글에 그대로 적음",
+    "effect": {
+     "state": "잴 칸 없음",
+     "why": "연구소 재기 식을 고치는 일 — 반영 뒤 12-18·12-15 를 다시 계산한 rt_history 줄이 미리 적은 숫자(notes/weekly-2026-12-20.md)와 같은지로 확인"
+    }
+   },
+   {
+    "id": "U-1220-12",
+    "to": "운영 대기열",
+    "date": "2026-12-20",
+    "state": "승인 대기",
+    "status": "needs_approval",
+    "kind": "설정",
+    "board": "lab",
+    "title": "자기 성적표 '실험 반영 0'이 실제(4건)와 다름 — 식(lab/selfscore.py, 잠금)을 고칠지(승인 요청)",
+    "auto": false,
+    "done": null,
+    "days": null,
+    "open_days": 1,
+    "fixed": null,
+    "measure": {
+     "type": "none",
+     "why": "식 고침 — 다음 계산의 state/self.json '반영' 수가 4(fo-miss-edge · tick-lag · flow-reopen · flow-opt-slice)인지로 확인"
+    },
+    "note": "주간 깊은 검토(Fable 5.2). 연구소가 자기 점수를 스스로 올리지 않도록 반영 기록은 반영한 쪽·대기열에서 읽게 하는 안을 적음",
+    "effect": {
+     "state": "잴 칸 없음",
+     "why": "식 고침 — 다음 계산의 state/self.json '반영' 수가 4(fo-miss-edge · tick-lag · flow-reopen · flow-opt-slice)인지로 확인"
+    }
    }
   ]
  },
  "effects": {
-  "n": 8,
+  "n": 9,
   "states": {
-   "재는 중": 2,
-   "아직 안 고침": 6
+   "재는 중": 4,
+   "아직 안 고침": 5
   },
   "judged": 0
  },
  "experiments": {
-  "n": 10,
+  "n": 12,
   "states": {
-   "통과·보류": 10
+   "통과·보류": 12
   },
   "rows": [
    {
@@ -601,6 +709,26 @@
     "files": [
      "lab/rt_speed.py"
     ]
+   },
+   {
+    "id": "lab/20261219-rt-short-session",
+    "at": "2026-12-19 22:45 KST",
+    "verdict": "held",
+    "state": "통과·보류",
+    "kind": "채점 기록",
+    "files": [
+     "lab/rt_speed.py"
+    ]
+   },
+   {
+    "id": "lab/20261220-rt-speed-all",
+    "at": "2026-12-20 18:36 KST",
+    "verdict": "held",
+    "state": "통과·보류",
+    "kind": "채점 기록",
+    "files": [
+     "lab/rt_speed.py"
+    ]
    }
   ]
  },
@@ -610,11 +738,11 @@
    "experiments": 5
   },
   "채점 기록": {
-   "handoffs": 2,
-   "experiments": 5
+   "handoffs": 3,
+   "experiments": 7
   },
   "일정": {
-   "handoffs": 1,
+   "handoffs": 2,
    "experiments": 0
   },
   "모형": {
@@ -622,13 +750,13 @@
    "experiments": 0
   },
   "설정": {
-   "handoffs": 6,
+   "handoffs": 7,
    "experiments": 0
   }
  },
  "calendar": {
-  "n": 18,
+  "n": 19,
   "first": "2026-11-25",
-  "last": "2026-12-18"
+  "last": "2026-12-21"
  }
 }
