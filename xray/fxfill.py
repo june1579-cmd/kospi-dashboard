@@ -89,9 +89,9 @@ def pk_day(rt, groups, codes=None, src='replay'):
         r = [''] * 47; r[0], r[1], r[2], r[12], r[13], r[21] = f[2], f[3], f[4], f[5], f[6], f[7]
         rt.vp_add(r); n += 1
     out = {}
-    for c in rt.VP['t']:
+    for c, t in rt.VP['t'].items():
         k = rt.pk_out(c)
-        if k and k.get('p') is not None: out[c] = dict(k, src=src)
+        if k and k.get('p') is not None: out[c] = dict(k, src=src, tv=round(sum(r_[0] for r_ in t.values())))   # tv = 원문 거래량 합(그날 표와 견줘 빠진 원문을 가림)
     rt.VP['dirty'] = {}
     return out, n
 
@@ -175,12 +175,12 @@ def selftest():
     w('un_2026-12-17_200_09.csv.gz', [f'T,{ms0 + 11000},A,090011,100,2,23,1', f'T,{ms0 + 13000},B,090013,50,3,3,5'])
     gr = vph.job_groups(sorted(glob.glob(os.path.join(dd, '*.csv.gz'))), lambda b: b.split('_')[2])
     pks, n_ = pk_day(rt, gr)
-    ok(n_ == 5 and pks.get('A') == {'p': 100, 't': '090011', 'n': 3, 'src': 'replay'} and pks.get('B', {}).get('p') == 50, f'원문 체결로 최다 거래가 된 때 {pks} ({n_})')
+    ok(n_ == 5 and pks.get('A') == {'p': 100, 't': '090011', 'n': 3, 'src': 'replay', 'tv': 23} and pks.get('B', {}).get('p') == 50, f'원문 체결로 최다 거래가 된 때 {pks} ({n_})')
     st.code('X')['days']['2026-12-17']['p'] = [101, 100]; st.code('X')['days']['2026-12-17']['v'] = [11, 12]
     for k in ('b', 's', 'fb', 'fs'): st.code('X')['days']['2026-12-17'][k] = [0, 0]
     dump = os.path.join(dd, 'd.json'); json.dump({'fx': {}, 'pk': {'2026-12-17': {'X': pks['A']}}}, open(dump, 'w'))
     st.save(); apply(dump, st.out); g2 = vph.Store(st.out).code('X')['days']['2026-12-17']
-    ok(g2.get('pk') == pks['A'] and g2.get('fx', {}).get('src') == 'live+replay', f"--apply 로 pk 넣음(추이는 그대로) {g2.get('pk')}")
+    ok(g2.get('pk') == {'p': 100, 't': '090011', 'n': 3, 'src': 'replay', 'q': 1.0} and g2.get('fx', {}).get('src') == 'live+replay', f"--apply 로 pk 넣음(원문 거래량 = 표, 추이는 그대로) {g2.get('pk')}")
     print(f'{sum(R)}/{len(R)}'); return 0 if all(R) else 1
 
 

@@ -186,8 +186,14 @@ class Store:
         if not d: return 'noday'
         poc = row_poc(d); cur = d.get('pk')
         if isinstance(cur, dict) and cur.get('src') in ('live', 'mix') and cur.get('t') and cur.get('p') == poc: return 'keep'
+        pk = dict(pk); tv = pk.pop('tv', None); ret = 'pk'
+        try: rv = sum(d.get('v') or [])
+        except TypeError: rv = 0
+        if tv is not None and rv > 0:                # 원문이 빠진 날(토막 파일이 없는 등) — 그날 표와 거래량이 3% 넘게 다르면 시각을 믿을 수 없어 모름(확인 불가)
+            pk['q'] = round(tv / rv, 3)
+            if not 0.97 <= tv / rv <= 1.03: pk['t'] = None; ret = 'pk?'
         if cur == pk: return 'same'
-        d['pk'] = pk; self.changed.add(c); return 'pk'
+        d['pk'] = pk; self.changed.add(c); return ret
 
     def save(self):
         os.makedirs(self.out, exist_ok=True); idx = {}
@@ -506,6 +512,11 @@ def selftest():
     ok(st2.put_pk('X', '2026-12-22', {'p': 1, 't': '1'}) == 'noday', '날짜별 기록이 없는 날은 건너뜀')
     ok(pick_pk(a2, {'p': 100, 't': '090000'}, {'p': 101, 't': '093000'}) == {'p': 101, 't': '093000'} and pick_pk(a2, {'p': 100, 't': '090000'}) == {'p': 100, 't': '090000'}, '표의 최다 값과 맞는 것 먼저')
     ok(row_poc({'p': [3, 2, 1], 'v': [5, 5, 1]}) == 3, '같은 거래량이면 높은 값')
+    st2.code('X')['days']['2026-12-21']['pk'] = None
+    ok(st2.put_pk('X', '2026-12-21', {'p': 101, 't': '093001', 'n': 2, 'src': 'replay', 'tv': 40}) == 'pk?' and st2.code('X')['days']['2026-12-21']['pk']['t'] is None
+       and st2.code('X')['days']['2026-12-21']['pk']['q'] == 0.533, f"원문 거래량이 표와 다르면(원문 빠짐) 시각 모름 {st2.code('X')['days']['2026-12-21']['pk']}")
+    ok(st2.put_pk('X', '2026-12-21', {'p': 101, 't': '093001', 'n': 2, 'src': 'replay', 'tv': 75}) == 'pk' and st2.code('X')['days']['2026-12-21']['pk'] == {'p': 101, 't': '093001', 'n': 2, 'src': 'replay', 'q': 1.0},
+       f"거래량이 맞으면 시각 {st2.code('X')['days']['2026-12-21']['pk']}")
     print(f'{sum(R)}/{len(R)}'); return 0 if all(R) else 1
 
 
