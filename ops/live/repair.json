@@ -1,1 +1,1 @@
-{"id": "repair", "name": "수리 에이전트", "state": "done", "run": "매일", "started": "2026-12-20 20:49", "ended": "2026-12-20 21:03", "model": "Opus 5.5", "note": "처리 4건 · 업그레이드 완료 3(U-1220-3·5·6) · 대기 1(stockpat-rt 월요일) · 다음 회차 2(U-1220-7·8)"}
+{"id": "repair", "name": "수리 에이전트", "state": "running", "run": "매일", "started": "2026-12-21 09:49", "ended": "", "model": "Opus 5.5", "note": "열린 요청 6건(고장 1 · 업그레이드 5 중 3건) 처리"}
