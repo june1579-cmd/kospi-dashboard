@@ -1,0 +1,17 @@
+{
+ "branch": "lab/20261221-money-rt-errlog",
+ "sha": "c2cd427e7e",
+ "at": "2026-12-21 22:49 KST",
+ "verdict": "held",
+ "reasons": [
+  "잠금·문법·시운전 통과. 전후 성적 비교 시험은 2단계에서 붙으므로 자동 반영은 아직 하지 않음"
+ ],
+ "files": [
+  "money/rt.py"
+ ],
+ "locked": [],
+ "outside": [],
+ "syntax": [],
+ "dry": null,
+ "ahead": 1
+}
