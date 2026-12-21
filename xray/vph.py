@@ -17,6 +17,10 @@ src: live   = 수집 작업이 그날 실시간으로 쌓아 화면에 보인 �
   · fx = 그날 입출·세력·체결강도 추이(2026-12-18 사용자 "장마감뒤 그래프 표기 오류" — 자정이 지나 그날이 '지난 날'이 되면 자세히 창의 추이 그래프가 사라졌음)
     {t0 분, s 눈금(분), fl 입출강도 %, f 세력강도 %, tr 체결강도 %, -1 = 없음} — 중계의 수집 작업 추이(sx 글, 20시간 치)에서 그날 분만. 예약 때마다 분마다 합침(새 값 우선),
     최근 FX_KEEP 날만 남김. 다시 돌린 날(replay)에는 없음(원문으로 다시 만들지 않음 — 추정으로 채우지 않음).
+  · pk = 그날 최다 거래(거래량이 가장 많은 체결가)가 된 때(2026-12-22 사용자 "최다거래 위치가 표기된 시간 표시, 과거 현재 일 최다거래 % 기록표 추가")
+    {p 최다 거래 값, t 그 값이 최다 거래가 된 체결의 거래소 시각 HHMMSS(그 뒤로 그날 끝까지 최다), n 그날 바뀐 횟수, src}
+    — live 는 수집 작업 표(vpa·vp)의 pk, 그 밖은 xray/fxfill.py 가 그날 통합 원문 체결을 같은 계산(rt.vp_add)으로 다시 쌓아 넣음(put_pk).
+    화면은 p 가 그날 표의 최다 거래 값과 같을 때만 시각을 보임(다르면 '확인 불가').
   · px = 그날 가격 선(2026-12-16 사용자 "다른 날짜를 선택하면 날짜 별로 그래프를 그려") — 판의 오늘 선과 같은 꼴 {x0, x1, t0, s, b 전날 종가, v 2분 눈금 등락(만분율) 차이}.
     live 는 중계의 오늘 선(sa 글) 그대로, 다시 돌린 날은 체결 원문의 분별 마지막 체결가 + 원문 첫 체결 줄의 (체결가 − 전일 대비)로 전날 종가.
 
@@ -133,6 +137,7 @@ class Store:
         f = self.code(c); old = f['days'].get(day); new = {k: it[k] for k in ARR}
         new.update(ac=it.get('ac'), fr=it.get('fr'), src=src, at=datetime.now(KST).strftime('%Y-%m-%d %H:%M'))
         if it.get('th'): new['th'] = it['th']
+        pkn = dict(it['pk'], src=it['pk'].get('src') or src) if isinstance(it.get('pk'), dict) and it['pk'].get('p') is not None else None   # 2026-12-22 최다 거래가 된 때
         # 2026-12-17 가격 선 고르기 — 원문 체결로 만든 선(px.src='trade')이 수집 작업 화면 선(sa: 체결 전에도 시세 조회 값으로 점을 찍어
         #   장 전 구간이 전날 종가로 채워짐)보다 우선. 둘 다 같은 종류면 새 것.
         pin = it.get('px') if isinstance(it.get('px'), dict) and it['px'].get('v') and it['px'].get('b') else None
@@ -155,8 +160,13 @@ class Store:
                 keep = 'mix' if (osrc == 'mix' or (osrc not in ('live', 'mix') and src == 'live')) else 'live'
                 new = merge_max(old, new); new.update(src=keep, at=at, th=it.get('th') or old.get('th'))
                 if px: new['px'] = px
-                if all(old.get(k) == new.get(k) for k in ARR) and old.get('src') == keep and old.get('px') == new.get('px'): return 'same'
+                k_ = pick_pk(new, pkn, old.get('pk'))
+                if k_: new['pk'] = k_
+                if all(old.get(k) == new.get(k) for k in ARR) and old.get('src') == keep and old.get('px') == new.get('px') and old.get('pk') == new.get('pk'): return 'same'
         if old and old.get('fx') and not new.get('fx'): new['fx'] = old['fx']          # 2026-12-18 추이는 따로 합침(put_fx) — 칸을 새로 써도 남김
+        if not new.get('pk'):                                                           # 2026-12-22 최다 거래가 된 때 — 칸을 새로 써도 남김
+            k_ = pick_pk(new, pkn, (old or {}).get('pk'))
+            if k_: new['pk'] = k_
         f['days'][day] = new; self.changed.add(c); return 'put'
 
     def put_fx(self, c, day, fx):
@@ -167,6 +177,17 @@ class Store:
         m = fx_merge(d.get('fx'), fx) if d.get('fx') else fx
         if m == d.get('fx'): return 'same'
         d['fx'] = m; self.changed.add(c); return 'fx'
+
+    def put_pk(self, c, day, pk):
+        """2026-12-22 그날 칸(이미 있는 날만)에 최다 거래가 된 때(원문으로 다시 계산한 값) — 수집 작업이 적은 값(live)이 그날 표의 최다 거래 값과 같고
+        시각을 알면 그대로 둠(실시간 값이 먼저), 아니면 다시 계산한 값으로"""
+        if not isinstance(pk, dict) or pk.get('p') is None: return 'none'
+        d = self.code(c)['days'].get(day)
+        if not d: return 'noday'
+        poc = row_poc(d); cur = d.get('pk')
+        if isinstance(cur, dict) and cur.get('src') in ('live', 'mix') and cur.get('t') and cur.get('p') == poc: return 'keep'
+        if cur == pk: return 'same'
+        d['pk'] = pk; self.changed.add(c); return 'pk'
 
     def save(self):
         os.makedirs(self.out, exist_ok=True); idx = {}
@@ -189,6 +210,24 @@ class Store:
             new['asof'] = datetime.now(KST).strftime('%Y-%m-%d %H:%M:%S')
             json.dump(new, open(os.path.join(self.out, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         return len(self.changed), days
+
+
+def pick_pk(rows, *cands):
+    """2026-12-22 최다 거래가 된 때 고르기 — 앞에 준 것부터, 그날 표의 최다 거래 값과 맞고 시각을 아는 것 → 없으면 처음 것"""
+    ks = [k for k in cands if isinstance(k, dict) and k.get('p') is not None]
+    if not ks: return None
+    poc = row_poc(rows); good = [k for k in ks if k.get('t') and k.get('p') == poc]
+    return (good or ks)[0]
+
+
+def row_poc(it):
+    """그날 표의 최다 거래 값(거래량이 가장 많은 값, 같으면 높은 값 — 화면과 같은 고르기)"""
+    try:
+        best = None
+        for i, p_ in enumerate(it['p']):
+            if best is None or it['v'][i] > it['v'][best]: best = i
+        return it['p'][best] if best is not None else None
+    except (TypeError, KeyError, IndexError): return None
 
 
 def snapshot(store):
@@ -273,7 +312,7 @@ def replay_day(rt, groups, xs, adv, day=None):
     XB = rt.XRBoard(clock=lambda: clk[0]); XB.boot()
     if not XB.ok: raise RuntimeError(XB.why)
     rt.XB = XB; rt.XS['xs'] = xs or {}; XB.want = Any(); XB.adv = {c: {'adv': a} for c, a in (adv or {}).items() if a}
-    rt.VP.update(day=rt.now().strftime('%Y-%m-%d'), t={}, ac={}, fr={}, dirty={}, chk=time.time() + 9e9)      # 날짜 확인(오늘이 바뀌면 비움)은 끔
+    rt.VP.update(day=rt.now().strftime('%Y-%m-%d'), t={}, ac={}, fr={}, dirty={}, pk={}, chk=time.time() + 9e9)      # 날짜 확인(오늘이 바뀌면 비움)은 끔
     book = {}; n = defaultdict(int)
     for ms, line in lines(groups):
         k = line[:2]
@@ -327,6 +366,8 @@ def replay_day(rt, groups, xs, adv, day=None):
         out[c] = {'p': ps, 'v': [round(t[p_][0]) for p_ in ps], 'b': [round(t[p_][1]) for p_ in ps], 's': [round(t[p_][2]) for p_ in ps],
                   'fb': [g(p_, 0) for p_ in ps], 'fs': [g(p_, 1) for p_ in ps], 'ac': round(rt.VP['ac'].get(c) or 0) or None, 'fr': rt.VP['fr'].get(c),
                   'th': round(pth) if pth else None}
+        k = rt.pk_out(c) if hasattr(rt, 'pk_out') else None
+        if k: out[c]['pk'] = dict(k, src='replay')
         if day and base.get(c):
             m0 = int(datetime.strptime(day, '%Y-%m-%d').replace(tzinfo=KST).timestamp() // 60)
             px = enc_px(pxm.get(c) or {}, base[c], m0)
@@ -451,6 +492,20 @@ def selftest():
         dk = f'2026-11-{k + 1:02d}'; s4.put('F', dk, a, 'live'); s4.code('F')['days'][dk]['fx'] = dict(fx)
     s4.save(); dd = s4.code('F')['days']; withfx = [d_ for d_ in sorted(dd) if dd[d_].get('fx')]
     ok(len(withfx) == FX_KEEP and withfx[-1] == '2026-12-17', f'추이는 최근 {FX_KEEP}날만 남김 {len(withfx)}')
+    # 2026-12-22 최다 거래가 된 때(pk)
+    import tempfile
+    st2 = Store(tempfile.mkdtemp()); a1 = {'p': [102, 101, 100], 'v': [5, 50, 10], 'b': [0, 0, 0], 's': [0, 0, 0], 'fb': [0, 1, 0], 'fs': [0, 0, 0], 'pk': {'p': 101, 't': '093000', 'n': 2}}
+    ok(st2.put('X', '2026-12-21', a1, 'live') == 'put' and st2.code('X')['days']['2026-12-21']['pk'] == {'p': 101, 't': '093000', 'n': 2, 'src': 'live'}, 'live 표의 pk 를 적음')
+    a2 = dict(a1, v=[5, 60, 10], pk={'p': 101, 't': '093000', 'n': 2})
+    ok(st2.put('X', '2026-12-21', a2, 'live') == 'put' and st2.code('X')['days']['2026-12-21']['pk']['t'] == '093000', '다시 저장해도 남음')
+    a3 = dict(a1, v=[5, 60, 10]); a3.pop('pk')
+    ok(st2.put('X', '2026-12-21', a3, 'live') == 'same' and st2.code('X')['days']['2026-12-21']['pk']['t'] == '093000', 'pk 없는 글로 다시 저장해도 옛 pk 남음')
+    ok(st2.put_pk('X', '2026-12-21', {'p': 101, 't': '093001', 'n': 2, 'src': 'replay'}) == 'keep', '실시간 값이 맞고 시각을 알면 다시 계산한 값은 그대로 둠')
+    st2.code('X')['days']['2026-12-21']['pk']['t'] = None
+    ok(st2.put_pk('X', '2026-12-21', {'p': 101, 't': '093001', 'n': 2, 'src': 'replay'}) == 'pk' and st2.code('X')['days']['2026-12-21']['pk']['t'] == '093001', '실시간 시각을 모르면 다시 계산한 값')
+    ok(st2.put_pk('X', '2026-12-22', {'p': 1, 't': '1'}) == 'noday', '날짜별 기록이 없는 날은 건너뜀')
+    ok(pick_pk(a2, {'p': 100, 't': '090000'}, {'p': 101, 't': '093000'}) == {'p': 101, 't': '093000'} and pick_pk(a2, {'p': 100, 't': '090000'}) == {'p': 100, 't': '090000'}, '표의 최다 값과 맞는 것 먼저')
+    ok(row_poc({'p': [3, 2, 1], 'v': [5, 5, 1]}) == 3, '같은 거래량이면 높은 값')
     print(f'{sum(R)}/{len(R)}'); return 0 if all(R) else 1
 
 

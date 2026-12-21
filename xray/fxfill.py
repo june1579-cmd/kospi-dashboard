@@ -9,7 +9,9 @@
   · 2분 넘게 새 호가가 없으면 그 분은 없음(판의 낡은 값 규칙)
   · 저장: docs/watch/data/vph/<종목>.json 그날 칸(이미 있는 날만)의 fx — 실시간으로 적힌 fx 가 있으면 그 값이 먼저(빈 분만 다시 계산한 값으로), src = 'replay' 또는 'live+replay'
 한국투자 호출·키 없음(중계 공개 읽기 /xs·/last 만) · 실시간 수집 작업과 따로.
-  python xray/fxfill.py --days 2026-12-14,2026-12-15 --un <원문 폴더> [--codes 005930,000660] [--dump fx.json]   ·   --apply fx.json   ·   --selftest
+  · 2026-12-22 사용자 "최다거래 위치가 표기된 시간 표시, 과거 현재 일 최다거래 % 기록표 추가" — 같은 원문의 체결만 다시 쌓아(수집 작업과 같은 rt.vp_add)
+    그날 최다 거래 값(거래량이 가장 많은 체결가)이 최다 거래가 된 때(거래소 시각)·바뀐 횟수도 계산해 날짜별 기록의 pk 로(수집 작업이 적은 값이 맞으면 그대로) — 가벼움(판 계산 없음)
+  python xray/fxfill.py --days 2026-12-14,2026-12-15 --un <원문 폴더> [--codes 005930,000660] [--only pk] [--dump fx.json]   ·   --apply fx.json   ·   --selftest
   --dump: 계산만 해서 파일로(작업 흐름은 main 을 새로 받은 뒤 --apply 로 넣음 — 같은 때 도는 날짜별 기록 작업(watch-vph)의 저장을 덮지 않게)
 """
 import argparse, glob, json, os, sys, time
@@ -76,22 +78,54 @@ def put(store, c, day, fx):
     d['fx'] = m; store.changed.add(c); return 'fx'
 
 
+def pk_day(rt, groups, codes=None, src='replay'):
+    """그날 원문 체결 → {종목: {p 최다 거래 값, t 최다 거래가 된 때(HHMMSS), n 바뀐 횟수, src}} — 수집 작업과 같은 쌓기(rt.vp_add · 토막이 겹치는 몇 분은 뒤 작업 것만)"""
+    rt.VP.update(day=rt.now().strftime('%Y-%m-%d'), t={}, ac={}, fr={}, dirty={}, pk={}, chk=time.time() + 9e9)
+    n = 0
+    for ms, line in vph.lines(groups):
+        if line[:2] != 'T,': continue
+        f = line.split(',')
+        if len(f) < 8 or (codes and f[2] not in codes): continue
+        r = [''] * 47; r[0], r[1], r[2], r[12], r[13], r[21] = f[2], f[3], f[4], f[5], f[6], f[7]
+        rt.vp_add(r); n += 1
+    out = {}
+    for c in rt.VP['t']:
+        k = rt.pk_out(c)
+        if k and k.get('p') is not None: out[c] = dict(k, src=src)
+    rt.VP['dirty'] = {}
+    return out, n
+
+
 def apply(dump, out):
-    """--dump 로 적은 값({날: {종목: fx}})을 날짜별 기록에 넣음"""
-    st = vph.Store(out); nn = {}
-    for day, cs in (json.load(open(dump, encoding='utf-8')) or {}).items():
+    """--dump 로 적은 값({'fx': {날: {종목: fx}}, 'pk': {날: {종목: pk}}} — 옛 꼴 {날: {종목: fx}} 도)을 날짜별 기록에 넣음"""
+    st = vph.Store(out); nn = {}; j = json.load(open(dump, encoding='utf-8')) or {}
+    fxs, pks = (j.get('fx') or {}, j.get('pk') or {}) if ('fx' in j or 'pk' in j) else (j, {})
+    for day, cs in fxs.items():
         for c, fx in cs.items():
             r = put(st, c, day, fx); nn[r] = nn.get(r, 0) + 1
+    for day, cs in pks.items():
+        for c, pk in cs.items():
+            r = 'pk:' + st.put_pk(c, day, pk); nn[r] = nn.get(r, 0) + 1
     n, alld = st.save(); log('넣음', nn, '· 바뀐 종목', n)
     return 0
 
 
-def run(days, un, out, codes=None, dump=None):
-    rt = vph.load_rt(); xs, adv = FH.settings(); st = None if dump else vph.Store(out); res = {}
+def run(days, un, out, codes=None, dump=None, only='', xd=''):
+    rt = vph.load_rt(); xs, adv = (None, None) if only == 'pk' else FH.settings(); st = None if dump else vph.Store(out); res = {'fx': {}, 'pk': {}}
     for day in days:
         paths = sorted(glob.glob(os.path.join(un, f'un_{day}_*.csv.gz'))) if un else []
-        groups = vph.job_groups(paths, lambda b: b.split('_')[2])
+        groups = vph.job_groups(paths, lambda b: b.split('_')[2]); src = 'replay'
+        if not groups and xd:                    # 통합 원문이 없는 날(12/11) — X-Ray 검증 기록(KRX 체결 — 그날 날짜별 기록 표도 이것으로 만듦)으로 최다 거래가 된 때만
+            paths = sorted(glob.glob(os.path.join(xd, 'rec', day, '*.csv.gz'))); src = 'krx'
+            groups = vph.job_groups(paths, lambda b: b.split('_')[1].split('.')[0])
         if not groups: log(day, '통합 원문 없음 — 다시 계산 못 함(확인 불가)'); continue
+        t0 = time.time(); pks, npk = pk_day(rt, groups, codes, src); nn = {}
+        for c in sorted(pks):
+            if dump: res['pk'].setdefault(day, {})[c] = pks[c]; r = 'dump'
+            else: r = st.put_pk(c, day, pks[c])
+            nn[r] = nn.get(r, 0) + 1
+        log(day, '최다 거래가 된 때', f'체결 {npk}', '·', ' '.join(f"{c}:{k['p']}@{k['t']}({k['n']})" for c, k in sorted(pks.items())), '·', nn, f'· {time.time() - t0:.0f}초')
+        if only == 'pk' or src != 'replay': continue
         t0 = time.time(); rec, meta = replay_fx(rt, groups, xs, adv, codes)
         log(day, '원문', len(paths), '· 작업', len(groups), '· 판 새로', meta['resets'], '· 계산 오류', meta['err'], f'· {time.time() - t0:.0f}초')
         nn = {}
@@ -99,14 +133,14 @@ def run(days, un, out, codes=None, dump=None):
             if codes and c not in codes: continue
             fx = to_fx(day, rec[c])
             if not fx: continue
-            if dump: res.setdefault(day, {})[c] = fx; r = 'dump'
+            if dump: res['fx'].setdefault(day, {})[c] = fx; r = 'dump'
             else: r = put(st, c, day, fx)
             nn[r] = nn.get(r, 0) + 1
             nv = sum(1 for k in ('fl', 'f', 'tr') for v in fx[k] if v >= 0)
             log('  ', c, r, f'{len(fx["fl"])}분 · 값 {nv}')
         log(day, '저장' if not dump else '적음', nn)
     if dump:
-        json.dump(res, open(dump, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); log('적은 날', len(res), '→', dump)
+        json.dump(res, open(dump, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); log('적은 날 — 추이', len(res['fx']), '· 최다 거래', len(res['pk']), '→', dump)
         return 0
     n, alld = st.save(); log('바뀐 종목', n)
     return 0
@@ -130,18 +164,36 @@ def selftest():
     ok(g['src'] == 'live+replay' and g['fl'] == [70, 71, 51] and g['f'] == [40, 30, -1] and g['tr'] == [-1, -1, 60], f'실시간 값이 먼저 · 빈 분만 다시 계산 {g}')
     ok(put(st, 'Y', '2026-12-17', fx) == 'noday', '날짜별 기록이 없는 날은 건너뜀')
     g0 = json.loads(json.dumps(g)); ok(put(st, 'X', '2026-12-17', fx) == 'same' and st.code('X')['days']['2026-12-17']['fx'] == g0, '같은 값을 다시 넣으면 그대로')
+    # 2026-12-22 최다 거래가 된 때 — 원문 두 토막(겹치는 몇 분은 뒤 작업 것만)
+    import gzip
+    rt = vph.load_rt(); dd = tempfile.mkdtemp(); ms0 = 9 * 3600 * 1000
+    def w(name, rows):
+        with gzip.open(os.path.join(dd, name), 'wt', encoding='utf-8') as f:
+            for r_ in rows: f.write(r_ + '\n')
+    w('un_2026-12-17_100_09.csv.gz', [f'T,{ms0 + 1000},A,090001,100,10,10,1', f'T,{ms0 + 2000},A,090002,101,5,15,1', f'T,{ms0 + 9000},A,090009,101,6,21,1',
+                                      f'T,{ms0 + 12000},A,090012,100,9,30,1'])          # 뒤 작업 시작(11초) 뒤 줄 — 세지 않음
+    w('un_2026-12-17_200_09.csv.gz', [f'T,{ms0 + 11000},A,090011,100,2,23,1', f'T,{ms0 + 13000},B,090013,50,3,3,5'])
+    gr = vph.job_groups(sorted(glob.glob(os.path.join(dd, '*.csv.gz'))), lambda b: b.split('_')[2])
+    pks, n_ = pk_day(rt, gr)
+    ok(n_ == 5 and pks.get('A') == {'p': 100, 't': '090011', 'n': 3, 'src': 'replay'} and pks.get('B', {}).get('p') == 50, f'원문 체결로 최다 거래가 된 때 {pks} ({n_})')
+    st.code('X')['days']['2026-12-17']['p'] = [101, 100]; st.code('X')['days']['2026-12-17']['v'] = [11, 12]
+    for k in ('b', 's', 'fb', 'fs'): st.code('X')['days']['2026-12-17'][k] = [0, 0]
+    dump = os.path.join(dd, 'd.json'); json.dump({'fx': {}, 'pk': {'2026-12-17': {'X': pks['A']}}}, open(dump, 'w'))
+    st.save(); apply(dump, st.out); g2 = vph.Store(st.out).code('X')['days']['2026-12-17']
+    ok(g2.get('pk') == pks['A'] and g2.get('fx', {}).get('src') == 'live+replay', f"--apply 로 pk 넣음(추이는 그대로) {g2.get('pk')}")
     print(f'{sum(R)}/{len(R)}'); return 0 if all(R) else 1
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--days', default=''); ap.add_argument('--un', default=''); ap.add_argument('--codes', default='')
     ap.add_argument('--out', default=vph.OUT); ap.add_argument('--selftest', action='store_true')
-    ap.add_argument('--dump', default=''); ap.add_argument('--apply', default='')
+    ap.add_argument('--dump', default=''); ap.add_argument('--apply', default=''); ap.add_argument('--only', default='', help='pk = 최다 거래가 된 때만(판 계산 없음)')
+    ap.add_argument('--xd', default='', help='통합 원문이 없는 날의 X-Ray 검증 기록(xray-data 가지 사본) — 최다 거래가 된 때만')
     a = ap.parse_args()
     if a.selftest: return selftest()
     if a.apply: return apply(a.apply, a.out)
     days = [d.strip() for d in a.days.split(',') if d.strip()]; codes = set(c.strip() for c in a.codes.split(',') if c.strip()) or None
-    return run(days, a.un, a.out, codes, a.dump or None)
+    return run(days, a.un, a.out, codes, a.dump or None, a.only, a.xd)
 
 
 if __name__ == '__main__': sys.exit(main())

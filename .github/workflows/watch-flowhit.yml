@@ -5,6 +5,7 @@
 # 한국투자 호출·키 없음(중계 공개 읽기 /xs·/last 만) · 실시간 수집 작업(watch-rt)과 따로 돌고 그 작업 파일·등록 수에는 손대지 않는다.
 # 2026-12-18 사용자 "여러 날 보기에서 입출 세력 체결 그래프 표기" — 같은 원문으로 그날 입출·세력·체결강도 1분 추이(날짜별 기록 fx)도 다시 계산해 빈 분을 채움
 #   (xray/fxfill.py · 08:00~20:00 · 실시간으로 적힌 값이 먼저) — 원문이 다 올라간 20:47 예약과 손으로 돌릴 때만(16:33 예약은 채점만). 새 예약은 만들지 않음.
+# 2026-12-22 사용자 "최다거래 위치가 표기된 시간 표시, 과거 현재 일 최다거래 % 기록표 추가" — 같은 단계에서 그날 최다 거래 값이 최다 거래가 된 때(체결만 다시 쌓음, 가벼움)도 넣음.
 name: watch-flowhit
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
@@ -16,7 +17,7 @@ on:
       days: {description: '채점할 날(쉼표, 예: 2026-12-14,2026-12-15) — 비우면 오늘', default: ''}
       codes: {description: '이 종목만(쉼표, 비우면 전부)', default: ''}
       check: {description: 'N초마다 판 계산(XRBoard.one)과 값이 같은지 대 봄(0 = 안 함)', default: '0'}
-      what: {description: '할 일 — both(채점 + 날짜별 추이) · fh(채점만) · fx(날짜별 추이만, 지난 날 채우기)', default: 'both'}
+      what: {description: '할 일 — both(채점 + 날짜별 추이·최다 거래 시각) · fh(채점만) · fx(날짜별 추이·최다 거래 시각만, 지난 날 채우기) · pk(최다 거래 시각만, 판 계산 없음)', default: 'both'}
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
 permissions:
   actions: write
@@ -33,6 +34,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       IN_DAYS: ${{ github.event.inputs.days || '' }}
       CODES: ${{ github.event.inputs.codes || '' }}
+      WHAT: ${{ github.event.inputs.what || '' }}
       CHECK: ${{ github.event.inputs.check || '0' }}
     steps:
       - uses: actions/checkout@v4
@@ -54,20 +56,26 @@ jobs:
       - name: 원문 받기
         run: |
           pip install -q numpy==2.5.3 requests==2.34.2 websockets==15.0.1
-          U="$RUNNER_TEMP/un"; mkdir -p "$U"
+          U="$RUNNER_TEMP/un"; X="$RUNNER_TEMP/xd"; mkdir -p "$U"; K=""
           for d in $(echo "$DAYS" | tr ',' ' '); do
             case "$d" in 20[0-9][0-9]-[01][0-9]-[0-3][0-9]) ;; *) echo "날짜 꼴이 아님: $d"; continue;; esac
             gh release download "rtrec-${d:0:7}" -R "${{ github.repository }}" -p "un_${d}_*.csv.gz" -D "$U" --clobber 2>/dev/null || true
-            echo "$d 통합 원문 $(ls "$U"/un_${d}_*.csv.gz 2>/dev/null | wc -l) 개"
+            n=$(ls "$U"/un_${d}_*.csv.gz 2>/dev/null | wc -l); echo "$d 통합 원문 $n 개"
+            [ "$n" = 0 ] && K="$K /rec/$d/"
           done
+          # 2026-12-22 통합 원문이 없는 날(12/11) — 최다 거래가 된 때만 X-Ray 검증 기록(xray-data 가지, KRX 체결 — 그날 날짜별 기록 표도 이것으로 만듦)으로
+          if [ -n "$K" ] && [ "$WHAT" != fh ]; then
+            git clone -q --depth 1 --branch xray-data --filter=blob:none --sparse "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" "$X" || true
+            if [ -d "$X" ]; then (cd "$X" && git sparse-checkout set --no-cone /README.md $K) || true; ls "$X"/rec/*/ 2>/dev/null | head -20 || true; fi
+          fi
       - name: 채점
-        if: ${{ github.event.inputs.what != 'fx' }}
+        if: ${{ github.event.inputs.what != 'fx' && github.event.inputs.what != 'pk' }}
         run: |
           python xray/flowhit.py --selftest | tail -1
           A="--days $DAYS --un $RUNNER_TEMP/un --check $CHECK"; [ -n "$CODES" ] && A="$A --codes $CODES"
           python xray/flowhit.py $A
       - name: 저장(main)
-        if: ${{ github.event.inputs.what != 'fx' }}
+        if: ${{ github.event.inputs.what != 'fx' && github.event.inputs.what != 'pk' }}
         run: |
           [ -z "$(git status --porcelain -- docs/watch/data/fh)" ] && { echo "바뀐 것 없음"; exit 0; }
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
@@ -78,11 +86,11 @@ jobs:
             git push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
           done
           echo "::warning::맞힘 점수를 main 에 못 올림"
-      - name: 날짜별 추이 다시 계산(입출·세력·체결강도 1분 — xray/fxfill.py)
+      - name: 날짜별 추이·최다 거래가 된 때 다시 계산(입출·세력·체결강도 1분 — xray/fxfill.py)
         if: ${{ github.event.inputs.what != 'fh' && github.event.schedule != '33 7 * * 1-5' && github.event.inputs.slot != '33 7 * * 1-5' }}
         run: |
           python xray/fxfill.py --selftest | tail -1
-          A="--days $DAYS --un $RUNNER_TEMP/un --dump $RUNNER_TEMP/fx.json"; [ -n "$CODES" ] && A="$A --codes $CODES"
+          A="--days $DAYS --un $RUNNER_TEMP/un --xd $RUNNER_TEMP/xd --dump $RUNNER_TEMP/fx.json"; [ -n "$CODES" ] && A="$A --codes $CODES"; [ "$WHAT" = pk ] && A="$A --only pk"
           python xray/fxfill.py $A
       - name: 날짜별 추이 저장(main — 새로 받은 main 에 넣어 날짜별 기록 작업의 저장을 덮지 않음)
         if: ${{ github.event.inputs.what != 'fh' && github.event.schedule != '33 7 * * 1-5' && github.event.inputs.slot != '33 7 * * 1-5' }}

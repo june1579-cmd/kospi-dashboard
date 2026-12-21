@@ -1699,13 +1699,33 @@ def lv_set(r):
 #   통합 체결(넥스트레이드에 없는 종목은 KRX 체결)이 올 때마다 실제 체결가별로 [거래량, 매수 체결(매도호가를 산 쪽), 매도 체결(매수호가에 판 쪽)]을 쌓는다 — 오늘 하루(날이 바뀌면 비움).
 #   세력 표시 = 그 값에서 체결된 세력 주문(XRBoard 가격 장부 pb): 세력 매수 주문 체결·세력 매도 주문 체결.
 #   보내기: vp(어느 기기든 칸 내용에 '매물대 표'가 보이는 종목만, 15초) · vpa(체결을 받는 종목 전부, 120초 — 새 토막이 이어받는 값, 화면도 처음 보일 때 씀). 중계가 둘 다 기억.
-VP = {'day': None, 't': {}, 'ac': {}, 'fr': {}, 'want': set(), 'dirty': {}}
+VP = {'day': None, 't': {}, 'ac': {}, 'fr': {}, 'want': set(), 'dirty': {}, 'pk': {}}
 
 
 def vp_day():
     d = now().strftime('%Y-%m-%d')
-    if VP['day'] != d: VP.update(day=d, t={}, ac={}, fr={}, dirty={})
+    if VP['day'] != d: VP.update(day=d, t={}, ac={}, fr={}, dirty={}, pk={})
     return d
+
+
+# 2026-12-22 사용자 "최다거래 위치가 표기된 시간 표시, 과거 현재 일 최다거래 % 기록표 추가" — 오늘 최다 거래 값(거래량이 가장 많은 체결가)과
+#   그 값이 최다 거래가 된 때(그 체결의 거래소 시각 HHMMSS — 그 뒤로 지금까지 최다 거래)·바뀐 횟수. 체결마다 한 번 견주기만(가벼움), 탈이 나도 체결 처리는 그대로.
+#   같은 거래량이면 먼저 닿은 값이 그대로(화면은 최다 거래 값이 같을 때만 시각을 보임).
+def pk_note(c, px, v, tm):
+    try:
+        pk = VP.setdefault('pk', {}); k = pk.get(c)
+        if k is None: pk[c] = [px, v, str(tm or '')[:6] or None, 1]
+        elif px == k[0]: k[1] = v
+        elif v > k[1]: k[0] = px; k[1] = v; k[2] = str(tm or '')[:6] or None; k[3] += 1
+    except Exception: pass
+
+
+def pk_out(c):
+    """보낼 꼴 {p 최다 거래 값, t 최다 거래가 된 때(HHMMSS, 모르면 None), n 오늘 바뀐 횟수}"""
+    try:
+        k = (VP.get('pk') or {}).get(c)
+        return {'p': k[0], 't': k[2], 'n': k[3]} if k else None
+    except Exception: return None
 
 
 def vp_add(r):
@@ -1718,7 +1738,7 @@ def vp_add(r):
     row = t.get(px)
     if row is None: row = t[px] = [0.0, 0.0, 0.0]
     VP['dirty'].setdefault(c, set()).add(px)
-    row[0] += v; cls = (r[21] or '').strip() if len(r) > 21 else ''
+    row[0] += v; pk_note(c, px, row[0], r[1]); cls = (r[21] or '').strip() if len(r) > 21 else ''
     if cls == '1': row[1] += v
     elif cls == '5': row[2] += v
     ac = fnum(r[13]) if len(r) > 13 else None
@@ -1740,7 +1760,7 @@ def build_vpd():
                 row = t.get(p_)
                 if row is None: continue
                 f_ = pb.get(float(p_)) or (0.0, 0.0); rows.append([p_, round(row[0]), round(row[1]), round(row[2]), round(f_[0]), round(f_[1])])
-            if rows: items[c] = {'r': rows, 'ac': round(VP['ac'].get(c) or 0) or None}; n += len(rows)
+            if rows: items[c] = {'r': rows, 'ac': round(VP['ac'].get(c) or 0) or None, 'pk': pk_out(c)}; n += len(rows)
     if not items: return None, None
     m = {'type': 'vpd', 'v': 1, 'id': JOB_ID, 'ts': int(time.time() * 1000), 'date': d, 'items': items}
     return m, json.dumps(m, ensure_ascii=False, separators=(',', ':'))
@@ -1755,7 +1775,7 @@ def build_vp(all_=False):
             S_ = XB.st.get(c); pb = (S_.pb if S_ is not None and S_.pb else None) or {}
             ps = sorted(t, reverse=True); g = lambda p_, k: round((pb.get(float(p_)) or (0.0, 0.0))[k])
             items[c] = {'p': ps, 'v': [round(t[p_][0]) for p_ in ps], 'b': [round(t[p_][1]) for p_ in ps], 's': [round(t[p_][2]) for p_ in ps],
-                        'fb': [g(p_, 0) for p_ in ps], 'fs': [g(p_, 1) for p_ in ps], 'ac': round(VP['ac'].get(c) or 0) or None, 'fr': VP['fr'].get(c)}
+                        'fb': [g(p_, 0) for p_ in ps], 'fs': [g(p_, 1) for p_ in ps], 'ac': round(VP['ac'].get(c) or 0) or None, 'fr': VP['fr'].get(c), 'pk': pk_out(c)}
     m = {'type': 'vpa' if all_ else 'vp', 'v': 1, 'id': JOB_ID, 'ts': int(time.time() * 1000), 'date': d, 'at': now().strftime('%H:%M:%S'), 'items': items}
     return m, json.dumps(m, ensure_ascii=False, separators=(',', ':'))
 
@@ -1780,7 +1800,29 @@ def vp_restore(j):
                 if isinstance(sd, dict) and rows and len(rows) >= len(sd.get('lv') or []): sd['lv'] = rows
                 n += 1
             except (TypeError, ValueError, KeyError, IndexError): continue
+    pk_restore(j, d)
     return n
+
+
+def pk_restore(j, d):
+    """2026-12-22 이어받은 표의 최다 거래 값이 앞 작업이 보낸 값(pk)과 같으면 그 시각·횟수를 이어받음 — 다르면 시각은 모름(None, 화면 '확인 불가').
+    같은 거래량이면 높은 값(화면과 같은 고르기). 탈이 나도 이어받기는 그대로."""
+    try:
+        saved = {}
+        for key in ('vpa', 'vp'):
+            m = j.get(key)
+            if not isinstance(m, dict) or m.get('date') != d: continue
+            for c, it in (m.get('items') or {}).items():
+                k = it.get('pk') if isinstance(it, dict) else None
+                if isinstance(k, dict) and k.get('p') is not None and (c not in saved or (m.get('ts') or 0) >= saved[c][0]): saved[c] = (m.get('ts') or 0, k)
+        pk = VP.setdefault('pk', {})
+        for c, t in VP['t'].items():
+            if not t: continue
+            px = max(t, key=lambda p_: (t[p_][0], p_)); k = (saved.get(c) or (0, None))[1]
+            try: same = k is not None and int(k.get('p')) == px
+            except (TypeError, ValueError): same = False
+            pk[c] = [px, t[px][0], (str(k.get('t'))[:6] if k.get('t') else None) if same else None, int((k or {}).get('n') or (1 if same else 0))]
+    except Exception: pass
 
 
 def xh_note(xf):

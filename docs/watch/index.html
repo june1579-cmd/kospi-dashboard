@@ -164,6 +164,7 @@ dialog.wd .dseg.on{background:var(--fg);color:var(--panel);font-weight:600}
 dialog.wd .dqs{display:flex;flex-wrap:wrap;gap:5px}
 dialog.wd .dq{border:1px dashed var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:3px 10px;font-size:12px}
 dialog.wd .dln{border:1px solid var(--line);background:transparent;color:var(--mut);border-radius:999px;padding:3px 10px;font-size:12px;text-decoration:line-through}dialog.wd .dln.on{color:var(--fg);text-decoration:none;font-weight:600}dialog.wd .dln.on.up{color:var(--up);border-color:var(--up)}dialog.wd .dln.on.dn{color:var(--dn);border-color:var(--dn)}
+#dt-poct{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;margin:4px 0 8px}#dt-poct th,#dt-poct td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}#dt-poct th:first-child,#dt-poct td:first-child{text-align:left}#dt-poct th{font-weight:500;color:var(--mut);font-size:11.5px}#dt-poct tr.now td{background:var(--soft)}
 #dt-dayt{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;margin:4px 0 8px}#dt-dayt th,#dt-dayt td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}#dt-dayt th:first-child,#dt-dayt td:first-child{text-align:left}#dt-dayt th{font-weight:500;color:var(--mut);font-size:11.5px}
 dialog.wd .szrow{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0;align-items:center}dialog.wd .szrow label{display:inline-flex;align-items:center;gap:4px}
 .wt .cell{-webkit-touch-callout:none}
@@ -834,20 +835,45 @@ function vpToday(key) {
   return {a: v, pa: PA[key], saved: false};
 }
 function vpItem(key, hist, live, d) { return d !== live ? hist[d] : vpToday(key).a; }
+// 2026-12-22 사용자 "최다거래 위치가 표기된 시간 표시, 과거 현재 일 최다거래 % 기록표 추가" — 그날 최다 거래 값(거래량이 가장 많은 체결가)이 최다 거래가 된 때
+//   (그 체결의 거래소 시각 — 그 뒤로 그날 끝까지, 오늘은 지금까지 최다 거래). 오늘은 수집 작업이 체결마다 견줘 적은 값(vpa·vpd 의 pk),
+//   지난 날은 날짜별 기록(vph)의 pk(실시간 값 또는 원문 체결로 다시 계산 — xray/fxfill.py). 그날 표의 최다 거래 값과 같을 때만 시각(다르면 '확인 불가').
+const pkHms = (t) => /^\d{6}$/.test(String(t || '')) ? `${String(t).slice(0, 2)}:${String(t).slice(2, 4)}:${String(t).slice(4, 6)}` : null;
+const pkMin = (d, hms) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), +hms.slice(0, 2) - 9, +hms.slice(3, 5), +hms.slice(6, 8)) / 60000;
+function vpPkT(key, d, live, poc) {
+  if (poc == null || !d) return null;
+  const h = ((((VPH[key] || {}).days || {})[d]) || {}).pk, v = d === live && VP[key] ? VP[key].pk : null;
+  for (const k of [v, h]) if (k && k.t && +k.p === +poc) { const t = pkHms(k.t); if (t) return t; }
+  return null;
+}
 function vpDayStat(key, vw, d) {   // 하루치 세력 평균 매수·매도가(세력 주문 체결 가중 평균)와 최다 거래 값(거래량이 가장 많은 값) · 그날 전날 종가
   const it = vpItem(key, vw.hist, vw.live, d); if (!it || !Array.isArray(it.p) || !it.p.length) return null;
   let qb = 0, ab = 0, qs = 0, as = 0, mj = -1;
   for (let j = 0; j < it.p.length; j++) { const p = it.p[j], fb = (it.fb || [])[j] || 0, fs = (it.fs || [])[j] || 0; qb += fb; ab += fb * p; qs += fs; as += fs * p; if (mj < 0 || it.v[j] > it.v[mj]) mj = j; }
   const base = d === vw.live ? ((seriesPts(key) || {}).s || {}).b : ((vw.hist[d] || {}).px || {}).b;
-  return {d, avB: qb > 0 ? ab / qb : null, avS: qs > 0 ? as / qs : null, poc: mj >= 0 ? it.p[mj] : null, pf: mj >= 0 ? (((it.fb || [])[mj] || 0) + ((it.fs || [])[mj] || 0)) : 0, qb, qs, base: base || null};
+  return {d, avB: qb > 0 ? ab / qb : null, avS: qs > 0 ? as / qs : null, poc: mj >= 0 ? it.p[mj] : null, pf: mj >= 0 ? (((it.fb || [])[mj] || 0) + ((it.fs || [])[mj] || 0)) : 0, qb, qs, base: base || null,
+    pt: mj >= 0 ? vpPkT(key, d, vw.live, it.p[mj]) : null};
 }
 const vpShr = (q, st) => !st || !(st.qb + st.qs) || q == null ? '' : `(총세력 ${(q / (st.qb + st.qs) * 100).toFixed(1)}%)`;   // 2026-12-17 그날 총 세력 거래량(세력 매수 + 매도 주문 체결) 대비
 const vpPct = (px, b) => { if (px == null || !b) return ''; const v = (px / b - 1) * 100; return `(${v > 0 ? '+' : ''}${v.toFixed(2)}%)`; };
 function vpDayTable(key, vw) {     // 분리 보기일 때 그래프 바로 아래 날짜별 표 — % 는 그날 총 세력 거래량 대비(2026-12-17)
   if (vw.liveOnly || vw.sel.length < 2 || DSEL.agg === 'sum') return '';
   const c = (px, q, st, cl) => px == null ? '<span class="mut">없음</span>' : `<b${cl ? ` class="${cl}"` : ''}>${nf0.format(Math.round(px))}</b> <span class="mut">${vpShr(q, st)}</span>`;
-  const rows = vw.sel.map((d) => { const st = vpDayStat(key, vw, d); return `<tr><td>${vw.nm(d)}</td>${st ? `<td>${c(st.avB, st.qb, st, 'up')}</td><td>${c(st.avS, st.qs, st, 'dn')}</td><td>${c(st.poc, st.pf, st)}</td>` : '<td colspan="3" class="mut">확인 불가</td>'}</tr>`; }).join('');
+  const rows = vw.sel.map((d) => { const st = vpDayStat(key, vw, d); return `<tr><td>${vw.nm(d)}</td>${st ? `<td>${c(st.avB, st.qb, st, 'up')}</td><td>${c(st.avS, st.qs, st, 'dn')}</td><td>${c(st.poc, st.pf, st)}${st.poc != null && st.pt ? ` <span class="mut">· ${st.pt.slice(0, 5)}</span>` : ''}</td>` : '<td colspan="3" class="mut">확인 불가</td>'}</tr>`; }).join('');   // 2026-12-22 최다 거래가 된 때
   return `<table id="dt-dayt"><thead><tr><th>날짜별</th><th>세력 평균 매수</th><th>세력 평균 매도</th><th>최다 거래</th></tr></thead><tbody>${rows}</tbody></table><div class="mut sm" style="margin:-4px 0 6px">% = 그날 총 세력 거래량(세력 매수 + 매도 주문 체결) 대비 · 그래프에는 날짜 칸마다 그날 선을 그림(칸이 좁으면 글자는 생략, 선을 짚으면 값) · 오른쪽 매물대 막대와 아래 요약은 ${vw.sel.length}일 합</div>`;
+}
+// 2026-12-22 사용자 "과거 현재 일 최다거래 % 기록표 추가" — 기록이 있는 모든 날(오늘 포함, 새 날이 위)의 최다 거래 값·표기 시각·%(고른 날과 따로, 늘 보임)
+function vpPocTable(key, vw) {
+  if (!vw || !Array.isArray(vw.avail) || !vw.avail.length) return '';
+  const rows = vw.avail.slice().reverse().map((d) => {
+    const it = vpItem(key, vw.hist, vw.live, d), nm = vw.nm(d);
+    if (!it || !Array.isArray(it.p) || !it.p.length) return `<tr><td>${nm}</td><td colspan="4" class="mut">확인 불가</td></tr>`;
+    let mj = -1, tv = 0, tf = 0;
+    for (let j = 0; j < it.p.length; j++) { tv += it.v[j] || 0; tf += ((it.fb || [])[j] || 0) + ((it.fs || [])[j] || 0); if (mj < 0 || it.v[j] > it.v[mj]) mj = j; }
+    const poc = it.p[mj], pf = ((it.fb || [])[mj] || 0) + ((it.fs || [])[mj] || 0), t = vpPkT(key, d, vw.live, poc);
+    return `<tr${d === vw.live ? ' class="now"' : ''}><td>${nm}</td><td><b>${nf0.format(poc)}</b></td><td>${t ? `${t}${d === vw.live ? '<span class="mut">부터</span>' : ''}` : '<span class="mut">확인 불가</span>'}</td><td>${tf > 0 ? (pf / tf * 100).toFixed(1) + '%' : '<span class="mut">—</span>'}</td><td>${tv > 0 ? (it.v[mj] / tv * 100).toFixed(1) + '%' : '<span class="mut">—</span>'}</td></tr>`;
+  }).join('');
+  return `<div class="mut sm" style="margin:8px 0 2px"><b style="color:var(--fg)">날짜별 최다 거래 기록</b> · 기록이 있는 날 ${vw.avail.length}일(새 날이 위) · 오늘은 실시간</div><table id="dt-poct"><thead><tr><th>날짜</th><th>최다 거래</th><th>표기 시각</th><th>총세력 %</th><th>전체 거래 %</th></tr></thead><tbody>${rows}</tbody></table><div class="mut sm" style="margin:-4px 0 6px">최다 거래 = 그날 거래량이 가장 많은 체결가 · 표기 시각 = 그 값이 그날 최다 거래가 된 때(그 체결의 거래소 시각 — 그 뒤로 그날 끝까지, 오늘은 지금까지 최다 거래) · 총세력 % = 그 값의 세력 매수 + 매도 주문 체결 ÷ 그날 총 세력 거래량 · 전체 거래 % = 그 값의 거래량 ÷ 그날 전체 거래량 · 시각을 모르는 날(원문이 없는 날, 그날 표와 최다 값이 다른 날)은 확인 불가</div>`;
 }
 const dWd = (d) => '일월화수목금토'[new Date(d + 'T12:00:00Z').getUTCDay()];
 // 2026-12-17 사용자 "임출강도 세력 주문 흐름에 맞힘 점수 % 로 추가, 매일 가장 잘맞았던 분 시 를 기록" — xray/flowhit.py(watch-flowhit, 평일 16:33·20:47)가
@@ -1308,6 +1334,7 @@ function onMsg(j) {
         a.v[i] = Math.max(a.v[i], v); a.b[i] = Math.max(a.b[i], b); a.s[i] = Math.max(a.s[i], s2); a.fb[i] = Math.max(a.fb[i], fb); a.fs[i] = Math.max(a.fs[i], fs);
       }
       if (it.ac) a.ac = it.ac;
+      if (it.pk) a.pk = it.pk;               // 2026-12-22 최다 거래가 된 때(수집 작업이 체결마다 견줘 적음)
     }
     schedule(Object.keys(j.items || {})); return;
   }
@@ -2148,7 +2175,7 @@ function glDetail(key, o) {      // 세계 지수 자세히 — 지수·선물·
 // 그래프 아래 매물대 설명·요약(2026-12-16 사용자 "매수 매도 최다거래 금액, 세력 거래금액 중 비중 추가 실시간, 오른쪽 막대에서 회색 설명 추가") — 값이 올 때마다(2초) 다시 계산
 const vpWon = (v) => v == null || !isFinite(v) ? '—' : v >= 1e12 ? `${(v / 1e12).toFixed(2)}조` : v >= 1e8 ? `${(v / 1e8).toFixed(v >= 1e10 ? 0 : 1)}억` : `${nf0.format(Math.round(v / 1e4))}만`;
 function vpSumHTML(key) {
-  const vw = vpView(key), a = vw.a, days = vpDayTable(key, vw) + vpDaysHTML(key, vw); if (!a || !Array.isArray(a.p) || !a.p.length) return days;
+  const vw = vpView(key), a = vw.a, days = vpDayTable(key, vw) + vpDaysHTML(key, vw), poct = vpPocTable(key, vw); if (!a || !Array.isArray(a.p) || !a.p.length) return days + poct;
   const sw = (c, o) => `<i style="display:inline-block;width:14px;height:8px;border-radius:2px;background:var(--${c});opacity:${o};margin-right:4px;vertical-align:middle"></i>`;
   let tot = 0, fbA = 0, fsA = 0, bA = 0, sA = 0, mb = -1, ms = -1, mv = -1;
   for (let j = 0; j < a.p.length; j++) {
@@ -2161,7 +2188,7 @@ function vpSumHTML(key) {
 ${[['최다 거래 값', one(mv, a.v)], ['센 거래금액', `<b>${vpWon(tot)}</b>${a.ac ? ` <span class="mut">· ${vw.liveOnly ? '오늘' : '기간'} 거래의 ${Math.min(100, a.v.reduce((x, y) => x + y, 0) / a.ac * 100).toFixed(0)}%</span>` : ''}`],
   ['<span class="up">매수 체결</span> 최다 값', one(mb, a.b)], ['<span class="up">세력 매수</span> 체결', `<b>${vpWon(fbA)}</b> · 비중 <b class="up">${pc(fbA)}</b>`],
   ['<span class="dn">매도 체결</span> 최다 값', one(ms, a.s)], ['<span class="dn">세력 매도</span> 체결', `<b>${vpWon(fsA)}</b> · 비중 <b class="dn">${pc(fsA)}</b>`]]
-  .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--line);white-space:nowrap"><span class="mut">${k}</span><span>${v}</span></div>`).join('')}</div><div class="mut sm" style="margin-bottom:6px">비중 = 세력 주문 체결 금액 ÷ 센 거래금액 · 매수 체결 = 매도호가를 사들인 쪽, 매도 체결 = 매수호가에 판 쪽 · 값이 올 때마다(약 2초) 바뀜</div>`;
+  .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--line);white-space:nowrap"><span class="mut">${k}</span><span>${v}</span></div>`).join('')}</div><div class="mut sm" style="margin-bottom:6px">비중 = 세력 주문 체결 금액 ÷ 센 거래금액 · 매수 체결 = 매도호가를 사들인 쪽, 매도 체결 = 매수호가에 판 쪽 · 값이 올 때마다(약 2초) 바뀜</div>${poct}`;
 }
 // 2026-12-17 사용자 "상단 그래프 바로 밑에 입출강도 세력강도 체결강도 실시간 그래프 표시" — 위 가격 그래프와 같은 시간축·좌우 여백(BIGX).
 //   선 = 수집 작업 기록(sx, 1~2분 눈금 — 체결강도는 12/17 15:58 토막부터) + 이 화면이 받은 1초 값(FLB). 새 값이 오면 다시 그림(가장 잦아도 0.9초).
@@ -2344,7 +2371,9 @@ function bigChart(key, kind) {
           if (ws > 0.3) back += `<rect x="${(xr - wb - ws).toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${ws.toFixed(1)}" height="${bh}" fill="var(--dn)" fill-opacity=".7"/>`;
         }
         if (!SEP && LN.has('m')) front += `<line x1="${L}" y1="${poc[0].toFixed(1)}" x2="${w - R}" y2="${poc[0].toFixed(1)}" stroke="var(--mut)" stroke-width="1.2" stroke-dasharray="2 3"/>`;   // 2026-12-16 사용자 "최다 거래 위치 회색 점선으로 그래프에 표시"
-        if (!SEP && LN.has('m')) labs.push({y: poc[0], x: xr - poc[1] / mx * wmax - 3, an: 'end', t: `${VW.pre}최다 거래 ${nf0.format(poc[4])} ${rowsOk ? shr(poc[2] + poc[3]) : ''}`, col: 'mut', fw: 500});
+        const d1 = VW.liveOnly ? VW.live : VW.sel.length === 1 ? VW.sel[0] : null, pt = !SEP && d1 ? vpPkT(key, d1, VW.live, poc[4]) : null;   // 2026-12-22 최다 거래가 된 때
+        if (!SEP && LN.has('m')) labs.push({y: poc[0], x: xr - poc[1] / mx * wmax - 3, an: 'end', t: `${VW.pre}최다 거래 ${nf0.format(poc[4])} ${rowsOk ? shr(poc[2] + poc[3]) : ''}${pt ? ` · ${pt.slice(0, 5)}부터` : ''}`, col: 'mut', fw: 500});
+        if (!SEP && LN.has('m') && pt) { const mm = pkMin(d1, pt); if (mm >= x0 && mm <= x1) front += `<g class="pkm"><line x1="${X(mm).toFixed(1)}" y1="${(poc[0] - 7).toFixed(1)}" x2="${X(mm).toFixed(1)}" y2="${(poc[0] + 7).toFixed(1)}" stroke="var(--mut)" stroke-width="1.2"/><circle cx="${X(mm).toFixed(1)}" cy="${poc[0].toFixed(1)}" r="3.4" fill="var(--panel)" stroke="var(--mut)" stroke-width="1.6"><title>최다 거래 ${nf0.format(poc[4])} — ${pt}부터 최다 거래</title></circle></g>`; }
       }
     }
     const hl = (av, col, nm, q) => { if (av == null) return ''; const y = Y(bpOf(av)); if (y < T - 1 || y > h - B + 1) return ''; labs.push({y, x: L + 4, an: 'start', t: `${nm} ${nf0.format(Math.round(av))} ${shr(q)}`, col, fw: 600}); return `<line x1="${L}" y1="${y.toFixed(1)}" x2="${w - R}" y2="${y.toFixed(1)}" stroke="var(--${col})" stroke-width="1.2" stroke-dasharray="6 3"/>`; };
@@ -2353,10 +2382,11 @@ function bigChart(key, kind) {
     const tw = (t) => [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 10.7 : ch === ' ' ? 3.2 : /[0-9]/.test(ch) ? 6.5 : ch === '%' ? 9.2 : /[+\-]/.test(ch) ? 6.6 : 3.9), 0), boxes = [];   // 2026-12-17 실제 글자 폭에 맞춰 조금 넓힘
     if (SEP) for (const g of PS.segs) {          // 날짜 칸마다 그날 기준 선(짧은 선) — 글자는 칸에 들어갈 때만, 선을 짚으면 값
       const st = DS[g.d]; if (!st) continue; const xa = X(g.off) + 1, xb = X(g.off + g.span) - 1, sw = xb - xa, dd = vMd(g.d);
-      const seg = (k, px, col, dash, nm, fw, q) => { if (px == null || !LN.has(k)) return; const y = Y(bpOf(px)); if (y < T - 1 || y > h - B + 1) return; const sp = vpShr(q, st);
-        front += `<line x1="${xa.toFixed(1)}" y1="${y.toFixed(1)}" x2="${xb.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--${col})" stroke-width="1.4" stroke-dasharray="${dash}"><title>${dd} ${nm} ${nf0.format(Math.round(px))} ${sp}</title></line><line x1="${xa.toFixed(1)}" y1="${y.toFixed(1)}" x2="${xb.toFixed(1)}" y2="${y.toFixed(1)}" stroke="transparent" stroke-width="8"><title>${dd} ${nm} ${nf0.format(Math.round(px))} ${sp}</title></line>`;
-        const t = `${nm} ${nf0.format(Math.round(px))}`; if (tw(t) <= sw - 6) labs.push({y, x: xa + 3, an: 'start', t, col, fw, x1: xb}); };
-      seg('b', st.avB, 'up', '6 3', '매수', 600, st.qb); seg('s', st.avS, 'dn', '6 3', '매도', 600, st.qs); seg('m', st.poc, 'mut', '2 3', '최다', 500, st.pf);
+      const seg = (k, px, col, dash, nm, fw, q, tm) => { if (px == null || !LN.has(k)) return; const y = Y(bpOf(px)); if (y < T - 1 || y > h - B + 1) return; const sp = vpShr(q, st), ti = `${dd} ${nm} ${nf0.format(Math.round(px))} ${sp}${tm ? ` · ${tm}부터 최다 거래` : ''}`;
+        front += `<line x1="${xa.toFixed(1)}" y1="${y.toFixed(1)}" x2="${xb.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--${col})" stroke-width="1.4" stroke-dasharray="${dash}"><title>${ti}</title></line><line x1="${xa.toFixed(1)}" y1="${y.toFixed(1)}" x2="${xb.toFixed(1)}" y2="${y.toFixed(1)}" stroke="transparent" stroke-width="8"><title>${ti}</title></line>`;
+        if (tm) { const xm = X(g.off + (pkMin(g.d, tm) - g.x0)); if (xm >= xa && xm <= xb) front += `<g class="pkm"><line x1="${xm.toFixed(1)}" y1="${(y - 6).toFixed(1)}" x2="${xm.toFixed(1)}" y2="${(y + 6).toFixed(1)}" stroke="var(--mut)" stroke-width="1.1"/><circle cx="${xm.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="var(--panel)" stroke="var(--mut)" stroke-width="1.5"><title>${ti}</title></circle></g>`; }   // 2026-12-22 최다 거래가 된 때
+        const t0_ = `${nm} ${nf0.format(Math.round(px))}`, t = tm && tw(`${t0_} · ${tm.slice(0, 5)}`) <= sw - 6 ? `${t0_} · ${tm.slice(0, 5)}` : t0_; if (tw(t) <= sw - 6) labs.push({y, x: xa + 3, an: 'start', t, col, fw, x1: xb}); };
+      seg('b', st.avB, 'up', '6 3', '매수', 600, st.qb); seg('s', st.avS, 'dn', '6 3', '매도', 600, st.qs); seg('m', st.poc, 'mut', '2 3', '최다', 500, st.pf, st.pt);
     }
     const hit = (x0, x1, y) => boxes.some((b) => x0 < b[1] + 4 && b[0] < x1 + 4 && Math.abs(y - b[2]) < 14.5);   // 2026-12-17 10.5px 글자 높이(약 14px)보다 작던 12.5 → 14.5
     { const yl = yb < T + 14 ? yb + 13 : yb - 4, t = `기준 ${lab(0)}`; boxes.push([w - R - tw(t), w - R, yl]); }
