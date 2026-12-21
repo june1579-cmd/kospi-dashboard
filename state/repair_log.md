@@ -2,6 +2,45 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-21 20:49~20:59 KST · upgrade:U-1220-8 · upgrade:U-1221-2 · upgrade:U-1221-3 · 업그레이드 3건
+
+- **열린 요청 5건**(고장 요청 없음 — run:stockpat-rt 는 그 사이 감시가 닫음): U-1220-8(created 12-20 13:16, 승인) · U-1221-2·3(12-21 08:48) · U-1221-4·5(12-21 19:00, 예측 검증단). 한 회차 최대 3건이라 created 순으로 U-1220-8·U-1221-2·U-1221-3 — **U-1221-4(09:10판 그림자 칸)·U-1221-5(08:10판 상태 문구·고가 q50 까닭)는 다음 회차**. by 가 '모의투자 연구소'로 시작하는 항목 없음.
+
+### U-1220-8 · 가지 정리 — 남은 (e) 2개
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `ops/branch_clean.json` branches | (b) `lab/20261208-verdict-nobase`(아침 회차에 지움) | (e) `lab/20261207-fo-miss-edge`·`lab/20261207-tick-lag`(main 8c216a3 반영 → 7일 12/21 16:01 지남) — 2f1517b |
+| 가지 `lab/20261207-fo-miss-edge` | 있음(7693f5c) | 지움 — branch-clean 50794203464, 보관 태그 `archive/lab/20261207-fo-miss-edge-20261221`(7693f5c) 먼저 |
+| 가지 `lab/20261207-tick-lag` | 있음(34f5345) | 지움 — 같은 실행, 보관 태그 `archive/lab/20261207-tick-lag-20261221`(34f5345) 먼저 |
+| (c) stockpat-paper · (f) scan-tmp · stockfit-1211 · 자료 가지 | 그대로 | 수정 없음(항목 result 의 '하지 말 것' — scan-tmp 는 사용자 결정 대기) |
+| 대기열 U-1220-8 | approved | done |
+
+- **확인**: `ops/out/branch_clean.json` 두 줄 '지움'·태그 이름, `git ls-remote` 에 두 가지 없음·태그 두 개가 지운 끝 커밋을 가리킴, 가지 67 → 65. 앞서 main 외 읽는 곳 grep — 감사 스냅숏(`audit_*.json`)뿐. 이 항목 전체로 지운 가지 4개((a)(b)(d)(e)), 되살리기는 branch-clean restore=<가지 이름>.
+
+### U-1221-2 · 감시 — 작업 없이 30분 넘게 대기(queued)인 실행
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `watchdog.py` | queued 를 보는 곳 없음(reach 50693973713 이 12/21 08:20 만든 뒤 08:47 까지 작업 0개였는데 못 봄) | `check_queued`: `actions/runs?status=queued` 가운데 만든 지 30분 넘고 jobs total_count 0 → 수리 요청 `stuck:<워크플로 파일 이름>`(실행 번호·만든 시각·'작업 없이 대기'), 같은 워크플로 여럿이면 '외 N개'. 스스로 취소·다시 돌리지 않음. 다음 감시에서 없으면 닫힘. 목록 실패 → '대기 실행: 확인 불가'만(열린 stuck 요청 그대로) — 655ab66 |
+| 다른 감시 줄 · 재시도 규칙 · 카톡 문구 틀 | 그대로 | 수정 없음(do 의 '하지 말 것' — 알림은 기존 '[감시] … · 수리 에이전트에 넘김' 틀 그대로) |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+
+- **확인**: 저장소 밖 가짜 목록 시험 — 35분·작업 0 → `stuck:reach` 요청 + 카톡 1통 · 10분 → 없음 · 작업 있음 → 없음 · 목록 실패(HTTP 502) → 확인 불가 1·요청 그대로·카톡 0 · 대기 풀림 → 닫힘 + '[감시 해결]'. 실제 목록에 대 봄 → 해당 없음. 감시 손 실행 50794913852 성공 '항목 82개 · 열린 문제 0 · 알림 0 · 확인 불가 0'. `coverage.unwatched` 0 은 다음 ops-audit 에서.
+
+### U-1221-3 · SYSTEM.md 맞추기
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| 시험·탐색(일회성) 줄 | src-probe 없음(audit_7d readme_missing ["src-probe"]) | `src-probe`(손으로만·조회만·저장 없음, `ops/src_probe.py` — FRED 대체 출처·한투 금리 확인, 12/20) |
+| 「정해진 시각 장치 두 개」 | Worker 가 둘뿐인 것처럼 읽힘 | 문단 더함: Worker 5개(센 근거 `wrangler.toml` 폴더 4 — cfclock·rtrelay·web-gate·ops/hub/worker + ops/wake) — 예약 있는 둘(kospi-wake·kospi-reach-clock) · 요청만 받는 셋(kospi-rt-relay·kospi-web·kospi-ops-hub). 제목은 다른 곳이 부르므로 그대로 |
+| 깨우기 대상 | '그 전 13개' 목록 | 34개(`ops/wake/active.json` workflows = `targets.json` 34) 파일 이름 목록 |
+| 시스템 표 | X-Ray 줄 없음 | 「X-Ray 신호 검증·입출강도 연구」 줄(`ops/systems.json` xray: xray·xray-study·xray-peak·xray-pred 손으로만 · fut-study 16:27/08:23) |
+| 자료 수집 현황 | 144종 | 157종(`datahub/registry.json` datasets 157) |
+| `reach/` 절 | 판 기록 log 파일 설명 없음 | `docs/reach/data/log/<날짜>_<판>.json` built("YYYY-MM-DD HH:MM KST") — 읽는 곳 모의투자 연구소 R-50(`paper/core.py`), 꼴을 바꾸거나 빼면 대기열에 연구소 알림 항목 |
+| README.md · 코드 · 워크플로 · 화면 | 그대로 | 수정 없음 |
+
+- **커밋**: c1464f3. **확인**: 워크플로 name 이 SYSTEM.md 에 없는 것 0(ops/audit.py 방식으로 모의), 숫자 넷이 근거 파일과 같음(Worker 5 · 깨우기 34 · 자료 157 · X-Ray 워크플로 5). `coverage.readme_missing []` 은 다음 ops-audit 에서.
+
+- **남은 일**: U-1221-4·5 다음 회차. U-1220-8 의 (f) scan-tmp(29.5MB)·(c) stockpat-paper 는 사용자 결정 대기, stockfit-1211 은 연구소 판정 뒤 새 항목.
+
 ## 2026-12-21 09:49~09:59 KST · run:stockpat-rt · upgrade:U-1220-7 · upgrade:U-1220-8 · upgrade:U-1221-1 · 종목 패턴 실시간 / 업그레이드 3건
 
 - **열린 요청 6건**: 고장 요청 run:stockpat-rt(먼저) · 업그레이드 U-1220-7·8(created 12-20 13:16) · U-1221-1·2·3(created 12-21 08:48). 한 회차 최대 3건이라 created 순으로 U-1220-7·U-1220-8·U-1221-1 — U-1221-2(queued 감시)·U-1221-3(SYSTEM.md)은 다음 회차. by 가 '모의투자 연구소'로 시작하는 항목 없음(U-1221-3 은 '업그레이드 에이전트(매일) · 모의투자 연구소(공조)').
