@@ -91,6 +91,7 @@ date,symbol,name,close,chg_pct,source
 2026-12-17,ES=F,S&P500 선물,7196.25,3.21,Yahoo Finance
 2026-12-18,ES=F,S&P500 선물,7215.0601,0.26,Yahoo Finance
 2026-12-20,ES=F,S&P500 선물,7362.5,2.04,Yahoo Finance
+2026-12-21,ES=F,S&P500 선물,7429.5,0.91,Yahoo Finance
 2007-01-08,QQQ,나스닥100 ETF(QQQ),43.88,,Twelve Data
 2007-01-09,QQQ,나스닥100 ETF(QQQ),44.1,0.5,Twelve Data
 2007-01-10,QQQ,나스닥100 ETF(QQQ),44.62,1.18,Twelve Data
@@ -5111,6 +5112,7 @@ date,symbol,name,close,chg_pct,source
 2026-12-16,QQQ,나스닥100 ETF(QQQ),638.94,1.98,Twelve Data
 2026-12-17,QQQ,나스닥100 ETF(QQQ),667.39,4.45,Twelve Data
 2026-12-18,QQQ,나스닥100 ETF(QQQ),677.9,1.57,Twelve Data
+2026-12-21,QQQ,나스닥100 ETF(QQQ),677.99,0.01,Twelve Data
 2007-01-08,SOXX,반도체 ETF(SOXX),6.7867,,Twelve Data
 2007-01-09,SOXX,반도체 ETF(SOXX),6.8111,0.36,Twelve Data
 2007-01-10,SOXX,반도체 ETF(SOXX),6.9278,1.71,Twelve Data
@@ -10131,6 +10133,7 @@ date,symbol,name,close,chg_pct,source
 2026-12-16,SOXX,반도체 ETF(SOXX),136.84,6.57,Twelve Data
 2026-12-17,SOXX,반도체 ETF(SOXX),148.78,8.73,Twelve Data
 2026-12-18,SOXX,반도체 ETF(SOXX),148.74,-0.03,Twelve Data
+2026-12-21,SOXX,반도체 ETF(SOXX),147.52,-0.82,Twelve Data
 2007-01-08,SPY,S&P500 ETF(SPY),141.19,,Twelve Data
 2007-01-09,SPY,S&P500 ETF(SPY),141.07,-0.08,Twelve Data
 2007-01-10,SPY,S&P500 ETF(SPY),141.54,0.33,Twelve Data
@@ -15151,6 +15154,7 @@ date,symbol,name,close,chg_pct,source
 2026-12-16,SPY,S&P500 ETF(SPY),696.15,1.1,Twelve Data
 2026-12-17,SPY,S&P500 ETF(SPY),719.14,3.3,Twelve Data
 2026-12-18,SPY,S&P500 ETF(SPY),727.39,1.15,Twelve Data
+2026-12-21,SPY,S&P500 ETF(SPY),731.48,0.56,Twelve Data
 2008-02-19,USD/KRW,원달러,943.61,,Twelve Data
 2008-02-20,USD/KRW,원달러,941.68,-0.2,Twelve Data
 2008-02-21,USD/KRW,원달러,947.31,0.6,Twelve Data
@@ -20181,7 +20185,8 @@ date,symbol,name,close,chg_pct,source
 2026-12-18,USD/KRW,원달러,1342.4042,0.12,Twelve Data
 2026-12-19,USD/KRW,원달러,1343.9084,0.11,Twelve Data
 2026-12-20,USD/KRW,원달러,1344.4086,0.04,Twelve Data
-2026-12-21,USD/KRW,원달러,1333.8233,-0.79,Twelve Data
+2026-12-21,USD/KRW,원달러,1333.0809,-0.84,Twelve Data
+2026-12-22,USD/KRW,원달러,1332.4347,-0.05,Twelve Data
 2026-08-20,^GSPC,S&P500,7641.1602,,Yahoo Finance
 2026-08-21,^GSPC,S&P500,7674.3701,0.43,Yahoo Finance
 2026-08-24,^GSPC,S&P500,7652.8599,-0.28,Yahoo Finance
@@ -20267,6 +20272,7 @@ date,symbol,name,close,chg_pct,source
 2026-12-16,^GSPC,S&P500,6974.0801,1.17,Yahoo Finance
 2026-12-17,^GSPC,S&P500,7196.6001,3.19,Yahoo Finance
 2026-12-18,^GSPC,S&P500,7301.3301,1.46,Yahoo Finance
+2026-12-21,^GSPC,S&P500,7349.1602,0.66,Yahoo Finance
 2026-08-20,^SOX,필라델피아 반도체,11800.0195,,Yahoo Finance
 2026-08-21,^SOX,필라델피아 반도체,11740.3701,-0.51,Yahoo Finance
 2026-08-24,^SOX,필라델피아 반도체,11423.1699,-2.7,Yahoo Finance
@@ -20352,6 +20358,7 @@ date,symbol,name,close,chg_pct,source
 2026-12-16,^SOX,필라델피아 반도체,9369.9297,5.99,Yahoo Finance
 2026-12-17,^SOX,필라델피아 반도체,10180.0303,8.65,Yahoo Finance
 2026-12-18,^SOX,필라델피아 반도체,10194.4102,0.14,Yahoo Finance
+2026-12-21,^SOX,필라델피아 반도체,10125.6162,-0.67,Yahoo Finance
 2026-08-19,^VIX,VIX,14.89,,Yahoo Finance
 2026-08-20,^VIX,VIX,16.01,7.52,Yahoo Finance
 2026-08-21,^VIX,VIX,15.13,-5.5,Yahoo Finance
@@ -20440,3 +20447,4 @@ date,symbol,name,close,chg_pct,source
 2026-12-16,^VIX,VIX,23.77,-6.42,Yahoo Finance
 2026-12-17,^VIX,VIX,20.38,-14.26,Yahoo Finance
 2026-12-18,^VIX,VIX,17.39,-14.67,Yahoo Finance
+2026-12-21,^VIX,VIX,17.0,-2.24,Yahoo Finance
