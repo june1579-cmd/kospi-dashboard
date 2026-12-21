@@ -2166,18 +2166,18 @@
   {
    "id": "U-1220-7",
    "created": "2026-12-20 13:16",
-   "by": "업그레이드 에이전트(주간)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "Cloudflare 무료 한도(하루 요청 10만) 사용량을 날짜별 파일로 남기고 80%에 알림 — 장치 5개가 한 한도를 같이 씀",
    "evidence": "web-gate/usage.py 머리말: '무료 계정은 Worker 요청이 하루 10만(모든 Worker 합), 넘으면 중계소까지 같이 막힌다'. 같은 계정에 깨우기(kospi-wake)·정시 시계(kospi-reach-clock)·실시간 중계(kospi-rt-relay)·웹판 잠금 관문(kospi-web)·총괄 창구(kospi-ops-hub) 5개. 요청 수는 web-gate 작업 로그에만 찍히고(usage.py 54줄), 찍는 조건이 push·손 실행이거나 'docs 가 바뀐 배포 실행이면서 UTC 분이 0~3'(web-gate.yml 136~143줄)이라 주말·밤에는 줄이 없음 — 12/19(토)에 한 줄도 없어 12/18 최종 합계가 어디에도 남지 않음(12/20 매일 점검 'Cloudflare 하루 합계 확인 불가'). 80% 경고도 '::warning::' 뿐. 로그에서 모은 값(UTC 날짜, 계정 합계): 12/15 11,357 · 12/16 18,136 · 12/17 19,139 · 12/18 18,552 이상(21:03 까지) · 12/19(토) 2,083 — 한도의 약 19%. 관문 kospi-web 은 12/18 00:29 열린 뒤 621(12/16) → 2,611 → 6,618 이상으로 느는 중. 한도를 넘었을 때 깨우기·정시 시계까지 멈추는지는 확인 불가(같은 계정).",
    "do": "web-gate.yml 의 사용량 단계와 watchdog.py 감시 한 줄. ① UTC 날짜가 바뀐 뒤 첫 web-gate 실행(어떤 방아쇠든 — 30분 예비 예약은 9%만 오므로 기대지 않음)에서 어제(UTC) 최종 합계를 docs/ops/data/cf_usage.json 에 날짜별 한 줄({date, total, by_worker})로 적음(최근 60일만 남김). 오늘 값은 50,000 을 넘은 뒤에만 같은 파일에 갱신(커밋을 줄이려고). ② watchdog.py 내용 감시 한 줄: cf_usage.json 의 어제·오늘 total 이 80,000 이상이면 알림(수리 요청 없이 알림만 — 'Cloudflare 요청 하루 N — 한도 10만의 N%'). 하지 말 것: Worker 코드·관문 동작·예약(cron)·비밀값 바꾸기(이미 쓰는 CLOUDFLARE_API_TOKEN 그대로, 값을 로그·파일에 적지 않음), 총괄 웹판 화면 바꾸기.",
    "check": "고친 다음 날(UTC 날짜가 바뀐 뒤 = 한국 09시 뒤) docs/ops/data/cf_usage.json 에 어제 날짜 줄이 있고 by_worker 합 = total, 사흘 뒤 줄 3개(주말 포함). 이 파일 커밋은 하루 1번이 기본(상한: 5만을 넘은 날만 몇 번 더). 감시 로그에 새 줄이 문제없이 지나감(지금 약 19%).",
    "effect": "하루 합계가 주말·밤에도 남아 관문 열람이 느는 속도를 볼 수 있고, 한도에 닿기 전(80%)에 카톡으로 앎 — '확인 불가' 0, 중계·웹판이 한도로 함께 막히는 일을 미리 막음.",
-   "result": "",
-   "updated": ""
+   "result": "web-gate 사용량 단계가 모든 실행에서 돌아 UTC 날짜가 바뀐 뒤 첫 실행이 어제 최종 합계를 docs/ops/data/cf_usage.json 에 적음(최근 60일, 오늘 값은 5만 넘은 뒤 1만 단위가 바뀔 때만) · watchdog.py cf:usage 알림만(어제·오늘 8만 이상). 확인: 첫 기록 5aebbc8 — 2026-12-20 8,223(by_worker 합 = total, kospi-web 5,807) · 감시 손 실행 50704247592 성공·확인 불가 0. 첫 실행 50703734981 은 rebase 이름 없음으로 못 올려 296bba3 로 고침. 커밋 152ecd2·296bba3. 남은 확인: 사흘 뒤 줄 3개·커밋 하루 1번.",
+   "updated": "2026-12-21 09:59"
   },
   {
    "id": "U-1220-8",
@@ -2192,8 +2192,8 @@
    "do": "사용자가 고름(가지마다 빼도 됨). 승인되면 수리 에이전트가 ① 먼저 ops/branch_clean.py PROTECT 에 pc-bars·theme-bars·pub-watch·probe 를 더함. ② ops/branch_clean.json 에 (a)~(e) 6개를 넣고(실행 때 7일이 안 지난 것은 뺌) branch-clean 손 실행 — 지금 방식 그대로 보관 태그 archive/<가지>-<날짜> 를 만들고 확인한 뒤 지움. ③ scan-tmp 는 둘 가운데 고름: 보관 태그 없이 지움(머리말대로 — 태그를 만들면 암호화 묶음·열쇠 파일이 태그로 계속 남음. branch-clean 에 없는 길이라 GitHub 가지 화면에서 사용자가 직접 지우는 것이 가장 간단) / 보관 태그 뒤 지움. ④ stockfit-1211 은 모의투자 연구소에 판정을 물음(지우지 않음). 하지 말 것: 자료 가지·U-1214-3 목록(따로 승인) 손대기, force push·역사 다시 쓰기, datahub/registry.json 에 줄이 있는 가지 지우기.",
    "check": "branch-clean 실행 뒤 ops/out/branch_clean.json 에 가지마다 '지움'과 보관 태그 이름, git ls-remote 에 그 가지 없음, 가지 수 68 → 62(6개) · scan-tmp 까지면 61. PROTECT 에 넣은 4개를 시험 목록에 넣으면 '거부'로 나옴(지우지 않는 시험). 다음 ops-audit 의 branches 수로 다시 확인.",
    "effect": "가지 68 → 61~62. scan-tmp 를 태그 없이 지우면 GitHub 가 치운 뒤 저장소가 약 29.5MB 줄어듦(치우는 시점은 GitHub 몫 — 확인 불가). 워크플로·웹판이 읽는 가지 4개를 실수로 지우는 길을 코드로 막음.",
-   "result": "2026-12-20 대화에서 처리: ① ops/branch_clean.py PROTECT 에 pc-bars·theme-bars·pub-watch·probe 더함 ② (a) lab/20261210-flow-reopen·(d) krx-lock-test 를 branch-clean(실행 50589355199)으로 지움 — 보관 태그 archive/lab/20261210-flow-reopen-20261220(8eed8af)·archive/krx-lock-test-20261220(3d2d6c0) 먼저(869414c). 수리 에이전트가 할 남은 것: (b) lab/20261208-verdict-nobase 는 12/20 18:37 뒤, (e) lab/20261207-fo-miss-edge·lab/20261207-tick-lag 는 12/21 16:01 뒤에 ops/branch_clean.json branches 를 그 가지들로 바꿔 branch-clean 실행(보관 태그 확인) 후 done. 하지 말 것: (c) stockpat-paper 지우기(모의투자 연구소 기록이 '남김'이고 사용자가 같은 날 U-1214-3 승인을 취소함 — 이 항목에서 뺌) · (f) scan-tmp 손대기(사용자 결정 대기) · stockfit-1211 손대기(모의투자 연구소에 물어볼 것). (2026-12-20 22:25 모의투자 연구소 공조 — stockfit-1211 판정: 연구소 가지입니다. 2026-12-11 사용자 요청 분석(두 기법에 맞는 종목 stockfit · 그 종목 시험 stocktest, 코드·결과 29파일 — main 에는 없음)이고, 그 결과로 만든 에이전트 fo_stk(R-34 · paper/agents.py 188줄·backlog R-34 가 근거로 이 가지를 가리킴)가 아직 실전 판정 전입니다(12/18 까지 실전 5거래일·9건 −1.87, 10거래일은 12/28쯤·연구 판정 30건은 1월 초). 판정: 지금은 남김. fo_stk 판정을 연구소 메모에 적은 날부터 7일 뒤 보관 태그 archive/stockfit-1211-<날짜> 를 만든 뒤 지워도 됨 — 그때 연구소가 이 대기열에 새 항목으로 올림(사용자 승인 필요). stockpat-paper 는 12/14 연구소 기록대로 남김.)",
-   "updated": "2026-12-20 15:40"
+   "result": "2026-12-20 대화에서 처리: ① ops/branch_clean.py PROTECT 에 pc-bars·theme-bars·pub-watch·probe 더함 ② (a) lab/20261210-flow-reopen·(d) krx-lock-test 를 branch-clean(실행 50589355199)으로 지움 — 보관 태그 archive/lab/20261210-flow-reopen-20261220(8eed8af)·archive/krx-lock-test-20261220(3d2d6c0) 먼저(869414c). 수리 에이전트가 할 남은 것: (b) lab/20261208-verdict-nobase 는 12/20 18:37 뒤, (e) lab/20261207-fo-miss-edge·lab/20261207-tick-lag 는 12/21 16:01 뒤에 ops/branch_clean.json branches 를 그 가지들로 바꿔 branch-clean 실행(보관 태그 확인) 후 done. 하지 말 것: (c) stockpat-paper 지우기(모의투자 연구소 기록이 '남김'이고 사용자가 같은 날 U-1214-3 승인을 취소함 — 이 항목에서 뺌) · (f) scan-tmp 손대기(사용자 결정 대기) · stockfit-1211 손대기(모의투자 연구소에 물어볼 것). (2026-12-20 22:25 모의투자 연구소 공조 — stockfit-1211 판정: 연구소 가지입니다. 2026-12-11 사용자 요청 분석(두 기법에 맞는 종목 stockfit · 그 종목 시험 stocktest, 코드·결과 29파일 — main 에는 없음)이고, 그 결과로 만든 에이전트 fo_stk(R-34 · paper/agents.py 188줄·backlog R-34 가 근거로 이 가지를 가리킴)가 아직 실전 판정 전입니다(12/18 까지 실전 5거래일·9건 −1.87, 10거래일은 12/28쯤·연구 판정 30건은 1월 초). 판정: 지금은 남김. fo_stk 판정을 연구소 메모에 적은 날부터 7일 뒤 보관 태그 archive/stockfit-1211-<날짜> 를 만든 뒤 지워도 됨 — 그때 연구소가 이 대기열에 새 항목으로 올림(사용자 승인 필요). stockpat-paper 는 12/14 연구소 기록대로 남김.) (2026-12-21 09:59 수리 에이전트: (b) lab/20261208-verdict-nobase 를 branch-clean 50703780067 로 지움 — 보관 태그 archive/lab/20261208-verdict-nobase-20261221(2ebccf1) 먼저, ops/out/branch_clean.json '지움'(03a420f), 가지 68 → 67. 남은 것: (e) lab/20261207-fo-miss-edge·lab/20261207-tick-lag 는 12/21 16:01 뒤 다음 회차 — 그 뒤 done.)",
+   "updated": "2026-12-21 09:59"
   },
   {
    "id": "U-1220-9",
@@ -2258,18 +2258,18 @@
   {
    "id": "U-1221-1",
    "created": "2026-12-21 08:48",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "코스피 대시보드(장중 도달 확률)",
    "kind": "고장",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "06:50판 '정상' 계산이 올리기 충돌로 사라짐(작업은 성공) — 올리기 실패를 숨기는 반복 5곳",
    "evidence": "12/21(월) reach 실행 넷: ① 06:31 정시 시계 'pre' 50682612684 — KIS 야간선물 1분봉 요청 3번 모두 빈 응답(06:34·06:39·06:43, 한 번에 약 2.3분, '받은 0+0개'), 12분 기다림 끝에 '야간선물 값이 없어 간밤 미국·VIX로 대신 계산'으로 06:45 저장(a96f566). ② 06:45 'pre?' 가 ①이 끝나기 전의 pre.json(12/18 것)을 보고 50684082427 을 부름 — ①이 끝난 뒤 돌아 06:46:36 KIS 1초 만에 '종가 791.6 · 상태 정상'으로 계산했지만, 부를 때(06:45:14)의 커밋을 받아 계산해 git pull --rebase 가 pre.json 에서 충돌 → 'for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep 10; done' 4번 모두 실패(로그 'hint: … skip this commit')했는데 작업은 '성공'으로 끝남 — 정상 판이 사라짐. ③ 07:20 'pre?' 가 상태 문구를 보고 50687777970 → 다시 빈 응답 3번 → 07:34 대신 계산 판(46adac8, log/2026-12-21_pre.json built 07:34·상태 문구 그대로). ④ 08:20 'pre?' 가 부른 50693973713 은 08:47 까지 작업이 생기지 않음(U-1221-2). 12/14(월)은 06:31 실행이 KIS 1.2초 만에 받아 상태 정상(1.3분). 같은 '|| sleep 10; done'(실패해도 성공) 꼴이 reach.yml·reach-night.yml·reach-bars.yml·judge.yml·lab-ledger.yml 5곳(grep). KIS 가 왜 빈 응답을 줬는지는 확인 불가 — night_from_kis 가 응답 코드·메시지를 남기지 않음(reach/live.py 58~76줄).",
    "do": "① .github/workflows/reach.yml '저장' 단계 마지막 줄을 `for i in 1 2 3 4; do git pull -q --rebase -X theirs && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::장중 도달 확률을 올리지 못함'; exit 1` 꼴로 — 이 단계는 reach/out·docs/reach/data 의 계산 결과만 올리고 reach-pre 줄(cancel-in-progress false)이 실행을 차례로 돌리므로 충돌 때는 나중에 끝난 이번 계산을 남김. reach-night.yml·reach-bars.yml 은 올리는 파일이 그 워크플로의 계산 결과뿐인지 먼저 확인하고 같으면 같은 꼴, 아니면 '-X theirs' 없이. judge.yml·lab-ledger.yml 은 '-X theirs' 없이 `git rebase --abort` 와 4번 실패 뒤 exit 1 만. ② reach/live.py night_from_kis: 두 요청이 모두 빈 응답이면 why 문구에 각 요청의 rt_cd·msg_cd·msg1(있으면)과 걸린 초를 덧붙임(값·식·기다리는 시간 그대로, 160자 자르기 그대로). 하지 말 것: 06:50판 계산식·--wait 12·정시 시계(cfclock) SLOTS·KIS 요청 수·화면·카톡.",
    "check": "① 저장소 밖 시험: 같은 파일을 서로 다르게 바꾼 두 커밋으로 올리기 줄을 돌려 나중 것이 남고 push 됨, 원격 push 를 막으면 4번 뒤 exit 1(작업 실패로 보임). ② 고친 뒤 첫 평일 06:31 reach 실행 성공(12/22 06:31). ③ 다음 '쉬는 날 다음 아침'(12/28 월 — 12/25 휴장·주말 뒤) 06:31~08:59 reach 실행 로그에 '올리지 못함' 0, 빈 응답이면 why 에 rt_cd·msg 가 찍힘 — 12/29 매일 점검이 봄.",
    "effect": "월요일·휴장 다음 날 06:50판에서 받은 정상 값이 올리기 충돌로 사라지는 일 0(오늘 1번), 올리기 실패가 '성공'으로 숨는 워크플로 5 → 0(감시가 실패로 봄), KIS 빈 응답 원인을 다음 사례에서 바로 앎.",
-   "result": "",
-   "updated": ""
+   "result": "reach.yml 저장: pull --rebase -X theirs·멈춘 rebase 되돌림·4번 실패면 exit 1. reach-night·reach-bars(판 저장 때 path.json 을 같이 다시 그림 — 이번 계산만이 아님)·judge·lab-ledger 는 -X theirs 없이 같은 꼴. reach/live.py night_from_kis: 두 요청 모두 빈 응답이면 why 에 ①②의 rt_cd/msg_cd/msg1·걸린 초. 확인: 저장소 밖 시험 — 충돌 때 나중 계산 남고 다른 파일 바뀜 보존·push 막으면 4번 뒤 exit 1·-X theirs 없는 꼴은 rebase 되돌리고 exit 1 · 가짜 KIS 응답으로 why 114자. 커밋 faed021. 남은 확인: 12/22 06:31 reach 성공 · 12/28 아침 '올리지 못함' 0(12/29 매일 점검).",
+   "updated": "2026-12-21 09:59"
   },
   {
    "id": "U-1221-2",
