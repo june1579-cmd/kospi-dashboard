@@ -2182,18 +2182,18 @@
   {
    "id": "U-1220-8",
    "created": "2026-12-20 13:16",
-   "by": "사용자 승인 — 대화(2026-12-20 \"U-1214-4 · U-1216-2 u-1214-3 승인 취소 / U-1219-2: 1/4 보류 / 나머지는 승인 / 문제 3건 해결 방안 찾아서 해결\")",
+   "by": "수리 에이전트",
    "system": "시험·탐색(일회성) · 대시보드 연구소",
    "kind": "불필요",
    "risk": "높음",
-   "status": "approved",
+   "status": "done",
    "title": "[가지 정리] 판정 끝난 가지 4개 + 곧 7일 차는 2개 지우기 후보 · 임시 조사 가지 scan-tmp(29.5MB) 처리 · 보호 목록 보강",
    "evidence": "주간 점검 규칙(ops/branch_clean.json 머리말 — 판정 끝난 뒤 7일 지난 실험 가지를 주간 점검이 후보로 올림). 가지 68개 가운데 실험·시험 46개를 main 과 대조(GitHub compare·같은 패치 확인)·main 이 읽는지 grep. (a) lab/20261210-flow-reopen — main f978da3(12/11 20:51)에 같은 패치·U-1210-4 done, 8.7일 지남. (b) lab/20261208-verdict-nobase — 연구소 주간 검토 12/13 'U-1207-6 으로 필요 없어짐 — 접음(가지 지우기는 U-1213-6 규칙에 맡김)', 만 7일은 12/20 18:37. (c) stockpat-paper — main c803b03(12/09 10:21)에 같은 패치(4파일), 연구소 판정 기록은 없음(U-1214-3 은 '남김'으로 적음). (d) krx-lock-test — KRX 대기 줄 시험용(첫 커밋 제목 '시험용 줄(양보·재개 시험, 끝나면 지움)'), U-1201-1 done(12/07), main 이 읽는 곳 없음, 13일. (e) lab/20261207-fo-miss-edge·lab/20261207-tick-lag — main 8c216a3(12/14)에 같은 패치·U-1213-12 done, 7일은 12/21 16:01. (f) scan-tmp — 12/16 대화의 임시 조사(공개 저장소 유료 성격 자료 탐색) 결과 묶음: scan/res/part_00 등 29.5MB 와 암호화된 결과·열쇠 파일(scan/res.key·scan/pub.pem — 열어 보지 않음). 그 가지의 scan.yml 머리말이 'the branch is deleted after use'. 이번 주 저장소 증가의 약 6분의 1. 지우면 안 되는 것: pc-bars·theme-bars(why-test.yml 25줄·theme-combo.yml 34~42줄이 읽는 자료 가지), pub-watch(docs/fo/uswalls.js 65줄), probe(probe.yml 16~18줄) — ops/branch_clean.py PROTECT 에 없어 목록에 잘못 넣어도 코드가 막지 않음. 끝난 측정 가지 8개(kofia-watch·pub-watch·krx-pub-watch·probe·kis-probe·reentry-wait·foreign-follow·liq-nowcast)는 datahub/registry.json 에 줄이 있어 지우면 자료 수집 현황에 '가지를 읽지 못함'이 뜸 — 두기. 판단 못 한 것: stockfit-1211(결과·코드 29파일이 가지에만, 판정한 곳 없음). U-1214-3 의 16개는 그대로(승인 대기).",
    "do": "사용자가 고름(가지마다 빼도 됨). 승인되면 수리 에이전트가 ① 먼저 ops/branch_clean.py PROTECT 에 pc-bars·theme-bars·pub-watch·probe 를 더함. ② ops/branch_clean.json 에 (a)~(e) 6개를 넣고(실행 때 7일이 안 지난 것은 뺌) branch-clean 손 실행 — 지금 방식 그대로 보관 태그 archive/<가지>-<날짜> 를 만들고 확인한 뒤 지움. ③ scan-tmp 는 둘 가운데 고름: 보관 태그 없이 지움(머리말대로 — 태그를 만들면 암호화 묶음·열쇠 파일이 태그로 계속 남음. branch-clean 에 없는 길이라 GitHub 가지 화면에서 사용자가 직접 지우는 것이 가장 간단) / 보관 태그 뒤 지움. ④ stockfit-1211 은 모의투자 연구소에 판정을 물음(지우지 않음). 하지 말 것: 자료 가지·U-1214-3 목록(따로 승인) 손대기, force push·역사 다시 쓰기, datahub/registry.json 에 줄이 있는 가지 지우기.",
    "check": "branch-clean 실행 뒤 ops/out/branch_clean.json 에 가지마다 '지움'과 보관 태그 이름, git ls-remote 에 그 가지 없음, 가지 수 68 → 62(6개) · scan-tmp 까지면 61. PROTECT 에 넣은 4개를 시험 목록에 넣으면 '거부'로 나옴(지우지 않는 시험). 다음 ops-audit 의 branches 수로 다시 확인.",
    "effect": "가지 68 → 61~62. scan-tmp 를 태그 없이 지우면 GitHub 가 치운 뒤 저장소가 약 29.5MB 줄어듦(치우는 시점은 GitHub 몫 — 확인 불가). 워크플로·웹판이 읽는 가지 4개를 실수로 지우는 길을 코드로 막음.",
-   "result": "2026-12-20 대화에서 처리: ① ops/branch_clean.py PROTECT 에 pc-bars·theme-bars·pub-watch·probe 더함 ② (a) lab/20261210-flow-reopen·(d) krx-lock-test 를 branch-clean(실행 50589355199)으로 지움 — 보관 태그 archive/lab/20261210-flow-reopen-20261220(8eed8af)·archive/krx-lock-test-20261220(3d2d6c0) 먼저(869414c). 수리 에이전트가 할 남은 것: (b) lab/20261208-verdict-nobase 는 12/20 18:37 뒤, (e) lab/20261207-fo-miss-edge·lab/20261207-tick-lag 는 12/21 16:01 뒤에 ops/branch_clean.json branches 를 그 가지들로 바꿔 branch-clean 실행(보관 태그 확인) 후 done. 하지 말 것: (c) stockpat-paper 지우기(모의투자 연구소 기록이 '남김'이고 사용자가 같은 날 U-1214-3 승인을 취소함 — 이 항목에서 뺌) · (f) scan-tmp 손대기(사용자 결정 대기) · stockfit-1211 손대기(모의투자 연구소에 물어볼 것). (2026-12-20 22:25 모의투자 연구소 공조 — stockfit-1211 판정: 연구소 가지입니다. 2026-12-11 사용자 요청 분석(두 기법에 맞는 종목 stockfit · 그 종목 시험 stocktest, 코드·결과 29파일 — main 에는 없음)이고, 그 결과로 만든 에이전트 fo_stk(R-34 · paper/agents.py 188줄·backlog R-34 가 근거로 이 가지를 가리킴)가 아직 실전 판정 전입니다(12/18 까지 실전 5거래일·9건 −1.87, 10거래일은 12/28쯤·연구 판정 30건은 1월 초). 판정: 지금은 남김. fo_stk 판정을 연구소 메모에 적은 날부터 7일 뒤 보관 태그 archive/stockfit-1211-<날짜> 를 만든 뒤 지워도 됨 — 그때 연구소가 이 대기열에 새 항목으로 올림(사용자 승인 필요). stockpat-paper 는 12/14 연구소 기록대로 남김.) (2026-12-21 09:59 수리 에이전트: (b) lab/20261208-verdict-nobase 를 branch-clean 50703780067 로 지움 — 보관 태그 archive/lab/20261208-verdict-nobase-20261221(2ebccf1) 먼저, ops/out/branch_clean.json '지움'(03a420f), 가지 68 → 67. 남은 것: (e) lab/20261207-fo-miss-edge·lab/20261207-tick-lag 는 12/21 16:01 뒤 다음 회차 — 그 뒤 done.)",
-   "updated": "2026-12-21 09:59"
+   "result": "2026-12-20 대화에서 처리: ① ops/branch_clean.py PROTECT 에 pc-bars·theme-bars·pub-watch·probe 더함 ② (a) lab/20261210-flow-reopen·(d) krx-lock-test 를 branch-clean(실행 50589355199)으로 지움 — 보관 태그 archive/lab/20261210-flow-reopen-20261220(8eed8af)·archive/krx-lock-test-20261220(3d2d6c0) 먼저(869414c). 수리 에이전트가 할 남은 것: (b) lab/20261208-verdict-nobase 는 12/20 18:37 뒤, (e) lab/20261207-fo-miss-edge·lab/20261207-tick-lag 는 12/21 16:01 뒤에 ops/branch_clean.json branches 를 그 가지들로 바꿔 branch-clean 실행(보관 태그 확인) 후 done. 하지 말 것: (c) stockpat-paper 지우기(모의투자 연구소 기록이 '남김'이고 사용자가 같은 날 U-1214-3 승인을 취소함 — 이 항목에서 뺌) · (f) scan-tmp 손대기(사용자 결정 대기) · stockfit-1211 손대기(모의투자 연구소에 물어볼 것). (2026-12-20 22:25 모의투자 연구소 공조 — stockfit-1211 판정: 연구소 가지입니다. 2026-12-11 사용자 요청 분석(두 기법에 맞는 종목 stockfit · 그 종목 시험 stocktest, 코드·결과 29파일 — main 에는 없음)이고, 그 결과로 만든 에이전트 fo_stk(R-34 · paper/agents.py 188줄·backlog R-34 가 근거로 이 가지를 가리킴)가 아직 실전 판정 전입니다(12/18 까지 실전 5거래일·9건 −1.87, 10거래일은 12/28쯤·연구 판정 30건은 1월 초). 판정: 지금은 남김. fo_stk 판정을 연구소 메모에 적은 날부터 7일 뒤 보관 태그 archive/stockfit-1211-<날짜> 를 만든 뒤 지워도 됨 — 그때 연구소가 이 대기열에 새 항목으로 올림(사용자 승인 필요). stockpat-paper 는 12/14 연구소 기록대로 남김.) (2026-12-21 09:59 수리 에이전트: (b) lab/20261208-verdict-nobase 를 branch-clean 50703780067 로 지움 — 보관 태그 archive/lab/20261208-verdict-nobase-20261221(2ebccf1) 먼저, ops/out/branch_clean.json '지움'(03a420f), 가지 68 → 67. 남은 것: (e) lab/20261207-fo-miss-edge·lab/20261207-tick-lag 는 12/21 16:01 뒤 다음 회차 — 그 뒤 done.) (2026-12-21 20:50 수리 에이전트: (e) lab/20261207-fo-miss-edge·lab/20261207-tick-lag 를 branch-clean 50794203464 로 지움 — 보관 태그 archive/lab/20261207-fo-miss-edge-20261221(7693f5c)·archive/lab/20261207-tick-lag-20261221(34f5345) 먼저, ops/out/branch_clean.json 두 줄 '지움', git ls-remote 에 두 가지 없음 · 가지 67 → 65(목록 커밋 2f1517b). 이 항목 전체: 지운 가지 4개((a)(b)(d)(e)) · 남긴 것 (c) stockpat-paper·(f) scan-tmp(사용자 결정 대기)·stockfit-1211(연구소 판정 '남김'). 되살리기: branch-clean restore=<가지 이름>. done.)",
+   "updated": "2026-12-21 20:58"
   },
   {
    "id": "U-1220-9",
@@ -2274,34 +2274,34 @@
   {
    "id": "U-1221-2",
    "created": "2026-12-21 08:48",
-   "by": "업그레이드 에이전트(매일)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드",
    "kind": "추가",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "감시가 작업 없이 30분 넘게 '대기(queued)'인 실행을 못 봄 — 06:50판 늦은 덮어쓰기 위험",
    "evidence": "reach 50693973713(workflow_dispatch, 12/21 08:20:14 — 정시 시계 'pre?')이 08:47 까지 queued·작업 0개(jobs total_count 0). 같은 때 다른 실행 8개는 돌고 있었음(동시 작업 8 — 한도 아님), 12/17~12/21 실행 3,086개 가운데 이렇게 남은 것은 이것 하나(드묾). watchdog.py 에 queued 를 보는 곳 없음(grep 0). 이 실행이 09:00 뒤에 돌면 06:50판을 판 쓰는 시각 뒤에 덮어써 검증단 '늦거나 이른 계산'(judge/daily.py WINDOW pre 06:30~08:59)·모의투자 연구소 R-50 '늦은 판'(paper/core.py HITS_USE pre 09:00)에 걸림. 같은 줄(reach-pre)의 다음 날 06:31 실행이 기다리게 되는지는 확인 불가.",
    "do": "watchdog.py 에 줄 하나: 실행마다 status=queued 실행 목록(gh api …/actions/runs?status=queued)을 보고, 만든 지 30분 넘었고 작업(jobs total_count)이 0개인 실행이 있으면 수리 요청 `stuck:<워크플로>`(실행 번호·만든 시각·'작업 없이 대기') — 스스로 취소·다시 돌리지 않음(수리 에이전트가 판단). 다음 감시에서 그 실행이 queued 가 아니면 닫음. 하지 말 것: 다른 감시 줄·재시도 규칙·카톡 문구 틀.",
    "check": "저장소 밖 시험(가짜 목록: 35분 queued·작업 0 → 요청 · 10분 → 없음 · 작업 있음 → 없음 · 목록 못 받음 → 확인 불가만). 감시 손 실행 1번 성공·확인 불가 0, ops-audit coverage.unwatched 0 그대로.",
    "effect": "GitHub 에서 멈춘 실행을 30~90분 안에 앎(지금은 못 봄) — 판 쓰는 시각 뒤 덮어쓰기·같은 줄 다음 실행 막힘을 사람이 미리 막을 수 있음.",
-   "result": "",
-   "updated": ""
+   "result": "watchdog.py 에 check_queued 더함(655ab66): status=queued 실행 가운데 만든 지 30분 넘고 jobs total_count 0 인 것 → 수리 요청 stuck:<워크플로 파일 이름>(실행 번호·만든 시각·'작업 없이 대기'), 스스로 취소·다시 돌리지 않음, 다음 감시에서 없으면 닫힘(감시 해결 카톡), 목록 실패 → 확인 불가만. 저장소 밖 가짜 목록 시험: 35분·작업 0 → 요청 · 10분 → 없음 · 작업 있음 → 없음 · 목록 실패 → 확인 불가 1·열린 요청 그대로 · 풀림 → 닫힘. 감시 손 실행 50794913852 성공 '항목 82개 · 열린 문제 0 · 확인 불가 0'. ops-audit coverage.unwatched 는 다음 ops-audit 에서 확인.",
+   "updated": "2026-12-21 20:58"
   },
   {
    "id": "U-1221-3",
    "created": "2026-12-21 08:48",
-   "by": "업그레이드 에이전트(매일) · 모의투자 연구소(공조)",
+   "by": "수리 에이전트",
    "system": "감시·수리·업그레이드 · 시험·탐색(일회성) · 모의투자 연구소",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "SYSTEM.md 맞추기 — src-probe 줄 없음 · 주간에 찾은 어긋남 4곳 · 판 기록 built 꼴을 읽는 곳(R-50)",
    "evidence": "audit_7d(12/21 07:18) coverage.readme_missing [\"src-probe\"] — 12/20 15:00 새 수동 워크플로(9cbff16). 12/20 주간 점검 ⑤: SYSTEM.md 의 '정해진 시각 장치 두 개'(지금 Cloudflare Worker 5개 — cfclock·rtrelay·web-gate·ops/hub/worker·ops/wake) · 깨우기 대상 목록이 '그 전 13개'에 멈춤(ops/wake/active.json 지금 34개) · X-Ray 표 줄 없음 · 자료 '144종'(주간 점검 셈 157). 모의투자 연구소 12/20 메모 collab(업그레이드·수리 앞): docs/reach/data/log/<날짜>_<판>.json 의 built 꼴(\"YYYY-MM-DD HH:MM KST\")을 바꾸거나 빼면 알려 달라 — 12/20 부터 R-50 이 이 값으로 '판이 늦은 날'을 거름(paper/core.py 113·228줄), 꼴이 바뀌면 거름이 조용히 꺼짐.",
    "do": "SYSTEM.md 만 고침: ① 워크플로 설명에 src-probe 한 줄(손으로만·조회만·저장 없음 — AI 경고판 FRED 대체 출처·한투 금리 확인, 12/20) ② 위 네 곳을 지금 값으로(근거 파일: wrangler.toml 이 있는 폴더·ops/wake/active.json·datahub/registry.json — 고칠 때 다시 셈) ③ 장중 도달 확률 판 기록(log/<날짜>_<판>.json) 설명 옆에 'built 꼴을 읽는 곳: 모의투자 연구소 R-50(paper/core.py) — 꼴을 바꾸거나 빼면 대기열에 모의투자 연구소 알림 항목을 남길 것' 한 줄. README.md 는 고치지 않음(UPGRADE_AGENT.md 10절). 코드·워크플로·화면 그대로.",
    "check": "다음 ops-audit 의 coverage.readme_missing [] · SYSTEM.md 에 src-probe·R-50 줄 · 숫자 네 곳이 근거 파일과 같음(수리 기록에 센 값).",
    "effect": "문서 빠짐 1 → 0, 판 기록 꼴을 바꾸는 쪽이 연구소 거름(R-50)이 꺼지는 것을 미리 앎 — 연구소 요청을 문서에 남김.",
-   "result": "",
-   "updated": ""
+   "result": "SYSTEM.md 만 고침(c1464f3): ① 시험·탐색 줄에 src-probe(손으로만·조회만·저장 없음, ops/src_probe.py — FRED 대체 출처·한투 금리 확인) ② 자료 144 → 157종(datahub/registry.json datasets 157) · Worker 5개 문단(wrangler.toml 폴더 4 + ops/wake — 예약 있는 것 2: kospi-wake·kospi-reach-clock, 요청만 3: kospi-rt-relay·kospi-web·kospi-ops-hub) · 깨우기 대상 13 → 34개 목록(ops/wake/active.json·targets.json 34 같음) · 시스템 표에 X-Ray 신호 검증·입출강도 연구 줄(ops/systems.json xray: xray·xray-study·xray-peak·xray-pred·fut-study) ③ reach 설명에 log/<날짜>_<판>.json built 꼴 · R-50(paper/core.py) 알림 줄. 모의 점검: 워크플로 name 이 SYSTEM.md 에 없는 것 0. coverage.readme_missing [] 는 다음 ops-audit 에서 확인. 모의투자 연구소 몫: 받게 된 자료 없음 — 문서에 R-50 이 built 꼴을 읽는다는 줄만 생김(SYSTEM.md 「reach/」 절, 2026-12-21부터).",
+   "updated": "2026-12-21 20:58"
   },
   {
    "id": "U-1221-4",
