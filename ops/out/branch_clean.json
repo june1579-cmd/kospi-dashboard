@@ -1,13 +1,20 @@
 {
- "at": "2026-12-21 09:53 KST",
- "run": "50703780067",
+ "at": "2026-12-21 20:50 KST",
+ "run": "50794203464",
  "mode": "지우기",
  "rows": [
   {
-   "name": "lab/20261208-verdict-nobase",
-   "approval": "U-1220-8 (b) · 2026-12-20 사용자 승인 · 판정(12/13 접음) 뒤 7일 12/20 18:37 지남",
-   "sha": "2ebccf17b87829eeefa764d07e0c0813cffb1642",
-   "tag": "archive/lab/20261208-verdict-nobase-20261221",
+   "name": "lab/20261207-fo-miss-edge",
+   "approval": "U-1220-8 (e) · 2026-12-20 사용자 승인 · main 8c216a3 반영(U-1213-12 done) 뒤 7일 12/21 16:01 지남",
+   "sha": "7693f5cf97a247fa0fb3732362d5670f5d7ea5b4",
+   "tag": "archive/lab/20261207-fo-miss-edge-20261221",
+   "status": "지움"
+  },
+  {
+   "name": "lab/20261207-tick-lag",
+   "approval": "U-1220-8 (e) · 2026-12-20 사용자 승인 · main 8c216a3 반영(U-1213-12 done) 뒤 7일 12/21 16:01 지남",
+   "sha": "34f5345d8d3776dcb2d3152e0c2435c0624376da",
+   "tag": "archive/lab/20261207-tick-lag-20261221",
    "status": "지움"
   }
  ]
