@@ -80,14 +80,15 @@ jobs:
           # 2026-12-22 사용자 지시("문제는 해결"): 12/21 저녁 실행 50792856416 의 러너가 한국투자에 붙지 못해 호출 705번 모두 오류 · 200분 뒤 '성공' · 자료는 12/18 그대로.
           # intraday-flow(U-1218-2)·money-rt(U-1221-6)와 같은 식: 시작 때 TCP 연결만 확인(API 호출·토큰 없음) → 안 되거나, 받는 도중 거의 모든 호출이 오류(collect.py 가 3 으로 끝남)면
           # 같은 작업을 새 러너로 한 번만 넘기고(moved=yes) 이 실행은 분석·저장 없이 끝낸다. 넘겨받은 실행도 안 되면 실패로 끝내 감시(run:stockpat)가 보게 한다. 호출 수·간격 그대로.
+          MV="${{ github.event.inputs.moved }}"; case "$MV" in "") HOP=0 ;; yes|mid) HOP=1 ;; *[!0-9]*) HOP=4 ;; *) HOP=$MV ;; esac      # 2026-12-22: 넘기기는 네 번까지(moved = 넘긴 횟수)
           handoff() {
-            if [ "${{ github.event.inputs.moved }}" != yes ] && gh workflow run stockpat.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f mode=evening -f gap="${{ github.event.inputs.gap || '0.35' }}" -f budget="${{ github.event.inputs.budget || '200' }}" -f moved=yes; then
+            if [ "$HOP" -lt 4 ] && gh workflow run stockpat.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f mode=evening -f gap="${{ github.event.inputs.gap || '0.35' }}" -f budget="${{ github.event.inputs.budget || '200' }}" -f moved=$((HOP + 1)); then
               echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김 — 이 실행은 분석·저장 없이 끝남($1)"; echo "handoff=yes" >> "$GITHUB_OUTPUT"; exit 0
             fi
             echo "::error::한국투자에 붙지 못함($1) — 넘길 수 없어 실패로 끝냄(자료는 어제 것 그대로)"; exit 1
           }
           if ! python reach/netcheck.py --tries 4; then
-            if [ "${{ github.event.inputs.moved }}" = yes ]; then echo "::warning::넘겨받은 러너도 연결 확인 실패 — 그대로 받아 봄(안 되면 받기가 스스로 멈춤)"; else handoff "연결 확인 실패"; fi
+            if [ "$HOP" -ge 4 ]; then echo "::warning::네 번 넘겨받은 러너도 연결 확인 실패 — 그대로 받아 봄(안 되면 받기가 스스로 멈춤)"; else handoff "연결 확인 실패"; fi
           fi
           rc=0; python stockpat/collect.py --sd _sd --td _td --gap "${{ github.event.inputs.gap || '0.35' }}" --budget-min "${{ github.event.inputs.budget || '200' }}" || rc=$?
           [ "$rc" = 3 ] && handoff "받는 도중 호출 대부분 오류"

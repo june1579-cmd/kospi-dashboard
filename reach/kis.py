@@ -21,6 +21,12 @@ class KIS:
         self.key = os.environ.get("KIS_REAL_APP_KEY"); self.secret = os.environ.get("KIS_REAL_APP_SECRET")
         self.gap = gap; self.tok = None; self.s = requests.Session(); self.calls = 0; self.errors = 0; self._last = 0.0
         self.exp = None; self._bad = None; self.src = ""; self._recheck = 0.0; self.last_err = ""
+        # 2026-12-22: 도는 도중 러너가 한국투자에 못 붙게 되는 것을 가리는 표시(12/22 돈의 흐름 07:57 토막 50919912726 — 조회 1,691 가운데 1,690 이 연결 오류·4시간 빈 값).
+        # 5분 칸마다 조회 수와 '연결 오류'(응답을 못 받은 것 — 시간 초과·연결 거절) 수를 보고, 조회 10번 이상인 칸의 90% 이상이 연결 오류인 일이 두 칸 이어지면 dead=True(한 번 서면 그대로).
+        # 한도 초과(EGW00201)·토큰 만료 같은 '응답은 온' 오류는 세지 않는다(러너를 바꿔도 안 풀리는 것). 여기서는 표시만 세우고 호출·간격·되풀이는 그대로 —
+        # 멈출지는 이 표시를 보는 실시간 수집기가 정한다. KIS_DEADWATCH_OFF=1(여러 번 넘겨받은 마지막 실행)이면 표시를 세우지 않는다.
+        self.neterr = 0; self.dead = False; self._dw = [0, 0, time.time(), 0]          # 지난 칸 끝의 조회 수 · 연결 오류 수 · 시각 · 이어진 나쁜 칸 수
+        self._dw_off = os.environ.get("KIS_DEADWATCH_OFF") == "1"
 
     def ok(self):
         return bool(self.key and self.secret)
@@ -62,7 +68,16 @@ class KIS:
             print("토큰 발급 대기:", str(r.get("error_code", "")), str(r.get("error_description", ""))[:60], flush=True); time.sleep(65)
         raise RuntimeError("KIS 토큰 발급 실패")
 
+    def _deadwatch(self):
+        t = time.time()
+        if self._dw_off or t - self._dw[2] < 300: return
+        dc, de = self.calls - self._dw[0], self.neterr - self._dw[1]; self._dw[0], self._dw[1], self._dw[2] = self.calls, self.neterr, t
+        if dc >= 10: self._dw[3] = self._dw[3] + 1 if de >= dc * 0.9 else 0
+        if self._dw[3] >= 2 and not self.dead:
+            self.dead = True; print(f"한국투자 조회가 두 칸(약 10분) 내내 대부분 연결 오류 — 이 러너는 못 붙는 것으로 봄(dead 표시 · 마지막 오류 {self.last_err[:60]})", flush=True)
+
     def get(self, path, tr, params, tries=4):
+        self._deadwatch()
         r = {}
         for _ in range(tries):
             wait = self.gap - (time.time() - self._last)
@@ -73,7 +88,7 @@ class KIS:
                     "content-type": "application/json; charset=utf-8", "authorization": f"Bearer {self.token()}",
                     "appkey": self.key, "appsecret": self.secret, "tr_id": tr, "custtype": "P"}).json()
             except Exception as e:
-                r = {"rt_cd": "E", "msg1": repr(e)[:80]}
+                r = {"rt_cd": "E", "msg1": repr(e)[:80]}; self.neterr += 1
             if r.get("msg_cd") == "EGW00201":    # 초당 한도 초과
                 self.errors += 1; time.sleep(1.2); continue
             if r.get("msg_cd") in ("EGW00123", "EGW00121"):   # 토큰 만료·무효 → 보관함 다시 보고, 같은 것이면 새로 발급

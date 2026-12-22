@@ -309,7 +309,7 @@ def main():
         adapt_gap(k, win)
         # 2026-12-22 사용자 지시("문제는 해결"): 12/21 저녁 실행(50792856416)의 러너가 한국투자에 붙지 못해 호출 705번이 모두 오류인 채 200분을 돌고 '성공'으로 끝남
         # (자료 asof 12/18 그대로). 처음 60번 넘게 불렀는데 90% 이상이 오류면 이 러너로는 안 되는 것 — 바로 멈추고 3 으로 끝내 워크플로가 새 러너로 넘기게 한다.
-        if k.calls >= DEAD_CALLS and k.errors >= k.calls * DEAD_RATE:
+        if k.calls >= DEAD_CALLS and getattr(k, 'neterr', k.errors) >= k.calls * DEAD_RATE:      # 2026-12-22: 연결 오류(응답을 못 받은 것)만 — 한도 초과 응답은 세지 않음
             dead = True; print(f'한국투자에 붙지 못함 — 호출 {k.calls} 가운데 오류 {k.errors} · 받기를 멈춤(새 러너로 넘김)', flush=True); break
         if n_done in (1, 5, 20) or n_done % 200 == 0:
             el = time.time() - t0

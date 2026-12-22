@@ -59,9 +59,12 @@ jobs:
           # 2026-12-22 사용자 지시("모든 대시보드 실시간 작업들이 멈추지 않도록 … 보완"): 12/22 07:27(50914524508)·15:49(50994043644) 두 번 모두 러너가 한국투자에 못 붙어
           # 종목마다 '1분봉 0개'로 8분씩 헛돌다 45분 시간 제한에 끊김. 실시간 수집들과 같은 식 — 시작 때 TCP 연결만 확인(API 호출·토큰 없음), 안 되면 같은 작업을 새 러너로 한 번만 넘기고
           # 이 실행은 받지 않고 끝낸다(아래 저장 단계는 '변경 없음'). 넘겨받은 실행(moved=yes)·넘기기 실패는 지금처럼 그대로 받음. 호출 수·간격 그대로.
+          # 2026-12-22: 넘기기는 네 번까지(moved = 지금까지 넘긴 횟수) — 못 붙는 러너가 연달아 걸려도 붙는 러너를 찾게. 네 번 넘겨받은 마지막 실행은 예전처럼 끝까지 수집(도는 중 감지 끔).
+          MV="${{ github.event.inputs.moved }}"; case "$MV" in "") HOP=0 ;; yes|mid) HOP=1 ;; *[!0-9]*) HOP=4 ;; *) HOP=$MV ;; esac
+          [ "$HOP" -ge 4 ] && export KIS_DEADWATCH_OFF=1
           if ! python reach/netcheck.py --tries 4; then
-            if [ -z "${{ github.event.inputs.moved }}" ]; then
-              if gh workflow run usx.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="${{ github.event.schedule || github.event.inputs.slot }}" -f since="$SINCE" -f dry="${DRY:-no}" -f moved=yes; then
+            if [ "$HOP" -lt 4 ]; then
+              if gh workflow run usx.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="${{ github.event.schedule || github.event.inputs.slot }}" -f since="$SINCE" -f dry="${DRY:-no}" -f moved=$((HOP + 1)); then
                 echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김 — 이 실행은 받지 않고 끝남"; exit 0
               fi
               echo "::warning::새 러너로 넘기기 실패 — 이 러너에서 그대로 받음"

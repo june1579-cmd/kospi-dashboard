@@ -202,9 +202,11 @@ def main():
     r1 = lambda v, d=2: None if v is None else round(v, d)
     print('테마 강세 실시간 시작', today, n0.strftime('%H:%M'), '→', end.strftime('%H:%M'), '· 종목', len(codes), '· 묶음', len(G), '· 평소 비중', '있음' if base else '없음',
           '· 유지 확률 표', '있음' if surv.t else '없음(쌓이는 중)', flush=True)
+    dead = False                                                       # 2026-12-22: 도는 도중 한국투자에 못 붙게 되면(reach/kis.py dead 표시) 끝 코드 3 → 워크플로가 새 러너로 넘김
     while True:
         n = now(); ss = sess_of(n); t0 = time.time()
         if not a.once and (n >= end or ss == 'done'): break
+        if not a.once and getattr(k, 'dead', False): dead = True; print('한국투자에 붙지 못함 — 조회가 계속 연결 오류 · 수집을 끝내고 새 러너로 넘김(끝 코드 3)', n.strftime('%H:%M:%S'), flush=True); break
         if ss == 'wait' and not a.once:
             if first is None and n.hour == 7 and n.minute >= 55:      # 개장 전 기준값(전날 값이 남아 있는지 가리려고 08:00 전에 한 번 받아 둔다)
                 try:
@@ -324,7 +326,8 @@ def main():
     # 2026-12-05 업그레이드 요청 U-1205-1: 정상으로 빠져나왔으니 멈춤 감시를 끔
     faulthandler.cancel_dump_traceback_later()
     print('끝', now().strftime('%H:%M:%S'), '· 바퀴', n_cycle, '· 호출', k.calls, '· 한도·오류', k.errors, '· 5분 눈금', len(T5), flush=True)
+    return 3 if dead else None
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(3 if main() == 3 else 0)

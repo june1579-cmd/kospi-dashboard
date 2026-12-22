@@ -65,8 +65,10 @@ async def run(a):
     lastp = None; lastt = None; lsent = 0.0; t_fc = time.time(); sent = fail = 0; lastlog = None
     print('야간선물 실시간 시작', d, code, '주간 종가', fc, '→', end.strftime('%m-%d %H:%M'), '까지', flush=True)
     import websockets
+    dead = False                                                       # 2026-12-22: 도는 도중 한국투자에 못 붙게 되면(reach/kis.py dead 표시) 끝 코드 3 → 워크플로가 새 러너로 넘김
     while now() < end:
         t0 = time.time()
+        if getattr(k, 'dead', False): dead = True; print('한국투자에 붙지 못함 — 조회가 계속 연결 오류 · 수집을 끝내고 새 러너로 넘김(끝 코드 3)', now().strftime('%H:%M:%S'), flush=True); break
         if fc is None and time.time() - t_fc > 300:
             t_fc = time.time()
             try:
@@ -112,8 +114,9 @@ async def run(a):
             print('야간장 끝 값', t, p, f'{pct:+.2f}%', flush=True)
         else: print('야간장 끝 값을 받지 못함 — 적지 않음', t, p, flush=True)
     print('끝 — 보낸 수', sent, '· 조회', k.calls, '번', flush=True)
+    return 3 if dead else None
 
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--until', default='06:02'); ap.add_argument('--every', type=float, default=5.0); ap.add_argument('--log', default=''); ap.add_argument('--once', action='store_true')
-    asyncio.run(run(ap.parse_args()))
+    sys.exit(3 if asyncio.run(run(ap.parse_args())) == 3 else 0)

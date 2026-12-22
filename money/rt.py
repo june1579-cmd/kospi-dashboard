@@ -336,7 +336,9 @@ def main():
 
     inv_poll = 5.0
     t_idx = 0.0
-    dw = DeadWatch(k.calls + k2.calls, k.errors + k2.errors, time.time()); dead = False
+    ne = lambda: getattr(k, 'neterr', k.errors) + getattr(k2, 'neterr', k2.errors)      # 연결 오류(응답을 못 받은 것)만 — 한도 초과 응답은 세지 않음
+    dw_on = os.environ.get('KIS_DEADWATCH_OFF') != '1'                                    # 여러 번 넘겨받은 마지막 실행은 끝까지 수집(감지 끔)
+    dw = DeadWatch(k.calls + k2.calls, ne(), time.time()); dead = False
     t_inv = t_fut = t_ser = t_tick = t_stat = 0.0; last_sig = None; last_min = S['t'][-1] if S['t'] else None; fails = 0; nxt_sent = False
     print('돈의 흐름 실시간 시작', today, n0.strftime('%H:%M'), '→', end.strftime('%H:%M'), '· 하루 합계 분포 기준일', dist.asof, '· 쌓인 분 기록', len(th.days), '일', flush=True)
     while True:
@@ -414,7 +416,7 @@ def main():
             t_stat = time.time(); print(n.strftime('%H:%M'), '조회', k.calls + k2.calls, '번 · 오류', k.errors + k2.errors, '· 보낸 글', sent, '· 값이 바뀐 간격(초, 중앙값·횟수)',
                                         {**{m: (med(chg[m]), len(chg[m])) for m in MK}, **{x: (med(ivl[x]), len(ivl[x])) for x in ivl}}, '· 한 바퀴', med(loops), '초', flush=True)
         if ss == 'done' and nxt_sent: break
-        if dw.step(k.calls + k2.calls, k.errors + k2.errors, time.time()):
+        if dw_on and dw.step(k.calls + k2.calls, ne(), time.time()):
             dead = True; print(n.strftime('%H:%M'), '한국투자에 붙지 못함 — 최근 10분 조회 대부분 오류 · 수집을 끝내고 새 러너로 넘김(끝 코드 3)', flush=True); break
         loops = (loops + [time.time() - t0])[-120:]
         time.sleep(max(0.15, (1.0 if ss != 'done' else 30) - (time.time() - t0)))

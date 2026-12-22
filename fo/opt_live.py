@@ -225,7 +225,9 @@ def main():
 
     # live: 가까운 행사가는 바퀴마다, 먼 행사가는 FAR_CHUNK 씩 돌아가며
     rnd = 0; fi = 0; uni_at = time.time()
+    dead = False                                                       # 2026-12-22: 도는 도중 한국투자에 못 붙게 되면(reach/kis.py dead 표시) 끝 코드 3 → 워크플로가 새 러너로 넘김
     while now() < end:
+        if getattr(k, 'dead', False): dead = True; log('한국투자에 붙지 못함 — 조회가 계속 연결 오류 · 수집을 끝내고 새 러너로 넘김(끝 코드 3)'); break
         near = [x[1] for x in U if abs(x[3] / spot - 1) <= NEAR]; far = [x[1] for x in U if abs(x[3] / spot - 1) > NEAR]
         if rnd == 0:                                                   # 첫 바퀴: 가까운 행사가 먼저 보내고, 먼 행사가는 나눠 받으며 보냄
             tick(near); rel.send(message(U, got, ts, spot, '장중(첫 바퀴)'))
@@ -244,7 +246,8 @@ def main():
         if rnd in (1, 2) or rnd % 20 == 0: log(f'{rnd}바퀴 · 받은 종목 {len(got)}/{len(U)} · 호출 {k.calls} · 오류 {k.errors} · 초당 {lim.rps:.1f}건')
     save(a.repo, rows_of(U, got, ts, spot), snapshot('장중 끝'))
     log(f'끝 — {rnd}바퀴 · 호출 {k.calls}번 · 오류 {k.errors} · 못 받은 종목 {bad}')
+    return 3 if dead else None
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(3 if main() == 3 else 0)

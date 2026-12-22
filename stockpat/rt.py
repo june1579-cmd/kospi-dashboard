@@ -119,12 +119,13 @@ def main():
 
     # 2026-12-22: 12/22 08:01 토막(50920613724)의 러너가 한국투자에 붙지 못해 가집계 호출 540번이 모두 오류(4시간). 돈의 흐름(money/rt.py DeadWatch)과 같은 식 —
     # 조회가 10번 넘게 있던 5분 칸의 오류가 90% 이상인 일이 두 번 이어지면 수집을 끝내고(끝 코드 3) 워크플로가 새 러너로 넘긴다. 호출 수·간격 그대로(세기만 함).
-    dw = {'c': k.calls, 'e': k.errors, 't': time.time(), 'bad': 0}; dead = False
+    ne = lambda: getattr(k, 'neterr', k.errors)                         # 연결 오류(응답을 못 받은 것)만 — 한도 초과 응답은 세지 않음
+    dw = {'c': k.calls, 'e': ne(), 't': time.time(), 'bad': 0}; dead = False; dw_on = os.environ.get('KIS_DEADWATCH_OFF') != '1'
     while now() < end:
         n = now(); hm = n.hour * 60 + n.minute
         if hm >= 20 * 60 + 2: break
-        if time.time() - dw['t'] >= 300:
-            dc, de = k.calls - dw['c'], k.errors - dw['e']; dw.update(c=k.calls, e=k.errors, t=time.time())
+        if dw_on and time.time() - dw['t'] >= 300:
+            dc, de = k.calls - dw['c'], ne() - dw['e']; dw.update(c=k.calls, e=ne(), t=time.time())
             if dc >= 10: dw['bad'] = dw['bad'] + 1 if de >= dc * 0.9 else 0
             if dw['bad'] >= 2:
                 dead = True; print('한국투자에 붙지 못함 — 조회가 계속 오류 · 수집을 끝내고 새 러너로 넘김(끝 코드 3)', n.strftime('%H:%M:%S'), flush=True); break
