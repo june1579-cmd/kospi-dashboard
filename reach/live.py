@@ -37,8 +37,19 @@ def params():
 def r1(v): return None if v is None or (isinstance(v, float) and np.isnan(v)) else round(float(v), 4)
 
 
-def ladders(row, P, time, cond=None):
-    """row: 한 줄 DataFrame. cond: {(inst,ref,side): 이미 찍은 값(%)} — 장 초반에 이미 닿은 칸은 100%, 그 위는 조건부 확률"""
+def seen_aci_a():
+    """U-1221-4(2026-12-22 수리): 09:10판 그림자 칸 q_sa 에 쓰는 반대쪽 끝 보정 a — 전날 저녁 judge 가 적은 docs/judge/data/audit.json
+    post_seen_aci.rows.up/dn.a_last(판 계산 때 파일에 있는 값만). 없거나 읽기 실패면 그 쪽은 비움(q_sa 를 적지 않음)"""
+    try:
+        rows = json.load(open(os.path.join(ROOT, 'docs', 'judge', 'data', 'audit.json'), encoding='utf-8'))['post_seen_aci']['rows']
+        return {sd: float(rows[sd]['a_last']) for sd in ('up', 'dn') if rows.get(sd, {}).get('a_last') is not None}
+    except Exception as e:
+        print('09:10판 그림자 칸(q_sa) a 읽기 실패 — q_sa 안 적음', type(e).__name__, str(e)[:80], flush=True); return {}
+
+
+def ladders(row, P, time, cond=None, sa=None):
+    """row: 한 줄 DataFrame. cond: {(inst,ref,side): 이미 찍은 값(%)} — 장 초반에 이미 닿은 칸은 100%, 그 위는 조건부 확률
+    sa: {side: a} — 주면 S_c_up·S_c_dn 에 그림자 칸 q_sa(J-1217-J1 꼴 80% 범위 [아래 끝, 가운데, 위 끝])를 더함(U-1221-4, 09:10판만). q·p 는 그대로"""
     out = {}
     for inst, ref, side in TARGETS:
         key = f'{time}_{inst}_{side}_{ref}'
@@ -52,6 +63,13 @@ def ladders(row, P, time, cond=None):
                 p_seen = m.ladder(row, side, [x])[0][0]
                 p = np.where(LEVELS <= x + 1e-9, 1.0, np.minimum(1.0, p / max(p_seen, 1e-6)))
         out[f'{inst}_{ref}_{side}'] = dict(p=[round(float(v) * 100, 1) for v in p], q=q, seen=r1(seen), foreign=P['models'][key].get('foreign', False))
+        # U-1221-4(2026-12-22 수리, 검증단 J-1217-J1 그림자 시험): 본 값 쪽 끝 = seen, 반대쪽 끝 = loc + s × z 분위수(1 − a/2 · 저가는 a/2), 본 값을 넘지 않게.
+        #   a 는 judge/audit.py 와 같게 0.01~0.98 로 묶음. seen 이 없으면 적지 않음. 화면·카톡·q·p 는 이 칸을 쓰지 않음
+        if sa and inst == 'S' and ref == 'c' and side in sa and seen is not None and not np.isnan(seen):
+            aa = min(0.98, max(0.01, sa[side])); zq = lambda u: float(mu[0] + s[0] * np.interp(u, np.linspace(0.0005, 0.9995, 2000), m.z))
+            if side == 'up': q_sa = [seen, max(zq(0.5), seen), max(zq(1 - aa / 2), seen)]
+            else: q_sa = [min(zq(aa / 2), seen), min(zq(0.5), seen), seen]
+            out[f'{inst}_{ref}_{side}']['q_sa'] = [r1(v) for v in q_sa]
     return out
 
 
@@ -237,7 +255,7 @@ def run_post(idx, fut, fut_code=None, asof=None):
     if np.isnan(row['F_gap'].iloc[0]): st.append('선물 시가를 받지 못함')
     cond = {('S', 'c', 'up'): pct(sh, s_prev), ('S', 'c', 'dn'): pct(sl, s_prev), ('S', 'o', 'up'): pct(sh, so), ('S', 'o', 'dn'): pct(sl, so),
             ('F', 'c', 'up'): pct(fh, f_prev), ('F', 'c', 'dn'): pct(fl, f_prev), ('F', 'o', 'up'): pct(fh, fo), ('F', 'o', 'dn'): pct(fl, fo)}
-    lad = ladders(row, P, 'post', cond)
+    lad = ladders(row, P, 'post', cond, sa=seen_aci_a())
     res = dict(kind='post', label='09:10판', built=(datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)).strftime('%Y-%m-%d %H:%M KST'), asof=asof, for_date=today, status=st,
                levels=[float(x) for x in LEVELS], fut_code=fut_code,
                ref_price={'S_c': r1(s_prev), 'F_c': r1(f_prev), 'S_o': r1(so), 'F_o': r1(fo)},
