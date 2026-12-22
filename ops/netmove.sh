@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# ops/netmove.sh — 한국투자에 못 붙는 러너면 같은 작업을 새 러너로 넘긴다.
+# (2026-12-23 업그레이드 요청 U-1222-4, 사용자 승인 "추천 진행". 12/22 실시간 수집 12개에 넣은 것과 같은 규칙을 정해진 시각 작업이 함께 쓰게 한 것.)
+#
+# 쓰는 법(워크플로 단계 안에서, 저장소 맨 위 폴더에서):
+#   rc=0; bash ops/netmove.sh <워크플로 파일 이름> [-f 입력=값 …] || rc=$?
+#   rc 0 = 그대로 진행(연결됨 · 또는 넘기지 못해 예전처럼 진행)
+#   rc 3 = 새 러너로 넘겼음 → 부른 쪽은 한국투자 조회와 그 뒤 단계를 하지 않고 끝낸다
+# 받는 환경변수: GH_TOKEN(실행 토큰 — 워크플로 permissions 에 actions: write 필요) · MOVED(이 실행의 입력 moved = 지금까지 넘긴 횟수)
+#   · GITHUB_REPOSITORY · GITHUB_REF_NAME(GitHub 가 넣어 줌) · NETMOVE_HOST · NETMOVE_PORT · NETMOVE_TRIES(확인할 주소·횟수를 바꿀 때만 — 시험용 netmove-test.yml 이 씀)
+# 하는 일: reach/netcheck.py 로 TCP 연결만 확인한다(한국투자 API 호출·토큰·키 없음 → 호출 한도와 무관).
+#   안 되면 같은 입력 + moved=(넘긴 횟수+1) 로 이 워크플로를 다시 부른다. 네 번까지.
+#   네 번 넘겨받은 실행과 넘기기 실패는 0 을 돌려줘 예전처럼 진행한다(한국투자 쪽 장애 때 작업이 스스로 멈추지 않게).
+# 부르는 워크플로는 workflow_dispatch 입력에 moved 가 있어야 한다(없으면 넘기기가 실패해 그대로 진행).
+set -u
+WF="${1:?워크플로 파일 이름이 필요함}"; shift
+MV="${MOVED:-}"
+case "$MV" in "") HOP=0 ;; yes|mid) HOP=1 ;; *[!0-9]*) HOP=4 ;; *) HOP=$((10#$MV)) ;; esac
+ARGS=(--tries "${NETMOVE_TRIES:-4}")
+[ -n "${NETMOVE_HOST:-}" ] && ARGS+=(--host "$NETMOVE_HOST")
+[ -n "${NETMOVE_PORT:-}" ] && ARGS+=(--port "$NETMOVE_PORT")
+if python3 reach/netcheck.py "${ARGS[@]}"; then exit 0; fi
+if [ "$HOP" -ge 4 ]; then echo "::warning::한국투자 연결 확인 실패 — 네 번 넘겨받은 실행이라 그대로 진행"; exit 0; fi
+if gh workflow run "$WF" -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" "$@" -f moved=$((HOP + 1)); then
+  echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김($((HOP + 1))번째) — 이 실행은 한국투자 조회 없이 끝남"; exit 3
+fi
+echo "::warning::새 러너로 넘기기 실패 — 이 러너에서 그대로 진행"; exit 0
