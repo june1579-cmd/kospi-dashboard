@@ -44,6 +44,22 @@ def late_open():
     return out
 
 
+def early_hold():
+    """2026-12-22 업그레이드 요청 U-1219-2(사용자 승인 (가)): 아침 판 입력이 없는 날 = pkg/holidays_kr.json short_sessions 가운데
+    nxt_premarket 이 false 인 날은 08:10판(NXT 프리마켓 시세로 계산), deriv_open 이 08:45 뒤인 날은 08:50판(08:45 선물 시가로 계산).
+    돌려주는 값 {날짜: {'b0810': 까닭, 'b0850': 까닭}}. 그날 그 판은 대신 값으로 계산되므로 채점 '보류'(U-1213-8 과 같은 길 — 채점 기준은 그대로, 제외 날짜만)."""
+    try: ss = json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('short_sessions') or []
+    except Exception: return {}
+    out = {}
+    for x in ss:
+        e = {}
+        if x.get('nxt_premarket') is False: e['b0810'] = 'NXT 프리마켓 없음'
+        dv = str(x.get('deriv_open') or '')
+        if len(dv) == 5 and dv > '08:45': e['b0850'] = f'선물 {dv} 개장'
+        if e: out[str(x.get('date'))] = e
+    return out
+
+
 def rn(v, n=3):
     try: v = float(v)
     except Exception: return None
@@ -416,6 +432,7 @@ def main():
             c_, f_ = (cur.get(d) or {}).get(b), ledger.get(f'{d}_{b}')
             if c_ or f_: days.setdefault(d, {})[b] = (c_, f_)
     LATE = late_open()   # 2026-12-15 업그레이드 요청 U-1213-8
+    EARLY = early_hold()   # 2026-12-22 업그레이드 요청 U-1219-2
     checks = []; rows = []; SC = {b: [] for b in ORDER}; SS = {b: [] for b in PREV}; SR = {b: [] for b in PREV}; REV = {}; AF = {b: [] for b in AB}; AA = {b: [] for b in AB}
     chk = lambda d, b, kind, text: checks.append(dict(date=d, board=b, kind=kind, text=text)) if d >= START else None
     for d in sorted(days):
@@ -445,6 +462,11 @@ def main():
             if b in HOLD_B and d in LATE:   # 2026-12-15 업그레이드 요청 U-1213-8: 개장이 늦은 날 장중 판은 채점 보류(점수·완충·보정·판 사이 수정에 넣지 않음)
                 e['hold'] = '보류'; e['note'] = (e['note'] + ' · ' if e.get('note') else '') + f'채점 보류 — 이날 개장 {LATE[d]}'
                 chk(d, LABEL[b], '채점 보류', f'이날 개장 {LATE[d]} — 판 시각은 그대로라 장중 값이 개장 시각과 어긋남(pkg/holidays_kr.json short_sessions)')
+                row['boards'][b] = e; continue
+            if b in EARLY.get(d, {}):   # 2026-12-22 업그레이드 요청 U-1219-2: 아침 판 입력(NXT 프리마켓·08:45 선물 시가)이 없는 날 그 판은 채점 보류(같은 길)
+                why = EARLY[d][b]
+                e['hold'] = '보류'; e['note'] = (e['note'] + ' · ' if e.get('note') else '') + f'채점 보류 — 이날 {why}'
+                chk(d, LABEL[b], '채점 보류', f'이날 {why} — 이 판의 입력이 없어 대신 값으로 계산됨(pkg/holidays_kr.json short_sessions)')
                 row['boards'][b] = e; continue
             use[b] = x
             if have:

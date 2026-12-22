@@ -36,8 +36,25 @@ def late_open():
     return out
 
 
+def early_hold():
+    """2026-12-22 업그레이드 요청 U-1219-2(사용자 승인 (가)): 아침 판 입력이 없는 날 = pkg/holidays_kr.json short_sessions 가운데
+    nxt_premarket 이 false 인 날은 08:10판(NXT 프리마켓 시세로 계산), deriv_open 이 08:45 뒤인 날은 08:50판(08:45 선물 시가로 계산).
+    돌려주는 값 {날짜: {'b0810': 까닭, 'b0850': 까닭}}. 그날 그 판은 대신 값으로 계산되므로 채점 '보류'(U-1213-8 과 같은 길 — 채점 기준은 그대로, 제외 날짜만)."""
+    try: ss = json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('short_sessions') or []
+    except Exception: return {}
+    out = {}
+    for x in ss:
+        e = {}
+        if x.get('nxt_premarket') is False: e['b0810'] = 'NXT 프리마켓 없음'
+        dv = str(x.get('deriv_open') or '')
+        if len(dv) == 5 and dv > '08:45': e['b0850'] = f'선물 {dv} 개장'
+        if e: out[str(x.get('date'))] = e
+    return out
+
+
 def main(out):
     LATE = late_open()   # 2026-12-15 U-1213-8
+    EARLY = early_hold()   # 2026-12-22 U-1219-2
     os.makedirs(out, exist_ok=True); lad, qs, info, ext = [], [], [], []
     for k, b in ALL.items():
         B = rd(f'{k}.json')
@@ -63,6 +80,7 @@ def main(out):
         miss_ = [kk for kk, v in src_.items() if v is None and not kk.startswith('외국인')]       # 빠진 입력이 있으면 '정상'이라 쓰지 않는다
         st_ = list(B.get('status') or []) + ([f"빠진 입력: {'·'.join(miss_)} (과거 중앙값으로 대신)"] if miss_ and not any('빠진 입력' in s for s in (B.get('status') or [])) else [])
         I('대상 날짜', B['for_date'], 'head'); I('계산 시각', B['built'], 'head'); I('상태', ' / '.join(st_) or '정상', 'head')
+        if k in EARLY.get(B['for_date'], {}): I('아침 입력 없음', f"⚠ 이날 {' · '.join(EARLY[B['for_date']].values())} — 이 판은 대신 값으로 계산됨, 채점 보류", 'head', 'n')   # 2026-12-22 U-1219-2
         if k in ('post', 'b1000') and B['for_date'] in LATE: I('개장 시각', f"이날 개장 {LATE[B['for_date']]} — 판 시각은 그대로라 장중 값이 개장 뒤 시간과 어긋남, 채점 보류", 'head', 'n')   # 2026-12-15 U-1213-8
         if k in NEW:
             I('값 기준 시각', B.get('asof')); I('모형 학습 시각', B.get('params_fitted'))
