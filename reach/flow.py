@@ -195,14 +195,32 @@ def main():
     except Exception: meta = {}
     meta[day + "_" + part] = {"flow_code": "/".join(flow_code) if flow_code else None, "fut_code": code, "probe": {kk: {x: v.get(x) for x in ("_msg", "_n", "frgn_ntby_qty")} for kk, v in probe.items()}}
     post_done = not (part == "am" or a.post_now); last_commit = time.time(); n = 0; last_fut = last_idx = None
+    # 2026-12-22 업그레이드 요청 U-1222-1: 5초 기록 줄 사이가 30초를 넘으면 까닭을 가릴 숫자를 '느린 바퀴' 한 줄로 남긴다(진단만 — 호출 수·간격·옵션 나누기·저장 칸 그대로).
+    # 12/21(옵션 나눠 받기 첫날) 30초 넘는 멈춤 59번 가운데 38번이 14:30~15:45 에 몰렸는데 로그에 바퀴 시간·대기 줄이 없어 까닭을 알 수 없었음.
+    lap = {"w": 0.0, "c0": k.calls, "e0": k.errors, "q": 0, "slow": ("", 0.0), "board": 0.0, "commit": 0.0, "pause": False}; slow_n = 0; slow_max = 0.0
+    _get0 = getattr(k, "get", None)
+    if _get0 is not None:
+        def _get(path, tr, params, tries=4):
+            t_ = time.time()
+            try: return _get0(path, tr, params, tries)
+            finally:
+                d_ = time.time() - t_
+                if d_ > lap["slow"][1]: lap["slow"] = (tr, d_)
+        k.get = _get
     while now() < end:
         tick = time.time(); tn = now()
         if tn.replace(hour=9, minute=6, second=0) <= tn < tn.replace(hour=9, minute=12, second=0) and part != "test":
-            time.sleep(5); continue                                     # KIS 호출 한도 재측정(09:07)과 겹치지 않게
+            lap["pause"] = True; time.sleep(5); continue                # KIS 호출 한도 재측정(09:07)과 겹치지 않게
         f = fut_now(k, code); i = index_now(k)
         fl = flow_now(k, *flow_code) if flow_code else {}
         if f.get("ok"): last_fut = f
         if i.get("ok"): last_idx = i
+        tw_ = time.time()
+        if lap["w"] and tw_ - lap["w"] > 30:
+            slow_n += 1; slow_max = max(slow_max, tw_ - lap["w"])
+            print(f"느린 바퀴: {tn:%H:%M:%S} 줄 · 앞 줄 뒤 {tw_ - lap['w']:.0f}초 · 옵션 대기 {lap['q']}건 · 호출 {k.calls - lap['c0']}(오류·한도 {k.errors - lap['e0']}) · 가장 긴 호출 {lap['slow'][0] or '—'} {lap['slow'][1]:.1f}초"
+                  f" · 판 계산 {lap['board']:.0f}초 · 커밋 {lap['commit']:.0f}초" + (" · 09:06~09:12 쉼" if lap["pause"] else ""), flush=True)
+        lap.update(w=tw_, c0=k.calls, e0=k.errors, slow=("", 0.0), board=0.0, commit=0.0, pause=False)
         w.writerow([tn.strftime("%H:%M:%S"), part, code, f.get("cur"), f.get("open"), f.get("high"), f.get("low"), i.get("cur"), i.get("open"), i.get("high"), i.get("low")] + [fl.get(x) for x in FLOW_KEYS]); n += 1
         try:                                                            # 2026-12-01 추가 수집(실패해도 기본 수집은 계속)
             sp = flow_now(k, "999", "S001")
@@ -262,6 +280,7 @@ def main():
             k.gap = max(k.gap, 0.45)
             if n % 120 == 1: print("호가 차이 기록 오류:", repr(e)[:160], flush=True)
         if n == 1: print("첫 행:", {"fut": f.get("cur"), "fut_open": f.get("open"), "k200": i.get("cur"), "k200_open": i.get("open"), "frgn": fl.get("frgn_ntby_qty"), "fut_msg": f.get("msg"), "idx_msg": i.get("msg"), "fut_fields": f.get("fields", [])[:25]}, flush=True)
+        tb_ = time.time()
         if not post_done and (tn >= tn.replace(hour=9, minute=5, second=20) or a.post_now) and n >= 2:   # 09:10 전에 나오도록(09:07 호출 한도 재측정 전)
             fh.flush()
             try:
@@ -275,6 +294,7 @@ def main():
             post_done = True
         if any(x[0] not in bdone for x in BOARDS.get(part, [])): fh.flush(); fo_.flush()     # 판 계산이 오늘 수집 파일(옵션·09:30 지수)을 바로 읽도록
         boards_due(part, bdone, k, code)
+        lap["board"] += time.time() - tb_; lap["q"] = len(opt_q); tc_ = time.time()
         if time.time() - last_commit > 1800:
             fh.flush(); fx.flush(); fp.flush(); fo_.flush(); fs_.flush()
             meta[day + "_" + part].update(calls_now=k.calls, errors_now=k.errors)
@@ -288,11 +308,12 @@ def main():
             fx, wx = side("x", ["ts", "fut_oi", "fut_oi_chg"] + [f"s_{x}" for x in XK]); fp, wp = side("prog", ["ts"] + PK)
             fo_, wo = side("opt", ["ts", "kind", "code", "cp", "K", "cur", "vol", "oi", "oi_chg", "iv", "exp"])
             fs_, ws = side("spread", ["ts", "kind", "code", "cp", "K", "exp", "bid", "ask", "bid_q", "ask_q"])
+        lap["commit"] += time.time() - tc_
         time.sleep(max(0.0, a.interval - (time.time() - tick)))
     fh.close(); fx.close(); fp.close(); fo_.close(); fs_.close()
     meta[day + "_" + part].update(rows=n, calls=k.calls, errors=k.errors, sides="x 5초·prog 30초·opt 60초·spread 60초", spread_rows=n_sp)
     json.dump(meta, open(meta_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    print(f"끝: {n}행 · 호출 {k.calls} · 오류 {k.errors}", flush=True)
+    print(f"끝: {n}행 · 호출 {k.calls} · 오류 {k.errors} · 30초 넘는 멈춤 {slow_n}번 · 가장 긴 {slow_max:.0f}초", flush=True)
     if part != "test": commit(a.out, ["flow"], f"장중 선물 수급 {now():%Y-%m-%d %H:%M} ({part})", "intraday-flow")
 
 
