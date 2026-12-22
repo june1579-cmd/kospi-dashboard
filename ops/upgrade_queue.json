@@ -1984,7 +1984,7 @@
    "do": "(승인 뒤, 그 대화의 Claude 가) 클라우드 예약 작업 '돈의 흐름 미국판 대시보드 갱신'을 '돈의 흐름 대시보드 갱신'과 같은 틀로 만든다: 공개 저장소를 받아 docs/money-us/index.html → index.html, docs/money-us/data/money_us.json → data/money_us.json 을 slug 48bed941…(claude.ai '돈의 흐름 — 미국') 에 publish_files(base_version = get_artifact 의 version, 충돌이면 한 번만 다시) · 저장소 코드 실행 없음 · 비밀값 없음 · money_us.json 의 built 가 게시 시각보다 이르면 '변경 없음'으로 끝 · 보고 3줄·'투자 권유 아님'. 시각은 money-us 실행(화~토 06:25·08:25, 월~금 23:50) 뒤 — 예: 화~토 08:47 하루 한 번(점검이 기대한 시각) 또는 08:47·23:59 두 번 중 사용자가 고름. 모델 Opus 5.5. 12/17 08:50 대화 점검에서 이미 만들었으면 이 항목은 done 으로 적고 만들지 않음.",
    "check": "다음 날 아침 get_artifact 버전 시각이 그날 08:47 뒤이고, 그 시각의 money_us.json built 와 같은 계산(data/money_us.json 내용 같음). list_triggers 에 켜진 예약 1개 더해짐.",
    "effect": "claude.ai 돈의 흐름 미국 판 뒤처짐 하루 가까이 → 몇 분.",
-   "result": "Claude 예약 작업 '돈의 흐름 미국판 대시보드 갱신'(trig_01FNsR7dLRd5JkM9bCk1hqHW) 만듦 — 화~토 08:47 KST(money-us 06:25·08:25 계산 뒤), Opus 5.5. docs/money-us/index.html·data/money_us.json 을 올리고, claude.ai 판 게시 시각이 계산 built 보다 늦으면 건너뜀. 저장소 코드 실행·비밀값 없음. 첫 실행 12/22(화) 08:47.",
+   "result": "Claude 예약 작업 '돈의 흐름 미국판 대시보드 갱신'(trig_01FNsR7dLRd5JkM9bCk1hqHW) 만듦 — 화~토 08:47 KST(money-us 06:25·08:25 계산 뒤), Opus 5.5. docs/money-us/index.html·data/money_us.json 을 올리고, claude.ai 판 게시 시각이 계산 built 보다 늦으면 건너뜀. 저장소 코드 실행·비밀값 없음. 첫 실행 12/22(화) 08:47. (12/23 효과 확인: 맞음 — 예약 12/22 08:49 실행 성공(0.8분), claude.ai 판 버전 12/22 08:50 KST(08:47 뒤). 12/23 회차는 점검 때 아직 전)",
    "updated": "2026-12-20 15:40"
   },
   {
@@ -2160,7 +2160,7 @@
    "do": "watchdog.py 에 감시 줄만 더함. ① 내용 감시 src:money-us — money_us.json 의 delayed 가운데 status 가 '확인 불가'이거나, 'stale' 이면서 fail_at 이 24시간 넘은 항목이 있으면 알림(수리 요청 엶, 항목 이름·fail_why 한 줄). ② 거래일 다음 날 아침(08:40 뒤) 전 거래일 원문이 릴리스에 있는지 — rtrec-YYYY-MM 에 un_<날짜>_* 1개 이상, futrec-YYYY-MM 에 fx_<날짜>_* 1개 이상(자산 이름만 봄, 내용은 받지 않음). 없으면 stale:rtrec · stale:futrec 알림(수리 요청 없이 알림만, 힌트 '토막 끝 올리기 경고 확인'). 휴장일 다음 날은 보지 않음(trading_day). 하지 말 것: 수집기·워크플로의 올리기 단계·깨우기 대상·카톡 문구 틀 바꾸기, 기존 감시 줄 고치기.",
    "check": "다음 감시(매시 37분) 로그에 새 줄 3개가 문제없이 지나가고 report/watchdog.md 에 새 열림 없음(지금 미국판 7개 ok·12/18 원문 있음). 시험(저장소에 올리지 않음): money_us.json 사본의 한 항목을 stale·fail_at 이틀 전으로 바꿔 넣으면 알림 글이 나옴. 12/21(월) 원문이 12/22 08:40 뒤 감시에서 '있음'. ops-audit 뒤 coverage.unwatched 0 그대로.",
    "effect": "미국 공식 자료 수집 실패·실시간 원문 빠짐을 다음 날 아침 안에 앎(감시 0곳 → 2곳). 주간 고점·저점 검증과 선물 연구의 날 수가 조용히 줄어드는 일을 막음.",
-   "result": "watchdog.py 감시 줄 3개: src:money-us(수리 요청 — '확인 불가' 또는 stale 이면서 collected 가 24시간 넘음. fail_at 은 실패마다 새로 적혀 처음 실패 시각이 안 남아 collected 로 잼) · stale:rtrec·stale:futrec(알림만 — 어제가 거래일이면 08:40 뒤 un_/fx_<어제>_* 자산 이름 확인, 휴장일 다음 날·08:40 전은 안 봄). 시험: 지금 7개 ok → 없음 · stale 49시간·확인 불가 → 알림 · stale 4시간 → 없음 · 12/18·12/19 원문 있음 · 릴리스 없는 달 → 알림. 감시 손 실행 50621894714 성공(확인 불가 0, 새 열림 0) · ops-audit unwatched 0. 커밋 f1f8035. 남은 확인: 12/22 08:40 뒤 12/21 원문 '있음'.",
+   "result": "watchdog.py 감시 줄 3개: src:money-us(수리 요청 — '확인 불가' 또는 stale 이면서 collected 가 24시간 넘음. fail_at 은 실패마다 새로 적혀 처음 실패 시각이 안 남아 collected 로 잼) · stale:rtrec·stale:futrec(알림만 — 어제가 거래일이면 08:40 뒤 un_/fx_<어제>_* 자산 이름 확인, 휴장일 다음 날·08:40 전은 안 봄). 시험: 지금 7개 ok → 없음 · stale 49시간·확인 불가 → 알림 · stale 4시간 → 없음 · 12/18·12/19 원문 있음 · 릴리스 없는 달 → 알림. 감시 손 실행 50621894714 성공(확인 불가 0, 새 열림 0) · ops-audit unwatched 0. 커밋 f1f8035. 남은 확인: 12/22 08:40 뒤 12/21 원문 '있음'. (12/23 효과 확인: 맞음 — 감시가 12/21 원문의 실제로 빠진 시간대(un 08~11시·fx 09~11시, 릴리스 자산 이름과 같음)를 12/22 11:11 부터 '열림'으로 알림(U-1222-2 넓힘 뒤) · money-us 열림 없음 · 12/22 원문은 un 08~20시·fx 08~15·18~23시 다 있음)",
    "updated": "2026-12-20 21:02"
   },
   {
@@ -2256,7 +2256,7 @@
    "do": "사용자가 고름. 안 ① 식을 고침(수리 쪽, lab/selfscore.py 만): 등록부 실험 줄에 반영 기록(예: merged {sha, date, by: 대기열 번호})이 있으면 '반영'으로 셈 — 반영 기록은 총괄이 아니라 반영한 쪽(수리 에이전트·승인 대화)이 대기열 result 를 쓸 때 함께 적거나, 식이 운영 대기열에서 done 인 연구소 항목의 실험 가지 이름을 찾아 읽음(연구소가 자기 점수를 스스로 올리지 못하게). ② 그대로 두고 카톡·웹판 글자만 '반영 0(시험 문 자동 반영 기준)'으로 — 뜻을 분명히. ③ 그대로. 하지 말 것: 넘긴 일·전후 비교 식 바꾸기, 지난 숫자 고쳐 쓰기.",
    "check": "① 이면 다음 lab-ledger 뒤 state/self.json short 의 '반영' 수가 4(위 네 가지 이름과 같음), 나머지 숫자는 그대로.",
    "effect": "연구소가 한 일 가운데 실제로 쓰이는 것의 수가 바르게 보임. 채점·통과 기준, 다른 판, 카톡 통수 그대로.",
-   "result": "① 적용: lab/selfscore.py 가 ops/lab_merged.json(반영한 쪽만 적음 — 연구소는 ops/ 를 쓰지 않음)에 적힌 실험을 '반영'으로 셈. 시험 문 판정 칸(verdict)·넘긴 일·전후 비교 식·지난 숫자 그대로. 대기열 글에서 가지 이름을 찾아 읽는 길은 쓰지 않음(가지 정리 항목처럼 반영 아닌 글에도 이름이 나와 잘못 셀 수 있음). 지금 기록 4건(fo-miss-edge·tick-lag 8c216a3 · flow-reopen f978da3 · flow-opt-slice 0d4d249 — 커밋 있음 확인). 저장소 밖 시험(lab-data registry 13건): 옛 식 통과·보류 13 → 새 식 반영 4·통과·보류 9, 파일 없으면 옛 값과 같음. REPAIR_AGENT.md·LAB_AGENT.md 에 한 줄씩. 확인: 다음 lab-ledger 뒤 state/self.json short '반영 4'(U-1220-11 반영 뒤에는 5).",
+   "result": "① 적용: lab/selfscore.py 가 ops/lab_merged.json(반영한 쪽만 적음 — 연구소는 ops/ 를 쓰지 않음)에 적힌 실험을 '반영'으로 셈. 시험 문 판정 칸(verdict)·넘긴 일·전후 비교 식·지난 숫자 그대로. 대기열 글에서 가지 이름을 찾아 읽는 길은 쓰지 않음(가지 정리 항목처럼 반영 아닌 글에도 이름이 나와 잘못 셀 수 있음). 지금 기록 4건(fo-miss-edge·tick-lag 8c216a3 · flow-reopen f978da3 · flow-opt-slice 0d4d249 — 커밋 있음 확인). 저장소 밖 시험(lab-data registry 13건): 옛 식 통과·보류 13 → 새 식 반영 4·통과·보류 9, 파일 없으면 옛 값과 같음. REPAIR_AGENT.md·LAB_AGENT.md 에 한 줄씩. 확인: 다음 lab-ledger 뒤 state/self.json short '반영 4'(U-1220-11 반영 뒤에는 5). (12/23 효과 확인: 맞음 — lab-data state/self.json 12/22 22:51 short '넘긴 일 22(끝 18·묻힘 2) · 실험 13(반영 5)' — U-1220-11 반영까지 셈)",
    "updated": "2026-12-22 11:20"
   },
   {
@@ -2354,7 +2354,7 @@
    "do": "money-rt.yml 의 '조회 → 중계' 앞에 intraday-flow.yml 과 같은 연결 확인 단계(python reach/netcheck.py --tries 4 → 안 되면 같은 작업을 moved=yes 로 한 번만 다시 부르고 이 실행은 수집 없이 끝냄)를 넣음. 같은 한국투자 조회형 장중 작업(theme-rt · stockpat-rt · watch-rt · lead-rt · night-rt)에도 넣을지는 수리 쪽 판단(넣는다면 같은 식). 덧붙여 감시: money-rt 끝 줄 '조회 N 번 · 오류 M' 에서 오류가 절반을 넘으면 알림(내용 감시 한 줄). 하지 말 것: money/rt.py 의 조회 간격·호출 수 바꾸기, reach/kis.py 고치기, 예약 시각 바꾸기. (연구소는 진단용 로그만 실험 가지 lab/20261221-money-rt-errlog 로 올림 — 30분 줄에 마지막 오류, 10분 내리 오류 95% 넘으면 ::warning:: 한 줄. 1단계라 합치지 않음.)",
    "check": "반영 뒤 다음 3거래일 money-rt 로그 첫머리에 '한국투자 연결 확인: … 연결됨' 줄이 있고, 연구소 재기(lab-data rt_history.json)의 money gap_total_s 가 0(12-10~12-18 과 같음). 손으로 test 실행 1번(연결됨 · 수집 정상). 같은 일이 다시 나면 그 실행은 수집 없이 끝나고 moved=yes 실행이 이어받아 빈칸이 5분 안.",
    "effect": "러너 한 대의 연결 문제로 돈의 흐름 실시간이 몇 시간씩 비는 일을 막고(12/21 240분), 성공으로 끝나 아무도 모르는 수집 실패를 감시가 봄. 호출 수 그대로(연결 확인은 TCP 만).",
-   "result": "money-rt.yml '조회 → 중계' 앞에 reach/netcheck.py --tries 4(intraday-flow 와 같은 식) → 안 되면 money-rt 를 같은 slot·until·moved=yes 로 한 번만 다시 부르고 이 실행은 수집 없이 끝냄(bae3c7e). 감시 watchdog.py check_money_rt: 최근 12시간 안 끝난 실행 로그 끝 줄 '조회 N 번 · 오류 M' 에서 M>N/2 면 알림 src:money-rt(수리 요청 없음)(bae3c7e·76cabd8 — 러너 gh 가 색 문자 로그를 거절해 --allow-escape-sequences). 시험: 12/21 16:30 로 맞추면 50717919821(1,697/1,698) 잡음 · 지금 없음 · 감시 손 실행 50940217727 '확인 불가 0'. theme·stockpat·watch·lead·night-rt 는 넣지 않음(watch-rt 는 두 서버·stockpat 저녁 일괄은 넘기기 꼴이 달라 따로 항목으로 하는 편이 확인이 분명). 장중이라 손 시험 실행은 안 함 — 첫 확인은 오늘 11:58·15:58 money-rt 로그 '한국투자 연결 확인: … 연결됨', 3거래일 money gap_total_s 0 은 매일 점검에서.",
+   "result": "money-rt.yml '조회 → 중계' 앞에 reach/netcheck.py --tries 4(intraday-flow 와 같은 식) → 안 되면 money-rt 를 같은 slot·until·moved=yes 로 한 번만 다시 부르고 이 실행은 수집 없이 끝냄(bae3c7e). 감시 watchdog.py check_money_rt: 최근 12시간 안 끝난 실행 로그 끝 줄 '조회 N 번 · 오류 M' 에서 M>N/2 면 알림 src:money-rt(수리 요청 없음)(bae3c7e·76cabd8 — 러너 gh 가 색 문자 로그를 거절해 --allow-escape-sequences). 시험: 12/21 16:30 로 맞추면 50717919821(1,697/1,698) 잡음 · 지금 없음 · 감시 손 실행 50940217727 '확인 불가 0'. theme·stockpat·watch·lead·night-rt 는 넣지 않음(watch-rt 는 두 서버·stockpat 저녁 일괄은 넘기기 꼴이 달라 따로 항목으로 하는 편이 확인이 분명). 장중이라 손 시험 실행은 안 함 — 첫 확인은 오늘 11:58·15:58 money-rt 로그 '한국투자 연결 확인: … 연결됨', 3거래일 money gap_total_s 0 은 매일 점검에서. (12/23 확인 1/3일: 12/22 11:58·15:58 money-rt 1번째에 연결 · 끝 줄 오류 250/29,762·162/30,685. 같은 날 대화가 넣은 종목 패턴 저녁 연결 확인도 맞음 — 12/22 20:41 실행 51048489972 1번째 연결 · 4,350/4,350 · 27.3분 · 호출 4,522·오류 4 · stockpat.json asof 20261222(12/21 은 200분·0줄). 남은 2일은 ops/followups.json 12/25)",
    "updated": "2026-12-22 10:01"
   },
   {
@@ -2420,6 +2420,22 @@
    "effect": "(나) 못 붙는 러너에 걸려 판·자료가 비는 일이 1~2분 늦는 것으로 바뀜(지금은 실패 뒤 감시가 다시 돌리거나 다음 시각까지 빔).",
    "result": "(2026-12-23 사용자 '추천 진행' — 대화에서 직접 진행 중, 수리 에이전트 몫 아님) 워크플로마다 다시 읽고 나눔. 넣는 것 8개: reach(06:50판·16:20판만)·reach-night·reach-bars·lead-bars·theme-hist·paper·paper-long·money-roll — 한국투자 조회가 그 실행의 본 일이고 하루 한 번(또는 토막 한 번)이라 못 붙는 러너에 걸리면 그날 값이 비거나 합성 값으로 기록됨. 넣지 않는 것 3개(그대로가 나음): update — 한국투자는 야간선물 한 가지뿐이고 실패한 날은 KRX 화면으로 받게 돼 있음(update.yml 주석 2026-12-01), 전체를 넘기면 KRX 로그인 줄·카카오톡·중복 확인(guard --dedupe)과 얽힘 / fo-dashboard — 한국투자 단계 둘이 continue-on-error·시간 제한 5~15분으로 '불통이어도 웹판을 붙잡지 않게' 만들어져 있고 하루 10번 돌아 다음 실행이 채움, 작업 셋(KRX 로그인 포함)으로 된 실행을 통째로 넘기는 쪽이 더 위험 / vp — 실행마다 지난 7일의 빈 날을 다시 받고(vp/collect.py stock_minutes) 저녁에 4~5번 돎. 방식: 공용 도우미 ops/netmove.sh(연결 확인 → 안 되면 같은 입력 + moved 로 다시 부름, 네 번까지) + 워크플로마다 한국투자 단계 앞에 한 줄·넘긴 실행은 뒤 단계를 건너뜀(skip=1 또는 그 단계에서 끝 — 저장 단계는 '변경 없음'). 실행을 취소하지 않음. 확인: 가짜 python·gh 로 8개 단계를 경우별 실행(정상·연결 안 됨 0·2·4번째·넘기기 실패·오늘 판이 이미 있음 — 모두 설계대로) · 실제 GitHub 환경 시험 netmove-test 3번(커밋 afd1cdac1): fail=0 넘김 없음(51197186314) / fail=2 두 번 넘기고 세 번째가 일함(51197376119→51197436899→51197491835, 넘길 때마다 약 20초) / fail=5 네 번 넘기고 다섯 번째가 '그대로 진행'(…→51197815410, 여섯 번째 실행 없음). 반영 순서(장 마감 뒤): 12/23 15:42 reach-bars·lead-bars·reach-night·theme-hist·paper·paper-long·money-roll → 그날 저녁 실행 확인 뒤 reach.",
    "updated": "2026-12-23 08:35"
+  },
+  {
+   "id": "U-1223-1",
+   "created": "2026-12-23 08:48",
+   "by": "업그레이드 에이전트(매일)",
+   "system": "코스피 대시보드(장중 도달 확률 새 판)",
+   "kind": "개선",
+   "risk": "높음",
+   "status": "needs_approval",
+   "title": "[모형 학습 시각 — 사용자 결정] 새 판 모형에 그날 옵션·야간 1분봉이 드는지가 GitHub 예비 예약 지연에 달림 — 저녁 20:45 정시 받기",
+   "evidence": "reach-bars(새 판 08:10~20:10 의 모형 reach/out/intra_params.json)는 정시 시계 16:35 실행 때 그날 옵션(owt·owm·om·owtx·owmx·omx)·야간선물 20시(n20) 1분봉을 아직 못 받음 — 옵션 행사가를 고르는 선물·옵션 원자료(deriv-research deriv/data, 12/22 마지막 19:20)가 그 뒤에 들어오고 n20 은 20시 뒤라서로 보임(12/17 50002038768·12/22 51001621855 '끝:' owt 0·n20 0). 그날 몫은 예비 예약(cron 16:41)이 받는데 GitHub 가 6~10시간 늦게 보냄: 자정 뒤에 오면 날짜가 바뀌어 '오늘 이미 함' 확인(fitted 날짜 = 오늘)을 지나 받기·다시 학습(12/16 몫 49871035315 12/17 03:22 4.1분 · 12/21 몫 50855044913 12/22 02:12 5.3분 호출 148 · 12/22 몫 51093490301 12/23 00:17 3.6분 호출 176 — 모두 owt 1·n20 1), 자정 전에 오면 건너뜀(12/17 몫 50077740951 23:36 · 12/18 몫 50314765809 23:23 '오늘 이미 함' — 그날 몫은 다음 거래일 16:35 에 받음). 그래서 12/16~12/22 거래일 5일 중 3일만 그날 옵션·야간 1분봉이 다음 날 아침 판 학습에 들어감 — 같은 규칙인데 모형이 GitHub 지연에 따라 다름. 지금 intra_params fitted 2026-12-23 00:19(오늘 날짜라, 오늘 16:35 정시 실행이 실패해도 오늘 밤 예비는 '오늘 이미 함'으로 건너뜀 — 날짜만 보는 확인의 다른 빈틈). 학습 자료 하루 차이가 판 숫자를 얼마나 바꾸는지는 확인 불가.",
+   "do": "사용자 승인 뒤 · U-1222-4(정해진 시각 작업에 연결 확인·넘기기 — 12/23 15:42 reach-bars.yml 반영 예정)가 끝난 뒤에 한다(같은 파일). ① cfclock/worker.js SLOTS 에 평일 '20:45': ['bars2'] 한 줄 — dispatch(env, 'reach-bars.yml', {limit: '0', fit: 'yes', kinds: 'n20,owt,owm,om,owtx,owmx,omx'}). 첫 예약 식의 분 45·시 11(UTC)이 이미 있어 wrangler.toml crons 는 그대로. 휴장일·늦은 개장 날 처리는 다른 칸과 같게. cfclock/test.mjs 에 20:45 경우를 더해 통과 → cfclock-deploy. ② reach-bars.yml '예비 예약이면 오늘 이미 했는지 확인'을 날짜 대신 'intra_params.json fitted 가 가장 최근 평일(pkg/holidays_kr.json 휴장 반영)의 20:30 뒤면 건너뜀'으로 — 늦은 예비가 자정을 넘겨 와도 그날 20:45 실행이 끝냈으면 건너뛰고, 20:45 실행이 실패했으면 받음. 하지 말 것: 16:35 실행·받는 종류·학습 식·판 계산·intra_params 꼴·카톡 바꾸기, GitHub 예약(cron) 시각 바꾸기, 동시 수집(concurrency reach-bars 그대로), 한국투자 호출 간격 바꾸기.",
+   "check": "반영 다음 5거래일: reach-bars 20:45 실행 로그 '끝:' 줄의 owt·owm·om·n20 이 1(그날 몫) · intra_params.json fitted 가 거래일마다 20:4x · 예비 예약 실행은 모두 '오늘 이미 함'(자정 뒤에 와도) · 하루 한국투자 호출 합(16:35 약 40 + 20:45 약 150 + 예비 0)이 지금(16:35 40~180 + 자정 뒤 예비 150~200, 5일 중 3일)보다 많지 않음. 확인은 반영 다음 거래일 아침 매일 점검부터(ops/followups.json).",
+   "effect": "그날 옵션·야간 1분봉이 다음 날 아침 판 학습에 드는 날 5일 중 3일(12/16~12/22) → 5일 중 5일 · 아침 판 모형이 GitHub 예약 지연과 상관없이 같은 규칙으로 학습됨 · 자정 뒤 중복 학습(3~5분)과 날짜만 보는 확인의 빈틈이 없어짐. 판 숫자가 얼마나 달라지는지는 확인 불가(학습 자료 하루 차이).",
+   "result": "",
+   "updated": ""
   }
  ]
 }
