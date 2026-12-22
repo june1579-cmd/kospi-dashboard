@@ -188,8 +188,9 @@ jobs:
       - run: pip install -q pandas==2.3.3 numpy==2.5.3 scipy==1.18.1 scikit-learn==1.9.1 requests==2.34.2
       - name: 미국 공개 자료 수집(CFTC·Cboe 풋/콜·VIX·야후 일봉)
         # 코스피 대시보드 갱신 직후(workflow_run) 계산은 평소 한국 자료만 새로 반영하되, 미국 일봉이 하루 밀려 있으면(06:37 예약이 빠진 날) 그때만 미국도 받는다(2026-11-26)
+        id: us
         run: |
-          if [ "${{ github.event_name }}" != "workflow_run" ] || python fo/us_due.py; then python fo/collect_us.py; else echo "미국 자료는 제때 들어와 있어 다시 받지 않음"; fi
+          if [ "${{ github.event_name }}" != "workflow_run" ] || python fo/us_due.py; then python fo/collect_us.py; echo "full=yes" >> "$GITHUB_OUTPUT"; else echo "미국 자료는 제때 들어와 있어 다시 받지 않음"; fi
       - name: 야간선물 시각별 값(한국투자 1분봉) · 원/달러 15:30 값 — 수집되는 대로 예측에 반영(2026-12-03)
         continue-on-error: true
         # 2026-12-06 업그레이드 요청 U-1206-6: 평소 1~4초 — 한국투자 불통 때 웹판을 25분씩 붙잡지 않게
@@ -198,7 +199,8 @@ jobs:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
         run: |
-          python fo/collect_us.py fx open || true
+          # 2026-12-22 U-1220-9 ④(사용자 승인): 위 단계가 전체 수집을 했으면 환율·시가(fx·open)는 방금 받은 것 — 두 번 받지 않음(같은 야후 주소). 위에서 건너뛴 실행만 여기서 받음.
+          if [ "${{ steps.us.outputs.full }}" = yes ]; then echo "환율·시가는 위 단계에서 받음"; else python fo/collect_us.py fx open || true; fi
           B="${{ github.event.inputs.night_backfill }}"
           if [ -n "$B" ] && [ "$B" != "0" ]; then python fo/night_bars.py --backfill "$B"; else python fo/night_bars.py; fi
       - name: 지표·방향 확률 계산 → 웹판 자료(docs/fo/data)
