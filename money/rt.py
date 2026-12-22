@@ -209,6 +209,22 @@ def merge(src, dst):
     print('분 기록', len(A), '줄 →', dst)
 
 
+class DeadWatch:
+    """2026-12-22 사용자 물음 '돈의 흐름 실시간이 멈춘 이유는?' — 12/22 07:57 토막(50919912726)의 러너가 한국투자에 붙지 못해 조회 1,691번 가운데 1,690번이 오류,
+    4시간 내내 빈 값만 보내고 '성공'으로 끝남(시작 때 연결 확인은 그 뒤에 들어갔고, 도는 도중 끊기는 것은 그 확인으로도 못 막음).
+    5분 칸마다 조회·오류 수를 보고, 조회 10번 이상인 칸의 오류가 90% 이상인 일이 두 칸(약 10분) 이어지면 True — 수집을 끝내고(끝 코드 3) 워크플로가 새 러너로 넘긴다.
+    조회 간격·호출 수는 그대로(세기만 함)."""
+    WIN, MIN_CALLS, RATE, NEED = 300, 10, 0.9, 2
+
+    def __init__(self, calls, errors, t): self.c, self.e, self.t, self.bad = calls, errors, t, 0
+
+    def step(self, calls, errors, t):
+        if t - self.t < self.WIN: return False
+        dc, de = calls - self.c, errors - self.e; self.c, self.e, self.t = calls, errors, t
+        if dc >= self.MIN_CALLS: self.bad = self.bad + 1 if de >= dc * self.RATE else 0
+        return self.bad >= self.NEED
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--until', default='20:12');     ap.add_argument('--log', default=''); ap.add_argument('--out', default=''); ap.add_argument('--once', action='store_true')
     ap.add_argument('--merge', nargs=2, metavar=('SRC', 'DST')); a = ap.parse_args()
@@ -320,6 +336,7 @@ def main():
 
     inv_poll = 5.0
     t_idx = 0.0
+    dw = DeadWatch(k.calls + k2.calls, k.errors + k2.errors, time.time()); dead = False
     t_inv = t_fut = t_ser = t_tick = t_stat = 0.0; last_sig = None; last_min = S['t'][-1] if S['t'] else None; fails = 0; nxt_sent = False
     print('돈의 흐름 실시간 시작', today, n0.strftime('%H:%M'), '→', end.strftime('%H:%M'), '· 하루 합계 분포 기준일', dist.asof, '· 쌓인 분 기록', len(th.days), '일', flush=True)
     while True:
@@ -397,6 +414,8 @@ def main():
             t_stat = time.time(); print(n.strftime('%H:%M'), '조회', k.calls + k2.calls, '번 · 오류', k.errors + k2.errors, '· 보낸 글', sent, '· 값이 바뀐 간격(초, 중앙값·횟수)',
                                         {**{m: (med(chg[m]), len(chg[m])) for m in MK}, **{x: (med(ivl[x]), len(ivl[x])) for x in ivl}}, '· 한 바퀴', med(loops), '초', flush=True)
         if ss == 'done' and nxt_sent: break
+        if dw.step(k.calls + k2.calls, k.errors + k2.errors, time.time()):
+            dead = True; print(n.strftime('%H:%M'), '한국투자에 붙지 못함 — 최근 10분 조회 대부분 오류 · 수집을 끝내고 새 러너로 넘김(끝 코드 3)', flush=True); break
         loops = (loops + [time.time() - t0])[-120:]
         time.sleep(max(0.15, (1.0 if ss != 'done' else 30) - (time.time() - t0)))
     ST['stop'] = True
@@ -404,7 +423,8 @@ def main():
     print('주식 투자자별 값이 바뀐 간격(초): ', {m: {'중앙값': med(chg[m]), '가장 짧음': (round(min(chg[m]), 1) if chg[m] else None), '횟수': len(chg[m])} for m in MK}, flush=True)
     if S['t']: send({'type': 'series', 'v': 1, 'ts': int(time.time() * 1000), 'date': today, 'cols': LOGCOLS[1:], 't': S['t'], 'rows': S['rows']})
     print('끝 — 보낸 수', sent, '· 조회', k.calls + k2.calls, '번 · 오류', k.errors + k2.errors, '· 분 기록', len(S['t']), '줄', flush=True)
+    return 3 if dead else 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main() or 0)
