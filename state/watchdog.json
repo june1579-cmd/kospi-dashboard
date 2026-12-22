@@ -1,9 +1,11 @@
 {
- "run:occwalls": {
-  "label": "미국 옵션 공식 확정(OCC, 낮 카톡)",
-  "open": false,
-  "reruns": 1,
-  "since": "2026-12-22 12:38"
+ "run:stockpat-rt": {
+  "label": "종목 패턴 실시간",
+  "notified": "2026-12-22T13:38+09:00",
+  "open": true,
+  "repair": true,
+  "since": "2026-12-22 13:38",
+  "text": "종목 패턴 실시간 실패(12/22 12:04) · 자동 재시도 안 함(시간대가 지나면 다시 돌려도 의미 없음) · 실행 번호 50920613724"
  },
  "src:money-rt": {
   "label": "돈의 흐름 실시간 조회 오류",
