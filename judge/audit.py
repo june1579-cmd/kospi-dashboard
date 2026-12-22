@@ -854,6 +854,58 @@ def main():
             print('도전자 J-1217-J1', side, o['verdict'], o['a_last'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1'), v_.get('imp_vs_ga')) for k, v_ in o['segs'].items()}, flush=True)
         res['post_seen_aci'] = PJ
     except Exception as e: print('J-1217-J1 시험 실패', repr(e)[:300], flush=True)
+    # 도전자 J-1217-L1(2026-12-22 검증단, 대시보드 연구소 제안): 선물옵션 코스피200 개장 직후 판(k200o, 09:17~09:20 계산)의 고점·저점 80% 범위에
+    #   '그때까지 이미 본 고가·저가'를 반영(J-1215-L1·J-1217-J1 의 선물옵션 판 짝). 본 값 = 대상일 KODEX200 1분봉 09:00~09:16 봉(시각 < 091700)의 고가·저가
+    #   × (그날 지수 종가 ÷ ETF 종가) — J-1215-L1 과 같은 비율 잡기, 포인트로 만든 뒤 backtest_k200.csv 의 base_close 대비 %로.
+    #   (가) 최소안(연구소 제안): 고점 아래 끝 = max(아래 끝, 본 고가), 위 끝·가운데도 본 고가 아래로 내려가지 않게 / 저점 위 끝 = min(위 끝, 본 저가).
+    #   (가') 끝 맞추기: 고점 아래 끝 = 본 고가(J-1215-L1 (가) 꼴) / 저점 위 끝 = 본 저가.  (나) 남은 장 분포안은 이번에 하지 않음(09:17 칸 남은 장 모형이 판 자료에 없음).
+    #   대조: 아침 판 k200 은 본 값을 모르므로 바꾸지 않음(시험 대상 아님). 점수 = 잠금 기준 score.range 구간 점수, 1분봉 이력(약 1년)이라 '관찰' 등급만(rule_short)
+    #   + 앞·뒤 절반 모두 + · 포함률 78~82%. |갭|>1% 인 날 따로.
+    try:
+        from reach.intra import rd_bars as _rdb
+        etf2 = _rdb(a.bars, 'etf'); cc = C['challenger']; cD2 = dict(zip(idx.astype(str), D['c'].to_numpy(float))); SPH, SPL = {}, {}; K2 = None
+        for d, e in sorted(etf2.groupby('date'), key=lambda x: str(x[0])):
+            e = e.sort_values('time'); k_ = None; ds = str(d); ds = ds if '-' in ds else f'{ds[:4]}-{ds[4:6]}-{ds[6:8]}'; ci = cD2.get(ds, np.nan)
+            if len(e) > 300 and e.time.iloc[-1] >= '152000' and not np.isnan(ci): k_ = ci / float(e.c.iloc[-1]); K2 = k_
+            elif len(e) > 300 and e.time.iloc[-1] >= '151500' and K2: k_ = K2
+            bf = e[e.time < '091700']
+            if k_ is None or not len(bf): continue
+            SPH[ds] = float(bf.h.max()) * k_; SPL[ds] = float(bf.l.min()) * k_
+        fb = pd.read_csv(os.path.join(ROOT, 'fo', 'data', 'backtest_k200.csv')); g = fb[fb.tkey == 'k200o'].sort_values('target').reset_index(drop=True)
+        bc = g.base_close.to_numpy(float); tg = g.target.astype(str).to_numpy().astype('U10'); nn = len(g)
+        opn = np.array([np.nan] * nn)
+        try:
+            oD = dict(zip(idx.astype(str), D['o'].to_numpy(float))); opn = np.array([100 * (oD.get(t_, np.nan) / b_ - 1) for t_, b_ in zip(tg, bc)])
+        except Exception: pass
+        LO = dict(note='J-1217-L1. 선물옵션 코스피200 개장 직후 판(k200o). imp = 지금 범위 대비 개선 %(양수 = 새 범위가 나음). cover0·cover1 = 바꾸기 전·후 80% 범위 포함률(%). width = 평균 폭(%p). 본 값 = KODEX200 1분봉 09:16 봉까지.',
+                  n_rows=int(nn), n_seen=int(sum(t_ in SPH for t_ in tg)), rows={})
+        for col, nm_s in (('h', '고점'), ('l', '저점')):
+            md = getattr(g, f'pred_{col}').to_numpy(float) / bc * 100 - 100; lo = getattr(g, f'{col}_lo').to_numpy(float) / bc * 100 - 100; hi = getattr(g, f'{col}_hi').to_numpy(float) / bc * 100 - 100
+            y = getattr(g, f'act_{col}').to_numpy(float) / bc * 100 - 100
+            s = np.array([((SPH if col == 'h' else SPL).get(t_, np.nan)) for t_ in tg]) / bc * 100 - 100
+            isc = lambda L_, H_: (H_ - L_) + (2 / 0.2) * np.maximum(L_ - y, 0) + (2 / 0.2) * np.maximum(y - H_, 0)
+            okd = ~np.isnan(s) & ~np.isnan(lo) & ~np.isnan(hi) & ~np.isnan(y); b0 = np.where(okd, isc(lo, hi), np.nan)
+            for var, vnm in (('clip', '(가) 본 값을 넘은 쪽만 맞추기'), ('min', "(가') 본 값으로 범위 끝 맞추기")):
+                if col == 'h': L1 = np.maximum(lo, s) if var == 'clip' else s; H1 = np.maximum(hi, s)
+                else: H1 = np.minimum(hi, s) if var == 'clip' else s; L1 = np.minimum(lo, s)
+                b1 = np.where(okd, isc(L1, H1), np.nan); ii = np.where(okd)[0]; half = ii[len(ii) // 2] if len(ii) else 0
+                o = dict(name=f'선물옵션 개장 직후 판 {nm_s} 범위에 09:16 까지 본 값 반영 — {vnm}', board='선물옵션 k200o', target=f'{nm_s} 80% 범위', why='이미 본 고가·저가를 쓰지 않아 있을 수 없는 칸에 범위를 두는지(J-1217-L1)', segs={})
+                for sn, m in (('시험한 날 전체', okd), ('앞 절반', okd & (np.arange(nn) < half)), ('뒤 절반', okd & (np.arange(nn) >= half)), ('|갭|>1% 인 날', okd & (np.abs(opn) > 1))):
+                    x_ = stage(b1, b0, m, L=5)
+                    if x_:
+                        x_['cover0'] = rn(100 * np.mean((y[m] >= lo[m]) & (y[m] <= hi[m])), 1); x_['cover1'] = rn(100 * np.mean((y[m] >= L1[m]) & (y[m] <= H1[m])), 1)
+                        x_['width0'] = rn(float(np.mean(hi[m] - lo[m])), 2); x_['width1'] = rn(float(np.mean(H1[m] - L1[m])), 2); o['segs'][sn] = x_
+                    else: o['segs'][sn] = dict(n=int(m.sum()), note='40일 미만 — 점수 안 냄')
+                s_ = o['segs'].get('시험한 날 전체') or {}; f_ = o['segs'].get('앞 절반') or {}; k2 = o['segs'].get('뒤 절반') or {}
+                good = (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']
+                        and (f_.get('imp') or -1) > 0 and (k2.get('imp') or -1) > 0 and 78 <= (s_.get('cover1') or 0) <= 82)
+                o['verdict'] = '관찰 · 유망' if good else '관찰 · 뚜렷하지 않음'
+                j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target=o['target'], full=False, verdict=o['verdict']))
+                XC[f'ch|{j}|ix'] = tg; XC[f'ch|{j}|b0'] = b0; XC[f'ch|{j}|b1'] = b1
+                res['chall'].append(o); LO['rows'][f'{col}|{var}'] = o
+                print('도전자 J-1217-L1', col, var, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1')) for k, v_ in o['segs'].items()}, flush=True)
+        res['fo_open_seen'] = LO
+    except Exception as e: print('J-1217-L1 시험 실패', repr(e)[:300], flush=True)
     # 도전자 J-1215-J1(2026-12-18 검증단): J-1211-L1 의 k200n 개선이 06:00 마감 값(미래 값) 덕인지 확인 — 판 k200n 만,
     #   x = 그 판의 과거 검증 기준 시각 값 |h26|(fo/data/night_hourly.csv, 02:00 야간선물 등락 %, 행 date = 기준일 밤, fo/build.py 가 k200n 과거 검증에 쓰는 값). 없는 날은 뺌.
     #   나머지(격자·걷기 전진 5일·120일 이상·양쪽/움직인 쪽·잠금 기준 score.range·rule_short + 앞뒤 절반 + 포함률 78~82%)는 J-1211-L1 과 같음.
