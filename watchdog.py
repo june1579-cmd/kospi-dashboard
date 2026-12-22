@@ -318,8 +318,34 @@ def check_rec():
     out = {}
     for k, (rel, pre, lab) in keys.items():
         tag = f'{rel}-{y:%Y-%m}'; have = [n for n in release_assets(tag) if n.startswith(f'{pre}{y.isoformat()}_')]
-        out[k] = (lab, None if have else f"{lab} 빠짐 — {y:%m/%d} {pre}{y.isoformat()}_* 가 {tag} 에 없음 · 토막 끝 올리기 경고 확인")
+        if not have:
+            out[k] = (lab, f"{lab} 빠짐 — {y:%m/%d} {pre}{y.isoformat()}_* 가 {tag} 에 없음 · 토막 끝 올리기 경고 확인"); continue
+        miss = rec_missing(have, pre, y)
+        out[k] = (lab, f"원문 시간대 빠짐 {y:%m/%d} {pre.rstrip('_')} {'·'.join(miss)}시 — {tag} 에 그 시각 파일 없음(수집 토막이 못 붙었는지 확인)" if len(miss) >= 2 else None)
     return out
+
+
+# 2026-12-22 업그레이드 요청 U-1222-2: 이름만 보면 시간대 빠짐을 못 봄(12/21 watch-rt 오전 토막 50691559621 이 모의 서버에 못 붙어 un 08~11시·fx 09~11시가 없는데 '있음').
+# 파일 이름 <머리>_<날짜>_<번호>_<HH> 의 HH 가 거래 시간대(un 08~15시 8칸 · fx 09~15시 7칸, 번호가 r 로 시작하는 intraday-flow 몫 fx 는 빼고 watch-rt 몫만)에
+# 다 있는지 본다. 늦은 개장 날(short_sessions)은 시작 시를 그날 open(un)·deriv_open(fx)의 시로 옮김. 2칸 이상 빠질 때만 알림(수리 요청 없음 — 지난 시간대는 다시 못 받음).
+def rec_hours(pre, d):
+    lo = 8 if pre == 'un_' else 9
+    try: ss = json.load(open('pkg/holidays_kr.json', encoding='utf-8')).get('short_sessions', [])
+    except Exception: ss = []
+    for x in ss:
+        if x.get('date') == d.isoformat():
+            hm = x.get('open') if pre == 'un_' else (x.get('deriv_open') or x.get('open'))
+            if hm: lo = max(lo, int(hm.split(':')[0]))
+    return [f'{h:02d}' for h in range(lo, 16)]
+
+
+def rec_missing(names, pre, d):
+    got = set()
+    for n in names:
+        p = n.split('.')[0].split('_')            # un_2026-12-21_1797821945_12 · fx_2026-12-21_r123_09
+        if len(p) < 4 or (pre == 'fx_' and p[2].startswith('r')): continue
+        got.add(p[3][:2])
+    return [h for h in rec_hours(pre, d) if h not in got]
 
 
 # 2026-12-21 업그레이드 요청 U-1220-7: Cloudflare Worker 요청(무료 계정 전체 하루 10만, 5개 Worker 가 같이 씀 — 넘으면 중계소·깨우기까지 막힐 수 있음).
