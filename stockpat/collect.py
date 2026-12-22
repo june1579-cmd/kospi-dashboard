@@ -220,6 +220,7 @@ def fill(k, src, code, R, start, end, ent):
 
 
 FETCH = ['inv', 'short', 'loan', 'prog', 'credit']
+DEAD_CALLS, DEAD_RATE = 60, 0.9          # 처음부터 거의 모든 호출이 오류면 러너 연결 문제로 봄(2026-12-22)
 
 
 def push(sd, msg):
@@ -289,6 +290,7 @@ def main():
         plan += [(src, c) for c in full] + [(src, c) for c in head] + [(src, c) for c in tail if c not in head]
     print('할 일', len(plan), '건(종목×출처)', flush=True)
     last_commit = time.time(); n_done = 0; empty = 0; cache = {}; win = {'gap0': k.gap, 'c': k.calls, 'e': k.errors, 'max': k.gap}
+    dead = False; S0 = json.loads(json.dumps(S['stocks']))          # 붙지 못한 실행이 남긴 '오늘은 그만·자료 없음' 표시를 되돌리려고 시작 때 상태를 떠 둠
     for src, c in plan:
         if (time.time() - t0) / 60 > a.budget_min: print('예산 시간 다 씀 — 받은 데까지 저장', flush=True); break
         R = cache.get(c) or store.rows(c, COLS); before = Store.sig(R, COLS)
@@ -305,18 +307,23 @@ def main():
         if got == 0 and ds and ds[-1] < end: ent['last'][src] = end                               # 새 줄이 없으면(그 출처가 아직 안 냄) 오늘은 그만
         n_done += 1
         adapt_gap(k, win)
+        # 2026-12-22 사용자 지시("문제는 해결"): 12/21 저녁 실행(50792856416)의 러너가 한국투자에 붙지 못해 호출 705번이 모두 오류인 채 200분을 돌고 '성공'으로 끝남
+        # (자료 asof 12/18 그대로). 처음 60번 넘게 불렀는데 90% 이상이 오류면 이 러너로는 안 되는 것 — 바로 멈추고 3 으로 끝내 워크플로가 새 러너로 넘기게 한다.
+        if k.calls >= DEAD_CALLS and k.errors >= k.calls * DEAD_RATE:
+            dead = True; print(f'한국투자에 붙지 못함 — 호출 {k.calls} 가운데 오류 {k.errors} · 받기를 멈춤(새 러너로 넘김)', flush=True); break
         if n_done in (1, 5, 20) or n_done % 200 == 0:
             el = time.time() - t0
             print(f'{n_done}/{len(plan)} · {c} {src} {got}줄 · {el / 60:.1f}분 · 호출 {k.calls} · 한도·오류 {k.errors} · 초당 {k.calls / max(1, el):.2f}', flush=True)
         if not a.no_push and (time.time() - last_commit) / 60 > a.commit_min:
             store.flush(); S['updated'] = now().strftime('%Y-%m-%d %H:%M'); json.dump(S, open(stp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
             push(a.sd, f'종목 패턴 자료 {n_done}/{len(plan)} {now():%Y-%m-%d %H:%M}'); last_commit = time.time()
+    if dead: S['stocks'] = S0; n_done = 0
     store.flush(); S['updated'] = now().strftime('%Y-%m-%d %H:%M'); S['end'] = end; S['left'] = max(0, len(plan) - n_done); S['calls'] = k.calls; S['errors'] = k.errors
     json.dump(S, open(stp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     el = time.time() - t0
     print(f'끝 · 한 일 {n_done}/{len(plan)} · 자료 없음 {empty} · 남은 일 {S["left"]} · {el / 60:.1f}분 · 호출 {k.calls} · 한도·오류 {k.errors} · 호출 간격 처음 {win["gap0"]}초·가장 길 때 {win["max"]}초', flush=True)
     if not a.no_push: push(a.sd, f'종목 패턴 자료 {end} · 한 일 {n_done} · 남음 {S["left"]}')
-    return 0
+    return 3 if dead else 0
 
 
 if __name__ == '__main__':

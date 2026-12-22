@@ -19,6 +19,7 @@ on:
       codes: {description: 'sample 일 때 받을 종목(쉼표)', default: ''}
       gap: {description: '한국투자 호출 간격(초)', default: '0.35'}
       budget: {description: '수집 예산(분)', default: '200'}
+      moved: {description: '한국투자에 붙지 못한 러너가 새 러너로 넘긴 실행이면 yes(다시 넘기지 않음) — 손으로 넣지 않음', default: ''}
 permissions:
   actions: write      # 깨우기 중복 확인(ops/wake/guard.py)
   contents: write
@@ -65,24 +66,40 @@ jobs:
         run: |
           git clone -q --depth 1 --filter=blob:none --sparse -b theme-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _td && git -C _td sparse-checkout set daily eod || echo "::warning::theme-data 를 못 받음 — 대상 종목은 지난 목록(universe.json)을 씀"
       - name: 수집(한국투자 조회)
+        id: c
         if: ${{ steps.m.outputs.mode == 'evening' || steps.m.outputs.mode == 'sample' }}
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "${{ steps.m.outputs.mode }}" = "sample" ]; then
             python stockpat/collect.py --sd _sd --td _td --codes "${{ github.event.inputs.codes }}" --gap "${{ github.event.inputs.gap || '1.0' }}" --budget-min "${{ github.event.inputs.budget || '25' }}" --commit-min 8
-          else
-            python stockpat/collect.py --sd _sd --td _td --gap "${{ github.event.inputs.gap || '0.35' }}" --budget-min "${{ github.event.inputs.budget || '200' }}"
+            exit $?
           fi
+          # 2026-12-22 사용자 지시("문제는 해결"): 12/21 저녁 실행 50792856416 의 러너가 한국투자에 붙지 못해 호출 705번 모두 오류 · 200분 뒤 '성공' · 자료는 12/18 그대로.
+          # intraday-flow(U-1218-2)·money-rt(U-1221-6)와 같은 식: 시작 때 TCP 연결만 확인(API 호출·토큰 없음) → 안 되거나, 받는 도중 거의 모든 호출이 오류(collect.py 가 3 으로 끝남)면
+          # 같은 작업을 새 러너로 한 번만 넘기고(moved=yes) 이 실행은 분석·저장 없이 끝낸다. 넘겨받은 실행도 안 되면 실패로 끝내 감시(run:stockpat)가 보게 한다. 호출 수·간격 그대로.
+          handoff() {
+            if [ "${{ github.event.inputs.moved }}" != yes ] && gh workflow run stockpat.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f mode=evening -f gap="${{ github.event.inputs.gap || '0.35' }}" -f budget="${{ github.event.inputs.budget || '200' }}" -f moved=yes; then
+              echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김 — 이 실행은 분석·저장 없이 끝남($1)"; echo "handoff=yes" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            echo "::error::한국투자에 붙지 못함($1) — 넘길 수 없어 실패로 끝냄(자료는 어제 것 그대로)"; exit 1
+          }
+          if ! python reach/netcheck.py --tries 4; then
+            if [ "${{ github.event.inputs.moved }}" = yes ]; then echo "::warning::넘겨받은 러너도 연결 확인 실패 — 그대로 받아 봄(안 되면 받기가 스스로 멈춤)"; else handoff "연결 확인 실패"; fi
+          fi
+          rc=0; python stockpat/collect.py --sd _sd --td _td --gap "${{ github.event.inputs.gap || '0.35' }}" --budget-min "${{ github.event.inputs.budget || '200' }}" || rc=$?
+          [ "$rc" = 3 ] && handoff "받는 도중 호출 대부분 오류"
+          exit $rc
       - name: 웹판 가지(stockpat-web) 받기 — 종목 상세는 main 을 무겁게 하지 않으려고 따로(저녁마다 한 커밋으로 덮어씀)
-        if: ${{ steps.m.outputs.mode != 'sample' }}
+        if: ${{ steps.m.outputs.mode != 'sample' && steps.c.outputs.handoff != 'yes' }}
         run: git clone -q --depth 1 -b stockpat-web "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _sw || mkdir -p _sw
       - name: 분석·예측·장부·웹판 자료
-        if: ${{ steps.m.outputs.mode != 'sample' }}
+        if: ${{ steps.m.outputs.mode != 'sample' && steps.c.outputs.handoff != 'yes' }}
         run: python stockpat/analyze.py --sd _sd --mode "${{ steps.m.outputs.mode }}" --out docs/stockpat/data --web _sw
       - name: 저장(웹판 자료 → main · 장부 → stockpat-data)
-        if: ${{ always() && steps.m.outputs.mode != 'sample' }}
+        if: ${{ always() && steps.m.outputs.mode != 'sample' && steps.c.outputs.handoff != 'yes' }}
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           if [ "${{ steps.m.outputs.mode }}" != "analyze" ]; then
