@@ -17,6 +17,7 @@ on:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
       until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
+      moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 yes(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
 permissions:
   actions: write
   contents: write
@@ -45,9 +46,22 @@ jobs:
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           HM=$(date +%H%M); U="${{ github.event.inputs.until }}"
           if [ -z "$U" ]; then if [ "$HM" -lt 1158 ]; then U=12:00; elif [ "$HM" -lt 1558 ]; then U=16:00; else U=20:12; fi; fi
+          # 2026-12-22 업그레이드 요청 U-1221-6: 12/21 11:58 실행(50717919821)의 러너가 한국투자에 4시간 내내 붙지 못해(조회 1,698번 중 오류 1,697) 11:59~16:00 이 비었는데 작업은 '성공'.
+          # intraday-flow(U-1218-2)와 같은 식: 시작 때 TCP 연결만 확인(API 호출·토큰 없음, 1분 남짓) → 안 되면 같은 작업을 새 러너로 한 번만 다시 불러 넘기고(같은 예약 식·끝 시각)
+          # 이 실행은 수집 없이 끝낸다. 넘겨받은 실행(moved=yes)은 다시 넘기지 않고 그대로 수집한다. 조회 간격·호출 수는 그대로.
+          if ! python reach/netcheck.py --tries 4; then
+            if [ "${{ github.event.inputs.moved }}" != yes ]; then
+              if gh workflow run money-rt.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="${{ github.event.schedule || github.event.inputs.slot }}" -f until="$U" -f moved=yes; then
+                echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김(끝 $U) — 이 실행은 수집 없이 끝남"; exit 0
+              fi
+              echo "::warning::새 러너로 넘기기 실패 — 이 러너에서 그대로 수집"
+            fi
+            echo "::warning::한국투자 연결 확인 실패 — 그대로 수집"
+          fi
           # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(intraday-flow·night-rt·rtrelay-deploy 와 같은 식) — 찍지 않는다
           RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python money/rt.py --until "$U" --log _flow --out _rtout
       - name: 분 기록 저장(intraday-flow 가지)

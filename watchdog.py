@@ -338,6 +338,24 @@ def check_cf():
 # 2026-12-21 업그레이드 요청 U-1221-2: 작업(jobs) 없이 30분 넘게 '대기(queued)'인 실행 — GitHub 에서 멈춘 실행(예: reach 50693973713, 12/21 08:20 만든 뒤 08:47 까지 작업 0개).
 # 판 쓰는 시각 뒤에 늦게 돌아 덮어쓰는 것을 사람이 미리 막도록 수리 요청 stuck:<워크플로 파일 이름>(실행 번호·만든 시각)만 연다 — 스스로 취소·다시 돌리지 않음(수리 에이전트 판단).
 # 다음 감시에서 그 워크플로에 그런 실행이 없으면 닫힘. 목록을 못 받으면 예외 → '확인 불가'만(열린 stuck 요청은 그대로 둠).
+# 2026-12-22 업그레이드 요청 U-1221-6: 돈의 흐름 실시간(money-rt)은 한국투자에 못 붙어도 '성공'으로 끝난다(12/21 11:58 실행 50717919821 — 조회 1,698번 중 오류 1,697, 4시간 빈칸).
+# 최근 12시간 안에 끝난 실행의 로그 끝 줄 '끝 — … 조회 N 번 · 오류 M …' 에서 오류가 절반을 넘으면 알림만(수리 요청 없음 — 지난 시간대는 다시 돌려도 의미 없음).
+# 끝 줄이 없는 실행(연결 확인 뒤 새 러너로 넘기고 끝난 실행·도는 중)은 건너뜀. 목록·로그를 못 받으면 예외 → '확인 불가'만.
+def check_money_rt():
+    import re
+    lab = '돈의 흐름 실시간 조회 오류'; bad = []
+    rs = gh('api', f'repos/{REPO}/actions/workflows/money-rt.yml/runs?branch=main&status=completed&per_page=10').get('workflow_runs', [])
+    for r in rs:
+        if (NOW - t(r['updated_at'])).total_seconds() > 12 * 3600: continue
+        for j in gh('api', f'repos/{REPO}/actions/runs/{r["id"]}/jobs?per_page=10').get('jobs', []):
+            m = re.findall(r'끝 — .*?조회 (\d+) 번 · 오류 (\d+)', gh('api', f'repos/{REPO}/actions/jobs/{j["id"]}/logs', parse=False))
+            if not m: continue
+            n, e = map(int, m[-1])
+            if n > 0 and e * 2 > n: bad.append(f"{t(r['created_at']):%m/%d %H:%M} 출발 실행 {r['id']} 조회 {n:,}번 중 오류 {e:,}")
+    if not bad: return {'src:money-rt': (lab, None)}
+    return {'src:money-rt': (lab, f"돈의 흐름 실시간 조회 오류가 절반 넘음 — {bad[0]}{' 외 ' + str(len(bad) - 1) + '개' if len(bad) > 1 else ''} · 작업은 성공으로 끝나 빈칸이 생김(러너 연결 문제 의심)")}
+
+
 def check_queued(st):
     out = {k: (v.get('label', k), None) for k, v in st.items() if k.startswith('stuck:')}   # 지금 안 걸리면 닫힘
     rs = gh('api', f'repos/{REPO}/actions/runs?status=queued&per_page=100').get('workflow_runs', [])
@@ -447,8 +465,10 @@ def main():
     except Exception as ex: cfu = {}; errs.append(f'Cloudflare 사용량: 확인 불가({str(ex)[:80]})')
     try: stq = check_queued(st)   # 2026-12-21 업그레이드 요청 U-1221-2: 작업 없이 30분 넘게 대기인 실행(수리 요청)
     except Exception as ex: stq = {}; errs.append(f'대기 실행: 확인 불가({str(ex)[:80]})')
+    try: mrt = check_money_rt()   # 2026-12-22 업그레이드 요청 U-1221-6: 돈의 흐름 실시간 끝 줄 오류가 절반 넘음(알림만)
+    except Exception as ex: mrt = {}; errs.append(f'돈의 흐름 실시간 로그: 확인 불가({str(ex)[:80]})')
     extra = [dict(key=k, label=lab, text=txt, repair=True, content=True) for k, (lab, txt) in {**check_content(), **wake, **rtc, **stq}.items()]
-    extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in {**rec, **cfu}.items()]
+    extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in {**rec, **cfu, **mrt}.items()]
     for c in RUNS + FRESH + extra:
         try:
             if c.get('content'): txt = c['text']
