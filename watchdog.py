@@ -341,6 +341,14 @@ def check_cf():
 # 2026-12-22 업그레이드 요청 U-1221-6: 돈의 흐름 실시간(money-rt)은 한국투자에 못 붙어도 '성공'으로 끝난다(12/21 11:58 실행 50717919821 — 조회 1,698번 중 오류 1,697, 4시간 빈칸).
 # 최근 12시간 안에 끝난 실행의 로그 끝 줄 '끝 — … 조회 N 번 · 오류 M …' 에서 오류가 절반을 넘으면 알림만(수리 요청 없음 — 지난 시간대는 다시 돌려도 의미 없음).
 # 끝 줄이 없는 실행(연결 확인 뒤 새 러너로 넘기고 끝난 실행·도는 중)은 건너뜀. 목록·로그를 못 받으면 예외 → '확인 불가'만.
+def job_log(jid):
+    # 러너의 새 gh 는 로그에 색 문자(escape)가 있으면 --allow-escape-sequences 없이는 거절함(12/22 감시 50939715847 '확인 불가') — 그 옵션이 없는 옛 gh 면 옵션 없이 다시
+    try: return gh('api', f'repos/{REPO}/actions/jobs/{jid}/logs', '--allow-escape-sequences', parse=False)
+    except RuntimeError as ex:
+        if 'unknown flag' not in str(ex): raise
+        return gh('api', f'repos/{REPO}/actions/jobs/{jid}/logs', parse=False)
+
+
 def check_money_rt():
     import re
     lab = '돈의 흐름 실시간 조회 오류'; bad = []
@@ -348,7 +356,7 @@ def check_money_rt():
     for r in rs:
         if (NOW - t(r['updated_at'])).total_seconds() > 12 * 3600: continue
         for j in gh('api', f'repos/{REPO}/actions/runs/{r["id"]}/jobs?per_page=10').get('jobs', []):
-            m = re.findall(r'끝 — .*?조회 (\d+) 번 · 오류 (\d+)', gh('api', f'repos/{REPO}/actions/jobs/{j["id"]}/logs', parse=False))
+            m = re.findall(r'끝 — .*?조회 (\d+) 번 · 오류 (\d+)', job_log(j['id']))
             if not m: continue
             n, e = map(int, m[-1])
             if n > 0 and e * 2 > n: bad.append(f"{t(r['created_at']):%m/%d %H:%M} 출발 실행 {r['id']} 조회 {n:,}번 중 오류 {e:,}")
