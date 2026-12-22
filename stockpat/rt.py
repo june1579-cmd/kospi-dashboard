@@ -117,9 +117,17 @@ def main():
             except Exception: pass
             pub = None
 
+    # 2026-12-22: 12/22 08:01 토막(50920613724)의 러너가 한국투자에 붙지 못해 가집계 호출 540번이 모두 오류(4시간). 돈의 흐름(money/rt.py DeadWatch)과 같은 식 —
+    # 조회가 10번 넘게 있던 5분 칸의 오류가 90% 이상인 일이 두 번 이어지면 수집을 끝내고(끝 코드 3) 워크플로가 새 러너로 넘긴다. 호출 수·간격 그대로(세기만 함).
+    dw = {'c': k.calls, 'e': k.errors, 't': time.time(), 'bad': 0}; dead = False
     while now() < end:
         n = now(); hm = n.hour * 60 + n.minute
         if hm >= 20 * 60 + 2: break
+        if time.time() - dw['t'] >= 300:
+            dc, de = k.calls - dw['c'], k.errors - dw['e']; dw.update(c=k.calls, e=k.errors, t=time.time())
+            if dc >= 10: dw['bad'] = dw['bad'] + 1 if de >= dc * 0.9 else 0
+            if dw['bad'] >= 2:
+                dead = True; print('한국투자에 붙지 못함 — 조회가 계속 오류 · 수집을 끝내고 새 러너로 넘김(끝 코드 3)', n.strftime('%H:%M:%S'), flush=True); break
         # 1) spatpx 받기(최대 20초 기다림)
         try:
             if sub is None: sub = connect(relay.replace('https://', 'wss://') + '/sub?ch=spatpx', open_timeout=10, max_size=None)
@@ -192,7 +200,7 @@ def main():
             done_chk.add(t); print('실시간 추정 기록', t, flush=True)
     faulthandler.cancel_dump_traceback_later()
     print('끝', now().strftime('%H:%M:%S'), '· 보냄', sent, '· 호출', k.calls, '· 한도·오류', k.errors, flush=True)
-    return 0
+    return 3 if dead else 0
 
 
 if __name__ == '__main__':
