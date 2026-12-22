@@ -147,7 +147,18 @@ def effect(row, recs, rt_hist, cal):
             'fixed': F, 'after_days': len(after)}
 
 
-def experiments(registry):
+def merged_ids(root):
+    """main 에 실제로 들어간 실험(2026-12-22 사용자 승인 U-1220-12 ①). 등록부의 판정 칸은 시험 문이 쓰는 것이라 사용자 승인·운영 반영으로
+    main 에 들어가도 'held' 로 남는다 → 반영한 쪽(승인 대화·수리 에이전트)이 ops/lab_merged.json 에 {id, sha, date, by} 를 적고 여기서 읽는다.
+    연구소는 ops/ 를 쓰지 않으므로 자기 점수를 스스로 올리지 못한다. 파일이 없거나 깨졌으면 아무것도 반영으로 세지 않는다."""
+    try:
+        d = jload(os.path.join(root, 'ops', 'lab_merged.json'), None) or {}
+        return {str(m.get('id')) for m in (d.get('merged') or []) if m.get('id') and m.get('sha')}
+    except Exception:
+        return set()
+
+
+def experiments(registry, merged=()):
     rows = []
     for x in (registry or {}).get('experiments') or []:
         xid = str(x.get('id') or '')
@@ -162,8 +173,10 @@ def experiments(registry):
             kind = '채점 기록'
         else:
             kind = '모형'
-        rows.append({'id': xid, 'at': x.get('at'), 'verdict': x.get('verdict'),
-                     'state': EXP_STATE.get(x.get('verdict'), x.get('verdict') or '모름'), 'kind': kind, 'files': fs})
+        state = EXP_STATE.get(x.get('verdict'), x.get('verdict') or '모름')
+        if xid in merged and x.get('verdict') in ('held', 'needs_approval'):
+            state = '반영'                                   # 시험 문 판정은 그대로 두고(verdict), 실제 반영만 셈
+        rows.append({'id': xid, 'at': x.get('at'), 'verdict': x.get('verdict'), 'state': state, 'kind': kind, 'files': fs})
     return rows
 
 
@@ -178,7 +191,7 @@ def compute(root, prev, recs, market, rt_hist, registry, date):
     ho = handoffs(root, prev, today)
     for r in ho:
         r['effect'] = effect(r, recs, rt_hist, cal)
-    ex = experiments(registry)
+    ex = experiments(registry, merged_ids(root))
     st = {}
     for r in ho:
         st[r['state']] = st.get(r['state'], 0) + 1
