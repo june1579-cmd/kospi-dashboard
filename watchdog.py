@@ -486,6 +486,53 @@ def check_rt():
     return {'rt:down': (lab, f"지금판(실시간) 멈춤 — 마지막 값 {j.get('asof', '')[11:]}({age / 60:.0f}분 전) · 자동 복구(3분마다, 하루 3번)로 안 풀림 — 한국투자 실시간 연결·수집 작업 확인 필요")}
 
 
+# 2026-12-22 사용자 지시("모든 대시보드 실시간 작업들이 멈추지 않도록 지금 상태를 평가하고 보완"): 실행은 도는데 값이 안 나가는 경우를 본다.
+# (12/22 아침 돈의 흐름: 실행은 4시간 '도는 중'·끝은 '성공'인데 값 0 — 연결 확인·넘기기·토막 지킴이는 '실행이 있는가'·'연결이 되는가'만 봄.)
+# 중계(kospi-rt-relay)의 채널별 마지막 글 시각이 15분 넘게 전이면 알리고 수리 요청에 넣는다. 고치지는 않는다.
+# 보는 시간(거래일): 낮 = 지금판 감시 시작 10분 뒤(보통 09:20) ~ 15:20, 저녁 = 16:20~19:45(저녁에도 값이 나오는 채널만). 그 밖에는 앞 상태를 둔다.
+# (채널, 글 종류, 판 이름, 저녁에도 봄) — cfclock/worker.js 의 CHANS 와 같게 둘 것(거기서 15분마다 보고 멈춘 채널이 있으면 이 감시를 부른다).
+CHANNELS = [('money', 'tick', '돈의 흐름', True), ('theme', 'tick', '테마 강세', True), ('spat', 'tick', '종목 패턴', True),
+            ('watch', 'q', '관심 100칸', True), ('lead', 'tick', '태양·그림자', False), ('opt', 'chain', '옵션 실시간', False)]
+
+
+def chan_age(m, now):
+    """글 안의 시각 → 몇 초 전인가(모르면 None). ts 숫자(ms·초) · 'YYYY-MM-DD HH:MM:SS'(한국) · at/t 'HH:MM:SS'(한국, 날짜 없음)."""
+    v = m.get('ts')
+    if isinstance(v, (int, float)) and not isinstance(v, bool): return now.timestamp() - (v / 1000 if v > 1e11 else v)
+    if isinstance(v, str):
+        try: return (now - dt.datetime.strptime(v, '%Y-%m-%d %H:%M:%S').replace(tzinfo=KST)).total_seconds()
+        except ValueError: pass
+    s = m.get('at') if isinstance(m.get('at'), str) else m.get('t')
+    if isinstance(s, str) and len(s) == 8 and s[2] == ':' and s[5] == ':' and s.replace(':', '').isdigit():
+        h, mi, se = int(s[:2]), int(s[3:5]), int(s[6:])
+        if h > 23 or mi > 59 or se > 59: return None
+        a = (now - now.replace(hour=h, minute=mi, second=se, microsecond=0)).total_seconds()
+        return a + 86400 if a < -300 else a            # 날짜 없는 시각이 지금보다 뒤면 어제 것
+    return None
+
+
+def check_channels(fetch=None):
+    lab = '실시간 채널(값 멈춤)'; hm = NOW.hour * 60 + NOW.minute
+    day = rt_start(NOW.date()) + 10 <= hm <= 15 * 60 + 20; eve = 16 * 60 + 20 <= hm <= 19 * 60 + 45
+    if not trading_day(NOW.date()) or not (day or eve): return {'rt:chan': (lab, '__keep__')}
+    if fetch is None:
+        import urllib.request
+        def fetch(ch): return json.load(urllib.request.urlopen(urllib.request.Request(f'https://kospi-rt-relay.june1579.workers.dev/last?ch={ch}', headers={'User-Agent': 'kospi-watchdog'}), timeout=15))
+    stale = []; seen = 0
+    for ch, typ, name, evening in CHANNELS:
+        if not day and not evening: continue
+        try: j = fetch(ch)
+        except Exception: continue                     # 중계를 못 읽으면 판단하지 않음(중계 자체는 '지금판' 확인이 봄)
+        seen += 1
+        m = j.get(typ) if isinstance(j, dict) else None
+        a = chan_age(m, NOW) if isinstance(m, dict) else None
+        if not m: stale.append(f'{name}({ch}) 값 없음')
+        elif a is not None and a > 15 * 60: stale.append(f'{name}({ch}) {a / 60:.0f}분 전')
+    if not seen: return {'rt:chan': (lab, '__keep__')}
+    if not stale: return {'rt:chan': (lab, None)}
+    return {'rt:chan': (lab, f"실시간 값이 15분 넘게 멈춘 채널 — {', '.join(stale)} · 실행은 돌아도 값이 안 나가는 상태(새 러너로 넘기기·토막 지킴이로 안 풀림) — 그 수집 작업의 로그 확인 필요")}
+
+
 def main():
     st = json.load(open(STATE, encoding='utf-8')) if os.path.exists(STATE) else {}
     before = json.dumps(st, ensure_ascii=False, sort_keys=True); msgs = []; errs = []
@@ -493,6 +540,8 @@ def main():
     except Exception as ex: wake = {}; errs.append(f'깨우기 장치: 확인 불가({str(ex)[:80]})')
     try: rtc = check_rt()
     except Exception as ex: rtc = {}; errs.append(f'지금판 실시간: 확인 불가({str(ex)[:80]})')
+    try: chs = check_channels()   # 2026-12-22 사용자 지시: 실시간 채널별 값 멈춤(수리 요청)
+    except Exception as ex: chs = {}; errs.append(f'실시간 채널: 확인 불가({str(ex)[:80]})')
     try: rec = check_rec()   # 2026-12-20 업그레이드 요청 U-1220-6: 실시간·선물 원문 릴리스(알림만)
     except Exception as ex: rec = {}; errs.append(f'원문 릴리스: 확인 불가({str(ex)[:80]})')
     try: cfu = check_cf()   # 2026-12-21 업그레이드 요청 U-1220-7: Cloudflare 하루 요청 수(알림만)
@@ -501,7 +550,7 @@ def main():
     except Exception as ex: stq = {}; errs.append(f'대기 실행: 확인 불가({str(ex)[:80]})')
     try: mrt = check_money_rt()   # 2026-12-22 업그레이드 요청 U-1221-6: 돈의 흐름 실시간 끝 줄 오류가 절반 넘음(알림만)
     except Exception as ex: mrt = {}; errs.append(f'돈의 흐름 실시간 로그: 확인 불가({str(ex)[:80]})')
-    extra = [dict(key=k, label=lab, text=txt, repair=True, content=True) for k, (lab, txt) in {**check_content(), **wake, **rtc, **stq}.items()]
+    extra = [dict(key=k, label=lab, text=txt, repair=True, content=True) for k, (lab, txt) in {**check_content(), **wake, **rtc, **chs, **stq}.items()]
     extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in {**rec, **cfu, **mrt}.items()]
     for c in RUNS + FRESH + extra:
         try:

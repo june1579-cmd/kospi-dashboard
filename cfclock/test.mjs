@@ -124,5 +124,38 @@ import worker from "./worker.js";
   await worker.scheduled({ cron: "*/5 9-21 * * *", scheduledTime: at("2026-12-22T13:05:00Z") }, { GH_TOKEN: "x", RT: { fetch: async () => new Response("null") } });
   await worker.scheduled({ cron: "*/5 9-21 * * *", scheduledTime: at("2026-12-22T13:15:00Z") }, { GH_TOKEN: "x", RT: { fetch: async () => new Response(JSON.stringify({ ts: at("2026-12-22T13:15:00Z") - 5000 })) } });
   console.log = keepLog;
-  eq("예약 나누기(3분: 지금판 감시+지킴이 · 5분: 지킴이만 · 15분 칸: 야간선물 감시+지킴이)", logs.map((l) => (l.match(/(지금판 감시|야간선물 감시|토막 지킴이)/) || ["?"])[0]), ["지금판 감시", "토막 지킴이", "토막 지킴이", "야간선물 감시", "토막 지킴이"]);
+  eq("예약 나누기(3분: 지금판 감시+지킴이(+15분 칸이면 채널 감시) · 5분: 지킴이만 · 15분 칸: 야간선물 감시+지킴이)", logs.map((l) => (l.match(/(지금판 감시|야간선물 감시|토막 지킴이|채널 감시)/) || ["?"])[0]), ["지금판 감시", "토막 지킴이", "채널 감시", "토막 지킴이", "야간선물 감시", "토막 지킴이"]);
+  // 값이 멈춘 채널 찾기(15분마다) — 중계 가짜: 채널별 마지막 글
+  { const { chanCheck, chanAge } = await import("./worker.js");
+    const T = (iso) => at(iso), RTF = (m) => ({ fetch: async (u) => { const ch = String(u).split("ch=")[1]; if (m[ch] === "down") return new Response("x", { status: 500 }); return new Response(JSON.stringify(m[ch] || {})); } });
+    const fresh = (ms) => ({ money: { tick: { ts: ms - 40e3 } }, theme: { tick: { at: kstHms(ms - 50e3) } }, spat: { tick: { ts: (ms - 30e3) / 1000 } }, watch: { q: { ts: ms - 5e3 }, cfg: { at: "2026-12-21T08:58:46.700Z" } }, lead: { tick: { ts: ms - 60e3, at: "x" } }, opt: { chain: { t: kstHms(ms - 90e3) } } });
+    function kstHms(ms) { return new Date(ms + 9 * 3600e3).toISOString().slice(11, 19); }
+    const cc = async (iso, m, env = {}) => { posts = []; const out = await chanCheck({ GH_TOKEN: "x", RT: RTF(m), ...env }, T(iso)); return { out, posts: posts.map((p) => p.split(" ")[0]) }; };
+    let ms = T("2026-12-22T01:00:00Z"), q = await cc("2026-12-22T01:00:00Z", fresh(ms));
+    eq("화 10:00 여섯 채널 모두 새 값 → 감시 안 부름", [q.posts, /정상\(6개\)/.test(q.out[0])], [[], true]);
+    q = await cc("2026-12-22T01:00:00Z", { ...fresh(ms), money: { tick: { ts: ms - 40 * 60e3 } } });
+    eq("돈의 흐름 40분째 멈춤(12/22 아침 꼴) → 감시 부름", [q.posts, /money 40분 전/.test(q.out[0])], [["watchdog.yml"], true]);
+    q = await cc("2026-12-22T01:00:00Z", { ...fresh(ms), theme: { tick: { at: "09:41:10" } }, opt: { chain: { t: "16:29:16" } } });
+    eq("시각만 있는 글: 테마 09:41 에서 멈춤 · 옵션은 어제 16:29 글 그대로 → 둘 다 멈춤", [q.posts, /theme 19분 전/.test(q.out[0]) && /opt 1051분 전/.test(q.out[0])], [["watchdog.yml"], true]);
+    q = await cc("2026-12-22T01:00:00Z", { ...fresh(ms), money: { tick: { ts: ms - 14 * 60e3 } } });
+    eq("14분은 아직 멈춤 아님(넘기기·교대에 걸리는 시간)", q.posts, []);
+    q = await cc("2026-12-22T01:00:00Z", { ...fresh(ms), spat: {} });
+    eq("채널에 글이 아예 없음 → 멈춤으로 봄", [q.posts, /spat 값 없음/.test(q.out[0])], [["watchdog.yml"], true]);
+    q = await cc("2026-12-22T01:00:00Z", { ...fresh(ms), money: "down", theme: "down", spat: "down", watch: "down", lead: "down", opt: "down" });
+    eq("중계를 못 읽음 → 판단하지 않음", [q.posts, /읽지 못함/.test(q.out[0])], [[], true]);
+    q = await cc("2026-12-22T01:03:00Z", { money: { tick: { ts: 1 } } });
+    eq("15분 칸이 아닌 때(10:03)는 보지 않음", [q.out, q.posts], [[], []]);
+    ms = T("2026-12-22T08:30:00Z"); const ev = fresh(ms); ev.lead = { tick: { ts: T("2026-12-22T06:40:00Z") } }; ev.opt = { chain: { t: "16:29:16" } };
+    q = await cc("2026-12-22T08:30:00Z", ev);
+    eq("화 17:30 저녁: 낮에 끝난 lead·opt 는 보지 않고 네 채널만", [q.posts, /정상\(4개\)/.test(q.out[0])], [[], true]);
+    q = await cc("2026-12-22T08:30:00Z", { ...ev, watch: { q: { ts: ms - 20 * 60e3 } } });
+    eq("화 17:30 관심 100칸 20분째 멈춤 → 감시 부름", [q.posts, /watch 20분 전/.test(q.out[0])], [["watchdog.yml"], true]);
+    const stale = { money: { tick: { ts: 1 } }, theme: {}, spat: {}, watch: {}, lead: {}, opt: {} };
+    const quiet = [];
+    for (const iso of ["2026-12-22T00:15:00Z", "2026-12-22T06:30:00Z", "2026-12-22T07:15:00Z", "2026-12-22T11:00:00Z", "2026-12-22T15:00:00Z", "2026-12-25T01:00:00Z", "2026-12-26T01:00:00Z", "2027-01-04T00:45:00Z"]) { q = await cc(iso, stale); quiet.push(q.out.length + q.posts.length); }
+    eq("보지 않는 때: 09:15 · 15:30 · 16:15 · 20:00 · 자정 · 12/25 휴장 · 토요일 · 1/4 09:45(늦은 개장) → 아무것도 안 함", quiet, [0, 0, 0, 0, 0, 0, 0, 0]);
+    q = await cc("2027-01-04T01:15:00Z", stale);
+    eq("1/4(늦은 개장일) 10:15 부터는 봄", q.posts, ["watchdog.yml"]);
+    eq("시각 읽기: ms · 초 · 날짜 글 · 시각 글 · 모르는 꼴", [chanAge({ ts: ms - 5000 }, ms), chanAge({ ts: (ms - 5000) / 1000 }, ms), chanAge({ ts: "2026-12-22 17:29:00" }, ms), chanAge({ at: "17:29:30" }, ms), chanAge({ t: { a: 1 } }, ms), chanAge({ at: "17:34:00" }, ms), chanAge({ at: "23:50:00" }, ms)], [5, 5, 60, 30, null, -240, 63600]);
+  }
   globalThis.fetch = keepFetch; }

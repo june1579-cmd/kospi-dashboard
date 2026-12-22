@@ -222,7 +222,46 @@ export async function segGuard(env, ms) {
   }
   return out;
 }
-const guarded = async (env, ms) => { try { return await segGuard(env, ms); } catch (e) { return ["토막 지킴이 오류 " + e]; } };
+
+// 2026-12-22 값이 멈춘 채널 찾기(같은 사용자 지시): 토막 지킴이는 '도는 실행이 있는가'만 본다 — 실행은 도는데 값이 안 나가는 경우(12/22 아침 돈의 흐름 4시간)는 못 본다.
+// 그래서 15분마다(:00·:15·:30·:45) 중계(RT)에서 채널별 마지막 값의 시각을 읽어, 15분 넘게 멈춘 채널이 있으면 감시(watchdog)를 부른다. 여기서는 고치지 않는다 — 판정·카카오톡·수리 요청은 watchdog.py check_channels 몫.
+// 보는 시간(거래일): 낮 = 지금판 감시 시작 10분 뒤 ~ 15:20, 저녁 = 16:20~19:45(저녁에도 값이 나오는 채널만). [채널, 글 종류, 저녁에도 봄] — watchdog.py 의 CHANNELS 와 같게 둘 것.
+export const CHANS = [["money", "tick", true], ["theme", "tick", true], ["spat", "tick", true], ["watch", "q", true], ["lead", "tick", false], ["opt", "chain", false]];
+export function chanAge(m, ms) {                       // 글 안의 시각 → 몇 초 전인가(모르면 null). ts 숫자(ms·초) · "YYYY-MM-DD HH:MM:SS"(한국) · at/t "HH:MM:SS"(한국, 날짜 없음)
+  const v = m.ts;
+  if (typeof v === "number") return (ms - (v > 1e11 ? v : v * 1000)) / 1000;
+  const d = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(typeof v === "string" ? v : "");
+  if (d) return (ms - Date.parse(`${d[1]}T${d[2]}+09:00`)) / 1000;
+  const h = /^\d{2}:\d{2}:\d{2}$/.exec(typeof m.at === "string" ? m.at : typeof m.t === "string" ? m.t : "");
+  if (!h) return null;
+  const a = (ms - Date.parse(`${kst(ms).date}T${h[0]}+09:00`)) / 1000;
+  return a < -300 ? a + 86400 : a;                     // 날짜 없는 시각이 지금보다 뒤면 어제 것
+}
+export async function chanCheck(env, ms) {
+  const t = kst(ms);
+  if (new Date(ms).getUTCMinutes() % 15 !== 0 || !env.RT || !tradingDay(t.date)) return [];
+  const n = mm(t.hm), day = n >= mm(rtStart(t.date)) + 10 && n <= 15 * 60 + 20, eve = n >= 16 * 60 + 20 && n <= 19 * 60 + 45;
+  if (!day && !eve) return [];
+  const stale = []; let seen = 0;
+  for (const [ch, type, evening] of CHANS) {
+    if (!day && !evening) continue;
+    let j;
+    try { const r = await env.RT.fetch("https://rt/last?ch=" + ch); if (!r.ok) continue; j = await r.json(); } catch (e) { continue; }   // 중계를 못 읽으면 판단하지 않음
+    seen++;
+    const m = j && typeof j === "object" ? j[type] : null, a = m && typeof m === "object" ? chanAge(m, ms) : null;
+    if (!m) stale.push(`${ch} 값 없음`); else if (a !== null && a > 15 * 60) stale.push(`${ch} ${Math.round(a / 60)}분 전`);
+  }
+  const head = `${t.date} ${t.hm} 채널 감시: `;
+  if (!stale.length) return [head + (seen ? `정상(${seen}개)` : "중계를 읽지 못함")];
+  if (!env.GH_TOKEN) return [head + `값 멈춤 ${stale.join(" · ")} — GH_TOKEN 없어 감시를 못 부름`];
+  return [head + `값 멈춤 ${stale.join(" · ")} → 감시 부름: ` + await dispatch(env, "watchdog.yml", {})];
+}
+const guarded = async (env, ms) => {
+  let out;
+  try { out = await segGuard(env, ms); } catch (e) { out = ["토막 지킴이 오류 " + e]; }
+  try { out = [...out, ...await chanCheck(env, ms)]; } catch (e) { out.push("채널 감시 오류 " + e); }
+  return out;
+};
 
 export async function tick(env, ms) {
   const t = kst(ms);
