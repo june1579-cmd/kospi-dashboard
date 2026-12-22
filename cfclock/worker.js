@@ -156,6 +156,74 @@ export async function nightCheck(env, ms) {
   return out;
 }
 
+// ---- 실시간 토막 지킴이 (2026-12-22 사용자 지시 "모든 대시보드 실시간 작업들이 멈추지 않도록 지금 상태를 평가하고 보완")
+// 실시간 수집 워크플로는 토막(한국 시각)마다 한 실행이 3~4시간을 돈다. 그 실행이 도중에 사라지면(12/22 09:41 theme-rt — 러너와 GitHub 연결 끊김, 12/18 20:00 stockpat-rt — 러너 종료 신호,
+// 시작하자마자 값을 못 받아 끝남, 새 러너로 넘기기가 끊김) 다음 토막까지 빈칸이 된다. 3분(저녁·밤 5분)마다 '지금 토막인데 도는 실행이 없는' 워크플로를 찾아 같은 토막을 다시 출발시킨다.
+//   · 도는 실행 = 그 워크플로의 in_progress 실행, 또는 10분 안에 만들어진 queued 실행.
+//   · 토막 시작 뒤 8분은 기다리고(깨우기·넘기기가 진행 중일 수 있음), 끝 6분 전부터는 하지 않는다. 그 워크플로에 6분 안에 만들어진 실행이 있으면 기다린다.
+//   · 한 토막에 2번까지만 다시 출발(깨우기·넘겨받은 실행은 이름에 '깨우기'가 붙어 세지 않음). 두 번째부터는 감시(watchdog)도 불러 카카오톡 알림이 나가게 한다.
+//   · 다시 출발시킨 실행은 입력이 until(끝 시각)뿐이라 워크플로가 지금 시각으로 시간대를 정한다(손으로 돌린 것과 같음) — 넘기기 횟수도 처음부터.
+// 넣지 않은 것: intraday-flow(판 계산이 얽혀 있어 위 am?/pm? 와 지금판 감시가 맡음) · night-rt(아래 야간선물 감시가 맡음) · money-us-rt(미국 휴장일에는 스스로 일찍 끝남).
+// 토막 표는 각 워크플로의 예약 식·끝 시각과 맞춰 둔다 — 워크플로의 시간이 바뀌면 여기도 고칠 것(SYSTEM.md '실시간 토막 지킴이').
+const G = (s, e, until, night) => ({ s, e, until: until || e, night: !!night });
+export const SEGS = {
+  "money-rt.yml":    { segs: [G("07:57", "12:00"), G("11:58", "16:00"), G("15:58", "20:00", "20:12")], inputs: (g) => ({ until: g.until }) },
+  "theme-rt.yml":    { segs: [G("07:54", "11:58"), G("11:55", "15:58"), G("15:55", "20:00", "20:02")], inputs: (g) => ({ until: g.until }) },
+  "stockpat-rt.yml": { segs: [G("08:01", "12:00"), G("11:58", "16:00"), G("15:58", "20:02")], inputs: (g) => ({ until: g.until }) },
+  "usx-rt.yml":      { segs: [G("07:58", "11:58"), G("11:59", "15:58"), G("15:59", "20:10")], inputs: (g) => ({ until: g.until }) },
+  "lead-rt.yml":     { segs: [G("08:51", "12:20"), G("12:20", "15:40")], inputs: (g) => ({ until: g.until }) },
+  "opt-live.yml":    { segs: [G("08:55", "12:25"), G("12:22", "15:47")], inputs: (g) => ({ mode: "live", until: g.until }) },
+  "watch-rt.yml":    { segs: [G("07:56", "12:00"), G("11:58", "16:00"), G("15:58", "20:10"), G("20:08", "01:45", "01:45", true), G("01:43", "07:00", "07:30", true)], inputs: (g) => ({ until: g.until }) },
+};
+const mm = (hm) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
+const prevDate = (date) => new Date(Date.parse(date + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
+const tradingDay = (date) => { const w = new Date(date + "T00:00:00Z").getUTCDay(); return w >= 1 && w <= 5 && !HOLIDAYS.has(date); };
+// 지금(한국 시각)이 토막 g 의 지킴 구간[시작+8분, 끝-6분] 안이면 그 토막의 시작 시각(ms), 아니면 null. 밤 토막은 자정을 넘으므로 '세션 날짜'(저녁이 속한 날)가 거래일인지 본다.
+export function segStart(g, t, ms) {
+  const n = mm(t.hm), s = mm(g.s), e = mm(g.e), wrap = e < s;
+  let since, sess = t.date;
+  if (!wrap) { if (n < s + 8 || n > e - 6) return null; since = n - s; if (g.night && s < 12 * 60) sess = prevDate(t.date); }
+  else if (n >= s + 8) since = n - s;                                    // 자정 전
+  else if (n <= e - 6) { since = n + 1440 - s; sess = prevDate(t.date); } // 자정 뒤
+  else return null;
+  if (!tradingDay(sess)) return null;
+  return ms - since * 60e3;
+}
+
+export async function segGuard(env, ms) {
+  const t = kst(ms), due = [];
+  for (const [wf, c] of Object.entries(SEGS)) for (const g of c.segs) { const st = segStart(g, t, ms); if (st !== null) { due.push([wf, c, g, st]); break; } }
+  if (!due.length) return [`${t.date} ${t.hm} 토막 지킴이: 지킬 토막 없음`];
+  if (!env.GH_TOKEN) return [`${t.date} ${t.hm} 토막 지킴이: GH_TOKEN 없음`];
+  const live = new Set();
+  for (const st of ["in_progress", "queued"]) {
+    const r = await gh(env, `/actions/runs?status=${st}&per_page=100`);
+    if (!r.ok) return [`${t.date} ${t.hm} 토막 지킴이: 실행 목록을 못 받음(${r.status}) — 이번에는 아무것도 하지 않음`];
+    for (const x of (await r.json()).workflow_runs || []) {
+      if (st === "queued" && ms - Date.parse(x.created_at) > 10 * 60e3) continue;      // 오래 기다리기만 하는 실행은 도는 것으로 치지 않음
+      live.add(String(x.path || "").split("/").pop());
+    }
+  }
+  const miss = due.filter(([wf]) => !live.has(wf));
+  if (!miss.length) return [`${t.date} ${t.hm} 토막 지킴이: 정상(${due.length}개 도는 중)`];
+  const out = [];
+  for (const [wf, c, g, st] of miss) {
+    const head = `${t.date} ${t.hm} 토막 지킴이: ${wf} ${g.s}~${g.e} 토막에 도는 실행 없음`;
+    const r = await gh(env, `/actions/workflows/${wf}/runs?per_page=30`);
+    if (!r.ok) { out.push(head + ` — 실행 목록을 못 받음(${r.status}), 건너뜀`); continue; }
+    const runs = (await r.json()).workflow_runs || [];
+    if (runs.some((x) => ms - Date.parse(x.created_at) < 6 * 60e3)) { out.push(head + " — 실행이 막 만들어짐, 기다림"); continue; }
+    // 한 번 더 확인: 전체 목록에는 없었지만 이 워크플로의 목록에 도는 실행이 있으면(목록이 잠깐 어긋남) 건드리지 않는다 — 같은 수집기가 둘 도는 일을 막음
+    if (runs.some((x) => x.status === "in_progress" || (x.status !== "completed" && ms - Date.parse(x.created_at) < 10 * 60e3))) { out.push(head + " — 이 워크플로 목록에는 도는 실행이 있음(목록 어긋남), 건드리지 않음"); continue; }
+    const fix = runs.filter((x) => Date.parse(x.created_at) >= st && x.event === "workflow_dispatch" && !/깨우기/.test(x.display_title || ""));
+    if (fix.length >= 2) { out.push(head + " — 이 토막에서 2번 다시 출발시킴, 더 하지 않음"); continue; }
+    out.push(head + ` → 다시 출발 ${fix.length + 1}번째: ` + await dispatch(env, wf, c.inputs(g)));
+    if (fix.length >= 1) out.push("감시 부름: " + await dispatch(env, "watchdog.yml", {}));
+  }
+  return out;
+}
+const guarded = async (env, ms) => { try { return await segGuard(env, ms); } catch (e) { return ["토막 지킴이 오류 " + e]; } };
+
 export async function tick(env, ms) {
   const t = kst(ms);
   if (t.dow === 0 || t.dow === 6) return [`${t.date} ${t.hm} 주말 — 건너뜀`];
@@ -172,8 +240,12 @@ export async function tick(env, ms) {
 
 export default {
   async scheduled(event, env, ctx) {
-    const c = String(event.cron || "");
-    const out = c.startsWith("*/3") ? await rtCheck(env, event.scheduledTime) : c.startsWith("*/15") ? await nightCheck(env, event.scheduledTime) : await tick(env, event.scheduledTime);
+    const c = String(event.cron || ""), ms = event.scheduledTime;
+    // 2026-12-22: */3(한국 07:00~17:57)은 지금판 감시 + 토막 지킴이, */5(한국 18:00~06:55)는 토막 지킴이 + 15분마다(:00·:15·:30·:45) 야간선물 감시(전과 같은 간격). 앞 감시가 먼저 돌고 지킴이 오류는 따로 잡는다.
+    let out;
+    if (c.startsWith("*/3")) out = [...await rtCheck(env, ms), ...await guarded(env, ms)];
+    else if (c.startsWith("*/5")) out = [...(new Date(ms).getUTCMinutes() % 15 === 0 ? await nightCheck(env, ms) : []), ...await guarded(env, ms)];
+    else out = await tick(env, ms);
     for (const l of out) console.log(l);
   },
   async fetch(req, env) {

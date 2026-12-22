@@ -59,3 +59,70 @@ for (const [s, age, runs, note] of [["2026-12-02T13:00:00Z", 8, [R(240, "in_prog
   ["2026-12-02T08:00:00Z", 900, [], "수 17:00 야간장 아님"], ["2026-12-05T13:00:00Z", 900, [], "토 22:00 야간장 아님"], ["2026-12-04T20:30:00Z", 900, [], "토 05:30 → 복구(금요일 밤 야간장)"], ["2026-12-06T20:30:00Z", 900, [], "월 05:30 야간장 아님"]]) {
   state.runs = runs.map((x) => ({ ...x, created_at: new Date(Date.parse(x.created_at) + at(s) - at("2026-12-02T13:00:00Z")).toISOString() })); log.length = 0; const ms = at(s); const out = await nightCheck(mk(age, ms), ms); console.log("\n#", note); out.forEach(l => console.log(" ", l)); log.filter(l => l.startsWith("POST")).forEach(l => console.log("   ↳", l));
 }
+
+// ---- 실시간 토막 지킴이(2026-12-22) — 어긋나면 던져서 배포를 막는다
+import { segGuard, segStart, SEGS } from "./worker.js";
+import worker from "./worker.js";
+{ const keepFetch = globalThis.fetch; let S, posts;
+  globalThis.fetch = async (url, opt = {}) => {
+    const u = url.replace("https://api.github.com/repos/june1579-cmd/kospi-dashboard", "");
+    if (opt.method === "POST") { posts.push(u.replace("/actions/workflows/", "").replace("/dispatches", "") + " " + opt.body); return new Response(null, { status: 204 }); }
+    if (S.fail) return new Response("x", { status: 500 });
+    if (u.startsWith("/actions/runs?status=in_progress")) return new Response(JSON.stringify({ workflow_runs: S.live }));
+    if (u.startsWith("/actions/runs?status=queued")) return new Response(JSON.stringify({ workflow_runs: S.queued || [] }));
+    const m = u.match(/^\/actions\/workflows\/([a-z-]+\.yml)\/runs/);
+    if (m) return new Response(JSON.stringify({ workflow_runs: (S.hist || {})[m[1]] || [] }));
+    return new Response("", { status: 404 });
+  };
+  const P = (wf) => ({ path: ".github/workflows/" + wf, status: "in_progress", created_at: "2026-12-21T23:00:00Z" });
+  const DAY = ["money-rt.yml", "theme-rt.yml", "stockpat-rt.yml", "usx-rt.yml", "lead-rt.yml", "opt-live.yml", "watch-rt.yml"];
+  const H = (iso, title, event = "workflow_dispatch", status = "completed") => ({ created_at: iso, display_title: title, event, status });
+  const eq = (name, got, want) => { const a = JSON.stringify(got), b = JSON.stringify(want); if (a !== b) throw new Error(`토막 지킴이 시험 실패 — ${name}\n  나옴: ${a}\n  기대: ${b}`); console.log("  ✓", name); };
+  const run = async (iso, st) => { S = st; posts = []; const out = await segGuard({ GH_TOKEN: "x" }, at(iso)); return { out, posts }; };
+  console.log("\n# 실시간 토막 지킴이");
+  let r = await run("2026-12-22T01:00:00Z", { live: DAY.map(P) });                                    // 화 10:00 모두 도는 중
+  eq("화 10:00 모두 도는 중 → 요청 없음", [r.posts, /정상\(7개/.test(r.out[0])], [[], true]);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-21T22:54:10Z", "theme-rt · 깨우기", "workflow_dispatch", "completed")] } });
+  eq("화 10:00 theme-rt 실행이 사라짐(09:41 꼴) → 같은 토막 다시 출발", r.posts, ['theme-rt.yml {"ref":"main","inputs":{"until":"11:58"}}']);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-22T00:57:30Z", "theme-rt · 깨우기")] } });
+  eq("6분 안에 만들어진 실행 있음(넘기는 중) → 기다림", r.posts, []);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-22T00:45:00Z", "theme-rt"), H("2026-12-22T00:20:00Z", "theme-rt · 깨우기"), H("2026-12-21T22:54:10Z", "theme-rt · 깨우기")] } });
+  eq("이 토막에서 한 번 다시 출발시켰는데 또 없음 → 두 번째 + 감시 부름(넘겨받은 '깨우기' 실행은 세지 않음)", r.posts, ['theme-rt.yml {"ref":"main","inputs":{"until":"11:58"}}', 'watchdog.yml {"ref":"main","inputs":{}}']);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-22T00:45:00Z", "theme-rt"), H("2026-12-22T00:10:00Z", "theme-rt")] } });
+  eq("이 토막에서 두 번 다시 출발시킴 → 더 하지 않음", r.posts, []);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-21T05:00:00Z", "theme-rt"), H("2026-12-21T04:00:00Z", "theme-rt")] } });
+  eq("어제 토막의 다시 출발은 세지 않음 → 다시 출발", r.posts.length, 1);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-21T22:54:10Z", "theme-rt · 깨우기", "workflow_dispatch", "in_progress")] } });
+  eq("전체 목록에는 없는데 그 워크플로 목록에는 도는 실행이 있음(목록 어긋남) → 건드리지 않음", r.posts, []);
+  r = await run("2026-12-22T03:10:00Z", { live: DAY.filter((w) => w !== "opt-live.yml").map(P), hist: {} });
+  eq("화 12:10 opt-live 없음 → 장중 1부(12:25 까지)로 다시 출발", r.posts, ['opt-live.yml {"ref":"main","inputs":{"mode":"live","until":"12:25"}}']);
+  r = await run("2026-12-22T04:00:00Z", { live: DAY.filter((w) => w !== "lead-rt.yml" && w !== "money-rt.yml").map(P), hist: {} });
+  eq("화 13:00 lead-rt·money-rt 없음 → 둘 다 오후 토막으로", r.posts, ['money-rt.yml {"ref":"main","inputs":{"until":"16:00"}}', 'lead-rt.yml {"ref":"main","inputs":{"until":"15:40"}}']);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "usx-rt.yml").map(P), queued: [{ path: ".github/workflows/usx-rt.yml", created_at: "2026-12-22T00:57:00Z" }] });
+  eq("막 만들어져 기다리는(queued 3분) 실행은 도는 것으로 침", r.posts, []);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "usx-rt.yml").map(P), queued: [{ path: ".github/workflows/usx-rt.yml", created_at: "2026-12-22T00:30:00Z" }], hist: {} });
+  eq("30분째 기다리기만 하는 실행은 치지 않음 → 다시 출발", r.posts, ['usx-rt.yml {"ref":"main","inputs":{"until":"11:58"}}']);
+  r = await run("2026-12-22T01:00:00Z", { live: [], fail: true });
+  eq("GitHub 목록을 못 받음 → 아무것도 하지 않음", r.posts, []);
+  for (const [iso, note] of [["2026-12-21T23:00:00Z", "화 08:00 — 토막 시작 뒤 8분은 기다림"], ["2026-12-25T01:00:00Z", "12/25(금) 10:00 휴장일"], ["2026-12-26T01:00:00Z", "토 10:00"], ["2026-12-22T08:30:00Z", "화 17:30(저녁 토막 — 3분 예약 시간, 모두 없음이면 요청이 나와야 함)"]]) {
+    r = await run(iso, { live: [], hist: {} });
+    if (note.startsWith("화 17:30")) eq(note, r.posts.map((p) => p.split(" ")[0]), ["money-rt.yml", "theme-rt.yml", "stockpat-rt.yml", "usx-rt.yml", "watch-rt.yml"]);
+    else eq(note + " → 요청 없음", r.posts, []);
+  }
+  // 토막 구간(시작+8분 ~ 끝-6분)·밤 토막의 세션 날짜
+  const due = (iso, wf) => { const ms = at(iso), t = kst(ms); const g = SEGS[wf].segs.find((x) => segStart(x, t, ms) !== null); return g ? g.s + "~" + g.e : null; };
+  eq("money-rt 11:54 는 오전 토막, 11:55~12:05 는 쉬고(교대), 12:06 부터 오후 토막", [due("2026-12-22T02:54:00Z", "money-rt.yml"), due("2026-12-22T02:57:00Z", "money-rt.yml"), due("2026-12-22T03:05:00Z", "money-rt.yml"), due("2026-12-22T03:06:00Z", "money-rt.yml")], ["07:57~12:00", null, null, "11:58~16:00"]);
+  eq("저녁 토막은 19:54 까지(수집기가 20:00 에 스스로 끝남)", [due("2026-12-22T10:54:00Z", "money-rt.yml"), due("2026-12-22T10:55:00Z", "money-rt.yml"), due("2026-12-22T10:55:00Z", "theme-rt.yml")], ["15:58~20:00", null, null]);
+  eq("관심 100칸 밤 토막: 화 22:00 · 수 00:30 · 수 03:00 · 수 06:54 는 지킴, 수 06:55·07:40 은 아님", ["2026-12-22T13:00:00Z", "2026-12-22T15:30:00Z", "2026-12-22T18:00:00Z", "2026-12-22T21:54:00Z", "2026-12-22T21:55:00Z", "2026-12-22T22:40:00Z"].map((x) => due(x, "watch-rt.yml")), ["20:08~01:45", "20:08~01:45", "01:43~07:00", "01:43~07:00", null, null]);
+  eq("밤 토막의 세션 날짜: 토 03:00(금 밤) 지킴 · 월 03:00(일 밤) 아님 · 12/25(금·휴장) 22:00 아님 · 12/26(토) 03:00(12/25 밤) 아님", [due("2026-12-18T18:00:00Z", "watch-rt.yml"), due("2026-12-20T18:00:00Z", "watch-rt.yml"), due("2026-12-25T13:00:00Z", "watch-rt.yml"), due("2026-12-25T18:00:00Z", "watch-rt.yml")], ["01:43~07:00", null, null, null]);
+  r = await run("2026-12-22T13:00:00Z", { live: [], hist: {} });
+  eq("화 22:00 관심 100칸 밤 토막에 실행 없음 → 다시 출발(끝 01:45)", r.posts, ['watch-rt.yml {"ref":"main","inputs":{"until":"01:45"}}']);
+  // 예약 → 할 일 나누기: */3 은 지금판 감시 + 지킴이, */5 는 지킴이(+15분마다 야간선물 감시), 지킴이가 던져도 앞 감시 결과는 남음
+  const logs = []; const keepLog = console.log; console.log = (l) => logs.push(String(l));
+  S = { live: DAY.map(P) }; posts = [];
+  await worker.scheduled({ cron: "*/3 22-23,0-8 * * *", scheduledTime: at("2026-12-22T01:00:00Z") }, { GH_TOKEN: "x", RT: { fetch: async () => new Response(JSON.stringify({ ts: at("2026-12-22T01:00:00Z") - 5000 })) } });
+  await worker.scheduled({ cron: "*/5 9-21 * * *", scheduledTime: at("2026-12-22T13:05:00Z") }, { GH_TOKEN: "x", RT: { fetch: async () => new Response("null") } });
+  await worker.scheduled({ cron: "*/5 9-21 * * *", scheduledTime: at("2026-12-22T13:15:00Z") }, { GH_TOKEN: "x", RT: { fetch: async () => new Response(JSON.stringify({ ts: at("2026-12-22T13:15:00Z") - 5000 })) } });
+  console.log = keepLog;
+  eq("예약 나누기(3분: 지금판 감시+지킴이 · 5분: 지킴이만 · 15분 칸: 야간선물 감시+지킴이)", logs.map((l) => (l.match(/(지금판 감시|야간선물 감시|토막 지킴이)/) || ["?"])[0]), ["지금판 감시", "토막 지킴이", "토막 지킴이", "야간선물 감시", "토막 지킴이"]);
+  globalThis.fetch = keepFetch; }
