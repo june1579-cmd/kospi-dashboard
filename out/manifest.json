@@ -1,29 +1,29 @@
 {
- "run": "2026-12-22 22:25",
- "tag": "1840",
+ "run": "2026-12-23 08:25",
+ "tag": "0831",
  "kospi_last": "2026-12-22",
  "kofia_last": "2026-12-21",
  "vkospi_last": "2026-12-22",
- "night_last": "2026-12-22",
+ "night_last": "2026-12-23",
  "errors": [],
- "data_line": "정상",
+ "data_line": "주의 1건(야간선물 대조)",
  "health": {
   "오류": 0,
   "정정": 0,
-  "주의": 0,
+  "주의": 1,
   "참고": 0,
   "정상": 15
  },
  "files": {
   "ai_feed": {
-   "sha256": "8b86ec24e5012fbbd4e4f642c2e7324d892daeaeaf9d15652bd688a022e9904d",
-   "bytes": 1958,
+   "sha256": "5b597c7177bff2ee1e885a9451f3536667cff7258ef45bee20ae7740d7afc198",
+   "bytes": 1956,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "7f94c231e4ff9753dd4abe23c12654de39c4c3770abf86a367197093d6b01d82",
-   "bytes": 9119,
-   "last_date": "2026-12-21"
+   "sha256": "a0c1e22663d373afa9cfec367e3f07ee31ec7c97b67a881d5b0979a42e65aeb4",
+   "bytes": 9490,
+   "last_date": "2026-12-22"
   },
   "alarms": {
    "sha256": "3d1fd8efd7b41a6de4eb9608e63a2174973695df5647755ce1911f89bb6d8259",
@@ -36,17 +36,17 @@
    "last_date": "전체"
   },
   "am_daily": {
-   "sha256": "60f1d91113b914678621be09c26b51dbcb6eb47ef0ebbd786151713bdfbdb196",
-   "bytes": 248433,
+   "sha256": "15b8f51b1ffc8e14983b470f33678c1d65ae653253fa3da94e21856ae93bc019",
+   "bytes": 248438,
    "last_date": "2026-12-22"
   },
   "am_now": {
-   "sha256": "0f209ba00344802f877606ec4e244896f8024d95fbe58ce25cba96f1ff1e271a",
-   "bytes": 635,
+   "sha256": "48167afe934993fd54084c228ac05c2cd4cd3355592c5a9908c2175cf8500867",
+   "bytes": 653,
    "last_date": "2026-12-22"
   },
   "am_stats": {
-   "sha256": "0eeec314b872b434f75d35e9738b99da77a0e9ff721fa8fcf17c3ddb7570b3d4",
+   "sha256": "bf261531e5bebe29fc7f55b8cc01fc574b428363c629bd6565b41e5770164f24",
    "bytes": 1262,
    "last_date": "기준일"
   },
@@ -56,7 +56,7 @@
    "last_date": "2026-12-22"
   },
   "buy3": {
-   "sha256": "ec025318f6cbd28c861c7f4307806ba4d173678ca2cad3d66ee262a9b1d24521",
+   "sha256": "2d00875499159e590a156f0aa52a93e7680feda20aee191d4c68a8d7ba3927ae",
    "bytes": 147375,
    "last_date": "2026-11-30"
   },
@@ -136,9 +136,9 @@
    "last_date": "row"
   },
   "fx_daily": {
-   "sha256": "bde707297210874cd2c4fd9edfe4c542e869bce14b7ebf18462ca1461a9bc805",
-   "bytes": 576013,
-   "last_date": "2026-12-21"
+   "sha256": "963c448544ebd3d8eded5579234f2c4a38e180ba215c01eedb596152eb398e8e",
+   "bytes": 576214,
+   "last_date": "2026-12-22"
   },
   "gap_table": {
    "sha256": "bd70e8eccc7fcb9b27e4b3d7a38143a742bdda1a565b0b82612396a52562a8e2",
@@ -146,8 +146,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "88858a179e4d25ac98830dfd9663409930b21b8fde38aece46115d5ca85fc0ee",
-   "bytes": 2112,
+   "sha256": "7be0c8aabf30b60755f6807eee98bb706daca05601aa85ade994abb2cb0c5823",
+   "bytes": 2281,
    "last_date": "ind_lead"
   },
   "ind_now": {
@@ -196,13 +196,13 @@
    "last_date": "2026-12"
   },
   "night_fut": {
-   "sha256": "9dbc3aa7c9dd1aa24675080ba1c4c3504cf094cbd7c3cfdfb30d4fa53ab214d1",
-   "bytes": 54725,
-   "last_date": "2026-12-21"
+   "sha256": "ef89fd409eedf4deedba4b3463d0a31519a4b225da493cd34bfca7f78684135c",
+   "bytes": 54939,
+   "last_date": "2026-12-22"
   },
   "overnight": {
-   "sha256": "7352bb2c6f4ee2c75184ed317105f9bc95bebadb836c9dddc92b49c344a3d935",
-   "bytes": 1182632,
+   "sha256": "1c958c2169b24fe7d0fe0ae1dea3a9cfbcda9aa5a0beac09c7dc63c866936a31",
+   "bytes": 1182630,
    "last_date": "2026-12-21"
   },
   "overnight_stats": {
@@ -256,7 +256,7 @@
    "last_date": "2026-12-15"
   },
   "sell3": {
-   "sha256": "0d551549abefd50149af5b8762dc57d25c440dd182a6bb877feaef558a1443f0",
+   "sha256": "9afc14c62a726a3eb809e0880b145db0debac4272fd1133ed1e697b374c1af0e",
    "bytes": 753614,
    "last_date": "2026-12-22"
   },
@@ -266,7 +266,7 @@
    "last_date": "2026-12-22"
   },
   "trend_champ_rules": {
-   "sha256": "9ef1b8e0d1c4f09c8900dffa11fa356b1dc9cdf446d063d86f8e9b1e9659c461",
+   "sha256": "bc7e6dfd554c2c0be69045bcf253b56ae849da33cab48bc197a06b6c7623c0d0",
    "bytes": 5054,
    "last_date": "2026"
   },
