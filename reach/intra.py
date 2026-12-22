@@ -552,6 +552,8 @@ def run_0810(k, asof=None, late=None):
     if late: st.append(late)
     pm10, n, _ = nx_basket(k, 'NX')
     if pm10 is None or np.isnan(pm10): st.append(f'NXT 프리마켓 시세를 충분히 받지 못함({n}종목) — 과거 중앙값으로 대신')
+    # U-1221-5 ①(2026-12-22 수리): 12/21 야간선물 null 인데 상태 문구가 비어 있었음 — 06:50판과 같은 꼴로 적는다(값·식은 그대로, 모형은 야간선물 칸을 과거 중앙값으로 대신)
+    if dl['night'] is None or (isinstance(dl['night'], float) and np.isnan(dl['night'])): st.append('야간선물 값이 없어 NXT 프리마켓·간밤 S&P500로 계산(야간선물은 과거 중앙값으로 대신)')
     row = pd.DataFrame([dict(pm10=pm10, abs_pm10=abs(pm10) if pm10 == pm10 else np.nan, night=dl['night'], us_on=dl['us_on'], park=dl['park'], **{c: dl.get(c) for c in DCOL})]).astype(float)
     lad = {}
     for I in 'SF':
