@@ -99,9 +99,11 @@ def main():
 
     log(f"돈의 흐름 미국판 실시간 시작 {n0:%Y-%m-%d %H:%M} → {end:%m-%d %H:%M} · 채널 {ch}")
     poll = POLL; err0 = k.errors; call0 = k.calls; t_err = time.time(); last = None; t_hb = t_log = t_ser = 0.0; loops = 0; last_stage = None; vi = 0
+    dead = False                                                       # 2026-12-22: 도는 도중 한국투자에 못 붙게 되면(reach/kis.py dead 표시) 끝 코드 3 → 워크플로가 새 러너로 넘김
     while True:
         t0 = time.time(); now = U.now_ny()
         if not a.once and datetime.now(KST) >= end: break
+        if not a.once and getattr(k, 'dead', False): dead = True; log('한국투자에 붙지 못함 — 조회가 계속 연결 오류 · 수집을 끝내고 새 러너로 넘김(끝 코드 3)'); break
         st, td = S.stage(now); live = bool(td) and U.has_data(st, td, now)
         if st != last_stage: log(f'미국 세션: {S.NAMES.get(st, st)}' + (f' · 거래일 {td}' if td else '') + ('' if live else ' — 분봉이 오지 않는 시간이라 받지 않음')); last_stage = st
         tds = td.isoformat() if td else None
@@ -175,7 +177,7 @@ def main():
                       open(LAST_JSON, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
             log(f"토막 기록: 조회 {k.calls} · 한도 초과 {k.errors}({row['err_pct']}%)")
         except Exception as e: log(f'토막 기록 실패 {type(e).__name__} {str(e)[:80]}')
-    return 0
+    return 3 if dead else 0
 
 
 if __name__ == '__main__':

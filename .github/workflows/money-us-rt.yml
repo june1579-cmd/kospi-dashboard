@@ -18,6 +18,7 @@ on:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
       until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
       test: {description: 'yes 면 시험 채널(moneyus-test)로만 보내고 기록을 남기지 않음', default: 'no'}
+      moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 넘긴 횟수(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
 permissions:
   actions: write
   contents: write
@@ -47,14 +48,37 @@ jobs:
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
           UNTIL: ${{ github.event.inputs.until }}
           TEST: ${{ github.event.inputs.test }}
+          GH_TOKEN: ${{ github.token }}      # 새 러너로 넘길 때만 씀(2026-12-22)
         run: |
           HM=$((10#$(date +%H%M))); U="$UNTIL"
           if [ -z "$U" ]; then
             if [ "$HM" -ge 2000 ]; then U=00:10; elif [ "$HM" -lt 410 ]; then U=04:10; elif [ "$HM" -lt 800 ]; then U=08:00; else echo "한국 낮(08:00~20:00)에는 돌지 않음 — 끝"; exit 0; fi
           fi
           X=""; [ "$TEST" = "yes" ] && X="--test"
+          # 2026-12-22 사용자 지시("모든 대시보드 실시간 작업들이 멈추지 않도록 … 보완"): 이 수집기도 한국투자 키로 조회하는데 연결 확인이 없었음. 다른 실시간 수집과 같은 틀 —
+          # 시작 때 TCP 연결만 확인(API 호출·토큰 없음) → 안 되면 같은 작업을 새 러너로 넘기고(네 번까지, moved = 넘긴 횟수) 이 실행은 수집 없이 끝낸다. 네 번 넘겨받은 마지막 실행·넘기기 실패는 그대로 수집.
+          MV="${{ github.event.inputs.moved }}"; case "$MV" in "") HOP=0 ;; yes|mid) HOP=1 ;; *[!0-9]*) HOP=4 ;; *) HOP=$MV ;; esac
+          [ "$HOP" -ge 4 ] && export KIS_DEADWATCH_OFF=1
+          if [ "$TEST" != yes ] && ! python reach/netcheck.py --tries 4; then
+            if [ "$HOP" -lt 4 ]; then
+              if gh workflow run money-us-rt.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="${{ github.event.schedule || github.event.inputs.slot }}" -f until="$U" -f moved=$((HOP + 1)); then
+                echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김 — 이 실행은 수집 없이 끝남"; exit 0
+              fi
+              echo "::warning::새 러너로 넘기기 실패 — 이 러너에서 그대로 수집"
+            fi
+            echo "::warning::한국투자 연결 확인 실패 — 그대로 수집"
+          fi
           # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(money-rt·usx-rt·rtrelay-deploy 와 같은 식) — 찍지 않는다
-          RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python money_us/rt.py --until "$U" $X
+          # 2026-12-22: 도는 도중 한국투자 조회가 약 10분 내내 대부분 연결 오류면 수집기가 3 으로 끝남 → 같은 끝 시각으로 새 러너에 넘김(끝까지 5분 안 남으면 넘기지 않음 — 다음 토막이 이어받음).
+          rc=0
+          RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python money_us/rt.py --until "$U" $X || rc=$?
+          if [ "$rc" = 3 ]; then
+            L=$(( (10#${U%%:*} * 60 + 10#${U##*:} - (10#$(date +%H) * 60 + 10#$(date +%M)) + 1440) % 1440 ))
+            if [ "$L" -le 5 ] || [ "$L" -gt 720 ]; then echo "::warning::도는 도중 한국투자 조회가 계속 실패 — 끝 시각($U)이 가까워 넘기지 않음(다음 토막이 이어받음)"
+            elif [ "$HOP" -lt 4 ] && [ "$TEST" != yes ] && gh workflow run money-us-rt.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="${{ github.event.schedule || github.event.inputs.slot }}" -f until="$U" -f moved=$((HOP + 1)); then
+              echo "::warning::도는 도중 한국투자 조회가 계속 실패해 새 러너로 넘김(끝 $U · $((HOP + 1))번째 넘김)"
+            else echo "::error::도는 도중 한국투자 조회가 계속 실패 — 넘기지 못함(넘기기 실패)"; exit 1; fi
+          elif [ "$rc" != 0 ]; then exit "$rc"; fi
       - name: 토막 기록 저장(money_us/data/rt_log.csv · rt_last.json)
         if: ${{ always() && github.event.inputs.test != 'yes' }}
         run: |
