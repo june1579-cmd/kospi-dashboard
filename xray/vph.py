@@ -21,6 +21,8 @@ src: live   = 수집 작업이 그날 실시간으로 쌓아 화면에 보인 �
     {p 최다 거래 값, t 그 값이 최다 거래가 된 체결의 거래소 시각 HHMMSS(그 뒤로 그날 끝까지 최다), n 그날 바뀐 횟수, src}
     — live 는 수집 작업 표(vpa·vp)의 pk, 그 밖은 xray/fxfill.py 가 그날 통합 원문 체결을 같은 계산(rt.vp_add)으로 다시 쌓아 넣음(put_pk).
     화면은 p 가 그날 표의 최다 거래 값과 같을 때만 시각을 보임(다르면 '확인 불가').
+  · a20 = 그 날 앞 20거래일 하루 평균 거래량 {v 주, n 20, from·to YYYYMMDD}(2026-12-23 사용자 "매수 매도 최다거래 % 추가 표시 전 20거래일 일 평균 거래량 계산")
+    — 수집 작업 전체 표(vpa)의 dv(기간별 시세 날마다 거래량 — 통합이면 KRX+넥스트레이드)로 셈. 저장 때 그날 것, 그리고 a20 이 없는 지난 날도 dv 가 덮는 만큼 채움.
   · px = 그날 가격 선(2026-12-16 사용자 "다른 날짜를 선택하면 날짜 별로 그래프를 그려") — 판의 오늘 선과 같은 꼴 {x0, x1, t0, s, b 전날 종가, v 2분 눈금 등락(만분율) 차이}.
     live 는 중계의 오늘 선(sa 글) 그대로, 다시 돌린 날은 체결 원문의 분별 마지막 체결가 + 원문 첫 체결 줄의 (체결가 − 전일 대비)로 전날 종가.
 
@@ -138,6 +140,7 @@ class Store:
         new.update(ac=it.get('ac'), fr=it.get('fr'), src=src, at=datetime.now(KST).strftime('%Y-%m-%d %H:%M'))
         if it.get('th'): new['th'] = it['th']
         pkn = dict(it['pk'], src=it['pk'].get('src') or src) if isinstance(it.get('pk'), dict) and it['pk'].get('p') is not None else None   # 2026-12-22 최다 거래가 된 때
+        a20 = dv_avg(it.get('dv'), day)                                                                                # 2026-12-23 전 20거래일 하루 평균 거래량
         # 2026-12-17 가격 선 고르기 — 원문 체결로 만든 선(px.src='trade')이 수집 작업 화면 선(sa: 체결 전에도 시세 조회 값으로 점을 찍어
         #   장 전 구간이 전날 종가로 채워짐)보다 우선. 둘 다 같은 종류면 새 것.
         pin = it.get('px') if isinstance(it.get('px'), dict) and it['px'].get('v') and it['px'].get('b') else None
@@ -162,11 +165,13 @@ class Store:
                 if px: new['px'] = px
                 k_ = pick_pk(new, pkn, old.get('pk'))
                 if k_: new['pk'] = k_
-                if all(old.get(k) == new.get(k) for k in ARR) and old.get('src') == keep and old.get('px') == new.get('px') and old.get('pk') == new.get('pk'): return 'same'
+                if a20 or old.get('a20'): new['a20'] = a20 or old['a20']
+                if all(old.get(k) == new.get(k) for k in ARR) and old.get('src') == keep and old.get('px') == new.get('px') and old.get('pk') == new.get('pk') and old.get('a20') == new.get('a20'): return 'same'
         if old and old.get('fx') and not new.get('fx'): new['fx'] = old['fx']          # 2026-12-18 추이는 따로 합침(put_fx) — 칸을 새로 써도 남김
         if not new.get('pk'):                                                           # 2026-12-22 최다 거래가 된 때 — 칸을 새로 써도 남김
             k_ = pick_pk(new, pkn, (old or {}).get('pk'))
             if k_: new['pk'] = k_
+        if not new.get('a20') and (a20 or (old or {}).get('a20')): new['a20'] = a20 or old['a20']   # 2026-12-23
         f['days'][day] = new; self.changed.add(c); return 'put'
 
     def put_fx(self, c, day, fx):
@@ -177,6 +182,16 @@ class Store:
         m = fx_merge(d.get('fx'), fx) if d.get('fx') else fx
         if m == d.get('fx'): return 'same'
         d['fx'] = m; self.changed.add(c); return 'fx'
+
+    def put_a20(self, c, dv):
+        """2026-12-23 a20 이 없는 날 모두(dv 가 그 날 앞 20거래일을 덮을 때만) — 바뀐 날 수"""
+        n = 0
+        for day, d in (self.code(c)['days'] or {}).items():
+            if d.get('a20') or not d.get('p'): continue
+            a = dv_avg(dv, day)
+            if a: d['a20'] = a; n += 1
+        if n: self.changed.add(c)
+        return n
 
     def put_pk(self, c, day, pk):
         """2026-12-22 그날 칸(이미 있는 날만)에 최다 거래가 된 때(원문으로 다시 계산한 값) — 수집 작업이 적은 값(live)이 그날 표의 최다 거래 값과 같고
@@ -218,6 +233,15 @@ class Store:
         return len(self.changed), days
 
 
+def dv_avg(dv, day, n=20):
+    """그 날(YYYY-MM-DD) 앞 n 거래일 하루 평균 거래량 {v, n, from, to}(watch/rt.py dv_avg 와 같음) — 날이 모자라면 None"""
+    try:
+        ds = str(day).replace('-', ''); xs = [(dd, v) for dd, v in zip(dv['d'], dv['v']) if dd < ds and v and v > 0][-n:]
+        if len(xs) < n: return None
+        return {'v': round(sum(v for _, v in xs) / n), 'n': n, 'from': xs[0][0], 'to': xs[-1][0]}
+    except (TypeError, KeyError, ValueError): return None
+
+
 def pick_pk(rows, *cands):
     """2026-12-22 최다 거래가 된 때 고르기 — 앞에 준 것부터, 그날 표의 최다 거래 값과 맞고 시각을 아는 것 → 없으면 처음 것"""
     ks = [k for k in cands if isinstance(k, dict) and k.get('p') is not None]
@@ -239,7 +263,7 @@ def row_poc(it):
 def snapshot(store):
     """중계가 기억한 오늘 표(vpa 전부 + vp 고른 종목) → live"""
     j = get(f'/last?ch={CH}'); n = defaultdict(int); q = j.get('q') or {}; pa = q.get('pa') or {}
-    sx = j.get('sx') if isinstance(j.get('sx'), dict) else {}; sxi = sx.get('items') or {}; nfx = defaultdict(int)
+    sx = j.get('sx') if isinstance(j.get('sx'), dict) else {}; sxi = sx.get('items') or {}; nfx = defaultdict(int); na20 = 0
     if sx and time.time() * 1000 - (sx.get('ts') or 0) > 26 * 3600e3: sxi = {}
     for c, v in ((((q.get('st') or {}).get('xb') or {}).get('advv')) or {}).items(): store.note_adv(c, v, q.get('date'))
     for c, v in (q.get('xf') or {}).items():
@@ -255,8 +279,9 @@ def snapshot(store):
             if sa.get('date') == m['date'] and isinstance(sx_, dict) and sx_.get('v') and sx_.get('b'): it['px'] = {k: sx_.get(k) for k in ('x0', 'x1', 't0', 's', 'b', 'v')}
             n[store.put(c, m['date'], it, 'live')] += 1
             if isinstance(sxi.get(c), dict): nfx[store.put_fx(c, m['date'], fx_day(sxi[c], m['date']))] += 1
+            if it.get('dv'): na20 += store.put_a20(c, it['dv'])      # 2026-12-23 지난 날 a20 채우기
         log(key, m.get('date'), m.get('at'), '종목', len(m.get('items') or {}))
-    log('저장(live)', dict(n), '· 추이(fx)', dict(nfx)); return n
+    log('저장(live)', dict(n), '· 추이(fx)', dict(nfx), '· 지난 날 20거래일 평균 채움', na20); return n
 
 
 # ───────────────────────── 다시 돌리기 ─────────────────────────
@@ -517,6 +542,16 @@ def selftest():
        and st2.code('X')['days']['2026-12-21']['pk']['q'] == 0.533, f"원문 거래량이 표와 다르면(원문 빠짐) 시각 모름 {st2.code('X')['days']['2026-12-21']['pk']}")
     ok(st2.put_pk('X', '2026-12-21', {'p': 101, 't': '093001', 'n': 2, 'src': 'replay', 'tv': 75}) == 'pk' and st2.code('X')['days']['2026-12-21']['pk'] == {'p': 101, 't': '093001', 'n': 2, 'src': 'replay', 'q': 1.0},
        f"거래량이 맞으면 시각 {st2.code('X')['days']['2026-12-21']['pk']}")
+    # 2026-12-23 전 20거래일 하루 평균 거래량(a20)
+    st3 = Store(tempfile.mkdtemp()); dvx = {'d': [f'2026{m:02d}{dd:02d}' for m in (10, 11, 12) for dd in range(1, 29) if f'2026{m:02d}{dd:02d}' < '20261221'], 'v': []}
+    dvx['v'] = [1000 + i for i in range(len(dvx['d']))]
+    a5 = dict(a1, dv=dvx, pk={'p': 101, 't': '093000', 'n': 2})
+    ok(st3.put('X', '2026-12-21', a5, 'live') in ('put', 'same') and st3.code('X')['days']['2026-12-21']['a20'] == {'v': round(sum(dvx['v'][-20:]) / 20), 'n': 20, 'from': dvx['d'][-20], 'to': dvx['d'][-1]},
+       f"저장 때 그날 앞 20거래일 평균 {st3.code('X')['days']['2026-12-21'].get('a20')}")
+    st3.put('X', '2026-12-01', dict(a1), 'live'); st3.put('X', '2026-10-02', dict(a1), 'live')
+    ok(st3.put_a20('X', dvx) == 1 and st3.code('X')['days']['2026-12-01']['a20']['to'] == '20261128' and 'a20' not in st3.code('X')['days']['2026-10-02'], 'a20 없는 지난 날 채움(앞 20거래일이 모자란 날은 비움)')
+    ok(st3.put('X', '2026-12-21', dict(a1, v=[5, 61, 10]), 'live') == 'put' and st3.code('X')['days']['2026-12-21'].get('a20', {}).get('n') == 20, 'dv 없는 글로 다시 저장해도 a20 남음')
+    ok(dv_avg(None, '2026-12-21') is None and dv_avg({'d': ['20261201'], 'v': [5]}, '2026-12-21') is None, '날이 모자라면 없음')
     print(f'{sum(R)}/{len(R)}'); return 0 if all(R) else 1
 
 

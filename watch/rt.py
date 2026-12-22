@@ -1143,6 +1143,36 @@ def xs_load():
     log(f'세력 기준 v{v}: 종목별 설정 {len(xs)}개 · 실시간 관리 목록 {len(rt_["list"])}종목 · 뺀 등록 {len(rt_["off"])}' + (' (처음)' if first else ''))
 
 
+# 2026-12-23 사용자 "매수 매도 최다거래 % 추가 표시 전 20거래일 일 평균 거래량 계산 몇% 매수 매도 최다거래 표기 추가"
+#   날마다 거래량(기간별 시세 acml_vol — 통합 UN 이면 KRX+넥스트레이드, 판의 체결과 같은 범위) 최근 85날을 매물대 전체 표(vpa) items 의 dv 로 보냄
+#   → 화면이 날마다 '그 날 앞 20거래일 하루 평균 거래량'을 셈(날짜별 기록 vph 는 그날 값 a20 으로 저장). 거래량 0(거래 정지)인 날은 뺌. 탈이 나도 평균 거래대금은 그대로.
+DV_KEEP = 85
+
+
+def dv_rows(o2, z):
+    try:
+        zs = z.strftime('%Y%m%d'); xs = sorted((str(x.get('stck_bsop_date')), fnum(x.get('acml_vol'))) for x in o2 if x.get('stck_bsop_date'))
+        xs = [(dd, v) for dd, v in xs if dd <= zs and v and v > 0][-DV_KEEP:]
+        return {'d': [dd for dd, _ in xs], 'v': [round(v) for _, v in xs]} if xs else None
+    except Exception: return None
+
+
+def dv_avg(dv, day, n=20):
+    """그 날(YYYY-MM-DD) 앞 n 거래일 하루 평균 거래량 {v, n, from, to} — 날이 모자라면 None"""
+    try:
+        ds = str(day).replace('-', ''); xs = [(dd, v) for dd, v in zip(dv['d'], dv['v']) if dd < ds and v and v > 0][-n:]
+        if len(xs) < n: return None
+        return {'v': round(sum(v for _, v in xs) / n), 'n': n, 'from': xs[0][0], 'to': xs[-1][0]}
+    except Exception: return None
+
+
+def dv_out(c):
+    try:
+        a = (XB.adv or {}).get(c) or {}
+        return dict(a['dv'], mk=a.get('mk')) if a.get('dv') else None
+    except Exception: return None
+
+
 def month_back(d):
     """같은 날짜의 한 달 전(그 달에 없는 날이면 그 달 끝날)"""
     y, mo = (d.year, d.month - 1) if d.month > 1 else (d.year - 1, 12)
@@ -1321,15 +1351,23 @@ class XRBoard(XRLive):
     def adv_fetch(self, k, c, d):
         ds = d.isoformat(); n_, _ = self.adv_try.get((c, ds), (0, 0.0)); self.adv_try[(c, ds)] = (n_ + 1, time.time())
         a, z = month_back(d), d - timedelta(days=1)
+        # 2026-12-23 사용자 "매수 매도 최다거래 % 추가 표시 전 20거래일 일 평균 거래량 계산" — 같은 한 번 조회를 140일 앞부터로 넓혀(가장 최근 날부터 최대 100날 —
+        #   2026-12-23 시험 watch/probe_dv.py 로 확인) 날마다 거래량(acml_vol)도 받음. 평균 거래대금(adv)은 예전과 같은 한 달 범위로만 셈(값 그대로).
+        a2 = d - timedelta(days=140)
         for mk in ('UN', 'J'):                    # 통합(KRX+넥스트레이드) 먼저 — 판의 호가·체결과 같은 범위. 안 되면 KRX
-            r = k.get(Q + 'inquire-daily-itemchartprice', 'FHKST03010100', {'FID_COND_MRKT_DIV_CODE': mk, 'FID_INPUT_ISCD': c, 'FID_INPUT_DATE_1': a.strftime('%Y%m%d'),
+            r = k.get(Q + 'inquire-daily-itemchartprice', 'FHKST03010100', {'FID_COND_MRKT_DIV_CODE': mk, 'FID_INPUT_ISCD': c, 'FID_INPUT_DATE_1': a2.strftime('%Y%m%d'),
                                                                            'FID_INPUT_DATE_2': z.strftime('%Y%m%d'), 'FID_PERIOD_DIV_CODE': 'D', 'FID_ORG_ADJ_PRC': '0'}, tries=1)
             if r.get('rt_cd') != '0': continue
-            rows = {str(x.get('stck_bsop_date')): fnum(x.get('acml_tr_pbmn')) for x in (r.get('output2') or []) if isinstance(x, dict) and x.get('stck_bsop_date')}
+            o2 = [x for x in (r.get('output2') or []) if isinstance(x, dict) and x.get('stck_bsop_date')]
+            rows = {str(x.get('stck_bsop_date')): fnum(x.get('acml_tr_pbmn')) for x in o2}
             vals = [v for dd, v in rows.items() if a.strftime('%Y%m%d') <= dd <= z.strftime('%Y%m%d') and v and v > 0]
             if vals:
-                with self.lk: self.adv[c] = {'day': ds, 'adv': sum(vals) / len(vals), 'n': len(vals), 'mk': mk, 'from': a.isoformat(), 'to': z.isoformat()}
-                log(f'평균 거래대금 {c} {sum(vals) / len(vals) / 1e8:,.1f}억 ({len(vals)}일 · {"통합" if mk == "UN" else "KRX"})'); return True
+                dv = dv_rows(o2, z)
+                with self.lk: self.adv[c] = {'day': ds, 'adv': sum(vals) / len(vals), 'n': len(vals), 'mk': mk, 'from': a.isoformat(), 'to': z.isoformat(), 'dv': dv}
+                a20 = dv_avg(dv, ds)
+                log(f'평균 거래대금 {c} {sum(vals) / len(vals) / 1e8:,.1f}억 ({len(vals)}일 · {"통합" if mk == "UN" else "KRX"})'
+                    + (f' · 전 20거래일 하루 평균 거래량 {a20["v"]:,}주({a20["from"]}~{a20["to"]})' if a20 else f' · 날마다 거래량 {len((dv or {}).get("d") or [])}날'))
+                return True
         return False
 
     def status(self):
@@ -1776,6 +1814,9 @@ def build_vp(all_=False):
             ps = sorted(t, reverse=True); g = lambda p_, k: round((pb.get(float(p_)) or (0.0, 0.0))[k])
             items[c] = {'p': ps, 'v': [round(t[p_][0]) for p_ in ps], 'b': [round(t[p_][1]) for p_ in ps], 's': [round(t[p_][2]) for p_ in ps],
                         'fb': [g(p_, 0) for p_ in ps], 'fs': [g(p_, 1) for p_ in ps], 'ac': round(VP['ac'].get(c) or 0) or None, 'fr': VP['fr'].get(c), 'pk': pk_out(c)}
+            if all_:                         # 2026-12-23 날마다 거래량(전 20거래일 평균 거래량 계산용) — 전체 표(120초)에만
+                dv = dv_out(c)
+                if dv: items[c]['dv'] = dv
     m = {'type': 'vpa' if all_ else 'vp', 'v': 1, 'id': JOB_ID, 'ts': int(time.time() * 1000), 'date': d, 'at': now().strftime('%H:%M:%S'), 'items': items}
     return m, json.dumps(m, ensure_ascii=False, separators=(',', ':'))
 
