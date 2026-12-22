@@ -22,6 +22,7 @@ on:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
       mode: {description: 'live / final / test', default: 'test'}
       until: {description: 'live 일 때 끝낼 시각(HH:MM)', default: '15:47'}
+      moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 yes(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
 permissions:
   actions: write       # 깨우기 중복 확인이 늦게 온 예약 실행을 스스로 취소
   contents: write
@@ -56,6 +57,7 @@ jobs:
           git clone -q --depth 1 -b opt-live "$U" _ol 2>/dev/null || { mkdir -p _ol && git -C _ol init -q && git -C _ol remote add origin "$U"; }
       - name: 옵션 행사가별 받기
         env:
+          GH_TOKEN: ${{ github.token }}      # 새 러너로 넘길 때만 씀(2026-12-22)
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
         run: |
@@ -66,6 +68,18 @@ jobs:
             '20 7 * * 1-5')  M=final ;;
           esac
           M="${M:-test}"; U="${U:-15:47}"
+          # 2026-12-22 사용자 지시('문제는 해결'): 러너 한 대가 한국투자에 못 붙는 일이 되풀이됨(12/18 아침 판 · 12/21 돈의 흐름·관심 100칸 원문 4시간·종목 패턴 저녁).
+          # money-rt(U-1221-6)·intraday-flow(U-1218-2)와 같은 식: 시작 때 TCP 연결만 확인(API 호출·토큰 없음) → 안 되면 같은 작업을 새 러너로 한 번만 넘기고(같은 예약 식·끝 시각)
+          # 이 실행은 수집 없이 끝낸다. 넘겨받은 실행(moved=yes)은 다시 넘기지 않고 그대로 수집. 넘기기가 안 되면 지금처럼 그대로 수집 — 조회 간격·호출 수·접속 수는 그대로.
+          if [ "$M" != test ] && ! python reach/netcheck.py --tries 4; then
+            if [ "${{ github.event.inputs.moved }}" != yes ]; then
+              if gh workflow run opt-live.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="$S" -f mode="$M" -f until="$U" -f moved=yes; then
+                echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김 — 이 실행은 수집 없이 끝남"; exit 0
+              fi
+              echo "::warning::새 러너로 넘기기 실패 — 이 러너에서 그대로 수집"
+            fi
+            echo "::warning::한국투자 연결 확인 실패 — 그대로 수집"
+          fi
           # 중계 키는 KIS 비밀에서 한쪽으로만 계산(money-rt·intraday-flow 와 같은 식) — 찍지 않는다
           if [ "$M" = "test" ]; then R=""; K=""; else R="https://kospi-rt-relay.june1579.workers.dev"; K="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")"; fi
           RT_RELAY_URL="$R" RT_RELAY_KEY="$K" python fo/opt_live.py --mode "$M" --until "$U" --repo "$( [ "$M" = test ] && echo '' || echo _ol )"

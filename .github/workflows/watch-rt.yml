@@ -25,6 +25,7 @@ on:
       task: {description: 'run · master · open_edit(비밀번호 없이 편집) · lock_edit(다시 비밀번호) · reset_pin · reset_rt_pin(41칸 관리 비밀번호 지우기)', default: 'run'}
       until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
       ch: {description: '중계 채널(시험할 때만 watch-test 등)', default: 'watch'}
+      moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 yes(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
 permissions:
   actions: write
   contents: write
@@ -119,6 +120,18 @@ jobs:
           WATCH_NO_WS: ${{ (github.event.inputs.ch || 'watch') != 'watch' && '1' || '' }}   # 시험 채널은 모의 키 웹소켓을 쓰지 않음(운영 수집기 접속과 겹치지 않게) — 2026-12-10
           GH_TOKEN: ${{ github.token }}      # 목표가 알림 → 워크플로 watch-alert(카카오톡) 부르기 — 2026-12-10
         run: |
+          # 2026-12-22 사용자 지시('문제는 해결'): 러너 한 대가 한국투자에 못 붙는 일이 되풀이됨(12/18 아침 판 · 12/21 돈의 흐름·관심 100칸 원문 4시간·종목 패턴 저녁).
+          # money-rt(U-1221-6)·intraday-flow(U-1218-2)와 같은 식: 시작 때 TCP 연결만 확인(API 호출·토큰 없음) → 안 되면 같은 작업을 새 러너로 한 번만 넘기고(같은 예약 식·끝 시각)
+          # 이 실행은 수집 없이 끝낸다. 넘겨받은 실행(moved=yes)은 다시 넘기지 않고 그대로 수집. 넘기기가 안 되면 지금처럼 그대로 수집 — 조회 간격·호출 수·접속 수는 그대로.
+          if [ "$WATCH_CH" = watch ] && ! { python reach/netcheck.py --tries 4 && { [ "${{ steps.slot.outputs.mode }}" != day ] || python reach/netcheck.py --tries 4 --host openapivts.koreainvestment.com --port 29443; }; }; then
+            if [ "${{ github.event.inputs.moved }}" != yes ]; then
+              if gh workflow run watch-rt.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="${{ github.event.schedule || github.event.inputs.slot }}" -f until="${{ steps.slot.outputs.until }}" -f moved=yes; then
+                echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김 — 이 실행은 수집 없이 끝남"; exit 0
+              fi
+              echo "::warning::새 러너로 넘기기 실패 — 이 러너에서 그대로 수집"
+            fi
+            echo "::warning::한국투자 연결 확인 실패 — 그대로 수집"
+          fi
           # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(money-rt·night-rt·rtrelay-deploy 와 같은 식) — 찍지 않는다
           RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" \
             python watch/rt.py --mode "${{ steps.slot.outputs.mode }}" ${{ steps.slot.outputs.from && format('--from {0}', steps.slot.outputs.from) || '' }} --until "${{ steps.slot.outputs.until }}" --out _wout
