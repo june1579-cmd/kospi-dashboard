@@ -1,24 +1,29 @@
 {
- "built": "2026-12-22 15:45 KST",
- "date": "2026-12-18",
+ "built": "2026-12-22 21:46 KST",
+ "date": "2026-12-22",
  "rule": "앞 = 고친 날까지 10거래일, 뒤 = 고친 다음 거래일부터 10거래일(고정 — 건수가 적어도 숫자를 냄, 뒤 10거래일이 다 차기 전에는 재는 중). 같음 = 적중 차이 1%p 안 · 수집 지표 차이 5% 안. 묻힘 = 끝나지 않은 채 7일 넘게 그대로. 이 식은 잠겨 있어 연구소가 고치지 못합니다.",
- "line": "넘긴 일 21건(끝 16·처리 중 1·대기 1·승인 대기 3 · 끝날 때까지 평균 1.8일 · 묻힘 1) · 실험 13건(통과·보류 9·반영 4) · 고친 뒤 전후 10건(재는 중 5·아직 안 고침 5)",
- "short": "넘긴 일 21(끝 16·묻힘 1) · 실험 13(반영 4) · 고친 뒤 나아짐 0/잰 것 0",
+ "line": "넘긴 일 21건(끝 18·처리 중 1·승인 대기 2 · 끝날 때까지 평균 1.9일 · 묻힘 2) · 실험 13건(통과·보류 8·반영 5) · 고친 뒤 전후 10건(재는 중 5·아직 안 고침 5)",
+ "short": "넘긴 일 21(끝 18·묻힘 2) · 실험 13(반영 5) · 고친 뒤 나아짐 0/잰 것 0",
  "handoffs": {
   "n": 21,
   "states": {
-   "끝": 16,
+   "끝": 18,
    "처리 중": 1,
-   "승인 대기": 3,
-   "대기": 1
+   "승인 대기": 2
   },
-  "avg_days": 1.8,
-  "days_n": 13,
+  "avg_days": 1.9,
+  "days_n": 14,
   "buried": [
    {
     "id": "J-1209-L1",
     "to": "예측 검증단",
     "title": "통합 결론 아침판 — 야간선물·간밤 S&P500 을 5칸 대신 연속값으로 읽기(칸 경계에서 방향이 뒤집힘)",
+    "open_days": 12
+   },
+   {
+    "id": "U-1214-4",
+    "to": "운영 대기열",
+    "title": "새 웹판 '한번에 보기'(docs/all/)는 판이 아님 — 연구소 대상 목록에 '판이 아님'으로 적기(승인 요청)",
     "open_days": 8
    }
   ],
@@ -79,15 +84,15 @@
       "avg": 1133.0
      },
      "after": {
-      "days": 7,
-      "n": 7,
-      "avg": 3634.0
+      "days": 9,
+      "n": 9,
+      "avg": 2997.0
      },
-     "diff": 2501.0,
+     "diff": 1864.0,
      "from": "2026-11-26",
-     "to": "2026-12-18",
+     "to": "2026-12-22",
      "fixed": "2026-12-09",
-     "after_days": 7
+     "after_days": 9
     }
    },
    {
@@ -150,7 +155,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 8,
+    "open_days": 12,
     "fixed": null,
     "measure": {
      "type": "cell",
@@ -236,7 +241,7 @@
     "note": "12-10 몫 대체 실행(12-11 00:15 무렵 넘김). 12-10 x 4,688초 · prog 4,014초, 12:40 에 끝. 다른 커밋이 같은 가지에 들어오는 날에만 차이가 보임(다음은 2027-03 만기 주간).",
     "effect": {
      "state": "재는 중",
-     "sofar": "같음",
+     "sofar": "나아짐",
      "type": "rt",
      "label": "선물 미결제·투자자 수급(약 5초) 끊김 합계(초)",
      "before": {
@@ -245,15 +250,15 @@
       "avg": 2724.0
      },
      "after": {
-      "days": 3,
-      "n": 3,
-      "avg": 2726.0
+      "days": 5,
+      "n": 5,
+      "avg": 1942.6
      },
-     "diff": 2.0,
+     "diff": -781.4,
      "from": "2026-12-02",
-     "to": "2026-12-18",
+     "to": "2026-12-22",
      "fixed": "2026-12-15",
-     "after_days": 3
+     "after_days": 5
     }
    },
    {
@@ -370,7 +375,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 4,
+    "open_days": 8,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -405,7 +410,7 @@
     "note": "총괄(Opus 5.5). 12-14 6,423초 · 30초 넘는 멈춤 115번(원기록). 기대 1,200초 아래",
     "effect": {
      "state": "재는 중",
-     "sofar": null,
+     "sofar": "나아짐",
      "type": "rt",
      "label": "선물 수급(약 5초) 기록 — 하루 동안 60초 넘게 끊긴 시간의 합(초, 날마다 있는 09:06~09:12 쉼 포함)",
      "before": {
@@ -414,15 +419,15 @@
       "avg": 2960.1
      },
      "after": {
-      "days": 0,
-      "n": 0,
-      "avg": null
+      "days": 2,
+      "n": 2,
+      "avg": 767.5
      },
-     "diff": null,
+     "diff": -2192.6,
      "from": "2026-12-07",
-     "to": null,
+     "to": "2026-12-22",
      "fixed": "2026-12-20",
-     "after_days": 0
+     "after_days": 2
     }
    },
    {
@@ -464,7 +469,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 2,
+    "open_days": 6,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -480,15 +485,15 @@
     "id": "J-1217-L1",
     "to": "예측 검증단",
     "date": "2026-12-17",
-    "state": "대기",
-    "status": "ready",
+    "state": "끝",
+    "status": "tested_fail",
     "kind": "모형",
     "board": "fo",
     "title": "선물옵션 코스피200 개장 직후 판(k200o) 고점·저점 범위가 이미 본 고가·저가를 쓰지 않음 — 본 값으로 끝 맞추기 / 남은 장 분포로 다시 내기",
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 1,
+    "open_days": null,
     "fixed": null,
     "measure": {
      "type": "cell",
@@ -526,7 +531,7 @@
     "note": "총괄(Opus 5.5). 근거: 실행 50211966292 guard 로그 '예약 45 23 * * 0-4 … 181분 늦게 옴' · 50215713521 created 12:15:15 · cfclock/worker.js flowRunning 51~60줄",
     "effect": {
      "state": "재는 중",
-     "sofar": null,
+     "sofar": "나빠짐",
      "type": "rt",
      "label": "선물 체결 1초 가장 긴 끊김 — 오전·오후 교대 빈틈(평소 96~120초)",
      "before": {
@@ -535,31 +540,31 @@
       "avg": 101.8
      },
      "after": {
-      "days": 0,
-      "n": 0,
-      "avg": null
+      "days": 2,
+      "n": 2,
+      "avg": 120.5
      },
-     "diff": null,
+     "diff": 18.7,
      "from": "2026-12-07",
-     "to": null,
+     "to": "2026-12-22",
      "fixed": "2026-12-20",
-     "after_days": 0
+     "after_days": 2
     }
    },
    {
     "id": "U-1220-11",
     "to": "운영 대기열",
     "date": "2026-12-20",
-    "state": "승인 대기",
-    "status": "needs_approval",
+    "state": "끝",
+    "status": "done",
     "kind": "채점 기록",
     "board": "lab",
     "title": "수집 재기(lab/rt_speed.py) 보류 실험 넷을 한 가지로 합친 lab/20261220-rt-speed-all 반영 여부(승인 요청) — 1/4 전에",
     "auto": false,
-    "done": null,
-    "days": null,
-    "open_days": -2,
-    "fixed": null,
+    "done": "2026-12-22",
+    "days": 2,
+    "open_days": null,
+    "fixed": "2026-12-22",
     "measure": {
      "type": "none",
      "why": "연구소 재기 식을 고치는 일 — 반영 뒤 12-18·12-15 를 다시 계산한 rt_history 줄이 미리 적은 숫자(notes/weekly-2026-12-20.md)와 같은지로 확인"
@@ -623,7 +628,7 @@
      "before": {
       "days": 10,
       "n": 10,
-      "avg": 0.0
+      "avg": 1440.0
      },
      "after": {
       "days": 0,
@@ -631,7 +636,7 @@
       "avg": null
      },
      "diff": null,
-     "from": "2026-12-07",
+     "from": "2026-12-09",
      "to": null,
      "fixed": "2026-12-22",
      "after_days": 0
@@ -650,8 +655,8 @@
  "experiments": {
   "n": 13,
   "states": {
-   "반영": 4,
-   "통과·보류": 9
+   "반영": 5,
+   "통과·보류": 8
   },
   "rows": [
    {
@@ -768,7 +773,7 @@
     "id": "lab/20261220-rt-speed-all",
     "at": "2026-12-20 18:36 KST",
     "verdict": "held",
-    "state": "통과·보류",
+    "state": "반영",
     "kind": "채점 기록",
     "files": [
      "lab/rt_speed.py"
@@ -809,8 +814,8 @@
   }
  },
  "calendar": {
-  "n": 18,
+  "n": 20,
   "first": "2026-11-25",
-  "last": "2026-12-18"
+  "last": "2026-12-22"
  }
 }
