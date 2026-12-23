@@ -282,9 +282,31 @@ dialog.wd .xsr label{display:inline-flex;align-items:center;white-space:nowrap}d
 dialog.wd .xsr button{font-size:12px;padding:2px 9px;min-height:28px}
 @media (max-width:640px){dialog.wd .xsal{grid-template-columns:1fr}}
 @media (max-width:640px){dialog.wd{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:14px 14px 0 0;max-height:88vh}dialog.wd .big b{font-size:24px}}
+/* 2026-12-23 사용자 "자세히 창 여러개 띠우기 기능 추가" — 띄운 자세히 창(같은 화면을 자세히 창만으로 담은 틀) */
+dialog.wd .hdb{display:flex;gap:6px;flex:none}
+body.embed{background:var(--panel)}body.embed>:not(#d-det){display:none!important}
+body.embed dialog.wd#d-det{position:static;display:block;inset:auto;width:auto;max-width:none;max-height:none;height:auto;margin:0;border:0;border-radius:0;box-shadow:none}
+body.embed dialog.wd .in{max-height:none;overflow:visible;padding:10px 12px 14px}
+body.embed #d-det [data-close],body.embed #dt-rm,body.embed #dt-sz,body.embed #dt-al,body.embed #dt-pop{display:none!important}
+#fw-layer{position:fixed;inset:0;pointer-events:none;z-index:60}
+.fw{position:absolute;pointer-events:auto;display:flex;flex-direction:column;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 32px rgba(0,0,0,.28);overflow:hidden;min-width:300px}
+.fw .fh{display:flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;background:var(--soft);cursor:move;user-select:none;-webkit-user-select:none;touch-action:none;border-bottom:1px solid var(--line);flex:none}
+.fw.top .fh{background:var(--line)}
+.fw .fh b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.fw .fh .sm{white-space:nowrap}.fw .fh .fsp{flex:1}
+.fw .fh button{font:inherit;font-size:12.5px;line-height:1;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:0 9px;min-height:26px;cursor:pointer;flex:none}
+.fw .fb{flex:1;min-height:0}.fw iframe{width:100%;height:100%;border:0;display:block;background:var(--panel)}
+.fw.min{height:auto!important}.fw.min .fb,.fw.min .fz{display:none}.fw [data-fa=back]{display:none}
+.fw .fz{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,var(--mut) 55%);opacity:.5}
+body.fwdrag iframe{pointer-events:none}body.fwdrag{user-select:none;-webkit-user-select:none}
+#fw-tray{position:fixed;left:0;right:0;bottom:0;z-index:61;display:flex;gap:6px;align-items:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);overflow-x:auto;box-shadow:0 -4px 16px rgba(0,0,0,.12)}
+#fw-tray[hidden]{display:none}#fw-tray .sm{white-space:nowrap}
+#fw-tray button{font:inherit;font-size:13px;white-space:nowrap;min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--fg);cursor:pointer;flex:none}#fw-tray button.on{background:var(--fg);color:var(--panel)}
+body.fwnarrow .fw{left:0!important;top:0!important;width:100vw!important;height:calc(100dvh - 50px)!important;border-radius:0;border:0;box-shadow:none}
+body.fwnarrow .fw:not(.act){display:none}body.fwnarrow .fw .fz,body.fwnarrow .fw [data-fa=tile],body.fwnarrow .fw [data-fa=min],body.fwnarrow .fw [data-fa=out]{display:none}body.fwnarrow .fw [data-fa=back]{display:inline-block}
+body.fwtray{padding-bottom:56px}
 </style>
 <dialog class="wd" id="d-det" aria-labelledby="dt-h"><div class="in">
-  <div class="hd"><div><h2 id="dt-h">—</h2><div class="mut sm" id="dt-sub"></div><a class="sm" id="dt-nv" target="_blank" rel="noopener" hidden>네이버 증권 차트 열기 ↗</a></div><button type="button" data-close>닫기</button></div>
+  <div class="hd"><div><h2 id="dt-h">—</h2><div class="mut sm" id="dt-sub"></div><a class="sm" id="dt-nv" target="_blank" rel="noopener" hidden>네이버 증권 차트 열기 ↗</a></div><div class="hdb"><button type="button" id="dt-pop" title="이 자세히 창을 떠 있는 창으로 — 여러 개 띄워 나란히 볼 수 있음(칸을 Ctrl·Shift 누른 채 눌러도 됨)">창 띄우기</button><button type="button" data-close>닫기</button></div></div>
   <div id="dt-body"></div>
   <div id="dt-xs"></div>
   <div id="dt-body2"></div>
@@ -357,6 +379,7 @@ let SNAP = window.__WATCH_SNAP || null;
 const STATIC = !!SNAP || !/(^|\.)github\.io$|\.workers\.dev$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
 const QS = new URLSearchParams(location.search);
 const CH = ((QS.get('ch') || 'watch').replace(/[^a-z0-9-]/g, '')) || 'watch';
+const EMBED = QS.get('embed') === 'det';   // 2026-12-23 띄운 자세히 창 — 같은 화면을 자세히 창만으로(칸 목록 읽기·쓰기·알림 없음)
 const NCELL = 100, OLDN = 41;                        // 칸 수 — 2026-12-13 사용자 "관심 100칸에서 관심 41칸으로 수정"으로 41칸이었다가 같은 날 "다시 관심 100칸으로 수정"
 const SP = {VERDICT: {n: '통합 결론', k: 'v'}, KOSPI: {n: '코스피', k: 'i'}, KOSDAQ: {n: '코스닥', k: 'i'}, K200: {n: '코스피200', k: 'i'}, K200F: {n: '코스피200 선물', k: 'f'},
   QQQ: {n: 'QQQ 나스닥100', k: 'u'}, SOXX: {n: 'SOXX 반도체', k: 'u'}, NVDA: {n: '엔비디아', k: 'u'}, MU: {n: '마이크론', k: 'u'}, SKHY: {n: 'SK하이닉스 ADR', k: 'u'}};
@@ -1301,7 +1324,7 @@ function applyCfg(cs, v) {
   if (!STATIC && cfgV) store.set(CK, JSON.stringify({v: cfgV, cells}));     // 이 브라우저 사본(중계에서 이 기기 목록이 지워졌을 때 되살림)
 }
 window.addEventListener('storage', (e) => {            // 같은 브라우저의 다른 창에서 바꾸면 이 창도 따라감
-  if (STATIC || e.key !== 'watch:' + CK || !e.newValue) return;
+  if (STATIC || EMBED || e.key !== 'watch:' + CK || !e.newValue) return;
   try { const c = JSON.parse(e.newValue); if (c && c.v > cfgV) applyCfg(c.cells, c.v); } catch (err) {}
 });
 function decSA(items) {
@@ -1320,8 +1343,8 @@ function liveTail(key, o) {
 }
 function onMsg(j) {
   lastMsg = Date.now();
-  if (j.type === '_alert') { if (DEVH && j.dh === DEVH && AL.on) alRemoteHit(j); return; }                  // 2026-12-10 수집 작업이 울린 목표가(이 기기)
-  if (j.type === '_alcfg') { if (DEVH && j.dh === DEVH && (j.v || 0) > alSrvV) alLoadRemote(); return; }   // 이 기기 목표가가 다른 창에서 바뀜
+  if (j.type === '_alert') { if (!EMBED && DEVH && j.dh === DEVH && AL.on) alRemoteHit(j); return; }                  // 2026-12-10 수집 작업이 울린 목표가(이 기기)
+  if (j.type === '_alcfg') { if (!EMBED && DEVH && j.dh === DEVH && (j.v || 0) > alSrvV) alLoadRemote(); return; }   // 이 기기 목표가가 다른 창에서 바뀜
   if (j.type === '_xscfg') { if (!XSV || (j.v || 0) > XSV.v) xsLoad(); return; }                                   // 2026-12-13 세력 기준·실시간 41칸이 바뀜(어느 기기든)
   if (j.type === 'cfg') {      // 칸 구성은 이 기기 것만 씀(중계 알림의 칸은 다른 기기 것일 수 있음) — 수집 작업이 모으는 합친 목록 정보만 받아 둠
     if (Array.isArray(j.stocks)) { UNI = {devs: j.devs || 0, n: j.stocks.length, top: new Set(j.top || []), over: new Set(j.over || [])}; schedule(['*']); renderSrc(); }
@@ -1373,7 +1396,7 @@ function connect() {
   if (STATIC) return;
   try { ws = new WebSocket(RELAY.replace('https://', 'wss://') + '/sub?ch=' + CH); } catch (e) { setTimeout(connect, backoff); return; }
   ws.onopen = () => { wsOn = true; backoff = 1000; renderStatus(); };
-  ws.onmessage = (e) => { if (e.data === 'pong') return; try { onMsg(JSON.parse(e.data)); } catch (err) {} };
+  ws.onmessage = (e) => { if (e.data === 'pong') return; try { onMsg(JSON.parse(e.data)); } catch (err) {} if (FW.list.length) fwFwd(e.data); };
   ws.onclose = () => { wsOn = false; renderStatus(); setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 20000); };
   ws.onerror = () => { try { ws.close(); } catch (e) {} };
 }
@@ -1446,8 +1469,12 @@ ${row('세계 지수(미국·아시아·유럽·달러·금리·원자재)', '15
 grid.addEventListener('click', (e) => {
   const xb = e.target.closest('[data-x]'); if (xb) { e.stopPropagation(); removeAt(+xb.dataset.x); return; }
   if (e.target.closest('a.nv')) { if (editing) e.preventDefault(); else return; }     // 이름 = 네이버 차트(새 탭, 브라우저가 엶) — 칸 옮기기 중에는 고르기로
-  const el = e.target.closest('.cell'); if (!el) return; cellClick(+el.dataset.i);
+  const el = e.target.closest('.cell'); if (!el) return;
+  const i = +el.dataset.i; if ((e.ctrlKey || e.metaKey || e.shiftKey) && !editing && cells[i]) { e.preventDefault(); fwOpen(cells[i], i); return; }   // 2026-12-23 바로 띄우기
+  cellClick(i);
 });
+grid.addEventListener('auxclick', (e) => { if (e.button !== 1) return; const el = e.target.closest('.cell'); if (!el || e.target.closest('a') || editing) return; const i = +el.dataset.i; if (!cells[i]) return; e.preventDefault(); fwOpen(cells[i], i); });
+grid.addEventListener('mousedown', (e) => { if (e.button === 1 && e.target.closest('.cell') && !e.target.closest('a')) e.preventDefault(); });   // 가운데 단추 자동 넘기기 막음
 grid.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('cell')) { e.preventDefault(); cellClick(+e.target.dataset.i); } });
 // ── 목표가 알림(2026-12-10 사용자 "알림 설정 목표 주가 도달시 알림, 알림시 상승률 영어로 알림, 목소리 선택가능하도록 설정, 칸당 10개씩 목표주가 설정, 목소리 속도 설정") ──
 // 칸(종목)마다 목표가 10개까지. 넣을 때 지금 값보다 위면 '그 값 이상', 아래면 '그 값 이하'가 되면 한 번 울림(다시 켜기는 직접 또는 설정의 '되돌아가면 다시 켜기').
@@ -1524,6 +1551,7 @@ function alBadge(i) {         // 칸 머리 🔔n — 켜져 기다리는 목표
 }
 const alBadges = (key) => { const b = key && alBase(key); cells.forEach((c, i) => { if (c && (!key || c.c === b)) alBadge(i); }); };
 function alCheck(keys) {         // 이 화면이 직접 울리는 목표 = 통합 결론(상승 확률)뿐 — 가격 목표는 수집 작업이 보고 _alert 로 알려 줌
+  if (EMBED) return;               // 2026-12-23 띄운 창은 울리지 않음(본 화면이 울림)
   if (STATIC) return;
   for (const key of new Set(keys)) {
     const ts = AL.t[key]; if (!ts || !ts.length) continue; const v = alVal(key); if (v == null || !isFinite(v)) continue;
@@ -1984,9 +2012,10 @@ function renderVerdictDetail(st) {   // 자세히 창(통합 결론) — 큰 숫
   svg.onpointermove = mv; svg.onpointerdown = mv;
 }
 function nvDetLink() { const a = $('dt-nv'), c = detIdx != null ? cells[detIdx] : null, h = nvHref(c); a.hidden = !h; if (h) a.href = h; }
-function openDetail(i) { detIdx = i; if (cells[i] && kindOf(cells[i]) === 's') { vphEnsure(cells[i].c); fhEnsure(cells[i].c); } renderDetail(true); xsRenderDet(); szRenderDet(); alRenderDet(); $('d-det').showModal(); $('dt-rm').hidden = STATIC; const m = $('dt-big').querySelector('[data-d="m"]'); if (m) { m._h = null; m._sc = false; } detDrawn = 0; renderDetail(false); }   // 창이 열린 뒤 실제 너비로 그래프를 다시(휴대폰에서 글자가 작아지지 않게)   // 창이 열린 뒤 지금 값 줄을 가운데로
+function openDetail(i) { detIdx = i; if (cells[i] && kindOf(cells[i]) === 's') { vphEnsure(cells[i].c); fhEnsure(cells[i].c); } renderDetail(true); xsRenderDet(); szRenderDet(); alRenderDet(); if (EMBED) { $('d-det').show(); try { document.activeElement.blur(); } catch (e) {} } else $('d-det').showModal(); $('dt-rm').hidden = STATIC; const m = $('dt-big').querySelector('[data-d="m"]'); if (m) { m._h = null; m._sc = false; } detDrawn = 0; renderDetail(false); }   // 창이 열린 뒤 실제 너비로 그래프를 다시(휴대폰에서 글자가 작아지지 않게)   // 창이 열린 뒤 지금 값 줄을 가운데로
 $('d-det').addEventListener('close', () => { detIdx = null; });
 $('dt-rm').onclick = () => { const i = detIdx; $('d-det').close(); if (i != null) removeAt(i); };
+$('dt-pop').onclick = () => { const i = detIdx; if (i == null || !cells[i]) return; $('d-det').close(); fwOpen(cells[i], i); };   // 2026-12-23 창 띄우기
 // ── X-Ray(2026-12-11 사용자 "관심100 에서 볼수있나?" → 실시간 막대 + 검증 현황 · 칸 자세히 창 · '검증 중' 표시) ──
 // 키움 [1401] X-Ray 의 세력강도·입출강도·체결강도를 검증(xray/analyze.py)과 같은 계산으로 — 수집 작업이 X-Ray 기록용 실시간 호가·체결(KRX)로 3초마다 보냄(xr).
 // 세력 = 주문 한 건 금액이 종목별 자동 기준(그 종목 진입 금액 상위 1%) 이상. 검증 현황은 data/xray.json(매일 16:47 채점). 값이 없으면 '확인 불가'.
@@ -2458,9 +2487,113 @@ async function initStatic() {
   const cf = SNAP.cfg || {}; applyCfg(cf.cells || Array(NCELL).fill(null), cf.v || 0);
   if (SNAP.sa) onMsg(SNAP.sa); if (SNAP.sx) onMsg(SNAP.sx); if (SNAP.vpa) onMsg(SNAP.vpa); if (SNAP.vp && (!SNAP.vpa || SNAP.vp.date === SNAP.vpa.date)) onMsg(SNAP.vp); if (SNAP.q) onMsg(SNAP.q); renderStatus(); drawVerdicts();
 }
+// ── 띄운 자세히 창(2026-12-23 사용자 "자세히 창 여러개 띠우기 기능 추가") ──────────────────────────────────────────────
+//   자세히 창 머리 [창 띄우기], 또는 칸을 Ctrl·Shift·⌘ 누른 채(가운데 단추로) 누르면 떠 있는 창으로. 창 안은 같은 화면을 '자세히 창만' 꼴(embed=det)로 담은 틀이라
+//   그래프 짚기·날짜 고르기·여러 날·기록표가 모두 그대로이고 창마다 따로 고름. 실시간 값은 이 화면이 받은 글을 그대로 넘겨 줌(창마다 중계에 따로 붙지 않음).
+//   PC: 머리를 끌어 옮기기 · 오른쪽 아래 모서리로 크기 · 접기(—, 머리 두 번 누르기) · 나란히 · ↗ 브라우저 새 창 · ✕ 닫기 · 이 기기에 자리 기억(다시 열면 그대로).
+//   폰(좁은 화면): 아래 '띄운 창' 줄에서 골라 전체 화면, ◀ 모음으로 돌아감(고른 창만 불러옴). 같은 종목은 한 창(다시 띄우면 그 창을 앞으로) · 최대 8개.
+const FW = {list: [], z: 100, seq: 0}, FW_MAX = 8, FWK = 'fw:' + CH, EMB = {ready: false, q: []};
+function fwName(c) { return (c && ((SP[c.c] && SP[c.c].n) || c.n || c.c)) || '—'; }
+function fwUrl(w) { const u = new URL(location.href); u.hash = ''; u.searchParams.set('embed', 'det'); u.searchParams.set('i', String(w.i)); u.searchParams.set('cell', JSON.stringify(w.cell)); return u.toString(); }
+function fwNarrow() { return window.innerWidth < 760; }
+function fwSave() { store.set(FWK, FW.list.length ? JSON.stringify(FW.list.map((w) => ({cell: w.cell, i: w.i, x: Math.round(w.x), y: Math.round(w.y), w: Math.round(w.w), h: Math.round(w.h), min: !!w.min}))) : null); }
+function fwLayer() { let l = $('fw-layer'); if (!l) { l = document.createElement('div'); l.id = 'fw-layer'; document.body.appendChild(l); } return l; }
+function fwClamp(w) { const W = window.innerWidth, H = window.innerHeight; w.w = Math.max(320, Math.min(w.w, W)); w.h = Math.max(220, Math.min(w.h, H)); w.x = Math.max(80 - w.w, Math.min(w.x, W - 80)); w.y = Math.max(0, Math.min(w.y, H - 40)); }
+function fwPlace(w) { fwClamp(w); const st = w.el.style; st.left = w.x + 'px'; st.top = w.y + 'px'; st.width = w.w + 'px'; st.height = w.h + 'px'; w.el.classList.toggle('min', !!w.min); }
+function fwFront(w) { w.el.style.zIndex = String(++FW.z); for (const x of FW.list) x.el.classList.toggle('top', x === w); }
+function fwLoad(w) { if (!w.ifr.getAttribute('src')) w.ifr.setAttribute('src', fwUrl(w)); }
+function fwAct(w) { for (const x of FW.list) x.el.classList.toggle('act', x === w); if (w) { fwLoad(w); fwFront(w); } fwTray(); }
+function fwFwd(s) { for (const w of FW.list) { if (!w.ifr.getAttribute('src')) continue; try { const cw = w.ifr.contentWindow; if (cw) cw.postMessage({t: 'fw', s}, location.origin); } catch (e) {} } }
+function fwOpen(cell, i, geo, restoring) {
+  if (!cell || !cell.c) return null;
+  const ex = FW.list.find((w) => w.cell.c === cell.c);
+  if (ex) { ex.min = false; fwPlace(ex); fwFront(ex); if (fwNarrow()) fwAct(ex); fwSave(); return ex; }
+  if (FW.list.length >= FW_MAX) { showErr(`띄운 창은 ${FW_MAX}개까지입니다 — 하나를 닫고 다시 띄워 주세요.`); setTimeout(() => showErr(''), 6000); return null; }
+  const n = FW.list.length, W = window.innerWidth, H = window.innerHeight;
+  const ww = Math.min(640, W - 24), w = {id: ++FW.seq, cell: Object.assign({}, cell), i: i == null ? 0 : i, min: false, w: ww, h: Math.min(780, H - 60), x: W - ww - 16 - (n % 6) * 34, y: 52 + (n % 6) * 30};   // 오른쪽부터(왼쪽 칸이 덜 가려지게)
+  if (geo) for (const k of ['x', 'y', 'w', 'h', 'min']) if (geo[k] != null) w[k] = geo[k];
+  const nm = esc(fwName(w.cell)), el = document.createElement('div'); el.className = 'fw'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', fwName(w.cell) + ' 자세히(띄운 창)'); el.dataset.c = w.cell.c;
+  el.innerHTML = `<div class="fh"><b>${nm}</b><span class="mut sm">${esc(w.cell.c)}</span><span class="fsp"></span><button type="button" data-fa="back" title="띄운 창 모음으로">◀ 모음</button><button type="button" data-fa="tile" title="띄운 창을 화면에 나란히">나란히</button><button type="button" data-fa="out" title="브라우저 새 창으로 옮김">↗</button><button type="button" data-fa="min" title="접기·펴기">—</button><button type="button" data-fa="x" title="닫기" aria-label="닫기">✕</button></div><div class="fb"><iframe title="${nm} 자세히"></iframe></div><div class="fz" aria-hidden="true"></div>`;
+  w.el = el; w.ifr = el.querySelector('iframe'); fwLayer().appendChild(el); FW.list.push(w); fwBind(w); fwPlace(w); fwFront(w);
+  if (!fwNarrow()) fwLoad(w); else if (!restoring) fwAct(w);
+  fwTray(); fwSave(); return w;
+}
+function fwClose(w) { const k = FW.list.indexOf(w); if (k < 0) return; FW.list.splice(k, 1); try { w.ifr.setAttribute('src', 'about:blank'); } catch (e) {} w.el.remove(); fwTray(); fwSave(); }
+function fwTile() {
+  const ws = FW.list.filter((w) => !w.min); if (!ws.length) return;
+  const W = window.innerWidth, H = window.innerHeight, n = ws.length, g = 8, cols = Math.max(1, Math.min(n <= 3 ? n : Math.ceil(Math.sqrt(n)), Math.floor((W - g) / (320 + g)))), rows = Math.ceil(n / cols);
+  const cw = Math.floor((W - g * (cols + 1)) / cols), chh = Math.floor((H - g * (rows + 1)) / rows);
+  ws.forEach((w, k) => { w.x = g + (k % cols) * (cw + g); w.y = g + Math.floor(k / cols) * (chh + g); w.w = cw; w.h = chh; fwPlace(w); });
+  fwSave();
+}
+function fwBind(w) {
+  const el = w.el, hd = el.querySelector('.fh'), z = el.querySelector('.fz');
+  el.addEventListener('pointerdown', () => fwFront(w), true);
+  hd.addEventListener('click', (e) => { const b = e.target.closest('button[data-fa]'); if (!b) return; const a = b.dataset.fa;
+    if (a === 'x') fwClose(w);
+    else if (a === 'min') { w.min = !w.min; fwPlace(w); fwSave(); }
+    else if (a === 'tile') fwTile();
+    else if (a === 'back') fwAct(null);
+    else if (a === 'out') { let win = null; try { win = window.open(fwUrl(w), '_blank', `popup,width=${Math.round(w.w)},height=${Math.round(w.h)}`); } catch (er) {} if (win) fwClose(w); } });
+  hd.addEventListener('dblclick', (e) => { if (e.target.closest('button') || fwNarrow()) return; w.min = !w.min; fwPlace(w); fwSave(); });
+  const drag = (el0, onMove) => (e) => {
+    if (e.button !== 0 || e.target.closest('button') || fwNarrow()) return; e.preventDefault();
+    const sx = e.clientX, sy = e.clientY, g0 = {x: w.x, y: w.y, w: w.w, h: w.h}; try { el0.setPointerCapture(e.pointerId); } catch (er) {} document.body.classList.add('fwdrag');
+    const mv = (ev) => { onMove(g0, ev.clientX - sx, ev.clientY - sy); fwPlace(w); };
+    const up = () => { el0.removeEventListener('pointermove', mv); el0.removeEventListener('pointerup', up); el0.removeEventListener('pointercancel', up); document.body.classList.remove('fwdrag'); fwSave(); };
+    el0.addEventListener('pointermove', mv); el0.addEventListener('pointerup', up); el0.addEventListener('pointercancel', up);
+  };
+  hd.addEventListener('pointerdown', drag(hd, (g0, dx, dy) => { w.x = g0.x + dx; w.y = g0.y + dy; }));
+  z.addEventListener('pointerdown', drag(z, (g0, dx, dy) => { w.w = g0.w + dx; w.h = g0.h + dy; }));
+}
+function fwTray() {
+  const nar = fwNarrow(), show = nar && FW.list.length > 0; document.body.classList.toggle('fwnarrow', nar); document.body.classList.toggle('fwtray', show);
+  let t = $('fw-tray');
+  if (!t) {
+    if (!show) return;
+    t = document.createElement('div'); t.id = 'fw-tray'; t.setAttribute('role', 'toolbar'); t.setAttribute('aria-label', '띄운 자세히 창'); document.body.appendChild(t);
+    t.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-fall')) { for (const x of FW.list.slice()) fwClose(x); return; }
+      const w = FW.list.find((x) => String(x.id) === b.dataset.fid); if (w) fwAct(w.el.classList.contains('act') ? null : w); });
+  }
+  t.hidden = !show; if (!show) return;
+  t.innerHTML = `<span class="mut sm">띄운 창</span>${FW.list.map((w) => `<button type="button" data-fid="${w.id}"${w.el.classList.contains('act') ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"'}>${esc(fwName(w.cell))}</button>`).join('')}<button type="button" data-fall>모두 닫기</button>`;
+}
+function fwRestore() {
+  let a = null; try { a = JSON.parse(store.get(FWK) || 'null'); } catch (e) {}
+  if (!Array.isArray(a)) return;
+  for (const g of a.slice(0, FW_MAX)) if (g && g.cell && g.cell.c) fwOpen(g.cell, g.i, g, true);
+}
+window.addEventListener('resize', () => { for (const w of FW.list) fwPlace(w); if (!fwNarrow()) for (const w of FW.list) fwLoad(w); fwTray(); });
+window.addEventListener('blur', () => setTimeout(() => { const a = document.activeElement, w = FW.list.find((x) => x.ifr === a); if (w) fwFront(w); }, 0));   // 창 안을 누르면 그 창을 앞으로
+if (EMBED && window.parent !== window) window.addEventListener('message', (e) => {      // 띄운 창 — 본 화면이 넘겨 주는 실시간 글
+  if (e.source !== window.parent || e.origin !== location.origin) return; const d = e.data; if (!d || d.t !== 'fw' || typeof d.s !== 'string') return;
+  if (!EMB.ready) { if (EMB.q.length < 600) EMB.q.push(d.s); return; }
+  try { onMsg(JSON.parse(d.s)); } catch (err) {}
+});
+async function embInit() {          // 띄운 창 시작 — 칸 목록은 넘겨받은 한 칸만(중계의 이 기기 목록을 읽거나 쓰지 않음), 알림 없음
+  document.body.classList.add('embed');
+  let cell = null; try { cell = JSON.parse(QS.get('cell') || 'null'); } catch (e) {}
+  const i = Math.max(0, Math.min(NCELL - 1, Math.round(+QS.get('i') || 0)));
+  if (!cell || !cell.c) { document.body.classList.remove('embed'); showErr('띄울 칸 정보가 없습니다 — 관심 100칸에서 다시 띄워 주세요.'); return; }
+  const arr = Array(NCELL).fill(null); arr[i] = cell;
+  if (STATIC) {
+    if (!SNAP) SNAP = await loadSnapFiles();
+    applyCfg(arr, 0);
+    if (SNAP) { if (SNAP.sa) onMsg(SNAP.sa); if (SNAP.sx) onMsg(SNAP.sx); if (SNAP.vpa) onMsg(SNAP.vpa); if (SNAP.vp && (!SNAP.vpa || SNAP.vp.date === SNAP.vpa.date)) onMsg(SNAP.vp); if (SNAP.q) onMsg(SNAP.q); }
+  } else {
+    applyCfg(arr, 0); xsLoad(); setInterval(xsLoad, 300000);
+    if (window.parent === window) connect();     // 브라우저 새 창(↗)으로 옮긴 창은 직접 붙음
+    else {
+      try { const L = await (await fetch(`${RELAY}/last?ch=${CH}`, {cache: 'no-store'})).json(); for (const k of Object.keys(L || {})) { try { if (L[k] && typeof L[k] === 'object') onMsg(L[k]); } catch (e) {} } } catch (e) {}
+      EMB.ready = true; for (const t of EMB.q.splice(0)) { try { onMsg(JSON.parse(t)); } catch (e) {} }
+    }
+  }
+  openDetail(i);
+}
 { const v = Math.round(+store.get('cols:' + CH)); applyCols(v >= 1 && v <= 20 ? v : 5); }
 $('b-cols').onchange = (e) => { applyCols(e.target.value); if (!STATIC && cfgV) save(cells.slice(), `한 줄 ${COLS}칸`); };   // 바꾸면 바로 보이고 이 기기 것으로 저장
-if (STATIC) initStatic(); else { loadCfg().then(connect); alLoadRemote(); xsLoad(); setInterval(xsLoad, 300000); }
+if (EMBED) embInit();
+else { if (STATIC) initStatic(); else { loadCfg().then(connect); alLoadRemote(); xsLoad(); setInterval(xsLoad, 300000); } fwRestore(); }
 window.addEventListener('resize', () => { for (const k in drawn) drawn[k] = 0; schedule(['*']); });
 }
 </script>
