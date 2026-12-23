@@ -204,6 +204,15 @@ def intra_boards(D, bars, deriv, us):
     class LSo(LS):                                                       # J-1213-L1: 프리마켓 값(pm10)을 줄이지 않고 그대로 더함(계수 1 고정)
         def fit(self, df, y): return LS.fit(self, df, np.asarray(y, float) - df['pm10'].to_numpy(float))
         def loc_scale(self, df): mu_, s_ = LS.loc_scale(self, df); return mu_ + df['pm10'].to_numpy(float), s_
+    class LSc(LS):                                                       # J-1222-J1: bdev 를 그날 전 학습 구간 1~99% 분위로 자름(학습·시험 모두, 맞출 때마다 새로)
+        def _cl(self, df):
+            if 'bdev' not in df.columns or not hasattr(self, 'blo'): return df
+            df = df.copy(); df['bdev'] = df['bdev'].clip(self.blo, self.bhi); return df
+        def fit(self, df, y):
+            b = df['bdev'].to_numpy(float) if 'bdev' in df.columns else np.array([np.nan]); b = b[np.isfinite(b)]
+            self.blo, self.bhi = (float(np.quantile(b, 0.01)), float(np.quantile(b, 0.99))) if len(b) > 20 else (-np.inf, np.inf)
+            return LS.fit(self, self._cl(df), y)
+        def loc_scale(self, df): return LS.loc_scale(self, self._cl(df))
     def wf(sp, mu, sc, fn, start=100, step=5, cls=None):
         df = rows_for(T, sp); y = df[sp['y']].to_numpy(float); k = len(df); P = np.full((k, len(SCORE_LV)), np.nan); Q = np.full((k, 3), np.nan)
         for i in range(start, k, step):
@@ -238,6 +247,25 @@ def intra_boards(D, bars, deriv, us):
                         if i is not None and i - shift >= 0 and big[k_]: BIGD[i - shift] = True
                     info['J1213L1_big'] = BIGD
                 except Exception as e: info['J1213L1_err_' + side] = repr(e)[:200]
+            if board == 'b0810' and 'bdev' in T and 'vol+flow' in V:          # 도전자 J-1222-J1(2026-12-23 검증단): vol+flow 꼴(12/02~12/21 학습분)에서 bdev 그대로 대 1~99% 분위로 자름
+                try:
+                    mu_f, sc_f = list(sp['mu']) + list(V['vol+flow'][0]), list(sp['sc']) + list(V['vol+flow'][1])
+                    dff, Pf, Qf = wf(sp, mu_f, sc_f, fn); out[('b0810+vf', side)] = put(dff, Pf, Qf, shift)
+                    dfc, Pc, Qc = wf(sp, mu_f, sc_f, fn, cls=LSc); out[('b0810+vfclip', side)] = put(dfc, Pc, Qc, shift)
+                    if 'J1222J1_clip' not in info:
+                        CL = np.zeros(n, bool); b_ = dfc['bdev'].to_numpy(float)
+                        for i in range(100, len(dfc), 5):
+                            tr = b_[:i]; tr = tr[np.isfinite(tr)]
+                            if len(tr) <= 20: continue
+                            lo_, hi_ = np.quantile(tr, [0.01, 0.99])
+                            for k_ in range(i, min(i + 5, len(dfc))):
+                                ii = pos.get(dfc.index[k_])
+                                if np.isfinite(b_[k_]) and (b_[k_] < lo_ or b_[k_] > hi_) and ii is not None and ii - shift >= 0: CL[ii - shift] = True
+                        RL = np.zeros(n, bool); ix_ = pd.to_datetime(pd.Series(list(D.index)))
+                        for p_, d_ in enumerate(ix_):
+                            if d_.month in (3, 6, 9, 12) and d_.weekday() == 3 and 8 <= d_.day <= 14: RL[p_:p_ + 10] = True   # 분기 만기일 뒤 10거래일(대상일 = 행 + 1)
+                        info['J1222J1_clip'] = CL; info['J1222J1_roll'] = RL
+                except Exception as e: info['J1222J1_err_' + side] = repr(e)[:200]
     if '0810_gap' in S and 'gap' in T:                                       # J-1213-L1: 시가 갭 예측 자체(지금 꼴 대 pm10 그대로)
         try:
             sp = S['0810_gap']; z0 = lambda m, te: np.zeros((len(te), len(SCORE_LV)))
@@ -350,6 +378,7 @@ def main():
     except Exception as e:
         res['intra']['error'] = repr(e)[:300]; print('새 판 다시 만들기 실패:', repr(e)[:300], flush=True)
     J13 = dict(gap=iinfo.pop('J1213L1_gap', None), big=iinfo.pop('J1213L1_big', None), err={k: iinfo.pop(k) for k in [k for k in iinfo if k.startswith('J1213L1_err')]})
+    J22 = dict(clip=iinfo.pop('J1222J1_clip', None), roll=iinfo.pop('J1222J1_roll', None), err={k: iinfo.pop(k) for k in [k for k in iinfo if k.startswith('J1222J1_err')]})
     cu = iinfo.pop('close_up', None)
     if cu:                                                               # 장중 판 '지금보다 높게 끝날 확률'(전진) — 모의투자 연구소 reach_mid 지난 성적용(R-04)
         os.makedirs(a.out, exist_ok=True)
@@ -701,6 +730,31 @@ def main():
                 print('도전자 J-1213-L1', key_, side, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n')) for k, v_ in o['segs'].items()}, flush=True)
         res['pm_gap'] = JR; print('J-1213-L1 갭', json.dumps(J13['gap'], ensure_ascii=False)[:1500], flush=True)
     except Exception as e: print('J-1213-L1 시험 실패', repr(e)[:300], flush=True)
+    # 도전자 J-1222-J1(2026-12-23 검증단): 08:10판 vol+flow 꼴(bdev 를 쓰는 꼴, 12/02~12/21 학습분)에서 bdev 를 그날 전 학습 구간 1~99% 분위로 자르면 나아지는가.
+    #   본 비교 = 자름(b0810+vfclip) 대 그대로(b0810+vf), 같은 날·같은 칸. 참고 = 자름 대 지금 꼴(b0810, 지금 use). 이력 약 1년 → '관찰' 등급만(rule_short) + 앞·뒤 절반 모두 나아야 '유망'.
+    try:
+        cc = C['challenger']; JR2 = dict(note='J-1222-J1. imp = 비교 대상 대비 개선 %(양수 = 자른 쪽이 나음). 잘린 날 = 시험 날의 bdev 가 그날 전 학습 구간 1~99% 분위 밖. 교체 뒤 = 분기 만기일 뒤 10거래일 안의 대상일.', err=J22['err'], boards={})
+        clipd = J22['clip'] if J22['clip'] is not None else np.zeros(n, bool); rolld = J22['roll'] if J22['roll'] is not None else np.zeros(n, bool)
+        for side in ('up', 'dn'):
+            for base_, nm_ in (('b0810+vf', '08:10판 bdev 1~99% 분위로 자름(vol+flow 꼴 그대로 대비)'), ('b0810', '08:10판 vol+flow 꼴 + bdev 자름(지금 꼴 대비, 참고)')):
+                if ('b0810+vfclip', side) not in B or (base_, side) not in B: continue
+                b0, b1 = B[(base_, side)], B[('b0810+vfclip', side)]; okd = ~np.isnan(b0) & ~np.isnan(b1); wi = np.where(okd)[0]
+                h1 = np.zeros(n, bool); h2 = np.zeros(n, bool)
+                if len(wi): h1[wi[:len(wi) // 2]] = True; h2[wi[len(wi) // 2:]] = True
+                o = dict(name=nm_, board='08:10판', target='S_up_c' if side == 'up' else 'S_dn_c', why='월물 교체 직후 베이시스 이상값이 현물 고가 가운데 값을 끌어내림(U-1221-5, J-1222-J1)', segs={})
+                for sn, m in (('시험한 날 전체', okd), ('앞 절반', okd & h1), ('뒤 절반', okd & h2), ('잘린 날', okd & clipd), ('교체 뒤 10거래일', okd & rolld)):
+                    x_ = stage(b1, b0, m, L=5)
+                    if x_: x_['band_base'] = band(W[(base_, side)]['Q'], Y[side], m); x_['band_new'] = band(W[('b0810+vfclip', side)]['Q'], Y[side], m); o['segs'][sn] = x_
+                    else: o['segs'][sn] = dict(n=int(m.sum()), note='40일 미만 — 점수 안 냄', new=rn(np.nanmean(b1[m]), 5) if m.any() else None, prev=rn(np.nanmean(b0[m]), 5) if m.any() else None)
+                s_ = o['segs'].get('시험한 날 전체') or {}; f_ = o['segs'].get('앞 절반') or {}; g_ = o['segs'].get('뒤 절반') or {}
+                ok_ = s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short'] and (f_.get('imp') or -1) > 0 and (g_.get('imp') or -1) > 0
+                o['verdict'] = '관찰 · 유망' if ok_ else '관찰 · 뚜렷하지 않음'
+                j = len(XM); XM.append(dict(i=j, name=nm_, board='08:10판', target=o['target'], full=False, verdict=o['verdict']))
+                XC[f'ch|{j}|ix'] = idx.astype(str); XC[f'ch|{j}|b0'] = np.where(okd, b0, np.nan); XC[f'ch|{j}|b1'] = np.where(okd, b1, np.nan)
+                res['chall'].append(o); JR2['boards'][f'{base_}|{side}'] = o
+                print('도전자 J-1222-J1', base_, side, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n')) for k, v_ in o['segs'].items()}, flush=True)
+        res['bdev_clip'] = JR2
+    except Exception as e: print('J-1222-J1 시험 실패', repr(e)[:300], flush=True)
     # 도전자 J-1211-L1(2026-12-15 검증단, 대시보드 연구소 제안): 선물옵션 코스피200 고점·저점 80% 범위의 폭을 '밤사이 움직임 크기'에 따라 넓히고 좁힘.
     #   x = |야간선물 등락|(out/night_fut.csv night_pct, 기준일 밤 · 2025-06~), 없으면 |간밤 S&P500|(docs/fo/data/us2kr_pts.csv us_on, 대상일 키).
     #   ① 양쪽: 범위 = 가운데 값 ± s × (지금 반폭), s = a + b·x  ② 움직인 쪽만: 등락 부호 쪽 반폭만 s 배(반대쪽은 그대로).
