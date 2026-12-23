@@ -1,1 +1,1 @@
-{"id": "repair", "name": "수리 에이전트", "state": "done", "run": "매일", "started": "2026-12-22 20:49", "ended": "2026-12-22 20:50", "model": "Opus 5.5", "note": "U-1222-1 진단 기록 반영 확인(코드 수정 없음) · 판정은 12/23 로그로 다음 회차"}
+{"id": "repair", "name": "수리 에이전트", "state": "running", "run": "매일", "started": "2026-12-23 09:49", "ended": "", "model": "Opus 5.5", "note": "U-1222-1 수급 느린 바퀴 기록 확인"}
