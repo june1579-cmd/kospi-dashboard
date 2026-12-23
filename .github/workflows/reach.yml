@@ -23,6 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       what: {description: 'model / pre / eve / pre-test(야간선물 KIS 시험, 저장 안 함)', default: 'model'}
+      moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 넘긴 횟수(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
 permissions:
   contents: write
   actions: write
@@ -62,8 +63,12 @@ jobs:
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          GH_TOKEN: ${{ github.token }}                 # 새 러너로 넘길 때만 씀(2026-12-23 U-1222-4)
+          MOVED: ${{ github.event.inputs.moved }}
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
+          # 2026-12-23 업그레이드 요청 U-1222-4(사용자 승인): 이 러너가 한국투자에 못 붙으면(TCP 연결 확인만 — API 호출·토큰 없음) 같은 입력으로 새 러너에 넘기고(네 번까지, ops/netmove.sh) 이 실행은 한국투자 조회 없이 끝낸다. 네 번 넘겨받은 실행·넘기기 실패는 예전처럼 진행. 06:50판(pre)·16:20판(eve)만 — 한국투자 조회(야간선물·그날 시세)가 들어가는 판. model·pre-test 는 확인하지 않음. '이미 있음' 확인 뒤, 학습 전에 본다(넘긴 실행의 저장 단계는 '변경 없음').
+          netmove() { local rc=0; bash ops/netmove.sh reach.yml -f what="$1" || rc=$?; if [ "$rc" = 3 ]; then exit 0; fi; }
           W="${{ (github.event.schedule == '20 7 * * 1-5' || github.event.schedule == '50 7 * * 1-5' || github.event.inputs.what == 'eve') && 'eve' || ((github.event.schedule != '17 0 * * 6' && github.event_name == 'schedule' || github.event.inputs.what == 'pre') && 'pre' || 'model') }}"
           if [ "${{ github.event.inputs.what }}" = "pre-test" ]; then
             python reach/model.py --deriv _deriv/deriv/data && NIGHT_KIS_TEST=1 python reach/live.py --pre --deriv _deriv/deriv/data
@@ -72,6 +77,7 @@ jobs:
           if [ "$W" = "eve" ]; then
             T=$(date +%F)
             if [ -f docs/reach/data/eve.json ] && python -c "import json,sys;d=json.load(open('docs/reach/data/eve.json'));sys.exit(0 if d.get('built','')[:10]=='$T' and not d.get('status') else 1)"; then echo "오늘 16:20판 이미 있음"; exit 0; fi
+            netmove eve
             python reach/model.py --deriv _deriv/deriv/data
             python reach/live.py --eve --wait 25 --deriv _deriv/deriv/data
             exit 0
@@ -79,6 +85,7 @@ jobs:
           if [ "$W" = "pre" ]; then
             T=$(date +%F)
             if [ -f docs/reach/data/pre.json ] && python -c "import json,sys;d=json.load(open('docs/reach/data/pre.json'));sys.exit(0 if d.get('for_date')=='$T' and not d.get('status') else 1)"; then echo "오늘 06:50판 이미 있음"; exit 0; fi
+            netmove pre
             python reach/model.py --deriv _deriv/deriv/data
             python reach/live.py --pre --wait 12 --deriv _deriv/deriv/data
           else
