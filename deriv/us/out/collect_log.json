@@ -1,84 +1,84 @@
 {
  "yahoo_daily": {
   "ok": true,
-  "rows": 98282,
+  "rows": 98301,
   "from": "2005-01-03",
-  "to": "2026-12-22",
+  "to": "2026-12-23",
   "tickers": {
    "ES=F": [
-    5537,
+    5538,
     "2005-01-03"
    ],
    "NQ=F": [
-    5537,
+    5538,
     "2005-01-03"
    ],
    "RTY=F": [
-    2382,
+    2383,
     "2017-07-10"
    ],
    "^GSPC": [
-    5528,
+    5529,
     "2005-01-03"
    ],
    "^NDX": [
-    5528,
+    5529,
     "2005-01-03"
    ],
    "^SOX": [
-    5528,
+    5529,
     "2005-01-03"
    ],
    "^VIX": [
-    5531,
+    5532,
     "2005-01-03"
    ],
    "^VIX9D": [
-    4017,
+    4018,
     "2011-01-03"
    ],
    "^VIX3M": [
-    5142,
+    5143,
     "2006-07-17"
    ],
    "^VIX6M": [
-    4774,
+    4775,
     "2008-01-02"
    ],
    "^VVIX": [
-    5016,
+    5017,
     "2007-01-03"
    ],
    "^SKEW": [
-    5465,
+    5466,
     "2005-01-03"
    ],
    "EWY": [
-    5528,
+    5529,
     "2005-01-03"
    ],
    "SPY": [
-    5528,
+    5529,
     "2005-01-03"
    ],
    "QQQ": [
-    5528,
+    5529,
     "2005-01-03"
    ],
    "HYG": [
-    4958,
+    4959,
     "2007-04-11"
    ],
    "KRW=X": [
-    5697,
+    5698,
     "2005-01-03"
    ],
    "DX-Y.NYB": [
-    5535,
+    5536,
     "2005-01-03"
    ],
    "^TNX": [
-    5523,
+    5524,
     "2005-01-03"
    ],
    "VX=F": [
@@ -89,9 +89,9 @@
  },
  "yahoo_hourly": {
   "ok": true,
-  "rows": 28329,
+  "rows": 28351,
   "from": "2024-07-03",
-  "to": "2026-12-23"
+  "to": "2026-12-24"
  },
  "cboe_index": {
   "ok": true,
@@ -184,8 +184,8 @@
   "rows": 26655,
   "from": "2019-10-07",
   "to": "2026-12-22",
-  "new_days": 1,
-  "miss": 72,
+  "new_days": 0,
+  "miss": 15,
   "first_err": "2026-11-26 HTTP 403",
   "left": 0,
   "names": [
@@ -262,12 +262,12 @@
   "traders_dealer_spread_all",
   "traders_asset_mgr_long_all",
   "traders_asset_mgr_short_all",
-  "traders_asset_mgr_spread",
   "traders_lev_money_long_all",
   "traders_lev_money_short_all",
   "traders_lev_money_spread",
   "traders_other_rept_long_all",
   "traders_other_rept_short",
+  "traders_other_rept_spread",
   "traders_tot_rept_long_all",
   "traders_tot_rept_short_all",
   "conc_gross_le_4_tdr_long",
@@ -280,11 +280,11 @@
   "conc_net_le_8_tdr_short_all",
   "contract_units",
   "cftc_subgroup_code",
+  "futonly_or_combined",
+  "traders_asset_mgr_spread",
   "commodity",
   "commodity_subgroup_name",
   "commodity_group_name",
-  "futonly_or_combined",
-  "traders_other_rept_spread",
   "change_in_open_interest_all",
   "change_in_dealer_long_all",
   "change_in_dealer_short_all",
@@ -295,15 +295,15 @@
  ],
  "cftc_tff": {
   "ok": true,
-  "rows": 4708,
+  "rows": 4712,
   "from": "2006-06-13",
-  "to": "2026-12-16",
+  "to": "2026-12-21",
   "codes": {
-   "209742": 1072,
-   "13874A": 1072,
-   "1170E1": 1031,
+   "209742": 1073,
+   "13874A": 1073,
+   "1170E1": 1032,
    "240741": 925,
-   "239742": 608
+   "239742": 609
   }
  },
  "option_chain": {
@@ -313,17 +313,17 @@
     "sym": "SPY",
     "src": "yahoo",
     "rows": 3566,
-    "spot": NaN,
-    "oi": 7099511.0
+    "spot": 734.4400024414062,
+    "oi": 7757873.0
    },
    {
     "sym": "QQQ",
     "src": "yahoo",
     "rows": 3228,
-    "spot": NaN,
-    "oi": 4736317.0
+    "spot": 677.260009765625,
+    "oi": 4952029.0
    }
   ]
  },
- "at_kst": "2026-12-23 19:29"
+ "at_kst": "2026-12-24 07:19"
 }
