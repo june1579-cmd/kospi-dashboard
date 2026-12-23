@@ -142,7 +142,10 @@ def base_alts(X, tr, period_dates):
     return dict(long=r3(ml), short=r3(ms), best=r3(max(c)) if c else None, uncond=bool(a0.get('uncond')))
 
 
-def vs_k200(X, tr, cut, live):
+VS_DUMP = {}                                          # R-06 시험(paper-lab-1223 전용, main 에 넣지 않음): 거래별 짝 덤프
+
+
+def vs_k200(X, tr, cut, live, aid=None):
     """R-37(2026-12-16, 표시만 — 등급·통과 기준·장부에 쓰지 않음): 종목을 사는 에이전트의 거래마다 같은 날·같은 시각
     (들어간 시각 → 그 꼴의 나오는 시각, 견줄 값과 같은 자리)에 KODEX 200 을 샀을 때의 순수익률을 빼서 '시장 대비 초과'를 본다.
     비용 뺀 값끼리 뺀다(같은 돈으로 KODEX 200 을 샀을 때보다 얼마나 나았나). 실전 줄은 같은 날·종목·들어간 시각의 계산 거래가 가진
@@ -160,6 +163,24 @@ def vs_k200(X, tr, cut, live):
         ex = [a - b for a, b in pairs]; m = float(np.mean(ex)); sd = float(np.std(ex, ddof=1)) if len(ex) > 1 else 0.0
         return dict(n=len(ex), own=r3(float(np.mean([a for a, _ in pairs]))), k200=r3(float(np.mean([b for _, b in pairs]))), mean=r3(m),
                     t=r2(m / (sd / np.sqrt(len(ex)))) if sd > 0 else None, beat=r2(100 * float(np.mean([e > 0 for e in ex]))), sum=r2(sum(ex)))
+    fm = {}
+    def fu(d, t_in, t_out):
+        key = (d, t_in, t_out)
+        if key not in fm:
+            try: r = run_plans(X, d, [dict(inst='FUT', side=1, t_in=t_in, t_out=t_out)])
+            except Exception: r = None
+            fm[key] = (r[0]['gross'], r[0]['cost'], r[0]['t_in'], r[0]['t_out']) if r else None
+        return fm[key]
+    if aid:
+        D = VS_DUMP.setdefault(aid, dict(cut=cut, rep=[], live=[]))
+        for t in tr:
+            to = (t.get('alt') or {}).get('t_out') or 151500
+            D['rep'].append([t['date'], t['inst'], int(t['t_in']), int(t['t_out']), t['gross'], t['cost'], t['net'], k(t['date'], int(t['t_in']), to), fu(t['date'], int(t['t_in']), int(t['t_out']))])
+        o2 = {(t['date'], t['inst'], int(t['t_in'])): int(t['t_out']) for t in tr}
+        for r in live:
+            to = o2.get((r['date'], r['inst'], int(r['t_in'])))
+            D['live'].append([r['date'], r['inst'], int(r['t_in']), to, float(r['gross']) if r.get('gross') not in (None, '') else None, float(r['cost']) if r.get('cost') not in (None, '') else None, float(r['net']),
+                              fu(r['date'], int(r['t_in']), to or 151500)])
     out_of = {(t['date'], t['inst'], int(t['t_in'])): (t.get('alt') or {}).get('t_out') for t in tr}
     P = []
     for t in tr:
@@ -528,7 +549,7 @@ def main():
         info['by_dir'] = {k: stats([t for t in tr if t['dir'] == v]) for k, v in (('up', 1), ('dn', -1))}
         info['synth_share'] = r2(100 * np.mean([t['synth'] for t in tr])) if tr else None
         if info.get('stock') and not info.get('base'):
-            try: info['vs_k200'] = vs_k200(X, tr, cuts.get(info['id']), live_by.get(info['id'], []))      # R-37 표시만
+            try: info['vs_k200'] = vs_k200(X, tr, cuts.get(info['id']), live_by.get(info['id'], []), aid=info['id'])      # R-37 표시만
             except Exception as e: print(f"KODEX 200 대비 초과(R-37) 계산 건너뜀 {info['id']}: {e}", flush=True)
     qv, qm = bh_q([(x['id'], x['champ'].get('p')) for x in agents_out if not x['base'] and (x['champ']['test'] or {}).get('n')])
     for info in agents_out: info['champ']['q'] = qv.get(info['id'])
@@ -580,7 +601,7 @@ def main():
     live_doc = dict(built=out['built'], start_live=RULES['start_live'], cols=list(LIVE_KEYS), rows=live_pack(live, LIVE_KEYS), opt_cols=list(ok_), opt_rows=live_pack(live_o, ok_))
     print(f"실전 기록 전체 파일: 본 장부 {len(live_doc['rows'])}줄 · 옵션 장부 {len(live_doc['opt_rows'])}줄 · 날짜 {len({r[0] for r in live_doc['rows'] + live_doc['opt_rows']})}일", flush=True)
     if a_.dry:
-        jsave(os.path.join('/tmp', 'paper_dry.json'), out); json.dump(live_doc, open(os.path.join('/tmp', 'paper_live_dry.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('시험 실행 — 저장하지 않음(/tmp/paper_dry.json)', flush=True); return 0
+        jsave(os.path.join('/tmp', 'paper_dry.json'), out); os.makedirs('/tmp/full', exist_ok=True); json.dump(VS_DUMP, open('/tmp/full/vs_dump.json', 'w'), ensure_ascii=False); json.dump(live_doc, open(os.path.join('/tmp', 'paper_live_dry.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('시험 실행 — 저장하지 않음(/tmp/paper_dry.json)', flush=True); return 0
     jsave(os.path.join(a_.out, 'paper.json'), out); json.dump(live_doc, open(os.path.join(a_.out, 'live.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))   # 웹판 달력·종류별 성적 표(2026-12-16) — 장부 전체
     write_live(live); open(sha_p, 'w').write(sha_of() + '\n')
     if live_o or os.path.exists(LIVE_OPT): write_live(live_o, LIVE_OPT, OPT_COLS); open(sha_po, 'w').write(sha_of(LIVE_OPT) + '\n')
