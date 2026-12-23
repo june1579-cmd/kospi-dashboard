@@ -45,6 +45,7 @@
   "money-rt-probe.yml": {"do": "돈의 흐름 실시간 자료 경로 시험(저장 없음)", "kind": "test"},
   "money-rt.yml": {"do": "투자자별 순매수·프로그램·지수를 10초마다 중계(08:00~20:00)", "kind": "rt"},
   "money.yml": {"do": "돈의 흐름 수집(KRX)·단기·중기·장기 영향 계산 → 웹판", "kind": "calc"},
+  "netmove-test.yml": {"do": "연결 확인·새 러너로 넘기기(ops/netmove.sh) 시험 — 손으로만, 한국투자 조회·저장 없음", "kind": "test"},
   "night-rt.yml": {"do": "야간선물 지금 값을 5초마다 중계(18:00~다음 날 06:00)", "kind": "rt"},
   "occ-walls.yml": {"do": "미국 옵션 OCC 공식 미결제로 콜벽·풋벽 확정 → 카톡", "kind": "collect"},
   "ops-audit.yml": {"do": "운영 점검 숫자(성공률·걸린 시간·예약 지킴·자료 최신성) 모으기 + 판별 용도·성적 자료(boards.json — 총괄 웹판 '판별 용도·성적' 칸)", "kind": "ops"},

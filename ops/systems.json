@@ -582,7 +582,8 @@
     "stocktest",
     "scan",
     "money-us-probe",
-    "src-probe"
+    "src-probe",
+    "netmove-test"
    ],
    "fresh": []
   }
