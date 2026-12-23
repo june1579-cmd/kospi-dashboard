@@ -215,7 +215,7 @@ def main():
         fl = flow_now(k, *flow_code) if flow_code else {}
         if f.get("ok"): last_fut = f
         if i.get("ok"): last_idx = i
-        tw_ = time.time()
+        tw_ = tick                                                      # 2026-12-23 수리(U-1222-1): 줄 시각(ts=tn)과 같은 바퀴 시작 시각으로 잰다 — 받기 뒤 시각으로 재니 12/23 로그 71번 vs csv 65번(±3 밖)
         if lap["w"] and tw_ - lap["w"] > 30:
             slow_n += 1; slow_max = max(slow_max, tw_ - lap["w"])
             print(f"느린 바퀴: {tn:%H:%M:%S} 줄 · 앞 줄 뒤 {tw_ - lap['w']:.0f}초 · 옵션 대기 {lap['q']}건 · 호출 {k.calls - lap['c0']}(오류·한도 {k.errors - lap['e0']}) · 가장 긴 호출 {lap['slow'][0] or '—'} {lap['slow'][1]:.1f}초"
