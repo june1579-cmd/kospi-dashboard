@@ -7,8 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       what: {description: 'b2010', default: 'b2010'}
+      moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 넘긴 횟수(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
 permissions:
   contents: write
+  actions: write        # 새 러너로 넘기기(ops/netmove.sh)가 이 워크플로를 다시 부름 — 2026-12-23 U-1222-4
 concurrency:
   group: reach-night
   cancel-in-progress: false
@@ -34,7 +36,11 @@ jobs:
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          GH_TOKEN: ${{ github.token }}                 # 새 러너로 넘길 때만 씀(2026-12-23 U-1222-4)
+          MOVED: ${{ github.event.inputs.moved }}
         run: |
+          # 2026-12-23 업그레이드 요청 U-1222-4(사용자 승인): 이 러너가 한국투자에 못 붙으면(TCP 연결 확인만 — API 호출·토큰 없음) 같은 입력으로 새 러너에 넘기고(네 번까지, ops/netmove.sh) 이 실행은 한국투자 조회 없이 끝낸다. 네 번 넘겨받은 실행·넘기기 실패는 예전처럼 진행.
+          rc=0; bash ops/netmove.sh reach-night.yml -f what=b2010 || rc=$?; if [ "$rc" = 3 ]; then exit 0; fi
           pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           python reach/intra.py --board b2010

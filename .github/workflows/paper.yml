@@ -27,6 +27,7 @@ on:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
       days: {description: '분봉을 받을 날 수(가까운 날부터). 이미 받은 날·종목은 건너뛰므로 넉넉히 둔다', default: '400'}
       collect: {description: '분봉 받기(yes/no)', default: 'yes'}
+      moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 넘긴 횟수(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
 permissions:
   actions: write      # 깨우기 중복 확인(ops/wake/guard.py)이 늦게 온 예약 실행을 스스로 취소할 때 씀
   contents: write
@@ -64,6 +65,15 @@ jobs:
       - name: 예비 칸이면 이미 했는지 확인
         if: ${{ (github.event.schedule || github.event.inputs.slot) == '13 21 * * 1-5' }}
         run: python3 paper/fresh.py _bars/bars
+      - name: 한국투자 연결 확인(안 되면 새 러너로 넘김)
+        # 2026-12-23 업그레이드 요청 U-1222-4(사용자 승인): 이 러너가 한국투자에 못 붙으면(TCP 연결 확인만 — API 호출·토큰 없음) 같은 입력으로 새 러너에 넘기고(네 번까지, ops/netmove.sh) 이 실행은 한국투자 조회 없이 끝낸다. 네 번 넘겨받은 실행·넘기기 실패는 예전처럼 진행. 넘기면 skip=1 — 아래 단계(받기·계산·대조·저장)를 모두 건너뜀(합성 값으로 그날 기록을 만들지 않게). collect=no 는 확인하지 않음.
+        if: ${{ env.skip != '1' && github.event.inputs.collect != 'no' }}
+        env:
+          GH_TOKEN: ${{ github.token }}                 # 새 러너로 넘길 때만 씀(2026-12-23 U-1222-4)
+          MOVED: ${{ github.event.inputs.moved }}
+        run: |
+          rc=0; bash ops/netmove.sh paper.yml -f slot="${{ github.event.schedule || github.event.inputs.slot }}" -f days="${{ github.event.inputs.days || '400' }}" -f collect="${{ github.event.inputs.collect || 'yes' }}" || rc=$?
+          if [ "$rc" = 3 ]; then echo "skip=1" >> "$GITHUB_ENV"; fi
       - uses: actions/checkout@v4
         if: ${{ env.skip != '1' }}
         with: {ref: paper-data, path: _pdata}

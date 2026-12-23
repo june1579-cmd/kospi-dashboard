@@ -11,8 +11,10 @@ on:
       limit: {description: '받을 날 수(0 = 전부)', default: '0'}
       fit: {description: '모형 학습·검증도 하기(yes/no)', default: 'yes'}
       kinds: {description: '받을 종류(쉼표로: fut,etf,n20,nxp,owt,owm,om,owtx,owmx,omx · none = 받지 않고 학습만)', default: 'fut,etf,n20,nxp,owt,owm,om,owtx,owmx,omx'}
+      moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 넘긴 횟수(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
 permissions:
   contents: write
+  actions: write        # 새 러너로 넘기기(ops/netmove.sh)가 이 워크플로를 다시 부름 — 2026-12-23 U-1222-4
 concurrency:
   group: reach-bars
   cancel-in-progress: false
@@ -47,7 +49,12 @@ jobs:
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          GH_TOKEN: ${{ github.token }}                 # 새 러너로 넘길 때만 씀(2026-12-23 U-1222-4)
+          MOVED: ${{ github.event.inputs.moved }}
         run: |
+          # 2026-12-23 업그레이드 요청 U-1222-4(사용자 승인): 이 러너가 한국투자에 못 붙으면(TCP 연결 확인만 — API 호출·토큰 없음) 같은 입력으로 새 러너에 넘기고(네 번까지, ops/netmove.sh) 이 실행은 한국투자 조회 없이 끝낸다. 네 번 넘겨받은 실행·넘기기 실패는 예전처럼 진행. 넘기면 skip=1 — 뒤 단계(지수 일별·모형 학습·채점·카카오톡)도 건너뜀(오늘 분봉 없이 학습하지 않게). kinds=none(받지 않고 학습만)은 확인하지 않음.
+          K="${{ github.event.inputs.kinds || 'fut,etf,n20,nxp,owt,owm,om,owtx,owmx,omx' }}"
+          if [ "$K" != none ]; then rc=0; bash ops/netmove.sh reach-bars.yml -f limit="${{ github.event.inputs.limit || '0' }}" -f fit="${{ github.event.inputs.fit || 'yes' }}" -f kinds="$K" || rc=$?; if [ "$rc" = 3 ]; then echo "skip=1" >> "$GITHUB_ENV"; exit 0; fi; fi
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           python reach/bars.py --out _bars --deriv _deriv/deriv/data --limit "${{ github.event.inputs.limit || '0' }}" --kinds "${{ github.event.inputs.kinds || 'fut,etf,n20,nxp,owt,owm,om,owtx,owmx,omx' }}"
       - name: 지수 일별 고가·저가 받기(코스피·코스피200·코스닥 — 통합 결론의 코스피 고점·저점 환산 검증용, 2026-12-03)

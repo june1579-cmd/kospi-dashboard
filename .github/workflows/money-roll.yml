@@ -15,6 +15,7 @@ on:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
       until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
       force: {description: '만기 주간이 아니어도 돌리기(시험) — true/false', default: 'false'}
+      moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 넘긴 횟수(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
 permissions:
   actions: write
   contents: write
@@ -43,10 +44,14 @@ jobs:
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          GH_TOKEN: ${{ github.token }}                 # 새 러너로 넘길 때만 씀(2026-12-23 U-1222-4)
+          MOVED: ${{ github.event.inputs.moved }}
         run: |
           HM=$(date +%H%M); U="${{ github.event.inputs.until }}"
           if [ -z "$U" ]; then if [ "$HM" -lt 1158 ]; then U=12:00; else U=15:52; fi; fi
           F=""; [ "${{ github.event.inputs.force }}" = "true" ] && F="--force"
+          # 2026-12-23 업그레이드 요청 U-1222-4(사용자 승인): 이 러너가 한국투자에 못 붙으면(TCP 연결 확인만 — API 호출·토큰 없음) 같은 입력으로 새 러너에 넘기고(네 번까지, ops/netmove.sh) 이 실행은 한국투자 조회 없이 끝낸다. 네 번 넘겨받은 실행·넘기기 실패는 예전처럼 진행. 같은 끝 시각으로 넘김.
+          rc=0; bash ops/netmove.sh money-roll.yml -f slot="${{ github.event.schedule || github.event.inputs.slot }}" -f until="$U" -f force="${{ github.event.inputs.force || 'false' }}" || rc=$?; if [ "$rc" = 3 ]; then exit 0; fi
           # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(money-rt 와 같은 식) — 찍지 않는다
           RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python money/roll.py --until "$U" --flow _flow $F
       - name: 기록 합치기(intraday-flow 가지 — 작업이 끊겼을 때도)

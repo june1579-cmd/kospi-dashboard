@@ -12,6 +12,7 @@ on:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
       boards: {description: '장중 도달 확률 판을 다시 계산할 날 수(0 = 하지 않음)', default: '2700'}
+      moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 넘긴 횟수(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
 permissions:
   actions: write       # 깨우기 중복 확인이 늦게 온 예약 실행을 스스로 취소
   contents: write
@@ -45,7 +46,12 @@ jobs:
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
-        run: python paper/long.py --pdata _pdata --deriv _deriv/deriv/data --boards "${{ github.event.inputs.boards || '2700' }}"
+          GH_TOKEN: ${{ github.token }}                 # 새 러너로 넘길 때만 씀(2026-12-23 U-1222-4)
+          MOVED: ${{ github.event.inputs.moved }}
+        run: |
+          # 2026-12-23 업그레이드 요청 U-1222-4(사용자 승인): 이 러너가 한국투자에 못 붙으면(TCP 연결 확인만 — API 호출·토큰 없음) 같은 입력으로 새 러너에 넘기고(네 번까지, ops/netmove.sh) 이 실행은 한국투자 조회 없이 끝낸다. 네 번 넘겨받은 실행·넘기기 실패는 예전처럼 진행. (넘긴 실행의 저장 단계는 '변경 없음'으로 끝남)
+          rc=0; bash ops/netmove.sh paper-long.yml -f slot="${{ github.event.schedule || github.event.inputs.slot }}" -f boards="${{ github.event.inputs.boards || '2700' }}" || rc=$?; if [ "$rc" = 3 ]; then exit 0; fi
+          python paper/long.py --pdata _pdata --deriv _deriv/deriv/data --boards "${{ github.event.inputs.boards || '2700' }}"
       - name: 저장(일별 시세는 paper-data 가지, 결과는 main)
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
