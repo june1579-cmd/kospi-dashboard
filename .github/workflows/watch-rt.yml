@@ -176,6 +176,29 @@ jobs:
             ok=0; for i in 1 2 3; do gh release upload "$T" "$dm"*.csv.gz -R "${{ github.repository }}" --clobber && { ok=1; break; } || sleep 10; done
             [ "$ok" = 1 ] && echo "$T 에 올림" || echo "::warning::통합·시간외 기록을 $T 에 못 올림"
           done
+      - name: 삼성전자 분석창 투자자별 조회 기록 저장(릴리스 rtrec-YYYY-MM 에 inv_날짜_작업.csv.gz — 2026-12-24 사용자 "삼성전자 분석창 제작")
+        if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') && (github.event.inputs.ch || 'watch') == 'watch' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # samsung/hook.py 가 적은 ★ 종목 회원사(창구)·프로그램·가집계·확정 조회 원문(바뀐 때만 한 줄) — 통합·시간외 기록과 같은 달 릴리스에 붙인다(저장소를 키우지 않게)
+          ls _wout/inv/*.csv >/dev/null 2>&1 || { echo "투자자별 조회 기록 없음"; exit 0; }
+          Z="$RUNNER_TEMP/inv"; rm -rf "$Z"; mkdir -p "$Z"
+          for f in _wout/inv/*.csv; do
+            [ -s "$f" ] || continue
+            b=$(basename "$f" .csv); d=${b#inv_}; m=${d:0:7}; mkdir -p "$Z/$m"
+            gzip -c "$f" > "$Z/$m/$b.csv.gz"; echo "$b: $(wc -l < "$f") 줄 → $(du -h "$Z/$m/$b.csv.gz" | cut -f1)"
+          done
+          for dm in "$Z"/*/; do
+            [ -d "$dm" ] || continue; m=$(basename "$dm"); T="rtrec-$m"
+            ls "$dm"*.csv.gz >/dev/null 2>&1 || continue
+            gh release view "$T" -R "${{ github.repository }}" >/dev/null 2>&1 || \
+              gh release create "$T" -R "${{ github.repository }}" --prerelease --target main --title "실시간 기록 $m (★ 종목 통합 호가·체결 · KRX 시간외)" \
+                --notes "관심 100칸 수집 작업(watch/rt.py)이 받은 ★ 종목 통합(KRX+넥스트레이드) 호가·체결(08:00~20:00)과 KRX 시간외(15:40~18:00) 호가·체결. 파일 = un_날짜_작업_시.csv.gz, 줄 모양은 watch/rt.py '★ 종목 통합·시간외 기록' 설명. inv_날짜_작업.csv.gz = ★ 종목 투자자별 조회 원문(samsung/hook.py). 투자 권유 아님." || true
+            ok=0; for i in 1 2 3; do gh release upload "$T" "$dm"*.csv.gz -R "${{ github.repository }}" --clobber && { ok=1; break; } || sleep 10; done
+            [ "$ok" = 1 ] && echo "$T 에 올림" || echo "::warning::투자자별 조회 기록을 $T 에 못 올림"
+          done
       - name: 선물 원자료 기록 저장(GitHub 릴리스 futrec-YYYY-MM — 2026-12-16 사용자 "선물 입출강도")
         if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') && (github.event.inputs.ch || 'watch') == 'watch' }}
         env:

@@ -35,6 +35,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, 'usx'))
 from reach.kis import KIS, front_code, second_thursday      # noqa: E402
 from usx import sessions as USS             # noqa: E402  미국 세션(야간 세션·프리마켓·정규장·애프터마켓) — 2026-12-10 SK하이닉스 ADR
+try:
+    from samsung import hook as _SAMH        # noqa: E402  2026-12-24 삼성전자 분석창 고리(samsung/hook.py) — 이미 받는 값을 함께 쓸 뿐 호출·등록은 그대로. 없거나 탈이 나면 끔
+    SAM = _SAMH.H
+except Exception as _e:
+    SAM = None; print('삼성전자 분석창 고리 없음(관심 100칸은 그대로):', type(_e).__name__, flush=True)
 
 KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
 Q = '/uapi/domestic-stock/v1/quotations/'; FQ = '/uapi/domestic-futureoption/v1/quotations/'; OQ = '/uapi/overseas-price/v1/quotations/'
@@ -347,6 +352,7 @@ def one(r, part='output'):
 
 def do_member(k, c):
     o = one(k.get(Q + 'inquire-member', 'FHKST01010600', {'FID_COND_MRKT_DIV_CODE': 'UN', 'FID_INPUT_ISCD': c}, tries=1))
+    if SAM is not None: SAM.raw('fg', c, o)                                   # 2026-12-24 삼성전자 분석창 — 회원사 원문(상위 5 창구) 기록
     n = fnum(o.get('glob_ntby_qty'))
     if n is None: return None
     return [n, fnum(o.get('glob_total_shnu_qty')), fnum(o.get('glob_total_seln_qty')), now().strftime('%H:%M:%S')]
@@ -356,6 +362,7 @@ def do_prog(k, c):
     r = k.get(Q + 'program-trade-by-stock', 'FHPPG04650101', {'FID_COND_MRKT_DIV_CODE': 'UN', 'FID_INPUT_ISCD': c}, tries=1)
     rows = [x for x in (r.get('output') or []) if isinstance(x, dict) and x.get('bsop_hour')]
     if not rows: return None
+    if SAM is not None: SAM.raw('pg', c, rows)                                # 2026-12-24 삼성전자 분석창 — 프로그램 시간대 표 기록
     x = max(rows, key=lambda y: y['bsop_hour']); qn = fnum(x.get('whol_smtn_ntby_qty')); v = fnum(x.get('whol_smtn_ntby_tr_pbmn'))
     if qn is None: return None
     h = x['bsop_hour']; return [qn, (round(v / 1e8, 2) if v is not None else None), f'{h[:2]}:{h[2:4]}:{h[4:6]}']
@@ -365,6 +372,7 @@ def do_est(k, c):
     r = k.get(Q + 'investor-trend-estimate', 'HHPTJ04160200', {'MKSC_SHRN_ISCD': c}, tries=1)
     rows = [x for x in (r.get('output2') or []) if isinstance(x, dict) and x.get('bsop_hour_gb')]
     if not rows: return None
+    if SAM is not None: SAM.raw('es', c, rows)                                # 2026-12-24 삼성전자 분석창 — 가집계 표 기록
     x = max(rows, key=lambda y: str(y.get('bsop_hour_gb')))
     f, o = fnum(x.get('frgn_fake_ntby_qty')), fnum(x.get('orgn_fake_ntby_qty'))
     if f is None and o is None: return None
@@ -375,6 +383,7 @@ def do_fin(k, c, d8):
     r = k.get(Q + 'inquire-investor', 'FHKST01010900', {'FID_COND_MRKT_DIV_CODE': 'J', 'FID_INPUT_ISCD': c}, tries=1)
     for x in r.get('output') or []:
         if not isinstance(x, dict) or x.get('stck_bsop_date') != d8: continue
+        if SAM is not None: SAM.raw('fn', c, x)                               # 2026-12-24 삼성전자 분석창 — 확정 투자자별 기록
         v = [fnum(x.get(n)) for n in ('prsn_ntby_qty', 'frgn_ntby_qty', 'orgn_ntby_qty', 'prsn_ntby_tr_pbmn', 'frgn_ntby_tr_pbmn', 'orgn_ntby_tr_pbmn')]
         if v[0] is None and v[1] is None: return None
         return v[:3] + [(round(z / 100, 1) if z is not None else None) for z in v[3:]]          # 금액: 백만원 → 억원
@@ -2107,6 +2116,7 @@ def parse_ws(msg):
     f = body.split('^'); n = max(1, int(cnt or 1)); w = len(f) // n
     for i in range(n):
         r = f[i * w:(i + 1) * w]
+        if SAM is not None: SAM.on_ws(tr, r)                                 # 2026-12-24 삼성전자 분석창 고리(예외는 고리 안에서 삼킴)
         if tr in ('H0STASP0', 'H0STCNT0') and r and (r[0] in KX['xr'] or r[0] in KX['asp'] or r[0] in KX['cnt']):
             xr_ = r[0] in KX['xr']
             if xr_: XR.on(tr, r); XL.on(tr, r); S.ws['xr'] = S.ws.get('xr', 0) + 1      # X-Ray 검증 기록(판 표시값에는 안 씀)
@@ -2807,12 +2817,14 @@ def main():
     FBm.boot()                                                                                    # 2026-12-16 미니 코스피200 선물 입출강도
     if A.mode == 'day' and not A.once: stkf_load()                                                # 2026-12-16 주식선물 코드표
     if not A.once: FR.open(A.out)                                                                 # 2026-12-16 선물 원자료 기록(낮·밤)
+    if SAM is not None: SAM.start(out=A.out, mode=A.mode, once=A.once, xb=XB, job=JOB_ID)      # 2026-12-24 삼성전자 분석창 고리(중계 ch=samsung · --out/inv 기록) — 못 켜도 그대로 진행
     t = threading.Thread(target=rest_loop, args=(k, A, H), daemon=True); t.start()
     threading.Thread(target=alert_loop, args=(A,), daemon=True).start()       # 2026-12-10 목표가 알림(카카오톡)
     threading.Thread(target=gl_loop, args=(A,), daemon=True).start()          # 2026-12-10 세계 지수(15초)
     try: asyncio.run(amain(A, k, H))
     except KeyboardInterrupt: S.stop = True
     S.stop = True; t.join(timeout=10); XR.close(); UR.close(); FR.close()
+    if SAM is not None: SAM.close()                                              # 2026-12-24 삼성전자 분석창 고리
     if RKEY and not A.once and S.newer is None: al_out()                       # 끝나기 전에 보낼 때가 된 카톡(모음·요약 중 아직 때가 안 된 것은 중계에 남아 다음 작업이 보냄)
     save(A)
     if A.once:
