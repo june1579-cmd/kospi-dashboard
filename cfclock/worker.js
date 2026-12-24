@@ -26,6 +26,7 @@ export const SLOTS = {
   "16:45": ["eve?"],
   "20:07": ["night"],          // 20:10판 계산(NXT 애프터마켓 20:00 마감 뒤)
   "20:20": ["night?"],
+  "20:45": ["bars2"],          // 2026-12-24 U-1223-1(사용자 승인): 그날 옵션·야간선물 20시 1분봉을 더 받고 새 판 모형을 다시 학습(16:35 에는 아직 없는 것 — 전에는 GitHub 예비 예약이 자정 뒤에 올 때만 들어감)
 };
 
 export function kst(ms) {
@@ -79,6 +80,7 @@ export async function act(env, task, t) {
     return "06:50판 없음·빠진 값 → " + await dispatch(env, "reach.yml", { what: "pre" });
   }
   if (task === "bars") return dispatch(env, "reach-bars.yml", { limit: "0", fit: "yes" });
+  if (task === "bars2") return dispatch(env, "reach-bars.yml", { limit: "0", fit: "yes", kinds: "n20,owt,owm,om,owtx,owmx,omx" });
   if (task === "night") return dispatch(env, "reach-night.yml", { what: "b2010" });
   if (task === "night?") {
     const d = await readJson(env, "docs/reach/data/b2010.json");
@@ -149,7 +151,7 @@ export async function nightCheck(env, ms) {
   const live = runs.filter((x) => x.status !== "completed");
   if (live.some((x) => ms - Date.parse(x.created_at) < 10 * 60e3)) return [head + " — 실행이 막 출발함, 기다림"];
   if (live.length) return [head + " — 실행은 도는데 값이 없음(한국투자 조회 문제일 수 있음), 다시 출발시키지 않음"];
-  const fix = runs.filter((x) => x.event === "workflow_dispatch" && !/깨우기/.test(x.display_title || ""));
+  const fix = runs.filter((x) => x.event === "workflow_dispatch" && !/깨우기|넘겨받음/.test(x.display_title || ""));   // 2026-12-24 U-1224-6: 새 러너로 넘겨받은 실행은 복구로 세지 않음
   if (fix.length >= 3) return [head + " — 복구 3번 시도함, 더 하지 않음(휴장일 밤이거나 한국투자 조회 문제)"];
   const out = [head + " → 복구 " + (fix.length + 1) + "번째: " + await dispatch(env, "night-rt.yml", {})];
   if (fix.length >= 1) out.push("감시 부름: " + await dispatch(env, "watchdog.yml", {}));
@@ -161,7 +163,7 @@ export async function nightCheck(env, ms) {
 // 시작하자마자 값을 못 받아 끝남, 새 러너로 넘기기가 끊김) 다음 토막까지 빈칸이 된다. 3분(저녁·밤 5분)마다 '지금 토막인데 도는 실행이 없는' 워크플로를 찾아 같은 토막을 다시 출발시킨다.
 //   · 도는 실행 = 그 워크플로의 in_progress 실행, 또는 10분 안에 만들어진 queued 실행.
 //   · 토막 시작 뒤 8분은 기다리고(깨우기·넘기기가 진행 중일 수 있음), 끝 6분 전부터는 하지 않는다. 그 워크플로에 6분 안에 만들어진 실행이 있으면 기다린다.
-//   · 한 토막에 2번까지만 다시 출발(깨우기·넘겨받은 실행은 이름에 '깨우기'가 붙어 세지 않음). 두 번째부터는 감시(watchdog)도 불러 카카오톡 알림이 나가게 한다.
+//   · 한 토막에 2번까지만 다시 출발(이름에 '깨우기'나 '넘겨받음'이 든 실행은 세지 않음 — 2026-12-24 U-1224-6: 다시 출발시킨 실행이 못 붙는 러너에 걸려 넘기면 그 실행까지 '다시 출발'로 세던 것). 두 번째부터는 감시(watchdog)도 불러 카카오톡 알림이 나가게 한다.
 //   · 다시 출발시킨 실행은 입력이 until(끝 시각)뿐이라 워크플로가 지금 시각으로 시간대를 정한다(손으로 돌린 것과 같음) — 넘기기 횟수도 처음부터.
 // 넣지 않은 것: intraday-flow(판 계산이 얽혀 있어 위 am?/pm? 와 지금판 감시가 맡음) · night-rt(아래 야간선물 감시가 맡음) · money-us-rt(미국 휴장일에는 스스로 일찍 끝남).
 // 토막 표는 각 워크플로의 예약 식·끝 시각과 맞춰 둔다 — 워크플로의 시간이 바뀌면 여기도 고칠 것(SYSTEM.md '실시간 토막 지킴이').
@@ -215,7 +217,7 @@ export async function segGuard(env, ms) {
     if (runs.some((x) => ms - Date.parse(x.created_at) < 6 * 60e3)) { out.push(head + " — 실행이 막 만들어짐, 기다림"); continue; }
     // 한 번 더 확인: 전체 목록에는 없었지만 이 워크플로의 목록에 도는 실행이 있으면(목록이 잠깐 어긋남) 건드리지 않는다 — 같은 수집기가 둘 도는 일을 막음
     if (runs.some((x) => x.status === "in_progress" || (x.status !== "completed" && ms - Date.parse(x.created_at) < 10 * 60e3))) { out.push(head + " — 이 워크플로 목록에는 도는 실행이 있음(목록 어긋남), 건드리지 않음"); continue; }
-    const fix = runs.filter((x) => Date.parse(x.created_at) >= st && x.event === "workflow_dispatch" && !/깨우기/.test(x.display_title || ""));
+    const fix = runs.filter((x) => Date.parse(x.created_at) >= st && x.event === "workflow_dispatch" && !/깨우기|넘겨받음/.test(x.display_title || ""));
     if (fix.length >= 2) { out.push(head + " — 이 토막에서 2번 다시 출발시킴, 더 하지 않음"); continue; }
     out.push(head + ` → 다시 출발 ${fix.length + 1}번째: ` + await dispatch(env, wf, c.inputs(g)));
     if (fix.length >= 1) out.push("감시 부름: " + await dispatch(env, "watchdog.yml", {}));

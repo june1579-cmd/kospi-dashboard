@@ -1,7 +1,8 @@
 # 장중 도달 확률 새 판(08:10·08:50·10:00·13:00·14:50·15:40·20:10)용 자료·모형 — 2026-12-01 사용자 요청
 #   ① 한국투자 API 에서 과거 1분봉(선물 주간·KODEX200·야간선물 20시·NXT 프리마켓 대형주·옵션 위클리(목·월)·월물 — 전날 종가 근처 11개 + 그날 범위 안 나머지)을 받아 reach-bars 가지에 쌓고
 #   ② 새 판 모형을 다시 학습·검증해 main 의 reach/out/intra_params.json · docs/reach/data/eval_intra.json 에 올린다.
-# 시계: 정시 시계(cfclock)가 평일 16:35 에 부른다. 아래 GitHub 예약은 예비(늦게 와도 하루 한 번이면 됨).
+# 시계: 정시 시계(cfclock)가 평일 16:35(전부)와 20:45(그날 옵션·야간선물 20시 1분봉만 더 받고 다시 학습 — 16:35 에는 아직 없는 것, 2026-12-24 U-1223-1 사용자 승인)에 부른다.
+#       아래 GitHub 예약은 예비 — 가장 최근 거래일의 지난 시각(16:30·20:30) 뒤에 학습한 것이 있으면 건너뛰고, 없으면(정시 실행이 실패했으면) 받는다. 자정을 넘겨 와도 같은 식.
 name: reach-bars
 run-name: ${{ github.event.inputs.moved && format('{0} · 넘겨받음 {1}', github.workflow, github.event.inputs.moved) || '' }}
 on:
@@ -33,7 +34,19 @@ jobs:
       - name: 예비 예약이면 오늘 이미 했는지 확인
         if: ${{ github.event_name == 'schedule' }}
         run: |
-          T=$(date +%F); if [ -f reach/out/intra_params.json ] && python3 -c "import json,sys;d=json.load(open('reach/out/intra_params.json'));sys.exit(0 if d.get('fitted','')[:10]=='$T' else 1)"; then echo "오늘 이미 함"; echo "skip=1" >> "$GITHUB_ENV"; fi
+          if python3 - <<'EOF'
+          import datetime as dt, json, sys
+          try: f = dt.datetime.strptime(str(json.load(open('reach/out/intra_params.json', encoding='utf-8')).get('fitted') or '')[:16], '%Y-%m-%d %H:%M')
+          except Exception as e: print('마지막 학습 시각을 읽지 못함 — 실행함', type(e).__name__); sys.exit(1)
+          try: hol = set(json.load(open('pkg/holidays_kr.json', encoding='utf-8')).get('holidays') or [])
+          except Exception: hol = set()
+          now = dt.datetime.now(); d = now.date(); slot = None        # 한국 시각(TZ=Asia/Seoul)
+          while slot is None:
+              if d.weekday() < 5 and d.isoformat() not in hol: slot = next((s for s in (dt.datetime.combine(d, dt.time(20, 30)), dt.datetime.combine(d, dt.time(16, 30))) if s <= now), None)
+              d -= dt.timedelta(days=1)
+          print(f'마지막 학습 {f:%m/%d %H:%M} · 있어야 할 시각 {slot:%m/%d %H:%M}'); sys.exit(0 if f >= slot else 1)
+          EOF
+          then echo "이미 함 — 건너뜀"; echo "skip=1" >> "$GITHUB_ENV"; fi
       - uses: actions/checkout@v4
         if: ${{ env.skip != '1' }}
         with: {ref: reach-bars, path: _bars}

@@ -60,6 +60,18 @@ for (const [s, age, runs, note] of [["2026-12-02T13:00:00Z", 8, [R(240, "in_prog
   state.runs = runs.map((x) => ({ ...x, created_at: new Date(Date.parse(x.created_at) + at(s) - at("2026-12-02T13:00:00Z")).toISOString() })); log.length = 0; const ms = at(s); const out = await nightCheck(mk(age, ms), ms); console.log("\n#", note); out.forEach(l => console.log(" ", l)); log.filter(l => l.startsWith("POST")).forEach(l => console.log("   ↳", l));
 }
 
+// 2026-12-24 U-1223-1·U-1224-6: 20:45 그날 옵션·야간 1분봉 더 받기 · 야간선물 복구 셈에서 넘겨받은 실행 빼기 — 어긋나면 던져서 배포를 막는다
+{ const must = (name, ok, got) => { if (!ok) throw new Error(`시험 실패 — ${name}: ${JSON.stringify(got)}`); console.log("  ✓", name); };
+  console.log("\n# 20:45 bars2 · 야간 복구 셈");
+  state.runs = []; log.length = 0; let out = await tick(env, at("2026-12-28T11:45:00Z")); let posts = log.filter((l) => l.startsWith("POST"));
+  must("월 20:45 → reach-bars 를 옵션·야간 종류만으로 한 번", posts.length === 1 && posts[0].includes('/actions/workflows/reach-bars.yml/dispatches {"ref":"main","inputs":{"limit":"0","fit":"yes","kinds":"n20,owt,owm,om,owtx,owmx,omx"}}'), posts);
+  log.length = 0; out = await tick(env, at("2026-12-28T07:35:00Z")); posts = log.filter((l) => l.startsWith("POST"));
+  must("월 16:35 은 전과 같음(kinds 없음)", posts.length === 1 && posts[0].endsWith('{"ref":"main","inputs":{"limit":"0","fit":"yes"}}'), posts);
+  log.length = 0; out = await tick(env, at("2026-12-26T11:45:00Z")); must("토 20:45 은 쉼", log.length === 0, out);
+  const ms = at("2026-12-02T13:00:00Z"), D = (min, title) => ({ created_at: new Date(ms - min * 60e3).toISOString(), status: "completed", event: "workflow_dispatch", display_title: title });
+  state.runs = [D(60, "night-rt · 넘겨받음 1"), D(61, "night-rt"), D(120, "night-rt · 넘겨받음 1"), D(121, "night-rt")]; log.length = 0;
+  out = await nightCheck(mk(900, ms), ms); must("야간 복구 2번 + 넘겨받음 2번 → 세 번째 복구를 한다(네 번으로 세지 않음)", /복구 3번째/.test(out[0]) && log.some((l) => l.startsWith("POST") && l.includes("night-rt.yml")), out); }
+
 // ---- 실시간 토막 지킴이(2026-12-22) — 어긋나면 던져서 배포를 막는다
 import { segGuard, segStart, SEGS } from "./worker.js";
 import worker from "./worker.js";
@@ -92,6 +104,13 @@ import worker from "./worker.js";
   eq("이 토막에서 두 번 다시 출발시킴 → 더 하지 않음", r.posts, []);
   r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-21T05:00:00Z", "theme-rt"), H("2026-12-21T04:00:00Z", "theme-rt")] } });
   eq("어제 토막의 다시 출발은 세지 않음 → 다시 출발", r.posts.length, 1);
+  // 2026-12-24 U-1224-6: 지킴이가 다시 출발시킨 실행(slot 없음)이 못 붙는 러너에 걸려 새 러너로 넘기면 그 실행 이름은 '… · 넘겨받음 1' — 다시 출발로 세지 않는다
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-22T00:12:00Z", "theme-rt · 넘겨받음 1"), H("2026-12-22T00:10:00Z", "theme-rt")] } });
+  eq("한 번 다시 출발 + 그 실행이 새 러너로 넘김 → '두 번 다시 출발'로 세지 않고 한 번 더 출발(+ 감시)", r.posts, ['theme-rt.yml {"ref":"main","inputs":{"until":"11:58"}}', 'watchdog.yml {"ref":"main","inputs":{}}']);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-22T00:47:00Z", "theme-rt · 넘겨받음 2"), H("2026-12-22T00:45:00Z", "theme-rt"), H("2026-12-22T00:12:00Z", "theme-rt · 넘겨받음 1"), H("2026-12-22T00:10:00Z", "theme-rt")] } });
+  eq("두 번 다시 출발(각각 넘김) → 더 하지 않음", r.posts, []);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-21T22:56:00Z", "theme-rt · 깨우기 · 넘겨받음 1"), H("2026-12-21T22:54:10Z", "theme-rt · 깨우기")] } });
+  eq("깨운 실행이 넘긴 것('깨우기 · 넘겨받음 1')도 세지 않음 → 첫 번째 다시 출발", r.posts, ['theme-rt.yml {"ref":"main","inputs":{"until":"11:58"}}']);
   r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-21T22:54:10Z", "theme-rt · 깨우기", "workflow_dispatch", "in_progress")] } });
   eq("전체 목록에는 없는데 그 워크플로 목록에는 도는 실행이 있음(목록 어긋남) → 건드리지 않음", r.posts, []);
   r = await run("2026-12-22T03:10:00Z", { live: DAY.filter((w) => w !== "opt-live.yml").map(P), hist: {} });
