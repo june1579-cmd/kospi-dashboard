@@ -407,8 +407,9 @@ def src_fin(k, sd, backfill=False):
                 if js.get('status') != '013': log('  실적 DART 응답', y, rc, js.get('status'), js.get('message'))
                 continue
             for x in js.get('list') or []:
-                nm = str(x.get('account_nm') or '').strip(); fs = x.get('fs_div') or ''
-                if nm not in ACC or fs not in ('CFS', 'OFS'): continue
+                nm = str(x.get('account_nm') or '').replace(' ', '').strip(); fs = x.get('fs_div') or ''
+                nm = next((k_ for k_ in ACC if nm == k_.replace(' ', '') or nm.startswith(k_.replace(' ', ''))), None)       # '당기순이익(손실)' 같은 꼴도
+                if nm is None or fs not in ('CFS', 'OFS'): continue
                 v = fnum(x.get('thstrm_amount')); va = fnum(x.get('thstrm_add_amount'))
                 T.put((f'{y}-{q}', fs), {'year': y, 'reprt': rc, 'rcept_no': x.get('rcept_no'), ACC[nm]: v, ACC[nm] + '_cum': va if va is not None else v, 'unit': x.get('currency') or 'KRW'}); n += 1
             time.sleep(0.2)
