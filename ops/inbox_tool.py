@@ -319,7 +319,8 @@ def main():
     if a.mode == 'check': return check()
     if a.mode == 'say': return say(a.kind, a.text, a.link)
     if a.mode == 'resend': return 1 if resend() else 0
-    if a.mode == 'retry': return 1 if retry() else 0
+    if a.mode == 'retry':               # 모의투자 보충 발송(글은 만들어졌는데 알림 작업이 못 돈 경우)도 같이 본다 — 이미 나간 글은 다시 가지 않는다
+        r1 = resend(); r2 = retry(); return 1 if (r1 or r2) else 0
     if a.mode == 'drop': return drop(a.text, undo=(a.kind.strip() == 'undo'))
     if a.mode == 'paths': return 1 if paths() else 0
     if a.mode == 'backfill': return 1 if backfill(a.days, a.until) else 0
