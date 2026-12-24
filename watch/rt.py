@@ -2872,6 +2872,23 @@ def restore():
     log(f'앞 작업 값 이어받음: 오늘 선 {n}개 · 투자자별 {len(S.inv)}개 · 입출강도 추이 {nx}개 · 세력 매수 가격 {len(XB.pa_seed)}개 · 매물대 표 {nv}개')
 
 
+def drop_old_inv(A, H):
+    """2026-12-24 삼성전자 분석창 16:22 점검에서 찾음: 밤 작업이 자정을 넘기면 어제 투자자 값을 '오늘' 날짜로 다시 보내고, 아침 작업은 그것을 오늘 값으로 이어받았다.
+    '확정'이 이미 있는 것으로 보여 15:45 확정 조회를 건너뛰므로 화~금 내내 월요일 확정치가 오늘 확정으로 보였다(2026-12-24 열 종목 모두 12-21 값).
+    → 낮 작업이 시작한 시각에 아직 나올 수 없는 값만 버린다: 확정은 15:45 앞, 가집계는 09:30 앞. 나머지 값·조회 순서·간격은 그대로. 여기서 탈이 나도 수집은 그대로 진행."""
+    try:
+        m = hmn()
+        if A.mode != 'day' or not kr_trading(now().date(), H): return 0
+        n = 0
+        with S.lock:
+            for c, v in list(S.inv.items()):
+                old = [p for p, lim in (('fn', 15 * 60 + 45), ('es', 9 * 60 + 30)) if m < lim and isinstance(v, dict) and v.get(p) is not None]
+                if old: S.inv[c] = {p: x for p, x in v.items() if p not in old}; S.inv_dirty.add(c); n += 1
+        if n: log(f'어제 투자자 값(확정·가집계)은 이어받지 않음 — {n}종목')
+        return n
+    except Exception as e: log('어제 투자자 값 거르기 실패(그대로 진행)', type(e).__name__); return 0
+
+
 async def amain(A, k, H):
     tasks = [asyncio.create_task(publisher(k, A))] + ([] if os.environ.get('WATCH_NO_WS') else [asyncio.create_task(ws_loop(A, H)), asyncio.create_task(night_fut_loop(A, H))]) + [
              asyncio.create_task(feed('own', '/sub?ch=' + CH, lambda j: on_own(j, JOB_ID))),
@@ -2906,7 +2923,7 @@ def main():
     if not k.ok(): log('한국투자 키 없음 — 끝'); return 0
     if not A.once and not RKEY: log('중계 키 없음 — 끝'); return 1
     log(f'관심 100칸 실시간 시작 · {A.mode} · 작업 {JOB_ID} · 끝 {A.until}')
-    init_cfg(); restore(); S.t0 = time.time()
+    init_cfg(); restore(); drop_old_inv(A, H); S.t0 = time.time()
     if A.mode == 'day' and not A.once: XR.load(); XR.open(A.out); XL.load(XR.codes)                # X-Ray 검증 기록(2026-12-11)
     if A.mode == 'day' and not A.once: UR.open(A.out)                                              # ★ 종목 통합·시간외 기록(2026-12-13)
     XB.boot()                                                                                     # 2026-12-13 관심 100칸 입출강도

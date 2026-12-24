@@ -17,6 +17,7 @@ KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
 CODE = os.environ.get('SAM_CODE', '005930')
 UA = {'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1', 'Referer': 'https://m.stock.naver.com/', 'Accept': 'application/json'}
 SPLIT = '2018-05-04'                       # 액면분할(1:50) 재상장일
+IV0 = '2026-12-24'                         # 장중 투자자 기록(samsung/hook.py)을 시작한 날
 GAP21 = (lambda d: d == '2026-12-21', '그날 08:00~12:00 실시간 기록이 남아 있지 않음 — 화면은 그 구간을 KRX 1분봉으로 채우고 표시함')
 C = []                                     # 검사 결과
 
@@ -162,7 +163,7 @@ def check_days(sd, P):
     SF = defaultdict(dict)
     for r in load(sd, 'stkfut'): SF[r['date']][r['code']] = f(r.get('v'))
     KF = {r['date']: f(r.get('v')) for r in load(sd, 'k200_fut')}
-    out = []; today = now().strftime('%Y-%m-%d')
+    out = []; today = now().strftime('%Y-%m-%d'); FIN = {}
     for p in sorted(glob.glob(os.path.join(sd, 'd', '*.json.gz')))[-40:]:
         d = os.path.basename(p)[:10]
         try: j = json.load(gzip.open(p, 'rt', encoding='utf-8'))
@@ -181,6 +182,7 @@ def check_days(sd, P):
         kd = ((j.get('fut') or {}).get('kf') or {}).get('day')
         if kd: o['kf'] = {'c': kd.get('code'), 'vol': kd.get('vol'), 'cum': kd.get('cum'), 'off': KF.get(d)}
         iv = j.get('inv') or {}; o['inv'] = {k: len(iv.get(k) or []) for k in ('fg', 'pg', 'es')}
+        o['inv'].update({'st': (j.get('split') or {}).get('n_fg_stale'), 'fn': bool(iv.get('fn')), 'fin': bool(iv.get('fin'))}); FIN[d] = {k: iv.get(k) for k in ('fn', 'fin') if iv.get(k)}
         out.append(o)
     full = [o for o in out if not o['part']]
     bad = [f"{o['d']} {won(o['close'])} · 공식 {won(o['off_close'])}" for o in full if o['close'] and o['off_close'] and o['close'] != o['off_close']]
@@ -191,6 +193,21 @@ def check_days(sd, P):
     add('하루치(틱)', '분봉 거래량 합 = 누적 거래량', '60초 넘게 끊긴 구간은 분봉에 넣지 않으므로 그만큼 모자람', sum(1 for o in full if o['cum']), bad, tol='99% 이상', known=GAP21)
     bad = [f"{o['d']} 받은 체결 {(o['cov'] or 0) * 100:.1f}%" for o in full if o['cov'] is not None and o['cov'] < 0.95]
     add('하루치(틱)', '매수·매도 구분이 되는 체결 95% 이상', '받은 체결 ÷ 누적 — 매물대·세력·체결강도는 이 몫만 센 값', sum(1 for o in full if o['cov'] is not None), bad, known=GAP21)
+    # 장중 투자자 기록(2026-12-24 12:00 부터) — 2026-12-24 16:22 점검에서 마감 확정이 빠지던 것을 찾은 뒤 매일 보게 함
+    ivd = [o for o in full if o['d'] >= IV0]; first = (lambda d: d == IV0, '기록을 그날 12:00 에 시작'); nt = '' if ivd else f'기록 첫날({IV0})이 끝난 뒤부터 맞춰 봄'
+    add('장중 투자자', '외국인·기관 가집계 다섯 번 모두 받음', '09:30 · 10:00 · 11:20 · 13:20 · 14:30', len(ivd), [f"{o['d']} {o['inv']['es']}번" for o in ivd if o['inv']['es'] < 5], note=nt)
+    add('장중 투자자', '프로그램 누적값이 분마다 있음', '한국투자 종목 프로그램 시간대 표', len(ivd), [f"{o['d']} {o['inv']['pg']}분" for o in ivd if o['inv']['pg'] < 350], tol='350분 이상', note=nt, known=first)
+    add('장중 투자자', '마감 확정 외국인·기관이 있음', '14:30 뒤 시간대별 추정에 필요', len(ivd), [f"{o['d']} 없음" for o in ivd if not (o['inv']['fn'] or o['inv']['fin'])], note=nt)
+    R = {r['date']: r for r in load(sd, 'inv12')}; bad = []; n = 0; org = ('scrt', 'ivtr', 'pe', 'bank', 'insu', 'mrbn', 'fund')
+    for d, z in sorted(FIN.items()):
+        r = R.get(d); val, vol = (f(r.get('val')), f(r.get('vol'))) if r else (None, None)
+        if not val or not vol: continue
+        day = {'frgn': (f(r['n_frgn_reg']) or 0) + (f(r['n_frgn_nreg']) or 0), 'orgn': sum(f(r['n_' + k]) or 0 for k in org), 'prsn': f(r['n_prsn']) or 0}
+        for src, lim in (('fin', 1.0), ('fn', 3.0)):                                                     # fn 은 마감 직후 값이라 시간외(~18:00) 몫만큼 다를 수 있음
+            if src not in z: continue
+            n += 1; e = {k: abs((z[src].get(k) or 0) * val / vol / 1e6 - day[k]) / (val / 1e6) * 100 for k in day}; k = max(e, key=e.get)
+            if e[k] > lim: bad.append(f"{d} {'확정' if src == 'fin' else '마감 직후'} {({'frgn': '외국인', 'orgn': '기관', 'prsn': '개인'})[k]} 하루 대금의 {e[k]:.1f}% 차이")
+    add('장중 투자자', '마감 확정 수량 × 평균가 = 투자자별 일별 금액', '네이버·한국투자 마감 수량 ↔ 한국투자 투자자 12구분(최근 60일 시험에서 차이 0.5% 안)', n, bad, '건', '하루 대금의 1%(마감 직후 값은 3%)', note='' if n else '일별 금액이 나오는 다음 날부터 맞춰 봄')
     return out
 
 

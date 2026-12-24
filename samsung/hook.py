@@ -35,6 +35,7 @@ ES_KEYS = ('bsop_hour_gb', 'frgn_fake_ntby_qty', 'orgn_fake_ntby_qty', 'sum_fake
 FN_KEYS = ('stck_bsop_date', 'stck_clpr', 'prdy_vrss', 'prsn_ntby_qty', 'frgn_ntby_qty', 'orgn_ntby_qty', 'prsn_ntby_tr_pbmn', 'frgn_ntby_tr_pbmn', 'orgn_ntby_tr_pbmn',
            'prsn_shnu_vol', 'frgn_shnu_vol', 'orgn_shnu_vol', 'prsn_seln_vol', 'frgn_seln_vol', 'orgn_seln_vol')
 now = lambda: datetime.now(KST)
+UA = {'User-Agent': 'samsung-hook'}                             # 파이썬 기본 이름(Python-urllib)은 중계 앞 클라우드플레어가 403 으로 막는다 — 2026-12-24 12:00·16:00 이어받기가 실패한 까닭(watch/rt.py 도 'watch-rt' 로 부름)
 
 
 def _f(v):
@@ -124,7 +125,7 @@ class Hook:
         self.date = now().strftime('%Y-%m-%d')
         self.stk = _Bars(); self.vp = {}; self.ticks = deque(maxlen=4000); self.book = None; self.book_t = None
         self.fut = {}                                   # (선물 코드, 세션 'D' 주간·'N' 야간) → _Bars(fut=True, sd=세션 날짜) — 야간은 누적 거래량이 0부터 다시 시작하므로 따로 센다
-        # fg = 마지막 회원사 조회 원문 하나([[시각, dict]]) · fgs = 외국계 창구 누적 [시각, 순매수, 매수, 매도](하루치) · pg = 마지막 프로그램 조회(30줄) · pgs = 프로그램 분마다 마지막 값 [HH:MM, 순매수, 금액, 매수, 매도](하루치)
+        # fg = 마지막 회원사 조회 원문 하나([[시각, dict]]) · fgs = 외국계 창구 누적 [시각, 순매수, 매수, 매도, 상위 5곳에 든 외국계 수](하루치) · pg = 마지막 프로그램 조회(30줄) · pgs = 프로그램 분마다 마지막 값 [HH:MM, 순매수, 금액, 매수, 매도](하루치)
         self.inv = {'fg': [], 'fgs': [], 'pg': None, 'pgs': [], 'es': None, 'fn': None}; self.inv_dirty = False; self.inv_last = {}
         self.f = None; self.fkey = None; self.ferr = 0; self.fn_rows = 0
         self.ws = None; self.sent = 0; self.fail = 0; self.bad_until = 0.0; self.err = {}
@@ -194,7 +195,10 @@ class Hook:
             self.err['raw:' + type(e).__name__] = self.err.get('raw:' + type(e).__name__, 0) + 1
 
     @staticmethod
-    def _fg1(ts, v): return [ts, _f(v.get('glob_ntby_qty')), _f(v.get('glob_total_shnu_qty')), _f(v.get('glob_total_seln_qty'))]
+    def _fg1(ts, v):
+        """[시각, 순매수, 매수, 매도, 매매 상위 5곳에 든 외국계 수] — 합계는 외국계가 상위 5곳에 있을 때만 움직인다. 0 곳인데 값이 그대로면 '거래 0'이 아니라 '새 값이 안 옴'"""
+        gl = [v[k] for k in v if '_glob_yn_' in k]
+        return [ts, _f(v.get('glob_ntby_qty')), _f(v.get('glob_total_shnu_qty')), _f(v.get('glob_total_seln_qty')), sum(1 for x in gl if x == 'Y') if gl else None]
 
     def _pg_add(self, rows):
         """프로그램 시간대 표는 한 번에 최근 30줄(1~2분)만 온다 — 분마다 마지막 줄 하나로 하루치를 이어 붙인다"""
@@ -241,11 +245,16 @@ class Hook:
 
     def _seed(self):
         """새 토막 — 중계의 마지막 m1·fx·iv(같은 날짜)를 이어받음"""
-        try:
-            with urllib.request.urlopen(self.relay + '/last?ch=' + CH, timeout=8) as r: by = json.loads(r.read().decode('utf-8'))
-        except Exception as e:
-            print('삼성전자 분석창 고리: 앞 토막 값 못 읽음(처음부터 쌓음)', type(e).__name__, flush=True); return
-        if not isinstance(by, dict): return
+        by = None; why = ''
+        for i in range(3):                               # 세 번까지(이 실에서만 기다림) — 그 사이 받은 체결은 log 에 쌓였다가 이어받은 뒤 다시 더해진다
+            try:
+                with urllib.request.urlopen(urllib.request.Request(self.relay + '/last?ch=' + CH, headers=UA), timeout=8) as r: by = json.loads(r.read().decode('utf-8'))
+                break
+            except Exception as e: why = type(e).__name__ + ' ' + str(getattr(e, 'code', '')); time.sleep(2)
+        if not isinstance(by, dict):
+            self.err['seed'] = self.err.get('seed', 0) + 1                  # 상태(st)에 남겨 웹판·점검에서 보이게
+            print('삼성전자 분석창 고리: 앞 토막 값 못 읽음(처음부터 쌓음)', why, flush=True); return
+        self.seeded = True
         today = self.date
         with self.lk:
             m1 = by.get('m1') or {}
@@ -370,7 +379,7 @@ class Hook:
                 if time.time() - self.t_st >= 30:
                     self.t_st = time.time()
                     out.append({'type': 'st', 'id': self.job, 'date': self.date, 'code': CODE, 'mode': self.mode, 'ts': int(time.time() * 1000), 'at': now().strftime('%H:%M:%S'),
-                                'ticks': self.stk.n, 'fut': {c + ('' if ss == 'D' else '.N'): b.n for (c, ss), b in self.fut.items()}, 'sent': self.sent, 'inv_rows': self.fn_rows, 'err': self.err, 'ferr': self.ferr})
+                                'ticks': self.stk.n, 'fut': {c + ('' if ss == 'D' else '.N'): b.n for (c, ss), b in self.fut.items()}, 'sent': self.sent, 'inv_rows': self.fn_rows, 'err': self.err, 'ferr': self.ferr, 'seed': self.seeded})
                 for m in out:
                     if self._send(m) is False: break
             except Exception as e:

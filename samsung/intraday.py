@@ -271,29 +271,62 @@ def inv_series(inv):
     return out
 
 
-def allocate(points, B, lo_min=9 * 60, hi_min=15 * 60 + 30, gap=None):
-    """누적 값의 시각별 점 [(초, 누적)] 을 분 단위로 안분 — 두 점 사이 증가분을 그 사이 분의 거래량 비중으로 나눔(거래량이 없으면 균등). 첫 점 앞은 그 점까지의 분에 안분.
-    gap(분)보다 길게 기록이 빈 곳은 나누지 않고 비운다(확인 불가 — 웹판과 같은 규칙, 2026-12-24)"""
-    out = defaultdict(float); pts = sorted((t, v) for t, v in points if v is not None)
+def fg_stale(fg):
+    """외국계 창구 합계(회원사 조회의 glob_*)는 외국계 증권사가 매매 상위 5곳에 들어 있을 때만 움직인다. 앞뒤 두 조회의 매수·매도 합계가 똑같고 두 조회 모두 상위 5곳에 외국계가 없으면
+    '거래가 없었다'가 아니라 '새 값이 오지 않았다'이므로 그 사이는 확인 불가로 비운다(2026-12-24 16:22 점검 — 12:00 뒤 내내 −439,144 로 멈춘 것을 0주로 보이던 것). → 그런 사이의 뒤쪽 조회 시각(초) 묶음"""
+    out = set(); prev = None
+    for r in fg:
+        nf = sum(1 for x in (r[4] or []) + (r[5] or []) if x[2] == 'Y'); cur = (r[2], r[3], nf)
+        if prev and prev[:2] == cur[:2] and not prev[2] and not nf: out.add(hms(r[0].replace(':', '')))
+        prev = cur
+    return out
+
+
+def allocate(points, B, lo_min=9 * 60, hi_min=15 * 60 + 30, gap=None, skip=()):
+    """누적 값의 시각별 점 [(초, 누적)] 을 분 단위로 안분 — 두 점 사이 증가분을 그 사이 분의 거래량 비중으로 나눔(거래량이 없으면 바로 앞 봉, 앞 봉이 없으면 다음 봉에). 첫 점 앞은 그 점까지의 분에 안분.
+    gap(분)보다 길게 기록이 빈 곳과 skip(그 점까지의 사이에 새 값이 안 온 것)은 나누지 않고 비운다(확인 불가 — 웹판과 같은 규칙, 2026-12-24)"""
+    out = defaultdict(float); pts = sorted((t, v) for t, v in points if v is not None); bm = sorted(m for m in B if lo_min <= m <= hi_min)
     if not pts: return out
     prev_t, prev_v = lo_min * 60, 0.0
     for t, v in pts:
         if t <= prev_t: prev_v = v; continue
-        if gap and t - prev_t > gap * 60: prev_t, prev_v = t, v; continue
+        if (gap and t - prev_t > gap * 60) or t in skip: prev_t, prev_v = t, v; continue
         d = v - prev_v; m0 = prev_t // 60 + (1 if prev_t % 60 >= 50 else 0)          # 앞 점이 그 분의 끝이면 다음 분부터
         mins = [m for m in range(m0, min(t // 60, hi_min) + 1) if lo_min <= m <= hi_min]
         if mins:
             w = [B[m][4] if m in B else 0.0 for m in mins]; sw = sum(w)
-            for m, wi in zip(mins, w): out[m] += d * (wi / sw if sw > 0 else 1.0 / len(mins))
+            if sw > 0:
+                for m, wi in zip(mins, w):
+                    if wi: out[m] += d * wi / sw
+                    elif m in B: out[m] += 0.0                                          # 값은 왔고 그 분에 거래가 없던 것 — 0
+            elif d:                                                                      # 봉이 없는 분(마감 동시호가 15:20 따위)에만 걸친 증가분 — 버리지 않고 바로 앞 봉에
+                near = [m for m in bm if m <= mins[-1]][-1:] or [m for m in bm if m > mins[-1]][:1]
+                if near: out[near[0]] += d
         prev_t, prev_v = t, v
     return out
+
+
+def naver_final(date, code=CODE):
+    """그날 외국인·기관·개인 순매수(주) 확정 — 네이버 증권 일별 표(로그인 없음, KRX 기준 하루 전체·시간외 포함). 아직 안 나왔거나 못 읽으면 None"""
+    import urllib.request
+    try:
+        req = urllib.request.Request(f'https://m.stock.naver.com/api/stock/{code}/trend?pageSize=60', headers={'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1', 'Referer': 'https://m.stock.naver.com/', 'Accept': 'application/json'})
+        with urllib.request.urlopen(req, timeout=15) as r: rows = json.loads(r.read().decode('utf-8'))
+        num = lambda x: fnum(str(x).replace(',', '').replace('+', '')) if x not in (None, '', '-') else None
+        for x in rows if isinstance(rows, list) else []:
+            if str(x.get('bizdate')) != date.replace('-', ''): continue
+            v = {'prsn': num(x.get('individualPureBuyQuant')), 'frgn': num(x.get('foreignerPureBuyQuant')), 'orgn': num(x.get('organPureBuyQuant')), 'close': num(x.get('closePrice'))}
+            if v['frgn'] is None or v['orgn'] is None or not (v['prsn'] or v['frgn'] or v['orgn']): return None
+            return v
+    except Exception as e: log('  네이버 일별 투자자 못 읽음', type(e).__name__)
+    return None
 
 
 def split_series(B, ivs, fin):
     """분 단위 투자자별 안분(추정) — fgn 외국계 창구 순매수(회원사 스냅샷 차분) · frg/org 외국인·기관 가집계(슬롯 차분) · prog 프로그램(시간대 표 차분) · 마감 확정치 보정 배율"""
     mins = sorted(m for m in B if 9 * 60 <= m <= 15 * 60 + 30)
     fg_pts = [(hms(t.replace(':', '')), net) for t, net, *_ in ivs['fg'] if net is not None]
-    fgn = allocate(fg_pts, B, gap=30)
+    stale = fg_stale(ivs['fg']); fgn = allocate(fg_pts, B, gap=30, skip=stale)
     es_pts_f = [(hms(s.replace(':', '') + '00'), f) for s, f, o, _ in ivs['es'] if f is not None]
     es_pts_o = [(hms(s.replace(':', '') + '00'), o) for s, f, o, _ in ivs['es'] if o is not None and not (s == '09:30' and not o)]       # 기관 가집계는 10:00 부터(09:30 줄의 0 은 자료 없음)
     if fin and fin.get('frgn') is not None: es_pts_f.append((15 * 60 * 60 + 30 * 60, fin['frgn']))
@@ -307,8 +340,8 @@ def split_series(B, ivs, fin):
         if fin and fin.get(key) is not None and abs(tot) > 0: scale[k] = round(fin[key] / tot, 4)
     rd = lambda arr: [round(arr[m]) if m in arr else None for m in mins]        # 값이 없는 분은 null(0 이 아님)
     return {'m': mins, 'fgn': rd(fgn), 'frg': rd(frg), 'org': rd(org), 'prog': rd(prog), 'scale': scale,
-            'src': {'fgn': '외국계 창구(회원사) 스냅샷 차분 — 추정', 'frg': '외국인 가집계 슬롯 차분(마감 확정치로 끝 구간 보정) — 추정', 'org': '기관 가집계 슬롯 차분 — 추정', 'prog': '종목 프로그램 시간대 표 차분 — 추정'},
-            'n_fg': len(fg_pts), 'n_es': len(ivs['es']), 'n_pg': len(pg_pts)}
+            'src': {'fgn': '외국계 창구(회원사) 스냅샷 차분 — 추정. 상위 5곳에 외국계가 없어 합계가 멈춘 사이는 null', 'frg': '외국인 가집계 슬롯 차분(마감 확정치로 끝 구간 보정) — 추정', 'org': '기관 가집계 슬롯 차분(마감 확정치로 끝 구간 보정) — 추정', 'prog': '종목 프로그램 시간대 표 차분 — 추정'},
+            'n_fg': len(fg_pts), 'n_fg_stale': len(stale), 'n_es': len(ivs['es']), 'n_pg': len(pg_pts), 'fin': (fin or {}).get('src')}
 
 
 def fut_bars(fx):
@@ -381,7 +414,14 @@ def process(date, rel, sd, pq, th, code=CODE):
     B, cov = bars_from_trades(trades)
     per_min, S_, summ = replay_force(trades, books, th, code) if trades else ({}, None, {})
     ivs = inv_series(inv)
-    split = split_series(B, ivs, ivs.get('fn')) if trades else None
+    # 마감 확정치 — fn = 장 마감 직후 한국투자 조회(실시간 기록, 정규장까지), fin = 네이버 일별 확정(시간외 포함, 저녁에 나옴). 안분에는 fn 을 먼저, 없으면 fin 을 쓴다
+    if ivs.get('fn') and ivs['fn'].get('frgn') is None: ivs['fn'] = None
+    if ivs.get('fn'): ivs['fn']['src'] = 'kis'
+    if ivs['es'] and (date < now().strftime('%Y-%m-%d') or now().hour >= 16):               # 장중 가집계가 있는 날만(없는 날은 하루치를 거래량만으로 나누게 되어 뜻이 없음)
+        ivs['fin'] = naver_final(date, code)
+        if ivs['fin']: ivs['fin']['src'] = 'naver'
+    log('  마감 확정', {k: {q: ivs[k].get(q) for q in ('prsn', 'frgn', 'orgn', 'at')} if ivs.get(k) else None for k in ('fn', 'fin')})
+    split = split_series(B, ivs, ivs.get('fn') or ivs.get('fin')) if trades else None
     vpmap = defaultdict(lambda: [0.0, 0.0, 0.0, 0.0, 0.0])
     for ms, t, p, q, side, *_ in trades:
         v = vpmap[p]; v[0] += q
@@ -419,7 +459,7 @@ def process(date, rel, sd, pq, th, code=CODE):
     except Exception: days = {'code': code, 'days': []}
     days['days'] = [x for x in days.get('days') or [] if x.get('date') != date]
     days['days'].append({'date': date, 'ticks': len(trades), 'books': len(books), 'vol': tot['vol'], 'close': tot['close'], 'bars': len(bars), 'cov': cov['cov'], 'cov_bar': cov['cov_bar'], 'cum': cov['cum'], 'gaps': cov['gaps'], 'first_m': bars[0][0] if bars else None, 'last_m': bars[-1][0] if bars else None, 'match': summ.get('match'), 'fx': {k: len(v['rows']) for k, v in fx.items()},
-                         'inv': {k: (len(v) if isinstance(v, list) else (1 if v else 0)) for k, v in inv.items()}, 'built': day['built'], 'd_kb': round(sz / 1024), 't_kb': round(sz2 / 1024), 'pq': sorted(pqs)})
+                         'inv': {'fg': len(ivs['fg']), 'pg': len(ivs['pg']), 'es': len(ivs['es']), 'fn': 1 if ivs.get('fn') or ivs.get('fin') else 0}, 'built': day['built'], 'd_kb': round(sz / 1024), 't_kb': round(sz2 / 1024), 'pq': sorted(pqs)})
     days['days'].sort(key=lambda x: x['date']); days['updated'] = day['built']
     json.dump(days, open(ip, 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
     log(f'  썼음 d/{date}.json.gz {sz / 1024:.0f}KB · t/{date}.json.gz {sz2 / 1024:.0f}KB · 1분봉 {len(bars)} · 매물대 {len(vp)}값 · 거래량 {tot["vol"]} · 종가 {tot["close"]}')
@@ -436,7 +476,8 @@ def parse_th(s):
 def fetch_th(code):
     import urllib.request
     try:
-        with urllib.request.urlopen(os.environ.get('RT_RELAY_URL', 'https://kospi-rt-relay.june1579.workers.dev').rstrip('/') + '/xs?ch=watch', timeout=10) as r:
+        # 이름표를 붙여 부른다 — 파이썬 기본 이름(Python-urllib)은 중계 앞 클라우드플레어가 403 으로 막아 늘 기본값으로 돌던 것(2026-12-24 16:22 점검에서 찾음, 지금 설정은 기본값과 같음)
+        with urllib.request.urlopen(urllib.request.Request(os.environ.get('RT_RELAY_URL', 'https://kospi-rt-relay.june1579.workers.dev').rstrip('/') + '/xs?ch=watch', headers={'User-Agent': 'samsung-intraday'}), timeout=10) as r:
             j = json.loads(r.read().decode('utf-8')); o = (j.get('xs') or {}).get(code)
             if o and o.get('m') in ('q', 'w', 'p', 'a'): return {'m': o['m'], 'v': float(o.get('v') or 0), 'n': int(o.get('n') or 10)}
     except Exception as e: log('  중계 세력 기준 못 읽음 — 기본값', type(e).__name__)
