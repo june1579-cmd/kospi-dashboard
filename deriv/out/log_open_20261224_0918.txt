@@ -1,0 +1,10 @@
+[09:18:17] 시작 ['open'] · 2026-12-24 09:18 KST · KRX 로그인 없음
+[09:18:20] 공개 API 받을 날: 선물 근월물 ['2026-12-23'] · 옵션 행사가별 ['2026-12-23']
+[09:18:24] 공개 API 옵션 2026-12-23: 월물 948 · 위클리 목 256 · 위클리 월 256행
+[09:18:24] 저장 fut_front_daily.csv 7359행 — KRX 공개 API 2026/12/23
+[09:18:33] 저장 opt_chainx_daily.csv.gz 1593902행 — KRX 공개 API 2026-12-23
+[09:18:34] 저장 opt_chainwt_daily.csv.gz 125726행 — KRX 공개 API 2026-12-23
+[09:18:35] 저장 opt_chainwm_daily.csv.gz 106074행 — KRX 공개 API 2026-12-23
+[09:18:35] k200_long: 대조할 확정 KRX 줄이 없어 채우지 않음
+[09:18:35] kospi_long: 대조할 확정 KRX 줄이 없어 채우지 않음
+[09:18:35] 바뀐 파일: fut_front_daily.csv: KRX 공개 API 2026/12/23; opt_chainx_daily.csv.gz: KRX 공개 API 2026-12-23; opt_chainwt_daily.csv.gz: KRX 공개 API 2026-12-23; opt_chainwm_daily.csv.gz: KRX 공개 API 2026-12-23
