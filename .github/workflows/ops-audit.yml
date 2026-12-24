@@ -2,7 +2,8 @@
 #  audit: ops/audit.py — 워크플로 성공률·걸린 시간·예약 지킴률·예약 지연, 자료 최신성, 가지·저장소 상태 → ops/out/audit_<기간>d.json, docs/ops/data/
 #  boards: ops/boards.py(2026-12-11) — 판별 용도·검증 상태·실제 매매 결과·에이전트 처리·효과 → docs/ops/data/boards.json(총괄 웹판 '판별 용도·성적' 칸). 읽기만 함
 #  부르는 길: ① 매일 07:17 KST 예약(예비) ② 업그레이드 에이전트가 ops/trigger.txt 를 고쳐 push(첫 줄 = 기간 일수, 비우면 7) ③ 손으로 실행
-#  KRX 로그인·카카오톡·비밀값 없음. GitHub 가 준 실행 토큰으로 Actions 기록만 읽는다.
+#  KRX 로그인·카카오톡 없음. GitHub 가 준 실행 토큰으로 Actions 기록만 읽는다.
+#  열쇠 만료일: ops/token_dates.py(2026-12-24) — GitHub·Cloudflare 토큰의 만료 날짜만 그 회사 응답에서 읽어 ops/expiry.json 에 적음(이 단계에만 비밀값을 넘기고 값은 찍지 않음) → 감시가 14일 전부터 알림
 name: ops-audit
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
@@ -53,10 +54,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: timeout 300 python3 ops/boards.py || echo "판별 용도·성적 만들기 실패 — 점검 자료는 그대로 올림"
+      - name: 열쇠 만료일 읽기(GitHub·Cloudflare 응답에서 날짜만 — 실패해도 점검은 그대로)
+        continue-on-error: true
+        env:
+          T_WAKE: ${{ secrets.WAKE_GITHUB_TOKEN }}
+          T_CLOCK: ${{ secrets.CF_GH_DISPATCH_TOKEN }}
+          T_CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 ops/token_dates.py
       - name: 저장
         run: |
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add ops/out/audit_*d.json docs/ops/data/audit_*d.json docs/ops/data/boards.json 2>/dev/null || git add ops/out/audit_*d.json docs/ops/data/audit_*d.json
+          git add ops/expiry.json 2>/dev/null || true
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "운영 점검 자료 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') (${{ steps.d.outputs.days }}일)"
           for i in 1 2 3 4; do
