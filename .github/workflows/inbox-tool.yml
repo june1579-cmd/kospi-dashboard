@@ -14,6 +14,7 @@ on:
     inputs:
       mode: {description: 'check · paths · backfill · say · resend', default: 'check'}
       days: {description: 'backfill: 며칠 치', default: '14'}
+      until: {description: 'backfill: 이 시각 앞의 글만(예: 2026-12-24T09:18:00+09:00). 비우면 모두', default: ''}
       kind: {description: 'say: 종류[:세부]', default: ''}
       text: {description: 'say: 보낼 글', default: ''}
 permissions:
@@ -28,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: ${{ github.event.inputs.mode == 'backfill' && '0' || '1' }}
+          fetch-depth: 1
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -q requests cryptography pyyaml
@@ -38,6 +39,8 @@ jobs:
           TZ: Asia/Seoul
           MODE: ${{ github.event.inputs.mode || 'check' }}
           DAYS: ${{ github.event.inputs.days || '14' }}
+          UNTIL: ${{ github.event.inputs.until }}
+          GH_TOKEN: ${{ github.token }}
           KIND: ${{ github.event.inputs.kind }}
           TEXT: ${{ github.event.inputs.text }}
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
@@ -49,7 +52,7 @@ jobs:
           case "$MODE" in
             check)    python ops/inbox_tool.py check || rc=$? ;;
             paths)    python ops/inbox_tool.py paths || rc=$? ;;
-            backfill) python ops/inbox_tool.py backfill --days "$DAYS" || rc=$? ;;
+            backfill) python ops/inbox_tool.py backfill --days "$DAYS" --until "$UNTIL" || rc=$? ;;
             say)      python ops/inbox_tool.py say --kind "$KIND" --text "$TEXT" || rc=$? ;;
             resend)   python ops/inbox_tool.py resend || rc=$? ;;
             *) echo "모르는 방식: $MODE"; rc=1 ;;
