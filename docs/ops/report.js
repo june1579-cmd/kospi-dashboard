@@ -9,7 +9,7 @@ window.OPSREPORT = function () {
   function n(v, suf) { return v == null || v === '' ? '—' : v + (suf || ''); }
   var ST = {'정상': ['정상', '●'], '문제': ['문제', '▲'], '개선 여지': ['개선', '◆'], '확인 불가': ['확인', '?']};
   function badge(s) { var m = ST[s] || ['확인', '?']; return '<span class="badge st-' + m[0] + '"><i>' + m[1] + '</i>' + esc(s || '확인 불가') + '</span>'; }
-  var QS = {open: '자동 진행 대기', needs_approval: '승인 필요', approved: '승인됨 · 진행 대기', in_progress: '진행 중', done: '완료', failed: '실패', rejected: '거절됨', withdrawn: '거둠'};
+  var QS = {open: '자동 진행 대기', needs_approval: '승인 필요', approved: '승인됨 · 진행 대기', in_progress: '진행 중', done: '완료', failed: '실패', rejected: '거절됨', withdrawn: '거둠', on_hold: '보류'};
   function chips(el, list, cur, on) {
     el.innerHTML = list.map(function (x) { return '<button class="chip" aria-pressed="' + (x[0] === cur) + '" data-k="' + esc(x[0]) + '">' + esc(x[1]) + '</button>'; }).join('');
     el.onclick = function (e) { var b = e.target.closest('.chip'); if (!b) return; on(b.getAttribute('data-k')); };
@@ -75,10 +75,10 @@ window.OPSREPORT = function () {
     drawF();
     // 대기열
     var qk = 'live';
-    var QG = {live: function (q) { return ['open', 'approved', 'in_progress', 'needs_approval'].indexOf(q.status) >= 0; }, appr: function (q) { return q.status === 'needs_approval'; }, end: function (q) { return ['done', 'failed', 'rejected', 'withdrawn'].indexOf(q.status) >= 0; }, all: function () { return true; }};
+    var QG = {live: function (q) { return ['open', 'approved', 'in_progress', 'needs_approval'].indexOf(q.status) >= 0; }, appr: function (q) { return q.status === 'needs_approval'; }, hold: function (q) { return q.status === 'on_hold'; }, end: function (q) { return ['done', 'failed', 'rejected', 'withdrawn'].indexOf(q.status) >= 0; }, all: function () { return true; }};
     function drawQ() {
       var xs = Q.filter(QG[qk]).slice().reverse();
-      chips($('qchips'), [['live', '진행 중 ' + Q.filter(QG.live).length], ['appr', '승인 필요 ' + Q.filter(QG.appr).length], ['end', '끝남 ' + Q.filter(QG.end).length], ['all', '전체 ' + Q.length]], qk, function (k) { qk = k; drawQ(); });
+      chips($('qchips'), [['live', '진행 중 ' + Q.filter(QG.live).length], ['appr', '승인 필요 ' + Q.filter(QG.appr).length], ['hold', '보류 ' + Q.filter(QG.hold).length], ['end', '끝남 ' + Q.filter(QG.end).length], ['all', '전체 ' + Q.length]], qk, function (k) { qk = k; drawQ(); });
       if (!xs.length) { $('queue').innerHTML = '<tbody><tr><td class="note">해당하는 요청이 없습니다.</td></tr></tbody>'; return; }
       sortable($('queue'), xs, [
         {h: '번호', v: function (q) { return q.id; }}, {h: '시스템', v: function (q) { return q.system; }}, {h: '종류', v: function (q) { return q.kind; }},

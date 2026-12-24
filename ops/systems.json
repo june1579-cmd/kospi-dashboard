@@ -1,5 +1,5 @@
 {
- "_note": "업그레이드 에이전트(UPGRADE_AGENT.md)가 쓰는 시스템 분류표. 워크플로 이름(name)·자료 경로를 시스템별로 묶는다. 새 워크플로가 생기면 업그레이드 에이전트가 이 표에 넣도록 제안하고, 표에 없는 워크플로는 점검 결과에 '분류 안 됨'으로 나온다.",
+ "_note": "업그레이드 에이전트(UPGRADE_AGENT.md)가 쓰는 시스템 분류표. 워크플로 이름(name)·자료 경로를 시스템별로 묶는다. 새 워크플로가 생기면 업그레이드 에이전트가 이 표에 넣도록 제안하고, 표에 없는 워크플로는 점검 결과에 '분류 안 됨'으로 나온다. claude_boards = 그 시스템의 claude.ai 판(t 이름 · task 올리는 예약 이름에 든 글 · saved 지금 값은 웹판이 맡고 claude.ai 에는 저장된 값만 두는 판) — 총괄 웹판 평가표(ops/boards.py)가 올리는 예약이 없는 판을 셀 때 씀(2026-12-24 U-1224-11 ③). claude.ai 판을 새로 만들면 여기에도 적는다.",
  "systems": [
   {
    "id": "kospi",
@@ -36,6 +36,16 @@
      "max_h": 30,
      "trading_only": true
     }
+   ],
+   "claude_boards": [
+    {
+     "t": "2026 미수 반대매매·신용 대시보드",
+     "task": "코스피 대시보드"
+    },
+    {
+     "t": "장중 도달 확률",
+     "task": "장중 도달 확률 대시보드 갱신"
+    }
    ]
   },
   {
@@ -62,6 +72,12 @@
      "path": "docs/ai/data",
      "label": "웹판 자료",
      "max_h": 30
+    }
+   ],
+   "claude_boards": [
+    {
+     "t": "AI 선행지표 경고판",
+     "task": "AI 선행지표 경고판"
     }
    ]
   },
@@ -121,6 +137,12 @@
      "max_h": 30,
      "trading_only": true
     }
+   ],
+   "claude_boards": [
+    {
+     "t": "미국 한국 선물 옵션",
+     "task": "선물옵션 대시보드 갱신"
+    }
    ]
   },
   {
@@ -165,6 +187,12 @@
      "label": "통합 결론 프리마켓 기준 검증",
      "max_h": 40,
      "trading_only": true
+    }
+   ],
+   "claude_boards": [
+    {
+     "t": "통합 결론",
+     "task": "통합 결론 대시보드 갱신"
     }
    ]
   },
@@ -214,6 +242,12 @@
      "max_h": 30,
      "trading_only": true
     }
+   ],
+   "claude_boards": [
+    {
+     "t": "돈의 흐름",
+     "task": "돈의 흐름 대시보드 갱신"
+    }
    ]
   },
   {
@@ -229,6 +263,12 @@
      "path": "docs/money-us/data/money_us.json",
      "label": "돈의 흐름 미국판 자료",
      "max_h": 80
+    }
+   ],
+   "claude_boards": [
+    {
+     "t": "돈의 흐름 — 미국",
+     "task": "돈의 흐름 미국판 대시보드 갱신"
     }
    ]
   },
@@ -250,6 +290,12 @@
      "max_h": 30,
      "trading_only": true
     }
+   ],
+   "claude_boards": [
+    {
+     "t": "테마 강세",
+     "task": "테마 강세 대시보드 갱신"
+    }
    ]
   },
   {
@@ -268,6 +314,12 @@
      "max_h": 30,
      "trading_only": true
     }
+   ],
+   "claude_boards": [
+    {
+     "t": "태양·그림자",
+     "task": "태양·그림자 대시보드 갱신"
+    }
    ]
   },
   {
@@ -285,6 +337,12 @@
      "label": "종목 패턴 웹판 요약",
      "max_h": 30,
      "trading_only": true
+    }
+   ],
+   "claude_boards": [
+    {
+     "t": "종목 패턴",
+     "task": "종목 패턴 대시보드 갱신"
     }
    ]
   },
@@ -316,6 +374,12 @@
      "max_h": 30,
      "trading_only": true
     }
+   ],
+   "claude_boards": [
+    {
+     "t": "매물대",
+     "task": "매물대 대시보드 갱신"
+    }
    ]
   },
   {
@@ -336,6 +400,12 @@
      "label": "관심 100칸 마지막 값",
      "max_h": 30,
      "trading_only": true
+    }
+   ],
+   "claude_boards": [
+    {
+     "t": "관심 100칸",
+     "saved": true
     }
    ]
   },
@@ -366,6 +436,12 @@
      "label": "웹판 자료",
      "max_h": 30,
      "trading_only": true
+    }
+   ],
+   "claude_boards": [
+    {
+     "t": "모의투자 연구소",
+     "task": "모의투자 연구소"
     }
    ]
   },
@@ -475,6 +551,12 @@
      "max_h": 30,
      "trading_only": true
     }
+   ],
+   "claude_boards": [
+    {
+     "t": "방어·안정 종목 통합 명단",
+     "task": "통합 명단"
+    }
    ]
   },
   {
@@ -536,6 +618,12 @@
      "label": "자료 수집 현황 상태 파일",
      "max_h": 6
     }
+   ],
+   "claude_boards": [
+    {
+     "t": "자료 수집 현황",
+     "saved": true
+    }
    ]
   },
   {
@@ -563,7 +651,13 @@
     "모델 교체",
     "인계"
    ],
-   "fresh": []
+   "fresh": [],
+   "claude_boards": [
+    {
+     "t": "총괄 웹판",
+     "saved": true
+    }
+   ]
   },
   {
    "id": "probe",

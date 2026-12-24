@@ -7,7 +7,9 @@
 무엇을 하나
   ① 판마다: ops/hub/boards_meta.json(손으로 쓴 용도) + 판의 자료 파일에서 읽은 검증 상태·핵심 숫자·자료 시각
   ② 모의투자 연구소가 그 판의 신호를 실제 당일 거래로 옮겼을 때의 결과(docs/paper/data/paper.json · paper/ledger/live.csv)
-  ③ 에이전트마다 처리(넘긴 일이 끝났나)·효과(판 성적이 좋아졌나): ops/upgrade_queue.json · ops/log.md · judge/ · docs/research · paper/
+  ③ 에이전트마다 처리(넘긴 일이 끝났나)·효과(판 성적이 좋아졌나): ops/upgrade_queue.json · ops/followups.json(효과 확인 장부) · judge/ · docs/research · paper/
+     · 2026-12-24 사용자 승인 U-1224-10·11 로 고침: 사용자가 멈춰 둔 것(on_hold)은 기다림에서 뺌 · 모의투자 '처리'는 최근 14일 기록과 끝난 비율로 ·
+       업그레이드·수리 '효과'는 정한 날에 확인한 장부로(기록 글귀는 참고) · 갱신 없는 claude.ai 판을 실제로 셈 · 줄 3개 더함(AI 경고판 수집·자료 수집 현황·총괄 요약)
   ④ 판 정리안(대기열에서 tag 가 '판별 용도·성적' 인 항목 — 승인은 사용자가 대화에서)
   → docs/ops/data/boards.json
 
@@ -457,6 +459,58 @@ def hours(a, b):
     return (db - da).total_seconds() / 3600 if da and db else None
 
 
+# 좋음·보통을 가르는 선(2026-12-24 U-1224-11 ①) — 새로 지은 숫자가 아니라 이 표의 다른 줄이 쓰던 것: 80% = 업그레이드·수리의 끝난 비율, 60% = 연구소가 넘긴 일의 끝난 비율, 90% = 게시 성공 비율, 99% = GitHub 7일 성공률
+WIN_DAYS, DAY_MIN, DONE_MIN = 14, 0.8, 0.6
+ST_KO = {'done': '끝', 'open': '처리 대기', 'approved': '승인됨', 'in_progress': '진행 중', 'needs_approval': '승인 대기', 'on_hold': '보류', 'failed': '실패', 'rejected': '거절', 'withdrawn': '거둠',
+         'ready': '시험 대기', 'waiting': '기다림', 'needs_data': '자료 기다림', 'shadow': '그림자', 'tested_fail': '시험해 탈락', 'tested_pass': '시험 통과', 'passed': '시험 통과', 'adopted': '반영', 'on': '반영',
+         'doing': '하는 중', 'dropped': '버림', 'todo': '할 일'}
+CLOSED = ('done', 'failed', 'rejected', 'withdrawn', 'tested_fail', 'tested_pass', 'passed', 'adopted', 'on')
+EFF_WORDS = ('일부 맞음', '일부 미달', '효과 없음', '확인 불가', '해당 없음', '맞음', '미달')
+EFF_NAME = {'일부 맞음': '일부', '일부 미달': '일부', '효과 없음': '미달'}
+
+
+def ko(cnt):
+    return ' · '.join(f'{ST_KO.get(k, k)} {v}' for k, v in cnt)
+
+
+def eff_word(txt_):
+    """확인 글에서 맨 먼저 나오는 판정 낱말. 없으면 짐작하지 않고 '판정 낱말 없음'."""
+    hit = sorted((txt_.find(w), -len(w), w) for w in EFF_WORDS if w in txt_)
+    return EFF_NAME.get(hit[0][2], hit[0][2]) if hit else '판정 낱말 없음'
+
+
+def eff_checks(Q):
+    """효과 확인 장부(U-1224-11 ②) — 미리 정한 날에 확인한 결과만 센다. 같은 번호·같은 날은 한 번.
+    ① ops/followups.json 에서 결과가 적힌 줄(result · checked) ② 장부에 결과 칸이 없던 때(~12/24) 확인해 그 항목 result 에 "(MM/DD 효과 확인: 맞음 — …)" 로 남긴 것.
+    돌려주는 값: ({(번호, 'MM/DD'): 판정}, 아직 확인하지 않은 줄 수, 그 가운데 날짜가 지난 줄 수)"""
+    got = {}
+    for i in Q:
+        r = str(i.get('result') or '')
+        for m in re.finditer(r'\((\d{1,2})/(\d{1,2})[^():]{0,20}효과 확인\s*[:：]?\s*', r):
+            dep, e = 0, m.start()
+            for e in range(m.start(), len(r)):          # 이 괄호가 닫히는 데까지만 읽음
+                dep += (r[e] == '(') - (r[e] == ')')
+                if dep == 0:
+                    break
+            got[(str(i.get('id')), f'{int(m.group(1)):02d}/{int(m.group(2)):02d}')] = eff_word(r[m.end():e])
+    left = late = 0
+    for f in (jload('ops', 'followups.json') or {}).get('items') or []:
+        res, due = str(f.get('result') or '').strip(), str(f.get('due') or '')
+        if res:
+            d = str(f.get('checked') or due)
+            got[(str(f.get('id')), f'{d[5:7]}/{d[8:10]}')] = eff_word(res)
+        else:
+            left += 1
+            late += bool(due) and due < NOW.strftime('%Y-%m-%d')
+    return got, left, late
+
+
+def filer(i):
+    """올린 곳(by) — 괄호·덧붙인 말을 뺀 이름."""
+    b = re.sub(r'[(·—].*', '', str(i.get('by') or '')).strip()
+    return '대화' if b in ('Claude', 'Claude 대화', '대화') else (b or '모름')
+
+
 def a_upgrade():
     Q = (jload('ops', 'upgrade_queue.json') or {}).get('items') or []
     st = Counter(i.get('status') for i in Q)
@@ -490,14 +544,25 @@ def a_upgrade():
             eff['효과 확인'] += 1
         else:
             eff['결과 메모만'] += 1   # 숫자·경과는 적었지만 '효과 확인/없음' 판정 문구가 없음(재는 중 포함)
+    chk, left, late = eff_checks(Q)
+    ec = Counter(chk.values())
     med = lambda xs: f'{statistics.median(xs):.1f}시간' if xs else '—'
+    who = defaultdict(lambda: [0, 0])                    # 올린 곳마다 [끝, 올림] — 보류는 뺌
+    for i in Q:
+        if i.get('status') != 'on_hold':
+            who[filer(i)][1] += 1; who[filer(i)][0] += i.get('status') in CLOSED
     handled = [['넘긴 일', f"{len(Q)}건 · 끝 {st.get('done', 0)} · 거둠·거절·실패 {closed - st.get('done', 0)} · 남음 {len(Q) - closed}"],
                ['끝날 때까지(가운데 값)', f"위험 낮음 {med(dur.get('낮음', []))} · 위험 높음 {med(dur.get('높음', []))}(사용자 승인 기다림 포함)"],
                ['승인 기다림', f"{st.get('needs_approval', 0)}건" + (f" · 가장 오래 {max(wait):.1f}일" if wait else '')]]
-    effect = [['고친 뒤 효과(운영 숫자, 점검 메모 기준)', f"확인 {eff.get('효과 확인', 0)} · 결과 메모만 {eff.get('결과 메모만', 0)} · 효과 없음 {eff.get('효과 없음', 0)} · 메모 없음 {eff.get('점검 메모 없음', 0)}"],
+    if st.get('on_hold'):
+        handled.append(['보류(사용자가 멈춰 둠)', f"{st['on_hold']}건 — 기다림으로 세지 않음"])
+    handled.append(['올린 곳별 끝난 수(보류 뺌)', ' · '.join(f'{k} {v[0]}/{v[1]}' for k, v in sorted(who.items(), key=lambda x: -x[1][1]))])
+    effect = [['정한 날에 확인한 효과(장부)', (' · '.join(f'{k} {ec[k]}' for k in ('맞음', '일부', '미달', '확인 불가', '해당 없음', '판정 낱말 없음') if ec.get(k)) + f' — {sum(ec.values())}번 확인(항목 {len(set(k[0] for k in chk))}건)') if ec else '아직 없음'],
+              ['확인할 날이 남은 것', f"{left}건" + (f' · 날짜가 지났는데 결과가 없는 것 {late}건' if late else ' · 밀린 것 0')],
+              ['참고 — 점검 기록의 글귀로 본 것', f"확인 {eff.get('효과 확인', 0)} · 결과 메모만 {eff.get('결과 메모만', 0)} · 효과 없음 {eff.get('효과 없음', 0)} · 메모 없음 {eff.get('점검 메모 없음', 0)}"],
               ['판 성적 효과', '해당 없음 — 운영만 봄(예측 성적은 예측 검증단 몫)']]
     proc = '좋음' if len(Q) and closed / len(Q) >= 0.8 and (not wait or max(wait) <= 7) else '보통'
-    efg = '운영 확인' if eff.get('효과 확인') and eff.get('효과 없음', 0) < eff.get('효과 확인', 0) else '재는 중'
+    efg = '운영 확인' if ec.get('맞음') and ec.get('미달', 0) < ec['맞음'] else '재는 중'      # 판정은 장부로만(글귀는 참고)
     return dict(proc=proc, effect=efg, handled=handled, eff=effect)
 
 
@@ -530,7 +595,7 @@ def a_lab():
     h = s.get('handoffs') or {}
     reg = Counter(r.get('verdict') for r in L.get('registry') or [])
     handled = [['넘긴 일', f"{h.get('n', 0)}건 · " + ' · '.join(f'{k} {v}' for k, v in (h.get('states') or {}).items()) + f" · 묻힘 {len(h.get('buried') or [])}"],
-               ['실험 가지', f"{sum(reg.values())}개 · " + ' · '.join(f'{k} {v}' for k, v in reg.items())]]
+               ['실험 가지', f"{sum(reg.values())}개 · " + ' · '.join(f"{ {'held': '통과·보류', 'fail': '탈락', 'needs_approval': '승인 필요', 'promoted': '반영', 'rolled_back': '되돌림'}.get(k, k)} {v}" for k, v in reg.items())]]
     effect = [['고친 뒤 판 성적', str(s.get('short') or '—')]]
     done = (h.get('states') or {}).get('끝', 0)
     proc = '좋음' if h.get('n') and done / h['n'] >= 0.6 and not h.get('buried') else '보통'
@@ -550,11 +615,17 @@ def a_paper():
     UQ = (jload('ops', 'upgrade_queue.json') or {}).get('items') or []
     mine = [i for i in JQ if '모의투자' in str(i.get('by', ''))] + [i for i in UQ if '모의투자' in str(i.get('by', ''))]
     mst = Counter(i.get('status') for i in mine)
-    handled = [['심층 연구 기록', f"{len(log)}건 · 연구 줄 {len(bl)}개(" + ' · '.join(f'{k} {v}' for k, v in bst.most_common()) + ')'],
-               ['다른 에이전트에 넘긴 것', f"{len(mine)}건 · " + ' · '.join(f'{k} {v}' for k, v in mst.items()) if mine else '0건']]
+    days = {str(r.get('date') or '')[:10] for r in log}
+    have = sum((NOW - timedelta(days=k)).strftime('%Y-%m-%d') in days for k in range(1, WIN_DAYS + 1))      # 매일 21:37 에 도는 일이라 어제까지 14일
+    act = [i for i in mine if i.get('status') != 'on_hold']
+    fin = sum(i.get('status') in CLOSED for i in act)
+    need = -(-WIN_DAYS * DAY_MIN // 1)
+    handled = [[f'최근 {WIN_DAYS}일 연구 기록', f'{have}/{WIN_DAYS}일 (좋음 = {need:.0f}일 이상)'],
+               ['다른 에이전트에 넘긴 것', f"{len(mine)}건 · {ko(mst.items())} — 끝난 비율 {pct(fin, len(act))}(보류 뺌, 좋음 = {DONE_MIN:.0%} 이상)" if mine else '0건'],
+               ['쌓인 연구', f"기록 {len(log)}건 · 연구 줄 {len(bl)}개({ko(bst.most_common())})"]]
     effect = [['설정이 바뀐 횟수(잠금 기준 통과)', f"{len(D.get('promotions') or [])}번"],
               ['가장 큰 발견', '판들의 방향 힘은 밤사이 갭에 들어 있어 장중 당일 거래로는 비용을 넘지 못함(16:20·09:10판, 통합 결론 등)']]
-    proc = '좋음' if len(log) >= 5 else '보통'
+    proc = '좋음' if have >= need and (not act or fin / len(act) >= DONE_MIN) else '보통'
     efg = '반영됨' if D.get('promotions') else '아직 없음'
     return dict(proc=proc, effect=efg, handled=handled, eff=effect)
 
@@ -565,9 +636,15 @@ def a_publish():
     ok = [t for t in pub if t.get('last_status') == 'ROUTINE_RUN_STATUS_SUCCEEDED']
     fail = [t for t in pub if 'FAILED' in str(t.get('last_status'))]
     lim = [t['name'] for t in pub if 'USAGE_LIMIT' in str(t.get('failure_reason')) or ('FAILED' in str(t.get('last_status')) and 'fable' in str(t.get('model')))]
-    handled = [['게시 작업', f"{len(pub)}개 · 마지막 실행 성공 {len(ok)} · 실패 {len(fail)} · 기록 없음 {len(pub) - len(ok) - len(fail)}"]]
+    # claude.ai 판마다 올리는 예약이 실제로 켜져 있는지(ops/systems.json 의 claude_boards — task 는 예약 이름에 든 글, saved 는 지금 값은 웹판이 맡고 claude.ai 에는 저장된 값만 두는 판)
+    bs = [b for s_ in (jload('ops', 'systems.json') or {}).get('systems') or [] for b in s_.get('claude_boards') or []]
+    saved = [b['t'] for b in bs if b.get('saved')]
+    auto = [b for b in bs if not b.get('saved')]
+    none = [b['t'] for b in auto if not any(t.get('enabled') and b.get('task') and b['task'] in t.get('name', '') and '대체 실행' not in t.get('name', '') for t in C)]
+    handled = [['게시 작업', f"{len(pub)}개 · 마지막 실행 성공 {len(ok)} · 실패 {len(fail)} · 기록 없음 {len(pub) - len(ok) - len(fail)}"],
+               ['claude.ai 판', f"{len(bs)}개 · 자동 갱신 {len(auto) - len(none)} · 저장된 값으로 두는 판 {len(saved)}({' · '.join(saved)} — 지금 값은 웹판)" if bs else '확인 불가 — ops/systems.json 에 목록 없음']]
     effect = [['사용량 한도 실패', ' · '.join(lim) if lim else '없음'],
-              ['자동 갱신 없는 claude.ai 판', '통합 결론 · 종목 패턴(대화로만 갱신)']]
+              ['올리는 예약이 없는 판', (' · '.join(none) if none else '없음') if bs and C else '확인 불가']]
     proc = '좋음' if pub and len(ok) / len(pub) >= 0.9 else '보통'
     return dict(proc=proc, effect='해당 없음', handled=handled, eff=effect)
 
@@ -583,7 +660,42 @@ def a_watchdog():
     return dict(proc='좋음' if (s.get('success_rate') or 0) >= 99 else '보통', effect='해당 없음', handled=handled, eff=[])
 
 
-AGENT_FN = dict(upgrade=a_upgrade, judge=a_judge, lab=a_lab, paper=a_paper, publish=a_publish, watchdog=a_watchdog)
+def a_aiboard():
+    """AI 경고판 수집(Claude 예약) — 최근 7일 예약 실행 수 / 기대 수. 기대 수는 켜진 예약의 시각 칸 수에서 셈."""
+    R = jload('docs', 'ai', 'data', 'runs.json') or []
+    C = (jload('docs', 'ops', 'data', 'claude_tasks.json') or {}).get('tasks') or []
+    per = 0
+    for t in C:
+        f = str(t.get('cron') or '').replace('CRON_TZ=Asia/Seoul', '').split()
+        if t.get('enabled') and 'AI 선행지표 경고판' in t.get('name', '') and len(f) == 5:
+            per += len(f[0].split(',')) * len(f[1].split(','))
+    win = [(NOW - timedelta(days=k)).strftime('%Y-%m-%d') for k in range(1, 8)]
+    mine = [r for r in R if str(r.get('by') or '').startswith('Claude 예약 작업') and str(r.get('at'))[:10] in win]
+    n = Counter(str(r.get('at'))[:10] for r in mine)
+    got, want = sum(min(n[d], per) for d in win), per * 7
+    unv = sum(str(r.get('unverified') or '없음').strip() not in ('없음', '') for r in mine)
+    b = b_ai()
+    handled = [['최근 7일 예약 실행', f"{got}/{want}번 · 덜 돈 날 {sum(n[d] < per for d in win)}일" if per else '확인 불가 — 예약 목록에서 찾지 못함'],
+               ['확인하지 못해 적어 둔 것이 있던 실행', f"{unv}번(확인 안 된 소식·숫자는 올리지 않음)"]]
+    effect = [['경고가 맞았나', f"{b['grade']} — " + ' · '.join(str(f[1]) for f in b['facts'] if f[0] == '채점')]]
+    proc = '확인 불가' if not per else '좋음' if got / want >= 0.9 else '보통'
+    efg = {'통과': '확인됨', '일부 통과': '확인됨', '미달': '아직 없음', '확인 불가': '확인 불가'}.get(b['grade'], '재는 중')
+    return dict(proc=proc, effect=efg, handled=handled, eff=effect)
+
+
+def gh_job(name):
+    """GitHub 작업 하나로 된 조직 — 7일 성공률(운영 점검 숫자 audit_7d.json). 새 실행이 앞 실행을 밀어낸 취소는 뺀 값."""
+    A = jload('docs', 'ops', 'data', 'audit_7d.json') or {}
+    w = next((x for x in A.get('workflows') or [] if x.get('name') == name), None)
+    if not w or not w.get('completed'):
+        return dict(proc='확인 불가', effect='확인 불가', handled=[['7일 GitHub 실행', '확인 불가 — audit_7d.json 에 없음']], eff=[])
+    handled = [['7일 GitHub 실행', f"{w['completed']}번 · 성공 {w.get('success_rate')}% · 실패 {w['completed'] - (w.get('success') or 0)}"],
+               ['마지막 성공', str(w.get('last_success') or '—')]]
+    return dict(proc='좋음' if (w.get('success_rate') or 0) >= 99 else '보통', effect='해당 없음', handled=handled, eff=[])
+
+
+AGENT_FN = dict(upgrade=a_upgrade, judge=a_judge, lab=a_lab, paper=a_paper, aiboard=a_aiboard, publish=a_publish, watchdog=a_watchdog,
+                datahub=lambda: gh_job('datahub'), hub=lambda: gh_job('ops-hub'))
 
 
 def proposals():

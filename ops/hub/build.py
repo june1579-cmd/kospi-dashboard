@@ -31,7 +31,7 @@ DOW = '일월화수목금토'
 SECRET_TOOL = [('KRX_ID', 'krx'), ('KRX_PW', 'krx'), ('KRX_API_KEY', 'krxapi'), ('KIS_REAL_APP_KEY', 'kis'), ('KIS_MOCK_APP_KEY', 'kis'),
                ('KAKAO_', 'kakao'), ('CLOUDFLARE_', 'cloudflare'), ('CF_GH_DISPATCH_TOKEN', 'cloudflare'), ('WAKE_GITHUB_TOKEN', 'cloudflare'),
                ('TWELVEDATA', 'open'), ('TAVILY', 'open'), ('DART', 'open')]
-QUEUE_LIVE = ('open', 'needs_approval', 'approved', 'in_progress')
+QUEUE_LIVE = ('open', 'needs_approval', 'approved', 'in_progress', 'on_hold')   # on_hold = 사용자가 멈춰 둔 것(2026-12-24 U-1224-10) — 오래돼도 늘 싣는다
 API_CALLS = [0]
 
 
@@ -106,6 +106,21 @@ def cron_week(expr, tz_off_min):
                 t %= 7 * 1440
                 out.add((t // 1440, t % 1440))
     return out
+
+
+def task_tz(raw, next_kst):
+    """Claude 예약 목록의 cron 이 어느 시각대로 적혔는지(UTC 에서 몇 분). 접두어 CRON_TZ=Asia/Seoul 이 있으면 540.
+    접두어를 빼고 적은 목록이면(2026-12-24 아침 29줄이 그래서 화면이 9시간 어긋남 — U-1224-8) '다음 실행'(한국 시각)과 견준다:
+    한국 시각으로 읽은 예약 칸 바로 뒤 10분 안에 다음 실행이 있으면(예약은 몇 분 늦게 잡히기도 함) 한국 시각이고, 아니면 전처럼 UTC 로 읽는다."""
+    if 'CRON_TZ=Asia/Seoul' in raw:
+        return 540
+    try:
+        n = dt.datetime.strptime(str(next_kst)[:16], '%Y-%m-%d %H:%M')
+        slots = cron_week(raw.strip(), 540) or set()
+    except Exception:
+        return 0
+    at = ((n.weekday() + 1) % 7) * 1440 + n.hour * 60 + n.minute
+    return 540 if any((at - d * 1440 - m) % (7 * 1440) <= 10 for d, m in slots) else 0
 
 
 def dayset_label(ds):
@@ -297,7 +312,7 @@ def build_catalog():
                 ag = a['id']
                 break
         cron = (t.get('cron') or '').replace('CRON_TZ=Asia/Seoul', '').strip()
-        tz = 540 if 'CRON_TZ=Asia/Seoul' in (t.get('cron') or '') else 0
+        tz = task_tz(t.get('cron') or '', t.get('next_run_kst')) if cron else 0
         ls = str(t.get('last_status') or '')
         st = 'ok' if 'SUCCEEDED' in ls else 'fail' if ('FAILED' in ls or 'FAIL' in ls) else 'run' if ('RUNNING' in ls or 'PENDING' in ls) else 'none'
         ctasks.append(dict(name=nm, on=bool(t.get('enabled')), model=(t.get('model') or '').replace('claude-', '').replace('-5-5', ' 5.5').replace('-5-2', ' 5.2').replace('opus', 'Opus').replace('fable', 'Fable').replace('sonnet', 'Sonnet'),
@@ -409,7 +424,7 @@ def build_live(use_api=True):
         upd = it.get('updated') or it.get('created') or ''
         if st in QUEUE_LIVE or upd >= edge:
             qitems.append(dict(id=it.get('id'), st=st, risk=it.get('risk'), sys=it.get('system'), kind=it.get('kind'), t=cut(it.get('title'), 150),
-                               created=it.get('created'), upd=upd, by=cut(it.get('by'), 40), res=cut(it.get('result'), 180),
+                               created=it.get('created'), upd=upd, by=cut(it.get('by'), 40), dby=cut(it.get('done_by'), 40) or None, res=cut(it.get('result'), 180),
                                do=cut(it.get('do'), 220) if st in QUEUE_LIVE else None))
     rq = rd('state/repair_request.json', {}) or {}
     ropen = [dict(key=x.get('key'), t=cut(x.get('label'), 90), since=x.get('since')) for x in rq.get('open', [])]

@@ -6,9 +6,11 @@
 재는 것(2026-12-10 사용자 답: 넷 다 · 앞뒤 10거래일 고정 비교 · 연구소 웹판 맨 위 + 일요일 카톡 한 줄 + 총괄 웹판 · 12/07 부터 소급)
   1 넘긴 일의 처리    연구소가 다른 조직에 넘긴 일 — lab-data 의 handoffs.json(총괄이 넘길 때마다 적음)과, 대기열에서 연구소 것으로
                       보이는 항목(넘긴 이가 '대시보드 연구소' 또는 검증단 J-…-L 번호)을 합친다. 처리 상태는 대기열의 실제 상태에서 읽는다.
-                      끝 · 처리 중 · 대기 · 승인 대기 · 실패·거절, 넘긴 날부터 끝난 날까지 며칠, 끝나지 않은 채 7일 넘게 그대로인 것(묻힘)
+                      끝 · 처리 중 · 대기 · 승인 대기 · 보류 · 실패·거절, 넘긴 날부터 끝난 날까지 며칠, 끝나지 않은 채 7일 넘게 그대로인 것(묻힘)
+                      보류 = 사용자가 멈춰 둔 것(대기열 on_hold) — 묻힘으로 세지 않는다(2026-12-24 사용자 승인 U-1224-10)
   2 고친 뒤 성적 전후 끝난 일 가운데 잴 칸이 정해진 것만. 앞 = 고친 날까지 10거래일, 뒤 = 고친 다음 거래일부터 10거래일(고정).
                       건수가 적어도 숫자를 낸다(사용자 선택). 숫자 옆에 늘 건수와 날 수를 둔다. 뒤 10거래일이 다 차기 전에는 '재는 중'.
+                      검증단이 시험해 기준을 넘지 못한 것은 고친 것이 없으므로 '시험해 탈락'으로 따로 센다(2026-12-24 사용자 승인 U-1224-10)
                       잴 칸: cell = 공통 성적표의 판·구분·적중 칸(높을수록 좋음, 확률 점수도 함께) · rt = 실시간 수집 재기의 한 지표(낮을수록 좋음)
   3 실험의 판정·반영  실험 등록부(registry.json) — 통과·보류 · 탈락 · 승인 필요 · 반영 · 되돌림(설치 시험은 뺌)
   4 찾은 문제 종류    수집 · 채점 기록 · 일정 · 모형 · 설정 — 넘긴 일과 실험을 함께 센다
@@ -25,15 +27,16 @@ BURY_DAYS = 7            # 끝나지 않은 채 이보다 오래 그대로면 '�
 SAME_RATE = 1.0          # 적중 차이가 이 %p 안이면 '같음'
 SAME_REL = 0.05          # 수집 지표 차이가 앞 값의 5% 안이면 '같음'
 KINDS = ['수집', '채점 기록', '일정', '모형', '설정']
-STATES = ['끝', '처리 중', '대기', '승인 대기', '실패·거절']
+STATES = ['끝', '처리 중', '대기', '승인 대기', '보류', '실패·거절']
 COLLECTORS = ('reach/rt.py', 'reach/flow.py', 'money/rt.py', 'theme/rt.py', 'verdict/night_rt.py')
 OPS_STATE = {'done': '끝', 'failed': '실패·거절', 'rejected': '실패·거절', 'withdrawn': '실패·거절',
-             'needs_approval': '승인 대기', 'approved': '처리 중', 'open': '처리 중', 'in_progress': '처리 중'}
+             'needs_approval': '승인 대기', 'on_hold': '보류', 'approved': '처리 중', 'open': '처리 중', 'in_progress': '처리 중'}
 JUDGE_STATE = {'ready': '대기', 'waiting': '처리 중', 'needs_data': '처리 중', 'shadow': '처리 중',
                'tested_fail': '끝', 'tested_pass': '끝', 'passed': '끝', 'adopted': '끝', 'done': '끝'}
 EXP_STATE = {'held': '통과·보류', 'fail': '탈락', 'needs_approval': '승인 필요', 'promoted': '반영', 'rolled_back': '되돌림'}
 RULE = ('앞 = 고친 날까지 10거래일, 뒤 = 고친 다음 거래일부터 10거래일(고정 — 건수가 적어도 숫자를 냄, 뒤 10거래일이 다 차기 전에는 재는 중). '
-        '같음 = 적중 차이 1%p 안 · 수집 지표 차이 5% 안. 묻힘 = 끝나지 않은 채 7일 넘게 그대로. 이 식은 잠겨 있어 연구소가 고치지 못합니다.')
+        '같음 = 적중 차이 1%p 안 · 수집 지표 차이 5% 안. 시험해 탈락 = 검증단이 시험해 기준을 넘지 못해 반영하지 않은 것(고친 것이 없어 전후를 재지 않음). '
+        '묻힘 = 끝나지 않은 채 7일 넘게 그대로(사용자가 멈춰 둔 보류는 빼고 셈). 이 식은 잠겨 있어 연구소가 고치지 못합니다.')
 
 
 def _d(s):
@@ -121,6 +124,8 @@ def effect(row, recs, rt_hist, cal):
     t = m.get('type')
     if t not in ('cell', 'rt'):
         return {'state': '잴 칸 없음', 'why': m.get('why') or '잴 칸이 정해지지 않음'}
+    if row['state'] == '끝' and row.get('status') == 'tested_fail':
+        return {'state': '시험해 탈락', 'why': '검증단이 시험해 기준을 넘지 못해 반영하지 않음 — 고친 것이 없어 전후를 재지 않습니다'}
     if row['state'] != '끝' or not row.get('fixed'):
         return {'state': '아직 안 고침', 'why': '넘긴 일이 끝나면 고친 날부터 잽니다'}
     F = row['fixed']
@@ -198,7 +203,7 @@ def compute(root, prev, recs, market, rt_hist, registry, date):
     dd = [r['days'] for r in ho if r.get('days') is not None]
     avg = round(sum(dd) / len(dd), 1) if dd else None
     buried = [{'id': r['id'], 'to': r['to'], 'title': r['title'], 'open_days': r['open_days']}
-              for r in ho if (r.get('open_days') or 0) > BURY_DAYS]
+              for r in ho if r['state'] != '보류' and (r.get('open_days') or 0) > BURY_DAYS]
     xs = {}
     for x in ex:
         xs[x['state']] = xs.get(x['state'], 0) + 1
@@ -215,7 +220,7 @@ def compute(root, prev, recs, market, rt_hist, registry, date):
     line = '넘긴 일 %d건(%s · 끝날 때까지 평균 %s일 · 묻힘 %d) · 실험 %d건(%s) · 고친 뒤 전후 %d건(%s)' % (
         len(ho), _join(st, STATES), '—' if avg is None else avg, len(buried),
         len(ex), _join(xs, ['통과·보류', '승인 필요', '반영', '되돌림', '탈락']),
-        len(meas), _join(ef, ['나아짐', '나빠짐', '같음', '재는 중', '아직 안 고침', '비교할 값 없음']))
+        len(meas), _join(ef, ['나아짐', '나빠짐', '같음', '재는 중', '아직 안 고침', '시험해 탈락', '비교할 값 없음']))
     short = '넘긴 일 %d(끝 %d·묻힘 %d) · 실험 %d(반영 %d) · 고친 뒤 나아짐 %d/잰 것 %d' % (
         len(ho), st.get('끝', 0), len(buried), len(ex), xs.get('반영', 0), ef.get('나아짐', 0), judged)
     return {'built': stamp(), 'date': date, 'rule': RULE, 'line': line, 'short': short,

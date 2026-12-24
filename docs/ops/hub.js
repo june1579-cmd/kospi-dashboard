@@ -452,18 +452,20 @@
   function paintQueue() {
     var Q = (S.live && S.live.queue && S.live.queue.items) || [], groups = {
       appr: Q.filter(function (q) { return q.st === 'needs_approval'; }),
+      hold: Q.filter(function (q) { return q.st === 'on_hold'; }),   // 사용자가 멈춰 둔 것(2026-12-24 U-1224-10) — 승인 대기로 세지 않고 여기 계속 보임
       todo: Q.filter(function (q) { return q.st === 'approved' || q.st === 'open'; }).sort(function (a, b) { return orderOf(a) - orderOf(b) || String(a.id).localeCompare(String(b.id)); }),
       prog: Q.filter(function (q) { return q.st === 'in_progress'; }),
       end: Q.filter(function (q) { return ['done', 'failed', 'rejected', 'withdrawn'].indexOf(q.st) >= 0; }).sort(function (a, b) { return String(b.upd).localeCompare(String(a.upd)); })
     };
     if (!UI.qF && S.live) UI.qF = groups.appr.length ? 'appr' : groups.todo.length ? 'todo' : 'end';
     var cur = UI.qF || 'appr';
-    var names = { appr: '승인 대기', todo: '처리 대기', prog: '진행 중', end: '최근 끝남(3일)' };
-    $('q-chips').innerHTML = ['appr', 'todo', 'prog', 'end'].map(function (k) { return '<button class="chip" data-qf="' + k + '" aria-pressed="' + (cur === k) + '">' + names[k] + ' ' + groups[k].length + '</button>'; }).join('');
+    var names = { appr: '승인 대기', hold: '보류', todo: '처리 대기', prog: '진행 중', end: '최근 끝남(3일)' };
+    $('q-chips').innerHTML = ['appr', 'hold', 'todo', 'prog', 'end'].map(function (k) { return '<button class="chip" data-qf="' + k + '" aria-pressed="' + (cur === k) + '">' + names[k] + ' ' + groups[k].length + '</button>'; }).join('');
     var c = (S.live && S.live.queue && S.live.queue.counts) || {};
     $('q-sub').textContent = '전체 ' + Object.keys(c).reduce(function (s, k) { return s + c[k]; }, 0) + '건 · 끝남 ' + (c.done || 0);
-    var xs = groups[cur] || [], lim = UI.qAll ? 60 : 6, QS = { open: '자동 진행 대기', needs_approval: '승인 필요', approved: '승인됨 · 처리 대기', in_progress: '진행 중', done: '완료', failed: '실패', rejected: '거절됨', withdrawn: '거둠' };
+    var xs = groups[cur] || [], lim = UI.qAll ? 60 : 6, QS = { open: '자동 진행 대기', needs_approval: '승인 필요', approved: '승인됨 · 처리 대기', in_progress: '진행 중', done: '완료', failed: '실패', rejected: '거절됨', withdrawn: '거둠', on_hold: '보류' };
     $('q-list').innerHTML = !S.live ? '<div class="muted" style="font-size:13px">대기열을 받는 중…</div>' : (cur === 'appr' && xs.length ? '<div class="hint">승인·거절은 Claude 채팅에서 <b>“' + esc(xs[0].id) + ' 승인”</b>처럼 말씀하시면 됩니다. 이 웹판은 보기 전용입니다.</div>' : '') +
+      (cur === 'hold' && xs.length ? '<div class="hint">사용자가 멈춰 둔 요청입니다. 다시 말씀하실 때까지 묻지 않고, 평가에서 밀린 일로 세지 않습니다. 다시 하려면 Claude 채팅에서 <b>“' + esc(xs[0].id) + ' 승인”</b>처럼 말씀하세요.</div>' : '') +
       (cur === 'todo' && xs.length ? '<div class="hint">수리 에이전트(09:47·20:47)가 순서대로 처리합니다. 끝나면 ‘최근 끝남’으로 옮겨집니다.</div>' : '') +
       (xs.length ? xs.slice(0, lim).map(function (q) {
         var o = orderOf(q), st = q.st === 'done' ? 'ok' : q.st === 'failed' ? 'stop' : q.st === 'in_progress' ? 'live' : q.st === 'needs_approval' ? 'late' : 'na';
@@ -673,8 +675,8 @@
     var q = ((S.live && S.live.queue && S.live.queue.items) || []).filter(function (x) { return x.id === qid; })[0]; if (!q) return;
     openDr('<h3><span class="qid" style="font-size:16px">' + esc(q.id) + '</span></h3><div class="muted" style="font-size:13px">' + esc(q.sys || '') + ' · ' + esc(q.kind || '') + ' · 위험 ' + esc(q.risk || '') + ' · ' + esc(q.st) + '</div>' +
       '<div class="sec2"><b>제목</b><div class="txt">' + esc(q.t) + '</div></div>' + (q.do ? '<div class="sec2"><b>할 일(앞부분)</b><div class="txt" style="font-size:13px">' + esc(q.do) + '</div></div>' : '') + (q.res ? '<div class="sec2"><b>결과</b><div class="txt" style="font-size:13px">' + esc(q.res) + '</div></div>' : '') +
-      '<div class="sec2"><b>기록</b><div class="kv"><span>올린 때</span><b>' + esc(q.created || '') + '</b><span>갱신</span><b>' + esc(q.upd || '') + '</b><span>누가</span><b>' + esc(q.by || '') + '</b></div></div>' +
-      (q.st === 'needs_approval' ? '<div class="hint">승인하려면 Claude 채팅에서 <b>“' + esc(q.id) + ' 승인”</b>, 거절은 <b>“' + esc(q.id) + ' 거절”</b>이라고 말씀하세요.</div>' : '') +
+      '<div class="sec2"><b>기록</b><div class="kv"><span>올린 때</span><b>' + esc(q.created || '') + '</b><span>갱신</span><b>' + esc(q.upd || '') + '</b><span>올린 곳</span><b>' + esc(q.by || '') + '</b>' + (q.dby ? '<span>끝낸 곳</span><b>' + esc(q.dby) + '</b>' : '') + '</div></div>' +
+      (q.st === 'needs_approval' ? '<div class="hint">승인하려면 Claude 채팅에서 <b>“' + esc(q.id) + ' 승인”</b>, 거절은 <b>“' + esc(q.id) + ' 거절”</b>이라고 말씀하세요.</div>' : q.st === 'on_hold' ? '<div class="hint">사용자가 멈춰 둔 요청(보류)입니다. 다시 하려면 Claude 채팅에서 <b>“' + esc(q.id) + ' 승인”</b>이라고 말씀하세요.</div>' : '') +
       '<div class="sec2 links"><a href="' + blob('ops/upgrade_queue.json') + '" target="_blank" rel="noopener">대기열 파일</a><a href="#" data-tab-go="rp">점검 보고의 전체 대기열</a></div>');
   }
   function drEvent(key) {

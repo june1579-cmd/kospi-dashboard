@@ -9,7 +9,7 @@ window.OPSBOARDS = function () {
   function gbadge(g) { var m = GR[g] || ['na', '?']; return '<span class="gb g-' + m[0] + '"><i>' + m[1] + '</i>' + esc(g || '확인 불가') + '</span>'; }
   var AP = {'좋음': ['pass', '●'], '보통': ['watch', '◆'], '미흡': ['fail', '▲'], '확인됨': ['pass', '●'], '반영됨': ['pass', '●'], '운영 확인': ['pass', '●'], '재는 중': ['watch', '◆'], '아직 없음': ['none', '○'], '해당 없음': ['na', '–'], '확인 불가': ['na', '?']};
   function abadge(k, v) { var m = AP[v] || ['na', '?']; return '<span class="gb g-' + m[0] + '"><i>' + m[1] + '</i>' + esc(k) + ' ' + esc(v) + '</span>'; }
-  var QS = {open: '자동 진행 대기', needs_approval: '승인 필요', approved: '승인됨 · 진행 대기', in_progress: '진행 중', done: '완료', failed: '실패', rejected: '거절됨', withdrawn: '거둠',
+  var QS = {open: '자동 진행 대기', needs_approval: '승인 필요', approved: '승인됨 · 진행 대기', in_progress: '진행 중', done: '완료', failed: '실패', rejected: '거절됨', withdrawn: '거둠', on_hold: '보류',
             waiting: '시험 대기', needs_data: '자료 기다림', shadow: '그림자 시험', tested_fail: '시험 탈락', on: '반영'};
   var UI = {g: '', gr: ''};
   var BF = null;   // 2026-12-13 사용자 요청 '판마다 예측이 가장 잘 맞는 부분' — data/bestfit.json(ops/bestfit.py, bestfit 워크플로 매주 토)

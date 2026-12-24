@@ -26,6 +26,7 @@
 - 저장소 `june1579-cmd/kospi-dashboard` 의 모든 가지·워크플로·결과 파일·웹판(`docs/`).
 - Claude 예약 작업 전부(`list_triggers`): 켜짐·모델·일정·최근 결과·걸린 시간·사용량 한도 실패.
 - claude.ai 아티팩트: `mcp__claude-artifacts__list_artifacts` 를 쓸 수 있으면 대시보드 아티팩트의 마지막 변경 시각만. 못 쓰면 "확인 불가".
+  - 자료형 판 넷(코스피 대시보드 · 장중 도달 확률 · AI 경고판 · 선물옵션 「미국 한국 선물 옵션」)은 자료만 바꿔 올리므로 그 목록의 변경 시각이 옛날 그대로입니다. `mcp__claude-artifacts__db_list`(slug 는 위 목록에서, collection `datasets`, `as_file` true)의 `updatedAt` 가운데 가장 늦은 것으로 마지막 갱신을 보고 `ops/log.md` 에 네 판의 시각을 적습니다(읽기만). 올리는 예약이 돌았는데도 거래일로 하루 넘게 그대로면 발견으로 적습니다(새로 계산된 것이 없어 '변경 없음'으로 끝난 날은 그대로인 것이 맞음). (2026-12-24 사용자 승인 U-1224-9)
 - PC 분봉 수집기: GitHub 에 남는 기록(`pc-notify` 실행, `intraday-data` 가지, `pc-watchdog`)으로만 봅니다. 사용자 PC 에는 들어가지 않습니다.
 - 범위 밖: 리시스토어 등 다른 일.
 
@@ -75,8 +76,10 @@
  "result": "", "updated": ""}
 ```
 - 번호: `U-<MMDD>-<그날 순번>`. `next_seq` 는 쓰지 않아도 됩니다.
-- 상태: `open` · `needs_approval` · `approved` · `in_progress` · `done` · `failed` · `rejected`(사용자 거절) · `withdrawn`(이 에이전트가 거둠). `open`·`approved` 만 수리 요청에 들어갑니다.
-- 같은 문제가 이미 열려 있으면(`open`·`needs_approval`·`approved`·`in_progress`) 새로 만들지 말고 그 항목의 `evidence` 끝에 "(MM/DD 다시 확인: …)"만 덧붙입니다.
+- 상태: `open` · `needs_approval` · `approved` · `in_progress` · `done` · `failed` · `rejected`(사용자 거절) · `withdrawn`(이 에이전트가 거둠) · `on_hold`(보류 — 사용자가 "보류"·"승인 취소"로 멈춰 둠). `open`·`approved` 만 수리 요청에 들어갑니다.
+- `on_hold` 는 사용자가 다시 말할 때까지 묻지 않고, 승인 대기 수에 세지 않으며, 보고에는 "보류 N건"으로 수만 적습니다. 사용자가 다시 승인하면 `approved` 로 바꿉니다. (2026-12-24 사용자 승인 U-1224-10)
+- `by` 는 **올린 곳**입니다 — 승인하거나 끝낸 쪽이 고치지 않습니다. 사용자가 정한 말은 `decided_by`("사용자 승인 — 대화(날짜 "그 말")"), 끝낸 곳은 `done_by`("수리 에이전트"·"대화")에 적습니다. (2026-12-24 사용자 승인 U-1224-11 — 그 전에는 `by` 를 덮어써 누가 올린 일이 얼마나 끝났는지 셀 수 없었음)
+- 같은 문제가 이미 열려 있으면(`open`·`needs_approval`·`approved`·`in_progress`·`on_hold`) 새로 만들지 말고 그 항목의 `evidence` 끝에 "(MM/DD 다시 확인: …)"만 덧붙입니다.
 - 다시 확인 덧붙임은 최근 2개만 남기고 오래된 것은 지웁니다(지운 내용은 `ops/log.md` 에 남아 있음).
 - `rejected` 는 14일 동안 같은 내용으로 다시 올리지 않습니다(근거가 크게 달라졌을 때만, 그 점을 적어서).
 - 하루 새 항목은 최대 5개(그중 `open` 최대 3개), 주간 점검은 최대 8개. 중요한 것부터.
@@ -84,7 +87,7 @@
 - `done`·`failed`·`rejected`·`withdrawn` 이 60일 지나면 `ops/queue_archive.json` 으로 옮깁니다(주간 점검 때).
 - 이 파일을 push 하면 GitHub(`ops-sync`)가 수리 요청 파일과 웹판 `docs/ops/data/queue.json` 을 맞춥니다.
 
-**승인·거절**: 사용자가 아무 Claude 대화에서 "U-1126-2 승인"(또는 "거절")이라고 하면, 그 대화의 Claude 가 이 파일에서 그 항목의 `status` 를 `approved`(또는 `rejected`), `updated`·`by`("사용자 승인 — 대화")를 고쳐 push 합니다. Claude 예약 작업을 바꾸는 항목이면 그 대화에서 Claude 가 직접 바꾸고 `done` 으로 적습니다(수리 에이전트는 예약 작업을 바꾸지 않음).
+**승인·거절**: 사용자가 아무 Claude 대화에서 "U-1126-2 승인"(또는 "거절")이라고 하면, 그 대화의 Claude 가 이 파일에서 그 항목의 `status` 를 `approved`(또는 `rejected`), `updated`·`decided_by`("사용자 승인 — 대화")를 고쳐 push 합니다(보류하라고 하면 `on_hold`). Claude 예약 작업을 바꾸는 항목이면 그 대화에서 Claude 가 직접 바꾸고 `done` 으로 적습니다(수리 에이전트는 예약 작업을 바꾸지 않음).
 
 ## 6. 매일 순서(08:30, Opus 5.5)
 1. 준비: `add_repo`(owner "june1579-cmd", repo "kospi-dashboard", access "push", 오류여도 계속) 뒤 `git clone --depth 60 https://github.com/june1579-cmd/kospi-dashboard repo`(실패하면 1분 간격 3번). `git -C repo fetch --depth 40 origin deriv-research`. git user `dashboard-bot` / `dashboard-bot@users.noreply.github.com`. 준비가 끝나면 진행 표시(시작)를 남깁니다(9-1절).
@@ -92,10 +95,11 @@
 2. 숫자 최신화: `docs/ops/data/audit_7d.json` 의 `generated_at` 이 2시간 안이면 그대로 씁니다. 아니면 `ops/trigger.txt` 를 첫 줄 `7`, 둘째 줄 `# <지금 KST> 매일 점검` 으로 바꿔 push → `gh run list -R june1579-cmd/kospi-dashboard -w ops-audit -L 1` 로 1분마다 확인(최대 15분)(실행 환경이 gh 를 못 쓰게 하면 GitHub 커넥터의 실행 목록 도구로 같은 일을 함) → `git pull`. 끝내 안 되면 있는 자료로 진행하고 "점검 자료 늦음"을 발견으로 적습니다.
 3. Claude 예약 작업: `mcp__claude-code-remote__list_triggers`(없으면 ToolSearch "list_triggers")를 `limit` 100 으로 부르고 `has_more` 면 `next_cursor` 로 끝까지. 켜진 것과 최근 7일 안에 돈 것을 `ops/out/claude_tasks.json` 과 `docs/ops/data/claude_tasks.json` 에 같은 내용으로 씁니다:
    `{"at": "<KST>", "tasks": [{"id","name","enabled","model","cron","next_run_kst","last_status","failure_reason","fired_kst","finished_kst","minutes"}]}` — **예약 작업 본문(prompt)은 저장하지 않습니다**(저장소가 공개).
+   - `cron` 은 `list_triggers` 의 `cron_expression` 을 그대로 적습니다(`CRON_TZ=Asia/Seoul` 접두어 포함 — 2026-12-24 사용자 승인 U-1224-8).
    - (2026-12-24 알림 규칙) 목록을 읽는 김에 켜진 예약 작업의 본문에 **카카오톡을 직접 보내라는 지시**(PlayMCP `KakaotalkChat-MemoChat`·'나에게 보내기' 등 — `alerts/*.txt` 를 push 하는 것은 해당 없음)가 남아 있는지 봅니다. 있으면 그 예약 작업의 이름만 발견에 적고 `needs_approval` 항목("예약 작업 본문의 카카오톡 직접 발송 지시 없애기")으로 올립니다. 본문은 옮겨 적지 않습니다. 한 번 올린 것은 다시 올리지 않습니다.
 4. 읽기: `docs/ops/data/audit_7d.json`, `report/watchdog.md`, `state/repair_request.json`, `state/repair_log.md`(최근 3건), `ops/upgrade_queue.json`, `ops/log.md`(지난 평가), `report/health.json`·`report/pipeline_errors.json`(있으면), `alerts/*.txt`, `docs/ops/data/boards.json`(판별 용도·성적 — 3절 쓸모, U-1211-16), 최근 24시간 커밋(`git log --since="26 hours ago" --stat` main·deriv-research), 실패 실행 로그(`gh run view <번호> -R june1579-cmd/kospi-dashboard --log-failed | tail -60`, 최대 5개 — gh 를 못 쓰면 GitHub 커넥터의 작업 로그 도구로).
 5. 지난 업그레이드 결과 확인: 지난 평가 뒤 `done` 이 된 항목마다 `effect` 의 숫자가 실제로 좋아졌는지 봅니다. 나빠졌으면 되돌리는 새 항목(`open`, 종류 고장, "U-… 되돌리기")을 만듭니다.
-   - **효과 확인 날짜 챙기기**(2026-12-13 사용자 승인 U-1213-9): 새로 `done` 이 된 항목 가운데 `check` 에 날짜·다음 실행이 적힌 것은 `ops/followups.json` 의 `items` 에 `{"id", "due": "YYYY-MM-DD", "what": 볼 것, "expect": 기대 숫자}` 한 줄을 넣습니다(이미 있으면 그대로). 매일 점검은 `due` 가 오늘이거나 지난 줄을 **반드시** 확인해, 결과(맞음·미달·확인 불가 — 숫자와 함께)를 그 항목의 `result` 끝에 "(MM/DD 효과 확인: …)"로 덧붙이고 `ops/followups.json` 에서 그 줄을 지웁니다. 미달이면 새 항목(종류 고장, "U-… 효과 없음")으로 올립니다. 확인 불가가 이틀 이어지면 그 사실을 발견으로 적습니다.
+   - **효과 확인 날짜 챙기기**(2026-12-13 사용자 승인 U-1213-9): 새로 `done` 이 된 항목 가운데 `check` 에 날짜·다음 실행이 적힌 것은 `ops/followups.json` 의 `items` 에 `{"id", "due": "YYYY-MM-DD", "what": 볼 것, "expect": 기대 숫자}` 한 줄을 넣습니다(이미 있으면 그대로). 매일 점검은 `result` 가 비어 있고 `due` 가 오늘이거나 지난 줄을 **반드시** 확인해, 결과(맞음·미달·확인 불가 — 숫자와 함께)를 그 항목의 `result` 끝에 "(MM/DD 효과 확인: …)"로 덧붙이고, `ops/followups.json` 의 그 줄에는 `"result": "맞음"`(또는 `"미달"`·`"확인 불가"`)와 `"checked": "YYYY-MM-DD"` 를 채웁니다. **줄을 지우지 않습니다** — 총괄 웹판 평가표(`ops/boards.py`)가 이 결과로 '효과'를 매깁니다(2026-12-24 사용자 승인 U-1224-11). 다시 볼 것이 남았으면(확인 불가 등) 같은 번호로 새 `due` 줄을 더합니다. 미달이면 새 항목(종류 고장, "U-… 효과 없음")으로 올립니다. 확인 불가가 이틀 이어지면 그 사실을 발견으로 적습니다.
 6. 평가: 시스템마다 상태(4가지)·한 줄 평가·근거 숫자 2~4개. 이어서 발견을 정리합니다(종류·시스템·근거·제안·위험). 감시가 이미 연 고장 수리 요청과 같은 것은 대기열에 다시 넣지 않습니다(그건 수리 에이전트가 이미 함).
 7. 대기열 고치기(5절 규칙).
 7-1. **모의투자 연구소와 공조**(2026-12-07 사용자 지시): 대기열에서 `by` 가 "모의투자 연구소"인 항목과, 연구소 메모(`docs/paper/data/report.json` 맨 앞 항목)의 `collab` 가운데 `to` 가 "업그레이드 에이전트"·"수리 에이전트"인 것을 그날 봅니다. 위험 판정은 4절 그대로입니다(낮추지 않음). 연구소가 바라는 것이 대기열에 아직 없으면 5절 형식으로 새 항목을 만들고(`by` 는 "모의투자 연구소(공조)"), 이미 끝난 것은 그 항목의 `result` 에 연구소가 읽을 수 있게(받게 된 자료의 가지·파일·칸 이름, 시작한 날) 적혀 있는지 확인합니다. 연구소의 파일(`paper/`·`docs/paper/`)은 고치지 않습니다.
