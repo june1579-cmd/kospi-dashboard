@@ -1,0 +1,72 @@
+name: paper-research-swing
+# 2026-12-24 연구소 S-1224(코스피·삼성전자 장중 3% 다리가 난 날의 수급 패턴 — 사용자 요청). 이 시험 가지(paper-research-1224)에 올릴 때만 돈다.
+# 읽기만 함 — 한국투자·KRX·카카오·비밀값 없음, 장부·설정·웹판을 바꾸지 않음. 결과는 실행 결과물로만.
+on:
+  push:
+    branches: [paper-research-1224]
+    paths: ['paper/research/swing_1224.py', '.github/workflows/paper-research-swing.yml']
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Seoul
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: reach-bars
+          path: _rbars
+          sparse-checkout: |
+            bars/etf
+            bars/fut
+            bars/futn
+            bars/n20
+            bars/nxp
+      - uses: actions/checkout@v4
+        with:
+          ref: vp-data
+          path: _vp
+          sparse-checkout: |
+            bars/stk
+            daily
+      - uses: actions/checkout@v4
+        with:
+          ref: intraday-flow
+          path: _flow
+          sparse-checkout: |
+            flow/2026-11
+            flow/2026-12
+      - uses: actions/checkout@v4
+        with:
+          ref: deriv-research
+          path: _deriv
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            deriv/data/program_daily.csv.gz
+      - uses: actions/checkout@v4
+        with:
+          ref: stockpat-data
+          path: _sp
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            s/005930.csv
+            d/*.csv
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q pandas==3.0.5 numpy==2.5.3
+      - name: S-1224 3% 다리 날의 수급 패턴
+        run: |
+          mkdir -p /tmp/research
+          ls _rbars/bars _vp/bars/stk | head -30; ls _sp/s | head -3; ls _sp/d | wc -l; ls _flow/flow/2026-12 | wc -l
+          python paper/research/swing_1224.py --rbars _rbars --vp _vp --deriv _deriv --sp _sp --flow _flow --main . --out /tmp/research
+          sha256sum /tmp/research/* | tee /tmp/research/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-research-swing
+          path: /tmp/research/
+          retention-days: 30
