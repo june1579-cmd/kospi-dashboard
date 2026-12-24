@@ -1,0 +1,55 @@
+# '빠르게 읽기 · 그날 흐름' 연구(손으로만) — 2026-12-24 사용자 "세력 입출 체결의 목적은 조금이라도 빨르게 흐름을 읽는 것이고 그날의 흐름도 미리 예측하기 위함 / 목적에 맞는 결과물이 나올수 있도록 연구"
+#   고른 것: 그날 흐름 = 남은 장 방향 + 추세일 여부 + 고점·저점 시간대(이 부분만 3분 규칙 예외) · 예측 시점 = 장 시작 전 + 장 초반 + 매시
+#            · 빠르게 읽기 = 3분·10분·30분 파동 전환(1초~3분만) · 입력 = 그 종목 + 코스피200 선물 + 대장주 · 결과 = 보고 + 후보 고정 + 주간 검증(판은 그대로).
+# 그날 ★ 종목 통합 원문(릴리스 rtrec-YYYY-MM)과 선물 원문(futrec-YYYY-MM, 낮 08~15시)을 받아 호가·체결·주문 흐름 1초 표를 내놓는다(xray/flowlead.py 머리말).
+# 후보 만들기·채점은 결과물을 받아 따로(xray/flowlead_agg.py). mode=verify 면 고정한 후보(xray/locks/flowlead_*.json)를 그 날들로 채점한 표까지 함께 낸다.
+# 한국투자·KRX 호출·키 없음(중계 공개 읽기 /last 만 — 평균 거래대금), 저장소에 쓰지 않음, 실시간 수집 작업(watch-rt)·등록 수에는 손대지 않음.
+# 한 번에 두 날씩만 돌린다(max-parallel 2 — 장중에 돌려도 다른 예약 작업의 러너를 밀지 않게).
+name: xray-lead
+on:
+  workflow_dispatch:
+    inputs:
+      days: {description: '날(JSON 목록)', default: '["2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18","2026-12-21","2026-12-22","2026-12-23"]'}
+      codes: {description: '이 종목만(쉼표, 비우면 원문에 있는 종목 모두)', default: ''}
+      check: {description: 'N초마다 판 계산(XRBoard.one)과 값이 같은지 대 봄(0 = 안 함)', default: '600'}
+      mode: {description: 'dump = 1초 표만 · verify = 1초 표 + 고정 후보 채점', default: 'dump'}
+      lock: {description: 'verify 때 쓸 잠금 파일(xray/locks/ 안 이름)', default: ''}
+permissions:
+  contents: read
+jobs:
+  dump:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        day: ${{ fromJSON(github.event.inputs.days) }}
+    env:
+      TZ: Asia/Seoul
+      GH_TOKEN: ${{ github.token }}
+      DAY: ${{ matrix.day }}
+      CODES: ${{ github.event.inputs.codes }}
+      CHECK: ${{ github.event.inputs.check }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: 원문 받기
+        run: |
+          pip install -q numpy==2.5.3 requests==2.34.2 websockets==15.0.1
+          case "$DAY" in 20[0-9][0-9]-[01][0-9]-[0-3][0-9]) ;; *) echo "날짜 꼴이 아님: $DAY"; exit 1;; esac
+          U="$RUNNER_TEMP/un"; F="$RUNNER_TEMP/fx"; mkdir -p "$U" "$F"
+          gh release download "rtrec-${DAY:0:7}" -R "${{ github.repository }}" -p "un_${DAY}_*.csv.gz" -D "$U" --clobber
+          for h in 08 09 10 11 12 13 14 15; do
+            gh release download "futrec-${DAY:0:7}" -R "${{ github.repository }}" -p "fx_${DAY}_*_${h}.csv.gz" -D "$F" --clobber 2>/dev/null || true
+          done
+          ls -la "$U" | head -30; ls "$F" | wc -l
+      - name: 1초 표 뽑기
+        run: |
+          python xray/flowlead.py --selftest | tail -1
+          if [ -n "$CODES" ]; then python xray/flowlead.py --days "$DAY" --un "$RUNNER_TEMP/un" --fx "$RUNNER_TEMP/fx" --check "$CHECK" --out lead_out --codes "$CODES"
+          else python xray/flowlead.py --days "$DAY" --un "$RUNNER_TEMP/un" --fx "$RUNNER_TEMP/fx" --check "$CHECK" --out lead_out; fi
+          ls -la lead_out
+      - uses: actions/upload-artifact@v4
+        with: {name: "flowlead-${{ matrix.day }}", path: lead_out/, retention-days: 30}
