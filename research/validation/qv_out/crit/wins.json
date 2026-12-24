@@ -123,6 +123,17 @@
    "up_beat": 2,
    "dn_beat": 3
   },
+  "d1_union": {
+   "beat_kospi": 5,
+   "beat_all": 11,
+   "mdd_kospi": 9,
+   "mdd_all": 12,
+   "pos": 13,
+   "up_ret": 0.19172026188236835,
+   "dn_ret": -0.0005318520527650694,
+   "up_beat": 2,
+   "dn_beat": 3
+  },
   "kospi": {
    "up_ret": 0.4790910989165447,
    "dn_ret": -0.09280701846395774
@@ -254,6 +265,17 @@
    "up_ret": 0.20678386070584392,
    "dn_ret": -0.04884717038059638,
    "up_beat": 2,
+   "dn_beat": 7
+  },
+  "d1_union": {
+   "beat_kospi": 10,
+   "beat_all": 11,
+   "mdd_kospi": 6,
+   "mdd_all": 13,
+   "pos": 8,
+   "up_ret": 0.28642595922341,
+   "dn_ret": -0.11471064334472851,
+   "up_beat": 3,
    "dn_beat": 7
   },
   "kospi": {
@@ -389,6 +411,17 @@
    "up_beat": 4,
    "dn_beat": 10
   },
+  "d1_union": {
+   "beat_kospi": 15,
+   "beat_all": 22,
+   "mdd_kospi": 15,
+   "mdd_all": 25,
+   "pos": 21,
+   "up_ret": 0.22960254081878503,
+   "dn_ret": -0.08357097299237484,
+   "up_beat": 5,
+   "dn_beat": 10
+  },
   "kospi": {
    "up_ret": 0.3933406606915342,
    "dn_ret": -0.15562418383850396
@@ -520,6 +553,17 @@
    "up_ret": 0.12812266941234463,
    "dn_ret": -0.08332583369785113,
    "up_beat": 2,
+   "dn_beat": 2
+  },
+  "d1_union": {
+   "beat_kospi": 3,
+   "beat_all": 6,
+   "mdd_kospi": 4,
+   "mdd_all": 7,
+   "pos": 6,
+   "up_ret": 0.1582309597159669,
+   "dn_ret": -0.1309111395058532,
+   "up_beat": 1,
    "dn_beat": 2
   },
   "kospi": {

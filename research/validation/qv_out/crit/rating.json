@@ -103,5 +103,285 @@
    "ic_ind": 0.233,
    "n": 31
   }
+ },
+ "d1_nogrow": {
+  "check": {
+   "total": 89.1,
+   "safe": 30,
+   "ret": 30,
+   "ind": 9.1,
+   "cons": 20.0,
+   "ic_safe": 0.591,
+   "ic_ret": 0.263,
+   "ic_ind": 0.182,
+   "n": 15
+  },
+  "design": {
+   "total": 91.2,
+   "safe": 30,
+   "ret": 30,
+   "ind": 14.5,
+   "cons": 16.7,
+   "ic_safe": 0.478,
+   "ic_ret": 0.178,
+   "ic_ind": 0.29,
+   "n": 16
+  },
+  "all": {
+   "total": 90.6,
+   "safe": 30,
+   "ret": 30,
+   "ind": 11.9,
+   "cons": 18.7,
+   "ic_safe": 0.533,
+   "ic_ret": 0.219,
+   "ic_ind": 0.238,
+   "n": 31
+  }
+ },
+ "d1_2y": {
+  "check": {
+   "total": 87.0,
+   "safe": 30,
+   "ret": 30,
+   "ind": 7.5,
+   "cons": 19.4,
+   "ic_safe": 0.509,
+   "ic_ret": 0.248,
+   "ic_ind": 0.151,
+   "n": 15
+  },
+  "design": {
+   "total": 90.2,
+   "safe": 30,
+   "ret": 30,
+   "ind": 10.2,
+   "cons": 20.0,
+   "ic_safe": 0.441,
+   "ic_ret": 0.225,
+   "ic_ind": 0.204,
+   "n": 16
+  },
+  "all": {
+   "total": 88.6,
+   "safe": 30,
+   "ret": 30,
+   "ind": 8.9,
+   "cons": 19.7,
+   "ic_safe": 0.474,
+   "ic_ret": 0.236,
+   "ic_ind": 0.178,
+   "n": 31
+  }
+ },
+ "d1_ytd": {
+  "check": {
+   "total": 88.5,
+   "safe": 30,
+   "ret": 30,
+   "ind": 9.0,
+   "cons": 19.4,
+   "ic_safe": 0.564,
+   "ic_ret": 0.268,
+   "ic_ind": 0.181,
+   "n": 15
+  },
+  "design": {
+   "total": 93.1,
+   "safe": 30,
+   "ret": 30,
+   "ind": 14.0,
+   "cons": 19.2,
+   "ic_safe": 0.47,
+   "ic_ret": 0.214,
+   "ic_ind": 0.279,
+   "n": 16
+  },
+  "all": {
+   "total": 90.9,
+   "safe": 30,
+   "ret": 30,
+   "ind": 11.6,
+   "cons": 19.3,
+   "ic_safe": 0.516,
+   "ic_ret": 0.24,
+   "ic_ind": 0.231,
+   "n": 31
+  }
+ },
+ "d1_1y": {
+  "check": {
+   "total": 86.2,
+   "safe": 30,
+   "ret": 30,
+   "ind": 7.9,
+   "cons": 18.3,
+   "ic_safe": 0.564,
+   "ic_ret": 0.263,
+   "ic_ind": 0.158,
+   "n": 15
+  },
+  "design": {
+   "total": 94.1,
+   "safe": 30,
+   "ret": 30,
+   "ind": 14.1,
+   "cons": 20.0,
+   "ic_safe": 0.483,
+   "ic_ret": 0.219,
+   "ic_ind": 0.282,
+   "n": 16
+  },
+  "all": {
+   "total": 90.1,
+   "safe": 30,
+   "ret": 30,
+   "ind": 11.1,
+   "cons": 19.0,
+   "ic_safe": 0.522,
+   "ic_ret": 0.24,
+   "ic_ind": 0.222,
+   "n": 31
+  }
+ },
+ "d1_26w": {
+  "check": {
+   "total": 87.4,
+   "safe": 30,
+   "ret": 30,
+   "ind": 8.0,
+   "cons": 19.4,
+   "ic_safe": 0.573,
+   "ic_ret": 0.284,
+   "ic_ind": 0.159,
+   "n": 15
+  },
+  "design": {
+   "total": 92.9,
+   "safe": 30,
+   "ret": 30,
+   "ind": 13.8,
+   "cons": 19.2,
+   "ic_safe": 0.483,
+   "ic_ret": 0.22,
+   "ic_ind": 0.275,
+   "n": 16
+  },
+  "all": {
+   "total": 90.3,
+   "safe": 30,
+   "ret": 30,
+   "ind": 11.0,
+   "cons": 19.3,
+   "ic_safe": 0.527,
+   "ic_ret": 0.251,
+   "ic_ind": 0.219,
+   "n": 31
+  }
+ },
+ "st_1y": {
+  "check": {
+   "total": 90.9,
+   "safe": 30,
+   "ret": 30,
+   "ind": 10.9,
+   "cons": 20.0,
+   "ic_safe": 0.498,
+   "ic_ret": 0.235,
+   "ic_ind": 0.218,
+   "n": 15
+  },
+  "design": {
+   "total": 92.8,
+   "safe": 30,
+   "ret": 30,
+   "ind": 13.6,
+   "cons": 19.2,
+   "ic_safe": 0.437,
+   "ic_ret": 0.231,
+   "ic_ind": 0.272,
+   "n": 16
+  },
+  "all": {
+   "total": 92.0,
+   "safe": 30,
+   "ret": 30,
+   "ind": 12.3,
+   "cons": 19.7,
+   "ic_safe": 0.467,
+   "ic_ret": 0.233,
+   "ic_ind": 0.246,
+   "n": 31
+  }
+ },
+ "sc_1y": {
+  "check": {
+   "total": 94.6,
+   "safe": 30,
+   "ret": 30,
+   "ind": 15.1,
+   "cons": 19.4,
+   "ic_safe": 0.488,
+   "ic_ret": 0.212,
+   "ic_ind": 0.303,
+   "n": 15
+  },
+  "design": {
+   "total": 98.1,
+   "safe": 30,
+   "ret": 30,
+   "ind": 19.0,
+   "cons": 19.2,
+   "ic_safe": 0.43,
+   "ic_ret": 0.191,
+   "ic_ind": 0.38,
+   "n": 16
+  },
+  "all": {
+   "total": 96.5,
+   "safe": 30,
+   "ret": 30,
+   "ind": 17.1,
+   "cons": 19.3,
+   "ic_safe": 0.458,
+   "ic_ret": 0.201,
+   "ic_ind": 0.342,
+   "n": 31
+  }
+ },
+ "st_noturn": {
+  "check": {
+   "total": 96.6,
+   "safe": 30,
+   "ret": 30,
+   "ind": 16.6,
+   "cons": 20.0,
+   "ic_safe": 0.592,
+   "ic_ret": 0.222,
+   "ic_ind": 0.332,
+   "n": 15
+  },
+  "design": {
+   "total": 96.7,
+   "safe": 30,
+   "ret": 30,
+   "ind": 20,
+   "cons": 16.7,
+   "ic_safe": 0.508,
+   "ic_ret": 0.194,
+   "ic_ind": 0.407,
+   "n": 16
+  },
+  "all": {
+   "total": 97.2,
+   "safe": 30,
+   "ret": 30,
+   "ind": 18.5,
+   "cons": 18.7,
+   "ic_safe": 0.549,
+   "ic_ret": 0.208,
+   "ic_ind": 0.371,
+   "n": 31
+  }
  }
 }
