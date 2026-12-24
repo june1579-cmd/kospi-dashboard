@@ -9,6 +9,13 @@
   3 재시도로도 안 풀리면: 카카오톡으로 알리고(alerts/watchdog.txt) state/repair_request.json 에 수리 요청을 적는다.
      Claude 수리 에이전트(예약 작업)가 이 파일에 열린 요청이 있을 때만 일한다. 문제가 사라지면 요청을 지우고 '해결됨'을 알린다.
 비밀값은 읽지 않는다(GitHub 가 준 실행 토큰만 쓴다). 상태 파일은 문제 목록이 바뀔 때만 커밋되게 시각을 넣지 않는다.
+2026-12-24 사용자 지시(알림 정리 — "카카오톡으로는 더이상 기존 메세지가 오지 않도록 … 수집이 멈춰지거나 시스템이 해결할 수 없는 상태가 되어 멈추거나 멈출 수 있을 때만"):
+  알림 글(alerts/watchdog.txt)은 모두 웹판 알림함으로 가고, 카카오톡은 통 첫 줄에 종류를 밝힌 것만 간다(kakao_send.py 가 읽고 그 줄은 보내지 않음).
+    !halt:stop   수집 멈춤 — 스스로 못 살렸을 때(다시 돌리기·넘기기·다시 출발로 풀린 것은 '[자동 복구]' 글로 알림함에만). 풀릴 때까지 24시간마다 다시
+    !halt:stuck  수집이 아닌 문제가 24시간째 그대로일 때(스스로 풀지 못함). 그 뒤로는 사흘마다
+    !halt:risk   멈출 위험 — 토큰·키 만료와 갱신 실패 · 한도에 가까워질 때(Cloudflare 요청·저장소 크기) · 같은 실패가 하루 3번 넘게 되풀이될 때. 사흘마다 다시
+    !halt:ok     위 셋으로 카카오톡이 나간 문제가 풀렸을 때 '해결' 한 통
+  어느 문제가 어느 쪽인지는 아래 klass(). 되풀이 셈은 state/watchdog_hist.json(문제가 열린 때·다시 돌린 때, 48시간치).
 2026-11-26: 업그레이드 에이전트(UPGRADE_AGENT.md)가 ops/upgrade_queue.json 에 적은 요청 중 '열림(open)·승인됨(approved)'도 수리 요청에 함께 넣는다(키 upgrade:<번호>).
   끝난 요청(done·failed 등)은 빠진다. `python3 watchdog.py --sync-only` 는 감시 점검 없이 수리 요청 파일만 다시 맞춘다(ops-sync.yml).
 """
@@ -26,6 +33,23 @@ MAX_RERUN = 2
 STATE, REQ, MD, KAKAO = 'state/watchdog.json', 'state/repair_request.json', 'report/watchdog.md', 'alerts/watchdog.txt'
 QUEUE = 'ops/upgrade_queue.json'   # 2026-11-26 업그레이드 요청 대기열
 REQ_NOTE = '열린 요청이 있을 때만 Claude 수리 에이전트가 일한다(REPAIR_AGENT.md). 문제가 사라지면 watchdog.py 가 지운다. upgrade: 요청은 ops/upgrade_queue.json 에서 끝남으로 바뀌면 빠진다.'
+
+# 2026-12-24 알림 정리: 문제 갈래 — 'col' 수집(받아 쌓는 일이 멈춤) · 'risk' 멈출 위험 · 'sys' 그 밖(계산·게시·알림 보내기 등).
+# 수집 워크플로(실패가 곧 받기 멈춤인 것). 새 수집 워크플로를 RUNS 에 넣을 때 여기에도 넣는다. 자료 멈춤(stale:)·실시간(rt:)은 모두 수집으로 본다.
+COL_RUNS = {'run:update', 'run:fo', 'run:ai-board', 'run:short', 'run:collect', 'run:uswalls', 'run:occwalls', 'run:flow', 'run:reach-bars', 'run:usx', 'run:usx-rt',
+            'run:night-rt', 'run:kofia-pc', 'run:money-rt', 'run:theme-rt', 'run:lead-bars', 'run:lead-rt', 'run:theme-hist', 'run:theme-map', 'run:opt-live',
+            'run:stockpat', 'run:stockpat-rt', 'run:watch-rt', 'run:money-roll', 'run:money-us', 'run:money-us-rt', 'run:watch-vph'}
+RISK_KEYS = {'run:kis-token', 'stale:kis-token', 'stale:kakao-token', 'run:inbox-tool', 'wake:down', 'cf:usage'}
+HIST = 'state/watchdog_hist.json'
+REPEAT_N = 3            # 24시간에 이 횟수를 넘게 끊기면(다시 돌림 + 문제 열림) '같은 실패가 되풀이됨'
+REPO_MB_WARN = 1800     # 저장소 크기 알림 선(MB) — 운영 점검이 보는 2GB 선의 약 90%
+
+
+def klass(key):
+    if key in RISK_KEYS or key.startswith(('limit:', 'expiry:')): return 'risk'
+    if key in COL_RUNS or key.startswith(('stale:', 'rt:')) or key == 'src:money-rt': return 'col'
+    return 'sys'
+
 
 # 워크플로 실패 감시: need = 연속 실패 몇 번이면 문제로 보나, grace_h = 실패 뒤 주인이 스스로 고칠 시간, rerun = GitHub 에서 다시 돌려도 되는가(safe_jobs 가 있으면 그 작업만 실패했을 때)
 RUNS = [
@@ -110,6 +134,8 @@ RUNS = [
     dict(key='run:watch-vph', wf='watch-vph.yml', br='main', label='관심 100칸 날짜별 기록', need=1, grace_h=0, rerun=True, repair=True, why='중계 공개 읽기·릴리스 원문만 — 한국투자 호출 없음, 값마다 큰 쪽으로 합쳐 다시 돌려도 안전'),   # 2026-12-17 업그레이드 요청 U-1217-2
     dict(key='run:watch-flowhit', wf='watch-flowhit.yml', br='main', label='관심 100칸 입출강도 맞힘 점수(평일 16:33·20:47)', need=1, grace_h=0, rerun=True, repair=True, event='schedule', why='릴리스 원문·중계 공개 읽기만 — 한국투자 호출 없음, 같은 날 다시 돌려도 같은 값이면 그대로'),   # 2026-12-18 업그레이드 요청 U-1218-1
     dict(key='run:web-gate', wf='web-gate.yml', br='main', label='웹판 잠금 관문 배포', need=2, grace_h=0, rerun=True, repair=True, skip_skipped=True, why='docs/ 를 관문에 다시 올릴 뿐 — 같으면 건너뜀'),   # 2026-12-17 업그레이드 요청 U-1217-2(skipped 실행이 절반이라 세지 않음)
+    # 2026-12-24 사용자 지시(알림 정리): 알림 경로 점검(매일 07:53 — 알림함 넣기·읽기 + 카카오 토큰 갱신 확인). 실패 = 알림이 나가지 못할 수 있음 → 멈출 위험
+    dict(key='run:inbox-tool', wf='inbox-tool.yml', br='main', label='알림 경로 점검(알림함·카카오 토큰)', need=1, grace_h=0, rerun=True, repair=True, event='schedule', why='시험 글만 넣고 읽음 — 다시 돌려도 안전(같은 글은 한 번만 나감)'),
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)
 #                | us_am(화~토 08:40 뒤인데 오늘 06:30 뒤 갱신 없음 — 미국 장 다음 날 아침 자료) | us_pm(화~토 16:30 뒤인데 오늘 09:00 뒤 갱신 없음 — OCC 확정)
@@ -158,6 +184,9 @@ FRESH = [
     dict(key='stale:stockpat', br='main', path='docs/stockpat/data/stockpat.json', label='종목 패턴 웹판 자료', rule='age', max_h=128, repair=True),
     # 2026-12-10 업그레이드 요청 U-1210-2
     dict(key='stale:vp', br='main', path='docs/vp/data/vp.json', label='매물대 웹판 자료', rule='age', max_h=128, repair=True),
+    # 2026-12-24 사용자 지시(알림 정리 — 토큰·키 만료 미리 알림): 카카오 refresh 토큰은 60일. 남은 날이 한 달 아래면 갱신 때 새 토큰이 오고 state/kakao_token.json 이 커밋된다.
+    #   50일(1,200시간) 넘게 커밋이 없으면 연장이 안 되고 있는 것 — 60일에 끊기기 전에 알린다(멈출 위험).
+    dict(key='stale:kakao-token', br='main', path='state/kakao_token.json', label='카카오 토큰 연장', rule='age', max_h=1200, repair=False, hint='60일이면 카카오톡 알림이 끊김 — kakao_auth.py 를 다시 실행해 KAKAO_REFRESH_TOKEN 을 바꿔야 함'),
 ]
 
 
@@ -393,6 +422,31 @@ def check_money_rt():
     return {'src:money-rt': (lab, f"돈의 흐름 실시간 조회 오류가 절반 넘음 — {bad[0]}{' 외 ' + str(len(bad) - 1) + '개' if len(bad) > 1 else ''} · 작업은 성공으로 끝나 빈칸이 생김(러너 연결 문제 의심)")}
 
 
+# 2026-12-24 사용자 지시(알림 정리 — "한도에 가까워질 때"): 저장소 크기(GitHub 가 알려 주는 값, 모든 가지 합). REPO_MB_WARN 을 넘으면 멈출 위험으로 알린다(알림만).
+def check_size():
+    lab = '저장소 크기'
+    mb = int(gh('api', f'repos/{REPO}').get('size') or 0) / 1024
+    if mb < REPO_MB_WARN: return {'limit:repo': (lab, None)}
+    return {'limit:repo': (lab, f"저장소 크기 {mb:,.0f}MB — 2GB 선의 {mb / 2048 * 100:.0f}% · 자료 가지 정리가 필요(그대로 두면 받기·올리기가 느려지거나 막힐 수 있음)")}
+
+
+# 2026-12-24 사용자 지시(알림 정리 — "토큰·키 만료"): ops/expiry.json 에 적어 둔 만료일이 14일 안이면 멈출 위험으로 알린다(알림만). 날짜가 비어 있는 줄은 보지 않는다.
+# 키·토큰의 만료일은 발급한 사람만 알 수 있어 스스로 알아내지 못한다 — 날짜는 사용자가 알려 준 것만 적는다(추정으로 채우지 않음).
+def check_expiry(path='ops/expiry.json'):
+    try: items = json.load(open(path, encoding='utf-8')).get('items', [])
+    except FileNotFoundError: return {}
+    out = {}
+    for it in items:
+        k = f"expiry:{it.get('key')}"; lab = f"{it.get('name')} 만료"
+        try: d = dt.date.fromisoformat(str(it.get('expires') or ''))
+        except ValueError: continue
+        left = (d - NOW.date()).days
+        if left > 14: out[k] = (lab, None)
+        elif left >= 0: out[k] = (lab, f"{it.get('name')} 만료 {left}일 전({d:%m/%d}){' · ' + it['note'] if it.get('note') else ''}")
+        else: out[k] = (lab, f"{it.get('name')} 만료일({d:%m/%d})이 {-left}일 지남{' · ' + it['note'] if it.get('note') else ''}")
+    return out
+
+
 def check_queued(st):
     out = {k: (v.get('label', k), None) for k, v in st.items() if k.startswith('stuck:')}   # 지금 안 걸리면 닫힘
     rs = gh('api', f'repos/{REPO}/actions/runs?status=queued&per_page=100').get('workflow_runs', [])
@@ -536,6 +590,56 @@ def check_channels(fetch=None):
     return {'rt:chan': (lab, f"실시간 값이 15분 넘게 멈춘 채널 — {', '.join(stale)} · 실행은 돌아도 값이 안 나가는 상태(새 러너로 넘기기·토막 지킴이로 안 풀림) — 그 수집 작업의 로그 확인 필요")}
 
 
+# 2026-12-24 알림 정리: 되풀이 셈 — 문제가 열린 때·다시 돌린 때를 열쇠별로 48시간치 적어 둔다(state/watchdog_hist.json).
+#   {"ev": {열쇠: {"label": 이름, "t": [시각…]}}, "rep": {열쇠: 마지막으로 '되풀이'를 알린 시각}}
+def hist_load():
+    try:
+        h = json.load(open(HIST, encoding='utf-8'))
+        if isinstance(h, dict) and isinstance(h.get('ev'), dict): h.setdefault('rep', {}); h['_before'] = json.dumps({'ev': h['ev'], 'rep': h['rep']}, ensure_ascii=False, sort_keys=True); return h
+    except Exception: pass
+    return {'ev': {}, 'rep': {}, '_before': json.dumps({'ev': {}, 'rep': {}}, ensure_ascii=False, sort_keys=True)}
+
+
+def hist_add(h, key, label):
+    e = h['ev'].setdefault(key, {'label': label, 't': []}); e['label'] = label; e['t'].append(NOW.isoformat(timespec='minutes'))
+
+
+def _age_h(iso):
+    try: return (NOW - dt.datetime.fromisoformat(iso)).total_seconds() / 3600
+    except Exception: return 1e9
+
+
+def hist_repeats(h):
+    """24시간 안에 REPEAT_N 번 넘게 끊긴 열쇠들 [(열쇠, 횟수, 이름)] — 알린 것은 rep 에 적어 24시간 동안 다시 알리지 않는다."""
+    out = []
+    for key, e in sorted(h['ev'].items()):
+        n = sum(1 for x in e.get('t', []) if _age_h(x) <= 24)
+        if n > REPEAT_N and _age_h(h['rep'].get(key, '')) > 24:
+            out.append((key, n, e.get('label') or key)); h['rep'][key] = NOW.isoformat(timespec='minutes')
+    return out
+
+
+def hist_save(h):
+    """48시간 지난 것은 지우고, 바뀐 때만 쓴다. 돌려주는 값: 바뀌었는지."""
+    ev = {}
+    for key, e in h['ev'].items():
+        ts = [x for x in e.get('t', []) if _age_h(x) <= 48]
+        if ts: ev[key] = {'label': e.get('label') or key, 't': ts[-20:]}
+    rp = {k: v for k, v in h['rep'].items() if _age_h(v) <= 48}
+    new = json.dumps({'ev': ev, 'rep': rp}, ensure_ascii=False, sort_keys=True)
+    if new == h.get('_before'): return False
+    os.makedirs('state', exist_ok=True)
+    json.dump({'ev': ev, 'rep': rp}, open(HIST, 'w', encoding='utf-8'), ensure_ascii=False, indent=1, sort_keys=True)
+    return True
+
+
+def how_long(since):
+    """'2026-12-23 10:37' 부터 지금까지 → '24시간' · '3일'"""
+    try: h = (NOW - dt.datetime.strptime(since, '%Y-%m-%d %H:%M').replace(tzinfo=KST)).total_seconds() / 3600
+    except Exception: return '24시간'
+    return f'{h:.0f}시간' if h < 47.5 else f'{h / 24:.0f}일'
+
+
 def main():
     st = json.load(open(STATE, encoding='utf-8')) if os.path.exists(STATE) else {}
     before = json.dumps(st, ensure_ascii=False, sort_keys=True); msgs = []; errs = []
@@ -553,8 +657,13 @@ def main():
     except Exception as ex: stq = {}; errs.append(f'대기 실행: 확인 불가({str(ex)[:80]})')
     try: mrt = check_money_rt()   # 2026-12-22 업그레이드 요청 U-1221-6: 돈의 흐름 실시간 끝 줄 오류가 절반 넘음(알림만)
     except Exception as ex: mrt = {}; errs.append(f'돈의 흐름 실시간 로그: 확인 불가({str(ex)[:80]})')
+    try: siz = check_size()   # 2026-12-24 알림 정리: 저장소 크기(알림만)
+    except Exception as ex: siz = {}; errs.append(f'저장소 크기: 확인 불가({str(ex)[:80]})')
+    try: exp = check_expiry()   # 2026-12-24 알림 정리: 적어 둔 만료일(알림만)
+    except Exception as ex: exp = {}; errs.append(f'만료일: 확인 불가({str(ex)[:80]})')
     extra = [dict(key=k, label=lab, text=txt, repair=True, content=True) for k, (lab, txt) in {**check_content(), **wake, **rtc, **chs, **stq}.items()]
-    extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in {**rec, **cfu, **mrt}.items()]
+    extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in {**rec, **cfu, **mrt, **siz, **exp}.items()]
+    hist = hist_load()
     for c in RUNS + FRESH + extra:
         try:
             if c.get('content'): txt = c['text']
@@ -562,22 +671,38 @@ def main():
             else: txt = check_fresh(c)
         except Exception as ex:
             errs.append(f"{c['label']}: 확인 불가({str(ex)[:80]})"); continue      # 확인 자체가 안 되면 문제로 치지 않고 기록만(다음 시간에 다시 봄)
-        cur = st.get(c['key'])
+        cur = st.get(c['key']); cls = klass(c['key'])
         if txt == '__keep__': continue
         if txt and txt.startswith('__rerun__'):
             st[c['key']].update(label=c['label'], open=False, since=st[c['key']].get('since') or f'{NOW:%Y-%m-%d %H:%M}')
-            print(f"{c['label']}: 실패한 작업만 다시 돌림({txt[9:]}번째)"); continue
+            print(f"{c['label']}: 실패한 작업만 다시 돌림({txt[9:]}번째)")
+            hist_add(hist, c['key'], c['label']); msgs.append(('', f"[자동 복구] {c['label']} — 실패해서 실패한 작업만 다시 돌림({txt[9:]}번째)")); continue
         if txt:
             e = st.setdefault(c['key'], {}); first = not e.get('open')
-            last_n = e.get('notified'); due = first or (last_n and (NOW - dt.datetime.fromisoformat(last_n)).total_seconds() > 24 * 3600)
+            # 다시 알리는 간격: 수집 멈춤은 24시간마다 · 멈출 위험과 이미 '해결 못 함'으로 알린 문제는 사흘마다 · 그 밖은 24시간 뒤 한 번('해결 못 함'으로 올림)
+            gap_h = 72 if (cls == 'risk' or (cls == 'sys' and e.get('kk'))) else 24
+            last_n = e.get('notified'); due = first or (last_n and (NOW - dt.datetime.fromisoformat(last_n)).total_seconds() > gap_h * 3600)
             e.update(label=c['label'], text=txt, open=True, repair=bool(c.get('repair')), since=e.get('since') or f'{NOW:%Y-%m-%d %H:%M}')
+            if first: hist_add(hist, c['key'], c['label'])
             if due:
                 e['notified'] = NOW.isoformat(timespec='minutes')
-                msgs.append(f"[감시] {txt}" + (' · 수리 에이전트에 넘김' if c.get('repair') else '') + ('' if first else ' (24시간째 그대로)'))
+                if cls == 'col': tag, head = 'halt:stop', '수집 멈춤'
+                elif cls == 'risk': tag, head = 'halt:risk', '멈출 위험'
+                elif first: tag, head = '', '감시'                      # 수집이 아닌 문제: 처음에는 알림함에만(수리 에이전트가 먼저 본다)
+                else: tag, head = 'halt:stuck', '해결 못 함'            # 24시간이 지나도 그대로 → 스스로 풀지 못함
+                if tag: e['kk'] = True                                  # 카카오톡이 나간 문제 — 풀리면 '해결'도 카카오톡으로
+                msgs.append((tag, f"[{head}] {txt}" + (' · 수리 에이전트에 넘김' if c.get('repair') and first else '') + ('' if first else f" ({how_long(e.get('since'))}째 그대로)")))
         elif cur:
-            if cur.get('open') and cur.get('notified'): msgs.append(f"[감시 해결] {cur.get('label')} — 정상으로 돌아옴({NOW:%m/%d %H:%M} 확인)")
-            elif cur.get('reruns'): print(f"{cur.get('label')}: 다시 돌린 뒤 정상")
+            if cur.get('open') and cur.get('notified'):
+                if cur.get('kk'): msgs.append(('halt:ok', f"[해결] {cur.get('label')} — 정상으로 돌아옴({NOW:%m/%d %H:%M} 확인)"))
+                else: msgs.append(('', f"[감시 해결] {cur.get('label')} — 정상으로 돌아옴({NOW:%m/%d %H:%M} 확인)"))
+            elif cur.get('reruns'):
+                print(f"{cur.get('label')}: 다시 돌린 뒤 정상"); msgs.append(('', f"[자동 복구] {cur.get('label')} — 다시 돌린 뒤 정상({NOW:%m/%d %H:%M} 확인)"))
             st.pop(c['key'], None)
+    # 같은 실패가 되풀이됨: 24시간 안에 REPEAT_N 번 넘게 끊긴 것(다시 돌려 살렸더라도) → 멈출 위험. 같은 것은 24시간에 한 번만 알린다.
+    for key, n, lab in hist_repeats(hist):
+        msgs.append(('halt:risk', f"[멈출 위험] {lab} — 24시간 안에 {n}번 끊김. 그때마다 다시 살렸지만 되풀이되고 있어 멈출 수 있습니다"))
+    hist_changed = hist_save(hist)
     os.makedirs('state', exist_ok=True); os.makedirs('report', exist_ok=True); os.makedirs('alerts', exist_ok=True)
     after = json.dumps(st, ensure_ascii=False, sort_keys=True)
     if after != before:
@@ -586,12 +711,14 @@ def main():
         L += [f"- {'열림' if v.get('open') else '다시 돌리는 중'} · {v.get('label')} · {v.get('text', '')} · {v.get('since')}부터 · 재시도 {v.get('reruns', 0)}번" for k, v in sorted(st.items())] or ['- 열린 문제 없음']
         open(MD, 'w', encoding='utf-8').write('\n'.join(L) + '\n')
     req_changed = write_req(st)      # 2026-11-26: 감시 상태가 그대로여도 업그레이드 요청이 바뀌면 다시 쓴다
-    cut = lambda m: m if len(m) <= 195 else m[:194] + '…'
-    if msgs: open(KAKAO, 'w', encoding='utf-8').write('\n=====\n'.join(cut(m) for m in msgs[:5]) + '\n')
+    # 알림 글: 카카오톡 대상(첫 줄에 '!종류')을 앞에 둔다. 알림함은 긴 글도 받으므로 600자까지(카카오톡은 kakao_send.py 가 200자로 자름). 한 번에 12통까지.
+    cut = lambda m: m if len(m) <= 600 else m[:599] + '…'
+    msgs.sort(key=lambda x: 0 if x[0] else 1)
+    if msgs: open(KAKAO, 'w', encoding='utf-8').write('\n=====\n'.join((f'!{tag}\n' if tag else '') + cut(m) for tag, m in msgs[:12]) + '\n')
     for e in errs: print(e)
-    print(f'감시: 항목 {len(RUNS) + len(FRESH)}개 · 열린 문제 {sum(1 for v in st.values() if v.get("open"))}개 · 알림 {len(msgs)}통 · 확인 불가 {len(errs)}개')
+    print(f'감시: 항목 {len(RUNS) + len(FRESH)}개 · 열린 문제 {sum(1 for v in st.values() if v.get("open"))}개 · 알림 {len(msgs)}통(카카오톡 대상 {sum(1 for x in msgs[:12] if x[0])}) · 확인 불가 {len(errs)}개')
     out = os.environ.get('GITHUB_OUTPUT')
-    if out: open(out, 'a').write(f"send={'1' if msgs else '0'}\nchanged={'1' if after != before or msgs or req_changed else '0'}\n")
+    if out: open(out, 'a').write(f"send={'1' if msgs else '0'}\nchanged={'1' if after != before or msgs or req_changed or hist_changed else '0'}\n")
 
 
 if __name__ == '__main__':

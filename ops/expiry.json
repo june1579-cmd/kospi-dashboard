@@ -1,0 +1,9 @@
+{
+ "_note": "키·토큰 만료일(2026-12-24 사용자 지시 '카카오톡 알림 정리' — 토큰·키 만료 미리 알림). 감시(watchdog.py check_expiry)가 만료 14일 전부터 '멈출 위험'으로 알린다(카카오톡 + 웹판 알림함, 사흘마다). 만료일은 발급한 사람만 알 수 있어 스스로 알아내지 못한다 — 사용자가 알려 준 날짜만 적는다(추정으로 채우지 않음). 비어 있는 줄은 보지 않는다. 날짜 꼴: 2027-03-05",
+ "items": [
+  {"key": "kis-mock", "name": "한국투자 모의 키(관심 100칸 실시간)", "expires": "", "note": "모의 키는 연장이 안 되어 새로 받아 비밀값 KIS_MOCK_* 를 바꿔야 함"},
+  {"key": "kis-real", "name": "한국투자 실전 키(분봉·시세 조회)", "expires": "", "note": "새로 받아 비밀값 KIS_REAL_* 를 바꿔야 함"},
+  {"key": "wake-token", "name": "깨우기 장치 GitHub 토큰(WAKE_GITHUB_TOKEN)", "expires": "", "note": "끊기면 정해진 시각 실행이 GitHub 예비 예약으로만 돎"},
+  {"key": "cf-token", "name": "Cloudflare 배포 토큰(CLOUDFLARE_API_TOKEN)", "expires": "", "note": "끊기면 웹판·중계소 배포가 멈춤"}
+ ]
+}

@@ -20,7 +20,14 @@ ARGS=(--tries "${NETMOVE_TRIES:-4}")
 [ -n "${NETMOVE_HOST:-}" ] && ARGS+=(--host "$NETMOVE_HOST")
 [ -n "${NETMOVE_PORT:-}" ] && ARGS+=(--port "$NETMOVE_PORT")
 if python3 reach/netcheck.py "${ARGS[@]}"; then exit 0; fi
-if [ "$HOP" -ge 4 ]; then echo "::warning::한국투자 연결 확인 실패 — 네 번 넘겨받은 실행이라 그대로 진행"; exit 0; fi
+if [ "$HOP" -ge 4 ]; then
+  echo "::warning::한국투자 연결 확인 실패 — 네 번 넘겨받은 실행이라 그대로 진행"
+  # 2026-12-24 사용자 지시(알림 정리 — "같은 실패가 되풀이될 때" 미리 알림): 넘기기를 끝까지 쓰고도 못 붙었음을 알린다(카카오톡 '멈출 위험' + 웹판 알림함, 같은 글은 하루 한 번).
+  #   알림을 부르지 못해도 작업은 그대로 간다. 알림 워크플로(inbox-tool)는 한국투자·KRX 를 부르지 않는다.
+  gh workflow run inbox-tool.yml -R "$GITHUB_REPOSITORY" --ref main -f mode=say -f kind=halt:risk \
+    -f text="[멈출 위험] ${WF%.yml} — 새 실행기로 네 번 넘겨도 한국투자에 붙지 못했습니다. 붙지 못한 채 그대로 진행합니다(값이 비거나 늦을 수 있음)" >/dev/null 2>&1 || true
+  exit 0
+fi
 if gh workflow run "$WF" -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" "$@" -f moved=$((HOP + 1)); then
   echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김($((HOP + 1))번째) — 이 실행은 한국투자 조회 없이 끝남"; exit 3
 fi

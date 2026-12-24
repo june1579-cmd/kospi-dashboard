@@ -1,6 +1,7 @@
 # 감시·재시도·수리 요청(2026-11-23). 한 시간마다 GitHub 가 스스로 돈다 — Claude 를 쓰지 않는다.
 #  check : watchdog.py — 워크플로 실패·자료 멈춤을 보고, 안전한 것은 실패한 작업만 다시 돌리고(최대 2번), 안 풀리면 수리 요청(state/repair_request.json)과 알림 글을 만든다
-#  notify: 알림 글이 있을 때만 카카오톡 '나에게 보내기'. 수리 에이전트(Claude 예약 작업)가 alerts/repair.txt 를 push 하면 그 글을 보낸다
+#  notify: 알림 글이 있을 때만 보낸다 — 2026-12-24 부터 모든 글은 웹판 알림함으로, 카카오톡은 통 첫 줄에 '!halt:…' 를 밝힌 것(수집 멈춤·해결 못 함·멈출 위험·그 해결)만.
+#          수리 에이전트(Claude 예약 작업)가 alerts/repair.txt 를 push 하면 그 글을 보낸다(같은 규칙)
 name: watchdog
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
@@ -40,7 +41,7 @@ jobs:
         if: ${{ steps.w.outputs.changed == '1' }}
         run: |
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add -A state/watchdog.json state/repair_request.json report/watchdog.md alerts/watchdog.txt 2>/dev/null || true
+          git add -A state/watchdog.json state/watchdog_hist.json state/repair_request.json report/watchdog.md alerts/watchdog.txt 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -q -m "감시 상태 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3; do git pull -q --rebase && git push -q && break || sleep 10; done
@@ -57,7 +58,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -q requests cryptography
-      - name: 카카오톡(감시 알림 · 수리 보고)
+      - name: 알림함 · 카카오톡(감시 알림 · 수리 보고 — 카카오톡은 밝힌 통만)
         env:
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
           KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
@@ -67,9 +68,8 @@ jobs:
           F=alerts/watchdog.txt; [ "${{ github.event_name }}" = "push" ] && F=alerts/repair.txt
           # 2026-12-24 사용자 지시(알림 정리): 모든 글은 웹판 알림함으로, 카카오톡은 수집 멈춤·해결 못 함·멈출 위험(과 그 해결)만.
           #   감시 글은 watchdog.py 가 통마다 종류를 밝힌다(첫 줄 '!halt:…'). 수리 보고(alerts/repair.txt)도 수리 에이전트가 밝힌 통만 카카오톡으로 간다(REPAIR_AGENT.md).
-          KIND=""; [ "${{ github.event_name }}" = "push" ] || KIND="--kind halt"   # 임시(2026-12-24 오전): watchdog.py 를 고치기 전까지 감시 글은 전처럼 카카오톡으로
           if [ -s "$F" ]; then
-            python kakao_send.py --file "$F" $KIND || echo "발송 실패(위 로그 참고)"
+            python kakao_send.py --file "$F" || echo "발송 실패(위 로그 참고)"
             git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
             git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
           else
