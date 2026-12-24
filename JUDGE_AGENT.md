@@ -30,6 +30,8 @@
 - 무거운 계산은 GitHub 에서만 합니다(`judge` 워크플로를 `workflow_dispatch` 로 부름). 저장소의 코드를 Claude 쪽에서 돌리지 않습니다.
 - 장중(09:00~15:30)에는 `judge` 워크플로를 부르지 않습니다(다른 수집과 겹치지 않게). 커밋은 git 사용자 `dashboard-bot`, push 전 `git pull --rebase`.
 
+- **공용 배운 점 장부**(2026-12-24 사용자 지시 — 에이전트 진화, `ops/evolve/README.md`): `ops/evolve/lessons.json`·`incidents.json`·`cand.json`·`feedback.json` 에는 맨 아래에 한 줄씩 **더할 수 있습니다**(지우거나 다시 쓰지 않음). 시작할 때 `lessons.json` 을 읽고, 채점·자료에서 고장을 찾거나 고치면 사건 한 줄과 배운 점 한 줄을 더합니다. 값으로 알 수 있는 고장이면 규칙 후보도 적습니다 — 시험은 GitHub 가 하고 통과한 것만 들어갑니다. 채점 기준(`judge/criteria.json`)과 확정 예측 장부는 이 길로도 바뀌지 않습니다.
+
 ## 3. 읽을 것
 
 `docs/judge/data/` — `daily.json`(확정 예측 성적·점검·완충 상태·보정 범위 그림자), `audit.json`(과거 재채점: 판 사이 실력 `ladder.stage`, 맞는 몫 `lam`·`stab_use`, 움직임 `move`, 범위 `band`·`aci`, 방향·큰 변동 `dir`, 도전자 `chall`), `xcheck.json`(arch 의 SPA·MCS), `stab.json`·`aci.json`·`active.json`·`brief.json`. 그리고 `judge/state.json`(완충 상태 기록), `judge/queue.json`(도전자 대기열).

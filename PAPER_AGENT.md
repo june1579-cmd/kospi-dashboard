@@ -36,6 +36,8 @@
   - 시험 `paper-try.yml`: `-f ref=<가지> [-f only=<에이전트 id,…>] [-f full=yes]` — 언제든 됩니다. 결과는 `gh run view <id> --log` 의 에이전트별 한 줄과 `gh run download <id> -n paper-dry`(paper_dry.json — paper.json 과 같은 꼴). `full=yes` 는 저장 단계까지 실행기 안에서만 해 봅니다(올리지 않음 — 로그에 등록 장부·실전 장부에 적힐 줄·바뀔 파일이 나오고, 묶음의 `full/` 에 그 파일들이 들어 있음). 엔진의 저장·장부·등록 쪽을 고쳤을 때는 꼭 `full=yes` 로 봅니다.
   - 긴 이력 `paper-long.yml`, 옵션 분봉 `paper-opt0.yml`: 한국투자를 쓰므로 장중·실시간 수집 시간(08:00~20:15)에는 부르지 않습니다.
 
+- **공용 배운 점 장부**(2026-12-24 사용자 지시 — 에이전트 진화, `ops/evolve/README.md`): `ops/evolve/lessons.json`·`incidents.json`·`cand.json`·`feedback.json` 에는 맨 아래에 한 줄씩 **더할 수 있습니다**(지우거나 다시 쓰지 않음). 시작할 때 `lessons.json` 을 읽고, 자료·체결가 대조에서 고장을 찾거나 고치면 사건 한 줄과 배운 점 한 줄을 더합니다. 값으로 알 수 있는 고장이면 규칙 후보도 적습니다 — 시험은 GitHub 가 하고 통과한 것만 들어갑니다. `paper/rules.json`·장부·등급은 이 길로도 바뀌지 않습니다.
+
 ## 3. 읽을 자료
 
 - `docs/paper/data/paper.json` — 웹판 자료 전부: `agents`(에이전트마다 `group`(main·opt) · 등급 `grade` · 등록일 `reg` · 실전 시작 `live_from` · 지금 설정 `champ`{`all`·`sel`·`test`·`p`·`q`(보정 p)·`base`·`fwd`(등록 뒤 실전 확인)} · 도전자 `chal` · 방향 진단 `diag` · 누적 `eq` · 최근 거래 `recent` · 실전 `live`), `today`, `timing`(시각별 지도), `tod`, `feedback`(넘길 것), `promotions`, `cov`(자료 범위), `live`·`live_opt`(실전 장부), `family`(함께 시험한 수), `notes`.
