@@ -25,6 +25,9 @@ DCOL = ['iv', 'ivchg', 'ivrv', 'pcr', 'bdev', 'prog_na', 'prog_ar', 'wall_c', 'w
 VARS = {'vol': ([], ['iv', 'ivrv']), 'flow': (['pcr', 'bdev', 'prog_na', 'wall_c', 'wall_p'], []), 'vol+flow': (['pcr', 'bdev', 'prog_na', 'wall_c', 'wall_p'], ['iv', 'ivrv'])}
 # 2026-12-01: 장중 옵션(월물·위클리 목·월 등가격 근처 1분봉) 묶음. 그 시각까지의 콜/풋 거래량 비율·등가격 프리미엄(하루 내재 변동)·풋/콜 비대칭·09:30 대비 변화.
 VLABEL = {'vol': '일별 변동성', 'flow': '일별 수급', 'vol+flow': '일별 변동성·수급', 'opt_iv': '장중 옵션 프리미엄', 'opt_flow': '장중 옵션 거래량·비대칭', 'opt': '장중 옵션 전부'}
+# 2026-12-24 업그레이드 요청 U-1224-16(사용자 결정): 고르기에 버팀 폭 — 20:10판 저가는 옵션 변형의 p 가 문턱 0.05 를 오르내려 거래일마다 꼴이 뒤집혔다(닷새에 3번).
+#   쓰던 변형은 '기본 꼴보다 3% 이상 · p < 아래 값'인 동안 그대로 쓴다. 새로 들이는 문턱(3%·p<0.05)은 그대로이고, 새로 들일 수 있는 다른 변형의 개선이 쓰던 것보다 클 때만 갈아탄다. 여기 없는 모형은 전과 같다.
+HOLD = {'2010_S_dn': 0.10}
 OT = {'1000': '100000', '1300': '130000', '1450': '145000', '1540': '154000'}
 OCOLS = ('opcr', 'oimd', 'oimw', 'oskew', 'odimd')
 
@@ -348,7 +351,15 @@ def rows_for(T, sp):
 def brier(P, y, thr): return ((P - (y[:, None] >= thr[None, :])) ** 2).mean(1)
 
 
-def evaluate(T, key, sp, start=100, step=5):
+def keep_used(key, raw, best, prev):
+    """쓰던 변형(prev — 앞 학습의 use)을 그대로 둘지 → (쓸 변형, 버팀 폭 덕에 남았는지). raw = {변형: (개선 %, p)}"""
+    if key not in HOLD or prev not in raw or prev == best: return best, False
+    ig, p = raw[prev]
+    if ig >= 3 and p < HOLD[key] and not (best and raw[best][0] > ig): return prev, True
+    return best, False
+
+
+def evaluate(T, key, sp, start=100, step=5, prev=None):
     df = rows_for(T, sp); y = df[sp['y']].to_numpy(float); n = len(df)
     if n < start + 40: return dict(key=key, board=sp['board'], name=sp['name'], n=n, n_test=0, grade='자료 부족', note=f'학습 100일 + 시험 40일이 안 됨({n}일)')
     thr = np.quantile(y, np.linspace(0.05, 0.95, 19)); Pv = np.full((n, len(thr)), np.nan); Pc = Pv.copy()
@@ -363,19 +374,19 @@ def evaluate(T, key, sp, start=100, step=5):
     out = dict(key=key, board=sp['board'], name=sp['name'], n=n, n_test=int(ok.sum()), first=df.index[0], last=df.index[-1], base='변동성만' if base_v else '지난 분포',
                imp=round(imp, 1), p=round(p, 3), ci90=[round(float(-np.percentile(r, 95) * 100), 1), round(float(-np.percentile(r, 5) * 100), 1)], cover=round(cover, 1), grade=grade)
     # 변형(일별 파생 자료 묶음): 같은 날·같은 칸에서 기본 꼴과 짝지어 비교
-    tried = {}; best = None; BG = {}
+    tried = {}; best = None; BG = {}; raw = {}
     for vn, (am, asc) in (sp.get('vars') or {}).items():
         Pg, lo_g, hi_g = walkp(df, y, thr, sp['mu'] + am, sp['sc'] + asc, start, step); Bg = brier(Pg[ok], y[ok], thr); BG[vn] = Bg
         dg = Bg - Bm; rg = block_ci(dg, B=1000, L=5) / Bm.mean(); ig = float(-dg.mean() / Bm.mean() * 100); pg = float(np.mean(rg >= 0))
-        tried[vn] = dict(imp=round(ig, 1), p=round(pg, 3), cover=round(float(np.mean((y[ok] >= lo_g[ok]) & (y[ok] <= hi_g[ok])) * 100), 1))
+        raw[vn] = (ig, pg); tried[vn] = dict(imp=round(ig, 1), p=round(pg, 3), cover=round(float(np.mean((y[ok] >= lo_g[ok]) & (y[ok] <= hi_g[ok])) * 100), 1))
         if ig >= 3 and pg < 0.05 and (best is None or ig > tried[best]['imp']): best = vn
-    out.update(vars=tried, use=best)
+    best, held = keep_used(key, raw, best, prev); out.update(vars=tried, use=best, **({'held': True} if held else {}))
     if best:                                                      # 쓰게 된 꼴로 비교 대상 대비 개선·p·등급을 다시 매긴다
         Bx = BG[best]; dx = Bx - Bb; rx = block_ci(dx, B=1000, L=5) / Bb.mean(); ix = float(-dx.mean() / Bb.mean() * 100); px = float(np.mean(rx >= 0))
         out.update(imp_base=out['imp'], p_base=out['p'], imp=round(ix, 1), p=round(px, 3), cover=tried[best]['cover'],
                    ci90=[round(float(-np.percentile(rx, 95) * 100), 1), round(float(-np.percentile(rx, 5) * 100), 1)])
         g0 = '관찰 · 비교 대상보다 나음' if (ix >= 3 and px < 0.05) else ('관찰 · 차이 뚜렷하지 않음' if ix > 0 else '관찰 · 비교 대상보다 못함(참고만)')
-        out['grade'] = g0 + f' · {VLABEL.get(best, best)} 더한 꼴 사용(기본 꼴보다 {tried[best]["imp"]}%, p {tried[best]["p"]})'
+        out['grade'] = g0 + f' · {VLABEL.get(best, best)} 더한 꼴 사용(기본 꼴보다 {tried[best]["imp"]}%, p {tried[best]["p"]}{" — 쓰던 꼴 유지: p<" + str(HOLD[key]) if held else ""})'
     return out
 
 
@@ -389,6 +400,8 @@ def walkp(df, y, thr, mu, sc, start, step):
 
 def fit(bars, deriv):
     D = load(deriv); T, b5 = table(bars, D, deriv); S = specs(); models, ev = {}, []
+    try: U0 = {k: m.get('use') for k, m in (json.load(open(PARAMS)).get('models') or {}).items()}      # 앞 학습이 쓰던 변형(버팀 폭 — HOLD)
+    except Exception: U0 = {}
     oc = [c for c in T.columns if any(c.endswith('_' + x) for x in OCOLS)]
     if oc: print('옵션 특징 있는 날', {c: int(T[c].notna().sum()) for c in oc if c.startswith(('1300', '1540'))}, flush=True)
     print('특징표', T.index[0], '~', T.index[-1], len(T), '일 · 지수 환산 점검(고가/저가 오차 중앙값 %)', round(float(T['_chk_hi'].abs().median()), 3), round(float(T['_chk_lo'].abs().median()), 3), flush=True)
@@ -396,7 +409,7 @@ def fit(bars, deriv):
         if sp['y'] not in T: print(key, '목표 없음'); continue
         df = rows_for(T, sp)
         if len(df) < 60: print(key, '자료 부족', len(df)); ev.append(dict(key=key, board=sp['board'], name=sp['name'], n=len(df), n_test=0, grade='자료 부족')); continue
-        V = {**VARS, **sp.get('ovars', {})}; sp = dict(sp, vars=V); e = evaluate(T, key, sp); ev.append(e); mu, sc = sp['mu'], sp['sc']
+        V = {**VARS, **sp.get('ovars', {})}; sp = dict(sp, vars=V); e = evaluate(T, key, sp, prev=U0.get(key)); ev.append(e); mu, sc = sp['mu'], sp['sc']
         if e.get('use'): mu, sc = mu + V[e['use']][0], sc + V[e['use']][1]
         models[key] = dict(LS(mu, sc).fit(df, df[sp['y']].to_numpy(float)).params(), use=e.get('use'))
         print(f"{LABEL[sp['board']]} {sp['name']}: {e.get('n')}일 · 개선 {e.get('imp')}% (p {e.get('p')}) · 10~90% 범위 적중 {e.get('cover')}% · {e['grade']} · 변형 {e.get('vars')}", flush=True)
