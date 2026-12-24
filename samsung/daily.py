@@ -542,6 +542,30 @@ def px_adjusted(px):
     return out
 
 
+# 액면분할(2018-05-04 재상장, 1주 → 50주) 앞의 수량은 출처들이 옛 주식 수 그대로 준다(가격·일봉 거래량만 고쳐져 옴) — 화면용 묶음에서 50을 곱해 잇는다(2026-12-24 화면 검증에서 찾음).
+# 신용은 2018-05-02 부터 새 주식 수로 바뀌고, 바뀌는 며칠은 옛·새 주식 수가 섞인 값이라 비운다(확인 불가). 원본 CSV 는 받은 그대로 둔다.
+SPLIT_QTY = {'short': ('2018-05-04', ('s_qty', 'total_vol', 'bal_qty', 'list_shrs', 'k_qty')), 'loan': ('2018-05-04', ('l_new', 'l_rdmp', 'l_bal')),
+             'credit': ('2018-05-02', ('c_bal', 'c_new', 'c_rdmp', 'st_bal')), 'prog': ('2018-05-04', ('p_net',)), 'frgn_hold': ('2018-05-04', ('frg_net', 'ins_net', 'ind_net', 'vol_nv'))}
+SPLIT_BLANK = {'short': {'2018-05-03': ('bal_qty', 'bal_amt', 'bal_ratio')}, 'frgn_hold': {'2018-05-03': ('hold_rate',)},
+               'credit': {d: ('c_bal', 'c_rate', 'c_amt', 'c_new', 'c_rdmp') for d in ('2018-04-26', '2018-04-27', '2018-04-30')}}
+
+
+def split_adjusted(nm, rows):
+    if nm not in SPLIT_QTY: return rows
+    d0, cols = SPLIT_QTY[nm]; blank = SPLIT_BLANK.get(nm, {}); out = []
+    for r in rows:
+        if r['date'] < d0 or r['date'] in blank:
+            r = dict(r)
+            if r['date'] < d0:
+                for c in cols:
+                    v = fnum(r.get(c))
+                    if v is not None: r[c] = cell(v * 50)
+                if nm == 'frgn_hold' and fnum(r.get('close_nv')): r['close_nv'] = cell(fnum(r['close_nv']) / 50)
+            for c in blank.get(r['date'], ()): r[c] = ''
+        out.append(r)
+    return out
+
+
 def build_bundle(sd, docs):
     D = os.path.join(sd, 'daily'); b = {'code': CODE, 'name': NAME, 'built': now().strftime('%Y-%m-%d %H:%M:%S'), 'src': {}}
     px = px_adjusted(load_csv(os.path.join(D, 'price.csv'))); b['px_adj'] = PX_ADJ
@@ -555,7 +579,7 @@ def build_bundle(sd, docs):
         keys = [k for k in inv[0].keys() if k != 'date']
         b['inv'] = {'d': [r['date'] for r in inv], **{k: ints(col(inv, k)) for k in keys}}
     for nm in ('short', 'loan', 'credit', 'prog', 'frgn_hold'):
-        rows = load_csv(os.path.join(D, f'{nm}.csv'))
+        rows = split_adjusted(nm, load_csv(os.path.join(D, f'{nm}.csv')))
         if rows:
             keys = [k for k in rows[0].keys() if k not in ('date', 'src')]; b[nm] = {'d': [r['date'] for r in rows], **{k: ints(col(rows, k)) for k in keys}}
             if nm == 'short': b[nm]['src'] = [r.get('src') or '' for r in rows]

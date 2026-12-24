@@ -138,6 +138,15 @@ def check_misc(sd, P, days):
         n += 1
         if abs(x[0] - (x[1] - x[2])) > max(2, abs(x[0]) * 1e-6): bad.append(f"{r['date']} {x[0] / 1e8:,.0f}억 · 매수−매도 {(x[1] - x[2]) / 1e8:,.0f}억")
     add('프로그램', '순매수 금액 = 매수 − 매도', '한국투자 프로그램 일별(최근 1년)', n, bad)
+    # 액면분할(2018-05-04) 앞뒤가 이어지는지 — 화면용으로 고친 수량의 앞뒤 60거래일 가운데값
+    from samsung.daily import SPLIT_QTY, split_adjusted
+    bad = []; n = 0
+    for nm, c, t in (('short', 'total_vol', '공매도 기준 거래량'), ('short', 'bal_qty', '공매도 잔고'), ('loan', 'l_bal', '대차 잔고'), ('credit', 'c_bal', '신용 잔고'), ('frgn_hold', 'vol_nv', '외국인 표 거래량')):
+        rows = split_adjusted(nm, load(sd, nm)); a = sorted(v for v in (f(r.get(c)) for r in [r for r in rows if r['date'] < '2018-04-26'][-60:]) if v); b = sorted(v for v in (f(r.get(c)) for r in [r for r in rows if r['date'] >= '2018-05-04'][:60]) if v)
+        if not a or not b: continue
+        n += 1; k = b[len(b) // 2] / a[len(a) // 2]
+        if not 0.2 <= k <= 5: bad.append(f'{t} 분할 뒤 ÷ 앞 = {k:.2f}배')
+    add('수량', '액면분할(2018-05-04) 앞뒤가 이어짐', '50을 곱한 옛 수량 ↔ 분할 뒤 수량, 앞뒤 60거래일 가운데값', n, bad, '가지', '0.2~5배')
     # 빠진 날
     lag = {'inv12': ('투자자별', '투자자 12구분', 1), 'short': ('공매도', '공매도 거래', 1), 'prog': ('프로그램', '프로그램 일별', 1), 'loan': ('대차', '대차', 3), 'credit': ('신용', '신용', 4), 'frgn_hold': ('외국인 보유', '외국인 보유율', 2)}
     kv = {'short': 's_qty'}
