@@ -174,7 +174,7 @@ def latest_ok(src, kind, m, days, end, col, back=6):
 def main():
     t0 = time.time()
     static = SCR.Static()
-    log('OpenDART 영업이익: 주요 재무(dart_main)로 채운 (종목, 연도)', getattr(static, 'op_main', 0), '개')
+    log('OpenDART 영업이익: 주요 재무(dart_main)로 채운 (종목, 연도)', getattr(static, 'op_main', 0), '개 · 전체 재무제표(dart_fill2)로 채운', getattr(static, 'op_fill2', 0), '개')
     sec = {r['sector']: r['lift'] for r in json.load(open(os.path.join(REFD, 'sectors.json')))}
     eps = json.load(open(os.path.join(REFD, 'episodes.json')))
     src = Src()

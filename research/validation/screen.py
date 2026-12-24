@@ -126,6 +126,17 @@ class Static:
             d = self.op.setdefault(code, {})
             if y not in d:
                 d[y] = v * (1000 if code.startswith('9') else 1); self.op_main += 1
+        # 그래도 비어 있는 해(증권·보험·은행의 2022년 등)는 전체 재무제표로 따로 받은 값(dart_fill2.py)으로 채운다. 이미 있는 값은 그대로.
+        self.op_fill2 = 0
+        f2p = os.path.join(RAW, 'dart_fill2.csv.gz')
+        if os.path.exists(f2p):
+            f2 = pd.read_csv(f2p, dtype=str); f2 = f2[f2.kind == 'op']; f2['code'] = f2.stock_code.str.zfill(6); f2['_p'] = (f2.fs_div != 'CFS').astype(int)
+            for _, x in f2.sort_values(['code', 'bsns_year', '_p']).iterrows():
+                d = self.op.setdefault(x.code, {})
+                for k, off in (('thstrm_amount', 0), ('frmtrm_amount', 1), ('bfefrmtrm_amount', 2)):
+                    v = amt(x[k]); y = int(x.bsns_year) - off
+                    if not np.isnan(v) and y not in d:
+                        d[y] = v * (1000 if x.code.startswith('9') else 1); self.op_fill2 += 1
         ap = os.path.join(RAW, 'dart_alot.csv.gz')
         self.alot = pd.read_csv(ap, dtype=str) if os.path.exists(ap) and os.path.getsize(ap) > 30 else None
         if self.alot is not None: self.alot['code'] = self.alot.stock_code.str.zfill(6)
