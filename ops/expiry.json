@@ -4,7 +4,7 @@
   {"key": "kis-mock", "name": "한국투자 모의 키(관심 100칸 실시간)", "expires": "", "note": "모의 키는 연장이 안 되어 새로 받아 비밀값 KIS_MOCK_* 를 바꿔야 함"},
   {"key": "kis-real", "name": "한국투자 실전 키(분봉·시세 조회)", "expires": "", "note": "새로 받아 비밀값 KIS_REAL_* 를 바꿔야 함"},
   {"key": "wake-token", "name": "깨우기 장치 GitHub 토큰(WAKE_GITHUB_TOKEN)", "expires": "", "note": "끊기면 정해진 시각 실행이 GitHub 예비 예약으로만 돎"},
-  {"key": "clock-token", "name": "정시 시계 GitHub 토큰(CF_GH_DISPATCH_TOKEN)", "expires": "", "note": "끊기면 08:10~20:10 판의 정시 계산과 실시간 토막 지킴이가 멈춤"},
-  {"key": "cf-token", "name": "Cloudflare 배포 토큰(CLOUDFLARE_API_TOKEN)", "expires": "", "note": "끊기면 웹판·중계소 배포가 멈춤"}
+  {"key": "clock-token", "name": "정시 시계 GitHub 토큰(CF_GH_DISPATCH_TOKEN)", "expires": "", "note": "끊기면 08:10~20:10 판의 정시 계산과 실시간 토막 지킴이가 멈춤", "read": "GitHub 응답에서 스스로 읽음 — 만료 없는 토큰"},
+  {"key": "cf-token", "name": "Cloudflare 배포 토큰(CLOUDFLARE_API_TOKEN)", "expires": "", "note": "끊기면 웹판·중계소 배포가 멈춤", "read": "Cloudflare 응답에서 스스로 읽음 — 만료 없는 토큰"}
  ]
 }
