@@ -670,6 +670,53 @@ def main():
                 res['chall'].append(o); L1[f'{sid}|{tnm}'] = o
                 print('도전자 J-1209-L1', o['board'], tnm, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n')) for k, v_ in o['segs'].items()}, flush=True)
         res['verdict_cont'] = dict(note='J-1209-L1. imp = 5칸(지금) 대비 로지스틱 연속값의 Brier 개선 %(양수 = 연속값이 나음). acc0·acc1 = 5칸·연속값 적중률(%).', n_flip=int(flip.sum()), n_edge=int(edge.sum()), n_night=int((~np.isnan(xs['night'])).sum()))
+        # 도전자 J-1209-L1 ①단계 + J-1222-L1(2026-12-24 검증단): '합친' 1거래일 확률로 다시 잼.
+        #   1거래일(h=1)에 가중을 받는 판은 야간선물·간밤 S&P500 둘뿐(verdict.json sources by.k200/kospi '1' 의 s, 12/24 확인) → 두 판만으로 verdict/build.py 의 pool·skill 을 그대로 써서 지금 합친 확률을 다시 만들고,
+        #   같은 날·같은 가중 규칙(s = 전체 기간 skill, ρ·K 는 pool 그대로)으로 도전자와 견줌. 시가 갭 확률(build.py 의 gap)은 식이 달라 이번에는 재지 않음.
+        #   ①  간밤 S&P500 만 걷기 전진 로지스틱 연속값(J-1209-L1 의 wf_logit)으로 바꿈 · (가) 두 값 부호가 엇갈린 날 간밤 S&P500 을 뺌(그날 K=1)
+        #   (나) 간밤 S&P500 대신 '야간선물로 설명되지 않는 몫'(그날 앞까지의 날로 us_on ~ night 회귀, 60일 이상) — 야간선물 없는 날은 지금 값 그대로.
+        #   이력: 간밤 S&P500 검증 구간 없음 · 야간선물 2025-06~ → 잠금 기준 rule_short('관찰' 등급만). ①은 보류(2021-06~), (가)·(나)는 두 판이 다른 날(야간선물 있는 날)로 판정.
+        try:
+            from verdict.build import pool as v_pool, skill as v_skill
+            ev0v = vda >= '2018-01-01'; xn_, xu_ = xs['night'], xs['us_on']
+            res_u = np.full(vn, np.nan)
+            for i in range(vn):
+                if np.isnan(xn_[i]) or np.isnan(xu_[i]): continue
+                ok_ = ~np.isnan(xn_[:i]) & ~np.isnan(xu_[:i])
+                if ok_.sum() < 60: continue
+                bb_ = np.polyfit(xn_[:i][ok_], xu_[:i][ok_], 1); res_u[i] = xu_[i] - (bb_[0] * xn_[i] + bb_[1])
+            dvf = lambda p_, b_: np.log(np.clip(p_, .02, .98) / (1 - np.clip(p_, .02, .98))) - np.log(np.clip(b_, .02, .98) / (1 - np.clip(b_, .02, .98)))
+            PL = {}
+            for tnm in ('kospi 1거래일', 'k200 1거래일'):
+                y = YV[tnm]; pn0, base0, _ = v_wf(v_bins(xn_, 'cont'), y, 1); pu0, _, _ = v_wf(v_bins(xu_, 'cont'), y, 1); pu1 = wf_logit(xu_, y, base0)
+                pr_, _, _ = v_wf(v_bins(res_u, 'cont'), y, 1); pu3 = np.where(np.isnan(xn_), pu0, pr_)
+                tk_ = tnm.split()[0]; sk = lambda p_, nm_: v_skill(p_, base0, y, ev0v, 1, (nm_, tk_, 1, 'all'))['s']      # 지금 판(night·us_on)은 build.py 와 같은 난수 열쇠
+                sn, su0 = sk(pn0, 'night'), sk(pu0, 'us_on')
+                P0, rho0, _ = v_pool([dvf(pn0, base0), dvf(pu0, base0)], base0, [sn, su0])
+                du0 = dvf(pu0, base0)
+                alts = {'① 간밤 S&P500 연속값(로지스틱)': ([dvf(pn0, base0), dvf(pu1, base0)], [sn, sk(pu1, 'us_on_cont')], False),
+                        '(가) 부호 엇갈린 날 간밤 S&P500 뺌': ([dvf(pn0, base0), np.where(flip, np.nan, du0)], [sn, su0], True),
+                        '(나) 간밤 S&P500 → 야간선물로 설명 안 되는 몫': ([dvf(pn0, base0), dvf(pu3, base0)], [sn, sk(pu3, 'us_res')], True)}
+                for anm, (dv_, sv_, short_n) in alts.items():
+                    P1, rho1, _ = v_pool(dv_, base0, sv_)
+                    b0 = np.where(np.isnan(P0) | np.isnan(P1) | np.isnan(y) | np.isnan(base0), np.nan, (P0 - y) ** 2); b1 = np.where(np.isnan(b0), np.nan, (P1 - y) ** 2)
+                    okd = ~np.isnan(b0); hasn = okd & ~np.isnan(xn_)
+                    o = dict(name='통합 결론 합친 1거래일 확률 — ' + anm, board='통합 결론(합친 확률)', target=tnm, why='J-1209-L1 ①단계 · J-1222-L1 — 판 하나씩이 아니라 합친 확률(pool)에서도 나아지는가',
+                             s=dict(night=sn, us_now=su0, us_new=sv_[1]), rho=[rn(rho0, 2), rn(rho1, 2)], segs={})
+                    sg_ = dict(VS); sg_.update({'통합 결론 보류(2023~)': okd & (vda >= '2023-01-01'), '야간선물 있는 날': hasn, '두 값 부호 엇갈린 날': okd & flip})
+                    for nm, m in sg_.items():
+                        x_ = stage(b1, b0, m, L=10)
+                        if x_:
+                            mm = m & okd; x_['acc0'] = rn(100 * np.mean((P0[mm] > .5) == (y[mm] > .5)), 1); x_['acc1'] = rn(100 * np.mean((P1[mm] > .5) == (y[mm] > .5)), 1); o['segs'][nm] = x_
+                        else: o['segs'][nm] = dict(n=int((m & okd).sum()), note='40일 미만 — 점수 안 냄')
+                    s_ = o['segs'].get('야간선물 있는 날' if short_n else '보류(2021-06~)') or {}
+                    o['verdict'] = '관찰 · 유망' if (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']) else '관찰 · 뚜렷하지 않음'
+                    j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target=tnm, full=False, verdict=o['verdict'])); XC[f'ch|{j}|ix'] = vda; XC[f'ch|{j}|b0'] = b0; XC[f'ch|{j}|b1'] = b1
+                    res['chall'].append(o); PL[f'{anm}|{tnm}'] = o
+                    print('도전자 J-1209-L1①/J-1222-L1', anm, tnm, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n')) for k, v_ in o['segs'].items()}, flush=True)
+            res['verdict_pool'] = dict(note='J-1209-L1 ①단계·J-1222-L1(2026-12-24). 합친 1거래일 확률(verdict/build.py pool·skill 그대로, 1거래일에 가중을 받는 두 판만) — imp = 지금 합친 확률 대비 Brier 개선 %(양수 = 도전자가 나음). acc0·acc1 = 지금·도전자 적중률(%).',
+                                       n_flip=int(flip.sum()), n_res=int((~np.isnan(res_u)).sum()), rows=PL)
+        except Exception as e: print('J-1209-L1①/J-1222-L1 시험 실패', repr(e)[:300], flush=True)
     except Exception as e: print('J-1209-L1 시험 실패', repr(e)[:300], flush=True)
     # 도전자 J-1211-C2(2026-12-11 검증단, Claude 대화 제안): 선물옵션 코스피200 예상 저점의 치우침 보정.
     #   fo/data/backtest_k200.csv(판 k200e·k200n·k200·k200o, 판마다 약 250일)의 저가 80% 범위(l_lo~l_hi)를
