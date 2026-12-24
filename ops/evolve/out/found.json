@@ -1,0 +1,14 @@
+{
+ "at": "2026-12-24 23:09",
+ "rules": 9,
+ "items": [
+  {
+   "id": "gap-cftc|docs/fo/data/cftc.csv",
+   "rule": "gap-cftc",
+   "say": "docs/fo/data/cftc.csv 기준일 간격이 7일 → 3.5일로 바뀜(마지막 2026-12-14 · 2026-12-16 · 2026-12-21) — 'N개 앞'·'N개 백분위'로 세는 계산 확인",
+   "since": "2026-12-24 23:09",
+   "known": "U-1224-18"
+  }
+ ],
+ "closed": []
+}
