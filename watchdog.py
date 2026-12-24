@@ -43,9 +43,11 @@ RISK_KEYS = {'run:kis-token', 'stale:kis-token', 'stale:kakao-token', 'run:inbox
 HIST = 'state/watchdog_hist.json'
 REPEAT_N = 3            # 24시간에 이 횟수를 넘게 끊기면(다시 돌림 + 문제 열림) '같은 실패가 되풀이됨'
 REPO_MB_WARN = 1800     # 저장소 크기 알림 선(MB) — 운영 점검이 보는 2GB 선의 약 90%
+SEG_CLS = {'rt:seg': 'sys'}   # 2026-12-24 U-1224-12: check_rt_seg 가 고쳐 씀
 
 
 def klass(key):
+    if key in SEG_CLS: return SEG_CLS[key]      # 2026-12-24 U-1224-12: rt:seg 는 check_rt_seg 가 정함(한 토막 = 그 밖 · 같은 파일 두 토막 내리 = 수집)
     if key in RISK_KEYS or key.startswith(('limit:', 'expiry:')): return 'risk'
     if key in COL_RUNS or key.startswith(('stale:', 'rt:')) or key == 'src:money-rt': return 'col'
     return 'sys'
@@ -422,6 +424,43 @@ def check_money_rt():
     return {'src:money-rt': (lab, f"돈의 흐름 실시간 조회 오류가 절반 넘음 — {bad[0]}{' 외 ' + str(len(bad) - 1) + '개' if len(bad) > 1 else ''} · 작업은 성공으로 끝나 빈칸이 생김(러너 연결 문제 의심)")}
 
 
+# 2026-12-24 업그레이드 요청 U-1224-12: '성공'으로 끝났지만 조회가 거의 다 거절된 미국 실시간 토막(12/14·12/18 두 토막·12/22)이 토막 기록에만 남고 아무도 못 봄.
+# 두 토막 기록(main)의 마지막 줄 하나씩 — 그 줄의 날짜가 오늘·어제(한국)일 때만 — 조회 100번 이상·거절 50% 이상이면 'rt:seg' 로 연다(알리기만 · 다시 돌리지 않음 · 수리 요청 없음).
+# 한 토막이면 '그 밖'(알림함), 같은 파일에서 두 토막 내리 걸리면 '수집'(카카오톡). 다음 토막 줄이 정상이면 스스로 닫힘. 파일이 없거나 못 읽으면 아무것도 하지 않음.
+# 수집기(usx/rt.py·money_us/rt.py)·워크플로·조회 간격·넘기기 규칙은 그대로 — 도는 도중 넘기기가 놓치는 꼴(연결은 되는데 거절만 옴)의 뒷문.
+RT_LOGS = [('usx/data/rt_log.csv', '미국 낮 시세'), ('money_us/data/rt_log.csv', '돈의 흐름 미국판 실시간')]
+
+
+def _seg(r):
+    """토막 기록 한 줄 → (조회, 거절, 비율, 값 없음인가). 칸이 비거나 숫자가 아니면 ValueError."""
+    n, e, p = int(float(r['calls'])), int(float(r['errors'])), float(r['err_pct'])
+    return n, e, p, n >= 100 and p >= 50
+
+
+def check_rt_seg(logs=None):
+    import csv
+    lab = '미국 실시간 토막 값 없음'; bad = []; ok = 0; col = False
+    days = {NOW.date().isoformat(), (NOW.date() - dt.timedelta(days=1)).isoformat()}
+    for path, name in (logs or RT_LOGS):
+        try:
+            with open(path, encoding='utf-8', newline='') as f: rows = list(csv.DictReader(f))
+            if not rows or rows[-1].get('date') not in days: continue      # 오늘·어제 줄이 아니면 안 봄
+            r = rows[-1]; n, e, p, hit = _seg(r)
+        except Exception: continue                                         # 파일이 없거나 못 읽으면 아무것도 하지 않음
+        if not hit: ok += 1; continue
+        s = f"{name} {r['date'][5:].replace('-', '/')} {r.get('start', '')}→{r.get('time', '')} 토막: 조회 {n:,}번 가운데 거절 {e:,}번({p:.0f}%) · 보낸 글 {r.get('sent', '')} — 성공으로 끝났지만 값이 거의 없음"
+        try: prev = len(rows) > 1 and _seg(rows[-2])[3]
+        except Exception: prev = False
+        if prev: col = True; s += f" · 앞 토막({rows[-2].get('start', '')}→{rows[-2].get('time', '')})도 같음 — 두 토막 내리"
+        bad.append(s)
+    SEG_CLS['rt:seg'] = 'col' if col else 'sys'
+    if bad:
+        print(f"미국 실시간 토막(rt:seg): 열림 — {len(bad)}개 파일{' · 두 토막 내리(수집)' if col else ''}")
+        return {'rt:seg': (lab, ' / '.join(bad) + ' · 끝난 토막은 되돌릴 수 없음 — 다음 토막은 연결 확인·넘기기가 맡음')}
+    if ok: print(f'미국 실시간 토막(rt:seg): 정상 — 본 줄 {ok}개'); return {'rt:seg': (lab, None)}
+    print('미국 실시간 토막(rt:seg): 볼 줄 없음(오늘·어제 줄 없음 또는 파일 없음) — 앞 상태 둠'); return {'rt:seg': (lab, '__keep__')}
+
+
 # 2026-12-24 사용자 지시(알림 정리 — "한도에 가까워질 때"): 저장소 크기(GitHub 가 알려 주는 값, 모든 가지 합). REPO_MB_WARN 을 넘으면 멈출 위험으로 알린다(알림만).
 def check_size():
     lab = '저장소 크기'
@@ -709,7 +748,9 @@ def main():
     try: exp = check_expiry()   # 2026-12-24 알림 정리: 적어 둔 만료일(알림만)
     except Exception as ex: exp = {}; errs.append(f'만료일: 확인 불가({str(ex)[:80]})')
     extra = [dict(key=k, label=lab, text=txt, repair=True, content=True) for k, (lab, txt) in {**check_content(), **wake, **rtc, **chs, **stq}.items()]
-    extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in {**rec, **cfu, **mrt, **siz, **exp}.items()]
+    try: seg = check_rt_seg()   # 2026-12-24 업그레이드 요청 U-1224-12: 값 0 으로 끝난 미국 실시간 토막(알림만)
+    except Exception as ex: seg = {}; errs.append(f'미국 실시간 토막: 확인 불가({str(ex)[:80]})')
+    extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in {**rec, **cfu, **mrt, **siz, **exp, **seg}.items()]
     hist = hist_load()
     try: ibx = inbox_recent()      # 알림함 최근 글(안전망용 — 못 읽으면 쉰다)
     except Exception as ex: ibx = None; print(f'알림함 읽기 불가({str(ex)[:80]}) — 알림 안전망은 이번에 쉼')
@@ -731,6 +772,7 @@ def main():
             # 다시 알리는 간격: 수집 멈춤은 24시간마다 · 멈출 위험과 이미 '해결 못 함'으로 알린 문제는 사흘마다 · 그 밖은 24시간 뒤 한 번('해결 못 함'으로 올림)
             gap_h = 72 if (cls == 'risk' or (cls == 'sys' and e.get('kk'))) else 24
             last_n = e.get('notified'); due = first or (last_n and (NOW - dt.datetime.fromisoformat(last_n)).total_seconds() > gap_h * 3600)
+            if c['key'] in SEG_CLS and cls == 'col' and not e.get('kk'): due = True   # 2026-12-24 U-1224-12: '그 밖'으로 연 rt:seg 가 두 토막 내리로 '수집'이 되면 바로 알림
             # 안전망: 카카오톡으로 알린 문제인데 그 글이 알림함에 없으면(알림 작업이 줄에서 밀려 취소됐거나 아예 못 돈 경우) 한 번만 다시 알린다
             if not due and e.get('kk') and last_n and e.get('ntext') and ibx is not None and not e.get('renote'):
                 age_m = (NOW - dt.datetime.fromisoformat(last_n)).total_seconds() / 60
