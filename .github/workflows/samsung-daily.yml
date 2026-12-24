@@ -1,0 +1,85 @@
+# 삼성전자 분석창 — 일별 자료 수집(2026-12-24 사용자 요청 "삼성전자 분석창 제작" — 일·월·년 그래프, 거래량, 투자자별, 선물, 공매도, 세력(공시), 기간별 딥 리서치 자료).
+#   · samsung/daily.py 가 한국투자 조회 API·네이버 공개 화면·KRX 공개 API(인증키)·OpenDART(키 있을 때)·저장소 자료로 일별 CSV 를 잇고 화면용 묶음(daily.json.gz)을 만든다.
+#   · 결과는 자료 가지 samsung-data(daily/*.csv · daily.json.gz · state.json), 작은 요약만 main 의 docs/samsung/data/summary.json.
+#   · KRX·금투협 로그인 없음(krx-lock 줄에 서지 않음). 한국투자 호출은 평소 20건 안팎(뒤로 채우기는 수백 건, 0.42초 간격), 주문 없음. 카카오톡 없음.
+#   · 평일 21:17 KST(확정 투자자별·공매도 잔고 나온 뒤) · 화~토 06:57 KST(대차·신용 D+1 갱신 뒤). 손으로: backfill=yes 로 과거 전체 뒤로 채우기(처음 한 번).
+name: samsung-daily
+run-name: ${{ github.event.inputs.backfill == 'yes' && format('{0} · 뒤로 채우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '17 12 * * 1-5'   # 21:17 KST 월~금
+    - cron: '57 21 * * 1-5'   # 06:57 KST 화~토
+  workflow_dispatch:
+    inputs:
+      backfill: {description: '과거 전체 뒤로 채우기(yes — 처음 한 번, 한국투자 호출 수백 건)', default: ''}
+      only: {description: '골라 받기(px,inv12,short,loan,credit,prog,frgn,k200,sf,dart,fin,news — 비우면 전부)', default: ''}
+      budget: {description: '시간 예산(분)', default: '25'}
+      short_history: {description: '공매도 잔고 10년치(short-history 가지)도 읽기(yes — 뒤로 채우기 때 한 번)', default: ''}
+permissions:
+  contents: write
+concurrency:
+  group: samsung-data        # 하루치 처리(samsung-intraday)와 같은 줄 — 자료 가지를 동시에 쓰지 않게
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - name: 자료 가지(samsung-data) 받기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}"
+          if git clone -q --depth 1 --branch samsung-data "$R" _sd 2>/dev/null; then echo "samsung-data 가지 있음"; else
+            mkdir -p _sd; cd _sd; git init -q; git checkout -q -b samsung-data; git remote add origin "$R"
+            printf '%s\n' '# samsung-data — 삼성전자 분석창 자료 가지 (2026-12-24~)' '' 'main 을 무겁게 하지 않으려고 따로 둔 자료 가지. 코드는 main 의 `samsung/`, 웹판은 main 의 `docs/samsung/`, 설명은 main 의 `samsung/README.md`.' > README.md
+            git add README.md; git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "삼성전자 분석창 자료 가지 시작"; cd ..
+          fi
+      - name: 공매도 10년치 가지(손으로 short_history=yes 일 때만)
+        if: ${{ github.event.inputs.short_history == 'yes' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git clone -q --depth 1 --branch short-history "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" _sh && du -sh _sh || echo "short-history 가지 못 받음"
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2
+      - name: 수집 → 자료 가지·웹판 요약
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ARGS="--sd _sd --docs docs/samsung/data --budget-min ${{ github.event.inputs.budget || '25' }}"
+          [ "${{ github.event.inputs.backfill }}" = yes ] && ARGS="$ARGS --backfill"
+          [ -n "${{ github.event.inputs.only }}" ] && ARGS="$ARGS --only ${{ github.event.inputs.only }}"
+          [ -d _sh/data/short ] && ARGS="$ARGS --short-history _sh/data/short"
+          python samsung/daily.py $ARGS
+      - name: 자료 가지 저장(samsung-data)
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd _sd; git config user.name dashboard-bot; git config user.email dashboard-bot@users.noreply.github.com
+          git add -A; git commit -q -m "삼성전자 일별 자료 $(date '+%F %H:%M')" || { echo "바뀐 것 없음"; exit 0; }
+          # 가지를 한 커밋짜리로 유지(samsung-intraday 와 같은 방식 — 두 작업은 같은 concurrency 줄이라 동시에 쓰지 않음)
+          W="$RUNNER_TEMP/flat"; rm -rf "$W"; mkdir -p "$W"; git archive HEAD | tar -x -C "$W"
+          cd "$W"; git init -q; git checkout -q -b samsung-data; git add -A
+          git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "삼성전자 분석창 자료 $(date '+%F %H:%M')"
+          for i in 1 2 3; do git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:samsung-data && { echo "올림"; exit 0; } || sleep 8; done
+          echo "::warning::samsung-data 가지에 못 올림"
+      - name: 웹판 요약 저장(main — docs/samsung/data/summary.json)
+        if: ${{ always() }}
+        run: |
+          git config user.name dashboard-bot; git config user.email dashboard-bot@users.noreply.github.com
+          cp -r docs/samsung/data "$RUNNER_TEMP/samdocs"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main && mkdir -p docs/samsung/data && cp -r "$RUNNER_TEMP/samdocs/." docs/samsung/data/
+            git add docs/samsung/data; git commit -q -m "삼성전자 분석창 요약 $(date '+%F %H:%M')" || { echo "바뀐 것 없음"; exit 0; }
+            git push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
+          done
+          echo "::warning::main 에 못 올림"

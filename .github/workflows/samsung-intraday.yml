@@ -1,0 +1,118 @@
+# 삼성전자 분석창 — 하루치 실시간 기록 처리(2026-12-24 사용자 요청 "삼성전자 분석창 제작": 틱·분 그래프, 세력, 분·시간대 투자자별 분리(예 14:31~15:31), 틱 전부 보존).
+#   · 관심 100칸 실시간 수집(watch-rt)이 토막을 끝내고 릴리스(rtrec·futrec-YYYY-MM)에 기록을 올리면 → 이 작업이 그날 005930 기록만 받아
+#     samsung/intraday.py 로 1분봉(08:00~20:00)·세력(관심 100칸과 같은 계산 다시 돌림)·매물대·큰 체결·투자자별 스냅샷·분 단위 투자자별 안분(추정)·선물 1분봉을 만든다.
+#   · 결과: 자료 가지 samsung-data(d/날짜.json.gz 전부 · t/날짜.json.gz 최근 30일 · days.json — 한 커밋으로 덮어씀, 저장소를 키우지 않게)
+#           + parquet(틱·호가·선물·투자자별 원자료)는 Hugging Face 자료 저장소 TJSTOCKS/samsung-ticks(HF_TOKEN 비밀값 있을 때)와 릴리스 samsung-rec-YYYY-MM 둘 다.
+#   · 한국투자·KRX·금투협을 부르지 않는다(릴리스 파일만 읽음). 주문·카카오톡 없음.
+#   · 언제: watch-rt 가 끝날 때마다(낮 3토막 12:00·16:00·20:10 + 밤 2토막) + 예비 예약 12:15·16:15·20:35 KST. 손으로: dates=2026-12-14..2026-12-23 처럼 기간 처리(뒤로 채우기).
+name: samsung-intraday
+run-name: ${{ github.event.inputs.dates && format('{0} · {1}', github.workflow, github.event.inputs.dates) || github.workflow }}
+on:
+  workflow_run:
+    workflows: [watch-rt]
+    types: [completed]
+  schedule:
+    - cron: '15 3 * * 1-5'    # 12:15 KST 월~금(예비)
+    - cron: '15 7 * * 1-5'    # 16:15 KST(예비)
+    - cron: '35 11 * * 1-5'   # 20:35 KST(예비)
+  workflow_dispatch:
+    inputs:
+      dates: {description: '처리할 날(YYYY-MM-DD 또는 YYYY-MM-DD..YYYY-MM-DD, 비우면 오늘)', default: ''}
+      th: {description: '세력 기준(비우면 중계 /xs 의 005930 설정 — 기본 q:1000:10 = 주문 1,000주·10호가)', default: ''}
+permissions:
+  contents: write
+concurrency:
+  group: samsung-data        # 일별 수집(samsung-daily)과 같은 줄 — 자료 가지를 동시에 쓰지 않게
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - name: 처리할 날 정하기
+        id: d
+        run: |
+          D="${{ github.event.inputs.dates }}"
+          if [ -z "$D" ]; then
+            if [ "$(date +%H%M)" -lt 0800 ]; then D=$(date -d "yesterday" +%F); else D=$(date +%F); fi
+            case "$(date -d "$D" +%u)" in 6) D=$(date -d "$D -1 day" +%F);; 7) D=$(date -d "$D -2 day" +%F);; esac
+          fi
+          echo "dates=$D" >> "$GITHUB_OUTPUT"; echo "처리할 날: $D"
+      - name: 자료 가지(samsung-data) 받기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}"
+          if git clone -q --depth 1 --branch samsung-data "$R" _sd 2>/dev/null; then echo "samsung-data 가지 있음"; else
+            mkdir -p _sd; cd _sd; git init -q; git checkout -q -b samsung-data; git remote add origin "$R"
+            printf '%s\n' '# samsung-data — 삼성전자 분석창 자료 가지 (2026-12-24~)' '' 'main 을 무겁게 하지 않으려고 따로 둔 자료 가지. 코드는 main 의 `samsung/`, 웹판은 main 의 `docs/samsung/`, 설명은 main 의 `samsung/README.md`.' > README.md
+            git add README.md; git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "삼성전자 분석창 자료 가지 시작"; cd ..
+          fi
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2 websockets==15.0.1 pyarrow==26.0.1 huggingface_hub
+      - name: 그날 기록 받기(릴리스 rtrec·futrec)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python samsung/fetch_rel.py --date "${{ steps.d.outputs.dates }}" --out _rel --next && du -sh _rel
+      - name: 처리(1분봉·세력·매물대·투자자별 안분·선물·parquet)
+        env:
+          KIS_REAL_APP_KEY: x        # watch/rt.py 를 모듈로 읽을 때만 필요(호출 없음)
+          KIS_REAL_APP_SECRET: x
+        run: |
+          python samsung/intraday.py --date "${{ steps.d.outputs.dates }}" --rel _rel --sd _sd --pq _pq ${{ github.event.inputs.th && format('--th {0}', github.event.inputs.th) || '' }}
+          ls -la _pq/*/ 2>/dev/null | head -20 || true
+      - name: parquet → Hugging Face(TJSTOCKS/samsung-ticks, HF_TOKEN 있을 때)
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_REPO: ${{ vars.SAMSUNG_HF_REPO || 'TJSTOCKS/samsung-ticks' }}
+        run: |
+          ls _pq/*/*.parquet >/dev/null 2>&1 || { echo "올릴 parquet 없음"; exit 0; }
+          [ -n "$HF_TOKEN" ] || { echo "HF_TOKEN 비밀값 없음 — Hugging Face 올리기 건너뜀(릴리스에는 올림)"; exit 0; }
+          python - <<'PY'
+          import glob, os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ['HF_TOKEN']); repo = os.environ['HF_REPO']; n = 0
+          for p in sorted(glob.glob('_pq/*/*.parquet')):
+              rel = 'pq/' + os.path.relpath(p, '_pq').replace(os.sep, '/')
+              for i in range(3):
+                  try: api.upload_file(path_or_fileobj=p, path_in_repo=rel, repo_id=repo, repo_type='dataset', commit_message='삼성전자 분석창 ' + os.path.basename(p)); n += 1; break
+                  except Exception as e:
+                      print('  다시', rel, type(e).__name__, str(e)[:80], flush=True)
+                      import time; time.sleep(10)
+          print('Hugging Face 에 올림', n, '파일 →', repo, flush=True)
+          PY
+      - name: parquet → 릴리스 samsung-rec-YYYY-MM(같은 이름은 덮어씀)
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls _pq/*/*.parquet >/dev/null 2>&1 || { echo "올릴 parquet 없음"; exit 0; }
+          for dm in _pq/*/; do
+            m=$(basename "$dm"); T="samsung-rec-$m"
+            gh release view "$T" -R "${{ github.repository }}" >/dev/null 2>&1 || \
+              gh release create "$T" -R "${{ github.repository }}" --prerelease --target main --title "삼성전자 분석창 원자료 $m (틱·호가·선물·투자자별 parquet)" \
+                --notes "samsung/intraday.py 가 관심 100칸 실시간 기록(릴리스 rtrec·futrec)에서 005930 만 골라 담은 parquet. 파일 = 날짜_ticks·_book·_fut·_inv.parquet. 같은 파일을 Hugging Face TJSTOCKS/samsung-ticks 에도 둔다. 투자 권유 아님." || true
+            ok=0; for i in 1 2 3; do gh release upload "$T" "$dm"*.parquet -R "${{ github.repository }}" --clobber && { ok=1; break; } || sleep 10; done
+            [ "$ok" = 1 ] && echo "$T 에 올림" || echo "::warning::parquet 을 $T 에 못 올림"
+          done
+      - name: 자료 가지 저장(samsung-data — 한 커밋으로 덮어씀, 틱 파일은 최근 30일만)
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd _sd
+          ls t/*.json.gz >/dev/null 2>&1 && ls t/*.json.gz | sort | head -n -30 | xargs -r rm -f
+          git add -A; git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "삼성전자 하루치 처리 $(date '+%F %H:%M')" || { echo "바뀐 것 없음"; exit 0; }
+          # 가지를 한 커밋짜리로 유지(watch-data·stockpat-web 과 같은 방식) — 파일 내용은 그대로, 기록만 하나
+          W="$RUNNER_TEMP/flat"; rm -rf "$W"; mkdir -p "$W"; git archive HEAD | tar -x -C "$W"
+          cd "$W"; git init -q; git checkout -q -b samsung-data; git add -A
+          git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "삼성전자 분석창 자료 $(date '+%F %H:%M')"
+          for i in 1 2 3; do git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:samsung-data && { echo "올림"; exit 0; } || sleep 8; done
+          echo "::warning::samsung-data 가지에 못 올림"

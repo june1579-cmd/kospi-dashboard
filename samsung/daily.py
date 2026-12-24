@@ -1,0 +1,471 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""삼성전자 분석창 — 일별 자료 수집·웹판 자료 만들기(2026-12-24 사용자 요청 "삼성전자 분석창 제작": 일·월·년 그래프, 거래량, 투자자별, 선물, 공매도, 세력(공시),
+기간별 딥 리서치가 가능한 정보 수집 — 선택: 삼성전자 전용 · 일봉은 상장 이후 전체 · 주식선물 전 월물 · 코스피200 선물 주간·야간 비교 · DART 공시·실적·지분율·신용대차·뉴스).
+
+출처(로그인 없음 — 한국투자 조회 API·네이버 공개 화면·KRX 공개 API(인증키)·OpenDART(키 있을 때)·저장소에 이미 있는 자료):
+  px      일봉 상장 이후(네이버 fchart 수정주가 시·고·저·종·거래량) + 거래대금(한국투자 일봉, 받을 수 있는 범위) → daily/price.csv
+  inv12   투자자 12구분 일별 순매수·매수+매도 금액(백만원)·시·고·저·종·거래량·거래대금(한국투자 FHPTJ04160001, 30거래일씩 거슬러 — 주는 데까지) → daily/inv12.csv
+  short   공매도 일별 거래(수량·금액·비중, 한국투자 FHPST04830000 100거래일씩) + 잔고(저장소 data/short/balance, 있으면 short-history 사본) → daily/short.csv
+  loan    대차(신규·상환·잔고·잔고 금액, 한국투자 HHPST074500C0) → daily/loan.csv · credit 신용(한국투자 FHPST04760000) → daily/credit.csv · prog 프로그램 일별(FHPPG04650201) → daily/prog.csv
+  frgn    외국인 보유 주수·보유율(네이버 종목 외국인·기관 표) → daily/frgn_hold.csv
+  sf      삼성전자 주식선물 전 월물 일별(KRX 공개 API 주식선물(유가) 일별매매정보 — D+1 아침부터, 하루 1건 + 뒤로 채우기 예산) → daily/stkfut.csv
+  k200    코스피200 선물 주간(근월물)·야간·선물 투자자별(vp-data 가지 daily/fut.csv·futn.csv·inv_fut.csv 그대로 복사) → daily/k200*.csv
+  dart    공시 목록(OpenDART list, DART_API_KEY 있을 때) → daily/dart.csv · fin 분기 실적(한국투자 손익계산서 FHKST66430200) → daily/fin_q.csv
+  news    네이버 증권 종목 뉴스 머리기사(제목·시각·언론사·주소) → daily/news.csv
+나가는 것: --sd(samsung-data 가지 사본) daily/*.csv · state.json · daily.json.gz(화면용 묶음) · --docs(docs/samsung/data) summary.json(작은 요약)
+받지 못한 값은 비운다(추정으로 채우지 않음 — 화면에 '확인 불가'). 비밀값은 환경변수로만 읽고 찍지 않는다. 주문·KRX 로그인 없음.
+  python samsung/daily.py --sd _sd --docs docs/samsung/data [--backfill] [--only px,inv12,...] [--budget-min 20]
+"""
+import argparse, csv, gzip, html as htmlmod, io, json, os, re, sys, time, urllib.parse
+from collections import defaultdict
+from datetime import date, datetime, timedelta, timezone
+
+import requests
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
+KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
+CODE = os.environ.get('SAM_CODE', '005930'); NAME = '삼성전자'; DART_CORP = os.environ.get('SAM_DART_CORP', '00126380')
+Q = '/uapi/domestic-stock/v1/quotations/'
+REPO = os.environ.get('GITHUB_REPOSITORY', 'june1579-cmd/kospi-dashboard')
+UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'}
+T0 = time.time(); BUDGET = [20 * 60]; CALLS = defaultdict(int); NOTES = []
+
+
+def log(*a): print(f'[{now():%H:%M:%S}]', *a, flush=True)
+def over(): return time.time() - T0 > BUDGET[0]
+def fnum(v):
+    try: return None if v in (None, '') else float(str(v).replace(',', ''))
+    except (TypeError, ValueError): return None
+def d8(d): return d.strftime('%Y%m%d')
+def p8(s): return date(int(s[:4]), int(s[4:6]), int(s[6:8]))
+def iso(s8): return f'{s8[:4]}-{s8[4:6]}-{s8[6:8]}' if s8 and len(s8) == 8 else s8
+def cell(v):
+    if v is None or v == '': return ''
+    if isinstance(v, float): return str(int(v)) if v.is_integer() else f'{v:.4f}'.rstrip('0').rstrip('.')
+    return str(v)
+
+
+# ───────────────────────── CSV 표(날짜 열쇠) ─────────────────────────
+class Table:
+    def __init__(self, path, cols, key='date'):
+        self.path, self.cols, self.key = path, list(cols), key; self.R = {}
+        if os.path.exists(path):
+            with open(path, encoding='utf-8', newline='') as f:
+                for r in csv.DictReader(f):
+                    k = tuple(r.get(x, '') for x in self.key) if isinstance(self.key, tuple) else r.get(key, '')
+                    self.R[k] = {c: r.get(c, '') for c in self.cols}
+                    for c in r:
+                        if c not in self.cols: self.cols.append(c); self.R[k][c] = r[c]
+        self.n0 = len(self.R); self.changed = 0
+
+    def put(self, k, vals):
+        kk = tuple(k) if isinstance(self.key, tuple) else k
+        r = self.R.get(kk)
+        if r is None:
+            r = {c: '' for c in self.cols}
+            if isinstance(self.key, tuple):
+                for c, v in zip(self.key, kk): r[c] = v
+            else: r[self.key] = kk
+            self.R[kk] = r
+        ch = False
+        for c, v in vals.items():
+            if c not in self.cols: self.cols.append(c)
+            s = cell(v)
+            if v is not None and r.get(c, '') != s: r[c] = s; ch = True
+        self.changed += ch
+
+    def dates(self): return sorted(self.R)
+
+    def save(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path, 'w', encoding='utf-8', newline='') as f:
+            w = csv.DictWriter(f, fieldnames=self.cols, extrasaction='ignore'); w.writeheader()
+            for k in sorted(self.R): w.writerow({c: self.R[k].get(c, '') for c in self.cols})
+        log(f'  {os.path.relpath(self.path)}: {len(self.R)}줄(+{len(self.R) - self.n0}) · 바뀐 줄 {self.changed}')
+
+
+# ───────────────────────── 한국투자 ─────────────────────────
+def kis_client():
+    try:
+        from reach.kis import KIS
+        k = KIS(gap=0.42)
+        if k.ok(): return k
+    except Exception as e: log('한국투자 도구 못 만듦', type(e).__name__)
+    return None
+
+
+def kis_pages(k, src, hi, lo, max_calls):
+    """stockpat/collect.py 의 출처별 호출(_call)을 그대로 써서 hi 부터 lo 까지 거슬러 받음 → {날짜8: 값} (dates 는 거래일 기준)"""
+    from stockpat.collect import _call
+    out = {}; cur = hi; calls = 0
+    if src == 'credit': cur = d8(p8(hi) + timedelta(days=4))
+    while calls < max_calls and not over():
+        rows, ok, full = _call(k, src, CODE, cur, lo); calls += 1; CALLS['kis'] += 1
+        if not ok or not rows: break
+        for d, v, _c in rows: out.setdefault(d, {}).update({kk: vv for kk, vv in v.items() if vv is not None})
+        first = min(d for d, _v, _c in rows)
+        if first <= lo or len(rows) < full: break
+        nxt = d8(p8(min(c for _d, _v, c in rows)) - timedelta(days=1))
+        if nxt >= cur: break
+        cur = nxt
+    return out, calls
+
+
+def src_inv12(k, sd, backfill):
+    T = Table(os.path.join(sd, 'daily', 'inv12.csv'), ['date'])
+    hi = d8(now().date()); have = T.dates()
+    lo = '20000101' if backfill or not have else d8(p8(have[-1].replace('-', '')) - timedelta(days=10))
+    out, calls = kis_pages(k, 'inv', hi, lo, 400 if backfill else 3)
+    today = d8(now().date())
+    for d, v in out.items():
+        if d == today and now().hour < 16: continue            # 장중 부분 값은 넣지 않음
+        T.put(iso(d), v)
+    T.save(); log(f'  투자자 12구분: 호출 {calls} · 받은 날 {len(out)} · 가장 이른 {min(out) if out else None}')
+    return {'calls': calls, 'oldest': min(out) if out else None}
+
+
+def src_short(k, sd, backfill, short_hist=None):
+    T = Table(os.path.join(sd, 'daily', 'short.csv'), ['date', 's_qty', 's_val', 's_rt', 'total_vol', 'bal_qty', 'bal_amt', 'bal_ratio', 'list_shrs', 'mktcap'])
+    have = [d for d in T.dates() if T.R[d].get('s_qty')]
+    hi = d8(now().date()); lo = '20160101' if backfill or not have else d8(p8(have[-1].replace('-', '')) - timedelta(days=12))
+    out, calls = kis_pages(k, 'short', hi, lo, 60 if backfill else 2) if k else ({}, 0)
+    for d, v in out.items(): T.put(iso(d), v)
+    # 잔고: 저장소 data/short/balance(2026~) + 거래량 비중 확인용 data/short/trade, 필요하면 short-history 사본(2016~2025)
+    n_b = 0
+    for base in [os.path.join(ROOT, 'data', 'short')] + ([short_hist] if short_hist else []):
+        for kind in ('balance', 'trade'):
+            d = os.path.join(base, kind)
+            if not os.path.isdir(d): continue
+            files = sorted(os.listdir(d))
+            if not backfill and base == os.path.join(ROOT, 'data', 'short'): files = files[-12:]
+            for fn in files:
+                if not fn.endswith('.csv.gz'): continue
+                dd = iso(fn[:8])
+                if not backfill and dd in T.R and T.R[dd].get('bal_qty' if kind == 'balance' else 'total_vol'): continue
+                try:
+                    with gzip.open(os.path.join(d, fn), 'rt', encoding='utf-8') as f:
+                        for r in csv.DictReader(f):
+                            if r.get('code') != CODE: continue
+                            if kind == 'balance': T.put(dd, {'bal_qty': fnum(r.get('bal_qty')), 'bal_amt': fnum(r.get('bal_amt')), 'bal_ratio': fnum(r.get('bal_ratio')), 'list_shrs': fnum(r.get('list_shrs')), 'mktcap': fnum(r.get('mktcap'))})
+                            else: T.put(dd, {'total_vol': fnum(r.get('total_vol')), 's_qty': fnum(r.get('short_vol')), 's_val': fnum(r.get('short_val')), 's_rt': fnum(r.get('vol_ratio'))})
+                            n_b += 1; break
+                except Exception as e: log('  공매도 파일 못 읽음', fn, type(e).__name__)
+    T.save(); log(f'  공매도: 한국투자 호출 {calls} · 거래 {len(out)}날 · 저장소 파일에서 {n_b}줄')
+    return {'calls': calls, 'files': n_b}
+
+
+def src_simple(k, sd, src, backfill, name, lo0):
+    T = Table(os.path.join(sd, 'daily', f'{name}.csv'), ['date'])
+    have = T.dates(); hi = d8(now().date())
+    lo = lo0 if backfill or not have else d8(p8(have[-1].replace('-', '')) - timedelta(days=12))
+    out, calls = kis_pages(k, src, hi, lo, 120 if backfill else 2)
+    for d, v in out.items(): T.put(iso(d), v)
+    T.save(); log(f'  {name}: 호출 {calls} · 받은 날 {len(out)} · 가장 이른 {min(out) if out else None}')
+    return {'calls': calls, 'oldest': min(out) if out else None}
+
+
+def kis_daily_pages(k, mkt, hi, lo, max_calls, adj='0'):
+    """한국투자 일봉(FHKST03010100) — 시장 구분 J(KRX)·NX(넥스트레이드)·UN(통합), 100거래일씩 거슬러 → {날짜8: {o,h,l,c,v,val}}"""
+    out = {}; end = hi; calls = 0
+    while calls < max_calls and not over():
+        st = end - timedelta(days=150)
+        r = k.get(Q + 'inquire-daily-itemchartprice', 'FHKST03010100', {'FID_COND_MRKT_DIV_CODE': mkt, 'FID_INPUT_ISCD': CODE, 'FID_INPUT_DATE_1': d8(st), 'FID_INPUT_DATE_2': d8(end),
+                                                                        'FID_PERIOD_DIV_CODE': 'D', 'FID_ORG_ADJ_PRC': adj}, tries=3); calls += 1; CALLS['kis'] += 1
+        rows = [x for x in (r.get('output2') or []) if isinstance(x, dict) and x.get('stck_bsop_date') and fnum(x.get('stck_clpr'))]
+        if not rows: break
+        for x in rows:
+            out[x['stck_bsop_date']] = {'o': fnum(x.get('stck_oprc')), 'h': fnum(x.get('stck_hgpr')), 'l': fnum(x.get('stck_lwpr')), 'c': fnum(x.get('stck_clpr')), 'v': fnum(x.get('acml_vol')), 'val': fnum(x.get('acml_tr_pbmn'))}
+        first = min(x['stck_bsop_date'] for x in rows)
+        if first <= lo or len(rows) < 90: break
+        end = p8(first) - timedelta(days=1)
+    return out, calls
+
+
+def src_price(k, sd, backfill):
+    """일봉: KRX 공식(한국투자 J, 수정주가)을 으뜸으로, 한국투자가 안 주는 옛날은 네이버(수정주가 — 거래량은 2018-05-04 액면분할 전 50배로 맞춤 v, 받은 그대로는 v_raw).
+    넥스트레이드 개장(2025-03) 뒤에는 통합(UN)·넥스트레이드(NX) 종가·거래량도 함께(v_un·c_un·v_nx·c_nx). 네이버 일봉은 2026-12 기준 종가·거래량이 KRX 공식과 다름(마지막 체결가 기준으로 보임) — 그래서 KRX 를 으뜸으로 둠"""
+    T = Table(os.path.join(sd, 'daily', 'price.csv'), ['date', 'o', 'h', 'l', 'c', 'v', 'val', 'src', 'v_raw', 'c_un', 'v_un', 'val_un', 'c_nx', 'v_nx'])
+    today = d8(now().date()); have = [d for d in T.dates() if T.R[d].get('src') == 'kis']
+    SPLIT = '2018-05-04'
+    # 1) 네이버 전체(처음이거나 뒤로 채울 때만) — 한국투자 줄이 있는 날은 건드리지 않음
+    if backfill or len(T.R) < 100:
+        s = requests.Session(); s.headers.update(UA)
+        try:
+            r = s.get(f'https://fchart.stock.naver.com/siseJson.nhn?symbol={CODE}&requestType=1&startTime=19800101&endTime={today}&timeframe=day', timeout=40); CALLS['naver'] += 1
+            rows = re.findall(r'\[\s*"(\d{8})"\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)', r.text); n = 0
+            for d, o, h, l, c, v in rows:
+                dd = iso(d)
+                if d == today or T.R.get(dd, {}).get('src') == 'kis': continue
+                o, h, l, c, v = float(o), float(h), float(l), float(c), float(v)
+                if c <= 0 or h <= 0: continue
+                T.put(dd, {'o': o or c, 'h': h, 'l': l, 'c': c, 'v': v * (50 if dd < SPLIT else 1), 'v_raw': v, 'src': 'naver'}); n += 1
+            log(f'  일봉(네이버, 한국투자 없는 날만): {n}줄 · 처음 {rows[0][0] if rows else None}')
+        except Exception as e: log('  일봉(네이버) 실패', type(e).__name__, str(e)[:80])
+    if not k: T.save(); return {'rows': len(T.R)}
+    # 2) 한국투자 KRX(J) — 뒤로 채우기는 주는 데까지(최대 400번 = 약 160년치), 평소는 최근 2쪽
+    hi = now().date() - (timedelta(days=1) if now().hour < 16 else timedelta(days=0))
+    lo = '19800101' if backfill or not have else d8(p8(have[-1].replace('-', '')) - timedelta(days=15))
+    out, calls = kis_daily_pages(k, 'J', hi, lo, 400 if backfill else 2)
+    for d, v in out.items(): T.put(iso(d), {**v, 'src': 'kis'})
+    log(f'  일봉(한국투자 KRX): 호출 {calls} · 받은 날 {len(out)} · 가장 이른 {min(out) if out else None}')
+    # 3) 통합·넥스트레이드(2025-03 개장 뒤)
+    for mkt, pre in (('UN', 'un'), ('NX', 'nx')):
+        lo2 = '20250301' if backfill or not [d for d in T.dates() if T.R[d].get('v_' + pre)] else d8(p8(have[-1].replace('-', '')) - timedelta(days=15)) if have else '20250301'
+        out2, c2 = kis_daily_pages(k, mkt, hi, lo2, 12 if backfill else 2)
+        for d, v in out2.items():
+            vals = {'c_' + pre: v['c'], 'v_' + pre: v['v']}
+            if pre == 'un': vals['val_un'] = v['val']
+            T.put(iso(d), vals)
+        log(f'  일봉({mkt}): 호출 {c2} · 받은 날 {len(out2)}')
+    T.save()
+    return {'rows': len(T.R), 'kis_oldest': min(out) if out else None}
+
+
+def src_frgn(sd, backfill):
+    """외국인 보유율·외국인/기관/개인 순매수 수량(네이버 증권 모바일 API trend — bizdate 로 앞날짜로 넘김). 종가·거래량은 네이버 기준(KRX 공식과 다를 수 있어 참고용)"""
+    T = Table(os.path.join(sd, 'daily', 'frgn_hold.csv'), ['date', 'hold_rate', 'frg_net', 'ins_net', 'ind_net', 'close_nv', 'vol_nv'])
+    s = requests.Session(); s.headers.update({'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1', 'Referer': 'https://m.stock.naver.com/', 'Accept': 'application/json'})
+    have = T.dates(); pages = 60 if backfill or not have else 2; biz = ''; n = 0; first = None; stop_at = None if backfill or not have else have[-1]
+    for _ in range(pages):
+        if over(): break
+        try:
+            r = s.get(f'https://m.stock.naver.com/api/stock/{CODE}/trend?pageSize=60' + (f'&bizdate={biz}' if biz else ''), timeout=20); CALLS['naver'] += 1
+            js = r.json(); rows = js if isinstance(js, list) else (js.get('result') or js.get('data') or [])
+        except Exception as e: log('  외국인 보유 API 실패', type(e).__name__); break
+        if not rows: break
+        for x in rows:
+            d = str(x.get('bizdate') or '')[:8]
+            if len(d) != 8: continue
+            rate = str(x.get('foreignerHoldRatio') or '').replace('%', '')
+            T.put(iso(d), {'hold_rate': fnum(rate), 'frg_net': fnum(x.get('foreignerPureBuyQuant')), 'ins_net': fnum(x.get('organPureBuyQuant')), 'ind_net': fnum(x.get('individualPureBuyQuant')),
+                           'close_nv': fnum(x.get('closePrice')), 'vol_nv': fnum(x.get('accumulatedTradingVolume'))}); n += 1
+        f0 = min(str(x.get('bizdate') or '99999999')[:8] for x in rows)
+        if f0 == first or (stop_at and iso(f0) <= stop_at): break
+        first = f0; biz = d8(p8(f0) - timedelta(days=1)); time.sleep(0.25)
+    T.save(); log(f'  외국인 보유율(네이버 모바일 API): {n}줄 · 가장 이른 {first}')
+    return {'rows': n, 'oldest': first}
+
+
+def src_k200(sd):
+    """vp-data 가지의 코스피200 선물 일별(근월물 주간·야간·투자자별)을 그대로 가져옴(로그인·키 없음)"""
+    s = requests.Session(); s.headers.update(UA); out = {}
+    for fn, dst in (('daily/fut.csv', 'k200_fut.csv'), ('daily/futn.csv', 'k200_futn.csv'), ('daily/inv_fut.csv', 'k200_inv.csv'), ('daily/kospi.csv', 'kospi.csv'), ('daily/inv_kospi.csv', 'kospi_inv.csv')):
+        try:
+            r = s.get(f'https://raw.githubusercontent.com/{REPO}/vp-data/{fn}', timeout=60); CALLS['raw'] += 1
+            if r.status_code != 200 or not r.text.startswith('date'): log('  vp-data', fn, '못 받음', r.status_code); continue
+            p = os.path.join(sd, 'daily', dst); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', encoding='utf-8').write(r.text); out[dst] = r.text.count('\n')
+        except Exception as e: log('  vp-data', fn, type(e).__name__)
+    log('  코스피200 선물·코스피(vp-data):', out)
+    return out
+
+
+def src_stkfut(sd, backfill, state):
+    """KRX 공개 API 주식선물(유가) 일별매매정보 — 하루 한 번(어제) + 뒤로 채우기 예산. 삼성전자(우선주 제외) 전 월물"""
+    key = os.environ.get('KRX_API_KEY', '')
+    if not key: NOTES.append('주식선물 일별: KRX_API_KEY 없음 — 확인 불가'); log('  주식선물: KRX 키 없음'); return {}
+    T = Table(os.path.join(sd, 'daily', 'stkfut.csv'), ['date', 'code', 'name', 'o', 'h', 'l', 'c', 'settle', 'chg', 'spot', 'v', 'val', 'oi'], key=('date', 'code'))
+    s = requests.Session(); s.headers.update({'AUTH_KEY': key, 'User-Agent': 'Mozilla/5.0'})
+    have_days = sorted({k[0] for k in T.R})
+    want = []; d = now().date() - timedelta(days=1)
+    for _ in range(10):                                           # 최근 10일 가운데 없는 거래일
+        if d.weekday() < 5 and d.isoformat() not in have_days: want.append(d)
+        d -= timedelta(days=1)
+    cur = state.get('sf_cursor')
+    back = []
+    if backfill or cur:
+        d = p8(cur) if cur else (now().date() - timedelta(days=11))
+        while len(back) < (40 if backfill else 12):
+            if d.weekday() < 5 and d.isoformat() not in have_days: back.append(d)
+            d -= timedelta(days=1)
+            if d < date(2016, 1, 1): break
+    calls = 0; rows_n = 0; keys_seen = None; last_ok = None
+    for d in want + back:
+        if over(): break
+        try:
+            r = s.get('https://data-dbg.krx.co.kr/svc/apis/drv/eqsfu_stk_bydd_trd', params={'basDd': d8(d)}, timeout=60); calls += 1; CALLS['krx'] += 1
+            js = r.json() if r.status_code == 200 else {}
+        except Exception as e: log('  주식선물', d, type(e).__name__); js = {}
+        rows = js.get('OutBlock_1') or []
+        if rows and keys_seen is None: keys_seen = list(rows[0].keys()); log('  주식선물 칸:', keys_seen[:20])
+        for x in rows:
+            nm = str(x.get('ISU_NM') or x.get('PROD_NM') or '')
+            if NAME not in nm or '우' in nm.replace(NAME, ''): continue
+            cd = x.get('ISU_CD') or x.get('ISU_SRT_CD') or ''
+            T.put((d.isoformat(), cd), {'name': nm, 'o': fnum(x.get('TDD_OPNPRC')), 'h': fnum(x.get('TDD_HGPRC')), 'l': fnum(x.get('TDD_LWPRC')), 'c': fnum(x.get('TDD_CLSPRC')), 'settle': fnum(x.get('SETL_PRC')),
+                                        'chg': fnum(x.get('CMPPREVDD_PRC')), 'spot': fnum(x.get('SPOT_PRC')), 'v': fnum(x.get('ACC_TRDVOL')), 'val': fnum(x.get('ACC_TRDVAL')), 'oi': fnum(x.get('ACC_OPNINT_QTY'))}); rows_n += 1
+        if rows: last_ok = d
+        time.sleep(0.6)
+    if back: state['sf_cursor'] = d8(back[-1] - timedelta(days=1))
+    T.save(); log(f'  주식선물(KRX 공개 API): 호출 {calls} · 삼성전자 줄 {rows_n} · 뒤로 채우기 커서 {state.get("sf_cursor")}')
+    if calls and rows_n == 0: NOTES.append('주식선물 일별: KRX 공개 API 응답에 삼성전자 줄 없음(이용 승인·칸 이름 확인 필요)')
+    return {'calls': calls, 'rows': rows_n}
+
+
+def src_dart(sd, backfill):
+    key = os.environ.get('DART_API_KEY', '')
+    if not key: NOTES.append('DART 공시: DART_API_KEY 없음 — 확인 불가'); log('  DART: 키 없음'); return {}
+    T = Table(os.path.join(sd, 'daily', 'dart.csv'), ['date', 'rcept_no', 'report_nm', 'flr_nm', 'rm', 'url'], key=('date', 'rcept_no'))
+    s = requests.Session(); have = sorted({k[0] for k in T.R})
+    bgn = '20150101' if backfill or not have else d8(p8(have[-1].replace('-', '')) - timedelta(days=7))
+    end = d8(now().date()); n = 0; page = 1; calls = 0
+    while page <= 60 and not over():
+        try:
+            r = s.get('https://opendart.fss.or.kr/api/list.json', params={'crtfc_key': key, 'corp_code': DART_CORP, 'bgn_de': bgn, 'end_de': end, 'page_no': page, 'page_count': 100}, timeout=40); calls += 1; CALLS['dart'] += 1
+            js = r.json()
+        except Exception as e: log('  DART 실패', type(e).__name__); break
+        if js.get('status') != '000': log('  DART 응답', js.get('status'), js.get('message')); break
+        for x in js.get('list') or []:
+            T.put((iso(x.get('rcept_dt', '')), x.get('rcept_no', '')), {'report_nm': x.get('report_nm'), 'flr_nm': x.get('flr_nm'), 'rm': x.get('rm'), 'url': 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=' + str(x.get('rcept_no', ''))}); n += 1
+        if page >= int(js.get('total_page') or 1): break
+        page += 1; time.sleep(0.3)
+    T.save(); log(f'  DART 공시: 호출 {calls} · {n}건')
+    return {'calls': calls, 'rows': n}
+
+
+def src_fin(k, sd):
+    """분기 실적 — 한국투자 손익계산서(FHKST66430200, 분기 1)·재무비율(FHKST66430300)"""
+    T = Table(os.path.join(sd, 'daily', 'fin_q.csv'), ['date'])
+    calls = 0; n = 0
+    for path, tr, nm in (('finance/income-statement', 'FHKST66430200', '손익'), ('finance/financial-ratio', 'FHKST66430300', '비율')):
+        for div in ('1', '0'):
+            try:
+                r = k.get('/uapi/domestic-stock/v1/' + path, tr, {'FID_DIV_CLS_CODE': div, 'fid_cond_mrkt_div_code': 'J', 'fid_input_iscd': CODE}, tries=2); calls += 1; CALLS['kis'] += 1
+            except Exception as e: log('  실적', nm, type(e).__name__); continue
+            for x in (r.get('output') or []):
+                if not isinstance(x, dict) or not x.get('stac_yymm'): continue
+                ym = x['stac_yymm']; key = f'{ym[:4]}-{ym[4:6]}' + ('Q' if div == '1' else 'Y')
+                T.put(key, {kk: fnum(vv) for kk, vv in x.items() if kk != 'stac_yymm' and fnum(vv) is not None}); n += 1
+    T.save(); log(f'  실적(한국투자 재무): 호출 {calls} · {n}줄')
+    return {'calls': calls, 'rows': n}
+
+
+def src_news(sd, backfill):
+    """종목 뉴스 머리기사(네이버 증권 모바일 API) — 제목·시각·언론사·주소. 뒤로는 최대 60쪽(약 1,200건)까지만 줌"""
+    T = Table(os.path.join(sd, 'daily', 'news.csv'), ['date', 'url', 'time', 'title', 'src', 'nid'], key=('date', 'url'))
+    s = requests.Session(); s.headers.update({'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1', 'Referer': 'https://m.stock.naver.com/', 'Accept': 'application/json'})
+    pages = 60 if backfill else 3; n = 0; dup = 0
+    for page in range(1, pages + 1):
+        if over(): break
+        try:
+            r = s.get(f'https://m.stock.naver.com/api/news/stock/{CODE}?pageSize=20&page={page}', timeout=20); CALLS['naver'] += 1; js = r.json()
+        except Exception as e: log('  뉴스 API 실패', page, type(e).__name__); break
+        got = 0
+        for cl in (js if isinstance(js, list) else []):
+            for x in (cl.get('items') or []):
+                dt = str(x.get('datetime') or '')
+                if len(dt) < 12: continue
+                url = x.get('mobileNewsUrl') or f"https://n.news.naver.com/mnews/article/{x.get('officeId')}/{x.get('articleId')}"
+                key = (f'{dt[:4]}-{dt[4:6]}-{dt[6:8]}', url)
+                if key in T.R: dup += 1
+                T.put(key, {'time': f'{dt[8:10]}:{dt[10:12]}', 'title': htmlmod.unescape(str(x.get('titleFull') or x.get('title') or '')).strip(), 'src': x.get('officeName'), 'nid': x.get('id')}); got += 1; n += 1
+        if got == 0 or (not backfill and dup > 30): break
+        time.sleep(0.3)
+    T.save(); log(f'  뉴스(네이버 모바일 API): {n}건(이미 있던 것 {dup})')
+    return {'rows': n}
+
+
+# ───────────────────────── 화면용 묶음 ─────────────────────────
+def load_csv(path):
+    if not os.path.exists(path): return []
+    with open(path, encoding='utf-8', newline='') as f: return list(csv.DictReader(f))
+
+
+def col(rows, name, f=float):
+    out = []
+    for r in rows:
+        v = r.get(name, '')
+        try: out.append(f(v) if v not in ('', None) else None)
+        except ValueError: out.append(None)
+    return out
+
+
+def ints(xs): return [int(x) if isinstance(x, float) and x.is_integer() else x for x in xs]
+
+
+def build_bundle(sd, docs):
+    D = os.path.join(sd, 'daily'); b = {'code': CODE, 'name': NAME, 'built': now().strftime('%Y-%m-%d %H:%M:%S'), 'src': {}}
+    px = load_csv(os.path.join(D, 'price.csv'))
+    b['px'] = {'d': [r['date'] for r in px], 'o': ints(col(px, 'o')), 'h': ints(col(px, 'h')), 'l': ints(col(px, 'l')), 'c': ints(col(px, 'c')), 'v': ints(col(px, 'v')), 'val': ints(col(px, 'val'))}
+    inv = load_csv(os.path.join(D, 'inv12.csv'))
+    if inv:
+        keys = [k for k in inv[0].keys() if k != 'date']
+        b['inv'] = {'d': [r['date'] for r in inv], **{k: ints(col(inv, k)) for k in keys}}
+    for nm in ('short', 'loan', 'credit', 'prog', 'frgn_hold'):
+        rows = load_csv(os.path.join(D, f'{nm}.csv'))
+        if rows:
+            keys = [k for k in rows[0].keys() if k != 'date']; b[nm] = {'d': [r['date'] for r in rows], **{k: ints(col(rows, k)) for k in keys}}
+    sf = load_csv(os.path.join(D, 'stkfut.csv'))
+    if sf: b['sf'] = {'cols': list(sf[0].keys()), 'rows': [[r.get(c, '') for c in sf[0].keys()] for r in sf]}
+    for nm, fn in (('k200', 'k200_fut.csv'), ('k200n', 'k200_futn.csv'), ('k200inv', 'k200_inv.csv'), ('kospi', 'kospi.csv'), ('kospiinv', 'kospi_inv.csv')):
+        rows = load_csv(os.path.join(D, fn))
+        if rows:
+            keys = [k for k in rows[0].keys() if k != 'date']
+            b[nm] = {'d': [r['date'] for r in rows], **{k: (ints(col(rows, k)) if k != 'cm' else [r.get(k) for r in rows]) for k in keys}}
+    dart = load_csv(os.path.join(D, 'dart.csv'))
+    if dart: b['dart'] = [[r['date'], r.get('report_nm'), r.get('flr_nm'), r.get('rm'), r.get('url')] for r in sorted(dart, key=lambda r: (r['date'], r.get('rcept_no', '')), reverse=True)]
+    fin = load_csv(os.path.join(D, 'fin_q.csv'))
+    if fin: b['fin'] = {'cols': list(fin[0].keys()), 'rows': [[r.get(c, '') for c in fin[0].keys()] for r in fin]}
+    news = load_csv(os.path.join(D, 'news.csv'))
+    if news: b['news'] = [[r['date'], r.get('time'), r.get('title'), r.get('src'), r.get('url')] for r in sorted(news, key=lambda r: (r['date'], r.get('time', '')), reverse=True)[:3000]]
+    try:
+        days = json.load(open(os.path.join(sd, 'days.json'), encoding='utf-8')); b['days'] = days.get('days') or []
+    except Exception: b['days'] = []
+    b['notes'] = NOTES
+    p = os.path.join(sd, 'daily.json.gz'); os.makedirs(sd, exist_ok=True)
+    with gzip.open(p, 'wt', encoding='utf-8', compresslevel=9) as f: json.dump(b, f, ensure_ascii=False, separators=(',', ':'))
+    log(f'  daily.json.gz {os.path.getsize(p) / 1024:.0f}KB · 일봉 {len(px)} · 투자자 {len(inv)} · 공매도 {len(b.get("short", {}).get("d", []))} · 주식선물 {len(sf)} · 공시 {len(dart)} · 뉴스 {len(news)}')
+    # 작은 요약(docs)
+    last = px[-1] if px else {}
+    summ = {'code': CODE, 'name': NAME, 'built': b['built'], 'last_date': last.get('date'), 'close': fnum(last.get('c')), 'vol': fnum(last.get('v')),
+            'rows': {'px': len(px), 'inv12': len(inv), 'short': len(b.get('short', {}).get('d', [])), 'loan': len(b.get('loan', {}).get('d', [])), 'credit': len(b.get('credit', {}).get('d', [])),
+                     'prog': len(b.get('prog', {}).get('d', [])), 'frgn_hold': len(b.get('frgn_hold', {}).get('d', [])), 'stkfut': len(sf), 'dart': len(dart), 'news': len(news), 'days': len(b['days'])},
+            'first': {'px': px[0]['date'] if px else None, 'inv12': inv[0]['date'] if inv else None, 'short': (b.get('short') or {}).get('d', [None])[0]},
+            'notes': NOTES, 'calls': dict(CALLS), 'bundle': f'https://raw.githubusercontent.com/{REPO}/samsung-data/daily.json.gz'}
+    if docs:
+        os.makedirs(docs, exist_ok=True)
+        json.dump(summ, open(os.path.join(docs, 'summary.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+    return summ
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--sd', required=True); ap.add_argument('--docs', default=None); ap.add_argument('--backfill', action='store_true')
+    ap.add_argument('--only', default=''); ap.add_argument('--budget-min', type=float, default=20); ap.add_argument('--short-history', default=None)
+    A = ap.parse_args(); BUDGET[0] = A.budget_min * 60
+    only = set(x for x in A.only.split(',') if x); want = lambda s: not only or s in only
+    os.makedirs(os.path.join(A.sd, 'daily'), exist_ok=True)
+    sp = os.path.join(A.sd, 'state.json')
+    try: state = json.load(open(sp, encoding='utf-8'))
+    except Exception: state = {}
+    k = kis_client()
+    if not k: log('한국투자 키 없음 — 한국투자 출처는 건너뜀'); NOTES.append('한국투자 키 없음 — 투자자·공매도·대차·신용·프로그램·실적 건너뜀')
+    res = {}
+    steps = [('px', lambda: src_price(k, A.sd, A.backfill)),
+             ('inv12', lambda: src_inv12(k, A.sd, A.backfill) if k else None),
+             ('short', lambda: src_short(k, A.sd, A.backfill, A.short_history)),
+             ('loan', lambda: src_simple(k, A.sd, 'loan', A.backfill, 'loan', '20100101') if k else None),
+             ('credit', lambda: src_simple(k, A.sd, 'credit', A.backfill, 'credit', '20100101') if k else None),
+             ('prog', lambda: src_simple(k, A.sd, 'prog', A.backfill, 'prog', '20100101') if k else None),
+             ('frgn', lambda: src_frgn(A.sd, A.backfill)),
+             ('k200', lambda: src_k200(A.sd)),
+             ('sf', lambda: src_stkfut(A.sd, A.backfill, state)),
+             ('dart', lambda: src_dart(A.sd, A.backfill)),
+             ('fin', lambda: src_fin(k, A.sd) if k else None),
+             ('news', lambda: src_news(A.sd, A.backfill))]
+    for name, fn in steps:
+        if not want(name): continue
+        if over(): log(f'예산 끝 — {name} 부터 건너뜀'); NOTES.append(f'예산 끝 — {name} 건너뜀(다음 실행이 이어 받음)'); break
+        log(f'[{name}]')
+        try: res[name] = fn()
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f'  {name} 실패 {type(e).__name__} {str(e)[:100]}'); NOTES.append(f'{name} 실패 {type(e).__name__}')
+    state.update({'last_run': now().strftime('%Y-%m-%d %H:%M:%S'), 'last_backfill': now().strftime('%Y-%m-%d') if A.backfill else state.get('last_backfill'), 'res': res})
+    json.dump(state, open(sp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    summ = build_bundle(A.sd, A.docs)
+    log('끝 —', json.dumps({'rows': summ['rows'], 'first': summ['first'], 'calls': summ['calls'], 'notes': NOTES}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
