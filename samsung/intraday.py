@@ -271,13 +271,15 @@ def inv_series(inv):
     return out
 
 
-def allocate(points, B, lo_min=9 * 60, hi_min=15 * 60 + 30):
-    """누적 값의 시각별 점 [(초, 누적)] 을 분 단위로 안분 — 두 점 사이 증가분을 그 사이 분의 거래량 비중으로 나눔(거래량이 없으면 균등). 첫 점 앞은 그 점까지의 분에 안분"""
-    out = defaultdict(float); pts = [(t, v) for t, v in points if v is not None]
+def allocate(points, B, lo_min=9 * 60, hi_min=15 * 60 + 30, gap=None):
+    """누적 값의 시각별 점 [(초, 누적)] 을 분 단위로 안분 — 두 점 사이 증가분을 그 사이 분의 거래량 비중으로 나눔(거래량이 없으면 균등). 첫 점 앞은 그 점까지의 분에 안분.
+    gap(분)보다 길게 기록이 빈 곳은 나누지 않고 비운다(확인 불가 — 웹판과 같은 규칙, 2026-12-24)"""
+    out = defaultdict(float); pts = sorted((t, v) for t, v in points if v is not None)
     if not pts: return out
     prev_t, prev_v = lo_min * 60, 0.0
     for t, v in pts:
         if t <= prev_t: prev_v = v; continue
+        if gap and t - prev_t > gap * 60: prev_t, prev_v = t, v; continue
         d = v - prev_v; m0 = prev_t // 60 + (1 if prev_t % 60 >= 50 else 0)          # 앞 점이 그 분의 끝이면 다음 분부터
         mins = [m for m in range(m0, min(t // 60, hi_min) + 1) if lo_min <= m <= hi_min]
         if mins:
@@ -291,19 +293,19 @@ def split_series(B, ivs, fin):
     """분 단위 투자자별 안분(추정) — fgn 외국계 창구 순매수(회원사 스냅샷 차분) · frg/org 외국인·기관 가집계(슬롯 차분) · prog 프로그램(시간대 표 차분) · 마감 확정치 보정 배율"""
     mins = sorted(m for m in B if 9 * 60 <= m <= 15 * 60 + 30)
     fg_pts = [(hms(t.replace(':', '')), net) for t, net, *_ in ivs['fg'] if net is not None]
-    fgn = allocate(fg_pts, B)
+    fgn = allocate(fg_pts, B, gap=30)
     es_pts_f = [(hms(s.replace(':', '') + '00'), f) for s, f, o, _ in ivs['es'] if f is not None]
-    es_pts_o = [(hms(s.replace(':', '') + '00'), o) for s, f, o, _ in ivs['es'] if o is not None]
+    es_pts_o = [(hms(s.replace(':', '') + '00'), o) for s, f, o, _ in ivs['es'] if o is not None and not (s == '09:30' and not o)]       # 기관 가집계는 10:00 부터(09:30 줄의 0 은 자료 없음)
     if fin and fin.get('frgn') is not None: es_pts_f.append((15 * 60 * 60 + 30 * 60, fin['frgn']))
     if fin and fin.get('orgn') is not None: es_pts_o.append((15 * 60 * 60 + 30 * 60, fin['orgn']))
     frg = allocate(es_pts_f, B); org = allocate(es_pts_o, B)
     pg_pts = [(hms(h.replace(':', '') + '59'), q) for h, q, *_ in ivs['pg'] if q is not None]      # 그 분의 마지막 값
-    prog = allocate(pg_pts, B)
+    prog = allocate(pg_pts, B, gap=30)
     scale = {}
     for k, arr in (('frg', frg), ('org', org)):
         tot = sum(arr.values()); key = 'frgn' if k == 'frg' else 'orgn'
         if fin and fin.get(key) is not None and abs(tot) > 0: scale[k] = round(fin[key] / tot, 4)
-    rd = lambda arr: [round(arr.get(m, 0.0)) for m in mins]
+    rd = lambda arr: [round(arr[m]) if m in arr else None for m in mins]        # 값이 없는 분은 null(0 이 아님)
     return {'m': mins, 'fgn': rd(fgn), 'frg': rd(frg), 'org': rd(org), 'prog': rd(prog), 'scale': scale,
             'src': {'fgn': '외국계 창구(회원사) 스냅샷 차분 — 추정', 'frg': '외국인 가집계 슬롯 차분(마감 확정치로 끝 구간 보정) — 추정', 'org': '기관 가집계 슬롯 차분 — 추정', 'prog': '종목 프로그램 시간대 표 차분 — 추정'},
             'n_fg': len(fg_pts), 'n_es': len(ivs['es']), 'n_pg': len(pg_pts)}
