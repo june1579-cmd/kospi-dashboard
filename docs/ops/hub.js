@@ -14,7 +14,7 @@
   var RANK = { stop: 5, late: 4, live: 3, ok: 2, fill: 2, idle: 1, rest: 1, na: 0 };
   var KIND_LANE = { rt: 'rt', collect: 'collect', calc: 'calc', research: 'calc', ops: 'ops', notify: 'ops', deploy: 'ops', test: 'ops' };
   var LANES = [['rt', '실시간 수집'], ['collect', '수집'], ['calc', '계산·분석·연구'], ['ops', '감시·운영·알림'], ['cag', 'Claude 에이전트'], ['cpub', 'Claude 게시'], ['evt', '그때그때(앞 작업 뒤·push)']];
-  var TOOLB = { krx: ['krx', 'KRX 로그인'], krxapi: ['', 'KRX API'], kis: ['kis', '한국투자'], kakao: ['kakao', '카톡'], cloudflare: ['', 'Cloudflare'], open: ['', '공개 API'] };
+  var TOOLB = { krx: ['krx', 'KRX 로그인'], krxapi: ['', 'KRX API'], kis: ['kis', '한국투자'], kakao: ['kakao', '알림'], cloudflare: ['', 'Cloudflare'], open: ['', '공개 API'] };
   var ACT = { repair: /^(업그레이드 U-\d|수리 보고|수리 |진행 표시: 수리)/, upgrade: /^(업그레이드 에이전트|진행 표시: 업그레이드)/, watchdog: /^감시 /, lab: /^(대시보드 연구소|연구소|진행 표시: 연구소)/,
     judge: /^(예측 검증|진행 표시: 예측 검증)/, paper: /^(모의투자|진행 표시: 모의투자)/, datahub: /^자료 수집 현황/, hub: /^총괄/ };
 
@@ -221,7 +221,7 @@
       o.judged = !!S.judged; o.st = !S.hbAt ? 'na' : (exp && !any ? 'stop' : exp ? s2 : 'ok'); o.sum = '지금 받는 채널 ' + fresh + '개' + (exp ? ' / 시간대 안 ' + exp + '개' : '') + (o.bad ? ' · 늦은 채널 ' + o.bad + '개' : ''); }
     else if (id === 'wake') { var wk = (S.live && S.live.wake) || {}, info = (S.I.tool.wake || {}).info || {}; o.st = wk.active || info.active ? 'ok' : 'stop'; o.lines.push(['켜짐', (wk.active || info.active) ? '켜짐(' + (wk.since || info.since || '') + '부터)' : '꺼짐'], ['깨우는 칸', (wk.entries || info.entries || '–') + '칸 · 워크플로 ' + (info.n || '–') + '개']); }
     else if (id === 'hubw') { o.st = S.mode === 'worker' ? 'ok' : S.mode === 'direct' ? 'late' : 'na'; o.lines.push(['지금 쓰는 길', S.mode === 'worker' ? '창구(15초)' : S.mode === 'direct' ? 'GitHub 직접(창구 안 됨)' : S.mode === 'saved' ? '저장된 값' : '확인 중'], ['토큰 남은 조회', S.rlW != null ? S.rlW + '번/시간' : '–']); }
-    else if (id === 'kakao') { var kl = S.live && S.live.kakao && S.live.kakao.last; o.st = 'ok'; o.lines.push(['대시보드 카톡 마지막', kl || '확인 불가']); ['ops-notify.yml', 'ai-board-alert.yml', 'pc-notify.yml', 'usx-alert.yml'].forEach(function (f) { var ws = wfState(f); if (ws.real) o.lines.push([f.replace('.yml', ''), mdhm(ws.real.st) + ' · ' + (ws.real.c === 's' ? '보냄' : isFail(ws.real.c) ? '실패' : '취소')]); if (ws.st === 'stop') o.st = 'stop'; }); }
+    else if (id === 'kakao') { var kl = S.live && S.live.kakao && S.live.kakao.last; o.st = 'ok'; o.lines.push(['대시보드 알림 마지막', kl || '확인 불가']); ['ops-notify.yml', 'ai-board-alert.yml', 'pc-notify.yml', 'usx-alert.yml', 'inbox-tool.yml'].forEach(function (f) { var ws = wfState(f); if (ws.real) o.lines.push([f === 'inbox-tool.yml' ? '알림 경로 점검' : f.replace('.yml', ''), mdhm(ws.real.st) + ' · ' + (ws.real.c === 's' ? (f === 'inbox-tool.yml' ? '정상' : '보냄') : isFail(ws.real.c) ? '실패' : '취소')]); if (ws.st === 'stop') o.st = 'stop'; }); }
     else if (id === 'cfclock') { var r1 = wfState('intraday-flow.yml'), r2 = wfState('reach.yml'); o.st = worst(r1.st === 'idle' ? 'na' : r1.st, r2.st === 'idle' ? 'na' : r2.st); o.lines.push(['장중 수급(부르는 대상)', stTxt(r1.st) + (r1.real ? ' · ' + mdhm(r1.real.st) : '')], ['장중 도달 확률', stTxt(r2.st) + (r2.real ? ' · ' + mdhm(r2.real.st) : '')]); }
     return o;
   }
