@@ -902,6 +902,141 @@ if A.flow:
                                         med_ev=float(np.median(ev_v)), med_no=(float(np.median(no_v)) if no_v else None)))
             RSUM[f'{tname}/{dname}/전날창'] = dict(n_event_days_with_prev_flow=len(evd), n_normal_days_with_prev_flow=len(normd))
 
+
+# ───────────────────────── F. 전날 14:30~15:35·종가 거래량 — 평균 대비(사용자 뒤이은 요청 — 덧붙임 4) ─────────────────────────
+# 평균 = 그날을 뺀 앞 20거래일(10일 이상) 같은 시각 창 거래량의 산술 평균. 배수 = 그 창 거래량 ÷ 평균. (앞 묶음들의 '평소'는 가운데 값이었다.)
+def relmean(vol, n=20, minp=10):
+    s_ = pd.Series(np.asarray(vol, float)); mu = s_.rolling(n, min_periods=minp).mean().shift(1)
+    r = np.array(s_ / mu, dtype=float); r[~np.isfinite(r)] = np.nan
+    return r
+
+
+PAT3 = []; SINK[0] = PAT3
+CVL = '1년 · 전날 14:30~15:35 거래량(평균 대비)'
+SEG = []                                          # (자료, 구간, 단위, 전날로 옮긴 평균 대비 배수)
+
+
+def add_seg(tag, src, wn, vol, unit='구간', judged=True):
+    rm = sh(relmean(vol)); SEG.append((src, wn, unit, rm))
+    if not judged: return
+    when = '전날 ' + wn
+    for x, nm in ((1.0, '거래량이 평균 이상(1배 이상)'), (1.2, '거래량이 평균의 1.2배 이상'), (1.5, '거래량이 평균의 1.5배 이상'), (2.0, '거래량이 평균의 2배 이상')):
+        add(f'{tag}.m{x}', when, '거래량(평균 대비)', src, nm, B(rm >= x, rm))
+    add(f'{tag}.m0.8', when, '거래량(평균 대비)', src, '거래량이 평균의 0.8배 이하(한산)', B(rm <= 0.8, rm))
+
+
+add_seg('cv.F.all', FL, '14:30~15:34 전체(선물 연속 거래 끝까지)', W(FG, FA_, FB_)[1])
+add_seg('cv.F.a', FL, '14:30~14:59', W(FG, FA_, FA_ + 29)[1])
+add_seg('cv.F.b', FL, '15:00~15:19', W(FG, FA_ + 30, FA_ + 49)[1])
+add_seg('cv.F.c', FL, '15:20~15:34', W(FG, FA_ + 50, FB_)[1])
+add_seg('cv.F.x', FL, '15:45 종가 단일가', fAv)
+for tag, lab, G, aV in (('cv.K', KL, KG, kAv), ('cv.S', SL, SG, sAv)):
+    vc_ = W(G, KA_, KB_)[1]
+    add_seg(tag + '.all', lab, '14:30~15:30 전체(종가 동시호가 포함)', vc_ + aV)
+    add_seg(tag + '.ex', lab, '14:30~15:19(종가 제외)', vc_)
+    add_seg(tag + '.a', lab, '14:30~14:59', W(G, KA_, KA_ + 29)[1])
+    add_seg(tag + '.b', lab, '15:00~15:19', W(G, KA_ + 30, KB_)[1])
+    add_seg(tag + '.x', lab, '15:30 종가 동시호가', aV)
+for lab, G, a0, nb in ((FL, FG, FA_, 13), (KL, KG, KA_, 10), (SL, SG, KA_, 10)):
+    for bi in range(nb):
+        m = 870 + 5 * bi; add_seg('', lab, f'{hm(m)}~{hm(m + 4)}', W(G, a0 + 5 * bi, a0 + 5 * bi + 4)[1], unit='5분', judged=False)
+    for j in range(a0, a0 + nb * 5):
+        add_seg('', lab, hm(870 + j - a0), G['v'][:, j], unit='1분', judged=False)
+assert len({p['key'] for p in PAT3}) == len(PAT3)
+CV = []
+for tname, UP, DN, valid in (('코스피(KODEX 200)', UPK, DNK, validK), ('삼성전자', UPS, DNS, validS)):
+    r_, _ = evaluate(tname, UP, DN, valid, pats=PAT3, layer=CVL); CV += r_
+SINK[0] = PAT
+CVLV = []                                         # 수준(설명용): 다음 날 묶음별 평균 대비 배수의 평균·가운데 값과 1배·1.2배·1.5배·2배 이상 / 0.8배 이하 날 수
+for src, wn, unit, rm in SEG:
+    row = dict(src=src, seg=wn, unit=unit)
+    for gn, gm in GRP:
+        v = rm[gm & ~np.isnan(rm)]; n = int(len(v))
+        row.update({f'{gn}_n': n, f'{gn}_mean': (float(v.mean()) if n else None), f'{gn}_med': (float(np.median(v)) if n else None),
+                    f'{gn}_k10': int((v >= 1.0).sum()), f'{gn}_k12': int((v >= 1.2).sum()), f'{gn}_k15': int((v >= 1.5).sum()), f'{gn}_k20': int((v >= 2.0).sum()), f'{gn}_k08': int((v <= 0.8).sum())})
+    CVLV.append(row)
+
+# ───────────────────────── G. 프로그램 매매(사용자 뒤이은 요청 — 덧붙임 5) ─────────────────────────
+# G1. 1년 · 일별(하루 합계) 프로그램 매매 — 평균 대비. 분 단위 프로그램 기록은 2026-12-01 부터뿐이라 그 창의 1년치는 없다(확인 불가).
+PAT4 = []; SINK[0] = PAT4
+PGL = '1년 · 프로그램 매매(일별) 평균 대비'
+PGS = []                                          # (꼬리표, 자료, 거래대금, 순매수)
+if pg is not None:
+    for c in ('ASK_TRDVAL', 'BID_TRDVAL'): pg[c + '_n'] = pd.to_numeric(pg[c].astype(str).str.replace(',', ''), errors='coerce')
+    for k_, lab in (('전체', '프로그램 매매 전체(코스피)'), ('차익', '프로그램 차익(코스피)'), ('비차익', '프로그램 비차익(코스피)')):
+        t_ = pg[pg['ITM_TP_NM'] == k_].drop_duplicates('날짜', keep='last').set_index('날짜')
+        PGS.append((f'pg.{k_}', lab, (t_['ASK_TRDVAL_n'] + t_['BID_TRDVAL_n']).reindex(days).to_numpy(float), t_['v'].reindex(days).to_numpy(float)))
+    src_ = pg[pg['ITM_TP_NM'] == '전체'].drop_duplicates('날짜', keep='last').set_index('날짜')['원본'].reindex(days)
+    NOTE.append('프로그램 매매 일별 출처(전체 줄): ' + ' · '.join(f"{str(k)[:14]} {int(v)}일" for k, v in src_.astype(str).str.slice(0, 14).value_counts().items()))
+if 'spd' in globals() and all(c in spd for c in ('p_buyv', 'p_selv', 'p_netv')):
+    PGS.append(('pg.S', '삼성전자 종목 프로그램', (pd.to_numeric(spd['p_buyv'], errors='coerce') + pd.to_numeric(spd['p_selv'], errors='coerce')).reindex(days).to_numpy(float), sp['p_netv']))
+for tag, src, gross, net_ in PGS:
+    mag_ = pd.Series(np.abs(net_)).rolling(20, min_periods=10).mean().shift(1).to_numpy()
+    for k, w_, pre in ((1, '전날 프로그램 매매(일별)', True), (0, '당일 프로그램 매매(일별)', False)):
+        g = sh(relmean(gross), k)
+        for x, nm in ((1.0, '거래대금(매수+매도)이 평균 이상(1배 이상)'), (1.2, '거래대금이 평균의 1.2배 이상'), (1.5, '거래대금이 평균의 1.5배 이상'), (2.0, '거래대금이 평균의 2배 이상')):
+            add(f'{tag}.{k}.g{x}', w_, '프로그램 거래대금(평균 대비)', src, nm, B(g >= x, g), pre)
+        add(f'{tag}.{k}.g0.8', w_, '프로그램 거래대금(평균 대비)', src, '거래대금이 평균의 0.8배 이하(한산)', B(g <= 0.8, g), pre)
+        nt = sh(net_, k); rn = nt / sh(mag_, k)
+        add(f'{tag}.{k}.buy', w_, '프로그램 순매수', src, '순매수', B(nt > 0, nt), pre); add(f'{tag}.{k}.sell', w_, '프로그램 순매수', src, '순매도', B(nt < 0, nt), pre)
+        for x in (1.0, 1.5, 2.0):
+            add(f'{tag}.{k}.b{x}', w_, '프로그램 순매수(평균 크기 대비)', src, f'순매수가 평균 크기의 {x:g}배 이상', B(rn >= x, rn), pre)
+            add(f'{tag}.{k}.s{x}', w_, '프로그램 순매수(평균 크기 대비)', src, f'순매도가 평균 크기의 {x:g}배 이상', B(rn <= -x, rn), pre)
+assert len({p['key'] for p in PAT4}) == len(PAT4)
+PG = []
+for tname, UP, DN, valid in (('코스피(KODEX 200)', UPK, DNK, validK), ('삼성전자', UPS, DNS, validS)):
+    r_, _ = evaluate(tname, UP, DN, valid, pats=PAT4, layer=PGL); PG += r_
+SINK[0] = PAT
+
+# G2. 최근 기록일 · 전날 14:30~15:35 창의 프로그램 매매(분 기록) — 횟수와 배수만, 판정 없음. 단위는 억원(원자료 백만원 ÷ 100).
+PGR = []
+if A.flow:
+    PCOL = ['arbt_smtn_seln_tr_pbmn', 'arbt_smtn_shnu_tr_pbmn', 'arbt_smtn_ntby_tr_pbmn', 'nabt_smtn_seln_tr_pbmn', 'nabt_smtn_shnu_tr_pbmn', 'nabt_smtn_ntby_tr_pbmn', 'whol_smtn_ntby_tr_pbmn']
+    PDY = {}
+    for d in days:
+        f_ = f'{A.flow}/flow/{d[:7]}/{d}_prog.csv'
+        if os.path.exists(f_):
+            c_ = cum_file(f_, PCOL)
+            if c_ and all(k in c_ for k in PCOL): PDY[d] = c_
+    pdays = sorted(PDY); RSUM['prog_days'] = pdays
+
+    def pval(d, cols, m0, m1):
+        tot = 0.0
+        for c in cols:
+            a_, b_ = PDY[d][c][m0 - 480], PDY[d][c][m1 - 480]
+            if np.isnan(a_) or np.isnan(b_): return None
+            tot += float(b_ - a_)
+        return tot / 100.0
+
+    MEAS = [('프로그램 전체', '거래대금(매수+매도)', PCOL[0:2] + PCOL[3:5]), ('프로그램 차익', '거래대금(매수+매도)', PCOL[0:2]), ('프로그램 비차익', '거래대금(매수+매도)', PCOL[3:5]),
+            ('프로그램 전체', '순매수', PCOL[6:7]), ('프로그램 차익', '순매수', PCOL[2:3]), ('프로그램 비차익', '순매수', PCOL[5:6])]
+    PW = [('전날 14:30~15:35 전체', 870, 935), ('전날 14:30~15:00', 870, 900), ('전날 15:00~15:20', 900, 920), ('전날 15:20~15:35(종가 동시호가 앞뒤)', 920, 935),
+          ('전날 15:20~15:30', 920, 930), ('전날 15:30~15:35', 930, 935), ('전날 하루(09:00~15:35)', 540, 935)]
+    for wn, m0, m1 in PW:
+        for src, meas, cols in MEAS:
+            val = {d: pval(d, cols, m0, m1) for d in pdays}; val = {d: v for d, v in val.items() if v is not None}
+            day = {d: pval(d, cols, 540, 935) for d in val}
+            isg = meas.startswith('거래대금')
+            ratio_ = {d: (v / np.mean([x for e_, x in val.items() if e_ != d]) if len(val) > 1 else None) for d, v in val.items()} if isg else {}
+            share = {d: (v / day[d] if (isg and day.get(d)) else None) for d, v in val.items()}
+            for tname, legs, UP, DN, valid in (('코스피(KODEX 200)', legsK, UPK, DNK, validK), ('삼성전자', legsS, UPS, DNS, validS)):
+                nod = [days[DI[d] - 1] for d in days[1:] if valid[DI[d]] and not UP[DI[d]] and not DN[DI[d]] and days[DI[d] - 1] in val]
+                for dname, dkey in (('상승', 'up'), ('하락', 'dn')):
+                    evd = [days[e['i'] - 1] for e in legs if e['dir'] == dkey and e['i'] > 0 and days[e['i'] - 1] in val]
+                    if not evd: continue
+                    row = dict(target=tname, dir=dname, when=wn, src=src, measure=meas, n_ev=len(evd), n_no=len(nod),
+                               med_ev=float(np.median([val[d] for d in evd])), med_no=(float(np.median([val[d] for d in nod])) if nod else None),
+                               mean_ev=float(np.mean([val[d] for d in evd])), mean_no=(float(np.mean([val[d] for d in nod])) if nod else None))
+                    if isg:
+                        re_, rn_ = [ratio_[d] for d in evd], [ratio_[d] for d in nod]
+                        se_, sn_ = [share[d] for d in evd if share[d] is not None], [share[d] for d in nod if share[d] is not None]
+                        row.update(ratio_mean_ev=float(np.mean(re_)), ratio_med_ev=float(np.median(re_)), k10_ev=int(sum(x >= 1.0 for x in re_)), k12_ev=int(sum(x >= 1.2 for x in re_)), k15_ev=int(sum(x >= 1.5 for x in re_)),
+                                   ratio_mean_no=(float(np.mean(rn_)) if rn_ else None), ratio_med_no=(float(np.median(rn_)) if rn_ else None), k10_no=int(sum(x >= 1.0 for x in rn_)), k12_no=int(sum(x >= 1.2 for x in rn_)), k15_no=int(sum(x >= 1.5 for x in rn_)),
+                                   share_ev=(float(np.mean(se_)) if se_ else None), share_no=(float(np.mean(sn_)) if sn_ else None))
+                    else:
+                        row.update(k_buy_ev=int(sum(val[d] > 0 for d in evd)), k_sell_ev=int(sum(val[d] < 0 for d in evd)), k_buy_no=int(sum(val[d] > 0 for d in nod)), k_sell_no=int(sum(val[d] < 0 for d in nod)))
+                    PGR.append(row)
+
 # ───────────────────────── 저장 ─────────────────────────
 def clean(v):
     if isinstance(v, (np.floating, float)): return None if (np.isnan(v)) else (1e9 if np.isinf(v) else float(v))
@@ -916,6 +1051,10 @@ pd.DataFrame(RECENT).to_csv(f'{A.out}/recent.csv', index=False, encoding='utf-8'
 pd.DataFrame([{k: clean(v) for k, v in r.items()} for r in CW]).to_csv(f'{A.out}/closewin_patterns.csv', index=False, encoding='utf-8')
 pd.DataFrame(CWM).to_csv(f'{A.out}/closewin_minutes.csv', index=False, encoding='utf-8')
 pd.DataFrame(CWR).to_csv(f'{A.out}/closewin_recent.csv', index=False, encoding='utf-8')
+pd.DataFrame([{k: clean(v) for k, v in r.items()} for r in CV]).to_csv(f'{A.out}/closevol_patterns.csv', index=False, encoding='utf-8')
+pd.DataFrame(CVLV).to_csv(f'{A.out}/closevol_levels.csv', index=False, encoding='utf-8')
+pd.DataFrame([{k: clean(v) for k, v in r.items()} for r in PG]).to_csv(f'{A.out}/prog_daily_patterns.csv', index=False, encoding='utf-8')
+pd.DataFrame(PGR).to_csv(f'{A.out}/prog_window_recent.csv', index=False, encoding='utf-8')
 EV = []
 for tname, legs, close in (('코스피(KODEX 200)', legsK, kClose), ('삼성전자', legsS, sClose)):
     for e in legs:
@@ -928,6 +1067,8 @@ day_tab.to_csv(f'{A.out}/days.csv', index=False)
 vc = pd.Series([r['verdict'] for r in ROWS]).value_counts().to_dict()
 json.dump(dict(id='S-1224', made=pd.Timestamp.now(tz='Asia/Seoul').strftime('%Y-%m-%d %H:%M KST'), until=TODAY, threshold=TH, n_patterns_day=len(PAT), n_rows=len(ROWS),
                n_combo=len(COMBO), n_recent=len(RECENT), targets=SUM, verdicts=vc, recent=RSUM, notes=NOTE, sec=round(time.time() - T0, 1),
+               close_volume_vs_mean=dict(n_patterns=len(PAT3), n_rows=len(CV), verdicts=pd.Series([r['verdict'] for r in CV]).value_counts().to_dict(), n_levels=len(CVLV)),
+               program=dict(n_patterns=len(PAT4), n_rows=len(PG), verdicts=(pd.Series([r['verdict'] for r in PG]).value_counts().to_dict() if PG else {}), n_recent=len(PGR)),
                close_window=dict(n_patterns=len(PAT2), n_rows=len(CW), verdicts=pd.Series([r['verdict'] for r in CW]).value_counts().to_dict(), n_minutes=len(CWM), n_recent=len(CWR)),
                versions=dict(python=sys.version.split()[0], pandas=pd.__version__, numpy=np.__version__)),
           open(f'{A.out}/summary.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
