@@ -791,6 +791,11 @@ def main():
         if r['n_lists'] == 0:
             r.setdefault('_n', {})['n_lists'] = f"{r['out_since']}부터 세 명단 1~100위 밖(전에 들어온 종목이라 유지)"
     json.dump(D, open(os.path.join(OUT, 'stocks.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+    if LIVE is not None:   # 점수에 실제로 들어간 값과 그날 대상(안정·분석·성장)을 남긴다 — score_audit.py 가 따로 계산해 대조(2026-12-24, 화면에는 쓰지 않음)
+        ks_ = list(dict.fromkeys(k for q in ('st', 'sc', 'd1') for k in QF.get(q, {}).get('keys', [])))
+        a_ = LIVE.F.reindex(columns=['name', 'market', 'mcap', 'v52'] + ks_).copy()
+        a_['u_st'] = a_.index.isin(list(stU.index)).astype(int); a_['u_sc'] = a_.index.isin(list(A.index)).astype(int); a_['u_d1'] = a_.index.isin(list(G)).astype(int)
+        a_.index.name = 'code'; a_.to_csv(os.path.join(OUT, 'score_inputs.csv.gz'), compression='gzip')
     json.dump(hist, open(hp, 'w'), ensure_ascii=False, indent=0)
     pm = dict(prev_names)
     if os.path.exists(os.path.join(OUT, 'prev_names.json')): pm.update(json.load(open(os.path.join(OUT, 'prev_names.json'))))
