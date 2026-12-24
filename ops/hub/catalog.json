@@ -179,7 +179,7 @@
    {"id": "o-web", "lane": "out", "t": "웹판", "sub": "잠금 관문(kospi-web) · 모든 판", "tool": "pages", "wf": ["web-gate", "pages-build-deployment"]},
    {"id": "o-watch", "lane": "out", "t": "관심 100칸", "sub": "실시간 칸 · 목표가 알림", "wf": ["watch-rt", "watch-alert"], "link": "watch/"},
    {"id": "o-claude", "lane": "out", "t": "claude.ai 대시보드", "sub": "Claude 게시 작업", "agent": "publish"},
-   {"id": "o-kakao", "lane": "out", "t": "카카오톡", "sub": "알림 워크플로", "tool": "kakao", "wf": ["ops-notify", "ai-board-alert", "pc-notify", "usx-alert"]}
+   {"id": "o-kakao", "lane": "out", "t": "알림", "sub": "웹판 알림함 · 일부만 카카오톡", "tool": "kakao", "wf": ["ops-notify", "ai-board-alert", "pc-notify", "usx-alert", "inbox-tool"]}
   ],
   "edges": [
    ["s-krx", "c-kospi"], ["s-krx", "c-fo"], ["s-kis", "c-rt"], ["s-kis", "c-fo"], ["s-kis", "c-bars"], ["s-pc", "c-kospi"], ["s-pc", "c-bars"], ["s-open", "c-fo"], ["s-open", "c-kospi"],
