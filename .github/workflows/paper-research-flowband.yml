@@ -1,0 +1,62 @@
+name: paper-research-flowband
+# 2026-12-24 연구소 S-1224 덧붙임 6(코스피200 선물 순매수·체결·호가 잔량으로 '패턴이 있는 시간대' 찾기 — 사용자 요청). 이 시험 가지(paper-research-1224)에 올릴 때만 돈다.
+# 읽기만 함 — 한국투자·KRX·카카오·비밀값 없음(릴리스 futrec 의 기록 파일은 기본 토큰으로 내려받기만), 장부·설정·웹판을 바꾸지 않음. 결과는 실행 결과물로만.
+on:
+  push:
+    branches: [paper-research-1224]
+    paths: ['paper/research/flowband_1224.py', '.github/workflows/paper-research-flowband.yml']
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Seoul
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: reach-bars
+          path: _rbars
+          sparse-checkout: |
+            bars/etf
+            bars/fut
+            bars/n20
+      - uses: actions/checkout@v4
+        with:
+          ref: vp-data
+          path: _vp
+          sparse-checkout: |
+            bars/stk
+      - uses: actions/checkout@v4
+        with:
+          ref: intraday-flow
+          path: _flow
+          sparse-checkout: |
+            flow/2026-11
+            flow/2026-12
+      - name: 선물 호가·체결 원문(릴리스 futrec-2026-12) 내려받기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _fx && cd _fx
+          for d in 16 17 18 21 22 23; do for h in 08 09 10 11 12 13 14 15 18 19; do
+            gh release download futrec-2026-12 -R "$GITHUB_REPOSITORY" -p "fx_2026-12-${d}_1*_${h}.csv.gz" --clobber 2>/dev/null || true
+          done; done
+          ls | wc -l; du -sh .
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q pandas==3.0.5 numpy==2.5.3
+      - name: S-1224 덧붙임 6 시간대 조사
+        run: |
+          mkdir -p /tmp/research
+          python paper/research/flowband_1224.py --rbars _rbars --vp _vp --flow _flow --fx _fx --main . --until 2026-12-24 --out /tmp/research
+          sha256sum /tmp/research/* | tee /tmp/research/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-research-flowband
+          path: /tmp/research/
+          retention-days: 30
