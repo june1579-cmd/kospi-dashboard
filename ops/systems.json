@@ -586,7 +586,8 @@
     "scan",
     "money-us-probe",
     "src-probe",
-    "netmove-test"
+    "netmove-test",
+    "runner-probe"
    ],
    "fresh": []
   },

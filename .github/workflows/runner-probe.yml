@@ -1,0 +1,53 @@
+# 러너 종류(runs-on)마다 어느 클라우드(Azure·AWS)에 뜨는지, 그 러너가 한국투자·카카오·KRX 등에 TCP 로 붙는지 재는 시험 — 손으로만(2026-12-24 사용자 지시 "전체 시스템을 검증하고 개선").
+#   까닭: 2026-10-28 부터 GitHub 가 리눅스 작업 일부를 AWS 에서도 돌리는데, 12/22~12/24 한국투자에 못 붙은 러너가 모두 AWS 였다(Azure 는 0).
+#   한국투자 API 호출·토큰·키 없음(TCP 연결만), 저장·커밋 없음. 실시간 수집의 동시 실행 자리를 빼앗지 않게 한 번에 네 개까지만 돈다.
+#   결과: 작업마다 로그 'PROBE {…}' 한 줄(vendor = 가상 머신을 만든 회사, 값 = 연결에 걸린 초·null 은 못 붙음). 지역은 'Set up job' 의 Region 줄.
+name: runner-probe
+run-name: runner-probe · ${{ github.event.inputs.note || '러너별 연결 시험' }}
+on:
+  workflow_dispatch:
+    inputs:
+      labels: {description: '잴 러너 이름(JSON 목록)', default: '["ubuntu-latest","ubuntu-24.04","ubuntu-22.04","ubuntu-24.04-arm","ubuntu-22.04-arm"]'}
+      idx: {description: '되풀이 번호(JSON 목록 — 하나에 한 번씩)', default: '[1,2,3,4,5,6]'}
+      note: {description: '실행 이름에 붙일 말', default: ''}
+permissions:
+  contents: read
+concurrency:
+  group: runner-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        label: ${{ fromJSON(github.event.inputs.labels) }}
+        i: ${{ fromJSON(github.event.inputs.idx) }}
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 5
+    steps:
+      - name: 연결 재기
+        env:
+          LABEL: ${{ matrix.label }}
+        run: |
+          python3 - <<'PY'
+          import json, os, platform, socket, time
+          HOSTS = {'kis': ('openapi.koreainvestment.com', 9443), 'kis_ws': ('ops.koreainvestment.com', 21000),
+                   'kisvts': ('openapivts.koreainvestment.com', 29443), 'kisvts_ws': ('ops.koreainvestment.com', 31000),
+                   'kakao_auth': ('kauth.kakao.com', 443), 'kakao_api': ('kapi.kakao.com', 443),
+                   'krx': ('data.krx.co.kr', 443), 'krx_api': ('data-dbg.krx.co.kr', 443), 'kofia': ('freesis.kofia.or.kr', 443),
+                   'dart': ('opendart.fss.or.kr', 443), 'naver': ('m.stock.naver.com', 443), 'yahoo': ('query1.finance.yahoo.com', 443)}
+          def one(h, p):
+              t = time.time()
+              try:
+                  socket.create_connection((h, p), timeout=4).close(); return round(time.time() - t, 2)
+              except OSError:
+                  return None
+          def rd(p):
+              try: return open(p).read().strip()
+              except OSError: return ''
+          out = {'label': os.environ['LABEL'], 'vendor': rd('/sys/class/dmi/id/sys_vendor'), 'arch': platform.machine(), 'py': platform.python_version()}
+          out.update({k: one(*v) for k, v in HOSTS.items()})
+          if out['kis'] is None: out['kis2'] = one(*HOSTS['kis'])
+          print('PROBE ' + json.dumps(out, ensure_ascii=False), flush=True)
+          PY
