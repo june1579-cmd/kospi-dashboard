@@ -757,6 +757,7 @@ def main():
     try:      # 카카오톡으로 못 나간 글이 남아 있으면 다시 보내기를 부른다(실패해도 감시는 그대로)
         left = kakao_pending(ibx)
         if left and (left[0] or left[1]): print(f"카카오톡으로 못 나간 글 {left[0]}통 · 모의투자 보충 {'·'.join(left[1]) or '없음'} — 다시 보내기(inbox-tool retry)를 부름")
+        elif left: print(f'알림 안전망: 알림함 최근 {len(ibx)}통 확인 · 카카오톡으로 못 나간 글 0 · 모의투자 보충 없음')
     except Exception as ex: print(f'카카오톡 다시 보내기 확인 불가({str(ex)[:80]})')
     print(f'감시: 항목 {len(RUNS) + len(FRESH)}개 · 열린 문제 {sum(1 for v in st.values() if v.get("open"))}개 · 알림 {len(msgs)}통(카카오톡 대상 {sum(1 for x in msgs[:12] if x[0])}) · 확인 불가 {len(errs)}개')
     out = os.environ.get('GITHUB_OUTPUT')
