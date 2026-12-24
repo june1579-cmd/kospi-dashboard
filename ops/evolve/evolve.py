@@ -3,7 +3,7 @@
 
 왜: 실행이 '성공'으로 끝났는데 값·뜻이 틀린 '조용한 고장'은 감시(watchdog.py)에 잡히지 않아, 하루 한 번 도는 Claude 점검이 며칠 뒤에 찾았다.
 무엇: ① 지난 사건에서 만든 규칙(rules.json)으로 저장소의 값 파일을 한 시간마다 본다 ② 규칙은 지난 사건의 실제 파일(커밋)을 다시 풀어 보는 시험(cases.json)으로 채점한다
-      ③ 새 규칙 후보(cand.json)는 시험을 통과한 것만 스스로 rules.json 에 들어가고, 거짓으로 두 번 넘게 밝혀진 규칙은 스스로 빠진다 ④ 배운 점(lessons.json)의 '찾는 꼴'이 코드에 다시 나오는지 본다.
+      ③ 새 규칙 후보(cand.json)는 시험을 통과한 것만 스스로 rules.json 에 들어가고, 거짓이 두 번 이상이고 맞음보다 많은 규칙은 스스로 빠진다 ④ 배운 점(lessons.json)의 '찾는 꼴'이 코드에 다시 나오는지 본다.
 안 하는 것: 비밀값·KRX·한국투자 접속 없음 · 화면·계산·신호·기준을 바꾸지 않음 · 카카오톡·알림함 글 없음(결과 파일만 — 수리·업그레이드 에이전트가 읽음) · 규칙은 정해진 꼴(아래 KINDS)의 값만 받고 코드를 실행하지 않는다.
 
 사용: python3 ops/evolve/evolve.py check            지금 main 을 규칙으로 봄 → out/found.json(목록이 바뀐 때만 씀)
@@ -241,13 +241,15 @@ def k_json(s, r):
             except ValueError as e: out.append((f, f'{f}: JSON 을 읽을 수 없음({str(e)[:60]})'))
     return out
 
+QUOTED = r"""'[^'\n]{1,80}'|\\"[^"\\\n]{1,80}\\"|“[^”\n]{1,80}”|「[^」\n]{1,80}」"""      # 따옴표로 옮긴 글
+
 def k_weekday(s, r):
-    """에이전트가 쓴 글의 날짜와 요일이 달력과 다름(예: 토요일을 '금'으로 적어 없는 거래일을 기다림)"""
+    """에이전트가 쓴 글의 날짜와 요일이 달력과 다름(예: 토요일을 '금'으로 적어 없는 거래일을 기다림). 따옴표 안은 남의 글을 옮긴 것(바로잡은 기록)이라 보지 않음"""
     b = s.at(r.get('branch')); out = []
     if b is None: return []
     for f in named(b, r):
-        bad = []
-        for m in re.finditer(r'(?<![\d.])(?:(20\d\d)[-./])?(\d{1,2})[-/.](\d{1,2})\s?\(([월화수목금토일])\)', b.text(f) or ''):
+        bad = []; t = re.sub(QUOTED if f.endswith('.json') else QUOTED + r'|"[^"\n]{1,80}"', '', b.text(f) or '')
+        for m in re.finditer(r'(?<![\d.])(?:(20\d\d)[-./])?(\d{1,2})[-/.](\d{1,2})\s?\(([월화수목금토일])\)', t):
             try: ds = [dt.date(int(m[1]), int(m[2]), int(m[3]))] if m[1] else [dt.date(s.now.year + k, int(m[2]), int(m[3])) for k in (-1, 0, 1)]
             except ValueError: continue
             d = min(ds, key=lambda x: abs((x - s.now.date()).days)); w = '월화수목금토일'[d.weekday()]
@@ -341,7 +343,13 @@ def gate(repo, rev, now, rules, cases, cands, fb):
             rules.remove(r); log.append({'id': r['id'], 'do': '뺌', 'why': f"30일 안에 거짓 {v.count('거짓')} · 맞음 {v.count('맞음')}", 'rule': r})
     for c in cands:
         if c.get('status') not in (None, '', 'waiting'): continue
-        r = c.get('rule') or {}; why = valid(r); own = c.get('cases') or []
+        r = c.get('rule') or {}; own = c.get('cases') or []
+        if not r and own:                                                                        # 규칙 없이 판만 더하기(정상 판·헛걸림 판): 지금 규칙 모두로 풀어 기대와 같을 때만
+            bad = [x['id'] for x in replay(repo, rules, own) if x.get('err') or x['miss'] or x['false']]; why = f"지금 규칙으로 풀면 기대와 다름: {', '.join(bad[:4])}" if bad else ''
+            c['status'], c['why'], c['checked'] = ('failed' if why else 'passed'), why, now.strftime('%Y-%m-%d %H:%M')
+            if not why: cases += [x for x in own if x['id'] not in {y['id'] for y in cases}]
+            log.append({'id': ' · '.join(x['id'] for x in own)[:120], 'do': '판 넣음' if not why else '판 못 넣음', 'why': why}); continue
+        why = valid(r)
         if not why and not any(r['id'] in x.get('want', []) for x in own): why = '이 규칙이 걸려야 하는 사건 판(cases)이 없음'
         if not why:
             new = [x for x in rules if x['id'] != r['id']] + [r]; prev = any(x['id'] == r['id'] for x in rules)
