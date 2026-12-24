@@ -64,12 +64,25 @@ jobs:
         run: |
           t0=$(date +%s); pip install -q requests==2.34.2 websockets==15.0.1 pandas==2.3.3 numpy==2.5.3 cryptography pyarrow==26.0.1; t1=$(date +%s)
           python -m py_compile reach/*.py watch/*.py theme/*.py stockpat/*.py money/*.py money_us/*.py usx/*.py lead/*.py fo/opt_live.py verdict/night_rt.py kis/token_keeper.py samsung/hook.py
+          # 2026-12-24 U-1224-15: 수집기 13개가 이 러너에서 실제로 읽히는지(불러오기까지 — 도움말만 찍고 끝나므로 한국투자 호출·열쇠·중계 없음)
+          for s in watch/rt.py theme/rt.py stockpat/rt.py money/rt.py usx/rt.py lead/rt.py fo/opt_live.py verdict/night_rt.py money_us/rt.py reach/flow.py reach/rt.py watch/recup.py samsung/daily.py; do
+            python "$s" --help > /dev/null || { echo "::error::$s 가 이 러너에서 읽히지 않음"; exit 1; }
+          done
+          echo "수집기 13개 읽힘"
           python - <<'PY'
           import hashlib, json, os, platform, subprocess, sys
           import cryptography, numpy as np, pandas as pd, pyarrow, requests, websockets
           r = np.random.default_rng(7); X = r.normal(size=(4000, 24)); y = X @ r.normal(size=24) + r.normal(size=4000)
           b = np.linalg.solve(X.T @ X + np.eye(24), X.T @ y); p = 1 / (1 + np.exp(-X @ b))
           d = pd.DataFrame(X).rolling(20).std().iloc[-1].to_numpy()
+          import time                                                       # 빠르기: 순수 파이썬 계산 · 글 풀고 묶기(실시간 수집기가 주로 하는 일)
+          t = time.perf_counter(); z = 0
+          for i in range(6_000_000): z = (z * 31 + i) % 1000003
+          t_py = time.perf_counter() - t; m = {'k%d' % i: [i, i / 7, str(i)] for i in range(2000)}
+          t = time.perf_counter()
+          for i in range(300): json.loads(json.dumps(m))
+          t_js = time.perf_counter() - t
+          print('SPEED ' + json.dumps({'label': os.environ['LABEL'], 'cpu': os.cpu_count(), 'py': round(t_py, 2), 'json': round(t_js, 2)}), flush=True)
           v = lambda c: subprocess.run(c, capture_output=True, text=True).stdout.split('\n')[0][:40]
           print('PKGS ' + json.dumps({'label': os.environ['LABEL'], 'arch': platform.machine(), 'py': platform.python_version(), 'openssl': __import__('ssl').OPENSSL_VERSION[:20], 'gh': v(['gh', '--version']), 'git': v(['git', '--version']), 'curl': v(['curl', '--version'])[:12], 'jq': v(['jq', '--version']),
                 'hash_full': hashlib.sha256(p.tobytes() + d.tobytes()).hexdigest()[:12], 'hash_10': hashlib.sha256(np.char.mod('%.10g', np.concatenate([p, d])).tobytes()).hexdigest()[:12]}, ensure_ascii=False), flush=True)
