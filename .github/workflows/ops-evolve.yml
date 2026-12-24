@@ -21,6 +21,10 @@ on:
       - ops/evolve/incidents.json
       - .github/workflows/ops-evolve.yml
   workflow_dispatch:
+    inputs:
+      only_check:
+        description: "1 = 후보 시험 없이 지금 자료만 봄(한 시간마다 도는 것과 같은 길 — 고친 뒤 확인용)"
+        default: ""
 permissions:
   contents: write
 concurrency:
@@ -45,11 +49,11 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
       - name: 후보 시험 · 지난 사건 다시 풀기
         id: t
-        if: ${{ github.event_name != 'workflow_run' }}
+        if: ${{ github.event_name != 'workflow_run' && github.event.inputs.only_check != '1' }}
         working-directory: r
         run: |
           python3 ops/evolve/evolve.py gate
-          if python3 ops/evolve/evolve.py replay; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "ok=0" >> "$GITHUB_OUTPUT"; fi
+          if python3 ops/evolve/evolve.py replay; then echo "res=good" >> "$GITHUB_OUTPUT"; else echo "res=bad" >> "$GITHUB_OUTPUT"; fi
       - name: 조용한 고장 찾기 · 재기
         working-directory: r
         run: |
@@ -66,7 +70,7 @@ jobs:
             sleep $((i * 5))
           done
           echo "::error::진화 장치 결과를 올리지 못함(4번 시도)"; exit 1
-      - name: 시험 결과
-        if: ${{ steps.t.outputs.ok == '0' }}
+      - name: 시험 결과                    # 건너뛴 단계의 값은 null 이고 GitHub 식에서 null == '0' 은 참 — 숫자 대신 낱말로 견줌(L-15)
+        if: ${{ steps.t.outcome == 'success' && steps.t.outputs.res == 'bad' }}
         run: |
           echo "::error::지난 사건 다시 풀기에서 놓치거나 정상 판에서 걸린 규칙이 있음 — ops/evolve/out/score.json"; exit 1

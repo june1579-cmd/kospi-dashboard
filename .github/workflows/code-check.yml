@@ -39,7 +39,7 @@ jobs:
           "$B/actionlint" -shellcheck= -pyflakes= -format '{{json .}}' > "$X/actionlint.json" || true
           "$B/ruff" check --isolated --no-cache --select E9,F63,F7,F82 --output-format json . > "$X/ruff.json" || true
           "$B/zizmor" --offline --format json --no-exit-codes .github/workflows > "$X/zizmor.json" 2>/dev/null || true
-          if python3 ops/evolve/evolve.py code --ext "$X" > "$X/say.txt"; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "ok=0" >> "$GITHUB_OUTPUT"; fi
+          if python3 ops/evolve/evolve.py code --ext "$X" > "$X/say.txt"; then echo "res=good" >> "$GITHUB_OUTPUT"; else echo "res=bad" >> "$GITHUB_OUTPUT"; fi
           tee -a "$GITHUB_STEP_SUMMARY" < "$X/say.txt"
       - name: 저장(바뀐 때만)
         run: |
@@ -53,6 +53,6 @@ jobs:
           done
           echo "::error::코드 검사 결과를 올리지 못함(4번 시도)"; exit 1
       - name: 새로 생긴 것이 있으면 실패로 표시
-        if: ${{ steps.c.outputs.ok == '0' }}
+        if: ${{ steps.c.outcome == 'success' && steps.c.outputs.res == 'bad' }}
         run: |
           echo "::error::새로 생긴 것이 있음 — ops/evolve/out/code.json 과 이 실행의 요약"; exit 1
