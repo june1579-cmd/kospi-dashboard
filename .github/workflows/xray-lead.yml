@@ -12,8 +12,10 @@ on:
       days: {description: '날(JSON 목록)', default: '["2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18","2026-12-21","2026-12-22","2026-12-23"]'}
       codes: {description: '이 종목만(쉼표, 비우면 원문에 있는 종목 모두)', default: ''}
       check: {description: 'N초마다 판 계산(XRBoard.one)과 값이 같은지 대 봄(0 = 안 함)', default: '600'}
-      mode: {description: 'dump = 1초 표만 · verify = 1초 표 + 고정 후보 채점', default: 'dump'}
-      lock: {description: 'verify 때 쓸 잠금 파일(xray/locks/ 안 이름)', default: ''}
+      mode: {description: 'dump = 1초 표만 · research = 1초 표 + 후보 만들기·채점(dev·test) · verify = 1초 표 + 고정 후보를 그 날들로 채점', default: 'dump'}
+      dev: {description: 'research 때 고르는 날(쉼표)', default: '2026-12-14,2026-12-15,2026-12-16,2026-12-17,2026-12-18,2026-12-21,2026-12-22'}
+      test: {description: 'research 때 확인 날(쉼표)', default: '2026-12-23'}
+      lock: {description: 'verify 때 쓸 잠금 파일(xray/locks/ 안 이름)', default: 'flowlead_2026-12-24.json'}
 permissions:
   contents: read
 jobs:
@@ -53,3 +55,35 @@ jobs:
           ls -la lead_out
       - uses: actions/upload-artifact@v4
         with: {name: "flowlead-${{ matrix.day }}", path: lead_out/, retention-days: 30}
+  agg:
+    needs: dump
+    if: ${{ always() && github.event.inputs.mode != 'dump' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Seoul
+      MODE: ${{ github.event.inputs.mode }}
+      DEV: ${{ github.event.inputs.dev }}
+      TEST: ${{ github.event.inputs.test }}
+      LOCK: ${{ github.event.inputs.lock }}
+      DAYS: ${{ github.event.inputs.days }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'flowlead-20*', path: lead_in}
+      - name: 후보 만들기·채점 / 고정 후보 채점
+        run: |
+          pip install -q numpy==2.5.3 scipy==1.18.1 requests==2.34.2 websockets==15.0.1
+          ls -R lead_in | head -40
+          case "$LOCK" in *[!A-Za-z0-9._-]*) echo "잠금 파일 이름이 이상함"; exit 1;; esac
+          if [ "$MODE" = "verify" ]; then
+            D=$(python -c "import json,os; print(','.join(json.loads(os.environ['DAYS'])))")
+            python xray/flowlead_agg.py --mode verify --in lead_in --out lead_res --lock "xray/locks/$LOCK" --days "$D"
+          else
+            python xray/flowlead_agg.py --mode research --in lead_in --out lead_res --dev "$DEV" --test "$TEST"
+          fi
+          ls -la lead_res
+      - uses: actions/upload-artifact@v4
+        with: {name: "flowlead-result", path: lead_res/, retention-days: 30}
