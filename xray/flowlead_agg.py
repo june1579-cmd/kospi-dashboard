@@ -865,12 +865,13 @@ def fair(inp, out, dev, test, log_=log):
     Td, Q = step_turn(recs, dev, S, qs=QF, ks=KF); F = {'dev': dev, 'test': test, 'scale': {}}
     for nm in SCALES:
         q = match(Td, nm, SC8, Td[(nm, NOW1)]['per_day'])[1][1]; qa = match(Td, nm, SC8, Td[(nm, ('값만: k틱 되돌림', 2))]['per_day'])[1][1]
-        F['scale'][nm] = {'q_same': q, 'q_lock': qa, 'm': {'입출 지금': NOW1, '새 점수(같은 횟수)': (SC8, q), '새 점수(잠금 기준)': (SC8, qa), '값만 2틱': ('값만: k틱 되돌림', 2), '값만 3틱': ('값만: k틱 되돌림', 3)}}
+        q30 = match(Td, nm, '입출 30초', Td[(nm, NOW1)]['per_day'])[1][1]                     # 식은 그대로 두고 창만 300초 → 30초
+        F['scale'][nm] = {'q_same': q, 'q_lock': qa, 'm': {'입출 지금': NOW1, '입출 30초(같은 횟수)': ('입출 30초', q30), '새 점수(같은 횟수)': (SC8, q), '새 점수(잠금 기준)': (SC8, qa), '값만 2틱': ('값만: k틱 되돌림', 2), '값만 3틱': ('값만: k틱 되돌림', 3)}}
     for tag, days in (('dev', dev), ('test', test)):
         pair = {(nm, k): [] for nm, o in F['scale'].items() for k in o['m'].values()}; T, _ = step_turn(recs, days, S, prevq=Q, qs=QF, ks=KF, pair=pair)
         for nm, o in F['scale'].items():
             o[tag] = {k: T[(nm, key)] for k, key in o['m'].items()}; pr = o.setdefault('pair_' + tag, {})
-            for a, b in (('새 점수(같은 횟수)', '입출 지금'), ('값만 3틱', '입출 지금'), ('새 점수(잠금 기준)', '값만 2틱'), ('새 점수(같은 횟수)', '값만 3틱')):
+            for a, b in (('입출 30초(같은 횟수)', '입출 지금'), ('새 점수(같은 횟수)', '입출 지금'), ('값만 3틱', '입출 지금'), ('새 점수(잠금 기준)', '값만 2틱'), ('새 점수(같은 횟수)', '값만 3틱')):
                 A1, B1 = pair[(nm, o['m'][a])], pair[(nm, o['m'][b])]; x = np.array([p[1] - q_[1] for p, q_ in zip(A1, B1)]); y = np.array([p[2] - q_[2] for p, q_ in zip(A1, B1)]); d_ = np.array([p[0] for p in A1]); ok = np.isfinite(x)
                 pr[f'{a} − {b}'] = {'true': len(x), 'n': int(ok.sum()), 'med': float(np.median(x[ok])), 'first': float((x[ok] < 0).mean()), 'same': float((x[ok] == 0).mean()), 'later': float((x[ok] > 0).mean()), 'slip': float(y[ok].mean()),
                                     'by_day': {d: float(np.median(x[ok & (d_ == d)])) for d in sorted(set(d_[ok]))}}
@@ -881,7 +882,7 @@ def fair(inp, out, dev, test, log_=log):
 def md_fair(F):
     L_ = ['| 파동 | 방법 | 켜짐 기준 | 하루 알림 | 맞은 % | 잡은 % | 걸린 초 | 놓친 틱 | 뒤 1분(틱) | 확인 날: 하루 알림 | 맞은 % | 잡은 % | 걸린 초 | 놓친 틱 | 뒤 1분(틱) |', '|---' * 15 + '|']
     for nm, o in F['scale'].items():
-        for k in ('입출 지금', '새 점수(같은 횟수)', '값만 3틱'):
+        for k in ('입출 지금', '입출 30초(같은 횟수)', '새 점수(같은 횟수)', '값만 3틱'):
             crit = '—' if k.startswith('값만') else f"전날 분포 {o['m'][k][1] * 100:.1f}%"
             L_.append(f"| {nm} | {k} | {crit} | {tline(o['dev'][k])} | {tline(o['test'][k])} |")
     L_ += ['', '둘 다 잡은 같은 전환끼리(앞 방법 − 뒤 방법, −면 앞 방법이 먼저·덜 놓침):', '', '| 파동 | 견준 것 | 둘 다 잡은 전환 | 초 차이(가운데 값) | 앞이 먼저 · 같음 · 나중 % | 놓친 틱 차이 | 앞이 먼저인 날 | 확인 날: 둘 다 잡은 전환 | 초 차이 | 먼저 · 같음 · 나중 % | 놓친 틱 차이 |', '|---' * 11 + '|']
