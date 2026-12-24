@@ -7282,7 +7282,7 @@
  {
   "date": "2026-12-22",
   "key": "forced_liq",
-  "value": 40.99,
+  "value": 40.85,
   "text": "41억 원(12.22, 미수 대비 0.5%)",
   "unit": "억 원",
   "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/liq_daily.csv"
