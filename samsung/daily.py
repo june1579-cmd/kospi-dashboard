@@ -5,6 +5,7 @@
 
 출처(로그인 없음 — 한국투자 조회 API·네이버 공개 화면·KRX 공개 API(인증키)·OpenDART(키 있을 때)·저장소에 이미 있는 자료):
   px      일봉 상장 이후(네이버 fchart 수정주가 시·고·저·종·거래량) + 거래대금(한국투자 일봉, 받을 수 있는 범위) → daily/price.csv
+  invq    외국인·기관·개인 하루 순매수·매수·매도 수량(한국투자 FHKST01010900, 한 번 호출) → daily/invq.csv
   inv12   투자자 12구분 일별 순매수·매수+매도 금액(백만원)·시·고·저·종·거래량·거래대금(한국투자 FHPTJ04160001, 30거래일씩 거슬러 — 주는 데까지) → daily/inv12.csv
   short   공매도 일별 거래(수량·금액·비중, 한국투자 FHPST04830000 100거래일씩) + 잔고(저장소 data/short/balance, 있으면 short-history 사본) → daily/short.csv
   loan    대차(신규·상환·잔고·잔고 금액, 한국투자 HHPST074500C0) → daily/loan.csv · credit 신용(한국투자 FHPST04760000) → daily/credit.csv · prog 프로그램 일별(FHPPG04650201) → daily/prog.csv
@@ -141,6 +142,23 @@ def src_inv12(k, sd, backfill):
         T.put(iso(d), v)
     T.save(); log(f'  투자자 12구분: 호출 {calls} · 받은 날 {len(out)} · 가장 이른 {min(out) if out else None}')
     return {'calls': calls, 'oldest': min(out) if out else None}
+
+
+def src_invq(k, sd):
+    """외국인·기관·개인 하루 순매수·매수·매도 수량(주)과 순매수 금액(백만원) — 한국투자 주식현재가 투자자(FHKST01010900, 한 번에 최근 30거래일, KRX 기준·시간외 포함).
+    장중 가집계(14:30)에서 마감까지의 몫을 나누려면 '수량' 확정치가 있어야 한다. 실시간 수집이 마감 뒤 부르는 것과 같은 조회라 단위·기준이 같다(2026-12-24 20:20 점검 — 네이버 일별은 그날 저녁에 아직 없었음)."""
+    T = Table(os.path.join(sd, 'daily', 'invq.csv'), ['date', 'c', 'q_prsn', 'q_frgn', 'q_orgn', 'b_prsn', 'b_frgn', 'b_orgn', 's_prsn', 's_frgn', 's_orgn', 'a_prsn', 'a_frgn', 'a_orgn'])
+    r = k.get('/uapi/domestic-stock/v1/quotations/inquire-investor', 'FHKST01010900', {'FID_COND_MRKT_DIV_CODE': 'J', 'FID_INPUT_ISCD': CODE}); CALLS['kis'] += 1
+    today = d8(now().date()); n = 0
+    for x in r.get('output') or []:
+        if not isinstance(x, dict): continue
+        d = str(x.get('stck_bsop_date') or ''); q = {p: fnum(x.get(f'{p}_ntby_qty')) for p in ('prsn', 'frgn', 'orgn')}
+        if len(d) != 8 or any(v is None for v in q.values()) or not any(q.values()): continue       # 오늘 줄은 마감 전에는 빈칸으로 온다
+        if d == today and now().hour < 16: continue
+        T.put(iso(d), {'c': fnum(x.get('stck_clpr')), **{f'q_{p}': v for p, v in q.items()}, **{f'b_{p}': fnum(x.get(f'{p}_shnu_vol')) for p in q}, **{f's_{p}': fnum(x.get(f'{p}_seln_vol')) for p in q},
+                       **{f'a_{p}': fnum(x.get(f'{p}_ntby_tr_pbmn')) for p in q}}); n += 1
+    T.save(); log(f'  투자자별 수량: 받은 날 {n} · 마지막 {max(T.R) if T.R else None}' + ('' if n else f' — 응답 {str(getattr(k, "last_err", ""))[:120]}'))
+    return {'days': n, 'last': max(T.R) if T.R else None}
 
 
 def src_short(k, sd, backfill, short_hist=None):
@@ -578,6 +596,8 @@ def build_bundle(sd, docs):
     if inv:
         keys = [k for k in inv[0].keys() if k != 'date']
         b['inv'] = {'d': [r['date'] for r in inv], **{k: ints(col(inv, k)) for k in keys}}
+    iq = load_csv(os.path.join(D, 'invq.csv'))
+    if iq: b['invq'] = {'d': [r['date'] for r in iq], **{k: ints(col(iq, k)) for k in iq[0].keys() if k != 'date'}}       # 하루 확정 수량 — 장중 가집계 끝 구간(14:30~15:30)을 잇는 데 씀
     for nm in ('short', 'loan', 'credit', 'prog', 'frgn_hold'):
         rows = split_adjusted(nm, load_csv(os.path.join(D, f'{nm}.csv')))
         if rows:
@@ -637,6 +657,7 @@ def main():
     res = {}
     steps = [('px', lambda: src_price(k, A.sd, A.backfill)),
              ('inv12', lambda: src_inv12(k, A.sd, A.backfill) if k else None),
+             ('invq', lambda: src_invq(k, A.sd) if k else None),
              ('short', lambda: src_short(k, A.sd, A.backfill, A.short_history)),
              ('loan', lambda: src_simple(k, A.sd, 'loan', A.backfill, 'loan', '20100101') if k else None),
              ('credit', lambda: src_simple(k, A.sd, 'credit', A.backfill, 'credit', '20100101') if k else None),

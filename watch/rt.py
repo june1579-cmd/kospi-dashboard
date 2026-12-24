@@ -2025,6 +2025,7 @@ def parse_nf(msg):
     f = body.split('^'); n = max(1, int(cnt or 1)); w = len(f) // n
     for i in range(n):
         r = f[i * w:(i + 1) * w]
+        if SAM is not None: SAM.on_ws(tr, r)                                   # 2026-12-24 삼성전자 분석창 고리 — 야간선물(낮 접속 parse_ws 와 다른 길이라 빠져 있던 것, 예외는 고리 안에서 삼킴)
         if tr in ('H0MFASP0', 'H0MFCNT0'):
             FR.on(tr, r)                                                       # 2026-12-16 선물 원자료 기록
             if r and r[0] == MINI['ncode']: FBm.on(tr, r); S.ws['nmf'] = S.ws.get('nmf', 0) + 1
