@@ -85,7 +85,7 @@ jobs:
           case "$LOCK" in *[!A-Za-z0-9._-]*) echo "잠금 파일 이름이 이상함"; exit 1;; esac
           if [ "$MODE" = "verify" ]; then
             D=$(python -c "import json,os; print(','.join(json.loads(os.environ['DAYS'])))")
-            python xray/flowlead_agg.py --mode verify --in lead_in --out lead_res --lock "xray/locks/$LOCK" --days "$D"
+            python xray/flowlead_agg.py --mode verify --in lead_in --out lead_res --lock "xray/locks/$LOCK" --days "$D" --prev-rows xray/results/flowlead_dayrows.json
           else
             python xray/flowlead_agg.py --mode research --in lead_in --out lead_res --dev "$DEV" --test "$TEST"
           fi

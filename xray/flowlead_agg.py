@@ -792,8 +792,9 @@ def research(inp, out, dev, test, log_=log):
     return R, lock
 
 
-def verify(inp, out, lock, days, log_=log):
-    """고정한 것(계수·켜짐 기준·후보)을 새 날에 그대로 — 새로 맞추지 않음"""
+def verify(inp, out, lock, days, log_=log, prev_rows=None):
+    """고정한 것(계수·켜짐 기준·후보)을 새 날에 그대로 — 새로 맞추지 않음.
+    prev_rows = 앞선 검증들이 쌓아 둔 그날 흐름 기록(xray/results/flowlead_dayrows.json) — 이번 날을 더해 <out>/flowlead_dayrows.json 으로 다시 내놓음(그날 흐름 후보는 쌓인 날 전체로 봄)"""
     t0 = time.time(); os.makedirs(out, exist_ok=True)
     recs = build(inp, days); days = sorted({r['day'] for r in recs})
     V = {'days': days, 'n': len(recs), 'lock_made': lock['made'], 'lock_dev': lock['dev'], 'lock_test': lock['test']}
@@ -812,8 +813,16 @@ def verify(inp, out, lock, days, log_=log):
         scores[sn] = sc
     prevq = {(lock['quant_day'], c): {k: np.array(v) for k, v in o.items()} for c, o in (lock.get('quant') or {}).items()}
     T, _ = step_turn(recs, days, scores, prevq=prevq, first_prev=lock['quant_day']); V['turn'] = turn_flat(T)
-    rows = day_rows(inp, days); V['day_rows'] = [{'day': r['day'], 'c': r['c'], 'tau': r['tau'], 'ret': r['ret'], 'up': r['up'], 'trend': r['trend'], 'hh': r['hh'], 'll': r['ll'], 'hf': r['hf'],
-                                                   'X': {k: (None if v is None or v != v else round(float(v), 4)) for k, v in r['X'].items()}} for r in rows]
+    rows = day_rows(inp, days); new = [{'day': r['day'], 'c': r['c'], 'tau': r['tau'], 'ret': r['ret'], 'up': r['up'], 'trend': r['trend'], 'hh': r['hh'], 'll': r['ll'], 'hf': r['hf'],
+                                         'X': {k: (None if v is None or v != v else round(float(v), 4)) for k, v in r['X'].items()}} for r in rows]
+    acc = {}
+    if prev_rows and os.path.exists(prev_rows):
+        try:
+            for r in json.load(open(prev_rows, encoding='utf-8')): acc[(r['day'], r['c'], r['tau'])] = r
+        except Exception as e: log_('앞선 그날 흐름 기록을 못 읽음 — 이번 날만', type(e).__name__)
+    for r in new: acc[(r['day'], r['c'], r['tau'])] = r
+    V['day_rows'] = [jkey(acc[k]) for k in sorted(acc)]; V['day_days'] = sorted({k[0] for k in acc})
+    json.dump(V['day_rows'], open(os.path.join(out, 'flowlead_dayrows.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     # 판정
     J = {}
     ex = {int(k.split('|')[1]): v for k, v in ev.items() if k.startswith('추린 종목 8개|') and k.count('|') == 1}; pz = {int(k.split('|')[1]): v for k, v in ev.items() if k.startswith('값·거래량만|') and k.count('|') == 1}
@@ -965,7 +974,7 @@ def md_verify(V, lock):
     for nm in SCALES:
         b = V['turn'].get(f'{nm}|값만: k틱 되돌림|2') or {}
         L_.append(f"### {nm} 파동 — 진짜 전환 종목당 하루 {b.get('true_per_day', 0):.1f}번\n"); L_.append(tbl_turn(V['turn'], {}, lock['alert_q'], nm, False)); L_.append('')
-    L_.append('## 그날 흐름 후보 — 새 날 기록(20거래일 전에는 판정하지 않음)\n'); L_.append('| 예측 시점 | 후보 | 맞히는 것 | 기대 쪽 | 새 날 가리는 힘(AUC) | 종목·날 |\n|---|---|---|---|---|---|')
+    L_.append(f"## 그날 흐름 후보 — 잠금 뒤 쌓인 새 날 {len(V.get('day_days') or [])}일({', '.join(V.get('day_days') or [])}) · 20거래일 전에는 판정하지 않음\n"); L_.append('| 예측 시점 | 후보 | 맞히는 것 | 기대 쪽 | 새 날 가리는 힘(AUC) | 종목·날 |\n|---|---|---|---|---|---|')
     for tn, f, tg, sg, base in lock['day_cands']:
         d = [(r['X'].get(f), r[tg]) for r in V['day_rows'] if r['tau'] == tn and r['X'].get(f) is not None and r[tg] is not None]
         if len(d) < 4: L_.append(f"| {tn} | {f} | {TGN[tg]} | {'클수록 참' if sg == '+' else '클수록 거짓'} | 확인 불가(값 {len(d)}개) | {len(d)} |"); continue
@@ -977,10 +986,10 @@ def md_verify(V, lock):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--in', dest='inp', default=''); ap.add_argument('--out', default='lead_res'); ap.add_argument('--mode', default='research')
-    ap.add_argument('--dev', default=''); ap.add_argument('--test', default=''); ap.add_argument('--days', default=''); ap.add_argument('--lock', default='')
+    ap.add_argument('--dev', default=''); ap.add_argument('--test', default=''); ap.add_argument('--days', default=''); ap.add_argument('--lock', default=''); ap.add_argument('--prev-rows', dest='prev_rows', default='')
     A_ = ap.parse_args(); sp = lambda s: [d.strip() for d in s.split(',') if d.strip()]
     if A_.mode == 'verify':
-        lock = json.load(open(A_.lock, encoding='utf-8')); verify(A_.inp, A_.out, lock, sp(A_.days)); return 0
+        lock = json.load(open(A_.lock, encoding='utf-8')); verify(A_.inp, A_.out, lock, sp(A_.days), prev_rows=A_.prev_rows or None); return 0
     research(A_.inp, A_.out, sp(A_.dev), sp(A_.test)); return 0
 
 
