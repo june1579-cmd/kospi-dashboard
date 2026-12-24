@@ -1,7 +1,7 @@
 {
 "code": "005930",
 "name": "삼성전자",
-"built": "2026-12-24 09:41:01",
+"built": "2026-12-24 09:41:39",
 "last_date": "2026-12-23",
 "close": 180800.0,
 "vol": 16117509.0,
@@ -25,7 +25,7 @@
 },
 "notes": [],
 "calls": {
-"dart": 48
+"kis": 28
 },
 "bundle": "https://raw.githubusercontent.com/june1579-cmd/kospi-dashboard/samsung-data/daily.json.gz"
 }
