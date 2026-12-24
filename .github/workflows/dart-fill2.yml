@@ -1,0 +1,47 @@
+name: dart-fill2
+# 흑자 연수 빈칸 채우기(2차) — 명단 종목 가운데 2022년 영업이익이 없는 회사만 OpenDART 에서 받는다. KRX 로그인 없음.
+# validation 가지에서 research/validation/dart_fill2_run.txt 를 push 하면 돈다.
+on:
+  push:
+    branches: [validation]
+    paths:
+      - 'research/validation/dart_fill2_run.txt'
+permissions:
+  contents: write
+concurrency:
+  group: dart-fill2
+  cancel-in-progress: false
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: validation
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q requests pandas
+      - name: 2022년 영업이익 받기
+        env:
+          DKEY__DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          DKEY__OPENDART_API_KEY: ${{ secrets.OPENDART_API_KEY }}
+          DKEY__OPEN_DART_API_KEY: ${{ secrets.OPEN_DART_API_KEY }}
+          DKEY__DART_KEY: ${{ secrets.DART_KEY }}
+          DKEY__OPENDART_KEY: ${{ secrets.OPENDART_KEY }}
+          DKEY__OPEN_DART_KEY: ${{ secrets.OPEN_DART_KEY }}
+          DKEY__DART_CRTFC_KEY: ${{ secrets.DART_CRTFC_KEY }}
+          DKEY__CRTFC_KEY: ${{ secrets.CRTFC_KEY }}
+          DKEY__OPENDART: ${{ secrets.OPENDART }}
+          DKEY__DART: ${{ secrets.DART }}
+          DKEY__DART_TOKEN: ${{ secrets.DART_TOKEN }}
+          DKEY__OPENDART_TOKEN: ${{ secrets.OPENDART_TOKEN }}
+        run: python research/validation/dart_fill2.py
+      - name: 저장
+        if: always()
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add research/validation/raw/dart_fill2.csv.gz research/validation/qv_out/dart_fill2_log.txt || true
+          git commit -q -m "흑자 연수 빈칸 채우기(2022년 영업이익) $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || echo "변경 없음"
+          for i in 1 2 3; do git pull --rebase -q origin validation && git push -q origin HEAD:validation && break; sleep 5; done
