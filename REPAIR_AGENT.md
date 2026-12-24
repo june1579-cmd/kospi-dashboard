@@ -74,7 +74,7 @@
 
 ## 통합 결론 — 프리마켓(8시) 기준 고점·저점(`verdict/nxt_anchor.py`) — 2026-12-16 추가
 - `reach-bars` 워크플로에서 하루 경로 채점 바로 뒤에 돈다(continue-on-error, 약 2분). `_bars`(NXT 1분봉 `nxp`)·`_deriv`·저장소 파일만 읽는다(로그인·비밀값·카톡 없음) — 다시 돌려도 안전.
-- 결과 = `docs/verdict/data/nxt_anchor.json`(시각별 검증 `res`, 화면이 쓰는 식 `live`, 실제 기록 요약) + `verdict/data/nxt_anchor_log.csv`. 화면은 통합 결론 웹판 맨 위 네 칸이 08:00부터 9:10판이 나올 때까지 이 식을 쓴다(통과한 시각 `live.times[].use` 만). 식이 없거나 06:50판(`docs/reach/data/pre.json`)이 오늘 것이 아니면 예전대로 프리마켓 지금판·판 파일을 쓴다(고장 아님).
+- 결과 = `docs/verdict/data/nxt_anchor.json`(시각별 검증 `res`, 화면이 쓰는 식 `live`, 실제 기록 요약) + `verdict/data/nxt_anchor_log.csv`. 화면은 통합 결론 웹판 맨 위 네 칸이 08:00부터 9:10판이 나올 때까지 이 식을 쓴다(통과한 시각 `live.times[].use` 만 — 한 번 통과를 잃은 시각은 학습 끝 날짜가 다른 두 판에서 내리 통과해야 `use` 가 다시 켜짐, `run` = 내리 통과한 판 수. 2026-12-24 U-1224-5 사용자 승인. `passed` 인데 `use` 가 꺼진 것은 고장 아님). 식이 없거나 06:50판(`docs/reach/data/pre.json`)이 오늘 것이 아니면 예전대로 프리마켓 지금판·판 파일을 쓴다(고장 아님).
 - 통과 기준(프리마켓 지금판보다 3% 이상·p<0.05·앞뒤 절반 모두 나음)과 식의 꼴은 고치지 않는다 — 바꿀 일이 보이면 "남은 일(사용자 결정 필요)"에 적는다. 장중 도달 확률의 프리마켓 지금판(`reach/intra.py pm_board`)은 그대로다.
 
 ## 업그레이드 요청(키가 `upgrade:` 로 시작) — 2026-11-26 추가

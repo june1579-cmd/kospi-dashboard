@@ -2,7 +2,7 @@
 #   8시 기준(= 프리마켓 기준) 식: NXT 대형주 묶음의 지금 등락으로 9시 시가를 추정(직선) → 시가 × 06:50판의 '시가 기준' 고가·저가 중간값(2009년부터의 긴 이력).
 #   견주는 대상(지금 웹판이 08:00~08:50 에 보여 주는 것) = 프리마켓 지금판: 08:10판 모형(reach/intra.py, 실제 쓰는 꼴 그대로)에 지금 묶음 등락을 넣은 값.
 #   검증(걷기 전진, 처음 100일 뒤 5일마다): 프리마켓 시각마다(08:00 첫 가격·08:01·…·08:50 직전) 두 방식을 같은 날들에서 견준다. 통과 기준 = 3% 이상 낫고 p<0.05(10일 블록 부트스트랩) — 다른 판과 같은 기준.
-#   통과한 시각만 화면이 쓴다(live.use). 띠(80%) = 그날 전 잔차 ÷ 20일 평균 하루 폭의 10·90% 점. 실제 기록 = 전날까지 맞춘 식으로 그날을 채점해 verdict/data/nxt_anchor_log.csv 에 쌓는다.
+#   통과한 시각만 화면이 쓴다(live.use) — 통과를 잃은 시각은 학습 끝 날짜가 다른 두 판에서 내리 통과해야 다시 쓴다(use_rule, 2026-12-24 U-1224-5). 띠(80%) = 그날 전 잔차 ÷ 20일 평균 하루 폭의 10·90% 점. 실제 기록 = 전날까지 맞춘 식으로 그날을 채점해 verdict/data/nxt_anchor_log.csv 에 쌓는다.
 #   NXT 1분봉이 2025-11-26 부터라 관찰 등급.
 #   python verdict/nxt_anchor.py --deriv _deriv/deriv/data --bars _bars/bars       (GitHub reach-bars, 평일 16:35)
 import argparse, csv, glob, json, os, sys, warnings
@@ -84,6 +84,17 @@ def anchor_walk(df, col):
     return H, L, G
 
 
+def use_rule(prev, passed, to):
+    """화면에 쓸지 정하는 규칙(2026-12-24 업그레이드 요청 U-1224-5, 사용자 승인 (나)) — 통과 기준 숫자는 그대로, 쓰는 규칙만.
+    쓰던 시각은 통과하는 동안 그대로 쓰고, 한 판이라도 통과를 잃으면 바로 뺀다. 잃은 시각은 '학습 끝 날짜가 다른' 두 판에서 내리 통과해야 다시 쓴다
+    (12/23 16:41 판에서 빠진 08:05·08:10·08:20 이 7시간 반 뒤 뒤 절반 개선 0.00~0.02% 로 되돌아온 일을 막음).
+    prev = 앞 판의 그 시각 줄(없으면 처음 보는 시각 — 통과하면 바로 씀), to = 이번 판의 학습 끝 날짜. run = 잃은 뒤 내리 통과한 판 수, run_to = 마지막으로 센 학습 끝 날짜."""
+    if not passed: return dict(use=False, run=0, run_to=None)
+    if prev is None or prev.get('use'): return dict(use=True, run=0, run_to=None)
+    run = int(prev.get('run') or 0) + (1 if prev.get('run_to') != to else 0)
+    return dict(use=True, run=0, run_to=None) if run >= 2 else dict(use=False, run=run, run_to=to)
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--deriv', required=True); ap.add_argument('--bars', required=True); ap.add_argument('--no-log', action='store_true'); a = ap.parse_args()
     D = load(a.deriv); idx = list(D.index); T, _ = table(a.bars, D, a.deriv); S = specs()
@@ -133,15 +144,16 @@ def main():
                   real_out_hi=float(100 * (R.up > R.real_up).mean()), real_out_lo=float(100 * (R.dn < R.real_dn).mean()))
         print('실제 08:10판 기록', rc, flush=True)
     # ---- 화면이 쓰는 식(전체 자료로 맞춤) — 통과한 시각만 use
+    old = None
+    try: old = json.load(open(OUT, encoding='utf-8'))
+    except Exception: pass
+    prev_t = {t['t']: t for t in ((old or {}).get('live') or {}).get('times') or []}; to_ = str(df.index[-1])
     live = dict(times=[], gx=GX)
     for nm, t6, _ in TIMES:
         f = anchor_fit(df[df['pm' + nm].notna()], 'pm' + nm, int(df['pm' + nm].notna().sum()))
         if f is None: continue
-        live['times'].append(dict(t=nm, use=res[nm]['passed'], b3=None if f['b3'] is None else [round(float(x), 5) for x in f['b3']], b1=[round(float(x), 5) for x in f['b1']],
+        live['times'].append(dict(t=nm, passed=res[nm]['passed'], **use_rule(prev_t.get(nm), res[nm]['passed'], to_), b3=None if f['b3'] is None else [round(float(x), 5) for x in f['b3']], b1=[round(float(x), 5) for x in f['b1']],
                                   zh=[round(float(x), 4) for x in f['zh']], zl=[round(float(x), 4) for x in f['zl']]))
-    old = None
-    try: old = json.load(open(OUT, encoding='utf-8'))
-    except Exception: pass
     # ---- 실제 기록: 전날까지 맞춘 식(어제 파일의 live)으로 그날을 채점. 같은 날의 실제 08:10판·06:50판 기록과 나란히
     logged = {}
     if os.path.exists(LOG):
@@ -174,7 +186,7 @@ def main():
         e = [(abs(fl(r[p + '_up']) - float(r['up'])) + abs(fl(r[p + '_dn']) - float(r['dn']))) / 2 for r in logged.values() if fl(r.get(p + '_up')) is not None and fl(r.get(p + '_dn')) is not None]
         if e: record[p] = dict(n=len(e), mae=round(float(np.mean(e)), 3))
     V = dict(built=datetime.now(KST).strftime('%Y-%m-%d %H:%M KST'), fitted_to=str(df.index[-1]), n=n, grade='관찰 등급 — NXT 1분봉 이력이 2025-11-26 부터',
-             rule='걷기 전진(처음 100일 뒤 5일마다 다시 맞춤). 값 = 전날 종가 대비 %, 오차 = 고가·저가 중간값 오차의 평균. 견주는 대상 = 프리마켓 지금판(08:10판 모형에 그 시각 묶음 등락). 통과 = 3% 이상 낫고 p<0.05(10일 블록 부트스트랩)이며 앞·뒤 절반 모두 나음.',
+             rule='걷기 전진(처음 100일 뒤 5일마다 다시 맞춤). 값 = 전날 종가 대비 %, 오차 = 고가·저가 중간값 오차의 평균. 견주는 대상 = 프리마켓 지금판(08:10판 모형에 그 시각 묶음 등락). 통과 = 3% 이상 낫고 p<0.05(10일 블록 부트스트랩)이며 앞·뒤 절반 모두 나음. 화면은 통과한 시각만 쓰고, 한 번 통과를 잃은 시각은 학습 끝 날짜가 다른 두 판에서 내리 통과해야 다시 씀(2026-12-24).',
              spec=dict(up=dict(mu=mu_u, sc=sc_u, use=use_u), dn=dict(mu=mu_d, sc=sc_d, use=use_d)), res=res, real=rc, live=live, record=record)
     def clean(o):
         if isinstance(o, dict): return {k: clean(v) for k, v in o.items()}
@@ -184,7 +196,7 @@ def main():
         if isinstance(o, np.bool_): return bool(o)
         return o
     json.dump(clean(V), open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
-    print('저장', OUT, '· 쓰는 시각', [t['t'] for t in live['times'] if t['use']], '· 실제 기록 새로', add, record, flush=True)
+    print('저장', OUT, '· 쓰는 시각', [t['t'] for t in live['times'] if t['use']], '· 다시 통과 기다림', [f"{t['t']}({t['run']}/2)" for t in live['times'] if t['passed'] and not t['use']], '· 실제 기록 새로', add, record, flush=True)
 
 
 if __name__ == '__main__': main()
