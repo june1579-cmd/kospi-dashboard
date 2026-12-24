@@ -194,6 +194,12 @@ def check_days(sd, P):
     bad = [f"{o['d']} 받은 체결 {(o['cov'] or 0) * 100:.1f}%" for o in full if o['cov'] is not None and o['cov'] < 0.95]
     add('하루치(틱)', '매수·매도 구분이 되는 체결 95% 이상', '받은 체결 ÷ 누적 — 매물대·세력·체결강도는 이 몫만 센 값', sum(1 for o in full if o['cov'] is not None), bad, known=GAP21)
     # 장중 투자자 기록(2026-12-24 12:00 부터) — 2026-12-24 16:22 점검에서 마감 확정이 빠지던 것을 찾은 뒤 매일 보게 함
+    IQ = {r['date']: r for r in load(sd, 'invq')}                                                        # 하루 확정 수량(일별 수집) — 화면은 하루치 기록에 확정이 없으면 이 값으로 끝 구간을 잇는다
+    for o in out:
+        r = IQ.get(o['d'])
+        if r and f(r.get('q_frgn')) is not None: o['inv']['fin'] = True; FIN.setdefault(o['d'], {}).setdefault('fin', {k: f(r.get('q_' + k)) for k in ('frgn', 'orgn', 'prsn')})
+    for d, r in IQ.items():
+        if d not in FIN and f(r.get('q_frgn')) is not None: FIN[d] = {'fin': {k: f(r.get('q_' + k)) for k in ('frgn', 'orgn', 'prsn')}}
     ivd = [o for o in full if o['d'] >= IV0]; first = (lambda d: d == IV0, '기록을 그날 12:00 에 시작'); nt = '' if ivd else f'기록 첫날({IV0})이 끝난 뒤부터 맞춰 봄'
     add('장중 투자자', '외국인·기관 가집계 다섯 번 모두 받음', '09:30 · 10:00 · 11:20 · 13:20 · 14:30', len(ivd), [f"{o['d']} {o['inv']['es']}번" for o in ivd if o['inv']['es'] < 5], note=nt)
     add('장중 투자자', '프로그램 누적값이 분마다 있음', '한국투자 종목 프로그램 시간대 표', len(ivd), [f"{o['d']} {o['inv']['pg']}분" for o in ivd if o['inv']['pg'] < 350], tol='350분 이상', note=nt, known=first)
@@ -207,7 +213,7 @@ def check_days(sd, P):
             if src not in z: continue
             n += 1; e = {k: abs((z[src].get(k) or 0) * val / vol / 1e6 - day[k]) / (val / 1e6) * 100 for k in day}; k = max(e, key=e.get)
             if e[k] > lim: bad.append(f"{d} {'확정' if src == 'fin' else '마감 직후'} {({'frgn': '외국인', 'orgn': '기관', 'prsn': '개인'})[k]} 하루 대금의 {e[k]:.1f}% 차이")
-    add('장중 투자자', '마감 확정 수량 × 평균가 = 투자자별 일별 금액', '네이버·한국투자 마감 수량 ↔ 한국투자 투자자 12구분(최근 60일 시험에서 차이 0.5% 안)', n, bad, '건', '하루 대금의 1%(마감 직후 값은 3%)', note='' if n else '일별 금액이 나오는 다음 날부터 맞춰 봄')
+    add('장중 투자자', '마감 확정 수량 × 평균가 = 투자자별 일별 금액', '한국투자 투자자별 하루 수량 ↔ 투자자 12구분 금액(최근 30일 시험에서 차이 0.5% 안)', n, bad, '건', '하루 대금의 1%(마감 직후 값은 3%)', note='' if n else '일별 금액이 나오는 다음 날부터 맞춰 봄')
     return out
 
 

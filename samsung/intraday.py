@@ -306,6 +306,17 @@ def allocate(points, B, lo_min=9 * 60, hi_min=15 * 60 + 30, gap=None, skip=()):
     return out
 
 
+def daily_final(sd, date):
+    """그날 외국인·기관·개인 순매수(주) 확정 — 일별 수집(samsung/daily.py invq, 한국투자 투자자별 하루 수량)이 받아 둔 표에서. 그날 21:17 수집 뒤에 생긴다. 없으면 None"""
+    try:
+        with open(os.path.join(sd, 'daily', 'invq.csv'), encoding='utf-8') as f:
+            for r in csv.DictReader(f):
+                if r.get('date') == date and fnum(r.get('q_frgn')) is not None and fnum(r.get('q_orgn')) is not None:
+                    return {'prsn': fnum(r.get('q_prsn')), 'frgn': fnum(r.get('q_frgn')), 'orgn': fnum(r.get('q_orgn')), 'close': fnum(r.get('c')), 'src': 'daily'}
+    except OSError: pass
+    return None
+
+
 def naver_final(date, code=CODE):
     """그날 외국인·기관·개인 순매수(주) 확정 — 네이버 증권 일별 표(로그인 없음, KRX 기준 하루 전체·시간외 포함). 아직 안 나왔거나 못 읽으면 None"""
     import urllib.request
@@ -414,12 +425,12 @@ def process(date, rel, sd, pq, th, code=CODE):
     B, cov = bars_from_trades(trades)
     per_min, S_, summ = replay_force(trades, books, th, code) if trades else ({}, None, {})
     ivs = inv_series(inv)
-    # 마감 확정치 — fn = 장 마감 직후 한국투자 조회(실시간 기록, 정규장까지), fin = 네이버 일별 확정(시간외 포함, 저녁에 나옴). 안분에는 fn 을 먼저, 없으면 fin 을 쓴다
+    # 마감 확정치 — fn = 장 마감 직후 한국투자 조회(실시간 기록, 정규장까지), fin = 하루 확정(시간외 포함 — 일별 수집 invq, 없으면 네이버 일별). 안분에는 fn 을 먼저, 없으면 fin 을 쓴다
     if ivs.get('fn') and ivs['fn'].get('frgn') is None: ivs['fn'] = None
     if ivs.get('fn'): ivs['fn']['src'] = 'kis'
     if ivs['es'] and (date < now().strftime('%Y-%m-%d') or now().hour >= 16):               # 장중 가집계가 있는 날만(없는 날은 하루치를 거래량만으로 나누게 되어 뜻이 없음)
-        ivs['fin'] = naver_final(date, code)
-        if ivs['fin']: ivs['fin']['src'] = 'naver'
+        ivs['fin'] = daily_final(sd, date) or naver_final(date, code)
+        if ivs['fin']: ivs['fin'].setdefault('src', 'naver')
     log('  마감 확정', {k: {q: ivs[k].get(q) for q in ('prsn', 'frgn', 'orgn', 'at')} if ivs.get(k) else None for k in ('fn', 'fin')})
     split = split_series(B, ivs, ivs.get('fn') or ivs.get('fin')) if trades else None
     vpmap = defaultdict(lambda: [0.0, 0.0, 0.0, 0.0, 0.0])

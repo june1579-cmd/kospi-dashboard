@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       backfill: {description: '과거 전체 뒤로 채우기(yes — 처음 한 번, 한국투자 호출 수백 건)', default: ''}
-      only: {description: '골라 받기(px,inv12,short,loan,credit,prog,frgn,k200,sf,sfk,dart,fin,news,ev,vf — 비우면 전부, ev = 급락·급등 공통점 계산, vf = 자료 대조만)', default: ''}
+      only: {description: '골라 받기(px,inv12,invq,short,loan,credit,prog,frgn,k200,sf,sfk,dart,fin,news,ev,vf — 비우면 전부, ev = 급락·급등 공통점 계산, vf = 자료 대조만)', default: ''}
       budget: {description: '시간 예산(분)', default: '25'}
       short_history: {description: '공매도 잔고 10년치(short-history 가지)도 읽기(yes — 뒤로 채우기 때 한 번)', default: ''}
 permissions:
