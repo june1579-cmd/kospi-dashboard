@@ -2063,7 +2063,7 @@ function xsDesc(o) {
 const XOFF = '지금은 연속 매매가 아님(동시호가·장 사이)';
 function futBar() {            // 2026-12-24 선물 30초 — 코스피200 선물(주간·야간) 호가 가운데 값의 30초 등락. 막대 가운데 = 0, 끝 = ±0.15%
   const x = XF.K200F, r = x && !x.old ? x.r30 : null, nm = '선물 30초';
-  if (r == null || !isFinite(r)) return `<tr><th>${nm}</th><td colspan="2" class="mut">확인 불가 — 코스피200 선물 호가를 받는 때만(주간 08:45~15:35)</td></tr>`;
+  if (r == null || !isFinite(r)) return `<tr><th>${nm}</th><td colspan="2" class="mut">확인 불가 — 코스피200 선물 호가를 받는 때만(주간 08:45~15:35 · 야간 18:00 뒤)</td></tr>`;
   const b = 50 + Math.max(-1, Math.min(1, r / FUT_FULL)) * 50, t = `${r > 0 ? '+' : r < 0 ? '−' : ''}${(Math.abs(r) / 100).toFixed(2)}%`;
   return `<tr><th>${nm}</th><td style="width:56%"><div class="xbar" role="img" aria-label="${nm} 등락 ${t}"><i style="background:var(--dn);width:${100 - b}%"></i><i style="background:var(--up);width:${b}%"></i><s></s></div><div class="mut sm">코스피200 선물 30초 등락 · 막대 끝 ±${(FUT_FULL / 100).toFixed(2)}% · 지금 ${fmtP('f', x.p)}${x.ss === 'night' ? '(야간)' : ''}</div></td><td class="n ${r > 0 ? 'up' : r < 0 ? 'dn' : ''}">${t}</td></tr>`;
 }
