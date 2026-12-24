@@ -251,3 +251,274 @@
     upPlace(); upShow();
   }
 })();
+
+// 2026-12-24: 알림함 — '알림' 단추 + 정리된 창(사용자 "카카오톡으로 오는 모든 메세지를 웹판 오른쪽 상단에 알림 버튼을 만들고 정리된 창이 뜨도록").
+//   카카오톡으로 가던 글은 이제 모두 잠금 관문의 알림함(/__gate/inbox — web-gate/worker.js, 넣는 쪽은 kakao_send.py)에 쌓인다.
+//   단추: 1줄 오른쪽(검정 배경 단추 앞). 안 읽은 수를 숫자로(멈춤·위험이 섞여 있으면 빨강). 창을 열면 읽은 것으로 친다(기기마다 따로 — localStorage 'wn:inbox:seen').
+//   창: 종류 단추(전체·멈춤·위험·모의투자·목표가·감시·수리·운영·승인·검증·연구·판 소식) + 판 고르기 + '카톡으로 간 것만' + 글에서 찾기, 날짜별로 묶어 새 글이 위.
+//       글마다 시각(한국 시각)·판 이름·세부 종류·카톡 표시·그 판 열기. PC 는 단추 아래 뜨는 창, 휴대폰(640px 아래)은 화면 가득.
+//   읽기: 열 때 최근 150통(더 보기 500통), 닫혀 있을 때는 3분마다 새 글 수만(화면이 보일 때만 · 여러 창이 2분 안에는 한 번만 묻게 localStorage 'wn:inbox:head').
+//   잠금 관문 주소에서만 만든다(로그인 쿠키로 읽음). 판 안의 작은 창(iframe)·옛 주소에서는 만들지 않는다. 판의 꾸밈이 새어 들어오지 않게 값을 다 정해 둔다. 노랑은 쓰지 않는다.
+//   이 블록이 만드는 것: #wn-bell(단추) · #wn-inbox(창, body 끝). 다른 코드와 변수를 나누지 않는다.
+(function () {
+  var nav = document.getElementById('webnav');
+  if (!nav || document.getElementById('wn-bell')) return;
+  var topWin = false; try { topWin = window.top === window.self; } catch (e) { }
+  var GATED = /\.workers\.dev$/.test(location.hostname) || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.port === '8787');
+  if (!topWin || !GATED || !window.fetch) return;
+  var API = '/__gate/inbox', K_SEEN = 'wn:inbox:seen', K_HEAD = 'wn:inbox:head';
+  var GATE_O = 'https://kospi-web.june1579.workers.dev', OLD_O = 'https://june1579-cmd.github.io';
+  var html = document.documentElement;
+  var KIND = { halt: '멈춤·위험', paper: '모의투자', hit: '목표가', watch: '감시·수리', ops: '운영·승인', judge: '예측 검증', lab: '연구소', board: '판 소식', etc: '그 밖' };
+  var TABS = [['all', '전체'], ['halt', '멈춤·위험'], ['paper', '모의투자'], ['hit', '목표가'], ['watch', '감시·수리'], ['ops', '운영·승인'], ['study', '검증·연구'], ['board', '판 소식']];
+  var TAB_OF = { halt: 'halt', paper: 'paper', hit: 'hit', watch: 'watch', ops: 'ops', judge: 'study', lab: 'study', board: 'board', etc: 'board' };
+  var SUB = { 'halt:stop': '수집 멈춤', 'halt:stuck': '해결 못 함', 'halt:risk': '멈출 위험', 'halt:ok': '해결', 'halt:note': '알림 규칙', 'paper:pass': '통과', 'paper:daily': '매일 결과',
+    'watch:watch': '감시', 'watch:ok': '감시 해결', 'watch:auto': '자동 복구', 'watch:repair': '수리', 'ops:daily': '매일 점검', 'ops:approve': '승인 필요' };
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  function seen() { var n = +lsGet(K_SEEN); return n > 0 ? n : 0; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function kd(t) { var d = new Date(t + 324e5); return { m: d.getUTCMonth() + 1, d: d.getUTCDate(), w: '일월화수목금토'.charAt(d.getUTCDay()), hm: ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2), key: d.toISOString().slice(0, 10) }; }
+  function light() { var t = html.getAttribute('data-theme'); if (t === 'light') return true; if (t === 'dark') return false; try { return !matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return true; } }
+  function linkOf(u) {
+    if (typeof u !== 'string' || u.indexOf('https://') !== 0) return null;
+    if (u.indexOf(OLD_O + '/kospi-dashboard/') === 0) u = GATE_O + u.slice(OLD_O.length);
+    if (u.indexOf(GATE_O + '/') === 0) return { href: location.origin + u.slice(GATE_O.length), ext: false };   // 지금 연 주소 기준
+    return { href: u, ext: true };
+  }
+
+  var FONT = '-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif';
+  var css = ''
+    + '.webnav .wn-bell{position:relative;gap:5px}'
+    + '.webnav .wn-bell .wn-bd{display:inline-block;min-width:17px;height:17px;box-sizing:border-box;padding:0 5px;border-radius:9px;background:#3d7bf0;color:#fff;font:700 11px/17px ' + FONT + ';text-align:center}'
+    + '.webnav .wn-bell .wn-bd.wn-bd-h{background:#e5484d}'
+    + '.webnav .wn-bell .wn-bd[hidden]{display:none}'
+    + '.wn-ib{--b:#1b1f24;--b2:#252b33;--l:#3a414b;--t:#e6e8eb;--m:#9aa3ad;--a:#8ab4ff;--r:#ff8a80;--rb:rgba(229,72,77,.17);--bb:rgba(76,141,255,.17);--p:#c9b3ff;--pb:rgba(155,120,255,.17);--nb:rgba(138,180,255,.09);'
+    + 'position:fixed;z-index:2147482000;right:10px;top:64px;width:470px;max-width:calc(100vw - 20px);max-height:calc(100vh - 76px);display:flex;flex-direction:column;box-sizing:border-box;margin:0;padding:0;'
+    + 'background:var(--b);color:var(--t);border:1px solid var(--l);border-radius:14px;box-shadow:0 14px 44px rgba(0,0,0,.5);overflow:hidden;'
+    + 'font:400 14px/1.5 ' + FONT + ';text-align:left;letter-spacing:normal;text-transform:none;-webkit-text-size-adjust:100%}'
+    + '.wn-ib.wn-ib-lt{--b:#ffffff;--b2:#f1f3f6;--l:#d3d9e0;--t:#1d2430;--m:#5b6573;--a:#1f5fd1;--r:#c62828;--rb:rgba(198,40,40,.09);--bb:rgba(31,95,209,.09);--p:#5b3fc4;--pb:rgba(107,79,216,.1);--nb:rgba(31,95,209,.055);box-shadow:0 14px 44px rgba(20,30,50,.24)}'
+    + '.wn-ib[hidden]{display:none}'
+    + '.wn-ib *,.wn-ib *::before,.wn-ib *::after{box-sizing:border-box}'
+    + '.wn-ib button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}'
+    + '.wn-ib button:focus-visible,.wn-ib a:focus-visible,.wn-ib input:focus-visible,.wn-ib select:focus-visible{outline:2px solid var(--a);outline-offset:1px}'
+    + '.wn-ib-h{display:flex;align-items:center;gap:8px;padding:11px 12px 9px 14px;flex:none}'
+    + '.wn-ib-h b{font-size:16px;font-weight:700;color:var(--t)}'
+    + '.wn-ib-h .wn-ib-c{flex:1 1 auto;min-width:0;color:var(--m);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.wn-ib .wn-ib-hb{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:32px;padding:0 9px;border:1px solid var(--l);border-radius:9px;color:var(--t);font-size:13px;white-space:nowrap}'
+    + '.wn-ib .wn-ib-hb:hover{border-color:var(--m)}'
+    + '.wn-ib .wn-ib-hb svg{width:15px;height:15px;display:block}'
+    + '.wn-ib-tabs{display:flex;gap:6px;padding:0 12px 9px 14px;overflow-x:auto;flex:none;scrollbar-width:none;-webkit-overflow-scrolling:touch}'
+    + '.wn-ib-tabs::-webkit-scrollbar{display:none}'
+    + '.wn-ib .wn-ib-tab{flex:none;padding:4px 11px;border:1px solid var(--l);border-radius:999px;color:var(--t);font-size:13px;font-weight:600;white-space:nowrap;line-height:1.35}'
+    + '.wn-ib .wn-ib-tab i{font-style:normal;font-weight:500;color:var(--m);margin-left:5px;font-size:12px}'
+    + '.wn-ib .wn-ib-tab[aria-selected="true"]{background:var(--t);color:var(--b);border-color:var(--t)}'
+    + '.wn-ib .wn-ib-tab[aria-selected="true"] i{color:var(--b);opacity:.7}'
+    + '.wn-ib .wn-ib-tab.wn-z{opacity:.5}'
+    + '.wn-ib .wn-ib-tab.wn-th:not([aria-selected="true"]){border-color:var(--r);color:var(--r)}'
+    + '.wn-ib-tools{display:flex;align-items:center;gap:8px;padding:0 12px 10px 14px;flex:none;flex-wrap:wrap}'
+    + '.wn-ib select,.wn-ib input[type="search"]{all:unset;box-sizing:border-box;height:32px;padding:0 10px;border:1px solid var(--l);border-radius:9px;background:var(--b2);color:var(--t);font:400 13px/30px ' + FONT + ';min-width:0}'
+    + '.wn-ib select{-webkit-appearance:menulist-button;appearance:auto;display:inline-block;align-items:center;padding:0 6px;flex:0 1 150px;cursor:pointer;line-height:normal;white-space:nowrap}'
+    + '.wn-ib select option{color:#1d2430;background:#fff}'
+    + '.wn-ib input[type="search"]{flex:1 1 90px;cursor:text;-webkit-appearance:none;appearance:none}'
+    + '.wn-ib input[type="search"]::placeholder{color:var(--m);opacity:1}'
+    + '.wn-ib label.wn-ib-ck{display:inline-flex;align-items:center;gap:5px;flex:none;margin:0;padding:0;color:var(--t);font:400 13px/1.3 ' + FONT + ';cursor:pointer;white-space:nowrap}'
+    + '.wn-ib label.wn-ib-ck input{all:unset;box-sizing:border-box;-webkit-appearance:checkbox;appearance:auto;width:15px;height:15px;margin:0;cursor:pointer}'
+    + '.wn-ib-list{flex:1 1 auto;min-height:120px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-top:1px solid var(--l);padding:0 0 6px}'
+    + '.wn-ib-day{position:sticky;top:0;z-index:1;margin:0;padding:6px 14px 5px;background:var(--b2);color:var(--m);font-size:12.5px;font-weight:600;border-bottom:1px solid var(--l)}'
+    + '.wn-ib-day i{font-style:normal;font-weight:400;margin-left:6px}'
+    + '.wn-ii{position:relative;margin:0;padding:9px 14px 10px 17px;border-bottom:1px solid var(--l)}'
+    + '.wn-ii.wn-new{background:var(--nb)}'
+    + '.wn-ii.wn-new::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--a)}'
+    + '.wn-ii.wn-k-halt.wn-new::before{background:var(--r)}'
+    + '.wn-im{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 4px;font-size:12.5px;color:var(--m);line-height:1.4}'
+    + '.wn-im .wn-tm{font-variant-numeric:tabular-nums;color:var(--m);font-weight:600}'
+    + '.wn-im .wn-sy{color:var(--t);font-weight:600}'
+    + '.wn-im .wn-kd{padding:0 7px;border-radius:999px;border:1px solid var(--l);color:var(--m);font-size:12px;line-height:18px;white-space:nowrap}'
+    + '.wn-k-halt .wn-im .wn-kd{border-color:transparent;background:var(--rb);color:var(--r);font-weight:600}'
+    + '.wn-k-paper .wn-im .wn-kd.wn-s{border-color:transparent;background:var(--bb);color:var(--a);font-weight:600}'
+    + '.wn-k-hit .wn-im .wn-kd{border-color:transparent;background:var(--pb);color:var(--p);font-weight:600}'
+    + '.wn-im .wn-kk{padding:0 7px;border-radius:999px;background:var(--t);color:var(--b);font-size:11.5px;font-weight:700;line-height:18px;white-space:nowrap}'
+    + '.wn-im .wn-kk.wn-kf{background:transparent;color:var(--r);border:1px solid var(--r);font-weight:600}'
+    + '.wn-im .wn-nw{color:var(--a);font-size:11.5px;font-weight:700}'
+    + '.wn-ib .wn-im a.wn-go{margin-left:auto;color:var(--a);text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap;border:0;padding:2px 0 2px 6px;background:none}'
+    + '.wn-ib .wn-im a.wn-go:hover{text-decoration:underline}'
+    + '.wn-tx{margin:0;padding:0;color:var(--t);font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}'
+    + '.wn-tx.wn-cl{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}'
+    + '.wn-ib .wn-mo{margin-top:3px;color:var(--a);font-size:12.5px;font-weight:600}'
+    + '.wn-ib-e{padding:26px 16px;text-align:center;color:var(--m);font-size:14px}'
+    + '.wn-ib-f{flex:none;display:flex;align-items:center;gap:8px;padding:8px 14px calc(9px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--l);color:var(--m);font-size:12px;line-height:1.45}'
+    + '.wn-ib-f span{flex:1 1 auto;min-width:0}'
+    + '@media (max-width:640px){.wn-ib{left:0;right:0;top:0!important;bottom:0;width:auto;max-width:none;max-height:none!important;border:0;border-radius:0}'
+    + '.wn-ib-h{padding-top:calc(11px + env(safe-area-inset-top,0px))}.wn-ib .wn-ib-hb{height:36px;min-width:38px}.wn-ib-tools{flex-wrap:nowrap;gap:7px}.wn-ib select{flex:0 1 112px;height:36px;font-size:15px}.wn-ib input[type="search"]{height:36px;font-size:16px;line-height:34px}.wn-ib .wn-ib-tab{padding:6px 12px}.wn-tx{font-size:15px}}'
+    + '@media print{.wn-ib,.webnav .wn-bell{display:none!important}}'
+    + 'html.emb .wn-ib{display:none!important}';
+  var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+
+  // 단추
+  var first = nav.querySelector('.wn-tb');
+  if (!first) return;
+  var bell = document.createElement('button'); bell.type = 'button'; bell.id = 'wn-bell'; bell.className = 'wn-tb wn-bell';
+  bell.setAttribute('aria-label', '알림'); bell.setAttribute('aria-haspopup', 'dialog'); bell.setAttribute('aria-expanded', 'false'); bell.title = '알림 — 카카오톡으로 가던 글이 여기 모입니다';
+  bell.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.2a5.6 5.6 0 0 0-5.6 5.6v3.5L4.6 15.6a.9.9 0 0 0 .8 1.3h13.2a.9.9 0 0 0 .8-1.3l-1.8-3.3V8.8A5.6 5.6 0 0 0 12 3.2z" fill="currentColor"/><path d="M9.6 18.6a2.5 2.5 0 0 0 4.8 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>'
+    + '<span class="wn-t2">알림</span><span class="wn-bd" hidden></span>';
+  var bd = bell.lastChild;
+  var tb0 = nav.querySelector('.wn-tb:not(#emb-pick-btn)') || first;   // '담기' 단추(embed.js)가 먼저 들어와 있어도 그 뒤, 검정 배경 단추 앞
+  tb0.parentNode.insertBefore(bell, tb0);
+
+  // 창
+  var box = document.createElement('div'); box.id = 'wn-inbox'; box.className = 'wn-ib'; box.hidden = true;
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '알림'); box.tabIndex = -1;
+  document.body.appendChild(box);
+
+  var S = { open: false, items: [], total: 0, more: false, loading: false, err: '', seen0: 0, kind: 'all', sys: '', kk: false, q: '', n: 150, ex: {} };
+
+  function badge(n, halt) {
+    n = +n || 0;
+    bd.hidden = !(n > 0); bd.textContent = n > 99 ? '99+' : String(n);
+    bd.className = 'wn-bd' + (halt > 0 ? ' wn-bd-h' : '');
+    bell.title = n > 0 ? '알림 — 새 글 ' + n + '통' + (halt > 0 ? '(멈춤·위험 ' + halt + ')' : '') : '알림 — 카카오톡으로 가던 글이 여기 모입니다';
+    bell.setAttribute('aria-label', n > 0 ? '알림, 새 글 ' + n + '통' : '알림');
+  }
+  function headCache() { try { var c = JSON.parse(lsGet(K_HEAD) || 'null'); return c && typeof c === 'object' ? c : null; } catch (e) { return null; } }
+  function head(force) {
+    if (S.open) return;
+    var s = seen(), c = headCache(), now = Date.now();
+    if (!force && c && c.since === s && now - c.at < 120000) { badge(c.n, c.halt); return; }
+    fetch(API + '?head=1&since=' + s, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.ok) return;
+      lsSet(K_HEAD, JSON.stringify({ at: Date.now(), since: s, n: j.n, halt: j.halt, last: j.last }));
+      if (!S.open) badge(j.n, j.halt);
+    }).catch(function () { });
+  }
+
+  function match(it, skipKind) {
+    if (!skipKind && S.kind !== 'all' && TAB_OF[it.kind] !== S.kind) return false;
+    if (S.sys && it.sys !== S.sys) return false;
+    if (S.kk && !(it.k === 1 || it.k === 2)) return false;
+    if (S.q) { var q = S.q.toLowerCase(); if ((it.text + ' ' + it.sys).toLowerCase().indexOf(q) < 0) return false; }
+    return true;
+  }
+  function draw() {
+    var its = S.items, i, it;
+    var cnt = { all: 0 }, newc = { all: 0 }, sysc = {}, sysOrder = [];
+    for (i = 0; i < its.length; i++) {
+      it = its[i];
+      if (!sysc[it.sys]) { sysc[it.sys] = 0; sysOrder.push(it.sys); }
+      sysc[it.sys]++;
+      if (!match(it, true)) continue;
+      var tb = TAB_OF[it.kind] || 'board';
+      cnt.all++; cnt[tb] = (cnt[tb] || 0) + 1;
+      if (it.t > S.seen0) { newc.all++; newc[tb] = (newc[tb] || 0) + 1; }
+    }
+    sysOrder.sort(function (a, b) { return sysc[b] - sysc[a] || (a < b ? -1 : 1); });
+    var h = '<div class="wn-ib-h"><b>알림</b><span class="wn-ib-c">' + (S.loading && !its.length ? '불러오는 중…' : (newc.all ? '새 글 ' + newc.all + ' · ' : '') + '모두 ' + its.length + '통' + (S.more ? '(최근 것만)' : '')) + '</span>'
+      + '<button type="button" class="wn-ib-hb" data-a="reload" title="새로 고침" aria-label="새로 고침"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
+      + '<button type="button" class="wn-ib-hb" data-a="close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></button></div>';
+    h += '<div class="wn-ib-tabs" role="tablist" aria-label="종류">';
+    for (i = 0; i < TABS.length; i++) {
+      var k = TABS[i][0], c = cnt[k] || 0;
+      h += '<button type="button" role="tab" class="wn-ib-tab' + (c ? '' : ' wn-z') + (k === 'halt' && (newc.halt || 0) > 0 ? ' wn-th' : '') + '" data-k="' + k + '" aria-selected="' + (S.kind === k ? 'true' : 'false') + '">' + TABS[i][1] + '<i>' + c + '</i></button>';
+    }
+    h += '</div><div class="wn-ib-tools"><select data-f="sys" aria-label="판 고르기"><option value="">모든 판</option>';
+    for (i = 0; i < sysOrder.length; i++) h += '<option value="' + esc(sysOrder[i]) + '"' + (S.sys === sysOrder[i] ? ' selected' : '') + '>' + esc(sysOrder[i]) + ' ' + sysc[sysOrder[i]] + '</option>';
+    h += '</select><label class="wn-ib-ck"><input type="checkbox" data-f="kk"' + (S.kk ? ' checked' : '') + '>카톡 간 것만</label>'
+      + '<input type="search" data-f="q" placeholder="글에서 찾기" aria-label="글에서 찾기" value="' + esc(S.q) + '" autocomplete="off"></div>';
+    h += '<div class="wn-ib-list" tabindex="-1">';
+    var shown = 0, day = '', today = kd(Date.now()).key, yest = kd(Date.now() - 864e5).key, dayCnt = {};
+    for (i = 0; i < its.length; i++) if (match(its[i])) { var kk0 = kd(its[i].t).key; dayCnt[kk0] = (dayCnt[kk0] || 0) + 1; }
+    for (i = 0; i < its.length; i++) {
+      it = its[i]; if (!match(it)) continue;
+      var d = kd(it.t);
+      if (d.key !== day) {
+        day = d.key;
+        h += '<div class="wn-ib-day">' + (day === today ? '오늘 · ' : day === yest ? '어제 · ' : '') + d.m + '/' + d.d + '(' + d.w + ')<i>' + dayCnt[day] + '통</i></div>';
+      }
+      shown++;
+      var sub = SUB[it.kind + ':' + it.sub] || '', lk = linkOf(it.link), isNew = it.t > S.seen0;
+      var long = it.text.length > 330 || it.text.split('\n').length > 6, open = !!S.ex[it.id];
+      h += '<div class="wn-ii wn-k-' + esc(it.kind) + (isNew ? ' wn-new' : '') + '"><div class="wn-im"><span class="wn-tm">' + d.hm + '</span><span class="wn-sy">' + esc(it.sys) + '</span>'
+        + '<span class="wn-kd' + (sub ? ' wn-s' : '') + '">' + esc(sub || KIND[it.kind] || '그 밖') + '</span>'
+        + (it.k === 1 ? '<span class="wn-kk" title="카카오톡으로도 보냄">카톡</span>' : it.k === 2 ? '<span class="wn-kk wn-kf" title="카카오톡으로 보내려 했으나 실패">카톡 실패</span>' : it.k === 3 ? '<span class="wn-kk wn-kf" title="카카오톡 대상이지만 하루 한도로 보내지 않음">카톡 한도</span>' : '')
+        + (isNew ? '<span class="wn-nw">새 글</span>' : '')
+        + (lk ? '<a class="wn-go" href="' + esc(lk.href) + '"' + (lk.ext ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + (lk.ext ? '자료 열기' : '판 열기') + '</a>' : '')
+        + '</div><p class="wn-tx' + (long && !open ? ' wn-cl' : '') + '">' + esc(it.text) + '</p>'
+        + (long ? '<button type="button" class="wn-mo" data-a="ex" data-id="' + esc(it.id) + '">' + (open ? '접기' : '더 보기') + '</button>' : '') + '</div>';
+    }
+    if (!shown) h += '<div class="wn-ib-e">' + (S.loading ? '불러오는 중…' : S.err ? esc(S.err) : its.length ? '고른 조건에 맞는 글이 없습니다.' : '아직 알림이 없습니다.') + '</div>';
+    h += '</div><div class="wn-ib-f"><span>카카오톡은 모의투자 통과·매일 결과, 수집 멈춤·해결 못 함·멈출 위험, 직접 켠 목표가만 갑니다. 시각은 한국 시각.</span>'
+      + (S.more ? '<button type="button" class="wn-ib-hb" data-a="more">지난 글 더</button>' : '') + '</div>';
+    // 다시 그릴 때 찾기 칸의 글자 자리·목록 밀린 자리를 지킨다
+    var act = document.activeElement, isQ = act && act.getAttribute && act.getAttribute('data-f') === 'q', pos = isQ ? act.selectionStart : 0;
+    var lst = box.querySelector('.wn-ib-list'), sc = lst ? lst.scrollTop : 0, tabs = box.querySelector('.wn-ib-tabs'), tsc = tabs ? tabs.scrollLeft : 0;
+    box.className = 'wn-ib' + (light() ? ' wn-ib-lt' : '');
+    box.innerHTML = h;
+    lst = box.querySelector('.wn-ib-list'); if (lst && draw.keep) lst.scrollTop = sc;
+    tabs = box.querySelector('.wn-ib-tabs'); if (tabs) tabs.scrollLeft = tsc;
+    if (isQ) { var qi = box.querySelector('[data-f="q"]'); if (qi) { qi.focus(); try { qi.setSelectionRange(pos, pos); } catch (e) { } } }
+    draw.keep = false;
+  }
+  function place() {
+    if (window.innerWidth <= 640) { box.style.top = ''; box.style.maxHeight = ''; return; }
+    var r = nav.getBoundingClientRect(), top = Math.round(Math.max(8, Math.min(r.bottom + 6, window.innerHeight * 0.3)));
+    box.style.top = top + 'px'; box.style.maxHeight = Math.max(260, window.innerHeight - top - 12) + 'px';
+  }
+  function load(n) {
+    S.loading = true; S.err = ''; S.n = n; draw.keep = true; draw();
+    fetch(API + '?n=' + n, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+      if (r.status === 401) throw new Error('login');
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }).then(function (j) {
+      S.loading = false;
+      if (!j || !j.ok || !Array.isArray(j.items)) { S.err = '알림함을 읽지 못했습니다. 잠시 뒤 새로 고침을 눌러 주세요.'; draw.keep = true; draw(); return; }
+      S.items = j.items; S.total = j.total || j.items.length; S.more = !!j.more;
+      if (j.items.length) { var lt = j.items[0].t; if (lt > seen()) lsSet(K_SEEN, String(lt)); }
+      lsSet(K_HEAD, JSON.stringify({ at: Date.now(), since: seen(), n: 0, halt: 0, last: j.items.length ? j.items[0].t : 0 }));
+      badge(0, 0); draw.keep = true; draw();
+    }).catch(function (e) {
+      S.loading = false;
+      S.err = e && e.message === 'login' ? '로그인이 끝났습니다. 화면을 새로 고쳐 다시 로그인해 주세요.' : '알림함을 읽지 못했습니다. 잠시 뒤 새로 고침을 눌러 주세요.';
+      draw.keep = true; draw();
+    });
+  }
+  function openBox() {
+    if (S.open) return;
+    S.open = true; S.seen0 = seen(); S.ex = {};
+    bell.setAttribute('aria-expanded', 'true'); bell.setAttribute('aria-pressed', 'true');
+    box.hidden = false; place(); draw();
+    load(150);
+    try { box.focus({ preventScroll: true }); } catch (e) { }
+  }
+  function closeBox(back) {
+    if (!S.open) return;
+    S.open = false; box.hidden = true;
+    bell.setAttribute('aria-expanded', 'false'); bell.removeAttribute('aria-pressed');
+    if (back) { try { bell.focus({ preventScroll: true }); } catch (e) { } }
+  }
+  bell.addEventListener('click', function () { if (S.open) closeBox(false); else openBox(); });
+  box.addEventListener('click', function (e) {
+    var t = e.target, b = t && t.closest ? t.closest('[data-a],[data-k]') : null;
+    if (!b || !box.contains(b)) return;
+    var a = b.getAttribute('data-a');
+    if (b.hasAttribute('data-k')) { S.kind = b.getAttribute('data-k'); draw(); }
+    else if (a === 'close') closeBox(true);
+    else if (a === 'reload') load(S.n);
+    else if (a === 'more') load(500);
+    else if (a === 'ex') { var id = b.getAttribute('data-id'); S.ex[id] = !S.ex[id]; draw.keep = true; draw(); }
+  });
+  box.addEventListener('change', function (e) {
+    var t = e.target, f = t && t.getAttribute && t.getAttribute('data-f');
+    if (f === 'sys') { S.sys = t.value; draw(); } else if (f === 'kk') { S.kk = !!t.checked; draw(); }
+  });
+  box.addEventListener('input', function (e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-f') === 'q') { S.q = t.value; draw(); } });
+  document.addEventListener('keydown', function (e) { if (S.open && (e.key === 'Escape' || e.key === 'Esc')) { e.stopPropagation(); closeBox(true); } }, true);
+  document.addEventListener('pointerdown', function (e) { if (S.open && !box.contains(e.target) && !bell.contains(e.target)) closeBox(false); }, true);
+  window.addEventListener('resize', function () { if (S.open) place(); });
+  if (window.MutationObserver) new MutationObserver(function () { if (S.open) { draw.keep = true; draw(); } }).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
+  window.addEventListener('storage', function (e) { if (e.key === K_HEAD || e.key === K_SEEN) { var c = headCache(); if (c && !S.open && c.since === seen()) badge(c.n, c.halt); } });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') head(false); });
+  setInterval(function () { if (document.visibilityState === 'visible') head(false); }, 180000);
+  setTimeout(function () { head(false); }, 1200);
+  window.__wnInbox = { open: openBox, close: closeBox, refresh: function () { head(true); } };   // 판이 부를 수 있게(총괄 웹판의 '알림 보기' 등)
+})();
