@@ -1,5 +1,5 @@
 {
- "at": "2026-12-24 23:16",
+ "at": "2026-12-24 23:20",
  "rules": 12,
  "items": [
   {
@@ -14,6 +14,12 @@
    "rule": "weekday-lab",
    "say": "lab-data:notes/2026-12-24.md: 날짜와 요일이 다름 — 12-26(금) → 실제 토요일",
    "since": "2026-12-24 23:16"
+  },
+  {
+   "id": "weekday-main|ops/log.md",
+   "rule": "weekday-main",
+   "say": "ops/log.md: 날짜와 요일이 다름 — 12-26(금) → 실제 토요일",
+   "since": "2026-12-24 23:20"
   }
  ],
  "closed": []
