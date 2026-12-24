@@ -257,6 +257,8 @@ async function sign(env, exp) {   // worker.js 와 같은 방식으로 직접 �
   const g5 = (await (await go(env, '/__gate/inbox?n=500', { headers: ck })).json()).items;
   ok(mk.ok && mk.marked === 1 && g5.find((x) => x.id === idA).k === 1, '카톡 보냄 표시');
   ok((await (await post({ items: [item('넷째')] })).json()).kakao_today === 1, '오늘 카톡 보낸 수');
+  const again = (await (await post({ items: [item('[수집 멈춤] 둘째', { kind: 'halt', sub: 'stop' }), item('넷째'), item('새 글', { k: 2 })] })).json()).res;
+  ok(again[0].fresh === false && again[0].k === 1 && again[1].fresh === false && again[1].k === 0 && again[2].fresh === true && again[2].k === 2, '같은 글이면 그 글의 카톡 표시를 돌려줌(이미 보냈는지)');
 
   // 시험 글은 따로(알림 창에 안 보임)
   const pt = await (await post({ test: true, items: [item('[시험] 경로 확인')] })).json();

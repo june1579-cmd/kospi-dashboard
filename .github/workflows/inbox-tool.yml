@@ -1,0 +1,61 @@
+# 알림 경로 점검·도구(2026-12-24 사용자 지시 "카카오톡으로 오는 모든 메세지를 웹판 오른쪽 상단에 알림 버튼 … 카카오톡으로는 더이상 기존 메세지가 오지 않도록").
+# 모든 알림 글은 kakao_send.py 를 거쳐 웹판 알림함(잠금 관문 /__gate/inbox)으로 가고, 카카오톡은 정해 둔 종류만 간다. 이 워크플로는 그 길이 살아 있는지 본다.
+#  매일 07:53 KST  check — 알림함에 시험 글 넣기·다시 읽기 + 카카오 토큰 갱신 확인(카카오톡은 보내지 않음. 토큰이 연장되면 state/ 에 저장).
+#                  알림함이 고장이면 카카오톡 '멈출 위험' 한 통, 카카오 토큰이 고장이면 알림함에 '멈출 위험' 글 — 고장인 날 하루 한 번.
+#  손 실행          mode=paths(발송 경로 시험 — 시험 칸에만, 카카오톡 없음) · backfill(지난 글 채우기) · say(글 한 통)
+# KRX·한국투자를 부르지 않는다. 한 번에 30초쯤. 설명: SYSTEM.md '알림함' · ops/inbox_tool.py
+name: inbox-tool
+run-name: inbox-tool · ${{ github.event.inputs.mode || 'check' }}
+on:
+  schedule:
+    - cron: '53 22 * * *'    # 07:53 KST 매일
+  workflow_dispatch:
+    inputs:
+      mode: {description: 'check · paths · backfill · say', default: 'check'}
+      days: {description: 'backfill: 며칠 치', default: '14'}
+      kind: {description: 'say: 종류[:세부]', default: ''}
+      text: {description: 'say: 보낼 글', default: ''}
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency:
+      group: dashboard-update     # 카카오 토큰 연장이 다른 알림과 겹치지 않게 같은 줄에 선다
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: ${{ github.event.inputs.mode == 'backfill' && '0' || '1' }}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests cryptography pyyaml
+      - name: 실행
+        id: run
+        env:
+          TZ: Asia/Seoul
+          MODE: ${{ github.event.inputs.mode || 'check' }}
+          DAYS: ${{ github.event.inputs.days || '14' }}
+          KIND: ${{ github.event.inputs.kind }}
+          TEXT: ${{ github.event.inputs.text }}
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+          KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+        run: |
+          git pull -q --rebase || true     # 줄 서 있는 동안 토큰이 연장됐을 수 있다
+          rc=0
+          case "$MODE" in
+            check)    python ops/inbox_tool.py check || rc=$? ;;
+            paths)    python ops/inbox_tool.py paths || rc=$? ;;
+            backfill) python ops/inbox_tool.py backfill --days "$DAYS" || rc=$? ;;
+            say)      python ops/inbox_tool.py say --kind "$KIND" --text "$TEXT" || rc=$? ;;
+            *) echo "모르는 방식: $MODE"; rc=1 ;;
+          esac
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          # 점검에서 걸린 것 알리기(고장인 쪽이 아닌 길로)
+          if [ -s /tmp/inbox_alert_kakao.txt ]; then python kakao_send.py --file /tmp/inbox_alert_kakao.txt --src inbox-tool || echo "알림 실패(위 로그 참고)"; fi
+          if [ -s /tmp/inbox_alert_inbox.txt ]; then python kakao_send.py --file /tmp/inbox_alert_inbox.txt --src inbox-tool || echo "알림 실패(위 로그 참고)"; fi
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          exit $rc

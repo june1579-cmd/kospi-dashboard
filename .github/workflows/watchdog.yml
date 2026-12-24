@@ -65,8 +65,11 @@ jobs:
         run: |
           git pull -q --rebase || true
           F=alerts/watchdog.txt; [ "${{ github.event_name }}" = "push" ] && F=alerts/repair.txt
+          # 2026-12-24 사용자 지시(알림 정리): 모든 글은 웹판 알림함으로, 카카오톡은 수집 멈춤·해결 못 함·멈출 위험(과 그 해결)만.
+          #   감시 글은 watchdog.py 가 통마다 종류를 밝힌다(첫 줄 '!halt:…'). 수리 보고(alerts/repair.txt)도 수리 에이전트가 밝힌 통만 카카오톡으로 간다(REPAIR_AGENT.md).
+          KIND=""; [ "${{ github.event_name }}" = "push" ] || KIND="--kind halt"   # 임시(2026-12-24 오전): watchdog.py 를 고치기 전까지 감시 글은 전처럼 카카오톡으로
           if [ -s "$F" ]; then
-            python kakao_send.py --file "$F" || echo "카카오톡 발송 실패(위 로그 참고)"
+            python kakao_send.py --file "$F" $KIND || echo "발송 실패(위 로그 참고)"
             git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
             git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
           else

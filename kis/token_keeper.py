@@ -92,6 +92,7 @@ def main():
     else:
         lines.append(f'갱신 필요 없음(남은 수명 {left_h:.1f}시간 ≥ {MIN_LEFT_H}시간)')
 
+    fail = list(alert)                                    # 여기까지 쌓인 줄은 갱신 실패·보관 실패(아래 대체 발급 안내와 나눔 — 2026-12-24 알림 규칙)
     if is_main:                                           # 지난 24시간 대체 발급 모아 알리기(06:10 칸 하루 한 번)
         doc2, _ = V.read()
         since = t - dt.timedelta(hours=24)
@@ -105,7 +106,11 @@ def main():
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f: f.write('### 한국투자 토큰 보관함\n\n' + '\n'.join('- ' + x for x in lines) + '\n')
     if alert and a.alert:
         Path(a.alert).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.alert).write_text('[한국투자 토큰 보관함]\n' + '\n'.join(alert) + '\n(평소에는 매일 06:10 한 번만 받습니다. 운영 점검 웹판 · Actions kis-token 기록 참고)\n', encoding='utf-8')
+        # 2026-12-24 사용자 지시(알림 정리): 갱신 실패·보관 실패는 '멈출 위험'이라 카카오톡으로도 간다(첫 줄 !halt:risk — kakao_send.py 가 읽고 그 줄은 보내지 않음).
+        #   대체 발급 안내만 있을 때는 종류를 밝히지 않아 웹판 알림함에만 남는다. 실패 줄을 앞에 둔다(카카오톡은 200자까지만 나감).
+        info = [x for x in alert if x not in fail]
+        head = '!halt:risk\n[멈출 위험 · 한국투자 토큰]\n' if fail else '[한국투자 토큰 보관함]\n'
+        Path(a.alert).write_text(head + '\n'.join(fail + info) + '\n(평소에는 매일 06:10 한 번만 받습니다. 총괄 웹판 · Actions kis-token 기록 참고)\n', encoding='utf-8')
     return rc
 
 

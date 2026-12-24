@@ -33,7 +33,7 @@ const WIN_S = 900;              // 틀린 시도 셈 칸(15분)
 const LIM_IP = 5;               // 한 주소: 지금 칸 + 직전 칸 합
 const LIM_ALL = 30;             // 전체: 지금 칸 + 직전 칸 합
 const FAIL_MS = 800;            // 틀린 답 늦추기
-const VERSION = '2026-12-24.1';
+const VERSION = '2026-12-24.2';
 const OLD_ORIGIN = 'https://june1579-cmd.github.io';
 
 const te = new TextEncoder();
@@ -294,12 +294,12 @@ async function inboxPost(req, env) {
     }
   } catch (e) { /* 되살리기는 되는 만큼만 */ }
 
-  const add = [], res = [];                         // res: 보낸 순서대로 {id, fresh} | null — fresh 가 false 면 오늘 이미 받은 같은 글
+  const add = [], res = [];                         // res: 보낸 순서대로 {id, fresh, k} | null — fresh 가 false 면 오늘 이미 받은 같은 글(k = 그 글의 카톡 표시: 1 이면 이미 보냄)
   for (const it of all) {
     if (!it) { res.push(null); continue; }
-    const dup = agg.items.some((x) => x.id === it.id) || add.some((x) => x.id === it.id);
-    res.push({ id: it.id, fresh: !dup });
-    if (!dup) add.push(it);
+    const was = agg.items.find((x) => x.id === it.id) || add.find((x) => x.id === it.id);
+    res.push({ id: it.id, fresh: !was, k: was ? (was.k || 0) : it.k });
+    if (!was) add.push(it);
   }
   const kst0 = Date.parse(day + 'T00:00:00+09:00');
   const kakaoToday = agg.items.filter((x) => x.k === 1 && x.t >= kst0).length;

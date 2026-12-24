@@ -551,7 +551,8 @@
     "ops-hub-deploy",
     "bestfit",
     "branch-clean",
-    "web-gate"
+    "web-gate",
+    "inbox-tool"
    ],
    "claude_tasks": [
     "수리 에이전트",
