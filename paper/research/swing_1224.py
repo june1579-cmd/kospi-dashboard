@@ -281,10 +281,11 @@ UPK, DNK = flags(legsK); UPS, DNS = flags(legsS)
 
 # ───────────────────────── A. 일 단위 패턴 ─────────────────────────
 PAT = []
+SINK = [PAT]                                      # add() 가 적는 묶음(덧붙임 3 에서 '전날 14:30~15:35 창' 묶음으로 잠깐 바꿈)
 
 
 def add(key, when, kind, src, name, arr, pre=True, mech=False):
-    PAT.append(dict(key=key, when=when, kind=kind, src=src, name=name, arr=np.asarray(arr, float), pre=pre, mech=mech))
+    SINK[0].append(dict(key=key, when=when, kind=kind, src=src, name=name, arr=np.asarray(arr, float), pre=pre, mech=mech))
 
 
 def B(cond, *vals):
@@ -522,7 +523,8 @@ def judge(r):
     r['verdict'] = ('뚜렷(앞·뒤 모두)' if ok else '한쪽 반년만') + ('' if more else ' · 덜 나타남')
 
 
-def evaluate(tname, UP, DN, valid):
+def evaluate(tname, UP, DN, valid, pats=None, layer='1년 · 일 단위 창'):
+    pats = PAT if pats is None else pats
     half, *hd = halves(valid); rows = []
     NORM = valid & ~UP & ~DN
     # 덧붙임(결과를 본 뒤): '전날에도 3% 다리'가 가장 큰 공통 패턴이라, 전날이 조용했던 날과 흔들린 날로 나눠 조건이 따로도 다리 비율을 바꾸는지 봄
@@ -532,13 +534,13 @@ def evaluate(tname, UP, DN, valid):
         ev = EV & valid; only = ev & ~OP; oonly = OP & valid & ~EV
         strat[dname] = dict(quiet_days=int(QT.sum()), quiet_legs=int((QT & ev).sum()), shaky_days=int(VT.sum()), shaky_legs=int((VT & ev).sum()))
         out = []
-        for p in PAT:
+        for p in pats:
             a = p['arr']; av = valid & ~np.isnan(a); hit = av & (a == 1)
             kn = lambda m: (int((m & hit).sum()), int((m & av).sum()))
             k_ev, n_ev = kn(ev); k_no, n_no = kn(NORM); k_on, n_on = kn(only); k_op, n_op = kn(oonly)
             h = [(kn(ev & (half == x)), kn(NORM & (half == x))) for x in (0, 1)]
             pe, pn = div(k_ev, n_ev), div(k_no, n_no)
-            r = dict(target=tname, dir=dname, layer='1년 · 일 단위 창', when=p['when'], kind=p['kind'], src=p['src'], name=p['name'], key=p['key'], pre=p['pre'], mech=p['mech'],
+            r = dict(target=tname, dir=dname, layer=layer, when=p['when'], kind=p['kind'], src=p['src'], name=p['name'], key=p['key'], pre=p['pre'], mech=p['mech'],
                      k_ev=k_ev, n_ev=n_ev, p_ev=pe, k_no=k_no, n_no=n_no, p_no=pn, ratio=ratio(pe, pn),
                      pval=fisher(k_ev, n_ev - k_ev, k_no, n_no - k_no),
                      k_ev_h1=h[0][0][0], n_ev_h1=h[0][0][1], k_no_h1=h[0][1][0], n_no_h1=h[0][1][1],
@@ -806,6 +808,100 @@ if A.flow:
                     RECENT.append(dict(target=tname, dir=dname, when=wn, src=lab, name=nm, k_ev=int(k), n_ev=int(a_[2]), p_ev=div(k, a_[2]),
                                        k_no=int(kc_), n_no=int(a_[5]), p_no=div(kc_, a_[5])))
 
+
+# ───────────────────────── E. 전날 14:30~15:35 창(사용자 뒤이은 요청 — 덧붙임 3) ─────────────────────────
+# 선물은 14:30~15:34 1분봉(선물 연속 거래가 끝나는 15:35 까지). 현물(KODEX 200·삼성전자)은 14:30~15:19 1분봉 + 15:30 종가 봉 —
+# 15:20~15:30 은 종가 동시호가라 분봉이 없고 15:30~15:35 현물 분봉은 1년치가 없다(확인 불가). 묶음을 따로 두어 앞 줄들의 판정은 건드리지 않는다.
+PAT2 = []; SINK[0] = PAT2
+CWL = '1년 · 전날 14:30~15:35 창'
+FA_, FB_ = 870 - FM0, 934 - FM0                  # 선물 14:30~15:34 → 열 345..409
+KA_, KB_ = 870 - M0, 919 - M0                    # 현물 14:30~15:19 → 열 330..379
+WW = '전날 14:30~15:35 전체'
+r_, v_, b_ = W(FG, FA_, FB_); lab_ = FL + ' 14:30~15:34'
+add_price('cw.F', WW, lab_, r_, (0.003, 0.007), k=1); add_vol('cw.F', WW, lab_, v_, k=1); add_bal('cw.F', WW, lab_, b_, k=1)
+for tag, lab, G, aP, aV, th in (('cw.K', KL, KG, kA, kAv, (0.003, 0.007)), ('cw.S', SL, SG, sA, sAv, (0.005, 0.01))):
+    o0 = first_open(G, KA_, KA_ + 4)
+    _, vc_, bc_ = W(G, KA_, KB_)
+    add_price(tag, WW, lab + ' 14:30 시가→15:30 종가', aP / o0 - 1, th, k=1)
+    add_vol(tag, WW, lab + ' 14:30~15:19 + 종가 동시호가', vc_ + aV, k=1)
+    add_bal(tag, WW, lab + ' 14:30~15:19', bc_, k=1)
+
+
+def bucket_pats(tag, lab, G, a0, nb, base_m, pth, cth):
+    o0 = first_open(G, a0, a0 + 4)
+    for bi in range(nb):
+        a, b = a0 + 5 * bi, a0 + 5 * bi + 4
+        m = base_m + 5 * bi; wn = f'전날 {hm(m)}~{hm(m + 4)}'
+        r, v, bl = W(G, a, b)
+        rs, rv, bs = sh(r), sh(rel(v)), sh(bl)
+        cum = sh(last_valid(G, a, b) / o0 - 1)
+        add(f'{tag}.{bi}.up', wn, '가격', lab, '올랐다(0% 초과)', B(rs > 0, rs)); add(f'{tag}.{bi}.dn', wn, '가격', lab, '내렸다(0% 미만)', B(rs < 0, rs))
+        add(f'{tag}.{bi}.up1', wn, '가격', lab, f'+{pc(pth)} 이상 올랐다', B(rs >= pth, rs)); add(f'{tag}.{bi}.dn1', wn, '가격', lab, f'−{pc(pth)} 이하로 내렸다', B(rs <= -pth, rs))
+        add(f'{tag}.{bi}.v15', wn, '거래량', lab, '거래량이 평소의 1.5배 이상', B(rv >= 1.5, rv)); add(f'{tag}.{bi}.v20', wn, '거래량', lab, '거래량이 평소의 2배 이상', B(rv >= 2.0, rv))
+        add(f'{tag}.{bi}.bp', wn, '거래량 방향', lab, '오른 분에 실린 거래량이 20%p 이상 더 많음', B(bs >= 0.2, bs)); add(f'{tag}.{bi}.bm', wn, '거래량 방향', lab, '내린 분에 실린 거래량이 20%p 이상 더 많음', B(bs <= -0.2, bs))
+        add(f'{tag}.{bi}.c+', wn, '가격(14:30부터 누적)', lab, f'14:30 부터 이 칸 끝까지 +{pc(cth)} 이상', B(cum >= cth, cum))
+        add(f'{tag}.{bi}.c-', wn, '가격(14:30부터 누적)', lab, f'14:30 부터 이 칸 끝까지 −{pc(cth)} 이하', B(cum <= -cth, cum))
+
+
+bucket_pats('cb.F', FL, FG, FA_, 13, 870, 0.0015, 0.003)
+bucket_pats('cb.K', KL, KG, KA_, 10, 870, 0.0015, 0.003)
+bucket_pats('cb.S', SL, SG, KA_, 10, 870, 0.002, 0.005)
+wn_ = '전날 15:20~15:30 종가 동시호가'
+for tag, lab, aP, aV, lastc, t in (('ca.K', KL, kA, kAv, kLast, 0.0015), ('ca.S', SL, sA, sAv, sLast, 0.002)):
+    mv = sh(aP / lastc - 1); rv = sh(rel(aV))
+    add(tag + '.up', wn_, '가격', lab, '종가가 15:19 값보다 높았다', B(mv > 0, mv)); add(tag + '.dn', wn_, '가격', lab, '종가가 15:19 값보다 낮았다', B(mv < 0, mv))
+    add(tag + '.up1', wn_, '가격', lab, f'종가가 15:19 값보다 +{pc(t)} 이상', B(mv >= t, mv)); add(tag + '.dn1', wn_, '가격', lab, f'종가가 15:19 값보다 −{pc(t)} 이하', B(mv <= -t, mv))
+    add(tag + '.v15', wn_, '거래량', lab, '종가 동시호가 거래량이 평소의 1.5배 이상', B(rv >= 1.5, rv)); add(tag + '.v20', wn_, '거래량', lab, '종가 동시호가 거래량이 평소의 2배 이상', B(rv >= 2.0, rv))
+assert len({p['key'] for p in PAT2}) == len(PAT2), '14:30~15:35 묶음 패턴 이름 겹침'
+CW = []
+for tname, UP, DN, valid in (('코스피(KODEX 200)', UPK, DNK, validK), ('삼성전자', UPS, DNS, validS)):
+    r_, _ = evaluate(tname, UP, DN, valid, pats=PAT2, layer=CWL); CW += r_
+SINK[0] = PAT
+
+# 1분 단위 흐름(설명용 — 판정 없음): 분마다 다음 날 묶음별 거래량 1.5배 이상 날 수·확률, 배수 가운데 값, 그 분에 내린 날 비율, 14:30 부터 누적 등락 가운데 값
+GRP = [('k_up', UPK & validK), ('k_dn', DNK & validK), ('k_no', validK & ~UPK & ~DNK), ('s_up', UPS & validS), ('s_dn', DNS & validS), ('s_no', validS & ~UPS & ~DNS)]
+CWM = []
+
+
+def minute_rows(lab, G, a0, a1, base_m, aP=None, aV=None, lastc=None):
+    o0 = first_open(G, a0, a0 + 4)
+    items = [(hm(base_m + j - a0), G['v'][:, j], B(G['c'][:, j] < G['o'][:, j], G['c'][:, j], G['o'][:, j]), G['c'][:, j] / o0 - 1) for j in range(a0, a1 + 1)]
+    if aP is not None: items.append(('15:30 종가', aV, B(aP < lastc, aP, lastc), aP / o0 - 1))
+    for mlab, vol, dnc, cum in items:
+        rv, dn_, cm = sh(rel(vol)), sh(dnc), sh(cum)
+        row = dict(src=lab, minute=mlab)
+        for gn, gm in GRP:
+            ok = gm & ~np.isnan(rv); n = int(ok.sum()); k = int((ok & (rv >= 1.5)).sum())
+            okd = gm & ~np.isnan(dn_); okc = gm & ~np.isnan(cm)
+            row.update({f'{gn}_n': n, f'{gn}_k15': k, f'{gn}_p15': div(k, n), f'{gn}_medrv': (float(np.median(rv[ok])) if n else None),
+                        f'{gn}_pdn': div(int((okd & (dn_ == 1)).sum()), int(okd.sum())), f'{gn}_medcum': (float(np.median(cm[okc])) if okc.any() else None)})
+        CWM.append(row)
+
+
+minute_rows(FL, FG, FA_, FB_, 870)
+minute_rows(KL, KG, KA_, KB_, 870, kA, kAv, kLast)
+minute_rows(SL, SG, KA_, KB_, 870, sA, sAv, sLast)
+
+# 최근 분 단위 투자자: 전날 14:30~15:35 전체와 그 안의 네 토막(순매수·순매도 횟수 — 판정 없음)
+CWR = []
+if A.flow:
+    SUBW = [('전날 14:30~15:35 전체', 870, 935), ('전날 14:30~15:00', 870, 900), ('전날 15:00~15:20', 900, 920), ('전날 15:20~15:30(종가 동시호가)', 920, 930), ('전날 15:30~15:35', 930, 935)]
+    for tname, legs, UP, DN, valid in (('코스피(KODEX 200)', legsK, UPK, DNK, validK), ('삼성전자', legsS, UPS, DNS, validS)):
+        normd = [d for d in days[1:] if valid[DI[d]] and not UP[DI[d]] and not DN[DI[d]] and days[DI[d] - 1] in FD]
+        for dname, dkey in (('상승', 'up'), ('하락', 'dn')):
+            evd = [e['date'] for e in legs if e['dir'] == dkey and e['i'] > 0 and days[e['i'] - 1] in FD]
+            for wn, m0, m1 in SUBW:
+                for f, c, lab in SER:
+                    if c == 'prog_kospi_nxt': continue
+                    ev_v = [x for x in (net(days[DI[d] - 1], f, c, m0, m1) for d in evd) if x is not None]
+                    no_v = [x for x in (net(days[DI[d] - 1], f, c, m0, m1) for d in normd) if x is not None]
+                    if not ev_v: continue
+                    for nm, sg_ in (('순매수', 1), ('순매도', -1)):
+                        k = sum(1 for x in ev_v if sg_ * x > 0); kn = sum(1 for x in no_v if sg_ * x > 0)
+                        CWR.append(dict(target=tname, dir=dname, when=wn, src=lab, name=nm, k_ev=k, n_ev=len(ev_v), p_ev=div(k, len(ev_v)), k_no=kn, n_no=len(no_v), p_no=div(kn, len(no_v)),
+                                        med_ev=float(np.median(ev_v)), med_no=(float(np.median(no_v)) if no_v else None)))
+            RSUM[f'{tname}/{dname}/전날창'] = dict(n_event_days_with_prev_flow=len(evd), n_normal_days_with_prev_flow=len(normd))
+
 # ───────────────────────── 저장 ─────────────────────────
 def clean(v):
     if isinstance(v, (np.floating, float)): return None if (np.isnan(v)) else (1e9 if np.isinf(v) else float(v))
@@ -817,6 +913,9 @@ def clean(v):
 pd.DataFrame([{k: clean(v) for k, v in r.items()} for r in ROWS]).to_csv(f'{A.out}/patterns.csv', index=False, encoding='utf-8')
 pd.DataFrame(COMBO).to_csv(f'{A.out}/combos.csv', index=False, encoding='utf-8')
 pd.DataFrame(RECENT).to_csv(f'{A.out}/recent.csv', index=False, encoding='utf-8')
+pd.DataFrame([{k: clean(v) for k, v in r.items()} for r in CW]).to_csv(f'{A.out}/closewin_patterns.csv', index=False, encoding='utf-8')
+pd.DataFrame(CWM).to_csv(f'{A.out}/closewin_minutes.csv', index=False, encoding='utf-8')
+pd.DataFrame(CWR).to_csv(f'{A.out}/closewin_recent.csv', index=False, encoding='utf-8')
 EV = []
 for tname, legs, close in (('코스피(KODEX 200)', legsK, kClose), ('삼성전자', legsS, sClose)):
     for e in legs:
@@ -829,6 +928,7 @@ day_tab.to_csv(f'{A.out}/days.csv', index=False)
 vc = pd.Series([r['verdict'] for r in ROWS]).value_counts().to_dict()
 json.dump(dict(id='S-1224', made=pd.Timestamp.now(tz='Asia/Seoul').strftime('%Y-%m-%d %H:%M KST'), until=TODAY, threshold=TH, n_patterns_day=len(PAT), n_rows=len(ROWS),
                n_combo=len(COMBO), n_recent=len(RECENT), targets=SUM, verdicts=vc, recent=RSUM, notes=NOTE, sec=round(time.time() - T0, 1),
+               close_window=dict(n_patterns=len(PAT2), n_rows=len(CW), verdicts=pd.Series([r['verdict'] for r in CW]).value_counts().to_dict(), n_minutes=len(CWM), n_recent=len(CWR)),
                versions=dict(python=sys.version.split()[0], pandas=pd.__version__, numpy=np.__version__)),
           open(f'{A.out}/summary.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print(json.dumps(dict(targets=SUM, verdicts=vc, rows=len(ROWS), combo=len(COMBO), recent=len(RECENT), notes=NOTE, sec=round(time.time() - T0, 1)), ensure_ascii=False, indent=1))
