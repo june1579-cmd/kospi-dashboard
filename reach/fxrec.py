@@ -54,9 +54,10 @@ def load_prod(timeout=20):
         for nm in z.namelist():
             for ln in z.read(nm).decode('cp949', 'replace').splitlines():
                 f = ln.split('|')
-                if len(f) < 10: continue
-                code, nmx, u = f[1].strip(), f[3], f[8].strip()
-                if len(code) == 6 and code[0] == 'A' and ' F 2' in nmx and len(u) == 6 and u.isdigit(): got.setdefault(u, code[1:3])
+                if len(f) < 9: continue
+                # 2026-12-25 기초 종목 코드는 여덟 번째 칸(전에는 열 칸짜리로 보고 아홉 번째 = 종목 이름을 읽어 늘 0종목 → 저장된 표로만 돌았음). 칸이 하나 밀려도 읽게 뒤 세 칸에서 찾음
+                code, nmx, u = f[1].strip(), f[3], next((x.strip() for x in f[6:9] if len(x.strip()) == 6 and x.strip().isalnum() and x.strip()[0].isdigit()), '')
+                if len(code) == 6 and code[0] == 'A' and ' F 2' in nmx and u: got.setdefault(u, code[1:3])
         if len(got) > 50: return {**PROD, **got}, f'마스터 {len(got)}종목'
         return dict(PROD), f'마스터 줄이 적음({len(got)}) — 저장된 표'
     except Exception as e:
