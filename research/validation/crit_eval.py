@@ -170,7 +170,11 @@ def main():
         return dict(total=round(safe + ret + ind + 20 * min(sh), 1), safe=round(safe, 1), ret=round(ret, 1), ind=round(ind, 1), cons=round(20 * min(sh), 1),
                     ic_safe=round(m[0], 3), ic_ret=round(m[1], 3), ic_ind=round(m[2], 3), n=len(P))
     RT = {u: {g: rating(a, u, lambda t, u=u: score(t, u, KEYS[u])) for g, a in GRP.items()} for u in LST}
-    save('rating', RT)
+    for vn, (u0, uu) in VAR.items():       # 조건만 바꾼 명단의 평점(점수식은 그대로, 대상 안의 순서를 잰다)
+        for t in FULL:
+            ix = DATA[t]['U'][uu]; o = DATA[t]['O'].iloc[ix]; OR[(t, uu)] = np.column_stack([o.fwd_mdd.values, o.fwd_ex.values, -o.fwd_beta.values])
+        RT[vn] = {g: rating(a, uu, lambda t, uu=uu, u0=u0: score(t, uu, KEYS[u0])) for g, a in GRP.items()}
+    save('rating', RT); log('평점(조건만 바꿈)', {v: RT[v]['check']['total'] for v in VAR})
     for u in LST: log('평점', LAB[u], {g: RT[u][g]['total'] for g in GRP}, RT[u]['check'])
 
     # 2) 상위 N종목 결과
@@ -186,6 +190,9 @@ def main():
             for t in DATA:
                 idx = top(t, uu, KEYS[u], N)
                 if len(idx): per.append(dict(list=vn, N=N, anchor=str(t.date()), weeks=DATA[t]['wk'], n_univ=len(DATA[t]['U'][uu]), **run(t, idx)))
+    for t in DATA:                         # 앞 조건 100종목을 남기고 새 조건 100종목을 더한 명단(2026-12-24 실제 적용한 꼴)
+        idx = np.union1d(top(t, 'd1', KEYS['d1'], 100), top(t, 'd1_1y', KEYS['d1'], 100))
+        per.append(dict(list='d1_union', N=100, anchor=str(t.date()), weeks=DATA[t]['wk'], n_univ=len(DATA[t]['U']['d1_1y']), **run(t, idx)))
     for nm, u in (('univ_st', 'st'), ('univ_sc', 'sc'), ('univ_d1', 'd1'), ('all', 'all')):
         for t in DATA: per.append(dict(list=nm, N=0, anchor=str(t.date()), weeks=DATA[t]['wk'], n_univ=len(DATA[t]['U'][u]), **run(t, DATA[t]['U'][u])))
     for t in DATA:
@@ -202,11 +209,11 @@ def main():
         log(g, {k: (round(v['ret'] * 100, 1), round(v['mdd'] * 100, 1), round(v['beta'], 2)) for k, v in RES[g].items() if k.endswith('_100') or k.endswith('_0')})
 
     # 3) 오른 해/내린 해, 이긴 횟수, 겹치지 않는 8년
-    X = {l: per[(per.list == l) & (per.N == n)].set_index('anchor') for l, n in [('st', 100), ('sc', 100), ('d1', 100), ('all', 0), ('kospi', 0), ('half', 0)] + [(v, 100) for v in VAR]}
+    X = {l: per[(per.list == l) & (per.N == n)].set_index('anchor') for l, n in [('st', 100), ('sc', 100), ('d1', 100), ('all', 0), ('kospi', 0), ('half', 0), ('d1_union', 100)] + [(v, 100) for v in VAR]}
     WIN = {}
     for g, a in {**GRP, 'q3': Q3}.items():
         ks = [str(t.date()) for t in a]; K = X['kospi'].loc[ks]; AL = X['all'].loc[ks]; o = {'n': len(ks), 'n_up': int((K.ret > 0).sum())}
-        for u in LST + tuple(VAR):
+        for u in LST + tuple(VAR) + ('d1_union',):
             Y = X[u].loc[ks]; up = K.ret > 0
             o[u] = dict(beat_kospi=int((Y.ret > K.ret).sum()), beat_all=int((Y.ret > AL.ret).sum()), mdd_kospi=int((Y.mdd > K.mdd).sum()), mdd_all=int((Y.mdd > AL.mdd).sum()), pos=int((Y.ret > 0).sum()),
                         up_ret=float(Y.ret[up].mean()), dn_ret=float(Y.ret[~up].mean()) if (~up).any() else None, up_beat=int((Y.ret > K.ret)[up].sum()), dn_beat=int((Y.ret > K.ret)[~up].sum()))
@@ -253,10 +260,12 @@ def main():
             if len(UU) < 20: continue
             o_ = order(pctl(UU, KEYS[u]).mean(1))
             for N in (20, 100): y = ra.reindex(UU.index[o_[:N]]); row[f'{vn}_{N}'] = y.mean(); row[f'{vn}_{N}_beat'] = (y > kr).mean()
+        ix2 = [UU.index[order(pctl(UU, KEYS['d1']).mean(1))[:100]] for UU in (F[U[k].reindex(F.index).fillna(False)] for k in ('d1', 'd1_1y')) if len(UU) >= 20]
+        y = ra.reindex(ix2[0].union(ix2[1]) if len(ix2) == 2 else ix2[0]); row['d1_union_100'] = y.mean(); row['d1_union_n'] = len(y); row['d1_union_100_beat'] = (y > kr).mean()
         rows.append(row)
     EP = pd.DataFrame(rows); EP.to_csv(os.path.join(OUT, 'crash22.csv'), index=False); E = EP[~EP.extra]
     log('급락', len(E), '번 평균: 코스피', round(E.kospi.mean() * 100, 1), '전체', round(E['all'].mean() * 100, 1), {u: (round(E[u + '_100'].mean() * 100, 1), int((E[u + '_100'] > E.kospi).sum()), int((E[u + '_100'] > E['all']).sum())) for u in LST})
-    log('급락(조건 바꾼 명단)', {v: (round(E[v + '_100'].mean() * 100, 1), int((E[v + '_100'] > E.kospi).sum()), int((E[v + '_100'] > E['all']).sum())) for v in VAR})
+    log('급락(조건 바꾼 명단)', {v: (round(E[v + '_100'].mean() * 100, 1), int((E[v + '_100'] > E.kospi).sum()), int((E[v + '_100'] > E['all']).sum())) for v in tuple(VAR) + ('d1_union',)})
     # 급락 두 번(올해) 일별 경로
     DP = {}
     for a, b in (('20260622', '20260730'), ('20260923', last)):

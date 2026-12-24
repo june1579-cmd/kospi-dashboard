@@ -5,7 +5,7 @@
 - raw/snap/SECT_{시장}_{기준일}.csv.gz             : KRX 업종
 pykrx(KRX 로그인)만 쓴다. 비밀값은 출력하지 않는다.
 """
-import os, sys, time, datetime as dt
+import re, os, sys, time, datetime as dt
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(ROOT, 'raw')
@@ -49,6 +49,8 @@ def main():
     ix = krx.get_index_ohlcv_by_date(NB_START, now.strftime('%Y%m%d'), '1001')
     days = list(pd.to_datetime(ix.index).strftime('%Y%m%d'))
     if days and days[-1] == now.strftime('%Y%m%d') and now.hour < 16: days = days[:-1]
+    _mp = os.path.join(ROOT, 'stocks_run.txt'); _pin = re.search(r'asof=(\d{8})', open(_mp).read()) if os.path.exists(_mp) else None
+    if _pin and _pin.group(1) in days: days = days[:days.index(_pin.group(1)) + 1]   # 표식에 기준일이 적혀 있으면 그날까지만(stocks_daily.py 와 같음, 2026-12-24)
     END = days[-1]
     log('기준일', END, '· 거래일', len(days), days[0], '~', END)
     # 업종

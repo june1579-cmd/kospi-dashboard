@@ -4,7 +4,7 @@
 매일 바뀌는 값 (가장 최근 거래일 KRX 종가 기준)
   종가·시총·PBR·PER·배당·외국인 보유율, 공매도 잔고 비중(KRX 공표가 2거래일 늦어 공표된 가장 최근 날),
   올해 수익률(KRX 수정 등락률), 1년·2년 수익률·변동성·베타(KRX 주간 수정 등락률 52·104주), 2년 최대 낙폭(KRX 일별 수정 종가, 조사 기간 시작 직전 종가부터 전고점 대비),
-  방어1 세부 점수 5개·종합·순위(원래 식 그대로, 그날 성장 종목 250개 분포를 백분위 기준으로)
+  방어1 세부 점수 5개·종합·순위(그날 방어1 조건 = 최근 1년 상승 종목 분포를 백분위 기준으로, 2026-12-24 부터)
 고정 값 (11/16 연구 결과)
   세 명단 소속, 안정 순위·점수, 점수 순위(sc_), 급락 기록(rec_rate·n_rec·ret_0622·ret_0923), 2022~2025 수익률,
   흑자 연수·2025 영업이익, 방어1 성장 조건 250종목 구성, 급락 7구간 성적(11/16까지 구간)
@@ -13,7 +13,7 @@
 실행: python stocks_daily.py                 # KRX에서 받아 계산 (GitHub Actions)
       python stocks_daily.py --local 20261116  # 이미 받은 raw/ 자료로 계산만 (점검용)
 """
-import os, sys, json, time, traceback, datetime as dt
+import os, re, sys, json, time, traceback, datetime as dt
 import numpy as np, pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import screen as SCR
@@ -22,7 +22,7 @@ QF = QL.formula()
 import hashlib
 # 계산에 쓰는 코드(이 파일·screen·qv_live·qv)와 식 파일이 바뀌면 같은 날도 다시 계산한다(2026-12-24: screen 등만 고쳐도 다시 계산되게 넓힘).
 _HERE = os.path.dirname(os.path.abspath(__file__))
-CODE_VER = hashlib.sha1(b''.join(open(p, 'rb').read() for p in [os.path.abspath(__file__)] + [os.path.join(_HERE, n) for n in ('screen.py', 'qv_live.py', 'qv.py')] + [QL.FORM] if os.path.exists(p))).hexdigest()[:12]
+CODE_VER = hashlib.sha1(b''.join(open(p, 'rb').read() for p in [os.path.abspath(__file__)] + [os.path.join(_HERE, n) for n in ('screen.py', 'qv_live.py', 'qv.py', os.path.join('ref', 'd1_keep.json'))] + [QL.FORM] if os.path.exists(p))).hexdigest()[:12]
 MODE = 'screen-keep-qv' if any(v.get('adopt') for v in QF.values() if isinstance(v, dict)) else 'screen-keep'
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -187,6 +187,9 @@ def main():
     # 장중에 돌면 오늘 행은 아직 종가가 아니다
     if not LOCAL and ix.index[-1] == now.strftime('%Y%m%d') and now.hour < 16:
         ix = ix.iloc[:-1]
+    # 표식에 asof=YYYYMMDD 가 있으면 그 기준일로 계산(기준만 바꿔 전·후를 견줄 때 씀 — 매일 예약 작업의 표식에는 없음, 2026-12-24)
+    _mp = os.path.join(ROOT, 'stocks_run.txt'); _pin = re.search(r'asof=(\d{8})', open(_mp).read()) if os.path.exists(_mp) else None
+    if not LOCAL and _pin and _pin.group(1) in ix.index: ix = ix[ix.index <= _pin.group(1)]; log('표식에 적힌 기준일로 계산', _pin.group(1))
     days = pd.Index(ix.index)
     END = days[-1]
     log('기준일', END, '· 지수 일수', len(days))
@@ -501,14 +504,16 @@ def main():
     yr25 = static.yr[2025]
     def ytd_of(c):
         m = mk.get(c); return float(YTD[m][c]) if (m and c in YTD[m].index) else None
-    GW = {}
-    for c in A.index:
-        r2, r25, r26 = r2_of(c), yr25.get(c), ytd_of(c)
-        if r2 is None and c in YOUNG:                     # 2024-11-15 뒤 상장: 상장 뒤(있는 기간) 수익률로 판정
-            cl = CL.get(c); fv = cl.first_valid_index() if cl is not None else None
-            r2 = float((cl.iloc[-1] / cl[fv] - 1) * 100) if (fv is not None and cl.index[-1] == END and cl[fv] > 0) else None
-        why = [t for t, ok in (('2년(상장 1~2년이면 상장 뒤) +30% 미만', r2 is not None and r2 >= 30), ('2025년 하락', (r25 is not None and r25 > 0) or (r25 is None and c in YOUNG)), (END[:4] + '년 하락', r26 is not None and r26 > 0)) if not ok]
-        GW[c] = why
+    # 방어 1번 조건(2026-12-24 사용자 승인): '최근 1년 상승' 하나 — 표의 '1년(%)' 칸과 같은 값(최근 52주 KRX 수정 등락률, 이번 주는 기준일까지)이 플러스이고 52주 중 40주 이상 거래.
+    #   전에는 2024-11-15 대비 +30%·2025년 상승·올해 상승 셋이었다. 바꾼 까닭: 2018년 이후 급락 22번 모두에서 앞 조건보다 덜 빠졌고(crit_eval.py 의 d1_1y),
+    #   '올해 상승'을 1월 1일부터 세어 새해 첫 거래일에는 하루 등락으로 명단이 갈리던 문제가 없어진다.
+    def ret1y_of(c):
+        m = mk.get(c)
+        if m is None or c not in W[m].index: return None
+        traded = int((V[m].loc[c].reindex(c52) > 0).sum()) if c in V[m].index else 0
+        return float(((1 + W[m].loc[c].reindex(c52).fillna(0)).prod() - 1) * 100) if traded >= 40 else None
+    R1Y = {c: ret1y_of(c) for c in A.index}
+    GW = {c: ([] if (R1Y[c] is not None and R1Y[c] > 0) else ['최근 1년 하락' if R1Y[c] is not None else '1년 자료 부족']) for c in A.index}
     G0 = [c for c in A.index if not GW[c]]
     CMP = {c: dict(name=str(NAMES.get(c, c)), market='코스피' if mk[c] == 'KOSPI' else '코스닥', sector=static.wics.get(c),
                    profit_years=static.profit(pref_base(c) or c)[0], ret25=yr25.get(c)) for c in G0}
@@ -525,11 +530,13 @@ def main():
         w = W[m].reindex(columns=c13).loc[c] if c in W[m].index else None
         if w is None or int((w == 0).sum()) >= 4: return '거래정지 의심(최근 13주 중 4주 이상 등락 없음)'
         return None
-    log('재선별: 안정 관찰 대상', len(stU), '· 분석 대상', len(A), '· 성장 조건', len(G0))
+    # 조건을 바꾸기 전(2026-12-23) 방어 1번 100종목은 조건 밖이 되어도 빼지 않는다(2026-12-24 사용자 지시 '기존 종목은 제거하지 말고 추가로 진행')
+    KEEP = [c for c in json.load(open(os.path.join(REFD, 'd1_keep.json')))['codes'] if not problem(c)]
+    log('재선별: 안정 관찰 대상', len(stU), '· 분석 대상', len(A), '· 방어1 조건(최근 1년 상승)', len(G0), '· 남기는 기존 종목', len(KEEP))
 
-    # 1) 방어1 세부 점수(원래 식): 성장 조건 종목으로 분포를 만들고, 다른 명단 종목도 같은 기준으로
+    # 1) 방어1 세부 점수(원래 식): 조건을 통과한 종목으로 분포를 만들고, 다른 명단 종목도 같은 기준으로
     X = {}
-    for c in dict.fromkeys(G0 + st100 + sc100 + [c for c in pool if c in mk]):
+    for c in dict.fromkeys(G0 + st100 + sc100 + KEEP + [c for c in pool if c in mk]):
         m = mk[c]; f = d1feat(c, m)
         shd = S[('SHORT', m)]
         x = dict(beta=f.get('beta'), mdd=f.get('mdd'), crash_day_beat=f.get('crash_day_beat'), beats=f.get('beats'), excess_avg=f.get('excess_avg'),
@@ -542,9 +549,10 @@ def main():
             continue
         X[c] = x
     G = [c for c in G0 if c in X]
-    log('방어1 계산 가능: 성장 조건', len(G), '/', len(G0), '· 다른 명단', sum(1 for c in X if c not in CMP))
-    if len(G) < 100:
-        raise RuntimeError(f'방어1 성장 종목 분포가 너무 적음({len(G)})')
+    log('방어1 계산 가능: 조건 통과', len(G), '/', len(G0), '· 다른 명단', sum(1 for c in X if c not in CMP))
+    if len(G) < 30:
+        raise RuntimeError(f'방어1 조건을 통과한 종목이 너무 적음({len(G)})')
+    if len(G0) < 100: warn(f'방어1 조건을 통과한 종목이 100개보다 적음({len(G0)}) — 있는 만큼만 뽑음')   # 전에는 여기서 세 명단 갱신이 모두 멈췄다
     GY = [c for c in G0 if c not in X and LIVE is not None and c in LIVE.F.index and QF.get('d1', {}).get('adopt')]   # 이전 식 입력이 없는 상장 1~2년 종목: 새 식으로만
     n = len(G)
 
@@ -577,15 +585,22 @@ def main():
         return dict(d1_def=round(d, 1), d1_hold=round(h, 1), d1_grow=round(g, 1), d1_flow=round(fl, 1), d1_com=round(cm, 1),
                     d1_total=round(0.30 * d + 0.20 * h + 0.20 * g + 0.15 * fl + 0.15 * cm, 1))
     SC = {c: score(X[c]) for c in X}
+    GK = []
     if LIVE and QF.get('d1', {}).get('adopt'):
         f_ = QF['d1']; s_, _ = LIVE.score(f_['keys'], G + GY, list(X) + GY, f_.get('sector_neutral'))
         for c in X: SC[c]['d1_total'] = s_[c]
         for c in GY: SC[c] = dict(d1_def=None, d1_hold=None, d1_grow=None, d1_flow=None, d1_com=None, d1_total=s_[c])
+        for c in KEEP:                       # 이전 식 입력이 모자란 기존 종목도 새 식 점수는 매긴다
+            if c not in SC and c in LIVE.F.index: s_, _ = LIVE.score(f_['keys'], G + GY, [c], f_.get('sector_neutral')); SC[c] = dict(d1_def=None, d1_hold=None, d1_grow=None, d1_flow=None, d1_com=None, d1_total=s_[c]); GK.append(c)
         G = G + GY
         log('방어1: 새 식', f_['keys'], '· 상장 1~2년(이전 식 입력 없음)', len(GY))
-    order = sorted(G, key=lambda c: -SC[c]['d1_total'])
+    _G = set(G); KEEP = [c for c in KEEP if c in SC]
+    order = sorted(G + [c for c in KEEP if c not in _G], key=lambda c: -SC[c]['d1_total'])     # 조건을 통과한 종목 + 기존 종목을 한 줄로
     RANK = {c: i + 1 for i, c in enumerate(order)}
-    d1100 = order[:100]
+    d1top = [c for c in order if c in _G][:100]          # 새 조건 1~100위
+    _T = set(d1top); KEEPX = [c for c in order if c in set(KEEP) and c not in _T]              # 기존 종목 가운데 새 조건 100위 밖(남김)
+    d1100 = d1top + KEEPX; NPOS = {c: i + 1 for i, c in enumerate([c for c in order if c in _G])}
+    log('방어1 명단', len(d1100), '= 새 조건 1~100위', len(d1top), '(그중 기존', sum(1 for c in d1top if c in set(KEEP)), ') + 남긴 기존 종목', len(KEEPX), '(그중 최근 1년 하락', sum(1 for c in KEEPX if c not in _G), ')')
 
     # 2) 통합 명단(세 명단 1~100위 합침)
     rec, last2 = static.rec, static.last2
@@ -623,8 +638,9 @@ def main():
             for k in ('sc_rank', 'sc_mix', 'sc_flow', 'sc_chk', 'sc_big7'): r[k] = None; nn[k] = t
         r['d1_rank'] = RANK.get(c)
         if r['d1_rank'] is None:
-            nn['d1_rank'] = '성장 조건 밖' + (f"({'·'.join(GW[c])})" if GW.get(c) else ('(분석 대상 밖)' if c not in A.index else ''))
+            nn['d1_rank'] = '조건 밖' + (f"({'·'.join(GW[c])})" if GW.get(c) else ('(분석 대상 밖)' if c not in A.index else ''))
         r['in_st'] = c in st100; r['in_sc'] = c in sc100; r['in_d1'] = c in d1100
+        if c in KEEPX: r['d1_keep'] = True   # 조건을 바꾸기 전부터 있던 종목이라 남긴 것(새 조건 100위 밖)
         r['n_lists'] = int(r['in_st']) + int(r['in_sc']) + int(r['in_d1']); r['st_top100'] = r['in_st']
         if c in rec.index:
             r['n_rec'] = float(rec.at[c, 'n_rec']); r['rec_rate'] = round(float(rec.at[c, 'rec_rate']) * 100, 3)
@@ -731,13 +747,13 @@ def main():
 
     # 3) 방어1 칸
     BY = {r['code']: r for r in D}
-    tot = sorted((SC[c]['d1_total'] for c in G), reverse=True)
+    tot = sorted((SC[c]['d1_total'] for c in order), reverse=True)
     for r in D:
         c = r['code']; nn = r.setdefault('_n', {})
         for k in [k for k in nn if k.startswith('d1_') and k != 'd1_rank']:
             nn.pop(k)
         if c not in SC and LIVE is not None and QF.get('d1', {}).get('adopt') and c in LIVE.F.index:
-            # 이전 식 입력이 모자란 종목(상장 기간이 짧음 등)도 새 식은 계산 가능 — 그날 성장 조건 종목 분포 기준
+            # 이전 식 입력이 모자란 종목(상장 기간이 짧음 등)도 새 식은 계산 가능 — 그날 조건을 통과한 종목 분포 기준
             s_, _ = LIVE.score(QF['d1']['keys'], G, [c], QF['d1'].get('sector_neutral'))
             SC[c] = dict(d1_def=None, d1_hold=None, d1_grow=None, d1_flow=None, d1_com=None, d1_total=s_[c]); GY = GY + [c]
         if c not in SC:
@@ -746,16 +762,19 @@ def main():
             if c in CMP: r['d1_rank'] = None; nn['d1_rank'] = f'자료 부족({asof} 방어1 계산 입력이 모자람)'
             continue
         r.update(SC[c])
-        if c in GY:
+        if c in GY or c in GK:
             for k in ('d1_def', 'd1_hold', 'd1_grow', 'd1_flow', 'd1_com'): nn[k] = '자료 부족(상장 기간이 짧아 이전 식 입력이 모자람)'
         if c in CMP:
             r['d1_rank'] = RANK[c]; nn.pop('d1_rank', None)
         else:
             pos = 1 + sum(1 for t in tot if t > SC[c]['d1_total'])
-            bnote = '성장 조건 밖 종목이라 같은 식·같은 기준(그날 성장 조건 종목 분포)으로 KRX 자료에서 계산'
-            nn['d1_total_x'] = f'{bnote}. 성장 종목 사이에 넣으면 {pos}위 수준'
+            bnote = f"조건 밖({'·'.join(GW[c]) if GW.get(c) else '분석 대상 밖'}) 종목이라 같은 식·같은 기준(그날 조건을 통과한 종목 분포)으로 KRX 자료에서 계산"
+            if c in RANK: r['d1_rank'] = RANK[c]; nn.pop('d1_rank', None); nn['d1_total_x'] = f'{bnote}. 조건을 바꾸기 전부터 있던 종목이라 순위도 함께 매김'
+            else: nn['d1_total_x'] = f'{bnote}. 순위에 넣으면 {pos}위 수준'
             for k in ('d1_def', 'd1_hold', 'd1_grow', 'd1_flow'): nn[k + '_x'] = bnote
             nn['d1_com_x'] = bnote + '. 업종 배율은 원래 업종 분류(WICS)가 없어 원래 규칙대로 중립 50' + ('' if r['market'] == '코스피' else ', 코스닥 공매도 잔고도 원래 규칙대로 중립 50')
+        if r.get('d1_keep'):
+            nn['d1_rank_x'] = '조건을 바꾸기 전(2026-12-23)부터 있던 종목이라 남김 — ' + (f'새 조건으로는 {NPOS[c]}위(100위 밖)' if c in NPOS else f"새 조건 밖({'·'.join(GW[c]) if GW.get(c) else '분석 대상 밖'})")
         if not nn: r.pop('_n')
 
     # 3) 저장
@@ -789,11 +808,11 @@ def main():
         h = hist.get(r['code'], {})
         r['since'] = h.get('since'); r['out_since'] = h.get('out_since')
         if r['n_lists'] == 0:
-            r.setdefault('_n', {})['n_lists'] = f"{r['out_since']}부터 세 명단 1~100위 밖(전에 들어온 종목이라 유지)"
+            r.setdefault('_n', {})['n_lists'] = f"{r['out_since']}부터 세 명단 밖(전에 들어온 종목이라 유지)"
     json.dump(D, open(os.path.join(OUT, 'stocks.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     if LIVE is not None:   # 점수에 실제로 들어간 값과 그날 대상(안정·분석·성장)을 남긴다 — score_audit.py 가 따로 계산해 대조(2026-12-24, 화면에는 쓰지 않음)
         ks_ = list(dict.fromkeys(k for q in ('st', 'sc', 'd1') for k in QF.get(q, {}).get('keys', [])))
-        a_ = LIVE.F.reindex(columns=['name', 'market', 'mcap', 'v52'] + ks_).copy()
+        a_ = LIVE.F.reindex(columns=['name', 'market', 'mcap', 'v52'] + ks_).copy(); a_['ret1y'] = pd.Series(R1Y, dtype=float).reindex(a_.index)   # 방어1 조건에 쓴 값(분석 대상만)
         a_['u_st'] = a_.index.isin(list(stU.index)).astype(int); a_['u_sc'] = a_.index.isin(list(A.index)).astype(int); a_['u_d1'] = a_.index.isin(list(G)).astype(int)
         a_.index.name = 'code'; a_.to_csv(os.path.join(OUT, 'score_inputs.csv.gz'), compression='gzip')
     json.dump(hist, open(hp, 'w'), ensure_ascii=False, indent=0)
@@ -813,7 +832,7 @@ def main():
     log('오늘 세 명단', len(today), '· 유지', len(kept), '· 들어옴', len(added), '· 빠짐(문제)', len(removed), [x[:2] for x in removed][:5], '· 명단 밖으로', len(left), '· 복귀', len(back), '· 되살림', len(restored))
     meta = dict(ok=True, mode=MODE, code_ver=CODE_VER, crash0923=dict(start='2026-09-23', end=C0923[1], recovered=C0923[2], kospi=round((float(ix['kospi'].loc[C0923[1]]) / float(ix['kospi'].loc['20260923']) - 1) * 100, 2)), formula={k: dict(adopt=v.get('adopt'), keys=v.get('keys'), labels=v.get('labels'), sector_neutral=v.get('sector_neutral'), check=v.get('check'), check_old=v.get('check_old')) for k, v in QF.items() if isinstance(v, dict)}, asof=asof, asof_ymd=END, asof_short=D[0]['asof_short'], asof_fund=d_fund, run_at=now.isoformat(timespec='seconds'),
                 marker=open(os.path.join(ROOT, 'stocks_run.txt')).read().strip() if os.path.exists(os.path.join(ROOT, 'stocks_run.txt')) else '',
-                n=len(D), d1_growth_n=len(G), universe=dict(stable=len(stU), analysis=len(A), growth=len(G0)), changes=changes, mdd_check=mdd_sum, d1_top5=top, warnings=WARN, minutes=round((time.time() - t0) / 60, 1), local=LOCAL)
+                n=len(D), d1_growth_n=len(G), universe=dict(stable=len(stU), analysis=len(A), growth=len(G0)), d1_list=dict(rule='최근 1년 상승', n=len(d1100), new_top=len(d1top), kept=len(KEEPX)), changes=changes, mdd_check=mdd_sum, d1_top5=top, warnings=WARN, minutes=round((time.time() - t0) / 60, 1), local=LOCAL)
     json.dump(meta, open(pf, 'w'), ensure_ascii=False, indent=1)
     log('저장', len(D), '종목 · 방어1 1~5위', top, f'· {meta["minutes"]}분')
 
