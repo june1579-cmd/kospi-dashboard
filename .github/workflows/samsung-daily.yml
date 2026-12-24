@@ -3,6 +3,9 @@
 #   · 결과는 자료 가지 samsung-data(daily/*.csv · daily.json.gz · state.json), 작은 요약만 main 의 docs/samsung/data/summary.json.
 #   · KRX·금투협 로그인 없음(krx-lock 줄에 서지 않음). 한국투자 호출은 평소 20건 안팎(뒤로 채우기는 수백 건, 0.42초 간격), 주문 없음. 카카오톡 없음.
 #   · 평일 21:17 KST(확정 투자자별·공매도 잔고 나온 뒤) · 화~토 06:57 KST(대차·신용 D+1 갱신 뒤). 손으로: backfill=yes 로 과거 전체 뒤로 채우기(처음 한 번).
+#   · 2026-12-24 사용자 요청 "과거 큰폭의 하락시 공통 특이점, 상승 공통 특이점 분단위 분석" — 수집 뒤 samsung/events.py 가 급락·급등 공통점을 다시 계산한다
+#     (하루 ±5% · 장중 30분 ±3% · 시가 갭 ±3%, 표본 밖 검증 + 등급, 실시간 '지금 닮은 정도'의 조건). 저장소 자료 가지만 읽고 바깥 호출은 없다(약 1분). 결과 = samsung-data 의 ev/events.json.gz.
+#     손으로 only=ev 를 주면 수집 없이 이 계산만 한다. 이 단계가 실패해도 일별 수집 결과는 그대로 저장된다.
 name: samsung-daily
 run-name: ${{ github.event.inputs.backfill == 'yes' && format('{0} · 뒤로 채우기', github.workflow) || github.workflow }}
 on:
@@ -12,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       backfill: {description: '과거 전체 뒤로 채우기(yes — 처음 한 번, 한국투자 호출 수백 건)', default: ''}
-      only: {description: '골라 받기(px,inv12,short,loan,credit,prog,frgn,k200,sf,dart,fin,news — 비우면 전부)', default: ''}
+      only: {description: '골라 받기(px,inv12,short,loan,credit,prog,frgn,k200,sf,dart,fin,news,ev — 비우면 전부, ev = 급락·급등 공통점 계산만)', default: ''}
       budget: {description: '시간 예산(분)', default: '25'}
       short_history: {description: '공매도 잔고 10년치(short-history 가지)도 읽기(yes — 뒤로 채우기 때 한 번)', default: ''}
 permissions:
@@ -47,6 +50,7 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -q requests==2.34.2
       - name: 수집 → 자료 가지·웹판 요약
+        if: ${{ github.event.inputs.only != 'ev' }}
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
@@ -56,9 +60,26 @@ jobs:
         run: |
           ARGS="--sd _sd --docs docs/samsung/data --budget-min ${{ github.event.inputs.budget || '25' }}"
           [ "${{ github.event.inputs.backfill }}" = yes ] && ARGS="$ARGS --backfill"
-          [ -n "${{ github.event.inputs.only }}" ] && ARGS="$ARGS --only ${{ github.event.inputs.only }}"
+          ONLY=$(echo "${{ github.event.inputs.only }}" | tr ',' '\n' | grep -v '^ev$' | paste -sd, -)
+          [ -n "$ONLY" ] && ARGS="$ARGS --only $ONLY"
           [ -d _sh/data/short ] && ARGS="$ARGS --short-history _sh/data/short"
           python samsung/daily.py $ARGS
+      - name: 급락·급등 공통점(분 단위 사건 분석 — 저장소 자료 가지만 읽음)
+        if: ${{ always() && (github.event.inputs.only == '' || contains(github.event.inputs.only, 'ev')) }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}"
+          mkdir -p _br
+          for b in vp-data reach-bars; do git clone -q --depth 1 --branch "$b" "$R" "_br/$b" && rm -rf "_br/$b/.git" || echo "::warning::$b 가지 못 받음(그 자료를 쓰는 후보는 확인 불가로 둠)"; done
+          # 장중 5초 수급 가지는 날마다 커지므로 쓰는 파일(본 표·프로그램·현물 외국인)만 받는다
+          git clone -q --depth 1 --filter=blob:none --sparse --branch intraday-flow "$R" _br/intraday-flow \
+            && git -C _br/intraday-flow sparse-checkout set --no-cone '/flow/*/20??-??-??.csv' '/flow/*/*_prog.csv' '/flow/*/*_x.csv' || echo "::warning::intraday-flow 가지 못 받음(참고표 없이 진행)"
+          du -sh _br/* 2>/dev/null || true
+          pip install -q numpy==2.2.6
+          python samsung/events.py --sd _sd --vp _br/vp-data --reach _br/reach-bars --flow _br/intraday-flow --root . --docs docs/samsung/data
+          rm -rf _br
       - name: 자료 가지 저장(samsung-data)
         if: ${{ always() }}
         env:

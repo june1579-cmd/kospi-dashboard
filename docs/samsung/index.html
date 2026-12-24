@@ -83,13 +83,13 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
 <div class="hd">
   <div>
     <h1>삼성전자 분석창 <span class="mut sm2">005930</span></h1>
-    <p class="mut sm2" style="margin:0">틱·분·일·월·년 그래프 · 거래량 · 투자자별 · 주식선물·코스피200 선물 · 공매도 · 세력 · 분·시간대 투자자별 분리 · 기간별 딥 리서치 — 모두 표와 그래프로</p>
+    <p class="mut sm2" style="margin:0">틱·분·일·월·년 그래프 · 거래량 · 투자자별 · 주식선물·코스피200 선물 · 공매도 · 세력 · 분·시간대 투자자별 분리 · 급락·급등 공통점 · 기간별 딥 리서치 — 모두 표와 그래프로</p>
   </div>
   <div class="live" id="live"><span class="dot" id="ldot"></span><span id="ltxt">실시간 연결 전</span></div>
 </div>
 <div class="toc">
   <a href="#s-now">지금</a><a href="#s-chart">가격 그래프</a><a href="#s-window">시간대 분리</a><a href="#s-invday">오늘 투자자별</a><a href="#s-inv">투자자별(일별)</a>
-  <a href="#s-fut">선물</a><a href="#s-short">공매도</a><a href="#s-force">세력</a><a href="#s-deep">딥 리서치</a><a href="#s-src">자료 상태</a>
+  <a href="#s-fut">선물</a><a href="#s-short">공매도</a><a href="#s-force">세력</a><a href="#s-ev">급락·급등 공통점</a><a href="#s-deep">딥 리서치</a><a href="#s-src">자료 상태</a>
 </div>
 <div id="err" class="err" hidden></div>
 
@@ -162,6 +162,30 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-s
   <div><h3>큰 체결(단일 체결 상위 100)</h3><div class="scroll" id="t-blocks"></div></div>
   <div><h3>세력 매수 가격 장부(지금 — 관심 100칸과 같은 계산)</h3><div class="scroll" id="t-pb"></div><h3>세력 관련 공시(대량보유·임원·자사주·주요주주)</h3><div class="scroll" id="t-dartf"></div></div>
 </div>
+
+<h2 id="s-ev">급락·급등 공통점 <span class="mut sm2" style="font-weight:400">과거 큰 폭 하락·상승의 공통 특이점 — 분 단위, 표본 밖 검증 + 등급</span></h2>
+<div class="tiles" id="evtiles"></div>
+<p class="src" id="evmeta"></p>
+<h3>지금 닮은 정도 <span class="pill live">실시간</span> <span class="mut xs" id="evlivet" style="font-weight:400"></span></h3>
+<div class="two"><div class="card" id="evlive-dn"></div><div class="card" id="evlive-up"></div></div>
+<details id="evtodayd"><summary>개장 전 점검표 — 하루 ±5%·시가 갭 ±3% 의 통과 전조가 지금 맞는가 <span id="evtodays"></span></summary><div class="scroll" id="t-evtoday"></div><p class="src" id="evtodaysrc"></p></details>
+<div class="bar" id="evctl">
+  <span class="sm2 mut">사건</span><span class="row" id="evfam"></span>
+  <span class="sm2 mut">방향</span><span class="row" id="evdir"></span>
+  <span class="sm2 mut">구간</span><span class="row" id="evph"></span>
+  <label class="sm2">등급 <select id="evgr"><option value="pw" selected>통과 + 관찰</option><option value="p">통과만</option><option value="all">전부(차이 없음 포함)</option></select></label>
+  <label class="sm2">자료 <select id="evgrp"><option value="">전체</option><option>가격·거래량</option><option>선물·시장·대형주</option><option>수급·공매도·세력</option><option>야간·해외·일정</option></select></label>
+</div>
+<div class="note" id="evsum"></div>
+<div class="scroll" id="t-evfeat" style="max-height:520px"></div>
+<div class="two">
+  <div><h3 id="evpxh">평균 경로</h3><div class="chart" id="c-evpx"></div><p class="src" id="evpxsrc"></p></div>
+  <div><h3>같은 구간의 1분 거래량 ÷ 평소</h3><div class="chart" id="c-evvol"></div><h3 id="evrelh">삼성전자 · 코스피200 선물 · SK하이닉스</h3><div class="chart" id="c-evrel"></div></div>
+</div>
+<h3>사건 목록 <span class="mut xs" style="font-weight:400">줄을 누르면 위의 가격 그래프와 '시간대 분리'가 그 날짜·구간으로 바뀝니다</span></h3>
+<div class="scroll" id="t-evlist"></div>
+<details><summary>참고: 장중 5초 수급(2026-11-26~)·틱 세력(2026-12-14~) — 사건 수가 적어 등급을 매기지 않음</summary><div class="scroll" id="t-evref" style="max-height:none"></div></details>
+<details><summary>읽는 법 · 기준 · 한계</summary><div class="note" id="evnotes"></div></details>
 
 <h2 id="s-deep">딥 리서치 보조 <span class="mut sm2" style="font-weight:400">선택 기간의 공시·뉴스·실적·외국인 지분율·신용·대차·프로그램</span></h2>
 <div class="two">
@@ -470,10 +494,163 @@ function renderSrc(){var s=D.summary||{},rows=[];var b=D.daily||{};var last=func
   table('#t-src',[{n:'자료',k:'k',l:1},{n:'범위',k:'v',l:1},{n:'비고',k:'d',l:1},{n:'출처·길',k:'s',l:1,wrap:1}],rows);
   var notes=[];if(s.built)notes.push('일별 묶음 '+s.built);if(b.notes&&b.notes.length)notes.push('수집 메모: '+b.notes.join(' / '));$('#notes').innerHTML=notes.join('<br>')||'—'}
 
+/* ───────── 9) 급락·급등 공통점(samsung/events.py → samsung-data 가지 ev/events.json.gz) ───────── */
+var EV=null, EU={fam:'B',dir:'dn',ph:'pre',gr:'pw',grp:''};
+var FAMN={A:'하루 ±5%',B:'장중 30분 ±3%',C:'시가 갭 ±3%'}, DIRN={dn:'하락',up:'상승'};
+function evPhs(){return EU.fam==='B'?[['pre','전조(시작 시점)'],['ctx','그날 배경'],['dur','진행'],['aft','이후']]:[['pre','전조(개장 전)'],['dur','진행(그날 장중)'],['aft','이후']]}
+function evThr(r){return (r.key==='low_t'||r.key==='high_t')?mm(Math.round(r.thr)):N(r.thr,r.dec)+(r.unit||'')}
+function evCond(r){if(r.bin)return r.name;if(r.key==='low_t'||r.key==='high_t')return r.name.replace('(자정부터 분)','')+' '+evThr(r)+(r.op==='le'?' 이전':' 이후');return r.name+' '+(r.op==='le'?'≤ ':'≥ ')+evThr(r)}
+function pct0(v){return v==null||!isFinite(v)?'—':Math.round(v*100)+'%'}
+function pct1(v){return v==null||!isFinite(v)?'—':f1(v*100)+'%'}
+function pvf(p){return p==null?'—':p<0.001?'<0.001':d3.format('.3f')(p)}
+function sgn(v,d){return v==null||!isFinite(v)?'—':'<span class="'+SG(v)+'">'+(v>0?'+':'')+N(v,d==null?2:d)+'</span>'}
+function gpill(g){return g==='pass'?'<span class="pill ok">통과</span>':g==='watch'?'<span class="pill est">관찰</span>':'<span class="pill">차이 없음</span>'}
+function evBtns(id,items,cur,fn){var b=$(id);b.innerHTML='';items.forEach(function(t){var x=el('button',{'aria-pressed':String(cur===t[0])},t[1]);x.onclick=function(){fn(t[0])};b.appendChild(x)})}
+function evCtl(){evBtns('#evfam',[['B',FAMN.B],['A',FAMN.A],['C',FAMN.C]],EU.fam,function(v){EU.fam=v;if(!evPhs().some(function(p){return p[0]===EU.ph}))EU.ph='pre';evCtl();evBody()});
+  evBtns('#evdir',[['dn','하락'],['up','상승']],EU.dir,function(v){EU.dir=v;evCtl();evBody()});
+  evBtns('#evph',evPhs(),EU.ph,function(v){EU.ph=v;evCtl();evTable()})}
+function evBody(){evTable();evPaths();evList()}
+function bands(id,xs,series,opt){ // series: [{name,b:{med,q1,q3},color,noband}] — 가운데값 선 + 25~75% 띠
+  opt=opt||{};var B=svgBox(id,opt.h||240);var m={t:10,r:14,b:22,l:50},W=B.w-m.l-m.r,H=B.h-m.t-m.b,n=xs.length;var vs=[];
+  series.forEach(function(s){(s.noband?['med']:['med','q1','q3']).forEach(function(k){((s.b||{})[k]||[]).forEach(function(v){if(v!=null&&isFinite(v))vs.push(v)})})});
+  if(!n||!vs.length){B.svg.append('text').attr('x',B.w/2).attr('y',B.h/2).attr('text-anchor','middle').attr('fill','var(--mut)').attr('font-size',13).text(opt.empty||'자료 없음(확인 불가)');return}
+  var e=d3.extent(vs);if(opt.zero){e[0]=Math.min(0,e[0]);e[1]=Math.max(0,e[1])}if(opt.one){e[0]=Math.min(1,e[0]);e[1]=Math.max(1,e[1])}if(e[0]===e[1]){e[0]-=1;e[1]+=1}
+  var x=d3.scaleLinear().domain([0,Math.max(1,n-1)]).range([m.l,m.l+W]),y=d3.scaleLinear().domain(e).nice().range([m.t+H,m.t]);var g=B.svg.append('g');var yf=opt.yf||function(v){return f1(v)};
+  g.append('g').attr('class','grid').attr('transform','translate('+m.l+',0)').call(d3.axisRight(y).ticks(5).tickSize(W)).call(function(s){s.select('.domain').remove();s.selectAll('text').remove()});
+  g.append('g').attr('class','axis').attr('transform','translate('+m.l+',0)').call(d3.axisLeft(y).ticks(5).tickFormat(yf));
+  var step=Math.max(1,Math.ceil(n/(W/70)));var xa=g.append('g').attr('class','axis').attr('transform','translate(0,'+(m.t+H)+')');xs.forEach(function(s,i){if(i%step===0)xa.append('text').attr('x',x(i)).attr('y',14).attr('text-anchor','middle').text(s)});
+  var base=opt.one?1:0;if(e[0]<base&&e[1]>base)g.append('line').attr('x1',m.l).attr('x2',m.l+W).attr('y1',y(base)).attr('y2',y(base)).attr('stroke','var(--mut)').attr('stroke-dasharray','2 2');
+  (opt.marks||[]).forEach(function(k){if(k.i==null||k.i<0||k.i>n-1)return;g.append('line').attr('x1',x(k.i)).attr('x2',x(k.i)).attr('y1',m.t).attr('y2',m.t+H).attr('stroke',k.color||'var(--mut)').attr('stroke-dasharray','4 3');
+    g.append('text').attr('x',x(k.i)+3).attr('y',m.t+10+(k.dy||0)).attr('font-size',11).attr('fill',k.color||'var(--mut)').text(k.label)});
+  series.forEach(function(s){var b=s.b||{};if(!s.noband&&b.q1&&b.q3){var pts=[];for(var i=0;i<n;i++){if(b.q1[i]!=null&&b.q3[i]!=null)pts.push([x(i),y(b.q1[i]),y(b.q3[i])])}
+      g.append('path').attr('d',d3.area().x(function(p){return p[0]}).y0(function(p){return p[1]}).y1(function(p){return p[2]})(pts)).attr('fill',s.color).attr('opacity',.13)}
+    var lp=[];(b.med||[]).forEach(function(v,i){if(v!=null&&isFinite(v))lp.push([x(i),y(v)])});g.append('path').attr('d',d3.line()(lp)).attr('fill','none').attr('stroke',s.color).attr('stroke-width',s.w||1.7).attr('stroke-dasharray',s.dash||null)});
+  var ov=B.svg.append('rect').attr('x',m.l).attr('y',m.t).attr('width',W).attr('height',H).attr('fill','transparent');var vl=g.append('line').attr('stroke','var(--mut)').attr('stroke-dasharray','3 3').attr('y1',m.t).attr('y2',m.t+H).style('display','none');
+  function mv(ev){var p=d3.pointer(ev,B.svg.node());var i=Math.min(n-1,Math.max(0,Math.round(x.invert(p[0]))));vl.style('display',null).attr('x1',x(i)).attr('x2',x(i));var h='<div class="t">'+xs[i]+'</div>';
+    series.forEach(function(s){var b=s.b||{};if(b.med&&b.med[i]!=null)h+='<div class="r"><span><i class="sw" style="background:'+s.color+';display:inline-block;margin-right:4px"></i>'+s.name+'</span><b>'+yf(b.med[i])+(!s.noband&&b.q1&&b.q1[i]!=null?' <span class="mut" style="font-weight:400">('+yf(b.q1[i])+'~'+yf(b.q3[i])+')</span>':'')+(b.n&&b.n[i]!=null?' <span class="mut" style="font-weight:400">n='+b.n[i]+'</span>':'')+'</b></div>'});tipShow(B,p[0],p[1],h)}
+  ov.on('mousemove',mv).on('touchmove',function(ev){mv(ev.touches?ev.touches[0]:ev)}).on('mouseleave',function(){B.tip.hidden=true;vl.style('display','none')});
+  var lg=el('div',{class:'legend'});series.forEach(function(s){lg.appendChild(el('span',{class:'xs'},'<i class="sw" style="background:'+s.color+'"></i> '+s.name))});B.box.appendChild(lg)}
+function renderEv(){
+  if(!EV){$('#evtiles').innerHTML='<div class="tile"><div class="k">급락·급등 공통점</div><b>—</b><div class="d">분석 결과를 아직 읽지 못함(첫 계산 전이거나 불러오는 중)</div></div>';return}
+  var c=EV.cnt,tiles=[];['B','A','C'].forEach(function(f){['dn','up'].forEach(function(d){var x=c[f][d];tiles.push([FAMN[f]+' '+DIRN[d],x.all+'<small>'+(f==='B'?'건':'일')+'</small>','발견 '+x.disc+' · 검증 '+x.val+(f==='B'?' · '+x.days+'일에 걸쳐':''),d])})});
+  $('#evtiles').innerHTML=tiles.map(function(t){return '<div class="tile"><div class="k">'+t[0]+'</div><b class="'+t[3]+'">'+t[1]+'</b><div class="d">'+t[2]+'</div></div>'}).join('');
+  var np=0,nw=0;EV.feats.forEach(function(r){if(r.grade==='pass')np++;else if(r.grade==='watch')nw++});var nul=0;Object.keys((EV['null']||{}).pass||{}).forEach(function(k){if(k.slice(-2)!=='|w')nul+=EV['null'].pass[k]});
+  $('#evmeta').innerHTML='분석 기간 '+EV.range.from+' ~ '+EV.range.to+' ('+EV.range.days+'거래일, KRX 1분봉) · 발견 구간 ~'+EV.split+' ('+EV.days_split.disc+'일) → 검증 구간 그 뒤 ('+EV.days_split.val+'일) · 후보 '+EV.feats.length+'줄 가운데 <b>통과 '+np+'</b> · 관찰 '+nw+' · 사건 표지를 무작위로 바꿔 같은 절차를 '+((EV['null']||{}).b||0)+'번 되풀이하면 통과는 평균 '+f1(nul)+'개 · 계산 '+EV.built+' · 투자 권유가 아닙니다';
+  evCtl();evBody();evRef();evNotes();evLive();evToday()}
+function evSum(rows){var f=EU.fam,d=EU.dir,ph=EU.ph,c=EV.cnt[f][d];var all=EV.feats.filter(function(r){return r.fam===f&&r.dir===d&&r.phase===ph});var ps=all.filter(function(r){return r.grade==='pass'}),ws=all.filter(function(r){return r.grade==='watch'});
+  var nul=((EV['null']||{}).pass||{})[f+'|'+ph];var h='<b>'+FAMN[f]+' '+DIRN[d]+'</b> — '+c.all+(f==='B'?'건('+c.days+'일)':'일')+' · 발견 '+c.disc+' · 검증 '+c.val+'. ';
+  if(ph==='aft'||(f==='B'&&ph==='dur')){$('#evsum').innerHTML=h+(ph==='aft'?(f==='B'?'이후 = <b>기준(±'+EV.th.intra+'%)을 통과한 분</b>부터 잰 등락입니다. 끝(바닥·꼭대기)은 지나고 나서야 알 수 있어 기준으로 쓰지 않았습니다. 평소 = 같은 시간대의 아무 시점.':'이후 = 그날 종가(갭 사건의 첫 줄은 그날 시가)부터 잰 등락입니다. 평소 = 사건이 아닌 날.'):'진행 = 구간 자체의 모습(비교 대상 없이 그대로 센 값). 발견·검증 구간의 값이 비슷하면 꾸준한 특징입니다.');return}
+  var nulw=((EV['null']||{}).pass||{})[f+'|'+ph+'|w'];h+='후보 '+all.length+'개 가운데 <b>통과 '+ps.length+'</b> · 관찰 '+ws.length+' (사건 표지를 무작위로 바꾸면 통과 평균 '+f1(nul||0)+'개 · 관찰 평균 '+f1(nulw||0)+'개). ';
+  if(f==='B'&&ph==='pre')h+='비교 대상은 아무 시점이 아니라 <b>직전 15분 '+(d==='dn'?'최고가':'최저가')+'를 막 찍은 시점</b> 가운데 급변으로 이어지지 않은 것입니다('+(d==='dn'?'꼭대기는 원래 오른 뒤에':'바닥은 원래 내린 뒤에')+' 생기므로). 날마다 같은 무게로 셉니다. ';
+  if(f==='B'&&ph==='ctx')h+='급변 구간이 있던 날과 없던 날을 견줍니다(개장 전에 이미 알던 값). ';
+  if(ps.length){ps.sort(function(a,b){return a.p[0]-b.p[0]});h+='<br>가장 두드러진 것: '+ps.slice(0,4).map(function(r,i){return '①②③④'.charAt(i)+' '+evCond(r)+' — '+(r.u==='날'?'사건 날':'사건')+'의 <b>'+pct0(r.hit[2])+'</b>(평소 '+pct0(r.base[2])+', ×'+f1(r.lift[2])+')'+(r.oth?(r.both?' <span class="pill">둘 다</span>':' <span class="pill fix">'+DIRN[d]+'만</span>'):'')}).join(' ')}
+  else h+='<br>검증 구간까지 유지된 것이 없습니다 — 발견 구간에서만 뚜렷했던 것은 \'관찰\'로 남겨 둡니다.';
+  $('#evsum').innerHTML=h}
+function evTable(){if(!EV)return;var f=EU.fam,d=EU.dir,ph=EU.ph,sg=d==='dn'?-1:1;
+  if(ph==='aft'){var rows=(EV.after[f]||{})[d]||[];var P=function(o,k){return o&&o[k]!=null?o[k]:null};
+    table('#t-evfeat',[{n:'잰 시점',k:'h',l:1},{n:'사건 수',f:function(r){return r.all.n}},{n:'가운데 등락',f:function(r){return sgn(r.all.med)+'%'}},{n:'25~75%',f:function(r){return N(r.all.q1,2)+' ~ '+N(r.all.q3,2)}},
+      {n:'오른 비율',f:function(r){return pct0(r.all.up)}},{n:'평소 오른 비율',f:function(r){return pct0(r.all.bup)}},{n:(d==='dn'?'더 내린':'더 오른')+' 비율',f:function(r){return pct0(r.all.cont)}},{n:'평소 가운데',f:function(r){return sgn(r.all.bmed,2)+'%'}},
+      {n:'발견: 오른 비율 · 가운데',f:function(r){return pct0(r.disc.up)+' · '+sgn(r.disc.med)+'% <span class="mut">(n='+r.disc.n+', 평소 '+pct0(r.disc.bup)+')</span>'}},
+      {n:'검증: 오른 비율 · 가운데',f:function(r){return pct0(r.val.up)+' · '+sgn(r.val.med)+'% <span class="mut">(n='+r.val.n+', 평소 '+pct0(r.val.bup)+')</span>'}}],rows);evSum([]);return}
+  if(f==='B'&&ph==='dur'){var rows2=(EV.desc||{})[d]||[];var fm=function(r,k){var a=r[k];if(r.kind==='med')return a[0]==null?'—':'<b>'+N(a[0],2)+'</b> <span class="mut">('+N(a[1],2)+' ~ '+N(a[2],2)+', n='+a[3]+')</span>';return a[2]==null?'—':'<b>'+pct0(a[2])+'</b> <span class="mut">('+a[0]+'/'+a[1]+')</span>'};
+    table('#t-evfeat',[{n:'구간의 모습',k:'name',l:1,wrap:1},{n:'전체(가운데값 · 25~75% 또는 해당 비율)',f:function(r){return fm(r,'all')}},{n:'발견 구간',f:function(r){return fm(r,'disc')}},{n:'검증 구간',f:function(r){return fm(r,'val')}}],rows2);evSum([]);return}
+  var rows3=EV.feats.filter(function(r){return r.fam===f&&r.dir===d&&r.phase===ph&&(EU.gr==='all'||r.grade==='pass'||(EU.gr==='pw'&&r.grade==='watch'))&&(!EU.grp||r.grp===EU.grp)});
+  var ord={pass:0,watch:1,none:2};rows3.sort(function(a,b){return ord[a.grade]-ord[b.grade]||a.p[0]-b.p[0]});var kk=function(v){return v==null?'—':(Math.abs(v-Math.round(v))<0.05?String(Math.round(v)):f1(v))};
+  var unit=(f==='B'&&ph==='pre')?'날(무게 맞춤)':(rows3[0]&&rows3[0].u==='날'?'날':'사건');
+  table('#t-evfeat',[{n:'등급',f:function(r){return gpill(r.grade)},l:1},{n:'자료',f:function(r){return '<span class="chip">'+r.grp+'</span>'},l:1},{n:'특이점(조건)',f:evCond,l:1,wrap:1},
+    {n:'발견: 해당 '+unit,f:function(r){return kk(r.k[0])+'/'+r.n[0]+' = <b>'+pct0(r.hit[0])+'</b>'}},{n:'평소',f:function(r){return pct0(r.base[0])}},{n:'배수',f:function(r){return r.lift[0]==null?'—':'×'+f1(r.lift[0])}},
+    {n:'검증: 해당 '+unit,f:function(r){return r.n[1]?kk(r.k[1])+'/'+r.n[1]+' = <b>'+pct0(r.hit[1])+'</b>':'—'}},{n:'평소',f:function(r){return pct0(r.base[1])}},{n:'배수',f:function(r){return r.lift[1]==null?'—':'×'+f1(r.lift[1])}},
+    {n:'전체 사건 가운데',f:function(r){return r.ev?pct0(r.ev[1]?r.ev[0]/r.ev[1]:null)+' <span class="mut">('+r.ev[0]+'/'+r.ev[1]+')</span>':'—'}},
+    {n:'가운데값: 사건 · 평소',f:function(r){return r.bin?'—':((r.key==='low_t'||r.key==='high_t')?mm(Math.round(r.med[0]))+' · '+mm(Math.round(r.med[1])):N(r.med[0],r.dec)+' · '+N(r.med[1],r.dec))}},
+    {n:'반대 방향에서도',f:function(r){return r.oth?(r.both?'<span class="pill">둘 다</span> ':'<span class="pill fix">'+DIRN[d]+'만</span> ')+pct0(r.oth[2]):'—'}},
+    {n:'p 발견 · 검증',f:function(r){return pvf(r.p[0])+' · '+pvf(r.p[1])}}],rows3,{empty:'이 선택에 맞는 줄이 없습니다 — 등급을 \'전부\'로 바꾸면 차이가 없던 후보도 보입니다'});evSum(rows3)}
+function evPaths(){if(!EV)return;var f=EU.fam,P=EV.paths[f];if(!P||!P.dn||!P.up)return;var dn=P.dn,up=P.up,s=EU.dir==='dn'?dn:up,pf=function(v){return (v>0?'+':'')+f1(v)+'%'},xf=function(v){return f1(v)+'배'};
+  if(f==='B'){var xs=dn.x.map(function(t){return (t>0?'+':'')+t+'분'});var z=dn.x.indexOf(0);var mk=[{i:z,label:'시작'}];if(s.trig!=null)mk.push({i:z+Math.round(s.trig),label:'기준 통과(가운데)',color:EU.dir==='dn'?'var(--dn)':'var(--up)',dy:14});if(s.end!=null)mk.push({i:z+Math.round(s.end),label:'끝(가운데)',color:'var(--mut)',dy:28});
+    $('#evpxh').textContent='평균 경로 — 시작 분을 0으로 맞춘 등락(가운데값·25~75% 띠)';$('#evpxsrc').textContent='세로선: 시작 / 기준(±'+EV.th.intra+'%) 통과 / 끝 — 고른 방향('+DIRN[EU.dir]+')의 가운데값. 시작 = 그 움직임 직전의 꼭대기(바닥).';
+    bands('#c-evpx',xs,[{name:'급락 구간 '+EV.cnt.B.dn.all+'건',b:dn.px,color:'var(--dn)'},{name:'급등 구간 '+EV.cnt.B.up.all+'건',b:up.px,color:'var(--up)'}],{h:270,zero:true,yf:pf,marks:mk});
+    bands('#c-evvol',xs,[{name:'급락',b:dn.vol,color:'var(--dn)',noband:1},{name:'급등',b:up.vol,color:'var(--up)',noband:1}],{h:150,one:true,yf:xf,marks:[{i:z,label:'시작'}]});
+    $('#evrelh').textContent=DIRN[EU.dir]+' 구간: 삼성전자 · 코스피200 선물 · SK하이닉스(시작 대비 %)';
+    bands('#c-evrel',xs,[{name:'삼성전자',b:s.px,color:'var(--fg)',noband:1},{name:'코스피200 선물',b:s.fut,color:'var(--hl)',noband:1},{name:'SK하이닉스',b:s.hyn,color:'var(--k3)',noband:1}],{h:170,zero:true,yf:pf,marks:[{i:z,label:'시작'}]});return}
+  var np=(dn.xp||[]).length,xs2=(dn.xp||[]).concat(dn.x).map(mm),pad=function(a){var o=[];for(var i=0;i<np;i++)o.push(null);return o.concat(a||[])};
+  var cat=function(p){return {med:(p.pre.med||[]).concat(p.px.med),q1:(p.pre.q1||[]).concat(p.px.q1),q3:(p.pre.q3||[]).concat(p.px.q3),n:(p.pre.n||[]).concat(p.px.n)}};var pv2=function(b){return {med:pad(b.med),n:pad(b.n)}};
+  $('#evpxh').textContent='평균 경로 — 전일 종가 대비 %(가운데값·25~75% 띠), 08:00~08:50 은 NXT 프리마켓';$('#evpxsrc').textContent='세로선 = 09:00 개장. 프리마켓은 한국투자 NXT 1분봉, 정규장은 KRX 1분봉(2분 간격으로 줄여 그림).';
+  bands('#c-evpx',xs2,[{name:(f==='A'?'급락일 ':'갭하락일 ')+EV.cnt[f].dn.all+'일',b:cat(dn),color:'var(--dn)'},{name:(f==='A'?'급등일 ':'갭상승일 ')+EV.cnt[f].up.all+'일',b:cat(up),color:'var(--up)'}],{h:270,zero:true,yf:pf,marks:[{i:np,label:'09:00'}]});
+  bands('#c-evvol',xs2,[{name:DIRN.dn,b:pv2(dn.vol),color:'var(--dn)',noband:1},{name:DIRN.up,b:pv2(up.vol),color:'var(--up)',noband:1}],{h:150,one:true,yf:xf,marks:[{i:np,label:'09:00'}]});
+  $('#evrelh').textContent=DIRN[EU.dir]+' 날: 삼성전자 · 코스피200 선물 · SK하이닉스(전일 대비 %)';
+  bands('#c-evrel',xs2,[{name:'삼성전자',b:{med:pad(s.px.med)},color:'var(--fg)',noband:1},{name:'코스피200 선물',b:pv2(s.fut),color:'var(--hl)',noband:1},{name:'SK하이닉스',b:pv2(s.hyn),color:'var(--k3)',noband:1}],{h:170,zero:true,yf:pf,marks:[{i:np,label:'09:00'}]})}
+function evJump(ds,a,b){var sel=$('#dsel');var ok=false;for(var i=0;i<sel.options.length;i++)if(sel.options[i].value===ds)ok=true;if(!ok)return;UI.dsel=ds;sel.value=ds;$('#wdate').value=ds;$('#wfrom').value=mm(Math.max(540,a));$('#wto').value=mm(Math.min(931,b));
+  if(['1m','5m','30m'].indexOf(UI.tf)<0){UI.tf='1m';renderTF()}loadDay(ds).then(function(){renderNow();renderChart();renderWindow();renderInvDay();renderFut();renderForce();var t=document.getElementById('s-chart');if(t&&t.scrollIntoView)t.scrollIntoView({behavior:'smooth'})})}
+function evList(){if(!EV)return;var f=EU.fam,d=EU.dir,rows=((EV.events[f]||{})[d]||[]).slice().sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:(b.s||0)-(a.s||0)});var cols;
+  if(f==='B')cols=[['날짜',function(r){return r.d},1],['시작',function(r){return mm(r.s)}],['기준 통과',function(r){return mm(r.j)}],['끝',function(r){return mm(r.e)}],['등락',function(r){return sgn(r.dep)+'%'}],['걸린 시간',function(r){return r.dur+'분'}],
+    ['직전 60분',function(r){return sgn(r.pre60)}],['직전 60분 거래량',function(r){return r.volx60==null?'—':N(r.volx60,2)+'배'}],['구간 거래량',function(r){return r.volx==null?'—':N(r.volx,2)+'배'}],['선물',function(r){return sgn(r.fut)}],['SK하이닉스',function(r){return sgn(r.hyn)}],
+    ['그날 갭',function(r){return sgn(r.gap)}],['그날 종가 등락',function(r){return sgn(r.day)}],['통과 뒤 30분',function(r){return sgn(r.a30)}],['구간',function(r){return r.disc?'발견':'검증'}]];
+  else cols=[['날짜',function(r){return r.d},1],['종가 등락',function(r){return sgn(r.ret)+'%'}],['시가 갭',function(r){return sgn(r.gap)}],['시가→종가',function(r){return sgn(r.oc)}],['저가 시각',function(r){return r.low_t==null?'—':mm(r.low_t)}],['고가 시각',function(r){return r.high_t==null?'—':mm(r.high_t)}],
+    ['거래량',function(r){return r.volx==null?'—':N(r.volx,2)+'배'}],['선물',function(r){return sgn(r.fut)}],['SK하이닉스',function(r){return sgn(r.hyn)}],['야간선물',function(r){return sgn(r.night)}],['SOX',function(r){return sgn(r.sox)}],['프리마켓',function(r){return sgn(r.pre)}],
+    ['전일',function(r){return sgn(r.prev)}],['다음 날',function(r){return sgn(r.n1)}],['장중 급락·급등 구간',function(r){return r.ndn+' · '+r.nup}]].concat(f==='C'?[['갭 메움',function(r){return r.fill==null?'—':r.fill?'메움':'못 메움'}]]:[]).concat([['구간',function(r){return r.disc?'발견':'검증'}]]);
+  var h='<table><thead><tr>'+cols.map(function(c){return '<th'+(c[2]?' class="l"':'')+'>'+c[0]+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(function(r,i){return '<tr class="clk" data-i="'+i+'">'+cols.map(function(c){return '<td'+(c[2]?' class="l"':'')+'>'+c[1](r)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table>';
+  var box=$('#t-evlist');box.innerHTML=rows.length?h:'<p class="mut sm2" style="padding:8px">사건 없음</p>';box.onclick=function(e){var tr=e.target;while(tr&&tr.tagName!=='TR')tr=tr.parentNode;if(!tr||tr.getAttribute('data-i')==null)return;var r=rows[+tr.getAttribute('data-i')];if(f==='B')evJump(r.d,r.s-60,r.e+61);else evJump(r.d,540,931)}}
+function evRef(){if(!EV)return;var R=EV.ref||{},h='';
+  if(R.flow){h+='<p class="sm2" style="padding:6px 8px;margin:0"><b>장중 5초 수급</b> '+(R.flow.from||'—')+' ~ '+(R.flow.to||'—')+' ('+R.flow.days+'일) — 이 기간의 장중 급변 구간과 겹친 것만. 값 = 누적 순매수의 변화, [가운데값 · 건수 · 줄어든 비율]</p><table><thead><tr><th class="l">방향</th><th class="l">항목</th><th>겹친 사건</th><th>시작 전 30분</th><th>구간 동안</th><th>평소 30분</th></tr></thead><tbody>';
+    var c3=function(a){return a&&a[0]!=null?N(a[0],0)+' <span class="mut">(n='+a[1]+', 감소 '+pct0(a[2])+')</span>':'— <span class="mut">(n=0)</span>'};(R.flow.rows||[]).forEach(function(r){h+='<tr><td class="l">'+DIRN[r.dir]+'</td><td class="l">'+r.name+'</td><td>'+r.n_ev+'</td><td>'+c3(r.pre30)+'</td><td>'+c3(r.dur)+'</td><td>'+c3(r.base30)+'</td></tr>'});h+='</tbody></table>'}
+  if(R.force){h+='<p class="sm2" style="padding:6px 8px;margin:8px 0 0"><b>틱·세력</b> '+(R.force.from||'—')+' ~ '+(R.force.to||'—')+' ('+R.force.days+'일) — 기준(1초~3분)에 맞춰 시작 직전 3분·직후 3분만 봅니다. 긴 시간 뒤 등락과는 엮지 않습니다.</p><table><thead><tr><th class="l">방향</th><th class="l">항목</th><th>겹친 사건</th><th>시작 직전 3분</th><th>시작 직후 3분</th><th>평소 3분</th></tr></thead><tbody>';
+    var c2=function(a){return a&&a[0]!=null?N(a[0],1)+' <span class="mut">(n='+a[1]+')</span>':'확인 불가 <span class="mut">(n=0)</span>'};(R.force.rows||[]).forEach(function(r){h+='<tr><td class="l">'+DIRN[r.dir]+'</td><td class="l">'+r.name+'</td><td>'+r.n_ev+'</td><td>'+c2(r.before3)+'</td><td>'+c2(r.after3)+'</td><td>'+c2(r.base3)+'</td></tr>'});h+='</tbody></table>'}
+  $('#t-evref').innerHTML=h||'<p class="mut sm2" style="padding:8px">참고 자료 없음</p>'}
+function evNotes(){if(!EV)return;var t=EV.th,r=EV.rule;var L_=['<b>사건</b> — 하루 등락: 종가가 전일 종가 대비 ±'+t.day+'% 이상(KRX 공식 종가). 장중 급변: 정규장 1분 종가로 '+t.win+'분 안에 ±'+t.intra+'% 이상(시작 = 직전 꼭대기·바닥, 끝 = 그 뒤 가장 낮은·높은 종가 — '+t.reb+'% 되돌리거나 '+t.win+'분 동안 새 저가·고가가 없으면 끝). 시가 갭: 시가가 전일 종가 대비 ±'+t.gap+'% 이상.',
+  '<b>특이점 후보</b> — 그 시각(시작 분의 종가까지) 또는 개장 전에 이미 알 수 있던 값만 씁니다. 공표가 늦는 자료는 늦는 만큼 뒤로 물려 씁니다(공매도 잔고 3거래일, 신용·대차 2거래일, 투자자별·프로그램·공매도 거래 1거래일 전 값).',
+  '<b>조건</b> — 발견 구간의 \'평소\' 분포에서 하위 20%·33%, 상위 33%·20% 네 문턱을 만들고 사건에서 가장 두드러진 것 하나를 고른 뒤, 그 문턱을 그대로 검증 구간에 씁니다.',
+  '<b>통과</b> = 발견 구간에서 배수 ≥ '+r.l_disc+' · p ≤ '+r.p_disc+' 이고 검증 구간에서도 배수 ≥ '+r.l_val+' · p ≤ '+r.p_val+' (발견 '+r.min_disc+' · 검증 '+r.min_val+' 이상). <b>관찰</b> = 발견 구간에서는 같은 기준으로 뚜렷했지만 검증에서 유지되지 않았거나 표본이 모자람. 배수 = 사건에서 맞은 비율 ÷ 평소에 맞는 비율.',
+  '<b>둘 다 / 하락만·상승만</b> — 같은 조건이 반대 방향 사건에서도 평소보다 자주 맞으면 \'둘 다\'(방향과 상관없이 큰 변동 앞에 나타남), 아니면 그 방향에서만 나타난 것입니다.',
+  '<b>지금 닮은 정도</b> — 정규장의 5분 눈금 전부에서 "그 뒤 '+t.win+'분 안에 ±'+t.intra+'% 가 나왔는가"를 맞음·틀림으로 두고, 실시간으로 계산되는 후보 가운데 발견 구간 배수 ≥ 2 → 검증 구간 배수 ≥ 1.5 인 조건만 골랐습니다. 표의 비율은 과거에 그만큼 맞았던 시점에서 실제로 이어진 비율입니다(확률 예측이 아니라 과거 빈도). 실시간 봉은 통합(KRX+NXT)이라 거래량 배수는 통합 봉으로 만든 평소와 견줍니다.'];
+  $('#evnotes').innerHTML=L_.concat((EV.notes||[]).map(function(x){return '· '+x})).join('<br>')}
+function evPrevClose(){var p=D.daily&&D.daily.px;if(!p)return EV&&EV.live?EV.live.prev_close:null;var i=p.d.indexOf(today);return i>0?p.c[i-1]:(i<0?p.c[p.c.length-1]:null)}
+function evFut(i){if(!L.fx||!L.fx.items)return null;var best=null;Object.keys(L.fx.items).forEach(function(c){var it=L.fx.items[c];if(it.kind!=='KF')return;var b=fxBars(it,today).filter(function(r){return r[0]>=540&&r[0]<=919});if(b.length&&(!best||b.length>best.length))best=b});
+  if(!best)return null;var map={},F=[],prev=null;best.forEach(function(r){map[r[0]-540]=r[4]});for(var k=0;k<=i;k++){if(map[k]!=null)prev=map[k];F[k]=prev}return F}
+function evFeat(){ // 오늘 정규장 실시간 봉으로 후보 값 — samsung/events.py 와 같은 정의(그 분의 종가까지)
+  if(!EV||!EV.live)return null;var bars=curDay2(today).filter(function(b){return b.m>=540&&b.m<=919&&b.c});if(!bars.length)return null;var last=bars[bars.length-1].m,i=last-540,map={},k;bars.forEach(function(b){map[b.m-540]=b});
+  var C=[],H=[],Lo=[],V=[],prev=null;for(k=0;k<=i;k++){var b=map[k];if(b){C[k]=b.c;H[k]=b.h;Lo[k]=b.l;V[k]=b.v||0;prev=b.c}else{C[k]=prev;H[k]=prev;Lo[k]=prev;V[k]=0}}
+  var o={i:i,m:last,c:C[i]},ok=function(j){return j>=0&&C[j]!=null},ret=function(A,w){return (i-w>=0&&A[i]!=null&&A[i-w]!=null)?(A[i]/A[i-w]-1)*100:null};
+  o.pre5=ret(C,5);o.pre10=ret(C,10);o.pre30=ret(C,30);o.pre60=ret(C,60);
+  var nm=EV.live.norm||{},un=nm.un,n60=un?un.v60:nm.v60,n10=un?un.v10:nm.v10,sum=function(w){if(!ok(i-w+1))return null;var s=0;for(var j=i-w+1;j<=i;j++)s+=V[j]||0;return s};
+  var v60=sum(60),v10=sum(10);o.volx60=(v60!=null&&n60&&n60[i])?v60/n60[i]:null;o.volx10=(v10!=null&&n10&&n10[i])?v10/n10[i]:null;o.volacc=(o.volx10!=null&&o.volx60)?o.volx10/o.volx60:null;
+  var r1=[];for(k=1;k<=i;k++)r1[k]=(C[k]!=null&&C[k-1]!=null)?Math.log(C[k]/C[k-1]):null;
+  if(ok(i-30)){var s2=0,mx=0,up=0;for(k=i-29;k<=i;k++){var r=r1[k]||0;s2+=r*r;mx=Math.max(mx,Math.abs(r));if(r>0)up++}o.rvx30=(nm.rv30&&nm.rv30[i])?Math.sqrt(s2)/nm.rv30[i]:null;o.max1m30=mx*100;o.up30=up/30*100}
+  if(ok(i-29)){var hh=-1e18,ll=1e18;for(k=i-29;k<=i;k++){hh=Math.max(hh,H[k]);ll=Math.min(ll,Lo[k])}o.range30=(hh-ll)/C[i]*100}
+  var cv=0,cpv=0,rh=-1e18,rl=1e18,ih=0,il=0,first=null;for(k=0;k<=i;k++){if(C[k]==null)continue;if(first==null&&map[k])first=map[k];cv+=V[k];cpv+=(H[k]+Lo[k]+C[k])/3*V[k];if(C[k]>=rh){rh=C[k];ih=k}if(C[k]<=rl){rl=C[k];il=k}}
+  o.vwap_dev=cv>0?(C[i]/(cpv/cv)-1)*100:null;o.pos_day=rh>rl?(C[i]-rl)/(rh-rl)*100:null;o.dist_hi=(C[i]/rh-1)*100;o.dist_lo=(C[i]/rl-1)*100;o.mins_hi=i-ih;o.mins_lo=i-il;o.at_hi=C[i]>=rh?1:0;o.at_lo=C[i]<=rl?1:0;
+  var pc_=evPrevClose();o.from_open=first?(C[i]/first.o-1)*100:null;o.from_prev=pc_?(C[i]/pc_-1)*100:null;
+  var vp=nm.vp5;if(vp&&vp.length){var tot=0,ab=0,nr=0;vp.forEach(function(x){tot+=x[1];if(x[0]>C[i])ab+=x[1];if(x[0]>=C[i]*0.995&&x[0]<=C[i]*1.005)nr+=x[1]});o.vp_over=tot?ab/tot*100:null;o.vp_near=tot?nr/tot*100:null}
+  var F=evFut(i);if(F&&F[i]!=null){var fr=function(w){return (i-w>=0&&F[i-w]!=null)?(F[i]/F[i-w]-1)*100:null};o.fpre5=fr(5);o.fpre30=fr(30);o.fpre60=fr(60);var df=function(a,b){return a!=null&&b!=null?a-b:null};o.rel5=df(o.pre5,o.fpre5);o.rel30=df(o.pre30,o.fpre30);o.rel60=df(o.pre60,o.fpre60);
+    var fh=-1e18,fl=1e18;for(k=0;k<=i;k++){if(F[k]!=null){fh=Math.max(fh,F[k]);fl=Math.min(fl,F[k])}}o.fpos_day=fh>fl?(F[i]-fl)/(fh-fl)*100:null;
+    if(ok(i-30)&&F[i-30]!=null){var sx=0,sy=0,sxy=0,sxx=0,syy=0;for(k=i-29;k<=i;k++){var a=r1[k]||0,b2=(F[k]!=null&&F[k-1]!=null)?Math.log(F[k]/F[k-1]):0;sx+=a;sy+=b2;sxy+=a*b2;sxx+=a*a;syy+=b2*b2}var den=Math.sqrt((sxx-sx*sx/30)*(syy-sy*sy/30));o.corr30=den>0?(sxy-sx*sy/30)/den:null}}
+  return o}
+function evLive(){if(!EV||!EV.live)return;var o=evFeat();var now=new Date(Date.now()+9*3600e3),hm=now.getUTCHours()*60+now.getUTCMinutes(),inS=!!(o&&hm>=540&&hm<=920&&L.m1&&L.m1.date===today);
+  $('#evlivet').textContent=o?(inS?mm(o.m)+' 봉까지 반영(통합 실시간 봉)':'정규장(09:00~15:19) 밖 — 오늘 마지막 정규장 봉 '+mm(o.m)+' 기준'):'오늘 정규장 봉이 아직 없습니다(개장 전이거나 실시간 연결 전) — 조건만 표시';
+  ['dn','up'].forEach(function(d){var Lv=EV.live[d],box=$('#evlive-'+d),nm=d==='dn'?'급락':'급등',tt='<h3 style="margin-top:0">'+nm+' 쪽 <span class="mut xs" style="font-weight:400">— 그 뒤 '+EV.th.win+'분 안에 '+(d==='dn'?'−':'+')+EV.th.intra+'% 가 이어졌던 조건</span></h3>';
+    if(!Lv||!Lv.conds||!Lv.conds.length){box.innerHTML=tt+'<p class="mut sm2">발견·검증을 모두 넘은 실시간 조건이 없습니다.</p>';return}
+    var k=0,un=0,rows=Lv.conds.map(function(c){var v=o?o[c.key]:null,h=(v==null||!isFinite(v))?null:(c.op==='le'?v<=c.thr:v>=c.thr);if(h)k++;if(h==null)un++;
+      return '<tr><td class="l wrap">'+c.name+(c.bin?'':' '+(c.op==='le'?'≤ ':'≥ ')+N(c.thr,c.dec)+(c.unit||''))+'</td><td>'+(v==null||!isFinite(v)?'—':N(v,c.dec)+(c.unit||''))+'</td><td>'+(h==null?'<span class="mut">'+(o?'계산 안 됨':'—')+'</span>':h?'<b class="'+d+'">해당</b>':'<span class="mut">아님</span>')+'</td><td class="mut">×'+f1(c.d[4])+' · ×'+(c.v[4]==null?'—':f1(c.v[4]))+'</td></tr>'}).join('');
+    var cal=Lv.calib[Math.min(k,Lv.calib.length-1)],base=Lv.base,n=Lv.conds.length,head;
+    if(o)head='<div class="row"><b style="font-size:24px;font-variant-numeric:tabular-nums" class="'+(k>=2?d:'')+'">'+k+' / '+n+'</b><span class="sm2 mut">개 해당'+(un?' · 계산 안 된 것 '+un+'개':'')+'</span></div><div style="height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:4px 0 8px"><div style="height:8px;width:'+Math.round(k/n*100)+'%;background:var(--'+d+')"></div></div>'
+      +'<div class="sm2">과거에 '+k+'개 이상 맞았던 시점에서 '+EV.th.win+'분 안 '+nm+'이 이어진 비율 — 발견 구간 <b>'+pct1(cal.d[2])+'</b> <span class="mut">('+cal.d[1]+'/'+fmt(cal.d[0])+')</span> · 검증 구간 <b>'+pct1(cal.v[2])+'</b> <span class="mut">('+cal.v[1]+'/'+fmt(cal.v[0])+', '+cal.v[3]+'일)</span> · 평소 '+pct1(base.d)+' · '+pct1(base.v)+'</div>';
+    else head='<p class="mut sm2" style="margin:0 0 6px">오늘 정규장 봉이 들어오면 지금 값과 해당 여부가 채워집니다.</p>';
+    var ct='<table><thead><tr><th class="l">맞은 개수</th><th>발견: 시점 수</th><th>이어진 비율</th><th>검증: 시점 수</th><th>이어진 비율</th><th>날 수</th></tr></thead><tbody>'+Lv.calib.map(function(r){return '<tr'+(o&&r.k===k?' class="tot"':'')+'><td class="l">'+r.k+'개 이상</td><td>'+fmt(r.d[0])+'</td><td>'+pct1(r.d[2])+'</td><td>'+fmt(r.v[0])+'</td><td>'+pct1(r.v[2])+'</td><td>'+r.v[3]+'</td></tr>'}).join('')+'</tbody></table>';
+    box.innerHTML=tt+head+'<div class="scroll" style="max-height:none;margin-top:6px"><table><thead><tr><th class="l">조건</th><th>지금</th><th>해당</th><th>배수(발견·검증)</th></tr></thead><tbody>'+rows+'</tbody></table></div><details><summary>맞은 개수별 과거 빈도</summary><div class="scroll" style="max-height:none">'+ct+'</div></details>'})}
+function evToday(){if(!EV||!EV.today)return;var T_=EV.today,rows=(T_.rows||[]).filter(function(r){return r.grade==='pass'}).map(function(r){return {fam:r.fam,dir:r.dir,key:r.key,name:r.name,op:r.op,thr:r.thr,unit:r.unit,dec:r.dec,v:r.v,hit:r.hit,lift:r.lift,src:''}});
+  var isToday=EV.live&&EV.live.last<today;var pc_=isToday?evPrevClose():null;var live={};
+  if(pc_&&L.m1&&L.m1.date===today){var bs=dayBars(L.m1);var p49=null,p10=null,o9=null;bs.forEach(function(b){if(b.m>=480&&b.m<530&&b.c)p49=b.c;if(b.m>=480&&b.m<=490&&b.c)p10=b.c;if(o9==null&&b.m>=540&&b.o)o9=b.o});
+    if(p49)live.pre_ret=(p49/pc_-1)*100;if(p10)live.pre_ret10=(p10/pc_-1)*100;if(o9)live.gap=(o9/pc_-1)*100}
+  rows.forEach(function(r){if(r.v==null&&live[r.key]!=null){r.v=live[r.key];r.hit=(r.op==='le'?r.v<=r.thr:r.v>=r.thr)?1:0;r.src='실시간 봉'}});
+  var sum={};rows.forEach(function(r){var k=r.fam+r.dir;sum[k]=sum[k]||[0,0,0];sum[k][1]++;if(r.hit===1)sum[k][0]++;if(r.hit==null)sum[k][2]++});
+  $('#evtodays').innerHTML=['Adn','Aup','Cdn','Cup'].filter(function(k){return sum[k]}).map(function(k){var s=sum[k];return '<span class="chip">'+FAMN[k[0]]+' '+DIRN[k.slice(1)]+' '+s[0]+'/'+s[1]+(s[2]?' (모름 '+s[2]+')':'')+'</span>'}).join('');
+  table('#t-evtoday',[{n:'사건',f:function(r){return FAMN[r.fam]+' '+DIRN[r.dir]},l:1},{n:'통과한 전조(조건)',f:function(r){return r.name+' '+(r.op==='le'?'≤ ':'≥ ')+N(r.thr,r.dec)+(r.unit||'')},l:1,wrap:1},{n:'지금 값',f:function(r){return r.v==null?'<span class="mut">확인 불가(아직 없음)</span>':N(r.v,r.dec)+(r.unit||'')+(r.src?' <span class="mut xs">'+r.src+'</span>':'')}},
+    {n:'해당',f:function(r){return r.hit==null?'—':r.hit?'<b class="'+r.dir+'">해당</b>':'<span class="mut">아님</span>'}},{n:'배수(전체)',f:function(r){return r.lift==null?'—':'×'+f1(r.lift)}}],rows,{empty:'통과한 개장 전 전조가 없습니다'});
+  $('#evtodaysrc').textContent='기준: '+T_['for']+' — '+T_.asof+' 계산(전 거래일 마감 자료 + 밤사이 야간선물·미국장). 시가 갭·프리마켓은 오늘 실시간 봉이 들어오면 채워집니다. 아침 06:57 과 저녁 21:17 에 다시 계산합니다.'}
+function loadEv(){return gz(RAW+'ev/events.json.gz?t='+Math.floor(Date.now()/600000)).then(function(j){EV=j;renderEv()}).catch(function(){EV=null;renderEv()})}
+
 /* ───────── 실시간 중계 ───────── */
 function setLive(on,txt){L.on=on;$('#ldot').className='dot'+(on?' on':'');$('#ltxt').textContent=txt}
 function onMsg(m){if(!m||!m.type)return;if(m.type==='_t'){if(m.date===today){(m.t||[]).forEach(function(t){L.ticks.push(t)});if(L.ticks.length>60000)L.ticks=L.ticks.slice(-50000)}return}
-  L[m.type]=m;if(m.type==='m1'){renderNow();if(UI.tf!=='tick'&&(UI.dsel||today)===today)renderChartSoon();renderWindowSoon()}else if(m.type==='sf'){renderNow();renderForceSoon()}else if(m.type==='iv'){renderInvDay();renderWindowSoon()}else if(m.type==='fx'){renderFutSoon()}else if(m.type==='st'){renderNow()}}
+  L[m.type]=m;if(m.type==='m1'||m.type==='fx')soon('ev',function(){evLive();evToday()},6000);if(m.type==='m1'){renderNow();if(UI.tf!=='tick'&&(UI.dsel||today)===today)renderChartSoon();renderWindowSoon()}else if(m.type==='sf'){renderNow();renderForceSoon()}else if(m.type==='iv'){renderInvDay();renderWindowSoon()}else if(m.type==='fx'){renderFutSoon()}else if(m.type==='st'){renderNow()}}
 var T={};function soon(k,fn,ms){clearTimeout(T[k]);T[k]=setTimeout(fn,ms||800)}function renderChartSoon(){soon('c',renderChart,1500)}function renderWindowSoon(){soon('w',renderWindow,2000)}function renderForceSoon(){soon('f',renderForce,3000)}function renderFutSoon(){soon('x',renderFut,4000)}
 function conn(){try{var ws=new WebSocket('wss://'+RELAY+'/sub?ch='+CH);ws.onopen=function(){setLive(true,'실시간 연결됨 — 관심 100칸 수집 고리')};ws.onmessage=function(e){try{onMsg(JSON.parse(e.data))}catch(x){}};ws.onclose=function(){setLive(false,'실시간 끊김 — 다시 연결 중');setTimeout(conn,5000)};ws.onerror=function(){try{ws.close()}catch(x){}}}catch(e){setLive(false,'실시간 연결 실패')}}
 function lastRelay(){return js('https://'+RELAY+'/last?ch='+CH).then(function(by){Object.keys(by||{}).forEach(function(k){var m=by[k];if(m&&m.type)L[m.type]=m});renderNow()}).catch(function(){})}
@@ -484,18 +661,19 @@ function loadM1(ds){var ym=ds.slice(0,7);var p=D.m1m[ym]?Promise.resolve(D.m1m[y
 function loadDay(ds){if(D.day[ds]||!ds)return Promise.resolve(D.day[ds]);var hasD=D.days.some(function(x){return x.date===ds});var p=hasD||ds===today?gz(RAW+'d/'+ds+'.json.gz?t='+Math.floor(Date.now()/300000)).catch(function(){return null}):Promise.resolve(null);return p.then(function(j){if(j){D.day[ds]=j;return j}return loadM1(ds).then(function(k){D.day[ds]=k;return k})})}
 function loadTick(ds){if(D.tick[ds]||D.tickLoading[ds])return;D.tickLoading[ds]=true;gz(RAW+'t/'+ds+'.json.gz?t='+Math.floor(Date.now()/300000)).then(function(j){D.tick[ds]=j;D.tickLoading[ds]=false;if(UI.tf==='tick')renderChart()}).catch(function(){D.tickLoading[ds]=false;D.tick[ds]=null;if(UI.tf==='tick')renderChart()})}
 function fillDates(){var full={};D.days.forEach(function(x){full[x.date]=1});var ds=Object.keys(full);((D.m1idx&&D.m1idx.dates)||[]).forEach(function(d){if(!full[d]&&ds.indexOf(d)<0)ds.push(d)});if(ds.indexOf(today)<0)ds.push(today);ds.sort();var opts=ds.slice().reverse().map(function(d){return '<option value="'+d+'">'+d+(d===today?' (오늘)':full[d]?'':' (1분봉만·KRX)')+'</option>'}).join('');$('#dsel').innerHTML=opts;$('#wdate').innerHTML=opts;UI.dsel=$('#dsel').value=ds[ds.length-1];$('#wdate').value=UI.dsel}
-function all(){renderNow();renderChart();renderWindow();renderInvDay();renderInv();renderFut();renderShort();renderForce();renderDeep();renderSrc()}
+function all(){renderNow();renderChart();renderWindow();renderInvDay();renderInv();renderFut();renderShort();renderForce();renderDeep();renderSrc();renderEv()}
 function init(){renderTF();$('#psel').onchange=function(){UI.p=this.value;$('#pfrom').parentNode.style.display=$('#pto').parentNode.style.display=UI.p==='c'?'':'none';renderChart();renderInv();renderFut();renderShort();renderDeep()};$('#psel').onchange();
   $('#pfrom').onchange=$('#pto').onchange=function(){if(UI.p==='c'){renderChart();renderInv();renderFut();renderShort();renderDeep()}};
   $('#dsel').onchange=$('#wdate').onchange=function(){UI.dsel=this.value;$('#wdate').value=$('#dsel').value=UI.dsel;loadDay(UI.dsel).then(function(){renderNow();renderChart();renderWindow();renderInvDay();renderFut();renderForce()})};
   ['#wfrom','#wto','#wstep'].forEach(function(s){$(s).onchange=function(){renderWindow();if(UI.tf==='tick')renderChart()}});$('#invunit').onchange=renderInv;$('#dartq').oninput=$('#newsq').oninput=function(){soon('q',renderDeep,300)};
   $('#wlast').onclick=function(){var bars=curDay2($('#wdate').value||today);var e=bars.length?bars[bars.length-1].m+1:hm2m('15:31');var w=Math.max(480,e-60);$('#wfrom').value=mm(w);$('#wto').value=mm(e);renderWindow();if(UI.tf==='tick')renderChart()};
   $('#wreg').onclick=function(){$('#wfrom').value='09:00';$('#wto').value='15:31';renderWindow();if(UI.tf==='tick')renderChart()};$('#wall').onclick=function(){$('#wfrom').value='08:00';$('#wto').value='20:00';renderWindow();if(UI.tf==='tick')renderChart()};
+  $('#evgr').onchange=function(){EU.gr=this.value;evTable()};$('#evgrp').onchange=function(){EU.grp=this.value;evTable()};
   var p1=js('data/summary.json').then(function(s){D.summary=s}).catch(function(){});
   var p2=js(RAW+'days.json?t='+Math.floor(Date.now()/300000)).then(function(j){D.days=(j&&j.days)||[]}).catch(function(){D.days=[]});
   var p4=js(RAW+'m1/index.json?t='+Math.floor(Date.now()/3600000)).then(function(j){D.m1idx=j}).catch(function(){D.m1idx=null});
   var p3=gz(RAW+'daily.json.gz?t='+Math.floor(Date.now()/300000)).then(function(j){D.daily=j}).catch(function(e){err('일별 묶음(daily.json.gz)을 못 읽었습니다: '+e.message+' — 첫 수집(samsung-daily)이 끝나면 채워집니다.')});
-  Promise.all([p1,p2,p3,p4,lastRelay()]).then(function(){fillDates();return loadDay(UI.dsel)}).then(function(){all();conn();setInterval(function(){if(document.visibilityState==='visible'){js(RAW+'days.json?t='+Math.floor(Date.now()/300000)).then(function(j){var n=(j&&j.days)||[];if(n.length!==D.days.length||(n.length&&n[n.length-1].built!==D.days[D.days.length-1].built)){D.days=n;var cur=UI.dsel;delete D.day[cur];delete D.tick[cur];fillDates();if(cur)$('#dsel').value=$('#wdate').value=UI.dsel=cur;loadDay(UI.dsel).then(all)}}).catch(function(){})}},5*60000)}).catch(function(e){err('불러오기 실패: '+e.message)})}
+  Promise.all([p1,p2,p3,p4,lastRelay()]).then(function(){fillDates();return loadDay(UI.dsel)}).then(function(){all();conn();loadEv();setInterval(loadEv,30*60000);setInterval(function(){if(document.visibilityState==='visible'){js(RAW+'days.json?t='+Math.floor(Date.now()/300000)).then(function(j){var n=(j&&j.days)||[];if(n.length!==D.days.length||(n.length&&n[n.length-1].built!==D.days[D.days.length-1].built)){D.days=n;var cur=UI.dsel;delete D.day[cur];delete D.tick[cur];fillDates();if(cur)$('#dsel').value=$('#wdate').value=UI.dsel=cur;loadDay(UI.dsel).then(all)}}).catch(function(){})}},5*60000)}).catch(function(e){err('불러오기 실패: '+e.message)})}
 init();
 })();
 </script>

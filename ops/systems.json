@@ -604,6 +604,13 @@
      "label": "삼성전자 일별 요약",
      "max_h": 30,
      "trading_only": true
+    },
+    {
+     "br": "main",
+     "path": "docs/samsung/data/ev_summary.json",
+     "label": "삼성전자 급락·급등 공통점",
+     "max_h": 30,
+     "trading_only": true
     }
    ]
   }
