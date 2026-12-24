@@ -35,10 +35,10 @@ W0 = '20241115'           # 방어1 베타·최대 낙폭·급락일 창 시작
 PREF = {'005935': '005930', '010955': '010950', '02826K': '028260', '03473K': '034730', '078935': '078930'}
 
 
-def pref_base(c, name):
-    """우선주면 보통주 코드(끝자리를 0으로)."""
+def pref_base(c, name=None):
+    """우선주면 보통주 코드(끝자리를 0으로). 우선주 판정은 코드 끝자리(SCR.is_pref) — 이름이 '우'로 끝나는 일반 회사(성우·이오플로우 등)는 우선주가 아니다(2026-12-24)."""
     if c in PREF: return PREF[c]
-    if name and __import__('re').search(SCR.PREF_RE, str(name)): return c[:5] + '0'
+    if SCR.is_pref(str(c)): return str(c)[:5] + '0'
     return None
 
 
@@ -440,6 +440,29 @@ def main():
     LIVE = QL.Live(log) if MODE != 'screen-keep' else None
     if LIVE is not None:
         _F = LIVE.F
+        # 새 점수식 입력 중 '단면'에서 오는 값은 표에 보이는 그날 값과 같게 맞춘다(2026-12-24 고침).
+        #   전에는 저장소에 남아 있는 가장 최근 단면(raw/snap, 2026-11-16)을 그대로 써서 PBR·배당·외국인 보유율·주식 수가 그날 값과 달랐고,
+        #   우선주는 PBR 0(→ 가장 나쁜 값)·흑자 연수 빈칸(→ 중립 50)으로 들어가 방어1 점수가 표에 보이는 값과 다른 값으로 계산됐다.
+        #   시총(→ 회전율)·PBR·배당·외국인 보유율·공매도 잔고·흑자 연수를 make_row 와 같은 함수·같은 단면으로 덮어쓴다(없는 값은 빈칸 그대로).
+        _idx = [c for c in _F.index if c in mk]
+        _nan = lambda v: np.nan if v is None else float(v)
+        _old = _F.loc[_idx, ['pbr', 'div', 'frgn', 'profit_years', 'mcap']].copy()
+        _cap = pd.concat([pd.to_numeric(S[('CAP', m)]['시가총액'], errors='coerce') for m in MK]); _cap = _cap[~_cap.index.duplicated()].reindex(_idx)
+        _F.loc[_idx, 'mcap'] = np.where(_cap.values > 0, _cap.values, _F.loc[_idx, 'mcap'].values)
+        _F['turnover'] = _F['v52'] / _F['mcap']
+        _F.loc[_idx, 'pbr'] = [_nan(val_pbr(c)[0]) for c in _idx]
+        _F.loc[_idx, 'div'] = [_nan(val_div(c)[0]) for c in _idx]
+        _fr = [pd.to_numeric(S[('FR', m)]['지분율'], errors='coerce') for m in MK if S[('FR', m)] is not None]
+        if _fr:
+            _fr = pd.concat(_fr); _F.loc[_idx, 'frgn'] = _fr[~_fr.index.duplicated()].reindex(_idx).values
+        _sh = [pd.to_numeric(S[('SHORT', m)]['비중'], errors='coerce') for m in MK if S[('SHORT', m)] is not None and '비중' in S[('SHORT', m)]]
+        if _sh:
+            _sh = pd.concat(_sh); _F.loc[_idx, 'short'] = _sh[~_sh.index.duplicated()].reindex(_idx).values
+        _F.loc[_idx, 'profit_years'] = [_nan(static.profit(pref_base(c) or c)[0]) for c in _idx]
+        _new = _F.loc[_idx, ['pbr', 'div', 'frgn', 'profit_years', 'mcap']]
+        _chg = {k: int(((_old[k] - _new[k]).abs() > 1e-9).sum() + (_old[k].isna() != _new[k].isna()).sum()) for k in _old.columns}
+        _pf = [c for c in _idx if SCR.is_pref(str(c))]
+        log('새 점수식 입력을 그날 단면 값으로 맞춤:', len(_idx), '종목 · 바뀐 값', _chg, '· 우선주', len(_pf), '개 중 PBR 있음', int(_F.loc[_pf, 'pbr'].notna().sum()), '· 흑자 연수 있음', int(_F.loc[_pf, 'profit_years'].notna().sum()))
         CRASH_OK = set(_F.index[_F.crash_n >= 5]); YOUNG = set(_F.index[_F.nobs52 >= 40]) - set(static.cap0)
     else:
         CRASH_OK, YOUNG = set(), set()
@@ -483,7 +506,7 @@ def main():
         GW[c] = why
     G0 = [c for c in A.index if not GW[c]]
     CMP = {c: dict(name=str(NAMES.get(c, c)), market='코스피' if mk[c] == 'KOSPI' else '코스닥', sector=static.wics.get(c),
-                   profit_years=static.profit(c)[0], ret25=yr25.get(c)) for c in G0}
+                   profit_years=static.profit(pref_base(c) or c)[0], ret25=yr25.get(c)) for c in G0}
     st100, sc100 = list(stU.index[:100]), list(A.index[:100])
     # 한 번 명단에 들어온 종목은 문제(상장폐지·거래정지)가 없으면 계속 남긴다(2026-11-25 사용자 지시)
     hp = os.path.join(OUT, 'membership.json')
@@ -506,7 +529,7 @@ def main():
         shd = S[('SHORT', m)]
         x = dict(beta=f.get('beta'), mdd=f.get('mdd'), crash_day_beat=f.get('crash_day_beat'), beats=f.get('beats'), excess_avg=f.get('excess_avg'),
                  inst=f.get('inst'), frgn=f.get('frgn'), inst_crash=f.get('inst_crash'), frgn_ratio=f.get('frgn_ratio'), frc=f.get('frc'), ret2y=f.get('ret2y_d1'),
-                 div=(val_div(c)[0] or 0.0), pbr=val_pbr(c)[0], profit_years=static.profit(c)[0], ret25=yr25.get(c), ret26=ytd_of(c),
+                 div=(val_div(c)[0] or 0.0), pbr=val_pbr(c)[0], profit_years=static.profit(pref_base(c) or c)[0], ret25=yr25.get(c), ret26=ytd_of(c),
                  short=float(shd.at[c, '비중']) if (shd is not None and c in shd.index and num(shd.at[c, '비중']) is not None) else None,
                  kospi=m == 'KOSPI', sector=static.wics.get(c))
         need = ('beta', 'mdd', 'crash_day_beat', 'beats', 'excess_avg', 'inst', 'frgn', 'inst_crash', 'frgn_ratio', 'frc', 'ret2y', 'ret25', 'ret26')
@@ -564,7 +587,7 @@ def main():
     def st_reason(c):
         nm = str(NAMES.get(c, '')); cap = S[('CAP', mk[c])]; mc = float(cap.at[c, '시가총액']) if c in cap.index else 0
         t = []
-        if __import__('re').search(SCR.PREF_RE, nm): t.append('우선주')
+        if SCR.is_pref(str(c)): t.append('우선주')
         if mc < 1e11: t.append('시총 1,000억 미만')
         if not t and (c not in rec.index or rec.at[c, 'n_rec'] < 10): t.append('급락 기록 10번 미만')
         return '·'.join(t) if t else '회전율 하위 20%·거래 부족'

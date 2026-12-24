@@ -1,7 +1,9 @@
 # 방어종목 1번 결과물 점수(방어30·버틴 실적20·성장20·수급15·공통점15)를
 # 과거 급락 구간 고점일마다 "그 날까지의 자료"로만 다시 매겨, 그 뒤 급락 수익률과 3·6·12개월 수익률로 검증한다.
 # 입력: raw/ (collect.py 결과), episodes.csv. 출력: result/*.json, result/summary.json
-import os, json, glob, math, statistics as st
+import os, sys, json, glob, math, statistics as st
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import screen as SCR
 import pandas as pd
 import numpy as np
 
@@ -230,7 +232,7 @@ for i, e in ep.iterrows():
     if not per_m:
         continue
     U = pd.concat(per_m)
-    U = U[~U['name'].astype(str).str.contains('스팩|SPAC|우$|우B$|리츠|ETN|ETF|KODEX|TIGER', regex=True, na=False)]
+    U = U[~U['name'].astype(str).str.contains(SCR.EXCL, regex=True, na=False) & ~SCR.is_pref(U.index)]   # 제외 규칙은 screen.py 한 곳에서(2026-12-24: 이름 일부로 거르다 메리츠금융지주 등 일반 회사가 빠지던 것 고침)
     if len(U) < 30:
         continue
     ALLCODES.update(U.index)

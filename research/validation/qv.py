@@ -23,8 +23,9 @@ import warnings; warnings.filterwarnings('ignore', category=RuntimeWarning)
 
 ROOT = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(ROOT, 'raw'); OUT = os.path.join(ROOT, 'qv_out')
 os.makedirs(OUT, exist_ok=True)
-EXCL = '스팩|SPAC|리츠|ETN|ETF|KODEX|TIGER|기업인수목적|인프라|맥쿼리|선박|부동산투자'
-PREF_RE = r'우$|우B$|우C$|\d우'
+import sys as _sys; _sys.path.insert(0, ROOT)
+import screen as _SCR
+EXCL, PREF_RE, is_pref = _SCR.EXCL, _SCR.PREF_RE, _SCR.is_pref   # 제외 규칙은 screen.py 한 곳에서 정한다(2026-12-24, 이름 규칙 고침)
 H = 52
 LOG = []
 T0 = time.time()
@@ -198,8 +199,14 @@ def features(i, W, IX, CAP, FUND, FR, SH, SECT, DART):
     F['mcap'] = sh.values * C.iloc[i].values
     F['turnover'] = F['v52'] / F['mcap']
     fu = snap_at(FUND, t)
+    pf = is_pref(codes); base_of = {c: c[:5] + '0' for c in codes[pf]}   # 우선주 → 보통주 코드
     if fu is not None:
         F['pbr'] = num(fu['PBR']).reindex(codes).values; F['div'] = num(fu['DIV']).reindex(codes).values
+        if pf.any() and 'BPS' in fu:
+            # 우선주는 KRX 단면에 PBR이 0으로 온다 → 우선주 종가 ÷ 보통주 BPS(표에 보이는 값과 같은 정의, 2026-12-24)
+            bps = num(fu['BPS']).reindex([base_of[c] for c in codes[pf]]).values; cl_ = C.iloc[i].reindex(codes[pf]).values.astype(float)
+            with np.errstate(invalid='ignore', divide='ignore'):
+                F.loc[codes[pf], 'pbr'] = np.where((bps > 0) & (cl_ > 0), cl_ / bps, F.loc[codes[pf], 'pbr'].values)
         per = num(fu['PER']).reindex(codes).values
         F['ey'] = np.where(per > 0, 1 / per, 0.0)
     fr = snap_at(FR, t)
@@ -209,7 +216,7 @@ def features(i, W, IX, CAP, FUND, FR, SH, SECT, DART):
     se = snap_at(SECT, t)
     F['sector'] = se['업종명'].reindex(codes).values if se is not None else None
     ay = t.year - 1 if t.month >= 4 else t.year - 2
-    def g(c, y, a): return DART.get((c, y, a))
+    def g(c, y, a): return DART.get((base_of.get(c, c), y, a))   # 우선주는 같은 회사(보통주 코드)의 재무
     py, stab, eqr, cur, roa, opm, debt = [], [], [], [], [], [], []
     for c in codes:
         ops = [g(c, y, 'op') for y in range(ay - 3, ay + 1)]
@@ -256,7 +263,7 @@ def pct(s, hi=True):
 def universes(F):
     nm = F['name'].astype(str)
     base = ~nm.str.contains(EXCL)
-    st = base & ~nm.str.contains(PREF_RE) & (F.mcap >= 1e11) & (F.nobs104 >= 50) & (F.zero13 < 4) & (F.crash_n >= 5) & F.vol1y.notna() & F.beta2y.notna()
+    st = base & ~is_pref(F.index) & (F.mcap >= 1e11) & (F.nobs104 >= 50) & (F.zero13 < 4) & (F.crash_n >= 5) & F.vol1y.notna() & F.beta2y.notna()
     q = F.loc[st, 'turnover'].quantile(0.2); st &= F.turnover >= q
     A = base & (F.mcap >= 5e10) & (F.tv20 >= 1e8) & (F.nobs104 >= 100) & F.beta2y.notna()
     G = A & (F.ret2y >= 0.30) & (F.ret_prev > 0) & (F.ytd > 0)

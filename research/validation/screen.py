@@ -2,7 +2,7 @@
 """전체 종목 재선별: 안정 관찰·점수 순위·방어1 성장 조건 (stocks_daily.py 가 불러 씀).
 
 안정 관찰 (watch.py 와 같은 식)
-  대상: 기준일 시총 1,000억 원 이상, 스팩·ETF·리츠 등과 우선주 제외, 최근 104주 중 50주 이상 거래,
+  대상: 기준일 시총 1,000억 원 이상, 스팩·리츠·인프라/부동산 펀드와 우선주(코드 끝자리가 0이 아닌 종목) 제외, 최근 104주 중 50주 이상 거래,
         최근 13주 중 등락률 0 인 주 4개 미만, 52주 거래대금/시총 하위 20% 제외, 과거 급락 기록 10번 이상
   점수: 1년 변동성 낮음·2년 베타 낮음·과거 급락 덜 빠진 비율 백분위의 같은 비중 평균
 점수 순위
@@ -18,8 +18,23 @@
 import os, json, numpy as np, pandas as pd
 
 ROOT = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(ROOT, 'raw'); REFD = os.path.join(ROOT, 'ref')
-EXCL = '스팩|SPAC|리츠|ETN|ETF|KODEX|TIGER|기업인수목적|인프라|맥쿼리|선박|부동산투자'
-PREF_RE = r'우$|우B$|우C$|\d우'
+# 제외 규칙(2026-12-24 고침). 전에는 이름에 '리츠'·'인프라'·'스팩'이 들어가거나 '우'로 끝나기만 하면 걸러서
+#   메리츠금융지주·블리츠웨이(리츠), NICE인프라·바이오인프라·HD현대인프라코어(인프라), 아인스팩씨엔에스(스팩),
+#   성우·이오플로우·에코글로우·미래에셋대우·연우(우) 같은 일반 회사가 함께 빠졌다. 2016~2026 주간 자료의 모든 이름으로 대조해 고침.
+#   스팩 : 이름이 '…스팩', '…스팩N호', '…호스팩' 꼴 (또는 SPAC·기업인수목적)
+#   리츠 : 이름이 '리츠'로 끝남 (+ 이리츠코크렙)
+#   인프라·부동산 펀드 : 맥쿼리인프라·KB발해인프라·맵스리얼티(맵스리얼티1) — 이름으로 지정
+EXCL = r'스팩\d*호?$|호스팩$|SPAC|기업인수목적|리츠$|이리츠코크렙|맥쿼리인프라|발해인프라|맵스리얼티|ETN|ETF|KODEX|TIGER|선박|부동산투자'
+PREF_RE = r'우$|우B$|우C$|\d우'   # 우선주 이름 꼴(참고용) — 판정은 is_pref(코드 끝자리)
+
+
+def is_pref(codes):
+    """우선주 여부. KRX 단축코드 끝자리가 0이면 보통주, 0이 아니면(5·7·9·K·L·M…) 우선주.
+    이름으로 보면 '우'로 끝나는 일반 회사가 걸리므로 코드로 판정한다(2016~2026 전 종목에서 이름 꼴과 대조: 우선주는 하나도 빠지지 않음).
+    문자열 하나면 bool, 여러 개(Index·list·Series)면 같은 길이의 bool 배열."""
+    if isinstance(codes, str):
+        return not codes.endswith('0')
+    return np.array([not str(c).endswith('0') for c in codes], dtype=bool)
 FLOW_KEYS = ['fr', 'fr_dW', 'fr_d6', 'fr_off', 'inst', 'frgn', 'big', 'big6', 'inst6', 'frgn6', 'big_mpos', 'inst_mpos', 'frgn_mpos',
              'big_streak', 'big_last6', 'fr_mup', 'big_wpos', 'crash_buy', 'crash_net', 'big_tv']
 # 지표 정의에 쓰는 기간(11/16 원래 점수와 맞춰 확인한 값)
@@ -50,6 +65,10 @@ class Static:
     """매일 바뀌지 않는 자료: 과거 급락 기록, 연도별 수익률, OpenDART 영업이익·자본·배당, 2024-11-15 상장 여부."""
     def __init__(self):
         P = pd.read_csv(os.path.join(ROOT, 'stable', 'panel.csv.gz'), dtype={'code': str, 'peak': str}); P['code'] = P['code'].str.zfill(6)
+        ap = os.path.join(ROOT, 'stable', 'panel_add.csv.gz')   # 이름 규칙 때문에 빠졌던 일반 회사의 급락 기록 보충(panel_add.py, 2026-12-24)
+        if os.path.exists(ap):
+            A = pd.read_csv(ap, dtype={'code': str, 'peak': str}); A['code'] = A['code'].str.zfill(6)
+            P = pd.concat([P[['code', 'peak', 'x', 'beat', 'ret']], A[['code', 'peak', 'x', 'beat', 'ret']]], ignore_index=True).drop_duplicates(['code', 'peak'])
         self.rec = P.groupby('code').agg(n_rec=('x', 'size'), rec_rate=('beat', 'mean'))
         l2 = P[P.peak.isin(['20260622', '20260923'])].pivot_table(index='code', columns='peak', values='ret')
         l2.columns = ['ret_0622', 'ret_0923']; self.last2 = l2
@@ -203,7 +222,7 @@ def stable_list(CAP, NAMES, W, V, IW, wend, static, extra_rec=()):
         cap = CAP[m]; U = pd.DataFrame(index=cap.index)
         U['name'] = NAMES.reindex(U.index); U['mcap'] = cap['시가총액'].astype(float)
         nm = U.name.astype(str)
-        U = U[U.name.notna() & (U.mcap >= 1e11) & ~nm.str.contains(EXCL) & ~nm.str.contains(PREF_RE)]
+        U = U[U.name.notna() & (U.mcap >= 1e11) & ~nm.str.contains(EXCL) & ~is_pref(U.index)]
         w = W[m].reindex(U.index)
         U = U[(w[c104].notna().sum(axis=1) >= 50) & ((w[c13] == 0).sum(axis=1) < 4)]; w = W[m].reindex(U.index)
         X = IW[m].reindex(c104).values
