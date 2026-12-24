@@ -1,0 +1,51 @@
+# 입출·세력·체결강도 기능 평가(손으로만) — 2026-12-24 사용자 "입출 세력 체결 강도 기능 평가"
+#   고른 것: 전부(예측력 · 화면 읽기·알림 · 가동률·정확도 + 신호 뒤 3분 안 값 움직임) · 새 날 6거래일(12/16~12/23) · 판에 보이는 값 그대로 + 모든 종목 '전체' 둘 다 · 종목만.
+# 그날 ★ 종목 통합 원문(릴리스 rtrec-YYYY-MM)을 판 계산(watch/rt.py XRBoard — 맞힘 점수 작업 xray/flowhit.py 와 같은 다시 돌리기)에 넣어
+# 입출·세력·체결강도 1초 값을 조건 묶음마다 내놓는다(xray/floweval.py 머리말): cur 그날 판 설정 그대로 · a 모든 종목 '전체' · old 모든 종목 옛 기본.
+# 채점·표는 결과물을 받아 따로(xray/floweval_agg.py — 가벼움). 보는 시간은 1초~3분만.
+# 한국투자·KRX 호출·키 없음(중계 공개 읽기 /last 만 — 평균 거래대금), 저장소에 쓰지 않음, 실시간 수집 작업(watch-rt)·등록 수에는 손대지 않음.
+# 한 번에 두 날씩만 돌린다(max-parallel 2 — 장중에 돌려도 다른 예약 작업의 러너를 밀지 않게).
+name: xray-eval
+on:
+  workflow_dispatch:
+    inputs:
+      days: {description: '평가할 날(JSON 목록)', default: '["2026-12-16","2026-12-17","2026-12-18","2026-12-21","2026-12-22","2026-12-23"]'}
+      scn: {description: '조건 묶음(cur 판 설정 그대로 · a 모두 전체 · old 모두 옛 기본, 쉼표)', default: 'cur,a,old'}
+      codes: {description: '이 종목만(쉼표, 비우면 그날 맞힘 점수 기록이 있는 종목)', default: ''}
+      check: {description: 'N초마다 판 계산(XRBoard.one)과 값이 같은지 대 봄(0 = 안 함)', default: '600'}
+permissions:
+  contents: read
+jobs:
+  ev:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        day: ${{ fromJSON(github.event.inputs.days) }}
+    env:
+      TZ: Asia/Seoul
+      GH_TOKEN: ${{ github.token }}
+      DAY: ${{ matrix.day }}
+      SCN: ${{ github.event.inputs.scn }}
+      CODES: ${{ github.event.inputs.codes }}
+      CHECK: ${{ github.event.inputs.check }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: 원문 받기
+        run: |
+          pip install -q numpy==2.5.3 requests==2.34.2 websockets==15.0.1
+          case "$DAY" in 20[0-9][0-9]-[01][0-9]-[0-3][0-9]) ;; *) echo "날짜 꼴이 아님: $DAY"; exit 1;; esac
+          U="$RUNNER_TEMP/un"; mkdir -p "$U"
+          gh release download "rtrec-${DAY:0:7}" -R "${{ github.repository }}" -p "un_${DAY}_*.csv.gz" -D "$U" --clobber
+          ls -la "$U" | head -30
+      - name: 판 계산 다시 돌리기(조건 묶음마다)
+        run: |
+          python xray/floweval.py --selftest | tail -1
+          if [ -n "$CODES" ]; then python xray/floweval.py --days "$DAY" --un "$RUNNER_TEMP/un" --scn "$SCN" --check "$CHECK" --out eval_out --codes "$CODES"
+          else python xray/floweval.py --days "$DAY" --un "$RUNNER_TEMP/un" --scn "$SCN" --check "$CHECK" --out eval_out; fi
+      - uses: actions/upload-artifact@v4
+        with: {name: "floweval-${{ matrix.day }}", path: eval_out/, retention-days: 30}
