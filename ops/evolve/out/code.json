@@ -1,0 +1,55 @@
+{
+ "at": "2026-12-24 23:09",
+ "new": [],
+ "errors": [],
+ "left": [
+  {
+   "lesson": "L-01",
+   "now": 2,
+   "files": 1,
+   "base": 2
+  },
+  {
+   "lesson": "L-02",
+   "now": 3,
+   "files": 3,
+   "base": 3
+  },
+  {
+   "lesson": "L-03",
+   "now": 36,
+   "files": 27,
+   "base": 36
+  },
+  {
+   "lesson": "L-04",
+   "now": 36,
+   "files": 26,
+   "base": 36
+  },
+  {
+   "lesson": "L-05",
+   "now": 55,
+   "files": 14,
+   "base": 55
+  },
+  {
+   "lesson": "L-06",
+   "now": 8,
+   "files": 8,
+   "base": 8
+  }
+ ],
+ "zizmor": {
+  "artipacked": 175,
+  "unpinned-uses": 303,
+  "dangerous-triggers": 11,
+  "template-injection": 214,
+  "excessive-permissions": 23
+ },
+ "tools": {
+  "actionlint": true,
+  "ruff": true,
+  "zizmor": true
+ }
+}
