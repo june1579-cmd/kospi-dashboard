@@ -645,6 +645,7 @@ function evToday(){if(!EV||!EV.today)return;var T_=EV.today,rows=(T_.rows||[]).f
   table('#t-evtoday',[{n:'사건',f:function(r){return FAMN[r.fam]+' '+DIRN[r.dir]},l:1},{n:'통과한 전조(조건)',f:function(r){return r.name+' '+(r.op==='le'?'≤ ':'≥ ')+N(r.thr,r.dec)+(r.unit||'')},l:1,wrap:1},{n:'지금 값',f:function(r){return r.v==null?'<span class="mut">확인 불가(아직 없음)</span>':N(r.v,r.dec)+(r.unit||'')+(r.src?' <span class="mut xs">'+r.src+'</span>':'')}},
     {n:'해당',f:function(r){return r.hit==null?'—':r.hit?'<b class="'+r.dir+'">해당</b>':'<span class="mut">아님</span>'}},{n:'배수(전체)',f:function(r){return r.lift==null?'—':'×'+f1(r.lift)}}],rows,{empty:'통과한 개장 전 전조가 없습니다'});
   $('#evtodaysrc').textContent='기준: '+T_['for']+' — '+T_.asof+' 계산(전 거래일 마감 자료 + 밤사이 야간선물·미국장). 시가 갭·프리마켓은 오늘 실시간 봉이 들어오면 채워집니다. 아침 06:57 과 저녁 21:17 에 다시 계산합니다.'}
+window.__smEvFeat=function(){return evFeat()}; // 점검용(읽기만): 실시간 후보 값 — samsung/events.py --dump 와 맞춰 본다
 function loadEv(){return gz(RAW+'ev/events.json.gz?t='+Math.floor(Date.now()/600000)).then(function(j){EV=j;renderEv()}).catch(function(){EV=null;renderEv()})}
 
 /* ───────── 실시간 중계 ───────── */

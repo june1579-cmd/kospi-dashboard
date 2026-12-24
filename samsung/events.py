@@ -132,6 +132,11 @@ def since_ext(X, hi=True):
     return out
 
 
+def krx_tick(p):
+    """유가증권시장 호가 단위"""
+    return 1.0 if p < 2000 else 5.0 if p < 5000 else 10.0 if p < 20000 else 50.0 if p < 50000 else 100.0 if p < 200000 else 500.0 if p < 500000 else 1000.0
+
+
 def binom_sf(k, n, p):
     """평소 비율 p 로 n 번 가운데 k 번 이상 맞을 확률"""
     if n <= 0: return 1.0
@@ -214,6 +219,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--sd', required=True); ap.add_argument('--vp', default=''); ap.add_argument('--reach', default=''); ap.add_argument('--flow', default='')
     ap.add_argument('--root', default='.'); ap.add_argument('--docs', default=''); ap.add_argument('--null', type=int, default=NULL_B)
+    ap.add_argument('--dump', default='', help='점검용: 날짜:분(예 2026-12-23:810)의 분 단위 후보 값을 찍는다 — 웹판 실시간 계산과 맞춰 볼 때')
     A = ap.parse_args()
     rng = np.random.default_rng(20261224)
     notes = []
@@ -281,7 +287,8 @@ def main():
         for k in range(nd + 1):
             if k < 5: continue
             p_ = np.concatenate([TP[j][~np.isnan(TP[j])] for j in range(k - 5, k)]); v_ = np.concatenate([SV[j][~np.isnan(TP[j])] for j in range(k - 5, k)])
-            o_ = np.argsort(p_); p_ = p_[o_]; cv = np.cumsum(v_[o_]); tot = cv[-1]
+            tk = krx_tick(float(np.median(p_))); p_ = np.round(p_ / tk) * tk          # 값은 호가 단위로 묶는다(웹판 실시간 계산과 같은 매물대)
+            o_ = np.argsort(p_, kind='stable'); p_ = p_[o_]; cv = np.cumsum(v_[o_]); tot = cv[-1]
             if k == nd: VP5 = (p_, v_[o_]); break
             if tot <= 0: continue
             c_ = SC[k]; ok = ~np.isnan(c_)
@@ -306,6 +313,9 @@ def main():
             F['relp30'] = F['pre30'] - np.nanmedian(pr, axis=0)
         else: F['peers_dn30'] = NANM.copy(); F['relp30'] = NANM.copy()
     log('분 단위 후보', len(F), '개')
+    if A.dump:
+        dd_, mm_ = A.dump.split(':'); kk_ = DAYS.index(dd_); ii_ = int(mm_) - M0
+        print('DUMP ' + json.dumps({'date': dd_, 'm': int(mm_), 'c': r4(SC[kk_, ii_], 2), **{k_: r4(v_[kk_, ii_], 6) for k_, v_ in F.items()}}, ensure_ascii=False), flush=True)
 
     # ── 일 단위 배경(개장 전에 이미 아는 값) ──
     def series(path, key, f=fnum):
@@ -967,7 +977,7 @@ def main():
                 U = np.array(un); NORM['un'] = {'v60': [r4(x, 1) for x in np.nanmedian(wsum(U, 60), axis=0)], 'v10': [r4(x, 1) for x in np.nanmedian(wsum(U, 10), axis=0)], 'days': len(un), 'src': '통합(KRX+NXT) 1분봉'}
         except Exception: pass
         if VP5 is not None:
-            p_, v_ = VP5; tick = 100.0 if np.nanmedian(p_) < 200000 else 500.0; b_ = np.round(p_ / tick) * tick; u_, iv_ = np.unique(b_, return_inverse=True); vv = np.bincount(iv_, weights=v_)
+            p_, v_ = VP5; u_, iv_ = np.unique(p_, return_inverse=True); vv = np.bincount(iv_, weights=v_)
             NORM['vp5'] = [[float(a_), float(round(b2)) ] for a_, b2 in zip(u_, vv) if b2 > 0]
     # 다음 거래일(오늘) 개장 전 점검표: 하루·갭 사건의 통과·관찰 전조가 지금 맞는가
     TODAY = {'for': '다음 거래일(' + ALLD[-1] + ' 다음)', 'asof': datetime.now(KST).strftime('%Y-%m-%d %H:%M'), 'rows': []}
