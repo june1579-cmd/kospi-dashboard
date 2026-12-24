@@ -341,11 +341,17 @@ def main():
                 for _, r in xr.iterrows():
                     if not isna(r['fut_naver']): dayfut.setdefault(pd.Timestamp(r['date']), float(r['fut_naver']))
             nb['t1'] = [nxt.get(d_) or next_trading(d_) for d_ in nb['세션일']]
+            # 2026-12-24 업그레이드 요청 U-1224-2(사용자 승인 (나)): 공개 줄의 거래량이 본 값(한국투자·KRX)의 절반 아래인 날은 세션이 덜 끝난 값으로 보고 대조에서 뺀다 — '참고'로만 적고 주의로 세지 않음
+            #   (12/22 세션 공개 775.40·5,013 ≠ 본 값 784.05·17,395 가 자료 줄에 네 번 내리 '주의'로 나감). 차트로그의 volume 은 거래량인데 09b 에 '미결제약정' 이름으로 저장돼 왔다(12/07~12/21 11일 중 10일이 본 거래량과 같음) → 두 이름 다 읽음.
+            pv = '거래량' if '거래량' in nb.columns else '미결제약정'; nb['공개거래량'] = pd.to_numeric(nb[pv], errors='coerce') if pv in nb.columns else np.nan; bvol = df.set_index('일자')['거래량']
+            nb['덜끝남'] = [bool(t in bvol.index and not isna(v) and not isna(bvol[t]) and float(v) < 0.5 * float(bvol[t])) for t, v in zip(nb['t1'], nb['공개거래량'])]; cmp_ = nb[~nb['덜끝남']]
             # 믿을 만한 출처인지: 통합 원자료에 이미 있는(이번 실행 전부터 있던) 날과 종가가 얼마나 맞는지
-            base = df.set_index('일자')['종가']; ov = [(float(base[t]), float(c)) for t, c in zip(nb['t1'], nb['종가']) if t in base.index and not isna(base[t])]
+            base = df.set_index('일자')['종가']; ov = [(float(base[t]), float(c)) for t, c in zip(cmp_['t1'], cmp_['종가']) if t in base.index and not isna(base[t])]
             agree = (sum(1 for a_, b_ in ov if abs(a_ - b_) <= 0.06) / len(ov)) if ov else None
-            diff = [f'{t:%m/%d} KRX {float(base[t]):.2f} ≠ 공개 {float(c):.2f}' for t, c in zip(nb['t1'], nb['종가']) if t in base.index and not isna(base[t]) and abs(float(base[t]) - float(c)) > 0.06 and (now.replace(tzinfo=None) - t).days <= 14]
+            diff = [f'{t:%m/%d} KRX {float(base[t]):.2f} ≠ 공개 {float(c):.2f}' for t, c in zip(cmp_['t1'], cmp_['종가']) if t in base.index and not isna(base[t]) and abs(float(base[t]) - float(c)) > 0.06 and (now.replace(tzinfo=None) - t).days <= 14]
             if diff: warnings.append({'key': 'night', 'level': '주의', 'msg': '야간선물 수집 값(한국투자·KRX)과 공개 출처 값이 다름: ' + '; '.join(diff[:4])})
+            held = [f"{t:%m/%d} 공개 {float(c):.2f}(거래량 {int(v):,}) · 본 값 {float(base[t]):.2f}(거래량 {int(bvol[t]):,})" for t, c, v, h_ in zip(nb['t1'], nb['종가'], nb['공개거래량'], nb['덜끝남']) if h_ and (now.replace(tzinfo=None) - t).days <= 14]
+            if held: warnings.append({'key': 'night_hold', 'level': '참고', 'msg': '공개 출처 줄이 덜 끝난 세션으로 보여 대조를 미룸(거래량이 본 값의 절반 아래): ' + '; '.join(held[:4])})
             added = 0
             if agree is not None and agree < 0.95: warnings.append({'key': 'night', 'level': '주의', 'msg': f'야간선물 공개 출처(차트로그) 일치율 {agree * 100:.0f}%({len(ov)}일) — 95% 미만이라 예비로 쓰지 않음'})
             else:
@@ -358,7 +364,7 @@ def main():
                     if dc is None or abs((float(r['종가']) - float(r['대비'])) - float(dc)) > 0.06:
                         warnings.append({'key': 'night', 'level': '주의', 'msg': f"야간선물 공개 출처 {r['세션일']:%m/%d} 줄은 주간 선물 종가 대조 탈락(종가−대비 {float(r['종가']) - float(r['대비']):.2f} vs 주간 {dc}) — 넣지 않음"}); continue
                     exp = next_expiry_label(r['세션일'])
-                    new = {'일자': t1, '월물': exp, '시가': r.get('시가', np.nan), '고가': r.get('고가', np.nan), '저가': r.get('저가', np.nan), '종가': float(r['종가']), '대비': float(r['대비']), '거래량': np.nan, '미결제약정': r.get('미결제약정', np.nan)}
+                    new = {'일자': t1, '월물': exp, '시가': r.get('시가', np.nan), '고가': r.get('고가', np.nan), '저가': r.get('저가', np.nan), '종가': float(r['종가']), '대비': float(r['대비']), '거래량': r['공개거래량'], '미결제약정': np.nan}
                     df = upsert(df, new, '야간선물_일별', f"자동 수집 09b 야간선물(차트로그 일별 이력 {r['세션일']:%m/%d} 저녁장 — 비공식, 주간 선물 종가 {float(dc):.2f} 대조 통과, KRX 값 오면 교체, {tag})"); added += 1
             files_in.append(('09b', f'야간선물 공개 출처 대조(일치율 {"—" if agree is None else f"{agree * 100:.0f}%"}, 예비로 넣은 날 {added})', '야간선물_일별'))
         X['야간선물_일별'] = df.sort_values('일자').reset_index(drop=True)

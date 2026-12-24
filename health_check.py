@@ -234,7 +234,7 @@ def main():
 
     # ------------------------------------------------------------------ 11 출처 간 대조·정정(daily_update warnings)
     for w in summ.get('warnings', []):
-        add('x_' + str(w.get('key', '')), {'kospi_close': '코스피 종가 대조', 'investor': '투자자별 대조', 'vkospi': 'VKOSPI 대조', 'night': '야간선물 대조', 'vix_fix': '미국 VIX 정정'}.get(w.get('key'), '대조'), None, None, w.get('level', '주의'), str(w.get('msg', ''))[:220])
+        add('x_' + str(w.get('key', '')), {'kospi_close': '코스피 종가 대조', 'investor': '투자자별 대조', 'vkospi': 'VKOSPI 대조', 'night': '야간선물 대조', 'night_hold': '야간선물 대조 보류', 'vix_fix': '미국 VIX 정정'}.get(w.get('key'), '대조'), None, None, w.get('level', '주의'), str(w.get('msg', ''))[:220])
 
     # ------------------------------------------------------------------ 12 확정된 지 오래된 날짜의 값이 바뀐 것(값_교체_기록 — 출처 표기·반올림 0.1 은 제외)
     old = []

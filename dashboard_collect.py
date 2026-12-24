@@ -125,7 +125,7 @@ def krx_etf_detail(s8, e8, today, now, out):
 #   KRX 화면의 시장구분 조건 이름은 aggBasTpCd 다('' 전체 · '0' 정규 · '2' 야간). 야간 행은 [15002] 개별종목 시세 추이(MDCSTAT12601)에 종목(근월물 ISIN)을 주고 aggBasTpCd='2' 로 받는다.
 #   날짜 표기는 KRX 기준 '야간거래 종료일(T+1 거래일)' — 금요일 저녁장은 다음 월요일 날짜로 나온다(통합 원자료 「야간선물_일별」의 일자와 같은 기준).
 #   09  = KRX 공식 값(시가·고가·저가·종가·대비·거래량·미결제)
-#   09b = 차트로그(chartlog.net) 일별 이력(세션 시작일·종가·대비·미결제) — 대조용, KRX 가 실패한 날의 예비. robots.txt 가 허용하는 쪽 하나만 연다(/api/ 는 쓰지 않는다).
+#   09b = 차트로그(chartlog.net) 일별 이력(세션 시작일·종가·대비·거래량) — 대조용, KRX 가 실패한 날의 예비. robots.txt 가 허용하는 쪽 하나만 연다(/api/ 는 쓰지 않는다).
 #         2026-03-13~11-13 대조: KRX 원자료와 종가 150/152일 일치, 「종가 − 대비 = 그날 주간 선물 종가」 164/165일 일치.
 NIGHT_URL = 'https://chartlog.net/stats/market-index/kospi-night-futures/'
 def _front_isins(s8, e8):
@@ -190,11 +190,11 @@ def night_futures(s8, e8, today, now, out):
         j = u.find(']', i); arr = _re.sub(r'"\$-?0"', '0', u[i + len('"historicalData":'):j + 1])
         H = pd.DataFrame(json.loads(arr))
         if not {'date', 'close_price', 'change_value'}.issubset(H.columns) or len(H) < 20: raise ValueError(f'이력 열·행 수가 예상과 다름: {list(H.columns)} {len(H)}행')
-        H = H.rename(columns={'date': '세션일', 'close_price': '종가', 'change_value': '대비', 'change_rate': '등락률', 'volume': '미결제약정'})
+        H = H.rename(columns={'date': '세션일', 'close_price': '종가', 'change_value': '대비', 'change_rate': '등락률', 'volume': '거래량'})   # 2026-12-24 U-1224-2: volume 은 거래량(12/07~12/21 본 거래량과 같음) — 그 전에는 '미결제약정' 이름으로 저장
         # 2026-12-07 업그레이드 요청 U-1207-1: 출처 이력에 빠진 열은 빈칸으로 채워 아래 고정 열 고르기(save)가 깨지지 않게 함(warn 에는 넣지 않음)
-        for c in ('등락률', '미결제약정'):
+        for c in ('등락률', '거래량'):
             if c not in H.columns: H[c] = float('nan'); log(f'09b 차트로그: {c} 없음 — 빈칸으로 저장')
-        for c in ('종가', '대비', '등락률', '미결제약정'):
+        for c in ('종가', '대비', '등락률', '거래량'):
             if c in H.columns: H[c] = pd.to_numeric(H[c], errors='coerce')
         H['시가'] = float('nan'); H['고가'] = float('nan'); H['저가'] = float('nan')
         m = _re.search(r'"initialData":\{"timestamp":"(\d{8}) (\d\d:\d\d:\d\d)"[^{}]*?"price":([\d.]+)[^{}]*?"session_open":([\d.]+),"session_high":([\d.]+),"session_low":([\d.]+)\}', u)
@@ -205,7 +205,7 @@ def night_futures(s8, e8, today, now, out):
                 H.at[hit[0], '시가'] = float(m.group(4)); H.at[hit[0], '고가'] = float(m.group(5)); H.at[hit[0], '저가'] = float(m.group(6))
         H = H.dropna(subset=['종가', '대비']).sort_values('세션일')
         H['원본'] = '차트로그(chartlog.net) 코스피200 야간선물 일별 이력 — 비공식 출처(대조·예비용)'
-        save(H[['세션일', '종가', '대비', '등락률', '미결제약정', '시가', '고가', '저가', '원본']].tail(60).reset_index(drop=True), f'{out}/{fn}.csv', fn)
+        save(H[['세션일', '종가', '대비', '등락률', '거래량', '시가', '고가', '저가', '원본']].tail(60).reset_index(drop=True), f'{out}/{fn}.csv', fn)
     except Exception as e: warn.append((fn, '대조용 공개 출처 실패: ' + repr(e)[:160]))
 
 def _krx_key():
