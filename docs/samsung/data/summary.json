@@ -1,30 +1,31 @@
 {
 "code": "005930",
 "name": "삼성전자",
-"built": "2026-12-24 09:47:03",
+"built": "2026-12-24 12:38:43",
 "last_date": "2026-12-23",
 "close": 180800.0,
 "vol": 16117509.0,
 "rows": {
 "px": 10145,
-"inv12": 9810,
-"short": 2693,
+"inv12": 5217,
+"short": 2692,
 "loan": 3185,
 "credit": 4230,
-"prog": 4230,
+"prog": 4229,
 "frgn_hold": 5357,
-"stkfut": 813,
+"stkfut": 809,
 "dart": 5782,
 "news": 1035,
-"days": 8
+"days": 9
 },
 "first": {
 "px": "1987-11-25",
-"inv12": "1989-12-01",
+"inv12": "2005-10-26",
 "short": "2016-01-04"
 },
 "notes": [],
 "calls": {
+"kis": 8,
 "raw": 5
 },
 "bundle": "https://raw.githubusercontent.com/june1579-cmd/kospi-dashboard/samsung-data/daily.json.gz"
