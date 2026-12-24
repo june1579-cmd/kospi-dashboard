@@ -135,6 +135,7 @@ class Stock:
         self.lvn = 5                          # '5호가판'(force5·flow5 칸) 호가 수 — 검증은 5(키움 도움말), 관심 100칸 입출강도는 사용자가 1~10
         self.eh = [0] * B_N; self.n_ent = 0   # 그날 나눠 본 진입 금액 칸별 건수(다음 날 기준의 재료)
         self.pth = None                       # 관심 100칸 기본 조건 '전체'(2026-12-16)일 때만: 세력 매수 가격 장부에 담을 주문 금액 기준(원). None 이면 self.th 그대로
+        self.fast = None                      # 관심 100칸 빠른 입출(2026-12-24)만 씀: 붙일 곳을 주면 (t, 매수 쪽 힘, 매도 쪽 힘) — 세력 기준·호가 설정과 상관없이 5호가 안 모든 주문. None 이면 아무것도 안 함(검증·연구 값 그대로)
         self.pb = None; self.pbt = [0.0] * 4  # 관심 100칸 '세력 매수 가격'(2026-12-14)만 씀: 가격 → [세력 매수 주문 체결량, 세력 매도 주문 체결량] · 합 [매수 수량, 매수 금액, 매도 수량, 매도 금액]. 검증에서는 None(아무것도 안 함)
 
     def set_hist(self, h):
@@ -195,9 +196,11 @@ class Stock:
         """앞 호가(self.lv) → 새 호가(lv), 그 사이 체결(fb 매수 쪽이 매도호가를 먹음, fs 그 반대). 큰 주문 사건을 self.ev 에"""
         big = [0.0] * 10         # 자동 문턱 매수힘·매도힘, 고정 5천만·2천만·1억 원 매수·매도, 자동 문턱 5호가 안 매수·매도(키움 도움말: 5호가까지 분석)
         thr = (self.th, V_FIX, V_ALT[0], V_ALT[1])
+        fa = None if self.fast is None else [0.0, 0.0]; inF = None
 
         def put(buy, qty, orig, p, in5, fill=False):
             v = orig * p
+            if fa is not None and inF(p): fa[0 if buy else 1] += qty
             for i, th in enumerate(thr):
                 if th is not None and v >= th: big[2 * i + (0 if buy else 1)] += qty
             if in5 and self.th is not None and v >= self.th:
@@ -214,9 +217,11 @@ class Stock:
             if s == 'a':
                 lo, hi = min(min(m0), min(m1)), min(max(m0), max(m1))
                 k5 = max(sorted(m0)[:self.lvn][-1], sorted(m1)[:self.lvn][-1]); in5 = lambda p: p <= k5            # 앞·뒤 호가 중 한쪽에서라도 5호가(lvn) 안
+                if fa is not None: kF = max(sorted(m0)[:5][-1], sorted(m1)[:5][-1]); inF = lambda p: p <= kF
             else:
                 lo, hi = max(min(m0), min(m1)), max(max(m0), max(m1))
                 k5 = min(sorted(m0, reverse=True)[:self.lvn][-1], sorted(m1, reverse=True)[:self.lvn][-1]); in5 = lambda p: p >= k5
+                if fa is not None: kF = min(sorted(m0, reverse=True)[:5][-1], sorted(m1, reverse=True)[:5][-1]); inF = lambda p: p >= kF
             for p in set(m0) | set(m1) | set(fills):
                 if not (lo <= p <= hi): continue
                 d = m1.get(p, 0.0) - m0.get(p, 0.0); f = fills.get(p, 0.0)
@@ -231,6 +236,7 @@ class Stock:
                 if lo <= p <= hi and p not in m1: self.ch[s].pop(p, None)
             for p, q in m1.items(): self._reconcile(s, p, q)                                       # 새로 보이게 된 가격·어긋남은 미분석으로
         if any(big): self.ev.append((t, *big))
+        if fa is not None and (fa[0] or fa[1]): self.fast.append((t, fa[0], fa[1]))
 
     def force(self, lv, th, top=None):
         """보이는 호가 안 큰 덩어리(n) 매수 쪽 잔량 비율"""

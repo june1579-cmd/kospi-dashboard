@@ -6,6 +6,8 @@
 → 선택: 점수 = 가리는 힘(AUC)을 % 로(50% = 동전 던지기) · 기록 = 그날 가장 잘 맞은 시각 + 시간대(시) + 몇 분 안 · 켜짐 기준 70·80·90% 셋 다.
 보는 시간은 1초~3분만(5분·30분 뒤 등락은 계산하지 않는다 — 사용자 규칙 2026-12-13).
 
+  · 2026-12-24 사용자 "바꿔": 판의 입출강도가 최근 30초(5호가 안 모든 주문)로 바뀌어 채점도 그 값(fl30 — watch/rt.py XRBoard.fast)으로. 앞 날(12/14~)도 같은 값으로 다시 채점(칸에 d = 2).
+      아래 300초 창 설명은 앞 정의(d 없음 — 2026-12-23 까지 채점한 값, 저장소 기록에 남음)와 연구 코드(xray/floweval·flowlead)가 쓰는 길.
   · 입출강도 = 판(관심 100칸 칸·자세히 창)이 그 초에 보여 준 값 그대로.
       그날 통합 원문(릴리스 rtrec-YYYY-MM 의 un_날짜_*.csv.gz — 2026-12-14부터)을 수집 작업의 입출강도 계산
       (watch/rt.py XRBoard ← xray/analyze.Stock)에 처음부터 다시 넣고, 1초마다(그 초 끝) 판이 안 사건으로 지난 300초 창의
@@ -49,7 +51,7 @@ HOURS = list(range(9, 16))
 MIN_EP = 2                                             # 시간대 점수: 그 시간대에 그 쪽 고점·저점이 2개 이상일 때만
 KEEP = 60                                              # 종목마다 남길 날 수
 STALE = 120                                            # 새 호가가 이만큼(초) 없으면 그 초는 값 없음
-WARM = 300                                             # 장 시작·판을 새로 시작한 뒤 이만큼(초)은 300초 창이 덜 차 값이 튐 — 채점에서 뺌(2026-12-17 첫 채점에서 12:00 직후 100% 가 '가장 잘 맞은 시각'으로 뽑힘)
+WARM = 300                                             # 장 시작·판을 새로 시작한 뒤 이만큼(초)은 채점에서 뺌 — 앞 정의는 300초 창이 덜 차 값이 튀었음. 30초 창에서도 앞 정의와 같은 초로 견주려고 그대로 둠(2026-12-17 첫 채점에서 12:00 직후 100% 가 '가장 잘 맞은 시각'으로 뽑힘)
 
 
 def log(*a): print(*a, flush=True)
@@ -93,9 +95,10 @@ def new_board(rt, clk, xs, adv, want):
     return XB, wins
 
 
-def replay_day(rt, groups, xs, adv, codes=None, check=0, on_sec=None):
+def replay_day(rt, groups, xs, adv, codes=None, check=0, on_sec=None, bar='fl'):
     """그날 원문 → 종목마다 1초 입출강도(09:00:00~15:19:59, 그 초 끝 값)와 체결(거래소 초, 가격, 수량). 작업이 바뀌면 판을 새로
-    on_sec(s, XB) — 2026-12-18 xray/fxfill.py(날짜별 추이 다시 계산)가 쓰는 갈고리: 매 초 판을 다 비운 뒤 부름(없으면 예전 그대로)"""
+    on_sec(s, XB) — 2026-12-18 xray/fxfill.py(날짜별 추이 다시 계산)가 쓰는 갈고리: 매 초 판을 다 비운 뒤 부름(없으면 예전 그대로)
+    bar — 'fl' 앞 정의(300초 창) · 'fl30' 2026-12-24 부터 판에 보이는 빠른 입출(30초)"""
     L = T_TO - T_FROM; fl = {}; trades = {}; book = {}; clk = [0.0]; want = set(codes) if codes else vph.Any()
     XB, wins = new_board(rt, clk, xs, adv, want); XA = XB.XA; nxt = T_FROM; n = {'T': 0, 'A': 0, 'F': 0}; chk = {'n': 0, 'bad': 0, 'ex': []}
     resets = []; reset_s = []; cfg = {}; qual = {}
@@ -113,16 +116,16 @@ def replay_day(rt, groups, xs, adv, codes=None, check=0, on_sec=None):
             try: XB.drain(c)
             except Exception as e: XB.on_err(e); continue
             if S_.lv is None or S_.t is None or s - S_.t > STALE: continue          # 2분 넘게 새 호가가 없으면 값 없음(판 알림 al_snap 과 같은 규칙)
-            v = wins[c].val(S_.t, XA.W)
+            v = wins[c].val(S_.t, XA.W) if bar == 'fl' else XB.fast(c)[bar]
             if v is None: continue
             v = round(float(v), 3); a = fl.get(c)
             if a is None: a = fl[c] = np.full(L, np.nan)
             a[s - T_FROM] = v
             if check and (s - T_FROM) % check == 0:
                 o = XB.one(c); chk['n'] += 1
-                if o is None or o.get('fl') != v:
+                if o is None or o.get(bar) != v:
                     chk['bad'] += 1
-                    if len(chk['ex']) < 5: chk['ex'].append((c, hm(s), v, None if o is None else o.get('fl')))
+                    if len(chk['ex']) < 5: chk['ex'].append((c, hm(s), v, None if o is None else o.get(bar)))
         if on_sec is not None: on_sec(s, XB)
 
     done = False
@@ -335,7 +338,7 @@ def run(days, un, out, codes=None, check=0):
         paths = sorted(glob.glob(os.path.join(un, f'un_{day}_*.csv.gz'))) if un else []
         groups = vph.job_groups(paths, lambda b: b.split('_')[2])
         if not groups: log(day, '통합 원문 없음 — 채점 못 함(확인 불가)'); continue
-        t0 = time.time(); fl, trades, meta = replay_day(rt, groups, xs, adv, codes, check)
+        t0 = time.time(); fl, trades, meta = replay_day(rt, groups, xs, adv, codes, check, bar='fl30')
         log(day, '원문', len(paths), '· 작업', len(groups), '· 판 새로', meta['resets'], '· 줄', meta['n'], '· 계산 오류', meta['err'], f'· {time.time() - t0:.0f}초')
         if check: log('  판 계산과 대 봄', meta['check']['n'], '번 · 다름', meta['check']['bad'], meta['check']['ex'])
         nn = {}
@@ -345,7 +348,7 @@ def run(days, un, out, codes=None, check=0):
             s = score(fl.get(c), trades.get(c), wm)
             if s is None: log('  ', c, '채점 못 함(값·체결 부족)'); continue
             q_ = meta['qual'].get(c) or {}
-            s.update(at=datetime.now(vph.KST).strftime('%Y-%m-%d %H:%M'), set=meta['cfg'].get(c), warm=[f'{hm(a_)}~{hm(b_)}' for a_, b_ in [(T_FROM, T_FROM + WARM)] + wm], q={'ok': q_.get('ok'), 'rs': q_.get('rs'), 'jobs': len(groups), 'new': meta['resets']},
+            s.update(at=datetime.now(vph.KST).strftime('%Y-%m-%d %H:%M'), d=rt.XF_DEF, set=meta['cfg'].get(c), warm=[f'{hm(a_)}~{hm(b_)}' for a_, b_ in [(T_FROM, T_FROM + WARM)] + wm], q={'ok': q_.get('ok'), 'rs': q_.get('rs'), 'jobs': len(groups), 'new': meta['resets']},
                      chk=None if not check else {'n': meta['check']['n'], 'bad': meta['check']['bad']})
             r_ = st.put(c, day, s); nn[r_] = nn.get(r_, 0) + 1
             b_ = s['best']; m_ = b_.get('moment') or {}

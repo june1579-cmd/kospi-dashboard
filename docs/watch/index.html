@@ -77,7 +77,7 @@ dialog.wd .alrow label{display:inline-flex;align-items:center}
 <p class="al-tap" id="al-tap" hidden>🔔 목소리는 이 화면을 한 번 누른 뒤부터 나옵니다(브라우저 규칙) — '카톡'을 켠 목표는 누르지 않아도 카카오톡으로 갑니다. 누르지 않아도 목소리가 나는 창은 [알림] → '알림 창 받기'.</p>
 <div class="al-log" id="al-log" aria-live="assertive"></div>
 <p class="edit-tip" id="edit-tip" hidden>편집 중 — 빈칸을 누르면 넣기, 칸을 끌어 다른 자리에 놓거나(휴대폰은 꾹 누른 뒤 끌기) 칸을 누른 뒤 다른 칸을 누르면 옮기기·자리 바꾸기, × 는 빼기, 칸 오른쪽 아래 모서리를 끌면 칸 크기(가로·세로 1~10칸)가 바뀌고 겹치는 뒤 칸은 다음 빈자리로 밀립니다. 이 목록은 이 기기(브라우저)에만 저장되고 다른 컴퓨터 목록은 그대로입니다. 판 위 「실시간 41칸」 수집 목록 종목이 실시간(호가가 바뀔 때마다 바로)이고, 실시간 종목은 칸 자리와 상관없이 위 '실시간 41칸'의 [관리]에서 관리 비밀번호로 넣고 뺍니다.</p>
-<div class="legend"><span><i style="background:var(--dn)"></i>매도 쪽 입출강도·매도 잔량·순매도·하락</span><span><i style="background:var(--up)"></i>매수 쪽 입출강도·매수 잔량·순매수·상승</span><span>입출 = 최근 5분 세력 주문(종목별 기준 이상)의 진입·취소·체결 중 매수 쪽 비중</span><span>창 = 외국계 창구 순매수 · 프 = 프로그램 순매수 · 외·기·개 = 외국인·기관·개인(장중 가집계, 마감 뒤 확정)</span></div>
+<div class="legend"><span><i style="background:var(--dn)"></i>매도 쪽 입출강도·매도 잔량·순매도·하락</span><span><i style="background:var(--up)"></i>매수 쪽 입출강도·매수 잔량·순매수·상승</span><span>입출 = 최근 30초 주문(5호가 안 모든 주문)의 진입·취소·체결 중 매수 쪽 비중(선물 칸은 최근 5분 세력 주문)</span><span>창 = 외국계 창구 순매수 · 프 = 프로그램 순매수 · 외·기·개 = 외국인·기관·개인(장중 가집계, 마감 뒤 확정)</span></div>
 
 <style>
 /* 2026-12-13 사용자 "실시간 체결 종목 41개를 관심 100 상단에 표시, 제거와 추가 기능 추가" — 실시간 41칸 */
@@ -600,8 +600,17 @@ function mount0(i) {
 function f(el, n) { return el.querySelector(`[data-f="${n}"]`); }
 // ── 입출강도·실시간 41칸(2026-12-13) ──
 const rtPlan = () => (ST && ST.ws && Array.isArray(ST.ws.plan)) ? ST.ws.plan : [];
+// 2026-12-24 사용자 "바꿔"('빠르게 읽기' 연구 — 막대별로 바꿀 것) — 종목의 세 막대를 짧은 창·최우선 호가로, 선물 30초를 더함:
+//   입출 fl30 최근 30초(5호가 안 모든 주문) · 세력 q1 최우선 1호가 잔량의 지금 매수 쪽 비율 · 체결 tr10 최근 10초 실제 체결 · 선물 r30 코스피200 선물 30초 등락(만분율).
+//   앞 값(5분: fl·f·tr)도 함께 와서 자세히 창에 참고로 보이고, 입출강도 알림은 그대로 5분 값(30초 값이면 80%에 하루 100번 넘게 닿는 종목이 있음).
+//   추이 그래프는 빠른 값의 1분 평균(기록에 d = 2). 새 값이 없는 앞 토막·저장값이면 앞 값을 앞 이름 그대로 보임. 선물 칸(K200F)은 예전 그대로(5분 세력 주문).
+const xFast = (x) => !!x && 'fl30' in x;
+const xVals = (x) => !x ? [null, null, null] : xFast(x) ? [x.fl30, x.q1, x.tr10] : [x.fl, x.f, x.tr];      // [입출, 세력, 체결] 0~1
+const xOff = (x) => !!(x && x.hc && x.hc !== '0');      // 동시호가·장 사이처럼 연속 매매가 아닌 때 — 빠른 막대 값 없음
+const FUT_FULL = 15;                                      // 선물 30초 막대 끝 = ±0.15%(만분율 15 — 12/17~12/23 하루 중 97% 가 이 안)
 function xfState(key) {        // 칸의 입출강도 — {v: 0~1 또는 null, x: 받은 값, why: 값이 없는 까닭}
-  const x = XF[key]; if (x && x.fl != null) return {v: x.fl, x};
+  const x = XF[key], v0 = xVals(x)[0]; if (x && v0 != null) return {v: v0, x};
+  if (xFast(x)) return {v: null, x, why: xOff(x) ? '연속 매매 아님' : '30초 주문 없음'};
   if (x && (!rtPlan().length || (rtPlan().find((r) => r[0] === 'UC' && r[1] === key) || [])[2] === 'on')) return {v: null, x, why: x.th == null && x.m === 'p' ? '평균 거래대금 받는 중' : x.hc && x.hc !== '0' ? '정규장 밖' : x.m === 'a' ? '5분 주문 없음' : '5분 세력 주문 없음'};
   const pl = rtPlan(); if (!pl.length) return {v: null, why: STATIC ? '확인 불가' : '수집 작업 기다리는 중'};
   const uc = pl.find((r) => r[0] === 'UC' && r[1] === key), un = pl.find((r) => r[0] === 'UN' && r[1] === key);
@@ -799,9 +808,9 @@ function upd(i) {
     if (xs.v != null) {
       const pb = Math.max(0, Math.min(100, xs.v * 100)), nn = (xs.x.nb || 0) + (xs.x.ns || 0);
       b0.style.background = 'var(--dn)'; b1.style.background = 'var(--up)'; b0.style.width = (100 - pb) + '%'; b1.style.width = pb + '%';
-      obn.innerHTML = `입출 <b class="${pb > 50 ? 'up' : pb < 50 ? 'dn' : ''}">매수 ${pb.toFixed(0)}%</b><span class="aw"> · ${xs.x.n}호가${nn ? ` · 세력 ${nn}회` : ''}${xs.x.fut ? (xs.x.ss === 'night' ? ' · 야간' : ' · 주간') : ''}</span>`;
+      obn.innerHTML = `입출 <b class="${pb > 50 ? 'up' : pb < 50 ? 'dn' : ''}">매수 ${pb.toFixed(0)}%</b><span class="aw"> · ${xFast(xs.x) ? '30초' : `${xs.x.n}호가${nn ? ` · 세력 ${nn}회` : ''}`}${xs.x.fut ? (xs.x.ss === 'night' ? ' · 야간' : ' · 주간') : ''}</span>`;
     } else { b0.style.background = 'var(--soft)'; b1.style.background = 'var(--soft)'; b0.style.width = '50%'; b1.style.width = '50%'; obn.innerHTML = `입출 —<span class="aw"> ${esc(xs.why)}</span>`; }
-    obEl.title = '입출강도 — 최근 5분 세력 주문(' + (futX ? '선물: 세션 진입 상위 1% 이상' : '종목별 기준 이상') + ')의 진입·취소·체결 중 왼쪽 매도 쪽, 오른쪽 매수 쪽' + (ob ? ` · 참고: 호가 잔량 합 매수 ${ob.pb.toFixed(0)}%` : '');
+    obEl.title = (xFast(xs.x) ? '입출강도 — 최근 30초 주문(5호가 안 모든 주문)' : '입출강도 — 최근 5분 세력 주문(' + (futX ? '선물: 세션 진입 상위 1% 이상' : '종목별 기준 이상') + ')') + '의 진입·취소·체결 중 왼쪽 매도 쪽, 오른쪽 매수 쪽' + (ob ? ` · 참고: 호가 잔량 합 매수 ${ob.pb.toFixed(0)}%` : '');
   }
   else if (ob) { obEl.children[0].style.width = (100 - ob.pb) + '%'; obEl.children[1].style.width = ob.pb + '%'; obn.innerHTML = `<span class="dn">${fmtQ(ob.a)}</span> · <span class="up">${fmtQ(ob.d)}</span> 매수 ${ob.pb.toFixed(0)}%${o.obs === 'w' ? ' · 즉시' : ''}`; }
   else { obEl.children[0].style.width = '50%'; obEl.children[1].style.width = '50%'; obn.textContent = kind === 'i' && key === 'K200' ? '호가 — 지수' : kind === 's' && o.p == null && UNI && UNI.over.has(key) ? '수집 한도(종목 300개) 넘어 확인 불가' : '호가 —'; }
@@ -947,7 +956,7 @@ function fhHTML(key, sel) {    // sel: 지난 날을 고른 때 그 날들(없�
   const avg = (rows) => H.map((_, i) => { const v = rows.map((r) => r[i]).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; });
   const cell = (v, b) => `<td class="n">${b ? `<b>${fhP(v)}</b>` : fhP(v)}</td>`;
   const setTxt = (o) => !o ? '—' : o.m === 'a' ? '전체·' + o.n + '호가' : o.m === 'q' ? `주문 ${nf0.format(o.v)}주 이상·${o.n}호가` : o.m === 'w' ? `주문 ${xsWonTxt(o.v)}원 이상·${o.n}호가` : `평균 거래대금의 ${o.v}%·${o.n}호가`;
-  h += `<div class="mut sm">${vMd(fd)}(${dWd(fd)}) 채점 · 세력 기준 ${esc(setTxt(D.set))}(지금 설정으로 다시 계산) · 고점 ${D.tp[0]}개·저점 ${D.tp[1]}개 · 값이 있던 초 ${fhP(D.cov)}${D.cov != null && D.cov < 80 ? ' — 자료가 모자라 점수가 흔들릴 수 있음' : ''}</div>`;
+  h += `<div class="mut sm">${vMd(fd)}(${dWd(fd)}) 채점 · ${D.d === 2 ? '입출 30초(5호가 안 모든 주문)' : `앞 기준 5분 · 세력 기준 ${esc(setTxt(D.set))}(지금 설정으로 다시 계산)`} · 고점 ${D.tp[0]}개·저점 ${D.tp[1]}개 · 값이 있던 초 ${fhP(D.cov)}${D.cov != null && D.cov < 80 ? ' — 자료가 모자라 점수가 흔들릴 수 있음' : ''}</div>`;
   h += `<div class="fhw"><table class="fh"><thead><tr><th>뒤 N초 안</th>${H.map((x) => `<th class="n">${fhHz(x)}</th>`).join('')}</tr></thead><tbody>`;
   h += `<tr><td title="매수 쪽이 높을 때 뒤 N초 안에 3분 고점">고점 <span class="mut sm hint">매수 쪽↑</span></td>${D.auc.hi.map((v) => cell(v)).join('')}</tr>`;
   h += `<tr><td title="매도 쪽이 높을 때 뒤 N초 안에 3분 저점">저점 <span class="mut sm hint">매도 쪽↑</span></td>${D.auc.lo.map((v) => cell(v)).join('')}</tr>`;
@@ -961,12 +970,12 @@ function fhHTML(key, sel) {    // sel: 지난 날을 고른 때 그 날들(없�
   }
   const lv = Object.keys(D.lvl || {}).sort(), kc = (r, i) => !r || !r.n ? '켜짐 없음' : `${r.n}번 · ${fhP(r.hit[i])}`;
   h += `<div class="fhw"><table class="fh"><thead><tr><th>켜짐</th><th class="n">매수 쪽↑ → 고점 <span class="mut sm">1분·3분 안</span></th><th class="n">매도 쪽↑ → 저점 <span class="mut sm">1분·3분 안</span></th></tr></thead><tbody>${lv.map((k) => { const r = D.lvl[k]; return `<tr><td>${k}% 이상</td><td class="n">${kc(r.b, 2)}${r.b && r.b.n ? ` · ${fhP(r.b.hit[4])}` : ''}</td><td class="n">${kc(r.s, 2)}${r.s && r.s.n ? ` · ${fhP(r.s.hit[4])}` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
-  if (D.dist) h += `<div class="mut sm">켜짐 = 그 % 이상으로 올라선 때(10%p 넘게 내려가야 꺼짐) · 우연 1분 ${fhP(D.base.hi[2])}·${fhP(D.base.lo[2])}, 3분 ${fhP(D.base.hi[4])}·${fhP(D.base.lo[4])} · ${vMd(fd)} 값 범위(5~95%) ${fhP(D.dist[1])}~${fhP(D.dist[5])} — 판 값이 대개 이 안이라 70% 이상은 드묾</div>`;
+  if (D.dist) h += `<div class="mut sm">켜짐 = 그 % 이상으로 올라선 때(10%p 넘게 내려가야 꺼짐) · 우연 1분 ${fhP(D.base.hi[2])}·${fhP(D.base.lo[2])}, 3분 ${fhP(D.base.hi[4])}·${fhP(D.base.lo[4])} · ${vMd(fd)} 값 범위(5~95%) ${fhP(D.dist[1])}~${fhP(D.dist[5])} ${D.d === 2 ? '' : ' — 판 값이 대개 이 안이라 70% 이상은 드묾'}</div>`;
   const mom = (m) => !m ? '—' : `${m.t} ${m.side === 'b' ? '매수' : '매도'} 쪽 ${fhP(m.v)} <span class="mut sm">(그날 상위 ${m.top}%)</span> → ${m.ago}초 뒤 ${m.side === 'b' ? '고점' : '저점'} ${nf0.format(m.px)} · 되돌림 ${m.ret}%`;
   const rows = all.slice().reverse().map((d) => { const x = F.days[d], b = x.best || {}, sel_ = pick.includes(d) && (sel && sel.length);
     return `<tr${d === fd ? ' style="background:var(--line)"' : ''}><td>${vMd(d)}(${dWd(d)})</td><td class="n">${b.hz ? `${fhHz(b.hz)} ${fhP(b.hz_v)}` : '—'}</td><td class="n">${b.hour != null ? `${b.hour}시 ${fhP(b.hour_v)}` : '—'}</td><td>${mom(b.moment)}</td></tr>`; }).join('');
   h += `<h4 style="margin:12px 0 4px">날마다 가장 잘 맞은 때</h4><div class="fhw"><table class="fh"><thead><tr><th>날</th><th class="n">몇 분 안</th><th class="n">시간대</th><th>시각 <span class="mut sm hint">고점(저점) 앞 1초~3분 입출강도가 그날 가장 높던(낮던) 때</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  h += `<p class="mut sm">채점: 그날 통합 원문을 판의 입출강도 계산에 다시 넣어 판이 보여 준 1초 값 그대로 · 3분 고점·저점 = 앞뒤 3분 안 최고(최저)에 양쪽 2틱 이상 되돌림 · 09:03~15:14(장 시작·수집 작업이 넘어가 판을 새로 시작한 뒤 5분은 300초 창이 덜 차 값이 튀어 뺌${D.warm ? ` — ${esc(D.warm.join(', '))}` : ''}) · 5분·30분 뒤는 계산하지 않음 · 짧은 N(10초)일수록 높게 나오는 몫이 섞임(오르는 중엔 매수 쪽이 높고 곧 고점이 오기 마련) · 몇 분 안 = 둘 평균이 가장 높은 N · 시간대 = 그 N 으로 잰 시간대 점수가 가장 높은 시${all.includes(live) ? '' : ' · 오늘 점수는 장 마감 뒤(16:33쯤)'} · 투자 권유 아님</p>`;
+  h += `<p class="mut sm">채점: 그날 통합 원문을 판의 입출강도 계산에 다시 넣어 판이 보여 준 1초 값 그대로 · 3분 고점·저점 = 앞뒤 3분 안 최고(최저)에 양쪽 2틱 이상 되돌림 · 09:03~15:14(장 시작·수집 작업이 넘어가 판을 새로 시작한 뒤 5분은 값이 튀어 뺌${D.warm ? ` — ${esc(D.warm.join(', '))}` : ''}) · 5분·30분 뒤는 계산하지 않음 · 짧은 N(10초)일수록 높게 나오는 몫이 섞임(오르는 중엔 매수 쪽이 높고 곧 고점이 오기 마련) · 몇 분 안 = 둘 평균이 가장 높은 N · 시간대 = 그 N 으로 잰 시간대 점수가 가장 높은 시${all.includes(live) ? '' : ' · 오늘 점수는 장 마감 뒤(16:33쯤)'} · 투자 권유 아님</p>`;
   return h;
 }
 async function vphEnsure(key) {
@@ -1127,9 +1136,13 @@ const FLB = {};   // 2026-12-17 종목 → [[분(소수), 입출강도 %, 세력
 //   USSN = {k, nm, win '10:00~18:00', nx '프리마켓 18:00', bands [[시작 분, 끝 분, 열쇠], …]} — 수집 작업(watch/rt.py us_sched)이 계산.
 let USSN = null;
 const USS_SHORT = {overnight: '주간거래', pre: '프리', regular: '정규장', post: '애프터', pause: '쉼', closed: '휴장'};
+const SXA = {}, SXF = new Set();   // 2026-12-24 빠른 막대 — 이번 분 평균 재료(종목 → {m, v: [[합, 수] × 3]}) · 빠른 막대로 넘어온 종목
+const flowFast = (key) => XF[key] ? xFast(XF[key]) : (SX[key] || {}).d === 2;
 function sxPts(key) {
-  const it = SX[key], m = new Map();
-  if (it && Array.isArray(it.fl)) it.fl.forEach((a, j) => { const b = (it.f || [])[j], c = (it.tr || [])[j]; if (a >= 0 || b >= 0 || c >= 0) m.set(it.t0 + j * it.s, [a >= 0 ? a : null, b >= 0 ? b : null, c >= 0 ? c : null]); });   // 2026-12-17 체결강도(tr) — 수집 작업이 그날 15:58 토막부터 보냄
+  const it = SX[key], m = new Map(), fast = flowFast(key);
+  // 2026-12-24 정의가 다른 기록(앞 토막의 5분 값)은 섞지 않음 · 오늘 저장 기록(원문으로 다시 계산한 1분 평균, d = 2)이 있으면 빈 분을 채움
+  if (fast) { const fx = ((((VPH[key] || {}).days || {})[vKst(vNowMs()).d]) || {}).fx; if (fx && fx.d === 2) for (const [t_, a, b, c] of fxPts(fx)) m.set(t_, [a, b, c]); }
+  if (it && Array.isArray(it.fl) && fast === (it.d === 2)) it.fl.forEach((a, j) => { const b = (it.f || [])[j], c = (it.tr || [])[j]; if (a >= 0 || b >= 0 || c >= 0) m.set(it.t0 + j * it.s, [a >= 0 ? a : null, b >= 0 ? b : null, c >= 0 ? c : null]); });   // 2026-12-17 체결강도(tr) — 수집 작업이 그날 15:58 토막부터 보냄
   if (SXT[key]) for (const [k, v] of SXT[key]) m.set(k, v);
   return [...m.entries()].sort((x, y) => x[0] - y[0]);
 }
@@ -1137,9 +1150,13 @@ function sxTail(keys) {            // 이 화면이 받은 지금 값을 분별�
   if (STATIC) return; const m = Math.floor(Date.now() / 60000), pc = (v) => v == null ? null : Math.round(v * 100);
   const sec = Math.floor(Date.now() / 1000), pf = (v) => v == null ? null : v * 100, dk = detIdx != null && cells[detIdx] ? cells[detIdx].c : null;
   for (const k of keys) {
-    const x = XF[k]; if (!x || x.old || (x.fl == null && x.f == null && x.tr == null)) continue; const t = SXT[k] || (SXT[k] = new Map()); t.set(m, [pc(x.fl), pc(x.f), pc(x.tr)]); if (t.size > 900) for (const kk of [...t.keys()].sort((a, b) => a - b).slice(0, 200)) t.delete(kk);
+    const x = XF[k], xv = xVals(x), fast = xFast(x); if (!x || x.old || xv.every((q) => q == null)) continue;
+    if (fast && !SXF.has(k)) { SXF.add(k); delete SXT[k]; delete FLB[k]; }      // 이 화면을 연 채로 수집 작업이 바뀜 — 앞 정의 값은 버림
+    const t = SXT[k] || (SXT[k] = new Map());
+    if (fast) { let a = SXA[k]; if (!a || a.m !== m) a = SXA[k] = {m, v: [[0, 0], [0, 0], [0, 0]]}; xv.forEach((q, j) => { if (q != null) { a.v[j][0] += q; a.v[j][1]++; } }); t.set(m, a.v.map(([s_, n_]) => n_ ? Math.round(s_ / n_ * 100) : null)); }
+    else t.set(m, xv.map(pc)); if (t.size > 900) for (const kk of [...t.keys()].sort((a, b) => a - b).slice(0, 200)) t.delete(kk);
     // 2026-12-17 자세히 창 실시간 추이 그래프 — 자세히 창에 열려 있는 종목만 이 화면이 받은 지금 값(1초)을 초마다 [분(소수), 입출 %, 세력 %, 체결 %]
-    if (k !== dk) continue;
+    if (k !== dk || fast) continue;            // 2026-12-24 종목은 1분 평균으로만(짧은 창 1초 값을 하루 폭에 그리면 띠가 됨) — 지금 값은 머리 숫자·막대
     const b = FLB[k] || (FLB[k] = []), row = [sec / 60, pf(x.fl), pf(x.f), pf(x.tr)], last = b[b.length - 1];
     if (last && Math.round(last[0] * 60) === sec) b[b.length - 1] = row; else b.push(row);
     if (b.length > 30000) b.splice(0, 5000);
@@ -1152,7 +1169,8 @@ function xtDraw(box, key) {
   if (s && !(lastM >= s.x0 && lastM <= s.x1 + 2)) s = null;      // 가격 선과 같은 시간 범위(다른 날 범위면 기록 범위로)
   if (s) pts = pts.filter((p) => p[0] >= s.x0 - 1);
   const pv = (v) => v == null ? '—' : (v * 100).toFixed(0) + '%', cl = (v) => v > 0.5 ? 'up' : v < 0.5 ? 'dn' : '';
-  let h = `<h4 title="입출강도 = 최근 5분 주문의 진입·취소·체결 중 매수 쪽 비율 · 세력강도 = 호가에 깔린 주문 중 매수 쪽 비율(기본 조건은 전체 주문, 종목별로 정했으면 그 기준) — 1~2분 눈금, 50% 위가 매수 쪽 · 위 칸 입출강도, 아래 칸 세력강도">입출강도·세력강도 추이 <span>입출 <b class="${x.fl == null ? '' : cl(x.fl)}">${pv(x.fl)}</b> · 세력 <b class="${x.f == null ? '' : cl(x.f)}">${pv(x.f)}</b></span></h4>`;
+  const xv = xVals(x), fast = flowFast(key);
+  let h = `<h4 title="${fast ? '입출강도 = 최근 30초 주문(5호가 안 모든 주문)의 진입·취소·체결 중 매수 쪽 비율 · 세력강도 = 최우선 1호가 잔량 중 매수 쪽 비율 — 선은 1분 평균, 숫자는 지금 값' : '입출강도 = 최근 5분 주문의 진입·취소·체결 중 매수 쪽 비율 · 세력강도 = 호가에 깔린 주문 중 매수 쪽 비율(기본 조건은 전체 주문, 종목별로 정했으면 그 기준) — 1~2분 눈금'}, 50% 위가 매수 쪽 · 위 칸 입출강도, 아래 칸 세력강도">입출강도·세력강도 추이 <span>입출 <b class="${xv[0] == null ? '' : cl(xv[0])}">${pv(xv[0])}</b> · 세력 <b class="${xv[1] == null ? '' : cl(xv[1])}">${pv(xv[1])}</b></span></h4>`;
   if (pts.length < 2) { box.innerHTML = h + `<div class="no">${SX[key] || XF[key] ? '아직 기록이 모자람 — 1~2분 눈금으로 쌓이는 중' : xbNo(key, '통합 체결(입출강도)을 받는 종목만')}</div>`; return; }
   const w = Math.max(60, box.clientWidth || 150), hh = 56, x0 = s ? s.x0 : pts[0][0], x1 = Math.max(s ? s.x1 : 0, pts[pts.length - 1][0], x0 + 1);
   const X = (m) => ((m - x0) / (x1 - x0)) * w, st = (SX[key] && SX[key].s) || 2;
@@ -1444,11 +1462,11 @@ function renderSrc() {
   $('src').innerHTML = `<table><thead><tr><th>항목</th><th>갱신 주기</th><th class="n">마지막</th><th>출처</th></tr></thead><tbody>
 ${row('종목 가격·등락·거래량·호가 10단계 합', (c.q ? `약 ${c.q}초` : '3초') + (c.q_rest ? ` · 61번째 종목부터는 약 ${c.q_rest}초에 한 번` : ''), qAt ? ago((Date.now() - qAt) / 1000) : '—', '한국투자 여러 종목 시세(통합 KRX+NXT, 30종목씩)')}
 ${row('실시간 41칸(통합 호가·선물 호가·통합 체결·X-Ray 검증)', '바뀔 때마다', w.on ? `켜짐 ${w.tot != null ? w.tot : w.n}칸` : esc(w.why || '꺼짐'), '한국투자 실시간(모의투자 키 웹소켓 — 접속 하나에 41칸까지) · 판 위 「실시간 41칸」 [관리]에서 관리 비밀번호로 넣기·빼기(모든 컴퓨터 같이) · 판 위 수집 목록에 이름이 적힌 종목')}
-${row('종목 칸 입출강도·세력강도', '1초(호가가 바뀔 때 계산) · 정규장만', s.xb ? `${s.xb.n}종목 계산 중` : '—', '통합 호가·체결로 X-Ray 검증과 같은 덩어리 계산 · 세력 기준은 종목별(기본(2026-12-16~): 전체 주문 — 입출 5호가 300초 · 세력 10호가 잔량 60초 평균 · 체결 300초, 10분 고점·저점 연구에서 가장 높았던 조합) — 칸을 눌러 자세히 창에서 바꿈')}
+${row('종목 칸 입출강도·세력강도', '1초(호가가 바뀔 때 계산) · 정규장만', s.xb ? `${s.xb.n}종목 계산 중` : '—', '통합 호가·체결로 X-Ray 검증과 같은 덩어리 계산 · 2026-12-24부터 입출 = 최근 30초(5호가 안 모든 주문) · 세력 = 최우선 1호가 잔량의 지금 값 · 체결 = 최근 10초(빠르게 읽기 연구) · 앞 기준(5분, 종목별 세력 기준)은 자세히 창에 참고로 함께 보이고 알림에 씀')}
 ${row('큰 칸 내용 — 호가 10단계 표', '1초(바뀐 종목만)', Object.keys(LV).length ? `${Object.keys(LV).length}종목` : '—', "어느 기기든 칸 내용에 '호가 10단계'가 보이는 실시간 수집 목록 종목만 — 통합 호가 가격·잔량 10단계")}
 ${row('큰 칸 내용 — 세력 매수 가격', '15초', Object.keys(PA).length ? `${Object.keys(PA).length}종목` : '—', '오늘 호가에 깔려 있다 체결된 세력 주문의 값별 수량·평균 매수가·평균 매도가 — 통합 체결(입출강도)을 받는 종목')}
 ${row('큰 칸 내용 — 매물대 표(실제 거래가격별)', '15초(표가 보이는 종목) · 120초(체결 받는 종목 전부)', Object.keys(VP).length ? `${Object.keys(VP).length}종목` : '—', '통합 체결을 값별로 쌓음(오늘 하루) — 거래량·매수 체결·매도 체결·세력 주문 체결 · 넥스트레이드에 없는 종목은 KRX 체결')}
-${row('큰 칸 내용 — 입출강도·세력강도 추이', '1~2분 눈금 · 120초마다(그 사이는 이 화면이 받은 값) · 2026-12-18 위·아래 칸으로 따로', Object.keys(SX).length ? `${Object.keys(SX).length}종목` : '—', '15초마다 본 값의 분별 마지막 값 — 최근 20시간')}
+${row('큰 칸 내용 — 입출강도·세력강도 추이', '1~2분 눈금 · 120초마다(그 사이는 이 화면이 받은 값) · 2026-12-18 위·아래 칸으로 따로', Object.keys(SX).length ? `${Object.keys(SX).length}종목` : '—', '종목은 1초마다 본 값의 1분 평균(2026-12-24~), 선물은 분별 마지막 값 — 최근 20시간')}
 ${row('전 한 달 하루 평균 거래대금(세력 기준용)', '하루 한 번(종목마다)', s.xb ? `${s.xb.adv}종목` : '—', '한국투자 일봉 거래대금(통합, 안 되면 KRX) 합 ÷ 거래일 수')}
 ${row('X-Ray 검증 10종목 호가 10단계·체결', '바뀔 때마다(정규장 08:59~15:31) · 계산 값 3초', w.xr_n ? `켜짐 ${w.xr_n}건` : '꺼짐(정규장 밖)', '한국투자 실시간 호가·체결(모의 키 웹소켓, KRX) — 검증 종목 칸을 누르면 자세히 창에 X-Ray')}
 ${row('수집 목록 종목 통합·시간외 기록(파일)', '받는 대로 · 08:00~20:00(통합 KRX+넥스트레이드) · KRX 시간외 단일가(16:00~18:00)는 확인 불가 — 이 접속에서는 값이 오지 않아 받지 않음(2026-12-15)', w.ot_n ? `시간외 켜짐 ${w.ot_n}칸` : '—', '수집 목록 종목 통합 호가·체결과 남는 칸의 KRX 시간외를 그대로 적어 장 뒤 GitHub 릴리스(rtrec-달)에 올림 — 판 표시에는 안 씀')}
@@ -2021,8 +2039,8 @@ $('dt-pop').onclick = () => { const i = detIdx; if (i == null || !cells[i]) retu
 // 세력 = 주문 한 건 금액이 종목별 자동 기준(그 종목 진입 금액 상위 1%) 이상. 검증 현황은 data/xray.json(매일 16:47 채점). 값이 없으면 '확인 불가'.
 const xrPct = (v) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(0) + '%';
 const xrWon = (v) => v == null || !isFinite(v) ? '—' : v >= 1e8 ? (v / 1e8).toFixed(v >= 1e9 ? 0 : 1) + '억 원' : nf0.format(Math.round(v / 1e4)) + '만 원';
-function xrBar(name, v, sub) {
-  if (v == null || !isFinite(v)) return `<tr><th>${name}</th><td colspan="2" class="mut">확인 불가 — ${name === '체결강도' ? '아직 체결이 없음' : '기준 넘는 세력 주문이 없거나 오늘 진입이 아직 모자람'}</td></tr>`;
+function xrBar(name, v, sub, none) {
+  if (v == null || !isFinite(v)) return `<tr><th>${name}</th><td colspan="2" class="mut">확인 불가 — ${none ? none : name === '체결강도' ? '아직 체결이 없음' : '기준 넘는 세력 주문이 없거나 오늘 진입이 아직 모자람'}</td></tr>`;
   const b = Math.max(0, Math.min(100, v * 100));
   return `<tr><th>${name}</th><td style="width:56%"><div class="xbar" role="img" aria-label="${name} 매수 ${b.toFixed(0)}%"><i style="background:var(--dn);width:${100 - b}%"></i><i style="background:var(--up);width:${b}%"></i><s></s></div>${sub ? `<div class="mut sm">${sub}</div>` : ''}</td><td class="n ${v > 0.5 ? 'up' : v < 0.5 ? 'dn' : ''}">매수 ${xrPct(v)}</td></tr>`;
 }
@@ -2039,20 +2057,30 @@ const xsWonTxt = (v) => v == null || !isFinite(v) ? '—' : v >= 1e8 ? `${+(v / 
 function xsDesc(o) {
   if (!o) return '—';
   if (o.fut) return o.m === 'w' ? `주문 금액 ${xsWonTxt(o.v)}원 이상` : o.m === 'q' ? `주문 ${nf0.format(o.v)}계약 이상(× 지금 1계약 금액)` : o.m === 'p' ? `전 한 달 하루 평균 거래대금(명목)의 ${+(+o.v).toFixed(4)}%` : `이번 ${o.ss === 'night' ? '야간' : '주간'} 세션 진입 금액 상위 1%`;
-  if (o.m === 'a') return '전체(주문 크기 기준 없음) — 10분 고점·저점 연구 기본 조건';
+  if (o.m === 'a') return '전체(주문 크기 기준 없음)';
   return o.m === 'w' ? `주문 금액 ${xsWonTxt(o.v)}원 이상` : o.m === 'q' ? `주문 ${nf0.format(o.v)}주 이상(× 지금 값)` : `전 한 달 하루 평균 거래대금의 ${+(+o.v).toFixed(4)}%`;
 }
+const XOFF = '지금은 연속 매매가 아님(동시호가·장 사이)';
+function futBar() {            // 2026-12-24 선물 30초 — 코스피200 선물(주간·야간) 호가 가운데 값의 30초 등락. 막대 가운데 = 0, 끝 = ±0.15%
+  const x = XF.K200F, r = x && !x.old ? x.r30 : null, nm = '선물 30초';
+  if (r == null || !isFinite(r)) return `<tr><th>${nm}</th><td colspan="2" class="mut">확인 불가 — 코스피200 선물 호가를 받는 때만(주간 08:45~15:35)</td></tr>`;
+  const b = 50 + Math.max(-1, Math.min(1, r / FUT_FULL)) * 50, t = `${r > 0 ? '+' : r < 0 ? '−' : ''}${(Math.abs(r) / 100).toFixed(2)}%`;
+  return `<tr><th>${nm}</th><td style="width:56%"><div class="xbar" role="img" aria-label="${nm} 등락 ${t}"><i style="background:var(--dn);width:${100 - b}%"></i><i style="background:var(--up);width:${b}%"></i><s></s></div><div class="mut sm">코스피200 선물 30초 등락 · 막대 끝 ±${(FUT_FULL / 100).toFixed(2)}% · 지금 ${fmtP('f', x.p)}${x.ss === 'night' ? '(야간)' : ''}</div></td><td class="n ${r > 0 ? 'up' : r < 0 ? 'dn' : ''}">${t}</td></tr>`;
+}
 function xfDetail(key, o) {
-  const x = XF[key], xs = xfState(key);
+  const x = XF[key], xs = xfState(key), F = xFast(x);
   let h = `<h3>입출강도 — 세력 주문 흐름<span class="xbadge">칸에 보이는 값</span></h3>`;
   if (!x) return h + `<p class="mut sm">지금 값 없음 — ${esc(xs.why)}. 정규장(09:00~15:30)에 통합 호가·체결이 모두 등록된 종목만 계산합니다.</p>` + fhHTML(key, null);
   const px = o.p || x.p, sh = px && x.th ? Math.ceil(x.th / px) : null;
   const all = x.m === 'a';
-  h += `<table>${xrBar('입출강도', x.fl, all ? `5호가 안 모든 주문 · 최근 5분 매수 쪽(매수 진입 + 매도 취소·체결) 비율 · 10호가 ${xrPct(x.fla)}` : `${x.n}호가 안 · 최근 5분 세력 매수 ${x.nb || 0}회·매도 ${x.ns || 0}회 · 10호가 전체 ${xrPct(x.fla)}`)}${xrBar('세력강도', x.f, all ? `10호가 전체 잔량 매수 쪽 비율 60초 평균 — 지금 매수 ${fmtQ(x.sb)}주 · 매도 ${fmtQ(x.sa)}주` : `${x.n}호가 안 지금 깔린 세력 주문 — 매수 ${fmtQ(x.sb)}주 · 매도 ${fmtQ(x.sa)}주`)}${xrBar('체결강도', x.tr, `오늘 누적 ${xrPct(x.tc)} — 최근 5분 실제 체결(기준과 무관)`)}</table>`;
-  h += `<table><tr><th>세력 기준</th><td class="n">${all ? '전체(기준 없음)' : `주문 1건 ${xsWon(x.th)} 이상${sh ? ` (≈ ${nf0.format(sh)}주)` : ''}`}<div class="mut sm">${esc(xsDesc(x))} · ${x.n}호가 안</div></td></tr>`;
-  h += `<tr><th>하루 평균 거래대금</th><td class="n">${x.adv ? `${xsWon(x.adv)} <span class="mut">(전 한 달 ${x.an}일 · ${x.am === 'UN' ? '통합' : 'KRX'})</span>` : '— 받는 중(실시간 체결 등록 종목만, 하루 한 번)'}</td></tr>`;
+  if (F) {                     // 2026-12-24 빠른 막대 + 앞 기준(5분)은 참고 줄로
+    h += `<table>${xrBar('입출강도', x.fl30, `최근 30초 · 5호가 안 모든 주문의 매수 쪽(매수 진입 + 매도 취소·체결) 비율 — 매수 ${fmtQ(x.b30)}주 · 매도 ${fmtQ(x.s30)}주`, xOff(x) ? XOFF : '최근 30초 동안 주문 없음')}${xrBar('세력강도', x.q1, `최우선 호가 잔량의 지금 값 — 매수 1호가 ${fmtQ(x.q1b)}주 · 매도 1호가 ${fmtQ(x.q1a)}주`, xOff(x) ? XOFF : '최우선 호가 없음')}${xrBar('체결강도', x.tr10, `최근 10초 실제 체결의 매수 쪽 비율 · 오늘 누적 ${xrPct(x.tc)}`, xOff(x) ? XOFF : '최근 10초 동안 체결 없음')}${futBar()}</table>`;
+    h += `<p class="mut sm" style="margin:4px 0 8px">앞 기준(5분) 참고 — 입출 <b>${xrPct(x.fl)}</b>${all ? '(5호가 안 모든 주문)' : `(내 기준 이상 주문만 · 매수 ${x.nb || 0}회·매도 ${x.ns || 0}회)`} · 세력 <b>${xrPct(x.f)}</b>${all ? '(10호가 잔량 60초 평균)' : '(내 기준 이상 깔린 주문)'} · 체결 <b>${xrPct(x.tr)}</b>(300초). 입출강도 알림은 이 5분 값으로 울립니다.</p>`;
+  } else h += `<table>${xrBar('입출강도', x.fl, all ? `5호가 안 모든 주문 · 최근 5분 매수 쪽(매수 진입 + 매도 취소·체결) 비율 · 10호가 ${xrPct(x.fla)}` : `${x.n}호가 안 · 최근 5분 세력 매수 ${x.nb || 0}회·매도 ${x.ns || 0}회 · 10호가 전체 ${xrPct(x.fla)}`)}${xrBar('세력강도', x.f, all ? `10호가 전체 잔량 매수 쪽 비율 60초 평균 — 지금 매수 ${fmtQ(x.sb)}주 · 매도 ${fmtQ(x.sa)}주` : `${x.n}호가 안 지금 깔린 세력 주문 — 매수 ${fmtQ(x.sb)}주 · 매도 ${fmtQ(x.sa)}주`)}${xrBar('체결강도', x.tr, `오늘 누적 ${xrPct(x.tc)} — 최근 5분 실제 체결(기준과 무관)`)}</table>`;
+  h += `<table><tr><th style="white-space:nowrap">세력 기준</th><td class="n" style="white-space:normal">${all ? '전체(기준 없음)' : `주문 1건 ${xsWon(x.th)} 이상${sh ? ` (≈ ${nf0.format(sh)}주)` : ''}`}<div class="mut sm">${esc(xsDesc(x))} · ${x.n}호가 안</div></td></tr>`;
+  h += `<tr><th>하루 평균 거래대금</th><td class="n" style="white-space:normal">${x.adv ? `${xsWon(x.adv)} <span class="mut">(전 한 달 ${x.an}일 · ${x.am === 'UN' ? '통합' : 'KRX'})</span>` : '— 받는 중(실시간 체결 등록 종목만, 하루 한 번)'}</td></tr>`;
   h += `<tr><th>자료 상태</th><td class="n">체결 맞춤 ${xrPct(x.ok)} · 미분석 ${xrPct(x.u)} · 다시 맞춤 ${nf0.format(x.rs || 0)}번</td></tr></table>`;
-  return h + `<p class="mut sm">${esc(x.t)} 기준 · 1초마다 · 한국투자 실시간 통합 호가·체결(KRX+넥스트레이드)로 주문 덩어리 계산(xray/analyze.py) · 정규장에만 셈. 키움 화면 숫자와 똑같지 않은 추정치 · 투자 권유 아님.</p>` + fhHTML(key, null);
+  return h + `<p class="mut sm">${esc(x.t)} 기준 · 1초마다 · 한국투자 실시간 통합 호가·체결(KRX+넥스트레이드)로 주문 덩어리 계산(xray/analyze.py) · 동시호가·장 사이에는 세지 않음(넥스트레이드 시간외는 셈). 키움 화면 숫자와 똑같지 않은 추정치 · 투자 권유 아님.</p>` + fhHTML(key, null);
 }
 function futXfDetail() {       // 2026-12-13 사용자 "선물,야간선물 입출강도를 만들어"
   const x = XF.K200F, nf = (ST && ST.ws && ST.ws.nf) || {}, fc = rtNow('FC', 'K200F');
@@ -2063,9 +2091,9 @@ function futXfDetail() {       // 2026-12-13 사용자 "선물,야간선물 입�
   }
   const ctr = (v) => v == null ? '—' : nf0.format(Math.round(v)) + '계약';
   h += `<table>${xrBar('입출강도', x.fl, `${x.n}호가 안 · 최근 5분 세력 매수 ${x.nb || 0}회·매도 ${x.ns || 0}회`)}${xrBar('세력강도', x.f, `${x.n}호가 안 지금 깔린 세력 주문 — 매수 ${ctr(x.sb)} · 매도 ${ctr(x.sa)}`)}${xrBar('체결강도', x.tr, `최근 5분 매수 체결 비율 · ${x.ss === 'night' ? '야간' : '주간'} 세션 누적 ${xrPct(x.tc)}`)}</table>`;
-  h += `<table><tr><th>세력 기준</th><td class="n">주문 1건 ${x.thq != null ? nf0.format(x.thq) + '계약' : '—'} 이상${x.th ? ` (≈ ${xsWon(x.th)})` : ''}<div class="mut sm">${x.m === 'a' || !x.m ? `이번 ${x.ss === 'night' ? '야간' : '주간'} 세션에 나눠 본 진입 ${nf0.format(x.ne || 0)}건 중 금액 상위 1%(200건 전에는 값 없음)` : esc(xsDesc(x))}${x.m === 'p' ? ` · 하루 평균 ${x.adv ? xsWon(x.adv) + `(${x.an}일)` : '받는 중'}` : ''} · ${x.n}호가 안 · 1계약 = 지수 × 25만 원</div></td></tr>`;
-  if (x.cnt && x.cnt[0]) h += `<tr><th>호가 건수</th><td class="n">매도 1~5호가 ${x.cnt[0].map((v) => v == null ? '—' : nf0.format(v)).join(' · ')}<br>매수 1~5호가 ${x.cnt[1].map((v) => v == null ? '—' : nf0.format(v)).join(' · ')}</td></tr>`;
-  h += `<tr><th>자료 상태</th><td class="n">${x.ss === 'night' ? '야간(실전 키 실시간)' : '주간(모의 키 실시간)'} · 체결 맞춤 ${xrPct(x.ok)} · 미분석 ${xrPct(x.u)} · 다시 맞춤 ${nf0.format(x.rs || 0)}번${x.old ? ' · <b class="dn">2분 넘게 새 값 없음</b>' : ''}</td></tr></table>`;
+  h += `<table><tr><th style="white-space:nowrap">세력 기준</th><td class="n" style="white-space:normal">주문 1건 ${x.thq != null ? nf0.format(x.thq) + '계약' : '—'} 이상${x.th ? ` (≈ ${xsWon(x.th)})` : ''}<div class="mut sm">${x.m === 'a' || !x.m ? `이번 ${x.ss === 'night' ? '야간' : '주간'} 세션에 나눠 본 진입 ${nf0.format(x.ne || 0)}건 중 금액 상위 1%(200건 전에는 값 없음)` : esc(xsDesc(x))}${x.m === 'p' ? ` · 하루 평균 ${x.adv ? xsWon(x.adv) + `(${x.an}일)` : '받는 중'}` : ''} · ${x.n}호가 안 · 1계약 = 지수 × 25만 원</div></td></tr>`;
+  if (x.cnt && x.cnt[0]) h += `<tr><th style="white-space:nowrap">호가 건수</th><td class="n" style="white-space:normal">매도 1~5호가 ${x.cnt[0].map((v) => v == null ? '—' : nf0.format(v)).join(' · ')}<br>매수 1~5호가 ${x.cnt[1].map((v) => v == null ? '—' : nf0.format(v)).join(' · ')}</td></tr>`;
+  h += `<tr><th style="white-space:nowrap">자료 상태</th><td class="n" style="white-space:normal">${x.ss === 'night' ? '야간(실전 키 실시간)' : '주간(모의 키 실시간)'} · 체결 맞춤 ${xrPct(x.ok)} · 미분석 ${xrPct(x.u)} · 다시 맞춤 ${nf0.format(x.rs || 0)}번${x.old ? ' · <b class="dn">2분 넘게 새 값 없음</b>' : ''}</td></tr></table>`;
   return h + `<p class="mut sm">${esc(x.t)} 기준 · 1초마다 · 한국투자 실시간 선물 호가(5단계)·체결로 종목 칸과 같은 덩어리 계산 · 5호가 밖에서 바뀐 잔량은 미분석 · 호가에 누적 거래량이 없어 같은 접속에서 온 순서로 체결을 맞춤 · 키움·미래에셋 화면 숫자와 똑같지 않은 추정치 · 투자 권유 아님</p>`;
 }
 function xsParse(m, t) {      // 넣은 값 → 숫자(금액은 '16.2억'·'5000만'·'1억 2000만'도)
@@ -2085,14 +2113,14 @@ function xsRenderDet() {
   if (STATIC) { box.innerHTML = x ? `<p class="mut sm">세력 기준: ${esc(xsDesc(x))} · ${x.n}호가 안 — 기준 바꾸기·입출강도 알림은 웹판에서 됩니다.</p>` : ''; return; }
   const cur = (XSV && XSV.xs && XSV.xs[key]) || null, o = cur || (fut ? {m: 'a', v: null, n: 5} : XS_DEF);
   const NL = fut ? 5 : 10, U = fut ? '계약' : '주', unitPx = () => { const pp = (Q[key] || {}).p || (XF[key] || {}).p; return pp ? (fut ? pp * 250000 : pp) : null; };
-  box.innerHTML = `<h3>세력 기준 <span class="mut sm">${fut ? '코스피200 선물(주간·야간 같이)' : '이 종목만'} · 모든 기기 같이 · ${cur ? '정한 값' : fut ? '기본값(세션 진입 상위 1% · 5호가)' : '기본값(전체 · 입출 5호가 300초 · 세력 10호가 60초)'}</span></h3>
+  box.innerHTML = `<h3>세력 기준 <span class="mut sm">${fut ? '코스피200 선물(주간·야간 같이)' : '이 종목만'} · 모든 기기 같이 · ${cur ? '정한 값' : fut ? '기본값(세션 진입 상위 1% · 5호가)' : '기본값(전체 · 5호가)'}</span></h3>${!fut && flowFast(key) ? '<p class="mut sm" style="margin:2px 0 6px">위 입출·세력·체결 막대는 이 기준과 상관없이 모든 주문으로 셉니다. 이 기준은 앞 기준 5분 값, 입출강도 알림, 세력 매수 가격·매물대 세력 체결에 쓰입니다.</p>' : ''}
 <form class="xsf" id="xs-form"><select id="xs-m" aria-label="세력 기준 방식">${fut ? '<option value="a">자동 — 세션 진입 금액 상위 1%</option>' : ''}<option value="p">전 한 달 하루 평균 거래대금${fut ? '(명목)' : ''}의 %</option><option value="w">주문 금액(원)</option><option value="q">주문 ${fut ? '계약 수(계약)' : '주식 수(주)'}</option></select>
 <input id="xs-v" inputmode="decimal" autocomplete="off" aria-label="기준 값"><span id="xs-u" class="mut sm"></span>
 <label class="sm">호가 <select id="xs-n" aria-label="호가 범위">${Array.from({length: NL}, (_, k) => `<option value="${k + 1}">${k + 1}</option>`).join('')}</select>단계 안</label>
 <button type="submit" class="pri">저장</button><button type="button" id="xs-def"${cur ? '' : ' disabled'}>기본값으로</button></form>
 <p class="mut sm" id="xs-calc"></p><p class="msg" id="xs-msg"></p>
-<h3>입출강도 알림 <span class="mut sm">매수·매도 4개씩 · 1~100%</span></h3>
-<p class="mut sm">매수 쪽은 입출강도(매수)가, 매도 쪽은 매도 쪽(100 − 매수)이 그 % 이상이 되면 울립니다. 울린 뒤 10%p 넘게 내려갔다가 2분이 지나면 다시 켜집니다. '켜기'는 화면·목소리, '카톡'까지 켜면 화면을 닫아도 카카오톡으로 옵니다${AL.kakao ? '' : ' — 지금은 [알림]에서 카카오톡 전체가 꺼져 있음'}.${AL.on ? '' : ' 지금은 [알림]에서 알림 전체가 꺼져 있음.'}</p>
+<h3>입출강도 알림 <span class="mut sm">매수·매도 4개씩 · 1~100%${fut ? '' : ' · 5분 값 기준'}</span></h3>
+<p class="mut sm">매수 쪽은 ${fut ? '입출강도(매수)가' : '입출강도 5분 값(매수)이'}, 매도 쪽은 매도 쪽(100 − 매수)이 그 % 이상이 되면 울립니다. 울린 뒤 10%p 넘게 내려갔다가 2분이 지나면 다시 켜집니다. '켜기'는 화면·목소리, '카톡'까지 켜면 화면을 닫아도 카카오톡으로 옵니다${AL.kakao ? '' : ' — 지금은 [알림]에서 카카오톡 전체가 꺼져 있음'}.${AL.on ? '' : ' 지금은 [알림]에서 알림 전체가 꺼져 있음.'}</p>
 <div class="xsal" id="xs-al"></div>`;
   const mEl = $('xs-m'), vEl = $('xs-v'), nEl = $('xs-n'), msg = (t) => { $('xs-msg').textContent = t; };
   const showV = (m, v) => m === 'a' || v == null ? '' : m === 'w' ? xsWonTxt(v) : m === 'q' ? nf0.format(v) : String(+(+v).toFixed(4));
@@ -2118,7 +2146,7 @@ function xsRenderDet() {
     const j = await xsPost({set: {[key]: {m, v: m === 'q' ? Math.round(v) : v, n}}}, `${c.n || key} 세력 기준`);
     if (j) { xsRenderDet(); $('xs-msg').textContent = '저장됨 — 수집 작업이 몇 초 안에 새 기준으로 다시 셉니다(앞 5분 사건은 비우고 새로 쌓음).'; }
   };
-  $('xs-def').onclick = async () => { const j = await xsPost({set: {[key]: null}}, `${c.n || key} 세력 기준 기본값`); if (j) { xsRenderDet(); $('xs-msg').textContent = fut ? '기본값(세션 진입 상위 1% · 5호가)으로 되돌림.' : '기본값(전체 · 입출 5호가 300초 · 세력 10호가 잔량 60초 평균)으로 되돌림.'; } };
+  $('xs-def').onclick = async () => { const j = await xsPost({set: {[key]: null}}, `${c.n || key} 세력 기준 기본값`); if (j) { xsRenderDet(); $('xs-msg').textContent = fut ? '기본값(세션 진입 상위 1% · 5호가)으로 되돌림.' : '기본값(전체 · 5호가)으로 되돌림.'; } };
   xsRenderAl();
 }
 const XS_ALDEF = [70, 80, 90, 95];
@@ -2128,7 +2156,7 @@ function xsRenderAl() {
     const ak = (sd === 'B' ? 'XB_' : 'XS_') + key, ts = AL.t[ak] || [], v = alVal(ak);
     const rows = [0, 1, 2, 3].map((j) => { const t = ts[j] || {p: XS_ALDEF[j], on: false, k: false, hit: 0};
       return `<div class="xsr"><span class="mut">${j + 1}</span><input type="number" min="1" max="100" step="1" value="${t.p}" data-xsp="${sd}${j}" aria-label="${sd === 'B' ? '매수' : '매도'} 쪽 ${j + 1}번 %">%<label><input type="checkbox" data-xson="${sd}${j}"${t.on ? ' checked' : ''}>켜기</label><label><input type="checkbox" data-xsk="${sd}${j}"${t.k ? ' checked' : ''}>카톡</label><span class="mut sm">${t.hit ? '울림 ' + alT(t.hit).slice(0, 5) : t.on ? '기다림' : ''}</span>${t.hit ? `<button type="button" data-xsre="${sd}${j}">다시 켜기</button>` : ''}</div>`; }).join('');
-    return `<div><h4 class="${sd === 'B' ? 'up' : 'dn'}">${sd === 'B' ? '매수' : '매도'} 쪽 <span class="mut sm">지금 ${v == null ? '—' : v.toFixed(0) + '%'}</span></h4>${rows}</div>`;
+    return `<div><h4 class="${sd === 'B' ? 'up' : 'dn'}">${sd === 'B' ? '매수' : '매도'} 쪽 <span class="mut sm">지금${kindOf(c) === 's' ? '(5분)' : ''} ${v == null ? '—' : v.toFixed(0) + '%'}</span></h4>${rows}</div>`;
   };
   box.innerHTML = side('B') + side('S');
   const msg = (t) => { const m = $('xs-msg'); if (m) m.textContent = t; };
@@ -2253,8 +2281,8 @@ ${[['최다 거래 값', one(mv, a.v)], ['센 거래금액', `<b>${vpWon(tot)}</
 //   ③ 저녁 8시 뒤 지금 값이 없으면 범례가 '—'만 보였음 → 기록의 마지막 값과 그 시각, ④ 자정이 지나 그날이 '지난 날'이 되면 그래프가 사라졌음
 //   → 날짜별 기록(data/vph, 수집 작업 추이 1분 눈금 fx — xray/vph.py 가 예약 때마다 적음)으로 지난 하루도 그림.
 let BIGX = null;
-function flowPts(key) {     // 1초 값(FLB)이 있는 분은 그 값, 없는 분(창을 열기 전·닫혀 있던 동안)은 분 기록(sx 수집 기록 + 이 화면의 분 꼬리)
-  const fine = FLB[key] || [], cov = new Set(); for (const r of fine) cov.add(Math.floor(r[0]));
+function flowPts(key) {     // 1초 값(FLB)이 있는 분은 그 값, 없는 분(창을 열기 전·닫혀 있던 동안)은 분 기록(sx 수집 기록 + 이 화면의 분 꼬리) · 2026-12-24 종목의 빠른 막대는 1분 평균만
+  const fine = flowFast(key) ? [] : FLB[key] || [], cov = new Set(); for (const r of fine) cov.add(Math.floor(r[0]));
   const hs = sxPts(key).filter(([m]) => !cov.has(m)).map(([m, v]) => [m, v[0], v[1], v[2] == null ? null : v[2]]), out = [];
   let i = 0, j = 0; while (i < hs.length || j < fine.length) { if (j >= fine.length || (i < hs.length && hs[i][0] <= fine[j][0])) out.push(hs[i++]); else out.push(fine[j++]); }
   return out;
@@ -2265,14 +2293,14 @@ function fxPts(fx) {        // 날짜별 기록의 추이(fx: t0·s·fl·f·tr, 
   return out;
 }
 function flowSrc(key, kind, VWd, PV) {    // 오늘 하루 = 실시간(기록 + 1초 값) · 지난 하루 = 그날 기록(fx) · 2026-12-18 여러 날 = 날마다 그날 기록(오늘은 실시간)
-  if (!PV) return XF[key] || SX[key] || (FLB[key] && FLB[key].length) ? {live: true, kind} : null;
+  if (!PV) return XF[key] || SX[key] || (FLB[key] && FLB[key].length) ? {live: true, kind, fast: kind === 's' && flowFast(key)} : null;
   if (!VWd || !VWd.sel.length) return null;
   if (VWd.sel.length > 1) {        // 사용자 "여러 날 보기에서 입출 세력 체결 그래프 표기" — 가격 그래프처럼 날짜를 나란히, 날마다 그날 기록(기록이 없는 날은 '확인 불가')
-    const days = VWd.sel.map((d) => ({d, pts: d === VWd.live ? flowPts(key) : fxPts((VWd.hist[d] || {}).fx)}));
-    return {live: false, multi: true, kind, days, tr: days.some((x) => x.pts.some((q) => q[3] != null))};
+    const days = VWd.sel.map((d) => ({d, pts: d === VWd.live ? flowPts(key) : fxPts((VWd.hist[d] || {}).fx), fast: d === VWd.live ? flowFast(key) : ((VWd.hist[d] || {}).fx || {}).d === 2}));
+    return {live: false, multi: true, kind, days, fast: days.some((x) => x.fast && x.pts.length > 1), tr: days.some((x) => x.pts.some((q) => q[3] != null))};
   }
   const d = VWd.sel[0], fx = (VWd.hist[d] || {}).fx, pts = fxPts(fx);
-  return pts.length > 1 ? {live: false, kind, d, pts, tr: pts.some((q) => q[3] != null)} : null;
+  return pts.length > 1 ? {live: false, kind, d, pts, fast: (fx || {}).d === 2, tr: pts.some((q) => q[3] != null)} : null;
 }
 const hmOf = (m) => new Date((Math.round(m * 60) + 9 * 3600) * 1000).toISOString().slice(11, 16);
 // 2026-12-18 사용자 "세력강도 그래프 각각 표기" — 한 그래프에 겹쳐 그리던 입출강도·세력강도·체결강도를 하나씩 따로(위에서부터 입출 → 세력 → 체결).
@@ -2280,6 +2308,7 @@ const hmOf = (m) => new Date((Math.round(m * 60) + 9 * 3600) * 1000).toISOString
 const FLS = [{ix: 1, nm: '입출강도', col: 'var(--fg)', wd: 1.6, d: '최근 5분 주문의 진입·취소·체결 가운데 매수 쪽 비율'},
   {ix: 2, nm: '세력강도', col: 'var(--mut)', wd: 1.5, d: '호가에 깔린 세력 주문 가운데 매수 쪽 비율'},
   {ix: 3, nm: '체결강도', col: 'var(--ok)', wd: 1.5, d: '최근 5분 체결 가운데 매수 체결 비율'}];
+const FLSF = ['최근 30초 주문(5호가 안 모든 주문)의 진입·취소·체결 가운데 매수 쪽 비율', '최우선 1호가 잔량 가운데 매수 쪽 비율', '최근 10초 체결 가운데 매수 체결 비율'];   // 2026-12-24 종목의 빠른 막대
 function flowHTML(key, src) {
   const pc = (v) => v == null ? null : v * 100, pv = (v) => v == null ? '—' : `${Math.round(v)}%`, cl = (v) => v == null ? '' : v > 50 ? 'up' : v < 50 ? 'dn' : '';
   let v = [null, null, null], at = ['', '', ''], when = '';
@@ -2288,19 +2317,20 @@ function flowHTML(key, src) {
     for (const [pts, d] of seq) { let hit = null; for (let i = pts.length - 1; i >= 0; i--) if (pts[i][k + 1] != null) { hit = pts[i]; break; }
       if (hit) { v[k] = hit[k + 1]; const lb = `${d ? vMd(d) + ' ' : ''}${hmOf(hit[0])}`; if (lb !== base) at[k] = lb; break; } } } };
   const x = src.live ? XF[key] : null;
-  if (x && !x.old && (x.fl != null || x.f != null || x.tr != null)) { v = [pc(x.fl), pc(x.f), pc(x.tr)]; when = `지금${x.t ? ' ' + esc(x.t) : ''}`; fill([[flowPts(key), null]], ''); }
+  if (x && !x.old && xVals(x).some((q) => q != null)) { v = xVals(x).map(pc); when = `지금${x.t ? ' ' + esc(x.t) : ''}`; fill([[flowPts(key), null]], ''); }
   else if (src.multi) { const has = src.days.filter((x) => x.pts.length > 1), lastD = has[has.length - 1], last = lastD ? lastD.pts[lastD.pts.length - 1] : null, none = src.days.filter((x) => x.pts.length < 2).map((x) => vMd(x.d));
     if (last) { v = [last[1], last[2], last[3]]; when = `${vMd(lastD.d)} 마지막 ${hmOf(last[0])}`; fill(has.slice().reverse().map((x) => [x.pts, x.d]), `${vMd(lastD.d)} ${hmOf(last[0])}`); } else when = '고른 날 모두 확인 불가(기록 없음)';
     when = `여러 날(${src.days.length}일) · 날마다 그날 기록 · ${when}${none.length && last ? ` · 확인 불가 ${none.join('·')}` : ''}`; }
   else { const pts = src.live ? flowPts(key) : src.pts, last = pts.length ? pts[pts.length - 1] : null, d0 = src.live ? null : src.d;
     if (last) { v = [last[1], last[2], last[3]]; when = `${src.live ? '' : vMd(src.d) + ' '}마지막 ${hmOf(last[0])}`; fill([[pts, d0]], `${d0 ? vMd(d0) + ' ' : ''}${hmOf(last[0])}`); } else when = '값 없음'; }
   const it = SX[key], noTr = src.live ? !(it && Array.isArray(it.tr) && it.tr.some((q) => q >= 0)) : !src.tr;
-  const note = (noTr ? `체결강도 기록은 수집 작업 12/17 15:58 토막부터${src.live ? (STATIC ? ' — 이 저장값에는 아직 없음' : ' — 그 전은 이 화면을 연 뒤 값만') : src.multi ? ' — 고른 날에는 없음' : ' — 이날은 없음'} · ` : '') +
+  const oldD = src.multi && src.fast ? src.days.filter((x) => !x.fast && x.pts.length > 1).map((x) => vMd(x.d)) : [];
+  const note = (src.fast ? `선 = 1분 평균${src.live ? ' · 머리 숫자 = 지금 값(1초)' : ''} · ${oldD.length ? `앞 기준(5분 창)으로 적힌 날: ${oldD.join('·')} · ` : ''}` : '') + (noTr && !src.fast ? `체결강도 기록은 수집 작업 12/17 15:58 토막부터${src.live ? (STATIC ? ' — 이 저장값에는 아직 없음' : ' — 그 전은 이 화면을 연 뒤 값만') : src.multi ? ' — 고른 날에는 없음' : ' — 이날은 없음'} · ` : '') +
     (src.multi ? '날짜 칸은 위 가격 그래프와 같음 · 날마다 그날 1분 기록(12/17부터 실시간 저장 · 원문이 남은 12/14부터는 원문으로 다시 계산해 빈 분을 채움 · 그 전 날은 확인 불가) · ' : '');
   const kr = src.kind === 's';
-  const panel = (f, k) => `<div class="flh"><i class="sw" style="border-top:2px solid ${f.col}"></i>${f.nm} <b class="${cl(v[k])}">${pv(v[k])}</b>${at[k] ? `<span class="mut sm fat"> ${at[k]}</span>` : ''}<span class="mut sm fd"> — ${f.d}</span></div><div class="fig fig2" id="dt-f2-${k}"><svg id="dt-svg2-${k}" aria-label="${f.nm} 추이"></svg></div>`;
+  const panel = (f, k) => `<div class="flh"><i class="sw" style="border-top:2px solid ${f.col}"></i>${f.nm} <b class="${cl(v[k])}">${pv(v[k])}</b>${at[k] ? `<span class="mut sm fat"> ${at[k]}</span>` : ''}<span class="mut sm fd"> — ${src.fast ? FLSF[k] : f.d}</span></div><div class="fig fig2" id="dt-f2-${k}"><svg id="dt-svg2-${k}" aria-label="${f.nm} 추이"></svg></div>`;
   return `<div class="flw" id="dt-fig2"><div class="flg"><b style="color:var(--fg)">입출·세력·체결강도</b><span class="mut sm">${when} · 50% 위 = 매수 쪽 · 세 그래프 모두 위 가격 그래프와 같은 시간축</span></div>${FLS.map(panel).join('')}</div>
-<div class="tip" id="dt-tip2">${note}짚으면 그 시각 세 값${kr ? ' · 회색 칸 = 시간외(정규장 09:00~15:30 밖) — 주문·체결이 적어 값이 크게 흔들림' : ''} · 점 = 0%·100%(그 5분에 한쪽만)이거나 앞뒤와 40%p 넘게 튄 값</div>`;
+<div class="tip" id="dt-tip2">${note}짚으면 그 시각 세 값${kr ? ' · 회색 칸 = 시간외(정규장 09:00~15:30 밖) — 주문·체결이 적어 값이 크게 흔들림' : ''} · 점 = 0%·100%${src.fast ? '' : '(그 5분에 한쪽만)'}이거나 앞뒤와 40%p 넘게 튄 값</div>`;
 }
 function flowCursor(m) {
   const F = window.__flowF; if (!F) return;
