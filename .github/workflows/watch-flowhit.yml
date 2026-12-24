@@ -75,34 +75,15 @@ jobs:
           python xray/flowhit.py --selftest | tail -1
           A="--days $DAYS --un $RUNNER_TEMP/un --check $CHECK"; [ -n "$CODES" ] && A="$A --codes $CODES"
           python xray/flowhit.py $A
-      - name: 저장(main)
-        if: ${{ github.event.inputs.what != 'fx' && github.event.inputs.what != 'pk' }}
-        run: |
-          [ -z "$(git status --porcelain -- docs/watch/data/fh)" ] && { echo "바뀐 것 없음"; exit 0; }
-          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          rm -rf "$RUNNER_TEMP/fh"; cp -r docs/watch/data/fh "$RUNNER_TEMP/fh"
-          for i in 1 2 3 4; do
-            git fetch -q origin main && git reset -q --hard origin/main && mkdir -p docs/watch/data/fh && cp "$RUNNER_TEMP"/fh/*.json docs/watch/data/fh/
-            git add docs/watch/data/fh; git commit -q -m "관심 100칸: 입출강도 맞힘 점수 $DAYS ($(date '+%F %H:%M'))" || exit 0
-            git push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
-          done
-          echo "::warning::맞힘 점수를 main 에 못 올림"
       - name: 날짜별 추이·최다 거래가 된 때 다시 계산(입출·세력·체결강도 1분 — xray/fxfill.py)
         if: ${{ github.event.inputs.what != 'fh' && github.event.schedule != '33 7 * * 1-5' && github.event.inputs.slot != '33 7 * * 1-5' }}
         run: |
           python xray/fxfill.py --selftest | tail -1
           A="--days $DAYS --un $RUNNER_TEMP/un --xd $RUNNER_TEMP/xd --dump $RUNNER_TEMP/fx.json"; [ -n "$CODES" ] && A="$A --codes $CODES"; [ "$WHAT" = pk ] && A="$A --only pk"
           python xray/fxfill.py $A
-      - name: 날짜별 추이 저장(main — 새로 받은 main 에 넣어 날짜별 기록 작업의 저장을 덮지 않음)
-        if: ${{ github.event.inputs.what != 'fh' && github.event.schedule != '33 7 * * 1-5' && github.event.inputs.slot != '33 7 * * 1-5' }}
+      - name: 결과 모으기(저장소에 쓰지 않음 — 임시 가지)
         run: |
-          [ -s "$RUNNER_TEMP/fx.json" ] || { echo "다시 계산한 추이 없음"; exit 0; }
-          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          for i in 1 2 3 4; do
-            git fetch -q origin main && git reset -q --hard origin/main
-            python xray/fxfill.py --apply "$RUNNER_TEMP/fx.json"
-            [ -z "$(git status --porcelain -- docs/watch/data/vph)" ] && { echo "바뀐 것 없음"; exit 0; }
-            git add docs/watch/data/vph; git commit -q -m "관심 100칸: 날짜별 추이 다시 계산 $DAYS ($(date '+%F %H:%M'))" || exit 0
-            git push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
-          done
-          echo "::warning::날짜별 추이를 main 에 못 올림"
+          mkdir -p "$RUNNER_TEMP/out/fh"; git status --porcelain -- docs/watch/data/fh | awk '{print $2}' | xargs -r -I{} cp {} "$RUNNER_TEMP/out/fh/"
+          cp "$RUNNER_TEMP/fx.json" "$RUNNER_TEMP/out/fx.json"; ls -la "$RUNNER_TEMP/out" "$RUNNER_TEMP/out/fh" | tail -40
+      - uses: actions/upload-artifact@v4
+        with: {name: fastbars-calc, path: "${{ runner.temp }}/out", retention-days: 5}
