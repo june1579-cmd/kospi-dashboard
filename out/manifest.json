@@ -1,27 +1,30 @@
 {
- "run": "2026-12-24 17:44",
- "tag": "1540",
+ "run": "2026-12-24 20:23",
+ "tag": "1840",
  "kospi_last": "2026-12-24",
  "kofia_last": "2026-12-23",
  "vkospi_last": "2026-12-24",
  "night_last": "2026-12-24",
- "errors": [],
- "data_line": "정상",
+ "errors": [
+  "4c 공매도 실패(코드 2): ",
+  "수집 실패: pykrx: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+ ],
+ "data_line": "오류 2건·주의 4건(pykrx 수집, 실행 단계 등)",
  "health": {
-  "오류": 0,
+  "오류": 2,
   "정정": 0,
-  "주의": 0,
-  "참고": 2,
+  "주의": 4,
+  "참고": 1,
   "정상": 14
  },
  "files": {
   "ai_feed": {
-   "sha256": "e9987a70eb246c5681b0c341a668211826dd95d17522b6f1e5730c36fe251f29",
+   "sha256": "2ac540292ab8941414fc5651866b454cb8e240c475d8d01444d560f0e2d3e85d",
    "bytes": 1959,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "bb888f5a2608af7787f94554ed6e989cc8d54021810ac2357ab8860c66e70ff6",
+   "sha256": "bc55103ef727ce20217569ea487b2af5dcf3a62523f15f358d3319241d031f0b",
    "bytes": 9861,
    "last_date": "2026-12-23"
   },
@@ -36,24 +39,24 @@
    "last_date": "전체"
   },
   "am_daily": {
-   "sha256": "b368274a1e6fc30255340d96c7bc9bca4030e558e4e9571f7c5571a5150151bc",
-   "bytes": 249022,
-   "last_date": "2026-12-23"
+   "sha256": "087e08afdfd98803ee5778667f604c1911d76bb3c20158f7ecee3b1459761072",
+   "bytes": 249538,
+   "last_date": "2026-12-24"
   },
   "am_now": {
-   "sha256": "d22304a14758196664664840867c018644c295077e6a05f87683dc4c8744d43c",
-   "bytes": 657,
-   "last_date": "2026-12-23"
+   "sha256": "9328448ac77714537b2935e5fa6795a0905fbf6f347f888904dc96df59c2e264",
+   "bytes": 646,
+   "last_date": "2026-12-24"
   },
   "am_stats": {
-   "sha256": "2e9b2c1759a6276c7e589b0b28ab31552cb254524752f9a97fb744069e8b1a37",
+   "sha256": "5971728b3a71e73344d8b87d137297edcca4961b11429a0f7aad81836fc39b2b",
    "bytes": 1262,
    "last_date": "기준일"
   },
   "am_stocks": {
-   "sha256": "8618180960caafb22e52c541e53e0be172924691b87991850d19a86135a94168",
-   "bytes": 3027,
-   "last_date": "2026-12-23"
+   "sha256": "e9c53e159558b986b018cd4e886091e0e1ff7b9cb7e231ee0dec3283190a8d8a",
+   "bytes": 2409,
+   "last_date": "2026-12-24"
   },
   "buy3": {
    "sha256": "bd39c40d491abfeadca62288d95da775173752274af549479ff1dd7985e996b2",
@@ -106,8 +109,8 @@
    "last_date": "2026-12-24"
   },
   "flows_daily": {
-   "sha256": "ea1e482f75983b6d6a85b334f47206e7b88705c250cf62f203e8ee22ea6a21b3",
-   "bytes": 498364,
+   "sha256": "4df2cd1cf031581e6f4ed55e3cc1af05bb77fba40036434064c90e63b4f1c20e",
+   "bytes": 498359,
    "last_date": "2026-12-24"
   },
   "fpanic": {
@@ -126,8 +129,8 @@
    "last_date": "조합"
   },
   "fut_daily": {
-   "sha256": "e8e2ff6fd1251da98b1e2a37505a4262fdb08b54d2590134d71fab92186fcf0e",
-   "bytes": 162883,
+   "sha256": "64ebca4a460ba0086bc950fd4140127c883cf5efe86f87281b70e8b21feac9fc",
+   "bytes": 162885,
    "last_date": "2026-12-24"
   },
   "fwd": {
@@ -146,8 +149,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "0505f284feb0e234fbcea146a6c43234ab328d80e173d6360d6570ea1045c5a8",
-   "bytes": 2435,
+   "sha256": "edbf7c3c09b737259ca6c510af8e8e3cbd6b5baf5a059ee4aed53e4199e93cc7",
+   "bytes": 3219,
    "last_date": "ind_lead"
   },
   "ind_now": {
@@ -191,8 +194,8 @@
    "last_date": "2026-12-24"
   },
   "monthly": {
-   "sha256": "7f1943fff408ffffcaef9025282386865efbb253c0b8bbfca1152decc8ea8723",
-   "bytes": 32433,
+   "sha256": "39d9a33fe857dca0dc929e4d0d1338bf94116432946f467fbc75ec92dfdd3438",
+   "bytes": 32435,
    "last_date": "2026-12"
   },
   "night_fut": {
@@ -201,7 +204,7 @@
    "last_date": "2026-12-23"
   },
   "overnight": {
-   "sha256": "a24e6d211426a03370f0208b140563905a056eb4db8fbf9bd145bc833fc90810",
+   "sha256": "f704056e89eb2d519959412a2ef732cb0e3b9533200aee8388ab3226a852473b",
    "bytes": 1183552,
    "last_date": "2026-12-23"
   },
@@ -211,8 +214,8 @@
    "last_date": "^VIX"
   },
   "q_attr": {
-   "sha256": "8edd05d616702e4d5469898fc3d9e8161db7f9a5374653b009fee4515f2d97f4",
-   "bytes": 3765,
+   "sha256": "070f8f7cafb29de7c45904fe433ba7f7da7855eb22dfe79a666b53a3f10bf9fc",
+   "bytes": 3763,
    "last_date": "feat"
   },
   "q_daily": {

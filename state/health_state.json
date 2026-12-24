@@ -1,4 +1,41 @@
 {
- "at": "2026-12-24 15:43",
- "issues": []
+ "at": "2026-12-24 20:23",
+ "issues": [
+  {
+   "key": "collect_pykrx",
+   "status": "오류",
+   "name": "수집 실패: pykrx",
+   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+  },
+  {
+   "key": "step",
+   "status": "오류",
+   "name": "실행 단계 오류",
+   "note": "4c 공매도 실패(코드 2): "
+  },
+  {
+   "key": "collect_05_ETF상세_122",
+   "status": "주의",
+   "name": "수집 실패(예비 출처로 채움): 05_ETF상세_122630_KODEX 레버리지",
+   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+  },
+  {
+   "key": "investor",
+   "status": "주의",
+   "name": "투자자별 순매수",
+   "note": "12/24분이 아직 잠정치(확정치 미도착) — KRX 투자자별 거래실적 수집 확인"
+  },
+  {
+   "key": "collect_10b_VKOSPI_K",
+   "status": "주의",
+   "name": "수집 실패(예비 출처로 채움): 10b_VKOSPI_KRX화면",
+   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+  },
+  {
+   "key": "collect_10_VKOSPI_일별",
+   "status": "주의",
+   "name": "수집 실패(예비 출처로 채움): 10_VKOSPI_일별",
+   "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+  }
+ ]
 }

@@ -1,8 +1,8 @@
 {
  "date": "2026-12-24",
- "tag": "1540",
- "run_at": "2026-12-24 17:47",
- "prelim": true,
+ "tag": "1840",
+ "run_at": "2026-12-24 20:25",
+ "prelim": false,
  "values": {
   "kospi": 5246.43,
   "kospi_chg_pct": 0.44,
@@ -14,9 +14,9 @@
   "liq_eok": 35.05,
   "liq_ratio": 0.4,
   "liq_date": "2026-12-23",
-  "foreign_jo": -0.4071,
-  "inst_jo": 1.5427,
-  "indiv_jo": -1.1805,
+  "foreign_jo": -0.4085,
+  "inst_jo": 1.542,
+  "indiv_jo": -1.1806,
   "regime": "상승 추세",
   "p_up": 0.729,
   "p_risk": 0.137,
@@ -40,21 +40,98 @@
   "night": "2026-12-24"
  },
  "health": {
-  "checked_at": "2026-12-24 17:47",
-  "tag": "1540",
-  "level": "ok",
-  "line": "정상",
+  "checked_at": "2026-12-24 20:25",
+  "tag": "1840",
+  "level": "error",
+  "line": "오류 2건·주의 4건(pykrx 수집, 실행 단계 등)",
   "counts": {
-   "오류": 0,
+   "오류": 2,
    "정정": 0,
-   "주의": 0,
-   "참고": 2,
+   "주의": 4,
+   "참고": 1,
    "정상": 14
   },
-  "issues": [],
-  "new": [],
+  "issues": [
+   {
+    "key": "collect_pykrx",
+    "status": "오류",
+    "name": "수집 실패: pykrx",
+    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+   },
+   {
+    "key": "step",
+    "status": "오류",
+    "name": "실행 단계 오류",
+    "note": "4c 공매도 실패(코드 2): "
+   },
+   {
+    "key": "collect_05_ETF상세_122",
+    "status": "주의",
+    "name": "수집 실패(예비 출처로 채움): 05_ETF상세_122630_KODEX 레버리지",
+    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+   },
+   {
+    "key": "investor",
+    "status": "주의",
+    "name": "투자자별 순매수",
+    "note": "12/24분이 아직 잠정치(확정치 미도착) — KRX 투자자별 거래실적 수집 확인"
+   },
+   {
+    "key": "collect_10b_VKOSPI_K",
+    "status": "주의",
+    "name": "수집 실패(예비 출처로 채움): 10b_VKOSPI_KRX화면",
+    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+   },
+   {
+    "key": "collect_10_VKOSPI_일별",
+    "status": "주의",
+    "name": "수집 실패(예비 출처로 채움): 10_VKOSPI_일별",
+    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+   }
+  ],
+  "new": [
+   {
+    "key": "collect_pykrx",
+    "status": "오류",
+    "name": "수집 실패: pykrx",
+    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+   },
+   {
+    "key": "step",
+    "status": "오류",
+    "name": "실행 단계 오류",
+    "note": "4c 공매도 실패(코드 2): "
+   },
+   {
+    "key": "collect_05_ETF상세_122",
+    "status": "주의",
+    "name": "수집 실패(예비 출처로 채움): 05_ETF상세_122630_KODEX 레버리지",
+    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+   },
+   {
+    "key": "investor",
+    "status": "주의",
+    "name": "투자자별 순매수",
+    "note": "12/24분이 아직 잠정치(확정치 미도착) — KRX 투자자별 거래실적 수집 확인"
+   },
+   {
+    "key": "collect_10b_VKOSPI_K",
+    "status": "주의",
+    "name": "수집 실패(예비 출처로 채움): 10b_VKOSPI_KRX화면",
+    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+   },
+   {
+    "key": "collect_10_VKOSPI_일별",
+    "status": "주의",
+    "name": "수집 실패(예비 출처로 채움): 10_VKOSPI_일별",
+    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+   }
+  ],
   "resolved": [],
-  "errors": [],
+  "errors": [
+   "수집 실패: pykrx: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+   "실행 단계 오류: 4c 공매도 실패(코드 2): "
+  ],
   "expected": {
    "kospi": "2026-12-24",
    "vkospi": "2026-12-24",
@@ -65,36 +142,16 @@
  },
  "retractions": [],
  "update_summary": {
-  "run": "2026-12-24 17:45 1540",
+  "run": "2026-12-24 20:24 1840",
   "kospi_last": "2026-12-24",
   "kofia_last": "2026-12-23",
   "vkospi_last": "2026-12-24",
   "night_last": "2026-12-24",
   "files": [
    [
-    "01",
-    "코스피 일별시세 2026-12-02~2026-12-24",
-    "코스피_일별"
-   ],
-   [
     "15",
     "지수 종가 대조(네이버·다음)",
     "(대조만)"
-   ],
-   [
-    "10",
-    "VKOSPI 시가·고가·저가·종가(KRX Open API idx/drvprod_dd_trd)",
-    "VKOSPI_일별"
-   ],
-   [
-    "10b",
-    "VKOSPI 당일 포함(KRX 화면, 반영 0일)",
-    "VKOSPI_일별"
-   ],
-   [
-    "03",
-    "코스피 투자자별 순매수 거래대금(KRX; 당일 잠정치는 다음 금융)",
-    "투자자별_코스피_일별"
    ],
    [
     "07",
@@ -107,28 +164,13 @@
     "신용공여잔고_금투협"
    ],
    [
-    "04",
-    "코스피200 일별",
-    "코스피200_일별"
-   ],
-   [
-    "04/05",
-    "KODEX 레버리지 시세·NAV·시가총액·순자산·상장좌수",
-    "레버리지ETF_시세"
-   ],
-   [
-    "06",
-    "KODEX 레버리지 투자자별 순매수",
-    "ETF_투자자별"
-   ],
-   [
     "09",
     "코스피200 선물 야간 일별(근월물, 한국투자 API 16일)",
     "야간선물_일별"
    ],
    [
     "09b",
-    "야간선물 공개 출처 대조(일치율 98%, 예비로 넣은 날 0)",
+    "야간선물 공개 출처 대조(일치율 100%, 예비로 넣은 날 0)",
     "야간선물_일별"
    ],
    [
@@ -155,15 +197,20 @@
    }
   ]
  },
- "changes_n": 0,
+ "changes_n": 19,
  "kakao": [
-  "[12/24 잠정] 코스피 5,246 (+0.44%)\n자료: @@DATA@@\n매수 없음 · 매도 없음\n특이: 없음\n외인 −4,071억 개인 −1.2조 기관 +1.5조 (잠정)\n신용 26.0조(+1,010억) 반대매매 35억·0.4% (12/23)"
+  "[12/24 확정] 코스피 5,246 (+0.44%)\n자료: @@DATA@@\n매수 없음 · 매도 없음\n특이: 없음\n외인 −4,085억 개인 −1.2조 기관 +1.5조 (잠정)\n신용 26.0조(+1,010억) 반대매매 35억·0.4% (12/23)"
  ],
  "kakao_check": [],
  "kakao_full": [
-  "[대시보드 12/24 잠정 15:37(투자자별 정규장만)]\n코스피 5,246.43(+0.44%) VKOSPI 41.00\n상승 추세 · 10일↑ 73% · 5일 급락 14%\n신용 26.04조 예탁 88.1조 비율 30%(12/23)\n신호: 정밀검증 보유(12/22 진입, 8거래일 뒤 청산) / 재진입 현금"
+  "[대시보드 12/24 확정 20:37(KRX 애프터마켓 포함)]\n코스피 5,246.43(+0.44%) VKOSPI 41.00\n상승 추세 · 10일↑ 73% · 5일 급락 14%\n신용 26.04조 예탁 88.1조 비율 30%(12/23)\n신호: 정밀검증 보유(12/22 진입, 8거래일 뒤 청산) / 재진입 현금",
+  "[잠정 15:37(투자자별 정규장만) → 확정 20:37(KRX 애프터마켓 포함) 변경]\n외국인(조) -0.4071 → -0.4085\n기관(조) 1.5427 → 1.542\n개인(조) -1.1805 → -1.1806"
  ],
- "diffs_vs_1540": [],
+ "diffs_vs_1540": [
+  "외국인(조) -0.4071 → -0.4085",
+  "기관(조) 1.5427 → 1.542",
+  "개인(조) -1.1805 → -1.1806"
+ ],
  "consensus": {
   "now": {
    "date": "2026-12-24",
