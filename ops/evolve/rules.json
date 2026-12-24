@@ -242,6 +242,52 @@
    "say": "화면이 읽는 JSON 이 깨짐(NaN·끊김) — 칸이 통째로 빔",
    "from": "미리 넣음(파이썬이 NaN 을 그대로 적으면 브라우저가 못 읽음)",
    "added": "2026-12-24"
+  },
+  {
+   "id": "weekday-lab",
+   "kind": "weekday",
+   "branch": "lab-data",
+   "files": [
+    "notes/20*.md"
+   ],
+   "last": 2,
+   "say": "연구소 메모의 날짜와 요일이 달력과 다름 — 없는 거래일을 기다리게 됨",
+   "from": "연구소 메모 2026-12-24",
+   "added": "2026-12-24",
+   "auto": true
+  },
+  {
+   "id": "weekday-main",
+   "kind": "weekday",
+   "files": [
+    "docs/judge/data/report.json",
+    "docs/paper/data/report.json",
+    "docs/ops/data/latest.json",
+    "docs/ops/data/weekly.json",
+    "ops/followups.json",
+    "ops/log.md",
+    "alerts/*.txt"
+   ],
+   "say": "에이전트가 쓴 글·확인 장부의 날짜와 요일이 달력과 다름",
+   "from": "연구소 메모 2026-12-24",
+   "added": "2026-12-24",
+   "auto": true
+  },
+  {
+   "id": "blank-fo-log",
+   "kind": "blank",
+   "file": "fo/data/pred_log.csv",
+   "date": "made_kst",
+   "cols": [
+    "base_close",
+    "p_up"
+   ],
+   "by": "tkey",
+   "days": 2,
+   "say": "선물옵션 예측 기록의 새 줄에 기준 종가·확률이 빔 — 검증단 채점이 그대로 읽음",
+   "from": "U-1207-6 · U-1213-11 과 같은 꼴",
+   "added": "2026-12-24",
+   "auto": true
   }
  ]
 }

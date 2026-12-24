@@ -254,6 +254,47 @@
     "broken-json"
    ],
    "break": "끊김 docs/money/data/money.json"
+  },
+  {
+   "id": "사건-연구소-메모-요일",
+   "now": "2026-12-24 23:16",
+   "rev": "7aa9adfe40eef25b3b9335f93f0a06d77cbb366b",
+   "refs": {
+    "lab-data": "0acddd708613a3bfad16a68cd97c1e7a0a3e449e"
+   },
+   "want": [
+    "weekday-lab",
+    "gap-cftc"
+   ],
+   "from": "연구소 메모 2026-12-24",
+   "note": "'다음 거래일 12-26(금)' — 실제로는 토요일이고 다음 거래일은 12-28(월)"
+  },
+  {
+   "id": "정상-연구소-메모-12-18",
+   "now": "2026-12-18 22:37",
+   "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+   "refs": {
+    "lab-data": "7edb2e32f3f4573d106167719355051d4c2dda60"
+   },
+   "want": []
+  },
+  {
+   "id": "망가뜨리기-요일-judge",
+   "now": "2026-12-18 22:37",
+   "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+   "break": "요일 docs/judge/data/report.json",
+   "want": [
+    "weekday-main"
+   ]
+  },
+  {
+   "id": "망가뜨리기-빈칸-fo.data.pred_log.csv",
+   "now": "2026-12-18 22:37",
+   "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+   "break": "빈칸 fo/data/pred_log.csv",
+   "want": [
+    "blank-fo-log"
+   ]
   }
  ]
 }
