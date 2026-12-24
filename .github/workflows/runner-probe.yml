@@ -3,7 +3,7 @@
 #   한국투자 API 호출·토큰·키 없음(TCP 연결만), 저장·커밋 없음. 실시간 수집의 동시 실행 자리를 빼앗지 않게 한 번에 네 개까지만 돈다.
 #   결과: 작업마다 로그 'PROBE {…}' 한 줄(vendor = 가상 머신을 만든 회사, 값 = 연결에 걸린 초·null 은 못 붙음). 지역은 'Set up job' 의 Region 줄.
 name: runner-probe
-run-name: runner-probe · ${{ github.event.inputs.note || '러너별 연결 시험' }}
+run-name: ${{ github.event.inputs.note && format('{0} · {1}', github.workflow, github.event.inputs.note) || '' }}
 on:
   workflow_dispatch:
     inputs:
