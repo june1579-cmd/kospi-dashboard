@@ -1,7 +1,7 @@
 {
  "_note": "자료 수집 현황(datahub)의 자료 목록 — 2026-12-08 전수 조사로 만듦. 한 줄 = 자료 하나. g 묶음 · n 이름 · src 출처 · how 받는 방식 · wf 받는 워크플로(name) · br 가지 · path 파일 또는 dir 폴더(+re 이름 규칙) · p 읽는 법 · f 최신 기준 · gap 빠진 거래일 검사 · hb 실시간 중계 맥박(hbmax = 맥박이 이 초 안이면 정상, 기본 180). 설명은 datahub/README.md.",
  "relay": "https://kospi-rt-relay.june1579.workers.dev",
- "groups": ["코스피 대시보드", "선물옵션·미국", "실시간·장중 기록", "분봉(GitHub 수집)", "돈의 흐름", "테마 강세", "태양·그림자", "매물대", "종목 패턴", "모의투자 연구소", "공매도", "방어종목·검증 자료", "AI 경고판", "예측·채점 기록", "운영(토큰·점검)", "측정·시험(끝남)"],
+ "groups": ["코스피 대시보드", "선물옵션·미국", "실시간·장중 기록", "분봉(GitHub 수집)", "돈의 흐름", "테마 강세", "태양·그림자", "매물대", "종목 패턴", "삼성전자 분석창", "모의투자 연구소", "공매도", "방어종목·검증 자료", "AI 경고판", "예측·채점 기록", "운영(토큰·점검)", "측정·시험(끝남)"],
  "datasets": [
   {"id":"k.kospi","g":"코스피 대시보드","n":"코스피 일별 시세","src":"KRX 정보데이터시스템","how":"KRX 로그인","wf":["dashboard-update"],"br":"main","path":"data/통합_원자료.xlsx","p":"xlsx:코스피_일별","f":"d0@16:10","gap":true,"uniq":true},
   {"id":"k.vkospi","g":"코스피 대시보드","n":"VKOSPI(변동성 지수) 일별","src":"KRX Open API·KRX 화면","how":"KRX API","wf":["dashboard-update"],"br":"main","path":"data/통합_원자료.xlsx","p":"xlsx:VKOSPI_일별","f":"d0@21:00","gap":true,"uniq":true},
@@ -159,6 +159,9 @@
   {"id":"x.reentry","g":"측정·시험(끝남)","n":"재진입 기다리는 날 검증 결과","src":"계산","how":"시험","wf":["research-reentry"],"br":"reentry-wait","dir":"","p":"none","f":"done"},
   {"id":"x.foreign","g":"측정·시험(끝남)","n":"'바닥 뒤 외국인 순매수' 검증 결과","src":"계산","how":"시험","wf":["research-foreign"],"br":"foreign-follow","dir":"","p":"none","f":"done"},
   {"id":"x.liq_branch","g":"측정·시험(끝남)","n":"반대매매 예정치 시험 가지","src":"계산","how":"시험","wf":[],"br":"liq-nowcast","dir":"","p":"none","f":"done"},
-  {"id":"x.keycheck","g":"측정·시험(끝남)","n":"DART 키 확인 시험 가지","src":"시험","how":"시험","wf":[],"br":"keycheck","dir":"","p":"none","f":"done","note":"지울지 U-1206-12 승인 대기"}
+  {"id":"x.keycheck","g":"측정·시험(끝남)","n":"DART 키 확인 시험 가지","src":"시험","how":"시험","wf":[],"br":"keycheck","dir":"","p":"none","f":"done","note":"지울지 U-1206-12 승인 대기"},
+  {"id":"sam.daily","g":"삼성전자 분석창","n":"삼성전자 일별 묶음(일봉 1987~·투자자 12구분·공매도·대차·신용·프로그램·외국인 보유율·주식선물·공시·뉴스·실적)","src":"한국투자 API·네이버 공개 화면·KRX 공개 API·OpenDART·vp-data 가지","how":"API·공개 화면","wf":["samsung-daily"],"br":"samsung-data","path":"state.json","p":"json:last_run","f":"d0@21:40","new":"2026-12-24","note":"평일 21:17·화~토 06:57. 화면용 묶음 daily.json.gz, 원자료 daily/*.csv. KRX 로그인 없음"},
+  {"id":"sam.intraday","g":"삼성전자 분석창","n":"삼성전자 하루치 처리(1분봉 08~20시·세력·매물대·투자자별 안분·선물 1분봉·틱)","src":"릴리스 rtrec·futrec(관심 100칸 실시간 기록)","how":"릴리스 파일 처리","wf":["samsung-intraday"],"br":"samsung-data","path":"days.json","p":"json:updated","f":"d0@20:50","gap":true,"new":"2026-12-24","note":"watch-rt 가 끝날 때마다 + 12:15·16:15·20:35 예비. d/날짜.json.gz 전부, t/날짜.json.gz 최근 30일. parquet 은 Hugging Face TJSTOCKS/samsung-ticks·릴리스 samsung-rec-YYYY-MM"},
+  {"id":"sam.inv","g":"삼성전자 분석창","n":"★ 종목 투자자별 조회 원문(회원사 창구·프로그램·가집계·확정, samsung/hook.py)","src":"한국투자 API(관심 100칸이 이미 부르는 조회)","how":"릴리스(rtrec) 파일","wf":["watch-rt"],"br":"main","path":"docs/samsung/data/summary.json","p":"json:built","f":"d0@21:40","new":"2026-12-24","note":"inv_날짜_작업.csv.gz 가 릴리스 rtrec-YYYY-MM 에 붙음(새 호출 없음). 여기서는 웹판 요약 시각으로 최신성만 봄"}
  ]
 }
