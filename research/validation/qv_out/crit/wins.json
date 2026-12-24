@@ -1,0 +1,534 @@
+{
+ "check": {
+  "n": 15,
+  "n_up": 12,
+  "st": {
+   "beat_kospi": 4,
+   "beat_all": 10,
+   "mdd_kospi": 12,
+   "mdd_all": 14,
+   "pos": 12,
+   "up_ret": 0.1678582402341353,
+   "dn_ret": -0.08062103323021601,
+   "up_beat": 2,
+   "dn_beat": 2
+  },
+  "sc": {
+   "beat_kospi": 6,
+   "beat_all": 7,
+   "mdd_kospi": 12,
+   "mdd_all": 12,
+   "pos": 7,
+   "up_ret": 0.07091816456913343,
+   "dn_ret": -0.0024216098280417375,
+   "up_beat": 3,
+   "dn_beat": 3
+  },
+  "d1": {
+   "beat_kospi": 4,
+   "beat_all": 9,
+   "mdd_kospi": 7,
+   "mdd_all": 7,
+   "pos": 11,
+   "up_ret": 0.16496832185776958,
+   "dn_ret": -0.007439590738861246,
+   "up_beat": 1,
+   "dn_beat": 3
+  },
+  "d1_nogrow": {
+   "beat_kospi": 6,
+   "beat_all": 10,
+   "mdd_kospi": 13,
+   "mdd_all": 12,
+   "pos": 14,
+   "up_ret": 0.1742071103087437,
+   "dn_ret": 0.0017089539393867481,
+   "up_beat": 3,
+   "dn_beat": 3
+  },
+  "d1_2y": {
+   "beat_kospi": 5,
+   "beat_all": 12,
+   "mdd_kospi": 8,
+   "mdd_all": 10,
+   "pos": 14,
+   "up_ret": 0.17412376658226983,
+   "dn_ret": 0.04172234724557152,
+   "up_beat": 2,
+   "dn_beat": 3
+  },
+  "d1_ytd": {
+   "beat_kospi": 7,
+   "beat_all": 12,
+   "mdd_kospi": 11,
+   "mdd_all": 12,
+   "pos": 14,
+   "up_ret": 0.20598157329476666,
+   "dn_ret": 0.032433918772866534,
+   "up_beat": 4,
+   "dn_beat": 3
+  },
+  "d1_1y": {
+   "beat_kospi": 8,
+   "beat_all": 11,
+   "mdd_kospi": 11,
+   "mdd_all": 12,
+   "pos": 13,
+   "up_ret": 0.21227228755441563,
+   "dn_ret": 0.0393776904371557,
+   "up_beat": 5,
+   "dn_beat": 3
+  },
+  "d1_26w": {
+   "beat_kospi": 7,
+   "beat_all": 12,
+   "mdd_kospi": 13,
+   "mdd_all": 13,
+   "pos": 15,
+   "up_ret": 0.2019779620664631,
+   "dn_ret": 0.04294947597845574,
+   "up_beat": 4,
+   "dn_beat": 3
+  },
+  "st_1y": {
+   "beat_kospi": 6,
+   "beat_all": 13,
+   "mdd_kospi": 8,
+   "mdd_all": 12,
+   "pos": 13,
+   "up_ret": 0.22488783184809905,
+   "dn_ret": -0.05267081192675286,
+   "up_beat": 4,
+   "dn_beat": 2
+  },
+  "sc_1y": {
+   "beat_kospi": 7,
+   "beat_all": 8,
+   "mdd_kospi": 11,
+   "mdd_all": 12,
+   "pos": 12,
+   "up_ret": 0.14337646026372522,
+   "dn_ret": 0.05641615494166682,
+   "up_beat": 4,
+   "dn_beat": 3
+  },
+  "st_noturn": {
+   "beat_kospi": 5,
+   "beat_all": 7,
+   "mdd_kospi": 11,
+   "mdd_all": 12,
+   "pos": 11,
+   "up_ret": 0.09104207571433286,
+   "dn_ret": 0.018498612790260882,
+   "up_beat": 2,
+   "dn_beat": 3
+  },
+  "kospi": {
+   "up_ret": 0.4790910989165447,
+   "dn_ret": -0.09280701846395774
+  },
+  "all_": {
+   "up_ret": 0.14256998811010205,
+   "dn_ret": -0.13574810506563148
+  }
+ },
+ "design": {
+  "n": 16,
+  "n_up": 8,
+  "st": {
+   "beat_kospi": 9,
+   "beat_all": 11,
+   "mdd_kospi": 10,
+   "mdd_all": 16,
+   "pos": 8,
+   "up_ret": 0.2361085502550748,
+   "dn_ret": -0.12151838380508379,
+   "up_beat": 2,
+   "dn_beat": 7
+  },
+  "sc": {
+   "beat_kospi": 9,
+   "beat_all": 11,
+   "mdd_kospi": 12,
+   "mdd_all": 16,
+   "pos": 9,
+   "up_ret": 0.22058890786821803,
+   "dn_ret": -0.044083782791737997,
+   "up_beat": 2,
+   "dn_beat": 7
+  },
+  "d1": {
+   "beat_kospi": 10,
+   "beat_all": 13,
+   "mdd_kospi": 5,
+   "mdd_all": 10,
+   "pos": 8,
+   "up_ret": 0.27940002748801324,
+   "dn_ret": -0.13619093995940712,
+   "up_beat": 4,
+   "dn_beat": 6
+  },
+  "d1_nogrow": {
+   "beat_kospi": 10,
+   "beat_all": 10,
+   "mdd_kospi": 11,
+   "mdd_all": 13,
+   "pos": 6,
+   "up_ret": 0.22288139868593623,
+   "dn_ret": -0.09672571609750132,
+   "up_beat": 3,
+   "dn_beat": 7
+  },
+  "d1_2y": {
+   "beat_kospi": 8,
+   "beat_all": 11,
+   "mdd_kospi": 5,
+   "mdd_all": 12,
+   "pos": 8,
+   "up_ret": 0.2736564056056146,
+   "dn_ret": -0.12493552274118598,
+   "up_beat": 2,
+   "dn_beat": 6
+  },
+  "d1_ytd": {
+   "beat_kospi": 10,
+   "beat_all": 10,
+   "mdd_kospi": 8,
+   "mdd_all": 14,
+   "pos": 7,
+   "up_ret": 0.24428582545209304,
+   "dn_ret": -0.07161511325521612,
+   "up_beat": 3,
+   "dn_beat": 7
+  },
+  "d1_1y": {
+   "beat_kospi": 10,
+   "beat_all": 11,
+   "mdd_kospi": 7,
+   "mdd_all": 15,
+   "pos": 8,
+   "up_ret": 0.28950273154837186,
+   "dn_ret": -0.09092849285049702,
+   "up_beat": 4,
+   "dn_beat": 6
+  },
+  "d1_26w": {
+   "beat_kospi": 11,
+   "beat_all": 11,
+   "mdd_kospi": 7,
+   "mdd_all": 14,
+   "pos": 8,
+   "up_ret": 0.2816176531129444,
+   "dn_ret": -0.08149264586882271,
+   "up_beat": 4,
+   "dn_beat": 7
+  },
+  "st_1y": {
+   "beat_kospi": 8,
+   "beat_all": 10,
+   "mdd_kospi": 6,
+   "mdd_all": 13,
+   "pos": 8,
+   "up_ret": 0.24996776748998942,
+   "dn_ret": -0.1269551573481874,
+   "up_beat": 2,
+   "dn_beat": 6
+  },
+  "sc_1y": {
+   "beat_kospi": 10,
+   "beat_all": 11,
+   "mdd_kospi": 7,
+   "mdd_all": 14,
+   "pos": 9,
+   "up_ret": 0.28603959190139244,
+   "dn_ret": -0.055000068032181174,
+   "up_beat": 3,
+   "dn_beat": 7
+  },
+  "st_noturn": {
+   "beat_kospi": 9,
+   "beat_all": 10,
+   "mdd_kospi": 13,
+   "mdd_all": 16,
+   "pos": 7,
+   "up_ret": 0.20678386070584392,
+   "dn_ret": -0.04884717038059638,
+   "up_beat": 2,
+   "dn_beat": 7
+  },
+  "kospi": {
+   "up_ret": 0.2647150033540184,
+   "dn_ret": -0.17918062085395875
+  },
+  "all_": {
+   "up_ret": 0.27988316262945356,
+   "dn_ret": -0.17728843109035908
+  }
+ },
+ "all": {
+  "n": 31,
+  "n_up": 20,
+  "st": {
+   "beat_kospi": 13,
+   "beat_all": 21,
+   "mdd_kospi": 22,
+   "mdd_all": 30,
+   "pos": 20,
+   "up_ret": 0.19515836424251107,
+   "dn_ret": -0.11036456092102892,
+   "up_beat": 4,
+   "dn_beat": 9
+  },
+  "sc": {
+   "beat_kospi": 15,
+   "beat_all": 18,
+   "mdd_kospi": 24,
+   "mdd_all": 28,
+   "pos": 16,
+   "up_ret": 0.13078646188876727,
+   "dn_ret": -0.0327213719834572,
+   "up_beat": 5,
+   "dn_beat": 10
+  },
+  "d1": {
+   "beat_kospi": 14,
+   "beat_all": 22,
+   "mdd_kospi": 12,
+   "mdd_all": 17,
+   "pos": 19,
+   "up_ret": 0.21074100410986701,
+   "dn_ret": -0.10107693562653099,
+   "up_beat": 5,
+   "dn_beat": 9
+  },
+  "d1_nogrow": {
+   "beat_kospi": 16,
+   "beat_all": 20,
+   "mdd_kospi": 24,
+   "mdd_all": 25,
+   "pos": 20,
+   "up_ret": 0.19367682565962072,
+   "dn_ret": -0.06987989699653184,
+   "up_beat": 6,
+   "dn_beat": 10
+  },
+  "d1_2y": {
+   "beat_kospi": 13,
+   "beat_all": 23,
+   "mdd_kospi": 13,
+   "mdd_all": 22,
+   "pos": 22,
+   "up_ret": 0.21393682219160773,
+   "dn_ret": -0.0794833763811612,
+   "up_beat": 4,
+   "dn_beat": 9
+  },
+  "d1_ytd": {
+   "beat_kospi": 17,
+   "beat_all": 22,
+   "mdd_kospi": 19,
+   "mdd_all": 26,
+   "pos": 21,
+   "up_ret": 0.22130327415769718,
+   "dn_ret": -0.04323810452028449,
+   "up_beat": 7,
+   "dn_beat": 10
+  },
+  "d1_1y": {
+   "beat_kospi": 18,
+   "beat_all": 22,
+   "mdd_kospi": 18,
+   "mdd_all": 27,
+   "pos": 21,
+   "up_ret": 0.24316446515199813,
+   "dn_ret": -0.055390442862955365,
+   "up_beat": 9,
+   "dn_beat": 9
+  },
+  "d1_26w": {
+   "beat_kospi": 18,
+   "beat_all": 23,
+   "mdd_kospi": 20,
+   "mdd_all": 27,
+   "pos": 23,
+   "up_ret": 0.23383383848505562,
+   "dn_ret": -0.0475538853650195,
+   "up_beat": 8,
+   "dn_beat": 10
+  },
+  "st_1y": {
+   "beat_kospi": 14,
+   "beat_all": 23,
+   "mdd_kospi": 14,
+   "mdd_all": 25,
+   "pos": 21,
+   "up_ret": 0.2349198061048552,
+   "dn_ret": -0.1066957904150689,
+   "up_beat": 6,
+   "dn_beat": 8
+  },
+  "sc_1y": {
+   "beat_kospi": 17,
+   "beat_all": 19,
+   "mdd_kospi": 18,
+   "mdd_all": 26,
+   "pos": 21,
+   "up_ret": 0.20044171291879215,
+   "dn_ret": -0.024613825402949905,
+   "up_beat": 7,
+   "dn_beat": 10
+  },
+  "st_noturn": {
+   "beat_kospi": 14,
+   "beat_all": 17,
+   "mdd_kospi": 24,
+   "mdd_all": 28,
+   "pos": 18,
+   "up_ret": 0.13733878971093727,
+   "dn_ret": -0.030480138606726218,
+   "up_beat": 4,
+   "dn_beat": 10
+  },
+  "kospi": {
+   "up_ret": 0.3933406606915342,
+   "dn_ret": -0.15562418383850396
+  },
+  "all_": {
+   "up_ret": 0.19749525791784267,
+   "dn_ret": -0.16595925126543337
+  }
+ },
+ "q3": {
+  "n": 8,
+  "n_up": 6,
+  "st": {
+   "beat_kospi": 3,
+   "beat_all": 6,
+   "mdd_kospi": 7,
+   "mdd_all": 8,
+   "pos": 6,
+   "up_ret": 0.13642601640800767,
+   "dn_ret": -0.15753081501881427,
+   "up_beat": 1,
+   "dn_beat": 2
+  },
+  "sc": {
+   "beat_kospi": 4,
+   "beat_all": 5,
+   "mdd_kospi": 6,
+   "mdd_all": 7,
+   "pos": 3,
+   "up_ret": 0.09872064337258253,
+   "dn_ret": -0.06893823035655416,
+   "up_beat": 2,
+   "dn_beat": 2
+  },
+  "d1": {
+   "beat_kospi": 2,
+   "beat_all": 5,
+   "mdd_kospi": 3,
+   "mdd_all": 5,
+   "pos": 5,
+   "up_ret": 0.13605623523441274,
+   "dn_ret": -0.16860458416378288,
+   "up_beat": 1,
+   "dn_beat": 1
+  },
+  "d1_nogrow": {
+   "beat_kospi": 4,
+   "beat_all": 6,
+   "mdd_kospi": 6,
+   "mdd_all": 6,
+   "pos": 5,
+   "up_ret": 0.16334448244041208,
+   "dn_ret": -0.11036496889232983,
+   "up_beat": 2,
+   "dn_beat": 2
+  },
+  "d1_2y": {
+   "beat_kospi": 1,
+   "beat_all": 4,
+   "mdd_kospi": 3,
+   "mdd_all": 5,
+   "pos": 6,
+   "up_ret": 0.15429199955666265,
+   "dn_ret": -0.17146040803192542,
+   "up_beat": 0,
+   "dn_beat": 1
+  },
+  "d1_ytd": {
+   "beat_kospi": 5,
+   "beat_all": 6,
+   "mdd_kospi": 5,
+   "mdd_all": 7,
+   "pos": 5,
+   "up_ret": 0.16085412790643389,
+   "dn_ret": -0.09501932261779339,
+   "up_beat": 3,
+   "dn_beat": 2
+  },
+  "d1_1y": {
+   "beat_kospi": 5,
+   "beat_all": 6,
+   "mdd_kospi": 5,
+   "mdd_all": 7,
+   "pos": 5,
+   "up_ret": 0.1813394102356839,
+   "dn_ret": -0.09655345138475535,
+   "up_beat": 3,
+   "dn_beat": 2
+  },
+  "d1_26w": {
+   "beat_kospi": 4,
+   "beat_all": 6,
+   "mdd_kospi": 5,
+   "mdd_all": 7,
+   "pos": 6,
+   "up_ret": 0.18382831839397248,
+   "dn_ret": -0.08931965724741192,
+   "up_beat": 2,
+   "dn_beat": 2
+  },
+  "st_1y": {
+   "beat_kospi": 2,
+   "beat_all": 6,
+   "mdd_kospi": 5,
+   "mdd_all": 7,
+   "pos": 6,
+   "up_ret": 0.1817213250065757,
+   "dn_ret": -0.16189272282983463,
+   "up_beat": 1,
+   "dn_beat": 1
+  },
+  "sc_1y": {
+   "beat_kospi": 4,
+   "beat_all": 5,
+   "mdd_kospi": 4,
+   "mdd_all": 7,
+   "pos": 5,
+   "up_ret": 0.1391037121287738,
+   "dn_ret": -0.05701347088977443,
+   "up_beat": 2,
+   "dn_beat": 2
+  },
+  "st_noturn": {
+   "beat_kospi": 4,
+   "beat_all": 5,
+   "mdd_kospi": 5,
+   "mdd_all": 7,
+   "pos": 5,
+   "up_ret": 0.12812266941234463,
+   "dn_ret": -0.08332583369785113,
+   "up_beat": 2,
+   "dn_beat": 2
+  },
+  "kospi": {
+   "up_ret": 0.33270367557533426,
+   "dn_ret": -0.196182819890943
+  },
+  "all_": {
+   "up_ret": 0.1359126722588376,
+   "dn_ret": -0.20084139135703044
+  }
+ }
+}
