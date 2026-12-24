@@ -1,10 +1,10 @@
 {
  "id": "repair",
  "name": "수리 에이전트",
- "state": "running",
+ "state": "done",
  "run": "매일",
  "started": "2026-12-24 20:49",
- "ended": "",
+ "ended": "2026-12-24 20:54",
  "model": "Opus 5.5",
- "note": "업그레이드 U-1224-12 — 미국 실시간 토막 값 없음 감시 추가"
+ "note": "U-1224-12 done — 감시에 rt:seg(미국 실시간 토막 값 없음) 추가(f53c2df) · 처리 1건 · 실패 0"
 }
