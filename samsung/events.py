@@ -569,6 +569,10 @@ def main():
     with np.errstate(all='ignore'):
         okf = ~np.isnan(lag(SC, FRESH)); FRX = {'dn': okf & (SC >= wext(SC, FRESH + 1, True) - 1e-9), 'up': okf & (SC <= wext(SC, FRESH + 1, False) + 1e-9)}
     for nm in ('dn', 'up'): FRX[nm][:, N - 5:] = False
+    FRSH = {}
+    for nm in ('dn', 'up'):
+        z = [(k, s) for k, s, j, e in EV['B'][nm] if s >= FRESH]; FRSH[nm] = [int(sum(1 for k, s in z if FRX[nm][k, s])), len(z), len(EV['B'][nm]), int(FRX[nm].sum())]
+    notes.append(f"장중 사건 전조의 비교 대상(직전 {FRESH}분 최고가·최저가를 막 찍은 분): 급락 시작 {FRSH['dn'][1]}건 가운데 {FRSH['dn'][0]}건, 급등 시작 {FRSH['up'][1]}건 가운데 {FRSH['up'][0]}건이 그 조건에 든다(09:15 전에 시작한 것은 창이 모자라 빼고 셈). 비교 대상 분은 급락 쪽 {FRSH['dn'][3]:,}개 · 급등 쪽 {FRSH['up'][3]:,}개")
     TB = lambda i: np.minimum(np.asarray(i) // 30, 12)                # 30분 시간대 칸
     # 앞으로 30분 안에 ±3% 가 나오는가(실시간 '닮은 정도'의 맞음·틀림 표지)
     with np.errstate(all='ignore'):
@@ -753,7 +757,8 @@ def main():
                  (lambda r: None if r['fut'] is None else int(sg * r['fut'] >= 1.0), '선물도 같은 방향으로 1% 이상', 'share'), (lambda r: None if r['fshare'] is None else int(r['fshare'] < 25), '선물은 거의 안 움직임(삼성전자 폭의 1/4 미만)', 'share'),
                  (lambda r: None if r['hyn'] is None else int(sg * r['hyn'] >= 1.5), 'SK하이닉스도 같은 방향 1.5% 이상', 'share'), (lambda r: None if r['peers'] is None else int(r['peers'] >= 67), '대형주 2/3 이상이 같은 방향', 'share'),
                  (lambda r: r['newext'], '그날 저가를 새로 씀' if sg < 0 else '그날 고가를 새로 씀', 'share'), (lambda r: r['fromext'], '그날 고점 0.5% 안에서 시작' if sg < 0 else '그날 저점 0.5% 안에서 시작', 'share'),
-                 (lambda r: r['xvwap'], '평균단가를 위→아래로 뚫음' if sg < 0 else '평균단가를 아래→위로 뚫음', 'share'), (lambda r: int(r['s'] < 570), '09:30 전에 시작', 'share'), (lambda r: int(r['s'] >= 840), '14:00 뒤에 시작', 'share'),
+                 (lambda r: r['xvwap'], '평균단가를 위→아래로 뚫음' if sg < 0 else '평균단가를 아래→위로 뚫음', 'share'), (lambda r: int(r['s'] < 570), '시작 시각 09:00~09:30', 'share'), (lambda r: int(570 <= r['s'] < 600), '시작 시각 09:30~10:00', 'share'), (lambda r: int(600 <= r['s'] < 660), '시작 시각 10~11시', 'share'),
+                 (lambda r: int(660 <= r['s'] < 780), '시작 시각 11~13시', 'share'), (lambda r: int(780 <= r['s'] < 840), '시작 시각 13~14시', 'share'), (lambda r: int(r['s'] >= 840), '시작 시각 14:00 뒤', 'share'),
                  (lambda r: int(r['trig'] <= 10), '10분 안에 기준 통과', 'share'), (lambda r: None if r['gap'] is None else int(sg * r['gap'] >= 1.0), '그날 갭도 같은 방향 1% 이상', 'share'),
                  (lambda r: None if r['gap'] is None else int(sg * r['gap'] <= -1.0), '그날 갭은 반대 방향 1% 이상', 'share')]
         out = []
@@ -788,6 +793,21 @@ def main():
                                'bup': r4(pu / w, 3) if w else None, 'bmed': r4(pm_ / w, 3) if w else None}
                 rows.append(r)
             AFTB[nm] = rows
+        # 긴 기간 대조: 1분봉이 없는 2000-01-04 ~ (1분봉 시작 전날)의 일봉만으로 같은 사건 정의 — '이후'가 요즘 장세에만 묶인 것인지 보려고(가격제한폭 15% 시절 포함)
+        LONG = {}; LFROM = '2000-01-04'
+        try:
+            li = [i_ for i_, d in enumerate(ALLD) if LFROM <= d < DAYS[0]]; cA = np.array([fnum(PX[d]['c']) or np.nan for d in ALLD], float); oA = np.array([fnum(PX[d]['o']) or np.nan for d in ALLD], float)
+            li = np.array([i_ for i_ in li if i_ >= 1 and i_ + 5 < AI[DAYS[0]]], int)
+            rL = (cA[li] / cA[li - 1] - 1) * 100; gL = (oA[li] / cA[li - 1] - 1) * 100
+            fL = {'oc': (cA[li] / oA[li] - 1) * 100, 'n_gap': (oA[li + 1] / cA[li] - 1) * 100, 'n1': (cA[li + 1] / cA[li] - 1) * 100, 'n3': (cA[li + 3] / cA[li] - 1) * 100, 'n5': (cA[li + 5] / cA[li] - 1) * 100}
+            for fam, x_, th_ in (('A', rL, TH_DAY), ('C', gL, TH_GAP)):
+                for nm, sg in (('dn', -1), ('up', 1)):
+                    ev_ = sg * x_ >= th_
+                    for key, y_ in fL.items():
+                        xx = y_[ev_]; xx = xx[np.isfinite(xx)]; bb = y_[~ev_]; bb = bb[np.isfinite(bb)]
+                        if len(xx) >= 5: LONG[(fam, nm, key)] = {'n': int(len(xx)), 'med': r4(np.median(xx), 2), 'up': r4(float((xx > 0).mean()), 3), 'cont': r4(float((sg * xx > 0).mean()), 3), 'bup': r4(float((bb > 0).mean()), 3), 'bmed': r4(np.median(bb), 3)}
+            LONG_RANGE = [ALLD[int(li[0])], ALLD[int(li[-1])]] if len(li) else None
+        except Exception as e: LONG_RANGE = None; notes.append(f'긴 기간 대조를 만들지 못함({type(e).__name__})')
         # 하루·갭 사건의 이후(다음 날들)
         AFTD = {}
         for fam in ('A', 'C'):
@@ -802,6 +822,8 @@ def main():
                         r[part] = {'n': int(len(xx)), 'med': r4(np.median(xx), 2) if len(xx) else None, 'q1': r4(np.percentile(xx, 25), 2) if len(xx) else None, 'q3': r4(np.percentile(xx, 75), 2) if len(xx) else None,
                                    'up': r4(float((xx > 0).mean()), 3) if len(xx) else None, 'cont': r4(float((sg * xx > 0).mean()), 3) if len(xx) else None,
                                    'bup': r4(float((bb > 0).mean()), 3) if len(bb) else None, 'bmed': r4(np.median(bb), 3) if len(bb) else None}
+                    L_ = LONG.get((fam, nm, key))
+                    if L_: r['long'] = L_
                     rows.append(r)
                 AFTD[fam][nm] = rows
 
@@ -1013,7 +1035,7 @@ def main():
     OUT = {'v': 1, 'built': datetime.now(KST).strftime('%Y-%m-%d %H:%M'), 'code': CODE, 'range': {'from': DAYS[0], 'to': DAYS[-1], 'days': nd}, 'split': SPLIT,
            'th': {'day': TH_DAY, 'intra': TH_INTRA, 'gap': TH_GAP, 'win': WIN, 'reb': REB, 'grid': GRID},
            'rule': {'p_disc': P_DISC, 'p_val': P_VAL, 'l_disc': L_DISC, 'l_val': L_VAL, 'p_watch': P_WATCH, 'l_watch': L_WATCH, 'min_disc': MIN_DISC, 'min_val': MIN_VAL},
-           'cnt': cnt, 'both_days': both, 'days_split': {'disc': int(disc.sum()), 'val': int(val.sum())}, 'feats': FE, 'null': {'b': A.null, 'pass': nullc}, 'desc': DESC, 'after': {'B': AFTB, 'A': AFTD['A'], 'C': AFTD['C']},
+           'cnt': cnt, 'both_days': both, 'days_split': {'disc': int(disc.sum()), 'val': int(val.sum())}, 'feats': FE, 'null': {'b': A.null, 'pass': nullc}, 'desc': DESC, 'after': {'B': AFTB, 'A': AFTD['A'], 'C': AFTD['C']}, 'long_range': LONG_RANGE, 'fresh': FRSH,
            'paths': PATH, 'events': EVL, 'ref': REF, 'live': {'dn': LIVE.get('dn'), 'up': LIVE.get('up'), 'norm': NORM, 'prev_close': r4(DC[-1], 0), 'last': DAYS[-1]}, 'today': TODAY,
            'peers': [{'code': c, 'name': n_} for c, n_ in PEERS if c in PC], 'notes': notes}
     os.makedirs(os.path.join(A.sd, 'ev'), exist_ok=True)
