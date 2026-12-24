@@ -49,7 +49,11 @@ def load_weekly():
         V.setdefault(d, {}).update(pd.to_numeric(df['거래대금'], errors='coerce').to_dict())
         NM.setdefault(d, {}).update(df['종목명'].astype(str).to_dict())
         MK.setdefault(d, {}).update({c: m for c in df.index})
-    dates = sorted(R)
+    # 같은 주의 파일이 둘이면(2026-11-16 월요일까지만 담은 파일과 그 주 전체인 2026-11-20 파일) 그 주의 마지막 것만 쓴다.
+    #   둘 다 쓰면 11/16 하루 등락률이 두 번 들어간다(2026-12-24 고침).
+    last = {}
+    for d in sorted(R): last[pd.Timestamp(d).strftime('%G-%V')] = d
+    dates = sorted(last.values())
     mk = lambda D: pd.DataFrame.from_dict(D, orient='index').reindex(dates)
     R, C, V, NM, MK = mk(R), mk(C), mk(V), mk(NM), mk(MK)
     idx = pd.to_datetime(dates)
@@ -58,11 +62,24 @@ def load_weekly():
     return R, C, V, NM, MK
 
 
+def index_all():
+    """코스피·코스닥 일별 종가. index_daily(2015~2026-11-16, 고정) 뒤를 index_live(stocks_daily.py 가 매일 저장)로 잇는다.
+    전에는 index_daily 만 읽어 2026-11-17 뒤의 주는 지수 등락률이 0 으로 들어갔다(2026-12-24 고침)."""
+    ds = []
+    for f in ('index_daily.csv.gz', 'index_live.csv.gz'):
+        p = os.path.join(RAW, f)
+        if not os.path.exists(p): continue
+        d = pd.read_csv(p, dtype={'date': str}); d.index = pd.to_datetime(d['date']); ds.append(d[['kospi', 'kosdaq']].astype(float))
+    d = pd.concat(ds); return d[~d.index.duplicated(keep='last')].sort_index()
+
+
 def load_index(widx):
-    d = pd.read_csv(os.path.join(RAW, 'index_daily.csv.gz'), dtype={'date': str})
-    d.index = pd.to_datetime(d['date']); d = d[['kospi', 'kosdaq']].astype(float).sort_index()
+    d = index_all()
+    late = [x for x in widx if x > d.index[-1]]
+    if late: log('경고: 지수 자료가', str(d.index[-1].date()), '까지라 뒤의', len(late), '주는 빈칸으로 둠(0 으로 채우지 않음)')
     w = d.reindex(d.index.union(widx)).ffill().reindex(widx)
-    return w.pct_change()
+    if late: w.loc[late] = np.nan
+    return w.pct_change(fill_method=None)
 
 
 def snaps(kind):

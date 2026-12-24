@@ -440,6 +440,8 @@ def main():
 
     # 0) 전체 종목 재선별
     # 새 점수식 특성(주간 자료)을 먼저 만들어, 2024-11-15 뒤 상장 종목도 대상에 넣는다(2026-11-25 사용자 지시)
+    if not LOCAL:   # 점수식의 베타·고유 변동성·급락 주 판정이 최신 지수로 계산되게 저장(qv.index_all 이 읽음, 2026-12-24)
+        ix.reset_index(names='date')[['date', 'kospi', 'kosdaq']].to_csv(os.path.join(RAW, 'index_live.csv.gz'), index=False, compression='gzip')
     LIVE = QL.Live(log) if MODE != 'screen-keep' else None
     if LIVE is not None:
         _F = LIVE.F
