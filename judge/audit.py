@@ -823,15 +823,18 @@ def main():
     #   점수 = 잠금 기준 score.range 구간 점수. 1분봉 이력(약 1년)이라 '관찰' 등급만(rule_short): 전체 개선 ≥ min_imp·p < p·날 수 ≥ min_days_short·앞뒤 절반 모두 + · 포함률 78~82%.
     #   판이 계산되는 09:05 에 아는 값만 씀(09:05 전 봉). 08:50판은 본 값이 없어 대상 아님.
     try:
-        from reach.intra import rd_bars
+        from reach.intra import rd_bars, etf_k
         etf = rd_bars(a.bars, 'etf'); posD = {d: i for i, d in enumerate(idx)}; cD = D['c'].to_numpy(float)
         SH = np.full(n, np.nan); SL = np.full(n, np.nan); K_last = None
         for d, e in sorted(etf.groupby('date'), key=lambda x: x[0]):
             i = posD.get(d)
             if i is None or i == 0 or np.isnan(cD[i]) or np.isnan(cD[i - 1]): continue
             e = e.sort_values('time'); k_ = None
-            if len(e) > 300 and e.time.iloc[-1] >= '152000': k_ = cD[i] / float(e.c.iloc[-1]); K_last = k_
-            elif len(e) > 300 and e.time.iloc[-1] >= '151500' and K_last: k_ = K_last
+            # 2026-12-24: 환산 비율 = reach.intra.etf_k(그날 지수 고가·저가·종가 ÷ ETF 의 가운데 값). 전에는 15:30 봉이 없는 날(12/01~)에 11/30 비율을 그대로 써
+            # 12월 본 값이 +0.5~0.6%p 높게 잡혔다(1초 지수 기록과 대조) — reach/intra.py table 과 같은 고침
+            if len(e) > 300 and e.time.iloc[-1] >= '151500':
+                kk = etf_k(e, D.iloc[i], K_last)[0]
+                if kk == kk: k_ = kk; K_last = kk
             bf = e[e.time < '090500']
             if k_ is None or not len(bf): continue
             SH[i - 1] = 100 * (float(bf.h.max()) * k_ / cD[i - 1] - 1); SL[i - 1] = 100 * (float(bf.l.min()) * k_ / cD[i - 1] - 1)   # 행 i-1 = 대상일 i
@@ -916,12 +919,13 @@ def main():
     #   대조: 아침 판 k200 은 본 값을 모르므로 바꾸지 않음(시험 대상 아님). 점수 = 잠금 기준 score.range 구간 점수, 1분봉 이력(약 1년)이라 '관찰' 등급만(rule_short)
     #   + 앞·뒤 절반 모두 + · 포함률 78~82%. |갭|>1% 인 날 따로.
     try:
-        from reach.intra import rd_bars as _rdb
-        etf2 = _rdb(a.bars, 'etf'); cc = C['challenger']; cD2 = dict(zip(idx.astype(str), D['c'].to_numpy(float))); SPH, SPL = {}, {}; K2 = None
+        from reach.intra import rd_bars as _rdb, etf_k as _etfk
+        etf2 = _rdb(a.bars, 'etf'); cc = C['challenger']; cD2 = dict(zip(idx.astype(str), D['c'].to_numpy(float))); SPH, SPL = {}, {}; K2 = None; pos2 = {str(d_): i_ for i_, d_ in enumerate(idx)}
         for d, e in sorted(etf2.groupby('date'), key=lambda x: str(x[0])):
             e = e.sort_values('time'); k_ = None; ds = str(d); ds = ds if '-' in ds else f'{ds[:4]}-{ds[4:6]}-{ds[6:8]}'; ci = cD2.get(ds, np.nan)
-            if len(e) > 300 and e.time.iloc[-1] >= '152000' and not np.isnan(ci): k_ = ci / float(e.c.iloc[-1]); K2 = k_
-            elif len(e) > 300 and e.time.iloc[-1] >= '151500' and K2: k_ = K2
+            if len(e) > 300 and e.time.iloc[-1] >= '151500':   # 2026-12-24: 환산 비율 = reach.intra.etf_k(위 09:10판 본 값과 같은 고침). 그날 지수 값이 아직 없으면 직전 비율
+                kk = _etfk(e, D.iloc[pos2[ds]], K2)[0] if (ds in pos2 and not np.isnan(ci)) else (K2 if K2 else np.nan)
+                if kk == kk: k_ = kk; K2 = kk
             bf = e[e.time < '091700']
             if k_ is None or not len(bf): continue
             SPH[ds] = float(bf.h.max()) * k_; SPL[ds] = float(bf.l.min()) * k_

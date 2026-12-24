@@ -213,6 +213,25 @@ def opt_bars(bars, deriv):
     return {d: g for d, g in B.groupby('date')}
 
 
+def etf_k(e, Dd, K_prev=None):
+    """지수 ÷ KODEX200 환산 비율(그날 하나)과 '15:30 봉이 있는지'.
+    2026-12-24 고침. 전에는 종가 비율(지수 종가 ÷ ETF 15:30 종가) 하나만 썼고, 그날 받은 1분봉에 15:30 봉이 없는 날(12/01~, 15:19 까지만 옴)은
+    '마지막으로 구한 비율'을 그대로 썼다. 그 마지막 비율이 하필 종가 단일가가 크게 어긋난 날(11/30)의 것이어서 12월 내내 장중 값이 실제 지수보다 +0.5~0.6%p 높게
+    환산됐다(1초 지수 기록과 대조: 12/03~12/23 매일 +0.47~0.64%p → 고친 뒤 −0.07~+0.05%p).
+    이제는 그날 값 세 개의 가운데 값: ① 종가 비율(15:30 봉이 있을 때) ② 지수 고가 ÷ ETF 장중(15:20 전) 고가 ③ 지수 저가 ÷ ETF 장중 저가.
+    지수 고가(저가)가 종가에서 난 날은 그 값이 종가 단일가의 것이라 ETF 장중 값과 짝이 아니므로 ②(③)를 뺀다. 그날 값이 셋이 안 되면(15:30 봉 없음·고가나 저가가
+    종가에서 남) 직전 거래일 비율을 더해 가운데 값을 잡는다 — 한 값이 튀어도(종가 단일가 어긋남·분배락 다음 날의 직전 비율) 나머지가 잡는다.
+    확인: 15:30 봉이 있는 245일에서 장 초반 5분 고가·저가가 그날 고가·저가를 벗어나는 크기의 합이 종가 비율만 쓸 때 7.2 → 4.2(%p), 12월 17일은 2.7 → 0.15."""
+    full = e.time.iloc[-1] >= '153000' and pd.notna(Dd['c'])
+    c = [Dd['c'] / e.c.iloc[-1]] if full else []
+    x = e[e.time < '152000']
+    if len(x) and pd.notna(Dd['c']) and pd.notna(Dd.get('h')) and pd.notna(Dd.get('l')) and x.h.max() > 0 and x.l.min() > 0:
+        if abs(Dd['h'] / Dd['c'] - 1) > 1e-4: c.append(Dd['h'] / x.h.max())
+        if abs(Dd['l'] / Dd['c'] - 1) > 1e-4: c.append(Dd['l'] / x.l.min())
+    if len(c) < 3 and K_prev: c.append(K_prev)
+    return (float(np.median(c)) if c else np.nan), full
+
+
 def table(bars, D, deriv=None):
     W = basket(); idx = list(D.index); pos = {d: i for i, d in enumerate(idx)}
     fut, etf, n20, nxp = (rd_bars(bars, k) for k in ('fut', 'etf', 'n20', 'nxp'))
@@ -259,11 +278,13 @@ def table(bars, D, deriv=None):
         r['am'] = AM.get(d, np.nan)
         c_d, o_d, c_p = Dd['c'], Dd['o'], Dp['c']; fprev = Dd['fprev'] if pd.notna(Dd.get('fprev')) else Dp['fc']
         e = EG.get(d); f = FG.get(d); k_ = np.nan
-        if e is not None and len(e) > 300 and e.time.iloc[-1] >= '152000' and pd.notna(c_d): k_ = c_d / e.c.iloc[-1]; K_last = k_
-        elif e is not None and len(e) > 300 and e.time.iloc[-1] >= '151500' and pd.notna(c_d) and K_last:
-            # 2026-12-13: 12/01부터 그날 받은 KODEX200 1분봉에 종가 단일가(15:30) 봉이 빠져 있어 그 날들이 통째로 학습에서 빠졌다.
-            # 지수/ETF 비율은 하루 사이 거의 같으므로 마지막으로 구한 비율을 쓰고, 15:30 봉은 지수 종가로 만들어 붙인다(고가·저가·종가 목표가 종가까지 보게).
-            k_ = K_last; e = pd.concat([e, pd.DataFrame([dict(date=d, code=e.code.iloc[-1], time='153000', o=c_d / k_, h=c_d / k_, l=c_d / k_, c=c_d / k_, v=0)])], ignore_index=True)
+        if e is not None and len(e) > 300 and e.time.iloc[-1] >= '151500' and pd.notna(c_d):
+            # 2026-12-13: 12/01부터 그날 받은 KODEX200 1분봉에 종가 단일가(15:30) 봉이 빠져 있어 그 날들이 통째로 학습에서 빠졌다 → 15:30 봉은 지수 종가로 만들어 붙인다.
+            # 2026-12-24: 환산 비율은 etf_k(그날 고가·저가·종가 비율의 가운데 값) — 전에는 11/30 비율을 그대로 써 12월 장중 값이 +0.5~0.6%p 높았다.
+            kk, full = etf_k(e, Dd, K_last)
+            if pd.notna(kk):
+                k_ = kk; K_last = k_
+                if not full: e = pd.concat([e, pd.DataFrame([dict(date=d, code=e.code.iloc[-1], time='153000', o=c_d / k_, h=c_d / k_, l=c_d / k_, c=c_d / k_, v=0)])], ignore_index=True)
         f_ok = f is not None and len(f) > 300 and f.time.iloc[-1] >= '153000'
         for T in TS:
             t6 = T + '00'; nowS = np.nan

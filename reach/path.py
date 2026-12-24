@@ -20,8 +20,10 @@ sys.path.insert(0, ROOT)
 OUT = os.path.join(ROOT, 'docs', 'reach', 'data'); PARAMS = os.path.join(ROOT, 'reach', 'out', 'path_params.json')
 LOGD = os.path.join(OUT, 'path_log'); APPROVED = os.path.join(ROOT, 'reach', 'path_approved.json')
 warnings.filterwarnings('ignore'); KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
-QZ = (0.1, 0.5, 0.9); START, STEP, KEEP_LOG = 100, 5, 30; VER = 2   # VER: 모형 꼴이 바뀌면 올린다(지난 날 '재계산' 그림을 다시 만듦)
+QZ = (0.1, 0.5, 0.9); START, STEP, KEEP_LOG = 100, 5, 30; VER = 3   # VER: 모형 꼴이 바뀌면 올린다(지난 날 '재계산' 그림을 다시 만듦)
 GRADE = '관찰 등급 — 1분봉 이력이 약 1년뿐이라 06:50판·09:10판과 같은 통과 기준(2016년부터 두 구간)을 적용할 수 없음'
+# 채점 설명 끝에 한동안 붙이는 알림(2027-01 까지): 12월 현물 실제 선의 환산 비율 고침 — 숫자가 왜 바뀌었는지 화면에서 알 수 있게
+FIXNOTE = ' [2026-12-24 고침] 12/01~12/23 현물 실제 선은 지수÷ETF 환산 비율이 낡아 장중 값이 0.5~0.6%p 높게 잡혀 있었음 — 바로잡아 그 기간의 실제 선과 채점을 다시 붙였음(선물은 해당 없음).'
 
 
 def grid(a, b, step=5): return [f'{m // 60:02d}{m % 60:02d}' for m in range(a, b + 1, step)]
@@ -100,7 +102,7 @@ NOHIST = [('미국 낮 시세(QQQ 등 23시간 분봉) — 장중 판', '2026-11
 # ------------------------------------------------------------------ 자료
 def build(bars, D):
     """날짜 × (시각별 전날 종가 대비 %) 표. 판에 쓰는 그 시각까지의 값(고가·저가·폭)도 함께."""
-    from reach.intra import rd_bars, basket, wavg, parts
+    from reach.intra import rd_bars, basket, wavg, parts, etf_k
     W = basket(); idx = list(D.index); pos = {d: i for i, d in enumerate(idx)}
     fut, etf, n20, nxp, futn = (rd_bars(bars, k) for k in ('fut', 'etf', 'n20', 'nxp', 'futn'))
     FG = dict(tuple(fut.groupby('date'))); EG = dict(tuple(etf.groupby('date'))); NG = dict(tuple(n20.groupby('date'))); XG = dict(tuple(nxp.groupby('date')))
@@ -118,10 +120,10 @@ def build(bars, D):
         r = dict(date=d, night=Dp['night'], us_on=Dp['us_on'], vix_on=Dp['vix_on'], own=Dp['own'], park=Dp['park20'], fpark=Dp['fpark20'], c_p=c_p, fprev=fprev,
                  rng_d=100 * (Dd['h'] - Dd['l']) / c_p if pd.notna(Dd['h']) else np.nan, rng_p=100 * (Dp['h'] - Dp['l']) / Dp['c'],
                  **{c: Dp.get(c, np.nan) for c in ('iv', 'ivrv', 'pcr', 'bdev', 'prog_na', 'f1', 'pnl1')})
-        e = EG.get(d); full = e is not None and len(e) > 300 and e.time.iloc[-1] >= '152000'
-        if e is not None and len(e) > 300 and pd.notna(c_d) and pd.notna(o_d) and (full or (e.time.iloc[-1] >= '151500' and K_last)):
-            # 그날 받은 KODEX200 1분봉에 15:30 봉이 없으면(12/01~) 마지막으로 구한 지수/ETF 비율을 쓰고 15:30 봉은 지수 종가로 붙인다
-            k_ = c_d / e.c.iloc[-1] if full else K_last; K_last = k_
+        e = EG.get(d); k_, full = etf_k(e, Dd, K_last) if e is not None and len(e) > 300 and e.time.iloc[-1] >= '151500' else (np.nan, False)
+        if pd.notna(k_) and pd.notna(c_d) and pd.notna(o_d):
+            # 환산 비율 = 그날 지수 고가·저가·종가 ÷ ETF 의 가운데 값(reach.intra.etf_k, 2026-12-24 고침). 15:30 봉이 없는 날(12/01~)은 지수 종가로 붙인다
+            K_last = k_
             if not full: e = pd.concat([e, pd.DataFrame([dict(date=d, code='', time='153000', o=c_d / k_, h=c_d / k_, l=c_d / k_, c=c_d / k_, v=0)])], ignore_index=True)
             tt = e.time.to_numpy(str); v = snap(tt, e.c.to_numpy(float) * k_, G['S']['reg']); v[0] = o_d; v[-1] = c_d
             for t, x in zip(G['S']['reg'], v): r['S' + t] = 100 * (x / c_p - 1)
@@ -475,7 +477,7 @@ def fit(bars, deriv):
     hb = np.argsort(tm['hi']['all'])[-2:]; lb_ = np.argsort(tm['lo']['all'])[-2:]
     json.dump(dict(meta=dict(built=nowS, data=[P.index[0], P.index[-1]], n=len(P), grade=GRADE, top=top, show=show,
                              rule='걷기 전진(처음 100일 뒤 5일씩). 점수 = 분위 손실(10·50·90%, 5분 간격 평균). 비교 대상 = 변동성만 쓴 모형. 개선 = 비교 대상보다 손실을 몇 % 낮췄는지, p = 블록 부트스트랩. '
-                                  '가운데 경로 오차 = 실제와 가운데 선의 평균 거리(%p). 방향 적중 = 가운데 선이 0.1%p 이상 움직인다고 본 날에 끝 방향이 맞은 비율.'),
+                                  '가운데 경로 오차 = 실제와 가운데 선의 평균 거리(%p). 방향 적중 = 가운데 선이 0.1%p 이상 움직인다고 본 날에 끝 방향이 맞은 비율.' + (FIXNOTE if now().strftime('%Y-%m-%d') < '2027-02-01' else '')),
                    results=ev, cands=cands + icands, nohist=[dict(board=a, note=b) for a, b in NOHIST],
                    days=days[-len(ANCH) * 30:], cand_days=cand_days[-len(ANCH) * 30 * max(1, len(show)):], sum20=summ([r for r in days if r['date'] in set(dates[-20:])]),
                    cand_sum20={cid: summ([r for r in cand_days if r['cand'] == cid and r['date'] in set(dates[-20:])]) for cid in show},
@@ -632,7 +634,7 @@ if __name__ == '__main__':
     a = ap_.parse_args()
     if a.fit:
         newly = fit(a.bars, a.deriv)
-        if a.alert:                                          # 새로 통과한 후보가 있으면 승인 요청 글(카카오톡은 워크플로가 보냄)
+        if a.alert:                                          # 새로 통과한 후보가 있으면 승인 요청 글(워크플로가 kakao_send.py 로 보냄 — 2026-12-24 알림 정리 뒤로는 종류를 밝히지 않은 글이라 웹판 알림함으로만 감)
             seen_f = os.path.join(ROOT, 'reach', 'out', 'path_asked.json')
             try: seen = set(json.load(open(seen_f)))
             except Exception: seen = set()
