@@ -31,6 +31,17 @@ samsung-daily(평일 21:17 · 화~토 06:57) ──► samsung/daily.py ──�
   넥스트레이드 개장 뒤는 통합(UN)·넥스트레이드(NX) 종가·거래량도 함께. 투자자 12구분·공매도 거래·대차·신용·프로그램·실적은 한국투자, 공매도 잔고는 저장소 공매도 파일(KRX), 외국인 보유율·뉴스는 네이버 공개 API,
   주식선물 월물별 일별은 KRX 공개 API(`drv/eqsfu_stk_bydd_trd`, 인증키 — 이용 승인이 있어야 줄이 옴), 코스피200 선물 주간·야간·투자자별은 vp-data 가지 복사, 공시는 OpenDART(`DART_API_KEY`).
 
+## 급락·급등 공통점(분 단위) — 2026-12-24 추가
+사용자 요청 "과거 큰폭의 하락시 공통 특이점, 상승 공통 특이점 분단위 분석". `samsung/events.py` 가 수집 뒤(samsung-daily, 21:17·06:57) 다시 계산해 samsung-data 가지 `ev/events.json.gz` 로 낸다.
+
+- **사건**: 하루 ±5%(종가) · 장중 30분 ±3%(1분 종가 — 시작 = 직전 꼭대기·바닥, 기준 통과, 끝) · 시가 갭 ±3%.
+- **후보**: 가격·거래량 1분봉 / 코스피200 선물·KODEX200·대형주 9종목 / 전일 수급·공매도·신용·대차·선물 투자자 / 야간선물·미국 지수·환율·VIX·NXT 프리마켓·일정. 그 시각까지 알 수 있던 값만(늦게 공표되는 것은 뒤로 물림).
+- **공통 기준**: 발견 구간(~2026-06-30)에서 문턱을 고르고 검증 구간에서 그대로 확인 → 통과·관찰. 장중 사건의 비교 대상은 '막 찍은 15분 최고가·최저가' 가운데 사건이 아닌 것, 날마다 같은 무게. 사건 표지를 무작위로 바꾼 대조도 함께.
+- **실시간 '지금 닮은 정도'**: 5분 눈금 전부에서 "그 뒤 30분 안 ±3%"와 이어진 조건(발견 배수 ≥ 2 → 검증 배수 ≥ 1.5). 웹판이 실시간 봉(중계 m1·fx)으로 같은 정의를 계산해 몇 개가 맞는지와 과거 빈도를 보여 준다.
+- 읽는 자료 가지: samsung-data(m1·daily·d) · vp-data(bars/stk) · reach-bars(bars/fut·etf·nxp) · intraday-flow(참고표) · main 의 fo/data(px·night_hourly·vix)·docs/fo/data/kr_fut.csv. 바깥 호출 없음.
+- 손으로: Actions → samsung-daily → only 에 `ev`. 로컬: `python samsung/events.py --sd _sd --vp _br/vp-data --reach _br/reach-bars --flow _br/intraday-flow --root . --docs docs/samsung/data`
+- 기준·한계는 `samsung/events.py` 머리말과 웹판 '읽는 법'에 있다. 투자 권유가 아니다.
+
 ## 받는 규칙(기존과 같음)
 값은 받은 그대로만 센다(추정으로 채우지 않음 — 안분 값은 '추정'으로 따로 표기). 받지 못한 값은 비운다('확인 불가'). 주문 없음. KRX·금투협 로그인 없음(krx-lock 줄에 서지 않음). 카카오톡 없음.
 비밀값(한국투자·KRX 공개 API·DART·Hugging Face 토큰)은 GitHub Secrets 에서만 읽고 찍지 않는다. 투자 권유 아님.
