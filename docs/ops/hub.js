@@ -463,7 +463,7 @@
     $('q-chips').innerHTML = ['appr', 'hold', 'todo', 'prog', 'end'].map(function (k) { return '<button class="chip" data-qf="' + k + '" aria-pressed="' + (cur === k) + '">' + names[k] + ' ' + groups[k].length + '</button>'; }).join('');
     var c = (S.live && S.live.queue && S.live.queue.counts) || {};
     $('q-sub').textContent = '전체 ' + Object.keys(c).reduce(function (s, k) { return s + c[k]; }, 0) + '건 · 끝남 ' + (c.done || 0);
-    var xs = groups[cur] || [], lim = UI.qAll ? 60 : 6, QS = { open: '자동 진행 대기', needs_approval: '승인 필요', approved: '승인됨 · 처리 대기', in_progress: '진행 중', done: '완료', failed: '실패', rejected: '거절됨', withdrawn: '거둠', on_hold: '보류' };
+    var xs = groups[cur] || [], lim = UI.qAll ? 60 : 6, QS = QST;
     $('q-list').innerHTML = !S.live ? '<div class="muted" style="font-size:13px">대기열을 받는 중…</div>' : (cur === 'appr' && xs.length ? '<div class="hint">승인·거절은 Claude 채팅에서 <b>“' + esc(xs[0].id) + ' 승인”</b>처럼 말씀하시면 됩니다. 이 웹판은 보기 전용입니다.</div>' : '') +
       (cur === 'hold' && xs.length ? '<div class="hint">사용자가 멈춰 둔 요청입니다. 다시 말씀하실 때까지 묻지 않고, 평가에서 밀린 일로 세지 않습니다. 다시 하려면 Claude 채팅에서 <b>“' + esc(xs[0].id) + ' 승인”</b>처럼 말씀하세요.</div>' : '') +
       (cur === 'todo' && xs.length ? '<div class="hint">수리 에이전트(09:47·20:47)가 순서대로 처리합니다. 끝나면 ‘최근 끝남’으로 옮겨집니다.</div>' : '') +
@@ -671,9 +671,11 @@
     if (n.link) html += '<div class="sec2 links"><a href="' + PAGES + n.link + '" target="_blank" rel="noopener">웹판 열기</a></div>';
     openDr(html);
   }
+  // 대기열 상태를 우리말로 — 목록과 서랍이 같이 씀
+  var QST = { open: '자동 진행 대기', needs_approval: '승인 필요', approved: '승인됨 · 처리 대기', in_progress: '진행 중', done: '완료', failed: '실패', rejected: '거절됨', withdrawn: '거둠', on_hold: '보류' };
   function drQueue(qid) {
     var q = ((S.live && S.live.queue && S.live.queue.items) || []).filter(function (x) { return x.id === qid; })[0]; if (!q) return;
-    openDr('<h3><span class="qid" style="font-size:16px">' + esc(q.id) + '</span></h3><div class="muted" style="font-size:13px">' + esc(q.sys || '') + ' · ' + esc(q.kind || '') + ' · 위험 ' + esc(q.risk || '') + ' · ' + esc(q.st) + '</div>' +
+    openDr('<h3><span class="qid" style="font-size:16px">' + esc(q.id) + '</span></h3><div class="muted" style="font-size:13px">' + esc(q.sys || '') + ' · ' + esc(q.kind || '') + ' · 위험 ' + esc(q.risk || '') + ' · ' + esc(QST[q.st] || q.st) + '</div>' +
       '<div class="sec2"><b>제목</b><div class="txt">' + esc(q.t) + '</div></div>' + (q.do ? '<div class="sec2"><b>할 일(앞부분)</b><div class="txt" style="font-size:13px">' + esc(q.do) + '</div></div>' : '') + (q.res ? '<div class="sec2"><b>결과</b><div class="txt" style="font-size:13px">' + esc(q.res) + '</div></div>' : '') +
       '<div class="sec2"><b>기록</b><div class="kv"><span>올린 때</span><b>' + esc(q.created || '') + '</b><span>갱신</span><b>' + esc(q.upd || '') + '</b><span>올린 곳</span><b>' + esc(q.by || '') + '</b>' + (q.dby ? '<span>끝낸 곳</span><b>' + esc(q.dby) + '</b>' : '') + '</div></div>' +
       (q.st === 'needs_approval' ? '<div class="hint">승인하려면 Claude 채팅에서 <b>“' + esc(q.id) + ' 승인”</b>, 거절은 <b>“' + esc(q.id) + ' 거절”</b>이라고 말씀하세요.</div>' : q.st === 'on_hold' ? '<div class="hint">사용자가 멈춰 둔 요청(보류)입니다. 다시 하려면 Claude 채팅에서 <b>“' + esc(q.id) + ' 승인”</b>이라고 말씀하세요.</div>' : '') +
