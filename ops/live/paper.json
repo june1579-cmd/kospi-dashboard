@@ -1,1 +1,1 @@
-{"id": "paper", "name": "모의투자 연구소", "state": "running", "run": "매일", "started": "2026-12-24 21:39", "ended": "", "model": "Opus 5.5", "note": "평일 회차: 검증 → 평가 → 심층 연구 → 공조 → 게시"}
+{"id": "paper", "name": "모의투자 연구소", "state": "done", "run": "매일", "started": "2026-12-24 21:39", "ended": "2026-12-24 21:42", "model": "Opus 5.5", "note": "검증 이상 없음 · R-21 trend 10거래일 = 무조건 매도와 같음(구분 불가) · 수정 0 · 넘김 0"}
