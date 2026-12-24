@@ -1,10 +1,29 @@
 {
- "at": "2026-12-24T21:29:39+09:00",
- "krx": {},
+ "at": "2026-12-24T22:29:49+09:00",
+ "krx": {
+  "inv_kospi.csv": {
+   "rows": 2941,
+   "first": "2015-01-02",
+   "last": "2026-12-24",
+   "error": null
+  },
+  "inv_kosdaq.csv": {
+   "rows": 2941,
+   "first": "2015-01-02",
+   "last": "2026-12-24",
+   "error": null
+  },
+  "mcap.csv": {
+   "rows": 2941,
+   "first": "2015-01-02",
+   "last": "2026-12-24",
+   "error": null
+  },
+  "calls": 4,
+  "at": "2026-12-24T22:30:19+09:00"
+ },
  "naver": {
   "skipped": true
  },
- "errors": [
-  "KRX 전체 JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
- ]
+ "errors": []
 }
