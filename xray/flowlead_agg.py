@@ -443,30 +443,32 @@ def cand_events(x, R):
     return np.where(x < prev)[0]
 
 
-def quants(recs, series):
+def quants(recs, series, qs=None):
     """종목마다 그날 분포의 분위(다음 날 켜짐 기준으로 씀) — {(날, 종목): {이름: 분위 배열}}"""
-    out = {}
+    qs = qs or QS; out = {}
     for r in recs:
         o = {}
         for nm, a in series(r).items():
             v = a[r['ok'] & np.isfinite(a)]
-            if len(v) > 1000: o[nm] = np.quantile(v, sorted(set(QS + [1 - q for q in QS])))
+            if len(v) > 1000: o[nm] = np.quantile(v, sorted(set(qs + [1 - q for q in qs])))
         out[(r['day'], r['c'])] = o
     return out
 
 
-def step_turn(recs, days, scores=None, prevq=None, first_prev=None):
+def step_turn(recs, days, scores=None, prevq=None, first_prev=None, qs=None, ks=None, pair=None):
     """③ 파동·쪽·방법·기준마다: 알림 수 · 맞은 수 · 진짜 전환 수 · 걸린 초 · 놓친 폭(틱) · 알림 뒤 1분·3분 움직임(틱, 알림 쪽으로)
-    first_prev = 가장 앞 날의 '전날'(잠금 파일에 적어 둔 분위를 prevq 에 그 날짜로 넣어 줄 때)"""
+    first_prev = 가장 앞 날의 '전날'(잠금 파일에 적어 둔 분위를 prevq 에 그 날짜로 넣어 줄 때) · qs·ks = 켜짐 기준·되돌림 틱 목록(비우면 QS·KS)
+    pair = {(파동, 방법 열쇠): []} 를 주면 진짜 전환마다 (날, 걸린 초, 놓친 틱 — 못 잡았으면 NaN)을 차례로 모음(방법끼리 같은 전환을 짝지어 보려고)"""
+    qs = qs or QS; ks = ks or KS
     alld = sorted({r['day'] for r in recs}); prev_day = {d: (alld[i - 1] if i else first_prev) for i, d in enumerate(alld)}
-    qgrid = sorted(set(QS + [1 - q for q in QS]))
+    qgrid = sorted(set(qs + [1 - q for q in qs]))
 
     def series(r):
         o = {nm: r['X'][k] for nm, k in {**NOW_BARS, **NEW_BARS}.items() if k in r['X']}
         for sn, sc in (scores or {}).items():
             if (r['day'], r['c']) in sc: o[sn] = sc[(r['day'], r['c'])]
         return o
-    Q = quants(recs, series)
+    Q = quants(recs, series, qs)
     if prevq: Q.update({k: v for k, v in prevq.items() if k not in Q})
     acc = {}
     for r in recs:
@@ -491,10 +493,10 @@ def step_turn(recs, days, scores=None, prevq=None, first_prev=None):
                 ext = tmin(x, R)                                         # 지금 후보 값(지난 R초 최저 · 고점이면 −최고)
                 n_true = int(is_true.sum())
                 dets = []
-                for k in KS: dets.append((('값만: k틱 되돌림', k), (sg * Mz - ext) >= k * tk if side == 'lo' else (-Mz - ext) >= k * tk))
+                for k in ks: dets.append((('값만: k틱 되돌림', k), (sg * Mz - ext) >= k * tk if side == 'lo' else (-Mz - ext) >= k * tk))
                 for sn, a in ser.items():
                     if sn not in qq: continue
-                    for q in QS:
+                    for q in qs:
                         if side == 'lo': th = qq[sn][qgrid.index(q)]; on = np.nan_to_num(a, nan=-np.inf) >= th
                         else: th = qq[sn][qgrid.index(1 - q)]; on = np.nan_to_num(a, nan=np.inf) <= th
                         dets.append(((sn, q), on))
@@ -507,6 +509,9 @@ def step_turn(recs, days, scores=None, prevq=None, first_prev=None):
                     o['slip'] += (np.abs(Mz[at[tr_]] * sg - ext[ev[fired][tr_]]) / tk[at[tr_]]).tolist()
                     o['f60'] += (sg * f60[at]).tolist(); o['f180'] += (sg * f180[at]).tolist()
                     sdk = (r['day'], r['c']); o['sd'][sdk] = o['sd'].get(sdk, 0) + int(fired.sum())
+                    if pair is not None and (nm, key) in pair:
+                        ht = (fired & is_true)[is_true]; ac = np.minimum(a_, LR - 1)[is_true]; et = ev[is_true]
+                        pair[(nm, key)] += [(r['day'], float(x - e) if h_ else np.nan, float(abs(Mz[x] * sg - ext[e]) / tk[x]) if h_ else np.nan) for h_, x, e in zip(ht, ac, et)]
     out = {}
     for (nm, key), o in acc.items():
         f60 = np.array(o['f60'], float); f180 = np.array(o['f180'], float); nsd = len(o['sd'])          # 그 방법을 쓸 수 있던 종목·날 수(선물은 선물 원문이 있는 날만)
@@ -837,12 +842,54 @@ def verify(inp, out, lock, days, log_=log, prev_rows=None):
     nm = '10분'; q = (lock['alert_q'].get(nm) or {}).get('점수: 추린 8개'); a = T.get((nm, ('점수: 추린 8개', q))); b = T.get((nm, ('값만: k틱 되돌림', 2))); qn = (lock['alert_q'].get(nm) or {}).get('입출 지금(300초)'); c_ = T.get((nm, ('입출 지금(300초)', qn)))
     if a and b and a['slip'] is not None and b['slip'] is not None:
         J['P3'] = {'ok': bool(a['slip'] < b['slip'] and (a['x60'] or -9) > (b['x60'] or -9) and a['prec'] >= b['prec'] - 0.05), 'slip': [a['slip'], b['slip']], 'x60': [a['x60'], b['x60']], 'prec': [a['prec'], b['prec']], 'per_day': [a['per_day'], b['per_day']]}
-    if a and c_ and a['delay'] is not None and c_['delay'] is not None: J['P4'] = {'ok': bool(a['delay'] < c_['delay'] and a['slip'] < c_['slip']), 'delay': [a['delay'], c_['delay']], 'slip': [a['slip'], c_['slip']]}
+    if a and c_ and a['delay'] is not None and c_['delay'] is not None: J['P4'] = {'ok': bool(a['delay'] < c_['delay'] and a['slip'] < c_['slip']), 'delay': [a['delay'], c_['delay']], 'slip': [a['slip'], c_['slip']], 'per_day': [a['per_day'], c_['per_day']]}
     V['judge'] = J
     json.dump(jkey(V), open(os.path.join(out, 'flowlead_verify.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     open(os.path.join(out, 'flowlead_verify.md'), 'w', encoding='utf-8').write(md_verify(jkey(V), lock))
     log_('검증 끝', days, f'{time.time() - t0:.0f}초', '판정', {k: v['ok'] for k, v in J.items()})
     return V
+
+
+# ───────────────────────── 같은 횟수로 맞춘 견줌(mode fair) ─────────────────────────
+#   잠금의 켜짐 기준은 '값만 2틱 되돌림'의 하루 알림 수에 맞춘 것. 지금 입출 막대는 기준을 가장 낮은 50% 로 둬도 10분·30분 파동에서 그 절반만 켜져 횟수가 다르다.
+#   그래서 새 점수의 기준을 올려 지금 입출 막대와 하루 알림 수를 같게 맞춰 견주고(기준은 고르는 날에서만 정함), 둘 다 잡은 같은 전환끼리 짝지어 누가 먼저 알렸는지도 본다.
+QF = sorted(set(QS + [0.96, 0.975] + [round(0.98 + i / 1000, 3) for i in range(1, 10)]))
+KF = [2, 3]
+NOW1, SC8 = ('입출 지금(300초)', 0.5), '점수: 추린 8개'
+
+
+def fair(inp, out, dev, test, log_=log):
+    t0 = time.time(); os.makedirs(out, exist_ok=True); recs = build(inp, dev + test); G = {}
+    for r in recs: G.update(r['G'])
+    sc, _ = lodo_scores(recs, dev, blocks(G, True, False)['추린 종목 8개'], H_SCORE, test=test); S = {SC8: sc}
+    Td, Q = step_turn(recs, dev, S, qs=QF, ks=KF); F = {'dev': dev, 'test': test, 'scale': {}}
+    for nm in SCALES:
+        q = match(Td, nm, SC8, Td[(nm, NOW1)]['per_day'])[1][1]; qa = match(Td, nm, SC8, Td[(nm, ('값만: k틱 되돌림', 2))]['per_day'])[1][1]
+        F['scale'][nm] = {'q_same': q, 'q_lock': qa, 'm': {'입출 지금': NOW1, '새 점수(같은 횟수)': (SC8, q), '새 점수(잠금 기준)': (SC8, qa), '값만 2틱': ('값만: k틱 되돌림', 2), '값만 3틱': ('값만: k틱 되돌림', 3)}}
+    for tag, days in (('dev', dev), ('test', test)):
+        pair = {(nm, k): [] for nm, o in F['scale'].items() for k in o['m'].values()}; T, _ = step_turn(recs, days, S, prevq=Q, qs=QF, ks=KF, pair=pair)
+        for nm, o in F['scale'].items():
+            o[tag] = {k: T[(nm, key)] for k, key in o['m'].items()}; pr = o.setdefault('pair_' + tag, {})
+            for a, b in (('새 점수(같은 횟수)', '입출 지금'), ('값만 3틱', '입출 지금'), ('새 점수(잠금 기준)', '값만 2틱'), ('새 점수(같은 횟수)', '값만 3틱')):
+                A1, B1 = pair[(nm, o['m'][a])], pair[(nm, o['m'][b])]; x = np.array([p[1] - q_[1] for p, q_ in zip(A1, B1)]); y = np.array([p[2] - q_[2] for p, q_ in zip(A1, B1)]); d_ = np.array([p[0] for p in A1]); ok = np.isfinite(x)
+                pr[f'{a} − {b}'] = {'true': len(x), 'n': int(ok.sum()), 'med': float(np.median(x[ok])), 'first': float((x[ok] < 0).mean()), 'same': float((x[ok] == 0).mean()), 'later': float((x[ok] > 0).mean()), 'slip': float(y[ok].mean()),
+                                    'by_day': {d: float(np.median(x[ok & (d_ == d)])) for d in sorted(set(d_[ok]))}}
+    json.dump(jkey(F), open(os.path.join(out, 'flowlead_fair.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    open(os.path.join(out, 'flowlead_fair.md'), 'w', encoding='utf-8').write(md_fair(jkey(F))); log_('같은 횟수 견줌 끝', f'{time.time() - t0:.0f}초'); return F
+
+
+def md_fair(F):
+    L_ = ['| 파동 | 방법 | 켜짐 기준 | 하루 알림 | 맞은 % | 잡은 % | 걸린 초 | 놓친 틱 | 뒤 1분(틱) | 확인 날: 하루 알림 | 맞은 % | 잡은 % | 걸린 초 | 놓친 틱 | 뒤 1분(틱) |', '|---' * 15 + '|']
+    for nm, o in F['scale'].items():
+        for k in ('입출 지금', '새 점수(같은 횟수)', '값만 3틱'):
+            crit = '—' if k.startswith('값만') else f"전날 분포 {o['m'][k][1] * 100:.1f}%"
+            L_.append(f"| {nm} | {k} | {crit} | {tline(o['dev'][k])} | {tline(o['test'][k])} |")
+    L_ += ['', '둘 다 잡은 같은 전환끼리(앞 방법 − 뒤 방법, −면 앞 방법이 먼저·덜 놓침):', '', '| 파동 | 견준 것 | 둘 다 잡은 전환 | 초 차이(가운데 값) | 앞이 먼저 · 같음 · 나중 % | 놓친 틱 차이 | 앞이 먼저인 날 | 확인 날: 둘 다 잡은 전환 | 초 차이 | 먼저 · 같음 · 나중 % | 놓친 틱 차이 |', '|---' * 11 + '|']
+    for nm, o in F['scale'].items():
+        for k in o['pair_dev']:
+            a, b = o['pair_dev'][k], o['pair_test'][k]; f = lambda z: f"{z['med']:+.0f} | {z['first'] * 100:.0f} · {z['same'] * 100:.0f} · {z['later'] * 100:.0f} | {z['slip']:+.2f}"
+            L_.append(f"| {nm} | {k} | {a['n']} | {f(a)} | {sum(v < 0 for v in a['by_day'].values())}/{len(a['by_day'])} | {b['n']} | {f(b)} |")
+    return '\n'.join(L_) + '\n'
 
 
 # ───────────────────────── 글(표) ─────────────────────────
@@ -912,6 +959,8 @@ def tbl_turn(Td, Tt, aq, nm, has_test=True):
     for sn, q in (aq.get(nm) or {}).items():
         if sn == '값만 2틱 하루 알림': continue
         row(sn, f'전날 분포 {q * 100:.0f}%', f'{sn}|{q}')
+    if not has_test and nm in ('10분', '30분'):                    # 새 날 검증 글에만 — 잠금 기준은 '값만 2틱' 횟수에 맞춘 것이라 지금 입출 막대와는 횟수가 다름
+        for q in (0.98, 0.99): row('점수: 추린 8개(지금 입출 막대와 횟수가 비슷한 기준)', f'전날 분포 {q * 100:.0f}%', f'점수: 추린 8개|{q}')
     return '\n'.join(L_)
 
 
@@ -957,6 +1006,7 @@ def md_verify(V, lock):
     for k in ('P1', 'P2', 'P3', 'P4'):
         if k in J: L_.append(f"| {k} {nmj[k]} — {lock['pass'][k]} | {'통과' if J[k]['ok'] else '미달'} | {json.dumps({a: b for a, b in J[k].items() if a != 'ok'}, ensure_ascii=False)} |")
         else: L_.append(f"| {k} {nmj[k]} | 확인 불가 | — |")
+    L_.append("\nP4 는 하루 알림 횟수가 다른 견줌입니다(지금 입출 막대는 기준을 가장 낮춰도 새 점수의 절반쯤만 켜짐). 통과해도 '같은 횟수에서 이만큼 빠르다'는 뜻이 아니며, 같은 횟수에 가까운 견줌은 10분·30분 표의 '횟수가 비슷한 기준' 줄입니다.")
     L_.append(''); L_.append('## 묶음 — 고정 계수: 순위 상관 · 방향 가리는 힘(%) · 실제 호가 유리 폭(틱)\n')
     names = ['값·거래량만', '+지금 막대 셋', '+종목 호가·체결(새 후보)', '+대장주', '추린 종목 8개', '추린 종목 8개 + 값 3개', '추린 종목 8개 + 대장주 2개']
     L_.append('| 묶음 | 10초 | 30초 | 1분 | 3분 | 양(+)인 종목·날 | 잠금 때 확인 날 1분 |\n|---|---|---|---|---|---|---|')
@@ -990,6 +1040,7 @@ def main():
     A_ = ap.parse_args(); sp = lambda s: [d.strip() for d in s.split(',') if d.strip()]
     if A_.mode == 'verify':
         lock = json.load(open(A_.lock, encoding='utf-8')); verify(A_.inp, A_.out, lock, sp(A_.days), prev_rows=A_.prev_rows or None); return 0
+    if A_.mode == 'fair': fair(A_.inp, A_.out, sp(A_.dev), sp(A_.test)); return 0
     research(A_.inp, A_.out, sp(A_.dev), sp(A_.test)); return 0
 
 
