@@ -10,7 +10,7 @@
                       ★ 종목 전부를 파일에 적고(바뀐 때만), 005930 은 중계로도 보낸다.
   start(...)/close()  보내는 실(스레드) — 3초마다 중계 ch=samsung 으로
       m1 오늘 1분봉(08:00~20:00: 분, 시·고·저·종, 거래량, 매수 체결·매도 체결, 거래대금, 건수) + 누적 + 호가 10단계 + 마지막 체결
-      fx 선물 1분봉(삼성전자 주식선물 월물별·코스피200 선물 주간·야간: 분, 시·고·저·종, 거래량, 미결제)
+      fx 선물 1분봉(삼성전자 주식선물 월물별·코스피200 선물 주간·야간: 분, 시·고·저·종, 거래량, 미결제, 건수 — 주간·야간 세션을 따로 세어 한 줄 묶음으로, dd·nd = 세션 날짜)
       iv 오늘 투자자별 스냅샷(fg 외국계·창구 상위 5 / pg 프로그램 시간대 표 / es 가집계 / fn 확정) — 바뀐 때만
       sf 세력 지금 값 — 관심 100칸 입출강도 판(XB)의 005930 장부(5분 세력 매수·매도 힘, 입출강도, 체결강도, 세력 매수 가격 장부)를 읽기만 함
       st 상태(30초) · _t 새 틱(기억 안 함)
@@ -51,8 +51,8 @@ def _hms(s):
 
 class _Bars:
     """1분봉 묶음 — 분(자정부터) → [시, 고, 저, 종, 거래량, 매수 체결, 매도 체결, 거래대금, 건수(, 미결제)]"""
-    def __init__(self, fut=False):
-        self.b = {}; self.fut = fut; self.cum = None; self.last = None; self.n = 0; self.dirty = False
+    def __init__(self, fut=False, sd=None):
+        self.b = {}; self.fut = fut; self.cum = None; self.last = None; self.n = 0; self.dirty = False; self.sd = sd     # sd = 이 세션이 시작한 날짜(선물만)
 
     def add(self, t, p, q, side=None, cum=None, oi=None, val=None):
         if cum is not None and self.cum is not None and cum <= self.cum: return False       # 이어받은 토막·겹치는 틱 — 누적 거래량으로 거름
@@ -70,12 +70,17 @@ class _Bars:
 
     def rows(self):
         f = lambda x: (int(x) if x.is_integer() else round(x, 2)) if isinstance(x, float) else x
+        if self.fut:                                    # 선물은 하루치 처리(samsung/intraday.py)와 같은 줄 — 분, 시·고·저·종, 거래량, 미결제, 건수
+            return [[m, f(v[0]), f(v[1]), f(v[2]), f(v[3]), f(v[4]), f(v[9]), f(v[8])] for m, v in sorted(self.b.items())]
         return [[m] + [f(x) for x in v] for m, v in sorted(self.b.items())]
 
     def seed(self, rows, cum):
         for r in rows or []:
             try:
                 m = int(r[0]); v = [float(x) if x is not None else None for x in r[1:]]
+                if self.fut:
+                    if len(v) == 7: v = [v[0], v[1], v[2], v[3], v[4] or 0, 0, 0, 0, v[6] or 0, v[5]]      # 분, 시·고·저·종, 거래량, 미결제, 건수 → 안쪽 줄
+                    elif len(v) < 10: continue
                 if m not in self.b: self.b[m] = v
             except (TypeError, ValueError, IndexError): continue
         if cum is not None and (self.cum is None or cum > self.cum): self.cum = cum
@@ -86,7 +91,7 @@ class Hook:
         self.lk = threading.Lock(); self.on_ = False; self.out = None; self.mode = None; self.job = None; self.xb = None
         self.date = now().strftime('%Y-%m-%d')
         self.stk = _Bars(); self.vp = {}; self.ticks = deque(maxlen=4000); self.book = None; self.book_t = None
-        self.fut = {}                                   # 선물 코드 → _Bars(fut=True) (오늘·야간 모두 받은 날짜 열쇠 없이 코드별)
+        self.fut = {}                                   # (선물 코드, 세션 'D' 주간·'N' 야간) → _Bars(fut=True, sd=세션 날짜) — 야간은 누적 거래량이 0부터 다시 시작하므로 따로 센다
         self.inv = {'fg': [], 'pg': None, 'es': None, 'fn': None}; self.inv_dirty = False; self.inv_last = {}
         self.f = None; self.fkey = None; self.ferr = 0; self.fn_rows = 0
         self.ws = None; self.sent = 0; self.fail = 0; self.bad_until = 0.0; self.err = {}
@@ -112,15 +117,19 @@ class Hook:
                 elif tr in ('H0UNASP0', 'H0STASP0') and len(r) > 44:
                     with self.lk:
                         self.book = {'t': r[1], 'a': [[_f(r[3 + i]), _f(r[23 + i])] for i in range(10)], 'b': [[_f(r[13 + i]), _f(r[33 + i])] for i in range(10)],
-                                     'ta': _f(r[43]), 'tb': _f(r[44]), 'hc': (r[53] if len(r) > 53 else None)}
+                                     'ta': _f(r[43]), 'tb': _f(r[44]), 'hc': r[2]}
                 return
             if tr in ('H0ZFCNT0', 'H0IFCNT0', 'H0MFCNT0') and (c.startswith(SF_PREFIX) or c.startswith(KF_PREFIX)) and len(r) > 18:
                 t = _hms(r[1]); p = _f(r[2] if tr == 'H0ZFCNT0' else r[5]); q = _f(r[9]); cum = _f(r[10]); oi = _f(r[18])
                 if t is None or not p or q is None: return
+                n = now(); ss = 'N' if tr == 'H0MFCNT0' else 'D'
+                if ss == 'N' and t < 6 * 3600 + 10 * 60:
+                    t += 86400                                                          # 야간(자정 뒤)은 24시 넘어 이어서(18:00~30:00)
+                    if n.hour < 7: n -= timedelta(days=1)                               # 그 야간 세션이 시작한 날(전날 저녁)
+                sd = n.strftime('%Y-%m-%d')
                 with self.lk:
-                    b = self.fut.get(c)
-                    if b is None: b = self.fut[c] = _Bars(fut=True)
-                    if tr == 'H0MFCNT0' and t < 6 * 3600 + 10 * 60: t += 86400          # 야간(자정 뒤)은 24시 넘어 이어서(18:00~30:00)
+                    b = self.fut.get((c, ss))
+                    if b is None or b.sd != sd: b = self.fut[(c, ss)] = _Bars(fut=True, sd=sd)
                     b.add(t, p, q, None, cum, oi)
         except Exception as e:
             self.err[type(e).__name__] = self.err.get(type(e).__name__, 0) + 1
@@ -198,21 +207,26 @@ class Hook:
                     except (TypeError, ValueError, IndexError): continue
                 if m1.get('book') and not self.book: self.book = m1['book']
             fx = by.get('fx') or {}
+            yday = (now() - timedelta(days=1)).strftime('%Y-%m-%d'); early = now().hour < 7
             for c, o in (fx.get('items') or {}).items():
-                # 같은 날 것만 — 새벽 토막(07시 전)은 전날 저녁에 시작한 야간 세션을 이어받아야 하므로 전날 것도
-                if not (o.get('date') == today or (o.get('date') == (now() - timedelta(days=1)).strftime('%Y-%m-%d') and now().hour < 7)): continue
-                b = self.fut.get(c)
-                if b is None: b = self.fut[c] = _Bars(fut=True)
-                b.seed(o.get('bars'), o.get('cum'))
+                if not isinstance(o, dict): continue
+                rows = [r for r in (o.get('bars') or []) if isinstance(r, list) and r]; cum = o.get('cum') if isinstance(o.get('cum'), dict) else {}
+                for ss, sd, part in (('D', o.get('dd'), [r for r in rows if r[0] < 1080]), ('N', o.get('nd'), [r for r in rows if r[0] >= 1080])):
+                    # 주간은 오늘 것만, 야간은 오늘 저녁에 시작한 것만 — 새벽 토막(07시 전)은 전날 저녁에 시작한 야간 세션을 이어받는다
+                    if not part or not sd or not (sd == today or (ss == 'N' and sd == yday and early)): continue
+                    b = self.fut.get((c, ss))
+                    if b is None or b.sd != sd: b = self.fut[(c, ss)] = _Bars(fut=True, sd=sd)
+                    b.seed(part, cum.get(ss))
             iv = by.get('iv') or {}
             if iv.get('date') == today:
                 for k in ('fg', 'pg', 'es', 'fn'):
                     if iv.get(k) and not self.inv.get(k): self.inv[k] = iv[k]
-        print('삼성전자 분석창 고리: 앞 토막 값 이어받음 — 분봉', len(self.stk.b), '· 선물', {c: len(b.b) for c, b in self.fut.items()}, flush=True)
+        print('삼성전자 분석창 고리: 앞 토막 값 이어받음 — 분봉', len(self.stk.b), '· 선물', {c + ('' if ss == 'D' else '.N'): len(b.b) for (c, ss), b in self.fut.items()}, flush=True)
 
     def _send(self, m):
         s = json.dumps(m, ensure_ascii=False, separators=(',', ':'))
-        if len(s.encode()) > 190000: return False
+        if len(s.encode()) > 190000:                    # 중계 한 건 한도(200KB) — 이 글만 건너뛰고 나머지는 보낸다
+            self.err['big:' + str(m.get('type'))] = self.err.get('big:' + str(m.get('type')), 0) + 1; return None
         try:
             if self.ws is None:
                 from websockets.sync.client import connect
@@ -238,8 +252,12 @@ class Hook:
 
     def _fx(self):
         with self.lk:
-            items = {c: {'date': self.date, 'bars': b.rows(), 'cum': b.cum, 'last': b.last, 'kind': 'SF' if c.startswith(SF_PREFIX) else 'KF'} for c, b in self.fut.items()}
-        return {'type': 'fx', 'v': 1, 'id': self.job, 'ts': int(time.time() * 1000), 'date': self.date, 'items': items, 'at': now().strftime('%H:%M:%S')}
+            items = {}
+            for (c, ss), b in self.fut.items():         # 코드별로 주간(분 < 1080)·야간(분 ≥ 1080, 자정 뒤는 1440+) 줄을 한데 — dd·nd = 각 세션 날짜, cum·last = 세션별
+                it = items.setdefault(c, {'date': self.date, 'bars': [], 'cum': {}, 'last': {}, 'kind': 'SF' if c.startswith(SF_PREFIX) else 'KF'})
+                it['bars'] += b.rows(); it['cum'][ss] = b.cum; it['last'][ss] = b.last; it['dd' if ss == 'D' else 'nd'] = b.sd
+            for it in items.values(): it['bars'].sort(key=lambda r: r[0])
+        return {'type': 'fx', 'v': 2, 'id': self.job, 'ts': int(time.time() * 1000), 'date': self.date, 'items': items, 'at': now().strftime('%H:%M:%S')}
 
     def _iv(self):
         with self.lk: inv = json.loads(json.dumps(self.inv)); self.inv_dirty = False
@@ -285,9 +303,9 @@ class Hook:
                 if time.time() - self.t_st >= 30:
                     self.t_st = time.time()
                     out.append({'type': 'st', 'id': self.job, 'date': self.date, 'code': CODE, 'mode': self.mode, 'ts': int(time.time() * 1000), 'at': now().strftime('%H:%M:%S'),
-                                'ticks': self.stk.n, 'fut': {c: b.n for c, b in self.fut.items()}, 'sent': self.sent, 'inv_rows': self.fn_rows, 'err': self.err, 'ferr': self.ferr})
+                                'ticks': self.stk.n, 'fut': {c + ('' if ss == 'D' else '.N'): b.n for (c, ss), b in self.fut.items()}, 'sent': self.sent, 'inv_rows': self.fn_rows, 'err': self.err, 'ferr': self.ferr})
                 for m in out:
-                    if not self._send(m): break
+                    if self._send(m) is False: break
             except Exception as e:
                 self.err['loop:' + type(e).__name__] = self.err.get('loop:' + type(e).__name__, 0) + 1
         try:

@@ -325,8 +325,11 @@ function winSplit(ds,bars){ // 분 단위 추정 — 처리된 split 이 있으�
     var pg=(iv.pg&&iv.pg[1])||[];out.prog=allocate(pg.map(function(x){var h=String(x.bsop_hour||'');return [(+h.slice(0,2))*3600+(+h.slice(2,4))*60,+x.whol_smtn_ntby_qty]}),bars,540,930);out.src='실시간 스냅샷(중계 iv) 차분 안분';out.n={fg:fg.length,es:es.length,pg:pg.length}}
   else if(d&&d.split){var s=d.split;s.m.forEach(function(m,i){if(s.n_fg)out.fgn[m]=s.fgn[i];if(s.n_es)out.frg[m]=s.frg[i];if(s.n_es)out.org[m]=s.org[i];if(s.n_pg)out.prog[m]=s.prog[i]});out.scale=s.scale||{};out.src='처리된 스냅샷 차분 안분(샘플 창구 '+s.n_fg+'·가집계 '+s.n_es+'·프로그램 '+s.n_pg+')';if(d.inv&&d.inv.fn)out.fin=d.inv.fn}
   return out}
+function fxBars(it,ds){ // 실시간 선물 줄 — 주간(분 < 1080)은 dd, 야간(분 ≥ 1080)은 nd 가 보는 날짜와 같은 것만
+  return (it.bars||[]).filter(function(b){return b[0]<1080?(it.dd==null||it.dd===ds):(it.nd==null||it.nd===ds)})}
+function fxLast(it,night){var l=it.last;if(!l)return null;if(Array.isArray(l))return ((l[0]>=64800)===!!night)?l:null;return l[night?'N':'D']||null}
 function futWin(ds,w,e){ // 선물 1분봉 → 구간 합(거래량)·가격 변화·미결제 변화
-  var out={};var d=D.day[ds];var src={};if(ds===today&&L.fx&&L.fx.items){Object.keys(L.fx.items).forEach(function(c){var it=L.fx.items[c];src[(it.kind==='SF'?'sf:':'kf:')+c]={bars:it.bars,code:c,kind:it.kind}})}
+  var out={};var d=D.day[ds];var src={};if(ds===today&&L.fx&&L.fx.items){Object.keys(L.fx.items).forEach(function(c){var it=L.fx.items[c];var ab=fxBars(it,ds);if(ab.length)src[(it.kind==='SF'?'sf:':'kf:')+c]={bars:ab,code:c,kind:it.kind}})}
   if(d&&d.fut){Object.keys(d.fut.sf||{}).forEach(function(c){if(!src['sf:'+c])src['sf:'+c]={bars:d.fut.sf[c].bars,code:c,kind:'SF'}});['day','night'].forEach(function(k){var it=d.fut.kf&&d.fut.kf[k];if(it&&!src['kf:'+it.code+k])src['kf:'+it.code+k]={bars:it.bars,code:it.code,kind:'KF',sess:k}})}
   Object.keys(src).forEach(function(k){var it=src[k];var rows=(it.bars||[]).filter(function(b){return b[0]>=w&&b[0]<e});if(!rows.length)return;out[k]={code:it.code,kind:it.kind,sess:it.sess,vol:d3.sum(rows,function(b){return b[5]}),p0:rows[0][1],p1:rows[rows.length-1][4],oi0:rows[0][6],oi1:rows[rows.length-1][6],n:rows.length}});return out}
 function renderWindow(){var ds=$('#wdate').value||UI.dsel||today;var bars=curDay2(ds);var w=hm2m($('#wfrom').value),e=hm2m($('#wto').value);if(e<=w){e=w+60;$('#wto').value=mm(e)}
@@ -383,7 +386,7 @@ function renderInv(){var inv=D.daily&&D.daily.inv;var lg=$('#invl');lg.innerHTML
 
 /* ───────── 6) 선물 ───────── */
 function renderFut(){var ds=$('#wdate').value||UI.dsel||today;var bars=curDay2(ds);var d=D.day[ds];var sf={},kf={};
-  if(ds===today&&L.fx&&L.fx.items){Object.keys(L.fx.items).forEach(function(c){var it=L.fx.items[c];if(it.kind==='SF'){sf[c]=it;return}var db=(it.bars||[]).filter(function(b){return b[0]<1080}),nb=(it.bars||[]).filter(function(b){return b[0]>=1080});if(db.length)kf[c+'d']={code:c,bars:db,last:it.last&&it.last[0]<1080*60?it.last:null,vol:d3.sum(db,function(b){return b[5]}),oi:db[db.length-1][6]};if(nb.length)kf[c+'n']={code:c,bars:nb,last:it.last&&it.last[0]>=1080*60?it.last:null,vol:d3.sum(nb,function(b){return b[5]}),oi:nb[nb.length-1][6]}})}
+  if(ds===today&&L.fx&&L.fx.items){Object.keys(L.fx.items).forEach(function(c){var it=L.fx.items[c];var ab=fxBars(it,ds);if(it.kind==='SF'){if(ab.length)sf[c]={bars:ab,last:fxLast(it,false)};return}var db=ab.filter(function(b){return b[0]<1080}),nb=ab.filter(function(b){return b[0]>=1080});if(db.length)kf[c+'d']={code:c,bars:db,last:fxLast(it,false),vol:d3.sum(db,function(b){return b[5]}),oi:db[db.length-1][6]};if(nb.length)kf[c+'n']={code:c,bars:nb,last:fxLast(it,true),vol:d3.sum(nb,function(b){return b[5]}),oi:nb[nb.length-1][6]}})}
   if(d&&d.fut){Object.keys(d.fut.sf||{}).forEach(function(c){if(!sf[c])sf[c]=d.fut.sf[c]});['day','night'].forEach(function(k){var it=d.fut.kf&&d.fut.kf[k];if(it&&!kf[it.code+(k==='night'?'n':'d')])kf[it.code+(k==='night'?'n':'d')]=it})}
   var codes=Object.keys(sf).sort();var front=codes[0];var tiles=[];
   codes.forEach(function(c){var it=sf[c];var last=it.last;var oi=it.oi!=null?it.oi:(it.bars&&it.bars.length?it.bars[it.bars.length-1][6]:null);tiles.push(['주식선물 '+c+(c===front?' 근월':''),last?fmt(last[1])+'<small>원</small>':'—','거래량 '+fmt(it.vol||(it.bars&&d3.sum(it.bars,function(b){return b[5]})))+(oi!=null?' · 미결제 '+fmt(oi):'')])});
