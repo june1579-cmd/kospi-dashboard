@@ -7,7 +7,7 @@
 #   · 조회만 한다(주문·계좌·실시간 연결 없음). KRX·금투협에 로그인하지 않는다. 한국투자 토큰은 보관함 것을 쓴다. 돈의 흐름 등 다른 실시간 수집 코드는 건드리지 않는다.
 # 손으로 돌리기: Actions → usx-rt → Run workflow (until 에 끝낼 시각, test 에 yes 를 넣으면 시험 채널로만 보내고 알림 파일은 쓰지 않음)
 name: usx-rt
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '58 22 * * 0-4'   # 07:58 KST 월~금(→ 11:58)

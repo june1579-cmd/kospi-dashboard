@@ -6,7 +6,7 @@
 #   2026-12-14(사용자 "수집작업은 끄고, 오늘 부터 수집은?"): 12/11 첫 실행이 하루 약 18분(초당 3~4건)이라 사흘째에 40분 제한으로 끊겨 하나도 못 남김 →
 #     하루 받을 때마다 바로 묶고(lead/bars.py), 제한을 80분(받기 단계 70분)으로, 20:30 뒤에 올렸으면 lead 를 한 번 더 돌려 그날 저녁 과거 검증에 반영.
 name: lead-bars
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '7 11 * * 1-5'   # 20:07 KST 월~금

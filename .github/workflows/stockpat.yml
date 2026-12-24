@@ -7,7 +7,7 @@
 #   호출은 초당 약 2.8건(같은 키 한도는 실측 초당 18건 안팎 — 밤에는 모의투자 분봉 받기·야간선물 조회·PC 분봉 수집기와 나눠 씀). KRX·금투협 로그인 없음, 주문 없음, 카카오톡 없음.
 #   자료는 stockpat-data 가지(s/종목.csv = 12/11 저녁에 얼린 바탕 · d/날짜.csv = 그 뒤 새로 생기거나 바뀐 줄만(2026-12-11 U-1211-3, stockpat/store.py) · ledger/ · rt/), 웹판 자료는 main 의 docs/stockpat/data/.
 name: stockpat
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || (github.event.inputs.mode && format('{0} · {1}', github.workflow, github.event.inputs.mode)) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || (github.event.inputs.mode && format('{0} · {1}', github.workflow, github.event.inputs.mode)) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '41 11 * * 1-5'   # 20:41 KST 월~금 — 저녁 수집·분석·예측

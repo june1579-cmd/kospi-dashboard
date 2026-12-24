@@ -7,7 +7,7 @@
 #   · 저장: theme-data 가지 grp5/날짜.csv.gz(5분 눈금 묶음 지표) · pred/날짜.csv.gz(그 시각에 낸 유지 확률 — 채점용) · eod/날짜.csv(15:40 KRX 종가·거래대금)
 # 손으로 돌리기: Actions → theme-rt → Run workflow (once 에 true = 한 바퀴만 돌고 요약만 찍음)
 name: theme-rt
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '54 22 * * 0-4'   # 07:54 KST 월~금

@@ -11,7 +11,7 @@
 #     늦게 온 예약 실행은 깨우기 중복 확인이 스스로 취소하고, 수집기도 시각을 본다(장중은 08:40 뒤, 마감 뒤 수집은 15:45 뒤에만 — 다음 날 장 전에 돌아 전날 값을 오늘 날짜로 적지 않게).
 # 손으로 돌리기: Actions → opt-live → Run workflow (mode = test 이면 가까운 60종목만 받고 찍기만 함, 저장·중계 없음. slot 은 비워 둠)
 name: opt-live
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || (github.event.inputs.mode && format('{0} · {1}', github.workflow, github.event.inputs.mode) || github.workflow) }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || (github.event.inputs.mode && format('{0} · {1}', github.workflow, github.event.inputs.mode) || github.workflow) }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '55 23 * * 0-4'   # 08:55 KST 월~금 — 장중 1부(→ 12:25)

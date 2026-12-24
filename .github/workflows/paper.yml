@@ -15,7 +15,7 @@
 #   규칙(paper/rules.json: 비용·당일 청산·통과 기준)은 사용자만 바꾼다. 바꾸면 아래 RULES_SHA 도 함께 바꿔야 계산이 다시 돈다.
 #   연구(검증·수정·업그레이드)는 Claude 예약 작업 「모의투자 연구소」(평일 21:37, PAPER_AGENT.md)가 이 결과를 읽고 한다.
 name: paper
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '11 12 * * 1-5'   # 21:11 KST 월~금

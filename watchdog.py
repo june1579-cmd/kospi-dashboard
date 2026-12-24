@@ -39,7 +39,7 @@ REQ_NOTE = '열린 요청이 있을 때만 Claude 수리 에이전트가 일한�
 COL_RUNS = {'run:update', 'run:fo', 'run:ai-board', 'run:short', 'run:collect', 'run:uswalls', 'run:occwalls', 'run:flow', 'run:reach-bars', 'run:usx', 'run:usx-rt',
             'run:night-rt', 'run:kofia-pc', 'run:money-rt', 'run:theme-rt', 'run:lead-bars', 'run:lead-rt', 'run:theme-hist', 'run:theme-map', 'run:opt-live',
             'run:stockpat', 'run:stockpat-rt', 'run:watch-rt', 'run:money-roll', 'run:money-us', 'run:money-us-rt', 'run:watch-vph'}
-RISK_KEYS = {'run:kis-token', 'stale:kis-token', 'stale:kakao-token', 'run:inbox-tool', 'wake:down', 'cf:usage'}
+RISK_KEYS = {'run:kis-token', 'stale:kis-token', 'stale:kakao-token', 'run:inbox-tool', 'wake:down', 'clock:down', 'cf:usage'}
 HIST = 'state/watchdog_hist.json'
 REPEAT_N = 3            # 24시간에 이 횟수를 넘게 끊기면(다시 돌림 + 문제 열림) '같은 실패가 되풀이됨'
 REPO_MB_WARN = 1800     # 저장소 크기 알림 선(MB) — 운영 점검이 보는 2GB 선의 약 90%
@@ -512,6 +512,20 @@ def check_wake():
     return {'wake:down': ('정해진 시각 깨우기 장치', f"정해진 시각 깨우기(Cloudflare Worker) 멈춤 — {head} · 비밀값 WAKE_GITHUB_TOKEN(만료?)·Cloudflare 계정 확인 필요, 그동안은 GitHub 예비 예약만 돎")}
 
 
+def check_clock():
+    """2026-12-24 업그레이드 요청 U-1224-6: 정시 시계(Cloudflare Worker kospi-reach-clock)가 살아 있는지 — 거래일 08:02·12:02 에 부르는 장중 수급 수집(실행 이름 '… 정시 시계 am·pm')이 오늘 있는지 본다.
+    이 시계가 멈추면(토큰 만료·Cloudflare 문제) 08:10~20:10 판의 정시 계산과 실시간 토막 지킴이(3분마다)가 함께 조용히 멈추는데 그때까지는 보는 곳이 없었다. 거래일 08:35~15:30 에만 보고 그 밖은 앞 상태를 둔다.
+    시계가 부를 차례(08:30·12:15) 전에 다른 실행이 이미 있었으면 시계가 부르지 않은 것이 맞을 수 있어 판단하지 않는다."""
+    lab = '정시 시계(Cloudflare)'; hm = (NOW.hour, NOW.minute)
+    if not trading_day(NOW.date()) or not (8, 35) <= hm <= (15, 30): return {'clock:down': (lab, '__keep__')}
+    a, b, at = ((11, 30), (12, 15), '12:02') if hm >= (12, 20) else ((0, 0), (8, 30), '08:02')
+    rs = [(t(r['created_at']).astimezone(KST), r.get('display_title') or '') for r in gh('api', f'repos/{REPO}/actions/workflows/intraday-flow.yml/runs?per_page=30').get('workflow_runs', [])]
+    rs = [(c, n) for c, n in rs if c.date() == NOW.date() and (c.hour, c.minute) >= a]
+    if any('정시 시계' in n for _, n in rs): return {'clock:down': (lab, None)}
+    if any((c.hour, c.minute) <= b for c, _ in rs): return {'clock:down': (lab, '__keep__')}
+    return {'clock:down': (lab, f"정시 시계(Cloudflare Worker) 멈춤 — 오늘 {at} 에 불러야 할 장중 수급 수집이 없음 · 08:10~20:10 판의 정시 계산과 실시간 토막 지킴이가 함께 멈췄을 수 있음 · 비밀값 CF_GH_DISPATCH_TOKEN(만료?)·Cloudflare 확인 필요, 그동안은 GitHub 예비 예약만 돎")}
+
+
 def upgrade_requests():
     """2026-11-26: 업그레이드 대기열에서 수리 에이전트가 할 차례인 것(open = 위험 낮음 자동, approved = 사용자 승인)만 고른다."""
     try: items = json.load(open(QUEUE, encoding='utf-8')).get('items', [])
@@ -676,6 +690,8 @@ def main():
     before = json.dumps(st, ensure_ascii=False, sort_keys=True); msgs = []; errs = []
     try: wake = check_wake()
     except Exception as ex: wake = {}; errs.append(f'깨우기 장치: 확인 불가({str(ex)[:80]})')
+    try: wake = {**wake, **check_clock()}   # 2026-12-24 업그레이드 요청 U-1224-6: 정시 시계 생존
+    except Exception as ex: errs.append(f'정시 시계: 확인 불가({str(ex)[:80]})')
     try: rtc = check_rt()
     except Exception as ex: rtc = {}; errs.append(f'지금판 실시간: 확인 불가({str(ex)[:80]})')
     try: chs = check_channels()   # 2026-12-22 사용자 지시: 실시간 채널별 값 멈춤(수리 요청)

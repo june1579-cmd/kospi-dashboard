@@ -10,7 +10,7 @@
 #  PC 분봉 수집기(kis/pc/collector.py)는 지금처럼 따로 받는다(사용자 결정 2026-12-05).
 #  한투 로그인·KRX 로그인과 무관 — KRX 대기 줄(deriv-research 등)에 서지 않는다.
 name: kis-token
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '10 21 * * *'   # 06:10 KST 매일 — 정기 갱신

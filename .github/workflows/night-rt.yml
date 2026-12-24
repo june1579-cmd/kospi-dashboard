@@ -7,7 +7,7 @@
 #   · 분마다 값을 intraday-flow 가지 flow/YYYY-MM/날짜_night.csv 에 적는다(야간장 도중 값의 검증 자료).
 # 손으로 돌리기: Actions → night-rt → Run workflow
 name: night-rt
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '0 9 * * 1-5'     # 18:00 KST 월~금

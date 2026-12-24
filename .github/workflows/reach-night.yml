@@ -1,6 +1,7 @@
 # 장중 도달 확률 20:10판 — 저녁 거래(NXT 애프터마켓 20:00 마감)·야간선물 20시로 다음 거래일을 본다(2026-12-01 사용자 요청).
 # 시계: 정시 시계(cfclock)가 평일 20:07 에 부르고 20:20 에 결과를 확인한다. 아래 GitHub 예약은 예비.
 name: reach-night
+run-name: ${{ github.event.inputs.moved && format('{0} · 넘겨받음 {1}', github.workflow, github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '9 11 * * 1-5'    # 20:09 KST 월~금 — 예비

@@ -4,7 +4,7 @@
 #   끝나면 theme(통계) 워크플로가 이어서 돈다. 호출은 초당 약 4건(같은 키 한도 초당 10건 — 밤에는 야간선물 조회·PC 분봉 수집기와 나눠 씀).
 # 손으로 돌리기: Actions → theme-hist → Run workflow (dry 에 true = 종목 수를 줄여 시험만, 저장 없음)
 name: theme-hist
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '25 11 * * 1-5'   # 20:25 KST 월~금

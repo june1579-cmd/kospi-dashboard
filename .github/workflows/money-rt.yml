@@ -7,7 +7,7 @@
 #   · 분 기록은 intraday-flow 가지 flow/YYYY-MM/날짜_money.csv ('같은 시각의 과거 값'과 견주는 자료 — 20일 쌓이면 화면에 자리 표시).
 # 손으로 돌리기: Actions → money-rt → Run workflow
 name: money-rt
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '57 22 * * 0-4'   # 07:57 KST 월~금

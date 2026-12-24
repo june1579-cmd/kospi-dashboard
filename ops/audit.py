@@ -242,7 +242,7 @@ def analyze_runs(runs, files, sysmap, api):
                  system=sysmap.get(name), runs=len(rs), by_result=dict(concl), completed=len(done), success=len(ok),
                  success_rate=pct(len(ok), len(done)), fail_streak=streak,
                  reruns=sum(1 for r in rs if (r.get('run_attempt') or 1) > 1),
-                 events=dict(Counter(r['event'] for r in rs)),
+                 events=dict(Counter(r['event'] for r in rs)), handed=sum(1 for r in rs if r['event'] == 'workflow_dispatch' and '넘겨받음' in (r.get('display_title') or '')),   # 2026-12-24 U-1224-6: 다른 러너에서 넘겨받은 실행 수(실행 이름은 12/24 저녁부터)
                  last=dict(at=k(t(rs[0]['created_at'])), result=rs[0]['conclusion'] or rs[0]['status'], event=rs[0]['event'], branch=rs[0]['head_branch'], id=rs[0]['id']) if rs else None,
                  last_success=k(t(ok[0]['updated_at'])) if ok else None,
                  last_failure=dict(at=k(t(next(r for r in done if r['conclusion'] in BAD)['updated_at'])), id=next(r for r in done if r['conclusion'] in BAD)['id']) if any(r['conclusion'] in BAD for r in done) else None,
@@ -264,7 +264,8 @@ def analyze_runs(runs, files, sysmap, api):
                 except Exception as ex: ERRS.append(f'예약 식 해석 실패 {name} {e}: {ex}')
             # 2026-11-26: 깨우기 장치(ops/wake)가 부른 실행(이름에 '깨우기')도 예약 실행으로 센다. 늦게 와서 스스로 취소한 예약 실행(중복)은 빼고 따로 센다
             # 2026-12-03 업그레이드 요청 U-1203-4: 이름에 '정시 시계'가 든 workflow_dispatch(cfclock 이 부른 실행)도 함께 센다
-            wake = [r for r in rs if r['event'] == 'workflow_dispatch' and ('깨우기' in (r.get('display_title') or '') or '정시 시계' in (r.get('display_title') or ''))]
+            # 2026-12-24 업그레이드 요청 U-1224-6: 못 붙는 러너에서 넘겨받은 실행(이름에 '넘겨받음 N')은 예약 하나가 둘로 세어지지 않게 빼고 w['handed'] 에 따로 센다
+            wake = [r for r in rs if r['event'] == 'workflow_dispatch' and ('깨우기' in (r.get('display_title') or '') or '정시 시계' in (r.get('display_title') or '')) and '넘겨받음' not in (r.get('display_title') or '')]
             dup = [r for r in rs if r['event'] == 'schedule' and r.get('conclusion') == 'cancelled' and wake]
             sch = [r for r in rs if r['event'] == 'schedule' and r not in dup] + wake
             delays = []
@@ -531,7 +532,8 @@ def main():
                             timed_out=sum(1 for r in runs if r['conclusion'] == 'timed_out'), timed_out_check=tmo,   # 2026-12-20 U-1220-5: 시간 제한에 끊긴 실행 수(실패에 포함)
                             run_minutes=round(sum(w['dur_total'] for w in wf), 1),
                             flagged_workflows=sum(1 for w in wf if w['flags']), stale_data=sum(1 for f in fresh if f.get('stale')),
-                            unwatched=len(cov['unwatched']), readme_missing=len(cov['readme_missing'])),
+                            unwatched=len(cov['unwatched']), readme_missing=len(cov['readme_missing']),
+                            handed=sum(w.get('handed') or 0 for w in wf if w['name'] != 'netmove-test')),   # 2026-12-24 U-1224-6: 한국투자에 못 붙는 러너에서 새 러너로 넘긴 수(시험 작업 빼고)
                systems=sys_sum, workflows=sorted(wf, key=lambda w: (-len(w['flags']), -(w['runs'] or 0))), freshness=fresh,
                branches=branches(), main_dirs=MAIN_DIRS, repo_files=repo_files(), coverage=cov, ops=ops_state(), errors=ERRS)   # main_dirs: 2026-12-08 U-1208-6
     try: out['repo_size_mb'] = round(gh_json(f'repos/{REPO}').get('size', 0) / 1024, 1)

@@ -11,7 +11,7 @@
 #   · lock_edit = 다시 비밀번호 쓰기(다음에 처음 저장하는 기기가 정함) · reset_pin = 편집 비밀번호 지우기
 #   · reset_rt_pin = 실시간 41칸 관리 비밀번호만 지우기(2026-12-13 — 다음에 웹판에서 처음 넣는 번호가 새 비밀번호, 칸 구성 비밀번호·41칸 목록은 그대로))
 name: watch-rt
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || (github.event.inputs.task && github.event.inputs.task != 'run' && format('{0} · {1}', github.workflow, github.event.inputs.task)) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || (github.event.inputs.task && github.event.inputs.task != 'run' && format('{0} · {1}', github.workflow, github.event.inputs.task)) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '56 22 * * 0-4'   # 07:56 KST 월~금(낮 1)

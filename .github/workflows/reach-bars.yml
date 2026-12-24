@@ -3,6 +3,7 @@
 #   ② 새 판 모형을 다시 학습·검증해 main 의 reach/out/intra_params.json · docs/reach/data/eval_intra.json 에 올린다.
 # 시계: 정시 시계(cfclock)가 평일 16:35 에 부른다. 아래 GitHub 예약은 예비(늦게 와도 하루 한 번이면 됨).
 name: reach-bars
+run-name: ${{ github.event.inputs.moved && format('{0} · 넘겨받음 {1}', github.workflow, github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '41 7 * * 1-5'    # 16:41 KST 월~금 — 예비

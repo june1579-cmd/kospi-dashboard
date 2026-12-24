@@ -1,5 +1,5 @@
 name: usx
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 # 미국 23시간 분봉(2026-12-08, 사용자 요청 "미국장 운영시간 변화로 업그레이드할 내용 분석 → 진행")
 #   2026-12-07(한국)부터 미국 거래소가 야간 세션(한국 11:00~18:00, 서머타임 10:00~17:00)을 열어 한국 장중에도 미국 시세가 생겼다.
 #   한국투자 해외 시세(무료 시세)로 12종목 1분봉을 받아 us-bars 가지에 쌓고, 세션별 요약을 main(usx/data/sessions.csv · docs/fo/data/usx.json)에 둔다.

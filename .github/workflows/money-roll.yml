@@ -5,7 +5,7 @@
 #   · 작업 하나는 6시간까지라 둘로 나눈다: 08:43 출발(12:00 까지) · 11:58 출발(15:52 까지).
 # 손으로 돌리기: Actions → money-roll → Run workflow (force=true 면 만기 주간이 아니어도 시험으로 돈다)
 name: money-roll
-run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
 on:
   schedule:
     - cron: '43 23 * * 0-4'   # 08:43 KST 월~금
