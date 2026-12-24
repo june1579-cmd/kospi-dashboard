@@ -1,16 +1,22 @@
 {
- "checked_at": "2026-12-24 09:26",
+ "checked_at": "2026-12-24 10:37",
  "tag": "0831",
  "level": "warn",
- "line": "주의 1건(야간선물 대조)",
+ "line": "주의 2건(야간선물_일별 수집, 야간선물 대조)",
  "counts": {
   "오류": 0,
   "정정": 0,
-  "주의": 1,
+  "주의": 2,
   "참고": 0,
   "정상": 15
  },
  "issues": [
+  {
+   "key": "collectw_09_야간선물_일별",
+   "status": "주의",
+   "name": "수집 주의: 09_야간선물_일별",
+   "note": "한국투자 API 실패 → KRX 화면으로 받음: ValueError('야간 일봉을 하나도 못 받음 — 한국투자 API 야간 0일 (A01612 야간 0일·주간 0일(E  ConnectTimeout(MaxRetryError(\"HTTPSConne); A01703 야간 0일·주간 0일(E  "
+  },
   {
    "key": "x_night",
    "status": "주의",
@@ -18,7 +24,14 @@
    "note": "야간선물 수집 값(한국투자·KRX)과 공개 출처 값이 다름: 12/23 KRX 784.05 ≠ 공개 775.40"
   }
  ],
- "new": [],
+ "new": [
+  {
+   "key": "collectw_09_야간선물_일별",
+   "status": "주의",
+   "name": "수집 주의: 09_야간선물_일별",
+   "note": "한국투자 API 실패 → KRX 화면으로 받음: ValueError('야간 일봉을 하나도 못 받음 — 한국투자 API 야간 0일 (A01612 야간 0일·주간 0일(E  ConnectTimeout(MaxRetryError(\"HTTPSConne); A01703 야간 0일·주간 0일(E  "
+  }
+ ],
  "resolved": [],
  "errors": [],
  "expected": {
