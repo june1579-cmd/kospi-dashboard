@@ -1,4 +1,4 @@
-수집 2026-12-24 20:23 KST · 기간 2026-12-02~2026-12-24
+수집 2026-12-24 21:24 KST · 기간 2026-12-02~2026-12-24
 성공: ['15_지수_대조(네이버·다음 실시간 종가)', '09_야간선물_일별', '09b_야간선물_공개', '07_금투협_증시자금추이', '08_금투협_신용공여잔고추이', '13_VIX_일별(뉴욕 기준 2026-12-23까지 확정분, 출처 3곳)', '14_유가_일별', '16_환율금리_야후(예비, 뉴욕 기준 2026-12-23까지)']
 실패: [('pykrx', "JSONDecodeError('Expecting value: line 1 column 1 (char 0)') — pip install pykrx 했는지, KRX 접속이 되는지 확인"), ('05_ETF상세_122630_KODEX 레버리지', "JSONDecodeError('Expecting value: line 1 column 1 (char 0)') — 실패하면 KRX 정보데이터시스템 > 증권상품 > ETF > 개별종목 시세 추이에서 KODEX 레버리지(상장좌수 열이 있는 화면)"), ('10_VKOSPI_일별', "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"), ('10b_VKOSPI_KRX화면', "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')")]
 주의: []
