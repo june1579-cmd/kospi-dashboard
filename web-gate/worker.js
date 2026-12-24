@@ -15,6 +15,11 @@
 //   (run_worker_first — 정적 파일도 Worker 를 거쳐야 잠글 수 있다). 사용량은 web-gate 워크플로가 매번 적어 둔다.
 // 경로: /kospi-dashboard/… = 옛 github.io 와 같은 경로(판 안의 상대 주소가 그대로 맞음). / 는 /kospi-dashboard/ 로.
 //   /__login(POST 로그인, GET 잠금 화면) · /__logout(잠그기) · /__gate/health(준비 여부·배포한 docs 번호만, 내용 없음) · /robots.txt
+//   /__gate/inbox(알림함 — 2026-12-24 사용자 요청 "카카오톡으로 오는 모든 메세지를 웹판 오른쪽 상단에 알림 버튼 … 정리된 창"):
+//     POST = 발송 코드(kakao_send.py)가 글을 넣는다(X-Inbox-Key — 카카오 REST 키에서 한 방향으로 만든 값, 배포 워크플로가 비밀값 INBOX_KEY 로 넣음).
+//     GET = 로그인한 기기(쿠키)만 읽는다(webnav.js 의 '알림' 단추). 열쇠로도 읽힌다(발송 경로 시험용). 로그인 전에는 다른 자료처럼 빈 401.
+//     저장: KV GATE_KV — 'inbox:agg:v1'(최근 글 묶음 하나, 읽기 1번) + 'inbox:b:…'(받은 묶음, 90일 — 겹쳐 쓰다 빠진 글을 다음 받기 때 되살림).
+//     하루 한도(글 400·묶음 220)를 넘으면 받지 않는다 — KV 쓰기(무료 하루 1,000번, 로그인 틀린 시도 셈과 같이 씀)를 지키려고.
 // 옛 주소(github.io)는 web-gate 워크플로가 '안내 쪽'(web-gate/pages-stub)만 남겨 여기로 넘긴다 — 그때 옛 주소에 저장돼 있던 화면 설정
 //   (localStorage: 관심 100칸 기기 번호·칸, 한번에 보기 배치, 검정 배경 등)을 주소 뒤 # 에 실어 보내고, 잠금 화면·webnav.js 가 받아 넣는다.
 //   받는 쪽은 바로 앞 쪽(referrer)이 옛 주소일 때만 받는다(다른 곳에서 만든 링크로 설정을 밀어 넣지 못하게).
@@ -28,7 +33,7 @@ const WIN_S = 900;              // 틀린 시도 셈 칸(15분)
 const LIM_IP = 5;               // 한 주소: 지금 칸 + 직전 칸 합
 const LIM_ALL = 30;             // 전체: 지금 칸 + 직전 칸 합
 const FAIL_MS = 800;            // 틀린 답 늦추기
-const VERSION = '2026-12-16.1';
+const VERSION = '2026-12-24.1';
 const OLD_ORIGIN = 'https://june1579-cmd.github.io';
 
 const te = new TextEncoder();
@@ -49,6 +54,7 @@ async function handle(req, env) {
   const url = new URL(req.url);
   const p = url.pathname;
   if (p === '/__gate/health') return health(env);
+  if (p === '/__gate/inbox') return inbox(req, env, url);
   if (p === '/robots.txt') return plain('User-agent: *\nDisallow: /\n', 200, { 'Cache-Control': 'public, max-age=86400' });
   if (p === '/__login') return req.method === 'POST' ? login(req, env, url) : lock(req, url.searchParams.get('next'), url.searchParams.get('e'));
   if (p === '/__logout') return logout();
@@ -176,6 +182,155 @@ async function failed(env, g) {
   } catch (e) { MEM.kvBadUntil = g.now + WIN_S; }
 }
 
+// ── 알림함 ──────────────────────────────────────────────────
+const IN_AGG = 'inbox:agg:v1', IN_B = 'inbox:b:';
+const IN_AGG_T = 'inbox:tst:v1', IN_B_T = 'inbox:t:';   // 발송 경로 시험용(알림 창에 안 보임, 하루 뒤 사라짐)
+const IN_MAX = 500;            // 알림함에 남기는 최근 글 수
+const IN_TTL = 90 * DAY;       // 받은 묶음 보관
+const IN_TEXT = 1500;          // 글 한 통 최대 글자
+const IN_BATCH = 30;           // 한 번에 받는 글 수
+const IN_BULK = 300;           // 지난 글 채우기(bulk) 한 번에
+const IN_DAY_ITEMS = 400;      // 하루 받는 글 수
+const IN_DAY_BATCH = 220;      // 하루 받는 묶음 수
+const IN_BODY = 256 * 1024;    // 받는 본문 크기
+const IN_KINDS = ['halt', 'paper', 'hit', 'watch', 'ops', 'judge', 'lab', 'board', 'etc'];
+
+function inboxOn(env) { return typeof env.INBOX_KEY === 'string' && env.INBOX_KEY.length >= 32 && !!env.GATE_KV; }
+function kstDay(ms) { return new Date(ms + 9 * 3600e3).toISOString().slice(0, 10); }
+function jres(o, status) {
+  const h = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' });
+  secure(h);
+  return new Response(JSON.stringify(o), { status: status || 200, headers: h });
+}
+
+async function inbox(req, env, url) {
+  if (!inboxOn(env)) return plain('', req.method === 'POST' ? 503 : (await session(req, env)) ? 503 : 401);
+  const k = req.headers.get('X-Inbox-Key') || '';
+  const keyOk = k.length >= 32 && k.length <= 128 && await same(k, env.INBOX_KEY);
+  if (req.method === 'POST') return keyOk ? inboxPost(req, env) : plain('', 403);
+  if (req.method !== 'GET') return plain('', 405, { Allow: 'GET, POST' });
+  if (!keyOk && !(await session(req, env))) return plain('', 401);
+  return inboxGet(env, url, keyOk);
+}
+
+// 묶음 하나(최근 글). 돌려주는 값: 묶음 | null(KV 를 못 읽음 — 이때는 덮어쓰지 않는다)
+async function aggRead(env, key) {
+  let s;
+  try { s = await env.GATE_KV.get(key); } catch (e) { return null; }
+  try {
+    const a = s ? JSON.parse(s) : null;
+    if (a && a.v === 1 && Array.isArray(a.items)) { a.bs = Array.isArray(a.bs) ? a.bs : []; return a; }
+  } catch (e) { /* 깨진 값 — 새로 시작하고 받은 묶음에서 되살린다 */ }
+  return { v: 1, at: 0, day: '', n: 0, nb: 0, bs: [], items: [], fresh: true };
+}
+
+function inSort(items) { items.sort((a, b) => (b.t - a.t) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); return items; }
+function inStr(v, max, re) { const s = typeof v === 'string' ? v.trim() : ''; return s && s.length <= max && (!re || re.test(s)) ? s : ''; }
+
+async function inClean(o, now, bulk) {
+  if (!o || typeof o !== 'object') return null;
+  let text = typeof o.text === 'string' ? o.text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim() : '';
+  if (!text) return null;
+  if (text.length > IN_TEXT) text = text.slice(0, IN_TEXT - 1) + '…';
+  const kind = IN_KINDS.includes(o.kind) ? o.kind : 'etc';
+  let t = Number.isFinite(o.t) ? Math.round(o.t) : now;
+  if (!bulk && (t > now + 300e3 || t < now - 3600e3)) t = now;            // 보통 받기: 지금 시각 근처만
+  if (bulk && (t > now + 300e3 || t < now - 200 * DAY * 1000)) return null; // 채우기: 200일 안
+  const src = inStr(o.src, 40, /^[A-Za-z0-9_.\-]+$/) || 'unknown';
+  const it = { id: '', t, src, sys: inStr(o.sys, 30) || src, kind, sub: inStr(o.sub, 16, /^[a-z0-9_]+$/), text, link: '', k: [0, 1, 2, 3].includes(o.k) ? o.k : 0 };
+  const link = inStr(o.link, 300);
+  if (link && /^https:\/\/[A-Za-z0-9.\-]+(\/[A-Za-z0-9\-._~!$&'()*+,;=:@/?#%]*)?$/.test(link)) it.link = link;
+  it.id = (await hex(await crypto.subtle.digest('SHA-256', te.encode([src, kind, text, kstDay(t)].join('\u0000'))))).slice(0, 16);
+  return it;
+}
+
+async function inboxPost(req, env) {
+  const len = +(req.headers.get('Content-Length') || 0);
+  if (len > IN_BODY) return jres({ ok: false, err: 'too_big' }, 413);
+  let b = null;
+  try { const raw = await req.text(); if (raw.length <= IN_BODY) b = JSON.parse(raw); } catch (e) { b = null; }
+  if (!b || typeof b !== 'object') return jres({ ok: false, err: 'bad_json' }, 400);
+  const tst = b.test === true, bulk = b.bulk === true && !tst;
+  const AK = tst ? IN_AGG_T : IN_AGG, BK = tst ? IN_B_T : IN_B;
+  const now = Date.now(), day = kstDay(now);
+  const agg = await aggRead(env, AK);
+  if (!agg) return jres({ ok: false, err: 'kv' }, 503);
+  if (agg.day !== day) { agg.day = day; agg.n = 0; agg.nb = 0; }
+
+  // 카톡 보낸 결과 적기(받은 글의 k 만 바꿈)
+  if (Array.isArray(b.mark)) {
+    let ch = 0;
+    for (const m of b.mark.slice(0, IN_BATCH)) {
+      const it = m && agg.items.find((x) => x.id === m.id);
+      if (it && [0, 1, 2, 3].includes(m.k) && it.k !== m.k) { it.k = m.k; ch++; }
+    }
+    if (ch) {
+      if (agg.nb >= IN_DAY_BATCH + 60) return jres({ ok: false, err: 'day_limit' }, 429);
+      agg.nb++; agg.at = now; delete agg.fresh;
+      try { await env.GATE_KV.put(AK, JSON.stringify(agg), tst ? { expirationTtl: DAY } : undefined); } catch (e) { return jres({ ok: false, err: 'kv' }, 507); }
+    }
+    return jres({ ok: true, marked: ch });
+  }
+
+  const src = Array.isArray(b.items) ? b.items : [];
+  if (!src.length || src.length > (bulk ? IN_BULK : IN_BATCH)) return jres({ ok: false, err: 'bad_items' }, 400);
+  const all = [];                                   // 보낸 순서 그대로(받지 못한 글은 null)
+  for (const o of src) all.push(await inClean(o, now, bulk));
+  const got = all.filter(Boolean);
+  if (!got.length) return jres({ ok: false, err: 'empty' }, 400);
+  if (!bulk && (agg.n + got.length > IN_DAY_ITEMS || agg.nb >= IN_DAY_BATCH)) return jres({ ok: false, err: 'day_limit' }, 429);
+
+  // 겹쳐 쓰다 빠진 묶음 되살리기(가장 새 것 몇 개만 본다). 못 읽으면 그냥 넘어간다.
+  const bid = (await hex(crypto.getRandomValues(new Uint8Array(4)).buffer));
+  try {
+    const ls = await env.GATE_KV.list({ prefix: BK, limit: agg.fresh ? 200 : 12 });
+    for (const kk of (ls.keys || [])) {
+      const id = kk.name.slice(-8);
+      if (agg.bs.includes(id)) continue;
+      const s = await env.GATE_KV.get(kk.name);
+      const o = s ? JSON.parse(s) : null;
+      for (const it of ((o && o.items) || [])) if (it && it.id && !agg.items.some((x) => x.id === it.id)) agg.items.push(it);
+      agg.bs.push(id);
+    }
+  } catch (e) { /* 되살리기는 되는 만큼만 */ }
+
+  const add = [], res = [];                         // res: 보낸 순서대로 {id, fresh} | null — fresh 가 false 면 오늘 이미 받은 같은 글
+  for (const it of all) {
+    if (!it) { res.push(null); continue; }
+    const dup = agg.items.some((x) => x.id === it.id) || add.some((x) => x.id === it.id);
+    res.push({ id: it.id, fresh: !dup });
+    if (!dup) add.push(it);
+  }
+  const kst0 = Date.parse(day + 'T00:00:00+09:00');
+  const kakaoToday = agg.items.filter((x) => x.k === 1 && x.t >= kst0).length;
+  if (!add.length) return jres({ ok: true, got: got.length, added: 0, res, kakao_today: kakaoToday, total: agg.items.length });
+  agg.items = inSort(agg.items.concat(add)).slice(0, IN_MAX);
+  agg.bs.push(bid); agg.bs = agg.bs.slice(-80);
+  if (!bulk) { agg.n += add.length; agg.nb++; }
+  agg.at = now; delete agg.fresh;
+  const inv = String(9999999999999 - now).padStart(13, '0');
+  try {
+    await env.GATE_KV.put(BK + inv + ':' + bid, JSON.stringify({ t: now, items: add }), { expirationTtl: tst ? DAY : IN_TTL });
+    await env.GATE_KV.put(AK, JSON.stringify(agg), tst ? { expirationTtl: DAY } : undefined);
+  } catch (e) { return jres({ ok: false, err: 'kv' }, 507); }
+  return jres({ ok: true, got: got.length, added: add.length, res, kakao_today: kakaoToday, total: agg.items.length });
+}
+
+async function inboxGet(env, url, byKey) {
+  const q = url.searchParams;
+  const agg = await aggRead(env, byKey && q.get('tst') === '1' ? IN_AGG_T : IN_AGG);
+  if (!agg) return jres({ ok: false, err: 'kv' }, 503);
+  const items = agg.items;
+  const since = +(q.get('since') || 0) || 0;
+  if (q.get('head') === '1') {
+    let n = 0, halt = 0;
+    for (const it of items) { if (it.t > since) { n++; if (it.kind === 'halt') halt++; } }
+    return jres({ ok: true, at: agg.at, last: items.length ? items[0].t : 0, n, halt, total: items.length });
+  }
+  const n = Math.max(1, Math.min(IN_MAX, +(q.get('n') || 150) || 150));
+  return jres({ ok: true, v: 1, at: agg.at, total: items.length, more: items.length > n, items: items.slice(0, n) });
+}
+
 // ── 화면 ────────────────────────────────────────────────────
 const MSG = { e: '비밀번호가 맞지 않습니다.', w: '시도가 많아 잠시 막혔습니다. 15~30분 뒤에 다시 해 주세요.' };
 
@@ -254,7 +409,7 @@ function notFound(req) {
 }
 
 function health(env) {
-  return new Response(JSON.stringify({ ok: true, ready: ready(env), kv: !!env.GATE_KV, tree: env.DOCS_TREE || '', v: VERSION }), {
+  return new Response(JSON.stringify({ ok: true, ready: ready(env), kv: !!env.GATE_KV, inbox: inboxOn(env), tree: env.DOCS_TREE || '', v: VERSION }), {
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' },
   });
 }

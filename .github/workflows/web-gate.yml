@@ -10,7 +10,8 @@
 #     준비 전에는 옛 주소를 그대로 둔다(비밀번호가 없어 아무도 못 들어가는 틈이 생기지 않게).
 #  ③ 사용량: Cloudflare Worker 요청(무료 계정 전체 하루 10만 — 넘으면 중계소까지 막힘)을 Worker 별로 적는다(한 시간에 한 번쯤). 8만을 넘으면 경고.
 #     2026-12-21(U-1220-7): 하루 합계를 docs/ops/data/cf_usage.json 에 날짜별로 남긴다(최근 60일).
-# 비밀값(이름만): CLOUDFLARE_API_TOKEN · CLOUDFLARE_ACCOUNT_ID(있으면)
+#  ④ 알림함(2026-12-24): 관문의 /__gate/inbox 가 카카오톡 대신 모든 알림 글을 받는다 — 여기서는 그 열쇠(Worker 비밀값 INBOX_KEY)만 넣는다. 설명: SYSTEM.md '알림함'.
+# 비밀값(이름만): CLOUDFLARE_API_TOKEN · CLOUDFLARE_ACCOUNT_ID(있으면) · KAKAO_REST_KEY(알림함 열쇠 만들기)
 name: web-gate
 on:
   push:
@@ -81,6 +82,8 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TREE: ${{ steps.chk.outputs.tree }}
+          EV: ${{ github.event_name }}
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}   # 알림함 열쇠를 만드는 데만 씀(아래) — 값 자체는 어디에도 내보내지 않음
         run: |
           if [ -z "$CF_TOKEN" ]; then echo "::warning::CLOUDFLARE_API_TOKEN 없음 — 배포 건너뜀"; exit 0; fi
           export CLOUDFLARE_API_TOKEN="$CF_TOKEN" WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
@@ -92,6 +95,14 @@ jobs:
             if echo "$sl" | grep -q '"SESSION_KEY"'; then echo "세션 열쇠 있음"
             else openssl rand -hex 32 | npx -y wrangler@4 secret put SESSION_KEY >/dev/null && echo "세션 열쇠 만듦"; fi
             echo "$sl" | grep -q '"WEB_PASSWORD"' && echo "비밀번호 들어가 있음" || echo "비밀번호 아직 없음(사용자가 Cloudflare 대시보드에서 WEB_PASSWORD 를 넣으면 열림)"
+            # 알림함 열쇠(2026-12-24): 카카오 REST 키에서 한 방향(SHA-256)으로 만든 값. 발송 코드(kakao_send.py)가 같은 식으로 만들어 /__gate/inbox 에 글을 넣는다.
+            #   없을 때, 그리고 관문 코드가 바뀐 때(push·손 실행)만 넣는다 — docs 만 바뀐 배포에서는 건드리지 않는다. 카카오 REST 키를 바꾸면 이 워크플로를 손으로 한 번 돌린다.
+            if [ -n "$KAKAO_REST_KEY" ]; then
+              if [ "$EV" = push ] || [ "$EV" = workflow_dispatch ] || ! echo "$sl" | grep -q '"INBOX_KEY"'; then
+                k=$(printf '%s' "$KAKAO_REST_KEY" | tr -d '[:space:]')
+                printf 'kospi-inbox/v1:%s' "$k" | sha256sum | cut -d' ' -f1 | tr -d '\n' | npx -y wrangler@4 secret put INBOX_KEY >/dev/null && echo "알림함 열쇠 넣음" || echo "::warning::알림함 열쇠를 못 넣음"
+              else echo "알림함 열쇠 있음"; fi
+            else echo "::warning::KAKAO_REST_KEY 없음 — 알림함 열쇠를 만들지 못함"; fi
           else echo "::warning::비밀값 목록을 못 읽음 — 세션 열쇠 확인 건너뜀"; fi
       - name: 잠김 확인(로그인 없이)
         if: steps.chk.outputs.deploy == '1'

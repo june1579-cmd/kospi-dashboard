@@ -10,9 +10,16 @@ let pass = 0, fail = 0;
 function ok(c, msg) { if (c) pass++; else { fail++; console.log('✗', msg); } }
 
 class KV {
-  constructor() { this.m = new Map(); this.puts = 0; this.broken = false; }
+  constructor() { this.m = new Map(); this.puts = 0; this.lists = 0; this.broken = false; this.noput = false; this.ttl = new Map(); }
   async get(k) { if (this.broken) throw new Error('kv down'); return this.m.has(k) ? this.m.get(k) : null; }
-  async put(k, v) { if (this.broken) throw new Error('kv down'); this.puts++; this.m.set(k, String(v)); }
+  async put(k, v, o) { if (this.broken || this.noput) throw new Error('kv down'); this.puts++; this.m.set(k, String(v)); this.ttl.set(k, (o && o.expirationTtl) || 0); }
+  async list(o) {   // 실제 KV 처럼 이름순
+    if (this.broken) throw new Error('kv down');
+    this.lists++;
+    const pre = (o && o.prefix) || '', lim = (o && o.limit) || 1000;
+    const names = [...this.m.keys()].filter((k) => k.startsWith(pre)).sort();
+    return { keys: names.slice(0, lim).map((name) => ({ name })), list_complete: names.length <= lim };
+  }
 }
 const FILES = {
   '/kospi-dashboard/': ['<html><body>코스피 대시보드 관심 100칸</body></html>', 'text/html; charset=utf-8'],
@@ -182,6 +189,135 @@ async function sign(env, exp) {   // worker.js 와 같은 방식으로 직접 �
   ok((await go(env, '/kospi-dashboard/', { headers: Object.assign({ Cookie: '__Host-kw=' + s }, nav) })).status === 401, '비밀번호 없으면 쿠키도 안 받음');
   const env2 = mkEnv({ SESSION_KEY: 'short' });
   ok((await (await go(env2, '/__gate/health', {})).json()).ready === false, '세션 열쇠 짧으면 준비 안 됨');
+}
+
+// 6) 알림함(2026-12-24): 열쇠로만 넣고, 로그인한 기기(또는 열쇠)만 읽는다
+{
+  const IK = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const env = mkEnv({ INBOX_KEY: IK });
+  const post = (body, key, e) => go(e || env, '/__gate/inbox', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, key === null ? {} : { 'X-Inbox-Key': key === undefined ? IK : key }), body: typeof body === 'string' ? body : JSON.stringify(body) });
+  const item = (text, o) => Object.assign({ src: 'watchdog', sys: '감시', kind: 'watch', text, link: 'https://kospi-web.june1579.workers.dev/kospi-dashboard/ops/' }, o || {});
+  const ck = { Cookie: '__Host-kw=' + await sign(env, Math.floor(Date.now() / 1000) + 86400 * 20) };   // 위 시험들이 틀린 시도 한도를 채웠으므로 로그인 대신 직접 서명
+
+  ok((await (await go(env, '/__gate/health', {})).json()).inbox === true, '상태에 알림함 준비 표시');
+  ok((await (await go(mkEnv(), '/__gate/health', {})).json()).inbox === false, '열쇠 없으면 알림함 꺼짐');
+  ok((await post({ items: [item('a')] }, undefined, mkEnv())).status === 503, '열쇠가 안 들어간 관문은 받지 않음(503)');
+  ok((await go(mkEnv(), '/__gate/inbox', { headers: xhr })).status === 401, '꺼진 알림함도 로그인 전에는 401');
+  ok((await post({ items: [item('a')] }, null)).status === 403, '열쇠 없이 넣기 → 403');
+  ok((await post({ items: [item('a')] }, 'x'.repeat(64))).status === 403, '틀린 열쇠 → 403');
+  ok((await post({ items: [item('a')] }, IK.slice(0, 20))).status === 403, '짧은 열쇠 → 403');
+  ok(env.GATE_KV.puts === 0, '거절한 요청은 아무것도 쓰지 않음');
+  const r0 = await go(env, '/__gate/inbox', { headers: xhr });
+  ok(r0.status === 401 && (await r0.text()) === '', '로그인 없이 읽기 → 빈 401');
+  ok((await go(env, '/__gate/inbox', { method: 'DELETE', headers: { 'X-Inbox-Key': IK } })).status === 405, '다른 방식은 405');
+  ok((await post('not json')).status === 400, '깨진 본문 → 400');
+  ok((await post({ items: [] })).status === 400, '빈 묶음 → 400');
+  ok((await post({ items: [{ text: '   ' }] })).status === 400, '빈 글 → 400');
+  ok((await post({ items: Array.from({ length: 31 }, (_, i) => item('m' + i)) })).status === 400, '한 번에 30통 넘으면 400');
+
+  const p1 = await post({ items: [item('[감시] 첫 글'), { text: '' }, item('[수집 멈춤] 둘째', { kind: 'halt', sub: 'stop' })] });
+  const j1 = await p1.json();
+  ok(p1.status === 200 && j1.ok && j1.got === 2 && j1.added === 2, '두 통 받음(빈 글 하나는 버림)');
+  ok(j1.res.length === 3 && j1.res[1] === null && j1.res[0].fresh && j1.res[2].fresh && /^[0-9a-f]{16}$/.test(j1.res[0].id), '보낸 순서대로 결과');
+  ok(p1.headers.get('Cache-Control') === 'private, no-store' && (p1.headers.get('X-Robots-Tag') || '').includes('noindex'), '결과는 저장 안 함');
+  const g1 = await (await go(env, '/__gate/inbox', { headers: Object.assign({}, ck, xhr) })).json();
+  ok(g1.ok && g1.items.length === 2 && g1.total === 2 && g1.more === false, '로그인한 기기는 읽음');
+  ok(g1.items.every((x) => x.id && x.t > 0 && x.src === 'watchdog' && x.sys === '감시' && x.k === 0 && x.link.endsWith('/ops/')), '글 칸');
+  ok((await (await go(env, '/__gate/inbox', { headers: { 'X-Inbox-Key': IK } })).json()).items.length === 2, '열쇠로도 읽음');
+
+  // 같은 글(같은 날·같은 곳)은 한 번만
+  const p2 = await (await post({ items: [item('[감시] 첫 글'), item('셋째')] })).json();
+  ok(p2.res[0].fresh === false && p2.res[1].fresh === true && p2.added === 1, '같은 글은 다시 넣지 않음');
+  const p2b = await (await post({ items: [item('[감시] 첫 글')] })).json();
+  const putsBefore = env.GATE_KV.puts;
+  ok(p2b.added === 0 && p2b.res[0].fresh === false, '모두 겹치면 넣지 않음');
+  await post({ items: [item('[감시] 첫 글')] });
+  ok(env.GATE_KV.puts === putsBefore, '겹치는 글만 오면 쓰지 않음');
+  ok((await (await post({ items: [item('[감시] 첫 글', { src: 'paper' })] })).json()).res[0].fresh === true, '보낸 곳이 다르면 다른 글');
+
+  // 새것이 위 · since · head · n
+  const g2 = await (await go(env, '/__gate/inbox', { headers: ck })).json();
+  ok(g2.items.length === 4 && g2.items.every((x, i) => i === 0 || g2.items[i - 1].t >= x.t), '새 글이 위');
+  const hd = await (await go(env, '/__gate/inbox?head=1&since=0', { headers: ck })).json();
+  ok(hd.n === 4 && hd.halt === 1 && hd.last === g2.items[0].t && hd.items === undefined, '머리만 읽기(수·멈춤 수·마지막 시각)');
+  ok((await (await go(env, '/__gate/inbox?head=1&since=' + (Date.now() + 1000), { headers: ck })).json()).n === 0, 'since 뒤 글만 셈');
+  const g3 = await (await go(env, '/__gate/inbox?n=2', { headers: ck })).json();
+  ok(g3.items.length === 2 && g3.more === true && g3.total === 4, 'n 개만');
+
+  // 고르기: 종류·주소·길이·시각
+  const p3 = await (await post({ items: [item('x1', { kind: 'nope', sub: 'BAD SUB', src: 'a b', link: 'javascript:alert(1)', t: 5 }), item('긴'.repeat(3000), { link: 'http://x.test/' })] })).json();
+  const g4 = (await (await go(env, '/__gate/inbox?n=500', { headers: ck })).json()).items;
+  const x1 = g4.find((x) => x.text === 'x1'), lg = g4.find((x) => x.text.startsWith('긴긴'));
+  ok(p3.added === 2 && x1.kind === 'etc' && x1.sub === '' && x1.src === 'unknown' && x1.link === '' && Math.abs(x1.t - Date.now()) < 5000, '모르는 종류·나쁜 주소·옛 시각은 고쳐 받음');
+  ok(lg.text.length === 1500 && lg.text.endsWith('…') && lg.link === '', '긴 글은 자름 · http 주소는 버림');
+
+  // 카톡 결과 적기
+  const idA = g2.items.find((x) => x.text === '[수집 멈춤] 둘째').id;
+  const mk = await (await post({ mark: [{ id: idA, k: 1 }, { id: 'nope', k: 1 }, { id: idA, k: 9 }] })).json();
+  const g5 = (await (await go(env, '/__gate/inbox?n=500', { headers: ck })).json()).items;
+  ok(mk.ok && mk.marked === 1 && g5.find((x) => x.id === idA).k === 1, '카톡 보냄 표시');
+  ok((await (await post({ items: [item('넷째')] })).json()).kakao_today === 1, '오늘 카톡 보낸 수');
+
+  // 시험 글은 따로(알림 창에 안 보임)
+  const pt = await (await post({ test: true, items: [item('[시험] 경로 확인')] })).json();
+  ok(pt.added === 1, '시험 글 받음');
+  ok(!(await (await go(env, '/__gate/inbox?n=500', { headers: ck })).json()).items.some((x) => x.text.includes('[시험]')), '시험 글은 알림 창에 없음');
+  ok((await (await go(env, '/__gate/inbox?tst=1', { headers: ck })).json()).items.every((x) => !x.text.includes('[시험]')), '로그인만으로는 시험 글을 못 봄');
+  ok((await (await go(env, '/__gate/inbox?tst=1', { headers: { 'X-Inbox-Key': IK } })).json()).items.some((x) => x.text.includes('[시험]')), '열쇠로는 시험 글을 봄');
+  ok([...env.GATE_KV.ttl.entries()].filter(([k]) => k.startsWith('inbox:t') ).every(([, v]) => v === 86400), '시험 글은 하루 뒤 사라짐');
+  ok([...env.GATE_KV.ttl.entries()].filter(([k]) => k.startsWith('inbox:b:')).every(([, v]) => v === 90 * 86400), '받은 묶음은 90일');
+  ok(env.GATE_KV.ttl.get('inbox:agg:v1') === 0, '최근 글 묶음은 기한 없음');
+
+  // 겹쳐 쓰다 빠진 글 되살리기: 묶음은 있는데 최근 글 묶음에 없는 경우 → 다음 받기 때 들어옴
+  const lost = { id: 'feedfeedfeedfeed', t: Date.now() - 1000, src: 'paper', sys: '모의투자 연구소', kind: 'paper', sub: 'daily', text: '빠졌던 글', link: '', k: 1 };
+  await env.GATE_KV.put('inbox:b:' + String(9999999999999 - (Date.now() - 1000)).padStart(13, '0') + ':abcd1234', JSON.stringify({ t: Date.now() - 1000, items: [lost] }), { expirationTtl: 90 * 86400 });
+  await post({ items: [item('다섯째')] });
+  ok((await (await go(env, '/__gate/inbox?n=500', { headers: ck })).json()).items.some((x) => x.id === 'feedfeedfeedfeed'), '빠진 묶음을 되살림');
+  // 최근 글 묶음이 깨져도 받은 묶음에서 다시 만든다
+  await env.GATE_KV.put('inbox:agg:v1', '{broken');
+  await post({ items: [item('여섯째')] });
+  const g6 = (await (await go(env, '/__gate/inbox?n=500', { headers: ck })).json()).items;
+  ok(g6.some((x) => x.text === '여섯째') && g6.some((x) => x.text === '[감시] 첫 글') && g6.some((x) => x.id === 'feedfeedfeedfeed'), '깨진 묶음 → 받은 묶음으로 다시 만듦');
+
+  // KV 고장: 읽기 실패면 덮어쓰지 않고 503, 쓰기 실패면 507
+  const before = env.GATE_KV.m.get('inbox:agg:v1');
+  env.GATE_KV.broken = true;
+  ok((await post({ items: [item('고장 중')] })).status === 503, 'KV 못 읽으면 503');
+  ok((await go(env, '/__gate/inbox', { headers: { 'X-Inbox-Key': IK } })).status === 503, 'KV 못 읽으면 읽기도 503');
+  env.GATE_KV.broken = false; env.GATE_KV.noput = true;
+  ok((await post({ items: [item('쓰기 고장')] })).status === 507, 'KV 못 쓰면 507');
+  env.GATE_KV.noput = false;
+  ok(env.GATE_KV.m.get('inbox:agg:v1') === before, '고장 때 최근 글 묶음 그대로');
+
+  // 지난 글 채우기(bulk): 옛 시각 그대로, 하루 한도에 안 셈
+  const old = Date.now() - 10 * 86400e3;
+  const pb = await (await post({ bulk: true, items: Array.from({ length: 120 }, (_, i) => item('지난 글 ' + i, { t: old + i * 60000, k: 1 })) })).json();
+  const g7 = (await (await go(env, '/__gate/inbox?n=500', { headers: ck })).json()).items;
+  ok(pb.added === 120 && g7.filter((x) => x.text.startsWith('지난 글')).every((x) => x.t >= old && x.t < old + 121 * 60000 && x.k === 1), '채우기는 옛 시각·카톡 표시 그대로');
+  ok(g7[0].text === '여섯째', '채운 글은 시각 자리에(새 글이 위)');
+  ok((await post({ bulk: true, items: [item('너무 옛 글', { t: Date.now() - 300 * 86400e3 })] })).status === 400, '200일 넘은 글은 받지 않음');
+
+  // 하루 한도
+  const env2 = mkEnv({ INBOX_KEY: IK });
+  let last = 200;
+  for (let i = 0; i < 14 && last === 200; i++) last = (await post({ items: Array.from({ length: 30 }, (_, j) => item('한도 ' + i + '-' + j)) }, undefined, env2)).status;
+  const cnt = (await (await go(env2, '/__gate/inbox?head=1', { headers: { 'X-Inbox-Key': IK } })).json()).total;
+  ok(last === 429 && cnt === 390, '하루 400통을 넘기는 묶음은 받지 않음(429) — 받은 ' + cnt);
+  const env3 = mkEnv({ INBOX_KEY: IK });
+  let st3 = 200, n3 = 0;
+  for (let i = 0; i < 230 && st3 === 200; i++) { st3 = (await post({ items: [item('묶음 ' + i)] }, undefined, env3)).status; if (st3 === 200) n3++; }
+  ok(st3 === 429 && n3 === 220, '하루 묶음 220개 한도 — 받은 ' + n3);
+  ok(env3.GATE_KV.puts <= 440, 'KV 쓰기는 묶음마다 2번 — ' + env3.GATE_KV.puts);
+
+  // 500통 넘으면 옛 글부터 밀려남
+  const env4 = mkEnv({ INBOX_KEY: IK });
+  for (let i = 0; i < 2; i++) await post({ bulk: true, items: Array.from({ length: 300 }, (_, j) => item('많이 ' + i + '-' + j, { t: Date.now() - 86400e3 * 5 + (i * 300 + j) * 1000 })) }, undefined, env4);
+  const g8 = await (await go(env4, '/__gate/inbox?n=9999', { headers: { 'X-Inbox-Key': IK } })).json();
+  ok(g8.total === 500 && g8.items.length === 500 && g8.items[0].text === '많이 1-299' && !g8.items.some((x) => x.text === '많이 0-0'), '최근 500통만 남김');
+
+  // 로그인 뒤 일반 경로는 그대로(알림함 경로가 다른 길을 막지 않음)
+  ok((await go(env, '/kospi-dashboard/', { headers: Object.assign({}, ck, nav) })).status === 200, '판은 그대로 열림');
+  ok((await go(env, '/__gate/inboxx', { headers: Object.assign({}, ck, nav) })).status === 404, '비슷한 다른 경로는 없는 쪽');
 }
 
 console.log(`관문 점검: 통과 ${pass} · 실패 ${fail}`);
