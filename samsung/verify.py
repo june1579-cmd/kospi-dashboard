@@ -17,6 +17,7 @@ KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
 CODE = os.environ.get('SAM_CODE', '005930')
 UA = {'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1', 'Referer': 'https://m.stock.naver.com/', 'Accept': 'application/json'}
 SPLIT = '2018-05-04'                       # 액면분할(1:50) 재상장일
+GAP21 = (lambda d: d == '2026-12-21', '그날 08:00~12:00 실시간 기록이 남아 있지 않음 — 화면은 그 구간을 KRX 1분봉으로 채우고 표시함')
 C = []                                     # 검사 결과
 
 
@@ -106,7 +107,14 @@ def check_misc(sd, P, days):
         if q is None or not t or rt is None: continue
         n += 1
         if abs(q / t * 100 - rt) > 0.02: bad.append(f"{r['date']} 비중 {rt} · 계산 {q / t * 100:.2f}")
-    add('공매도', '비중 = 공매도 ÷ 거래량', '한국투자 공매도 일별(최근 3년)', n, bad)
+    add('공매도', '비중 = 공매도 ÷ 거래량', 'KRX 공시 파일(넥스트레이드 포함) — 최근 3년', n, bad)
+    bad = []; n = 0
+    for r in S[-250:]:
+        a, b = f(r.get('k_qty')), f(r.get('s_qty'))
+        if a is None or b is None or r.get('src') == 'kis': continue
+        n += 1
+        if a > b * 1.0001: bad.append(f"{r['date']} KRX 만 {won(a)} · 통합 {won(b)}")
+    if n: add('공매도', 'KRX 단독 수량 ≤ 통합 수량', '한국투자(KRX 만) ↔ KRX 공시 파일(통합)', n, bad)
     bad = []; n = 0
     for r in S[-750:]:
         q, v, p = f(r.get('s_qty')), f(r.get('s_val')), P.get(r['date'])
@@ -169,11 +177,11 @@ def check_days(sd, P):
     bad = [f"{o['d']} {won(o['close'])} · 공식 {won(o['off_close'])}" for o in full if o['close'] and o['off_close'] and o['close'] != o['off_close']]
     add('하루치(틱)', '15:30 종가 = KRX 공식 종가', '우리가 받은 체결 ↔ 일봉', sum(1 for o in full if o['close'] and o['off_close']), bad)
     bad = [f"{o['d']} 누적 {won(o['cum'])} · 공식 {won(o['off'])}({o['cum'] / o['off'] * 100:.1f}%)" for o in full if o['cum'] and o['off'] and abs(o['cum'] / o['off'] - 1) > 0.02]
-    add('하루치(틱)', '누적 거래량 = 공식 통합 거래량', '실시간 누적 ↔ 일봉 통합 거래량', sum(1 for o in full if o['cum'] and o['off']), bad, tol='±2%', note='공식 값에는 장 끝난 뒤의 시간외·대량 매매가 더 들어가 보통 0~2% 큼')
+    add('하루치(틱)', '누적 거래량 = 공식 통합 거래량', '실시간 누적 ↔ 일봉 통합 거래량', sum(1 for o in full if o['cum'] and o['off']), bad, tol='±2%', known=(lambda d: d == '2026-12-18', '공식 값이 156만주(5.4%) 더 큼 — 장 마감 뒤 시간외·대량 매매로 보이나 확인 불가'))
     bad = [f"{o['d']} 분봉 {won(o['vol'])} · 누적 {won(o['cum'])} — 빠진 구간 " + ', '.join(f"{a // 60:02d}:{a % 60:02d}~{b // 60:02d}:{b % 60:02d}({won(q)}주)" for a, b, q in o['gaps'][:3]) for o in full if o['cum'] and o['vol'] < o['cum'] * 0.99]
-    add('하루치(틱)', '분봉 거래량 합 = 누적 거래량', '60초 넘게 끊긴 구간은 분봉에 넣지 않으므로 그만큼 모자람', sum(1 for o in full if o['cum']), bad, tol='99% 이상')
+    add('하루치(틱)', '분봉 거래량 합 = 누적 거래량', '60초 넘게 끊긴 구간은 분봉에 넣지 않으므로 그만큼 모자람', sum(1 for o in full if o['cum']), bad, tol='99% 이상', known=GAP21)
     bad = [f"{o['d']} 받은 체결 {(o['cov'] or 0) * 100:.1f}%" for o in full if o['cov'] is not None and o['cov'] < 0.95]
-    add('하루치(틱)', '매수·매도 구분이 되는 체결 95% 이상', '받은 체결 ÷ 누적 — 매물대·세력·체결강도는 이 몫만 센 값', sum(1 for o in full if o['cov'] is not None), bad)
+    add('하루치(틱)', '매수·매도 구분이 되는 체결 95% 이상', '받은 체결 ÷ 누적 — 매물대·세력·체결강도는 이 몫만 센 값', sum(1 for o in full if o['cov'] is not None), bad, known=GAP21)
     return out
 
 

@@ -144,13 +144,17 @@ def src_inv12(k, sd, backfill):
 
 
 def src_short(k, sd, backfill, short_hist=None):
-    T = Table(os.path.join(sd, 'daily', 'short.csv'), ['date', 's_qty', 's_val', 's_rt', 'total_vol', 'bal_qty', 'bal_amt', 'bal_ratio', 'list_shrs', 'mktcap'])
+    """공매도 거래는 두 가지가 있다(2026-12-24 자동 대조에서 섞인 것을 찾음):
+      · KRX 공시 파일(저장소 data/short/trade) — 넥스트레이드까지 합친 수량, 비중 = ÷ total_vol(통합에서 프리마켓을 뺀 거래량) → 으뜸값 s_qty·s_val·s_rt·total_vol (src=krx)
+      · 한국투자 조회(시장 J) — KRX 에서만 판 수량, 비중 = ÷ KRX 거래량 → k_qty·k_val·k_rt 로 따로 두고, 공시 파일이 아직 없는 날만 으뜸값 자리에 넣는다(src=kis, 파일이 오면 바뀜)"""
+    T = Table(os.path.join(sd, 'daily', 'short.csv'), ['date', 's_qty', 's_val', 's_rt', 'total_vol', 'bal_qty', 'bal_amt', 'bal_ratio', 'list_shrs', 'mktcap', 'k_qty', 'k_val', 'k_rt', 'src'])
     have = [d for d in T.dates() if T.R[d].get('s_qty')]
     hi = d8(now().date()); lo = '20160101' if backfill or not have else d8(p8(have[-1].replace('-', '')) - timedelta(days=12))
     out, calls = kis_pages(k, 'short', hi, lo, 60 if backfill else 2) if k else ({}, 0)
     for d, v in out.items():
         if d == hi and not v.get('s_qty'): continue             # 오늘 공매도가 0 으로 오는 것은 아직 집계 전(확정은 저녁)
-        T.put(iso(d), v)
+        dd = iso(d); T.put(dd, {'k_qty': v.get('s_qty'), 'k_val': v.get('s_val'), 'k_rt': v.get('s_rt')})
+        if not T.R[dd].get('total_vol'): T.put(dd, {'s_qty': v.get('s_qty'), 's_val': v.get('s_val'), 's_rt': v.get('s_rt'), 'src': 'kis'})
     T.drop_today(18)
     # 잔고: 저장소 data/short/balance(2026~) + 거래량 비중 확인용 data/short/trade, 필요하면 short-history 사본(2016~2025)
     n_b = 0
@@ -163,13 +167,13 @@ def src_short(k, sd, backfill, short_hist=None):
             for fn in files:
                 if not fn.endswith('.csv.gz'): continue
                 dd = iso(fn[:8])
-                if not backfill and dd in T.R and T.R[dd].get('bal_qty' if kind == 'balance' else 'total_vol'): continue
+                if not backfill and dd in T.R and (T.R[dd].get('bal_qty') if kind == 'balance' else T.R[dd].get('src') == 'krx'): continue
                 try:
                     with gzip.open(os.path.join(d, fn), 'rt', encoding='utf-8') as f:
                         for r in csv.DictReader(f):
                             if r.get('code') != CODE: continue
                             if kind == 'balance': T.put(dd, {'bal_qty': fnum(r.get('bal_qty')), 'bal_amt': fnum(r.get('bal_amt')), 'bal_ratio': fnum(r.get('bal_ratio')), 'list_shrs': fnum(r.get('list_shrs')), 'mktcap': fnum(r.get('mktcap'))})
-                            else: T.put(dd, {'total_vol': fnum(r.get('total_vol')), 's_qty': fnum(r.get('short_vol')), 's_val': fnum(r.get('short_val')), 's_rt': fnum(r.get('vol_ratio'))})
+                            else: T.put(dd, {'total_vol': fnum(r.get('total_vol')), 's_qty': fnum(r.get('short_vol')), 's_val': fnum(r.get('short_val')), 's_rt': fnum(r.get('vol_ratio')), 'src': 'krx'})
                             n_b += 1; break
                 except Exception as e: log('  공매도 파일 못 읽음', fn, type(e).__name__)
     T.save(); log(f'  공매도: 한국투자 호출 {calls} · 거래 {len(out)}날 · 저장소 파일에서 {n_b}줄')
@@ -553,7 +557,8 @@ def build_bundle(sd, docs):
     for nm in ('short', 'loan', 'credit', 'prog', 'frgn_hold'):
         rows = load_csv(os.path.join(D, f'{nm}.csv'))
         if rows:
-            keys = [k for k in rows[0].keys() if k != 'date']; b[nm] = {'d': [r['date'] for r in rows], **{k: ints(col(rows, k)) for k in keys}}
+            keys = [k for k in rows[0].keys() if k not in ('date', 'src')]; b[nm] = {'d': [r['date'] for r in rows], **{k: ints(col(rows, k)) for k in keys}}
+            if nm == 'short': b[nm]['src'] = [r.get('src') or '' for r in rows]
     sf = load_csv(os.path.join(D, 'stkfut.csv'))
     if sf:
         b['sf'] = {'cols': list(sf[0].keys()), 'rows': [[r.get(c, '') for c in sf[0].keys()] for r in sf]}
