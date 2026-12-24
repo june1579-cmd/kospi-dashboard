@@ -11,7 +11,7 @@
   start(...)/close()  보내는 실(스레드) — 3초마다 중계 ch=samsung 으로
       m1 오늘 1분봉(08:00~20:00: 분, 시·고·저·종, 거래량, 매수 체결·매도 체결, 거래대금, 건수) + 누적 + 호가 10단계 + 마지막 체결
       fx 선물 1분봉(삼성전자 주식선물 월물별·코스피200 선물 주간·야간: 분, 시·고·저·종, 거래량, 미결제, 건수 — 주간·야간 세션을 따로 세어 한 줄 묶음으로, dd·nd = 세션 날짜)
-      iv 오늘 투자자별 스냅샷(fg 외국계·창구 상위 5 / pg 프로그램 시간대 표 / es 가집계 / fn 확정) — 바뀐 때만
+      iv 오늘 투자자별 스냅샷(fg 마지막 회원사 원문 · fgs 외국계 창구 하루치 / pg 마지막 프로그램 표 · pgs 분마다 하루치 / es 가집계 / fn 확정) — 바뀐 때만
       sf 세력 지금 값 — 관심 100칸 입출강도 판(XB)의 005930 장부(5분 세력 매수·매도 힘, 입출강도, 체결강도, 세력 매수 가격 장부)를 읽기만 함
       st 상태(30초) · _t 새 틱(기억 안 함)
   새 토막이 시작되면 중계의 마지막 m1·fx·iv 를 이어받는다(누적 거래량으로 겹치는 틱을 거름).
@@ -49,20 +49,44 @@ def _hms(s):
     except (TypeError, ValueError, IndexError): return None
 
 
+# 거래가 없는 정해진 시간 — 이 사이가 비어 있는 것은 끊김이 아니다(samsung/intraday.py 와 같은 값)
+HALTS = ((8 * 3600 + 49 * 60 + 30, 9 * 3600), (15 * 3600 + 19 * 60 + 30, 15 * 3600 + 30 * 60), (15 * 3600 + 30 * 60, 15 * 3600 + 40 * 60))
+OPENS = (8 * 3600, 8 * 3600 + 45 * 60, 9 * 3600, 18 * 3600)     # 장이 열리는 시각 — 첫 체결이 이 뒤 60초 안이면 그 앞에 쌓인 양은 시가 동시호가 것
+
+
+def traded_gap(a, b):
+    g = b - a
+    for h0, h1 in HALTS: g -= max(0, min(b, h1) - max(a, h0))
+    return g
+
+
 class _Bars:
     """1분봉 묶음 — 분(자정부터) → [시, 고, 저, 종, 거래량, 매수 체결, 매도 체결, 거래대금, 건수(, 미결제)]"""
     def __init__(self, fut=False, sd=None):
         self.b = {}; self.fut = fut; self.cum = None; self.last = None; self.n = 0; self.dirty = False; self.sd = sd     # sd = 이 세션이 시작한 날짜(선물만)
+        self.log = []; self.lost = 0.0              # log = 앞 토막 값을 이어받기 전에 들어온 체결(이어받은 뒤 다시 더함) · lost = 60초 넘게 끊긴 구간에서 놓친 양
 
     def add(self, t, p, q, side=None, cum=None, oi=None, val=None):
         if cum is not None and self.cum is not None and cum <= self.cum: return False       # 이어받은 토막·겹치는 틱 — 누적 거래량으로 거름
+        if self.log is not None and len(self.log) < 20000: self.log.append((t, p, q, side, cum, oi, val))
+        # 거래량 = 누적 거래량의 차이(2026-12-24): 웹소켓이 놓친 체결도 누적에는 들어 있다. 60초 넘게 끊긴 구간의 양은 어느 분 것인지 몰라 lost 에만 센다
+        add = 0.0
+        if cum is not None:
+            if self.cum is not None and self.last is not None:
+                mis = cum - self.cum - q
+                if mis > 0:
+                    if (t - self.last[0] if self.fut else traded_gap(self.last[0], t)) <= 60: add = mis          # 선물은 낮에 쉬는 시간이 없다
+                    else: self.lost += mis
+            elif self.cum is None and cum - q > 0:                                                              # 첫 체결 앞에 이미 쌓인 양 — 장이 막 열렸으면 그 분 것, 아니면 받지 못한 구간
+                if any(0 <= t - o <= 60 for o in OPENS): add = cum - q
+                else: self.lost += cum - q
         m = t // 60; bar = self.b.get(m)
         if bar is None:
             bar = [p, p, p, p, 0, 0, 0, 0, 0] + ([oi] if self.fut else []); self.b[m] = bar
-        bar[1] = max(bar[1], p); bar[2] = min(bar[2], p); bar[3] = p; bar[4] += q; bar[8] += 1
+        bar[1] = max(bar[1], p); bar[2] = min(bar[2], p); bar[3] = p; bar[4] += q + add; bar[8] += 1
         if side == 'b': bar[5] += q
         elif side == 's': bar[6] += q
-        bar[7] += (val if val is not None else p * q)
+        bar[7] += (val if val is not None else p * (q + add))
         if self.fut and oi is not None: bar[9] = oi
         if cum is not None: self.cum = cum
         self.last = (t, p, q, side, cum); self.n += 1; self.dirty = True
@@ -74,16 +98,24 @@ class _Bars:
             return [[m, f(v[0]), f(v[1]), f(v[2]), f(v[3]), f(v[4]), f(v[9]), f(v[8])] for m, v in sorted(self.b.items())]
         return [[m] + [f(x) for x in v] for m, v in sorted(self.b.items())]
 
-    def seed(self, rows, cum):
+    def seed(self, rows, cum, last=None):
+        """앞 토막의 봉으로 바꿔 놓고, 그 사이 새로 받은 체결을 누적 거래량으로 걸러 다시 더한다(그 분의 봉이 반쪽으로 남지 않게)"""
+        mine, self.log = self.log or [], None; got = {}
         for r in rows or []:
             try:
                 m = int(r[0]); v = [float(x) if x is not None else None for x in r[1:]]
                 if self.fut:
                     if len(v) == 7: v = [v[0], v[1], v[2], v[3], v[4] or 0, 0, 0, 0, v[6] or 0, v[5]]      # 분, 시·고·저·종, 거래량, 미결제, 건수 → 안쪽 줄
                     elif len(v) < 10: continue
-                if m not in self.b: self.b[m] = v
+                got[m] = v
             except (TypeError, ValueError, IndexError): continue
-        if cum is not None and (self.cum is None or cum > self.cum): self.cum = cum
+        if not got or cum is None: return False
+        self.b = got; self.cum = float(cum); self.last = None; self.lost = 0.0; self.n = 0
+        try:
+            if last and last[0] is not None: self.last = (int(last[0]), last[1], last[2], last[3], last[4])
+        except (TypeError, ValueError, IndexError): self.last = None
+        for t, p, q, side, c, oi, val in mine: self.add(t, p, q, side, c, oi, val)
+        return True
 
 
 class Hook:
@@ -92,10 +124,11 @@ class Hook:
         self.date = now().strftime('%Y-%m-%d')
         self.stk = _Bars(); self.vp = {}; self.ticks = deque(maxlen=4000); self.book = None; self.book_t = None
         self.fut = {}                                   # (선물 코드, 세션 'D' 주간·'N' 야간) → _Bars(fut=True, sd=세션 날짜) — 야간은 누적 거래량이 0부터 다시 시작하므로 따로 센다
-        self.inv = {'fg': [], 'pg': None, 'es': None, 'fn': None}; self.inv_dirty = False; self.inv_last = {}
+        # fg = 마지막 회원사 조회 원문 하나([[시각, dict]]) · fgs = 외국계 창구 누적 [시각, 순매수, 매수, 매도](하루치) · pg = 마지막 프로그램 조회(30줄) · pgs = 프로그램 분마다 마지막 값 [HH:MM, 순매수, 금액, 매수, 매도](하루치)
+        self.inv = {'fg': [], 'fgs': [], 'pg': None, 'pgs': [], 'es': None, 'fn': None}; self.inv_dirty = False; self.inv_last = {}
         self.f = None; self.fkey = None; self.ferr = 0; self.fn_rows = 0
         self.ws = None; self.sent = 0; self.fail = 0; self.bad_until = 0.0; self.err = {}
-        self.t_st = 0.0; self.t_sf = 0.0; self.seeded = False; self.th = None; self.stop = False
+        self.t_st = 0.0; self.t_sf = 0.0; self.seeded = False; self.th = None; self.stop = False; self.pg_sec = {}
         self.relay = os.environ.get('RT_RELAY_URL', 'https://kospi-rt-relay.june1579.workers.dev').rstrip('/'); self.key = os.environ.get('RT_RELAY_KEY', '')
 
     # ───────────── 받는 쪽(관심 100칸 실에서 부름 — 짧게, 예외는 삼킴) ─────────────
@@ -129,7 +162,9 @@ class Hook:
                 sd = n.strftime('%Y-%m-%d')
                 with self.lk:
                     b = self.fut.get((c, ss))
-                    if b is None or b.sd != sd: b = self.fut[(c, ss)] = _Bars(fut=True, sd=sd)
+                    if b is None or b.sd != sd:
+                        b = self.fut[(c, ss)] = _Bars(fut=True, sd=sd)
+                        if self.stk.log is None: b.log = None                                # 이어받기가 끝난 뒤 새로 생긴 월물·세션
                     b.add(t, p, q, None, cum, oi)
         except Exception as e:
             self.err[type(e).__name__] = self.err.get(type(e).__name__, 0) + 1
@@ -150,11 +185,25 @@ class Hook:
             self._wline(f'{part},{int(time.time() * 1000) % 86400000},{code},{t:%H:%M:%S},{s}')
             if code == CODE:
                 with self.lk:
-                    if part == 'fg': self.inv['fg'].append([t.strftime('%H:%M:%S'), v])
-                    else: self.inv[part] = [t.strftime('%H:%M:%S'), v]
+                    ts = t.strftime('%H:%M:%S')
+                    if part == 'fg': self.inv['fg'] = [[ts, v]]; self.inv['fgs'].append(self._fg1(ts, v))
+                    else: self.inv[part] = [ts, v]
+                    if part == 'pg': self._pg_add(v)
                     self.inv_dirty = True
         except Exception as e:
             self.err['raw:' + type(e).__name__] = self.err.get('raw:' + type(e).__name__, 0) + 1
+
+    @staticmethod
+    def _fg1(ts, v): return [ts, _f(v.get('glob_ntby_qty')), _f(v.get('glob_total_shnu_qty')), _f(v.get('glob_total_seln_qty'))]
+
+    def _pg_add(self, rows):
+        """프로그램 시간대 표는 한 번에 최근 30줄(1~2분)만 온다 — 분마다 마지막 줄 하나로 하루치를 이어 붙인다"""
+        per = {r[0]: r for r in self.inv['pgs']}; sec = self.pg_sec
+        for x in sorted((x for x in rows if x.get('bsop_hour')), key=lambda x: str(x['bsop_hour']).zfill(6)):
+            h = str(x['bsop_hour']).zfill(6); k = f'{h[:2]}:{h[2:4]}'
+            if k in per and sec.get(k, '000000') > h: continue
+            per[k] = [k, _f(x.get('whol_smtn_ntby_qty')), _f(x.get('whol_smtn_ntby_tr_pbmn')), _f(x.get('whol_smtn_shnu_vol')), _f(x.get('whol_smtn_seln_vol'))]; sec[k] = h
+        self.inv['pgs'] = [per[k] for k in sorted(per)]
 
     # ───────────── 파일 ─────────────
     def _wline(self, line):
@@ -201,26 +250,41 @@ class Hook:
         with self.lk:
             m1 = by.get('m1') or {}
             if m1.get('date') == today and m1.get('code') == CODE:
-                self.stk.seed(m1.get('bars'), (m1.get('cum') or {}).get('v'))
-                for p_, v_ in (m1.get('vp') or {}).items():
-                    try: self.vp.setdefault(float(p_), [float(v_[0]), float(v_[1]), float(v_[2])])
-                    except (TypeError, ValueError, IndexError): continue
+                mine = list(self.stk.log or []); cv = _f((m1.get('cum') or {}).get('v'))
+                if self.stk.seed(m1.get('bars'), cv, m1.get('last')):
+                    self.stk.lost += _f((m1.get('cum') or {}).get('lost')) or 0.0
+                    vp = {}
+                    for p_, v_ in (m1.get('vp') or {}).items():
+                        try: vp[float(p_)] = [float(v_[0]), float(v_[1]), float(v_[2])]
+                        except (TypeError, ValueError, IndexError): continue
+                    for t, p, q, side, c, *_ in mine:                              # 이어받기 전에 받은 체결 가운데 앞 토막에 없던 것만
+                        if c is None or c <= cv: continue
+                        v = vp.setdefault(p, [0, 0, 0]); v[0] += q
+                        if side == 'b': v[1] += q
+                        elif side == 's': v[2] += q
+                    self.vp = vp
                 if m1.get('book') and not self.book: self.book = m1['book']
             fx = by.get('fx') or {}
             yday = (now() - timedelta(days=1)).strftime('%Y-%m-%d'); early = now().hour < 7
             for c, o in (fx.get('items') or {}).items():
                 if not isinstance(o, dict): continue
-                rows = [r for r in (o.get('bars') or []) if isinstance(r, list) and r]; cum = o.get('cum') if isinstance(o.get('cum'), dict) else {}
+                rows = [r for r in (o.get('bars') or []) if isinstance(r, list) and r]; cum = o.get('cum') if isinstance(o.get('cum'), dict) else {}; lst = o.get('last') if isinstance(o.get('last'), dict) else {}
                 for ss, sd, part in (('D', o.get('dd'), [r for r in rows if r[0] < 1080]), ('N', o.get('nd'), [r for r in rows if r[0] >= 1080])):
                     # 주간은 오늘 것만, 야간은 오늘 저녁에 시작한 것만 — 새벽 토막(07시 전)은 전날 저녁에 시작한 야간 세션을 이어받는다
                     if not part or not sd or not (sd == today or (ss == 'N' and sd == yday and early)): continue
                     b = self.fut.get((c, ss))
                     if b is None or b.sd != sd: b = self.fut[(c, ss)] = _Bars(fut=True, sd=sd)
-                    b.seed(part, cum.get(ss))
+                    b.seed(part, cum.get(ss), lst.get(ss))
             iv = by.get('iv') or {}
             if iv.get('date') == today:
-                for k in ('fg', 'pg', 'es', 'fn'):
+                fg0 = [x for x in (iv.get('fg') or []) if isinstance(x, list) and len(x) > 1 and isinstance(x[1], dict)]
+                old = iv.get('fgs') or [self._fg1(x[0], x[1]) for x in fg0]                              # 예전 형식(원문을 모두 쌓던 것)도 이어받음
+                have = {x[0] for x in self.inv['fgs']}; self.inv['fgs'] = sorted([x for x in old if x[0] not in have] + self.inv['fgs'], key=lambda x: x[0])
+                if fg0 and not self.inv['fg']: self.inv['fg'] = fg0[-1:]
+                mine = self.inv['pgs']; self.inv['pgs'] = [x for x in (iv.get('pgs') or []) if isinstance(x, list)]; per = {x[0]: x for x in self.inv['pgs']}; per.update({x[0]: x for x in mine}); self.inv['pgs'] = [per[k] for k in sorted(per)]
+                for k in ('pg', 'es', 'fn'):
                     if iv.get(k) and not self.inv.get(k): self.inv[k] = iv[k]
+                if self.inv.get('pg') and not self.inv['pgs']: self._pg_add(self.inv['pg'][1])
         print('삼성전자 분석창 고리: 앞 토막 값 이어받음 — 분봉', len(self.stk.b), '· 선물', {c + ('' if ss == 'D' else '.N'): len(b.b) for (c, ss), b in self.fut.items()}, flush=True)
 
     def _send(self, m):
@@ -248,7 +312,7 @@ class Hook:
             last = self.stk.last; cum = {'v': self.stk.cum, 'n': self.stk.n}; book = self.book
         tot = [sum(b[5] for b in bars), sum(b[6] for b in bars), sum(b[7] for b in bars), sum(b[8] for b in bars), sum(b[9] for b in bars)]   # 거래량·매수·매도·거래대금·건수
         return {'type': 'm1', 'v': 1, 'id': self.job, 'ts': int(time.time() * 1000), 'date': self.date, 'code': CODE, 'bars': bars, 'vp': vp,
-                'cum': {'v': cum['v'], 'vol': tot[0], 'bv': tot[1], 'sv': tot[2], 'val': round(tot[3]), 'n': tot[4], 'ticks': cum['n']}, 'last': last, 'book': book, 'at': now().strftime('%H:%M:%S')}
+                'cum': {'v': cum['v'], 'vol': tot[0], 'bv': tot[1], 'sv': tot[2], 'val': round(tot[3]), 'n': tot[4], 'ticks': cum['n'], 'lost': round(self.stk.lost)}, 'last': last, 'book': book, 'at': now().strftime('%H:%M:%S')}
 
     def _fx(self):
         with self.lk:
@@ -283,6 +347,9 @@ class Hook:
         time.sleep(3)
         try: self._seed()
         except Exception as e: print('삼성전자 분석창 고리: 이어받기 실패(처음부터 쌓음)', type(e).__name__, flush=True)
+        with self.lk:                                    # 이어받기가 끝났으니 되풀이용 기록은 더 쌓지 않는다
+            self.stk.log = None
+            for b in self.fut.values(): b.log = None
         t_fx = 0.0; last_fx_n = -1
         while not self.stop:
             time.sleep(3 if now().hour >= 8 and now().hour < 20 else 10)

@@ -17,7 +17,7 @@
 받지 못한 값은 비운다(추정으로 채우지 않음 — 화면에 '확인 불가'). 비밀값은 환경변수로만 읽고 찍지 않는다. 주문·KRX 로그인 없음.
   python samsung/daily.py --sd _sd --docs docs/samsung/data [--backfill] [--only px,inv12,...] [--budget-min 20]
 """
-import argparse, csv, gzip, html as htmlmod, io, json, os, re, sys, time, urllib.parse
+import argparse, csv, gzip, html as htmlmod, io, json, math, os, re, sys, time, urllib.parse
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
@@ -76,6 +76,14 @@ class Table:
         self.changed += ch
 
     def dates(self): return sorted(self.R)
+
+    def drop_today(self, before_hour):
+        """오늘 줄은 그 값이 확정되는 시각 전이면 지운다(장중 부분 값·0 이 확정치처럼 보이지 않게, 2026-12-24)"""
+        if now().hour >= before_hour: return 0
+        t = now().date().isoformat(); ks = [k for k in self.R if (k[0] if isinstance(k, tuple) else k) == t]
+        for k in ks: del self.R[k]
+        if ks: log(f'  오늘({t}) 미완성 줄 {len(ks)}개는 넣지 않음({before_hour}시 뒤 확정)')
+        return len(ks)
 
     def save(self):
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
@@ -140,7 +148,10 @@ def src_short(k, sd, backfill, short_hist=None):
     have = [d for d in T.dates() if T.R[d].get('s_qty')]
     hi = d8(now().date()); lo = '20160101' if backfill or not have else d8(p8(have[-1].replace('-', '')) - timedelta(days=12))
     out, calls = kis_pages(k, 'short', hi, lo, 60 if backfill else 2) if k else ({}, 0)
-    for d, v in out.items(): T.put(iso(d), v)
+    for d, v in out.items():
+        if d == hi and not v.get('s_qty'): continue             # 오늘 공매도가 0 으로 오는 것은 아직 집계 전(확정은 저녁)
+        T.put(iso(d), v)
+    T.drop_today(18)
     # 잔고: 저장소 data/short/balance(2026~) + 거래량 비중 확인용 data/short/trade, 필요하면 short-history 사본(2016~2025)
     n_b = 0
     for base in [os.path.join(ROOT, 'data', 'short')] + ([short_hist] if short_hist else []):
@@ -173,6 +184,7 @@ def src_simple(k, sd, src, backfill, name, lo0):
     if backfill and have:
         out2, c2 = kis_pages(k, src, d8(p8(have[0].replace('-', '')) - timedelta(days=1)), lo, 200); out.update(out2); calls += c2
     for d, v in out.items(): T.put(iso(d), v)
+    T.drop_today(18)                                            # 프로그램·대차·신용의 오늘 값은 장중에는 부분 값
     T.save(); log(f'  {name}: 호출 {calls} · 받은 날 {len(out)} · 가장 이른 {min(out) if out else None}')
     return {'calls': calls, 'oldest': min(out) if out else None}
 
@@ -353,9 +365,9 @@ def src_stkfut_kis(k, sd, backfill, state):
                 if dd == now().date().isoformat() and now().hour < 16: continue                      # 장중 부분 값은 넣지 않음
                 val = fnum(x.get('acml_tr_pbmn')); oi = fnum(x.get('hts_otst_stpl_qty') or x.get('otst_stpl_qty'))
                 v_ = fnum(x.get('acml_vol')); c_ = fnum(x.get('futs_prpr'))
-                if val is not None and v_ and c_:                                                   # 거래대금 단위(원·천원)를 명목 금액(계약 × 가격 × 10주)에 가까운 쪽으로
-                    nom = v_ * c_ * 10
-                    if abs(val * 1000 - nom) < abs(val - nom): val = val * 1000
+                if val and v_ and c_:                                                               # 거래대금 단위(원·천원·백만원)를 명목 금액(계약 × 가격 × 10주)에 가장 가까운 쪽으로 — 그래도 2배 넘게 다르면 비움
+                    nom = v_ * c_ * 10; val = min((val, val * 1000, val * 1e6), key=lambda x: abs(math.log(x / nom)))
+                    if not 0.5 <= val / nom <= 2: val = None
                 T.put(key, {'name': f'삼성전자 F {ym}', 'o': fnum(x.get('futs_oprc')), 'h': fnum(x.get('futs_hgpr')), 'l': fnum(x.get('futs_lwpr')), 'c': c_, 'chg': fnum(x.get('futs_prdy_vrss')),
                                 'v': v_, 'val': val, 'oi': oi, 'src': 'kis'}); got += 1; n_code += 1
             first = min(x['stck_bsop_date'] for x in rows); end = p8(first) - timedelta(days=1)
@@ -363,6 +375,7 @@ def src_stkfut_kis(k, sd, backfill, state):
         if n_code == 0: dead.add(code)
         else: dead.discard(code)
     state['sf_kis_dead'] = sorted(dead)[-30:]
+    T.drop_today(16)
     T.save(); log(f'  주식선물(한국투자 기간별시세): 호출 {calls} · 줄 {got} · 월물 {len(codes)}개(없는 월물 {len(dead)})')
     if calls and got == 0: NOTES.append('주식선물 일별(한국투자): 응답 없음 — 시장 구분 코드 확인 필요')
     return {'calls': calls, 'rows': got}
@@ -505,12 +518,35 @@ def col(rows, name, f=float):
 def ints(xs): return [int(x) if isinstance(x, float) and x.is_integer() else x for x in xs]
 
 
+# 한국투자 수정주가가 1995-03-11 하루에 +20.5% 뛰는 끊김(2026-12-24 확인: 그날 권리락을 두 번 반영한 것으로 보임. 네이버 일봉은 +2.5%, 당시 상·하한은 그보다 훨씬 좁음)
+# → 그 앞날의 가격에 1.17523(= 1595/1324 ÷ 1309/1277)을 곱하고 거래량은 나눠 잇는다. 원본 CSV(price.csv)는 받은 그대로 두고 화면용 묶음에서만 고친다.
+PX_ADJ = [('1995-03-11', 1.17523)]
+
+
+def px_adjusted(px):
+    out = []
+    for r in px:
+        f = 1.0
+        for d0, k in PX_ADJ:
+            if r['date'] < d0 and r.get('src') == 'kis': f *= k
+        if f != 1.0:
+            r = dict(r)
+            for c in 'ohlc':
+                if r.get(c): r[c] = str(round(float(r[c]) * f, 1))
+            if r.get('v'): r['v'] = str(round(float(r['v']) / f))
+        out.append(r)
+    return out
+
+
 def build_bundle(sd, docs):
     D = os.path.join(sd, 'daily'); b = {'code': CODE, 'name': NAME, 'built': now().strftime('%Y-%m-%d %H:%M:%S'), 'src': {}}
-    px = load_csv(os.path.join(D, 'price.csv'))
+    px = px_adjusted(load_csv(os.path.join(D, 'price.csv'))); b['px_adj'] = PX_ADJ
     b['px'] = {'d': [r['date'] for r in px], 'o': ints(col(px, 'o')), 'h': ints(col(px, 'h')), 'l': ints(col(px, 'l')), 'c': ints(col(px, 'c')), 'v': ints(col(px, 'v')), 'val': ints(col(px, 'val')),
                'v_un': ints(col(px, 'v_un')), 'v_nx': ints(col(px, 'v_nx')), 'c_un': ints(col(px, 'c_un')), 'c_nx': ints(col(px, 'c_nx')), 'src': [r.get('src') for r in px]}
     inv = load_csv(os.path.join(D, 'inv12.csv'))
+    if inv:
+        # 한국투자는 2005-10 앞날도 줄을 주지만 투자자 칸이 모두 0(그리고 날짜가 하루씩 밀려 있음) — 0 은 '자료 없음'이므로 화면 묶음에서는 뺀다(2026-12-24 확인)
+        nk = [k for k in inv[0].keys() if k.startswith('n_')]; inv = [r for r in inv if any(fnum(r.get(k)) for k in nk)]
     if inv:
         keys = [k for k in inv[0].keys() if k != 'date']
         b['inv'] = {'d': [r['date'] for r in inv], **{k: ints(col(inv, k)) for k in keys}}
@@ -519,12 +555,18 @@ def build_bundle(sd, docs):
         if rows:
             keys = [k for k in rows[0].keys() if k != 'date']; b[nm] = {'d': [r['date'] for r in rows], **{k: ints(col(rows, k)) for k in keys}}
     sf = load_csv(os.path.join(D, 'stkfut.csv'))
-    if sf: b['sf'] = {'cols': list(sf[0].keys()), 'rows': [[r.get(c, '') for c in sf[0].keys()] for r in sf]}
+    if sf:
+        b['sf'] = {'cols': list(sf[0].keys()), 'rows': [[r.get(c, '') for c in sf[0].keys()] for r in sf]}
+        # 근월물이 있는 첫 날 — 한국투자는 만기가 지난 월물을 주지 않아, 그 앞은 거의 거래되지 않은 먼 월물만 있다(베이시스·거래량으로 쓸 수 없음)
+        b['sf_front'] = min((r['date'] for r in sf if (fnum(r.get('v')) or 0) >= 10000), default=None)
     for nm, fn in (('k200', 'k200_fut.csv'), ('k200n', 'k200_futn.csv'), ('k200inv', 'k200_inv.csv'), ('kospi', 'kospi.csv'), ('kospiinv', 'kospi_inv.csv')):
         rows = load_csv(os.path.join(D, fn))
         if rows:
             keys = [k for k in rows[0].keys() if k != 'date']
             b[nm] = {'d': [r['date'] for r in rows], **{k: (ints(col(rows, k)) if k != 'cm' else [r.get(k) for r in rows]) for k in keys}}
+    # 코스피200 야간선물 종가 — vp-data 의 야간 일별은 2020-04(옛 유렉스 연계 야간장)에서 끝나므로, 새 야간장은 미국 선물옵션 판이 모으는 시간별 자료(fo/data/night_hourly.csv)의 마지막 값(06시 앞 체결)을 쓴다
+    nh = [r for r in load_csv(os.path.join(ROOT, 'fo', 'data', 'night_hourly.csv')) if (fnum(r.get('n_bars')) or 0) >= 300 and fnum(r.get('last_px'))]
+    if nh: b['k200nh'] = {'d': [r['date'] for r in nh], 'cm': ['20' + str(now().year)[2] + r['code'][3] + r['code'][4:6] for r in nh], 'day': col(nh, 'day_close'), 'c': col(nh, 'last_px'), 'pct': col(nh, 'last_pct'), 'n': ints(col(nh, 'n_bars')), 't': ints(col(nh, 'last_t'))}
     dart = load_csv(os.path.join(D, 'dart.csv'))
     if dart: b['dart'] = [[r['date'], r.get('report_nm'), r.get('flr_nm'), r.get('rm'), r.get('url')] for r in sorted(dart, key=lambda r: (r['date'], r.get('rcept_no', '')), reverse=True)]
     fin = load_csv(os.path.join(D, 'fin_q.csv'))

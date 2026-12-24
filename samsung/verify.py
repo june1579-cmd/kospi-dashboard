@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""삼성전자 분석창 — 자료 내용 자동 대조(2026-12-24 사용자 요청 "화면 확인 검증, 자료 내용 확인 검증, 시안성 평가 후 개선").
+
+매일 수집이 끝난 뒤(samsung-daily·samsung-intraday) 자료 가지의 값을 서로 다른 출처끼리 맞춰 보고 결과를 docs/samsung/data/verify.json 에 남긴다 → 웹판 「자료 검증」 표.
+  · 맞음(ok=true) / 다름(ok=false, 다른 날을 적음) / 확인 불가(ok=null, 이유를 적음) 세 가지로만 적는다. 값을 고치지 않는다(고치는 일은 daily.py·intraday.py).
+  · 바깥 대조는 로그인 없는 네이버 증권 공개 화면 2~3건뿐(실패하면 '확인 불가'). 한국투자·KRX 호출 없음, 주문·로그인 없음.
+  python samsung/verify.py --sd _sd --docs docs/samsung/data [--no-net]
+표준 라이브러리만 쓴다.
+"""
+import argparse, csv, glob, gzip, json, os, sys, urllib.request
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
+KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
+CODE = os.environ.get('SAM_CODE', '005930')
+UA = {'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1', 'Referer': 'https://m.stock.naver.com/', 'Accept': 'application/json'}
+SPLIT = '2018-05-04'                       # 액면분할(1:50) 재상장일
+C = []                                     # 검사 결과
+
+
+def log(*a): print(f'[{now():%H:%M:%S}]', *a, flush=True)
+def f(v):
+    try: return None if v in (None, '') else float(str(v).replace(',', ''))
+    except (TypeError, ValueError): return None
+def load(sd, name):
+    p = os.path.join(sd, 'daily', name + '.csv')
+    if not os.path.exists(p): return []
+    with open(p, encoding='utf-8', newline='') as fh: return list(csv.DictReader(fh))
+def won(x): return f'{x:,.0f}' if x is not None else '—'
+
+
+def add(grp, name, how, total, bad, unit='일', tol='', note='', ok=None, show=4, known=None):
+    """total 가운데 bad(설명 문자열 목록 — 날짜로 시작)이 다름. total 이 0 이면 확인 불가.
+    known = (판정 함수, 까닭): 이미 조사해 출처 쪽 값이 그런 것으로 확인한 날 — '다름'으로 세지 않고 따로 적는다(새로 생긴 문제가 묻히지 않게)"""
+    kn = [x for x in bad if known and known[0](x[:10])]; bad = [x for x in bad if x not in kn]
+    if kn: note = (note + ' · ' if note else '') + f'알려진 예외 {len(kn)}{unit}({", ".join(x[:10] for x in kn[-3:][::-1])}{" 등" if len(kn) > 3 else ""}): {known[1]}'
+    r = {'grp': grp, 'name': name, 'how': how, 'n': total, 'bad': len(bad), 'kn': len(kn), 'unit': unit, 'tol': tol, 'ex': bad[-show:][::-1], 'note': note}
+    r['ok'] = ok if ok is not None else (None if not total else not bad)
+    C.append(r); log(f"  {'✓' if r['ok'] else '확인 불가' if r['ok'] is None else '⚠'} {grp} · {name}: {total - len(bad)}/{total}{unit} {note} {r['ex'] if bad else ''}")
+    return r
+
+
+def net(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r: return json.loads(r.read().decode('utf-8'))
+
+
+def limit_of(d):
+    """그날의 가격제한폭(%) — 1995-04 앞은 가격대별 정액제라 넉넉히 8%"""
+    return 8 if d < '1995-04-01' else 6 if d < '1996-11-25' else 8 if d < '1998-03-02' else 12 if d < '1998-12-07' else 15 if d < '2015-06-15' else 30
+
+
+# ───────────────────────── 일별 ─────────────────────────
+def check_price(sd, use_net):
+    from samsung.daily import px_adjusted
+    raw = load(sd, 'price'); px = px_adjusted(raw); P = {r['date']: r for r in raw}
+    bad = []; dup = len(px) - len(P)
+    for r in px:
+        o, h, l, c = (f(r[k]) for k in 'ohlc')
+        if None in (o, h, l, c) or not (l <= min(o, c) + 1e-9 and max(o, c) <= h + 1e-9): bad.append(f"{r['date']} 시{won(o)} 고{won(h)} 저{won(l)} 종{won(c)}")
+    if dup: bad.append(f'같은 날짜 {dup}개 겹침')
+    add('일봉', '시·종가가 고가와 저가 사이', '1987~ 모든 일봉', len(px), bad)
+    bad = []; n = 0; prev = None
+    for r in px:
+        c = f(r['c'])
+        if prev and c:
+            n += 1; ch = (c / prev - 1) * 100; lim = limit_of(r['date']); tol = 100 / prev + 0.4          # 수정주가가 1원 단위로 반올림돼 생기는 차이
+            if abs(ch) > lim + tol: bad.append(f"{r['date']} {ch:+.1f}%(그때 제한 ±{lim}%)")
+        prev = c or prev
+    add('일봉', '하루 변화가 그때의 가격제한폭 안', '1995-03-11 수정주가 끊김을 이은 뒤', n, bad)
+    S = load(sd, 'short'); bad = []; n = 0
+    for r in S:
+        m, sh = f(r.get('mktcap')), f(r.get('list_shrs')); c = f((P.get(r['date']) or {}).get('c'))
+        if not m or not sh or not c: continue
+        n += 1; k = m / sh / (50 if r['date'] < SPLIT else 1)
+        if abs(k / c - 1) > 0.0006: bad.append(f"{r['date']} 일봉 {won(c)} · KRX {won(k)}")
+    add('일봉', '종가 = KRX 시가총액 ÷ 상장주식수', '한국투자 일봉 ↔ KRX 공매도 잔고 원본 파일(2016~)', n, bad)
+    bad = []; n = 0
+    for r in raw:
+        a, b, c = f(r.get('v_un')), f(r.get('v')), f(r.get('v_nx'))
+        if a is None or b is None or c is None: continue
+        n += 1
+        if abs(a - b - c) > 1: bad.append(f"{r['date']} 통합 {won(a)} · KRX+넥스트레이드 {won(b + c)}")
+    add('일봉', '통합 거래량 = KRX + 넥스트레이드', '2025-03 넥스트레이드 개장 뒤', n, bad)
+    if use_net:
+        try:
+            bad = []; n = 0
+            for p in (1, 2):
+                for x in net(f'https://m.stock.naver.com/api/stock/{CODE}/price?pageSize=60&page={p}'):
+                    r = P.get(str(x.get('localTradedAt'))[:10])
+                    if not r: continue
+                    n += 1; a, b = (f(x.get('openPrice')), f(x.get('accumulatedTradingVolume'))), (f(r['o']), f(r['v']))
+                    if a != b: bad.append(f"{r['date']} 네이버 시{won(a[0])} 거래량{won(a[1])} · 우리 {won(b[0])} {won(b[1])}")
+            add('일봉', '시가·거래량 = 네이버 증권', '바깥 대조(최근 약 120거래일). 네이버 종가는 시간외까지 친 값이라 비교하지 않음', n, bad)
+        except Exception as e: add('일봉', '시가·거래량 = 네이버 증권', '바깥 대조', 0, [], note='네이버 응답 없음 ' + type(e).__name__)
+    return P, [r['date'] for r in raw]
+
+
+def check_misc(sd, P, days):
+    last250 = days[-250:]
+    # 공매도 비중·잔고
+    S = load(sd, 'short'); bad = []; n = 0
+    for r in S[-750:]:
+        q, t, rt = f(r.get('s_qty')), f(r.get('total_vol')), f(r.get('s_rt'))
+        if q is None or not t or rt is None: continue
+        n += 1
+        if abs(q / t * 100 - rt) > 0.02: bad.append(f"{r['date']} 비중 {rt} · 계산 {q / t * 100:.2f}")
+    add('공매도', '비중 = 공매도 ÷ 거래량', '한국투자 공매도 일별(최근 3년)', n, bad)
+    bad = []; n = 0
+    for r in S[-750:]:
+        q, v, p = f(r.get('s_qty')), f(r.get('s_val')), P.get(r['date'])
+        if not q or not v or not p: continue
+        n += 1; a = v / q; lo, hi = f(p['l']), f(p['h'])
+        if not (lo * 0.985 <= a <= hi * 1.015): bad.append(f"{r['date']} 평균가 {won(a)} · 하루 {won(lo)}~{won(hi)}")
+    add('공매도', '평균 공매도 가격이 그날 고·저 안', '금액 ÷ 수량', n, bad)
+    # 대차 잔고 이어짐
+    L = load(sd, 'loan')[-251:]; bad = []; n = 0
+    for a, b in zip(L, L[1:]):
+        x = [f(a.get('l_bal')), f(b.get('l_new')), f(b.get('l_rdmp')), f(b.get('l_bal'))]
+        if None in x: continue
+        n += 1; d = x[3] - (x[0] + x[1] - x[2])
+        if abs(d) > x[3] * 0.001: bad.append(f"{b['date']} {d:+,.0f}주({d / x[3] * 100:+.2f}%)")
+    add('대차', '어제 잔고 + 신규 − 상환 = 오늘 잔고', '한국투자 대차 일별(최근 1년)', n, bad, tol='±0.1%', known=(lambda d: d in ('2026-01-02', '2026-05-06'), '출처 잔고가 신규·상환 합보다 0.3~0.6% 작음, 까닭 확인 불가'))
+    # 프로그램 순매수
+    G = load(sd, 'prog')[-250:]; bad = []; n = 0
+    for r in G:
+        x = [f(r.get('p_netv')), f(r.get('p_buyv')), f(r.get('p_selv'))]
+        if None in x: continue
+        n += 1
+        if abs(x[0] - (x[1] - x[2])) > max(2, abs(x[0]) * 1e-6): bad.append(f"{r['date']} {x[0] / 1e8:,.0f}억 · 매수−매도 {(x[1] - x[2]) / 1e8:,.0f}억")
+    add('프로그램', '순매수 금액 = 매수 − 매도', '한국투자 프로그램 일별(최근 1년)', n, bad)
+    # 빠진 날
+    lag = {'inv12': ('투자자별', '투자자 12구분', 1), 'short': ('공매도', '공매도 거래', 1), 'prog': ('프로그램', '프로그램 일별', 1), 'loan': ('대차', '대차', 3), 'credit': ('신용', '신용', 4), 'frgn_hold': ('외국인 보유', '외국인 보유율', 2)}
+    kv = {'short': 's_qty'}
+    for nm, (g, t, lg) in lag.items():
+        R = {r['date'] for r in load(sd, nm) if nm not in kv or r.get(kv[nm])}
+        if not R: add(g, '빠진 날 없음', t, 0, [], note='자료 없음'); continue
+        lo = min(R); want = [d for d in last250[:-lg] if d >= lo]; miss = [d for d in want if d not in R]
+        add(g, '빠진 날 없음', f'{t} — 최근 1년 거래일마다 줄이 있는지(마지막 {max(R)})', len(want), miss, known=(lambda d: nm == 'frgn_hold' and d[5:7] in ('03', '06', '09', '12') and int(d[8:]) >= 26, '분기 말 배당락 무렵 하루를 네이버가 주지 않음') if nm == 'frgn_hold' else None)
+
+
+# ───────────────────────── 하루치(틱·분봉) ─────────────────────────
+def check_days(sd, P):
+    SF = defaultdict(dict)
+    for r in load(sd, 'stkfut'): SF[r['date']][r['code']] = f(r.get('v'))
+    KF = {r['date']: f(r.get('v')) for r in load(sd, 'k200_fut')}
+    out = []; today = now().strftime('%Y-%m-%d')
+    for p in sorted(glob.glob(os.path.join(sd, 'd', '*.json.gz')))[-40:]:
+        d = os.path.basename(p)[:10]
+        try: j = json.load(gzip.open(p, 'rt', encoding='utf-8'))
+        except Exception as e: log('  하루치 못 읽음', d, type(e).__name__); continue
+        s = j.get('sum') or {}; ix = {c: i for i, c in enumerate(j.get('cols') or [])}; r = P.get(d) or {}
+        vbar = sum(b[ix['v']] or 0 for b in j['bars']); vpv = sum(v[0] for v in (j.get('vp') or {}).values()) if isinstance(j.get('vp'), dict) else sum(x[1] for x in (j.get('vp') or []))
+        off = f(r.get('v_un')); kc = None
+        i, x = ix['m'], ix['c']
+        reg = [b for b in j['bars'] if b[i] <= 15 * 60 + 30 and b[x]]
+        if reg: kc = reg[-1][x]
+        g = [y for y in (s.get('gaps') or []) if y[2] >= 1000]
+        o = {'d': d, 'vol': round(vbar), 'cum': s.get('cum'), 'off': off, 'cov': s.get('cov'), 'cov_bar': s.get('cov_bar'), 'vp': round(vpv), 'tick': s.get('tick_vol'), 'close': kc, 'off_close': f(r.get('c')), 'gaps': g, 'bars': len(j['bars']),
+             'match': s.get('match'), 'part': d == today and now().hour < 20}
+        sf = (j.get('fut') or {}).get('sf') or {}; c = max(sf, key=lambda q: sf[q].get('vol') or 0) if sf else None
+        if c: o['sf'] = {'c': c, 'vol': sf[c].get('vol'), 'cum': sf[c].get('cum'), 'off': SF.get(d, {}).get(c)}
+        kd = ((j.get('fut') or {}).get('kf') or {}).get('day')
+        if kd: o['kf'] = {'c': kd.get('code'), 'vol': kd.get('vol'), 'cum': kd.get('cum'), 'off': KF.get(d)}
+        iv = j.get('inv') or {}; o['inv'] = {k: len(iv.get(k) or []) for k in ('fg', 'pg', 'es')}
+        out.append(o)
+    full = [o for o in out if not o['part']]
+    bad = [f"{o['d']} {won(o['close'])} · 공식 {won(o['off_close'])}" for o in full if o['close'] and o['off_close'] and o['close'] != o['off_close']]
+    add('하루치(틱)', '15:30 종가 = KRX 공식 종가', '우리가 받은 체결 ↔ 일봉', sum(1 for o in full if o['close'] and o['off_close']), bad)
+    bad = [f"{o['d']} 누적 {won(o['cum'])} · 공식 {won(o['off'])}({o['cum'] / o['off'] * 100:.1f}%)" for o in full if o['cum'] and o['off'] and abs(o['cum'] / o['off'] - 1) > 0.02]
+    add('하루치(틱)', '누적 거래량 = 공식 통합 거래량', '실시간 누적 ↔ 일봉 통합 거래량', sum(1 for o in full if o['cum'] and o['off']), bad, tol='±2%', note='공식 값에는 장 끝난 뒤의 시간외·대량 매매가 더 들어가 보통 0~2% 큼')
+    bad = [f"{o['d']} 분봉 {won(o['vol'])} · 누적 {won(o['cum'])} — 빠진 구간 " + ', '.join(f"{a // 60:02d}:{a % 60:02d}~{b // 60:02d}:{b % 60:02d}({won(q)}주)" for a, b, q in o['gaps'][:3]) for o in full if o['cum'] and o['vol'] < o['cum'] * 0.99]
+    add('하루치(틱)', '분봉 거래량 합 = 누적 거래량', '60초 넘게 끊긴 구간은 분봉에 넣지 않으므로 그만큼 모자람', sum(1 for o in full if o['cum']), bad, tol='99% 이상')
+    bad = [f"{o['d']} 받은 체결 {(o['cov'] or 0) * 100:.1f}%" for o in full if o['cov'] is not None and o['cov'] < 0.95]
+    add('하루치(틱)', '매수·매도 구분이 되는 체결 95% 이상', '받은 체결 ÷ 누적 — 매물대·세력·체결강도는 이 몫만 센 값', sum(1 for o in full if o['cov'] is not None), bad)
+    return out
+
+
+def check_m1(sd, P):
+    """과거 1분봉(vp-data) — 하루 고·저가 일봉 안, 하루 거래량 합이 KRX 거래량보다 크지 않은지(최근 두 달 파일)"""
+    n = 0; bad = []; ratios = []
+    for p in sorted(glob.glob(os.path.join(sd, 'm1', '????-??.json.gz')))[-3:]:
+        try: days = json.load(gzip.open(p, 'rt', encoding='utf-8'))['days']
+        except Exception: continue
+        for d, rows in days.items():
+            r = P.get(d)
+            if not r or not rows: continue
+            n += 1; h, l, v = max(x[2] for x in rows), min(x[3] for x in rows), sum(x[5] or 0 for x in rows); H, L, V = f(r['h']), f(r['l']), f(r['v'])
+            if V: ratios.append(v / V)
+            if h > H or l < L or (V and v > V * 1.0005): bad.append(f'{d} 분봉 {won(l)}~{won(h)} · 일봉 {won(L)}~{won(H)} · 거래량 {v / V * 100:.0f}%')
+    ratios.sort()
+    add('과거 1분봉', '하루 고·저·거래량이 일봉 안', '09:00~15:19 정규장 1분봉(최근 세 달) ↔ KRX 일봉', n, bad, note=f'분봉 합 ÷ KRX 하루 거래량 가운데값 {ratios[len(ratios) // 2] * 100:.0f}%(나머지는 마감 동시호가)' if ratios else '')
+
+
+def check_fut(sd, P):
+    R = load(sd, 'stkfut'); bad = []; n = 0; bad2 = []; n2 = 0; by = defaultdict(list)
+    for r in R:
+        v, c, val = f(r.get('v')), f(r.get('c')), f(r.get('val'))
+        if v and c and val:
+            n += 1; k = val / (v * c * 10)
+            if not 0.85 <= k <= 1.15: bad.append(f"{r['date']} {r['code']} 거래대금 {val / 1e8:,.0f}억 · 계약×가격 {v * c * 10 / 1e8:,.0f}억")
+        if v and c: by[r['date']].append((v, r['code'], c))
+    add('주식선물', '거래대금 = 계약 × 가격 × 10주', '한국투자 주식선물 전 월물 일별', n, bad, '줄', '±15%')
+    for d, xs in sorted(by.items()):
+        s = f((P.get(d) or {}).get('c')); v, code, c = max(xs)
+        if not s or v < 10000: continue                               # 근월물이 있는 날만(2026-07-27~)
+        n2 += 1
+        if abs(c / s - 1) > 0.04: bad2.append(f'{d} {code} {won(c)} · 현물 {won(s)}({(c / s - 1) * 100:+.1f}%)')
+    add('주식선물', '근월물 종가가 현물과 4% 안', '선물 종가(15:45) ↔ KRX 종가(15:30)', n2, bad2, known=(lambda d: d == '2026-07-31', '현물 +26.8% 날 선물은 +20% 언저리에서 멈춤'))
+
+
+def check_more(sd, use_net):
+    D = load(sd, 'dart'); k = [r.get('rcept_no') for r in D]
+    add('공시', '접수번호 겹침 없음', 'OpenDART 공시 목록', len(k), [f'{x} 겹침' for x in sorted({y for y in k if k.count(y) > 1})] if len(k) != len(set(k)) else [], '건')
+    F = {r['date']: r for r in load(sd, 'fin_q') if r.get('fs') == 'CFS'}
+    if not use_net or not F: return
+    try:
+        fi = net(f'https://m.stock.naver.com/api/stock/{CODE}/finance/quarter')['financeInfo']; ts = fi['trTitleList']; rows = {r['title']: r['columns'] for r in fi['rowList']}
+        cum = lambda y, q, key: f((F.get(f'{y}-Q{q}') or {}).get(key))
+        bad = []; n = 0
+        for t in ts:
+            if t.get('isConsensus') == 'Y': continue
+            y, m = t['title'].split('.')[:2]; q = int(m) // 3
+            for nm, key in (('매출액', 'sales'), ('영업이익', 'op'), ('당기순이익', 'ni')):
+                nv = f((rows.get(nm, {}).get(t['key']) or {}).get('value')); v = cum(y, q, key)
+                if q == 4:
+                    a, b = cum(y, 4, key), cum(y, 3, key + '_cum'); v = a - b if a is not None and b is not None else None
+                if nv is None or v is None: continue
+                n += 1
+                if abs(v / 1e8 - nv) > max(1.5, abs(nv) * 0.001): bad.append(f"{t['title']} {nm} 우리 {v / 1e8:,.0f}억 · 네이버 {nv:,.0f}억")
+        add('실적', '분기 매출·영업이익·순이익 = 네이버 증권', 'OpenDART 연결 재무 ↔ 바깥 대조', n, bad, '칸')
+    except Exception as e: add('실적', '분기 매출·영업이익·순이익 = 네이버 증권', '바깥 대조', 0, [], '칸', note='네이버 응답 없음 ' + type(e).__name__)
+
+
+def check_investors(sd, P):
+    """투자자 12구분(칸: n_* 순매수, g_* 매수+매도 — 백만원) — KRX 기준 값"""
+    R = load(sd, 'inv12')
+    if not R: add('투자자별', '순매수 합계 0', '한국투자 투자자 12구분', 0, [], note='자료 없음'); return
+    N = [c for c in R[0] if c.startswith('n_')]; G = [c for c in R[0] if c.startswith('g_')]
+    R = [r for r in R if any(f(r[c]) for c in N)]                      # 2005-10 앞은 투자자 칸이 모두 0(자료 없음)
+    b0, b1, b2 = [], [], []; n1 = n2 = 0
+    for r in R:
+        t = sum(f(r[c]) or 0 for c in N)
+        if abs(t) > 6: b0.append(f"{r['date']} 합 {t:,.0f}백만원")
+        val = f(r.get('val'))
+        if val:
+            n1 += 1; k = sum(f(r[c]) or 0 for c in G) / 2 / (val / 1e6)
+            if abs(k - 1) > 0.002: b1.append(f"{r['date']} {k * 100:.2f}%")
+        c, p = f(r.get('c')), f((P.get(r['date']) or {}).get('c'))
+        if c and p:
+            n2 += 1
+            if c != p and abs(c / p - 50) > 0.01: b2.append(f"{r['date']} {won(c)} · 일봉 {won(p)}")
+    old = lambda d: d < '2009-01-01'
+    add('투자자별', '모든 투자자의 순매수 합계 0', f"한국투자 투자자 12구분 확정치({R[0]['date']}~)", len(R), b0, tol='±6백만원(반올림)', known=(old, '2005~2008년 출처 값이 조금 어긋남'))
+    add('투자자별', '(매수 + 매도) ÷ 2 = 하루 거래대금', '투자자별 금액 ↔ KRX 거래대금', n1, b1, tol='±0.2%', known=(lambda d: old(d) or d == '2022-08-08', '출처 값이 1.4%(2022-08-08)~27%(2005~2008년 몇 날) 모자람'))
+    add('투자자별', '투자자별 자료의 종가 = 일봉 종가', '다른 조회로 받은 같은 날 값', n2, b2)
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--sd', required=True); ap.add_argument('--docs', default=None); ap.add_argument('--no-net', action='store_true')
+    A = ap.parse_args(); use_net = not A.no_net
+    log('자료 대조 시작'); P, days = check_price(A.sd, use_net)
+    for fn in (lambda: check_investors(A.sd, P), lambda: check_misc(A.sd, P, days), lambda: check_fut(A.sd, P), lambda: check_m1(A.sd, P), lambda: check_more(A.sd, use_net)):
+        try: fn()
+        except Exception as e:
+            import traceback; traceback.print_exc(); C.append({'grp': '검사', 'name': '검사 도중 오류', 'how': '', 'n': 0, 'bad': 0, 'ok': None, 'ex': [], 'note': type(e).__name__, 'unit': '', 'tol': ''})
+    try: dd = check_days(A.sd, P)
+    except Exception as e:
+        import traceback; traceback.print_exc(); dd = []; C.append({'grp': '하루치(틱)', 'name': '검사 도중 오류', 'how': '', 'n': 0, 'bad': 0, 'ok': None, 'ex': [], 'note': type(e).__name__, 'unit': '', 'tol': ''})
+    out = {'built': now().strftime('%Y-%m-%d %H:%M:%S'), 'ok': sum(1 for c in C if c['ok']), 'warn': sum(1 for c in C if c['ok'] is False), 'na': sum(1 for c in C if c['ok'] is None), 'checks': C, 'days': dd}
+    if A.docs:
+        os.makedirs(A.docs, exist_ok=True)
+        with open(os.path.join(A.docs, 'verify.json'), 'w', encoding='utf-8') as fh: json.dump(out, fh, ensure_ascii=False, separators=(',', ':'))
+    log(f"끝 — 맞음 {out['ok']} · 다름 {out['warn']} · 확인 불가 {out['na']} · 하루치 {len(dd)}일")
+    return 0
+
+
+if __name__ == '__main__': sys.exit(main())

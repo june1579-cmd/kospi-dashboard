@@ -6,6 +6,8 @@
 #   · 2026-12-24 사용자 요청 "과거 큰폭의 하락시 공통 특이점, 상승 공통 특이점 분단위 분석" — 수집 뒤 samsung/events.py 가 급락·급등 공통점을 다시 계산한다
 #     (하루 ±5% · 장중 30분 ±3% · 시가 갭 ±3%, 표본 밖 검증 + 등급, 실시간 '지금 닮은 정도'의 조건). 저장소 자료 가지만 읽고 바깥 호출은 없다(약 1분). 결과 = samsung-data 의 ev/events.json.gz.
 #     손으로 only=ev 를 주면 수집 없이 이 계산만 한다. 이 단계가 실패해도 일별 수집 결과는 그대로 저장된다.
+#   · 2026-12-24 사용자 요청 "화면 확인 검증, 자료 내용 확인 검증, 시안성 평가 후 개선" — 맨 끝에 samsung/verify.py 가 자료를 서로 다른 출처끼리 맞춰 보고
+#     docs/samsung/data/verify.json 에 남긴다(맞음·다름·확인 불가, 네이버 공개 화면 3건만 더 봄). 손으로 only=vf 를 주면 이것만 한다.
 name: samsung-daily
 run-name: ${{ github.event.inputs.backfill == 'yes' && format('{0} · 뒤로 채우기', github.workflow) || github.workflow }}
 on:
@@ -15,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       backfill: {description: '과거 전체 뒤로 채우기(yes — 처음 한 번, 한국투자 호출 수백 건)', default: ''}
-      only: {description: '골라 받기(px,inv12,short,loan,credit,prog,frgn,k200,sf,dart,fin,news,ev — 비우면 전부, ev = 급락·급등 공통점 계산만)', default: ''}
+      only: {description: '골라 받기(px,inv12,short,loan,credit,prog,frgn,k200,sf,sfk,dart,fin,news,ev,vf — 비우면 전부, ev = 급락·급등 공통점 계산, vf = 자료 대조만)', default: ''}
       budget: {description: '시간 예산(분)', default: '25'}
       short_history: {description: '공매도 잔고 10년치(short-history 가지)도 읽기(yes — 뒤로 채우기 때 한 번)', default: ''}
 permissions:
@@ -50,7 +52,7 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -q requests==2.34.2
       - name: 수집 → 자료 가지·웹판 요약
-        if: ${{ github.event.inputs.only != 'ev' }}
+        if: ${{ github.event.inputs.only != 'ev' && github.event.inputs.only != 'vf' }}
         env:
           KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
           KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
@@ -60,7 +62,8 @@ jobs:
         run: |
           ARGS="--sd _sd --docs docs/samsung/data --budget-min ${{ github.event.inputs.budget || '25' }}"
           [ "${{ github.event.inputs.backfill }}" = yes ] && ARGS="$ARGS --backfill"
-          ONLY=$(echo "${{ github.event.inputs.only }}" | tr ',' '\n' | grep -v '^ev$' | paste -sd, -)
+          ONLY=$(echo "${{ github.event.inputs.only }}" | tr ',' '\n' | grep -v -E '^(ev|vf)$' | paste -sd, -)
+          [ -n "${{ github.event.inputs.only }}" ] && [ -z "$ONLY" ] && { echo "수집은 건너뜀(ev·vf 만)"; exit 0; }
           [ -n "$ONLY" ] && ARGS="$ARGS --only $ONLY"
           [ -d _sh/data/short ] && ARGS="$ARGS --short-history _sh/data/short"
           python samsung/daily.py $ARGS
@@ -80,6 +83,10 @@ jobs:
           pip install -q numpy==2.2.6
           python samsung/events.py --sd _sd --vp _br/vp-data --reach _br/reach-bars --flow _br/intraday-flow --root . --docs docs/samsung/data
           rm -rf _br
+      - name: 자료 대조(서로 다른 출처끼리 맞춰 보기 → verify.json)
+        if: ${{ always() }}
+        continue-on-error: true
+        run: python samsung/verify.py --sd _sd --docs docs/samsung/data
       - name: 자료 가지 저장(samsung-data)
         if: ${{ always() }}
         env:
@@ -93,7 +100,7 @@ jobs:
           git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "삼성전자 분석창 자료 $(date '+%F %H:%M')"
           for i in 1 2 3; do git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:samsung-data && { echo "올림"; exit 0; } || sleep 8; done
           echo "::warning::samsung-data 가지에 못 올림"
-      - name: 웹판 요약 저장(main — docs/samsung/data/summary.json)
+      - name: 웹판 요약 저장(main — docs/samsung/data 의 summary·ev_summary·verify.json)
         if: ${{ always() }}
         run: |
           git config user.name dashboard-bot; git config user.email dashboard-bot@users.noreply.github.com

@@ -130,7 +130,7 @@ def load_fx(rel, date, date2=None):
 
 def load_inv(rel, date, code):
     """투자자별 조회 원문(samsung/hook.py 기록) → {'fg': [(time, dict)], 'pg': (time, rows), 'es': (time, rows), 'fn': (time, dict)} + parquet 용 줄"""
-    inv = {'fg': [], 'pg': None, 'es': None, 'fn': None}; rows = []
+    inv = {'fg': [], 'pg': None, 'es': None, 'fn': None}; rows = []; pgd = {}; pg_at = None
     for p in sorted(glob.glob(os.path.join(rel, f'inv_{date}_*.csv.gz'))):
         for line in read_gz_lines(p):
             f = line.split(',', 4)
@@ -141,24 +141,63 @@ def load_inv(rel, date, code):
             try: v = json.loads(js)
             except ValueError: continue
             if part == 'fg': inv['fg'].append((t, v))
-            elif part in ('pg', 'es', 'fn'): inv[part] = (t, v)
+            elif part == 'pg':                              # 한 번 조회에 최근 30줄(1~2분)만 오므로 조회마다 온 줄을 시각(HHMMSS)으로 이어 붙인다
+                pg_at = t
+                for x in v if isinstance(v, list) else []:
+                    if x.get('bsop_hour'): pgd[str(x['bsop_hour']).zfill(6)] = x
+            elif part in ('es', 'fn'): inv[part] = (t, v)
+    if pgd: inv['pg'] = (pg_at, [pgd[h] for h in sorted(pgd)])
     inv['fg'].sort(key=lambda x: x[0])
     log('  투자자별 조회 기록', {k: (len(v) if isinstance(v, list) else (1 if v else 0)) for k, v in inv.items()}, '· 전체 줄', len(rows))
     return inv, rows
 
 
 # ───────────────────────── 계산 ─────────────────────────
+# 거래가 없는 정해진 시간(프리마켓 끝~개장, 마감 동시호가, 장 마감~애프터마켓) — 이 사이가 비어 있는 것은 끊김이 아니다
+HALTS = ((8 * 3600 + 49 * 60 + 30, 9 * 3600), (15 * 3600 + 19 * 60 + 30, 15 * 3600 + 30 * 60), (15 * 3600 + 30 * 60, 15 * 3600 + 40 * 60))
+GAP_S = 60                  # 이보다 오래 비면 기록이 끊긴 것으로 보고 어느 분에도 넣지 않는다(빠진 구간으로 따로 적음)
+
+
+def traded_gap(a, b):
+    """두 체결 사이에서 거래가 열려 있던 시간(초) — 정해진 쉬는 시간은 뺀다"""
+    g = b - a
+    for h0, h1 in HALTS: g -= max(0, min(b, h1) - max(a, h0))
+    return g
+
+
+def missed(prev_cum, prev_t, cum, q, t, fut=False):
+    """앞 체결과 이 체결 사이에 받지 못한 체결량 → (이 분에 넣을 양, 끊긴 구간의 양). 체결마다 함께 오는 누적 거래량으로 정확히 안다(값을 지어내지 않음)"""
+    if cum is None or prev_cum is None: return 0.0, 0.0
+    m = cum - prev_cum - q
+    if m <= 0: return 0.0, 0.0
+    return (m, 0.0) if (t - prev_t if fut else traded_gap(prev_t, t)) <= GAP_S else (0.0, m)          # 선물은 낮에 쉬는 시간이 없다
+
+
 def bars_from_trades(trades):
-    B = {}
-    for ms, t, p, q, side, cum, *_ in trades:
+    """분 → [시, 고, 저, 종, 거래량, 매수 체결, 매도 체결, 거래대금, 건수] 와 수집 상태.
+    거래량은 받은 체결의 합이 아니라 누적 거래량의 차이(2026-12-24): 웹소켓이 놓친 체결도 누적에는 들어 있어 거래소 값과 맞는다(놓친 만큼은 매수·매도 '구분 없음').
+    60초 넘게 끊긴 구간의 양은 어느 분 것인지 알 수 없어 분봉에 넣지 않고 gaps 에 적는다."""
+    B = {}; cap = rest = 0.0; gaps = []; pc = pt = None
+    has = all(x[5] is not None for x in trades)
+    for ms, t, p, q, side, cum, *_ in (sorted(trades, key=lambda x: (x[5], x[0])) if has else trades):
+        add = 0.0
+        if has:
+            if pc is None:
+                if cum - q > 0: gaps.append([D_FROM, t // 60, ival(cum - q)])          # 첫 체결 앞에 이미 쌓인 양(기록을 늦게 시작한 날)
+            else:
+                add, lost = missed(pc, pt, cum, q, t)
+                if lost > 0: gaps.append([pt // 60, t // 60, ival(lost)])
+            pc, pt = cum, t
         m = t // 60
         if not (D_FROM <= m < D_TO + 1): continue
         b = B.get(m)
         if b is None: b = B[m] = [p, p, p, p, 0.0, 0.0, 0.0, 0.0, 0]
-        b[1] = max(b[1], p); b[2] = min(b[2], p); b[3] = p; b[4] += q; b[7] += p * q; b[8] += 1
+        b[1] = max(b[1], p); b[2] = min(b[2], p); b[3] = p; b[4] += q + add; b[7] += p * (q + add); b[8] += 1; cap += q; rest += add
         if side == '1': b[5] += q
         elif side == '5': b[6] += q
-    return B
+    lost = sum(g[2] for g in gaps)
+    return B, {'tick_vol': ival(cap), 'rest': ival(rest), 'lost': ival(lost), 'cum': ival(pc) if pc is not None else None, 'gaps': [g for g in gaps if g[2] >= 1000],
+               'cov': round(cap / pc, 4) if pc else None, 'cov_bar': round((cap + rest) / pc, 4) if pc else None}
 
 
 def replay_force(trades, books, th, code):
@@ -213,12 +252,12 @@ def inv_series(inv):
         b5 = [[v.get(f'shnu_mbcr_name{i}'), fnum(v.get(f'total_shnu_qty{i}')), v.get(f'shnu_mbcr_glob_yn_{i}')] for i in range(1, 6) if v.get(f'shnu_mbcr_name{i}')]
         out['fg'].append([t, fnum(v.get('glob_ntby_qty')), fnum(v.get('glob_total_shnu_qty')), fnum(v.get('glob_total_seln_qty')), s5, b5])
     if inv.get('pg'):
-        t, rows = inv['pg']
-        for x in rows or []:
+        t, rows = inv['pg']; per = {}
+        for x in rows or []:                                # 분마다 마지막 줄 하나
             h = str(x.get('bsop_hour') or '')
             if len(h) < 4: continue
-            out['pg'].append([f'{h[:2]}:{h[2:4]}', fnum(x.get('whol_smtn_ntby_qty')), fnum(x.get('whol_smtn_ntby_tr_pbmn')), fnum(x.get('whol_smtn_shnu_vol')), fnum(x.get('whol_smtn_seln_vol')), fnum(x.get('acml_vol'))])
-        out['pg'].sort(key=lambda r: r[0]); out['pg_at'] = t
+            per[f'{h[:2]}:{h[2:4]}'] = [f'{h[:2]}:{h[2:4]}', fnum(x.get('whol_smtn_ntby_qty')), fnum(x.get('whol_smtn_ntby_tr_pbmn')), fnum(x.get('whol_smtn_shnu_vol')), fnum(x.get('whol_smtn_seln_vol')), fnum(x.get('acml_vol'))]
+        out['pg'] = [per[k] for k in sorted(per)]; out['pg_at'] = t
     if inv.get('es'):
         t, rows = inv['es']
         for x in rows or []:
@@ -239,7 +278,8 @@ def allocate(points, B, lo_min=9 * 60, hi_min=15 * 60 + 30):
     prev_t, prev_v = lo_min * 60, 0.0
     for t, v in pts:
         if t <= prev_t: prev_v = v; continue
-        d = v - prev_v; mins = [m for m in range(prev_t // 60, min(t // 60, hi_min) + 1) if lo_min <= m <= hi_min]
+        d = v - prev_v; m0 = prev_t // 60 + (1 if prev_t % 60 >= 50 else 0)          # 앞 점이 그 분의 끝이면 다음 분부터
+        mins = [m for m in range(m0, min(t // 60, hi_min) + 1) if lo_min <= m <= hi_min]
         if mins:
             w = [B[m][4] if m in B else 0.0 for m in mins]; sw = sum(w)
             for m, wi in zip(mins, w): out[m] += d * (wi / sw if sw > 0 else 1.0 / len(mins))
@@ -257,7 +297,7 @@ def split_series(B, ivs, fin):
     if fin and fin.get('frgn') is not None: es_pts_f.append((15 * 60 * 60 + 30 * 60, fin['frgn']))
     if fin and fin.get('orgn') is not None: es_pts_o.append((15 * 60 * 60 + 30 * 60, fin['orgn']))
     frg = allocate(es_pts_f, B); org = allocate(es_pts_o, B)
-    pg_pts = [(hms(h.replace(':', '') + '00'), q) for h, q, *_ in ivs['pg'] if q is not None]
+    pg_pts = [(hms(h.replace(':', '') + '59'), q) for h, q, *_ in ivs['pg'] if q is not None]      # 그 분의 마지막 값
     prog = allocate(pg_pts, B)
     scale = {}
     for k, arr in (('frg', frg), ('org', org)):
@@ -272,16 +312,18 @@ def split_series(B, ivs, fin):
 def fut_bars(fx):
     out = {'sf': {}, 'kf': {}}
     for key, o in fx.items():
-        B = {}; last_oi = None
-        for ms, t, p, q, cum, cv, oi, op, hi, lo in o['rows']:
+        B = {}; last_oi = None; pc = pt = None; lost = 0.0
+        for ms, t, p, q, cum, cv, oi, op, hi, lo in sorted(o['rows'], key=lambda x: (x[4] if x[4] is not None else 0, x[1], x[0])):
+            add, l_ = missed(pc, pt, cum, q, t, True) if pc is not None else (0.0, max(0.0, (cum or 0) - q))      # 거래량 = 누적 계약 수의 차이(놓친 체결 포함)
+            lost += l_; pc, pt = (cum if cum is not None else pc), t
             m = t // 60; b = B.get(m)
             if b is None: b = B[m] = [p, p, p, p, 0.0, oi, 0]
-            b[1] = max(b[1], p); b[2] = min(b[2], p); b[3] = p; b[4] += q; b[5] = oi if oi is not None else b[5]; b[6] += 1
+            b[1] = max(b[1], p); b[2] = min(b[2], p); b[3] = p; b[4] += q + add; b[5] = oi if oi is not None else b[5]; b[6] += 1
             last_oi = oi if oi is not None else last_oi
         rows = [[m] + [ival(x) for x in v] for m, v in sorted(B.items())]
         last = o['rows'][-1] if o['rows'] else None
         item = {'code': o['code'], 'tr': o['tr'], 'bars': rows, 'n': len(o['rows']), 'vol': ival(sum(v[4] for v in B.values())), 'oi': ival(last_oi) if last_oi is not None else None,
-                'last': [last[1], ival(last[2]), ival(last[4])] if last else None}
+                'cum': ival(pc) if pc is not None else None, 'lost': ival(lost), 'last': [last[1], ival(last[2]), ival(last[4])] if last else None}
         if o['code'].startswith(SF_PREFIX): out['sf'][o['code']] = item
         else: out['kf']['night' if key[0] == 'N' else 'day'] = item
     return out
@@ -334,7 +376,7 @@ def process(date, rel, sd, pq, th, code=CODE):
     inv, inv_rows = load_inv(rel, date, code)
     if not trades and not fx:
         log('  처리할 기록 없음'); return None
-    B = bars_from_trades(trades)
+    B, cov = bars_from_trades(trades)
     per_min, S_, summ = replay_force(trades, books, th, code) if trades else ({}, None, {})
     ivs = inv_series(inv)
     split = split_series(B, ivs, ivs.get('fn')) if trades else None
@@ -358,10 +400,12 @@ def process(date, rel, sd, pq, th, code=CODE):
            'n': sum(b[8] for b in B.values()), 'reg_vol': ival(sum(b[4] for b in reg)), 'open': ival(reg[0][0]) if reg else None, 'high': ival(max(b[1] for b in reg)) if reg else None,
            'low': ival(min(b[2] for b in reg)) if reg else None, 'close': ival(reg[-1][3]) if reg else None, 'first_t': trades[0][1] if trades else None, 'last_t': trades[-1][1] if trades else None}
     if tot['vol']: tot['vwap'] = round(tot['val'] / tot['vol'], 1)
+    tot.update(cov)
+    log(f"  거래량 {tot['vol']:,}(누적 차이) · 받은 체결 {cov['tick_vol']:,}({(cov['cov'] or 0) * 100:.1f}%) · 놓친 체결 {cov['rest']:,} · 끊긴 구간 {cov['lost']:,} {cov['gaps']}")
     day = {'date': date, 'code': code, 'built': now().strftime('%Y-%m-%d %H:%M:%S'), 'jobs': jobs, 'th': th, 'force': summ,
            'cols': ['m', 'o', 'h', 'l', 'c', 'v', 'bv', 'sv', 'val', 'n', 'big_b', 'big_s', 'nb', 'ns', 'fl', 'tr', 'mid'],
            'bars': bars, 'vp_cols': ['p', 'v', 'bv', 'sv', 'fb', 'fs'], 'vp': vp, 'blocks': blocks, 'sum': tot, 'inv': ivs, 'split': split, 'fut': fut_bars(fx),
-           'note': '거래량·매수/매도 체결·세력·매물대는 받은 체결·호가 그대로 센 값. split 의 투자자별 분 안분은 추정(출처 표기). 받지 못한 값은 null. 투자 권유 아님.'}
+           'note': '거래량은 누적 거래량의 차이(웹소켓이 놓친 체결 포함 — 그만큼은 매수·매도 구분 없음), 매수/매도 체결·세력·매물대는 받은 체결·호가 그대로 센 값. 60초 넘게 끊긴 구간은 sum.gaps 에만 적음. split 의 투자자별 분 안분은 추정(출처 표기). 받지 못한 값은 null. 투자 권유 아님.'}
     sz = write_gz_json(os.path.join(sd, 'd', f'{date}.json.gz'), day)
     tk = {'date': date, 'code': code, 'n': len(trades), 'cols': ['t', 'p', 'q', 's', 'cum'],
           't': [x[1] for x in trades], 'p': [ival(x[2]) for x in trades], 'q': [ival(x[3]) for x in trades], 's': [x[4] for x in trades], 'cum': [ival(x[5]) if x[5] is not None else None for x in trades]}
@@ -372,7 +416,7 @@ def process(date, rel, sd, pq, th, code=CODE):
     try: days = json.load(open(ip, encoding='utf-8'))
     except Exception: days = {'code': code, 'days': []}
     days['days'] = [x for x in days.get('days') or [] if x.get('date') != date]
-    days['days'].append({'date': date, 'ticks': len(trades), 'books': len(books), 'vol': tot['vol'], 'close': tot['close'], 'bars': len(bars), 'fx': {k: len(v['rows']) for k, v in fx.items()},
+    days['days'].append({'date': date, 'ticks': len(trades), 'books': len(books), 'vol': tot['vol'], 'close': tot['close'], 'bars': len(bars), 'cov': cov['cov'], 'cov_bar': cov['cov_bar'], 'cum': cov['cum'], 'gaps': cov['gaps'], 'first_m': bars[0][0] if bars else None, 'last_m': bars[-1][0] if bars else None, 'match': summ.get('match'), 'fx': {k: len(v['rows']) for k, v in fx.items()},
                          'inv': {k: (len(v) if isinstance(v, list) else (1 if v else 0)) for k, v in inv.items()}, 'built': day['built'], 'd_kb': round(sz / 1024), 't_kb': round(sz2 / 1024), 'pq': sorted(pqs)})
     days['days'].sort(key=lambda x: x['date']); days['updated'] = day['built']
     json.dump(days, open(ip, 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
