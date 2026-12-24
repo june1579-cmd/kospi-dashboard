@@ -102,7 +102,15 @@ def kis_pages(k, src, hi, lo, max_calls):
     if src == 'credit': cur = d8(p8(hi) + timedelta(days=4))
     while calls < max_calls and not over():
         rows, ok, full = _call(k, src, CODE, cur, lo); calls += 1; CALLS['kis'] += 1
-        if not ok or not rows: break
+        if not ok or not rows:
+            if calls == 1:
+                log(f'  {src}: 첫 호출에 줄 없음(ok={ok}) · 기준일 {cur} — 마지막 응답 {str(getattr(k, "last_err", ""))[:120]}')
+                if src in ('inv', 'credit', 'prog') and not over():          # 기준일을 전 거래일로 물려 한 번 더(오늘 날짜를 아직 안 받을 때)
+                    cur2 = d8(p8(cur) - timedelta(days=1)); rows, ok, full = _call(k, src, CODE, cur2, lo); calls += 1; CALLS['kis'] += 1
+                    if ok and rows: cur = cur2
+                    else: log(f'  {src}: 전 거래일 {cur2} 기준으로도 없음(ok={ok})'); break
+                else: break
+            else: break
         for d, v, _c in rows: out.setdefault(d, {}).update({kk: vv for kk, vv in v.items() if vv is not None})
         first = min(d for d, _v, _c in rows)
         if first <= lo or len(rows) < full: break
@@ -159,7 +167,7 @@ def src_simple(k, sd, src, backfill, name, lo0):
     T = Table(os.path.join(sd, 'daily', f'{name}.csv'), ['date'])
     have = T.dates(); hi = d8(now().date())
     lo = lo0 if backfill or not have else d8(p8(have[-1].replace('-', '')) - timedelta(days=12))
-    out, calls = kis_pages(k, src, hi, lo, 120 if backfill else 2)
+    out, calls = kis_pages(k, src, hi, lo, 200 if backfill else 2)
     for d, v in out.items(): T.put(iso(d), v)
     T.save(); log(f'  {name}: 호출 {calls} · 받은 날 {len(out)} · 가장 이른 {min(out) if out else None}')
     return {'calls': calls, 'oldest': min(out) if out else None}
@@ -226,7 +234,7 @@ def src_frgn(sd, backfill):
     """외국인 보유율·외국인/기관/개인 순매수 수량(네이버 증권 모바일 API trend — bizdate 로 앞날짜로 넘김). 종가·거래량은 네이버 기준(KRX 공식과 다를 수 있어 참고용)"""
     T = Table(os.path.join(sd, 'daily', 'frgn_hold.csv'), ['date', 'hold_rate', 'frg_net', 'ins_net', 'ind_net', 'close_nv', 'vol_nv'])
     s = requests.Session(); s.headers.update({'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1', 'Referer': 'https://m.stock.naver.com/', 'Accept': 'application/json'})
-    have = T.dates(); pages = 60 if backfill or not have else 2; biz = ''; n = 0; first = None; stop_at = None if backfill or not have else have[-1]
+    have = T.dates(); pages = 110 if backfill or not have else 2; biz = ''; n = 0; first = None; stop_at = None if backfill or not have else have[-1]
     for _ in range(pages):
         if over(): break
         try:
@@ -287,7 +295,9 @@ def src_stkfut(sd, backfill, state):
             js = r.json() if r.status_code == 200 else {}
         except Exception as e: log('  주식선물', d, type(e).__name__); js = {}
         rows = js.get('OutBlock_1') or []
-        if rows and keys_seen is None: keys_seen = list(rows[0].keys()); log('  주식선물 칸:', keys_seen[:20])
+        if not rows and calls <= 2: log(f'  주식선물 {d} 응답: HTTP {getattr(r, "status_code", None)} · {str(js)[:160] if js else getattr(r, "text", "")[:160]}')
+        if rows and keys_seen is None: keys_seen = list(rows[0].keys()); log('  주식선물 칸:', keys_seen[:20], '· 첫 줄', {k_: rows[0][k_] for k_ in keys_seen[:8]})
+        if rows and calls <= 1: log('  주식선물 이름 보기:', sorted({str(x.get('ISU_NM') or x.get('PROD_NM') or '')[:12] for x in rows})[:30])
         for x in rows:
             nm = str(x.get('ISU_NM') or x.get('PROD_NM') or '')
             if NAME not in nm or '우' in nm.replace(NAME, ''): continue
@@ -332,6 +342,7 @@ def src_fin(k, sd):
             try:
                 r = k.get('/uapi/domestic-stock/v1/' + path, tr, {'FID_DIV_CLS_CODE': div, 'fid_cond_mrkt_div_code': 'J', 'fid_input_iscd': CODE}, tries=2); calls += 1; CALLS['kis'] += 1
             except Exception as e: log('  실적', nm, type(e).__name__); continue
+            if not r.get('output'): log(f'  실적 {nm}(div {div}) 응답: rt_cd {r.get("rt_cd")} · {str(r.get("msg1") or r)[:140]}')
             for x in (r.get('output') or []):
                 if not isinstance(x, dict) or not x.get('stac_yymm'): continue
                 ym = x['stac_yymm']; key = f'{ym[:4]}-{ym[4:6]}' + ('Q' if div == '1' else 'Y')
