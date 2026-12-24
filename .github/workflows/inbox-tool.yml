@@ -2,7 +2,8 @@
 # 모든 알림 글은 kakao_send.py 를 거쳐 웹판 알림함(잠금 관문 /__gate/inbox)으로 가고, 카카오톡은 정해 둔 종류만 간다. 이 워크플로는 그 길이 살아 있는지 본다.
 #  매일 07:53 KST  check — 알림함에 시험 글 넣기·다시 읽기 + 카카오 토큰 갱신 확인(카카오톡은 보내지 않음. 토큰이 연장되면 state/ 에 저장).
 #                  알림함이 고장이면 카카오톡 '멈출 위험' 한 통, 카카오 토큰이 고장이면 알림함에 '멈출 위험' 글 — 고장인 날 하루 한 번.
-#  손 실행          mode=paths(발송 경로 시험 — 시험 칸에만, 카카오톡 없음) · backfill(지난 글 채우기) · say(글 한 통)
+#                  같은 때 어제 저녁 모의투자 그날 결과·통과 글이 카카오톡으로 못 나갔는지 보고 보충(이미 나간 글은 다시 가지 않음).
+#  손 실행          mode=paths(발송 경로 시험 — 시험 칸에만, 카카오톡 없음) · backfill(지난 글 채우기) · say(글 한 통) · resend(모의투자 글 보충 — paper 워크플로가 발송 실패 때 부름)
 # KRX·한국투자를 부르지 않는다. 한 번에 30초쯤. 설명: SYSTEM.md '알림함' · ops/inbox_tool.py
 name: inbox-tool
 run-name: inbox-tool · ${{ github.event.inputs.mode || 'check' }}
@@ -11,7 +12,7 @@ on:
     - cron: '53 22 * * *'    # 07:53 KST 매일
   workflow_dispatch:
     inputs:
-      mode: {description: 'check · paths · backfill · say', default: 'check'}
+      mode: {description: 'check · paths · backfill · say · resend', default: 'check'}
       days: {description: 'backfill: 며칠 치', default: '14'}
       kind: {description: 'say: 종류[:세부]', default: ''}
       text: {description: 'say: 보낼 글', default: ''}
@@ -50,6 +51,7 @@ jobs:
             paths)    python ops/inbox_tool.py paths || rc=$? ;;
             backfill) python ops/inbox_tool.py backfill --days "$DAYS" || rc=$? ;;
             say)      python ops/inbox_tool.py say --kind "$KIND" --text "$TEXT" || rc=$? ;;
+            resend)   python ops/inbox_tool.py resend || rc=$? ;;
             *) echo "모르는 방식: $MODE"; rc=1 ;;
           esac
           echo "rc=$rc" >> "$GITHUB_OUTPUT"

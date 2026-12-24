@@ -16,14 +16,15 @@
        hit         관심 100칸에서 사용자가 종목마다 직접 켠 목표가·입출강도
      종류는 부르는 쪽이 밝힌 것만 친다: --kind 종류[:세부]  또는 글 첫 줄 '!종류[:세부]'(그 줄은 보내지 않음, 통마다 따로 붙일 수 있음).
      밝히지 않은 글은 보낸 워크플로 이름으로 알림함 칸(종류·판 이름)만 정하고 카카오톡은 보내지 않는다.
-  3 같은 글(같은 날·같은 곳)이 다시 오면 알림함에 다시 넣지 않고 카카오톡도 다시 보내지 않는다. 카카오톡은 하루 30통까지(넘으면 알림함에만).
+  3 같은 글(같은 날·같은 곳)이 다시 오면 알림함에 다시 넣지 않고, 이미 카카오톡으로 나간 글이면 다시 보내지 않는다(보내다 만 글은 다시 보냄).
+    --once 를 붙이면 날짜가 바뀌어도 같은 글로 본다(다음 날 아침 보충 발송용). 카카오톡은 하루 30통까지(넘으면 알림함에만).
 
 환경변수: KAKAO_REST_KEY, KAKAO_REFRESH_TOKEN (GitHub Secrets), 선택 KAKAO_CLIENT_SECRET, DASH_LINK(버튼 링크)
   알림함 열쇠는 KAKAO_REST_KEY 에서 한 방향(SHA-256)으로 만든다 — 관문 배포 워크플로(web-gate.yml)가 같은 값을 Worker 비밀값으로 넣어 둔다.
   NOTIFY_TEST=1 이면 시험: 알림함의 시험 칸(알림 창에 안 보임, 하루 뒤 사라짐)에만 넣고 카카오톡은 보내지 않는다.
 갱신 토큰 보관: 카카오가 새 refresh 토큰을 주면 state/kakao_token.json 에 REST 키로 만든 키로 암호화해 저장하고 다음 실행부터 그것을 쓴다(비밀값 수정 권한 없이도 연장).
   카카오톡을 보낼 글이 없으면 카카오에 아예 붙지 않는다(토큰도 건드리지 않음). 토큰이 끊기지 않게 하루 한 번 알림 경로 점검(inbox-tool.yml)이 갱신을 확인한다.
-사용: python kakao_send.py --file report/kakao.txt [--kind halt:stop] [--link https://...] [--button 글자] [--src 이름] [--sys 판 이름] [--dry]
+사용: python kakao_send.py --file report/kakao.txt [--kind halt:stop] [--once] [--link https://...] [--button 글자] [--src 이름] [--sys 판 이름] [--dry]
 끝 코드: 0 다 됨 · 2 카카오 토큰 갱신 실패 · 3 카카오톡 일부 실패 · 4 알림함에 넣지 못함(카카오톡은 됨 또는 대상 아님)
 로그: 알림함은 '알림함 200 …', 카카오톡은 전과 같이 '발송 200 …' — '발송' 줄 수가 곧 카카오톡 통수다.
 """
@@ -237,6 +238,7 @@ def main(argv=None):
     ap.add_argument('--kind', default='', help="종류[:세부] — 이 파일의 모든 통에(통 첫 줄 '!종류' 가 있으면 그것이 먼저). 카카오톡은 halt · paper:pass · paper:daily · hit 만")
     ap.add_argument('--src', default='', help='보낸 곳 이름(비우면 워크플로 이름)')
     ap.add_argument('--sys', default='', help='알림 창에 보일 판 이름(비우면 보낸 곳에 맞춰)')
+    ap.add_argument('--once', action='store_true', help='날짜가 바뀌어도 같은 글이면 다시 넣지도 보내지도 않음(날짜가 들어 있는 글의 보충 발송용 — 모의투자 매일 결과·통과)')
     ap.add_argument('--dry', action='store_true', help='아무 데도 보내지 않고 어떻게 나눌지만 찍음')
     a = ap.parse_args(argv)
     test = os.environ.get('NOTIFY_TEST', '').strip() not in ('', '0')
@@ -258,7 +260,7 @@ def main(argv=None):
         return 0
 
     # 1) 알림함(먼저 넣어 같은 글인지 본다)
-    items = [{'src': src, 'sys': sysname, 'kind': m['kind'], 'sub': m['sub'], 'text': m['text'], 'link': link, 'k': 0} for m in msgs]
+    items = [{'src': src, 'sys': sysname, 'kind': m['kind'], 'sub': m['sub'], 'text': m['text'], 'link': link, 'k': 0, **({'once': True} if a.once else {})} for m in msgs]
     body = {'items': items}
     if test: body['test'] = True
     res = inbox_post(body)
@@ -279,7 +281,7 @@ def main(argv=None):
     for m in msgs:
         if not m['want']: continue
         if inbox_ok and m.get('fresh') is False and m.get('was') == 1:   # 같은 글이 오늘 이미 카카오톡으로 나감(앞 실행이 보내다 만 글은 다시 보냄)
-            m['k'] = 1; print('카톡 건너뜀(오늘 이미 보낸 같은 글):', m['text'][:50]); continue
+            m['k'] = 1; print('카톡 건너뜀(이미 보낸 같은 글):', m['text'][:50]); continue
         todo.append(m)
     if todo and isinstance(kakao_today, int):
         room = max(0, KAKAO_DAY_MAX - kakao_today)

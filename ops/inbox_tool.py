@@ -9,6 +9,8 @@
   paths     kakao_send.py 를 부르는 워크플로마다 그 명령 줄 그대로(파일만 시험 글로 바꿔) 시험 칸에 넣어 보고, 알림함 칸·카카오톡 대상 여부가 정해 둔 대로인지 본다.
             시험 칸은 알림 창에 보이지 않고 하루 뒤 사라진다. 카카오톡은 보내지 않는다.
   backfill  저장소 기록(git)에 남은 지난 알림 글을 원래 시각으로 알림함에 채운다(--days, 기본 14). 여러 번 돌려도 같은 글은 한 번만 들어간다.
+  resend    모의투자 그날 결과·통과 글이 카카오톡으로 못 나갔으면 다시 보낸다(사흘 안에 쓴 글만). 이미 나간 글은 다시 가지 않는다(--once).
+            paper 워크플로가 발송에 실패하면 부르고, check 도 매일 아침 한 번 같이 본다.
   say       글 한 통을 종류를 밝혀 보낸다(--kind, --text).
 끝 코드: 0 정상 · 1 문제 있음
 """
@@ -32,7 +34,7 @@ def send(text, *args, test=False, wf=None, capture=True):
     """kakao_send.py 를 따로 띄워 돌린다(워크플로가 부르는 것과 같은 길). 돌려주는 값: (끝 코드, 찍힌 글)."""
     f = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False, encoding='utf-8'); f.write(text); f.close()
     env = dict(os.environ)
-    if test: env['NOTIFY_TEST'] = '1'
+    if test or os.environ.get('INBOX_TOOL_FORCE_TEST'): env['NOTIFY_TEST'] = '1'   # 뒤쪽은 이 도구 자체를 시험할 때만(카카오톡이 나가지 않게)
     else: env.pop('NOTIFY_TEST', None)
     if wf: env['GITHUB_WORKFLOW'] = wf
     p = subprocess.run([sys.executable, os.path.join(ROOT, 'kakao_send.py'), '--file', f.name, *args], env=env, cwd=ROOT, capture_output=capture, text=True, timeout=180)
@@ -69,7 +71,30 @@ def check():
     if bad_kakao:
         open('/tmp/inbox_alert_inbox.txt', 'w', encoding='utf-8').write('!halt:risk\n[멈출 위험 · 카카오톡] ' + bad_kakao[0] + '\n')
     print('점검 결과:', '정상' if not (bad_inbox or bad_kakao) else '문제 — ' + ' / '.join(bad_inbox + bad_kakao))
+    if tok and not bad_inbox:      # 길이 살아 있을 때만: 어제 저녁 모의투자 글이 못 나갔으면 보충
+        try: resend()
+        except Exception as e: print('보충 발송 확인 실패:', type(e).__name__, str(e)[:100])
     return 1 if (bad_inbox or bad_kakao) else 0
+
+
+def resend():
+    """모의투자 그날 결과·통과 보충 발송. 돌려주는 값: 문제 수(보내야 하는데 못 보낸 것)."""
+    st = {}
+    try: st = json.load(open(os.path.join(ROOT, 'paper/state/notify.json'), encoding='utf-8'))
+    except Exception as e: print('paper/state/notify.json 없음 — 보충할 것 없음:', type(e).__name__); return 0
+    bad = 0; link = KS.WEB + 'paper/'
+    for key, path, kind in (('pass_day', 'alerts/paper_pass.txt', 'paper:pass'), ('daily', 'alerts/paper_daily.txt', 'paper:daily')):
+        d = st.get(key); f = os.path.join(ROOT, path)
+        try: age = (NOW.date() - dt.date.fromisoformat(d)).days if d else None
+        except ValueError: age = None
+        if age is None or age > 3 or not os.path.exists(f): print(f'보충 발송 {kind}: 대상 없음(마지막 {d})'); continue
+        rc, out = send(open(f, encoding='utf-8').read(), '--kind', kind, '--once', '--src', 'paper', '--link', link, '--button', '모의투자 연구소 열기')
+        skipped = '이미 보낸 같은 글' in out
+        print(f"보충 발송 {kind}({d}): " + ('이미 나간 글 — 다시 보내지 않음' if skipped and rc == 0 else '다시 보냄' if rc == 0 else f'실패(끝 코드 {rc})'))
+        for ln in out.strip().split('\n'):
+            if ln.startswith(('발송', '알림함', '카톡', '카카오')): print('   ', ln[:160])
+        if rc not in (0, 4): bad += 1
+    return bad
 
 
 def say(kind, text, link):
@@ -80,11 +105,12 @@ def say(kind, text, link):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('mode', choices=['check', 'paths', 'backfill', 'say'])
+    ap = argparse.ArgumentParser(); ap.add_argument('mode', choices=['check', 'paths', 'backfill', 'say', 'resend'])
     ap.add_argument('--days', type=int, default=14); ap.add_argument('--kind', default=''); ap.add_argument('--text', default=''); ap.add_argument('--link', default='')
     a = ap.parse_args()
     if a.mode == 'check': return check()
     if a.mode == 'say': return say(a.kind, a.text, a.link)
+    if a.mode == 'resend': return 1 if resend() else 0
     print('아직 없는 방식:', a.mode); return 1
 
 if __name__ == '__main__': sys.exit(main())

@@ -260,6 +260,14 @@ async function sign(env, exp) {   // worker.js 와 같은 방식으로 직접 �
   const again = (await (await post({ items: [item('[수집 멈춤] 둘째', { kind: 'halt', sub: 'stop' }), item('넷째'), item('새 글', { k: 2 })] })).json()).res;
   ok(again[0].fresh === false && again[0].k === 1 && again[1].fresh === false && again[1].k === 0 && again[2].fresh === true && again[2].k === 2, '같은 글이면 그 글의 카톡 표시를 돌려줌(이미 보냈는지)');
 
+  // once: 날짜가 바뀌어도 같은 글이면 한 번만(보충 발송용) — 보통 글은 날짜가 다르면 다른 글
+  {
+    const e5 = mkEnv({ INBOX_KEY: IK });
+    const y = Date.now() - 86400e3;
+    const a1 = (await (await post({ bulk: true, items: [item('[모의투자 12/23] 결과', { kind: 'paper', sub: 'daily', once: true, t: y, k: 1 }), item('보통 글', { t: y })] }, undefined, e5)).json()).res;
+    const a2 = (await (await post({ items: [item('[모의투자 12/23] 결과', { kind: 'paper', sub: 'daily', once: true }), item('보통 글')] }, undefined, e5)).json()).res;
+    ok(a2[0].fresh === false && a2[0].k === 1 && a2[0].id === a1[0].id && a2[1].fresh === true && a2[1].id !== a1[1].id, 'once 글은 날짜가 달라도 같은 글 · 보통 글은 다른 글');
+  }
   // 시험 글은 따로(알림 창에 안 보임)
   const pt = await (await post({ test: true, items: [item('[시험] 경로 확인')] })).json();
   ok(pt.added === 1, '시험 글 받음');

@@ -33,7 +33,7 @@ const WIN_S = 900;              // 틀린 시도 셈 칸(15분)
 const LIM_IP = 5;               // 한 주소: 지금 칸 + 직전 칸 합
 const LIM_ALL = 30;             // 전체: 지금 칸 + 직전 칸 합
 const FAIL_MS = 800;            // 틀린 답 늦추기
-const VERSION = '2026-12-24.2';
+const VERSION = '2026-12-24.3';
 const OLD_ORIGIN = 'https://june1579-cmd.github.io';
 
 const te = new TextEncoder();
@@ -240,7 +240,8 @@ async function inClean(o, now, bulk) {
   const it = { id: '', t, src, sys: inStr(o.sys, 30) || src, kind, sub: inStr(o.sub, 16, /^[a-z0-9_]+$/), text, link: '', k: [0, 1, 2, 3].includes(o.k) ? o.k : 0 };
   const link = inStr(o.link, 300);
   if (link && /^https:\/\/[A-Za-z0-9.\-]+(\/[A-Za-z0-9\-._~!$&'()*+,;=:@/?#%]*)?$/.test(link)) it.link = link;
-  it.id = (await hex(await crypto.subtle.digest('SHA-256', te.encode([src, kind, text, kstDay(t)].join('\u0000'))))).slice(0, 16);
+  // 같은 글 = 같은 곳·같은 종류·같은 글·같은 날(한국 날짜). once 면 날짜를 빼고 본다 — 날짜가 들어 있는 글(모의투자 매일 결과 등)을 다음 날 보충 발송해도 한 번만.
+  it.id = (await hex(await crypto.subtle.digest('SHA-256', te.encode([src, kind, text, o.once === true ? 'once' : kstDay(t)].join('\u0000'))))).slice(0, 16);
   return it;
 }
 
