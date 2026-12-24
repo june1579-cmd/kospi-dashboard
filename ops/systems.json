@@ -642,7 +642,9 @@
     "bestfit",
     "branch-clean",
     "web-gate",
-    "inbox-tool"
+    "inbox-tool",
+    "ops-evolve",
+    "code-check"
    ],
    "claude_tasks": [
     "수리 에이전트",
@@ -721,6 +723,8 @@
   "watchdog.yml": "감시 자신",
   "ops-audit.yml": "운영 점검 자신(업그레이드 에이전트가 매일 결과를 읽음)",
   "ops-sync.yml": "수리 요청 맞추기 — 감시·점검 자신",
+  "ops-evolve.yml": "진화 장치 자신 — 감시가 끝날 때마다 도는 규칙 확인(결과 파일만, 알림 없음). 실패는 업그레이드 에이전트가 운영 점검 숫자로 봄(2026-12-24)",
+  "code-check.yml": "코드가 올라올 때만 도는 검사 — 새로 생긴 문제가 있으면 일부러 실패로 표시하고 ops/evolve/out/code.json 에 남김(수리 에이전트가 읽음, 2026-12-24)",
   "wake-deploy.yml": "push 때만 도는 배포",
   "cfclock-deploy.yml": "push 때만 도는 배포",
   "rtrelay-deploy.yml": "push 때만 도는 배포",

@@ -1,0 +1,259 @@
+{
+ "note": "지난 사건 다시 풀기 시험(ops/evolve/evolve.py replay). rev = 그때의 커밋, now = 그때 시각, want = 걸려야 하는 규칙. from 이 있으면 실제 사건, break 는 정상 판을 일부러 망가뜨린 것, 둘 다 없으면 정상 판(아무것도 걸리면 안 됨). 새 사건은 cand.json 의 cases 에 적으면 후보가 통과할 때 함께 들어온다",
+ "cases": [
+  {
+   "id": "사건-빈-기준종가",
+   "now": "2026-12-03 16:37",
+   "rev": "929c6efcc09ed6560e497f3bf8b02e515bc049b1",
+   "want": [
+    "blank-pred-log",
+    "date-lag"
+   ],
+   "from": "U-1207-6 · U-1211-8 · U-1204-3",
+   "note": "새 줄 10개에 기준 종가 빈칸 — 실제로는 12/07 22:57 에 찾음. 같은 때 선행 지표 점수(10/20 뒤 멈춤)·원/달러(11/30 뒤 멈춤)도 뒤처져 있었음"
+  },
+  {
+   "id": "사건-환율-멈춤-하루",
+   "now": "2026-12-04 16:37",
+   "rev": "29c65216f9a527294c9de42e934a31fca0efa0b2",
+   "want": [
+    "health-stuck",
+    "date-lag",
+    "blank-pred-log"
+   ],
+   "from": "U-1204-3",
+   "note": "환율 주의가 25시간째"
+  },
+  {
+   "id": "사건-금투협-실패",
+   "now": "2026-11-28 14:37",
+   "rev": "b35089057d8aa11869b620515e49434e68d2524f",
+   "want": [
+    "health-stuck",
+    "date-lag"
+   ],
+   "from": "U-1130-2",
+   "note": "금투협 두 자료 실패가 24시간째 — 실제로는 11/30 08:58 에 찾음"
+  },
+  {
+   "id": "사건-VIX-휴장일",
+   "now": "2026-11-27 16:37",
+   "rev": "7f4b8677929084cf37b81ee97ac19ee4aab344f8",
+   "want": [
+    "health-error3",
+    "date-lag"
+   ],
+   "from": "U-1127-1",
+   "note": "오류가 세 번 내리"
+  },
+  {
+   "id": "사건-VIX-주의",
+   "now": "2026-12-09 08:37",
+   "rev": "ad0639f350bcd0de9463be7f4c314192e906fb74",
+   "want": [
+    "health-stuck",
+    "date-lag",
+    "blank-pred-log"
+   ],
+   "from": "자료 점검 기록 12/08~12/09",
+   "note": "VIX 수집 주의가 24시간째(12/09 밤에 풀림)"
+  },
+  {
+   "id": "사건-빈-연구결과",
+   "now": "2026-12-17 04:37",
+   "rev": "eacf5b8712ad8780d7c827e4c687d36b2074be26",
+   "want": [
+    "empty-fut-study"
+   ],
+   "from": "U-1217-1",
+   "note": "아직 열리지 않은 날을 계산 — 실제로는 08:52 에 찾음"
+  },
+  {
+   "id": "사건-CFTC-간격",
+   "now": "2026-12-19 08:37",
+   "rev": "69e56cfe43a716faaf6812c63f5000246f466623",
+   "want": [
+    "gap-cftc"
+   ],
+   "from": "U-1224-18",
+   "note": "보고서가 주 2회로 — 실제로는 12/24 14:01 에 찾음"
+  },
+  {
+   "id": "사건-분기록-구멍",
+   "now": "2026-12-21 20:37",
+   "rev": "a9c4774f7d04899920062dcff52f036b0ca3c752",
+   "want": [
+    "half-day-money",
+    "gap-cftc"
+   ],
+   "from": "U-1222-2",
+   "note": "12/21 오전 4시간 빠짐 — 실제로는 12/22 08:43 에 찾음"
+  },
+  {
+   "id": "사건-분기록-늦은-시작",
+   "now": "2026-12-22 18:37",
+   "rev": "b2ad656fa7fd800065d7b26b22a627830ef1db98",
+   "want": [
+    "half-day-money",
+    "gap-cftc"
+   ],
+   "from": "U-1224-12",
+   "note": "12/22 11:59 부터만 있음"
+  },
+  {
+   "id": "사건-야간선물-대조",
+   "now": "2026-12-24 08:37",
+   "rev": "5c2c92df89ac48c5e4a71ac9f3fb2ead2d352a33",
+   "want": [
+    "health-stuck",
+    "gap-cftc"
+   ],
+   "from": "U-1224-2",
+   "note": "대조 주의가 24시간째"
+  },
+  {
+   "id": "정상-12-14-22시",
+   "now": "2026-12-14 22:37",
+   "rev": "7a6761ab214c8573dc78130b2407376022084db6",
+   "want": []
+  },
+  {
+   "id": "정상-12-15-08시",
+   "now": "2026-12-15 08:37",
+   "rev": "ca2447eb78aa5ee00ca37320ebc51a84c5a7d514",
+   "want": []
+  },
+  {
+   "id": "정상-12-15-16시",
+   "now": "2026-12-15 16:37",
+   "rev": "c934cb0b92aaee50f134a09fa7e3d8139f2b7807",
+   "want": []
+  },
+  {
+   "id": "정상-12-15-22시",
+   "now": "2026-12-15 22:37",
+   "rev": "1bbeaca5951bb7784d54aac11652c2230ff64f10",
+   "want": []
+  },
+  {
+   "id": "정상-12-16-08시",
+   "now": "2026-12-16 08:37",
+   "rev": "3a0770cb2c7475d9262ad009b28ff8f73ef0093a",
+   "want": []
+  },
+  {
+   "id": "정상-12-16-16시",
+   "now": "2026-12-16 16:37",
+   "rev": "8544d8f6d61dfa513319669a1b219b49f5ea008f",
+   "want": []
+  },
+  {
+   "id": "정상-12-16-22시",
+   "now": "2026-12-16 22:37",
+   "rev": "7ed83fabf5b859a024d9adad63c99c0e9492c0c2",
+   "want": []
+  },
+  {
+   "id": "정상-12-17-22시",
+   "now": "2026-12-17 22:37",
+   "rev": "78414faae1d4c39ba7acbe39f48a68f169f4a7c6",
+   "want": []
+  },
+  {
+   "id": "정상-12-18-08시",
+   "now": "2026-12-18 08:37",
+   "rev": "756282afdd88c3fa12626b6c08684a88b536a323",
+   "want": []
+  },
+  {
+   "id": "정상-12-18-12시",
+   "now": "2026-12-18 12:37",
+   "rev": "dfc330fbb41f1268488ddd94656f368e9d833f82",
+   "want": []
+  },
+  {
+   "id": "정상-12-18-16시",
+   "now": "2026-12-18 16:37",
+   "rev": "9748c9a5234ce6ab3b0e2be5eccd74cee68b5dda",
+   "want": []
+  },
+  {
+   "id": "정상-12-18-22시",
+   "now": "2026-12-18 22:37",
+   "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+   "want": []
+  },
+  {
+   "id": "망가뜨리기-빈칸-verdict.data.pred_log.csv",
+   "now": "2026-12-18 22:37",
+   "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+   "want": [
+    "blank-pred-log"
+   ],
+   "break": "빈칸 verdict/data/pred_log.csv"
+  },
+  {
+   "id": "망가뜨리기-멈춤-docs.data.flows_daily.csv-3",
+   "now": "2026-12-18 22:37",
+   "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+   "want": [
+    "date-lag"
+   ],
+   "break": "멈춤 docs/data/flows_daily.csv 3"
+  },
+  {
+   "id": "망가뜨리기-멈춤-docs.fo.data.kr_fut.csv-3",
+   "now": "2026-12-18 22:37",
+   "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+   "want": [
+    "date-lag"
+   ],
+   "break": "멈춤 docs/fo/data/kr_fut.csv 3"
+  },
+  {
+   "id": "망가뜨리기-멈춤-docs.data.credit.csv-4",
+   "now": "2026-12-18 22:37",
+   "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+   "want": [
+    "date-lag"
+   ],
+   "break": "멈춤 docs/data/credit.csv 4"
+  },
+  {
+   "id": "망가뜨리기-반쪽-docs.money.data.min",
+   "now": "2026-12-18 22:37",
+   "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+   "want": [
+    "half-day-money"
+   ],
+   "break": "반쪽 docs/money/data/min"
+  },
+  {
+   "id": "망가뜨리기-빠진-판-docs.reach.data.log",
+   "now": "2026-12-18 22:37",
+   "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+   "want": [
+    "missing-slot-reach"
+   ],
+   "break": "빠진 판 docs/reach/data/log"
+  },
+  {
+   "id": "망가뜨리기-NaN-docs.verdict.data.verdict.json",
+   "now": "2026-12-18 22:37",
+   "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+   "want": [
+    "broken-json"
+   ],
+   "break": "NaN docs/verdict/data/verdict.json"
+  },
+  {
+   "id": "망가뜨리기-끊김-docs.money.data.money.json",
+   "now": "2026-12-18 22:37",
+   "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+   "want": [
+    "broken-json"
+   ],
+   "break": "끊김 docs/money/data/money.json"
+  }
+ ]
+}

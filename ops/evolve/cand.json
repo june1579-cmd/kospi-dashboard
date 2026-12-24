@@ -1,0 +1,4 @@
+{
+ "note": "규칙 후보 — 에이전트가 새 사건을 겪으면 cands 맨 아래에 {rule, cases, by} 를 더해 push 한다. 시험(ops-evolve 의 gate)을 통과하면 스스로 rules.json·cases.json 에 들어가고 status 가 passed, 못하면 failed 와 까닭(why)이 적힌다. 고쳐서 다시 내려면 새 줄로",
+ "cands": []
+}

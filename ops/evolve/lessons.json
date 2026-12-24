@@ -1,0 +1,339 @@
+{
+ "note": "공용 배운 점 장부(ops/evolve/README.md). 에이전트마다 시작할 때 읽고, 새로 배운 것은 맨 아래에 한 줄 더한다(지우거나 통째로 다시 쓰지 않음). find = 같은 꼴 찾기(코드 검사 워크플로가 push 때마다 봄), base = 이미 보고 괜찮다고 한 수(파일마다). helped·hurt = 쓴 뒤 도움이 됐나",
+ "lessons": [
+  {
+   "id": "L-01",
+   "say": "같은 자료를 읽는 곳이 여럿이면 모두 고친다",
+   "why": "기준 종가 빈칸을 판 쪽(verdict/build.py)만 고쳐, 검증단 쪽(judge/daily.py)은 엿새 뒤에 다시 발견됨",
+   "from": [
+    "U-1207-6",
+    "U-1213-11"
+   ],
+   "fix": "빈칸이면 그 기준일의 실제 종가로 채우거나 채점에서 뺌",
+   "find": {
+    "re": "float\\(r\\[['\\\"]base_close['\\\"]\\]\\)",
+    "files": [
+     "*.py"
+    ]
+   },
+   "base": {
+    "judge/daily.py": 2
+   },
+   "ok_note": "judge/daily.py 2곳 — 하나는 선물옵션 기록(빈칸 없음), 하나는 빈칸 처리 있음(2026-12-24 확인)",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-02",
+   "say": "취소된 실행에서도 도는 작업 단위 always()",
+   "why": "중복 정리로 취소된 실행이 끝까지 계산하거나 거짓 실패 글을 보냄 — 한 번 고친 것이 열흘 동안 효과 없었음",
+   "from": [
+    "U-1203-3",
+    "U-1213-1",
+    "U-1213-2"
+   ],
+   "fix": "always() 대신 !cancelled(), 고친 뒤 실제 취소된 실행에서 멈췄는지 확인",
+   "find": {
+    "re": "^\\s{4}if:.*always\\(\\)",
+    "files": [
+     ".github/workflows/*.yml"
+    ],
+    "not": "cancelled",
+    "with": "wake/guard\\.py"
+   },
+   "base": {
+    ".github/workflows/judge.yml": 1,
+    ".github/workflows/paper.yml": 1,
+    ".github/workflows/watchdog.yml": 1
+   },
+   "ok_note": "judge·paper·watchdog 의 알림 작업 — 앞 작업이 준 값이 1 일 때만 돌아 괜찮음(2026-12-24 확인)",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-03",
+   "say": "git add 한 줄에 파일 여럿 — 하나라도 없으면 통째로 저장 안 됨",
+   "why": "11/20 market-extra 에서 배운 것을 12/24 감시(watchdog)에서 다시 함 — 오류도 숨겨짐",
+   "from": [
+    "11/20 market-extra",
+    "12/24 watchdog"
+   ],
+   "fix": "있는 파일만 하나씩 담기: for f in …; do [ -e \"$f\" ] && git add -A \"$f\"; done",
+   "find": {
+    "re": "git add (?:-A |--all )?(?![-.\\'\"])[^\\s;&|]+ +(?!2>|\\|\\||&&|;)[^\\s;&|]+",
+    "files": [
+     ".github/workflows/*.yml"
+    ]
+   },
+   "base": {
+    ".github/workflows/ai-board.yml": 1,
+    ".github/workflows/audit.yml": 3,
+    ".github/workflows/combine-study.yml": 1,
+    ".github/workflows/datahub.yml": 1,
+    ".github/workflows/fo-dashboard.yml": 2,
+    ".github/workflows/fpanic-yearly.yml": 1,
+    ".github/workflows/judge.yml": 1,
+    ".github/workflows/market-extra.yml": 1,
+    ".github/workflows/money-us-rt.yml": 1,
+    ".github/workflows/money-us.yml": 1,
+    ".github/workflows/money.yml": 1,
+    ".github/workflows/ops-audit.yml": 1,
+    ".github/workflows/ops-hub.yml": 1,
+    ".github/workflows/ops-sync.yml": 1,
+    ".github/workflows/paper.yml": 1,
+    ".github/workflows/reach-bars.yml": 4,
+    ".github/workflows/reach.yml": 1,
+    ".github/workflows/uni-lab.yml": 2,
+    ".github/workflows/update.yml": 1,
+    ".github/workflows/usk.yml": 1,
+    ".github/workflows/usx-rt.yml": 1,
+    ".github/workflows/usx.yml": 1,
+    ".github/workflows/verdict.yml": 1,
+    ".github/workflows/vp.yml": 1,
+    ".github/workflows/watch-rt.yml": 2,
+    ".github/workflows/web-gate.yml": 1,
+    ".github/workflows/xray.yml": 2
+   },
+   "ok_note": "지금 있는 줄은 모두 늘 있는 파일이거나 코드가 폴더를 먼저 만듦(2026-12-24 확인)",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-04",
+   "say": "올리기(git push) 반복이 네 번 다 실패해도 '성공'으로 끝남",
+   "why": "12/21 아침 정상 판이 올리기 충돌로 사라졌는데 작업은 성공 — 그때 5곳을 고쳤지만 조금 다르게 적힌 같은 꼴이 남아 있었음",
+   "from": [
+    "U-1221-1"
+   ],
+   "fix": "반복 뒤에 echo '::error::올리지 못함'; exit 1 (실시간 수집은 ::warning:: 만)",
+   "find": {
+    "multi": true,
+    "re": "for \\w+ in [^;\\n]+; ?do(?:(?!\\bdone\\b).)*?git push(?:(?!\\bdone\\b).)*?\\bdone\\b",
+    "files": [
+     ".github/workflows/*.yml"
+    ],
+    "not": "--delete|exit 1|::error::|::warning",
+    "after_not": "exit 1|::error::|::warning|\"\\$\\{?[A-Za-z_]+\\}?\" *= *\"?1|올리기 실패"
+   },
+   "base": {
+    ".github/workflows/audit.yml": 3,
+    ".github/workflows/combine-study.yml": 1,
+    ".github/workflows/fo-dashboard.yml": 3,
+    ".github/workflows/kofia-pc.yml": 1,
+    ".github/workflows/krx-pub-watch.yml": 1,
+    ".github/workflows/lab-ledger.yml": 1,
+    ".github/workflows/lead-bars.yml": 1,
+    ".github/workflows/lead-rt.yml": 2,
+    ".github/workflows/lead.yml": 1,
+    ".github/workflows/money-rt.yml": 1,
+    ".github/workflows/money.yml": 1,
+    ".github/workflows/night-rt.yml": 1,
+    ".github/workflows/paper-long.yml": 2,
+    ".github/workflows/paper.yml": 1,
+    ".github/workflows/pub-watch.yml": 1,
+    ".github/workflows/stockpat-rt.yml": 2,
+    ".github/workflows/stockpat.yml": 1,
+    ".github/workflows/theme-map.yml": 1,
+    ".github/workflows/theme-rt.yml": 1,
+    ".github/workflows/theme.yml": 2,
+    ".github/workflows/uni-lab.yml": 1,
+    ".github/workflows/usk.yml": 1,
+    ".github/workflows/vp.yml": 2,
+    ".github/workflows/watch-naver.yml": 1,
+    ".github/workflows/watch-rt.yml": 2,
+    ".github/workflows/watchdog.yml": 1
+   },
+   "ok_note": "대기열 U-1224-21 에서 고칠 곳(2026-12-24 셈)",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-05",
+   "say": "시간대를 적지 않은 '오늘'·'지금'",
+   "why": "GitHub 는 세계 표준시라 한국 새벽 0~9시에 하루가 어긋남 — 총괄 웹판 시각 9시간 어긋남도 시간대 표시가 빠진 것",
+   "from": [
+    "U-1224-8",
+    "U-1217-1"
+   ],
+   "fix": "dt.datetime.now(KST) 를 쓰거나 워크플로에 TZ: Asia/Seoul",
+   "find": {
+    "re": "\\b(?:date\\.today\\(\\)|datetime\\.now\\(\\))",
+    "files": [
+     "*.py"
+    ]
+   },
+   "base": {
+    "after_market.py": 1,
+    "fo/collect_us.py": 1,
+    "fo/night_bars.py": 1,
+    "kis/kis_connect_test.py": 1,
+    "kis/minute_range_probe.py": 11,
+    "kis/pc/collector.py": 26,
+    "lab/selfscore.py": 1,
+    "money_us/collect.py": 1,
+    "ops/src_probe.py": 4,
+    "reach/idx_ohlc.py": 2,
+    "reach/kis.py": 2,
+    "reach/optprobe.py": 2,
+    "stockpat/probe.py": 1,
+    "watch/probe_fut.py": 1
+   },
+   "ok_note": "도는 워크플로가 모두 TZ: Asia/Seoul 이거나 PC·시험용(2026-12-24 확인)",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-06",
+   "say": "늦게 온 예약이 '지금 날짜'로 계산함",
+   "why": "낮 연구가 10시간 45분 늦게 와 아직 열리지 않은 날을 계산",
+   "from": [
+    "U-1217-1",
+    "U-1126-2"
+   ],
+   "fix": "예약 식(slot)이나 자료의 날짜로 정하고, 기록이 없으면 결과를 만들지 않음",
+   "find": {
+    "re": "\\bD(?:AY)?=\\$\\((?:TZ=Asia/Seoul )?date (?:\\'?\\+%F|\\'\\+%Y-%m-%d)",
+    "files": [
+     ".github/workflows/*.yml"
+    ]
+   },
+   "base": {
+    ".github/workflows/fut-study.yml": 1,
+    ".github/workflows/lab-ledger.yml": 1,
+    ".github/workflows/money-roll.yml": 1,
+    ".github/workflows/money-rt.yml": 1,
+    ".github/workflows/samsung-intraday.yml": 1,
+    ".github/workflows/theme-rt.yml": 1,
+    ".github/workflows/watch-flowhit.yml": 1,
+    ".github/workflows/watch-vph.yml": 1
+   },
+   "ok_note": "기록 파일이 없으면 끝나는 확인이 뒤에 있음(2026-12-24 확인)",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-07",
+   "say": "개수로 세지 말고 날짜로 센다",
+   "why": "보고서가 주 1회에서 2회로 바뀌자 '전주'·'4주'·'3년'의 뜻이 조용히 달라짐",
+   "from": [
+    "U-1224-18"
+   ],
+   "fix": "N개 앞이 아니라 N일 앞에 가장 가까운 값",
+   "rule": "gap-cftc",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-08",
+   "say": "실행 성공은 값이 있다는 뜻이 아님 — 저장한 줄 수를 남기고 평소와 견준다",
+   "why": "12/21·12/22 실시간 토막이 성공으로 끝났는데 값이 4시간씩 비었음",
+   "from": [
+    "U-1222-2",
+    "U-1224-12"
+   ],
+   "fix": "끝 줄에 저장한 줄 수·0 비율을 적고 규칙(rows)이 평소와 견주게",
+   "rule": "half-day-money",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-09",
+   "say": "같은 주의가 하루 넘게 그대로면 고장으로 다룬다",
+   "why": "금투협 91시간 · 환율 26시간 · VIX 38시간 · 야간선물 대조 26시간 동안 알림만 되풀이됨",
+   "from": [
+    "U-1130-2",
+    "U-1204-3",
+    "U-1224-2"
+   ],
+   "fix": "출처를 바꾸거나 기준을 고치고, 못 고치면 대기열에",
+   "rule": "health-stuck",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-10",
+   "say": "고친 뒤 효과를 볼 날을 장부에 적고, 고친 쪽이 아니라 자료가 확인한다",
+   "why": "12/03 에 끝낸 일이 12/13 에 효과 없음으로 밝혀짐",
+   "from": [
+    "U-1203-3",
+    "U-1213-2"
+   ],
+   "fix": "ops/followups.json 에 한 줄 + 규칙이 있으면 '끝났다는데 아직 걸림'을 봄",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-11",
+   "say": "감시 기준 시간은 예약 사이 가장 긴 쉼(주말·연휴)보다 길게",
+   "why": "주말마다 거짓 경보 → 월요일 헛 수리",
+   "from": [
+    "U-1207-4",
+    "U-1220-3"
+   ],
+   "fix": "주말·휴장 시간을 빼고 셈",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-12",
+   "say": "빈 응답을 '없음'으로 굳히지 않는다",
+   "why": "분기 만기일 저녁 분봉이 빈 응답 두 번 뒤 다시 받지 않아 넉 달치가 비었음",
+   "from": [
+    "U-1208-1"
+   ],
+   "fix": "거래일 달력과 견줘 빠진 날을 다시 볼 목록에",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-13",
+   "say": "같은 판정을 두 곳에서 따로 만들지 않는다",
+   "why": "보고서는 '판정 보류'인데 카카오톡 글은 매수 신호를 보냄",
+   "from": [
+    "U-1212-1"
+   ],
+   "fix": "판정 함수 하나를 두 곳이 함께 부름",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  },
+  {
+   "id": "L-14",
+   "say": "결과가 커밋에 안 담긴 채 다음 받기(pull)를 막지 않게 한다",
+   "why": "1초 기록 파일이 받기를 막아 오후 수급이 통째로 저장 안 됨",
+   "from": [
+    "U-1204-1"
+   ],
+   "fix": "받기 앞에서 모두 담거나 따로 둔 폴더에서 저장",
+   "added": "2026-12-24",
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "helped": 0,
+   "hurt": 0
+  }
+ ]
+}

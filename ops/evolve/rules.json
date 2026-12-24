@@ -1,0 +1,247 @@
+{
+ "note": "조용한 고장 규칙(ops/evolve/evolve.py 가 읽음). 새 규칙은 cand.json 에 후보로 적고 시험을 통과하면 스스로 여기에 들어온다 — 손으로 고치지 않는다. known = 이미 대기열에 있는 것",
+ "rules": [
+  {
+   "id": "blank-pred-log",
+   "kind": "blank",
+   "file": "verdict/data/pred_log.csv",
+   "date": "made_kst",
+   "cols": [
+    "base_close",
+    "lo80",
+    "hi80"
+   ],
+   "by": "target",
+   "days": 2,
+   "say": "통합 결론 예측 기록의 새 줄에 기준 종가·범위가 빔 — 오른 날도 '틀림'으로 채점됨",
+   "from": "U-1207-6",
+   "added": "2026-12-24"
+  },
+  {
+   "id": "date-lag",
+   "kind": "age",
+   "items": [
+    [
+     "docs/data/flows_daily.csv",
+     "date",
+     1,
+     "투자자별 수급",
+     "foreign_jo"
+    ],
+    [
+     "docs/data/liq_daily.csv",
+     "date",
+     2,
+     "반대매매",
+     "liq_eok"
+    ],
+    [
+     "docs/data/credit.csv",
+     "date",
+     2,
+     "신용·예탁금",
+     "credit_jo"
+    ],
+    [
+     "docs/data/fx_daily.csv",
+     "date",
+     2,
+     "원/달러",
+     "usdkrw"
+    ],
+    [
+     "docs/data/night_fut.csv",
+     "date",
+     2,
+     "야간선물",
+     "night_close"
+    ],
+    [
+     "docs/data/fut_daily.csv",
+     "date",
+     1,
+     "선물 일별"
+    ],
+    [
+     "docs/data/etf_lev.csv",
+     "date",
+     1,
+     "레버리지·인버스 ETF"
+    ],
+    [
+     "docs/data/ind_scores.csv",
+     "date",
+     1,
+     "선행 지표 점수",
+     "trade_score"
+    ],
+    [
+     "docs/data/q_daily.csv",
+     "date",
+     1,
+     "퀀트 일별"
+    ],
+    [
+     "docs/data/liq_nowcast.csv",
+     "date",
+     1,
+     "반대매매 당일 예정치"
+    ],
+    [
+     "docs/fo/data/kr_fut.csv",
+     "date",
+     1,
+     "선물옵션 판 — 한국 선물",
+     "fut"
+    ],
+    [
+     "docs/fo/data/kr_opt.csv",
+     "date",
+     1,
+     "선물옵션 판 — 한국 옵션"
+    ],
+    [
+     "docs/fo/data/us_daily.csv",
+     "date",
+     3,
+     "선물옵션 판 — 미국 일별",
+     "spx"
+    ],
+    [
+     "docs/fo/data/cftc.csv",
+     "date",
+     9,
+     "선물옵션 판 — CFTC"
+    ],
+    [
+     "data/short/market_daily.csv",
+     "date",
+     2,
+     "공매도",
+     "short_val"
+    ],
+    [
+     "data/after_market/index_daily.csv",
+     "date",
+     1,
+     "지수 일별",
+     "close"
+    ],
+    [
+     "data/after_market/nxt_daily_sessions.csv",
+     "date",
+     1,
+     "넥스트레이드 일별"
+    ],
+    [
+     "docs/verdict/data/verdict.json",
+     "base_date",
+     1,
+     "통합 결론 판"
+    ],
+    [
+     "docs/lead/data/lead.json",
+     "data.last",
+     2,
+     "태양·그림자 판"
+    ],
+    [
+     "docs/stockpat/data/stockpat.json",
+     "asof",
+     2,
+     "종목 패턴 판"
+    ],
+    [
+     "docs/theme/data/theme.json",
+     "asof",
+     1,
+     "테마 강세 판"
+    ]
+   ],
+   "say": "판·자료의 기준일이 장이 선 날보다 뒤처짐(실행은 성공)",
+   "from": "U-1211-8 · U-1204-3 · U-1209-2",
+   "added": "2026-12-24"
+  },
+  {
+   "id": "gap-cftc",
+   "kind": "gap",
+   "file": "docs/fo/data/cftc.csv",
+   "date": "date",
+   "say": "CFTC 보고서가 나오는 간격이 바뀜 — '전주 대비'·'4주 변화'·'3년 백분위'가 개수로 세어짐",
+   "from": "U-1224-18",
+   "added": "2026-12-24"
+  },
+  {
+   "id": "health-stuck",
+   "kind": "persist",
+   "file": "report/health.json",
+   "hours": 24,
+   "say": "자료 점검의 같은 주의·오류가 하루 넘게 그대로",
+   "from": "U-1130-2 · U-1204-3 · U-1224-2",
+   "added": "2026-12-24"
+  },
+  {
+   "id": "health-error3",
+   "kind": "level2",
+   "file": "report/health.json",
+   "n": 3,
+   "say": "자료 점검 '오류' 가 세 번 내리 — 다시 받기로 풀리지 않음",
+   "from": "U-1127-1",
+   "added": "2026-12-24"
+  },
+  {
+   "id": "half-day-money",
+   "kind": "rows",
+   "dir": "docs/money/data/min",
+   "ts": "ts",
+   "ratio": 0.8,
+   "say": "돈의 흐름 분 기록이 반쪽 — 토막이 늦게 붙었거나 값이 안 들어옴",
+   "from": "U-1222-2 · 12/22 돈의 흐름 4시간",
+   "added": "2026-12-24"
+  },
+  {
+   "id": "missing-slot-reach",
+   "kind": "slots",
+   "dir": "docs/reach/data/log",
+   "say": "장중 도달 확률의 하루 판 가운데 빠진 것",
+   "from": "U-1127-4",
+   "added": "2026-12-24"
+  },
+  {
+   "id": "empty-fut-study",
+   "kind": "phrase",
+   "dir": "xray/results/fut",
+   "name": "^20\\d\\d-",
+   "find": "기록 파일 0개",
+   "say_word": "기록 파일 0개 — 아직 열리지 않은 날이나 기록 없는 날로 계산함",
+   "say": "연구 결과가 빈 자료로 만들어짐",
+   "from": "U-1217-1",
+   "added": "2026-12-24"
+  },
+  {
+   "id": "broken-json",
+   "kind": "json",
+   "files": [
+    "docs/ai/data/*.json",
+    "docs/fo/data/*.json",
+    "docs/judge/data/*.json",
+    "docs/lead/data/*.json",
+    "docs/money/data/*.json",
+    "docs/money-us/data/*.json",
+    "docs/paper/data/*.json",
+    "docs/reach/data/*.json",
+    "docs/research/data/*.json",
+    "docs/samsung/data/*.json",
+    "docs/stockpat/data/*.json",
+    "docs/theme/data/*.json",
+    "docs/verdict/data/*.json",
+    "docs/vp/data/*.json",
+    "docs/watch/data/*.json",
+    "docs/ops/data/*.json"
+   ],
+   "say": "화면이 읽는 JSON 이 깨짐(NaN·끊김) — 칸이 통째로 빔",
+   "from": "미리 넣음(파이썬이 NaN 을 그대로 적으면 브라우저가 못 읽음)",
+   "added": "2026-12-24"
+  }
+ ]
+}
