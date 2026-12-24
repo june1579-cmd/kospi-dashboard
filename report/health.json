@@ -1,16 +1,18 @@
 {
- "checked_at": "2026-12-24 21:26",
+ "checked_at": "2026-12-24 22:26",
  "tag": "1840",
- "level": "error",
- "line": "오류 2건·주의 4건(pykrx 수집, 실행 단계 등)",
+ "level": "ok",
+ "line": "정상",
  "counts": {
-  "오류": 2,
+  "오류": 0,
   "정정": 0,
-  "주의": 4,
+  "주의": 0,
   "참고": 1,
-  "정상": 14
+  "정상": 15
  },
- "issues": [
+ "issues": [],
+ "new": [],
+ "resolved": [
   {
    "key": "collect_pykrx",
    "status": "오류",
@@ -48,12 +50,7 @@
    "note": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
   }
  ],
- "new": [],
- "resolved": [],
- "errors": [
-  "수집 실패: pykrx: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
-  "실행 단계 오류: 4c 공매도 실패(코드 2): "
- ],
+ "errors": [],
  "expected": {
   "kospi": "2026-12-24",
   "vkospi": "2026-12-24",
