@@ -1,0 +1,187 @@
+# -*- coding: utf-8 -*-
+"""ops/test_watchdog.py — 감시(watchdog.py) 알림 규칙 시험. 바깥(GitHub·관문·카카오)을 부르지 않고 저장소 파일도 고치지 않는다(임시 폴더에서 돈다). 몇 초.
+사용: python3 ops/test_watchdog.py   → 끝 줄 '감시 알림 규칙 시험: 통과 N · 실패 0'
+
+지키는 것 = 2026-12-24 사용자 지시(알림 정리): 카카오톡은 스스로 못 살린 수집 멈춤(!halt:stop) · 24시간 넘게 그대로인 문제(!halt:stuck) · 멈출 위험(!halt:risk) · 그 해결(!halt:ok)만, 나머지는 알림함에만.
+watchdog.py 를 고친 뒤에는 꼭 돌린다. 실패하면 규칙이 바뀐 것이므로 시험이 아니라 코드를 다시 본다(기대값은 사용자가 규칙을 바꿀 때만 고친다).
+새 확인 함수(check_…)는 저절로 '이상 없음'으로 바꿔 끼우므로 시험을 고치지 않아도 된다. 새 열쇠의 갈래를 지키고 싶으면 아래 exp 표에 한 줄 더한다.
+"""
+import contextlib, datetime as dt, importlib, io, json, os, sys, tempfile
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for k in ('KAKAO_REST_KEY', 'GITHUB_OUTPUT', 'WATCHDOG_DRY'): os.environ.pop(k, None)
+sys.path.insert(0, REPO)
+W = importlib.import_module('watchdog')
+KST = W.KST
+P = F = 0
+def ok(c, msg, extra=''):
+    global P, F
+    if c: P += 1
+    else: F += 1; print('✗', msg, extra)
+
+# ── 1) 갈래 표(실제 목록 그대로) ────────────────────────────
+real_runs, real_fresh = list(W.RUNS), list(W.FRESH)
+keys = [c['key'] for c in real_runs + real_fresh]
+ok(len(keys) == len(set(keys)), '열쇠가 겹치지 않음', [k for k in keys if keys.count(k) > 1])
+ok(W.COL_RUNS <= {c['key'] for c in real_runs}, 'COL_RUNS 는 모두 RUNS 에 있는 열쇠', sorted(W.COL_RUNS - {c['key'] for c in real_runs}))
+ok({'run:kis-token', 'run:inbox-tool', 'stale:kis-token', 'stale:kakao-token'} <= set(keys), '토큰·알림 경로 감시 줄이 있음')
+exp = {'run:update': 'col', 'run:watch-rt': 'col', 'run:money-rt': 'col', 'run:night-rt': 'col', 'run:verdict': 'sys', 'run:paper': 'sys', 'run:ops-hub': 'sys', 'run:web-gate': 'sys',
+       'run:kis-token': 'risk', 'run:inbox-tool': 'risk', 'stale:kis-token': 'risk', 'stale:kakao-token': 'risk', 'stale:kospi': 'col', 'stale:deriv-data': 'col', 'rt:down': 'col', 'rt:chan': 'col',
+       'stale:rtrec': 'col', 'src:money-rt': 'col', 'src:ai': 'sys', 'src:fo': 'sys', 'stuck:reach': 'sys', 'wake:down': 'risk', 'clock:down': 'risk', 'rt:seg': 'sys', 'cf:usage': 'risk', 'limit:repo': 'risk', 'expiry:kis-mock': 'risk'}
+for k, v in exp.items(): ok(W.klass(k) == v, f'갈래 {k} = {v}', W.klass(k))
+print('갈래별 수(RUNS + FRESH):', {c: sum(1 for k in keys if W.klass(k) == c) for c in ('col', 'risk', 'sys')})
+
+# ── 2) main() 을 가짜 확인으로 ─────────────────────────────
+SC = {}          # 열쇠 → 이번 실행에서 돌려줄 글(None = 정상, '__rerun__N', '__keep__')
+def fake_run(c, st):
+    v = SC.get(c['key'])
+    if isinstance(v, str) and v.startswith('__rerun__'): st.setdefault(c['key'], {})['reruns'] = int(v[9:])
+    return v, False
+for _n in [n for n in dir(W) if n.startswith('check_') and callable(getattr(W, n))]: setattr(W, _n, lambda *a, **k: {})
+W.gh = lambda *a, **k: (_ for _ in ()).throw(RuntimeError('시험에서는 GitHub 를 부르지 않음'))
+IBX = {'items': None}; W.inbox_recent = lambda: IBX['items']      # 알림함(안전망) — None = 안 봄
+W.check_run = fake_run
+W.check_fresh = lambda c: SC.get(c['key'])
+EXTRA_REPAIR = {}; EXTRA_NOTE = {}
+W.check_content = lambda: {k: v for k, v in EXTRA_REPAIR.items()}
+W.check_rt_seg = lambda *a, **k: {k: v for k, v in EXTRA_NOTE.items() if k == 'rt:seg'}
+W.check_cf = lambda: {k: v for k, v in EXTRA_NOTE.items() if k == 'cf:usage'}
+W.check_size = lambda: {k: v for k, v in EXTRA_NOTE.items() if k == 'limit:repo'}
+W.check_expiry = lambda path='x': {k: v for k, v in EXTRA_NOTE.items() if k.startswith('expiry:')}
+W.upgrade_requests = lambda: []
+W.RUNS = [dict(key='run:watch-rt', wf='watch-rt.yml', br='main', label='관심 100칸 실시간', need=1, grace_h=0, rerun=False, repair=True),
+          dict(key='run:verdict', wf='verdict.yml', br='main', label='통합 결론 계산', need=1, grace_h=0, rerun=True, repair=True),
+          dict(key='run:theme-rt', wf='theme-rt.yml', br='main', label='테마 강세 실시간', need=1, grace_h=0, rerun=True, repair=True),
+          dict(key='run:kis-token', wf='kis-token.yml', br='main', label='한국투자 토큰 보관함 갱신', need=1, grace_h=0, rerun=True, repair=True)]
+W.FRESH = [dict(key='stale:deriv-data', br='x', path='x', label='선물·옵션 원자료', rule='age', max_h=128, repair=False)]
+T0 = dt.datetime(2026, 12, 28, 10, 37, tzinfo=KST)
+
+def run(hours):
+    """T0 + hours 시각으로 main() 한 번. 돌려주는 값: (알림 통 목록[(종류 줄, 글)], 찍힌 글, GITHUB_OUTPUT 값)"""
+    W.NOW = T0 + dt.timedelta(hours=hours)
+    if os.path.exists('alerts/watchdog.txt'): os.unlink('alerts/watchdog.txt')
+    outp = tempfile.NamedTemporaryFile('w', delete=False); outp.close(); os.environ['GITHUB_OUTPUT'] = outp.name
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf): W.main()
+    o = dict(l.split('=') for l in open(outp.name).read().split())
+    blocks = []
+    if os.path.exists('alerts/watchdog.txt'):
+        for b in open('alerts/watchdog.txt', encoding='utf-8').read().split('====='):
+            ls = b.strip().split('\n')
+            if not ls or not ls[0]: continue
+            blocks.append((ls[0], '\n'.join(ls[1:])) if ls[0].startswith('!') else ('', '\n'.join(ls)))
+    return blocks, buf.getvalue(), o
+def fresh_dir():
+    d = tempfile.mkdtemp(); os.chdir(d); SC.clear(); EXTRA_REPAIR.clear(); EXTRA_NOTE.clear(); IBX['items'] = None; W.SEG_CLS['rt:seg'] = 'sys'; return d
+st = lambda: json.load(open('state/watchdog.json', encoding='utf-8')) if os.path.exists('state/watchdog.json') else {}
+
+# A) 수집 멈춤(다시 돌릴 수 없는 것): 바로 카카오톡 → 24시간마다 다시 → 풀리면 '해결'도 카카오톡
+fresh_dir(); SC['run:watch-rt'] = '관심 100칸 실시간 실패(12/28 10:30) · 자동 재시도 안 함(시간대가 지남) · 실행 번호 1'
+b, out, o = run(0)
+ok(b == [('!halt:stop', '[수집 멈춤] 관심 100칸 실시간 실패(12/28 10:30) · 자동 재시도 안 함(시간대가 지남) · 실행 번호 1 · 수리 에이전트에 넘김')], 'A1 수집 멈춤 → !halt:stop', b)
+ok(o == {'send': '1', 'changed': '1'} and st()['run:watch-rt'].get('kk') is True and '카카오톡 대상 1' in out, 'A1 출력·상태', str(o) + out)
+ok(all(os.path.exists(x) for x in ('state/watchdog.json', 'state/watchdog_hist.json', 'state/repair_request.json', 'report/watchdog.md', 'alerts/watchdog.txt')) and len(json.load(open('state/watchdog_hist.json', encoding='utf-8'))['ev']['run:watch-rt']['t']) == 1, 'A1 첫 문제에서 상태·되풀이 기록·요청·알림 글이 모두 생김')
+b, out, o = run(1); ok(b == [] and o['send'] == '0', 'A2 한 시간 뒤에는 다시 알리지 않음', b)
+b, out, o = run(25); ok(len(b) == 1 and b[0][0] == '!halt:stop' and b[0][1].endswith('(25시간째 그대로)') and '수리 에이전트에 넘김' not in b[0][1], 'A3 24시간 넘으면 다시(카카오톡)', b)
+b, out, o = run(50); ok(len(b) == 1 and b[0][1].endswith('(2일째 그대로)'), 'A4 다음 날도', b)
+del SC['run:watch-rt']; b, out, o = run(51)
+ok(b == [('!halt:ok', '[해결] 관심 100칸 실시간 — 정상으로 돌아옴(12/30 13:37 확인)')] and 'run:watch-rt' not in st(), 'A5 풀리면 해결(카카오톡)', b)
+ok(json.load(open('state/repair_request.json'))['open'] == [], 'A5 수리 요청 닫힘')
+
+# B) 수집이 아닌 문제: 처음엔 알림함만 → 24시간째 그대로면 '해결 못 함'(카카오톡) → 그 뒤 사흘마다 → 풀리면 해결
+fresh_dir(); SC['run:verdict'] = '통합 결론 계산 실패(12/28 10:30, 재시도 2번 뒤에도) · 실행 번호 2'
+b, out, o = run(0)
+ok(b == [('', '[감시] 통합 결론 계산 실패(12/28 10:30, 재시도 2번 뒤에도) · 실행 번호 2 · 수리 에이전트에 넘김')] and not st()['run:verdict'].get('kk') and '카카오톡 대상 0' in out, 'B1 처음엔 알림함만', b)
+ok(json.load(open('state/repair_request.json'))['open'][0]['key'] == 'run:verdict', 'B1 수리 요청은 전처럼 열림')
+b, _, _ = run(12); ok(b == [], 'B2 24시간 전에는 조용')
+b, _, _ = run(25); ok(len(b) == 1 and b[0][0] == '!halt:stuck' and b[0][1].startswith('[해결 못 함] 통합 결론 계산 실패') and b[0][1].endswith('(25시간째 그대로)') and st()['run:verdict']['kk'] is True, 'B3 24시간째 → 해결 못 함(카카오톡)', b)
+b, _, _ = run(50); ok(b == [], 'B4 그 뒤로는 사흘 간격(이틀째엔 조용)', b)
+b, _, _ = run(98); ok(len(b) == 1 and b[0][0] == '!halt:stuck' and b[0][1].endswith('(4일째 그대로)'), 'B5 사흘 뒤 다시', b)
+SC.clear(); b, _, _ = run(99); ok(b == [('!halt:ok', '[해결] 통합 결론 계산 — 정상으로 돌아옴(01/01 13:37 확인)')], 'B6 카카오톡이 나갔던 문제는 해결도 카카오톡', b)
+# B') 24시간 안에 풀리면 해결도 알림함만
+fresh_dir(); SC['run:verdict'] = '통합 결론 계산 실패'
+run(0); SC.clear(); b, out, _ = run(3)
+ok(b == [('', '[감시 해결] 통합 결론 계산 — 정상으로 돌아옴(12/28 13:37 확인)')] and '카카오톡 대상 0' in out, "B' 알림함에만 있던 문제는 해결도 알림함만", b)
+
+# C) 멈출 위험: 바로 카카오톡 → 사흘마다 → 풀리면 해결
+fresh_dir(); EXTRA_NOTE['cf:usage'] = ('Cloudflare 하루 요청 수', 'Cloudflare 요청 하루 83,000 — 한도 10만의 83%')
+b, _, _ = run(0); ok(b == [('!halt:risk', '[멈출 위험] Cloudflare 요청 하루 83,000 — 한도 10만의 83%')], 'C1 한도 접근 → !halt:risk(수리 넘김 글 없음)', b)
+b, _, _ = run(25); ok(b == [], 'C2 다음 날은 조용(사흘 간격)', b)
+b, _, _ = run(73); ok(len(b) == 1 and b[0][0] == '!halt:risk' and b[0][1].endswith('(3일째 그대로)'), 'C3 사흘 뒤 다시', b)
+EXTRA_NOTE['cf:usage'] = ('Cloudflare 하루 요청 수', None); b, _, _ = run(74); ok(b == [('!halt:ok', '[해결] Cloudflare 하루 요청 수 — 정상으로 돌아옴(12/31 12:37 확인)')], 'C4 풀림', b)
+# 토큰 갱신 실패(다시 돌릴 수 있는 것): 다시 돌리는 동안은 알림함만 → 그래도 실패면 멈출 위험
+fresh_dir(); SC['run:kis-token'] = '__rerun__1'
+b, _, _ = run(0); ok(b == [('', '[자동 복구] 한국투자 토큰 보관함 갱신 — 실패해서 실패한 작업만 다시 돌림(1번째)')], 'C5 다시 돌림은 알림함만', b)
+SC['run:kis-token'] = '한국투자 토큰 보관함 갱신 실패(12/28 11:30, 재시도 2번 뒤에도) · 실행 번호 3'
+b, _, _ = run(1); ok(len(b) == 1 and b[0][0] == '!halt:risk' and b[0][1].startswith('[멈출 위험] 한국투자 토큰 보관함 갱신 실패') and b[0][1].endswith('· 수리 에이전트에 넘김'), 'C6 다시 돌려도 실패 → 멈출 위험', b)
+# 만료일 · 저장소 크기
+fresh_dir(); EXTRA_NOTE['expiry:kis-mock'] = ('한국투자 모의 키 만료', '한국투자 모의 키 만료 9일 전(01/06)'); EXTRA_NOTE['limit:repo'] = ('저장소 크기', '저장소 크기 1,850MB — 2GB 선의 90%')
+b, _, _ = run(0); ok([x[0] for x in b] == ['!halt:risk', '!halt:risk'], 'C7 만료일·저장소 크기 → 멈출 위험', b)
+
+# D) 자동 복구: 다시 돌림 → 정상. 모두 알림함만
+fresh_dir(); SC['run:theme-rt'] = '__rerun__1'
+b, out, o = run(0); ok(b == [('', '[자동 복구] 테마 강세 실시간 — 실패해서 실패한 작업만 다시 돌림(1번째)')] and o['send'] == '1' and '카카오톡 대상 0' in out, 'D1 다시 돌림 → 알림함만', b)
+SC.clear(); b, _, _ = run(1); ok(b == [('', '[자동 복구] 테마 강세 실시간 — 다시 돌린 뒤 정상(12/28 11:37 확인)')] and 'run:theme-rt' not in st(), 'D2 다시 돌린 뒤 정상 → 알림함만', b)
+# 다시 돌려도 안 되면 수집 멈춤
+fresh_dir(); SC['run:theme-rt'] = '__rerun__1'; run(0); SC['run:theme-rt'] = '__rerun__2'; run(1)
+SC['run:theme-rt'] = '테마 강세 실시간 실패(12/28 12:30, 재시도 2번 뒤에도) · 실행 번호 4'; b, _, _ = run(2)
+ok(len(b) == 1 and b[0][0] == '!halt:stop' and '재시도 2번 뒤에도' in b[0][1], 'D3 스스로 못 살리면 수집 멈춤(카카오톡)', b)
+
+# E) 같은 실패가 되풀이됨: 24시간 안에 3번 넘게(4번째) 끊기면 멈출 위험 — 살렸더라도
+fresh_dir(); seen = []
+for i, h in enumerate((0, 2, 5, 9, 11)):
+    SC['run:theme-rt'] = '__rerun__1'; b1, _, _ = run(h); SC.clear(); b2, _, _ = run(h + 1); seen.append([x for x in b1 + b2 if x[0]])
+ok(seen[0] == [] and seen[1] == [] and seen[2] == [], 'E1 세 번까지는 알림함만', seen[:3])
+ok(seen[3] == [('!halt:risk', '[멈출 위험] 테마 강세 실시간 — 24시간 안에 4번 끊김. 그때마다 다시 살렸지만 되풀이되고 있어 멈출 수 있습니다')], 'E2 네 번째에 멈출 위험', seen[3])
+ok(seen[4] == [], 'E3 같은 날 다섯 번째는 다시 알리지 않음', seen[4])
+h = json.load(open('state/watchdog_hist.json', encoding='utf-8'))
+ok(len(h['ev']['run:theme-rt']['t']) == 5 and 'run:theme-rt' in h['rep'], 'E4 되풀이 기록 파일', str(h)[:200])
+SC['run:theme-rt'] = '__rerun__1'; b, _, _ = run(40); ok([x for x in b if x[0]] == [], 'E5 하루 넘게 지나 한 번은 조용(24시간 안 2번)', b)
+SC.clear(); b, out, o = run(100); h = json.load(open('state/watchdog_hist.json', encoding='utf-8'))
+ok(h['ev'] == {} and h['rep'] == {} and o['changed'] == '1', 'E6 48시간 지난 기록은 지움', str(h))
+b, out, o = run(101); ok(o['changed'] == '1' or o['changed'] == '0', 'E7 실행됨')
+
+# F) 여러 통: 카카오톡 대상이 앞 · 12통까지 · 긴 글 600자
+fresh_dir(); SC['run:verdict'] = '통합 결론 계산 실패'; SC['run:watch-rt'] = '관심 100칸 실시간 실패 ' + '가' * 800; SC['stale:deriv-data'] = '선물·옵션 원자료 멈춤(마지막 갱신 12/22 19:20, 135시간 전)'
+EXTRA_NOTE['cf:usage'] = ('Cloudflare 하루 요청 수', 'Cloudflare 요청 하루 90,000')
+b, out, _ = run(0)
+ok([x[0] for x in b] == ['!halt:stop', '!halt:stop', '!halt:risk', ''], 'F1 카카오톡 대상이 앞(목록 순서는 그대로)', [x[0] for x in b])
+ok(len(b[0][1]) == 600 and b[0][1].endswith('…') and '수리 에이전트에 넘김' not in b[1][1] and b[1][1].startswith('[수집 멈춤] 선물·옵션 원자료 멈춤'), 'F2 긴 글 600자 · 수리 요청 없는 것은 넘김 글 없음', (len(b[0][1]), b[1][1]))
+ok('알림 4통(카카오톡 대상 3)' in out, 'F3 요약 줄', out[-200:])
+ok([r['key'] for r in json.load(open('state/repair_request.json'))['open']] == ['run:verdict', 'run:watch-rt'], 'F4 수리 요청은 repair 인 것만(전과 같음)')
+md = open('report/watchdog.md', encoding='utf-8').read(); ok(md.count('- 열림') == 4 and '_hist' not in md, 'F5 감시 상태 글(전과 같은 꼴)', md)
+
+# G) __keep__ 은 그대로 둠
+fresh_dir(); SC['run:watch-rt'] = '관심 100칸 실시간 실패'; run(0); SC['run:watch-rt'] = '__keep__'; b, _, o = run(2)
+ok(b == [] and st()['run:watch-rt']['open'] is True, 'G1 판단 미룸(__keep__)은 열린 채로 조용')
+
+# H) 미국 실시간 토막 값 없음(rt:seg): 한 토막은 알림함만, 두 토막 내리(수집)면 24시간을 기다리지 않고 바로 카카오톡
+fresh_dir(); EXTRA_NOTE['rt:seg'] = ('미국 실시간 토막 값 없음', '미국 시세 토막: 거절 90%'); b, _, _ = run(0); ok([x[0] for x in b] == [''], 'I1 한 토막 → 알림함만', b)
+W.SEG_CLS['rt:seg'] = 'col'; b, _, _ = run(4); ok([x[0] for x in b] == ['!halt:stop'], 'I2 두 토막 내리 → 바로 수집 멈춤', b)
+b, _, _ = run(5); ok(b == [], 'I3 그다음 시간에는 조용', b)
+
+# J) 안전망: 카카오톡으로 알린 문제의 글이 알림함에 없으면(알림 작업이 못 돎) 한 번만 다시 알린다
+item = lambda text: {'src': 'watchdog', 'kind': 'halt', 'sub': 'stop', 'text': text, 'k': 1, 't': int(T0.timestamp() * 1000)}
+fresh_dir(); SC['run:watch-rt'] = '관심 100칸 실시간 — 값이 12분째 그대로'; b, _, _ = run(0); IBX['items'] = [item(b[0][1])]
+SC['run:watch-rt'] = '관심 100칸 실시간 — 값이 72분째 그대로'; b, _, _ = run(1); ok(b == [], 'J1 알림함에 있으면 조용(글의 숫자가 바뀌어도)', b)
+fresh_dir(); SC['run:watch-rt'] = '관심 100칸 실시간 실패'; run(0); IBX['items'] = []; b, _, _ = run(1); ok([x[0] for x in b] == ['!halt:stop'], 'J2 알림함에 없으면 한 번 다시', b)
+b, _, _ = run(2); ok(b == [], 'J3 되풀이하지 않음', b)
+fresh_dir(); SC['run:watch-rt'] = '관심 100칸 실시간 실패'; run(0); b, _, _ = run(1); ok(b == [], 'J4 알림함을 못 보면(열쇠 없음 등) 다시 알리지 않음', b)
+
+# ── 3) 저장소 크기·만료일 확인 함수(진짜) ───────────────────
+W2 = importlib.reload(W)
+W2.NOW = dt.datetime(2026, 12, 28, 10, 37, tzinfo=KST)
+W2.gh = lambda *a, **k: {'size': 1_242_934}
+ok(W2.check_size() == {'limit:repo': ('저장소 크기', None)}, 'H1 1.2GB 는 조용')
+W2.gh = lambda *a, **k: {'size': 1_900_000}
+r = W2.check_size()['limit:repo'][1]; ok(r.startswith('저장소 크기 1,855MB — 2GB 선의 91%'), 'H2 1.8GB 넘으면 알림', r)
+d = tempfile.mkdtemp(); pth = os.path.join(d, 'e.json')
+json.dump({'items': [{'key': 'a', 'name': '모의 키', 'expires': '2027-01-20'}, {'key': 'b', 'name': '실전 키', 'expires': '2027-01-06', 'note': '다시 받아야 함'}, {'key': 'c', 'name': '깨우기 토큰', 'expires': '2026-12-28'},
+                     {'key': 'd', 'name': '배포 토큰', 'expires': '2026-12-25'}, {'key': 'e', 'name': '빈 날짜', 'expires': ''}, {'key': 'f', 'name': '이상한 날짜', 'expires': '내년'}]}, open(pth, 'w'))
+e = W2.check_expiry(pth)
+ok(e['expiry:a'] == ('모의 키 만료', None) and e['expiry:b'][1] == '실전 키 만료 9일 전(01/06) · 다시 받아야 함' and e['expiry:c'][1] == '깨우기 토큰 만료 0일 전(12/28)' and e['expiry:d'][1] == '배포 토큰 만료일(12/25)이 3일 지남' and 'expiry:e' not in e and 'expiry:f' not in e, 'H3 만료일(14일 안·지남·빈 날짜)', str(e))
+ok(W2.check_expiry(os.path.join(d, 'none.json')) == {}, 'H4 파일이 없으면 볼 것 없음')
+ok(W2.how_long('2026-12-27 10:37') == '24시간' and W2.how_long('2026-12-25 10:37') == '3일' and W2.how_long('이상') == '24시간', 'H5 기간 글')
+
+print(f'감시 알림 규칙 시험: 통과 {P} · 실패 {F}')
+sys.exit(1 if F else 0)

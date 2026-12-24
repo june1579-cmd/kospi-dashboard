@@ -16,6 +16,7 @@
 import argparse, json, os, sys
 
 BASE_GRADE = '견줄 대상'
+FIT = 200          # 카카오톡 한 통에 들어가는 글자 수
 
 
 def jload(p, default=None):
@@ -52,23 +53,29 @@ def daily_text(doc, live, lost=()):
     by = {}
     for r in today: by[r['agent']] = by.get(r['agent'], 0.0) + r['net']
     best = max(by, key=lambda k: by[k]); worst = min(by, key=lambda k: by[k])
-    nm = lambda i: cut((ag.get(i) or {}).get('name') or i, 16)
-    L = [f'[모의투자 {md(day)}] 거래 {n}건 · 이긴 {win}건({round(win * 100 / n)}%) · 합계 {pct(tot)}']
-    if len(by) > 1 and by[best] > by[worst]: L.append(f'번 것: {nm(best)} {pct(by[best])} · 잃은 것: {nm(worst)} {pct(by[worst])}')
     bl = [r for r in rows_of(live, 'cols', 'rows') if r.get('date') == day and r.get('agent') == 'base_long']
-    if bl: L.append(f'견줄 값(시가 매수→15:15) {pct(bl[0]["net"])}')
     g = {}
     for a in ag.values():
         if a.get('grade') != BASE_GRADE: g[a.get('grade')] = g.get(a.get('grade'), 0) + 1
     start = doc.get('start_live') or (main[0]['date'] if main else day)
-    L.append(f'누적({md(start)}~) {len(main)}건 {pct(sum(r["net"] for r in main), 1)} · 통과 {g.get("통과", 0)} · 관찰 {g.get("관찰", 0)} · 미달 {g.get("미달", 0)}')
-    if opt:
-        od = max(r['date'] for r in opt); o = [r for r in opt if r['date'] == od]
-        L.append(f'옵션({md(od)}) {len(o)}건 {pct(sum(r["net"] for r in o))}')
-    if lost: L.insert(1, '통과 풀림: ' + cut(', '.join(lost), 40))
-    L.append('모의 거래 · 투자 권유 아님')
-    t = '\n'.join(L)
-    while len(t) > 200 and len(L) > 3: L.pop(-2); t = '\n'.join(L)     # 넘치면 끝에서 둘째 줄부터 뺀다(옵션 → 누적 → 견줄 값 …)
+    od = max((r['date'] for r in opt), default=None); o = [r for r in opt if r['date'] == od]
+
+    def build(nl, base_desc, drop):
+        nm = lambda i: cut((ag.get(i) or {}).get('name') or i, nl)
+        L = [f'[모의투자 {md(day)}] 거래 {n}건 · 이긴 {win}건({round(win * 100 / n)}%) · 합계 {pct(tot)}']
+        if lost: L.append('통과 풀림: ' + cut(', '.join(lost), 40))
+        if len(by) > 1 and by[best] > by[worst] and 'agent' not in drop: L.append(f'번 것: {nm(best)} {pct(by[best])} · 잃은 것: {nm(worst)} {pct(by[worst])}')
+        if bl and 'base' not in drop: L.append(f'견줄 값({base_desc}) {pct(bl[0]["net"])}')
+        L.append(f'누적({md(start)}~) {len(main)}건 {pct(sum(r["net"] for r in main), 1)} · 통과 {g.get("통과", 0)} · 관찰 {g.get("관찰", 0)} · 미달 {g.get("미달", 0)}')
+        if o and 'opt' not in drop: L.append(f'옵션({md(od)}) {len(o)}건 {pct(sum(r["net"] for r in o))}')
+        L.append('모의 거래 · 투자 권유 아님')
+        return '\n'.join(L)
+    # 200자를 넘으면 차례로 줄인다(2026-12-24 — 전에는 줄부터 빼서 거래일 14일 가운데 여러 날 옵션 줄이 말없이 빠질 뻔함):
+    #   견줄 값 설명 짧게 → 이름 짧게 → 그래도 넘치면 견줄 값 줄 → 옵션 줄 → 번 것·잃은 것 줄. 거래·합계·누적·등급 수는 빼지 않는다.
+    t = ''
+    for v in ((16, '시가 매수→15:15', ()), (16, '시가 매수', ()), (12, '시가 매수', ()), (9, '시가 매수', ()), (9, '', ('base',)), (9, '', ('base', 'opt')), (9, '', ('base', 'opt', 'agent'))):
+        t = build(*v)
+        if len(t) <= FIT: break
     return t
 
 
