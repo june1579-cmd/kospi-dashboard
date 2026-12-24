@@ -595,7 +595,6 @@
   "wake-deploy.yml": "push 때만 도는 배포",
   "cfclock-deploy.yml": "push 때만 도는 배포",
   "rtrelay-deploy.yml": "push 때만 도는 배포",
-  "kis-token.yml": "스스로 실패 카톡을 보냄(U-1206-3) — 토큰 보관함은 stale:kis-token 이 감시",
   "krx-pub-watch.yml": "측정 끝",
   "combine-study.yml": "push 로 도는 시험용",
   "kis-minute-probe.yml": "push 로 도는 시험용",

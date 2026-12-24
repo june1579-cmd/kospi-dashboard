@@ -98,6 +98,8 @@ RUNS = [
     dict(key='run:stockpat-rt', wf='stockpat-rt.yml', br='main', label='종목 패턴 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음'),   # 2026-12-10 업그레이드 요청 U-1210-2
     dict(key='run:watch-rt', wf='watch-rt.yml', br='main', label='관심 100칸 실시간', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음'),   # 2026-12-10 업그레이드 요청 U-1210-2
     dict(key='run:vp', wf='vp.yml', br='main', label='매물대 계산', need=2, grace_h=0, rerun=False, repair=True, why='다른 워크플로가 끝날 때마다 다시 돎 — 다음 실행이 채움'),   # 2026-12-10 업그레이드 요청 U-1210-2
+    # 2026-12-24 업그레이드 요청 U-1224-1: 12/24 06:10 토큰 갱신이 한국투자·카카오 둘 다 못 붙는 러너에 걸려 실패했는데 실패 카톡도 못 가고 감시 목록 밖이라 조용히 지나감
+    dict(key='run:kis-token', wf='kis-token.yml', br='main', label='한국투자 토큰 보관함 갱신', need=1, grace_h=0, rerun=True, repair=True, why='보관함 남은 수명을 보고 필요할 때만 받으므로 다시 돌려도 안전 — 실패 카톡이 같은 러너에서 막힐 수 있음'),
     dict(key='run:money-roll', wf='money-roll.yml', br='main', label='돈의 흐름 선물 롤오버 수집(만기 주간)', need=1, grace_h=0, rerun=False, repair=True, event='schedule', why='시간대가 지나면 다시 돌려도 의미 없음 — 만기 주간이 아니면 몇 초에 끝남'),   # 2026-12-11 업그레이드 요청 U-1211-2
     dict(key='run:watch-alert', wf='watch-alert.yml', br='main', label='관심 100칸 목표가 카톡 보내기', need=1, grace_h=0, rerun=False, repair=True, why='이미 나간 글이 한 번 더 갈 수 있음 — 다시 돌리지 않음(15분 넘은 알림은 스스로 건너뜀)'),   # 2026-12-11 업그레이드 요청 U-1211-2
     # 2026-12-16 뺌: run:xray — X-Ray 검증 12/15 로 끝, xray 예약 내림(손 실행만, 사용자 U-1213-13 ③)
@@ -149,8 +151,9 @@ FRESH = [
     dict(key='stale:judge', br='main', path='docs/judge/data/daily.json', label='예측 검증 매일 채점', rule='age', max_h=128, repair=False, hint='judge(평일 17:51)·예측 검증단(18:37)이 돌았는지 확인'),
     # 2026-12-06 업그레이드 요청 U-1206-3
     dict(key='stale:paper', br='main', path='docs/paper/data/paper.json', label='모의투자 연구소 웹판 자료', rule='age', max_h=128, repair=False, hint='paper(평일 21:11)·모의투자 연구소 예약 작업(21:37)이 돌았는지 확인'),
-    # 2026-12-06 업그레이드 요청 U-1206-3
-    dict(key='stale:kis-token', br='kis-token', path='token.json', label='한국투자 토큰 보관함', rule='age', max_h=30, repair=False, hint='kis-token(매일 06:10 깨우기)이 돌았는지 확인 — 멈추면 한투 작업이 토큰을 따로 받아 한투 카톡이 늘어남'),
+    # 2026-12-06 업그레이드 요청 U-1206-3 · 2026-12-24 U-1224-1: 30 → 22시간(토큰 수명 24시간이 끝나기 전에 알림. 평소 가장 오래된 나이는 06:10 직전 17.5시간,
+    #   손으로 받은 다음 날 새벽은 06:10 까지 최대 23.5시간이 될 수 있어 20 이 아니라 22 — 12/24 08:53 손 갱신 → 12/25 05:37 감시 때 20.7시간)
+    dict(key='stale:kis-token', br='kis-token', path='token.json', label='한국투자 토큰 보관함', rule='age', max_h=22, repair=False, hint='kis-token(매일 06:10 깨우기)이 돌았는지 확인 — 멈추면 한투 작업이 토큰을 따로 받아 한투 카톡이 늘어남'),
     # 2026-12-10 업그레이드 요청 U-1210-2
     dict(key='stale:stockpat', br='main', path='docs/stockpat/data/stockpat.json', label='종목 패턴 웹판 자료', rule='age', max_h=128, repair=True),
     # 2026-12-10 업그레이드 요청 U-1210-2
