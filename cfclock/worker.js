@@ -43,8 +43,20 @@ async function gh(env, path, opt = {}) {
   return r;
 }
 
+// 2026-12-25 U-1224-15(사용자 승인): 실시간 수집은 한국투자가 받지 않는 AWS 가 섞이지 않는 러너(ubuntu-24.04-arm — 워크플로 runs-on 의 기본값)에서 돈다. 한 종류에 몰리므로, 그 종류의 자리가 안 나거나
+// (6분 넘게 기다리기만 함) 그 러너에서 돌던 실행이 사라지면 다른 종류(X64)로 다시 출발시킨다 — 워크플로 입력 runner. 기다리기만 하던 실행은 먼저 취소한다(나중에 깨어나 같은 수집기가 둘 도는 일을 막음).
+const X64 = "ubuntu-24.04", STUCK = 6 * 60e3;
+const waiting = (runs, ms) => runs.filter((x) => x.status !== "completed" && x.status !== "in_progress" && ms - Date.parse(x.created_at) > STUCK);
+async function cancelRuns(env, runs) {
+  let n = 0;
+  for (const x of runs) if ((await gh(env, `/actions/runs/${x.id}/cancel`, { method: "POST" })).ok) n++;
+  return n;
+}
+
 async function dispatch(env, wf, inputs) {
-  const r = await gh(env, `/actions/workflows/${wf}/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main", inputs }) });
+  const go = () => gh(env, `/actions/workflows/${wf}/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main", inputs }) });
+  let r = await go();
+  if (r.status === 422 && inputs.runner) { inputs = { ...inputs }; delete inputs.runner; r = await go(); }       // 그 워크플로에 runner 입력이 없으면(되돌린 때) 기본 러너로
   return `${wf} ${JSON.stringify(inputs)} → ${r.status}${r.status === 204 ? " 실행 요청됨" : " 실패: " + (await r.text()).slice(0, 200)}`;
 }
 
@@ -59,16 +71,13 @@ async function readJson(env, path) {
 // 12:02 'pm?' 확인이 생긴 시각만 보고 이것을 오후 작업으로 세어 오후 수집이 12:15 에야 출발했다(교대 빈틈 682초).
 // 이제 그 몫(part)의 실행만 센다: (1) 이름이 'intraday-flow · 정시 시계 <part>' 인 실행, 또는 (2) 예약(schedule) 실행 중 이미 도는(in_progress) 것.
 // queued 인 예약 실행은 다른 줄을 기다리는 늦은 예비일 수 있어 세지 않는다(같은 줄의 늦은 예비는 guard.py 가 정시 시계 실행을 보고 스스로 멈춤).
-async function flowRunning(env, today, fromHm, toHm, part) {
+async function flowRuns(env, today, fromHm, toHm, part, ms) {
   const r = await gh(env, `/actions/workflows/intraday-flow.yml/runs?per_page=20`);
   if (!r.ok) return null;
-  const runs = (await r.json()).workflow_runs || [];
-  return runs.some((x) => {
-    const k = kst(Date.parse(x.created_at));
-    if (!(k.date === today && k.hm >= fromHm && k.hm < toHm && (x.status === "in_progress" || x.status === "queued" || x.status === "waiting" || x.status === "pending"))) return false;
-    if (String(x.display_title || "").endsWith("정시 시계 " + part)) return true;
-    return x.event === "schedule" && x.status === "in_progress";
-  });
+  const runs = ((await r.json()).workflow_runs || []).filter((x) => { const k = kst(Date.parse(x.created_at)); return k.date === today && k.hm >= fromHm && k.hm < toHm; });
+  const mine = runs.filter((x) => String(x.display_title || "").endsWith("정시 시계 " + part)), stuck = waiting(mine, ms);
+  return { on: mine.some((x) => x.status !== "completed" && !stuck.includes(x)) || runs.some((x) => x.event === "schedule" && x.status === "in_progress"),
+           stuck, ended: mine.some((x) => x.status === "completed") };
 }
 
 export async function act(env, task, t) {
@@ -94,9 +103,11 @@ export async function act(env, task, t) {
   }
   if (task === "am?" || task === "pm?") {
     const [a, b] = task === "am?" ? ["06:00", "11:30"] : ["11:30", "15:50"];
-    const run = await flowRunning(env, t.date, a, b, task.slice(0, 2));
-    if (run) return `${task.slice(0, 2)} 수급 수집 이미 진행 중`;
-    return `${task.slice(0, 2)} 수급 수집 없음 → ` + await dispatch(env, "intraday-flow.yml", { part: task.slice(0, 2) });
+    const part = task.slice(0, 2), run = await flowRuns(env, t.date, a, b, part, t.ms);
+    if (run && run.on) return `${part} 수급 수집 이미 진행 중`;
+    // 2026-12-25 U-1224-15: 러너 자리를 못 얻고 기다리기만 하거나, 먼저 부른 실행이 벌써 끝나 버렸으면(시작하자마자 죽음) 다른 종류의 러너로
+    const n = run && run.stuck.length ? await cancelRuns(env, run.stuck) : 0, other = run && (run.stuck.length || run.ended);
+    return `${part} 수급 수집 없음${n ? ` · 러너 자리를 못 얻고 기다리던 실행 ${n}개 취소` : ""} → ` + await dispatch(env, "intraday-flow.yml", { part, ...(other ? { runner: X64 } : {}) });
   }
   return "모르는 할 일 " + task;
 }
@@ -150,10 +161,13 @@ export async function nightCheck(env, ms) {
   const head = `${t.date} ${t.hm} 야간선물 멈춤(${age === null ? why : (age / 60).toFixed(0) + "분째"})`;
   const live = runs.filter((x) => x.status !== "completed");
   if (live.some((x) => ms - Date.parse(x.created_at) < 10 * 60e3)) return [head + " — 실행이 막 출발함, 기다림"];
-  if (live.length) return [head + " — 실행은 도는데 값이 없음(한국투자 조회 문제일 수 있음), 다시 출발시키지 않음"];
+  const stuck = waiting(live, ms);
+  if (live.length > stuck.length) return [head + " — 실행은 도는데 값이 없음(한국투자 조회 문제일 수 있음), 다시 출발시키지 않음"];
   const fix = runs.filter((x) => x.event === "workflow_dispatch" && !/깨우기|넘겨받음/.test(x.display_title || ""));   // 2026-12-24 U-1224-6: 새 러너로 넘겨받은 실행은 복구로 세지 않음
   if (fix.length >= 3) return [head + " — 복구 3번 시도함, 더 하지 않음(휴장일 밤이거나 한국투자 조회 문제)"];
-  const out = [head + " → 복구 " + (fix.length + 1) + "번째: " + await dispatch(env, "night-rt.yml", {})];
+  // 2026-12-25 U-1224-15: 러너 자리를 못 얻고 기다리기만 하던 실행은 취소. 첫 복구는 다른 종류의 러너로, 다음은 기본 러너로 번갈아
+  const n = stuck.length ? await cancelRuns(env, stuck) : 0;
+  const out = [head + (n ? ` · 러너 자리를 못 얻고 기다리던 실행 ${n}개 취소` : "") + " → 복구 " + (fix.length + 1) + "번째: " + await dispatch(env, "night-rt.yml", stuck.length || fix.length % 2 === 0 ? { runner: X64 } : {})];
   if (fix.length >= 1) out.push("감시 부름: " + await dispatch(env, "watchdog.yml", {}));
   return out;
 }
@@ -161,7 +175,8 @@ export async function nightCheck(env, ms) {
 // ---- 실시간 토막 지킴이 (2026-12-22 사용자 지시 "모든 대시보드 실시간 작업들이 멈추지 않도록 지금 상태를 평가하고 보완")
 // 실시간 수집 워크플로는 토막(한국 시각)마다 한 실행이 3~4시간을 돈다. 그 실행이 도중에 사라지면(12/22 09:41 theme-rt — 러너와 GitHub 연결 끊김, 12/18 20:00 stockpat-rt — 러너 종료 신호,
 // 시작하자마자 값을 못 받아 끝남, 새 러너로 넘기기가 끊김) 다음 토막까지 빈칸이 된다. 3분(저녁·밤 5분)마다 '지금 토막인데 도는 실행이 없는' 워크플로를 찾아 같은 토막을 다시 출발시킨다.
-//   · 도는 실행 = 그 워크플로의 in_progress 실행, 또는 10분 안에 만들어진 queued 실행.
+//   · 도는 실행 = 그 워크플로의 in_progress 실행, 또는 6분 안에 만들어져 기다리는 실행(2026-12-25 전에는 10분). 6분 넘게 기다리기만 하면 러너 자리를 못 얻은 것 — 취소하고 다른 종류의 러너로 출발시킨다(U-1224-15).
+//   · 첫 번째 다시 출발은 다른 종류의 러너(X64)로, 두 번째는 워크플로의 기본 러너로.
 //   · 토막 시작 뒤 8분은 기다리고(깨우기·넘기기가 진행 중일 수 있음), 끝 6분 전부터는 하지 않는다. 그 워크플로에 6분 안에 만들어진 실행이 있으면 기다린다.
 //   · 한 토막에 2번까지만 다시 출발(이름에 '깨우기'나 '넘겨받음'이 든 실행은 세지 않음 — 2026-12-24 U-1224-6: 다시 출발시킨 실행이 못 붙는 러너에 걸려 넘기면 그 실행까지 '다시 출발'로 세던 것). 두 번째부터는 감시(watchdog)도 불러 카카오톡 알림이 나가게 한다.
 //   · 다시 출발시킨 실행은 입력이 until(끝 시각)뿐이라 워크플로가 지금 시각으로 시간대를 정한다(손으로 돌린 것과 같음) — 넘기기 횟수도 처음부터.
@@ -202,7 +217,7 @@ export async function segGuard(env, ms) {
     const r = await gh(env, `/actions/runs?status=${st}&per_page=100`);
     if (!r.ok) return [`${t.date} ${t.hm} 토막 지킴이: 실행 목록을 못 받음(${r.status}) — 이번에는 아무것도 하지 않음`];
     for (const x of (await r.json()).workflow_runs || []) {
-      if (st === "queued" && ms - Date.parse(x.created_at) > 10 * 60e3) continue;      // 오래 기다리기만 하는 실행은 도는 것으로 치지 않음
+      if (st === "queued" && ms - Date.parse(x.created_at) > STUCK) continue;      // 오래 기다리기만 하는 실행은 도는 것으로 치지 않음
       live.add(String(x.path || "").split("/").pop());
     }
   }
@@ -216,10 +231,13 @@ export async function segGuard(env, ms) {
     const runs = (await r.json()).workflow_runs || [];
     if (runs.some((x) => ms - Date.parse(x.created_at) < 6 * 60e3)) { out.push(head + " — 실행이 막 만들어짐, 기다림"); continue; }
     // 한 번 더 확인: 전체 목록에는 없었지만 이 워크플로의 목록에 도는 실행이 있으면(목록이 잠깐 어긋남) 건드리지 않는다 — 같은 수집기가 둘 도는 일을 막음
-    if (runs.some((x) => x.status === "in_progress" || (x.status !== "completed" && ms - Date.parse(x.created_at) < 10 * 60e3))) { out.push(head + " — 이 워크플로 목록에는 도는 실행이 있음(목록 어긋남), 건드리지 않음"); continue; }
+    const stuck = waiting(runs, ms);
+    if (runs.some((x) => x.status !== "completed" && !stuck.includes(x))) { out.push(head + " — 이 워크플로 목록에는 도는 실행이 있음(목록 어긋남), 건드리지 않음"); continue; }
     const fix = runs.filter((x) => Date.parse(x.created_at) >= st && x.event === "workflow_dispatch" && !/깨우기|넘겨받음/.test(x.display_title || ""));
     if (fix.length >= 2) { out.push(head + " — 이 토막에서 2번 다시 출발시킴, 더 하지 않음"); continue; }
-    out.push(head + ` → 다시 출발 ${fix.length + 1}번째: ` + await dispatch(env, wf, c.inputs(g)));
+    const n = stuck.length ? await cancelRuns(env, stuck) : 0, inp = c.inputs(g);
+    if (stuck.length || !fix.length) inp.runner = X64;
+    out.push(head + (n ? ` · 러너 자리를 못 얻고 기다리던 실행 ${n}개 취소` : "") + ` → 다시 출발 ${fix.length + 1}번째: ` + await dispatch(env, wf, inp));
     if (fix.length >= 1) out.push("감시 부름: " + await dispatch(env, "watchdog.yml", {}));
   }
   return out;
@@ -266,7 +284,7 @@ const guarded = async (env, ms) => {
 };
 
 export async function tick(env, ms) {
-  const t = kst(ms);
+  const t = { ...kst(ms), ms };
   if (t.dow === 0 || t.dow === 6) return [`${t.date} ${t.hm} 주말 — 건너뜀`];
   const tasks = SLOTS[t.hm];
   if (!tasks) return [`${t.date} ${t.hm} 할 일 없음`];

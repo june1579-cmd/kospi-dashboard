@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   run:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm      # 2026-12-25 U-1224-15(사용자 승인): 한국투자가 받지 않는 AWS 러너가 섞이지 않는 종류
     timeout-minutes: 70
     env:
       TZ: Asia/Seoul

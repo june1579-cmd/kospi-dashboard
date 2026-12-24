@@ -6,6 +6,8 @@
 # 2026-12-24 업그레이드 요청 U-1224-6: 못 붙는 까닭을 찾음 — GitHub 가 2026-10-28 부터 리눅스 작업 일부를 AWS 에서도 돌리는데(그 전엔 모두 Azure), 한국투자가 AWS 주소를 받지 않음.
 #   12/22 15:55~12/24 12:40 한국투자 쪽 실행 108개의 로그로 가름: Azure 는 확인한 65번 모두 붙음 · AWS 는 25번 가운데 16번 못 붙음(12/22 2/6 · 12/23 3/8 · 12/24 11/11 — 막는 범위가 넓어짐).
 #   그래서 AWS 러너에서는 네 번(80초)을 되풀이하지 않고 한 번(4초)만 확인하고 새 러너로 넘기게 한다. Azure·모르는 러너는 전과 같다(네 번).
+# 2026-12-25 U-1224-15: Azure 러너에서도 처음으로 못 붙음(12/24 20:45 reach-bars, westus3 — 같은 시각 다른 Azure 러너의 한국투자 조회는 정상이라 그 주소만 막힌 것으로 봄. 12/21 09:00 뒤 Azure 98번 가운데 1번).
+#   그 나흘 동안 첫 번째에 안 되고 뒤에 된 적이 한 번도 없어(0번), 시간 초과가 두 번 이어지면 더 기다리지 않고 넘긴다(한 번에 약 67초 → 28초). 시간 초과가 아닌 오류는 전처럼 끝까지 다시 해 본다.
 import argparse, socket, sys, time
 
 
@@ -20,7 +22,7 @@ def cloud():
 
 
 def check(host, port, tries, timeout=10.0, pause=8.0):
-    last = ""
+    last = ""; slow = 0
     for i in range(1, tries + 1):
         t0 = time.time()
         try:
@@ -30,6 +32,8 @@ def check(host, port, tries, timeout=10.0, pause=8.0):
         except Exception as e:
             last = type(e).__name__
             print(f"한국투자 연결 확인: {host}:{port} 연결 안 됨({i}/{tries}번째, {last}, {time.time() - t0:.1f}초)", flush=True)
+        slow = slow + 1 if last == "TimeoutError" else 0
+        if slow >= 2: break                              # 두 번 내리 시간 초과 — 이 러너의 주소를 받지 않는 것
         if i < tries: time.sleep(pause)
     return False, last
 

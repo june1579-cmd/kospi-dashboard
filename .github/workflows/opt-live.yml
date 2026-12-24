@@ -23,6 +23,7 @@ on:
       mode: {description: 'live / final / test', default: 'test'}
       until: {description: 'live 일 때 끝낼 시각(HH:MM)', default: '15:47'}
       moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 yes(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
+      runner: {description: '러너 종류를 바꿔 돌릴 때만(ubuntu-24.04 등, 지킴이·손 실행) — 비우면 ubuntu-24.04-arm', default: ''}
 permissions:
   actions: write       # 깨우기 중복 확인이 늦게 온 예약 실행을 스스로 취소
   contents: write
@@ -31,9 +32,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   run:
-    runs-on: ubuntu-24.04
+    # 2026-12-25 U-1224-15(사용자 승인): 한국투자가 받지 않는 AWS 러너가 섞이지 않는 종류로 옮김. 입력 runner 는 그 종류의 자리가 안 날 때 지킴이(cfclock)가 다른 종류로 출발시키는 길 — 되돌리려면 기본값만 ubuntu-24.04 로
+    runs-on: ${{ github.event.inputs.runner || 'ubuntu-24.04-arm' }}
     timeout-minutes: 230
-    env: {TZ: Asia/Seoul}
+    env: {TZ: Asia/Seoul, RN: '${{ github.event.inputs.runner }}'}      # RN = 넘길 때 러너 종류도 함께 넘김
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,11 +74,11 @@ jobs:
           # money-rt(U-1221-6)·intraday-flow(U-1218-2)와 같은 식: 시작 때 TCP 연결만 확인(API 호출·토큰 없음) → 안 되면 같은 작업을 새 러너로 한 번만 넘기고(같은 예약 식·끝 시각)
           # 이 실행은 수집 없이 끝낸다. 넘겨받은 실행(moved=yes)은 다시 넘기지 않고 그대로 수집. 넘기기가 안 되면 지금처럼 그대로 수집 — 조회 간격·호출 수·접속 수는 그대로.
           # 2026-12-22: 넘기기는 네 번까지(moved = 지금까지 넘긴 횟수) — 못 붙는 러너가 연달아 걸려도 붙는 러너를 찾게. 네 번 넘겨받은 마지막 실행은 예전처럼 끝까지 수집(도는 중 감지 끔).
-          MV="${{ github.event.inputs.moved }}"; case "$MV" in "") HOP=0 ;; yes|mid) HOP=1 ;; *[!0-9]*) HOP=4 ;; *) HOP=$MV ;; esac
-          [ "$HOP" -ge 4 ] && export KIS_DEADWATCH_OFF=1
+          MV="${{ github.event.inputs.moved }}"; case "$MV" in "") HOP=0 ;; yes|mid) HOP=1 ;; *[!0-9]*) HOP=4 ;; *) HOP=$MV ;; esac; MAX=4; grep -qs Amazon /sys/class/dmi/id/sys_vendor && MAX=9
+          [ "$HOP" -ge "$MAX" ] && export KIS_DEADWATCH_OFF=1
           if [ "$M" != test ] && ! python reach/netcheck.py --tries 4; then
-            if [ "$HOP" -lt 4 ]; then
-              if gh workflow run opt-live.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="$S" -f mode="$M" -f until="$U" -f moved=$((HOP + 1)); then
+            if [ "$HOP" -lt "$MAX" ]; then
+              if gh workflow run opt-live.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="$S" -f mode="$M" -f until="$U" -f runner="$RN" -f moved=$((HOP + 1)); then
                 echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김 — 이 실행은 수집 없이 끝남"; exit 0
               fi
               echo "::warning::새 러너로 넘기기 실패 — 이 러너에서 그대로 수집"
@@ -91,7 +93,7 @@ jobs:
           if [ "$rc" = 3 ]; then
             L=$(( (10#${U%%:*} * 60 + 10#${U##*:} - (10#$(date +%H) * 60 + 10#$(date +%M)) + 1440) % 1440 ))
             if [ "$L" -le 5 ] || [ "$L" -gt 720 ]; then echo "::warning::도는 도중 한국투자 조회가 계속 실패 — 끝 시각($U)이 가까워 넘기지 않음(다음 토막이 이어받음)"
-            elif [ "$HOP" -lt 4 ] && [ "$M" = live ] && gh workflow run opt-live.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="$S" -f mode="$M" -f until="$U" -f moved=$((HOP + 1)); then
+            elif [ "$HOP" -lt "$MAX" ] && [ "$M" = live ] && gh workflow run opt-live.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="$S" -f mode="$M" -f until="$U" -f runner="$RN" -f moved=$((HOP + 1)); then
               echo "::warning::도는 도중 한국투자 조회가 계속 실패해 새 러너로 넘김(끝 $U · $((HOP + 1))번째 넘김)"
             else echo "::error::도는 도중 한국투자 조회가 계속 실패 — 넘기지 못함(넘기기 실패)"; exit 1; fi
           elif [ "$rc" != 0 ]; then exit "$rc"; fi

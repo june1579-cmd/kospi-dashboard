@@ -72,6 +72,22 @@ for (const [s, age, runs, note] of [["2026-12-02T13:00:00Z", 8, [R(240, "in_prog
   state.runs = [D(60, "night-rt · 넘겨받음 1"), D(61, "night-rt"), D(120, "night-rt · 넘겨받음 1"), D(121, "night-rt")]; log.length = 0;
   out = await nightCheck(mk(900, ms), ms); must("야간 복구 2번 + 넘겨받음 2번 → 세 번째 복구를 한다(네 번으로 세지 않음)", /복구 3번째/.test(out[0]) && log.some((l) => l.startsWith("POST") && l.includes("night-rt.yml")), out); }
 
+// 2026-12-25 U-1224-15: 장중 수급·야간선물 — 러너 자리를 못 얻거나 시작하자마자 죽은 실행은 다른 종류의 러너로
+{ const must = (name, got, want) => { const a = JSON.stringify(got), b = JSON.stringify(want); if (a !== b) throw new Error(`시험 실패 — ${name}\n  나옴: ${a}\n  기대: ${b}`); console.log("  ✓", name); };
+  console.log("\n# 러너 종류 바꿔 출발(장중 수급 · 야간선물)");
+  const F = (iso, status, id, title = "intraday-flow · 정시 시계 am", event = "workflow_dispatch") => ({ id, created_at: iso, status, event, display_title: title });
+  const go = async (runs, iso) => { state.runs = runs; log.length = 0; await tick(env, at(iso)); return log.filter((l) => l.startsWith("POST")).map((l) => l.slice(5).replace("/actions/workflows/", "").replace("/dispatches", "")); };
+  must("월 08:02 아무 실행도 없음 → 기본 러너로", await go([], "2026-12-27T23:02:00Z"), ['intraday-flow.yml {"ref":"main","inputs":{"part":"am"}}']);
+  must("월 08:13 — 08:02 실행이 도는 중 → 요청 없음", await go([F("2026-12-27T23:02:05Z", "in_progress", 1)], "2026-12-27T23:13:00Z"), []);
+  must("월 08:13 — 08:02 실행이 11분째 자리를 못 얻음 → 취소하고 다른 종류로", await go([F("2026-12-27T23:02:05Z", "queued", 1)], "2026-12-27T23:13:00Z"), ["/actions/runs/1/cancel", 'intraday-flow.yml {"ref":"main","inputs":{"part":"am","runner":"ubuntu-24.04"}}']);
+  must("월 08:13 — 08:02 실행이 벌써 끝남(시작하자마자 죽음) → 다른 종류로", await go([F("2026-12-27T23:02:05Z", "completed", 1)], "2026-12-27T23:13:00Z"), ['intraday-flow.yml {"ref":"main","inputs":{"part":"am","runner":"ubuntu-24.04"}}']);
+  must("월 08:13 — 못 붙어 넘긴 실행(이름 가운데 '넘겨받음 1')이 도는 중 → 요청 없음", await go([F("2026-12-27T23:03:05Z", "in_progress", 2, "intraday-flow · 넘겨받음 1 · 정시 시계 am"), F("2026-12-27T23:02:05Z", "completed", 1)], "2026-12-27T23:13:00Z"), []);
+  must("월 12:02 — 오전 실행이 끝난 뒤의 오후 첫 출발은 기본 러너", await go([F("2026-12-27T23:02:05Z", "completed", 1)], "2026-12-28T03:02:00Z"), ['intraday-flow.yml {"ref":"main","inputs":{"part":"pm"}}']);
+  const ms = at("2026-12-02T13:00:00Z"), N = (min, status, id) => ({ id, created_at: new Date(ms - min * 60e3).toISOString(), status, event: "workflow_dispatch", display_title: "night-rt · 깨우기" });
+  const ng = async (runs) => { state.runs = runs; log.length = 0; const out = await nightCheck(mk(900, ms), ms); return [log.filter((l) => l.startsWith("POST")).map((l) => l.slice(5).replace("/actions/workflows/", "").replace("/dispatches", "")), out[0]]; };
+  let q = await ng([N(20, "queued", 9)]); must("야간: 20분째 자리를 못 얻음 → 취소하고 다른 종류로 복구", q[0], ["/actions/runs/9/cancel", 'night-rt.yml {"ref":"main","inputs":{"runner":"ubuntu-24.04"}}']);
+  q = await ng([N(20, "in_progress", 9), N(15, "queued", 10)]); must("야간: 도는 실행이 있으면 기다리는 실행이 있어도 그대로 둠", [q[0], /다시 출발시키지 않음/.test(q[1])], [[], true]); }
+
 // ---- 실시간 토막 지킴이(2026-12-22) — 어긋나면 던져서 배포를 막는다
 import { segGuard, segStart, SEGS } from "./worker.js";
 import worker from "./worker.js";
@@ -95,7 +111,7 @@ import worker from "./worker.js";
   let r = await run("2026-12-22T01:00:00Z", { live: DAY.map(P) });                                    // 화 10:00 모두 도는 중
   eq("화 10:00 모두 도는 중 → 요청 없음", [r.posts, /정상\(7개/.test(r.out[0])], [[], true]);
   r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-21T22:54:10Z", "theme-rt · 깨우기", "workflow_dispatch", "completed")] } });
-  eq("화 10:00 theme-rt 실행이 사라짐(09:41 꼴) → 같은 토막 다시 출발", r.posts, ['theme-rt.yml {"ref":"main","inputs":{"until":"11:58"}}']);
+  eq("화 10:00 theme-rt 실행이 사라짐(09:41 꼴) → 같은 토막 다시 출발", r.posts, ['theme-rt.yml {"ref":"main","inputs":{"until":"11:58","runner":"ubuntu-24.04"}}']);
   r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-22T00:57:30Z", "theme-rt · 깨우기")] } });
   eq("6분 안에 만들어진 실행 있음(넘기는 중) → 기다림", r.posts, []);
   r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-22T00:45:00Z", "theme-rt"), H("2026-12-22T00:20:00Z", "theme-rt · 깨우기"), H("2026-12-21T22:54:10Z", "theme-rt · 깨우기")] } });
@@ -110,17 +126,32 @@ import worker from "./worker.js";
   r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-22T00:47:00Z", "theme-rt · 넘겨받음 2"), H("2026-12-22T00:45:00Z", "theme-rt"), H("2026-12-22T00:12:00Z", "theme-rt · 넘겨받음 1"), H("2026-12-22T00:10:00Z", "theme-rt")] } });
   eq("두 번 다시 출발(각각 넘김) → 더 하지 않음", r.posts, []);
   r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-21T22:56:00Z", "theme-rt · 깨우기 · 넘겨받음 1"), H("2026-12-21T22:54:10Z", "theme-rt · 깨우기")] } });
-  eq("깨운 실행이 넘긴 것('깨우기 · 넘겨받음 1')도 세지 않음 → 첫 번째 다시 출발", r.posts, ['theme-rt.yml {"ref":"main","inputs":{"until":"11:58"}}']);
+  eq("깨운 실행이 넘긴 것('깨우기 · 넘겨받음 1')도 세지 않음 → 첫 번째 다시 출발", r.posts, ['theme-rt.yml {"ref":"main","inputs":{"until":"11:58","runner":"ubuntu-24.04"}}']);
   r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: { "theme-rt.yml": [H("2026-12-21T22:54:10Z", "theme-rt · 깨우기", "workflow_dispatch", "in_progress")] } });
   eq("전체 목록에는 없는데 그 워크플로 목록에는 도는 실행이 있음(목록 어긋남) → 건드리지 않음", r.posts, []);
   r = await run("2026-12-22T03:10:00Z", { live: DAY.filter((w) => w !== "opt-live.yml").map(P), hist: {} });
-  eq("화 12:10 opt-live 없음 → 장중 1부(12:25 까지)로 다시 출발", r.posts, ['opt-live.yml {"ref":"main","inputs":{"mode":"live","until":"12:25"}}']);
+  eq("화 12:10 opt-live 없음 → 장중 1부(12:25 까지)로 다시 출발", r.posts, ['opt-live.yml {"ref":"main","inputs":{"mode":"live","until":"12:25","runner":"ubuntu-24.04"}}']);
   r = await run("2026-12-22T04:00:00Z", { live: DAY.filter((w) => w !== "lead-rt.yml" && w !== "money-rt.yml").map(P), hist: {} });
-  eq("화 13:00 lead-rt·money-rt 없음 → 둘 다 오후 토막으로", r.posts, ['money-rt.yml {"ref":"main","inputs":{"until":"16:00"}}', 'lead-rt.yml {"ref":"main","inputs":{"until":"15:40"}}']);
+  eq("화 13:00 lead-rt·money-rt 없음 → 둘 다 오후 토막으로", r.posts, ['money-rt.yml {"ref":"main","inputs":{"until":"16:00","runner":"ubuntu-24.04"}}', 'lead-rt.yml {"ref":"main","inputs":{"until":"15:40","runner":"ubuntu-24.04"}}']);
   r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "usx-rt.yml").map(P), queued: [{ path: ".github/workflows/usx-rt.yml", created_at: "2026-12-22T00:57:00Z" }] });
   eq("막 만들어져 기다리는(queued 3분) 실행은 도는 것으로 침", r.posts, []);
   r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "usx-rt.yml").map(P), queued: [{ path: ".github/workflows/usx-rt.yml", created_at: "2026-12-22T00:30:00Z" }], hist: {} });
-  eq("30분째 기다리기만 하는 실행은 치지 않음 → 다시 출발", r.posts, ['usx-rt.yml {"ref":"main","inputs":{"until":"11:58"}}']);
+  eq("30분째 기다리기만 하는 실행은 치지 않음 → 다시 출발", r.posts, ['usx-rt.yml {"ref":"main","inputs":{"until":"11:58","runner":"ubuntu-24.04"}}']);
+  // 2026-12-25 U-1224-15: 러너 자리를 못 얻은 실행 — 취소하고 다른 종류의 러너로
+  const Q = (iso, title, id, status = "queued") => ({ id, created_at: iso, display_title: title, event: "workflow_dispatch", status });
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "money-rt.yml").map(P), queued: [{ path: ".github/workflows/money-rt.yml", created_at: "2026-12-22T00:52:30Z" }], hist: { "money-rt.yml": [Q("2026-12-22T00:52:30Z", "money-rt · 깨우기", 71)] } });
+  eq("7분 반째 러너 자리를 못 얻음 → 그 실행을 취소하고 다른 종류의 러너로", r.posts, ["/actions/runs/71/cancel undefined", 'money-rt.yml {"ref":"main","inputs":{"until":"12:00","runner":"ubuntu-24.04"}}']);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "usx-rt.yml").map(P), queued: [{ path: ".github/workflows/usx-rt.yml", created_at: "2026-12-22T00:40:00Z" }], hist: { "usx-rt.yml": [{ ...Q("2026-12-22T00:45:00Z", "usx-rt", 82, "pending"), event: "schedule" }, Q("2026-12-22T00:40:00Z", "usx-rt · 깨우기", 81)] } });
+  eq("기다리는 실행 뒤에 같은 줄을 기다리는 예약 실행까지 있음 → 둘 다 취소하고 출발(둘 도는 일 막음)", r.posts, ["/actions/runs/82/cancel undefined", "/actions/runs/81/cancel undefined", 'usx-rt.yml {"ref":"main","inputs":{"until":"11:58","runner":"ubuntu-24.04"}}']);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "money-rt.yml").map(P), queued: [], hist: { "money-rt.yml": [Q("2026-12-22T00:55:30Z", "money-rt · 깨우기", 72)] } });
+  eq("4분 반째 기다림 → 아직 건드리지 않음", r.posts, []);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "money-rt.yml").map(P), queued: [], hist: { "money-rt.yml": [Q("2026-12-22T00:50:00Z", "money-rt", 74), H("2026-12-22T00:30:00Z", "money-rt"), H("2026-12-22T00:10:00Z", "money-rt")] } });
+  eq("이미 두 번 다시 출발시킨 토막이면 기다리는 실행도 취소하지 않고 둠", r.posts, []);
+  r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "watch-rt.yml").map(P), queued: [], hist: { "watch-rt.yml": [Q("2026-12-22T00:40:00Z", "watch-rt", 75), H("2026-12-21T22:56:10Z", "watch-rt · 깨우기")] } });
+  eq("다시 출발시킨 실행이 자리를 못 얻음 → 취소하고 두 번째도 다른 종류의 러너로 + 감시", r.posts, ["/actions/runs/75/cancel undefined", 'watch-rt.yml {"ref":"main","inputs":{"until":"12:00","runner":"ubuntu-24.04"}}', 'watchdog.yml {"ref":"main","inputs":{}}']);
+  { const f0 = globalThis.fetch; let k = 0; globalThis.fetch = async (u, o = {}) => { if (o.method === "POST" && String(u).includes("dispatches") && ++k === 1) { posts.push("422 " + o.body); return new Response("Unexpected inputs", { status: 422 }); } return f0(u, o); };
+    r = await run("2026-12-22T01:00:00Z", { live: DAY.filter((w) => w !== "theme-rt.yml").map(P), hist: {} }); globalThis.fetch = f0;
+    eq("워크플로에 runner 입력이 없으면(되돌린 때) 기본 러너로 한 번 더 부름", r.posts, ['422 {"ref":"main","inputs":{"until":"11:58","runner":"ubuntu-24.04"}}', 'theme-rt.yml {"ref":"main","inputs":{"until":"11:58"}}']); }
   r = await run("2026-12-22T01:00:00Z", { live: [], fail: true });
   eq("GitHub 목록을 못 받음 → 아무것도 하지 않음", r.posts, []);
   for (const [iso, note] of [["2026-12-21T23:00:00Z", "화 08:00 — 토막 시작 뒤 8분은 기다림"], ["2026-12-25T01:00:00Z", "12/25(금) 10:00 휴장일"], ["2026-12-26T01:00:00Z", "토 10:00"], ["2026-12-22T08:30:00Z", "화 17:30(저녁 토막 — 3분 예약 시간, 모두 없음이면 요청이 나와야 함)"]]) {
@@ -135,7 +166,7 @@ import worker from "./worker.js";
   eq("관심 100칸 밤 토막: 화 22:00 · 수 00:30 · 수 03:00 · 수 06:54 는 지킴, 수 06:55·07:40 은 아님", ["2026-12-22T13:00:00Z", "2026-12-22T15:30:00Z", "2026-12-22T18:00:00Z", "2026-12-22T21:54:00Z", "2026-12-22T21:55:00Z", "2026-12-22T22:40:00Z"].map((x) => due(x, "watch-rt.yml")), ["20:08~01:45", "20:08~01:45", "01:43~07:00", "01:43~07:00", null, null]);
   eq("밤 토막의 세션 날짜: 토 03:00(금 밤) 지킴 · 월 03:00(일 밤) 아님 · 12/25(금·휴장) 22:00 아님 · 12/26(토) 03:00(12/25 밤) 아님", [due("2026-12-18T18:00:00Z", "watch-rt.yml"), due("2026-12-20T18:00:00Z", "watch-rt.yml"), due("2026-12-25T13:00:00Z", "watch-rt.yml"), due("2026-12-25T18:00:00Z", "watch-rt.yml")], ["01:43~07:00", null, null, null]);
   r = await run("2026-12-22T13:00:00Z", { live: [], hist: {} });
-  eq("화 22:00 관심 100칸 밤 토막에 실행 없음 → 다시 출발(끝 01:45)", r.posts, ['watch-rt.yml {"ref":"main","inputs":{"until":"01:45"}}']);
+  eq("화 22:00 관심 100칸 밤 토막에 실행 없음 → 다시 출발(끝 01:45)", r.posts, ['watch-rt.yml {"ref":"main","inputs":{"until":"01:45","runner":"ubuntu-24.04"}}']);
   // 예약 → 할 일 나누기: */3 은 지금판 감시 + 지킴이, */5 는 지킴이(+15분마다 야간선물 감시), 지킴이가 던져도 앞 감시 결과는 남음
   const logs = []; const keepLog = console.log; console.log = (l) => logs.push(String(l));
   S = { live: DAY.map(P) }; posts = [];
