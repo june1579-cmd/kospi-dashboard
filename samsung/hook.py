@@ -199,7 +199,8 @@ class Hook:
                 if m1.get('book') and not self.book: self.book = m1['book']
             fx = by.get('fx') or {}
             for c, o in (fx.get('items') or {}).items():
-                if o.get('date') != today and o.get('date') != (now() - timedelta(days=1)).strftime('%Y-%m-%d'): continue
+                # 같은 날 것만 — 새벽 토막(07시 전)은 전날 저녁에 시작한 야간 세션을 이어받아야 하므로 전날 것도
+                if not (o.get('date') == today or (o.get('date') == (now() - timedelta(days=1)).strftime('%Y-%m-%d') and now().hour < 7)): continue
                 b = self.fut.get(c)
                 if b is None: b = self.fut[c] = _Bars(fut=True)
                 b.seed(o.get('bars'), o.get('cum'))
