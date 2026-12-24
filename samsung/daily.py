@@ -368,6 +368,46 @@ def src_stkfut_kis(k, sd, backfill, state):
     return {'calls': calls, 'rows': got}
 
 
+def src_m1hist(sd, backfill):
+    """과거 1분봉(정규장 09:00~15:19) — 매물대 판 자료 가지(vp-data bars/stk/YYYY-MM.csv.gz, PC 분봉 수집기·한국투자에서 온 대형주 1분봉)에서 005930 만 골라 달별 파일로.
+    틱 기록(2026-12-14~)이 없는 날의 분봉 그래프용. 뒤로 채울 때는 모든 달, 평소에는 이번 달·지난 달만"""
+    s_ = requests.Session(); s_.headers.update(UA); out_dir = os.path.join(sd, 'm1'); os.makedirs(out_dir, exist_ok=True)
+    try:
+        tree = s_.get(f'https://api.github.com/repos/{REPO}/git/trees/vp-data?recursive=1', timeout=60, headers={'Accept': 'application/vnd.github+json', **({'Authorization': 'Bearer ' + os.environ['GH_TOKEN']} if os.environ.get('GH_TOKEN') else {})}).json()
+        months = sorted(x['path'].split('/')[-1][:-7] for x in tree.get('tree') or [] if x['path'].startswith('bars/stk/') and x['path'].endswith('.csv.gz'))
+    except Exception as e: log('  과거 1분봉: vp-data 목록 못 읽음', type(e).__name__); return {}
+    if not backfill: months = months[-2:]
+    idx_p = os.path.join(out_dir, 'index.json')
+    try: idx = json.load(open(idx_p, encoding='utf-8'))
+    except Exception: idx = {'months': {}, 'dates': []}
+    n_days = 0
+    for ym in months:
+        if over(): break
+        try:
+            r = s_.get(f'https://raw.githubusercontent.com/{REPO}/vp-data/bars/stk/{ym}.csv.gz', timeout=120); CALLS['raw'] += 1
+            if r.status_code != 200: continue
+            days = defaultdict(list)
+            for row in csv.DictReader(io.StringIO(gzip.decompress(r.content).decode('utf-8'))):
+                if row.get('code') != CODE: continue
+                t = row['time']; m = int(t[:2]) * 60 + int(t[2:4])
+                days[row['date']].append([m, fnum(row['o']), fnum(row['h']), fnum(row['l']), fnum(row['c']), fnum(row['v'])])
+            if not days: continue
+            obj = {'code': CODE, 'month': ym, 'src': 'vp-data bars/stk(PC 분봉 수집기·한국투자 1분봉, 09:00~15:19 정규장)', 'cols': ['m', 'o', 'h', 'l', 'c', 'v'], 'days': {d: sorted(v) for d, v in days.items()}}
+            with gzip.open(os.path.join(out_dir, f'{ym}.json.gz'), 'wt', encoding='utf-8', compresslevel=9) as f: json.dump(obj, f, ensure_ascii=False, separators=(',', ':'))
+            idx['months'][ym] = {'days': len(days), 'first': min(days), 'last': max(days)}; n_days += len(days)
+        except Exception as e: log('  과거 1분봉', ym, type(e).__name__, str(e)[:60])
+    dates = set(idx.get('dates') or [])
+    for ym in months:
+        p_ = os.path.join(out_dir, f'{ym}.json.gz')
+        if os.path.exists(p_):
+            try: dates.update(json.load(gzip.open(p_, 'rt', encoding='utf-8'))['days'].keys())
+            except Exception: pass
+    idx['dates'] = sorted(dates); idx['updated'] = now().strftime('%Y-%m-%d %H:%M:%S')
+    json.dump(idx, open(idx_p, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    log(f'  과거 1분봉(vp-data): {len(months)}달 · {n_days}일 → m1/ · 전체 {len(idx["dates"])}일')
+    return {'months': len(months), 'days': n_days}
+
+
 def src_dart(sd, backfill):
     key = os.environ.get('DART_API_KEY', '')
     if not key: NOTES.append('DART 공시: DART_API_KEY 없음 — 확인 불가'); log('  DART: 키 없음'); return {}
@@ -531,6 +571,7 @@ def main():
              ('prog', lambda: src_simple(k, A.sd, 'prog', A.backfill, 'prog', '20100101') if k else None),
              ('frgn', lambda: src_frgn(A.sd, A.backfill)),
              ('k200', lambda: src_k200(A.sd)),
+             ('m1', lambda: src_m1hist(A.sd, A.backfill)),
              ('sf', lambda: src_stkfut(A.sd, A.backfill, state)),
              ('sfk', lambda: src_stkfut_kis(k, A.sd, A.backfill, state) if k else None),
              ('dart', lambda: src_dart(A.sd, A.backfill)),
