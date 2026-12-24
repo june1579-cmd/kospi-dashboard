@@ -325,6 +325,44 @@ async function sign(env, exp) {   // worker.js 와 같은 방식으로 직접 �
   const g8 = await (await go(env4, '/__gate/inbox?n=9999', { headers: { 'X-Inbox-Key': IK } })).json();
   ok(g8.total === 500 && g8.items.length === 500 && g8.items[0].text === '많이 1-299' && !g8.items.some((x) => x.text === '많이 0-0'), '최근 500통만 남김');
 
+  // 거둠(잘못 나간 알림): mark 의 x — 글은 남되 새 글 수에서 빠지고, 묶음을 되살려도 거둔 채로 남는다
+  {
+    const env5 = mkEnv({ INBOX_KEY: IK });
+    const p5 = await (await post({ items: [item('[멈출 위험] 잘못 나간 알림', { kind: 'halt', sub: 'risk' }), item('[수집 멈춤] 진짜 알림', { kind: 'halt', sub: 'stop' }), item('보통 글')] }, undefined, env5)).json();
+    const bad = p5.res[0].id, good = p5.res[1].id;
+    const h0 = await (await go(env5, '/__gate/inbox?head=1&since=0', { headers: { 'X-Inbox-Key': IK } })).json();
+    ok(h0.n === 3 && h0.halt === 2, '거두기 전: 새 글 3 · 멈춤 2');
+    const puts0 = env5.GATE_KV.puts;
+    const m1 = await (await post({ mark: [{ id: bad, x: 1 }] }, undefined, env5)).json();
+    ok(m1.ok && m1.marked === 1 && env5.GATE_KV.puts === puts0 + 2, '거둠 적기 — 최근 글 묶음 + 거둠 기록 묶음(쓰기 2번)');
+    const h1 = await (await go(env5, '/__gate/inbox?head=1&since=0', { headers: { 'X-Inbox-Key': IK } })).json();
+    ok(h1.n === 2 && h1.halt === 1 && h1.total === 3, '거둔 글은 새 글 수·멈춤 수에서 빠짐(글은 남음)');
+    const g1 = (await (await go(env5, '/__gate/inbox', { headers: { 'X-Inbox-Key': IK } })).json()).items;
+    ok(g1.find((x) => x.id === bad).x === 1 && g1.find((x) => x.id === good).x === undefined, '읽을 때 거둠 표시가 따라옴');
+    ok((await (await post({ mark: [{ id: bad, x: 1 }] }, undefined, env5)).json()).marked === 0, '이미 거둔 글을 다시 거두면 바뀐 것 없음');
+    ok((await (await post({ mark: [{ id: 'nope', x: 1 }, { id: good, x: 7 }] }, undefined, env5)).json()).marked === 0, '없는 글·모르는 값은 무시');
+    // 같은 글이 같은 날 또 와도 거둔 채(다시 새 글이 되지 않음)
+    const again = await (await post({ items: [item('[멈출 위험] 잘못 나간 알림', { kind: 'halt', sub: 'risk' })] }, undefined, env5)).json();
+    ok(again.added === 0 && (await (await go(env5, '/__gate/inbox?head=1&since=0', { headers: { 'X-Inbox-Key': IK } })).json()).halt === 1, '거둔 글과 같은 글이 또 와도 그대로 거둔 채');
+    // 최근 글 묶음이 사라져도 받은 묶음의 거둠 기록으로 되살림
+    env5.GATE_KV.m.delete('inbox:agg:v1');
+    await post({ items: [item('되살린 뒤 새 글')] }, undefined, env5);
+    const g2 = (await (await go(env5, '/__gate/inbox', { headers: { 'X-Inbox-Key': IK } })).json()).items;
+    ok(g2.length === 4 && g2.find((x) => x.id === bad).x === 1 && g2.find((x) => x.id === good).x === undefined, '묶음을 되살려도 거둔 글은 거둔 채');
+    // 되돌리기(x: 0) — 그 뒤 다시 되살려도 되돌린 채(가장 새 기록이 이김)
+    ok((await (await post({ mark: [{ id: bad, x: 0 }] }, undefined, env5)).json()).marked === 1, '거둠 되돌리기');
+    ok((await (await go(env5, '/__gate/inbox?head=1&since=0', { headers: { 'X-Inbox-Key': IK } })).json()).halt === 2, '되돌리면 다시 셈');
+    env5.GATE_KV.m.delete('inbox:agg:v1');
+    await post({ items: [item('또 되살린 뒤')] }, undefined, env5);
+    const g3 = (await (await go(env5, '/__gate/inbox', { headers: { 'X-Inbox-Key': IK } })).json()).items;
+    ok(g3.find((x) => x.id === bad).x === undefined && g3.length === 5, '되돌린 뒤 되살려도 되돌린 채');
+    // 카톡 표시와 거둠을 한 번에
+    const m2 = await (await post({ mark: [{ id: good, k: 2 }, { id: good, x: 1 }] }, undefined, env5)).json();
+    const g4 = (await (await go(env5, '/__gate/inbox', { headers: { 'X-Inbox-Key': IK } })).json()).items.find((x) => x.id === good);
+    ok(m2.marked === 2 && g4.k === 2 && g4.x === 1, '카톡 표시와 거둠을 같이 적음');
+    ok((await post({ mark: [{ id: good, x: 0 }] }, 'x'.repeat(64), env5)).status === 403, '거둠도 열쇠가 있어야 함');
+  }
+
   // 로그인 뒤 일반 경로는 그대로(알림함 경로가 다른 길을 막지 않음)
   ok((await go(env, '/kospi-dashboard/', { headers: Object.assign({}, ck, nav) })).status === 200, '판은 그대로 열림');
   ok((await go(env, '/__gate/inboxx', { headers: Object.assign({}, ck, nav) })).status === 404, '비슷한 다른 경로는 없는 쪽');

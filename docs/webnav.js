@@ -341,6 +341,8 @@
     + '.wn-im .wn-kk{padding:0 7px;border-radius:999px;background:var(--t);color:var(--b);font-size:11.5px;font-weight:700;line-height:18px;white-space:nowrap}'
     + '.wn-im .wn-kk.wn-kf{background:transparent;color:var(--r);border:1px solid var(--r);font-weight:600}'
     + '.wn-im .wn-nw{color:var(--a);font-size:11.5px;font-weight:700}'
+    + '.wn-im .wn-xx{padding:0 7px;border-radius:999px;border:1px solid var(--m);color:var(--m);font-size:11.5px;font-weight:600;line-height:18px;white-space:nowrap}'
+    + '.wn-ii.wn-x .wn-tx{opacity:.55;text-decoration:line-through}.wn-ii.wn-x .wn-kd,.wn-ii.wn-x .wn-kk{opacity:.55}'
     + '.wn-ib .wn-im a.wn-go{margin-left:auto;color:var(--a);text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap;border:0;padding:2px 0 2px 6px;background:none}'
     + '.wn-ib .wn-im a.wn-go:hover{text-decoration:underline}'
     + '.wn-tx{margin:0;padding:0;color:var(--t);font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}'
@@ -409,7 +411,7 @@
       if (!match(it, true)) continue;
       var tb = TAB_OF[it.kind] || 'board';
       cnt.all++; cnt[tb] = (cnt[tb] || 0) + 1;
-      if (it.t > S.seen0) { newc.all++; newc[tb] = (newc[tb] || 0) + 1; }
+      if (it.t > S.seen0 && it.x !== 1) { newc.all++; newc[tb] = (newc[tb] || 0) + 1; }   // 거둔 글(잘못 나간 알림)은 새 글로 세지 않는다
     }
     sysOrder.sort(function (a, b) { return sysc[b] - sysc[a] || (a < b ? -1 : 1); });
     var h = '<div class="wn-ib-h"><b>알림</b><span class="wn-ib-c">' + (S.loading && !its.length ? '불러오는 중…' : (newc.all ? '새 글 ' + newc.all + ' · ' : '') + '모두 ' + its.length + '통' + (S.more ? '(최근 것만)' : '')) + '</span>'
@@ -435,11 +437,12 @@
         h += '<div class="wn-ib-day">' + (day === today ? '오늘 · ' : day === yest ? '어제 · ' : '') + d.m + '/' + d.d + '(' + d.w + ')<i>' + dayCnt[day] + '통</i></div>';
       }
       shown++;
-      var sub = SUB[it.kind + ':' + it.sub] || '', lk = linkOf(it.link), isNew = it.t > S.seen0;
+      var gone = it.x === 1, sub = SUB[it.kind + ':' + it.sub] || '', lk = linkOf(it.link), isNew = it.t > S.seen0 && !gone;
       var long = it.text.length > 330 || it.text.split('\n').length > 6, open = !!S.ex[it.id];
-      h += '<div class="wn-ii wn-k-' + esc(it.kind) + (isNew ? ' wn-new' : '') + '"><div class="wn-im"><span class="wn-tm">' + d.hm + '</span><span class="wn-sy">' + esc(it.sys) + '</span>'
+      h += '<div class="wn-ii wn-k-' + esc(gone ? 'etc' : it.kind) + (isNew ? ' wn-new' : '') + (gone ? ' wn-x' : '') + '"><div class="wn-im"><span class="wn-tm">' + d.hm + '</span><span class="wn-sy">' + esc(it.sys) + '</span>'
         + '<span class="wn-kd' + (sub ? ' wn-s' : '') + '">' + esc(sub || KIND[it.kind] || '그 밖') + '</span>'
         + (it.k === 1 ? '<span class="wn-kk" title="카카오톡으로도 보냄">카톡</span>' : it.k === 2 ? '<span class="wn-kk wn-kf" title="카카오톡으로 보내려 했으나 실패">카톡 실패</span>' : it.k === 3 ? '<span class="wn-kk wn-kf" title="카카오톡 대상이지만 하루 한도로 보내지 않음">카톡 한도</span>' : '')
+        + (gone ? '<span class="wn-xx" title="잘못 나간 알림이라 거두었습니다 — 따르지 않아도 됩니다">잘못 나간 알림 · 거둠</span>' : '')
         + (isNew ? '<span class="wn-nw">새 글</span>' : '')
         + (lk ? '<a class="wn-go" href="' + esc(lk.href) + '"' + (lk.ext ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + (lk.ext ? '자료 열기' : '판 열기') + '</a>' : '')
         + '</div><p class="wn-tx' + (long && !open ? ' wn-cl' : '') + '">' + esc(it.text) + '</p>'

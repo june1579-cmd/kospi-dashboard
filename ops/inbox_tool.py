@@ -12,6 +12,9 @@
   resend    모의투자 그날 결과·통과 글이 카카오톡으로 못 나갔으면 다시 보낸다(사흘 안에 쓴 글만). 이미 나간 글은 다시 가지 않는다(--once).
             paper 워크플로가 발송에 실패하면 부르고, check 도 매일 아침 한 번 같이 본다.
   say       글 한 통을 종류를 밝혀 보낸다(--kind, --text).
+  retry     카카오톡으로 못 나간 글(알림 창의 '카톡 실패')을 다시 보낸다 — 하루 안의 멈춤·모의투자 글만, 한 번에 5통까지(목표가는 늦으면 뜻이 없어 빼 둠).
+            못 붙는 실행기(카카오에 연결이 안 되는 GitHub 실행기)를 만나도 잃지 않게: 보내다 실패한 워크플로가 바로 부르고, 감시(watchdog.py)가 매시 남은 것이 있으면 부르고, check 도 아침에 본다.
+  drop      잘못 나간 알림을 거둔다(--text 글 앞부분 — 맞는 글이 1~3통일 때만). 글은 남되 흐리게 '거둠'으로 보이고 새 글 수·다시 보내기에서 빠진다. --kind undo 면 되돌림.
 끝 코드: 0 정상 · 1 문제 있음
 """
 import argparse, datetime as dt, glob, hashlib, json, os, re, subprocess, sys, tempfile
@@ -67,18 +70,26 @@ def check():
         day0 = NOW.replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000
         print(f"알림함 글 {len(its)}통(최근 것만) · 종류별 {json.dumps(by, ensure_ascii=False)} · 가장 새 글 {last} · 오늘 {sum(1 for x in its if x['t'] >= day0)}통(카톡 {sum(1 for x in its if x['t'] >= day0 and x.get('k') == 1)})")
     except Exception as e: print('알림함 읽기 실패:', type(e).__name__)
-    tok, trc = KS.kakao_token()       # 카카오톡은 보내지 않는다 — 토큰 갱신이 되는지만(연장되면 state/ 에 저장, 워크플로가 커밋)
-    print('카카오 토큰 갱신:', '됨' if tok else f'안 됨(끝 코드 {trc})')
-    if not tok: bad_kakao.append('카카오 토큰 갱신 실패 — 지금은 카카오톡 알림이 나가지 못합니다. kakao_auth.py 를 다시 실행해 KAKAO_REFRESH_TOKEN 을 바꿔야 합니다')
+    net_fail = False
+    try: tok, trc = KS.kakao_token()       # 카카오톡은 보내지 않는다 — 토큰 갱신이 되는지만(연장되면 state/ 에 저장, 워크플로가 커밋)
+    except requests.exceptions.RequestException as e: print('카카오 토큰 받기 중 끊김:', type(e).__name__); tok, trc = None, 2; KS.TOKEN_WHY = 'net'
+    if tok: print('카카오 토큰 갱신: 됨')
+    elif trc == 0: print('카카오 열쇠 없음 — 토큰 확인 건너뜀')
+    elif KS.TOKEN_WHY == 'deny':            # 카카오가 토큰을 거절 — 진짜 토큰 문제
+        print('카카오 토큰 갱신: 카카오가 거절함'); bad_kakao.append('카카오가 토큰을 거절했습니다 — 지금은 카카오톡 알림이 나가지 못합니다. kakao_auth.py 를 다시 실행해 KAKAO_REFRESH_TOKEN 을 바꿔야 합니다')
+    else:                                   # 붙지 못함 — 이 실행기의 연결 문제일 수 있어 토큰 탓으로 알리지 않는다(2026-12-24 10:06 잘못 나간 알림의 원인). 실패로 끝내면 감시가 새 실행기에서 다시 돌린다
+        print('카카오 토큰 갱신: 이 실행기에서 카카오에 붙지 못함 — 토큰 문제인지 알 수 없어 알리지 않음(다시 돌리면 확인됨)'); net_fail = True
     if bad_inbox:
         open('/tmp/inbox_alert_kakao.txt', 'w', encoding='utf-8').write('!halt:risk\n[멈출 위험 · 알림함] 알림 글을 웹판 알림함에 넣지 못하고 있습니다 — ' + ' · '.join(bad_inbox)[:120] + '. 그동안 카카오톡 대상이 아닌 알림은 어디에도 남지 않습니다.\n')
     if bad_kakao:
         open('/tmp/inbox_alert_inbox.txt', 'w', encoding='utf-8').write('!halt:risk\n[멈출 위험 · 카카오톡] ' + bad_kakao[0] + '\n')
-    print('점검 결과:', '정상' if not (bad_inbox or bad_kakao) else '문제 — ' + ' / '.join(bad_inbox + bad_kakao))
-    if tok and not bad_inbox:      # 길이 살아 있을 때만: 어제 저녁 모의투자 글이 못 나갔으면 보충
+    print('점검 결과:', '정상' if not (bad_inbox or bad_kakao or net_fail) else '문제 — ' + ' / '.join(bad_inbox + bad_kakao + (['카카오에 붙지 못함(실행기 연결)'] if net_fail else [])))
+    if tok and not bad_inbox:      # 길이 살아 있을 때만: 어제 저녁 모의투자 글이 못 나갔으면 보충 + 카카오톡으로 못 나간 글 다시 보내기
         try: resend()
         except Exception as e: print('보충 발송 확인 실패:', type(e).__name__, str(e)[:100])
-    return 1 if (bad_inbox or bad_kakao) else 0
+        try: retry()
+        except Exception as e: print('다시 보내기 실패:', type(e).__name__, str(e)[:100])
+    return 1 if (bad_inbox or bad_kakao or net_fail) else 0
 
 
 def resend():
@@ -99,6 +110,66 @@ def resend():
             if ln.startswith(('발송', '알림함', '카톡', '카카오')): print('   ', ln[:160])
         if rc not in (0, 4): bad += 1
     return bad
+
+
+# ── 카카오톡으로 못 나간 글 다시 보내기 · 잘못 나간 알림 거두기 ─────────────
+RETRY_KINDS = ('halt', 'paper')     # 목표가(hit)는 늦게 가면 뜻이 없어 다시 보내지 않는다
+RETRY_H = 24                        # 이보다 오래된 글은 다시 보내지 않는다(멈춤은 감시가 24시간마다 새로 알림)
+RETRY_MAX = 5                       # 한 번에
+
+
+def retry_candidates(its, now_ms):
+    """알림함 글 가운데 다시 보낼 것(오래된 것부터). watchdog.py 의 check_kakao_pending 과 같은 기준."""
+    out = [x for x in its if x.get('k') == 2 and x.get('x') != 1 and x.get('kind') in RETRY_KINDS and 0 <= now_ms - x.get('t', 0) <= RETRY_H * 3600e3
+           and ((x['kind'], None) in KS.KAKAO_OK or (x['kind'], x.get('sub') or '') in KS.KAKAO_OK)]
+    return sorted(out, key=lambda x: x['t'])
+
+
+def retry():
+    """돌려주는 값: 아직 못 보낸 글 수(0 이면 다 됨 또는 대상 없음)."""
+    try: its = gate_get(n=300)
+    except Exception as e: print('알림함 읽기 실패:', type(e).__name__); return 1
+    now_ms = dt.datetime.now(KST).timestamp() * 1000
+    day0 = dt.datetime.now(KST).replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000
+    cand = retry_candidates(its, now_ms)
+    if not cand: print('다시 보낼 글 없음(카카오톡으로 못 나간 글 0통)'); return 0
+    room = max(0, KS.KAKAO_DAY_MAX - sum(1 for x in its if x.get('k') == 1 and x.get('t', 0) >= day0))
+    todo = cand[:min(RETRY_MAX, room)]
+    print(f'카카오톡으로 못 나간 글 {len(cand)}통 · 이번에 {len(todo)}통 다시 보냄' + ('' if room else f' — 하루 {KS.KAKAO_DAY_MAX}통 한도에 닿아 내일로'))
+    if not todo: return len(cand)
+    try: tok, trc = KS.kakao_token()
+    except requests.exceptions.RequestException as e: print('카카오 토큰 받기 중 끊김:', type(e).__name__); tok = None; KS.TOKEN_WHY = 'net'
+    if not tok:
+        print('카카오에 붙지 못함 — 다음 번에 다시' if KS.TOKEN_WHY != 'deny' else '카카오가 토큰을 거절 — 다시 보내지 못함(kakao_auth.py 를 다시 실행해야 함)'); return len(cand)
+    marks = []
+    for x in todo:
+        late = (now_ms - x['t']) > 20 * 60e3
+        head = f"(늦게 보냄 · 원래 {dt.datetime.fromtimestamp(x['t'] / 1000, KST):%m/%d %H:%M}) " if late else ''
+        try: r = KS.kakao_text(tok, head + x['text'], x.get('link') or KS.WEB, '')
+        except requests.exceptions.RequestException as e: print('카카오톡 보내는 중 끊김:', type(e).__name__); r = None
+        if r: marks.append({'id': x['id'], 'k': 1})
+        elif r is None: break
+    if marks:
+        res = KS.inbox_post({'mark': marks})
+        print('알림함 표시', '됨' if res and res.get('ok') else '안 됨 — 다음 번에 같은 글이 한 번 더 갈 수 있음')
+    left = len(cand) - len(marks)
+    print(f'다시 보냄 {len(marks)}통 · 남음 {left}통')
+    return left
+
+
+def drop(prefix, undo=False):
+    """잘못 나간 알림 거두기(글 앞부분으로 고름). 글 내용은 찍지 않는다."""
+    prefix = (prefix or '').strip()
+    if len(prefix) < 12: print('글 앞부분을 12자 넘게 주세요(다른 글이 같이 걸리지 않게)'); return 1
+    try: its = gate_get(n=500)
+    except Exception as e: print('알림함 읽기 실패:', type(e).__name__); return 1
+    hit = [x for x in its if x.get('text', '').startswith(prefix) and (x.get('x') == 1) == bool(undo)]
+    print(f"맞는 글 {len(hit)}통" + ''.join(f" · {dt.datetime.fromtimestamp(x['t'] / 1000, KST):%m/%d %H:%M} {x.get('kind')}:{x.get('sub')}" for x in hit[:5]))
+    if not 1 <= len(hit) <= 3: print('1~3통일 때만 거둡니다 — 앞부분을 더 길게 주세요' if hit else ('되돌릴 글이 없습니다' if undo else '거둘 글이 없습니다(이미 거뒀을 수 있음)')); return 1
+    res = KS.inbox_post({'mark': [{'id': x['id'], 'x': 0 if undo else 1} for x in hit]})
+    ok = bool(res and res.get('ok'))
+    print(('되돌림' if undo else '거둠'), f"{res.get('marked')}통" if ok else '실패')
+    return 0 if ok else 1
 
 
 # ── 발송 경로 시험 ───────────────────────────────────────────
@@ -241,13 +312,15 @@ def say(kind, text, link):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('mode', choices=['check', 'paths', 'backfill', 'say', 'resend'])
+    ap = argparse.ArgumentParser(); ap.add_argument('mode', choices=['check', 'paths', 'backfill', 'say', 'resend', 'retry', 'drop'])
     ap.add_argument('--days', type=int, default=14); ap.add_argument('--kind', default=''); ap.add_argument('--text', default=''); ap.add_argument('--link', default='')
     ap.add_argument('--until', default='', help="backfill: 이 시각(예: 2026-12-24T09:18:00+09:00) 앞의 글만")
     a = ap.parse_args()
     if a.mode == 'check': return check()
     if a.mode == 'say': return say(a.kind, a.text, a.link)
     if a.mode == 'resend': return 1 if resend() else 0
+    if a.mode == 'retry': return 1 if retry() else 0
+    if a.mode == 'drop': return drop(a.text, undo=(a.kind.strip() == 'undo'))
     if a.mode == 'paths': return 1 if paths() else 0
     if a.mode == 'backfill': return 1 if backfill(a.days, a.until) else 0
     return 1

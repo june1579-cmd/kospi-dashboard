@@ -4,6 +4,7 @@
 #                  알림함이 고장이면 카카오톡 '멈출 위험' 한 통, 카카오 토큰이 고장이면 알림함에 '멈출 위험' 글 — 고장인 날 하루 한 번.
 #                  같은 때 어제 저녁 모의투자 그날 결과·통과 글이 카카오톡으로 못 나갔는지 보고 보충(이미 나간 글은 다시 가지 않음).
 #  손 실행          mode=paths(발송 경로 시험 — 시험 칸에만, 카카오톡 없음) · backfill(지난 글 채우기) · say(글 한 통) · resend(모의투자 글 보충 — paper 워크플로가 발송 실패 때 부름)
+#                  retry(카카오톡으로 못 나간 멈춤·모의투자 글 다시 보내기 — 감시가 남은 것이 있을 때·발송 실패 때 부름) · drop(잘못 나간 알림 거두기: text=글 앞부분, kind=undo 면 되돌림)
 # KRX·한국투자를 부르지 않는다. 한 번에 30초쯤. 설명: SYSTEM.md '알림함' · ops/inbox_tool.py
 name: inbox-tool
 run-name: inbox-tool · ${{ github.event.inputs.mode || 'check' }}
@@ -12,11 +13,11 @@ on:
     - cron: '53 22 * * *'    # 07:53 KST 매일
   workflow_dispatch:
     inputs:
-      mode: {description: 'check · paths · backfill · say · resend', default: 'check'}
+      mode: {description: 'check · paths · backfill · say · resend · retry · drop', default: 'check'}
       days: {description: 'backfill: 며칠 치', default: '14'}
       until: {description: 'backfill: 이 시각 앞의 글만(예: 2026-12-24T09:18:00+09:00). 비우면 모두', default: ''}
-      kind: {description: 'say: 종류[:세부]', default: ''}
-      text: {description: 'say: 보낼 글', default: ''}
+      kind: {description: 'say: 종류[:세부] · drop: undo 면 되돌림', default: ''}
+      text: {description: 'say: 보낼 글 · drop: 거둘 글의 앞부분(12자 넘게)', default: ''}
 permissions:
   contents: write
 jobs:
@@ -55,12 +56,14 @@ jobs:
             backfill) python ops/inbox_tool.py backfill --days "$DAYS" --until "$UNTIL" || rc=$? ;;
             say)      python ops/inbox_tool.py say --kind "$KIND" --text "$TEXT" || rc=$? ;;
             resend)   python ops/inbox_tool.py resend || rc=$? ;;
+            retry)    python ops/inbox_tool.py retry || echo "아직 남은 글이 있음 — 다음 감시(매시)가 다시 부름" ;;
+            drop)     python ops/inbox_tool.py drop --kind "$KIND" --text "$TEXT" || rc=$? ;;
             *) echo "모르는 방식: $MODE"; rc=1 ;;
           esac
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           # 점검에서 걸린 것 알리기(고장인 쪽이 아닌 길로)
           if [ -s /tmp/inbox_alert_kakao.txt ]; then python kakao_send.py --file /tmp/inbox_alert_kakao.txt --src inbox-tool || echo "알림 실패(위 로그 참고)"; fi
-          if [ -s /tmp/inbox_alert_inbox.txt ]; then python kakao_send.py --file /tmp/inbox_alert_inbox.txt --src inbox-tool || echo "알림 실패(위 로그 참고)"; fi
+          if [ -s /tmp/inbox_alert_inbox.txt ]; then python kakao_send.py --file /tmp/inbox_alert_inbox.txt --src inbox-tool --inbox-only || echo "알림 실패(위 로그 참고)"; fi   # 카카오톡이 고장이라는 글 — 알림함에만
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
           exit $rc

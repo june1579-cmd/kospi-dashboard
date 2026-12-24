@@ -447,6 +447,22 @@ def check_expiry(path='ops/expiry.json'):
     return out
 
 
+def kakao_pending():
+    """2026-12-24(알림 정리): 카카오톡으로 못 나간 멈춤·모의투자 글(알림함의 '카톡 실패', 하루 안)이 남아 있으면 다시 보내기(inbox-tool retry)를 새 실행기에서 부른다.
+    못 붙는 실행기(카카오에 연결이 안 되는 GitHub 실행기)를 만난 알림이 사라지지 않게 하는 매시 안전망 — 기준은 ops/inbox_tool.py retry_candidates 와 같다.
+    알림함 열쇠는 KAKAO_REST_KEY 에서 만든다(kakao_send.inbox_key 와 같은 식). 글은 읽기만 하고 찍지 않는다. 돌려주는 값: 남은 글 수 | None(확인 안 함)."""
+    key = ''.join(os.environ.get('KAKAO_REST_KEY', '').split())
+    if not key or os.environ.get('WATCHDOG_DRY') == '1': return None
+    import hashlib, urllib.request
+    url = (os.environ.get('INBOX_URL') or 'https://kospi-web.june1579.workers.dev/__gate/inbox') + '?n=300'
+    rq = urllib.request.Request(url, headers={'X-Inbox-Key': hashlib.sha256(('kospi-inbox/v1:' + key).encode()).hexdigest(), 'User-Agent': 'kospi-watchdog'})
+    with urllib.request.urlopen(rq, timeout=20) as r: its = json.load(r).get('items') or []
+    now = NOW.timestamp() * 1000
+    n = sum(1 for x in its if x.get('k') == 2 and x.get('x') != 1 and x.get('kind') in ('halt', 'paper') and 0 <= now - x.get('t', 0) <= 24 * 3600e3)
+    if n: gh('workflow', 'run', 'inbox-tool.yml', '-R', REPO, '--ref', 'main', '-f', 'mode=retry', parse=False)
+    return n
+
+
 def check_queued(st):
     out = {k: (v.get('label', k), None) for k, v in st.items() if k.startswith('stuck:')}   # 지금 안 걸리면 닫힘
     rs = gh('api', f'repos/{REPO}/actions/runs?status=queued&per_page=100').get('workflow_runs', [])
@@ -716,6 +732,10 @@ def main():
     msgs.sort(key=lambda x: 0 if x[0] else 1)
     if msgs: open(KAKAO, 'w', encoding='utf-8').write('\n=====\n'.join((f'!{tag}\n' if tag else '') + cut(m) for tag, m in msgs[:12]) + '\n')
     for e in errs: print(e)
+    try:      # 카카오톡으로 못 나간 글이 남아 있으면 다시 보내기를 부른다(실패해도 감시는 그대로)
+        left = kakao_pending()
+        if left: print(f'카카오톡으로 못 나간 글 {left}통 — 다시 보내기(inbox-tool retry)를 부름')
+    except Exception as ex: print(f'카카오톡 다시 보내기 확인 불가({str(ex)[:80]})')
     print(f'감시: 항목 {len(RUNS) + len(FRESH)}개 · 열린 문제 {sum(1 for v in st.values() if v.get("open"))}개 · 알림 {len(msgs)}통(카카오톡 대상 {sum(1 for x in msgs[:12] if x[0])}) · 확인 불가 {len(errs)}개')
     out = os.environ.get('GITHUB_OUTPUT')
     if out: open(out, 'a').write(f"send={'1' if msgs else '0'}\nchanged={'1' if after != before or msgs or req_changed or hist_changed else '0'}\n")

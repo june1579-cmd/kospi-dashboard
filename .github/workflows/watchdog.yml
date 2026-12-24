@@ -36,6 +36,7 @@ jobs:
         id: w
         env:
           GH_TOKEN: ${{ github.token }}
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}     # 알림함 열쇠를 만드는 데만 쓴다 — 카카오톡으로 못 나간 글이 남았는지 보고 다시 보내기를 부름(watchdog.py kakao_pending)
         run: python3 watchdog.py
       - name: 상태 저장(문제 목록이 바뀐 때만)
         if: ${{ steps.w.outputs.changed == '1' }}
@@ -60,6 +61,7 @@ jobs:
       - run: pip install -q requests cryptography
       - name: 알림함 · 카카오톡(감시 알림 · 수리 보고 — 카카오톡은 밝힌 통만)
         env:
+          GH_TOKEN: ${{ github.token }}
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
           KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
@@ -69,7 +71,8 @@ jobs:
           # 2026-12-24 사용자 지시(알림 정리): 모든 글은 웹판 알림함으로, 카카오톡은 수집 멈춤·해결 못 함·멈출 위험(과 그 해결)만.
           #   감시 글은 watchdog.py 가 통마다 종류를 밝힌다(첫 줄 '!halt:…'). 수리 보고(alerts/repair.txt)도 수리 에이전트가 밝힌 통만 카카오톡으로 간다(REPAIR_AGENT.md).
           if [ -s "$F" ]; then
-            python kakao_send.py --file "$F" || echo "발송 실패(위 로그 참고)"
+            #   카카오톡이 못 나갔으면(못 붙는 실행기 등) 글은 알림함에 '카톡 실패'로 남는다 → 새 실행기에서 바로 다시 보내기를 부른다(매시 감시도 남은 것을 본다).
+            python kakao_send.py --file "$F" || { echo "발송 실패(위 로그 참고) — 다시 보내기를 부름"; gh workflow run inbox-tool.yml -R "$GITHUB_REPOSITORY" --ref main -f mode=retry || true; }
             git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
             git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
           else

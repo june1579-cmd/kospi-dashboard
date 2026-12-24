@@ -33,7 +33,7 @@ const WIN_S = 900;              // 틀린 시도 셈 칸(15분)
 const LIM_IP = 5;               // 한 주소: 지금 칸 + 직전 칸 합
 const LIM_ALL = 30;             // 전체: 지금 칸 + 직전 칸 합
 const FAIL_MS = 800;            // 틀린 답 늦추기
-const VERSION = '2026-12-24.3';
+const VERSION = '2026-12-24.4';
 const OLD_ORIGIN = 'https://june1579-cmd.github.io';
 
 const te = new TextEncoder();
@@ -258,17 +258,27 @@ async function inboxPost(req, env) {
   if (!agg) return jres({ ok: false, err: 'kv' }, 503);
   if (agg.day !== day) { agg.day = day; agg.n = 0; agg.nb = 0; }
 
-  // 카톡 보낸 결과 적기(받은 글의 k 만 바꿈)
+  // 카톡 보낸 결과 적기(받은 글의 k 만 바꿈) · 거둠(x: 1 = 잘못 나간 알림이라 거둠, 0 = 되돌림 — 2026-12-24)
   if (Array.isArray(b.mark)) {
-    let ch = 0;
+    let ch = 0; const xs = [];
     for (const m of b.mark.slice(0, IN_BATCH)) {
       const it = m && agg.items.find((x) => x.id === m.id);
-      if (it && [0, 1, 2, 3].includes(m.k) && it.k !== m.k) { it.k = m.k; ch++; }
+      if (!it) continue;
+      if ([0, 1, 2, 3].includes(m.k) && it.k !== m.k) { it.k = m.k; ch++; }
+      if (m.x === 1 && it.x !== 1) { it.x = 1; ch++; xs.push([it.id, 1]); }
+      if (m.x === 0 && it.x === 1) { delete it.x; ch++; xs.push([it.id, 0]); }
     }
     if (ch) {
       if (agg.nb >= IN_DAY_BATCH + 60) return jres({ ok: false, err: 'day_limit' }, 429);
       agg.nb++; agg.at = now; delete agg.fresh;
-      try { await env.GATE_KV.put(AK, JSON.stringify(agg), tst ? { expirationTtl: DAY } : undefined); } catch (e) { return jres({ ok: false, err: 'kv' }, 507); }
+      try {
+        if (xs.length) {                           // 거둔 것은 받은 묶음에도 남긴다(묶음 하나를 되살릴 때 거둔 글이 다시 살아나지 않게)
+          const xid = await hex(crypto.getRandomValues(new Uint8Array(4)).buffer);
+          await env.GATE_KV.put(BK + String(9999999999999 - now).padStart(13, '0') + ':' + xid, JSON.stringify({ t: now, items: [], x: xs }), { expirationTtl: tst ? DAY : IN_TTL });
+          agg.bs.push(xid); agg.bs = agg.bs.slice(-80);
+        }
+        await env.GATE_KV.put(AK, JSON.stringify(agg), tst ? { expirationTtl: DAY } : undefined);
+      } catch (e) { return jres({ ok: false, err: 'kv' }, 507); }
     }
     return jres({ ok: true, marked: ch });
   }
@@ -285,14 +295,17 @@ async function inboxPost(req, env) {
   const bid = (await hex(crypto.getRandomValues(new Uint8Array(4)).buffer));
   try {
     const ls = await env.GATE_KV.list({ prefix: BK, limit: agg.fresh ? 200 : 12 });
+    const xmap = new Map();                         // 거둠 기록: 글 번호 → 1(거둠)·0(되돌림). 이름 순 = 새 것부터라 처음 본 것이 가장 새 기록
     for (const kk of (ls.keys || [])) {
       const id = kk.name.slice(-8);
       if (agg.bs.includes(id)) continue;
       const s = await env.GATE_KV.get(kk.name);
       const o = s ? JSON.parse(s) : null;
       for (const it of ((o && o.items) || [])) if (it && it.id && !agg.items.some((x) => x.id === it.id)) agg.items.push(it);
+      for (const p of ((o && Array.isArray(o.x) && o.x) || [])) if (Array.isArray(p) && typeof p[0] === 'string' && !xmap.has(p[0])) xmap.set(p[0], p[1] === 1 ? 1 : 0);
       agg.bs.push(id);
     }
+    for (const [xid, v] of xmap) { const it = agg.items.find((x) => x.id === xid); if (it) { if (v === 1) it.x = 1; else delete it.x; } }
   } catch (e) { /* 되살리기는 되는 만큼만 */ }
 
   const add = [], res = [];                         // res: 보낸 순서대로 {id, fresh, k} | null — fresh 가 false 면 오늘 이미 받은 같은 글(k = 그 글의 카톡 표시: 1 이면 이미 보냄)
@@ -325,7 +338,7 @@ async function inboxGet(env, url, byKey) {
   const since = +(q.get('since') || 0) || 0;
   if (q.get('head') === '1') {
     let n = 0, halt = 0;
-    for (const it of items) { if (it.t > since) { n++; if (it.kind === 'halt') halt++; } }
+    for (const it of items) { if (it.t > since && it.x !== 1) { n++; if (it.kind === 'halt') halt++; } }   // 거둔 글(x)은 세지 않는다
     return jres({ ok: true, at: agg.at, last: items.length ? items[0].t : 0, n, halt, total: items.length });
   }
   const n = Math.max(1, Math.min(IN_MAX, +(q.get('n') || 150) || 150));

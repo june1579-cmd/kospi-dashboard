@@ -24,7 +24,8 @@
   NOTIFY_TEST=1 이면 시험: 알림함의 시험 칸(알림 창에 안 보임, 하루 뒤 사라짐)에만 넣고 카카오톡은 보내지 않는다.
 갱신 토큰 보관: 카카오가 새 refresh 토큰을 주면 state/kakao_token.json 에 REST 키로 만든 키로 암호화해 저장하고 다음 실행부터 그것을 쓴다(비밀값 수정 권한 없이도 연장).
   카카오톡을 보낼 글이 없으면 카카오에 아예 붙지 않는다(토큰도 건드리지 않음). 토큰이 끊기지 않게 하루 한 번 알림 경로 점검(inbox-tool.yml)이 갱신을 확인한다.
-사용: python kakao_send.py --file report/kakao.txt [--kind halt:stop] [--once] [--link https://...] [--button 글자] [--src 이름] [--sys 판 이름] [--dry]
+사용: python kakao_send.py --file report/kakao.txt [--kind halt:stop] [--once] [--inbox-only] [--link https://...] [--button 글자] [--src 이름] [--sys 판 이름] [--dry]
+  카카오톡으로 못 나간 글(알림 창의 '카톡 실패')은 inbox-tool 의 retry(매시)가 하루 안에 다시 보낸다 — 못 붙는 실행기를 만나도 잃지 않게(2026-12-24).
 끝 코드: 0 다 됨 · 2 카카오 토큰 갱신 실패 · 3 카카오톡 일부 실패 · 4 알림함에 넣지 못함(카카오톡은 됨 또는 대상 아님)
 로그: 알림함은 '알림함 200 …', 카카오톡은 전과 같이 '발송 200 …' — '발송' 줄 수가 곧 카카오톡 통수다.
 """
@@ -43,6 +44,7 @@ KAKAO_DAY_MAX = 30             # 카카오톡 하루 통수(넘으면 알림함�
 KAKAO_OK = {('halt', None), ('paper', 'pass'), ('paper', 'daily'), ('hit', None)}   # (종류, 세부) — 세부 None 은 그 종류 전부
 KINDS = ('halt', 'paper', 'hit', 'watch', 'ops', 'judge', 'lab', 'board', 'etc')
 TAG = re.compile(r'^!([a-z]+)(?::([a-z0-9_]+))?[ \t]*$')
+TOKEN_WHY = ''                 # 마지막 kakao_token() 이 왜 안 됐나: 'net' 카카오에 붙지 못함(실행기 연결 문제일 수 있음) · 'deny' 카카오가 거절(토큰 문제) · '' 됨
 
 # 보낸 워크플로(GITHUB_WORKFLOW = 워크플로 name) → (알림함 종류, 판 이름, 웹판 경로). 여기 없는 이름은 ('etc', 이름 그대로, 총괄).
 SRC = {
@@ -213,11 +215,14 @@ def kakao_token():
     if not refresh: print('KAKAO_REFRESH_TOKEN 없음 — kakao_auth.py 를 한 번 실행해 비밀값을 넣어 주세요'); return None, 0
     data = {'grant_type': 'refresh_token', 'client_id': key, 'refresh_token': refresh}
     if secret: data['client_secret'] = secret
+    global TOKEN_WHY
+    TOKEN_WHY = ''
     r = post('토큰 받기', 'https://kauth.kakao.com/oauth/token', data=data, timeout=30)
-    if r is None: return None, 2
+    if r is None: TOKEN_WHY = 'net'; return None, 2      # 붙지 못함 — 토큰이 잘못된 것인지는 알 수 없다(못 붙는 실행기일 수 있음)
     try: js = r.json()
     except Exception: js = {}
     if 'access_token' not in js:
+        TOKEN_WHY = 'deny' if 400 <= r.status_code < 500 else 'net'     # 4xx = 카카오가 토큰을 거절. 5xx 등은 카카오 쪽 일시 문제로 본다
         print('토큰 갱신 실패(두 달 넘게 안 썼으면 kakao_auth.py 재실행):', {k: v for k, v in js.items() if k in ('error', 'error_description', 'error_code')}); return None, 2
     if js.get('refresh_token'): save_refresh(key, js['refresh_token'], os.environ.get('KAKAO_REFRESH_TOKEN', '')); print('refresh 토큰 연장 → state/ 저장')
     return js['access_token'], 0
@@ -239,6 +244,7 @@ def main(argv=None):
     ap.add_argument('--src', default='', help='보낸 곳 이름(비우면 워크플로 이름)')
     ap.add_argument('--sys', default='', help='알림 창에 보일 판 이름(비우면 보낸 곳에 맞춰)')
     ap.add_argument('--once', action='store_true', help='날짜가 바뀌어도 같은 글이면 다시 넣지도 보내지도 않음(날짜가 들어 있는 글의 보충 발송용 — 모의투자 매일 결과·통과)')
+    ap.add_argument('--inbox-only', action='store_true', help='종류는 알림함 칸에만 쓰고 카카오톡은 보내지 않는다(카카오톡이 고장이라는 알림처럼 카카오톡으로 보낼 수 없는 글)')
     ap.add_argument('--dry', action='store_true', help='아무 데도 보내지 않고 어떻게 나눌지만 찍음')
     a = ap.parse_args(argv)
     test = os.environ.get('NOTIFY_TEST', '').strip() not in ('', '0')
@@ -252,7 +258,7 @@ def main(argv=None):
     except OSError as e: print('글 파일을 못 읽음:', e); return 0
     msgs = read_msgs(text, arg_kind, src)
     if not msgs: print('보낼 글 없음'); return 0
-    for m in msgs: m['k'] = 0; m['id'] = ''; m['want'] = kakao_wanted(m)
+    for m in msgs: m['k'] = 0; m['id'] = ''; m['want'] = kakao_wanted(m) and not a.inbox_only
     n_want = sum(m['want'] for m in msgs)
     print(f"글 {len(msgs)}통 · 보낸 곳 {src}({sysname}) · 카카오톡 대상 {n_want}통" + (' · 시험' if test else ''))
     if a.dry:
@@ -291,15 +297,19 @@ def main(argv=None):
         for m in todo: print('카톡 보낼 글(시험이라 보내지 않음):', m['text'][:70])
         todo = []
     if todo:
-        token, trc = kakao_token()
+        # 카카오 쪽에서 예외가 나도(응답 시간 초과 등) 아래 3)의 표시는 꼭 적는다 — '카톡 실패'(k 2)로 남은 글은 다시 보내기(inbox-tool retry, 매시)가 보낸다
+        try: token, trc = kakao_token()
+        except requests.exceptions.RequestException as e: print('카카오 토큰 받기 중 끊김:', type(e).__name__); token, trc = None, 2
         if token is None:
             if trc: rc = trc
             for m in todo: m['k'] = 2 if trc else 0
+            if trc: print('카카오톡으로 보내지 못함 — 알림함에는 「카톡 실패」로 남고, 다시 보내기(매시)가 보냅니다' if inbox_ok else '카카오톡으로 보내지 못함')
         else:
             stop = False
             for m in todo:
                 if stop: m['k'] = 2; continue
-                r = kakao_text(token, m['text'], link, a.button)
+                try: r = kakao_text(token, m['text'], link, a.button)
+                except requests.exceptions.RequestException as e: print('카카오톡 보내는 중 끊김:', type(e).__name__); r = None
                 if r is None: stop = True; m['k'] = 2; rc = rc or 3
                 elif r: m['k'] = 1
                 else: m['k'] = 2; rc = rc or 3
