@@ -2938,5 +2938,235 @@
    }
   },
   "latency": "받은 시각 − 거래소 체결 시각(체결 시각이 1초 단위라 약 0.5초가 단위 탓으로 더해짐) — 선물 체결 1초 기록: 가운데 0.65초 · 90% 0.97초 · 가장 큰 1.66초(17225칸). 중계·화면 쪽 늦음은 확인 불가"
+ },
+ {
+  "date": "2026-12-24",
+  "built": "2026-12-24 21:46 KST",
+  "feeds": {
+   "tick": {
+    "label": "선물 체결 1초 기록",
+    "used_by": "장중 도달 확률·통합 결론",
+    "expect": [
+     "08:45",
+     "15:30"
+    ],
+    "empty_n": 0,
+    "n": 15823,
+    "first": "08:45:00",
+    "last": "15:34:59",
+    "step_median_s": 1.0,
+    "gap_over_s": 15,
+    "gap_n": 2,
+    "gap_max_s": 119,
+    "gap_total_s": 138,
+    "gap_known_n": 1,
+    "gap_other_n": 1,
+    "gap_other_max_s": 19,
+    "gap_other_total_s": 19,
+    "gaps": [
+     {
+      "from": "12:00:58",
+      "to": "12:02:57",
+      "sec": 119,
+      "known": "오전·오후 실행 교대"
+     },
+     {
+      "from": "11:36:44",
+      "to": "11:37:03",
+      "sec": 19
+     }
+    ],
+    "lag": {
+     "n": 15823,
+     "median_s": 0.67,
+     "p90_s": 1.0,
+     "p99_s": 1.18,
+     "max_s": 7.88,
+     "over_2s": 2,
+     "neg": 0,
+     "by_hour_median_s": {
+      "08": 0.62,
+      "09": 0.68,
+      "10": 0.67,
+      "11": 0.67,
+      "12": 0.68,
+      "13": 0.68,
+      "14": 0.67,
+      "15": 0.61
+     }
+    },
+    "late_start": false,
+    "early_end": false,
+    "flags": [
+     "끊김 1번(가장 긴 것 19초, 알려진 쉼 1번 뺌)"
+    ],
+    "state": "살펴볼 것 있음"
+   },
+   "x": {
+    "label": "선물 미결제·투자자 수급(약 5초)",
+    "used_by": "장중 도달 확률",
+    "expect": [
+     "08:45",
+     "15:45"
+    ],
+    "empty_n": 0,
+    "n": 4520,
+    "first": "08:39:45",
+    "last": "15:49:59",
+    "step_median_s": 5,
+    "gap_over_s": 60,
+    "gap_n": 1,
+    "gap_max_s": 365,
+    "gap_total_s": 365,
+    "gap_known_n": 1,
+    "gap_other_n": 0,
+    "gap_other_max_s": 0,
+    "gap_other_total_s": 0,
+    "gaps": [
+     {
+      "from": "09:05:55",
+      "to": "09:12:00",
+      "sec": 365,
+      "known": "09:06~09:12 호출 한도 재측정 피함"
+     }
+    ],
+    "late_start": false,
+    "early_end": false,
+    "flags": [],
+    "state": "이상 없음"
+   },
+   "prog": {
+    "label": "프로그램 매매(약 30초)",
+    "used_by": "장중 도달 확률",
+    "expect": [
+     "09:00",
+     "15:30"
+    ],
+    "empty_n": 0,
+    "n": 718,
+    "first": "08:39:45",
+    "last": "15:49:54",
+    "step_median_s": 35,
+    "gap_over_s": 180,
+    "gap_n": 1,
+    "gap_max_s": 380,
+    "gap_total_s": 380,
+    "gap_known_n": 1,
+    "gap_other_n": 0,
+    "gap_other_max_s": 0,
+    "gap_other_total_s": 0,
+    "gaps": [
+     {
+      "from": "09:05:40",
+      "to": "09:12:00",
+      "sec": 380,
+      "known": "09:06~09:12 호출 한도 재측정 피함"
+     }
+    ],
+    "late_start": false,
+    "early_end": false,
+    "flags": [],
+    "state": "이상 없음"
+   },
+   "money": {
+    "label": "돈의 흐름 실시간(약 1분)",
+    "used_by": "돈의 흐름",
+    "expect": [
+     "08:00",
+     "20:00"
+    ],
+    "empty_n": 0,
+    "n": 727,
+    "first": "08:00:00",
+    "last": "20:06:00",
+    "step_median_s": 60.0,
+    "gap_over_s": 180,
+    "gap_n": 0,
+    "gap_max_s": 60,
+    "gap_total_s": 0,
+    "gap_known_n": 0,
+    "gap_other_n": 0,
+    "gap_other_max_s": 0,
+    "gap_other_total_s": 0,
+    "gaps": [],
+    "late_start": false,
+    "early_end": false,
+    "flags": [],
+    "state": "이상 없음"
+   },
+   "theme": {
+    "label": "테마 강세 5분 눈금",
+    "used_by": "테마 강세",
+    "expect": [
+     "08:05",
+     "20:00"
+    ],
+    "n": 140,
+    "first": "08:00",
+    "last": "19:55",
+    "want": 144,
+    "missing_n": 5,
+    "missing": [
+     "09:25",
+     "09:35",
+     "09:55",
+     "10:00",
+     "20:00"
+    ],
+    "cover_pct": 96.5,
+    "late_start": false,
+    "early_end": false,
+    "flags": [
+     "빠진 눈금 5개"
+    ],
+    "state": "살펴볼 것 있음"
+   },
+   "night": {
+    "label": "야간선물(약 1분, 직전 밤)",
+    "used_by": "통합 결론·선물옵션",
+    "expect": [
+     "18:00",
+     "05:45"
+    ],
+    "n": 701,
+    "first": "12-23 18:01:17",
+    "last": "12-24 06:02:02",
+    "step_median_s": 60.0,
+    "gap_over_s": 180,
+    "gap_n": 3,
+    "gap_max_s": 404,
+    "gap_total_s": 834,
+    "gap_known_n": 3,
+    "gap_other_n": 0,
+    "gap_other_max_s": 0,
+    "gap_other_total_s": 0,
+    "gaps": [
+     {
+      "from": "12-24 05:53:18",
+      "to": "12-24 06:00:02",
+      "sec": 404,
+      "known": "새벽 교대·마감 단일가"
+     },
+     {
+      "from": "12-24 05:49:16",
+      "to": "12-24 05:53:18",
+      "sec": 242,
+      "known": "새벽 교대·마감 단일가"
+     },
+     {
+      "from": "12-23 23:55:05",
+      "to": "12-23 23:58:13",
+      "sec": 188,
+      "known": "밤 실행 교대"
+     }
+    ],
+    "session": "2026-12-23",
+    "span_min": 720.8,
+    "early_end": false,
+    "flags": [],
+    "state": "이상 없음"
+   }
+  },
+  "latency": "받은 시각 − 거래소 체결 시각(체결 시각이 1초 단위라 약 0.5초가 단위 탓으로 더해짐) — 선물 체결 1초 기록: 가운데 0.67초 · 90% 1.00초 · 가장 큰 7.88초(15823칸). 중계·화면 쪽 늦음은 확인 불가"
  }
 ]
