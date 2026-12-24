@@ -384,21 +384,35 @@ def src_dart(sd, backfill):
     return {'calls': calls, 'rows': n}
 
 
-def src_fin(k, sd):
-    """분기 실적 — 한국투자 손익계산서(FHKST66430200, 분기 1)·재무비율(FHKST66430300)"""
-    T = Table(os.path.join(sd, 'daily', 'fin_q.csv'), ['date'])
-    calls = 0; n = 0
-    for path, tr, nm in (('finance/income-statement', 'FHKST66430200', '손익'), ('finance/financial-ratio', 'FHKST66430300', '비율')):
-        for div in ('1', '0'):
+def src_fin(k, sd, backfill=False):
+    """분기 실적 — OpenDART 단일회사 주요계정(fnlttSinglAcnt, 연결 CFS 우선): 매출액·영업이익·당기순이익·자산·부채·자본(당기 3개월 thstrm_amount · 누적 thstrm_add_amount).
+    보고서 11013 1분기 · 11012 반기 · 11014 3분기 · 11011 사업보고서(4분기 = 연간 − 3분기 누적은 화면이 계산). 키 없으면 확인 불가"""
+    key = os.environ.get('DART_API_KEY', '')
+    T = Table(os.path.join(sd, 'daily', 'fin_q.csv'), ['date', 'year', 'reprt', 'fs', 'rcept_no'], key=('date', 'fs'))
+    if not key: NOTES.append('실적: DART_API_KEY 없음 — 확인 불가'); log('  실적: DART 키 없음'); T.save(); return {}
+    s_ = requests.Session(); calls = 0; n = 0; y0 = now().year
+    years = range(2015, y0 + 1) if backfill or not T.R else range(y0 - 1, y0 + 1)
+    RP = {'11013': 'Q1', '11012': 'Q2', '11014': 'Q3', '11011': 'Q4'}
+    ACC = {'매출액': 'sales', '영업이익': 'op', '당기순이익': 'ni', '법인세차감전 순이익': 'pretax', '자산총계': 'assets', '부채총계': 'liab', '자본총계': 'equity', '유동자산': 'cur_assets', '유동부채': 'cur_liab', '이익잉여금': 'retained', '자본금': 'capital'}
+    for y in years:
+        for rc, q in RP.items():
+            if over(): break
+            key2 = (f'{y}-{q}', 'CFS')
+            if not backfill and key2 in T.R and T.R[key2].get('sales') and y < y0 - 1: continue
             try:
-                r = k.get('/uapi/domestic-stock/v1/' + path, tr, {'FID_DIV_CLS_CODE': div, 'FID_COND_MRKT_DIV_CODE': 'J', 'FID_INPUT_ISCD': CODE}, tries=2); calls += 1; CALLS['kis'] += 1
-            except Exception as e: log('  실적', nm, type(e).__name__); continue
-            if not r.get('output'): log(f'  실적 {nm}(div {div}) 응답: rt_cd {r.get("rt_cd")} · {str(r.get("msg1") or r)[:140]}')
-            for x in (r.get('output') or []):
-                if not isinstance(x, dict) or not x.get('stac_yymm'): continue
-                ym = x['stac_yymm']; key = f'{ym[:4]}-{ym[4:6]}' + ('Q' if div == '1' else 'Y')
-                T.put(key, {kk: fnum(vv) for kk, vv in x.items() if kk != 'stac_yymm' and fnum(vv) is not None}); n += 1
-    T.save(); log(f'  실적(한국투자 재무): 호출 {calls} · {n}줄')
+                r = s_.get('https://opendart.fss.or.kr/api/fnlttSinglAcnt.json', params={'crtfc_key': key, 'corp_code': DART_CORP, 'bsns_year': y, 'reprt_code': rc}, timeout=40); calls += 1; CALLS['dart'] += 1
+                js = r.json()
+            except Exception as e: log('  실적 DART 실패', y, rc, type(e).__name__); continue
+            if js.get('status') != '000':
+                if js.get('status') != '013': log('  실적 DART 응답', y, rc, js.get('status'), js.get('message'))
+                continue
+            for x in js.get('list') or []:
+                nm = str(x.get('account_nm') or '').strip(); fs = x.get('fs_div') or ''
+                if nm not in ACC or fs not in ('CFS', 'OFS'): continue
+                v = fnum(x.get('thstrm_amount')); va = fnum(x.get('thstrm_add_amount'))
+                T.put((f'{y}-{q}', fs), {'year': y, 'reprt': rc, 'rcept_no': x.get('rcept_no'), ACC[nm]: v, ACC[nm] + '_cum': va if va is not None else v, 'unit': x.get('currency') or 'KRW'}); n += 1
+            time.sleep(0.2)
+    T.save(); log(f'  실적(DART 주요계정): 호출 {calls} · {n}칸')
     return {'calls': calls, 'rows': n}
 
 
@@ -514,7 +528,7 @@ def main():
              ('sf', lambda: src_stkfut(A.sd, A.backfill, state)),
              ('sfk', lambda: src_stkfut_kis(k, A.sd, A.backfill, state) if k else None),
              ('dart', lambda: src_dart(A.sd, A.backfill)),
-             ('fin', lambda: src_fin(k, A.sd) if k else None),
+             ('fin', lambda: src_fin(k, A.sd, A.backfill)),
              ('news', lambda: src_news(A.sd, A.backfill))]
     for name, fn in steps:
         if not want(name): continue
