@@ -5,6 +5,7 @@
 - **웹판**: https://june1579-cmd.github.io/kospi-dashboard/fo/ (`docs/fo/` — 열 때마다 저장소의 최신 자료를 읽음)
 - **자동 실행**: 워크플로 `fo-dashboard` — 화~토 06:37(뉴욕 마감·CFTC 공표 뒤 — 2026-11-24 07:47 에서 당김), 화~토 10:47(Cboe 풋/콜 날짜별 파일 다시 받기, KRX 로그인 없음 — 2026-11-24 추가), 월~금 19:17(KRX 확정치 뒤) KST, 그리고 코스피 대시보드 갱신(dashboard-update)이 성공할 때마다 바로 한 번(KRX 로그인 없음, 2026-11-24 추가)
 - **손으로 돌리기**: Actions 탭 → `fo-dashboard` → **Run workflow** (`krx` 를 `false` 로 두면 KRX 로그인 없이 계산만 다시 함). 웹판 위쪽 [지금 다시 계산] 단추가 이 화면으로 갑니다.
+- **claude.ai 판**: 「미국 한국 선물 옵션」 — Claude 예약 작업 '선물옵션 대시보드 갱신'이 월~토 07:38·20:38(한국 시각)에 `docs/fo/data` 의 파일 6개(`tables.json` 과 CSV 5개)를 그대로 올립니다(2026-12-24 사용자 승인 U-1224-9). 계산은 하지 않고, 같은 계산이 이미 올라가 있으면 바로 끝납니다. 저장된 값이라 그 사이의 새 계산과 10~12절은 웹판에만 있습니다.
 
 ## 흐름
 
@@ -30,6 +31,7 @@
 
 - 화면 문구·그래프: `docs/fo/index.html`, `docs/fo/app.js` 를 GitHub 에서 바로 고치면 Pages 에 반영됩니다.
 - 지표·모형: `fo/build.py`, `fo/model.py` 를 고친 뒤 Run workflow.
+- claude.ai 판의 화면 글·그리기는 그 판 안의 `files/index.html`·`files/app.js`·`files/style.css` 문서입니다(웹판과 따로 — 글을 고치면 둘 다). `tables.json` 의 표를 없애거나 CSV 꼴을 바꾸면 그쪽도 함께 고칩니다 — 표가 없어지거나 파일이 비면 예약 작업이 '멈춤'으로 끝나고 올리지 않습니다.
 - 실행 시각: `.github/workflows/fo-dashboard.yml` 의 `cron`.
 
 ## 10절(옵션 구조 · 갭 분해 · 연구소 기준 검증) — 2026-11-23 추가
