@@ -20,7 +20,9 @@ import screen as SCR
 import qv_live as QL
 QF = QL.formula()
 import hashlib
-CODE_VER = hashlib.sha1(open(os.path.abspath(__file__), 'rb').read() + (open(QL.FORM, 'rb').read() if os.path.exists(QL.FORM) else b'')).hexdigest()[:12]
+# 계산에 쓰는 코드(이 파일·screen·qv_live·qv)와 식 파일이 바뀌면 같은 날도 다시 계산한다(2026-12-24: screen 등만 고쳐도 다시 계산되게 넓힘).
+_HERE = os.path.dirname(os.path.abspath(__file__))
+CODE_VER = hashlib.sha1(b''.join(open(p, 'rb').read() for p in [os.path.abspath(__file__)] + [os.path.join(_HERE, n) for n in ('screen.py', 'qv_live.py', 'qv.py')] + [QL.FORM] if os.path.exists(p))).hexdigest()[:12]
 MODE = 'screen-keep-qv' if any(v.get('adopt') for v in QF.values() if isinstance(v, dict)) else 'screen-keep'
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -172,6 +174,7 @@ def latest_ok(src, kind, m, days, end, col, back=6):
 def main():
     t0 = time.time()
     static = SCR.Static()
+    log('OpenDART 영업이익: 주요 재무(dart_main)로 채운 (종목, 연도)', getattr(static, 'op_main', 0), '개')
     sec = {r['sector']: r['lift'] for r in json.load(open(os.path.join(REFD, 'sectors.json')))}
     eps = json.load(open(os.path.join(REFD, 'episodes.json')))
     src = Src()

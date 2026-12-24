@@ -108,6 +108,24 @@ class Static:
                                 if off == 0 or (y - off) not in d: d[y - off] = v
                             else:
                                 self.eq.setdefault(x.code, {})[y - off] = v
+        # 영업이익 수집 명단(dart_codes*.txt)에 없던 종목은 주요 재무(dart_main_<연도>.csv.gz)로 채운다(2026-12-24).
+        #   같은 OpenDART 사업보고서 주요 계정(fnlttMultiAcnt)이고 대상이 전 상장사라, 이름 규칙 때문에 수집 명단에서
+        #   빠져 있던 메리츠금융지주 같은 종목의 값이 여기에만 있다. 이미 값이 있는 (종목, 연도)는 그대로 두고 빈 해만 채운다.
+        #   연결 우선(없으면 별도), 외국 기업(9로 시작)은 위와 같이 천 단위.
+        mm = {}
+        for f in sorted(os.listdir(RAW)):
+            if not (f.startswith('dart_main_') and f.endswith('.csv.gz') and len(f) == len('dart_main_2025.csv.gz')): continue
+            dm = pd.read_csv(os.path.join(RAW, f), dtype=str); dm = dm[dm.acc == 'op']
+            for col, off in (('th', 0), ('fr', 1), ('bf', 2)):
+                for code, y, fs, v in zip(dm.stock_code, dm.bsns_year, dm.fs_div, dm[col].map(amt)):
+                    if not isinstance(code, str) or np.isnan(v): continue
+                    k = (code.strip().zfill(6), int(y) - off)
+                    if k not in mm or (fs == 'CFS' and mm[k][1] != 'CFS'): mm[k] = (v, fs)
+        self.op_main = 0
+        for (code, y), (v, _fs) in mm.items():
+            d = self.op.setdefault(code, {})
+            if y not in d:
+                d[y] = v * (1000 if code.startswith('9') else 1); self.op_main += 1
         ap = os.path.join(RAW, 'dart_alot.csv.gz')
         self.alot = pd.read_csv(ap, dtype=str) if os.path.exists(ap) and os.path.getsize(ap) > 30 else None
         if self.alot is not None: self.alot['code'] = self.alot.stock_code.str.zfill(6)
