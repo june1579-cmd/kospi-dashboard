@@ -181,6 +181,26 @@ Cloudflare Worker 는 모두 5개다(2026-12-21 셈 — `wrangler.toml` 이 있�
 - **따로 창(예전 방식)으로 남는 조각**: 그 판 조각이 하나뿐일 때 · 내용 배율이 100%가 아닐 때 · 제목 조각·묶음 조각 · ⋯ 메뉴 '이 조각만 따로 불러오기' · `embed.js` 가 돌려보낸 조각(상태 `solo` — `box` 표·그래프 그림 자체, `nest` 다른 조각 안, `pos` 고정 위치가 어긋남, `mq`·`cq` 좁은 화면용 규칙(@media·@container)이 그 폭에서 조각에 걸림). 판을 고칠 때: 조각 상자가 될 요소의 조상에 `transform`·`contain`·`container-type` 을 새로 걸면 그 조각은 자동으로 따로 창이 된다(느려질 뿐 깨지지 않음).
 - **소리·시스템 알림**: 같은 판이 여러 창에서 돌 때(함께 쓰는 창 + 따로 창)는 한 창만 낸다(따로 창 이름 끝 `:m`). 화면 표시는 모두 그대로.
 
+## 만료일 장부(2026-12-24 추가)
+
+2026-12-24 사용자 지시("… 전체 시스템을 검증하고 개선")로 대화에서 전체를 살피다 만든 표입니다. 기한이 끝나면 **조용히** 멈추는 열쇠들인데 만료일을 적어 둔 곳이 없었습니다. 값은 GitHub Secrets·각 서비스 화면에만 있고 여기에는 **이름과 날짜만** 적습니다(값·앞자리도 적지 않음). 날짜를 모르는 칸은 추정하지 않고 '확인 불가'로 둡니다 — 사용자가 화면에서 확인해 알려 주면 채웁니다. 주간 정밀 점검(`UPGRADE_AGENT.md` 7절 ⑤)이 30일 안에 닿는 줄을 요약 맨 위에 적습니다.
+
+| 열쇠(Secrets 이름) | 어디에 쓰나 | 기한 | 끝나면 생기는 일 | 지금 알려 주는 것 |
+|---|---|---|---|---|
+| 한국투자 접근 토큰(보관함 `kis-token` 가지) | 한국투자 조회 전부 | 24시간 — `kis-token` 이 06:10·12:40 에 갱신 | 작업마다 토큰을 따로 받아 한투 알림이 늘어남(수집은 이어짐) | 감시 `run:kis-token`(실패 → 다시 돌림, 12/24) · `stale:kis-token`(22시간) |
+| 한국투자 실전 키(`KIS_REAL_APP_KEY`·`KIS_REAL_APP_SECRET`) | 실시간 수집·시세·중계 열쇠(워크플로 40여 개) | **확인 불가**(KIS Developers 화면의 유효기간) | 토큰 발급이 거부되어 한국투자 수집이 모두 멈춤 | 없음 — 토큰 갱신 실패 알림으로만 드러남 |
+| 한국투자 모의 키(`KIS_MOCK_APP_KEY`·`KIS_MOCK_APP_SECRET`) | 관심 100칸 웹소켓·주식선물 연구 칸 | **확인 불가**(모의투자 참가 기간과 묶여 있을 수 있음) | 관심 100칸 실시간 호가·체결이 멈춤 | 값 멈춤 감시 `rt:chan`(watch) |
+| Worker 용 GitHub 토큰(`CF_GH_DISPATCH_TOKEN`·`WAKE_GITHUB_TOKEN` → Worker 의 `GH_TOKEN`) | 깨우기·정시 시계가 워크플로를 부름, 토막 지킴이·값 멈춤 감시 | **확인 불가**(GitHub Settings → Developer settings 의 토큰 만료일) | 깨우기·정시 시계·지킴이가 한꺼번에 멈추고 GitHub 예비 예약(몇 시간 늦음)만 남음 | 깨우기 쪽 `wake:down`(3시간) — 정시 시계 쪽은 없음 |
+| Cloudflare 토큰(`CLOUDFLARE_API_TOKEN`) | Worker 배포(깨우기·정시 시계·중계·총괄 창구·관문)·사용량 기록 | **확인 불가**(Cloudflare 화면) | 새 배포가 실패(이미 올라간 Worker 는 계속 돎) | 배포 워크플로 실패 |
+| 카카오(`KAKAO_REFRESH_TOKEN`·`KAKAO_REST_KEY`·`KAKAO_CLIENT_SECRET`) | 카카오톡 알림 전부 | refresh 토큰 약 2달 — 쓸 때 기한이 가까우면 새 값을 받아 `kakao_send.py` 가 저장(날마다 보내므로 자동 연장) | 알림이 모두 끊김(수집은 이어짐) | 없음 — 알림 자체가 못 감. 웹판 '운영 점검'으로만 보임 |
+| KRX(`KRX_ID`·`KRX_PW`·`KRX_API_KEY`) | KRX 정보데이터시스템 로그인·Open API | **확인 불가**(비밀번호 변경 주기·API 키 이용 기간) | KRX 원자료(옵션·공매도·투자자별)가 빔 | 자료 점검·각 수집 워크플로 실패 |
+| 그 밖의 API 키(`TWELVEDATA_API_KEY`·`TAVILY_API_KEY`·`DART_API_KEY`·`HF_TOKEN`) | 미국 시세 보조·검색·공시·연구 | **확인 불가** | 해당 자료 칸이 빔(예비 출처가 있으면 그쪽) | 각 워크플로 실패·자료 점검 |
+
+날짜를 알게 되면 '기한' 칸을 `YYYY-MM-DD` 로 바꿉니다. 열쇠를 새로 넣거나 바꾼 날도 여기 적습니다(값은 적지 않음).
+
+- 한국투자 실전 키를 새로 받아 바꿀 때: 실시간 중계 열쇠(`RT_KEY`)가 `KIS_REAL_APP_SECRET` 에서 만들어지므로(`rtrelay-deploy.yml`), Secrets 를 바꾼 뒤 `rtrelay-deploy` 를 한 번 돌려야 수집 작업이 중계에 글을 올릴 수 있습니다. 장 마감 뒤에 바꾸는 것이 안전합니다.
+- Worker 용 GitHub 토큰을 바꿀 때: `cfclock-deploy`·`wake-deploy` 를 다시 돌려야 Worker 안의 `GH_TOKEN` 이 바뀝니다(Secrets 만 바꾸면 Worker 는 옛 값을 계속 씀).
+
 ## 한 번만 할 일
 
 1. **GitHub 저장소 만들기** — 이 폴더 전체를 올린다(Public 추천: Claude 예약 작업이 비밀번호 없이 clone 한다. Private 으로 두려면 claude.ai 설정에서 GitHub 를 연결해야 한다).
