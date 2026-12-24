@@ -525,8 +525,12 @@ def judge(r):
 def evaluate(tname, UP, DN, valid):
     half, *hd = halves(valid); rows = []
     NORM = valid & ~UP & ~DN
+    # 덧붙임(결과를 본 뒤): '전날에도 3% 다리'가 가장 큰 공통 패턴이라, 전날이 조용했던 날과 흔들린 날로 나눠 조건이 따로도 다리 비율을 바꾸는지 봄
+    pa = sh(np.where(valid, (UP | DN).astype(float), np.nan)); QT = valid & (pa == 0); VT = valid & (pa == 1)
+    strat = {}
     for dname, EV, OP in (('상승', UP, DN), ('하락', DN, UP)):
         ev = EV & valid; only = ev & ~OP; oonly = OP & valid & ~EV
+        strat[dname] = dict(quiet_days=int(QT.sum()), quiet_legs=int((QT & ev).sum()), shaky_days=int(VT.sum()), shaky_legs=int((VT & ev).sum()))
         out = []
         for p in PAT:
             a = p['arr']; av = valid & ~np.isnan(a); hit = av & (a == 1)
@@ -546,11 +550,20 @@ def evaluate(tname, UP, DN, valid):
             po, pp = div(k_on, n_on), div(k_op, n_op); dr = ratio(po, pp); dp = fisher(k_on, n_on - k_on, k_op, n_op - k_op)
             r['dir_ratio'] = dr; r['dir_p'] = dp
             r['dir_split'] = None if (dr is None or dp is None) else ('방향 구분됨' if (dp <= 0.10 and (dr >= 1.3 or dr <= 0.77)) else '방향 구분 안 됨(변동성 신호)')
+            for nm_, X in (('quiet', QT), ('shaky', VT)):
+                r[f'{nm_}_n'] = int((hit & X).sum()); r[f'{nm_}_k'] = int((hit & X & ev).sum()); r[f'{nm_}_base'] = div(int((ev & X & av).sum()), int((X & av).sum()))
+            lq = ratio(div(r['quiet_k'], r['quiet_n']), r['quiet_base']); lv = ratio(div(r['shaky_k'], r['shaky_n']), r['shaky_base'])
+            r['lift_quiet'] = lq; r['lift_shaky'] = lv
+            if '.leg' in p['key'] and p['key'].startswith('pd.'): r['apart'] = '해당 없음(전날 다리 자체)'
+            elif r['quiet_n'] < 10 or r['shaky_n'] < 10 or lq is None or lv is None: r['apart'] = '표본 적음'
+            elif lq >= 1.2 and lv >= 1.2: r['apart'] = '전날 흔들림과 별개로도 높임'
+            elif lq <= 0.83 and lv <= 0.83: r['apart'] = '전날 흔들림과 별개로도 낮춤'
+            else: r['apart'] = '전날 흔들림을 빼면 뚜렷하지 않음'
             out.append(r)
         for r, q in zip(out, bh([r['pval'] for r in out])): r['q'] = q; judge(r)
         rows += out
     return rows, dict(first=hd[0], h1_end=hd[1], h2_start=hd[2], last=hd[3], n_valid=int(valid.sum()), n_up=int((UP & valid).sum()), n_dn=int((DN & valid).sum()),
-                      n_both=int((UP & DN & valid).sum()), n_norm=int(NORM.sum()))
+                      n_both=int((UP & DN & valid).sum()), n_norm=int(NORM.sum()), after_prev_day=strat)
 
 
 ROWS = []; SUM = {}
