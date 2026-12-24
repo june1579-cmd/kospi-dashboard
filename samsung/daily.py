@@ -508,7 +508,8 @@ def ints(xs): return [int(x) if isinstance(x, float) and x.is_integer() else x f
 def build_bundle(sd, docs):
     D = os.path.join(sd, 'daily'); b = {'code': CODE, 'name': NAME, 'built': now().strftime('%Y-%m-%d %H:%M:%S'), 'src': {}}
     px = load_csv(os.path.join(D, 'price.csv'))
-    b['px'] = {'d': [r['date'] for r in px], 'o': ints(col(px, 'o')), 'h': ints(col(px, 'h')), 'l': ints(col(px, 'l')), 'c': ints(col(px, 'c')), 'v': ints(col(px, 'v')), 'val': ints(col(px, 'val'))}
+    b['px'] = {'d': [r['date'] for r in px], 'o': ints(col(px, 'o')), 'h': ints(col(px, 'h')), 'l': ints(col(px, 'l')), 'c': ints(col(px, 'c')), 'v': ints(col(px, 'v')), 'val': ints(col(px, 'val')),
+               'v_un': ints(col(px, 'v_un')), 'v_nx': ints(col(px, 'v_nx')), 'c_un': ints(col(px, 'c_un')), 'c_nx': ints(col(px, 'c_nx')), 'src': [r.get('src') for r in px]}
     inv = load_csv(os.path.join(D, 'inv12.csv'))
     if inv:
         keys = [k for k in inv[0].keys() if k != 'date']
