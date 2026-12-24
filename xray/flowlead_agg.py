@@ -482,9 +482,12 @@ def step_turn(recs, days, scores=None, prevq=None, first_prev=None):
         for nm, R in SCALES.items():
             hs, ls = r['turn'][nm]
             for side, x, truth, sg in (('lo', np.where(np.isfinite(r['Lo']), r['Lo'], np.inf), set(ls), 1.0), ('hi', np.where(np.isfinite(r['H']), -r['H'], np.inf), set(hs), -1.0)):
-                ev = cand_events(x, R); ev = ev[(ev < LR - R) & (ev >= R) & ok[ev]]
+                ev = cand_events(x, R)
                 if not len(ev): continue
-                nxt_ev = np.concatenate([ev[1:], [LR]]); lim = np.minimum(nxt_ev - 1, ev + 180); is_true = np.array([int(t) in truth for t in ev])
+                nxt_ev = np.concatenate([ev[1:], [LR]]); keep = (ev < LR - R) & (ev >= R) & ok[ev]          # 다음 후보는 모든 새 저점 기준(채점에서 빼는 초의 새 저점도 앞 후보를 끝냄)
+                ev, nxt_ev = ev[keep], nxt_ev[keep]
+                if not len(ev): continue
+                lim = np.minimum(nxt_ev - 1, ev + 180); is_true = np.array([int(t) in truth for t in ev])
                 ext = tmin(x, R)                                         # 지금 후보 값(지난 R초 최저 · 고점이면 −최고)
                 n_true = int(is_true.sum())
                 dets = []

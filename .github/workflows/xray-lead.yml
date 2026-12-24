@@ -16,10 +16,13 @@ on:
       dev: {description: 'research 때 고르는 날(쉼표)', default: '2026-12-14,2026-12-15,2026-12-16,2026-12-17,2026-12-18,2026-12-21,2026-12-22'}
       test: {description: 'research 때 확인 날(쉼표)', default: '2026-12-23'}
       lock: {description: 'verify 때 쓸 잠금 파일(xray/locks/ 안 이름)', default: 'flowlead_2026-12-24.json'}
+      from_run: {description: '앞서 돌린 실행 번호 — 넣으면 1초 표를 다시 뽑지 않고 그 실행의 결과물로 채점만', default: ''}
 permissions:
   contents: read
+  actions: read
 jobs:
   dump:
+    if: ${{ github.event.inputs.from_run == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -67,15 +70,17 @@ jobs:
       TEST: ${{ github.event.inputs.test }}
       LOCK: ${{ github.event.inputs.lock }}
       DAYS: ${{ github.event.inputs.days }}
+      FROM_RUN: ${{ github.event.inputs.from_run }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - uses: actions/download-artifact@v4
-        with: {pattern: 'flowlead-20*', path: lead_in}
+        with: {pattern: 'flowlead-20*', path: lead_in, run-id: "${{ github.event.inputs.from_run || github.run_id }}", github-token: "${{ github.token }}"}
       - name: 후보 만들기·채점 / 고정 후보 채점
         run: |
           pip install -q numpy==2.5.3 scipy==1.18.1 requests==2.34.2 websockets==15.0.1
+          case "$FROM_RUN" in ''|*[!0-9]*) [ -z "$FROM_RUN" ] || { echo "실행 번호가 숫자가 아님"; exit 1; };; esac
           ls -R lead_in | head -40
           case "$LOCK" in *[!A-Za-z0-9._-]*) echo "잠금 파일 이름이 이상함"; exit 1;; esac
           if [ "$MODE" = "verify" ]; then
