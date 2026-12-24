@@ -182,7 +182,10 @@ def main():
     except Exception as e:
         WK = []; print("위클리 종목 마스터 실패", repr(e)[:120], flush=True)
     last_prog = last_opt = 0.0; n_err0 = k.errors
-    opt_q = []; OPT_SLICE = 8                                           # 2026-12-14 연구소: 옵션은 대기 줄에서 바퀴마다 8건씩(66건 ≈ 9바퀴 ≈ 45~60초)
+    # 2026-12-24 업그레이드 요청 U-1224-4(사용자 승인 (나)): 한 바퀴에 한국투자 호출 10번(재시도 포함)까지만 — 옵션은 바퀴마다 5건, 호가 차이 13건도 대기 줄로 돌려 나눠 받는다.
+    #   12/23 30초 넘는 멈춤 71번이 거의 모두 옵션 8건 바퀴(호출 12~14번)·호가 차이 바퀴(19~22번)에서, 한국투자 응답이 느린 때(호출 1건 가운데 2.75초) 났다. 받는 종목·저장 칸·호출 간격은 그대로 —
+    #   대신 옵션·호가 차이 한 칸의 새로 고침이 60초 안팎 → 80~90초(느린 때는 더)로 늘어난다. 바퀴를 시작하고 24초가 지나면 그 바퀴의 나눠 받기는 멈추고 5초 기록으로 돌아간다(응답이 3초를 넘어도 30초를 넘지 않게).
+    opt_q = []; OPT_SLICE = 5; sp_q = []; LAP_CALLS, LAP_SEC = 10, 24.0
     fs_, ws = side("spread", ["ts", "kind", "code", "cp", "K", "exp", "bid", "ask", "bid_q", "ask_q"]); last_sp = time.time() - 30.0; n_sp = 0
     def _exp_date(kind, ex):                                            # 만기 표기 → 날짜(월물 202612 = 둘째 목요일 · 위클리 2612W1 = 그 달 n 번째 목요일(목)·월요일(월))
         try:
@@ -197,7 +200,7 @@ def main():
     post_done = not (part == "am" or a.post_now); last_commit = time.time(); n = 0; last_fut = last_idx = None
     # 2026-12-22 업그레이드 요청 U-1222-1: 5초 기록 줄 사이가 30초를 넘으면 까닭을 가릴 숫자를 '느린 바퀴' 한 줄로 남긴다(진단만 — 호출 수·간격·옵션 나누기·저장 칸 그대로).
     # 12/21(옵션 나눠 받기 첫날) 30초 넘는 멈춤 59번 가운데 38번이 14:30~15:45 에 몰렸는데 로그에 바퀴 시간·대기 줄이 없어 까닭을 알 수 없었음.
-    lap = {"w": 0.0, "c0": k.calls, "e0": k.errors, "q": 0, "slow": ("", 0.0), "board": 0.0, "commit": 0.0, "pause": False}; slow_n = 0; slow_max = 0.0
+    lap = {"w": 0.0, "c0": k.calls, "e0": k.errors, "q": 0, "sq": 0, "slow": ("", 0.0), "board": 0.0, "commit": 0.0, "pause": False}; slow_n = 0; slow_max = 0.0
     _get0 = getattr(k, "get", None)
     if _get0 is not None:
         def _get(path, tr, params, tries=4):
@@ -208,7 +211,8 @@ def main():
                 if d_ > lap["slow"][1]: lap["slow"] = (tr, d_)
         k.get = _get
     while now() < end:
-        tick = time.time(); tn = now()
+        tick = time.time(); tn = now(); cl0 = k.calls
+        room = lambda: k.calls - cl0 < LAP_CALLS and time.time() - tick < LAP_SEC            # 이 바퀴에 한 건 더 받아도 되는지(2026-12-24 U-1224-4)
         if tn.replace(hour=9, minute=6, second=0) <= tn < tn.replace(hour=9, minute=12, second=0) and part != "test":
             lap["pause"] = True; time.sleep(5); continue                # KIS 호출 한도 재측정(09:07)과 겹치지 않게
         f = fut_now(k, code); i = index_now(k)
@@ -219,7 +223,7 @@ def main():
         if lap["w"] and tw_ - lap["w"] > 30:
             slow_n += 1; slow_max = max(slow_max, tw_ - lap["w"])
             print(f"느린 바퀴: {tn:%H:%M:%S} 줄 · 앞 줄 뒤 {tw_ - lap['w']:.0f}초 · 옵션 대기 {lap['q']}건 · 호출 {k.calls - lap['c0']}(오류·한도 {k.errors - lap['e0']}) · 가장 긴 호출 {lap['slow'][0] or '—'} {lap['slow'][1]:.1f}초"
-                  f" · 판 계산 {lap['board']:.0f}초 · 커밋 {lap['commit']:.0f}초" + (" · 09:06~09:12 쉼" if lap["pause"] else ""), flush=True)
+                  f" · 호가 대기 {lap['sq']}건 · 판 계산 {lap['board']:.0f}초 · 커밋 {lap['commit']:.0f}초" + (" · 09:06~09:12 쉼" if lap["pause"] else ""), flush=True)
         lap.update(w=tw_, c0=k.calls, e0=k.errors, slow=("", 0.0), board=0.0, commit=0.0, pause=False)
         w.writerow([tn.strftime("%H:%M:%S"), part, code, f.get("cur"), f.get("open"), f.get("high"), f.get("low"), i.get("cur"), i.get("open"), i.get("high"), i.get("low")] + [fl.get(x) for x in FLOW_KEYS]); n += 1
         try:                                                            # 2026-12-01 추가 수집(실패해도 기본 수집은 계속)
@@ -232,7 +236,7 @@ def main():
             # (12/14 _x 의 30초 넘는 멈춤 115번 가운데 111번이 옵션 받는 바퀴에서 시작 — 12/11 50번 중 49번, 12/04 8번 중 8번).
             # 옵션 목록을 새로 만드는 주기(60초)·건수(66)·받는 종목은 그대로 — 한 종목이 다시 받히는 간격만 바퀴 수에 따라 60초 안팎으로 퍼진다.
             # 읽는 쪽 reach/intra.py live_opt 는 종목(code)마다 그 시각 직전 마지막 값을 쓰므로 종목마다 시각이 달라도 그대로 읽힌다.
-            if not opt_q and time.time() - last_opt >= 60 and (f.get("cur") or last_fut):
+            if not opt_q and not sp_q and time.time() - last_opt >= 60 and (f.get("cur") or last_fut):
                 last_opt = time.time(); F = f.get("cur") or (last_fut or {}).get("cur")
                 for kind in ("om", "owt", "owm"):                                # 시세판은 먼 행사가 100개만 줘서(12/01 시험) 종목 마스터의 등가격 근처를 하나씩 받는다
                     g = [x for x in WK if x[0] == kind]
@@ -244,6 +248,7 @@ def main():
                 ts = tn.strftime("%H:%M:%S"); g0 = k.gap; k.gap = 0.12           # 이 몇 건만 빨리 받고 5초 수집으로 돌아가도록 이때만 간격을 줄인다
                 try:
                     for _ in range(min(OPT_SLICE, len(opt_q))):
+                        if not room(): break
                         kind, sc, cp, K, ex = opt_q.pop(0)
                         q = opt_now(k, sc); wo.writerow([ts, kind, sc, cp, K, q.get("cur"), q.get("vol"), q.get("oi"), None, q.get("iv"), ex])
                 finally:
@@ -253,27 +258,31 @@ def main():
             if n % 120 == 1: print("추가 수집 오류:", repr(e)[:160], flush=True)
         try:                                                            # 2026-12-07 호가 차이 기록(실패해도 다른 수집은 계속)
             # 2026-12-14 연구소: 호가 차이는 옵션 대기 줄이 빈 바퀴에서만(전엔 '옵션 뒤 25초' — 옵션 바퀴가 25초를 넘기면 같은 바퀴에 13건이 더 붙었음: 12/14 74번)
-            if time.time() - last_sp >= 60 and not opt_q and ((9, 0, 30) <= (tn.hour, tn.minute, tn.second) <= (15, 19, 30) or part == "test"):
-                last_sp = time.time(); ts = tn.strftime("%H:%M:%S"); g0 = k.gap; k.gap = 0.12
+            # 2026-12-24 U-1224-4: 13건을 한 바퀴에 몰아 받던 것을 대기 줄(sp_q)에 넣고 그 바퀴에 남은 자리만큼씩 나눠 받는다. 줄마다 ts 는 실제로 받은 바퀴의 시각. 옵션 줄과 번갈아(한쪽이 비어야 다른 쪽을 채움)
+            sp_on = (9, 0, 30) <= (tn.hour, tn.minute, tn.second) <= (15, 19, 30) or part == "test"
+            if sp_q and not sp_on: sp_q = []                                        # 마감 단일가로 넘어가면 남은 줄은 버림(전에도 그 시간에는 받지 않음)
+            if time.time() - last_sp >= 60 and not opt_q and not sp_q and sp_on:
+                last_sp = time.time(); F = f.get("cur") or (last_fut or {}).get("cur"); best = None
+                sp_q = [("etf", ec, "", "", "", "J") for ec in ("069500", "122630", "114800", "252670")] + [("fut", code, "", "", "", "F")]
+                for kind in ("om", "owt", "owm"):                           # 만기가 가장 가까운(오늘 포함) 계열 하나
+                    for ex in {x[4] for x in WK if x[0] == kind}:
+                        ed = _exp_date(kind, ex)
+                        if ed and ed >= tn.date() and (best is None or ed < best[0]): best = (ed, kind, ex)
+                if F and best:
+                    g = [x for x in WK if x[0] == best[1] and x[4] == best[2]]
+                    allk = sorted({x[3] for x in g}, key=lambda v: abs(v - F))
+                    k10 = [v for v in allk if abs(v / 10 - round(v / 10)) < 1e-9][:2]    # 2026-12-08: 10 단위 행사가(월물에서 호가가 두꺼운 쪽)도 함께 — 첫날 가까운 4개가 모두 2.5 단위라 얇았음
+                    ks = (allk[:2] + [v for v in k10 if v not in allk[:2]])[:4]
+                    if len(ks) < 4: ks += [v for v in allk if v not in ks][:4 - len(ks)]
+                    sp_q += [(kk, sc, cp, K, ex, "O") for kk, sc, cp, K, ex in g if K in ks]
+                n_sp += 1
+                if n_sp == 1: print("호가 차이 첫 기록:", tn.strftime("%H:%M:%S"), "옵션 계열", best, f"· {len(sp_q)}건을 나눠 받음", flush=True)
+            if sp_q:
+                ts = tn.strftime("%H:%M:%S"); g0 = k.gap; k.gap = 0.12
                 try:
-                    for ec in ("069500", "122630", "114800", "252670"):
-                        q = ask_bid(k, ec, "J"); ws.writerow([ts, "etf", ec, "", "", "", q.get("bid"), q.get("ask"), q.get("bid_q"), q.get("ask_q")])
-                    q = ask_bid(k, code, "F"); ws.writerow([ts, "fut", code, "", "", "", q.get("bid"), q.get("ask"), q.get("bid_q"), q.get("ask_q")])
-                    F = f.get("cur") or (last_fut or {}).get("cur"); best = None
-                    for kind in ("om", "owt", "owm"):                       # 만기가 가장 가까운(오늘 포함) 계열 하나
-                        for ex in {x[4] for x in WK if x[0] == kind}:
-                            ed = _exp_date(kind, ex)
-                            if ed and ed >= tn.date() and (best is None or ed < best[0]): best = (ed, kind, ex)
-                    if F and best:
-                        g = [x for x in WK if x[0] == best[1] and x[4] == best[2]]
-                        allk = sorted({x[3] for x in g}, key=lambda v: abs(v - F))
-                        k10 = [v for v in allk if abs(v / 10 - round(v / 10)) < 1e-9][:2]    # 2026-12-08: 10 단위 행사가(월물에서 호가가 두꺼운 쪽)도 함께 — 첫날 가까운 4개가 모두 2.5 단위라 얇았음
-                        ks = (allk[:2] + [v for v in k10 if v not in allk[:2]])[:4]
-                        if len(ks) < 4: ks += [v for v in allk if v not in ks][:4 - len(ks)]
-                        for kk, sc, cp, K, ex in [x for x in g if x[3] in ks]:
-                            q = ask_bid(k, sc, "O"); ws.writerow([ts, kk, sc, cp, K, ex, q.get("bid"), q.get("ask"), q.get("bid_q"), q.get("ask_q")])
-                    n_sp += 1
-                    if n_sp == 1: print("호가 차이 첫 기록:", ts, "옵션 계열", best, flush=True)
+                    while sp_q and room():
+                        kk, sc, cp, K, ex, mk = sp_q.pop(0)
+                        q = ask_bid(k, sc, mk); ws.writerow([ts, kk, sc, cp, K, ex, q.get("bid"), q.get("ask"), q.get("bid_q"), q.get("ask_q")])
                 finally:
                     k.gap = g0
         except Exception as e:
@@ -294,7 +303,7 @@ def main():
             post_done = True
         if any(x[0] not in bdone for x in BOARDS.get(part, [])): fh.flush(); fo_.flush()     # 판 계산이 오늘 수집 파일(옵션·09:30 지수)을 바로 읽도록
         boards_due(part, bdone, k, code)
-        lap["board"] += time.time() - tb_; lap["q"] = len(opt_q); tc_ = time.time()
+        lap["board"] += time.time() - tb_; lap["q"] = len(opt_q); lap["sq"] = len(sp_q); tc_ = time.time()
         if time.time() - last_commit > 1800:
             fh.flush(); fx.flush(); fp.flush(); fo_.flush(); fs_.flush()
             meta[day + "_" + part].update(calls_now=k.calls, errors_now=k.errors)
@@ -311,7 +320,7 @@ def main():
         lap["commit"] += time.time() - tc_
         time.sleep(max(0.0, a.interval - (time.time() - tick)))
     fh.close(); fx.close(); fp.close(); fo_.close(); fs_.close()
-    meta[day + "_" + part].update(rows=n, calls=k.calls, errors=k.errors, sides="x 5초·prog 30초·opt 60초·spread 60초", spread_rows=n_sp)
+    meta[day + "_" + part].update(rows=n, calls=k.calls, errors=k.errors, sides="x 5초·prog 30초·opt 약 80초·spread 약 80초(한 바퀴 호출 10번까지 — 2026-12-24)", spread_rows=n_sp)
     json.dump(meta, open(meta_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"끝: {n}행 · 호출 {k.calls} · 오류 {k.errors} · 30초 넘는 멈춤 {slow_n}번 · 가장 긴 {slow_max:.0f}초", flush=True)
     if part != "test": commit(a.out, ["flow"], f"장중 선물 수급 {now():%Y-%m-%d %H:%M} ({part})", "intraday-flow")

@@ -135,9 +135,19 @@ jobs:
             fi
             echo "::warning::한국투자 연결 확인 실패 — 그대로 수집"
           fi
+          # 2026-12-24 업그레이드 요청 U-1224-3(사용자 승인): 끝난 시간의 원자료를 토막 끝까지 기다리지 않고 곁 작업이 바로 릴리스에 올림 — 러너가 도중에 사라져도 잃는 것은 많아야 한 시간.
+          #   수집기와 따로 돌고(우선순위 가장 낮음) 파일을 읽기만 함 · 한국투자 호출·웹소켓 없음(열쇠도 넘기지 않음) · 실패해도 수집에 영향 없고 토막 끝 저장이 올림.
+          UP=""; rc=0
+          if [ "$WATCH_CH" = watch ]; then
+            env -u KIS_REAL_APP_KEY -u KIS_REAL_APP_SECRET -u KIS_MOCK_APP_KEY -u KIS_MOCK_APP_SECRET nice -n 19 python watch/recup.py --out _wout --spec un:rtrec --spec fx:futrec --snap inv:rtrec --every 180 & UP=$!
+          fi
           # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(money-rt·night-rt·rtrelay-deploy 와 같은 식) — 찍지 않는다
           RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" \
-            python watch/rt.py --mode "${{ steps.slot.outputs.mode }}" ${{ steps.slot.outputs.from && format('--from {0}', steps.slot.outputs.from) || '' }} --until "${{ steps.slot.outputs.until }}" --out _wout
+            python watch/rt.py --mode "${{ steps.slot.outputs.mode }}" ${{ steps.slot.outputs.from && format('--from {0}', steps.slot.outputs.from) || '' }} --until "${{ steps.slot.outputs.until }}" --out _wout || rc=$?
+          if [ -n "$UP" ]; then      # 곁 작업에 끝내라고 알리고 올리던 파일 하나를 마칠 때까지만 기다림(60초까지) — 남은 파일은 아래 저장 단계가 올림
+            kill -TERM "$UP" 2>/dev/null || true; for i in $(seq 60); do kill -0 "$UP" 2>/dev/null || break; sleep 1; done; kill -KILL "$UP" 2>/dev/null || true
+          fi
+          exit $rc
       - name: 마지막 값 저장(watch-data 가지 — 커밋 하나만)
         if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') && (github.event.inputs.ch || 'watch') == 'watch' }}
         env:
@@ -164,7 +174,9 @@ jobs:
           Z="$RUNNER_TEMP/un"; rm -rf "$Z"; mkdir -p "$Z"
           for f in _wout/un/*.csv; do
             [ -s "$f" ] || continue
-            b=$(basename "$f" .csv); d=${b#un_}; m=${d:0:7}; mkdir -p "$Z/$m"
+            b=$(basename "$f" .csv); d=${b#un_}; m=${d:0:7}
+            [ "$(cat "_wout/.up/$b.csv" 2>/dev/null)" = "$(stat -c %s "$f")" ] && { echo "$b: 도는 동안 이미 올림"; continue; }   # 2026-12-24 U-1224-3(watch/recup.py)
+            mkdir -p "$Z/$m"
             gzip -c "$f" > "$Z/$m/$b.csv.gz"; echo "$b: $(wc -l < "$f") 줄 → $(du -h "$Z/$m/$b.csv.gz" | cut -f1)"
           done
           for dm in "$Z"/*/; do
@@ -187,7 +199,9 @@ jobs:
           Z="$RUNNER_TEMP/inv"; rm -rf "$Z"; mkdir -p "$Z"
           for f in _wout/inv/*.csv; do
             [ -s "$f" ] || continue
-            b=$(basename "$f" .csv); d=${b#inv_}; m=${d:0:7}; mkdir -p "$Z/$m"
+            b=$(basename "$f" .csv); d=${b#inv_}; m=${d:0:7}
+            [ "$(cat "_wout/.up/$b.csv" 2>/dev/null)" = "$(stat -c %s "$f")" ] && { echo "$b: 도는 동안 이미 올림"; continue; }   # 2026-12-24 U-1224-3(watch/recup.py)
+            mkdir -p "$Z/$m"
             gzip -c "$f" > "$Z/$m/$b.csv.gz"; echo "$b: $(wc -l < "$f") 줄 → $(du -h "$Z/$m/$b.csv.gz" | cut -f1)"
           done
           for dm in "$Z"/*/; do
@@ -209,7 +223,9 @@ jobs:
           Z="$RUNNER_TEMP/fx"; rm -rf "$Z"; mkdir -p "$Z"
           for f in _wout/fx/*.csv; do
             [ -s "$f" ] || continue
-            b=$(basename "$f" .csv); d=${b#fx_}; m=${d:0:7}; mkdir -p "$Z/$m"
+            b=$(basename "$f" .csv); d=${b#fx_}; m=${d:0:7}
+            [ "$(cat "_wout/.up/$b.csv" 2>/dev/null)" = "$(stat -c %s "$f")" ] && { echo "$b: 도는 동안 이미 올림"; continue; }   # 2026-12-24 U-1224-3(watch/recup.py)
+            mkdir -p "$Z/$m"
             gzip -c "$f" > "$Z/$m/$b.csv.gz"; echo "$b: $(wc -l < "$f") 줄 → $(du -h "$Z/$m/$b.csv.gz" | cut -f1)"
           done
           for dm in "$Z"/*/; do
