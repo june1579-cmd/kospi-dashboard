@@ -350,9 +350,14 @@ def src_stkfut_kis(k, sd, backfill, state):
             for x in rows:
                 dd = iso(x['stck_bsop_date']); key = (dd, code)
                 if key in T.R and T.R[key].get('src') == 'krx': continue
+                if dd == now().date().isoformat() and now().hour < 16: continue                      # 장중 부분 값은 넣지 않음
                 val = fnum(x.get('acml_tr_pbmn')); oi = fnum(x.get('hts_otst_stpl_qty') or x.get('otst_stpl_qty'))
-                T.put(key, {'name': f'삼성전자 F {ym}', 'o': fnum(x.get('futs_oprc')), 'h': fnum(x.get('futs_hgpr')), 'l': fnum(x.get('futs_lwpr')), 'c': fnum(x.get('futs_prpr')), 'chg': fnum(x.get('futs_prdy_vrss')),
-                                'v': fnum(x.get('acml_vol')), 'val': val * 1000 if val is not None else None, 'oi': oi, 'src': 'kis'}); got += 1; n_code += 1
+                v_ = fnum(x.get('acml_vol')); c_ = fnum(x.get('futs_prpr'))
+                if val is not None and v_ and c_:                                                   # 거래대금 단위(원·천원)를 명목 금액(계약 × 가격 × 10주)에 가까운 쪽으로
+                    nom = v_ * c_ * 10
+                    if abs(val * 1000 - nom) < abs(val - nom): val = val * 1000
+                T.put(key, {'name': f'삼성전자 F {ym}', 'o': fnum(x.get('futs_oprc')), 'h': fnum(x.get('futs_hgpr')), 'l': fnum(x.get('futs_lwpr')), 'c': c_, 'chg': fnum(x.get('futs_prdy_vrss')),
+                                'v': v_, 'val': val, 'oi': oi, 'src': 'kis'}); got += 1; n_code += 1
             first = min(x['stck_bsop_date'] for x in rows); end = p8(first) - timedelta(days=1)
             if len(rows) < 90: break
         if n_code == 0: dead.add(code)
