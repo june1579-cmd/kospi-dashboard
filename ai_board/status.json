@@ -1,34 +1,31 @@
 {
- "built_at": "2026-12-24T15:55:33+09:00",
- "trigger": "workflow_run dashboard-update",
- "marker": "2026-12-24T07:36:01+09:00 아침",
- "request_applied": false,
+ "built_at": "2026-12-24T16:15:37+09:00",
+ "trigger": "push ",
+ "marker": "2026-12-24T16:15:05+09:00 오후",
+ "request_applied": true,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-12-23",
- "kr_last_session": "2026-12-23",
- "stale": [],
- "changed": [
-  "SOX 고점 대비 -32.82→-32.82(12.23)",
-  "코스피 고점 대비 -42.69→-42.44(12.24)",
-  "미수 반대매매(하루) 40.85→35.05(12.23)",
-  "신용융자 잔고 1년 정점 대비 -32.87→-32.6(12.23)",
-  "외국인 코스피 20거래일 순매수 -7.06→-7.38(12.24)",
-  "투자자 예탁금 88.6조 원→88.1조 원(12.23)"
+ "kr_last_session": "2026-12-24",
+ "stale": [
+  {
+   "key": "vkospi",
+   "name": "VKOSPI",
+   "as_of": "2026-12-23",
+   "expected": "2026-12-24",
+   "level": "stale",
+   "why": "한국 마지막 거래일 종가(16:10 뒤)"
+  }
  ],
+ "changed": [],
  "files_changed": [
   "thresholds",
-  "indicators",
-  "market",
-  "margin",
-  "forced",
-  "macro",
-  "history",
-  "runs"
+  "runs",
+  "news"
  ],
  "files": {
-  "thresholds": "19a9faafe4363ebbcfff1a589161809fbb7a48acc6ab70329582e84976c4848a",
+  "thresholds": "c21ea48a2dc738750d00ebb8dfefb80ecd597ce3e53b1f597eb965c60bce67c1",
   "indicators": "c22c5bfe7caaedc8382664eaa41d67a9bc0a360eb4bab73b50150f0de842b216",
   "market": "2f005e17cb6c599dbf0e88a5cafe85b49cfbc9e15c231c79c6d9b432688f4951",
   "margin": "9fbcc3056ceb3a7e85c418c93951b4abb94055b45a62b89a01767a5d70c3bd18",
@@ -36,8 +33,8 @@
   "macro": "f5f22167de32fef0090fb29e6a476c7144554a27cc9d57871336bc6f2ce7dbc6",
   "events": "7f082837c18a4ad30cb80520c74735fc0eb34afc32e39d91fac01814752ea2d2",
   "history": "30900a81047579982ecc9d35fe283e8122226274c23881347e090411c77548ec",
-  "runs": "9a155af537eb478ea8debe6a06e36e069630ac9e63c3c1d9ed63ee5d22ce392e",
-  "news": "dddea3a092567ab9ff4ad0580169b410d76fdd6aa5d540e699e63a5013a8bb4e",
+  "runs": "ecc6744d2c0a76753494d3f5723d0fd87287920fc182c268c309d0af40129761",
+  "news": "f953ac30df39069f25a7e12f645f4c5b4ee0da9e92abef3e4e24fed81ea5aeba",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
  },
