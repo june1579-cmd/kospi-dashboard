@@ -85,7 +85,9 @@ def fx_day(it, day):
         idx = [j for j in range(len(A[0])) if d0 <= t0 + j * st < d0 + 1440 and max(val(a, j) for a in A) >= 0]
         if len(idx) < 2: return None
         a_, b_ = idx[0], idx[-1] + 1
-        return dict({'t0': t0 + a_ * st, 's': st}, **{k: [val(a, j) for j in range(a_, b_)] for k, a in zip(('fl', 'f', 'tr'), A)})
+        out = dict({'t0': t0 + a_ * st, 's': st}, **{k: [val(a, j) for j in range(a_, b_)] for k, a in zip(('fl', 'f', 'tr'), A)})
+        if it.get('d'): out['d'] = it['d']                    # 2026-12-24 막대 정의(2 = 입출 30초 · 세력 최우선 · 체결 10초의 1분 평균)
+        return out
     except (KeyError, TypeError, ValueError): return None
 
 
@@ -104,6 +106,8 @@ def fx_merge(old, new):
     """분마다 합침 — 새 값(≥0)이 있으면 새 값, 없으면 앞 값. 눈금은 둘 중 촘촘한 쪽"""
     a, b = fx_map(old), fx_map(new)
     if not b: return old
+    da, db = (old or {}).get('d') or 1, (new or {}).get('d') or 1
+    if a and da != db: return old if da > db else new          # 2026-12-24 정의가 다른 두 기록은 섞지 않음 — 새 정의 쪽만
     for m, v in b.items():
         if m in a: a[m] = [v[k] if v[k] >= 0 else a[m][k] for k in range(3)]
         else: a[m] = v
@@ -112,7 +116,9 @@ def fx_merge(old, new):
     for m in ms:
         j = (m - t0) // st
         if (m - t0) % st == 0 or arr[0][j] < 0: arr[0][j], arr[1][j], arr[2][j] = a[m]
-    return {'t0': t0, 's': st, 'fl': arr[0], 'f': arr[1], 'tr': arr[2]}
+    out = {'t0': t0, 's': st, 'fl': arr[0], 'f': arr[1], 'tr': arr[2]}
+    if db > 1: out['d'] = db
+    return out
 
 
 class Store:
@@ -510,6 +516,7 @@ def selftest():
     sxi = {'t0': d0 - 60, 's': 2, 'fl': [50] * 30 + [-1] * 300 + [51, 52, -1, 53] + [-1] * 300, 'f': [40] * 30 + [-1] * 300 + [-1, 60, -1, 61] + [-1] * 300, 'tr': [-1] * 634}
     fx = fx_day(sxi, '2026-12-17')
     ok(fx and fx['t0'] == d0 - 60 + 330 * 2 and fx['s'] == 2 and fx['fl'] == [51, 52, -1, 53] and fx['f'] == [-1, 60, -1, 61] and fx['tr'] == [-1] * 4, f'그날 분만 꺼냄(앞날 분 버림) {fx}')
+    f2 = fx_day(dict(sxi, d=2), '2026-12-17'); ok(f2.get('d') == 2 and 'd' not in fx and fx_merge(fx, f2) == f2 and fx_merge(f2, fx) == f2 and fx_merge(f2, f2).get('d') == 2, '막대 정의가 다른 추이는 섞지 않고 새 정의만(2026-12-24)')
     ok(fx_day(dict(sxi, fl=[-1] * 634, f=[-1] * 634), '2026-12-17') is None and fx_day({'t0': 'x'}, '2026-12-17') is None, '값이 없거나 꼴이 틀리면 없음')
     s4 = Store(tempfile.mkdtemp()); s4.put('F', '2026-12-17', a, 'live')
     ok(s4.put_fx('F', '2026-12-17', fx) == 'fx' and s4.code('F')['days']['2026-12-17']['fx'] == fx, '그날 칸에 추이 저장')

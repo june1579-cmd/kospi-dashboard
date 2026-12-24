@@ -1118,6 +1118,15 @@ XL = XRLive()
 #   2026-12-16 사용자 "현재 까지 최고점을 기본 조건으로 설정해 세력 입출 체결" → 10분 고점·저점 연구(xray/results/flowpred_2026-12-16.md)에서 가장 높았던 조합을 기본값으로:
 #     'a' 전체(주문 크기 기준 없음) · 입출 = 5호가 안 모든 주문의 판 식(매수 진입 + 매도 취소 + 매도 주문 체결) 300초 · 세력 = 10호가 전체 잔량 매수 쪽 비율의 60초 평균(1초 눈금, 호가가 안 바뀐 초는 앞 값) · 체결 = 최근 300초 실제 체결(그대로).
 #     종목별로 따로 정한 값(p·w·q)은 그대로(사용자 선택 "전체로 바꿈"). 세력 매수 가격(pa)은 '전체'에서도 앞 기본값(평균 거래대금 0.05%) 이상 주문만 담음.
+#   2026-12-24 사용자 "바꿔"('빠르게 읽기' 연구 xray/results/flowlead_2026-12-24.md 의 '막대별로 바꿀 것'): 종목 칸·자세히 창의 세 막대를 짧은 창·최우선 호가로 바꾸고 선물 30초를 더함.
+#     입출 fl30 = 5호가 안 모든 주문(종목별 세력 기준·호가 설정과 상관없이)의 최근 30초 매수 쪽 ÷ 양쪽 · 세력 q1 = 최우선 1호가 잔량의 지금 매수 쪽 비율(평균 내지 않음)
+#     · 체결 tr10 = 최근 10초 실제 체결의 매수 쪽 비율 · 선물 r30 = 코스피200 선물 호가 가운데 값의 30초 등락(만분율 — K200F 값에만).
+#     모두 '받은 때' 기준(연구 1초 표 xray/flowlead.py 와 같은 정의). 체결·최우선 호가는 장부 맞추기(최대 1.5초)를 기다리지 않고 받은 대로. 시간 구분 '0'(연속 매매)에만 값이 있음.
+#     앞 값(fl 300초 · f · tr 300초)도 그대로 계산해 함께 보냄 — 입출강도 알림(XB_·XS_: 30초 값이면 80% 에 하루 많게는 100번 넘게 닿음), 삼성전자 분석창(5분), 연구 대조(xray/flowlead --check)가 씀.
+#     종목별로 정한 세력 기준은 지우지 않음 — 앞 값(5분)·알림·세력 매수 가격·매물대 세력 체결에 계속 쓰임.
+XF_FL, XF_TR, XF_FUT = 30, 10, 30       # 빠른 막대 창(초): 입출 · 체결 · 선물 등락
+XF_STALE = 120                          # 새 호가가 이만큼(초) 없으면 빠른 막대 값 없음(앞 값의 알림 규칙과 같음)
+XF_DEF = 2                              # 추이 기록(sx·날짜별 fx)의 막대 정의 표시 — 2 = 빠른 막대의 1분 평균, 없으면 앞 정의(5분 창의 그 분 마지막 값)
 XB_DEF = {'m': 'a', 'v': 0, 'n': 5}
 XB_OLD = {'m': 'p', 'v': 0.05, 'n': 10}
 XB_FAVG = 60
@@ -1189,6 +1198,14 @@ def month_back(d):
     return date(y, mo, min(d.day, last))
 
 
+class FastQ(deque):
+    """빠른 입출 재료 — 장부가 사건을 적은 때(판 시계)와 함께 (때, 매수 쪽 힘, 매도 쪽 힘). xray/analyze.Stock.fast 에 붙임"""
+    def __init__(self, clock): super().__init__(); self.clock = clock
+    def append(self, e):
+        t = self.clock(); super().append((t, e[1], e[2]))
+        while self[0][0] < t - 2 * XF_FL: self.popleft()          # 값을 안 읽는 다시 돌리기(xray/vph.py)에서도 쌓이지 않게
+
+
 class XRBoard(XRLive):
     """관심 100칸 칸마다 입출강도 — 통합 호가·체결(41칸 계획에서 통합 체결이 '등록'인 종목만). XRLive 의 맞추기(drain)를 그대로 씀."""
     ASP, CNT = ('H0UNASP0',), ('H0UNCNT0',)
@@ -1198,6 +1215,7 @@ class XRBoard(XRLive):
         self.lk = threading.RLock(); self.want = set(); self.cfg = {}; self.adv = {}; self.adv_try = {}; self.hc = {}; self.cache = {}; self.t_up = {}; self.err = 0
         self.pa_seed = {}                 # 2026-12-14 세력 매수 가격 — 앞 작업이 보낸 오늘 값(토막이 바뀌어도 이어 쌓음)
         self.gone = {}                    # 2026-12-16 목록에서 빠진 때 — XB_KEEP 동안 장부를 지우지 않음(set_want 머리말)
+        self.t10 = {}; self.b1 = {}; self.mm = {}          # 2026-12-24 빠른 막대: 최근 체결 · 최우선 호가 · 1분 평균 재료
 
     def boot(self):
         try:
@@ -1223,7 +1241,7 @@ class XRBoard(XRLive):
             for c in [c for c in self.st if c not in codes]:
                 if c not in self.gone: self.gone[c] = tnow; left.append(c)
                 if tnow - self.gone[c] < XB_KEEP: continue
-                for d_ in (self.st, self.tq, self.bq, self.rt, self.cache, self.t_up, self.sent): d_.pop(c, None)
+                for d_ in (self.st, self.tq, self.bq, self.rt, self.cache, self.t_up, self.sent, self.t10, self.b1, self.mm): d_.pop(c, None)
                 self.gone.pop(c, None); log('입출강도 장부 지움(목록에서 30분 넘게 빠짐)', c)
             for c in [c for c in self.gone if c not in self.st]: self.gone.pop(c, None)
             if left: log('입출강도 목록에서 빠짐(장부는 30분 둠)', left, '· 목록', len(codes))
@@ -1233,6 +1251,7 @@ class XRBoard(XRLive):
     def _new(self, c):
         S_ = self.XA.Stock(c); S_.th_src = 'u'; self.st[c] = S_; self.tq[c] = []; self.bq[c] = deque(); self.rt[c] = None
         self.cfg[c] = xs_get(c); S_.lvn = self.cfg[c]['n']; S_.fq = deque()
+        S_.fast = FastQ(self.clock); self.t10[c] = deque(); self.b1[c] = None          # 2026-12-24 빠른 막대
         S_.pb = {}; seed = self.pa_seed.pop(c, None)            # 2026-12-14 세력 매수 가격 장부(가격 → [세력 매수 주문 체결량, 세력 매도 주문 체결량])
         if isinstance(seed, dict):
             try:
@@ -1265,8 +1284,53 @@ class XRBoard(XRLive):
         with self.lk:
             if c not in self.st: self._new(c)
             if tr in self.ASP and len(r) > 2: h = (r[2] or '').strip() or '_'; self.hc[h] = self.hc.get(h, 0) + 1
+            self.fast_in(tr, c, r)
             S_ = self.st[c]; S_.th = self.thr(c, S_); S_.th_src = 'u'
             super().on(tr, r); self.t_up[c] = time.time()
+
+    # ── 빠른 막대(2026-12-24) ──
+    def fast_in(self, tr, c, r):
+        """체결·최우선 호가를 받은 대로 적음(장부 맞추기를 기다리지 않음). 여기서 탈이 나도 장부·앞 값은 그대로"""
+        try:
+            if tr in self.CNT and len(r) > 21:
+                v = fnum(r[12]); k = (r[21] or '').strip()
+                if v and v > 0 and k in ('1', '5'):
+                    t = self.clock(); q = self.t10[c]; q.append((t, v if k == '1' else 0.0, v if k == '5' else 0.0))
+                    while q[0][0] < t - 2 * XF_TR: q.popleft()
+            elif tr in self.ASP and len(r) > 33:
+                self.b1[c] = (self.clock(), fnum(r[33]) or 0.0, fnum(r[23]) or 0.0, (r[2] or '').strip())
+        except Exception as e: self.on_err(e)
+
+    def fast(self, c):
+        """지금 값 {fl30, q1, tr10(0~1 또는 None), b30·s30 30초 매수·매도 힘, q1b·q1a 최우선 매수·매도 잔량} — 연속 매매가 아니거나 호가가 2분 넘게 없으면 모두 None"""
+        o = {'fl30': None, 'q1': None, 'tr10': None, 'b30': 0.0, 's30': 0.0, 'q1b': None, 'q1a': None}
+        S_ = self.st.get(c); b = self.b1.get(c); t = self.clock(); fq = getattr(S_, 'fast', None); tq = self.t10.get(c)
+        for q, w in ((fq, XF_FL), (tq, XF_TR)):
+            while q and q[0][0] < t - w: q.popleft()
+        if S_ is None or b is None or b[3] != '0' or t - b[0] > XF_STALE: return o
+        share = lambda x, y: (x / (x + y)) if (x + y) > 0 else None
+        o['b30'], o['s30'] = sum(x[1] for x in fq or ()), sum(x[2] for x in fq or ())
+        o['fl30'] = share(o['b30'], o['s30']); o['q1b'], o['q1a'] = b[1], b[2]; o['q1'] = share(b[1], b[2])
+        o['tr10'] = share(sum(x[1] for x in tq or ()), sum(x[2] for x in tq or ()))
+        return o
+
+    def mm_note(self, c, o):
+        """추이 그래프용 1분 평균 — 1초에 한 번만 셈(값이 없는 초는 뺌). 창이 짧은 값은 그 분 마지막 값 하나로는 널뛰어서"""
+        t = self.clock(); m, s_ = int(t // 60), int(t); a = self.mm.get(c)
+        if a is None or a['m'] != m: a = self.mm[c] = {'m': m, 's': None, 'v': [[0.0, 0], [0.0, 0], [0.0, 0]], 'p': None if a is None else (a['m'], self.mm_avg(a))}
+        if a['s'] == s_: return
+        a['s'] = s_
+        for k, key in enumerate(('fl30', 'q1', 'tr10')):
+            if o.get(key) is not None: a['v'][k][0] += o[key]; a['v'][k][1] += 1
+
+    @staticmethod
+    def mm_avg(a): return tuple(None if not n_ else int(round(x / n_ * 100)) for x, n_ in a['v'])
+
+    def minute(self, c):
+        """[(분, (입출, 세력, 체결 %))] — 앞 분(끝난 값)과 이번 분(지금까지)"""
+        a = self.mm.get(c)
+        if a is None: return []
+        return [(m, v) for m, v in ([a['p']] if a['p'] else []) + [(a['m'], self.mm_avg(a))] if any(x is not None for x in v)]
 
     def one(self, c):
         S_ = self.st.get(c)
@@ -1291,7 +1355,10 @@ class XRBoard(XRLive):
             f = v_ / w_ if w_ >= XB_FAVG // 2 else None                              # 60초 가운데 30초 넘게 호가를 알 때만
         else: f, tot = S_.force(S_.lv, S_.th, top=S_.lvn) if S_.th else (None, {'a': None, 'b': None})
         rd = lambda x: None if x is None else round(float(x), 3)
-        return {'t': f'{t0 // 3600:02d}:{t0 % 3600 // 60:02d}:{t0 % 60:02d}', 'fl': rd(fl(sm[8], sm[9])), 'fla': rd(fl(sm[0], sm[1])),
+        x_ = self.fast(c)                 # 2026-12-24 빠른 막대(판에 보이는 값) — 아래 fl·f·tr 은 앞 값(5분)
+        return {'t': f'{t0 // 3600:02d}:{t0 % 3600 // 60:02d}:{t0 % 60:02d}', 'fl30': rd(x_['fl30']), 'q1': rd(x_['q1']), 'tr10': rd(x_['tr10']),
+                'b30': round(x_['b30']), 's30': round(x_['s30']), 'q1b': None if x_['q1b'] is None else round(x_['q1b']), 'q1a': None if x_['q1a'] is None else round(x_['q1a']),
+                'fl': rd(fl(sm[8], sm[9])), 'fla': rd(fl(sm[0], sm[1])),
                 'bv': round(sm[8]), 'sv': round(sm[9]), 'nb': nb, 'ns': ns, 'f': rd(f),
                 'sb': None if tot['b'] is None else round(tot['b']), 'sa': None if tot['a'] is None else round(tot['a']),
                 'tr': rd(fl(tb, ts)), 'tc': rd(fl(S_.cum_b, S_.cum_s)), 'th': None if o['m'] == 'a' else round(S_.th) if S_.th else None,
@@ -1311,6 +1378,8 @@ class XRBoard(XRLive):
                 o = self.one(c)
                 if o is None: continue
                 out[c] = o; self.cache[c] = (o['fl'], self.t_up.get(c, 0.0), o)
+                try: self.mm_note(c, o)
+                except Exception as e: self.on_err(e)
         return out
 
     def delta(self, every=1.0):
@@ -1464,6 +1533,7 @@ class FutBoard(XRLive):
         self.lk = threading.RLock(); self.ss = None; self.last_ac = None; self.top = (None, None); self.lastp = None; self.dirn = 1
         self.raw = {}; self.bad = 0; self.err = 0; self.n = {'b': 0, 't': 0}; self.t_up = 0.0; self.cnt = None; self.src = ''
         self.adv = {}; self.adv_try = {}; self.cfg_last = None; self.last_fl = (None, 0.0)
+        self.mh = deque()                      # 2026-12-24 (초, 호가 가운데 값) — 30초 등락 r30
 
     def boot(self):
         try:
@@ -1481,7 +1551,7 @@ class FutBoard(XRLive):
         """세션(주간·야간)이 바뀌면 장부를 새로 — 세력 기준(상위 1%)도 그 세션 진입으로 다시 쌓음"""
         S_ = self.XA.Stock(self.KEY); S_.set_hist(None); S_.lvn = min(5, self.NLV)
         self.st = {self.KEY: S_}; self.tq = {self.KEY: []}; self.bq = {self.KEY: deque()}; self.rt = {self.KEY: None}; self.sent = {}
-        self.ss = ss; self.last_ac = None; self.top = (None, None); self.lastp = None; self.dirn = 1; self.n = {'b': 0, 't': 0}; self.cnt = None
+        self.ss = ss; self.last_ac = None; self.top = (None, None); self.lastp = None; self.dirn = 1; self.n = {'b': 0, 't': 0}; self.cnt = None; self.mh.clear()
         log(f'{self.NAME} 입출강도 새 세션', ss)
 
     def live(self, ss, n=None):
@@ -1578,7 +1648,7 @@ class FutBoard(XRLive):
                     if len(r) < I['min']: return
                     a1, b1 = fnum(r[I['ap']]), fnum(r[I['bp']])
                     if not a1 or not b1 or a1 <= b1: self.bad += 1; return                 # 모양이 다르거나 단일가(호가 겹침)
-                    self.top = (a1, b1)
+                    self.top = (a1, b1); self.mid_note((a1 + b1) / 2.0)
                     if self.last_ac is None: return                                            # 첫 체결 전 — 맞출 누적 거래량이 없음
                     lv = {}
                     for i in range(self.NLV):
@@ -1591,6 +1661,23 @@ class FutBoard(XRLive):
                 else: return
                 self.drain(c); self.t_up = time.time()
         except Exception as e: self.on_err(e)
+
+    def mid_note(self, v):
+        """초마다 마지막 가운데 값 — 앞 30초만 남김"""
+        s_ = int(self.clock()); h = self.mh
+        if h and h[-1][0] == s_: h[-1] = (s_, v)
+        else: h.append((s_, v))
+        while len(h) > 2 and h[1][0] + 1 <= s_ - XF_FUT: h.popleft()
+
+    def r30(self):
+        """호가 가운데 값의 30초 등락(만분율, 소수 한 자리) — 30초 전 값을 모르거나 30초 넘게 새 호가가 없으면 None"""
+        t = self.clock(); h = self.mh
+        if not h or t - h[-1][0] > XF_FUT: return None
+        ref = None
+        for s_, v in h:
+            if s_ + 1 <= t - XF_FUT: ref = v
+            else: break
+        return None if not ref else round((h[-1][1] / ref - 1.0) * 1e4, 1)
 
     def one(self):
         S_ = self.st.get(self.KEY) if self.st else None
@@ -1612,7 +1699,7 @@ class FutBoard(XRLive):
                 'thq': round(S_.th / md, 1) if (S_.th and md) else None, 'm': o['m'], 'v': o['v'], 'n': S_.lvn,
                 'adv': round((self.adv.get(self.ss) or {}).get('adv') or 0) or None, 'an': (self.adv.get(self.ss) or {}).get('n'),
                 'ok': round(q['trade_vol'] / q['acml_vol'], 3) if q['acml_vol'] > 0 else None, 'u': rd(S_.u_share(S_.lv)),
-                'p': round(md / self.MULT, 3) if md else None, 'hc': S_.hcls, 'rs': q['resync'], 'ss': self.ss, 'fut': 1,
+                'p': round(md / self.MULT, 3) if md else None, 'hc': S_.hcls, 'rs': q['resync'], 'ss': self.ss, 'fut': 1, 'r30': self.r30(),
                 'ne': S_.n_ent, 'cnt': self.cnt, 'nt': self.n['t'], 'nbk': self.n['b']}
 
     def snap(self):
@@ -1875,10 +1962,18 @@ def pk_restore(j, d):
     except Exception: pass
 
 
+XHD = set()                             # 2026-12-24 추이가 새 정의(빠른 막대의 1분 평균, XF_DEF)인 종목
+
+
 def xh_note(xf):
     m = int(time.time() // 60); pc = lambda v: None if v is None else int(round(v * 100))
     for c, o in (xf or {}).items():
-        if not isinstance(o, dict) or o.get('old') or (o.get('fl') is None and o.get('f') is None): continue
+        if not isinstance(o, dict): continue
+        if 'fl30' in o:                     # 2026-12-24 종목 — 판에 보이는 빠른 막대(입출 30초 · 세력 최우선 · 체결 10초)의 1분 평균
+            XHD.add(c)
+            for mm, v in XB.minute(c): XH.setdefault(c, {})[mm] = v
+            continue
+        if o.get('old') or (o.get('fl') is None and o.get('f') is None): continue
         XH.setdefault(c, {})[m] = (pc(o.get('fl')), pc(o.get('f')), pc(o.get('tr')))
 
 
@@ -1898,6 +1993,7 @@ def build_sx():
                     e = -1 if len(v) < 3 or v[2] is None else v[2]; i += 1
                 fl.append(a); f.append(b); tr.append(e)
             items[c] = {'t0': t0, 's': step, 'fl': fl, 'f': f, 'tr': tr}
+            if c in XHD: items[c]['d'] = XF_DEF
         m = {'type': 'sx', 'v': 1, 'id': JOB_ID, 'ts': int(time.time() * 1000), 'date': now().strftime('%Y-%m-%d'), 'items': items}
         s = json.dumps(m, ensure_ascii=False, separators=(',', ':'))
         if len(s) <= 185000: break
@@ -1909,6 +2005,8 @@ def xh_restore(sx):
     n = 0
     for c, it in (sx.get('items') or {}).items():
         try:
+            if it.get('d') == XF_DEF: XHD.add(c)
+            elif not (c.startswith('K200') or (c[:1] == 'F' and len(c) == 7)): continue              # 선물이 아니면(종목) 2026-12-24 앞 정의(5분 창)로 적힌 종목 추이는 이어받지 않음 — 두 정의가 한 선에 섞이지 않게(그날 기록은 밤에 원문으로 새 정의로 다시 계산)
             t0, st = int(it['t0']), int(it['s']); h = XH.setdefault(c, {})
             trs = it.get('tr') if isinstance(it.get('tr'), list) else []          # 2026-12-17 전 체결강도 없는 옛 글도 그대로
             for j, (a, b) in enumerate(zip(it['fl'], it['f'])):
@@ -2396,7 +2494,7 @@ def al_msg(code, t, v, r):
         o = (XB.cache.get(c) or (None, 0, {}))[2] or {}
         buy = None if v is None else (v if side == '매수' else 100 - v)
         ev = f"5분 세력 매수 {o.get('nb', 0)}건·매도 {o.get('ns', 0)}건" if o else ''
-        parts = [f"[관심 100칸] {nm} 입출강도 {side} {t['p']:g}% 이상 도달", f"지금 {side} {v:.0f}%" + (f' (매수 {buy:.0f}%)' if side == '매도' and buy is not None else '') + f" · {hm:%H:%M:%S}",
+        parts = [f"[관심 100칸] {nm} 입출강도(5분) {side} {t['p']:g}% 이상 도달", f"지금 {side} {v:.0f}%" + (f' (매수 {buy:.0f}%)' if side == '매도' and buy is not None else '') + f" · {hm:%H:%M:%S}",
                  f"세력 기준 {xk_basis(c, o)}" + (f' · {ev}' if ev else '')]
         ob, iv, pb = al_detail(c)
         parts += [x for x in (ob,) if x]

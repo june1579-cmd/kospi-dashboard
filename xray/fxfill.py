@@ -2,10 +2,11 @@
 """관심 100칸 — 지난 날의 입출·세력·체결강도 추이(날짜별 기록 fx)를 원문으로 다시 계산해 채움.
 2026-12-18 사용자 "여러 날 보기에서 입출 세력 체결 그래프 표기": 여러 날 보기에 날마다 그날 추이를 그리는데, 추이 기록(fx)은 12/17 밤부터 저장해
 그 전 날은 '기록 없음'이었음 → 그날 ★ 종목 통합 원문(릴리스 rtrec-YYYY-MM)을 판 계산(watch/rt.py XRBoard — xray/flowhit.py 와 같은 다시 돌리기)에 넣어
-1분 끝마다 판 값(입출강도 fl · 세력강도 f · 체결강도 tr)을 적음(수집 작업 XH 와 같은 꼴: 그 분 마지막 값, % 정수, -1 = 없음).
+1분마다 판 값(입출강도 fl · 세력강도 f · 체결강도 tr)을 적음(수집 작업 XH 와 같은 꼴: % 정수, -1 = 없음).
+2026-12-24 사용자 "바꿔": 판 막대가 입출 30초 · 세력 최우선 호가 잔량 · 체결 10초로 바뀌어, 추이도 그 값의 1분 평균(초마다 본 값의 평균 — 수집 작업 XRBoard.mm_note 와 같음). 정의 표시 d = 2.
+  d 가 다른 앞 기록(5분 창의 그 분 마지막 값)과는 합치지 않고 새 정의로 바꿈.
 
   · 범위 08:00~20:00(넥스트레이드 장 전·시간외 포함) · 작업이 바뀐 때는 실제 판처럼 장부를 새로(flowhit.replay_day)
-  · 세력강도 '전체' 조건(a)은 판이 매 초 적던 10호가 매수 쪽 비율의 60초 평균 — 다시 돌릴 때도 매 초 적음(on_sec)
   · 2분 넘게 새 호가가 없으면 그 분은 없음(판의 낡은 값 규칙)
   · 저장: docs/watch/data/vph/<종목>.json 그날 칸(이미 있는 날만)의 fx — 실시간으로 적힌 fx 가 있으면 그 값이 먼저(빈 분만 다시 계산한 값으로), src = 'replay' 또는 'live+replay'
 한국투자 호출·키 없음(중계 공개 읽기 /xs·/last 만) · 실시간 수집 작업과 따로.
@@ -24,36 +25,22 @@ T_FROM, T_TO = 8 * 3600, 20 * 3600
 
 
 def log(*a): print(*a, flush=True)
-def pc(v): return -1 if v is None else int(round(float(v) * 100))
-
-
-def fq_update(rt, XB, S_):
-    """세력강도 '전체(a)' — 판의 one() 앞부분과 같게 10호가 매수 쪽 비율을 호가가 바뀐 초마다 적음(60초 평균의 재료)"""
-    XA = XB.XA; t0 = S_.t
-    tot = {s_: sum(sorted(XA.side(S_.lv, s_).items(), reverse=(s_ == 'b'))[i][1] for i in range(min(10, len(XA.side(S_.lv, s_))))) for s_ in ('a', 'b')}
-    d_ = tot['a'] + tot['b']; fq = S_.fq
-    if d_ > 0 and (not fq or fq[-1][0] < t0): fq.append((t0, tot['b'] / d_))
-    while len(fq) > 1 and fq[1][0] <= t0 - rt.XB_FAVG: fq.popleft()
+KEYS = ('fl30', 'q1', 'tr10')                          # 입출 · 세력 · 체결(판에 보이는 빠른 막대 — watch/rt.py XRBoard.fast)
 
 
 def replay_fx(rt, groups, xs, adv, codes=None):
-    """그날 원문 → {종목: {하루 안 분: (fl, f, tr)}}"""
-    rec = {}; FH.T_FROM, FH.T_TO = T_FROM, T_TO
+    """그날 원문 → {종목: {하루 안 분: (입출, 세력, 체결 % — 그 분 1초 값들의 평균, -1 = 없음)}}"""
+    acc = {}; FH.T_FROM, FH.T_TO = T_FROM, T_TO
 
     def on_sec(s, XB):
-        for c, S_ in list(XB.st.items()):
-            if S_.lv is None or S_.t is None: continue
-            if (XB.cfg.get(c) or rt.XB_DEF)['m'] == 'a':
-                try: fq_update(rt, XB, S_)
-                except Exception: pass
-        if (s + 1) % 60: return
-        for c, S_ in list(XB.st.items()):
-            if S_.lv is None or S_.t is None or s - S_.t > FH.STALE: continue
-            try: o = XB.one(c)
-            except Exception: o = None
-            if o: rec.setdefault(c, {})[(s + 1) // 60 - 1] = (pc(o.get('fl')), pc(o.get('f')), pc(o.get('tr')))
-    _fl, _tr, meta = FH.replay_day(rt, groups, xs, adv, codes, 0, on_sec)
-    return rec, meta
+        for c in list(XB.st):
+            try: o = XB.fast(c)
+            except Exception: continue
+            for k, key in enumerate(KEYS):
+                if o[key] is None: continue
+                a = acc.setdefault(c, {}).setdefault(s // 60, [[0.0, 0], [0.0, 0], [0.0, 0]])[k]; a[0] += o[key]; a[1] += 1
+    _fl, _tr, meta = FH.replay_day(rt, groups, xs, adv, codes, 0, on_sec, bar='fl30')
+    return {c: {m: tuple(int(round(x / n * 100)) if n else -1 for x, n in v) for m, v in mins.items()} for c, mins in acc.items()}, meta
 
 
 def to_fx(day, mins):
@@ -64,13 +51,14 @@ def to_fx(day, mins):
     a = ks[0]; n = ks[-1] - a + 1; arr = [[-1] * n for _ in range(3)]
     for m in ks:
         for i in range(3): arr[i][m - a] = mins[m][i]
-    return {'t0': d0 + a, 's': 1, 'fl': arr[0], 'f': arr[1], 'tr': arr[2]}
+    return {'t0': d0 + a, 's': 1, 'fl': arr[0], 'f': arr[1], 'tr': arr[2], 'd': 2}
 
 
 def put(store, c, day, fx):
     d = store.code(c)['days'].get(day)
     if not d: return 'noday'
     old = d.get('fx')
+    if old and old.get('d') != fx.get('d'): old = None          # 2026-12-24 앞 정의(5분 창) 기록은 섞지 않고 새 정의로 바꿈
     if old and old.get('src') in ('replay', 'live+replay'): old = None if old.get('src') == 'replay' else old    # 앞에 다시 계산한 값은 새로 바꿈
     m = vph.fx_merge(fx, old) if old else dict(fx)              # 실시간으로 적힌 값이 먼저(new = old)
     m['src'] = 'live+replay' if old else 'replay'
@@ -157,11 +145,13 @@ def selftest():
     st = vph.Store(tempfile.mkdtemp()); a = {'p': [1], 'v': [1], 'b': [1], 's': [0], 'fb': [0], 'fs': [0]}
     st.put('X', '2026-12-17', a, 'live')
     ok(put(st, 'X', '2026-12-17', fx) == 'fx' and st.code('X')['days']['2026-12-17']['fx']['src'] == 'replay', '기록이 없던 날 — 다시 계산한 값')
-    live = {'t0': d0 + 480, 's': 1, 'fl': [70, 71], 'f': [-1, 30], 'tr': [-1, -1]}
+    was = {'t0': d0 + 480, 's': 1, 'fl': [70, 71], 'f': [-1, 30], 'tr': [-1, -1]}; st.code('X')['days']['2026-12-17']['fx'] = dict(was)
+    ok(put(st, 'X', '2026-12-17', fx) == 'fx' and st.code('X')['days']['2026-12-17']['fx'] == dict(fx, src='replay'), '앞 정의(d 없음) 실시간 기록은 새 정의로 통째 바꿈')
+    live = dict(was, d=2)
     st.code('X')['days']['2026-12-17']['fx'] = dict(live)
     ok(put(st, 'X', '2026-12-17', fx) == 'fx', '실시간 기록과 합침')
     g = st.code('X')['days']['2026-12-17']['fx']
-    ok(g['src'] == 'live+replay' and g['fl'] == [70, 71, 51] and g['f'] == [40, 30, -1] and g['tr'] == [-1, -1, 60], f'실시간 값이 먼저 · 빈 분만 다시 계산 {g}')
+    ok(g['src'] == 'live+replay' and g.get('d') == 2 and g['fl'] == [70, 71, 51] and g['f'] == [40, 30, -1] and g['tr'] == [-1, -1, 60], f'실시간 값이 먼저 · 빈 분만 다시 계산 {g}')
     ok(put(st, 'Y', '2026-12-17', fx) == 'noday', '날짜별 기록이 없는 날은 건너뜀')
     g0 = json.loads(json.dumps(g)); ok(put(st, 'X', '2026-12-17', fx) == 'same' and st.code('X')['days']['2026-12-17']['fx'] == g0, '같은 값을 다시 넣으면 그대로')
     # 2026-12-22 최다 거래가 된 때 — 원문 두 토막(겹치는 몇 분은 뒤 작업 것만)
