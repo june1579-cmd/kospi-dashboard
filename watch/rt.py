@@ -386,7 +386,7 @@ def do_fin(k, c, d8):
         if SAM is not None: SAM.raw('fn', c, x)                               # 2026-12-24 삼성전자 분석창 — 확정 투자자별 기록
         v = [fnum(x.get(n)) for n in ('prsn_ntby_qty', 'frgn_ntby_qty', 'orgn_ntby_qty', 'prsn_ntby_tr_pbmn', 'frgn_ntby_tr_pbmn', 'orgn_ntby_tr_pbmn')]
         if v[0] is None and v[1] is None: return None
-        return v[:3] + [(round(z / 100, 1) if z is not None else None) for z in v[3:]]          # 금액: 백만원 → 억원
+        return v[:3] + [(round(z / 100, 1) if z is not None else None) for z in v[3:]] + [d8]   # 금액: 백만원 → 억원 · 맨 끝은 그 값의 날짜(2026-12-24 — 어제 것을 오늘 것으로 이어받지 않게, drop_old_inv)
     return None
 
 
@@ -2875,18 +2875,20 @@ def restore():
 def drop_old_inv(A, H):
     """2026-12-24 삼성전자 분석창 16:22 점검에서 찾음: 밤 작업이 자정을 넘기면 어제 투자자 값을 '오늘' 날짜로 다시 보내고, 아침 작업은 그것을 오늘 값으로 이어받았다.
     '확정'이 이미 있는 것으로 보여 15:45 확정 조회를 건너뛰므로 화~금 내내 월요일 확정치가 오늘 확정으로 보였다(2026-12-24 열 종목 모두 12-21 값).
-    → 낮 작업이 시작한 시각에 아직 나올 수 없는 값만 버린다: 확정은 15:45 앞, 가집계는 09:30 앞. 나머지 값·조회 순서·간격은 그대로. 여기서 탈이 나도 수집은 그대로 진행."""
+    → 확정 값 끝에 날짜(do_fin)를 붙이고, 날짜가 없는 것과 — 거래일 낮 작업이면 — 오늘 것이 아닌 것은 버린다. 가집계는 거래일 09:30 앞에 이어받은 것만 버린다(그 시각엔 아직 안 나옴).
+    나머지 값·조회 순서·간격·등록은 그대로. 여기서 탈이 나도 수집은 그대로 진행."""
     try:
-        m = hmn()
-        if A.mode != 'day' or not kr_trading(now().date(), H): return 0
-        n = 0
+        t = now(); d8 = t.strftime('%Y%m%d'); day = A.mode == 'day' and kr_trading(t.date(), H); n = 0
         with S.lock:
             for c, v in list(S.inv.items()):
-                old = [p for p, lim in (('fn', 15 * 60 + 45), ('es', 9 * 60 + 30)) if m < lim and isinstance(v, dict) and v.get(p) is not None]
+                if not isinstance(v, dict): continue
+                fn = v.get('fn'); old = set()
+                if fn is not None and (len(fn) < 7 or (day and fn[6] != d8)): old.add('fn')
+                if day and hmn(t) < 9 * 60 + 30 and v.get('es') is not None: old.add('es')
                 if old: S.inv[c] = {p: x for p, x in v.items() if p not in old}; S.inv_dirty.add(c); n += 1
-        if n: log(f'어제 투자자 값(확정·가집계)은 이어받지 않음 — {n}종목')
+        if n: log(f'날짜가 지난 투자자 값(확정·가집계)은 이어받지 않음 — {n}종목')
         return n
-    except Exception as e: log('어제 투자자 값 거르기 실패(그대로 진행)', type(e).__name__); return 0
+    except Exception as e: log('날짜 지난 투자자 값 거르기 실패(그대로 진행)', type(e).__name__); return 0
 
 
 async def amain(A, k, H):
