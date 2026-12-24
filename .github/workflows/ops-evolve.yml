@@ -41,6 +41,7 @@ jobs:
           cd r
           git sparse-checkout set --no-cone '/ops/evolve/' '/ops/upgrade_queue.json'
           git checkout -q main
+          git fetch -q --filter=blob:none origin +lab-data:refs/remotes/origin/lab-data || echo "lab-data 를 받지 못함 — 연구소 메모 규칙은 이번에 보지 않음"
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
       - name: 후보 시험 · 지난 사건 다시 풀기
         id: t

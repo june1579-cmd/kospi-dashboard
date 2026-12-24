@@ -1,4 +1,101 @@
 {
  "note": "규칙 후보 — 에이전트가 새 사건을 겪으면 cands 맨 아래에 {rule, cases, by} 를 더해 push 한다. 시험(ops-evolve 의 gate)을 통과하면 스스로 rules.json·cases.json 에 들어가고 status 가 passed, 못하면 failed 와 까닭(why)이 적힌다. 고쳐서 다시 내려면 새 줄로",
- "cands": []
+ "cands": [
+  {
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "rule": {
+    "id": "weekday-lab",
+    "kind": "weekday",
+    "branch": "lab-data",
+    "files": [
+     "notes/20*.md"
+    ],
+    "last": 2,
+    "say": "연구소 메모의 날짜와 요일이 달력과 다름 — 없는 거래일을 기다리게 됨",
+    "from": "연구소 메모 2026-12-24"
+   },
+   "cases": [
+    {
+     "id": "사건-연구소-메모-요일",
+     "now": "2026-12-24 23:16",
+     "rev": "7aa9adfe40eef25b3b9335f93f0a06d77cbb366b",
+     "refs": {
+      "lab-data": "0acddd708613a3bfad16a68cd97c1e7a0a3e449e"
+     },
+     "want": [
+      "weekday-lab",
+      "gap-cftc"
+     ],
+     "from": "연구소 메모 2026-12-24",
+     "note": "'다음 거래일 12-26(금)' — 실제로는 토요일이고 다음 거래일은 12-28(월)"
+    },
+    {
+     "id": "정상-연구소-메모-12-18",
+     "now": "2026-12-18 22:37",
+     "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+     "refs": {
+      "lab-data": "7edb2e32f3f4573d106167719355051d4c2dda60"
+     },
+     "want": []
+    }
+   ]
+  },
+  {
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "rule": {
+    "id": "weekday-main",
+    "kind": "weekday",
+    "files": [
+     "docs/judge/data/report.json",
+     "docs/paper/data/report.json",
+     "docs/ops/data/latest.json",
+     "docs/ops/data/weekly.json",
+     "ops/followups.json",
+     "ops/log.md",
+     "alerts/*.txt"
+    ],
+    "say": "에이전트가 쓴 글·확인 장부의 날짜와 요일이 달력과 다름",
+    "from": "연구소 메모 2026-12-24"
+   },
+   "cases": [
+    {
+     "id": "망가뜨리기-요일-judge",
+     "now": "2026-12-18 22:37",
+     "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+     "break": "요일 docs/judge/data/report.json",
+     "want": [
+      "weekday-main"
+     ]
+    }
+   ]
+  },
+  {
+   "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
+   "rule": {
+    "id": "blank-fo-log",
+    "kind": "blank",
+    "file": "fo/data/pred_log.csv",
+    "date": "made_kst",
+    "cols": [
+     "base_close",
+     "p_up"
+    ],
+    "by": "tkey",
+    "days": 2,
+    "say": "선물옵션 예측 기록의 새 줄에 기준 종가·확률이 빔 — 검증단 채점이 그대로 읽음",
+    "from": "U-1207-6 · U-1213-11 과 같은 꼴"
+   },
+   "cases": [
+    {
+     "id": "망가뜨리기-빈칸-fo.data.pred_log.csv",
+     "now": "2026-12-18 22:37",
+     "rev": "3c840a48bde2c291c20c5701ed381b4ec20a0ed5",
+     "break": "빈칸 fo/data/pred_log.csv",
+     "want": [
+      "blank-fo-log"
+     ]
+    }
+   ]
+  }
+ ]
 }

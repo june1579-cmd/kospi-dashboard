@@ -24,8 +24,14 @@ EMPTY = ('', 'nan', 'NaN', 'None', 'null')
 # ── 저장소 한 시점 ─────────────────────────────────────────────
 class Snap:
     """커밋 하나를 그 시각의 저장소로 읽는다(작업 폴더를 고치지 않음). patch = 시험 때 갈아 끼우는 파일 {길: 글 또는 None(없는 셈)}"""
-    def __init__(s, repo, rev, now, patch=None):
-        s.repo, s.rev, s.now, s.patch, s._h = repo, rev, now, patch or {}, {}
+    def __init__(s, repo, rev, now, patch=None, refs=None):
+        s.repo, s.rev, s.now, s.patch, s._h, s.refs = repo, rev, now, patch or {}, {}, refs
+
+    def at(s, branch):
+        """같은 시각의 다른 가지. 지금 판(refs 없음)은 origin/<가지>, 지난 사건은 cases 의 refs 에 적힌 커밋 — 없으면 None(그 규칙은 보지 않음)"""
+        if not branch: return s
+        rev = f'origin/{branch}' if s.refs is None else s.refs.get(branch)
+        return Snap(s.repo, rev, s.now, refs={}) if rev and s.git('rev-parse', '-q', '--verify', rev + '^{commit}') else None
 
     def git(s, *a):
         r = subprocess.run(['git', '-C', s.repo, *a], capture_output=True, timeout=300)
@@ -86,11 +92,12 @@ def files_of(s, rules):
     """규칙들이 이 시점에서 읽는 파일"""
     out = {'docs/data/market_daily.csv'}
     for r in rules:
+        if r.get('branch'): continue                         # 다른 가지의 글은 몇 개뿐이라 볼 때 받음
         if r.get('file'): out.add(r['file'])
         out |= {x[0] for x in r.get('items') or []}
         if r['kind'] == 'rows': out |= set([f for f in s.ls(r['dir']) if day(os.path.basename(f))][-(r.get('base', 5) + 1):])
         if r['kind'] == 'phrase': out |= set([f for f in s.ls(r['dir']) if re.search(r.get('name', '.'), os.path.basename(f))][-r.get('last', 2):])
-        if r['kind'] == 'json': out |= {f for g in r['files'] for f in (s.ls(os.path.dirname(g)) if '*' in g else [g]) if fnmatch.fnmatch(f, g)}
+        if r['kind'] in ('json', 'weekday'): out |= {f for g in r['files'] for f in (s.ls(os.path.dirname(g)) if '*' in g else [g]) if fnmatch.fnmatch(f, g)}
     return out
 
 
@@ -234,8 +241,29 @@ def k_json(s, r):
             except ValueError as e: out.append((f, f'{f}: JSON 을 읽을 수 없음({str(e)[:60]})'))
     return out
 
-KINDS = {'blank': k_blank, 'age': k_age, 'gap': k_gap, 'persist': k_persist, 'level2': k_level2, 'rows': k_rows, 'slots': k_slots, 'phrase': k_phrase, 'json': k_json}
-NEED = {'blank': ('file', 'date', 'cols'), 'age': ('items',), 'gap': ('file', 'date'), 'persist': ('file', 'hours'), 'level2': ('file', 'n'), 'rows': ('dir', 'ts'), 'slots': ('dir',), 'phrase': ('dir', 'find', 'say_word'), 'json': ('files',)}
+def k_weekday(s, r):
+    """에이전트가 쓴 글의 날짜와 요일이 달력과 다름(예: 토요일을 '금'으로 적어 없는 거래일을 기다림)"""
+    b = s.at(r.get('branch')); out = []
+    if b is None: return []
+    for f in named(b, r):
+        bad = []
+        for m in re.finditer(r'(?<![\d.])(?:(20\d\d)[-./])?(\d{1,2})[-/.](\d{1,2})\s?\(([월화수목금토일])\)', b.text(f) or ''):
+            try: ds = [dt.date(int(m[1]), int(m[2]), int(m[3]))] if m[1] else [dt.date(s.now.year + k, int(m[2]), int(m[3])) for k in (-1, 0, 1)]
+            except ValueError: continue
+            d = min(ds, key=lambda x: abs((x - s.now.date()).days)); w = '월화수목금토일'[d.weekday()]
+            if w != m[4]: bad.append(f'{m[0]} → 실제 {w}요일')
+        if bad: out.append((f, f"{r.get('branch') + ':' if r.get('branch') else ''}{f}: 날짜와 요일이 다름 — {', '.join(bad[:3])}"))
+    return out
+
+def named(s, r):
+    """규칙의 files(별표 가능)에 맞는 파일 — last 가 있으면 이름 순서로 끝의 몇 개만"""
+    out = []
+    for g in r['files']:
+        fs = [f for f in (s.ls(os.path.dirname(g)) if '*' in g else [g]) if fnmatch.fnmatch(f, g)]; out += fs[-r['last']:] if r.get('last') else fs
+    return out
+
+KINDS = {'weekday': k_weekday, 'blank': k_blank, 'age': k_age, 'gap': k_gap, 'persist': k_persist, 'level2': k_level2, 'rows': k_rows, 'slots': k_slots, 'phrase': k_phrase, 'json': k_json}
+NEED = {'weekday': ('files',), 'blank': ('file', 'date', 'cols'), 'age': ('items',), 'gap': ('file', 'date'), 'persist': ('file', 'hours'), 'level2': ('file', 'n'), 'rows': ('dir', 'ts'), 'slots': ('dir',), 'phrase': ('dir', 'find', 'say_word'), 'json': ('files',)}
 
 
 def run(s, rules):
@@ -268,6 +296,8 @@ def breaks(s, name):
         f = name[4:]; t = s.text(f); p[f] = re.sub(r'":\s*-?\d+(\.\d+)?(?=\s*[,}])', '": NaN', t, count=1)
     elif name.startswith('끊김 '):
         f = name[3:]; t = s.text(f); p[f] = t[:len(t) // 2]
+    elif name.startswith('요일 '):
+        f = name[3:]; W = '월화수목금토일'; p[f] = re.sub(r'(\d{1,2}[-/.]\d{1,2}\s?\()([월화수목금토일])\)', lambda m: m[1] + W[(W.index(m[2]) + 1) % 7] + ')', s.text(f), count=1)
     else: raise ValueError('모르는 망가뜨리기 ' + name)
     return p
 
@@ -275,7 +305,7 @@ def replay(repo, rules, cases):
     """cases 마다 그때 저장소에서 규칙을 돌려 want(걸려야 하는 규칙)와 견준다"""
     res, S = [], {}
     for c in cases:
-        s = S[c['id']] = Snap(repo, c['rev'], dt.datetime.strptime(c['now'], '%Y-%m-%d %H:%M').replace(tzinfo=KST))
+        s = S[c['id']] = Snap(repo, c['rev'], dt.datetime.strptime(c['now'], '%Y-%m-%d %H:%M').replace(tzinfo=KST), refs=c.get('refs') or {})
     try: warm(repo, [(c['rev'], f) for c in cases for f in files_of(S[c['id']], rules)])
     except Exception as e: print('한 번에 받기 실패 — 하나씩 받음', type(e).__name__)
     for c in cases:
