@@ -1,29 +1,29 @@
 {
- "run": "2026-12-25 21:24",
+ "run": "2026-12-25 22:24",
  "tag": "1840",
  "kospi_last": "2026-12-24",
  "kofia_last": "2026-12-23",
  "vkospi_last": "2026-12-24",
  "night_last": "2026-12-28",
  "errors": [
-  "5a 연구소 신호: <HTTPError 503: 'Backend.max_conn reached'>"
+  "수집 실패: pykrx: JSONDecodeError('Expecting value: line 13 column 1 (char 25)')"
  ],
- "data_line": "오류 1건(실행 단계)",
+ "data_line": "오류 1건·주의 2건(pykrx 수집, ETF상세_12 수집 등)",
  "health": {
   "오류": 1,
   "정정": 0,
-  "주의": 0,
+  "주의": 2,
   "참고": 1,
   "정상": 15
  },
  "files": {
   "ai_feed": {
-   "sha256": "775c764149310fc8c36a3c6b7fe1941a1a63cd35da0bbc26b1b8fe63365418e1",
+   "sha256": "e22b400d08203a860a1d8746793284bdf96673c91fe8d656e21a1769fe410787",
    "bytes": 1959,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "cb316c95fc7605004276a176a99d4b4dd3c0875863631211905c6ab9b2f6279d",
+   "sha256": "67c08dc68c7b83a55df40ad9f385057e74da18c09f9a69eeb08aca65a3830681",
    "bytes": 10172,
    "last_date": "2026-12-24"
   },
@@ -48,7 +48,7 @@
    "last_date": "2026-12-24"
   },
   "am_stats": {
-   "sha256": "025f0df3bf44b85772d0b1794cd65a6b401da90ea9647aab69b6fdfebe0d52c3",
+   "sha256": "f60406740f8d18c70f68aeabbd88f92b66339683e2fe8258822d3381caa792f8",
    "bytes": 1263,
    "last_date": "기준일"
   },
@@ -148,8 +148,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "0f54aee118bb4d89595fc23b22fcc3b58c2f441ce4825d7498839fd7e09c6777",
-   "bytes": 2497,
+   "sha256": "bcaef6e99bdbc390a44c7c8fd262e78bf5c707ff628c9aa103f8ea708609d5de",
+   "bytes": 2878,
    "last_date": "ind_lead"
   },
   "ind_now": {
@@ -203,7 +203,7 @@
    "last_date": "2026-12-24"
   },
   "overnight": {
-   "sha256": "b932493eb01a78d5dc3570f203bf96e516a20169df1ce3438be8cae66c8c3f7e",
+   "sha256": "22ee9100c0ecdbfabdd105ec9df3b6bbddb133a541980453edab283647daf4ce",
    "bytes": 1184009,
    "last_date": "2026-12-24"
   },

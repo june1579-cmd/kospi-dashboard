@@ -1,29 +1,53 @@
 {
- "checked_at": "2026-12-25 21:27",
+ "checked_at": "2026-12-25 22:26",
  "tag": "1840",
  "level": "error",
- "line": "오류 1건(실행 단계)",
+ "line": "오류 1건·주의 2건(pykrx 수집, ETF상세_12 수집 등)",
  "counts": {
   "오류": 1,
   "정정": 0,
-  "주의": 0,
+  "주의": 2,
   "참고": 1,
   "정상": 15
  },
  "issues": [
   {
-   "key": "step",
+   "key": "collect_pykrx",
    "status": "오류",
-   "name": "실행 단계 오류",
-   "note": "5a 연구소 신호: <HTTPError 503: 'Backend.max_conn reached'>"
+   "name": "수집 실패: pykrx",
+   "note": "JSONDecodeError('Expecting value: line 13 column 1 (char 25)')"
+  },
+  {
+   "key": "collect_05_ETF상세_122",
+   "status": "주의",
+   "name": "수집 실패(예비 출처로 채움): 05_ETF상세_122630_KODEX 레버리지",
+   "note": "JSONDecodeError('Expecting value: line 13 column 1 (char 25)')"
+  },
+  {
+   "key": "collect_10b_VKOSPI_K",
+   "status": "주의",
+   "name": "수집 실패(예비 출처로 채움): 10b_VKOSPI_KRX화면",
+   "note": "JSONDecodeError('Expecting value: line 13 column 1 (char 25)')"
   }
  ],
  "new": [
   {
-   "key": "step",
+   "key": "collect_pykrx",
    "status": "오류",
-   "name": "실행 단계 오류",
-   "note": "5a 연구소 신호: <HTTPError 503: 'Backend.max_conn reached'>"
+   "name": "수집 실패: pykrx",
+   "note": "JSONDecodeError('Expecting value: line 13 column 1 (char 25)')"
+  },
+  {
+   "key": "collect_05_ETF상세_122",
+   "status": "주의",
+   "name": "수집 실패(예비 출처로 채움): 05_ETF상세_122630_KODEX 레버리지",
+   "note": "JSONDecodeError('Expecting value: line 13 column 1 (char 25)')"
+  },
+  {
+   "key": "collect_10b_VKOSPI_K",
+   "status": "주의",
+   "name": "수집 실패(예비 출처로 채움): 10b_VKOSPI_KRX화면",
+   "note": "JSONDecodeError('Expecting value: line 13 column 1 (char 25)')"
   }
  ],
  "resolved": [
@@ -35,7 +59,7 @@
   }
  ],
  "errors": [
-  "실행 단계 오류: 5a 연구소 신호: <HTTPError 503: 'Backend.max_conn reached'>"
+  "수집 실패: pykrx: JSONDecodeError('Expecting value: line 13 column 1 (char 25)')"
  ],
  "expected": {
   "kospi": "2026-12-24",
