@@ -1,17 +1,31 @@
 {
- "checked_at": "2026-12-25 20:25",
+ "checked_at": "2026-12-25 21:27",
  "tag": "1840",
- "level": "ok",
- "line": "정상",
+ "level": "error",
+ "line": "오류 1건(실행 단계)",
  "counts": {
-  "오류": 0,
+  "오류": 1,
   "정정": 0,
   "주의": 0,
   "참고": 1,
   "정상": 15
  },
- "issues": [],
- "new": [],
+ "issues": [
+  {
+   "key": "step",
+   "status": "오류",
+   "name": "실행 단계 오류",
+   "note": "5a 연구소 신호: <HTTPError 503: 'Backend.max_conn reached'>"
+  }
+ ],
+ "new": [
+  {
+   "key": "step",
+   "status": "오류",
+   "name": "실행 단계 오류",
+   "note": "5a 연구소 신호: <HTTPError 503: 'Backend.max_conn reached'>"
+  }
+ ],
  "resolved": [
   {
    "key": "collectw_09_야간선물_일별",
@@ -20,7 +34,9 @@
    "note": "한국투자 API 실패 → KRX 화면으로 받음: ValueError('야간 일봉을 하나도 못 받음 — 한국투자 API 야간 0일 (A01612 야간 0일·주간 0일(E  ConnectTimeout(MaxRetryError(\"HTTPSConne); A01703 야간 0일·주간 0일(E  "
   }
  ],
- "errors": [],
+ "errors": [
+  "실행 단계 오류: 5a 연구소 신호: <HTTPError 503: 'Backend.max_conn reached'>"
+ ],
  "expected": {
   "kospi": "2026-12-24",
   "vkospi": "2026-12-24",

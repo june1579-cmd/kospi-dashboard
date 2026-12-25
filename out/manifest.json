@@ -1,14 +1,16 @@
 {
- "run": "2026-12-25 20:23",
+ "run": "2026-12-25 21:24",
  "tag": "1840",
  "kospi_last": "2026-12-24",
  "kofia_last": "2026-12-23",
  "vkospi_last": "2026-12-24",
  "night_last": "2026-12-28",
- "errors": [],
- "data_line": "정상",
+ "errors": [
+  "5a 연구소 신호: <HTTPError 503: 'Backend.max_conn reached'>"
+ ],
+ "data_line": "오류 1건(실행 단계)",
  "health": {
-  "오류": 0,
+  "오류": 1,
   "정정": 0,
   "주의": 0,
   "참고": 1,
@@ -16,12 +18,12 @@
  },
  "files": {
   "ai_feed": {
-   "sha256": "0ff1df6f6857c83b5dbaaefbb032efe8b7b94bdef43f0efadf7b18707243cce2",
+   "sha256": "775c764149310fc8c36a3c6b7fe1941a1a63cd35da0bbc26b1b8fe63365418e1",
    "bytes": 1959,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "cb4929ebe0625d7d1244f8e40b543e9c055d821935466517528be964c2f401cb",
+   "sha256": "cb316c95fc7605004276a176a99d4b4dd3c0875863631211905c6ab9b2f6279d",
    "bytes": 10172,
    "last_date": "2026-12-24"
   },
@@ -46,7 +48,7 @@
    "last_date": "2026-12-24"
   },
   "am_stats": {
-   "sha256": "1dc56bb35256e2f407b1b5b4e23cef892f1e8625c0e8c94ca0e0919e38e5d965",
+   "sha256": "025f0df3bf44b85772d0b1794cd65a6b401da90ea9647aab69b6fdfebe0d52c3",
    "bytes": 1263,
    "last_date": "기준일"
   },
@@ -146,8 +148,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "98ba0fe7f099fb327c2a032bababbe6bdef53e7b3d9d8d9f4276cf7a99abda63",
-   "bytes": 2375,
+   "sha256": "0f54aee118bb4d89595fc23b22fcc3b58c2f441ce4825d7498839fd7e09c6777",
+   "bytes": 2497,
    "last_date": "ind_lead"
   },
   "ind_now": {
@@ -201,7 +203,7 @@
    "last_date": "2026-12-24"
   },
   "overnight": {
-   "sha256": "42408f3c9bbdaa78fd85d987464c3c11b097fbdd1a44998839aa5de7c8e30ff4",
+   "sha256": "b932493eb01a78d5dc3570f203bf96e516a20169df1ce3438be8cae66c8c3f7e",
    "bytes": 1184009,
    "last_date": "2026-12-24"
   },
