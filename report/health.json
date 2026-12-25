@@ -1,16 +1,22 @@
 {
- "checked_at": "2026-12-25 15:45",
+ "checked_at": "2026-12-25 16:52",
  "tag": "1540",
  "level": "warn",
- "line": "주의 2건(코스피_투자자별 수집, 01b 코스피  수집)",
+ "line": "주의 3건(야간선물_일별 수집, 코스피_투자자별 수집 등)",
  "counts": {
   "오류": 0,
   "정정": 0,
-  "주의": 2,
+  "주의": 3,
   "참고": 1,
   "정상": 15
  },
  "issues": [
+  {
+   "key": "collectw_09_야간선물_일별",
+   "status": "주의",
+   "name": "수집 주의: 09_야간선물_일별",
+   "note": "한국투자 API 실패 → KRX 화면으로 받음: ValueError('야간 일봉을 하나도 못 받음 — 한국투자 API 야간 0일 (A01612 야간 0일·주간 0일(E  ConnectTimeout(MaxRetryError(\"HTTPSConne); A01703 야간 0일·주간 0일(E  "
+  },
   {
    "key": "collect_03_코스피_투자자별_",
    "status": "주의",
@@ -38,14 +44,7 @@
    "note": "오늘 줄 없음(휴장이거나 아직 미공표)"
   }
  ],
- "resolved": [
-  {
-   "key": "collectw_09_야간선물_일별",
-   "status": "주의",
-   "name": "수집 주의: 09_야간선물_일별",
-   "note": "한국투자 API 실패 → KRX 화면으로 받음: ValueError('야간 일봉을 하나도 못 받음 — 한국투자 API 야간 0일 (A01612 야간 0일·주간 0일(E  ConnectTimeout(MaxRetryError(\"HTTPSConne); A01703 야간 0일·주간 0일(E  "
-  }
- ],
+ "resolved": [],
  "errors": [],
  "expected": {
   "kospi": "2026-12-24",
