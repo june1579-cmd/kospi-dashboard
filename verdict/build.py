@@ -102,15 +102,16 @@ def skill(p, base, y, mask, h, key):
     return {'n': n, 'bss': round(bss * 100, 2), 's': round(s, 3), 'acc': round(acc * 100, 1), 'acc_base': round(accb * 100, 1), 't': round(t, 2)}
 
 
-def pool(devs, base, svec):
+def pool(devs, base, svec, rho=None):
     """로그 오즈 합치기: 기준선 + Σ s_i × (판의 로그 오즈 − 기준선 로그 오즈) ÷ (1 + ρ(K−1)).
-    ρ = 실력이 있는 판들끼리 평균 상관(같은 얘기를 여러 번 세지 않게). K = 그날 값이 있는 실력 판 수"""
+    ρ = 실력이 있는 판들끼리 평균 상관(같은 얘기를 여러 번 세지 않게). K = 그날 값이 있는 실력 판 수
+    rho 를 주면 다시 세지 않고 그 값을 쓴다(2026-12-25 U-1225-3 그림자 값 p_flip — 같은 tk·h 의 pool 이 낸 ρ 고정)"""
     ids = [i for i, s in enumerate(svec) if s > 0]
     n = len(base)
-    if not ids: return base.copy(), 0.0, np.zeros(n)
+    if not ids: return base.copy(), (0.0 if rho is None else float(rho)), np.zeros(n)
     D = np.vstack([devs[i] for i in ids]); V = ~np.isnan(D)
-    rho = 0.0
-    if len(ids) > 1:
+    fixed = rho is not None; rho = float(rho) if fixed else 0.0
+    if len(ids) > 1 and not fixed:
         cs = []
         for a in range(len(ids)):
             for c in range(a + 1, len(ids)):
@@ -317,6 +318,19 @@ def main():
             ppd, _, _ = pool([dv if (fr[i] and not S[i]['on']) else np.full(n, np.nan) for i, dv in enumerate(devs)], base, sv)
             ppd_hist, _, _ = pool([dv if not S[i]['on'] else np.full(n, np.nan) for i, dv in enumerate(devs)], base, sv)
             res[tk][h]['p_drift'] = None if np.isnan(ppd[-1]) else round(float(ppd[-1]) * 100, 1)
+            # 2026-12-25 U-1225-3(예측 검증단 J-1222-L1 관찰 · 그림자 값만): 1거래일만. 야간선물·간밤 S&P500 이 다 기준일 값이고 부호가 엇갈리면
+            #   간밤 S&P500 을 그날만 빼고(ρ 는 위 pool 이 낸 값 그대로) 합친 확률. 엇갈리지 않으면 p 와 같음, 두 판 가운데 하나라도 없으면 None.
+            #   화면 본값(p·p_drift·band·grade)·pred_log·알림에는 쓰지 않는다.
+            if h == 1:
+                i_n = next((i for i, s_ in enumerate(S) if s_['id'] == 'night'), None); i_u = next((i for i, s_ in enumerate(S) if s_['id'] == 'us_on'), None)
+                pf = None
+                if i_n is not None and i_u is not None and fr[i_n] and fr[i_u] and not np.isnan(S[i_n]['x'][-1]) and not np.isnan(S[i_u]['x'][-1]):
+                    if np.sign(S[i_n]['x'][-1]) * np.sign(S[i_u]['x'][-1]) < 0:
+                        dfl = [dv.copy() if fr[i] else np.full(n, np.nan) for i, dv in enumerate(devs)]; dfl[i_u][-1] = np.nan
+                        ppf, _, _ = pool(dfl, base, sv, rho=rho)
+                        pf = None if (b_now is None or np.isnan(ppf[-1])) else round(float(ppf[-1]) * 100, 1)
+                    else: pf = res[tk][h]['p']
+                res[tk][h]['p_flip'] = pf
             pooled_now[tk, h] = (ppn, base, ppd_hist, pp)
 
     # ---------- 밤사이 값에 따라 다음 거래일 확률이 어떻게 되는지(실력이 확인된 밤사이 판만, 그 판 하나만 들어왔을 때)
@@ -452,7 +466,7 @@ def main():
             elif r['k_pre'] == 0: grade = '관찰 등급(이력이 짧은 판만 반영 — 정직한 시험 구간 없음)'
             elif ho.get('bss') is None: grade = '채점 불가'
             else: grade = '통과' if (ho['bss'] > 0 and ho.get('t', 0) >= 1) else ('약함' if ho['bss'] > 0 else '기준선보다 못함')
-            hz.append({'h': h, 'target_date': fut_days[i], **{k: r[k] for k in ('base', 'p', 'p_drift', 'k', 'rho')}, 'band': band, 'grade': grade, 'honest': ho, 'honest_all': r['honest_all'], 'insample': r['insample']})
+            hz.append({'h': h, 'target_date': fut_days[i], **{k: r[k] for k in ('base', 'p', 'p_drift', 'k', 'rho')}, **({'p_flip': r['p_flip']} if 'p_flip' in r else {}), 'band': band, 'grade': grade, 'honest': ho, 'honest_all': r['honest_all'], 'insample': r['insample']})
         targets[tk] = {'name': nm, 'base_date': D0 if c0 else None, 'close': c0, 'sigma_d': v['sigma_d'] if v else None, 'h': hz}
     src_list = []
     for s in S:
