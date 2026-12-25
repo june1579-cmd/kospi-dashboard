@@ -678,6 +678,12 @@ def main():
         #   이력: 간밤 S&P500 검증 구간 없음 · 야간선물 2025-06~ → 잠금 기준 rule_short('관찰' 등급만). ①은 보류(2021-06~), (가)·(나)는 두 판이 다른 날(야간선물 있는 날)로 판정.
         try:
             from verdict.build import pool as v_pool, skill as v_skill
+            def v_pool_fix(devs, base, svec, rho):      # verdict/build.py pool 과 같은 식, ρ 만 밖에서 받은 값으로 고정(J-1222-L1 다시 재기, 2026-12-25)
+                ids = [i for i, s in enumerate(svec) if s > 0]
+                if not ids: return base.copy()
+                D = np.vstack([devs[i] for i in ids]); V = ~np.isnan(D); K = V.sum(axis=0); W = np.array([svec[i] for i in ids])[:, None]
+                b_ = np.clip(base, 0.02, 0.98); L = np.log(b_ / (1 - b_)) + (np.where(V, D, 0.0) * W).sum(axis=0) / (1 + rho * np.maximum(K - 1, 0))
+                return np.clip(1 / (1 + np.exp(-L)), 0.02, 0.98)
             ev0v = vda >= '2018-01-01'; xn_, xu_ = xs['night'], xs['us_on']
             res_u = np.full(vn, np.nan)
             for i in range(vn):
@@ -696,9 +702,11 @@ def main():
                 du0 = dvf(pu0, base0)
                 alts = {'① 간밤 S&P500 연속값(로지스틱)': ([dvf(pn0, base0), dvf(pu1, base0)], [sn, sk(pu1, 'us_on_cont')], False),
                         '(가) 부호 엇갈린 날 간밤 S&P500 뺌': ([dvf(pn0, base0), np.where(flip, np.nan, du0)], [sn, su0], True),
-                        '(나) 간밤 S&P500 → 야간선물로 설명 안 되는 몫': ([dvf(pn0, base0), dvf(pu3, base0)], [sn, sk(pu3, 'us_res')], True)}
-                for anm, (dv_, sv_, short_n) in alts.items():
-                    P1, rho1, _ = v_pool(dv_, base0, sv_)
+                        '(나) 간밤 S&P500 → 야간선물로 설명 안 되는 몫': ([dvf(pn0, base0), dvf(pu3, base0)], [sn, sk(pu3, 'us_res')], True),
+                        "(가') 부호 엇갈린 날 간밤 S&P500 뺌 — ρ 지금 값 고정": ([dvf(pn0, base0), np.where(flip, np.nan, du0)], [sn, su0], True, rho0)}   # 2026-12-25 검증단: ρ 를 고정해 엇갈린 날 효과만 잼(안 엇갈린 날 값은 지금과 같음)
+                for anm, t_ in alts.items():
+                    dv_, sv_, short_n = t_[:3]
+                    P1, rho1 = (v_pool_fix(dv_, base0, sv_, t_[3]), t_[3]) if len(t_) > 3 else v_pool(dv_, base0, sv_)[:2]
                     b0 = np.where(np.isnan(P0) | np.isnan(P1) | np.isnan(y) | np.isnan(base0), np.nan, (P0 - y) ** 2); b1 = np.where(np.isnan(b0), np.nan, (P1 - y) ** 2)
                     okd = ~np.isnan(b0); hasn = okd & ~np.isnan(xn_)
                     o = dict(name='통합 결론 합친 1거래일 확률 — ' + anm, board='통합 결론(합친 확률)', target=tnm, why='J-1209-L1 ①단계 · J-1222-L1 — 판 하나씩이 아니라 합친 확률(pool)에서도 나아지는가',
