@@ -171,8 +171,56 @@ def vs_k200(X, tr, cut, live):
         if b is not None: Lp.append((float(r['net']), b))
     ln = [float(r['net']) for r in live]
     has_cut = bool(cut) and cut != '9999'
-    return dict(all=summ([(a, b) for _, a, b in P]), test=summ([(a, b) for d, a, b in P if d >= cut]) if has_cut else dict(n=0), live=summ(Lp),
-                live_sum=r2(sum(ln)) if ln else None, live_ex1=r2(sum(ln) - max(ln, key=abs)) if len(ln) > 1 else None)
+    res = dict(all=summ([(a, b) for _, a, b in P]), test=summ([(a, b) for d, a, b in P if d >= cut]) if has_cut else dict(n=0), live=summ(Lp),
+               live_sum=r2(sum(ln)) if ln else None, live_ex1=r2(sum(ln) - max(ln, key=abs)) if len(ln) > 1 else None)
+    try: res['beta'] = vs_beta(X, tr, cut if has_cut else None, live)
+    except Exception as e: print(f"β 맞춘 초과(R-51) 계산 건너뜀: {e}", flush=True)
+    return res
+
+
+def vs_beta(X, tr, cut, live):
+    """R-51(2026-12-25, 표시만 — 등급·통과 기준·장부에 쓰지 않음): 종목 에이전트의 장중 β 는 1 보다 낮아(R-06: 0.02~0.69)
+    1:1 KODEX 200 초과는 지수가 내린 기간에 낮은 β 종목을 기계적으로 좋게 보이게 한다. 그래서 거래마다 같은 들어간→나오는 시각
+    (그 거래의 실제 t_in·t_out)의 코스피200 선물 비용 전 수익 fg·비용 fc 를 붙이고, 앞 구간(date<cut) 거래로 β(종목 비용 전 수익을
+    fg 에 회귀한 기울기)를 추정해 'β 맞춘 초과 = 순수익 − β×fg − |β|×fc' 를 본다. 앞 구간 짝이 10건 못 되면 None.
+    t_day = 같은 날 거래를 평균한 뒤 날별 t(같은 날 묶음 때문에 건별 t 가 부풀지 않게)."""
+    if not cut: return None
+    fm = {}
+    def fu(d, t_in, t_out):
+        key = (d, t_in, t_out)
+        if key not in fm:
+            try: r = run_plans(X, d, [dict(inst='FUT', side=1, t_in=t_in, t_out=t_out)])
+            except Exception: r = None
+            fm[key] = (float(r[0]['gross']), float(r[0]['cost'])) if r else None
+        return fm[key]
+    rep = []
+    for t in tr:
+        try: f_ = fu(t['date'], int(t['t_in']), int(t['t_out']))
+        except Exception: f_ = None
+        if f_ and t.get('gross') is not None: rep.append((t['date'], float(t['gross']), float(t['net']), f_[0], f_[1]))
+    fr = [r for r in rep if r[0] < cut]; te = [r for r in rep if r[0] >= cut]
+    def slope(rows):
+        if len(rows) < 10: return None
+        xs = np.array([r[3] for r in rows]); ys = np.array([r[1] for r in rows]); vx = float(np.sum((xs - xs.mean()) ** 2))
+        return float(np.sum((xs - xs.mean()) * (ys - ys.mean())) / vx) if vx > 0 else None
+    b = slope(fr)
+    if b is None: return None
+    def summ(rows):
+        if not rows: return dict(n=0)
+        x = [r[2] - b * r[3] - abs(b) * r[4] for r in rows]; by = {}
+        for r, v in zip(rows, x): by.setdefault(r[0], []).append(v)
+        dv = [float(np.mean(v)) for v in by.values()]; sd = float(np.std(dv, ddof=1)) if len(dv) > 2 else 0.0
+        return dict(n=len(x), days=len(dv), own=r3(float(np.mean([r[2] for r in rows]))), fut=r3(float(np.mean([r[3] for r in rows]))),
+                    mean=r3(float(np.mean(x))), sum=r2(float(np.sum(x))), t_day=r2(float(np.mean(dv)) / (sd / np.sqrt(len(dv)))) if sd > 0 else None)
+    lv = []
+    for r in live:
+        try:
+            if r.get('gross') in (None, '') or r.get('t_out') in (None, ''): continue
+            f_ = fu(r['date'], int(r['t_in']), int(r['t_out']))
+            if f_: lv.append((r['date'], float(r['gross']), float(r['net']), f_[0], f_[1]))
+        except Exception: continue
+    bt = slope(te)
+    return dict(b=r2(b), b_test=r2(bt) if bt is not None else None, n_front=len(fr), test=summ(te), live=summ(lv))
 
 
 def grade_of(st_sel, st_test, p, base_best, fwd_ok=True):
