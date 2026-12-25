@@ -347,6 +347,32 @@
    "by": "업그레이드 에이전트(매일)",
    "helped": 1,
    "hurt": 0
+  },
+  {
+   "id": "L-17",
+   "say": "늦게 온 예약을 스스로 취소하는 깨우기 중복 확인(ops/wake/guard.py)을 쓰는 워크플로는 permissions 에 actions: write",
+   "why": "없으면 취소 요청이 HTTP 403 으로 거절되고 '그대로 진행' — 늦게 온 GitHub 예약이 같은 일을 한 번 더 함. U-1225-1 로 깨우기 대상에 넣은 samsung-daily·inbox-tool 이 이 꼴(12/26 03:42 중복 수집)",
+   "from": [
+    "U-1226-2"
+   ],
+   "fix": "guard.py 를 부르는 워크플로를 만들거나 깨우기 대상에 넣을 때 같은 커밋으로 permissions 에 actions: write 를 넣음",
+   "find": {
+    "re": "(?m)^permissions:.*?ops/wake/guard\\.py",
+    "files": [
+     ".github/workflows/*.yml"
+    ],
+    "multi": true,
+    "not": "actions:\\s*write"
+   },
+   "base": {
+    ".github/workflows/inbox-tool.yml": 1,
+    ".github/workflows/samsung-daily.yml": 1
+   },
+   "ok_note": "두 곳은 U-1226-2 로 대기열에 올림 — 고치면 base 를 지움",
+   "added": "2026-12-26",
+   "by": "업그레이드 에이전트(매일)",
+   "helped": 0,
+   "hurt": 0
   }
  ]
 }

@@ -5,6 +5,16 @@
    "id": "gap-cftc|docs/fo/data/cftc.csv",
    "ref": "U-1224-18",
    "at": "2026-12-24"
+  },
+  {
+   "id": "empty-fut-study|xray/results/fut/2026-12-25_day.md",
+   "ref": "U-1226-3",
+   "at": "2026-12-26"
+  },
+  {
+   "id": "empty-fut-study|xray/results/fut/2026-12-25_night.md",
+   "ref": "U-1226-3",
+   "at": "2026-12-26"
   }
  ]
 }
