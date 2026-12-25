@@ -1,8 +1,8 @@
 {
  "date": "2026-12-24",
- "tag": "1540",
- "run_at": "2026-12-25 17:47",
- "prelim": true,
+ "tag": "1840",
+ "run_at": "2026-12-25 20:25",
+ "prelim": false,
  "values": {
   "kospi": 5246.43,
   "kospi_chg_pct": 0.44,
@@ -40,57 +40,19 @@
   "night": "2026-12-28"
  },
  "health": {
-  "checked_at": "2026-12-25 17:47",
-  "tag": "1540",
-  "level": "error",
-  "line": "오류 1건·주의 2건(실행 단계, 코스피_투자자별 수집 등)",
+  "checked_at": "2026-12-25 20:25",
+  "tag": "1840",
+  "level": "ok",
+  "line": "정상",
   "counts": {
-   "오류": 1,
+   "오류": 0,
    "정정": 0,
-   "주의": 2,
+   "주의": 0,
    "참고": 1,
    "정상": 15
   },
-  "issues": [
-   {
-    "key": "step",
-    "status": "오류",
-    "name": "실행 단계 오류",
-    "note": "5a1 VIX 신호: <HTTPError 503: 'Backend.max_conn reached'>"
-   },
-   {
-    "key": "collect_03_코스피_투자자별_",
-    "status": "주의",
-    "name": "수집 실패(예비 출처로 채움): 03_코스피_투자자별_순매수_거래대금(오늘 잠정치)",
-    "note": "ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='finance.daum.net', port=443): Max retries exceeded wit"
-   },
-   {
-    "key": "collect_01b 코스피 종가(실",
-    "status": "주의",
-    "name": "수집 실패(예비 출처로 채움): 01b 코스피 종가(실시간)",
-    "note": "오늘 줄 없음(휴장이거나 아직 미공표)"
-   }
-  ],
-  "new": [
-   {
-    "key": "step",
-    "status": "오류",
-    "name": "실행 단계 오류",
-    "note": "5a1 VIX 신호: <HTTPError 503: 'Backend.max_conn reached'>"
-   },
-   {
-    "key": "collect_03_코스피_투자자별_",
-    "status": "주의",
-    "name": "수집 실패(예비 출처로 채움): 03_코스피_투자자별_순매수_거래대금(오늘 잠정치)",
-    "note": "ConnectTimeout(MaxRetryError(\"HTTPSConnectionPool(host='finance.daum.net', port=443): Max retries exceeded wit"
-   },
-   {
-    "key": "collect_01b 코스피 종가(실",
-    "status": "주의",
-    "name": "수집 실패(예비 출처로 채움): 01b 코스피 종가(실시간)",
-    "note": "오늘 줄 없음(휴장이거나 아직 미공표)"
-   }
-  ],
+  "issues": [],
+  "new": [],
   "resolved": [
    {
     "key": "collectw_09_야간선물_일별",
@@ -99,9 +61,7 @@
     "note": "한국투자 API 실패 → KRX 화면으로 받음: ValueError('야간 일봉을 하나도 못 받음 — 한국투자 API 야간 0일 (A01612 야간 0일·주간 0일(E  ConnectTimeout(MaxRetryError(\"HTTPSConne); A01703 야간 0일·주간 0일(E  "
    }
   ],
-  "errors": [
-   "실행 단계 오류: 5a1 VIX 신호: <HTTPError 503: 'Backend.max_conn reached'>"
-  ],
+  "errors": [],
   "expected": {
    "kospi": "2026-12-24",
    "vkospi": "2026-12-24",
@@ -112,7 +72,7 @@
  },
  "retractions": [],
  "update_summary": {
-  "run": "2026-12-25 17:46 1540",
+  "run": "2026-12-25 20:24 1840",
   "kospi_last": "2026-12-24",
   "kofia_last": "2026-12-23",
   "vkospi_last": "2026-12-24",
@@ -204,11 +164,11 @@
  },
  "changes_n": 0,
  "kakao": [
-  "[12/24 잠정] 코스피 5,246 (+0.44%)\n자료: @@DATA@@\n매수 없음 · 매도 없음\n특이: 없음\n외인 −3,987억 개인 −1.2조 기관 +1.6조\n신용 26.0조(+1,010억) 반대매매 35억·0.4% (12/23)"
+  "[12/24 확정] 코스피 5,246 (+0.44%)\n자료: @@DATA@@\n매수 없음 · 매도 없음\n특이: 없음\n외인 −3,987억 개인 −1.2조 기관 +1.6조\n신용 26.0조(+1,010억) 반대매매 35억·0.4% (12/23)"
  ],
  "kakao_check": [],
  "kakao_full": [
-  "[대시보드 12/24 잠정 15:37(투자자별 정규장만)]\n코스피 5,246.43(+0.44%) VKOSPI 41.00\n상승 추세 · 10일↑ 73% · 5일 급락 14%\n신용 26.04조 예탁 88.1조 비율 30%(12/23)\n신호: 정밀검증 보유(12/22 진입, 8거래일 뒤 청산) / 재진입 현금"
+  "[대시보드 12/24 확정 20:37(KRX 애프터마켓 포함)]\n코스피 5,246.43(+0.44%) VKOSPI 41.00\n상승 추세 · 10일↑ 73% · 5일 급락 14%\n신용 26.04조 예탁 88.1조 비율 30%(12/23)\n신호: 정밀검증 보유(12/22 진입, 8거래일 뒤 청산) / 재진입 현금"
  ],
  "diffs_vs_1540": [],
  "consensus": {
