@@ -3034,6 +3034,21 @@
    "result": "watchdog RUNS 에 run:stocks-daily(br validation · need 1 · rerun False · repair True). 확인: py_compile·test_watchdog 통과 · 감시 손 실행 51698109619 항목 +1·확인 불가 0, report/watchdog.md 에 run:stocks-daily 열림(12/24 실패 51575090536) → 수리 에이전트가 같은 회차에 한 번 다시 돌림(KRX 줄 거침). 커밋 6e7702b. 남은 확인: 12/28 20:25 요청 뒤 stocks.json asof 2026-12-28(12/29 아침 점검).",
    "updated": "2026-12-25 10:06",
    "done_by": "수리 에이전트"
+  },
+  {
+   "id": "U-1225-3",
+   "created": "2026-12-25 18:55",
+   "by": "예측 검증단",
+   "system": "통합 결론",
+   "kind": "개선",
+   "risk": "낮음",
+   "status": "open",
+   "title": "통합 결론 1거래일 확률에 그림자 값 p_flip(야간선물·간밤 S&P500 부호가 엇갈린 날 간밤 S&P500 을 빼고, ρ 는 그대로 둔 합친 확률)을 함께 적기 — 화면 본값은 그대로(J-1222-L1 관찰 · 유망)",
+   "evidence": "docs/judge/data/audit.json verdict_pool \"(가') 부호 엇갈린 날 간밤 S&P500 뺌 — ρ 지금 값 고정\"(2026-12-25 18:43 judge 51764525588): 야간선물 있는 날 377일 kospi +3.9%(p 0.000)·k200 +3.9%(p 0.004), 엇갈린 날 80일 +14.6%·+14.4%(적중 38.8→68.8%·32.5→70.0%), 보류(2021-06~, 1,347일) +1.1%·+1.1%. xcheck.json SPA p 0.001. 야간선물 이력이 2025-06~ 라 잠금 기준 judge/criteria.json challenger.rule_short 상 '관찰' 등급 — 그림자 시험만.",
+   "do": "verdict/build.py 판별 합치기 고리(for tk / for h, 307~319줄 근처)에서 h == 1 일 때만: i_n = night 판 위치, i_u = us_on 판 위치. 기준일에 두 판이 다 fresh(fr[i])이고 sign(S[i_n]['x'][-1]) * sign(S[i_u]['x'][-1]) < 0 이면, devs 를 복사해 i_u 줄을 그날만 NaN 으로 바꾼 것(그 밖의 판은 ppn 과 똑같이 fr 아닌 것 NaN)을 pool 과 같은 식 — 로그 오즈 = logit(clip(base)) + Σ s×dev ÷ (1 + ρ×max(K−1,0)) — 에 넣되 ρ 는 그 자리에서 다시 세지 말고 같은 tk·h 의 pool(devs, base, sv) 이 낸 rho 를 그대로 씀(pool 에 rho 를 받는 선택 인자를 더하거나 같은 식의 작은 함수). 결과를 res[tk][1]['p_flip'] = round(값×100, 1); 엇갈리지 않은 날은 p_flip = p(같은 값), 두 판 가운데 하나라도 없으면 null. 455줄 hz 에 넘기는 키 목록에 'p_flip' 을 더함(h=1 만 값, 다른 h 는 없음). 하지 말 것: 지금 p·p_drift·band·grade·화면·pred_log.csv·카톡·다른 판의 값.",
+   "check": "다음 거래일 docs/verdict/data/verdict.json 의 1거래일 항목에 p_flip 이 있고, 야간선물과 간밤 S&P500 부호가 같은 날은 p_flip == p. 엇갈린 날은 p 와 다르고 간밤 S&P500 쪽 반대로 움직임. 다른 키 값은 바뀌지 않음.",
+   "effect": "엇갈린 날 규칙을 실시간으로 그림자 채점(검증단이 judge/daily.py 에 채점 칸을 더함) — 날 수가 찬 뒤 반영 판단 근거.",
+   "tag": "검증단"
   }
  ]
 }
