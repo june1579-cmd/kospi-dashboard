@@ -6,6 +6,7 @@
   "audit.yml",
   "fo-dashboard.yml",
   "fut-study.yml",
+  "inbox-tool.yml",
   "judge.yml",
   "kis-token.yml",
   "lab-ledger.yml",
@@ -22,6 +23,7 @@
   "opt-live.yml",
   "paper-long.yml",
   "paper.yml",
+  "samsung-daily.yml",
   "stockpat-rt.yml",
   "stockpat.yml",
   "theme-hist.yml",
@@ -37,7 +39,7 @@
   "watch-vph.yml",
   "watchdog.yml"
  ],
- "entries": 88,
+ "entries": 91,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
