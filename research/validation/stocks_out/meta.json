@@ -197,7 +197,7 @@
  "asof_short": "2026-12-22",
  "asof_fund": "20261224",
  "run_at": "2026-12-25T10:06:29+09:00",
- "marker": "2026-12-24T20:25:50+09:00 예약 작업",
+ "marker": "2026-12-25T20:26:20+09:00 예약 작업",
  "n": 443,
  "d1_growth_n": 531,
  "universe": {
@@ -296,5 +296,7 @@
  ],
  "warnings": [],
  "minutes": 1.3,
- "local": false
+ "local": false,
+ "checked_at": "2026-12-25T20:27:47+09:00",
+ "skipped": true
 }
