@@ -1,27 +1,29 @@
 {
- "run": "2026-12-25 16:45",
+ "run": "2026-12-25 17:44",
  "tag": "1540",
  "kospi_last": "2026-12-24",
  "kofia_last": "2026-12-23",
  "vkospi_last": "2026-12-24",
  "night_last": "2026-12-28",
- "errors": [],
- "data_line": "주의 3건(야간선물_일별 수집, 코스피_투자자별 수집 등)",
+ "errors": [
+  "5a1 VIX 신호: <HTTPError 503: 'Backend.max_conn reached'>"
+ ],
+ "data_line": "오류 1건·주의 2건(실행 단계, 코스피_투자자별 수집 등)",
  "health": {
-  "오류": 0,
+  "오류": 1,
   "정정": 0,
-  "주의": 3,
+  "주의": 2,
   "참고": 1,
   "정상": 15
  },
  "files": {
   "ai_feed": {
-   "sha256": "cc1846d223c5019be7e259ddda6a03a5f1049ed04a21d99641eac98f3aaa0c05",
+   "sha256": "881227ec18e29d3a2e136071652d19438ef9deb8c8d281dd06f6e6970ae6c9c2",
    "bytes": 1959,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "7fac54a1d3dc5a5b763574262e0e357b00b7cb3b0a923b16d9bf338fd6db47f4",
+   "sha256": "1e81e4a0decd3404df62bb30b8a6783bef184c2cda089769518442fc7267ea64",
    "bytes": 10172,
    "last_date": "2026-12-24"
   },
@@ -46,7 +48,7 @@
    "last_date": "2026-12-24"
   },
   "am_stats": {
-   "sha256": "0145f24b6915fbf55599ef2ea464ee6add33973c9741185a5a7b2b46bfcef943",
+   "sha256": "0d5b55a320cc73a3dff3e0cba4eaa0a0e0f0afd20639c2bb72bb6088c6773c10",
    "bytes": 1263,
    "last_date": "기준일"
   },
@@ -146,8 +148,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "69f2e361de276f073fa31dbd72740d3587c0c8e54b72f52e8ff27c540264475e",
-   "bytes": 3158,
+   "sha256": "ef9cd7bf693fb9e4ac123cd2cb2c0fc9bb73e7db5a6cc05a922b260fe415d653",
+   "bytes": 2967,
    "last_date": "ind_lead"
   },
   "ind_now": {
@@ -201,7 +203,7 @@
    "last_date": "2026-12-24"
   },
   "overnight": {
-   "sha256": "1b2952212554fb723d50d980168b74c3f7743f49adbb1975a88a9c5ffce07492",
+   "sha256": "0d0967cfad08580d5c441b4877c751b5349ff4e27451e088f14f28c2874ef287",
    "bytes": 1184009,
    "last_date": "2026-12-24"
   },
