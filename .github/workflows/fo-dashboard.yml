@@ -108,7 +108,9 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A deriv/data deriv/out || true
           git commit -q -m "선물옵션 대시보드용 KRX 이어받기 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || echo "변경 없음"
-          for i in 1 2 3; do git pull --rebase -q origin deriv-research && git push -q origin HEAD:deriv-research && break || sleep 10; done
+          # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+          PUSHED=0; for i in 1 2 3; do git pull --rebase -q origin deriv-research && git push -q origin HEAD:deriv-research && PUSHED=1 && break || sleep 10; done
+          [ "$PUSHED" = 1 ] || echo "::warning::선물옵션 KRX 이어받기(deriv-research 가지)를 올리지 못함(3번 시도)"
   open:
     # 2026-12-07: KRX 공개 API(인증키, 로그인 아님) — D일 옵션 행사가별·선물 근월물 확정값은 D+1 아침에 열린다. 받을 날이 없으면 몇 초 만에 끝남.
     if: ${{ contains(fromJSON('["37 21 * * 1-5", "17 0 * * 1-5", "47 1 * * 2-6"]'), github.event.schedule || github.event.inputs.slot) || (github.event_name == 'workflow_dispatch' && !github.event.inputs.slot && github.event.inputs.krx != 'true') }}
@@ -146,7 +148,9 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A deriv/data deriv/out || true
           git commit -q -m "선물옵션: KRX 공개 API 확정값 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
-          for i in 1 2 3 4; do git pull --rebase -q origin deriv-research && git push -q origin HEAD:deriv-research && break || sleep 15; done
+          # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+          PUSHED=0; for i in 1 2 3 4; do git pull --rebase -q origin deriv-research && git push -q origin HEAD:deriv-research && PUSHED=1 && break || sleep 15; done
+          [ "$PUSHED" = 1 ] || echo "::warning::선물옵션 KRX 공개 API 확정값(deriv-research 가지)을 올리지 못함(4번 시도)"
   build:
     needs: [krx, open]
     if: ${{ !cancelled() && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}   # 2026-12-13 업그레이드 요청 U-1213-2: always() → !cancelled() — 깨우기 중복 확인(guard)이 실행을 취소하면 build 도 멈추게(앞 작업 실패·건너뜀에서는 지금처럼 돎)
@@ -210,4 +214,6 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A fo/data; [ -d docs/fo ] && git add -A docs/fo
           git commit -q -m "선물옵션 대시보드 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break || sleep 10; done
+          # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+          PUSHED=0; for i in 1 2 3; do git pull --rebase -q && git push -q && PUSHED=1 && break || sleep 10; done
+          [ "$PUSHED" = 1 ] || echo "::warning::선물옵션 대시보드(main)를 올리지 못함(3번 시도)"

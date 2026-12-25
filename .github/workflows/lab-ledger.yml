@@ -84,7 +84,9 @@ jobs:
           git add -A
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "연구소 계산 ${{ steps.d.outputs.date }} $(date '+%H:%M')"
-          for i in 1 2 3 4; do git push -q origin lab-data && break || { git pull -q --rebase origin lab-data || true; sleep 8; }; done
+          # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복 — 웹판 자료 단계는 그대로 돌고, 맨 끝 단계가 실패로 표시
+          PUSHED=0; for i in 1 2 3 4; do git push -q origin lab-data && PUSHED=1 && break; git pull -q --rebase origin lab-data || git rebase --abort 2>/dev/null || true; sleep 8; done
+          [ "$PUSHED" = 1 ] || { echo "::error::연구소 계산(lab-data 가지)을 올리지 못함(4번 시도)"; echo "PUSH_FAIL=1" >> "$GITHUB_ENV"; }
       - name: 웹판 자료 저장(main — 한 파일)
         if: steps.guard.outputs.proceed == 'true' && github.ref == 'refs/heads/main'
         run: |
@@ -94,6 +96,9 @@ jobs:
           git commit -q -m "연구소 웹판 자료 ${{ steps.d.outputs.date }} $(date '+%H:%M')"
           # 2026-12-21 업그레이드 요청 U-1221-1: 4번 다 실패해도 '성공'으로 끝나던 반복 — 멈춘 rebase 는 되돌리고 4번 다 안 되면 실패로 끝냄
           for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::연구소 웹판 자료를 올리지 못함'; exit 1
+      - name: 앞 단계 올리기 실패면 실패로 표시   # 2026-12-25 업그레이드 요청 U-1224-23
+        if: ${{ !cancelled() && env.PUSH_FAIL == '1' }}
+        run: echo "::error::앞 단계에서 올리지 못한 자료가 있음(위 단계의 경고 줄)"; exit 1
   notify:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest

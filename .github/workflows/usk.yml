@@ -60,4 +60,6 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add deriv/us deriv/lab/out_c deriv/lab/state_c deriv/lab/signals
           git commit -q -m "미국·한국 연동 연구 자료 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || echo "변경 없음"
-          for i in 1 2 3 4; do git pull -q --rebase origin deriv-research && git push -q origin HEAD:deriv-research && break; sleep 15; done
+          # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복
+          PUSHED=0; for i in 1 2 3 4; do if git pull -q --rebase origin deriv-research; then git push -q origin HEAD:deriv-research && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 15; done
+          [ "$PUSHED" = 1 ] || { echo "::error::미국·한국 연동 연구 자료(deriv-research 가지)를 올리지 못함(4번 시도)"; exit 1; }

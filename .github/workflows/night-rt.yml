@@ -83,4 +83,6 @@ jobs:
         run: |
           cd _flow; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A flow; git commit -q -m "야간선물 분 기록 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
-          for i in 1 2 3; do git pull --rebase -q origin intraday-flow && git push -q origin HEAD:intraday-flow && break || sleep 10; done
+          # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+          PUSHED=0; for i in 1 2 3; do git pull --rebase -q origin intraday-flow && git push -q origin HEAD:intraday-flow && PUSHED=1 && break || sleep 10; done
+          [ "$PUSHED" = 1 ] || echo "::warning::야간선물 분 기록(intraday-flow 가지)을 올리지 못함(3번 시도)"

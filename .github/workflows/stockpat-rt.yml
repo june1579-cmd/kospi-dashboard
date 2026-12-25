@@ -80,14 +80,17 @@ jobs:
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           if [ -f _out/last.json ]; then
-            for i in 1 2 3 4 5; do
+            # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+            PUSHED=0; for i in 1 2 3 4 5; do
               git fetch -q origin main && git reset -q --hard origin/main && mkdir -p docs/stockpat/data && cp _out/last.json docs/stockpat/data/last.json && git add docs/stockpat/data/last.json || { sleep 8; continue; }
-              git diff --cached --quiet && { echo "마지막 값 변경 없음"; break; }
-              git commit -q -m "종목 패턴 실시간 마지막 값 $(date '+%Y-%m-%d %H:%M')" && git push -q origin HEAD:main && { echo "마지막 값 올림"; break; } || sleep 8
+              git diff --cached --quiet && { echo "마지막 값 변경 없음"; PUSHED=1; break; }
+              git commit -q -m "종목 패턴 실시간 마지막 값 $(date '+%Y-%m-%d %H:%M')" && git push -q origin HEAD:main && { echo "마지막 값 올림"; PUSHED=1; break; } || sleep 8
             done
+            [ "$PUSHED" = 1 ] || echo "::warning::종목 패턴 실시간 마지막 값(main)을 올리지 못함(5번 시도)"
           else echo "마지막 값 없음(보낸 적 없음)"; fi
           ls _out/rt/*.csv >/dev/null 2>&1 || { echo "실시간 추정 기록 없음"; exit 0; }
           git clone -q --depth 1 -b stockpat-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" _sd || { echo "자료 가지 없음 — 건너뜀"; exit 0; }
+          # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
           for i in 1 2 3 4 5; do
             ( cd _sd && git fetch -q origin stockpat-data && git reset -q --hard origin/stockpat-data )
             python3 - <<'PY'
@@ -105,3 +108,4 @@ jobs:
           PY
             cd _sd && git add -A rt && { git diff --cached --quiet && { echo "변경 없음"; exit 0; }; git commit -q -m "종목 패턴 실시간 추정 기록 $(date '+%Y-%m-%d %H:%M')"; git push -q origin HEAD:stockpat-data && { echo "기록 올림"; exit 0; }; }; cd ..; sleep 8
           done
+          echo "::warning::종목 패턴 실시간 추정 기록(stockpat-data 가지)을 올리지 못함(5번 시도)"

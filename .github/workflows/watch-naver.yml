@@ -30,8 +30,10 @@ jobs:
           [ -z "$(git status --porcelain -- docs/watch/data/us_naver.json)" ] && { echo "코드표 그대로"; exit 0; }
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           cp docs/watch/data/us_naver.json "$RUNNER_TEMP/us_naver.json"
-          for i in 1 2 3; do
+          # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복
+          PUSHED=0; for i in 1 2 3; do
             git fetch -q origin main && git reset -q --hard origin/main && cp "$RUNNER_TEMP/us_naver.json" docs/watch/data/us_naver.json
             git add docs/watch/data/us_naver.json; git commit -q -m "관심 100칸: 미국 종목 네이버 차트 코드표 $(date +%F)" || exit 0
-            git push -q origin HEAD:main && break || sleep 10
-          done
+            git push -q origin HEAD:main && PUSHED=1 && break || sleep 10
+            done
+            [ "$PUSHED" = 1 ] || { echo "::error::미국 종목 네이버 차트 코드표를 올리지 못함(3번 시도)"; exit 1; }

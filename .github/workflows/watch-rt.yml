@@ -81,11 +81,13 @@ jobs:
           git diff --quiet -- docs/watch/data/master.json docs/watch/data/us_master.json && { echo "목록 그대로"; exit 0; }
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           cp docs/watch/data/master.json "$RUNNER_TEMP/master.json"; cp docs/watch/data/us_master.json "$RUNNER_TEMP/us_master.json"
-          for i in 1 2 3; do
+          # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+          PUSHED=0; for i in 1 2 3; do
             git fetch -q origin main && git reset -q --hard origin/main && cp "$RUNNER_TEMP/master.json" docs/watch/data/master.json && cp "$RUNNER_TEMP/us_master.json" docs/watch/data/us_master.json
             git add docs/watch/data/master.json docs/watch/data/us_master.json; git commit -q -m "관심 100칸: 검색용 종목 목록(국내·미국) $(date +%F)" || exit 0
-            git push -q origin HEAD:main && break || sleep 10
+            git push -q origin HEAD:main && PUSHED=1 && break || sleep 10
           done
+          [ "$PUSHED" = 1 ] || echo "::warning::관심 100칸 검색용 종목 목록(main)을 올리지 못함(3번 시도)"
       - name: 편집 비밀번호 지우기(손으로 reset_pin)
         if: ${{ github.event.inputs.task == 'reset_pin' }}
         env:
@@ -166,7 +168,9 @@ jobs:
           if [ -f "$GITHUB_WORKSPACE/_wout/rt_log.csv" ]; then tail -n +2 "$GITHUB_WORKSPACE/_wout/rt_log.csv" >> body.csv; fi
           { echo "date,id,mode,end,calls,rate_err,sent,ws_msgs,stocks"; grep -v '^date,' body.csv | tail -n 399 || true; } > rt_log.csv; rm -f body.csv
           git add -A; git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "관심 100칸 마지막 값 $(date '+%F %H:%M')"
-          for i in 1 2 3; do git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:watch-data && break || sleep 5; done
+          # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+          PUSHED=0; for i in 1 2 3; do git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:watch-data && PUSHED=1 && break || sleep 5; done
+          [ "$PUSHED" = 1 ] || echo "::warning::관심 100칸 마지막 값(watch-data 가지)을 올리지 못함(3번 시도)"
       - name: ★ 종목 통합·시간외 기록 저장(GitHub 릴리스 rtrec-YYYY-MM — 2026-12-13 사용자 "시간외 nxt 도 자료를 수집할수있나?" → "수집")
         if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') && (github.event.inputs.ch || 'watch') == 'watch' }}
         env:

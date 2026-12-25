@@ -104,7 +104,8 @@ jobs:
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           if [ "${{ steps.m.outputs.mode }}" != "analyze" ]; then
-            cd _sd && git add -A && { git diff --cached --quiet || { git commit -q -m "종목 패턴 장부·자료 $(date '+%Y-%m-%d %H:%M')" && for i in 1 2 3 4 5; do git pull -q --rebase origin stockpat-data && git push -q origin HEAD:stockpat-data && break || sleep 8; done; }; }; cd ..
+            # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+            cd _sd && git add -A && { git diff --cached --quiet || { git commit -q -m "종목 패턴 장부·자료 $(date '+%Y-%m-%d %H:%M')" && for i in 1 2 3 4 5; do git pull -q --rebase origin stockpat-data && git push -q origin HEAD:stockpat-data && PS=1 && break || sleep 8; done; [ "${PS:-0}" = 1 ] || echo "::warning::종목 패턴 장부·자료(stockpat-data 가지)를 올리지 못함(5번 시도)"; }; }; cd ..
           fi
           if [ -f _sw/sum.json ]; then
             if [ "${{ steps.m.outputs.mode }}" = "morning" ] && [ -d _sw/.git ]; then
@@ -118,4 +119,6 @@ jobs:
           git add -A docs/stockpat/data
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "종목 패턴 $(date '+%Y-%m-%d %H:%M') (${{ steps.m.outputs.mode }})"
-          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break || sleep 10; done
+          # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+          PUSHED=0; for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && PUSHED=1 && break || sleep 10; done
+          [ "$PUSHED" = 1 ] || echo "::warning::종목 패턴 웹판 자료(main)를 올리지 못함(5번 시도)"

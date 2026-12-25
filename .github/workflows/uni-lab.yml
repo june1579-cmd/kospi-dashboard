@@ -84,4 +84,6 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -q -m "통합 예측 연구소·인버스 연구 결과 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           git stash -q -u 2>/dev/null || true
-          for i in 1 2 3 4; do git pull -q --rebase origin deriv-research && git push -q origin HEAD:deriv-research && break; sleep 15; done
+          # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복
+          PUSHED=0; for i in 1 2 3 4; do if git pull -q --rebase origin deriv-research; then git push -q origin HEAD:deriv-research && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 15; done
+          [ "$PUSHED" = 1 ] || { echo "::error::통합 예측 연구소 결과(deriv-research 가지)를 올리지 못함(4번 시도)"; exit 1; }

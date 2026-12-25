@@ -85,9 +85,11 @@ jobs:
         run: |
           D=$(date +%F); [ -f "_rtout/${D}_money.csv" ] || { echo "오늘 기록 없음"; exit 0; }
           cd _flow; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          for i in 1 2 3; do
+          # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+          PUSHED=0; for i in 1 2 3; do
             git fetch -q origin intraday-flow && git reset -q --hard origin/intraday-flow
             python ../money/rt.py --merge "../_rtout/${D}_money.csv" "flow/$(date +%Y-%m)/${D}_money.csv"
             git add -A flow; git commit -q -m "돈의 흐름 분 기록 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
-            git push -q origin HEAD:intraday-flow && break || sleep 10
+            git push -q origin HEAD:intraday-flow && PUSHED=1 && break || sleep 10
           done
+          [ "$PUSHED" = 1 ] || echo "::warning::돈의 흐름 분 기록(intraday-flow 가지)을 올리지 못함(3번 시도)"

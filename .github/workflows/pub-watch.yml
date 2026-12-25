@@ -51,7 +51,9 @@ jobs:
         run: |
           cd pw; git add -A; git diff --cached --quiet && exit 0
           git commit -q -m "공개 시각 확인 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복
           for i in 1 2 3; do git push -q origin HEAD:pub-watch && exit 0; git pull -q --rebase origin pub-watch; done
+          echo "::error::공개 시각 확인 기록(pub-watch 가지)을 올리지 못함(3번 시도)"; exit 1
       - name: 측정이 끝났으면 이 워크플로 끄기
         if: ${{ steps.w.outputs.send == '1' }}
         env:

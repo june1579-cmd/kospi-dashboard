@@ -30,4 +30,6 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add data/kofia_pc; git diff --cached --quiet && { echo "바뀐 것 없음"; exit 0; }
           git commit -q -m "금투협 PC 수집 반영 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break || sleep $((5*i)); done
+          # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+          PUSHED=0; for i in 1 2 3 4; do git pull -q --rebase && git push -q && PUSHED=1 && break || sleep $((5*i)); done
+          [ "$PUSHED" = 1 ] || echo "::warning::금투협 PC 수집을 올리지 못함(4번 시도)"

@@ -87,11 +87,13 @@ jobs:
           D=$(date +%F); ls _out 2>/dev/null | grep -q "$D" || { echo "오늘 기록 없음"; exit 0; }
           [ -d _td/.git ] || { echo "자료 가지 없음 — 저장 건너뜀"; exit 0; }
           cd _td; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          for i in 1 2 3; do
+          # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+          PUSHED=0; for i in 1 2 3; do
             git fetch -q origin theme-data && git reset -q --hard origin/theme-data
             python ../theme/rt.py --merge "../_out/${D}_grp5.csv.gz" "grp5/${D}.csv.gz" t,gid
             [ -f "../_out/${D}_pred.csv.gz" ] && python ../theme/rt.py --merge "../_out/${D}_pred.csv.gz" "pred/${D}.csv.gz" t,gid
             [ -f "../_out/${D}_eod.csv" ] && mkdir -p eod && cp "../_out/${D}_eod.csv" "eod/${D}.csv"
             git add -A .; git commit -q -m "테마 강세 5분 기록 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
-            git push -q origin HEAD:theme-data && break || sleep 10
+            git push -q origin HEAD:theme-data && PUSHED=1 && break || sleep 10
           done
+          [ "$PUSHED" = 1 ] || echo "::warning::테마 강세 5분 기록(theme-data 가지)을 올리지 못함(3번 시도)"

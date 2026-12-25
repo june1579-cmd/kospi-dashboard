@@ -146,7 +146,9 @@ jobs:
           git diff --cached --name-only | grep -q '^alerts/paper_daily.txt$' && echo "daily=1" >> "$GITHUB_OUTPUT" || true
           git diff --cached --name-only | grep -q '^alerts/paper_pass.txt$' && echo "pass=1" >> "$GITHUB_OUTPUT" || true
           git commit -q -m "모의투자 연구소 $(date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break || sleep 10; done
+          # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
+          PUSHED=0; for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && PUSHED=1 && break || sleep 10; done
+          [ "$PUSHED" = 1 ] || echo "::warning::모의투자 연구소 장부(main)를 올리지 못함(5번 시도)"
   notify:
     needs: run
     if: ${{ always() && github.ref == 'refs/heads/main' && (needs.run.outputs.alert == '1' || needs.run.outputs.daily == '1' || needs.run.outputs.pass == '1' || github.event_name == 'push') }}
