@@ -1,10 +1,10 @@
 {
  "id": "repair",
  "name": "수리 에이전트",
- "state": "running",
+ "state": "done",
  "run": "매일",
  "started": "2026-12-25 09:49",
- "ended": "",
+ "ended": "2026-12-25 10:21",
  "model": "Opus 5.5",
- "note": "업그레이드 요청 3건 처리(U-1224-23·U-1225-1·U-1225-2)"
+ "note": "업그레이드 3건 done(U-1224-23 df27e17 · U-1225-1 b197f0d · U-1225-2 6e7702b) + 고장 run:stocks-daily 다시 돌려 닫힘 · 실패 0"
 }

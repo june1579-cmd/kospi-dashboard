@@ -2,6 +2,56 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-25 09:49~10:21 KST · upgrade:U-1224-23 · upgrade:U-1225-1 · upgrade:U-1225-2 · run:stocks-daily
+
+- **열린 요청 3건**(모두 업그레이드, 위험 낮음, status open) → 회차 중에 감시가 **고장 요청 1건**(`run:stocks-daily`)을 새로 엶(U-1225-2 를 넣어서 생긴 것 — 대기열 글에 미리 적힌 일). '모의투자 연구소' 항목 없음.
+- **먼저 본 것**: `ops/evolve/lessons.json` L-04(올리기 반복)·L-16(새 워크플로 깨우기·감시) — 둘 다 같은 까닭. U-1224-15 러너 옮기기(12/25 07:37, 6009194)가 끝난 뒤의 main 에서 고침.
+
+### U-1224-23 · 올리기(git push) 반복이 다 실패해도 '성공'으로 끝나는 36곳
+- 원인: 반복 마지막 명령이 `sleep`·`break` 라 몇 번을 실패해도 단계 끝 값이 0(U-1221-1 과 같은 꼴). 찾는 꼴(L-04) 36곳·26개 워크플로 — 지금 main 에서 다시 세어 같음.
+- 나눔: watchdog.py `COL_RUNS`(수집 갈래)에 든 kofia-pc·stockpat·theme-map 은 대기열 글대로 ①에 있어도 경고만.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| 계산·기록 13개 워크플로 — audit(신호·명단 2)·combine-study·lab-gate·lab-ledger(lab-data)·lead·money·paper-long(2)·pub-watch·theme(2)·uni-lab·usk·vp(2)·watch-naver | `for … git pull --rebase && git push && break \|\| sleep N; done` — 다 실패해도 성공, 충돌로 멈춘 rebase 가 다음 시도까지 남음 | `if git pull --rebase; then git push && PUSHED=1 && break; else git rebase --abort; fi; sleep N` 꼴(ops-sync 본보기) · 끝에 `::error::<무엇>을 올리지 못함(N번 시도)` + `exit 1`. 횟수·쉼·가지·파일 그대로, `-X theirs` 없음 |
+| 두 가지에 올리는 단계 — audit 명단 검증(validation+main)·paper-long(paper-data+main) | 앞 가지 실패도 성공 | 앞 가지가 실패해도 뒤 가지까지 올린 다음 둘 중 하나라도 못 올렸으면 `exit 1`(paper-long 은 main '변경 없음'으로 끝날 때도 앞 실패를 봄) |
+| 단계가 나뉜 곳 — theme(theme-data → main)·vp(vp-data → main)·lab-ledger(lab-data → 웹판 자료) | 앞 단계 실패도 성공 | 앞 단계는 `::error::` 와 `PUSH_FAIL=1` 만 남기고 뒤 단계는 그대로 돎 → 맨 끝에 새 단계 「앞 단계 올리기 실패면 실패로 표시」(`!cancelled() && env.PUSH_FAIL == '1'` → `exit 1`) |
+| 실시간·KRX·장부·감시 10개 — fo-dashboard(3)·krx-pub-watch·lead-rt(2)·money-rt·night-rt·paper·stockpat-rt(2)·theme-rt·watch-rt(2)·watchdog + 수집 갈래 kofia-pc·stockpat(2)·theme-map | 다 실패해도 아무 표시 없음 | 실행 결과는 그대로 성공, `::warning::<무엇>을 올리지 못함(N번 시도)` 한 줄만(반복 안은 성공 표시 한 칸만 더함) |
+| 같은 꼴(낱말 바꿔 다시 찾음) | lab-gate(뒤 단계에 `exit 1` 이 있어 찾는 꼴에 안 걸림)·stockpat 장부 가지(뒤에 `::warning` 이 있어 안 걸림) | 위와 같이 고침(대기열 do 에 이름이 있는 파일) |
+| lead-bars | 올린 뒤 `P=1` 을 보고 다음 일 | 수정 없음(do — 이미 괜찮음) |
+| `ops/evolve/lessons.json` L-04 | base 26파일 36 · helped 0 | base lead-bars 1 · helped 1 · ok_note 고침 / L-16 helped 1 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+
+- **확인**: ① 저장소 밖 시험(가짜 원격·두 복제본, 고친 줄을 그대로 `bash -eo pipefail` 로) — 정상 push 성공 · 같은 파일 충돌 → rebase 되돌림(멈춘 rebase 없음)·3번 뒤 `::error::`·rc 1 · push 거부 → rc 1 · lab-gate 꼴 거부 → rc 1 · 경고 꼴(kofia-pc) 충돌·거부 → `::warning::` 뒤 rc 0. ② YAML 26개 읽힘·셸 문법(`bash -n`) 실패 0·actionlint 새 지적 0(shellcheck 지적 92 → 80). ③ code-check 51697587817 성공 · `ops/evolve/out/code.json` L-04 **36 → 1**(lead-bars). 커밋 df27e17. ④ 남은 확인: 12/28 저녁까지 고친 워크플로의 새 실패(실패면 정말 못 올린 것인지 로그로 — 12/29 매일 점검).
+
+### U-1225-1 · 새 워크플로 셋 정해진 시각 깨우기·감시
+- 원인: samsung-daily(12/24 21:17 예약이 03:43 시작, 387분 늦음)·inbox-tool(07:53 첫 예약 안 옴)이 깨우기 대상(`ops/wake/targets.json`)에 없고, samsung 둘은 감시 RUNS 에도 없었음. 같은 꼴 U-1217-1·U-1218-1.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `ops/wake/targets.json` | 34개 | + samsung-daily·inbox-tool(36개 · 예약 칸 88 → 91) · _note 끝 한 줄 |
+| `samsung-daily.yml` | 입력 slot·중복 확인 없음 · 이름 '뒤로 채우기'만 | 입력 slot · 받기 바로 뒤 「깨우기 중복 확인」(schedule 때만 `guard.py \|\| true`) · 깨운 실행 이름 끝 ' · 깨우기'(뒤로 채우기 표시 그대로) |
+| `inbox-tool.yml` | 입력 slot·중복 확인 없음 | 입력 slot · 중복 확인 단계 · 깨운 실행 이름 `inbox-tool · check · 깨우기` |
+| 예약 식으로 갈리는 곳(③) | 없음(둘 다 `event.schedule` 안 읽음) | 수정 없음 |
+| `watchdog.py` RUNS | samsung 둘 없음 | `run:samsung-daily`(event schedule — 깨운 실행도 셈, rerun True)·`run:samsung-intraday`(rerun True — 머리말대로 'GitHub 릴리스 기록만 읽음'으로 why 적음) |
+| cron·`samsung/*.py`·`ops/inbox_tool.py`·화면·카카오톡 종류·러너 | 그대로 | 수정 없음(do 의 '하지 말 것') |
+
+- **확인**: wake-deploy 51697848919 성공 → `ops/wake/active.json` workflows 36·entries 91·skipped [](8dfbdee 깨우기 장치 켬) · `py_compile watchdog.py` · `ops/test_watchdog.py` 통과 81·실패 0 · 감시 손 실행 51698109619(성공) **항목 85 → 88**(U-1225-2 함께)·확인 불가 0. 커밋 b197f0d. 남은 확인: 12/26(토) 06:57 samsung-daily·07:53 inbox-tool 이 2분 안에 '· 깨우기' 로 돎 · 12/27 07:17 ops-audit `coverage.unwatched` [].
+
+### U-1225-2 · 방어종목 명단 저녁 갱신 실패를 감시가 보게 → 고장 요청 run:stocks-daily
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `watchdog.py` RUNS | stocks-daily 없음(주석뿐) | `run:stocks-daily`(wf stocks-daily.yml · br validation · need 1 · grace 0 · rerun False · repair True) — 감시는 `runs?branch=validation` 으로 그 가지 실행만 읽음(API 로 12/24 실패 51575090536 이 보임 확인) |
+| stocks-daily.yml·research/validation 코드·KRX 로그인·재시도·명단 계산·Claude 예약·stale:stocks 128시간 | 그대로 | 수정 없음 |
+| 수리 요청 `run:stocks-daily` | — | 감시 51698109619 가 열림(09:59) → 실패 실행 51575090536 을 **한 번** 다시 돌림(10:05, 2번째 시도 — 워크플로가 스스로 KRX 줄 krx-lock 에 섬) → 다시 돌린 실행 성공(10:05~10:08 · KRX 줄 서기·원자료·계산·저장 모두 성공 · 오늘 KRX 로그인 1번 더) → main 14283a3 '통합 명단 2026-12-24 종가 기준 갱신'(443줄 모두 asof 2026-12-24) → 감시 51699360509 가 '열린 문제 0' 판정(아래 참고의 저장 충돌로 상태는 못 올림) → 51700265441 에서 저장, 수리 요청 `open` [] · '[감시 해결]' 알림함 글 |
+
+- 커밋 6e7702b. 남은 확인: 12/28 20:25 요청 실행 성공 뒤 `docs/stocks/stocks.json` asof 2026-12-28(12/29 아침 점검).
+
+- **보기만 한 것(요청 밖, 고치지 않음)**: ① validation 가지 `stocks-daily.yml` 의 저장 반복(`… && break; sleep 5; done`)도 같은 꼴 — U-1225-2 do 가 이 파일을 바꾸지 말라고 해서 그대로 둠. ② 예약이 있는데 감시 RUNS 밖인 main 워크플로: datahub(30분 예비·수집 끝마다 도는 현황판)·krx-pub-watch(측정 끝)·ops-audit·watchdog(감시 자신) — 고장 요청 거리 아님.
+- **배운 점·사건**: lessons L-04·L-16 helped 1씩. incidents.json 에는 U-1225-1·U-1225-2 사건이 업그레이드 에이전트가 이미 적어 둠(12/25 08:45·08:49) — 겹쳐 적지 않음. U-1224-23 은 실제로 자료를 잃은 사례를 찾은 것이 아니라 사건 줄 없음. 규칙 후보(cand.json) — 값으로 아는 고장이 아니라 없음.
+- **참고(요청 밖, 고치지 않음)**: 새로 넣은 경고가 바로 일했습니다 — 감시 51699360509(10:09 손 실행)는 ops-sync(10:09~10:10)와 같은 줄에서 기다렸다가 돌았지만 받기(checkout)가 **부른 순간의 커밋**(d95f1a7)에서 시작해, ops-sync 가 고친 `state/repair_request.json` 과 충돌 → 상태 저장 3번 모두 실패 · `::warning::감시 상태를 올리지 못함(3번 시도)`(전에는 아무 표시 없었음). 10:15 다시 돌려(51700265441) 저장됨. watchdog.yml 받기에 `ref` 를 주는 일은 U-1224-23 의 do 밖(감시 갈래는 경고만)이라 손대지 않음 — 11-25 update.yml 과 같은 꼴(handover §4). 그 사이 '[감시 해결]' 글이 알림함에 두 번 갔을 수 있음(카카오톡 아님).
+- **알아 두실 것**: 이제 계산·기록 워크플로가 정말 올리지 못하면 '실패'로 보여 감시가 한 시간 안에 알립니다(지금까지는 조용히 성공). 12/26 아침부터 삼성전자 일별·알림 점검이 '· 깨우기' 이름으로 돌고, 늦게 온 GitHub 예약은 스스로 취소됩니다.
+
 ## 2026-12-24 20:49~20:54 KST · upgrade:U-1224-12 · 값 0 으로 끝난 미국 실시간 토막을 감시가 보게 — 토막 기록(rt_log.csv) 읽기
 
 - **열린 요청 1건**: U-1224-12(업그레이드 에이전트(주간), 위험 낮음, status open). 고장 요청·'모의투자 연구소' 항목 없음.
