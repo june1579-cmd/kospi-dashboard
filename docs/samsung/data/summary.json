@@ -1,7 +1,7 @@
 {
 "code": "005930",
 "name": "삼성전자",
-"built": "2026-12-25 21:18:25",
+"built": "2026-12-26 03:43:08",
 "last_date": "2026-12-24",
 "close": 183900.0,
 "vol": 12222643.0,
@@ -15,7 +15,7 @@
 "frgn_hold": 5358,
 "stkfut": 813,
 "dart": 5782,
-"news": 1162,
+"news": 1169,
 "days": 9
 },
 "first": {
@@ -27,8 +27,8 @@
 "주식선물 일별(KRX 공개 API): 삼성전자 줄 없음 — 마지막 응답 HTTP 401 {\"respMsg\":\"Unauthorized API Call\",\"respCode\":\"401\"} (data.krx.co.kr 공개 API 에서 주식선물(유가) 일별매매정보 이용신청 필요)"
 ],
 "calls": {
-"kis": 15,
-"naver": 4,
+"kis": 16,
+"naver": 3,
 "raw": 7,
 "krx": 1,
 "dart": 9
