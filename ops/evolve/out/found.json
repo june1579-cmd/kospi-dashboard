@@ -1,5 +1,5 @@
 {
- "at": "2026-12-25 16:39",
+ "at": "2026-12-26 08:41",
  "rules": 12,
  "items": [
   {
@@ -14,6 +14,12 @@
    "rule": "empty-fut-study",
    "say": "xray/results/fut/2026-12-25_day.md: '기록 파일 0개 — 아직 열리지 않은 날이나 기록 없는 날로 계산함'",
    "since": "2026-12-25 16:39"
+  },
+  {
+   "id": "empty-fut-study|xray/results/fut/2026-12-25_night.md",
+   "rule": "empty-fut-study",
+   "say": "xray/results/fut/2026-12-25_night.md: '기록 파일 0개 — 아직 열리지 않은 날이나 기록 없는 날로 계산함'",
+   "since": "2026-12-26 08:41"
   }
  ],
  "closed": [
