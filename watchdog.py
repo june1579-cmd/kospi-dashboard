@@ -140,6 +140,7 @@ RUNS = [
     dict(key='run:inbox-tool', wf='inbox-tool.yml', br='main', label='알림 경로 점검(알림함·카카오 토큰)', need=1, grace_h=0, rerun=True, repair=True, event='schedule', why='시험 글만 넣고 읽음 — 다시 돌려도 안전(같은 글은 한 번만 나감)'),
     dict(key='run:samsung-daily', wf='samsung-daily.yml', br='main', label='삼성전자 분석창 일별 수집(평일 21:17·화~토 06:57)', need=1, grace_h=0, rerun=True, repair=True, event='schedule', why='한국투자 조회 20건 안팎·KRX 로그인 없음 — 다시 돌려도 같은 날 자료를 다시 이음'),   # 2026-12-25 업그레이드 요청 U-1225-1
     dict(key='run:samsung-intraday', wf='samsung-intraday.yml', br='main', label='삼성전자 분석창 하루치 처리(관심 100칸 토막 끝)', need=1, grace_h=0, rerun=True, repair=True, why='GitHub 릴리스 기록만 읽음(한국투자·KRX 없음) — 다시 돌려도 같은 날을 다시 만듦'),   # 2026-12-25 업그레이드 요청 U-1225-1
+    dict(key='run:stocks-daily', wf='stocks-daily.yml', br='validation', label='방어종목 통합 명단 갱신(평일 20:25 요청)', need=1, grace_h=0, rerun=False, repair=True, why='KRX 로그인이 들어감 — 감시가 스스로 다시 돌리지 않음. 수리 에이전트가 KRX 줄(krx-lock)을 거쳐 한 번 다시 돌리거나, 다음 평일 20:25 요청이 이어받음'),   # 2026-12-25 업그레이드 요청 U-1225-2
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)
 #                | us_am(화~토 08:40 뒤인데 오늘 06:30 뒤 갱신 없음 — 미국 장 다음 날 아침 자료) | us_pm(화~토 16:30 뒤인데 오늘 09:00 뒤 갱신 없음 — OCC 확정)
