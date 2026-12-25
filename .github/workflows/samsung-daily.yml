@@ -9,7 +9,7 @@
 #   · 2026-12-24 사용자 요청 "화면 확인 검증, 자료 내용 확인 검증, 시안성 평가 후 개선" — 맨 끝에 samsung/verify.py 가 자료를 서로 다른 출처끼리 맞춰 보고
 #     docs/samsung/data/verify.json 에 남긴다(맞음·다름·확인 불가, 네이버 공개 화면 3건만 더 봄). 손으로 only=vf 를 주면 이것만 한다.
 name: samsung-daily
-run-name: ${{ github.event.inputs.backfill == 'yes' && format('{0} · 뒤로 채우기', github.workflow) || github.workflow }}
+run-name: ${{ format('{0}{1}{2}', github.workflow, github.event.inputs.backfill == 'yes' && ' · 뒤로 채우기' || '', github.event.inputs.slot && ' · 깨우기' || '') }}   # 2026-12-25 U-1225-1: 깨운 실행은 ' · 깨우기'
 on:
   schedule:
     - cron: '17 12 * * 1-5'   # 21:17 KST 월~금
@@ -20,6 +20,7 @@ on:
       only: {description: '골라 받기(px,inv12,invq,short,loan,credit,prog,frgn,k200,sf,sfk,dart,fin,news,ev,vf — 비우면 전부, ev = 급락·급등 공통점 계산, vf = 자료 대조만)', default: ''}
       budget: {description: '시간 예산(분)', default: '25'}
       short_history: {description: '공매도 잔고 10년치(short-history 가지)도 읽기(yes — 뒤로 채우기 때 한 번)', default: ''}
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}   # 2026-12-25 업그레이드 요청 U-1225-1
 permissions:
   contents: write
 concurrency:
@@ -33,6 +34,11 @@ jobs:
       TZ: Asia/Seoul
     steps:
       - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)   # 2026-12-25 업그레이드 요청 U-1225-1
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ops/wake/guard.py || true
       - name: 자료 가지(samsung-data) 받기
         env:
           GH_TOKEN: ${{ github.token }}
