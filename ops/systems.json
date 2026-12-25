@@ -424,7 +424,10 @@
     "why-test",
     "paper-research-why",
     "paper-research-cmp",
-    "paper-research-scalp"
+    "paper-research-scalp",
+    "paper-research-swing",
+    "paper-research-flowband",
+    "paper-research-frgn10"
    ],
    "claude_tasks": [
     "모의투자 연구소"
@@ -541,7 +544,9 @@
     "stocks-daily",
     "quality-validation",
     "quality-validation-dart",
-    "audit"
+    "audit",
+    "crit-eval",
+    "dart-fill2"
    ],
    "fresh": [
     {
