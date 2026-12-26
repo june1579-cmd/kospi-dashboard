@@ -52,16 +52,17 @@ jobs:
           [ "$PUSHED" = 1 ] || echo "::warning::감시 상태를 올리지 못함(3번 시도)"
       - name: 수리 에이전트 바로 깨우기(새로 열린 수리 요청이 있을 때만 — 2026-12-26 U-1224-24, ops/wake_repair.py)
         if: ${{ always() }}
+        timeout-minutes: 8
         env:
           REPAIR_FIRE_TOKEN: ${{ secrets.REPAIR_FIRE_TOKEN }}     # 예약 작업 '수리 에이전트'만 부를 수 있는 토큰. 없으면 아무것도 하지 않음
         run: |
-          git pull -q --rebase || true
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase || true
           python3 ops/wake_repair.py || true
           if [ -e state/repair_fire.json ]; then git add -A state/repair_fire.json; fi
           git diff --cached --quiet && exit 0
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git commit -q -m "수리 에이전트 깨움 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
-          PUSHED=0; for i in 1 2 3; do git pull -q --rebase && git push -q && PUSHED=1 && break || sleep 10; done
+          PUSHED=0; for i in 1 2 3; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && PUSHED=1 && break || sleep 10; done
           [ "$PUSHED" = 1 ] || echo "::warning::깨운 기록을 올리지 못함(3번 시도) — 다음 감시 때 같은 요청으로 한 번 더 부를 수 있음"
   notify:
     needs: check
