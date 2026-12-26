@@ -2,6 +2,54 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-26 09:49~10:00 KST · run:fo · upgrade:U-1226-1 · upgrade:U-1226-2 · upgrade:U-1226-3
+
+- **열린 요청 4건**: 고장 1건(`run:fo` 선물옵션 대시보드 갱신 — 시간 제한에 끊김) + 업그레이드 3건(모두 위험 낮음, status open, 올린 곳 업그레이드 에이전트). '모의투자 연구소' 항목 없음.
+- **먼저 본 것**: `ops/evolve/lessons.json` — git 이 응답 없이 멈추는 까닭은 없었음(L-04 는 올리기 반복의 실패 처리, 다른 꼴). U-1226-2 는 L-17 과 같은 까닭.
+
+### run:fo · 선물옵션 대시보드 갱신 시간 제한에 끊김
+- 원인: 06:37 깨우기 실행 51851713215 은 계산까지 정상(21:40:25 UTC = 06:40 KST 끝)이었고, '결과 저장(main)' 단계가 출력 없이 06:40~07:38 **58분 멈춰** 작업 시간 제한(60분)에 취소됨. 끝날 때 남은 프로세스가 git·git-remote-https — GitHub 쪽 응답이 멈춘 것을 git 이 시간 제한 없이 기다림. 코드·비밀값·KRX 문제 아님(이 실행은 KRX 로그인 없음). 그사이 06:20·07:51·09:10 예약은 깨우기 중복 정리로 취소(정상) → 웹판이 05:19 값에서 멈춤.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `.github/workflows/fo-dashboard.yml` 결과 저장(main) | `git pull --rebase -q && git push -q` — 시간 제한 없음, 단계 제한 없음(작업 60분) | `timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull/push` — 한 번에 2분, 30초 동안 1KB/s 미만이면 끊고 다음 시도로 · 단계 `timeout-minutes: 15` |
+| 같은 파일 deriv-research 올리기 두 곳(krx·open 작업) | 시간 제한 없음 | 위와 같은 git 제한(반복 횟수·쉼·경고 그대로) |
+| 계산·KRX 단계·예약·concurrency | 그대로 | 수정 없음 |
+| 같은 꼴(다른 워크플로) | 시간 제한 없는 git pull·push 75개 파일 142곳(낱말 바꿔 두 번 찾음 — `git push`·`git -c … pull`) | 수정 없음 — 많아서 `U-1226-4`(위험 낮음, 승인 대기)로 올림 · L-18 base 로 적어 둠 |
+| 화면(웹판 `docs/fo/` · claude.ai 대시보드) | 그대로 | 수정 없음(화면 코드 고장 아님) |
+| 수리 요청 `run:fo` | 열림 | 닫힘 — 감시가 09:56 스스로 지우고 '[해결] 선물옵션 대시보드 갱신 — 정상으로 돌아옴' |
+
+- 커밋: 8eaaece. 확인: actionlint 지적 0(고치기 전과 같음) · code-check 성공(51873490456) · 임시 저장소에서 같은 반복 줄 시험(올림). fo-dashboard 를 KRX 로그인 없이(krx=false) 손으로 한 번 실행 51873501540 → 성공(00:51~00:54 UTC), 결과 커밋 dd6a6ec(09:53 판), 저장 단계 몇 초.
+- 배운 점 L-18 새로 더함 · 사건 한 줄(생긴 때 06:40 → 찾은 때 08:38, 2.0시간) · 효과 확인 12/29(`ops/followups.json`). 규칙 후보(cand)는 더하지 않음 — 감시가 이미 시간 제한 끊김을 잡음.
+
+### U-1226-1 · 돈의 흐름 — 깨우기 중복 취소 뒤 한 번 더 돌아 올리기 충돌
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `.github/workflows/money.yml` build `if` | 앞 실행이 skipped 이거나 `cancelled` **이면서 event schedule** 일 때만 건너뜀 | 앞 실행이 `cancelled` 이면 event 와 상관없이 건너뜀(주석 U-1226-1·까닭) |
+| KRX 조회 단계·계산·올리기 반복·theme.yml·verdict.yml | 그대로 | 수정 없음(do 의 '하지 말 것') |
+| `ops/upgrade_queue.json` U-1226-1 | open | done(수리 에이전트) |
+- 커밋 6d1c896. 확인 ①: actionlint 지적 0 · code-check 성공(51873615618). ②③ 은 12/28(월) 실행 뒤 12/29 아침 점검. 참고: money.yml 을 고쳐 올린 것으로 money 가 push 로 한 번 돎(51873615650, 성공) — 원래 있던 동작.
+
+### U-1226-2 · samsung-daily·inbox-tool 에 actions: write 없음(HTTP 403)
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `.github/workflows/samsung-daily.yml`·`inbox-tool.yml` permissions | `contents: write` 만 | `actions: write` 한 줄씩 더함(주석 U-1226-2) |
+| `ops/evolve/lessons.json` L-17 base | inbox-tool 1 · samsung-daily 1 | 비움(`{}`) |
+| 예약·입력·concurrency·수집 단계·`ops/wake/guard.py` | 그대로 | 수정 없음 |
+| `ops/upgrade_queue.json` U-1226-2 | open | done(수리 에이전트) |
+- 커밋 aa477bf. 확인 ①: actionlint 지적 0 · code-check 성공 · `evolve.code` 로 L-17 now 0·새 지적 0. ② 는 다음 늦은 예약 때(12/29 점검).
+
+### U-1226-3 · 선물 입출강도 연구 휴장일 빈 결과
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `.github/workflows/fut-study.yml` 연구 단계 | `fx/fx_*.csv.gz` 가 하나도 없을 때만 건너뜀 | 끝에서 `study_out/flowfut.json` 의 `lines`(xray/flowfut.py 가 쓰는 줄 수)가 0 이면 '기록 0줄 — 저장 건너뜀' + `skip=1` → 결과 저장 건너뜀(칸을 못 읽으면 전처럼 저장) |
+| `xray/flowfut.py`·기준(85%)·예약·12/25 두 결과 파일·upload-artifact | 그대로 | 수정 없음(do 의 '하지 말 것') |
+| `ops/upgrade_queue.json` U-1226-3 | open | done(수리 에이전트) |
+- 커밋 fd9ad48. 확인 ①: actionlint 지적 0 · code-check 성공(51873673382) · 같은 셸 줄을 lines 0 / 1234 / 파일 없음으로 돌려 0 만 건너뜀. ②③ 은 12/29·1/2·1/3 아침 점검.
+
+- **남은 일(사용자 결정 필요, 고치지 않음)**: `U-1226-4` — 다른 워크플로 75개 파일의 git pull·push 142곳에도 같은 시간 제한을 넣을지(승인 대기). 그대로 두면 GitHub 응답이 멈출 때 그 작업이 시간 제한(15~150분)까지 붙잡힘.
+- **알아 두실 것**: 10:47 선물옵션 예약(또는 깨우기)이 평소대로 한 번 더 돌아 웹판을 다시 계산합니다.
+
 ## 2026-12-25 20:49~20:54 KST · upgrade:U-1225-3 · 업그레이드 U-1225-3 · 통합 결론
 
 - **열린 요청 1건**(업그레이드, 위험 낮음, status open, 올린 곳 예측 검증단). 고장 요청·'모의투자 연구소' 항목 없음.
