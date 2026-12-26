@@ -633,15 +633,30 @@ def main():
         print(f"10시 이후 선물 창 자료: " + ' · '.join(f"{t['name']} {len(t['days'])}일" for t in a10_doc['targets']) + f" · 실전 시작 {a10_doc['live_from']} · 그래프 {len(a10_days['days'])}일", flush=True)
     except Exception as e:
         a10_doc = a10_days = None; print('10시 이후 선물 창 자료 건너뜀:', repr(e)[:300], flush=True)
+    try:                                                     # 선물 10:00 '도움 신호 후보' 기록·채점(연구 S-1226H, 2026-12-26 사용자 요청) — 여기서 틀려도 본 계산·장부 저장은 그대로 간다
+        from paper import a10x
+        a10x_doc, a10x_state = a10x.build(X, dates, now, jload(os.path.join(ST, 'a10x.json'), {}))
+        print(f"10시 도움 신호 후보: {len(a10x_doc['cands'])}개 · 날 수 {a10x_doc['n']} · 앞으로 쌓이는 날 통과 {a10x_doc['ebh']['passed']} · 다시 계산하면 달라지는 날 {a10x_doc['redo']}", flush=True)
+        for ln_ in a10x.summary(a10x_doc): print(ln_, flush=True)
+    except Exception as e:
+        a10x_doc = a10x_state = None; print('10시 도움 신호 후보 건너뜀:', repr(e)[:300], flush=True)
+    def a10x_save(folder, tail='', st=None):
+        if a10x_doc is None: return
+        json.dump(a10x_doc, open(os.path.join(folder, f'a10x{tail}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        if st: jsave(os.path.join(st, 'a10x.json'), a10x_state)          # 12-28 부터의 날마다 부름·결과 기록(한 번 적으면 고치지 않음)
     def a10_save(folder, tail=''):
         if a10_doc is None: return
         for nm, o in (('after10', a10_doc), ('after10_days', a10_days)): json.dump(o, open(os.path.join(folder, f'{nm}{tail}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     if a_.dry:
         a10_save('/tmp', '_dry')
+        try: a10x_save('/tmp', '_dry')
+        except Exception as e: print('10시 도움 신호 후보 시험 저장 실패:', repr(e)[:200], flush=True)
         jsave(os.path.join('/tmp', 'paper_dry.json'), out); json.dump(live_doc, open(os.path.join('/tmp', 'paper_live_dry.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('시험 실행 — 저장하지 않음(/tmp/paper_dry.json)', flush=True); return 0
     jsave(os.path.join(a_.out, 'paper.json'), out); json.dump(live_doc, open(os.path.join(a_.out, 'live.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))   # 웹판 달력·종류별 성적 표(2026-12-16) — 장부 전체
     try: a10_save(a_.out)                                    # '10시 이후 선물' 창 자료(after10.json · after10_days.json)
     except Exception as e: print('10시 이후 선물 창 자료 저장 실패:', repr(e)[:200], flush=True)
+    try: a10x_save(a_.out, st=ST)                           # 선물 10:00 도움 신호 후보(a10x.json) + 기록(paper/state/a10x.json)
+    except Exception as e: print('10시 도움 신호 후보 저장 실패:', repr(e)[:200], flush=True)
     write_live(live); open(sha_p, 'w').write(sha_of() + '\n')
     if live_o or os.path.exists(LIVE_OPT): write_live(live_o, LIVE_OPT, OPT_COLS); open(sha_po, 'w').write(sha_of(LIVE_OPT) + '\n')
     jsave(os.path.join(ST, 'registry.json'), reg); jsave(os.path.join(ST, 'hist_mid.json'), {k: X.mid[k] for k in sorted(X.mid)[-400:]})
