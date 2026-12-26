@@ -1,27 +1,34 @@
 {
- "at": "2026-12-27 07:54",
- "rules": 12,
+ "at": "2026-12-27 08:55",
+ "rules": 13,
  "items": [
   {
    "id": "health-stuck|collect_05_ETF상세_122",
    "rule": "health-stuck",
-   "say": "자료 점검 '주의 수집 실패(예비 출처로 채움): 05_ETF상세_122630_KODEX 레버리지' 이 33시간째 그대로(첫 표시 12/25 22:26)",
+   "say": "자료 점검 '주의 수집 실패(예비 출처로 채움): 05_ETF상세_122630_KODEX 레버리지' 이 34시간째 그대로(첫 표시 12/25 22:26)",
    "since": "2026-12-26 22:40",
    "known": "U-1226-8"
   },
   {
    "id": "health-stuck|collect_10b_VKOSPI_K",
    "rule": "health-stuck",
-   "say": "자료 점검 '주의 수집 실패(예비 출처로 채움): 10b_VKOSPI_KRX화면' 이 33시간째 그대로(첫 표시 12/25 22:26)",
+   "say": "자료 점검 '주의 수집 실패(예비 출처로 채움): 10b_VKOSPI_KRX화면' 이 34시간째 그대로(첫 표시 12/25 22:26)",
    "since": "2026-12-26 22:40",
    "known": "U-1226-8"
   },
   {
    "id": "health-stuck|collect_pykrx",
    "rule": "health-stuck",
-   "say": "자료 점검 '오류 수집 실패: pykrx' 이 33시간째 그대로(첫 표시 12/25 22:26)",
+   "say": "자료 점검 '오류 수집 실패: pykrx' 이 34시간째 그대로(첫 표시 12/25 22:26)",
    "since": "2026-12-26 22:40",
    "known": "U-1226-8"
+  },
+  {
+   "id": "empty-samsung-verify|docs/samsung/data/verify.json",
+   "rule": "empty-samsung-verify",
+   "say": "docs/samsung/data/verify.json: '자료 대조 맞음 0 · 다름 0 · 확인 불가만 — 빈 자료로 대조함'",
+   "since": "2026-12-27 08:55",
+   "known": "U-1227-1"
   }
  ],
  "closed": [

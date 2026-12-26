@@ -1,10 +1,10 @@
 {
- "at": "2026-12-26 10:58",
- "incidents": 51,
+ "at": "2026-12-27 08:55",
+ "incidents": 52,
  "detect_h": {
-  "median": 14,
+  "median": 15.4,
   "p90": 243,
-  "n": 47,
+  "n": 48,
   "over_24h": 20
  },
  "fix_h": {
@@ -17,8 +17,8 @@
    "n": 21
   }
  },
- "again": 13,
- "slow": 30,
+ "again": 14,
+ "slow": 31,
  "slow_with_rule": 9,
  "by_week": [
   {
@@ -47,9 +47,9 @@
   },
   {
    "week": "2026-12-21",
-   "n": 16,
-   "detect_median_h": 5.0,
-   "again": 6
+   "n": 17,
+   "detect_median_h": 8.2,
+   "again": 7
   }
  ]
 }

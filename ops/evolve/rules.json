@@ -292,6 +292,18 @@
    "from": "U-1207-6 · U-1213-11 과 같은 꼴",
    "added": "2026-12-24",
    "auto": true
+  },
+  {
+   "id": "empty-samsung-verify",
+   "kind": "phrase",
+   "dir": "docs/samsung/data",
+   "name": "^verify\\.json$",
+   "find": "\"ok\":0,\"warn\":0,\"na\":[1-9]",
+   "say_word": "자료 대조 맞음 0 · 다름 0 · 확인 불가만 — 빈 자료로 대조함",
+   "say": "삼성전자 분석창 자료 대조가 빈 자료로 만들어짐(웹판이 모두 '확인 불가')",
+   "from": "U-1227-1",
+   "added": "2026-12-27",
+   "auto": true
   }
  ]
 }
