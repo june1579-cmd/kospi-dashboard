@@ -430,7 +430,7 @@ def build_live(use_api=True):
     ropen = [dict(key=x.get('key'), t=cut(x.get('label'), 90), since=x.get('since')) for x in rq.get('open', [])]
     log = rd('state/repair_log.md', '') or ''
     rlog = []
-    for m in re.finditer(r'^## (\d{4}-\d\d-\d\d \d\d:\d\d) KST · (.+)$', log, re.M):
+    for m in re.finditer(r'^## (\d{4}-\d\d-\d\d \d\d:\d\d)(?:~\d\d:\d\d)? KST · (.+)$', log, re.M):
         seg = log[m.end():m.end() + 1600]
         first = re.search(r'^- \*\*([^*]+)\*\*:?\s*(.+)$', seg, re.M)
         rlog.append(dict(at=m.group(1), t=cut(m.group(2), 140), line=cut((first.group(1) + ': ' + first.group(2)) if first else '', 170)))
@@ -439,6 +439,18 @@ def build_live(use_api=True):
     lat = rd('docs/ops/data/latest.json', {}) or {}
     ks = rd('state/kakao_sent.json', {}) or {}
     wake_a = rd('ops/wake/active.json', {}) or {}
+    # 2026-12-26 사용자 승인 U-1224-27: 진화 장치(ops/evolve)가 찾은 조용한 고장과 찾는·고치는 시간을 총괄 웹판에 보임. 파일이 없으면 칸을 싣지 않는다
+    ev = None
+    fd, ms_, sc, rf = (rd('ops/evolve/out/found.json', None), rd('ops/evolve/out/measure.json', None), rd('ops/evolve/out/score.json', None), rd('state/repair_fire.json', None))
+    if isinstance(fd, dict):
+        ev = dict(at=fd.get('at'), rules=fd.get('rules'),
+                  items=[dict(id=x.get('id'), rule=x.get('rule'), say=cut(x.get('say'), 220), since=x.get('since'), known=x.get('known'), reopen=cut(x.get('reopen'), 80) or None) for x in (fd.get('items') or [])[:30]])
+        if isinstance(ms_, dict):
+            d, fx = ms_.get('detect_h') or {}, ms_.get('fix_h') or {}
+            ev['m'] = dict(at=ms_.get('at'), n=ms_.get('incidents'), med=d.get('median'), over=d.get('over_24h'), cnt=d.get('n'), lo=(fx.get('낮음') or {}).get('median'), hi=(fx.get('높음') or {}).get('median'), again=ms_.get('again'))
+        if isinstance(sc, dict) and isinstance(sc.get('score'), dict):
+            s = sc['score']; ev['score'] = dict(at=sc.get('at'), inc=s.get('사건'), brk=s.get('망가뜨리기'), fal=s.get('정상 판에서 거짓'))
+        if isinstance(rf, dict): ev['fire'] = sorted(rf.get('log') or [])[-3:]
     out = dict(v=1, gen=NOW.strftime('%Y-%m-%d %H:%M'), gen_ts=int(NOW.timestamp() * 1000), agents=lv,
                queue=dict(counts=counts, items=qitems), repair=dict(open=ropen, log=rlog),
                upgrade=dict(at=lat.get('at'), mode=lat.get('mode'), model=lat.get('model'), headline=cut(lat.get('headline'), 300), counts=lat.get('counts'), next=lat.get('next')),
@@ -447,6 +459,7 @@ def build_live(use_api=True):
         cm = api('/commits?sha=main&per_page=40') or []
         out['commits'] = [[c['sha'][:7], kst((c.get('commit', {}).get('committer') or {}).get('date')), cut((c.get('commit', {}).get('message') or '').splitlines()[0], 110),
                            (c.get('commit', {}).get('author') or {}).get('name')] for c in cm]
+    if ev: out['evolve'] = ev
     out['api_calls'] = API_CALLS[0]
     return out
 

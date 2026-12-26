@@ -827,6 +827,20 @@ def main():
         L = ['# 감시 상태', '', f'- 바뀐 시각: {NOW:%Y-%m-%d %H:%M} KST', '']
         L += [f"- {'열림' if v.get('open') else '다시 돌리는 중'} · {v.get('label')} · {v.get('text', '')} · {v.get('since')}부터 · 재시도 {v.get('reruns', 0)}번" for k, v in sorted(st.items())] or ['- 열린 문제 없음']
         open(MD, 'w', encoding='utf-8').write('\n'.join(L) + '\n')
+    # 2026-12-26 사용자 승인 U-1224-27: 조용한 고장이 새로 걸리면 알림함 한 통(카카오톡 아님 — 종류 줄 없음). 이미 대기열 번호가 있는 것은 보내지 않고, 하루 3통까지.
+    try:
+        EN = 'state/evolve_note.json'; d0 = f'{NOW:%Y-%m-%d}'; evs = [x for x in evolve_requests() if x['key'] != 'evolve:code']
+        try: en = json.load(open(EN, encoding='utf-8'))
+        except Exception: en = {}
+        seen = [k for k in en.get('seen', []) if k in {x['key'] for x in evs}]          # 풀린 것은 잊는다(다시 걸리면 다시 알림). 수리 요청에 먼저 들어갔더라도(ops-sync) 알림은 여기서 한 번
+        fresh = [x for x in evs if x['key'] not in seen]; n = en.get('n', 0) if en.get('day') == d0 else 0
+        if fresh and n < 3:
+            msgs.append(('', f"[조용한 고장] 실행은 성공인데 값이 틀린 것 {len(fresh)}건을 새로 찾았습니다 — " + ' / '.join(x['text'].split(' — 확인·처리 순서')[0] for x in fresh[:3]) + (f' 외 {len(fresh) - 3}건' if len(fresh) > 3 else '') + ' · 수리 에이전트가 확인해 고치거나 대기열에 올립니다(총괄 웹판 대기열 칸)'))
+            seen += [x['key'] for x in fresh]; n += 1
+        new_en = {'day': d0 if n else en.get('day', d0), 'n': n, 'seen': sorted(seen)}
+        if (fresh and n) or sorted(en.get('seen', [])) != new_en['seen']:
+            os.makedirs('state', exist_ok=True); json.dump(new_en, open(EN, 'w', encoding='utf-8'), ensure_ascii=False)
+    except Exception as ex: errs.append(f'조용한 고장 알림: 확인 불가({str(ex)[:80]})')
     req_changed = write_req(st)      # 2026-11-26: 감시 상태가 그대로여도 업그레이드 요청이 바뀌면 다시 쓴다
     # 알림 글: 카카오톡 대상(첫 줄에 '!종류')을 앞에 둔다. 알림함은 긴 글도 받으므로 600자까지(카카오톡은 kakao_send.py 가 200자로 자름). 한 번에 12통까지.
     cut = lambda m: m if len(m) <= 600 else m[:599] + '…'

@@ -44,7 +44,7 @@ jobs:
         run: |
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           # 파일마다 따로 담는다(2026-12-24): 한 줄에 묶으면 아직 없는 파일 하나(watchdog_hist.json 은 첫 문제가 생길 때 만들어짐) 때문에 git add 가 통째로 실패해 상태·요청·알림 글이 저장되지 않는다
-          for f in state/watchdog.json state/watchdog_hist.json state/repair_request.json report/watchdog.md alerts/watchdog.txt; do if [ -e "$f" ]; then git add -A "$f"; fi; done
+          for f in state/watchdog.json state/watchdog_hist.json state/repair_request.json state/evolve_note.json report/watchdog.md alerts/watchdog.txt; do if [ -e "$f" ]; then git add -A "$f"; fi; done
           git diff --cached --quiet && exit 0
           git commit -q -m "감시 상태 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)

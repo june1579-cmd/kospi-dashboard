@@ -355,7 +355,7 @@
     $('n-prob-l').innerHTML = (stop.concat(late)).slice(0, 3).map(function (p) { return '<div class="nl"><span class="dot ' + p.sev + '"></span><span class="nm">' + esc(p.t) + '</span></div>'; }).join('') || '<span class="muted">지금 보이는 문제 없음</span>';
     var q = qCounts();
     $('n-q').textContent = q.appr; $('n-q').className = 'v ' + (q.appr ? 'c-late' : '');
-    $('n-q-l').innerHTML = '승인 대기 <b>' + q.appr + '</b> · 처리 대기 <b>' + q.todo + '</b>' + (q.prog ? ' · 진행 중 <b>' + q.prog + '</b>' : '') + '<br>수리 요청 열림 <b>' + q.open + '</b>';
+    $('n-q-l').innerHTML = '승인 대기 <b>' + q.appr + '</b> · 처리 대기 <b>' + q.todo + '</b>' + (q.prog ? ' · 진행 중 <b>' + q.prog + '</b>' : '') + '<br>수리 요청 열림 <b>' + q.open + '</b>' + (S.live && S.live.evolve ? ' · 조용한 고장 <b>' + evNew().length + '</b>' : '');
   }
   function isNoisy(w) { return w.crons.some(function (c) { var f = c.split(/\s+/); return f[1] === '*'; }); }
   function evName(e) { return e.k === 'ct' ? e.task.name.replace(/\(Fable 사용량 한도 시 Opus 5\.5\)/, '') + ' (Claude)' : (e.w.do ? e.w.name + ' — ' + e.w.do : e.w.name); }
@@ -448,6 +448,21 @@
         esc(s.txt || '아직 실행 기록 없음') + (s.note ? ' — ' + esc(s.note) : '') + '</div>' + sf + '</div><div class="ar2">' + (s.next ? '다음 ' + mdhm(s.next) + '<br>' + until(s.next) : esc(a.sched || '')) + '</div></div>';
     }).join('');
   }
+  // 2026-12-26 사용자 승인 U-1224-27: 조용한 고장(실행은 성공인데 값이 틀린 것 — 진화 장치 ops/evolve 가 한 시간마다 찾음)과 찾는·고치는 시간. 읽기만 한다.
+  function evNew() { var E = S.live && S.live.evolve; return E ? (E.items || []).filter(function (x) { return !x.known; }) : []; }
+  function evolveBox() {
+    var E = S.live && S.live.evolve; if (!E) return '';
+    var it = E.items || [], nw = evNew(), m = E.m, sc = E.score, fr = function (a) { return a ? a[0] + '/' + a[1] : '확인 불가'; };
+    var rows = it.map(function (x) {
+      return '<span class="tm">' + esc(mdhm(parseKst(x.since))) + '부터</span><span>' + esc(x.say) + (x.reopen ? ' <b>— ' + esc(x.reopen) + '</b>' : '') + '</span><span class="muted">' + (x.known ? esc(x.known) : '확인 전') + '</span>';
+    }).join('');
+    return '<h3 style="margin-top:12px">조용한 고장 <small>실행은 성공인데 값이 틀린 것 · 규칙 ' + esc(E.rules == null ? '–' : E.rules) + '개가 한 시간마다 봄 · ' + esc(E.at || '') + ' 기준</small></h3>' +
+      (it.length ? '<div class="rl">' + rows + '</div>' : '<div class="muted" style="font-size:12.5px">걸린 것 없음</div>') +
+      (nw.length ? '<div class="hint">확인 전 ' + nw.length + '건은 수리 에이전트가 맞는지 보고 고치거나 대기열에 올립니다.</div>' : '') +
+      (m ? '<div class="muted" style="font-size:12.5px;margin-top:6px">고장을 찾는 시간 가운데 값 <b>' + esc(m.med == null ? '확인 불가' : m.med + '시간') + '</b> · 하루를 넘긴 것 ' + esc(m.over) + '/' + esc(m.cnt) + '건 · 고치는 시간 위험 낮음 ' + esc(m.lo == null ? '확인 불가' : m.lo + '시간') + ' · 높음 ' + esc(m.hi == null ? '확인 불가' : m.hi + '시간') + '(승인 기다림 포함) · 같은 까닭 되풀이 ' + esc(m.again) + '건' +
+        (sc ? '<br>규칙 시험(지난 사건 다시 풀기 ' + esc(sc.at || '') + '): 사건 ' + fr(sc.inc) + ' · 일부러 망가뜨린 판 ' + fr(sc.brk) + ' · 정상 판 헛걸림 ' + fr(sc.fal) : '') +
+        (E.fire && E.fire.length ? '<br>수리 에이전트를 바로 깨운 최근 시각: ' + E.fire.map(esc).join(' · ') : '') + '</div>' : '');
+  }
   function orderOf(it) { var m = /처리 순서 (\d+)/.exec(it.do || ''); return m ? +m[1] : 999; }
   function paintQueue() {
     var Q = (S.live && S.live.queue && S.live.queue.items) || [], groups = {
@@ -475,8 +490,8 @@
       }).join('') + (xs.length > lim ? '<button class="chip" data-qmore="1" style="margin-top:2px">' + (xs.length - lim) + '건 더 보기</button>' : (UI.qAll && xs.length > 6 ? '<button class="chip" data-qmore="0" style="margin-top:2px">줄이기</button>' : '')) : '<div class="empty">해당하는 요청이 없습니다.</div>');
     var R = (S.live && S.live.repair) || { open: [], log: [] };
     $('repair-box').innerHTML = '<h3 style="margin-top:12px">수리 요청 <small>감시·대기열이 연 것 ' + R.open.length + '건 · 최근 수리 기록</small></h3>' +
-      (R.open.length ? '<div class="chipl" style="margin-bottom:6px">' + R.open.slice(0, 14).map(function (o) { return '<span class="mini" title="' + esc(o.t) + '">' + esc(String(o.key).replace('upgrade:', '')) + '</span>'; }).join('') + (R.open.length > 14 ? '<span class="mini">외 ' + (R.open.length - 14) + '</span>' : '') + '</div>' : '<div class="muted" style="font-size:12.5px">열린 수리 요청 없음</div>') +
-      (R.log || []).slice(0, 3).map(function (l) { return '<div class="rlog"><b>' + esc(l.at.slice(5)) + '</b> ' + esc(l.t) + (l.line ? '<br>' + esc(l.line) : '') + '</div>'; }).join('');
+      (R.open.length ? '<div class="chipl" style="margin-bottom:6px">' + R.open.slice(0, 14).map(function (o) { return '<span class="mini" title="' + esc(o.t) + '">' + esc(String(o.key).replace('upgrade:', '').replace(/^evolve:[^|]*\|.*\/([^\/]+)$/, '조용한 고장 $1').replace(/^evolve:code$/, '코드 검사')) + '</span>'; }).join('') + (R.open.length > 14 ? '<span class="mini">외 ' + (R.open.length - 14) + '</span>' : '') + '</div>' : '<div class="muted" style="font-size:12.5px">열린 수리 요청 없음</div>') +
+      (R.log || []).slice(0, 3).map(function (l) { return '<div class="rlog"><b>' + esc(l.at.slice(5)) + '</b> ' + esc(l.t) + (l.line ? '<br>' + esc(l.line) : '') + '</div>'; }).join('') + evolveBox();
   }
 
   // ───── 일정표
