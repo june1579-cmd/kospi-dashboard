@@ -21,6 +21,7 @@ on:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}   # 2026-12-25 업그레이드 요청 U-1225-1
 permissions:
   contents: write
+  actions: write   # 2026-12-26 U-1226-2 — guard.py 가 늦게 온 예약 실행을 취소하려면 필요(없으면 HTTP 403)
 jobs:
   run:
     runs-on: ubuntu-latest

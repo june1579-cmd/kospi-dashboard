@@ -364,10 +364,7 @@
     "multi": true,
     "not": "actions:\\s*write"
    },
-   "base": {
-    ".github/workflows/inbox-tool.yml": 1,
-    ".github/workflows/samsung-daily.yml": 1
-   },
+   "base": {},
    "ok_note": "두 곳은 U-1226-2 로 대기열에 올림 — 고치면 base 를 지움",
    "added": "2026-12-26",
    "by": "업그레이드 에이전트(매일)",
