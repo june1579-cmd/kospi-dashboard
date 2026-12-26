@@ -1,0 +1,52 @@
+name: paper-research-exit10
+# 2026-12-26 연구소 S-1224 덧붙임 11(선물 10:00 매매 뒤 나오는 방식 견줌 — 종가 · 3번 기법 · 7번 기법 — 사용자 요청). 이 시험 가지(paper-research-1224)에 올릴 때만 돈다.
+# 읽기만 함 — 한국투자·KRX·카카오·비밀값 없음, 장부·설정·웹판을 바꾸지 않음. 결과는 실행 결과물로만.
+on:
+  push:
+    branches: [paper-research-1224]
+    paths: ['paper/research/exit10_1224.py', '.github/workflows/paper-research-exit10.yml']
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TZ: Asia/Seoul
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: reach-bars
+          path: _rbars
+          sparse-checkout: |
+            bars/fut
+      - uses: actions/checkout@v4
+        with:
+          ref: intraday-flow
+          path: _flow
+          sparse-checkout: |
+            flow/2026-11
+            flow/2026-12
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: _main
+          sparse-checkout: |
+            paper
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q pandas==3.0.5 numpy==2.5.3
+      - name: S-1224 덧붙임 11 — 10:00 매매 뒤 나오는 방식 견줌
+        run: |
+          mkdir -p /tmp/research
+          python paper/research/exit10_1224.py --rbars _rbars --flow _flow --rules _main/paper/rules.json --last 2026-12-24 --out /tmp/research > /tmp/research/log_exit10.txt
+          tail -25 /tmp/research/log_exit10.txt
+          sha256sum /tmp/research/* | tee /tmp/research/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-research-exit10
+          path: /tmp/research/
+          retention-days: 30
