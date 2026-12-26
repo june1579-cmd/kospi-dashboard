@@ -109,7 +109,8 @@ jobs:
           git add -A deriv/data deriv/out || true
           git commit -q -m "선물옵션 대시보드용 KRX 이어받기 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || echo "변경 없음"
           # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
-          PUSHED=0; for i in 1 2 3; do git pull --rebase -q origin deriv-research && git push -q origin HEAD:deriv-research && PUSHED=1 && break || sleep 10; done
+          # 2026-12-26 수리(run:fo, 실행 51851713215): 올리기가 응답 없이 58분 멈춰 작업 시간 제한(60분)에 끊김 — git 한 번에 120초·30초 동안 1KB/s 미만이면 끊고 다음 시도로
+          PUSHED=0; for i in 1 2 3; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull --rebase -q origin deriv-research && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:deriv-research && PUSHED=1 && break || sleep 10; done
           [ "$PUSHED" = 1 ] || echo "::warning::선물옵션 KRX 이어받기(deriv-research 가지)를 올리지 못함(3번 시도)"
   open:
     # 2026-12-07: KRX 공개 API(인증키, 로그인 아님) — D일 옵션 행사가별·선물 근월물 확정값은 D+1 아침에 열린다. 받을 날이 없으면 몇 초 만에 끝남.
@@ -149,7 +150,8 @@ jobs:
           git add -A deriv/data deriv/out || true
           git commit -q -m "선물옵션: KRX 공개 API 확정값 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
           # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
-          PUSHED=0; for i in 1 2 3 4; do git pull --rebase -q origin deriv-research && git push -q origin HEAD:deriv-research && PUSHED=1 && break || sleep 15; done
+          # 2026-12-26 수리(run:fo, 실행 51851713215): 올리기가 응답 없이 58분 멈춰 작업 시간 제한(60분)에 끊김 — git 한 번에 120초·30초 동안 1KB/s 미만이면 끊고 다음 시도로
+          PUSHED=0; for i in 1 2 3 4; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull --rebase -q origin deriv-research && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:deriv-research && PUSHED=1 && break || sleep 15; done
           [ "$PUSHED" = 1 ] || echo "::warning::선물옵션 KRX 공개 API 확정값(deriv-research 가지)을 올리지 못함(4번 시도)"
   build:
     needs: [krx, open]
@@ -210,10 +212,12 @@ jobs:
       - name: 지표·방향 확률 계산 → 웹판 자료(docs/fo/data)
         run: if [ -f fo/build.py ]; then python fo/build.py --deriv _deriv/deriv/data --optlive _optlive; else echo "build.py 없음 — 수집만"; fi
       - name: 결과 저장(main)
+        timeout-minutes: 15   # 2026-12-26 수리(run:fo): 멈춰도 작업 전체(60분)를 잡아먹지 않게
         run: |
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A fo/data; [ -d docs/fo ] && git add -A docs/fo
           git commit -q -m "선물옵션 대시보드 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
           # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
-          PUSHED=0; for i in 1 2 3; do git pull --rebase -q && git push -q && PUSHED=1 && break || sleep 10; done
+          # 2026-12-26 수리(run:fo, 실행 51851713215): 올리기가 응답 없이 58분 멈춰 작업 시간 제한(60분)에 끊김 — git 한 번에 120초·30초 동안 1KB/s 미만이면 끊고 다음 시도로
+          PUSHED=0; for i in 1 2 3; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull --rebase -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && PUSHED=1 && break || sleep 10; done
           [ "$PUSHED" = 1 ] || echo "::warning::선물옵션 대시보드(main)를 올리지 못함(3번 시도)"
