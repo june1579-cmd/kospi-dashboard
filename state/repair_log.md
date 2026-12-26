@@ -2,6 +2,38 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-26 10:27~10:28 KST · evolve:empty-fut-study(2건, reopen) · evolve:code · 조용한 고장·코드 검사
+
+- **열린 요청 3건**: 진화 장치 `empty-fut-study` reopen 2건("U-1226-3 은 끝났다고 적혔는데 아직 걸림" — 12/25 낮·밤 결과) + 코드 검사 새로 생긴 곳 2(L-18).
+- **먼저 본 것**: `ops/evolve/lessons.json` — 같은 까닭(고친 뒤에도 옛 결과 파일이 남아 규칙이 다시 잡음)은 없었음. reopen 을 맨 먼저 봄.
+
+### evolve:empty-fut-study · 12/25 빈 선물 입출강도 결과(낮·밤) — reopen
+- 맞음·거짓: **맞음**(두 파일 `xray/results/fut/2026-12-25_day.md`·`_night.md` 는 실제로 '기록 파일 0개 · 쓰는 줄 0').
+- 원인: U-1226-3 고침(fd9ad48, 09:52 KST)은 **앞으로의 실행**에만 듣는다 — `fut-study.yml` '연구' 단계 끝에서 `study_out/flowfut.json` 의 `lines`(xray/flowfut.py 326행이 씀, 확인)가 0 이면 저장 건너뜀. 두 파일은 고침 전(255674f 12/25 16:28 · c54c39f 12/26 08:24)에 저장됐고, U-1226-3 이 '지우기는 위험 높음 — 그대로 둠'으로 남겨 둠 → 규칙이 같은 두 파일을 다시 잡아 대기열 번호가 done 이 되자 reopen. 고침이 안 들은 것이 아님(고침 뒤 새 빈 파일 없음).
+- 지우기는 UPGRADE_AGENT.md 4절 위험 **높음** → 고치지 않고 대기열에 올림.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `xray/results/fut/2026-12-25_day.md`·`_night.md` | 기록 0줄 결과 2개 | 그대로 — 지우기는 위험 높음, `U-1226-5`(needs_approval, 추천 승인)로 올림 |
+| `.github/workflows/fut-study.yml`·`xray/flowfut.py` | U-1226-3 고침 들어 있음 | 수정 없음(고침 확인만) |
+| `ops/evolve/known.json` | 두 id → `U-1226-3`(done → reopen) | 두 id 에 `U-1226-5` 줄을 **옛 줄 앞에** 더함(`known()` 이 같은 id 의 첫 줄을 씀 — 뒤에 붙이면 계속 reopen). 옛 줄은 그대로 둠. 같은 함수로 시험: 두 항목 `known: U-1226-5` |
+| `ops/evolve/feedback.json` | — | `empty-fut-study` 맞음 한 줄 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+| 수리 요청 `evolve:empty-fut-study|…` 2건 | 열림 | 다음 진화 장치·감시 때 '이미 아는 것(U-1226-5)'으로 빠질 것 |
+
+### evolve:code · 배운 점 L-18 꼴이 새로 생긴 곳 2
+- 맞음·거짓: **맞음** — 10:19 코드 검사가 `ops-sync.yml:49`·`watchdog.yml:94`(수리 에이전트 바로 깨우기 단계, 46c4f30 로 새로 생김)의 시간 제한 없는 git pull·push 를 잡음.
+- 원인·조치: 이 회차 전에 이미 고쳐짐 — 973deee(10:20, 대화 세션)가 두 단계의 git 에 `timeout 120 … lowSpeed` 와 `timeout-minutes` 를 넣음. 10:21 코드 검사 `new []`·`errors []`. 이 회차는 고친 것 없음(확인만).
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `ops-sync.yml`·`watchdog.yml` 깨우기 단계 | (973deee 로 이미 고쳐짐) | 수정 없음 |
+| `ops/evolve/out/code.json` | 10:19 new 2 | 10:21 new 0 · errors 0(손대지 않음) |
+| 수리 요청 `evolve:code` | 열림 | 다음 감시 때 스스로 빠질 것(code.json 이 비어 있음) |
+
+- 고친 뒤 셋: 고친 코드가 없어 같은 꼴 찾기·배운 점·규칙 후보는 하지 않음. 
+- **남은 일(사용자 결정 필요)**: U-1226-5(빈 두 파일 지우기, 추천 승인) · U-1226-4(git 시간 제한 75개 파일, 그대로 승인 대기).
+
 ## 2026-12-26 09:49~10:00 KST · run:fo · upgrade:U-1226-1 · upgrade:U-1226-2 · upgrade:U-1226-3
 
 - **열린 요청 4건**: 고장 1건(`run:fo` 선물옵션 대시보드 갱신 — 시간 제한에 끊김) + 업그레이드 3건(모두 위험 낮음, status open, 올린 곳 업그레이드 에이전트). '모의투자 연구소' 항목 없음.
