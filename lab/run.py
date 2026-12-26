@@ -10,6 +10,7 @@ GitHub Actions(lab-ledger)에서만 돈다. Claude 를 쓰지 않는다. 숫자�
   4 수집 재기(갈래 2) : 그날 실시간 기록의 끊김·늦은 시작·일찍 끝남(lab/rt_speed.py)
   5 진단       : 약한 곳과 연구 과제 후보를 여섯 갈래로 나눠 적는다
   6 자기 성적표 : 연구소가 쓸모 있는지 — 넘긴 일의 처리·고친 뒤 10거래일 전후·실험 판정·찾은 문제 종류(lab/selfscore.py — 잠금, 2026-12-10)
+  (2026-12-26 2단계: 이 파일 등 연구소 계산 코드를 고친 실험 가지는 전후 시험을 통과하면 스스로 반영되고, 탈이 나면 되돌려진다 — lab/promote.py)
 
   python3 lab/run.py --prev _ld --rt _rt --out _out --web docs/research/data/lab.json [--date 2026-12-07]
   python3 lab/run.py --dry          (시험 문이 쓰는 시운전 — 아무 데도 쓰지 않는다)
