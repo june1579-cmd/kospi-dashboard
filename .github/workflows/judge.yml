@@ -94,11 +94,11 @@ jobs:
           git diff --cached --name-only | grep -q '^alerts/judge.txt$' && echo "alert=1" >> "$GITHUB_OUTPUT" || true
           git commit -q -m "예측 검증 $(date '+%Y-%m-%d %H:%M')"
           # 2026-12-21 업그레이드 요청 U-1221-1: 4번 다 실패해도 '성공'으로 끝나던 반복 — 멈춘 rebase 는 되돌리고 4번 다 안 되면 실패로 끝냄
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::예측 검증 결과를 올리지 못함'; exit 1
+          for i in 1 2 3 4; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::예측 검증 결과를 올리지 못함'; exit 1
       - name: 시험 가지 정리(설치 때 쓴 judge-dev — 지워진 뒤에는 아무 일도 하지 않음)
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
-        run: for b in judge-dev aci-study; do git ls-remote --exit-code --heads origin $b >/dev/null 2>&1 && git push -q origin --delete $b || true; done
+        run: for b in judge-dev aci-study; do git ls-remote --exit-code --heads origin $b >/dev/null 2>&1 && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin --delete $b || true; done
   notify:
     needs: run
     if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || needs.run.outputs.alert == '1') }}
@@ -118,9 +118,9 @@ jobs:
           KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
         run: |
-          git pull -q --rebase || true
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase || true
           if [ -s alerts/judge.txt ]; then
             python kakao_send.py --file alerts/judge.txt --link "https://june1579-cmd.github.io/kospi-dashboard/judge/" --button "예측 검증 열기" || echo "카카오톡 발송 실패(위 로그 참고)"
             git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-            git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+            git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true
           fi

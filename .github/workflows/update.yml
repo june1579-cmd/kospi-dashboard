@@ -107,8 +107,8 @@ jobs:
           # 2026-11-25 수리: 한 번만 시도하면 받는 사이 다른 워크플로가 먼저 올렸을 때 결과를 통째로 잃는다(11/25 07:39 실행 45502788284) — 4번까지 다시 시도(ai-board 와 같은 방식)
           ok=0
           for i in 1 2 3 4; do
-            git pull --rebase -q || git rebase --abort 2>/dev/null || true    # 받기가 안 돼도(전과 같이) push 를 해 본다. 충돌로 멈춘 rebase 는 되돌려 가지 위로 돌아온다
-            if git push -q; then ok=1; break; fi
+            timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull --rebase -q || git rebase --abort 2>/dev/null || true    # 받기가 안 돼도(전과 같이) push 를 해 본다. 충돌로 멈춘 rebase 는 되돌려 가지 위로 돌아온다
+            if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q; then ok=1; break; fi
             sleep $((i * 5))
           done
           [ "$ok" = 1 ] || { echo "저장 실패: 4번 시도해도 push 하지 못함"; exit 1; }
@@ -121,7 +121,7 @@ jobs:
         run: |
           if [ -s report/kakao.txt ]; then
             python kakao_send.py --file report/kakao.txt || echo "카카오톡 발송 실패(위 로그 참고)"
-            git add -A state && git commit -m "카카오 토큰 연장" -q && git push -q || true
+            git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true
           fi
       - name: 보고문 요약
         run: cat report/latest.md | head -40

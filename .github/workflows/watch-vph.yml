@@ -80,6 +80,6 @@ jobs:
           for i in 1 2 3 4; do
             git fetch -q origin main && git reset -q --hard origin/main && mkdir -p docs/watch/data/vph && cp "$RUNNER_TEMP"/vph/*.json docs/watch/data/vph/
             git add docs/watch/data/vph; git commit -q -m "관심 100칸: 매물대·세력 체결 날짜별 기록 $(date '+%F %H:%M')" || exit 0
-            git push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
+            timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
           done
           echo "::warning::날짜별 기록을 main 에 못 올림"

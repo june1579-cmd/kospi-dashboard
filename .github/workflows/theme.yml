@@ -39,14 +39,14 @@ jobs:
           cd _td; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A .; git commit -q -m "테마 강세 일봉 잇기 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
           # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복 — 결과 저장(main) 단계는 그대로 돌고, 맨 끝 단계가 실패로 표시
-          PUSHED=0; for i in 1 2 3; do if git pull -q --rebase origin theme-data; then git push -q origin HEAD:theme-data && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
+          PUSHED=0; for i in 1 2 3; do if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin theme-data; then timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:theme-data && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
           [ "$PUSHED" = 1 ] || { echo "::error::테마 강세 일봉 잇기(theme-data 가지)를 올리지 못함(3번 시도)"; echo "PUSH_FAIL=1" >> "$GITHUB_ENV"; }
       - name: 결과 저장(main) — 바뀐 것이 있을 때만
         run: |
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A docs/theme/data; if [ -f theme/data/base.json ]; then git add theme/data/base.json; fi
           git commit -q -m "테마 강세 통계 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
-          PUSHED=0; for i in 1 2 3; do if git pull --rebase -q; then git push -q && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
+          PUSHED=0; for i in 1 2 3; do if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull --rebase -q; then timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
           [ "$PUSHED" = 1 ] || { echo "::error::테마 강세 통계(main)를 올리지 못함(3번 시도)"; exit 1; }
       - name: 앞 단계 올리기 실패면 실패로 표시   # 2026-12-25 업그레이드 요청 U-1224-23
         if: ${{ !cancelled() && env.PUSH_FAIL == '1' }}

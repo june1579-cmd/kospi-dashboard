@@ -84,7 +84,7 @@ jobs:
           for i in 1 2 3 4; do
             git fetch -q origin main && git reset -q --hard origin/main && mkdir -p docs/watch/data/fh && cp "$RUNNER_TEMP"/fh/*.json docs/watch/data/fh/
             git add docs/watch/data/fh; git commit -q -m "관심 100칸: 입출강도 맞힘 점수 $DAYS ($(date '+%F %H:%M'))" || exit 0
-            git push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
+            timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
           done
           echo "::warning::맞힘 점수를 main 에 못 올림"
       - name: 날짜별 추이·최다 거래가 된 때 다시 계산(입출·세력·체결강도 1분 — xray/fxfill.py)
@@ -103,6 +103,6 @@ jobs:
             python xray/fxfill.py --apply "$RUNNER_TEMP/fx.json"
             [ -z "$(git status --porcelain -- docs/watch/data/vph)" ] && { echo "바뀐 것 없음"; exit 0; }
             git add docs/watch/data/vph; git commit -q -m "관심 100칸: 날짜별 추이 다시 계산 $DAYS ($(date '+%F %H:%M'))" || exit 0
-            git push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
+            timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep 10
           done
           echo "::warning::날짜별 추이를 main 에 못 올림"

@@ -42,4 +42,4 @@ jobs:
           [ -s /tmp/kis_notify.txt ] || echo "[KIS 연결] 시험이 중간에 멈춤 — Actions 로그 확인" > /tmp/kis_notify.txt
           python kakao_send.py --file /tmp/kis_notify.txt || echo "카카오톡 발송 실패(위 로그 참고)"
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true

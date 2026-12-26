@@ -85,6 +85,6 @@ jobs:
           cd _ld; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A bars; git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "그날 1분봉 묶음 $(date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3 4 5; do git pull -q --rebase origin lead-data && git push -q origin HEAD:lead-data && P=1 && break || sleep 8; done
+          for i in 1 2 3 4 5; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin lead-data && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:lead-data && P=1 && break || sleep 8; done
           # 20:33 정기 lead 계산보다 늦게 올렸으면 한 번 더 돌려 그날 저녁에 반영(2026-12-14)
           if [ "${P:-0}" = 1 ] && [ "$(date +%H%M)" -ge 2030 ]; then gh workflow run lead.yml -R ${{ github.repository }} && echo "lead 다시 계산 요청" || echo "lead 요청 실패 — 다음 날 20:33 에 반영"; fi

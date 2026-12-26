@@ -37,7 +37,7 @@ jobs:
           git add report/signal_audit.md report/signal_audit.json
           git commit -q -m "신호 검증 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || echo "변경 없음"
           # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복
-          PUSHED=0; for i in 1 2 3; do if git pull -q --rebase; then git push -q && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
+          PUSHED=0; for i in 1 2 3; do if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase; then timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
           [ "$PUSHED" = 1 ] || { echo "::error::신호 검증을 올리지 못함(3번 시도)"; exit 1; }
   lists:
     needs: signals
@@ -60,11 +60,11 @@ jobs:
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           cd _val && git add research/validation/result && (git commit -q -m "명단 검증 결과 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || echo "변경 없음")
           # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복 — 두 가지 모두 올려 본 뒤 하나라도 못 올렸으면 실패
-          PV=0; for i in 1 2 3; do if git pull -q --rebase origin validation; then git push -q origin HEAD:validation && PV=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
+          PV=0; for i in 1 2 3; do if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin validation; then timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:validation && PV=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
           [ "$PV" = 1 ] || echo "::error::명단 검증 결과(validation 가지)를 올리지 못함(3번 시도)"
           cd .. && cp _val/research/validation/result/random_check.md report/list_audit.md && cp _val/research/validation/result/random_check.json report/list_audit.json
           git add report/list_audit.md report/list_audit.json && (git commit -q -m "명단 검증 보고 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || echo "변경 없음")
-          PUSHED=0; for i in 1 2 3; do if git pull -q --rebase; then git push -q && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
+          PUSHED=0; for i in 1 2 3; do if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase; then timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
           [ "$PUSHED" = 1 ] || echo "::error::명단 검증 보고(main)를 올리지 못함(3번 시도)"
           [ "$PUSHED" = 1 ] && [ "$PV" = 1 ] || exit 1
   notify:
@@ -91,4 +91,4 @@ jobs:
         run: |
           python kakao_send.py --file alerts/audit.txt || echo "카카오톡 발송 실패(위 로그 참고)"
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add -A state alerts/audit.txt && git commit -m "검증 알림" -q && git pull -q --rebase && git push -q || true
+          git add -A state alerts/audit.txt && git commit -m "검증 알림" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true

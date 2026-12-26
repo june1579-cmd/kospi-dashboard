@@ -29,7 +29,7 @@ jobs:
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          git pull -q --rebase || true     # 줄 서 있는 동안 토큰이 연장됐을 수 있다
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase || true     # 줄 서 있는 동안 토큰이 연장됐을 수 있다
           # 알림 글이 언제 올라왔나(GitHub 에 물어봄 — 못 읽으면 방금 것으로 보고 보낸다)
           T=$(gh api "repos/${{ github.repository }}/commits?path=alerts/usx.txt&per_page=1" --jq '.[0].commit.committer.date' 2>/dev/null || true)
           AGE=0; [ -n "$T" ] && AGE=$(( $(date +%s) - $(date -d "$T" +%s) ))
@@ -38,7 +38,7 @@ jobs:
           elif [ -s alerts/usx.txt ]; then
             python kakao_send.py --file alerts/usx.txt --link "https://june1579-cmd.github.io/kospi-dashboard/ai/" || { echo "카카오톡 발송 실패(위 로그 참고)"; FAIL=1; }
             git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-            git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+            git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true
             [ -z "$FAIL" ] || exit 1
           else
             echo "보낼 글 없음"

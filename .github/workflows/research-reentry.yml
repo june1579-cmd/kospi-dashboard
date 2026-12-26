@@ -21,4 +21,4 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git worktree add -q --detach rw && cd rw && git checkout -q --orphan reentry-wait && git rm -rfq . >/dev/null
           cp /tmp/rw/* . && git add -A && git commit -q -m "재진입 기다리는 날 검증 결과 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
-          git push -q -f origin HEAD:reentry-wait
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q -f origin HEAD:reentry-wait

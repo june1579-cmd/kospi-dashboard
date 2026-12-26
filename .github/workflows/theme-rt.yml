@@ -94,6 +94,6 @@ jobs:
             [ -f "../_out/${D}_pred.csv.gz" ] && python ../theme/rt.py --merge "../_out/${D}_pred.csv.gz" "pred/${D}.csv.gz" t,gid
             [ -f "../_out/${D}_eod.csv" ] && mkdir -p eod && cp "../_out/${D}_eod.csv" "eod/${D}.csv"
             git add -A .; git commit -q -m "테마 강세 5분 기록 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
-            git push -q origin HEAD:theme-data && PUSHED=1 && break || sleep 10
+            timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:theme-data && PUSHED=1 && break || sleep 10
           done
           [ "$PUSHED" = 1 ] || echo "::warning::테마 강세 5분 기록(theme-data 가지)을 올리지 못함(3번 시도)"

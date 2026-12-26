@@ -57,7 +57,7 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A uswalls
           git commit -q -m "미국 옵션 아침 추정 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; sleep 10; done; exit 1
+          for i in 1 2 3 4; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && exit 0; sleep 10; done; exit 1
       - name: 07:40 KST 까지 기다리기
         if: ${{ success() && (github.event_name == 'schedule' || github.event.inputs.slot || github.event.inputs.wait == 'true') }}
         run: |
@@ -92,7 +92,7 @@ jobs:
       - run: pip install -q requests cryptography
       - name: 보낼 글 고르기(성공 = 전날 비교·흐름 / 실패 = 실패 알림)
         run: |
-          git pull -q --rebase || true
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase || true
           R="${{ needs.calc.outputs.result }}"
           if [ "${{ needs.calc.result }}" = "success" ] && [ -s uswalls/kakao.txt ]; then
             cp uswalls/kakao.txt /tmp/msg.txt
@@ -119,4 +119,4 @@ jobs:
         if: always()
         run: |
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true

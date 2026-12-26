@@ -78,8 +78,8 @@ jobs:
           save || { echo "변경 없음"; exit 0; }
           B=""; [ -d _bars/bars ] && B="--bars _bars"; F=""; [ -d _flow/flow ] && F="--flow _flow"
           for i in 1 2 3 4; do
-            if git pull --rebase -q origin main; then
-              git push -q origin HEAD:main && { echo "올림"; exit 0; }
+            if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull --rebase -q origin main; then
+              timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && { echo "올림"; exit 0; }
               sleep $((i * 3)); continue
             fi
             echo "다른 실행이 먼저 올려 충돌 — 최신 main 위에서 다시 계산($i)"

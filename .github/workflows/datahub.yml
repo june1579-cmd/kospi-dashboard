@@ -60,7 +60,7 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add status.json cache.json README.md
           git commit -q -m "자료 수집 현황 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:datahub-data
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:datahub-data
           echo "올림: datahub-data $(TZ=Asia/Seoul date '+%H:%M:%S')"
       - name: 하루 한 번 main 의 예비 사본 갱신(웹판이 가지를 못 읽을 때 쓰는 값)
         run: |
@@ -71,7 +71,7 @@ jobs:
             cp "$RUNNER_TEMP/dh/status.json" docs/datahub/data/status.json
             git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
             git add docs/datahub/data/status.json
-            git commit -q -m "자료 수집 현황 예비 사본 $NEW" && git pull -q --rebase && git push -q || echo "예비 사본 올리기 건너뜀"
+            git commit -q -m "자료 수집 현황 예비 사본 $NEW" && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || echo "예비 사본 올리기 건너뜀"
           else
             echo "예비 사본은 그대로($OLD)"
           fi

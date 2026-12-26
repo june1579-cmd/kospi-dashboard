@@ -34,7 +34,7 @@ jobs:
           KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
         run: |
-          git pull -q --rebase || true     # 줄 서 있는 동안 토큰이 연장됐을 수 있다
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase || true     # 줄 서 있는 동안 토큰이 연장됐을 수 있다
           printf '%s' "$MSG" > /tmp/watch_msg.txt
           NOW=$(date +%s); AGE=0; case "$AT" in ''|*[!0-9]*) ;; *) AGE=$(( NOW - AT ));; esac
           if [ ! -s /tmp/watch_msg.txt ]; then echo "보낼 글 없음"; exit 0; fi
@@ -48,5 +48,5 @@ jobs:
           fi
           python kakao_send.py --file /tmp/watch_msg.txt --kind hit --link "https://kospi-web.june1579.workers.dev/kospi-dashboard/watch/" || { echo "발송 실패(위 로그 참고)"; FAIL=1; }
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true
           [ -z "$FAIL" ] || exit 1

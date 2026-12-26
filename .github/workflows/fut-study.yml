@@ -96,7 +96,7 @@ jobs:
           git add "xray/results/fut/${DAY}_${SS}.md"
           if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
           git commit -q -m "선물 입출강도 1초~3분 연구 결과 ${DAY} ${SS}(xray/flowfut.py — 2026-12-16 사용자 '선물 입출강도')"
-          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep $((i * 8)); done
+          for i in 1 2 3 4 5; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin main && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && { echo "올림"; exit 0; } || sleep $((i * 8)); done
           echo "::warning::결과 md 를 저장소에 못 올림(작업 결과물에는 있음)"
       - uses: actions/upload-artifact@v4
         if: always()

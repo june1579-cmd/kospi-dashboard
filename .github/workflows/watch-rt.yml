@@ -85,7 +85,7 @@ jobs:
           PUSHED=0; for i in 1 2 3; do
             git fetch -q origin main && git reset -q --hard origin/main && cp "$RUNNER_TEMP/master.json" docs/watch/data/master.json && cp "$RUNNER_TEMP/us_master.json" docs/watch/data/us_master.json
             git add docs/watch/data/master.json docs/watch/data/us_master.json; git commit -q -m "관심 100칸: 검색용 종목 목록(국내·미국) $(date +%F)" || exit 0
-            git push -q origin HEAD:main && PUSHED=1 && break || sleep 10
+            timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && PUSHED=1 && break || sleep 10
           done
           [ "$PUSHED" = 1 ] || echo "::warning::관심 100칸 검색용 종목 목록(main)을 올리지 못함(3번 시도)"
       - name: 편집 비밀번호 지우기(손으로 reset_pin)
@@ -169,7 +169,7 @@ jobs:
           { echo "date,id,mode,end,calls,rate_err,sent,ws_msgs,stocks"; grep -v '^date,' body.csv | tail -n 399 || true; } > rt_log.csv; rm -f body.csv
           git add -A; git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "관심 100칸 마지막 값 $(date '+%F %H:%M')"
           # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
-          PUSHED=0; for i in 1 2 3; do git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:watch-data && PUSHED=1 && break || sleep 5; done
+          PUSHED=0; for i in 1 2 3; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:watch-data && PUSHED=1 && break || sleep 5; done
           [ "$PUSHED" = 1 ] || echo "::warning::관심 100칸 마지막 값(watch-data 가지)을 올리지 못함(3번 시도)"
       - name: ★ 종목 통합·시간외 기록 저장(GitHub 릴리스 rtrec-YYYY-MM — 2026-12-13 사용자 "시간외 nxt 도 자료를 수집할수있나?" → "수집")
         if: ${{ always() && (!github.event.inputs.task || github.event.inputs.task == 'run') && (github.event.inputs.ch || 'watch') == 'watch' }}
@@ -268,5 +268,5 @@ jobs:
           [ "$n" -gt 0 ] || { echo "빈 기록뿐"; exit 0; }
           git add --sparse -A README.md rec 2>/dev/null || git add -A README.md rec
           git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "X-Ray 검증 기록 $(TZ=Asia/Seoul date '+%F %H:%M')" || { echo "바뀐 것 없음"; exit 0; }
-          ok=0; for i in 1 2 3 4 5; do git push -q origin HEAD:xray-data && { echo "올림"; ok=1; break; } || { git pull -q --rebase origin xray-data || git rebase --abort 2>/dev/null || true; sleep 8; }; done
+          ok=0; for i in 1 2 3 4 5; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:xray-data && { echo "올림"; ok=1; break; } || { timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin xray-data || git rebase --abort 2>/dev/null || true; sleep 8; }; done
           [ "$ok" = 1 ] || { echo "::warning::X-Ray 기록을 xray-data 가지에 못 올림"; exit 0; }

@@ -21,4 +21,4 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git worktree add -q --detach ff && cd ff && git checkout -q --orphan foreign-follow && git rm -rfq . >/dev/null
           cp /tmp/ff/* . && git add -A && git commit -q -m "바닥 뒤 외국인 순매수 신호 검증 결과 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
-          git push -q -f origin HEAD:foreign-follow
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q -f origin HEAD:foreign-follow

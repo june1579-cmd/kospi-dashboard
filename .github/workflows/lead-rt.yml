@@ -99,7 +99,7 @@ jobs:
             PUSHED=0; for i in 1 2 3 4 5; do
               git fetch -q origin main && git reset -q --hard origin/main && mkdir -p docs/lead/data && cp _out/last.json docs/lead/data/last.json && git add docs/lead/data/last.json || { sleep 8; continue; }
               git diff --cached --quiet && { echo "마지막 값 변경 없음"; PUSHED=1; break; }
-              git commit -q -m "태양·그림자 실시간 마지막 값 $(date '+%Y-%m-%d %H:%M')" && git push -q origin HEAD:main && { echo "마지막 값 올림"; PUSHED=1; break; } || sleep 8
+              git commit -q -m "태양·그림자 실시간 마지막 값 $(date '+%Y-%m-%d %H:%M')" && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && { echo "마지막 값 올림"; PUSHED=1; break; } || sleep 8
             done
             [ "$PUSHED" = 1 ] || echo "::warning::태양·그림자 실시간 마지막 값(main)을 올리지 못함(5번 시도)"
           else echo "마지막 값 없음(보낸 적 없음)"; fi
@@ -109,5 +109,5 @@ jobs:
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "실시간 기록 $(date '+%Y-%m-%d %H:%M')"
           # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
-          PUSHED=0; for i in 1 2 3 4 5; do git pull -q --rebase origin lead-data && git push -q origin HEAD:lead-data && PUSHED=1 && break || sleep 8; done
+          PUSHED=0; for i in 1 2 3 4 5; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin lead-data && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:lead-data && PUSHED=1 && break || sleep 8; done
           [ "$PUSHED" = 1 ] || echo "::warning::태양·그림자 실시간 기록(lead-data 가지)을 올리지 못함(5번 시도)"

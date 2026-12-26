@@ -52,7 +52,7 @@ jobs:
           cd pw; git add -A; git diff --cached --quiet && exit 0
           git commit -q -m "공개 시각 확인 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복
-          for i in 1 2 3; do git push -q origin HEAD:pub-watch && exit 0; git pull -q --rebase origin pub-watch; done
+          for i in 1 2 3; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:pub-watch && exit 0; timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin pub-watch; done
           echo "::error::공개 시각 확인 기록(pub-watch 가지)을 올리지 못함(3번 시도)"; exit 1
       - name: 측정이 끝났으면 이 워크플로 끄기
         if: ${{ steps.w.outputs.send == '1' }}
@@ -81,4 +81,4 @@ jobs:
           git fetch -q --depth 1 origin pub-watch && git show FETCH_HEAD:notify.txt > /tmp/pw_notify.txt
           python kakao_send.py --file /tmp/pw_notify.txt --link https://june1579-cmd.github.io/kospi-dashboard/fo/#s11 || echo "카카오톡 발송 실패(위 로그 참고)"
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true

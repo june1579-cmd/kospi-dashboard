@@ -34,6 +34,6 @@ jobs:
           PUSHED=0; for i in 1 2 3; do
             git fetch -q origin main && git reset -q --hard origin/main && cp "$RUNNER_TEMP/us_naver.json" docs/watch/data/us_naver.json
             git add docs/watch/data/us_naver.json; git commit -q -m "관심 100칸: 미국 종목 네이버 차트 코드표 $(date +%F)" || exit 0
-            git push -q origin HEAD:main && PUSHED=1 && break || sleep 10
+            timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && PUSHED=1 && break || sleep 10
             done
             [ "$PUSHED" = 1 ] || { echo "::error::미국 종목 네이버 차트 코드표를 올리지 못함(3번 시도)"; exit 1; }

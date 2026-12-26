@@ -48,5 +48,5 @@ jobs:
           git add money_us/data docs/money-us/data
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "돈의 흐름 미국판 자료 $(date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; git rebase --abort 2>/dev/null || true; sleep $((i * 5)); done
+          for i in 1 2 3 4 5; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin main && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && exit 0; git rebase --abort 2>/dev/null || true; sleep $((i * 5)); done
           echo "::warning::자료를 올리지 못함(다음 실행이 다시 올림)"

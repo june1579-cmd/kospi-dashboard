@@ -55,7 +55,7 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A uswalls
           git commit -q -m "미국 옵션 공식 확정(OCC) $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; sleep 10; done; exit 1
+          for i in 1 2 3 4; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && exit 0; sleep 10; done; exit 1
   notify:
     needs: calc
     if: ${{ !cancelled() && (needs.calc.outputs.send == '1' || needs.calc.result != 'success') }}   # 2026-12-13 업그레이드 요청 U-1213-1: 실행이 취소(깨우기 중복 정리)되면 알림 작업도 건너뜀 — 거짓 실패 카톡 막기, 진짜 실패는 그대로 알림
@@ -71,7 +71,7 @@ jobs:
       - run: pip install -q requests cryptography
       - name: 보낼 글
         run: |
-          git pull -q --rebase || true
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase || true
           if [ "${{ needs.calc.result }}" = "success" ] && [ -s uswalls/occ_kakao.txt ]; then cp uswalls/occ_kakao.txt /tmp/msg.txt
           else
             T=""; [ "${{ github.event.inputs.test }}" = "true" ] && T=" 시험"
@@ -89,4 +89,4 @@ jobs:
         if: always()
         run: |
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true

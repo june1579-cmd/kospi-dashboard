@@ -80,8 +80,8 @@ jobs:
           save || { echo "변경 없음"; exit 0; }
           ok=0
           for i in 1 2 3 4 5; do
-            if git pull --rebase -q; then
-              git push -q && { ok=1; break; }
+            if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull --rebase -q; then
+              timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && { ok=1; break; }
               sleep $((i * 5)); continue
             fi
             git rebase --abort 2>/dev/null || true

@@ -88,7 +88,7 @@ jobs:
         run: |
           [ -d _ticks/flow ] || { echo "1초 기록 없음 — 합칠 것 없음"; exit 0; }
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
-          git -C _flow pull -q --rebase origin intraday-flow || { git -C _flow rebase --abort 2>/dev/null; echo "최신 받기 실패 — 그대로 합침"; }
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C _flow pull -q --rebase origin intraday-flow || { git -C _flow rebase --abort 2>/dev/null; echo "최신 받기 실패 — 그대로 합침"; }
           python3 - <<'PY'
           import glob, os, shutil
           for src in sorted(glob.glob('_ticks/flow/*/*_tick.csv')):
@@ -110,7 +110,7 @@ jobs:
           if git -C _flow diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
           git -C _flow commit -q -m "장중 1초 기록 $(date '+%F %H:%M') ($P)"
           for i in 1 2 3 4; do
-            if git -C _flow pull -q --rebase origin intraday-flow && git -C _flow push -q origin HEAD:intraday-flow; then echo "1초 기록 올림"; exit 0; fi
+            if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C _flow pull -q --rebase origin intraday-flow && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C _flow push -q origin HEAD:intraday-flow; then echo "1초 기록 올림"; exit 0; fi
             git -C _flow rebase --abort 2>/dev/null; sleep 8
           done
           echo "::error::1초 기록 올리기 실패(4번)"; exit 1

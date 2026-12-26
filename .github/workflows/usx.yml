@@ -77,7 +77,7 @@ jobs:
         run: |
           cd _usb; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add -A; git commit -q -m "미국 23시간 분봉 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
-          for i in 1 2 3 4; do git pull -q --rebase origin us-bars && git push -q origin HEAD:us-bars && { echo "올림"; exit 0; }; sleep 10; done
+          for i in 1 2 3 4; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin us-bars && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:us-bars && { echo "올림"; exit 0; }; sleep 10; done
           echo "::error::us-bars 가지에 올리지 못함"; exit 1
       - name: 요약 저장(main) — 바뀐 것이 있을 때만
         run: |
@@ -85,5 +85,5 @@ jobs:
           git add -A usx/data docs/fo/data/usx.json 2>/dev/null || true
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "미국 23시간 세션 요약 $(date '+%Y-%m-%d %H:%M')"
-          for i in 1 2 3 4; do git pull -q --rebase origin main && git push -q origin HEAD:main && { echo "올림"; exit 0; }; sleep 10; done
+          for i in 1 2 3 4; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin main && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && { echo "올림"; exit 0; }; sleep 10; done
           echo "::error::요약을 main 에 올리지 못함"; exit 1

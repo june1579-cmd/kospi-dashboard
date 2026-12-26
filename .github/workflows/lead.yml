@@ -74,5 +74,5 @@ jobs:
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "태양·그림자 $(date '+%Y-%m-%d %H:%M')"
           # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복
-          PUSHED=0; for i in 1 2 3 4 5; do if git pull -q --rebase; then git push -q && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
+          PUSHED=0; for i in 1 2 3 4 5; do if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase; then timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
           [ "$PUSHED" = 1 ] || { echo "::error::태양·그림자 계산을 올리지 못함(5번 시도)"; exit 1; }

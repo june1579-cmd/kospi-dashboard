@@ -75,8 +75,8 @@ jobs:
           # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
           PUSHED=0; for i in 1 2 3; do
             if git ls-remote --exit-code --heads origin krx-pub-watch >/dev/null 2>&1; then
-              git pull -q --rebase origin krx-pub-watch && git push -q origin HEAD:krx-pub-watch && PUSHED=1 && break
-            else git push -q origin HEAD:krx-pub-watch && PUSHED=1 && break; fi
+              timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin krx-pub-watch && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:krx-pub-watch && PUSHED=1 && break
+            else timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:krx-pub-watch && PUSHED=1 && break; fi
             sleep 5
           done
           [ "$PUSHED" = 1 ] || echo "::warning::KRX 공개 시각 기록(krx-pub-watch 가지)을 올리지 못함(3번 시도)"
@@ -102,4 +102,4 @@ jobs:
           git fetch -q --depth 1 origin krx-pub-watch && git show FETCH_HEAD:notify.txt > /tmp/krx_notify.txt
           python kakao_send.py --file /tmp/krx_notify.txt || echo "카카오톡 발송 실패(위 로그 참고)"
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true

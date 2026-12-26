@@ -93,7 +93,7 @@ jobs:
             git fetch -q --depth=1 origin main && git reset -q --hard origin/main   # 가장 새 main 위에 한 파일만 얹는다
             cp "$NEW" "$OLD"; git add "$OLD"
             git diff --cached --quiet && { echo "변경 없음"; exit 0; }
-            git commit -q -m "총괄 웹판 목록 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" && git push -q && exit 0
+            git commit -q -m "총괄 웹판 목록 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && exit 0
             sleep $((i * 5))
           done
           echo "목록 올리기 실패(4번 시도) — 다음 실행이 다시 올림"; exit 0

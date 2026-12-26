@@ -70,7 +70,7 @@ jobs:
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "시험 문 ${{ github.ref_name }} — ${{ steps.gate.outputs.verdict }}"
           # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복
-          PUSHED=0; for i in 1 2 3 4; do git push -q origin lab-data && PUSHED=1 && break; git pull -q --rebase origin lab-data || git rebase --abort 2>/dev/null || true; sleep 8; done
+          PUSHED=0; for i in 1 2 3 4; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin lab-data && PUSHED=1 && break; timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin lab-data || git rebase --abort 2>/dev/null || true; sleep 8; done
           [ "$PUSHED" = 1 ] || { echo "::error::시험 문 결과(lab-data 가지)를 올리지 못함(4번 시도)"; exit 1; }
       - name: 탈락이면 실패로 표시
         if: steps.gate.outputs.verdict == 'fail'

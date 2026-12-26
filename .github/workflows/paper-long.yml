@@ -56,10 +56,10 @@ jobs:
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
           # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복 — 두 가지 모두 올려 본 뒤 하나라도 못 올렸으면 실패
-          cd _pdata && git add -A bars/daily && { git diff --cached --quiet || { git commit -q -m "일별 시세(KODEX 200·인버스) $(date '+%Y-%m-%d')"; PD=0; for i in 1 2 3 4; do if git pull -q --rebase origin paper-data; then git push -q origin HEAD:paper-data && PD=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 8; done; [ "$PD" = 1 ] || echo "::error::일별 시세(paper-data 가지)를 올리지 못함(4번 시도)"; }; }; cd ..
+          cd _pdata && git add -A bars/daily && { git diff --cached --quiet || { git commit -q -m "일별 시세(KODEX 200·인버스) $(date '+%Y-%m-%d')"; PD=0; for i in 1 2 3 4; do if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin paper-data; then timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:paper-data && PD=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 8; done; [ "$PD" = 1 ] || echo "::error::일별 시세(paper-data 가지)를 올리지 못함(4번 시도)"; }; }; cd ..
           git add docs/paper/data/long.json
           git diff --cached --quiet && { echo "변경 없음"; [ "${PD:-1}" = 1 ] || exit 1; exit 0; }
           git commit -q -m "모의투자 연구소 12년 사전 시험 $(date '+%Y-%m-%d %H:%M')"
-          PUSHED=0; for i in 1 2 3 4 5; do if git pull -q --rebase; then git push -q && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
+          PUSHED=0; for i in 1 2 3 4 5; do if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase; then timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
           [ "$PUSHED" = 1 ] || echo "::error::모의투자 12년 사전 시험(main)을 올리지 못함(5번 시도)"
           [ "$PUSHED" = 1 ] && [ "${PD:-1}" = 1 ] || exit 1

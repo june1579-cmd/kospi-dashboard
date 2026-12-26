@@ -84,7 +84,7 @@ jobs:
             PUSHED=0; for i in 1 2 3 4 5; do
               git fetch -q origin main && git reset -q --hard origin/main && mkdir -p docs/stockpat/data && cp _out/last.json docs/stockpat/data/last.json && git add docs/stockpat/data/last.json || { sleep 8; continue; }
               git diff --cached --quiet && { echo "마지막 값 변경 없음"; PUSHED=1; break; }
-              git commit -q -m "종목 패턴 실시간 마지막 값 $(date '+%Y-%m-%d %H:%M')" && git push -q origin HEAD:main && { echo "마지막 값 올림"; PUSHED=1; break; } || sleep 8
+              git commit -q -m "종목 패턴 실시간 마지막 값 $(date '+%Y-%m-%d %H:%M')" && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && { echo "마지막 값 올림"; PUSHED=1; break; } || sleep 8
             done
             [ "$PUSHED" = 1 ] || echo "::warning::종목 패턴 실시간 마지막 값(main)을 올리지 못함(5번 시도)"
           else echo "마지막 값 없음(보낸 적 없음)"; fi
@@ -106,6 +106,6 @@ jobs:
               with open(q, 'w', newline='', encoding='utf-8') as f:
                   w = csv.DictWriter(f, head); w.writeheader(); [w.writerow(rows[k]) for k in sorted(rows)]
           PY
-            cd _sd && git add -A rt && { git diff --cached --quiet && { echo "변경 없음"; exit 0; }; git commit -q -m "종목 패턴 실시간 추정 기록 $(date '+%Y-%m-%d %H:%M')"; git push -q origin HEAD:stockpat-data && { echo "기록 올림"; exit 0; }; }; cd ..; sleep 8
+            cd _sd && git add -A rt && { git diff --cached --quiet && { echo "변경 없음"; exit 0; }; git commit -q -m "종목 패턴 실시간 추정 기록 $(date '+%Y-%m-%d %H:%M')"; timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:stockpat-data && { echo "기록 올림"; exit 0; }; }; cd ..; sleep 8
           done
           echo "::warning::종목 패턴 실시간 추정 기록(stockpat-data 가지)을 올리지 못함(5번 시도)"

@@ -28,7 +28,7 @@ jobs:
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
           DASH_LINK: https://claude.ai/artifact/MQ4f2Z2hsn8K9gMrKM2vbq
         run: |
-          git pull -q --rebase || true     # 줄 서 있는 동안 토큰이 연장됐을 수 있다
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase || true     # 줄 서 있는 동안 토큰이 연장됐을 수 있다
           # 카카오톡에는 뉴스를 보내지 않는다(2026-11-20 사용자 지시): '뉴스' 줄을 빼고,
           # 빼고 나서 머리줄·'지표 단계 변화 없음' 말고 남는 내용이 없으면(뉴스만으로 생긴 알림) 보내지 않는다.
           if [ -s alerts/ai_board.txt ]; then
@@ -47,7 +47,7 @@ jobs:
             if [ -s /tmp/ai_board_kakao.txt ]; then
               python kakao_send.py --file /tmp/ai_board_kakao.txt
               git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-              git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+              git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true
             else
               echo "뉴스만 있는 알림 — 카카오톡 보내지 않음"
             fi

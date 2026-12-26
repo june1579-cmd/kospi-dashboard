@@ -42,8 +42,8 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           git add pkg/fpanic_rules.json report/kakao_fpanic.txt
           git commit -m "외국인 투매·개인 매수 신호: 조합 다시 뽑음 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
-          git pull --rebase -q || true
-          git push
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull --rebase -q || true
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push
       - name: 카카오톡 안내
         if: steps.sel.outputs.changed == '1'
         env:
@@ -53,4 +53,4 @@ jobs:
           DASH_LINK: https://june1579-cmd.github.io/kospi-dashboard/
         run: |
           python kakao_send.py --file report/kakao_fpanic.txt || echo "카카오톡 발송 실패(위 로그 참고)"
-          git add -A state && git commit -m "카카오 토큰 연장" -q && git push -q || true
+          git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true

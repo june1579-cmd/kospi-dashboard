@@ -86,7 +86,7 @@ jobs:
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "연구소 계산 ${{ steps.d.outputs.date }} $(date '+%H:%M')"
           # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복 — 웹판 자료 단계는 그대로 돌고, 맨 끝 단계가 실패로 표시
-          PUSHED=0; for i in 1 2 3 4; do git push -q origin lab-data && PUSHED=1 && break; git pull -q --rebase origin lab-data || git rebase --abort 2>/dev/null || true; sleep 8; done
+          PUSHED=0; for i in 1 2 3 4; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin lab-data && PUSHED=1 && break; timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin lab-data || git rebase --abort 2>/dev/null || true; sleep 8; done
           [ "$PUSHED" = 1 ] || { echo "::error::연구소 계산(lab-data 가지)을 올리지 못함(4번 시도)"; echo "PUSH_FAIL=1" >> "$GITHUB_ENV"; }
       - name: 웹판 자료 저장(main — 한 파일)
         if: steps.guard.outputs.proceed == 'true' && github.ref == 'refs/heads/main'
@@ -96,7 +96,7 @@ jobs:
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "연구소 웹판 자료 ${{ steps.d.outputs.date }} $(date '+%H:%M')"
           # 2026-12-21 업그레이드 요청 U-1221-1: 4번 다 실패해도 '성공'으로 끝나던 반복 — 멈춘 rebase 는 되돌리고 4번 다 안 되면 실패로 끝냄
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::연구소 웹판 자료를 올리지 못함'; exit 1
+          for i in 1 2 3 4; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::연구소 웹판 자료를 올리지 못함'; exit 1
       - name: 2단계 지켜보기(자동 반영한 실험 — 그날 계산이 실패하거나 새 주의가 생기면 되돌림 · lab/promote.py, 2026-12-26 U-1224-26)
         id: pw
         if: ${{ !cancelled() && steps.guard.outputs.proceed == 'true' && github.ref == 'refs/heads/main' }}
@@ -146,9 +146,9 @@ jobs:
           KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
         run: |
-          git pull -q --rebase || true
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase || true
           if [ -s alerts/lab.txt ]; then
             python kakao_send.py --file alerts/lab.txt --link "https://june1579-cmd.github.io/kospi-dashboard/research/" --button "연구소 열기" || echo "카카오톡 발송 실패(위 로그 참고)"
             git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-            git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+            git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true
           fi

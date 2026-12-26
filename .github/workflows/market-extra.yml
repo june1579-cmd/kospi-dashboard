@@ -31,5 +31,5 @@ jobs:
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
           for f in out/overnight.csv out/crash_news_auto.csv; do [ -f "$f" ] && git add "$f"; done   # 없는 파일을 같이 넘기면 git add 전체가 실패한다
           git commit -m "보조 수집(밤사이 미국장·급락일 뉴스) $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || echo "변경 없음"
-          git pull --rebase -q || true
-          git push
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull --rebase -q || true
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push

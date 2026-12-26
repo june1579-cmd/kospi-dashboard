@@ -50,7 +50,7 @@ jobs:
         run: |
           cd kw; git add -A; git diff --cached --quiet && exit 0
           git commit -q -m "금투협 공표 확인 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
-          git push -q origin HEAD:kofia-watch
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:kofia-watch
   notify:      # 3일치가 쌓인 날 한 번만 카카오톡
     needs: watch
     if: ${{ needs.watch.outputs.send == '1' }}
@@ -73,4 +73,4 @@ jobs:
           git fetch -q --depth 1 origin kofia-watch && git show FETCH_HEAD:notify.txt > /tmp/kofia_notify.txt
           python kakao_send.py --file /tmp/kofia_notify.txt || echo "카카오톡 발송 실패(위 로그 참고)"
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true

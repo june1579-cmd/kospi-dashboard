@@ -36,4 +36,4 @@ jobs:
           [ -s /tmp/pc_msg.txt ] || echo "[분봉 수집] (빈 알림)" > /tmp/pc_msg.txt
           python kakao_send.py --file /tmp/pc_msg.txt || echo "카카오톡 발송 실패"
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true

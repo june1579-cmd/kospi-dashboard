@@ -55,7 +55,7 @@ jobs:
           KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
         run: |
-          git pull -q --rebase || true     # 줄 서 있는 동안 토큰이 연장됐을 수 있다
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase || true     # 줄 서 있는 동안 토큰이 연장됐을 수 있다
           rc=0
           case "$MODE" in
             check)    python ops/inbox_tool.py check || rc=$? ;;
@@ -72,5 +72,5 @@ jobs:
           if [ -s /tmp/inbox_alert_kakao.txt ]; then python kakao_send.py --file /tmp/inbox_alert_kakao.txt --src inbox-tool || echo "알림 실패(위 로그 참고)"; fi
           if [ -s /tmp/inbox_alert_inbox.txt ]; then python kakao_send.py --file /tmp/inbox_alert_inbox.txt --src inbox-tool --inbox-only || echo "알림 실패(위 로그 참고)"; fi   # 카카오톡이 고장이라는 글 — 알림함에만
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+          git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true
           exit $rc

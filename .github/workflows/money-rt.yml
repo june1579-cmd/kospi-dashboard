@@ -90,6 +90,6 @@ jobs:
             git fetch -q origin intraday-flow && git reset -q --hard origin/intraday-flow
             python ../money/rt.py --merge "../_rtout/${D}_money.csv" "flow/$(date +%Y-%m)/${D}_money.csv"
             git add -A flow; git commit -q -m "돈의 흐름 분 기록 $(date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
-            git push -q origin HEAD:intraday-flow && PUSHED=1 && break || sleep 10
+            timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:intraday-flow && PUSHED=1 && break || sleep 10
           done
           [ "$PUSHED" = 1 ] || echo "::warning::돈의 흐름 분 기록(intraday-flow 가지)을 올리지 못함(3번 시도)"

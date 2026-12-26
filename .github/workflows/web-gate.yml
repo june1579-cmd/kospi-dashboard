@@ -137,7 +137,7 @@ jobs:
             git rm -q --ignore-unmatch docs/.nojekyll; rm -f docs/.nojekyll
             git add docs/404.html docs/_config.yml
             git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "웹판 잠금: 옛 주소(GitHub Pages)는 내용 없이 새 주소로만 넘김"
-            ok=0; for i in 1 2 3 4 5; do if git pull -q --rebase origin main && git push -q origin HEAD:main; then ok=1; break; fi; sleep $((i * 5)); done
+            ok=0; for i in 1 2 3 4 5; do if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin main && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main; then ok=1; break; fi; sleep $((i * 5)); done
             [ "$ok" = 1 ] && echo "옛 주소 닫음(커밋 올림 — GitHub Pages 빌드 뒤 1~2분이면 적용)" || echo "::warning::옛 주소 닫기 커밋을 못 올림 — 다음 실행 때 다시"
           else
             echo "옛 주소: 안내 쪽만 남아 있음(설정 그대로)"
@@ -165,5 +165,5 @@ jobs:
           git add "$f"
           git config user.name dashboard-bot; git config user.email dashboard-bot@users.noreply.github.com   # pull --rebase 도 이름이 있어야 함(첫 실행 50703734981)
           git commit -q -m "Cloudflare 사용량 기록 $(date -u +%F)"
-          for i in 1 2 3 4; do git pull -q --rebase origin main && git push -q origin HEAD:main && { echo "사용량 파일 올림"; exit 0; }; git rebase --abort 2>/dev/null || true; sleep $((i * 5)); done
+          for i in 1 2 3 4; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin main && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && { echo "사용량 파일 올림"; exit 0; }; git rebase --abort 2>/dev/null || true; sleep $((i * 5)); done
           echo "::warning::사용량 파일을 못 올림 — 다음 실행 때 다시 적음"

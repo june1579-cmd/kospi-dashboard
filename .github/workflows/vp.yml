@@ -116,8 +116,8 @@ jobs:
           git commit -q -m "매물대 자료 $(date '+%Y-%m-%d %H:%M')"
           # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복 — 저장(main) 단계는 그대로 돌고, 맨 끝 단계가 실패로 표시
           PUSHED=0; for i in 1 2 3 4 5; do
-            if git ls-remote --exit-code --heads origin vp-data >/dev/null 2>&1; then git pull -q --rebase origin vp-data || git rebase --abort 2>/dev/null || true; fi
-            git push -q origin HEAD:vp-data && PUSHED=1 && break || sleep 8
+            if git ls-remote --exit-code --heads origin vp-data >/dev/null 2>&1; then timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin vp-data || git rebase --abort 2>/dev/null || true; fi
+            timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:vp-data && PUSHED=1 && break || sleep 8
           done
           [ "$PUSHED" = 1 ] || { echo "::error::매물대 자료(vp-data 가지)를 올리지 못함(5번 시도)"; echo "PUSH_FAIL=1" >> "$GITHUB_ENV"; }
       - name: 저장(main — 웹판 자료)
@@ -127,7 +127,7 @@ jobs:
           git add docs/vp/data/vp.json vp/universe.json
           git diff --cached --quiet && { echo "main 변경 없음"; exit 0; }
           git commit -q -m "매물대 계산 $(date '+%Y-%m-%d %H:%M')"
-          PUSHED=0; for i in 1 2 3 4 5; do if git pull -q --rebase origin main; then git push -q origin HEAD:main && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 8; done
+          PUSHED=0; for i in 1 2 3 4 5; do if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin main; then timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 8; done
           [ "$PUSHED" = 1 ] || { echo "::error::매물대 계산(main)을 올리지 못함(5번 시도)"; exit 1; }
       - name: 앞 단계 올리기 실패면 실패로 표시   # 2026-12-25 업그레이드 요청 U-1224-23
         if: ${{ !cancelled() && env.PUSH_FAIL == '1' }}

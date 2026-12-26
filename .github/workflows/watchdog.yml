@@ -48,7 +48,7 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -q -m "감시 상태 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
-          PUSHED=0; for i in 1 2 3; do git pull -q --rebase && git push -q && PUSHED=1 && break || sleep 10; done
+          PUSHED=0; for i in 1 2 3; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && PUSHED=1 && break || sleep 10; done
           [ "$PUSHED" = 1 ] || echo "::warning::감시 상태를 올리지 못함(3번 시도)"
       - name: 수리 에이전트 바로 깨우기(새로 열린 수리 요청이 있을 때만 — 2026-12-26 U-1224-24, ops/wake_repair.py)
         if: ${{ always() }}
@@ -84,7 +84,7 @@ jobs:
           KAKAO_REFRESH_TOKEN: ${{ secrets.KAKAO_REFRESH_TOKEN }}
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
         run: |
-          git pull -q --rebase || true
+          timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase || true
           F=alerts/watchdog.txt; [ "${{ github.event_name }}" = "push" ] && F=alerts/repair.txt
           # 2026-12-24 사용자 지시(알림 정리): 모든 글은 웹판 알림함으로, 카카오톡은 수집 멈춤·해결 못 함·멈출 위험(과 그 해결)만.
           #   감시 글은 watchdog.py 가 통마다 종류를 밝힌다(첫 줄 '!halt:…'). 수리 보고(alerts/repair.txt)도 수리 에이전트가 밝힌 통만 카카오톡으로 간다(REPAIR_AGENT.md).
@@ -92,7 +92,7 @@ jobs:
             #   카카오톡이 못 나갔으면(못 붙는 실행기 등) 글은 알림함에 '카톡 실패'로 남는다 → 새 실행기에서 바로 다시 보내기를 부른다(매시 감시도 남은 것을 본다).
             python kakao_send.py --file "$F" || { echo "발송 실패(위 로그 참고) — 다시 보내기를 부름"; gh workflow run inbox-tool.yml -R "$GITHUB_REPOSITORY" --ref main -f mode=retry || true; }
             git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-            git add -A state && git commit -m "카카오 토큰 연장" -q && git pull -q --rebase && git push -q || true
+            git add -A state && git commit -m "카카오 토큰 연장" -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q || true
           else
             echo "보낼 글 없음"
           fi
