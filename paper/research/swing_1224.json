@@ -1455,5 +1455,198 @@
    "numpy": "2.5.3"
   },
   "corrected": "2026-12-26 거래량 문장 바로잡음(숫자 변동 없음)"
+ },
+ "sellx10": {
+  "run": 51917192945,
+  "first_run": 51916279118,
+  "made": "2026-12-26 16:48:17",
+  "last": "2026-12-24",
+  "scripts": [
+   "paper/research/sellx3_1224.py",
+   "paper/research/sellx7_1224.py",
+   "paper/research/sellxlib_1224.py"
+  ],
+  "workflow": ".github/workflows/paper-research-sellx.yml",
+  "x3": {
+   "made": "2026-12-26 16:48:17",
+   "last": "2026-12-24",
+   "fee_pct": 0.003,
+   "levels": 159,
+   "groups": 59,
+   "cells_per_frame": 12467,
+   "singles_per_frame": 159,
+   "pairs_per_frame": 12308,
+   "frames": 100,
+   "flips": 500,
+   "cells": 1246700,
+   "cells_with_trades": 1221710,
+   "eligible": 799050,
+   "passed": 1,
+   "strong": 0,
+   "robust": 68603,
+   "q_min": 0.0009,
+   "fw_p_min": 0.006,
+   "maxnull_q": [
+    3.9155,
+    4.317,
+    4.445
+   ],
+   "t_x_max": 4.8811,
+   "by_target": {
+    "선물": {
+     "eligible": 378500,
+     "passed": 1,
+     "robust": 65972,
+     "q_min": 0.0009,
+     "t_x_max": 4.2474,
+     "walk": {
+      "months": 8,
+      "n": 318,
+      "sum": -6.1898,
+      "x_sum": 12.1393
+     }
+    },
+    "삼성전자": {
+     "eligible": 420550,
+     "passed": 0,
+     "robust": 2631,
+     "q_min": 0.0138,
+     "t_x_max": 4.8811,
+     "walk": {
+      "months": 7,
+      "n": 384,
+      "sum": -120.8408,
+      "x_sum": 16.4696
+     }
+    }
+   },
+   "ter": {
+    "us_vix": [
+     16.8767,
+     19.1567
+    ],
+    "p_iv": [
+     35.1333,
+     51.2667
+    ],
+    "p_pcr": [
+     1.2333,
+     2.3367
+    ],
+    "pm_short": [
+     1.06,
+     2.31
+    ]
+   },
+   "days": {
+    "선물": 263,
+    "삼성전자": 253
+   },
+   "versions": {
+    "python": "3.12.16",
+    "pandas": "3.0.5",
+    "numpy": "2.5.3"
+   }
+  },
+  "x7": {
+   "made": "2026-12-26 16:49:36",
+   "last": "2026-12-24",
+   "days": [
+    "2026-11-26",
+    "2026-12-24"
+   ],
+   "n_days": 20,
+   "rules": 28328,
+   "by_family": {
+    "e": 26000,
+    "a": 1040,
+    "b": 448,
+    "d": 444,
+    "c": 396
+   },
+   "measures": 26,
+   "cells": 566560,
+   "cells_with_trades": 480120,
+   "eligible": 50290,
+   "core": 2692,
+   "cand": 763,
+   "passed": 0,
+   "perms": 300,
+   "maxnull_q": [
+    4.9008,
+    6.787,
+    7.5674
+   ],
+   "t_max": 4.751,
+   "fw_p_min": 0.5648,
+   "by_target": {
+    "선물": {
+     "eligible": 24600,
+     "core": 1862,
+     "cand": 447,
+     "passed": 0,
+     "t_max": 4.751,
+     "fw_p_min": 0.5648
+    },
+    "삼성전자": {
+     "eligible": 25690,
+     "core": 830,
+     "cand": 316,
+     "passed": 0,
+     "t_max": 4.0087,
+     "fw_p_min": 0.8439
+    }
+   },
+   "short_measures": 10,
+   "short_rows": 560,
+   "versions": {
+    "python": "3.12.16",
+    "pandas": "3.0.5",
+    "numpy": "2.5.3"
+   }
+  },
+  "verdict": "쓸 수 있는 새 매도 규칙 없음 — 3번은 1,246,700칸 중 통과 1칸(선물 0.5% · 다음 저점 확인 · 그날 최고가에서 꺾임 + 야간선물 +0.5% 위, 평균 +0.0851%, 보정 확률 0.0924, 강한 통과 아님), 앞 절반에서 고른 칸은 뒤 절반에서 고르지 않은 것보다 낫지 않음. 7번은 566,560칸 중 통과 0칸, 가장 좋은 규칙의 전체 보정 확률 0.5648.",
+  "page": "a5f66b78-a6f4-4d72-b961-d22ea7548797",
+  "sheet_tabs": [
+   "정밀3 틀별 성적",
+   "정밀3 조건 목록",
+   "정밀3 조건 하나씩",
+   "정밀3 조합 상위",
+   "정밀3 앞뒤 절반 확인",
+   "정밀3 달마다 확인",
+   "정밀7 묶음별",
+   "정밀7 규칙 상위",
+   "정밀7 날짜별 거래",
+   "정밀 자료 범위",
+   "정밀7 횟수만(10일 미만)",
+   "정밀 자료조사"
+  ],
+  "check": {
+   "official_vs_local": "자료 파일 17개 같음(요약 2개는 만든 시각·파이썬 버전만 다름)",
+   "recount": "선물 0.5%·1.0% 사건 3,186·897개의 날짜·시각과 나오기 4가지 수익률, 통과 칸(309번·112일·143승·평균 0.0851·1계약 합 67,113,966원), 7번 규칙 2개(6번 5승 1.9783 · 8번 8승 1.8462)가 공용 도구 없이 다시 센 값과 같음",
+   "sha256_ok": 21
+  },
+  "files_sha256": {
+   "x3_eligible.csv.gz": "bc33cfd95367fe90806447b410ac6a242083834a71825d89ff11229083601885",
+   "x3_events.csv.gz": "04ceabb2f94ca433fda28f57aa335e46c0773925d2920b1ef2b8363e5c1989da",
+   "x3_frames.csv": "b7a96eb7872ea8d96ea8033beffeb246d8368aa71d2c00302a700c4ed74ab6f5",
+   "x3_levels.csv": "c38da46286c588ea69660162cd6aafa70e432f4fa9d3cd8d0a095f427310d880",
+   "x3_oos.csv": "9545c3975ed54c7557b1a1267a43a2ee89e6fbfa0b7cdecc60fac17f57e5be3b",
+   "x3_oos_top.csv": "9687a5ff1085fe49a6ec37d27d358c77ff1fdfeb8ebf3e603bea7909b399862c",
+   "x3_pairs_all.csv.gz": "e2d47b165c1a2e06e0ce8bbb1da64072d8352c475b544077aa20b48958308653",
+   "x3_single.csv": "2423dc0be3902de814037ae6e0de79f398405bc9792ad20d4885163a1b29c7f9",
+   "x3_summary.json": "0621ee7197c41f12f6c2334cdb7cc8f374c28ab94b3d16d47c31b076ccbdc73f",
+   "x3_top.csv": "deea6a7070e19930624ac87b51f72936ea339f625b0f6942efdba57f7a8aaf10",
+   "x3_walk.csv": "ceaed3291f6266ef63f51a897e15102ac354e76a8ed472406252bd17e14fba05",
+   "x7_coverage.csv": "ac9df69b21db3e1369850c6b0695a6b4e7c53f3644e2353d31bd187668e923bc",
+   "x7_family.csv": "84dbd26ed3a1c00707cfac5ba8c589f798aef2fb7d61b4fbd3728a390d512123",
+   "x7_rule_days.csv": "ef9290fc3826293d4b85852f92980c19d969abbc3bf3808e1af3c1068a5fac48",
+   "x7_rules_all.csv.gz": "b02f7ab128bac2170938beb559cfd4af201e59c742393b90e3fcf4fd2e524c6a",
+   "x7_short.csv": "98b97cb3fa4842fb8427cc4cfd53f40d0a702da911bcdc8cbc220fed6d32e602",
+   "x7_short_coverage.csv": "a72b34626b9aa49d9baeccedc9e4f3a6a1063491595ff64f0f2d5b0878d70c41",
+   "x7_summary.json": "78a3668d44277e580ff881702bc6caa0ca79b304bad56fd6cefd974a8e8efe9c",
+   "x7_top.csv": "a21717706afc53a242d945f32df0909a05344968ec37b246be32222b010b685c"
+  },
+  "forward_confirm": "하지 않음(사용자 선택)"
  }
 }
