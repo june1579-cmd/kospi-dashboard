@@ -50,18 +50,24 @@ METH += [(f'들어간 뒤 고점(매도한 날은 저점)에서 {z}% 꺾이면',
 METH += [(f'그날 흐름으로 본 중간 고점(매도한 날은 저점)이 {z}% 꺾여 확정되면', '3번(그날 전체 기준)', ('zzday', z / 100)) for z in (0.5, 1.0)]
 METH += [(f'외국인 선물 누적이 들어간 뒤 최고(최저)에서 {n:,}계약 반대로 가면', '7번', ('off', '선물 외국인', n)) for n in (300, 500, 700, 1000)]
 METH += [('외국인 선물 누적의 부호가 뒤집히면', '7번', ('flip', '선물 외국인', 0))]
+METH += [(f'외국인 선물 누적이 그날 최고(매도한 날은 최저)에서 {n:,}계약 반대로 가 있으면', '7번(그날 최고 기준)', ('offday', '선물 외국인', n)) for n in (300, 500, 1000)]
+METH += [('현물 외국인 누적이 그날 최저에서 300억원 늘어 있으면(매도한 날은 최고에서 줄어 있으면)', '7번(덧붙임 10 에서 가장 좋았던 칸 — 같은 날들에서 고른 참고)', ('riseday', '현물 외국인', 300))]
 METH += [(f'{m} 누적이 들어간 뒤 최고(최저)에서 {n:,}{UNIT[m]} 반대로 가면', '7번(다른 수급)', ('off', m, n)) for m, ns in (('체결 매수−매도', (500, 1000)), ('현물 외국인', (500, 1000)), ('프로그램 비차익', (500, 1000))) for n in ns]
 METH += [('1% 꺾임 또는 외국인 선물 500계약 반대, 먼저 오는 쪽', '3번+7번', ('both', 0.01, '선물 외국인', 500))]
 
 
 def flow_sig(v, s, kind, n):
     """들어간 뒤 수급으로 나오라는 신호가 처음 나온 분의 칸(그 분이 끝날 때 앎). 없으면 None"""
-    ref = v[T0 - 1]
+    ref = v[T0 - 1]; fin = np.isfinite(v); rmx = np.maximum.accumulate(np.where(fin, v, -np.inf)); rmn = np.minimum.accumulate(np.where(fin, v, np.inf))
     for j in range(T0, ix(F.m1) + 1):
         x = v[j]
         if not np.isfinite(x): continue
         if kind == 'flip':
             if s * x < 0: return j
+        elif kind == 'offday':                                                 # 덧붙임 9·10 의 정의: 그날 처음부터 센 최고(최저)에서 n 만큼 반대로 가 있는 상태
+            if (rmx[j] - x if s > 0 else x - rmn[j]) >= n: return j
+        elif kind == 'riseday':                                                # 거꾸로 읽는 신호: 그날 최저에서 n 늘어 있으면 매도(매도한 날은 최고에서 n 줄어 있으면 환매)
+            if (x - rmn[j] if s > 0 else rmx[j] - x) >= n: return j
         else:
             ref = max(ref, x) if s > 0 else min(ref, x)
             if s * (ref - x) >= n: return j
@@ -109,10 +115,10 @@ for d in DS:
             if spec[0] == 'zzday':
                 c = zzday_conf(i, je, s, spec[1])
                 if c is not None: cands.append((c, '꺾임 확정'))
-            if spec[0] in ('off', 'flip', 'both'):
+            if spec[0] in ('off', 'flip', 'both', 'offday', 'riseday'):
                 m_, n_ = (spec[1], spec[2]) if spec[0] != 'both' else (spec[2], spec[3]); v = M[d].get(m_)
                 if v is not None and np.isfinite(v[T0 - 1]):
-                    g = flow_sig(v, s, 'flip' if spec[0] == 'flip' else 'off', n_)
+                    g = flow_sig(v, s, spec[0] if spec[0] != 'both' else 'off', n_)
                     if g is not None: cands.append((g + 1, '수급 신호'))                      # 수급 값은 그 분이 끝나야 알므로 한 봉 늦춤
                 elif spec[0] != 'both': cands.append((None, '기록 없음'))
             real = [c for c in cands if c[0] is not None]
@@ -124,7 +130,8 @@ for d in DS:
         chk.append((d, abs(q[1][0] - mine['종가까지']), abs(q[1][4] - mine['들어간 뒤 고점(매도한 날은 저점)에서 1.0% 꺾이면'])))
 T = pd.DataFrame(rows); T['net'] = T.net.round(4); base = T[T.method == '종가까지'].set_index('date').net; T['vs_close'] = (T.net - T.date.map(base)).round(4)
 T.to_csv(f'{A.out}/exit10_trades.csv', index=False, encoding='utf-8-sig')
-BASIS = [('앞서 본 16번(11-27~12-23)', lambda d: d <= '2026-12-23'), ('12-24 까지 17번', lambda d: True), ('달력으로 최근 16거래일(12-03~12-24)', lambda d: d >= '2026-12-03')]
+FULL = set(T[(T.method == '종가까지') & (T.flow_until >= '15:30')].date)               # 선물 외국인 기록이 15:30 뒤까지 있는 날
+BASIS = [('앞서 본 16번(11-27~12-23)', lambda d: d <= '2026-12-23'), ('12-24 까지 17번', lambda d: True), ('달력으로 최근 16거래일(12-03~12-24)', lambda d: d >= '2026-12-03'), ('앞서 본 16번 중 수급 기록이 마감까지 있는 날만', lambda d: d <= '2026-12-23' and d in FULL)]
 S = []
 for bn, bf in BASIS:
     tb = T[T.date.map(bf)]
@@ -133,12 +140,13 @@ for bn, bf in BASIS:
         for name, grp, _ in METH:
             g = ts[ts.method == name]; n = len(g)
             if not n: continue
+            cb = ts[ts.method == '종가까지']; top = cb.loc[cb.net.idxmax(), 'date']
             S.append(dict(basis=bn, side=sd, group=grp, method=name, n=n, win=int((g.net > 0).sum()), sum_pct=r4(g.net.sum()), mean_pct=r4(g.net.mean()), won_100=int(round(g.net.sum() * 10000)), pnl_won=int(g.pnl_won.sum()), worst=r4(g.net.min()), best=r4(g.net.max()),
-                          sum_wo_best=r4(g.net.sum() - g.net.max()), by_signal=int((~g.why.str.contains('마감')).sum()), hold_min_median=float(g.hold_min.median()), vs_close_sum=r4(g.vs_close.sum()), better=int((g.vs_close > 1e-9).sum()), worse=int((g.vs_close < -1e-9).sum()), same=int((g.vs_close.abs() <= 1e-9).sum())))
+                          sum_wo_best=r4(g.net.sum() - g.net.max()), close_best_day=top, sum_wo_close_best=r4(g[g.date != top].net.sum()), by_signal=int((~g.why.str.contains('마감')).sum()), hold_min_median=float(g.hold_min.median()), vs_close_sum=r4(g.vs_close.sum()), better=int((g.vs_close > 1e-9).sum()), worse=int((g.vs_close < -1e-9).sum()), same=int((g.vs_close.abs() <= 1e-9).sum())))
 SM = pd.DataFrame(S); SM.to_csv(f'{A.out}/exit10_summary.csv', index=False, encoding='utf-8-sig')
 k = SM[(SM.basis == BASIS[0][0]) & (SM.side == '전체')].set_index('method')
 J_ = dict(made=time.strftime('%Y-%m-%d %H:%M:%S'), last=A.last, fee_pct=FEE, days=sorted(T.date.unique().tolist()), n_days=int(T.date.nunique()), methods=len(METH), check_vs_sim10=dict(days=len(chk), max_diff=r4(max([max(a, b) for _, a, b in chk]) if chk else 0)),
           close=dict(n=int(k.loc['종가까지'].n), win=int(k.loc['종가까지'].win), sum_pct=float(k.loc['종가까지'].sum_pct), pnl_won=int(k.loc['종가까지'].pnl_won)), best_method=str(k.sum_pct.idxmax()), best_sum=float(k.sum_pct.max()),
           versions=dict(python=sys.version.split()[0], pandas=pd.__version__, numpy=np.__version__))
 json.dump(J_, open(f'{A.out}/exit10_summary.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-print(json.dumps(J_, ensure_ascii=False)); print(k[['n', 'win', 'sum_pct', 'pnl_won', 'by_signal', 'vs_close_sum', 'better', 'worse']].to_string())
+print(json.dumps(J_, ensure_ascii=False)); print(k[['n', 'win', 'sum_pct', 'pnl_won', 'by_signal', 'sum_wo_close_best', 'vs_close_sum', 'better', 'worse']].to_string())
