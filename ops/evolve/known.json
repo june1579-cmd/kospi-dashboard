@@ -40,6 +40,11 @@
    "id": "health-stuck|collect_pykrx",
    "ref": "U-1226-8",
    "at": "2026-12-26"
+  },
+  {
+   "id": "empty-samsung-verify|docs/samsung/data/verify.json",
+   "ref": "U-1227-1",
+   "at": "2026-12-27"
   }
  ]
 }

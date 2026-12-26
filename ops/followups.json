@@ -43,6 +43,8 @@
   {"id": "U-1225-2", "due": "2026-12-29", "what": "12/28 20:25 통합 명단 요청 뒤 stocks-daily 실행과 docs/stocks/stocks.json asof · report/watchdog.md run:stocks-daily", "expect": "실행 성공 · asof 2026-12-28 · 실패하면 감시가 1시간 안에 엶"},
   {"id": "U-1225-3", "due": "2026-12-29", "what": "12/28 아침 verdict 실행 뒤 docs/verdict/data/verdict.json 1거래일 항목의 p_flip", "expect": "p_flip 있음 · 야간선물·간밤 S&P500 부호가 같으면 p_flip == p · 다른 키 값 그대로"},
   {"id": "U-1226-8", "due": "2026-12-28", "what": "12/28 08:23 update 실행의 KRX 로그인과 자료 점검(report/health.json) · 09:3x 진화 장치 found.json", "expect": "'KRX 로그인 완료' · 오류 0 · health-stuck 셋이 closed 로 옮겨짐 — 또 깨지면 그날 바로 알림"},
-  {"id": "U-1224-25", "due": "2027-01-07", "what": "보류한 \"주 1회 에이전트 시험\"을 다시 물을 때 — 12/24 에 넣은 진화 장치 2주 성적(ops/evolve/out/measure.json · score.json)을 함께 보고", "expect": "성적을 적어 사용자에게 다시 올림(승인·계속 보류)"}
+  {"id": "U-1224-25", "due": "2027-01-07", "what": "보류한 \"주 1회 에이전트 시험\"을 다시 물을 때 — 12/24 에 넣은 진화 장치 2주 성적(ops/evolve/out/measure.json · score.json)을 함께 보고", "expect": "성적을 적어 사용자에게 다시 올림(승인·계속 보류)"},
+  {"id": "U-1226-4", "due": "2026-12-27", "what": "고친 다음 날(12/27) 감시 run:* 새 실패 · 결과 커밋 · code.json L-18", "expect": "시간 제한 탓 새 실패 0 · 결과 커밋이 전처럼 올라감 · L-18 now ≤ base", "result": "맞음", "checked": "2026-12-27 08:58"},
+  {"id": "U-1226-5", "due": "2026-12-26", "what": "다음 진화 장치 실행의 found.json empty-fut-study 두 항목 · state/repair_request.json evolve: 열쇠", "expect": "두 항목 closed · 열쇠 0", "result": "맞음", "checked": "2026-12-27 08:58"}
  ]
 }

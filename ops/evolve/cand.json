@@ -125,6 +125,32 @@
    "status": "passed",
    "why": "",
    "checked": "2026-12-24 23:29"
+  },
+  {
+   "by": "업그레이드 에이전트(매일)",
+   "rule": {
+    "id": "empty-samsung-verify",
+    "kind": "phrase",
+    "dir": "docs/samsung/data",
+    "name": "^verify\\.json$",
+    "find": "\"ok\":0,\"warn\":0,\"na\":[1-9]",
+    "say_word": "자료 대조 맞음 0 · 다름 0 · 확인 불가만 — 빈 자료로 대조함",
+    "say": "삼성전자 분석창 자료 대조가 빈 자료로 만들어짐(웹판이 모두 '확인 불가')",
+    "from": "U-1227-1"
+   },
+   "cases": [
+    {
+     "id": "사건-삼성-빈-대조",
+     "now": "2026-12-26 10:55",
+     "rev": "6a7c69cfed61fa5a1d432bc77066b684c01ef6e9",
+     "want": [
+      "empty-samsung-verify",
+      "gap-cftc"
+     ],
+     "from": "U-1227-1",
+     "note": "12/27 08:58 매일 점검이 찾음(약 22시간 뒤). gap-cftc 는 그때 정말 걸려 있던 것(12/26 10:58 found.json — U-1224-18)"
+    }
+   ]
   }
  ]
 }

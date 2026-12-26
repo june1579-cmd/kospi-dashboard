@@ -1,6 +1,19 @@
 {
- "at": "2026-12-26 08:38",
+ "at": "2026-12-27 08:39",
  "tasks": [
+  {
+   "id": "trig_01LWdRmuBurozPhUi19c1aPP",
+   "name": "예측 그래프 실험 — 첫 평일 채점 확인",
+   "enabled": true,
+   "model": "",
+   "cron": "",
+   "next_run_kst": "2026-12-28 17:05",
+   "last_status": "",
+   "failure_reason": "",
+   "fired_kst": null,
+   "finished_kst": null,
+   "minutes": null
+  },
   {
    "id": "trig_01PKTLSqurbnPqG8RmmujHN8",
    "name": "삼성전자 분석창 화요일 점검",
@@ -46,12 +59,12 @@
    "enabled": true,
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 38 7,20 * * 1-6",
-   "next_run_kst": "2026-12-26 20:38",
+   "next_run_kst": "2026-12-28 07:38",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-12-26 07:38",
-   "finished_kst": "2026-12-26 07:40",
-   "minutes": 1.5
+   "fired_kst": "2026-12-26 20:38",
+   "finished_kst": "2026-12-26 20:40",
+   "minutes": 1.6
   },
   {
    "id": "trig_01RSjfVQJAcsRkMafRPzrpMd",
@@ -59,12 +72,12 @@
    "enabled": true,
    "model": "claude-fable-5-2",
    "cron": "CRON_TZ=Asia/Seoul 43 10 * * 6",
-   "next_run_kst": "2026-12-26 10:43",
-   "last_status": "",
+   "next_run_kst": "2027-01-02 10:43",
+   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": null,
-   "finished_kst": null,
-   "minutes": null
+   "fired_kst": "2026-12-26 10:44",
+   "finished_kst": "2026-12-26 10:46",
+   "minutes": 2.2
   },
   {
    "id": "trig_01FNsR7dLRd5JkM9bCk1hqHW",
@@ -72,12 +85,12 @@
    "enabled": true,
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 47 8 * * 2-6",
-   "next_run_kst": "2026-12-26 08:50",
+   "next_run_kst": "2026-12-29 08:50",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-12-25 08:50",
-   "finished_kst": "2026-12-25 08:51",
-   "minutes": 0.8
+   "fired_kst": "2026-12-26 08:50",
+   "finished_kst": "2026-12-26 08:51",
+   "minutes": 0.6
   },
   {
    "id": "trig_01WeSWDqARZ9wUC1qd6yywjW",
@@ -98,12 +111,12 @@
    "enabled": true,
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 13 10 * * 6",
-   "next_run_kst": "2026-12-26 10:13",
+   "next_run_kst": "2027-01-02 10:13",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-12-19 10:13",
-   "finished_kst": "2026-12-19 10:32",
-   "minutes": 18.6
+   "fired_kst": "2026-12-26 10:13",
+   "finished_kst": "2026-12-26 10:24",
+   "minutes": 11.2
   },
   {
    "id": "trig_01KKtQxBcisHdZ1orVqjGqeX",
@@ -163,12 +176,12 @@
    "enabled": true,
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 10 0 * * *",
-   "next_run_kst": "2026-12-27 00:10",
+   "next_run_kst": "2026-12-28 00:10",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-12-26 00:10",
-   "finished_kst": "2026-12-26 00:10",
-   "minutes": 0.3
+   "fired_kst": "2026-12-27 00:10",
+   "finished_kst": "2026-12-27 00:10",
+   "minutes": 0.2
   },
   {
    "id": "trig_01JzwVieV9FQHFbZxE1THtNX",
@@ -189,12 +202,12 @@
    "enabled": true,
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 40 22 * * 1-6",
-   "next_run_kst": "2026-12-26 22:40",
+   "next_run_kst": "2026-12-28 22:40",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-12-25 22:40",
-   "finished_kst": "2026-12-25 22:52",
-   "minutes": 11.7
+   "fired_kst": "2026-12-26 22:40",
+   "finished_kst": "2026-12-26 22:51",
+   "minutes": 11.5
   },
   {
    "id": "trig_01W2orwS7hLDGFz9DVJZaMJF",
@@ -202,12 +215,12 @@
    "enabled": true,
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 37 21 * * *",
-   "next_run_kst": "2026-12-26 21:37",
+   "next_run_kst": "2026-12-27 21:37",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-12-25 21:37",
-   "finished_kst": "2026-12-25 21:48",
-   "minutes": 10.3
+   "fired_kst": "2026-12-26 21:37",
+   "finished_kst": "2026-12-26 21:45",
+   "minutes": 7.4
   },
   {
    "id": "trig_01JrNZvxiG5obANcPq1oXBuR",
@@ -332,10 +345,10 @@
    "enabled": true,
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 30 8 * * *",
-   "next_run_kst": "2026-12-27 08:30",
+   "next_run_kst": "2026-12-28 08:30",
    "last_status": "ROUTINE_RUN_STATUS_PENDING",
    "failure_reason": "",
-   "fired_kst": "2026-12-26 08:30",
+   "fired_kst": "2026-12-27 08:30",
    "finished_kst": null,
    "minutes": null
   },
@@ -358,11 +371,11 @@
    "enabled": true,
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 10 16 * * *",
-   "next_run_kst": "2026-12-26 16:10",
+   "next_run_kst": "2026-12-27 16:10",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-12-25 16:10",
-   "finished_kst": "2026-12-25 16:14",
+   "fired_kst": "2026-12-26 16:10",
+   "finished_kst": "2026-12-26 16:14",
    "minutes": 3.6
   },
   {
@@ -371,25 +384,25 @@
    "enabled": true,
    "model": "claude-opus-5-5",
    "cron": "CRON_TZ=Asia/Seoul 30 7,19 * * *",
-   "next_run_kst": "2026-12-26 19:30",
+   "next_run_kst": "2026-12-27 19:30",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-12-26 07:31",
-   "finished_kst": "2026-12-26 07:35",
-   "minutes": 4.4
+   "fired_kst": "2026-12-27 07:31",
+   "finished_kst": "2026-12-27 07:36",
+   "minutes": 5.2
   },
   {
    "id": "trig_014axntJdXRzYPopNaRpRUb8",
    "name": "수리 에이전트 (열린 요청 있을 때만)",
    "enabled": true,
    "model": "claude-opus-5-5",
-   "cron": "CRON_TZ=Asia/Seoul 47 9,20 * * *",
-   "next_run_kst": "2026-12-26 09:48",
+   "cron": "CRON_TZ=Asia/Seoul 47 7-21 * * *",
+   "next_run_kst": "2026-12-27 08:48",
    "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
-   "fired_kst": "2026-12-25 20:49",
-   "finished_kst": "2026-12-25 20:55",
-   "minutes": 6.0
+   "fired_kst": "2026-12-27 07:48",
+   "finished_kst": "2026-12-27 07:49",
+   "minutes": 0.2
   },
   {
    "id": "trig_01CfA1YqpXt6bzho8u94DE1s",
@@ -554,11 +567,11 @@
    "model": "",
    "cron": "",
    "next_run_kst": null,
-   "last_status": "",
+   "last_status": "ROUTINE_RUN_STATUS_SUCCEEDED",
    "failure_reason": "",
    "fired_kst": "2026-12-24 17:10",
-   "finished_kst": null,
-   "minutes": null
+   "finished_kst": "2026-12-24 17:10",
+   "minutes": 0.0
   },
   {
    "id": "trig_01RjrrBqxEEbL2aRxhtNos3u",
