@@ -160,11 +160,13 @@ def run_eve(wait=0, deriv=None):
     while True:
         D = load(deriv); last = D.index[-1]
         if last >= today.isoformat() or time.time() - t0 > wait * 60: break
+        if today.weekday() >= 5 or today.isoformat() in hol: print(f'오늘({today})은 쉬는 날이라 기다릴 자료 없음 — {last} 자료로 계산', flush=True); break   # 2026-12-27: 12/25 휴장일에 오지 않을 자료를 25분씩 두 번 기다림
         if today.weekday() < 5 and today.isoformat() not in hol and kis_note is None:   # 기다리지 말고 KIS 로 바로 채움(정해진 시각에 나오도록)
             kis_note = kis_fill(today.isoformat()) or ''
             if kis_note: print(kis_note, flush=True); continue
         print(f'오늘 코스피200 자료 기다림 (마지막 {last})', flush=True); time.sleep(120)
-        subprocess.run(['git', 'pull', '-q', '--rebase'], cwd=ROOT)
+        # 2026-12-27: 앞 단계(model.py)가 학습값 파일을 바꿔 둔 채라 받기가 늘 거절됨("You have unstaged changes" — 12/25 24번) → 자료가 와도 못 보고 25분 뒤 어제 자료로 계산할 뻔. 아래 06:50판 기다리기와 같은 꼴로 치워 두고 받음
+        subprocess.run(['git', 'stash', '-q'], cwd=ROOT); subprocess.run(['git', 'pull', '-q', '--rebase'], cwd=ROOT); subprocess.run(['git', 'stash', 'pop', '-q'], cwd=ROOT)
     for_date = next_trading(date.fromisoformat(last), hol); st = []
     if last < today.isoformat() and today.weekday() < 5 and today.isoformat() not in hol: st.append(f'오늘({today}) 장 자료가 아직 없어 {last} 자료로 계산')
     P = params(); row = D.iloc[[-1]].copy(); lad = ladders(row, P, 'eve')
