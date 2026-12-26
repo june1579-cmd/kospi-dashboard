@@ -27,6 +27,7 @@ warnings.filterwarnings('ignore')
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, HERE)
 import engine as E
+import invcost as IC
 
 KST = timezone(timedelta(hours=9))
 R = json.load(open(os.path.join(HERE, 'rules.json'), encoding='utf-8'))
@@ -720,22 +721,11 @@ def main():
     note(f"일봉 {', '.join(f'{k}:{len(v)}' for k, v in D.items())}")
     note(f"1분봉(거래일) {', '.join(f'{k}:{v.date.nunique()}' for k, v in M.items())}")
 
-    # 투자자 평단 경로(일 단위, 반감기 120·500·750) — 대상마다
-    INV = {}
-    hl = {'d1': 120, 'mo': 500, 'qt': 750}
-    for k, d in D.items():
-        src_k = 'fut' if k == 'futn' else k
-        if src_k not in I: continue
-        x = d[['date', 'h', 'l', 'c']].merge(I[src_k], on='date', how='left')
-        typ = (x['h'] + x['l'] + x['c']).values / 3
-        INV[k] = {'dates': x['date'].values}
-        for tf, H in hl.items():
-            for who in ('frg', 'ins', 'ind'):
-                net = x[who].values.astype(float)
-                if np.isfinite(net).sum() < 60: continue
-                INV[k][(tf, who)] = E.inventory_path(typ, net, H)
-        f5 = pd.Series(x['frg'].values.astype(float)).rolling(5, min_periods=3).sum().values
-        INV[k]['frg5'] = f5
+    # 투자자 평단(2026-12-26 고침 — vp/invcost.py · 사용자 요청 "외국인 평단이 정확한지 검증해" → '보유 물량 평단', 허용 오차 0.2%)
+    #   외국인: 종목 = 실제 보유 주수에 맞춘 보유 물량 평단(한국투자 공식 매수·매도 수량·금액) · 코스피·선물 = 공식 순매수로 쌓은 매수·매도 포지션 평단(반감기)
+    #   기관·개인: 공식 순매수 수량·금액으로 쌓은 최근 순매수 평단(반감기 120·500·750) — 평단 = 산 금액 ÷ 수량(가격 칸 가운데 값 쓰지 않음)
+    INV, INVCHK, INVKIND = IC.build_all(a.vd, U, D, os.path.join(ROOT, 'docs', 'fo', 'data', 'kr_fut.csv'), {'d1': 120, 'mo': 500, 'qt': 750})
+    note('투자자 평단: ' + ' · '.join(f"{v['name']} {v.get('verdict')}" for v in INVCHK.values()))
 
     def inv_for(inst, dates, tf, lag=1):
         """봉 날짜에 맞춘 그 전 날까지의 평단·이익 비율(investor 자료는 장 마감 뒤에 나오므로 하루 늦춤)"""
@@ -1072,16 +1062,23 @@ def main():
                     ratio = (P - D_) / (U_ - D_); rbk = int(np.digitize(ratio, [0.2, 0.4, 0.6, 0.8]))
                     nt = lv.get('next', {}).get(f'{pk}|{rbk}')
                     if nt: item['p_next'] = nt
-            # 투자자 평단(일·월·분기 = 그 반감기 · 분·시 = 일 기준)
+            # 투자자 평단(외국인 종목 = 보유 물량 평단 · 코스피·선물 = 포지션 평단 · 기관·개인 = 최근 순매수 평단(일·월·분기 = 그 반감기, 분·시 = 일 기준))
             src = INV.get(inst); key = 'd1' if tf in ('m1', 'h1') else tf
             if src:
-                invd = {}
+                invd = {}; asof = None
                 for who, ko in (('frg', '외국인'), ('ins', '기관'), ('ind', '개인')):
                     p = src.get((key, who))
                     if p is None: continue
-                    row = p[-1]
-                    if np.isfinite(row[0]): invd[ko] = {'cost': round(float(row[0]), 4), 'q25': round(float(row[1]), 4), 'q75': round(float(row[2]), 4), 'profit': round(float(row[3]), 4)}
-                if invd: item['inv'] = invd; item['inv_asof'] = str(src['dates'][-1])
+                    ok_ = np.where(np.isfinite(p[:, 0]))[0]
+                    if not len(ok_) or ok_[-1] < len(p) - 6: continue          # 마지막 값이 엿새 넘게 지났으면 쓰지 않음(확인 불가)
+                    row = p[ok_[-1]]; d_ = str(src['dates'][ok_[-1]])
+                    kind = INVKIND.get(who, '')
+                    if inst in ('kospi', 'fut', 'futn') and who == 'frg': kind = '포지션 평단'
+                    if inst in ('fut', 'futn') and who != 'frg': kind = '포지션 평단'
+                    invd[ko] = {'cost': round(float(row[0]), 4), 'q25': round(float(row[1]), 4), 'q75': round(float(row[2]), 4), 'profit': round(float(row[3]), 4),
+                                'pos': round(float(row[4]), 2), 'kind': kind, 'asof': d_}
+                    asof = max(asof or d_, d_)
+                if invd: item['inv'] = invd; item['inv_asof'] = asof
             if inst == 'fut' and W is not None and len(W):
                 wl = W.iloc[-1]; item['walls'] = {'date': str(W.index[-1]), 'cw': None if pd.isna(wl['cw']) else float(wl['cw']), 'pw': None if pd.isna(wl['pw']) else float(wl['pw']),
                                                    'cw_oi': None if pd.isna(wl['cw_oi']) else float(wl['cw_oi']), 'pw_oi': None if pd.isna(wl['pw_oi']) else float(wl['pw_oi']), 'src': str(wl.get('src', ''))}
@@ -1125,7 +1122,8 @@ def main():
          'inst': INST, 'universe_asof': U['asof'], 'cov': COV, 'now': NOW, 'series': SER, 'theories': keep, 'counts': counts, 'tested': TESTED,
          'preset': {'note': PRE['_note'], 'scopes': PRE['scopes'], 'list': [{k: t[k] for k in ('id', 'name', 'why', 'target', 'dir', 'cond')} for t in PRE['theories']], 'since': '2026-12-13',
                     'before': '2026-12-09~12-13 특징 조합 탐색: 마지막 계산(12-13 16:51) 시험 3,500건 → 통과 0 · 관찰 83'},
-         'react': REACT, 'common': COMMON, 'live': LIVE, 'feats_ko': FEATS_KO, 'zt_ko': ZT_KO, 'notes': NOTES[-40:], 'took_s': round(time.time() - t0)}
+         'react': REACT, 'common': COMMON, 'live': LIVE, 'feats_ko': FEATS_KO, 'zt_ko': ZT_KO, 'notes': NOTES[-40:], 'took_s': round(time.time() - t0),
+         'invchk': {'tol_pct': IC.TOL, 'since': '2026-12-26', 'items': INVCHK}}
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     s = json.dumps(clean(J), ensure_ascii=False, separators=(',', ':'), allow_nan=False, default=str)
     open(a.out, 'w', encoding='utf-8').write(s)

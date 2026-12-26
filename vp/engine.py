@@ -93,7 +93,8 @@ def build(lo, hi, vol, cfg, nb=None, keep_hist=False):
 
 
 def inventory_path(px, net, halflife, nb=240):
-    """날마다 순매수(net, 단위 그대로)를 그날 가격 칸에 쌓는 평균 단가 방식 재고 → 날마다 (평단, 25%, 75%, 이익 비율, 재고).
+    """(2026-12-26 부터 판에서 쓰지 않음 — vp/invcost.py 로 바꿈. 고치기 전 정의를 남겨 둠: 코스피 억원을 수량처럼 쌓고 칸 가운데 값으로 평단을 냈음)
+    날마다 순매수(net, 단위 그대로)를 그날 가격 칸에 쌓는 평균 단가 방식 재고 → 날마다 (평단, 25%, 75%, 이익 비율, 재고).
     가격 칸은 전체 기간 로그 범위를 nb칸으로(넓은 범위면 칸이 굵어짐 — 표시는 평단·사분위만 씀)."""
     px = np.asarray(px, dtype=float); net = np.asarray(net, dtype=float)
     n = len(px); res = np.full((n, 5), np.nan)

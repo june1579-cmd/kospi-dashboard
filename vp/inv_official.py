@@ -10,7 +10,6 @@
   fhold_{code}.csv  네이버 증권 모바일 trend — 외국인 보유율(%)·외국인 순매수(주)·종가
   shares_{code}.csv KRX 공매도 잔고 파일(main data/short/balance + short-history 가지)에 같이 실린 상장주식수·시가총액
   kinv_kospi.csv    한국투자 시장별 투자자매매동향(일별) FHPTJ04040000 코스피(KSP/0001) — 응답 칸 전부
-  kinv_fut.csv      같은 조회 코스피200 선물(K2I/F001)
   kospi_fhold.csv   main data/통합_원자료.xlsx '참고_공개수집_2024.10~' — 코스피 외국인 보유 비중·보유 시총·시가총액(KRX 공개 수집)
   inv_official.json 받은 줄 수·처음·마지막 날·호출 수·응답 칸 이름
 받지 못한 값은 비운다(추정으로 채우지 않음). 주문·로그인 없음. 비밀값은 환경변수로만 읽고 찍지 않는다.
@@ -120,7 +119,7 @@ def kis_market(k, name, a, b, divs, vd, since, backfill, max_calls=420):
         while calls < max_calls and iso(d8(cur)) >= end:
             rows = []
             for div in ([div_ok] if div_ok else divs):
-                rows = call(cur - timedelta(days=120), cur, div)
+                rows = call(cur, cur, div)                             # 기준일(DATE_1)까지 거슬러 300줄쯤 줌(2026-12-26 확인)
                 if rows: div_ok = div; break
             if not rows:
                 if calls <= len(divs): log(f'  {name} 시장별 투자자 일별: 줄 없음 — {str(getattr(k, "last_err", ""))[:100]}')
@@ -248,8 +247,8 @@ def main():
             log('  한국투자 도구 못 만듦', type(e).__name__); k = None
         if k:
             for c in codes: kis_stock(k, c, a.vd, a.since, a.backfill)
-            kis_market(k, 'kospi', 'KSP', '0001', ['U'], a.vd, '20240901', a.backfill)      # 코스피 보유 자료가 2024-10 부터라 그 앞 한 달까지만
-            kis_market(k, 'fut', 'K2I', 'F001', ['U', 'F'], a.vd, '20240901', a.backfill)
+            kis_market(k, 'kospi', 'KSP', '0001', ['U'], a.vd, '20240901', a.backfill)      # 코스피 순매수 금액 두 출처 대조용(돈의 흐름 KRX 값 ↔ 한국투자)
+            # 코스피200 선물(K2I/F001)은 이 조회로 줄이 오지 않음(2026-12-26 212번 시험) — 선물 단가 확인은 돈의 흐름 fut_inv_daily.csv 로
     ST['took_s'] = round(time.time() - t0, 1); ST['at'] = now().strftime('%Y-%m-%d %H:%M')
     json.dump(ST, open(os.path.join(a.vd, 'daily', 'inv_official.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     log(f'끝 · 한국투자 호출 {ST["calls"]} · {ST["took_s"]}초')
