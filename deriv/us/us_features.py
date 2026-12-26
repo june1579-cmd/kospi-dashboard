@@ -3,6 +3,7 @@
 시각 규칙: 한국 t일 신호는 t일 장 마감 뒤 정하고 다음 거래일(n) 09:00 시가에 진입한다.
   뉴욕 날짜 D 의 종가는 한국 D+1일 05~07시에 나오므로, '뉴욕 날짜 ≤ n-1일'인 값까지만 쓴다(n 개장 전에 이미 나온 값).
   Cboe 풋콜 비율·야후 환율은 한국 개장 전에 받을 수 있는지 불확실해 한 거래일 더 늦춘다. CFTC 는 화요일 기준 → 금요일 공개(휴일 주는 월요일)라 기준일+6일 뒤부터 쓴다.
+  CFTC 는 2026-12-16 부터 주 2회(월요일 기준 → 수요일, 수요일 기준 → 금요일)라 '4주 변화'를 보고서 4개 앞이 아니라 28일 전에 가장 가까운 보고서와 견준다(2026-12-27 U-1224-18, 사용자 승인 — 주 1회이던 12/08 까지는 값이 같음).
   미국 정부 업무 정지로 공개가 밀린 기간(2013-10, 2018-12~2019-02, 2025-09-30~2026-01-13 기준분)의 CFTC 값은 비운다(공개일 확인 불가).
 백분위는 직전 756거래일(3년, 최소 252일) 안에서 그날 값의 순위 — 그 시점에 알 수 있던 값만 쓴다.
 """
@@ -34,6 +35,15 @@ GROUP = {'가격': ['es_r1', 'es_r5', 'es_r20', 'nq_r1', 'nq_r5', 'sox_r1', 'sox
          '포지션': ['es_am', 'es_lev', 'es_dl', 'es_am_d4', 'es_lev_d4', 'nq_am', 'nq_lev', 'nq_lev_d4', 'vx_lev', 'for_fut3', 'for_fut10']}
 FRESH = {'es_r1', 'nq_r1', 'sox_r1', 'ewy_r1', 'ewy_gap', 'krw_r1', 'vix_c1'}   # 하루 등락은 새 미국 장이 있었던 날에만 신호
 KOREA = {'vkospi', 'vk_c5', 'k_pcr', 'for_fut3', 'for_fut10', 'k2_r1', 'k2_r5'}
+
+
+def back(dates, days, tol=6):
+    """보고서마다 'days 일 전에 가장 가까운' 앞선 보고서의 자리(tol 일 안에 없으면 -1) — main 가지 fo/build.py cftc_back 과 같은 식"""
+    t = pd.DatetimeIndex(dates).to_numpy().astype('datetime64[D]').astype('int64'); out = np.full(len(t), -1)
+    for i in range(1, len(t)):
+        d = np.abs(t[:i] - (t[i] - days)); j = int(d.argmin())
+        if d[j] <= tol: out[i] = j
+    return out
 
 
 def pct_rank(s, win=756, minp=252):
@@ -89,7 +99,8 @@ def us_native():
         W = pd.DataFrame({'am': (x['asset_mgr_positions_long'] - x['asset_mgr_positions_short']) / oi * 100,
                           'lev': (x['lev_money_positions_long'] - x['lev_money_positions_short']) / oi * 100,
                           'dl': (x['dealer_positions_long_all'] - x['dealer_positions_short_all']) / oi * 100})
-        W['am_d4'] = W['am'] - W['am'].shift(4); W['lev_d4'] = W['lev'] - W['lev'].shift(4)
+        j4 = back(W.index, 28)
+        for a, b in (('am', 'am_d4'), ('lev', 'lev_d4')): W[b] = W[a] - np.where(j4 >= 0, W[a].to_numpy(float)[np.clip(j4, 0, None)], np.nan)
         for a, b in bad: W[(W.index >= a) & (W.index <= b)] = np.nan
         W.index = W.index + pd.Timedelta(days=6)
         W = W.reindex(W.index.union(cal)).ffill(limit=12).reindex(cal)
