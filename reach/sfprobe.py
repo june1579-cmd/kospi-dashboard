@@ -4,6 +4,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from reach.kis import KIS
 from reach.bars import fut_bars, stock_bars, FQ
 
+import socket
+try: socket.create_connection(('openapi.koreainvestment.com', 9443), timeout=6).close()
+except Exception as e: print('이 러너는 한국투자에 못 붙음 — 바로 끝냄:', repr(e)[:80]); sys.exit(3)
 k = KIS(gap=0.3)
 if not k.ok(): print('키 없음'); sys.exit(0)
 
@@ -17,7 +20,7 @@ def show(tag, rows):
         if x: print('    ', t, x[0][1:])
 
 
-for mkt in ('JF', 'F'):
+for mkt in ('JF',):
     r = k.get(FQ, 'FHKIF03020200', {'FID_COND_MRKT_DIV_CODE': mkt, 'FID_INPUT_ISCD': 'A11701', 'FID_HOUR_CLS_CODE': '60', 'FID_PW_DATA_INCU_YN': 'Y',
                                    'FID_FAKE_TICK_INCU_YN': 'N', 'FID_INPUT_DATE_1': '20261224', 'FID_INPUT_HOUR_1': '154500'}, tries=4)
     o1 = r.get('output1') or {}; o2 = r.get('output2') or []

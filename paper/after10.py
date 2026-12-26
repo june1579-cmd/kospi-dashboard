@@ -100,9 +100,9 @@ def build(X, dates, now, reg, frm_agent, agents_out, live):
             for how, sizes in (('pull', L.PULL), ('back', L.BACK)):
                 for z in sizes:
                     e = _exit(day, fl, tg, how, z, mult)
-                    if e is not None: rec['x'][how][str(z)] = e[2]
+                    if e is not None: rec['x'][how][f'{z:g}'] = e[2]                # 크기 이름은 0.5 · 1 · 1.5 · 300 꼴(웹판이 숫자를 글로 바꾼 것과 같게)
             tdays[tg].append(rec)
-            for key, e in [('close', xc)] + [(f'pull:{z}', rec['x']['pull'].get(str(z))) for z in L.PULL] + [(f'back:{z}', rec['x']['back'].get(str(z))) for z in L.BACK]:
+            for key, e in [('close', xc)] + [(f'pull:{z:g}', rec['x']['pull'].get(f'{z:g}')) for z in L.PULL] + [(f'back:{z:g}', rec['x']['back'].get(f'{z:g}')) for z in L.BACK]:
                 if e is not None: acc[tg].setdefault(key, []).append((d, e[2], e[3]))
     targets = []
     for tg, nm, mult, unit in TG:
