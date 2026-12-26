@@ -19,6 +19,7 @@ on:
     inputs:
       force: {description: '입력이 그대로여도 다시 계산(1)', default: ''}
       backfill: {description: '1년치 1분봉 채우기를 PC 수집 여부와 상관없이(사용자 지시 때만, 1)', default: ''}
+      inv_backfill: {description: '외국인 평단용 공식 투자자 자료를 2016-06 부터 다시 채우기(1)', default: ''}
 permissions:
   contents: write
   actions: read
@@ -94,6 +95,26 @@ jobs:
           if [ "$BF" = "1" ]; then ARGS="$ARGS --backfill --max-days 260"; fi
           echo "실행 인자: $ARGS"
           python vp/collect.py $ARGS
+      - name: 공식 투자자 자료(외국인 평단 검증·보유 물량 평단 — 2026-12-26 사용자 요청)
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          pip install -q openpyxl==3.1.5
+          H=$((10#$(date +%H%M))); DOW=$(date +%u)
+          ARGS="--vd _vd"; KIS=0
+          # 한국투자: 장 마감 뒤(15:40~07:30)·주말에만, 간격 0.35초(초당 3건 이하) — 위 단계(1분봉)와 차례로 돌아 겹치지 않음
+          if [ "$H" -ge 1540 ] || [ "$H" -lt 730 ] || [ "$DOW" -ge 6 ]; then KIS=1; ARGS="$ARGS --kis"; fi
+          BF=0
+          # 처음 채우기(2016-06~): 공식 자료 파일이 없을 때 밤(21:40~07:00)·주말에만, 또는 사용자 지시(inv_backfill=1)
+          if [ ! -f _vd/daily/kinv_005930.csv ] && [ "$KIS" = 1 ] && { [ "$H" -ge 2140 ] || [ "$H" -lt 700 ] || [ "$DOW" -ge 6 ]; }; then BF=1; fi
+          if [ "${{ github.event.inputs.inv_backfill }}" = "1" ]; then BF=1; fi
+          if [ "$BF" = 1 ] || [ ! -f _vd/daily/shares_005930.csv ]; then
+            mkdir -p _sh && git fetch -q --depth 1 origin short-history && git archive FETCH_HEAD data/short/balance | tar -x -C _sh && ARGS="$ARGS --sh _sh" || echo "::warning::short-history(상장주식수 2016~2025) 받기 실패"
+          fi
+          if [ "$BF" = 1 ]; then ARGS="$ARGS --backfill"; fi
+          echo "실행 인자: $ARGS"
+          python vp/inv_official.py $ARGS || echo "::warning::공식 투자자 자료 일부 실패(지난 자료로 계산)"
       - name: 입력이 바뀌었는지(그대로면 계산 건너뜀)
         id: fp
         run: |
