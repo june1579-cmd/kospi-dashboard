@@ -89,6 +89,10 @@ jobs:
       - uses: actions/checkout@v4
         if: ${{ env.skip != '1' }}
         with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
+      - uses: actions/checkout@v4            # 태양·그림자 500종목 1분 묶음(2026-12-26 패턴 탐색 S-1226P '오전 태양 급락 뒤 매수'가 읽음) — 읽기만. 못 받아도 계산은 그대로 가고 그 에이전트만 쉰다
+        if: ${{ env.skip != '1' }}
+        continue-on-error: true
+        with: {ref: lead-data, path: _lead, sparse-checkout: bars}
       - uses: actions/setup-python@v5
         if: ${{ env.skip != '1' }}
         with: {python-version: '3.12', cache: pip}

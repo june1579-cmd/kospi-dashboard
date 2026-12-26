@@ -26,7 +26,8 @@ LAB = {'t_in': '들어가는 시각', 't_out': '나오는 시각', 'veh': '사�
        'up': '상승 확률 기준', 'risk': '위험 확률 기준', 'src': '보는 값', 'kind': '보는 값', 'q': '들어가는 자리', 't_last': '들어갈 수 있는 마지막 시각', 'T': '고르는 시각',
        'N': '종목 수', 'gate': '조건', 'long': '정상 단계', 'w': '무게', 'days': '거래하는 날',
        'win': '보는 구간(분)', 'ref': '기준 값', 'when': '거래 구간', 'look': '되돌아보는 분', 'hold': '들고 있는 분(0 = 15:15 까지)', 'n': '기준 수', 'cash': '현금 상태일 때', 'who': '누구',
-       'board': '판', 'pull': '꺾이면 나오는 크기(%)', 'back': '외국인이 반대로 간 계약 수', 'sig': '신호', 'hi': '폭 순위 기준', 'side': '사는·파는 쪽', 'day': '거래하는 날', 'dte': '만기', 'stop': '손절', 'span': '폭 재는 법', 'nd': '견주는 날 수'}
+       'board': '판', 'pull': '꺾이면 나오는 크기(%)', 'back': '외국인이 반대로 간 계약 수', 'sig': '신호', 'hi': '폭 순위 기준', 'side': '사는·파는 쪽', 'day': '거래하는 날', 'dte': '만기', 'stop': '손절', 'span': '폭 재는 법', 'nd': '견주는 날 수',
+       'k': '전일 폭의 배수', 'cond': '조건', 'g': '갭 기준(%)', 'mult': '거래량 배수', 'cut': '종가 자리 기준', 'rmin': '그날 폭 기준(%)'}      # 2026-12-26 패턴 탐색 S-1226P
 VEHN = {'etf': 'KODEX 200 / 인버스', 'lev': '레버리지 / 인버스2X', 'fut': '코스피200 선물 매수 / 매도'}
 
 
@@ -496,9 +497,11 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--bars', required=True); ap.add_argument('--pdata', default=None); ap.add_argument('--flow', default=None); ap.add_argument('--theme', default=None)
     ap.add_argument('--deriv', default=None, help='deriv-research 가지의 deriv/data(옵션 계열 만기일을 읽는 데 씀)')
     ap.add_argument('--out', default=os.path.join(ROOT, 'docs', 'paper', 'data')); ap.add_argument('--dry', action='store_true', help='상태·기록을 저장하지 않음(시험용)')
-    ap.add_argument('--only', default='', help='쉼표로 에이전트 id(시험용)'); a_ = ap.parse_args()
+    ap.add_argument('--only', default='', help='쉼표로 에이전트 id(시험용)')
+    ap.add_argument('--lead', default=None, help='lead-data 가지의 bars(태양·그림자 500종목 1분 묶음 — 비우면 _lead/bars 가 있을 때 그것)'); a_ = ap.parse_args()
     t0 = time.time(); now = kst_now()
-    X = Data(a_.bars, a_.pdata, a_.flow, a_.theme, a_.deriv); dates = X.dates; last = dates[-1]
+    X = Data(a_.bars, a_.pdata, a_.flow, a_.theme, a_.deriv, a_.lead); dates = X.dates; last = dates[-1]
+    print('태양·그림자 묶음', len(X.lead_days), '일' + (f" ({X.lead_days[0]} ~ {X.lead_days[-1]})" if X.lead_days else ' — 없음(그 값을 쓰는 에이전트는 쉼)'), flush=True)
     print('분봉', dates[0], '~', last, len(dates), '일', flush=True)
     champs_state = jload(os.path.join(ST, 'champions.json'), {}) or {}
     champs = {a['id']: dict((champs_state.get(a['id']) or {}).get('params') or a['default']) for a in A.AGENTS + [A.ENSEMBLE, A.TREND_PICK]}
@@ -582,7 +585,7 @@ def main():
     for info in agents_out: info['champ']['q'] = qv.get(info['id'])
     fb = []
     for info in agents_out:
-        if info['base'] or info['id'] in ('ensemble', 'trend_pick', 'fo_stk') or info['board'] in ('옵션', '값 흐름'): continue      # 옵션·값 흐름은 돌려보낼 대시보드가 없다 · fo_stk(R-34)는 판이 아니라 고른 종목의 문제
+        if info['base'] or info['id'] in ('ensemble', 'trend_pick', 'fo_stk') or info['board'] in ('옵션', '값 흐름', '패턴 탐색'): continue      # 옵션·값 흐름·패턴 탐색(S-1226P)은 돌려보낼 대시보드가 없다 · fo_stk(R-34)는 판이 아니라 고른 종목의 문제
         ts = info['champ']['test']; al = info['champ']['all']
         if info['grade'] == '미달' and (al.get('n') or 0) >= GATE['feedback_min_trades']:
             dg = info.get('diag') or {}
@@ -608,6 +611,7 @@ def main():
              '2026-12-07 에 등록한 에이전트(값 흐름·외국인 투매·재진입·애프터마켓·연구소 다른 조합·프로그램·현물 투자자·선물 개인·장중 판·옵션)는 지난 날을 본 뒤 만든 것이다. 지난 성적은 참고 값이고, 통과에는 등록 다음 거래일부터의 실전 확인(10거래일 이상 · 5건 이상 · 합계 0 초과)이 더 필요하다.',
              '2026-12-10 에 등록한 큰 흐름 따라 거래·큰 흐름 따라 에이전트 고르기도 지난 1년·12년 자료를 본 뒤 만든 것이다(사용자 요청 분석). 큰 흐름 상태는 전 거래일 종가까지의 값(docs/data/combo.csv)만 쓰고, 에이전트 고르기는 그달 첫날 전의 성적만 본다. 실전 확인은 2026-12-11 부터다.',
              '2026-12-11 에 등록한 야간선물 매수 날 3종목(R-34)은 지난 1년 분봉을 본 뒤 고른 종목이다(사용자 요청 분석). 지난 날 성적은 고른 기간이라 좋게 나오게 되어 있어 참고 값이고, 판정은 등록 다음 거래일부터의 실전으로만 한다. 큰 흐름 따라 에이전트 고르기의 후보에서도 뺀다.',
+             '2026-12-26 에 등록한 패턴 탐색 10개(S-1226P, 사용자 요청 "매수·매도 조건 패턴 10가지")는 지난 1년 분봉으로 가설 31개(꼴 514가지)를 시험한 뒤 고른 것이다. 지난 성적은 고른 기간이 섞여 있어 참고 값이고(31개를 함께 시험한 보정 값 q 는 가장 좋은 것도 0.39), 판정은 등록 다음 거래일(2026-12-28)부터의 실전으로만 한다. 큰 흐름 따라 에이전트 고르기의 후보에서도 뺀다.',
              '옵션은 체결이 있던 분의 1분봉만 있다. 직전 5분 안에 콜·풋이 모두 체결된 행사가만 등가격 후보로 보고, 들어갈 때 3분 안에 체결이 없으면 그 거래는 하지 않는다. 만기일(월·목) 당일 계열은 따로 받기 시작한 날부터만 있다 — 그 전 만기일은 다음 계열(거래가 적음)만 있어 대부분 쉰다.',
              '옵션의 순수익률은 기초자산 기준 %(프리미엄 손익 ÷ 등가격 행사가 + 콜 − 풋)라서 선물 거래와 같은 눈금이다. 매도 구조는 손실이 한없이 커질 수 있고 증거금은 셈하지 않았다.',
              '보정 p 는 여러 에이전트를 함께 시험한 횟수를 반영한 값(벤저미니–호흐버그)이다. 표시만 하고 등급 기준에는 쓰지 않는다.'] + X.notes[:20]
