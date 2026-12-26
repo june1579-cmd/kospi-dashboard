@@ -530,10 +530,18 @@ function a10Eval(tg, days){
   var pre = days.filter(function(d){return !d.live;}).length, lv = days.length - pre;
   L.push(lv ? '실전 ' + lv + '번 · 등록 전 ' + pre + '번이 섞여 있습니다. 판정에는 실전 기록만 씁니다.' : '모두 <b>등록 전</b>(지난 자료로 계산한) 기록입니다. 지난 날을 본 뒤 만든 규칙이고 기본 크기도 이 날들에서 고른 것이라 실제보다 좋게 나옵니다. 실전 기록은 ' + md(A10.live_from) + '부터 쌓입니다.');
   if (n < 30) L.push('거래가 ' + n + '번뿐이라 어느 쪽이 낫다고 가르기에는 모자랍니다(연구소 기준은 시험 구간 30건 이상).');
-  var rows = A10.targets.map(function(t){ var ds = a10part(t), s = A10K.map(function(k){return a10stat(ds, k[0]);});
-    return [esc(t.name) + (t.formal ? '' : ' <span class="mut sm">(확인 중)</span>') + (t.both ? '' : ' <span class="mut sm">(매수만)</span>'), s[0].n || '–'].concat(s.map(function(o){return o.n ? sg(o.sum, 2) + ' <span class="mut sm">' + o.win + '/' + o.n + '</span>' : '–';})).concat([s[0].n ? a10won(s[0].won) + ' <span class="mut sm">' + esc(t.unit) + '</span>' : '–']); });
+  var cm = null; A10.targets.forEach(function(t){ var has = {}; a10part(t).forEach(function(d){ has[d.d] = 1; }); if (cm == null) cm = has; else Object.keys(cm).forEach(function(k){ if (!has[k]) delete cm[k]; }); });
+  var nc = cm ? Object.keys(cm).length : 0, nmax = 0;
+  var row = function(t, ds, money){ var s = A10K.map(function(k){return a10stat(ds, k[0]);}); if (s[0].n > nmax) nmax = s[0].n;
+    return [esc(t.name) + (t.formal ? '' : ' <span class="mut sm">(확인 중)</span>') + (t.both ? '' : ' <span class="mut sm">(매수만)</span>'), s[0].n || '–'].concat(s.map(function(o){return o.n ? sg(o.sum, 2) + ' <span class="mut sm">' + o.win + '/' + o.n + '</span>' : '–';}))
+      .concat([s[0].n ? sg(s[0].raw / s[0].n, 2) : '–']).concat(money ? [s[0].n ? a10won(s[0].won) + ' <span class="mut sm">' + esc(t.unit) + '</span>' : '–'] : []); };
+  var head = ['<대상', '거래 수', '종가까지', '3번(' + A10S.pull + '%)', '7번(' + a10n(+A10S.back) + '계약)', '종가까지 거래당 평균'];
+  var rows = A10.targets.map(function(t){ return row(t, a10part(t), true); });
+  var same = nc && nc < nmax ? '<div class="ft" style="font-size:13px;font-weight:600;margin:12px 2px 2px">같은 날끼리 견줌 — 세 대상이 모두 거래한 ' + nc + '일</div>'
+    + '<p class="mut sm" style="margin:0 2px 4px">삼성전자(현물)는 매수 신호인 날만 사서 거래 수가 다릅니다. 합계는 거래 수가 같을 때만 그대로 견줄 수 있어, 세 대상이 모두 거래한 날만 따로 모았습니다.</p>'
+    + tbl(head, A10.targets.map(function(t){ return row(t, a10part(t).filter(function(d){return cm[d.d];}), false); })) : '';
   return '<ul style="margin:6px 0 6px 18px;padding:0;font-size:14px">' + L.map(function(s){return '<li style="margin:3px 0">' + s + '</li>';}).join('') + '</ul>'
-    + '<div class="ft" style="font-size:13px;font-weight:600;margin:10px 2px 2px">대상끼리 견줌(같은 신호 · 같은 크기)</div>' + tbl(['<대상', '거래 수', '종가까지', '3번(' + A10S.pull + '%)', '7번(' + a10n(+A10S.back) + '계약)', '종가까지 금액'], rows);
+    + '<div class="ft" style="font-size:13px;font-weight:600;margin:10px 2px 2px">대상끼리 견줌(같은 신호 · 같은 크기)</div>' + tbl(head.concat(['종가까지 금액']), rows) + same;
 }
 function a10Render(){
   var ov = document.getElementById('a10ov'), pn = ov.querySelector('.pn'), keep = ov.scrollTop, tg = a10tg(), days = a10part(tg), dec = a10dec(tg);
