@@ -32,7 +32,7 @@ BAD = ('failure', 'timed_out', 'startup_failure')
 MAX_RERUN = 2
 STATE, REQ, MD, KAKAO = 'state/watchdog.json', 'state/repair_request.json', 'report/watchdog.md', 'alerts/watchdog.txt'
 QUEUE = 'ops/upgrade_queue.json'   # 2026-11-26 업그레이드 요청 대기열
-REQ_NOTE = '열린 요청이 있을 때만 Claude 수리 에이전트가 일한다(REPAIR_AGENT.md). 문제가 사라지면 watchdog.py 가 지운다. upgrade: 요청은 ops/upgrade_queue.json 에서 끝남으로 바뀌면 빠진다.'
+REQ_NOTE = '열린 요청이 있을 때만 Claude 수리 에이전트가 일한다(REPAIR_AGENT.md). 문제가 사라지면 watchdog.py 가 지운다. upgrade: 요청은 ops/upgrade_queue.json 에서 끝남으로 바뀌면 빠진다. evolve: 는 진화 장치가 찾은 조용한 고장(ops/evolve/out/found.json 에서 번호가 붙거나 풀리면 빠진다). 새 요청이 열리면 ops/wake_repair.py 가 수리 에이전트를 바로 부른다(열쇠가 있을 때).'
 
 # 2026-12-24 알림 정리: 문제 갈래 — 'col' 수집(받아 쌓는 일이 멈춤) · 'risk' 멈출 위험 · 'sys' 그 밖(계산·게시·알림 보내기 등).
 # 수집 워크플로(실패가 곧 받기 멈춤인 것). 새 수집 워크플로를 RUNS 에 넣을 때 여기에도 넣는다. 자료 멈춤(stale:)·실시간(rt:)은 모두 수집으로 본다.
@@ -581,10 +581,28 @@ def upgrade_requests():
     return out
 
 
+def evolve_requests():
+    """2026-12-26 사용자 승인 U-1224-24(고장이 열리면 수리 에이전트를 바로 깨우기): 진화 장치(ops/evolve)가 찾은 조용한 고장 가운데
+    아직 대기열 번호가 없는 것(known 없음 — '끝났다고 적혔는데 아직 걸림' 포함)과 코드 검사에서 새로 생긴 것을 수리 요청에 넣는다.
+    수리 에이전트가 맞음·거짓을 적고 고치거나 대기열에 올려 known 이 붙으면, 또는 더는 걸리지 않으면 빠진다. 파일이 없거나 못 읽으면 빈 목록(감시는 그대로)."""
+    out = []
+    try:
+        for x in json.load(open('ops/evolve/out/found.json', encoding='utf-8')).get('items', []):
+            if x.get('known'): continue
+            out.append(dict(key=f"evolve:{x.get('id')}", label=f"조용한 고장 · {x.get('rule', '')}",
+                            text=f"{x.get('reopen') + ' — ' if x.get('reopen') else ''}{x.get('say', '')} — 확인·처리 순서는 REPAIR_AGENT.md 2단계(ops/evolve/out/found.json)"[:300], since=x.get('since', '')))
+    except Exception: pass
+    try:
+        c = json.load(open('ops/evolve/out/code.json', encoding='utf-8')); n = len(c.get('new') or []) + len(c.get('errors') or [])
+        if n: out.append(dict(key='evolve:code', label='코드 검사 · 새로 생긴 것', text=f"배운 점의 꼴이 새로 생긴 곳 {len(c.get('new') or [])} · 문법·이름 오류 {len(c.get('errors') or [])} — ops/evolve/out/code.json"[:300], since=c.get('at', '')))
+    except Exception: pass
+    return out
+
+
 def write_req(st):
     """감시가 연 문제(repair=True) + 업그레이드 요청 → state/repair_request.json. 내용이 바뀐 때만 쓴다. 돌려주는 값: 바뀌었는지."""
     opn = {k: v for k, v in st.items() if v.get('open')}
-    req = {'open': [dict(key=k, label=v['label'], text=v['text'], since=v['since']) for k, v in sorted(opn.items()) if v.get('repair')] + upgrade_requests(),
+    req = {'open': [dict(key=k, label=v['label'], text=v['text'], since=v['since']) for k, v in sorted(opn.items()) if v.get('repair')] + upgrade_requests() + evolve_requests(),
            'note': REQ_NOTE}
     new = json.dumps(req, ensure_ascii=False, indent=1)
     old = open(REQ, encoding='utf-8').read() if os.path.exists(REQ) else ''

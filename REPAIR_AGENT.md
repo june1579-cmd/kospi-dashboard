@@ -12,7 +12,7 @@
 ## 순서
 1. 저장소 `june1579-cmd/kospi-dashboard` 의 `main` 을 받습니다(`git clone --depth 30`). `state/repair_request.json` 을 읽습니다.
 2. `open` 이 비어 있으면 **아무것도 하지 않고 한 줄("수리 요청 없음")로 끝냅니다**(진행 표시만 끝 표시 하나 — 아래 「진행 표시」). 알림도 보내지 않습니다. 다른 파일을 읽거나 점검을 따로 하지 않습니다(그 일은 GitHub 가 합니다).
-   - **조용한 고장·코드 검사**(2026-12-24 사용자 지시 — 에이전트 진화, `ops/evolve/README.md`): `open` 이 비어 있어도 두 파일만은 봅니다 — `ops/evolve/out/found.json` 의 `items` 가운데 `known` 이 없는 것과 `ops/evolve/out/code.json` 의 `new`·`errors`. 하나라도 있으면 열린 요청처럼 다룹니다(3단계부터, 한 회차에 3건까지). 둘 다 비었으면 지금처럼 바로 끝냅니다.
+   - **조용한 고장·코드 검사**(2026-12-24 사용자 지시 — 에이전트 진화, `ops/evolve/README.md`): 2026-12-26 부터 이 둘은 `open` 에 `evolve:…` 열쇠로도 들어옵니다(번호가 붙거나 풀리면 감시가 스스로 뺌 — U-1224-24). `evolve:` 요청은 아래 순서로 다루고, 끝낼 때 **꼭** 맞음·거짓을 적고, 고치지 못했으면 대기열 번호를 `known.json` 에 적습니다(번호가 없으면 요청이 계속 열려 있음). `reopen` 을 다시 대기열에 올릴 때는 `known.json` 에 새 번호로 한 줄을 더합니다. `open` 이 비어 있어도 두 파일만은 봅니다 — `ops/evolve/out/found.json` 의 `items` 가운데 `known` 이 없는 것과 `ops/evolve/out/code.json` 의 `new`·`errors`. 하나라도 있으면 열린 요청처럼 다룹니다(3단계부터, 한 회차에 3건까지). 둘 다 비었으면 지금처럼 바로 끝냅니다.
      - 먼저 실제 자료·로그로 맞는지 봅니다. 맞음·거짓을 `ops/evolve/feedback.json` 에 한 줄 더합니다(거짓이 쌓인 규칙은 GitHub 가 스스로 뺌).
      - 맞으면 `UPGRADE_AGENT.md` 4절의 위험 **낮음**만 고칩니다. **높음**이면 고치지 않고 `ops/upgrade_queue.json` 에 `needs_approval` 로 올린 뒤 그 번호를 `ops/evolve/known.json` 에 적습니다.
      - `reopen`("끝났다고 적혔는데 아직 걸림")이 붙은 것을 맨 먼저 봅니다 — 앞의 고침이 듣지 않은 것입니다.

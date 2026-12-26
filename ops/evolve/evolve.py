@@ -457,6 +457,8 @@ def main(a):
         gone = [dict(x, closed=at) for k, x in was.items() if k not in {y['id'] for y in items}]
         print(f"[조용한 고장 찾기] {at} · 규칙 {len(rf['rules'])}개 · 걸린 것 {len(items)} · 새로 {len([x for x in items if x['id'] not in was])} · 풀린 것 {len(gone)}")
         for x in items: print('  -', x['say'], f"(이미 아는 것: {x['known']})" if x.get('known') else x.get('reopen', ''))
+        fresh = [x for x in items if not x.get('known') and (x['id'] not in was or was[x['id']].get('known'))]      # 번호 없이 새로 걸렸거나, 끝났다던 것이 다시 걸림
+        if os.environ.get('GITHUB_OUTPUT'): open(os.environ['GITHUB_OUTPUT'], 'a').write(f"wake={'yes' if fresh else 'no'}\n")
         tag = lambda x: (x.get('known'), x.get('reopen')); same = {x['id']: tag(x) for x in items} == {k: tag(x) for k, x in was.items()}
         if not dry and not (same and old): save(home, 'out/found.json', {'at': at, 'rules': len(rf['rules']), 'items': items, 'closed': (gone + old.get('closed', []))[:40]})
     elif cmd == 'replay':

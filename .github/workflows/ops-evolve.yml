@@ -27,6 +27,7 @@ on:
         default: ""
 permissions:
   contents: write
+  actions: write        # 새로 찾았을 때 ops-sync 를 부르는 데만 씀(2026-12-26 U-1224-24)
 concurrency:
   group: ops-evolve
   cancel-in-progress: false
@@ -55,6 +56,7 @@ jobs:
           python3 ops/evolve/evolve.py gate
           if python3 ops/evolve/evolve.py replay; then echo "res=good" >> "$GITHUB_OUTPUT"; else echo "res=bad" >> "$GITHUB_OUTPUT"; fi
       - name: 조용한 고장 찾기 · 재기
+        id: k
         working-directory: r
         run: |
           python3 ops/evolve/evolve.py check | tee -a "$GITHUB_STEP_SUMMARY"
@@ -70,6 +72,9 @@ jobs:
             sleep $((i * 5))
           done
           echo "::error::진화 장치 결과를 올리지 못함(4번 시도)"; exit 1
+      - name: 새로 찾았으면 수리 요청에 넣고 수리 에이전트를 깨움(ops-sync 를 부름 — 2026-12-26 U-1224-24)
+        if: ${{ steps.k.outcome == 'success' && steps.k.outputs.wake == 'yes' }}
+        run: gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/ops-sync.yml/dispatches" -f ref=main || echo "::warning::ops-sync 를 부르지 못함 — 다음 감시(한 시간 안) 때 들어감"
       - name: 시험 결과                    # 건너뛴 단계의 값은 null 이고 GitHub 식에서 null == '0' 은 참 — 숫자 대신 낱말로 견줌(L-15)
         if: ${{ steps.t.outcome == 'success' && steps.t.outputs.res == 'bad' }}
         run: |
