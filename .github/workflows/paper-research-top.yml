@@ -1,0 +1,62 @@
+name: paper-research-top
+# 2026-12-26 연구소 S-1224 덧붙임 9(매도 포지션 — 고점을 알리는 변화: 시간별 확률·거래량·투자자별 수급·매도 규칙 — 사용자 요청). 이 시험 가지(paper-research-1224)에 올릴 때만 돈다.
+# 읽기만 함 — 한국투자·KRX·카카오·비밀값 없음, 장부·설정·웹판을 바꾸지 않음. 결과는 실행 결과물로만.
+on:
+  push:
+    branches: [paper-research-1224]
+    paths: ['paper/research/top_1224.py', 'paper/research/topflow_1224.py', 'paper/research/toplib_1224.py', '.github/workflows/paper-research-top.yml']
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Seoul
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: reach-bars
+          path: _rbars
+          sparse-checkout: |
+            bars/fut
+            bars/nxp
+            bars/n20
+      - uses: actions/checkout@v4
+        with:
+          ref: vp-data
+          path: _vp
+          sparse-checkout: |
+            bars/stk
+      - uses: actions/checkout@v4
+        with:
+          ref: intraday-flow
+          path: _flow
+          sparse-checkout: |
+            flow/2026-11
+            flow/2026-12
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: _main
+          sparse-checkout: |
+            data/after_market
+            paper
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q pandas==3.0.5 numpy==2.5.3
+      - name: S-1224 덧붙임 9 고점 조사(1년 분봉 층 · 최근 수급 층)
+        run: |
+          mkdir -p /tmp/research
+          python paper/research/top_1224.py --rbars _rbars --vp _vp --main _main --rules _main/paper/rules.json --last 2026-12-24 --out /tmp/research > /tmp/research/log_top.txt
+          python paper/research/topflow_1224.py --rbars _rbars --vp _vp --flow _flow --main _main --rules _main/paper/rules.json --last 2026-12-24 --out /tmp/research > /tmp/research/log_topflow.txt
+          tail -5 /tmp/research/log_top.txt; tail -5 /tmp/research/log_topflow.txt
+          sha256sum /tmp/research/* | tee /tmp/research/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-research-top
+          path: /tmp/research/
+          retention-days: 30
