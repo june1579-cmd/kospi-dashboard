@@ -36,6 +36,7 @@
   "kofia-watch.yml": {"do": "금투협 공표 시각 재기(측정 끝)", "kind": "test"},
   "krx-pub-watch.yml": {"do": "KRX 옵션 당일분 공개 시각 재기(측정 끝)", "kind": "test"},
   "lab-gate.yml": {"do": "연구소 실험 가지 시험 문 — 잠금·범위·문법·시운전 판정", "kind": "research"},
+  "lab-promote.yml": {"do": "연구소 2단계 — main 코드로 다시 판정하고 전후 시험을 통과한 연구소 계산 코드만 main 에 반영", "kind": "research"},
   "lab-ledger.yml": {"do": "대시보드 연구소 매일 계산 — 공통 장부·성적표·실패 원인·수집 속도", "kind": "research"},
   "lead-bars.yml": {"do": "태양·그림자 — 장 마감 뒤 그날 1분봉 받기", "kind": "collect"},
   "lead-rt.yml": {"do": "태양·그림자 실시간 — 지수·태양·그림자 선과 신호를 중계", "kind": "rt"},

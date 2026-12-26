@@ -1,0 +1,105 @@
+# 대시보드 연구소 — 2단계: 전후 시험과 자동 반영(2026-12-26 사용자 승인 U-1224-26). 설명: LAB_AGENT.md §15 · lab/gate.py · lab/promote.py
+#   실험 가지의 시험 문(lab-gate — 가지 쪽 워크플로)이 탈락 없이 끝나면 이어서 돈다. 이 워크플로와 판정·반영 코드는 늘 main 의 것이다(가지가 고칠 수 없음).
+#   ① main 코드로 처음부터 다시 판정(잠금·범위·문법·시운전) ② 연구소 계산 코드(lab/*.py)를 고친 가지면 전후 시험 —
+#      같은 자료(main 의 판 자료 · lab-data 의 지난 기록 · 지난 10거래일 실시간 기록)를 main 코드와 가지 코드로 계산해 칸마다 견줌
+#   ③ 통과했고 고친 파일이 모두 연구소 자신의 계산 코드(lab/config.json promote.files)면 main 에 반영, 지켜보기 장부(lab-data promoted.json)에 적음
+#      → 그 뒤 5거래일 동안 매일 계산(lab-ledger)이 실패하거나 새 주의가 생기면 lab-ledger 가 되돌림
+#   다른 판의 계산 코드·수집기·예측 모형·화면은 여기서 반영하지 않는다(전처럼 보류·승인). 키·로그인·한국투자 호출·알림 없음. 새 예약 시각 없음.
+name: lab-promote
+on:
+  workflow_run:
+    workflows: [lab-gate]
+    types: [completed]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: lab-promote
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'lab/') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      TZ: Asia/Seoul
+      PYTHONHASHSEED: '0'
+      GH_TOKEN: ${{ github.token }}
+      BR: ${{ github.event.workflow_run.head_branch }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: _head
+          persist-credentials: false
+      - name: 차단기·예산
+        id: guard
+        run: python3 lab/guard.py light
+      - name: 자료 받기(lab-data 의 지난 기록 · 지난 거래일 실시간 기록 — 읽기만)
+        if: steps.guard.outputs.proceed == 'true'
+        timeout-minutes: 8
+        run: |
+          G="timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30"
+          $G fetch -q --depth=1 origin intraday-flow theme-data || echo "실시간 기록 가지를 받지 못함 — 전후 시험은 '자료 없음'으로 남음"
+          $G clone -q --depth=1 --branch lab-data "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" _ld
+          python3 lab/promote.py rt --ld _ld --out _rt
+      - name: 판정(main 의 시험 문 — 전후 시험까지)
+        id: gate
+        if: steps.guard.outputs.proceed == 'true'
+        run: |
+          python3 lab/gate.py --head _head --branch "$BR" --sha "$SHA" --out _gate/result.json --base-root . --ld _ld --rt _rt
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json
+          r = json.load(open('_gate/result.json', encoding='utf-8'))
+          print('verdict=%s' % r['verdict']); print('ba=%s' % (r.get('ba') or {}).get('state')); print('promote=%s' % ('yes' if r.get('promote') else 'no'))
+          EOF
+      - name: 반영(통과한 연구소 계산 코드만 main 에)
+        id: ap
+        if: ${{ steps.gate.outcome == 'success' && steps.gate.outputs.promote == 'yes' }}
+        timeout-minutes: 8
+        run: |
+          G="timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30"
+          python3 lab/promote.py apply --result _gate/result.json --head _head --ld _ld | tee _ap.txt
+          grep -q '^결과: apply' _ap.txt || { echo "반영하지 않음"; echo "done=no" >> "$GITHUB_OUTPUT"; exit 0; }
+          MSG=$(sed -n 's/^결과: [a-z]* //p' _ap.txt | head -1)
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          xargs -d '\n' git add -- < _gate/apply_files.txt; git add ops/lab_merged.json
+          git commit -q -m "$MSG"
+          OK=0; for i in 1 2 3 4; do if $G pull -q --rebase; then $G push -q && OK=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 8; done
+          if [ "$OK" = 1 ]; then echo "done=yes" >> "$GITHUB_OUTPUT"; else git -C _ld checkout -- promoted.json 2>/dev/null || rm -f _ld/promoted.json; echo "done=no" >> "$GITHUB_OUTPUT"; echo "::error::반영할 코드를 main 에 올리지 못함(4번 시도) — 반영하지 않은 것으로 남김"; fi
+      - name: 판정 저장(lab-data 가지의 gate/ · 실험 등록부 · 지켜보기 장부)
+        if: ${{ !cancelled() && steps.gate.outcome == 'success' }}
+        timeout-minutes: 8
+        env:
+          DONE: ${{ steps.ap.outputs.done }}
+          V: ${{ steps.gate.outputs.verdict }}
+          B: ${{ steps.gate.outputs.ba }}
+        run: |
+          G="timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30"
+          python3 - <<'EOF'
+          import json, os
+          res = json.load(open('_gate/result.json', encoding='utf-8'))
+          res['by'] = 'lab-promote(main 코드)'; res['promoted'] = os.environ.get('DONE') == 'yes'
+          os.makedirs('_ld/gate', exist_ok=True)
+          json.dump(res, open('_ld/gate/%s.json' % res['branch'].replace('/', '__'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+          p = '_ld/registry.json'
+          try: reg = json.load(open(p, encoding='utf-8'))
+          except Exception: reg = {'experiments': []}
+          ba = (res.get('ba') or {}).get('state')
+          reg.setdefault('experiments', []).append({
+              'id': res['branch'], 'sha': res['sha'], 'at': res['at'], 'verdict': res['verdict'], 'ba': ba, 'promoted': res['promoted'],
+              'reasons': res['reasons'][:5], 'files': res['files'][:20], 'state': '자동 반영' if res['promoted'] else ('전후 시험 ' + {'pass': '통과', 'fail': '탈락'}.get(ba, '대상 아님'))})
+          reg['experiments'] = reg['experiments'][-500:]
+          json.dump(reg, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+          EOF
+          cd _ld
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          T=""; [ "$DONE" = "yes" ] && T=" · 자동 반영"
+          git commit -q -m "전후 시험 $BR — $V · $B$T"
+          OK=0; for i in 1 2 3 4; do $G push -q origin lab-data && OK=1 && break; $G pull -q --rebase origin lab-data || git rebase --abort 2>/dev/null || true; sleep 8; done
+          [ "$OK" = 1 ] || { echo "::error::전후 시험 결과(lab-data 가지)를 올리지 못함(4번 시도)"; exit 1; }

@@ -73,6 +73,7 @@ jobs:
             printf '# lab-data\n\n대시보드 연구소의 기록 가지(계산 결과·실패 원인 장부·실험 등록부·총괄 메모). 설명은 main 의 LAB_AGENT.md.\n' > README.md
           fi
       - name: 계산(공통 장부·성적표·실패 원인·수집 재기·진단)
+        id: calc
         if: steps.guard.outputs.proceed == 'true'
         run: python3 lab/run.py --date "${{ steps.d.outputs.date }}" --prev _ld --rt _rt --out _out --web docs/research/data/lab.json
       - name: lab-data 가지에 저장
@@ -96,6 +97,34 @@ jobs:
           git commit -q -m "연구소 웹판 자료 ${{ steps.d.outputs.date }} $(date '+%H:%M')"
           # 2026-12-21 업그레이드 요청 U-1221-1: 4번 다 실패해도 '성공'으로 끝나던 반복 — 멈춘 rebase 는 되돌리고 4번 다 안 되면 실패로 끝냄
           for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::연구소 웹판 자료를 올리지 못함'; exit 1
+      - name: 2단계 지켜보기(자동 반영한 실험 — 그날 계산이 실패하거나 새 주의가 생기면 되돌림 · lab/promote.py, 2026-12-26 U-1224-26)
+        id: pw
+        if: ${{ !cancelled() && steps.guard.outputs.proceed == 'true' && github.ref == 'refs/heads/main' }}
+        timeout-minutes: 8
+        env:
+          CALC: ${{ steps.calc.outcome }}
+          DAY: ${{ steps.d.outputs.date }}
+        run: |
+          [ -e _ld/promoted.json ] || { echo "지켜보는 반영 없음"; exit 0; }
+          G="timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30"
+          python3 lab/promote.py watch --ld _ld --date "$DAY" --calc "$CALC" | tee _pw.txt
+          DID=$(grep -o '^did=.*' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2); MSG=$(sed -n 's/^결과: [a-z]* //p' _pw.txt | head -1)
+          git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          if [ "$DID" = "revert" ]; then
+            git add -u lab ops/lab_merged.json
+            git diff --cached --quiet || git commit -q -m "$MSG"
+            OK=0; for i in 1 2 3 4; do if $G pull -q --rebase; then $G push -q && OK=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 8; done
+            [ "$OK" = 1 ] || { echo "::error::되돌린 코드를 main 에 올리지 못함(4번 시도) — 장부는 그대로 두고 내일 다시 봄"; exit 1; }
+          fi
+          cd _ld; git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          git add promoted.json; git diff --cached --quiet && exit 0
+          git commit -q -m "연구소 2단계 지켜보기 $DAY — ${DID:-none}"
+          OK=0; for i in 1 2 3 4; do $G push -q origin lab-data && OK=1 && break; $G pull -q --rebase origin lab-data || git rebase --abort 2>/dev/null || true; sleep 8; done
+          [ "$OK" = 1 ] || { echo "::error::지켜보기 장부(lab-data)를 올리지 못함(4번 시도)"; exit 1; }
+          cd ..
+          if [ "$DID" = "revert" ] && [ "$CALC" = "failure" ]; then     # 되돌렸으니 그날 계산을 한 번 다시 부름(되돌린 뒤에는 지켜보는 것이 없어 되풀이되지 않음)
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/lab-ledger.yml/dispatches" -f ref=main -f "inputs[date]=$DAY" || echo "::warning::다시 계산을 부르지 못함 — 대체 실행(00:10)이 부름"
+          fi
       - name: 앞 단계 올리기 실패면 실패로 표시   # 2026-12-25 업그레이드 요청 U-1224-23
         if: ${{ !cancelled() && env.PUSH_FAIL == '1' }}
         run: echo "::error::앞 단계에서 올리지 못한 자료가 있음(위 단계의 경고 줄)"; exit 1
