@@ -1,5 +1,5 @@
 {
- "at": "2026-12-26 10:21",
+ "at": "2026-12-26 10:38",
  "new": [],
  "errors": [],
  "left": [
@@ -59,9 +59,9 @@
   }
  ],
  "zizmor": {
-  "artipacked": 175,
-  "unpinned-uses": 303,
-  "dangerous-triggers": 11,
+  "artipacked": 176,
+  "unpinned-uses": 305,
+  "dangerous-triggers": 12,
   "template-injection": 214,
   "excessive-permissions": 23
  },
