@@ -39,9 +39,9 @@ def _won(day, r, side, mult):
     return int(round(side * (r['px_out'] - r['px_in']) * mult - (r['px_in'] + r['px_out']) * mult * cc['fee_pct'] / 100 - r['px_out'] * mult * cc['sell_tax_pct'] / 100))
 
 
-def _exit(day, fl, tg, how, size, mult):
+def _exit(day, fl, tg, how, size, mult, sub=False):
     """나오는 법 하나의 결과: [나온 시각, 나온 값, 순수익 %, 손익 원, 까닭(c 종가 · p 꺾임 확인 · b 수급 신호), 기준이 된 시각, 기준 값] 또는 None"""
-    pl = A.a10_plan_day(day, fl, tg, how, size)
+    pl = A.a10_plan_day(day, fl, tg, how, size, sub)
     if pl is None: return None
     r = simulate(day, pl['side'], pl['t_in'], pl['t_out'])
     if r is None: return None
@@ -73,7 +73,7 @@ def build(X, dates, now, reg, frm_agent, agents_out, live):
     live_from = max([frm_agent.get(i) for i in ids if frm_agent.get(i)] or ['9999-12-31'])          # 이 판의 실전 시작일(등록 다음 거래일)
     sig, flow_until, miss = {}, {}, {t[0]: [] for t in TG}; tdays = {t[0]: [] for t in TG}; acc = {t[0]: {} for t in TG}
     vol10 = {}                                             # 날짜 → [10:00 의 외국인 선물 매수 계약, 매도 계약](그날 그때까지의 누적)
-    series = {}
+    series = {}; subs = {}                                 # subs: 5초 기록이 비어 분 기록으로 대신한 날 → 그 신호 값(2026-12-27 U-1226-7 가). sig(정해 둔 확인이 쓰는 값)에는 넣지 않는다
     for d in ds:
         fl = X.flow(d)
         v0 = L.sig_at(fl[0], fl[1]) if fl is not None else None
@@ -84,6 +84,8 @@ def build(X, dates, now, reg, frm_agent, agents_out, live):
                 bv = L.sig_at(bq[0], bq[1]) if bq is not None else None; sv = L.sig_at(sq[0], sq[1]) if sq is not None else None
                 if bv is not None and sv is not None: vol10[d] = [int(round(bv)), int(round(sv))]
             except Exception: pass                             # 없으면 창은 순매수만 보여 준다(확인 불가를 채우지 않음)
+        fl, sb = A.a10_flow(X, d)                          # 여기부터 거래·그래프: 에이전트와 같은 기록(빈 날만 분 기록)
+        if sb: v0 = L.sig_at(fl[0], fl[1], stale=L.STALE_SUB); subs[d] = int(round(v0))
         if fl is not None and len(fl[0]): flow_until[d] = f'{int(fl[0][-1]) // 3600:02d}:{int(fl[0][-1]) % 3600 // 60:02d}'
         if d in ds[-KEEP:]:
             S = {}
@@ -100,14 +102,14 @@ def build(X, dates, now, reg, frm_agent, agents_out, live):
         for tg, nm, mult, unit in TG:
             day = _day(X, tg, d)
             if day is None: miss[tg].append(d); continue
-            base = _exit(day, fl, tg, 'close', None, mult)
+            base = _exit(day, fl, tg, 'close', None, mult, sb)
             if base is None:
                 if not (tg == 'sam' and side0 < 0): miss[tg].append(d)
                 continue
-            pl, r, xc = base; rec = dict(d=d, v0=int(round(v0)), side=pl['side'], tin=hm(r['t_in']), pin=r['px_in'], live=int(d >= live_from), x=dict(close=xc, pull={}, back={}))
+            pl, r, xc = base; rec = dict(d=d, v0=int(round(v0)), side=pl['side'], tin=hm(r['t_in']), pin=r['px_in'], live=int(d >= live_from), x=dict(close=xc, pull={}, back={}), **({'sub': 1} if sb else {}))
             for how, sizes in (('pull', L.PULL), ('back', L.BACK)):
                 for z in sizes:
-                    e = _exit(day, fl, tg, how, z, mult)
+                    e = _exit(day, fl, tg, how, z, mult, sb)
                     if e is not None: rec['x'][how][f'{z:g}'] = e[2]                # 크기 이름은 0.5 · 1 · 1.5 · 300 꼴(웹판이 숫자를 글로 바꾼 것과 같게)
             tdays[tg].append(rec)
             for key, e in [('close', xc)] + [(f'pull:{z:g}', rec['x']['pull'].get(f'{z:g}')) for z in L.PULL] + [(f'back:{z:g}', rec['x']['back'].get(f'{z:g}')) for z in L.BACK]:
@@ -142,13 +144,14 @@ def build(X, dates, now, reg, frm_agent, agents_out, live):
     led = [[r['date'], r['agent'], int(r['side']), int(r['t_in']), float(r['px_in']), int(r['t_out']), float(r['px_out']), float(r['net']), r.get('params'), int(r.get('late') or 0)]
            for r in sorted(live, key=lambda r: (r['date'], r['agent'])) if str(r['agent']).startswith('a10_')]
     doc = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), last=last, first=ds[0] if ds else None, live_from=live_from, reg=min([reg[i]['reg'] for i in ids if i in reg] or [None], key=lambda v: v or '9'),
-               rule=dict(sig='10:00 에 코스피200 선물 외국인 누적 순매수가 플러스면 매수, 마이너스면 매도(0 이거나 기록이 2분 넘게 끊겼으면 쉼)', t_in='10:01 봉 시가에 불리한 쪽 호가 1칸',
+               rule=dict(sig='10:00 에 코스피200 선물 외국인 누적 순매수가 플러스면 매수, 마이너스면 매도(0 이면 쉼. 기록이 2분 넘게 끊긴 날은 다른 수집기의 1분 기록으로 대신하고, 그것도 없으면 쉼)', t_in='10:01 봉 시가에 불리한 쪽 호가 1칸',
                          close='종가까지 들고 감', pull='3번: 들어간 뒤 고점(매도한 날은 저점)에서 정한 % 꺾인 것이 확인되면 다음 봉 시가', back='7번: 외국인 선물 누적이 들어간 뒤 최고(매도한 날은 최저)에서 정한 계약 수만큼 반대로 가면 그 분의 다음 다음 봉 시가',
                          pull_sizes=L.PULL, back_sizes=L.BACK, pull0=L.PULL0, back0=L.BACK0,
                          size_note='기본 크기(1.5% · 700계약)는 등록 전 16번(11-27~12-23)에서 이긴 횟수가 가장 많았던 크기 — 지난 날을 보고 고른 것이라 등록 전 성적은 좋게 나온다'),
-               sig=sig, vol10=vol10, flow_until=flow_until, targets=targets, confirm=cf, ledger=led, keep=KEEP,
+               sig=sig, sub=subs, vol10=vol10, flow_until=flow_until, targets=targets, confirm=cf, ledger=led, keep=KEEP,
                notes=['등록 전(실전 시작일 앞) 날짜는 지난 자료로 계산한 값이며 실전 기록이 아닙니다. 지난 날을 본 뒤 만든 규칙이라 등록 전 성적은 좋게 나오게 되어 있습니다.',
                       '수익률은 거래별 순수익률(수수료·세금·호가 1칸씩 뺀 값)의 단순 합계입니다.',
                       '삼성전자(현물)는 순매수 신호인 날만 삽니다. 주식선물은 잠금 규칙에 비용이 들어가기 전에는 임시 비용으로 계산한 확인 중 기록이며 장부에 쓰지 않습니다.' if 'sfut' not in C else '삼성전자(현물)는 순매수 신호인 날만 삽니다.',
+                      '10:00 의 5초 기록이 빈 날은 다른 수집기(돈의 흐름)의 1분 기록으로 신호를 대신 씁니다(2026-12-27 부터, 그날 줄에 \'분 기록\' 표시). 미리 정해 둔 20거래일 확인에는 그런 날을 세지 않습니다.',
                       '12월물 만기일(2026-12-10)은 선물이 15:19 에 끝납니다. 선물 외국인 기록이 낮에 끊긴 날은 그 뒤 7번 신호가 없어 종가로 나옵니다.'])
     return doc, dict(built=doc['built'], m0=525, m1=945, days=series)

@@ -8,6 +8,7 @@ import numpy as np
 T_SIG = 36000            # 10:00:00(하루 중 초) — 이 시각 앞의 마지막 값이 신호
 T_IN = 100100            # 들어가는 시각(HHMMSS): 10:01 봉 시가
 STALE_SIG = 120          # 신호 값이 이보다 오래됐으면(초) 그날은 쉼 — 덧붙임 7 의 기준
+STALE_SUB = 180          # 5초 기록이 비어 다른 수집기의 분 기록으로 대신할 때의 기준(1분에 한 줄이라 120초보다 넉넉히 — 2026-12-27 U-1226-7)
 STALE_MIN = 180          # 분마다의 수급 값(나오는 신호용)이 이보다 오래됐으면 그 분은 건너뜀 — 덧붙임 11 의 기준
 M_START, M_END = 600, 934   # 나오는 신호를 보는 분(10:00~15:34)
 PULL = [0.5, 0.7, 1.0, 1.5, 2.0]      # 3번: 꺾임 크기(%)
@@ -22,6 +23,16 @@ def sig_at(ts, q, T=T_SIG, stale=STALE_SIG):
     if i < 0 or ts[i] < T - stale: return None
     v = float(q[i])
     return None if v != v else v
+
+
+def pick(fl, sub):
+    """그날 쓸 선물 외국인 누적 기록: (기록, 분 기록으로 대신했나).
+    5초 기록(fl)에 10:00 값이 있으면 그대로 쓴다(False). 없을 때만 다른 수집기의 분 기록(sub = 돈의 흐름 fut_f_ct)에 10:00:00 앞 180초 안의 줄이 있으면 그날은 그것을 쓴다(True).
+    둘 다 없으면 지금처럼 쉰다. 2026-12-27 업그레이드 요청 U-1226-7 (가), 사용자 승인: 12-18 처럼 수집이 빠진 날(진 날이었음)이 성적에서 조용히 빠지지 않게.
+    정해 둔 확인(S-1224 덧붙임 7 ⑨)과 도움 신호 기록(paper/a10x.py)은 이 함수를 쓰지 않는다 — 미리 정한 규칙대로 '기록 없음'으로 둔다."""
+    if fl is not None and len(fl[0]) and sig_at(fl[0], fl[1]) is not None: return fl, False
+    if sub is not None and len(sub[0]) and sig_at(sub[0], sub[1], stale=STALE_SUB) is not None: return sub, True
+    return fl, False
 
 
 def minute_vals(ts, q, m0=M_START, m1=M_END, stale=STALE_MIN):
@@ -63,10 +74,10 @@ def out_after_minute(m, t_end):
     return min(int(hms((m + 2) * 60)), int(t_end))
 
 
-def decide(t, h, l, ts, q, how, size, t_end, allow_short=True):
+def decide(t, h, l, ts, q, how, size, t_end, allow_short=True, stale=STALE_SIG):
     """하루의 결정: (방향 +1/−1, 10:00 값, 들어갈 봉 번호, 나오는 시각 HHMMSS, 나오는 까닭) 또는 None(쉼).
     how = 'close'(종가까지) · 'pull'(3번) · 'back'(7번). t·h·l = 그 종목의 하루 1분봉, ts·q = 선물 외국인 누적(하루 중 초, 계약)."""
-    v0 = sig_at(ts, q)
+    v0 = sig_at(ts, q, stale=stale)
     if v0 is None or v0 == 0: return None
     side = 1 if v0 > 0 else -1
     if side < 0 and not allow_short: return None
