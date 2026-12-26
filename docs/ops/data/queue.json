@@ -3119,6 +3119,22 @@
    "effect": "GitHub 응답 멈춤 한 번에 최대 작업 시간 제한(15~150분)까지 붙잡히던 것 → 시도마다 최대 2분, 다음 시도로 넘어감.",
    "result": "",
    "updated": ""
+  },
+  {
+   "id": "U-1226-5",
+   "created": "2026-12-26 10:28",
+   "by": "수리 에이전트(evolve:empty-fut-study reopen)",
+   "system": "X-Ray·선물 입출강도 연구",
+   "kind": "고장",
+   "risk": "높음",
+   "status": "needs_approval",
+   "title": "휴장일(12/25) 빈 선물 입출강도 결과 두 파일 지우기 — 앞으로는 U-1226-3 으로 안 생기지만 남은 두 파일 때문에 진화 장치가 '끝났다는데 아직 걸림'으로 다시 엶",
+   "evidence": "진화 장치 empty-fut-study 가 xray/results/fut/2026-12-25_day.md(255674f, 12/25 16:28)·2026-12-25_night.md(c54c39f, 12/26 08:24)에 계속 걸림('기록 파일 0개 · 쓰는 줄 0'). 두 파일은 U-1226-3 고침(fd9ad48, 12/26 09:52) 전에 저장된 것이고, 고침은 앞으로의 실행에만 듣는다(fut-study.yml '연구' 단계 끝: flowfut.json lines 0 → 저장 건너뜀 — flowfut.py 326행이 lines 를 씀, 확인). U-1226-3 이 '지우기는 위험 높음 — 그대로 둠'으로 남겨 두어 규칙이 같은 두 파일을 다시 잡음. 저장소 안에서 xray/results/fut/ 를 읽는 코드·화면은 fut-study.yml(쓰기)뿐(grep).",
+   "do": "사용자 결정(지우기). 추천: 승인. xray/results/fut/2026-12-25_day.md·2026-12-25_night.md 두 파일을 git rm(커밋 글에 되돌릴 커밋 번호). 릴리스에 올라간 같은 날 json 은 건드리지 않음. 하지 말 것: xray/flowfut.py·fut-study.yml·기준·예약·다른 날 결과·ops/evolve/rules.json.",
+   "check": "① 다음 진화 장치 실행에서 ops/evolve/out/found.json 의 empty-fut-study 두 항목이 closed 로 옮겨짐 ② 감시 뒤 state/repair_request.json 에 evolve:empty-fut-study 열쇠 0.",
+   "effect": "빈 결과 0개 · 같은 두 파일로 수리 요청이 되풀이해 열리지 않음(거절하면 known.json 의 이 번호가 rejected 로 남아 '이미 아는 것'으로 조용히 있음).",
+   "result": "",
+   "updated": ""
   }
  ]
 }
