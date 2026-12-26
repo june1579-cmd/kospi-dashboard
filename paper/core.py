@@ -12,6 +12,7 @@ C = RULES['cost']
 LEVX = {'LEV': ('122630', 2.0), 'INV': ('114800', -1.0), 'INV2': ('252670', -2.0)}
 NAMES = {'K200': 'KODEX 200', 'LEV': 'KODEX 레버리지', 'INV': 'KODEX 인버스', 'INV2': 'KODEX 200선물인버스2X', 'FUT': '코스피200 선물',
          'NFUT': '코스피200 야간선물', 'NXTB': 'NXT 프리마켓 대형주 30 묶음'}
+SFUT = {'005930': ('A11', '삼성전자 주식선물')}    # 주식선물(2026-12-26 '10시 이후 선물'): 기초 종목 → (월물 코드 머리, 이름). 분봉은 paper-data 가지 bars/sfut
 
 
 def jload(p, default=None):
@@ -34,16 +35,18 @@ def tick_etf(p): return 1 if p < 2000 else 5
 
 
 class Day:
-    """한 종목의 하루 1분봉. t = HHMMSS 정수, pc = 전 거래일 마지막 값, L = 코스피200 대비 배수, cls = 비용 구분"""
-    __slots__ = ('t', 'o', 'h', 'l', 'c', 'pc', 'L', 'cls', 'synth', 'name')
+    """한 종목의 하루 1분봉. t = HHMMSS 정수, pc = 전 거래일 마지막 값, L = 코스피200 대비 배수, cls = 비용 구분.
+    cost = 잠금 규칙에 아직 없는 비용 구분을 창에 '확인 중'으로만 보일 때 쓰는 임시 비용(보통은 None — 잠금 규칙 값을 씀. 장부에 쓰는 계산에는 넣지 않는다)"""
+    __slots__ = ('t', 'o', 'h', 'l', 'c', 'pc', 'L', 'cls', 'synth', 'name', 'cost')
 
-    def __init__(s, t, o, h, l, c, pc, L, cls, synth=False, name=''):
-        s.t, s.o, s.h, s.l, s.c, s.pc, s.L, s.cls, s.synth, s.name = t, o, h, l, c, pc, L, cls, synth, name
+    def __init__(s, t, o, h, l, c, pc, L, cls, synth=False, name='', cost=None):
+        s.t, s.o, s.h, s.l, s.c, s.pc, s.L, s.cls, s.synth, s.name, s.cost = t, o, h, l, c, pc, L, cls, synth, name, cost
 
     def slip(s, px):
         if s.synth: return px * C['synth_slip_pct'] / 100
         if s.cls == 'fut': return C['fut']['tick'] * C['fut']['slip_ticks']
         if s.cls == 'etf': return tick_etf(px) * C['etf']['slip_ticks']
+        if s.cls == 'sfut': return tick_stock(px) * (s.cost or C['sfut'])['slip_ticks']       # 주식선물: 호가 단위는 주식과 같은 표(받아 둔 삼성전자 주식선물 값이 100원 단위)
         return tick_stock(px) * C['stock']['slip_ticks']
 
     def snap(s, px):
@@ -102,7 +105,7 @@ def simulate(day, side, t_in, t_out, tp_px=None, sl_pct=None, touch_px=None, t_l
         if j_out < n: raw_out, k_out = float(day.o[j_out]), j_out
         else: raw_out, k_out, why = float(day.c[-1]), n - 1, 'close'
     eout = raw_out if limit_out else raw_out - side * day.slip(raw_out)
-    cc = C['fut' if day.cls == 'fut' else day.cls]
+    cc = day.cost or C['fut' if day.cls == 'fut' else day.cls]
     gross = side * (eout / ein - 1) * 100
     cost = cc['fee_pct'] * 2 + cc['sell_tax_pct']
     slip_cost = side * (raw_out / raw_in - 1) * 100 - gross       # 슬리피지로 깎인 몫(%)
@@ -140,6 +143,7 @@ class Data:
         for k in ('etf', 'fut', 'n20', 'nxp'): s.B[k] = s._read(s.bars_dir, k)
         pb = os.path.join(s.pdata, 'bars') if s.pdata else None
         s.B['etfx'] = s._read(pb, 'etfx'); s.B['stk'] = s._read(pb, 'stk'); s.B['stkn'] = s._read(pb, 'stkn')    # stkn = KRX+NXT 통합 1분봉(08:00~20:00, 저녁 거래용)
+        s.B['sfut'] = s._read(pb, 'sfut')                                                                        # 주식선물 최근월물 1분봉(2026-12-26 '10시 이후 선물')
         s.basket = {x['code']: x['w'] for x in jload(os.path.join(ROOT, 'reach', 'basket.json'), {'stocks': []})['stocks']}
 
     def _arr(s, g):
@@ -213,7 +217,19 @@ class Data:
             if len(g) < 60: return None
             pc = s._last_close('stk', p, code) if p else None
             return Day(*s._arr(g), pc or float(g.sort_values('t')['o'].iloc[0]), 1.0, 'stock', name=s.stock_name(code))
+        if inst.startswith('SFUT:'):                            # 주식선물: 잠금 규칙에 cost.sfut 이 있을 때만 거래한다(규칙은 사용자만 넣는다 — 없으면 쉼)
+            return s.sfut_day(inst[5:], d) if 'sfut' in C else None
         return None
+
+    def sfut_day(s, und, d, cost=None):
+        """주식선물 하루 1분봉(그날 가장 많이 거래된 월물). cost 를 주면 그 임시 비용으로 계산한다 — 창의 '확인 중' 기록 전용(paper/after10.py), 장부·등급 계산은 _mk 를 거쳐 잠금 규칙으로만."""
+        g = s.B.get('sfut', {}).get(d); meta = SFUT.get(und)
+        if g is None or not meta: return None
+        g = g[g['code'].str.startswith(meta[0])]
+        if len(g) < 60: return None
+        code = g.groupby('code')['v'].sum().idxmax(); g = g[g['code'] == code]
+        p = s.prev.get(d); pc = s._last_close('sfut', p, code) if p else None
+        return Day(*s._arr(g), pc or float(g.sort_values('t')['o'].iloc[0]), 1.0, 'sfut', name=meta[1], cost=cost)
 
     def stock_name(s, code):
         return (s.tmap.get('stocks', {}).get(code) or [code])[0]

@@ -6,6 +6,7 @@ import hashlib
 from bisect import bisect_left
 from itertools import product
 import numpy as np
+from paper import a10lib as A10
 
 T_OUT = 151500          # KODEX 200 분봉이 15:19 까지라 정규장 거래는 15:15 에 정리
 sec = lambda t: int(t) // 10000 * 3600 + int(t) // 100 % 100 * 60 + int(t) % 100          # HHMMSS → 초
@@ -692,6 +693,56 @@ AGENTS = [
     dict(id='opt_long', board='견줄 대상(옵션)', name='매일 등가격 양매수', time='-', plans=opt_base(1), base=True, opt=True, desc='아무것도 보지 않고 매일 09:05 에 만기가 가장 가까운 등가격 콜+풋을 사서 15:15 에 판다.', default=G(), grid=G()),
     dict(id='opt_short', board='견줄 대상(옵션)', name='매일 등가격 양매도', time='-', plans=opt_base(-1), base=True, opt=True, desc='아무것도 보지 않고 매일 09:05 에 만기가 가장 가까운 등가격 콜+풋을 팔아 15:15 에 되산다.', default=G(), grid=G()),
 ]
+
+# ================================================================ 10시 이후 선물(2026-12-26 사용자 요청 "모의투자 연구소 상단에 10시 이후 선물 … 정식 모의 에이전트로 등록")
+#   신호: 10:00 에 코스피200 선물 외국인 누적 순매수가 플러스면 매수, 마이너스면 매도(0 이거나 기록이 2분 넘게 끊겼으면 쉼) → 10:01 봉 시가에 들어간다.
+#   나오는 법 셋(에이전트를 따로 둬 장부도 따로 쌓는다): 종가까지 · 3번 = 들어간 뒤 고점(매도한 날은 저점)에서 정한 % 꺾이면 · 7번 = 외국인 선물 누적이 들어간 뒤 최고(최저)에서 정한 계약 수만큼 반대로 가면.
+#   사는 것 셋: 코스피200 선물 · 삼성전자(현물 — 순매수인 날 매수만) · 삼성전자 주식선물(매수·매도, 잠금 규칙에 cost.sfut 이 있을 때만).
+#   연구 S-1224 덧붙임 7·11 을 그대로 옮긴 것이고(계산은 paper/a10lib.py), 2026-11-27~12-24 의 지난 날을 본 뒤 만든 꼴이라 지난 성적은 좋게 나오게 되어 있다 → forward=True, 판정은 등록 다음 거래일부터의 실전으로만.
+#   큰 흐름 따라 고르기(trend_pick)의 후보에서는 뺀다(fo_stk 와 같은 까닭).
+A10_FROM = '2026-11-26'                                    # 선물 외국인 분 단위 기록이 시작된 날 — 그 앞은 신호를 알 수 없다(분봉 받기도 이날부터)
+A10_TGT = {'fut': ('FUT', 154500, '코스피200 선물'), 'sam': ('STK:005930', 153000, '삼성전자'), 'sf': ('SFUT:005930', 154500, '삼성전자 주식선물')}
+A10_HOW = {'close': None, 'pull': 'pull', 'back': 'back'}  # 나오는 법 → 크기가 든 설정 이름
+
+
+def a10_plan_day(day, fl, tgt, how, size):
+    """하루의 가상 주문(없으면 None). day = 그 종목의 하루 1분봉, fl = (하루 중 초, 선물 외국인 누적 계약)"""
+    if day is None or fl is None: return None
+    inst, t_end, nm = A10_TGT[tgt]
+    r = A10.decide(day.t, day.h, day.l, fl[0], fl[1], how, size, t_end, allow_short=(tgt != 'sam'))
+    if r is None: return None
+    side, v0, k0, t_out, why = r
+    note = f"10:00 선물 외국인 누적 {v0:+,.0f}계약 → {nm} {'매수' if side > 0 else '매도'}"
+    if tgt == 'fut': alt = dict(veh='fut', t_out=t_out, sl=None)                                      # 견줄 값: 같은 날·같은 시각 선물 무조건 매수·매도
+    elif tgt == 'sam': alt = dict(inst=inst, t_out=t_end, sl=0, long_only=True, uncond=True, t_in=A10.T_IN, dn=1)   # 매수만: 그 구간 모든 날 10:01 매수 → 종가(gate.one_sided)
+    else: alt = dict(inst=inst, t_out=t_out, sl=0)
+    return dict(inst=inst, side=side, t_in=A10.T_IN, t_out=t_out, dir=side, note=note, alt=alt, a10=dict(v0=v0, why=why))
+
+
+def a10_plan(X, d, tgt, how, size):
+    if d < A10_FROM: return None
+    return a10_plan_day(X.day(A10_TGT[tgt][0], d), X.flow(d), tgt, how, size)
+
+
+def _a10_plans(tgt, how):
+    def f(X, d, p):
+        pl = a10_plan(X, d, tgt, how, p.get(A10_HOW[how]) if A10_HOW[how] else None)
+        return [pl] if pl else []
+    return f
+
+
+_A10_WHY = ' 연구 S-1224 덧붙임 7·11 을 옮긴 것으로, 2026-11-27~12-24 의 지난 날을 본 뒤 만든 꼴이라 지난 성적은 좋게 나오게 되어 있다 — 판정은 등록 다음 거래일부터의 실전으로만.'
+_A10_SIG = {'fut': '10:00 에 코스피200 선물 외국인 누적 순매수가 플러스면 선물을 사고 마이너스면 판다(10:01 봉 시가).',
+            'sam': '10:00 에 코스피200 선물 외국인 누적 순매수가 플러스인 날만 삼성전자를 산다(10:01 봉 시가 — 마이너스인 날은 쉼).',
+            'sf': '10:00 에 코스피200 선물 외국인 누적 순매수가 플러스면 삼성전자 주식선물 최근월물을 사고 마이너스면 판다(10:01 봉 시가). 잠금 규칙에 주식선물 비용(cost.sfut)이 있을 때만 거래한다.'}
+_A10_OUT = {'close': ('종가까지', ' 종가까지 들고 간다.', G(sig='10:00 선물 외국인 누적'), G()),
+            'pull': ('3번 꺾이면 나옴', ' 들어간 뒤 고점(매도한 날은 저점)에서 정한 % 만큼 꺾인 것이 확인되면 다음 봉 시가에 나온다(없으면 종가).', G(pull=A10.PULL0), G(pull=A10.PULL)),
+            'back': ('7번 외국인이 반대로 가면 나옴', ' 외국인 선물 누적이 들어간 뒤 최고(매도한 날은 최저)에서 정한 계약 수만큼 반대로 가면 그 분의 다음 다음 봉 시가에 나온다(없으면 종가).', G(back=A10.BACK0), G(back=A10.BACK))}
+_A10_NM = {'fut': '코스피200 선물', 'sam': '삼성전자(매수만)', 'sf': '삼성전자 주식선물'}
+A10_AGENTS = [dict(id=f'a10_{tg}_{how}', board='10시 이후 선물', name=f'{_A10_NM[tg]} · {o[0]}', time='10:00', plans=_a10_plans(tg, how), known=lambda p: A10.T_IN, forward=True, a10=(tg, how),
+                   desc=_A10_SIG[tg] + o[1] + _A10_WHY, default=dict(o[2]), grid=dict(o[3]), **({'one_side': True} if tg == 'sam' else {}))
+              for tg in ('fut', 'sam', 'sf') for how, o in _A10_OUT.items()]
+AGENTS += A10_AGENTS
 BY_ID = {a['id']: a for a in AGENTS}
 ENSEMBLE = dict(id='ensemble', board='통합(전 대시보드)', name='방향 합의', time='09:10',
                 desc='09:10 까지 방향을 낸 모든 에이전트(지금 쓰는 설정)의 방향을 그 전날까지의 성적으로 무게를 달아 합친다. 합의가 충분할 때만 들어간다.',
@@ -702,7 +753,7 @@ ENSEMBLE = dict(id='ensemble', board='통합(전 대시보드)', name='방향 �
 TREND_PICK = dict(id='trend_pick', board='통합(전 대시보드)', name='큰 흐름 따라 에이전트 고르기', time='전 거래일 저녁',
                   desc='매달 첫 거래일에 큰 흐름이 상승인 날과 하락인 날을 나눠, 그 전 W 거래일 동안 같은 흐름의 날에 성적이 좋았던 에이전트 K개(8일 이상 · 평균 > 0)를 고르고, 그 달에는 그날 흐름에 맞는 에이전트의 거래를 그대로 따른다(같은 거래가 겹치면 한 번). 2026-12-10 사용자 요청.',
                   default=G(sig='vote3', K=3, W=120), grid=G(sig=['vote3', 'ema67', 'regime_px'], K=[1, 3], W=[60, 120]),
-                  members=[a['id'] for a in AGENTS if not a.get('base') and not a.get('opt') and a['id'] not in ('stockpat', 'fo_stk')])   # fo_stk(R-34)는 지난 날을 본 뒤 고른 종목이라 뺀다
+                  members=[a['id'] for a in AGENTS if not a.get('base') and not a.get('opt') and not a.get('a10') and a['id'] not in ('stockpat', 'fo_stk')])   # fo_stk(R-34)는 지난 날을 본 뒤 고른 종목이라 뺀다
 
 
 def variants(a):

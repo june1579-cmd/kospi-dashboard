@@ -26,7 +26,7 @@ LAB = {'t_in': '들어가는 시각', 't_out': '나오는 시각', 'veh': '사�
        'up': '상승 확률 기준', 'risk': '위험 확률 기준', 'src': '보는 값', 'kind': '보는 값', 'q': '들어가는 자리', 't_last': '들어갈 수 있는 마지막 시각', 'T': '고르는 시각',
        'N': '종목 수', 'gate': '조건', 'long': '정상 단계', 'w': '무게', 'days': '거래하는 날',
        'win': '보는 구간(분)', 'ref': '기준 값', 'when': '거래 구간', 'look': '되돌아보는 분', 'hold': '들고 있는 분(0 = 15:15 까지)', 'n': '기준 수', 'cash': '현금 상태일 때', 'who': '누구',
-       'board': '판', 'hi': '폭 순위 기준', 'side': '사는·파는 쪽', 'day': '거래하는 날', 'dte': '만기', 'stop': '손절', 'span': '폭 재는 법', 'nd': '견주는 날 수'}
+       'board': '판', 'pull': '꺾이면 나오는 크기(%)', 'back': '외국인이 반대로 간 계약 수', 'sig': '신호', 'hi': '폭 순위 기준', 'side': '사는·파는 쪽', 'day': '거래하는 날', 'dte': '만기', 'stop': '손절', 'span': '폭 재는 법', 'nd': '견주는 날 수'}
 VEHN = {'etf': 'KODEX 200 / 인버스', 'lev': '레버리지 / 인버스2X', 'fut': '코스피200 선물 매수 / 매도'}
 
 
@@ -627,9 +627,21 @@ def main():
     ok_ = LIVE_KEYS + ('prem', 'dte')
     live_doc = dict(built=out['built'], start_live=RULES['start_live'], cols=list(LIVE_KEYS), rows=live_pack(live, LIVE_KEYS), opt_cols=list(ok_), opt_rows=live_pack(live_o, ok_))
     print(f"실전 기록 전체 파일: 본 장부 {len(live_doc['rows'])}줄 · 옵션 장부 {len(live_doc['opt_rows'])}줄 · 날짜 {len({r[0] for r in live_doc['rows'] + live_doc['opt_rows']})}일", flush=True)
+    try:                                                     # '10시 이후 선물' 창 자료(2026-12-26 사용자 요청) — 여기서 틀려도 본 계산·장부 저장은 그대로 간다
+        from paper import after10
+        a10_doc, a10_days = after10.build(X, dates, now, reg, frm_agent, agents_out, live)
+        print(f"10시 이후 선물 창 자료: " + ' · '.join(f"{t['name']} {len(t['days'])}일" for t in a10_doc['targets']) + f" · 실전 시작 {a10_doc['live_from']} · 그래프 {len(a10_days['days'])}일", flush=True)
+    except Exception as e:
+        a10_doc = a10_days = None; print('10시 이후 선물 창 자료 건너뜀:', repr(e)[:300], flush=True)
+    def a10_save(folder, tail=''):
+        if a10_doc is None: return
+        for nm, o in (('after10', a10_doc), ('after10_days', a10_days)): json.dump(o, open(os.path.join(folder, f'{nm}{tail}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     if a_.dry:
+        a10_save('/tmp', '_dry')
         jsave(os.path.join('/tmp', 'paper_dry.json'), out); json.dump(live_doc, open(os.path.join('/tmp', 'paper_live_dry.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('시험 실행 — 저장하지 않음(/tmp/paper_dry.json)', flush=True); return 0
     jsave(os.path.join(a_.out, 'paper.json'), out); json.dump(live_doc, open(os.path.join(a_.out, 'live.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))   # 웹판 달력·종류별 성적 표(2026-12-16) — 장부 전체
+    try: a10_save(a_.out)                                    # '10시 이후 선물' 창 자료(after10.json · after10_days.json)
+    except Exception as e: print('10시 이후 선물 창 자료 저장 실패:', repr(e)[:200], flush=True)
     write_live(live); open(sha_p, 'w').write(sha_of() + '\n')
     if live_o or os.path.exists(LIVE_OPT): write_live(live_o, LIVE_OPT, OPT_COLS); open(sha_po, 'w').write(sha_of(LIVE_OPT) + '\n')
     jsave(os.path.join(ST, 'registry.json'), reg); jsave(os.path.join(ST, 'hist_mid.json'), {k: X.mid[k] for k in sorted(X.mid)[-400:]})

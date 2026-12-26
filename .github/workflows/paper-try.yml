@@ -76,12 +76,15 @@ jobs:
           print('알림 글', '있음' if os.path.exists('alerts/paper.txt') and os.path.getmtime('alerts/paper.txt') > os.path.getmtime('paper/rules.json') else '없음(또는 예전 것)')
           EOF
           mkdir -p /tmp/full && cp -r paper/state paper/ledger /tmp/full/ && cp docs/paper/data/paper.json /tmp/full/ && git status --short > /tmp/full/changed.txt
+          cp docs/paper/data/after10*.json /tmp/full/ 2>/dev/null || true      # '10시 이후 선물' 창 자료(2026-12-26)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: paper-dry
           path: |
             /tmp/paper_dry.json
+            /tmp/after10_dry.json
+            /tmp/after10_days_dry.json
             /tmp/paper_long.json
             /tmp/full
           if-no-files-found: ignore

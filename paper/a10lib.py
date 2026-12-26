@@ -1,0 +1,83 @@
+# 모의투자 연구소 — '10시 이후 선물' 판의 신호와 나오는 시각(2026-12-26 사용자 요청 "10시 이후 선물 … 정식 모의 에이전트로 등록").
+#   연구 S-1224 덧붙임 7(10:00 외국인 선물 누적 부호) · 덧붙임 11(나오는 방식 셋: 종가까지 · 3번 = 고점·저점에서 꺾이면 · 7번 = 외국인이 반대로 가면)의 정의를 그대로 옮긴 것.
+#   여기에는 계산만 있다(파일·장부·설정을 읽거나 쓰지 않음). 에이전트(paper/agents.py)와 창 자료(paper/after10.py)가 같은 함수를 쓴다 — 미래 값을 보지 않는다:
+#   신호는 10:00:00 앞에 받은 마지막 값(2분 넘게 끊겼으면 없음), 꺾임은 봉이 끝난 뒤 다음 봉 시가에, 수급은 그 분이 끝난 뒤 다음 다음 봉 시가에 나온다.
+from bisect import bisect_left
+import numpy as np
+
+T_SIG = 36000            # 10:00:00(하루 중 초) — 이 시각 앞의 마지막 값이 신호
+T_IN = 100100            # 들어가는 시각(HHMMSS): 10:01 봉 시가
+STALE_SIG = 120          # 신호 값이 이보다 오래됐으면(초) 그날은 쉼 — 덧붙임 7 의 기준
+STALE_MIN = 180          # 분마다의 수급 값(나오는 신호용)이 이보다 오래됐으면 그 분은 건너뜀 — 덧붙임 11 의 기준
+M_START, M_END = 600, 934   # 나오는 신호를 보는 분(10:00~15:34)
+PULL = [0.5, 0.7, 1.0, 1.5, 2.0]      # 3번: 꺾임 크기(%)
+BACK = [300, 500, 700, 1000]          # 7번: 외국인 선물 누적이 반대로 간 계약 수
+PULL0, BACK0 = 1.5, 700               # 기본 크기 — 등록 전 16번(11-27~12-23)에서 이긴 횟수가 가장 많았던 크기(사용자 요청 "확률이 높은 % · 계약수")
+hms = lambda sec: (sec // 3600) * 10000 + (sec % 3600 // 60) * 100 + sec % 60
+
+
+def sig_at(ts, q, T=T_SIG, stale=STALE_SIG):
+    """T 앞(ts < T)의 마지막 값. 없거나 stale 초 넘게 오래됐으면 None"""
+    ts = np.asarray(ts); i = int(np.searchsorted(ts, T, 'left')) - 1
+    if i < 0 or ts[i] < T - stale: return None
+    v = float(q[i])
+    return None if v != v else v
+
+
+def minute_vals(ts, q, m0=M_START, m1=M_END, stale=STALE_MIN):
+    """분 m(자정부터 센 분)이 끝났을 때 알 수 있는 값 — (분 배열, 값 배열). 값이 없으면 nan"""
+    ts = np.asarray(ts); q = np.asarray(q, float); ms = np.arange(m0, m1 + 1); cut = (ms + 1) * 60
+    i = np.searchsorted(ts, cut, 'left') - 1; ok = (i >= 0) & (ts[np.clip(i, 0, None)] >= cut - stale)
+    out = np.full(len(ms), np.nan); out[ok] = q[i[ok]]
+    return ms, out
+
+
+def pull_bar(t, h, l, k0, side, pull):
+    """3번: 들어간 봉 k0 의 고가(매도면 저가)부터 세어, 그 뒤 고점(저점)에서 pull % 만큼 꺾인 것이 확인된 봉의 번호(없으면 None).
+    그 봉이 끝나야 알 수 있으므로 나오는 것은 다음 봉 시가(out_after_bar)."""
+    ext = float(h[k0]) if side > 0 else float(l[k0]); z = pull / 100.0
+    for j in range(k0 + 1, len(t)):
+        if (side > 0 and l[j] <= ext * (1 - z)) or (side < 0 and h[j] >= ext * (1 + z)): return j
+        ext = max(ext, float(h[j])) if side > 0 else min(ext, float(l[j]))
+    return None
+
+
+def back_minute(ts, q, side, back, v0):
+    """7번: 10:00 값 v0 부터 센 누적의 최고(매도면 최저)에서 back 계약 만큼 반대로 간 첫 분(없으면 None).
+    그 분이 끝나야 값이 모이므로 나오는 것은 그 분의 다음 다음 봉 시가(out_after_minute)."""
+    ms, x = minute_vals(ts, q); ref = float(v0)
+    for m, v in zip(ms, x):
+        if v != v: continue
+        ref = max(ref, v) if side > 0 else min(ref, v)
+        if side * (ref - v) >= back: return int(m)
+    return None
+
+
+def out_after_bar(t, j, t_end):
+    """봉 j 다음 봉의 시각(HHMMSS). 다음 봉이 없으면 t_end(그날 마지막 값으로 나옴)"""
+    return int(t[j + 1]) if j + 1 < len(t) else int(t_end)
+
+
+def out_after_minute(m, t_end):
+    """분 m 의 다음 다음 분 시각(HHMMSS) — t_end 를 넘지 않게"""
+    return min(int(hms((m + 2) * 60)), int(t_end))
+
+
+def decide(t, h, l, ts, q, how, size, t_end, allow_short=True):
+    """하루의 결정: (방향 +1/−1, 10:00 값, 들어갈 봉 번호, 나오는 시각 HHMMSS, 나오는 까닭) 또는 None(쉼).
+    how = 'close'(종가까지) · 'pull'(3번) · 'back'(7번). t·h·l = 그 종목의 하루 1분봉, ts·q = 선물 외국인 누적(하루 중 초, 계약)."""
+    v0 = sig_at(ts, q)
+    if v0 is None or v0 == 0: return None
+    side = 1 if v0 > 0 else -1
+    if side < 0 and not allow_short: return None
+    k0 = bisect_left(t, T_IN)
+    if k0 >= len(t) - 1: return None
+    t_out, why = int(t_end), 'close'
+    if how == 'pull':
+        j = pull_bar(t, h, l, k0, side, size)
+        if j is not None: t_out, why = out_after_bar(t, j, t_end), 'pull'
+    elif how == 'back':
+        m = back_minute(ts, q, side, size, v0)
+        if m is not None: t_out, why = out_after_minute(m, t_end), 'back'
+    if t_out <= int(t[k0]): return None
+    return side, v0, k0, t_out, why

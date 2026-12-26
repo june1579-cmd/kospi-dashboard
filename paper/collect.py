@@ -2,6 +2,7 @@
 #   ① KODEX 레버리지(122630)·인버스(114800)·200선물인버스2X(252670) 정규장 1분봉  → paper-data 가지 bars/etfx
 #   ② 종목 에이전트(테마 강세·통합 명단)가 그날 살 수 있었던 종목의 정규장 1분봉      → paper-data 가지 bars/stk
 #   ③ 저녁 테마 에이전트가 살 수 있었던 종목의 KRX+NXT 통합 1분봉(08:00~20:00)        → paper-data 가지 bars/stkn (2026-12-05)
+#   ④ '10시 이후 선물' 판(2026-12-26): 삼성전자(005930) 정규장 1분봉 → bars/stk, 삼성전자 주식선물 최근월물 주간 1분봉(08:45~15:45) → bars/sfut (선물 외국인 분 기록이 시작된 2026-11-26 부터)
 #   한국투자 API(실전 키, 조회만)의 '주식 일별 분봉 조회'를 쓴다 — reach/bars.py 와 같은 함수. 주문은 내지 않는다(가상 장부).
 #   python paper/collect.py --bars _bars/bars --pdata _pdata --theme _theme --days 3
 import argparse, json, os, subprocess, sys, time
@@ -12,8 +13,8 @@ import pandas as pd
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from reach.kis import KIS
-from reach.bars import stock_bars
-from paper.core import Data, LEVX
+from reach.bars import stock_bars, fut_bars, second_thu
+from paper.core import Data, LEVX, SFUT
 from paper import agents as A
 
 KST = ZoneInfo('Asia/Seoul')
@@ -38,7 +39,21 @@ def want_stocks(X, d):
         v = (X.feat.get(d) or {}).get('night')
         if v is not None and v == v and v >= min(A.BY_ID['fo_stk']['grid']['th']):
             cs |= {c for c, _ in A.FO_STK}
+    if 'a10_sam_close' in A.BY_ID and d >= A.A10_FROM: cs.add(A.A10_TGT['sam'][0][4:])   # 10시 이후 선물(2026-12-26): 삼성전자는 신호가 난 날마다 살 수 있으므로 매일 받는다
     return sorted(cs), sorted(ev)
+
+
+def sfut_codes(d):
+    """그날 받을 주식선물 월물 코드(10시 이후 선물, 2026-12-26). 최근월물 = 만기(둘째 목요일)가 그날 이후인 가장 가까운 달, 코드 = 머리 + 연도 끝자리 + 월 두 자리(예: A11701 = 삼성전자 2027-01).
+    만기 주(만기일 닷새 전부터)에는 다음 달 것도 함께 받는다 — 만기일이 휴장으로 당겨지는 해에도 빠지지 않게. 그날 가장 많이 거래된 월물을 계산이 고른다(core.sfut_day)."""
+    from datetime import date as _date
+    y, m, dd = int(d[:4]), int(d[5:7]), int(d[8:10]); out = []
+    for pre, _ in SFUT.values():
+        e = second_thu(y, m); e = e if isinstance(e, _date) else _date(y, m, int(e))
+        ms = [(y, m)] if _date(y, m, dd) <= e else []
+        if not ms or (e - _date(y, m, dd)).days <= 5: ms.append((y + (m == 12), m % 12 + 1))
+        out += [f'{pre}{yy % 10}{mm:02d}' for yy, mm in ms]
+    return out
 
 
 def main():
@@ -52,9 +67,9 @@ def main():
     B = os.path.join(a.pdata, 'bars'); os.makedirs(B, exist_ok=True); sp = os.path.join(B, 'state.json')
     try: S = json.load(open(sp))
     except Exception: S = {}
-    S.setdefault('etfx', {}); S.setdefault('stk', {}); S.setdefault('stkn', {}); S.setdefault('empty', {})
+    S.setdefault('etfx', {}); S.setdefault('stk', {}); S.setdefault('stkn', {}); S.setdefault('sfut', {}); S.setdefault('empty', {})
     days = [d for d in X.dates[::-1][:a.days] if d < today or hm >= 1535]
-    buf = {'etfx': [], 'stk': [], 'stkn': []}; t0 = time.time(); last_commit = time.time(); got = {'etfx': 0, 'stk': 0, 'stkn': 0}; fails = 0
+    buf = {'etfx': [], 'stk': [], 'stkn': [], 'sfut': []}; t0 = time.time(); last_commit = time.time(); got = {'etfx': 0, 'stk': 0, 'stkn': 0, 'sfut': 0}; fails = 0
 
     def flush():
         for kd in buf:
@@ -80,6 +95,7 @@ def main():
         key = f'{kd}:{d}:{code}'
         if S['empty'].get(key, 0) >= 2: return
         if kd == 'stkn': rows = stock_bars(k, code, d.replace('-', ''), 'UN', '200000', '080000', maxcalls=8)      # KRX+NXT 통합(08:00~20:00)
+        elif kd == 'sfut': rows = fut_bars(k, code, d.replace('-', ''), 'JF', '154500', '084500')              # 주식선물 주간(08:45~15:45)
         else: rows = stock_bars(k, code, d.replace('-', ''), 'J', '153000', '090000')
         if rows is None: fails += 1; print(f'{d} {code} 받기 실패(다음에 다시)', flush=True); return
         if not rows: S['empty'][key] = S['empty'].get(key, 0) + 1; return
@@ -96,10 +112,13 @@ def main():
             if code not in S['stk'].get(d, []): fetch('stk', d, code)
         for code in eve_codes:
             if code not in S['stkn'].get(d, []): fetch('stkn', d, code)
+        if 'a10_sf_close' in A.BY_ID and d >= A.A10_FROM:
+            for code in sfut_codes(d):
+                if code not in S['sfut'].get(d, []): fetch('sfut', d, code)
         if i < 2 or i % 20 == 0: print(f"{d}: 레버리지·인버스 {len(S['etfx'].get(d, []))}종목 · 종목 {len(S['stk'].get(d, []))}개 | 호출 {k.calls} 오류 {k.errors} {time.time() - t0:.0f}초", flush=True)
         if time.time() - last_commit > 600: commit(f'모의투자 분봉 받는 중 ~{d}'); last_commit = time.time()
-    commit(f"모의투자 분봉 {today} (레버리지·인버스 {got['etfx']}건 · 종목 {got['stk']}건 · 저녁 통합 {got['stkn']}건)")
-    print(f"끝: 레버리지·인버스 {got['etfx']}건 · 종목 {got['stk']}건 · 저녁 통합 {got['stkn']}건 · 실패 {fails} · 호출 {k.calls} · {time.time() - t0:.0f}초", flush=True)
+    commit(f"모의투자 분봉 {today} (레버리지·인버스 {got['etfx']}건 · 종목 {got['stk']}건 · 저녁 통합 {got['stkn']}건 · 주식선물 {got['sfut']}건)")
+    print(f"끝: 레버리지·인버스 {got['etfx']}건 · 종목 {got['stk']}건 · 저녁 통합 {got['stkn']}건 · 주식선물 {got['sfut']}건 · 실패 {fails} · 호출 {k.calls} · {time.time() - t0:.0f}초", flush=True)
     return 0
 
 
