@@ -42,6 +42,7 @@
   {"id": "U-1225-1", "due": "2026-12-26", "what": "12/26 06:57 samsung-daily·07:53 inbox-tool '· 깨우기' 실행 · 12/26~27 ops-audit coverage.unwatched", "expect": "각 2분 안 · unwatched []", "result": "맞음 — 06:57:54·07:53:54 깨우기 · unwatched [](12/26 07:18). 늦은 예약 취소 실패는 U-1226-2", "checked": "2026-12-26 08:56"},
   {"id": "U-1225-2", "due": "2026-12-29", "what": "12/28 20:25 통합 명단 요청 뒤 stocks-daily 실행과 docs/stocks/stocks.json asof · report/watchdog.md run:stocks-daily", "expect": "실행 성공 · asof 2026-12-28 · 실패하면 감시가 1시간 안에 엶"},
   {"id": "U-1225-3", "due": "2026-12-29", "what": "12/28 아침 verdict 실행 뒤 docs/verdict/data/verdict.json 1거래일 항목의 p_flip", "expect": "p_flip 있음 · 야간선물·간밤 S&P500 부호가 같으면 p_flip == p · 다른 키 값 그대로"},
-  {"id": "U-1226-8", "due": "2026-12-28", "what": "12/28 08:23 update 실행의 KRX 로그인과 자료 점검(report/health.json) · 09:3x 진화 장치 found.json", "expect": "'KRX 로그인 완료' · 오류 0 · health-stuck 셋이 closed 로 옮겨짐 — 또 깨지면 그날 바로 알림"}
+  {"id": "U-1226-8", "due": "2026-12-28", "what": "12/28 08:23 update 실행의 KRX 로그인과 자료 점검(report/health.json) · 09:3x 진화 장치 found.json", "expect": "'KRX 로그인 완료' · 오류 0 · health-stuck 셋이 closed 로 옮겨짐 — 또 깨지면 그날 바로 알림"},
+  {"id": "U-1224-25", "due": "2027-01-07", "what": "보류한 \"주 1회 에이전트 시험\"을 다시 물을 때 — 12/24 에 넣은 진화 장치 2주 성적(ops/evolve/out/measure.json · score.json)을 함께 보고", "expect": "성적을 적어 사용자에게 다시 올림(승인·계속 보류)"}
  ]
 }
