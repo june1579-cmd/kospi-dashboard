@@ -8,6 +8,8 @@
 # 검증: 걷기 전진(처음 100일 뒤부터 5일씩). 점수 = 분위 손실(10·50·90%, 시각 평균). 비교 대상 = 변동성만 쓴 모형(방향 정보 없음).
 # 후보(도전) 모형: 다른 대시보드의 일별 자료를 하나씩 더해 같은 날들에서 비교. 3% 이상 낫고 p<0.05 면 '통과 — 승인 대기'.
 #   승인은 사용자만(reach/path_approved.json). 승인 전에는 본 그래프 아래에 따로 그려 매일 나란히 채점한다. 승인하면 본 그래프에 다른 색으로 합친다.
+# 확률을 높이는 실험(2026-12-26 사용자 지시): reach/exp.py 에 미리 적어 둔 가설(폭 · 장 전 그림 · 개장 뒤 방향 · 고가 저가 시간대 · 신뢰도 · 쌓는 자료)을
+#   같은 걷기 전진·같은 통과 기준으로 지금 그리는 그림과 견줘 후보 표에 줄로 더한다(fit ⑤). 통과해도 본 그래프에는 넣지 않고 승인 요청만 보낸다.
 # 이력: 한국투자 1분봉 약 1년 → 모두 '관찰 등급'.
 #   python reach/path.py --fit --bars _bars/bars --deriv _deriv/deriv/data     학습·검증·채점(GitHub reach-bars, 평일 16:35)
 #   python reach/path.py --draw                                              오늘 판 파일들로 그래프 다시 그리기(판을 저장할 때마다 불림)
@@ -91,12 +93,12 @@ def cal_cols(dates):
         t = pd.Timestamp(d); m2 = t.weekday() == 3 and 8 <= t.day <= 14
         out.append(dict(exp_m=float(m2), exp_w=float(t.weekday() in (0, 3) and not m2), evt=float(d in BOK or d in CNSTAT)))
     return pd.DataFrame(out, index=pd.Index(dates, name='date'))
-NOHIST = [('미국 낮 시세(QQQ 등 23시간 분봉) — 장중 판', '2026-11-13부터 쌓는 중(약 20일) — 150일부터 시험'),
+NOHIST = [('미국 낮 시세(QQQ 등 23시간 분봉) — 장중 판', '2026-12-26 실험 「미국 주간거래 직전 30분 등락」으로 등록 — 위 실험 줄에서 값 있는 날 70일부터 정식 시험(주간거래 봉은 2026-12-08부터 온전)'),
           ('일본·대만·중국·홍콩 개장 반응(세계 지수 15초) — 장중 판', '과거 이력 없음 — 쌓는 중'),
-          ('실시간 호가 잔량·체결 강도 — 장중 판', '2026-12-14부터 수집. 몇 초~3분 뒤를 보는 자료라 30분 뒤 경로보다는 그 순간의 폭에 쓸 수 있는지 볼 예정(X-Ray 검증 12/17·12/24 보고)'),
+          ('실시간 호가 잔량·체결 강도 — 장중 판', '2026-12-14부터 수집. 몇 초~3분 뒤를 보는 자료(사용자 기준 "1초~3분 안만 본다")라 2026-12-26 실험 등록에서 뺌 — 이것으로 그날 흐름을 미리 읽는 연구는 세력 입출 쪽 「그날 흐름」 연구가 맡음'),
           ('선물 1초 체결 불균형 — 장중 판', '7일(12/03~12/11) 참고 시험: 5초 뒤만 약한 힘(상관 0.05~0.07, 평균 0.3~0.4bp로 1틱 0.6bp 미만), 30초~3분 뒤와 3분 안 고점·저점에는 힘 없음 — 경로 그래프에는 쓰지 않음'),
           ('테마 강세', '일별 이력이 아직 짧음(2026-12-03~)'), ('매물대', '일별 이력이 아직 짧음(2026-12-09~)'), ('태양·그림자', '일별 이력이 아직 짧음(2026-12-07~)'),
-          ('종목 패턴', '지수용 일별 값 없음'), ('AI 선행지표 경고판', '월·주 단위 지표라 하루 경로에 쓸 일별 값 없음'), ('모의투자 연구소', '예측 자료가 아니라 결과 기록')]
+          ('종목 패턴', '지수용 일별 값 없음'), ('AI 선행지표 경고판', '월·주 단위 지표라 하루 경로에 쓸 일별 값 없음'), ('모의투자 연구소', "「10시 이후 선물」 판의 10:00 신호는 2026-12-26 실험으로 등록(위 실험 줄) — 그 밖은 예측 자료가 아니라 결과 기록")]
 
 
 # ------------------------------------------------------------------ 자료
@@ -473,19 +475,26 @@ def fit(bars, deriv):
                 out.append(dict(key=key, board=LAB[key], inst='현물' if I == 'S' else '선물', n=len(x), mae=round(float(np.mean([v['mae'] for v in x])), 2), cover=round(float(np.mean([v['cover'] for v in x])), 1),
                                 skill=round(float(100 * (1 - sum(v['pin'] for v in y) / sum(v['pinb'] for v in y))), 1) if y else None))
         return out
+    # ⑤ 확률을 높이는 실험(2026-12-26 사용자 지시 "확률을 높이기 위해 할수있는 실험을 준비해" — reach/exp.py). 지금 그리는 그림(W)과 견줘 후보 표에 줄로 더한다.
+    #   여기서 틀려도 본 채점은 그대로 간다. 통과해도 본 그래프에는 넣지 않는다(승인 요청만 — 승인은 사용자만).
+    xrows = []
+    try:
+        from reach import exp as EX
+        xrows = EX.run(P, W, DOK, D, ap, us=os.path.join(os.path.dirname(os.path.normpath(deriv)), 'us', 'data'))
+    except Exception as e: print('실험 채점을 하지 못함(본 채점은 그대로):', type(e).__name__, str(e)[:200], flush=True)
     # 고가·저가 시간대: 가장 흔한 두 칸에 실제가 들어온 비율(06:50판, 걷기 전진 대신 전체 빈도 — 참고)
     hb = np.argsort(tm['hi']['all'])[-2:]; lb_ = np.argsort(tm['lo']['all'])[-2:]
     json.dump(dict(meta=dict(built=nowS, data=[P.index[0], P.index[-1]], n=len(P), grade=GRADE, top=top, show=show,
                              rule='걷기 전진(처음 100일 뒤 5일씩). 점수 = 분위 손실(10·50·90%, 5분 간격 평균). 비교 대상 = 변동성만 쓴 모형. 개선 = 비교 대상보다 손실을 몇 % 낮췄는지, p = 블록 부트스트랩. '
                                   '가운데 경로 오차 = 실제와 가운데 선의 평균 거리(%p). 방향 적중 = 가운데 선이 0.1%p 이상 움직인다고 본 날에 끝 방향이 맞은 비율.' + (FIXNOTE if now().strftime('%Y-%m-%d') < '2027-02-01' else '')),
-                   results=ev, cands=cands + icands, nohist=[dict(board=a, note=b) for a, b in NOHIST],
+                   results=ev, cands=cands + icands + xrows, nohist=[dict(board=a, note=b) for a, b in NOHIST],
                    days=days[-len(ANCH) * 30:], cand_days=cand_days[-len(ANCH) * 30 * max(1, len(show)):], sum20=summ([r for r in days if r['date'] in set(dates[-20:])]),
                    cand_sum20={cid: summ([r for r in cand_days if r['cand'] == cid and r['date'] in set(dates[-20:])]) for cid in show},
                    timing=dict(buckets=BUCK, hi=tm['hi']['all'], lo=tm['lo']['all'], n=tm['hi']['n'], top2_hi=round(float(np.isin(P['S_hit'].dropna(), hb).mean() * 100), 1), top2_lo=round(float(np.isin(P['S_lot'].dropna(), lb_).mean() * 100), 1))),
               open(os.path.join(OUT, 'path_eval.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     for e in ev:
         if e['seg'] in ('reg', 'day', 'eve', 'ngt'): print(f"{e['board']} {e['inst']} {e['seg']}: 시험 {e['n_test']}일 · 개선 {e['imp']}% (p {e['p']}) · 범위 적중 {e['cover']}% · 가운데 오차 {e['mae']}%p(비교 {e['mae_base']}) · 방향 {e['dir']}%({e['dir_n']})", flush=True)
-    newly = [r for r in cands + icands if '통과 — 승인 대기' in r['status']]
+    newly = [r for r in cands + icands + xrows if '통과 — 승인 대기' in r['status']]
     return newly
 
 
@@ -640,7 +649,7 @@ if __name__ == '__main__':
             except Exception: seen = set()
             new = [r for r in newly if r['id'] not in seen and not r['approved']]
             if new:
-                open(a.alert, 'w', encoding='utf-8').write('[장중 도달 확률 · 예측 그래프] 후보 자료가 통과 기준을 넘었습니다 — 승인 요청\n' + '\n'.join(f"· {r['label']}({r['board']}): 개선 {r['imp']}% · p {r['p']} · 시험 {r['n_test']}일" for r in new)
+                open(a.alert, 'w', encoding='utf-8').write('[장중 도달 확률 · 예측 그래프] 후보 자료가 통과 기준을 넘었습니다 — 승인 요청\n' + '\n'.join(f"· {r['label']}({r['board']}): 개선 {r['imp']}% · p {r['p']} · 시험 {r['n_test']}일" + (' · 등록한 실험 — 여러 개를 함께 시험하므로 등록 뒤 성적도 함께 보세요' if r.get('kind') == 'exp' else '') for r in new)
                                                          + '\n웹판 예측 그래프 아래 후보 그래프와 날짜별 채점을 보시고, Claude 대화에 "후보 승인"이라고 말씀해 주세요. 투자 권유 아님')
                 json.dump(sorted(seen | {r['id'] for r in new}), open(seen_f, 'w'))
     if a.draw or a.fit: draw(verbose=True)

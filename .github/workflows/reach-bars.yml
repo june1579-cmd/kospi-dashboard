@@ -52,7 +52,12 @@ jobs:
         with: {ref: reach-bars, path: _bars}
       - uses: actions/checkout@v4
         if: ${{ env.skip != '1' }}
-        with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
+        with:
+          ref: deriv-research
+          path: _deriv
+          sparse-checkout: |       # deriv/us/data = 미국 선물 시간봉·미국 지수 일별(약 3MB) — 예측 그래프 실험(reach/exp.py)이 읽음, 2026-12-26
+            deriv/data
+            deriv/us/data
       - uses: actions/setup-python@v5
         if: ${{ env.skip != '1' }}
         with: {python-version: '3.12', cache: pip}
@@ -94,12 +99,31 @@ jobs:
           git commit -q -m "장중 도달 확률 새 판 모형 $(date '+%Y-%m-%d %H:%M')"
           # 2026-12-21 업그레이드 요청 U-1221-1: 4번 다 실패해도 '성공'으로 끝나던 반복 — 멈춘 rebase 는 되돌리고 4번 다 안 되면 실패로 끝냄 ('-X theirs' 없음 — 같은 파일을 다른 워크플로도 씀)
           for i in 1 2 3 4; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 10; done; echo '::error::장중 도달 확률 새 판 모형을 올리지 못함'; exit 1
-      - name: 예측 그래프(08:00~20:00) 모형 학습·채점·후보 비교 — 2026-12-13
+      # 2026-12-26 사용자 지시 "확률을 높이기 위해 할수있는 실험을 준비해"(자료 = 있는 자료 + 쌓는 자료 등록): 이미 쌓이고 있는 실시간 수급 기록(intraday-flow)과
+      #   미국 주간거래 5분봉(us-bars)을 '읽기만' 해서, 판 시각(10:00·13:00·14:50) 직전 값을 하루 한 줄로 reach/out/exp_feat.csv 에 옮겨 적는다(새 수집·한국투자 조회 없음).
+      #   이번 달·지난달 파일만 받고(이미 옮겨 적은 날은 표에 있음), 여기서 틀려도 아래 본 계산은 그대로 간다.
+      - name: 실험용 쌓는 자료 — 받을 범위(이번 달·지난달)
+        if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' }}
+        continue-on-error: true
+        run: |
+          M1=$(date +%Y-%m); M0=$(date -d "$(date +%Y-%m-01) -1 day" +%Y-%m)
+          { echo 'FLOW_PAT<<EOF'; for m in "$M0" "$M1"; do echo "/flow/$m/*-[0-9][0-9].csv"; echo "/flow/$m/*_x.csv"; echo "/flow/$m/*_prog.csv"; done; echo EOF; } >> "$GITHUB_ENV"
+          { echo 'USB_PAT<<EOF'; for m in "$M0" "$M1"; do echo "/d/$m/*"; done; echo EOF; } >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' && env.FLOW_PAT != '' }}
+        continue-on-error: true
+        with: {ref: intraday-flow, path: _flow, persist-credentials: false, sparse-checkout-cone-mode: false, sparse-checkout: '${{ env.FLOW_PAT }}'}   # 읽기만 — 열쇠를 남기지 않음
+      - uses: actions/checkout@v4
+        if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' && env.USB_PAT != '' }}
+        continue-on-error: true
+        with: {ref: us-bars, path: _usb, persist-credentials: false, sparse-checkout-cone-mode: false, sparse-checkout: '${{ env.USB_PAT }}'}
+      - name: 예측 그래프(08:00~20:00) 모형 학습·채점·후보 비교 — 2026-12-13 · 확률을 높이는 실험(reach/exp.py) 채점 — 2026-12-26
         if: ${{ env.skip != '1' && github.event.inputs.fit != 'no' }}
         continue-on-error: true
         run: |
           timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase || true
           rm -f /tmp/path_alert.txt
+          python reach/exp_feat.py --flow _flow/flow --usb _usb/d || echo "실험용 쌓는 자료를 옮겨 적지 못함 — 본 계산은 그대로 감"   # 판 시각 직전 값 옮겨 적기(위에서 당겨 온 뒤에 써서 당겨 오기를 막지 않게)
           python reach/path.py --fit --bars _bars/bars --deriv _deriv/deriv/data --alert /tmp/path_alert.txt
           python reach/path.py --draw || true   # 새 모형으로 오늘(또는 16:20 뒤면 다음 거래일) 그래프를 다시 그림 — 이미 그린 판은 고정
           git add -A reach/out docs/reach/data 2>/dev/null || true
