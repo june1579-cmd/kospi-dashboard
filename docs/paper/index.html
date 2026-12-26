@@ -451,6 +451,7 @@ function a10Bar(){
 function a10Open(){
   var ov = document.getElementById('a10ov'); ov.classList.add('on'); document.body.style.overflow = 'hidden'; a10Render();
   if (!A10D) fetch('data/after10_days.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ A10D = j || {days: {}}; a10Render(); }).catch(function(){ A10D = {days: {}}; a10Render(); });
+  if (!A10X) fetch('data/a10x.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j) { A10X = j; a10Render(); } }).catch(function(){});
   var x = ov.querySelector('.x'); if (x) x.focus();
 }
 function a10Close(){ var ov = document.getElementById('a10ov'); ov.classList.remove('on'); document.body.style.overflow = ''; var b = document.getElementById('a10open'); if (b) b.focus(); }
@@ -581,6 +582,43 @@ function a10Eval(tg, days){
   return '<ul style="margin:6px 0 6px 18px;padding:0;font-size:14px">' + L.map(function(s){return '<li style="margin:3px 0">' + s + '</li>';}).join('') + '</ul>'
     + '<div class="ft" style="font-size:13px;font-weight:600;margin:10px 2px 2px">대상끼리 견줌(같은 신호 · 같은 크기)</div>' + tbl(head.concat(['종가까지 금액']), rows) + same;
 }
+/* ===== 선물 10:00 도움 신호 후보(연구 S-1226H, 2026-12-26 사용자 요청) — 자료: data/a10x.json(창을 열 때 읽음). 판정은 셋을 따로 적는다: 지난 날(이미 본 날) · 긴 이력 · 앞으로 쌓이는 날 ===== */
+var A10X = null;
+var A10XG = ['선물 수급', '현물·프로그램', '체결·호가', '값·거래량', '밤사이', '기존 판', '묶음', '거르기'];
+function a10xNum(v){ return nn(v) ? '–' : (v > 0 ? '+' : '') + Number(v).toFixed(3); }
+function a10xStat(s){ return !s || !s.n ? '<span class="mut">–</span>' : s.hit + '/' + s.n + ' <span class="mut sm">(' + Math.round(100 * s.hit / s.n) + '%)</span> ' + sg(s.mean, 3); }
+function a10xV(t){ return '<span class="' + (/통과|좋음/.test(t) ? 'ok' : /미달/.test(t) ? 'bad' : 'mut') + '">' + esc(t) + '</span>'; }
+function a10xOut(s){ return s && s.out && s.out.n ? ' <span class="mut sm">· 걸러 낸 날 ' + s.out.hit + '/' + s.out.n + '</span>' : ''; }
+function a10xRow(it, full){
+  var p = it.past || {}, g = it.long || {}, f = it.fwd || {};
+  var past = a10xStat(p) + a10xOut(p) + (full ? '<br>' + a10xV(it.t1) : '');
+  var lng = !it.lh ? (g.n && g.n > (p.n || 0) + 5 ? a10xStat(g) + ' <span class="mut sm">· 참고(판정 없음 — 지난 값에 다시 계산한 값이 섞임)</span>' : '<span class="mut">긴 이력 없음</span>') : a10xStat(g) + (g.n ? ' <span class="mut sm">· 앞 절반 ' + a10xNum(g.h1 && g.h1.mean) + ' · 뒤 절반 ' + a10xNum(g.h2 && g.h2.mean) + (g.q != null ? ' · q ' + Number(g.q).toFixed(2) : '') + '</span>' : '') + (full ? '<br>' + a10xV(it.t2) : '');
+  var fwd = a10xStat(f) + a10xOut(f) + ' <span class="mut sm">· 점수 ' + (f.e == null ? '–' : Number(f.e).toFixed(2)) + '</span>' + (full ? '<br>' + a10xV(it.t3) : '');
+  var last = it.last ? md(it.last[0]) + ' ' + (it.last[1] > 0 ? '<span class="up">오름</span>' : '<span class="dn">내림</span>') : '<span class="mut">–</span>';
+  return ['<b>' + esc(it.id) + '</b> ' + esc(it.nm), past, lng, fwd, last];
+}
+function a10xHtml(){
+  var hd = '<h3>도움 신호 후보 — 10:00 에 알 수 있는 값이 그 뒤 방향을 맞히는가</h3>';
+  if (!A10X || !A10X.cands) return hd + '<p class="mut">자료를 읽는 중이거나 아직 계산 전입니다(다음 계산 뒤에 보입니다).</p>';
+  var X = A10X, pri = X.cands.filter(function(c){return c.pri;}), oth = X.cands.filter(function(c){return !c.pri;}), top = Math.round(X.ebh.m / X.ebh.alpha);
+  var head = ['<후보', '<지난 날 ' + md(X.past[0]) + '~' + md(X.past[1]) + ' · 이미 본 날', '<긴 이력 · 1분봉 ' + X.n.long + '일', '<앞으로 쌓이는 날 ' + md(X.fwd_from) + '~ · ' + X.n.fwd + '일', '<마지막 부름'];
+  var h = hd + '<p class="mut">코스피200 선물을 10:01 에 들어가 그날 마지막 값에 나온다고 보고, 후보마다 <b>맞은 날/부른 날 (비율) 거래당 순수익</b>을 세 구간으로 나눠 적습니다(연구 S-1226H — 후보 ' + X.cands.length + '개를 기록하고 으뜸 ' + pri.length + '개만 판정, 기준은 계산 전에 적어 둠). '
+    + '확정 판정은 <b>앞으로 쌓이는 날</b>로만 내립니다: 내기 점수는 맞으면 늘고 틀리면 줄며 우연이면 평균적으로 1 을 넘지 못합니다. 으뜸 ' + X.ebh.m + '개 가운데 가장 높은 점수가 ' + top + ' 이상(둘째는 ' + Math.round(top / 2) + ' 이상, 셋째는 ' + Math.round(top / 3) + ' 이상 …)이고 부른 날이 ' + X.ebh.n_min + '일 이상이어야 통과입니다.</p>'
+    + tbl(head, pri.map(function(it){return a10xRow(it, true);}));
+  var ds = (X.days || []).slice(-12).reverse(), ids = pri.map(function(c){return c.id;});
+  if (ds.length) h += '<p class="mut sm" style="margin-top:10px">최근 날짜별 — 으뜸 후보의 부름과 결과. ▲▼ 속이 찬 표시 = 맞음 · △▽ 속이 빈 표시 = 틀림 · 점 = 쉼. 위쪽 삼각형은 오름, 아래쪽은 내림을 불렀다는 뜻입니다.</p>'
+    + tbl(['<날짜', '10:01→마감'].concat(ids), ds.map(function(d){ return [md(d.d) + (d.live ? '' : ' <span class="mut sm">등록 전</span>'), sg(d.g, 2)].concat(ids.map(function(id){ var c = (d.c || {})[id]; if (!c) return '<span class="mut">·</span>'; var ok = c === d.up; return '<span class="' + (ok ? 'ok' : 'bad') + '" title="' + (c > 0 ? '오름' : '내림') + ' 부름 · ' + (ok ? '맞음' : '틀림') + '">' + (c > 0 ? (ok ? '▲' : '△') : (ok ? '▼' : '▽')) + '</span>'; })); }));
+  var rows = []; A10XG.forEach(function(gn){ var g = oth.filter(function(c){return c.grp === gn;}); if (!g.length) return; rows.push({grp: esc(gn)}); g.forEach(function(it){ rows.push(a10xRow(it, false)); }); });
+  if (rows.length) h += '<details><summary>탐색 후보 ' + oth.length + '개 모두 보기 — 기록·성적만 적고 판정하지 않습니다(좋아 보이는 것은 가설을 새로 적은 뒤 그날부터 다시 셉니다)</summary>' + tbl(head, rows) + '</details>';
+  var H = X.hourly;
+  if (H && H.lines && H.lines.length) h += '<details><summary>더 긴 시간봉으로 본 값 후보(참고 — 판정에 넣지 않음)</summary><p class="mut sm">KODEX 200 60분봉(무료 공개 시세), 왕복 비용 ' + H.cost_pct + '% 가정. '
+    + (H.check && H.check.n ? '받아 둔 1분봉과 겹치는 ' + H.check.n + '일 가운데 10:00 뒤 방향이 같은 날은 ' + H.check.same_sign_rest + '일 — 60분봉의 마지막 값이 종가 단일가와 다른 날이 있어 어림으로만 봅니다.' : '') + '</p>'
+    + tbl(['<꼴', '기간', '맞은 날/부른 날', '거래당', '앞 절반', '뒤 절반', '무조건 매수', '무조건 매도'], H.lines.filter(function(l){return l.n;}).map(function(l){ return [esc(l.name) + ' <span class="mut sm">' + esc(l.kind) + '</span>', esc(l.first + '~' + l.last), l.hit + '/' + l.n + ' <span class="mut sm">(' + l.pct + '%)</span>', sg(l.mean, 3), sg(l.h1.mean, 3), sg(l.h2.mean, 3), sg(l.bl, 3), sg(l.bs, 3)]; })) + '</details>';
+  h += (X.notes || []).map(function(t){return '<div class="note">' + esc(t) + '</div>';}).join('')
+    + ((X.gaps || []).length ? '<p class="mut sm">10:00 값(선물 외국인 5초 기록)이 비어 신호가 없던 날: ' + X.gaps.map(function(g){ return md(g.d) + (g.ff_m == null ? '' : ' — 분 기록에는 ' + (g.ff_m > 0 ? '+' : '') + a10n(g.ff_m) + '계약') + ' · 그날 10:01→마감 ' + sg(g.g, 2); }).join(' / ') + '</p>' : '')
+    + '<p class="mut sm">도움 신호 계산 ' + esc(X.built) + ' · 선물 투자자 기록이 있는 날 ' + X.n.flow + '일' + (X.redo ? ' · 다시 계산하면 달라지는 날 ' + X.redo + '일(기록은 처음 값 그대로)' : '') + '</p>';
+  return h;
+}
 function a10Render(){
   var ov = document.getElementById('a10ov'), pn = ov.querySelector('.pn'), keep = ov.scrollTop, tg = a10tg(), days = a10part(tg), dec = a10dec(tg);
   var sw = function(key, val, label){ return '<button type="button" class="sw" data-k="' + key + '" data-v="' + val + '" aria-pressed="' + (String(A10S[key]) === String(val)) + '">' + label + '</button>'; };
@@ -608,7 +646,7 @@ function a10Render(){
     + (sel ? dnav + a10DayCard(tg, sel) : '<p class="mut">이 구간에는 거래가 없습니다.</p>')
     + '<h3>거래 내역</h3><p class="mut sm">날짜를 누르면 위 달력에서 그날이 골라지고 그래프가 나옵니다.</p>' + (trows.length ? tbl(['<날짜', '구분', '10:00 외국인(계약)', '방향', '들어간 값', '종가까지', '3번(' + A10S.pull + '%)', '7번(' + a10n(+A10S.back) + '계약)'], trows) : '<p class="mut">거래가 없습니다.</p>')
     + (led.length ? '<h3>실전 장부(정식 기록)</h3><p class="mut sm">연구소 장부에 실제로 적힌 줄입니다 — 에이전트마다 그때 쓰던 크기로 한 줄씩.</p>' + tbl(['<날짜', '<에이전트', '방향', '들어감', '나옴', '순수익', '<그때 설정'], led.map(function(r){ return [md(r[0]), esc(nameOf[r[1]] || r[1]), r[2] > 0 ? '매수' : '매도', a10hm(Math.floor(r[3] / 10000) * 60 + Math.floor(r[3] / 100) % 100) + ' · ' + a10n(r[4], dec), a10hm(Math.floor(r[5] / 10000) * 60 + Math.floor(r[5] / 100) % 100) + ' · ' + a10n(r[6], dec), sg(r[7], 2), esc(r[8] || '')]; })) : '')
-    + cfh + '<h3>읽을 때 주의</h3>' + (A10.notes || []).map(function(s){return '<div class="note">' + esc(s) + '</div>';}).join('')
+    + cfh + a10xHtml() + '<h3>읽을 때 주의</h3>' + (A10.notes || []).map(function(s){return '<div class="note">' + esc(s) + '</div>';}).join('')
     + '<p class="mut sm">계산 ' + esc(A10.built) + ' · 마지막 거래일 ' + esc(A10.last) + ' · 모의 거래 결과이며 투자 권유가 아닙니다.</p>';
   ov.scrollTop = keep; a10Wire();
 }

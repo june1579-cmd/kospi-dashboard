@@ -79,6 +79,7 @@ jobs:
           EOF
           mkdir -p /tmp/full && cp -r paper/state paper/ledger /tmp/full/ && cp docs/paper/data/paper.json /tmp/full/ && git status --short > /tmp/full/changed.txt
           cp docs/paper/data/after10*.json /tmp/full/ 2>/dev/null || true      # '10시 이후 선물' 창 자료(2026-12-26)
+          cp docs/paper/data/a10x.json /tmp/full/ 2>/dev/null || true          # 선물 10:00 도움 신호 후보(연구 S-1226H)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -87,6 +88,7 @@ jobs:
             /tmp/paper_dry.json
             /tmp/after10_dry.json
             /tmp/after10_days_dry.json
+            /tmp/a10x_dry.json
             /tmp/paper_long.json
             /tmp/full
           if-no-files-found: ignore
