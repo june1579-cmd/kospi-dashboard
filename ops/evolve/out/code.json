@@ -1,6 +1,23 @@
 {
- "at": "2026-12-26 09:57",
- "new": [],
+ "at": "2026-12-26 10:19",
+ "new": [
+  {
+   "lesson": "L-18",
+   "at": ".github/workflows/ops-sync.yml:49",
+   "n": 3,
+   "base": 1,
+   "say": "git pull·push 에 시간 제한이 없으면 GitHub 응답이 멈출 때 작업 시간 제한까지 붙잡힘",
+   "fix": "timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull|push … — 멈추면 2분 안에 끊고 반복의 다음 시도로, 결과 저장 단계에 timeout-minutes"
+  },
+  {
+   "lesson": "L-18",
+   "at": ".github/workflows/watchdog.yml:94",
+   "n": 5,
+   "base": 3,
+   "say": "git pull·push 에 시간 제한이 없으면 GitHub 응답이 멈출 때 작업 시간 제한까지 붙잡힘",
+   "fix": "timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull|push … — 멈추면 2분 안에 끊고 반복의 다음 시도로, 결과 저장 단계에 timeout-minutes"
+  }
+ ],
  "errors": [],
  "left": [
   {
@@ -53,7 +70,7 @@
   },
   {
    "lesson": "L-18",
-   "now": 142,
+   "now": 146,
    "files": 75,
    "base": 142
   }
