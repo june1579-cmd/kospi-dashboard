@@ -369,7 +369,7 @@ def build(X, dates, now, state=None, AG=None):
     for it, q in zip(lhs, bh([it['long']['p'] for it in lhs])):
         s = it['long']; s['q'] = None if q is None else round(q, 5)
         ok = (s['h1']['mean'] or 0) > 0 and (s['h2']['mean'] or 0) > 0 and q is not None and q <= ALPHA and better(s)
-        it['t2'] = '긴 이력 통과' if ok else '긴 이력 미달'
+        it['t2'] = '긴 이력 통과' if ok else ('긴 이력 미달' if s['n'] >= 100 else '긴 이력 미달(날 수 적음)')      # 판정은 그대로(통과 못 함) — 날 수가 100 미만이면 그 까닭을 곁에 적을 뿐
     for it in out:
         if 't2' not in it: it['t2'] = '긴 이력 없음' if not it['lh'] else '자료 모자람'
     # T3 앞으로 쌓이는 날 — 으뜸 12개를 함께 보정(e-BH)

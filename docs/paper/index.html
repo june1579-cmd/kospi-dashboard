@@ -548,14 +548,14 @@ function a10Eval(tg, days){
 var A10X = null;
 var A10XG = ['선물 수급', '현물·프로그램', '체결·호가', '값·거래량', '밤사이', '기존 판', '묶음', '거르기'];
 function a10xNum(v){ return nn(v) ? '–' : (v > 0 ? '+' : '') + Number(v).toFixed(3); }
-function a10xStat(s){ return !s || !s.n ? '<span class="mut">–</span>' : s.hit + '/' + s.n + ' <span class="mut sm">(' + Math.round(s.pct) + '%)</span> ' + sg(s.mean, 3); }
+function a10xStat(s){ return !s || !s.n ? '<span class="mut">–</span>' : s.hit + '/' + s.n + ' <span class="mut sm">(' + Math.round(100 * s.hit / s.n) + '%)</span> ' + sg(s.mean, 3); }
 function a10xV(t){ return '<span class="' + (/통과|좋음/.test(t) ? 'ok' : /미달/.test(t) ? 'bad' : 'mut') + '">' + esc(t) + '</span>'; }
 function a10xOut(s){ return s && s.out && s.out.n ? ' <span class="mut sm">· 걸러 낸 날 ' + s.out.hit + '/' + s.out.n + '</span>' : ''; }
 function a10xRow(it, full){
   var p = it.past || {}, g = it.long || {}, f = it.fwd || {};
   var past = a10xStat(p) + a10xOut(p) + (full ? '<br>' + a10xV(it.t1) : '');
-  var lng = !it.lh ? '<span class="mut">긴 이력 없음</span>' : a10xStat(g) + (g.n ? ' <span class="mut sm">· 앞 절반 ' + a10xNum(g.h1 && g.h1.mean) + ' · 뒤 절반 ' + a10xNum(g.h2 && g.h2.mean) + (g.q != null ? ' · q ' + Number(g.q).toFixed(2) : '') + '</span>' : '') + (full ? '<br>' + a10xV(it.t2) : '');
-  var fwd = a10xStat(f) + a10xOut(f) + ' <span class="mut sm">· 점수 ' + (f.e == null ? '–' : Number(f.e).toFixed(2)) + (full && f.need != null ? ' (통과 ' + f.need + ' 이상)' : '') + '</span>' + (full ? '<br>' + a10xV(it.t3) : '');
+  var lng = !it.lh ? (g.n && g.n > (p.n || 0) + 5 ? a10xStat(g) + ' <span class="mut sm">· 참고(판정 없음 — 지난 값에 다시 계산한 값이 섞임)</span>' : '<span class="mut">긴 이력 없음</span>') : a10xStat(g) + (g.n ? ' <span class="mut sm">· 앞 절반 ' + a10xNum(g.h1 && g.h1.mean) + ' · 뒤 절반 ' + a10xNum(g.h2 && g.h2.mean) + (g.q != null ? ' · q ' + Number(g.q).toFixed(2) : '') + '</span>' : '') + (full ? '<br>' + a10xV(it.t2) : '');
+  var fwd = a10xStat(f) + a10xOut(f) + ' <span class="mut sm">· 점수 ' + (f.e == null ? '–' : Number(f.e).toFixed(2)) + '</span>' + (full ? '<br>' + a10xV(it.t3) : '');
   var last = it.last ? md(it.last[0]) + ' ' + (it.last[1] > 0 ? '<span class="up">오름</span>' : '<span class="dn">내림</span>') : '<span class="mut">–</span>';
   return ['<b>' + esc(it.id) + '</b> ' + esc(it.nm), past, lng, fwd, last];
 }
@@ -577,6 +577,7 @@ function a10xHtml(){
     + (H.check && H.check.n ? '받아 둔 1분봉과 겹치는 ' + H.check.n + '일 가운데 10:00 뒤 방향이 같은 날은 ' + H.check.same_sign_rest + '일 — 60분봉의 마지막 값이 종가 단일가와 다른 날이 있어 어림으로만 봅니다.' : '') + '</p>'
     + tbl(['<꼴', '기간', '맞은 날/부른 날', '거래당', '앞 절반', '뒤 절반', '무조건 매수', '무조건 매도'], H.lines.filter(function(l){return l.n;}).map(function(l){ return [esc(l.name) + ' <span class="mut sm">' + esc(l.kind) + '</span>', esc(l.first + '~' + l.last), l.hit + '/' + l.n + ' <span class="mut sm">(' + l.pct + '%)</span>', sg(l.mean, 3), sg(l.h1.mean, 3), sg(l.h2.mean, 3), sg(l.bl, 3), sg(l.bs, 3)]; })) + '</details>';
   h += (X.notes || []).map(function(t){return '<div class="note">' + esc(t) + '</div>';}).join('')
+    + ((X.gaps || []).length ? '<p class="mut sm">10:00 값(선물 외국인 5초 기록)이 비어 신호가 없던 날: ' + X.gaps.map(function(g){ return md(g.d) + (g.ff_m == null ? '' : ' — 분 기록에는 ' + (g.ff_m > 0 ? '+' : '') + a10n(g.ff_m) + '계약') + ' · 그날 10:01→마감 ' + sg(g.g, 2); }).join(' / ') + '</p>' : '')
     + '<p class="mut sm">도움 신호 계산 ' + esc(X.built) + ' · 선물 투자자 기록이 있는 날 ' + X.n.flow + '일' + (X.redo ? ' · 다시 계산하면 달라지는 날 ' + X.redo + '일(기록은 처음 값 그대로)' : '') + '</p>';
   return h;
 }
