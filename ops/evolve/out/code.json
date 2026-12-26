@@ -1,5 +1,5 @@
 {
- "at": "2026-12-26 22:08",
+ "at": "2026-12-26 22:49",
  "new": [],
  "errors": [],
  "left": [
@@ -62,7 +62,7 @@
   "artipacked": 176,
   "unpinned-uses": 307,
   "dangerous-triggers": 12,
-  "template-injection": 214,
+  "template-injection": 215,
   "excessive-permissions": 23
  },
  "tools": {
