@@ -5,7 +5,7 @@
 #   새 후보는 번호를 새로 받아 CANDS 끝에 더한다(가설을 backlog 에 먼저 적고, 더한 날부터 새로 셈).
 #   아는 시각: 모든 값은 10:00:00 앞(ts < 10:00:00)의 마지막 기록, 1분봉은 09:59 봉까지(봉 시각 = 시작 시각). 결과: 10:01 봉 시가 → 그날 마지막 값(core.simulate, 잠금 규칙 비용).
 #   만드는 것: docs/paper/data/a10x.json(후보마다 세 갈래 성적·판정 + 최근 날짜별 부름) · paper/state/a10x.json(12-28 부터의 날마다 부름·결과 — 한 번 적으면 고치지 않는 기록).
-import math, os
+import json, math, os
 from bisect import bisect_left
 from datetime import date as _date
 import numpy as np
@@ -117,6 +117,7 @@ def values(X, d):
     # ── 선물 투자자(계약) — D1 은 에이전트와 같은 함수로
     fl = X.flow(d)
     if fl is not None: v['ff'] = L.sig_at(fl[0], fl[1])
+    v['ff_m'] = _last(_csv(X, d, '_money'), 'fut_f_ct', stale=180)          # 다른 수집기(돈의 흐름 분 기록)의 같은 값 — 후보에는 쓰지 않고, 5초 기록이 빈 날을 알리는 데만 씀
     f = _csv(X, d, '')
     for k_, col in (('fi', 'f_orgn_ntby_qty'), ('fp', 'f_prsn_ntby_qty'), ('fs', 'f_scrt_ntby_qty'), ('ft', 'f_ivtr_ntby_qty'), ('fn', 'f_fund_ntby_qty')):
         v[k_] = _last(f, col)
@@ -388,10 +389,16 @@ def build(X, dates, now, state=None, AG=None):
         days.append(dict(d=d, live=d >= FWD, up=o['up'], g=round(o['g'], 2), sam=o['sam'], c={k: x for k, x in calls[d].items() if x and k[0] in 'DF'},
                          v={k: (None if v.get(k) is None else round(float(v[k]), 3 if k == 'pos' else 2)) for k in SHOW}))
     nf = len([d for d in ds if d >= FWD])
+    gaps = [dict(d=d, ff_m=vals[d].get('ff_m'), up=outs[d]['up'], g=round(outs[d]['g'], 2)) for d in ds if d >= PAST[0] and vals[d].get('ff') is None]     # 10:00 값(5초 기록)이 빈 날과, 분 기록에 남은 값
+    hourly = None
+    try:                                                       # 더 긴 무료 시간봉 시험(한 번 돌린 결과 — 참고 줄, 판정에 넣지 않음)
+        hj = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'research', 'a10x_hourly_1226.json'), encoding='utf-8'))
+        hourly = dict(lines=hj.get('lines'), check=hj.get('check'), cost_pct=hj.get('cost_pct'), src=hj.get('src'), run=hj.get('run'))
+    except Exception: pass
     doc = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), study='S-1226H', first=ds[0] if ds else None, last=ds[-1] if ds else None, past=list(PAST), fwd_from=FWD,
                n=dict(long=len(ds), flow=len([d for d in ds if vals[d].get('ff') is not None]), past=len([d for d in ds if PAST[0] <= d <= PAST[1]]), fwd=nf),
                ebh=dict(m=m, alpha=ALPHA, k=k_ok, passed=passed, lam=list(LAM), n_min=N_FWD_MIN, n_end=N_FWD_END), t1=dict(n=T1_N, pct=T1_PCT),
-               cands=out, days=days, redo=redo,
+               cands=out, days=days, redo=redo, gaps=gaps, hourly=hourly,
                notes=['지난 날(%s~%s)은 이미 여러 번 살펴본 날이라 그 성적은 좋게 나오기 쉽습니다 — 참고로만 봅니다.' % (PAST[0][5:], PAST[1][5:]),
                       '긴 이력은 선물 1분봉이 있는 모든 날(값·거래량 후보만). 선물 투자자 분 단위 기록은 2026-11-26 부터라 수급 후보에는 긴 이력이 없습니다.',
                       '확정 판정은 %s 부터 쌓이는 날로만 내립니다. 내기 점수는 맞으면 늘고 틀리면 줄며, 우연이면 평균적으로 1 을 넘지 못합니다. 으뜸 %d개 가운데 가장 높은 점수가 %d 이상이어야 통과입니다.' % (FWD[5:], m, round(m / ALPHA)),

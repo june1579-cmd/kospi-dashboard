@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2 yfinance
-      - run: python paper/research/a10x_hourly_1226.py --bars _bars/bars --out out
+      - run: python paper/research/a10x_hourly_1226.py --bars _bars/bars --out /tmp/a10x_hourly
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: a10x-hourly, path: out, if-no-files-found: ignore}
+        with: {name: a10x-hourly, path: /tmp/a10x_hourly, if-no-files-found: ignore}
