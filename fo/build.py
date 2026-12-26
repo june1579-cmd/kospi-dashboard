@@ -105,16 +105,27 @@ def build_cftc(us):
     return c.sort_values(['mkt', 'date']).reset_index(drop=True)
 
 
+def cftc_back(dates, days, tol=6):
+    """보고서마다 'days 일 전에 가장 가까운' 앞선 보고서의 자리(tol 일 안에 없으면 -1).
+    CFTC 가 2026-12-16 부터 주 2회(월요일·수요일 기준)라 '몇 개 앞'으로 세면 "전주"·"4주"의 뜻이 달라진다 → 날짜로 센다(2026-12-27 U-1224-18 가, 사용자 승인). 주 1회이던 12/08 까지는 개수로 센 것과 같다."""
+    t = pd.to_datetime(pd.Series(list(dates))).to_numpy().astype('datetime64[D]').astype('int64'); out = np.full(len(t), -1)
+    for i in range(1, len(t)):
+        d = np.abs(t[:i] - (t[i] - days)); j = int(d.argmin())
+        if d[j] <= tol: out[i] = j
+    return out
+
+
 def t_cftc_latest(c):
     rows = []; WHO = {'lev': '헤지펀드(레버리지 펀드)', 'am': '자산운용사', 'dealer': '딜러', 'small': '소액(비보고)'}
     for mk in ('ES', 'NQ'):
         g = c[c['mkt'] == mk]
         if len(g) < 2: continue
-        a, b = g.iloc[-1], g.iloc[-2]; h = g.tail(156)
+        a = g.iloc[-1]; j = cftc_back(g['date'], 7)[-1]; b = g.iloc[j] if j >= 0 else None      # 전주 = 7일 전에 가장 가까운 보고서(견준 기준일도 함께 적음)
+        h = g[pd.to_datetime(g['date']) > pd.Timestamp(a['date']) - pd.DateOffset(years=3)]     # 3년 = 기준일 앞 3년 안의 보고서(전에는 156개)
         for w, nm in WHO.items():
             share = 100 * g[w + '_net'] / g['oi']
-            rows.append(dict(key=f'{mk}_{w}', mkt=mk, who=nm, date=a['date'], long=a[w + '_long'], short=a[w + '_short'], net=a[w + '_net'], net_chg=a[w + '_net'] - b[w + '_net'],
-                             sl=a[w + '_sl'], sl_prev=b[w + '_sl'], net_pct_oi=share.iloc[-1], pctile_3y=100 * (h[w + '_net'] / h['oi'] <= a[w + '_net'] / a['oi']).mean()))
+            rows.append(dict(key=f'{mk}_{w}', mkt=mk, who=nm, date=a['date'], prev_date=None if b is None else b['date'], long=a[w + '_long'], short=a[w + '_short'], net=a[w + '_net'],
+                             net_chg=None if b is None else a[w + '_net'] - b[w + '_net'], sl=a[w + '_sl'], sl_prev=None if b is None else b[w + '_sl'], net_pct_oi=share.iloc[-1], pctile_3y=100 * (h[w + '_net'] / h['oi'] <= a[w + '_net'] / a['oi']).mean()))
     T['cftc_latest'] = clean(rows)
 
 
@@ -470,7 +481,8 @@ def t_xcorr(us, kr, cf):
     add('나스닥100', 'VIX÷VIX3M 변화', us['vix_ratio'].diff(), rq, L, '')
     if cf is not None:
         for mk, tg, col in (('ES', 'S&P500', 'spx'), ('NQ', '나스닥100', 'ndx' if us['ndx'].notna().sum() > 500 else 'qqq')):
-            g = cf[cf['mkt'] == mk].set_index('date'); w = us[col].reindex(g.index, method='ffill')
+            g = cf[cf['mkt'] == mk]; g = g[~pd.to_datetime(g['date']).dt.strftime('%G-%V').duplicated()].set_index('date')      # 한 주에 보고서 하나(그 주의 첫 것)만 — 주 2회가 된 뒤에도 '주 단위'가 되게
+            w = us[col].reindex(g.index, method='ffill')
             add(tg, f'헤지펀드 {mk} 순포지션 변화', g['lev_net'].diff(), w.pct_change().to_numpy() * 100, range(-4, 5), '(주 단위)')
     rk = kr['k200'].pct_change().to_numpy() * 100; k8 = kr.index >= '2008-01-01'
     for nm, x in (('외국인 선물 순매수(억원)', kr['foreign_amt']), ('베이시스 변화', kr['basis'].diff()), ('KRX 풋/콜(월물 거래량)', kr['pcr_krx']), ('VKOSPI 변화', kr['vkospi'].diff()), ('원/달러 변화', kr['usdkrw'].pct_change() * 100)):
@@ -497,8 +509,9 @@ def run_model(us, kr, cf, pxc):
         c = u[col].dropna(); X = price_feats(us[col].dropna()).reindex(c.index)
         X['vix'] = u['vix']; X['vix_chg5'] = us['vix'].diff(5); X['vix_ratio'] = u['vix_ratio']; X['pc_total_ma10'] = u['pc_total_ma10']; X['pc_equity_ma10'] = u['pc_equity_ma10']
         if cf is not None:
-            g = cf[cf['mkt'] == mk].copy(); g['avail'] = (pd.to_datetime(g['date']) + pd.Timedelta(days=3)).dt.strftime('%Y-%m-%d')   # 화요일 기준 → 금요일 공표
-            g['lev_net_oi'] = 100 * g['lev_net'] / g['oi']; g['lev_net_chg4'] = 100 * g['lev_net'].diff(4) / g['oi']; g['am_net_oi'] = 100 * g['am_net'] / g['oi']
+            g = cf[cf['mkt'] == mk].copy(); g['avail'] = (pd.to_datetime(g['date']) + pd.Timedelta(days=3)).dt.strftime('%Y-%m-%d')   # 기준일 + 3일(주 1회 때 화요일 → 금요일. 2026-12-16 부터는 이틀 뒤 공표라 하루 여유가 있음 — 그대로 둠)
+            j4 = cftc_back(g['date'], 28); g4 = np.where(j4 >= 0, g['lev_net'].to_numpy(float)[np.clip(j4, 0, None)], np.nan)      # 4주 전 = 28일 전에 가장 가까운 보고서
+            g['lev_net_oi'] = 100 * g['lev_net'] / g['oi']; g['lev_net_chg4'] = 100 * (g['lev_net'] - g4) / g['oi']; g['am_net_oi'] = 100 * g['am_net'] / g['oi']
             g = g.sort_values('avail'); ix = np.searchsorted(g['avail'].to_numpy(), c.index.to_numpy(), 'right') - 1
             for k in ('lev_net_oi', 'lev_net_chg4', 'am_net_oi'): X[k] = np.where(ix >= 0, g[k].to_numpy()[np.clip(ix, 0, None)], np.nan)
         print('모형', tname, len(X), '일', flush=True)
@@ -617,8 +630,8 @@ def t_week(us, kr, cf):
         for mk in ('ES', 'NQ'):
             g = cf[cf['mkt'] == mk]
             if len(g) > 1:
-                a, b = g.iloc[-1], g.iloc[-2]; p = mk.lower()
-                w.update({f'{p}_lev_sl': a['lev_sl'], f'{p}_lev_sl_prev': b['lev_sl'], f'{p}_lev_net': a['lev_net'], f'{p}_lev_net_prev': b['lev_net'], f'{p}_lev_short_chg': a['lev_short'] - b['lev_short'], f'{p}_lev_long_chg': a['lev_long'] - b['lev_long'], 'cftc_asof': md(a['date'])})
+                j = cftc_back(g['date'], 7)[-1]; a, b = g.iloc[-1], g.iloc[j if j >= 0 else -2]; p = mk.lower()      # 앞 값 = 7일 전에 가장 가까운 보고서
+                w.update({f'{p}_lev_sl': a['lev_sl'], f'{p}_lev_sl_prev': b['lev_sl'], f'{p}_lev_net': a['lev_net'], f'{p}_lev_net_prev': b['lev_net'], f'{p}_lev_short_chg': a['lev_short'] - b['lev_short'], f'{p}_lev_long_chg': a['lev_long'] - b['lev_long'], 'cftc_asof': md(a['date']), 'cftc_prev_asof': md(b['date'])})
     K = kr.index[-1]; x = kr.iloc[-1]; k5 = kr.tail(5)
     lastv = lambda c: (kr[c].dropna().iloc[-1], md(kr[c].last_valid_index())) if kr[c].notna().any() else (None, '')
     w.update(k200_asof=md(K), kr_asof=md(K), kospi=x['kospi'], kospi_day=100 * (x['kospi'] / kr['kospi'].iloc[-2] - 1), k200=x['k200'], k200_day=100 * (x['k200'] / kr['k200'].iloc[-2] - 1), kospi_week=100 * (x['kospi'] / kr['kospi'].iloc[-6] - 1),
@@ -633,7 +646,7 @@ def t_sources(us, kr, cf):
     fv = lambda df, c: (df[c].first_valid_index() or '')[:7] if c in df and df[c].notna().any() else ''
     R = [('S&P500·나스닥100·QQQ·DIA 종가', '야후 일봉', lv(us, 'spx'), fv(us, 'spx') + '~', '화~토 06:37·10:47 · 월~금 19:17 · 코스피 대시보드 갱신 직후', st.get('px', {}).get('note', '')),
          ('ES·NQ 선물(근월물 연속)', '야후 일봉', lv(us, 'es'), fv(us, 'es') + '~', '위와 같음', ''),
-         ('CFTC 주체별 포지션(ES·NQ, 선물만)', 'CFTC Traders in Financial Futures', cf['date'].max() if cf is not None else '없음', (cf['date'].min()[:7] + '~') if cf is not None else '', '매주 금요일 공표(화요일 기준)', st.get('cftc', {}).get('note', '')),
+         ('CFTC 주체별 포지션(ES·NQ, 선물만)', 'CFTC Traders in Financial Futures', cf['date'].max() if cf is not None else '없음', (cf['date'].min()[:7] + '~') if cf is not None else '', '주 2회 공표(월요일 기준 → 수요일, 수요일 기준 → 금요일 · 2026-12-16 부터)', st.get('cftc', {}).get('note', '')),
          ('Cboe 풋/콜(전체·지수·개별주식·SPX)', 'Cboe 일별 시장 통계', lv(us, 'pc_total'), fv(us, 'pc_total') + '~', '거래일마다', 'SPX는 ' + fv(us, 'pc_spx') + '~'),
          ('Cboe 미결제약정 풋÷콜', 'Cboe 일별 시장 통계', lv(us, 'oi_pc'), fv(us, 'oi_pc') + '~', '거래일마다', ''),
          ('VIX 기간구조(9일~1년)', '야후(먼저) · Cboe 지수 이력(예비)', lv(us, 'vix'), fv(us, 'vix') + '~', '거래일마다', st.get('vix', {}).get('note', '')),

@@ -168,7 +168,9 @@ def k_gap(s, r):
     """자료가 나오는 간격이 바뀜 — 개수로 세는 계산의 뜻이 달라지는 때"""
     t = s.text(r['file'])
     if t is None: return []
-    ds = sorted({day(x.get(r['date'])) for x in rows_of(t)} - {None}); g = [(b - a).days for a, b in zip(ds, ds[1:])]
+    ds = sorted({day(x.get(r['date'])) for x in rows_of(t)} - {None})
+    if r.get('reset') and s.now.date() >= dt.date.fromisoformat(r['reset'][0]): ds = [d for d in ds if d >= dt.date.fromisoformat(r['reset'][1])]      # 바뀐 간격을 계산에 반영한 뒤: 새 간격이 시작된 날부터만 봄(다음 바뀜을 다시 찾게)
+    g = [(b - a).days for a, b in zip(ds, ds[1:])]
     if len(g) < 12: return []
     base, new = statistics.median(g[-22:-2]), statistics.median(g[-2:])
     return [(r['file'], f"{r['file']} 기준일 간격이 {base:g}일 → {new:g}일로 바뀜(마지막 {ds[-3]} · {ds[-2]} · {ds[-1]}) — 'N개 앞'·'N개 백분위'로 세는 계산 확인")] if base and not 0.67 <= new / base <= 1.5 else []

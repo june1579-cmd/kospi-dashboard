@@ -2,7 +2,7 @@
 """미국·한국 선물옵션 대시보드 — 공개 자료 수집(GitHub Actions 에서 실행, 키 불필요).
 
 받는 것 → fo/data/
-  cftc.csv        CFTC Traders in Financial Futures(선물만) ES(13874A)·NQ(209742) 주체별 롱·숏·미결제 (2006~, 주간)
+  cftc.csv        CFTC Traders in Financial Futures(선물만) ES(13874A)·NQ(209742) 주체별 롱·숏·미결제 (2006~, 주 1회 · 2026-12-16 부터 주 2회)
   cboe_pc.csv     Cboe 풋/콜(전체·지수·개별주식·SPX)과 거래량·미결제약정 합계 (일별, 받은 날은 다시 받지 않음)
   vix.csv         VIX9D·VIX·VIX3M·VIX6M·VIX1Y 종가 (Cboe 공표 이력)
   px.csv          야후 일봉: S&P500·나스닥100·QQQ·DIA·ES·NQ·코스피200·코스피·원/달러

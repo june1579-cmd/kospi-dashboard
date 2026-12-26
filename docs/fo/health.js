@@ -82,7 +82,7 @@
       let exp = null, st = 'ok', note = r['갱신'] || '';
       if (k === 'cftc') {
         const age = last ? (now - Date.parse(last + 'T12:00:00Z')) / 86400e3 : 99;
-        st = age > 11 ? 'late' : 'ok'; exp = '매주(화요일 기준, 금요일 공표)';
+        st = age > 11 ? 'late' : 'ok'; exp = '주 2회(월요일 기준 → 수요일, 수요일 기준 → 금요일 공표)';
         if (st === 'late') probs.push(`${r['지표']} 늦어짐 — 기준일 ${md(last)}(${Math.floor(age)}일 전)`);
       } else if (k && LAG[k]) {
         exp = k.startsWith('us') ? expectUS(ref, LAG[k][0]) : expectKR(ref, LAG[k][0], hol);
