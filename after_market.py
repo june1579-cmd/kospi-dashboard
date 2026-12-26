@@ -110,6 +110,7 @@ def collect_krx_close(data_dir, eod, today, now):
     if today.isoformat() in days or now.time() >= dt.time(15, 35): want = sorted(set(want) | ({today.isoformat()} if today.isoformat() not in have and today.weekday() < 5 and now.time() >= dt.time(15, 35) else set()))
     rows = []; mcap_rows = []
     try:
+        import krx_once; krx_once.ready()      # 2026-12-27 U-1226-8: 앞 단계에서 KRX 로그인이 깨졌으면 또 로그인하지 않고 예비로 넘어감
         from pykrx import stock
         for d in want[-30:]:
             try:

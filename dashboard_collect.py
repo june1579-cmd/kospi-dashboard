@@ -38,6 +38,7 @@ KRX 정보데이터시스템 로그인(선택): 익명으로 막히면 data.krx.
 """
 import argparse, datetime as dt, json, os, sys, time, zipfile, shutil
 import pandas as pd, requests
+import krx_once      # 2026-12-27 U-1226-8: KRX 로그인이 한 번 깨지면 이번 실행에서는 더 두드리지 않음
 
 KST = dt.timezone(dt.timedelta(hours=9))
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36'
@@ -64,6 +65,7 @@ def cutoff_dates(df, datecol, today, now, prelim_col=None):
 
 # ---------------------------------------------------------------- pykrx (KRX 정보데이터시스템)
 def krx_items(s8, e8, today, now, out):
+    krx_once.ready()
     from pykrx import stock
     # 01 코스피 · 02 코스피200
     for code, fn in (('1001', '01_코스피_일별시세'), ('1028', '04_코스피200_일별')):
@@ -103,6 +105,7 @@ def krx_items(s8, e8, today, now, out):
 def krx_etf_detail(s8, e8, today, now, out):
     fn = f"05_ETF상세_{ETF['code']}_{ETF['name']}"
     try:
+        krx_once.ready()
         from pykrx.website.krx.etx.core import 개별종목시세_ETF
         raw = 개별종목시세_ETF().fetch(s8, e8, ETF['isin'])
         if raw is None or not len(raw): raise ValueError('빈 데이터')
@@ -144,6 +147,7 @@ def _front_isins(s8, e8):
 def _night_krx(s8, e8, today, out, fn):
     """(예비) KRX 화면 [15002] 개별종목 시세 추이, 시장구분 야간 — 한국투자 API 가 실패한 날만 쓴다(2026-12-01 부터)"""
     import re as _re
+    krx_once.ready()
     from pykrx.website.krx.krxio import KrxWebIo
     class _Isu(KrxWebIo):
         @property
@@ -307,6 +311,7 @@ def daum_today(today, now, out, ref=None):
 def vkospi_krx(s8, e8, today, now, out):
     fn = '10b_VKOSPI_KRX화면'
     try:
+        krx_once.ready()
         from pykrx.website.krx.krxio import KrxWebIo
         class _Series(KrxWebIo):
             @property
@@ -368,10 +373,12 @@ def wait_krx_final(today, out, limit=dt.time(16, 4), step=45):
     """15:40 실행 전용. KRX 정보데이터시스템은 20분 늦게 보여 15:50 전에는 마감 전 값이 온다(11/11·12·13 사흘 연속 오후 알림의 종가가 틀렸음: 5,297.51 ↔ 실제 5,290.53 등).
        실시간 출처(네이버·다음)의 오늘 종가와 KRX 화면의 오늘 종가가 같아질 때까지 기다린다(최대 16:04). 같아지면 True, 끝내 다르면 False(오늘 줄은 KRX 에서 받지 않고 종가만 실시간 출처로 넣는다)."""
     global KRX_TODAY_OK
-    from pykrx import stock
-    ref = cross_refs(out); rc, why = realtime_close(today, ref)
+    ref = cross_refs(out); rc, why = realtime_close(today, ref)      # 2026-12-27 U-1226-8: 로그인보다 먼저 받음 — 전에는 로그인이 깨지면 이 대조표와 실시간 종가까지 빠졌음(12/21 16:43)
     if rc is None:
         info.append(('15:40 마감 확인', f'실시간 종가 없음({why}) — KRX 값 확인을 건너뜀')); KRX_TODAY_OK = None; return ref
+    try: krx_once.ready()
+    except Exception as e: info.append(('15:40 마감 확인', f'KRX 에 로그인하지 못해 확인을 건너뜀 — 종가는 실시간 출처로: {repr(e)[:120]}')); return ref
+    from pykrx import stock
     t8 = today.strftime('%Y%m%d'); last = None
     while True:
         try:

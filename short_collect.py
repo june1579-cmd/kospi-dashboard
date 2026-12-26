@@ -53,6 +53,7 @@ def num(s):
 
 def fetch(kind, d):
     """KRX 한 번 조회 → (표, 모두0여부). 행이 없으면 빈 표. 접속 문제는 예외로 올린다"""
+    import krx_once; krx_once.ready()      # 2026-12-27 U-1226-8: 앞 단계에서 KRX 로그인이 깨졌으면 또 로그인하지 않음
     from pykrx.website.krx.market.core import 개별종목_공매도_거래_전종목, 전종목_공매도_잔고
     if kind == 'trade':
         raw = 개별종목_공매도_거래_전종목().fetch(f'{d:%Y%m%d}', 'STK', ['STMFRTSCIFDRFS'])
