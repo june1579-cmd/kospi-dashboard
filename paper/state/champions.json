@@ -477,5 +477,96 @@
    "back": 700
   },
   "since": "2026-12-26"
+ },
+ "m_vbrk": {
+  "params": {
+   "k": 0.5,
+   "veh": "fut",
+   "sl": 1.0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-26"
+ },
+ "m_gapdrive": {
+  "params": {
+   "cond": "갭과 같은 방향",
+   "g": 0.3,
+   "t_out": 110000,
+   "veh": "fut",
+   "mode": "역방향"
+  },
+  "since": "2026-12-26"
+ },
+ "m_volspike": {
+  "params": {
+   "mult": 5,
+   "hold": 30,
+   "veh": "fut",
+   "mode": "순방향"
+  },
+  "since": "2026-12-26"
+ },
+ "m_sunshock": {
+  "params": {
+   "veh": "fut"
+  },
+  "since": "2026-12-26"
+ },
+ "m_rngreg": {
+  "params": {
+   "cond": "전일 폭이 7일 중 가장 좁음",
+   "win": 30,
+   "veh": "fut",
+   "sl": 0,
+   "mode": "순방향"
+  },
+  "since": "2026-12-26"
+ },
+ "m_clv": {
+  "params": {
+   "cut": 0.8,
+   "t_in": 93000,
+   "t_out": 110000,
+   "veh": "fut",
+   "mode": "순방향"
+  },
+  "since": "2026-12-26"
+ },
+ "m_prevbig": {
+  "params": {
+   "th": 1.0,
+   "t_in": 90000,
+   "veh": "fut",
+   "mode": "역방향"
+  },
+  "since": "2026-12-26"
+ },
+ "m_hlpos": {
+  "params": {
+   "T": 110000,
+   "rmin": 1.5,
+   "veh": "fut",
+   "mode": "순방향"
+  },
+  "since": "2026-12-26"
+ },
+ "m_orb": {
+  "params": {
+   "win": 30,
+   "veh": "fut",
+   "sl": 0.7,
+   "mode": "순방향"
+  },
+  "since": "2026-12-26"
+ },
+ "m_basis": {
+  "params": {
+   "T": 140000,
+   "th": 0.15,
+   "hold": 30,
+   "veh": "fut",
+   "mode": "순방향"
+  },
+  "since": "2026-12-26"
  }
 }
