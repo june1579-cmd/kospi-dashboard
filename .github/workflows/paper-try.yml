@@ -38,6 +38,8 @@ jobs:
         with: {ref: theme-data, path: _theme, sparse-checkout: grp5}
       - uses: actions/checkout@v4
         with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
+      - uses: actions/checkout@v4            # 태양·그림자 500종목 1분 묶음(2026-12-26 패턴 탐색 S-1226) — 읽기만. 이 값을 쓰는 코드가 없는 가지에서는 그냥 안 쓰인다(paper/core.py 가 _lead/bars 가 있으면 읽음)
+        with: {ref: lead-data, path: _lead, sparse-checkout: bars}
       - uses: actions/setup-python@v5
         with: {python-version: '3.12', cache: pip}
       - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
