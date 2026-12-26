@@ -421,7 +421,9 @@ fetch('data/paper.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}
 /* a10:js:begin */
 /* ===== 10시 이후 선물(2026-12-26 사용자 요청) — 맨 위 줄과 자세히 보는 창. 자료: data/after10.json(거래·등록·확인) · data/after10_days.json(분 단위 그래프용, 창을 열 때 읽음) ===== */
 var A10 = null, A10D = null, A10S = {tg: 'fut', pull: null, back: null, part: 'all', day: null, mon: null}, A10H = {};   // day = 달력에서 고른 날(YYYY-MM-DD) · mon = 달력에 보이는 달(YYYY-MM)
-var A10K = [['close', '종가까지', 'k1', 'var(--c1)', '●'], ['pull', '3번', 'k2', 'var(--c2)', '▲'], ['back', '7번', 'k3', 'var(--c3)', '■']];
+var A10K = [['close', '종가까지', 'k1', 'var(--c1)', '●'], ['pull', '꺾임', 'k2', 'var(--c2)', '▲'], ['back', '외국인 반대', 'k3', 'var(--c3)', '■']];
+/* 번호 이름(3번·7번)은 창에서 쓰지 않는다(2026-12-27 사용자 요청 "자세히 창에 3번 7번 표기 제거") — 3번 → 꺾임, 7번 → 외국인 반대. 자료(에이전트 이름·주의 글)에 남은 번호는 보일 때 바꾼다 */
+function a10txt(t){ return String(t == null ? '' : t).replace(/7번 신호/g, '외국인 반대 신호').replace(/(^|[^0-9])[37]번:? (?=꺾이면|외국인|들어간)/g, '$1'); }
 var A10WD = ['일', '월', '화', '수', '목', '금', '토'];
 function a10f2(v){ return (Math.round(Math.round(v * 1e4) / 100 + 1e-7) / 100).toFixed(2); }   // 넷째 자리까지 맞춘 뒤 둘째 자리 반올림(23.525 → 23.53)
 var A10HALO = ' paint-order="stroke" stroke="var(--bg)" stroke-width="3.5" stroke-linejoin="round"';
@@ -432,7 +434,7 @@ function a10n(v, dec){ return nn(v) ? '–' : Number(v).toLocaleString('ko-KR', 
 function a10sym(k){ return '<span class="' + k[2] + '" aria-hidden="true">' + k[4] + '</span>'; }
 function a10tg(id){ return A10.targets.filter(function(t){return t.id === (id || A10S.tg);})[0] || A10.targets[0]; }
 function a10x(d, how){ return how === 'close' ? d.x.close : how === 'pull' ? d.x.pull[A10S.pull] : d.x.back[A10S.back]; }
-function a10name(how){ return how === 'close' ? '종가까지' : how === 'pull' ? '3번(' + A10S.pull + '% 꺾이면)' : '7번(외국인 ' + a10n(+A10S.back) + '계약 반대)'; }
+function a10name(how){ return how === 'close' ? '종가까지' : how === 'pull' ? A10S.pull + '% 꺾임' : '외국인 ' + a10n(+A10S.back) + '계약 반대'; }
 function a10part(tg){ return tg.days.filter(function(d){ return A10S.part === 'all' || (A10S.part === 'live') === !!d.live; }); }
 function a10stat(days, how){
   var n = 0, win = 0, sum = 0, won = 0, worst = null, best = null;
@@ -461,7 +463,7 @@ function a10Open(){
 function a10Close(){ var ov = document.getElementById('a10ov'); ov.classList.remove('on'); document.body.style.overflow = ''; var b = document.getElementById('a10open'); if (b) b.focus(); }
 function a10Cum(tg, days){
   if (days.length < 2) return '<p class="mut">거래가 2일 이상 쌓이면 누적 그래프가 나옵니다.</p>';
-  var nar = (window.innerWidth || 1000) < 700, W = nar ? 520 : 1000, H = nar ? 300 : 280, L = 46, R = nar ? 100 : 118, T = 14, B = 26, n = days.length;   // 좁은 화면(휴대폰)은 그림을 덜 줄여 글자가 읽히게
+  var nar = (window.innerWidth || 1000) < 700, W = nar ? 520 : 1000, H = nar ? 300 : 280, L = 46, R = nar ? 134 : 140, T = 14, B = 26, n = days.length;   // 좁은 화면(휴대폰)은 그림을 덜 줄여 글자가 읽히게
   var S = A10K.map(function(k){ var c = 0; return days.map(function(d){ var e = a10x(d, k[0]); if (e) c += e[2]; return c; }); });
   var lo = 0, hi = 0; S.forEach(function(a){ a.forEach(function(v){ lo = Math.min(lo, v); hi = Math.max(hi, v); }); }); if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
   var pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
@@ -513,21 +515,33 @@ function a10DayFig(tg, d){
   var x10 = x(600), sig = '<line x1="' + x10 + '" x2="' + x10 + '" y1="' + (T - 10) + '" y2="' + P2B + '" stroke="var(--mut)" stroke-dasharray="4 4" stroke-width="1"/><text x="' + (x10 + 6) + '" y="' + (T - 6) + '" font-size="13.5" font-weight="700" fill="var(--ink)"' + A10HALO + '>10:00 외국인 ' + (d.v0 > 0 ? '+' : '') + a10n(d.v0) + '계약 → ' + (d.side > 0 ? '매수' : '매도') + '</text>'   // 기준이 되는 글자: 굵게 · 2 크게(11.5 → 13.5, 2026-12-26 사용자 요청)
     + '<circle cx="' + x10 + '" cy="' + y2(d.v0) + '" r="4.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>';
   var mIn = a10m(d.tin), ent = a10shape('in', x(mIn + 0.5), y1(d.pin), 6) + '<text x="' + (x(mIn + 0.5) + 9) + '" y="' + (y1(d.pin) + (d.side > 0 ? 16 : -9)) + '" font-size="11.5" font-weight="600" fill="var(--ink)"' + A10HALO + '>' + (d.side > 0 ? '매수 ' : '매도 ') + a10n(d.pin, dec) + '</text>';
-  ex.sort(function(a, b){return a.m - b.m;}); var grp = [], mk = '', ref = [];   // ref = 속이 빈 표시(3번·7번의 기준)와 7번 신호 자리에 붙일 이름표(2026-12-27 사용자 요청 "안이 비어있는 삼각형 사각형은 무슨 표시인지 표시")
+  ex.sort(function(a, b){return a.m - b.m;}); var grp = [], mk = '', ref = [], outs = [];   // ref = 속이 빈 표시(3번·7번의 기준)와 7번 신호 자리에 붙일 이름표(2026-12-27 사용자 요청 "안이 비어있는 삼각형 사각형은 무슨 표시인지 표시")
   ex.forEach(function(o){ var gl = grp[grp.length - 1]; if (gl && Math.abs(x(o.m) - x(gl[0].m)) < 30) gl.push(o); else grp.push([o]); });
   grp.forEach(function(gl){
     var cx = 0, cy = 0;
     gl.forEach(function(o, i){ var px = x(o.m + 0.5) + (i - (gl.length - 1) / 2) * 13, py = y1(o.e[1]); cx += px / gl.length; cy = Math.min(cy || py, py);
       if (o.e[4] === 'p' && o.e[5]) { var rx = x(a10m(o.e[5]) + 0.5), ry = y1(o.e[6]); mk += a10shape('pull', rx, ry, 4.5, o.k[3], true);
         var top = d.side > 0 && ry - 10 < T + 16 && rx > x(600) - 80 && rx < x(600) + 330;   // 맨 위의 굵은 '10:00 외국인 …' 글자와 겹칠 자리면 세모 오른쪽에 적는다
-        ref.push(top ? {x: rx + 10, y: ry + 4, a: 'start', t: '3번 기준 고점 ' + a10n(o.e[6], dec)} : {x: rx, y: ry + (d.side > 0 ? -10 : 18), a: rx < L + 90 ? 'start' : rx > W - R - 90 ? 'end' : 'middle', t: '3번 기준 ' + (d.side > 0 ? '고점 ' : '저점 ') + a10n(o.e[6], dec)}); }
+        ref.push(top ? {x: rx + 10, y: ry + 4, a: 'start', t: '꺾임 기준 고점 ' + a10n(o.e[6], dec)} : {x: rx, y: ry + (d.side > 0 ? -10 : 18), a: rx < L + 90 ? 'start' : rx > W - R - 90 ? 'end' : 'middle', t: '꺾임 기준 ' + (d.side > 0 ? '고점 ' : '저점 ') + a10n(o.e[6], dec)}); }
       if (o.e[4] === 'b' && o.e[5]) { var bx = x(a10m(o.e[5]) + (o.e[5] === '10:00' ? 0 : 1)), by = y2(o.e[6]), lf = bx - 9 - 150 > L; mk += a10shape('back', bx, by, 4.5, o.k[3], true);
-        ref.push({x: bx + (lf ? -9 : 9), y: by + 4, a: lf ? 'end' : 'start', t: '7번 기준 ' + (d.side > 0 ? '최고 ' : '최저 ') + (o.e[6] > 0 ? '+' : '') + a10n(o.e[6]) + '계약'});
+        ref.push({x: bx + (lf ? -9 : 9), y: by + 4, a: lf ? 'end' : 'start', t: '외국인 ' + (d.side > 0 ? '최고 ' : '최저 ') + (o.e[6] > 0 ? '+' : '') + a10n(o.e[6]) + '계약'});
         var fm = o.m - 2, fv = f[fm - M0]; if (fv != null) { var tx = x(fm + 1), ty = y2(fv), rt = tx + 9 + 140 < W - R; mk += a10shape('back', tx, ty, 4.5, o.k[3]);
-          ref.push({x: tx + (rt ? 9 : -9), y: ty + (rt ? 4 : (d.side > 0 ? 16 : -9)), a: rt ? 'start' : 'end', t: '7번 신호 · ' + a10n(+A10S.back) + '계약 반대'}); } }
+          ref.push({x: tx + (rt ? 9 : -9), y: ty + (rt ? 4 : (d.side > 0 ? 16 : -9)), a: rt ? 'start' : 'end', t: '외국인 ' + a10n(+A10S.back) + '계약 반대'}); } }
       mk += a10shape(o.k[0], px, py, 6, o.k[3]); });
-    var txt = gl.map(function(o){return o.k[1];}).join('·'), right = cx > W - R - 70;
-    mk += '<text x="' + (right ? cx - 12 : cx) + '" y="' + (cy - 12) + '" text-anchor="' + (right ? 'end' : 'middle') + '" font-size="11.5" font-weight="600" fill="var(--ink)"' + A10HALO + '>' + txt + '</text>';
+    outs.push({x: cx, y: cy, t: gl.map(function(o){return o.k[1];}).join('·')});
+  });
+  /* 나온 자리 이름표: 위 → 아래 → 오른쪽 → 왼쪽 → 더 위 · 더 아래 차례로, 다른 글자와 겹치지 않는 첫 자리에 적는다 */
+  var tw = function(t, fs){ var w = 0; for (var i = 0; i < t.length; i++) w += t.charCodeAt(i) > 0x2000 ? fs : fs * 0.62; return w; };
+  var bx4 = function(px, py, a, t, fs){ var w = tw(t, fs), l = a === 'end' ? px - w : a === 'middle' ? px - w / 2 : px; return [l, py - fs, l + w, py + 3]; };
+  var used = ref.map(function(r){ return bx4(r.x, r.y, r.a, r.t, 11); });
+  used.push(bx4(x(mIn + 0.5) + 9, y1(d.pin) + (d.side > 0 ? 16 : -9), 'start', '매수 ' + a10n(d.pin, dec), 11.5), bx4(x10 + 6, T - 6, 'start', '10:00 외국인 +00,000계약 → 매수', 13.5));
+  outs.forEach(function(o){ used.push([o.x - 7, o.y - 7, o.x + 7, o.y + 7]); });
+  outs.forEach(function(o){
+    var c = [[o.x, o.y - 12, 'middle'], [o.x, o.y + 21, 'middle'], [o.x + 14, o.y + 4, 'start'], [o.x - 14, o.y + 4, 'end'], [o.x - 12, o.y - 12, 'end'], [o.x - 12, o.y + 21, 'end'], [o.x, o.y - 28, 'middle'], [o.x, o.y + 37, 'middle'], [o.x - 12, o.y - 28, 'end'], [o.x - 12, o.y + 37, 'end']], pick = null;
+    for (var i = 0; i < c.length && !pick; i++) { var b = bx4(c[i][0], c[i][1], c[i][2], o.t, 11.5); if (b[0] < L || b[2] > W - 2 || b[1] < 0 || b[3] > P2T - 8) continue;
+      if (!used.some(function(u){ return Math.min(u[2], b[2]) - Math.max(u[0], b[0]) > 0 && Math.min(u[3], b[3]) - Math.max(u[1], b[1]) > 0; })) pick = c[i]; }
+    if (!pick) pick = c[4]; used.push(bx4(pick[0], pick[1], pick[2], o.t, 11.5));
+    mk += '<text x="' + pick[0].toFixed(1) + '" y="' + pick[1].toFixed(1) + '" text-anchor="' + pick[2] + '" font-size="11.5" font-weight="600" fill="var(--ink)"' + A10HALO + '>' + o.t + '</text>';
   });
   ref.forEach(function(r){ mk += '<text class="rf" x="' + r.x.toFixed(1) + '" y="' + r.y.toFixed(1) + '" text-anchor="' + r.a + '" font-size="11" font-weight="600" fill="var(--ink)"' + A10HALO + '>' + r.t + '</text>'; });
   return '<div class="fg" data-d="' + d.d + '"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + d.d + ' ' + esc(tg.name) + ' 1분 값과 매매 자리">' + g
@@ -560,26 +574,26 @@ function a10Cal(tg, days){
   }
   var pm = m === 0 ? (y - 1) + '-12' : y + '-' + ('0' + m).slice(-2), nm = m === 11 ? (y + 1) + '-01' : y + '-' + ('0' + (m + 2)).slice(-2);
   return '<div class="calnav"><button type="button" class="sw" id="a10mprev" data-m="' + pm + '"' + (pm < first.slice(0, 7) ? ' disabled' : '') + ' aria-label="앞 달">◀</button><b>' + y + '년 ' + (m + 1) + '월</b><button type="button" class="sw" id="a10mnext" data-m="' + nm + '"' + (nm > last.slice(0, 7) ? ' disabled' : '') + ' aria-label="다음 달">▶</button>'
-    + '<span class="mut sm">이 달 거래 ' + nmon + '일 · 날짜를 누르면 그날 그래프가 아래에 나옵니다. 칸의 값 = ' + a10sym(A10K[0]) + '종가까지<span class="x3w"> · ' + a10sym(A10K[1]) + '3번 · ' + a10sym(A10K[2]) + '7번</span> · 10시 외국인 선물 순매수</span></div>'
+    + '<span class="mut sm">이 달 거래 ' + nmon + '일 · 날짜를 누르면 그날 그래프가 아래에 나옵니다. 칸의 값 = ' + a10sym(A10K[0]) + '종가까지<span class="x3w"> · ' + a10sym(A10K[1]) + '꺾임 · ' + a10sym(A10K[2]) + '외국인 반대</span> · 10시 외국인 선물 순매수</span></div>'
     + '<div class="cal a10cal" role="group" aria-label="' + y + '년 ' + (m + 1) + '월 날짜 고르기">' + ['월', '화', '수', '목', '금'].map(function(w){return '<div class="hd">' + w + '</div>';}).join('') + cells + '</div>';
 }
 /* 날짜 그래프의 표시 설명(2026-12-27 사용자 요청) — 그날 방향에 맞춰 적는다: 매수한 날은 고점·최고, 매도한 날은 저점·최저 */
 function a10Ico(how, col, hollow){ return '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" style="flex:none;vertical-align:-3px">' + a10shape(how, 8, 8.5, 5.2, col, hollow) + '</svg>'; }
 function a10DayKey(tg, d){
   var up = d.side > 0, ep = a10x(d, 'pull'), eb = a10x(d, 'back'), hp = ep && ep[4] === 'p' && ep[5], hb = eb && eb[4] === 'b' && eb[5];
-  var no = !hp && !hb ? '이 날은 3번·7번 신호가 없어 속이 빈 표시가 없습니다(둘 다 종가에 나옴).' : !hp ? '이 날은 3번 신호가 없어 속 빈 세모가 없습니다.' : !hb ? '이 날은 7번 신호가 없어 속 빈 네모가 없습니다.' : '';
+  var no = !hp && !hb ? '이 날은 꺾임·외국인 반대 신호가 없어 속이 빈 표시가 없습니다(둘 다 종가에 나옴).' : !hp ? '이 날은 꺾임 신호가 없어 속 빈 세모가 없습니다.' : !hb ? '이 날은 외국인 반대 신호가 없어 속 빈 네모가 없습니다.' : '';
   return '<div class="dkey"><span class="ki"><b>표시 읽는 법</b></span>'
     + '<span class="ki">' + a10Ico('in', 'var(--ink)') + '들어간 자리</span>'
-    + '<span class="ki">' + a10Ico('close', A10K[0][3]) + a10Ico('pull', A10K[1][3]) + a10Ico('back', A10K[2][3]) + '속이 찬 표시 = 나온 자리(종가까지 · 3번 · 7번)</span>'
-    + '<span class="ki kw">' + a10Ico('pull', A10K[1][3], true) + '<span><b>속 빈 세모 = 3번의 기준</b> — 들어간 뒤 가장 ' + (up ? '높았던 값(고점)' : '낮았던 값(저점)') + '. 여기서 ' + A10S.pull + '% ' + (up ? '내려오면' : '올라오면') + ' 3번으로 나옵니다.</span></span>'
-    + '<span class="ki kw">' + a10Ico('back', A10K[2][3], true) + '<span><b>속 빈 네모 = 7번의 기준</b> — 들어간 뒤 외국인 누적이 가장 ' + (up ? '많았던 때(최고)' : '적었던 때(최저)') + '. 여기서 ' + a10n(+A10S.back) + '계약 ' + (up ? '줄면' : '늘면') + ' 7번으로 나옵니다. 아래 칸의 작은 ' + a10Ico('back', A10K[2][3]) + ' = 그 신호가 난 자리.</span></span>'
+    + '<span class="ki">' + a10Ico('close', A10K[0][3]) + a10Ico('pull', A10K[1][3]) + a10Ico('back', A10K[2][3]) + '속이 찬 표시 = 나온 자리(종가까지 · 꺾임 · 외국인 반대)</span>'
+    + '<span class="ki kw">' + a10Ico('pull', A10K[1][3], true) + '<span><b>속 빈 세모 = 꺾임의 기준</b> — 들어간 뒤 가장 ' + (up ? '높았던 값(고점)' : '낮았던 값(저점)') + '. 여기서 ' + A10S.pull + '% ' + (up ? '내려오면' : '올라오면') + ' 나옵니다.</span></span>'
+    + '<span class="ki kw">' + a10Ico('back', A10K[2][3], true) + '<span><b>속 빈 네모 = 외국인 반대의 기준</b> — 들어간 뒤 외국인 누적이 가장 ' + (up ? '많았던 때(최고)' : '적었던 때(최저)') + '. 여기서 ' + a10n(+A10S.back) + '계약 ' + (up ? '줄면' : '늘면') + ' 나옵니다. 아래 칸의 작은 ' + a10Ico('back', A10K[2][3]) + ' = 그 신호가 난 자리.</span></span>'
     + (no ? '<span class="ki kw mut">' + no + '</span>' : '') + '</div>';
 }
 function a10DayCard(tg, d){
   var wd = A10WD[new Date(d.d + 'T00:00:00').getDay()], fu = (A10.flow_until || {})[d.d], dec = a10dec(tg);
   var res = A10K.map(function(k){ var e = a10x(d, k[0]); if (!e) return ''; return '<span>' + a10sym(k) + esc(a10name(k[0])) + ' ' + e[0] + ' · ' + a10n(e[1], dec) + ' · <b>' + sg(e[2], 2) + '</b>' + (k[0] !== 'close' && e[4] === 'c' ? ' <span class="mut sm">(신호 없음 → 종가)</span>' : '') + '</span>'; }).join('');
   return '<div class="dayc"><div class="hd"><b>' + md(d.d) + ' (' + wd + ')</b><span class="pill ' + (d.side > 0 ? 'up' : 'dn') + '">' + (d.side > 0 ? '매수' : '매도') + '</span><span class="mut">' + (d.live ? '실전' : '등록 전') + '</span><span><b>10:00 외국인 선물</b> ' + a10v10(d) + '</span><span>◆ 들어감 ' + d.tin + ' · ' + a10n(d.pin, dec) + '</span>' + res
-    + (fu && fu < '15:30' ? '<span class="mut sm">외국인 기록이 ' + fu + ' 에 끊김 — 그 뒤 7번 신호 없음</span>' : '') + '</div>' + a10DayKey(tg, d) + a10DayFig(tg, d) + '</div>';
+    + (fu && fu < '15:30' ? '<span class="mut sm">외국인 기록이 ' + fu + ' 에 끊김 — 그 뒤 외국인 반대 신호 없음</span>' : '') + '</div>' + a10DayKey(tg, d) + a10DayFig(tg, d) + '</div>';
 }
 function a10Eval(tg, days){
   var st = A10K.map(function(k){return a10stat(days, k[0]);}), n = st[0].n; if (!n) return '<p class="mut">이 구간에는 아직 거래가 없습니다.</p>';
@@ -587,7 +601,7 @@ function a10Eval(tg, days){
   L.push('<b>합계</b> — ' + A10K.map(function(k, i){return a10sym(k) + esc(a10name(k[0])) + ' ' + sg(st[i].sum, 2);}).join(' · ') + '. 가장 높은 것은 <b>' + esc(a10name(A10K[top][0])) + '</b>이고 둘째와의 차이는 ' + (st[top].sum - st[ord[1]].sum).toFixed(2) + '%p 입니다.');
   L.push('<b>이긴 횟수</b> — ' + A10K.map(function(k, i){return k[1] + ' ' + st[i].win + '/' + st[i].n + '번';}).join(' · ') + ' · <b>가장 나쁜 거래</b> — ' + A10K.map(function(k, i){return k[1] + ' ' + (st[i].worst == null ? '–' : st[i].worst.toFixed(2) + '%');}).join(' · '));
   [1, 2].forEach(function(i){ var b = 0, w = 0, s = 0; days.forEach(function(d){ var e = a10x(d, A10K[i][0]), c = d.x.close; if (!e || !c) return; var df = e[2] - c[2]; if (df > 1e-9) b++; else if (df < -1e-9) w++; });
-    L.push('<b>' + esc(a10name(A10K[i][0])) + '</b>은 종가까지보다 나은 날 ' + b + ' · 못한 날 ' + w + ' · 같은 날 ' + (st[i].n - b - w) + ', 합계 차이 ' + sg(st[i].sum - st[0].sum, 2, '%p') + '.'); });
+    L.push('<b>' + esc(a10name(A10K[i][0])) + '</b>' + (i === 1 ? '은' : '는') + ' 종가까지보다 나은 날 ' + b + ' · 못한 날 ' + w + ' · 같은 날 ' + (st[i].n - b - w) + ', 합계 차이 ' + sg(st[i].sum - st[0].sum, 2, '%p') + '.'); });
   var pre = days.filter(function(d){return !d.live;}).length, lv = days.length - pre;
   L.push(lv ? '실전 ' + lv + '번 · 등록 전 ' + pre + '번이 섞여 있습니다. 판정에는 실전 기록만 씁니다.' : '모두 <b>등록 전</b>(지난 자료로 계산한) 기록입니다. 지난 날을 본 뒤 만든 규칙이고 기본 크기도 이 날들에서 고른 것이라 실제보다 좋게 나옵니다. 실전 기록은 ' + md(A10.live_from) + '부터 쌓입니다.');
   if (n < 30) L.push('거래가 ' + n + '번뿐이라 어느 쪽이 낫다고 가르기에는 모자랍니다(연구소 기준은 시험 구간 30건 이상).');
@@ -596,7 +610,7 @@ function a10Eval(tg, days){
   var row = function(t, ds, money){ var s = A10K.map(function(k){return a10stat(ds, k[0]);}); if (s[0].n > nmax) nmax = s[0].n;
     return [esc(t.name) + (t.formal ? '' : ' <span class="mut sm">(확인 중)</span>') + (t.both ? '' : ' <span class="mut sm">(매수만)</span>'), s[0].n || '–'].concat(s.map(function(o){return o.n ? sg(o.sum, 2) + ' <span class="mut sm">' + o.win + '/' + o.n + '</span>' : '–';}))
       .concat([s[0].n ? sg(s[0].raw / s[0].n, 2) : '–']).concat(money ? [s[0].n ? a10won(s[0].won) + ' <span class="mut sm">' + esc(t.unit) + '</span>' : '–'] : []); };
-  var head = ['<대상', '거래 수', '종가까지', '3번(' + A10S.pull + '%)', '7번(' + a10n(+A10S.back) + '계약)', '종가까지 거래당 평균'];
+  var head = ['<대상', '거래 수', '종가까지', '꺾임(' + A10S.pull + '%)', '외국인 반대(' + a10n(+A10S.back) + '계약)', '종가까지 거래당 평균'];
   var rows = A10.targets.map(function(t){ return row(t, a10part(t), true); });
   var same = nc && nc < nmax ? '<div class="ft" style="font-size:13px;font-weight:600;margin:12px 2px 2px">같은 날끼리 견줌 — 세 대상이 모두 거래한 ' + nc + '일</div>'
     + '<p class="mut sm" style="margin:0 2px 4px">삼성전자(현물)는 매수 신호인 날만 사서 거래 수가 다릅니다. 합계는 거래 수가 같을 때만 그대로 견줄 수 있어, 세 대상이 모두 거래한 날만 따로 모았습니다.</p>'
@@ -655,20 +669,20 @@ function a10Render(){
   var dnav = sel ? '<div class="daynav"><button type="button" class="sw" data-day="' + (si > 0 ? days[si - 1].d : '') + '"' + (si > 0 ? '' : ' disabled') + '>◀ 앞 거래일</button><b>' + md(sel.d) + ' (' + a10wd(sel.d) + ')</b><button type="button" class="sw" data-day="' + (si < days.length - 1 ? days[si + 1].d : '') + '"' + (si < days.length - 1 ? '' : ' disabled') + '>다음 거래일 ▶</button><span class="mut sm">' + (si + 1) + ' / ' + days.length + '번째 거래일</span></div>' : '';
   var trows = list.map(function(d){ return ['<button type="button" class="lnk" data-day="' + d.d + '" data-go="1" aria-label="' + md(d.d) + ' 그래프 보기">' + md(d.d) + '</button>', d.live ? '실전' : '등록 전', (d.v0 > 0 ? '+' : '') + a10n(d.v0) + (d.sub ? ' <small class="mut">분 기록</small>' : ''), d.side > 0 ? '<span class="up">매수</span>' : '<span class="dn">매도</span>', a10n(d.pin, dec)].concat(A10K.map(function(k){ var e = a10x(d, k[0]); return e ? sg(e[2], 2) + ' <span class="mut sm">' + e[0] + '</span>' : '–'; })); });
   var led = (A10.ledger || []).filter(function(r){return r[1].indexOf('a10_' + tg.id + '_') === 0;});
-  var nameOf = {}; ag.forEach(function(a){ nameOf[a.id] = a.name; });
+  var nameOf = {}; ag.forEach(function(a){ nameOf[a.id] = a10txt(a.name); });
   pn.innerHTML = '<button type="button" class="x" aria-label="닫기">×</button><h2 id="a10ttl">10시 이후 선물</h2>'
-    + '<div class="mut">10:00 에 코스피200 선물 외국인 누적 순매수가 플러스면 매수, 마이너스면 매도해 10:01 에 들어가고, 나오는 법 셋(종가까지 · 3번 = 고점·저점에서 꺾이면 · 7번 = 외국인이 반대로 가면)을 따로 기록합니다. 수수료·세금·호가 1칸씩을 뺀 값이며 실제 주문은 내지 않습니다.</div>'
+    + '<div class="mut">10:00 에 코스피200 선물 외국인 누적 순매수가 플러스면 매수, 마이너스면 매도해 10:01 에 들어가고, 나오는 법 셋(종가까지 · 꺾임 = 고점·저점에서 꺾이면 · 외국인 반대 = 외국인이 반대로 가면)을 따로 기록합니다. 수수료·세금·호가 1칸씩을 뺀 값이며 실제 주문은 내지 않습니다.</div>'
     + '<div class="bar" style="margin-top:10px"><span class="gp"><label>대상</label>' + A10.targets.map(function(t){return sw('tg', t.id, esc(t.name));}).join('') + '</span></div>'
-    + '<div class="bar"><span class="gp"><label>3번 꺾임 크기</label>' + A10.rule.pull_sizes.map(function(z){return sw('pull', z, z + '%');}).join('') + '</span><span class="gp"><label>7번 계약 수</label>' + A10.rule.back_sizes.map(function(z){return sw('back', z, a10n(z));}).join('') + '</span>'
+    + '<div class="bar"><span class="gp"><label>꺾임 크기</label>' + A10.rule.pull_sizes.map(function(z){return sw('pull', z, z + '%');}).join('') + '</span><span class="gp"><label>외국인 반대 계약 수</label>' + A10.rule.back_sizes.map(function(z){return sw('back', z, a10n(z));}).join('') + '</span>'
     + '<span class="gp"><label>기간</label>' + sw('part', 'all', '전체') + sw('part', 'pre', '등록 전') + sw('part', 'live', '실전') + '</span></div>'
     + '<p class="mut sm" style="margin:2px 0 8px">' + regTxt + ' · 기본 크기(' + A10.rule.pull0 + '% · ' + a10n(A10.rule.back0) + '계약)는 등록 전 16번에서 이긴 횟수가 가장 많았던 크기입니다.</p>'
     + cards + a10Cum(tg, days) + '<h3>수익률 비교와 평가</h3>' + a10Eval(tg, days)
     + '<h3 id="a10daysec">날짜별 그래프 — 들어간 자리와 나온 자리</h3>' + cal + '<p class="mut sm">위 칸 = ' + esc(tg.name) + ' 1분 값, 아래 칸 = 선물 외국인 누적 순매수. ◆ 들어간 자리 · ' + A10K.map(function(k){return a10sym(k) + k[1] + ' 나온 자리';}).join(' · ') + ' · 속이 빈 표시의 뜻은 그래프 바로 위 「표시 읽는 법」에 적혀 있습니다.</p><p class="mut sm only-s">화면이 좁으면 그래프를 옆으로 밀어 볼 수 있습니다.</p>'
     + (tg.miss && tg.miss.length ? '<p class="mut sm">분봉이 없어 계산하지 못한 날(확인 불가): ' + tg.miss.map(md).join(' · ') + '</p>' : '')
     + (sel ? dnav + a10DayCard(tg, sel) : '<p class="mut">이 구간에는 거래가 없습니다.</p>')
-    + '<h3>거래 내역</h3><p class="mut sm">날짜를 누르면 위 달력에서 그날이 골라지고 그래프가 나옵니다.</p>' + (trows.length ? tbl(['<날짜', '구분', '10:00 외국인(계약)', '방향', '들어간 값', '종가까지', '3번(' + A10S.pull + '%)', '7번(' + a10n(+A10S.back) + '계약)'], trows) : '<p class="mut">거래가 없습니다.</p>')
+    + '<h3>거래 내역</h3><p class="mut sm">날짜를 누르면 위 달력에서 그날이 골라지고 그래프가 나옵니다.</p>' + (trows.length ? tbl(['<날짜', '구분', '10:00 외국인(계약)', '방향', '들어간 값', '종가까지', '꺾임(' + A10S.pull + '%)', '외국인 반대(' + a10n(+A10S.back) + '계약)'], trows) : '<p class="mut">거래가 없습니다.</p>')
     + (led.length ? '<h3>실전 장부(정식 기록)</h3><p class="mut sm">연구소 장부에 실제로 적힌 줄입니다 — 에이전트마다 그때 쓰던 크기로 한 줄씩.</p>' + tbl(['<날짜', '<에이전트', '방향', '들어감', '나옴', '순수익', '<그때 설정'], led.map(function(r){ return [md(r[0]), esc(nameOf[r[1]] || r[1]), r[2] > 0 ? '매수' : '매도', a10hm(Math.floor(r[3] / 10000) * 60 + Math.floor(r[3] / 100) % 100) + ' · ' + a10n(r[4], dec), a10hm(Math.floor(r[5] / 10000) * 60 + Math.floor(r[5] / 100) % 100) + ' · ' + a10n(r[6], dec), sg(r[7], 2), esc(r[8] || '')]; })) : '')
-    + cfh + a10xHtml() + '<h3>읽을 때 주의</h3>' + (A10.notes || []).map(function(s){return '<div class="note">' + esc(s) + '</div>';}).join('')
+    + cfh + a10xHtml() + '<h3>읽을 때 주의</h3>' + (A10.notes || []).map(function(s){return '<div class="note">' + esc(a10txt(s)) + '</div>';}).join('')
     + '<p class="mut sm">계산 ' + esc(A10.built) + ' · 마지막 거래일 ' + esc(A10.last) + ' · 모의 거래 결과이며 투자 권유가 아닙니다.</p>';
   ov.scrollTop = keep; a10Wire();
 }
