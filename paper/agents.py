@@ -696,6 +696,7 @@ AGENTS = [
 
 # ================================================================ 10시 이후 선물(2026-12-26 사용자 요청 "모의투자 연구소 상단에 10시 이후 선물 … 정식 모의 에이전트로 등록")
 #   신호: 10:00 에 코스피200 선물 외국인 누적 순매수가 플러스면 매수, 마이너스면 매도(0 이거나 기록이 2분 넘게 끊겼으면 쉼) → 10:01 봉 시가에 들어간다.
+#     5초 기록이 10:00 에 빈 날은 다른 수집기(돈의 흐름)의 1분 기록으로 대신하고 거래 설명에 적는다(2026-12-27 U-1226-7 가 — 새 꼴이 아니라 같은 에이전트의 자료 보강). 그것도 없으면 쉰다.
 #   나오는 법 셋(에이전트를 따로 둬 장부도 따로 쌓는다): 종가까지 · 3번 = 들어간 뒤 고점(매도한 날은 저점)에서 정한 % 꺾이면 · 7번 = 외국인 선물 누적이 들어간 뒤 최고(최저)에서 정한 계약 수만큼 반대로 가면.
 #   사는 것 셋: 코스피200 선물 · 삼성전자(현물 — 순매수인 날 매수만) · 삼성전자 주식선물(매수·매도, 잠금 규칙에 cost.sfut 이 있을 때만).
 #   연구 S-1224 덧붙임 7·11 을 그대로 옮긴 것이고(계산은 paper/a10lib.py), 2026-11-27~12-24 의 지난 날을 본 뒤 만든 꼴이라 지난 성적은 좋게 나오게 되어 있다 → forward=True, 판정은 등록 다음 거래일부터의 실전으로만.
@@ -705,23 +706,29 @@ A10_TGT = {'fut': ('FUT', 154500, '코스피200 선물'), 'sam': ('STK:005930', 
 A10_HOW = {'close': None, 'pull': 'pull', 'back': 'back'}  # 나오는 법 → 크기가 든 설정 이름
 
 
-def a10_plan_day(day, fl, tgt, how, size):
-    """하루의 가상 주문(없으면 None). day = 그 종목의 하루 1분봉, fl = (하루 중 초, 선물 외국인 누적 계약)"""
+def a10_flow(X, d):
+    """그날 쓸 선물 외국인 누적과 '분 기록으로 대신했나' — 에이전트와 창 자료(paper/after10.py)가 같이 쓴다(2026-12-27 U-1226-7 가)"""
+    return A10.pick(X.flow(d), X.flowx(d, '_money', 'fut_f_ct'))
+
+
+def a10_plan_day(day, fl, tgt, how, size, sub=False):
+    """하루의 가상 주문(없으면 None). day = 그 종목의 하루 1분봉, fl = (하루 중 초, 선물 외국인 누적 계약), sub = fl 이 분 기록(5초 기록이 빈 날)"""
     if day is None or fl is None: return None
     inst, t_end, nm = A10_TGT[tgt]
-    r = A10.decide(day.t, day.h, day.l, fl[0], fl[1], how, size, t_end, allow_short=(tgt != 'sam'))
+    r = A10.decide(day.t, day.h, day.l, fl[0], fl[1], how, size, t_end, allow_short=(tgt != 'sam'), stale=A10.STALE_SUB if sub else A10.STALE_SIG)
     if r is None: return None
     side, v0, k0, t_out, why = r
-    note = f"10:00 선물 외국인 누적 {v0:+,.0f}계약 → {nm} {'매수' if side > 0 else '매도'}"
+    note = f"10:00 선물 외국인 누적 {v0:+,.0f}계약 → {nm} {'매수' if side > 0 else '매도'}" + (' (5초 기록이 비어 분 기록으로 대신함)' if sub else '')
     if tgt == 'fut': alt = dict(veh='fut', t_out=t_out, sl=None)                                      # 견줄 값: 같은 날·같은 시각 선물 무조건 매수·매도
     elif tgt == 'sam': alt = dict(inst=inst, t_out=t_end, sl=0, long_only=True, uncond=True, t_in=A10.T_IN, dn=1)   # 매수만: 그 구간 모든 날 10:01 매수 → 종가(gate.one_sided)
     else: alt = dict(inst=inst, t_out=t_out, sl=0)
-    return dict(inst=inst, side=side, t_in=A10.T_IN, t_out=t_out, dir=side, note=note, alt=alt, a10=dict(v0=v0, why=why))
+    return dict(inst=inst, side=side, t_in=A10.T_IN, t_out=t_out, dir=side, note=note, alt=alt, a10=dict(v0=v0, why=why, sub=bool(sub)))
 
 
 def a10_plan(X, d, tgt, how, size):
     if d < A10_FROM: return None
-    return a10_plan_day(X.day(A10_TGT[tgt][0], d), X.flow(d), tgt, how, size)
+    fl, sub = a10_flow(X, d)
+    return a10_plan_day(X.day(A10_TGT[tgt][0], d), fl, tgt, how, size, sub)
 
 
 def _a10_plans(tgt, how):

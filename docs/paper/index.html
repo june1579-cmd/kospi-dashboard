@@ -441,7 +441,7 @@ function a10stat(days, how){
 }
 function a10dec(tg){ return tg.id === 'fut' ? 2 : 0; }
 /* 그날 10:00 의 외국인 선물 계약(2026-12-26 사용자 요청 "날짜마다 10시에 선물계약거래량 표시"): 매수·매도 = 그 시각까지의 누적 계약 수(자료 vol10), 순매수 = 신호 값. brk = 좁은 화면에서 두 줄로 */
-function a10v10(d, brk){ var v = (A10.vol10 || {})[d.d], s = '순매수 ' + (d.v0 > 0 ? '+' : '') + a10n(d.v0) + '계약'; return v ? '매수 ' + a10n(v[0]) + ' · 매도 ' + a10n(v[1]) + (brk ? '<br>' : ' · ') + s : s; }
+function a10v10(d, brk){ var v = (A10.vol10 || {})[d.d], s = '순매수 ' + (d.v0 > 0 ? '+' : '') + a10n(d.v0) + '계약' + (d.sub ? ' (5초 기록이 비어 분 기록으로 대신)' : ''); return v ? '매수 ' + a10n(v[0]) + ' · 매도 ' + a10n(v[1]) + (brk ? '<br>' : ' · ') + s : s; }
 function a10wd(ds){ return A10WD[new Date(ds + 'T00:00:00').getDay()]; }
 function a10Bar(){
   var el = document.getElementById('a10bar'); if (!el || !A10) return;
@@ -653,7 +653,7 @@ function a10Render(){
   var list = days.slice().reverse();
   var cal = days.length ? a10Cal(tg, days) : '', sel = null, si = -1; days.forEach(function(d, i){ if (d.d === A10S.day) { sel = d; si = i; } });
   var dnav = sel ? '<div class="daynav"><button type="button" class="sw" data-day="' + (si > 0 ? days[si - 1].d : '') + '"' + (si > 0 ? '' : ' disabled') + '>◀ 앞 거래일</button><b>' + md(sel.d) + ' (' + a10wd(sel.d) + ')</b><button type="button" class="sw" data-day="' + (si < days.length - 1 ? days[si + 1].d : '') + '"' + (si < days.length - 1 ? '' : ' disabled') + '>다음 거래일 ▶</button><span class="mut sm">' + (si + 1) + ' / ' + days.length + '번째 거래일</span></div>' : '';
-  var trows = list.map(function(d){ return ['<button type="button" class="lnk" data-day="' + d.d + '" data-go="1" aria-label="' + md(d.d) + ' 그래프 보기">' + md(d.d) + '</button>', d.live ? '실전' : '등록 전', (d.v0 > 0 ? '+' : '') + a10n(d.v0), d.side > 0 ? '<span class="up">매수</span>' : '<span class="dn">매도</span>', a10n(d.pin, dec)].concat(A10K.map(function(k){ var e = a10x(d, k[0]); return e ? sg(e[2], 2) + ' <span class="mut sm">' + e[0] + '</span>' : '–'; })); });
+  var trows = list.map(function(d){ return ['<button type="button" class="lnk" data-day="' + d.d + '" data-go="1" aria-label="' + md(d.d) + ' 그래프 보기">' + md(d.d) + '</button>', d.live ? '실전' : '등록 전', (d.v0 > 0 ? '+' : '') + a10n(d.v0) + (d.sub ? ' <small class="mut">분 기록</small>' : ''), d.side > 0 ? '<span class="up">매수</span>' : '<span class="dn">매도</span>', a10n(d.pin, dec)].concat(A10K.map(function(k){ var e = a10x(d, k[0]); return e ? sg(e[2], 2) + ' <span class="mut sm">' + e[0] + '</span>' : '–'; })); });
   var led = (A10.ledger || []).filter(function(r){return r[1].indexOf('a10_' + tg.id + '_') === 0;});
   var nameOf = {}; ag.forEach(function(a){ nameOf[a.id] = a.name; });
   pn.innerHTML = '<button type="button" class="x" aria-label="닫기">×</button><h2 id="a10ttl">10시 이후 선물</h2>'
