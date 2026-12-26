@@ -1,0 +1,41 @@
+{
+ "note": "연구소 2단계 자동 반영 장부(lab/promote.py 만 씀). state: watch(지켜보는 중) · kept(유지) · reverted(되돌림) · check(사람 확인)",
+ "items": [
+  {
+   "id": "lab/20261226-gate-test-promote",
+   "sha": "043ef813b1",
+   "at": "2026-12-26 10:40 KST",
+   "files": [
+    "lab/run.py"
+   ],
+   "main_before": "5d10422021f9d2873ad6adca46606706ac230dfe",
+   "before": {
+    "lab/run.py": "9f40f49216fa6c3031e9b761cda61f79bcaf4085a794d0049778050d59564d70"
+   },
+   "after": {
+    "lab/run.py": "d6cdc7ebacd55bf25b24de0ca277a9e916df7873835e9e8e820c4343ee7baccf"
+   },
+   "errors_before": [],
+   "days": [],
+   "state": "watch",
+   "ba": {
+    "days": [
+     "2026-12-14",
+     "2026-12-15",
+     "2026-12-16",
+     "2026-12-17",
+     "2026-12-18",
+     "2026-12-21",
+     "2026-12-22",
+     "2026-12-23",
+     "2026-12-24",
+     "2026-12-25"
+    ],
+    "changed": 0,
+    "added": 0,
+    "removed": 0,
+    "samples": null
+   }
+  }
+ ]
+}
