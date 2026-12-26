@@ -252,6 +252,21 @@
     "lab/run.py"
    ],
    "state": "자동 반영"
+  },
+  {
+   "id": "lab/20261226-tick-gap-resume",
+   "sha": "1f2d3d2e9e",
+   "at": "2026-12-26 22:46 KST",
+   "verdict": "held",
+   "reasons": [
+    "잠금·문법·시운전 통과",
+    "전후 시험은 lab-promote 가 main 쪽 코드로 따로 돌림"
+   ],
+   "files": [
+    "lab/exp/20261226-tick-gap-resume.json",
+    "lab/rt_speed.py"
+   ],
+   "state": "시험 문 판정"
   }
  ]
 }

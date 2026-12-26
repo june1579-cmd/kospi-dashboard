@@ -1,0 +1,26 @@
+{
+ "branch": "lab/20261226-tick-gap-resume",
+ "sha": "1f2d3d2e9e",
+ "at": "2026-12-26 22:46 KST",
+ "verdict": "held",
+ "reasons": [
+  "잠금·문법·시운전 통과",
+  "전후 시험은 lab-promote 가 main 쪽 코드로 따로 돌림"
+ ],
+ "files": [
+  "lab/exp/20261226-tick-gap-resume.json",
+  "lab/rt_speed.py"
+ ],
+ "locked": [],
+ "outside": [],
+ "syntax": [],
+ "dry": {
+  "rc": 0,
+  "tail": "연구소 계산 2026-12-26 — 기록 850건(새로 850), 틀린 것 266건, 과제 후보 27개, 수집 재기 안 함\n자기 성적표: 넘긴 일 25건(끝 20·처리 중 1·승인 대기 2·보류 2 · 끝날 때까지 평균 2.5일 · 묻힘 0) · 실험 0건(없음) · 고친 뒤 전후 0건(없음)\n시운전 — 아무 데도 쓰지 않음\n"
+ },
+ "ahead": 1,
+ "ba": {
+  "state": "none"
+ },
+ "promote": false
+}
