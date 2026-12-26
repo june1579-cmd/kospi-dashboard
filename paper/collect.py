@@ -96,7 +96,7 @@ def main():
         if S['empty'].get(key, 0) >= 2: return
         if kd == 'stkn': rows = stock_bars(k, code, d.replace('-', ''), 'UN', '200000', '080000', maxcalls=8)      # KRX+NXT 통합(08:00~20:00)
         elif kd == 'sfut': rows = fut_bars(k, code, d.replace('-', ''), 'JF', '154500', '084500')              # 주식선물 주간(08:45~15:45)
-        else: rows = stock_bars(k, code, d.replace('-', ''), 'J', '153000', '090000')
+        else: rows = stock_bars(k, code, d.replace('-', ''), 'J', '153900', '090000')           # 15:39 까지 묻는다(2026-12-26): 마감 동시호가가 2분 늦게 끝난 날(15:32 — 2026-11-30 삼성전자·SK하이닉스, 옵션 만기일에 잦음)의 마감 봉도 받게. 평소에는 15:30 까지와 똑같은 봉이 온다(시험 reach/closeprobe.py, 호출 수 같음)
         if rows is None: fails += 1; print(f'{d} {code} 받기 실패(다음에 다시)', flush=True); return
         if not rows: S['empty'][key] = S['empty'].get(key, 0) + 1; return
         buf[kd] += [(d, code, *b) for b in rows]; S[kd].setdefault(d, [])
