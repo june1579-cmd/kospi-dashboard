@@ -169,6 +169,7 @@ jobs:
       MKL_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
+        with: {ref: '${{ github.ref_name }}'}      # 2026-12-27(U-1226-9 와 같은 꼴): 줄 서 있던 실행이 부른 때의 옛 커밋으로 계산해 앞 실행 결과와 부딪혀 올리지 못하던 것 — 시작하는 때의 가지 끝을 받음
       # 2026-12-03 업그레이드 요청 U-1203-3
       - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake, 2026-11-26)
         if: ${{ github.event_name == 'schedule' && needs.krx.result == 'skipped' }}
@@ -219,5 +220,6 @@ jobs:
           git commit -q -m "선물옵션 대시보드 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || { echo "변경 없음"; exit 0; }
           # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
           # 2026-12-26 수리(run:fo, 실행 51851713215): 올리기가 응답 없이 58분 멈춰 작업 시간 제한(60분)에 끊김 — git 한 번에 120초·30초 동안 1KB/s 미만이면 끊고 다음 시도로
-          PUSHED=0; for i in 1 2 3; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull --rebase -q && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && PUSHED=1 && break || sleep 10; done
+          # 2026-12-27: 부딪히면 되돌린 뒤 다시(전에는 한 번 부딪히면 남은 시도가 모두 '정리 안 된 파일'로 거절됨 — 12/24 12:31·12/25 08:13 결과가 빠짐)
+          PUSHED=0; for i in 1 2 3; do if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull --rebase -q; then timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q && PUSHED=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
           [ "$PUSHED" = 1 ] || echo "::warning::선물옵션 대시보드(main)를 올리지 못함(3번 시도)"
