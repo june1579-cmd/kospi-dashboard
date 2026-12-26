@@ -1,5 +1,5 @@
 {
- "at": "2026-12-26 10:29",
+ "at": "2026-12-26 10:58",
  "rules": 12,
  "items": [
   {
@@ -8,23 +8,25 @@
    "say": "docs/fo/data/cftc.csv 기준일 간격이 7일 → 3.5일로 바뀜(마지막 2026-12-14 · 2026-12-16 · 2026-12-21) — 'N개 앞'·'N개 백분위'로 세는 계산 확인",
    "since": "2026-12-24 23:09",
    "known": "U-1224-18"
-  },
+  }
+ ],
+ "closed": [
   {
    "id": "empty-fut-study|xray/results/fut/2026-12-25_day.md",
    "rule": "empty-fut-study",
    "say": "xray/results/fut/2026-12-25_day.md: '기록 파일 0개 — 아직 열리지 않은 날이나 기록 없는 날로 계산함'",
    "since": "2026-12-25 16:39",
-   "known": "U-1226-5"
+   "known": "U-1226-5",
+   "closed": "2026-12-26 10:58"
   },
   {
    "id": "empty-fut-study|xray/results/fut/2026-12-25_night.md",
    "rule": "empty-fut-study",
    "say": "xray/results/fut/2026-12-25_night.md: '기록 파일 0개 — 아직 열리지 않은 날이나 기록 없는 날로 계산함'",
    "since": "2026-12-26 08:41",
-   "known": "U-1226-5"
-  }
- ],
- "closed": [
+   "known": "U-1226-5",
+   "closed": "2026-12-26 10:58"
+  },
   {
    "id": "weekday-lab|notes/2026-12-24.md",
    "rule": "weekday-lab",
