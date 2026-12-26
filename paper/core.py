@@ -119,9 +119,13 @@ HITS_USE = {'eve': 90000, 'pre': 90000, 'post': 91100}   # R-50: 판 값을 그�
 class Data:
     """자료 창고. bars = reach-bars 가지 bars/, pdata = paper-data 가지(레버리지·인버스·종목 분봉), flow = intraday-flow 가지, theme = theme-data 가지"""
 
-    def __init__(s, bars, pdata=None, flow=None, theme=None, deriv=None):
+    def __init__(s, bars, pdata=None, flow=None, theme=None, deriv=None, lead=None):
         s.bars_dir, s.pdata, s.flow_dir, s.theme_dir, s.deriv_dir = bars, pdata, flow, theme, deriv
         s.B = {}; s.notes = []
+        # 태양·그림자 묶음(lead-data 가지 bars/ — 날마다 코스피 거래대금 상위 500종목의 정규장 1분 값). 2026-12-26 패턴 탐색 S-1226P 의 '오전 태양 급락 뒤 매수'가 읽는다.
+        #   없으면(가지를 받지 않았거나 그날 묶음이 아직 없으면) 그 값을 쓰는 에이전트만 쉰다. 묶음이 늦게 들어온 날은 다음 계산이 '늦은 줄'로 채운다.
+        s.lead_dir = lead or os.environ.get('PAPER_LEAD') or (os.path.join('_lead', 'bars') if os.path.isdir(os.path.join('_lead', 'bars')) else None)
+        s.lead_days = sorted(f"{os.path.basename(q)[:4]}-{os.path.basename(q)[4:6]}-{os.path.basename(q)[6:8]}" for q in glob.glob(os.path.join(s.lead_dir, '*', '*.npz'))) if s.lead_dir else []
         s._load_bars()
         s.dates = sorted(s.B['etf'].keys())
         s.prev = {d: (s.dates[i - 1] if i else None) for i, d in enumerate(s.dates)}
@@ -233,6 +237,18 @@ class Data:
 
     def stock_name(s, code):
         return (s.tmap.get('stocks', {}).get(code) or [code])[0]
+
+    def lead_px(s, d, codes):
+        """태양·그림자 묶음에서 그날 몇 종목의 분 종가만 읽는다(09:00~15:19 380칸) → {코드: 배열}. 묶음이 없으면 None.
+        그날 장이 끝난 뒤에 만들어지는 값이라, 쓰는 쪽에서 '그 시각 전에 끝난 칸'만 본다."""
+        ld = getattr(s, 'lead_dir', None)
+        if not ld: return None
+        q = os.path.join(ld, d[:7], d.replace('-', '') + '.npz')
+        if not os.path.exists(q): return None
+        try:
+            z = np.load(q); cs = [str(c) for c in z['codes']]; px = z['px']
+            return {c: px[cs.index(c)][:380].astype(float) for c in codes if c in cs}
+        except Exception: return None
 
     # ---------------------------------------------------------------- 대시보드 신호(그 시각에 알 수 있던 값만)
     def _load_signals(s):
