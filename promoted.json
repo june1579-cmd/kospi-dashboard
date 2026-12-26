@@ -36,6 +36,45 @@
     "removed": 0,
     "samples": null
    }
+  },
+  {
+   "id": "lab/20261226-tick-gap-resume",
+   "sha": "1f2d3d2e9e",
+   "at": "2026-12-26 22:47 KST",
+   "files": [
+    "lab/exp/20261226-tick-gap-resume.json",
+    "lab/rt_speed.py"
+   ],
+   "main_before": "e6ac0bf78d2f927bb4196fa48d95756e3eaf08a8",
+   "before": {
+    "lab/exp/20261226-tick-gap-resume.json": null,
+    "lab/rt_speed.py": "185814a8d1be69dd783c78619dad5ac5d38db2fafde2cd2a48c62ef78441afa3"
+   },
+   "after": {
+    "lab/exp/20261226-tick-gap-resume.json": "c0c81ce57010eeec4310bd9c5b4986cd27959fae584700909c5849a55d3def41",
+    "lab/rt_speed.py": "f047a481f9cf0fe799e9a192798f1947146b3b4e7beb6d1888a199eaf5f01b38"
+   },
+   "errors_before": [],
+   "days": [],
+   "state": "watch",
+   "ba": {
+    "days": [
+     "2026-12-14",
+     "2026-12-15",
+     "2026-12-16",
+     "2026-12-17",
+     "2026-12-18",
+     "2026-12-21",
+     "2026-12-22",
+     "2026-12-23",
+     "2026-12-24",
+     "2026-12-25"
+    ],
+    "changed": 8,
+    "added": 38,
+    "removed": 0,
+    "samples": "6/6"
+   }
   }
  ]
 }
