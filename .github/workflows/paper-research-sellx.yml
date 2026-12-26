@@ -1,0 +1,91 @@
+name: paper-research-sellx
+# 2026-12-26 연구소 S-1224 덧붙임 10(3번·7번 정밀검증 — 매도 조건을 넓혀 조건 하나씩·두 개 조합·규칙을 전부 계산 — 사용자 요청). 이 시험 가지(paper-research-1224)에 올릴 때만 돈다.
+# 읽기만 함 — 한국투자·KRX·카카오·비밀값 없음, 장부·설정·웹판을 바꾸지 않음. 결과는 실행 결과물로만.
+on:
+  push:
+    branches: [paper-research-1224]
+    paths: ['paper/research/sellx3_1224.py', 'paper/research/sellx7_1224.py', 'paper/research/sellxlib_1224.py', 'paper/research/toplib_1224.py', '.github/workflows/paper-research-sellx.yml']
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      TZ: Asia/Seoul
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: reach-bars
+          path: _rbars
+          sparse-checkout: |
+            bars/fut
+            bars/etf
+            bars/nxp
+      - uses: actions/checkout@v4
+        with:
+          ref: vp-data
+          path: _vp
+          sparse-checkout: |
+            bars/stk
+      - uses: actions/checkout@v4
+        with:
+          ref: intraday-flow
+          path: _flow
+          sparse-checkout: |
+            flow/2026-11
+            flow/2026-12
+      - uses: actions/checkout@v4
+        with:
+          ref: samsung-data
+          path: _sd
+          sparse-checkout: |
+            daily
+            d
+      - uses: actions/checkout@v4
+        with:
+          ref: deriv-research
+          path: _deriv
+          sparse-checkout: |
+            deriv/data
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: _main
+          sparse-checkout: |
+            data/after_market
+            paper
+            fo/data
+      - name: 선물 호가·체결 원문(릴리스 futrec-2026-12) · 삼성전자 호가 기록(릴리스 samsung-rec-2026-12) 내려받기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _fx _sbook
+          cd _fx
+          for d in 17 18 21 22 23 24; do for h in 08 09 10 11 12 13 14 15; do
+            gh release download futrec-2026-12 -R "$GITHUB_REPOSITORY" -p "fx_2026-12-${d}_1*_${h}.csv.gz" --clobber 2>/dev/null || true
+          done; done
+          ls | wc -l; du -sh .
+          cd ../_sbook
+          gh release download samsung-rec-2026-12 -R "$GITHUB_REPOSITORY" -p "*_book.parquet" --clobber || true
+          ls | wc -l; du -sh .
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q pandas==3.0.5 numpy==2.5.3 pyarrow==27.0.0
+      - name: S-1224 덧붙임 10 — 3번 확장(1년 분봉) · 7번 확장(최근 실제 수급)
+        run: |
+          mkdir -p /tmp/research
+          python paper/research/sellx3_1224.py --rbars _rbars --vp _vp --sd _sd --deriv _deriv/deriv/data --main _main --fo _main/fo/data --rules _main/paper/rules.json --last 2026-12-24 --out /tmp/research --flips 500 > /tmp/research/log_x3.txt
+          tail -3 /tmp/research/log_x3.txt
+          python paper/research/sellx7_1224.py --rbars _rbars --vp _vp --flow _flow --sd _sd --fx _fx --sbook _sbook --main _main --rules _main/paper/rules.json --last 2026-12-24 --out /tmp/research --perms 300 > /tmp/research/log_x7.txt
+          tail -3 /tmp/research/log_x7.txt
+          sha256sum /tmp/research/* | tee /tmp/research/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-research-sellx
+          path: /tmp/research/
+          retention-days: 30
