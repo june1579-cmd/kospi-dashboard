@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="origin">
+<title>주소 이동</title>
+<!-- 웹판 잠금(2026-12-16, web-gate/pages-stub): 옛 주소(github.io)에서 열면 같은 경로의 새 주소(잠금 관문)로 넘긴다.
+     처음 한 번은(그 뒤로는 7일에 한 번) 이 브라우저에 옛 주소로 저장된 화면 설정(localStorage)을 주소 뒤 # 에 실어 보낸다 — 서버로는 가지 않는다.
+     받는 쪽(잠금 화면·webnav.js)은 바로 앞 쪽이 옛 주소일 때만 받아 넣는다. -->
+<style>body{font:16px/1.6 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f5f7;color:#1d2430;padding:16px}@media(prefers-color-scheme:dark){body{background:#0f1217;color:#e6e9ef}}a{color:inherit}</style>
+</head><body>
+<p>새 주소로 옮겼습니다. <a id="go" href="https://kospi-web.june1579.workers.dev/kospi-dashboard/">열기</a></p>
+<script>
+(function () {
+  var NEW = 'https://kospi-web.june1579.workers.dev';
+  if (!/github\.io$/.test(location.hostname)) return;              // 새 주소에서 잘못 열려도 다시 넘기지 않음
+  var p = location.pathname;
+  if (p.indexOf('/kospi-dashboard') !== 0) p = '/kospi-dashboard/';
+  var h = location.hash ? location.hash.slice(1) : '';
+  if (/(^|&)kwmig=/.test(h)) h = '';                                 // 들어온 # 짐은 버림 — 이 브라우저의 옛 주소 저장값만 보냄
+  var frag = h ? '#' + h : '';
+  try {
+    var last = +localStorage.getItem('kw:moved') || 0;
+    if (Date.now() - last > 7 * 86400000) {
+      var d = {}, size = 0, ks = [];
+      for (var i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i));
+      ks.forEach(function (k) {
+        if (!k || k.indexOf('kw:') === 0) return;
+        var v = localStorage.getItem(k);
+        if (v == null || v.length > 200000 || size + k.length + v.length > 600000) return;
+        d[k] = v; size += k.length + v.length;
+      });
+      if (size) {
+        frag = '#kwmig=' + encodeURIComponent(JSON.stringify({ v: 1, d: d })) + (h ? '&kwh=' + encodeURIComponent(h) : '');
+        localStorage.setItem('kw:moved', String(Date.now()));
+      }
+    }
+  } catch (e) { }
+  var u = NEW + p + location.search + frag;
+  document.getElementById('go').href = NEW + p + location.search + (h ? '#' + h : '');
+  location.replace(u);
+})();
+</script>
+</body></html>
