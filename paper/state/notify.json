@@ -1,6 +1,15 @@
 {
  "daily": "2026-12-24",
  "grades": {
+  "a10_fut_back": "관찰",
+  "a10_fut_close": "관찰",
+  "a10_fut_pull": "관찰",
+  "a10_sam_back": "관찰",
+  "a10_sam_close": "관찰",
+  "a10_sam_pull": "관찰",
+  "a10_sf_back": "기록 없음",
+  "a10_sf_close": "기록 없음",
+  "a10_sf_pull": "기록 없음",
   "ai": "기록 없음",
   "am": "관찰",
   "ensemble": "관찰",
