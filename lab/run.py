@@ -28,12 +28,17 @@ import rt_speed                                            # noqa: E402
 import selfscore                                           # noqa: E402
 from common import ROOT, config, jload, jsave, pct, stamp, today   # noqa: E402
 
-ORDER = ['reach', 'verdict', 'fo', 'paper', 'lead', 'stockpat', 'vp', 'money', 'ai']   # money·ai 2026-12-14 편입(U-1211-12)
+ORDER = ['reach', 'verdict', 'fo', 'paper', 'lead', 'stockpat', 'vp', 'money', 'ai', 'samsung']   # money·ai 2026-12-14 편입(U-1211-12) · samsung 2026-12-27(U-1224-22 — later_boards 에 둔 채 판이 매긴 등급만 읽음)
 TRACKS = ['일정과 방식', '빠른 실시간 수집', '문제점 해결', '틀린 결과 개선', '더 필요한 자료', '실패 원인 분석']
 
 
 def is_miss(r):
     return any(v is False for v in (r.get('checks') or {}).values())
+
+
+def later_label(cfg):
+    """아직 정식 대상이 아니지만(later_boards) 판이 매긴 등급을 읽는 판"""
+    return {b.get('id'): b for b in cfg.get('later_boards') or []}
 
 
 def scorecard(recs, cfg):
@@ -43,7 +48,7 @@ def scorecard(recs, cfg):
     rows = []
     for (board, sub), rs in groups.items():
         rs.sort(key=lambda x: (x.get('date') or '', x['id']))
-        row = {'board': board, 'label': ((cfg.get('boards') or {}).get(board) or {}).get('label') or board,
+        row = {'board': board, 'label': ((cfg.get('boards') or {}).get(board) or later_label(cfg).get(board) or {}).get('label') or board,
                'sub': sub, 'n': len(rs), 'n_live': sum(1 for x in rs if x.get('live')),
                'first': rs[0].get('date'), 'last': rs[-1].get('date'), 'checks': {}}
         names = []
@@ -282,7 +287,15 @@ def diagnose(score, fails, rt_today, cfg, errors):
     tasks.append({'track': '빠른 실시간 수집', 'board': 'rt', 'weight': 9.0, 'standing': True,
                   'title': '늦음(지연)을 잴 수 없음 — 수집기가 값마다 받은 시각을 함께 남기게 해야 체결에서 화면까지의 시간을 잴 수 있음',
                   'n': None, 'route': '연구소(수집 속도) — lab/ 가지로 수집기에 기록 한 칸 더하기'})
+    read = {r['board']: r for r in score if r.get('counts') is not None}      # 등급만 읽는 판(later_boards)의 조건 묶음 줄
     for b in cfg.get('later_boards') or []:
+        if b.get('id') in read:
+            c = read[b['id']]['counts']
+            tasks.append({'track': '일정과 방식', 'board': b.get('id'), 'weight': 2.0, 'standing': True,
+                          'title': '%s — 판이 매긴 등급만 읽음(채점은 새로 만들지 않음, 정식 편입은 %s단계): 조건 %s개 가운데 통과 %s · 관찰 %s' % (
+                              b.get('label'), b.get('stage'), format(read[b['id']]['n'] or 0, ','), c.get('통과', 0), c.get('관찰', 0)),
+                          'n': None, 'route': '연구소 %d단계' % b.get('stage')})
+            continue
         tasks.append({'track': '실패 원인 분석' if b.get('stage') == 3 else '일정과 방식', 'board': b.get('id'),
                       'weight': 3.0 if b.get('stage') == 3 else 2.0, 'standing': True,
                       'title': '%s — 공통 성적표에 아직 없음(%d단계에서 연결). 지금 있는 것: %s' % (b.get('label'), b.get('stage'), b.get('have')),
@@ -378,13 +391,15 @@ def main():
     if a.web:
         slim = lambda f: {k: f.get(k) for k in ('board', 'sub', 'item', 'date', 'live', 'pred', 'actual', 'miss', 'failed', 'tags', 'kinds', 'note')}
         labels = {k: v.get('label') for k, v in (cfg.get('boards') or {}).items()}
+        have = {r['board'] for r in score}
+        labels.update({k: b.get('label') for k, b in later_label(cfg).items() if k in have})
         jsave(a.web, {
             'built': built, 'labels': labels, 'score': score, 'self': ss,
             'failures': [slim(f) for f in fails[:60]], 'failures_n': len(fails),
             'rt': rt_hist[-10:], 'tasks': diag['tasks'][:30], 'tasks_note': diag['note'],
             'registry': (registry.get('experiments') or [])[-30:],
             'notes': notes_idx[-14:], 'done': done,
-            'later': cfg.get('later_boards') or [], 'new_pages': new_pages(cfg, a.root), 'collector_rules': (cfg.get('collector_rules') or {}).get('rules') or []})
+            'later': [b for b in cfg.get('later_boards') or [] if b.get('id') not in have], 'new_pages': new_pages(cfg, a.root), 'collector_rules': (cfg.get('collector_rules') or {}).get('rules') or []})
     return 0
 
 
