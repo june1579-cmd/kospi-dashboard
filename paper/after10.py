@@ -1,6 +1,7 @@
 # 모의투자 연구소 — '10시 이후 선물' 창 자료(2026-12-26 사용자 요청 "상단에 10시 이후 선물 … 자세히 볼수 있는 창 · 지금까지 모의 거래 내역 그래프와 매일 그래프 · 수익률 비교 평가 ·
 #   삼성전자와 삼성전자 주식 선물도 선택해서"). paper/run.py 가 계산 끝에 부른다 — 여기서 틀려도 본 계산·장부 저장은 그대로 간다(run.py 가 감싼다).
-#   만드는 것 ① after10.json = 날마다의 신호·들어간 값·나오는 법마다(종가 · 3번 크기 5 · 7번 크기 4)의 결과, 등록·실전 시작일, 실전 장부 줄, 정해 둔 확인(연구 S-1224 덧붙임 7 ⑨)
+#   만드는 것 ① after10.json = 날마다의 신호·들어간 값·나오는 법마다(종가 · 3번 크기 5 · 7번 크기 4)의 결과, 등록·실전 시작일, 실전 장부 줄, 정해 둔 확인(연구 S-1224 덧붙임 7 ⑨),
+#                날마다 10:00 의 외국인 선물 매수·매도 계약 수(vol10 — 첫 그래프 말풍선과 날짜 카드에 보임)
 #             ② after10_days.json = 최근 KEEP 거래일의 분 단위 값(그래프용): 선물 외국인 누적과 대상마다의 1분 종가
 #   계산은 에이전트와 같은 함수(agents.a10_plan_day → core.simulate)라 장부에 적히는 값과 같다. 다만 장부는 '지금 쓰는 설정' 하나만 적고, 여기는 모든 크기를 함께 보여 준다.
 #   등록 전(실전 시작일 앞) 날짜는 지난 자료로 계산한 값이며 실전 기록이 아니다 — 그 구분(live)을 날마다 적는다.
@@ -71,11 +72,18 @@ def build(X, dates, now, reg, frm_agent, agents_out, live):
     ids = [a['id'] for a in A.A10_AGENTS]; info = {a['id']: a for a in agents_out if a['id'] in ids}
     live_from = max([frm_agent.get(i) for i in ids if frm_agent.get(i)] or ['9999-12-31'])          # 이 판의 실전 시작일(등록 다음 거래일)
     sig, flow_until, miss = {}, {}, {t[0]: [] for t in TG}; tdays = {t[0]: [] for t in TG}; acc = {t[0]: {} for t in TG}
+    vol10 = {}                                             # 날짜 → [10:00 의 외국인 선물 매수 계약, 매도 계약](그날 그때까지의 누적)
     series = {}
     for d in ds:
         fl = X.flow(d)
         v0 = L.sig_at(fl[0], fl[1]) if fl is not None else None
         sig[d] = None if v0 is None else int(round(v0))
+        if v0 is not None:                                 # 2026-12-26 사용자 요청 "날짜마다 10시에 선물계약거래량 표시": 신호와 같은 기준(10:00 앞의 마지막 기록, 2분 넘게 끊겼으면 없음)으로 읽은 외국인 선물 매수·매도 계약 수. 매수 − 매도 = 순매수(신호 값)
+            try:
+                bq, sq = X.flowx(d, '', 'f_frgn_shnu_vol'), X.flowx(d, '', 'f_frgn_seln_vol')
+                bv = L.sig_at(bq[0], bq[1]) if bq is not None else None; sv = L.sig_at(sq[0], sq[1]) if sq is not None else None
+                if bv is not None and sv is not None: vol10[d] = [int(round(bv)), int(round(sv))]
+            except Exception: pass                             # 없으면 창은 순매수만 보여 준다(확인 불가를 채우지 않음)
         if fl is not None and len(fl[0]): flow_until[d] = f'{int(fl[0][-1]) // 3600:02d}:{int(fl[0][-1]) % 3600 // 60:02d}'
         if d in ds[-KEEP:]:
             S = {}
@@ -138,7 +146,7 @@ def build(X, dates, now, reg, frm_agent, agents_out, live):
                          close='종가까지 들고 감', pull='3번: 들어간 뒤 고점(매도한 날은 저점)에서 정한 % 꺾인 것이 확인되면 다음 봉 시가', back='7번: 외국인 선물 누적이 들어간 뒤 최고(매도한 날은 최저)에서 정한 계약 수만큼 반대로 가면 그 분의 다음 다음 봉 시가',
                          pull_sizes=L.PULL, back_sizes=L.BACK, pull0=L.PULL0, back0=L.BACK0,
                          size_note='기본 크기(1.5% · 700계약)는 등록 전 16번(11-27~12-23)에서 이긴 횟수가 가장 많았던 크기 — 지난 날을 보고 고른 것이라 등록 전 성적은 좋게 나온다'),
-               sig=sig, flow_until=flow_until, targets=targets, confirm=cf, ledger=led, keep=KEEP,
+               sig=sig, vol10=vol10, flow_until=flow_until, targets=targets, confirm=cf, ledger=led, keep=KEEP,
                notes=['등록 전(실전 시작일 앞) 날짜는 지난 자료로 계산한 값이며 실전 기록이 아닙니다. 지난 날을 본 뒤 만든 규칙이라 등록 전 성적은 좋게 나오게 되어 있습니다.',
                       '수익률은 거래별 순수익률(수수료·세금·호가 1칸씩 뺀 값)의 단순 합계입니다.',
                       '삼성전자(현물)는 순매수 신호인 날만 삽니다. 주식선물은 잠금 규칙에 비용이 들어가기 전에는 임시 비용으로 계산한 확인 중 기록이며 장부에 쓰지 않습니다.' if 'sfut' not in C else '삼성전자(현물)는 순매수 신호인 날만 삽니다.',
