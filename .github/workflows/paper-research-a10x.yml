@@ -1,0 +1,28 @@
+# 모의투자 연구소 — 연구 S-1226H 의 '더 긴 무료 시간봉' 시험(2026-12-26). 시험 가지에서만 돈다. 읽기만(비밀값 없음, 저장소에 쓰지 않음 — 결과물만 남김).
+name: paper-research-a10x
+on:
+  push:
+    branches: [paper-lab-1226-a10x]
+    paths: ['paper/research/a10x_hourly_1226.py', '.github/workflows/paper-research-a10x.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: paper-research-a10x
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: {TZ: Asia/Seoul}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: reach-bars, path: _bars, sparse-checkout: bars/etf}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2 yfinance
+      - run: python paper/research/a10x_hourly_1226.py --bars _bars/bars --out out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: a10x-hourly, path: out, if-no-files-found: ignore}
