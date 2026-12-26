@@ -78,6 +78,9 @@ jobs:
           if ! ls fx/fx_*.csv.gz >/dev/null 2>&1; then echo "기록 없음(휴장·수집 안 됨) — 건너뜀"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           python xray/flowfut.py --src fx --day "$DAY" --session "$SS" --instr "$INSTR" --levels "$LV" --out study_out
           cat study_out/flowfut.md >> "$GITHUB_STEP_SUMMARY"
+          # 2026-12-26 업그레이드 요청 U-1226-3: 받은 파일이 있어도 그 세션에 쓸 기록이 0줄이면(휴장 — 12/25 낮·밤 빈 결과) 저장 단계를 건너뜀. 줄 수 = flowfut.json 의 lines
+          N=$(python3 -c "import json; print(json.load(open('study_out/flowfut.json')).get('lines', ''))" 2>/dev/null || true)
+          if [ "$N" = "0" ]; then echo "기록 0줄 — 저장 건너뜀"; echo "skip=1" >> "$GITHUB_OUTPUT"; fi
       - name: 결과 저장(md → 저장소 xray/results/fut/ · 전체 json → 릴리스)
         if: ${{ steps.s.outputs.skip != '1' && (github.event_name == 'schedule' || github.event.inputs.save == 'true') }}
         env:
