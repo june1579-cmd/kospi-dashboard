@@ -496,9 +496,11 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--bars', required=True); ap.add_argument('--pdata', default=None); ap.add_argument('--flow', default=None); ap.add_argument('--theme', default=None)
     ap.add_argument('--deriv', default=None, help='deriv-research 가지의 deriv/data(옵션 계열 만기일을 읽는 데 씀)')
     ap.add_argument('--out', default=os.path.join(ROOT, 'docs', 'paper', 'data')); ap.add_argument('--dry', action='store_true', help='상태·기록을 저장하지 않음(시험용)')
-    ap.add_argument('--only', default='', help='쉼표로 에이전트 id(시험용)'); a_ = ap.parse_args()
+    ap.add_argument('--only', default='', help='쉼표로 에이전트 id(시험용)')
+    ap.add_argument('--lead', default=None, help='lead-data 가지의 bars(태양·그림자 500종목 1분 묶음 — 비우면 _lead/bars 가 있을 때 그것)'); a_ = ap.parse_args()
     t0 = time.time(); now = kst_now()
-    X = Data(a_.bars, a_.pdata, a_.flow, a_.theme, a_.deriv); dates = X.dates; last = dates[-1]
+    X = Data(a_.bars, a_.pdata, a_.flow, a_.theme, a_.deriv, a_.lead); dates = X.dates; last = dates[-1]
+    print('태양·그림자 묶음', len(X.lead_days), '일' + (f" ({X.lead_days[0]} ~ {X.lead_days[-1]})" if X.lead_days else ' — 없음(그 값을 쓰는 에이전트는 쉼)'), flush=True)
     print('분봉', dates[0], '~', last, len(dates), '일', flush=True)
     champs_state = jload(os.path.join(ST, 'champions.json'), {}) or {}
     champs = {a['id']: dict((champs_state.get(a['id']) or {}).get('params') or a['default']) for a in A.AGENTS + [A.ENSEMBLE, A.TREND_PICK]}

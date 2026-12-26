@@ -119,9 +119,13 @@ HITS_USE = {'eve': 90000, 'pre': 90000, 'post': 91100}   # R-50: 판 값을 그�
 class Data:
     """자료 창고. bars = reach-bars 가지 bars/, pdata = paper-data 가지(레버리지·인버스·종목 분봉), flow = intraday-flow 가지, theme = theme-data 가지"""
 
-    def __init__(s, bars, pdata=None, flow=None, theme=None, deriv=None):
+    def __init__(s, bars, pdata=None, flow=None, theme=None, deriv=None, lead=None):
         s.bars_dir, s.pdata, s.flow_dir, s.theme_dir, s.deriv_dir = bars, pdata, flow, theme, deriv
         s.B = {}; s.notes = []
+        # 태양·그림자 묶음(lead-data 가지 bars/ — 날마다 코스피 거래대금 상위 500종목의 정규장 1분 값, 2026-12-26 패턴 탐색 S-1226). 없으면 그 값을 쓰는 에이전트만 쉰다.
+        s.lead_dir = lead or os.environ.get('PAPER_LEAD') or (os.path.join('_lead', 'bars') if os.path.isdir(os.path.join('_lead', 'bars')) else None)
+        s._lead = {}
+        s.lead_days = sorted(f"{os.path.basename(q)[:4]}-{os.path.basename(q)[4:6]}-{os.path.basename(q)[6:8]}" for q in glob.glob(os.path.join(s.lead_dir, '*', '*.npz'))) if s.lead_dir else []
         s._load_bars()
         s.dates = sorted(s.B['etf'].keys())
         s.prev = {d: (s.dates[i - 1] if i else None) for i, d in enumerate(s.dates)}
@@ -219,7 +223,30 @@ class Data:
             return Day(*s._arr(g), pc or float(g.sort_values('t')['o'].iloc[0]), 1.0, 'stock', name=s.stock_name(code))
         if inst.startswith('SFUT:'):                            # 주식선물: 잠금 규칙에 cost.sfut 이 있을 때만 거래한다(규칙은 사용자만 넣는다 — 없으면 쉼)
             return s.sfut_day(inst[5:], d) if 'sfut' in C else None
+        if inst.startswith('LSTK:'):                            # 태양·그림자 묶음의 종목(2026-12-26 패턴 탐색): 분 시가·종가만 있어 고가·저가는 둘 중 큰·작은 값 — 손절·목표가·조건 주문에는 쓰지 않는다
+            code = inst[5:]; L = s.lead(d)
+            if L is None or code not in L['row']: return None
+            i = L['row'][code]
+            if L['nbar'][i] < 60: return None
+            o = L['op'][i].astype(float); c = L['px'][i].astype(float)
+            P = s.lead(p) if p else None
+            pc = float(P['px'][P['row'][code]][-1]) if (P is not None and code in P['row']) else float(o[0])
+            return Day(L['t'], o, np.maximum(o, c), np.minimum(o, c), c, pc, 1.0, 'stock', name=s.stock_name(code))
         return None
+
+    def lead(s, d):
+        """태양·그림자 묶음 하루치: t(HHMMSS) · codes · row(코드→행) · px(분 종가) · op(분 시가) · dval(그날 거래대금) · nbar(실제 봉 수). 없으면 None.
+        09:00~15:19 380칸 + 15:30 종가 1칸. 그날 장이 끝난 뒤에 만들어지는 값이라, 쓰는 쪽에서 '그 시각 전에 끝난 칸'만 읽는다."""
+        if d in s._lead: return s._lead[d]
+        r = None
+        if s.lead_dir:
+            q = os.path.join(s.lead_dir, d[:7], d.replace('-', '') + '.npz')
+            if os.path.exists(q):
+                try:
+                    z = np.load(q); codes = [str(c) for c in z['codes']]
+                    r = dict(t=z['t'].astype(int) * 100, codes=codes, row={c: i for i, c in enumerate(codes)}, px=z['px'], op=z['op'], dval=z['dval'].astype(float), nbar=z['nbar'].astype(int))
+                except Exception: r = None
+        s._lead[d] = r; return r
 
     def sfut_day(s, und, d, cost=None):
         """주식선물 하루 1분봉(그날 가장 많이 거래된 월물). cost 를 주면 그 임시 비용으로 계산한다 — 창의 '확인 중' 기록 전용(paper/after10.py), 장부·등급 계산은 _mk 를 거쳐 잠금 규칙으로만."""

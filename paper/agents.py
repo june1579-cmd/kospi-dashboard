@@ -743,6 +743,9 @@ A10_AGENTS = [dict(id=f'a10_{tg}_{how}', board='10시 이후 선물', name=f'{_A
                    desc=_A10_SIG[tg] + o[1] + _A10_WHY, default=dict(o[2]), grid=dict(o[3]), **({'one_side': True} if tg == 'sam' else {}))
               for tg in ('fut', 'sam', 'sf') for how, o in _A10_OUT.items()]
 AGENTS += A10_AGENTS
+# 패턴 탐색 S-1226(2026-12-26 사용자 요청 "매수·매도 조건 패턴 10가지 — 찾고 등록까지"): 지난 자료를 본 뒤 만든 꼴이라 forward=True(실전만), 큰 흐름 따라 고르기 후보에서도 뺀다. 정의는 paper/mined.py
+from paper import mined as _M      # noqa: E402 — 위의 veh_plan·opt_pl·G·MODE 를 쓰므로 여기서 읽는다
+AGENTS += _M.MINED
 BY_ID = {a['id']: a for a in AGENTS}
 ENSEMBLE = dict(id='ensemble', board='통합(전 대시보드)', name='방향 합의', time='09:10',
                 desc='09:10 까지 방향을 낸 모든 에이전트(지금 쓰는 설정)의 방향을 그 전날까지의 성적으로 무게를 달아 합친다. 합의가 충분할 때만 들어간다.',
@@ -753,7 +756,7 @@ ENSEMBLE = dict(id='ensemble', board='통합(전 대시보드)', name='방향 �
 TREND_PICK = dict(id='trend_pick', board='통합(전 대시보드)', name='큰 흐름 따라 에이전트 고르기', time='전 거래일 저녁',
                   desc='매달 첫 거래일에 큰 흐름이 상승인 날과 하락인 날을 나눠, 그 전 W 거래일 동안 같은 흐름의 날에 성적이 좋았던 에이전트 K개(8일 이상 · 평균 > 0)를 고르고, 그 달에는 그날 흐름에 맞는 에이전트의 거래를 그대로 따른다(같은 거래가 겹치면 한 번). 2026-12-10 사용자 요청.',
                   default=G(sig='vote3', K=3, W=120), grid=G(sig=['vote3', 'ema67', 'regime_px'], K=[1, 3], W=[60, 120]),
-                  members=[a['id'] for a in AGENTS if not a.get('base') and not a.get('opt') and not a.get('a10') and a['id'] not in ('stockpat', 'fo_stk')])   # fo_stk(R-34)는 지난 날을 본 뒤 고른 종목이라 뺀다
+                  members=[a['id'] for a in AGENTS if not a.get('base') and not a.get('opt') and not a.get('a10') and not a.get('mined') and a['id'] not in ('stockpat', 'fo_stk')])   # fo_stk(R-34)는 지난 날을 본 뒤 고른 종목이라 뺀다
 
 
 def variants(a):
