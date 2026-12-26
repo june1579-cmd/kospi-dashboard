@@ -8,7 +8,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from toplib_1224 import load, hm  # noqa: E402
-from sellxlib_1224 import MODES, NM, prep, sim10  # noqa: E402
+from sellxlib_1224 import MODES, MULT, NM, prep, sim10  # noqa: E402
 
 ap = argparse.ArgumentParser()
 for a_ in ('rbars', 'vp', 'flow', 'sd', 'fx', 'sbook', 'main', 'rules', 'last', 'out'): ap.add_argument('--' + a_, required=True)
@@ -90,16 +90,16 @@ pd.DataFrame(COV).to_csv(f'{A.out}/x7_coverage.csv', index=False, encoding='utf-
 
 # ───────── 신호 분마다의 매도 결과 표(대상 × 날 × 분 × 나오기 10) ─────────
 JLO, JHI, JEND = ix(540) - 1, ix(885), ix(870)                                  # 신호는 08:59 끝~14:30 까지, 결과 표는 14:45 까지
-TG = {'선물': F, '삼성전자': S}; RT = {}
+TG = {'선물': F, '삼성전자': S}; RT, RW, EP = {}, {}, {}
 for nm, T in TG.items():
-    a = np.full((ND, NX, NM), np.nan)
+    a = np.full((ND, NX, NM), np.nan); w_ = np.full((ND, NX, NM), np.nan); ep = np.full((ND, NX), np.nan)
     for n, d in enumerate(DS):
         i = T.di.get(d)
         if i is None: continue
         for j in range(JLO, JHI + 1):
             t = AX[j] + 1 - T.m0; t = max(t, -1); hs = T.rH[i, t] if t >= 0 and np.isfinite(T.rH[i, t]) else np.inf; r = sim10(T, i, t, hs, 0.01, FEE)
-            if r is not None: a[n, j] = r[1]
-    RT[nm] = a
+            if r is not None: a[n, j] = r[1]; w_[n, j] = r[1] / 100 * r[3] * MULT[nm]; ep[n, j] = r[3]
+    RT[nm] = a; RW[nm] = w_; EP[nm] = ep
 BASE = {nm: np.nanmean(RT[nm], 0) for nm in TG}; log('결과 표', {nm: int(np.isfinite(RT[nm][:, :, 0]).sum()) for nm in TG})
 
 # ───────── 규칙 만들기 ─────────
@@ -181,7 +181,7 @@ OBS = {}
 for nm in TG:
     R = take(RT[nm], SIG[nm]); n, m, t = tstat(R); Bx = BASE[nm][np.where(SIG[nm] >= 0, SIG[nm], 0)]; X = R - Bx; win = (R > 0).sum(1); mx = np.nanmax(np.where(np.isfinite(R), R, -np.inf), 1)
     wo = np.where(n >= 2, (np.nansum(R, 1) - mx) / np.maximum(n - 1, 1), np.nan); n1 = np.isfinite(R[:, H1]).sum(1); n2 = n - n1; m1 = np.nansum(R[:, H1], 1) / np.maximum(n1, 1); m2 = np.nansum(R[:, ~H1], 1) / np.maximum(n2, 1)
-    OBS[nm] = dict(R=R, n=n, mean=m, t=t, x=np.nansum(X, 1) / np.maximum(n, 1), win=win, wo=wo, n1=n1, n2=n2, m1=np.where(n1 > 0, m1, np.nan), m2=np.where(n2 > 0, m2, np.nan), sum=np.nansum(R, 1), el=n >= 8, ge=np.zeros(n.shape, np.int32))
+    OBS[nm] = dict(R=R, n=n, mean=m, t=t, x=np.nansum(X, 1) / np.maximum(n, 1), win=win, wo=wo, n1=n1, n2=n2, m1=np.where(n1 > 0, m1, np.nan), m2=np.where(n2 > 0, m2, np.nan), sum=np.nansum(R, 1), won=np.round(np.nansum(take(RW[nm], SIG[nm]), 1)).astype(np.int64), el=n >= 8, ge=np.zeros(n.shape, np.int32))
 rng = np.random.default_rng(1224); MAXN = np.full(A.perms, -np.inf)
 for p in range(A.perms):
     pm = rng.permutation(ND)
@@ -194,7 +194,7 @@ for nm in TG:
     o = OBS[nm]
     for k in range(NM):
         D = MT.copy(); D.insert(0, 'target', nm); D['rid'] = np.arange(NR); D['exit'] = MODES[k % 5]; D['stop'] = '있음' if k >= 5 else '없음'
-        for c, a in (('n', o['n'][:, k]), ('win', o['win'][:, k]), ('mean', o['mean'][:, k]), ('sum', o['sum'][:, k]), ('mean_wo_best', o['wo'][:, k]), ('x_mean', o['x'][:, k]), ('n_first', o['n1'][:, k]), ('mean_first', o['m1'][:, k]),
+        for c, a in (('n', o['n'][:, k]), ('win', o['win'][:, k]), ('mean', o['mean'][:, k]), ('sum', o['sum'][:, k]), ('won', o['won'][:, k]), ('mean_wo_best', o['wo'][:, k]), ('x_mean', o['x'][:, k]), ('n_first', o['n1'][:, k]), ('mean_first', o['m1'][:, k]),
                      ('n_second', o['n2'][:, k]), ('mean_second', o['m2'][:, k]), ('t', o['t'][:, k]), ('p_perm', (1 + o['ge'][:, k]) / (A.perms + 1)), ('elig', o['el'][:, k])): D[c] = a
         rows.append(D[D.n > 0])
 ALL = pd.concat(rows, ignore_index=True); ALL['win_rate'] = ALL.win / ALL.n * 100; ALL['fw_p'] = [(1 + int((MAXN >= t).sum())) / (A.perms + 1) if e else np.nan for t, e in zip(ALL.t, ALL.elig)]
@@ -217,7 +217,7 @@ for r in pick.itertuples():
     k = MODES.index(r.exit) + (5 if r.stop == '있음' else 0); sg = SIG[r.target][r.rid]; T = TG[r.target]
     for n_, d in enumerate(DS):
         if sg[n_] < 0 or not np.isfinite(RT[r.target][n_, sg[n_], k]): continue
-        rd.append(dict(target=r.target, rid=r.rid, rule=r.rule, exit=r.exit, stop=r.stop, date=d, signal_t=hm(AX[sg[n_]] + 1), entry_t=hm(max(AX[sg[n_]] + 2, T.m0)), net=r4(RT[r.target][n_, sg[n_], k]), base_same_min=r4(BASE[r.target][sg[n_], k])))
+        rd.append(dict(target=r.target, rid=r.rid, rule=r.rule, exit=r.exit, stop=r.stop, date=d, signal_t=hm(AX[sg[n_]] + 1), entry_t=hm(max(AX[sg[n_]] + 2, T.m0)), entry=r4(EP[r.target][n_, sg[n_]]), net=r4(RT[r.target][n_, sg[n_], k]), pnl_won=int(round(RW[r.target][n_, sg[n_], k])), base_same_min=r4(BASE[r.target][sg[n_], k])))
 pd.DataFrame(rd).to_csv(f'{A.out}/x7_rule_days.csv', index=False, encoding='utf-8-sig')
 
 # ───────── 기록이 10일이 안 되는 자료(판정 없이 횟수만): 삼성전자 세력·호가, 선물 호가·체결 원문 ─────────
@@ -293,7 +293,7 @@ for name, dd in SH.items():
 pd.DataFrame(srows).to_csv(f'{A.out}/x7_short.csv', index=False, encoding='utf-8-sig')
 shcov = [dict(measure=n, source=SHME[n][0], days=len([d for d in dd if d in DSI]), first=min(dd), last=max(dd)) for n, dd in SH.items()]; pd.DataFrame(shcov).to_csv(f'{A.out}/x7_short_coverage.csv', index=False, encoding='utf-8-sig')
 SUM = dict(made=time.strftime('%Y-%m-%d %H:%M:%S'), last=A.last, days=DS, n_days=ND, rules=NR, by_family=MT.family.value_counts().to_dict(), measures=len(NAMES), cells=int(NR * NM * 2), cells_with_trades=len(ALL), eligible=int(ALL.elig.sum()),
-           core=int(ALL.core.sum()), cand=int(ALL.cand.sum()), passed=int(ALL['pass'].sum()), perms=A.perms, maxnull_q=[r4(v) for v in np.quantile(MAXN, [0.5, 0.9, 0.95])], t_max=r4(EL.t.max()), fw_p_min=r4(EL.fw_p.min()),
+           core=int(ALL.core.sum()), cand=int(ALL.cand.sum()), passed=int(ALL['pass'].sum()), perms=A.perms, maxnull_q=[r4(v) for v in np.quantile(MAXN, [0.5, 0.9, 0.95])], maxnull=[round(float(v), 3) for v in np.sort(MAXN)], t_max=r4(EL.t.max()), fw_p_min=r4(EL.fw_p.min()),
            by_target={nm: dict(eligible=int((EL.target == nm).sum()), core=int(EL[EL.target == nm].core.sum()), cand=int(EL[EL.target == nm].cand.sum()), passed=int(EL[EL.target == nm]['pass'].sum()), t_max=r4(EL[EL.target == nm].t.max()), fw_p_min=r4(EL[EL.target == nm].fw_p.min())) for nm in TG},
            short_measures=len(SH), short_rows=len(srows), versions=dict(python=sys.version.split()[0], pandas=pd.__version__, numpy=np.__version__))
 json.dump(SUM, open(f'{A.out}/x7_summary.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1); log('끝', json.dumps({k: SUM[k] for k in ('n_days', 'rules', 'cells', 'cells_with_trades', 'eligible', 'core', 'cand', 'passed', 't_max', 'fw_p_min', 'short_measures')}, ensure_ascii=False))

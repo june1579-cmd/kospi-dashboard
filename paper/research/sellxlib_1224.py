@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-MODES = ('마감', '60분 뒤', '120분 뒤', '0.5% 되오르면', '다음 저점 확인'); NM = 10          # 나오기 5가지 × 손절 없음(0~4)/있음(5~9)
+MODES = ('마감', '60분 뒤', '120분 뒤', '0.5% 되오르면', '다음 저점 확인'); NM = 10; MULT = {'선물': 250000, '삼성전자': 100}   # 선물 1계약 · 삼성전자 100주          # 나오기 5가지 × 손절 없음(0~4)/있음(5~9)
 
 
 def prep(T):
@@ -14,7 +14,7 @@ def prep(T):
 
 
 def sim10(T, i, t, Hs, zx, FEE):
-    """t 분 다음 봉 시가에 불리한 쪽 1칸으로 매도 → 나오기 10가지(5가지 × 손절 없음/있음)의 순수익률(%)과 비용 2배(2칸) 순수익률. 덧붙임 9 short() 와 같은 순서"""
+    """t 분 다음 봉 시가에 불리한 쪽 1칸으로 매도 → 나오기 10가지(5가지 × 손절 없음/있음)의 순수익률(%), 비용 2배(2칸) 순수익률, 들어간 값. 덧붙임 9 short() 와 같은 순서"""
     O, H, L = T.O[i], T.H[i], T.L[i]; J = T.idx(i); J = J[J > t]
     if not len(J) or T.t(J[0]) > T.m1: return None
     je = int(J[0]); oe = O[je]; tk = T.tick(oe); X = [None] * NM; TK = [tk] * NM; low = np.inf; zp = [False, False]; left = NM
@@ -47,4 +47,4 @@ def sim10(T, i, t, Hs, zx, FEE):
     for k in range(NM):
         if X[k] is None: X[k] = cl; TK[k] = tkc
     X = np.array(X, float); TK = np.array(TK, float); e1, e2 = oe - tk, oe - 2 * tk
-    return je, ((e1 - (X + TK)) / e1 - 2 * FEE / 100) * 100, ((e2 - (X + 2 * TK)) / e2 - 2 * FEE / 100) * 100
+    return je, ((e1 - (X + TK)) / e1 - 2 * FEE / 100) * 100, ((e2 - (X + 2 * TK)) / e2 - 2 * FEE / 100) * 100, float(e1)

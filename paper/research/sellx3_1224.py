@@ -7,7 +7,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from toplib_1224 import Tgt, load, read_bars, bh, hm, norm_p  # noqa: E402
-from sellxlib_1224 import MODES, NM, prep, sim10  # noqa: E402
+from sellxlib_1224 import MODES, MULT, NM, prep, sim10  # noqa: E402
 
 ap = argparse.ArgumentParser()
 for a in ('rbars', 'vp', 'sd', 'deriv', 'main', 'fo', 'rules', 'last', 'out'): ap.add_argument('--' + a, required=True)
@@ -94,14 +94,14 @@ def at(X, date, m, arr):
 
 
 def build(T, z):
-    nm = T.name; O = F if nm == '삼성전자' else S; rows, R1, R2 = [], [], []
+    nm = T.name; O = F if nm == '삼성전자' else S; rows, R1, R2, EP = [], [], [], []
     for i, d in enumerate(T.days):
         if T.late[i]: continue
         zz = [p_ for p_ in T.zigzag(i, z / 100) if p_['kind'] == 'H']; prevH = None
         for k, p_ in enumerate(zz):
             j, jc, ph = p_['j'], p_['jc'], p_['p']; s = sim10(T, i, jc, ph, z / 100, FEE)
             if s is None: prevH = ph; continue
-            je, r1, r2 = s; t, tc = T.t(j), T.t(jc); nb = T.nb[i]; avg = T.cV[i, j] / max(nb[j], 1); cc = T.C[i, jc]; vw = T.cPV[i, jc] / T.cV[i, jc] if T.cV[i, jc] > 0 else np.nan
+            je, r1, r2, e1 = s; t, tc = T.t(j), T.t(jc); nb = T.nb[i]; avg = T.cV[i, j] / max(nb[j], 1); cc = T.C[i, jc]; vw = T.cPV[i, jc] / T.cV[i, jc] if T.cV[i, jc] > 0 else np.nan
             orj = min(30, T.C.shape[1] - 2); orok = tc >= T.m0 + 30; j30 = max(j - 30, int(T.first[i])); b5 = slice(max(j - 5, 0), j)
             fo9 = at(F, d, 540, F.O); f_now = at(F, d, tc, F.fC); e_now = at(EF, d, tc, EF.fC); s_now = at(S, d, tc, S.fC); h_now = at(HX, d, tc, HX.fC)
             ei, si, hi = EF.di.get(d), S.di.get(d), HX.di.get(d); oi = O.di.get(d)
@@ -119,9 +119,9 @@ def build(T, z):
                        o_open=np.nan if oi is None or tc < O.m0 else (at(O, d, tc, O.fC) / O.open[oi] - 1) * 100,
                        hx_off=np.nan if hi is None or tc < 540 else (1 - h_now / at(HX, d, tc, HX.rH)) * 100,
                        fut_etf=np.nan if ei is None or fr9 != fr9 else (fr9 - (e_now / EF.open[ei] - 1)) * 100, ss_fut=np.nan if si is None or fr9 != fr9 else ((s_now / S.open[si] - 1) - fr9) * 100)
-            rows.append(row); R1.append(r1); R2.append(r2); prevH = ph
+            rows.append(row); R1.append(r1); R2.append(r2); EP.append(e1); prevH = ph
     ev = pd.DataFrame(rows); ev['nth'] = ev.k.clip(upper=3); ev = ev.join(DY.reindex(ev.date).reset_index(drop=True)); ev['gap'] = ev['gap_f' if nm == '선물' else 'gap_s']
-    return ev, np.array(R1), np.array(R2)
+    ev['entry'] = EP; return ev, np.array(R1), np.array(R2)
 
 
 def base(T, z):
@@ -197,19 +197,19 @@ for T in (F, S):
     for z in ZS:
         ev, R1, R2 = build(T, z); bs, bn = base(T, z); n = len(ev); di = ev.date.map(dmap).to_numpy()
         C = np.column_stack([np.asarray(f(ev), bool) for _, _, _, f in LV]).astype(np.float64); Bx = np.array([bs.get((h, s), np.full(NM, np.nan)) for h, s in zip(ev.half1, ev.slot)]); XS = R1 - Bx
-        o = np.argsort(di, kind='stable'); st = np.searchsorted(di[o], np.arange(ndd + 1)); e0 = ev[['target', 'z', 'date', 'k', 't_high', 't_conf', 't_entry', 'price', 'half1', 'slot']].copy()
+        o = np.argsort(di, kind='stable'); st = np.searchsorted(di[o], np.arange(ndd + 1)); e0 = ev[['target', 'z', 'date', 'k', 't_high', 't_conf', 't_entry', 'price', 'entry', 'half1', 'slot']].copy(); WON = R1 / 100 * ev.entry.to_numpy()[:, None] * MULT[nm]
         for k in range(NM): e0[f'r{k}'] = np.round(R1[:, k], 4); e0[f'x{k}'] = np.round(XS[:, k], 4)
         EVS.append(e0); Ncell = np.zeros((ndd, NC))
         for d in range(ndd):
             r = o[st[d]:st[d + 1]]
             if len(r): cd = C[r]; Ncell[d] = (cd.T @ cd)[ia, ib]
         for k in range(NM):
-            mode, stop = MODES[k % 5], '있음' if k >= 5 else '없음'; r1, r2, xs = R1[:, k], R2[:, k], np.nan_to_num(XS[:, k]); wn = (r1 > 0).astype(float); Rc, R2c, Xc, Wc = (np.zeros((ndd, NC)) for _ in range(4))
+            mode, stop = MODES[k % 5], '있음' if k >= 5 else '없음'; r1, r2, xs = R1[:, k], R2[:, k], np.nan_to_num(XS[:, k]); wn = (r1 > 0).astype(float); kw = WON[:, k]; Rc, R2c, Xc, Wc, Kc = (np.zeros((ndd, NC)) for _ in range(5))
             for d in range(ndd):
                 r = o[st[d]:st[d + 1]]
                 if not len(r): continue
                 cd = C[r]; ct = cd.T
-                for M, v in ((Rc, r1[r]), (R2c, r2[r]), (Xc, xs[r]), (Wc, wn[r])): M[d] = (ct @ (cd * v[:, None]))[ia, ib]
+                for M, v in ((Rc, r1[r]), (R2c, r2[r]), (Xc, xs[r]), (Wc, wn[r]), (Kc, kw[r])): M[d] = (ct @ (cd * v[:, None]))[ia, ib]
             N = Ncell.sum(0); nz = np.maximum(N, 1); dz = (Ncell > 0).sum(0); N1, N2 = Ncell[h1].sum(0), Ncell[~h1].sum(0); mean = Rc.sum(0) / nz; xm = Xc.sum(0) / nz; sx = np.sqrt((Xc ** 2).sum(0)); tx = np.where(sx > 0, Xc.sum(0) / np.maximum(sx, 1e-12), 0.0)
             sr = np.sqrt((Rc ** 2).sum(0)); tr = np.where(sr > 0, Rc.sum(0) / np.maximum(sr, 1e-12), 0.0); m1, m2 = Rc[h1].sum(0) / np.maximum(N1, 1), Rc[~h1].sum(0) / np.maximum(N2, 1); x1, x2 = Xc[h1].sum(0) / np.maximum(N1, 1), Xc[~h1].sum(0) / np.maximum(N2, 1)
             t3 = np.argpartition(-Rc, 3, axis=0)[:3]; cols = np.arange(NC); wo3 = (Rc.sum(0) - Rc[t3, cols].sum(0)) / np.maximum(N - Ncell[t3, cols].sum(0), 1); dbl = R2c.sum(0) / nz
@@ -217,12 +217,12 @@ for T in (F, S):
             if el.any():
                 xe = Xc[:, el].astype(np.float32); MAXNULL = np.maximum(MAXNULL, ((eps @ xe) / np.maximum(sx[el], 1e-12).astype(np.float32)).max(1))
             D = pd.DataFrame(dict(target=nm, z=z, exit=mode, stop=stop, a=ia, b=ib, n=N.astype(int), days=dz, win=Wc.sum(0).astype(int), mean=mean, sum=Rc.sum(0), mean_first=m1, n_first=N1.astype(int), mean_second=m2, n_second=N2.astype(int),
-                                  mean_wo3=wo3, mean_dbl=dbl, x_mean=xm, x_first=x1, x_second=x2, t_x=tx, p_x=px_, t_r=tr, elig=el))
+                                  mean_wo3=wo3, mean_dbl=dbl, x_mean=xm, x_first=x1, x_second=x2, t_x=tx, p_x=px_, t_r=tr, won=np.round(Kc.sum(0)).astype(np.int64), elig=el))
             D = D[D.n > 0]; SG.append(D[D.a == D.b]); PAIRS.append(D[D.a != D.b]); TOP.append(D[D.elig])
             b_all = np.concatenate([bs[k_][None, k] * bn[k_] for k_ in bs]).sum() / sum(bn.values()); allx = np.nan_to_num(XS[:, k])
             FR.append(dict(target=nm, z=z, exit=mode, stop=stop, n=n, days=int(ev.date.nunique()), win=int((r1 > 0).sum()), win_rate=r4((r1 > 0).mean() * 100), mean=r4(r1.mean()), sum=r4(r1.sum()), mean_first=r4(r1[ev.half1.to_numpy()].mean()),
                            mean_second=r4(r1[~ev.half1.to_numpy()].mean()), mean_dbl=r4(R2[:, k].mean()), base_mean=r4(b_all), x_mean=r4(allx.mean()), t_x=r4(pd.Series(allx).groupby(di).sum().sum() / np.sqrt((pd.Series(allx).groupby(di).sum() ** 2).sum())),
-                           worst=r4(r1.min()), best=r4(r1.max())))
+                           worst=r4(r1.min()), best=r4(r1.max()), won=int(round(kw.sum()))))
             # 앞 절반에서 고르고 뒤 절반에서 확인
             s1 = np.sqrt((Xc[h1] ** 2).sum(0)); t1 = np.where(s1 > 0, Xc[h1].sum(0) / np.maximum(s1, 1e-12), 0.0); e1 = (N1 >= 20) & ((Ncell[h1] > 0).sum(0) >= 12) & (N2 >= 8)
             if e1.any():
@@ -260,7 +260,7 @@ O1['cond_a'] = [nmv(i) for i in O1.a]; O1['cond_b'] = ['' if a_ == b_ else nmv(b
 W = pd.DataFrame(WF); wf = W.sort_values('t_before', ascending=False).groupby(['target', 'month'], as_index=False).first().sort_values(['target', 'month'])
 wf['cond_a'] = [nmv(i) for i in wf.a]; wf['cond_b'] = ['' if a_ == b_ else nmv(b_) for a_, b_ in zip(wf.a, wf.b)]; wf.to_csv(f'{A.out}/x3_walk.csv', index=False, encoding='utf-8-sig')
 SUM = dict(made=time.strftime('%Y-%m-%d %H:%M:%S'), last=A.last, fee_pct=FEE, levels=NL, groups=int(GID.max() + 1), cells_per_frame=NC, singles_per_frame=NL, pairs_per_frame=NC - NL, frames=len(FR), flips=A.flips, **CNT,
-           passed=int(ALL['pass'].sum()), strong=int(ALL.strong.sum()), robust=int(ALL.robust.sum()), q_min=r4(ALL.q_x.min()), fw_p_min=r4(ALL.fw_p.min()), maxnull_q=[r4(v) for v in np.quantile(MAXNULL, [0.5, 0.9, 0.95])], t_x_max=r4(ALL.t_x.max()),
+           passed=int(ALL['pass'].sum()), strong=int(ALL.strong.sum()), robust=int(ALL.robust.sum()), q_min=r4(ALL.q_x.min()), fw_p_min=r4(ALL.fw_p.min()), maxnull_q=[r4(v) for v in np.quantile(MAXNULL, [0.5, 0.9, 0.95])], maxnull=[round(float(v), 3) for v in np.sort(MAXNULL)], t_x_max=r4(ALL.t_x.max()),
            by_target={nm: dict(eligible=int((ALL.target == nm).sum()), passed=int(ALL[ALL.target == nm]['pass'].sum()), robust=int(ALL[ALL.target == nm].robust.sum()), q_min=r4(ALL[ALL.target == nm].q_x.min()), t_x_max=r4(ALL[ALL.target == nm].t_x.max()),
                                  walk=dict(months=int((wf.target == nm).sum()), n=int(wf[wf.target == nm].n.sum()), sum=r4(wf[wf.target == nm]['sum'].sum()), x_sum=r4(wf[wf.target == nm].x_sum.sum()))) for nm in ('선물', '삼성전자')},
            ter={k: [r4(v) for v in t_] for k, t_ in TER.items()}, days={'선물': int((~F.late).sum()), '삼성전자': int((~S.late).sum())}, versions=dict(python=sys.version.split()[0], pandas=pd.__version__, numpy=np.__version__))
