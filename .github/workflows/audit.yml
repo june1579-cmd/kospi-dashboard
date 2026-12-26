@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-        with: {fetch-depth: 0}
+        with: {fetch-depth: 0, ref: '${{ github.ref_name }}'}      # 2026-12-27: 다시 돌린 실행이 부른 때의 옛 커밋으로 계산해 앞 실행이 올린 보고와 부딪히지 않게(가지의 지금 끝을 받음)
       - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake, 2026-11-26)
         if: ${{ github.event_name == 'schedule' }}
         env:
@@ -46,6 +46,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with: {ref: '${{ github.ref_name }}'}      # 2026-12-27: 위 signals 와 같은 까닭
       - uses: actions/checkout@v4
         with: {ref: validation, path: _val}
       - uses: actions/setup-python@v5
@@ -58,7 +59,8 @@ jobs:
       - name: 저장(validation 가지 결과 + 기본 가지 보고)
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
-          cd _val && git add research/validation/result && (git commit -q -m "명단 검증 결과 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || echo "변경 없음")
+          # 2026-12-27: validate.py 는 결과 폴더 밖의 dart_codes.txt 도 다시 씀 — 점수 매긴 종목이 처음으로 달라진 12/27 에 이 파일이 담기지 않아 'cannot pull with rebase: You have unstaged changes' 로 세 번 다 못 올림(배운 점 L-14)
+          cd _val && git add research/validation/result && git add research/validation/dart_codes.txt && (git commit -q -m "명단 검증 결과 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" || echo "변경 없음")
           # 2026-12-25 업그레이드 요청 U-1224-23: 4번 다 실패해도 성공으로 끝나던 올리기 반복 — 두 가지 모두 올려 본 뒤 하나라도 못 올렸으면 실패
           PV=0; for i in 1 2 3; do if timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin validation; then timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:validation && PV=1 && break; else git rebase --abort 2>/dev/null || true; fi; sleep 10; done
           [ "$PV" = 1 ] || echo "::error::명단 검증 결과(validation 가지)를 올리지 못함(3번 시도)"

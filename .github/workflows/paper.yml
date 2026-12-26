@@ -53,6 +53,7 @@ jobs:
       OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
+        with: {ref: '${{ github.ref_name }}'}      # 2026-12-27 업그레이드 요청 U-1226-9: 줄 서 있던 실행이 부른 때의 옛 커밋으로 계산해 앞 실행 결과와 부딪혀 장부를 못 올리던 것 — 시작하는 때의 가지 끝을 받음
       - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
         if: ${{ github.event_name == 'schedule' }}
         env:
