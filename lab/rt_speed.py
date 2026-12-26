@@ -131,6 +131,63 @@ def _lag(path):
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+STALL_RESUME_S = 2.0   # 끊김 뒤 다시 받은 첫 칸의 lag 가 이 이상이면 '멈춤'(받는 쪽이 밀림), 밑이면 '거래 없음으로 보임'
+                       # (2026-12-24 연구소 — 12-23 12:19 18초 끊김은 첫 칸 0.14초 = 조용한 장, 12-24 11:36 19초 끊김은 4.89초 =
+                       #  중계 다시 붙기(open_timeout 10초)가 체결 받기를 막음. 끊김 수·합계는 그대로 두고 갈래만 붙인다)
+
+
+def _lag_at(path):
+    """1초 기록의 시각(초) → 그 칸의 lag(초). lag 칸이 없으면 빈 dict."""
+    opener = gzip.open if path.endswith('.gz') else open
+    with opener(path, 'rb') as f:
+        text = f.read().decode('utf-8', 'replace')
+    rows = csv.reader(io.StringIO(text))
+    head = next(rows, None) or []
+    if 'lag' not in head or 'ts' not in head:
+        return {}
+    li, ti = head.index('lag'), head.index('ts')
+    out = {}
+    for r in rows:
+        if len(r) <= max(li, ti) or not r[li]:
+            continue
+        try:
+            out.setdefault(_sec(r[ti]), float(r[li]))
+        except Exception:
+            continue
+    return out
+
+
+def _resume_tags(row, secs, thr, lag_at, known=()):
+    """끊김마다 '다시 받은 첫 칸'의 lag 를 붙인다. 알려진 쉼은 건너뛴다. 끊김 수·합계·경고 기준은 바꾸지 않는다."""
+    if not lag_at:
+        return
+    times = sorted(set(secs))
+    stall, quiet = [], []
+    wins = [(_hm(w0) * 60, _hm(w1) * 60) for w0, w1, _ in (known or ())]
+    for a, b, c in _gaps(times, thr):
+        if any(_in_win(int(a) % 86400, int(b) % 86400, w0, w1) for w0, w1 in wins):
+            continue
+        v = lag_at.get(b)
+        if v is None:
+            continue
+        (stall if v >= STALL_RESUME_S else quiet).append((a, b, c, v))
+    row['gap_stall_n'] = len(stall)
+    row['gap_stall_total_s'] = int(sum(x[2] for x in stall))
+    row['gap_quiet_n'] = len(quiet)
+    row['gap_stalls'] = [{'from': _fmt(a), 'to': _fmt(b), 'sec': int(c), 'resume_lag_s': round(v, 2)}
+                         for a, b, c, v in sorted(stall, key=lambda x: -x[2])[:5]]
+    for g in row.get('gaps') or []:
+        if g.get('known'):
+            continue
+        try:
+            v = lag_at.get(_sec(g['to']))
+        except Exception:
+            v = None
+        if v is not None:
+            g['resume_lag_s'] = round(v, 2)
+            g['kind'] = '멈춤(다시 받은 첫 칸이 밀림)' if v >= STALL_RESUME_S else '거래 없음으로 보임(첫 칸 늦음 정상)'
+
+
 def _short_session(date):
     """개장·마감 시각이 바뀐 날(pkg/holidays_kr.json 의 short_sessions — 수능일·새해 첫 거래일 등)이면 그 줄, 아니면 None.
     2026-12-19 실험 lab/20261219-rt-short-session: 2027-01-04(정규 10:00 · 파생 09:45 · NXT 프리마켓 없음)에
@@ -291,6 +348,10 @@ def measure(rt_dir, date, cfg):
                 lag = _lag(path)
                 if lag:
                     row['lag'] = lag
+                    try:
+                        _resume_tags(row, secs, int(sp.get('gap_s') or 60), _lag_at(path), KNOWN_PAUSES.get(key, ()))
+                    except Exception:
+                        pass
                 first_m = min(secs) // 60 if secs else None
                 last_m = max(secs) // 60 if secs else None
             if sp.get('kind') != 'datetime' and first_m is not None:
@@ -306,9 +367,11 @@ def measure(rt_dir, date, cfg):
             if row.get('early_end'):
                 flags.append('일찍 끝남')
             if row.get('gap_other_n'):
-                flags.append('끊김 %d번(가장 긴 것 %d초%s)' % (
+                flags.append('끊김 %d번(가장 긴 것 %d초%s%s)' % (
                     row['gap_other_n'], row.get('gap_other_max_s') or 0,
-                    ', 알려진 쉼 %d번 뺌' % row['gap_known_n'] if row.get('gap_known_n') else ''))
+                    ', 알려진 쉼 %d번 뺌' % row['gap_known_n'] if row.get('gap_known_n') else '',
+                    ' — 그 가운데 멈춤 %d번 · 거래 없음으로 보임 %d번' % (row['gap_stall_n'], row['gap_quiet_n'])
+                    if 'gap_stall_n' in row else ''))
             elif row.get('gap_n') and 'gap_other_n' not in row:
                 flags.append('끊김 %d번(가장 긴 것 %d초)' % (row['gap_n'], row.get('gap_max_s') or 0))
             if row.get('missing_n'):
