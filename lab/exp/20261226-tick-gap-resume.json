@@ -1,0 +1,12 @@
+{"why": "체결 1초 기록의 끊김(알려진 쉼 밖)마다 다시 받은 첫 칸의 lag 로 멈춤(2초 이상)·거래 없음으로 보임을 가름 — 끊김 수·합계·경고 기준은 그대로, 경고 글에 갈래만 덧붙임",
+ "change": ["rt_history.json:*.feeds.tick.flags.*", "tasks.json:tasks.*.title"],
+ "add": ["rt_history.json:*.feeds.tick.gap_stall_n", "rt_history.json:*.feeds.tick.gap_stall_total_s", "rt_history.json:*.feeds.tick.gap_quiet_n",
+         "rt_history.json:*.feeds.tick.gap_stalls.*", "rt_history.json:*.feeds.tick.gaps.*.resume_lag_s", "rt_history.json:*.feeds.tick.gaps.*.kind"],
+ "samples": [
+  {"date": "2026-12-24", "path": "rt_history.json:2026-12-24.feeds.tick.gap_stall_n", "value": 1},
+  {"date": "2026-12-24", "path": "rt_history.json:2026-12-24.feeds.tick.gap_stall_total_s", "value": 19},
+  {"date": "2026-12-24", "path": "rt_history.json:2026-12-24.feeds.tick.gap_stalls.0.resume_lag_s", "value": 4.89},
+  {"date": "2026-12-23", "path": "rt_history.json:2026-12-23.feeds.tick.gap_quiet_n", "value": 1},
+  {"date": "2026-12-21", "path": "rt_history.json:2026-12-21.feeds.tick.gap_quiet_n", "value": 2},
+  {"date": "2026-12-15", "path": "rt_history.json:2026-12-15.feeds.tick.gaps.1.resume_lag_s", "value": 0.54}
+ ]}
