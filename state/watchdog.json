@@ -1,1 +1,8 @@
-{}
+{
+ "run:audit": {
+  "label": "신호·종목 명단 검증",
+  "open": false,
+  "reruns": 1,
+  "since": "2026-12-27 03:38"
+ }
+}
