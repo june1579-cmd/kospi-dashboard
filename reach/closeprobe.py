@@ -20,9 +20,9 @@ def page(code, ds, hh):
         if x['stck_cntg_hour'] >= '151800': print('      ', x['stck_cntg_hour'], x.get('stck_oprc'), x.get('stck_hgpr'), x.get('stck_lwpr'), x.get('stck_prpr'), x.get('cntg_vol'))
 
 
-for code, ds in (('005930', '20261130'), ('005930', '20261201'), ('005930', '20261127')):
-    rows = stock_bars(k, code, ds, 'J', '153000', '090000')
-    print(code, ds, '→', None if rows is None else f'{len(rows)}봉 · {rows[0][0]}~{rows[-1][0]} · 끝 봉 {rows[-1]}' if rows else '0봉')
-    for hh in ('153000', '153100', '160000'): page(code, ds, hh)
-rows = stock_bars(k, '005930', '20261130', 'J', '153000', '090000'); print('다시 한 번 005930 20261130 →', None if rows is None else (len(rows), rows[-1][0]) if rows else 0)
+for code, ds in (('005930', '20261130'), ('005930', '20261201'), ('005930', '20261224'), ('000660', '20261130'), ('000660', '20261224'), ('035420', '20261130'), ('005380', '20261210')):
+    a = stock_bars(k, code, ds, 'J', '153000', '090000'); b = stock_bars(k, code, ds, 'J', '153900', '090000')
+    f = lambda r: None if r is None else (f'{len(r)}봉 · {r[0][0]}~{r[-1][0]} · 끝 봉 {r[-1]}' if r else '0봉')
+    late = [x for x in (b or []) if x[0] > '152000']
+    print(code, ds, '| 지금 방식(15:30 까지):', f(a)); print('      새 방식(15:39 까지):', f(b), '· 15:20 뒤 봉', [(x[0], x[4], x[5]) for x in late], '· 15:20 앞은 같음' if a is not None and b is not None and [x for x in a if x[0] <= '152000'] == [x for x in b if x[0] <= '152000'] else '· 15:20 앞이 다름!')
 print('호출', k.calls, '오류', k.errors)
