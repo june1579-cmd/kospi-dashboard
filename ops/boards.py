@@ -346,6 +346,23 @@ def b_stockpat():
     return mk(grade, facts, [], parse_t(D.get('built')), ['docs/stockpat/data/stockpat.json'])
 
 
+def b_samsung():
+    """2026-12-27 업그레이드 요청 U-1227-2(사용자 승인): 12/24 에 생긴 판이 평가표에 없어 자료 대조가 빈 값으로 덮인 것(U-1227-1)을 하루 늦게 찾음.
+    등급은 판이 스스로 매긴 급락·급등 조건이라 따로 채점하기 전까지 '관찰'. 자료 대조가 다르거나 절반 넘게 비면 표시한다"""
+    E, S, V = (jload('docs', 'samsung', 'data', n + '.json') or {} for n in ('ev_summary', 'summary', 'verify'))
+    if not E and not S:
+        return mk('확인 불가', flags=['docs/samsung/data/summary.json · ev_summary.json 없음'])
+    facts = [['급락·급등 조건(판이 스스로 매긴 등급)', f"시험 {E.get('tests', '—')} · 통과 {E.get('pass', '—')} · 관찰 {E.get('watch', '—')}"],
+             ['자료 대조', f"맞음 {V.get('ok', '—')} · 다름 {V.get('warn', '—')} · 확인 불가 {V.get('na', '—')}"],
+             ['자료 끝 날짜', str(S.get('last_date') or '—')]]
+    flags = [] if V else ['자료 대조 파일(verify.json) 없음']
+    if V.get('warn'):
+        flags.append(f"자료 대조 다름 {V['warn']}")
+    if (V.get('na') or 0) > len(V.get('checks') or []) / 2:
+        flags.append(f"자료 대조 확인 불가 {V['na']}")
+    return mk('관찰', facts, flags, parse_t(S.get('built')), ['docs/samsung/data/ev_summary.json', 'docs/samsung/data/summary.json', 'docs/samsung/data/verify.json'])
+
+
 def b_stocks():
     md = txt('report', 'list_audit.md') or ''
     facts, grade = [], '관찰'
@@ -414,7 +431,7 @@ def b_lab():
 
 
 BOARD_FN = dict(verdict=b_verdict, fo=b_fo, reach=b_reach, kospi=b_kospi, money=b_money, vp=b_vp, ai=b_ai, theme=b_theme, lead=b_lead,
-                stockpat=b_stockpat, stocks=b_stocks, paper=b_paper, judge=b_judge, research=b_research, datahub=b_datahub, ops=b_ops, watch=b_watch, lab=b_lab)
+                stockpat=b_stockpat, samsung=b_samsung, stocks=b_stocks, paper=b_paper, judge=b_judge, research=b_research, datahub=b_datahub, ops=b_ops, watch=b_watch, lab=b_lab)
 
 # 모의투자 에이전트의 board 칸 → 판 id
 PAPER_BOARD = {'장중 도달 확률': 'reach', '통합 결론': 'verdict', '코스피 대시보드': 'kospi', '연구소': 'lab', '선물옵션': 'fo', '돈의 흐름': 'money',

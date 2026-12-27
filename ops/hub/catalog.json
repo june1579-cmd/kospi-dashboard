@@ -133,7 +133,7 @@
  ],
  "tools": [
   {"id": "gha", "t": "GitHub Actions", "where": "GitHub 서버", "do": "워크플로가 도는 곳 — 수집·계산·게시·알림을 맡음(Claude 를 쓰지 않음)", "st": "runs"},
-  {"id": "pages", "t": "웹판(잠금 관문)", "where": "kospi-web.june1579.workers.dev/kospi-dashboard — 옛 주소 june1579-cmd.github.io/kospi-dashboard 는 새 주소로 넘김", "do": "docs/ 의 웹판들을 비밀번호로 로그인한 사람에게만 보여 줌(Cloudflare Worker kospi-web, web-gate/) — main 의 docs/ 가 바뀌면 web-gate 워크플로가 다시 올림. 옛 GitHub Pages 에는 새 주소로 넘기는 안내 쪽만(2026-12-16)", "st": "pages", "wf": ["web-gate", "pages-build-deployment", "pages"]},
+  {"id": "pages", "t": "웹판(잠금 관문)", "where": "kospi-web.june1579.workers.dev/kospi-dashboard — 옛 주소 june1579-cmd.github.io/kospi-dashboard 는 새 주소로 넘김", "do": "docs/ 의 웹판들을 비밀번호로 로그인한 사람에게만 보여 줌(Cloudflare Worker kospi-web, web-gate/) — main 의 docs/ 가 바뀌면 web-gate 워크플로가 다시 올림. 옛 GitHub Pages 에는 새 주소로 넘기는 안내 쪽만(2026-12-16) — 2026-12-27 부터 작은 가지 pages-stub 에서 내보내 커밋마다 다시 만들지 않음", "st": "pages", "wf": ["web-gate", "pages-build-deployment", "pages"]},
   {"id": "claude", "t": "Claude 예약 작업", "where": "Claude(클라우드)", "do": "에이전트(수리·업그레이드·연구소·검증단·모의투자·AI 경고판)와 claude.ai 대시보드 게시를 맡음", "st": "claude"},
   {"id": "pc", "t": "PC 분봉 수집기", "where": "사용자 Windows PC (kis/pc/collector.py)", "do": "한국투자로 과거·당일 분봉을 받고 금투협을 읽어 GitHub 로 보냄 — 알림은 pc-notify 가 웹판 알림함으로", "sched": "평일 07:50~20:10 초당 2건 이하 · 밤·주말 그대로 (12/09 승인 — PC 반영은 사용자)", "st": "pc", "wf": ["pc-notify", "pc-watchdog", "kofia-pc"]},
   {"id": "kis", "t": "한국투자 Open API", "where": "한국투자증권 (조회만 · 주문 없음)", "do": "시세·분봉·투자자별·옵션 조회 — 토큰은 하루 한 번 받아 보관함(kis-token 가지)에서 꺼내 씀", "sched": "토큰 06:10 · 12:40 보정", "st": "kis", "wf": ["kis-token", "kis-rate-recheck"]},
@@ -205,7 +205,7 @@
   ],
   "loop": [
    {"id": "p-watch", "t": "감시", "sub": "매시 37분 · 재시도", "agent": "watchdog", "wf": ["watchdog"]},
-   {"id": "p-repair", "t": "수리", "sub": "09:47 · 20:47", "agent": "repair"},
+   {"id": "p-repair", "t": "수리", "sub": "07:47~21:47 매시간", "agent": "repair"},
    {"id": "p-queue", "t": "대기열·승인", "sub": "승인은 채팅에서", "queue": true},
    {"id": "p-upgrade", "t": "업그레이드", "sub": "매일 08:30", "agent": "upgrade", "wf": ["ops-audit"]},
    {"id": "p-datahub", "t": "자료 수집 현황", "sub": "수집 끝날 때마다", "agent": "datahub", "wf": ["datahub"], "link": "datahub/"}

@@ -61,6 +61,9 @@ Cloudflare Worker 요청은 계정 전체 하루 10만(UTC 0시 = 한국 오전 
 옛 주소 링크로 들어가면 안내 쪽이 그 브라우저의 옛 저장값을 주소 뒤 `#kwmig=` 에 실어 넘기고(서버로는 안 감), 잠금 화면·webnav.js 가 받아 넣는다.
 받는 쪽은 바로 앞 쪽이 옛 주소일 때만 받는다. 처음 한 번은 덮어쓰고 그 뒤로는 빈 값만 채운다. 옛 쪽은 7일에 한 번만 다시 보낸다.
 
+옛 주소는 2026-12-27 부터 작은 가지 `pages-stub`(`404.html`·`index.html`·`.nojekyll`)에서 나간다(GitHub 설정 Pages → Deploy from a branch → `pages-stub` · `/ (root)`).
+안내 쪽(`web-gate/pages-stub/404.html`)을 고치면 그 가지의 `404.html`·`index.html` 도 같은 내용으로 바꾼다.
+
 ## 파일
 
 - `worker.js` 관문 + 알림함 · `test.mjs` 점검(`node test.mjs`, 무작위 시험 비밀번호) · `build.sh` docs/ → `_site/kospi-dashboard/`

@@ -11,6 +11,8 @@
 #     커밋마다 돌았다. 그래서 Source 를 다시 'Deploy from a branch(main, /docs)' 로, 이 파일은 손 실행만으로 되돌림.
 #     다시 전환하려면 먼저 '배포를 부르는 장치'가 필요: 예) 깨우기 장치(kospi-wake, 1분마다)가 main 의 docs/ 가 마지막 배포 뒤로 바뀌었으면
 #     이 워크플로를 workflow_dispatch 로 부름(다른 워크플로의 커밋 방식은 그대로). workflow_run 으로 받으면 하루 실행이 수백 번 늘어 안 맞음.
+#   → 2026-12-27 바뀜(U-1220-9 ⑥, 사용자 승인): Source 는 그대로 'Deploy from a branch' 이고 가지만 main(/docs) → pages-stub(/ (root), 새 주소로 넘기는 안내 쪽만).
+#     웹판은 잠금 관문(web-gate)이 내보내므로 커밋마다 돌던 옛 빌드가 필요 없어짐. 이 파일은 그대로 손 실행만(지금 설정에서는 배포 단계가 실패함).
 #   되돌리기: Source 를 다시 'Deploy from a branch(main, /docs)' 로. 웹판 주소·docs/ 내용·다른 워크플로의 커밋 방식은 그대로.
 name: pages
 on:

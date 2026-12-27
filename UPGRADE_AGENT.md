@@ -17,7 +17,7 @@
 | GitHub `watchdog` | 매시 37분(예약) | 실패·자료 멈춤 감지, 안전한 재시도, 고장 수리 요청 |
 | GitHub `ops-audit` | 매일 07:17 예약 + 이 에이전트가 부름 | 숫자만 모음 → `docs/ops/data/audit_7d.json`·`audit_28d.json` (`ops/audit.py`) |
 | **업그레이드 에이전트(이 문서)** | 매일 08:30(Opus 5.5) · 일 12:10(Fable 5.2) | 평가·판단 → 대기열 `ops/upgrade_queue.json`, 웹판 자료, 카톡 글 |
-| 수리 에이전트(`REPAIR_AGENT.md`) | 09:47 · 20:47 | 대기열의 `open`·`approved` 항목을 실제로 고침 |
+| 수리 에이전트(`REPAIR_AGENT.md`) | 매일 07:47~21:47 매시간 | 대기열의 `open`·`approved` 항목을 실제로 고침 |
 | 사용자 | 아무 때나 | `needs_approval` 항목 승인·거절(Claude 대화에서 "U-1126-2 승인") |
 
 **업그레이드 에이전트는 직접 고치지 않습니다.** 찾고, 평가하고, 수리 에이전트가 그대로 할 수 있게 적어 넘깁니다.
