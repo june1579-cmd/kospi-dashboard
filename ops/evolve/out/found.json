@@ -1,30 +1,32 @@
 {
- "at": "2026-12-27 09:53",
+ "at": "2026-12-28 08:40",
  "rules": 13,
- "items": [
+ "items": [],
+ "closed": [
   {
    "id": "health-stuck|collect_05_ETF상세_122",
    "rule": "health-stuck",
    "say": "자료 점검 '주의 수집 실패(예비 출처로 채움): 05_ETF상세_122630_KODEX 레버리지' 이 35시간째 그대로(첫 표시 12/25 22:26)",
    "since": "2026-12-26 22:40",
-   "known": "U-1227-3"
+   "known": "U-1227-3",
+   "closed": "2026-12-28 08:40"
   },
   {
    "id": "health-stuck|collect_10b_VKOSPI_K",
    "rule": "health-stuck",
    "say": "자료 점검 '주의 수집 실패(예비 출처로 채움): 10b_VKOSPI_KRX화면' 이 35시간째 그대로(첫 표시 12/25 22:26)",
    "since": "2026-12-26 22:40",
-   "known": "U-1227-3"
+   "known": "U-1227-3",
+   "closed": "2026-12-28 08:40"
   },
   {
    "id": "health-stuck|collect_pykrx",
    "rule": "health-stuck",
    "say": "자료 점검 '오류 수집 실패: pykrx' 이 35시간째 그대로(첫 표시 12/25 22:26)",
    "since": "2026-12-26 22:40",
-   "known": "U-1227-3"
-  }
- ],
- "closed": [
+   "known": "U-1227-3",
+   "closed": "2026-12-28 08:40"
+  },
   {
    "id": "empty-samsung-verify|docs/samsung/data/verify.json",
    "rule": "empty-samsung-verify",
