@@ -2,6 +2,43 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-27 13:56 KST · upgrade:U-1227-4 · upgrade:U-1227-5 · 업그레이드 요청 2건
+
+- **열린 요청 2건**(업그레이드 에이전트(주간), 둘 다 위험 낮음·open): U-1227-4 자료 가지 받기 실패를 '가지 없음'으로 보고 빈 가지를 강제로 올림 · U-1227-5 ops-audit 28일치가 시간 제한 20분에 2초 남기고 끝남.
+- **먼저 본 것**: `ops/evolve/lessons.json` — 같은 까닭 없음(L-21 은 취소된 실행의 always() 단계 — 받기 단계가 else 로 빠져 '성공'으로 끝나는 이 경우는 못 막음). 새 줄 **L-22** 더함.
+
+### upgrade:U-1227-4 · 삼성전자 분석창 · 관심 100칸 · 자료 가지 받기
+- 원인: `samsung-daily.yml`·`samsung-intraday.yml` 의 `if git clone … 2>/dev/null; then … else git init`, `watch-rt.yml` 의 `clone … 2>/dev/null || true` — 받기가 어떤 까닭으로든 실패하면 빈 폴더로 계산한 뒤 한 커밋짜리 `push -f` 로 가지를 통째로 덮어씀. samsung-data 는 22MB·커밋 1개라 되살릴 수 없음. 아직 일어난 적 없음(코드 판독으로 찾음).
+- ④ 읽어 본 두 곳: `stockpat.yml`(`|| mkdir -p _sw`) = **같은 위험**(아침 보정은 sum.json 만 쓰는데, 가지를 못 받으면 `.git` 이 없어 else 쪽 강제 올리기로 종목 상세 `s/`·`art/` 가 사라짐) → 같은 꼴로 고침. `theme-rt.yml`(`|| mkdir -p _td`) = **위험 없음**(저장이 `[ -d _td/.git ]` 확인 뒤 fetch·reset, 강제 올리기 없음) → 그대로.
+- 같은 꼴 찾기(두 번 — `2>/dev/null; then`·`|| true`·`|| mkdir`·`|| { mkdir`): `opt-live.yml` 59행이 같은 위험(`fo/opt_live.py` save() 가 한 커밋짜리 강제 올리기 → `final/` 날짜별 기록이 사라질 수 있음) → 함께 고침. 남은 4곳(theme-rt 45 · watch-rt 261 xray-data · watch-flowhit 69 · watch-vph 66)은 강제 올리기가 없거나 읽기만 함 → L-22 base 로 둠.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `samsung-daily.yml` 자료 가지 받기(id sd) | clone 실패 = '가지 없음' → 새 빈 가지 | `ls-remote --exit-code --heads` 종료 코드 2 일 때만 새 가지. 그 밖에는 3번 다시 받기(8초 쉼·timeout 120·lowSpeed), 끝내 못 받으면 `::error::` 로 단계 실패 → 뒤 단계는 기존 `steps.sd.outcome == 'success'` 로 건너뜀 |
+| `samsung-intraday.yml` 자료 가지 받기 | 위와 같은 꼴 · id 없음 · 뒤 단계 `if: always()` | 위와 같게 + `id: sd`, 뒤 세 단계(Hugging Face·릴리스·자료 가지 저장)에 `steps.sd.outcome == 'success'` 더함 |
+| `watch-rt.yml` 마지막 값 저장 | `clone … || true` 뒤 강제 올리기(쌓인 rt_log 줄 사라짐) | 가지가 있는데 3번 못 받으면 `::warning::` 뒤 이번에는 올리지 않음(다음 토막이 올림 · last.json 은 main 에도) |
+| `stockpat.yml` 웹판 가지 받기·저장 | `|| mkdir -p _sw` · 아침 보정도 .git 없으면 강제 올리기 | 같은 꼴(못 받으면 경고 + 빈 폴더) · 아침 보정은 가지를 못 받았으면 웹판 가지를 올리지 않음(저녁·분석은 종목 상세를 전부 새로 만들어 그대로 올림) |
+| `opt-live.yml`(같은 꼴 찾기) | `clone 2>/dev/null || { mkdir … init }` | 같은 꼴 · 끝내 못 받으면 `_ol` 을 두지 않음 → `--repo` 빈 값(저장만 건너뜀, 받기·중계는 그대로) |
+| `theme-rt.yml` | `|| mkdir -p _td` | 수정 없음(위험 없음 — 위) |
+| 자료 가지 내용·화면(웹판 `docs/` · claude.ai 대시보드)·예약 시각 | 그대로 | 수정 없음 |
+| `ops/evolve/lessons.json` · `incidents.json` | — | L-22(찾는 꼴, base 4곳) · 사건 한 줄(late_h 없음 — 미리 찾음) |
+| 수리 요청 `upgrade:U-1227-4` | 열림 | 대기열 done → ops-sync 가 뺌 |
+
+- 확인: ① 세 파일에 `ls-remote --exit-code` 1곳씩, 옛 꼴(`2>/dev/null; then … git init` · `|| true` 뒤 강제 올리기) 없음(grep) · actionlint 오류 0 · code-check **52059456042 성공**(bfbb941). ③ **저장소 밖 시험**(임시 bare 저장소·가짜 주소 `https://nonexistent.invalid/x.git`): samsung 받기 — 가지 있음 → 받음(rc 0) · 가지 없음 → 새 가지(README 만, rc 0) · 가짜 주소 → ls-remote 128 경고 → 3번 실패 → `::error::` rc 1(뒤 단계 건너뜀 → 강제 올리기 없음). watch-rt 저장 — 가짜 주소 → 경고·rc 0·watch-data 커밋 그대로 · 가지 있음 → 옛 줄 + 새 줄로 올림. stockpat 받기 — 가짜 주소 → 경고·빈 폴더(.git 없음 → 아침이면 올리지 않음). opt-live `--repo` — live·.git 없음 → 빈 값. ②는 12/28 12:00 samsung-intraday·21:17 samsung-daily·관심 100칸 토막 뒤 12/29 매일 점검에서(samsung-data 파일 수 54 안팎).
+- 실제 수집 실행은 돌리지 않음(do 의 '하지 말 것').
+
+### upgrade:U-1227-5 · 감시·수리·업그레이드 · ops-audit 시간 제한
+- 원인: 28일치 52048896254 가 19분 58초(checkout 2분 4초·점검 14분 49초·저장 2분 57초) — 4주 실행 수 +21%.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `.github/workflows/ops-audit.yml` | `timeout-minutes: 20` | `timeout-minutes: 45`(ef8983c) |
+| 예약 식·단계·`ops/audit.py` | 그대로 | 수정 없음 |
+| 수리 요청 `upgrade:U-1227-5` | 열림 | 대기열 done → ops-sync 가 뺌 |
+
+- 확인: ① 파일에 45 · code-check 성공. ② 12/28 07:17 7일치, ③ 2027-01-03 12:10 주간 점검의 28일치에서 확인(손으로 다시 돌리지 않음 — 7일치 결과가 바뀔 뿐 확인할 것이 없음).
+- **알아 두실 것**: 받기 실패가 실제로 생기면 이제 samsung-daily·samsung-intraday 실행이 **실패**로 끝나 감시가 알릴 수 있습니다(예전에는 '성공'으로 끝나며 자료가 사라질 수 있었음). 다음 실행이 정상이면 그대로 두셔도 됩니다.
+
 ## 2026-12-27 09:52 KST · evolve:health-stuck(3건, reopen) · 조용한 고장 · health-stuck
 
 - **열린 요청 3건**: 진화 장치 `health-stuck` reopen 3건("U-1226-8 은 끝났다고 적혔는데 아직 걸림") — 자료 점검 표시 `collect_pykrx`(오류 수집 실패: pykrx) · `collect_05_ETF상세_122`(주의 · 예비 출처로 채움) · `collect_10b_VKOSPI_K`(주의 · 예비 출처로 채움). 원인 하나(12/25 22:24 KRX 로그인 응답 깨짐).

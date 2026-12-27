@@ -3278,14 +3278,15 @@
    "system": "삼성전자 분석창 · 관심 100칸",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "자료 가지 받기가 한 번 실패하면 '가지 없음'으로 보고 빈 가지를 강제로 올림 — 쌓인 자료가 사라질 수 있음(삼성전자 2곳·관심 100칸 1곳)",
    "evidence": "samsung-daily.yml 51~54행: `if git clone … --branch samsung-data … 2>/dev/null; then … else (git init 으로 새 가지)` — 받기가 어떤 까닭으로든 실패하면 '가지 없음'으로 봄. 그 뒤 109~111행이 `push -q -f … HEAD:samsung-data`(가지를 한 커밋짜리로 통째 덮어씀). samsung-intraday.yml 49~50행·115~117행 같은 꼴. watch-rt.yml 163행 `git clone … watch-data … 2>/dev/null || true` 뒤 172행 push -f(쌓인 rt_log.csv 줄이 사라짐 — 작음). samsung-data 는 22.0MB·54파일·커밋 1개(audit_28d branches)라 지난 판이 없어 git 으로 되살릴 수 없음. 받기 실패는 실제로 생김: 12/26 06:40 fo-dashboard 저장의 git 응답 58분 멈춤(51851713215) · 12/25 18:16 verdict 내려받기 끊김(51761465168) · 12/25 19:59 kis-token 깨우기 확인 파일 503 · 12/27 12:11 ops-audit checkout 2분 4초(52048896254). U-1227-1 이 넣은 조건(steps.sd.outcome == 'success')은 받기 단계가 else 로 빠져 '성공'으로 끝나는 이 경우를 못 막음 → 빈 자료로 분석·자료 대조(verify.json)까지 다시 덮어씀. 같은 일을 하는 lab-gate.yml 44~48행·vp.yml 68~72행은 `git ls-remote --exit-code --heads` 로 '가지 없음'과 '못 받음'을 가름(올바른 꼴). 아직 일어난 적은 없음(samsung-data 12/26 06:59 정상 · 12/27 주간 점검이 코드 판독으로 찾음).",
    "do": "세 곳의 자료 가지 받기를 lab-gate·vp 와 같은 꼴로 고침: ① 먼저 `git ls-remote --exit-code --heads \"$R\" <가지>` — 종료 코드 2(가지 없음)일 때만 새 가지를 만듦. ls-remote 가 다른 값으로 실패하면 '가지 없음'으로 보지 않음 ② 가지가 있는데 clone 이 실패하면 3번까지 다시 하고(8초 쉼 · 기존 timeout 120·lowSpeed 설정 그대로), 끝내 못 받으면 `::error::` 한 줄과 함께 그 단계를 실패로 끝냄 — samsung-daily 는 뒤 단계가 steps.sd.outcome 조건으로 건너뛰고, samsung-intraday 는 뒤 단계에 같은 조건을 더함 ③ watch-rt 163행은 watch-data 를 못 받았으면 이번에는 올리지 않고 `::warning::` 한 줄(다음 토막이 다시 올림 — 마지막 값 last.json 은 main 에도 따로 올라감) ④ stockpat.yml 98행(`|| mkdir -p _sw`)과 theme-rt.yml 45행(`|| mkdir -p _td`)은 읽어 보고 같은 위험(받기 실패 → 빈 폴더 → 강제 올리기로 쌓인 것이 사라짐)이면 같은 꼴로, 아니면 result 에 까닭 ⑤ 고친 뒤 ops/evolve/lessons.json 에 배운 점 한 줄(찾는 꼴 포함 — 남은 수를 base 로)을 더함. 하지 말 것: 자료 가지 내용·화면·예약 시각 바꾸기 · samsung-data 를 여러 커밋으로 바꾸기(크기 관리 방식 그대로) · 실제 수집 실행(받기 실패 시험은 저장소 밖에서 가짜 주소로).",
    "check": "① 세 파일에 `ls-remote --exit-code` 가 있고 `2>/dev/null; then … else … git init` · `|| true` 뒤 강제 올리기 꼴이 없음(grep) · code-check 통과 ② 12/28 12:00 samsung-intraday·21:17 samsung-daily·관심 100칸 토막이 평소대로 '가지 있음'으로 돌고 samsung-data 파일 수가 54 안팎 그대로(12/29 매일 점검) ③ 저장소 밖 시험: 가짜 주소로 받기 실패를 흉내 냈을 때 단계가 실패로 끝나고 강제 올리기가 일어나지 않음(수리 기록에 결과).",
    "effect": "받기 한 번 실패로 samsung-data(22MB — 1987년부터의 일봉·분봉·공매도 10년치)가 그 실행분만 남고 사라지는 길 0(지금은 실행마다 열려 있음 — 하루 5~12번).",
-   "result": "",
-   "updated": ""
+   "result": "세 곳을 lab-gate·vp 꼴로 고침(bfbb941): ls-remote --exit-code 종료 코드 2 일 때만 새 가지, 그 밖에는 3번 다시 받기(8초 쉼·timeout 120·lowSpeed). samsung-daily·intraday 는 끝내 못 받으면 ::error:: 로 단계 실패(intraday 뒤 세 단계에 steps.sd.outcome 조건 추가), watch-rt 는 ::warning:: 뒤 올리지 않음. ④ stockpat 98행 = 같은 위험(아침 보정이 sum.json 만 든 빈 폴더를 강제로 올려 종목 상세가 사라짐) → 같은 꼴 + 아침 보정은 가지를 못 받았으면 올리지 않음 · theme-rt 45행 = 위험 없음(저장이 _td/.git 확인 뒤 fetch·reset, 강제 올리기 없음). 같은 꼴 찾기로 opt-live 59행(final/ 강제 덮어쓰기)도 고침(못 받으면 --repo 빈 값). ⑤ L-22(찾는 꼴 · base 4곳 — 읽어 보고 괜찮음). 확인: ① grep 통과 · code-check 52059456042 성공 ③ 저장소 밖 가짜 주소 시험 — 단계 실패(rc 1)·강제 올리기 없음, 가지 없음은 새 가지, 가지 있음은 받음, watch-rt 는 가지 그대로. ②는 12/28~29 실행에서 확인",
+   "updated": "2026-12-27 13:56",
+   "done_by": "수리 에이전트"
   },
   {
    "id": "U-1227-5",
@@ -3294,14 +3295,15 @@
    "system": "감시·수리·업그레이드",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "ops-audit 4주치 실행이 시간 제한 20분에 2초 남기고 끝남 — 제한 늘리기(20 → 45분)",
    "evidence": "ops-audit 52048896254(12/27 주간 점검이 부른 28일치): 작업 12:11:21~12:31:19 = 19분 58초, ops-audit.yml `timeout-minutes: 20`. 단계별 — checkout 2분 4초 · 점검 14분 49초 · 저장 2분 57초. 12/24 의 28일치(08:56 실행)는 12분 40초였음. 4주 실행 수 21,678 → 26,312(+21%)로 늘었고 오늘은 git 응답도 느렸음. 끊기면 audit_28d.json 이 새로 안 생겨 주간 점검이 옛 숫자로 돎(문서의 '점검 자료 늦음' 길 — 조용히 옛 값). 7일치는 6~9분.",
    "do": ".github/workflows/ops-audit.yml 의 `timeout-minutes: 20` 을 45 로. 그 밖은 그대로(예약 식·단계·ops/audit.py 계산 안 바꿈). 같은 concurrency 줄이라 07:17 7일치와 겹치면 줄을 서는 것은 지금과 같음. 하지 말 것: 예약 식·기간 기본값 바꾸기, ops/audit.py 고치기.",
    "check": "① ops-audit.yml 에 timeout-minutes: 45 ② 12/28 07:17 7일치가 전처럼 6~10분에 성공 ③ 2027-01-03 12:10 주간 점검이 부르는 28일치가 성공으로 끝나고 걸린 시간이 그 주 보고서에 적힘(45분 안).",
    "effect": "4주치 숫자가 시간 제한에 끊기는 길 막음(여유 2초 → 25분).",
-   "result": "",
-   "updated": ""
+   "result": "ops-audit.yml timeout-minutes 20 → 45(ef8983c). 그 밖은 그대로. 확인: ① 파일에 45 확인 · code-check 성공. ②(12/28 07:17 7일치)·③(2027-01-03 28일치)은 그날 실행에서 확인",
+   "updated": "2026-12-27 13:56",
+   "done_by": "수리 에이전트"
   },
   {
    "id": "U-1227-6",
