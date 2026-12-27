@@ -2,6 +2,31 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-27 09:52 KST · evolve:health-stuck(3건, reopen) · 조용한 고장 · health-stuck
+
+- **열린 요청 3건**: 진화 장치 `health-stuck` reopen 3건("U-1226-8 은 끝났다고 적혔는데 아직 걸림") — 자료 점검 표시 `collect_pykrx`(오류 수집 실패: pykrx) · `collect_05_ETF상세_122`(주의 · 예비 출처로 채움) · `collect_10b_VKOSPI_K`(주의 · 예비 출처로 채움). 원인 하나(12/25 22:24 KRX 로그인 응답 깨짐).
+- **먼저 본 것**: `ops/evolve/lessons.json` — **L-11**(감시 기준 시간은 주말·연휴 쉼보다 길게)과 같은 까닭 → `helped` 1 올림. reopen 을 맨 먼저 봄.
+- 맞음·거짓: **맞음**(표시 셋은 `report/health.json` 에 실제로 그대로). 다만 reopen 은 **이르다** — 고침 뒤 자료 점검이 한 번도 돌지 않음.
+- 원인: `report/health.json` 마지막 판은 **2026-12-25 22:26**(update 22:23 몫). `update.yml` 예약은 KST 평일(월~금 08:23~22:23)만이라 다음 판은 **12/28 08:23**(58시간 쉼). U-1226-8 고침(175bf27d3 `krx_once.py` — 로그인 응답이 한 번 깨지면 그 실행에서는 더 두드리지 않음)은 12/27 09:32 done 이 됐지만, 그 뒤 판이 없으니 `known()` 이 done 번호를 보고 바로 reopen 으로 바꿈. 고침이 안 들은 것은 확인 불가(아직 시험할 실행이 없음). 빠진 자료 없음(U-1226-8 근거: 시세·VKOSPI 12/24, 공매도 12/24 까지).
+- update 를 손으로 다시 돌리지 않음: KRX 로그인이 드는 작업이고, 일요일이라 새 자료가 없으며, U-1226-8 의 확인 자리는 12/28 08:23 첫 평일 실행(확인 장부)임.
+- `health-stuck` 이 주말 쉼을 시간으로 세는 것은 감시 기준 변경이라 고치지 않고 대기열에 올림(위험 높음).
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `krx_once.py`·`.github/workflows/update.yml` | U-1226-8 고침 들어 있음 | 수정 없음(고칠 코드 없음 — 확인 대기) |
+| `report/health.json` | 12/25 22:26 판(표시 3) | 그대로 — 12/28 08:23 update 가 새로 씀 |
+| `ops/evolve/evolve.py`(`k_persist`·`known()`) | 주말 쉼도 시간으로 셈 · done 이면 곧바로 reopen | 수정 없음 — `U-1227-3`(needs_approval, 추천 (가))로 올림 |
+| `ops/upgrade_queue.json` | — | `U-1227-3` 한 줄 더함 |
+| `ops/evolve/known.json` | 세 id → `U-1226-8`(done → reopen) | 세 id 에 `U-1227-3` 줄을 **옛 줄 앞에** 더함(옛 줄 그대로). 같은 함수로 시험: 세 항목 `known: U-1227-3` |
+| `ops/evolve/feedback.json` | — | `health-stuck` 맞음 한 줄(reopen 은 이르다는 메모) |
+| `ops/evolve/lessons.json` | L-11 helped 0 | helped 1 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+| 수리 요청 `evolve:health-stuck|…` 3건 | 열림 | 다음 진화 장치 때 '이미 아는 것(U-1227-3)'으로 빠질 것 |
+
+- 고친 뒤 셋: 고친 코드가 없어 같은 꼴 찾기·사건·규칙 후보는 하지 않음(배운 점은 L-11 helped 만).
+- **알아 두실 것**: 12/28 08:23 update 뒤에도 세 표시가 남으면 U-1226-8 이 안 들은 것입니다 — 그때는 `health-error3`·감시가 따로 잡습니다.
+- **남은 일(사용자 결정 필요)**: U-1227-3 (가) 주말 쉼 빼고 세기 · (나) 그대로.
+
 ## 2026-12-26 10:27~10:28 KST · evolve:empty-fut-study(2건, reopen) · evolve:code · 조용한 고장·코드 검사
 
 - **열린 요청 3건**: 진화 장치 `empty-fut-study` reopen 2건("U-1226-3 은 끝났다고 적혔는데 아직 걸림" — 12/25 낮·밤 결과) + 코드 검사 새로 생긴 곳 2(L-18).
