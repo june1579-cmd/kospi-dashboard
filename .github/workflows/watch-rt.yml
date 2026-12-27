@@ -160,7 +160,13 @@ jobs:
         run: |
           [ -f _wout/last.json ] || { echo "저장할 값 없음"; exit 0; }
           W="$RUNNER_TEMP/wd"; rm -rf "$W"; mkdir -p "$W"
-          git clone -q --depth 1 --branch watch-data "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" "$W/old" 2>/dev/null || true
+          # 2026-12-27 업그레이드 요청 U-1227-4: 받기에 실패해도(|| true) 그대로 강제 올려 쌓인 rt_log.csv 줄이 사라지던 것 → 가지가 있는데 못 받았으면 이번에는 올리지 않음(다음 토막이 다시 올림 · last.json 은 main 에도 따로 올라감)
+          WR="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}"
+          LS=0; timeout 60 git ls-remote --exit-code --heads "$WR" watch-data >/dev/null 2>&1 || LS=$?
+          if [ "$LS" != 2 ]; then
+            GOT=0; for i in 1 2 3; do rm -rf "$W/old"; timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 clone -q --depth 1 --branch watch-data "$WR" "$W/old" && GOT=1 && break || sleep 8; done
+            [ "$GOT" = 1 ] || { echo "::warning::watch-data 가지를 받지 못함(가지 확인 종료 코드 $LS · 3번 시도) — 쌓인 기록을 덮어쓰지 않게 이번에는 올리지 않음(다음 토막이 올림)"; exit 0; }
+          fi
           cd "$W"; git init -q new; cd new; git checkout -q -b watch-data
           cp "$GITHUB_WORKSPACE/_wout/last.json" last.json
           : > body.csv

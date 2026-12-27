@@ -42,11 +42,20 @@ jobs:
           fi
           echo "dates=$D" >> "$GITHUB_OUTPUT"; echo "처리할 날: $D"
       - name: 자료 가지(samsung-data) 받기
+        id: sd
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           R="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}"
-          if git clone -q --depth 1 --branch samsung-data "$R" _sd 2>/dev/null; then echo "samsung-data 가지 있음"; else
+          # 2026-12-27 업그레이드 요청 U-1227-4: 받기가 한 번 실패해도 '가지 없음'으로 보고 빈 가지를 만들던 것 → 강제 올리기로 쌓인 자료(22MB·커밋 1개라 되살릴 수 없음)가 사라질 수 있었음
+          #   lab-gate·vp 와 같은 꼴: ls-remote 종료 코드 2(가지 없음)일 때만 새 가지. 그 밖에는 3번 받아 보고(8초 쉼), 끝내 못 받으면 이 단계를 실패로 끝냄 → 뒤 단계 건너뜀
+          LS=0; timeout 60 git ls-remote --exit-code --heads "$R" samsung-data >/dev/null 2>&1 || LS=$?
+          if [ "$LS" != 2 ]; then
+            [ "$LS" = 0 ] || echo "::warning::samsung-data 가지 확인(ls-remote)이 종료 코드 $LS 로 실패 — '가지 없음'으로 보지 않고 받기를 시도"
+            GOT=0; for i in 1 2 3; do rm -rf _sd; timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 clone -q --depth 1 --branch samsung-data "$R" _sd && GOT=1 && break || sleep 8; done
+            [ "$GOT" = 1 ] || { echo "::error::samsung-data 가지를 3번 받지 못함 — 빈 가지로 덮어쓰지 않게 이 단계를 실패로 끝냄(뒤 단계 건너뜀)"; exit 1; }
+            echo "samsung-data 가지 있음"
+          else
             mkdir -p _sd; cd _sd; git init -q; git checkout -q -b samsung-data; git remote add origin "$R"
             printf '%s\n' '# samsung-data — 삼성전자 분석창 자료 가지 (2026-12-24~)' '' 'main 을 무겁게 하지 않으려고 따로 둔 자료 가지. 코드는 main 의 `samsung/`, 웹판은 main 의 `docs/samsung/`, 설명은 main 의 `samsung/README.md`.' > README.md
             git add README.md; git -c user.name=dashboard-bot -c user.email=dashboard-bot@users.noreply.github.com commit -q -m "삼성전자 분석창 자료 가지 시작"; cd ..
@@ -66,7 +75,7 @@ jobs:
           python samsung/intraday.py --date "${{ steps.d.outputs.dates }}" --rel _rel --sd _sd --pq _pq ${{ github.event.inputs.th && format('--th {0}', github.event.inputs.th) || '' }}
           ls -la _pq/*/ 2>/dev/null | head -20 || true
       - name: parquet → Hugging Face(TJSTOCKS/samsung-ticks, HF_TOKEN 있을 때)
-        if: ${{ always() }}
+        if: ${{ always() && steps.sd.outcome == 'success' }}   # 2026-12-27 U-1227-4: 자료 가지를 못 받았으면 건너뜀(빈 가지로 덮어쓰지 않게)
         continue-on-error: true
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -88,7 +97,7 @@ jobs:
           print('Hugging Face 에 올림', n, '파일 →', repo, flush=True)
           PY
       - name: parquet → 릴리스 samsung-rec-YYYY-MM(같은 이름은 덮어씀)
-        if: ${{ always() }}
+        if: ${{ always() && steps.sd.outcome == 'success' }}   # 2026-12-27 U-1227-4: 자료 가지를 못 받았으면 건너뜀(빈 가지로 덮어쓰지 않게)
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -103,7 +112,7 @@ jobs:
             [ "$ok" = 1 ] && echo "$T 에 올림" || echo "::warning::parquet 을 $T 에 못 올림"
           done
       - name: 자료 가지 저장(samsung-data — 한 커밋으로 덮어씀, 틱 파일은 최근 30일만)
-        if: ${{ always() }}
+        if: ${{ always() && steps.sd.outcome == 'success' }}   # 2026-12-27 U-1227-4: 자료 가지를 못 받았으면 건너뜀(빈 가지로 덮어쓰지 않게)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

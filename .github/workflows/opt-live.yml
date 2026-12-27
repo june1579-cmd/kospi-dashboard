@@ -56,7 +56,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           U="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}"
-          git clone -q --depth 1 -b opt-live "$U" _ol 2>/dev/null || { mkdir -p _ol && git -C _ol init -q && git -C _ol remote add origin "$U"; }
+          # 2026-12-27 수리 에이전트(U-1227-4 같은 꼴 찾기): 받기 실패를 '가지 없음'으로 보고 빈 저장소를 만들면 save() 의 강제 올리기로 final/ 날짜별 기록이 사라질 수 있었음
+          #   ls-remote 종료 코드 2(가지 없음)일 때만 새로 만듦. 그 밖에는 3번 받아 보고, 끝내 못 받으면 _ol 을 두지 않음 → 다음 단계가 --repo 빈 값(저장만 건너뜀 — 받기·중계는 그대로)
+          LS=0; timeout 60 git ls-remote --exit-code --heads "$U" opt-live >/dev/null 2>&1 || LS=$?
+          if [ "$LS" != 2 ]; then
+            GOT=0; for i in 1 2 3; do rm -rf _ol; timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 clone -q --depth 1 -b opt-live "$U" _ol && GOT=1 && break || sleep 8; done
+            [ "$GOT" = 1 ] || { rm -rf _ol; echo "::warning::opt-live 가지를 받지 못함(가지 확인 종료 코드 $LS · 3번 시도) — 쌓인 기록을 덮어쓰지 않게 이번 실행은 가지에 저장하지 않음(받기·중계는 그대로)"; }
+          else mkdir -p _ol && git -C _ol init -q && git -C _ol remote add origin "$U"; fi
       - name: 옵션 행사가별 받기
         env:
           GH_TOKEN: ${{ github.token }}      # 새 러너로 넘길 때만 씀(2026-12-22)
@@ -89,7 +95,7 @@ jobs:
           if [ "$M" = "test" ]; then R=""; K=""; else R="https://kospi-rt-relay.june1579.workers.dev"; K="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")"; fi
           # 2026-12-22: 도는 도중 한국투자 조회가 약 10분 내내 대부분 연결 오류면 수집기가 3 으로 끝남 → 같은 끝 시각으로 새 러너에 넘김(끝까지 5분 안 남으면 넘기지 않음 — 다음 토막이 이어받음).
           rc=0
-          RT_RELAY_URL="$R" RT_RELAY_KEY="$K" python fo/opt_live.py --mode "$M" --until "$U" --repo "$( [ "$M" = test ] && echo '' || echo _ol )" || rc=$?
+          RT_RELAY_URL="$R" RT_RELAY_KEY="$K" python fo/opt_live.py --mode "$M" --until "$U" --repo "$( [ "$M" = test ] || [ ! -d _ol/.git ] && echo '' || echo _ol )" || rc=$?
           if [ "$rc" = 3 ]; then
             L=$(( (10#${U%%:*} * 60 + 10#${U##*:} - (10#$(date +%H) * 60 + 10#$(date +%M)) + 1440) % 1440 ))
             if [ "$L" -le 5 ] || [ "$L" -gt 720 ]; then echo "::warning::도는 도중 한국투자 조회가 계속 실패 — 끝 시각($U)이 가까워 넘기지 않음(다음 토막이 이어받음)"

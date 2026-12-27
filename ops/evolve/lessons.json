@@ -437,6 +437,32 @@
    "by": "업그레이드 에이전트(매일)",
    "helped": 0,
    "hurt": 0
+  },
+  {
+   "id": "L-22",
+   "say": "자료 가지를 받을 때 받기 실패를 '가지 없음'으로 보지 않는다 — git ls-remote --exit-code --heads 의 종료 코드 2 일 때만 새 가지를 만들고, 가지가 있는데 못 받았으면 몇 번 다시 받고 끝내 못 받으면 올리지 않는다",
+   "why": "samsung-daily·samsung-intraday 의 `if git clone … 2>/dev/null; then … else git init`, watch-rt 의 `clone … || true`, stockpat 의 `|| mkdir -p _sw`, opt-live 의 `|| { mkdir … init }` 는 받기가 한 번만 끊겨도(12/26 git 응답 58분 멈춤 · 12/25 내려받기 끊김 · 12/27 checkout 2분) 빈 폴더로 계산한 뒤 한 커밋짜리 강제 올리기(push -f)로 쌓인 자료(samsung-data 22MB·커밋 1개라 되살릴 수 없음)를 통째로 덮어쓸 수 있었음. 일어나기 전에 주간 점검이 코드 판독으로 찾음",
+   "from": [
+    "U-1227-4"
+   ],
+   "fix": "LS=0; timeout 60 git ls-remote --exit-code --heads \"$R\" <가지> || LS=$? → LS=2 일 때만 git init. 그 밖에는 for i in 1 2 3; do rm -rf <폴더>; timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 clone … && GOT=1 && break || sleep 8; done → 못 받으면 ::error:: 로 단계 실패(뒤 단계는 steps.<id>.outcome == 'success') 또는 ::warning:: 뒤 올리기 건너뜀. 강제 올리기가 없고 받은 폴더(.git)를 확인한 뒤에만 올리는 곳(theme-rt 의 [ -d _td/.git ], xray-data 의 보통 push)은 괜찮음",
+   "find": {
+    "re": "\\bgit\\s+(?:-c\\s+\\S+\\s+)*clone\\b[^\\n]*?(?:\\|\\|\\s*(?:true\\b|mkdir\\b|\\{\\s*mkdir\\b)|2>/dev/null\\s*;\\s*then)",
+    "files": [
+     ".github/workflows/*.yml"
+    ]
+   },
+   "base": {
+    ".github/workflows/theme-rt.yml": 1,
+    ".github/workflows/watch-flowhit.yml": 1,
+    ".github/workflows/watch-rt.yml": 1,
+    ".github/workflows/watch-vph.yml": 1
+   },
+   "ok_note": "base 4곳은 2026-12-27 수리 에이전트가 읽어 봄: theme-rt 45(저장이 _td/.git 확인 뒤 fetch·reset — 강제 올리기 없음) · watch-rt 261(xray-data 보통 push — 새 역사는 거절됨) · watch-flowhit 69·watch-vph 66(xray-data 를 읽기만 함, 올리는 곳은 main)",
+   "added": "2026-12-27",
+   "by": "수리 에이전트(U-1227-4)",
+   "helped": 0,
+   "hurt": 0
   }
  ]
 }
