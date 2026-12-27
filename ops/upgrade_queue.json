@@ -3246,14 +3246,16 @@
    "system": "감시·수리·업그레이드(총괄 평가표 ops/boards.py)",
    "kind": "추가",
    "risk": "높음",
-   "status": "needs_approval",
+   "status": "done",
    "title": "[총괄 평가표] 삼성전자 분석창이 판 평가표(boards.json)에 없음 — 줄을 더해 자료 대조 빈 값·멈춘 칸이 보이게",
    "evidence": "docs/ops/data/boards.json(12/27 07:25) 판 18줄에 삼성전자 분석창 없음 · ops/boards.py 의 판 함수(b_verdict~b_lab)에 b_samsung 없음 — 12/24 생긴 판이라 3절 '쓸모'(grade·flags·fresh)를 매기지 못함. 오늘 찾은 자료 대조 덮어쓰기(U-1227-1 — verify.json na 29)도 평가표 줄이 있었으면 flags 로 바로 보였을 것(이번에는 22시간 뒤 매일 점검이 찾음). U-1224-22 (가)로 연구소가 이 판의 등급을 읽기 시작(12/27 반영). 평가표 줄은 총괄 웹판 화면에 보이는 것이라 위험 높음으로 올림.",
    "do": "ops/boards.py 에 b_samsung() 하나를 더하고 판 목록·묶음(groups)에 한 줄: grade — docs/samsung/data/ev_summary.json 의 pass·watch(판이 스스로 매긴 급락·급등 조건 등급 — 예측 검증단·연구소가 채점하기 전이라 '관찰'), facts — 시험 수(tests)·통과(pass)·관찰(watch)·자료 끝 날짜(summary.json last_date), flags — verify.json 의 warn 이 0 보다 크면 '자료 대조 다름 N', na 가 checks 수의 절반을 넘으면 '자료 대조 확인 불가 N', fresh — summary.json built, owner — '대시보드 연구소(12/27 편입, U-1224-22)'. 하지 말 것: 다른 판의 등급·점수 식, 웹판 페이지 코드(docs/ops/*.js), 삼성전자 판·수집 코드.",
    "check": "다음 ops-audit(07:17 — boards.py 를 부름) 실행 뒤 docs/ops/data/boards.json 에 samsung 줄(grade·facts·fresh)이 있고, U-1227-1 이 끝나기 전이면 flags 에 '자료 대조 확인 불가 29' · 총괄 웹판 평가표에 한 줄 더 보임 · 다른 판 18줄은 그대로(전후 비교).",
    "effect": "판 19개가 모두 평가표에 들어가 '쓸모' 판정이 빠짐없음 · 자료 대조가 비거나 다를 때 총괄 웹판에서 그날 바로 보임.",
-   "result": "",
-   "updated": ""
+   "result": "(2026-12-27 대화가 직접 진행) e0581af5f: ops/boards.py b_samsung() 하나와 ops/hub/boards_meta.json 한 줄. ops-audit 손 실행 52040276271 성공 → boards.json 판 18 → 19줄, 삼성전자 분석창 '관찰' · 시험 483·통과 77·관찰 64 · 자료 대조 맞음 30·다름 3·확인 불가 0. 다른 18줄은 그대로(그사이 새로 계산된 값만 바뀜). 웹판 화면에서 칸이 보이는 것 확인. claude.ai 총괄 판에는 이 표(판별 용도·성적)가 원래 없어 해당 없음.",
+   "updated": "2026-12-27 11:03",
+   "done_by": "대화",
+   "decided_by": "사용자 승인 — 대화(2026-12-27 \"모두 승인\" · C)"
   },
   {
    "id": "U-1227-3",
