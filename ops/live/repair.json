@@ -1,1 +1,1 @@
-{"id": "repair", "name": "수리 에이전트", "state": "running", "run": "매일", "started": "2026-12-27 19:49", "ended": "", "model": "Opus 5.5", "note": "업그레이드 U-1227-9 — 연구소 계산 야간 기록 고르는 줄 고치기"}
+{"id": "repair", "name": "수리 에이전트", "state": "done", "run": "매일", "started": "2026-12-27 19:49", "ended": "2026-12-27 19:54", "model": "Opus 5.5", "note": "처리 1건(U-1227-9 업그레이드 완료) · 실패 0"}
