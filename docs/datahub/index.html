@@ -267,8 +267,8 @@ function paintRuns(){
 function paintPc(){
   var p=S.pc||{},msg=(p.msgs||[]).filter(function(m){return m.text;})[0],prog=(p.msgs||[]).filter(function(m){return m.kind==='progress'&&m.text;})[0],pct=null,h='<b>PC 분봉 수집기</b> <span class="muted" style="font-size:12px">PC 가 GitHub 로 보낸 알림 기준</span>';
   if(prog){var m=/주식\s+([\d.]+)%/.exec(prog.text);if(m)pct=+m[1];}
-  var last=DH.parseKst(p.last_at),old=last!=null&&(Date.now()-last)>26*36e5;
-  h+='<div style="margin-top:6px;font-size:13.5px"><i class="dot '+(last==null?'':old?'stop':'ok')+'"></i> 마지막 알림 '+(last!=null?agoEl(last)+' <span class="muted">('+esc({start:'시작',progress:'진행',info:'알림',error:'오류',done:'완료'}[p.last_kind]||p.last_kind||'')+')</span>':'없음')+(old?' <span class="c-crit">— 26시간 넘게 소식 없음</span>':'')+'</div>';
+  var last=DH.parseKst(p.last_at),fin=p.last_kind==='done',old=!fin&&last!=null&&(Date.now()-last)>26*36e5;
+  h+='<div style="margin-top:6px;font-size:13.5px"><i class="dot '+(last==null?'':old?'stop':'ok')+'"></i> 마지막 알림 '+(last!=null?agoEl(last)+' <span class="muted">('+esc({start:'시작',progress:'진행',info:'알림',error:'오류',done:'완료'}[p.last_kind]||p.last_kind||'')+')</span>':'없음')+(old?' <span class="c-crit">— 26시간 넘게 소식 없음</span>':fin?' <span class="muted">— 다 받아 끝남</span>':'')+'</div>';
   if(pct!=null)h+='<div class="bar"><i style="width:'+Math.min(100,pct)+'%"></i></div>';
   if(prog)h+='<div style="font-size:12.5px;color:var(--t2);white-space:pre-line">'+esc(prog.text)+'</div><div class="muted" style="font-size:12px">진행 알림 '+esc(prog.at||'')+'</div>';
   else if(msg)h+='<div style="font-size:12.5px;color:var(--t2);white-space:pre-line;margin-top:4px">'+esc(msg.text)+'</div><div class="muted" style="font-size:12px">'+esc(msg.at||'')+'</div>';
