@@ -160,7 +160,8 @@ def one_day(X, d):
             e[tg] = n
             if tg == 'fut' and t: e.update(a='x', t=t)
         c[cid] = e
-    return dict(v0=int(round(v0)), side=s, **({'sub': 1} if sub else {}), b=base, c=c)
+    w = D.move('', 'F', T10, 615 * S, ST10, STT)           # 지켜보는 차이: 10:00 → 10:15 외국인 선물 누적의 변화(우리 쪽 기준, 계약)
+    return dict(v0=int(round(v0)), side=s, **({'sub': 1} if sub else {}), f15=None if w is None else int(round(w)), b=base, c=c)
 
 
 def stat(rows):
@@ -176,6 +177,12 @@ def score(days, ds, cid, tg):
     a.update(chg=sum(1 for g, z in q if z is None or abs(z[0] - g[0]) > 1e-9), avoid=sum(1 for g, z in q if g[0] < 0 and (z is None or z[0] >= 0)), miss=sum(1 for g, z in q if g[0] > 0 and (z is None or z[0] <= 0)),
              dl=r4((a['lsum'] or 0) - (b['lsum'] or 0)), ds=r4((a['sum'] or 0) - (b['sum'] or 0)), base=b)
     return a
+
+
+def watch(days, ds):
+    """지켜보는 차이(판정 없음): 10:15 에 외국인 선물 누적이 10시보다 우리 반대쪽이던 날 — 손실 난 날과 이긴 날에 각각 며칠인가"""
+    q = [(days[d]['b']['fut'][0], days[d]['f15']) for d in ds if days[d].get('f15') is not None]
+    return dict(loss=[sum(1 for n, v in q if n < 0 and v < 0), sum(1 for n, v in q if n < 0)], win=[sum(1 for n, v in q if n > 0 and v < 0), sum(1 for n, v in q if n > 0)])
 
 
 def verdict(f):
@@ -202,6 +209,7 @@ def build(X, dates, now, state=None):
     doc = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), study=STUDY, fwd_from=FWD, need=dict(chg=NEED_CHG, n=NEED_N), n=dict(past=len(past), fwd=len(fwd)), past=[past[0], past[-1]] if past else None,
                base=dict(past={tg: stat([days[d]['b'].get(tg) for d in past]) for tg in tgs}, fwd={tg: stat([days[d]['b'].get(tg) for d in fwd]) for tg in tgs}),
                cands=[dict(item(c, m, nm, False), unit=u) for c, m, nm, u, _ in CANDS], refs=[item(c, m, nm, True) for c, m, nm, _ in REFS],
+               watch=dict(nm='10:15 에 외국인 선물 누적이 10시보다 우리 반대쪽인 날', past=watch(days, past), fwd=watch(days, fwd), pfam=0.39),
                days=[dict(d=d, live=int(d >= FWD), **days[d]) for d in sorted(days)[-KEEP:]], redo=redo,
                notes=['후보는 지난 18번을 보고 고른 것이라 지난 날 성적은 좋게 나오게 되어 있습니다. 결과를 무작위로 섞어도 비슷하게 나오는 정도라 아직 거래에 쓰지 않고, 앞으로 쌓이는 날로만 판정합니다.',
                       '기준은 10:01 에 들어가 종가까지 들고 가는 것입니다. 값이 없는 날(기록이 빈 날)은 기준대로 한 것으로 셉니다.'])
