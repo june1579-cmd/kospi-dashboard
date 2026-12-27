@@ -659,6 +659,15 @@ def main():
     except Exception as e:
         a10c_doc = (jload(os.path.join(a_.out, 'a10r.json'), {}) or {}).get('combo'); a10c_state = None; print('10시 손실 회피법 조합 건너뜀(화면에는 앞 계산을 그대로 둠):', repr(e)[:300], flush=True)
     if a10r_doc is not None and a10c_doc: a10r_doc['combo'] = a10c_doc
+    try:                                                     # 창의 '거래 조건 조합 고르기' 자료(2026-12-27 사용자 요청 "일별 그래프에 거래 조건별 조합 선택 표시 추가") — 보기 전용(장부·판정과 무관). 여기서 틀리면 앞 자료(a10p.json)가 그대로 남는다
+        from paper import a10p
+        a10p_doc, a10p_diff = a10p.build(X, dates, now, jload(os.path.join(a_.out, 'a10p.json'), {}), a10c_doc)
+        print(f"10시 조합 고르기 자료: {len(a10p_doc['days'])}일 · 기록 모듈과 견준 칸 {a10p_doc['chk']['n']} · 다른 칸 {a10p_doc['chk']['diff']}", flush=True)
+        for ln_ in a10p_diff[:5]: print('  다름', ln_, flush=True)
+    except Exception as e:
+        a10p_doc = None; print('10시 조합 고르기 자료 건너뜀(화면에는 앞 계산을 그대로 둠):', repr(e)[:300], flush=True)
+    def a10p_save(folder, tail=''):
+        if a10p_doc is not None: json.dump(a10p_doc, open(os.path.join(folder, f'a10p{tail}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     def a10r_save(folder, tail='', st=None):
         if a10r_doc is None: return
         json.dump(a10r_doc, open(os.path.join(folder, f'a10r{tail}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
@@ -676,6 +685,8 @@ def main():
         except Exception as e: print('10시 도움 신호 후보 시험 저장 실패:', repr(e)[:200], flush=True)
         try: a10r_save('/tmp', '_dry')
         except Exception as e: print('10시 손실 줄이기 후보 시험 저장 실패:', repr(e)[:200], flush=True)
+        try: a10p_save('/tmp', '_dry')
+        except Exception as e: print('10시 조합 고르기 자료 시험 저장 실패:', repr(e)[:200], flush=True)
         jsave(os.path.join('/tmp', 'paper_dry.json'), out); json.dump(live_doc, open(os.path.join('/tmp', 'paper_live_dry.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('시험 실행 — 저장하지 않음(/tmp/paper_dry.json)', flush=True); return 0
     jsave(os.path.join(a_.out, 'paper.json'), out); json.dump(live_doc, open(os.path.join(a_.out, 'live.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))   # 웹판 달력·종류별 성적 표(2026-12-16) — 장부 전체
     try: a10_save(a_.out)                                    # '10시 이후 선물' 창 자료(after10.json · after10_days.json)
@@ -687,6 +698,8 @@ def main():
     try:
         if a10c_state is not None: jsave(os.path.join(ST, 'a10c.json'), a10c_state)      # 손실 회피법 조합의 12-28 부터 날마다 기록(한 번 적으면 고치지 않음)
     except Exception as e: print('10시 손실 회피법 조합 기록 저장 실패:', repr(e)[:200], flush=True)
+    try: a10p_save(a_.out)                                   # 창의 '거래 조건 조합 고르기' 자료(a10p.json)
+    except Exception as e: print('10시 조합 고르기 자료 저장 실패:', repr(e)[:200], flush=True)
     write_live(live); open(sha_p, 'w').write(sha_of() + '\n')
     if live_o or os.path.exists(LIVE_OPT): write_live(live_o, LIVE_OPT, OPT_COLS); open(sha_po, 'w').write(sha_of(LIVE_OPT) + '\n')
     jsave(os.path.join(ST, 'registry.json'), reg); jsave(os.path.join(ST, 'hist_mid.json'), {k: X.mid[k] for k in sorted(X.mid)[-400:]})

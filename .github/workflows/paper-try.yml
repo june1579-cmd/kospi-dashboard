@@ -81,6 +81,7 @@ jobs:
           cp docs/paper/data/after10*.json /tmp/full/ 2>/dev/null || true      # '10시 이후 선물' 창 자료(2026-12-26)
           cp docs/paper/data/a10x.json /tmp/full/ 2>/dev/null || true          # 선물 10:00 도움 신호 후보(연구 S-1226H)
           cp docs/paper/data/a10r.json /tmp/full/ 2>/dev/null || true          # 선물 10:00 손실 줄이기 후보(연구 S-1227L)
+          cp docs/paper/data/a10p.json /tmp/full/ 2>/dev/null || true          # 창의 '거래 조건 조합 고르기' 자료(2026-12-27)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -91,6 +92,7 @@ jobs:
             /tmp/after10_days_dry.json
             /tmp/a10x_dry.json
             /tmp/a10r_dry.json
+            /tmp/a10p_dry.json
             /tmp/paper_long.json
             /tmp/full
           if-no-files-found: ignore
