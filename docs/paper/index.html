@@ -57,15 +57,15 @@ th.sk{cursor:pointer;user-select:none}th.sk:hover,th.sk[aria-sort]{color:var(--i
 .dayc{border:1px solid var(--bd);border-radius:10px;padding:10px 12px 4px;margin:8px 0}
 /* 날짜 카드 머리와 나오는 방법 셋의 표(2026-12-27 사용자 요청 "수익률표기 정렬, 시안성 개선") */
 .dayc .dh{display:flex;gap:4px 16px;flex-wrap:wrap;align-items:baseline;font-size:14px;padding:0 40px 8px 2px;font-variant-numeric:tabular-nums}.dayc .dh .dd{font-size:18px}.dayc .dh .pill{font-size:14px;padding:0 12px;align-self:center}
-.pn table.dx{border-collapse:collapse;width:100%;margin:0 0 8px;font-variant-numeric:tabular-nums}.pn table.dx th,.pn table.dx td{padding:8px 10px;font-size:15px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--bd);background:none;color:var(--ink)}
-.pn table.dx thead th{font-size:12px;font-weight:600;color:var(--mut);padding:4px 10px;border-bottom-color:var(--mut)}.pn table.dx th:first-child{text-align:left}.pn table.dx tbody th{font-weight:700;white-space:normal;word-break:keep-all}
+.pn table.dx{border-collapse:collapse;width:100%;table-layout:fixed;margin:0 0 8px;font-variant-numeric:tabular-nums}.pn table.dx th,.pn table.dx td{padding:8px 10px;font-size:15px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--bd);background:none;color:var(--ink)}
+.pn table.dx thead th{font-size:12px;font-weight:600;color:var(--mut);padding:4px 10px;border-bottom-color:var(--mut)}.pn table.dx th:first-child{text-align:left;width:36%}.pn table.dx th:nth-child(2){width:13%}.pn table.dx th:nth-child(3){width:15%}.pn table.dx th:nth-child(4){width:16%}.pn table.dx tbody th{font-weight:700;white-space:normal;word-break:keep-all}
 .pn table.dx .nm{display:flex;gap:8px;align-items:baseline}.pn table.dx .nm small{display:block;font-size:12px;font-weight:400;color:var(--mut)}.pn table.dx .nm em{font-style:normal;font-size:12px;font-weight:600;border:1px solid var(--mut);border-radius:999px;padding:0 7px;margin-left:4px;white-space:nowrap}
 .pn table.dx td.rr{font-size:21px;font-weight:700;letter-spacing:-.01em}.pn table.dx td.rr .wm{display:none}.pn table.dx tr.top th,.pn table.dx tr.top td{background:color-mix(in srgb,var(--ink) 5%,var(--bg))}.pn table.dx tbody tr:last-child th,.pn table.dx tbody tr:last-child td{border-bottom:1px solid var(--bd)}
 .dayc svg{display:block;width:100%;height:auto;overflow:visible}.dayc .fg{position:relative}
 .pill{display:inline-block;border-radius:999px;padding:0 8px;font-size:12px;font-weight:600;border:1px solid currentColor}
 .only-s{display:none}
 @media (max-width:700px){.dayc .fg{overflow-x:auto;-webkit-overflow-scrolling:touch}.dayc svg{min-width:700px}.only-s{display:block}}
-@media (max-width:560px){.pn{padding:10px 10px 18px}.dayc{padding:8px 6px 2px}.pn table.dx .wc{display:none}.pn table.dx td.rr .wm{display:block;font-size:12px;font-weight:400;letter-spacing:0}.pn table.dx th,.pn table.dx td{padding:7px 5px;font-size:14px}.pn table.dx thead th{padding:3px 5px}.pn table.dx td.rr{font-size:19px;line-height:1.25}.pn table.dx .nm{gap:5px}}
+@media (max-width:560px){.pn{padding:10px 10px 18px}.dayc{padding:8px 6px 2px}.pn table.dx .wc{display:none}.pn table.dx td.rr .wm{display:block;font-size:12px;font-weight:400;letter-spacing:0}.pn table.dx th,.pn table.dx td{padding:7px 5px;font-size:14px}.pn table.dx thead th{padding:3px 5px}.pn table.dx td.rr{font-size:19px;line-height:1.25}.pn table.dx .nm{gap:5px}.pn table.dx th:first-child{width:39%}.pn table.dx th:nth-child(2){width:16%}.pn table.dx th:nth-child(3){width:19%}.pn table.dx th:nth-child(4){width:26%}}
 /* 날짜 고르는 달력 · 앞뒤 거래일 · 거래 내역의 날짜 단추(2026-12-26 사용자 요청 "달력을 표시해서 보고싶은 날을 골라서") — 칸 모양은 연구소 '실전 기록 달력'(.cal)과 같다 */
 .calnav,.daynav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 2px}.calnav b{font-size:14px;min-width:92px;text-align:center}.daynav{margin-top:12px}.daynav b{font-size:14px;font-variant-numeric:tabular-nums}
 .pn .sw:disabled{opacity:.4;cursor:default}
@@ -83,6 +83,7 @@ th.sk{cursor:pointer;user-select:none}th.sk:hover,th.sk[aria-sort]{color:var(--i
 @media (max-width:700px){.pn table.rt td:first-child{min-width:168px}.pn h3{word-break:keep-all}}
 /* 손실 회피법 조합 순위 · 손실 중 반대 계약 손절(2026-12-27) */
 .pn table.ct td{vertical-align:middle}.pn table.ct .cs{font-size:15px}.pn table.ct td.wrap{min-width:290px;word-break:keep-all;line-height:1.5}.pn .cl{margin:0;padding:0 0 0 15px;text-align:left}.pn .cl li{margin:0}
+.pn table.rm th,.pn table.rm td{padding:5px 4px;font-size:12.5px}.pn table.rm td:first-child{padding-left:8px;min-width:128px;white-space:normal;word-break:keep-all;line-height:1.35}.pn table.rm th:first-child{padding-left:8px}.pn table.rm td:first-child small{display:block;font-size:11.5px}
 @media (max-width:700px){.pn table.ct td.wrap{min-width:210px}}
 /* a10:css:end */
 </style>
@@ -543,16 +544,16 @@ function a10DayFig(tg, d){
         var fm = o.m - 2, fv = f[fm - M0]; if (fv != null) { var tx = x(fm + 1), ty = y2(fv), rt = tx + 9 + 140 < W - R; mk += a10shape('back', tx, ty, 4.5, o.k[3]);
           ref.push({x: tx + (rt ? 9 : -9), y: ty + (rt ? 4 : (d.side > 0 ? 16 : -9)), a: rt ? 'start' : 'end', t: '외국인 ' + a10n(+A10S.back) + '계약 반대'}); } }
       mk += a10shape(o.k[0], px, py, 6, o.k[3]); });
-    outs.push({x: cx, y: cy, t: gl.map(function(o){return o.k[1];}).join('·')});
+    outs.push({x: cx, y: cy, w: (gl.length - 1) * 6.5 + 7, t: gl.map(function(o){return o.k[1];}).join('·')});
   });
   /* 나온 자리 이름표: 위 → 아래 → 오른쪽 → 왼쪽 → 더 위 · 더 아래 차례로, 다른 글자와 겹치지 않는 첫 자리에 적는다 */
   var tw = function(t, fs){ var w = 0; for (var i = 0; i < t.length; i++) w += t.charCodeAt(i) > 0x2000 ? fs : fs * 0.62; return w; };
   var bx4 = function(px, py, a, t, fs){ var w = tw(t, fs), l = a === 'end' ? px - w : a === 'middle' ? px - w / 2 : px; return [l, py - fs, l + w, py + 3]; };
   var used = ref.map(function(r){ return bx4(r.x, r.y, r.a, r.t, 11); });
   used.push(bx4(x(mIn + 0.5) + 9, y1(d.pin) + (d.side > 0 ? 16 : -9), 'start', '매수 ' + a10n(d.pin, dec), 11.5), bx4(x10 + 6, T - 6, 'start', '10:00 외국인 +00,000계약 → 매수', 13.5));
-  outs.forEach(function(o){ used.push([o.x - 7, o.y - 7, o.x + 7, o.y + 7]); });
+  outs.forEach(function(o){ used.push([o.x - o.w, o.y - 7, o.x + o.w, o.y + 7]); });
   outs.forEach(function(o){
-    var c = [[o.x, o.y - 12, 'middle'], [o.x, o.y + 21, 'middle'], [o.x + 14, o.y + 4, 'start'], [o.x - 14, o.y + 4, 'end'], [o.x - 12, o.y - 12, 'end'], [o.x - 12, o.y + 21, 'end'], [o.x, o.y - 28, 'middle'], [o.x, o.y + 37, 'middle'], [o.x - 12, o.y - 28, 'end'], [o.x - 12, o.y + 37, 'end']], pick = null;
+    var c = [[o.x, o.y - 12, 'middle'], [o.x, o.y + 21, 'middle'], [o.x + o.w + 7, o.y + 4, 'start'], [o.x - o.w - 7, o.y + 4, 'end'], [o.x - 12, o.y - 12, 'end'], [o.x - 12, o.y + 21, 'end'], [o.x, o.y - 28, 'middle'], [o.x, o.y + 37, 'middle'], [o.x - 12, o.y - 28, 'end'], [o.x - 12, o.y + 37, 'end']], pick = null;
     for (var i = 0; i < c.length && !pick; i++) { var b = bx4(c[i][0], c[i][1], c[i][2], o.t, 11.5); if (b[0] < L || b[2] > W - 2 || b[1] < 0 || b[3] > P2T - 8) continue;
       if (!used.some(function(u){ return Math.min(u[2], b[2]) - Math.max(u[0], b[0]) > 0 && Math.min(u[3], b[3]) - Math.max(u[1], b[1]) > 0; })) pick = c[i]; }
     if (!pick) pick = c[4]; used.push(bx4(pick[0], pick[1], pick[2], o.t, 11.5));
@@ -693,17 +694,17 @@ function a10rSum(x){ return x && x.n + (x.chg || 0) ? sg(x.sum, 2) + (x.base ? '
 function a10cV(it){ return '<span class="' + (it.verdict === '쓸 만함' ? 'ok' : it.verdict === '미달' ? 'bad' : 'mut') + '">' + esc(it.verdict) + '</span>'; }
 function a10cDays(C, k, rows, name){   /* 날마다 한 일: 줄 = 조합 · 칸 = 날짜 */
   var ds = C.days.filter(function(d){return d.r[k];}).slice(-20), cell = function(z){ return !z ? '<span class="mut">–</span>' : z[0] === '쉼' ? '<span class="mut" title="' + esc(z[3]) + '">쉼</span>' : '<span title="' + esc(z[1] + ' → ' + z[2] + ' · ' + z[3]) + '">' + sg(z[4], 2, '') + '</span>'; };
-  return tbl(['<순위'].concat(ds.map(function(d){return md(d.d);})), [{c: ['<b>기준</b> 종가까지'].concat(ds.map(function(d){return sg(d.b[k][0], 2, '');})), cls: 'lossd'}].concat(rows.map(function(it){ return [name(it)].concat(ds.map(function(d){return cell(d.r[k][it.k]);})); })), 'rd');
+  return tbl(['<순위'].concat(ds.map(function(d){return md(d.d);})), [{c: ['<b>기준</b> 종가까지'].concat(ds.map(function(d){return sg(d.b[k][0], 2, '');})), cls: 'lossd'}].concat(rows.map(function(it){ return [name(it)].concat(ds.map(function(d){return cell(d.r[k][it.k]);})); })), 'rm');
 }
 function a10cHtml(tg){
   var C = A10R && A10R.combo, k = tg.id; if (!C || !C.tg[k]) return '';
   var T = C.tg[k], S = T.study, p = T.base.past, w = T.base.fwd, nd = C.need, fd = md(C.fwd_from), top = T.rows.filter(function(r){return r.kind === 'combo';}), cut = T.rows.filter(function(r){return r.kind !== 'combo';}), pc = function(v){return Math.round(100 * v);};
-  var ls = function(x){ return x.n || x.chg ? x.loss + '번 ' + (x.lsum ? '<span class="dn">' + Number(x.lsum).toFixed(2) + '%</span>' : '0%') : '<span class="mut">–</span>'; }, su = function(x){ return x.n || x.chg ? '<b class="cs">' + sg(x.sum, 2) + '</b>' : '<span class="mut">–</span>'; }, df = function(x){ return x.n || x.chg ? sg(x.ds, 2, '%p') : '<span class="mut">–</span>'; };
-  var h = '<h3>손실 회피법 조합 — 전체 합계가 높은 순 10위까지</h3><p class="mut"><b>' + esc(tg.name) + '</b> · 찾아 둔 손실 회피법(쉬기 · 늦게 들어가기 · 일찍 나오기 · 꺾임 · 외국인 반대 · 손절 · 손실 중 반대 계약 손절)을 모두 섞은 ' + a10n(C.study.combos) + '가지를 ' + md(C.past[0]) + '~' + md(C.past[1]) + ' 거래 ' + p.n + '번에 대 본 순위입니다. 방법이 같은 묶음은 가장 좋은 크기 하나만, 날마다 결과가 똑같은 묶음도 하나만 남겼습니다. 여러 조건이 걸리면 먼저 걸린 것으로 나옵니다.</p>'
-    + tbl(['순위', '<조합!', '전체 합계', '종가까지와 차이', '손실', '가장 나쁜 거래', '거래', fd + '부터 합계', '차이', '<판정'],
-      [{c: ['–', '<b>기준</b> 종가까지 들고 감', su(p), '–', ls(p), sg(p.worst, 2), p.n + '번', su(w), '–', ''], cls: 'lossd'}].concat(top.map(function(it){ var a = it.past, b = it.fwd; return ['<b class="cs">' + it.rank + '</b>', '<ul class="cl">' + it.parts.map(function(q){return '<li>' + esc(q[1]) + '</li>';}).join('') + '</ul>', su(a), df(a), ls(a), sg(a.worst, 2), a.n + '번', su(b), df(b), a10cV(it)]; })), 'ct')
-    + '<p class="rw"><b>아직 거래에 쓰지 않습니다.</b> 지난 ' + S.n + '번에 가장 잘 맞는 것을 골라낸 순위라 좋게 보일 수밖에 없습니다. ① 수급 기록의 날짜를 무작위로 섞고 똑같이 골라도 1위가 이만큼 나온 경우가 <b>' + pc(S.p2) + '%</b>였습니다. ② 하루를 빼고 고른 1위를 그 뺀 날에 대 보면 합계가 <b>' + sg(S.loo, 2) + '</b>로, 그냥 종가까지 들고 간 <b>' + sg(S.loo_base, 2) + '</b>보다 낮았습니다. 그래서 정의를 고정하고 ' + fd + ' 거래부터 날마다 기록만 합니다 — 결과가 바뀐 날 ' + nd.chg + '일 · 거래 ' + nd.n + '번이 쌓였을 때 손실 합계가 줄고 전체 합계가 줄지 않은 것만 「쓸 만함」입니다.</p>'
-    + '<details><summary>날짜별 결과 보기 — 조합 10개</summary><p class="mut sm">숫자는 그날 순수익(%), 「쉼」은 거래하지 않은 날입니다. 칸에 마우스를 올리면 들어간 시각 → 나온 시각과 까닭이 나옵니다.</p>' + a10cDays(C, k, top, function(it){return '<b>' + it.rank + '위</b> <span class="mut sm">' + it.parts.map(function(q){return esc(q[0]);}).join(' + ') + '</span>';}) + '</details>';
+  var ls = function(x){ return x.n || x.chg ? (x.loss ? x.loss + '일 <span class="dn">' + Number(x.lsum).toFixed(2) + '%</span>' : '없음') : '<span class="mut">–</span>'; }, su = function(x){ return x.n || x.chg ? '<b class="cs">' + sg(x.sum, 2) + '</b>' : '<span class="mut">–</span>'; }, df = function(x){ return x.n || x.chg ? sg(x.ds, 2, '%p') : '<span class="mut">–</span>'; };
+  var h = '<h3>손실 회피법 조합 — 전체 합계가 높은 순 10위까지</h3><p class="mut"><b>' + esc(tg.name) + '</b> · 찾아 둔 손실 회피법(쉬기 · 늦게 들어가기 · 일찍 나오기 · 꺾임 · 외국인 반대 · 손절 · 손실 중 반대 계약 손절)을 모두 섞은 ' + a10n(C.study.combos) + '가지를 ' + md(C.past[0]) + '~' + md(C.past[1]) + ' 거래한 ' + p.n + '일에 대 본 순위입니다. 방법이 같은 묶음은 가장 좋은 크기 하나만, 날마다 결과가 똑같은 묶음도 하나만 남겼습니다. 여러 조건이 걸리면 먼저 걸린 것으로 나옵니다. 「우리 쪽」은 그날 들어간 방향입니다(매수한 날은 순매수, 매도한 날은 순매도).</p>'
+    + tbl(['순위', '<조합!', '전체 합계', '종가까지와 차이', '손실', '가장 나쁜 날', '거래한 날', fd + '부터 합계', '차이', '<판정'],
+      [{c: ['–', '<b>기준</b> 종가까지 들고 감', su(p), '–', ls(p), sg(p.worst, 2), p.n + '일', su(w), '–', ''], cls: 'lossd'}].concat(top.map(function(it){ var a = it.past, b = it.fwd; return ['<b class="cs">' + it.rank + '</b>', '<ul class="cl">' + it.parts.map(function(q){return '<li>' + esc(q[1]) + '</li>';}).join('') + '</ul>', su(a), df(a), ls(a), sg(a.worst, 2), a.n + '일', su(b), df(b), a10cV(it)]; })), 'ct')
+    + '<p class="rw"><b>아직 거래에 쓰지 않습니다.</b> 지난 ' + S.n + '일에 가장 잘 맞는 것을 골라낸 순위라 좋게 보일 수밖에 없습니다. ① 수급 기록의 날짜를 무작위로 섞고 똑같이 골라도 1위가 이만큼 나온 경우가 <b>' + pc(S.p2) + '%</b>였습니다. ② 하루를 빼고 고른 1위를 그 뺀 날에 대 보면 합계가 <b>' + sg(S.loo, 2) + '</b>로, 그냥 종가까지 들고 간 <b>' + sg(S.loo_base, 2) + '</b>보다 낮았습니다. 그래서 정의를 고정하고 ' + fd + ' 거래부터 날마다 기록만 합니다 — 결과가 바뀐 날 ' + nd.chg + '일 · 거래 ' + nd.n + '일이 쌓였을 때 손실 합계가 줄고 전체 합계가 줄지 않은 것만 「쓸 만함」입니다.</p>'
+    + '<details><summary>날짜별 결과 보기 — 조합 10개</summary><p class="mut sm">숫자는 그날 순수익(%), 「쉼」은 거래하지 않은 날입니다. 칸에 마우스를 올리면 들어간 시각 → 나온 시각과 까닭이 나옵니다. 쉬1 · 나2 같은 이름의 뜻은 아래 「손실 줄이기 후보」 표에 있습니다.</p>' + a10cDays(C, k, top, function(it){return '<b>' + it.rank + '위</b> <small class="mut">' + it.parts.map(function(q){return esc(q[0]);}).join(' + ') + '</small>';}) + '</details>';
   h += '<h3>손실 중에 반대 계약이 늘면 손절 — 누구의 계약을 볼 때 가장 좋았나</h3><p class="mut">들어간 뒤 손실이 나 있을 때 외국인이 반대로 가거나, 그 물량을 기관·개인이 우리 쪽으로 받으면 바로 나오는 방법입니다. 손절 조건 ' + a10n(C.study.stops) + '가지 가운데 투자자마다 전체 합계가 가장 큰 것 하나씩입니다. 「옆 크기」는 계약 수 · 손실 문턱 · 보는 시간을 한 칸씩 바꿔도 종가까지보다 나쁘지 않았던 수 — 적으면 그 숫자에만 우연히 맞은 것입니다.</p>'
     + tbl(['<누구의 계약', '<손절 조건!', '전체 합계', '차이', '손실', '바뀐 날', '옆 크기', fd + '부터 합계', '차이', '<판정'], cut.map(function(it, i){ var a = it.past, b = it.fwd, nr = S.near[i] || []; return {c: ['<b>' + esc(it.who) + '</b>', esc(it.txt), su(a), df(a), ls(a), a.chg + '일', nr.length ? nr[1] + '/' + nr[0] : '–', su(b), df(b), a10cV(it)], cls: it.kind === 'common' ? 'lossd' : ''}; }), 'ct')
     + '<p class="mut sm">같은 방식으로 날짜를 섞어 골라도 1위 손절이 이만큼 나온 경우가 ' + pc(S.stop_p) + '%였고, 하루를 빼고 고른 1위 손절을 그날에 댄 합계는 ' + sg(S.stop_loo, 2) + '였습니다(종가까지 ' + sg(S.loo_base, 2) + '). 「세 대상 공통」은 코스피200 선물 · 삼성전자 · 주식선물 모두에서 합계가 늘고 손실이 준 조건 가운데 가장 좋았던 것입니다. 계산 ' + esc(C.built) + (C.redo ? ' · 다시 계산하면 달라지는 날 ' + C.redo + '일(기록은 처음 값 그대로)' : '') + '</p>';
