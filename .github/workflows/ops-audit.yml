@@ -26,7 +26,7 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45   # 2026-12-27 업그레이드 요청 U-1227-5: 28일치가 20분에 2초 남기고 끝남(52048896254 — 19분 58초) → 45분
     steps:
       - uses: actions/checkout@v4
         with: {ref: main}
