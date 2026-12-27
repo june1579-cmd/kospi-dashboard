@@ -1,29 +1,27 @@
 {
- "run": "2026-12-25 22:24",
- "tag": "1840",
+ "run": "2026-12-28 08:23",
+ "tag": "0831",
  "kospi_last": "2026-12-24",
  "kofia_last": "2026-12-23",
  "vkospi_last": "2026-12-24",
  "night_last": "2026-12-28",
- "errors": [
-  "수집 실패: pykrx: JSONDecodeError('Expecting value: line 13 column 1 (char 25)')"
- ],
- "data_line": "오류 1건·주의 2건(pykrx 수집, ETF상세_12 수집 등)",
+ "errors": [],
+ "data_line": "정상",
  "health": {
-  "오류": 1,
+  "오류": 0,
   "정정": 0,
-  "주의": 2,
+  "주의": 0,
   "참고": 1,
   "정상": 15
  },
  "files": {
   "ai_feed": {
-   "sha256": "e22b400d08203a860a1d8746793284bdf96673c91fe8d656e21a1769fe410787",
+   "sha256": "39a98475465365ae0a6d4e8a52d4e9a018eb2338954bfaa631b7633ee71c90b4",
    "bytes": 1959,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "67c08dc68c7b83a55df40ad9f385057e74da18c09f9a69eeb08aca65a3830681",
+   "sha256": "4c1ead1d47e23e80ba78f39cf87dc647f4a0f7ad47af71a22cc5a0ee717282e2",
    "bytes": 10172,
    "last_date": "2026-12-24"
   },
@@ -48,7 +46,7 @@
    "last_date": "2026-12-24"
   },
   "am_stats": {
-   "sha256": "f60406740f8d18c70f68aeabbd88f92b66339683e2fe8258822d3381caa792f8",
+   "sha256": "6c608d42ca19b53a52a876b35046e09da4636a3b5bf9420c4843d428cb38af58",
    "bytes": 1263,
    "last_date": "기준일"
   },
@@ -148,8 +146,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "bcaef6e99bdbc390a44c7c8fd262e78bf5c707ff628c9aa103f8ea708609d5de",
-   "bytes": 2878,
+   "sha256": "c1595bb0fed5a133e4e2deb878b055404fc4121e62e6c518965ebd2da4a49d3e",
+   "bytes": 2375,
    "last_date": "ind_lead"
   },
   "ind_now": {
@@ -203,7 +201,7 @@
    "last_date": "2026-12-24"
   },
   "overnight": {
-   "sha256": "22ee9100c0ecdbfabdd105ec9df3b6bbddb133a541980453edab283647daf4ce",
+   "sha256": "70ed73f23242b989fa055bd6dfb42849486dff3d2cdd1b3a25dea498c90fcc1f",
    "bytes": 1184009,
    "last_date": "2026-12-24"
   },
@@ -268,7 +266,7 @@
    "last_date": "2026-12-24"
   },
   "trend_champ_rules": {
-   "sha256": "306c3985c1872b543cf38b3418a61e03215efaa65a242e56c5f8c516e624a26e",
+   "sha256": "30ad6fcc3a112e4f7df4319181d870d3bda9fa717b6472bf8bbb89a317c79aa0",
    "bytes": 5057,
    "last_date": "2026"
   },
