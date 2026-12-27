@@ -2012,7 +2012,7 @@
  },
  {
   "date": "2026-12-18",
-  "built": "2026-12-22 15:45 KST",
+  "built": "2026-12-27 19:52 KST",
   "feeds": {
    "tick": {
     "label": "선물 체결 1초 기록",
@@ -2050,6 +2050,10 @@
       "15": 0.63
      }
     },
+    "gap_stall_n": 0,
+    "gap_stall_total_s": 0,
+    "gap_quiet_n": 0,
+    "gap_stalls": [],
     "late_start": true,
     "early_end": false,
     "flags": [
@@ -2210,40 +2214,34 @@
      "18:00",
      "05:45"
     ],
-    "n": 708,
-    "first": "12-21 18:01:17",
-    "last": "12-22 06:02:00",
+    "n": 710,
+    "first": "12-17 18:01:11",
+    "last": "12-18 06:02:04",
     "step_median_s": 60,
     "gap_over_s": 180,
-    "gap_n": 3,
-    "gap_max_s": 399,
-    "gap_total_s": 831,
-    "gap_known_n": 3,
+    "gap_n": 2,
+    "gap_max_s": 410,
+    "gap_total_s": 656,
+    "gap_known_n": 2,
     "gap_other_n": 0,
     "gap_other_max_s": 0,
     "gap_other_total_s": 0,
     "gaps": [
      {
-      "from": "12-22 05:53:21",
-      "to": "12-22 06:00:00",
-      "sec": 399,
+      "from": "12-18 05:53:12",
+      "to": "12-18 06:00:02",
+      "sec": 410,
       "known": "새벽 교대·마감 단일가"
      },
      {
-      "from": "12-22 05:49:14",
-      "to": "12-22 05:53:21",
-      "sec": 247,
+      "from": "12-18 05:49:06",
+      "to": "12-18 05:53:12",
+      "sec": 246,
       "known": "새벽 교대·마감 단일가"
-     },
-     {
-      "from": "12-21 23:55:05",
-      "to": "12-21 23:58:10",
-      "sec": 185,
-      "known": "밤 실행 교대"
      }
     ],
-    "session": "2026-12-21",
-    "span_min": 720.7,
+    "session": "2026-12-17",
+    "span_min": 720.9,
     "early_end": false,
     "flags": [],
     "state": "이상 없음"
