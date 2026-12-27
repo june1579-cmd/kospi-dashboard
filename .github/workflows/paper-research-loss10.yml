@@ -4,7 +4,7 @@ name: paper-research-loss10
 on:
   push:
     branches: ['paper-research-1227-loss']
-    paths: ['paper/research/loss10_1227.py', 'paper/research/boards_1227.py', '.github/workflows/paper-research-loss10.yml']
+    paths: ['paper/research/loss10_1227.py', 'paper/research/boards_1227.py', 'paper/research/a10r_test_1227.py', 'paper/a10r.py', '.github/workflows/paper-research-loss10.yml']
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -42,6 +42,8 @@ jobs:
           python paper/research/loss10_1227.py --rbars _bars --flow _flow --lead _lead --us _us --deriv _deriv --main . --pdata _pdata --boards /tmp/boards.json --perms 10000 --out /tmp/loss10 2>&1 | tee /tmp/loss10.log
           test "${PIPESTATUS[0]}" = 0
           cp /tmp/boards.json /tmp/loss10/ && cp /tmp/loss10.log /tmp/loss10/ && sha256sum /tmp/loss10/*
+      - name: 기록 모듈(paper/a10r.py) 시험
+        run: python paper/research/a10r_test_1227.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data --lead _lead/bars
       - name: 아무것도 안 바뀌었는지
         run: git status --short -- paper docs | head
       - uses: actions/upload-artifact@v4
