@@ -40,7 +40,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 ops/wake/guard.py || true
+      # 2026-12-27 업그레이드 요청 U-1227-1: 깨우기 중복으로 취소된 실행은 이 단계를 건너뛴다 — 자료 가지가 없는데도 뒤의 always() 단계가 돌아 자료 대조를 빈 값(확인 불가 29)으로 덮어쓰던 것(12/26 10:52)
+      #   → 뒤 네 단계는 이 단계가 된 때만(steps.sd.outcome == 'success'). 시간 제한으로 끊긴 실행은 전처럼 모은 데까지 저장
       - name: 자료 가지(samsung-data) 받기
+        id: sd
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -75,7 +78,7 @@ jobs:
           [ -d _sh/data/short ] && ARGS="$ARGS --short-history _sh/data/short"
           python samsung/daily.py $ARGS
       - name: 급락·급등 공통점(분 단위 사건 분석 — 저장소 자료 가지만 읽음)
-        if: ${{ always() && (github.event.inputs.only == '' || contains(github.event.inputs.only, 'ev')) }}
+        if: ${{ always() && steps.sd.outcome == 'success' && (github.event.inputs.only == '' || contains(github.event.inputs.only, 'ev')) }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,11 +94,11 @@ jobs:
           python samsung/events.py --sd _sd --vp _br/vp-data --reach _br/reach-bars --flow _br/intraday-flow --root . --docs docs/samsung/data
           rm -rf _br
       - name: 자료 대조(서로 다른 출처끼리 맞춰 보기 → verify.json)
-        if: ${{ always() }}
+        if: ${{ always() && steps.sd.outcome == 'success' }}
         continue-on-error: true
         run: python samsung/verify.py --sd _sd --docs docs/samsung/data
       - name: 자료 가지 저장(samsung-data)
-        if: ${{ always() }}
+        if: ${{ always() && steps.sd.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -108,7 +111,7 @@ jobs:
           for i in 1 2 3; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:samsung-data && { echo "올림"; exit 0; } || sleep 8; done
           echo "::warning::samsung-data 가지에 못 올림"
       - name: 웹판 요약 저장(main — docs/samsung/data 의 summary·ev_summary·verify.json)
-        if: ${{ always() }}
+        if: ${{ always() && steps.sd.outcome == 'success' }}
         run: |
           git config user.name dashboard-bot; git config user.email dashboard-bot@users.noreply.github.com
           cp -r docs/samsung/data "$RUNNER_TEMP/samdocs"
