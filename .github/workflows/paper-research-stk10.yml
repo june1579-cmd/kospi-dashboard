@@ -1,0 +1,21 @@
+# 선물 10:00 매매법이 가장 잘 맞는 종목 찾기(2026-12-28 사용자 요청) — 연구 가지 전용. 읽기 권한만: 아무것도 저장·커밋하지 않고 결과는 로그와 artifact 로만 낸다.
+#   비밀값·한국투자·KRX·카카오 호출 없음(저장소에 쌓인 자료와 로그인 없는 공개 시세만 읽음). 자기 줄(concurrency)에서만 돌아 다른 예약과 겹치지 않는다.
+name: paper-research-stk10
+on:
+  push:
+    branches: ['paper-research-1228-stocks']
+    paths: ['paper/research/stk10_probe_1228.py']
+permissions:
+  contents: read
+concurrency:
+  group: paper-research-stk10-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: {TZ: Asia/Seoul}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests==2.34.2
+      - run: python paper/research/stk10_probe_1228.py
