@@ -18,8 +18,34 @@ from paper import agents as A
 from paper import run as R
 
 T0 = '2015-01-02'; CODES = {'K200': '069500', 'INV': '114800'}
-LONG_IDS = ['kospi_q', 'kospi_sig', 'kospi_vrp', 'fpanic', 'reentry', 'trend', 'am', 'lab', 'labx', 'reach_eve', 'reach_pre']      # 같은 대시보드끼리 붙여 둔다(화면 묶음)
+LONG_IDS = ['kospi_q', 'kospi_sig', 'kospi_vrp', 'fpanic', 'reentry', 'trend', 'am', 'lab', 'labx', 'reach_eve', 'reach_pre', 'm_prevbig', 'm_clv']      # 같은 대시보드끼리 붙여 둔다(화면 묶음)
 FIX = dict(t_in=90000, t_out=A.T_OUT, sl=0, veh='etf', exit='15:15 에 팔기')       # 일별 자료로 가릴 수 없는 장중 꼴은 이 값으로 묶는다
+
+
+# ---- 분봉 없이 도는 방향 함수(에이전트에 dir 이 없는 일별 신호 — 연구 R-53, 2026-12-27). X.fd = {날짜: (시가, 고가, 저가, 종가, 전일 대비)} — 최근월 선물 주간(futd_hlc).
+#      에이전트 정의(paper/mined.py)와 같은 규칙을 일별 값으로 다시 적은 것. 월물이 바뀌는 날의 전 거래일 값은 그날 최근월(만기 월물) 것이라 분봉판과 조금 다를 수 있다.
+def _ld_prevbig(X, d, p):
+    pv = X.prev.get(d); x = X.fd.get(pv) if pv else None
+    if not x or x[3] - x[4] <= 0: return 0, ''
+    r = x[4] / (x[3] - x[4]) * 100
+    dn = 1 if r >= p['th'] else -1 if r <= -p['th'] else 0
+    return A.flip(dn, p), f'전 거래일 선물 등락 {r:+.2f}%'
+
+
+def _ld_clv(X, d, p):
+    pv = X.prev.get(d); x = X.fd.get(pv) if pv else None
+    if not x or x[1] <= x[2]: return 0, ''
+    cl = (x[3] - x[2]) / (x[1] - x[2])
+    dn = 1 if cl >= p['cut'] else -1 if cl <= 1 - p['cut'] else 0
+    return A.flip(dn, p), f'전일 종가가 전일 범위의 {cl * 100:.0f}% 자리'
+
+
+LONG_DIR = {'m_prevbig': _ld_prevbig, 'm_clv': _ld_clv}
+
+
+def _fix(a):
+    """이 에이전트의 꼴을 묶는 값 — LONG_DIR 에이전트는 선물 꼴만 있어 거래 수단(veh)으로 거르지 않는다(시험은 똑같이 ETF·선물로 다시 셈)"""
+    return {k: v for k, v in FIX.items() if not (k == 'veh' and a['id'] in LONG_DIR)}
 
 
 class LongData(Data):
@@ -72,6 +98,18 @@ def futd(deriv):
     except Exception: return {}
 
 
+def futd_hlc(deriv):
+    """최근월 선물 주간 일별 (시가, 고가, 저가, 종가, 전일 대비) — LONG_DIR 방향 함수용. 없으면 빈 dict(그 에이전트는 신호 없음 → '30일 미만'). R-53"""
+    try:
+        f = pd.read_csv(os.path.join(deriv, 'fut_front_daily.csv'), dtype=str, encoding='utf-8-sig')
+        num = lambda v: pd.to_numeric(v.astype(str).str.replace(',', ''), errors='coerce')
+        f = f[f['TRD_DD'].astype(str).str.contains('주간')].copy(); f['d'] = f['TRD_DD'].astype(str).str[:10].str.replace('/', '-')
+        for k, c in (('o', 'TDD_OPNPRC'), ('h', 'TDD_HGPRC'), ('l', 'TDD_LWPRC'), ('c', 'TDD_CLSPRC'), ('g', 'CMPPREVDD_PRC')): f[k] = num(f[c])
+        f = f[(f['c'] > 0) & (f['h'] > 0) & (f['l'] > 0)].drop_duplicates('d', keep='first')
+        return {r.d: (float(r.o), float(r.h), float(r.l), float(r.c), float(r.g) if r.g == r.g else 0.0) for r in f.itertuples()}
+    except Exception: return {}
+
+
 def trade_fut(FU, d, dn):
     """같은 날 같은 방향을 선물로(상승 = 매수, 하락 = 매도). 비용 = 수수료 × 2 + 호가 1칸 × 2(잠금 규칙 cost.fut)"""
     x = FU.get(d)
@@ -82,8 +120,9 @@ def trade_fut(FU, d, dn):
 
 def trades_of(X, P, a, p, dates):
     out = []
+    fn = a.get('dir') or LONG_DIR.get(a['id'])
     for d in dates:
-        try: dn = a['dir'](X, d, p)[0]
+        try: dn = fn(X, d, p)[0]
         except Exception: dn = 0
         if dn:
             t = trade(P, d, dn)
@@ -93,12 +132,12 @@ def trades_of(X, P, a, p, dates):
 
 def variants(a):
     """방향을 바꾸는 값만 다른 꼴들(장중 꼴은 FIX 로 묶음)"""
-    seen, out = set(), []
+    seen, out = set(), []; fx = _fix(a)
     for p in A.variants(a):
-        if any(k in p and p[k] != v for k, v in FIX.items()): continue
+        if any(k in p and p[k] != v for k, v in fx.items()): continue
         key = A.pkey(p)
         if key not in seen: seen.add(key); out.append(p)
-    d = dict(a['default']); d.update({k: v for k, v in FIX.items() if k in d})
+    d = dict(a['default']); d.update({k: v for k, v in fx.items() if k in d})
     if A.pkey(d) not in seen: out.insert(0, d)
     return out, d
 
@@ -136,6 +175,7 @@ def main():
             notes.append('장중 도달 확률 판의 긴 재계산을 하지 못함: ' + repr(e)[:120]); print(notes[-1], flush=True)
     cutf = RULES['gate']['select_frac']; out = []
     base = {nm: [t for t in (trade(P, d, dn) for d in dates) if t] for nm, dn in (('long', 1), ('short', -1))}
+    X.fd = futd_hlc(a_.deriv)
     FU = futd(a_.deriv); base_f = {nm: [t for t in (trade_fut(FU, d, dn) for d in dates) if t] for nm, dn in (('long', 1), ('short', -1))}
     print(f'선물 일별 {len(FU)}일(이 가운데 시험 날짜 {sum(1 for d in dates if d in FU)}일)', flush=True)
     for aid in LONG_IDS:
