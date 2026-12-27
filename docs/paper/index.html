@@ -54,12 +54,18 @@ th.sk{cursor:pointer;user-select:none}th.sk:hover,th.sk[aria-sort]{color:var(--i
 .pn .bar label{font-size:12px;color:var(--mut);margin-right:2px}.pn .bar .gp{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-right:10px}
 .mk{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px}
 .k1{color:var(--c1)}.k2{color:var(--c2)}.k3{color:var(--c3)}
-.dayc{border:1px solid var(--bd);border-radius:10px;padding:8px 10px 4px;margin:8px 0}.dayc .hd{display:flex;gap:2px 14px;flex-wrap:wrap;align-items:baseline;font-size:13px;font-variant-numeric:tabular-nums}.dayc .hd b{font-size:14px}
+.dayc{border:1px solid var(--bd);border-radius:10px;padding:10px 12px 4px;margin:8px 0}
+/* 날짜 카드 머리와 나오는 방법 셋의 표(2026-12-27 사용자 요청 "수익률표기 정렬, 시안성 개선") */
+.dayc .dh{display:flex;gap:4px 16px;flex-wrap:wrap;align-items:baseline;font-size:14px;padding:0 40px 8px 2px;font-variant-numeric:tabular-nums}.dayc .dh .dd{font-size:18px}.dayc .dh .pill{font-size:14px;padding:0 12px;align-self:center}
+.pn table.dx{border-collapse:collapse;width:100%;margin:0 0 8px;font-variant-numeric:tabular-nums}.pn table.dx th,.pn table.dx td{padding:8px 10px;font-size:15px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--bd);background:none;color:var(--ink)}
+.pn table.dx thead th{font-size:12px;font-weight:600;color:var(--mut);padding:4px 10px;border-bottom-color:var(--mut)}.pn table.dx th:first-child{text-align:left}.pn table.dx tbody th{font-weight:700;white-space:normal;word-break:keep-all}
+.pn table.dx .nm{display:flex;gap:8px;align-items:baseline}.pn table.dx .nm small{display:block;font-size:12px;font-weight:400;color:var(--mut)}.pn table.dx .nm em{font-style:normal;font-size:12px;font-weight:600;border:1px solid var(--mut);border-radius:999px;padding:0 7px;margin-left:4px;white-space:nowrap}
+.pn table.dx td.rr{font-size:21px;font-weight:700;letter-spacing:-.01em}.pn table.dx td.rr .wm{display:none}.pn table.dx tr.top th,.pn table.dx tr.top td{background:color-mix(in srgb,var(--ink) 5%,var(--bg))}.pn table.dx tbody tr:last-child th,.pn table.dx tbody tr:last-child td{border-bottom:1px solid var(--bd)}
 .dayc svg{display:block;width:100%;height:auto;overflow:visible}.dayc .fg{position:relative}
 .pill{display:inline-block;border-radius:999px;padding:0 8px;font-size:12px;font-weight:600;border:1px solid currentColor}
 .only-s{display:none}
 @media (max-width:700px){.dayc .fg{overflow-x:auto;-webkit-overflow-scrolling:touch}.dayc svg{min-width:700px}.only-s{display:block}}
-@media (max-width:560px){.pn{padding:10px 10px 18px}.dayc{padding:6px 6px 2px}}
+@media (max-width:560px){.pn{padding:10px 10px 18px}.dayc{padding:8px 6px 2px}.pn table.dx .wc{display:none}.pn table.dx td.rr .wm{display:block;font-size:12px;font-weight:400;letter-spacing:0}.pn table.dx th,.pn table.dx td{padding:7px 5px;font-size:14px}.pn table.dx thead th{padding:3px 5px}.pn table.dx td.rr{font-size:19px;line-height:1.25}.pn table.dx .nm{gap:5px}}
 /* 날짜 고르는 달력 · 앞뒤 거래일 · 거래 내역의 날짜 단추(2026-12-26 사용자 요청 "달력을 표시해서 보고싶은 날을 골라서") — 칸 모양은 연구소 '실전 기록 달력'(.cal)과 같다 */
 .calnav,.daynav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 2px}.calnav b{font-size:14px;min-width:92px;text-align:center}.daynav{margin-top:12px}.daynav b{font-size:14px;font-variant-numeric:tabular-nums}
 .pn .sw:disabled{opacity:.4;cursor:default}
@@ -75,6 +81,9 @@ th.sk{cursor:pointer;user-select:none}th.sk:hover,th.sk[aria-sort]{color:var(--i
 .pn tr.lossd td{background:color-mix(in srgb,var(--ink) 6%,var(--bg))}
 .pn table.rt td:first-child{min-width:250px;word-break:keep-all;line-height:1.45}.pn .rw{font-size:13.5px;margin:8px 2px 4px;padding:7px 10px;border:1px dashed var(--bd);border-radius:8px}
 @media (max-width:700px){.pn table.rt td:first-child{min-width:168px}.pn h3{word-break:keep-all}}
+/* 손실 회피법 조합 순위 · 손실 중 반대 계약 손절(2026-12-27) */
+.pn table.ct td{vertical-align:middle}.pn table.ct .cs{font-size:15px}.pn table.ct td.wrap{min-width:290px;word-break:keep-all;line-height:1.5}.pn .cl{margin:0;padding:0 0 0 15px;text-align:left}.pn .cl li{margin:0}
+@media (max-width:700px){.pn table.ct td.wrap{min-width:210px}}
 /* a10:css:end */
 </style>
 </head>
@@ -595,11 +604,19 @@ function a10DayKey(tg, d){
     + '<span class="ki kw">' + a10Ico('back', A10K[2][3], true) + '<span><b>속 빈 네모 = 외국인 반대의 기준</b> — 들어간 뒤 외국인 누적이 가장 ' + (up ? '많았던 때(최고)' : '적었던 때(최저)') + '. 여기서 ' + a10n(+A10S.back) + '계약 ' + (up ? '줄면' : '늘면') + ' 나옵니다. 아래 칸의 작은 ' + a10Ico('back', A10K[2][3]) + ' = 그 신호가 난 자리.</span></span>'
     + (no ? '<span class="ki kw mut">' + no + '</span>' : '') + '</div>';
 }
+/* 날짜 카드 머리(2026-12-27 사용자 요청 "종가까지 1.5%꺽임 외국인 700계약 반대 수익률표기 정렬, 시안성 개선"): 날짜·방향·들어간 값 한 줄 + 나오는 방법 셋을 칸 맞춘 표(방법 · 나온 시각 · 나온 값 · 수익률 · 금액) */
+function a10DayTab(tg, d){
+  var dec = a10dec(tg), rs = A10K.map(function(k){ var e = a10x(d, k[0]); return e ? {k: k, e: e} : null; }).filter(function(o){return o;});
+  var best = Math.max.apply(null, rs.map(function(o){return o.e[2];})), worst = Math.min.apply(null, rs.map(function(o){return o.e[2];})), tell = best - worst > 1e-9;   // 셋의 결과가 다를 때만 '가장 나음'을 단다
+  return '<table class="dx"><thead><tr><th>나오는 방법</th><th>나온 시각</th><th>나온 값</th><th>수익률</th><th class="wc">금액 (' + esc(tg.unit) + ')</th></tr></thead><tbody>' + rs.map(function(o){
+    var e = o.e, top = tell && Math.abs(e[2] - best) < 1e-9, no = o.k[0] !== 'close' && e[4] === 'c';
+    return '<tr' + (top ? ' class="top"' : '') + '><th scope="row"><span class="nm">' + a10sym(o.k) + '<span>' + esc(a10name(o.k[0])) + (top ? ' <em>가장 나음</em>' : '') + (no ? '<small>신호 없음 — 종가에 나옴</small>' : '') + '</span></span></th><td>' + e[0] + '</td><td>' + a10n(e[1], dec) + '</td><td class="rr">' + sg(e[2], 2) + '<small class="wm">' + a10won(e[3]) + '</small></td><td class="wc">' + a10won(e[3]) + '</td></tr>'; }).join('') + '</tbody></table>';
+}
 function a10DayCard(tg, d){
-  var wd = A10WD[new Date(d.d + 'T00:00:00').getDay()], fu = (A10.flow_until || {})[d.d], dec = a10dec(tg);
-  var res = A10K.map(function(k){ var e = a10x(d, k[0]); if (!e) return ''; return '<span>' + a10sym(k) + esc(a10name(k[0])) + ' ' + e[0] + ' · ' + a10n(e[1], dec) + ' · <b>' + sg(e[2], 2) + '</b>' + (k[0] !== 'close' && e[4] === 'c' ? ' <span class="mut sm">(신호 없음 → 종가)</span>' : '') + '</span>'; }).join('');
-  return '<div class="dayc"><div class="hd"><b>' + md(d.d) + ' (' + wd + ')</b><span class="pill ' + (d.side > 0 ? 'up' : 'dn') + '">' + (d.side > 0 ? '매수' : '매도') + '</span><span class="mut">' + (d.live ? '실전' : '등록 전') + '</span><span><b>10:00 외국인 선물</b> ' + a10v10(d) + '</span><span>◆ 들어감 ' + d.tin + ' · ' + a10n(d.pin, dec) + '</span>' + res
-    + (fu && fu < '15:30' ? '<span class="mut sm">외국인 기록이 ' + fu + ' 에 끊김 — 그 뒤 외국인 반대 신호 없음</span>' : '') + '</div>' + a10DayKey(tg, d) + a10DayFig(tg, d) + '</div>';
+  var wd = A10WD[new Date(d.d + 'T00:00:00').getDay()], fu = (A10.flow_until || {})[d.d], v = (A10.vol10 || {})[d.d];
+  return '<div class="dayc"><div class="dh"><b class="dd">' + md(d.d) + ' (' + wd + ')</b><span class="pill ' + (d.side > 0 ? 'up' : 'dn') + '">' + (d.side > 0 ? '매수' : '매도') + '</span><span class="mut">' + (d.live ? '실전' : '등록 전') + '</span><span>◆ 들어감 <b>' + d.tin + '</b> · <b>' + a10n(d.pin, a10dec(tg)) + '</b></span>'
+    + '<span>10:00 외국인 선물 <b>순매수 ' + (d.v0 > 0 ? '+' : '') + a10n(d.v0) + '계약</b> <span class="mut">' + (v ? '(매수 ' + a10n(v[0]) + ' · 매도 ' + a10n(v[1]) + ')' : '') + (d.sub ? ' 5초 기록이 비어 분 기록으로 대신' : '') + '</span></span></div>' + a10DayTab(tg, d)
+    + (fu && fu < '15:30' ? '<p class="mut sm" style="margin:0 2px 6px">외국인 기록이 ' + fu + ' 에 끊김 — 그 뒤에는 외국인 반대 신호가 없습니다.</p>' : '') + a10DayKey(tg, d) + a10DayFig(tg, d) + '</div>';
 }
 function a10Eval(tg, days){
   var st = A10K.map(function(k){return a10stat(days, k[0]);}), n = st[0].n; if (!n) return '<p class="mut">이 구간에는 아직 거래가 없습니다.</p>';
@@ -626,7 +643,7 @@ function a10Eval(tg, days){
 }
 /* ===== 선물 10:00 도움 신호 후보(연구 S-1226H, 2026-12-26 사용자 요청) — 자료: data/a10x.json(창을 열 때 읽음). 판정은 셋을 따로 적는다: 지난 날(이미 본 날) · 긴 이력 · 앞으로 쌓이는 날 ===== */
 var A10X = null;
-var A10XG = ['선물 수급', '현물·프로그램', '체결·호가', '값·거래량', '밤사이', '기존 판', '묶음', '거르기'];
+var A10XG = ['선물 수급', '주식선물·프로그램', '체결·호가', '값·거래량', '밤사이', '기존 판', '묶음', '거르기'];
 function a10xNum(v){ return nn(v) ? '–' : (v > 0 ? '+' : '') + Number(v).toFixed(3); }
 function a10xStat(s){ return !s || !s.n ? '<span class="mut">–</span>' : s.hit + '/' + s.n + ' <span class="mut sm">(' + Math.round(100 * s.hit / s.n) + '%)</span> ' + sg(s.mean, 3); }
 function a10xV(t){ return '<span class="' + (/통과|좋음/.test(t) ? 'ok' : /미달/.test(t) ? 'bad' : 'mut') + '">' + esc(t) + '</span>'; }
@@ -672,6 +689,26 @@ function a10rCell(e, tg, b){   /* 하루 × 후보 한 칸: 한 일 + 종가까�
 }
 function a10rStat(x, b){ return x && x.n + (x.chg || 0) ? (x.lsum ? '<span class="dn">' + Number(x.lsum).toFixed(2) + '%</span>' : '0%') + ' <span class="mut sm">' + x.loss + '일</span>' : '<span class="mut">–</span>'; }
 function a10rSum(x){ return x && x.n + (x.chg || 0) ? sg(x.sum, 2) + (x.base ? ' <span class="mut sm">(' + (Math.abs(x.ds) < 0.005 ? '0.00' : (x.ds > 0 ? '+' : '') + Number(x.ds).toFixed(2)) + ')</span>' : '') : '<span class="mut">–</span>'; }
+/* 손실 회피법 조합 10위까지 · 손실 중 반대 계약 손절(연구 S-1227M, 2026-12-27 사용자 요청 "손실이 나고 있는 상태에서 반대 계약 증가시 손절 최고조건 · 모든 손실회피법을 조합해서 전체합계가 가장높은 순으로 10위까지") — 자료: data/a10r.json 의 combo(paper/a10c.py). 기록만 하고 판정은 앞으로 쌓이는 날로만 */
+function a10cV(it){ return '<span class="' + (it.verdict === '쓸 만함' ? 'ok' : it.verdict === '미달' ? 'bad' : 'mut') + '">' + esc(it.verdict) + '</span>'; }
+function a10cDays(C, k, rows, name){   /* 날마다 한 일: 줄 = 조합 · 칸 = 날짜 */
+  var ds = C.days.filter(function(d){return d.r[k];}).slice(-20), cell = function(z){ return !z ? '<span class="mut">–</span>' : z[0] === '쉼' ? '<span class="mut" title="' + esc(z[3]) + '">쉼</span>' : '<span title="' + esc(z[1] + ' → ' + z[2] + ' · ' + z[3]) + '">' + sg(z[4], 2, '') + '</span>'; };
+  return tbl(['<순위'].concat(ds.map(function(d){return md(d.d);})), [{c: ['<b>기준</b> 종가까지'].concat(ds.map(function(d){return sg(d.b[k][0], 2, '');})), cls: 'lossd'}].concat(rows.map(function(it){ return [name(it)].concat(ds.map(function(d){return cell(d.r[k][it.k]);})); })), 'rd');
+}
+function a10cHtml(tg){
+  var C = A10R && A10R.combo, k = tg.id; if (!C || !C.tg[k]) return '';
+  var T = C.tg[k], S = T.study, p = T.base.past, w = T.base.fwd, nd = C.need, fd = md(C.fwd_from), top = T.rows.filter(function(r){return r.kind === 'combo';}), cut = T.rows.filter(function(r){return r.kind !== 'combo';}), pc = function(v){return Math.round(100 * v);};
+  var ls = function(x){ return x.n || x.chg ? x.loss + '번 ' + (x.lsum ? '<span class="dn">' + Number(x.lsum).toFixed(2) + '%</span>' : '0%') : '<span class="mut">–</span>'; }, su = function(x){ return x.n || x.chg ? '<b class="cs">' + sg(x.sum, 2) + '</b>' : '<span class="mut">–</span>'; }, df = function(x){ return x.n || x.chg ? sg(x.ds, 2, '%p') : '<span class="mut">–</span>'; };
+  var h = '<h3>손실 회피법 조합 — 전체 합계가 높은 순 10위까지</h3><p class="mut"><b>' + esc(tg.name) + '</b> · 찾아 둔 손실 회피법(쉬기 · 늦게 들어가기 · 일찍 나오기 · 꺾임 · 외국인 반대 · 손절 · 손실 중 반대 계약 손절)을 모두 섞은 ' + a10n(C.study.combos) + '가지를 ' + md(C.past[0]) + '~' + md(C.past[1]) + ' 거래 ' + p.n + '번에 대 본 순위입니다. 방법이 같은 묶음은 가장 좋은 크기 하나만, 날마다 결과가 똑같은 묶음도 하나만 남겼습니다. 여러 조건이 걸리면 먼저 걸린 것으로 나옵니다.</p>'
+    + tbl(['순위', '<조합!', '전체 합계', '종가까지와 차이', '손실', '가장 나쁜 거래', '거래', fd + '부터 합계', '차이', '<판정'],
+      [{c: ['–', '<b>기준</b> 종가까지 들고 감', su(p), '–', ls(p), sg(p.worst, 2), p.n + '번', su(w), '–', ''], cls: 'lossd'}].concat(top.map(function(it){ var a = it.past, b = it.fwd; return ['<b class="cs">' + it.rank + '</b>', '<ul class="cl">' + it.parts.map(function(q){return '<li>' + esc(q[1]) + '</li>';}).join('') + '</ul>', su(a), df(a), ls(a), sg(a.worst, 2), a.n + '번', su(b), df(b), a10cV(it)]; })), 'ct')
+    + '<p class="rw"><b>아직 거래에 쓰지 않습니다.</b> 지난 ' + S.n + '번에 가장 잘 맞는 것을 골라낸 순위라 좋게 보일 수밖에 없습니다. ① 수급 기록의 날짜를 무작위로 섞고 똑같이 골라도 1위가 이만큼 나온 경우가 <b>' + pc(S.p2) + '%</b>였습니다. ② 하루를 빼고 고른 1위를 그 뺀 날에 대 보면 합계가 <b>' + sg(S.loo, 2) + '</b>로, 그냥 종가까지 들고 간 <b>' + sg(S.loo_base, 2) + '</b>보다 낮았습니다. 그래서 정의를 고정하고 ' + fd + ' 거래부터 날마다 기록만 합니다 — 결과가 바뀐 날 ' + nd.chg + '일 · 거래 ' + nd.n + '번이 쌓였을 때 손실 합계가 줄고 전체 합계가 줄지 않은 것만 「쓸 만함」입니다.</p>'
+    + '<details><summary>날짜별 결과 보기 — 조합 10개</summary><p class="mut sm">숫자는 그날 순수익(%), 「쉼」은 거래하지 않은 날입니다. 칸에 마우스를 올리면 들어간 시각 → 나온 시각과 까닭이 나옵니다.</p>' + a10cDays(C, k, top, function(it){return '<b>' + it.rank + '위</b> <span class="mut sm">' + it.parts.map(function(q){return esc(q[0]);}).join(' + ') + '</span>';}) + '</details>';
+  h += '<h3>손실 중에 반대 계약이 늘면 손절 — 누구의 계약을 볼 때 가장 좋았나</h3><p class="mut">들어간 뒤 손실이 나 있을 때 외국인이 반대로 가거나, 그 물량을 기관·개인이 우리 쪽으로 받으면 바로 나오는 방법입니다. 손절 조건 ' + a10n(C.study.stops) + '가지 가운데 투자자마다 전체 합계가 가장 큰 것 하나씩입니다. 「옆 크기」는 계약 수 · 손실 문턱 · 보는 시간을 한 칸씩 바꿔도 종가까지보다 나쁘지 않았던 수 — 적으면 그 숫자에만 우연히 맞은 것입니다.</p>'
+    + tbl(['<누구의 계약', '<손절 조건!', '전체 합계', '차이', '손실', '바뀐 날', '옆 크기', fd + '부터 합계', '차이', '<판정'], cut.map(function(it, i){ var a = it.past, b = it.fwd, nr = S.near[i] || []; return {c: ['<b>' + esc(it.who) + '</b>', esc(it.txt), su(a), df(a), ls(a), a.chg + '일', nr.length ? nr[1] + '/' + nr[0] : '–', su(b), df(b), a10cV(it)], cls: it.kind === 'common' ? 'lossd' : ''}; }), 'ct')
+    + '<p class="mut sm">같은 방식으로 날짜를 섞어 골라도 1위 손절이 이만큼 나온 경우가 ' + pc(S.stop_p) + '%였고, 하루를 빼고 고른 1위 손절을 그날에 댄 합계는 ' + sg(S.stop_loo, 2) + '였습니다(종가까지 ' + sg(S.loo_base, 2) + '). 「세 대상 공통」은 코스피200 선물 · 삼성전자 · 주식선물 모두에서 합계가 늘고 손실이 준 조건 가운데 가장 좋았던 것입니다. 계산 ' + esc(C.built) + (C.redo ? ' · 다시 계산하면 달라지는 날 ' + C.redo + '일(기록은 처음 값 그대로)' : '') + '</p>';
+  return h;
+}
 function a10rHtml(tg){
   var hd = '<h3>손실 줄이기 후보 — 그날 쉬기 · 일찍 나오기 · 늦게 들어가기</h3>';
   if (!A10R || !A10R.cands) return hd + '<p class="mut">자료를 읽는 중이거나 아직 계산 전입니다(다음 계산 뒤에 보입니다).</p>';
@@ -720,7 +757,7 @@ function a10Render(){
     + (sel ? dnav + a10DayCard(tg, sel) : '<p class="mut">이 구간에는 거래가 없습니다.</p>')
     + '<h3>거래 내역</h3><p class="mut sm">날짜를 누르면 위 달력에서 그날이 골라지고 그래프가 나옵니다.</p>' + (trows.length ? tbl(['<날짜', '구분', '10:00 외국인(계약)', '방향', '들어간 값', '종가까지', '꺾임(' + A10S.pull + '%)', '외국인 반대(' + a10n(+A10S.back) + '계약)'], trows) : '<p class="mut">거래가 없습니다.</p>')
     + (led.length ? '<h3>실전 장부(정식 기록)</h3><p class="mut sm">연구소 장부에 실제로 적힌 줄입니다 — 에이전트마다 그때 쓰던 크기로 한 줄씩.</p>' + tbl(['<날짜', '<에이전트', '방향', '들어감', '나옴', '순수익', '<그때 설정'], led.map(function(r){ return [md(r[0]), esc(nameOf[r[1]] || r[1]), r[2] > 0 ? '매수' : '매도', a10hm(Math.floor(r[3] / 10000) * 60 + Math.floor(r[3] / 100) % 100) + ' · ' + a10n(r[4], dec), a10hm(Math.floor(r[5] / 10000) * 60 + Math.floor(r[5] / 100) % 100) + ' · ' + a10n(r[6], dec), sg(r[7], 2), esc(r[8] || '')]; })) : '')
-    + cfh + a10rHtml(tg) + a10xHtml() + '<h3>읽을 때 주의</h3>' + (A10.notes || []).map(function(s){return '<div class="note">' + esc(a10txt(s)) + '</div>';}).join('')
+    + cfh + a10cHtml(tg) + a10rHtml(tg) + a10xHtml() + '<h3>읽을 때 주의</h3>' + (A10.notes || []).map(function(s){return '<div class="note">' + esc(a10txt(s)) + '</div>';}).join('')
     + '<p class="mut sm">계산 ' + esc(A10.built) + ' · 마지막 거래일 ' + esc(A10.last) + ' · 모의 거래 결과이며 투자 권유가 아닙니다.</p>';
   ov.scrollTop = keep; a10Wire();
 }

@@ -887,7 +887,7 @@ def main():
                                 if v is not None: ser.setdefault(c_, np.full(N, np.nan))[m] = v
                 take(p, ['f_frgn_ntby_qty']); take(p[:-4] + '_prog.csv', ['nabt_smtn_ntby_tr_pbmn', 'arbt_smtn_ntby_tr_pbmn']); take(p[:-4] + '_x.csv', ['s_frgn_ntby_tr_pbmn', 'fut_oi'])
                 if ser: fl[d] = {c_: ffill(v[None, :])[0] for c_, v in ser.items()}
-            items = [('f_frgn_ntby_qty', '외국인 코스피200 선물 순매수 변화(계약)'), ('nabt_smtn_ntby_tr_pbmn', '프로그램 비차익 순매수 변화(백만원)'), ('arbt_smtn_ntby_tr_pbmn', '프로그램 차익 순매수 변화(백만원)'), ('s_frgn_ntby_tr_pbmn', '코스피 현물 외국인 순매수 변화(백만원)')]
+            items = [('f_frgn_ntby_qty', '외국인 코스피200 선물 순매수 변화(계약)'), ('nabt_smtn_ntby_tr_pbmn', '프로그램 비차익 순매수 변화(백만원)'), ('arbt_smtn_ntby_tr_pbmn', '프로그램 차익 순매수 변화(백만원)'), ('s_frgn_ntby_tr_pbmn', '주식선물(시장 전체) 외국인 순매수 변화(백만원)')]
             out = {'days': len(fl), 'from': min(fl) if fl else None, 'to': max(fl) if fl else None, 'rows': []}
             for nm in ('dn', 'up'):
                 evs = [(k, s, j, e) for k, s, j, e in EV['B'][nm] if DAYS[k] in fl]

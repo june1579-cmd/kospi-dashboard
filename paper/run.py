@@ -608,7 +608,7 @@ def main():
              '통합 명단·AI 경고판 에이전트는 전날 저녁 값만 쓴다. 지난 날은 저장소 이력에 남은 그날 아침 8시 전 파일로 되살렸다(지금 값으로 대신하지 않는다).',
              '저녁 테마 에이전트는 저녁 테마 기록이 있는 날(실시간 수집을 시작한 2026-12-03 부터)만 계산한다. 종목 값은 KRX+NXT 통합 1분봉이다.',
              '테마 강세 에이전트의 테마 구성·시가총액은 지금 지도(theme/data/themes.json)를 지난 날에도 그대로 쓴다.',
-             '2026-12-07 에 등록한 에이전트(값 흐름·외국인 투매·재진입·애프터마켓·연구소 다른 조합·프로그램·현물 투자자·선물 개인·장중 판·옵션)는 지난 날을 본 뒤 만든 것이다. 지난 성적은 참고 값이고, 통과에는 등록 다음 거래일부터의 실전 확인(10거래일 이상 · 5건 이상 · 합계 0 초과)이 더 필요하다.',
+             '2026-12-07 에 등록한 에이전트(값 흐름·외국인 투매·재진입·애프터마켓·연구소 다른 조합·프로그램·주식선물 투자자·선물 개인·장중 판·옵션)는 지난 날을 본 뒤 만든 것이다. 지난 성적은 참고 값이고, 통과에는 등록 다음 거래일부터의 실전 확인(10거래일 이상 · 5건 이상 · 합계 0 초과)이 더 필요하다.',
              '2026-12-10 에 등록한 큰 흐름 따라 거래·큰 흐름 따라 에이전트 고르기도 지난 1년·12년 자료를 본 뒤 만든 것이다(사용자 요청 분석). 큰 흐름 상태는 전 거래일 종가까지의 값(docs/data/combo.csv)만 쓰고, 에이전트 고르기는 그달 첫날 전의 성적만 본다. 실전 확인은 2026-12-11 부터다.',
              '2026-12-11 에 등록한 야간선물 매수 날 3종목(R-34)은 지난 1년 분봉을 본 뒤 고른 종목이다(사용자 요청 분석). 지난 날 성적은 고른 기간이라 좋게 나오게 되어 있어 참고 값이고, 판정은 등록 다음 거래일부터의 실전으로만 한다. 큰 흐름 따라 에이전트 고르기의 후보에서도 뺀다.',
              '2026-12-26 에 등록한 패턴 탐색 10개(S-1226P, 사용자 요청 "매수·매도 조건 패턴 10가지")는 지난 1년 분봉으로 가설 31개(꼴 514가지)를 시험한 뒤 고른 것이다. 지난 성적은 고른 기간이 섞여 있어 참고 값이고(31개를 함께 시험한 보정 값 q 는 가장 좋은 것도 0.39), 판정은 등록 다음 거래일(2026-12-28)부터의 실전으로만 한다. 큰 흐름 따라 에이전트 고르기의 후보에서도 뺀다.',
@@ -651,6 +651,14 @@ def main():
         for ln_ in a10r.summary(a10r_doc): print(ln_, flush=True)
     except Exception as e:
         a10r_doc = a10r_state = None; print('10시 손실 줄이기 후보 건너뜀:', repr(e)[:300], flush=True)
+    try:                                                     # 손실 회피법 조합 10위까지 · 손실 중 반대 계약 손절 기록(연구 S-1227M, 2026-12-27 사용자 요청) — 창 자료는 a10r.json 의 combo 에 함께 담는다. 여기서 틀려도 위 후보 기록과 본 계산은 그대로 간다
+        from paper import a10c
+        a10c_doc, a10c_state = a10c.build(X, dates, now, jload(os.path.join(ST, 'a10c.json'), {}))
+        print(f"10시 손실 회피법 조합: 날 수 {a10c_doc['n']} · 다시 계산하면 달라지는 날 {a10c_doc['redo']}", flush=True)
+        for ln_ in a10c.summary(a10c_doc): print(ln_, flush=True)
+    except Exception as e:
+        a10c_doc = (jload(os.path.join(a_.out, 'a10r.json'), {}) or {}).get('combo'); a10c_state = None; print('10시 손실 회피법 조합 건너뜀(화면에는 앞 계산을 그대로 둠):', repr(e)[:300], flush=True)
+    if a10r_doc is not None and a10c_doc: a10r_doc['combo'] = a10c_doc
     def a10r_save(folder, tail='', st=None):
         if a10r_doc is None: return
         json.dump(a10r_doc, open(os.path.join(folder, f'a10r{tail}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
@@ -676,6 +684,9 @@ def main():
     except Exception as e: print('10시 도움 신호 후보 저장 실패:', repr(e)[:200], flush=True)
     try: a10r_save(a_.out, st=ST)                           # 선물 10:00 손실 줄이기 후보(a10r.json) + 기록(paper/state/a10r.json)
     except Exception as e: print('10시 손실 줄이기 후보 저장 실패:', repr(e)[:200], flush=True)
+    try:
+        if a10c_state is not None: jsave(os.path.join(ST, 'a10c.json'), a10c_state)      # 손실 회피법 조합의 12-28 부터 날마다 기록(한 번 적으면 고치지 않음)
+    except Exception as e: print('10시 손실 회피법 조합 기록 저장 실패:', repr(e)[:200], flush=True)
     write_live(live); open(sha_p, 'w').write(sha_of() + '\n')
     if live_o or os.path.exists(LIVE_OPT): write_live(live_o, LIVE_OPT, OPT_COLS); open(sha_po, 'w').write(sha_of(LIVE_OPT) + '\n')
     jsave(os.path.join(ST, 'registry.json'), reg); jsave(os.path.join(ST, 'hist_mid.json'), {k: X.mid[k] for k in sorted(X.mid)[-400:]})

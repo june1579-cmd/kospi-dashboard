@@ -381,7 +381,8 @@ def labx_dir(X, d, p):
     return (flip(1, p), f"연구소 통과 조합 {n}개가 보유 기간") if n >= p['n'] else (0, None)
 
 
-# ---------------------------------------------------------------- 돈의 흐름: 장중 프로그램 매매 · 현물 투자자별 · 선물 개인
+# ---------------------------------------------------------------- 돈의 흐름: 장중 프로그램 매매 · 주식선물 투자자별 · 선물 개인
+#   '_x' 파일의 s_* 칸 = 한국투자 시장 코드 999·S001 = 주식선물 시장 전체(코스피 현물이 아님 — 2026-12-27 확인: _money 의 코스피 현물과 크기·부호가 다르고 셋을 더하면 0 에 가까움). 이름만 고쳤고 계산은 그대로다.
 def _flow_dir(suffix, cols, scale, unit, label):
     def f(X, d, p):
         fl = X.flowx(d, suffix, cols[p['who']] if isinstance(cols, dict) else cols)
@@ -400,7 +401,7 @@ def _flow_dir(suffix, cols, scale, unit, label):
 
 
 prog_dir = _flow_dir('_prog', {'비차익': 'nabt_smtn_ntby_tr_pbmn', '전체': 'whol_smtn_ntby_tr_pbmn'}, 100.0, '억', '프로그램 순매수')
-spot_dir = _flow_dir('_x', {'외국인': 's_frgn_ntby_tr_pbmn', '기관': 's_orgn_ntby_tr_pbmn', '개인': 's_prsn_ntby_tr_pbmn'}, 100.0, '억', '현물 순매수')
+spot_dir = _flow_dir('_x', {'외국인': 's_frgn_ntby_tr_pbmn', '기관': 's_orgn_ntby_tr_pbmn', '개인': 's_prsn_ntby_tr_pbmn'}, 100.0, '억', '주식선물 순매수')
 ind_dir = _flow_dir('', 'f_prsn_ntby_qty', 1.0, '계약', '선물 개인 순매수')
 
 
@@ -654,8 +655,8 @@ AGENTS = [
          desc='그 시각까지 프로그램(비차익 또는 전체) 누적 순매수 금액(또는 30분 변화)이 클 때 그 방향으로 들어간다. 실시간 기록이 있는 날만 계산한다.',
          default=G(who='비차익', kind='누적', th=2000, t_in=100000, veh='fut', sl=0, mode='순방향'),
          grid=G(who=['비차익', '전체'], kind=['누적', '30분 변화'], th=[500, 2000, 5000], t_in=[93000, 100000, 110000, 130000, 140000], veh=['lev', 'fut'], sl=[0, 1.5], mode=MODE)),
-    dict(id='spot', board='돈의 흐름', name='장중 현물 투자자별', time='장중', dir=spot_dir, plans=_flow_plans(spot_dir), known=lambda p: hms(sec(p['t_in']) + 60),
-         desc='그 시각까지 코스피 현물의 외국인·기관·개인 누적 순매수 금액(또는 30분 변화)이 클 때 그 방향(역방향은 거꾸로)으로 들어간다. 실시간 기록이 있는 날만 계산한다.',
+    dict(id='spot', board='돈의 흐름', name='장중 주식선물 투자자별', time='장중', dir=spot_dir, plans=_flow_plans(spot_dir), known=lambda p: hms(sec(p['t_in']) + 60),
+         desc='그 시각까지 주식선물(시장 전체)의 외국인·기관·개인 누적 순매수 금액(또는 30분 변화)이 클 때 그 방향(역방향은 거꾸로)으로 들어간다. 실시간 기록이 있는 날만 계산한다.',
          default=G(who='외국인', kind='누적', th=1500, t_in=100000, veh='fut', sl=0, mode='순방향'),
          grid=G(who=['외국인', '기관', '개인'], kind=['누적', '30분 변화'], th=[500, 1500, 4000], t_in=[93000, 100000, 110000, 130000, 140000], veh=['lev', 'fut'], sl=[0, 1.5], mode=MODE)),
     dict(id='money_ind', board='돈의 흐름', name='장중 선물 개인 수급', time='장중', dir=ind_dir, plans=_flow_plans(ind_dir), known=lambda p: hms(sec(p['t_in']) + 60),

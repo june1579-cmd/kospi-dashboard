@@ -211,7 +211,7 @@ def f10_col(dates):
 
 
 def flow_cols(dates, featf=None):
-    """쌓는 자료(reach/exp_feat.py 의 표)에서 실험이 쓰는 값으로: ff{T} = 선물 외국인 누적 순매수의 부호 · sx{T} = 현물 외국인+기관 누적 순매수 대금의 부호
+    """쌓는 자료(reach/exp_feat.py 의 표)에서 실험이 쓰는 값으로: ff{T} = 선물 외국인 누적 순매수의 부호 · sx{T} = 주식선물 외국인+기관 누적 순매수 대금의 부호
     · pn{T} = 프로그램 비차익 누적 순매수 대금의 부호 · us30{T} = 미국 주간거래(QQQ·SPY) 직전 30분 등락(%). 0 이거나 값이 없으면 빈칸."""
     f = pd.read_csv(featf or FEATF, dtype={'date': str}).drop_duplicates('date', keep='last').set_index('date').reindex(dates); o = {}
     sgn = lambda v: np.where(v.isna() | (v == 0), np.nan, np.sign(v))
@@ -281,8 +281,8 @@ REG = [
          live='10:00 신호 값은 실시간 수급 기록에 이미 있음'),
     dict(id='x_ff', grp='개장 뒤', name="그 시각 외국인 선물 누적 부호 — '10:00 기준'을 13:00·14:50판으로 넓힘", scopes=('late',), kind='acc', mu=lambda k, I, T: [f'ff{T}'],
          why="10:00 기준이 통하면 같은 값을 13:00·14:50 에 다시 읽어 남은 장의 방향에도 쓸 수 있는지 봄(그 시각 앞의 마지막 값, 2분 넘게 끊긴 날은 뺌 — 10:00 기준과 같은 식).", live='실시간 수급 기록에 이미 있음'),
-    dict(id='x_sflow', grp='개장 뒤', name='그 시각 현물 외국인+기관 누적 순매수 부호', scopes=('mid',), kind='acc', mu=lambda k, I, T: [f'sx{T}'],
-         why='현물에서 외국인과 기관이 함께 사는(파는) 날은 개인이 받는 날 — 그 부호가 남은 장의 방향을 말해 주는지 봄. 선물 수급과 다른 정보인지도 함께.', live='실시간 수급 기록에 이미 있음'),
+    dict(id='x_sflow', grp='개장 뒤', name='그 시각 주식선물 외국인+기관 누적 순매수 부호', scopes=('mid',), kind='acc', mu=lambda k, I, T: [f'sx{T}'],
+         why='주식선물에서 외국인과 기관이 함께 사는(파는) 날은 개인이 받는 날 — 그 부호가 남은 장의 방향을 말해 주는지 봄. 선물 수급과 다른 정보인지도 함께.', live='실시간 수급 기록에 이미 있음'),
     dict(id='x_prog', grp='개장 뒤', name='그 시각 프로그램 비차익 누적 순매수 부호', scopes=('mid',), kind='acc', mu=lambda k, I, T: [f'pn{T}'],
          why='비차익 프로그램은 바스켓으로 지수를 사고파는 큰손의 주문 — 누적 부호가 남은 장의 방향과 같은지 봄.', live='실시간 수급 기록에 이미 있음(약 35초 간격)'),
     dict(id='x_usmin', grp='개장 뒤', name='미국 주간거래(QQQ·SPY) 직전 30분 등락', scopes=('late',), kind='acc', mu=lambda k, I, T: [f'us30{T}'],

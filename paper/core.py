@@ -400,7 +400,7 @@ class Data:
         return len(ks)
 
     def flowx(s, d, suffix, col):
-        """돈의 흐름 실시간 기록의 다른 칸: suffix '' = 선물 투자자별(계약) · '_x' = 현물 투자자별(백만원) · '_prog' = 프로그램 매매(백만원) → (하루 중 초, 값)"""
+        """돈의 흐름 실시간 기록의 다른 칸: suffix '' = 선물 투자자별(계약) · '_x' = 주식선물 시장 전체의 투자자별(백만원 — 코스피 현물이 아님) · '_prog' = 프로그램 매매(백만원) → (하루 중 초, 값)"""
         key = (d, suffix, col)
         if key in s._flowx: return s._flowx[key]
         r = None
