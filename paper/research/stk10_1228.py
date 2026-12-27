@@ -3,6 +3,7 @@ import argparse, glob, itertools, json, os, random, re, sys, time
 from multiprocessing import Pool
 import numpy as np, pandas as pd
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, ROOT)
+NC, NK = 18, 43                                            # 서로 다른 반대 계약 손절 18개(세 대상의 7개씩과 공통 가운데 겹치는 것은 하나로) · 조건 칸 수
 G0, NG, KC = 600, 320, 640                                  # 분 눈금 600(10:00)~919(15:19) · 종가의 열쇠
 TIN = [601, 606, 611, 616]; PULL = [.5, .7, 1., 1.5, 2.]; BACK = [300, 500, 700, 1000]; STOPS = [.3, .4, .5, .6, .7, .8, 1., 1.2, 1.3, 1.5, 2.]
 OUT4 = ['나1', '나2', '나3', '나4']; RESTS = ['쉬1', '쉬2', '쉬3', '쉬4']; LATES = ['늦1', '늦2', '늦3', '늦4']; LNO = {'늦1': 1, '늦2': 2, '늦3': 1, '늦4': 3}
@@ -17,7 +18,7 @@ def tick(p, etf):
 
 def events(o, h, l, c, close, last, s, fx, etf):
     """하루 · 여러 종목(n): 들어가는 시각 넷마다 조건이 걸린 열쇠(분 × 2 + 봉 안 1)와 비용 전 손익(호가 한 칸씩 불리하게). fx = 그날 수급이 알려 주는 것"""
-    n = len(close); ix = np.arange(n); K = np.full((n, 4, 47), KC, np.int16); V = np.zeros((n, 4, 47))
+    n = len(close); ix = np.arange(n); K = np.full((n, 4, NK), KC, np.int16); V = np.zeros((n, 4, NK))
     for ei, m_in in enumerate(TIN):
         e = m_in - G0; raw = o[:, e]; ein = raw + s * tick(raw, etf); gr = lambda x: s * ((x - s * tick(x, etf)) / ein - 1) * 100; gc = gr(close); V[:, ei, :] = gc[:, None]
         def put(k, g, px=None, odd=False):                  # g = 나오는 분(눈금) — 받은 값의 끝을 넘으면 종가
@@ -44,19 +45,19 @@ def events(o, h, l, c, close, last, s, fx, etf):
 
 
 def grid(k, v):
-    """한 종목 · 들어가는 시각 하나: k · v (47, D) → 나오는 조합 132,480가지의 날마다 손익 (조합, D)"""
+    """한 종목 · 들어가는 시각 하나: k · v (NK, D) → 나오는 조합 109,440가지의 날마다 손익 (조합, D)"""
     base = (k[0], v[0]); a, b = [], []
     for sub in O16:
         q, r = base
         for x in sub: i = 1 + OUT4.index(x); t = k[i] < q; q, r = np.where(t, k[i], q), np.where(t, v[i], r)
         a.append(q); b.append(r)
     q, r = np.array(a), np.array(b, np.float32)
-    for lo, hi in ((5, 10), (10, 14), (14, 25), (25, 47)):
+    for lo, hi in ((5, 10), (10, 14), (14, 25), (25, NK)):
         kk = np.vstack([base[0][None], k[lo:hi]]); vv = np.vstack([base[1][None], v[lo:hi]]).astype(np.float32); t = kk[None] < q[:, None]; r = np.where(t, vv[None], r[:, None]).reshape(-1, k.shape[1]); q = np.where(t, kk[None], q[:, None]).reshape(-1, k.shape[1])
     return r
 
 
-DIM = (16, 6, 5, 12, 23)
+DIM = (16, 6, 5, 12, 1 + NC)
 def gname(i): return np.unravel_index(i, DIM)
 PEN = np.zeros(int(np.prod(DIM)), np.float32)
 for _i in range(len(PEN)):
@@ -100,7 +101,7 @@ def main():
     CD = [];
     for c in sum((C.CUTS[t] for t in ('fut', 'sam', 'sf')), []) + [C.COMMON]:
         if c not in CD: CD.append(c)
-    assert len(CD) == 22, len(CD); J, FX, FLAG = {}, {}, {}
+    assert len(CD) == NC, len(CD); J, FX, FLAG = {}, {}, {}
     def ok_of(j, c):
         x = j.mins(c['src']); ok = np.zeros(NG + 20, bool)
         if x is None: return ok
@@ -123,7 +124,7 @@ def main():
         return e, g, LM[e].index(L16.index(tuple(k for k in LATES if k in c['late']))) * 16 + R16.index(tuple(k for k in RESTS if k in c['rest']))
     ONE = dict(rest=[], late=[], out=[], pull=None, back=None, stop=None, cut=None); FIX = [('종가까지',) + place(ONE, None)] + [(f'꺾임 {z:g}%',) + place(dict(ONE, pull=z), None) for z in PULL] + [(f'외국인 반대 {z}',) + place(dict(ONE, back=z), None) for z in BACK]
     for t, nm in (('fut', '선물'), ('sam', '삼성전자'), ('sf', '주식선물')): FIX += [(f'{nm} {i + 1}위 조합',) + place(c, t) for i, c in enumerate(C.COMBOS[t])]
-    FIX += [(f'손절 {i}: ' + C.cut_txt(c),) + place(dict(ONE, cut=i), None) for i, c in enumerate(CD)]; assert len({f[0] for f in FIX}) == 62
+    FIX += [(f'손절 {i}: ' + C.cut_txt(c),) + place(dict(ONE, cut=i), None) for i, c in enumerate(CD)]; assert len({f[0] for f in FIX}) == 40 + NC
     # ── 시험: 삼성전자(고가·저가까지 있는 정식 1분봉)로 a10c.trade 와 같은지
     rnd = random.Random(1228); buy = [d for d, s in D18 if s > 0]; col = {}
     for d in buy:
@@ -134,7 +135,7 @@ def main():
             pc = arr['c'][m]
         k, v = events(*(arr[q][None] for q in 'ohlc'), np.array([float(b.o[bisect(b.t, 153000)]) if bisect(b.t, 153000) < len(b.t) else float(b.c[-1])]), np.array([NG - 1]), 1, FX[d], np.array([False])); col[d] = (k[0], np.round(v[0] - FEE['stock'], 4))
     n = bad = 0; combos = [(c, 'sam') for c in C.ROWS['sam']] + [(dict(rest=[k for k in RESTS if rnd.random() < .25], late=[k for k in LATES if rnd.random() < .2], out=[k for k in OUT4 if rnd.random() < .35], pull=rnd.choice([None] + PULL), back=rnd.choice([None] + BACK), stop=rnd.choice([None, None] + STOPS), cut=rnd.choice([None] + CD)), None) for _ in range(400)]
-    GR = [np.array([grid(col[d][0][e].T[:, None].reshape(47, 1), col[d][1][e].reshape(47, 1))[:, 0] for d in buy]).T for e in range(4)]; MB = masks(FLAG, buy)
+    GR = [np.array([grid(col[d][0][e].T[:, None].reshape(NK, 1), col[d][1][e].reshape(NK, 1))[:, 0] for d in buy]).T for e in range(4)]; MB = masks(FLAG, buy)
     for c, t in combos:
         c = dict(ONE, **c); e, g, m = place(c, t); ref = dict(c, cut=C.CUTS['sam'][c['cut']] if isinstance(c['cut'], int) else c['cut'])
         for i, d in enumerate(buy):
@@ -181,7 +182,7 @@ def main():
     odd = [c for c in full if (np.abs(P[c]['x'] / P[c]['o'][:, 1] - 1) > .45).any()]; full = [c for c in full if c not in odd]; print('이상한 값으로 뺀 종목', odd[:10])
     codes = sorted(full); N = len(codes); isE = np.array([c in ETF4 or c in meta or (master.get(c) or [0, 0, 0, ''])[3] == 'ETF' for c in codes]); O, CC, XX, LA = (np.array([P[c][q] for c in codes]) for q in ('o', 'c', 'x', 'last')); O = np.where(np.isnan(O), 0, O); CC = np.where(np.isnan(CC), 0, CC); H, Lw = np.maximum(O, CC), np.minimum(O, CC)
     AM = np.array([np.nanmedian(P[c]['am']) if not np.isnan(P[c]['am']).all() else np.nan for c in codes]) / 1e8; AM = np.where([c in ETF4 for c in codes], 999., AM)
-    K = np.zeros((N, 18, 4, 47), np.int16); V = np.zeros((N, 18, 4, 47))
+    K = np.zeros((N, 18, 4, NK), np.int16); V = np.zeros((N, 18, 4, NK))
     for di, (d, s) in enumerate(D18): K[:, di], V[:, di] = events(O[:, di], H[:, di], Lw[:, di], CC[:, di], XX[:, di], LA[:, di], s, FX[d], isE)
     VL = np.zeros((N, 18))                                  # 매도하는 날에도 샀다면(견주기용)
     for di in range(18): raw = O[:, di, 1]; VL[:, di] = ((XX[:, di] - tick(XX[:, di], isE)) / (raw + tick(raw, isE)) - 1) * 100
