@@ -886,6 +886,19 @@ for r in PICK: q = pub(r); print(f"  [{r['fam']}] {r['name']} | 거래 {q['s']['
 OUT = dict(study='S-1227L', days=DAYS, side=[int(x) for x in SIDE], v0=[d['v0'] for d in FUTD], base={k: [f1(x) for x in v] for k, v in BASE.items()}, won=[int(x) for x in WON], mae=[f1(x, 3) for x in MAE], mfe=[f1(x, 3) for x in MFE], loss=[bool(x) for x in LOSS], loss2=[bool(x) for x in LOSS2], deep=[bool(x) for x in DEEP],
            bases={tg: summ(BS[tg], BM[tg]) for tg in BS}, tdays=TD, contrast=CON, post=POST, odd={d: ODD[d][:25] for d in DAYS}, oddn=dict(zip(DAYS, ncnt)), fmap=FMAP, rest=[[f1(v) for v in x] for x in REST], unr=[[f1(v) for v in x] for x in UNR], ck=CKL, chance=chance, rules=[pub(r) for r in RL], picks=[pub(r, True) for r in PICK], hist=dict(n=len(HD), first=HD[0], last=HD[-1], base=f1(b0.mean()), worst=f1(b0.min())),
            dayinv={nm: [f1(float(s.get(d, np.nan)), 1) for d in DAYS] for nm, s in DAYINV.items()}, nf=len(F))
+# ─────────────────────────────── ⑤ 설명용(고르기에 쓰지 않음): 날마다 투자자별 값 · 어느 시각에 지고 있던 날이 마감에도 졌나 · 길이 두 갈래(처음부터 틀린 날 · 벌었다가 돌려준 날)
+TT = [600, 605, 610, 615, 620, 630, 645, 660, 690, 720, 780, 840, 900, 930]; IVT = {n: dict(grp=next(SER[d][n][2] for d in DAYS if n in SER[d]), unit=next(SER[d][n][3] for d in DAYS if n in SER[d]), v=[[f1(asof(d, n, m * 60, STALE if m == 600 else 240), 1) for m in TT] for d in DAYS]) for n in PN}
+STT_ = []; hd2 = [d for d in HD if d < DAYS[0]]
+for m in (615, 630, 660, 720, 780, 840):
+    un = np.array([SIDE[i] * (FUT[d].c[FUT[d].i(m) - 1] / FUT[d].o[FUT[d].i(M_IN)] - 1) * 100 for i, d in enumerate(DAYS)]); en = np.array([SIDE[i] * (FUT[d].c[-1] / FUT[d].o[FUT[d].i(M_IN)] - 1) * 100 for i, d in enumerate(DAYS)]); rs_ = en - un; q = un < 0
+    hu, he = [], []
+    for d in hd2:
+        b = FUT[d]; i0, j = b.i(M_IN), b.i(m)
+        if j >= len(b.t) or i0 >= j: continue
+        hu.append((b.c[j - 1] / b.o[i0] - 1) * 100); he.append((b.c[-1] / b.o[i0] - 1) * 100)
+    hu, he = np.array(hu), np.array(he); k = hu != 0; same = np.sign(hu[k]) == np.sign(he[k]); rest = np.abs(he[k]) * np.where(same, 1, -1) - np.abs(hu[k])      # 앞서던 쪽에서 본 남은 움직임
+    STT_.append(dict(t=f'{m // 60:02d}:{m % 60:02d}', under=int(q.sum()), under_loss=int((q & LOSS).sum()), over=int((~q).sum()), over_win=int((~q & ~LOSS).sum()), rest_under=f1(rs_[q].mean()) if q.any() else None, rest_over=f1(rs_[~q].mean()) if (~q).any() else None, days_under=[d[5:] for d, x in zip(DAYS, q) if x], hist=dict(n=int(k.sum()), stay=f1(100 * same.mean(), 1), rest=f1(rest.mean()), t=f1(rest.mean() / (rest.std(ddof=1) / math.sqrt(len(rest))), 2)))); print('  ', STT_[-1])
+OUT.update(ivt=dict(t=[f'{m // 60:02d}:{m % 60:02d}' for m in TT], s=IVT), state=STT_)
 json.dump(OUT, open(f'{A.out}/loss10.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 pd.DataFrame([{**{k: r[k] for k in ('fam', 'key', 'name', 'dsum', 'dloss', 'chgn', 'helped', 'hurt', 'avoid', 'wl', 'pass', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'bad')}, **{'s_' + k: v for k, v in r['s'].items()}, **{d[5:]: (None if not np.isfinite(v) else v) for d, v in zip(DAYS, r['net']['fut'])}} for r in RL]).to_csv(f'{A.out}/loss10_rules.csv', index=False)
 pd.DataFrame([{**{k: r[k] for k in ('grp', 'name', 'kind', 'unit', 'n', 'nl', 'nw', 'loss', 'win', 'lwith', 'wwith', 'auc', 'p', 'pfam', 'rho', 'prho', 'prhofam')}, **{d[5:]: v for d, v in zip(DAYS, r['vals'])}} for r in CON]).to_csv(f'{A.out}/loss10_contrast.csv', index=False)
