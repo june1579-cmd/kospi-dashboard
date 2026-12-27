@@ -211,7 +211,7 @@ def build(X, dates, now, state=None):
                cands=[dict(item(c, m, nm, False), unit=u) for c, m, nm, u, _ in CANDS], refs=[item(c, m, nm, True) for c, m, nm, _ in REFS],
                watch=dict(nm='10:15 에 외국인 선물 누적이 10시보다 우리 반대쪽인 날', past=watch(days, past), fwd=watch(days, fwd), pfam=0.39),
                days=[dict(d=d, live=int(d >= FWD), **days[d]) for d in sorted(days)[-KEEP:]], redo=redo,
-               notes=['후보는 지난 18번을 보고 고른 것이라 지난 날 성적은 좋게 나오게 되어 있습니다. 결과를 무작위로 섞어도 비슷하게 나오는 정도라 아직 거래에 쓰지 않고, 앞으로 쌓이는 날로만 판정합니다.',
+               notes=['후보는 지난 18일을 보고 고른 것이라 지난 날 성적은 좋게 나오게 되어 있습니다. 결과를 무작위로 섞어도 비슷하게 나오는 정도라 아직 거래에 쓰지 않고, 앞으로 쌓이는 날로만 판정합니다.',
                       '기준은 10:01 에 들어가 종가까지 들고 가는 것입니다. 값이 없는 날(기록이 빈 날)은 기준대로 한 것으로 셉니다.'])
     return doc, dict(study='S-1227L', note='선물 10:00 손실 줄이기 후보의 날마다 기록 — 한 번 적으면 고치지 않음(paper/a10r.py)', days=frozen)
 

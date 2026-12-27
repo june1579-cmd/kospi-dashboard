@@ -70,6 +70,11 @@ th.sk{cursor:pointer;user-select:none}th.sk:hover,th.sk[aria-sort]{color:var(--i
 .dkey{display:flex;flex-wrap:wrap;gap:5px 16px;align-items:flex-start;font-size:12.5px;line-height:1.5;margin:6px 2px 4px;padding:7px 10px;border:1px dashed var(--bd);border-radius:8px}
 .dkey .ki{display:inline-flex;align-items:flex-start;gap:5px}.dkey .ki.kw{flex:1 1 100%}.dkey .ki>span{min-width:0}
 .dayc .dkey svg{display:inline-block;width:15px;height:15px;min-width:0;flex:none;margin-top:2px;overflow:visible}   /* 설명 줄의 작은 그림 — 날짜 그래프용 규칙(.dayc svg 폭 100% · 좁은 화면 700px)이 걸리지 않게 */
+/* 손실 줄이기 후보(2026-12-27): 날짜 × 조건 칸과 손실 난 날 표시 */
+.pn .rcell{display:inline-block;line-height:1.25;white-space:nowrap;text-align:center;padding:1px 5px 2px;border-radius:6px;border:1px solid var(--bd);background:var(--bg)}.pn .rcell small{display:block;font-size:11px}
+.pn tr.lossd td{background:color-mix(in srgb,var(--ink) 6%,var(--bg))}
+.pn table.rt td:first-child{min-width:250px;word-break:keep-all;line-height:1.45}.pn .rw{font-size:13.5px;margin:8px 2px 4px;padding:7px 10px;border:1px dashed var(--bd);border-radius:8px}
+@media (max-width:700px){.pn table.rt td:first-child{min-width:168px}.pn h3{word-break:keep-all}}
 /* a10:css:end */
 </style>
 </head>
@@ -458,6 +463,7 @@ function a10Open(){
   var ov = document.getElementById('a10ov'); ov.classList.add('on'); document.body.style.overflow = 'hidden'; a10Render();
   if (!A10D) fetch('data/after10_days.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ A10D = j || {days: {}}; a10Render(); }).catch(function(){ A10D = {days: {}}; a10Render(); });
   if (!A10X) fetch('data/a10x.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j) { A10X = j; a10Render(); } }).catch(function(){});
+  if (!A10R) fetch('data/a10r.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j) { A10R = j; a10Render(); } }).catch(function(){});
   var x = ov.querySelector('.x'); if (x) x.focus();
 }
 function a10Close(){ var ov = document.getElementById('a10ov'); ov.classList.remove('on'); document.body.style.overflow = ''; var b = document.getElementById('a10open'); if (b) b.focus(); }
@@ -655,6 +661,38 @@ function a10xHtml(){
     + '<p class="mut sm">도움 신호 계산 ' + esc(X.built) + ' · 선물 투자자 기록이 있는 날 ' + X.n.flow + '일' + (X.redo ? ' · 다시 계산하면 달라지는 날 ' + X.redo + '일(기록은 처음 값 그대로)' : '') + '</p>';
   return h;
 }
+/* ===== 손실 줄이기 후보(연구 S-1227L, 2026-12-27 사용자 요청 "피할수 있는 조건을 가능한 모든 것으로 대조 · 피하거나 최소화하거나") — 자료: data/a10r.json(창을 열 때 읽음). 기록만 하고 판정은 앞으로 쌓이는 날로만 ===== */
+var A10R = null;
+function a10rCell(e, tg, b){   /* 하루 × 후보 한 칸: 한 일 + 종가까지와의 차이 */
+  if (!e || !(tg in e) || !b) return '<span class="mut">–</span>';
+  var n = e[tg], df = (n ? n[0] : 0) - b[0], act = n ? (Math.abs(df) < 5e-5 && e.a !== 'x' && e.a !== 'e' ? '' : e.a === 'e' ? e.t : e.a === 'x' && Math.abs(df) >= 5e-5 ? e.t : '') : '쉼', nov = e.a == null || (e.a === 'e' && e.v == null);
+  if (tg !== 'fut' && n && Math.abs(df) >= 5e-5 && !act) act = '나옴';
+  if (!act) return '<span class="mut" title="' + (nov ? '값이 없어 종가까지' : '종가까지 그대로') + '">' + (nov ? '·<small>값 없음</small>' : '·') + '</span>';
+  return '<span class="rcell"><small class="mut">' + act + (nov ? '*' : '') + '</small>' + sg(df, 2) + '</span>';
+}
+function a10rStat(x, b){ return x && x.n + (x.chg || 0) ? (x.lsum ? '<span class="dn">' + Number(x.lsum).toFixed(2) + '%</span>' : '0%') + ' <span class="mut sm">' + x.loss + '일</span>' : '<span class="mut">–</span>'; }
+function a10rSum(x){ return x && x.n + (x.chg || 0) ? sg(x.sum, 2) + (x.base ? ' <span class="mut sm">(' + (Math.abs(x.ds) < 0.005 ? '0.00' : (x.ds > 0 ? '+' : '') + Number(x.ds).toFixed(2)) + ')</span>' : '') : '<span class="mut">–</span>'; }
+function a10rHtml(tg){
+  var hd = '<h3>손실 줄이기 후보 — 그날 쉬기 · 일찍 나오기 · 늦게 들어가기</h3>';
+  if (!A10R || !A10R.cands) return hd + '<p class="mut">자료를 읽는 중이거나 아직 계산 전입니다(다음 계산 뒤에 보입니다).</p>';
+  var R = A10R, S = R.study, k = tg.id, p = R.base.past[k], w = R.base.fwd[k], nd = R.need, n0 = p.n;
+  var h = hd + '<p class="mut">손실 난 날을 피하거나 덜 잃는 조건 ' + R.cands.length + '개를 날마다 함께 계산해 적습니다. 견주는 기준은 <b>종가까지</b> 들고 가는 것이고, 괄호는 기준과의 차이입니다. 「우리 쪽」은 그날 들어간 방향입니다(매수한 날은 순매수, 매도한 날은 순매도). <b>아직 거래에 쓰지 않습니다</b> — 규칙 ' + a10n(S.rules) + '가지 가운데 지난 날에 손실 합계를 30% 넘게 줄이면서 전체 합계도 지킨 것이 ' + S.met
+    + '가지였지만, 결과를 무작위로 섞어도 비슷하게 나옵니다(쉬는 규칙 ' + S.rest.got + '가지 ↔ 우연 평균 ' + Math.round(S.rest.chance) + '가지). 판정은 <b>' + md(R.fwd_from) + ' 부터 쌓이는 날</b>로만 합니다: 결과가 바뀐 날 ' + nd.chg + '일 · 거래 ' + nd.n + '일이 쌓인 뒤 코스피200 선물의 손실 합계가 줄고 전체 합계가 줄지 않으면 「쓸 만함」, 아니면 「미달」.</p>';
+  var head = ['<조건!', '지난 날 바뀐 날', '손실 합계 · 날', '전체 합계', md(R.fwd_from) + '부터 바뀐 날', '손실 합계 · 날', '전체 합계', '<판정'];
+  var row = function(it, ref){ var a = it.past[k], b = it.fwd[k]; return ['<b>' + esc(it.id) + '</b> ' + esc(it.nm), a.chg + '<span class="mut">/' + a.base.n + '</span>', a10rStat(a), a10rSum(a), b.chg + '<span class="mut">/' + b.base.n + '</span>', a10rStat(b), a10rSum(b),
+    ref ? '<span class="mut">판정 없음</span>' : '<span class="' + (it.verdict === '쓸 만함' ? 'ok' : it.verdict === '미달' ? 'bad' : 'mut') + '">' + esc(it.verdict) + '</span>']; };
+  var rows = [['<b>기준</b> 종가까지', '–', a10rStat(p), a10rSum(p), '–', a10rStat(w), a10rSum(w), '']], last = '';
+  R.cands.forEach(function(it){ if (it.m !== last) { rows.push({grp: esc(it.m)}); last = it.m; } rows.push(row(it, false)); });
+  rows.push({grp: '참고 — 지금 있는 나오는 법과 손절'}); (R.refs || []).forEach(function(it){ rows.push(row(it, true)); });
+  h += tbl(head, rows, 'rt');
+  var W = R.watch, wl = function(x){ return '손실 난 ' + x.loss[1] + '일 가운데 <b>' + x.loss[0] + '일</b> · 이긴 ' + x.win[1] + '일 가운데 <b>' + x.win[0] + '일</b>'; };
+  if (W) h += '<p class="rw"><b>지켜보는 차이</b> — ' + esc(W.nm) + ': 지난 날 ' + wl(W.past) + ' / ' + md(R.fwd_from) + '부터 ' + (W.fwd.loss[1] + W.fwd.win[1] ? wl(W.fwd) : '아직 없음') + ' <span class="mut sm">(지난 날에서 가장 또렷했던 차이지만, 함께 본 값이 많아 우연으로도 ' + Math.round(100 * W.pfam) + '% 는 이만큼 또렷한 것이 나옵니다 · 코스피200 선물 종가까지 기준)</span></p>';
+  var ds = (R.days || []).filter(function(d){ return d.b[k]; }).reverse(), ids = R.cands.concat(R.refs || []).map(function(c){return c.id;});
+  var dt = function(L){ return tbl(['<날짜', '종가까지'].concat(ids), L.map(function(d){ return {c: [md(d.d) + (d.live ? '' : ' <small class="mut">등록 전</small>'), sg(d.b[k][0], 2)].concat(ids.map(function(id){ return a10rCell(d.c[id], k, d.b[k]); })), cls: d.b[k][0] < 0 ? 'lossd' : ''}; }), 'rd'); };
+  if (ds.length) h += '<p class="mut sm" style="margin-top:10px">날짜별 — 칸의 작은 글자는 한 일(쉼 · 나온 시각 · 들어간 시각), 숫자는 종가까지와의 차이입니다(＋면 덜 잃거나 더 번 것). 점은 종가까지와 같은 날, *는 값이 없어 확인 없이 들어간 날. 손실 난 날은 바탕이 짙습니다.</p>' + dt(ds.slice(0, 10))
+    + (ds.length > 10 ? '<details><summary>앞선 날 ' + (ds.length - 10) + '일 더 보기</summary>' + dt(ds.slice(10)) + '</details>' : '');
+  return h + (R.notes || []).map(function(t){return '<div class="note">' + esc(t) + '</div>';}).join('') + '<p class="mut sm">손실 줄이기 후보 계산 ' + esc(R.built) + ' · 연구 ' + esc(S.id) + (R.redo ? ' · 다시 계산하면 달라지는 날 ' + R.redo + '일(기록은 처음 값 그대로)' : '') + '</p>';
+}
 function a10Render(){
   var ov = document.getElementById('a10ov'), pn = ov.querySelector('.pn'), keep = ov.scrollTop, tg = a10tg(), days = a10part(tg), dec = a10dec(tg);
   var sw = function(key, val, label){ return '<button type="button" class="sw" data-k="' + key + '" data-v="' + val + '" aria-pressed="' + (String(A10S[key]) === String(val)) + '">' + label + '</button>'; };
@@ -682,7 +720,7 @@ function a10Render(){
     + (sel ? dnav + a10DayCard(tg, sel) : '<p class="mut">이 구간에는 거래가 없습니다.</p>')
     + '<h3>거래 내역</h3><p class="mut sm">날짜를 누르면 위 달력에서 그날이 골라지고 그래프가 나옵니다.</p>' + (trows.length ? tbl(['<날짜', '구분', '10:00 외국인(계약)', '방향', '들어간 값', '종가까지', '꺾임(' + A10S.pull + '%)', '외국인 반대(' + a10n(+A10S.back) + '계약)'], trows) : '<p class="mut">거래가 없습니다.</p>')
     + (led.length ? '<h3>실전 장부(정식 기록)</h3><p class="mut sm">연구소 장부에 실제로 적힌 줄입니다 — 에이전트마다 그때 쓰던 크기로 한 줄씩.</p>' + tbl(['<날짜', '<에이전트', '방향', '들어감', '나옴', '순수익', '<그때 설정'], led.map(function(r){ return [md(r[0]), esc(nameOf[r[1]] || r[1]), r[2] > 0 ? '매수' : '매도', a10hm(Math.floor(r[3] / 10000) * 60 + Math.floor(r[3] / 100) % 100) + ' · ' + a10n(r[4], dec), a10hm(Math.floor(r[5] / 10000) * 60 + Math.floor(r[5] / 100) % 100) + ' · ' + a10n(r[6], dec), sg(r[7], 2), esc(r[8] || '')]; })) : '')
-    + cfh + a10xHtml() + '<h3>읽을 때 주의</h3>' + (A10.notes || []).map(function(s){return '<div class="note">' + esc(a10txt(s)) + '</div>';}).join('')
+    + cfh + a10rHtml(tg) + a10xHtml() + '<h3>읽을 때 주의</h3>' + (A10.notes || []).map(function(s){return '<div class="note">' + esc(a10txt(s)) + '</div>';}).join('')
     + '<p class="mut sm">계산 ' + esc(A10.built) + ' · 마지막 거래일 ' + esc(A10.last) + ' · 모의 거래 결과이며 투자 권유가 아닙니다.</p>';
   ov.scrollTop = keep; a10Wire();
 }
