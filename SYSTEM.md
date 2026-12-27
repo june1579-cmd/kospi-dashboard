@@ -200,8 +200,8 @@ Cloudflare Worker 는 모두 5개다(2026-12-21 셈 — `wrangler.toml` 이 있�
 | 열쇠(Secrets 이름) | 어디에 쓰나 | 기한 | 끝나면 생기는 일 | 지금 알려 주는 것 |
 |---|---|---|---|---|
 | 한국투자 접근 토큰(보관함 `kis-token` 가지) | 한국투자 조회 전부 | 24시간 — `kis-token` 이 06:10·12:40 에 갱신 | 작업마다 토큰을 따로 받아 한투 알림이 늘어남(수집은 이어짐) | 감시 `run:kis-token`(실패 → 다시 돌림, 12/24) · `stale:kis-token`(22시간) |
-| 한국투자 실전 키(`KIS_REAL_APP_KEY`·`KIS_REAL_APP_SECRET`) | 실시간 수집·시세·중계 열쇠(워크플로 40여 개) | **확인 불가**(KIS Developers 화면의 유효기간) | 토큰 발급이 거부되어 한국투자 수집이 모두 멈춤 | 없음 — 토큰 갱신 실패 알림으로만 드러남 |
-| 한국투자 모의 키(`KIS_MOCK_APP_KEY`·`KIS_MOCK_APP_SECRET`) | 관심 100칸 웹소켓·주식선물 연구 칸 | **확인 불가**(모의투자 참가 기간과 묶여 있을 수 있음) | 관심 100칸 실시간 호가·체결이 멈춤 | 값 멈춤 감시 `rt:chan`(watch) |
+| 한국투자 실전 키(`KIS_REAL_APP_KEY`·`KIS_REAL_APP_SECRET`) | 실시간 수집·시세·중계 열쇠(워크플로 40여 개) | **확인 불가**(신청한 날부터 1년 — 공식 안내. 갱신은 끝나기 30일 전부터, 갱신하면 키 값이 바뀜. 화면은 해외 접속이 막혀 국내 인터넷에서만 열림) | 토큰 발급이 거부되어 한국투자 수집이 모두 멈춤 | 없음 — 토큰 갱신 실패 알림으로만 드러남 |
+| 한국투자 모의 키(`KIS_MOCK_APP_KEY`·`KIS_MOCK_APP_SECRET`) | 관심 100칸 웹소켓·주식선물 연구 칸 | **확인 불가**(기한이 둘 — 키는 1년, 모의투자 참가기간은 신청 때 고른 기간. 참가 뒤 석 달 동안 모의투자 프로그램에 들어가지 않으면 참가가 취소된다는 공식 안내도 있음. 기간이 끝나도 시세가 오는지는 확인 불가) | 관심 100칸 실시간 호가·체결이 멈춤 | 값 멈춤 감시 `rt:chan`(watch) |
 | Worker 용 GitHub 토큰(`CF_GH_DISPATCH_TOKEN`·`WAKE_GITHUB_TOKEN` → Worker 의 `GH_TOKEN`) | 깨우기·정시 시계가 워크플로를 부름, 토막 지킴이·값 멈춤 감시 | **만료 없음**(2026-12-24 GitHub 응답으로 확인. `WAKE_GITHUB_TOKEN` 은 넣지 않았고 `CF_GH_DISPATCH_TOKEN` 하나를 같이 씀) | 깨우기·정시 시계·지킴이가 한꺼번에 멈추고 GitHub 예비 예약(몇 시간 늦음)만 남음 | 깨우기 쪽 `wake:down`(3시간) — 정시 시계 쪽은 없음 |
 | Cloudflare 토큰(`CLOUDFLARE_API_TOKEN`) | Worker 배포(깨우기·정시 시계·중계·총괄 창구·관문)·사용량 기록 | **만료 없음**(2026-12-24 Cloudflare 응답으로 확인) | 새 배포가 실패(이미 올라간 Worker 는 계속 돎) | 배포 워크플로 실패 |
 | 카카오(`KAKAO_REFRESH_TOKEN`·`KAKAO_REST_KEY`·`KAKAO_CLIENT_SECRET`) | 카카오톡 알림(모의투자·멈춤·목표가) · 알림함 열쇠(`KAKAO_REST_KEY` 에서 만듦) | refresh 토큰 약 2달 — 쓸 때 기한이 가까우면 새 값을 받아 `kakao_send.py` 가 저장. 12/24 부터 카카오톡이 드물게 나가므로 `inbox-tool` 이 매일 07:53 갱신을 확인해 연장 | 카카오톡이 끊김(웹판 알림함·수집은 이어짐). `KAKAO_REST_KEY` 를 바꾸면 `web-gate` 를 한 번 돌려야 알림함 열쇠가 맞음 | `inbox-tool` 매일 점검이 갱신 실패를 알림함에 '멈출 위험'으로 · 감시 `stale:kakao-token`(50일 넘게 연장 없음) · `run:inbox-tool` |
