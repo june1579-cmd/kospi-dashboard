@@ -16,7 +16,9 @@
     "lab/run.py": "d6cdc7ebacd55bf25b24de0ca277a9e916df7873835e9e8e820c4343ee7baccf"
    },
    "errors_before": [],
-   "days": [],
+   "days": [
+    "2026-12-18"
+   ],
    "state": "watch",
    "ba": {
     "days": [
@@ -55,7 +57,9 @@
     "lab/rt_speed.py": "f047a481f9cf0fe799e9a192798f1947146b3b4e7beb6d1888a199eaf5f01b38"
    },
    "errors_before": [],
-   "days": [],
+   "days": [
+    "2026-12-18"
+   ],
    "state": "watch",
    "ba": {
     "days": [
