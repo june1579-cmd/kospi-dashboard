@@ -58,7 +58,8 @@ jobs:
           for k in tick x prog money; do
             git show "origin/intraday-flow:flow/${D:0:7}/${D}_$k.csv" > "_rt/$k.csv" 2>/dev/null || rm -f "_rt/$k.csv"
           done
-          N=$(git ls-tree -r --name-only origin/intraday-flow 2>/dev/null | grep '_night\.csv$' | grep -v "/${D}_" | sort | tail -1)
+          # 2026-12-27 업그레이드 요청 U-1227-9: 'D 가 아닌 가장 마지막 밤'을 고르면 지난 날짜를 다시 셀 때 그 뒤 밤이 뽑힘(12/22 에 12/18 을 다시 세자 12/21 밤 값) — 파일 이름 날짜가 D 보다 앞선 것 가운데 마지막(그날 저녁 계산은 전과 같음)
+          N=$(git ls-tree -r --name-only origin/intraday-flow 2>/dev/null | grep '_night\.csv$' | awk -v d="$D" '{n=$0; sub(/.*\//,"",n)} substr(n,1,10) < d' | sort | tail -1)
           if [ -n "$N" ]; then git show "origin/intraday-flow:$N" > _rt/night.csv 2>/dev/null && basename "$N" | cut -c1-10 > _rt/night.date || rm -f _rt/night.csv; fi
           git show "origin/theme-data:grp5/$D.csv.gz" > _rt/grp5.csv.gz 2>/dev/null || rm -f _rt/grp5.csv.gz
           ls -la _rt
