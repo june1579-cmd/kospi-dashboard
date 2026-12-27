@@ -242,6 +242,17 @@ def st(x):
 
 
 DG = {tg: diag(tg) for tg in TGS}                                                          # 제 날짜 기록으로 셈한 결과(규칙, 날)
+def near(tg, r):
+    """한 칸 옆(크기 · 손익 문턱 · 보는 시간 — 하나씩만 바꿈)의 합계: [옆 칸 수, 기준보다 낮지 않은 칸 수, 가장 낮은 합계]"""
+    w, m, x, t = rule(r); k, a, _ = MEAS[m]; same = [q for q, (k2, a2, _z) in enumerate(MEAS) if k2 == k and a2 == a]; i = same.index(m); idx = lambda m, x, t: ((w * 64 + m) * 7 + x) * 4 + t
+    nb = [idx(same[q], x, t) for q in (i - 1, i + 1) if 0 <= q < len(same)] + [idx(m, q, t) for q in (x - 1, x + 1) if 0 <= q < 7] + [idx(m, x, q) for q in (t - 1, t + 1) if 0 <= q < 4]; v = DG[tg][nb].sum(1); return [len(nb), int((v >= B4[tg].sum()).sum()), f4(v.min() / 1e4)]
+
+
+def grid_of(tg, r):
+    w, m, x, t = rule(r); k, a, _ = MEAS[m]; same = [q for q, (k2, a2, _z) in enumerate(MEAS) if k2 == k and a2 == a]; V = DG[tg]
+    return dict(nm=nm_rule(r), size=[int(size_of(w, q)) for q in same], x=XS, sum=[[f4(V[((w * 64 + q) * 7 + c) * 4 + t].sum() / 1e4) for c in range(7)] for q in same], until=WIN[t][0])
+
+
 OUT = dict(study='S-1227M', days=DAYS, side=[SIDE[d] for d in DAYS], base={}, stop={}, combo={}); FB7 = {}; rows = []
 for tg in TGS:
     V = DG[tg]; o, s, l = order(V); b = B4[tg]; OUT['base'][tg] = dict(st(b), net=[f4(v) for v in BASE[tg]], days=TD[tg]); FB7[tg] = fam_best(V); chg = (V != b).sum(1); n = len(TD[tg]); better = (s > b.sum()); lb = (l > np.minimum(b, 0).sum()) & (s >= b.sum())
@@ -249,7 +260,7 @@ for tg in TGS:
     def item(r):
         w, m, x, t = rule(r); v = V[r]; ch = np.where(v != b)[0]
         return dict(i=int(r), nm=nm_rule(r), fam=WHO[w][4], who=WHO[w][0], ser=WHO[w][1], sg=WHO[w][2], unit=WHO[w][3], meas=MEAS[m][0], span=MEAS[m][1], size=int(R_SIZE[r]), x=XS[x], until=WIN[t][0], **st(v), ds=f4((v.sum() - b.sum()) / 1e4), dl=f4((np.minimum(v, 0).sum() - np.minimum(b, 0).sum()) / 1e4), chg=len(ch),
-                    oth={g: dict(sum=f4(DG[g][r].sum() / 1e4), ds=f4((DG[g][r].sum() - B4[g].sum()) / 1e4), dl=f4((np.minimum(DG[g][r], 0).sum() - np.minimum(B4[g], 0).sum()) / 1e4)) for g in TGS if g != tg}, net=[f4(q / 1e4) for q in v], hit=[dict(d=TD[tg][k], t=(lambda f: hm(MM[f] + 1))(first_min(tg, TD[tg][k], 0, IX[TD[tg][k]])[w * 64 + m, x]), frm=f4(b[k] / 1e4), to=f4(v[k] / 1e4)) for k in ch])
+                    oth={g: dict(sum=f4(DG[g][r].sum() / 1e4), ds=f4((DG[g][r].sum() - B4[g].sum()) / 1e4), dl=f4((np.minimum(DG[g][r], 0).sum() - np.minimum(B4[g], 0).sum()) / 1e4)) for g in TGS if g != tg}, near=near(tg, r), net=[f4(q / 1e4) for q in v], hit=[dict(d=TD[tg][k], t=(lambda f: hm(MM[f] + 1))(first_min(tg, TD[tg][k], 0, IX[TD[tg][k]])[w * 64 + m, x]), frm=f4(b[k] / 1e4), to=f4(v[k] / 1e4)) for k in ch])
     uniq, top = set(), []
     for r in o:                                                                            # 날마다 결과가 같은 규칙은 앞의 것 하나만
         k = V[r].tobytes()
@@ -257,9 +268,7 @@ for tg in TGS:
         uniq.add(k); top.append(item(r))
         if len(top) >= 60: break
     fb = [item(r) for r in FB7[tg]]; bw = [item(int(o[np.argmax(R_META[o, 0] == w)])) for w in range(13)]
-    # 이웃: 1위의 한 칸 옆(크기 · 손익 문턱 · 보는 시간)
-    r0 = int(o[0]); w, m, x, t = rule(r0); idx = lambda w, m, x, t: ((w * 64 + m) * 7 + x) * 4 + t; k, a, z = MEAS[m]; same = [q for q, (k2, a2, z2) in enumerate(MEAS) if k2 == k and a2 == a]
-    grid = [dict(size=int(R_SIZE[idx(w, q, 0, 0)]), x=XS[c], until=WIN[t][0], sum=f4(s[idx(w, q, c, t)] / 1e4), lsum=f4(l[idx(w, q, c, t)] / 1e4)) for q in same for c in range(7)]
+    r0 = int(o[0])
     # 우연 재기: 수급 기록의 날짜를 바꿔 끼움(삼성전자는 매수하는 날끼리)
     pool = [IX[d] for d in TD[tg]]; U, inv = np.unique(T[tg][:, :, pool].reshape(NR, -1), axis=0, return_inverse=True); U = U.reshape(len(U), n, n); best = np.empty(A.perm_stop); lbest = np.empty(A.perm_stop, int); ii = np.arange(n); s0 = s[r0]; fx = np.zeros(A.perm_stop)
     for q in range(A.perm_stop):
@@ -270,7 +279,7 @@ for tg in TGS:
     loo = []
     for q in range(n): keep = np.arange(n) != q; o2 = order(V[:, keep])[0][0]; loo.append((int(o2), int(V[o2, q])))
     bg = int(b.argmax()); ch['loo'] = dict(sum=f4(sum(v for _, v in loo) / 1e4), base=f4(b.sum() / 1e4), big=TD[tg][bg], nobig=[f4(sum(v for k, (_, v) in enumerate(loo) if k != bg) / 1e4), f4((b.sum() - b[bg]) / 1e4)], same=sum(1 for r, _ in loo if (V[r] == V[r0]).all()), picks=[dict(d=TD[tg][q], nm=nm_rule(r), net=f4(v / 1e4), base=f4(b[q] / 1e4)) for q, (r, v) in enumerate(loo)])
-    OUT['stop'][tg] = dict(rules=NR, better=int(better.sum()), both=int(lb.sum()), top=top, fam=fb, who=bw, grid=dict(meas=nm_rule(r0), rows=grid), chance=ch)
+    OUT['stop'][tg] = dict(rules=NR, better=int(better.sum()), both=int(lb.sum()), top=top, fam=fb, who=bw, grid=grid_of(tg, r0), chance=ch)
     for r in o[:3000]: w_, m_, x_, t_ = rule(r); rows.append(dict(target=TNM[tg], rank=len([1 for q in rows if q['target'] == TNM[tg]]) + 1, name=nm_rule(r), who=WHO[w_][0], dir=WHO[w_][2], meas=MEAS[m_][0], span=MEAS[m_][1], size=int(R_SIZE[r]), loss_pct=XS[x_], until=WIN[t_][0], total=s[r] / 1e4, loss_sum=l[r] / 1e4, changed=int(chg[r])))
     for q in top[:12]: print('  ', q['sum'], '손실', q['lsum'], '바뀐 날', q['chg'], '|', q['nm'], '|', [(h['d'][5:], h['t'], h['frm'], h['to']) for h in q['hit']])
     print('   갈래마다:'); [print('     ', q['fam'], q['sum'], q['lsum'], q['nm'], [(h['d'][5:], h['t'], h['frm'], h['to']) for h in q['hit']]) for q in fb]
@@ -282,8 +291,9 @@ OUT['stop3'] = dict(all_better=int(ok3.sum()), top=[]); seen3 = set()
 for r in o3:
     k = tuple(DG[t][r].tobytes() for t in TGS)
     if k in seen3: continue
-    seen3.add(k); w, m, x, t = rule(r); OUT['stop3']['top'].append(dict(i=int(r), nm=nm_rule(r), who=WHO[w][0], gain=f4(g3[r] / 1e4), by={tg: dict(st(DG[tg][r]), ds=f4(G3[tg][r] / 1e4), dl=f4(L3[tg][r] / 1e4), chg=int((DG[tg][r] != B4[tg]).sum())) for tg in TGS}))
+    seen3.add(k); w, m, x, t = rule(r); OUT['stop3']['top'].append(dict(i=int(r), nm=nm_rule(r), who=WHO[w][0], gain=f4(g3[r] / 1e4), by={tg: dict(st(DG[tg][r]), ds=f4(G3[tg][r] / 1e4), dl=f4(L3[tg][r] / 1e4), chg=int((DG[tg][r] != B4[tg]).sum()), near=near(tg, r), hit=[dict(d=TD[tg][k], t=(lambda f: hm(MM[f] + 1))(first_min(tg, TD[tg][k], 0, IX[TD[tg][k]])[w * 64 + m, x]), frm=f4(B4[tg][k] / 1e4), to=f4(DG[tg][r][k] / 1e4)) for k in np.where(DG[tg][r] != B4[tg])[0]]) for tg in TGS}))
     if len(OUT['stop3']['top']) >= 20: break
+OUT['stop3']['grid'] = {tg: grid_of(tg, OUT['stop3']['top'][0]['i']) for tg in TGS}
 BUYI, SELI = np.array([i for i, d in enumerate(DAYS) if SIDE[d] > 0]), np.array([i for i, d in enumerate(DAYS) if SIDE[d] < 0])
 
 
