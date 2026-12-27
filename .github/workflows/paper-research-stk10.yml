@@ -4,18 +4,26 @@ name: paper-research-stk10
 on:
   push:
     branches: ['paper-research-1228-stocks']
-    paths: ['paper/research/stk10_probe_1228.py']
+    paths: ['paper/research/stk10_fetch_1228.py']
 permissions:
   contents: read
 concurrency:
   group: paper-research-stk10-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  probe:
+  fetch:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     env: {TZ: Asia/Seoul}
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q requests==2.34.2
-      - run: python paper/research/stk10_probe_1228.py
+      - run: pip install -q numpy==2.5.3 requests==2.34.2
+      - run: python -u paper/research/stk10_fetch_1228.py --part ${{ matrix.part }} --parts 10 --out /tmp/stk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'stk-${{ matrix.part }}', path: /tmp/stk, if-no-files-found: ignore, retention-days: 30}
