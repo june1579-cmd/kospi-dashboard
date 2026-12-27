@@ -448,7 +448,7 @@ def longh(f):
         if not f['hist']: return None
         ds = [d for d in f['hist'] if d in Y10 and d < DAYS[0]]
         if len(ds) < 60: return None
-        x, y = np.array([f['hist'][d] for d in ds]), np.abs([Y10[d] for d in ds]); r = pd.Series(x).corr(pd.Series(y), method='spearman'); return dict(n=len(ds), kind='크기', r=f1(r, 3), t=f1(r * math.sqrt(len(ds) - 2) / math.sqrt(max(1e-9, 1 - r * r)), 2))
+        x, y = np.array([f['hist'][d] for d in ds]), np.abs([Y10[d] for d in ds]); r = pd.Series(x).rank().corr(pd.Series(y).rank()); return dict(n=len(ds), kind='크기', r=f1(r, 3), t=f1(r * math.sqrt(len(ds) - 2) / math.sqrt(max(1e-9, 1 - r * r)), 2))
     if f['kind'] == 's':
         if not f['hist']: return None
         ds = [d for d in f['hist'] if d in Y10 and d < DAYS[0]]; x, y = np.array([f['hist'][d] for d in ds], float), np.array([Y10[d] for d in ds])
@@ -458,7 +458,7 @@ def longh(f):
     if f['kind'] == 'a' and f['hista']:
         ks = [k for k in f['hista'] if k[0] in Y10 and k[0] < DAYS[0]]
         if len(ks) < 120: return None
-        x, y = np.array([f['hista'][k] for k in ks], float), np.array([k[1] * Y10[k[0]] for k in ks]); r = pd.Series(x).corr(pd.Series(y), method='spearman'); return dict(n=len(ks) // 2, kind='자리', r=f1(r, 3), t=f1(r * math.sqrt(len(ks) / 2 - 2) / math.sqrt(max(1e-9, 1 - r * r)), 2))
+        x, y = np.array([f['hista'][k] for k in ks], float), np.array([k[1] * Y10[k[0]] for k in ks]); r = pd.Series(x).rank().corr(pd.Series(y).rank()); return dict(n=len(ks) // 2, kind='자리', r=f1(r, 3), t=f1(r * math.sqrt(len(ks) / 2 - 2) / math.sqrt(max(1e-9, 1 - r * r)), 2))
     return None
 
 
@@ -508,7 +508,7 @@ for n, M in DLT.items():
     for k in range(len(CK)):
         ok = np.isfinite(M[k]) & np.isfinite(REST[k])
         if ok.sum() < 12: continue
-        x, l = M[k][ok], LOSS[ok]; r = pd.Series(x).corr(pd.Series(REST[k][ok]), method='spearman'); a, b = x[l], x[~l]
+        x, l = M[k][ok], LOSS[ok]; r = pd.Series(x).rank().corr(pd.Series(REST[k][ok]).rank()); a, b = x[l], x[~l]
         POST.append(dict(name=n, t=CKL[k], n=int(ok.sum()), rho=f1(r, 3), lwith=int((a > 0).sum()), nl=int(l.sum()), wwith=int((b > 0).sum()), nw=int((~l).sum()), lmed=f1(np.median(a)) if len(a) else None, wmed=f1(np.median(b)) if len(b) else None)); Xs.append(M[k]); Ys.append(k); meta.append(len(POST) - 1)
 XS = np.array(Xs); zq, pq, pqf, aq, _ = ranksum(XS, LOSS, COMB)
 for q, i in enumerate(meta): POST[i].update(p=f1(pq[q], 4), pfam=f1(pqf[q], 3), auc=f1(aq[q], 3))
