@@ -7382,5 +7382,21 @@
   "text": "−33.4%(12.24, 9,743.25)",
   "unit": "%",
   "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
+ },
+ {
+  "date": "2026-12-21",
+  "key": "nand_spot",
+  "value": -33.0,
+  "text": "−33.0%(11.23→12.21, 512Gb TLC 13.786→9.236달러)",
+  "unit": "%",
+  "src": "https://www.trendforce.com/news/2026/12/23/insights-memory-spot-price-update-dram-selling-pressure-mounts-as-ddr5-2gx8-prices-slide-16-since-early-december/"
+ },
+ {
+  "date": "2026-12-28",
+  "key": "metr_stall",
+  "value": 1.3,
+  "text": "1.3개월",
+  "unit": "개월",
+  "src": "https://metr.org/blog/2026-11-20-q4-2026-capability-update"
  }
 ]
