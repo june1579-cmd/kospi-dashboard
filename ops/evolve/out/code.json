@@ -1,5 +1,5 @@
 {
- "at": "2026-12-26 23:18",
+ "at": "2026-12-27 13:55",
  "new": [],
  "errors": [],
  "left": [
@@ -56,13 +56,19 @@
    "now": 2,
    "files": 2,
    "base": 2
+  },
+  {
+   "lesson": "L-22",
+   "now": 4,
+   "files": 4,
+   "base": 4
   }
  ],
  "zizmor": {
   "artipacked": 178,
   "unpinned-uses": 309,
   "dangerous-triggers": 12,
-  "template-injection": 215,
+  "template-injection": 216,
   "excessive-permissions": 23
  },
  "tools": {
