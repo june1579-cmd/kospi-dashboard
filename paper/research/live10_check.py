@@ -4,7 +4,7 @@ import argparse, csv, glob, json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, ROOT)
 import pandas as pd
 from paper import live10 as V, a10p as P
-ap = argparse.ArgumentParser(); ap.add_argument('--flow', required=True); ap.add_argument('--bars', required=True); ap.add_argument('--days', default=''); a = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--flow', required=True); ap.add_argument('--bars', required=True); ap.add_argument('--days', default=''); ap.add_argument('--dump', default='', help='화면 확인용: 시각마다의 글을 이 파일에 남김'); a = ap.parse_args(); DUMP = {}
 J = json.load(open(os.path.join(ROOT, 'docs', 'paper', 'data', 'a10p.json'), encoding='utf-8'))['days']
 fs = sorted(glob.glob(os.path.join(a.bars, '*.csv.gz'))); df = pd.concat([pd.read_csv(f, dtype={'code': str, 'time': str}) for f in fs], ignore_index=True).dropna(subset=['o', 'h', 'l', 'c']); df['t'] = df['time'].astype(int); ds = sorted(df['date'].unique())
 days = [d for d in (a.days.split(',') if a.days else sorted(J)) if d in J]; bad = 0
@@ -48,4 +48,12 @@ for d in days:
             if k in seen and seen[k] != v: flips += 1; print('  바뀜', d, V.hms(tn), k, seen[k], '→', v) if flips <= 5 else None
             seen[k] = v
     bad += flips; print('  시각마다', n, '번 · 나온 거래', len(seen), '· 뒤에 바뀐 것', flips)
+if a.dump:
+    for d in days:
+        S = store(d, True); full = dict(S.old); S.px = []
+        for tn in (31500, 33000, 35990, 36030, 36120, 36250, 36400, 36650, 37300, 39700, 43300, 47000, 52000, 56000, 56820):
+            S.old = {k: v for k, v in full.items() if k * 60 <= tn}; q = [x for x in S.raw[('', 'f_frgn_ntby_qty')] if x[0] <= tn]
+            if not q or not S.old: continue
+            S.last['f'] = (q[-1][0], int(q[-1][1])); S.last['px'] = (tn, float(S.old[max(S.old)][3]), '확인'); DUMP[f'{d} {V.hms(tn)}'] = V.state(S, tn, 'x')
+    json.dump(DUMP, open(a.dump, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False); print('남긴 글', len(DUMP))
 print('다른 것 합계(정식 봉 기준)', bad); sys.exit(1 if bad else 0)

@@ -126,7 +126,7 @@ class View:
 
 def conds(X, d, side, fl, sub):
     """10:00~10:01 사이처럼 아직 봉이 없을 때의 그날 조건(쉬기 등) — a10p.one_day 의 c 와 같은 꼴"""
-    D = R.Dy(X, d, side, fl); out = {}
+    D = R.Dy(X, d, side, fl); out = {c[0]: [None, None] for c in R.CANDS}
     for cid, m, nm, unit, fn in R.CANDS:
         if cid[0] != '쉬': continue
         a, t, v = fn(D, 'fut'); out[cid] = [None if v is None else int(a == 'r'), None if v is None else round(float(v), 2)]
