@@ -1,6 +1,31 @@
 {
- "at": "2026-12-28 10:39",
- "new": [],
+ "at": "2026-12-28 11:12",
+ "new": [
+  {
+   "lesson": "L-03",
+   "at": ".github/workflows/paper-top.yml:76",
+   "n": 1,
+   "base": 0,
+   "say": "git add 한 줄에 파일 여럿 — 하나라도 없으면 통째로 저장 안 됨",
+   "fix": "있는 파일만 하나씩 담기: for f in …; do [ -e \"$f\" ] && git add -A \"$f\"; done"
+  },
+  {
+   "lesson": "L-04",
+   "at": ".github/workflows/paper-top.yml:75",
+   "n": 1,
+   "base": 0,
+   "say": "올리기(git push) 반복이 네 번 다 실패해도 '성공'으로 끝남",
+   "fix": "반복 뒤에 echo '::error::올리지 못함'; exit 1 (실시간 수집은 ::warning:: 만)"
+  },
+  {
+   "lesson": "L-18",
+   "at": ".github/workflows/paper-top.yml:75",
+   "n": 1,
+   "base": 0,
+   "say": "git pull·push 에 시간 제한이 없으면 GitHub 응답이 멈출 때 작업 시간 제한까지 붙잡힘",
+   "fix": "timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull|push … — 멈추면 2분 안에 끊고 반복의 다음 시도로, 결과 저장 단계에 timeout-minutes"
+  }
+ ],
  "errors": [],
  "left": [
   {
@@ -17,14 +42,14 @@
   },
   {
    "lesson": "L-03",
-   "now": 36,
-   "files": 27,
+   "now": 37,
+   "files": 28,
    "base": 36
   },
   {
    "lesson": "L-04",
-   "now": 0,
-   "files": 0,
+   "now": 1,
+   "files": 1,
    "base": 1
   },
   {
@@ -53,8 +78,8 @@
   },
   {
    "lesson": "L-18",
-   "now": 2,
-   "files": 2,
+   "now": 3,
+   "files": 3,
    "base": 2
   },
   {
@@ -71,8 +96,8 @@
   }
  ],
  "zizmor": {
-  "artipacked": 179,
-  "unpinned-uses": 311,
+  "artipacked": 187,
+  "unpinned-uses": 320,
   "dangerous-triggers": 12,
   "template-injection": 218,
   "excessive-permissions": 23
