@@ -2,6 +2,18 @@
  "log": [
   {
    "id": "shape-all",
+   "do": "대상 쉼",
+   "why": "빈칸|money_us/data/rt_log.csv 를 28일 동안 보지 않음(거짓 1번째)",
+   "at": "2026-12-28 16:57"
+  },
+  {
+   "id": "shape-all",
+   "do": "대상 쉼",
+   "why": "칸 사라짐|data/collect/dashboard_#_#/#b_야간선물_공개.csv 를 28일 동안 보지 않음(거짓 1번째)",
+   "at": "2026-12-28 16:57"
+  },
+  {
+   "id": "shape-all",
    "do": "넣음",
    "why": "",
    "at": "2026-12-28 16:55"

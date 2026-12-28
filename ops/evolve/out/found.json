@@ -1,5 +1,5 @@
 {
- "at": "2026-12-28 16:56",
+ "at": "2026-12-28 16:58",
  "rules": 18,
  "items": [
   {
@@ -10,7 +10,9 @@
    "since": "2026-12-28 16:56",
    "rev": "ae2286e9899fa135c37ec86652a17542817347a3",
    "known": "U-1228-3"
-  },
+  }
+ ],
+ "closed": [
   {
    "id": "shape-all|빈칸|money_us/data/rt_log.csv",
    "rule": "shape-all",
@@ -18,7 +20,8 @@
    "file": "money_us/data/rt_log.csv",
    "since": "2026-12-28 16:56",
    "rev": "ae2286e9899fa135c37ec86652a17542817347a3",
-   "known": "U-1228-3"
+   "known": "U-1228-3",
+   "closed": "2026-12-28 16:58"
   },
   {
    "id": "shape-all|칸 사라짐|data/collect/dashboard_#_#/#b_야간선물_공개.csv",
@@ -27,10 +30,9 @@
    "file": "data/collect/dashboard_20261228_1540/09b_야간선물_공개.csv",
    "since": "2026-12-28 16:56",
    "rev": "ae2286e9899fa135c37ec86652a17542817347a3",
-   "known": "U-1228-3"
-  }
- ],
- "closed": [
+   "known": "U-1228-3",
+   "closed": "2026-12-28 16:58"
+  },
   {
    "id": "health-stuck|collect_05_ETF상세_122",
    "rule": "health-stuck",

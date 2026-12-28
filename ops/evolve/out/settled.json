@@ -10,6 +10,16 @@
    "at": "2026-12-24",
    "do": "손으로 고침",
    "why": "같은 까닭 — 따옴표 안은 보지 않게 고침"
+  },
+  "shape-all|shape-all|빈칸|money_us/data/rt_log.csv|2026-12-28": {
+   "at": "2026-12-28",
+   "do": "대상 쉼",
+   "why": "빈칸|money_us/data/rt_log.csv 를 28일 동안 보지 않음(거짓 1번째)"
+  },
+  "shape-all|shape-all|칸 사라짐|data/collect/dashboard_#_#/#b_야간선물_공개.csv|2026-12-28": {
+   "at": "2026-12-28",
+   "do": "대상 쉼",
+   "why": "칸 사라짐|data/collect/dashboard_#_#/#b_야간선물_공개.csv 를 28일 동안 보지 않음(거짓 1번째)"
   }
  }
 }
