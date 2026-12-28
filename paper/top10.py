@@ -177,7 +177,7 @@ def trades(g, s): return g in ('sf', 'inv') or s > 0
 
 
 def bundle(out):
-    """종목 파일을 하나로(claude.ai 게시용 — 저장소에는 넣지 않음). 표에 있는 종목만, 최근 KEEP_B 거래일"""
+    """종목 파일을 하나로(claude.ai 게시용 — main 에는 넣지 않고 paper-top 가지의 top_b.json 에 둠). 표에 있는 종목만, 최근 KEEP_B 거래일"""
     base = os.path.join(ROOT, 'docs', 'paper', 'data'); T = json.load(open(os.path.join(base, 'top.json'), encoding='utf-8')); use = set(T['days'][-KEEP_B:]); B = {}
     for k in T['names']:
         j = json.load(open(os.path.join(base, 'top', k + '.json'), encoding='utf-8')); B[k] = dict(j, d={d: v for d, v in j['d'].items() if d in use})

@@ -70,6 +70,9 @@ jobs:
       - name: 그날 1분 값 받기 · 종목마다 계산
         if: ${{ env.skip != '1' }}
         run: python -u paper/top10.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data --lead _lead/bars --top _top
+      - name: claude.ai 대시보드용 종목 그래프 묶음(paper-top 가지의 top_b.json — 저녁 Claude 예약 작업이 저장소 코드를 돌리지 않고 그대로 받아 씀)
+        if: ${{ env.skip != '1' }}
+        run: python -u paper/top10.py --bundle _top/top_b.json
       - name: 쌓기(paper-top 가지) · 웹판 자료 올리기(main)
         if: ${{ env.skip != '1' }}
         timeout-minutes: 25
