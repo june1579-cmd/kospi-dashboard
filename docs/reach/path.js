@@ -252,7 +252,7 @@
   }
   $('p-inst').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { P.inst = b.dataset.v; $('p-inst').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); draw(); }));
   $('p-date').addEventListener('change', (e) => pick(e.target.value)); $('p-mid').addEventListener('change', (e) => { P.mid = e.target.checked; draw(); });
-  let lt = 0; window.addEventListener('rtmsg', (e) => { const m = e.detail; if (!m || !m.path) return; P.live = m.path; if (P.date === P.today && Date.now() - lt > 5000 && !box.querySelector('.ptip:not([hidden])')) { lt = Date.now(); draw(); } });
+  let lt = 0; window.addEventListener('rtmsg', (e) => { const m = e.detail; if (!m || !m.path) return; P.live = m.path; if (P.date === P.today && Date.now() - lt > 5000 && !box.querySelector('.ptip:not([hidden]),.tn-q:not([hidden])')) { lt = Date.now(); draw(); } });
   // 신호를 거두는 조건의 진행: 모의투자 연구소가 이미 내보내는 실시간 채널(paper)을 듣기만 한다 — 거래일 09:58~15:50, 화면이 보일 때만. 그 밖의 시각에는 처음 한 번 마지막 글을 읽는다(새 수집·조회 없음)
   const RLY = 'kospi-rt-relay.june1579.workers.dev'; let pw = null, tl = 0;
   const got = (m) => { if (!m || m.type !== 'a10' || (P.a10 && m.ts <= P.a10.ts)) return; P.a10 = m; if (P.L && Date.now() - tl > 4000 && !box.querySelector('.tn-q:not([hidden])')) { tl = Date.now(); ten(P.L); } };
