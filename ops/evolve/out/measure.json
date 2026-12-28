@@ -1,5 +1,5 @@
 {
- "at": "2026-12-28 17:10",
+ "at": "2026-12-28 17:13",
  "incidents": 62,
  "detect_h": {
   "median": 18,
@@ -19,7 +19,7 @@
  },
  "again": 12,
  "slow": 38,
- "slow_with_rule": 11,
+ "slow_with_rule": 17,
  "by_week": [
   {
    "week": "2026-11-23",
