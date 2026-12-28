@@ -1,0 +1,51 @@
+# '오늘 코스피200 선물 실시간'(paper/live10.py) 확인 — 지난 날의 5초 기록을 그날의 시각마다 넣어 보고, 끝난 뒤 상태를 정식 자료(docs/paper/data/a10p.json)와 견준다. 저장·주문 없음
+#   python paper/research/live10_check.py --flow <flow 폴더> --bars <선물 1분봉 폴더> [--days 2026-12-24,...]
+import argparse, csv, glob, json, os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, ROOT)
+import pandas as pd
+from paper import live10 as V, a10p as P
+ap = argparse.ArgumentParser(); ap.add_argument('--flow', required=True); ap.add_argument('--bars', required=True); ap.add_argument('--days', default=''); a = ap.parse_args()
+J = json.load(open(os.path.join(ROOT, 'docs', 'paper', 'data', 'a10p.json'), encoding='utf-8'))['days']
+fs = sorted(glob.glob(os.path.join(a.bars, '*.csv.gz'))); df = pd.concat([pd.read_csv(f, dtype={'code': str, 'time': str}) for f in fs], ignore_index=True).dropna(subset=['o', 'h', 'l', 'c']); df['t'] = df['time'].astype(int); ds = sorted(df['date'].unique())
+days = [d for d in (a.days.split(',') if a.days else sorted(J)) if d in J]; bad = 0
+def store(d, exact):
+    p = [x for x in ds if x < d]; p = p[-1] if p else None
+    g = df[df['date'] == p] if p else None; dfp = None if g is None else g[g['code'] == g.groupby('code')['v'].sum().idxmax()].copy()
+    S = V.Store(d, p, dfp); rd = lambda s: open(os.path.join(a.flow, d[:7], d + s + '.csv'), encoding='utf-8').read() if os.path.exists(os.path.join(a.flow, d[:7], d + s + '.csv')) else None
+    for s in ('', '_x', '_prog'):
+        t = rd(s)
+        if t: S.set_raw(s, t)
+    t = rd('_money')
+    if t:
+        r = list(csv.DictReader(t.splitlines())); cs = [c for c in r[0] if c != 'ts']; S.set_series(dict(t=[x['ts'] for x in r], cols=cs, rows=[[None if x[c] in ('', None) else float(x[c]) for c in cs] for x in r]))
+    if exact:                                              # 정식과 같은 1분봉을 넣는다 → 결과가 완전히 같아야 한다
+        g = df[df['date'] == d]; g = g[g['code'] == g.groupby('code')['v'].sum().idxmax()]; S.code = str(g['code'].iloc[0]); S.old = {}
+        for r in g.itertuples():
+            m = r.t // 10000 * 60 + r.t // 100 % 100
+            if V.M0 <= m <= V.M1: S.old[m] = [r.o, r.h, r.l, r.c]
+        S.rawpx = []
+    q = S.raw.get(('', 'f_frgn_ntby_qty')) or []; S.last['f'] = (q[-1][0], int(q[-1][1])) if q else None; S.last['px'] = (56700, 0.0, '확인'); return S
+def flat(x, pre=''):
+    if isinstance(x, dict): return {k2: v2 for k, v in x.items() for k2, v2 in flat(v, pre + '/' + str(k)).items()}
+    if isinstance(x, list): return {k2: v2 for i, v in enumerate(x) for k2, v2 in flat(v, pre + '/' + str(i)).items()}
+    return {pre: x}
+for d in days:
+    off = dict(s=J[d]['s'], c=J[d]['c'], t={'fut': J[d]['t'].get('fut')})
+    for exact in (True, False):
+        S = store(d, exact); m = V.state(S, 57000, 'x'); sel = m.get('sel') or {}; A, B = flat(off), flat(dict(s=sel.get('s'), c=sel.get('c'), t=sel.get('t')))
+        dif = [(k, A.get(k), B.get(k)) for k in sorted(set(A) | set(B)) if A.get(k) != B.get(k)]
+        if exact: bad += len(dif)
+        e0, e1 = off['t']['fut'][0]['e'][-1], (sel['t']['fut'][0]['e'][-1] if sel else None)
+        print(d, '정식 봉' if exact else '5초 봉 ', m['ph'], 'v0', m.get('v0'), '· 견준 칸', len(A), '· 다른 칸', len(dif), '· 종가까지', e0[2], '/', e1 and e1[2], '·', dif[:4] if exact or len(dif) < 5 else '')
+    # 시각마다: 앞 시각의 답이 뒤에 뒤집히지 않는지(이미 나온 거래가 바뀌면 안 됨)
+    S = store(d, True); seen = {}; flips = 0; n = 0; full = dict(S.old); L0 = {k: list(v) for k, v in S.raw.items()}
+    for tn in list(range(35400, 36300, 20)) + list(range(36300, 56760, 60)):
+        S.old = {k: v for k, v in full.items() if k * 60 <= tn}; m = V.state(S, tn, 'x'); n += 1
+        if m['ph'] not in ('in', 'end'): assert tn < 36000 + 120 or m['ph'] == 'none', (tn, m['ph']); continue
+        E = m['sel']['t']['fut'][0]; last = len(E['e']) - 1
+        for k, h in E['x'].items():
+            v = E['e'][h[0]][:3]
+            if k in seen and seen[k] != v: flips += 1; print('  바뀜', d, V.hms(tn), k, seen[k], '→', v) if flips <= 5 else None
+            seen[k] = v
+    bad += flips; print('  시각마다', n, '번 · 나온 거래', len(seen), '· 뒤에 바뀐 것', flips)
+print('다른 것 합계(정식 봉 기준)', bad); sys.exit(1 if bad else 0)
