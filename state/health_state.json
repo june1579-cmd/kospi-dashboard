@@ -1,4 +1,17 @@
 {
- "at": "2026-12-28 20:23",
- "issues": []
+ "at": "2026-12-29 08:24",
+ "issues": [
+  {
+   "key": "collect_10_VKOSPI_일별",
+   "status": "주의",
+   "name": "수집 실패(예비 출처로 채움): 10_VKOSPI_일별",
+   "note": "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='data-dbg.krx.co.kr', port=443): Read timed out. (read "
+  },
+  {
+   "key": "collectw_09_야간선물_일별",
+   "status": "주의",
+   "name": "수집 주의: 09_야간선물_일별",
+   "note": "한국투자 API 실패 → KRX 화면으로 받음: ValueError('야간 일봉을 하나도 못 받음 — 한국투자 API 야간 0일 (A01612 야간 0일·주간 0일(E  ConnectTimeout(MaxRetryError(\"HTTPSConne); A01703 야간 0일·주간 0일(E  "
+  }
+ ]
 }
