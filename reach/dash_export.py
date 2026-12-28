@@ -194,12 +194,12 @@ def main(out):
         def segs(a, I): return [dict(seg=x['seg'], t0=x['t'][0], n=len(x['t']), q10=x['q10'], q50=x['q50'], q90=x['q90']) for x in (a.get(I) or [])]
         pa('날짜 목록', [x['for_date'] for x in sets])
         for L in sets:
-            d = L['for_date']; pa(f'{d}|머리', dict(src=L.get('src'), built=L.get('built'), first_built=L.get('first_built'), base=L.get('base'), levels=L.get('levels'), buckets=L.get('buckets'), hl=L.get('hl'),
+            d = L['for_date']; pa(f'{d}|머리', dict(src=L.get('src'), built=L.get('built'), first_built=L.get('first_built'), base=L.get('base'), levels=L.get('levels'), buckets=L.get('buckets'), hl=L.get('hl'), tier=L.get('tier') or {}, tier_late=bool(L.get('tier_late')), miss=L.get('miss') or {},   # 신호 세기·그리지 못한 판(2026-12-28)
                                                    cand=None if not L.get('cand') else dict(id=L['cand'].get('id'), label=L['cand'].get('label')), merged=[dict(id=m['id'], label=m['label']) for m in L.get('merged') or []]))
             for kind, A in [('본', L.get('anchors') or []), ('후보', (L.get('cand') or {}).get('anchors') or [])] + [('승인:' + m['id'], m.get('anchors') or []) for m in L.get('merged') or []]:
                 fi = next((i for i, a in enumerate(A) if a['key'] == 'pre'), 0)   # 첫 그림 = 06:50판(있으면), 없으면 전날 그림 가운데 처음 것
                 for a in (A if kind == '본' else A[fi:fi + 1]):   # 후보·승인된 후보는 첫 그림만(나란히 채점하는 것이 첫 그림)
-                    pa(f"{d}|곡선|{kind}|{a['key']}", dict(key=a['key'], label=a.get('label'), use=a.get('use'), S=segs(a, 'S'), F=segs(a, 'F'), hl=a.get('hl')))
+                    pa(f"{d}|곡선|{kind}|{a['key']}", dict(key=a['key'], label=a.get('label'), use=a.get('use'), **({'exp': a['exp']} if a.get('exp') else {}), S=segs(a, 'S'), F=segs(a, 'F'), hl=a.get('hl')))
             for I in 'SF':
                 for x in (L.get('actual') or {}).get(I) or []:
                     if any(v is not None for v in x['v']): pa(f"{d}|실제|{I}|{x['seg']}", dict(t0=x['t'][0], n=len(x['t']), v=x['v']))

@@ -10,6 +10,8 @@
 #   승인은 사용자만(reach/path_approved.json). 승인 전에는 본 그래프 아래에 따로 그려 매일 나란히 채점한다. 승인하면 본 그래프에 다른 색으로 합친다.
 # 확률을 높이는 실험(2026-12-26 사용자 지시): reach/exp.py 에 미리 적어 둔 가설(폭 · 장 전 그림 · 개장 뒤 방향 · 고가 저가 시간대 · 신뢰도 · 쌓는 자료)을
 #   같은 걷기 전진·같은 통과 기준으로 지금 그리는 그림과 견줘 후보 표에 줄로 더한다(fit ⑤). 통과해도 본 그래프에는 넣지 않고 승인 요청만 보낸다.
+# 승인된 실험(2026-12-28 사용자 승인 — reach/path_approved.json): ① 08:50판 = 08:10판 자료 + 프리마켓 08:50 값(「08:50에 한 번 더 그리기」), 시험한 구간(현물 정규장·선물 주간)만 초록 선으로.
+#   ② 신호 세기 = 장 전 판(06:50·08:10·08:50)이 말하는 종가 등락의 크기를 과거 3분위로 강·중·약으로 나눠, 그 갈래의 과거 적중(전날 종가 대비 종가 방향)과 함께 한 줄로. 승인 목록에서 id 를 빼면 둘 다 꺼진다.
 # 이력: 한국투자 1분봉 약 1년 → 모두 '관찰 등급'.
 #   python reach/path.py --fit --bars _bars/bars --deriv _deriv/deriv/data     학습·검증·채점(GitHub reach-bars, 평일 16:35)
 #   python reach/path.py --draw                                              오늘 판 파일들로 그래프 다시 그리기(판을 저장할 때마다 불림)
@@ -22,10 +24,16 @@ sys.path.insert(0, ROOT)
 OUT = os.path.join(ROOT, 'docs', 'reach', 'data'); PARAMS = os.path.join(ROOT, 'reach', 'out', 'path_params.json')
 LOGD = os.path.join(OUT, 'path_log'); APPROVED = os.path.join(ROOT, 'reach', 'path_approved.json')
 warnings.filterwarnings('ignore'); KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
-QZ = (0.1, 0.5, 0.9); START, STEP, KEEP_LOG = 100, 5, 30; VER = 3   # VER: 모형 꼴이 바뀌면 올린다(지난 날 '재계산' 그림을 다시 만듦)
+QZ = (0.1, 0.5, 0.9); START, STEP, KEEP_LOG = 100, 5, 30; VER = 4   # VER: 모형 꼴이 바뀌면 올린다(지난 날 '재계산' 그림을 다시 만듦)
 GRADE = '관찰 등급 — 1분봉 이력이 약 1년뿐이라 06:50판·09:10판과 같은 통과 기준(2016년부터 두 구간)을 적용할 수 없음'
 # 채점 설명 끝에 한동안 붙이는 알림(2027-01 까지): 12월 현물 실제 선의 환산 비율 고침 — 숫자가 왜 바뀌었는지 화면에서 알 수 있게
 FIXNOTE = ' [2026-12-24 고침] 12/01~12/23 현물 실제 선은 지수÷ETF 환산 비율이 낡아 장중 값이 0.5~0.6%p 높게 잡혀 있었음 — 바로잡아 그 기간의 실제 선과 채점을 다시 붙였음(선물은 해당 없음).'
+
+
+def approved():
+    """사용자가 Claude 대화에서 승인한 후보·실험 id 목록(reach/path_approved.json)"""
+    try: return list(json.load(open(APPROVED, encoding='utf-8')).get('approved', []))
+    except Exception: return []
 
 
 def grid(a, b, step=5): return [f'{m // 60:02d}{m % 60:02d}' for m in range(a, b + 1, step)]
@@ -34,7 +42,7 @@ def grid(a, b, step=5): return [f'{m // 60:02d}{m % 60:02d}' for m in range(a, b
 G = {'S': {'pre': grid(485, 530), 'reg': grid(540, 930), 'eve': ['2000']}, 'F': {'day': grid(525, 945), 'ngt': grid(1085, 1200)}}
 SEGN = {'pre': 'NXT 프리마켓 대형주 묶음', 'reg': '코스피200', 'eve': '시간외·NXT 애프터마켓 대형주 묶음(20:00 끝 값만)', 'day': '선물 주간', 'ngt': '선물 야간'}
 BUCK = grid(540, 900, 30)                                  # 고가·저가 시간대: 09:00부터 30분씩 13칸
-LAB = {'eve': '16:20판(전날)', 'b2010': '20:10판(전날)', 'pre': '06:50판', 'b0810': '08:10판', 'post': '09:10판', 'b1000': '10:00판', 'b1300': '13:00판', 'b1450': '14:50판', 'b1540': '15:40판'}
+LAB = {'eve': '16:20판(전날)', 'b2010': '20:10판(전날)', 'pre': '06:50판', 'b0810': '08:10판', 'b0850': '08:50판', 'post': '09:10판', 'b1000': '10:00판', 'b1300': '13:00판', 'b1450': '14:50판', 'b1540': '15:40판'}
 
 
 def _T(T):                                                 # 장중 판(10:00·13:00·14:50) 꼴
@@ -48,10 +56,18 @@ ANCH = {
     'b2010': dict(t0='0000', S=dict(a=None, mu=['nf20', 'ev20'], sc=['park', 'abs_nf20']), F=dict(a=None, mu=['nf20', 'ev20'], sc=['fpark', 'abs_nf20'])),
     'pre': dict(t0='0000', S=dict(a=None, mu=['night', 'us_on', 'vix_on', 'own'], sc=['park', 'abs_night']), F=dict(a=None, mu=['night', 'us_on', 'vix_on', 'own'], sc=['fpark', 'abs_night'])),
     'b0810': dict(t0='0810', S=dict(a=None, mu=['night', 'us_on', 'pm10'], sc=['park', 'abs_pm10']), F=dict(a=None, mu=['night', 'us_on', 'pm10'], sc=['fpark', 'abs_pm10'])),
+    # 08:50판(2026-12-28 승인): 08:10판 자료 + 프리마켓 08:50 묶음 등락. need = 이 값이 모두 있는 날만(없는 날은 배우지도 그리지도 않음)
+    'b0850': dict(t0='0850', S=dict(a=None, mu=['night', 'us_on', 'pm10', 'S0850'], sc=['park', 'abs_pm10', 'abs_pm50'], need=['pm10', 'S0850']),
+                  F=dict(a=None, mu=['night', 'us_on', 'pm10', 'S0850'], sc=['fpark', 'abs_pm10', 'abs_pm50'], need=['pm10', 'S0850'])),
     'post': dict(t0='0905', S=dict(a='S0900', mu=['S0900', 'night'], sc=['park', 'abs_gapS']), F=dict(a='F0845', mu=['F0845', 'S0900'], sc=['fpark', 'abs_gapF'])),
     'b1000': _T('1000'), 'b1300': _T('1300'), 'b1450': _T('1450'),
     'b1540': dict(t0='1540', S=dict(a='S1530', mu=['S1530'], sc=['park', 'rng_d']), F=dict(a='F1535', mu=['S1530', 'basF'], sc=['fpark', 'rng_d'])),
 }
+# 승인된 실험으로 생긴 판 → 실험 id. 승인 목록에 없으면 그리지도 채점하지도 않는다. 시험한 구간(정규장·주간)만 그린다. EXFROM = 처음으로 실제로 그리는 날(그 전 날의 점수는 재계산)
+EXB = {'b0850': 'x_pm50:b0810'}; EXFROM = '2026-12-29'
+for _k in [k for k, x in EXB.items() if x not in approved()]: ANCH.pop(_k, None)
+# 신호 세기를 매기는 판(장 전 판만 — 방향 자료가 통과한 판) → 승인 id · CL = 종가를 보는 구간·시가·종가 시각
+TIERK = {'pre': 'x_tier:t_pre', 'b0810': 'x_tier:t_b0810', 'b0850': 'x_pm50:b0810'}; CL = {'S': ('reg', '0900', '1530'), 'F': ('day', '0845', '1545')}
 # 후보(도전): 다른 대시보드의 일별 자료. 그날 06:50 전에 알 수 있는 값만(전 거래일 마감 값, 금투협은 하루 더 늦게 공표돼 이틀 전 값).
 CANDS = {
     'iv': dict(label='내재변동성(IV)·IV/실현', board='선물·옵션(한국)', mu=[], sc=['iv', 'ivrv']),
@@ -166,7 +182,7 @@ def build(bars, D):
         rows.append(r)
     P = pd.DataFrame(rows).set_index('date').sort_index()
     for c in [c for c in P.columns if c[0] in 'SF' and c[1:].isdigit()]: P.loc[P[c].abs() > 25, c] = np.nan
-    P['abs_night'] = P['night'].abs(); P['pm10'] = P.get('S0810'); P['abs_pm10'] = P['pm10'].abs(); P['abs_gapS'] = P['S0900'].abs(); P['abs_gapF'] = P['F0845'].abs()
+    P['abs_night'] = P['night'].abs(); P['pm10'] = P.get('S0810'); P['abs_pm10'] = P['pm10'].abs(); P['abs_pm50'] = P['S0850'].abs() if 'S0850' in P else np.nan; P['abs_gapS'] = P['S0900'].abs(); P['abs_gapF'] = P['F0845'].abs()
     P['basF'] = P['F1535'] - P['S1530']
     # 전날 저녁 값: 야간선물 20시(같은 월물 주간 종가 대비 %) · 저녁 묶음 20:00(KRX 종가 대비 %) — 20:10판과 같은 정의, 다음 거래일 줄에 싣는다
     nfo = 100 * ((1 + P['F2000'] / 100) / (1 + P['F1545'] / 100) - 1); evo = 100 * ((1 + P['S2000'] / 100) / (1 + P['S1530'] / 100) - 1)
@@ -248,6 +264,7 @@ def segs(key, I):
         ts = [t for t in ts if t > t0]
         if key == 'b1540' and sg == 'eve': ts = ['2000']
         if key == 'b1540' and sg == 'day': ts = []
+        if key in EXB and sg not in ('reg', 'day'): ts = []      # 승인된 실험 판은 시험한 구간만
         if ts: out.append((sg, ts))
     return out
 
@@ -258,7 +275,7 @@ def xy(P, key, I, sg, ts, extra=((), ()), base=False):
     Y = P.reindex(columns=[I + t for t in ts]).to_numpy(float)
     a = P[sp['a']].to_numpy(float) if sp['a'] else np.zeros(len(P))
     need = [sp['a']] if sp['a'] else []
-    ok = ~np.isnan(Y).any(1) & ~np.isnan(a) & P.reindex(columns=need + sp['mu'][:1]).notna().all(1).to_numpy()
+    ok = ~np.isnan(Y).any(1) & ~np.isnan(a) & P.reindex(columns=need + sp['mu'][:1] + sp.get('need', [])).notna().all(1).to_numpy()
     return P.reindex(columns=mu).to_numpy(float), P.reindex(columns=sc).to_numpy(float), Y - a[:, None], a, ok, mu, sc
 
 
@@ -308,6 +325,43 @@ def timing(P):
     return out
 
 
+def _tiers3(sig, good, hit, start=30):
+    """날을 차례로 보며: 그 전날까지의 |sig| 3분위로 갈래(0 약·1 중·2 강)를 정하고 맞은 날을 센다 → ({날 번호: (경계, 그날 전까지의 [날 수, 맞은 날] 셋)}, 끝까지 센 것, 지금 경계)"""
+    idx = np.flatnonzero(good); T = [[0, 0], [0, 0], [0, 0]]; per = {}
+    for k, i in enumerate(idx):
+        if k < start: continue
+        cut = np.quantile(np.abs(sig[idx[:k]]), [1 / 3, 2 / 3]); per[int(i)] = ([float(x) for x in cut], [list(v) for v in T])
+        a = abs(sig[i]); t = 0 if a <= cut[0] else (1 if a <= cut[1] else 2); T[t][0] += 1; T[t][1] += int(hit[i])
+    return per, T, ([float(x) for x in np.quantile(np.abs(sig[idx]), [1 / 3, 2 / 3])] if len(idx) >= start else None)
+
+
+def tier_track(Q, Y, ts, I):
+    """신호 세기(실험 x_tier 와 같은 규칙 — reach/exp.py tier_eval): 세기 = 가운데 선의 종가 값(전날 종가 대비 %)의 크기. 맞음 = 그 부호와 실제 종가의 부호가 같음.
+    ao = 시가 뒤 방향(예상 종가 − 예상 시가의 부호 ↔ 실제 종가 − 실제 시가의 부호)도 같은 갈래로 센 것 — 강한 날이라고 개장 뒤까지 맞는 것은 아님을 함께 보이려고."""
+    a0, a1 = CL[I][1:]; j0, j1 = (ts.index(a0) if a0 in ts else 0), ts.index(a1); sig, y = Q[:, j1, 1], Y[:, j1]; mv, ya = Q[:, j1, 1] - Q[:, j0, 1], Y[:, j1] - Y[:, j0]
+    per, T, cut = _tiers3(sig, ~np.isnan(sig) & ~np.isnan(y) & (y != 0) & (sig != 0), np.sign(sig) == np.sign(y))
+    pa, A, _ = _tiers3(sig, ~np.isnan(sig) & ~np.isnan(ya) & (ya != 0) & (mv != 0) & (sig != 0), np.sign(mv) == np.sign(ya))
+    return dict(per=per, T=T, cut=cut, pa=pa, A=A)
+
+
+def tier_of(v, cut, T, ao):
+    """오늘(그날) 값 v 의 갈래와 그 갈래의 과거 적중. t = 0 약·1 중·2 강, n·h = 그 갈래의 날 수·맞은 날, N·H = 전체, ao = '강' 갈래의 시가 뒤 방향 [날 수, 맞은 날]"""
+    t = 0 if abs(v) <= cut[0] else (1 if abs(v) <= cut[1] else 2)
+    return dict(v=round(float(v), 2), t=t, n=T[t][0], h=T[t][1], N=sum(x[0] for x in T), H=sum(x[1] for x in T), ao=list(ao[2]) if ao else None)
+
+
+def tiers_for(anchors, get):
+    """그린 판들의 종가 예상 → {판: {S·F: 갈래}}. get(판, 대상) = (경계, 갈래별 셈, 시가 뒤 셈) 또는 None"""
+    out = {}
+    for a in anchors:
+        for I in 'SF':
+            g = get(a['key'], I); sg = next((x for x in a.get(I) or [] if x['seg'] == CL[I][0]), None)
+            if not g or not g[0] or not sg or sg['t'][-1] != CL[I][2]: continue
+            if not sg['q50'][-1]: continue                  # 0.00 이면 방향이 없음
+            out.setdefault(a['key'], {})[I] = tier_of(sg['q50'][-1], *g)
+    return out
+
+
 def fit(bars, deriv):
     from reach.model import load
     D = load(deriv); P = build(bars, D); C = cand_cols(list(P.index)); P = P.join(C[[c for c in C.columns if c not in P.columns]])
@@ -338,6 +392,16 @@ def fit(bars, deriv):
                                    mae=round(mae, 3), mae_base=round(maeb, 3), dir=round(float((np.sign(e1 - e0) == np.sign(yy - e0))[big].mean() * 100), 1) if big.sum() >= 20 else None, dir_n=int(big.sum()),
                                    use='방향+폭' if dok else '폭만(방향 통과 못 함)'))
                 if not dok: W[(key, I, sg)] = (Qb, Qb, Y)       # 그리는 것과 날짜별 채점이 같게
+    # ①-2 신호 세기(2026-12-28 승인): 승인된 장 전 판 가운데 방향 자료가 통과한 판만. 걷기 전진 예측으로 갈래별 과거 적중을 센다.
+    TR = {}
+    for key, xid in TIERK.items():
+        for I in 'SF':
+            if xid in ap and key in ANCH and (key, I, CL[I][0]) in W and DOK.get((key, I)):
+                Q, _, Y = W[(key, I, CL[I][0])]; TR[(key, I)] = tier_track(Q, Y, dict(segs(key, I))[CL[I][0]], I)
+    tier = {}
+    for (key, I), r in TR.items():
+        if r['cut']: tier.setdefault(key, {})[I] = dict(cut=[round(x, 4) for x in r['cut']], T=r['T'], ao=r['A'])
+        print('신호 세기', LAB[key], '현물' if I == 'S' else '선물', '약·중·강 [날 수, 맞은 날]', r['T'], '· 경계', [round(x, 2) for x in r['cut'] or []], '· 시가 뒤(강)', r['A'][2], flush=True)
     # ② 후보: 06:50판(첫 그림)의 현물 정규장·선물 주간 분위 손실로 비교. 모든 판에 같은 자료를 더해 그린다.
     def day_loss(extra=((), ()), base=False):
         L = []
@@ -398,7 +462,7 @@ def fit(bars, deriv):
     for r in cands: r.pop('_L', None)
     os.makedirs(os.path.dirname(PARAMS), exist_ok=True); os.makedirs(LOGD, exist_ok=True)
     nxt = cand_cols([(pd.Timestamp(D.index[-1]) + pd.Timedelta(days=1)).strftime('%Y-%m-%d')]).iloc[0]
-    json.dump(dict(fitted=nowS, last=D.index[-1], n=len(P), models=models, timing=tm, top=top, show=show,
+    json.dump(dict(fitted=nowS, last=D.index[-1], n=len(P), models=models, timing=tm, top=top, show=show, tier=tier,
                    next=dict(base_date=D.index[-1], rng_p=round(float(100 * (last['h'] - last['l']) / last['c']), 4), **{k: (None if pd.isna(v) else round(float(v), 6)) for k, v in nxt.items()})),
               open(PARAMS, 'w'), separators=(',', ':'))
     # ③ 날짜별 채점(걷기 전진 재계산) + 기록된 날은 기록으로
@@ -432,6 +496,9 @@ def fit(bars, deriv):
             except Exception: L = None
         rec = L is not None and L.get('src') == '기록'
         days += score_day(i, from_log(L, 'base') if rec else (lambda key, I, sg: W[(key, I, sg)][0][i]), '기록' if rec else '재계산')
+        if rec and d < EXFROM and any(k in ANCH for k in EXB):
+            have_ = {a['key'] for a in L.get('anchors') or []}
+            days += [r for r in score_day(i, lambda key, I, sg: W[(key, I, sg)][0][i] if key in EXB else None, '재계산') if r['key'] not in have_]
         for cid in show:
             if rec and (L.get('cand') or {}).get('id') == cid: rr = score_day(i, from_log(L, 'cand'), '기록')
             else: rr = score_day(i, lambda key, I, sg: CW.get((cid, key, I, sg), W[(key, I, sg)][0])[i] if (cid, key, I, sg) in CW else None, '재계산')
@@ -441,7 +508,7 @@ def fit(bars, deriv):
     def curves(i, get):
         out = []
         for key in ANCH:
-            a = dict(key=key, label=LAB[key])
+            a = dict(key=key, label=LAB[key], **({'exp': EXB[key]} if key in EXB else {}))
             for I in 'SF':
                 ss = []
                 for sg, ts in segs(key, I):
@@ -460,6 +527,10 @@ def fit(bars, deriv):
         if L is None or L.get('src') != '기록':
             L = dict(src='재계산', ver=VER, for_date=d, built=nowS, base=dict(S_c=round(float(P['c_p'].iloc[i]), 2), F_c=round(float(P['fprev'].iloc[i]), 2)), anchors=curves(i, lambda key, I, sg: W[(key, I, sg)][0][i] if (key, I, sg) in W else None))
             if top: L['cand'] = dict(id=top, label=CANDS[top]['label'], anchors=curves(i, lambda key, I, sg: CW.get((top, key, I, sg), np.full((1, 1, 3), np.nan))[i] if (top, key, I, sg) in CW else None))
+        if not (L.get('src') == '기록' and L.get('tier') and not L.get('tier_late')):      # 지난 날의 신호 세기: 그날 전까지의 값만으로. 그날 화면에 있던 것(기록)은 그대로 둔다
+            ti = tiers_for(L.get('anchors') or [], lambda key, I: None if (key, I) not in TR or i not in TR[(key, I)]['per'] else (*TR[(key, I)]['per'][i], (TR[(key, I)]['pa'].get(i) or (None, None))[1]))
+            L.pop('tier', None); L.pop('tier_late', None)
+            if ti: L['tier'] = ti; L.update({'tier_late': True} if L.get('src') == '기록' else {})
         L['actual'] = act(i); L['hl'] = dict(hi=None if pd.isna(P['S_hit'].iloc[i]) else int(P['S_hit'].iloc[i]), lo=None if pd.isna(P['S_lot'].iloc[i]) else int(P['S_lot'].iloc[i]))
         json.dump(L, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     keep = set(dates[-KEEP_LOG:]) | {now().strftime('%Y-%m-%d')}
@@ -499,11 +570,6 @@ def fit(bars, deriv):
 
 
 # ------------------------------------------------------------------ 그리기(판 파일 → path.json)
-def approved():
-    try: return list(json.load(open(APPROVED, encoding='utf-8')).get('approved', []))
-    except Exception: return []
-
-
 def _j(k):
     try: return json.load(open(os.path.join(OUT, k + '.json'), encoding='utf-8'))
     except Exception: return None
@@ -575,6 +641,11 @@ def draw(verbose=False):
     if b:
         pm = (b.get('observed') or {}).get('NXT 프리마켓 묶음 08:10(%)')
         if pm is not None: A.append(('b0810', dict(base, pm10=pm, abs_pm10=abs(pm)), {'S': None, 'F': None}, b.get('asof'), {}))
+    miss = {}; b5 = board('b0850') if pre and 'b0850' in ANCH else None      # 08:50판(2026-12-28 승인): 08:10·08:50 프리마켓 값이 둘 다 있는 날만 — 없으면 까닭만 적고 그리지 않음
+    if b5:
+        pm = ((b or {}).get('observed') or {}).get('NXT 프리마켓 묶음 08:10(%)'); p5 = b5.get('pm50') or {}; x5 = p5.get('x')
+        if pm is not None and x5 is not None: A.append(('b0850', dict(base, pm10=pm, abs_pm10=abs(pm), S0850=x5, abs_pm50=abs(x5)), {'S': None, 'F': None}, b5.get('asof'), {}))
+        else: miss['b0850'] = '08:10 프리마켓 값이 없음' if pm is None else (p5.get('why') or '08:50 프리마켓 값이 없음')
     b = board('post') if pre else None; F_c2 = F_c
     if b:
         rp = b['ref_price']; F_c2 = rp.get('F_c') or F_c
@@ -602,6 +673,7 @@ def draw(verbose=False):
         for key, ft, av, asof, hs in A:
             a = dict(key=key, label=LAB[key], asof=asof, S=_pred(P, key, 'S', ft, av['S'], cid), F=_pred(P, key, 'F', ft, av['F'], cid))
             a['use'] = (P['models'].get(f'{key}|S|reg') or P['models'].get(f'{key}|S|eve') or {}).get('use')
+            if key in EXB: a['exp'] = EXB[key]
             if not cid: a['hl'] = _hl(P, key, hs)
             if a['S'] or a['F']: out.append(a)
         return out
@@ -611,6 +683,7 @@ def draw(verbose=False):
         if k in L and L[k].get('q'): lv[side] = L[k]['q']
     res = dict(src='기록', built=now().strftime('%Y-%m-%d %H:%M KST'), for_date=d, base=dict(S_c=S_c, F_c=F_c2 or F_c), anchors=anchors(), levels=lv, buckets=BUCK,
                model=dict(fitted=P.get('fitted'), n=P.get('n')), approved=ap, grade=GRADE)
+    if miss: res['miss'] = miss
     show = [c for c in (P.get('show') or []) if c in CANDS]; top = P.get('top')
     if top in show: res['cand'] = dict(id=top, label=CANDS[top]['label'], board=CANDS[top]['board'], anchors=anchors(top), missing=[c for c in CANDS[top]['mu'] + CANDS[top]['sc'] if base.get(c) is None])
     res['merged'] = [dict(id=c, label=CANDS[c]['label'], board=CANDS[c]['board'], anchors=anchors(c)) for c in ap if c in show]
@@ -619,6 +692,7 @@ def draw(verbose=False):
     except Exception: old = {}
     try: pj = json.load(open(os.path.join(OUT, 'path.json'), encoding='utf-8')); res['prev_day'] = pj['for_date'] if pj.get('for_date') and pj['for_date'] < d else pj.get('prev_day')
     except Exception: pass
+    tget = lambda key, I: (lambda m: None if not m or TIERK.get(key) not in ap else (m['cut'], m['T'], m['ao']))(((P.get('tier') or {}).get(key) or {}).get(I))
     if old.get('src') == '기록':                             # 고정: 한 번 그린 판은 다시 그리지 않는다(06:50판만 그래프가 시작되는 08:00 전까지 고칠 수 있음)
         fz = now().strftime('%Y-%m-%d %H%M') >= d + ' 0800'
         def keep(new, prev):
@@ -631,7 +705,10 @@ def draw(verbose=False):
             if m['id'] in om: m['anchors'] = keep(m['anchors'], om[m['id']].get('anchors'))
         if fz and old.get('levels'): res['levels'] = old['levels']
         if fz and old.get('built'): res['first_built'] = old.get('first_built') or old['built']
-        if fz and {a['key'] for a in res['anchors']} == {a['key'] for a in old.get('anchors') or []} and os.path.exists(os.path.join(OUT, 'path.json')): return old   # 새 판이 없으면 그대로(그린 시각도 그대로)
+        if fz and {a['key'] for a in res['anchors']} == {a['key'] for a in old.get('anchors') or []} and (old.get('miss') or {}) == miss and os.path.exists(os.path.join(OUT, 'path.json')): return old   # 새 판이 없으면 그대로(그린 시각도 그대로)
+    res['tier'] = tiers_for(res['anchors'], tget)
+    if old.get('src') == '기록':                             # 이미 그린 판의 세기는 그때 적은 그대로(그림과 같은 규칙)
+        kept = {a['key'] for a in old.get('anchors') or []} - (set() if fz else {'pre'}); res['tier'].update({k: v for k, v in (old.get('tier') or {}).items() if k in kept})
     json.dump(res, open(os.path.join(OUT, 'path.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     json.dump({**res, **{k: old[k] for k in ('actual', 'hl') if k in old}}, open(lf, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     if verbose: print('예측 그래프', d, '·', [a['key'] for a in res['anchors']], '· 후보', (res.get('cand') or {}).get('id'), flush=True)

@@ -141,7 +141,7 @@ def run_board(key, k, code, late=None):
             g = k.gap; k.gap = 0.08
             try: res = intra.run_0810(k, asof=asof, late=late)
             finally: k.gap = g
-        elif key == "b0850": res = live.run_fo(fut_now(k, code), fut_code=code, asof=asof, late=late)
+        elif key == "b0850": res = live.run_fo(fut_now(k, code), fut_code=code, asof=asof, late=late, pm=live.pm50_now(tn.strftime("%Y-%m-%d")))   # pm = 예측 그래프 08:50판용(실시간 접속이 받은 값을 읽기만 — 조회 없음, 2026-12-28)
         elif key == "b1540": res = intra.run_1540(index_now(k), fut_now(k, code), fut_code=code, asof=asof, late=late)
         else: res = intra.run_intra(key[1:], index_now(k), fut_now(k, code), fut_code=code, asof=asof, late=late)
         note_cause(key, k, c0, e0)                                      # 2026-12-18 U-1218-2

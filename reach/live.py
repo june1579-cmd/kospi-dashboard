@@ -141,7 +141,7 @@ def kis_fill(day):
 def log(res, board):
     """날짜별 적중 분석용 기록: docs/reach/data/log/대상날짜_판.json(같은 날 다시 계산하면 덮어씀)"""
     d = os.path.join(OUT, 'log'); os.makedirs(d, exist_ok=True)
-    keep = {k: res[k] for k in ('kind', 'label', 'built', 'for_date', 'status', 'ref_price', 'ladders') if k in res}
+    keep = {k: res[k] for k in ('kind', 'label', 'built', 'for_date', 'status', 'ref_price', 'ladders', 'pm50') if k in res}
     for v in keep['ladders'].values(): v['p'] = v['p'][:60]                    # 0.1~6% 만 남겨 가볍게
     json.dump(keep, open(os.path.join(d, f"{res['for_date']}_{board}.json"), 'w', encoding='utf-8'), ensure_ascii=False)
     try:                                                   # 예측 그래프(08:00~20:00 경로)를 새 판에 맞춰 다시 그린다(2026-12-13) — 실패해도 판 계산에는 영향 없음
@@ -270,8 +270,37 @@ def run_post(idx, fut, fut_code=None, asof=None):
     return res
 
 
-def run_fo(fut, fut_code=None, asof=None, late=None):
-    """08:50판(2026-12-01): 06:50판 입력 + 선물 시가 갭(08:45 개장). 선물이 08:45~08:50 에 이미 닿은 칸은 100%"""
+RELAY = 'https://kospi-rt-relay.june1579.workers.dev'        # 실시간 중계(웹판이 읽는 곳) — /last = 마지막으로 보낸 글
+
+
+def pm50_now(today, f=None, relay=RELAY):
+    """08:50 직전 NXT 프리마켓 대형주 30종목 묶음의 등락(%) — 예측 그래프 08:50판(2026-12-28 사용자 승인)에만 쓴다.
+    실시간 접속(reach/rt.py)이 이미 받고 있는 값을 읽기만 한다(한국투자 조회를 늘리지 않음): ① 같은 러너의 _ticks/pm.json ② 없으면(조회만 다른 러너로 넘어간 날 등) 중계의 마지막 글.
+    그날 것이고 마지막 체결이 08:48 뒤인 값만 쓴다. 없으면 x=None 과 까닭 — 추정으로 채우지 않는다(그날은 08:50판 선을 그리지 않음).
+    1분봉으로 만든 과거 값(학습에 쓰는 S0850)과 견줌: 2026-12-03~12-28 16일 차이 평균 0.014%p · 최대 0.043%p."""
+    why = []
+    def ok(v, d):
+        if not isinstance(v, dict) or v.get('p') is None: return '값이 없음'
+        if d != today: return f'오늘 값이 아님({d})'
+        t = str(v.get('t') or '')
+        return None if '084800' <= t <= '085959' else f'마지막 체결이 {t[:2]}:{t[2:4]} — 08:48 전에 끊김'
+    try:
+        v = json.load(open(f or os.path.join(ROOT, '_ticks', 'pm.json'), encoding='utf-8')); e = ok(v, v.get('d'))
+        if not e: return dict(x=round(float(v['p']), 4), n=v.get('n'), t=v.get('t'), src='실시간 접속')
+        why.append('실시간 접속: ' + e)
+    except Exception as ex: why.append(f'실시간 접속: {type(ex).__name__}')
+    try:
+        import requests
+        j = requests.get(relay + '/last', timeout=4).json() or {}; v = (j.get('px') or {}).get('N') or {}; e = ok(v, j.get('for_date'))
+        if not e: return dict(x=round(float(v['p']), 4), n=v.get('n'), t=v.get('t'), src='중계')
+        why.append('중계: ' + e)
+    except Exception as ex: why.append(f'중계: {type(ex).__name__}')
+    return dict(x=None, why='프리마켓 08:50 값을 받지 못함', detail=' · '.join(why))      # why = 화면에 보이는 글, detail = 기록용
+
+
+def run_fo(fut, fut_code=None, asof=None, late=None, pm=None):
+    """08:50판(2026-12-01): 06:50판 입력 + 선물 시가 갭(08:45 개장). 선물이 08:45~08:50 에 이미 닿은 칸은 100%.
+    pm(2026-12-28) = 08:50 직전 프리마켓 묶음 값(pm50_now) — 이 판의 확률표에는 쓰지 않고, 예측 그래프의 08:50판 선(reach/path.py)에만 쓴다."""
     pre = json.load(open(os.path.join(OUT, 'pre.json'), encoding='utf-8')); P = params()
     today = (datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)).date().isoformat(); st = [late] if late else []
     if pre.get('for_date') != today: st.append(f"06:50판이 오늘 것이 아님({pre.get('for_date')}) — 그 입력으로 계산")
@@ -287,6 +316,7 @@ def run_fo(fut, fut_code=None, asof=None, late=None):
                observed={'선물 시가(08:45)': r1(fo), '선물 고가(지금까지)': r1(fh), '선물 저가(지금까지)': r1(fl), '선물 갭(%)': r1(row['F_gap'].iloc[0]), '야간선물(%)': r1(f.get('night')),
                          '간밤 S&P500(%)': r1(f.get('us_on')), '20일 평균 하루 폭(%)': r1(f.get('park20'))},
                ladders=lad, extra=[], params_fitted=P.get('fitted'), note='06:50판 입력에 선물 시가 갭(08:45 개장)을 더한 판입니다. 현물 시가 기준 칸은 현물이 열리기 전이라 가격이 비어 있습니다.')
+    if pm: res['pm50'] = pm; print('08:50 프리마켓 묶음(예측 그래프용):', pm, flush=True)
     json.dump(res, open(os.path.join(OUT, 'b0850.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     if not any('시험' in x for x in st): log(res, 'b0850')
     print('08:50판 저장', today, '· 상태', st or '정상', flush=True)

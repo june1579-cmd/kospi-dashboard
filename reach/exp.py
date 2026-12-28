@@ -258,7 +258,7 @@ REG = [
          live='승인되면 08:05에 미국 선물 값을 읽어 오는 단계가 필요(지금은 시간봉 이력으로 채점만)'),
     dict(id='x_pm50', grp='장 전', name='08:50에 한 번 더 그리기 — 프리마켓 08:50 값을 더함', scopes=('b0810',), kind='feat', t0='0850', mu=lambda k, I, T: ['S0850'], sc=lambda k, I, T: ['abs_pm50'], note0='08:55 뒤 경로만 견줌(현물 09:00~ · 선물 08:55~)',
          why='지금은 08:10판 다음이 09:10판 — 개장 10분 전의 프리마켓 값은 그리는 데 쓰지 않음. 08:10판 자료에 08:50 값을 더한 그림이 08:55 뒤 경로(현물 09:00~·선물 08:55~)를 08:10판보다 3% 이상 잘 맞히면 08:50판을 새로 그릴 만함.',
-         live='08:50판(프리마켓 지금판)이 이미 그 값을 읽고 있음 — 승인되면 그 판에서 그래프를 한 번 더 그리면 됨'),
+         live='[2026-12-28 바로잡음] 08:50판은 선물 시가만 읽고 있었음 — 08:50 프리마켓 값은 실시간 접속(reach/rt.py)이 이미 받고 있어, 그 값을 읽어 08:50판 때 그래프를 한 번 더 그림(조회 안 늘림)'),
     dict(id='x_semi', grp='장 전', name='간밤 미국 반도체 지수(SOX)의 상대 등락을 더함', scopes=('pre',), kind='feat', mu=lambda k, I, T: ['sox_rel'],
          why='코스피200은 반도체 비중이 커서, 미국 반도체 지수가 S&P500 보다 더(덜) 오른 밤에는 시가 갭이 미국 지수만 볼 때와 다를 수 있음. 야간선물이 이미 다 반영하는지 봄.',
          live='아침 06:50 전에 받는 미국 종가로 가능(지수 하나 추가 조회)'),
@@ -462,7 +462,7 @@ GRPB = {'폭': '실험 · 범위 띠', '장 전': '실험 · 장 전 그림', '�
 def run(P, W, DOK, D, ap=(), us=None, t0=None, featf=None):
     """→ 후보 표에 더할 줄들. P 는 path.fit 의 경로 표(후보 자료까지 붙은 것), W·DOK 는 지금 그리는 그림의 걷기 전진 예측과 방향 통과 여부."""
     t0 = t0 or time.time(); P = P.copy(); notes = []
-    P = P.join(har_cols(P)).join(gap_cols(P)); ACCC = [f'{k}{T}' for T in ('1000', '1300', '1450') for k in ('ff', 'sx', 'pn', 'us30')]
+    P = P.join(har_cols(P)); gc_ = gap_cols(P); P = P.join(gc_[[c for c in gc_.columns if c not in P.columns]]); ACCC = [f'{k}{T}' for T in ('1000', '1300', '1450') for k in ('ff', 'sx', 'pn', 'us30')]
     try: P = P.join(flow_cols(list(P.index), featf))
     except Exception as e:
         for c in ACCC: P[c] = np.nan
@@ -497,7 +497,7 @@ def run(P, W, DOK, D, ap=(), us=None, t0=None, featf=None):
                     f = lambda v: f"{v['strong_pct']:.0f}%({v['strong'][1]}/{v['strong'][0]}일) · 전체 {v['all']:.0f}%"
                     row.update(days=c['n'], n_test=None, imp=None, p=None, last20=None, status=f"관찰 — 예상 등락이 큰 날(과거 상위 1/3) 종가 방향(전날 종가 대비) {f(c)}",
                                note=' · '.join([f"{k}{'(시가→종가 방향)' if k.endswith('시가 뒤') else ''}: 큰 날 {f(v)}" for k in ('현물 시가 뒤', '선물 시가 뒤', '현물 시가', '선물 시가', '선물 종가') for v in [tv.get(k)] if v and v['strong'][0]]
-                                               + ['적중률을 보는 실험이라 통과 판정 없음(표시는 승인 뒤)', f"등록 뒤 큰 날 {c['fwd'][1]}/{c['fwd'][0]}일"]))
+                                               + ['적중률을 보는 실험이라 통과 판정 없음' + (' · 그래프 위 「신호 세기」 줄로 표시 중(승인됨)' if row['approved'] else '(표시는 승인 뒤)'), f"등록 뒤 큰 날 {c['fwd'][1]}/{c['fwd'][0]}일"]))
                     ent['scopes'].append(dict(id=rid, scope=sname, status=row['status'], tiers=tv)); rows.append(row)
                     print('실험', rid, row['status'], '|', row['note'][:200], flush=True); continue
                 st = timing_eval(P) if x['kind'] == 'timing' else scope_eval(P, W, DOK, x, sid)
@@ -527,7 +527,9 @@ def run(P, W, DOK, D, ap=(), us=None, t0=None, featf=None):
                     if st['days'] < 150 and x['kind'] != 'acc': row['status'] = '이력 부족'; bits.insert(0, f"값이 있는 날 {st['days']}일(150일부터 시험)"); row.update(n_test=None, imp=None, p=None, last20=None)
                     elif st['imp'] is None: row['status'] = '이력 부족'; bits.insert(0, f"시험할 날이 모자람({st['n_test']}일)")
                     else: row['status'] = '통과 — 승인 대기' if (st['imp'] >= 3 and st['p'] < 0.05) else '시험 중 — 통과 전'
-                    if row['approved']: row['status'] = '승인됨 — 본 그래프에 합쳐 그릴 준비' + ('' if '통과' in row['status'] else ' (지금은 통과 기준 아래)')
+                    if row['approved']:                    # 승인된 뒤에도 같은 시험을 이어 간다 — 지금 기준을 넘는지 아래인지 함께 적음
+                        kb = next((k for k, x_ in PT.EXB.items() if x_ == rid and k in PT.ANCH), None)
+                        row['status'] = (f'승인됨 — 본 그래프에 {PT.LAB[kb]}(초록 선)으로 그림' if kb else '승인됨 — 본 그래프에 합쳐 그릴 준비') + (' · 지금도 통과 기준 위' if row['status'].startswith('통과') else ' · 지금은 통과 기준 아래')
                 if st['fwd_n']: bits.append(f"등록 뒤 {st['fwd_n']}일" + (f" {st['fwd_imp']:+.1f}%" if st['fwd_imp'] is not None else '(5일부터 표시)'))
                 lc = LC.get(rid) or (LC.get(x['id'] + ':pre') if sid == 'pre' else None)
                 if lc and lc.get('imp') is not None: bits.append(f"긴 이력(일별 {lc['first'][:4]}~, {lc['n']}일) 참고 {lc['imp']:+.1f}%(p {lc['p']})")

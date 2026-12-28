@@ -96,6 +96,21 @@ def nx_basket_now(nxv, W):
     return (sum(W[c] * v for c, v in ok.items()) / w, len(ok), w) if w >= 0.6 else (None, len(ok), w)
 
 
+PMW = [0.0]
+
+
+def pm_save(d, v, force=False):
+    """08:50판 그래프(2026-12-28 사용자 승인 「08:50에 한 번 더 그리기」)가 읽을 값: 이미 받고 있는 NXT 대형주 묶음의 지금 등락을 이 러너 안 파일 하나(_ticks/pm.json)에 적어 둔다.
+    조회 작업(reach/flow.py)이 08:50 에 읽는다 — 한국투자 조회·구독은 늘지 않는다. 0.5초에 한 번까지, 실패해도 중계·기록은 그대로."""
+    if not d or not v or (not force and time.time() - PMW[0] < 0.5): return
+    PMW[0] = time.time()
+    try:
+        os.makedirs(d, exist_ok=True); p = os.path.join(d, 'pm.json')
+        with open(p + '.tmp', 'w', encoding='utf-8') as f: json.dump(dict(v, d=now().strftime('%Y-%m-%d')), f)
+        os.replace(p + '.tmp', p)
+    except Exception: pass
+
+
 class PreBoard:
     """프리마켓 지금판: 묶음 등락이 0.01%p 넘게 바뀌었고 3초가 지났을 때만 다시 계산한다(08:10판 모형 — reach/intra.py pm_board)"""
     def __init__(self): self.t = 0; self.x = None; self.b = None; self.off = False
@@ -346,7 +361,7 @@ async def run(a):
                             if k[0] == 'N' and len(k) > 1:                 # NXT 종목 체결 → 묶음 등락만 고친다
                                 if hmn_() < NX_END:
                                     nxv[k[2:]] = d['r']; x, n_, w_ = nx_basket_now(nxv, W); cnt['N'] = cnt.get('N', 0) + 1; last['N'] = time.time()
-                                    if x is not None: st['N'] = {'p': round(x, 4), 'n': n_, 'w': round(w_, 3), 't': d['t']}; dirty = True
+                                    if x is not None: st['N'] = {'p': round(x, 4), 'n': n_, 'w': round(w_, 3), 't': d['t']}; dirty = True; pm_save(a.ticks, st['N'])
                                 continue
                             st[k] = d; dirty = True; t = time.time()
                             if tk and k == 'F':
@@ -377,7 +392,7 @@ async def run(a):
                         if not a.probe and a0 <= hmn <= a1 and time.time() - max(last.get(k, 0), t_conn) > 45:
                             raise RuntimeError(('지수' if k == 'S' else '선물') + ' 시세가 45초 넘게 안 옴')
                     if nx_on and hmn_() >= NX_END:                        # 프리마켓 끝: 구독을 풀고 마지막 묶음 값은 그대로 둔다
-                        nx_on = False
+                        nx_on = False; pm_save(a.ticks, st['N'], True)
                         try:
                             for c in W: await ws.send(sub(key, 'H0NXCNT0', c, on=False)); await asyncio.sleep(0.05)
                             print('NXT 구독 풂', now().strftime('%H:%M:%S'), '· 마지막 묶음', st.get('N'), flush=True)

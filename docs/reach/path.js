@@ -10,6 +10,8 @@
 #pathbox .pc{position:relative;margin-top:4px}#pathbox svg{display:block;width:100%;height:auto;touch-action:pan-y}
 #pathbox .pleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--tx2);margin:4px 0}#pathbox .pleg i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:5px}
 #pathbox .pleg i.d{border-top-style:dashed;border-top-width:2px}#pathbox .pleg i.b{height:10px;border:0;opacity:.25}
+#pathbox .ptier{display:flex;flex-wrap:wrap;gap:3px 14px;align-items:baseline;font-size:13px;margin:6px 0 4px;font-variant-numeric:tabular-nums}#pathbox .ptier>span{white-space:nowrap}#pathbox .ptier .n{color:var(--tx2);font-size:12px;white-space:normal}
+#pathbox .ptier .g{display:inline-block;padding:0 7px;border-radius:999px;border:1.5px solid var(--tx);font-weight:700;font-size:12px;line-height:1.5}#pathbox .ptier .g2{background:var(--tx);color:var(--surf)}#pathbox .ptier .g0{border:1px solid var(--bd);color:var(--tx2);font-weight:600}
 #pathbox .ptip{position:absolute;pointer-events:none;background:var(--surf);border:1px solid var(--bd);border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.45;box-shadow:0 2px 10px rgba(0,0,0,.15);white-space:nowrap;z-index:3}
 #pathbox .ptip b{font-variant-numeric:tabular-nums}#pathbox .ptip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
 #pathbox .phl{display:grid;grid-template-columns:auto repeat(13,minmax(0,1fr));gap:2px;font-size:11px;align-items:center;margin-top:6px;font-variant-numeric:tabular-nums}
@@ -22,7 +24,7 @@
   box.innerHTML = `<div><b>예측 그래프 — 08:00~20:00</b> <span class="mut" id="p-sub">자료 읽는 중…</span></div>
 <div class="bar" style="margin:6px 0"><div class="seg" id="p-inst"><button data-v="S" aria-pressed="true">현물</button><button data-v="F" aria-pressed="false">근월물 선물</button></div>
 <select id="p-date" aria-label="날짜"></select><label class="mut" style="align-self:center"><input type="checkbox" id="p-mid" checked> 새 판 덧그림 보기</label></div>
-<div class="pleg" id="p-leg"></div><div class="pc" id="p-chart"></div><div id="p-hl"></div><p class="mut" id="p-note" style="margin:6px 0 0;font-size:12px"></p>
+<div class="ptier" id="p-tier"></div><div class="pleg" id="p-leg"></div><div class="pc" id="p-chart"></div><div id="p-hl"></div><p class="mut" id="p-note" style="margin:6px 0 0;font-size:12px"></p>
 <div id="p-cand"></div>
 <details id="p-evd"><summary>채점·검증 — 날짜별 점수와 걷기 전진 결과</summary><div id="p-eval"></div></details>
 <details><summary>표로 보기(30분 간격)</summary><div class="tw2" id="p-table"></div></details>`;
@@ -109,25 +111,30 @@
     const f = firstIdx(A0), A = A0.slice(f);
     if (!opt.noOver) A0.slice(0, f).forEach((a, i) => out.push({ kind: 'prev', name: `전날 그림(${a.label})${a.use === '폭만' ? ' · 폭만' : ''}`, tag: i === f - 1 ? '전날' : null, color: 'var(--tx2)', segs: prep(a), band: false, w: 1.25, op: 0.75, dash: true }));
     out.push({ kind: opt.kind || 'first', name: nameFn(A[0], 'first'), tag: opt.tag ? opt.tag(A[0], 'first') : null, color, segs: prep(A[0]), band: opt.band !== false, w: 2, dash: !!opt.dash });
-    if (opt.noOver || A.length < 2) return out;
-    const lastOf = {}; A.slice(1).forEach((a, i) => prep(a).forEach((s) => { lastOf[s.seg] = i; }));
-    A.slice(1).forEach((a, i, R) => { const newest = i === R.length - 1, segs = prep(a).map((s) => ({ ...s, band: opt.lastBand !== false && lastOf[s.seg] === i }));
-      out.push({ kind: 'over', name: nameFn(a, 'last'), tag: newest && opt.tag ? opt.tag(a, 'last') : null, color: opt.lastColor || color, segs, band: false, w: segs.some((s) => s.band) ? 2 : 1.25, op: newest ? 1 : 0.3 + 0.5 * (i / Math.max(1, R.length - 1)), dash: !!opt.dash }); });
+    // 승인된 실험 판(2026-12-28 「08:50에 한 번 더 그리기」)은 초록 선으로 따로 — 새 판이 나와도 흐려지지 않고, 띠는 그 판이 가장 최근일 때만
+    const R = A.slice(1), ov = R.filter((a) => !a.exp), lastOf = {}; R.forEach((a, i) => prep(a).forEach((s) => { lastOf[s.seg] = i; }));
+    R.forEach((a, i) => {
+      if (a.exp ? !opt.exp : opt.noOver) return;
+      const segs = prep(a).map((s) => ({ ...s, band: !opt.noOver && opt.lastBand !== false && lastOf[s.seg] === i }));
+      if (a.exp) { out.push({ kind: 'exp', name: `${a.label}(승인된 선)`, tag: a.label, color: 'var(--s3)', segs, band: false, w: 2 }); return; }
+      const j = ov.indexOf(a), newest = j === ov.length - 1;
+      out.push({ kind: 'over', name: nameFn(a, 'last'), tag: newest && opt.tag ? opt.tag(a, 'last') : null, color: opt.lastColor || color, segs, band: false, w: segs.some((s) => s.band) ? 2 : 1.25, op: newest ? 1 : 0.3 + 0.5 * (j / Math.max(1, ov.length - 1)), dash: !!opt.dash }); });
     return out;
   }
 
   function draw() {
     const L = P.L, E = P.E || {}; if (!L) return;
-    const A = L.anchors || [], last = A[A.length - 1], isToday = P.date === P.today;
+    const A = L.anchors || [], ovs = A.slice(firstIdx(A) + 1).filter((a) => !a.exp), last = ovs[ovs.length - 1], xa = A.find((a) => a.exp), isToday = P.date === P.today;
     $('p-sub').textContent = `${L.for_date} · ${L.src === '기록' ? '그날 실제로 그린 기록' : '재계산(그날 전까지 자료로만 다시 그림)'} · 전날 종가 대비 % (오른쪽 눈금 = 지수)` + (L.built && L.src === '기록' ? ` · 처음 그린 시각 ${String(L.first_built || L.built).slice(11, 16)} · 마지막으로 그린 시각 ${String(L.built).slice(11, 16)}` : '');
-    const main = curvesOf(L, A, 'var(--s1)', (a, k) => (k === 'first' ? nm0(a) : `새 판(${a.label})${a.use === '폭만' ? ' · 폭만' : ''}`), { lastColor: 'var(--s2)', noOver: !P.mid, tag: (a, k) => (k === 'first' ? (a.key === 'pre' ? '첫 그림' : '전날 그림') : a.label) });
+    const main = curvesOf(L, A, 'var(--s1)', (a, k) => (k === 'first' ? nm0(a) : `새 판(${a.label})${a.use === '폭만' ? ' · 폭만' : ''}`), { lastColor: 'var(--s2)', noOver: !P.mid, exp: true, tag: (a, k) => (k === 'first' ? (a.key === 'pre' ? '첫 그림' : '전날 그림') : a.label) });
     (L.merged || []).forEach((mg) => curvesOf(L, mg.anchors, 'var(--s3)', (a, k) => `승인된 후보 · ${mg.label} (${a.label})`, { kind: 'extra', band: false, noOver: true, dash: true, tag: () => '후보' }).forEach((c) => main.push(c)));
     let leg = `<span><i style="border-color:var(--tx)"></i>실제${isToday && P.live && P.live.d === P.today ? '(실시간)' : ''}</span><span><i style="border-color:var(--s1)"></i>${A.length && A[firstIdx(A)].key !== 'pre' ? `전날 그림 — ${esc(A[firstIdx(A)].label)} (06:50판이 나오면 바뀜)` : '첫 그림 — 06:50판, 고정'}</span><span><i class="b" style="background:var(--s1)"></i>10~90% 범위</span>`;
     if (P.mid && firstIdx(A) > 0) leg += `<span><i class="d" style="border-color:var(--tx2)"></i>전날 그림(16:20·20:10판)</span>`;
-    if (P.mid && A.length - firstIdx(A) > 1) leg += `<span><i style="border-color:var(--s2)"></i>새 판 덧그림 — 최근 ${esc(last.label)}${A.length > 2 ? ', 옛 판은 흐리게' : ''}</span>`;
+    if (P.mid && last) leg += `<span><i style="border-color:var(--s2)"></i>새 판 덧그림 — 최근 ${esc(last.label)}${ovs.length > 1 ? ', 옛 판은 흐리게' : ''}</span>`;
+    if (xa) leg += `<span><i style="border-color:var(--s3)"></i>${esc(xa.label)} — 프리마켓 08:50 값을 더해 다시 그린 선(2026-12-28 승인)</span>`; else if ((L.miss || {}).b0850) leg += `<span>08:50판 선은 이날 그리지 않음 — ${esc(L.miss.b0850)}</span>`;
     if ((L.merged || []).length) leg += `<span><i class="d" style="border-color:var(--s3)"></i>승인된 후보</span>`;
     if (P.inst === 'S' && L.levels && L.levels.hi) leg += `<span><i class="d" style="border-color:var(--tx2)"></i>고가·저가 예상(중간값)</span>`;
-    $('p-leg').innerHTML = leg; chart($('p-chart'), L, main, '예측 그래프');
+    $('p-leg').innerHTML = leg; tier(L, A); chart($('p-chart'), L, main, '예측 그래프');
     // 고가·저가 시간대: 장 전(첫 그림) 예상 + 실제가 나온 칸, 최근 판의 '이미 나왔을 확률'은 글로
     const B = L.buckets || (E.timing || {}).buckets, a0 = A.find((a) => a.hl && a.hl.hi), src = a0 ? a0.hl : (E.timing ? { hi: { p: E.timing.hi.map((v) => 100 * v) }, lo: { p: E.timing.lo.map((v) => 100 * v) } } : null);
     const hl = [...A].reverse().find((a) => a.hl && a.hl.hi && a.hl.hi.done != null); let hlTxt = '';
@@ -139,10 +146,25 @@
       $('p-hl').innerHTML = h + '</div>';
       if (hl) hlTxt = `${esc(hl.label)} 기준으로 오늘 고가가 이미 나왔을 확률 ${hl.hl.hi.done}%, 저가 ${hl.hl.lo.done}%. `;
     } else $('p-hl').innerHTML = '';
-    $('p-note').innerHTML = `가운데 선 = 그 시각 값의 중간 예상, 띠 = 10~90% 범위(10번 중 8번 들어오도록 맞춘 폭). <b>첫 그림(06:50판)은 장 전에 그려 고정</b>하고 이것으로 채점합니다. 다음 거래일 그래프는 전날 16:20판(오늘 등락·폭)과 20:10판(야간선물 20시·저녁 묶음)으로 먼저 그리고, 06:50판이 나오면 회색 점선으로 남깁니다. '폭만' = 그 판의 방향 자료가 시험을 통과하지 못해 가운데 선을 기울이지 않고 범위만 그린 것(전날 판·09:10판 이후). 새 판(08:10·09:10·10:00·13:00·14:50·15:40)이 나오면 그 시각 뒤만 주황 선으로 덧그리고 옛 선은 흐리게 남깁니다. `
+    $('p-note').innerHTML = `가운데 선 = 그 시각 값의 중간 예상, 띠 = 10~90% 범위(10번 중 8번 들어오도록 맞춘 폭). <b>첫 그림(06:50판)은 장 전에 그려 고정</b>하고 이것으로 채점합니다. 다음 거래일 그래프는 전날 16:20판(오늘 등락·폭)과 20:10판(야간선물 20시·저녁 묶음)으로 먼저 그리고, 06:50판이 나오면 회색 점선으로 남깁니다. '폭만' = 그 판의 방향 자료가 시험을 통과하지 못해 가운데 선을 기울이지 않고 범위만 그린 것(전날 판·09:10판 이후). 새 판(08:10·09:10·10:00·13:00·14:50·15:40)이 나오면 그 시각 뒤만 주황 선으로 덧그리고 옛 선은 흐리게 남깁니다. <b>08:50판(초록 선, 2026-12-29부터)</b>은 08:10판 자료에 프리마켓 08:50 값을 더해 개장 10분 전에 한 번 더 그린 선으로, 새 판이 나와도 흐려지지 않습니다(시험한 구간인 정규장·선물 주간만). <b>신호 세기</b>는 그 판이 말하는 종가 등락의 크기를 그 전날까지의 날들과 견줘 큰 1/3 = 강, 가운데 = 중, 작은 1/3 = 약으로 나눈 것이고, 숫자는 같은 세기였던 과거 날 가운데 종가가 전날 종가보다 위·아래인지를 맞힌 날입니다. `
       + (P.inst === 'S' ? '08:00~08:50과 20:00은 지수가 없어 NXT 대형주 30종목 묶음이며, 저녁은 20:00 끝 값만 예측합니다(세로 막대). ' : '15:45~18:00은 거래가 없어 비어 있습니다. ')
       + (P.inst === 'S' && src ? `시간대 표는 장 전 예상(30분 칸마다 %)${(L.hl || {}).hi != null ? ', 굵은 테두리 = 실제 고가·저가가 나온 칸' : ''}. ` : '') + hlTxt + `${esc(L.grade || (E.meta || {}).grade || '')} · 투자 권유 아님`;
     cand(L, E); evalBox(E); table(L, main);
+  }
+
+  // 신호 세기 한 줄(2026-12-28 승인): 장 전 판(06:50·08:10·08:50)마다 강·중·약과 같은 세기였던 과거 날의 적중. 전날 종가 대비 종가 방향에 한정된 값.
+  function tier(L, A) {
+    const el = $('p-tier'), T = L.tier || {}, I = P.inst, pct = (h, n) => (n ? Math.round((100 * h) / n) + '%' : '—'), ks = A.filter((a) => (T[a.key] || {})[I]);
+    if (!ks.length) {
+      const pre = A.some((a) => a.key === 'pre');
+      el.innerHTML = !A.length ? '' : `<span><b>신호 세기</b></span><span class="n">${pre ? '이날은 매길 수 없음(방향 자료가 통과한 장 전 판이 없음)' : '06:50판이 나오면 표시합니다(전날 저녁에 그린 판은 방향을 쓰지 않아 세기가 없음)'}</span>`; return;
+    }
+    const seg = I === 'S' ? 'reg' : 'day', av = (((L.actual || {})[I] || []).find((s) => s.seg === seg) || { v: [] }).v, close = av.length ? av[av.length - 1] : null;
+    let h = '<span><b>신호 세기</b></span>', ao = null;
+    ks.forEach((a) => { const t = T[a.key][I]; if (!ao && t.ao) ao = t.ao; const ok = close == null || !close ? null : Math.sign(close) === Math.sign(t.v);
+      h += `<span title="${esc(a.label)}이 말한 종가 ${sg(t.v)}% · 모든 날 ${t.H}/${t.N}일(${pct(t.H, t.N)})">${esc(a.label)} <span class="g g${t.t}">${'약중강'[t.t]}</span> ${t.v > 0 ? '▲' : '▼'} ${t.h}/${t.n}일(${pct(t.h, t.n)})${ok == null ? '' : ok ? ' → 맞음' : ' → 틀림'}</span>`; });
+    h += `<span class="n">같은 세기였던 과거 날에 종가 방향(전날 종가 대비)이 맞은 수${ao && ao[0] ? ` · 시가 뒤 방향은 ‘강’인 날에도 ${ao[1]}/${ao[0]}일(${pct(ao[1], ao[0])})` : ''}${L.tier_late ? ' · 뒤에 계산해 붙임(그날 전까지의 값만 씀)' : ''}</span>`;
+    el.innerHTML = h;
   }
 
   function cand(L, E) {
@@ -180,15 +202,15 @@
     t += `<div class="tw2"><table><thead><tr><th class="l">최근 20일 · ${nm}</th><th>날 수</th><th>가운데 오차</th><th>범위 적중(목표 80%)</th><th>점수(변동성만 대비)</th></tr></thead><tbody>` + (E.sum20 || []).filter((r) => r.inst === nm).map((r) => `<tr><td class="l">${r.board}</td><td>${r.n}</td><td>${r.mae}%p</td><td>${r.cover}%</td><td>${sg(r.skill, 1)}%</td></tr>`).join('') + '</tbody></table></div>';
     const days = [...new Set((E.days || []).map((r) => r.date))].slice(-12).reverse(), keys = [...new Set((E.days || []).map((r) => r.key))], lab = {}; (E.days || []).forEach((r) => { lab[r.key] = r.board; });
     t += `<div class="tw2" style="margin-top:6px"><table><thead><tr><th class="l">날짜 · ${nm} (가운데 오차 %p / 범위 적중 %)</th>${keys.map((k) => `<th>${lab[k]}</th>`).join('')}<th class="l">구분</th></tr></thead><tbody>`;
-    days.forEach((d) => { const rs = (E.days || []).filter((r) => r.date === d); t += `<tr><td class="l">${d.slice(5)}</td>` + keys.map((k) => { const r = rs.find((x) => x.key === k), v = r && r[P.inst]; return `<td>${v ? v.mae + ' / ' + v.cover : '—'}</td>`; }).join('') + `<td class="l">${(rs[0] || {}).src || ''}</td></tr>`; });
-    t += `</tbody></table></div><div class="tw2" style="margin-top:6px"><table><thead><tr><th class="l">걷기 전진 전체 · ${nm}</th><th class="l">구간</th><th>시험(일)</th><th>개선</th><th>p</th><th>범위 적중</th><th>가운데 오차</th><th>변동성만</th><th>방향 적중</th></tr></thead><tbody>`
+    days.forEach((d) => { const rs = (E.days || []).filter((r) => r.date === d); t += `<tr><td class="l">${d.slice(5)}</td>` + keys.map((k) => { const r = rs.find((x) => x.key === k), v = r && r[P.inst]; return `<td>${v ? v.mae + ' / ' + v.cover + (r.src !== (rs[0] || {}).src ? '*' : '') : '—'}</td>`; }).join('') + `<td class="l">${(rs[0] || {}).src || ''}</td></tr>`; });
+    t += `</tbody></table></div>${(E.days || []).some((r) => r.key === 'b0850') ? '<p class="mut" style="font-size:12px;margin:3px 0 0">* 08:50판은 2026-12-29부터 실제로 그립니다 — 그 전 날의 값은 그날 전까지의 자료로 다시 계산한 것입니다.</p>' : ''}<div class="tw2" style="margin-top:6px"><table><thead><tr><th class="l">걷기 전진 전체 · ${nm}</th><th class="l">구간</th><th>시험(일)</th><th>개선</th><th>p</th><th>범위 적중</th><th>가운데 오차</th><th>변동성만</th><th>방향 적중</th></tr></thead><tbody>`
       + E.results.filter((r) => r.inst === nm).map((r) => `<tr><td class="l">${r.board}</td><td class="l">${esc(r.seg_name)}</td><td>${r.n_test}</td><td>${r.imp == null ? '—' : sg(r.imp) + '%'}</td><td>${r.p == null ? '—' : r.p}</td><td>${r.cover}%</td><td>${r.mae}%p</td><td>${r.mae_base}%p</td><td>${r.dir == null ? '—' : r.dir + '% (' + r.dir_n + '일)'}</td></tr>`).join('') + '</tbody></table></div>';
     if (E.timing) t += `<p class="mut" style="font-size:12px">고가·저가 시간대: 과거 ${E.timing.n}일 가운데 가장 흔한 두 칸(장 초반·마감 무렵)에 실제 고가가 나온 날 ${E.timing.top2_hi}%, 저가 ${E.timing.top2_lo}%.</p>`;
     el.innerHTML = t;
   }
 
   function table(L, curves) {
-    const act = actual(L), ts = []; for (let t = 480; t <= 1200; t += 30) ts.push(t); const first = curves.find((c) => c.kind === 'first'), over = curves.filter((c) => c.kind === 'over');
+    const act = actual(L), ts = []; for (let t = 480; t <= 1200; t += 30) ts.push(t); const first = curves.find((c) => c.kind === 'first'), over = curves.filter((c) => c.kind === 'over' || c.kind === 'exp');
     let h = '<table><thead><tr><th class="l">시각</th><th>실제</th><th>첫 그림 10%</th><th>중간</th><th>90%</th><th class="l">그 시각의 최근 판</th><th>10%</th><th>중간</th><th>90%</th></tr></thead><tbody>';
     const f3 = (q) => (q ? `<td>${sg(q.q10)}</td><td>${sg(q.q50)}</td><td>${sg(q.q90)}</td>` : '<td>—</td><td>—</td><td>—</td>');
     ts.forEach((t) => { let av = null; act.forEach((s) => { const i = s.t.indexOf(t); if (i >= 0 && s.v[i] != null) av = s.v[i]; }); const q0 = first ? at(first.segs, t) : null; let q1 = null, n1 = '';
