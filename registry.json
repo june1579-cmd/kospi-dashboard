@@ -318,6 +318,21 @@
     "lab/run.py"
    ],
    "state": "전후 시험 통과"
+  },
+  {
+   "id": "lab/20261228-tick-gap-missvol",
+   "sha": "192abc4635",
+   "at": "2026-12-28 22:51 KST",
+   "verdict": "held",
+   "reasons": [
+    "잠금·문법·시운전 통과",
+    "전후 시험은 lab-promote 가 main 쪽 코드로 따로 돌림"
+   ],
+   "files": [
+    "lab/exp/20261228-tick-gap-missvol.json",
+    "lab/rt_speed.py"
+   ],
+   "state": "시험 문 판정"
   }
  ]
 }

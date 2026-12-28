@@ -1,0 +1,26 @@
+{
+ "branch": "lab/20261228-tick-gap-missvol",
+ "sha": "192abc4635",
+ "at": "2026-12-28 22:51 KST",
+ "verdict": "held",
+ "reasons": [
+  "잠금·문법·시운전 통과",
+  "전후 시험은 lab-promote 가 main 쪽 코드로 따로 돌림"
+ ],
+ "files": [
+  "lab/exp/20261228-tick-gap-missvol.json",
+  "lab/rt_speed.py"
+ ],
+ "locked": [],
+ "outside": [],
+ "syntax": [],
+ "dry": {
+  "rc": 0,
+  "tail": "연구소 계산 2026-12-28 — 기록 883건(새로 883), 틀린 것 310건, 과제 후보 27개, 수집 재기 안 함\n자기 성적표: 넘긴 일 29건(끝 23·처리 중 2·승인 대기 2·보류 2 · 끝날 때까지 평균 2.4일 · 묻힘 0) · 실험 0건(없음) · 고친 뒤 전후 0건(없음)\n시운전 — 아무 데도 쓰지 않음\n"
+ },
+ "ahead": 1,
+ "ba": {
+  "state": "none"
+ },
+ "promote": false
+}
