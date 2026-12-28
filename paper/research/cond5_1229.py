@@ -1,5 +1,6 @@
 # 연구 S-1229C — 선물 10시 규칙의 다섯 조건: 근거 검사와 1위 조합에 더했을 때(2026-12-29 사용자 요청). 정의·기준은 paper/research/backlog.json 의 pre(계산 전에 적음)
 #   읽기만 한다: 주문 없음 · 한국투자·KRX·카카오 호출 없음 · 장부·에이전트·등록 장부·정해 둔 후보를 바꾸지 않음. 결과는 실행 결과물(cond5.json)로만 낸다.
+#   덧붙임 1(2026-12-29 07:38, 첫 결과를 본 뒤 더한 확인 — 판단 기준에는 쓰지 않음): 크게 번 12-04 하루를 뺐을 때와 하루씩 뺐을 때의 범위 · 개인 매매와 '10시까지 이미 온 거리'(전날 종가·시가부터)의 상관 · 앞뒤 절반.
 #   python paper/research/cond5_1229.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data --out out
 import argparse, csv, itertools, json, os, sys, time
 from bisect import bisect_left, bisect_right
@@ -145,6 +146,20 @@ def main():
             rk = lambda z: np.argsort(np.argsort(z)).astype(float); rho = float(np.corrcoef(rk(x), rk(v))[0, 1]) if len(x) > 2 else None; pr = np.array([np.corrcoef(RNG.permutation(rk(x)), rk(v))[0, 1] for _ in range(5000)]) if len(x) > 2 else None
             O['after'][tg][k] = dict(n=len(x), hit=int(h.sum()), m1=r4(x[h].mean()) if h.any() else None, m0=r4(x[~h].mean()) if (~h).any() else None, neg1=int((x[h] < 0).sum()), neg0=int((x[~h] < 0).sum()), p=perm_p(x, h), rho=r4(rho), rho_p=r4((np.sum(pr >= rho) + 1) / 5001))
     say('걸린 뒤', json.dumps(O['after']['fut'], ensure_ascii=False))
+    O['after_loo'] = {}
+    for tg in TGS:
+        for k in NEW:
+            rows = [(q['d'], q['t'][tg][F[k]], bool(q['t'][tg]['n3'] if k == '나3' else q['hit'][k])) for q in O['days'] if tg in q['t'] and q['hit'][k] is not None]; df = lambda z: (lambda a, b: None if not a or not b else np.mean(a) - np.mean(b))([x for d, x, h in z if h], [x for d, x, h in z if not h])
+            lo = {d: df([r for r in rows if r[0] != d]) for d, *_ in rows}; v = {d: x for d, x in lo.items() if x is not None}; z = [r for r in rows if r[0] != '2026-12-04']
+            O['after_loo'][f'{tg}|{k}'] = dict(all=r4(df(rows)), no1204=r4(df(z)), p1204=perm_p([x for d, x, h in z], [h for d, x, h in z]), lo=r4(min(v.values())), hi=r4(max(v.values())), first=r4(df([r for r in rows if r[0] < '2026-12-14']) or 0), second=r4(df([r for r in rows if r[0] >= '2026-12-14']) or 0))
+    for k, v in O['after_loo'].items(): say('하루 빼기', k, v)
+    # 개인 매매와 이미 온 거리(우리 쪽 %): 전날 종가 → 10:00 · 시가 → 10:00 · 09:30 → 10:00
+    Z = []
+    for j in JD:
+        if j.p30 is None: continue
+        b = j.D.days['fut']; pc = X.B['fut'].get(X.prev.get(j.d)); pc = None if pc is None else (lambda c: float(pc[pc['code'] == c].sort_values('t')['c'].iloc[-1]))(pc.groupby('code')['v'].sum().idxmax()); u = float(b.at(100000)); Z.append(dict(d=j.d, p30=j.p30, p05=j.p05, p20=j.p20, prev=None if not pc else j.D.s * (u / pc - 1) * 100, open=j.D.s * (u / float(b.o[0]) - 1) * 100, m30=j.D.s * (u / float(b.at(93000)) - 1) * 100, fwd=fw(b, j.D.s, 100100)))
+    O['moved'] = Z; cr = lambda a, b, z: r4(np.corrcoef([q[a] for q in z], [q[b] for q in z])[0, 1]); z = [q for q in Z if q['prev'] is not None]
+    O['moved_corr'] = {f'{a} ↔ {b}': cr(a, b, z) for a in ('p30', 'p05', 'p20') for b in ('prev', 'open', 'm30', 'fwd')}; O['moved_corr'].update({f'{b} ↔ fwd': cr(b, 'fwd', z) for b in ('prev', 'open', 'm30')}); say('이미 온 거리', O['moved_corr'])
     # ── (나) 이웃
     def mv(j, sfx, col, t0, t1): return j.D.move(sfx, col, t0, t1, R.ST10, R.ST10 if t1 == T10 else R.STT)
     def lv(j, T): return j.D.level('_money', 'kospi_개인', T)
@@ -203,7 +218,10 @@ def main():
         for key in fwd: G[f'{nm} → {"60분 뒤" if key[0] == "h" else "장 끝"} (10:30 뒤만)'] = boot([r for r in W if r['T'] >= 630], key, no(k, f))
     f3 = lambda r: None if r.get('f20') is None or r.get('l20') is None else r['f20'] < 0 and r['l20'] < 0; l3 = lambda r: None if r.get('l20') is None else r['l20'] < 0
     for key in ('h20', 'c20'): G[f'외국인 20분 반대이고 손실 → {"60분 뒤" if key[0] == "h" else "장 끝"}'] = boot(W, key, f3); G[f'손실이기만 → {"60분 뒤" if key[0] == "h" else "장 끝"}'] = boot(W, key, l3); G[f'손실인 때 가운데 외국인 반대 → {"60분 뒤" if key[0] == "h" else "장 끝"}'] = boot([r for r in W if l3(r)], key, no('f20', lambda v: v < 0))
-    O['wide'] = G
+    O['wide'] = G; O['wide_loo'] = {}
+    for nm, k, f, key in (('외국인 15분 반대 → 장 끝', 'f15', lambda v: v < 0, 'c15'), ('외국인 20분 반대 → 장 끝', 'f20', lambda v: v < 0, 'c20'), ('개인 30분 반대쪽 780억 → 60분 뒤', 'p30', lambda v: v < -780, 'h0'), ('개인 30분 반대쪽 780억 → 장 끝', 'p30', lambda v: v < -780, 'c0'), ('개인 누적이 반대쪽 → 장 끝', 'p0', lambda v: v < 0, 'c0'), ('개인 20분 반대쪽 → 장 끝', 'p20', lambda v: v < 0, 'c20')):
+        q = [r for r in W if r.get(key) is not None and r.get(k) is not None]; ds = sorted({r['d'] for r in q}); df = lambda z: float(np.mean([r[key] for r in z if f(r[k])]) - np.mean([r[key] for r in z if not f(r[k])])); v = {d: df([r for r in q if r['d'] != d]) for d in ds}
+        O['wide_loo'][nm] = dict(all=r4(df(q)), no1204=boot([r for r in q if r['d'] != '2026-12-04'], key, no(k, f)), lo=[min(v, key=v.get), r4(min(v.values()))], hi=[max(v, key=v.get), r4(max(v.values()))]); say('하루 빼기(넓힘)', nm, O['wide_loo'][nm])
     for k, v in G.items(): say('넓힘', k, v)
     def corr(rows, x, y, n=5000):
         q = [(r['d'], r[x], r[y]) for r in rows if r.get(x) is not None and r.get(y) is not None]; ds = sorted({r[0] for r in q}); ix = {d: i for i, d in enumerate(ds)}; M = np.zeros((len(ds), 6))
