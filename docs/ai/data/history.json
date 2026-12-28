@@ -7403,7 +7403,7 @@
   "date": "2026-12-28",
   "key": "kospi_dd",
   "value": -43.62,
-  "text": "−43.6%(12.28, 5,139.10)",
+  "text": "−43.6%(12.28, 5,139.09)",
   "unit": "%",
   "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
  },
@@ -7430,5 +7430,13 @@
   "text": "−8.0조 원(11.30~12.28, 잠정 포함)",
   "unit": "조 원",
   "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/flows_daily.csv"
+ },
+ {
+  "date": "2026-12-28",
+  "key": "vkospi",
+  "value": 41.52,
+  "text": "41.5(12.28, KRX)",
+  "unit": "",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
  }
 ]
