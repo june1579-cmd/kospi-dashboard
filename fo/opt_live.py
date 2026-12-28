@@ -37,6 +37,7 @@ WORKERS = 3
 NEAR = 0.05                      # 지수 ±5% 안 = 한 바퀴마다
 FAR_CHUNK = 160                  # 바퀴마다 먼 행사가를 이만큼씩
 BASE_GAP = 0.25                  # (시험 스크립트 호환)
+START_WAIT = 600                 # 시작할 때 지수를 못 받으면 이만큼(초)까지 다시 물음
 
 
 class Limiter:
@@ -184,7 +185,14 @@ def main():
     k = KIS(gap=0.0); lim = Limiter(RPS_MAX)
     if not k.ok(): log('한국투자 키 없음 — 끝'); return
     ix = index_now(k); spot = ix.get('cur')                          # 토큰을 먼저 한 줄로 받아 둔다(동시 호출 전)
-    if not spot: log('코스피200 지수를 못 받음 — 끝', ix.get('msg')); return
+    # 2026-12-28: 08:56 에 출발한 실행이 한국투자가 답 없이 끊는 때(08:51~08:58)를 만나 네 번(65초) 만에 '성공'으로 끝났고, 토막 지킴이가 09:03 에 다시 띄울 때까지 비어 첫 글이 약 8분 늦음.
+    #   → 많아야 10분 동안 15초마다 다시 묻는다. 장중 수집은 그래도 안 되면 끝 코드 3(새 러너로 넘김 — 도는 도중 못 붙을 때와 같은 길).
+    t1 = time.time(); again = 0
+    while not spot and a.mode != 'test' and time.time() - t1 < START_WAIT and (a.mode == 'final' or now() < end - dt.timedelta(minutes=5)):
+        again += 1; log(f'코스피200 지수를 못 받음({ix.get("msg")}) — 15초 뒤 다시 물음({again}번째)'); time.sleep(15)
+        ix = index_now(k); spot = ix.get('cur')
+    if not spot: log('코스피200 지수를 못 받음 — 끝', ix.get('msg')); return 3 if a.mode == 'live' else None
+    if again: log(f'코스피200 지수를 받음 — {again}번 더 물음 · {time.time() - t1:.0f}초 늦게 시작')
     U, yms, master = universe(spot, today)
     log(f'시작 {a.mode} · 코스피200 {spot} · 월물 {yms} · 종목 {len(U)}개(월물 {sum(1 for x in U if x[0] == "om")} · 위클리 목 {sum(1 for x in U if x[0] == "owt")} · 월 {sum(1 for x in U if x[0] == "owm")})')
     rel = Relay(); got = {}; bad = 0; last_save = time.time(); err0 = 0; calm = 0
