@@ -1,6 +1,6 @@
 # 연구 S-1229C — 선물 10시 규칙의 다섯 조건: 근거 검사와 1위 조합에 더했을 때(2026-12-29 사용자 요청). 정의·기준은 paper/research/backlog.json 의 pre(계산 전에 적음)
 #   읽기만 한다: 주문 없음 · 한국투자·KRX·카카오 호출 없음 · 장부·에이전트·등록 장부·정해 둔 후보를 바꾸지 않음. 결과는 실행 결과물(cond5.json)로만 낸다.
-#   덧붙임 1(2026-12-29 07:38, 첫 결과를 본 뒤 더한 확인 — 판단 기준에는 쓰지 않음): 크게 번 12-04 하루를 뺐을 때와 하루씩 뺐을 때의 범위 · 개인 매매와 '10시까지 이미 온 거리'(전날 종가·시가부터)의 상관 · 앞뒤 절반.
+#   덧붙임 1(2026-12-29 07:38, 첫 결과를 본 뒤 더한 확인 — 판단 기준에는 쓰지 않음): 크게 번 12-04 하루를 뺐을 때와 하루씩 뺐을 때의 범위 · 개인 매매와 '10시까지 이미 온 거리'(전날 종가·시가부터)의 상관 · 앞뒤 절반 · 그 거리가 긴 이력(263일)에서도 뒤의 값을 약하게 하나 · 이웃 검사에서 12-04 를 뺀 것.
 #   python paper/research/cond5_1229.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data --out out
 import argparse, csv, itertools, json, os, sys, time
 from bisect import bisect_left, bisect_right
@@ -180,6 +180,13 @@ def main():
         N['나3'] = {hm(hms(T)): total(lambda j: net(j, tg, L.T_IN, hms(T + 1)) if opp(T)(j) and (lambda p: p is not None and p < 0)(j.D.pl(tg, hms(T))) else b0[j.d]) for T in range(602, 641)}
         N['손실만'] = {hm(hms(T)): total(lambda j: net(j, tg, L.T_IN, hms(T + 1)) if (lambda p: p is not None and p < 0)(j.D.pl(tg, hms(T))) else b0[j.d]) for T in range(602, 641)}      # 견줄 것: 외국인 조건 없이 손실이면 나오기
         O['near'][tg] = dict(base=r4(sum(b0.values())), g=N)
+        J = [j for j in use[tg] if j.d != '2026-12-04']; N = {}      # 크게 번 12-04 를 뺀 이웃(덧붙임 1)
+        N['나5'] = {hm(hms(T)): total(lambda j: net(j, tg, L.T_IN, hms(T + 1)) if opp(T)(j) else b0[j.d]) for T in range(602, 641)}
+        N['나1'] = {hm(hms(T)): total(lambda j: net(j, tg, L.T_IN, hms(T + 1)) if popp(T)(j) else b0[j.d]) for T in range(602, 641)}
+        N['나3'] = {hm(hms(T)): total(lambda j: net(j, tg, L.T_IN, hms(T + 1)) if opp(T)(j) and (lambda p: p is not None and p < 0)(j.D.pl(tg, hms(T))) else b0[j.d]) for T in range(602, 641)}
+        N['늦1'] = {hm(hms(T)): total(lambda j: (lambda v: net(j, tg, hms(T + 1), END[tg]) if v is None or v > 0 else None)(lv(j, T * S))) for T in range(601, 621)}
+        N['쉬3'] = {f'09:30|{z}': total(lambda j: (lambda v: None if v is not None and v < -z else b0[j.d])(mv(j, '_money', 'kospi_개인', 570 * S, T10))) for z in range(0, 2001, 100)}
+        O['near'][tg].update(base_x=r4(sum(b0[j.d] for j in J)), gx=N)
     # ── (다) 하루 전체로 넓힘 · (라) 개인 매매와 값
     FD = [d for d in sorted(X.B['fut']) if d >= '2026-11-26' and d <= '2026-12-28']; fut = {}; W = []; C30 = []
     def asof(q, T, st):
@@ -248,7 +255,8 @@ def main():
         if b is None or len(b.t) < 200: continue
         at = lambda t: b.at(t); o = lambda t: (lambda i: float(b.o[i]) if i < len(b.t) else None)(bisect_left(b.t, t)); v = [at(93000), at(100000), o(100100), at(102000), o(102100), float(b.c[-1]), float(b.o[0]), at(101500), o(101600)]
         if any(q is None for q in v): continue
-        pl = R._prev_low(X, d); LD.append(dict(d=d, m30=(v[1] / v[0] - 1) * 100, mo=(v[1] / v[6] - 1) * 100, f=(v[5] / v[2] - 1) * 100, r20=(v[3] / v[2] - 1) * 100, f21=(v[5] / v[4] - 1) * 100, pl=pl))
+        g = X.B['fut'].get(X.prev.get(d)); cd = X.B['fut'][d].groupby('code')['v'].sum().idxmax(); g = None if g is None else g[g['code'] == cd].sort_values('t'); pc = float(g['c'].iloc[-1]) if g is not None and len(g) else None
+        pl = R._prev_low(X, d); LD.append(dict(pv=None if pc is None else (v[1] / pc - 1) * 100, d=d, m30=(v[1] / v[0] - 1) * 100, mo=(v[1] / v[6] - 1) * 100, f=(v[5] / v[2] - 1) * 100, r20=(v[3] / v[2] - 1) * 100, f21=(v[5] / v[4] - 1) * 100, pl=pl))
     def day_ci(x, n=10000): x = np.asarray(x, float); z = x[RNG.integers(0, len(x), (n, len(x)))].mean(1); return dict(n=len(x), m=r4(x.mean()), lo=r4(np.quantile(z, .025)), hi=r4(np.quantile(z, .975)), pos=r4((x > 0).mean()))
     L0 = dict(n=len(LD), first=LD[0]['d'], last=LD[-1]['d']); sg = np.sign
     q = sorted(abs(r['m30']) for r in LD); cut = [q[int(len(q) * z)] for z in (.2, .4, .6, .8)]; L0['m30_cut'] = [r4(z) for z in cut]; L0['m30'] = {}
@@ -257,6 +265,9 @@ def main():
     L0['m30_same_as_open'] = {'09:30→10:00 이 0.4% 넘게 우리 쪽(방향 = 시가→10:00 부호)': day_ci([sg(r['mo']) * r['f'] for r in LD if sg(r['mo']) * r['m30'] > .4]), '그 밖': day_ci([sg(r['mo']) * r['f'] for r in LD if sg(r['mo']) * r['m30'] <= .4])}
     L0['r20'] = {'10:20 에 손실 → 그 뒤(그 방향 그대로)': day_ci([sg(-r['r20']) * r['f21'] for r in LD if r['r20']]), '손실 0.3% 넘을 때': day_ci([sg(-r['r20']) * r['f21'] for r in LD if abs(r['r20']) > .3]), '상관': cc([r['r20'] for r in LD], [r['f21'] for r in LD])}
     up = [r for r in LD if r['pl'] is not None]; L0['pl'] = {'전날 저가보다 2.2% 넘게 위 → 매수했다면': day_ci([r['f'] for r in up if r['pl'] > 2.2]), '그 밖 → 매수했다면': day_ci([r['f'] for r in up if r['pl'] <= 2.2]), '전날 저가보다 2.2% 넘게 아래 → 매도했다면': day_ci([-r['f'] for r in up if r['pl'] < -2.2]) if sum(r['pl'] < -2.2 for r in up) > 2 else None}
+    z = [r for r in LD if r['pv'] is not None]; q = sorted(abs(r['pv']) for r in z); cut = [q[int(len(q) * w)] for w in (.2, .4, .6, .8)]; L0['pv'] = {f'{i + 1}/5 ({([0] + cut)[i]:.2f}~{(cut + [99])[i]:.2f}%)': day_ci([sg(r['pv']) * r['f'] for r in z if ([0] + cut)[i] <= abs(r['pv']) < (cut + [99])[i] and r['pv']]) for i in range(5)}
+    L0['pv_corr'] = dict(n=len(z), all=cc([r['pv'] for r in z], [r['f'] for r in z]), before=cc([r['pv'] for r in z if r['d'] < '2026-11-27'], [r['f'] for r in z if r['d'] < '2026-11-27']), since=cc([r['pv'] for r in z if r['d'] >= '2026-11-27'], [r['f'] for r in z if r['d'] >= '2026-11-27'])); L0['pv15'] = {'전날 종가보다 1.5% 넘게 온 쪽으로 들어갔다면': day_ci([sg(r['pv']) * r['f'] for r in z if abs(r['pv']) > 1.5]), '1.5% 안': day_ci([sg(r['pv']) * r['f'] for r in z if abs(r['pv']) <= 1.5 and r['pv']])}
+    L0['pv_ci'] = (lambda a, b, n=5000: (lambda ix: [r4(np.quantile([np.corrcoef(a[i], b[i])[0, 1] for i in ix], w)) for w in (.025, .975)])(RNG.integers(0, len(a), (n, len(a)))))(np.array([r['pv'] for r in z]), np.array([r['f'] for r in z]))
     O['long'] = L0; say('긴 이력', json.dumps(L0, ensure_ascii=False))
     # ── 더한 조합의 우연 시험: 조건의 걸림(수급)을 날끼리 바꿔 끼움(1위 조합의 조건과 값은 그 날 그대로). 개인 코스피 기록이 없는 4일은 '값 없음'을 그 4일끼리만 바꾸지 않고 함께 섞는다
     SUB = [ks for r in range(0, 7) for ks in itertools.combinations(NEW, r)]; O['perm'] = {}
