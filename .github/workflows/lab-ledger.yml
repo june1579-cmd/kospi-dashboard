@@ -93,6 +93,10 @@ jobs:
         if: steps.guard.outputs.proceed == 'true' && github.ref == 'refs/heads/main'
         run: |
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
+          # 2026-12-28 업그레이드 요청 U-1228-7: 지난 날짜를 손으로 다시 계산하면(12/27 52097587967, date=2026-12-18) 웹판이 그 날짜로 되돌아갔음 → 새 built.date 가 올라가 있는 것보다 앞서면 웹판은 그대로 둠(lab-data 가지에 쌓는 것은 그대로)
+          if python3 -c "import json,subprocess,sys;n=json.load(open('docs/research/data/lab.json'))['built']['date'];o=json.loads(subprocess.run(['git','show','HEAD:docs/research/data/lab.json'],capture_output=True,text=True,check=True).stdout)['built']['date'];sys.exit(0 if n<o else 1)" 2>/dev/null; then
+            git checkout -- docs/research/data/lab.json; echo "지난 날짜 계산 — 웹판은 그대로"; exit 0
+          fi
           git add docs/research/data/lab.json
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "연구소 웹판 자료 ${{ steps.d.outputs.date }} $(date '+%H:%M')"
