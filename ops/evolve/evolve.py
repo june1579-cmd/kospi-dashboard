@@ -4,6 +4,8 @@
 왜: 실행이 '성공'으로 끝났는데 값·뜻이 틀린 '조용한 고장'은 감시(watchdog.py)에 잡히지 않아, 하루 한 번 도는 Claude 점검이 며칠 뒤에 찾았다.
 무엇: ① 지난 사건에서 만든 규칙(rules.json)으로 저장소의 값 파일을 한 시간마다 본다 ② 규칙은 지난 사건의 실제 파일(커밋)을 다시 풀어 보는 시험(cases.json)으로 채점한다
       ③ 새 규칙 후보(cand.json)는 시험을 통과한 것만 스스로 rules.json 에 들어가고, 거짓이 두 번 이상이고 맞음보다 많은 규칙은 스스로 빠진다 ④ 배운 점(lessons.json)의 '찾는 꼴'이 코드에 다시 나오는지 본다.
+      ⑤ 2026-12-28(사용자 승인 U-1228-3~5): 살아 있는 자료 모두를 '늘 그렇던 모양'과 견주고(shape.py), 실행 기록에서만 보이는 고장을 찾고(runlog.py), 매주 고장을 심어 몇 % 를 잡는지 재고,
+         거짓으로 판정된 걸림은 기준을 맞춰 다시 시험한 뒤 바꾼다(규칙을 통째로 빼기 전에)
 안 하는 것: 비밀값·KRX·한국투자 접속 없음 · 화면·계산·신호·기준을 바꾸지 않음 · 카카오톡·알림함 글 없음(결과 파일만 — 수리·업그레이드 에이전트가 읽음) · 규칙은 정해진 꼴(아래 KINDS)의 값만 받고 코드를 실행하지 않는다.
 
 사용: python3 ops/evolve/evolve.py check            지금 main 을 규칙으로 봄 → out/found.json(목록이 바뀐 때만 씀)
@@ -11,21 +13,25 @@
       python3 ops/evolve/evolve.py gate             후보 시험 → 통과한 것만 rules.json·cases.json 에 넣음, 거짓이 쌓인 규칙은 뺌
       python3 ops/evolve/evolve.py code             배운 점의 '찾는 꼴'이 코드에 새로 생겼나 → out/code.json(--ext <폴더> = 다른 검사 도구 결과도 함께)
       python3 ops/evolve/evolve.py measure          찾는 시간·고치는 시간·되풀이·규칙이 생긴 비율 → out/measure.json
+      python3 ops/evolve/evolve.py plant            지난 4주를 다시 배우고 고장을 심어 잰다 → profile.json · out/plant.json (--if-due = 토요일 새벽 첫 실행에서만)
 옵션: --repo <git 폴더>(기본 .)  --rev <커밋>(기본 HEAD)  --now 'YYYY-MM-DD HH:MM'(한국 시각)  --dry(파일을 쓰지 않음)  --home <규칙이 있는 저장소>(시험용)
 파일 설명·고치는 법은 ops/evolve/README.md.
 """
-import csv, datetime as dt, fnmatch, io, json, os, re, statistics, subprocess, sys
+import csv, datetime as dt, fnmatch, io, json, os, random, re, statistics, subprocess, sys
+
+import runlog, shape                        # 같은 폴더
 
 KST = dt.timezone(dt.timedelta(hours=9))
 D = 'ops/evolve/'
 EMPTY = ('', 'nan', 'NaN', 'None', 'null')
+PROF = {}                                   # 배운 모양(profile.json) — main() 이 채움
 
 
 # ── 저장소 한 시점 ─────────────────────────────────────────────
 class Snap:
-    """커밋 하나를 그 시각의 저장소로 읽는다(작업 폴더를 고치지 않음). patch = 시험 때 갈아 끼우는 파일 {길: 글 또는 None(없는 셈)}"""
-    def __init__(s, repo, rev, now, patch=None, refs=None):
-        s.repo, s.rev, s.now, s.patch, s._h, s.refs = repo, rev, now, patch or {}, {}, refs
+    """커밋 하나를 그 시각의 저장소로 읽는다(작업 폴더를 고치지 않음). patch = 시험 때 갈아 끼우는 파일 {길: 글 또는 None(없는 셈)} · runs = 지난 사건의 실행 목록"""
+    def __init__(s, repo, rev, now, patch=None, refs=None, runs=None):
+        s.repo, s.rev, s.now, s.patch, s._h, s.refs, s.runs = repo, rev, now, patch or {}, {}, refs, runs
 
     def at(s, branch):
         """같은 시각의 다른 가지. 지금 판(refs 없음)은 origin/<가지>, 지난 사건은 cases 의 refs 에 적힌 커밋 — 없으면 None(그 규칙은 보지 않음)"""
@@ -57,6 +63,20 @@ class Snap:
         f = folder.rstrip('/') + '/'; gone = {k for k, v in s.patch.items() if v is None}
         return sorted(({k for k in s.tree() if k.startswith(f) and '/' not in k[len(f):]} | {k for k, v in s.patch.items() if v is not None and os.path.dirname(k) == folder.rstrip('/')}) - gone)
 
+    def mtime(s, path):
+        """그 파일이 마지막으로 바뀐 때(커밋 시각). 모르면 None"""
+        t = (s.git('log', '-1', '--format=%ct', s.rev, '--', path) or '').strip()
+        return dt.datetime.fromtimestamp(int(t), KST) if t else None
+
+    def newest(s):
+        """이름의 날짜·번호만 다른 파일은 한 가지로 보고 가장 새 것 하나 — {꼴: 길}"""
+        out = {}
+        for f in (set(s.tree()) | set(s.patch)) - {k for k, v in s.patch.items() if v is None}:
+            if f.endswith(('.csv', '.json')):
+                p = shape.pat(f)
+                if f > out.get(p, ''): out[p] = f
+        return out
+
     def hist(s, path, hours):
         """이 시점에서 hours 시간 안에 바뀐 판들과 그 바로 앞 판 — [(시각, 글)] 오래된 것부터"""
         k = (path, hours)
@@ -75,17 +95,22 @@ class Snap:
 
 def warm(repo, want):
     """want = [(커밋, 길)] — 아직 받지 않은 파일 내용을 한 번에 받아 둔다(--filter=blob:none 복제용). 다 있으면 아무것도 안 함"""
-    g = lambda *a, inp=None, env=None: subprocess.run(['git', '-C', repo, *a], input=inp, capture_output=True, env=env, timeout=600)
+    g = lambda *a: subprocess.run(['git', '-C', repo, *a], capture_output=True, timeout=600)
     by, oid = {}, set()
     for rev, f in want: by.setdefault(rev, set()).add(f)
     for rev, fs in by.items():
         for l in g('ls-tree', rev, *sorted(fs)).stdout.decode('utf-8', 'replace').split('\n'):
             c = l.split()
             if len(c) >= 3 and c[1] == 'blob': oid.add(c[2])
+    return pull(repo, oid)
+
+def pull(repo, oid):
+    """내용 번호들 가운데 아직 없는 것을 한 번에 받는다(4,000개씩)"""
+    g = lambda *a, inp=None: subprocess.run(['git', '-C', repo, *a], input=inp, capture_output=True, timeout=600)
     if not oid: return 0
     have = set(g('cat-file', '--batch-all-objects', '--unordered', '--batch-check=%(objectname)').stdout.decode().split())
-    miss = sorted(oid - have)
-    if miss: g('-c', 'fetch.negotiationAlgorithm=noop', 'fetch', 'origin', '--no-tags', '--no-write-fetch-head', '--recurse-submodules=no', '--filter=blob:none', '--stdin', inp='\n'.join(miss).encode())
+    miss = sorted(set(oid) - have)
+    for i in range(0, len(miss), 4000): g('-c', 'fetch.negotiationAlgorithm=noop', 'fetch', 'origin', '--no-tags', '--no-write-fetch-head', '--recurse-submodules=no', '--filter=blob:none', '--stdin', inp='\n'.join(miss[i:i + 4000]).encode())
     return len(miss)
 
 def files_of(s, rules):
@@ -98,6 +123,8 @@ def files_of(s, rules):
         if r['kind'] == 'rows': out |= set([f for f in s.ls(r['dir']) if day(os.path.basename(f))][-(r.get('base', 5) + 1):])
         if r['kind'] == 'phrase': out |= set([f for f in s.ls(r['dir']) if re.search(r.get('name', '.'), os.path.basename(f))][-r.get('last', 2):])
         if r['kind'] in ('json', 'weekday'): out |= {f for g in r['files'] for f in (s.ls(os.path.dirname(g)) if '*' in g else [g]) if fnmatch.fnmatch(f, g)}
+        if r['kind'] == 'shape': out.add('pkg/holidays_kr.json')      # 자료는 볼 때 fill() 이 한 번에 받음
+        if r['kind'] == 'runs': out |= {'.github/workflows/' + x[runlog.WF] for x in runlog.rows(s) or [] if x[runlog.CODE] in 'xtf' or x[runlog.EV] == 'S'}
     return out
 
 
@@ -176,14 +203,15 @@ def k_gap(s, r):
     return [(r['file'], f"{r['file']} 기준일 간격이 {base:g}일 → {new:g}일로 바뀜(마지막 {ds[-3]} · {ds[-2]} · {ds[-1]}) — 'N개 앞'·'N개 백분위'로 세는 계산 확인")] if base and not 0.67 <= new / base <= 1.5 else []
 
 def k_persist(s, r):
-    """자료 점검의 같은 주의·오류가 오래 그대로(알림은 나갔는데 아무도 안 고침)"""
-    first, last = {}, None
+    """자료 점검의 같은 주의·오류가 오래 그대로(알림은 나갔는데 아무도 안 고침).
+    2026-12-28 사용자 승인 U-1227-3 (가): 첫 표시 뒤 점검이 한 번 넘게 다시 돌았는데도 남았을 때만 셈 — 주말·휴장에 점검이 쉰 시간은 고장이 이어진 시간이 아님(L-11)"""
+    first, last, n = {}, None, {}
     for at, t in s.hist(r['file'], r['hours'] + 12):
         try: d = json.loads(t)
         except ValueError: continue
         cur = {x.get('key'): f"{x.get('status')} {x.get('name')}" for x in d.get('issues', []) if x.get('status') in r.get('status', ['오류', '주의'])}
-        first = {k: first.get(k, at) for k in cur}; last = cur
-    return [(k, f"자료 점검 '{last[k]}' 이 {(s.now - a).total_seconds() / 3600:.0f}시간째 그대로(첫 표시 {a:%m/%d %H:%M})") for k, a in sorted(first.items()) if (s.now - a).total_seconds() >= r['hours'] * 3600]
+        first = {k: first.get(k, at) for k in cur}; n = {k: n.get(k, 0) + 1 for k in cur}; last = cur
+    return [(k, f"자료 점검 '{last[k]}' 이 {(s.now - a).total_seconds() / 3600:.0f}시간째 그대로(첫 표시 {a:%m/%d %H:%M} · 점검 {n[k]}번)", {'file': r['file']}) for k, a in sorted(first.items()) if (s.now - a).total_seconds() >= r['hours'] * 3600 and n[k] >= 2]
 
 def k_level2(s, r):
     """자료 점검이 '오류' 수준으로 내리 n번(실행은 성공이라 감시에는 안 보임)"""
@@ -266,8 +294,53 @@ def named(s, r):
         fs = [f for f in (s.ls(os.path.dirname(g)) if '*' in g else [g]) if fnmatch.fnmatch(f, g)]; out += fs[-r['last']:] if r.get('last') else fs
     return out
 
-KINDS = {'weekday': k_weekday, 'blank': k_blank, 'age': k_age, 'gap': k_gap, 'persist': k_persist, 'level2': k_level2, 'rows': k_rows, 'slots': k_slots, 'phrase': k_phrase, 'json': k_json}
-NEED = {'weekday': ('files',), 'blank': ('file', 'date', 'cols'), 'age': ('items',), 'gap': ('file', 'date'), 'persist': ('file', 'hours'), 'level2': ('file', 'n'), 'rows': ('dir', 'ts'), 'slots': ('dir',), 'phrase': ('dir', 'find', 'say_word'), 'json': ('files',)}
+def seen(s):
+    """배운 모양으로 볼 수 있는 판인가 — 배운 기간보다 앞선 판은 보지 않는다"""
+    return bool(PROF.get('items')) and str(s.now.date()) >= PROF['from']
+
+FEAT = {}                                    # 내용 번호 → 모양(여러 시점이 같은 파일을 볼 때 다시 읽지 않게)
+
+def fill(repo, need):
+    """need = {내용 번호: 길} 가운데 아직 모르는 것의 모양을 한 번에 읽어 FEAT 에 채운다"""
+    need = {o: f for o, f in need.items() if o not in FEAT}
+    if not need: return
+    pull(repo, set(need)); q = subprocess.Popen(['git', '-C', repo, 'cat-file', '--batch'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    for o, f in need.items():
+        q.stdin.write((o + '\n').encode()); q.stdin.flush(); h = q.stdout.readline().split(); FEAT[o] = None
+        if len(h) < 3: continue
+        b = q.stdout.read(int(h[2])); q.stdout.read(1)
+        try: FEAT[o] = shape.feat(f, b.decode('utf-8', 'replace'))
+        except Exception as e: print('모양을 읽지 못함', f, type(e).__name__, str(e)[:80])
+    q.stdin.close(); q.wait()
+
+def shapes(s):
+    """배운 자료마다 (꼴, 길, 배운 것, 지금 모양)"""
+    T = s.tree(); N = {p: f for p, f in s.newest().items() if p in PROF['items']}; fill(s.repo, {T[f]: f for f in N.values() if f not in s.patch})
+    for p, f in sorted(N.items()):
+        x = shape.feat(f, s.patch[f]) if f in s.patch else FEAT.get(T[f])
+        if x: yield p, f, PROF['items'][p], x
+
+def k_shape(s, r):
+    """살아 있는 자료가 늘 그렇던 모양에서 벗어남(shape.py · 배운 것 profile.json). 같은 일이 넷 넘으면 한 줄로 묶음"""
+    if not seen(s): return []
+    P = dict(shape.P0, **(PROF.get('P') or {})); cal = shape.Cal(s.text('pkg/holidays_kr.json')); fresh = f'{s.now:%Y-%m-%d %H:%M}' >= PROF['learned']; by = {}
+    for p, f, q, x in shapes(s):
+        for what, say in shape.check(q, x, s.now, cal, P, fresh):
+            if not eased(r, f'{what}|{p}', s.now): by.setdefault(what, {})[p] = (f, say)
+    out = []
+    for what, m in sorted(by.items()):
+        m = {p: v for p, v in m.items() if not (p.startswith('out/') and 'docs/data/' + p[4:] in m)}      # out/ 과 docs/data/ 는 같은 자료의 사본
+        if len(m) > 3: out.append((f'{what}|여럿', f"{what}: 자료 {len(m)}가지가 한꺼번에 — {', '.join(v[0] for v in list(m.values())[:5])}{' 외' if len(m) > 5 else ''} · 첫째: {next(iter(m.values()))[1]}", {'file': next(iter(m.values()))[0]}))
+        else: out += [(f'{what}|{p}', f'{f}: {what} — {say}', {'file': f}) for p, (f, say) in m.items()]
+    return out
+
+def k_runs(s, r):
+    """실행 기록에서만 보이는 고장(runlog.py)"""
+    return [(w, say, {'seen': at.strftime('%Y-%m-%d %H:%M')}) for w, say, at in runlog.find(s, r)]
+
+KINDS = {'weekday': k_weekday, 'blank': k_blank, 'age': k_age, 'gap': k_gap, 'persist': k_persist, 'level2': k_level2, 'rows': k_rows, 'slots': k_slots, 'phrase': k_phrase, 'json': k_json, 'shape': k_shape, 'runs': k_runs}
+NEED = {'weekday': ('files',), 'blank': ('file', 'date', 'cols'), 'age': ('items',), 'gap': ('file', 'date'), 'persist': ('file', 'hours'), 'level2': ('file', 'n'), 'rows': ('dir', 'ts'), 'slots': ('dir',), 'phrase': ('dir', 'find', 'say_word'), 'json': ('files',), 'shape': ('say',), 'runs': ('what',)}
+WIDE = ('shape', 'runs')                     # 사건 하나가 아니라 모두를 보는 규칙
 
 
 def run(s, rules):
@@ -275,10 +348,15 @@ def run(s, rules):
     out = []
     for r in rules:
         try:
-            for key, say in KINDS[r['kind']](s, r): out.append({'id': f"{r['id']}|{key}", 'rule': r['id'], 'say': say})
+            for key, say, *more in KINDS[r['kind']](s, r):
+                if not eased(r, key, s.now): out.append({'id': f"{r['id']}|{key}", 'rule': r['id'], 'say': say, **(more[0] if more else {})})
         except Exception as e:
             out.append({'id': f"{r['id']}|규칙 오류", 'rule': r['id'], 'say': f'규칙이 돌지 못함: {type(e).__name__} {str(e)[:100]}'})
     return out
+
+def eased(r, key, now):
+    """거짓으로 판정돼 잠시 보지 않기로 한 대상인가(settle 이 적음 — 28일, 되풀이되면 곱절)"""
+    return any(e['k'] == key and e['from'] <= str(now.date()) <= e['until'] for e in r.get('ease') or [])
 
 
 # ── 지난 사건 다시 풀기 ────────────────────────────────────────
@@ -306,19 +384,31 @@ def breaks(s, name):
     return p
 
 def replay(repo, rules, cases):
-    """cases 마다 그때 저장소에서 규칙을 돌려 want(걸려야 하는 규칙)와 견준다"""
-    res, S = [], {}
+    """cases 마다 그때 저장소에서 규칙을 돌려 want(걸려야 하는 규칙)와 견준다. 모두를 보는 규칙(WIDE)은 제 사건 판과 아무것도 걸리면 안 되는 깨끗한 판에서만 돌린다(딴 사건이 난 날에는 진짜로 함께 걸릴 수 있어 헛걸림으로 셀 수 없음)"""
+    res, S, wide = [], {}, {r['id'] for r in rules if r['kind'] in WIDE}
     for c in cases:
-        s = S[c['id']] = Snap(repo, c['rev'], dt.datetime.strptime(c['now'], '%Y-%m-%d %H:%M').replace(tzinfo=KST), refs=c.get('refs') or {})
+        s = S[c['id']] = Snap(repo, c['rev'], dt.datetime.strptime(c['now'], '%Y-%m-%d %H:%M').replace(tzinfo=KST), refs=c.get('refs') or {}, runs=runs_of(c))
     try: warm(repo, [(c['rev'], f) for c in cases for f in files_of(S[c['id']], rules)])
     except Exception as e: print('한 번에 받기 실패 — 하나씩 받음', type(e).__name__)
     for c in cases:
         s = S[c['id']]
         if s.git('cat-file', '-e', c['rev'] + '^{commit}') is None: res.append({'id': c['id'], 'err': '커밋을 찾을 수 없음'}); continue
         if c.get('break'): s.patch = breaks(s, c['break'])
-        got = run(s, rules); g = {x['rule'] for x in got}; w = set(c.get('want', []))
+        w = set(c.get('want', [])); clean = not (c.get('from') or c.get('break') or w)
+        got = run(s, [r for r in rules if clean or r['id'] in w or r['id'] not in wide]); g = {x['rule'] for x in got}
+        if not seen(s): w -= {r['id'] for r in rules if r['kind'] == 'shape'}      # 배운 기간보다 앞선 판에서는 모양을 볼 수 없음 — 놓친 것으로 세지 않음
         res.append({'id': c['id'], 'kind': '망가뜨리기' if c.get('break') else ('사건' if c.get('from') else '정상'), 'miss': sorted(w - g), 'false': sorted(g - w), 'say': [x['say'] for x in got if x['rule'] not in w][:3]})
     return res
+
+def runs_of(c):
+    """그때 실행 목록(ops/evolve/runs/<이름>.json) — 없으면 None"""
+    if not c.get('runs'): return None
+    return json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runs', c['runs'] + '.json'), encoding='utf-8'))['rows']
+
+def red(res, rules):
+    """실패로 표시할 판의 이름들. 모양 규칙은 배운 것이 매주 바뀌므로(그때 이상하던 것이 나중에 원래 그런 자료로 배워질 수 있음) 여기서는 세지 않음 — 후보로 들어올 때와 매주 고장 심기에서 따로 잰다"""
+    soft = {r['id'] for r in rules if r['kind'] == 'shape'}
+    return [r['id'] for r in res if r.get('err') or set(r['miss']) - soft or (r['kind'] == '정상' and set(r['false']) - soft)]
 
 def score(res):
     bad = [r for r in res if r.get('kind') in ('사건', '망가뜨리기')]; good = [r for r in res if r.get('kind') == '정상']
@@ -336,11 +426,54 @@ def valid(r):
     if not r.get('from') or not r.get('say'): return "'from'(어느 사건에서 배웠나)·'say'(무엇을 보나) 필요"
     return ''
 
-def gate(repo, rev, now, rules, cases, cands, fb):
-    log = []
-    # 거짓이 쌓인 규칙 빼기
+def looser(r, key):
+    """이 규칙의 기준을 한 칸씩 푼 것들(적게 푼 것부터). 숫자 기준이 없는 꼴이면 빈 목록"""
+    k = r['kind']
+    if k == 'persist': return [dict(r, hours=h) for h in (36, 48, 72, 96) if h > r['hours']]
+    if k == 'level2': return [dict(r, n=r['n'] + d) for d in (1, 2, 3)]
+    if k == 'rows': return [dict(r, ratio=x) for x in (0.7, 0.6, 0.5) if x < r.get('ratio', 0.8)]
+    if k == 'blank': return [dict(r, min=n) for n in (2, 3, 5) if n > r.get('min', 1)]
+    if k == 'age': return [dict(r, items=[[f, c, lim + d if f == key else lim, *more] for f, c, lim, *more in r['items']]) for d in (1, 2, 3)]
+    return []
+
+MANY = ('age', 'json', 'shape', 'runs', 'persist', 'weekday', 'phrase')      # 한 규칙이 여러 대상을 보는 꼴 — 대상 하나만 쉬게 할 수 있음
+
+def settle(repo, now, rules, cases, fb, found, done):
+    """2026-12-28 사용자 승인 U-1228-5 — '거짓'으로 판정된 걸림마다 규칙을 통째로 빼기 전에 먼저 기준을 맞춘다.
+    ① 기준을 한 칸씩 풀어 보고, 제 사건을 하나도 놓치지 않으면서 그때 그 판에서 더는 걸리지 않는 첫 번째 것으로 바꾼다 ② 그런 기준이 없고 여러 대상을 보는 규칙이면 그 대상만 28일(되풀이되면 곱절) 쉰다
+    ③ 둘 다 안 되면 그대로 두고, 전처럼 거짓이 쌓이면 규칙을 뺀다. 바꾼 규칙이 다시 거짓을 내지 않게 그 판을 사건 판에 '헛걸림'으로 더한다"""
+    log = []; H = (found.get('items') or []) + (found.get('closed') or [])
+    for x in fb:
+        r = next((r for r in rules if r['id'] == x.get('rule')), None); tag = f"{x.get('rule')}|{x.get('id') or ''}|{x.get('at')}"
+        if x.get('verdict') != '거짓' or tag in done or not r: continue
+        c = [h for h in H if (h['id'] == x['id'] if x.get('id') else h['rule'] == r['id'] and str(h.get('since'))[:10] <= str(x.get('at'))[:10])]
+        h = c[0] if c and len({y['id'] for y in c}) == 1 else None          # id 없이 적혔는데 그 규칙에 걸린 것이 여럿이면 짐작하지 않음
+        if not h: done[tag] = {'at': str(now.date()), 'do': '못 맞춤', 'why': '어느 걸림인지 알 수 없음(feedback 의 id 칸에 found.json 의 id 를 그대로 적음)'}; log.append({'id': r['id'], 'do': '기준 못 맞춤', 'why': done[tag]['why']}); continue
+        key = h['id'].split('|', 1)[1]; then = dt.datetime.strptime(h['since'], '%Y-%m-%d %H:%M').replace(tzinfo=KST); own = [c for c in cases if r['id'] in c.get('want', [])]; pick = None
+        snap = lambda: Snap(repo, h['rev'], then)
+        if h.get('rev'):
+            for v in looser(r, key):
+                if any(y['id'] == h['id'] for y in run(snap(), [v])): continue
+                if not any(y.get('err') or y['miss'] for y in replay(repo, [v], own)): pick = v; break
+        if pick:
+            ch = next(k for k in pick if pick[k] != r.get(k)); do, why = '기준 맞춤', f"{ch} {json.dumps(r.get(ch), ensure_ascii=False)[:60]} → {json.dumps(pick[ch], ensure_ascii=False)[:60]}" if ch != 'items' else f'{key} 의 허용 날 수를 늘림'
+            r.update({ch: pick[ch], 'tuned': (r.get('tuned') or []) + [{'at': str(now.date()), 'why': f"{h['id']} 거짓 — {why}"}]})
+            if not r.get('branch') and r['kind'] not in WIDE:
+                want = sorted({y['rule'] for y in run(snap(), rules) if next(q for q in rules if q['id'] == y['rule'])['kind'] not in WIDE}); cid = f"헛걸림-{r['id']}-{then:%m-%d-%H%M}"
+                if cid not in {c['id'] for c in cases}: cases.append({'id': cid, 'now': h['since'], 'rev': h['rev'], 'want': want, 'note': f"거짓으로 판정된 판({x.get('by')}) — 다시 걸리면 시험이 잡음"})
+        elif r['kind'] in MANY:
+            old = [e for e in r.get('ease') or [] if e['k'] == key]; n = max([e.get('n', 1) for e in old] or [0]) + 1; days = 7 if key.endswith('|여럿') else 28 * 2 ** (n - 1)
+            r['ease'] = [e for e in r.get('ease') or [] if e['k'] != key and e['until'] >= str(now.date())] + [{'k': key, 'from': h['since'][:10], 'until': str(now.date() + dt.timedelta(days=days)), 'n': n}]
+            do, why = '대상 쉼', f'{key} 를 {days}일 동안 보지 않음(거짓 {n}번째)'
+        else: do, why = '못 맞춤', '풀어서 맞는 기준이 없음 — 거짓이 쌓이면 규칙을 뺌'
+        done[tag] = {'at': str(now.date()), 'do': do, 'why': why}; log.append({'id': r['id'], 'do': do if do != '못 맞춤' else '기준 못 맞춤', 'why': why})
+    return log
+
+def gate(repo, rev, now, rules, cases, cands, fb, done=None):
+    log = []; done = done or {}
+    # 거짓이 쌓인 규칙 빼기 — 기준을 맞췄거나 그 대상만 쉬게 한 거짓은 세지 않음
     for r in list(rules):
-        v = [x.get('verdict') for x in fb if x.get('rule') == r['id'] and (now.date() - (day(x.get('at')) or now.date())).days <= 30]
+        v = [x.get('verdict') for x in fb if x.get('rule') == r['id'] and (now.date() - (day(x.get('at')) or now.date())).days <= 30 and done.get(f"{x.get('rule')}|{x.get('id') or ''}|{x.get('at')}", {}).get('do') not in ('기준 맞춤', '대상 쉼', '손으로 고침')]
         if v.count('거짓') >= 2 and v.count('거짓') > v.count('맞음'):
             rules.remove(r); log.append({'id': r['id'], 'do': '뺌', 'why': f"30일 안에 거짓 {v.count('거짓')} · 맞음 {v.count('맞음')}", 'rule': r})
     for c in cands:
@@ -353,6 +486,7 @@ def gate(repo, rev, now, rules, cases, cands, fb):
             log.append({'id': ' · '.join(x['id'] for x in own)[:120], 'do': '판 넣음' if not why else '판 못 넣음', 'why': why}); continue
         why = valid(r)
         if not why and not any(r['id'] in x.get('want', []) for x in own): why = '이 규칙이 걸려야 하는 사건 판(cases)이 없음'
+        if not why and r['kind'] == 'shape' and not any(PROF.get('items') and x['now'][:10] >= PROF['from'] for x in own if r['id'] in x.get('want', [])): why = '배운 모양(profile.json)이 없거나 제 사건보다 뒤의 것뿐 — 고장 심기(plant)를 먼저 돌림'
         if not why:
             new = [x for x in rules if x['id'] != r['id']] + [r]; prev = any(x['id'] == r['id'] for x in rules)
             mine = replay(repo, new, own)                                                        # 제 사건은 모든 규칙으로
@@ -370,6 +504,154 @@ def gate(repo, rev, now, rules, cases, cands, fb):
             cases += [x for x in own if x['id'] not in {y['id'] for y in cases}]
         log.append({'id': r.get('id'), 'do': '넣음' if not why else '못 넣음', 'why': why})
     return log
+
+
+# ── 매주: 다시 배우고 고장을 심어 잰다(2026-12-28 사용자 승인 U-1228-4) ─────────
+SKIP = re.compile(r'^(state/|ops/|\.github/|lab/|xray/locks/|cfclock/|rtrelay/)|(^|/)(rules|universe|theories|watch|codes|request|config)\.json$')      # 자료가 아니라 설정·운영 파일
+WHAT_P = {'멈춤': 'lag', '줄 빠짐': 'cut', '빈칸': 'seen', '같은 값': 'run', '자릿수': 'jump', '작아짐': 'small', '앞선 날짜': 'lead'}
+
+def past(repo, rev, now, days=28):
+    """지난 판 [(시각, {꼴: (길, 내용 번호)})] — 매시 40분(감시 뒤에 이 장치가 도는 때와 같게 — 자료마다 비는 시각이 따로 있음). 최근 열흘에 내용이 바뀐 적 있는 자료만 남기고, 그 모양을 FEAT 에 채운다"""
+    g = lambda *a: subprocess.run(['git', '-C', repo, *a], capture_output=True, timeout=300).stdout.decode('utf-8', 'replace')
+    log = sorted((int(t), h) for h, t in (l.split() for l in g('log', '--first-parent', '--format=%H %ct', f'--since={days + 2}.days', rev).split('\n') if l)); H, j, d0 = [], 0, (now - dt.timedelta(days=days)).replace(hour=0, minute=40, second=0, microsecond=0)
+    for i in range(days * 24 + 25):
+        t = d0 + dt.timedelta(hours=i)
+        if t > now: break
+        while j < len(log) and log[j][0] <= t.timestamp(): j += 1
+        if j: H.append((t, log[j - 1][1]))
+    H.append((now, g('rev-parse', rev).strip())); memo, out, ch = {}, [], {}
+    for t, h in H:
+        if h not in memo:
+            m = {}
+            for l in g('-c', 'core.quotepath=off', 'ls-tree', '-r', h).split('\n'):
+                if not l.endswith(('.csv', '.json')): continue
+                f = l.split('\t', 1)[1]
+                if SKIP.search(f): continue
+                k = shape.pat(f)
+                if f > m.get(k, ('',))[0]: m[k] = (f, l.split()[2])
+            memo[h] = m
+        out.append((t, memo[h]))
+        if t >= now - dt.timedelta(days=10):
+            for k, (f, o) in memo[h].items(): ch.setdefault(k, set()).add(o)
+    live = {k for k, v in ch.items() if len(v) >= 2}; out = [(t, {k: v for k, v in m.items() if k in live}) for t, m in out]
+    fill(repo, {o: f for t, m in out for f, o in m.values()})
+    return out
+
+def learned(H, a, b, cal, off=()):
+    """a~b 판에서 배운 것. 배운 것에서 벗어난 판은 바로 배우지 않고 따로 둔다 — 한 번뿐이면 고장이었을 수 있어서다.
+    같은 까닭이 세 번 넘게 따로 나타났거나 닷새(거래일) 넘게 이어지면 그때 새 모양으로 배운다. off = [(꼴, 부터, 까지)] — 진짜 고장으로 확인된 때는 아예 배우지 않음"""
+    st, prev, hold, days = {}, {}, {}, {}
+    for t, m in H:
+        if a <= t < b: days.setdefault(t.date(), []).append((t, m))
+    for d in sorted(days):
+        prof = {p: shape.pack(x) for p, x in st.items() if x.get('v')}
+        for t, m in days[d]:
+            for p, (f, o) in m.items():
+                x = FEAT.get(o)
+                if not x or any(q == p and i <= t <= j for q, i, j in off): continue
+                new, prev[p] = prev.get(p) != o, o; w = {k for k, _ in shape.check(prof[p], x, t, cal, shape.P0)} if p in prof else None
+                if w: hold.setdefault(p, []).append((t, x, new, w))
+                else: shape.add(st.setdefault(p, {}), x, t, cal, new)
+        for p, L in list(hold.items()):
+            ok = set()
+            for k in {k for *_, w in L for k in w}:
+                ds = sorted({t.date().toordinal() for t, _, _, w in L if k in w}); times = 1 + sum(y - x > 1 for x, y in zip(ds, ds[1:]))
+                if times >= 3 or sum(cal.open(x) for x in ds) >= 5: ok.add(k)
+            if ok:
+                for t, x, new, w in L:
+                    if w <= ok: shape.add(st.setdefault(p, {}), x, t, cal, True)
+                hold[p] = [y for y in L if not y[3] <= ok]
+    return {p: shape.pack(x) for p, x in st.items() if x.get('v')}
+
+def noise(H, prof, a, cal, P):
+    """배우지 않은 마지막 주에서 걸린 것 {(무엇, 꼴)} — 대부분 헛걸림이지만 진짜도 있음"""
+    return {(w, p) for t, m in H if t >= a for p, (f, o) in m.items() if p in prof and FEAT.get(o) for w, _ in shape.check(prof[p], FEAT[o], t, cal, P)}
+
+def narrow(r, f):
+    """이 파일만 보게 줄인 규칙(보지 않는 규칙이면 None) — 심은 고장마다 모든 파일을 다시 읽지 않게"""
+    k = r['kind']
+    if k in WIDE or k == 'slots' or r.get('branch'): return None
+    if k == 'age': i = [x for x in r['items'] if x[0] == f]; return dict(r, items=i) if i else None
+    if k in ('json', 'weekday'): return dict(r, files=[f]) if any(fnmatch.fnmatch(f, g) for g in r['files']) else None
+    if k in ('rows', 'phrase'): return r if os.path.dirname(f) == r['dir'].rstrip('/') else None
+    return r if r.get('file') == f else None
+
+def why_missed(q, style):
+    """놓친 까닭 — 무엇을 하면 잡을 수 있는지 가르는 데 씀"""
+    if not q or q['v'] < shape.MIN_VER or q['d'] < shape.MIN_DAY: return '본 판이 적음(새 자료)'
+    if style in ('멈춤', '옛 시각') and not (q.get('dl') if q['t'] == 'j' else q.get('lag', 9) <= 3): return '갱신 간격이 들쭉날쭉해 멈춤 기준이 없음'
+    if style in ('빈칸', '끝줄 빈칸'): return '원래 비는 때가 있는 칸이거나 본 판이 적음'
+    if style == '반쪽': return '줄 수가 원래 늘었다 줄었다 함'
+    if style in ('빈 목록', '칸 사라짐', '0 이 됨'): return '원래 비거나 0 이 되는 때가 있는 칸'
+    return '기준이 느슨함 — 다음 맞추기에서 조일 수 있는지 봄'
+
+def plant(repo, rev, home, now, rules, dry=False):
+    """지난 4주를 다시 배우고 → 배우지 않은 마지막 주로 헛걸림을 보면서 기준을 한 칸씩 맞추고 → 살아 있는 자료마다 여러 방식으로 고장을 심어 몇 % 를 잡는지 잰다"""
+    H = past(repo, rev, now); s = Snap(repo, rev, now); cal = shape.Cal(s.text('pkg/holidays_kr.json')); a, b = now - dt.timedelta(days=28), now - dt.timedelta(days=7)
+    fd, fb = load(home, 'out/found.json', {}), load(home, 'feedback.json', {'items': []})['items']; bad = {x.get('id') for x in fb if x.get('verdict') == '거짓'}; ids = {r['id'] for r in rules if r['kind'] == 'shape'}
+    T = lambda x: dt.datetime.strptime(x, '%Y-%m-%d %H:%M').replace(tzinfo=KST)
+    off = [(x['id'].split('|', 2)[2], T(x['since']) - dt.timedelta(hours=2), T(x['closed']) if x.get('closed') else now) for x in (fd.get('items') or []) + (fd.get('closed') or []) if x.get('rule') in ids and x['id'] not in bad and not x['id'].endswith('|여럿')]
+    before, prof = learned(H, a - dt.timedelta(days=1), b, cal, off), learned(H, a - dt.timedelta(days=1), now + dt.timedelta(minutes=1), cal, off); P = dict(shape.P0, **(PROF.get('P') or {}))
+    # 고장 심기
+    rnd = random.Random(now.date().toordinal()); hard = [r for r in rules if r['kind'] not in WIDE]; F, base = [], {x['id'] for x in run(s, hard)}
+    for p, f in sorted(s.newest().items()):
+        if p not in prof: continue
+        t = s.text(f)
+        for style in shape.STYLES[prof[p]['t']] if t else ():
+            z = shape.plant(f, t, style, rnd)
+            if z is None: continue
+            n = [x for x in (narrow(r, f) for r in hard) if x]; hit = bool(n) and any(x['id'] not in base for x in run(Snap(repo, rev, now, patch={f: z}), n))
+            F.append((p, f, style, shape.feat(f, z), hit))
+    zero = lambda P: {p: {x for x, _ in shape.check(prof[p], FEAT[o], now, cal, P)} for p, (f, o) in H[-1][1].items() if p in prof and FEAT.get(o)}
+    def caught(P):
+        z = zero(P); return [h or bool({x for x, _ in shape.check(prof[p], x1, now, cal, P)} - z.get(p, set())) for p, f, st, x1, h in F]
+    # 기준 맞추기 — 헛걸림이 하나도 늘지 않으면서 더 많이 잡는 쪽으로 한 번에 한 칸, 많아야 세 번
+    n0, c0, moved = noise(H, before, b, cal, P), sum(caught(P)), []
+    for _ in range(3):
+        best = None
+        for k, steps in shape.STEPS.items():
+            i = min(range(len(steps)), key=lambda j: abs(steps[j] - P[k]))
+            for j in (i - 1, i + 1):
+                if not 0 <= j < len(steps) or steps[j] == P[k]: continue
+                Q = dict(P, **{k: steps[j]}); c = sum(caught(Q))
+                if c >= c0 + max(3, len(F) // 400) and (best is None or c > best[0]) and not noise(H, before, b, cal, Q) - n0: best = (c, k, steps[j])
+        if not best: break
+        moved.append({'k': best[1], 'from': P[best[1]], 'to': best[2], 'why': f'{c0} → {best[0]}건 잡음, 마지막 주 헛걸림 그대로'}); P[best[1]], c0 = best[2], best[0]
+    loud = {}                                                        # 같은 까닭의 거짓이 자료 셋 넘게 나오면 그 기준을 한 칸 푼다
+    for r in rules:
+        for e in (r.get('ease') or []) if r['kind'] == 'shape' else ():
+            if e['until'] >= str(now.date()) and not e['k'].endswith('|여럿'): loud.setdefault(e['k'].split('|')[0], set()).add(e['k'])
+    for x, v in loud.items():
+        k = WHAT_P.get(x); steps = shape.STEPS.get(k, ())
+        if len(v) >= 3 and k and not any(m['k'] == k for m in moved):
+            up = [z for z in steps if (z < P[k] if k in ('cut', 'small') else z > P[k])]
+            if up: z = max(up) if k in ('cut', 'small') else min(up); moved.append({'k': k, 'from': P[k], 'to': z, 'why': f"'{x}' 거짓이 자료 {len(v)}가지에서 나옴"}); P[k] = z
+    C = caught(P); n1 = noise(H, before, b, cal, P); tab = lambda key: sorted(([k, n, c] for k, (n, c) in _count((key(x), y) for x, y in zip(F, C)).items()), key=lambda v: -v[1])
+    miss = {}
+    for (p, f, st, _, _), ok in zip(F, C):
+        if not ok: miss.setdefault((st, why_missed(prof.get(p), st)), []).append(f)
+    at = now.strftime('%Y-%m-%d %H:%M'); old = load(home, 'out/plant.json', {}); row = {'at': at, 'n': len(F), 'caught': sum(C), 'by_rules': sum(h for *_, h in F), 'noise': len(n1), 'files': len(prof)}
+    out = {'at': at, 'n': len(F), 'caught': sum(C), 'pct': round(100 * sum(C) / max(1, len(F)), 1), 'by_rules': row['by_rules'], 'files': len(prof), 'snaps': len({id(m) for _, m in H}), 'P': P, 'moved': moved,
+           'style': tab(lambda x: x[2]), 'area': tab(lambda x: '/'.join(x[1].split('/')[:2]) if x[1].startswith('docs/') else x[1].split('/')[0])[:24], 'noise': [f'{x}|{p}' for x, p in sorted(n1)],
+           'miss': [{'style': k[0], 'why': k[1], 'n': len(v), 'files': v[:6]} for k, v in sorted(miss.items(), key=lambda z: -len(z[1]))][:30],
+           'history': ([h for h in old.get('history', []) if h['at'][:10] != at[:10]] + [row])[-60:]}
+    if not dry:
+        save(home, 'out/plant.json', out); head = {'note': "자료마다 '늘 그랬던 것'(shape.py 가 지난 4주 판에서 배움). GitHub 가 매주 새로 쓴다 — 손으로 고치지 않는다. P = 기준 숫자", 'learned': at, 'from': str(a.date()), 'snaps': out['snaps'], 'P': P}
+        L = ',\n'.join(f'  {json.dumps(p, ensure_ascii=False)}: {json.dumps(prof[p], ensure_ascii=False, separators=(",", ":"))}' for p in sorted(prof))      # 자료마다 한 줄 — 무엇이 바뀌었는지 보이게
+        open(os.path.join(home, D, 'profile.json'), 'w', encoding='utf-8').write(json.dumps(head, ensure_ascii=False, indent=1)[:-2] + ',\n "items": {\n' + L + '\n }\n}\n')
+    return out
+
+def _count(xs):
+    o = {}
+    for k, y in xs: v = o.setdefault(k, [0, 0]); v[0] += 1; v[1] += bool(y)
+    return o
+
+def due(home, now):
+    """매주 토요일 03~08시 첫 실행에서 한 번(이틀 안에 이미 했으면 건너뜀). 여드레 넘게 못 했으면 요일과 상관없이 같은 시각대에"""
+    o = load(home, 'out/plant.json', {})
+    if not o: return True
+    gap = now - dt.datetime.strptime(o['at'], '%Y-%m-%d %H:%M').replace(tzinfo=KST)
+    return 3 <= now.hour <= 8 and (gap.days >= 8 or (now.isoweekday() == 6 and gap >= dt.timedelta(days=2)))
 
 
 # ── 배운 점의 '찾는 꼴' ────────────────────────────────────────
@@ -406,6 +688,7 @@ def measure(home, now):
     I = load(home, 'incidents.json', {'items': []})['items']; rules = {r['id'] for r in load(home, 'rules.json', {'rules': []})['rules']}
     try: Q = json.load(open(os.path.join(home, 'ops', 'upgrade_queue.json'), encoding='utf-8'))['items']
     except (OSError, ValueError): Q = []
+    again = lambda x: bool(x.get('again')) and not str(x['again']).strip().startswith('없음')      # '없음(처음)'이라고 적은 줄은 되풀이가 아님(2026-12-28 고침 — 그 전에는 두 줄이 더 세어짐)
     med = lambda xs: round(statistics.median(xs), 1) if xs else None
     p90 = lambda xs: round(sorted(xs)[max(0, -(-9 * len(xs) // 10) - 1)], 1) if xs else None
     P = lambda x: dt.datetime.strptime(str(x)[:16], '%Y-%m-%d %H:%M')
@@ -420,8 +703,8 @@ def measure(home, now):
         d = day(x.get('found')); 
         if d: wk.setdefault((d - dt.timedelta(days=d.weekday())).isoformat(), []).append(x)
     return {'at': now.strftime('%Y-%m-%d %H:%M'), 'incidents': len(I), 'detect_h': {'median': med(late), 'p90': p90(late), 'n': len(late), 'over_24h': sum(x > 24 for x in late)},
-            'fix_h': {k: {'median': med(v), 'n': len(v)} for k, v in sorted(fix.items())}, 'again': sum(bool(x.get('again')) for x in I), 'slow': len(slow), 'slow_with_rule': sum(x.get('rule') in rules for x in slow),
-            'by_week': [{'week': k, 'n': len(v), 'detect_median_h': med([x['late_h'] for x in v if x.get('late_h') is not None]), 'again': sum(bool(x.get('again')) for x in v)} for k, v in sorted(wk.items())]}
+            'fix_h': {k: {'median': med(v), 'n': len(v)} for k, v in sorted(fix.items())}, 'again': sum(map(again, I)), 'slow': len(slow), 'slow_with_rule': sum(x.get('rule') in rules for x in slow),
+            'by_week': [{'week': k, 'n': len(v), 'detect_median_h': med([x['late_h'] for x in v if x.get('late_h') is not None]), 'again': sum(map(again, v))} for k, v in sorted(wk.items())]}
 
 
 # ── 실행 ──────────────────────────────────────────────────────
@@ -429,15 +712,21 @@ def load(root, name, default):
     try: return json.load(open(os.path.join(root, D, name), encoding='utf-8'))
     except FileNotFoundError: return default
 
-def known(home, got):
-    """이미 대기열에 올린 것(known.json) 표시. 대기열에서 '끝'이 된 번호인데 아직 걸리면 '끝났다는데 아직 걸림'으로 바꿈 — 고친 쪽 말고 자료가 확인하는 자리"""
+def known(home, got, s=None):
+    """이미 대기열에 올린 것(known.json) 표시. 대기열에서 '끝'이 된 번호인데 아직 걸리면 '끝났다는데 아직 걸림'으로 바꿈 — 고친 쪽 말고 자료가 확인하는 자리.
+    2026-12-28 사용자 승인 U-1227-3 (가): 고친 때(updated)가 그 자료의 마지막 판보다 늦으면 아직 확인할 새 자료가 없는 것 — '확인 대기'(wait)로 두고 다시 열지 않음"""
     K = load(home, 'known.json', {'items': []})['items']
-    try: st = {x['id']: x.get('status') for x in json.load(open(os.path.join(home, 'ops', 'upgrade_queue.json'), encoding='utf-8'))['items']}
+    try: st = {x['id']: x for x in json.load(open(os.path.join(home, 'ops', 'upgrade_queue.json'), encoding='utf-8'))['items']}
     except (OSError, ValueError): st = {}
+    def last(x):                                                        # 그 자료를 마지막으로 새로 쓴 때
+        if x.get('seen'): return x['seen']
+        t = s.mtime(x.get('file') or x['id'].split('|', 1)[1]) if s else None; return f'{t:%Y-%m-%d %H:%M}' if t else ''
     out = []
     for x in got:
         k = next((k for k in K if k['id'] == x['id'] or k['id'] == x['rule'] + '|*'), None)
-        out.append({} if not k else {'known': k['ref']} if st.get(k['ref']) not in ('done', 'withdrawn') else {'reopen': f"{k['ref']} 은 끝났다고 적혔는데 아직 걸림"})
+        if not k: out.append({}); continue
+        q = st.get(k['ref'], {}); up = str(q.get('updated') or '')[:16]; t = last(x) if q.get('status') in ('done', 'withdrawn') else ''
+        out.append({'known': k['ref']} if q.get('status') not in ('done', 'withdrawn') else {'known': k['ref'], 'wait': '고친 뒤 새 자료가 아직 없음'} if t and up > t else {'reopen': f"{k['ref']} 은 끝났다고 적혔는데 아직 걸림"})
     return out
 
 def save(root, name, obj):
@@ -450,19 +739,24 @@ def main(a):
     home = opt('--home', root)          # rules.json 등이 있는 저장소(보통 --repo 와 같음)
     now = dt.datetime.strptime(opt('--now'), '%Y-%m-%d %H:%M').replace(tzinfo=KST) if opt('--now') else dt.datetime.now(KST)
     rf, cf = load(home, 'rules.json', {'rules': []}), load(home, 'cases.json', {'cases': []}); cmd = a[0]; at = now.strftime('%Y-%m-%d %H:%M')
+    PROF.update(load(home, 'profile.json', {}))
     if cmd == 'check':
         s = Snap(root, rev, now)
         try: warm(root, [(rev, f) for f in files_of(s, rf['rules'])])
         except Exception as e: print('한 번에 받기 실패 — 하나씩 받음', type(e).__name__)
-        got = run(s, rf['rules']); old = load(home, 'out/found.json', {}); was = {x['id']: x for x in old.get('items', [])}
-        items = [dict(x, since=was.get(x['id'], {}).get('since', at), **k) for x, k in zip(got, known(home, got))]
+        got = run(s, rf['rules']); pl = load(home, 'out/plant.json', {})
+        if pl.get('at') and (now - dt.datetime.strptime(pl['at'], '%Y-%m-%d %H:%M').replace(tzinfo=KST)).days >= 10:      # 감시가 스스로를 봄 — 매주 할 일이 열흘 넘게 안 됨
+            got.append({'id': 'plant|밀림', 'rule': 'plant', 'say': f"매주 고장 심기가 {pl['at'][:10]} 뒤로 없음 — 배운 모양이 낡고 있음(ops-evolve 의 '매주 고장 심기' 단계 기록 확인)"})
+        old = load(home, 'out/found.json', {}); was = {x['id']: x for x in old.get('items', [])}
+        head = (s.git('rev-parse', rev) or '').strip()                   # 처음 걸린 때의 커밋 — 거짓으로 판정되면 그 판으로 기준을 맞춘다(settle)
+        items = [dict(x, since=was.get(x['id'], {}).get('since', at), rev=was[x['id']].get('rev') if x['id'] in was else head, **k) for x, k in zip(got, known(home, got, s))]
         gone = [dict(x, closed=at) for k, x in was.items() if k not in {y['id'] for y in items}]
         print(f"[조용한 고장 찾기] {at} · 규칙 {len(rf['rules'])}개 · 걸린 것 {len(items)} · 새로 {len([x for x in items if x['id'] not in was])} · 풀린 것 {len(gone)}")
-        for x in items: print('  -', x['say'], f"(이미 아는 것: {x['known']})" if x.get('known') else x.get('reopen', ''))
+        for x in items: print('  -', x['say'], f"(이미 아는 것: {x['known']}{' · ' + x['wait'] if x.get('wait') else ''})" if x.get('known') else x.get('reopen', ''))
         fresh = [x for x in items if not x.get('known') and (x['id'] not in was or was[x['id']].get('known'))]      # 번호 없이 새로 걸렸거나, 끝났다던 것이 다시 걸림
         if os.environ.get('GITHUB_OUTPUT'): open(os.environ['GITHUB_OUTPUT'], 'a').write(f"wake={'yes' if fresh else 'no'}\n")
-        tag = lambda x: (x.get('known'), x.get('reopen')); same = {x['id']: tag(x) for x in items} == {k: tag(x) for k, x in was.items()}
-        if not dry and not (same and old): save(home, 'out/found.json', {'at': at, 'rules': len(rf['rules']), 'items': items, 'closed': (gone + old.get('closed', []))[:40]})
+        tag = lambda x: (x.get('known'), x.get('reopen'), x.get('wait')); same = {x['id']: tag(x) for x in items} == {k: tag(x) for k, x in was.items()}
+        if not dry and not (same and old): save(home, 'out/found.json', {'at': at, 'rules': len(rf['rules']), 'items': items, 'closed': (gone + old.get('closed', []))[:120]})
     elif cmd == 'replay':
         res = replay(root, rf['rules'], cf['cases']); sc = score(res)
         print('[지난 사건 다시 풀기]', json.dumps(sc, ensure_ascii=False))
@@ -471,12 +765,14 @@ def main(a):
         if not dry:
             o = load(home, 'out/score.json', {}); h = [x for x in o.get('history', []) if x['at'][:10] != at[:10]] + [{'at': at, 'rules': len(rf['rules']), **sc}]
             save(home, 'out/score.json', {'at': at, 'score': sc, 'detail': res, 'history': h[-120:]})
-        return 0 if all(not r.get('err') and not r['miss'] and not (r['kind'] == '정상' and r['false']) for r in res) else 1
+        return 1 if red(res, rf['rules']) else 0
     elif cmd == 'gate':
-        cd, fb = load(home, 'cand.json', {'cands': []}), load(home, 'feedback.json', {'items': []}); log = gate(root, rev, now, rf['rules'], cf['cases'], cd['cands'], fb['items'])
+        cd, fb, sd = load(home, 'cand.json', {'cands': []}), load(home, 'feedback.json', {'items': []}), load(home, 'out/settled.json', {'done': {}})
+        log = settle(root, now, rf['rules'], cf['cases'], fb['items'], load(home, 'out/found.json', {}), sd['done'])
+        log += gate(root, rev, now, rf['rules'], cf['cases'], cd['cands'], fb['items'], sd['done'])
         print(f'[규칙 후보 시험] {at} · 본 것 {len(log)}'); [print('  -', x['id'], x['do'], x['why']) for x in log]
         if log and not dry:
-            save(home, 'rules.json', rf); save(home, 'cases.json', cf); save(home, 'cand.json', cd)
+            save(home, 'rules.json', rf); save(home, 'cases.json', cf); save(home, 'cand.json', cd); save(home, 'out/settled.json', sd)
             g = load(home, 'out/gate_log.json', {'log': []}); save(home, 'out/gate_log.json', {'log': ([dict(x, at=at) for x in log] + g['log'])[:200]})
     elif cmd == 'code':
         new, left = code(root, load(home, 'lessons.json', {'lessons': []})['lessons']); ext = {}
@@ -493,6 +789,13 @@ def main(a):
         old = load(home, 'out/code.json', {}); cur = {'new': new, 'errors': err[:50], 'left': left, 'zizmor': ziz, 'tools': {k: v is not None for k, v in ext.items()}}
         if not dry and {k: old.get(k) for k in cur} != cur: save(home, 'out/code.json', {'at': at, **cur})
         return 1 if new or err else 0
+    elif cmd == 'plant':
+        if '--if-due' in a and not due(home, now): print('[고장 심기] 이번 주 몫은 이미 했거나 아직 때가 아님(토요일 03~08시 첫 실행)'); return 0
+        o = plant(root, rev, home, now, rf['rules'], dry); r = lambda x: f"{x}/{o['n']}({x / max(1, o['n']) * 100:.0f}%)"
+        print(f"[고장 심기] {at} · 살아 있는 자료 {o['files']}가지에 심은 고장 {o['n']}개 · 잡음 {r(o['caught'])} · 손으로 만든 규칙만으로는 {r(o['by_rules'])} · 마지막 주 정상 판에서 걸린 것 {len(o['noise'])}가지")
+        for x in o['moved']: print(f"  기준 바꿈 {x['k']} {x['from']} → {x['to']} — {x['why']}")
+        for k, n, c in o['style']: print(f'  - {k}: {c}/{n}')
+        for x in o['noise']: print('  · 정상 판에서 걸림:', x)
     elif cmd == 'measure':
         m = measure(home, now); print('[재기]', json.dumps(m, ensure_ascii=False))
         old = load(home, 'out/measure.json', {})
