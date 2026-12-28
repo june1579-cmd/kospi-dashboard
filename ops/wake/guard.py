@@ -7,6 +7,7 @@ GitHub 자체 예약(schedule)은 예비로 남겨 둔다. GitHub 예약이 몇 
   · ops/wake/active.json 의 active 가 true 가 아니면(장치를 아직 안 켬) 아무것도 하지 않는다.
   · 이 실행의 예약 식(cron)으로 '원래 시각' T 를 구하고, T 2분 전부터 지금까지 이 워크플로의 workflow_dispatch 실행이 있으면
     (장치가 그 칸을 이미 돌림) 이 실행을 취소한다. 없으면(장치가 그 칸을 놓침) 그대로 진행한다 — 예비가 일한다.
+    줄에서 밀려나 시작도 못 하고 취소된 장치 실행은 '이미 돌림'으로 치지 않는다(2026-12-28 U-1228-2).
   · 장치 실행과 거의 같은 때 시작했으면 T+3분까지 기다린 뒤 확인한다(둘 다 도는 일을 막음).
 워크플로에서는 main 의 이 파일을 받아(curl raw) `python3 … || true` 로 부른다 — 작업이 다른 가지를 받아도 같고, 이 단계가 실패해도 실행은 그대로 간다.
 비밀값은 읽지 않는다(GitHub 가 준 실행 토큰만). 표준 라이브러리와 gh 만 쓴다.
@@ -77,6 +78,16 @@ def dedupe(minutes):
     return 0
 
 
+def pushed_out(repo, r):
+    """줄(concurrency)에서 기다리다 뒤에 온 실행에 밀려 시작도 못 하고 취소된 실행인지 — 시작한 작업이 하나도 없으면 True.
+    2026-12-28: 12:22 opt-live 깨우기 실행이 앞 토막이 끝나기를 기다리던 중 12:27 에 온 예약 실행에 밀려 취소됐는데, 그 예약 실행이 '깨우기가 이미 돌림'으로 보고
+    스스로도 취소해 둘 다 사라짐(12:33 지킴이가 다시 띄울 때까지 빔). 확인을 못 하면 False — 전처럼 '이미 돌림'으로 본다."""
+    if r.get('conclusion') != 'cancelled': return False
+    try: jobs = gh('api', f'repos/{repo}/actions/runs/{r["id"]}/jobs?per_page=30').get('jobs', [])
+    except Exception: return False
+    return not any(j.get('runner_name') or j.get('steps') for j in jobs)
+
+
 def main():
     if '--dedupe' in sys.argv:
         r = dedupe(int(sys.argv[sys.argv.index('--dedupe') + 1]))
@@ -101,7 +112,7 @@ def main():
     if wait > 0: time.sleep(min(wait, 200))
     since = (T - dt.timedelta(minutes=2)).strftime('%Y-%m-%dT%H:%M:%SZ')
     rs = gh('api', f'repos/{repo}/actions/workflows/{wf}/runs?event=workflow_dispatch&created=>={since}&per_page=20').get('workflow_runs', [])
-    rs = [r for r in rs if str(r['id']) != str(run_id)]
+    rs = [r for r in rs if str(r['id']) != str(run_id) and not pushed_out(repo, r)]
     late = round((created - T).total_seconds() / 60)
     if not rs:
         print(f'예약 {expr} 원래 시각 {T:%m/%d %H:%M} UTC · {late}분 늦게 옴 · 깨우기 실행 없음 → 예비로 그대로 진행'); return 0
