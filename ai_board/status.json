@@ -1,6 +1,6 @@
 {
- "built_at": "2026-12-28T08:27:22+09:00",
- "trigger": "workflow_run dashboard-update",
+ "built_at": "2026-12-28T09:28:46+09:00",
+ "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2026-12-28T07:34:29+09:00 아침",
  "request_applied": false,
  "ok": true,
@@ -9,13 +9,8 @@
  "us_last_session": "2026-12-24",
  "kr_last_session": "2026-12-24",
  "stale": [],
- "changed": [
-  "WTI 유가 80.63달러→80.20달러(12.27)"
- ],
- "files_changed": [
-  "macro",
-  "runs"
- ],
+ "changed": [],
+ "files_changed": [],
  "files": {
   "thresholds": "a06e92425574a5ace297574502c15cee4ed6f8e58a396ea514463eabf5ddb16d",
   "indicators": "b05492c8745b7f7c141c42181600dcd22855a583177fb3a9f39c7b61d9dc17e3",
