@@ -707,34 +707,34 @@ A10_TGT = {'fut': ('FUT', 154500, '코스피200 선물'), 'sam': ('STK:005930', 
 A10_HOW = {'close': None, 'pull': 'pull', 'back': 'back'}  # 나오는 법 → 크기가 든 설정 이름
 
 
-def a10_flow(X, d):
+def a10_flow(X, d, T=A10.T_SIG):
     """그날 쓸 선물 외국인 누적과 '분 기록으로 대신했나' — 에이전트와 창 자료(paper/after10.py)가 같이 쓴다(2026-12-27 U-1226-7 가)"""
-    return A10.pick(X.flow(d), X.flowx(d, '_money', 'fut_f_ct'))
+    return A10.pick(X.flow(d), X.flowx(d, '_money', 'fut_f_ct'), T)
 
 
-def a10_plan_day(day, fl, tgt, how, size, sub=False):
-    """하루의 가상 주문(없으면 None). day = 그 종목의 하루 1분봉, fl = (하루 중 초, 선물 외국인 누적 계약), sub = fl 이 분 기록(5초 기록이 빈 날)"""
+def a10_plan_day(day, fl, tgt, how, size, sub=False, T=A10.T_SIG):
+    """하루의 가상 주문(없으면 None). T = 결정 시각(하루 중 초 — 10:00 또는 10:09), 들어가는 것은 그 다음 분 봉 시가. day = 그 종목의 하루 1분봉, fl = (하루 중 초, 선물 외국인 누적 계약), sub = fl 이 분 기록(5초 기록이 빈 날)"""
     if day is None or fl is None: return None
-    inst, t_end, nm = A10_TGT[tgt]
-    r = A10.decide(day.t, day.h, day.l, fl[0], fl[1], how, size, t_end, allow_short=(tgt != 'sam'), stale=A10.STALE_SUB if sub else A10.STALE_SIG)
+    inst, t_end, nm = A10_TGT[tgt]; t_in = A10.T_IN if T == A10.T_SIG else int(A10.hms(T + 60))
+    r = A10.decide(day.t, day.h, day.l, fl[0], fl[1], how, size, t_end, allow_short=(tgt != 'sam'), stale=A10.STALE_SUB if sub else A10.STALE_SIG, T=T, t_in=t_in)
     if r is None: return None
     side, v0, k0, t_out, why = r
-    note = f"10:00 선물 외국인 누적 {v0:+,.0f}계약 → {nm} {'매수' if side > 0 else '매도'}" + (' (5초 기록이 비어 분 기록으로 대신함)' if sub else '')
+    note = f"{T // 3600}:{T % 3600 // 60:02d} 선물 외국인 누적 {v0:+,.0f}계약 → {nm} {'매수' if side > 0 else '매도'}" + (' (5초 기록이 비어 분 기록으로 대신함)' if sub else '')
     if tgt == 'fut': alt = dict(veh='fut', t_out=t_out, sl=None)                                      # 견줄 값: 같은 날·같은 시각 선물 무조건 매수·매도
-    elif tgt == 'sam': alt = dict(inst=inst, t_out=t_end, sl=0, long_only=True, uncond=True, t_in=A10.T_IN, dn=1)   # 매수만: 그 구간 모든 날 10:01 매수 → 종가(gate.one_sided)
+    elif tgt == 'sam': alt = dict(inst=inst, t_out=t_end, sl=0, long_only=True, uncond=True, t_in=t_in, dn=1)   # 매수만: 그 구간 모든 날 같은 시각(10:01 · 10:10) 매수 → 종가(gate.one_sided)
     else: alt = dict(inst=inst, t_out=t_out, sl=0)
-    return dict(inst=inst, side=side, t_in=A10.T_IN, t_out=t_out, dir=side, note=note, alt=alt, a10=dict(v0=v0, why=why, sub=bool(sub)))
+    return dict(inst=inst, side=side, t_in=t_in, t_out=t_out, dir=side, note=note, alt=alt, a10=dict(v0=v0, why=why, sub=bool(sub)))
 
 
-def a10_plan(X, d, tgt, how, size):
+def a10_plan(X, d, tgt, how, size, T=A10.T_SIG):
     if d < A10_FROM: return None
-    fl, sub = a10_flow(X, d)
-    return a10_plan_day(X.day(A10_TGT[tgt][0], d), fl, tgt, how, size, sub)
+    fl, sub = a10_flow(X, d, T)
+    return a10_plan_day(X.day(A10_TGT[tgt][0], d), fl, tgt, how, size, sub, T)
 
 
-def _a10_plans(tgt, how):
+def _a10_plans(tgt, how, T=A10.T_SIG):
     def f(X, d, p):
-        pl = a10_plan(X, d, tgt, how, p.get(A10_HOW[how]) if A10_HOW[how] else None)
+        pl = a10_plan(X, d, tgt, how, p.get(A10_HOW[how]) if A10_HOW[how] else None, T)
         return [pl] if pl else []
     return f
 
@@ -751,6 +751,15 @@ A10_AGENTS = [dict(id=f'a10_{tg}_{how}', board='10시 이후 선물', name=f'{_A
                    desc=_A10_SIG[tg] + o[1] + _A10_WHY, default=dict(o[2]), grid=dict(o[3]), **({'one_side': True} if tg == 'sam' else {}))
               for tg in ('fut', 'sam', 'sf') for how, o in _A10_OUT.items()]
 AGENTS += A10_AGENTS
+# 10:09 결정(2026-12-29 사용자 요청 "10:00 자세히 창에 10:09 비교할수있도록 표기, 교차 검증할것이기에 같은 비중을 둬"): 위와 똑같은 규칙에서 보는 시각만 10:00 → 10:09, 들어가는 시각만 10:01 → 10:10.
+#   정의와 확인 기준은 연구 S-1229B(12-29 장이 열리기 전에 적음). 10:00~10:30 을 1분씩 본 뒤 고른 시각이라(S-1229A) 12-28 까지의 성적은 좋게 나오게 되어 있다 → forward=True, 실전으로만 판정.
+_A109 = lambda s: s.replace('10:00', '10:09').replace('10:01', '10:10')
+_A109_WHY = ' 10:00 규칙과 시각만 다르고 나머지는 똑같다(교차 검증용). 2026-11-27~12-28 을 1분씩 옮겨 본 뒤 고른 시각이라 지난 성적은 좋게 나오게 되어 있다 — 판정은 등록 다음 거래일부터의 실전으로만.'
+_A109_OUT = {'close': '종가까지', 'pull': '꺾이면 나옴', 'back': '외국인이 반대로 가면 나옴'}
+A109_AGENTS = [dict(id=f'a1009_{tg}_{how}', board='10시 이후 선물', name=f'{_A10_NM[tg]} 10:09 · {_A109_OUT[how]}', time='10:09', plans=_a10_plans(tg, how, A10.T_SIG9), known=lambda p: A10.T_IN9, forward=True, a10=(tg, how),
+                    desc=_A109(_A10_SIG[tg]) + o[1] + _A109_WHY, default=dict(o[2], **({'sig': '10:09 선물 외국인 누적'} if how == 'close' else {})), grid=dict(o[3]), **({'one_side': True} if tg == 'sam' else {}))
+               for tg in ('fut', 'sam', 'sf') for how, o in _A10_OUT.items()]
+AGENTS += A109_AGENTS
 # 패턴 탐색 S-1226P(2026-12-26 사용자 요청 "지금까지 데이터로 … 매수·매도 조건 패턴 10가지 찾아" → 찾고 등록까지): 지난 1년 분봉으로 가설 31개를 시험한 뒤 고른 10개.
 #   지난 자료를 본 뒤 고른 꼴이라 forward=True(실전만 판정), 큰 흐름 따라 고르기 후보에서도 뺀다(mined). 정의는 paper/mined.py, 가설·기준·결과는 paper/research/s1226_*.json
 from paper import mined as _M      # noqa: E402 — 위의 veh_plan·G·MODE 를 쓰므로 여기서 읽는다
