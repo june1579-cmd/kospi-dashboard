@@ -2030,8 +2030,9 @@ function renderVerdictDetail(st) {   // 자세히 창(통합 결론) — 큰 숫
   svg.onpointermove = mv; svg.onpointerdown = mv;
 }
 function nvDetLink() { const a = $('dt-nv'), c = detIdx != null ? cells[detIdx] : null, h = nvHref(c); a.hidden = !h; if (h) a.href = h; }
-function openDetail(i) { detIdx = i; if (cells[i] && kindOf(cells[i]) === 's') { vphEnsure(cells[i].c); fhEnsure(cells[i].c); } renderDetail(true); xsRenderDet(); szRenderDet(); alRenderDet(); if (EMBED) { $('d-det').show(); try { document.activeElement.blur(); } catch (e) {} } else $('d-det').showModal(); $('dt-rm').hidden = STATIC; const m = $('dt-big').querySelector('[data-d="m"]'); if (m) { m._h = null; m._sc = false; } detDrawn = 0; renderDetail(false); }   // 창이 열린 뒤 실제 너비로 그래프를 다시(휴대폰에서 글자가 작아지지 않게)   // 창이 열린 뒤 지금 값 줄을 가운데로
-$('d-det').addEventListener('close', () => { detIdx = null; });
+function openDetail(i) { detIdx = i; DHV = null; if (cells[i] && kindOf(cells[i]) === 's') { vphEnsure(cells[i].c); fhEnsure(cells[i].c); } renderDetail(true); xsRenderDet(); szRenderDet(); alRenderDet(); if (EMBED) { $('d-det').show(); try { document.activeElement.blur(); } catch (e) {} } else $('d-det').showModal(); $('dt-rm').hidden = STATIC; const m = $('dt-big').querySelector('[data-d="m"]'); if (m) { m._h = null; m._sc = false; } detDrawn = 0; renderDetail(false); }   // 창이 열린 뒤 실제 너비로 그래프를 다시(휴대폰에서 글자가 작아지지 않게)   // 창이 열린 뒤 지금 값 줄을 가운데로
+$('d-det').addEventListener('close', () => { detIdx = null; DHV = null; });
+$('d-det').addEventListener('pointerdown', (e) => { if (DHV && !(e.target.closest && e.target.closest('#dt-fig, .fig2'))) dhvClear(); });   // 2026-12-28 그래프 밖을 누르면 붙잡은 시각을 지움(휴대폰)
 $('dt-rm').onclick = () => { const i = detIdx; $('d-det').close(); if (i != null) removeAt(i); };
 $('dt-pop').onclick = () => { const i = detIdx; if (i == null || !cells[i]) return; $('d-det').close(); fwOpen(cells[i], i); };   // 2026-12-23 창 띄우기
 // ── X-Ray(2026-12-11 사용자 "관심100 에서 볼수있나?" → 실시간 막대 + 검증 현황 · 칸 자세히 창 · '검증 중' 표시) ──
@@ -2242,7 +2243,9 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
   }
   if (PV) h = h.split('<!--top-->')[0] + '<p class="mut sm" style="margin:8px 0">호가 잔량·입출강도 흐름·투자자 수급은 지난 날 기록이 없어 숨겼습니다 — 달력에서 [오늘]을 누르면 다시 보입니다.</p>'
     + `<h3>입출강도 — 세력 주문 흐름<span class="xbadge">고른 날 맞힘 점수</span></h3>` + fhHTML(key, VWd.sel) + '<!--xs-->';   // 2026-12-17 지난 날도 맞힘 점수(그날 채점)는 보임
-  const [h1, h2] = h.split('<!--xs-->'); $('dt-body').innerHTML = h1; $('dt-body2').innerHTML = h2 || ''; bigChart(key, kind); if (FSRC) flowChart(key, FSRC);
+  const [h1, h2] = h.split('<!--xs-->'); $('dt-body').innerHTML = h1; $('dt-body2').innerHTML = h2 || '';
+  DSIG = `${key}|${kind}|${PV ? VWd.sel.join(',') : 'L'}`; window.__flowF = null;      // 2026-12-28 붙잡은 시각은 같은 보기에서만 다시 놓음
+  bigChart(key, kind); if (FSRC) flowChart(key, FSRC); dhvApply();
 }
 function glDetail(key, o) {      // 세계 지수 자세히 — 지수·선물·장 상태·현지 시각·늦은 값·받는 곳(그래프·호가·투자자별 없음)
   const sp = SP[key] || {}, gf = o.gf || null;
@@ -2281,6 +2284,27 @@ ${[['최다 거래 값', one(mv, a.v)], ['센 거래금액', `<b>${vpWon(tot)}</
 //   ③ 저녁 8시 뒤 지금 값이 없으면 범례가 '—'만 보였음 → 기록의 마지막 값과 그 시각, ④ 자정이 지나 그날이 '지난 날'이 되면 그래프가 사라졌음
 //   → 날짜별 기록(data/vph, 수집 작업 추이 1분 눈금 fx — xray/vph.py 가 예약 때마다 적음)으로 지난 하루도 그림.
 let BIGX = null;
+// 2026-12-28 사용자 "자세히 보기 창 그래프에 커서를 대고 있을시 당시 수치 정보를 마우스이동 전에는 계속 표시" — 새 값이 와서 그래프를 다시 그릴 때(가장 잦아도 0.9초)
+//   짚은 점·세로선·그 시각 값 글이 처음 글로 지워지던 것을, 짚은 시각([날짜, 실제 분])을 붙잡아 두고 다시 그린 뒤 같은 시각에 다시 놓음(그때 값 그대로).
+//   마우스가 움직이면 그 자리로, 그래프 밖으로 나가면 지움. 손가락(휴대폰)은 그래프를 다시 짚거나 그래프 밖을 누를 때까지. 종목·고른 날짜가 바뀌면 지움.
+let DSIG = '', DHV = null;          // 지금 그래프의 보기(종목·종류·고른 날) · 붙잡은 시각 {sig, p: 가격 [날짜, 분], f: 강도 [날짜, 분], x, y, touch}
+function dhvSet(ev, p, fb) { DHV = {sig: DSIG, p: p || null, f: fb ? flowId(fb) : null, x: ev.clientX, y: ev.clientY, touch: ev.pointerType === 'touch'}; }
+function dhvStill(ev) { return !!(DHV && ev.type === 'pointermove' && DHV.sig === DSIG && ev.clientX === DHV.x && ev.clientY === DHV.y); }   // 자리가 그대로인 이동(다시 그린 뒤 브라우저가 보낼 수 있음)은 붙잡은 시각 그대로
+function dhvLeave(ev) {             // 마우스·펜이 그래프 밖으로 — 다시 그리느라 떼어 낸 옛 그래프에서 온 것·다른 그래프로 바로 옮긴 것은 빼고
+  if (ev.pointerType === 'touch' || !ev.currentTarget.isConnected) return;
+  const el = document.elementFromPoint(ev.clientX, ev.clientY); if (el && el.closest && el.closest('#dt-fig, .fig2')) return; dhvClear();
+}
+function dhvClear() {
+  DHV = null; const c = $('dt-c'); if (c) { c.setAttribute('cx', -10); c.setAttribute('cy', -10); } flowLines(-10);
+  for (const id of ['dt-tip', 'dt-tip2']) { const t = $(id); if (t && t.dataset.d0 != null) t.textContent = t.dataset.d0; }
+}
+function dhvApply() {               // 다시 그린 뒤(renderDetail 끝) — 붙잡은 시각에 점·세로선·값 글을 다시
+  for (const id of ['dt-tip', 'dt-tip2']) { const t = $(id); if (t) t.dataset.d0 = t.textContent; }
+  const P = DHV; if (!P) return; if (P.sig !== DSIG) { DHV = null; return; }
+  const G = BIGX && BIGX.svg === $('dt-svg') ? BIGX : null;
+  if (G && P.p) { const b = G.find(P.p[0], P.p[1]); if (b) G.show(b); }
+  if (P.f) { const b = flowFind(P.f[0], P.f[1]); if (b) flowShow(b); }
+}
 function flowPts(key) {     // 1초 값(FLB)이 있는 분은 그 값, 없는 분(창을 열기 전·닫혀 있던 동안)은 분 기록(sx 수집 기록 + 이 화면의 분 꼬리) · 2026-12-24 종목의 빠른 막대는 1분 평균만
   const fine = flowFast(key) ? [] : FLB[key] || [], cov = new Set(); for (const r of fine) cov.add(Math.floor(r[0]));
   const hs = sxPts(key).filter(([m]) => !cov.has(m)).map(([m, v]) => [m, v[0], v[1], v[2] == null ? null : v[2]]), out = [];
@@ -2332,15 +2356,25 @@ function flowHTML(key, src) {
   return `<div class="flw" id="dt-fig2"><div class="flg"><b style="color:var(--fg)">입출·세력·체결강도</b><span class="mut sm">${when} · 50% 위 = 매수 쪽 · 세 그래프 모두 위 가격 그래프와 같은 시간축</span></div>${FLS.map(panel).join('')}</div>
 <div class="tip" id="dt-tip2">${note}짚으면 그 시각 세 값${kr ? ' · 회색 칸 = 시간외(정규장 09:00~15:30 밖) — 주문·체결이 적어 값이 크게 흔들림' : ''} · 점 = 0%·100%${src.fast ? '' : '(그 5분에 한쪽만)'}이거나 앞뒤와 40%p 넘게 튄 값</div>`;
 }
-function flowCursor(m) {
-  const F = window.__flowF; if (!F) return;
-  let best = null; for (const p of F.pts) if (best == null || Math.abs(p[0] - m) < Math.abs(best[0] - m)) best = p;
-  const hit = best && Math.abs(best[0] - m) <= (F.tol || 3), xx = hit ? F.X(best[0]).toFixed(1) : -10;
-  for (let k = 0; k < FLS.length; k++) { const c = $('dt-cur2-' + k); if (c) { c.setAttribute('x1', xx); c.setAttribute('x2', xx); } }
-  if (!hit) return;
+function flowLines(xx) { for (let k = 0; k < FLS.length; k++) { const c = $('dt-cur2-' + k); if (c) { c.setAttribute('x1', xx); c.setAttribute('x2', xx); } } }
+function flowId(p) { const F = window.__flowF; return [p.length > 5 ? p[5] : (F ? F.d : null) || null, p.length > 4 ? p[4] : p[0]]; }   // 강도 점의 [날짜, 실제 분]
+function flowShow(best) {           // 세 그래프의 세로선 + 그 시각 세 값
+  const F = window.__flowF; if (!F || !best) return null; flowLines(F.X(best[0]).toFixed(1));
   const rm = best.length > 4 ? best[4] : best[0], dd = best.length > 5 ? best[5] : F.d;
   const pv = (v) => v == null ? '—' : `${Math.round(v)}%`, sec = Math.round(rm * 60), tt = new Date((sec + 9 * 3600) * 1000).toISOString().slice(11, 19);
   const tip = $('dt-tip2'); if (tip) tip.textContent = `${dd ? vMd(dd) + ' ' : ''}${tt}${F.out && F.out(best) ? ' (시간외)' : ''} · 입출강도 ${pv(best[1])} · 세력강도 ${pv(best[2])} · 체결강도 ${pv(best[3])}`;
+  return best;
+}
+function flowCursor(m) {
+  const F = window.__flowF; if (!F) return null;
+  let best = null; for (const p of F.pts) if (best == null || Math.abs(p[0] - m) < Math.abs(best[0] - m)) best = p;
+  if (!(best && Math.abs(best[0] - m) <= (F.tol || 3))) { flowLines(-10); return null; }
+  return flowShow(best);
+}
+function flowFind(d, rm) {          // 2026-12-28 붙잡은 [날짜, 실제 분]의 강도 점(다시 그린 뒤) — 그 분 값이 없어졌으면 가까운 값(잇는 틈 안)만
+  const F = window.__flowF; if (!F) return null; let best = null, bd = 0;
+  for (const p of F.pts) { const q = flowId(p); if (q[0] !== (d || null)) continue; const dv = Math.abs(q[1] - rm); if (best == null || dv < bd) { best = p; bd = dv; } }
+  return best && bd <= (F.tol || 3) ? best : null;
 }
 function flowChart(key, src) {
   const sv0 = $('dt-svg2-0'); if (!sv0) return;
@@ -2398,8 +2432,8 @@ function flowChart(key, src) {
       `<line id="dt-cur2-${k}" x1="-10" y1="${T}" x2="-10" y2="${h - B}" stroke="var(--mut)" stroke-width="1"/>`;
   });
   window.__flowF = vis.length ? {pts: vis, X, d: src.live ? null : src.d, out, realM, tol: GAPM} : null;
-  const mvOf = (svg) => (ev) => { const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); flowCursor(m); if (G && G.at) G.at(m); };
-  FLS.forEach((f, k) => { const fig = $('dt-f2-' + k), svg = $('dt-svg2-' + k); if (fig && svg) { const mv = mvOf(svg); fig.onpointermove = mv; fig.onpointerdown = mv; } });
+  const mvOf = (svg) => (ev) => { if (dhvStill(ev)) return; const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); const fb = flowCursor(m), pb = G && G.at ? G.at(m) : null; dhvSet(ev, pb && G.idOf ? G.idOf(pb) : null, fb); };
+  FLS.forEach((f, k) => { const fig = $('dt-f2-' + k), svg = $('dt-svg2-' + k); if (fig && svg) { const mv = mvOf(svg); fig.onpointermove = mv; fig.onpointerdown = mv; fig.onpointerleave = dhvLeave; } });
 }
 function bigChart(key, kind) {
   const svg = $('dt-svg'); if (!svg) return; const VW0 = kind === 's' ? vpView(key) : null, PS = VW0 && !VW0.liveOnly ? vpSeries(key, VW0) : null, r0 = PS || seriesPts(key), rc = !PS && r0 && kind === 's' ? vpCut(r0.all, (VP[key] || {}).fr) : null, r = rc && rc.length > 1 ? {s: r0.s, all: rc} : r0; const w = svg.clientWidth || 600, h = svg.clientHeight || 230;
@@ -2487,11 +2521,15 @@ function bigChart(key, kind) {
     svg.insertAdjacentHTML('afterbegin', back); const c = $('dt-c'); if (c) c.insertAdjacentHTML('beforebegin', front); else svg.insertAdjacentHTML('beforeend', front);
   }
   const fig = $('dt-fig');
-  const at = (m) => { let best = all[0]; for (const p of all) if (Math.abs(p[0] - m) < Math.abs(best[0] - m)) best = p; const cc = $('dt-c'); cc.setAttribute('cx', X(best[0])); cc.setAttribute('cy', Y(best[1])); const sd = SEP && DS[best[3]], f_ = (v) => v == null ? '없음' : nf0.format(Math.round(v)); $('dt-tip').textContent = `${PS ? vMd(best[3]) + ' ' + hhmm(best[2]) : hhmm(best[0])} · ${lab(best[1])} (${(best[1] > 0 ? '+' : '') + (best[1] / 100).toFixed(2)}%)` + (sd ? ` · 그날 세력 평균 매수 ${f_(sd.avB)} · 매도 ${f_(sd.avS)} · 최다 거래 ${f_(sd.poc)}` : ''); };
-  const mv = (ev) => { const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); at(m); flowCursor(m); };
-  fig.onpointermove = mv; fig.onpointerdown = mv;
+  const show = (best) => { const cc = $('dt-c'); if (cc) { cc.setAttribute('cx', X(best[0])); cc.setAttribute('cy', Y(best[1])); } const sd = SEP && DS[best[3]], f_ = (v) => v == null ? '없음' : nf0.format(Math.round(v)), tp = $('dt-tip'); if (tp) tp.textContent = `${PS ? vMd(best[3]) + ' ' + hhmm(best[2]) : hhmm(best[0])} · ${lab(best[1])} (${(best[1] > 0 ? '+' : '') + (best[1] / 100).toFixed(2)}%)` + (sd ? ` · 그날 세력 평균 매수 ${f_(sd.avB)} · 매도 ${f_(sd.avS)} · 최다 거래 ${f_(sd.poc)}` : ''); return best; };
+  const at = (m) => { let best = all[0]; for (const p of all) if (Math.abs(p[0] - m) < Math.abs(best[0] - m)) best = p; return show(best); };
+  // 2026-12-28 짚은 가격 점 = [날짜, 실제 분] — 다시 그린 뒤 같은 점을 찾음(여러 날은 날짜 칸 자리가 바뀌어도 그날 그 분)
+  const idOf = (p) => PS ? [p[3], p[2]] : [null, p[0]];
+  const find = (d, rm) => { let best = null, bd = 0; for (const p of all) { const q = idOf(p); if (q[0] !== d) continue; const dv = Math.abs(q[1] - rm); if (best == null || dv < bd) { best = p; bd = dv; } } return best; };
+  const mv = (ev) => { if (dhvStill(ev)) return; const b = svg.getBoundingClientRect(); const mx = ((ev.clientX - b.left) / b.width) * w; const m = x0 + ((mx - L) / (w - L - R)) * (x1 - x0); const pb = at(m), fb = flowCursor(m); dhvSet(ev, idOf(pb), fb); };
+  fig.onpointermove = mv; fig.onpointerdown = mv; fig.onpointerleave = dhvLeave;
   const tk = []; if (PS && PS.multi) for (const g of PS.segs) tk.push(g.off); else for (let m = Math.ceil(x0 / stepM) * stepM; m <= x1; m += stepM) tk.push(m);
-  BIGX = {key, L, R, x0, x1, w, ticks: tk, at, segs: PS && PS.multi ? PS.segs.map((g) => ({d: g.d, off: g.off, x0: g.x0, x1: g.x1, span: g.span})) : null};   // 2026-12-18 여러 날도 — 날짜 칸(segs)   // 2026-12-17 아래 입출·세력·체결강도 그래프가 같은 시간축·여백을 씀(2026-12-18 지난 하루도)
+  BIGX = {key, L, R, x0, x1, w, ticks: tk, at, show, find, idOf, svg, segs: PS && PS.multi ? PS.segs.map((g) => ({d: g.d, off: g.off, x0: g.x0, x1: g.x1, span: g.span})) : null};   // 2026-12-18 여러 날도 — 날짜 칸(segs)   // 2026-12-17 아래 입출·세력·체결강도 그래프가 같은 시간축·여백을 씀(2026-12-18 지난 하루도)
 }
 
 // ── 시작 ──
