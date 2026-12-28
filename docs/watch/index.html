@@ -2153,6 +2153,11 @@ function p1HTML(key) {
   if (C && C.n >= 240) h += `<p class="mut sm">이 화면을 켠 뒤 확인 ${nf0.format(C.n)}번(1틱) — 예상 평균 ${pc(C.sp / C.n)} · 실제 ${pc(C.sy / C.n)} · 맞힌 비율 ${pc(C.hit / C.n)}</p>`;
   return h + '</div>';
 }
+window.addEventListener('message', (e) => {      // 띄운 창(embed=det)은 본 화면이 쌓아 둔 1초 값을 넘겨받음 — 창마다 60초를 다시 기다리지 않게
+  const d = e.data; if (e.origin !== location.origin || !d || STATIC) return;
+  if (d.t === 'p1?' && !EMBED && P1H[d.c] && FW.list.some((w) => w.ifr.contentWindow === e.source)) e.source.postMessage({t: 'p1', c: d.c, h: P1H[d.c], s: P1S[d.c] || [], n: P1C[d.c] || null}, location.origin);
+  else if (d.t === 'p1' && EMBED && e.source === window.parent && d.h && d.h.t && d.h.t.length > ((P1H[d.c] || {t: []}).t.length)) { P1H[d.c] = d.h; P1S[d.c] = d.s; if (d.n) P1C[d.c] = d.n; }
+});
 p1Load();
 function futBar() {            // 2026-12-24 선물 30초 — 코스피200 선물(주간·야간) 호가 가운데 값의 30초 등락. 막대 가운데 = 0, 끝 = ±0.15%
   const x = XF.K200F, r = x && !x.old ? x.r30 : null, nm = '선물 30초';
@@ -2785,6 +2790,7 @@ async function embInit() {          // 띄운 창 시작 — 칸 목록은 넘�
     else {
       try { const L = await (await fetch(`${RELAY}/last?ch=${CH}`, {cache: 'no-store'})).json(); for (const k of Object.keys(L || {})) { try { if (L[k] && typeof L[k] === 'object') onMsg(L[k]); } catch (e) {} } } catch (e) {}
       EMB.ready = true; for (const t of EMB.q.splice(0)) { try { onMsg(JSON.parse(t)); } catch (e) {} }
+      try { window.parent.postMessage({t: 'p1?', c: cell.c}, location.origin); } catch (e) {}      // 1분 도달 확률 재료 넘겨받기
     }
   }
   openDetail(i);
