@@ -11,15 +11,16 @@ from paper import agents as A
 from paper import a10c as C
 from paper import a10lib as L
 from paper import a10r as R
+from paper import a10y as Y
 from paper.after10 import TG, _cost, _won, mm, num
 from paper.core import simulate
 
 VER = 1                                                    # 자료 꼴의 번호 — 바꾸면 창(a10.js)도 함께 고친다. 번호가 다르면 앞 기록을 이어 쓰지 않는다
 KEEP = 120                                                 # 남기는 거래일 수
 T_INS = [100100, 100600, 101100, 101600]                   # 들어가는 시각 넷
-NO = {'늦1': 1, '늦2': 2, '늦3': 1, '늦4': 3}                 # 늦게 들어가기 조건 → 위 시각의 번호
+NO = {'늦1': 1, '늦2': 2, '늦3': 1, '늦4': 3, '늦5': 3}                 # 늦게 들어가기 조건 → 위 시각의 번호
 STOPS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0, 1.2, 1.3, 1.5, 2.0]
-DAYC = ('쉬1', '쉬2', '쉬3', '쉬4', '늦1', '늦2', '늦3', '늦4', '나1', '나3', '나4')      # 대상과 무관하게 그날 한 번 보는 값
+DAYC = ('쉬1', '쉬2', '쉬3', '쉬4', '늦1', '늦2', '늦3', '늦4', '나1', '나3', '나4', '늦5', '나5')      # 대상과 무관하게 그날 한 번 보는 값
 END, r4 = R.END, R.r4
 CUTS = {tg: C.CUTS[tg] + [C.COMMON] for tg in C.CUTS}       # 번호 0~6 투자자마다 · 7 세 대상 공통
 
@@ -55,6 +56,7 @@ def entry(J, tg, mult, t_in, ps=None):
         j = bisect_right(b.t, int(L.hms(m * 60)) + 59) - 1; return None if j < i0 else s * (float(b.c[j]) / raw - 1) * 100
     got = {}                                               # 조건 → (열쇠: 봉 × 2 — 시가 0 · 봉 안 1, 봉 안 손절이면 그 값, 자세한 값)
     p20, p12 = pl_before(102000), pl_before(120000)
+    if J.n5 and t_in < 101600: got['나5'] = (2 * at(101600), None, [])
     if J.n1: got['나1'] = (2 * at(102100), None, [])
     if p12 is not None and p12 < 0.3: got['나2'] = (2 * at(120000), None, [])
     if J.n3 and p20 is not None and p20 < 0: got['나3'] = (2 * at(102100), None, [])
@@ -97,6 +99,7 @@ def one_day(X, d):
     if not v0: return None
     s = 1 if v0 > 0 else -1; D = R.Dy(X, d, s, fl); J = C.Judge(D, sub); fn = {c[0]: (c[3], c[4]) for c in R.CANDS}; c, t = {}, {}
     for k in DAYC:
+        if k[1] == '5': c[k] = [None if J.v15 is None and k == '나5' else int(J.late[k] if k == '늦5' else J.n5), None if J.v15 is None else round(float(J.v15), 2)]; continue      # 10:15 외국인 선물(S-1229C)
         unit, f = fn[k]
         if k == '나3': v = D.move('', 'F', L.T_SIG, 620 * 60, R.ST10, R.STT); hit = J.n3
         else: v = f(D, 'fut')[2]; hit = {'쉬': J.rest, '늦': J.late}[k[0]][k] if k[0] in '쉬늦' else {'나1': J.n1, '나4': J.n4}[k]
@@ -110,7 +113,7 @@ def one_day(X, d):
 def uses(c):
     """켠 나오는 조건: [(자료의 이름, a10c 가 적는 까닭)] — 차례는 a10c.trade 와 같게"""
     cut = c['cut'] if not isinstance(c['cut'], dict) else 7
-    return [(k, k) for k in ('나1', '나2', '나3', '나4') if k in c['out']] + ([(f'p{c["pull"]:g}', '꺾임')] if c['pull'] else []) + ([(f'b{c["back"]}', '외국인 반대')] if c['back'] else []) \
+    return [(k, k) for k in ('나5', '나1', '나2', '나3', '나4') if k in c['out']] + ([(f'p{c["pull"]:g}', '꺾임')] if c['pull'] else []) + ([(f'b{c["back"]}', '외국인 반대')] if c['back'] else []) \
         + ([(f'c{cut}', '손절(반대 계약)')] if cut is not None else []) + ([(f's{c["stop"]:g}', f'손절 {c["stop"]:g}%')] if c['stop'] else [])
 
 
@@ -128,7 +131,7 @@ def build(X, dates, now, prev=None, a10c_doc=None):
     """a10p.json 의 내용. prev = 앞 계산의 a10p.json(12-28 부터의 날은 거기 적힌 것을 그대로 쓴다)"""
     old = {d: v for d, v in ((prev or {}).get('days') or {}).items() if d >= C.FWD} if (prev or {}).get('ver') == VER else {}; days = {}
     for d in [x for x in dates if x >= A.A10_FROM][-KEEP:]:
-        r = old.get(d) or one_day(X, d)
+        r = old.get(d) if '나5' in ((old.get(d) or {}).get('c') or {}) else one_day(X, d)      # 10:15 조건(S-1229C)이 없던 때 적은 날은 한 번 다시 만든다 — 정해 둔 18줄과 같은지는 아래에서 견줌
         if r is not None: days[d] = r
     n = bad = 0; diff = []                                 # a10c 의 정해 둔 18줄과 견줌
     for q in (a10c_doc or {}).get('days') or []:
@@ -138,5 +141,5 @@ def build(X, dates, now, prev=None, a10c_doc=None):
                 n += 1; y = pick(days[q['d']], tg, C.ROWS[tg][k])
                 if y != list(z): bad += 1; diff.append(f"{q['d']} {tg} {k + 1}: {y} ≠ {z}")
     cuts = {tg: [dict(nm='세 대상 공통' if i == 7 else C.CUT_NM[i], who=c['who'], txt=C.cut_txt(c), x=c['x'], unit='분' if c['meas'] == 'run' else c['unit'], until=None if c['until'] == '끝까지' else c['until']) for i, c in enumerate(CUTS[tg])] for tg in CUTS}
-    doc = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), ver=VER, fwd_from=C.FWD, tin=[R.hm(t) for t in T_INS], sizes=dict(pull=L.PULL, back=L.BACK, stop=STOPS), txt=C.TXT, combos=C.COMBOS, cuts=cuts, chk=dict(n=n, diff=bad), days=days)
+    doc = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), ver=VER, fwd_from=C.FWD, tin=[R.hm(t) for t in T_INS], sizes=dict(pull=L.PULL, back=L.BACK, stop=STOPS), txt=C.TXT, combos=C.COMBOS, adds={tg: [dict(id=k, c=Y.plus(tg, k)) for k in Y.IDS] for tg in C.COMBOS}, cuts=cuts, chk=dict(n=n, diff=bad), days=days)
     return doc, diff

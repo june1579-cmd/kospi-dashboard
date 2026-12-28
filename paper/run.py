@@ -659,6 +659,14 @@ def main():
     except Exception as e:
         a10c_doc = (jload(os.path.join(a_.out, 'a10r.json'), {}) or {}).get('combo'); a10c_state = None; print('10시 손실 회피법 조합 건너뜀(화면에는 앞 계산을 그대로 둠):', repr(e)[:300], flush=True)
     if a10r_doc is not None and a10c_doc: a10r_doc['combo'] = a10c_doc
+    try:                                                     # 1위 조합에 조건 하나 더하기(연구 S-1229C, 2026-12-29 사용자 요청) — 창 자료는 a10r.json 의 add. 앞 기록도 거기서 이어받는다(따로 상태 파일 없음). 여기서 틀려도 본 계산은 그대로
+        from paper import a10y
+        prev_ = (jload(os.path.join(a_.out, 'a10r.json'), {}) or {}).get('add'); a10y_doc = a10y.build(X, dates, now, prev_)
+        print(f"1위 조합 + 조건: {len(a10y_doc['days'])}일 · 다시 계산하면 달라지는 날 {a10y_doc['redo']}", flush=True)
+        for ln_ in a10y.summary(a10y_doc): print(ln_, flush=True)
+    except Exception as e:
+        a10y_doc = (jload(os.path.join(a_.out, 'a10r.json'), {}) or {}).get('add'); print('1위 조합 + 조건 건너뜀(화면에는 앞 계산을 그대로 둠):', repr(e)[:300], flush=True)
+    if a10r_doc is not None and a10y_doc: a10r_doc['add'] = a10y_doc
     try:                                                     # 창의 '거래 조건 조합 고르기' 자료(2026-12-27 사용자 요청 "일별 그래프에 거래 조건별 조합 선택 표시 추가") — 보기 전용(장부·판정과 무관). 여기서 틀리면 앞 자료(a10p.json)가 그대로 남는다
         from paper import a10p
         a10p_doc, a10p_diff = a10p.build(X, dates, now, jload(os.path.join(a_.out, 'a10p.json'), {}), a10c_doc)

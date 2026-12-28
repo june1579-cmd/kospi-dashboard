@@ -20,7 +20,7 @@ KST = timezone(timedelta(hours=9)); VER = 1; KEEP = 120; KEEP_B = 60; FWD = C.FW
 G0, NG = 540, 380                                          # 분 눈금 09:00 ~ 15:19 (15:30 종가는 따로 x)
 FEE = dict(sf=.02, st=.23, etf=.03); KIND = dict(sf='sfut', st='stock', etf='etf', inv='etf'); TGT = dict(sf='sf', st='sam', etf='sam', inv='sam')
 NM = dict(sf='주식선물', st='주식', etf='ETF', inv='ETF 인버스 짝'); UNIT = dict(sf='1계약(10주)', st='100만원', etf='100만원', inv='100만원')
-CK = ['나1', '나2', '나3', '나4'] + [f'p{z:g}' for z in L.PULL] + [f'b{z}' for z in L.BACK] + [f'c{i}' for i in range(8)] + [f's{z:g}' for z in P.STOPS]      # 표에 싣는 조건의 차례
+CK = ['나1', '나2', '나3', '나4'] + [f'p{z:g}' for z in L.PULL] + [f'b{z}' for z in L.BACK] + [f'c{i}' for i in range(8)] + [f's{z:g}' for z in P.STOPS] + ['나5']      # 표에 싣는 조건의 차례
 B36 = '0123456789abcdefghijklmnopqrstuvwxyz'; r4 = lambda v: None if v is None or v != v else round(float(v), 4); mon = lambda d: d[:7]
 hhmm = lambda m: (m // 60) * 100 + m % 60
 
@@ -172,6 +172,17 @@ def entries(J, bars, code, g, unit_won=True):
     return t
 
 
+def same(a, b):
+    """앞에 적은 자료(a)에 있던 것이 새 자료(b)에도 모두 그대로인가(새 조건 때문에 나온 자리가 하나 늘어난 것은 같은 것으로 본다)"""
+    if len(a) != len(b): return False
+    for p, q in zip(a, b):
+        if p is None: continue                                 # 앞에는 쓰일 수 없어 비워 두었던 시각
+        if q is None or any(p[k] != q[k] for k in ('p', 'r', 'l')) or p['e'][-1] != q['e'][-1]: return False
+        if any(k not in q['x'] or q['e'][q['x'][k][0]] != p['e'][v[0]] or q['x'][k][1:] != v[1:] for k, v in p['x'].items()): return False
+        if set(q['x']) - set(p['x']) - {'나5'}: return False
+    return True
+
+
 def pack(t):
     """표용 줄임: 시각마다 [나온 자리의 순수익(만분의 1 %) …, 조건 차례대로 자리 번호 글자] — 안 걸린 조건은 '.'"""
     return [0 if e is None else [[int(round(q[2] * 10000)) for q in e['e']], ''.join(B36[e['x'][k][0]] if k in e['x'] else '.' for k in CK)] for e in t]
@@ -266,10 +277,13 @@ def main():
                 continue
             c = codes_of(key, meta, s); cb = codes_of(key, meta, j['b']['s'] or s); t = entries(j, BD[d], c, 'inv' if g == 'inv' and s < 0 else 'etf' if g == 'inv' else g)
             if d >= FWD and d in was:                      # 처음 적은 것을 그대로(다시 계산해 달라졌으면 수만 센다)
-                if t is not None and json.loads(json.dumps(t)) != was[d]['t']: redo += 1
-                D[d] = dict(was[d])
+                D[d] = dict(was[d]); t2 = None if t is None else json.loads(json.dumps(t))
+                if t2 != was[d]['t']:
+                    if t2 and 'n5' not in was[d] and same(was[d]['t'], t2): D[d]['t'] = t2      # 10:15 조건(S-1229C)이 없던 때 적은 날 — 적혀 있던 것은 모두 같고 새 조건만 늘었다
+                    else: redo += 1
+                if t2 == D[d]['t']: D[d]['n5'] = 1
             elif t is None: row.append(0); continue        # 값이 없는 날(확인 불가)
-            else: D[d] = dict(t=t, **closes(BD[d], c), src=BD[d].src[BD[d].i[c]])
+            else: D[d] = dict(t=t, n5=1, **closes(BD[d], c), src=BD[d].src[BD[d].i[c]])
             D[d]['b'] = e9
             if cb != c and e9: D[d]['cb'] = {k: v for k, v in closes(BD[d], cb).items()}      # 짝: 두 시각의 방향이 달라 산 ETF 가 다르면 그 ETF 의 1분 종가도
             row.append(pack(D[d]['t']))
