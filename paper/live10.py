@@ -4,6 +4,7 @@
 #                 주식·프로그램 투자자별 = money 채널 series(1분마다) · 지나간 시간과 중계에 없는 값(금융투자 선물 · 주식선물 외국인 · 프로그램 차익) = intraday-flow 가지의 5초 기록(30분마다 올라옴 — 바뀌면 다시 읽음)
 #   셈: 정식 기록과 같은 함수(paper/a10p.one_day)에 '지금까지의 값'을 넣는다 — 신호·꺾임·외국인 반대·조합의 정의를 새로 만들지 않는다. 아직 안 나온 거래의 마지막 칸 = 지금 값에 나온다면(비용 뺀 값).
 #         실시간 값으로 만든 1분봉이라 저녁 21:11 정식 계산과 조금 다를 수 있다(정식 값이 나오면 창의 표·달력은 그것만 쓴다).
+#   10:09 결정(2026-12-29 사용자 요청 "10:09 비교할수있도록 표기 … 같은 비중을 둬"): 같은 상태를 시각만 바꿔 셈해 'b' 에 함께 싣는다(정식 함수 paper/after10.entry_at). 여기서 틀려도 10:00 상태는 그대로 나간다.
 #   보내는 글(중계 채널 paper): a10 = 지금 상태 전부(바뀌면 5초마다, 새로 붙은 화면에는 중계가 마지막 글을 보냄) · _p = 지금 값과 외국인 누적(1초마다, 기억 안 함)
 #   끝나면 마지막 상태를 --out 에 live10.json 으로 남긴다(워크플로가 docs/paper/data/ 에 올림 — claude.ai 대시보드와 연결이 안 되는 화면이 읽음).
 #   python paper/live10.py --until 12:10 [--from HH:MM] --prev <선물 1분봉 csv.gz 폴더> --ch paper --out _out
@@ -12,7 +13,7 @@ from bisect import bisect_left
 from datetime import datetime, timedelta, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
 import numpy as np, pandas as pd
-from paper import a10c as C, a10lib as L, a10p as P, a10r as R, agents as A
+from paper import a10c as C, a10lib as L, a10p as P, a10r as R, after10 as O, agents as A
 from paper.core import C as COST, Day
 
 KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
@@ -134,6 +135,26 @@ def conds(X, d, side, fl, sub):
     return out
 
 
+def nears(day, ms_, fl, v0, side, T, t_in, tm, lf):
+    """꺾임·외국인 반대까지 얼마나 남았나: pull [들어간 뒤 고점(저점)의 시각, 값, 지금 꺾인 크기 %] · back [가장 유리했던 때의 시각, 누적, 지금 반대로 간 계약 수]"""
+    i0 = bisect_left(day.t, t_in); seg = (day.h if side > 0 else day.l)[i0:]; k = int(seg.argmax() if side > 0 else seg.argmin()); ref = float(seg[k]); cur = float(day.c[-1])
+    ms, x = L.minute_vals(fl[0], fl[1], T // 60, min(L.M_END, tm)); ys = [side * v0] + [side * v for v in x if v == v]; at = [hm(T // 60)] + [hm(a) for a, v in zip(ms, x) if v == v]; j = int(np.argmax(ys))
+    return dict(pull=[hm(ms_[i0 + k]), num(ref), round(side * (ref - cur) / ref * 100, 2)], back=[at[j], int(round(side * ys[j])), int(round(max(ys) - side * (lf[1] if lf else side * ys[-1])))])
+
+
+def state9(X, d, t_now, lf):
+    """10:09 결정의 지금 상태 — ph(pre 정해지기 전 · none 쉼 · wait 들어갈 봉을 기다림 · in 들고 있음 · end 끝) · v0 · side · v10 · sel(entry_at) · near"""
+    T = L.T_SIG9
+    if t_now < T: return dict(ph='pre')
+    fl, sub = A.a10_flow(X, d, T); v0 = L.sig_at(fl[0], fl[1], T, L.STALE_SUB if sub else L.STALE_SIG) if fl is not None and len(fl[0]) else None
+    if v0 is None or v0 == 0: return dict(ph='none', why='10:09 의 외국인 선물 기록이 없어 오늘은 쉽니다' if v0 is None else '10:09 의 외국인 선물 누적이 0 이라 오늘은 쉽니다')
+    side = 1 if v0 > 0 else -1; b = dict(v0=int(round(v0)), side=side, **({'sub': 1} if sub else {})); w = O._read(X, d, T)[4]; day = X._day
+    if w: b['v10'] = w
+    E = O.entry_at(day, fl, sub, T, side, side, 'fut', 250000) if day is not None and int(day.t[-1]) >= L.T_IN9 else None
+    if E is None: return dict(b, ph='wait')
+    return dict(b, ph='end' if int(day.t[-1]) >= 154500 or t_now >= M1 * 60 + 60 else 'in', sel=E, near=nears(day, X.ms, fl, v0, side, T, L.T_IN9, t_now // 60, lf))
+
+
 def state(S, t_now, who):
     """지금 상태(보내는 글 a10)"""
     X = S.view(t_now); d = S.d; day = X._day; fl = X.flow(d); lp = S.last.get('px'); lf = S.last.get('f'); tm = t_now // 60; rz = S.raw.get(('', 'f_frgn_ntby_qty'))
@@ -142,6 +163,8 @@ def state(S, t_now, who):
     if day is not None: m['c'] = [num(X.b[k][3]) if k in X.b else None for k in range(M0, min(M1, max(X.ms)) + 1)]
     if fl is not None:
         ms, x = L.minute_vals(fl[0], fl[1], M0, min(M1, tm)); m['fs'] = [None if v != v else int(round(v)) for v in x]
+    try: m['b'] = state9(X, d, t_now, lf)
+    except Exception as e: m['b'] = dict(ph='err', why=type(e).__name__ + ' ' + str(e)[:80])
     if t_now < L.T_SIG: m['ph'] = 'pre'; return m
     fl, sub = A.a10_flow(X, d); v0 = L.sig_at(fl[0], fl[1], stale=L.STALE_SUB if sub else L.STALE_SIG) if fl is not None and len(fl[0]) else None
     if v0 is None or v0 == 0: m.update(ph='none', why='10:00 의 외국인 선물 기록이 없어 오늘은 쉽니다' if v0 is None else '10:00 의 외국인 선물 누적이 0 이라 오늘은 쉽니다'); return m
