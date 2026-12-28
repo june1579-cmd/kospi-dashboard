@@ -3544,6 +3544,22 @@
    "updated": "2026-12-28 18:15",
    "decided_by": "사용자 승인 — 대화(2026-12-28 \"진행\" — (가) 추천안)",
    "done_by": "대화"
+  },
+  {
+   "id": "U-1228-9",
+   "created": "2026-12-28 18:55",
+   "by": "예측 검증단",
+   "system": "통합 결론",
+   "kind": "개선",
+   "risk": "낮음",
+   "status": "open",
+   "title": "통합 결론 시가 갭 확률에 그림자 값 p_flip(야간선물·간밤 S&P500 부호가 엇갈린 날 간밤 S&P500 을 빼고, ρ 는 그대로 둔 합친 갭 확률)을 함께 적기 — 화면 본값은 그대로(J-1227-J2 관찰 · 유망)",
+   "evidence": "docs/judge/data/audit.json verdict_gap \"(가') 부호 엇갈린 날 간밤 S&P500 뺌 — ρ 지금 값 고정\"(2026-12-28 18:44 judge 52268344639): 야간선물 있는 날 368일 +9.9%(p 0.001, 적중 75.8→81.0%) · 앞 절반 184일 +7.4%(p 0.021) · 뒤 절반 184일 +12.8%(p 0.003) · 엇갈린 날 81일 +27.3%(p 0.005, 적중 53.1→76.5%) · 보류(2021-06~) 987일 +3.3%(p 0.000). 다시 만든 지금 꼴은 verdict.json gap.src 와 같음(night·us_on 무게 1.0, ρ 0.59). xcheck.json SPA p 0.000. 야간선물 이력이 2025-06~ 라 잠금 기준 challenger.rule_short 상 '관찰' 등급 — 그림자 시험만. 1거래일 짝은 U-1225-3(p_flip, 이미 됨).",
+   "do": "verdict/build.py 시가 갭 블록(381~393줄 'gap = {...}' 아래): 고리에서 night·us_on 판의 devs 위치를 기억해 두고, pool(devs, base, sv) 로 pg·rho 를 낸 뒤 — 기준일에 두 판이 다 fresh 이고 sign(night x[-1]) × sign(us_on x[-1]) < 0 이면 devs 를 복사해 us_on 줄을 NaN 으로 바꾼 것을 pool(devs2, base, sv, rho=rho)(1거래일 p_flip 과 같은 ρ 고정 인자)에 넣어 gap['p_flip'] = round(값[-1]×100, 1); 엇갈리지 않은 날은 gap['p_flip'] = gap['p'], 두 판 가운데 하나라도 fresh 가 아니면 null. 하지 말 것: gap 의 p·base·k·rho·src, 화면, pred_log.csv, 카톡, 다른 판의 값.",
+   "check": "다음 거래일 아침 docs/verdict/data/verdict.json 의 gap 에 p_flip 이 있고, 두 부호가 같은 날은 p_flip == p, 엇갈린 날은 p 와 다르고 간밤 S&P500 쪽 반대로 움직임. gap 의 다른 키와 targets 값은 바뀌지 않음.",
+   "effect": "엇갈린 날 규칙을 갭 확률에서도 실시간 그림자 채점(검증단이 채점 칸을 더함) — 날 수가 찬 뒤 반영 판단 근거.",
+   "tag": "검증단",
+   "updated": "2026-12-28 18:55"
   }
  ]
 }
