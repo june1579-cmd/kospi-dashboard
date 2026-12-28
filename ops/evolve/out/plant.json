@@ -1,0 +1,550 @@
+{
+ "at": "2026-12-28 16:51",
+ "n": 1835,
+ "caught": 1548,
+ "pct": 84.4,
+ "by_rules": 199,
+ "files": 283,
+ "snaps": 690,
+ "P": {
+  "lag": 1,
+  "cut": 0.9,
+  "seen": 15,
+  "run": 2.0,
+  "jump": 5.0,
+  "small": 0.5,
+  "lead": 7
+ },
+ "moved": [],
+ "style": [
+  [
+   "칸 사라짐",
+   237,
+   213
+  ],
+  [
+   "끊김",
+   132,
+   132
+  ],
+  [
+   "반쪽",
+   128,
+   92
+  ],
+  [
+   "빈 파일",
+   128,
+   124
+  ],
+  [
+   "겹친 줄",
+   128,
+   125
+  ],
+  [
+   "빈칸",
+   124,
+   119
+  ],
+  [
+   "끝줄 빈칸",
+   124,
+   99
+  ],
+  [
+   "자릿수",
+   120,
+   81
+  ],
+  [
+   "옛 시각",
+   119,
+   83
+  ],
+  [
+   "같은 값",
+   117,
+   77
+  ],
+  [
+   "NaN",
+   109,
+   109
+  ],
+  [
+   "멈춤",
+   100,
+   81
+  ],
+  [
+   "앞선 날짜",
+   100,
+   91
+  ],
+  [
+   "빈 목록",
+   98,
+   75
+  ],
+  [
+   "0 이 됨",
+   71,
+   47
+  ]
+ ],
+ "area": [
+  [
+   "out",
+   322,
+   278
+  ],
+  [
+   "docs/data",
+   293,
+   249
+  ],
+  [
+   "data",
+   251,
+   200
+  ],
+  [
+   "docs/reach",
+   89,
+   79
+  ],
+  [
+   "fo",
+   88,
+   83
+  ],
+  [
+   "paper",
+   76,
+   53
+  ],
+  [
+   "docs/fo",
+   60,
+   54
+  ],
+  [
+   "docs/paper",
+   56,
+   34
+  ],
+  [
+   "money",
+   55,
+   50
+  ],
+  [
+   "docs/ops",
+   51,
+   41
+  ],
+  [
+   "docs/judge",
+   49,
+   45
+  ],
+  [
+   "verdict",
+   45,
+   42
+  ],
+  [
+   "reach",
+   36,
+   25
+  ],
+  [
+   "money_us",
+   33,
+   26
+  ],
+  [
+   "docs/watch",
+   29,
+   25
+  ],
+  [
+   "uswalls",
+   29,
+   29
+  ],
+  [
+   "docs/ai",
+   28,
+   28
+  ],
+  [
+   "report",
+   28,
+   25
+  ],
+  [
+   "usx",
+   26,
+   22
+  ],
+  [
+   "ai_board",
+   24,
+   17
+  ],
+  [
+   "docs/verdict",
+   22,
+   18
+  ],
+  [
+   "docs/lead",
+   18,
+   17
+  ],
+  [
+   "docs/samsung",
+   18,
+   13
+  ],
+  [
+   "docs/stockpat",
+   15,
+   14
+  ]
+ ],
+ "noise": [
+  "멈춤|data/kofia_pc/#_금투협_신용공여잔고추이.csv",
+  "멈춤|data/kofia_pc/#_금투협_증시자금추이.csv",
+  "멈춤|data/kofia_pc/meta.json",
+  "멈춤|docs/money/data/money.json",
+  "멈춤|docs/research/data/lab.json",
+  "빈 목록|docs/money/data/money.json",
+  "빈 목록|money/data/status.json",
+  "빈칸|reach/out/intra_table.csv",
+  "빈칸|uswalls/data/hist.csv",
+  "작아짐|money/data/status.json",
+  "칸 사라짐|data/collect/dashboard_#_#/#b_야간선물_공개.csv"
+ ],
+ "miss": [
+  {
+   "style": "같은 값",
+   "why": "기준이 느슨함 — 다음 맞추기에서 조일 수 있는지 봄",
+   "n": 37,
+   "files": [
+    "ai_board/stage_daily.csv",
+    "data/collect/dashboard_20261228_1540/05_ETF상세_122630_KODEX 레버리지.csv",
+    "data/collect/dashboard_20261228_1540/04_ETF시세_122630_KODEX 레버리지.csv",
+    "data/collect/dashboard_20261228_1540/06_ETF투자자별_122630_KODEX 레버리지.csv",
+    "data/collect/dashboard_20261228_1540/13_VIX_일별.csv",
+    "data/collect/dashboard_20261228_1540/10_VKOSPI_일별.csv"
+   ]
+  },
+  {
+   "style": "자릿수",
+   "why": "기준이 느슨함 — 다음 맞추기에서 조일 수 있는지 봄",
+   "n": 36,
+   "files": [
+    "ai_board/stage_daily.csv",
+    "data/after_market/mcap_krx.csv",
+    "data/collect/dashboard_20261228_1540/05_ETF상세_122630_KODEX 레버리지.csv",
+    "data/collect/dashboard_20261228_1540/04_ETF시세_122630_KODEX 레버리지.csv",
+    "data/collect/dashboard_20261228_1540/06_ETF투자자별_122630_KODEX 레버리지.csv",
+    "data/collect/dashboard_20261228_1540/10_VKOSPI_일별.csv"
+   ]
+  },
+  {
+   "style": "반쪽",
+   "why": "줄 수가 원래 늘었다 줄었다 함",
+   "n": 33,
+   "files": [
+    "ai_board/stage_daily.csv",
+    "data/collect/dashboard_20261228_1540/05_ETF상세_122630_KODEX 레버리지.csv",
+    "data/collect/dashboard_20261228_1540/04_ETF시세_122630_KODEX 레버리지.csv",
+    "data/collect/dashboard_20261228_1540/06_ETF투자자별_122630_KODEX 레버리지.csv",
+    "data/collect/dashboard_20261228_1540/10_VKOSPI_일별.csv",
+    "data/collect/dashboard_20261228_1540/08_금투협_신용공여잔고추이.csv"
+   ]
+  },
+  {
+   "style": "옛 시각",
+   "why": "갱신 간격이 들쭉날쭉해 멈춤 기준이 없음",
+   "n": 24,
+   "files": [
+    "datahub/registry.json",
+    "docs/fo/data/tables.json",
+    "docs/judge/data/report.json",
+    "docs/ops/data/queue.json",
+    "docs/ops/data/weekly.json",
+    "docs/paper/data/long.json"
+   ]
+  },
+  {
+   "style": "끝줄 빈칸",
+   "why": "원래 비는 때가 있는 칸이거나 본 판이 적음",
+   "n": 22,
+   "files": [
+    "data/collect/dashboard_20261228_1540/15_지수_대조.csv",
+    "data/collect/dashboard_20261228_1540/16_환율금리_야후.csv",
+    "docs/data/alarms.csv",
+    "docs/data/buy3.csv",
+    "docs/data/ind_scores.csv",
+    "docs/data/reentry.csv"
+   ]
+  },
+  {
+   "style": "0 이 됨",
+   "why": "원래 비거나 0 이 되는 때가 있는 칸",
+   "n": 17,
+   "files": [
+    "docs/judge/data/aci.json",
+    "docs/judge/data/audit.json",
+    "docs/ops/data/audit_7d.json",
+    "docs/ops/data/latest.json",
+    "docs/reach/data/log/2026-12-29_eve.json",
+    "docs/reach/data/log/2026-12-28_post.json"
+   ]
+  },
+  {
+   "style": "빈 목록",
+   "why": "원래 비거나 0 이 되는 때가 있는 칸",
+   "n": 15,
+   "files": [
+    "ai_board/state.json",
+    "data/update_summary.json",
+    "docs/fo/data/tables.json",
+    "docs/judge/data/daily.json",
+    "docs/ops/data/audit_7d.json",
+    "docs/ops/data/latest.json"
+   ]
+  },
+  {
+   "style": "멈춤",
+   "why": "갱신 간격이 들쭉날쭉해 멈춤 기준이 없음",
+   "n": 14,
+   "files": [
+    "ai_board/stage_daily.csv",
+    "data/collect/dashboard_20261228_1540/08_금투협_신용공여잔고추이.csv",
+    "data/collect/dashboard_20261228_1540/07_금투협_증시자금추이.csv",
+    "data/kofia_pc/08_금투협_신용공여잔고추이.csv",
+    "data/kofia_pc/07_금투협_증시자금추이.csv",
+    "docs/data/alarms.csv"
+   ]
+  },
+  {
+   "style": "칸 사라짐",
+   "why": "본 판이 적음(새 자료)",
+   "n": 13,
+   "files": [
+    "docs/data/vrp_sig.csv",
+    "docs/ops/data/bestfit.json",
+    "docs/paper/data/a10r.json",
+    "docs/paper/data/a10x.json",
+    "docs/paper/data/after10.json",
+    "docs/paper/data/after10_days.json"
+   ]
+  },
+  {
+   "style": "칸 사라짐",
+   "why": "원래 비거나 0 이 되는 때가 있는 칸",
+   "n": 11,
+   "files": [
+    "data/collect/dashboard_20261228_1540/09b_야간선물_공개.csv",
+    "docs/fo/data/tables.json",
+    "docs/fo/data/usx.json",
+    "docs/lead/data/lead.json",
+    "docs/money/data/min/2026-12-28.csv",
+    "docs/money/data/money.json"
+   ]
+  },
+  {
+   "style": "옛 시각",
+   "why": "본 판이 적음(새 자료)",
+   "n": 10,
+   "files": [
+    "docs/ops/data/bestfit.json",
+    "docs/paper/data/a10r.json",
+    "docs/paper/data/a10x.json",
+    "docs/paper/data/after10.json",
+    "docs/paper/data/after10_days.json",
+    "docs/paper/data/live10.json"
+   ]
+  },
+  {
+   "style": "빈 목록",
+   "why": "본 판이 적음(새 자료)",
+   "n": 8,
+   "files": [
+    "docs/ops/data/bestfit.json",
+    "docs/paper/data/a10r.json",
+    "docs/paper/data/a10x.json",
+    "docs/paper/data/after10.json",
+    "docs/paper/data/after10_days.json",
+    "docs/paper/data/live10.json"
+   ]
+  },
+  {
+   "style": "0 이 됨",
+   "why": "본 판이 적음(새 자료)",
+   "n": 7,
+   "files": [
+    "docs/ops/data/bestfit.json",
+    "docs/paper/data/a10r.json",
+    "docs/paper/data/a10x.json",
+    "docs/paper/data/after10.json",
+    "docs/paper/data/after10_days.json",
+    "docs/paper/data/live10.json"
+   ]
+  },
+  {
+   "style": "앞선 날짜",
+   "why": "기준이 느슨함 — 다음 맞추기에서 조일 수 있는지 봄",
+   "n": 6,
+   "files": [
+    "ai_board/stage_daily.csv",
+    "money/data/fut_inv_daily.csv",
+    "paper/ledger/live.csv",
+    "paper/ledger/live_opt.csv",
+    "usx/data/rt_log.csv",
+    "verdict/data/daypath_log.csv"
+   ]
+  },
+  {
+   "style": "빈칸",
+   "why": "본 판이 적음(새 자료)",
+   "n": 3,
+   "files": [
+    "docs/data/vrp_sig.csv",
+    "out/vrp_sig.csv",
+    "reach/out/exp_feat.csv"
+   ]
+  },
+  {
+   "style": "끝줄 빈칸",
+   "why": "본 판이 적음(새 자료)",
+   "n": 3,
+   "files": [
+    "docs/data/vrp_sig.csv",
+    "out/vrp_sig.csv",
+    "reach/out/exp_feat.csv"
+   ]
+  },
+  {
+   "style": "멈춤",
+   "why": "본 판이 적음(새 자료)",
+   "n": 3,
+   "files": [
+    "docs/data/vrp_sig.csv",
+    "out/vrp_sig.csv",
+    "reach/out/exp_feat.csv"
+   ]
+  },
+  {
+   "style": "반쪽",
+   "why": "본 판이 적음(새 자료)",
+   "n": 3,
+   "files": [
+    "docs/data/vrp_sig.csv",
+    "out/vrp_sig.csv",
+    "reach/out/exp_feat.csv"
+   ]
+  },
+  {
+   "style": "같은 값",
+   "why": "본 판이 적음(새 자료)",
+   "n": 3,
+   "files": [
+    "docs/data/vrp_sig.csv",
+    "out/vrp_sig.csv",
+    "reach/out/exp_feat.csv"
+   ]
+  },
+  {
+   "style": "자릿수",
+   "why": "본 판이 적음(새 자료)",
+   "n": 3,
+   "files": [
+    "docs/data/vrp_sig.csv",
+    "out/vrp_sig.csv",
+    "reach/out/exp_feat.csv"
+   ]
+  },
+  {
+   "style": "빈 파일",
+   "why": "본 판이 적음(새 자료)",
+   "n": 3,
+   "files": [
+    "docs/data/vrp_sig.csv",
+    "out/vrp_sig.csv",
+    "reach/out/exp_feat.csv"
+   ]
+  },
+  {
+   "style": "앞선 날짜",
+   "why": "본 판이 적음(새 자료)",
+   "n": 3,
+   "files": [
+    "docs/data/vrp_sig.csv",
+    "out/vrp_sig.csv",
+    "reach/out/exp_feat.csv"
+   ]
+  },
+  {
+   "style": "겹친 줄",
+   "why": "본 판이 적음(새 자료)",
+   "n": 3,
+   "files": [
+    "docs/data/vrp_sig.csv",
+    "out/vrp_sig.csv",
+    "reach/out/exp_feat.csv"
+   ]
+  },
+  {
+   "style": "옛 시각",
+   "why": "기준이 느슨함 — 다음 맞추기에서 조일 수 있는지 봄",
+   "n": 2,
+   "files": [
+    "data/kofia_pc/meta.json",
+    "docs/research/data/lab.json"
+   ]
+  },
+  {
+   "style": "빈칸",
+   "why": "원래 비는 때가 있는 칸이거나 본 판이 적음",
+   "n": 2,
+   "files": [
+    "money_us/data/rt_log.csv",
+    "usx/data/sessions.csv"
+   ]
+  },
+  {
+   "style": "멈춤",
+   "why": "기준이 느슨함 — 다음 맞추기에서 조일 수 있는지 봄",
+   "n": 2,
+   "files": [
+    "out/fx_daily.csv",
+    "out/overnight.csv"
+   ]
+  },
+  {
+   "style": "빈 파일",
+   "why": "기준이 느슨함 — 다음 맞추기에서 조일 수 있는지 봄",
+   "n": 1,
+   "files": [
+    "ai_board/stage_daily.csv"
+   ]
+  }
+ ],
+ "history": [
+  {
+   "at": "2026-12-28 16:51",
+   "n": 1835,
+   "caught": 1548,
+   "by_rules": 199,
+   "noise": 11,
+   "files": 283
+  }
+ ]
+}

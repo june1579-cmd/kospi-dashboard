@@ -304,6 +304,42 @@
    "from": "U-1227-1",
    "added": "2026-12-27",
    "auto": true
+  },
+  {
+   "id": "runs-twice",
+   "kind": "runs",
+   "what": "twice",
+   "say": "이미 다 돌린 칸을 늦게 온 GitHub 예약이 또 돎 — 같은 자료를 두 번 받고 예측 기록이 겹침",
+   "from": "U-1203-3 · U-1226-2",
+   "added": "2026-12-28",
+   "auto": true
+  },
+  {
+   "id": "runs-after",
+   "kind": "runs",
+   "what": "after",
+   "say": "취소로 끝난 실행이 안에서는 끝까지 돎 — 취소가 듣지 않아 계산과 커밋이 겹침",
+   "from": "U-1213-2",
+   "added": "2026-12-28",
+   "auto": true
+  },
+  {
+   "id": "runs-limit",
+   "kind": "runs",
+   "what": "limit",
+   "say": "작업 시간 제한에 걸려 끊김 — GitHub 는 취소로 적어 실패로 세지 않음",
+   "from": "U-1205-1 · U-1203-2",
+   "added": "2026-12-28",
+   "auto": true
+  },
+  {
+   "id": "runs-flaky",
+   "kind": "runs",
+   "what": "flaky",
+   "say": "하루 안에 두 번 넘게 실패했는데 마지막 실행이 성공이라 감시가 열지 않음",
+   "from": "U-1226-1",
+   "added": "2026-12-28",
+   "auto": true
   }
  ]
 }
