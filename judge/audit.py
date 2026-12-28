@@ -722,6 +722,41 @@ def main():
                     j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target=tnm, full=False, verdict=o['verdict'])); XC[f'ch|{j}|ix'] = vda; XC[f'ch|{j}|b0'] = b0; XC[f'ch|{j}|b1'] = b1
                     res['chall'].append(o); PL[f'{anm}|{tnm}'] = o
                     print('도전자 J-1209-L1①/J-1222-L1', anm, tnm, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n')) for k, v_ in o['segs'].items()}, flush=True)
+            # 도전자 J-1227-J2(2026-12-28 검증단): 합친 '시가 갭' 확률(verdict/build.py gap 식 그대로 — yg = us2kr_pts.gap > 0, skill 은 (id, 'gap') 열쇠·전체 날 mask,
+            #   가중을 받는 판은 야간선물·간밤 S&P500 둘(verdict.json gap.src 12/28: am·night20 은 s 0)). 도전자 = 두 값 부호가 엇갈린 날만 간밤 S&P500 뺌 — (가') ρ 지금 값 고정 · (가) ρ 다시 셈(대조).
+            #   야간선물 2025-06~ → rule_short('관찰' 등급만), 판정은 '야간선물 있는 날'. 앞·뒤 절반과 엇갈린 날을 따로 냄.
+            try:
+                gm_ = dict(zip(u2.date.astype(str), u2.gap)); yg = np.full(vn, np.nan)
+                for i in range(vn - 1):
+                    g_ = gm_.get(vd[i + 1]); yg[i] = np.nan if g_ is None or pd.isna(g_) else float(g_ > 0)
+                pn_g, base_g, _ = v_wf(v_bins(xn_, 'cont'), yg, 1); pu_g, _, _ = v_wf(v_bins(xu_, 'cont'), yg, 1)
+                ones_ = np.ones(vn, bool)
+                sn_g = v_skill(pn_g, base_g, yg, ones_, 1, ('night', 'gap'))['s']; su_g = v_skill(pu_g, base_g, yg, ones_, 1, ('us_on', 'gap'))['s']
+                dn_g, du_g = dvf(pn_g, base_g), dvf(pu_g, base_g)
+                P0, rho0, _ = v_pool([dn_g, du_g], base_g, [sn_g, su_g])
+                GP = {}
+                for anm, fixed in (("(가') 부호 엇갈린 날 간밤 S&P500 뺌 — ρ 지금 값 고정", True), ('(가) 부호 엇갈린 날 간밤 S&P500 뺌 — ρ 다시 셈(대조)', False)):
+                    P1, rho1, _ = v_pool([dn_g, np.where(flip, np.nan, du_g)], base_g, [sn_g, su_g], rho=(rho0 if fixed else None))
+                    b0 = np.where(np.isnan(P0) | np.isnan(P1) | np.isnan(yg) | np.isnan(base_g), np.nan, (P0 - yg) ** 2); b1 = np.where(np.isnan(b0), np.nan, (P1 - yg) ** 2)
+                    okd = ~np.isnan(b0); hasn = okd & ~np.isnan(xn_); hix = np.where(hasn)[0]; half_ = np.zeros(vn, bool)
+                    if len(hix): half_[hix[:len(hix) // 2]] = True
+                    o = dict(name='통합 결론 합친 시가 갭 확률 — ' + anm, board='통합 결론(합친 확률)', target='k200 시가 갭(us2kr_pts.gap)', why='J-1227-J2 — J-1222-L1 (가′) 규칙이 갭 확률에서도 통하는가',
+                             s=dict(night=sn_g, us_on=su_g), rho=[rn(rho0, 2), rn(rho1, 2)], segs={})
+                    sg_ = dict(VS); sg_.update({'야간선물 있는 날': hasn, '야간선물 있는 날 앞 절반': hasn & half_, '야간선물 있는 날 뒤 절반': hasn & ~half_, '두 값 부호 엇갈린 날': okd & flip})
+                    for nm, m in sg_.items():
+                        x_ = stage(b1, b0, m, L=10)
+                        if x_:
+                            mm = m & okd; x_['acc0'] = rn(100 * np.mean((P0[mm] > .5) == (yg[mm] > .5)), 1); x_['acc1'] = rn(100 * np.mean((P1[mm] > .5) == (yg[mm] > .5)), 1); o['segs'][nm] = x_
+                        else: o['segs'][nm] = dict(n=int((m & okd).sum()), note='40일 미만 — 점수 안 냄')
+                    s_ = o['segs'].get('야간선물 있는 날') or {}; a_ = o['segs'].get('야간선물 있는 날 앞 절반') or {}; z_ = o['segs'].get('야간선물 있는 날 뒤 절반') or {}
+                    o['verdict'] = '관찰 · 유망' if (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']
+                                                   and (a_.get('imp') or -1) > 0 and (z_.get('imp') or -1) > 0) else '관찰 · 뚜렷하지 않음'
+                    j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target=o['target'], full=False, verdict=o['verdict'])); XC[f'ch|{j}|ix'] = vda; XC[f'ch|{j}|b0'] = b0; XC[f'ch|{j}|b1'] = b1
+                    res['chall'].append(o); GP[anm] = o
+                    print('도전자 J-1227-J2', anm, o['verdict'], o['rho'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('acc0'), v_.get('acc1')) for k, v_ in o['segs'].items()}, flush=True)
+                res['verdict_gap'] = dict(note="J-1227-J2(2026-12-28). 합친 시가 갭 확률(verdict/build.py gap 식) — imp = 지금 합친 확률 대비 Brier 개선 %(양수 = 도전자가 나음). acc0·acc1 = 지금·도전자 적중률(%). 판정 = 야간선물 있는 날(rule_short) + 앞·뒤 절반 모두 양수.",
+                                          s=dict(night=sn_g, us_on=su_g), rho0=rn(rho0, 2), n_flip=int((flip & ~np.isnan(yg)).sum()), rows=GP)
+            except Exception as e: print('J-1227-J2 시험 실패', repr(e)[:300], flush=True)
             res['verdict_pool'] = dict(note='J-1209-L1 ①단계·J-1222-L1(2026-12-24). 합친 1거래일 확률(verdict/build.py pool·skill 그대로, 1거래일에 가중을 받는 두 판만) — imp = 지금 합친 확률 대비 Brier 개선 %(양수 = 도전자가 나음). acc0·acc1 = 지금·도전자 적중률(%).',
                                        n_flip=int(flip.sum()), n_res=int((~np.isnan(res_u)).sum()), rows=PL)
         except Exception as e: print('J-1209-L1①/J-1222-L1 시험 실패', repr(e)[:300], flush=True)
