@@ -4,14 +4,15 @@
 (() => {
   const box = document.getElementById('pathbox'); if (!box) return;
   const css = document.createElement('style'); css.textContent = `
-#pathbox{--s1:#257de0;--s2:#f47230;--s3:#00b894;--grid:#e9ecef;--tx:#191919;--tx2:#666;--surf:#fff;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin:10px 0 14px;background:var(--surf);color:var(--tx)}
-@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) #pathbox{--s1:#338ced;--s2:#e76624;--s3:#00a888;--grid:#2a2f36;--tx:#efefef;--tx2:#9c9c9c;--surf:#191919}}
-:root[data-theme="dark"] #pathbox{--s1:#338ced;--s2:#e76624;--s3:#00a888;--grid:#2a2f36;--tx:#efefef;--tx2:#9c9c9c;--surf:#191919}
+#pathbox{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#5a3ea8;--grid:#e9ecef;--tx:#191919;--tx2:#666;--surf:#fff;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin:10px 0 14px;background:var(--surf);color:var(--tx)}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) #pathbox{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#cfa8ff;--grid:#2a2f36;--tx:#efefef;--tx2:#9c9c9c;--surf:#191919}}
+:root[data-theme="dark"] #pathbox{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#cfa8ff;--grid:#2a2f36;--tx:#efefef;--tx2:#9c9c9c;--surf:#191919}
 #pathbox .pc{position:relative;margin-top:4px}#pathbox svg{display:block;width:100%;height:auto;touch-action:pan-y}
 #pathbox .pleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--tx2);margin:4px 0}#pathbox .pleg i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:5px}
 #pathbox .pleg i.d{border-top-style:dashed;border-top-width:2px}#pathbox .pleg i.b{height:10px;border:0;opacity:.25}
 #pathbox .ptier{display:flex;flex-wrap:wrap;gap:3px 14px;align-items:baseline;font-size:13px;margin:6px 0 4px;font-variant-numeric:tabular-nums}#pathbox .ptier>span{white-space:nowrap}#pathbox .ptier .n{color:var(--tx2);font-size:12px;white-space:normal}
 #pathbox .ptier .g{display:inline-block;padding:0 7px;border-radius:999px;border:1.5px solid var(--tx);font-weight:700;font-size:12px;line-height:1.5}#pathbox .ptier .g2{background:var(--tx);color:var(--surf)}#pathbox .ptier .g0{border:1px solid var(--bd);color:var(--tx2);font-weight:600}
+#p-ten{--tn-tx:var(--tx);--tn-tx2:var(--tx2);--tn-bg:var(--surf);--tn-bd:var(--bd);--tn-grid:var(--grid);--tn-m:var(--s2);--tn-g:var(--s4);--tn-ok:var(--ok);--tn-bad:var(--bad)}
 #pathbox .ptip{position:absolute;pointer-events:none;background:var(--surf);border:1px solid var(--bd);border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.45;box-shadow:0 2px 10px rgba(0,0,0,.15);white-space:nowrap;z-index:3}
 #pathbox .ptip b{font-variant-numeric:tabular-nums}#pathbox .ptip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
 #pathbox .phl{display:grid;grid-template-columns:auto repeat(13,minmax(0,1fr));gap:2px;font-size:11px;align-items:center;margin-top:6px;font-variant-numeric:tabular-nums}
@@ -25,6 +26,7 @@
 <div class="bar" style="margin:6px 0"><div class="seg" id="p-inst"><button data-v="S" aria-pressed="true">현물</button><button data-v="F" aria-pressed="false">근월물 선물</button></div>
 <select id="p-date" aria-label="날짜"></select><label class="mut" style="align-self:center"><input type="checkbox" id="p-mid" checked> 새 판 덧그림 보기</label></div>
 <div class="ptier" id="p-tier"></div><div class="pleg" id="p-leg"></div><div class="pc" id="p-chart"></div><div id="p-hl"></div><p class="mut" id="p-note" style="margin:6px 0 0;font-size:12px"></p>
+<div id="p-ten"></div>
 <div id="p-cand"></div>
 <details id="p-evd"><summary>채점·검증 — 날짜별 점수와 걷기 전진 결과</summary><div id="p-eval"></div></details>
 <details><summary>표로 보기(30분 간격)</summary><div class="tw2" id="p-table"></div></details>`;
@@ -149,7 +151,21 @@
     $('p-note').innerHTML = `가운데 선 = 그 시각 값의 중간 예상, 띠 = 10~90% 범위(10번 중 8번 들어오도록 맞춘 폭). <b>첫 그림(06:50판)은 장 전에 그려 고정</b>하고 이것으로 채점합니다. 다음 거래일 그래프는 전날 16:20판(오늘 등락·폭)과 20:10판(야간선물 20시·저녁 묶음)으로 먼저 그리고, 06:50판이 나오면 회색 점선으로 남깁니다. '폭만' = 그 판의 방향 자료가 시험을 통과하지 못해 가운데 선을 기울이지 않고 범위만 그린 것(전날 판·09:10판 이후). 새 판(08:10·09:10·10:00·13:00·14:50·15:40)이 나오면 그 시각 뒤만 주황 선으로 덧그리고 옛 선은 흐리게 남깁니다. <b>08:50판(초록 선, 2026-12-29부터)</b>은 08:10판 자료에 프리마켓 08:50 값을 더해 개장 10분 전에 한 번 더 그린 선으로, 새 판이 나와도 흐려지지 않습니다(시험한 구간인 정규장·선물 주간만). <b>신호 세기</b>는 그 판이 말하는 종가 등락의 크기를 그 전날까지의 날들과 견줘 큰 1/3 = 강, 가운데 = 중, 작은 1/3 = 약으로 나눈 것이고, 숫자는 같은 세기였던 과거 날 가운데 종가가 전날 종가보다 위·아래인지를 맞힌 날입니다. `
       + (P.inst === 'S' ? '08:00~08:50과 20:00은 지수가 없어 NXT 대형주 30종목 묶음이며, 저녁은 20:00 끝 값만 예측합니다(세로 막대). ' : '15:45~18:00은 거래가 없어 비어 있습니다. ')
       + (P.inst === 'S' && src ? `시간대 표는 장 전 예상(30분 칸마다 %)${(L.hl || {}).hi != null ? ', 굵은 테두리 = 실제 고가·저가가 나온 칸' : ''}. ` : '') + hlTxt + `${esc(L.grade || (E.meta || {}).grade || '')} · 투자 권유 아님`;
-    cand(L, E); evalBox(E); table(L, main);
+    ten(L); cand(L, E); evalBox(E); table(L, main);
+  }
+
+  // 「10:00 이후 예측」 칸(2026-12-28 사용자 요청 — 10:00판과 선물 10:00 신호를 합치지 않고 나란히). 그리기는 ten.js, 자료는 reach/ten.py 가 만든 것. 고른 날에 아직 없으면 가장 최근 것을 보인다.
+  async function ten(L) {
+    const el = $('p-ten'), H = P.H, want = L.for_date, I = P.inst; if (!window.TenBox) return; let Q = L.ten ? L : P.t10 && P.t10.d === want ? { ...L, ten: P.t10 } : null;
+    if (!Q) for (const d of [...new Set([(P.T || {}).prev_day, (((H || {}).rows || []).filter((r) => r.d < want).pop() || {}).d])].filter((d) => d && d < want).sort().reverse()) {
+      try { const g = P.logs[d] || (P.logs[d] = await J('data/path_log/' + d + '.json')); if (g.ten) { Q = g; break; } } catch (e) { /* 기록이 없는 날 */ } }
+    if (P.L !== L || P.inst !== I) return;                  // 그 사이 다른 날·대상을 골랐으면 버린다
+    const T = Q && Q.ten, o = T && T[I]; let act = null;
+    if (o) {
+      const k = I === 'S' ? 'reg' : 'day', c = (Q.base || {})[I + '_c'], lv = P.live && P.live.d === T.d && c ? { t: I === 'S' ? P.live.t : P.live.tF, v: ((I === 'S' ? P.live.S : P.live.F) || []).map((x) => (x == null ? null : 100 * (x / c - 1))) } : null;
+      const s = lv && lv.t && lv.t.length ? lv : ((Q.actual || {})[I] || []).find((x) => x.seg === k); if (s) act = { t: s.t.map(mins), v: s.v.map((v) => (v == null ? null : 100 * ((1 + v / 100) / (1 + o.a / 100) - 1))) };
+    }
+    window.TenBox.render(el, { T, H, inst: I, act, live: P.a10, want });
   }
 
   // 신호 세기 한 줄(2026-12-28 승인): 장 전 판(06:50·08:10·08:50)마다 강·중·약과 같은 세기였던 과거 날의 적중. 전날 종가 대비 종가 방향에 한정된 값.
@@ -228,6 +244,7 @@
   async function load(first) {
     try { P.T = await J('data/path.json'); P.today = P.T.for_date; } catch (e) { P.T = null; }
     try { P.E = await J('data/path_eval.json'); } catch (e) { P.E = P.E || {}; }
+    try { P.H = await J('data/ten.json'); } catch (e) { P.H = P.H || null; }
     const ds = [...new Set([...(P.E.days || []).map((r) => r.date), ...(P.today ? [P.today] : []), ...(P.T && P.T.prev_day ? [P.T.prev_day] : [])])].sort().reverse(), sel = $('p-date');
     if (!ds.length) { $('p-sub').textContent = '예측 그래프 자료가 아직 없습니다(평일 16:35 학습 뒤 생깁니다).'; return; }
     const cur = first ? ds[0] : (P.date || ds[0]); sel.innerHTML = ds.map((d) => `<option value="${d}"${d === cur ? ' selected' : ''}>${d}${d === P.today ? ' (최근)' : ''}</option>`).join('');
@@ -236,6 +253,23 @@
   $('p-inst').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { P.inst = b.dataset.v; $('p-inst').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); draw(); }));
   $('p-date').addEventListener('change', (e) => pick(e.target.value)); $('p-mid').addEventListener('change', (e) => { P.mid = e.target.checked; draw(); });
   let lt = 0; window.addEventListener('rtmsg', (e) => { const m = e.detail; if (!m || !m.path) return; P.live = m.path; if (P.date === P.today && Date.now() - lt > 5000 && !box.querySelector('.ptip:not([hidden])')) { lt = Date.now(); draw(); } });
+  // 신호를 거두는 조건의 진행: 모의투자 연구소가 이미 내보내는 실시간 채널(paper)을 듣기만 한다 — 거래일 09:58~15:50, 화면이 보일 때만. 그 밖의 시각에는 처음 한 번 마지막 글을 읽는다(새 수집·조회 없음)
+  const RLY = 'kospi-rt-relay.june1579.workers.dev'; let pw = null, tl = 0;
+  const got = (m) => { if (!m || m.type !== 'a10' || (P.a10 && m.ts <= P.a10.ts)) return; P.a10 = m; if (P.L && Date.now() - tl > 4000 && !box.querySelector('.tn-q:not([hidden])')) { tl = Date.now(); ten(P.L); } };
+  const tenOn = () => { const k = new Date(Date.now() + 324e5), m = k.getUTCHours() * 60 + k.getUTCMinutes(), w = k.getUTCDay(); return !document.hidden && w > 0 && w < 6 && m >= 598 && m < 950; };
+  function listen() {
+    if (!tenOn()) { if (pw) { try { pw.close(); } catch (e) { /* 이미 닫힘 */ } } return; } if (pw) return;
+    let w; try { w = new WebSocket('wss://' + RLY + '/sub?ch=paper'); } catch (e) { return; } pw = w;
+    w.onmessage = (e) => { if (e.data === 'pong') return; try { got(JSON.parse(e.data)); } catch (x) { /* 다른 글 */ } }; w.onclose = () => { if (pw === w) pw = null; }; w.onerror = () => { try { w.close(); } catch (e) { /* 이미 닫힘 */ } };
+  }
+  // 10:00 에 막 만든 예측은 웹판 배포(10분쯤)보다 먼저 중계소의 따로 둔 채널(reach10)에 온다 — 오늘 것이 화면에 아직 없을 때만 읽어 본다(처음 3분은 5초, 10:40 까지 30초, 그 뒤 2분마다)
+  let te = 0; const early = async () => {
+    const L = P.L, k = new Date(Date.now() + 324e5), d = k.toISOString().slice(0, 10), m = k.getUTCHours() * 60 + k.getUTCMinutes(), w = k.getUTCDay();
+    if (document.hidden || !L || L.ten || L.for_date !== d || w === 0 || w === 6 || m < 600 || m >= 945 || (P.t10 && P.t10.d === d) || Date.now() - te < (m < 603 ? 4500 : m < 640 ? 29000 : 119000)) return;
+    te = Date.now(); try { const j = await (await fetch('https://' + RLY + '/last?ch=reach10', { cache: 'no-store' })).json(), q = j && j.ten; if (q && q.d === d && q.T) { P.t10 = q.T; if (P.L === L) ten(L); } } catch (e) { /* 배포되면 보임 */ }
+  };
+  setInterval(early, 5000); setTimeout(early, 1500);
+  fetch('https://' + RLY + '/last?ch=paper', { cache: 'no-store' }).then((r) => r.json()).then((j) => got(j && j.a10)).catch(() => {}); listen(); setInterval(listen, 15000); document.addEventListener('visibilitychange', listen);
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 200); });
   load(true); setInterval(() => { if (!document.hidden) load(false); }, 120000);
 })();

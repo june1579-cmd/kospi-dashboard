@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       sec: {description: '몇 초 받아 볼지', default: '40'}
-      mode: {description: 'probe(한국투자 실시간) / listen(중계 받는 쪽)', default: 'probe'}
+      mode: {description: 'probe(한국투자 실시간) / listen(중계 받는 쪽) / ten(10:00 이후 예측 알림 길만 시험 — 한국투자 접속 없음)', default: 'probe'}
       code: {description: 'approve 일 때 화면에 뜬 6자리 기기 코드(revoke 는 등록 기기 모두 지움)', default: ''}
       until: {description: 'relay 일 때 끝낼 시각(HH:MM)', default: '12:01'}
 permissions:
@@ -32,6 +32,8 @@ jobs:
           elif [ "${{ github.event.inputs.mode }}" = relay ]; then
             ( while sleep 60; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q origin main 2>/dev/null || true; done ) &
             RT_RELAY_URL="https://kospi-rt-relay.june1579.workers.dev" RT_RELAY_KEY="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")" python reach/rt.py --until "${{ github.event.inputs.until }}"
+          elif [ "${{ github.event.inputs.mode }}" = ten ]; then
+            python reach/ten.py --push-test
           else
             python reach/rt.py --${{ github.event.inputs.mode || 'probe' }} "${{ github.event.inputs.sec }}"
           fi

@@ -203,6 +203,17 @@ def main(out):
             for I in 'SF':
                 for x in (L.get('actual') or {}).get(I) or []:
                     if any(v is not None for v in x['v']): pa(f"{d}|실제|{I}|{x['seg']}", dict(t0=x['t'][0], n=len(x['t']), v=x['v']))
+        # 「10:00 이후 예측」 칸(2026-12-28 — reach/ten.py, 그리기는 웹판과 같은 docs/reach/ten.js): 위 날들의 ten 과, 아직 10:00 전이면 ten 이 있는 가장 최근 날의 것
+        tens = {x['for_date']: x for x in sets if x.get('ten')}
+        if T and not T.get('ten'):
+            for f in reversed(logs):
+                L = json.load(open(f, encoding='utf-8'))
+                if L.get('for_date') and L['for_date'] < T['for_date'] and L.get('ten'): tens.setdefault(L['for_date'], L); break
+        for d, L in tens.items():
+            pa(f'{d}|10시', L['ten']); pa(f'{d}|10시 실제', {I: next((dict(t0=x['t'][0], v=x['v']) for x in (L.get('actual') or {}).get(I) or [] if x['seg'] == k and any(v is not None for v in x['v'])), None) for I, k in (('S', 'reg'), ('F', 'day'))})
+        if tens: pa('10시 날짜', sorted(tens, reverse=True))
+        H = rd('ten.json')
+        if H: pa('10시 기록', H)
         E = rd('path_eval.json')
         if E:
             pa('채점|머리', dict(built=E['meta'].get('built'), data=E['meta'].get('data'), n=E['meta'].get('n'), grade=E['meta'].get('grade'), top=E['meta'].get('top'), timing=dict(n=(E.get('timing') or {}).get('n'), top2_hi=(E.get('timing') or {}).get('top2_hi'), top2_lo=(E.get('timing') or {}).get('top2_lo'),

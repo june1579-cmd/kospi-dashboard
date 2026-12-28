@@ -12,6 +12,7 @@
 #   같은 걷기 전진·같은 통과 기준으로 지금 그리는 그림과 견줘 후보 표에 줄로 더한다(fit ⑤). 통과해도 본 그래프에는 넣지 않고 승인 요청만 보낸다.
 # 승인된 실험(2026-12-28 사용자 승인 — reach/path_approved.json): ① 08:50판 = 08:10판 자료 + 프리마켓 08:50 값(「08:50에 한 번 더 그리기」), 시험한 구간(현물 정규장·선물 주간)만 초록 선으로.
 #   ② 신호 세기 = 장 전 판(06:50·08:10·08:50)이 말하는 종가 등락의 크기를 과거 3분위로 강·중·약으로 나눠, 그 갈래의 과거 적중(전날 종가 대비 종가 방향)과 함께 한 줄로. 승인 목록에서 id 를 빼면 둘 다 꺼진다.
+# 「10:00 이후 예측」 칸(2026-12-28 사용자 요청 — reach/ten.py): 그래프 바로 아래에 10:00판 예측과 모의투자 연구소의 '선물 10:00 신호'를 합치지 않고 나란히. 10:00 에 한 번 내고 고정(ten), 본 그래프에는 넣지 않는다.
 # 이력: 한국투자 1분봉 약 1년 → 모두 '관찰 등급'.
 #   python reach/path.py --fit --bars _bars/bars --deriv _deriv/deriv/data     학습·검증·채점(GitHub reach-bars, 평일 16:35)
 #   python reach/path.py --draw                                              오늘 판 파일들로 그래프 다시 그리기(판을 저장할 때마다 불림)
@@ -402,6 +403,12 @@ def fit(bars, deriv):
     for (key, I), r in TR.items():
         if r['cut']: tier.setdefault(key, {})[I] = dict(cut=[round(x, 4) for x in r['cut']], T=r['T'], ao=r['A'])
         print('신호 세기', LAB[key], '현물' if I == 'S' else '선물', '약·중·강 [날 수, 맞은 날]', r['T'], '· 경계', [round(x, 2) for x in r['cut'] or []], '· 시가 뒤(강)', r['A'][2], flush=True)
+    # ①-3 10:00 이후 예측 칸(2026-12-28 — reach/ten.py): 연구소의 10:00 신호와 그 뒤 움직임. 여기서 틀려도 본 계산은 그대로 간다
+    TT = None
+    try:
+        from reach import ten as TN
+        TT = TN.prep(P, bars)
+    except Exception as e: print('10:00 이후 예측 준비 실패(본 계산은 그대로):', type(e).__name__, str(e)[:160], flush=True)
     # ② 후보: 06:50판(첫 그림)의 현물 정규장·선물 주간 분위 손실로 비교. 모든 판에 같은 자료를 더해 그린다.
     def day_loss(extra=((), ()), base=False):
         L = []
@@ -462,7 +469,7 @@ def fit(bars, deriv):
     for r in cands: r.pop('_L', None)
     os.makedirs(os.path.dirname(PARAMS), exist_ok=True); os.makedirs(LOGD, exist_ok=True)
     nxt = cand_cols([(pd.Timestamp(D.index[-1]) + pd.Timedelta(days=1)).strftime('%Y-%m-%d')]).iloc[0]
-    json.dump(dict(fitted=nowS, last=D.index[-1], n=len(P), models=models, timing=tm, top=top, show=show, tier=tier,
+    json.dump(dict(fitted=nowS, last=D.index[-1], n=len(P), models=models, timing=tm, top=top, show=show, tier=tier, ten=(TT or {}).get('now'),
                    next=dict(base_date=D.index[-1], rng_p=round(float(100 * (last['h'] - last['l']) / last['c']), 4), **{k: (None if pd.isna(v) else round(float(v), 6)) for k, v in nxt.items()})),
               open(PARAMS, 'w'), separators=(',', ':'))
     # ③ 날짜별 채점(걷기 전진 재계산) + 기록된 날은 기록으로
@@ -523,7 +530,7 @@ def fit(bars, deriv):
         if os.path.exists(f):
             try: L = json.load(open(f, encoding='utf-8'))
             except Exception: L = None
-        if L is not None and L.get('src') == '재계산' and L.get('ver') == VER and L.get('actual') and (L.get('cand') or {}).get('id') == top and i < len(dates) - 3: continue   # 지난 날 재계산은 그대로(매일 다시 쓰지 않음)
+        if L is not None and L.get('src') == '재계산' and L.get('ver') == VER and L.get('actual') and (L.get('cand') or {}).get('id') == top and i < len(dates) - 3 and not (TT and TN.wants(TT, L, d)): continue   # 지난 날 재계산은 그대로(매일 다시 쓰지 않음)
         if L is None or L.get('src') != '기록':
             L = dict(src='재계산', ver=VER, for_date=d, built=nowS, base=dict(S_c=round(float(P['c_p'].iloc[i]), 2), F_c=round(float(P['fprev'].iloc[i]), 2)), anchors=curves(i, lambda key, I, sg: W[(key, I, sg)][0][i] if (key, I, sg) in W else None))
             if top: L['cand'] = dict(id=top, label=CANDS[top]['label'], anchors=curves(i, lambda key, I, sg: CW.get((top, key, I, sg), np.full((1, 1, 3), np.nan))[i] if (top, key, I, sg) in CW else None))
@@ -531,11 +538,15 @@ def fit(bars, deriv):
             ti = tiers_for(L.get('anchors') or [], lambda key, I: None if (key, I) not in TR or i not in TR[(key, I)]['per'] else (*TR[(key, I)]['per'][i], (TR[(key, I)]['pa'].get(i) or (None, None))[1]))
             L.pop('tier', None); L.pop('tier_late', None)
             if ti: L['tier'] = ti; L.update({'tier_late': True} if L.get('src') == '기록' else {})
+        try: TT and TN.attach(TT, L, d, nowS)
+        except Exception as e: print('10:00 이후 예측 붙이기 실패', d, type(e).__name__, str(e)[:120], flush=True)
         L['actual'] = act(i); L['hl'] = dict(hi=None if pd.isna(P['S_hit'].iloc[i]) else int(P['S_hit'].iloc[i]), lo=None if pd.isna(P['S_lot'].iloc[i]) else int(P['S_lot'].iloc[i]))
         json.dump(L, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     keep = set(dates[-KEEP_LOG:]) | {now().strftime('%Y-%m-%d')}
     for d, f in logs.items():
         if d not in keep and d < dates[-1]: os.remove(f)
+    try: TT and TN.finish(TT, nowS)
+    except Exception as e: print('10:00 이후 예측 날짜별 기록 실패(본 계산은 그대로):', type(e).__name__, str(e)[:160], flush=True)
     def summ(rows):
         out = []
         for key in ANCH:
@@ -709,6 +720,11 @@ def draw(verbose=False):
     res['tier'] = tiers_for(res['anchors'], tget)
     if old.get('src') == '기록':                             # 이미 그린 판의 세기는 그때 적은 그대로(그림과 같은 규칙)
         kept = {a['key'] for a in old.get('anchors') or []} - (set() if fz else {'pre'}); res['tier'].update({k: v for k, v in (old.get('tier') or {}).items() if k in kept})
+    try:                                                   # 10:00 이후 예측 칸(2026-12-28): 10:00판이 나온 때 한 번 만들고 그 뒤로는 그대로
+        from reach import ten as TN
+        t10 = TN.today(d, P.get('ten'), board('b1000') if pre else None, next((a for a in res['anchors'] if a['key'] == 'b1000'), None), old.get('ten') if old.get('src') == '기록' else None, res['built'])
+        if t10: res['ten'] = t10
+    except Exception as e: print('10:00 이후 예측을 만들지 못함(그래프는 그대로):', type(e).__name__, str(e)[:160], flush=True)
     json.dump(res, open(os.path.join(OUT, 'path.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     json.dump({**res, **{k: old[k] for k in ('actual', 'hl') if k in old}}, open(lf, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     if verbose: print('예측 그래프', d, '·', [a['key'] for a in res['anchors']], '· 후보', (res.get('cand') or {}).get('id'), flush=True)

@@ -130,6 +130,16 @@ def note_cause(key, k, c0, e0, scope="이 판 계산 중"):
         print(key, "까닭 덧붙이기 실패:", repr(e)[:120], flush=True)
 
 
+def ten_push():
+    """「10:00 이후 예측」 칸(2026-12-28 사용자 요청): 10:00 에 막 만든 예측을 웹판 배포(10분쯤 뒤)를 기다리지 않고 중계소로 한 번 알린다(reach/ten.py push).
+    뒤에서 따로 보내 수집 반복을 기다리게 하지 않고, 실패해도 그대로 간다. 한국투자 조회·접속은 늘지 않는다"""
+    try:
+        import threading
+        from reach import ten
+        threading.Thread(target=ten.push, daemon=True).start()
+    except Exception as e: print("10:00 이후 예측 알림을 시작하지 못함:", repr(e)[:100], flush=True)
+
+
 def run_board(key, k, code, late=None):
     """판 하나 계산해 main 의 docs/reach/data 에 올린다. 실패해도 수집은 계속한다"""
     tn = now(); c0, e0 = k.calls, k.errors
@@ -144,6 +154,7 @@ def run_board(key, k, code, late=None):
         elif key == "b0850": res = live.run_fo(fut_now(k, code), fut_code=code, asof=asof, late=late, pm=live.pm50_now(tn.strftime("%Y-%m-%d")))   # pm = 예측 그래프 08:50판용(실시간 접속이 받은 값을 읽기만 — 조회 없음, 2026-12-28)
         elif key == "b1540": res = intra.run_1540(index_now(k), fut_now(k, code), fut_code=code, asof=asof, late=late)
         else: res = intra.run_intra(key[1:], index_now(k), fut_now(k, code), fut_code=code, asof=asof, late=late)
+        if key == "b1000": ten_push()                                   # 2026-12-28: 10:00 이후 예측을 웹판에 바로 알림(뒤에서 따로)
         note_cause(key, k, c0, e0)                                      # 2026-12-18 U-1218-2
         commit(ROOT, ["docs/reach/data"], f"장중 도달 확률 {res['label']} {tn:%Y-%m-%d %H:%M}", "main")
     except Exception as e:

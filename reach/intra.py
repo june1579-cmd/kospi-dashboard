@@ -566,6 +566,10 @@ def run_intra(T, idx, fut, fut_code=None, asof=None, late=None):
         obs.update({f'{nm} 지금': r4(now), f'{nm} 시가': r4(o), f'{nm} 고가(지금까지)': r4(hi), f'{nm} 저가(지금까지)': r4(lo), f'{nm} 전날 종가 대비(%)': r4(100 * (now / prev - 1)) if prev else None})
     obs['선물 괴리(평소 대비 %p)'] = r4(bdev); obs['20일 평균 하루 폭(%)'] = r4(dl['park'])
     res = _base(key, asof, st, P); res['opt'] = {c: r4(v) for c, v in ox.items()}
+    if T == '1000':                                        # 10:00 이후 예측 칸(2026-12-28 사용자 요청 — reach/ten.py): 10:00 의 외국인 선물 누적을 적어만 둔다(이 판의 확률에는 쓰지 않음)
+        try:
+            from reach import ten as _ten; res['f10'] = _ten.now_sig(today); print('선물 10:00 신호:', res['f10'], flush=True)
+        except Exception as e: print('선물 10:00 신호를 읽지 못함(판 계산에는 영향 없음)', type(e).__name__, str(e)[:80], flush=True)
     res.update(fut_code=fut_code, ref_price=ref, observed=obs, ladders=lad, extra=extra,
                                                note='남은 장의 고가·저가 분포를 하루 고가·저가 확률로 바꿔 보여 줍니다. 이미 닿은 칸은 100%. “지금 가격 기준”은 이 시각 뒤에 지금보다 x% 더 오를·내릴 확률입니다.')
     return _save(key, res)
