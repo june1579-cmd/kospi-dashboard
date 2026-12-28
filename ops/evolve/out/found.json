@@ -1,7 +1,8 @@
 {
- "at": "2026-12-28 17:54",
+ "at": "2026-12-28 22:40",
  "rules": 18,
- "items": [
+ "items": [],
+ "closed": [
   {
    "id": "shape-all|멈춤|docs/research/data/lab.json",
    "rule": "shape-all",
@@ -10,10 +11,9 @@
    "since": "2026-12-28 16:56",
    "rev": "ae2286e9899fa135c37ec86652a17542817347a3",
    "known": "U-1228-7",
-   "wait": "고친 뒤 새 자료가 아직 없음"
-  }
- ],
- "closed": [
+   "wait": "고친 뒤 새 자료가 아직 없음",
+   "closed": "2026-12-28 22:40"
+  },
   {
    "id": "shape-all|빈칸|money_us/data/rt_log.csv",
    "rule": "shape-all",
