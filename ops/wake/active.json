@@ -23,6 +23,7 @@
   "opt-live.yml",
   "paper-live.yml",
   "paper-long.yml",
+  "paper-top.yml",
   "paper.yml",
   "samsung-daily.yml",
   "stockpat-rt.yml",
@@ -40,7 +41,7 @@
   "watch-vph.yml",
   "watchdog.yml"
  ],
- "entries": 93,
+ "entries": 95,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
