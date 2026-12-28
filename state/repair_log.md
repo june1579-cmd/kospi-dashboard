@@ -2,6 +2,29 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-28 17:53 KST · upgrade:U-1228-7 · 연구소 웹판이 지난 날짜로 되돌아감 · stale:reach 닫힘 대기(일곱 번째 확인)
+
+- **열린 요청 2건**: `upgrade:U-1228-7`(17:09) · `stale:reach`(11:38, 11:49 회차가 고친 같은 요청).
+- **먼저 본 것**: `ops/evolve/lessons.json` L-23(지난 날짜를 다시 계산할 때 최근 것을 덮지 않음) — 같은 갈래.
+- **U-1228-7 원인**: 12/27 19:51 lab-ledger 손 실행(52097587967, date=2026-12-18)이 '웹판 자료 저장' 단계에서 날짜를 보지 않고 `docs/research/data/lab.json` 을 올림 → built.date 2026-12-25 → 2026-12-18(커밋 0f966d2ac). 실행은 성공이라 실패 감시에 안 걸리고 진화 장치 shape-all 이 찾음.
+- **stale:reach**: `reach.yml` 89행 고침 그대로. 16:51 회차 뒤 새 06:50판 실행 없음, 실패한 실행 없음. 판을 다시 만들지 않음(11:49 회차와 같은 까닭). 12/29 06:50판이 올라오면 감시가 닫음.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `.github/workflows/lab-ledger.yml` '웹판 자료 저장' | 날짜를 보지 않고 `git add docs/research/data/lab.json` | `git add` 앞에서 새 built.date 가 `HEAD` 의 것보다 앞서면 `git checkout -- docs/research/data/lab.json` 하고 「지난 날짜 계산 — 웹판은 그대로」를 찍고 끝냄(e202a16) |
+| lab-data 가지 저장 · `lab/run.py` · `lab/promote.py` · 채점·장부 식 | 그대로 | 수정 없음(`do` 의 '하지 말 것') |
+| `docs/research/data/lab.json`(지금 12/18 것) | 12/18 | 수정 없음 — 오늘 21:45 평소 계산이 12/28 로 덮음(손으로 고치지 않음) |
+| `ops/upgrade_queue.json` U-1228-7 | open | done |
+| `ops/evolve/lessons.json` L-23 | helped 1 | helped 2, from 에 U-1228-7 |
+| `reach.yml` · `docs/reach/data/pre.json` | 11:49 고침 · 12/25 판 | 수정 없음 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음(화면 코드는 고치지 않음) |
+| `alerts/repair.txt` | 12:50 회차 보고(stale:reach) | U-1228-7 완료 한 통만(stale:reach 는 같은 내용이 이미 알림함에 있어 다시 쓰지 않음) |
+| 수리 요청 `upgrade:U-1228-7` · `stale:reach` | 열림 · 열림 | 대기열 done 을 push 해 ops-sync 가 뺌 · 열림(12/29 아침 닫힘) |
+
+- **확인**: 임시 저장소에서 세 경우 시험 — HEAD 12/25·새 12/18 → 그대로 · HEAD 12/18·새 12/28 → 올림 · 같은 날 → 올림. YAML 읽기 정상. 지난 날짜로 실제 한 번 돌리는 확인은 하지 않음 — 그 실행은 lab-data 가지와 2단계 지켜보기(`lab/promote.py watch`)까지 그 날짜로 돌아 `do` 밖에 손이 닿음. 오늘 21:45 평소 계산이 12/28 로 올라가는지, `ops/evolve/out/found.json` 에서 lab.json 이 풀리는지는 그 뒤 감시가 봄.
+- **같은 꼴 찾기**: 대상 날짜를 받는 워크플로를 두 낱말로 찾음(`inputs.date`·`대상 날짜`/`YYYY-MM-DD`). 웹판 한 파일을 날짜 확인 없이 덮는 곳은 lab-ledger 뿐(fut-study·samsung-intraday 는 자료 가지에 쌓거나 기간 처리라 해당 없음, ops-audit·paper·theme-hist·xray 는 '며칠치' 입력이라 해당 없음).
+- **사건**: `ops/evolve/incidents.json` 에 이미 있음(16:11, 20.3시간) — 더하지 않음. **규칙 후보**: shape-all 이 이미 찾은 고장이라 새 후보 없음.
+
 ## 2026-12-28 16:51 KST · stale:reach · 장중 도달 확률 06:50판 — 닫힘 대기(여섯 번째 확인)
 
 - **열린 요청 1건**: `stale:reach`(감시 11:38). 11:49 회차가 고쳤고 12:50·13:49·14:49·15:49 회차가 다시 확인한 같은 요청.

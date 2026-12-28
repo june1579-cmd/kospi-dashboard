@@ -3517,14 +3517,15 @@
    "system": "대시보드 연구소",
    "kind": "고장",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "지난 날짜를 손으로 다시 계산하면 연구소 웹판이 그 날짜로 되돌아감 — 12/27 저녁부터 12/18 것이 보임",
    "evidence": "12/27 19:51 lab-ledger 손 실행(52097587967, date=2026-12-18 — U-1227-9 를 확인하려던 것)이 docs/research/data/lab.json 의 built.date 를 2026-12-25 → 2026-12-18 로 덮어씀(커밋 0f966d2ac). 실행은 성공. 다음 계산(12/28 21:45)까지 약 26시간 옛 날짜가 보임. 진화 장치 shape-all 이 12/28 16:56 에 걸림.",
    "do": ".github/workflows/lab-ledger.yml 의 '웹판 자료 저장(main — 한 파일)' 단계에서만: git add 앞에 '새 lab.json 의 built.date 가 git show HEAD:docs/research/data/lab.json 의 built.date 보다 앞서면 git checkout -- docs/research/data/lab.json 하고 \"지난 날짜 계산 — 웹판은 그대로\"를 찍고 끝냄'을 넣음. lab-data 가지에 쌓는 것은 그대로. 하지 말 것: lab/run.py·lab/promote.py 고치기(2단계 지켜보기 중 — lab-data promoted.json), 채점·장부 식 바꾸기.",
    "check": "12/28 21:45 평소 계산은 전처럼 올라감(built.date 2026-12-28). 고친 뒤 지난 날짜로 한 번 돌리면(예: date=2026-12-24) lab.json 이 바뀌지 않음. ops/evolve/out/found.json 에서 docs/research/data/lab.json 이 풀림.",
    "effect": "지난 날짜를 다시 셀 때마다 웹판이 하루까지 옛 날짜로 보이던 일이 없어짐.",
-   "result": "",
-   "updated": "2026-12-28 17:09"
+   "result": "lab-ledger.yml 웹판 자료 저장 단계에 날짜 확인을 넣음(새 built.date 가 HEAD 보다 앞서면 되돌리고 「지난 날짜 계산 — 웹판은 그대로」) — e202a16. 임시 저장소에서 세 경우 시험 통과(12/25→12/18 그대로 · 12/18→12/28 올림 · 같은 날 올림). 지난 날짜 실제 실행은 lab-data·2단계 지켜보기까지 그날 것으로 돌게 돼 하지 않음 — 오늘 21:45 평소 계산이 12/28 로 올라가는지·found.json 풀림은 그 뒤 감시가 봄",
+   "updated": "2026-12-28 17:52",
+   "done_by": "수리 에이전트"
   },
   {
    "id": "U-1228-8",
