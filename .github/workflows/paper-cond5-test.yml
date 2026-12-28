@@ -1,0 +1,43 @@
+# 시험 전용(이 가지에서만) — 1위 조합 + 조건 기록(S-1229C)을 더한 뒤 저장 단계까지 그대로 해 보고 앞 자료와 견줌. 아무것도 올리지 않음 · 비밀값 없음
+name: paper-cond5-test
+on:
+  push: {branches: ['paper-cond5-1229'], paths: ['paper/**', '.github/workflows/paper-cond5-test.yml']}
+permissions: {contents: read}
+concurrency: {group: 'paper-cond5-test', cancel-in-progress: true}
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env: {TZ: Asia/Seoul, PYTHONHASHSEED: '0', OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: reach-bars, path: _bars}
+      - uses: actions/checkout@v4
+        with: {ref: paper-data, path: _pdata}
+      - uses: actions/checkout@v4
+        with: {ref: intraday-flow, path: _flow, sparse-checkout: flow}
+      - uses: actions/checkout@v4
+        with: {ref: theme-data, path: _theme, sparse-checkout: grp5}
+      - uses: actions/checkout@v4
+        with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
+      - uses: actions/checkout@v4
+        with: {ref: lead-data, path: _lead, sparse-checkout: bars}
+      - uses: actions/checkout@v4
+        with: {ref: paper-top, path: _top}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2 websockets==15.0.1
+      - run: python -m py_compile paper/*.py && cp -r docs/paper/data /tmp/was && cp -r paper/state /tmp/was_state && cp -r paper/ledger /tmp/was_ledger
+      - name: 본 계산(저장 단계까지 — 이 실행기 안에서만)
+        run: python -u paper/run.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data | tee /tmp/run.log | grep -E "a10|10시|10:0|1위|오류|건너뜀|실전 기록|장부|종가까지" | cut -c1-260
+      - name: 상위 10위(1분 값은 새로 받지 않음)
+        run: python -u paper/top10.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data --lead _lead/bars --top _top --no-collect && python paper/top10.py --bundle /tmp/top_b.json
+      - name: 실시간 셈을 지난 날로 다시 해 봄
+        run: python -u paper/research/live10_check.py --flow _flow/flow --bars _bars/bars/fut --dump /tmp/live_dump.json | tail -40
+      - name: 견줌과 결과 모으기
+        if: always()
+        run: python -u paper/research/check_cond5.py /tmp/was docs/paper/data /tmp/was_state paper/state /tmp/was_ledger paper/ledger; mkdir -p /tmp/up && cp -r docs/paper/data /tmp/up/data && cp paper/state/registry.json /tmp/up/ && cp /tmp/run.log /tmp/top_b.json /tmp/live_dump.json /tmp/up/ 2>/dev/null; cp -r _top/nets.json /tmp/up/ 2>/dev/null; git status --short | head -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: pcond5, path: /tmp/up, if-no-files-found: ignore, retention-days: 7}
