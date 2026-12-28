@@ -1,5 +1,5 @@
 {
- "built_at": "2026-12-28T16:49:25+09:00",
+ "built_at": "2026-12-28T17:48:49+09:00",
  "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2026-12-28T16:13:24+09:00 오후",
  "request_applied": false,
@@ -9,17 +9,8 @@
  "us_last_session": "2026-12-24",
  "kr_last_session": "2026-12-28",
  "stale": [],
- "changed": [
-  "코스피 고점 대비 -43.62→-43.62(12.28)",
-  "VKOSPI 41.0→41.52(12.28)"
- ],
- "files_changed": [
-  "thresholds",
-  "indicators",
-  "market",
-  "history",
-  "runs"
- ],
+ "changed": [],
+ "files_changed": [],
  "files": {
   "thresholds": "13d5e4f96abd0758adf3a583a102d46aba0711c64970f802d081126561f2aacd",
   "indicators": "ff6619ee1b6d5e35ea577143b9584f365d9a1204700b659a1738a9ba34aee174",
