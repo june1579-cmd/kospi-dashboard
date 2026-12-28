@@ -1,0 +1,221 @@
+# 모의투자 연구소 — '10시 이후 선물' 창의 '상위 10위 종목' 표와 그래프 자료(2026-12-28 사용자 요청 "상위 10위 안에 있는 주식선물, 주식종목, etf 전부 결과 표로 정리하고 그래프까지 볼수 있도록 추가해 매일 업데이트 진행").
+#   명단 = 연구 S-1228A 에서 뽑아 고정한 30종목(주식선물 10 · 주식 10 · ETF 10)과 ETF 인버스 짝 3, 그리고 날마다 다시 매기는 '그날 기준 새 10위'(같은 후보 묶음 — 거래대금 기준을 넘은 주식선물 141 · 주식 330 · ETF 161).
+#   방법 = 코스피200 선물의 10:00 외국인 신호를 그대로 쓰고(주식·ETF 는 매수하는 날만, ETF 짝은 매도하는 날 인버스 ETF 를 삼), 나오는 법·조건·조합의 셈은 정식 함수(paper/a10p.entry)에 종목의 1분 값을 넣어 얻는다 — 정의를 새로 만들지 않는다.
+#   보기 전용: 장부·에이전트·판정·카카오톡과 무관, 주문 없음, 한국투자·KRX 로그인 없음. 그날 1분 값은 lead-data 가지(코스피)와 네이버 공개 분봉(코스닥·ETF — 로그인 없음, 하루 한 번 종목마다 한 번)에서 읽는다.
+#   만드는 것 ① paper-top 가지: days/YYYY-MM/날짜.npz(후보 전부의 1분 값) · names.json(후보와 고정 명단) · nets.json(후보 전부의 날마다 종가까지)  ② docs/paper/data/top.json(표) · docs/paper/data/top/<열쇠>.json(종목마다 날짜 그래프와 조건 자료)
+#   12-28 부터의 날은 처음 적은 것을 그대로 둔다(뒤에 자료가 고쳐져도 바꾸지 않음).
+#   python paper/top10.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data --lead _lead/bars --top _top
+import argparse, glob, json, os, sys, time
+from datetime import datetime, timedelta, timezone
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
+import numpy as np
+from paper import a10c as C, a10lib as L, a10p as P, a10r as R, agents as A
+from paper.after10 import SFUT_TRY
+from paper.core import Day
+
+KST = timezone(timedelta(hours=9)); VER = 1; KEEP = 120; FWD = C.FWD; PICK_TO = '2026-12-24'      # FWD = 2026-12-28(이 날부터가 뽑은 뒤) · PICK_TO = 10위를 뽑은 기간의 끝
+G0, NG = 540, 380                                          # 분 눈금 09:00 ~ 15:19 (15:30 종가는 따로 x)
+FEE = dict(sf=.02, st=.23, etf=.03); KIND = dict(sf='sfut', st='stock', etf='etf', inv='etf'); TGT = dict(sf='sf', st='sam', etf='sam', inv='sam')
+NM = dict(sf='주식선물', st='주식', etf='ETF', inv='ETF 인버스 짝'); UNIT = dict(sf='1계약(10주)', st='100만원', etf='100만원', inv='100만원')
+CK = ['나1', '나2', '나3', '나4'] + [f'p{z:g}' for z in L.PULL] + [f'b{z}' for z in L.BACK] + [f'c{i}' for i in range(8)] + [f's{z:g}' for z in P.STOPS]      # 표에 싣는 조건의 차례
+B36 = '0123456789abcdefghijklmnopqrstuvwxyz'; r4 = lambda v: None if v is None or v != v else round(float(v), 4); mon = lambda d: d[:7]
+hhmm = lambda m: (m // 60) * 100 + m % 60
+
+
+def tick(p, etf):
+    if etf: return 1 if p < 2000 else 5
+    for lim, t in ((2000, 1), (5000, 5), (20000, 10), (50000, 50), (200000, 100), (500000, 500)):
+        if p < lim: return t
+    return 1000
+
+
+# ── 1분 값 묶음 ────────────────────────────────────────────────────────────
+class Bars:
+    """하루 · 후보 전부: o · c = [종목][분 눈금](없으면 −1, 거래 없던 분은 앞 값) · x = 정규장 종가(15:30) · last = 값이 있는 마지막 눈금 · src = K 태양·그림자 묶음(한국투자) / Y 야후(12-24 까지) / N 네이버"""
+    def __init__(s, codes, o, c, x, last, src): s.codes, s.o, s.c, s.x, s.last, s.src = list(codes), o, c, x, last, list(src); s.i = {k: j for j, k in enumerate(s.codes)}
+    @staticmethod
+    def load(p): z = np.load(p, allow_pickle=False); return Bars([str(k) for k in z['codes']], z['o'], z['c'], z['x'], z['last'], [str(k) for k in z['src']])
+    def save(s, p): os.makedirs(os.path.dirname(p), exist_ok=True); np.savez_compressed(p, codes=np.array(s.codes), o=s.o.astype(np.int32), c=s.c.astype(np.int32), x=s.x.astype(np.int32), last=s.last.astype(np.int16), src=np.array(s.src))
+    def ok(s, code):
+        j = s.i.get(code)
+        if j is None or s.x[j] <= 0 or s.o[j, 601 - G0] <= 0: return None
+        return None if abs(s.x[j] / s.o[j, 601 - G0] - 1) > .45 else j      # 하루에 45% 넘게 어긋난 값(액면 분할 따위)은 쓰지 않는다
+    def day(s, code, g):
+        """정식 계산에 넣는 하루(10:00 부터, 고가·저가는 시가·종가로 — 연구와 같음). 끝 봉 = 15:30 종가"""
+        j = s.ok(code)
+        if j is None: return None
+        k = [i for i in range(600 - G0, int(s.last[j]) + 1) if s.o[j, i] > 0 and s.c[j, i] > 0]; t = np.array([hhmm(G0 + i) * 100 for i in k] + [153000]); o = np.array([s.o[j, i] for i in k] + [s.x[j]], float); c = np.array([s.c[j, i] for i in k] + [s.x[j]], float)
+        return Day(t, o, np.maximum(o, c), np.minimum(o, c), c, None, None, KIND[g], name=code, cost=SFUT_TRY if g == 'sf' else None)
+    def net(s, code, g, side):
+        """종가까지의 순수익 %(10:01 시가에 한 칸 불리하게 들어가 종가에 한 칸 불리하게 나옴 − 비용)"""
+        j = s.ok(code)
+        if j is None: return None
+        o, x, e = float(s.o[j, 601 - G0]), float(s.x[j]), g != 'sf' and g != 'st'; return round(side * ((x - side * tick(x, e)) / (o + side * tick(o, e)) - 1) * 100 - FEE['etf' if e else g], 4)
+
+
+def grid_of(rows):
+    """[(분, 시가, 종가)] → 눈금 배열(거래 없던 분은 앞 값) · 마지막 눈금"""
+    o, c = np.full(NG, -1, np.int64), np.full(NG, -1, np.int64); got = {m: (a, b) for m, a, b in rows if G0 <= m < G0 + NG}; last = None; end = -1
+    for i in range(NG):
+        q = got.get(G0 + i)
+        if q: o[i], c[i] = q; last = q[1]; end = i
+        elif last is not None: o[i] = c[i] = last
+    return o, c, end
+
+
+def naver(ses, code, day):
+    """네이버 공개 분봉(로그인 없음): [(분, 시가, 종가)] 와 15:30 값. 못 받으면 None"""
+    d = day.replace('-', '')
+    for k in range(4):
+        try:
+            r = ses.get(f'https://api.stock.naver.com/chart/domestic/item/{code}/minute', params=dict(startDateTime=d + '0900', endDateTime=d + '1530'), timeout=20)
+            if r.status_code == 429: time.sleep(8 * (k + 1)); continue
+            j = r.json(); break
+        except Exception: time.sleep(1.5 * (k + 1))
+    else: return None
+    rows, x = [], None
+    for q in j if isinstance(j, list) else []:
+        s = str(q.get('localDateTime') or '')
+        if s[:8] != d: continue
+        m = int(s[8:10]) * 60 + int(s[10:12])
+        try: a, b = float(q['openPrice']), float(q['currentPrice'])
+        except (KeyError, TypeError, ValueError): continue
+        if m == 930: x = b
+        elif m < G0 + NG: rows.append((m, a, b))
+    return (rows, x) if rows else None
+
+
+def collect(day, names, lead, say):
+    """그날 후보 전부의 1분 값: 코스피 = lead-data 묶음(그날 것이 없으면 네이버), 코스닥·ETF = 네이버"""
+    import requests
+    ses = requests.Session(); ses.headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36'
+    f = glob.glob(os.path.join(lead, '**', day.replace('-', '') + '.npz'), recursive=True); K = {}
+    if f:
+        z = np.load(f[0], allow_pickle=False); t = [int(v) for v in z['t']]; w = [t.index(hhmm(G0 + i)) for i in range(NG)]
+        for cs, px, op in ((z['codes'], z['px'], z['op']), (z['etf_codes'], z['etf_px'], z['etf_op'])):
+            for i, c in enumerate(cs): K[str(c)] = (op[i][w].astype(np.int64), px[i][w].astype(np.int64), int(px[i][-1]))
+    codes = sorted(names); n = len(codes); o, c = np.full((n, NG), -1, np.int64), np.full((n, NG), -1, np.int64); x, last, src = np.full(n, -1, np.int64), np.full(n, NG - 1), ['-'] * n; bad = []
+    for j, code in enumerate(codes):
+        if code in K: o[j], c[j], x[j] = K[code]; src[j] = 'K'; continue
+        q = naver(ses, code, day); time.sleep(.18)
+        if q is None: bad.append(code); continue
+        a, b, end = grid_of(q[0]); o[j], c[j] = a, b; x[j] = int(q[1]) if q[1] else (int(b[-1]) if b[-1] > 0 else -1); src[j] = 'N'
+        if j % 100 == 0: say('네이버 분봉', j, '/', n)
+    say(day, '1분 값', n, '종목 · 태양·그림자 묶음', src.count('K'), '· 네이버', src.count('N'), '· 못 받음', len(bad), bad[:12]); return Bars(codes, o, c, x, last, src)
+
+
+# ── 하루의 판단(선물 신호·수급) ───────────────────────────────────────────────
+def judge(X, d):
+    """정식과 같은 신호와 그날 조건. 신호가 없던 날은 None"""
+    fl, sub = A.a10_flow(X, d)
+    if fl is None or not len(fl[0]): return None
+    v0 = L.sig_at(fl[0], fl[1], stale=L.STALE_SUB if sub else L.STALE_SIG)
+    if not v0: return None
+    s = 1 if v0 > 0 else -1; o = P.one_day(X, d)
+    if o is None: return None
+    return dict(d=d, s=s, v0=int(round(v0)), sub=int(bool(sub)), c=o['c'], J=C.Judge(R.Dy(X, d, s, fl), sub))
+
+
+def need(c, i):
+    """들어가는 시각 i 가 쓰일 수 있는 날인가: 그 시각이 되는 늦게 들어가기 조건 가운데 '안 맞음'이 아닌 것이 있어야 함"""
+    return i == 0 or any(c[k][0] != 0 for k, n in P.NO.items() if n == i)
+
+
+def entries(J, bars, code, g, unit_won=True):
+    """종목 하나의 그날 자료: 들어가는 시각 넷의 entry(쓰일 수 없는 시각은 None). 주식·ETF 의 금액 = 100만원어치, 주식선물 = 1계약(10주)"""
+    b = bars.day(code, g)
+    if b is None: return None
+    tg = TGT[g]; j = J['J']; keep = j.D.days[tg]; j.D.days[tg] = b
+    try: t = [P.entry(j, tg, 10 if g == 'sf' else 1, q, **({'ps': 1} if g == 'inv' else {})) if need(J['c'], i) else None for i, q in enumerate(P.T_INS)]
+    finally: j.D.days[tg] = keep
+    if t[0] is None: return None
+    if g != 'sf':
+        for e in t:
+            for q in (e or {}).get('e', []): q[3] = int(round(q[2] * 10000))
+    return t
+
+
+def pack(t):
+    """표용 줄임: 시각마다 [나온 자리의 순수익(만분의 1 %) …, 조건 차례대로 자리 번호 글자] — 안 걸린 조건은 '.'"""
+    return [0 if e is None else [[int(round(q[2] * 10000)) for q in e['e']], ''.join(B36[e['x'][k][0]] if k in e['x'] else '.' for k in CK)] for e in t]
+
+
+def closes(bars, code):
+    """그래프용 1분 종가: [첫 값, 앞 분과의 차이 …](09:00 부터 마지막 눈금까지) · 종가"""
+    j = bars.i[code]; v = [int(q) for q in bars.c[j][:int(bars.last[j]) + 1]]; k = next(i for i, q in enumerate(v) if q > 0); v = v[k:]
+    return dict(m0=G0 + k, c=[v[0]] + [b - a for a, b in zip(v, v[1:])], x=int(bars.x[j]))
+
+
+def codes_of(key, meta, s):
+    """그날 사는 종목: 짝은 매수하는 날 레버리지·매도하는 날 인버스"""
+    q = meta[key]; return q['code'] if q['g'] != 'inv' or s > 0 else q['inv']
+
+
+def trades(g, s): return g in ('sf', 'inv') or s > 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    for q in ('bars', 'pdata', 'flow', 'theme', 'deriv', 'lead', 'top'): ap.add_argument('--' + q, required=True)
+    ap.add_argument('--out', default=os.path.join(ROOT, 'docs', 'paper', 'data')); ap.add_argument('--no-collect', action='store_true'); a = ap.parse_args(); t0 = time.time(); say = lambda *x: print(f'[{time.time() - t0:5.0f}초]', *x, flush=True)
+    from paper.core import Data
+    now = datetime.now(KST); X = Data(a.bars, a.pdata, a.flow, a.theme, a.deriv, a.lead); say('정식 자료 읽음')
+    N = json.load(open(os.path.join(a.top, 'names.json'), encoding='utf-8')); names = N['names']; fix = N['fix']; pairs = {k: v for k, v in N['pairs'].items()}
+    today = now.strftime('%Y-%m-%d'); last_ok = today if now.hour * 60 + now.minute >= 16 * 60 else (now - timedelta(days=1)).strftime('%Y-%m-%d')      # 장이 끝난 날까지만
+    JD = [j for j in (judge(X, d) for d in sorted(X.B['fut']) if A.A10_FROM <= d <= last_ok) if j]; say('신호가 있던 날', len(JD), JD[0]['d'], '~', JD[-1]['d'])
+    off = {q['d']: q['side'] for q in json.load(open(os.path.join(ROOT, 'docs', 'paper', 'data', 'after10.json'), encoding='utf-8'))['targets'][0]['days']}; dif = [j['d'] for j in JD if j['d'] in off and off[j['d']] != j['s']]
+    if dif: raise SystemExit(f'정식 기록과 방향이 다른 날 {dif} — 멈춤')
+    path = lambda d: os.path.join(a.top, 'days', mon(d), d + '.npz'); BD = {}
+    for j in JD:
+        if not os.path.exists(path(j['d'])):
+            if a.no_collect or (now - datetime.fromisoformat(j['d'] + 'T00:00:00+09:00')).days > 6: say('1분 값 없음(받을 수 있는 기간 지남)', j['d']); continue
+            b = collect(j['d'], names, a.lead, say)
+            if sum(q != '-' for q in b.src) < .9 * len(names): raise SystemExit(f"{j['d']} 1분 값을 90% 넘게 받지 못함 — 다음 실행에서 다시")
+            b.save(path(j['d']))
+        BD[j['d']] = Bars.load(path(j['d']))
+    JD = [j for j in JD if j['d'] in BD]; DS = [j['d'] for j in JD]; SD = [j['s'] for j in JD]
+    # ── 후보 전부의 종가까지(순위용). 12-28 부터는 처음 적은 값을 그대로
+    npath = os.path.join(a.top, 'nets.json'); old = json.load(open(npath, encoding='utf-8')) if os.path.exists(npath) else dict(days={}); nets = dict(ver=VER, days={})
+    for j in JD:
+        d, s = j['d'], j['s']; b = BD[d]
+        if d >= FWD and d in old['days'] and old['days'][d]['s'] == s: nets['days'][d] = old['days'][d]; continue
+        nets['days'][d] = dict(s=s, v0=j['v0'], **{g: {c: b.net(c, g, s) for c, q in names.items() if g in q['g']} for g in ('sf', 'st', 'etf') if trades(g, s)})
+    def rank(g, ds):                                       # 그날까지 모두 값이 있는 후보의 합계 차례
+        use = [nets['days'][d][g] for d in ds if g in nets['days'][d]]; S = {c: sum(u[c] for u in use) for c in (use[0] if use else {}) if all(u.get(c) is not None for u in use)}
+        return sorted(S, key=lambda c: (-S[c], c)), S
+    new, prev, cnt = {}, {}, {}
+    for g in ('sf', 'st', 'etf'):
+        R1, S1 = rank(g, DS); R0, _ = rank(g, DS[:-1]); new[g] = R1[:10]; prev[g] = {c: R0.index(c) + 1 if c in R0 else None for c in R1[:10]}; cnt[g] = len(R1)
+        rk = {c: i + 1 for i, c in enumerate(R1)}; prev[g + '_fix'] = {c: rk.get(c) for c in fix[g]}
+    say('새 10위', {g: [names[c]['nm'] for c in new[g]][:4] for g in new})
+    # ── 종목마다 날짜 자료
+    meta = {}
+    for g in ('sf', 'st', 'etf'):
+        for c in dict.fromkeys(fix[g] + new[g]): meta[f'{g}_{c}'] = dict(g=g, code=c, nm=names[c]['nm'], mk=names[c]['mk'], am=names[c]['am'], yr=(names[c].get('yr') or {}).get(g), fr=fix[g].index(c) + 1 if c in fix[g] else None, nr=new[g].index(c) + 1 if c in new[g] else None, pr=prev[g].get(c), rk=prev[g + '_fix'].get(c))
+    for k, v in pairs.items(): meta['inv_' + k] = dict(g='inv', code=k, inv=v['inv'], nm=v['nm'], nml=v['nml'], nmi=v['nmi'], mk='ETF', fr=v['fr'], yr=v.get('yr'))
+    os.makedirs(os.path.join(a.out, 'top'), exist_ok=True); use = DS[-KEEP:]; TOP = {}; redo = 0
+    for key, q in meta.items():
+        f = os.path.join(a.out, 'top', key + '.json'); was = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}; was = was.get('d') or {} if was.get('ver') == VER else {}; D = {}; row = []
+        for j in JD:
+            d, s, g = j['d'], j['s'], q['g']
+            if d not in use: continue
+            if not trades(g, s): row.append(None); continue
+            c = codes_of(key, meta, s); t = entries(j, BD[d], c, 'inv' if g == 'inv' and s < 0 else 'etf' if g == 'inv' else g)
+            if d >= FWD and d in was:                      # 처음 적은 것을 그대로(다시 계산해 달라졌으면 수만 센다)
+                if t is not None and json.loads(json.dumps(t)) != was[d]['t']: redo += 1
+                D[d] = was[d]
+            elif t is None: row.append(0); continue        # 값이 없는 날(확인 불가)
+            else: D[d] = dict(t=t, **closes(BD[d], c), src=BD[d].src[BD[d].i[c]])
+            row.append(pack(D[d]['t']))
+        TOP[key] = dict({k: v for k, v in q.items() if v is not None}, p=row); json.dump(dict(ver=VER, k=key, **{k: q[k] for k in ('g', 'code', 'nm') if k in q}, d=D), open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    for f in glob.glob(os.path.join(a.out, 'top', '*.json')):      # 새 10위에서 빠진 종목의 파일은 비워 둔다(지우지 않음 — 화면은 표에 있는 것만 읽음)
+        k = os.path.basename(f)[:-5]
+        if k not in meta and os.path.getsize(f) > 200: json.dump(dict(ver=VER, k=k, d={}, out=DS[-1]), open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    json.dump(nets, open(npath, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    doc = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), ver=VER, study='S-1228A', pick=[N['pick'][0], N['pick'][1]], fwd=FWD, last=DS[-1], days=use, side=[j['s'] for j in JD if j['d'] in use], v0=[j['v0'] for j in JD if j['d'] in use], c={j['d']: j['c'] for j in JD if j['d'] in use}, ck=CK, tin=[R.hm(t) for t in P.T_INS], b36=B36,
+               g=[dict(id=g, nm=NM[g], unit=UNIT[g], tg=TGT[g], both=int(g in ('sf', 'inv')), n=cnt.get(g), min=None if g == 'inv' else N['min'][g], fix=[f'{g}_{c}' for c in (fix[g] if g != 'inv' else pairs)], new=[f'{g}_{c}' for c in new.get(g, [])]) for g in ('sf', 'st', 'etf', 'inv')], names=TOP, redo=redo)
+    json.dump(doc, open(os.path.join(a.out, 'top.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    say('끝 — 날', len(DS), '· 종목', len(meta), '· 표 자료', os.path.getsize(os.path.join(a.out, 'top.json')) // 1024, 'KB · 종목 자료', sum(os.path.getsize(p) for p in glob.glob(os.path.join(a.out, 'top', '*.json'))) // 1024, 'KB · 다시 계산하면 달라지는 날', redo)
+
+
+if __name__ == '__main__': main()

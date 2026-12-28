@@ -44,9 +44,9 @@ def _back_note(J, m):
     return [0 if j == 0 else L.M_START + j - 1, int(round(float(x[j]))), m, int(round(float(x[i])))]
 
 
-def entry(J, tg, mult, t_in):
-    """그 시각에 들어갔을 때: p 들어간 값 · r 비용 전 값 · l 10:20·12:00 의 손익(%) · e 나오는 자리(시각 차례, 맨 끝 = 종가) [시각, 값, 순수익 %, 원] · x 조건 → [e 의 번호, 자세한 값 …](안 걸린 조건은 없음). 봉이 없으면 None"""
-    D = J.D; b, s = D.days[tg], D.s; i0, end = bisect_left(b.t, t_in), bisect_left(b.t, END[tg])
+def entry(J, tg, mult, t_in, ps=None):
+    """그 시각에 들어갔을 때(ps = 값의 방향이 신호와 다를 때만 — 매도하는 날 인버스 ETF 를 사는 paper/top10.py 용. 보통은 비워 둠): p 들어간 값 · r 비용 전 값 · l 10:20·12:00 의 손익(%) · e 나오는 자리(시각 차례, 맨 끝 = 종가) [시각, 값, 순수익 %, 원] · x 조건 → [e 의 번호, 자세한 값 …](안 걸린 조건은 없음). 봉이 없으면 None"""
+    D = J.D; b, s = D.days[tg], D.s if ps is None else ps; i0, end = bisect_left(b.t, t_in), bisect_left(b.t, END[tg])
     if i0 >= end: return None
     raw, m_in = float(b.o[i0]), mm(t_in); at = lambda t: min(max(bisect_left(b.t, t), i0 + 1), end)
     def pl_before(t):
