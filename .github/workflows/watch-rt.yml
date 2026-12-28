@@ -78,13 +78,17 @@ jobs:
         run: |
           python watch/master.py docs/watch/data/master.json || true
           python watch/us_master.py docs/watch/data/us_master.json || true      # 종목이 바뀌었을 때만 새로 씀(날짜만 바뀌면 그대로)
-          git diff --quiet -- docs/watch/data/master.json docs/watch/data/us_master.json && { echo "목록 그대로"; exit 0; }
+          python watch/stkf_master.py docs/watch/data/stkf.json || true         # 2026-12-28 사용자 "주식선물 종목도 추가" — 주식선물 검색 목록(종목·최근월물이 바뀌었을 때만)
+          git add -N docs/watch/data/stkf.json 2>/dev/null || true
+          git diff --quiet -- docs/watch/data/master.json docs/watch/data/us_master.json docs/watch/data/stkf.json && { echo "목록 그대로"; exit 0; }
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          cp docs/watch/data/master.json "$RUNNER_TEMP/master.json"; cp docs/watch/data/us_master.json "$RUNNER_TEMP/us_master.json"
+          cp docs/watch/data/master.json "$RUNNER_TEMP/master.json"; cp docs/watch/data/us_master.json "$RUNNER_TEMP/us_master.json"; cp docs/watch/data/stkf.json "$RUNNER_TEMP/stkf.json" 2>/dev/null || true
           # 2026-12-25 업그레이드 요청 U-1224-23: 올리지 못하면 경고 한 줄(실행 결과는 그대로 성공)
           PUSHED=0; for i in 1 2 3; do
             git fetch -q origin main && git reset -q --hard origin/main && cp "$RUNNER_TEMP/master.json" docs/watch/data/master.json && cp "$RUNNER_TEMP/us_master.json" docs/watch/data/us_master.json
-            git add docs/watch/data/master.json docs/watch/data/us_master.json; git commit -q -m "관심 100칸: 검색용 종목 목록(국내·미국) $(date +%F)" || exit 0
+            [ -f "$RUNNER_TEMP/stkf.json" ] && cp "$RUNNER_TEMP/stkf.json" docs/watch/data/stkf.json
+            git add docs/watch/data/master.json docs/watch/data/us_master.json; [ -f docs/watch/data/stkf.json ] && git add docs/watch/data/stkf.json
+            git commit -q -m "관심 100칸: 검색용 종목 목록(국내·미국·주식선물) $(date +%F)" || exit 0
             timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && PUSHED=1 && break || sleep 10
           done
           [ "$PUSHED" = 1 ] || echo "::warning::관심 100칸 검색용 종목 목록(main)을 올리지 못함(3번 시도)"

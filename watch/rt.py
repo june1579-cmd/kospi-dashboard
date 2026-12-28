@@ -178,7 +178,7 @@ def apply_cfg(cells, v):
         if c.get('k') == 's':
             if c['c'] not in st: st.append(c['c'])
             if i < TOP and c['c'] not in top: top.append(c['c'])
-        elif c.get('k') == 'x' and (c['c'] in SPECIAL or str(c['c']).startswith('U_')): sp.add(c['c'])
+        elif c.get('k') == 'x' and (c['c'] in SPECIAL or str(c['c']).startswith('U_') or is_zf(c['c'])): sp.add(c['c'])
     return apply_lists(st, top, sp, v, cells)
 
 
@@ -187,7 +187,7 @@ def apply_union(j, cells=None):
     ok = lambda c: isinstance(c, str) and 0 < len(c) <= 12
     st = [c for c in (j.get('stocks') or []) if ok(c)][:300]
     top = [c for c in (j.get('top') or []) if ok(c) and c in st][:TOP]
-    sp = {c for c in (j.get('specials') or []) if c in SPECIAL or (isinstance(c, str) and c.startswith('U_') and 2 < len(c) <= 12)}
+    sp = {c for c in (j.get('specials') or []) if c in SPECIAL or (isinstance(c, str) and c.startswith('U_') and 2 < len(c) <= 12) or is_zf(c)}     # 2026-12-28 주식선물 칸
     S.union_info = {'devs': j.get('devs'), 'over': len(j.get('over') or [])}
     lv_want([c for c in (j.get('ob') or []) if c in st][:60])       # 2026-12-14 칸 내용에 '호가 10단계'를 켠 종목
     VP['want'] = {c for c in (j.get('vp') or []) if c in st}         # 2026-12-14 칸 내용에 '매물대 표'가 보이는 종목
@@ -204,8 +204,9 @@ def apply_lists(st, top, sp, v, cells=None):
         S.cfg_v = v
         changed = (st != S.stocks or top != S.top or sp != S.specials)
         S.stocks, S.top, S.specials = st, top, sp
+        zk_ = zf_keys()
         for code in list(S.q):
-            if code not in SPECIAL and code not in st and code not in sp: S.q.pop(code, None); S.inv.pop(code, None); S.ser.pop(code, None)
+            if code not in SPECIAL and code not in st and code not in sp and code not in zk_: S.q.pop(code, None); S.inv.pop(code, None); S.ser.pop(code, None)
         if changed:
             S.ws_resync = True; S.sa_now = True
             for key in list(S.q):
@@ -227,11 +228,12 @@ def dom(key, d):
         return at_min(d, '08:45'), at_min(d, '15:45')
     if is_us(key):
         m = int(time.time() // 60); return m - 20 * 60, m
+    if is_zf(key): return at_min(d, '08:45'), at_min(d, '15:45')     # 2026-12-28 주식선물 칸(정규 거래 08:45~15:45)
     return at_min(d, '08:00'), at_min(d, '20:00')
 
 
 def wanted(key):
-    return key in S.specials or key in S.stocks
+    return key in S.specials or key in S.stocks or (is_zf(key) and key[1:] in S.stocks and key in zf_keys())     # 2026-12-28 칸 종목의 ★ 선물(주식 자세히 창 선물 줄)
 
 
 def put_pt(key, p, base=None, ts=None, ss=None):
@@ -719,6 +721,17 @@ def rest_loop(k, A, H):
                 v = do_fut_ob(k, code, 'CM' if night else 'F')
                 if v: set_ob('K200F', v['a'], v['d'], v.get('a1'), v.get('b1'), 'r', v.get('tob'))
                 S.cad['fob'] = 5 if night else 3; continue
+        # 3-2) 주식선물 칸(2026-12-28 사용자 "주식선물 종목도 추가") — 실시간(모의 ★ 칸·실전 넘겨받기)이 20초 넘게 없는 칸만 한국투자 조회(실전 키):
+        #      장중(08:45~15:46) 칸마다 15~30초(호가 합은 두 번에 한 번), 장 밖·쉬는 날은 처음 한 번 뒤 10분. 한 번에 한 건 — 다른 조회 사이에 끼움
+        zk = [c for c in sorted(sp) if is_zf(c)]
+        if zk and t - last.get('zf', 0) >= 2.0:
+            lw = trade and 8 * 60 + 45 <= m < 15 * 60 + 46
+            key = zf_rest_pick(zk, t, lw)
+            if key:
+                last['zf'] = t
+                try: zf_rest(k, key, lw, d)
+                except Exception as e: ZF['rest_bad'] += 1; log('주식선물 칸 조회 오류', key, type(e).__name__, str(e)[:60])
+                S.cad['zf'] = len(zk); continue
         # 4) 미국 — 모든 미국 칸의 값+호가를 한국투자 현재가 한 곳에서(2026-12-11: usx 1분봉과 번갈아 덮어쓰던 것 없앰 — HTS 현재가와 같은 값).
         #    2026-12-10: 야간 세션(한국 낮 11:00~18:00, 여름 10:00~17:00)에는 대체거래소(BAQ) 호가 — 그 세션 체결이 아직 없으면 값은 나스닥 쪽 마지막 체결(애프터마켓)
         #    2026-12-10 사용자 "미국 종목 추가": 칸에 넣은 미국 종목(U_ 코드) 전부 — 한 번에 6개씩 돌아가며, 한 바퀴 = 밤 5초·낮 10초(한국 08~18시),
@@ -1762,6 +1775,157 @@ def fut_snap(delta=False):
     return out
 
 
+# ───────────────────────── 주식선물 칸(2026-12-28 사용자 "주식선물 종목도 추가") ─────────────────────────
+#   고른 것: 주식선물이 있는 모든 종목 · 값은 실전 토큰 · 값·등락·시고저·거래량·호가 잔량 합 + 입출·세력·체결강도 추이 + 주식 대비 괴리 + 미결제약정·증감 ·
+#   최근월물만(만기 다음 날 다음 달물) · 주식 자세히 창에 선물 한 줄.
+#   칸 열쇠 = 'F' + 기초 종목 코드(종목 칸 'k':'x'). 실전 키 웹소켓은 낮에 지금판 수집기(reach/rt.py)가 쥐고 있어(같은 키로 둘째 접속은 거절)
+#   그 접속에 칸의 주식선물을 등록하고(reach/fxrec.py — 41칸 중 3칸은 늘 비움, 원래 받던 것이 먼저) 원문을 중계 watchzf 채널(_zr)로 넘겨받아
+#   ★ 종목 선물과 같은 계산(StkFutBoard)으로 입출·세력·체결강도를 낸다. 실전 줄이 먼저 — ★ 종목 선물을 칸에 넣었으면 실전 줄이 20초 넘게 끊길 때만
+#   이 작업 모의 접속(ZF 칸) 줄로 판·값을 이어 감(한 판에 두 길이 겹치지 않음). 칸에 없는 ★ 종목 선물은 예전처럼 모의 접속(주식 자세히 창 선물 줄).
+#   실시간이 20초 넘게 없으면(08:59 전·장 마감 뒤·실전 접속 칸이 모자람) 한국투자 조회(실전 키)로 장중 15~30초, 장 밖 10분마다.
+ZF = {'fwd': {}, 'hb': {}, 'due': {}, 'ob': {}, 'n': 0, 'last': None, 'rest_n': 0, 'rest_bad': 0}
+ZF_LIVE = 20                              # 실시간(모의 ★ 칸·실전 넘겨받기)이 이 초 넘게 없으면 조회로
+
+
+def is_zf(c):
+    """주식선물 칸 열쇠('F' + 기초 종목 코드 6자리 — 숫자·영문 대문자)"""
+    return isinstance(c, str) and len(c) == 7 and c[0] == 'F' and c[1:].isalnum() and c[1:] == c[1:].upper() and c[1].isdigit()
+
+
+def zf_cells():
+    with S.lock: return [c for c in S.specials if is_zf(c)]
+
+
+def zf_rev(d=None):
+    """그날 최근월물 선물 코드 → 칸 열쇠(주식선물 칸만)"""
+    d = d or now().date(); out = {}
+    for key in zf_cells():
+        fc_ = stkf_code(key[1:], d)
+        if fc_: out[fc_] = key
+    return out
+
+
+def zf_board(fc_, key):
+    b = FZB.get(fc_)
+    if b is None:
+        b = StkFutBoard(key[1:]); b.boot(); FZB[fc_] = b; log('주식선물 칸 입출강도 켬', key, fc_)
+    return b
+
+
+def zf_keys():
+    """판(입출강도 계산)이 있는 주식선물 열쇠 — ★ 종목 선물 + 칸에 넣은 주식선물"""
+    return {b.KEY for b in list(FZB.values())}
+
+
+def zf_quote(tr, r, key, src='w'):
+    """주식선물 원문 한 줄 → 칸 값(모의 ★ 칸·실전 넘겨받기 공통). 칸 자리는 2026-12-24 실전 기록(A11701)으로 확인:
+    H0ZFCNT0 — 1 체결 시각 · 2 현재가 · 3 부호(4·5 내림) · 4 전일 대비 · 5 등락률 · 6~8 시·고·저 · 10 누적 거래량 · 11 누적 거래대금 · 12 이론가 ·
+    13 시장 베이시스(선물 − 주식) · 18 미결제약정 · 19 미결제 증감 · 34·35 매도·매수 1호가 / H0ZFASP0 — 2 매도 1호가 · 12 매수 1호가 · 64·65 총 매도·매수 잔량"""
+    if not key or not r: return
+    t = str(r[1]) if len(r) > 1 else ''; ts = f'{t[:2]}:{t[2:4]}:{t[4:6]}' if len(t) >= 6 else None
+    if tr == 'H0ZFCNT0' and len(r) > 35:
+        p = fnum(r[2])
+        if not p or p <= 0: return
+        sg = str(r[3]).strip(); dv = fnum(r[4]); rt_ = fnum(r[5])
+        if dv is not None and sg in ('4', '5') and dv > 0: dv = -dv
+        if rt_ is not None and sg in ('4', '5') and rt_ > 0: rt_ = -rt_
+        pb = fnum(r[11])
+        setq(key, {'p': p, 'b': round(p - dv) if dv is not None else None, 'r': rt_, 'o': fnum(r[6]) or None, 'h': fnum(r[7]) or None, 'l': fnum(r[8]) or None,
+                   'v': fnum(r[10]), 'm': round(pb / 1e8, 1) if pb is not None else None, 'thp': fnum(r[12]) or None, 'bz': fnum(r[13]),
+                   'oi': fnum(r[18]), 'oid': fnum(r[19]), 'a1': fnum(r[34]) or None, 'b1': fnum(r[35]) or None, 't': ts, 'ss': 'day', 'code': r[0], 'tz': time.time()}, src)
+        with S.lock: b_ = (S.q.get(key) or {}).get('b')
+        put_pt(key, p, b_, ss='day')
+    elif tr == 'H0ZFASP0' and len(r) > 65:
+        set_ob(key, fnum(r[64]), fnum(r[65]), fnum(r[2]) or None, fnum(r[12]) or None, 'w', ts)
+        with S.lock:
+            if key in S.q: S.q[key]['tz'] = time.time()
+
+
+def on_zf(j):
+    """실전 접속(reach/rt.py · reach/fxrec.py)이 중계 watchzf 로 넘긴 주식선물 원문 {_zr: r = [[받은ms, TR, 원문], …]} · 살아 있음 {_zh}"""
+    t = j.get('type')
+    if t == '_zh':
+        ZF['hb'] = {'at': time.time(), 'live': list(j.get('live') or [])[:40], 'want': list(j.get('want') or [])[:40], 'k': j.get('k'), 'room': j.get('room'), 'why': j.get('why')}
+        return
+    if t != '_zr' or not isinstance(j.get('r'), list): return
+    tag = (j.get('job'), j.get('seq'))
+    if ZF['last'] is not None and tag[0] == ZF['last'][0] and isinstance(tag[1], int) and isinstance(ZF['last'][1], int) and tag[1] <= ZF['last'][1]: return   # 같은 글 두 번(다시 붙음)
+    ZF['last'] = tag; rev = zf_rev(); n = 0
+    for x in j['r']:
+        try: _ms, tr, body = x
+        except (TypeError, ValueError): continue
+        if tr not in ('H0ZFASP0', 'H0ZFCNT0'): continue
+        r = str(body).split('^'); fc_ = r[0] if r else ''
+        key = rev.get(fc_)                                    # 실전 접속이 먼저 — ★ 종목 선물을 칸에 넣었으면 모의 접속 줄은 이 동안 판·값에 안 씀(parse_ws)
+        if not key: continue
+        b = zf_board(fc_, key); b.on(tr, r); zf_quote(tr, r, key, 'z'); ZF['fwd'][fc_] = time.time(); n += 1
+    ZF['n'] += n; S.feeds['zf'] = time.time()
+
+
+def zf_rest_pick(keys, t, live_win):
+    """조회할 주식선물 칸 하나(실시간이 ZF_LIVE 초 넘게 없는 것 가운데 가장 오래 기다린 것) — 장중 15~30초, 장 밖은 처음 한 번 뒤 10분"""
+    stale = []
+    with S.lock:
+        for key in keys:
+            o = S.q.get(key) or {}
+            if live_win and t - o.get('tz', 0) < ZF_LIVE: continue
+            stale.append((key, bool(o.get('p'))))
+    if not stale: return None
+    best = None
+    for key, has in stale:
+        due = ZF['due'].get(key, 0.0)
+        if due <= t and (best is None or due < best[0]): best = (due, key, has)
+    if not best: return None
+    iv = max(15.0, min(30.0, 3.0 * len(stale))) if live_win else (600.0 if best[2] else 60.0)     # 값을 아직 못 받은 칸은 장 밖에도 1분 뒤 다시
+    ZF['due'][best[1]] = t + iv
+    return best[1]
+
+
+def zf_rest(k, key, live_win, d):
+    """한국투자 선물 현재가(FHMIF10000000, 시장 JF) 한 번 — 장중에는 두 번에 한 번 호가 합(FHMIF10010000)도"""
+    fc_ = stkf_code(key[1:], d)
+    if not fc_: return
+    if live_win and ZF['ob'].get(key):
+        ZF['ob'][key] = False; v = do_fut_ob(k, fc_, 'JF')
+        if v: set_ob(key, v['a'], v['d'], v.get('a1'), v.get('b1'), 'r', v.get('tob'))
+        return
+    ZF['ob'][key] = True
+    r = k.get(FQ + 'inquire-price', 'FHMIF10000000', {'FID_COND_MRKT_DIV_CODE': 'JF', 'FID_INPUT_ISCD': fc_}, tries=1); ZF['rest_n'] += 1
+    o = one(r, 'output1')
+    g = lambda *ns: next((fnum(o.get(n_)) for n_ in ns if fnum(o.get(n_)) is not None), None)
+    p = g('futs_prpr')
+    if not p: ZF['rest_bad'] += 1; return
+    sg = str(o.get('prdy_vrss_sign') or '').strip(); dv = g('futs_prdy_vrss'); rt_ = g('futs_prdy_ctrt')
+    if dv is not None and sg in ('4', '5') and dv > 0: dv = -dv
+    if rt_ is not None and sg in ('4', '5') and rt_ > 0: rt_ = -rt_
+    b = g('futs_sdpr', 'futs_prdy_clpr') or (round(p - dv) if dv is not None else None)
+    pb = g('acml_tr_pbmn')
+    setq(key, {'p': p, 'b': b, 'r': rt_ if rt_ is not None else (round((p / b - 1) * 100, 2) if b else None), 'o': g('futs_oprc') or None, 'h': g('futs_hgpr') or None,
+               'l': g('futs_lwpr') or None, 'v': g('acml_vol'), 'm': round(pb / 1e8, 1) if pb is not None else None, 'thp': g('hts_thpr') or None,
+               'bz': g('mrkt_basis'), 'oi': g('hts_otst_stpl_qty'), 'oid': g('otst_stpl_qty_icdc'), 'ss': 'day', 'code': fc_,
+               't': now().strftime('%H:%M:%S')}, 'r')
+    if live_win: put_pt(key, p, b, ss='day')
+
+
+def zf_status_safe():
+    """상태 글에 넣는 주식선물 칸 상태 — 무엇이 잘못돼도 값 글(q)은 그대로 나가게"""
+    try: return zf_status()
+    except Exception as e: return {'why': type(e).__name__}
+
+
+def zf_status():
+    """판 위 상태(실시간 41칸 칸 아래 한 줄) — 칸에 넣은 주식선물이 어디서 값을 받는지"""
+    t = time.time(); rev = zf_rev(); out = {'cells': [], 'hb': None}
+    with S.lock: q = {k_: (S.q.get(k_) or {}) for k_ in rev.values()}
+    for fc_, key in rev.items():
+        src = 'real' if t - ZF['fwd'].get(fc_, 0) < ZF_LIVE else 'mock' if fc_ in KX.get('zf', ()) else 'rest' if q[key].get('p') else 'none'
+        out['cells'].append([key, fc_, src])
+    h = ZF['hb']
+    if h: out['hb'] = {'age': round(t - h['at'], 1), 'live': len(h.get('live') or []), 'want': len(h.get('want') or []), 'room': h.get('room'), 'why': h.get('why')}
+    out['n'] = ZF['n']; out['rest'] = ZF['rest_n']; out['rest_bad'] = ZF['rest_bad']
+    return out
+
+
 class FutRec:
     """2026-12-16 사용자 "선물 입출강도" → "코스피200 선물 원자료 기록"(+ 미니·주식선물): 선물 호가·체결 원문을 받은 순서 그대로 적는다
     (낮 모의 키 H0IFASP0·H0IFCNT0·H0ZFASP0·H0ZFCNT0, 밤 실전 키 H0MFASP0·H0MFCNT0). 1초~3분 연구(xray/flowfut.py)가 같은 FutBoard 계산으로 다시 돌림.
@@ -2111,7 +2275,7 @@ SUB_SEEN = {}                                      # TR → 처음 등록 응답
 KRX_ONLY = set()                                   # ② 통합 글이 안 와서 KRX 로 바꾼 종목(이 작업 동안)
 UN_SEEN = {}                                       # 코드 → 통합 호가·체결을 처음 받은 때
 UN_WAIT = {}                                       # 코드 → (지켜보기 시작한 때, 그때 누적 거래량)
-KX = {'asp': set(), 'cnt': set(), 'xr': set()}     # 지금 KRX 로 받는 판 종목(호가 / 체결) · X-Ray 검증 등록 중인 종목 — parse_ws 가 봄
+KX = {'asp': set(), 'cnt': set(), 'xr': set(), 'zf': set()}     # 지금 KRX 로 받는 판 종목(호가 / 체결) · X-Ray 검증 등록 중인 종목 — parse_ws 가 봄 · 모의 접속 주식선물(2026-12-28 처음부터 빈 묶음)
 
 
 def nxt_load():
@@ -2250,7 +2414,7 @@ def parse_ws(msg):
             else: FB.on(tr, r); S.ws['fc'] = S.ws.get('fc', 0) + 1
         elif tr in ('H0ZFASP0', 'H0ZFCNT0'):                                   # 2026-12-16 주식선물 — 입출강도 + 원자료 기록
             FR.on(tr, r); b = FZB.get(r[0]) if r else None
-            if b: b.on(tr, r)
+            if b and time.time() - ZF['fwd'].get(r[0], 0) > ZF_LIVE: b.on(tr, r); zf_quote(tr, r, b.KEY)     # 2026-12-28 칸 선물을 실전 접속이 넘겨주는 중이면 그쪽만(겹쳐 세지 않음)
             S.ws['zf'] = S.ws.get('zf', 0) + 1
         S.ws['msgs'] = S.ws.get('msgs', 0) + 1
 
@@ -2631,7 +2795,8 @@ JOB_ID = int(time.time())
 SENT = {}                  # 열쇠 → 마지막으로 보낸 값(바뀐 칸만 _u 로 보내려고)
 SLIM = ('o', 'h', 'l', 'a1', 'b1', 'er', 'ev', 'hc', 'n', 'src')
 KEEP = ('p', 'b', 'r', 'v', 'm', 'o', 'h', 'l', 'a', 'd', 'a1', 'b1', 'obs', 'tob', 't', 'hc', 'er', 'ev', 'ss', 'code', 'fin', 'live', 'stg', 'hold', 'bs', 'up', 'dn', 'mj', 'n', 'src',
-        'gs', 'gt', 'dl', 'gf', 'bp')     # 세계 지수: 장 상태·현지 시각·늦은 분·선물{n,p,r,gs,t,dl}·금리 변화(bp)
+        'gs', 'gt', 'dl', 'gf', 'bp',     # 세계 지수: 장 상태·현지 시각·늦은 분·선물{n,p,r,gs,t,dl}·금리 변화(bp)
+        'oi', 'oid', 'bz', 'thp')          # 2026-12-28 주식선물 칸: 미결제약정·증감·시장 베이시스(선물 − 주식)·이론가
 
 
 def cq(o):
@@ -2645,7 +2810,7 @@ def status(k, A):
     f = {n: (round(time.time() - S.feeds[n], 1) if S.feeds.get(n) else None) for n in ('money', 'reach', 'night', 'usx', 'gl')}
     return {'id': JOB_ID, 'mode': A.mode, 'from': A.frm, 'until': A.until, 'calls': k.calls, 'err': k.errors, 'gap': k.gap, 'slow': time.time() < S.slow_until,
             'ws': dict(S.ws), 'feeds': f, 'cad': dict(S.cad), 'est_at': S.est_last, 'fin_at': S.fin_last, 'n': {'stocks': len(S.stocks), 'top': len(S.top), 'devs': (S.union_info or {}).get('devs'), 'over': (S.union_info or {}).get('over')}, 'sent': S.sent,
-            'fx': dict(S.fx) if S.fx else None, 'xb': XB.status()}
+            'fx': dict(S.fx) if S.fx else None, 'xb': XB.status(), 'zf': zf_status_safe()}
 
 
 def us_sched():
@@ -2897,7 +3062,7 @@ async def amain(A, k, H):
     tasks = [asyncio.create_task(publisher(k, A))] + ([] if os.environ.get('WATCH_NO_WS') else [asyncio.create_task(ws_loop(A, H)), asyncio.create_task(night_fut_loop(A, H))]) + [
              asyncio.create_task(feed('own', '/sub?ch=' + CH, lambda j: on_own(j, JOB_ID))),
              asyncio.create_task(feed('money', '/sub?ch=money', on_money)), asyncio.create_task(feed('reach', '/sub', on_default)),
-             asyncio.create_task(feed('usx', '/sub?ch=usx', on_usx))]
+             asyncio.create_task(feed('usx', '/sub?ch=usx', on_usx)), asyncio.create_task(feed('zf', '/sub?ch=watchzf', on_zf))]     # 2026-12-28 주식선물 칸(실전 접속 원문)
     n0 = now(); frm = clock(A.frm, n0); until = clock(A.until, n0) if A.until else n0 + timedelta(hours=6)
     if frm and now() < frm:
         log('시작 시각까지 준비만 함', frm.strftime('%H:%M'))
@@ -2934,7 +3099,7 @@ def main():
     if A.mode == 'day' and not A.once: nxt_load()                                                  # 2026-12-14 넥스트레이드에 없는 종목은 KRX 호가·체결로
     FB.boot()                                                                                     # 2026-12-13 선물·야간선물 입출강도
     FBm.boot()                                                                                    # 2026-12-16 미니 코스피200 선물 입출강도
-    if A.mode == 'day' and not A.once: stkf_load()                                                # 2026-12-16 주식선물 코드표
+    if not A.once: stkf_load()                                                                    # 2026-12-16 주식선물 코드표(2026-12-28 밤 토막도 — 주식선물 칸 조회)
     if not A.once: FR.open(A.out)                                                                 # 2026-12-16 선물 원자료 기록(낮·밤)
     if SAM is not None: SAM.start(out=A.out, mode=A.mode, once=A.once, xb=XB, job=JOB_ID)      # 2026-12-24 삼성전자 분석창 고리(중계 ch=samsung · --out/inv 기록) — 못 켜도 그대로 진행
     t = threading.Thread(target=rest_loop, args=(k, A, H), daemon=True); t.start()

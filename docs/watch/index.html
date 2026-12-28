@@ -255,6 +255,7 @@ dialog.wd .fig svg{position:absolute;inset:0;width:100%;height:100%}
 dialog.wd .fig.fig2{height:72px;margin:0 0 2px}dialog.wd .fig text.fo{font-size:10px;fill:var(--mut)}dialog.wd .flh{font-size:12.5px;margin:6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}dialog.wd .flh i.sw{display:inline-block;width:16px;height:0;margin:0 4px 3px 0;vertical-align:middle}@media (max-width:560px){dialog.wd .fig.fig2{height:60px}dialog.wd .flh .fd{display:none}}dialog.wd .flg{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;font-size:12.5px;margin:10px 0 0}dialog.wd .flg i.sw{display:inline-block;width:16px;height:0;margin:0 4px 3px 0;vertical-align:middle}
 dialog.wd .fig text{font-size:11px;fill:var(--mut);font-variant-numeric:tabular-nums}
 dialog.wd .tip{min-height:1.4em;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+dialog.wd .zfl{margin:2px 0 4px;font-variant-numeric:tabular-nums;line-height:1.6}dialog.wd .zfl .zfadd{width:auto;min-height:0;padding:1px 8px;font-size:12px;margin-left:4px;cursor:pointer}   /* 2026-12-28 주식선물 한 줄 */
 dialog.wd table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0 10px}
 dialog.wd th,dialog.wd td{border-bottom:1px solid var(--line);padding:6px 6px;text-align:left}
 dialog.wd td.n,dialog.wd th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -413,7 +414,22 @@ const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({'&': 
 const nf0 = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 0});
 const nf2 = new Intl.NumberFormat('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const cls = (x) => x > 0 ? 'up' : x < 0 ? 'dn' : '';
-const kindOf = (c) => !c ? null : c.k === 's' ? 's' : (SP[c.c] || {}).k || (String(c.c).startsWith('U_') ? 'u' : 's');   // U_기호 = 미국 종목(2026-12-10)
+const kindOf = (c) => !c ? null : c.k === 's' ? 's' : (SP[c.c] || {}).k || (String(c.c).startsWith('U_') ? 'u' : isZf(c.c) ? 'z' : 's');   // U_기호 = 미국 종목(2026-12-10) · F+기초 종목 = 주식선물(2026-12-28)
+// 2026-12-28 사용자 "주식선물 종목도 추가" — 고른 것: 주식선물 있는 모든 종목 · 값은 실전 토큰 · 값·등락·시고저·거래량·호가 잔량 합 + 입출·세력·체결강도 추이 + 주식 대비 괴리 + 미결제약정·증감 ·
+//   최근월물만(만기 다음 날 다음 달물) · 주식 자세히 창에 선물 한 줄. 칸 = {k:'x', c:'F'+기초 종목 코드} · 종류 'z'. 검색 목록 = data/stkf.json(한국투자 주식선물 마스터, 매일 아침)
+function isZf(c) { return typeof c === 'string' && /^F\d[0-9A-Z]{5}$/.test(c); }
+let STKF = null;        // {기초 종목 코드: [코드, 상품 코드, 이름, 최근월물]}
+async function stkfLoad() { if (STKF) return STKF; try { const j = await (await fetch('data/stkf.json', {cache: 'no-cache'})).json(); const o = {}; for (const r of j.s || []) if (Array.isArray(r) && r.length >= 3) o[r[0]] = r; STKF = o; } catch (e) { STKF = {}; } return STKF; }
+function zfThu2(y, m) { const wd = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(); return 1 + ((4 - wd + 7) % 7) + 7; }       // 그달 둘째 목요일(일)
+function zfFront(prod, d) {         // 최근월물 코드 — 수집 작업(watch/rt.py month_front)과 같은 규칙: 만기(둘째 목요일) 다음 날부터 다음 달물
+  let y = +d.slice(0, 4), m = +d.slice(5, 7); if (+d.slice(8, 10) > zfThu2(y, m)) { m += 1; if (m > 12) { m = 1; y += 1; } }
+  return `A${prod}${y % 10}${String(m).padStart(2, '0')}`;
+}
+const zfMon = (code) => /^A[0-9A-Z]{2}\d\d\d$/.test(code || '') ? `${+code.slice(4, 6)}월물` : '';
+function zfCode(key) { const o = Q[key]; if (o && o.code) return o.code; const r = STKF && STKF[String(key).slice(1)]; return r ? zfFront(r[1], vKst(vNowMs()).d) : ''; }
+function zfBasis(o) { if (!o || o.p == null || o.bz == null) return null; const sp = o.p - o.bz; return sp > 0 ? {sp, pct: o.bz / sp * 100} : null; }   // 시장 베이시스(선물 − 주식) → 주식 값·괴리 %
+const zfPct = (b) => b ? `<b class="${cls(b.pct)}">${b.pct > 0 ? '+' : ''}${b.pct.toFixed(2)}%</b>` : '—';
+const zfOi = (o) => o.oi == null ? '—' : `${fmtQ(o.oi)}${o.oid != null ? `<span class="aw">(${o.oid > 0 ? '+' : ''}${fmtQ(o.oid, 1)})</span>` : ''}`;
 // ── 이름을 누르면 네이버 증권 차트(2026-12-13 사용자 "종목명을 찍으면 다음 주식 종목 차트 open" → "네이버로 진행") ──
 // 새 탭으로 네이버페이 증권 차트(/fchart/…)를 연다 — 손가락 기기는 m.stock.naver.com, PC 는 stock.naver.com(옛 finance.naver.com 차트가 넘어가는 곳). 주소 꼴은 watch/probe10~12 시험.
 // 국내 종목·ETF = domestic/stock/코드 · 지수 = domestic/index/KOSPI·KOSDAQ·KPI200 · 선물 = domestic/index/FUT · 나스닥 = foreign/stock/기호.O
@@ -473,7 +489,7 @@ function applyCols(n) {
   const gs = document.getElementById('g-shape'); if (gs) gs.textContent = `한 줄 ${n}칸 × ${Math.ceil(NCELL / n)}줄`;   // 2026-12-10: 칸 수를 바꾸면 머리말도 맞춤
   if (g && g.children.length) layout();      // 2026-12-14 큰 칸 자리도 한 줄 칸 수에 맞춰 다시
 }
-const fmtP = (kind, p) => p == null ? '—' : kind === 's' ? nf0.format(p) : nf2.format(p);
+const fmtP = (kind, p) => p == null ? '—' : kind === 's' || kind === 'z' ? nf0.format(p) : nf2.format(p);
 const nf3 = new Intl.NumberFormat('ko-KR', {minimumFractionDigits: 3, maximumFractionDigits: 3});
 const fmtG = (key, p) => { if (p == null || !isFinite(p)) return '—'; const u = (SP[key] || {}).u; return u === '$' ? '$' + nf2.format(p) : u === '%' ? nf3.format(p) + '%' : nf2.format(p); };   // 세계 지수 값
 const GST = {open: '열림', pre: '장 전', post: '장 뒤', closed: '닫힘', unk: '상태 확인 불가'};
@@ -535,7 +551,7 @@ for (let i = 0; i < NCELL; i++) {
 const SPAN_MAX = 10, SHOW_ALL = 'coitpm';
 const SHOW_NM = {c: '큰 오늘 흐름 차트', o: '호가 10단계 표', t: '입출강도·세력강도 추이', i: '투자자 수급·외국계 창구', p: '세력 매수 가격', m: '매물대 표(실제 거래가격별)'};
 const spanOf = (c, k) => { const v = c ? +c[k] : 1; return Number.isInteger(v) && v >= 2 && v <= SPAN_MAX ? v : 1; };
-const showOk = (c) => { const kind = kindOf(c); return kind === 's' ? SHOW_ALL : kind === 'f' && c.c === 'K200F' ? 'ct' : kind === 'v' || kind === 'g' || !kind ? '' : 'c'; };   // 그 칸 종류에서 고를 수 있는 내용
+const showOk = (c) => { const kind = kindOf(c); return kind === 's' ? SHOW_ALL : (kind === 'f' && c.c === 'K200F') || kind === 'z' ? 'ct' : kind === 'v' || kind === 'g' || !kind ? '' : 'c'; };   // 그 칸 종류에서 고를 수 있는 내용
 const showAuto = (c) => { const a = spanOf(c, 'w') * spanOf(c, 'h'); return a >= 9 ? 'coitpm' : a >= 6 ? 'cotpm' : a >= 4 ? 'co' : a >= 2 ? 'c' : ''; };   // 중계 obShown·vpShown 과 같은 규칙(넓이 4칸부터 호가 10단계, 6칸부터 매물대 표)
 const showSet = (c) => !!c && typeof c.s === 'string' && /^(-|[coitpm]{1,6})$/.test(c.s);
 function showOf(c) { if (!c) return ''; const s = showSet(c) ? c.s : showAuto(c), ok = showOk(c); return [...SHOW_ALL].filter((x) => s.includes(x) && ok.includes(x)).join(''); }
@@ -589,7 +605,7 @@ function mount0(i) {
     drawn[i] = 0; upd(i); alBadge(i);
     return;
   }
-  const cd = kind === 's' ? c.c : kind === 'f' ? '' : kind === 'u' ? (String(c.c).startsWith('U_') && nm !== usSym(c.c) ? usSym(c.c) : '') : '';   // 미국 종목은 기호(예 AAPL, 이름이 기호면 생략)
+  const cd = kind === 's' ? c.c : kind === 'z' ? zfCode(c.c) : kind === 'f' ? '' : kind === 'u' ? (String(c.c).startsWith('U_') && nm !== usSym(c.c) ? usSym(c.c) : '') : '';   // 미국 종목은 기호(예 AAPL, 이름이 기호면 생략) · 주식선물은 최근월물 코드
   el.innerHTML = `${x}<div class="h">${nvName(c, `${esc(nm)}`, nm)}${cd ? `<span class="cd">${esc(cd)}</span>` : ''}<span class="bd" data-f="bd" hidden></span><span class="alb" data-f="alb" hidden></span></div>
 <div class="pr"><span class="px" data-f="px">—</span><span class="rt" data-f="rt">—</span></div>
 <svg class="sp" data-f="sp" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -652,6 +668,8 @@ function renderRtp() {
   lines.push(`<div class="nl"><b>호가·체결 실시간 수집 목록 ${lst.length}종목 · ${un.reduce((a, r) => a + r[3], 0) + on('UC').reduce((a, r) => a + r[3], 0)}칸</b>${lst.length ? lst.map((r) => `<span class="nm-on${r[2] === 'on' ? '' : ' wait'}">${nm(r[1])}${tag(r)}</span>`).join(' · ') : '<span class="mut">없음 — [관리]에서 종목을 넣으세요</span>'}</div>`);
   if (on('IF').length) lines.push(`<div class="nl"><b>선물 호가${on('FC').length ? '·체결' : ''} ${on('IF').length + on('FC').length}칸</b>코스피200 선물</div>`);
   if (on('MF').length || on('ZF').length) lines.push(`<div class="nl"><b>선물 입출강도 연구(호가·체결 기록) ${on('MF').reduce((a, r) => a + r[3], 0) + on('ZF').reduce((a, r) => a + r[3], 0)}칸</b>${[...on('MF').map(() => '<span class="nm-on">미니 코스피200 선물</span>'), ...on('ZF').map((r) => `<span class="nm-on">${nm(r[1])} 주식선물</span>`)].join(' · ')}</div>`);
+  { const zc = ((ST && ST.zf) || {}).cells || [], hb = ((ST && ST.zf) || {}).hb;       // 2026-12-28 주식선물 칸 — 받는 길(모의 ★ 칸 · 실전 키 실시간 · 조회)
+    if (zc.length) lines.push(`<div class="nl"><b>주식선물 칸 ${zc.length}종목</b>${zc.map((c) => `<span class="nm-on${c[2] === 'none' ? ' wait' : ''}">${esc(rtName(c[0]))}<span class="mut">(${({mock: '모의 실시간', real: '실전 실시간', rest: '조회', none: '값 없음'})[c[2]] || esc(c[2])})</span></span>`).join(' · ')}${hb ? `<span class="mut"> · 실전 접속 주식선물 ${hb.live}종목${hb.room != null ? ` · 남는 자리 ${Math.max(0, hb.room - hb.live)}종목` : ''}${hb.why ? ' · ' + esc(hb.why) : ''}</span>` : ''}</div>`); }
   if (on('XR').length) lines.push(`<div class="nl"><b>X-Ray 검증(KRX 호가·체결) ${on('XR').length}종목 · ${on('XR').length * 2}칸</b>${on('XR').map((r) => `<span class="nm-on">${nm(r[1])}</span>`).join(' · ')}</div>`);
   if (on('OT').length) lines.push(`<div class="nl"><b>KRX 시간외 호가·체결(기록, 15:40~18:00) ${on('OT').length}종목 · ${on('OT').length * 2}칸</b>${on('OT').map((r) => `<span class="nm-on">${nm(r[1])}</span>`).join(' · ')}</div>`);
   const wait = pl.filter((r) => r[2] !== 'on' && r[0] !== 'UN' && !(r[0] === 'UC' && rtNow('UN', r[1]) !== 'on'));
@@ -785,6 +803,7 @@ function ivLine(kind, key) {
     const c = m.ct; return `외 <b class="${cls(c['외국인'])}">${fmtQ(c['외국인'], 1)}</b> 기 <b class="${cls(c['기관 합계'])}">${fmtQ(c['기관 합계'], 1)}</b> 개 <b class="${cls(c['개인'])}">${fmtQ(c['개인'], 1)}</b> 계약`;
   }
   if (kind === 'i') return '투자자 — (코스피200 지수는 시장 투자자별 없음)';
+  if (kind === 'z') { const o = Q[key] || {}, b = zfBasis(o); return o.p == null ? '괴리·미결제 —' : `<span class="aw">주식 대비 </span>괴리 ${zfPct(b)} · 미결 ${zfOi(o)}`; }   // 2026-12-28 주식선물 칸
   if (kind === 'u' && ADR[key]) { const x = adrCalc(key); return x.why ? `본주 환산 — ${x.why}` : `<span class="aw">본주 대비 </span><span class="an">본주 </span><b class="${cls(x.pr)}">${x.pr >= 0 ? '+' : ''}${x.pr.toFixed(1)}%</b><span class="aw"> · 환산 ${nf0.format(x.w)}원</span>`; }
   return '투자자별 공개 없음';
 }
@@ -798,11 +817,12 @@ function upd(i) {
   px.textContent = fmtP(kind, o.p); rt.textContent = fmtR(o.r); rt.className = 'rt ' + cls(o.r); px.className = 'px ' + cls(o.r);
   const bd = f(el, 'bd');
   if (kind === 'f') { bd.hidden = false; bd.textContent = o.ss === 'night' ? '야간' : '주간'; }
+  else if (kind === 'z') { const mo = zfMon(zfCode(key)); bd.hidden = !mo; bd.textContent = mo; bd.title = '주식선물 최근월물(만기 다음 날 다음 달물)'; }
   else if (kind === 'u') { bd.hidden = !o.stg; bd.textContent = o.stg || ''; }
   else if (kind === 's' && o.hc && o.hc !== '0' && o.ev > 0) { bd.hidden = false; bd.textContent = '예상 ' + fmtR(o.er); }
   else bd.hidden = true;
   const ob = obParts(o), obEl = f(el, 'ob'), obn = f(el, 'obn');
-  const futX = kind === 'f' && key === 'K200F' && XF.K200F && XF.K200F.fl != null && !XF.K200F.old;   // 2026-12-13 사용자 "선물,야간선물 입출강도를 만들어" — 값이 있을 때만 입출강도, 없으면 호가 합
+  const futX = (kind === 'f' && key === 'K200F' && XF.K200F && XF.K200F.fl != null && !XF.K200F.old) || (kind === 'z' && XF[key] && XF[key].fl != null && !XF[key].old);   // 2026-12-13 사용자 "선물,야간선물 입출강도를 만들어" — 값이 있을 때만 입출강도, 없으면 호가 합 · 2026-12-28 주식선물 칸도
   if (kind === 's' || futX) {           // 2026-12-13 사용자 "메인 판에 표시에서 호가 10단계 잔량 합을 입출 강도와 교체" — 종목 칸은 입출강도
     const xs = xfState(key), b0 = obEl.children[0], b1 = obEl.children[1];
     if (xs.v != null) {
@@ -817,7 +837,7 @@ function upd(i) {
   f(el, 'iv').innerHTML = ivLine(kind, key);
   const age = RECV[key] ? (Date.now() - RECV[key]) / 1000 : (o.age != null ? o.age + (qAt ? (Date.now() - qAt) / 1000 : 0) : null);
   f(el, 'tm').innerHTML = `<span class="fz${age != null && age < 20 ? ' on' : ''}"></span>${esc(o.t || o.tob || '—')}`;
-  f(el, 'ts').textContent = kind === 's' && o.v != null ? '거래 ' + fmtQ(o.v) : kind === 'i' && o.m != null ? '대금 ' + fmtQ(o.m * 1e8) : '';
+  f(el, 'ts').textContent = (kind === 's' || kind === 'z') && o.v != null ? '거래 ' + fmtQ(o.v) + (kind === 'z' ? '계약' : '') : kind === 'i' && o.m != null ? '대금 ' + fmtQ(o.m * 1e8) : '';
   updBlocks(i);
   const now = Date.now(); if (now - (drawn[i] || 0) > 1500) { drawn[i] = now; spark(f(el, 'sp'), key); }
 }
@@ -1953,6 +1973,7 @@ const SP_LIST = Object.entries(SP).map(([c, v]) => ({k: 'x', c, n: v.n, al: v.al
 async function openAdd(i) {
   addIdx = i; $('da-sub').textContent = `${i + 1}번 칸`; $('da-q').value = ''; renderRes(''); $('d-add').showModal(); setTimeout(() => $('da-q').focus(), 60);
   loadUS();
+  if (!STKF) stkfLoad().then(() => { if ($('d-add').open) renderRes($('da-q').value); });      // 2026-12-28 주식선물 검색 목록
   if (!MASTER) { try { const r = await fetch('data/master.json', {cache: 'force-cache'}); const j = await r.json(); MASTER = j.s || []; MASTER_N = MASTER.map((s) => norm(s[1])); renderRes($('da-q').value); } catch (e) { MASTER = []; MASTER_N = []; renderRes($('da-q').value); } }
 }
 const KIND_ORD = {'주식': 0, '리츠': 1, 'ETF': 2};
@@ -1983,6 +2004,18 @@ function renderRes(q) {
     head = `<li class="mut sm" style="padding:4px 4px 6px">검색어 ‘${esc(String(q).trim())}’ — ${all.length ? `들어간 종목 <b>${all.length}개</b> 모두${parts ? `(${parts})` : ''}` : '들어간 종목이 없습니다'}${words.length > 1 ? ' · 낱말이 모두 들어간 것' : ''}</li>`;
   }
   else if (n && !MASTER) head = '<li class="mut sm" style="padding:6px 4px">종목 목록 읽는 중…</li>';
+  // 2026-12-28 사용자 "주식선물 종목도 추가" — 주식선물 있는 모든 종목(최근월물). 종목 이름·코드로, '선물'을 함께 쓰면 주식선물을 맨 앞에('선물'만 쓰면 주식선물 전부)
+  if (n && STKF) {
+    const q0 = String(q).trim(), fq = q0.replace(/주식\s*선물|선물/g, ' ').trim(), fwant = fq !== q0, fn = norm(fq), fw = fq.toLowerCase().split(/\s+/).filter(Boolean);
+    const ex = [], st = [], co = [];
+    for (const r of Object.values(STKF)) { const nm = norm(r[2]), cd = String(r[0]).toLowerCase();
+      if (!fn) { if (fwant) co.push(r); continue; }
+      if (nm === fn || cd === fn) ex.push(r); else if (nm.startsWith(fn) || cd.startsWith(fn)) st.push(r); else if (fw.every((w) => nm.includes(w))) co.push(r); }
+    const by = (a, b) => String(a[2]).localeCompare(String(b[2]), 'ko'), td = vKst(vNowMs()).d;
+    const fut = [...ex.sort(by), ...st.sort(by), ...co.sort(by)].map((r) => { const fc = zfFront(r[1], td); return {k: 'x', c: 'F' + r[0], n: r[2] + ' 선물', show: r[2] + ' 주식선물', tag: `주식선물 ${zfMon(fc)} · ${fc} · 기초 ${r[0]} · 실전 키 실시간`}; });
+    if (fut.length) { if (fwant) { const at = out.findIndex((x) => x.k === 's'); out.splice(at < 0 ? out.length : at, 0, ...fut); } else out.push(...fut);
+      head += `<li class="mut sm" style="padding:2px 4px 6px">주식선물 <b>${fut.length}개</b> — 최근월물(만기 다음 날 다음 달물) · 실전 키 실시간(41칸 중 3칸은 늘 비우고 남는 자리로, 넘치면 15~30초 조회)</li>`; }
+  }
   if (n && USM) {                 // 미국 — 기호가 똑같은 것 → 기호로 시작 → 이름에 낱말이 모두 들어간 것, 같은 무리 안에서 주식 → ADR → ETF → ETN, 그다음 기호순
     const ex = [], st = [], co = [], have = new Set(out.map((s) => s.c));
     for (let i = 0; i < USM.length; i++) { const l = USM_L[i]; if (l === n) ex.push(USM[i]); else if (l.startsWith(n)) st.push(USM[i]); else if (hasAll(USM_N[i])) co.push(USM[i]); }
@@ -2082,6 +2115,41 @@ function xfDetail(key, o) {
   h += `<tr><th>하루 평균 거래대금</th><td class="n" style="white-space:normal">${x.adv ? `${xsWon(x.adv)} <span class="mut">(전 한 달 ${x.an}일 · ${x.am === 'UN' ? '통합' : 'KRX'})</span>` : '— 받는 중(실시간 체결 등록 종목만, 하루 한 번)'}</td></tr>`;
   h += `<tr><th>자료 상태</th><td class="n">체결 맞춤 ${xrPct(x.ok)} · 미분석 ${xrPct(x.u)} · 다시 맞춤 ${nf0.format(x.rs || 0)}번</td></tr></table>`;
   return h + `<p class="mut sm">${esc(x.t)} 기준 · 1초마다 · 한국투자 실시간 통합 호가·체결(KRX+넥스트레이드)로 주문 덩어리 계산(xray/analyze.py) · 동시호가·장 사이에는 세지 않음(넥스트레이드 시간외는 셈). 키움 화면 숫자와 똑같지 않은 추정치 · 투자 권유 아님.</p>` + fhHTML(key, null);
+}
+// ── 주식선물(2026-12-28 사용자 "주식선물 종목도 추가") — 자세히 창 ──
+const ZF_SRC = {mock: '모의 키 실시간(★ 종목 선물)', real: '실전 키 실시간', rest: '조회(실전 키 — 장중 15~30초, 장 밖 10분)', none: '아직 값 없음'};
+function zfSrc(key) { const z = (ST && ST.zf) || {}, c = (z.cells || []).find((x) => x[0] === key); if (c) return c[2]; const o = Q[key] || {}; return o.src === 'z' ? 'real' : o.src === 'w' ? 'mock' : o.src === 'r' ? 'rest' : null; }
+function zfName(u) { return (STKF && STKF[u] && STKF[u][2]) || (MNAME && MNAME[u]) || ((cells.find((x) => x && x.c === u) || {}).n) || u; }
+function zfSub(key) { const u = String(key).slice(1), code = zfCode(key); return `주식선물 ${zfMon(code)}${code ? ' ' + code : ''} · 기초 ${zfName(u)} ${u} · 1계약 = 10주`; }
+function zfDetLine(key, o) {
+  const u = String(key).slice(1), b = zfBasis(o), so = Q[u] || {}, src = zfSrc(key);
+  const oi = o.oi == null ? '—' : `${fmtQ(o.oi)}계약${o.oid != null ? ` (전일 대비 <b class="${cls(o.oid)}">${o.oid > 0 ? '+' : ''}${fmtQ(o.oid, 1)}</b>)` : ''}`;
+  return `<div class="mut sm">미결제약정 ${oi} · 주식 ${b ? nf0.format(Math.round(b.sp)) : '—'} 대비 괴리 ${zfPct(b)}${o.bz != null ? ` (${o.bz > 0 ? '+' : ''}${nf0.format(o.bz)}원)` : ''}${o.thp ? ` · 이론가 ${nf0.format(Math.round(o.thp))}` : ''}${src ? ` · 받는 길 ${esc(ZF_SRC[src] || src)}` : ''}${so.p != null ? `<br>${esc(zfName(u))} 칸 지금 값 ${nf0.format(so.p)}${so.t ? ' (' + esc(so.t) + ')' : ''} — 괴리는 선물이 체결된 때의 주식 값(시장 베이시스)으로 셈` : ''}</div>`;
+}
+function zfStockLine(u) {         // 주식 자세히 창의 그 종목 주식선물 한 줄(주식선물이 없는 종목은 없음)
+  if (!STKF || !STKF[u]) return '';
+  const key = 'F' + u, o = Q[key] || {}, code = zfCode(key), x = XF[key];
+  if (o.p == null) return `<div class="sm zfl"><span class="mut">주식선물 ${zfMon(code)}${code ? ' ' + code : ''} — 값 없음${STATIC ? '' : ' · 선물 칸을 넣으면 실전 키로 받습니다'}</span>${STATIC ? '' : ` <button type="button" class="zfadd" data-zfadd="${esc(u)}">선물 칸 넣기</button>`}</div>`;
+  const b = zfBasis(o), xs = x && !x.old ? [['입출', x.fl], ['세력', x.f], ['체결', x.tr]].filter((v) => v[1] != null).map(([n, v]) => `${n} <b class="${v > 0.5 ? 'up' : v < 0.5 ? 'dn' : ''}">${Math.round(v * 100)}%</b>`).join(' · ') : '';
+  return `<div class="sm zfl">주식선물 ${zfMon(code)} <b class="${cls(o.r)}">${fmtP('z', o.p)}</b> <span class="${cls(o.r)}">${fmtR(o.r)}</span> · 괴리 ${zfPct(b)} · 미결 ${zfOi(o)}${xs ? ` · ${xs}` : ''}<span class="mut"> · ${esc(o.t || o.tob || '')}</span></div>`;
+}
+async function zfAdd(u) {
+  if (STATIC || !u) return; const key = 'F' + u;
+  if (cells.some((x) => x && x.c === key)) { showErr('그 주식선물은 이미 칸에 있습니다'); return; }
+  const i = cells.findIndex((x) => !x); if (i < 0) { showErr('빈칸이 없습니다 — 칸을 하나 비운 뒤 넣으세요'); return; }
+  const next = cells.slice(), nm = zfName(u); next[i] = {k: 'x', c: key, n: nm + ' 선물', m: ''};
+  await save(next, `${i + 1}번에 ${nm} 선물 넣음`);
+}
+function zfXfDetail(key) {
+  const x = XF[key], src = zfSrc(key);
+  let h = `<h3>입출강도 — 주식선물 세력 주문 흐름<span class="xbadge">${esc(ZF_SRC[src] || '받는 길 확인 중')}</span></h3>`;
+  if (!x || x.old) return h + `<p class="mut sm">지금 값 없음 — ${src === 'rest' ? '실전 접속 자리가 모자라거나(41칸 중 3칸은 늘 비움) 연속 매매(08:59~15:46) 밖이라 조회 값만 — 입출·세력·체결강도는 실시간 호가·체결로만 셉니다' : STATIC ? '저장값에는 지금 흐름 값이 없음' : '실시간(08:59~15:46)이 들어오면 1초마다 셉니다'}.</p>`;
+  const ctr = (v) => v == null ? '—' : nf0.format(Math.round(v)) + '계약';
+  h += `<table>${xrBar('입출강도', x.fl, `${x.n}호가 안 · 최근 5분 세력 매수 ${x.nb || 0}회·매도 ${x.ns || 0}회`)}${xrBar('세력강도', x.f, `${x.n}호가 안 지금 깔린 세력 주문 — 매수 ${ctr(x.sb)} · 매도 ${ctr(x.sa)}`)}${xrBar('체결강도', x.tr, `최근 5분 매수 체결 비율 · 오늘 누적 ${xrPct(x.tc)}`)}</table>`;
+  h += `<table><tr><th style="white-space:nowrap">세력 기준</th><td class="n" style="white-space:normal">주문 1건 ${x.thq != null ? nf0.format(x.thq) + '계약' : '—'} 이상${x.th ? ` (≈ ${xsWon(x.th)})` : ''}<div class="mut sm">${x.m === 'a' || !x.m ? `오늘 나눠 본 진입 ${nf0.format(x.ne || 0)}건 중 금액 상위 1%(200건 전에는 값 없음)` : esc(xsDesc(x))} · ${x.n}호가 안 · 1계약 = 주식 10주</div></td></tr>`;
+  if (x.cnt && x.cnt[0]) h += `<tr><th style="white-space:nowrap">호가 건수</th><td class="n" style="white-space:normal">매도 1~${x.cnt[0].length}호가 ${x.cnt[0].map((v) => v == null ? '—' : nf0.format(v)).join(' · ')}<br>매수 1~${x.cnt[1].length}호가 ${x.cnt[1].map((v) => v == null ? '—' : nf0.format(v)).join(' · ')}</td></tr>`;
+  h += `<tr><th style="white-space:nowrap">자료 상태</th><td class="n" style="white-space:normal">${esc(ZF_SRC[src] || '—')} · 체결 맞춤 ${xrPct(x.ok)} · 미분석 ${xrPct(x.u)} · 다시 맞춤 ${nf0.format(x.rs || 0)}번</td></tr></table>`;
+  return h + `<p class="mut sm">${esc(x.t)} 기준 · 1초마다 · 한국투자 실시간 주식선물 호가(10단계)·체결로 ★ 종목 선물과 같은 덩어리 계산</p>`;
 }
 function futXfDetail() {       // 2026-12-13 사용자 "선물,야간선물 입출강도를 만들어"
   const x = XF.K200F, nf = (ST && ST.ws && ST.ws.nf) || {}, fc = rtNow('FC', 'K200F');
@@ -2187,7 +2255,7 @@ function renderDetail(full) {
   const kind = kindOf(c), key = c.c, o = Q[key] || {}, nm = (c.k === 'x' && SP[key] && SP[key].n) || c.n || key;
   bigDet(kind, key, o, full);
   $('dt-h').textContent = nm; nvDetLink();
-  $('dt-sub').textContent = `${i + 1}번 칸 · ${kind === 's' ? key + (c.m ? (c.m === 'K' ? ' · 코스피' : ' · 코스닥') : '') : kind === 'v' ? '통합 결론 판' : kind === 'g' ? '세계 지수 · ' + ((SP[key] || {}).g || '') : kind === 'i' ? '지수' : kind === 'f' ? '코스피200 선물 ' + (o.ss === 'night' ? '야간' : '주간') + (o.code ? ' · ' + o.code : '') : String(key).startsWith('U_') ? `미국 ${US_X[c.m] || ''} · ${usSym(key)}` : '미국'}${o.t ? ' · ' + o.t : ''}`;
+  $('dt-sub').textContent = `${i + 1}번 칸 · ${kind === 's' ? key + (c.m ? (c.m === 'K' ? ' · 코스피' : ' · 코스닥') : '') : kind === 'v' ? '통합 결론 판' : kind === 'g' ? '세계 지수 · ' + ((SP[key] || {}).g || '') : kind === 'i' ? '지수' : kind === 'z' ? zfSub(key) : kind === 'f' ? '코스피200 선물 ' + (o.ss === 'night' ? '야간' : '주간') + (o.code ? ' · ' + o.code : '') : String(key).startsWith('U_') ? `미국 ${US_X[c.m] || ''} · ${usSym(key)}` : '미국'}${o.t ? ' · ' + o.t : ''}`;
   if (kind === 'v') {
     if (full) $('dt-body2').innerHTML = '';
     if (full) $('dt-body').innerHTML = `<div class="big" id="vd-big"></div><div class="ob vbar" id="vd-bar" style="height:8px;margin:4px 0 8px"><i class="u" style="width:50%"></i><i class="d" style="width:50%"></i></div>
@@ -2199,9 +2267,10 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
   if (!full && Date.now() - detDrawn < 900) return; detDrawn = Date.now();
   if (kind === 'g') { $('dt-body').innerHTML = glDetail(key, o); $('dt-body2').innerHTML = ''; return; }
   const ob = obParts(o), v = INV[key] || {};
-  let h = `<div class="big"><b class="${cls(o.r)}">${fmtP(kind, o.p)}</b><span class="${cls(o.r)}">${fmtR(o.r)}</span><span class="mut sm">기준 ${fmtP(kind, o.b)}${o.bs === 'kis' ? '(한국투자 기준가)' : ''}</span></div>`;
+  let h = `<div class="big"><b class="${cls(o.r)}">${fmtP(kind, o.p)}</b><span class="${cls(o.r)}">${fmtR(o.r)}</span><span class="mut sm">기준 ${fmtP(kind, o.b)}${o.bs === 'kis' ? '(한국투자 기준가)' : kind === 'z' ? '(전일 정산가)' : ''}</span></div>`;
   const pz = (v) => v ? fmtP(kind, v) : '—';   // 2026-12-17 정규장 시가 전(장전 시간외만 체결)엔 시·고·저가 0 으로 와서 '—'
-  h += `<div class="mut sm">시 ${pz(o.o)} · 고 ${pz(o.h)} · 저 ${pz(o.l)}${o.v != null ? ' · 거래량 ' + fmtQ(o.v) : ''}${o.m != null ? ' · 거래대금 ' + nf0.format(o.m) + '억' : ''}${o.up != null ? ` · 오른 종목 ${nf0.format(o.up)} · 내린 종목 ${nf0.format(o.dn)}` : ''}${o.stg ? ' · ' + esc(o.stg) : ''}${kind === 'u' && USSN && USSN.win ? ` <span class="mut">(${o.stg && String(o.stg).startsWith(USSN.nm || '-') ? '' : esc(USSN.nm || '') + ' '}${esc(USSN.win)}${USSN.nx ? ' · 다음 ' + esc(USSN.nx) : ''} · 한국투자 기준)</span>` : ''}</div>`;
+  h += `<div class="mut sm">시 ${pz(o.o)} · 고 ${pz(o.h)} · 저 ${pz(o.l)}${o.v != null ? ' · 거래량 ' + fmtQ(o.v) + (kind === 'z' ? '계약' : '') : ''}${o.m != null ? ' · 거래대금 ' + nf0.format(o.m) + '억' : ''}${o.up != null ? ` · 오른 종목 ${nf0.format(o.up)} · 내린 종목 ${nf0.format(o.dn)}` : ''}${o.stg ? ' · ' + esc(o.stg) : ''}${kind === 'u' && USSN && USSN.win ? ` <span class="mut">(${o.stg && String(o.stg).startsWith(USSN.nm || '-') ? '' : esc(USSN.nm || '') + ' '}${esc(USSN.win)}${USSN.nx ? ' · 다음 ' + esc(USSN.nx) : ''} · 한국투자 기준)</span>` : ''}</div>`;
+  if (kind === 'z') h += zfDetLine(key, o);         // 2026-12-28 주식선물 — 미결제·주식 대비 괴리·이론가·받는 길
   const VWd = kind === 's' ? vpView(key) : null, PV = !!(VWd && !VWd.liveOnly), PSd = PV ? vpSeries(key, VWd) : null;
   if (PV) {            // 2026-12-16 "날짜별로 정보를 전부 변경" — 고른 날짜(기간)의 종가·등락·시고저·거래량으로 머리 값을 바꿈
     const a = VWd.a || {}, vol = (a.v || []).reduce((x, y) => x + y, 0), amt = (a.p || []).reduce((x, p_, j) => x + p_ * a.v[j], 0), one = VWd.sel.length === 1, st = PSd && PSd.stat, dn = (d) => one ? '' : ` ${vMd(d)}`;
@@ -2209,13 +2278,15 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
 <div class="mut sm">시 ${fmtP(kind, st.open)} · 고 ${fmtP(kind, st.hi)}${dn(st.hiD)} · 저 ${fmtP(kind, st.lo)}${dn(st.loD)}${vol ? ` · 센 거래량 ${fmtQ(vol)} · 센 거래대금 ${vpWon(amt)}` : ''}</div>`
       : `<div class="big"><b>—</b><span class="mut sm">${VWd.lab} — 이 날짜의 가격 선 기록이 없어 값은 확인 불가${vol ? ` · 센 거래량 ${fmtQ(vol)} · 센 거래대금 ${vpWon(amt)}` : ''}</span></div>`;
   }
+  if (kind === 's' && !PV) h += zfStockLine(key);   // 2026-12-28 사용자 "주식 자세히 창에 선물 한 줄 추가"
   const FSRC = flowSrc(key, kind, VWd, PV);     // 2026-12-17 입출·세력·체결강도 그래프 — 오늘 하루 = 실시간, 2026-12-18 지난 하루 = 그날 기록(여러 날은 없음)
   h += `<div class="fig" id="dt-fig"><svg id="dt-svg" aria-label="${esc(nm)} ${PV ? VWd.lab : '오늘'} 선"></svg></div><div class="tip" id="dt-tip">그래프를 누르거나 훑으면 그 시각 값이 보입니다.</div>${FSRC ? flowHTML(key, FSRC) : ''}${kind === 's' ? vpSumHTML(key) : ''}<!--top-->`;
-  h += `<h3>호가 ${kind === 'f' ? '5' : '10'}단계 잔량 합${kind === 'i' ? ' — 시장 전체' : ''}</h3>`;
+  h += `<h3>호가 ${kind === 'f' || (kind === 'z' && o.obs !== 'w') ? '5' : '10'}단계 잔량 합${kind === 'i' ? ' — 시장 전체' : ''}</h3>`;
   if (ob) h += `<div class="obbar"><i style="background:var(--dn);width:${100 - ob.pb}%"></i><i style="background:var(--up);width:${ob.pb}%"></i></div><table><tr><th>매도 잔량 합</th><td class="n dn">${nf0.format(ob.a)}</td><th>매수 잔량 합</th><td class="n up">${nf0.format(ob.d)}</td></tr><tr><th>매수 − 매도</th><td class="n ${cls(ob.d - ob.a)}">${(ob.d - ob.a > 0 ? '+' : '') + nf0.format(ob.d - ob.a)}</td><th>매수 비중</th><td class="n">${ob.pb.toFixed(1)}%</td></tr><tr><th>1호가</th><td class="n">${o.a1 != null ? fmtP(kind, o.a1) + ' / ' + fmtP(kind, o.b1) : '—'}</td><th>받은 길</th><td class="n">${o.obs === 'w' ? '실시간(바뀔 때마다)' : '조회'}${o.tob ? ' · ' + esc(o.tob) : ''}</td></tr></table>`;
   else h += `<p class="mut sm">${kind === 'i' && key === 'K200' ? '지수는 호가가 없습니다(코스피·코스닥 칸에는 시장 전체 호가 잔량이 보입니다).' : kind === 'u' && !o.a ? '미국 호가는 한국투자 해외 호가에서 받습니다 — 아직 받지 못했습니다.' : '확인 불가 — 아직 받지 못했습니다.'}</p>`;
   if (kind === 's') h += xfDetail(key, o) + '<!--xs-->';      // <!--xs--> 자리에 세력 기준·입출강도 알림(dt-xs)이 옴 · 2026-12-17 X-Ray 칸 지움
-  else if (kind === 'f' && key === 'K200F') h += futXfDetail() + '<!--xs-->';      // 2026-12-13 선물·야간선물 입출강도 — 아래에 세력 기준·알림(종목 칸과 같음)
+  else if (kind === 'f' && key === 'K200F') h += futXfDetail() + '<!--xs-->';
+  else if (kind === 'z') h += zfXfDetail(key);                // 2026-12-28 주식선물 칸 — 입출·세력·체결강도(★ 선물과 같은 계산)      // 2026-12-13 선물·야간선물 입출강도 — 아래에 세력 기준·알림(종목 칸과 같음)
   h += `<h3>투자자별</h3>`;
   if (kind === 's') {
     const r = (a, q, e, t) => `<tr><td>${a}</td><td class="n ${cls(q)}">${fmtQ(q, 1)}</td><td class="n ${cls(e)}">${e == null ? '—' : fmtE(e)}</td><td class="n mut">${esc(t || '')}</td></tr>`;
@@ -2231,7 +2302,7 @@ ${STATIC ? '' : '<p class="sm"><a href="../verdict/" target="_blank" rel="noopen
   } else if (kind === 'f' && o.ss !== 'night' && MK.K200F && MK.K200F.ct) {
     const m = MK.K200F; const rr = (n, kk) => `<tr><td>${n}</td><td class="n ${cls(m.ct[kk])}">${(m.ct[kk] > 0 ? '+' : '') + nf0.format(m.ct[kk] || 0)}</td><td class="n ${cls((m.eok || {})[kk])}">${fmtE((m.eok || {})[kk])}</td></tr>`;
     h += `<table><thead><tr><th>구분</th><th class="n">순매수(계약)</th><th class="n">금액</th></tr></thead><tbody>${rr('외국인', '외국인')}${rr('기관 합계', '기관 합계')}${rr('개인', '개인')}</tbody></table><p class="mut sm">${esc(m.t || '')} 기준 · 돈의 흐름 실시간 값</p>`;
-  } else h += `<p class="mut sm">${kind === 'u' ? '미국은 투자자별 실시간 자료가 공개되지 않습니다.' : kind === 'f' ? '야간 선물은 투자자별 실시간 자료가 없습니다.' : '확인 불가'}</p>`;
+  } else h += `<p class="mut sm">${kind === 'u' ? '미국은 투자자별 실시간 자료가 공개되지 않습니다.' : kind === 'f' ? '야간 선물은 투자자별 실시간 자료가 없습니다.' : kind === 'z' ? '주식선물은 투자자별 실시간 자료가 공개되지 않습니다.' : '확인 불가'}</p>`;
   if (kind === 'u' && ADR[key]) {   // ADR — 본주 환산 차이
     const x = adrCalc(key), a = ADR[key];
     h += `<h3>본주 환산(${esc(a.nm)} ${a.code})</h3>`;
@@ -2660,6 +2731,8 @@ async function embInit() {          // 띄운 창 시작 — 칸 목록은 넘�
 }
 { const v = Math.round(+store.get('cols:' + CH)); applyCols(v >= 1 && v <= 20 ? v : 5); }
 $('b-cols').onchange = (e) => { applyCols(e.target.value); if (!STATIC && cfgV) save(cells.slice(), `한 줄 ${COLS}칸`); };   // 바꾸면 바로 보이고 이 기기 것으로 저장
+stkfLoad().then(() => { cells.forEach((c, i) => { if (c && isZf(c.c)) mount(i); }); if (detIdx != null) renderDetail(true); });      // 2026-12-28 주식선물 목록(코드·이름)
+$('dt-body').addEventListener('click', (e) => { const b = e.target.closest ? e.target.closest('[data-zfadd]') : null; if (b) zfAdd(b.dataset.zfadd); });
 if (EMBED) embInit();
 else { if (STATIC) initStatic(); else { loadCfg().then(connect); alLoadRemote(); xsLoad(); setInterval(xsLoad, 300000); } fwRestore(); }
 window.addEventListener('resize', () => { for (const k in drawn) drawn[k] = 0; schedule(['*']); });
