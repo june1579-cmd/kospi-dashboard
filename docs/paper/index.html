@@ -498,10 +498,22 @@ function a10Bar(){
     + '<span class="r">코스피200 선물 지금까지(등록 전 포함) ' + parts + '</span>' + (lastTxt ? '<span class="r">마지막 거래일 ' + lastTxt + '</span>' : '') + '</button>';
   document.getElementById('a10open').addEventListener('click', a10Open);
 }
+/* 코스피200 선물의 그날 기록을 저녁 계산(21:11) 전에 먼저 보인다(2026-12-28 사용자 "장마감은 15:30 인데 늦게 하는 이유는?") — data/early.json(paper/early10.py, 평일 16:50 · 정식과 같은 함수·같은 자료).
+   정식 자료에 그 날이 들어오면 쓰지 않는다. 삼성전자·삼성전자 주식선물은 한국투자 1분봉이 저녁에 들어와 그때까지 '저녁 9시 20분쯤'으로 적는다 */
+var A10E = null;
+function a10eW(web, art){ return a10lWeb() ? web : art; }   // 들어가는 때가 웹판과 claude.ai 대시보드에서 다르다
+function a10eIn(){
+  var e = A10E; if (!e || e.ver !== 1 || !A10) return;
+  if (A10.early !== e.d) { if (e.d <= A10.last) return; A10.early = A10.last = e.d; A10.sig = A10.sig || {}; A10.sig[e.d] = e.sig;
+    if (e.sub != null) (A10.sub = A10.sub || {})[e.d] = e.sub; if (e.vol10) (A10.vol10 = A10.vol10 || {})[e.d] = e.vol10; if (e.until) (A10.flow_until = A10.flow_until || {})[e.d] = e.until;
+    A10.targets.forEach(function(t){ if (t.id === 'fut') { if (e.rec) t.days.push(e.rec); } else t.wait = e.d; }); if (A10T) A10T.fd = null; }
+  if (A10D && A10D.days && !A10D.days[e.d] && e.day) A10D.days[e.d] = e.day;
+  if (A10P && A10P.days && !A10P.days[e.d] && e.p) A10P.days[e.d] = e.p;
+}
 function a10Open(){
   var ov = document.getElementById('a10ov'); ov.classList.add('on'); document.body.style.overflow = 'hidden'; a10lStart(); a10Render();
-  if (!A10D) fetch('data/after10_days.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ A10D = j || {days: {}}; a10Render(); }).catch(function(){ A10D = {days: {}}; a10Render(); });
-  if (!A10P) fetch('data/a10p.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j && j.ver === 1 && j.days) { A10P = j; a10gLoad(); } else A10PX = true; a10Render(); }).catch(function(){ A10PX = true; a10Render(); });
+  if (!A10D) fetch('data/after10_days.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ A10D = j || {days: {}}; a10eIn(); a10Render(); }).catch(function(){ A10D = {days: {}}; a10eIn(); a10Render(); });
+  if (!A10P) fetch('data/a10p.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j && j.ver === 1 && j.days) { A10P = j; a10eIn(); a10gLoad(); } else A10PX = true; a10Render(); }).catch(function(){ A10PX = true; a10Render(); });
   if (!A10X) fetch('data/a10x.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j) { A10X = j; a10Render(); } }).catch(function(){});
   if (!A10R) fetch('data/a10r.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j) { A10R = j; a10Render(); } }).catch(function(){});
   if (!A10T) fetch('data/top.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j && j.ver === 1 && j.days) A10T = j; else A10TX = true; a10Render(); }).catch(function(){ A10TX = true; a10Render(); });
@@ -651,7 +663,7 @@ function a10Cal(tg, days){
         + (on.length ? '<span class="wo gd">' + on.map(function(o){ var r = a10gDay(d, o.c); return '<span>' + a10gB(o, 1) + (!r ? '–' : r.e ? sg(r.e[2], 2) : '<span class="mut">쉼</span>') + '</span>'; }).join('') + '</span>' : '')
         + '<span class="n"><i class="nb" style="font-style:normal">10시 </i>' + (d.v0 > 0 ? '+' : '') + a10n(d.v0) + '<i class="nb" style="font-style:normal">계약</i></span></button>';
     } else {
-      var why = key < A10.first ? '시작 전' : key > A10.last ? '' : !(key in sig) ? '휴장' : sig[key] == null ? '10시 기록 없음' : all[key] ? (all[key].live ? '실전 기록' : '등록 전') : ((tg.id === 'sam' || (tg.nk && !tg.both)) && sig[key] < 0) ? '매도 신호 · 쉼' : miss[key] ? '분봉 없음' : '거래 없음';
+      var why = key < A10.first ? '시작 전' : key > A10.last ? '' : tg.wait === key ? a10eW('저녁 9시 20분쯤', '저녁 9시 45분쯤') : !(key in sig) ? '휴장' : sig[key] == null ? '10시 기록 없음' : all[key] ? (all[key].live ? '실전 기록' : '등록 전') : ((tg.id === 'sam' || (tg.nk && !tg.both)) && sig[key] < 0) ? '매도 신호 · 쉼' : miss[key] ? '분봉 없음' : '거래 없음';
       cells += '<div class="em"><span class="dt">' + dd + '일</span>' + (why ? '<span class="n">' + why + '</span>' : '') + '</div>';
     }
   }
@@ -946,12 +958,13 @@ function a10Render(){
     + a10tHtml() + '<h3 id="a10cards">' + esc(tg.name) + ' — 성적과 누적 그래프</h3>' + (tg.nk ? a10nHead(tg) : '') + '<p class="mut sm" style="margin:2px 0 8px">' + regTxt + (tg.nk ? '' : ' · 기본 크기(' + A10.rule.pull0 + '% · ' + a10n(A10.rule.back0) + '계약)는 등록 전 16번에서 이긴 횟수가 가장 많았던 크기입니다.') + '</p>'
     + cards + a10Cum(tg, days) + '<h3>수익률 비교와 평가</h3>' + a10Eval(tg, days)
     + '<h3 id="a10daysec">날짜별 그래프 — 들어간 자리와 나온 자리</h3>' + cal + '<p class="mut sm">위 칸 = ' + esc(tg.name) + ' 1분 값, 아래 칸 = 선물 외국인 누적 순매수. ◆ 들어간 자리 · ' + A10K.map(function(k){return a10sym(k) + k[1] + ' 나온 자리';}).join(' · ') + (gon.length ? ' · ①② 고른 조합' : '') + ' · 속이 빈 표시의 뜻은 그래프 아래 「표시 읽는 법」에 적혀 있습니다.</p><p class="mut sm only-s">화면이 좁으면 그래프를 옆으로 밀어 볼 수 있습니다.</p>'
+    + (tg.wait ? '<p class="mut sm">' + md(tg.wait) + ' ' + esc(tg.name) + ' 결과는 ' + a10eW('저녁 9시 20분쯤', '저녁 9시 45분쯤') + ' 들어갑니다(1분 값이 저녁에 들어옵니다).</p>' : '')
     + (tg.miss && tg.miss.length ? '<p class="mut sm">분봉이 없어 계산하지 못한 날(확인 불가): ' + tg.miss.map(md).join(' · ') + '</p>' : '')
     + (sel ? dnav + a10DayCard(tg, sel, days) : '<p class="mut">이 구간에는 거래가 없습니다.</p>')
     + '<h3>거래 내역</h3><p class="mut sm">날짜를 누르면 위 달력에서 그날이 골라지고 그래프가 나옵니다.</p>' + (trows.length ? tbl(['<날짜', '구분', '10:00 외국인(계약)', '방향', '들어간 값', '종가까지', '꺾임(' + A10S.pull + '%)', '외국인 반대(' + a10n(+A10S.back) + '계약)'].concat(gon.map(function(o){return ' ' + a10gB(o, 1) + esc(o.nm);})), trows) : '<p class="mut">거래가 없습니다.</p>')
     + (led.length ? '<h3>실전 장부(정식 기록)</h3><p class="mut sm">연구소 장부에 실제로 적힌 줄입니다 — 에이전트마다 그때 쓰던 크기로 한 줄씩.</p>' + tbl(['<날짜', '<에이전트', '방향', '들어감', '나옴', '순수익', '<그때 설정'], led.map(function(r){ return [md(r[0]), esc(nameOf[r[1]] || r[1]), r[2] > 0 ? '매수' : '매도', a10hm(Math.floor(r[3] / 10000) * 60 + Math.floor(r[3] / 100) % 100) + ' · ' + a10n(r[4], dec), a10hm(Math.floor(r[5] / 10000) * 60 + Math.floor(r[5] / 100) % 100) + ' · ' + a10n(r[6], dec), sg(r[7], 2), esc(r[8] || '')]; })) : '')
     + (tg.nk ? '' : cfh + a10cHtml(tg) + a10rHtml(tg) + a10xHtml()) + '<h3>읽을 때 주의</h3>' + (A10.notes || []).map(function(s){return '<div class="note">' + esc(a10txt(s)) + '</div>';}).join('')
-    + '<p class="mut sm">계산 ' + esc(A10.built) + ' · 마지막 거래일 ' + esc(A10.last) + ' · 모의 거래 결과이며 투자 권유가 아닙니다.</p>';
+    + '<p class="mut sm">계산 ' + esc(A10.built) + ' · 마지막 거래일 ' + esc(A10.last) + (A10.early ? ' · ' + md(A10.early) + ' 코스피200 선물은 ' + esc(A10E.built.slice(11, 16)) + ' 에 먼저 계산' : '') + ' · 모의 거래 결과이며 투자 권유가 아닙니다.</p>';
   a10lPlace(pn); ov.scrollTop = keep; a10Wire(); a10tWire();
 }
 /* ===== 상위 10위 종목(2026-12-28 사용자 요청 "상위 10위 안에 있는 주식선물, 주식종목, etf 전부 결과 표로 정리하고 그래프까지 볼수 있도록 추가해 매일 업데이트") — 자료: data/top.json(표 · 날마다의 조건, paper/top10.py) ·
@@ -1043,7 +1056,7 @@ function a10tBody(){
     + a10tFig() + '<div class="ft" style="font-size:14px;font-weight:600;margin:12px 2px 2px">뽑아 둔 10위 — 11/27~12/24 결과로 뽑아 고정</div><p class="mut sm" style="margin:0 2px 4px">합계는 날마다의 순수익(%)을 더한 것이고 줄마다 가장 높은 방법이 굵은 글씨입니다. 이름을 누르면 그 종목의 쌓인 그래프 · 달력 · 날짜별 1분 그래프 · 거래 내역이 아래에 나옵니다. 제목을 누르면 차례가 바뀝니다.</p>' + a10tTab(gs, false)
     + (ng.length ? '<div class="ft" style="font-size:14px;font-weight:600;margin:16px 2px 2px">' + ld + ' 기준 새 10위 — 11/27 부터 ' + ld + ' 까지 합계로 날마다 다시 매김</div><p class="mut sm" style="margin:0 2px 4px">같은 후보(' + ng.map(function(g){var G = a10tG(g); return G.nm + ' ' + G.n;}).join(' · ') + '종목)에서 종가까지 합계가 높은 차례입니다. 뒤늦게 오른 종목이 앞에 서는 표라, 앞으로의 성적은 위의 「뽑아 둔 10위」로 보시는 것이 맞습니다.</p>'
       + (ng.length > 1 ? '<div class="new3">' + ng.map(function(g){ var G = a10tG(g); return '<div class="tw"><table class="tt"><thead><tr><th>순위</th><th class="l">' + esc(G.nm) + '</th><th>합계</th><th>지난번</th></tr></thead><tbody>' + G.new.map(function(k){ var q = A10T.names[k]; return '<tr' + (A10S.tg === k ? ' class="on"' : '') + '><td>' + q.nr + '</td><td class="nmx">' + a10tName(k, 1) + (q.fr ? '' : '<small>뽑아 둔 10위에는 없음</small>') + '</td><td>' + sg(a10tSum(k, 'close', ['0', '9999']).sum, 2) + '</td><td>' + a10tChg(q) + '</td></tr>'; }).join('') + '</tbody></table></div>'; }).join('') + '</div>' : a10tTab(ng, true)) : '')
-    + '<p class="mut sm">10:00 에 코스피200 선물 외국인 신호를 보고 그 종목을 10:01 에 사고팔았다면의 값입니다. 주식·ETF 는 매수 신호인 날만 사고, 주식선물은 매도 신호에도 거래한 것으로, 값은 현물 1분 값으로 셈했습니다. 비용 = 주식 0.23% · ETF 0.03% · 주식선물 0.02% 와 호가 1칸씩. ①② 는 주식선물이면 삼성전자 주식선물의 순위표, 주식·ETF 면 삼성전자의 순위표에서 고른 조합입니다. 계산 ' + esc(A10T.built) + (A10T.redo ? ' · 다시 계산하면 달라지는 칸 ' + A10T.redo + '(기록은 처음 값 그대로)' : '') + '</p>';
+    + '<p class="mut sm">10:00 에 코스피200 선물 외국인 신호를 보고 그 종목을 10:01 에 사고팔았다면의 값입니다. 주식·ETF 는 매수 신호인 날만 사고, 주식선물은 매도 신호에도 거래한 것으로, 값은 현물 1분 값으로 셈했습니다. 비용 = 주식 0.23% · ETF 0.03% · 주식선물 0.02% 와 호가 1칸씩. ①② 는 주식선물이면 삼성전자 주식선물의 순위표, 주식·ETF 면 삼성전자의 순위표에서 고른 조합입니다. 그날 결과는 거래일마다 ' + a10eW('오후 5시쯤', '저녁 9시 45분쯤') + ' 들어갑니다. 계산 ' + esc(A10T.built) + (A10T.redo ? ' · 다시 계산하면 달라지는 칸 ' + A10T.redo + '(기록은 처음 값 그대로)' : '') + '</p>';
 }
 function a10tHtml(){ return '<div class="a10t"><h3 id="a10tsec">상위 10위 종목 — 결과 표와 그래프</h3><div id="a10tbox">' + a10tBody() + '</div></div>'; }
 function a10tDraw(fid){ var b = document.getElementById('a10tbox'); if (!b) return; var sc = [].map.call(b.querySelectorAll('.tw'), function(t){return t.scrollLeft;}); b.innerHTML = a10tBody(); [].forEach.call(b.querySelectorAll('.tw'), function(t, i){ if (sc[i]) t.scrollLeft = sc[i]; }); a10tWire(); if (fid) { var f = document.getElementById(fid); if (f) f.focus({preventScroll: true}); } }
@@ -1138,7 +1151,7 @@ function a10lDraw(full){
   var el = A10L.el; if (!el || !A10) return; if (!el.querySelector('.ah')) { el.innerHTML = '<div class="ah"></div><div class="as"></div><div class="al"></div><div class="dayc ag"></div><p class="mut sm an"></p>'; A10L.h = {no: A10L.h.no}; }
   var m = a10lNow(), nm = '코스피200 선물'; if (!m) { a10lSet('ah', '<b>오늘 모의투자 상황<small>' + nm + '</small></b><span class="lv"><i></i>' + (A10L.h.no ? '아직 받은 값이 없습니다' : '불러오는 중…') + '</span>'); a10lSet('an', A10L.h.no ? '거래일 08:52 부터 15:50 까지 실시간으로 나옵니다.' : ''); return; }
   var td = m.date === a10lToday(), od = A10.targets[0].days.filter(function(x){return x.d === m.date;})[0], age = Date.now() - m.ts, end = m.ph === 'end' || od, on = !end && td && !A10L.saved && A10L.saved !== '' && age < 45000, d = od || a10lDay(m), up = d.side > 0, pre = !od && d.pre;
-  a10lSet('ah', '<b>' + (td ? '오늘' : '마지막 거래일') + ' 모의투자 상황<small>' + nm + ' · ' + md(m.date) + ' (' + a10wd(m.date) + ')</small></b><span class="lv' + (on ? ' on' : '') + '"><i></i>' + (od ? '정식 기록' : end ? '거래 끝 — 정식 기록은 저녁 9시 넘어' : on ? '실시간 ' + m.at : A10L.saved != null ? '저장된 값 ' + md(m.date) + ' ' + m.at : '멈춤 — 마지막 값 ' + m.at) + '</span>');
+  a10lSet('ah', '<b>' + (td ? '오늘' : '마지막 거래일') + ' 모의투자 상황<small>' + nm + ' · ' + md(m.date) + ' (' + a10wd(m.date) + ')</small></b><span class="lv' + (on ? ' on' : '') + '"><i></i>' + (od ? (A10.early === m.date ? '거래 끝 — ' + esc(A10E.built.slice(11, 16)) + ' 에 계산한 기록' : '정식 기록') : end ? '거래 끝 — 오늘 기록은 ' + a10eW('오후 5시쯤', '저녁 9시 45분쯤') : on ? '실시간 ' + m.at : A10L.saved != null ? '저장된 값 ' + md(m.date) + ' ' + m.at : '멈춤 — 마지막 값 ' + m.at) + '</span>');
   var side = function(s){ return '<b class="' + (s > 0 ? 'up' : 'dn') + '">' + (s > 0 ? '매수' : '매도') + '</b>'; }, ct = function(v){ return (v > 0 ? '+' : '') + a10n(v) + '계약'; }, v10 = m.v10, none = !od && m.ph === 'none', px = od ? od.x.close[1] : m.p, ch = m.pc && m.p ? m.p - m.pc : null;
   a10lSet('as', '<div class="ac"><span>' + (pre === 1 ? '지금 10시라면' : '10:00 신호') + '</span>' + (none || (pre === 1 && !m.f) ? '<b>' + (none ? '쉼' : '–') + '</b>' : side(d.side)) + '<small>' + (none ? '' : pre === 1 ? (m.f == null ? '외국인 값을 기다리는 중' : '외국인 선물 순매수 ' + ct(m.f) + ' (' + (m.ft || '') + ')') : '외국인 순매수 <b style="display:inline;font-size:inherit;color:var(--ink)">' + ct(d.v0) + '</b>' + (v10 ? '<br>매수 ' + a10n(v10[0]) + ' · 매도 ' + a10n(v10[1]) : '')) + '</small></div>'
     + '<div class="ac"><span>들어간 값</span><b>' + (d.pin != null ? a10n(d.pin, 2) : '–') + '</b><small>' + (none ? '오늘은 들어가지 않습니다' : d.pin != null ? '10:01 ' + (up ? '매수' : '매도') + ' · 호가 1칸 불리하게' : '10:01 에 들어갑니다') + '</small></div>'
@@ -1147,8 +1160,8 @@ function a10lDraw(full){
   a10lWith(m, od, function(){
     a10lSet('al', none ? '<p class="big">' + esc(m.why || '오늘은 쉽니다') + '</p>' : pre === 1 ? '<p class="big">10:00 에 외국인 선물 누적이 순매수면 매수, 순매도면 매도로 정해지고 10:01 에 들어갑니다. ' + (m.f ? '지금 이대로라면 <b class="' + (m.f > 0 ? 'up' : 'dn') + '">' + (m.f > 0 ? '매수' : '매도') + '</b>입니다.' : '') + '</p>' : pre ? '<p class="big">신호가 <b class="' + (up ? 'up' : 'dn') + '">' + (up ? '매수' : '매도') + '</b>로 정해졌습니다. 10:01 에 들어갑니다.</p>' : a10lTab(m, d, od));
     if (full && (m.c || od)) { var g = el.querySelector('.ag'), old = g.querySelector('.fg'), sl = old ? old.scrollLeft : 0; if (a10lSet('ag', a10DayFig(A10.targets[0], none ? Object.assign({}, d, {pre: 3, v0: 0}) : d))) { var fg = g.querySelector('.fg'); if (fg) { fg.scrollLeft = sl; a10FgWire(fg, A10D.days[m.date].fut, A10D.days[m.date].f || [], nm, 2, A10L); } } } });
-  a10lSet('an', od ? '저녁 정식 계산이 끝난 값입니다 — 아래 달력·표와 같습니다. 다음 거래일 08:52 부터 다시 실시간으로 바뀝니다.' : (a10lWeb() ? '' : '이 화면은 바깥 연결이 막혀 있어 마지막으로 저장된 값을 보입니다. 실시간은 웹판에서 나옵니다. ')
-    + (end || pre || none ? '' : '「들고 있음」의 수익률은 지금 나온다면 받는 값(수수료·호가 1칸을 뺀 값)입니다. ') + '실시간 값으로 어림한 것이라 저녁 정식 기록과 조금 다를 수 있습니다. 실제 주문은 내지 않습니다.');
+  a10lSet('an', od ? (A10.early === m.date ? '장이 끝난 뒤 계산한 값입니다 — 아래 달력·표와 같습니다. 연구소 장부에는 저녁 9시 20분쯤 적힙니다.' : '저녁 정식 계산이 끝난 값입니다 — 아래 달력·표와 같습니다.') + ' 다음 거래일 08:52 부터 다시 실시간으로 바뀝니다.' : (a10lWeb() ? '' : '이 화면은 바깥 연결이 막혀 있어 마지막으로 저장된 값을 보입니다. 실시간은 웹판에서 나옵니다. ')
+    + (end || pre || none ? '' : '「들고 있음」의 수익률은 지금 나온다면 받는 값(수수료·호가 1칸을 뺀 값)입니다. ') + '실시간 값으로 어림한 것이라 ' + a10eW('오후 5시쯤', '저녁 9시 45분쯤') + ' 들어가는 기록과 조금 다를 수 있습니다. 실제 주문은 내지 않습니다.');
 }
 /* 날짜 그래프에 마우스를 올리면 그 분의 값(달력 아래 그래프와 실시간 그래프가 함께 씀). keep = 다시 그려도 같은 자리에 말풍선을 되살릴 때 */
 function a10FgWire(fg, ser, f, nm, dec, keep){
@@ -1197,7 +1210,8 @@ function a10Wire(){
   ov.addEventListener('change', function(ev){ var k = ev.target.getAttribute && ev.target.getAttribute('data-cmp'); if (!k) return; var s = a10tSel(), i = s.map(function(x){return x.k;}).indexOf(k); if (i >= 0) s.splice(i, 1); else if (s.length < 5) { var use = s.map(function(x){return x.c;}), c = 0; while (use.indexOf(c) >= 0) c++; s.push({k: k, c: c}); } a10tDraw(ev.target.id); });
   document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape' && ov.classList.contains('on')) a10Close(); });
   fetch('data/after10.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
-    if (!j || !j.targets || !j.targets.length) return; A10 = j; A10S.pull = String(j.rule.pull0); A10S.back = String(j.rule.back0); a10Bar(); }).catch(function(){});
+    if (!j || !j.targets || !j.targets.length) return; A10 = j; A10S.pull = String(j.rule.pull0); A10S.back = String(j.rule.back0); a10Bar();
+    return fetch('data/early.json?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(e){ if (!e) return; A10E = e; a10eIn(); if (A10.early !== e.d) return; a10Bar(); if (document.getElementById('a10ov').classList.contains('on')) a10Render(); }); }).catch(function(){});
 })();
 /* a10:js:end */
 </script>

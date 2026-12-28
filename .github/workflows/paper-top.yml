@@ -1,14 +1,16 @@
 # 모의투자 연구소 — '10시 이후 선물' 창의 '상위 10위 종목' 표와 그래프를 날마다 갱신(2026-12-28 사용자 요청 "상위 10위 안에 있는 주식선물, 주식종목, etf 전부 결과 표로 정리하고 그래프까지 볼수 있도록 추가해 매일 업데이트 진행")
-#   평일 20:52(태양·그림자 묶음 lead-bars 20:07 이 끝난 뒤, 연구소 계산 21:11 과 Claude 예약 작업 21:37 앞). 다음 날 06:22 는 저녁 칸이 빠졌을 때만 도는 예비.
-#   ① 그날 후보 전부(주식 330 · ETF 161)의 1분 값: 코스피 = lead-data 가지, 코스닥·ETF = 네이버 공개 분봉(로그인 없음 · 종목마다 한 번 · 쉬어 가며) → paper-top 가지에 쌓음
+#   평일 16:50(2026-12-28 사용자 "장마감은 15:30 인데 늦게 하는 이유는?" — 앞서는 20:52. 투자자별 기록 16:00 · 선물 1분봉 16:37 뒤). 20:52 와 다음 날 06:22 는 16:50 칸이 빠졌거나 자료가 덜 올라와 있었을 때만 도는 예비.
+#   ① 그날 후보 전부(주식 330 · ETF 161)의 1분 값: 네이버 공개 분봉(로그인 없음 · 종목마다 한 번 · 쉬어 가며). 예비 칸이 도는 때는 코스피 종목을 lead-data 가지에서 읽음 → paper-top 가지에 쌓음
 #   ② 정식 함수로 종목마다 그날 결과 계산 → docs/paper/data/top.json · docs/paper/data/top/*.json(웹판 자료)
+#   ③ 코스피200 선물의 그날 기록을 정식 계산(21:11) 전에 먼저 보일 자료 → docs/paper/data/early.json(paper/early10.py — 정식 계산이 그 날을 적으면 창이 쓰지 않음)
 #   한국투자·KRX·금투협·카카오 호출 없음, 비밀값 없음, 주문·장부·에이전트·판정과 무관(보기 전용).
 name: paper-top
 run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
 on:
   schedule:
-    - cron: '52 11 * * 1-5'   # 20:52 KST 월~금
-    - cron: '22 21 * * 1-5'   # 06:22 KST 화~토 — 예비(전날 저녁 칸이 이미 돌았으면 건너뜀)
+    - cron: '50 7 * * 1-5'    # 16:50 KST 월~금
+    - cron: '52 11 * * 1-5'   # 20:52 KST 월~금 — 예비(16:50 칸이 그날 것을 넣었으면 건너뜀)
+    - cron: '22 21 * * 1-5'   # 06:22 KST 화~토 — 예비(전날 것이 이미 들어갔으면 건너뜀)
   workflow_dispatch:
     inputs:
       slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
@@ -34,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {ref: reach-bars, path: _bars}
       - name: 예비 칸이면 이미 했는지 확인
-        if: ${{ (github.event.schedule || github.event.inputs.slot) == '22 21 * * 1-5' }}
+        if: ${{ contains(fromJSON('["52 11 * * 1-5", "22 21 * * 1-5"]'), github.event.schedule || github.event.inputs.slot) }}
         run: |
           python3 - <<'PY'
           import csv, glob, gzip, io, json, os
@@ -80,7 +82,7 @@ jobs:
             [ "$OK" = 1 ] || { echo "::error::1분 값을 paper-top 가지에 올리지 못함(5번 시도)"; exit 1; }
           fi
           cd ..
-          for f in docs/paper/data/top.json docs/paper/data/top; do [ -e "$f" ] && git add -A "$f"; done
+          for f in docs/paper/data/top.json docs/paper/data/top docs/paper/data/early.json; do [ -e "$f" ] && git add -A "$f"; done
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "상위 10위 종목 결과 $(date '+%Y-%m-%d %H:%M')"; OK=0
           for i in 1 2 3 4 5; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase --autostash origin main && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && { echo "올림"; OK=1; break; }; git rebase --abort 2>/dev/null || true; sleep 8; done
