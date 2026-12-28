@@ -70,10 +70,18 @@ jobs:
         run: python -u paper/top10.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data --lead _lead/bars --top _top
       - name: 쌓기(paper-top 가지) · 웹판 자료 올리기(main)
         if: ${{ env.skip != '1' }}
+        timeout-minutes: 25
         run: |
           git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
-          ( cd _top && git add -A && { git diff --cached --quiet && echo "쌓을 것 없음" || { git commit -q -m "상위 10위 후보 1분 값 $(date '+%Y-%m-%d %H:%M')"; for i in 1 2 3; do git push -q origin HEAD:paper-top && echo "쌓음" && break || { sleep 6; git pull -q --rebase origin paper-top; }; done; }; } )
-          git add docs/paper/data/top.json docs/paper/data/top; git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          cd _top; git add -A .
+          if git diff --cached --quiet; then echo "쌓을 것 없음"; else
+            git commit -q -m "상위 10위 후보 1분 값 $(date '+%Y-%m-%d %H:%M')"; OK=0
+            for i in 1 2 3 4 5; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:paper-top && { echo "쌓음"; OK=1; break; }; sleep 8; timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase origin paper-top || git rebase --abort || true; done
+            [ "$OK" = 1 ] || { echo "::error::1분 값을 paper-top 가지에 올리지 못함(5번 시도)"; exit 1; }
+          fi
+          cd ..
+          for f in docs/paper/data/top.json docs/paper/data/top; do [ -e "$f" ] && git add -A "$f"; done
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "상위 10위 종목 결과 $(date '+%Y-%m-%d %H:%M')"; OK=0
-          for i in 1 2 3 4 5; do timeout 120 git pull -q --rebase --autostash origin main && timeout 120 git push -q origin HEAD:main && { echo "올림"; OK=1; break; } || sleep 8; done
+          for i in 1 2 3 4 5; do timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 pull -q --rebase --autostash origin main && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && { echo "올림"; OK=1; break; }; git rebase --abort 2>/dev/null || true; sleep 8; done
           [ "$OK" = 1 ] || { echo "::error::웹판 자료를 올리지 못함(5번 시도)"; exit 1; }
