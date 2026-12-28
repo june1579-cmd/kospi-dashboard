@@ -1,11 +1,11 @@
 {
- "at": "2026-12-28 16:51",
- "incidents": 59,
+ "at": "2026-12-28 17:10",
+ "incidents": 62,
  "detect_h": {
-  "median": 15.4,
+  "median": 18,
   "p90": 240,
-  "n": 54,
-  "over_24h": 23
+  "n": 57,
+  "over_24h": 25
  },
  "fix_h": {
   "낮음": {
@@ -13,13 +13,13 @@
    "n": 26
   },
   "높음": {
-   "median": 39.8,
-   "n": 22
+   "median": 38.3,
+   "n": 23
   }
  },
  "again": 12,
- "slow": 35,
- "slow_with_rule": 9,
+ "slow": 38,
+ "slow_with_rule": 11,
  "by_week": [
   {
    "week": "2026-11-23",
@@ -53,8 +53,8 @@
   },
   {
    "week": "2026-12-28",
-   "n": 3,
-   "detect_median_h": 4.0,
+   "n": 6,
+   "detect_median_h": 12.7,
    "again": 0
   }
  ]
