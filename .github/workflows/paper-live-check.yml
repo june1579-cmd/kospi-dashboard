@@ -15,4 +15,6 @@ jobs:
       - run: |
           git fetch -q --depth 1 origin intraday-flow && mkdir -p /tmp/f && git archive FETCH_HEAD flow/2026-11 flow/2026-12 | tar -x -C /tmp/f
           git fetch -q --depth 1 origin reach-bars && mkdir -p /tmp/b && for f in $(git ls-tree --name-only FETCH_HEAD bars/fut/ | grep 'csv.gz$' | tail -2); do git show "FETCH_HEAD:$f" > "/tmp/b/$(basename "$f")"; done; ls -la /tmp/b
-          python -u paper/research/live10_check.py --flow /tmp/f/flow --bars /tmp/b
+          python -u paper/research/live10_check.py --flow /tmp/f/flow --bars /tmp/b --dump /tmp/dump.json
+      - uses: actions/upload-artifact@v4
+        with: {name: dump, path: /tmp/dump.json, retention-days: 3}
