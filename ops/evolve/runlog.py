@@ -23,11 +23,13 @@ def rows(s):
     """실행 목록 — 지난 사건이면 그때 목록, 지금이면 hub-data 의 것. 세 시간 넘게 묵었거나 없으면 None(보지 않음)"""
     if s.runs is not None: return s.runs
     if s.refs is not None: return None                                       # 실행 목록이 없는 지난 판
-    t = s.git('show', 'origin/hub-data:runs.json')
-    try: d = json.loads(t or '')
-    except ValueError: return None
-    if (s.now - dt.datetime.fromtimestamp(d.get('gen_ts', 0) / 1000, KST)).total_seconds() > 3 * 3600: return None
-    return d.get('rows') or []
+    h, R = now_list(s); return R if h is not None and h <= OLD_H else None
+
+OLD_H = 3
+def now_list(s):
+    """(몇 시간 전 것인가, 줄들) — hub-data 를 읽지 못했으면 (None, [])"""
+    try: d = json.loads(s.git('show', 'origin/hub-data:runs.json') or ''); return (s.now - dt.datetime.fromtimestamp(d['gen_ts'] / 1000, KST)).total_seconds() / 3600, d.get('rows') or []
+    except (ValueError, KeyError, TypeError): return None, []
 
 
 class Flow:

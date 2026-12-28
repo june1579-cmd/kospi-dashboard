@@ -74,6 +74,8 @@ def t_runs():
     ok('취소 뒤에도 끝까지 돎', find('after', [[2, 'b.yml', 'x', 'S', at('2026-12-22 21:17'), 700, 0, 1, [['success', 640]]]]), ['b.yml']); ok('작업도 취소됐으면 아님', find('after', [[2, 'b.yml', 'x', 'S', at('2026-12-22 21:17'), 700, 0, 1, [['cancelled', 640]]]]), [])
     wake = [3, 'a.yml', 's', 'D', at('2026-12-22 21:17'), 200, 1, 1]; late = [4, 'a.yml', 's', 'S', at('2026-12-23 03:40'), 150, 0, 1]
     ok('깨우기가 돌린 칸을 늦은 예약이 또 돎', find('twice', [far, wake, late]), ['a.yml']); ok('깨우기가 놓친 칸이면 예비가 일한 것', find('twice', [far, late]), []); ok('바로 스스로 멈춘 예약은 아님', find('twice', [far, wake, late[:2] + ['x', 'S', late[4], 30, 0, 1]]), [])
+    class Hub: runs = refs = None; now = T('2026-12-23 08:00'); git = staticmethod(lambda *a: json.dumps({'gen_ts': at(Hub.gen) * 1000, 'rows': [far]}) if Hub.gen else None)
+    Hub.gen = '2026-12-23 07:50'; ok('새 실행 목록은 봄', RL.rows(Hub), [far]); Hub.gen = '2026-12-23 04:00'; ok('묵은 실행 목록은 보지 않음(몇 시간 전 것인지는 앎)', (RL.rows(Hub), RL.now_list(Hub)[0]), (None, 4.0)); Hub.gen = None; ok('못 읽으면 없음', (RL.rows(Hub), RL.now_list(Hub)), (None, (None, [])))
     f = lambda i, t, c, e='S': [i, 'b.yml', c, e, at(t), 60, 0, 1]
     ok('두 번 실패 뒤 성공', find('flaky', [f(1, '2026-12-22 10:00', 'f'), f(2, '2026-12-22 12:00', 'f'), f(3, '2026-12-22 14:00', 's')]), ['b.yml']); ok('마지막도 실패면 감시 몫', find('flaky', [f(1, '2026-12-22 10:00', 'f'), f(2, '2026-12-22 12:00', 'f')]), [])
     ok('올려서 돈 실패는 만드는 중인 것', find('flaky', [f(1, '2026-12-22 10:00', 'f', 'P'), f(2, '2026-12-22 12:00', 'f', 'P'), f(3, '2026-12-22 14:00', 's')]), [])
@@ -101,6 +103,7 @@ def t_shape():
 def t_gate(r):
     rev = r.put('2026-12-28 09:00', {'x/a.csv': 'a\n1\n'}); E.PROF.clear(); c = lambda: [{'rule': {'id': 'shape-all', 'kind': 'shape', 'say': 's', 'from': 'U-0'}, 'cases': [{'id': '사건', 'now': '2026-12-28 09:00', 'rev': rev, 'from': 'U-0', 'want': ['shape-all']}]}]
     k = c(); R = []; E.gate(r.d, rev, T('2026-12-28 10:00'), R, [], k, []); ok('배운 것이 없으면 모양 규칙은 시험한 것으로 치지 않음', (k[0]['status'], R), ('failed', []))
+    ok('배운 것이 사라지면 조용히 넘어가지 않고 규칙 오류로 남음', [x['id'] for x in E.run(E.Snap(r.d, rev, T('2026-12-28 10:00')), [{'id': 'shape-all', 'kind': 'shape'}])], ['shape-all|규칙 오류'])
     rules = [{'id': 'shape-all', 'kind': 'shape'}, {'id': 'date-lag', 'kind': 'age'}]; z = lambda kind, miss, false: {'id': 'x', 'kind': kind, 'miss': miss, 'false': false}
     ok('배운 모양이 바뀐 탓은 빨간 실행으로 치지 않음', E.red([z('정상', [], ['shape-all']), z('사건', ['shape-all'], [])], rules), []); ok('다른 규칙의 헛걸림·놓침은 빨간 실행', len(E.red([z('정상', [], ['date-lag']), z('사건', ['date-lag'], []), z('사건', [], ['date-lag'])], rules)), 2)
 

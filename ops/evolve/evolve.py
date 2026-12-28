@@ -322,6 +322,7 @@ def shapes(s):
 
 def k_shape(s, r):
     """살아 있는 자료가 늘 그렇던 모양에서 벗어남(shape.py · 배운 것 profile.json). 같은 일이 넷 넘으면 한 줄로 묶음"""
+    if s.refs is None and not PROF.get('items'): raise LookupError('배운 모양(profile.json)이 없음 — 고장 심기(plant)를 한 번 돌려야 함')      # 지금 판에서 조용히 아무것도 안 보는 일이 없게
     if not seen(s): return []
     P = dict(shape.P0, **(PROF.get('P') or {})); cal = shape.Cal(s.text('pkg/holidays_kr.json')); fresh = f'{s.now:%Y-%m-%d %H:%M}' >= PROF['learned']; by = {}
     for p, f, q, x in shapes(s):
@@ -748,6 +749,9 @@ def main(a):
         got = run(s, rf['rules']); pl = load(home, 'out/plant.json', {})
         if pl.get('at') and (now - dt.datetime.strptime(pl['at'], '%Y-%m-%d %H:%M').replace(tzinfo=KST)).days >= 10:      # 감시가 스스로를 봄 — 매주 할 일이 열흘 넘게 안 됨
             got.append({'id': 'plant|밀림', 'rule': 'plant', 'say': f"매주 고장 심기가 {pl['at'][:10]} 뒤로 없음 — 배운 모양이 낡고 있음(ops-evolve 의 '매주 고장 심기' 단계 기록 확인)"})
+        if any(r['kind'] == 'runs' for r in rf['rules']):                  # 실행 목록이 묵으면 실행 기록 규칙이 조용히 아무것도 안 보게 됨 — 그것도 발견으로 남김
+            hr, RL = runlog.now_list(s); print('실행 목록을 읽지 못함 — 이번에는 실행 기록 규칙을 보지 않음' if hr is None else f'실행 목록 {len(RL)}건({hr * 60:.0f}분 전 것)')
+            if hr is not None and hr > runlog.OLD_H: got.append({'id': 'runs|목록 묵음', 'rule': 'runs', 'say': f"실행 목록(hub-data 의 runs.json)이 {(now - dt.timedelta(hours=hr)):%m/%d %H:%M} 것 — 실행 기록 규칙이 보지 못하고 있음(ops-hub 확인)"})
         old = load(home, 'out/found.json', {}); was = {x['id']: x for x in old.get('items', [])}
         head = (s.git('rev-parse', rev) or '').strip()                   # 처음 걸린 때의 커밋 — 거짓으로 판정되면 그 판으로 기준을 맞춘다(settle)
         items = [dict(x, since=was.get(x['id'], {}).get('since', at), rev=was[x['id']].get('rev') if x['id'] in was else head, **k) for x, k in zip(got, known(home, got, s))]
