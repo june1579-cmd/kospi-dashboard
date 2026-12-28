@@ -7398,5 +7398,37 @@
   "text": "1.3개월",
   "unit": "개월",
   "src": "https://metr.org/blog/2026-11-20-q4-2026-capability-update"
+ },
+ {
+  "date": "2026-12-28",
+  "key": "kospi_dd",
+  "value": -43.62,
+  "text": "−43.6%(12.28, 5,139.10)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
+ },
+ {
+  "date": "2026-12-24",
+  "key": "forced_liq",
+  "value": 87.01,
+  "text": "87억 원(12.24, 미수 대비 1.0%)",
+  "unit": "억 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/liq_daily.csv"
+ },
+ {
+  "date": "2026-12-24",
+  "key": "margin_dd",
+  "value": -31.96,
+  "text": "−32.0%(12.24, 26.29조 원 / 6.24 정점 38.63조 원)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/credit.csv"
+ },
+ {
+  "date": "2026-12-28",
+  "key": "foreign20",
+  "value": -7.98,
+  "text": "−8.0조 원(11.30~12.28, 잠정 포함)",
+  "unit": "조 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/flows_daily.csv"
  }
 ]
