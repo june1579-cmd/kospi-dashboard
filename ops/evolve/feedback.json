@@ -1,5 +1,5 @@
 {
- "note": "규칙이 걸린 것이 맞았나 — 확인한 에이전트가 {rule, at(YYYY-MM-DD), verdict('맞음'|'거짓'), by, note} 를 더한다. 30일 안에 '거짓'이 두 번 이상이고 '맞음'보다 많으면 그 규칙은 스스로 빠진다",
+ "note": "규칙이 걸린 것이 맞았나 — 확인한 에이전트가 {rule, id(found.json 의 id 그대로), at(YYYY-MM-DD), verdict('맞음'|'거짓'), by, note} 를 더한다. '거짓'이면 GitHub 가 먼저 그 규칙의 기준을 지난 사건을 놓치지 않는 만큼만 풀고, 안 되면 그 대상만 잠시 쉰다(out/settled.json). 그래도 30일 안에 '거짓'이 두 번 이상이고 '맞음'보다 많으면 그 규칙은 스스로 빠진다",
  "items": [
   {
    "rule": "gap-cftc",
@@ -70,6 +70,30 @@
    "verdict": "거짓",
    "by": "수리 에이전트",
    "note": "code-check 11:54 new 1 — watch/probe_zf.py:47 date.today() 는 손으로만 도는 시험 파일이고 watch-probe.yml 이 TZ: Asia/Seoul 이라 하루 어긋남 없음(같은 꼴 watch/probe_fut.py 도 base) → L-05 base 에 1 더함, 코드 수정 없음"
+  },
+  {
+   "rule": "shape-all",
+   "id": "shape-all|멈춤|docs/research/data/lab.json",
+   "at": "2026-12-28",
+   "verdict": "맞음",
+   "by": "대화(2026-12-28)",
+   "note": "12/27 19:51 에 지난 날짜(12/18)를 손으로 다시 계산한 실행(52097587967)이 연구소 웹판 자료를 12/25 것에서 12/18 것으로 되돌림 — 다음 계산(12/28 21:45)까지 옛 날짜가 보임. U-1228-7"
+  },
+  {
+   "rule": "shape-all",
+   "id": "shape-all|빈칸|money_us/data/rt_log.csv",
+   "at": "2026-12-28",
+   "verdict": "거짓",
+   "by": "대화(2026-12-28)",
+   "note": "12/25 04:12 토막은 미국 조기 마감 뒤라 단계가 '휴장'이고 거래일 칸(td)이 원래 빔"
+  },
+  {
+   "rule": "shape-all",
+   "id": "shape-all|칸 사라짐|data/collect/dashboard_#_#/#b_야간선물_공개.csv",
+   "at": "2026-12-28",
+   "verdict": "거짓",
+   "by": "대화(2026-12-28)",
+   "note": "일부러 바꾼 칸 이름(미결제약정 → 거래량, 사용자 승인 U-1224-2)"
   }
  ]
 }
