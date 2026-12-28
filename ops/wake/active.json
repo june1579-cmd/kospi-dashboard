@@ -21,6 +21,7 @@
   "occ-walls.yml",
   "ops-audit.yml",
   "opt-live.yml",
+  "paper-live.yml",
   "paper-long.yml",
   "paper.yml",
   "samsung-daily.yml",
@@ -39,7 +40,7 @@
   "watch-vph.yml",
   "watchdog.yml"
  ],
- "entries": 91,
+ "entries": 93,
  "skipped": [],
  "since": "2026-11-27 20:28"
 }
