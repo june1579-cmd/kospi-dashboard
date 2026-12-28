@@ -1,19 +1,19 @@
 {
- "built": "2026-12-27 19:52 KST",
- "date": "2026-12-18",
+ "built": "2026-12-28 21:46 KST",
+ "date": "2026-12-28",
  "rule": "앞 = 고친 날까지 10거래일, 뒤 = 고친 다음 거래일부터 10거래일(고정 — 건수가 적어도 숫자를 냄, 뒤 10거래일이 다 차기 전에는 재는 중). 같음 = 적중 차이 1%p 안 · 수집 지표 차이 5% 안. 시험해 탈락 = 검증단이 시험해 기준을 넘지 못해 반영하지 않은 것(고친 것이 없어 전후를 재지 않음). 묻힘 = 끝나지 않은 채 7일 넘게 그대로(사용자가 멈춰 둔 보류는 빼고 셈). 이 식은 잠겨 있어 연구소가 고치지 못합니다.",
- "line": "넘긴 일 29건(끝 21·처리 중 4·승인 대기 2·보류 2 · 끝날 때까지 평균 2.5일 · 묻힘 0) · 실험 18건(통과·보류 11·반영 7) · 고친 뒤 전후 11건(재는 중 5·아직 안 고침 1·시험해 탈락 5)",
- "short": "넘긴 일 29(끝 21·묻힘 0) · 실험 18(반영 7) · 고친 뒤 나아짐 0/잰 것 0",
+ "line": "넘긴 일 29건(끝 23·처리 중 2·승인 대기 2·보류 2 · 끝날 때까지 평균 2.4일 · 묻힘 0) · 실험 18건(통과·보류 11·반영 7) · 고친 뒤 전후 11건(나빠짐 1·재는 중 4·아직 안 고침 1·시험해 탈락 5)",
+ "short": "넘긴 일 29(끝 23·묻힘 0) · 실험 18(반영 7) · 고친 뒤 나아짐 0/잰 것 1",
  "handoffs": {
   "n": 29,
   "states": {
-   "끝": 21,
+   "끝": 23,
    "보류": 2,
-   "처리 중": 4,
+   "처리 중": 2,
    "승인 대기": 2
   },
-  "avg_days": 2.5,
-  "days_n": 16,
+  "avg_days": 2.4,
+  "days_n": 18,
   "buried": [],
   "rows": [
    {
@@ -62,7 +62,7 @@
     },
     "note": "소급(12-08 총괄 메모). 고친 날 = PC 반영 12-09 17:42(장 마감 뒤). 대기열에는 넘긴 이가 수리 에이전트로 적힘",
     "effect": {
-     "state": "재는 중",
+     "state": "나빠짐",
      "sofar": "나빠짐",
      "type": "rt",
      "label": "선물 수급(약 5초) 기록 — 하루 동안 60초 넘게 끊긴 시간의 합(초, 날마다 있는 09:06~09:12 쉼 포함)",
@@ -72,15 +72,15 @@
       "avg": 1133.0
      },
      "after": {
-      "days": 7,
-      "n": 7,
-      "avg": 3634.0
+      "days": 10,
+      "n": 10,
+      "avg": 2747.5
      },
-     "diff": 2501.0,
+     "diff": 1614.5,
      "from": "2026-11-26",
-     "to": "2026-12-18",
+     "to": "2026-12-23",
      "fixed": "2026-12-09",
-     "after_days": 7
+     "after_days": 10
     }
    },
    {
@@ -229,7 +229,7 @@
     "note": "12-10 몫 대체 실행(12-11 00:15 무렵 넘김). 12-10 x 4,688초 · prog 4,014초, 12:40 에 끝. 다른 커밋이 같은 가지에 들어오는 날에만 차이가 보임(다음은 2027-03 만기 주간).",
     "effect": {
      "state": "재는 중",
-     "sofar": "같음",
+     "sofar": "나아짐",
      "type": "rt",
      "label": "선물 미결제·투자자 수급(약 5초) 끊김 합계(초)",
      "before": {
@@ -238,15 +238,15 @@
       "avg": 2724.0
      },
      "after": {
-      "days": 3,
-      "n": 3,
-      "avg": 2726.0
+      "days": 9,
+      "n": 8,
+      "avg": 1411.0
      },
-     "diff": 2.0,
+     "diff": -1313.0,
      "from": "2026-12-02",
-     "to": "2026-12-18",
+     "to": "2026-12-28",
      "fixed": "2026-12-15",
-     "after_days": 3
+     "after_days": 9
     }
    },
    {
@@ -363,7 +363,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 4,
+    "open_days": 14,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -398,7 +398,7 @@
     "note": "총괄(Opus 5.5). 12-14 6,423초 · 30초 넘는 멈춤 115번(원기록). 기대 1,200초 아래",
     "effect": {
      "state": "재는 중",
-     "sofar": null,
+     "sofar": "나아짐",
      "type": "rt",
      "label": "선물 수급(약 5초) 기록 — 하루 동안 60초 넘게 끊긴 시간의 합(초, 날마다 있는 09:06~09:12 쉼 포함)",
      "before": {
@@ -407,15 +407,15 @@
       "avg": 2960.1
      },
      "after": {
-      "days": 0,
-      "n": 0,
-      "avg": null
+      "days": 6,
+      "n": 5,
+      "avg": 622.0
      },
-     "diff": null,
+     "diff": -2338.1,
      "from": "2026-12-07",
-     "to": null,
+     "to": "2026-12-28",
      "fixed": "2026-12-20",
-     "after_days": 0
+     "after_days": 6
     }
    },
    {
@@ -457,7 +457,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 2,
+    "open_days": 12,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -519,7 +519,7 @@
     "note": "총괄(Opus 5.5). 근거: 실행 50211966292 guard 로그 '예약 45 23 * * 0-4 … 181분 늦게 옴' · 50215713521 created 12:15:15 · cfclock/worker.js flowRunning 51~60줄",
     "effect": {
      "state": "재는 중",
-     "sofar": null,
+     "sofar": "나빠짐",
      "type": "rt",
      "label": "선물 체결 1초 가장 긴 끊김 — 오전·오후 교대 빈틈(평소 96~120초)",
      "before": {
@@ -528,15 +528,15 @@
       "avg": 101.8
      },
      "after": {
-      "days": 0,
-      "n": 0,
-      "avg": null
+      "days": 6,
+      "n": 5,
+      "avg": 119.6
      },
-     "diff": null,
+     "diff": 17.8,
      "from": "2026-12-07",
-     "to": null,
+     "to": "2026-12-28",
      "fixed": "2026-12-20",
-     "after_days": 0
+     "after_days": 6
     }
    },
    {
@@ -610,24 +610,24 @@
     "note": "총괄(Opus 5.5). 연구소는 진단 로그만 실험 가지 lab/20261221-money-rt-errlog(조건 충족·보류)",
     "effect": {
      "state": "재는 중",
-     "sofar": null,
+     "sofar": "나아짐",
      "type": "rt",
      "label": "돈의 흐름 실시간 1분 기록 끊김 합(초)",
      "before": {
       "days": 10,
       "n": 10,
-      "avg": 0.0
+      "avg": 1440.0
      },
      "after": {
-      "days": 0,
-      "n": 0,
-      "avg": null
+      "days": 4,
+      "n": 3,
+      "avg": 80.0
      },
-     "diff": null,
-     "from": "2026-12-07",
-     "to": null,
+     "diff": -1360.0,
+     "from": "2026-12-09",
+     "to": "2026-12-28",
      "fixed": "2026-12-22",
-     "after_days": 0
+     "after_days": 4
     }
    },
    {
@@ -642,7 +642,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": -4,
+    "open_days": 6,
     "fixed": null,
     "measure": {
      "type": "cell",
@@ -661,16 +661,16 @@
     "id": "U-1224-21",
     "to": "운영 대기열",
     "date": "2026-12-24",
-    "state": "처리 중",
-    "status": "in_progress",
+    "state": "끝",
+    "status": "done",
     "kind": "수집",
     "board": "reach",
     "title": "중계 다시 붙기(open_timeout 10초)가 체결 받는 반복을 막아 선물 체결 1초 기록이 시도마다 약 10초 멈춤 — 12-24 11:36~11:37 19초 끊김·늦음 4.89·7.88초",
     "auto": false,
-    "done": null,
-    "days": null,
-    "open_days": -6,
-    "fixed": null,
+    "done": "2026-12-28",
+    "days": 4,
+    "open_days": null,
+    "fixed": "2026-12-28",
     "measure": {
      "type": "none",
      "why": "중계 다시 붙기 시간 초과가 찍힌 날 그 시각 1초 기록의 '다시 받은 첫 칸 lag 2초 넘는 끊김' 수로 확인 — 드문 일(앞선 10번 실행 0번)이라 10거래일 전후 수집 지표로는 안 잡힘"
@@ -693,7 +693,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": -6,
+    "open_days": 4,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -757,16 +757,16 @@
     "id": "U-1227-9",
     "to": "운영 대기열",
     "date": "2026-12-27",
-    "state": "처리 중",
-    "status": "open",
+    "state": "끝",
+    "status": "done",
     "kind": "채점 기록",
     "board": "lab",
     "title": "연구소 계산이 지난 날짜를 다시 셀 때 수집 재기의 야간선물 칸을 그 날의 직전 밤이 아니라 가장 최근 밤 기록으로 채움(12-18 줄이 12-21 밤으로 바뀜)",
     "auto": false,
-    "done": null,
-    "days": null,
-    "open_days": -9,
-    "fixed": null,
+    "done": "2026-12-27",
+    "days": 0,
+    "open_days": null,
+    "fixed": "2026-12-27",
     "measure": {
      "type": "none",
      "why": "고친 뒤 지난 날짜(-f date=)로 다시 계산했을 때 그 줄 night.session 이 그 날짜보다 앞선 밤인지"
@@ -789,7 +789,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": -9,
+    "open_days": 1,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -813,7 +813,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": -9,
+    "open_days": 1,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -830,11 +830,12 @@
  "effects": {
   "n": 11,
   "states": {
-   "재는 중": 5,
+   "나빠짐": 1,
    "시험해 탈락": 5,
+   "재는 중": 4,
    "아직 안 고침": 1
   },
-  "judged": 0
+  "judged": 1
  },
  "experiments": {
   "n": 18,
@@ -1054,8 +1055,8 @@
   }
  },
  "calendar": {
-  "n": 18,
+  "n": 24,
   "first": "2026-11-25",
-  "last": "2026-12-18"
+  "last": "2026-12-28"
  }
 }
