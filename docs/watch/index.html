@@ -2100,7 +2100,7 @@ const XOFF = '지금은 연속 매매가 아님(동시호가·장 사이)';
 //   식·맞춤·채점은 xray/reach1m.py, 계수는 data/p1.json. 계산은 이 화면에서만 — 이미 오는 1초 값(호가·체결가·거래량·새 막대 넷)을 쌓아 셈(수집 작업·중계는 그대로).
 //   표적: 매도 1호가보다 N틱 위(아래는 매수 1호가보다 N틱 아래) 값에 앞으로 60초 안 한 번이라도 체결. 정규장 09:05~15:18 만(맞춘 자료가 그때 것).
 let P1M = null; const P1H = {}, P1S = {}, P1C = {}, P1A = 32700, P1B = 55080;
-async function p1Load() { if (STATIC) return; try { const r = await fetch('data/p1.json', {cache: 'no-cache'}); if (r.ok) { const j = await r.json(); if (j && j.w && j.w[1] && j.w[1].length === 21) P1M = j; } } catch (e) {} if (!P1M) setTimeout(p1Load, 30000); }
+async function p1Load() { if (STATIC) return; try { const r = await fetch('data/p1.json', {cache: 'no-cache'}); if (r.ok) { const j = await r.json(); if (j && j.w && j.w[1] && j.w[1].length === 23) P1M = j; } } catch (e) {} if (!P1M) setTimeout(p1Load, 30000); }
 const p1Tk = (v) => v < 2000 ? 1 : v < 5000 ? 5 : v < 20000 ? 10 : v < 50000 ? 50 : v < 200000 ? 100 : v < 500000 ? 500 : 1000;
 const p1Sec = (t) => { const a = String(t || '').split(':').map(Number); return a.length === 3 && a.every(isFinite) ? a[0] * 3600 + a[1] * 60 + a[2] : null; };
 function p1Lv(o, tk) {          // 호가 가운데 값 · 위·아래 표적의 바탕(두 거래소 호가가 엇갈리면 가운데 값의 위·아래 호가 단위) · 호가 간격(틱)
@@ -2126,11 +2126,11 @@ function p1Calc(c) {
   if (xOff(x)) return {why: XOFF}; if (n < 61) return {why: `재료 모으는 중 — ${61 - n}초 뒤`}; if (!(x.adv > 0)) return {why: '하루 평균 거래대금을 아직 받지 못함'};
   const i = n - 1, tk = p1Tk(o.p), L = p1Lv(o, tk), per = x.adv / 23400; let q6 = 0, q3 = 0, k3 = 0;
   for (let k = i; k > 0 && k > i - 300; k--) { const d = (h.m[k] - h.m[k - 1]) / tk; if (k > i - 60) q6 += d * d; q3 += d * d; k3++; }
-  const vol = (w) => Math.max(0, h.v[i] - h.v[Math.max(0, i - w)]) * L.m / per / w, r = (v) => v == null || !isFinite(v) ? 0 : 2 * v - 1, H_ = (s - 32400) / 3600, F = XF.K200F && !XF.K200F.old ? XF.K200F.r30 : null;
+  const vol = (w) => Math.max(0, h.v[i] - h.v[Math.max(0, i - w)]) * L.m / per / w, r = (v) => v == null || !isFinite(v) ? 0 : 2 * v - 1, H_ = (s - 32400) / 3600, T_ = (H_ - 3.25) / 3.25, F = XF.K200F && !XF.K200F.old ? XF.K200F.r30 : null;
   const a = Math.log1p(Math.sqrt(q6)), b = Math.log1p(Math.sqrt(q3 * 300 / k3)), c1 = Math.log1p(vol(10)), d1 = Math.log1p(vol(60));      // 켠 지 5분이 안 됐으면 쌓인 만큼을 300초로 늘려 봄
-  const B = [1, a, b, c1, d1, Math.max(0, Math.min(5, L.sp)), Math.max(0, 1 - H_), Math.exp(-6 * H_), Math.log(tk / L.m * 1e4), a * a, b * b, d1 * d1, a * b];
+  const B = [1, a, b, c1, d1, Math.max(0, Math.min(5, L.sp)), Math.max(0, 1 - H_), Math.exp(-6 * H_), Math.log(tk / L.m * 1e4), a * a, b * b, d1 * d1, a * b, T_, T_ * T_];
   const D = [r(x.q1), r(x.tr10), r(x.fl30), Math.max(-30, Math.min(30, F == null || !isFinite(F) ? 0 : F)) / 10], up = [], dn = [];
-  for (const N of [1, 2, 3]) { const w = P1M.w[N]; let z = ((P1M.off || {})[N] || {})[c] || 0, g = 0; for (let k = 0; k < 13; k++) z += w[k] * B[k]; for (let k = 0; k < 4; k++) g += (w[13 + k] + w[17 + k] * b) * D[k]; up.push(1 / (1 + Math.exp(-(z + g)))); dn.push(1 / (1 + Math.exp(-(z - g)))); }
+  for (const N of [1, 2, 3]) { const w = P1M.w[N]; let z = ((P1M.off || {})[N] || {})[c] || 0, g = 0; for (let k = 0; k < 15; k++) z += w[k] * B[k]; for (let k = 0; k < 4; k++) g += (w[15 + k] + w[19 + k] * b) * D[k]; up.push(1 / (1 + Math.exp(-(z + g)))); dn.push(1 / (1 + Math.exp(-(z - g)))); }
   return {s, up, dn, tk, u0: L.up, d0: L.dn, n: k3};
 }
 function p1Check(c, s) {        // 5초마다 1틱 예상을 적어 두고, 60초 뒤 실제로 닿았는지 셈(이 화면을 켠 동안)

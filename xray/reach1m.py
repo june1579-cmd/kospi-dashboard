@@ -23,14 +23,14 @@ for p_ in (ROOT, os.path.join(ROOT, 'watch'), os.path.join(ROOT, 'xray')):
 import numpy as np                    # noqa: E402
 
 H = 60; TH = (1, 2, 3); STEP = 5; LAM = 10.0
-BASE = ['상수', 'lrv60', 'lrv300', 'lv10', 'lv60', 'spr', 'open60', 'open10', 'lrel', 'lrv60²', 'lrv300²', 'lv60²', 'lrv60·lrv300']
+BASE = ['상수', 'lrv60', 'lrv300', 'lv10', 'lv60', 'spr', 'open60', 'open10', 'lrel', 'lrv60²', 'lrv300²', 'lv60²', 'lrv60·lrv300', 'tod', 'tod²']
 DIR = ['q1', 'tr10', 'fl30', 'fr30', 'q1·lrv300', 'tr10·lrv300', 'fl30·lrv300', 'fr30·lrv300']
 
 
 def feat(rv60, rv300, v10, v60, spr, h, rel, q1, tr, fl, fr):
     """(바탕 줄, 방향 줄) — 모두 배열. rv = 틱 · v = 하루 평균 1초치의 몇 배 · spr = 틱 · h = 개장 뒤 시간 · rel = 1틱 ÷ 값(만분율) · q1·tr·fl = −1~1 · fr = 선물 30초 등락(만분율)"""
-    a, b, c, d = np.log1p(rv60), np.log1p(rv300), np.log1p(v10), np.log1p(v60)
-    B = np.column_stack([np.ones(len(a)), a, b, c, d, np.clip(spr, 0, 5), np.maximum(0, 1 - h), np.exp(-6 * h), np.log(rel), a * a, b * b, d * d, a * b])
+    a, b, c, d = np.log1p(rv60), np.log1p(rv300), np.log1p(v10), np.log1p(v60); t = (np.asarray(h) - 3.25) / 3.25        # t: 하루 가운데 0(점심때 예상이 1~2%p 높고 10시대가 낮던 치우침을 바로잡음)
+    B = np.column_stack([np.ones(len(a)), a, b, c, d, np.clip(spr, 0, 5), np.maximum(0, 1 - h), np.exp(-6 * h), np.log(rel), a * a, b * b, d * d, a * b, t, t * t])
     D = np.column_stack([q1, tr, fl, np.clip(fr, -30, 30) / 10.0])
     return B, np.column_stack([D, D * b[:, None]])
 
@@ -156,7 +156,7 @@ def main():
     print('종목별 1틱', {c: (f'{100 * (1 - np.mean([x[0] for x in v]) / np.mean([x[1] for x in v])):+.1f}%', f'예상 {np.mean([x[3] for x in v]) * 100:.0f} 실제 {np.mean([x[2] for x in v]) * 100:.0f}') for c, v in bys.items()})
     if a.fit and a.out:
         W, W0 = fit(R), fit(R, False)
-        json.dump({'v': 1, 'made': __import__('datetime').datetime.now(__import__('datetime').timezone(__import__('datetime').timedelta(hours=9))).strftime('%Y-%m-%d %H:%M KST'), 'h': H, 'days': days, 'codes': sorted({o['c'] for o in R}), 'base': BASE, 'dir': DIR, 'w': {n: [round(float(x), 6) for x in W[0][n]] for n in TH}, 'off': {n: {c: round(v, 5) for c, v in W[1][n].items()} for n in TH}, 'w0': {n: [round(float(x), 6) for x in W0[0][n]] for n in TH}, 'off0': {n: {c: round(v, 5) for c, v in W0[1][n].items()} for n in TH}, 'perf': {n: {k: float(v) for k, v in x.items()} for n, x in perf.items()}}, open(a.out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        json.dump({'v': 2, 'made': __import__('datetime').datetime.now(__import__('datetime').timezone(__import__('datetime').timedelta(hours=9))).strftime('%Y-%m-%d %H:%M KST'), 'h': H, 'days': days, 'codes': sorted({o['c'] for o in R}), 'base': BASE, 'dir': DIR, 'w': {n: [round(float(x), 6) for x in W[0][n]] for n in TH}, 'off': {n: {c: round(v, 5) for c, v in W[1][n].items()} for n in TH}, 'w0': {n: [round(float(x), 6) for x in W0[0][n]] for n in TH}, 'off0': {n: {c: round(v, 5) for c, v in W0[1][n].items()} for n in TH}, 'perf': {n: {k: float(v) for k, v in x.items()} for n, x in perf.items()}}, open(a.out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         print('적음', a.out, os.path.getsize(a.out))
 
 
