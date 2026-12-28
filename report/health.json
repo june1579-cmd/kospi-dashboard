@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-28 20:26",
+ "checked_at": "2026-12-28 21:26",
  "tag": "1840",
  "level": "ok",
  "line": "정상",
@@ -12,14 +12,7 @@
  },
  "issues": [],
  "new": [],
- "resolved": [
-  {
-   "key": "collectw_09_야간선물_일별",
-   "status": "주의",
-   "name": "수집 주의: 09_야간선물_일별",
-   "note": "한국투자 API 실패 → KRX 화면으로 받음: ValueError('야간 일봉을 하나도 못 받음 — 한국투자 API 야간 0일 (A01612 야간 0일·주간 0일(E  ConnectTimeout(MaxRetryError(\"HTTPSConne); A01703 야간 0일·주간 0일(E  "
-  }
- ],
+ "resolved": [],
  "errors": [],
  "expected": {
   "kospi": "2026-12-28",
