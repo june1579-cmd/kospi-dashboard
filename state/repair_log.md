@@ -11,7 +11,7 @@
 
 | 항목 | 수정 전 | 수정 후 |
 |---|---|---|
-| `.github/workflows/lab-ledger.yml` '웹판 자료 저장' | 날짜를 보지 않고 `git add docs/research/data/lab.json` | `git add` 앞에서 새 built.date 가 `HEAD` 의 것보다 앞서면 `git checkout -- docs/research/data/lab.json` 하고 「지난 날짜 계산 — 웹판은 그대로」를 찍고 끝냄(e202a16) |
+| `.github/workflows/lab-ledger.yml` '웹판 자료 저장' | 날짜를 보지 않고 `git add docs/research/data/lab.json` | `git add` 앞에서 새 built.date 가 `HEAD` 의 것보다 앞서면 `git checkout -- docs/research/data/lab.json` 하고 「지난 날짜 계산 — 웹판은 그대로」를 찍고 끝냄(57017a2) |
 | lab-data 가지 저장 · `lab/run.py` · `lab/promote.py` · 채점·장부 식 | 그대로 | 수정 없음(`do` 의 '하지 말 것') |
 | `docs/research/data/lab.json`(지금 12/18 것) | 12/18 | 수정 없음 — 오늘 21:45 평소 계산이 12/28 로 덮음(손으로 고치지 않음) |
 | `ops/upgrade_queue.json` U-1228-7 | open | done |
