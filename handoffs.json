@@ -407,6 +407,19 @@
     "why": "감시를 만든 뒤 12-24 밤 기록을 넣은 시험에서 '수집 멈춤'이 뜨지 않는지"
    },
    "note": "needs_approval — U-1227-6 ① 과 함께 결정. 2026-12-27 주간 검토(Fable 5.2)"
+  },
+  {
+   "id": "U-1228-10",
+   "date": "2026-12-28",
+   "to": "운영 대기열",
+   "kind": "설정",
+   "board": "lab",
+   "title": "2단계 지켜보기가 지난 날짜 손 계산(12-18)을 '지켜본 날'로 셈 — 반영한 날 뒤의 계산만 세게(lab/promote.py · 사용자 결정)",
+   "measure": {
+    "type": "none",
+    "why": "고친 뒤 -f date=지난 날짜 로 lab-ledger 를 부르면 promoted.json 의 days 가 늘지 않는지"
+   },
+   "note": "needs_approval — lab/promote.py 는 사용자만 고치는 잠금 파일. 2026-12-28 총괄(Opus 5.5)"
   }
  ]
 }
