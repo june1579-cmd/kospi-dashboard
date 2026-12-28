@@ -245,6 +245,44 @@ def path_restore(relay):
         time.sleep(3)
 
 
+class RelayOut:
+    """중계로 보내는 길(2026-12-28 업그레이드 요청 U-1224-21 (가), 사용자 승인 12/27).
+    전에는 시세를 받는 반복 안에서 중계에 붙기를 기다려(한 번에 최대 10초), 중계가 안 받는 동안 선물 체결 1초 기록도 같이 멈췄다(12/24 11:36~11:37 — 19초 끊김).
+    이제 붙기와 보내기는 뒤에서 하고 반복은 기다리지 않는다. 가장 새 글 하나만 들고 있고, 못 붙는 동안 나온 글은 버린다(다음 글이 덮음). 실패하면 5초 뒤 다시 붙는다.
+    한국투자 접속·등록·조회와는 상관없다."""
+    def __init__(self, url, key):
+        self.url = url.replace('https://', 'wss://') + '/pub'; self.hdr = {'Authorization': 'Bearer ' + key}
+        self.st = 'idle'; self.msg = None; self.busy = False; self.sent = 0; self.ev = asyncio.Event(); self.task = asyncio.create_task(self._run())
+
+    def ok(self): return self.st in ('idle', 'up')      # 붙는 중·쉬는 중이면 보낼 글을 만들지 않는다
+
+    def put(self, text, label): self.msg = (text, label); self.ev.set()
+
+    async def _run(self):
+        import websockets
+        while True:
+            await self.ev.wait(); self.st = 'open'; t0 = time.time()      # 보낼 것이 생기면 그때 붙는다(전과 같음)
+            try:
+                async with websockets.connect(self.url, additional_headers=self.hdr, open_timeout=10) as ws:
+                    try:
+                        if time.time() - t0 > 1: self.msg = None          # 붙는 데 오래 걸렸으면 그 글은 옛 값
+                        self.st = 'up'
+                        while True:
+                            await self.ev.wait(); self.ev.clear(); m, self.msg = self.msg, None
+                            if not m: continue
+                            self.busy = True; await ws.send(m[0]); self.busy = False; self.sent += 1
+                            if self.sent in (1, 100) or self.sent % 5000 == 0: print('중계로 보냄', self.sent, '번째', now().strftime('%H:%M:%S'), '바탕', m[1], flush=True)
+                    finally: self.st = 'rest'; self.busy = False
+            except Exception as e: print('중계 전송 실패', type(e).__name__, str(e)[:80], flush=True)
+            self.st = 'rest'; await asyncio.sleep(5); self.msg = None; self.ev.clear(); self.st = 'idle'
+
+    async def close(self):
+        """끝낼 때 — 아직 못 나간 마지막 글을 2초까지 기다려 준다"""
+        t0 = time.time()
+        while self.st == 'up' and (self.ev.is_set() or self.busy) and time.time() - t0 < 2: await asyncio.sleep(0.02)
+        self.task.cancel(); await asyncio.wait({self.task}, timeout=2)
+
+
 async def run(a):
     import websockets
     key = approval(); code = front_code()[0]
@@ -252,13 +290,13 @@ async def run(a):
     relay = os.environ.get('RT_RELAY_URL'); rkey = os.environ.get('RT_RELAY_KEY')
     if relay: path_restore(relay)
     end = now() + timedelta(seconds=a.probe) if a.probe else now().replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0)
-    st = {'S': None, 'F': None, 'N': None}; cnt = {}; gaps = {}; last = {}; samples = {}; sent = 0; dirty = False; acks = []
+    st = {'S': None, 'F': None, 'N': None}; cnt = {}; gaps = {}; last = {}; samples = {}; dirty = False; acks = []
     # NXT 프리마켓 묶음: 08:50 전에 시작했을 때만 30종목을 더 구독하고, 08:50 에 푼다. 구독 뒤 20초 안에 연결이 두 번 끊기면 그날은 NXT 를 끈다(원래 중계를 지키기 위해).
     W = {}; nxv = {}; nx_on = False; nx_fail = 0; nx_t = 0.0; pre = PreBoard(); hmn_ = lambda: now().hour * 60 + now().minute
     if not a.no_nxt:
         try: W = {x['code']: x['w'] for x in json.load(open(os.path.join(ROOT, 'reach', 'basket.json'), encoding='utf-8'))['stocks']}
         except Exception as e: print('묶음 종목을 읽지 못해 NXT 를 받지 않음', type(e).__name__, flush=True)
-    rws = None; rlast = 0.0; back = 1; boards = Boards(); nob = 0; rc = -1; LV = Live()
+    pub = RelayOut(relay, rkey) if relay and rkey else None; rlast = 0.0; back = 1; boards = Boards(); nob = 0; rc = -1; LV = Live()
     # 1초 기록(2026-12-02 사용자 요청 "1초 단위로 확인" — 투자자별 수급은 30초마다만 바뀌어 초 단위 시험에는 체결 자료가 필요):
     # 선물 체결을 1초마다 묶어 가격·누적 거래량·오른 체결량(buy)·내린 체결량(sell)·체결 수와 지수 값을 적는다. 방향은 직전 체결가 대비(같으면 앞 방향).
     tk = None; sec = None; agg = None; lastp = None; dirn = 0; shown = False
@@ -355,7 +393,7 @@ async def run(a):
                                 try: await FX.off(ws, key, sub, asyncio.sleep, '한도 넘음 응답')
                                 except Exception: FX.on_ = False
                     # 중계로 보내기: 바뀐 것이 있을 때만, 0.5초에 한 번까지(잠잠해도 15초에 한 번은 보내 살아 있음을 알림). 시세 값은 보내지 않고 확률표만 보낸다.
-                    if relay and rkey and ((dirty and time.time() - rlast >= 0.5) or time.time() - rlast >= 15) and (st['S'] or st['F'] or st['N']):
+                    if pub is not None and pub.ok() and ((dirty and time.time() - rlast >= 0.5) or time.time() - rlast >= 15) and (st['S'] or st['F'] or st['N']):
                         try:
                             B = boards.get()
                             ages = {k: round(time.time() - v, 1) for k, v in last.items()}
@@ -377,13 +415,10 @@ async def run(a):
                             if st['F'] and st['F'].get('p') and '0845' <= mm_ <= '1545': PATHF[mm_] = st['F']['p']
                             if PATH and time.time() - PATH_T[0] >= 5:
                                 PATH_T[0] = time.time(); ks_ = sorted(PATH); kf_ = sorted(PATHF); out['path'] = {'d': now().strftime('%Y-%m-%d'), 't': ks_, 'S': [PATH[x] for x in ks_], 'tF': kf_, 'F': [PATHF[x] for x in kf_]}
-                            if rws is None:
-                                rws = await websockets.connect(relay.replace('https://', 'wss://') + '/pub', additional_headers={'Authorization': 'Bearer ' + rkey}, open_timeout=10)
-                            await rws.send(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
-                            sent += 1; rlast = time.time(); dirty = False
-                            if sent in (1, 100) or sent % 5000 == 0: print('중계로 보냄', sent, '번째', now().strftime('%H:%M:%S'), '바탕', (B or {}).get('label', '9:10판 전(시세·프리마켓)'), flush=True)
+                            pub.put(json.dumps(out, ensure_ascii=False, separators=(',', ':')), (B or {}).get('label', '9:10판 전(시세·프리마켓)'))      # 붙기·보내기는 뒤에서(RelayOut)
+                            rlast = time.time(); dirty = False
                         except Exception as e:
-                            print('중계 전송 실패', type(e).__name__, str(e)[:80], flush=True); rws = None; rlast = time.time() + 5
+                            print('중계로 보낼 글을 만들지 못함', type(e).__name__, str(e)[:80], flush=True); rlast = time.time() + 5
         except Exception as e:
             if nx_on and time.time() - nx_t < 20:
                 nx_fail += 1
@@ -393,8 +428,9 @@ async def run(a):
             print('실시간 연결 끊김', type(e).__name__, str(e)[:100], '— 다시 연결', flush=True)
             await asyncio.sleep(back); back = min(back * 2, 30)
     if FX is not None: FX.close()
+    if pub is not None: await pub.close()
     med = lambda v: sorted(v)[len(v) // 2] if v else None
-    print('받은 건수', cnt, '· 보통 간격(초)', {k: round(med(v), 2) for k, v in gaps.items()}, '· 중계로 보낸 수', sent)
+    print('받은 건수', cnt, '· 보통 간격(초)', {k: round(med(v), 2) for k, v in gaps.items()}, '· 중계로 보낸 수', pub.sent if pub else 0)
     if a.probe:
         for k, v in samples.items():
             for r in v: print('표본', k, r)
