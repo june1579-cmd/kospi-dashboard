@@ -723,8 +723,9 @@ def known(home, got, s=None):
         t = s.mtime(x.get('file') or x['id'].split('|', 1)[1]) if s else None; return f'{t:%Y-%m-%d %H:%M}' if t else ''
     out = []
     for x in got:
-        k = next((k for k in K if k['id'] == x['id'] or k['id'] == x['rule'] + '|*'), None)
-        if not k: out.append({}); continue
+        ks = [k for k in K if k['id'] == x['id'] or k['id'] == x['rule'] + '|*']
+        if not ks: out.append({}); continue
+        k = next((k for k in ks if st.get(k['ref'], {}).get('status') not in ('done', 'withdrawn')), None) or max(ks, key=lambda k: str(st.get(k['ref'], {}).get('updated') or ''))      # 번호가 여럿이면 아직 안 끝난 것, 모두 끝났으면 마지막에 끝난 것으로 봄
         q = st.get(k['ref'], {}); up = str(q.get('updated') or '')[:16]; t = last(x) if q.get('status') in ('done', 'withdrawn') else ''
         out.append({'known': k['ref']} if q.get('status') not in ('done', 'withdrawn') else {'known': k['ref'], 'wait': '고친 뒤 새 자료가 아직 없음'} if t and up > t else {'reopen': f"{k['ref']} 은 끝났다고 적혔는데 아직 걸림"})
     return out

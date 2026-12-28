@@ -44,6 +44,8 @@ def t_known(d, r):
     q('needs_approval', ''); ok('대기열에 있으면 번호만', E.known(d, g, s), [{'known': 'U-1'}])
     q('done', '2026-12-28 11:00'); ok('고친 뒤 새 자료가 없으면 확인 대기', list(E.known(d, g, s)[0]), ['known', 'wait'])
     q('done', '2026-12-28 09:00'); ok('고친 뒤 나온 자료에서도 걸리면 다시 엶', list(E.known(d, g, s)[0]), ['reopen'])
+    json.dump({'items': [{'id': 'U-1', 'status': 'done', 'updated': '2026-12-20 09:00'}, {'id': 'U-2', 'status': 'open', 'updated': ''}]}, open(os.path.join(d, 'ops', 'upgrade_queue.json'), 'w')); json.dump({'items': [{'id': 'a|f.csv', 'ref': 'U-1'}, {'id': 'a|f.csv', 'ref': 'U-2'}]}, open(os.path.join(d, E.D, 'known.json'), 'w'))
+    ok('새 번호를 아래에 더하면 끝난 앞 번호가 아니라 새 번호로 봄', E.known(d, g, s), [{'known': 'U-2'}]); json.dump({'items': [{'id': 'a|f.csv', 'ref': 'U-1'}]}, open(os.path.join(d, E.D, 'known.json'), 'w'))
     q('done', '2026-12-28 11:00'); ok('실행 기록은 마지막으로 그런 때와 견줌', list(E.known(d, [dict(g[0], seen='2026-12-28 11:30')], s)[0]), ['reopen'])
 
 def t_settle(r):
