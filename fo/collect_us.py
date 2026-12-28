@@ -245,21 +245,35 @@ def yahoo(sym, name=None):
     return pd.DataFrame([(d, name or YH[sym], *v) for d, v in rows.items()], columns=['date', 'sym', 'open', 'high', 'low', 'close'])
 
 
+# 2026-12-28 사용자 승인 U-1228-8: 야후는 거의 날마다 마지막 미국 날의 일봉을 몇 시간씩 빼고 준다. 받은 것으로 통째로 바꾸면 받아 둔 종가까지 지워져
+#   '간밤 등락률'이 이틀치가 된다(12/24 06:50판·통합 결론 +0.40%, 실제 +0.82%). 이번 응답에 없는 최근 날은 앞서 받은 줄을 지키고, 다시 오면 새 값으로 바꾼다.
+US_CASH = ('spx', 'ndx', 'sox', 'qqq', 'dia', 'ewy')   # 미국 장이 선 날에만 봉이 있는 종목. 선물(es·nq)은 일요일 저녁 토막이 붙었다 사라지는 것이 정상이라 지키지 않는다
+KEEP_DAYS = 10
+
+
+def held(old, new, today):
+    """old 에는 있는데 이번 응답(new)에 없는 최근 KEEP_DAYS 일 안의 줄(US_CASH 만)"""
+    o = old[old['sym'].isin(US_CASH) & old['sym'].isin(set(new['sym'])) & (old['date'] >= str(today - dt.timedelta(days=KEEP_DAYS)))]; have = set(zip(new['sym'], new['date']))
+    return o[[k not in have for k in zip(o['sym'], o['date'])]]
+
+
 def px():
-    p = os.path.join(DATA, 'px.csv'); parts = []; bad = []
+    p = os.path.join(DATA, 'px.csv'); parts = []; bad = []; h = None
     for s in YH:
         try: parts.append(yahoo(s)); time.sleep(0.5)
         except Exception as e: bad.append(s); log(f'  야후 {s} 실패 {e!r}'[:140])
     if not parts: return mark('px', False, note='야후 일봉 전부 실패 — 기존 파일 유지')
     new = pd.concat(parts, ignore_index=True)
     if os.path.exists(p):
-        old = pd.read_csv(p); got = set(new['sym'])
-        new = pd.concat([old[~old['sym'].isin(got)], new], ignore_index=True)   # 이번에 못 받은 종목은 기존 값 유지
+        old = pd.read_csv(p); got = set(new['sym']); h = held(old, new, dt.datetime.now(NY).date())
+        new = pd.concat([old[~old['sym'].isin(got)], new] + ([h] if len(h) else []), ignore_index=True)   # 이번에 못 받은 종목은 기존 값 유지
     new = new[new['date'] >= '1999-01-01'].sort_values(['sym', 'date'])   # 저장소가 불어나지 않게 1999년부터, 소수 4자리
     for c in ('open', 'high', 'low', 'close'): new[c] = new[c].round(4)
     new.to_csv(p, index=False)
     last = new.groupby('sym')['date'].max().to_dict()
     mark('px', not bad, last.get('spx', ''), ' · '.join(f'{k} {v}' for k, v in sorted(last.items())) + (f' · 실패 {",".join(bad)}' if bad else ''))
+    STATUS['px']['kept'] = ' · '.join(f'{s} {d[5:]}' for s, d in zip(h['sym'], h['date'])) if h is not None and len(h) else ''      # note 에는 넣지 않음 — us_due.py 가 그 안의 'spx 날짜'를 읽음
+    if STATUS['px']['kept']: log(f"  야후가 이번에 빼고 준 날 {len(h)}줄은 앞서 받은 값을 지킴: {STATUS['px']['kept']}")
 
 
 def open_today():

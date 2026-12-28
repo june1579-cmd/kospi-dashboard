@@ -8,6 +8,7 @@
   const f = (v, n = 2) => no(v) ? '—' : (+v).toLocaleString('ko-KR', {minimumFractionDigits: n, maximumFractionDigits: n});
   const k = v => no(v) ? '—' : (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : (+v).toFixed(1));
   const sg = (v, n = 2) => no(v) ? '—' : (v > 0 ? '+' : '') + f(v, n);
+  const pct = v => no(v) ? '—' : sg(v) + '%';
   const cls = v => no(v) || +v === 0 ? '' : (+v > 0 ? ' style="color:var(--up)"' : ' style="color:var(--dn)"');
   const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
   const table = (heads, rows) => '<div class="fo-tw"><table class="fo-t"><thead><tr>' + heads.map(h => `<th${h[1] ? ' class="fo-num"' : ''}>${esc(h[0])}</th>`).join('') + '</tr></thead><tbody>' +
@@ -25,7 +26,7 @@
       if (!v) { rows.push([s, '확인 불가', '', '', '', '', '', '', '', '', '', '']); return; }
       if (v.status === 'holiday') { const l = v.last || {}; rows.push([s, (v.session || '') + ' (새 거래 없음)', f(v.spot), k(l.cw_est), '', k(l.pw_est), '', '', '', '', '', '']); return; }
       const w = v.row || {};
-      rows.push([s, w.session, {h: f(w.spot) + ' <span' + cls(w.chg_pct) + '>(' + sg(w.chg_pct) + '%)</span>'}, {h: '<b>' + k(w.cw_est) + '</b>' + chg(w.cw_est, w.cw_off)}, k(w.cw_off),
+      rows.push([s, w.session, {h: f(w.spot) + ' <span' + cls(w.chg_pct) + '>(' + pct(w.chg_pct) + ')</span>'}, {h: '<b>' + k(w.cw_est) + '</b>' + chg(w.cw_est, w.cw_off)}, k(w.cw_off),
         {h: '<b>' + k(w.pw_est) + '</b>' + chg(w.pw_est, w.pw_off)}, k(w.pw_off), k(w.cwoi_est) + ' / ' + k(w.pwoi_est), f(w.pcr_vol), f(w.pcr_oi), no(w.iv_atm) ? '—' : f(w.iv_atm * 100, 1) + '%',
         [w.new_c, w.new_p].filter(Boolean).join(' ') || '—']);
     });
@@ -34,7 +35,7 @@
     ['SPY', 'QQQ'].forEach(s => { const t = (S[s] || {}).trend; if (t) tw.push(`<b>${s}</b> 콜벽 ${esc(t.cw_dir)} · 풋벽 ${esc(t.pw_dir)} · ${esc(t.width)}${t.pcr ? ' · ' + esc(t.pcr) : ''} <span class="fo-mut">(콜벽 ${esc(t.cw_seq)} / 풋벽 ${esc(t.pw_seq)})</span>`); });
     $('w-trend').innerHTML = tw.length ? tw.join('<br>') : '흐름: 기록 쌓는 중';
     const H = J.hist || {}, hr = [];
-    ['SPY', 'QQQ'].forEach(s => (H[s] || []).slice(-10).reverse().forEach(r => hr.push([s, r.session, f(r.spot), {h: sg(r.chg_pct) + '%', s: cls(r.chg_pct)}, k(r.cw_est), k(r.pw_est), k(r.cw_off), k(r.pw_off), f(r.pcr_oi), acc(r.acc_cw) + ' / ' + acc(r.acc_pw),
+    ['SPY', 'QQQ'].forEach(s => (H[s] || []).slice(-10).reverse().forEach(r => hr.push([s, r.session, f(r.spot), {h: pct(r.chg_pct), s: cls(r.chg_pct)}, k(r.cw_est), k(r.pw_est), k(r.cw_off), k(r.pw_off), f(r.pcr_oi), acc(r.acc_cw) + ' / ' + acc(r.acc_pw),
       (no(r.kc_used) ? '—' : f(r.kc_used)) + ' / ' + (no(r.kp_used) ? '—' : f(r.kp_used)), r.warn || ''])));
     $('w-hist').innerHTML = hr.length ? table([['대상'], ['장'], ['현재가', 1], ['등락', 1], ['콜벽 추정', 1], ['풋벽 추정', 1], ['전날 확정 콜벽', 1], ['전날 확정 풋벽', 1], ['풋÷콜 미결제', 1], ['어제 추정 정확도 콜/풋'], ['거래 반영 비율 콜/풋', 1], ['비고']], hr) : '확인 불가';
   }

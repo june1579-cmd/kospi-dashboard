@@ -29,6 +29,8 @@ import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(os.path.dirname(ROOT), 'fo'))
+from us_due import US_HOL                              # 미국 휴장일 표(2026~2027)
 DATA = os.path.join(ROOT, 'data'); SNAP = os.path.join(DATA, 'snap')
 HIST = os.path.join(DATA, 'hist.csv'); LATEST = os.path.join(ROOT, 'latest.json'); KAKAO = os.path.join(ROOT, 'kakao.txt')
 SYMS = ('SPY', 'QQQ'); BAND = 0.10; K_DEFAULT = 0.35; K_WIN = 5; KEEP_SNAP = 40; DAYS = 45
@@ -228,6 +230,13 @@ def cut(m, n=200):
 
 
 # ---------------------------------------------------------------- 한 종목
+def prev_open(sess):
+    """그 장 바로 앞 미국 거래일(주말·휴장일 표). 표에 그 해가 없으면 None — 야후의 앞 봉을 그대로 믿는다"""
+    d = pd.Timestamp(sess).date() - dt.timedelta(days=1)
+    while d.weekday() >= 5 or str(d) in US_HOL: d -= dt.timedelta(days=1)
+    return str(d) if any(h[:4] == str(d.year) for h in US_HOL) else None
+
+
 def run_sym(sym, H, now_kst):
     sess, spot, prev_close, bars, o = fetch(sym)
     files = snap_files(sym); name = lambda f: os.path.basename(f)[len(sym) + 1:-7]
@@ -244,14 +253,19 @@ def run_sym(sym, H, now_kst):
             return {'sym': sym, 'status': 'holiday', 'session': sess, 'spot': spot, 'last': (hr.iloc[-1].to_dict() if len(hr) else None)}
     H = H[~((H.sym == sym) & (H.session == sess))]                    # 같은 장을 다시 계산할 때 앞선 시도의 줄은 빼고 본다
     last = name(files[-1]) if files else None
-    warn = []
+    warn = []; before = bars[-2] if len(bars) >= 2 else None; day = prev_open(sess)
     # 전날 스냅숏(직전 거래일이어야 비율을 맞춘다)
     prev = None; prev_sess = None; prev_spot = None
     if files:
         prev_sess = last; ps = pd.read_csv(files[-1], dtype={'exp': str})
         prev_spot = float(ps['spot'].iloc[0]) if 'spot' in ps else None
-        if len(bars) >= 2 and bars[-2] == prev_sess and prev_spot: prev = ps
-        else: warn.append(f'전날 스냅숏 {prev_sess} 이 직전 거래일({bars[-2] if len(bars) >= 2 else "?"})이 아님 — 비율 맞춤 건너뜀')
+    if before and day and before < day:                              # 야후 일봉에 바로 앞 거래일이 빠짐(2026-12-28 사용자 승인 U-1228-8 — 12/24 아침 QQQ −0.11%, 실제 +1.21%)
+        if prev_sess == day and prev_spot: prev_close = prev_spot; log(f'{sym}: 야후 일봉에 {day} 이 빠져 저장해 둔 그날 현재가 {prev_spot:.2f} 를 전날 종가로 씀')
+        else: prev_close = None; warn.append(f'야후 일봉에 {day} 이 없고 저장해 둔 값도 없어 등락률을 비움')
+        before = day
+    if files:
+        if before == prev_sess and prev_spot: prev = ps
+        else: warn.append(f'전날 스냅숏 {prev_sess} 이 직전 거래일({before or "?"})이 아님 — 비율 맞춤 건너뜀')
     kc = kp = None; same = None
     if prev is not None:
         kk, same = calibrate(prev, prev_sess, prev_spot, o); kc, kp = kk['C'], kk['P']
@@ -272,7 +286,7 @@ def run_sym(sym, H, now_kst):
     band = d0[(d0['K'] >= spot * (1 - BAND)) & (d0['K'] <= spot * (1 + BAND))]
     vc, vp = band[band.cp == 'C']['vol'].sum(), band[band.cp == 'P']['vol'].sum()
     nfc, nfp = new_flow(o, spot, sess)
-    row = {'session': sess, 'sym': sym, 'spot': round(spot, 2), 'chg_pct': round((spot / prev_close - 1) * 100, 2),
+    row = {'session': sess, 'sym': sym, 'spot': round(spot, 2), 'chg_pct': round((spot / prev_close - 1) * 100, 2) if prev_close else None,
            'cw_est': W_est.get('cw'), 'pw_est': W_est.get('pw'), 'cw_off': W_off.get('cw'), 'pw_off': W_off.get('pw'),
            'cwoi_est': W_est.get('cw_oi'), 'pwoi_est': W_est.get('pw_oi'), 'pcr_oi': num(W_off.get('pcr'), 3), 'pcr_vol': num(vp / vc, 3) if vc else None,
            'k_c': num(kc, 3), 'k_p': num(kp, 3), 'kc_used': round(kcu, 3), 'kp_used': round(kpu, 3), 'iv_atm': num(iv_atm(o, spot, sess), 4),
@@ -293,7 +307,7 @@ def run_sym(sym, H, now_kst):
 def msg_sym(r):
     w = r['row']; tr = r['trend']; tag = ' 시험' if TEST else ''
     d = pd.Timestamp(w['session'])
-    lines = [f"[미국옵션 {d:%m/%d}장{tag}] {w['sym']} {w['spot']:.2f} ({w['chg_pct']:+.2f}%)",
+    lines = [f"[미국옵션 {d:%m/%d}장{tag}] {w['sym']} {w['spot']:.2f} " + (f"({w['chg_pct']:+.2f}%)" if w['chg_pct'] is not None else '(등락률 확인 불가)'),
              f"콜벽 {fk(w['cw_est'])} (전날 {fk(w['cw_off'])}{arrow(w['cw_est'], w['cw_off'])})",
              f"풋벽 {fk(w['pw_est'])} (전날 {fk(w['pw_off'])}{arrow(w['pw_est'], w['pw_off'])})",
              f"풋/콜 거래 {w['pcr_vol']:.2f} · 미결제 {w['pcr_oi']:.2f}" if w['pcr_vol'] is not None and w['pcr_oi'] is not None else '풋/콜 확인 불가']

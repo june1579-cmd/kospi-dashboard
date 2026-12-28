@@ -56,13 +56,10 @@ def fetch():
     raise last
 
 
-def px_close(d):
-    """선물옵션이 이미 받아 둔 확정 종가(fo/data/px.csv 의 spx) — 있으면 기준 종가로 이것을 쓴다"""
-    try:
-        for r in csv.DictReader(open(P('fo', 'data', 'px.csv'), encoding='utf-8-sig')):
-            if r['sym'] == 'spx' and r['date'] == d: return float(r['close'])
-    except Exception: pass
-    return None
+def px_closes():
+    """선물옵션이 이미 받아 둔 확정 종가(fo/data/px.csv 의 spx) {날짜: 종가} — 있으면 기준 종가로 이것을 쓴다"""
+    try: return {r['date']: float(r['close']) for r in csv.DictReader(open(P('fo', 'data', 'px.csv'), encoding='utf-8-sig')) if r['sym'] == 'spx' and r['close']}
+    except Exception: return {}
 
 
 def main():
@@ -86,9 +83,9 @@ def main():
     us_d = days[-1]; close = rows[us_d]
     mt = meta.get('regularMarketTime'); mp = meta.get('regularMarketPrice')
     if mt and mp and datetime.fromtimestamp(mt, NY).strftime('%Y-%m-%d') == us_d and datetime.fromtimestamp(mt, NY).hour >= 16: close = float(mp)   # 그날 장이 끝난 뒤 찍힌 가장 늦은 값
-    prev = [d for d in days if d < d0]
+    known = px_closes(); prev = sorted(d for d in set(days) | set(known) if d < d0)      # 야후가 바로 앞 날을 빼고 줄 때가 있어 받아 둔 날짜도 함께 봄(2026-12-28 사용자 승인 U-1228-8 — 12/24 아침 이틀치 +0.40%, 실제 +0.82%)
     if not prev: print('기준일보다 앞선 미국 종가가 없음 — 적지 않음'); return
-    pd_ = prev[-1]; pc = px_close(pd_) or rows[pd_]
+    pd_ = prev[-1]; pc = known.get(pd_) or rows[pd_]
     us_on = round(100 * (close / pc - 1), 4)
     if force and c is not None: print(f'[시험] 기준일 {d0}: 야후 지금 값 {us_on:+.4f}% (미국 {pd_} {pc} → {us_d} {close}) · 선물옵션 확정 {c:+.4f}% · 차이 {us_on - c:+.4f}%p — 파일은 쓰지 않음'); return
     J = {'kr_date': d0, 'us_date': us_d, 'close': round(close, 4), 'prev_date': pd_, 'prev_close': round(pc, 4), 'us_on': us_on,
