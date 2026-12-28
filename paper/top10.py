@@ -13,7 +13,7 @@ from paper import a10c as C, a10lib as L, a10p as P, a10r as R, agents as A
 from paper.after10 import SFUT_TRY
 from paper.core import Day
 
-KST = timezone(timedelta(hours=9)); VER = 1; KEEP = 120; FWD = C.FWD; PICK_TO = '2026-12-24'      # FWD = 2026-12-28(이 날부터가 뽑은 뒤) · PICK_TO = 10위를 뽑은 기간의 끝
+KST = timezone(timedelta(hours=9)); VER = 1; KEEP = 120; KEEP_B = 60; FWD = C.FWD; PICK_TO = '2026-12-24'      # FWD = 2026-12-28(이 날부터가 뽑은 뒤) · PICK_TO = 10위를 뽑은 기간의 끝
 G0, NG = 540, 380                                          # 분 눈금 09:00 ~ 15:19 (15:30 종가는 따로 x)
 FEE = dict(sf=.02, st=.23, etf=.03); KIND = dict(sf='sfut', st='stock', etf='etf', inv='etf'); TGT = dict(sf='sf', st='sam', etf='sam', inv='sam')
 NM = dict(sf='주식선물', st='주식', etf='ETF', inv='ETF 인버스 짝'); UNIT = dict(sf='1계약(10주)', st='100만원', etf='100만원', inv='100만원')
@@ -154,7 +154,16 @@ def codes_of(key, meta, s):
 def trades(g, s): return g in ('sf', 'inv') or s > 0
 
 
+def bundle(out):
+    """종목 파일을 하나로(claude.ai 게시용 — 저장소에는 넣지 않음). 표에 있는 종목만, 최근 KEEP_B 거래일"""
+    base = os.path.join(ROOT, 'docs', 'paper', 'data'); T = json.load(open(os.path.join(base, 'top.json'), encoding='utf-8')); use = set(T['days'][-KEEP_B:]); B = {}
+    for k in T['names']:
+        j = json.load(open(os.path.join(base, 'top', k + '.json'), encoding='utf-8')); B[k] = dict(j, d={d: v for d, v in j['d'].items() if d in use})
+    json.dump(B, open(out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False); print('묶음', len(B), '종목 ·', len(use), '일 ·', os.path.getsize(out) // 1024, 'KB')
+
+
 def main():
+    if '--bundle' in sys.argv: return bundle(sys.argv[sys.argv.index('--bundle') + 1])
     ap = argparse.ArgumentParser()
     for q in ('bars', 'pdata', 'flow', 'theme', 'deriv', 'lead', 'top'): ap.add_argument('--' + q, required=True)
     ap.add_argument('--out', default=os.path.join(ROOT, 'docs', 'paper', 'data')); ap.add_argument('--no-collect', action='store_true'); a = ap.parse_args(); t0 = time.time(); say = lambda *x: print(f'[{time.time() - t0:5.0f}초]', *x, flush=True)

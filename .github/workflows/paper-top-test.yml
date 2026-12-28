@@ -1,0 +1,54 @@
+# 상위 10위 종목 날마다 갱신의 되돌려 보기 시험(연구 가지 전용 — 저장 없음)
+name: paper-top-test
+on:
+  push: {branches: ['paper-top-1228-test'], paths: ['paper/top10.py', '.github/workflows/paper-top-test.yml']}
+permissions: {contents: read}
+concurrency: {group: 'paper-top-test', cancel-in-progress: true}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env: {TZ: Asia/Seoul, PYTHONHASHSEED: '0', OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: reach-bars, path: _bars}
+      - uses: actions/checkout@v4
+        with: {ref: paper-data, path: _pdata}
+      - uses: actions/checkout@v4
+        with: {ref: intraday-flow, path: _flow, sparse-checkout: flow}
+      - uses: actions/checkout@v4
+        with: {ref: theme-data, path: _theme, sparse-checkout: grp5}
+      - uses: actions/checkout@v4
+        with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
+      - uses: actions/checkout@v4
+        with: {ref: lead-data, path: _lead, sparse-checkout: bars}
+      - uses: actions/checkout@v4
+        with: {ref: paper-top, path: _top}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
+      - name: 12-23 · 12-24 를 새 날인 것처럼 받아 계산 → 다시 돌려 그대로인지 → 값을 일부러 바꿔도 처음 적은 것이 남는지
+        run: |
+          cat > /tmp/t.py <<'PY'
+          import json, os, shutil, sys, glob
+          sys.path.insert(0, os.getcwd())
+          import numpy as np
+          from paper import top10 as T
+          T.FWD = '2026-12-23'; A = ['x'] + [z for k, v in dict(bars='_bars/bars', pdata='_pdata', flow='_flow', theme='_theme', deriv='_deriv/deriv/data', lead='_lead/bars', top='/tmp/t1', out='/tmp/o1').items() for z in ('--' + k, v)]
+          shutil.copytree('_top', '/tmp/t1', ignore=shutil.ignore_patterns('.git')); seed = json.load(open('/tmp/t1/nets.json'))
+          for d in ('2026-12-23', '2026-12-24'): shutil.move(f'/tmp/t1/days/2026-12/{d}.npz', f'/tmp/{d}.npz')
+          n = json.load(open('/tmp/t1/nets.json')); [n['days'].pop(d) for d in ('2026-12-23', '2026-12-24')]; json.dump(n, open('/tmp/t1/nets.json', 'w'))
+          sys.argv = A; T.main(); rd = lambda: {os.path.relpath(p, '/tmp/o1'): {k: v for k, v in json.load(open(p)).items() if k != 'built'} for p in sorted(glob.glob('/tmp/o1/**/*.json', recursive=True))}; R1 = rd(); N1 = json.load(open('/tmp/t1/nets.json'))
+          for d in ('2026-12-23', '2026-12-24'):
+              for g in ('sf', 'st', 'etf'):
+                  a, b = seed['days'][d].get(g) or {}, N1['days'][d].get(g) or {}; z = [abs(a[c] - b[c]) for c in a if a[c] is not None and b.get(c) is not None]; print(d, g, '견준 종목', len(z), '/', len(a), '· 같은 것', sum(x < .01 for x in z), '· 가장 큰 차이', round(max(z), 3) if z else None, '· 없는 것', [c for c in a if b.get(c) is None][:8])
+              q = T.Bars.load(f'/tmp/t1/days/2026-12/{d}.npz'); w = T.Bars.load(f'/tmp/{d}.npz'); print(d, '출처', {k: q.src.count(k) for k in set(q.src)}, '· 종가 다른 것', sum(int(q.x[q.i[c]]) != int(w.x[w.i[c]]) for c in w.codes))
+          T.main(); R2 = rd(); print('다시 돌림: 같은 파일', sum(R1[k] == R2[k] for k in R1), '/', len(R1)); assert R1 == R2 and json.load(open('/tmp/t1/nets.json')) == N1
+          p = '/tmp/t1/days/2026-12/2026-12-24.npz'; b = T.Bars.load(p); b.x[b.i['000150']] = int(b.x[b.i['000150']] * 1.05); b.save(p); T.main(); R3 = rd(); same = [k for k in R1 if {a: v for a, v in R1[k].items() if a != 'redo'} == {a: v for a, v in R3[k].items() if a != 'redo'}]; print('값을 바꾼 뒤: 그대로인 파일', len(same), '/', len(R1), '· 달라지는 날 셈', R3['top.json']['redo']); assert len(same) == len(R1) and R3['top.json']['redo'] == 1
+          print('시험 통과')
+          PY
+          python -u /tmp/t.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: top-test, path: /tmp/o1, if-no-files-found: ignore, retention-days: 7}
