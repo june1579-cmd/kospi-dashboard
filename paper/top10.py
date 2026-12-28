@@ -7,7 +7,7 @@
 #   평일 16:50 에 그날 것을 만든다(2026-12-28 사용자 "장마감은 15:30 인데 늦게 하는 이유는?" — 앞서는 20:52). 이때는 lead-data 의 그날 묶음(20:07 부터 받음)이 아직 없어 코스피 종목도 네이버 분봉으로 읽는다.
 #     그날 기록이 장 끝까지 올라와 있지 않으면(paper/early10.ready) 그날은 셈하지 않고 20:52 예비 실행에 맡긴다. 코스피200 선물의 그날 기록도 함께 만들어 정식 계산(21:11) 전에 먼저 보인다(paper/early10.write → early.json).
 #   python paper/top10.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data --lead _lead/bars --top _top
-import argparse, glob, json, os, sys, time
+import argparse, csv, glob, gzip, json, os, sys, time
 from datetime import datetime, timedelta, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
 import numpy as np
@@ -37,6 +37,11 @@ class Bars:
     def __init__(s, codes, o, c, x, last, src): s.codes, s.o, s.c, s.x, s.last, s.src = list(codes), o, c, x, last, list(src); s.i = {k: j for j, k in enumerate(s.codes)}
     @staticmethod
     def load(p): z = np.load(p, allow_pickle=False); return Bars([str(k) for k in z['codes']], z['o'], z['c'], z['x'], z['last'], [str(k) for k in z['src']])
+    def close_by(s, K):
+        """종가 단일가가 변동성완화로 2분쯤 늦어진 종목은 15:30 값이 없어 15:19 값이 들어 있다 → KRX 정규장 종가로 바꾼다. 바꾼 종목을 돌려줌(2026-12-28 안랩 412,500 → 410,000)"""
+        bad = [c for c in s.codes if K.get(c, 0) > 0 and s.x[s.i[c]] > 0 and K[c] != int(s.x[s.i[c]])]
+        for c in bad: s.x[s.i[c]] = K[c]
+        return bad
     def save(s, p): os.makedirs(os.path.dirname(p), exist_ok=True); np.savez_compressed(p, codes=np.array(s.codes), o=s.o.astype(np.int32), c=s.c.astype(np.int32), x=s.x.astype(np.int32), last=s.last.astype(np.int16), src=np.array(s.src))
     def ok(s, code):
         j = s.i.get(code)
@@ -65,24 +70,39 @@ def grid_of(rows):
     return o, c, end
 
 
+KRX = {}
+def krx(day):
+    """KRX 정규장 종가(저장소 data/after_market/krx_close — 대시보드 갱신이 장 마감 뒤 적음. ETF 는 없음): 종목 → 종가"""
+    m = mon(day)
+    if m not in KRX:
+        KRX[m] = {}; p = os.path.join(ROOT, 'data', 'after_market', 'krx_close', m + '.csv.gz')
+        if os.path.exists(p):
+            with gzip.open(p, 'rt', encoding='utf-8') as f:
+                for r in csv.DictReader(f):
+                    try: KRX[m].setdefault(r['date'], {})[r['code']] = int(float(r['close']))
+                    except ValueError: pass
+    return KRX[m].get(day, {})
+
+
 def naver(ses, code, day):
-    """네이버 공개 분봉(로그인 없음): [(분, 시가, 종가)] 와 15:30 값. 못 받으면 None"""
+    """네이버 공개 분봉(로그인 없음): [(분, 시가, 종가)] 와 정규장 종가(15:30, 변동성완화로 늦어지면 15:32 쯤). 못 받으면 None"""
     d = day.replace('-', '')
     for k in range(4):
         try:
-            r = ses.get(f'https://api.stock.naver.com/chart/domestic/item/{code}/minute', params=dict(startDateTime=d + '0900', endDateTime=d + '1530'), timeout=20)
+            r = ses.get(f'https://api.stock.naver.com/chart/domestic/item/{code}/minute', params=dict(startDateTime=d + '0900', endDateTime=d + '1535'), timeout=20)
             if r.status_code == 429: time.sleep(8 * (k + 1)); continue
             j = r.json(); break
         except Exception: time.sleep(1.5 * (k + 1))
     else: return None
-    rows, x = [], None
+    rows, x, xm = [], None, 0
     for q in j if isinstance(j, list) else []:
         s = str(q.get('localDateTime') or '')
         if s[:8] != d: continue
         m = int(s[8:10]) * 60 + int(s[10:12])
         try: a, b = float(q['openPrice']), float(q['currentPrice'])
         except (KeyError, TypeError, ValueError): continue
-        if m == 930: x = b
+        if 930 <= m <= 935:
+            if m >= xm: x, xm = b, m
         elif m < G0 + NG: rows.append((m, a, b))
     return (rows, x) if rows else None
 
@@ -188,7 +208,8 @@ def main():
             b = collect(j['d'], names, a.lead, say)
             if sum(q != '-' for q in b.src) < .9 * len(names): raise SystemExit(f"{j['d']} 1분 값을 90% 넘게 받지 못함 — 다음 실행에서 다시")
             b.save(path(j['d']))
-        BD[j['d']] = Bars.load(path(j['d']))
+        BD[j['d']] = Bars.load(path(j['d'])); bad = BD[j['d']].close_by(krx(j['d']))
+        if bad: say(j['d'], '종가를 KRX 정규장 종가로 바꾼 종목', [names[c]['nm'] for c in bad][:8])
     JD = [j for j in JD if j['d'] in BD]; DS = [j['d'] for j in JD]; SD = [j['s'] for j in JD]
     # ── 후보 전부의 종가까지(순위용). 12-28 부터는 처음 적은 값을 그대로
     npath = os.path.join(a.top, 'nets.json'); old = json.load(open(npath, encoding='utf-8')) if os.path.exists(npath) else dict(days={}); nets = dict(ver=VER, days={})
