@@ -11,8 +11,9 @@ from paper.core import Data, simulate
 
 ap = argparse.ArgumentParser()
 for q in ('bars', 'pdata', 'flow', 'theme', 'deriv', 'lead', 'top', 'out'): ap.add_argument('--' + q, required=True)
-a = ap.parse_args(); t0 = time.time(); say = lambda *x: print(f'[{time.time() - t0:4.0f}초]', *x, flush=True)
-MS = list(range(600, 611)); HOW = [('close', None)] + [('pull', z) for z in L.PULL] + [('back', z) for z in L.BACK]; key = lambda h, z: h if z is None else f'{h}:{z:g}'
+ap.add_argument('--to', type=int, default=610); a = ap.parse_args(); t0 = time.time(); say = lambda *x: print(f'[{time.time() - t0:4.0f}초]', *x, flush=True)
+MS = list(range(600, a.to + 1))                              # 덧붙임 1: --to 630 이면 10:30 까지
+HOW = [('close', None)] + [('pull', z) for z in L.PULL] + [('back', z) for z in L.BACK]; key = lambda h, z: h if z is None else f'{h}:{z:g}'
 END = {tg: A.A10_TGT[tg][1] for tg in A.A10_TGT}
 X = Data(a.bars, a.pdata, a.flow, a.theme, a.deriv, a.lead); ds = [d for d in X.dates if d >= A.A10_FROM]; say('날', ds[0], '~', ds[-1], len(ds))
 
@@ -45,7 +46,7 @@ OUT = dict(ms=MS, how=[key(*h) for h in HOW], days={}, px={}, chk={}); bad = n =
 for d in ds:
     fl, sb = A.a10_flow(X, d)
     if fl is None or not len(fl[0]): say(d, '기록 없음'); continue
-    sub_of[id(fl)] = bool(sb); FL[d] = fl; v = {m: V(fl, m) for m in range(585, 626)}; rec = dict(sub=int(bool(sb)), off=int(d in off['fut']), v={str(m): None if q is None else int(round(q)) for m, q in v.items()}, t={})
+    sub_of[id(fl)] = bool(sb); FL[d] = fl; v = {m: V(fl, m) for m in range(585, 651)}; rec = dict(sub=int(bool(sb)), off=int(d in off['fut']), v={str(m): None if q is None else int(round(q)) for m, q in v.items()}, t={})
     for tg, nm, mult, unit in TG:
         day = _day(X, tg, d); rec['t'][tg] = {}
         if day is None: continue
@@ -57,7 +58,7 @@ for d in ds:
                 r = one(day, fl, m, s, s, END[tg], h, z)
                 if r is not None: o[key(h, z)] = [r[0], r[1], r[2], r[3], r[4], _won(day, r[6], s, mult), r[5]]
             rec['t'][tg][str(m)] = o
-        g = [(int(t), float(p), float(c)) for t, p, c in zip(day.t, day.o, day.c) if 95500 <= t <= 102000]; OUT['px'].setdefault(d, {})[tg] = g + [[int(day.t[-1]), float(day.o[-1]), float(day.c[-1])]]
+        g = [(int(t), float(p), float(c)) for t, p, c in zip(day.t, day.o, day.c) if 95500 <= t <= 104500]; OUT['px'].setdefault(d, {})[tg] = g + [[int(day.t[-1]), float(day.o[-1]), float(day.c[-1])]]
         w = off[tg].get(d); q = rec['t'][tg].get('600')                                   # 정식과 견줌
         if (w is None) != (not q): bad += 1; say('정식과 거래 유무가 다름', d, tg); continue
         if w:
@@ -68,7 +69,7 @@ for d in ds:
     ad = {}
     for tg, nm, mult, unit in TG:
         day = _day(X, tg, d)
-        if day is None: continue
+        if day is None or MS[-1] != 610: continue                                        # 10:10 까지일 때만(덧붙임 1 에서는 보지 않음)
         ok = lambda s: s and not (tg == 'sam' and s < 0); I = lambda m: int(L.hms((m + 1) * 60)); sg = {m: S(v[m]) for m in MS}
         def seq(stop):                                     # 갈아타기(stop=False) · 나오기만(stop=True): 거래마다 [방향, 들어감, 나옴, 순수익]
             pos, m0, tr = 0, None, []
