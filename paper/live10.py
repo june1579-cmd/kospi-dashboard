@@ -29,7 +29,7 @@ WHEN = {'늦1': 605, '늦2': 610, '늦3': 605, '늦4': 615, '나1': 620, '나2':
 class Store:
     """오늘 들어온 값: 선물 값(초, 값) · 칸마다의 누적(초, 값). 5초 기록(raw)이 있는 시각까지는 그것을, 그 뒤는 중계 값을 쓴다"""
     def __init__(s, today, prev, dfp):
-        s.d, s.p, s.dfp = today, prev, dfp; s.lock = threading.Lock(); s.px = []; s.live = {}; s.raw = {}; s.rawpx = []; s.ser = {}; s.code = None; s.last = {}; s.dh = s.dl = None; s.old = {}; s.n = dict(px=0, flow=0, ser=0, raw=0)      # old = 앞 실행이 만든 1분봉(중계의 bars — 이어받을 때)
+        s.d, s.p, s.dfp = today, prev, dfp; s.lock = threading.Lock(); s.px = []; s.live = {}; s.raw = {}; s.rawpx = []; s.ser = {}; s.code = None; s.last = {}; s.dh = s.dl = None; s.old = {}; s.oldfl = {}; s.n = dict(px=0, flow=0, ser=0, raw=0)      # old = 앞 실행이 만든 1분봉· oldfl = 앞 실행이 들은 투자자별 값(중계의 bars — 이어받을 때)
 
     def add_px(s, t, p, h=None, l=None, src='지금판'):
         with s.lock:
@@ -106,7 +106,8 @@ class Store:
                 if z: v = [p for _, p in z]; b[m] = [v[0], max(v), min(v), v[-1]]
             f = {}
             for key in set(s.raw) | set(s.live):
-                a = s.raw.get(key) or []; z = a[-1][0] if a else -1; f[key] = a + [q for q in s.live.get(key, []) if q[0] > z]
+                a = s.raw.get(key) or []; z = a[-1][0] if a else -1; v = s.live.get(key, []); w = v[0][0] if v else 1e9
+                f[key] = a + ([tuple(q) for q in s.oldfl.get(key[1], []) if z < q[0] < w] if not key[0] else []) + [q for q in v if q[0] > z]      # 5초 기록 → 앞 실행이 들은 값 → 이 실행이 들은 값
             f.update({('_money', c): q for c, q in s.ser.items()})
         return View(s, b, full, {k: [q for q in v if q[0] <= t_now] for k, v in f.items()})
 
@@ -255,7 +256,7 @@ def main():
         elif m.get('type') == 'series' and m.get('t'): S.set_series(m)
     def on_self(m):
         if m.get('type') == 'bars' and m.get('date') == today and m.get('id') != who:
-            with S.lock: S.old = {m['m0'] + i: [m[k][i] for k in 'ohlc'] for i, q in enumerate(m['q']) if q}
+            with S.lock: S.old = {m['m0'] + i: [m[k][i] for k in 'ohlc'] for i, q in enumerate(m['q']) if q}; S.oldfl = m.get('fl') or {}
         if m.get('type') in ('a10', '_p') and m.get('id') != who and abs(time.time() * 1000 - (m.get('ts') or 0)) < 60e3: st['foreign'] = time.time()
     for ch, fn in (('', on_px), ('money', on_money), (a.ch, on_self)): threading.Thread(target=subscribe, args=(base + '/sub' + ('?ch=' + ch if ch else ''), fn, stop, ch or '지금판'), daemon=True).start()
     threading.Thread(target=raw_loop, args=(S, stop, os.environ.get('GH_TOKEN')), daemon=True).start()
@@ -285,7 +286,14 @@ def main():
             t_bar = t
             try:
                 X = S.view(t_now); ks = list(range(M0, max(X.ms) + 1)) if X.ms else []
-                if ks: pub.send(dict(type='bars', v=1, id=who, ts=int(t * 1000), date=today, m0=M0, **{c: [num(X.b[k][i]) if k in X.b else None for k in ks] for i, c in enumerate('ohlc')}, q=[int(k in X.full) for k in ks]))
+                fl, lo = {}, t_now - 2700                  # 지난 45분 동안 들은 투자자별 값(5초에 하나) — 5초 기록이 30분마다 올라와 이어받는 쪽에 빈 곳이 생기지 않게
+                with S.lock:
+                    for (sfx, col), q in S.live.items():
+                        w, last_t = [], -9
+                        for a_, v_ in q:
+                            if a_ >= lo and a_ - last_t >= 5: w.append([a_, num(v_)]); last_t = a_
+                        if w: fl[col] = w
+                if ks: pub.send(dict(type='bars', v=1, id=who, ts=int(t * 1000), date=today, m0=M0, **{c: [num(X.b[k][i]) if k in X.b else None for k in ks] for i, c in enumerate('ohlc')}, q=[int(k in X.full) for k in ks], fl=fl))
             except Exception as e: print('봉 보내기 실패', type(e).__name__, str(e)[:120], flush=True)
         if t - t_log >= 600:
             t_log = t; print(n.strftime('%H:%M:%S'), '· 보내는 중' if on else '· 모으는 중', S.n, '· 상태', last and (last.get('ph'), last.get('v0'), last.get('p'), last.get('f')), '· 보낸 글', pub.sent, '· 실패', pub.fail, bad, f'· 계산 가장 오래 {slow:.2f}초', flush=True)
