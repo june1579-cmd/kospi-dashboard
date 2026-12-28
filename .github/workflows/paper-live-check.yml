@@ -1,0 +1,18 @@
+name: paper-live-check
+on:
+  push: {branches: ['paper-live-1228-test'], paths: ['paper/research/live10_check.py', '.github/workflows/paper-live-check.yml']}
+permissions: {contents: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: {TZ: Asia/Seoul}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy==2.5.3 pandas==2.3.3
+      - run: |
+          git fetch -q --depth 1 origin intraday-flow && mkdir -p /tmp/f && git archive FETCH_HEAD flow/2026-11 flow/2026-12 | tar -x -C /tmp/f
+          git fetch -q --depth 1 origin reach-bars && mkdir -p /tmp/b && for f in $(git ls-tree --name-only FETCH_HEAD bars/fut/ | grep 'csv.gz$' | tail -2); do git show "FETCH_HEAD:$f" > "/tmp/b/$(basename "$f")"; done; ls -la /tmp/b
+          python -u paper/research/live10_check.py --flow /tmp/f/flow --bars /tmp/b

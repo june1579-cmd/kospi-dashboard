@@ -23,6 +23,7 @@ sec = lambda s: int(s[:2]) * 3600 + int(s[3:5]) * 60 + (int(s[6:8]) if len(s) >=
 hms = lambda s: f'{int(s) // 3600:02d}:{int(s) % 3600 // 60:02d}:{int(s) % 60:02d}'
 hm = lambda m: f'{int(m) // 60:02d}:{int(m) % 60:02d}'
 num = lambda v: None if v is None or v != v else (int(v) if float(v).is_integer() else round(float(v), 2))
+WHEN = {'늦1': 605, '늦2': 610, '늦3': 605, '늦4': 615, '나1': 620, '나2': 720, '나3': 620, '나4': 610}      # 조건을 보는 시각(분) — 그 전에는 보내지 않는다(지금 값으로 미리 셈하면 엉뚱한 답이 됨)
 
 
 class Store:
@@ -150,7 +151,9 @@ def state(S, t_now, who):
     except Exception: pass
     sel = P.one_day(X, d) if day is not None and int(day.t[-1]) >= L.T_IN else None
     if sel is None: m.update(ph='wait', c0=conds(X, d, side, fl, sub)); return m
-    m.update(ph='end' if int(day.t[-1]) >= 154500 else 'in', sel=sel)
+    for k, w in WHEN.items():
+        if t_now < w * 60 and k in sel['c']: sel['c'][k] = [None, None]
+    m.update(ph='end' if int(day.t[-1]) >= 154500 or t_now >= M1 * 60 + 60 else 'in', sel=sel)
     i0 = bisect_left(day.t, L.T_IN); seg = (day.h if side > 0 else day.l)[i0:]; k = int(seg.argmax() if side > 0 else seg.argmin()); ref = float(seg[k]); cur = float(day.c[-1])
     near = dict(pull=[hm(X.ms[i0 + k]), num(ref), round(side * (ref - cur) / ref * 100, 2)])          # 꺾임까지: 들어간 뒤 고점(저점)의 시각·값과 지금 꺾인 크기(%)
     ms, x = L.minute_vals(fl[0], fl[1], L.M_START, min(L.M_END, tm)); ys = [side * v0] + [side * v for v in x if v == v]; at = ['10:00'] + [hm(a) for a, v in zip(ms, x) if v == v]; j = int(np.argmax(ys))
