@@ -1417,6 +1417,7 @@ function onMsg(j) {
       for (const [p, v, b, s2, fb, fs] of it.r || []) {
         let i = a.p.indexOf(p);
         if (i < 0) { i = a.p.findIndex((x) => x < p); if (i < 0) i = a.p.length; for (const k of ['p', 'v', 'b', 's', 'fb', 'fs']) a[k].splice(i, 0, 0); a.p[i] = p; }
+        if (v > a.v[i] && P1H[c]) p1Trd(c, p, j.ts || Date.now());      // 2026-12-28 그 사이 체결된 가격(1분 도달 확률이 실제로 닿았는지 셀 때)
         a.v[i] = Math.max(a.v[i], v); a.b[i] = Math.max(a.b[i], b); a.s[i] = Math.max(a.s[i], s2); a.fb[i] = Math.max(a.fb[i], fb); a.fs[i] = Math.max(a.fs[i], fs);
       }
       if (it.ac) a.ac = it.ac;
@@ -2099,7 +2100,7 @@ const XOFF = '지금은 연속 매매가 아님(동시호가·장 사이)';
 // ── 1분 안 도달 확률(시험용 — 2026-12-28 사용자 "1분만 지금넣어") ──
 //   식·맞춤·채점은 xray/reach1m.py, 계수는 data/p1.json. 계산은 이 화면에서만 — 이미 오는 1초 값(호가·체결가·거래량·새 막대 넷)을 쌓아 셈(수집 작업·중계는 그대로).
 //   표적: 매도 1호가보다 N틱 위(아래는 매수 1호가보다 N틱 아래) 값에 앞으로 60초 안 한 번이라도 체결. 정규장 09:05~15:18 만(맞춘 자료가 그때 것).
-let P1M = null; const P1H = {}, P1S = {}, P1C = {}, P1A = 32700, P1B = 55080;
+let P1M = null; const P1H = {}, P1S = {}, P1C = {}, P1T = {}, P1A = 32700, P1B = 55080;
 async function p1Load() { if (STATIC) return; try { const r = await fetch('data/p1.json', {cache: 'no-cache'}); if (r.ok) { const j = await r.json(); if (j && j.w && j.w[1] && j.w[1].length === 23) P1M = j; } } catch (e) {} if (!P1M) setTimeout(p1Load, 30000); }
 const p1Tk = (v) => v < 2000 ? 1 : v < 5000 ? 5 : v < 20000 ? 10 : v < 50000 ? 50 : v < 200000 ? 100 : v < 500000 ? 500 : 1000;
 const p1Sec = (t) => { const a = String(t || '').split(':').map(Number); return a.length === 3 && a.every(isFinite) ? a[0] * 3600 + a[1] * 60 + a[2] : null; };
@@ -2107,16 +2108,20 @@ function p1Lv(o, tk) {          // 호가 가운데 값 · 위·아래 표적의
   const a = +o.a1, b = +o.b1, ok = a > 0 && b > 0 && Math.abs(a - b) <= 5 * tk, m = ok ? (a + b) / 2 : +o.p, q = ok && a >= b;
   return {m, up: q ? a : Math.ceil(m / tk - 1e-9) * tk, dn: q ? b : Math.floor(m / tk + 1e-9) * tk, sp: q ? (a - b) / tk : 1};
 }
-function p1Feed(at) {           // 값 글이 올 때마다(1초) — 종목마다 가운데 값·누적 거래량·체결가를 1초 칸에
+function p1Trd(c, p, ts) {      // 매물대 바뀐 줄(2초) = 그 사이 체결된 모든 가격 → 가장 높은·낮은 값(칸의 체결가는 3~4초마다만 와서 스친 값을 놓침)
+  const s = Math.floor((ts / 1000 + 32400) % 86400), a = P1T[c] || (P1T[c] = []), e = a[a.length - 1];
+  if (e && e[0] === s) { if (p > e[1]) e[1] = p; if (p < e[2]) e[2] = p; } else { a.push([s, p, p]); if (a.length > 120) a.splice(0, 40); }
+}
+function p1Feed(at) {           // 값 글이 올 때마다(1초) — 종목마다 가운데 값·누적 거래량을 1초 칸에
   if (STATIC || !P1M) return; const s = p1Sec(at); if (s == null) return;
   for (const c of Object.keys(XF)) {
     const x = XF[c], o = Q[c]; if (!x || x.old || !('fl30' in x) || !/^\d[0-9A-Z]{5}$/.test(c) || !o || !(o.p > 0)) continue;
     let h = P1H[c]; const e = h && h.t.length ? h.t[h.t.length - 1] : null;
-    if (!h || s < e || s - e > 20) { h = P1H[c] = {t: [], m: [], v: [], p: []}; P1S[c] = []; }      // 처음·20초 넘게 끊김 → 새로 쌓음
-    const L = p1Lv(o, p1Tk(o.p)), put = (t, m, v, p) => { h.t.push(t); h.m.push(m); h.v.push(v); h.p.push(p); };
-    if (h.t.length && s === e) { const k = h.t.length - 1; h.m[k] = L.m; h.v[k] = +o.v || 0; h.p[k] = +o.p; continue; }
-    if (h.t.length) for (let t = e + 1; t < s; t++) { const k = h.t.length - 1; put(t, h.m[k], h.v[k], h.p[k]); }
-    put(s, L.m, +o.v || 0, +o.p); if (h.t.length > 420) for (const k of ['t', 'm', 'v', 'p']) h[k].splice(0, h[k].length - 380);
+    if (!h || s < e || s - e > 20) { h = P1H[c] = {t: [], m: [], v: []}; P1S[c] = []; }      // 처음·20초 넘게 끊김 → 새로 쌓음
+    const L = p1Lv(o, p1Tk(o.p)), put = (t, m, v) => { h.t.push(t); h.m.push(m); h.v.push(v); };
+    if (h.t.length && s === e) { const k = h.t.length - 1; h.m[k] = L.m; h.v[k] = +o.v || 0; continue; }
+    if (h.t.length) for (let t = e + 1; t < s; t++) { const k = h.t.length - 1; put(t, h.m[k], h.v[k]); }
+    put(s, L.m, +o.v || 0); if (h.t.length > 420) for (const k of ['t', 'm', 'v']) h[k].splice(0, h[k].length - 380);
     p1Check(c, s);
   }
 }
@@ -2134,10 +2139,12 @@ function p1Calc(c) {
   return {s, up, dn, tk, u0: L.up, d0: L.dn, n: k3};
 }
 function p1Check(c, s) {        // 5초마다 1틱 예상을 적어 두고, 60초 뒤 실제로 닿았는지 셈(이 화면을 켠 동안)
-  const S_ = P1S[c] || (P1S[c] = []), h = P1H[c];
-  while (S_.length && S_[0].s <= s - 60) { const q = S_.shift(), C = P1C[c] || (P1C[c] = {n: 0, hit: 0, sp: 0, sy: 0}); let hi = -Infinity, lo = Infinity;
-    for (let k = h.t.length - 1; k >= 0 && h.t[k] > q.s; k--) if (h.t[k] <= q.s + 60) { if (h.p[k] > hi) hi = h.p[k]; if (h.p[k] < lo) lo = h.p[k]; }
-    for (const [p, y] of [[q.u, hi >= q.lu - 1e-6], [q.d, lo <= q.ld + 1e-6]]) { C.n++; C.sp += p; C.sy += y ? 1 : 0; if ((p >= 0.5) === y) C.hit++; } }
+  const S_ = P1S[c] || (P1S[c] = []), T = P1T[c];
+  while (S_.length && S_[0].s <= s - 63) {
+    const q = S_.shift(); if (!T || !T.length || T[0][0] > q.s) continue; let hi = -Infinity, lo = Infinity; const C = P1C[c] || (P1C[c] = {n: 0, hit: 0, sp: 0, sy: 0});
+    for (const [x, a, b] of T) if (x > q.s + 1 && x <= q.s + 61) { if (a > hi) hi = a; if (b < lo) lo = b; }
+    for (const [p, y] of [[q.u, hi >= q.lu - 1e-6], [q.d, lo <= q.ld + 1e-6]]) { C.n++; C.sp += p; C.sy += y ? 1 : 0; if ((p >= 0.5) === y) C.hit++; }
+  }
   if (s % 5) return; const r = p1Calc(c); if (r.up) S_.push({s, u: r.up[0], d: r.dn[0], lu: r.u0 + r.tk, ld: r.d0 - r.tk});
 }
 function p1HTML(key) {
@@ -2155,8 +2162,8 @@ function p1HTML(key) {
 }
 window.addEventListener('message', (e) => {      // 띄운 창(embed=det)은 본 화면이 쌓아 둔 1초 값을 넘겨받음 — 창마다 60초를 다시 기다리지 않게
   const d = e.data; if (e.origin !== location.origin || !d || STATIC) return;
-  if (d.t === 'p1?' && !EMBED && P1H[d.c] && FW.list.some((w) => w.ifr.contentWindow === e.source)) e.source.postMessage({t: 'p1', c: d.c, h: P1H[d.c], s: P1S[d.c] || [], n: P1C[d.c] || null}, location.origin);
-  else if (d.t === 'p1' && EMBED && e.source === window.parent && d.h && d.h.t && d.h.t.length > ((P1H[d.c] || {t: []}).t.length)) { P1H[d.c] = d.h; P1S[d.c] = d.s; if (d.n) P1C[d.c] = d.n; }
+  if (d.t === 'p1?' && !EMBED && P1H[d.c] && FW.list.some((w) => w.ifr.contentWindow === e.source)) e.source.postMessage({t: 'p1', c: d.c, h: P1H[d.c], s: P1S[d.c] || [], n: P1C[d.c] || null, x: P1T[d.c] || null}, location.origin);
+  else if (d.t === 'p1' && EMBED && e.source === window.parent && d.h && d.h.t && d.h.t.length > ((P1H[d.c] || {t: []}).t.length)) { P1H[d.c] = d.h; P1S[d.c] = d.s; if (d.n) P1C[d.c] = d.n; if (d.x) P1T[d.c] = d.x; }
 });
 p1Load();
 function futBar() {            // 2026-12-24 선물 30초 — 코스피200 선물(주간·야간) 호가 가운데 값의 30초 등락. 막대 가운데 = 0, 끝 = ±0.15%

@@ -3,7 +3,7 @@
 """종목 '1분 안 도달 확률' — 관심 100칸 종목 창(시험용)의 식을 맞추고 채점(손 실행 · 가벼움).
 
 2026-12-28 사용자 "1분만 지금넣어" — 장중 도달 확률 창에 이번 재료를 넣는 시험(개선 0%)에서 종목의 1분 안 도달 확률은 나아지는 것(+5%)을 보고 고름.
-  · 표적: 지금 매도 1호가보다 N틱 위(아래는 매수 1호가보다 N틱 아래) 값에 앞으로 60초 안 한 번이라도 체결되는가(1초마다 본 체결가 · N = 1·2·3)
+  · 표적: 지금 매도 1호가보다 N틱 위(아래는 매수 1호가보다 N틱 아래) 값에 앞으로 60초 안 한 번이라도 체결되는가(그 초에 체결된 모든 가격의 가장 높은·낮은 값 · N = 1·2·3)
   · 재료(화면이 1초마다 받는 값만 — docs/watch/index.html p1* 과 같은 식):
       바탕 = 호가 가운데 값의 최근 60초·300초 변동폭(틱) · 최근 10초·60초 거래대금 ÷ 하루 평균(1초치) · 호가 간격 · 개장 뒤 시간 · 1틱의 크기
       방향 = 새 막대 넷(세력 최우선 호가 · 체결 10초 · 입출 30초 · 선물 30초) — 위·아래는 부호만 바꾼 같은 식
@@ -75,7 +75,7 @@ def load(inp, days=None, tick=None):
             up, dn, okq = levels(b['ap'], b['bp'], M, tk); E = b['EV']; e = FA.EVI
             B, D = feat(np.sqrt(rsum(d1 * d1, 60)), np.sqrt(rsum(d1 * d1, 300)), rsum(b['V'], 10) * np.nan_to_num(M) / per / 10, rsum(b['V'], 60) * np.nan_to_num(M) / per / 60, np.where(okq, (b['ap'] - b['bp']) / tk, 1.0),
                         np.arange(FA.LR) / 3600.0, tk / np.nan_to_num(M, nan=np.nanmedian(M)) * 1e4, FA.ratio(b['BQ'][:, 0], b['AQ'][:, 0]), FA.ratio(rsum(b['tb'], 10), rsum(b['ts'], 10)), FA.ratio(rsum(E[:, e['b_in5']], 30), rsum(E[:, e['s_in5']], 30)), np.nan_to_num(fr))
-            hi, lo = fmax(P, H), -fmax(-P, H); v = b['ok'] & (np.arange(FA.LR) % STEP == 0) & (np.arange(FA.LR) < FA.LR - H - 60)
+            up_, lo_ = (FA.ffill(np.where(np.isfinite(b[k]), b[k], P)) for k in ('H', 'Lo')); hi, lo = fmax(up_, H), -fmax(-lo_, H); v = b['ok'] & (np.arange(FA.LR) % STEP == 0) & (np.arange(FA.LR) < FA.LR - H - 60)
             y = {(1, n): hi[v] >= (up + n * tk)[v] - 1e-6 for n in TH}; y.update({(-1, n): lo[v] <= (dn - n * tk)[v] + 1e-6 for n in TH})
             out.append({'d': day, 'c': c, 'B': B[v], 'D': D[v], 'y': y})
     return out
@@ -150,13 +150,13 @@ def main():
                 p, p0, y = prob(o, sd, W[0][1], W[1][1]), prob(o, sd, W0[0][1], W0[1][1]), o['y'][sd, 1]; bys.setdefault(o['c'], []).append((((p - y) ** 2).mean(), ((p0 - y) ** 2).mean(), y.mean(), p.mean()))
     perf = {}
     for n in TH:
-        m = np.mean(acc[n], 0); perf[n] = {'imp': round(100 * (1 - m[0] / m[1]), 1), 'hit': round(m[2] * 100, 1), 'hit0': round(m[3] * 100, 1), 'real': round(m[4] * 100, 1), 'days_up': int(sum(x[0] < x[1] for x in acc[n]))}
+        m = np.mean(acc[n], 0); perf[n] = {'imp': round(100 * (1 - m[0] / m[1]), 1), 'hit': round(float(m[2]) * 100, 1), 'hit0': round(float(m[3]) * 100, 1), 'real': round(float(m[4]) * 100, 1), 'days_up': int(sum(x[0] < x[1] for x in acc[n]))}
         p = np.concatenate([x for x, _ in cal[n]]); y = np.concatenate([x for _, x in cal[n]]); b = np.minimum((p * 10).astype(int), 9)
         print(f'{n}틱', perf[n], '· 예상→실제', ' '.join(f'{p[b == k].mean() * 100:.0f}→{y[b == k].mean() * 100:.0f}({(b == k).mean() * 100:.0f}%)' for k in range(10) if (b == k).sum() > 300))
     print('종목별 1틱', {c: (f'{100 * (1 - np.mean([x[0] for x in v]) / np.mean([x[1] for x in v])):+.1f}%', f'예상 {np.mean([x[3] for x in v]) * 100:.0f} 실제 {np.mean([x[2] for x in v]) * 100:.0f}') for c, v in bys.items()})
     if a.fit and a.out:
         W, W0 = fit(R), fit(R, False)
-        json.dump({'v': 2, 'made': __import__('datetime').datetime.now(__import__('datetime').timezone(__import__('datetime').timedelta(hours=9))).strftime('%Y-%m-%d %H:%M KST'), 'h': H, 'days': days, 'codes': sorted({o['c'] for o in R}), 'base': BASE, 'dir': DIR, 'w': {n: [round(float(x), 6) for x in W[0][n]] for n in TH}, 'off': {n: {c: round(v, 5) for c, v in W[1][n].items()} for n in TH}, 'w0': {n: [round(float(x), 6) for x in W0[0][n]] for n in TH}, 'off0': {n: {c: round(v, 5) for c, v in W0[1][n].items()} for n in TH}, 'perf': {n: {k: float(v) for k, v in x.items()} for n, x in perf.items()}}, open(a.out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        json.dump({'v': 3, 'made': __import__('datetime').datetime.now(__import__('datetime').timezone(__import__('datetime').timedelta(hours=9))).strftime('%Y-%m-%d %H:%M KST'), 'h': H, 'days': days, 'codes': sorted({o['c'] for o in R}), 'base': BASE, 'dir': DIR, 'w': {n: [round(float(x), 6) for x in W[0][n]] for n in TH}, 'off': {n: {c: round(v, 5) for c, v in W[1][n].items()} for n in TH}, 'w0': {n: [round(float(x), 6) for x in W0[0][n]] for n in TH}, 'off0': {n: {c: round(v, 5) for c, v in W0[1][n].items()} for n in TH}, 'perf': {n: {k: float(v) for k, v in x.items()} for n, x in perf.items()}}, open(a.out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         print('적음', a.out, os.path.getsize(a.out))
 
 
