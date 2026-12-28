@@ -78,6 +78,8 @@
   {"id": "U-1227-3", "due": "2027-01-04", "what": "12/31~1/3 나흘 쉬는 동안 health-stuck 이 거짓으로 걸렸는지(feedback.json)", "expect": "거짓 0", "metric": {"rule": "health-stuck", "verdict": "거짓", "op": "==", "v": 0}},
   {"id": "U-1228-6", "due": "2027-01-05", "what": "개선 성적표의 숫자로 자동 확인한 줄 수(docs/ops/data/effects.json auto)", "expect": "5 이상", "metric": {"file": "docs/ops/data/effects.json", "path": "auto", "op": ">=", "v": 5}},
   {"id": "U-1228-3", "due": "2027-01-11", "what": "2주 동안 shape-all(늘 그렇던 모양)이 거짓으로 걸린 수(feedback.json) — 많으면 수리 에이전트가 헛일을 함", "expect": "거짓 4 이하(사흘에 한 번 안쪽)", "metric": {"rule": "shape-all", "verdict": "거짓", "op": "<=", "v": 4}},
-  {"id": "U-1228-5", "due": "2027-01-11", "what": "거짓 때문에 규칙이 빠졌는지(ops/evolve/rules.json 규칙 수)와 out/settled.json 의 한 일", "expect": "규칙 18개 이상", "metric": {"file": "ops/evolve/rules.json", "path": "rules", "op": ">=", "v": 18}}
+  {"id": "U-1228-5", "due": "2027-01-11", "what": "거짓 때문에 규칙이 빠졌는지(ops/evolve/rules.json 규칙 수)와 out/settled.json 의 한 일", "expect": "규칙 18개 이상", "metric": {"file": "ops/evolve/rules.json", "path": "rules", "op": ">=", "v": 18}},
+  {"id": "U-1228-8", "due": "2026-12-29", "what": "새 코드로 처음 도는 12/29 06:31 장중 도달 확률 06:50판 · 06:02~06:41 통합 결론 · 06:48 미국 옵션 아침 추정", "expect": "모두 성공 · 간밤 S&P500 이 px.csv 종가로 다시 센 값과 같음 · SPY·QQQ 12/28 장 등락률과 비율이 채워짐", "metric": [{"file": "uswalls/latest.json", "path": "hist.SPY.session=2026-12-28.chg_pct", "op": "!=", "v": null}, {"file": "uswalls/latest.json", "path": "hist.QQQ.session=2026-12-28.k_c", "op": "!=", "v": null}]},
+  {"id": "U-1228-8", "due": "2027-01-04", "what": "12/28 19:17 뒤 fo/data/px.csv 판을 git log 로 차례로 견줘, 최근 10일의 미국 현물 여섯 종목(spx·ndx·sox·qqq·dia·ewy) 날짜가 앞 판보다 줄어든 판이 있는지 · fo/data/status.json px.kept 에 적힌 날", "expect": "줄어든 판 0(고치기 전 40일에는 169판 가운데 32판) · 야후가 뺀 때마다 kept 에 적힘"}
  ]
 }

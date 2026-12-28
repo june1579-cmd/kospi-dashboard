@@ -544,7 +544,7 @@
     "uswalls/walls.py": 1,
     "fo/collect_us.py": 1
    },
-   "ok_note": "두 곳 모두 U-1228-8 승인 대기",
+   "ok_note": "두 곳 모두 고침(U-1228-8, 12/28) — walls.py 는 바로 앞 봉의 날짜를 휴장표·스냅숏과 견주고, collect_us.py 의 이 줄은 아예 못 받은 종목을 지키는 곳(빠진 최근 날은 held() 가 지킴)",
    "added": "2026-12-28",
    "by": "대화",
    "helped": 0,
