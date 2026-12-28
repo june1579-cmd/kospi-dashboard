@@ -1,1 +1,1 @@
-{"id": "repair", "name": "수리 에이전트", "state": "done", "run": "매일", "started": "2026-12-28 15:49", "ended": "2026-12-28 15:50", "model": "Opus 5.5", "note": "처리 1건(stale:reach 닫힘 대기 — 11:49 고침 들어 있음, 12/29 06:50판에 닫힘) · 실패 0"}
+{"id": "repair", "name": "수리 에이전트", "state": "running", "run": "매일", "started": "2026-12-28 16:49", "ended": "", "model": "Opus 5.5", "note": "장중 도달 확률 06:50판 멈춤 수리"}
