@@ -67,7 +67,7 @@ def judge(ms, since):
     """(판정, 실제, 기대) — 하나라도 못 읽으면 확인 불가, 하나라도 어긋나면 미달"""
     ms = ms if isinstance(ms, list) else [ms]; res, act, want = [], [], []
     for m in ms:
-        name = m.get('path') or m.get('glob') or m.get('rule') or m.get('file', '').split('/')[-1]; want.append(f"{name} {m.get('op')} {m.get('v')}")
+        name = (m.get('path') or '').split('.')[-1] or m.get('glob') or m.get('rule') or m.get('file', '').split('/')[-1]; want.append(f"{name} {m.get('op')} {m.get('v')}")
         try: v = value(m, since); act.append(f'{name} {v}'); res.append(bool(OPS[m['op']](v, m['v'])))
         except (LookupError, KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as e: act.append(f'{name} 확인 불가({str(e)[:60]})'); res.append(None)
     return ('확인 불가' if None in res else '맞음' if all(res) else '미달'), ' · '.join(act), ' · '.join(want)
