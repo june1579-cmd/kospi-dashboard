@@ -125,6 +125,8 @@
   {"id":"p.etfx","g":"모의투자 연구소","n":"레버리지·인버스 ETF 1분봉","src":"한국투자 API","how":"한국투자 API","wf":["paper"],"br":"paper-data","dir":"bars/etfx","p":"mdir","f":"d0@22:00","gap":true},
   {"id":"p.stk","g":"모의투자 연구소","n":"종목 에이전트용 정규장 1분봉","src":"한국투자 API","how":"한국투자 API","wf":["paper"],"br":"paper-data","dir":"bars/stk","p":"mdir","f":"d0@22:00","gap":true},
   {"id":"p.stkn","g":"모의투자 연구소","n":"종목 에이전트용 NXT(저녁) 1분봉","src":"한국투자 API","how":"한국투자 API","wf":["paper"],"br":"paper-data","dir":"bars/stkn","p":"mdir","f":"d0@22:00","gap":true},
+  {"id":"p.top","g":"모의투자 연구소","n":"상위 10위 후보 종목 1분 값(주식 330 · ETF 161)","src":"저장소 1분 묶음(한국투자)·네이버 공개 분봉","how":"저장소 자료·공개 웹","wf":["paper-top"],"br":"paper-top","dir":"days","re":"^\\d{4}-\\d{2}/(\\d{4}-\\d{2}-\\d{2})\\.npz$","p":"ddir","f":"d0@22:00","new":"2026-12-28","note":"10:00 외국인 선물 신호가 없던 날은 파일이 없음(그날은 거래가 없음)"},
+  {"id":"p.live","g":"모의투자 연구소","n":"오늘 코스피200 선물 모의투자 상황(마지막 상태)","src":"계산(중계로 오는 값)","how":"계산","wf":["paper-live"],"br":"main","path":"docs/paper/data/live10.json","p":"json:date","f":"d0@16:20","new":"2026-12-28"},
   {"id":"p.opt0","g":"모의투자 연구소","n":"옵션 만기일 계열 1분봉","src":"한국투자 API","how":"한국투자 API","wf":["paper","paper-opt0"],"br":"paper-data","dir":"bars/opt0","p":"mdir","f":"d0@22:00"},
   {"id":"p.daily","g":"모의투자 연구소","n":"ETF 일봉(장기 검증용)","src":"한국투자 API","how":"한국투자 API","wf":["paper-long"],"br":"paper-data","dir":"bars/daily","p":"none","f":"w:9"},
   {"id":"s.trade","g":"공매도","n":"전 종목 공매도 거래(2026~)","src":"KRX","how":"KRX 로그인","wf":["dashboard-update","short-backfill"],"br":"main","dir":"data/short/trade","re":"^(\\d{8})\\.","p":"ddir","f":"d0@23:00","gap":true},

@@ -414,6 +414,8 @@
    "label": "모의투자 연구소",
    "workflows": [
     "paper",
+    "paper-live",
+    "paper-top",
     "paper-long",
     "paper-opt0",
     "paper-try",

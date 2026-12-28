@@ -22,7 +22,7 @@ on:
   # docs/ 에 커밋하는 워크플로가 끝날 때마다(봇 커밋은 push 로 다른 워크플로를 못 깨우므로). 'pages build and deployment'(GitHub 옛 빌드)는
   # workflow_run 으로 잡히지 않아(2026-12-16 확인) 목록으로 받는다. 새 워크플로가 목록에 없어도 다음에 목록의 무엇이든 끝나면 그 docs 까지 같이 올라간다.
   workflow_run:
-    workflows: [ai-board-alert, ai-board, audit, bestfit, datahub, fo-dashboard, fpanic-yearly, judge, kis-connect-test, kis-minute-probe, kis-rate-recheck, kis-token, kofia-watch, krx-pub-watch, lab-gate, lab-ledger, lead-bars, lead-rt, lead, money-rt, money-us, money, night-rt, occ-walls, ops-audit, ops-hub, ops-notify, ops-sync, paper-long, paper, pc-notify, pc-watchdog, probe, pub-watch, reach-bars, reach-night, reach, research-foreign, research-reentry, short-backfill, stockpat-rt, stockpat, theme-rt, theme, dashboard-update, us-walls, usx-alert, usx, verdict, vp, watch-alert, watch-naver, watch-rt, watch-vph, watchdog, xray]
+    workflows: [ai-board-alert, ai-board, audit, bestfit, datahub, fo-dashboard, fpanic-yearly, judge, kis-connect-test, kis-minute-probe, kis-rate-recheck, kis-token, kofia-watch, krx-pub-watch, lab-gate, lab-ledger, lead-bars, lead-rt, lead, money-rt, money-us, money, night-rt, occ-walls, ops-audit, ops-hub, ops-notify, ops-sync, paper-live, paper-long, paper-top, paper, pc-notify, pc-watchdog, probe, pub-watch, reach-bars, reach-night, reach, research-foreign, research-reentry, short-backfill, stockpat-rt, stockpat, theme-rt, theme, dashboard-update, us-walls, usx-alert, usx, verdict, vp, watch-alert, watch-naver, watch-rt, watch-vph, watchdog, xray]
     types: [completed]
   schedule:
     - cron: '7,37 * * * *'   # 예비(목록의 워크플로가 한동안 안 돌 때)

@@ -1,0 +1,79 @@
+# 모의투자 연구소 — '10시 이후 선물' 창의 '상위 10위 종목' 표와 그래프를 날마다 갱신(2026-12-28 사용자 요청 "상위 10위 안에 있는 주식선물, 주식종목, etf 전부 결과 표로 정리하고 그래프까지 볼수 있도록 추가해 매일 업데이트 진행")
+#   평일 20:52(태양·그림자 묶음 lead-bars 20:07 이 끝난 뒤, 연구소 계산 21:11 과 Claude 예약 작업 21:37 앞). 다음 날 06:22 는 저녁 칸이 빠졌을 때만 도는 예비.
+#   ① 그날 후보 전부(주식 330 · ETF 161)의 1분 값: 코스피 = lead-data 가지, 코스닥·ETF = 네이버 공개 분봉(로그인 없음 · 종목마다 한 번 · 쉬어 가며) → paper-top 가지에 쌓음
+#   ② 정식 함수로 종목마다 그날 결과 계산 → docs/paper/data/top.json · docs/paper/data/top/*.json(웹판 자료)
+#   한국투자·KRX·금투협·카카오 호출 없음, 비밀값 없음, 주문·장부·에이전트·판정과 무관(보기 전용).
+name: paper-top
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  schedule:
+    - cron: '52 11 * * 1-5'   # 20:52 KST 월~금
+    - cron: '22 21 * * 1-5'   # 06:22 KST 화~토 — 예비(전날 저녁 칸이 이미 돌았으면 건너뜀)
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+permissions:
+  actions: write      # 깨우기 중복 확인(ops/wake/guard.py)이 늦게 온 예약 실행을 스스로 취소할 때
+  contents: write
+concurrency:
+  group: paper-top
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env: {TZ: Asia/Seoul, PYTHONHASHSEED: '0', OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ github.ref_name }}'}
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/checkout@v4
+        with: {ref: reach-bars, path: _bars}
+      - name: 예비 칸이면 이미 했는지 확인
+        if: ${{ (github.event.schedule || github.event.inputs.slot) == '22 21 * * 1-5' }}
+        run: |
+          python3 - <<'PY'
+          import csv, glob, gzip, io, json, os
+          f = sorted(glob.glob('_bars/bars/fut/*.csv.gz'))[-1]; last = max(r['date'] for r in csv.DictReader(io.TextIOWrapper(gzip.open(f), encoding='utf-8')))
+          j = json.load(open('docs/paper/data/top.json', encoding='utf-8')); done = j['last'] >= last; print('선물 분봉 마지막 날', last, '· 표의 마지막 날', j['last'], '· 이미 함' if done else '· 아직')
+          if done: open(os.environ['GITHUB_ENV'], 'a').write('skip=1\n')
+          PY
+      - uses: actions/checkout@v4
+        if: ${{ env.skip != '1' }}
+        with: {ref: paper-data, path: _pdata}
+      - uses: actions/checkout@v4
+        if: ${{ env.skip != '1' }}
+        with: {ref: intraday-flow, path: _flow, sparse-checkout: flow}
+      - uses: actions/checkout@v4
+        if: ${{ env.skip != '1' }}
+        with: {ref: theme-data, path: _theme, sparse-checkout: grp5}
+      - uses: actions/checkout@v4
+        if: ${{ env.skip != '1' }}
+        with: {ref: deriv-research, path: _deriv, sparse-checkout: deriv/data}
+      - uses: actions/checkout@v4
+        if: ${{ env.skip != '1' }}
+        with: {ref: lead-data, path: _lead, sparse-checkout: bars}
+      - uses: actions/checkout@v4
+        if: ${{ env.skip != '1' }}
+        with: {ref: paper-top, path: _top}
+      - uses: actions/setup-python@v5
+        if: ${{ env.skip != '1' }}
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2
+        if: ${{ env.skip != '1' }}
+      - name: 그날 1분 값 받기 · 종목마다 계산
+        if: ${{ env.skip != '1' }}
+        run: python -u paper/top10.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data --lead _lead/bars --top _top
+      - name: 쌓기(paper-top 가지) · 웹판 자료 올리기(main)
+        if: ${{ env.skip != '1' }}
+        run: |
+          git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
+          ( cd _top && git add -A && { git diff --cached --quiet && echo "쌓을 것 없음" || { git commit -q -m "상위 10위 후보 1분 값 $(date '+%Y-%m-%d %H:%M')"; for i in 1 2 3; do git push -q origin HEAD:paper-top && echo "쌓음" && break || { sleep 6; git pull -q --rebase origin paper-top; }; done; }; } )
+          git add docs/paper/data/top.json docs/paper/data/top; git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -q -m "상위 10위 종목 결과 $(date '+%Y-%m-%d %H:%M')"; OK=0
+          for i in 1 2 3 4 5; do timeout 120 git pull -q --rebase --autostash origin main && timeout 120 git push -q origin HEAD:main && { echo "올림"; OK=1; break; } || sleep 8; done
+          [ "$OK" = 1 ] || { echo "::error::웹판 자료를 올리지 못함(5번 시도)"; exit 1; }
