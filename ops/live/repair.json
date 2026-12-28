@@ -1,1 +1,1 @@
-{"id": "repair", "name": "수리 에이전트", "state": "running", "run": "매일", "started": "2026-12-28 21:49", "ended": "", "model": "Opus 5.5", "note": "장중 도달 확률 06:50판 멈춤(stale:reach) 원인 찾기"}
+{"id": "repair", "name": "수리 에이전트", "state": "done", "run": "매일", "started": "2026-12-28 21:49", "ended": "2026-12-28 21:49", "model": "Opus 5.5", "note": "stale:reach 열한 번째 확인 · 고친 것 그대로, 12/29 06:50판 뒤 감시가 닫음 · 실패 0"}
