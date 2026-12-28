@@ -376,7 +376,10 @@
      "from": "2026-12-28 지난 4주 다시 풀기",
      "note": "돈의 흐름 상태(money.json status.krx · money/data/status.json krx)의 늘 차 있던 목록이 빔"
     }
-   ]
+   ],
+   "status": "passed",
+   "why": "",
+   "checked": "2026-12-28 16:55"
   }
  ]
 }

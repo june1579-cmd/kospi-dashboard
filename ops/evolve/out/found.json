@@ -1,7 +1,35 @@
 {
- "at": "2026-12-28 08:40",
- "rules": 13,
- "items": [],
+ "at": "2026-12-28 16:56",
+ "rules": 18,
+ "items": [
+  {
+   "id": "shape-all|멈춤|docs/research/data/lab.json",
+   "rule": "shape-all",
+   "say": "docs/research/data/lab.json: 멈춤 — built.date = 2026-12-18 — 거래일 4일 뒤처짐(늘 2일 안)",
+   "file": "docs/research/data/lab.json",
+   "since": "2026-12-28 16:56",
+   "rev": "ae2286e9899fa135c37ec86652a17542817347a3",
+   "known": "U-1228-3"
+  },
+  {
+   "id": "shape-all|빈칸|money_us/data/rt_log.csv",
+   "rule": "shape-all",
+   "say": "money_us/data/rt_log.csv: 빈칸 — 늘 차 있던 칸이 빔: td",
+   "file": "money_us/data/rt_log.csv",
+   "since": "2026-12-28 16:56",
+   "rev": "ae2286e9899fa135c37ec86652a17542817347a3",
+   "known": "U-1228-3"
+  },
+  {
+   "id": "shape-all|칸 사라짐|data/collect/dashboard_#_#/#b_야간선물_공개.csv",
+   "rule": "shape-all",
+   "say": "data/collect/dashboard_20261228_1540/09b_야간선물_공개.csv: 칸 사라짐 — 늘 있던 칸 미결제약정",
+   "file": "data/collect/dashboard_20261228_1540/09b_야간선물_공개.csv",
+   "since": "2026-12-28 16:56",
+   "rev": "ae2286e9899fa135c37ec86652a17542817347a3",
+   "known": "U-1228-3"
+  }
+ ],
  "closed": [
   {
    "id": "health-stuck|collect_05_ETF상세_122",

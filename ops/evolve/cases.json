@@ -431,6 +431,29 @@
    ],
    "from": "U-1226-1",
    "note": "돈의 흐름 올리기 충돌이 되풀이됐으나 마지막 실행은 성공 — 실제로는 12/26 08:40 에 찾음"
+  },
+  {
+   "id": "사건-미국장-칸-빔",
+   "now": "2026-12-24 08:37",
+   "rev": "5c2c92df89ac48c5e4a71ac9f3fb2ead2d352a33",
+   "want": [
+    "shape-all",
+    "gap-cftc",
+    "health-stuck"
+   ],
+   "from": "2026-12-28 지난 4주 다시 풀기",
+   "note": "reach/out/intra_table.csv 의 12/23 줄 us_on(-0.423)이 12/24 00:14 에 지워졌다가 16:38 에 돌아옴 — 그때는 아무도 몰랐음"
+  },
+  {
+   "id": "사건-거래소-목록-빔",
+   "now": "2026-12-24 21:37",
+   "rev": "cb86349ab7ecf1c80e110e76078d892917858b76",
+   "want": [
+    "shape-all",
+    "gap-cftc"
+   ],
+   "from": "2026-12-28 지난 4주 다시 풀기",
+   "note": "돈의 흐름 상태(money.json status.krx · money/data/status.json krx)의 늘 차 있던 목록이 빔"
   }
  ]
 }
