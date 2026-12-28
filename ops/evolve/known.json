@@ -60,6 +60,21 @@
    "id": "empty-samsung-verify|docs/samsung/data/verify.json",
    "ref": "U-1227-1",
    "at": "2026-12-27"
+  },
+  {
+   "id": "shape-all|멈춤|docs/research/data/lab.json",
+   "ref": "U-1228-3",
+   "at": "2026-12-28"
+  },
+  {
+   "id": "shape-all|빈칸|money_us/data/rt_log.csv",
+   "ref": "U-1228-3",
+   "at": "2026-12-28"
+  },
+  {
+   "id": "shape-all|칸 사라짐|data/collect/dashboard_#_#/#b_야간선물_공개.csv",
+   "ref": "U-1228-3",
+   "at": "2026-12-28"
   }
  ]
 }
