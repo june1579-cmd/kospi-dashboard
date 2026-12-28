@@ -383,14 +383,26 @@ def main():
         gm = dict(zip(u2.date, u2.gap)); yg = np.full(n, np.nan)
         for i in range(n - 1):
             g = gm.get(dates[i + 1]); yg[i] = np.nan if g is None or np.isnan(g) else float(g > 0)
-        devs = []; sv = []; base = None
+        devs = []; sv = []; base = None; gix = {}
         for s in S:
             if not s['on']: continue
             p, b0, cnt = wf_prob(s['b'], yg, 1); base = b0; sk = skill(p, b0, yg, np.ones(n, bool), 1, (s['id'], 'gap'))
             fresh = s['asof'] == D0; devs.append((logit(np.clip(p, .02, .98)) - logit(np.clip(b0, .02, .98))) if fresh else np.full(n, np.nan)); sv.append(sk['s'])
+            gix[s['id']] = (len(devs) - 1, fresh, s['x'][-1])
             gap['src'].append({'id': s['id'], 'name': s['name'], 'p': None if (not fresh or np.isnan(p[-1])) else round(float(p[-1]) * 100, 1), **sk})
         if base is not None and not np.isnan(base[-1]):
             pg, rho, K = pool(devs, base, sv); gap.update({'p': round(float(pg[-1]) * 100, 1), 'base': round(float(base[-1]) * 100, 1), 'k': int(K[-1]), 'rho': round(rho, 2)})
+            # 2026-12-28 U-1228-9(예측 검증단 J-1227-J2 관찰 · 그림자 값만): 야간선물·간밤 S&P500 이 다 기준일 값이고 부호가 엇갈리면
+            #   간밤 S&P500 줄을 빼고(ρ 는 위 pool 이 낸 값 그대로 — 1거래일 p_flip(U-1225-3)과 같은 방식) 합친 갭 확률. 엇갈리지 않으면 p 와 같음,
+            #   두 판 가운데 하나라도 기준일 값이 아니면 None. 화면 본값(p·base·k·rho·src)·pred_log·알림에는 쓰지 않는다.
+            jn, ju = gix.get('night'), gix.get('us_on'); pfg = None
+            if jn and ju and jn[1] and ju[1] and not np.isnan(jn[2]) and not np.isnan(ju[2]):
+                if np.sign(jn[2]) * np.sign(ju[2]) < 0:
+                    devs2 = [d.copy() for d in devs]; devs2[ju[0]] = np.full(n, np.nan)
+                    pgf, _, _ = pool(devs2, base, sv, rho=rho)
+                    pfg = None if np.isnan(pgf[-1]) else round(float(pgf[-1]) * 100, 1)
+                else: pfg = gap['p']
+            gap['p_flip'] = pfg
 
     # ---------- 평가만 하고 합치지 않는 판(이력이 없거나 사용자 지정으로 뺌)
     info = []
