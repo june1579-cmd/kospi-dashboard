@@ -1,0 +1,13 @@
+{"why": "체결 1초 끊김(알려진 쉼 밖)을 가를 때 첫 칸 lag 만 보면, 실시간 연결이 죽었다가 다시 붙은 끊김(첫 칸이 새것이라 lag 정상)을 '거래 없음'으로 잘못 봄 — 다시 받은 첫 칸의 '누적 거래량 차이 − 매수+매도'(못 받은 체결량)가 20계약 이상이면 멈춤으로 가름. 끊김 수·합계·경고 기준은 그대로",
+ "change": ["rt_history.json:2026-12-28.feeds.tick.gap_stall_n", "rt_history.json:2026-12-28.feeds.tick.gap_stall_total_s", "rt_history.json:2026-12-28.feeds.tick.gap_quiet_n",
+            "rt_history.json:2026-12-28.feeds.tick.gaps.*.kind", "rt_history.json:2026-12-28.feeds.tick.flags.*", "tasks.json:tasks.*.title"],
+ "add": ["rt_history.json:*.feeds.tick.gaps.*.miss_vol", "rt_history.json:*.feeds.tick.gap_stalls.*"],
+ "samples": [
+  {"date": "2026-12-28", "path": "rt_history.json:2026-12-28.feeds.tick.gap_stall_n", "value": 1},
+  {"date": "2026-12-28", "path": "rt_history.json:2026-12-28.feeds.tick.gap_stall_total_s", "value": 53},
+  {"date": "2026-12-28", "path": "rt_history.json:2026-12-28.feeds.tick.gap_quiet_n", "value": 3},
+  {"date": "2026-12-28", "path": "rt_history.json:2026-12-28.feeds.tick.gap_stalls.0.miss_vol", "value": 45},
+  {"date": "2026-12-24", "path": "rt_history.json:2026-12-24.feeds.tick.gap_stalls.0.miss_vol", "value": 0},
+  {"date": "2026-12-21", "path": "rt_history.json:2026-12-21.feeds.tick.gaps.1.miss_vol", "value": 0},
+  {"date": "2026-12-15", "path": "rt_history.json:2026-12-15.feeds.tick.gaps.1.miss_vol", "value": 0}
+ ]}

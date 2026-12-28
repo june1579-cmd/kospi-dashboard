@@ -157,10 +157,42 @@ def _lag_at(path):
     return out
 
 
-def _resume_tags(row, secs, thr, lag_at, known=()):
-    """끊김마다 '다시 받은 첫 칸'의 lag 를 붙인다. 알려진 쉼은 건너뛴다. 끊김 수·합계·경고 기준은 바꾸지 않는다."""
+MISS_VOL_N = 20        # 끊김 뒤 다시 받은 첫 칸에서 '누적 거래량 차이 − 그 칸의 매수+매도'가 이 이상(계약)이면 그동안 체결을 못 받은 것 = 멈춤
+                       # (2026-12-28 연구소 — 08:50:31~08:51:24 53초 끊김은 첫 칸 lag 0.77초라 '거래 없음'으로 잡혔으나, 누적 거래량이
+                       #  1376 → 1423(+47)인데 그 칸 매수+매도는 2 = 45계약을 못 받음. 로그 08:51:16 '선물 시세가 45초 넘게 안 옴 — 다시 연결'.
+                       #  12-14~12-28 끊기지 않은 칸 16만여 개에서 이 차이는 0 이 99.98%, 가장 큰 것 11계약)
+
+
+def _miss_at(path):
+    """1초 기록의 시각(초) → 바로 앞 줄 뒤로 그 칸까지 '누적 거래량 차이 − 그 칸의 매수+매도'(받지 못한 체결량, 계약). 칸이 없으면 빈 dict."""
+    opener = gzip.open if path.endswith('.gz') else open
+    with opener(path, 'rb') as f:
+        text = f.read().decode('utf-8', 'replace')
+    rows = csv.reader(io.StringIO(text))
+    head = next(rows, None) or []
+    if not all(c in head for c in ('ts', 'cumvol', 'buy', 'sell')):
+        return {}
+    ti, ci, bi, si = (head.index(c) for c in ('ts', 'cumvol', 'buy', 'sell'))
+    out, prev = {}, None
+    for r in rows:
+        try:
+            cv = int(float(r[ci]))
+            bs = int(float(r[bi])) + int(float(r[si]))
+            t = _sec(r[ti])
+        except Exception:
+            continue
+        if prev is not None:
+            out.setdefault(t, cv - prev - bs)
+        prev = cv
+    return out
+
+
+def _resume_tags(row, secs, thr, lag_at, known=(), miss_at=None):
+    """끊김마다 '다시 받은 첫 칸'의 lag 를 붙인다. 알려진 쉼은 건너뛴다. 끊김 수·합계·경고 기준은 바꾸지 않는다.
+    2026-12-28: 첫 칸 lag 가 정상이어도 그동안의 체결을 못 받았으면(miss_at — 누적 거래량으로 셈) 멈춤으로 가른다."""
     if not lag_at:
         return
+    miss_at = miss_at or {}
     times = sorted(set(secs))
     stall, quiet = [], []
     wins = [(_hm(w0) * 60, _hm(w1) * 60) for w0, w1, _ in (known or ())]
@@ -170,22 +202,35 @@ def _resume_tags(row, secs, thr, lag_at, known=()):
         v = lag_at.get(b)
         if v is None:
             continue
-        (stall if v >= STALL_RESUME_S else quiet).append((a, b, c, v))
+        m = miss_at.get(b)
+        (stall if v >= STALL_RESUME_S or (m is not None and m >= MISS_VOL_N) else quiet).append((a, b, c, v, m))
     row['gap_stall_n'] = len(stall)
     row['gap_stall_total_s'] = int(sum(x[2] for x in stall))
     row['gap_quiet_n'] = len(quiet)
-    row['gap_stalls'] = [{'from': _fmt(a), 'to': _fmt(b), 'sec': int(c), 'resume_lag_s': round(v, 2)}
-                         for a, b, c, v in sorted(stall, key=lambda x: -x[2])[:5]]
+    row['gap_stalls'] = []
+    for a, b, c, v, m in sorted(stall, key=lambda x: -x[2])[:5]:
+        s = {'from': _fmt(a), 'to': _fmt(b), 'sec': int(c), 'resume_lag_s': round(v, 2)}
+        if m is not None:
+            s['miss_vol'] = m
+        row['gap_stalls'].append(s)
     for g in row.get('gaps') or []:
         if g.get('known'):
             continue
         try:
-            v = lag_at.get(_sec(g['to']))
+            t = _sec(g['to'])
         except Exception:
-            v = None
+            continue
+        v, m = lag_at.get(t), miss_at.get(t)
+        if m is not None and v is not None:
+            g['miss_vol'] = m
         if v is not None:
             g['resume_lag_s'] = round(v, 2)
-            g['kind'] = '멈춤(다시 받은 첫 칸이 밀림)' if v >= STALL_RESUME_S else '거래 없음으로 보임(첫 칸 늦음 정상)'
+            if v >= STALL_RESUME_S:
+                g['kind'] = '멈춤(다시 받은 첫 칸이 밀림)'
+            elif m is not None and m >= MISS_VOL_N:
+                g['kind'] = '멈춤(그동안 체결 %d계약을 못 받음)' % m
+            else:
+                g['kind'] = '거래 없음으로 보임(첫 칸 늦음 정상)'
 
 
 def _short_session(date):
@@ -349,7 +394,7 @@ def measure(rt_dir, date, cfg):
                 if lag:
                     row['lag'] = lag
                     try:
-                        _resume_tags(row, secs, int(sp.get('gap_s') or 60), _lag_at(path), KNOWN_PAUSES.get(key, ()))
+                        _resume_tags(row, secs, int(sp.get('gap_s') or 60), _lag_at(path), KNOWN_PAUSES.get(key, ()), _miss_at(path))
                     except Exception:
                         pass
                 first_m = min(secs) // 60 if secs else None
