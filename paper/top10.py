@@ -4,12 +4,14 @@
 #   보기 전용: 장부·에이전트·판정·카카오톡과 무관, 주문 없음, 한국투자·KRX 로그인 없음. 그날 1분 값은 lead-data 가지(코스피)와 네이버 공개 분봉(코스닥·ETF — 로그인 없음, 하루 한 번 종목마다 한 번)에서 읽는다.
 #   만드는 것 ① paper-top 가지: days/YYYY-MM/날짜.npz(후보 전부의 1분 값) · names.json(후보와 고정 명단) · nets.json(후보 전부의 날마다 종가까지)  ② docs/paper/data/top.json(표) · docs/paper/data/top/<열쇠>.json(종목마다 날짜 그래프와 조건 자료)
 #   12-28 부터의 날은 처음 적은 것을 그대로 둔다(뒤에 자료가 고쳐져도 바꾸지 않음).
+#   평일 16:50 에 그날 것을 만든다(2026-12-28 사용자 "장마감은 15:30 인데 늦게 하는 이유는?" — 앞서는 20:52). 이때는 lead-data 의 그날 묶음(20:07 부터 받음)이 아직 없어 코스피 종목도 네이버 분봉으로 읽는다.
+#     그날 기록이 장 끝까지 올라와 있지 않으면(paper/early10.ready) 그날은 셈하지 않고 20:52 예비 실행에 맡긴다. 코스피200 선물의 그날 기록도 함께 만들어 정식 계산(21:11) 전에 먼저 보인다(paper/early10.write → early.json).
 #   python paper/top10.py --bars _bars/bars --pdata _pdata --flow _flow --theme _theme --deriv _deriv/deriv/data --lead _lead/bars --top _top
 import argparse, glob, json, os, sys, time
 from datetime import datetime, timedelta, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
 import numpy as np
-from paper import a10c as C, a10lib as L, a10p as P, a10r as R, agents as A
+from paper import a10c as C, a10lib as L, a10p as P, a10r as R, agents as A, early10 as E10
 from paper.after10 import SFUT_TRY
 from paper.core import Day
 
@@ -170,7 +172,12 @@ def main():
     from paper.core import Data
     now = datetime.now(KST); X = Data(a.bars, a.pdata, a.flow, a.theme, a.deriv, a.lead); say('정식 자료 읽음')
     N = json.load(open(os.path.join(a.top, 'names.json'), encoding='utf-8')); names = N['names']; fix = N['fix']; pairs = {k: v for k, v in N['pairs'].items()}
-    today = now.strftime('%Y-%m-%d'); last_ok = today if now.hour * 60 + now.minute >= 16 * 60 else (now - timedelta(days=1)).strftime('%Y-%m-%d')      # 장이 끝난 날까지만
+    today = now.strftime('%Y-%m-%d'); mi = now.hour * 60 + now.minute; last_ok = today if mi >= 16 * 60 else (now - timedelta(days=1)).strftime('%Y-%m-%d')      # 장이 끝난 날까지만
+    if last_ok == today and now.weekday() < 5:
+        ok, why = E10.ready(X, today); say(today, '자료:', why)
+        if not ok and mi < 20 * 60 + 30: last_ok = (now - timedelta(days=1)).strftime('%Y-%m-%d'); print(f'::warning::{today} 것은 아직 셈하지 않음 — {why}. 20:52 예비 실행이 넣음', flush=True)
+    try: E10.write(X, [d for d in X.dates if d <= last_ok], now, a.out, say)
+    except Exception as e: print('::warning::코스피200 선물 먼저 보이기 자료를 만들지 못함(표는 그대로 계산) —', repr(e)[:400], flush=True)
     JD = [j for j in (judge(X, d) for d in sorted(X.B['fut']) if A.A10_FROM <= d <= last_ok) if j]; say('신호가 있던 날', len(JD), JD[0]['d'], '~', JD[-1]['d'])
     off = {q['d']: q['side'] for q in json.load(open(os.path.join(ROOT, 'docs', 'paper', 'data', 'after10.json'), encoding='utf-8'))['targets'][0]['days']}; dif = [j['d'] for j in JD if j['d'] in off and off[j['d']] != j['s']]
     if dif: raise SystemExit(f'정식 기록과 방향이 다른 날 {dif} — 멈춤')
