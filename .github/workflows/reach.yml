@@ -85,7 +85,8 @@ jobs:
           fi
           if [ "$W" = "pre" ]; then
             T=$(date +%F)
-            if [ -f docs/reach/data/pre.json ] && python -c "import json,sys;d=json.load(open('docs/reach/data/pre.json'));sys.exit(0 if d.get('for_date')=='$T' and not d.get('status') else 1)"; then echo "오늘 06:50판 이미 있음"; exit 0; fi
+            # 2026-12-28 수리(stale:reach): 휴장일(12/25) 아침에 만든 판도 for_date 가 다음 거래일(12/28)이라 그날 06:50 실행(52174495483)이 '이미 있음'으로 건너뛰었음 → 오늘 만든 판(built 날짜 = 오늘)일 때만 건너뜀
+            if [ -f docs/reach/data/pre.json ] && python -c "import json,sys;d=json.load(open('docs/reach/data/pre.json'));sys.exit(0 if d.get('for_date')=='$T' and d.get('built','')[:10]=='$T' and not d.get('status') else 1)"; then echo "오늘 06:50판 이미 있음"; exit 0; fi
             netmove pre
             python reach/model.py --deriv _deriv/deriv/data
             python reach/live.py --pre --wait 12 --deriv _deriv/deriv/data
