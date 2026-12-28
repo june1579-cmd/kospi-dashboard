@@ -1,10 +1,10 @@
 {
- "at": "2026-12-28 11:54",
- "incidents": 58,
+ "at": "2026-12-28 16:27",
+ "incidents": 59,
  "detect_h": {
-  "median": 16.8,
+  "median": 15.4,
   "p90": 240,
-  "n": 53,
+  "n": 54,
   "over_24h": 23
  },
  "fix_h": {
@@ -53,8 +53,8 @@
   },
   {
    "week": "2026-12-28",
-   "n": 2,
-   "detect_median_h": 2.6,
+   "n": 3,
+   "detect_median_h": 4.0,
    "again": 0
   }
  ]
