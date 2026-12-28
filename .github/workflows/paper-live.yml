@@ -1,0 +1,67 @@
+# 모의투자 연구소 — '10시 이후 선물' 창 맨 위의 '오늘 코스피200 선물' 실시간(2026-12-28 사용자 요청 "코스피200 선물은 실시간으로 당일 모의투자상황 창 최상위에 표시")
+#   이미 도는 수집기들이 중계로 보내는 값만 듣고(지금판의 선물 값 · 돈의 흐름의 투자자별) 정식과 같은 함수로 오늘 거래의 지금 상태를 계산해 중계 채널 paper 로 보낸다 → docs/paper/ 의 자세히 창.
+#   · 한국투자 조회·등록 없음(보내는 열쇠를 만드는 데만 비밀값을 씀), KRX·금투협 로그인 없음, 주문·장부·카카오톡 없음. 수집기가 멈추면 이 화면도 멈춘 때를 그대로 보인다.
+#   · 두 토막: 08:52 → 12:10 · 12:02(듣기만 하다 12:10 에 이어받음) → 15:50. 끝나면 마지막 상태를 docs/paper/data/live10.json(main)에 남긴다 — claude.ai 대시보드가 읽음.
+# 손으로 돌리기: Actions → paper-live → Run workflow (ch = 시험할 때만 paper-test 등)
+name: paper-live
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}
+on:
+  push: {branches: ['paper-live-1228-test'], paths: ['paper/live10.py', '.github/workflows/paper-live.yml']}
+  schedule:
+    - cron: '52 23 * * 0-4'   # 08:52 KST 월~금 — 앞 토막
+    - cron: '2 3 * * 1-5'     # 12:02 KST 월~금 — 뒤 토막
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      until: {description: '손으로 돌릴 때 끝낼 시각(HH:MM, 비우면 시간대에 맞춤)', default: ''}
+      ch: {description: '중계 채널(시험할 때만 paper-test 등)', default: 'paper'}
+permissions:
+  actions: write      # 깨우기 중복 확인(ops/wake/guard.py)이 늦게 온 예약 실행을 스스로 취소할 때
+  contents: write     # 마지막 상태 올리기
+concurrency:
+  group: paper-live-${{ (contains(github.event.schedule || github.event.inputs.slot || '', '52 23') && 'am') || (contains(github.event.schedule || github.event.inputs.slot || '', '2 3 ') && 'pm') || 'manual' }}-test
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 250
+    env:
+      TZ: Asia/Seoul
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy==2.5.3 pandas==2.3.3 websockets==15.0.1
+      - name: 전날 선물 1분봉(전날 저가 조건과 등락률)
+        run: |
+          mkdir -p _prev; for i in 1 2 3; do git fetch -q --depth 1 origin reach-bars && break; sleep 5; done
+          for f in $(git ls-tree --name-only FETCH_HEAD bars/fut/ | grep 'csv.gz$' | tail -2); do git show "FETCH_HEAD:$f" > "_prev/$(basename "$f")"; done; ls -la _prev
+      - name: 듣기 → 계산 → 중계
+        env:
+          GH_TOKEN: ${{ github.token }}      # 5초 기록(intraday-flow 가지)을 읽을 때
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          HM=$(date +%H%M); U="${{ github.event.inputs.until }}"; F=""
+          if [ "$HM" -lt 1155 ]; then [ -z "$U" ] && U=12:10; else [ -z "$U" ] && U=15:50; [ "$HM" -lt 1210 ] && F="--from 12:10"; fi
+          # 보내는 키는 KIS 비밀에서 한쪽으로만 계산(lead-rt·theme-rt·money-rt 와 같은 식) — 찍지 않는다. 한국투자에는 붙지 않는다
+          K="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")"
+          env -u KIS_REAL_APP_SECRET RT_RELAY_KEY="$K" python -u paper/live10.py --until "$U" $F --prev _prev --ch "${{ github.event.inputs.ch || 'paper-test' }}" --out _out
+      - name: 마지막 상태 저장(main)
+        if: ${{ always() && (github.event.inputs.ch || 'paper-test') == 'paper' }}
+        run: |
+          [ -f _out/live10.json ] || { echo "마지막 상태 없음"; exit 0; }
+          git config --global user.name "dashboard-bot"; git config --global user.email "dashboard-bot@users.noreply.github.com"
+          cp _out/live10.json "$RUNNER_TEMP/live10.json"; PUSHED=0
+          for i in 1 2 3 4 5; do
+            git fetch -q --depth 1 origin main && git reset -q --hard FETCH_HEAD && cp "$RUNNER_TEMP/live10.json" docs/paper/data/live10.json && git add docs/paper/data/live10.json || { sleep 8; continue; }
+            git diff --cached --quiet && { echo "변경 없음"; PUSHED=1; break; }
+            git commit -q -m "10시 이후 선물 오늘 상태 $(date '+%Y-%m-%d %H:%M')" && timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 push -q origin HEAD:main && { echo "올림"; PUSHED=1; break; } || sleep 8
+          done
+          [ "$PUSHED" = 1 ] || echo "::warning::오늘 상태(live10.json)를 올리지 못함(5번 시도)"
