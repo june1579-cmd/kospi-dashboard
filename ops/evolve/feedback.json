@@ -63,6 +63,13 @@
    "verdict": "맞음",
    "by": "업그레이드 에이전트(주간)",
    "note": "규칙이 들어간 12/27 08:55 에 docs/samsung/data/verify.json(맞음 0·확인 불가 29)에 걸리고, 고친 뒤(09:29 판 맞음 30·다름 3) 09:40 에 풀림 — U-1227-1"
+  },
+  {
+   "rule": "code:L-05",
+   "at": "2026-12-28",
+   "verdict": "거짓",
+   "by": "수리 에이전트",
+   "note": "code-check 11:54 new 1 — watch/probe_zf.py:47 date.today() 는 손으로만 도는 시험 파일이고 watch-probe.yml 이 TZ: Asia/Seoul 이라 하루 어긋남 없음(같은 꼴 watch/probe_fut.py 도 base) → L-05 base 에 1 더함, 코드 수정 없음"
   }
  ]
 }

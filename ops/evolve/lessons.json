@@ -159,9 +159,10 @@
     "reach/kis.py": 2,
     "reach/optprobe.py": 2,
     "stockpat/probe.py": 1,
-    "watch/probe_fut.py": 1
+    "watch/probe_fut.py": 1,
+    "watch/probe_zf.py": 1
    },
-   "ok_note": "도는 워크플로가 모두 TZ: Asia/Seoul 이거나 PC·시험용(2026-12-24 확인)",
+   "ok_note": "도는 워크플로가 모두 TZ: Asia/Seoul 이거나 PC·시험용(2026-12-24 확인) · watch/probe_zf.py 1곳 — 손으로만 도는 시험(watch-probe.yml, TZ: Asia/Seoul)이라 괜찮음(2026-12-28 수리 에이전트 확인)",
    "added": "2026-12-24",
    "by": "대화(2026-12-24 사용자 지시 — 에이전트 진화)",
    "helped": 0,

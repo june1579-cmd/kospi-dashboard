@@ -2,6 +2,30 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-28 12:50 KST · stale:reach · evolve:code · 장중 도달 확률 06:50판 · 코드 검사
+
+- **열린 요청 2건**: `stale:reach`(감시 11:38 — 11:49 회차가 이미 고침, 닫힘 대기) + `evolve:code`(코드 검사 11:54 — L-05 꼴 새로 1곳).
+- **먼저 본 것**: `ops/evolve/lessons.json` — L-05(시간대 없는 '오늘') · L-25(11:49 회차가 더한 줄).
+
+### stale:reach · 장중 도달 확률 06:50판 — 11:49 회차 고침 뒤 닫힘 대기
+- 다시 확인: `reach.yml` 89행에 `built` 날짜 확인 들어 있음(11:49 고침). `docs/reach/data/pre.json` 은 for_date 2026-12-28 · built 2026-12-25 08:20 그대로. 11:49 뒤 reach 실행은 12:12 KST 늦게 온 예약 1개(52215074055)가 스스로 취소(정상). 실패한 실행 없음.
+- 11:49 회차와 같은 까닭으로 판을 다시 만들지 않음(지금 장중 · 입력이 12/24 미국 장·야간선물 그대로라 값도 같음).
+
+### evolve:code · 배운 점 L-05 꼴이 새로 생긴 곳 1
+- 맞음·거짓: **거짓**(실제 고장 아님) — `watch/probe_zf.py:47` 의 `date.today()`(f9f5a5f, 12/28 새로 만든 주식선물 시험 파일). 이 파일은 손으로만 도는 `watch-probe.yml`(workflow_dispatch) 에서만 돌고, 그 작업에 `TZ: Asia/Seoul` 이 있어 하루가 어긋나지 않음. 같은 꼴의 `watch/probe_fut.py` 도 같은 까닭으로 base 에 있음.
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| `watch/probe_zf.py` · `watch-probe.yml` | 그대로 | 수정 없음(TZ: Asia/Seoul 로 돎) |
+| `ops/evolve/lessons.json` L-05 `base` · `ok_note` | probe_zf 없음 · 합 55 | `watch/probe_zf.py: 1` 더함 · 까닭을 ok_note 끝에 적음 · 합 56 |
+| `ops/evolve/feedback.json` | — | `code:L-05` 거짓 한 줄 |
+| `reach.yml` · `docs/reach/data/pre.json` | 11:49 고침 들어 있음 · 12/25 판 | 수정 없음 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+| 수리 요청 `evolve:code` | 열림 | 다음 코드 검사·감시 때 스스로 빠질 것(손으로 `evolve.py code --dry` → 새로 생긴 곳 0 · 오류 0) |
+| 수리 요청 `stale:reach` | 열림 | 열림 — 12/29 06:50판이 올라오면 감시가 스스로 닫음 |
+
+- 고친 뒤 셋: 고친 코드가 없어 같은 꼴 찾기·배운 점(helped)·사건·규칙 후보는 하지 않음.
+
 ## 2026-12-28 11:49 KST · stale:reach · 장중 도달 확률 06:50판
 
 - **열린 요청 1건**(감시, 11:38): "장중 도달 확률 06:50판 멈춤(마지막 갱신 12/25 08:21, 75시간 전)".
