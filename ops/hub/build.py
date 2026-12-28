@@ -444,7 +444,12 @@ def build_live(use_api=True):
     fd, ms_, sc, rf = (rd('ops/evolve/out/found.json', None), rd('ops/evolve/out/measure.json', None), rd('ops/evolve/out/score.json', None), rd('state/repair_fire.json', None))
     if isinstance(fd, dict):
         ev = dict(at=fd.get('at'), rules=fd.get('rules'),
-                  items=[dict(id=x.get('id'), rule=x.get('rule'), say=cut(x.get('say'), 220), since=x.get('since'), known=x.get('known'), reopen=cut(x.get('reopen'), 80) or None) for x in (fd.get('items') or [])[:30]])
+                  items=[dict(id=x.get('id'), rule=x.get('rule'), say=cut(x.get('say'), 220), since=x.get('since'), known=x.get('known'), wait=x.get('wait'), reopen=cut(x.get('reopen'), 80) or None) for x in (fd.get('items') or [])[:30]])
+        # 2026-12-28 사용자 승인 U-1228-4: 매주 고장을 심어 몇 % 를 잡는지(ops/evolve/out/plant.json)
+        pl = rd('ops/evolve/out/plant.json', None)
+        if isinstance(pl, dict) and pl.get('n'):
+            pv = [h for h in pl.get('history') or [] if h.get('at') != pl.get('at')][-1:]
+            ev['plant'] = dict({k: pl.get(k) for k in ('at', 'n', 'caught', 'by_rules', 'files', 'style')}, moved=[f"{m.get('k')} {m.get('from')} → {m.get('to')}" for m in pl.get('moved') or []], prev=dict(at=pv[0].get('at'), n=pv[0].get('n'), caught=pv[0].get('caught')) if pv else None)
         if isinstance(ms_, dict):
             d, fx = ms_.get('detect_h') or {}, ms_.get('fix_h') or {}
             ev['m'] = dict(at=ms_.get('at'), n=ms_.get('incidents'), med=d.get('median'), over=d.get('over_24h'), cnt=d.get('n'), lo=(fx.get('낮음') or {}).get('median'), hi=(fx.get('높음') or {}).get('median'), again=ms_.get('again'))

@@ -45,6 +45,32 @@ window.OPSBOARDS = function () {
       '<details class="lg"><summary>고르는 기준</summary>' + ['hit', 'base', 'ok70', 'cond', 'note'].map(function (k) { return R[k] ? '<div>' + esc(R[k]) + '</div>' : ''; }).join('') +
       '<div>뺀 판: ' + Object.keys(BF.excluded || {}).map(function (k) { return esc(BF.excluded[k]); }).join(' · ') + '</div></details>';
   }
+  // 개선 성적표: 끝난 개선마다 결론 하나(맞음·일부·빗나감·기다림·기록 없음)와 묶음별 빗나간 비율. 자료 data/effects.json(ops/effects.py 가 매일 07:17 에 만듦)
+  function drawEff(E) {
+    if (!E || !E.sum) { $('eff').innerHTML = '<div class="note">개선 성적표 자료(data/effects.json)가 아직 없습니다 — 내일 07:17 점검 때 만들어집니다.</div>'; return; }
+    var s = E.sum, L = s.ledger || {}, G = {}; (E.groups || []).forEach(function (g) { G[g.dim] = g.rows || []; });
+    function tbl(dim, lim) {
+      return '<div class="tw"><table><thead><tr><th>' + esc(dim) + '</th><th class="num">끝남</th><th class="num">맞음</th><th class="num">빗나감</th><th class="num">빗나간 비율</th></tr></thead><tbody>' + (G[dim] || []).slice(0, lim || 12).map(function (r) {
+        return '<tr><td>' + esc(r.key) + (r.often ? ' <span class="tag hi">자주 빗나감</span>' : '') + '</td><td class="num">' + esc(r.done) + '</td><td class="num">' + esc(r.ok) + (r.part ? '+일부 ' + esc(r.part) : '') + '</td><td class="num">' + esc(r.miss) + '</td><td class="num">' + esc(r.rate) + '%</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    }
+    function one(id, tag, title, kv) {      // 항목 한 장 — 휴대전화에서도 읽히게 표 대신 카드로
+      return '<div><div class="h"><b class="qid">' + esc(id) + '</b>' + (tag ? ' <span class="tag">' + esc(tag) + '</span>' : '') + '</div>' + (title ? '<div class="t">' + esc(title) + '</div>' : '') +
+        kv.map(function (k) { return '<div class="k"><span>' + esc(k[0]) + '</span>' + esc(k[1]) + '</div>'; }).join('') + '</div>';
+    }
+    $('eff').innerHTML = '<div class="meta">기준 <b>' + esc(E.built) + '</b> · 끝난 개선 <b>' + esc(s.done) + '건</b> · 맞음 ' + esc(s.ok) + ' · 일부 ' + esc(s.part) + ' · <b>빗나감 ' + esc(s.miss) + '(' + esc(s.rate) + '%)</b> · 확인할 날이 남음 ' + esc(s.wait) + ' · 확인 기록 없음 ' + esc(s.none) + '</div>' +
+      '<div class="note" style="margin:0 0 8px">확인 장부에 적힌 ‘미달’은 ' + esc(L['미달'] || 0) + '건입니다. 같은 까닭으로 다시 난 고장까지 세면 ' + esc(s.miss) + '건이 빗나갔고, 그 가운데 ' + esc(s.said_ok) + '건은 장부에 ‘맞음’으로 적혀 있었습니다.</div>' +
+      tbl('무엇을 고쳤나') +
+      ((E.often || []).length ? '<div class="note">‘자주 빗나감’이 붙은 묶음은 새 제안을 하루 한 건까지만 올리고, 숫자로 잴 방법을 함께 적게 합니다.</div>' : '') +
+      '<h3 style="margin-top:14px">빗나간 것 <small>' + (E.miss || []).length + '건 · 새것부터</small></h3>' +
+      ((E.miss || []).length ? '<div class="ms">' + E.miss.slice(0, 20).map(function (x) {
+        return one(x.id, x.led ? '장부에는 맞음' : '', x.title, [['예상한 효과', x.expect || '적지 않음'], ['실제', x.why]]);
+      }).join('') + '</div>' : '<div class="note">빗나간 것이 없습니다.</div>') +
+      ((E.auto || []).length ? '<h3 style="margin-top:14px">숫자로 자동 확인한 것 <small>정한 날 다음 아침에 GitHub 가 값을 직접 읽음</small></h3><div class="ms">' + E.auto.slice(0, 20).map(function (x) {
+        return one(x.id, x.verdict, x.what, [['기대', x.expect], ['잰 값', x.actual + ' (기준 ' + x.want + ')'], ['확인한 날', String(x.at || '').slice(5).replace('-', '/')]]);
+      }).join('') + '</div>' : '') +
+      '<details class="lg"><summary>올린 곳별 · 종류별로 보기</summary>' + tbl('올린 곳') + '<div style="height:8px"></div>' + tbl('종류 · 위험') + '<div>' + esc(E.note || '') + '</div></details>';
+  }
   fetch('data/boards.json?t=' + Date.now(), {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (D) {
     if (!D) { $('meta').textContent = '판별 용도·성적 자료(data/boards.json)를 불러오지 못했습니다 — 내일 07:17 점검 때 다시 만들어집니다.'; return; }
     $('meta').innerHTML = '기준 <b>' + esc(D.built) + '</b> · 판별 자료 파일에서 매일 다시 읽음 · 용도 글은 ops/hub/boards_meta.json · 투자 권유 아님';
@@ -87,6 +113,8 @@ window.OPSBOARDS = function () {
         '<div class="what">' + esc(a.scope) + '</div>' +
         '<div class="facts">' + (a.handled || []).concat(a.eff || []).map(function (f) { return '<div><span>' + esc(f[0]) + '</span><b>' + esc(f[1]) + '</b></div>'; }).join('') + '</div></div>';
     }).join('');
+    // 개선 성적표(2026-12-28 U-1228-6) — 예상한 효과와 실제
+    fetch('data/effects.json?t=' + Date.now(), {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(drawEff);
     // 정리안
     var P = D.proposals || [];
     $('props').innerHTML = P.length ? '<div class="tw"><table><thead><tr><th>번호</th><th>판</th><th>내용</th><th>상태</th></tr></thead><tbody>' + P.map(function (p) {

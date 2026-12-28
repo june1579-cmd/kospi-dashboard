@@ -1,6 +1,7 @@
 # 운영 점검 자료(2026-11-26, 업그레이드 에이전트용). 숫자만 모은다 — 판단은 Claude 업그레이드 에이전트(UPGRADE_AGENT.md)가 한다.
 #  audit: ops/audit.py — 워크플로 성공률·걸린 시간·예약 지킴률·예약 지연, 자료 최신성, 가지·저장소 상태 → ops/out/audit_<기간>d.json, docs/ops/data/
 #  boards: ops/boards.py(2026-12-11) — 판별 용도·검증 상태·실제 매매 결과·에이전트 처리·효과 → docs/ops/data/boards.json(총괄 웹판 '판별 용도·성적' 칸). 읽기만 함
+#  effects: ops/effects.py(2026-12-28 사용자 승인 U-1228-6) — 개선마다 예상한 효과가 실제로 났나(다시 난 고장까지 셈) → docs/ops/data/effects.json(같은 칸의 '개선 성적표'). 읽기만 함
 #  부르는 길: ① 매일 07:17 KST 예약(예비) ② 업그레이드 에이전트가 ops/trigger.txt 를 고쳐 push(첫 줄 = 기간 일수, 비우면 7) ③ 손으로 실행
 #  KRX 로그인·카카오톡·비밀값 없음. GitHub 가 준 실행 토큰으로 Actions 기록만 읽는다.
 name: ops-audit
@@ -53,10 +54,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: timeout 300 python3 ops/boards.py || echo "판별 용도·성적 만들기 실패 — 점검 자료는 그대로 올림"
+      - name: 개선 성적표(총괄 웹판 칸 — 2026-12-28 사용자 승인 U-1228-6, 실패해도 점검은 그대로)
+        run: timeout 300 python3 ops/effects.py || echo "::warning::개선 성적표 만들기 실패 — 점검 자료는 그대로 올림"
       - name: 저장
         run: |
           git config user.name "dashboard-bot"; git config user.email "dashboard-bot@users.noreply.github.com"
-          git add ops/out/audit_*d.json docs/ops/data/audit_*d.json docs/ops/data/boards.json 2>/dev/null || git add ops/out/audit_*d.json docs/ops/data/audit_*d.json
+          for f in ops/out/audit_*d.json docs/ops/data/audit_*d.json docs/ops/data/boards.json docs/ops/data/effects.json; do
+            if [ -e "$f" ]; then git add "$f"; fi      # 없는 파일이 섞이면 git add 가 통째로 실패하므로 있는 것만 하나씩(L-03)
+          done
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
           git commit -q -m "운영 점검 자료 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') (${{ steps.d.outputs.days }}일)"
           for i in 1 2 3 4; do

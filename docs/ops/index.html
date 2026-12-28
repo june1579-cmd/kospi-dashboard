@@ -293,6 +293,8 @@ footer{margin-top:30px;color:var(--t3);font-size:12px;line-height:1.6}
 #tab-bd .foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--t3)}
 #tab-bd .badges{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 #tab-bd td.qid{white-space:nowrap}
+#tab-bd .ms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:8px}#tab-bd .ms>div{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;font-size:13px;line-height:1.55;min-width:0}
+#tab-bd .ms .t{font-weight:600;margin:2px 0 5px}#tab-bd .ms .k{color:var(--t2);margin-top:3px;overflow-wrap:anywhere}#tab-bd .ms .k span{display:inline-block;color:var(--t3);font-size:12px;margin-right:7px}
 #tab-bd .bf{margin-top:8px;border-top:1px solid var(--line);padding-top:7px;font-size:12.5px}
 #tab-bd .bf-h{color:var(--t1);font-weight:650}#tab-bd .bf-h small{color:var(--t3);font-weight:400;margin-left:6px}
 #tab-bd .bf ol,#tab-bd table.hz ol{margin:4px 0 0;padding-left:18px}#tab-bd .bf li,#tab-bd table.hz li{margin:3px 0;line-height:1.5}
@@ -430,6 +432,9 @@ footer{margin-top:30px;color:var(--t3);font-size:12px;line-height:1.6}
     <div class="grid" id="b-boards"></div>
     <h2>에이전트 처리·효과 <small>넘긴 일이 끝났나 · 고친 뒤 판 성적이 실제로 좋아졌나</small></h2>
     <div class="grid" id="b-agents"></div>
+    <!-- 2026-12-28 사용자 승인 U-1228-6: 개선마다 예상과 실제를 견줌. 자료 data/effects.json(ops/effects.py, 매일 ops-audit) -->
+    <h2>개선 성적표 <small>예상한 효과가 실제로 났나 · 같은 까닭으로 다시 난 고장까지 세어 매일 07:17 다시 계산</small></h2>
+    <div id="b-eff"><div class="note">개선 성적표를 불러오는 중…</div></div>
     <h2>판 정리안 <small>승인은 Claude 대화에서 “U-… 승인” · 검증단 도전자는 잠금 기준으로 자동 판정</small></h2>
     <div id="b-props"></div>
     <div class="note" id="b-foot"></div>

@@ -452,15 +452,16 @@
   function evNew() { var E = S.live && S.live.evolve; return E ? (E.items || []).filter(function (x) { return !x.known; }) : []; }
   function evolveBox() {
     var E = S.live && S.live.evolve; if (!E) return '';
-    var it = E.items || [], nw = evNew(), m = E.m, sc = E.score, fr = function (a) { return a ? a[0] + '/' + a[1] : '확인 불가'; };
+    var it = E.items || [], nw = evNew(), m = E.m, sc = E.score, pl = E.plant, pc = function (a, n) { return n ? Math.round(100 * a / n) + '%' : '확인 불가'; }, fr = function (a) { return a ? a[0] + '/' + a[1] : '확인 불가'; };
     var rows = it.map(function (x) {
-      return '<span class="tm">' + esc(mdhm(parseKst(x.since))) + '부터</span><span>' + esc(x.say) + (x.reopen ? ' <b>— ' + esc(x.reopen) + '</b>' : '') + '</span><span class="muted">' + (x.known ? esc(x.known) : '확인 전') + '</span>';
+      return '<span class="tm">' + esc(mdhm(parseKst(x.since))) + '부터</span><span>' + esc(x.say) + (x.reopen ? ' <b>— ' + esc(x.reopen) + '</b>' : '') + '</span><span class="muted">' + (x.known ? esc(x.known) + (x.wait ? ' · ' + esc(x.wait) : '') : '확인 전') + '</span>';
     }).join('');
     return '<h3 style="margin-top:12px">조용한 고장 <small>실행은 성공인데 값이 틀린 것 · 규칙 ' + esc(E.rules == null ? '–' : E.rules) + '개가 한 시간마다 봄 · ' + esc(E.at || '') + ' 기준</small></h3>' +
       (it.length ? '<div class="rl">' + rows + '</div>' : '<div class="muted" style="font-size:12.5px">걸린 것 없음</div>') +
       (nw.length ? '<div class="hint">확인 전 ' + nw.length + '건은 수리 에이전트가 맞는지 보고 고치거나 대기열에 올립니다.</div>' : '') +
       (m ? '<div class="muted" style="font-size:12.5px;margin-top:6px">고장을 찾는 시간 가운데 값 <b>' + esc(m.med == null ? '확인 불가' : m.med + '시간') + '</b> · 하루를 넘긴 것 ' + esc(m.over) + '/' + esc(m.cnt) + '건 · 고치는 시간 위험 낮음 ' + esc(m.lo == null ? '확인 불가' : m.lo + '시간') + ' · 높음 ' + esc(m.hi == null ? '확인 불가' : m.hi + '시간') + '(승인 기다림 포함) · 같은 까닭 되풀이 ' + esc(m.again) + '건' +
         (sc ? '<br>규칙 시험(지난 사건 다시 풀기 ' + esc(sc.at || '') + '): 사건 ' + fr(sc.inc) + ' · 일부러 망가뜨린 판 ' + fr(sc.brk) + ' · 정상 판 헛걸림 ' + fr(sc.fal) : '') +
+        (pl ? '<br>매주 고장 심기(' + esc(pl.at || '') + '): 자료 ' + esc(pl.files) + '가지에 심은 고장 ' + esc(pl.n) + '개 가운데 <b>' + pc(pl.caught, pl.n) + '</b>를 찾음 · 손으로 만든 규칙만으로는 ' + pc(pl.by_rules, pl.n) + (pl.prev ? ' · 지난번 ' + pc(pl.prev.caught, pl.prev.n) : '') + (pl.moved && pl.moved.length ? ' · 이번에 맞춘 기준 ' + esc(pl.moved.join(', ')) : '') : '') +
         (E.fire && E.fire.length ? '<br>수리 에이전트를 바로 깨운 최근 시각: ' + E.fire.map(esc).join(' · ') : '') + '</div>' : '');
   }
   function orderOf(it) { var m = /처리 순서 (\d+)/.exec(it.do || ''); return m ? +m[1] : 999; }

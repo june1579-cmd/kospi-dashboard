@@ -496,7 +496,7 @@ def eff_word(txt_):
     return EFF_NAME.get(hit[0][2], hit[0][2]) if hit else '판정 낱말 없음'
 
 
-def eff_checks(Q):
+def eff_checks(Q, F=None):
     """효과 확인 장부(U-1224-11 ②) — 미리 정한 날에 확인한 결과만 센다. 같은 번호·같은 날은 한 번.
     ① ops/followups.json 에서 결과가 적힌 줄(result · checked) ② 장부에 결과 칸이 없던 때(~12/24) 확인해 그 항목 result 에 "(MM/DD 효과 확인: 맞음 — …)" 로 남긴 것.
     돌려주는 값: ({(번호, 'MM/DD'): 판정}, 아직 확인하지 않은 줄 수, 그 가운데 날짜가 지난 줄 수)"""
@@ -511,7 +511,7 @@ def eff_checks(Q):
                     break
             got[(str(i.get('id')), f'{int(m.group(1)):02d}/{int(m.group(2)):02d}')] = eff_word(r[m.end():e])
     left = late = 0
-    for f in (jload('ops', 'followups.json') or {}).get('items') or []:
+    for f in F if F is not None else (jload('ops', 'followups.json') or {}).get('items') or []:
         res, due = str(f.get('result') or '').strip(), str(f.get('due') or '')
         if res:
             d = str(f.get('checked') or due)
