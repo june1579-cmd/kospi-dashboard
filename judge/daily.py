@@ -412,6 +412,7 @@ def sp_score(sp, A, prev, C):
 #   ① 09:10판 새 범위 q_sa(J-1217-J1 · U-1221-4) — 고친 환산으로 적힌 SA_START 부터 셈
 #   ② 통합 결론 p_flip(J-1222-L1 1거래일 · J-1227-J2 시가 갭) — 야간선물·간밤 S&P500 부호가 엇갈린 날 간밤 S&P500 을 뺀 확률.
 #      고르는 규칙(결과와 무관): 대상일 06:00~08:59 에 올라온 verdict.json 가운데 1거래일 p_flip 이 있는 첫 판. 장부의 'vflip' 에 얼리고 다시 고치지 않는다
+#   ③ 통합 결론 p_fo(J-1211-C1 · U-1229-4 — 선물옵션 아침 판을 더한 1거래일 확률): 같은 시간대에 p_fo 가 있는 첫 판(선물옵션이 06:37 뒤라 ②보다 늦은 판일 수 있음) — 그 판의 p 와 짝지음
 SA_START = '2026-12-28'; VF_START = '2026-12-28'; VF_PATH = 'docs/verdict/data/verdict.json'
 LEDX = ('stockpat', 'vflip')                       # 장부에서 '날짜_판' 꼴이 아닌 칸
 
@@ -424,16 +425,21 @@ def vf_freeze(vf, dates, now_s):
         if d < VF_START or d in vf or now_s < d + ' 09:00': continue
         y = (datetime.strptime(d, '%Y-%m-%d') - timedelta(days=1)).strftime('%Y-%m-%d')
         try:
-            cs = gh(f'https://api.github.com/repos/{repo}/commits?' + urllib.parse.urlencode({'path': VF_PATH, 'sha': ref, 'since': y + 'T21:00:00Z', 'until': y + 'T23:59:59Z', 'per_page': 100})); got = None
+            cs = gh(f'https://api.github.com/repos/{repo}/commits?' + urllib.parse.urlencode({'path': VF_PATH, 'sha': ref, 'since': y + 'T21:00:00Z', 'until': y + 'T23:59:59Z', 'per_page': 100})); got = None; fo = {}
             for c in cs[::-1]:
+                if got and fo: break
                 J = content_at(VF_PATH, c['sha']); pick = {}
                 for tk in ('kospi', 'k200'):
                     x = next((z for z in ((J.get('targets') or {}).get(tk) or {}).get('h') or [] if z.get('h') == 1), {})
                     if x.get('target_date') == d and x.get('p') is not None and x.get('p_flip') is not None: pick[tk] = [x['p'], x['p_flip']]
-                if not pick: continue
+                    if 'fo_built' not in fo and x.get('target_date') == d and x.get('p') is not None and x.get('p_fo') is not None: fo['fo_' + tk] = [x['p'], x['p_fo']]
+                if fo and 'fo_built' not in fo: fo['fo_built'] = J.get('built')
+                if got or not pick: continue
                 g = J.get('gap') or {}
                 if g.get('target_date') == d and g.get('p') is not None and g.get('p_flip') is not None: pick['gap'] = [g['p'], g['p_flip']]
-                got = dict(built=J.get('built'), sha=c['sha'][:10], commit=to_kst(c['commit']['committer']['date']), base=J.get('base_date'), v=pick); break
+                got = dict(built=J.get('built'), sha=c['sha'][:10], commit=to_kst(c['commit']['committer']['date']), base=J.get('base_date'), v=pick)
+            fb_ = fo.pop('fo_built', None)
+            if fo: got = got or dict(v={}); got['v'].update(fo); got['fo_built'] = fb_
         except Exception as e: return new, f'{d} 통합 결론 이력을 못 읽음: ' + repr(e)[:90]
         vf[d] = dict(got or dict(v={}, note='아침 판에 p_flip 없음'), frozen=now_s); new += 1
     return new, None
@@ -441,16 +447,16 @@ def vf_freeze(vf, dates, now_s):
 
 def vf_score(vf, A):
     """p 와 p_flip 을 같은 날끼리 견줌(전체·엇갈린 날). 1거래일 = 종가가 전 거래일 종가보다 높은가, 갭 = 코스피200 시가가 전 거래일 종가보다 높은가"""
-    out = {}; NM = dict(kospi='코스피 1거래일', k200='코스피200 1거래일', gap='코스피200 시가 갭')
+    out = {}; NM = dict(kospi='코스피 1거래일', k200='코스피200 1거래일', gap='코스피200 시가 갭', fo_kospi='코스피 1거래일 + 선물옵션 판', fo_k200='코스피200 1거래일 + 선물옵션 판')
     for k, nm in NM.items():
-        g = A['k200' if k == 'gap' else k]; R = []
+        g = A['k200' if k == 'gap' else k.replace('fo_', '')]; R = []
         for d in sorted(vf):
             v = (vf[d].get('v') or {}).get(k)
             if not v or d not in g.index or pd.isna(g.loc[d, 'prev']): continue
             u = float(float(g.loc[d, 'open' if k == 'gap' else 'close']) > float(g.loc[d, 'prev'])); R.append(dict(date=d, p=v[0], p_flip=v[1], up=int(u), b0=(v[0] / 100 - u) ** 2, b1=(v[1] / 100 - u) ** 2))
         f = lambda z: dict(n=len(z), brier=rn(np.mean([r['b0'] for r in z]), 4), brier_flip=rn(np.mean([r['b1'] for r in z]), 4), acc=rn(100 * np.mean([(r['p'] > 50) == bool(r['up']) for r in z]), 1),
                            acc_flip=rn(100 * np.mean([(r['p_flip'] > 50) == bool(r['up']) for r in z]), 1)) if z else dict(n=0)
-        out[k] = dict(label=nm, all=f(R), flip=f([r for r in R if r['p'] != r['p_flip']]), days=[{q: r[q] for q in ('date', 'p', 'p_flip', 'up')} for r in R[-60:]])
+        out[k] = dict(label=nm, all=f(R), flip=f([r for r in R if ((r['p'] > 50) != (r['p_flip'] > 50) if k[:3] == 'fo_' else r['p'] != r['p_flip'])]), days=[{q: r[q] for q in ('date', 'p', 'p_flip', 'up')} for r in R[-60:]])
     return out
 
 

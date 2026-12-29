@@ -3634,6 +3634,22 @@
    "effect": "고친 뒤 기다리는 요청 하나에 하루 최대 열 번 안팎 돌던 헛 회차가 0~1번으로 — Claude 사용량과 main 커밋이 줄고, 사용량 한도로 진짜 수리가 밀릴 위험이 줄어듦.",
    "result": "(2026-12-29 10:36 사용자 결정: 고치지 않고 닫기 — (다)) 까닭이던 늦은 발견은 U-1229-1 로 고쳐졌고 11/23 뒤 처음 있던 일이라 장치를 더 붙이지 않음. 같은 꼴(고친 뒤 자료를 기다리는 요청 하나로 빈 회차가 하루 네 번 넘게)이 다시 생기면 (가)를 새 항목으로 올림.",
    "updated": "2026-12-29 10:36"
+  },
+  {
+   "id": "U-1229-4",
+   "created": "2026-12-29 18:56",
+   "by": "예측 검증단",
+   "system": "통합 결론",
+   "kind": "개선",
+   "risk": "낮음",
+   "status": "open",
+   "title": "통합 결론 1거래일 확률에 그림자 값 p_fo(선물옵션 코스피200 아침 판을 판 하나로 더하고, ρ 는 그대로 둔 합친 확률)를 함께 적기 — 화면 본값은 그대로(J-1211-C1 관찰 · 유망)",
+   "evidence": "docs/judge/data/audit.json verdict_fo \"(가') 판 더함 — ρ 지금 값 고정\"(judge 52493391018, 2026-12-29): k200 1거래일 794일 +4.8%(p 0.000, 적중 61.2→65.4%) · 앞 절반 397일 +4.0%(p 0.003) · 뒤 절반 397일 +5.6%(p 0.000) · 방향이 엇갈린 170일 +14.4%. kospi 1거래일 794일 +4.0%(p 0.000) · 앞 +2.9% · 뒤 +5.1%. xcheck.json SPA p 0.000. 2거래일은 +2.2%·+2.5% 로 뚜렷하지 않아 뺌. 자료가 2023~ 뿐이라 잠금 기준 challenger.rule_short 상 '관찰' 등급 — 그림자 시험만. 1거래일 짝은 U-1225-3(p_flip, 이미 됨).",
+   "do": "verdict/build.py 판별 합치기 고리의 h == 1 블록(p_flip 을 적는 곳 바로 아래)에서 tk 가 kospi·k200 일 때만: ① x_fo = 기준일 순서(dates)에 맞춘 fo/data/backtest_k200.csv 의 tkey=='k200' p_up(열쇠 base_date). 맨 끝(D0) 칸은 그 파일에 없으므로 fo/data/pred_log.csv 에서 tkey=='k200' · base_date==D0 · target==fut_days[0] 인 줄의 p_up 으로 채움(없으면 빈칸 — 추정하지 않음. --asof 때는 채우지 않음). ② b = to_bins(x_fo,'cont'), pf,b0,_ = wf_prob(b, y, 1), sf = skill(pf, b0, y, ev0, 1, ('fo_k200', tk, 1, 'all'))['s'], df = logit(clip(pf,.02,.98)) − logit(clip(b0,.02,.98)). ③ D0 에 x_fo 가 있고 야간선물·간밤 S&P500 이 둘 다 기준일 값(fr)일 때만 pool([ppn 을 만들 때 쓴 devs 목록(fr 아닌 판은 NaN)] + [df], base, sv + [sf], rho=rho) 의 마지막 값을 res[tk][1]['p_fo'] = round(×100, 1), 아니면 null. ④ hz.append 의 키 넘기기에 p_flip 과 같은 방법으로 'p_fo' 를 더함. x_fo·b 는 고리 밖에서 한 번만 만듦. 하지 말 것: 판 목록 S 에 넣기(본값 p 가 바뀜), p·p_flip·p_drift·band·grade·gap·화면·pred_log.csv·알림 바꾸기.",
+   "check": "다음 거래일 아침(선물옵션 06:37 뒤) docs/verdict/data/verdict.json 의 kospi·k200 h[0] 에 p_fo 가 값으로 있고, 선물옵션 아침 상승 확률이 높으면 p 보다 위·낮으면 아래로 움직임. 06:37 전 판과 장 마감 뒤 판은 null. 다른 키 값은 바뀌지 않음. judge/daily.json shadow_vals.verdict_flip.rows.fo_k200 에 그날부터 날 수가 쌓임.",
+   "effect": "선물옵션 모형의 남는 정보를 통합 결론에서 실시간으로 그림자 채점(judge/daily.py 채점 칸은 이미 넣어 둠) — 날 수가 찬 뒤 반영 판단 근거.",
+   "tag": "검증단",
+   "updated": "2026-12-29 18:56"
   }
  ]
 }
