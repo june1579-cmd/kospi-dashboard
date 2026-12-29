@@ -238,7 +238,10 @@ def src_mkt(k, sd, backfill=False):
                 if nx >= cur: break
                 cur = nx
             log(f'  {m} {"투자자" if kind == "inv" else "프로그램"}: 호출 {calls - n0} · 줄 {days}')
-    for d, v in got.items(): T.put(d, v)
+    for d, v in got.items():
+        if v.get('f_nx') is None: v = {q: z for q, z in v.items() if q not in ('f_un', 'o_un', 'p_un')}                    # 넥스트레이드 몫이 아직 안 나온 날(저녁)에는 통합 칸에 KRX 값만 온다 → 넣지 않음
+        if v.get('pg_nx') is None: v.pop('pg_un', None)
+        T.put(d, v)
     T.drop_today(18); T.save()
     for d in T.dates()[-6:]: log('   ', {a: b for a, b in T.R[d].items() if b != ''})
     return {'days': len(T.R), 'calls': calls}

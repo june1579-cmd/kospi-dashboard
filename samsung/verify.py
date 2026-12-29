@@ -227,7 +227,7 @@ def check_days(sd, P):
     ivd = [o for o in full if o['d'] >= IV0]; first = (lambda d: d == IV0, '기록을 그날 12:00 에 시작'); nt = '' if ivd else f'기록 첫날({IV0})이 끝난 뒤부터 맞춰 봄'
     add('장중 투자자', '외국인·기관 가집계 다섯 번 모두 받음', '09:30 · 10:00 · 11:20 · 13:20 · 14:30', len(ivd), [f"{o['d']} {o['inv']['es']}번" for o in ivd if o['inv']['es'] < 5], note=nt)
     add('장중 투자자', '프로그램 누적값이 분마다 있음', '한국투자 종목 프로그램 시간대 표', len(ivd), [f"{o['d']} {o['inv']['pg']}분" for o in ivd if o['inv']['pg'] < 350], tol='350분 이상', note=nt, known=first)
-    add('장중 투자자', '마감 확정 외국인·기관이 있음', '14:30 뒤 시간대별 추정에 필요', len(ivd), [f"{o['d']} 없음" for o in ivd if not (o['inv']['fn'] or o['inv']['fin'])], note=nt)
+    add('장중 투자자', '마감 확정 외국인·기관이 있음', '시간대별 추정을 그날 확정에 맞추는 데 필요', len(ivd), [f"{o['d']} 없음" for o in ivd if not (o['inv']['fn'] or o['inv']['fin'])], note=nt)
     R = {r['date']: r for r in load(sd, 'inv12')}; bad = []; n = 0; org = ('scrt', 'ivtr', 'pe', 'bank', 'insu', 'mrbn', 'fund')
     for d, z in sorted(FIN.items()):
         r = R.get(d); val, vol = (f(r.get('val')), f(r.get('vol'))) if r else (None, None)
@@ -321,11 +321,40 @@ def check_investors(sd, P):
     add('투자자별', '투자자별 자료의 종가 = 일봉 종가', '다른 조회로 받은 같은 날 값', n2, b2)
 
 
+def check_flow(sd):
+    """시장별(KRX·넥스트레이드·통합) 하루 값과 시간대별 투자자 추정(samsung/flow.py)에 쓰는 코스피 투자자 분 기록(2026-12-29)"""
+    MK = {r['date']: r for r in load(sd, 'mkt')}; IQ = {r['date']: r for r in load(sd, 'invq')}; PG = {r['date']: r for r in load(sd, 'prog')}; bad = []; n = 0
+    for d, m in MK.items():
+        for nm, a, b, c in [(nm, f((IQ.get(d) or {}).get('q_' + q)), f(m.get(k + '_nx')), f(m.get(k + '_un'))) for nm, q, k in (('외국인', 'frgn', 'f'), ('기관', 'orgn', 'o'), ('개인', 'prsn', 'p'))] + [('프로그램', f((PG.get(d) or {}).get('p_net')), f(m.get('pg_nx')), f(m.get('pg_un')))]:
+            if None in (a, b, c): continue
+            n += 1
+            if abs(a + b - c) > 1: bad.append(f'{d} {nm} KRX {won(a)} + 넥스트레이드 {won(b)} ≠ 통합 {won(c)}')
+    add('시장별', 'KRX + 넥스트레이드 = 통합(외국인·기관·개인·프로그램)', '따로 부른 세 값(2025-03-04~)', n, sorted(bad), '건')
+    bad = []; n = 0
+    for p in sorted(glob.glob(os.path.join(sd, 'd', '*.json.gz')))[-40:]:
+        d = os.path.basename(p)[:10]; u = f((MK.get(d) or {}).get('pg_un'))
+        if u is None: continue
+        pg = [x for x in (json.load(gzip.open(p, 'rt', encoding='utf-8')).get('inv') or {}).get('pg') or [] if x[1] is not None]
+        if not pg or pg[-1][0] < '19:50': continue
+        n += 1
+        if abs(pg[-1][1] - u) > max(5000, abs(u) * 0.01): bad.append(f'{d} 장중 마지막 {won(pg[-1][1])} · 하루 {won(u)}')
+    add('시장별', '프로그램 장중 누적의 마지막 값 = 통합 하루 값', '분마다 받은 누적 ↔ 일별 조회', n, bad, tol='1%(5천주)', note='' if n else '저녁까지 기록한 날이 아직 없음')
+    K = {r['date']: r for r in load(sd, 'kospi_inv')}; bad = []; n = 0; miss = []
+    from samsung.flow import INS, load_mk
+    for d in sorted(K)[-40:]:
+        if d < '2026-12-03': continue
+        j = load_mk(sd, d)
+        if not j: miss.append(d); continue
+        z = dict(zip(j['cols'], j['rows'][-1])); n += 1; e = {'외국인': (z['frg'] or 0) - (f(K[d]['frg']) or 0), '기관': sum(z[q] or 0 for q in INS) - (f(K[d]['ins']) or 0), '개인': (z['ind'] or 0) - (f(K[d]['ind']) or 0)}; k = max(e, key=lambda q: abs(e[q]))
+        if abs(e[k]) > 2000: bad.append(f'{d} {k} {e[k]:+,.0f}억원 차이')
+    add('시장별', '코스피 투자자 분 기록의 마지막 값 = 하루 확정', '시간대별 외국인·기관·개인 추정의 바탕(돈의 흐름 판 ↔ 코스피 투자자별 일별)', n, bad, tol='±2,000억원', note=f'기록이 없는 날 {len(miss)}일({", ".join(miss[-3:])})' if miss else '')
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--sd', required=True); ap.add_argument('--docs', default=None); ap.add_argument('--no-net', action='store_true')
     A = ap.parse_args(); use_net = not A.no_net
     log('자료 대조 시작'); P, days = check_price(A.sd, use_net)
-    for fn in (lambda: check_investors(A.sd, P), lambda: check_misc(A.sd, P, days), lambda: check_fut(A.sd, P), lambda: check_m1(A.sd, P), lambda: check_more(A.sd, use_net)):
+    for fn in (lambda: check_investors(A.sd, P), lambda: check_misc(A.sd, P, days), lambda: check_fut(A.sd, P), lambda: check_m1(A.sd, P), lambda: check_flow(A.sd), lambda: check_more(A.sd, use_net)):
         try: fn()
         except Exception as e:
             import traceback; traceback.print_exc(); C.append({'grp': '검사', 'name': '검사 도중 오류', 'how': '', 'n': 0, 'bad': 0, 'ok': None, 'ex': [], 'note': type(e).__name__, 'unit': '', 'tol': ''})

@@ -334,25 +334,10 @@ def naver_final(date, code=CODE):
 
 
 def split_series(B, ivs, fin):
-    """분 단위 투자자별 안분(추정) — fgn 외국계 창구 순매수(회원사 스냅샷 차분) · frg/org 외국인·기관 가집계(슬롯 차분) · prog 프로그램(시간대 표 차분) · 마감 확정치 보정 배율"""
-    mins = sorted(m for m in B if 9 * 60 <= m <= 15 * 60 + 30)
-    fg_pts = [(hms(t.replace(':', '')), net) for t, net, *_ in ivs['fg'] if net is not None]
-    stale = fg_stale(ivs['fg']); fgn = allocate(fg_pts, B, gap=30, skip=stale)
-    es_pts_f = [(hms(s.replace(':', '') + '00'), f) for s, f, o, _ in ivs['es'] if f is not None]
-    es_pts_o = [(hms(s.replace(':', '') + '00'), o) for s, f, o, _ in ivs['es'] if o is not None and not (s == '09:30' and not o)]       # 기관 가집계는 10:00 부터(09:30 줄의 0 은 자료 없음)
-    if fin and fin.get('frgn') is not None: es_pts_f.append((15 * 60 * 60 + 30 * 60, fin['frgn']))
-    if fin and fin.get('orgn') is not None: es_pts_o.append((15 * 60 * 60 + 30 * 60, fin['orgn']))
-    frg = allocate(es_pts_f, B); org = allocate(es_pts_o, B)
-    pg_pts = [(hms(h.replace(':', '') + '59'), q) for h, q, *_ in ivs['pg'] if q is not None]      # 그 분의 마지막 값
-    prog = allocate(pg_pts, B, gap=30)
-    scale = {}
-    for k, arr in (('frg', frg), ('org', org)):
-        tot = sum(arr.values()); key = 'frgn' if k == 'frg' else 'orgn'
-        if fin and fin.get(key) is not None and abs(tot) > 0: scale[k] = round(fin[key] / tot, 4)
-    rd = lambda arr: [round(arr[m]) if m in arr else None for m in mins]        # 값이 없는 분은 null(0 이 아님)
-    return {'m': mins, 'fgn': rd(fgn), 'frg': rd(frg), 'org': rd(org), 'prog': rd(prog), 'scale': scale,
-            'src': {'fgn': '외국계 창구(회원사) 스냅샷 차분 — 추정. 상위 5곳에 외국계가 없어 합계가 멈춘 사이는 null', 'frg': '외국인 가집계 슬롯 차분(마감 확정치로 끝 구간 보정) — 추정', 'org': '기관 가집계 슬롯 차분(마감 확정치로 끝 구간 보정) — 추정', 'prog': '종목 프로그램 시간대 표 차분 — 추정'},
-            'n_fg': len(fg_pts), 'n_fg_stale': len(stale), 'n_es': len(ivs['es']), 'n_pg': len(pg_pts), 'fin': (fin or {}).get('src')}
+    """분 단위 프로그램 순매수(실측 누적의 차이). 외국인·기관·개인은 여기서 나누지 않는다 — 가집계·창구의 차이를 거래량대로 나누던 방식은 틀린 값이 되어 2026-12-29 에 없앴다(까닭·새 방식은 samsung/flow.py)."""
+    mins = sorted(m for m in B if 9 * 60 <= m <= 15 * 60 + 30); pts = [(hms(h.replace(':', '') + '59'), q) for h, q, *_ in ivs['pg'] if q is not None]      # 그 분의 마지막 값
+    prog = allocate(pts, B, gap=30)
+    return {'m': mins, 'prog': [round(prog[m]) if m in prog else None for m in mins], 'n_fg': len(ivs['fg']), 'n_fg_stale': len(fg_stale(ivs['fg'])), 'n_es': len(ivs['es']), 'n_pg': len(pts), 'fin': (fin or {}).get('src')}
 
 
 def fut_bars(fx):

@@ -172,8 +172,20 @@ def prog_test(sd, log=print):
     n = len(y_); return {'n': n, 'days': len(days), 'r': round(corr(y_, p_) or 0, 2), 'dir': round(sum(1 for a, c in zip(y_, p_) if a * c > 0) / n * 100), 'mae': round(sum(abs(a - c) for a, c in zip(y_, p_)) / n), 'mag': round(sum(map(abs, y_)) / n)}
 
 
+def clean(sd, log=print):
+    """처리된 하루치에 남아 있는 옛 방식(가집계·창구 안분) 값을 지운다 — 누가 읽어도 틀린 값을 쓰지 않게"""
+    n = 0
+    for fp in sorted(os.listdir(os.path.join(sd, 'd'))):
+        p = os.path.join(sd, 'd', fp); j = json.load(gzip.open(p, 'rt', encoding='utf-8')); s = j.get('split')
+        if not s or 'frg' not in s: continue
+        for k in ('fgn', 'frg', 'org', 'scale', 'src'): s.pop(k, None)
+        with gzip.GzipFile(p, 'wb', mtime=0) as f: f.write(json.dumps(j, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+        n += 1
+    if n: log(f'  옛 방식의 투자자 안분 값을 지운 하루치 {n}일')
+
+
 def run(sd, log=print):
-    fetch(sd, log); kf = fit(sd)
+    clean(sd, log); fetch(sd, log); kf = fit(sd)
     if not kf: log('  몫을 정할 날이 아직 모자람'); return None
     try: kf['test'] = prog_test(sd, log)
     except Exception as e: log('  프로그램 시험 실패', type(e).__name__, str(e)[:80]); kf['test'] = None
