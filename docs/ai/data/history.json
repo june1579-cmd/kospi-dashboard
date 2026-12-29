@@ -7454,5 +7454,37 @@
   "text": "−32.9%(12.28, 9,825.07)",
   "unit": "%",
   "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
+ },
+ {
+  "date": "2026-12-29",
+  "key": "kospi_dd",
+  "value": -42.53,
+  "text": "−42.5%(12.29, 5,238.44)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/market_daily.csv"
+ },
+ {
+  "date": "2026-12-28",
+  "key": "forced_liq",
+  "value": 144.43,
+  "text": "144억 원(12.28, 미수 대비 1.5%)",
+  "unit": "억 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/liq_daily.csv"
+ },
+ {
+  "date": "2026-12-28",
+  "key": "margin_dd",
+  "value": -31.94,
+  "text": "−31.9%(12.28, 26.29조 원 / 6.24 정점 38.63조 원)",
+  "unit": "%",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/credit.csv"
+ },
+ {
+  "date": "2026-12-29",
+  "key": "foreign20",
+  "value": -11.38,
+  "text": "−11.4조 원(12.1~12.29, 잠정 포함)",
+  "unit": "조 원",
+  "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/flows_daily.csv"
  }
 ]
