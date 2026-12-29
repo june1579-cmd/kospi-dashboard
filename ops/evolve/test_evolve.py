@@ -48,6 +48,17 @@ def t_known(d, r):
     ok('새 번호를 아래에 더하면 끝난 앞 번호가 아니라 새 번호로 봄', E.known(d, g, s), [{'known': 'U-2'}]); json.dump({'items': [{'id': 'a|f.csv', 'ref': 'U-1'}]}, open(os.path.join(d, E.D, 'known.json'), 'w'))
     q('done', '2026-12-28 11:00'); ok('실행 기록은 마지막으로 그런 때와 견줌', list(E.known(d, [dict(g[0], seen='2026-12-28 11:30')], s)[0]), ['reopen'])
 
+def t_fix(r):
+    a = r.put('2026-12-22 08:00', {'fx/a.json': '{"a": NaN}', 'fx/b.json': '{"b": NaN}'}); now = T('2026-12-29 09:00')
+    R = [{'id': 'fx-a', 'kind': 'json', 'files': ['fx/a.json']}, {'id': 'fx-b', 'kind': 'json', 'files': ['fx/b.json']}]; old = {'id': '사건-fx', 'now': '2026-12-22 09:00', 'rev': a, 'want': ['fx-a'], 'from': 'U-0'}
+    def go(cand): C = [dict(old), {'id': '딴 판', 'now': '2026-12-22 09:00', 'rev': a, 'want': ['fx-a', 'fx-b'], 'from': 'U-0'}]; c = dict(cand); log = E.gate(r.d, a, now, [dict(x) for x in R], C, [c], []); return c['status'], log[0]['do'], C
+    new = dict(old, want=['fx-a', 'fx-b'], note='그때 함께 걸려 있던 것')
+    st, do, C = go({'fix': True, 'cases': [new]}); ok('판 바로잡기: 빠졌던 규칙을 기대에 더함', (st, do, C[0], len(C)), ('passed', '판 바로잡음', new, 2))
+    ok('판 바로잡기: 전에 걸려야 한다던 규칙은 못 뺌', go({'fix': True, 'cases': [dict(old, want=['fx-b'])]})[::2], ('failed', [old, {'id': '딴 판', 'now': '2026-12-22 09:00', 'rev': a, 'want': ['fx-a', 'fx-b'], 'from': 'U-0'}]))
+    ok('판 바로잡기: 커밋·시각은 못 바꿈', go({'fix': True, 'cases': [dict(new, now='2026-12-23 09:00')]})[0], 'failed'); ok('판 바로잡기: 없는 판은 못 바로잡음', go({'fix': True, 'cases': [dict(new, id='사건-없음')]})[0], 'failed')
+    ok('판 바로잡기: 지금 규칙으로 풀어 기대와 다르면 안 들어감', go({'fix': True, 'cases': [dict(new, want=['fx-a', 'fx-b', 'fx-c'])]})[0], 'failed')
+    ok('같은 번호의 판을 fix 없이 내면 까닭을 적고 못 넣음(전에는 조용히 통과)', go({'cases': [new]})[:2], ('failed', '판 못 넣음')); ok('새 판은 전처럼 들어감', [len(go({'cases': [dict(new, id='사건-새')]})[2]), go({'cases': [dict(new, id='사건-새')]})[1]], [3, '판 넣음'])
+
 def t_settle(r):
     csvt = lambda blanks: 'made,v\n' + ''.join(f"2026-12-2{i},{'' if i in blanks else i}\n" for i in range(1, 8)); H = {'items': [], 'closed': []}
     a = r.put('2026-12-22 08:00', {'log.csv': csvt({1, 2, 3, 4, 5, 6, 7})}); b = r.put('2026-12-27 08:00', {'log.csv': csvt({7}), 'many/a.json': '{"a": NaN}', 'many/b.json': '{"b": 1}'})
@@ -115,7 +126,7 @@ def t_due(d):
 
 def main():
     with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
-        r = Repo(a); t_measure(b); t_persist(r); t_known(b, r); t_settle(r); t_runs(); t_shape(); t_gate(r); t_due(b)
+        r = Repo(a); t_measure(b); t_persist(r); t_known(b, r); t_fix(r); t_settle(r); t_runs(); t_shape(); t_gate(r); t_due(b)
     print(f"[진화 장치 자체 시험] {N[0] - len(BAD)}/{N[0]} 맞음" + (f" · 어긋남: {', '.join(BAD)}" if BAD else '')); return 1 if BAD else 0
 
 if __name__ == '__main__': sys.exit(main())

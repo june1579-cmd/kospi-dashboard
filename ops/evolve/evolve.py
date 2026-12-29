@@ -470,6 +470,18 @@ def settle(repo, now, rules, cases, fb, found, done):
         done[tag] = {'at': str(now.date()), 'do': do, 'why': why}; log.append({'id': r['id'], 'do': do if do != '못 맞춤' else '기준 못 맞춤', 'why': why})
     return log
 
+def refix(own, was):
+    """2026-12-29 사용자 승인 U-1227-7 ③ — 있던 사건 판의 기대(want)를 바로잡는 후보({"fix": true, "cases": […]})가 지킬 것. 어긋난 까닭을 돌려줌(없으면 빈 글).
+    같은 판(커밋·시각·가지·실행 목록·망가뜨리기)이어야 하고, 전에 걸려야 한다던 규칙은 뺄 수 없다 — 놓치는 사건을 '기대를 지워서' 통과시키지 못하게."""
+    for x in own:
+        y = was.get(x.get('id'))
+        if not y: return f"{x.get('id')}: 있던 판이 아님(새 판은 fix 없이 냄)"
+        ch = [k for k in ('now', 'rev', 'refs', 'runs', 'break', 'from') if x.get(k) != y.get(k)]
+        if ch: return f"{x['id']}: 판 자체를 바꿈({', '.join(ch)}) — want 와 note 만 고칠 수 있음"
+        lost = sorted(set(y.get('want', [])) - set(x.get('want', [])))
+        if lost: return f"{x['id']}: 전에 걸려야 한다던 {', '.join(lost)} 을 뺌"
+    return ''
+
 def gate(repo, rev, now, rules, cases, cands, fb, done=None):
     log = []; done = done or {}
     # 거짓이 쌓인 규칙 빼기 — 기준을 맞췄거나 그 대상만 쉬게 한 거짓은 세지 않음
@@ -481,10 +493,12 @@ def gate(repo, rev, now, rules, cases, cands, fb, done=None):
         if c.get('status') not in (None, '', 'waiting'): continue
         r = c.get('rule') or {}; own = c.get('cases') or []
         if not r and own:                                                                        # 규칙 없이 판만 더하기(정상 판·헛걸림 판): 지금 규칙 모두로 풀어 기대와 같을 때만
-            bad = [x['id'] for x in replay(repo, rules, own) if x.get('err') or x['miss'] or x['false']]; why = f"지금 규칙으로 풀면 기대와 다름: {', '.join(bad[:4])}" if bad else ''
+            was = {y['id']: y for y in cases}; fix = bool(c.get('fix')); why = refix(own, was) if fix else '같은 번호의 판이 이미 있음(기대를 바로잡으려면 "fix": true)' if all(x['id'] in was for x in own) else ''
+            bad = [] if why else [x['id'] for x in replay(repo, rules, own) if x.get('err') or x['miss'] or x['false']]; why = why or (f"지금 규칙으로 풀면 기대와 다름: {', '.join(bad[:4])}" if bad else '')
             c['status'], c['why'], c['checked'] = ('failed' if why else 'passed'), why, now.strftime('%Y-%m-%d %H:%M')
-            if not why: cases += [x for x in own if x['id'] not in {y['id'] for y in cases}]
-            log.append({'id': ' · '.join(x['id'] for x in own)[:120], 'do': '판 넣음' if not why else '판 못 넣음', 'why': why}); continue
+            if not why and fix: new_ = {x['id']: x for x in own}; cases[:] = [new_.get(y['id'], y) for y in cases]
+            elif not why: cases += [x for x in own if x['id'] not in was]
+            w = '판 바로잡' if fix else '판 넣'; log.append({'id': ' · '.join(x['id'] for x in own)[:120], 'do': (w + '음') if not why else {'판 넣': '판 못 넣음', '판 바로잡': '판 못 바로잡음'}[w], 'why': why}); continue
         why = valid(r)
         if not why and not any(r['id'] in x.get('want', []) for x in own): why = '이 규칙이 걸려야 하는 사건 판(cases)이 없음'
         if not why and r['kind'] == 'shape' and not any(PROF.get('items') and x['now'][:10] >= PROF['from'] for x in own if r['id'] in x.get('want', [])): why = '배운 모양(profile.json)이 없거나 제 사건보다 뒤의 것뿐 — 고장 심기(plant)를 먼저 돌림'
