@@ -9,6 +9,7 @@
   gap     실시간 기록이 빈 구간을 한국투자 통합 1분봉으로(빈 구간이 있는 날만) → fill/날짜.json · d/날짜.json.gz 의 fill
   volcmp  시장별 1분봉 하루 합(KRX · 넥스트레이드) — 공식 거래량과 실시간 누적의 차이가 어디서 나는지 → daily/volcmp.csv
   mkt     투자자별·프로그램 하루 순매수(통합·넥스트레이드 기준, 2025-03-04~) → daily/mkt.csv
+  kflow   코스피 투자자별 분 기록(돈의 흐름 판) → mk/날짜.json.gz · 삼성전자 몫 → kflow.json (시간대별 외국인·기관·개인 추정, samsung/flow.py)
   inv12   투자자 12구분 일별 순매수·매수+매도 금액(백만원)·시·고·저·종·거래량·거래대금(한국투자 FHPTJ04160001, 30거래일씩 거슬러 — 주는 데까지) → daily/inv12.csv
   short   공매도 일별 거래(수량·금액·비중, 한국투자 FHPST04830000 100거래일씩) + 잔고(저장소 data/short/balance, 있으면 short-history 사본) → daily/short.csv
   loan    대차(신규·상환·잔고·잔고 금액, 한국투자 HHPST074500C0) → daily/loan.csv · credit 신용(한국투자 FHPST04760000) → daily/credit.csv · prog 프로그램 일별(FHPPG04650201) → daily/prog.csv
@@ -712,6 +713,10 @@ def build_bundle(sd, docs):
         b['inv'] = {'d': [r['date'] for r in inv], **{k: ints(col(inv, k)) for k in keys}}
     iq = load_csv(os.path.join(D, 'invq.csv'))
     if iq: b['invq'] = {'d': [r['date'] for r in iq], **{k: ints(col(iq, k)) for k in iq[0].keys() if k != 'date'}}       # 하루 확정 수량 — 장중 가집계 끝 구간(14:30~15:30)을 잇는 데 씀
+    mk = load_csv(os.path.join(D, 'mkt.csv'))
+    if mk: b['mkt'] = {'d': [r['date'] for r in mk], **{k: ints(col(mk, k)) for k in mk[0].keys() if k != 'date'}}           # 투자자별·프로그램 하루 순매수(통합·넥스트레이드 기준)
+    try: b['kf'] = json.load(open(os.path.join(sd, 'kflow.json'), encoding='utf-8'))                                         # 시간대별 투자자 추정의 몫·시험 결과(samsung/flow.py)
+    except (OSError, ValueError): pass
     for nm in ('short', 'loan', 'credit', 'prog', 'frgn_hold'):
         rows = split_adjusted(nm, load_csv(os.path.join(D, f'{nm}.csv')))
         if rows:
@@ -768,6 +773,7 @@ def main():
     except Exception: state = {}
     k = kis_client()
     if not k: log('한국투자 키 없음 — 한국투자 출처는 건너뜀'); NOTES.append('한국투자 키 없음 — 투자자·공매도·대차·신용·프로그램·실적 건너뜀')
+    from samsung import flow
     res = {}
     steps = [('px', lambda: src_price(k, A.sd, A.backfill)),
              ('inv12', lambda: src_inv12(k, A.sd, A.backfill) if k else None),
@@ -782,6 +788,7 @@ def main():
              ('gap', lambda: src_gap(k, A.sd) if k else None),
              ('volcmp', lambda: src_volcmp(k, A.sd) if k else None),
              ('mkt', lambda: src_mkt(k, A.sd, A.backfill) if k else None),
+             ('kflow', lambda: flow.run(A.sd, log)),
              ('sf', lambda: src_stkfut(A.sd, A.backfill, state)),
              ('sfk', lambda: src_stkfut_kis(k, A.sd, A.backfill, state) if k else None),
              ('dart', lambda: src_dart(A.sd, A.backfill)),

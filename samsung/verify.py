@@ -18,7 +18,7 @@ CODE = os.environ.get('SAM_CODE', '005930')
 UA = {'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1', 'Referer': 'https://m.stock.naver.com/', 'Accept': 'application/json'}
 SPLIT = '2018-05-04'                       # 액면분할(1:50) 재상장일
 IV0 = '2026-12-24'                         # 장중 투자자 기록(samsung/hook.py)을 시작한 날
-GAP21 = (lambda d: d == '2026-12-21', '그날 08:00~12:00 실시간 기록이 남아 있지 않음 — 화면은 그 구간을 KRX 1분봉으로 채우고 표시함')
+GAP21 = (lambda d: d == '2026-12-21', '그날 08:00~12:00 실시간 기록이 남아 있지 않음 — 화면은 그 구간을 통합 1분봉으로 채우고 매수·매도 구분 없음으로 표시함')
 C = []                                     # 검사 결과
 
 
@@ -54,6 +54,14 @@ def limit_of(d):
 
 
 # ───────────────────────── 일별 ─────────────────────────
+def un_day(sd, d):
+    """그날 우리 실시간 기록의 통합 시가(08:00 첫 봉)와 누적 거래량 — 없으면 None"""
+    try: j = json.load(gzip.open(os.path.join(sd, 'd', d + '.json.gz'), 'rt', encoding='utf-8'))
+    except Exception: return None
+    c = j.get('cols') or []; v = (j.get('sum') or {}).get('cum')
+    return (j['bars'][0][c.index('o')], v) if j.get('bars') and v and 'o' in c else None
+
+
 def check_price(sd, use_net):
     from samsung.daily import px_adjusted
     raw = load(sd, 'price'); px = px_adjusted(raw); P = {r['date']: r for r in raw}
@@ -87,14 +95,17 @@ def check_price(sd, use_net):
     add('일봉', '통합 거래량 = KRX + 넥스트레이드', '2025-03 넥스트레이드 개장 뒤', n, bad)
     if use_net:
         try:
-            bad = []; n = 0
+            bad = []; n = 0; nt = ''; first = True
             for p in (1, 2):
                 for x in net(f'https://m.stock.naver.com/api/stock/{CODE}/price?pageSize=60&page={p}'):
-                    r = P.get(str(x.get('localTradedAt'))[:10])
+                    r = P.get(str(x.get('localTradedAt'))[:10]); top = first; first = False
                     if not r: continue
                     n += 1; a, b = (f(x.get('openPrice')), f(x.get('accumulatedTradingVolume'))), (f(r['o']), f(r['v']))
-                    if a != b: bad.append(f"{r['date']} 네이버 시{won(a[0])} 거래량{won(a[1])} · 우리 {won(b[0])} {won(b[1])}")
-            add('일봉', '시가·거래량 = 네이버 증권', '바깥 대조(최근 약 120거래일). 네이버 종가는 시간외까지 친 값이라 비교하지 않음', n, bad)
+                    if a == b: continue
+                    u = un_day(sd, r['date']) if top else None                                            # 네이버의 가장 새 줄은 다음 날 장이 열릴 무렵까지 통합(KRX+넥스트레이드) 기준 — 그때는 우리 통합 기록과 견준다(2026-12-29)
+                    if u and a[0] == u[0] and a[1] and abs(a[1] / u[1] - 1) <= 0.003: nt = f"가장 새 줄 {r['date']} 은 네이버가 아직 통합 기준으로 보여 줘 통합끼리 견줌 — 네이버 시{won(a[0])} 거래량{won(a[1])} · 실시간 기록 시{won(u[0])} 거래량{won(u[1])}"; continue
+                    bad.append(f"{r['date']} 네이버 시{won(a[0])} 거래량{won(a[1])} · 우리 {won(b[0])} {won(b[1])}")
+            add('일봉', '시가·거래량 = 네이버 증권', '바깥 대조(최근 약 120거래일). 네이버 종가는 시간외까지 친 값이라 비교하지 않음', n, bad, note=nt)
         except Exception as e: add('일봉', '시가·거래량 = 네이버 증권', '바깥 대조', 0, [], note='네이버 응답 없음 ' + type(e).__name__)
     return P, [r['date'] for r in raw]
 
@@ -163,6 +174,7 @@ def check_days(sd, P):
     SF = defaultdict(dict)
     for r in load(sd, 'stkfut'): SF[r['date']][r['code']] = f(r.get('v'))
     KF = {r['date']: f(r.get('v')) for r in load(sd, 'k200_fut')}
+    VC = {r['date']: r for r in load(sd, 'volcmp')}                                                      # 시장별 1분봉 하루 합(samsung/daily.py volcmp)
     out = []; today = now().strftime('%Y-%m-%d'); FIN = {}
     for p in sorted(glob.glob(os.path.join(sd, 'd', '*.json.gz')))[-40:]:
         d = os.path.basename(p)[:10]
@@ -174,9 +186,10 @@ def check_days(sd, P):
         i, x = ix['m'], ix['c']
         reg = [b for b in j['bars'] if b[i] <= 15 * 60 + 30 and b[x]]
         if reg: kc = reg[-1][x]
-        g = [y for y in (s.get('gaps') or []) if y[2] >= 1000]
+        g = [y for y in (s.get('gaps') or []) if y[2] >= 1000]; fl = j.get('fill') or {}; vc = VC.get(d); m1 = {k: sum(f(vc.get(k + '_' + q)) or 0 for q in z) for k, z in (('j', ('reg', 'close', 'after')), ('nx', ('pre', 'reg', 'after')))} if vc else None
         o = {'d': d, 'vol': round(vbar), 'cum': s.get('cum'), 'off': off, 'cov': s.get('cov'), 'cov_bar': s.get('cov_bar'), 'vp': round(vpv), 'tick': s.get('tick_vol'), 'close': kc, 'off_close': f(r.get('c')), 'gaps': g, 'bars': len(j['bars']),
-             'match': s.get('match'), 'part': d == today and now().hour < 20}
+             'match': s.get('match'), 'part': d == today and now().hour < 20, 'fill': fl.get('added'), 'miss': fl.get('miss'), 'm1': m1['j'] + m1['nx'] if m1 else None,
+             'xo': round((f(r.get('v')) or 0) - m1['j']) if m1 and f(r.get('v')) else None, 'xn': round((f(r.get('v_nx')) or 0) - m1['nx']) if m1 and f(r.get('v_nx')) else None}
         sf = (j.get('fut') or {}).get('sf') or {}; c = max(sf, key=lambda q: sf[q].get('vol') or 0) if sf else None
         if c: o['sf'] = {'c': c, 'vol': sf[c].get('vol'), 'cum': sf[c].get('cum'), 'off': SF.get(d, {}).get(c)}
         kd = ((j.get('fut') or {}).get('kf') or {}).get('day')
@@ -187,10 +200,21 @@ def check_days(sd, P):
     full = [o for o in out if not o['part']]
     bad = [f"{o['d']} {won(o['close'])} · 공식 {won(o['off_close'])}" for o in full if o['close'] and o['off_close'] and o['close'] != o['off_close']]
     add('하루치(틱)', '15:30 종가 = KRX 공식 종가', '우리가 받은 체결 ↔ 일봉', sum(1 for o in full if o['close'] and o['off_close']), bad)
-    bad = [f"{o['d']} 누적 {won(o['cum'])} · 공식 {won(o['off'])}({o['cum'] / o['off'] * 100:.1f}%)" for o in full if o['cum'] and o['off'] and abs(o['cum'] / o['off'] - 1) > 0.02]
-    add('하루치(틱)', '누적 거래량 = 공식 통합 거래량', '실시간 누적 ↔ 일봉 통합 거래량', sum(1 for o in full if o['cum'] and o['off']), bad, tol='±2%', known=(lambda d: d == '2026-12-18', '공식 값이 156만주(5.4%) 더 큼 — 장 마감 뒤 시간외·대량 매매로 보이나 확인 불가'))
-    bad = [f"{o['d']} 분봉 {won(o['vol'])} · 누적 {won(o['cum'])} — 빠진 구간 " + ', '.join(f"{a // 60:02d}:{a % 60:02d}~{b // 60:02d}:{b % 60:02d}({won(q)}주)" for a, b, q in o['gaps'][:3]) for o in full if o['cum'] and o['vol'] < o['cum'] * 0.99]
-    add('하루치(틱)', '분봉 거래량 합 = 누적 거래량', '60초 넘게 끊긴 구간은 분봉에 넣지 않으므로 그만큼 모자람', sum(1 for o in full if o['cum']), bad, tol='99% 이상', known=GAP21)
+    cmp_ = [o for o in full if o['cum'] and o['m1']]
+    bad = [f"{o['d']} 누적 {won(o['cum'])} · 1분봉 합 {won(o['m1'])}({o['cum'] / o['m1'] * 100:.2f}%)" for o in cmp_ if abs(o['cum'] / o['m1'] - 1) > 0.002]
+    add('하루치(틱)', '누적 거래량 = 시장별 1분봉 합', '실시간 누적 ↔ 한국투자 1분봉 하루 합(KRX 09:00~18:00 + 넥스트레이드 08:00~20:00)', len(cmp_), bad, tol='±0.2%')
+    bad = []; big = []
+    for o in cmp_:
+        if o['xo'] is None or o['xn'] is None: continue
+        if abs(o['xn']) > 0.001 * o['m1'] or o['xo'] < -0.001 * o['m1']: bad.append(f"{o['d']} 공식 − 1분봉 합: KRX {o['xo']:+,.0f}주 · 넥스트레이드 {o['xn']:+,.0f}주")
+        elif o['off'] and o['xo'] > 0.01 * o['off']: big.append((o['xo'], f"{o['d'][5:].replace('-', '/')} {o['xo'] / 1e4:,.1f}만주({o['xo'] / o['off'] * 100:.1f}%)"))
+    add('하루치(틱)', '공식 거래량이 더 큰 몫은 KRX 쪽뿐', '넥스트레이드는 공식 = 1분봉 합, KRX 는 공식 ≥ 1분봉 합 — 실시간 기록이 빠진 것이 아님', sum(1 for o in cmp_ if o['xo'] is not None and o['xn'] is not None), bad, tol='±0.1%',
+        note=('체결·분봉에 없이 공식 값에만 있는 KRX 거래가 1%를 넘은 날: ' + ' · '.join(x[1] for x in big[::-1][:4]) + ' — 장중·장 마감 뒤 대량매매로 보이나 확인 불가') if big else '')
+    gp_ = lambda o: ', '.join(f"{a // 60:02d}:{a % 60:02d}~{b // 60:02d}:{b % 60:02d}({won(q)}주)" for a, b, q in o['gaps'][:3])
+    bad = [f"{o['d']} 분봉 {won(o['vol'] + (o['fill'] or 0))} · 누적 {won(o['cum'])} — 빠진 구간 {gp_(o)}" for o in full if o['cum'] and (not 0.99 * o['cum'] <= o['vol'] + (o['fill'] or 0) <= 1.005 * o['cum'] or (o['fill'] and o['miss'] and abs(o['fill'] / o['miss'] - 1) > 0.02))]
+    fd_ = [o for o in full if o['fill']]
+    add('하루치(틱)', '분봉 거래량 합 = 누적 거래량', '실시간 기록이 빈 구간은 한국투자 통합 1분봉으로 채워 더함', sum(1 for o in full if o['cum']), bad, tol='99~100.5%',
+        note='채운 구간: ' + ' · '.join(f"{o['d'][5:].replace('-', '/')} {gp_(o)} → {o['fill'] / o['miss'] * 100:.1f}% 채움" for o in fd_[::-1][:3]) + '. 그 구간은 매수·매도 구분과 세력이 없음' if fd_ else '')
     bad = [f"{o['d']} 받은 체결 {(o['cov'] or 0) * 100:.1f}%" for o in full if o['cov'] is not None and o['cov'] < 0.95]
     add('하루치(틱)', '매수·매도 구분이 되는 체결 95% 이상', '받은 체결 ÷ 누적 — 매물대·세력·체결강도는 이 몫만 센 값', sum(1 for o in full if o['cov'] is not None), bad, known=GAP21)
     # 장중 투자자 기록(2026-12-24 12:00 부터) — 2026-12-24 16:22 점검에서 마감 확정이 빠지던 것을 찾은 뒤 매일 보게 함
