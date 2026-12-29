@@ -9,7 +9,7 @@
            다시 확인하는 것: 스위치(promote.active) · 고친 파일이 모두 promote.files 안 · 잠금 파일 없음 · 지금 지켜보는 중인 다른 반영과 같은 파일이 아님
            적는 것: lab-data 의 promoted.json(지켜보기 장부) · ops/lab_merged.json(자기 성적표가 '반영'으로 세는 장부)
   watch  : 매일 계산 뒤. 지켜보는 반영마다 — 그날 계산이 실패했거나 주의(errors)에 반영 때 없던 줄이 생겼으면 되돌린다(반영 전 내용으로 다시 적음).
-           watch_days(5) 거래일을 탈 없이 지나면 '유지'로 닫는다. 되돌릴 때 그 파일이 반영 뒤 또 바뀌어 있으면 손대지 않고 '사람 확인'으로 남긴다
+           반영한 날 뒤의 날짜로 watch_days(5) 거래일을 탈 없이 지나면 '유지'로 닫는다(지난 날짜를 다시 계산한 것은 세지 않음 — 2026-12-29 사용자 승인 U-1228-10). 되돌릴 때 그 파일이 반영 뒤 또 바뀌어 있으면 손대지 않고 '사람 확인'으로 남긴다
              python3 lab/promote.py watch --ld _ld --date 2026-12-28 --calc success
 출력($GITHUB_OUTPUT): did=apply|revert|none · msg=<커밋 글>
 """
@@ -136,10 +136,11 @@ def cmd_watch(a):
         new_err = [e for e in (built.get('errors') or []) if e not in (x.get('errors_before') or [])] if built.get('date') == a.date else []
         bad = '그날 계산이 실패함' if a.calc == 'failure' else ('계산 주의에 새 줄: ' + ' / '.join(new_err)[:160] if new_err else '')
         if not bad:
-            if a.calc == 'success' and built.get('date') == a.date and a.date not in x['days']:
+            since = str(x.get('at') or '')[:10]      # 반영한 날 — 이 뒤의 날짜만 지켜본 날(12-18 을 손으로 다시 계산한 것이 하루로 세어진 일, U-1228-10). 앞서 적힌 날짜는 지우지 않고 세지만 않는다
+            if a.calc == 'success' and built.get('date') == a.date and a.date > since and a.date not in x['days']:
                 x['days'].append(a.date)
                 changed = True
-                if len(x['days']) >= n:
+                if sum(1 for d in x['days'] if d > since) >= n:
                     x['state'], x['closed'] = 'kept', stamp()
             continue
         changed = True
