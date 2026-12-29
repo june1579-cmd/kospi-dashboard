@@ -459,6 +459,10 @@ def process(date, rel, sd, pq, th, code=CODE):
            'cols': ['m', 'o', 'h', 'l', 'c', 'v', 'bv', 'sv', 'val', 'n', 'big_b', 'big_s', 'nb', 'ns', 'fl', 'tr', 'mid'],
            'bars': bars, 'vp_cols': ['p', 'v', 'bv', 'sv', 'fb', 'fs'], 'vp': vp, 'blocks': blocks, 'sum': tot, 'inv': ivs, 'split': split, 'fut': fut_bars(fx),
            'note': '거래량은 누적 거래량의 차이(웹소켓이 놓친 체결 포함 — 그만큼은 매수·매도 구분 없음), 매수/매도 체결·세력·매물대는 받은 체결·호가 그대로 센 값. 60초 넘게 끊긴 구간은 sum.gaps 에만 적음. split 의 투자자별 분 안분은 추정(출처 표기). 받지 못한 값은 null. 투자 권유 아님.'}
+    try:                                                                                     # 빈 구간을 채워 둔 통합 1분봉(samsung/daily.py gap)이 있으면 다시 처리해도 그대로 붙인다(2026-12-29)
+        fl = json.load(open(os.path.join(sd, 'fill', date + '.json'), encoding='utf-8'))
+        if fl.get('bars') and [g for g in tot.get('gaps') or [] if g[2] >= 1000] == fl.get('gaps'): day['fill'] = {q: fl[q] for q in ('src', 'gaps', 'miss', 'added', 'bars')}
+    except (OSError, ValueError, KeyError): pass
     sz = write_gz_json(os.path.join(sd, 'd', f'{date}.json.gz'), day)
     tk = {'date': date, 'code': code, 'n': len(trades), 'cols': ['t', 'p', 'q', 's', 'cum'],
           't': [x[1] for x in trades], 'p': [ival(x[2]) for x in trades], 'q': [ival(x[3]) for x in trades], 's': [x[4] for x in trades], 'cum': [ival(x[5]) if x[5] is not None else None for x in trades]}

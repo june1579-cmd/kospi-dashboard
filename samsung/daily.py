@@ -6,6 +6,7 @@
 출처(로그인 없음 — 한국투자 조회 API·네이버 공개 화면·KRX 공개 API(인증키)·OpenDART(키 있을 때)·저장소에 이미 있는 자료):
   px      일봉 상장 이후(네이버 fchart 수정주가 시·고·저·종·거래량) + 거래대금(한국투자 일봉, 받을 수 있는 범위) → daily/price.csv
   invq    외국인·기관·개인 하루 순매수·매수·매도 수량(한국투자 FHKST01010900, 한 번 호출) → daily/invq.csv
+  gap     실시간 기록이 빈 구간을 한국투자 통합 1분봉으로(빈 구간이 있는 날만) → fill/날짜.json · d/날짜.json.gz 의 fill
   inv12   투자자 12구분 일별 순매수·매수+매도 금액(백만원)·시·고·저·종·거래량·거래대금(한국투자 FHPTJ04160001, 30거래일씩 거슬러 — 주는 데까지) → daily/inv12.csv
   short   공매도 일별 거래(수량·금액·비중, 한국투자 FHPST04830000 100거래일씩) + 잔고(저장소 data/short/balance, 있으면 short-history 사본) → daily/short.csv
   loan    대차(신규·상환·잔고·잔고 금액, 한국투자 HHPST074500C0) → daily/loan.csv · credit 신용(한국투자 FHPST04760000) → daily/credit.csv · prog 프로그램 일별(FHPPG04650201) → daily/prog.csv
@@ -159,6 +160,46 @@ def src_invq(k, sd):
                        **{f'a_{p}': fnum(x.get(f'{p}_ntby_tr_pbmn')) for p in q}}); n += 1
     T.save(); log(f'  투자자별 수량: 받은 날 {n} · 마지막 {max(T.R) if T.R else None}' + ('' if n else f' — 응답 {str(getattr(k, "last_err", ""))[:120]}'))
     return {'days': n, 'last': max(T.R) if T.R else None}
+
+
+def src_gap(k, sd):
+    """실시간 기록이 빈 구간(days.json 의 gaps, 1,000주 이상)을 한국투자 **통합 1분봉**(FHKST03010230, UN — KRX+넥스트레이드, 지난 1년치를 줌)으로 받아 둔다 → fill/날짜.json, 하루치 d/날짜.json.gz 의 'fill'.
+    매수·매도 구분과 세력은 알 수 없다(화면 '구분 없음'). 받은 날은 다시 받지 않는다(구간이 바뀌면 다시). 앞뒤 10분은 우리 분봉과 견줘 시각 이름이 같은지·거래량이 맞는지 'cmp' 에 남긴다. 한 구간에 호출 1~4번."""
+    try: days = json.load(open(os.path.join(sd, 'days.json'), encoding='utf-8'))['days']
+    except Exception as e: log('  days.json 없음', type(e).__name__); return None
+    os.makedirs(os.path.join(sd, 'fill'), exist_ok=True); res = {}; today = now().strftime('%Y-%m-%d')
+    for x in days:
+        d = x['date']; gs = [g for g in x.get('gaps') or [] if g[2] >= 1000]; fp = os.path.join(sd, 'fill', d + '.json'); dp = os.path.join(sd, 'd', d + '.json.gz')
+        if not gs or (d == today and now().hour < 20) or not os.path.exists(dp): continue
+        try: old = json.load(open(fp, encoding='utf-8'))
+        except Exception: old = None
+        j = json.load(gzip.open(dp, 'rt', encoding='utf-8')); ix = {c: i for i, c in enumerate(j.get('cols') or [])}; ours = {b[ix['m']]: b[ix['v']] or 0 for b in j['bars']}
+        if not old or old.get('gaps') != gs or not old.get('bars'):
+            got = {}
+            for a, b, q in gs:
+                end = min(b + 10, 20 * 60)
+                for _ in range(5):
+                    r = k.get('/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice', 'FHKST03010230',
+                              {'FID_COND_MRKT_DIV_CODE': 'UN', 'FID_INPUT_ISCD': CODE, 'FID_INPUT_HOUR_1': f'{end // 60:02d}{end % 60:02d}00', 'FID_INPUT_DATE_1': d.replace('-', ''), 'FID_PW_DATA_INCU_YN': 'N', 'FID_FAKE_TICK_INCU_YN': ''}); CALLS['kis'] += 1
+                    ms = []
+                    for y in r.get('output2') or []:
+                        t = str(y.get('stck_cntg_hour') or '') if isinstance(y, dict) else ''
+                        if len(t) != 6 or str(y.get('stck_bsop_date')) != d.replace('-', ''): continue
+                        m = int(t[:2]) * 60 + int(t[2:4]); v = [fnum(y.get(z)) for z in ('stck_oprc', 'stck_hgpr', 'stck_lwpr', 'stck_prpr', 'cntg_vol')]; ms.append(m)
+                        if None not in v: got[m] = v
+                    if not ms or min(ms) <= max(a - 10, 480) or min(ms) >= end: break
+                    end = min(ms) - 1
+            ing = {m for a, b, _ in gs for m in range(a, b + 1)}; near = [m for m in got if m not in ing and m in ours]
+            bars = [[m] + got[m] for m in sorted(got) if m in ing]; add_ = sum(max(0, b[5] - ours.get(b[0], 0)) for b in bars); miss = sum(g[2] for g in gs)
+            old = {'date': d, 'src': '한국투자 통합 1분봉', 'at': now().strftime('%Y-%m-%d %H:%M'), 'gaps': gs, 'miss': miss, 'added': add_, 'bars': bars,
+                   'cmp': {'n': len(near), 'same': sum(1 for m in near if got[m][4] == ours[m]), 'un': sum(got[m][4] for m in near), 'ours': sum(ours[m] for m in near)}}
+            if bars: json.dump(old, open(fp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+            log(f"  {d} 빈 구간 {[f'{a // 60:02d}:{a % 60:02d}~{b // 60:02d}:{b % 60:02d}' for a, b, _ in gs]} — 통합 1분봉 {len(bars)}개로 {add_:,.0f}주 채움(누적으로 잰 빠진 양 {miss:,.0f}주, {add_ / miss * 100:.1f}%) · 앞뒤 {len(near)}분 견줌 같은 분 {old['cmp']['same']} 합 {old['cmp']['un']:,.0f} ↔ {old['cmp']['ours']:,.0f}" + ('' if bars else f" · 응답 {str(getattr(k, 'last_err', ''))[:120]}"))
+        if old.get('bars') and (j.get('fill') or {}).get('bars') != old['bars']:
+            j['fill'] = {q: old[q] for q in ('src', 'gaps', 'miss', 'added', 'bars')}
+            with gzip.GzipFile(dp, 'wb', mtime=0) as f_: f_.write(json.dumps(j, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+        res[d] = {'miss': old.get('miss'), 'added': old.get('added')}
+    return res
 
 
 def src_short(k, sd, backfill, short_hist=None):
@@ -665,6 +706,7 @@ def main():
              ('frgn', lambda: src_frgn(A.sd, A.backfill)),
              ('k200', lambda: src_k200(A.sd)),
              ('m1', lambda: src_m1hist(A.sd, A.backfill)),
+             ('gap', lambda: src_gap(k, A.sd) if k else None),
              ('sf', lambda: src_stkfut(A.sd, A.backfill, state)),
              ('sfk', lambda: src_stkfut_kis(k, A.sd, A.backfill, state) if k else None),
              ('dart', lambda: src_dart(A.sd, A.backfill)),
