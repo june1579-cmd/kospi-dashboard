@@ -1,0 +1,27 @@
+# 시험(U-1227-6): 오늘 밤 야간선물 멈춤 확인이 실제 값을 어떻게 보는지 한 번 읽어 봄. 비밀값·저장·알림 없음. 이 가지에만 있음.
+name: prep-night-look
+on:
+  push:
+    branches: [prep/20261229-update-arm]
+    paths: ['.github/workflows/prep-night-look.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  look:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q -r requirements.txt >/dev/null 2>&1 || true
+          python3 - <<'P'
+          import datetime as dt, watchdog as w
+          print('지금', w.NOW.strftime('%F %T'), '· 야간장 날', w.night_day(w.NOW))
+          j = w.relay_last(); ts = j.get('ts')
+          print('마지막 글 종류', 'night' if j.get('night') else list(j)[:6], '· 보낸 시각', dt.datetime.fromtimestamp(ts / 1000, w.KST).strftime('%F %T') if ts else None)
+          print('확인 결과', w.check_night())
+          P
