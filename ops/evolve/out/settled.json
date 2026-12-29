@@ -20,6 +20,11 @@
    "at": "2026-12-28",
    "do": "대상 쉼",
    "why": "칸 사라짐|data/collect/dashboard_#_#/#b_야간선물_공개.csv 를 28일 동안 보지 않음(거짓 1번째)"
+  },
+  "shape-all|shape-all|빈 목록|docs/lead/data/last.json|2026-12-29": {
+   "at": "2026-12-29",
+   "do": "대상 쉼",
+   "why": "빈 목록|docs/lead/data/last.json 를 28일 동안 보지 않음(거짓 1번째)"
   }
  }
 }

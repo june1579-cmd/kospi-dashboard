@@ -1,17 +1,17 @@
 {
- "at": "2026-12-29 15:40",
+ "at": "2026-12-29 15:54",
  "rules": 18,
- "items": [
+ "items": [],
+ "closed": [
   {
    "id": "shape-all|빈 목록|docs/lead/data/last.json",
    "rule": "shape-all",
    "say": "docs/lead/data/last.json: 빈 목록 — 늘 차 있던 목록 tick.rank",
    "file": "docs/lead/data/last.json",
    "since": "2026-12-29 15:40",
-   "rev": "258e6f8ddfe47f2de13f17227fa19381ff879e3e"
-  }
- ],
- "closed": [
+   "rev": "258e6f8ddfe47f2de13f17227fa19381ff879e3e",
+   "closed": "2026-12-29 15:54"
+  },
   {
    "id": "shape-all|멈춤|docs/research/data/lab.json",
    "rule": "shape-all",
