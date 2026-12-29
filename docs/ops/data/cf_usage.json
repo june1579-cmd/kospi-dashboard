@@ -1,7 +1,7 @@
 {
  "note": "Cloudflare Worker 요청 수(계정 전체, UTC 날짜별) — 무료 한도 하루 100,000. final=false 는 그날 중간값. web-gate/usage.py 가 적음(U-1220-7)",
  "limit": 100000,
- "updated": "2026-12-28T00:15:05Z",
+ "updated": "2026-12-29T00:10:40Z",
  "days": [
   {
    "date": "2026-12-20",
@@ -105,6 +105,18 @@
    },
    "final": true,
    "at": "2026-12-28T00:15:05Z"
+  },
+  {
+   "date": "2026-12-28",
+   "total": 23654,
+   "by_worker": {
+    "kospi-rt-relay": 14710,
+    "kospi-web": 6964,
+    "kospi-wake": 1459,
+    "kospi-reach-clock": 521
+   },
+   "final": true,
+   "at": "2026-12-29T00:10:40Z"
   }
  ]
 }
