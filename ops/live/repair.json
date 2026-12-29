@@ -1,1 +1,1 @@
-{"id": "repair", "name": "수리 에이전트", "state": "running", "run": "매일", "started": "2026-12-29 15:49", "ended": "", "model": "Opus 5.6", "note": "요청 2건 — paper-live 끊김(10:52) · lead/last.json 빈 목록 tick.rank"}
+{"id": "repair", "name": "수리 에이전트", "state": "done", "run": "매일", "started": "2026-12-29 15:49", "ended": "2026-12-29 15:59", "model": "Opus 5.6", "note": "처리 2건 · 실패 0 — 둘 다 거짓 경보, 감시의 시간 초과 판정 고침"}
