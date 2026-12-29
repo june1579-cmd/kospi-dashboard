@@ -6,7 +6,7 @@
 
 
 사용자(신태준) 지시(2026-11-26): "진행 중인·진행하게 되는 수집과 분석, 제작, 모든 액션을 분석해서 잘 진행되고 있는지 평가하고, 고칠 점을 찾고, 불필요한 부분·추가가 필요한 부분을 분석해 수리 에이전트에게 보고."
-정한 것: 매일 08:30 KST 평가(Opus 5.5) · 일요일 12:10 KST 정밀 점검(Fable 5.2 — 사용량 한도 등으로 끝내지 못하면 월요일 08:30 매일 점검(Opus 5.5)이 정밀 점검을 대신 함) · 보고는 카카오톡 + 웹판 '운영 점검'(카톡에 웹판 링크) · 위험 낮은 개선은 수리 에이전트가 자동 진행, 위험 높은 것은 사용자 승인 뒤 진행.
+정한 것: 매일 08:30 KST 평가(Opus 5.6) · 일요일 12:10 KST 정밀 점검(Fable 5.2 — 사용량 한도 등으로 끝내지 못하면 월요일 08:30 매일 점검(Opus 5.6)이 정밀 점검을 대신 함) · 보고는 카카오톡 + 웹판 '운영 점검'(카톡에 웹판 링크) · 위험 낮은 개선은 수리 에이전트가 자동 진행, 위험 높은 것은 사용자 승인 뒤 진행.
 
 이 문서가 예약 작업의 지시 전부입니다. 한국어·존댓말·쉬운 말로, 질문하지 말고 끝까지 진행합니다. 가장 깊게 생각하고 꼼꼼하게 합니다.
 
@@ -16,7 +16,7 @@
 |---|---|---|
 | GitHub `watchdog` | 매시 37분(예약) | 실패·자료 멈춤 감지, 안전한 재시도, 고장 수리 요청 |
 | GitHub `ops-audit` | 매일 07:17 예약 + 이 에이전트가 부름 | 숫자만 모음 → `docs/ops/data/audit_7d.json`·`audit_28d.json` (`ops/audit.py`) |
-| **업그레이드 에이전트(이 문서)** | 매일 08:30(Opus 5.5) · 일 12:10(Fable 5.2) | 평가·판단 → 대기열 `ops/upgrade_queue.json`, 웹판 자료, 카톡 글 |
+| **업그레이드 에이전트(이 문서)** | 매일 08:30(Opus 5.6) · 일 12:10(Fable 5.2) | 평가·판단 → 대기열 `ops/upgrade_queue.json`, 웹판 자료, 카톡 글 |
 | 수리 에이전트(`REPAIR_AGENT.md`) | 매일 07:47~21:47 매시간 | 대기열의 `open`·`approved` 항목을 실제로 고침 |
 | 사용자 | 아무 때나 | `needs_approval` 항목 승인·거절(Claude 대화에서 "U-1126-2 승인") |
 
@@ -90,7 +90,7 @@
 
 **승인·거절**: 사용자가 아무 Claude 대화에서 "U-1126-2 승인"(또는 "거절")이라고 하면, 그 대화의 Claude 가 이 파일에서 그 항목의 `status` 를 `approved`(또는 `rejected`), `updated`·`decided_by`("사용자 승인 — 대화")를 고쳐 push 합니다(보류하라고 하면 `on_hold`). Claude 예약 작업을 바꾸는 항목이면 그 대화에서 Claude 가 직접 바꾸고 `done` 으로 적습니다(수리 에이전트는 예약 작업을 바꾸지 않음).
 
-## 6. 매일 순서(08:30, Opus 5.5)
+## 6. 매일 순서(08:30, Opus 5.6)
 1. 준비: `add_repo`(owner "june1579-cmd", repo "kospi-dashboard", access "push", 오류여도 계속) 뒤 `git clone --depth 60 https://github.com/june1579-cmd/kospi-dashboard repo`(실패하면 1분 간격 3번). `git -C repo fetch --depth 40 origin deriv-research`. git user `dashboard-bot` / `dashboard-bot@users.noreply.github.com`. 준비가 끝나면 진행 표시(시작)를 남깁니다(9-1절).
 1-1. GitHub 실행 상태 확인: 감시(watchdog)의 마지막 깨우기 실행이 90분 넘게 없거나 최근 실행 3개가 연속 `startup_failure` 면, 점검은 계속하되 맨 먼저 `PushNotification`(없으면 ToolSearch "PushNotification")으로 "[운영 점검] GitHub 실행이 <시각>부터 시작되지 않음 — 카톡·웹판·감시 멈춤" 을 보냅니다. 11단계 push 뒤 `ops-notify` 가 10분 안에 성공하지 않아도 같은 방법으로 한 줄 보냅니다.
 2. 숫자 최신화: `docs/ops/data/audit_7d.json` 의 `generated_at` 이 2시간 안이면 그대로 씁니다. 아니면 `ops/trigger.txt` 를 첫 줄 `7`, 둘째 줄 `# <지금 KST> 매일 점검` 으로 바꿔 push → `gh run list -R june1579-cmd/kospi-dashboard -w ops-audit -L 1` 로 1분마다 확인(최대 15분)(실행 환경이 gh 를 못 쓰게 하면 GitHub 커넥터의 실행 목록 도구로 같은 일을 함) → `git pull`. 끝내 안 되면 있는 자료로 진행하고 "점검 자료 늦음"을 발견으로 적습니다.
@@ -111,7 +111,7 @@
 11. (다른 대화·에이전트가 같은 파일을 고칠 수 있습니다 — 결과는 저장소 밖에 만들어 두었다가 push 바로 앞에 `git pull --rebase` 로 최신본을 받아 그 위에 적고, `ops/log.md` 에 덧붙인 뒤에는 줄 수가 덧붙인 만큼만 늘었는지 확인합니다 — U-1224-17) 한 번에 커밋·push(진행 표시 끝 — `ops/live/upgrade.json` 의 state done — 도 함께, 9-1절): `git add ops docs/ops alerts/upgrade.txt` → `git commit -m "업그레이드 에이전트 <YYYY-MM-DD HH:MM> 매일 점검"` → `git pull --rebase` → `git push`(거부되면 pull --rebase 뒤 3번까지). 이 push 로 GitHub 가 카톡(`ops-notify`)과 수리 요청 동기화(`ops-sync`)를 합니다.
 12. 마지막 메시지: 세 줄 이내(총평 · 새 요청 수(자동/승인 필요) · 가장 중요한 발견).
 
-## 7. 주간 정밀 점검(일요일 12:10, Fable 5.2 — 끝내지 못하면 월요일 08:30 Opus 5.5 가 대신)
+## 7. 주간 정밀 점검(일요일 12:10, Fable 5.2 — 끝내지 못하면 월요일 08:30 Opus 5.6 가 대신)
 매일 순서 1~11을 하되 아래가 다릅니다.
 - 2단계 숫자는 `ops/trigger.txt` 첫 줄 `28` 로 4주치(`audit_28d.json`)를 받습니다(7일치도 함께 봄).
 - 깊게 볼 것:
@@ -136,14 +136,14 @@
     - ⑨ 일요일이 아닌 날 사용자 지시로 돌 때: 보고서·로그 첫 줄에 '[추가 실행] 날짜·요일·까닭'을 적고, 예측 검증 주간 깊은 검토는 '주중 추가 검토'로 표시해 일요일 주간 줄과 섞이지 않게 합니다. 장중이면 지금 도는 실시간 실행과 중계 채널의 마지막 값 시각도 함께 봅니다(일요일에는 볼 수 없는 것). `weekly_done` 에는 실제 끝낸 날짜를 적습니다 — 다음 일요일 정기 점검은 그대로 돕니다.
 - 결과: `ops/weekly/<YYYY-MM-DD>.md`(사람이 읽는 보고서 — 요약·시스템별 평가·불필요·추가·구조·지난 업그레이드 성적·다음 주 중점) + `docs/ops/data/weekly.json`(웹판용: `at`, `model`, `summary`, `sections`[{`title`, `items`[문장]}]). `latest.json` 의 `mode` 는 "weekly".
 - 대기열 정리(60일 지난 끝난 항목 → `ops/queue_archive.json`)도 이때 합니다.
-- **예측 검증 주간 깊은 검토(2026-12-03 추가)**: 정밀 점검을 마친 뒤 `JUDGE_AGENT.md` §7 을 그대로 이어서 합니다(한 주 예측 성적·등급 다시 보기·도전자 대기열 정리·새 도전자 구상 → `docs/judge/data/report.json` 과 카카오톡). 사용량 한도 등으로 못 하면 월요일 18:37 예측 검증단(Opus 5.5)이 대신 합니다.
+- **예측 검증 주간 깊은 검토(2026-12-03 추가)**: 정밀 점검을 마친 뒤 `JUDGE_AGENT.md` §7 을 그대로 이어서 합니다(한 주 예측 성적·등급 다시 보기·도전자 대기열 정리·새 도전자 구상 → `docs/judge/data/report.json` 과 카카오톡). 사용량 한도 등으로 못 하면 월요일 18:37 예측 검증단(Opus 5.6)이 대신 합니다.
 - 커밋 메시지 "업그레이드 에이전트 <YYYY-MM-DD HH:MM> 주간 정밀 점검". 대체 실행이면 보고서·로그 첫 줄에 "[대체 실행] …"으로 누가 왜 대신했는지 밝힙니다.
 - 진행 표시: 시작할 때 `ops/state.json` 의 `weekly_started` 에 KST 시각을, 끝낼 때 `weekly_done` 에 그날 날짜(YYYY-MM-DD, 일요일 점검이면 일요일)를 적어 push 합니다. 월요일 매일 점검은 `weekly_done` 이 어제(일요일)가 아니면 매일 순서 대신 정밀 점검을 합니다(일요일 실행이 남긴 결과가 있으면 이어서). 대신 한 날도 `weekly_done` 에는 실제로 끝낸 날짜를 적습니다.
 
 ## 8. 웹판 자료 형식(`docs/ops/data/`)
 `latest.json`:
 ```json
-{"at": "2026-11-26 08:52", "mode": "daily", "model": "Opus 5.5",
+{"at": "2026-11-26 08:52", "mode": "daily", "model": "Opus 5.6",
  "headline": "총평 한 줄",
  "counts": {"정상": 6, "개선 여지": 3, "문제": 1, "확인 불가": 0},
  "systems": [{"id": "kospi", "label": "코스피 대시보드", "status": "정상", "summary": "한 줄 평가",
@@ -171,7 +171,7 @@
 
 사용자 요청(2026-12-09): "에이전트가 지금 일하는 중인지 정확히 보이게". 총괄 웹판(`docs/ops/`)이 이 표시로 「진행 중 · 끝남 · 실패」를 바로 보여 줍니다. 공개 저장소이므로 비밀값·개인 정보·예약 작업 본문은 쓰지 않습니다.
 - **시작**: 저장소를 준비한 바로 뒤, 일을 시작하기 전에 `ops/live/upgrade.json` 를 아래처럼 쓰고 **그 파일만** 커밋·push 합니다(커밋 글 `진행 표시: 업그레이드 에이전트 시작`, `git pull --rebase` 뒤 push).
-  `{"id": "upgrade", "name": "업그레이드 에이전트", "state": "running", "run": "매일", "started": "YYYY-MM-DD HH:MM", "ended": "", "model": "Opus 5.5", "note": "오늘 할 일 한 줄"}`
+  `{"id": "upgrade", "name": "업그레이드 에이전트", "state": "running", "run": "매일", "started": "YYYY-MM-DD HH:MM", "ended": "", "model": "Opus 5.6", "note": "오늘 할 일 한 줄"}`
   `run` 은 매일·주간·대체·1회 가운데 하나. push 가 거부되면 한 번만 다시 하고, 그래도 안 되면 표시 없이 본 작업을 계속합니다(표시 때문에 일을 멈추지 않음).
 - **끝**: 마지막 커밋에 같은 파일을 함께 넣습니다 — `state` 를 `done`(정상)·`failed`(실패)·`stopped`(사용량 한도 등으로 중간에 멈춤)로, `ended` 를 끝난 시각으로, `note` 를 결과 한 줄(예: "처리 3건 · 실패 0")로 바꿉니다. 따로 커밋할 것이 없으면 이 파일만 커밋합니다(커밋 글 `진행 표시: 업그레이드 에이전트 끝`).
 - 시각은 한국 시각(`TZ=Asia/Seoul date '+%Y-%m-%d %H:%M'`). 파일은 통째로 덮어씁니다(에이전트 하나 = 파일 하나). 다른 에이전트의 표시 파일은 건드리지 않습니다.
