@@ -22,6 +22,7 @@ on:
       force:
         description: '구분의 시간대가 아니어도 돌린다(수동 재실행용: true)'
         default: ''
+      runner: {description: '러너 종류를 바꿔 돌릴 때만(ubuntu-latest 등, 손 실행) — 비우면 ubuntu-24.04-arm', default: ''}
 permissions:
   actions: write
   contents: write
@@ -30,7 +31,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   update:
-    runs-on: ubuntu-latest
+    # 2026-12-29 U-1229-2(사용자 승인): ubuntu-latest 는 가끔 AWS 에 뜨는데 거기서는 KRX 조회가 막혀 9~16분 걸렸다(12/22~12/29 43번 가운데 6번) — 실시간 수집과 같은, AWS 가 섞이지 않는 종류로 옮김.
+    # 같은 입력으로 두 종류의 결과가 같은 것을 확인함(12/29 낮 계산·저녁 수집부터 끝까지). 되돌리려면 아래 기본값만 ubuntu-latest 로, 한 번만 전 종류로 돌리려면 입력 runner 로.
+    runs-on: ${{ github.event.inputs.runner || 'ubuntu-24.04-arm' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
