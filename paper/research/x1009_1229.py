@@ -131,7 +131,7 @@ def main():
     for tg in TGS:
         O['rows'][tg] = []
         for i, c in enumerate(C.ROWS[tg]):
-            e = dict(k=i, nm=' + '.join(p[0] for p in C.parts(c, tg)))
+            e = dict(k=i, nm=' + '.join(p[0] for p in C.parts(c, tg)) if not isinstance(c['cut'], dict) else '세 대상 공통 손절')
             for k in T3: q = [(v['r'][tg][i], ['거래', None, None, '', *v['b'][tg]]) for v in CD[k].values() if tg in v['r']]; e[k] = st([z for z, _ in q], [b for _, b in q])
             O['rows'][tg].append(e)
         for e in O['rows'][tg]: say(tg, e['k'] + 1, e['nm'], '| 10:00', e['10']['sum'], e['10']['lsum'], '| 10:09', e['A']['sum'], e['A']['lsum'], '| 시각 그대로', e['B']['sum'], e['B']['lsum'])
