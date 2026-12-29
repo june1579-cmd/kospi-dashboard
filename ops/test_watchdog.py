@@ -253,5 +253,22 @@ MK['v'] = None; b, _, o = run(1); ok(b == [] and 'mock:ws' not in st(), 'M11 다
 MK['v'] = 'first'; run(2); MK['v'] = '모의 키가 한 시간 넘게 안 붙음'; b, _, o = run(3); ok(len(b) == 1 and b[0][0] == '!halt:risk' and '수리 에이전트' not in b[0][1], 'M12 두 번째: 멈출 위험 한 통 · 수리 요청에는 넣지 않음', str(b))
 ok(run(4)[0] == [], 'M13 다음 시간에는 다시 보내지 않음'); MK['v'] = None; b, _, o = run(5); ok(len(b) == 1 and b[0][0] == '!halt:ok', 'M14 풀리면 해결 한 통', str(b))
 
+# N) 취소된 실행 가운데 시간 제한에 끊긴 것만 문제로 봄 — 2026-12-29 수리(run:paper-live 거짓 요청). 사람·다음 토막이 취소한 것은 작업 주석이 다르다
+def cut(msgs, mins=120, fail=False):
+    W2.NOW = K(2026, 12, 29, 15, 24); e = K(2026, 12, 29, 10, 52)
+    def g(*a, **k):
+        if 'annotations' in a[1]:
+            if fail: raise RuntimeError('403')
+            return [{'annotation_level': 'failure', 'message': m} for m in msgs]
+        return {'jobs': [{'id': 1, 'conclusion': 'cancelled', 'steps': [{}], 'started_at': (e - dt.timedelta(minutes=mins)).isoformat(), 'completed_at': e.isoformat()}]}
+    W2.gh = g; return W2.timed_out({'id': 9, 'conclusion': 'cancelled', 'updated_at': e.isoformat()})
+END_ = 'The operation was canceled.'
+ok(cut(['The job has exceeded the maximum execution time of 1h0m0s', END_]) is True, 'N1 시간 제한에 끊김 → 문제')
+ok(cut(['The run was canceled by @june1579-cmd.', END_]) is False, 'N2 사람이 취소 → 문제 아님')
+ok(cut(['The run was canceled by @github-actions[bot].', END_]) is False, 'N3 다음 토막이 넘겨받으며 취소 → 문제 아님')
+with contextlib.redirect_stdout(io.StringIO()): r = cut([], fail=True)
+ok(r is True and cut([]) is True, 'N4 주석을 못 읽거나 비어 있음 → 전처럼 문제로 봄(놓치지 않는 쪽)')
+ok(cut(['The job has exceeded the maximum execution time of 20m0s'], mins=20) is False, 'N5 30분 안 → 전과 같음')
+
 print(f'감시 알림 규칙 시험: 통과 {P} · 실패 {F}')
 sys.exit(1 if F else 0)

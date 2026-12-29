@@ -17,6 +17,7 @@ on:
 permissions:
   contents: write
   actions: write
+  checks: read   # 2026-12-29 수리: 시간 제한에 끊긴 실행과 사람이 취소한 실행을 가리려고 작업 주석을 읽기만 함(ops-audit 와 같음)
 jobs:
   check:
     if: ${{ github.event_name != 'push' }}

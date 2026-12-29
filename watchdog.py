@@ -222,6 +222,19 @@ def trading_day(d):
 # 2026-12-06 업그레이드 요청 U-1206-7: 작업 시간 제한(timeout-minutes)에 걸려 끊긴 실행도 '취소'로 끝나므로 따로 가려낸다.
 # 끝난 지 36시간 안의 취소 실행만, 실제로 돌기 시작한(steps 가 있는) 작업이 30분 이상 돌다 취소된 것이 있으면 시간 초과로 본다.
 # 줄에서 기다리다 밀려난 작업은 steps 가 비어 있고, 늦게 온 예약이 스스로 취소한 실행은 1분 안에 끝난다. 읽기 실패·36시간 지난 것은 False.
+# 2026-12-29 수리(run:paper-live): 30분 넘게 돈 취소라도 사람·다음 토막이 취소한 것은 시간 초과가 아니다(52412052512 — 새 코드로 넘겨받으며 손으로 취소). ops/audit.py 와 같은 글(작업 주석)로 가린다.
+#   주석을 읽지 못하거나 비어 있으면 전처럼 시간 초과로 본다(놓치지 않는 쪽). watchdog.yml 의 checks: read 가 이 읽기에 쓰인다.
+TIMEOUT_MSG = 'exceeded the maximum execution time'
+
+
+def cut_by_limit(job):
+    try: an = gh('api', f'repos/{REPO}/check-runs/{job["id"]}/annotations?per_page=50')
+    except Exception as ex:
+        print('작업 주석 읽기 실패(시간 초과로 봄)', job.get('id'), ex)
+        return True
+    return not an or any(TIMEOUT_MSG in (x.get('message') or '') for x in an)
+
+
 def timed_out(r):
     try:
         if r.get('conclusion') != 'cancelled': return False
@@ -230,7 +243,7 @@ def timed_out(r):
         for j in jobs:
             if j.get('conclusion') != 'cancelled' or not j.get('steps'): continue
             if not j.get('started_at') or not j.get('completed_at'): continue
-            if (t(j['completed_at']) - t(j['started_at'])).total_seconds() >= 30 * 60: return True
+            if (t(j['completed_at']) - t(j['started_at'])).total_seconds() >= 30 * 60 and cut_by_limit(j): return True
         return False
     except Exception as ex:
         print('시간 초과 확인 실패', r.get('id'), ex)
