@@ -1,6 +1,6 @@
 {
- "built_at": "2026-12-29T20:28:21+09:00",
- "trigger": "workflow_run dashboard-update",
+ "built_at": "2026-12-29T21:28:56+09:00",
+ "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2026-12-29T19:34:51+09:00 저녁",
  "request_applied": false,
  "ok": true,
@@ -9,15 +9,8 @@
  "us_last_session": "2026-12-28",
  "kr_last_session": "2026-12-29",
  "stale": [],
- "changed": [
-  "외국인 코스피 20거래일 순매수 -11.38→-11.38(12.29)"
- ],
- "files_changed": [
-  "thresholds",
-  "indicators",
-  "history",
-  "runs"
- ],
+ "changed": [],
+ "files_changed": [],
  "files": {
   "thresholds": "23110ae3ba62a8ce40ccb13ffee3bbe993942627fac1c7a0f10c3daa983d890d",
   "indicators": "0f53a2a85438b233687bea287338e8a1ad74bf463e8fa79c56cc8cbb975298df",
