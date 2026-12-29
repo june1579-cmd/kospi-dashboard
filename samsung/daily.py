@@ -230,8 +230,8 @@ def src_volcmp(k, sd):
         J, N = got['J'], got['NX']
         if not J or not N: log(f"  {d} 1분봉 없음(J {len(J)} · NX {len(N)}) {str(getattr(k, 'last_err', ''))[:100]}"); continue
         S = lambda b, lo, hi: sum(v for m, v in b.items() if lo <= m < hi)
-        T.put(d, {'j_reg': S(J, 0, 930), 'j_close': S(J, 930, 931), 'j_after': S(J, 931, 1500), 'nx_pre': S(N, 0, 540), 'nx_reg': S(N, 540, 930), 'nx_after': S(N, 930, 1500), 'j_n': len(J), 'nx_n': len(N)}); n += 1
-        x = T.R[d]; log(f"  {d} KRX 분봉 합 {x['j_reg'] + x['j_close'] + x['j_after']:,.0f}(정규 {x['j_reg']:,.0f} · 마감 {x['j_close']:,.0f} · 뒤 {x['j_after']:,.0f}, {len(J)}개) · 넥스트레이드 {x['nx_pre'] + x['nx_reg'] + x['nx_after']:,.0f}({len(N)}개)")
+        x = {'j_reg': S(J, 0, 930), 'j_close': S(J, 930, 931), 'j_after': S(J, 931, 1500), 'nx_pre': S(N, 0, 540), 'nx_reg': S(N, 540, 930), 'nx_after': S(N, 930, 1500), 'j_n': len(J), 'nx_n': len(N)}; T.put(d, x); n += 1
+        log(f"  {d} KRX 분봉 합 {x['j_reg'] + x['j_close'] + x['j_after']:,.0f}(정규 {x['j_reg']:,.0f} · 마감 {x['j_close']:,.0f} · 뒤 {x['j_after']:,.0f}, {len(J)}개) · 넥스트레이드 {x['nx_pre'] + x['nx_reg'] + x['nx_after']:,.0f}({len(N)}개)")
     T.save(); return {'days': len(T.R), 'new': n}
 
 

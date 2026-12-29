@@ -2202,6 +2202,19 @@ def nf_set(**kw):
     if o != S.ws.get('nf'): S.ws['nf'] = o; S.plan_dirty = True
 
 
+def keepalive(ws):
+    """접속 확인 신호(TCP keepalive) — 20초 조용하면 운영체제가 '길이 살아 있는지' 10초마다 묻고, 답이 없으면(약 50초) 접속을 닫는다 → 아래 고리들이 원래대로 다시 붙음(2026-12-29).
+    까닭: 모의 접속이 '끊김' 알림 없이 길만 끊긴 일이 두 번 있었음(12-28 08:50~08:59 · 16:06~16:22 — 고리는 켜짐으로 보이는데 10건이 모두 멈춤, 무언가를 보낼 때에야 알아챔).
+    한국투자에 글을 보내거나 등록·호출을 늘리지 않음(운영체제끼리 주고받는 빈 신호). 시세가 조용할 뿐인 접속은 상대가 답하므로 끊지 않음. 못 켜도 그대로 진행."""
+    try:
+        import socket as so
+        s = ws.transport.get_extra_info('socket'); s.setsockopt(so.SOL_SOCKET, so.SO_KEEPALIVE, 1)
+        for o, v in (('TCP_KEEPIDLE', 20), ('TCP_KEEPINTVL', 10), ('TCP_KEEPCNT', 3), ('TCP_USER_TIMEOUT', 50000)):
+            if hasattr(so, o): s.setsockopt(so.IPPROTO_TCP, getattr(so, o), v)
+        return True
+    except Exception as e: log('접속 확인 신호 켜기 실패(그대로 진행)', type(e).__name__, str(e)[:60]); return False
+
+
 async def night_fut_loop(A, H):
     """야간선물 호가·체결 — 실전 키 웹소켓(18:00~06:00). 낮에는 장중 도달 확률 지금판(reach/rt.py)이 같은 키 접속을 쓰므로 밤에만 붙는다.
     토막이 바뀔 때 앞 작업이 접속을 놓을 때까지 'ALREADY IN USE' 면 기다렸다 다시 붙음. 첫 2분 안에 시세가 안 오면 다시 붙음(등록 응답은 작업 기록에)."""
@@ -2222,6 +2235,7 @@ async def night_fut_loop(A, H):
                                                                    json={'grant_type': 'client_credentials', 'appkey': key, 'secretkey': sec}).json().get('approval_key'))
                 if not ak: raise RuntimeError('실전 접속키 못 받음')
             async with websockets.connect('ws://ops.koreainvestment.com:21000', ping_interval=None, open_timeout=15, max_size=None) as ws:
+                keepalive(ws)
                 for tr in ('H0MFASP0', 'H0MFCNT0'): await ws.send(sm(tr, code)); await asyncio.sleep(0.2)
                 for tr in ('H0MFASP0', 'H0MFCNT0'): await ws.send(sm(tr, mcode)); await asyncio.sleep(0.2)      # 2026-12-16 미니 야간 — 안 되면 등록 응답만 남고 코스피200 은 그대로
                 t_conn = time.time(); got = 0; last = t_conn; shown = 0
@@ -2435,7 +2449,7 @@ async def ws_loop(A, H):
                                                                    json={'grant_type': 'client_credentials', 'appkey': key, 'secretkey': sec}).json().get('approval_key'))
                 if not ak: raise RuntimeError('모의 접속키 못 받음')
             async with websockets.connect('ws://ops.koreainvestment.com:31000', ping_interval=None, open_timeout=15, max_size=None) as ws:
-                cur = set()
+                keepalive(ws); cur = set()
                 for x in want: await ws.send(sm(*x)); cur.add(x); await asyncio.sleep(0.05)
                 S.ws.update(on=True, why=''); ws_count(cur); S.ws_resync = False; ok_at = time.time()
                 while not S.stop:
