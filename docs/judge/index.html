@@ -135,6 +135,14 @@ function render(A, D, S, X, C, R){
       h += '<div class="note">범위 자동 보정 상태: <b>' + statusWord(as_.status) + '</b> · 그림자 ' + (as_.n_live || 0) + '일 · 범위 점수 그대로 대비 ' + (as_.diff_pct == null ? '–' : sg(as_.diff_pct) + '%') + ' · 과거 재채점 조건 ' + (as_.backtest_ok ? good('충족') : '확인 전') + (bt_.cover_min != null ? ' (적중률 ' + f(bt_.cover_min) + '~' + f(bt_.cover_max) + '%, 범위 점수 ' + sg(bt_.is_rel_val, 2) + '% · ' + sg(bt_.is_rel_hold, 2) + '%)' : '') + '. 기준: 그림자 20일 이상이고 9% 넘게 나쁘지 않으면 반영, 반영 뒤 60일이 5% 넘게 나쁘면 되돌림.</div>';
       h += '<h3>보정 범위 그림자 시험(실시간)</h3><div class="mut">지금 판의 범위는 그대로 두고, 보정 범위를 장부에 함께 얼려 두었다가 채점합니다. 지금 곱하는 값 = 중간값에서 아래·위 폭에 곱하는 값.</div>' + tbl(['<판', '실시간', '적중률(그대로)', '적중률(보정)', '범위 점수(그대로)', '범위 점수(보정)', '지금 곱하는 값 — 고가 아래/위', '저가 아래/위'], ar); }
 
+    // ───────── 그림자 값(판이 화면 본값과 따로 적어 둔 값 — 2026-12-29)
+    if (d.shadow_vals && !d.shadow_vals.error){ var sv = d.shadow_vals, ps = sv.post_sa || {}, vr = (sv.verdict_flip || {}).rows || {}, gr = [];
+      if (ps.n) gr.push([esc(ps.label), ps.n + '일', '범위 적중', pct(ps.cover), pct(ps.cover_sa), '범위 점수', f(ps.iscore, 2), f(ps.iscore_sa, 2)]);
+      Object.keys(vr).forEach(function(k){ [['all', '전체'], ['flip', '엇갈린 날']].forEach(function(z){ var x = vr[k][z[0]] || {}; if (!x.n) return;
+        gr.push([esc('통합 결론 ' + vr[k].label + ' · ' + z[1]), x.n + '일', '방향 적중', pct(x.acc), pct(x.acc_flip), '점수', f(x.brier, 4), f(x.brier_flip, 4)]); }); });
+      if (gr.length) h += '<h3>시험 중인 값(실시간)</h3><div class="mut">판이 화면 값과 따로 적어 두는 시험 값입니다. 점수는 낮을수록 좋음. 자동 반영은 없고, 60일 전에는 참고만 합니다.</div>' + tbl(['<시험', '실시간', '<잣대', '지금 값', '시험 값', '<잣대', '지금 값', '시험 값'], gr);
+    }
+
     // ───────── 방향·큰 변동
     var dr = [];
     ['eve', 'pre', 'fo', 'post'].forEach(function(b){ [HOLD, Y26].forEach(function(sn){

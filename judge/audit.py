@@ -757,6 +757,47 @@ def main():
                 res['verdict_gap'] = dict(note="J-1227-J2(2026-12-28). 합친 시가 갭 확률(verdict/build.py gap 식) — imp = 지금 합친 확률 대비 Brier 개선 %(양수 = 도전자가 나음). acc0·acc1 = 지금·도전자 적중률(%). 판정 = 야간선물 있는 날(rule_short) + 앞·뒤 절반 모두 양수.",
                                           s=dict(night=sn_g, us_on=su_g), rho0=rn(rho0, 2), n_flip=int((flip & ~np.isnan(yg)).sum()), rows=GP)
             except Exception as e: print('J-1227-J2 시험 실패', repr(e)[:300], flush=True)
+            # 도전자 J-1211-C1(2026-12-29 검증단): 선물옵션 아침 판(fo/data/backtest_k200.csv 의 k200 — 06:37 에 아는 값만으로 낸 걷기 전진 상승 확률)을 통합 결론의 판 하나로 더함.
+            #   대기열에 미리 적은 꼴 그대로: 과거 대비 자리 5칸(v_bins) + 같은 걷기 전진(v_wf) + 가중 s = skill(전체 기간). (가) ρ 다시 셈 · (가′) ρ 지금 값 고정(12/27 주간 검토가 붙인 대조).
+            #   대상: 코스피·코스피200 1·2거래일. 지금 꼴에서 가중을 받는 판은 1거래일 = 야간선물·간밤 S&P500, 2거래일 = 간밤 S&P500 (verdict.json sources by.*.s 12/29 확인) — 두 판을 모두 넣고 s 가 0 이면 저절로 빠짐.
+            #   선물옵션 값이 2023-01~ 뿐이라 rule_short('관찰' 등급만), 판정은 '선물옵션 값 있는 날' + 앞·뒤 절반 모두 양수. 더한 판의 s 를 앞 절반으로만 정해 뒤 절반을 채점한 값(honest)도 함께 냄.
+            try:
+                fb_ = rdv('fo', 'data', 'backtest_k200.csv'); fb_ = fb_[fb_.tkey == 'k200'].drop_duplicates('base_date', keep='last')
+                xf_ = pd.to_numeric(fb_.set_index(fb_.base_date.astype(str)).p_up, errors='coerce').reindex(vd).to_numpy(float)
+                FP = {}
+                for tk_, c_v in (('kospi', ck), ('k200', c2)):
+                    for h_v in (1, 2):
+                        y = np.full(vn, np.nan); y[:-h_v] = np.where(np.isnan(c_v[h_v:]) | np.isnan(c_v[:-h_v]), np.nan, (c_v[h_v:] > c_v[:-h_v]).astype(float))
+                        pn_, base_, _ = v_wf(v_bins(xn_, 'cont'), y, h_v); pu_, _, _ = v_wf(v_bins(xu_, 'cont'), y, h_v); pf_, _, _ = v_wf(v_bins(xf_, 'cont'), y, h_v)
+                        sk = lambda p_, nm_, m_=ev0v: v_skill(p_, base_, y, m_, h_v, (nm_, tk_, h_v, 'all'))
+                        kf_ = sk(pf_, 'fo_k200'); sn_, su_, sf_ = sk(pn_, 'night')['s'], sk(pu_, 'us_on')['s'], kf_['s']
+                        dn_, du_, df_ = dvf(pn_, base_), dvf(pu_, base_), dvf(pf_, base_)
+                        P0, rho0, _ = v_pool([dn_, du_], base_, [sn_, su_]); hasf = ~np.isnan(pf_) & ~np.isnan(y) & ~np.isnan(P0); fix_ = np.where(hasf)[0]; hf_ = np.zeros(vn, bool)
+                        if len(fix_): hf_[fix_[:len(fix_) // 2]] = True
+                        cor_ = lambda a_: rn(np.corrcoef(a_[hasf & ~np.isnan(a_)], df_[hasf & ~np.isnan(a_)])[0, 1], 2) if (hasf & ~np.isnan(a_)).sum() >= 60 else None
+                        for anm, fixed in (("(가') 판 더함 — ρ 지금 값 고정", True), ('(가) 판 더함 — ρ 다시 셈', False)):
+                            P1, rho1, _ = v_pool([dn_, du_, df_], base_, [sn_, su_, sf_], rho=(rho0 if fixed else None))
+                            b0 = np.where(np.isnan(P0) | np.isnan(P1) | np.isnan(y), np.nan, (P0 - y) ** 2); b1 = np.where(np.isnan(b0), np.nan, (P1 - y) ** 2); okd = ~np.isnan(b0); hf = okd & hasf
+                            o = dict(name='통합 결론에 선물옵션 아침 판 더하기 — ' + anm, board='통합 결론(합친 확률)', target=f'{tk_} {h_v}거래일', why='J-1211-C1 — 겹침(ρ)을 빼고도 선물옵션 모형에 남는 정보가 있는가',
+                                     s=dict(night=sn_, us_on=su_, fo=sf_), fo_alone={k: kf_.get(k) for k in ('n', 'bss', 't', 'acc', 'acc_base')}, corr=dict(night=cor_(dn_), us_on=cor_(du_)), rho=[rn(rho0, 2), rn(rho1, 2)], segs={})
+                            sg_ = {'선물옵션 값 있는 날': hf, '앞 절반': hf & hf_, '뒤 절반': hf & ~hf_, '야간선물 있는 날': hf & ~np.isnan(xn_), '야간선물 없는 날': hf & np.isnan(xn_),
+                                   '지금 확률과 선물옵션 방향이 엇갈린 날': hf & ((P0 > .5) != (xf_ > 50))}
+                            for nm, m in sg_.items():
+                                x_ = stage(b1, b0, m, L=max(10, 2 * h_v))
+                                if x_:
+                                    x_['acc0'] = rn(100 * np.mean((P0[m] > .5) == (y[m] > .5)), 1); x_['acc1'] = rn(100 * np.mean((P1[m] > .5) == (y[m] > .5)), 1); o['segs'][nm] = x_
+                                else: o['segs'][nm] = dict(n=int(m.sum()), note='40일 미만 — 점수 안 냄')
+                            sh_ = sk(pf_, 'fo_k200', ev0v & hf_)['s']; P2 = v_pool([dn_, du_, df_], base_, [sn_, su_, sh_], rho=(rho0 if fixed else None))[0]
+                            z2 = stage(np.where(np.isnan(b0), np.nan, (P2 - y) ** 2), b0, hf & ~hf_, L=max(10, 2 * h_v)); o['honest'] = dict(s_fo=sh_, **(z2 or {}))
+                            s_ = o['segs']['선물옵션 값 있는 날']; a_ = o['segs']['앞 절반']; z_ = o['segs']['뒤 절반']
+                            o['verdict'] = '관찰 · 유망' if (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']
+                                                           and (a_.get('imp') or -1) > 0 and (z_.get('imp') or -1) > 0) else '관찰 · 뚜렷하지 않음'
+                            j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target=o['target'], full=False, verdict=o['verdict']))
+                            XC[f'ch|{j}|ix'] = vda; XC[f'ch|{j}|b0'] = np.where(hf, b0, np.nan); XC[f'ch|{j}|b1'] = np.where(hf, b1, np.nan)
+                            res['chall'].append(o); FP[f"{anm}|{o['target']}"] = o
+                            print('도전자 J-1211-C1', anm, o['target'], o['verdict'], o['s'], o['rho'], o['corr'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('acc0'), v_.get('acc1')) for k, v_ in o['segs'].items()}, '정직', o['honest'], flush=True)
+                res['verdict_fo'] = dict(note="J-1211-C1(2026-12-29). 통합 결론(두 판 합침)에 선물옵션 아침 판을 더했을 때 — imp = 지금 합친 확률 대비 Brier 개선 %(양수 = 더한 쪽이 나음). honest = 더한 판의 가중을 앞 절반으로만 정하고 뒤 절반을 채점.", rows=FP)
+            except Exception as e: print('J-1211-C1 시험 실패', repr(e)[:300], flush=True)
             res['verdict_pool'] = dict(note='J-1209-L1 ①단계·J-1222-L1(2026-12-24). 합친 1거래일 확률(verdict/build.py pool·skill 그대로, 1거래일에 가중을 받는 두 판만) — imp = 지금 합친 확률 대비 Brier 개선 %(양수 = 도전자가 나음). acc0·acc1 = 지금·도전자 적중률(%).',
                                        n_flip=int(flip.sum()), n_res=int((~np.isnan(res_u)).sum()), rows=PL)
         except Exception as e: print('J-1209-L1①/J-1222-L1 시험 실패', repr(e)[:300], flush=True)
