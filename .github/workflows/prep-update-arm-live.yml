@@ -1,0 +1,61 @@
+# 시험(2026-12-29 사용자 승인 U-1229-2 — "시험 실행으로 결과가 같은지 본 뒤 바꾸며, 이때 KRX 로그인이 한두 번 더 생김"):
+# 코스피 갱신을 수집부터 끝까지 ubuntu-24.04-arm 에서 한 번 돌려, 바로 앞 실제 갱신(main 에 올라온 값)과 견준다.
+# 이 가지에만 있는 파일이고 prep_go.txt 가 바뀔 때만 돈다. 저장(commit)·카카오톡 없음. KRX 줄(krx-lock)을 서고 들어가 다른 작업과 겹쳐 로그인하지 않는다.
+# 한국투자 키는 넘기지 않는다(야간선물은 예비 길인 KRX 화면으로 받음). 카카오·예비 시세·뉴스 키도 넘기지 않는다.
+name: prep-update-arm-live
+on:
+  push:
+    branches: [prep/20261229-update-arm]
+    paths: [prep_go.txt]
+permissions:
+  contents: write      # krx-lock 가지에 줄을 적고 비우는 데만 씀
+concurrency:
+  group: prep-update-arm-live
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q -r requirements.txt
+      - name: 한글 글꼴
+        run: sudo apt-get install -y -q fonts-nanum >/dev/null && fc-cache -f >/dev/null && fc-list | grep -c Nanum
+      - name: KRX 줄 서기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KRX_LOCK_WAIT_MIN: '25'
+          KRX_LOCK_TTL_MIN: '30'
+          KRX_LOCK_ON_TIMEOUT: fail
+        run: |
+          git clone -q --depth 1 -b krx-lock "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "$RUNNER_TEMP/krxlock"
+          python3 "$RUNNER_TEMP/krxlock/krx_lock.py" acquire
+      - name: 수집 → 엑셀 갱신 → 재계산 → 보고(저장·카카오톡 없음)
+        env:
+          KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
+          KRX_ID: ${{ secrets.KRX_ID }}
+          KRX_PW: ${{ secrets.KRX_PW }}
+        run: |
+          uname -m; git log -1 --format='견줄 main %h %cI %s'; T0=$(date +%s)
+          python run_pipeline.py --tag 1540 --attempt 3 --no-kakao --no-kakao-record --force
+          echo "수집부터 끝까지 $(( $(date +%s) - T0 ))초"
+      - name: KRX 줄 비우기
+        if: always()
+        run: if [ -f "$RUNNER_TEMP/krxlock/krx_lock.py" ]; then python3 "$RUNNER_TEMP/krxlock/krx_lock.py" release || true; fi
+      - name: 보조 수집(열쇠 없이)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python market_extra.py --tag 1540
+      - name: 바뀐 파일 묶기
+        if: always()
+        run: |
+          python ops/xlsx_store.py "data/통합_원자료.xlsx" || echo "엑셀 다시 묶기 실패"
+          mkdir -p "$RUNNER_TEMP/o"; git rev-parse HEAD > "$RUNNER_TEMP/o/base.txt"
+          { git -c core.quotepath=off status --porcelain --untracked-files=all | cut -c4- | grep -v '^data/public'; ls report/*.png 2>/dev/null; } | sort -u > "$RUNNER_TEMP/list.txt"; wc -l < "$RUNNER_TEMP/list.txt"
+          tar --ignore-failed-read -cf "$RUNNER_TEMP/o/out.tar" -T "$RUNNER_TEMP/list.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: o-live, path: '${{ runner.temp }}/o', retention-days: 3}
