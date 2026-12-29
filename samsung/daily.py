@@ -346,10 +346,20 @@ def kis_daily_pages(k, mkt, hi, lo, max_calls, adj='0'):
     return out, calls
 
 
+def newest_close(T, sd, d):
+    """가장 새 거래일의 종가를 우리 실시간 기록의 15:30 동시호가 체결가로(2026-12-29).
+    한국투자는 그날 저녁부터 다음 거래일 아침까지 KRX 일봉의 종가 칸에 시간외 마지막 값을 준다 — 12/24 183,900 · 12/28 179,100 · 12/29 180,400(공식은 183,700 · 178,700 · 181,100, 우리 15:30 체결가와 열흘 모두 같았음).
+    그대로 두면 저녁 일봉이 틀리고, 월요일에는 아침 수집이 없어 '전일 종가'까지 틀린다. 바꾼 날은 받은 값을 c_tmp 에 남기고, 다음 거래일에 공식 값이 오면 저절로 덮인다. 15:30 봉이 없으면 그대로 둔다."""
+    try: j = json.load(gzip.open(os.path.join(sd, 'd', d + '.json.gz'), 'rt', encoding='utf-8')); c = j['cols']; m, p = c.index('m'), c.index('c'); q = next((b[p] for b in j['bars'] if b[m] == 930), None)
+    except (OSError, ValueError, KeyError): q = None
+    r = T.R.get(d) or {}; k = fnum(r.get('c'))
+    if q and k and float(q) != k: T.put(d, {'c': float(q), 'c_tmp': k}); log(f'  {d} 종가 {k:,.0f}(시간외 마지막 값) → 15:30 체결가 {q:,.0f} 로 둠(다음 거래일에 공식 값으로 확정)')
+
+
 def src_price(k, sd, backfill):
     """일봉: KRX 공식(한국투자 J, 수정주가)을 으뜸으로, 한국투자가 안 주는 옛날은 네이버(수정주가 — 거래량은 2018-05-04 액면분할 전 50배로 맞춤 v, 받은 그대로는 v_raw).
     넥스트레이드 개장(2025-03) 뒤에는 통합(UN)·넥스트레이드(NX) 종가·거래량도 함께(v_un·c_un·v_nx·c_nx). 네이버 일봉은 2026-12 기준 종가·거래량이 KRX 공식과 다름(마지막 체결가 기준으로 보임) — 그래서 KRX 를 으뜸으로 둠"""
-    T = Table(os.path.join(sd, 'daily', 'price.csv'), ['date', 'o', 'h', 'l', 'c', 'v', 'val', 'src', 'v_raw', 'c_un', 'v_un', 'val_un', 'c_nx', 'v_nx'])
+    T = Table(os.path.join(sd, 'daily', 'price.csv'), ['date', 'o', 'h', 'l', 'c', 'v', 'val', 'src', 'v_raw', 'c_un', 'v_un', 'val_un', 'c_nx', 'v_nx', 'c_tmp'])
     today = d8(now().date()); have = [d for d in T.dates() if T.R[d].get('src') == 'kis']
     SPLIT = '2018-05-04'
     # 1) 네이버 전체(처음이거나 뒤로 채울 때만) — 한국투자 줄이 있는 날은 건드리지 않음
@@ -371,7 +381,8 @@ def src_price(k, sd, backfill):
     hi = now().date() - (timedelta(days=1) if now().hour < 16 else timedelta(days=0))
     lo = '19800101' if backfill or not have else d8(p8(have[-1].replace('-', '')) - timedelta(days=15))
     out, calls = kis_daily_pages(k, 'J', hi, lo, 400 if backfill else 2)
-    for d, v in out.items(): T.put(iso(d), {**v, 'src': 'kis'})
+    for d, v in out.items(): T.put(iso(d), {**v, 'src': 'kis'}); T.R[iso(d)]['c_tmp'] = ''
+    if out: newest_close(T, sd, iso(max(out)))
     log(f'  일봉(한국투자 KRX): 호출 {calls} · 받은 날 {len(out)} · 가장 이른 {min(out) if out else None}')
     # 3) 통합·넥스트레이드(2025-03 개장 뒤)
     for mkt, pre in (('UN', 'un'), ('NX', 'nx')):

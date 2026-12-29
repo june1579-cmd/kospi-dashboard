@@ -187,7 +187,7 @@ def check_days(sd, P):
         reg = [b for b in j['bars'] if b[i] <= 15 * 60 + 30 and b[x]]
         if reg: kc = reg[-1][x]
         g = [y for y in (s.get('gaps') or []) if y[2] >= 1000]; fl = j.get('fill') or {}; vc = VC.get(d); m1 = {k: sum(f(vc.get(k + '_' + q)) or 0 for q in z) for k, z in (('j', ('reg', 'close', 'after')), ('nx', ('pre', 'reg', 'after')))} if vc else None
-        o = {'d': d, 'vol': round(vbar), 'cum': s.get('cum'), 'off': off, 'cov': s.get('cov'), 'cov_bar': s.get('cov_bar'), 'vp': round(vpv), 'tick': s.get('tick_vol'), 'close': kc, 'off_close': f(r.get('c')), 'gaps': g, 'bars': len(j['bars']),
+        o = {'d': d, 'vol': round(vbar), 'cum': s.get('cum'), 'off': off, 'cov': s.get('cov'), 'cov_bar': s.get('cov_bar'), 'vp': round(vpv), 'tick': s.get('tick_vol'), 'close': kc, 'off_close': None if f(r.get('c_tmp')) else f(r.get('c')), 'c_tmp': f(r.get('c_tmp')), 'gaps': g, 'bars': len(j['bars']),
              'match': s.get('match'), 'part': d == today and now().hour < 20, 'fill': fl.get('added'), 'miss': fl.get('miss'), 'm1': m1['j'] + m1['nx'] if m1 else None,
              'xo': round((f(r.get('v')) or 0) - m1['j']) if m1 and f(r.get('v')) else None, 'xn': round((f(r.get('v_nx')) or 0) - m1['nx']) if m1 and f(r.get('v_nx')) else None}
         sf = (j.get('fut') or {}).get('sf') or {}; c = max(sf, key=lambda q: sf[q].get('vol') or 0) if sf else None
@@ -199,7 +199,9 @@ def check_days(sd, P):
         out.append(o)
     full = [o for o in out if not o['part']]
     bad = [f"{o['d']} {won(o['close'])} · 공식 {won(o['off_close'])}" for o in full if o['close'] and o['off_close'] and o['close'] != o['off_close']]
-    add('하루치(틱)', '15:30 종가 = KRX 공식 종가', '우리가 받은 체결 ↔ 일봉', sum(1 for o in full if o['close'] and o['off_close']), bad)
+    tm = [o for o in full if o['c_tmp']]
+    add('하루치(틱)', '15:30 종가 = KRX 공식 종가', '우리가 받은 체결 ↔ 일봉', sum(1 for o in full if o['close'] and o['off_close']), bad,
+        note=f"가장 새 거래일 {tm[-1]['d']} 은 아직 견주지 않음 — 한국투자가 다음 거래일 아침까지 종가 칸에 시간외 마지막 값({won(tm[-1]['c_tmp'])})을 줘서 15:30 체결가({won(tm[-1]['close'])})로 넣어 두었고, 공식 값이 오면 견줌" if tm else '')
     cmp_ = [o for o in full if o['cum'] and o['m1']]
     bad = [f"{o['d']} 누적 {won(o['cum'])} · 1분봉 합 {won(o['m1'])}({o['cum'] / o['m1'] * 100:.2f}%)" for o in cmp_ if abs(o['cum'] / o['m1'] - 1) > 0.002]
     add('하루치(틱)', '누적 거래량 = 시장별 1분봉 합', '실시간 누적 ↔ 한국투자 1분봉 하루 합(KRX 09:00~18:00 + 넥스트레이드 08:00~20:00)', len(cmp_), bad, tol='±0.2%')
@@ -311,7 +313,7 @@ def check_investors(sd, P):
         if val:
             n1 += 1; k = sum(f(r[c]) or 0 for c in G) / 2 / (val / 1e6)
             if abs(k - 1) > 0.002: b1.append(f"{r['date']} {k * 100:.2f}%")
-        c, p = f(r.get('c')), f((P.get(r['date']) or {}).get('c'))
+        q_ = P.get(r['date']) or {}; c, p = f(r.get('c')), f(q_.get('c_tmp')) or f(q_.get('c'))
         if c and p:
             n2 += 1
             if c != p and abs(c / p - 50) > 0.01: b2.append(f"{r['date']} {won(c)} · 일봉 {won(p)}")
