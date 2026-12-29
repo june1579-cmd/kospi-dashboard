@@ -1,0 +1,22 @@
+{
+ "branch": "lab/20261229-rt-live-window",
+ "sha": "a4770d5303",
+ "at": "2026-12-29 22:47 KST",
+ "verdict": "held",
+ "reasons": [
+  "잠금·문법·시운전 통과",
+  "연구소 계산 코드(lab/*.py)를 고친 가지가 아니어서 전후 시험 대상이 아님 — 자동 반영하지 않음"
+ ],
+ "files": [
+  "reach/rt.py"
+ ],
+ "locked": [],
+ "outside": [],
+ "syntax": [],
+ "dry": null,
+ "ahead": 1,
+ "ba": {
+  "state": "none"
+ },
+ "promote": false
+}
