@@ -20,7 +20,7 @@
   "code-check.yml": {"do": "코드 검사 — 워크플로·파이썬이 올라올 때마다 배운 점의 같은 꼴이 새로 생겼는지와 문법 오류를 봄(결과 파일만, 다른 작업을 막지 않음)", "kind": "ops"},
   "cfclock-deploy.yml": {"do": "정시 시계(Cloudflare) 배포 — cfclock/ 이 바뀔 때만", "kind": "deploy"},
   "combine-study.yml": {"do": "묶음 규칙과 연구소 신호를 한 계좌에서 같이 쓴 성적 계산(시험)", "kind": "test"},
-  "datahub.yml": {"do": "자료 155개의 마지막 날짜·빠진 날과 워크플로 실행을 모아 자료 수집 판 갱신", "kind": "ops"},
+  "datahub.yml": {"do": "모든 자료의 마지막 날짜·빠진 날과 워크플로 실행을 모아 자료 수집 판 갱신", "kind": "ops"},
   "fo-dashboard.yml": {"do": "선물옵션 수집(한국투자·KRX)·계산 → 선물옵션 웹판·예측 성적표", "kind": "collect"},
   "fpanic-yearly.yml": {"do": "해마다 1월 1일 외국인 투매 신호 조합 10개를 다시 뽑음", "kind": "calc"},
   "inbox-tool.yml": {"do": "알림 경로 점검 — 매일 07:53 알림함에 시험 글 넣기·읽기 + 카카오 토큰 갱신 확인(카카오톡은 안 보냄) · 카카오톡으로 못 나간 멈춤·모의투자 글 다시 보내기(감시·실패한 워크플로가 부름) · 손으로: 발송 경로 시험·지난 글 채우기·잘못 나간 알림 거두기", "kind": "ops"},
@@ -131,7 +131,7 @@
   {"id": "paper", "t": "모의투자 연구소", "by": "Claude", "model": "Opus 5.6", "sched": "매일 21:37 (계산은 GitHub 21:11)", "do": "모든 판의 확률·신호로 한 당일 모의 거래를 검증하고, 심층 연구 뒤 다른 에이전트와 공조", "doc": "PAPER_AGENT.md", "tasks": ["모의투자 연구소"], "wf": ["paper", "paper-long"], "out": ["paper/research/log.json", "docs/paper/data/report.json"], "live": "ops/live/paper.json"},
   {"id": "aiboard", "t": "AI 경고판 수집", "by": "Claude", "model": "Opus 5.6", "sched": "07:30 · 16:10 · 19:30", "do": "뉴스·보도형 지표를 모아 GitHub 계산(ai-board)에 넘김 — 숫자 지표는 GitHub 가 직접 받음", "doc": "ai_board/CLAUDE_RUN.md", "tasks": ["AI 선행지표 경고판"], "wf": ["ai-board"]},
   {"id": "publish", "t": "claude.ai 대시보드 게시", "by": "Claude", "model": "Opus 5.6 · 일부 Fable 5.2", "sched": "판마다 하루 여러 번", "do": "GitHub 가 계산한 값을 claude.ai 대시보드에 올림 — 코스피·장중 도달 확률·테마 강세·돈의 흐름·태양·그림자·통합 명단", "tasks": ["대시보드 갱신", "대시보드 게시", "코스피 대시보드", "통합 명단", "장중 분봉 매일 쌓기", "자료 넓히기"]},
-  {"id": "datahub", "t": "자료 수집 현황", "by": "GitHub", "sched": "수집이 끝날 때마다 + 30분 예비", "do": "자료 155개의 마지막 날짜·빠진 날과 워크플로 실행을 모아 자료 수집 판에 올림", "wf": ["datahub"], "link": "datahub/"},
+  {"id": "datahub", "t": "자료 수집 현황", "by": "GitHub", "sched": "수집이 끝날 때마다 + 30분 예비", "do": "모든 자료의 마지막 날짜·빠진 날과 워크플로 실행을 모아 자료 수집 판에 올림", "wf": ["datahub"], "link": "datahub/"},
   {"id": "hub", "t": "총괄 요약", "by": "GitHub", "sched": "운영 파일이 바뀔 때 · 자료 수집 현황 뒤 · 30분 예비", "do": "이 웹판의 목록(워크플로·에이전트·도구)과 실시간 요약(진행 표시·대기열·오늘 실행)을 만듦", "wf": ["ops-hub"]}
  ],
  "tools": [
