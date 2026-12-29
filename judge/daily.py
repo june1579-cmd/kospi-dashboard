@@ -549,6 +549,7 @@ def main():
     V = {}
     try:
         pl = pd.read_csv(os.path.join(ROOT, 'verdict', 'data', 'pred_log.csv'))
+        pl = pl[~pl.duplicated(['stage', 'base_date', 'target', 'h'], keep='first')]      # 2026-12-29 사용자 승인 U-1227-10: 한 단계에서 처음 낸 값만 셈(다시 만든 줄은 파일에는 남음 — verdict/build.py 와 같은 규칙)
         for _, r in pl.iterrows():
             g = A.get(str(r['target']))
             if g is None or r['target_date'] not in g.index: continue

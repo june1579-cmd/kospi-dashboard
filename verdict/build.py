@@ -523,16 +523,25 @@ def main():
     V['conv'] = conv
     logp = os.path.join(LOGD, 'pred_log.csv'); cols = ['made_kst', 'stage', 'base_date', 'target', 'h', 'target_date', 'base_close', 'base_rate', 'p_up', 'lo80', 'hi80', 'k']
     old = rd(logp) if os.path.exists(logp) else None; old = old if old is not None else pd.DataFrame(columns=cols)
-    if not a.no_log:
+    # 2026-12-29 사용자 승인 U-1227-10 (가): 한 단계에서 처음 낸 값이 그 단계의 기록 — 같은 단계·기준일·대상·며칠 뒤 줄이 이미 있으면 더 쌓지 않고,
+    #   첫 대상일의 장이 열린 뒤에 다시 만든 값도 적지 않는다(12/24 10:51 에 다시 만든 '아침' 9줄이 또 채점되던 것). 화면의 지금 값은 전처럼 새로 계산해 보여 준다.
+    #   이미 겹쳐 쌓인 줄은 파일에 그대로 두고 아래 채점에서만 뺀다('re' — 다시 냄). 같은 규칙: judge/daily.py 의 통합 결론 채점
+    try: op1 = {s_['date']: s_['open'] for s_ in json.load(open(P('pkg', 'holidays_kr.json'), encoding='utf-8')).get('short_sessions', []) if s_.get('open')}.get(fut_days[0], '09:00')
+    except Exception: op1 = '09:00'
+    late = now.strftime('%Y-%m-%d %H:%M') >= f'{fut_days[0]} {op1}'
+    if late and not a.no_log: print(f'예측 기록: {fut_days[0]} {op1} 장이 열린 뒤 다시 만든 값이라 기록에 쌓지 않음')
+    if not a.no_log and not late:
         last = {(r.base_date, r.target, int(r.h)): (float(r.p_up), int(r.k)) for r in old.itertuples()}      # 뒤에 적힌 줄이 남는다
+        have = {(r.stage, r.base_date, r.target, int(r.h)) for r in old.itertuples()}
         add_rows = []
         for tk, t in targets.items():
             if t['close'] is None: continue      # 2026-12-09 업그레이드 요청 U-1207-6: 기준 종가를 아직 모르면(15:5x 에 코스피200 종가가 늦게 옴) 이 대상 줄을 적지 않음 — 뒤이은 계산이 기준 종가·범위가 온전한 줄을 적게
             for r in t['h']:
                 if r['p'] is None or last.get((D0, tk, r['h'])) == (float(r['p']), int(r['k'])): continue
+                if (stage, D0, tk, r['h']) in have: continue
                 add_rows.append([now.strftime('%Y-%m-%d %H:%M'), stage, D0, tk, r['h'], r['target_date'], t['close'], r['base'], r['p'], (r['band'] or {}).get('lo'), (r['band'] or {}).get('hi'), r['k']])
         if add_rows: old = pd.concat([old, pd.DataFrame(add_rows, columns=cols)], ignore_index=True); old.to_csv(logp, index=False, quoting=csv.QUOTE_MINIMAL)
-    sc = []; summ = {}
+    sc = []; summ = {}; seen_ = set(); n_re = 0
     cl = {tk: dict(zip(dates, c)) for tk, (_, c) in tg.items()}
     for r in old.itertuples():
         # 채점은 달력 추정 날짜가 아니라 실제 거래일 순서로 한다(기준일에서 h번째 거래일)
@@ -545,14 +554,18 @@ def main():
         if bc is None or not pd.notna(bc): bc = None; done = False
         row = {'made': r.made_kst, 'stage': r.stage, 'base_date': r.base_date, 'target': r.target, 'h': int(r.h), 'target_date': act_d or r.target_date, 'base_close': bc, 'p_up': r.p_up, 'lo80': r.lo80, 'hi80': r.hi80}
         if bfill and bc is not None: row['base_fill'] = True      # 기준 종가를 채점 때 채움(기록에는 빈칸)
-        if done:
+        k_ = (r.stage, r.base_date, r.target, int(r.h)); again = k_ in seen_; seen_.add(k_)
+        if again:                                                 # 다시 낸 값 — 실제 값만 적고 맞음·틀림은 매기지 않는다(U-1227-10)
+            row['re'] = True; n_re += 1
+            if done: row.update({'actual': round(float(act), 2), 'ret': round((act / bc - 1) * 100, 2)})
+        if done and not again:
             up = act > bc; hit = (r.p_up > 50) == up; inb = (r.lo80 <= act <= r.hi80) if pd.notna(r.lo80) else None
             row.update({'actual': round(float(act), 2), 'ret': round((act / bc - 1) * 100, 2), 'hit': bool(hit), 'in_band': None if inb is None else bool(inb), 'brier': round((r.p_up / 100 - float(up)) ** 2, 4)})
             k = (r.target, int(r.h)); z = summ.setdefault(k, {'n': 0, 'hit': 0, 'band_n': 0, 'band_in': 0, 'brier': 0.0, 'brier_base': 0.0})
             z['n'] += 1; z['hit'] += int(hit); z['brier'] += (r.p_up / 100 - float(up)) ** 2; z['brier_base'] += (r.base_rate / 100 - float(up)) ** 2
             if inb is not None: z['band_n'] += 1; z['band_in'] += int(inb)
         sc.append(row)
-    V['log'] = {'n': len(sc), 'rows': sc[-400:], 'summary': [{'target': k[0], 'h': k[1], **{a_: (round(b_, 4) if isinstance(b_, float) else b_) for a_, b_ in z.items()}} for k, z in sorted(summ.items())], 'live_from': (sc[0]['made'] if sc else None)}
+    V['log'] = {'n': len(sc), 'rows': sc[-400:], 'summary': [{'target': k[0], 'h': k[1], **{a_: (round(b_, 4) if isinstance(b_, float) else b_) for a_, b_ in z.items()}} for k, z in sorted(summ.items())], 'live_from': (sc[0]['made'] if sc else None), 're': n_re}
     def clean(o):
         if isinstance(o, dict): return {k: clean(v) for k, v in o.items()}
         if isinstance(o, (list, tuple)): return [clean(v) for v in o]
