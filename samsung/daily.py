@@ -210,8 +210,9 @@ MKT_LO = '20250304'                                             # 넥스트레�
 def src_mkt(k, sd, backfill=False):
     """투자자별·프로그램 하루 순매수 수량(주)을 **통합(UN)·넥스트레이드(NX)** 기준으로도 → daily/mkt.csv (2026-12-29).
     inv12·invq·prog 는 KRX 만이다. 거래량은 통합으로 보여 주므로 같은 기준 값이 따로 있어야 한다(예: 12/28 프로그램 KRX +42.7만 ↔ 장중 통합 누적 −77.0만).
-    한국투자 종목별 투자자매매동향 일별(FHPTJ04160001)·종목별 프로그램 일별(FHPPG04650201), 시장 구분 UN·NX."""
-    T = Table(os.path.join(sd, 'daily', 'mkt.csv'), ['date', 'f_un', 'o_un', 'p_un', 'pg_un', 'v_un', 'f_nx', 'o_nx', 'p_nx', 'pg_nx', 'v_nx'])
+    한국투자 종목별 투자자매매동향 일별(FHPTJ04160001)·종목별 프로그램 일별(FHPPG04650201), 시장 구분 UN·NX. NX 응답의 거래량 칸은 하루씩 밀려 와서 쓰지 않는다(순매수 칸은 KRX + NX = UN 으로 맞음)."""
+    T = Table(os.path.join(sd, 'daily', 'mkt.csv'), ['date', 'f_un', 'o_un', 'p_un', 'pg_un', 'f_nx', 'o_nx', 'p_nx', 'pg_nx'])
+    T.cols = [c for c in T.cols if c not in ('v_un', 'v_nx')]
     have = [d for d in T.dates() if T.R[d].get('f_un') not in ('', None) and T.R[d].get('pg_un') not in ('', None)]; lo = MKT_LO if backfill or not have else d8(p8(have[-1].replace('-', '')) - timedelta(days=12)); calls = 0; got = {}
     for m, s_ in (('UN', 'un'), ('NX', 'nx')):
         for kind in ('inv', 'pg'):
@@ -227,7 +228,7 @@ def src_mkt(k, sd, backfill=False):
                 for x in rows:
                     d = iso(x['stck_bsop_date'])
                     if x['stck_bsop_date'] < MKT_LO: continue
-                    v = {'f_' + s_: fnum(x.get('frgn_ntby_qty')), 'o_' + s_: fnum(x.get('orgn_ntby_qty')), 'p_' + s_: fnum(x.get('prsn_ntby_qty')), 'v_' + s_: fnum(x.get('acml_vol'))} if kind == 'inv' else {'pg_' + s_: fnum(x.get('whol_smtn_ntby_qty'))}
+                    v = {'f_' + s_: fnum(x.get('frgn_ntby_qty')), 'o_' + s_: fnum(x.get('orgn_ntby_qty')), 'p_' + s_: fnum(x.get('prsn_ntby_qty'))} if kind == 'inv' else {'pg_' + s_: fnum(x.get('whol_smtn_ntby_qty'))}
                     if kind == 'inv' and not any(v[q + s_] for q in ('f_', 'o_', 'p_')): continue          # 아직 안 나온 날은 0 으로 온다
                     got.setdefault(d, {}).update({a: b for a, b in v.items() if b is not None}); days += 1
                 mn = min(x['stck_bsop_date'] for x in rows)
@@ -786,6 +787,9 @@ def main():
              ('dart', lambda: src_dart(A.sd, A.backfill)),
              ('fin', lambda: src_fin(k, A.sd, A.backfill)),
              ('news', lambda: src_news(A.sd, A.backfill))]
+    if 'basis' in only and k:                                    # 손으로 돌릴 때만(가집계 기준 시험)
+        from samsung import basis
+        steps.append(('basis', lambda: basis.run(k, A.sd, log)))
     for name, fn in steps:
         if not want(name): continue
         if over(): log(f'예산 끝 — {name} 부터 건너뜀'); NOTES.append(f'예산 끝 — {name} 건너뜀(다음 실행이 이어 받음)'); break
