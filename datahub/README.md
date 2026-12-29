@@ -1,7 +1,7 @@
 # datahub — 자료 수집 현황 (2026-12-08~)
 
 사용자 요청 "수집되어 있는·수집되는 중인 모든 자료 조사 → 자료 수집 대시보드, 웹판 실시간(수집 상황 확인·개선)"으로 만든 판.
-웹판: https://june1579-cmd.github.io/kospi-dashboard/datahub/ · claude.ai 대시보드 「자료 수집 현황」(저장된 값).
+웹판: https://june1579-cmd.github.io/kospi-dashboard/datahub/ · claude.ai 대시보드 「자료 수집 현황」(저장된 값 — 평일 21:33 예약 '종목 패턴 대시보드 갱신'이 함께 올림, 2026-12-29 U-1227-8).
 
 ## 어떻게 도는가
 ```
