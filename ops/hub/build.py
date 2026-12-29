@@ -315,7 +315,7 @@ def build_catalog():
         tz = task_tz(t.get('cron') or '', t.get('next_run_kst')) if cron else 0
         ls = str(t.get('last_status') or '')
         st = 'ok' if 'SUCCEEDED' in ls else 'fail' if ('FAILED' in ls or 'FAIL' in ls) else 'run' if ('RUNNING' in ls or 'PENDING' in ls) else 'none'
-        ctasks.append(dict(name=nm, on=bool(t.get('enabled')), model=(t.get('model') or '').replace('claude-', '').replace('-5-5', ' 5.5').replace('-5-2', ' 5.2').replace('opus', 'Opus').replace('fable', 'Fable').replace('sonnet', 'Sonnet'),
+        ctasks.append(dict(name=nm, on=bool(t.get('enabled')), model=(t.get('model') or '').replace('claude-', '').replace('-5-6', ' 5.6').replace('-5-5', ' 5.5').replace('-5-2', ' 5.2').replace('opus', 'Opus').replace('fable', 'Fable').replace('sonnet', 'Sonnet'),
                            cron=cron, tz=tz, sched=human_sched([cron], tz) if cron else [], next=t.get('next_run_kst'), st=st,
                            stT=cut(ls.replace('ROUTINE_RUN_STATUS_', ''), 70), why=cut(t.get('failure_reason'), 80), fired=t.get('fired_kst'),
                            fin=t.get('finished_kst'), min=t.get('minutes'), agent=ag, once=once, fb=fb))

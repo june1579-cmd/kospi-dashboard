@@ -94,7 +94,7 @@ ArtifactData list(url=대시보드, collection=files, out_dir=작업 폴더/file
 ```json
 {
  "marker": "<지금 KST ISO> <아침|오후|저녁>",          // 매번 새 값 — 이것이 GitHub 계산을 부른다
- "at": "<실행 시각 KST ISO>", "kind": "아침|오후|저녁", "by": "Claude 예약 작업" (대체 실행이면 "Claude 예약 작업(대체 실행: Opus 5.5 — Fable 사용량 한도)"),
+ "at": "<실행 시각 KST ISO>", "kind": "아침|오후|저녁", "by": "Claude 예약 작업" (대체 실행이면 "Claude 예약 작업(대체 실행: Opus 5.6 — Fable 사용량 한도)"),
  "sync_base": true,                                     // 3절 첫 동기화 때만
  "thresholds": {"<key>": {"cur": 0, "cur_text": "", "as_of": "", "src": "", "note": "", "band": "", "streak": 0, "danger_on": false}},
  "indicators": {"<no>": {"value": "", "as_of": "", "note": "", "next_check": ""}},
