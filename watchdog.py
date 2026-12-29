@@ -147,6 +147,7 @@ RUNS = [
 ]
 # 자료 멈춤 감시: rule = age(max_h 시간 넘게 그대로면 멈춤) | trading_am(거래일 11:30 뒤인데 오늘 갱신 없음) | weekday_pm(평일 21:30 뒤인데 오늘 19시 뒤 갱신 없음)
 #                | us_am(화~토 08:40 뒤인데 오늘 06:30 뒤 갱신 없음 — 미국 장 다음 날 아침 자료) | us_pm(화~토 16:30 뒤인데 오늘 09:00 뒤 갱신 없음 — OCC 확정)
+#                | trading_by(거래일 by(HH:MM) 뒤인데 오늘 갱신 없음 — 2026-12-29 업그레이드 요청 U-1229-1: 아침 판을 장 전에 찾기)
 FRESH = [
     dict(key='stale:kospi', br='main', path='docs/meta.json', label='코스피 대시보드 웹판', rule='trading_am', repair=True),
     dict(key='stale:ai', br='main', path='out/ai_feed.csv', label='AI 경고판 원자료', rule='age', max_h=30, repair=True),
@@ -156,7 +157,9 @@ FRESH = [
     # dict(key='stale:lab-a', br='deriv-research', path='deriv/lab/state/latest_status.json', label='연구소 갈래 A(총괄 세션)', rule='age', max_h=15, repair=False, hint='Claude 예약 세션이 돌지 않음(사용량 한도일 수 있음)'),
     # dict(key='stale:lab-b', br='deriv-research', path='deriv/lab/state_b/latest_status.json', label='연구소 갈래 B(총괄 세션)', rule='age', max_h=16, repair=False, hint='Claude 예약 세션이 돌지 않음(사용량 한도일 수 있음)'),
     # dict(key='stale:lab-d', br='deriv-research', path='deriv/lab/state_d/latest_status.json', label='연구소 갈래 D(총괄 세션)', rule='age', max_h=12, repair=False, hint='Claude 예약 세션이 돌지 않음(사용량 한도일 수 있음)'),
-    dict(key='stale:reach', br='main', path='docs/reach/data/pre.json', label='장중 도달 확률 06:50판', rule='trading_am', repair=True),
+    # 2026-12-29 업그레이드 요청 U-1229-1: trading_am(11:30) → trading_by 07:30. 12/28 은 06:50판이 빠진 것을 11:38 에야 찾아(4시간 48분 뒤) 장 전에 다시 만들지 못했음.
+    #   평소 06:31 실행이 06:32~06:33 에 올리므로 07:37 감시에서 봄. 늦은 개장일(2027-01-04)도 reach.yml 06:50판 실행·live.py --pre 는 그대로 돌아 뺄 날 없음
+    dict(key='stale:reach', br='main', path='docs/reach/data/pre.json', label='장중 도달 확률 06:50판', rule='trading_by', by='07:30', repair=True),
     dict(key='stale:usk', br='deriv-research', path='deriv/us/out/dash.json', label='미국·한국 연동 자료(웹판 10절)', rule='age', max_h=40, repair=True, skip_weekend=True),   # 2026-12-09 업그레이드 요청 U-1207-4: 토·일 시간은 빼고 셈(토 07:27 ~ 월 19:27 쉬는 예약이라 주말마다 거짓 경보)
     dict(key='stale:uswalls', br='main', path='uswalls/latest.json', label='미국 옵션 아침 추정(웹판 11절)', rule='us_am', repair=True),
     dict(key='stale:occwalls', br='main', path='uswalls/occ_latest.json', label='미국 옵션 공식 확정(웹판 11절)', rule='us_pm', repair=True),
@@ -288,6 +291,7 @@ def check_fresh(c):
     last = t(cm[0]['commit']['committer']['date']); age_h = (NOW - last).total_seconds() / 3600; stale = False
     if c['rule'] == 'age': stale = (age_h - (weekend_h(last, NOW) if c.get('skip_weekend') else 0)) > c['max_h']   # 2026-12-09 업그레이드 요청 U-1207-4
     elif c['rule'] == 'trading_am': stale = trading_day(NOW.date()) and (NOW.hour, NOW.minute) >= (11, 30) and last.date() < NOW.date()
+    elif c['rule'] == 'trading_by': stale = trading_day(NOW.date()) and NOW.strftime('%H:%M') >= c['by'] and last.date() < NOW.date()   # 2026-12-29 업그레이드 요청 U-1229-1
     elif c['rule'] == 'weekday_pm': stale = NOW.weekday() < 5 and (NOW.hour, NOW.minute) >= (21, 30) and last < NOW.replace(hour=19, minute=0, second=0, microsecond=0)
     elif c['rule'] == 'us_pm': stale = 1 <= NOW.weekday() <= 5 and (NOW.hour, NOW.minute) >= (16, 30) and last < NOW.replace(hour=9, minute=0, second=0, microsecond=0)
     elif c['rule'] == 'us_am': stale = 1 <= NOW.weekday() <= 5 and (NOW.hour, NOW.minute) >= (8, 40) and last < NOW.replace(hour=6, minute=30, second=0, microsecond=0)

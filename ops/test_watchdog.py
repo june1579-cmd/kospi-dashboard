@@ -183,5 +183,18 @@ ok(e['expiry:a'] == ('모의 키 만료', None) and e['expiry:b'][1] == '실전 
 ok(W2.check_expiry(os.path.join(d, 'none.json')) == {}, 'H4 파일이 없으면 볼 것 없음')
 ok(W2.how_long('2026-12-27 10:37') == '24시간' and W2.how_long('2026-12-25 10:37') == '3일' and W2.how_long('이상') == '24시간', 'H5 기간 글')
 
+# K) 06:50판 멈춤을 07:30 뒤 감시에서 봄 — 2026-12-29 업그레이드 요청 U-1229-1(rule='trading_by'). 휴장일 판단은 진짜 pkg/holidays_kr.json
+os.chdir(REPO)
+rc = [c for c in W2.FRESH if c['key'] == 'stale:reach'][0]
+ok(rc['rule'] == 'trading_by' and rc['by'] == '07:30' and rc['repair'] is True, 'K0 stale:reach = trading_by 07:30', str(rc))
+ok(all(c['rule'] == 'trading_am' for c in W2.FRESH if c['key'] in ('stale:kospi', 'stale:reach-am')), 'K0 stale:kospi·stale:reach-am 은 trading_am 그대로')
+def fresh_at(now, last):
+    W2.NOW = now; W2.gh = lambda *a, **k: [{'commit': {'committer': {'date': last}}}]
+    return W2.check_fresh(rc)
+r = fresh_at(dt.datetime(2026, 12, 28, 7, 37, tzinfo=KST), '2026-12-24T23:20:00Z'); ok(bool(r) and r.startswith('장중 도달 확률 06:50판 멈춤(마지막 갱신 12/25 08:20'), 'K1 12/28 07:37 · 마지막 12/25 → 멈춤', r)
+ok(fresh_at(dt.datetime(2026, 12, 29, 7, 37, tzinfo=KST), '2026-12-28T21:32:00Z') is None, 'K2 12/29 07:37 · 마지막 06:32 → 정상')
+ok(fresh_at(dt.datetime(2026, 12, 29, 7, 29, tzinfo=KST), '2026-12-28T07:20:00Z') is None, 'K3 12/29 07:29 · 아직 07:30 전 → 정상')
+ok(fresh_at(dt.datetime(2026, 12, 31, 7, 37, tzinfo=KST), '2026-12-29T21:32:00Z') is None, 'K4 12/31(휴장) 07:37 → 정상')
+
 print(f'감시 알림 규칙 시험: 통과 {P} · 실패 {F}')
 sys.exit(1 if F else 0)
