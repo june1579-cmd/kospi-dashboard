@@ -1,17 +1,17 @@
 {
- "at": "2026-12-29 17:11",
+ "at": "2026-12-29 17:53",
  "rules": 18,
- "items": [
+ "items": [],
+ "closed": [
   {
    "id": "shape-all|자릿수|reach/out/intra_table.csv",
    "rule": "shape-all",
    "say": "reach/out/intra_table.csv: 자릿수 — _chk_lo 의 맨 끝 값이 앞 40줄 가운데 값의 38배(가장 컸을 때 5.1배)",
    "file": "reach/out/intra_table.csv",
    "since": "2026-12-29 17:11",
-   "rev": "0e04e004619b9099f2248e656a98969192d78439"
-  }
- ],
- "closed": [
+   "rev": "0e04e004619b9099f2248e656a98969192d78439",
+   "closed": "2026-12-29 17:53"
+  },
   {
    "id": "shape-all|빈 목록|docs/lead/data/last.json",
    "rule": "shape-all",

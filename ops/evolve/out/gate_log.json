@@ -3,6 +3,12 @@
   {
    "id": "shape-all",
    "do": "대상 쉼",
+   "why": "자릿수|reach/out/intra_table.csv 를 28일 동안 보지 않음(거짓 1번째)",
+   "at": "2026-12-29 17:52"
+  },
+  {
+   "id": "shape-all",
+   "do": "대상 쉼",
    "why": "빈 목록|docs/lead/data/last.json 를 28일 동안 보지 않음(거짓 1번째)",
    "at": "2026-12-29 15:54"
   },
