@@ -5,7 +5,7 @@
 #   2026-12-29 부터 10:09 결정의 같은 기록도 'b' 에 함께 넣는다(사용자 요청 "교차 검증할것이기에 같은 비중" — paper/after10.build9).
 #   삼성전자·삼성전자 주식선물은 한국투자 1분봉이 저녁 계산 때 들어와 여기에는 없다(창에는 '저녁 9시 20분쯤'이라고 적힌다).
 import json, os
-from paper import a10p as P, after10 as O, agents as A
+from paper import a10lib as L, a10p as P, after10 as O, agents as A
 
 VER = 1
 NEED = {'': '15:45', '_x': '15:45', '_prog': '15:45', '_money': '15:45'}      # 그날 기록(선물 투자자별 · 주식선물 · 프로그램 · 돈의 흐름)이 적어도 이 시각까지 올라와 있어야 그날을 셈한다
@@ -31,6 +31,9 @@ def one(X, dates, live_from, now):
     d = dates[-1]; doc, days = O.build(X, dates, now, {}, {a['id']: live_from for a in A.A10_AGENTS}, [], []); t = doc['targets'][0]; s = days['days'].get(d) or {}; p = P.one_day(X, d)
     rec = t['days'][-1] if t['days'] and t['days'][-1]['d'] == d else None
     b = doc.get('b'); r9 = b['targets'][0]['days'] if b else []; e9 = None if not b else dict(sig=b['sig'].get(d), sub=b['sub'].get(d), vol10=b['vol10'].get(d), rec=r9[-1] if r9 and r9[-1]['d'] == d else None)
+    try: p9 = P.one_day(X, d, L.TM9) if e9 else None       # 10:09 결정의 조건 자료(연구 S-1229D) — 못 만들어도 나머지는 그대로
+    except Exception as x: p9 = None; print('::warning::10:09 조건 자료를 만들지 못함 —', repr(x)[:200], flush=True)
+    if p9: e9['p'] = dict(p9, t={'fut': p9['t']['fut']})
     return dict(ver=VER, built=now.strftime('%Y-%m-%d %H:%M KST'), d=d, sig=doc['sig'].get(d), sub=doc['sub'].get(d), vol10=doc['vol10'].get(d), until=doc['flow_until'].get(d), rec=rec, day={k: s[k] for k in ('f', 'fut') if k in s},
                 p=None if p is None else dict(p, t={'fut': p['t']['fut']}), b=e9), t['days'], r9
 

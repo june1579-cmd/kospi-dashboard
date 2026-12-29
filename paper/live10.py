@@ -4,7 +4,7 @@
 #                 주식·프로그램 투자자별 = money 채널 series(1분마다) · 지나간 시간과 중계에 없는 값(금융투자 선물 · 주식선물 외국인 · 프로그램 차익) = intraday-flow 가지의 5초 기록(30분마다 올라옴 — 바뀌면 다시 읽음)
 #   셈: 정식 기록과 같은 함수(paper/a10p.one_day)에 '지금까지의 값'을 넣는다 — 신호·꺾임·외국인 반대·조합의 정의를 새로 만들지 않는다. 아직 안 나온 거래의 마지막 칸 = 지금 값에 나온다면(비용 뺀 값).
 #         실시간 값으로 만든 1분봉이라 저녁 21:11 정식 계산과 조금 다를 수 있다(정식 값이 나오면 창의 표·달력은 그것만 쓴다).
-#   10:09 결정(2026-12-29 사용자 요청 "10:09 비교할수있도록 표기 … 같은 비중을 둬"): 같은 상태를 시각만 바꿔 셈해 'b' 에 함께 싣는다(정식 함수 paper/after10.entry_at). 여기서 틀려도 10:00 상태는 그대로 나간다.
+#   10:09 결정(2026-12-29 사용자 요청 "10:09 비교할수있도록 표기 … 같은 비중을 둬"): 같은 상태를 시각만 바꿔 셈해 'b' 에 함께 싣는다. 조합·조건도 10:00 과 똑같이(정식 함수 paper/a10p.one_day 에 결정 시각만 바꿔 넣음 — 연구 S-1229D). 여기서 틀려도 10:00 상태는 그대로 나간다.
 #   보내는 글(중계 채널 paper): a10 = 지금 상태 전부(바뀌면 5초마다, 새로 붙은 화면에는 중계가 마지막 글을 보냄) · _p = 지금 값과 외국인 누적(1초마다, 기억 안 함)
 #   끝나면 마지막 상태를 --out 에 live10.json 으로 남긴다(워크플로가 docs/paper/data/ 에 올림 — claude.ai 대시보드와 연결이 안 되는 화면이 읽음).
 #   python paper/live10.py --until 12:10 [--from HH:MM] --prev <선물 1분봉 csv.gz 폴더> --ch paper --out _out
@@ -126,9 +126,9 @@ class View:
     def sfut_day(s, und, d, cost=None): return None
 
 
-def conds(X, d, side, fl, sub):
-    """10:00~10:01 사이처럼 아직 봉이 없을 때의 그날 조건(쉬기 등) — a10p.one_day 의 c 와 같은 꼴"""
-    D = R.Dy(X, d, side, fl); out = {c[0]: [None, None] for c in R.CANDS}
+def conds(X, d, side, fl, sub, tm=L.TM0):
+    """10:00~10:01 사이처럼 아직 봉이 없을 때의 그날 조건(쉬기 등) — a10p.one_day 의 c 와 같은 꼴. tm = 결정 시각 묶음(비우면 10:00)"""
+    D = R.Dy(X, d, side, fl, tm); out = {c[0]: [None, None] for c in R.CANDS}
     for cid, m, nm, unit, fn in R.CANDS:
         if cid[0] != '쉬': continue
         a, t, v = fn(D, 'fut'); out[cid] = [None if v is None else int(a == 'r'), None if v is None else round(float(v), 2)]
@@ -143,15 +143,21 @@ def nears(day, ms_, fl, v0, side, T, t_in, tm, lf):
 
 
 def state9(X, d, t_now, lf):
-    """10:09 결정의 지금 상태 — ph(pre 정해지기 전 · none 쉼 · wait 들어갈 봉을 기다림 · in 들고 있음 · end 끝) · v0 · side · v10 · sel(entry_at) · near"""
-    T = L.T_SIG9
+    """10:09 결정의 지금 상태 — ph(pre 정해지기 전 · none 쉼 · wait 들어갈 봉을 기다림 · in 들고 있음 · end 끝) · v0 · side · v10 · sel(10:10 에 들어간 것, a10p.entry 꼴) · ts(늦게 들어가는 세 시각의 것) · c(그날 한 번 보는 조건 — 볼 시각이 지난 것만) · near"""
+    T, tq = L.T_SIG9, L.TM9
     if t_now < T: return dict(ph='pre')
     fl, sub = A.a10_flow(X, d, T); v0 = L.sig_at(fl[0], fl[1], T, L.STALE_SUB if sub else L.STALE_SIG) if fl is not None and len(fl[0]) else None
     if v0 is None or v0 == 0: return dict(ph='none', why='10:09 의 외국인 선물 기록이 없어 오늘은 쉽니다' if v0 is None else '10:09 의 외국인 선물 누적이 0 이라 오늘은 쉽니다')
     side = 1 if v0 > 0 else -1; b = dict(v0=int(round(v0)), side=side, **({'sub': 1} if sub else {})); w = O._read(X, d, T)[4]; day = X._day
     if w: b['v10'] = w
-    E = O.entry_at(day, fl, sub, T, side, side, 'fut', 250000) if day is not None and int(day.t[-1]) >= L.T_IN9 else None
-    if E is None: return dict(b, ph='wait')
+    E = None
+    if day is not None and int(day.t[-1]) >= L.T_IN9:
+        try:
+            q = P.one_day(X, d, tq)
+            if q is not None: E = q['t']['fut'][0]; b.update(ts=q['t']['fut'][1:], c={k: [None, None] if t_now < (WHEN.get(k, 0) + tq.ck) * 60 else v for k, v in q['c'].items()})
+        except Exception as e: b['err'] = type(e).__name__ + ' ' + str(e)[:80]
+        if E is None: E = O.entry_at(day, fl, sub, T, side, side, 'fut', 250000)      # 조합 자료를 만들지 못하면 나오는 법 셋만
+    if E is None: return dict(b, ph='wait', c=conds(X, d, side, fl, sub, tq))
     return dict(b, ph='end' if int(day.t[-1]) >= 154500 or t_now >= M1 * 60 + 60 else 'in', sel=E, near=nears(day, X.ms, fl, v0, side, T, L.T_IN9, t_now // 60, lf))
 
 

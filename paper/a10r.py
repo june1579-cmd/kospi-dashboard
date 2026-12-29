@@ -24,9 +24,9 @@ MONEY = '_money'
 
 
 class Dy:
-    """하루의 재료: 방향 s, 대상마다의 1분봉, 그날 값 읽기"""
-    def __init__(self, X, d, s, fl):
-        self.X, self.d, self.s, self.fl = X, d, s, fl; self.days = {tg: _day(X, tg, d) for tg, *_ in TG}
+    """하루의 재료: 방향 s, 대상마다의 1분봉, 그날 값 읽기. tm = 결정 시각 묶음(비우면 10:00 — 10:09 는 L.TM9)"""
+    def __init__(self, X, d, s, fl, tm=L.TM0):
+        self.X, self.d, self.s, self.fl, self.tm = X, d, s, fl, tm; self.days = {tg: _day(X, tg, d) for tg, *_ in TG}
 
     def ser(self, sfx, col): return self.fl if col == 'F' else self.X.flowx(self.d, sfx, col)
 
@@ -44,19 +44,19 @@ class Dy:
 
     def pl(self, tg, t):
         """시각 t(HHMMSS) 앞 마지막 봉 종가로 본 손익(% — 비용 빼기 전, 10:01 시가 기준)"""
-        b = self.days[tg]; i, j = bisect_left(b.t, L.T_IN), bisect_left(b.t, t)
+        b = self.days[tg]; i, j = bisect_left(b.t, self.tm.tin), bisect_left(b.t, t)
         return None if j <= i or j >= len(b.t) else self.s * (float(b.c[j - 1]) / float(b.o[i]) - 1) * 100
 
 
-def _prev_low(X, d):
-    """10:00 앞 마지막 선물 값이 전날 저가보다 얼마나 위인가(%) — 거래가 가장 많은 월물끼리, 전날과 월물이 다르면 None"""
+def _prev_low(X, d, t=100000):
+    """10:00(t) 앞 마지막 선물 값이 전날 저가보다 얼마나 위인가(%) — 거래가 가장 많은 월물끼리, 전날과 월물이 다르면 None"""
     def f(x):
         g = X.B['fut'].get(x)
         if g is None or not len(g): return None
         c = g.groupby('code')['v'].sum().idxmax(); return c, g[g['code'] == c].sort_values('t')
     p = X.prev.get(d); a, b = f(d), (f(p) if p else None)
     if a is None or b is None or a[0] != b[0]: return None
-    q = a[1][a[1]['t'] < 100000]
+    q = a[1][a[1]['t'] < t]
     return None if len(q) < 30 else (float(q['c'].iloc[-1]) / float(b[1]['l'].min()) - 1) * 100
 
 
@@ -71,41 +71,41 @@ def rest(fv, cond):
 def leave(sfx, col, T, t_out, loss=False):
     """T 까지 그 투자자가 10시보다 반대로 갔으면(loss 면 손실일 때만) t_out 봉 시가에 나옴"""
     def f(D, tg):
-        v = D.move(sfx, col, T10, T, ST10, STT)
+        v = D.move(sfx, col, D.tm.sig, D.tm.sec(T), ST10, STT)
         if v is None: return None, None, None
-        p = D.pl(tg, int(L.hms(T))) if loss else None
+        p = D.pl(tg, D.tm.t(int(L.hms(T)))) if loss else None
         if loss and p is None: return None, None, v
-        return ('x', t_out, v) if v < 0 and (not loss or p < 0) else (0, None, v)
+        return ('x', D.tm.t(t_out), v) if v < 0 and (not loss or p < 0) else (0, None, v)
     return f
 
 
 def leave_pl(t, x):
     def f(D, tg):
-        p = D.pl(tg, t); return (None, None, None) if p is None else (('x', t, p) if p < x else (0, None, p))
+        q = D.tm.t(t); p = D.pl(tg, q); return (None, None, None) if p is None else (('x', q, p) if p < x else (0, None, p))
     return f
 
 
 def late(fv, t_in):
     """값이 우리 쪽이면 t_in 봉 시가에 들어가고 아니면 쉼(값이 없으면 확인 없이 그 시각에 들어감)"""
     def f(D, tg):
-        v = fv(D); return ('e', t_in, v) if v is None or v > 0 else ('r', None, v)
+        v = fv(D); return ('e', max(D.tm.tin, D.tm.t(t_in)), v) if v is None or v > 0 else ('r', None, v)
     return f
 
 
 S = 60
 CANDS = [
-    ('쉬1', '그날 쉬기', '10시 선물 값이 전날 저가에서 이미 2.2% 넘게 올라 있으면 매수를 쉼 (매도하는 날은 전날 저가보다 2.2% 넘게 내려가 있으면)', '%', rest(lambda D: (lambda v: None if v is None else D.s * v)(_prev_low(D.X, D.d)), lambda v: v > 2.2)),
-    ('쉬2', '그날 쉬기', '09:30~10:00 에 연기금이 코스피를 우리 쪽으로 590억 넘게 매매했으면 쉼', '억원', rest(lambda D: D.move(MONEY, 'kospi_연기금', T0930, T10), lambda v: v > 590)),
-    ('쉬3', '그날 쉬기', '09:30~10:00 에 개인이 코스피를 우리 반대쪽으로 780억 넘게 매매했으면 쉼', '억원', rest(lambda D: D.move(MONEY, 'kospi_개인', T0930, T10), lambda v: v < -780)),
-    ('쉬4', '그날 쉬기', '09:30~10:00 에 넥스트레이드 코스피 프로그램이 우리 쪽으로 440억 넘게 매매했으면 쉼', '억원', rest(lambda D: D.move(MONEY, 'prog_kospi_nxt', T0930, T10), lambda v: v > 440)),
+    ('쉬1', '그날 쉬기', '10시 선물 값이 전날 저가에서 이미 2.2% 넘게 올라 있으면 매수를 쉼 (매도하는 날은 전날 저가보다 2.2% 넘게 내려가 있으면)', '%', rest(lambda D: (lambda v: None if v is None else D.s * v)(_prev_low(D.X, D.d, D.tm.t(100000))), lambda v: v > 2.2)),
+    ('쉬2', '그날 쉬기', '09:30~10:00 에 연기금이 코스피를 우리 쪽으로 590억 넘게 매매했으면 쉼', '억원', rest(lambda D: D.move(MONEY, 'kospi_연기금', D.tm.sec(T0930), D.tm.sec(T10)), lambda v: v > 590)),
+    ('쉬3', '그날 쉬기', '09:30~10:00 에 개인이 코스피를 우리 반대쪽으로 780억 넘게 매매했으면 쉼', '억원', rest(lambda D: D.move(MONEY, 'kospi_개인', D.tm.sec(T0930), D.tm.sec(T10)), lambda v: v < -780)),
+    ('쉬4', '그날 쉬기', '09:30~10:00 에 넥스트레이드 코스피 프로그램이 우리 쪽으로 440억 넘게 매매했으면 쉼', '억원', rest(lambda D: D.move(MONEY, 'prog_kospi_nxt', D.tm.sec(T0930), D.tm.sec(T10)), lambda v: v > 440)),
     ('나1', '일찍 나오기', '10:20 에 개인의 코스피 누적이 10시보다 우리 반대쪽이면 나오기', '억원', leave(MONEY, 'kospi_개인', 620 * S, 102100)),
     ('나2', '일찍 나오기', '12:00 에 손익이 +0.3% 아래면 나오기', '%', leave_pl(120000, 0.3)),
     ('나3', '일찍 나오기', '10:20 에 외국인 선물 누적이 10시보다 우리 반대쪽이고 손실이면 나오기', '계약', leave('', 'F', 620 * S, 102100, loss=True)),
     ('나4', '일찍 나오기', '10:10 에 투신·사모의 코스닥 누적이 10시보다 우리 반대쪽이면 나오기', '억원', leave(MONEY, 'kosdaq_투신·사모', 610 * S, 101100)),
-    ('늦1', '늦게 들어가기', '10:05 에 개인의 코스피 누적이 우리 쪽일 때만 10:06 에 들어가기', '억원', late(lambda D: D.level(MONEY, 'kospi_개인', 605 * S), 100600)),
-    ('늦2', '늦게 들어가기', '10:10 까지 투신·사모가 코스닥을 우리 쪽으로 더 매매했을 때만 10:11 에 들어가기', '억원', late(lambda D: D.move(MONEY, 'kosdaq_투신·사모', T10, 610 * S, ST10, STT), 101100)),
-    ('늦3', '늦게 들어가기', '10:05 에 연기금의 코스닥 누적이 우리 쪽일 때만 10:06 에 들어가기', '억원', late(lambda D: D.level(MONEY, 'kosdaq_연기금', 605 * S), 100600)),
-    ('늦4', '늦게 들어가기', '10:15 에 프로그램 차익 누적이 우리 쪽일 때만 10:16 에 들어가기', '백만원', late(lambda D: D.level('_prog', 'arbt_smtn_ntby_tr_pbmn', 615 * S), 101600)),
+    ('늦1', '늦게 들어가기', '10:05 에 개인의 코스피 누적이 우리 쪽일 때만 10:06 에 들어가기', '억원', late(lambda D: D.level(MONEY, 'kospi_개인', D.tm.sec(605 * S)), 100600)),
+    ('늦2', '늦게 들어가기', '10:10 까지 투신·사모가 코스닥을 우리 쪽으로 더 매매했을 때만 10:11 에 들어가기', '억원', late(lambda D: D.move(MONEY, 'kosdaq_투신·사모', D.tm.sig, D.tm.sec(610 * S), ST10, STT), 101100)),
+    ('늦3', '늦게 들어가기', '10:05 에 연기금의 코스닥 누적이 우리 쪽일 때만 10:06 에 들어가기', '억원', late(lambda D: D.level(MONEY, 'kosdaq_연기금', D.tm.sec(605 * S)), 100600)),
+    ('늦4', '늦게 들어가기', '10:15 에 프로그램 차익 누적이 우리 쪽일 때만 10:16 에 들어가기', '백만원', late(lambda D: D.level('_prog', 'arbt_smtn_ntby_tr_pbmn', D.tm.sec(615 * S)), 101600)),
 ]
 REFS = [('참고1', '참고', '꺾임 1.5% (지금 있는 나오는 법)', 'pull'), ('참고2', '참고', '외국인 반대 700계약 (지금 있는 나오는 법)', 'back'), ('참고3', '참고', '손절 1.2% (들어간 값에서 1.2% 불리해지면 바로)', 'stop')]
 # 고를 때 본 우연의 정도(GitHub 계산 paper-research-loss10, 2026-12-27): 그 후보의 기록만 날짜를 바꿔 끼웠을 때 이만큼 좋아질 비율 — 쉬기는 손실·이긴 날을 섞었을 때 가장 좋은 규칙이 이만큼 되는 비율

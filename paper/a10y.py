@@ -5,6 +5,8 @@
 #   무엇: 대상(코스피200 선물 · 삼성전자 · 삼성전자 주식선물)마다 S-1227M 의 1위 조합에 조건을 하나씩 더했다면, 그리고 그 조건만 썼다면 어땠을지를 날마다 적는다. 체결·차례·비용은 paper/a10c.trade 그대로.
 #   정의·판정 기준은 2026-12-29 장이 열리기 전에 적었다(paper/research/backlog.json S-1229C 의 pre) — 고치지 않는다. 앞으로의 기록은 12-29 부터이고, 12-28 까지는 조건을 고르는 데 쓴 날이라 지난 자료로만 보인다.
 #   만드는 것: docs/paper/data/a10r.json 의 add. 12-29 부터의 날은 처음 적은 것을 그대로 둔다(앞 계산의 add 에서 이어받음).
+#   2026-12-29 연구 S-1229D(사용자 요청 "10:09 으로도 비교 분석"): 10:09 결정(모든 시각을 9분 뒤로)의 같은 기록 add9(build9, 12-30 부터)와, 두 시각을 견준 고정 결과 cross(paper/research/x1009_1229.json)를 함께 담는다. 10:00 쪽 정의·기록은 그대로.
+import json, os
 from paper import agents as A
 from paper import a10c as C
 from paper import a10lib as L
@@ -12,6 +14,8 @@ from paper import a10r as R
 from paper.after10 import TG
 
 FWD = '2026-12-29'                                         # 앞으로 쌓이는 날의 첫날
+FWD9 = '2026-12-30'                                        # 10:09 결정으로 셈한 기록의 첫날(S-1229D)
+CROSS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'research', 'x1009_1229.json')
 KEEP = 60                                                  # 웹판에 날짜별로 보일 최근 날 수
 IDS = ['나3', '나1', '쉬3', '늦1', '나5', '늦5']              # 보이는 차례
 NM = {'나3': ('10:20 에 외국인 선물이 10시보다 반대쪽이고 손실이면 나오기', '10:20 외국인 반대·손실'), '나1': ('10:20 에 개인 코스피가 10시보다 반대쪽이면 나오기', '10:20 개인 반대'),
@@ -32,18 +36,25 @@ NOTES = ['판단 기준(계산 전에 정함): 우연 확률 5% 아래 · 옮긴
          '개인 조건이 통한 까닭: 개인은 값과 반대로 매매합니다(2015년부터 2,942일, 코스피 등락과의 상관 −0.64). 개인이 반대쪽에 크게 서 있던 날은 대개 값이 전날 종가부터 이미 우리 쪽으로 많이 와 있었습니다(최근 15일 상관 −0.79). 다만 그 거리만으로는 지난 258일에서 뒤의 값을 가르지 못했습니다(상관 0.00).',
          '개인 코스피 기록이 없는 날(11/27 · 12/2 · 12/3 · 12/22)은 조건을 보지 못해 1위 조합 그대로 셉니다.']
 
+SUM9 = ['12/28 까지 1위 조합은 10:09 에서도 세 대상 모두 종가까지보다 합계가 크고 손실이 적었습니다. 다만 결정 시각을 1분씩 옮기면 선물은 10:11~10:19 에서 종가까지보다 합계가 작아 「일부만 확인」입니다.',
+        '1위 조합에 더했을 때 세 대상의 합계가 모두 는 조건은 10:09 에서는 없습니다. 10:00 에서 셋 다 늘었던 「10:20 외국인 반대·손실」(여기서는 10:29)은 10:09 에서 셋 다 줄었습니다.',
+        '「개인 780억 반대면 쉬기」를 혼자 쓰면 10:00 과 10:09 모두, 또 10:00~10:30 의 31개 결정 시각 모두에서 세 대상의 합계가 늘고 손실이 줄었습니다.']
+NOTES9 = ['10:09 는 10:00 규칙의 모든 시각을 9분 뒤로 옮긴 것입니다(10:20 에 보던 것은 10:29 에, 09:30~10:00 의 매매는 09:39~10:09 의 매매로, 12:00 의 손익은 12:09 의 손익으로). 금액·계약 수·% 문턱은 그대로입니다.',
+          '같은 날들의 거의 같은 값을 쓰므로 10:09 에서 되풀이된 것은 독립된 증거가 아니라, 시각을 조금 옮겨도 무너지지 않는지를 본 것입니다. 정의와 기준은 계산하기 전에 적어 두었고 12/30 거래부터 날마다 새로 기록합니다.',
+          NOTES[0], NOTES[3]]
+
 
 def add(c, k): return dict(c, rest=c['rest'] + ([k] if k[0] == '쉬' else []), late=c['late'] + ([k] if k[0] == '늦' else []), out=c['out'] + ([k] if k[0] == '나' else []))
 def plus(tg, k): return add(C.COMBOS[tg][0], k)
 
 
-def one_day(X, d):
+def one_day(X, d, tm=L.TM0):
     """그날의 기록(거래가 없던 날은 None): 대상 → b 종가까지 · t 1위 조합 · o 조건 하나만 · p 1위 조합 + 조건 하나. 칸의 꼴은 a10c.trade 와 같음"""
-    fl, sub = A.a10_flow(X, d)
+    fl, sub = A.a10_flow(X, d, tm.sig)
     if fl is None or not len(fl[0]): return None
-    v0 = L.sig_at(fl[0], fl[1], stale=L.STALE_SUB if sub else L.STALE_SIG)
+    v0 = L.sig_at(fl[0], fl[1], tm.sig, L.STALE_SUB if sub else L.STALE_SIG)
     if not v0: return None
-    s = 1 if v0 > 0 else -1; D = R.Dy(X, d, s, fl); J = C.Judge(D, sub); r = {}
+    s = 1 if v0 > 0 else -1; D = R.Dy(X, d, s, fl, tm); J = C.Judge(D, sub); r = {}
     for tg, nm, mult, unit in TG:
         if (tg == 'sam' and s < 0) or D.days[tg] is None: continue                       # 삼성전자 현물은 매수하는 날만
         b = C.trade(J, tg, mult, C.ONE | dict(cut=None))
@@ -65,22 +76,34 @@ def verdict(f, n):
     return '쌓는 중' if f['chg'] < R.NEED_CHG or n < R.NEED_N else '쓸 만함' if f['dl'] > 0 and f['ds'] >= 0 else '미달'
 
 
-def build(X, dates, now, prev=None):
-    """a10r.json 의 add. prev = 앞 계산의 add(12-29 부터의 날은 거기 적힌 것을 그대로 쓴다)"""
-    old = {q['d']: q for q in (prev or {}).get('days') or [] if q['d'] >= FWD}; days = []; redo = 0
+def build(X, dates, now, prev=None, tm=L.TM0, fwd=FWD):
+    """a10r.json 의 add. prev = 앞 계산의 add(12-29 부터의 날은 거기 적힌 것을 그대로 쓴다). tm · fwd = 결정 시각 묶음과 앞으로의 기록이 시작된 날(비우면 10:00 · 12-29)"""
+    old = {q['d']: q for q in (prev or {}).get('days') or [] if q['d'] >= fwd}; days = []; redo = 0
     for d in [x for x in dates if x >= A.A10_FROM]:
-        r = one_day(X, d)
+        r = one_day(X, d, tm)
         if d in old:
             if r is None or r['r'] != old[d]['r']: redo += 1
             r = {k: v for k, v in old[d].items() if k not in ('d', 'live')}
-        if r is not None: days.append(dict(d=d, live=int(d >= FWD), **r))
+        if r is not None: days.append(dict(d=d, live=int(d >= fwd), **r))
     T = {}
     for tg, *_ in TG:
         Q = {w: [q['r'][tg] for q in days if tg in q['r'] and bool(q['live']) == w] for w in (False, True)}; g = lambda f, base=None: dict(past=stat([f(q) for q in Q[False]], None if base is None else [base(q) for q in Q[False]]), fwd=stat([f(q) for q in Q[True]], None if base is None else [base(q) for q in Q[True]]))
-        T[tg] = dict(base=g(lambda q: q['b']), top=dict(g(lambda q: q['t'], lambda q: q['b']), txt=[p[0] if p[0][0] not in '쉬나늦' else {'쉬1': '전날 저가에서 2.2% 넘게 가 있으면 쉼', '나2': '12:00 손익 +0.3% 아래면 나옴'}.get(p[0], p[1]) for p in C.parts(C.COMBOS[tg][0], tg)]),
+        T[tg] = dict(base=g(lambda q: q['b']), top=dict(g(lambda q: q['t'], lambda q: q['b']), txt=[tm.txt(p[0] if p[0][0] not in '쉬나늦' else {'쉬1': '전날 저가에서 2.2% 넘게 가 있으면 쉼', '나2': '12:00 손익 +0.3% 아래면 나옴'}.get(p[0], p[1])) for p in C.parts(C.COMBOS[tg][0], tg)]),
                      one={k: g(lambda q, k=k: q['o'][k], lambda q: q['b']) for k in IDS}, plus={k: g(lambda q, k=k: q['p'][k], lambda q: q['t']) for k in IDS})
         for k in IDS: T[tg]['plus'][k]['verdict'] = verdict(T[tg]['plus'][k]['fwd'], T[tg]['base']['fwd']['n'])
-    return dict(built=now.strftime('%Y-%m-%d %H:%M KST'), study='S-1229C', fwd_from=FWD, first=days[0]['d'] if days else None, need=dict(chg=R.NEED_CHG, n=R.NEED_N), conds=[dict(id=k, nm=NM[k][0], sh=NM[k][1], txt=C.TXT[k], proof=V[k]) for k in IDS], tg=T, days=days[-KEEP:], redo=redo, sum=SUM, proof=PROOF, notes=NOTES)
+    return dict(built=now.strftime('%Y-%m-%d %H:%M KST'), study='S-1229C', fwd_from=fwd, first=days[0]['d'] if days else None, need=dict(chg=R.NEED_CHG, n=R.NEED_N), conds=[dict(id=k, nm=tm.txt(NM[k][0]), sh=tm.txt(NM[k][1]), txt=tm.txt(C.TXT[k]), proof=V[k]) for k in IDS], tg=T, days=days[-KEEP:], redo=redo, sum=SUM, proof=PROOF, notes=NOTES)
+
+
+def cross():
+    """10:00 과 10:09 를 견준 고정 결과(연구 S-1229D, 11-27~12-28)"""
+    return json.load(open(CROSS, encoding='utf-8'))
+
+
+def build9(X, dates, now, prev=None):
+    """10:09 결정의 같은 기록(a10r.json 의 add9). 근거 칸은 10:09 로 다시 검사한 것(cross 의 proof)"""
+    doc = build(X, dates, now, prev, L.TM9, FWD9); q = cross(); v = {p['id']: p['v'] for p in q['proof']}; v['늦5'] = v['나5']
+    for c in doc['conds']: c['proof'] = v[c['id']]
+    doc.update(study='S-1229D', tm=R.hm(L.hms(L.T_SIG9)), sum=SUM9, proof=q['proof'], notes=NOTES9); return doc
 
 
 def summary(doc):
