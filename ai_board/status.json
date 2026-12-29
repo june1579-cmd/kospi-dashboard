@@ -1,40 +1,33 @@
 {
- "built_at": "2026-12-29T16:15:28+09:00",
- "trigger": "push ",
+ "built_at": "2026-12-29T16:54:53+09:00",
+ "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2026-12-29T16:14:58+09:00 오후",
- "request_applied": true,
+ "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-12-28",
  "kr_last_session": "2026-12-29",
- "stale": [
-  {
-   "key": "vkospi",
-   "name": "VKOSPI",
-   "as_of": "2026-12-28",
-   "expected": "2026-12-29",
-   "level": "stale",
-   "why": "한국 마지막 거래일 종가(16:10 뒤)"
-  }
+ "stale": [],
+ "changed": [
+  "VKOSPI 41.52→42.02(12.29)"
  ],
- "changed": [],
  "files_changed": [
   "thresholds",
-  "events",
-  "runs",
-  "news"
+  "indicators",
+  "history",
+  "runs"
  ],
  "files": {
-  "thresholds": "fbed808c06daa5269eeff5b1b03563abee669bdcef7ed52a51b94ee2cb0dac37",
-  "indicators": "48bacdecb6146b0c9b6bf94dc75445029109e8ac97797f6af470bc6fe041ca8e",
+  "thresholds": "ef0a653cb0a0b159b34bb154906ccae7d5301ab0cddd1b362bd71d4a3a2d4a81",
+  "indicators": "2f3af1109fb09074ab3301852d94a17960739223af16f3acf315f0d4cde666a7",
   "market": "3c173a974d407562771b14522a63c38d1810c494dce89d8e994309d7804cbcc1",
   "margin": "0c795b784aa66cf8719867ea610d4c5e5fa6021685cbb3632cc452d055caee48",
   "forced": "39f2139a637a3c85f7704ba2f5ff953870a35bca48b1b17a09586492961f6935",
   "macro": "fb574020a86d1e1756760b47b3532767f39b18f8326e8282e41e4e29f8837f48",
   "events": "e12c0d5c6041522a14b29eb55e8023a58c571941ca7ef9c704a96d45a319c096",
-  "history": "e1318062a581df80d23ae47d6263ccd8e600c2f4ce62f8a7c06da3b2206d4ca9",
-  "runs": "b5fbfc3b16584a50caf3b72669d900cbfa517119ec2e5585e06f392591b2c8ff",
+  "history": "0c7e1ecb51301c844505da9cd5a7a498bc28131081733d153203e0a0bf9fa249",
+  "runs": "bb9f0092809fe663bbf833ac1025a1d9539d093367cc3234c4e4a344f530bda0",
   "news": "cc95acf256df318e05e0e5119c32db7f31cdd2cb39fd1d2d23b786d9d5708d15",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
