@@ -27,7 +27,7 @@ ok(W.COL_RUNS <= {c['key'] for c in real_runs}, 'COL_RUNS 는 모두 RUNS 에 �
 ok({'run:kis-token', 'run:inbox-tool', 'stale:kis-token', 'stale:kakao-token'} <= set(keys), '토큰·알림 경로 감시 줄이 있음')
 exp = {'run:update': 'col', 'run:watch-rt': 'col', 'run:money-rt': 'col', 'run:night-rt': 'col', 'run:verdict': 'sys', 'run:paper': 'sys', 'run:ops-hub': 'sys', 'run:web-gate': 'sys',
        'run:kis-token': 'risk', 'run:inbox-tool': 'risk', 'stale:kis-token': 'risk', 'stale:kakao-token': 'risk', 'stale:kospi': 'col', 'stale:deriv-data': 'col', 'rt:down': 'col', 'rt:chan': 'col',
-       'stale:rtrec': 'col', 'src:money-rt': 'col', 'src:ai': 'sys', 'src:fo': 'sys', 'stuck:reach': 'sys', 'wake:down': 'risk', 'clock:down': 'risk', 'rt:seg': 'sys', 'cf:usage': 'risk', 'limit:repo': 'risk', 'expiry:kis-mock': 'risk'}
+       'stale:rtrec': 'col', 'src:money-rt': 'col', 'src:ai': 'sys', 'src:fo': 'sys', 'stuck:reach': 'sys', 'wake:down': 'risk', 'clock:down': 'risk', 'rt:seg': 'sys', 'rt:night': 'col', 'mock:ws': 'risk', 'run:samsung-daily': 'col', 'cf:usage': 'risk', 'limit:repo': 'risk', 'expiry:kis-mock': 'risk'}
 for k, v in exp.items(): ok(W.klass(k) == v, f'갈래 {k} = {v}', W.klass(k))
 print('갈래별 수(RUNS + FRESH):', {c: sum(1 for k in keys if W.klass(k) == c) for c in ('col', 'risk', 'sys')})
 
@@ -195,6 +195,63 @@ r = fresh_at(dt.datetime(2026, 12, 28, 7, 37, tzinfo=KST), '2026-12-24T23:20:00Z
 ok(fresh_at(dt.datetime(2026, 12, 29, 7, 37, tzinfo=KST), '2026-12-28T21:32:00Z') is None, 'K2 12/29 07:37 · 마지막 06:32 → 정상')
 ok(fresh_at(dt.datetime(2026, 12, 29, 7, 29, tzinfo=KST), '2026-12-28T07:20:00Z') is None, 'K3 12/29 07:29 · 아직 07:30 전 → 정상')
 ok(fresh_at(dt.datetime(2026, 12, 31, 7, 37, tzinfo=KST), '2026-12-29T21:32:00Z') is None, 'K4 12/31(휴장) 07:37 → 정상')
+
+# L) 야간선물 값 멈춤(rt:night) — 2026-12-29 사용자 승인 U-1227-6 ①·U-1227-11. 멈춤은 '봉 시각'이 아니라 중계 글의 '보낸 시각'으로 본다
+K = lambda *x: dt.datetime(*x, tzinfo=KST)
+def night(now, sent=None, on=True, other=0, read=True, bar='221400'):
+    W2.NOW = now; W2.gh = lambda *a, **k: {'workflow_runs': [{'id': 1}] if on else []}; n = [0]
+    def fetch(ch=''):
+        n[0] += 1
+        if not read: raise OSError('중계 응답 없음')
+        if n[0] <= other or sent is None: return {'v': 1, 'ts': int(K(2026, 12, 29, 15, 45).timestamp() * 1000), 'asof': '2026-12-29 15:45:58'}      # 낮 글(지금판)
+        return {'v': 1, 'ts': int(sent.timestamp() * 1000), 'night': True, 'px': {'G': {'p': 780.0, 'bar': bar}}}
+    return W2.check_night(fetch, lambda s: None)['rt:night'][1]
+ok(night(K(2026, 12, 29, 22, 37), K(2026, 12, 29, 22, 36, 50)) is None, 'L1 10초 전 글 → 정상')
+ok(night(K(2026, 12, 25, 4, 59), K(2026, 12, 25, 4, 58, 50), bar='284100') is None, 'L2 12/24 밤 꼴 — 봉은 18분 묵었지만 보낸 시각은 새것(거래가 없던 때) → 알림 없음')
+r = night(K(2026, 12, 29, 22, 37), K(2026, 12, 29, 22, 14)); ok(r == '야간선물 값이 23분째 멈춤(마지막 22:14) — 수집은 도는데 새 값이 안 나옴(한국투자 조회 문제일 수 있음) · 통합 결론의 밤 숫자가 멈춰 있습니다', 'L3 도는데 23분째 → 수집 멈춤', r)
+ok(night(K(2026, 12, 29, 22, 37), K(2026, 12, 29, 22, 23)) is None, 'L4 14분이면 아직 정상')
+ok(night(K(2026, 12, 29, 22, 37), K(2026, 12, 29, 22, 14), on=False) == '__keep__', 'L5 실행이 사라져 자동으로 다시 출발시키는 동안(30분 안)은 기다림')
+r = night(K(2026, 12, 29, 22, 37), K(2026, 12, 29, 21, 50), on=False); ok(bool(r) and '47분째' in r and '도는 수집이 없고' in r, 'L6 실행이 없고 30분 넘음 → 알림', r)
+r = night(K(2026, 12, 29, 18, 37)); ok(bool(r) and '37분째' in r and '오늘 밤 한 번도 안 옴' in r, 'L7 18:37 까지 야간 글이 없음(낮 글만 남아 있음) → 알림', r)
+r = night(K(2026, 12, 29, 18, 37), K(2026, 12, 29, 5, 50)); ok(bool(r) and '한 번도 안 옴' in r, 'L8 지난 밤 글이 남아 있는 것은 오늘 것으로 치지 않음', r)
+ok(night(K(2026, 12, 29, 18, 20), K(2026, 12, 29, 18, 19), other=2) is None, 'L9 다른 글이 두 번 끼어도 세 번째에 야간 글을 읽음')
+ok(night(K(2026, 12, 29, 22, 37), read=False) == '__keep__', 'L10 중계를 못 읽으면 판단하지 않음')
+ok(night(K(2026, 12, 29, 17, 37)) == '__keep__' and night(K(2026, 12, 30, 6, 37)) == '__keep__', 'L11 야간장 밖')
+ok(bool(night(K(2026, 12, 31, 2, 37), K(2026, 12, 31, 2, 0))) and night(K(2026, 12, 31, 2, 37), K(2026, 12, 31, 2, 0)) != '__keep__', 'L12 12/30 밤(다음 날이 휴장)은 열리는 밤 → 봄')
+ok(night(K(2026, 12, 31, 22, 37)) == '__keep__' and night(K(2027, 1, 1, 2, 37)) == '__keep__', 'L13 12/31(휴장일) 밤은 열리지 않음 → 안 봄')
+ok(night(K(2027, 1, 2, 22, 37)) == '__keep__' and night(K(2027, 1, 4, 2, 37)) == '__keep__', 'L14 주말 밤 · 월요일 새벽은 안 봄')
+
+# M) 모의 키 끊김(mock:ws) — 2026-12-29 사용자 승인 U-1224-7 (나). 한 번은 적어만 두고 다음 시간에도 그대로면 '멈출 위험'
+def mock(now, seq, st, old=0, mode='day'):
+    W2.NOW = now; it = iter(seq)
+    def fetch(ch=''):
+        x = next(it)
+        if x is None: raise OSError('중계 응답 없음')
+        return {'q': {'type': 'q', 'id': x[0], 'mode': mode, 'ts': int((now.timestamp() - old) * 1000), 'st': {'ws': {'on': x[1], 'msgs': x[2], 'why': ''}}}}
+    return W2.check_mock(st, fetch, lambda s: None)['mock:ws'][1]
+A_ = K(2026, 12, 29, 10, 37); s0 = {}
+ok(mock(A_, [(1, True, 100), (1, True, 180)], s0) is None and s0 == {}, 'M1 붙어 있고 받은 글이 늘어남 → 정상')
+ok(mock(A_, [(1, True, 100), (1, True, 100), (1, True, 260)], s0) is None, 'M2 글이 아직 안 바뀌었으면 한 번 더 봄')
+ok(mock(A_, [(1, False, 100), (1, False, 100), (2, True, 5)], s0) is None, 'M3 다시 붙음(작업이 바뀜) → 정상')
+ok(mock(A_, [(1, False, 0)] * 3, s0) == '__keep__' and s0['mock:ws']['open'] is False, 'M4 처음 안 붙음 → 적어만 둠(알림 없음)', str(s0))
+ok(mock(A_ + dt.timedelta(minutes=20), [(1, False, 0)] * 3, s0) == '__keep__', 'M5 같은 시간에 감시가 또 불려도 아직 알리지 않음')
+r = mock(A_ + dt.timedelta(hours=1), [(1, False, 0)] * 3, s0); ok(bool(r) and r.startswith('모의 키가 한 시간 넘게 안 붙음') and len('[멈출 위험] ' + r) <= 200, 'M6 다음 시간에도 그대로 → 알림(카카오톡 200자 안)', f'{len(r)}자 {r}')
+s1 = {}; ok(mock(A_, [(1, True, 100)] * 3, s1) == '__keep__' and 'mock:ws' in s1, 'M7 붙었다고 나오는데 글이 하나도 안 늘어남(등록이 거절된 꼴)도 안 붙은 것으로 봄')
+ok(mock(A_, [None, None, None], {}) == '__keep__' and mock(A_, [(1, False, 0)] * 3, {}, old=900) == '__keep__' and mock(A_, [(1, False, 0)] * 3, {}, mode='night') == '__keep__', 'M8 글을 못 읽음·15분 묵음·밤 글 → 판단하지 않음')
+ok(mock(K(2026, 12, 31, 10, 37), [], {}) == '__keep__' and mock(K(2026, 12, 29, 8, 37), [], {}) == '__keep__' and mock(K(2027, 1, 4, 9, 37), [], {}) == '__keep__', 'M9 휴장일 · 장 전 · 늦은 개장일 장 전은 안 봄')
+# main() 으로 이어서: 적어 둔 것은 풀리면 조용히 지워지고, 알림은 카카오톡 '멈출 위험' 한 통 → 풀리면 해결 한 통
+W = importlib.reload(W)
+for _n in [n for n in dir(W) if n.startswith('check_') and callable(getattr(W, n))]: setattr(W, _n, lambda *a, **k: {})
+W.gh = lambda *a, **k: (_ for _ in ()).throw(RuntimeError('시험')); W.inbox_recent = lambda: None; W.upgrade_requests = lambda: []; W.evolve_requests = lambda: []; W.RUNS, W.FRESH = [], []
+MK = {'v': None}
+def fake_mock(st_, *a):
+    if MK['v'] == 'first': st_['mock:ws'] = {'label': '모의 키 실시간', 'open': False, 'text': '한 번 안 붙음', 'since': f'{W.NOW:%Y-%m-%d %H:%M}'}; return {'mock:ws': ('모의 키 실시간', '__keep__')}
+    return {'mock:ws': ('모의 키 실시간', MK['v'])}
+W.check_mock = fake_mock; fresh_dir()
+MK['v'] = 'first'; b, _, o = run(0); ok(b == [] and 'mock:ws' in st(), 'M10 처음 안 붙음: 알림 없음 · 상태에만', str(b))
+MK['v'] = None; b, _, o = run(1); ok(b == [] and 'mock:ws' not in st(), 'M11 다음 시간에 붙음: 조용히 지워짐', str(b))
+MK['v'] = 'first'; run(2); MK['v'] = '모의 키가 한 시간 넘게 안 붙음'; b, _, o = run(3); ok(len(b) == 1 and b[0][0] == '!halt:risk' and '수리 에이전트' not in b[0][1], 'M12 두 번째: 멈출 위험 한 통 · 수리 요청에는 넣지 않음', str(b))
+ok(run(4)[0] == [], 'M13 다음 시간에는 다시 보내지 않음'); MK['v'] = None; b, _, o = run(5); ok(len(b) == 1 and b[0][0] == '!halt:ok', 'M14 풀리면 해결 한 통', str(b))
 
 print(f'감시 알림 규칙 시험: 통과 {P} · 실패 {F}')
 sys.exit(1 if F else 0)

@@ -162,9 +162,11 @@ export async function nightCheck(env, ms) {
   const live = runs.filter((x) => x.status !== "completed");
   if (live.some((x) => ms - Date.parse(x.created_at) < 10 * 60e3)) return [head + " — 실행이 막 출발함, 기다림"];
   const stuck = waiting(live, ms);
-  if (live.length > stuck.length) return [head + " — 실행은 도는데 값이 없음(한국투자 조회 문제일 수 있음), 다시 출발시키지 않음"];
+  // 2026-12-29 U-1227-6: 실행은 도는데 값이 안 나오면(또는 복구를 다 썼으면) 감시를 부른다 — 15분 넘게 멈췄을 때 알림이 한 시간 주기를 기다리지 않게. 45분 뒤로는 매시 37분 감시가 이어서 봄
+  const call = async (l) => age !== null && age > 900 && age < 2700 ? [l, "감시 부름: " + await dispatch(env, "watchdog.yml", {})] : [l];
+  if (live.length > stuck.length) return call(head + " — 실행은 도는데 값이 없음(한국투자 조회 문제일 수 있음), 다시 출발시키지 않음");
   const fix = runs.filter((x) => x.event === "workflow_dispatch" && !/깨우기|넘겨받음/.test(x.display_title || ""));   // 2026-12-24 U-1224-6: 새 러너로 넘겨받은 실행은 복구로 세지 않음
-  if (fix.length >= 3) return [head + " — 복구 3번 시도함, 더 하지 않음(휴장일 밤이거나 한국투자 조회 문제)"];
+  if (fix.length >= 3) return call(head + " — 복구 3번 시도함, 더 하지 않음(휴장일 밤이거나 한국투자 조회 문제)");
   // 2026-12-25 U-1224-15: 러너 자리를 못 얻고 기다리기만 하던 실행은 취소. 첫 복구는 다른 종류의 러너로, 다음은 기본 러너로 번갈아
   const n = stuck.length ? await cancelRuns(env, stuck) : 0;
   const out = [head + (n ? ` · 러너 자리를 못 얻고 기다리던 실행 ${n}개 취소` : "") + " → 복구 " + (fix.length + 1) + "번째: " + await dispatch(env, "night-rt.yml", stuck.length || fix.length % 2 === 0 ? { runner: X64 } : {})];

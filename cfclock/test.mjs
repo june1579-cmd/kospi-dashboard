@@ -84,9 +84,15 @@ for (const [s, age, runs, note] of [["2026-12-02T13:00:00Z", 8, [R(240, "in_prog
   must("월 08:13 — 못 붙어 넘긴 실행(이름 가운데 '넘겨받음 1')이 도는 중 → 요청 없음", await go([F("2026-12-27T23:03:05Z", "in_progress", 2, "intraday-flow · 넘겨받음 1 · 정시 시계 am"), F("2026-12-27T23:02:05Z", "completed", 1)], "2026-12-27T23:13:00Z"), []);
   must("월 12:02 — 오전 실행이 끝난 뒤의 오후 첫 출발은 기본 러너", await go([F("2026-12-27T23:02:05Z", "completed", 1)], "2026-12-28T03:02:00Z"), ['intraday-flow.yml {"ref":"main","inputs":{"part":"pm"}}']);
   const ms = at("2026-12-02T13:00:00Z"), N = (min, status, id) => ({ id, created_at: new Date(ms - min * 60e3).toISOString(), status, event: "workflow_dispatch", display_title: "night-rt · 깨우기" });
-  const ng = async (runs) => { state.runs = runs; log.length = 0; const out = await nightCheck(mk(900, ms), ms); return [log.filter((l) => l.startsWith("POST")).map((l) => l.slice(5).replace("/actions/workflows/", "").replace("/dispatches", "")), out[0]]; };
+  const ng = async (runs, age = 900) => { state.runs = runs; log.length = 0; const out = await nightCheck(mk(age, ms), ms); return [log.filter((l) => l.startsWith("POST")).map((l) => l.slice(5).replace("/actions/workflows/", "").replace("/dispatches", "")), out[0]]; };
   let q = await ng([N(20, "queued", 9)]); must("야간: 20분째 자리를 못 얻음 → 취소하고 다른 종류로 복구", q[0], ["/actions/runs/9/cancel", 'night-rt.yml {"ref":"main","inputs":{"runner":"ubuntu-24.04"}}']);
-  q = await ng([N(20, "in_progress", 9), N(15, "queued", 10)]); must("야간: 도는 실행이 있으면 기다리는 실행이 있어도 그대로 둠", [q[0], /다시 출발시키지 않음/.test(q[1])], [[], true]); }
+  q = await ng([N(20, "in_progress", 9), N(15, "queued", 10)]); must("야간: 도는 실행이 있으면 기다리는 실행이 있어도 그대로 둠", [q[0], /다시 출발시키지 않음/.test(q[1])], [[], true]);
+  // 2026-12-29 U-1227-6: 실행은 도는데 값만 멈춤 → 15분 넘으면 감시를 부름(45분 뒤로는 매시 감시가 봄) · 다시 출발은 시키지 않음
+  const WD = 'watchdog.yml {"ref":"main","inputs":{}}';
+  q = await ng([N(200, "in_progress", 9)], 960); must("야간: 도는데 값이 16분째 없음 → 감시만 부름", [q[0], /다시 출발시키지 않음/.test(q[1])], [[WD], true]);
+  q = await ng([N(200, "in_progress", 9)], 3000); must("야간: 50분째면 매시 감시에 맡김(더 부르지 않음)", q[0], []);
+  q = await ng([N(200, "in_progress", 9)], 20); must("야간: 20초 전 글이면 정상", [q[0], /정상/.test(q[1])], [[], true]);
+  q = await ng([1, 2, 3].map((i) => ({ ...N(60 * i, "completed", 20 + i), display_title: "night-rt" })), 1000); must("야간: 복구 세 번을 다 썼는데 값이 없음 → 감시를 부름", [q[0], /더 하지 않음/.test(q[1])], [[WD], true]); }
 
 // ---- 실시간 토막 지킴이(2026-12-22) — 어긋나면 던져서 배포를 막는다
 import { segGuard, segStart, SEGS } from "./worker.js";

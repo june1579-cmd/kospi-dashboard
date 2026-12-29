@@ -24,6 +24,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 KST = dt.timezone(dt.timedelta(hours=9))
 REPO = os.environ.get('GITHUB_REPOSITORY', 'june1579-cmd/kospi-dashboard')
@@ -38,8 +39,9 @@ REQ_NOTE = '열린 요청이 있을 때만 Claude 수리 에이전트가 일한�
 # 수집 워크플로(실패가 곧 받기 멈춤인 것). 새 수집 워크플로를 RUNS 에 넣을 때 여기에도 넣는다. 자료 멈춤(stale:)·실시간(rt:)은 모두 수집으로 본다.
 COL_RUNS = {'run:update', 'run:fo', 'run:ai-board', 'run:short', 'run:collect', 'run:uswalls', 'run:occwalls', 'run:flow', 'run:reach-bars', 'run:usx', 'run:usx-rt',
             'run:night-rt', 'run:kofia-pc', 'run:money-rt', 'run:theme-rt', 'run:lead-bars', 'run:lead-rt', 'run:theme-hist', 'run:theme-map', 'run:opt-live',
-            'run:stockpat', 'run:stockpat-rt', 'run:watch-rt', 'run:money-roll', 'run:money-us', 'run:money-us-rt', 'run:watch-vph'}
-RISK_KEYS = {'run:kis-token', 'stale:kis-token', 'stale:kakao-token', 'run:inbox-tool', 'wake:down', 'clock:down', 'cf:usage'}
+            'run:stockpat', 'run:stockpat-rt', 'run:watch-rt', 'run:money-roll', 'run:money-us', 'run:money-us-rt', 'run:watch-vph',
+            'run:samsung-daily'}   # 2026-12-29 U-1227-6 ②: 12/25 에 RUNS 에만 넣고 여기 빠져 있었음
+RISK_KEYS = {'run:kis-token', 'stale:kis-token', 'stale:kakao-token', 'run:inbox-tool', 'wake:down', 'clock:down', 'cf:usage', 'mock:ws'}
 HIST = 'state/watchdog_hist.json'
 REPEAT_N = 3            # 24시간에 이 횟수를 넘게 끊기면(다시 돌림 + 문제 열림) '같은 실패가 되풀이됨'
 REPO_MB_WARN = 1800     # 저장소 크기 알림 선(MB) — 운영 점검이 보는 2GB 선의 약 90%
@@ -702,6 +704,64 @@ def check_channels(fetch=None):
     return {'rt:chan': (lab, f"실시간 값이 15분 넘게 멈춘 채널 — {', '.join(stale)} · 실행은 돌아도 값이 안 나가는 상태(새 러너로 넘기기·토막 지킴이로 안 풀림) — 그 수집 작업의 로그 확인 필요")}
 
 
+# 2026-12-29 사용자 승인 U-1227-6 ①·U-1227-11: 야간선물 — 수집 실행은 도는데 값만 멈추면 다음 날까지 아무도 몰랐다. 알리기만 한다(고치지 않음).
+# 멈춤은 '봉 시각'이 아니라 중계 글의 '보낸 시각'(ts)으로 본다: 조회가 되는 동안은 거래가 없어도 15초마다 새로 보내므로, 한산한 밤(미국 조기 마감 뒤·새벽)을 멈춤으로 보지 않는다.
+# 야간장 = 시작일이 거래일인 날 18:00 ~ 다음 날 06:00(휴장 전날 밤은 열리고 휴장일 밤은 열리지 않음). 실행이 도는 중이면 15분, 없으면 30분(정시 시계가 다시 출발시키는 동안은 기다림) 넘을 때.
+def night_day(n):
+    hm = n.hour * 60 + n.minute
+    d = n.date() if hm >= 18 * 60 + 10 else n.date() - dt.timedelta(days=1) if hm <= 5 * 60 + 45 else None
+    return d if d and trading_day(d) else None
+
+
+def relay_last(ch=''):
+    import urllib.request
+    return json.load(urllib.request.urlopen(urllib.request.Request('https://kospi-rt-relay.june1579.workers.dev/last' + (f'?ch={ch}' if ch else ''), headers={'User-Agent': 'kospi-watchdog'}), timeout=15))
+
+
+def check_night(fetch=relay_last, wait=time.sleep):
+    lab = '야간선물 실시간(값 멈춤)'; d = night_day(NOW)
+    if d is None: return {'rt:night': (lab, '__keep__')}
+    read = False; last = None
+    for i in range(3):                                 # 다른 글이 끼어 있으면 조금 뒤 다시(야간 글은 15초 안에 새로 옴)
+        if i: wait(20)
+        try: j = fetch()
+        except Exception: continue
+        read = True
+        if isinstance(j, dict) and j.get('night') and isinstance(j.get('ts'), (int, float)): last = j; break
+    if not read: return {'rt:night': (lab, '__keep__')}   # 중계를 못 읽으면 판단하지 않음
+    at = dt.datetime.fromtimestamp(last['ts'] / 1000, KST) if last else None; start = dt.datetime.combine(d, dt.time(18, 0), KST)
+    if at and at < start: at = None                    # 지난 밤 글이 남아 있는 것 — 오늘 밤은 아직 한 번도 안 옴
+    age = (NOW - (at or start)).total_seconds() / 60
+    if age <= 15: return {'rt:night': (lab, None)}
+    on = bool(gh('api', f'repos/{REPO}/actions/workflows/night-rt.yml/runs?status=in_progress&per_page=5').get('workflow_runs'))
+    if not on and age <= 30: return {'rt:night': (lab, '__keep__')}
+    return {'rt:night': (lab, f"야간선물 값이 {age:.0f}분째 멈춤({'마지막 ' + at.strftime('%H:%M') if at else '오늘 밤 한 번도 안 옴'}) — " + ('수집은 도는데 새 값이 안 나옴(한국투자 조회 문제일 수 있음)' if on else '도는 수집이 없고 자동으로 다시 출발시켜도 안 살아남') + ' · 통합 결론의 밤 숫자가 멈춰 있습니다')}
+
+
+# 2026-12-29 사용자 승인 U-1224-7 (나): 모의 키(관심 100칸 ★ 종목 실시간 호가·체결, 주식선물 기록)가 끊겨도 알려 주는 것이 없었다 — 참가기간·키 기한이 끝나면 조용히 3초 조회로만 돈다.
+# 거래일 정규장에 관심 100칸 글의 접속 표시(q.st.ws)를 25초 간격으로 세 번까지 봐서 '붙어 있고 받은 글 수가 늘면' 정상. 아니면 한 번은 적어만 두고, 다음 시간에도 그대로면 '멈출 위험'으로 알린다
+# (잠깐 끊긴 것·모의 서버 점검으로 알리지 않게). 글 자체가 멈춘 것은 rt:chan 이 본다. 실전 키는 토큰 갱신 실패(run:kis-token)가 알린다.
+def check_mock(st, fetch=relay_last, wait=time.sleep):
+    key, lab = 'mock:ws', '모의 키 실시간'; hm = NOW.hour * 60 + NOW.minute
+    if not trading_day(NOW.date()) or not rt_start(NOW.date()) + 10 <= hm <= 15 * 60 + 20: return {key: (lab, '__keep__')}
+    seen = []
+    for i in range(3):
+        if i: wait(25)
+        try: q = (fetch('watch') or {}).get('q') or {}
+        except Exception: continue
+        w = (q.get('st') or {}).get('ws') or {}; a = chan_age(q, NOW) if q else None
+        if not w or q.get('mode') != 'day' or a is None or a > 5 * 60: continue
+        cur = (q.get('id'), w.get('msgs'), bool(w.get('on')))
+        if cur[2] and any(cur[:2] != x[:2] for x in seen): return {key: (lab, None)}
+        seen.append(cur)
+    if len(seen) < 2: return {key: (lab, '__keep__')}      # 관심 100칸 글을 못 읽음·묵음 — 여기서는 판단하지 않음
+    if key not in st:
+        st[key] = {'label': lab, 'open': False, 'text': '한 번 안 붙음 — 다음 시간에도 그대로면 알림', 'since': f'{NOW:%Y-%m-%d %H:%M}'}
+        return {key: (lab, '__keep__')}
+    if not st[key].get('open') and _age_h(st[key]['since'].replace(' ', 'T') + '+09:00') < 0.75: return {key: (lab, '__keep__')}   # 같은 시간에 감시가 한 번 더 불린 것
+    return {key: (lab, '모의 키가 한 시간 넘게 안 붙음 — 모의투자 참가기간이나 키 기한이 끝났을 수 있습니다 · 관심 100칸 ★ 종목 실시간과 주식선물 기록이 쉬고 3초 조회만 돕니다 · 모의투자를 다시 신청하고 키를 새로 받아야 하는지 확인해 주세요')}
+
+
 # 2026-12-24 알림 정리: 되풀이 셈 — 문제가 열린 때·다시 돌린 때를 열쇠별로 48시간치 적어 둔다(state/watchdog_hist.json).
 #   {"ev": {열쇠: {"label": 이름, "t": [시각…]}}, "rep": {열쇠: 마지막으로 '되풀이'를 알린 시각}}
 def hist_load():
@@ -778,7 +838,11 @@ def main():
     extra = [dict(key=k, label=lab, text=txt, repair=True, content=True) for k, (lab, txt) in {**check_content(), **wake, **rtc, **chs, **stq}.items()]
     try: seg = check_rt_seg()   # 2026-12-24 업그레이드 요청 U-1224-12: 값 0 으로 끝난 미국 실시간 토막(알림만)
     except Exception as ex: seg = {}; errs.append(f'미국 실시간 토막: 확인 불가({str(ex)[:80]})')
-    extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in {**rec, **cfu, **mrt, **siz, **exp, **seg}.items()]
+    try: ngt = check_night()   # 2026-12-29 U-1227-6 ①: 야간선물 값 멈춤(알림만 — 대부분 한국투자 조회 문제라 수리 에이전트가 고칠 것이 없음. 매일 점검이 열린 문제를 봄)
+    except Exception as ex: ngt = {}; errs.append(f'야간선물 실시간: 확인 불가({str(ex)[:80]})')
+    try: mok = check_mock(st)   # 2026-12-29 U-1224-7 (나): 모의 키 끊김(알림만 — 사용자가 새로 신청해야 풀림)
+    except Exception as ex: mok = {}; errs.append(f'모의 키 실시간: 확인 불가({str(ex)[:80]})')
+    extra += [dict(key=k, label=lab, text=txt, repair=False, content=True) for k, (lab, txt) in {**rec, **cfu, **mrt, **siz, **exp, **seg, **ngt, **mok}.items()]
     hist = hist_load()
     try: ibx = inbox_recent()      # 알림함 최근 글(안전망용 — 못 읽으면 쉰다)
     except Exception as ex: ibx = None; print(f'알림함 읽기 불가({str(ex)[:80]}) — 알림 안전망은 이번에 쉼')
