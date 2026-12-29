@@ -91,22 +91,23 @@ def signals():
 
 
 def moves(P, bars=None, days=()):
-    """10:00 값에서 그 시각까지의 움직임(%): {S·F: 날짜 × 시각}. 선물 만기일은 15:20 에 끝나 경로 표에 없으므로 1분봉에서 직접 읽고, 끝난 뒤는 마지막 값으로 둔다(맞음·틀림에서 빠지지 않게)"""
+    """10:00 값에서 그 시각까지의 움직임(%): {S·F: 날짜 × 시각}. 선물 만기일은 15:20 에 끝나 경로 표에 없으므로 1분봉에서 직접 읽고, 끝난 뒤는 마지막 값으로 둔다(맞음·틀림에서 빠지지 않게).
+    선물 종가는 15:45 동시호가 값(1분봉의 마지막) — 경로 표의 15:45 칸은 그 직전 값이라 종가와 조금 다르다(12/29: 801.52 와 802.45). 연구소도 동시호가 값을 종가로 쓴다"""
     from reach.path import G
     out = {}
     for I, (sg, te) in CL.items():
         ts = [t for t in G[I][sg] if t > '1000']; a = P[I + '1000'].to_numpy(float); X = P.reindex(columns=[I + t for t in ts]).to_numpy(float)
         out[I] = pd.DataFrame(100 * ((1 + X / 100) / (1 + a[:, None] / 100) - 1), index=P.index, columns=ts)
-    F = out['F']; lack = [d for d in days if d in F.index and F.loc[d].isna().all()]; px = {}
-    if bars and lack:
+    F = out['F']; ds = {d for d in days if d in F.index}; px = {}
+    if bars and ds:
         from reach.intra import rd_bars
         f = rd_bars(bars, 'fut')
-        for d in lack:
-            g = f[f.date == d]
+        for d, g in f[f.date.isin(ds)].groupby('date'):
             if len(g) < 200: continue
             tt, cc = g.time.to_numpy(str), g.c.to_numpy(float); i0 = int(np.searchsorted(tt, '100000')) - 1
             if i0 < 0 or tt[-1] < '150000': continue
-            F.loc[d] = [100 * (cc[max(int(np.searchsorted(tt, t + '00')) - 1, i0)] / cc[i0] - 1) for t in F.columns]; px[d] = float(cc[i0])
+            if F.loc[d].isna().all(): F.loc[d] = [100 * (cc[max(int(np.searchsorted(tt, t + '00')) - 1, i0)] / cc[i0] - 1) for t in F.columns]; px[d] = float(cc[i0])
+            elif tt[-1] >= '154500': F.loc[d, F.columns[-1]] = 100 * (cc[-1] / cc[i0] - 1)
     return out, px
 
 
@@ -205,8 +206,22 @@ def push(relay=RELAY, test=False, tries=3):
 
 
 # ------------------------------------------------------------------ 저녁 학습: 지난 날 채점과 날짜별 기록
+def anchors():
+    """10:00 에 실제로 낸 날의 10:00 값 {날짜: {S·F: 값}} — 그래프 기록이 지워진 뒤에는 날짜별 기록(ten.json)에 남긴 값"""
+    A = {r['d']: {I: r[I]['p'] for I in 'SF' if (r.get(I) or {}).get('p')} for r in (_j(FILE) or {}).get('rows') or [] if r.get('src') == '기록'}
+    for f in glob.glob(os.path.join(LOGD, '*.json')):
+        t = (_j(f) or {}).get('ten') or {}
+        if t.get('src') == '기록' and t.get('d'): A[t['d']] = {I: t[I]['p0'] for I in 'SF' if (t.get(I) or {}).get('p0')}
+    return A
+
+
 def prep(P, bars):
     sig = signals(); M, px = moves(P, bars, list(sig)); s0 = min(sig) if sig else None
+    for d, q in anchors().items():                          # 실제로 낸 날은 칸에 적힌 10:00 값에서 잰다(1분봉의 10:00 값과 조금 다름 — 12/29 현물 793.74 와 793.11. 안 맞추면 실제 종가가 틀리게 적힘)
+        for I, p0 in q.items():
+            if d not in M[I].index or d not in P.index: continue
+            b = px[d] if I == 'F' and d in px else P.loc[d, 'c_p' if I == 'S' else 'fprev'] * (1 + P.loc[d, I + '1000'] / 100)
+            if b == b and b > 0: M[I].loc[d] = 100 * ((1 + M[I].loc[d] / 100) * b / p0 - 1)
     return dict(P=P, sig=sig, M=M, px=px, s0=s0, now=stat(M, sig))
 
 
@@ -234,7 +249,7 @@ def _row(TT, T, d):
     for I in 'SF':
         X = TT['M'][I]; y = X.iloc[X.index.get_loc(d), -1] if d in X.index else np.nan; q = T.get(I)
         if y != y or not q: continue
-        c = dict(y=r2(y))
+        c = dict(y=r2(y), **({'p': q['p0']} if T.get('src') == '기록' and q.get('p0') else {}))
         if s: c['ok'] = int(y * s > 0)
         for k, z in (('m', q.get('m')), ('g', q.get('g'))):
             if not z: continue

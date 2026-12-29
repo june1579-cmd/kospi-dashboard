@@ -69,7 +69,8 @@ window.TenBox = (() => {
     const { T, H, inst, act, live, want } = D, I = inst, root = h('div', { class: 'tn' }), head = h('div', { class: 'tn-h' }, h('b', null, '10:00 이후 예측')); root.append(head);
     const rows = (H && H.rows) || [], size = (H && H.size) || { pull: 1.5, back: 700 };
     if (!T) { head.append(h('span', { class: 'tn-s' }, want && want < kst().d ? `${md(want)}은 신호 자료가 없던 때라 만들지 않았습니다(외국인 선물의 10:00 기록은 ${rows.length ? md(rows[0].d) : '11/27'}부터 있습니다).` : `${want ? md(want) + ' ' : '거래일 '}10:00에 나옵니다.`)); el.replaceChildren(root); return; }
-    const O = T[I], row = rows.find((r) => r.d === T.d), sig = T.sig || {}, S = sig.side || 0, end = I === 'S' ? '15:30' : '15:45', A = act && act.t.length ? act : null, now = kst(), late = want === now.d && now.m >= 600, y = row && row[I] ? row[I].y : null;
+    const O = T[I], row = rows.find((r) => r.d === T.d), sig = T.sig || {}, S = sig.side || 0, end = I === 'S' ? '15:30' : '15:45', now = kst(), late = want === now.d && now.m >= 600, y = row && row[I] ? row[I].y : null;
+    let A = act && act.t.length ? act : null; if (A && y !== null) { const i = A.t.lastIndexOf(END[I]); if (i >= 0) { A = { t: A.t, v: A.v.slice() }; A.v[i] = y; } }      // 끝점은 공식 종가(선물은 15:45 동시호가 값)
     head.append(h('span', { class: 'tn-s' }, `${md(T.d)} · ${NM[I]} · 10:00 값${O && O.p0 ? ' ' + O.p0.toFixed(2) : ''}에서 종가(${end})까지 · 서로 섞지 않은 두 예측 · ${T.src === '기록' ? '10:00에 내고 고정' : '뒤에 계산해 붙임(그날 전까지의 값만 씀)'}`));
     if (want && want !== T.d) root.append(h('p', { class: 'tn-w' }, `${late ? (D.noLive && now.m < 612 ? `${md(want)} 예측은 이 화면을 다음에 갱신할 때(10:03쯤) 들어옵니다.` : now.m < 605 ? `${md(want)} 예측을 계산하고 있습니다(보통 1분 안).` : `${md(want)} 예측이 아직 들어오지 않았습니다.`) : `${md(want)} 예측은 그날 10:00에 나옵니다.`} 아래는 지난 거래일(${md(T.d)})입니다.`));
     if (!O) { root.append(h('p', { class: 'tn-m' }, `이날 ${NM[I]}은(는) 10:00 값이 없어 그리지 못했습니다.`)); el.replaceChildren(root); return; }
