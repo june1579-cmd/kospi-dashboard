@@ -1,28 +1,28 @@
 {
- "run": "2026-12-29 08:24",
+ "run": "2026-12-29 09:24",
  "tag": "0831",
  "kospi_last": "2026-12-28",
  "kofia_last": "2026-12-24",
  "vkospi_last": "2026-12-28",
  "night_last": "2026-12-29",
  "errors": [],
- "data_line": "주의 2건(VKOSPI_일 수집, 야간선물_일별 수집)",
+ "data_line": "정상",
  "health": {
   "오류": 0,
   "정정": 0,
-  "주의": 2,
+  "주의": 0,
   "참고": 1,
   "정상": 15
  },
  "files": {
   "ai_feed": {
-   "sha256": "19b469f7944ad65adb7c7565dba7e29aa63d2ea3ba54ce75a8cdfdf29f0f049b",
-   "bytes": 1960,
+   "sha256": "d541522acc4ee452915f7dd3fa9f7cc5fa764d224520e60d0ea24d057cde4e2e",
+   "bytes": 1958,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "84eb5817900daf2faa33a460202021d4fb98b253f403f9b5a5713f144e3e6748",
-   "bytes": 10625,
+   "sha256": "b5bd0359e402fe02b6b1528c4a6a5c5fac2bdbfc0d2281bb2f46363eeb90d29b",
+   "bytes": 10623,
    "last_date": "2026-12-28"
   },
   "alarms": {
@@ -46,7 +46,7 @@
    "last_date": "2026-12-28"
   },
   "am_stats": {
-   "sha256": "586de7b18a16d7379cd4596dd2e148cd4e87854ecf90e88b69baafa828370be4",
+   "sha256": "5a887405cc420768f9ac11f7c3f409702113fc454f78ebac3d57fc8b1404184a",
    "bytes": 1262,
    "last_date": "기준일"
   },
@@ -146,8 +146,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "fdc966b38a17d29f9f38f74644a6836eb227f04c0e50514dd729373ffe48f321",
-   "bytes": 2957,
+   "sha256": "6c2869da4a9bc36382438cfaa499ab9a163381876afc8b26a56857e2f001be38",
+   "bytes": 2375,
    "last_date": "ind_lead"
   },
   "ind_now": {
@@ -201,9 +201,9 @@
    "last_date": "2026-12-28"
   },
   "overnight": {
-   "sha256": "907b4add06729533b82cb28fadda4877d8a2bc877a26eb9d20962f3cc049f78e",
-   "bytes": 1184233,
-   "last_date": "2026-12-24"
+   "sha256": "beca80c5a9874707f589a0bf4bc013b02aca68ac54b4ef92ebd77876889642a7",
+   "bytes": 1184691,
+   "last_date": "2026-12-28"
   },
   "overnight_stats": {
    "sha256": "4263fb63b2236639d5c9330c0a64ef4b4d693d362eb9ea49c8422b2fc2b30791",
