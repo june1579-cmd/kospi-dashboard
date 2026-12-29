@@ -8,6 +8,7 @@
   invq    외국인·기관·개인 하루 순매수·매수·매도 수량(한국투자 FHKST01010900, 한 번 호출) → daily/invq.csv
   gap     실시간 기록이 빈 구간을 한국투자 통합 1분봉으로(빈 구간이 있는 날만) → fill/날짜.json · d/날짜.json.gz 의 fill
   volcmp  시장별 1분봉 하루 합(KRX · 넥스트레이드) — 공식 거래량과 실시간 누적의 차이가 어디서 나는지 → daily/volcmp.csv
+  mkt     투자자별·프로그램 하루 순매수(통합·넥스트레이드 기준, 2025-03-04~) → daily/mkt.csv
   inv12   투자자 12구분 일별 순매수·매수+매도 금액(백만원)·시·고·저·종·거래량·거래대금(한국투자 FHPTJ04160001, 30거래일씩 거슬러 — 주는 데까지) → daily/inv12.csv
   short   공매도 일별 거래(수량·금액·비중, 한국투자 FHPST04830000 100거래일씩) + 잔고(저장소 data/short/balance, 있으면 short-history 사본) → daily/short.csv
   loan    대차(신규·상환·잔고·잔고 금액, 한국투자 HHPST074500C0) → daily/loan.csv · credit 신용(한국투자 FHPST04760000) → daily/credit.csv · prog 프로그램 일별(FHPPG04650201) → daily/prog.csv
@@ -201,6 +202,44 @@ def src_gap(k, sd):
             with gzip.GzipFile(dp, 'wb', mtime=0) as f_: f_.write(json.dumps(j, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
         res[d] = {'miss': old.get('miss'), 'added': old.get('added')}
     return res
+
+
+MKT_LO = '20250304'                                             # 넥스트레이드 개장일(그 전에는 KRX = 통합)
+
+
+def src_mkt(k, sd, backfill=False):
+    """투자자별·프로그램 하루 순매수 수량(주)을 **통합(UN)·넥스트레이드(NX)** 기준으로도 → daily/mkt.csv (2026-12-29).
+    inv12·invq·prog 는 KRX 만이다. 거래량은 통합으로 보여 주므로 같은 기준 값이 따로 있어야 한다(예: 12/28 프로그램 KRX +42.7만 ↔ 장중 통합 누적 −77.0만).
+    한국투자 종목별 투자자매매동향 일별(FHPTJ04160001)·종목별 프로그램 일별(FHPPG04650201), 시장 구분 UN·NX."""
+    T = Table(os.path.join(sd, 'daily', 'mkt.csv'), ['date', 'f_un', 'o_un', 'p_un', 'pg_un', 'v_un', 'f_nx', 'o_nx', 'p_nx', 'pg_nx', 'v_nx'])
+    have = [d for d in T.dates() if T.R[d].get('f_un') not in ('', None) and T.R[d].get('pg_un') not in ('', None)]; lo = MKT_LO if backfill or not have else d8(p8(have[-1].replace('-', '')) - timedelta(days=12)); calls = 0; got = {}
+    for m, s_ in (('UN', 'un'), ('NX', 'nx')):
+        for kind in ('inv', 'pg'):
+            cur = d8(now().date()); n0 = calls; days = 0
+            while calls - n0 < 40 and not over():
+                if kind == 'inv': r = k.get(Q + 'investor-trade-by-stock-daily', 'FHPTJ04160001', {'FID_COND_MRKT_DIV_CODE': m, 'FID_INPUT_ISCD': CODE, 'FID_INPUT_DATE_1': cur, 'FID_ORG_ADJ_PRC': '', 'FID_ETC_CLS_CODE': ''}, tries=3); rows = r.get('output2')
+                else: r = k.get(Q + 'program-trade-by-stock-daily', 'FHPPG04650201', {'FID_COND_MRKT_DIV_CODE': m, 'FID_INPUT_ISCD': CODE, 'FID_INPUT_DATE_1': cur}, tries=3); rows = r.get('output')
+                calls += 1; CALLS['kis'] += 1; rows = [x for x in rows or [] if isinstance(x, dict) and len(str(x.get('stck_bsop_date') or '')) == 8]
+                if not rows:
+                    if calls - n0 == 1: log(f'  {m} {kind}: 첫 호출에 줄 없음 {str(getattr(k, "last_err", ""))[:120]}'); cur = d8(p8(cur) - timedelta(days=1)); r = None
+                    if calls - n0 >= 2: break
+                    continue
+                for x in rows:
+                    d = iso(x['stck_bsop_date'])
+                    if x['stck_bsop_date'] < MKT_LO: continue
+                    v = {'f_' + s_: fnum(x.get('frgn_ntby_qty')), 'o_' + s_: fnum(x.get('orgn_ntby_qty')), 'p_' + s_: fnum(x.get('prsn_ntby_qty')), 'v_' + s_: fnum(x.get('acml_vol'))} if kind == 'inv' else {'pg_' + s_: fnum(x.get('whol_smtn_ntby_qty'))}
+                    if kind == 'inv' and not any(v[q + s_] for q in ('f_', 'o_', 'p_')): continue          # 아직 안 나온 날은 0 으로 온다
+                    got.setdefault(d, {}).update({a: b for a, b in v.items() if b is not None}); days += 1
+                mn = min(x['stck_bsop_date'] for x in rows)
+                if mn <= lo: break
+                nx = d8(p8(mn) - timedelta(days=1))
+                if nx >= cur: break
+                cur = nx
+            log(f'  {m} {"투자자" if kind == "inv" else "프로그램"}: 호출 {calls - n0} · 줄 {days}')
+    for d, v in got.items(): T.put(d, v)
+    T.drop_today(18); T.save()
+    for d in T.dates()[-6:]: log('   ', {a: b for a, b in T.R[d].items() if b != ''})
+    return {'days': len(T.R), 'calls': calls}
 
 
 def src_volcmp(k, sd):
@@ -741,6 +780,7 @@ def main():
              ('m1', lambda: src_m1hist(A.sd, A.backfill)),
              ('gap', lambda: src_gap(k, A.sd) if k else None),
              ('volcmp', lambda: src_volcmp(k, A.sd) if k else None),
+             ('mkt', lambda: src_mkt(k, A.sd, A.backfill) if k else None),
              ('sf', lambda: src_stkfut(A.sd, A.backfill, state)),
              ('sfk', lambda: src_stkfut_kis(k, A.sd, A.backfill, state) if k else None),
              ('dart', lambda: src_dart(A.sd, A.backfill)),
