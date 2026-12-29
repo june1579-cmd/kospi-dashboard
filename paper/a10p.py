@@ -5,6 +5,7 @@
 #   정의는 새로 만들지 않는다: 쉬기·늦게 들어가기·일찍 나오기 = a10r.CANDS, 조합·반대 계약 손절·체결 차례 = a10c.trade. 같은지는 계산할 때마다 a10c 의 18줄과 견줘 chk 에 적는다(다른 칸 0 이어야 함).
 #   보기 전용이다 — 어떤 조합을 골라도 장부·에이전트·판정에는 영향이 없다. 판정은 a10c 가 정해 둔 18줄만 한다.
 #   만드는 것: docs/paper/data/a10p.json. 12-28 부터의 날은 처음 적은 것을 그대로 둔다(뒤에 자료가 고쳐져도 a10c 의 날마다 기록과 같게).
+#   2026-12-29 연구 S-1229D: 10:09 결정(모든 시각을 9분 뒤로)의 같은 자료를 'b' 에 함께 담는다(build9 — 12-30 부터의 날은 처음 적은 그대로).
 from bisect import bisect_left, bisect_right
 import numpy as np
 from paper import agents as A
@@ -132,19 +133,38 @@ def pick(day, tg, c, tm=L.TM0):
     return ['거래', R.hm(t_ins(tm)[i]), o[0], '·'.join(nm for q, nm in hit if q == j) or '종가', o[2], o[3]]
 
 
+def cut_list(tm=L.TM0):
+    """창에 보일 반대 계약 손절 8개의 이름과 뜻(그 결정 시각의 것)"""
+    return {tg: [dict(nm='세 대상 공통' if i == 7 else C.CUT_NM[i], who=c['who'], txt=tm.txt(C.cut_txt(c)), x=c['x'], unit='분' if c['meas'] == 'run' else c['unit'], until=None if c['until'] == '끝까지' else tm.txt(c['until'])) for i, c in enumerate(CUTS[tg])] for tg in CUTS}
+
+
+def same18(days, a10c_doc, tm=L.TM0):
+    """a10c 의 정해 둔 18줄과 견줌 → (견준 칸, 다른 칸, 다른 것)"""
+    n = 0; diff = []
+    for q in (a10c_doc or {}).get('days') or []:
+        for tg, rows in q['r'].items():
+            if q['d'] not in days or tg not in days[q['d']]['t']: continue
+            for k, z in enumerate(rows):
+                n += 1; y = pick(days[q['d']], tg, C.ROWS[tg][k], tm)
+                if y != list(z): diff.append(f"{q['d']} {tg} {k + 1}: {y} ≠ {z}")
+    return n, len(diff), diff
+
+
+def build9(X, dates, prev=None, c9=None):
+    """10:09 결정의 같은 자료(a10p.json 의 b). prev = 앞 계산의 b, c9 = a10c.build9 의 결과"""
+    old = {d: v for d, v in ((prev or {}).get('days') or {}).items() if d >= C.FWD9}; days = {}; tm = L.TM9
+    for d in [x for x in dates if x >= A.A10_FROM][-KEEP:]:
+        r = old.get(d) or one_day(X, d, tm)
+        if r is not None: days[d] = r
+    n, bad, diff = same18(days, c9, tm); return dict(tm=R.hm(L.hms(tm.sig)), ck=tm.ck, fwd_from=C.FWD9, tin=[R.hm(t) for t in t_ins(tm)], txt={k: tm.txt(v) for k, v in C.TXT.items()}, cuts=cut_list(tm), chk=dict(n=n, diff=bad), days=days), diff
+
+
 def build(X, dates, now, prev=None, a10c_doc=None):
     """a10p.json 의 내용. prev = 앞 계산의 a10p.json(12-28 부터의 날은 거기 적힌 것을 그대로 쓴다)"""
     old = {d: v for d, v in ((prev or {}).get('days') or {}).items() if d >= C.FWD} if (prev or {}).get('ver') == VER else {}; days = {}
     for d in [x for x in dates if x >= A.A10_FROM][-KEEP:]:
         r = old.get(d) if '나5' in ((old.get(d) or {}).get('c') or {}) else one_day(X, d)      # 10:15 조건(S-1229C)이 없던 때 적은 날은 한 번 다시 만든다 — 정해 둔 18줄과 같은지는 아래에서 견줌
         if r is not None: days[d] = r
-    n = bad = 0; diff = []                                 # a10c 의 정해 둔 18줄과 견줌
-    for q in (a10c_doc or {}).get('days') or []:
-        for tg, rows in q['r'].items():
-            if q['d'] not in days or tg not in days[q['d']]['t']: continue
-            for k, z in enumerate(rows):
-                n += 1; y = pick(days[q['d']], tg, C.ROWS[tg][k])
-                if y != list(z): bad += 1; diff.append(f"{q['d']} {tg} {k + 1}: {y} ≠ {z}")
-    cuts = {tg: [dict(nm='세 대상 공통' if i == 7 else C.CUT_NM[i], who=c['who'], txt=C.cut_txt(c), x=c['x'], unit='분' if c['meas'] == 'run' else c['unit'], until=None if c['until'] == '끝까지' else c['until']) for i, c in enumerate(CUTS[tg])] for tg in CUTS}
+    n, bad, diff = same18(days, a10c_doc); cuts = cut_list()
     doc = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), ver=VER, fwd_from=C.FWD, tin=[R.hm(t) for t in T_INS], sizes=dict(pull=L.PULL, back=L.BACK, stop=STOPS), txt=C.TXT, combos=C.COMBOS, adds={tg: [dict(id=k, c=Y.plus(tg, k)) for k in Y.IDS] for tg in C.COMBOS}, cuts=cuts, chk=dict(n=n, diff=bad), days=days)
     return doc, diff

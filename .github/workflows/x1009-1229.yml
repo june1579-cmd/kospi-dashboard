@@ -1,7 +1,7 @@
 # 연구 S-1229D(10:09 결정에도 1위 조합·다섯 조건·손실 회피 조합을 적용) — 읽기만. 비밀값 없음 · 저장소에 아무것도 올리지 않음(결과는 실행 결과물로만)
 name: x1009-1229
 on:
-  push: {branches: ['paper-1009d-1229'], paths: ['paper/research/x1009_1229.py', '.github/workflows/x1009-1229.yml', 'paper/a10*.py']}
+  push: {branches: ['paper-1009d-1229'], paths: ['paper/research/x1009_1229.py', '.github/workflows/x1009-1229.yml']}
 permissions: {contents: read}
 concurrency: {group: 'x1009-1229', cancel-in-progress: true}
 jobs:

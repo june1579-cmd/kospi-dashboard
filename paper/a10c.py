@@ -7,7 +7,8 @@
 #   차례: 쉬기 조건이 하나라도 걸리면 쉼 → 늦게 들어가기 조건을 모두 지키면 가장 늦은 시각에, 아니면 쉼 → 들어간 뒤 먼저 걸린 것으로 나옴. 손익·고점은 실제로 들어간 값부터, 수급의 기준은 10시부터 재고, 들어간 뒤의 신호만 본다.
 #   아는 시각: 수급은 그 분이 끝난 뒤의 값(180초 안) → 다음 다음 봉 시가에 한 칸 불리하게 나온다. 손절 %는 봉 안에서 그 값에 닿으면 그 값(이미 넘어 시작했으면 시가)에 한 칸 불리하게.
 #   2026-12-29 연구 S-1229C(사용자 요청 "10:15에 외국인 누적이 10시보다 반대쪽 …"): 조건 나5(10:15 외국인 반대면 10:16 에 나옴) · 늦5(반대가 아닐 때만 10:16 에 들어감)를 셀 수 있게 더함 — 정해 둔 조합·순위·판정은 그대로이고, 1위 조합에 하나씩 더한 기록은 paper/a10y.py 가 맡는다.
-#   만드는 것: docs/paper/data/a10r.json 의 combo · paper/state/a10c.json(12-28 부터의 날마다 기록 — 한 번 적으면 고치지 않음).
+#   2026-12-29 연구 S-1229D(사용자 요청 "10:09 으로도 비교 분석"): 같은 18줄을 10:09 결정(모든 시각을 9분 뒤로)으로도 날마다 적는다 — a10r.json 의 combo9(build9). 10:00 쪽 정의·기록은 그대로.
+#   만드는 것: docs/paper/data/a10r.json 의 combo · combo9 · paper/state/a10c.json(12-28 부터의 날마다 기록 — 한 번 적으면 고치지 않음).
 from bisect import bisect_left, bisect_right
 import numpy as np
 from paper import agents as A
@@ -17,6 +18,7 @@ from paper.after10 import TG, _cost, _won
 from paper.core import simulate
 
 FWD = '2026-12-28'                                         # 앞으로 쌓이는 날의 첫날
+FWD9 = '2026-12-30'                                        # 10:09 결정으로 셈한 기록의 첫날(S-1229D — 정의를 적은 다음 거래일)
 KEEP = 60                                                  # 웹판에 날짜별로 보일 최근 날 수
 END, hm, r4 = R.END, R.hm, R.r4
 UNTIL = {'10:30': 629, '11:00': 659, '12:00': 719, '끝까지': L.M_END}                       # 이 분까지의 신호만 봄
@@ -241,29 +243,37 @@ def score(days, ds, tg, k):
     a.update(chg=sum(1 for g, z in q if z[4] is None or abs(z[4] - g[0]) > 1e-9), dl=r4((a['lsum'] or 0) - (b['lsum'] or 0)), ds=r4((a['sum'] or 0) - (b['sum'] or 0)), base=b); return a
 
 
-def build(X, dates, now, state=None):
-    """(웹판 자료, 새 기록). 12-28 부터의 날은 처음 계산한 기록을 그대로 둔다(뒤에 자료가 고쳐져도 안 바뀜)."""
+def build(X, dates, now, state=None, tm=L.TM0, fwd=FWD):
+    """(웹판 자료, 새 기록). 12-28 부터의 날은 처음 계산한 기록을 그대로 둔다(뒤에 자료가 고쳐져도 안 바뀜). tm · fwd = 결정 시각 묶음과 앞으로의 기록이 시작된 날(비우면 10:00 · 12-28)"""
     state = dict(state or {}); frozen = dict(state.get('days') or {}); days = {}; redo = 0; stamp = now.strftime('%Y-%m-%d %H:%M')
     for d in [x for x in dates if x >= A.A10_FROM]:
-        r = one_day(X, d)
-        if d >= FWD and d in frozen:
+        r = one_day(X, d, tm)
+        if d >= fwd and d in frozen:
             if r is None or r['b'] != frozen[d]['b'] or r['r'] != frozen[d]['r']: redo += 1
             r = {k: v for k, v in frozen[d].items() if k != 'at'}
-        elif r is not None and d >= FWD: frozen[d] = dict(r, at=stamp)
+        elif r is not None and d >= fwd: frozen[d] = dict(r, at=stamp)
         if r is not None: days[d] = r
-    past, fwd = [d for d in sorted(days) if d < FWD], [d for d in sorted(days) if d >= FWD]; tgs = {}
+    past, aft = [d for d in sorted(days) if d < fwd], [d for d in sorted(days) if d >= fwd]; tgs = {}
     for tg, *_ in TG:
         rows = []
         for k, c in enumerate(ROWS[tg]):
-            kind = 'combo' if k < 10 else 'cut' if k < 17 else 'common'; f = score(days, fwd, tg, k)
+            kind = 'combo' if k < 10 else 'cut' if k < 17 else 'common'; f = score(days, aft, tg, k)
             it = dict(k=k, kind=kind, past=score(days, past, tg, k), fwd=f, verdict=R.verdict(f))
-            if kind == 'combo': it.update(rank=k + 1, parts=[list(p) for p in parts(c, tg)])
-            else: q = c['cut'] if kind == 'common' else CUTS[tg][c['cut']]; it.update(who='세 대상 공통' if kind == 'common' else CUT_NM[k - 10], txt=cut_txt(q))
+            if kind == 'combo': it.update(rank=k + 1, parts=[[tm.txt(z) for z in p] for p in parts(c, tg)])
+            else: q = c['cut'] if kind == 'common' else CUTS[tg][c['cut']]; it.update(who='세 대상 공통' if kind == 'common' else CUT_NM[k - 10], txt=tm.txt(cut_txt(q)))
             rows.append(it)
-        tgs[tg] = dict(base=dict(past=R.stat([days[d]['b'].get(tg) for d in past]), fwd=R.stat([days[d]['b'].get(tg) for d in fwd])), rows=rows, study=STUDY['tg'][tg])
-    doc = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), study=dict(id=STUDY['id'], stops=STUDY['stops'], combos=STUDY['combos']), fwd_from=FWD, need=dict(chg=R.NEED_CHG, n=R.NEED_N), n=dict(past=len(past), fwd=len(fwd)), past=[past[0], past[-1]] if past else None, tg=tgs,
-               days=[dict(d=d, live=int(d >= FWD), side=days[d]['side'], b=days[d]['b'], r=days[d]['r']) for d in sorted(days)[-KEEP:]], redo=redo)
+        tgs[tg] = dict(base=dict(past=R.stat([days[d]['b'].get(tg) for d in past]), fwd=R.stat([days[d]['b'].get(tg) for d in aft])), rows=rows, study=STUDY['tg'][tg])
+    doc = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), study=dict(id=STUDY['id'], stops=STUDY['stops'], combos=STUDY['combos']), fwd_from=fwd, need=dict(chg=R.NEED_CHG, n=R.NEED_N), n=dict(past=len(past), fwd=len(aft)), past=[past[0], past[-1]] if past else None, tg=tgs,
+               days=[dict(d=d, live=int(d >= fwd), side=days[d]['side'], b=days[d]['b'], r=days[d]['r']) for d in sorted(days)[-KEEP:]], redo=redo)
     return doc, dict(study='S-1227M', note='선물 10:00 손실 회피법 조합·반대 계약 손절의 날마다 기록 — 한 번 적으면 고치지 않음(paper/a10c.py)', days=frozen)
+
+
+def build9(X, dates, now, prev=None):
+    """10:09 결정의 같은 18줄(a10r.json 의 combo9, 연구 S-1229D). prev = 앞 계산의 combo9 — 12-30 부터의 날은 거기 적힌 것을 그대로 쓴다(따로 상태 파일 없음)"""
+    old = {q['d']: {k: v for k, v in q.items() if k not in ('d', 'live')} for q in (prev or {}).get('days') or [] if q['d'] >= FWD9}
+    doc, _ = build(X, dates, now, dict(days=old), L.TM9, FWD9); doc['study'] = dict(id='S-1229D'); doc['tm'] = R.hm(L.hms(L.T_SIG9))
+    for t in doc['tg'].values(): t.pop('study', None)      # 우연의 정도는 10:00 으로 고를 때 셈한 것이라 넣지 않는다(두 시각의 순위는 a10r.json 의 cross)
+    return doc
 
 
 def summary(doc):

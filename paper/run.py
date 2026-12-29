@@ -674,6 +674,18 @@ def main():
         for ln_ in a10p_diff[:5]: print('  다름', ln_, flush=True)
     except Exception as e:
         a10p_doc = None; print('10시 조합 고르기 자료 건너뜀(화면에는 앞 계산을 그대로 둠):', repr(e)[:300], flush=True)
+    was_r, was_p = jload(os.path.join(a_.out, 'a10r.json'), {}) or {}, (jload(os.path.join(a_.out, 'a10p.json'), {}) or {}).get('b')
+    try:                                                     # 10:09 결정(모든 시각을 9분 뒤로)의 같은 기록 — 조합 18줄 · 1위 조합 + 조건 · 조합 고르기 자료(연구 S-1229D, 2026-12-29 사용자 요청 "10:09 으로도 비교 분석"). 10:00 것을 모두 만든 뒤에 따로 셈하므로 여기서 틀려도 위 것들은 그대로 간다
+        from paper import a10c, a10p, a10y
+        c9_, y9_ = a10c.build9(X, dates, now, was_r.get('combo9')), a10y.build9(X, dates, now, was_r.get('add9')); p9_, d9_ = a10p.build9(X, dates, was_p, c9_)
+        if a10r_doc is not None: a10r_doc.update(combo9=c9_, add9=y9_, cross=a10y.cross())
+        if a10p_doc is not None: a10p_doc['b'] = p9_
+        print(f"10:09 조합 기록: {len(p9_['days'])}일 · 기록 모듈과 견준 칸 {p9_['chk']['n']} · 다른 칸 {p9_['chk']['diff']} · 다시 계산하면 달라지는 날 {c9_['redo']} / {y9_['redo']}", flush=True)
+        for ln_ in a10y.summary(y9_) + ['  다름 ' + q for q in d9_[:5]]: print(ln_, flush=True)
+    except Exception as e:
+        if a10r_doc is not None: a10r_doc.update({k: was_r[k] for k in ('combo9', 'add9', 'cross') if was_r.get(k)})
+        if a10p_doc is not None and was_p: a10p_doc['b'] = was_p
+        print('10:09 조합 기록 건너뜀(화면에는 앞 계산을 그대로 둠):', repr(e)[:300], flush=True)
     def a10p_save(folder, tail=''):
         if a10p_doc is not None: json.dump(a10p_doc, open(os.path.join(folder, f'a10p{tail}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     def a10r_save(folder, tail='', st=None):

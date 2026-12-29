@@ -138,19 +138,25 @@ def judge(X, d):
     s = 1 if v0 > 0 else -1; o = P.one_day(X, d)
     if o is None: return None
     f9, sb9 = A.a10_flow(X, d, L.T_SIG9); v9 = L.sig_at(f9[0], f9[1], L.T_SIG9, L.STALE_SUB if sb9 else L.STALE_SIG) if f9 is not None and len(f9[0]) else None
-    return dict(d=d, s=s, v0=int(round(v0)), sub=int(bool(sub)), c=o['c'], J=C.Judge(R.Dy(X, d, s, fl), sub), b=dict(v0=None if v9 is None else int(round(v9)), s=0 if not v9 else 1 if v9 > 0 else -1, sub=int(bool(sb9)), fl=f9))
+    b = dict(v0=None if v9 is None else int(round(v9)), s=0 if not v9 else 1 if v9 > 0 else -1, sub=int(bool(sb9)), fl=f9)
+    if b['s']:                                             # 10:09 결정의 그날 조건(연구 S-1229D) — 못 만들면 그날은 나오는 법 셋만
+        try: q = P.one_day(X, d, L.TM9); b.update(c=q['c'], J=C.Judge(R.Dy(X, d, b['s'], f9, L.TM9), sb9)) if q else None
+        except Exception as e: print(f'::warning::{d} 10:09 조건을 만들지 못함 —', repr(e)[:200], flush=True)
+    return dict(d=d, s=s, v0=int(round(v0)), sub=int(bool(sub)), c=o['c'], J=C.Judge(R.Dy(X, d, s, fl), sub), b=b)
 
 
 def entry9(j, bars, key, meta):
-    """10:09 에 정했을 때의 종목 하나 · 하루: None 쉼(신호 없음 · 매도 신호인 날의 주식·ETF) · 0 값 없음 · 아니면 entry_at 의 자료"""
+    """10:09 에 정했을 때의 종목 하나 · 하루: None 쉼(신호 없음 · 매도 신호인 날의 주식·ETF) · 0 값 없음 · 아니면 들어가는 시각 넷의 자료(10:10 · 10:15 · 10:20 · 10:25, 쓰일 수 없는 시각은 None)"""
     b, q = j['b'], meta[key]; s, g = b['s'], q['g']
     if not s or not trades(g, s): return None
-    gg = 'inv' if g == 'inv' and s < 0 else 'etf' if g == 'inv' else g; day = bars.day(codes_of(key, meta, s), gg)
+    gg = 'inv' if g == 'inv' and s < 0 else 'etf' if g == 'inv' else g
+    if b.get('J') is not None: return entries(j, bars, codes_of(key, meta, s), gg, L.TM9) or 0
+    day = bars.day(codes_of(key, meta, s), gg)
     e = None if day is None else entry_at(day, b['fl'], b['sub'], L.T_SIG9, s, 1 if g == 'inv' else s, TGT[gg], 10 if g == 'sf' else 1)
     if e is None: return 0
     if g != 'sf':
         for z in e['e']: z[3] = int(round(z[2] * 10000))
-    return e
+    return [e, None, None, None]
 
 
 def need(c, i):
@@ -158,12 +164,13 @@ def need(c, i):
     return i == 0 or any(c[k][0] != 0 for k, n in P.NO.items() if n == i)
 
 
-def entries(J, bars, code, g, unit_won=True):
-    """종목 하나의 그날 자료: 들어가는 시각 넷의 entry(쓰일 수 없는 시각은 None). 주식·ETF 의 금액 = 100만원어치, 주식선물 = 1계약(10주)"""
+def entries(J, bars, code, g, tm=L.TM0):
+    """종목 하나의 그날 자료: 들어가는 시각 넷의 entry(쓰일 수 없는 시각은 None). 주식·ETF 의 금액 = 100만원어치, 주식선물 = 1계약(10주). tm = 결정 시각 묶음(비우면 10:00)"""
     b = bars.day(code, g)
     if b is None: return None
+    if tm is not L.TM0: J = J['b']
     tg = TGT[g]; j = J['J']; keep = j.D.days[tg]; j.D.days[tg] = b
-    try: t = [P.entry(j, tg, 10 if g == 'sf' else 1, q, **({'ps': 1} if g == 'inv' else {})) if need(J['c'], i) else None for i, q in enumerate(P.T_INS)]
+    try: t = [P.entry(j, tg, 10 if g == 'sf' else 1, q, **({'ps': 1} if g == 'inv' else {})) if need(J['c'], i) else None for i, q in enumerate(P.t_ins(tm))]
     finally: j.D.days[tg] = keep
     if t[0] is None: return None
     if g != 'sf':
@@ -266,14 +273,15 @@ def main():
     for k, v in pairs.items(): meta['inv_' + k] = dict(g='inv', code=k, inv=v['inv'], nm=v['nm'], nml=v['nml'], nmi=v['nmi'], mk='ETF', fr=v['fr'], yr=v.get('yr'))
     os.makedirs(os.path.join(a.out, 'top'), exist_ok=True); use = DS[-KEEP:]; TOP = {}; redo = 0
     for key, q in meta.items():
-        f = os.path.join(a.out, 'top', key + '.json'); was = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}; was = was.get('d') or {} if was.get('ver') == VER else {}; D = {}; row = []; row9 = []
+        f = os.path.join(a.out, 'top', key + '.json'); was = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}; was = was.get('d') or {} if was.get('ver') == VER else {}; D = {}; row = []; row9 = []; late9 = []
         for j in JD:
             d, s, g = j['d'], j['s'], q['g']
             if d not in use: continue
-            e9 = was[d]['b'] if d >= FWD9 and 'b' in was.get(d, {}) else entry9(j, BD[d], key, meta); row9.append(e9 if not e9 else pack([e9])[0])
+            w9 = was.get(d, {}) if d >= FWD9 and 'b' in was.get(d, {}) else None      # 12-29 부터는 처음 적은 것 그대로(b = 10:10 에 들어간 것, bt = 늦게 들어가는 세 시각)
+            t9 = entry9(j, BD[d], key, meta) if w9 is None else w9['b'] and [w9['b']] + (w9.get('bt') or [None] * 3); e9 = t9[0] if t9 else t9; row9.append(e9 if not e9 else pack([e9])[0]); late9.append(pack(t9[1:]) if t9 and any(t9[1:]) else 0)
             if not trades(g, s):                           # 10:00 은 쉰 날 — 10:09 에 거래했으면 그 자료만 적는다
                 row.append(None)
-                if e9: D[d] = dict(t=None, **closes(BD[d], codes_of(key, meta, j['b']['s'])), src=BD[d].src[BD[d].i[codes_of(key, meta, j['b']['s'])]], b=e9)
+                if e9: D[d] = dict(t=None, **closes(BD[d], codes_of(key, meta, j['b']['s'])), src=BD[d].src[BD[d].i[codes_of(key, meta, j['b']['s'])]], b=e9, bt=t9[1:])
                 continue
             c = codes_of(key, meta, s); cb = codes_of(key, meta, j['b']['s'] or s); t = entries(j, BD[d], c, 'inv' if g == 'inv' and s < 0 else 'etf' if g == 'inv' else g)
             if d >= FWD and d in was:                      # 처음 적은 것을 그대로(다시 계산해 달라졌으면 수만 센다)
@@ -285,14 +293,15 @@ def main():
             elif t is None: row.append(0); continue        # 값이 없는 날(확인 불가)
             else: D[d] = dict(t=t, n5=1, **closes(BD[d], c), src=BD[d].src[BD[d].i[c]])
             D[d]['b'] = e9
+            if t9: D[d]['bt'] = t9[1:]
             if cb != c and e9: D[d]['cb'] = {k: v for k, v in closes(BD[d], cb).items()}      # 짝: 두 시각의 방향이 달라 산 ETF 가 다르면 그 ETF 의 1분 종가도
             row.append(pack(D[d]['t']))
-        TOP[key] = dict({k: v for k, v in q.items() if v is not None}, p=row, q=row9); json.dump(dict(ver=VER, k=key, **{k: q[k] for k in ('g', 'code', 'nm') if k in q}, d=D), open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+        TOP[key] = dict({k: v for k, v in q.items() if v is not None}, p=row, q=row9, q2=late9); json.dump(dict(ver=VER, k=key, **{k: q[k] for k in ('g', 'code', 'nm') if k in q}, d=D), open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     for f in glob.glob(os.path.join(a.out, 'top', '*.json')):      # 새 10위에서 빠진 종목의 파일은 비워 둔다(지우지 않음 — 화면은 표에 있는 것만 읽음)
         k = os.path.basename(f)[:-5]
         if k not in meta and os.path.getsize(f) > 200: json.dump(dict(ver=VER, k=k, d={}, out=DS[-1]), open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     json.dump(nets, open(npath, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
-    doc = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), ver=VER, study='S-1228A', pick=[N['pick'][0], N['pick'][1]], fwd=FWD, last=DS[-1], days=use, side=[j['s'] for j in JD if j['d'] in use], b=dict(tm='10:09', tin='10:10', fwd=FWD9, side=[j['b']['s'] for j in JD if j['d'] in use], v0=[j['b']['v0'] for j in JD if j['d'] in use], sub=[j['d'] for j in JD if j['b']['sub'] and j['d'] in use]), v0=[j['v0'] for j in JD if j['d'] in use], c={j['d']: j['c'] for j in JD if j['d'] in use}, ck=CK, tin=[R.hm(t) for t in P.T_INS], b36=B36,
+    doc = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), ver=VER, study='S-1228A', pick=[N['pick'][0], N['pick'][1]], fwd=FWD, last=DS[-1], days=use, side=[j['s'] for j in JD if j['d'] in use], b=dict(tm='10:09', tin='10:10', fwd=FWD9, side=[j['b']['s'] for j in JD if j['d'] in use], v0=[j['b']['v0'] for j in JD if j['d'] in use], sub=[j['d'] for j in JD if j['b']['sub'] and j['d'] in use], tins=[R.hm(t) for t in P.t_ins(L.TM9)], c={j['d']: j['b'].get('c') for j in JD if j['d'] in use}), v0=[j['v0'] for j in JD if j['d'] in use], c={j['d']: j['c'] for j in JD if j['d'] in use}, ck=CK, tin=[R.hm(t) for t in P.T_INS], b36=B36,
                g=[dict(id=g, nm=NM[g], unit=UNIT[g], tg=TGT[g], both=int(g in ('sf', 'inv')), n=cnt.get(g), min=None if g == 'inv' else N['min'][g], fix=[f'{g}_{c}' for c in (fix[g] if g != 'inv' else pairs)], new=[f'{g}_{c}' for c in new.get(g, [])], new9=[f'{g}_{c}' for c in new9.get(g, [])]) for g in ('sf', 'st', 'etf', 'inv')], names=TOP, redo=redo)
     json.dump(doc, open(os.path.join(a.out, 'top.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     say('끝 — 날', len(DS), '· 종목', len(meta), '· 표 자료', os.path.getsize(os.path.join(a.out, 'top.json')) // 1024, 'KB · 종목 자료', sum(os.path.getsize(p) for p in glob.glob(os.path.join(a.out, 'top', '*.json'))) // 1024, 'KB · 다시 계산하면 달라지는 날', redo)
