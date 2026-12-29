@@ -1,12 +1,6 @@
 {
  "open": [
   {
-   "key": "run:paper-live",
-   "label": "모의투자 연구소 오늘 선물 실시간",
-   "text": "모의투자 연구소 오늘 선물 실시간 시간 제한에 걸려 끊김(12/29 10:52) · 실행 번호 52412052512",
-   "since": "2026-12-29 15:24"
-  },
-  {
    "key": "evolve:shape-all|빈 목록|docs/lead/data/last.json",
    "label": "조용한 고장 · shape-all",
    "text": "docs/lead/data/last.json: 빈 목록 — 늘 차 있던 목록 tick.rank — 확인·처리 순서는 REPAIR_AGENT.md 2단계(ops/evolve/out/found.json)",
