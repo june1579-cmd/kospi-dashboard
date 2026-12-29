@@ -149,6 +149,17 @@ def log(res, board):
     except Exception as e: print('예측 그래프 다시 그리기 실패(판 계산에는 영향 없음)', type(e).__name__, str(e)[:80], flush=True)
 
 
+def fut_close(day):
+    """그날 선물 종가(15:45 동시호가)를 실시간 중계의 마지막 글에서 읽는다 — 한국투자 조회 없음. 못 읽거나 그날 것이 아니면 None.
+    2026-12-29: 확정 자료가 오기 전의 16:20판은 15:53 자동 갱신의 선물 값을 전날 종가로 썼는데, 그것은 동시호가 전 값이라 조금 달랐다(12/29 801.40 — 종가 802.45, 12/28 778.90 — 778.70)"""
+    try:
+        import urllib.request
+        m = json.loads(urllib.request.urlopen(urllib.request.Request('https://kospi-rt-relay.june1579.workers.dev/last', headers={'User-Agent': 'reach-eve'}), timeout=8).read()) or {}
+        f = (m.get('px') or {}).get('F') or {}; d = time.strftime('%Y-%m-%d', time.gmtime(m.get('ts', 0) / 1000 + 32400)); t = str(f.get('t') or '')
+        return float(f['p']) if d == day and len(t) == 6 and '154500' <= t < '160000' and f.get('p') else None
+    except Exception as e: print('선물 종가를 중계에서 못 읽음 — 예비 자료 그대로:', type(e).__name__, flush=True); return None
+
+
 def run_eve(wait=0, deriv=None):
     """16:20판: 오늘 장 마감 직후 알 수 있는 값(오늘 종가·고가·저가·변동성)만으로 다음 거래일 도달 확률"""
     _k = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
@@ -167,6 +178,9 @@ def run_eve(wait=0, deriv=None):
         print(f'오늘 코스피200 자료 기다림 (마지막 {last})', flush=True); time.sleep(120)
         # 2026-12-27: 앞 단계(model.py)가 학습값 파일을 바꿔 둔 채라 받기가 늘 거절됨("You have unstaged changes" — 12/25 24번) → 자료가 와도 못 보고 25분 뒤 어제 자료로 계산할 뻔. 아래 06:50판 기다리기와 같은 꼴로 치워 두고 받음
         subprocess.run(['git', 'stash', '-q'], cwd=ROOT); subprocess.run(['git', 'pull', '-q', '--rebase'], cwd=ROOT); subprocess.run(['git', 'stash', 'pop', '-q'], cwd=ROOT)
+    fx = fut_close(last) if last == today.isoformat() else None
+    if fx and pd.notna(D.at[last, 'fc']) and 0 < abs(fx / D.at[last, 'fc'] - 1) < 0.02:       # 2% 넘게 다르면 다른 월물이거나 잘못 읽은 값 — 쓰지 않음
+        was = D.at[last, 'fc']; D = load(deriv, fc={last: fx}); print(f'선물 종가 {was} → {D.at[last, "fc"]}(15:45 동시호가)', flush=True)
     for_date = next_trading(date.fromisoformat(last), hol); st = []
     if last < today.isoformat() and today.weekday() < 5 and today.isoformat() not in hol: st.append(f'오늘({today}) 장 자료가 아직 없어 {last} 자료로 계산')
     P = params(); row = D.iloc[[-1]].copy(); lad = ladders(row, P, 'eve')

@@ -22,7 +22,7 @@ def overnight(kd, U, C):
     out = np.full(len(kd), np.nan); ok = (hi > lo) & (lo >= 1); out[ok] = 100 * (C[hi[ok] - 1] / C[lo[ok] - 1] - 1); return out
 
 
-def load(DV):
+def load(DV, fc=None):
     k = pd.read_csv(os.path.join(DV, 'k200_long.csv'), encoding='utf-8-sig'); k['date'] = k['날짜'].astype(str).str[:10]
     k = k.drop_duplicates('date', keep='last').set_index('date').sort_index()
     D = pd.DataFrame({'o': num(k['시가']), 'h': num(k['고가']), 'l': num(k['저가']), 'c': num(k['종가'])}, index=k.index)
@@ -47,6 +47,8 @@ def load(DV):
     if os.path.exists(ks):                                                     # KIS 로 받은 그날 선물 종가(같은 월물)
         kk = pd.read_csv(ks).drop_duplicates('date', keep='last').set_index('date')
         if 'fc' in kk: D['fc'] = D['fc'].fillna(pd.to_numeric(kk['fc'], errors='coerce').reindex(D.index))
+    for d, x in (fc or {}).items():                                            # 2026-12-29: 부른 쪽이 준 그날 선물 종가(15:45 동시호가) — 확정 자료가 아직 없는 날만. 아래 예비 자료는 저녁 8시 반까지 동시호가 전 값이다
+        if d in D.index and pd.isna(D.at[d, 'fc']): D.at[d, 'fc'] = float(x)
     fdp = os.path.join(ROOT, 'out', 'fut_daily.csv')                                            # 선물 종가 예비(코스피 대시보드 수집)
     if os.path.exists(fdp):
         fdd = pd.read_csv(fdp).drop_duplicates('date', keep='last').set_index('date')['price']; D['fc'] = D['fc'].fillna(fdd.reindex(D.index))
