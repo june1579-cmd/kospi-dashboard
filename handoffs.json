@@ -420,6 +420,32 @@
     "why": "고친 뒤 -f date=지난 날짜 로 lab-ledger 를 부르면 promoted.json 의 days 가 늘지 않는지"
    },
    "note": "needs_approval — lab/promote.py 는 사용자만 고치는 잠금 파일. 2026-12-28 총괄(Opus 5.5)"
+  },
+  {
+   "id": "U-1229-5",
+   "date": "2026-12-29",
+   "to": "운영 대기열",
+   "kind": "수집",
+   "board": "reach",
+   "title": "실시간 체결 접속(reach/rt.py)이 마감 단일가 10분에 날마다 12번 다시 붙음 · 1/4 10:00 개장에는 아침 내내 되풀이 — 가지 lab/20261229-rt-live-window 합치기(사용자 결정, 1/4 전)",
+   "measure": {
+    "type": "none",
+    "why": "intraday-flow 오후 실행 로그의 '안 옴 — 다시 연결' 줄 수(지금 날마다 12)가 15:35 뒤 0 인지 · 1/4 오전 주식선물 원자료 파일이 있는지"
+   },
+   "note": "needs_approval — 수집기 자동 교체가 아직 없어 승인 요청. 2026-12-29 총괄(Opus 5.6)"
+  },
+  {
+   "id": "U-1229-6",
+   "date": "2026-12-29",
+   "to": "운영 대기열",
+   "kind": "채점 기록",
+   "board": "stockpat",
+   "title": "종목 패턴 확정 장부가 대상에서 빠진 종목의 예측(1거래일 265/10,099건)을 채점에서 뺌 — KRX 공식 종가로 마저 채점(사용자 결정)",
+   "measure": {
+    "type": "none",
+    "why": "고친 저녁 ledger.summary 의 건수가 장부에서 결과가 난 줄 수와 같고, 다음 날 지난 날짜 건수가 줄지 않는지"
+   },
+   "note": "needs_approval — 채점 방식 변경. 2026-12-29 총괄(Opus 5.6)"
   }
  ]
 }
