@@ -22,13 +22,18 @@ def fnum(v):
     except (TypeError, ValueError): return None
 
 
+COLS = ['frgn_ntby_qty', 'orgn_ntby_qty', 'prsn_ntby_qty', 'acml_vol', 'scrt_ntby_qty', 'ivtr_ntby_qty', 'pe_fund_ntby_vol', 'bank_ntby_qty', 'insu_ntby_qty', 'mrbn_ntby_qty', 'fund_ntby_qty', 'etc_corp_ntby_vol']      # 외국인·기관·개인·거래량 · 기관 세부(금융투자·투신·사모·은행·보험·종금·연기금) · 기타법인
+
+
 def run(k, sd, log=print, limit=200):
-    today = now().strftime('%Y-%m-%d'); es = {}
+    today = now().strftime('%Y-%m-%d'); es = {}; p = os.path.join(sd, 'basis', today + '.json')
+    try: es = json.load(open(p, encoding='utf-8'))['es']                                                 # 낮에 적어 둔 14:30 가집계(중계는 다음 날 아침 바뀜)
+    except (OSError, ValueError, KeyError): pass
     try:
         t = last('spat')['tick']
         if t.get('date') == today:
-            for c, p, f, o in zip(t['c'], t['p'], t['f'], t['o']):
-                if p and f is not None and o is not None: es[c] = [round(f * 1e8 / p), round(o * 1e8 / p), p, 'spat']          # 억원 → 주(그때 현재가로 나눔)
+            for c, px, f, o in zip(t['c'], t['p'], t['f'], t['o']):
+                if px and f is not None and o is not None and c not in es: es[c] = [round(f * 1e8 / px), round(o * 1e8 / px), px, 'spat']          # 억원 → 주(그때 현재가로 나눔)
     except Exception as e: log('  종목 패턴 중계 못 읽음', type(e).__name__)
     try:
         q = last('watch')['q']
@@ -39,13 +44,14 @@ def run(k, sd, log=print, limit=200):
     except Exception as e: log('  관심 100칸 중계 못 읽음', type(e).__name__)
     if not es: log('  오늘 14:30 가집계가 중계에 없음'); return None
     fin = {}; calls = 0
+    late = now().hour >= 20                                                                             # 통합·넥스트레이드 확정은 밤에 나온다
     for c in list(es)[-limit:]:
-        for m in ('J', 'UN', 'NX'):
+        for m in ('J', 'UN', 'NX') if late else ('J',):
             r = k.get(Q + 'investor-trade-by-stock-daily', 'FHPTJ04160001', {'FID_COND_MRKT_DIV_CODE': m, 'FID_INPUT_ISCD': c, 'FID_INPUT_DATE_1': today.replace('-', ''), 'FID_ORG_ADJ_PRC': '', 'FID_ETC_CLS_CODE': ''}, tries=2); calls += 1
             for x in (r.get('output2') or [])[:6]:
                 if isinstance(x, dict) and x.get('stck_bsop_date'):
-                    fin.setdefault(c, {}).setdefault(x['stck_bsop_date'], {})[m] = [fnum(x.get(z)) for z in ('frgn_ntby_qty', 'orgn_ntby_qty', 'prsn_ntby_qty', 'acml_vol')]
-    p = os.path.join(sd, 'basis', today + '.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
-    json.dump({'date': today, 'at': now().strftime('%H:%M'), 'es': es, 'fin': fin}, open(p, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    d8 = today.replace('-', ''); n = {m: sum(1 for v in fin.values() if any((v.get(d8) or {}).get(m) or [])) for m in ('J', 'UN', 'NX')}
+                    fin.setdefault(c, {}).setdefault(x['stck_bsop_date'], {})[m] = [fnum(x.get(z)) for z in COLS]
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    json.dump({'date': today, 'at': now().strftime('%H:%M'), 'cols': COLS, 'es': es, 'fin': fin}, open(p, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    d8 = today.replace('-', ''); n = {m: sum(1 for v in fin.values() if any(((v.get(d8) or {}).get(m) or [])[:3])) for m in ('J', 'UN', 'NX')}
     log(f'  가집계 {len(es)}종목 · 호출 {calls} · 오늘 확정이 온 종목 {n}'); return {'es': len(es), 'calls': calls, 'today': n}
