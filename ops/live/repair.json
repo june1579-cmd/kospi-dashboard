@@ -1,1 +1,1 @@
-{"id": "repair", "name": "수리 에이전트", "state": "done", "run": "매일", "started": "2026-12-29 09:50", "ended": "2026-12-29 10:07", "model": "Opus 5.5", "note": "U-1229-1 끝남(06:50판 멈춤 07:30 감시) · 처리 1건 · 실패 0"}
+{"id": "repair", "name": "수리 에이전트", "state": "running", "run": "매일", "started": "2026-12-29 15:49", "ended": "", "model": "Opus 5.6", "note": "요청 2건 — paper-live 끊김(10:52) · lead/last.json 빈 목록 tick.rank"}
