@@ -285,6 +285,19 @@ def main():
     ev0 = np.array([d >= '2018-01-01' for d in dates]); pre = np.array([d < SPLIT for d in dates]); post = ~pre
     for s in S: s['b'] = to_bins(s['x'], s['kind'])
     res = {tk: {} for tk in tg}; pooled_now = {}; src_out = {s['id']: {} for s in S}
+    # 2026-12-29 U-1229-4(예측 검증단 J-1211-C1 관찰 · 그림자 값 p_fo 의 재료): 선물옵션 코스피200 아침 판(06:37 에 아는 값으로 낸 상승 확률 %)을 기준일 순서로 놓는다.
+    #   지난 날 = fo/data/backtest_k200.csv, 기준일(D0) = fo/data/pred_log.csv 의 그 기준일·다음 거래일 줄(없으면 빈칸 — 추정하지 않음). 판 목록 S 에는 넣지 않는다(본값 p 가 바뀌지 않게).
+    x_fo = np.full(n, np.nan)
+    try:
+        fb = rd(P('fo', 'data', 'backtest_k200.csv'))
+        if fb is not None: x_fo = pd.to_numeric(fb[fb.tkey == 'k200'].drop_duplicates('base_date', keep='last').set_index('base_date').p_up, errors='coerce').reindex(dates).to_numpy(float).copy()
+        if np.isnan(x_fo[-1]) and not a.asof:
+            fl_ = rd(P('fo', 'data', 'pred_log.csv'))
+            if fl_ is not None:
+                v_ = pd.to_numeric(fl_[(fl_.tkey == 'k200') & (fl_.base_date == D0) & (fl_.target == fut_days[0])].p_up, errors='coerce').dropna()
+                if len(v_): x_fo[-1] = float(v_.iloc[-1])
+    except Exception as e: x_fo = np.full(n, np.nan); print('선물옵션 아침 판을 읽지 못함(그림자 값 p_fo 만 비움)', type(e).__name__, str(e)[:80])
+    b_fo = to_bins(x_fo, 'cont')
     for tk in tg:
         for h in HS:
             y = labels[tk, h]; ps = []; base = None; devs = []; sv = []; sv_pre = []; rows = []
@@ -331,6 +344,17 @@ def main():
                         pf = None if (b_now is None or np.isnan(ppf[-1])) else round(float(ppf[-1]) * 100, 1)
                     else: pf = res[tk][h]['p']
                 res[tk][h]['p_flip'] = pf
+                # 2026-12-29 U-1229-4(예측 검증단 J-1211-C1 관찰 · 그림자 값만): 코스피·코스피200 1거래일만. 선물옵션 아침 판을 판 하나로 더해(ρ 는 위 pool 이 낸 값 그대로) 합친 확률.
+                #   선물옵션 값·야간선물·간밤 S&P500 이 다 기준일 값일 때만, 아니면 None. 화면 본값(p·p_flip·p_drift·band·grade)·pred_log·알림에는 쓰지 않는다.
+                if tk in ('kospi', 'k200'):
+                    pfo = None
+                    if b_now is not None and not np.isnan(x_fo[-1]) and i_n is not None and i_u is not None and fr[i_n] and fr[i_u]:
+                        p_f, b0_f, _ = wf_prob(b_fo, y, 1); s_f = skill(p_f, b0_f, y, ev0, 1, ('fo_k200', tk, 1, 'all'))['s']
+                        d_f = logit(np.clip(p_f, 0.02, 0.98)) - logit(np.clip(b0_f, 0.02, 0.98))
+                        if not np.isnan(d_f[-1]):
+                            ppo, _, _ = pool([dv if fr[i] else np.full(n, np.nan) for i, dv in enumerate(devs)] + [d_f], base, sv + [s_f], rho=rho)
+                            pfo = None if np.isnan(ppo[-1]) else round(float(ppo[-1]) * 100, 1)
+                    res[tk][h]['p_fo'] = pfo
             pooled_now[tk, h] = (ppn, base, ppd_hist, pp)
 
     # ---------- 밤사이 값에 따라 다음 거래일 확률이 어떻게 되는지(실력이 확인된 밤사이 판만, 그 판 하나만 들어왔을 때)
@@ -478,7 +502,7 @@ def main():
             elif r['k_pre'] == 0: grade = '관찰 등급(이력이 짧은 판만 반영 — 정직한 시험 구간 없음)'
             elif ho.get('bss') is None: grade = '채점 불가'
             else: grade = '통과' if (ho['bss'] > 0 and ho.get('t', 0) >= 1) else ('약함' if ho['bss'] > 0 else '기준선보다 못함')
-            hz.append({'h': h, 'target_date': fut_days[i], **{k: r[k] for k in ('base', 'p', 'p_drift', 'k', 'rho')}, **({'p_flip': r['p_flip']} if 'p_flip' in r else {}), 'band': band, 'grade': grade, 'honest': ho, 'honest_all': r['honest_all'], 'insample': r['insample']})
+            hz.append({'h': h, 'target_date': fut_days[i], **{k: r[k] for k in ('base', 'p', 'p_drift', 'k', 'rho')}, **({'p_flip': r['p_flip']} if 'p_flip' in r else {}), **({'p_fo': r['p_fo']} if 'p_fo' in r else {}), 'band': band, 'grade': grade, 'honest': ho, 'honest_all': r['honest_all'], 'insample': r['insample']})
         targets[tk] = {'name': nm, 'base_date': D0 if c0 else None, 'close': c0, 'sigma_d': v['sigma_d'] if v else None, 'h': hz}
     src_list = []
     for s in S:
