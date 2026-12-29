@@ -1,7 +1,7 @@
 {
  "branch": "lab/20261229-rt-live-window",
  "sha": "a4770d5303",
- "at": "2026-12-29 22:47 KST",
+ "at": "2026-12-29 22:48 KST",
  "verdict": "held",
  "reasons": [
   "잠금·문법·시운전 통과",
@@ -18,5 +18,7 @@
  "ba": {
   "state": "none"
  },
- "promote": false
+ "promote": false,
+ "by": "lab-promote(main 코드)",
+ "promoted": false
 }
