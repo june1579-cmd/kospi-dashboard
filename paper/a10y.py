@@ -37,13 +37,13 @@ def add(c, k): return dict(c, rest=c['rest'] + ([k] if k[0] == '쉬' else []), l
 def plus(tg, k): return add(C.COMBOS[tg][0], k)
 
 
-def one_day(X, d):
+def one_day(X, d, tm=L.TM0):
     """그날의 기록(거래가 없던 날은 None): 대상 → b 종가까지 · t 1위 조합 · o 조건 하나만 · p 1위 조합 + 조건 하나. 칸의 꼴은 a10c.trade 와 같음"""
-    fl, sub = A.a10_flow(X, d)
+    fl, sub = A.a10_flow(X, d, tm.sig)
     if fl is None or not len(fl[0]): return None
-    v0 = L.sig_at(fl[0], fl[1], stale=L.STALE_SUB if sub else L.STALE_SIG)
+    v0 = L.sig_at(fl[0], fl[1], tm.sig, L.STALE_SUB if sub else L.STALE_SIG)
     if not v0: return None
-    s = 1 if v0 > 0 else -1; D = R.Dy(X, d, s, fl); J = C.Judge(D, sub); r = {}
+    s = 1 if v0 > 0 else -1; D = R.Dy(X, d, s, fl, tm); J = C.Judge(D, sub); r = {}
     for tg, nm, mult, unit in TG:
         if (tg == 'sam' and s < 0) or D.days[tg] is None: continue                       # 삼성전자 현물은 매수하는 날만
         b = C.trade(J, tg, mult, C.ONE | dict(cut=None))

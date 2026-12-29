@@ -3,6 +3,7 @@
 #   여기에는 계산만 있다(파일·장부·설정을 읽거나 쓰지 않음). 에이전트(paper/agents.py)와 창 자료(paper/after10.py)가 같은 함수를 쓴다 — 미래 값을 보지 않는다:
 #   신호는 10:00:00 앞에 받은 마지막 값(2분 넘게 끊겼으면 없음), 꺾임은 봉이 끝난 뒤 다음 봉 시가에, 수급은 그 분이 끝난 뒤 다음 다음 봉 시가에 나온다.
 from bisect import bisect_left
+import re
 import numpy as np
 
 T_SIG = 36000            # 10:00:00(하루 중 초) — 이 시각 앞의 마지막 값이 신호
@@ -16,6 +17,22 @@ PULL = [0.5, 0.7, 1.0, 1.5, 2.0]      # 3번: 꺾임 크기(%)
 BACK = [300, 500, 700, 1000]          # 7번: 외국인 선물 누적이 반대로 간 계약 수
 PULL0, BACK0 = 1.5, 700               # 기본 크기 — 등록 전 16번(11-27~12-23)에서 이긴 횟수가 가장 많았던 크기(사용자 요청 "확률이 높은 % · 계약수")
 hms = lambda sec: (sec // 3600) * 10000 + (sec % 3600 // 60) * 100 + sec % 60
+
+
+class Tm:
+    """결정 시각 묶음(연구 S-1229D, 2026-12-29 사용자 요청 "10:09 으로도 비교 분석") — sig 방향을 보는 시각(하루 중 초) · tin 들어가는 시각(HHMMSS) · ck 나머지 시계 시각(09:30~10:00 · 10:05 · 10:20 · 12:00 …)을 뒤로 옮기는 분.
+    비우면 10:00 규칙 그대로(ck 0). TM9 = 규칙 전체를 9분 뒤로(10:09 에 정하고 10:10 에 들어감, 10:20 에 보던 것은 10:29 에 봄)."""
+    __slots__ = ('sig', 'tin', 'ck', 'm0')
+    def __init__(s, sig=T_SIG, tin=T_IN, ck=0): s.sig, s.tin, s.ck, s.m0 = sig, tin, ck, sig // 60
+    def sec(s, x): return x + s.ck * 60                    # 10:00 규칙의 시각(하루 중 초)을 옮긴 것
+    def t(s, x): return x if not s.ck else int(hms((x // 10000 * 60 + x // 100 % 100 + s.ck) * 60))      # 같은 뜻(HHMMSS)
+    def txt(s, w):
+        """10:00 규칙을 적은 글의 시각을 옮긴 글"""
+        if s.sig == T_SIG and not s.ck: return w
+        z = f'{s.sig // 3600}:{s.sig % 3600 // 60:02d}'; w = re.sub(r'(\d\d):(\d\d)', lambda q: '%02d:%02d' % divmod(int(q[1]) * 60 + int(q[2]) + s.ck, 60), w); return re.sub(r'(?<!\d)10시(?= |보다|부터)', z, w)
+
+
+TM0, TM9 = Tm(), Tm(T_SIG9, T_IN9, 9)
 
 
 def sig_at(ts, q, T=T_SIG, stale=STALE_SIG):

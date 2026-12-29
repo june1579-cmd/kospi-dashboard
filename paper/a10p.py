@@ -27,7 +27,7 @@ CUTS = {tg: C.CUTS[tg] + [C.COMMON] for tg in C.CUTS}       # 번호 0~6 투자�
 
 def _cut_note(J, c, m):
     """반대 계약 손절이 걸린 분의 크기(그 조건이 재는 방식 그대로): 계약·억원 또는 이어진 분"""
-    y = c['sg'] * J.D.s * J.mins(c['src']); i = m - L.M_START + 1; k = c['meas']
+    y = c['sg'] * J.D.s * J.mins(c['src']); i = m - J.m0 + 1; k = c['meas']
     if k == 'ten': v = y[0] - y[i]
     elif k == 'best': v = np.nanmax(y[:i + 1]) - y[i]
     elif k == 'last': v = y[i - c['span']] - y[i]
@@ -41,13 +41,13 @@ def _cut_note(J, c, m):
 
 def _back_note(J, m):
     """외국인 선물 누적이 10시부터 가장 유리했던 분·값과 신호가 난 분의 값. 10시 값이 가장 유리했으면 분 = 0"""
-    x = J.mins('선물 외국인'); s = J.D.s; i = m - L.M_START + 1; y = s * x[:i + 1]; j = int(np.nanargmax(y))
-    return [0 if j == 0 else L.M_START + j - 1, int(round(float(x[j]))), m, int(round(float(x[i])))]
+    x = J.mins('선물 외국인'); s = J.D.s; i = m - J.m0 + 1; y = s * x[:i + 1]; j = int(np.nanargmax(y))
+    return [0 if j == 0 else J.m0 + j - 1, int(round(float(x[j]))), m, int(round(float(x[i])))]
 
 
 def entry(J, tg, mult, t_in, ps=None):
     """그 시각에 들어갔을 때(ps = 값의 방향이 신호와 다를 때만 — 매도하는 날 인버스 ETF 를 사는 paper/top10.py 용. 보통은 비워 둠): p 들어간 값 · r 비용 전 값 · l 10:20·12:00 의 손익(%) · e 나오는 자리(시각 차례, 맨 끝 = 종가) [시각, 값, 순수익 %, 원] · x 조건 → [e 의 번호, 자세한 값 …](안 걸린 조건은 없음). 봉이 없으면 None"""
-    D = J.D; b, s = D.days[tg], D.s if ps is None else ps; i0, end = bisect_left(b.t, t_in), bisect_left(b.t, END[tg])
+    D = J.D; T = D.tm; b, s = D.days[tg], D.s if ps is None else ps; i0, end = bisect_left(b.t, t_in), bisect_left(b.t, END[tg])
     if i0 >= end: return None
     raw, m_in = float(b.o[i0]), mm(t_in); at = lambda t: min(max(bisect_left(b.t, t), i0 + 1), end)
     def pl_before(t):
@@ -55,12 +55,12 @@ def entry(J, tg, mult, t_in, ps=None):
     def pl_min(m):
         j = bisect_right(b.t, int(L.hms(m * 60)) + 59) - 1; return None if j < i0 else s * (float(b.c[j]) / raw - 1) * 100
     got = {}                                               # 조건 → (열쇠: 봉 × 2 — 시가 0 · 봉 안 1, 봉 안 손절이면 그 값, 자세한 값)
-    p20, p12 = pl_before(102000), pl_before(120000)
-    if J.n5 and t_in < 101600: got['나5'] = (2 * at(101600), None, [])
-    if J.n1: got['나1'] = (2 * at(102100), None, [])
-    if p12 is not None and p12 < 0.3: got['나2'] = (2 * at(120000), None, [])
-    if J.n3 and p20 is not None and p20 < 0: got['나3'] = (2 * at(102100), None, [])
-    if J.n4 and t_in < 101000: got['나4'] = (2 * at(101100), None, [])
+    p20, p12 = pl_before(T.t(102000)), pl_before(T.t(120000))
+    if J.n5 and t_in < T.t(101600): got['나5'] = (2 * at(T.t(101600)), None, [])
+    if J.n1: got['나1'] = (2 * at(T.t(102100)), None, [])
+    if p12 is not None and p12 < 0.3: got['나2'] = (2 * at(T.t(120000)), None, [])
+    if J.n3 and p20 is not None and p20 < 0: got['나3'] = (2 * at(T.t(102100)), None, [])
+    if J.n4 and t_in < T.t(101000): got['나4'] = (2 * at(T.t(101100)), None, [])
     for z in L.PULL:
         j = L.pull_bar(b.t, b.h, b.l, i0, s, z)
         if j is None: continue
@@ -91,22 +91,27 @@ def entry(J, tg, mult, t_in, ps=None):
     return dict(p=num(last['px_in']), r=num(raw), l=[None if p is None else round(p, 3) for p in (p20, p12)], e=ev, x=x)
 
 
-def one_day(X, d):
+def t_ins(tm=L.TM0):
+    """들어가는 시각 넷(그 결정 시각의 것) — 들어가는 시각보다 이르면 그 시각"""
+    return T_INS if tm is L.TM0 else [max(tm.tin, tm.t(q)) for q in T_INS]
+
+
+def one_day(X, d, tm=L.TM0):
     """그날의 자료(거래가 없던 날은 None): s 방향 · c 그날 한 번 보는 조건 → [걸림 1 · 아님 0 · 값 없음 None, 값(우리 쪽이 +)] · t 대상 → 들어가는 시각 넷의 entry"""
-    fl, sub = A.a10_flow(X, d)
+    fl, sub = A.a10_flow(X, d, tm.sig)
     if fl is None or not len(fl[0]): return None
-    v0 = L.sig_at(fl[0], fl[1], stale=L.STALE_SUB if sub else L.STALE_SIG)
+    v0 = L.sig_at(fl[0], fl[1], tm.sig, L.STALE_SUB if sub else L.STALE_SIG)
     if not v0: return None
-    s = 1 if v0 > 0 else -1; D = R.Dy(X, d, s, fl); J = C.Judge(D, sub); fn = {c[0]: (c[3], c[4]) for c in R.CANDS}; c, t = {}, {}
+    s = 1 if v0 > 0 else -1; D = R.Dy(X, d, s, fl, tm); J = C.Judge(D, sub); fn = {c[0]: (c[3], c[4]) for c in R.CANDS}; c, t = {}, {}
     for k in DAYC:
         if k[1] == '5': c[k] = [None if J.v15 is None and k == '나5' else int(J.late[k] if k == '늦5' else J.n5), None if J.v15 is None else round(float(J.v15), 2)]; continue      # 10:15 외국인 선물(S-1229C)
         unit, f = fn[k]
-        if k == '나3': v = D.move('', 'F', L.T_SIG, 620 * 60, R.ST10, R.STT); hit = J.n3
+        if k == '나3': v = D.move('', 'F', tm.sig, tm.sec(620 * 60), R.ST10, R.STT); hit = J.n3
         else: v = f(D, 'fut')[2]; hit = {'쉬': J.rest, '늦': J.late}[k[0]][k] if k[0] in '쉬늦' else {'나1': J.n1, '나4': J.n4}[k]
         c[k] = [None if v is None and k[0] != '늦' else int(bool(hit)), None if v is None else round(float(v) / (100 if unit == '백만원' else 1), 2)]
     for tg, nm, mult, unit in TG:
         if (tg == 'sam' and s < 0) or D.days[tg] is None: continue                       # 삼성전자 현물은 매수하는 날만
-        if R._res(D.days[tg], tg, s, L.T_IN, END[tg], mult) is not None: t[tg] = [entry(J, tg, mult, q) for q in T_INS]
+        if R._res(D.days[tg], tg, s, tm.tin, END[tg], mult) is not None: t[tg] = [entry(J, tg, mult, q) for q in t_ins(tm)]
     return dict(s=s, c=c, t=t) if 'fut' in t else None
 
 
@@ -117,14 +122,14 @@ def uses(c):
         + ([(f'c{cut}', '손절(반대 계약)')] if cut is not None else []) + ([(f's{c["stop"]:g}', f'손절 {c["stop"]:g}%')] if c['stop'] else [])
 
 
-def pick(day, tg, c):
+def pick(day, tg, c, tm=L.TM0):
     """창과 같은 고르기: 걸린 쉬기·안 맞은 늦게 들어가기가 있으면 쉼 → 가장 늦은 시각에 들어감 → 가장 먼저 걸린 조건으로 나옴. 돌려주는 꼴은 a10c.trade 와 같다"""
     why = [k for k in c['rest'] if day['c'][k][0] == 1] + [k for k in c['late'] if day['c'][k][0] == 0]
     if why: return ['쉼', None, None, '·'.join(why), None, None]
     i = max([0] + [NO[k] for k in c['late']]); e = day['t'][tg][i]
     if e is None: return ['쉼', None, None, '봉 없음', None, None]
     hit = [(e['x'][k][0], nm) for k, nm in uses(c) if k in e['x']]; j = min([h[0] for h in hit] or [len(e['e']) - 1]); o = e['e'][j]
-    return ['거래', R.hm(T_INS[i]), o[0], '·'.join(nm for q, nm in hit if q == j) or '종가', o[2], o[3]]
+    return ['거래', R.hm(t_ins(tm)[i]), o[0], '·'.join(nm for q, nm in hit if q == j) or '종가', o[2], o[3]]
 
 
 def build(X, dates, now, prev=None, a10c_doc=None):

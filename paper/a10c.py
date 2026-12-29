@@ -129,16 +129,16 @@ class Judge:
     def __init__(self, D, sub):
         self.D, self.sub, self._v = D, sub, {}; fn = {c[0]: c[4] for c in R.CANDS}
         self.rest = {k: fn[k](D, 'fut')[0] == 'r' for k in ('쉬1', '쉬2', '쉬3', '쉬4')}; self.late = {k: fn[k](D, 'fut')[0] == 'e' for k in ('늦1', '늦2', '늦3', '늦4')}
-        self.n1, self.n4 = fn['나1'](D, 'fut')[0] == 'x', fn['나4'](D, 'fut')[0] == 'x'; v = D.move('', 'F', L.T_SIG, 620 * 60, R.ST10, R.STT); self.n3 = v is not None and v < 0
-        self.v15 = D.move('', 'F', L.T_SIG, 615 * 60, R.ST10, R.STT); self.n5 = self.v15 is not None and self.v15 < 0; self.late['늦5'] = not self.n5      # S-1229C
+        self.n1, self.n4 = fn['나1'](D, 'fut')[0] == 'x', fn['나4'](D, 'fut')[0] == 'x'; v = D.move('', 'F', D.tm.sig, D.tm.sec(620 * 60), R.ST10, R.STT); self.n3 = v is not None and v < 0
+        self.m0 = D.tm.m0; self.v15 = D.move('', 'F', D.tm.sig, D.tm.sec(615 * 60), R.ST10, R.STT); self.n5 = self.v15 is not None and self.v15 < 0; self.late['늦5'] = not self.n5      # S-1229C
 
     def mins(self, src):
         """[10:00:00 앞의 마지막 값, 10:00 분이 끝났을 때, 10:01 분이 끝났을 때 …] (없거나 180초 넘게 오래됐으면 nan). 10시 값이 없으면 None"""
         if src not in self._v:
             sfx, col, k, alt = SRC[src]; q = self.D.ser('_money', alt) if self.sub and alt else self.D.ser(sfx, col); r = None
             if q is not None and len(q[0]):
-                v0 = L.sig_at(q[0], q[1], L.T_SIG, R.ST10)
-                if v0 is not None: r = np.concatenate([[v0], L.minute_vals(q[0], q[1])[1]]) / k
+                v0 = L.sig_at(q[0], q[1], self.D.tm.sig, R.ST10)
+                if v0 is not None: r = np.concatenate([[v0], L.minute_vals(q[0], q[1], self.m0)[1]]) / k
             self._v[src] = r
         return self._v[src]
 
@@ -150,7 +150,7 @@ def back_min(J, size, m_in):
         v = s * x[i]
         if v != v: continue
         ref = max(ref, v)
-        if L.M_START + i - 1 >= m_in - 1 and ref - v >= size: return L.M_START + i - 1
+        if J.m0 + i - 1 >= m_in - 1 and ref - v >= size: return J.m0 + i - 1
     return None
 
 
@@ -158,10 +158,10 @@ def cut_min(J, c, m_in, pl):
     """손실이 x% 를 넘고 그 투자자가 정한 만큼 갔던 첫 분"""
     x = J.mins(c['src'])
     if x is None: return None
-    y = c['sg'] * J.D.s * x; ref, run, z = y[0], 0, c['size']
+    y = c['sg'] * J.D.s * x; ref, run, z = y[0], 0, c['size']; m1 = UNTIL[c['until']] + (0 if c['until'] == '끝까지' else J.D.tm.ck)
     for i in range(1, len(y)):
-        m = L.M_START + i - 1
-        if m > UNTIL[c['until']]: return None
+        m = J.m0 + i - 1
+        if m > m1: return None
         if y[i] != y[i]: continue
         ref = max(ref, y[i]); run = run + 1 if y[0] - y[i] > 0 else 0
         if m < m_in: continue
@@ -175,9 +175,9 @@ def cut_min(J, c, m_in, pl):
 
 def trade(J, tg, mult, c):
     """하루 · 한 조합의 결과: [한 일, 들어간 시각, 나온 시각, 까닭, 순수익 %, 원]. 한 일 = '쉼' 또는 '거래'"""
-    D = J.D; why = [k for k in c['rest'] if J.rest[k]] + [k for k in c['late'] if not J.late[k]]
+    D = J.D; T = D.tm; why = [k for k in c['rest'] if J.rest[k]] + [k for k in c['late'] if not J.late[k]]
     if why: return ['쉼', None, None, '·'.join(why), None, None]
-    b, s = D.days[tg], D.s; t_in = max([L.T_IN] + [T_LATE[k] for k in c['late']]); i0, end = bisect_left(b.t, t_in), bisect_left(b.t, END[tg])
+    b, s = D.days[tg], D.s; t_in = max([T.tin] + [T.t(T_LATE[k]) for k in c['late']]); i0, end = bisect_left(b.t, t_in), bisect_left(b.t, END[tg])
     if i0 >= end: return ['쉼', None, None, '봉 없음', None, None]
     raw, m_in = float(b.o[i0]), t_in // 10000 * 60 + t_in // 100 % 100; at = lambda t: min(max(bisect_left(b.t, t), i0 + 1), end)
     def pl_before(t):                                      # 시각 t 앞 마지막 봉 종가로 본 손익(%)
@@ -185,15 +185,15 @@ def trade(J, tg, mult, c):
     def pl_min(m):                                         # 분 m 이 끝났을 때의 손익(%)
         j = bisect_right(b.t, int(L.hms(m * 60)) + 59) - 1; return None if j < i0 else s * (float(b.c[j]) / raw - 1) * 100
     ev = []                                                # (봉 × 2 — 시가 0 · 봉 안 1, 까닭의 차례, 까닭)
-    if '나5' in c['out'] and J.n5 and t_in < 101600: ev.append((2 * at(101600), 0, '나5'))
-    if '나1' in c['out'] and J.n1: ev.append((2 * at(102100), 1, '나1'))
+    if '나5' in c['out'] and J.n5 and t_in < T.t(101600): ev.append((2 * at(T.t(101600)), 0, '나5'))
+    if '나1' in c['out'] and J.n1: ev.append((2 * at(T.t(102100)), 1, '나1'))
     if '나2' in c['out']:
-        p = pl_before(120000)
-        if p is not None and p < 0.3: ev.append((2 * at(120000), 2, '나2'))
+        p = pl_before(T.t(120000))
+        if p is not None and p < 0.3: ev.append((2 * at(T.t(120000)), 2, '나2'))
     if '나3' in c['out'] and J.n3:
-        p = pl_before(102000)
-        if p is not None and p < 0: ev.append((2 * at(102100), 3, '나3'))
-    if '나4' in c['out'] and J.n4 and t_in < 101000: ev.append((2 * at(101100), 4, '나4'))
+        p = pl_before(T.t(102000))
+        if p is not None and p < 0: ev.append((2 * at(T.t(102100)), 3, '나3'))
+    if '나4' in c['out'] and J.n4 and t_in < T.t(101000): ev.append((2 * at(T.t(101100)), 4, '나4'))
     if c['pull']:
         j = L.pull_bar(b.t, b.h, b.l, i0, s, c['pull'])
         if j is not None: ev.append((2 * min(j + 1, end), 5, '꺾임'))
@@ -221,16 +221,16 @@ ONE = dict(rest=[], late=[], out=[], pull=None, back=None, stop=None)
 ROWS = {tg: COMBOS[tg] + [dict(ONE, cut=i) for i in range(7)] + [dict(ONE, cut=COMMON)] for tg in COMBOS}      # 조합 10 · 갈래마다 손절 7 · 세 대상 공통 손절 1
 
 
-def one_day(X, d):
-    """그날의 기록(거래가 없던 날은 None): 방향 · 기준(종가까지) · 대상마다 18줄"""
-    fl, sub = A.a10_flow(X, d)
+def one_day(X, d, tm=L.TM0):
+    """그날의 기록(거래가 없던 날은 None): 방향 · 기준(종가까지) · 대상마다 18줄. tm = 결정 시각 묶음(비우면 10:00)"""
+    fl, sub = A.a10_flow(X, d, tm.sig)
     if fl is None or not len(fl[0]): return None
-    v0 = L.sig_at(fl[0], fl[1], stale=L.STALE_SUB if sub else L.STALE_SIG)
+    v0 = L.sig_at(fl[0], fl[1], tm.sig, L.STALE_SUB if sub else L.STALE_SIG)
     if not v0: return None
-    s = 1 if v0 > 0 else -1; D = R.Dy(X, d, s, fl); J = Judge(D, sub); out = dict(v0=int(round(v0)), side=s, **({'sub': 1} if sub else {}), b={}, r={})
+    s = 1 if v0 > 0 else -1; D = R.Dy(X, d, s, fl, tm); J = Judge(D, sub); out = dict(v0=int(round(v0)), side=s, **({'sub': 1} if sub else {}), b={}, r={})
     for tg, nm, mult, unit in TG:
         if tg == 'sam' and s < 0: continue                 # 삼성전자 현물은 매수하는 날만
-        b = D.days[tg]; q = None if b is None else R._res(b, tg, s, L.T_IN, END[tg], mult)
+        b = D.days[tg]; q = None if b is None else R._res(b, tg, s, tm.tin, END[tg], mult)
         if q is not None: out['b'][tg] = q; out['r'][tg] = [trade(J, tg, mult, c) for c in ROWS[tg]]
     return out if 'fut' in out['b'] else None
 
