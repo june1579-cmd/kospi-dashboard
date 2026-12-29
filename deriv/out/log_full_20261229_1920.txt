@@ -1,0 +1,45 @@
+[19:18:52] 시작 full ['inv', 'basis', 'iv', 'pcr', 'chainx', 'chainwt', 'chainwm'] — 로그인 계정 설정 있음
+[19:18:52] == inv
+[19:18:57] inv FUK2I ALL : 1행
+[19:18:57] 저장 inv_daily.csv.gz 41445행
+[19:19:02] inv OPK2I C : 1행
+[19:19:03] 저장 inv_daily.csv.gz 41446행
+[19:19:08] inv OPK2I P : 1행
+[19:19:08] 저장 inv_daily.csv.gz 41447행
+[19:19:13] inv OPWKI C : 1행
+[19:19:14] 저장 inv_daily.csv.gz 41448행
+[19:19:18] inv OPWKI P : 1행
+[19:19:18] 저장 inv_daily.csv.gz 41449행
+[19:19:23] inv OPWKM C : 1행
+[19:19:24] 저장 inv_daily.csv.gz 41450행
+[19:19:28] inv OPWKM P : 1행
+[19:19:29] 저장 inv_daily.csv.gz 41451행
+[19:19:35] inv FUMKI ALL : 1행
+[19:19:35] 저장 inv_daily.csv.gz 41452행
+[19:19:39] inv OPMKI C : 1행
+[19:19:40] 저장 inv_daily.csv.gz 41453행
+[19:19:45] inv OPMKI P : 1행
+[19:19:45] 저장 inv_daily.csv.gz 41454행
+[19:19:51] inv FUK2I ALL 상세: 1행
+[19:19:52] 저장 inv_daily.csv.gz 41455행
+[19:19:56] inv OPK2I C 상세: 1행
+[19:19:57] 저장 inv_daily.csv.gz 41456행
+[19:20:02] inv OPK2I P 상세: 1행
+[19:20:03] 저장 inv_daily.csv.gz 41457행
+[19:20:09] 저장 inv_daily.csv.gz 41464행
+[19:20:10] == basis
+[19:20:14] basis_daily: 20261118~20261229 203줄 받아 바꿈(2026-11-18~2026-12-29)
+[19:20:15] 저장 basis_daily.csv.gz 27804행
+[19:20:17] == iv
+[19:20:17] iv_daily: 20261118~20261229 29줄 받아 바꿈(2026-11-18~2026-12-29)
+[19:20:17] 저장 iv_daily.csv 4683행
+[19:20:19] == pcr
+[19:20:22] pcr_daily: 20261118~20261229 29줄 받아 바꿈(2026-11-18~2026-12-29)
+[19:20:22] 저장 pcr_daily.csv 4683행
+[19:20:24] == chainx
+[19:20:43] 저장 opt_chainx_daily.csv.gz 1597478행
+[19:20:47] == chainwt
+[19:20:49] 위클리 이름 보기 2026: ['코스피위클리 C 2612W5   630.0', '코스피위클리 C 2612W5   632.5', '코스피위클리 C 2612W5   635.0'] / 열 ['날짜', 'ISU_CD', 'ISU_SRT_CD', 'ISU_NM', 'TDD_CLSPRC', 'FLUC_TP_CD', 'CMPPREVDD_PRC', 'TDD_OPNPRC', 'TDD_HGPRC', 'TDD_LWPRC', 'SPOT_PRC', 'SETL_PRC', 'ACC_TRDVOL', 'ACC_TRDVAL', 'ACC_OPNINT_QTY', 'SECUGRP_ID'] / 268행
+[19:20:50] 저장 opt_chainwt_daily.csv.gz 126742행
+[19:20:52] == chainwm
+[19:20:56] 저장 opt_chainwm_daily.csv.gz 107086행
