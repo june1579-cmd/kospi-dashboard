@@ -568,5 +568,59 @@
    "mode": "순방향"
   },
   "since": "2026-12-26"
+ },
+ "a1009_fut_close": {
+  "params": {
+   "sig": "10:09 선물 외국인 누적"
+  },
+  "since": "2026-12-29"
+ },
+ "a1009_fut_pull": {
+  "params": {
+   "pull": 1.5
+  },
+  "since": "2026-12-29"
+ },
+ "a1009_fut_back": {
+  "params": {
+   "back": 700
+  },
+  "since": "2026-12-29"
+ },
+ "a1009_sam_close": {
+  "params": {
+   "sig": "10:09 선물 외국인 누적"
+  },
+  "since": "2026-12-29"
+ },
+ "a1009_sam_pull": {
+  "params": {
+   "pull": 1.5
+  },
+  "since": "2026-12-29"
+ },
+ "a1009_sam_back": {
+  "params": {
+   "back": 700
+  },
+  "since": "2026-12-29"
+ },
+ "a1009_sf_close": {
+  "params": {
+   "sig": "10:09 선물 외국인 누적"
+  },
+  "since": "2026-12-29"
+ },
+ "a1009_sf_pull": {
+  "params": {
+   "pull": 1.5
+  },
+  "since": "2026-12-29"
+ },
+ "a1009_sf_back": {
+  "params": {
+   "back": 700
+  },
+  "since": "2026-12-29"
  }
 }
