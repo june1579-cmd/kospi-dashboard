@@ -7,6 +7,7 @@
   px      일봉 상장 이후(네이버 fchart 수정주가 시·고·저·종·거래량) + 거래대금(한국투자 일봉, 받을 수 있는 범위) → daily/price.csv
   invq    외국인·기관·개인 하루 순매수·매수·매도 수량(한국투자 FHKST01010900, 한 번 호출) → daily/invq.csv
   gap     실시간 기록이 빈 구간을 한국투자 통합 1분봉으로(빈 구간이 있는 날만) → fill/날짜.json · d/날짜.json.gz 의 fill
+  volcmp  시장별 1분봉 하루 합(KRX · 넥스트레이드) — 공식 거래량과 실시간 누적의 차이가 어디서 나는지 → daily/volcmp.csv
   inv12   투자자 12구분 일별 순매수·매수+매도 금액(백만원)·시·고·저·종·거래량·거래대금(한국투자 FHPTJ04160001, 30거래일씩 거슬러 — 주는 데까지) → daily/inv12.csv
   short   공매도 일별 거래(수량·금액·비중, 한국투자 FHPST04830000 100거래일씩) + 잔고(저장소 data/short/balance, 있으면 short-history 사본) → daily/short.csv
   loan    대차(신규·상환·잔고·잔고 금액, 한국투자 HHPST074500C0) → daily/loan.csv · credit 신용(한국투자 FHPST04760000) → daily/credit.csv · prog 프로그램 일별(FHPPG04650201) → daily/prog.csv
@@ -200,6 +201,38 @@ def src_gap(k, sd):
             with gzip.GzipFile(dp, 'wb', mtime=0) as f_: f_.write(json.dumps(j, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
         res[d] = {'miss': old.get('miss'), 'added': old.get('added')}
     return res
+
+
+def src_volcmp(k, sd):
+    """공식 하루 거래량이 실시간 누적보다 많은 날이 있는 까닭을 가르는 표 → daily/volcmp.csv. 한국투자 1분봉(지난 1년) 하루 합을 시장별(KRX J · 넥스트레이드 NX)로 재어 공식 일봉(price.csv v · v_nx)과 견준다.
+    1분봉 합 = 체결로 지나간 거래. 공식 일봉이 그보다 많으면 그만큼은 체결 글·분봉으로 오지 않은 거래(장 마감 뒤 대량매매 따위). 틱을 기록한 날만, 하루에 한 번(호출 약 10번)."""
+    T = Table(os.path.join(sd, 'daily', 'volcmp.csv'), ['date', 'j_reg', 'j_close', 'j_after', 'nx_pre', 'nx_reg', 'nx_after', 'j_n', 'nx_n'])
+    try: days = [x['date'] for x in json.load(open(os.path.join(sd, 'days.json'), encoding='utf-8'))['days']]
+    except Exception as e: log('  days.json 없음', type(e).__name__); return None
+    today = now().strftime('%Y-%m-%d'); n = 0
+    for d in days[-15:]:
+        if d in T.R or (d == today and now().hour < 21): continue
+        got = {}
+        for mkt in ('J', 'NX'):
+            end, b = 20 * 60, {}
+            for _ in range(9):
+                r = k.get('/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice', 'FHKST03010230',
+                          {'FID_COND_MRKT_DIV_CODE': mkt, 'FID_INPUT_ISCD': CODE, 'FID_INPUT_HOUR_1': f'{end // 60:02d}{end % 60:02d}00', 'FID_INPUT_DATE_1': d.replace('-', ''), 'FID_PW_DATA_INCU_YN': 'N', 'FID_FAKE_TICK_INCU_YN': ''}); CALLS['kis'] += 1
+                ms = []
+                for y in r.get('output2') or []:
+                    t = str(y.get('stck_cntg_hour') or '') if isinstance(y, dict) else ''
+                    if len(t) != 6 or str(y.get('stck_bsop_date')) != d.replace('-', ''): continue
+                    m = int(t[:2]) * 60 + int(t[2:4]); ms.append(m); v = fnum(y.get('cntg_vol'))
+                    if v is not None: b[m] = v
+                if not ms or min(ms) <= 480 or min(ms) >= end: break
+                end = min(ms) - 1
+            got[mkt] = b
+        J, N = got['J'], got['NX']
+        if not J or not N: log(f"  {d} 1분봉 없음(J {len(J)} · NX {len(N)}) {str(getattr(k, 'last_err', ''))[:100]}"); continue
+        S = lambda b, lo, hi: sum(v for m, v in b.items() if lo <= m < hi)
+        T.put(d, {'j_reg': S(J, 0, 930), 'j_close': S(J, 930, 931), 'j_after': S(J, 931, 1500), 'nx_pre': S(N, 0, 540), 'nx_reg': S(N, 540, 930), 'nx_after': S(N, 930, 1500), 'j_n': len(J), 'nx_n': len(N)}); n += 1
+        x = T.R[d]; log(f"  {d} KRX 분봉 합 {x['j_reg'] + x['j_close'] + x['j_after']:,.0f}(정규 {x['j_reg']:,.0f} · 마감 {x['j_close']:,.0f} · 뒤 {x['j_after']:,.0f}, {len(J)}개) · 넥스트레이드 {x['nx_pre'] + x['nx_reg'] + x['nx_after']:,.0f}({len(N)}개)")
+    T.save(); return {'days': len(T.R), 'new': n}
 
 
 def src_short(k, sd, backfill, short_hist=None):
@@ -707,6 +740,7 @@ def main():
              ('k200', lambda: src_k200(A.sd)),
              ('m1', lambda: src_m1hist(A.sd, A.backfill)),
              ('gap', lambda: src_gap(k, A.sd) if k else None),
+             ('volcmp', lambda: src_volcmp(k, A.sd) if k else None),
              ('sf', lambda: src_stkfut(A.sd, A.backfill, state)),
              ('sfk', lambda: src_stkfut_kis(k, A.sd, A.backfill, state) if k else None),
              ('dart', lambda: src_dart(A.sd, A.backfill)),
