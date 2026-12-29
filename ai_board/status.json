@@ -1,5 +1,5 @@
 {
- "built_at": "2026-12-29T16:54:53+09:00",
+ "built_at": "2026-12-29T17:49:13+09:00",
  "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2026-12-29T16:14:58+09:00 오후",
  "request_applied": false,
@@ -9,15 +9,8 @@
  "us_last_session": "2026-12-28",
  "kr_last_session": "2026-12-29",
  "stale": [],
- "changed": [
-  "VKOSPI 41.52→42.02(12.29)"
- ],
- "files_changed": [
-  "thresholds",
-  "indicators",
-  "history",
-  "runs"
- ],
+ "changed": [],
+ "files_changed": [],
  "files": {
   "thresholds": "ef0a653cb0a0b159b34bb154906ccae7d5301ab0cddd1b362bd71d4a3a2d4a81",
   "indicators": "2f3af1109fb09074ab3301852d94a17960739223af16f3acf315f0d4cde666a7",
