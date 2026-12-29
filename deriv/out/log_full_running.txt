@@ -1,45 +1,4 @@
-[19:18:46] 시작 full ['inv', 'basis', 'iv', 'pcr', 'chainx', 'chainwt', 'chainwm'] — 로그인 계정 설정 있음
-[19:18:46] == inv
-[19:18:51] inv FUK2I ALL : 1행
-[19:18:51] 저장 inv_daily.csv.gz 41428행
-[19:18:56] inv OPK2I C : 1행
-[19:18:57] 저장 inv_daily.csv.gz 41429행
-[19:19:01] inv OPK2I P : 1행
-[19:19:01] 저장 inv_daily.csv.gz 41430행
-[19:19:06] inv OPWKI C : 1행
-[19:19:07] 저장 inv_daily.csv.gz 41431행
-[19:19:11] inv OPWKI P : 1행
-[19:19:12] 저장 inv_daily.csv.gz 41432행
-[19:19:17] inv OPWKM C : 1행
-[19:19:17] 저장 inv_daily.csv.gz 41433행
-[19:19:22] inv OPWKM P : 1행
-[19:19:22] 저장 inv_daily.csv.gz 41434행
-[19:19:28] inv FUMKI ALL : 1행
-[19:19:29] 저장 inv_daily.csv.gz 41435행
-[19:19:33] inv OPMKI C : 1행
-[19:19:33] 저장 inv_daily.csv.gz 41436행
-[19:19:38] inv OPMKI P : 1행
-[19:19:38] 저장 inv_daily.csv.gz 41437행
-[19:19:44] inv FUK2I ALL 상세: 1행
-[19:19:44] 저장 inv_daily.csv.gz 41438행
-[19:19:49] inv OPK2I C 상세: 1행
-[19:19:49] 저장 inv_daily.csv.gz 41439행
-[19:19:54] inv OPK2I P 상세: 1행
-[19:19:55] 저장 inv_daily.csv.gz 41440행
-[19:19:59] 저장 inv_daily.csv.gz 41450행
-[19:20:01] == basis
-[19:20:05] basis_daily: 20261114~20261228 210줄 받아 바꿈(2026-11-16~2026-12-28)
-[19:20:05] 저장 basis_daily.csv.gz 27797행
-[19:20:07] == iv
-[19:20:08] iv_daily: 20261114~20261228 30줄 받아 바꿈(2026-11-16~2026-12-28)
-[19:20:08] 저장 iv_daily.csv 4682행
-[19:20:09] == pcr
-[19:20:13] pcr_daily: 20261114~20261228 30줄 받아 바꿈(2026-11-16~2026-12-28)
-[19:20:13] 저장 pcr_daily.csv 4682행
-[19:20:14] == chainx
-[19:20:26] 저장 opt_chainx_daily.csv.gz 1596570행
-[19:20:30] == chainwt
-[19:20:32] 위클리 이름 보기 2026: ['코스피위클리 C 2612W5   640.0', '코스피위클리 C 2612W5   642.5', '코스피위클리 C 2612W5   645.0'] / 열 ['날짜', 'ISU_CD', 'ISU_SRT_CD', 'ISU_NM', 'TDD_CLSPRC', 'FLUC_TP_CD', 'CMPPREVDD_PRC', 'TDD_OPNPRC', 'TDD_HGPRC', 'TDD_LWPRC', 'SPOT_PRC', 'SETL_PRC', 'ACC_TRDVOL', 'ACC_TRDVAL', 'ACC_OPNINT_QTY', 'SECUGRP_ID'] / 260행
-[19:20:33] 저장 opt_chainwt_daily.csv.gz 126492행
-[19:20:35] == chainwm
-[19:20:38] 저장 opt_chainwm_daily.csv.gz 106866행
+[19:18:52] 시작 full ['inv', 'basis', 'iv', 'pcr', 'chainx', 'chainwt', 'chainwm'] — 로그인 계정 설정 있음
+[19:18:52] == inv
+[19:18:57] inv FUK2I ALL : 1행
+[19:18:57] 저장 inv_daily.csv.gz 41445행
