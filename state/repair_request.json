@@ -1,6 +1,12 @@
 {
  "open": [
   {
+   "key": "upgrade:U-1230-6",
+   "label": "업그레이드 U-1230-6 · 장중 도달 확률(reach-bars 1분봉)",
+   "text": "옵션 1분봉 받을 목록이 k200_long 하나에만 기대 — 그날 줄이 없으면 그날 옵션을 통째로 건너뜀 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1230-6(do·check) · 위험 낮음",
+   "since": "2026-12-30 21:52"
+  },
+  {
    "key": "evolve:shape-all|같은 값|paper/ledger/live.csv",
    "label": "조용한 고장 · shape-all",
    "text": "paper/ledger/live.csv: 같은 값 — late 이 174줄째 똑같음(가장 길었을 때 75줄) — 확인·처리 순서는 REPAIR_AGENT.md 2단계(ops/evolve/out/found.json)",
