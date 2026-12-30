@@ -1,17 +1,17 @@
 {
- "at": "2026-12-30 21:40",
+ "at": "2026-12-30 21:52",
  "rules": 18,
- "items": [
+ "items": [],
+ "closed": [
   {
    "id": "shape-all|같은 값|paper/ledger/live.csv",
    "rule": "shape-all",
    "say": "paper/ledger/live.csv: 같은 값 — late 이 174줄째 똑같음(가장 길었을 때 75줄)",
    "file": "paper/ledger/live.csv",
    "since": "2026-12-30 21:40",
-   "rev": "00806e10a7986c46177714b9795b5251e59e519c"
-  }
- ],
- "closed": [
+   "rev": "00806e10a7986c46177714b9795b5251e59e519c",
+   "closed": "2026-12-30 21:52"
+  },
   {
    "id": "shape-all|빈칸|out/q_attr.csv",
    "rule": "shape-all",
