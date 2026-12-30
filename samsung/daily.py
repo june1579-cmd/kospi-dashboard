@@ -775,6 +775,14 @@ def build_bundle(sd, docs):
     return summ
 
 
+def keep_notes(only, docs):
+    """일부만 돌린 실행(only=)은 이번에 돌리지 않은 출처의 메모를 앞 실행에서 이어받는다 — 안 그러면 밤 수집 때까지 화면에서 메모가 사라진다(2026-12-30)"""
+    try: old = json.load(open(os.path.join(docs or '', 'summary.json'), encoding='utf-8')).get('notes') or []
+    except (OSError, ValueError): return
+    own = {'주식선물 일별(KRX': 'sf', '주식선물 일별: KRX': 'sf', '주식선물 일별(한국투자': 'sfk', 'DART 공시': 'dart', '실적:': 'fin'}
+    NOTES.extend(n for n in old if next((s for h, s in own.items() if n.startswith(h)), n.split(' ')[0]) not in only and not n.startswith(('예산 끝', '한국투자 키')))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--sd', required=True); ap.add_argument('--docs', default=None); ap.add_argument('--backfill', action='store_true')
@@ -787,6 +795,7 @@ def main():
     except Exception: state = {}
     k = kis_client()
     if not k: log('한국투자 키 없음 — 한국투자 출처는 건너뜀'); NOTES.append('한국투자 키 없음 — 투자자·공매도·대차·신용·프로그램·실적 건너뜀')
+    if only: keep_notes(only, A.docs)
     from samsung import flow
     res = {}
     steps = [('px', lambda: src_price(k, A.sd, A.backfill)),

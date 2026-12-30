@@ -62,8 +62,8 @@ body{overflow-x:clip}
 .sm .tile b{display:block;font-size:21px;line-height:1.3;font-weight:650;overflow-wrap:anywhere}
 .sm .tile b small{font-size:13px;font-weight:500;margin-left:2px}
 .sm .tile .d{font-size:12.5px;color:var(--mut);line-height:1.45;font-variant-numeric:tabular-nums}
-.sm .bk{display:flex;height:22px;border-radius:6px;overflow:hidden;font-size:12px;line-height:22px;font-variant-numeric:tabular-nums;margin:4px 0}
-.sm .bk>div{padding:0 8px;white-space:nowrap;overflow:hidden}.sm .bk .s{background:var(--dnbg);color:var(--dn)}.sm .bk .b{background:var(--upbg);color:var(--up);text-align:right}
+.sm .bk{font-size:12px;line-height:18px;font-variant-numeric:tabular-nums;margin:6px 0 4px}
+.sm .bk .t{display:flex;justify-content:space-between;gap:10px;white-space:nowrap;margin-bottom:3px}.sm .bk .g{display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden}.sm .bk .s{background:var(--dn)}.sm .bk .b{background:var(--up)}
 /* 표 */
 .sm .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .sm table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
@@ -165,7 +165,7 @@ body{overflow-x:clip}
   <button id="wlast">최근 1시간</button><button id="wex">14:31~15:31</button><button id="wreg">정규장 전체</button><button id="wall">08~20시</button>
 </div>
 <div class="w46">
-  <div class="card"><h3>구간 합계</h3><div class="kv" id="t-win"></div><p class="src"><span class="pill ok">실측</span> 받은 체결·누적 그대로 &nbsp;<span class="pill est">추정</span> 스냅샷 사이를 거래량대로 나눔 &nbsp;<span class="pill fix">확정</span> 마감 공식치</p></div>
+  <div class="card"><h3>구간 합계</h3><div class="kv" id="t-win"></div><p class="src"><span class="pill ok">실측</span> 받은 체결·누적 그대로 &nbsp;<span class="pill est">추정</span> 시장 전체 투자자 흐름으로 계산(± 는 오차) &nbsp;<span class="pill fix">확정</span> 마감 공식치</p></div>
   <div class="card"><div class="chart" id="c-win"></div><p class="src" id="winsrc"></p></div>
 </div>
 <div id="t-winsplit"></div>
@@ -476,7 +476,7 @@ function renderNow(){var ds=UI.dsel||today,isT=ds===today,m1=isT&&L.m1&&L.m1.dat
   var T=[],vol=vtotal(ds,bars),bv=S_(bars,'bv'),sv=S_(bars,'sv'),val=S_(bars,'val'),lm=lb?lb.m:0,pd=D.prevd,pb=pd?curDay2(pd):[],pv=pb.length&&lm?d3.sum(pb.filter(function(b){return b.m<=lm}),function(b){return b.v||0}):null;
   if(!isT&&pi>=0&&px.v_un[pi])T.push({k:'통합 거래량(공식)',v:EOK(px.v_un[pi])+'<small>주</small>',d:'KRX '+EOK(px.v[pi])+' · 넥스트레이드 '+EOK(px.v_nx[pi]),t:fmt(px.v_un[pi])+'주'});else T.push({k:'통합 거래량',v:EOK(vol)+'<small>주</small>',d:(pv?'직전 거래일 같은 시각의 '+Math.round(vol/pv*100)+'%':'')+(val?(pv?' · ':'')+'대금 '+EOK(val):''),t:fmt(vol)+'주'});
   T.push({k:'매수 체결 비중',v:bv+sv?f1(bv/(bv+sv)*100)+'<small>%</small>':'—',c:bv+sv?SG(bv-sv):'',d:sf&&sf.now&&sf.now.tr!=null?'최근 5분 '+Math.round(sf.now.tr*100)+'%':bv+sv?'매수 '+EOK(bv)+' · 매도 '+EOK(sv):'확인 불가'});
-  T.push({k:'세력 입출강도(5분)',v:sf&&sf.now&&sf.now.fl!=null?Math.round(sf.now.fl*100)+'<small>%</small>':'—',c:sf&&sf.now&&sf.now.fl!=null?SG(sf.now.fl-.5):'',d:sf&&sf.now?'매수힘 '+EOK(sf.now.bv)+' · 매도힘 '+EOK(sf.now.sv)+'주':isT?'실시간 연결 때 표시':'오늘만 표시'});
+  T.push({k:'세력 입출강도(5분)',v:sf&&sf.now&&sf.now.fl!=null?Math.round(sf.now.fl*100)+'<small>%</small>':'—',c:sf&&sf.now&&sf.now.fl!=null?SG(Math.round(sf.now.fl*100)-50):'',d:sf&&sf.now?'매수힘 '+EOK(sf.now.bv)+' · 매도힘 '+EOK(sf.now.sv)+'주':isT?'실시간 연결 때 표시':'오늘만 표시'});
   var le=iv.es[iv.es.length-1],lo_=iv.es.filter(function(x){return x.org!=null}).pop(),lf=iv.fg[iv.fg.length-1],lp=iv.pg[iv.pg.length-1];
   var tt=dayTot(ds),f0=!tt.k?flowDay(ds,bars):null,nm_=isT?Math.min(931,nowM()):931,cu=f0?f0.win(540,nm_):null,fgx=lf?'외국계 창구 '+SE(lf[1])+'주('+fgWhen(iv.fg)+')':'',TV=function(v){return SE(v)+'<small>주</small>'};
   if(tt.un){T.push({k:'외국인 순매수(확정 · 통합)',v:TV(tt.un[0]),c:SG(tt.un[0]),d:'KRX '+SE(tt.k[0])+' · 넥스트레이드 '+SE(tt.nx[0])});T.push({k:'기관 순매수(확정 · 통합)',v:TV(tt.un[1]),c:SG(tt.un[1]),d:'KRX '+SE(tt.k[1])+' · 개인 '+SE(tt.un[2])})}
@@ -489,7 +489,7 @@ function renderNow(){var ds=UI.dsel||today,isT=ds===today,m1=isT&&L.m1&&L.m1.dat
   var fr=F.front?F.sf[F.front]:null;if(fr&&fr.last){var sp0=null,fm=Math.floor(fr.last[0]/60);bars.forEach(function(b){if(b.m<=fm)sp0=b.c});if(isT&&last&&Math.abs(last[0]-fr.last[0])<90)sp0=last[1];var bs=sp0?fr.last[1]-sp0:null;T.push({k:'주식선물 베이시스',v:bs!=null?SN(bs)+'<small>원</small>':'—',c:SG(bs),d:fr.code+' '+fmt(fr.last[1])+(bs!=null?' · 현물의 '+pc(bs/sp0*100):'')})}else T.push({k:'주식선물 베이시스',v:'—',d:'이 날짜 선물 기록 없음'});
   var ev=isT&&window.__smLive?window.__smLive():null;T.push({k:'급락 · 급등 닮은 정도',v:ev?'<span class="dn">'+ev.dn[0]+'<small>/'+ev.dn[1]+'</small></span> · <span class="up">'+ev.up[0]+'<small>/'+ev.up[1]+'</small></span>':'—',d:ev?'과거 이만큼 맞은 뒤 30분 안 '+(ev.dn[0]>=ev.up[0]?'급락 '+pct1(ev.dn[2])+'(평소 '+pct1(ev.dn[3])+')':'급등 '+pct1(ev.up[2])+'(평소 '+pct1(ev.up[3])+')'):isT?'정규장 봉이 들어오면 계산':'오늘만 계산'});
   tiles('#tiles',T);
-  var bk=m1&&m1.book,e=$('#bk');if(bk&&bk.ta!=null&&bk.tb!=null&&bk.ta+bk.tb>0){e.hidden=false;var sa=bk.ta/(bk.ta+bk.tb)*100;e.innerHTML='<div class="s" style="width:'+sa+'%">매도 잔량 '+EOK(bk.ta)+(innerWidth<560?' ':'주 · ')+Math.round(sa)+'%</div><div class="b" style="width:'+(100-sa)+'%">'+(innerWidth<560?'매수 ':'매수 잔량 ')+EOK(bk.tb)+(innerWidth<560?' ':'주 · ')+Math.round(100-sa)+'%</div>'}else e.hidden=true;
+  var bk=m1&&m1.book,e=$('#bk');if(bk&&bk.ta!=null&&bk.tb!=null&&bk.ta+bk.tb>0){e.hidden=false;var sa=bk.ta/(bk.ta+bk.tb)*100;e.innerHTML='<div class="t"><span>매도 잔량 '+cl(-1,EOK(bk.ta)+'주')+' · '+Math.round(sa)+'%</span><span>매수 잔량 '+cl(1,EOK(bk.tb)+'주')+' · '+Math.round(100-sa)+'%</span></div><div class="g"><div class="s" style="width:'+sa+'%"></div><div class="b" style="width:'+(100-sa)+'%"></div></div>'}else e.hidden=true;
   var nl=[];if(bk&&bk.a)nl.push('호가 10단계 합 · 매도1 '+fmt(bk.a[0][0])+'원 '+fmt(bk.a[0][1])+'주 · 매수1 '+fmt(bk.b[0][0])+'원 '+fmt(bk.b[0][1])+'주'+(bk.t?' ('+bk.t.slice(0,2)+':'+bk.t.slice(2,4)+':'+bk.t.slice(4,6)+')':''));var fl_=D.fill[ds],gp=(((D.day[ds]||{}).sum||{}).gaps||[]).filter(function(q){return q[2]>=1000});if(fl_&&gp.length)nl.push('실시간 기록이 없는 '+gp.slice(0,3).map(function(q){return mm(q[0])+'~'+mm(q[1])}).join(', ')+' 은 '+(fl_.un?'한국투자 통합':'KRX')+' 1분봉으로 채움(매수·매도 구분과 세력은 없음)');put('#nowline',nl.join(' · '))}
 
 /* ───────── 2) 가격 그래프 ───────── */
@@ -544,7 +544,7 @@ function renderWindow(){var ds=$('#wdate').value||UI.dsel||today,bars=curDay2(ds
   row('통합 거래량 '+P('ok','실측'),fmt(vol)+'주',m1o?'KRX 정규장 1분봉 합(틱 기록 전 날짜)':(noc?'매수·매도 ':'매수 <span class="up">'+fmt(bv)+'</span> · 매도 <span class="dn">'+fmt(sv)+'</span>'+(rest>0?' · 동시호가 등 '+fmt(rest):'')+(bv+sv?'<br>매수 비중 '+f1(bv/(bv+sv)*100)+'%':'')+(kx.length?'<br>':''))+(kx.length?'구분 없음'+(noc?'':' '+fmt(vol-vk)+'주')+' — '+kx[0].x+'~'+mm(kE.m+(kE.fv<kE.v?0:1))+' 은 실시간 기록이 없어 '+(un?'통합 1분봉':'KRX 1분봉(넥스트레이드 빠짐)')+'으로 채움':''));
   row('가격 '+P('ok','실측'),fmt(o0)+' → '+fmt(c1)+' '+cl(c1-o0,pc((c1/o0-1)*100)),'고가 '+fmt(hi)+' · 저가 '+fmt(lo));
   if(!m1o&&noc)row('거래대금 '+P('','확인 불가'),'—','실시간 기록이 없던 시간');else if(!m1o)row('거래대금 '+P('ok','실측'),EOK(val)+'원',fmt(n)+'건 · 평균 '+(vk&&val?fmt(Math.round(val/vk)):'—')+'원'+(kx.length?' · 1분봉으로 채운 몫은 빼고':''));
-  var tn=function(v){return EOK(Math.abs(v))},ev=function(k){return qv[k]==null?'확인 불가':cl(qv[k],SE(qv[k])+'주')+' <span class="mut sm2" style="font-weight:400">±'+tn(er[k])+'</span>'},es_=function(k,t){return qv[k]==null?why():(Math.abs(qv[k])<er[k]?'오차보다 작아 방향 불확실 · ':'')+t};
+  var tn=function(v){return EOK(Math.abs(v))},ev=function(k){return qv[k]==null?'확인 불가':(Math.abs(qv[k])<er[k]?SE(qv[k])+'주':cl(qv[k],SE(qv[k])+'주'))+' <span class="mut sm2" style="font-weight:400">±'+tn(er[k])+'</span>'},es_=function(k,t){return qv[k]==null?why():(Math.abs(qv[k])<er[k]?'오차보다 작아 방향 불확실 · ':'')+t};
   row('외국인 '+P('est','추정'),ev('frg'),es_('frg',(fl&&fl.pg?'코스피 외국인 흐름 + 삼성전자 프로그램(둘 다 실측)으로 계산':'코스피 외국인 실측 흐름 × 삼성전자 몫')+(fe?fl.F?', 그날 확정에 맞춤':' (확정 전)':'')));row('기관 '+P('est','추정'),ev('org'),es_('org','금융투자·투신·사모·연기금을 따로 계산해 더함'));row('개인 '+P('est','추정'),ev('ind'),es_('ind','같은 방법'));
   var vv=function(k){return qv[k]==null?'확인 불가':cl(qv[k],SN(qv[k])+'주')},pin=o.pg.filter(function(x){var m=Math.floor(x[0]/60);return m>=w-1&&m<e}),exact=qv.prog!=null&&pin.length&&(Math.floor(pin[0][0]/60)<=w-1||w<=540)&&Math.floor(pin[pin.length-1][0]/60)>=Math.min(e-1,930,isT?nw:930)-3&&pin.every(function(x,i){return !i||x[0]-pin[i-1][0]<=1800}); // 구간 앞뒤 끝에 받은 누적값이 있으면 합은 그 차이 그대로(실측)
   row('프로그램 '+P(exact?'ok':'est',exact?'실측':'추정'),vv('prog'),qv.prog==null?(w>930||e<=540?why():'이 구간 기록 없음'):part(pgq)+(exact?'받은 누적값의 차이 그대로':'누적값 사이를 거래량대로 나눔'));
