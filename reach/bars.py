@@ -11,7 +11,7 @@
 #   owtx·owmx·omx : 같은 옵션의 나머지 행사가 — 그날 코스피200 저가−1% ~ 고가+1% 안(종류마다 콜·풋 각 30개까지). 2026-12-01: 하루 폭이 4% 안팎이라
 #        전날 종가 ±5칸만으로는 10시·13시에 등가격이 범위 밖인 날이 2/3 이었다 → 장중 어느 시각이든 등가격 근처 값이 있도록 넓힌다(특징은 그 시각 등가격 기준이라 미래 값은 들어가지 않음).
 # 사용: python reach/bars.py --out _bars [--days 370] [--max-min 150]     키는 Secrets 이름으로만 읽는다.
-import argparse, gzip, json, os, subprocess, sys, time
+import argparse, glob, gzip, json, os, subprocess, sys, time
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 import pandas as pd
@@ -159,6 +159,13 @@ def main():
         try:
             kd = pd.read_csv(os.path.join(a.deriv, 'k200_long.csv'), encoding='utf-8-sig'); kd['date'] = kd['날짜'].astype(str).str[:10]
             kd = kd.drop_duplicates('date', keep='last').set_index('date').sort_index()
+            # 2026-12-30 업그레이드 요청 U-1230-6: 저녁 수집이 늦어 k200_long 에 그날 줄이 없으면 그날 옵션을 통째로 건너뛰던 것 — 코스피 대시보드 수집 폴더의 코스피200 일별로 빈 날만 채운다(있는 날은 그대로, reach/model.py load · paper/collect_opt0.py plan 과 같은 예비)
+            for f in sorted(glob.glob(os.path.join(ROOT, 'data', 'collect', 'dashboard_*', '04_코스피200_일별.csv')))[-3:]:
+                try:
+                    k2 = pd.read_csv(f, encoding='utf-8-sig'); k2['date'] = k2['날짜'].astype(str).str[:10]; k2 = k2.drop_duplicates('date', keep='last').set_index('date')
+                    add = k2.index.difference(kd.index)
+                    if len(add): kd = pd.concat([kd, k2.loc[add]]).sort_index(); print('코스피200 일별을 대시보드 수집 자료로 채운 날', list(add)[-5:], flush=True)
+                except Exception as e: print('대시보드 수집 코스피200 읽기 실패', f, repr(e)[:80], flush=True)
             nm_ = lambda c: pd.to_numeric(kd[c].astype(str).str.replace(',', ''), errors='coerce')
             OP = opt_plan(a.deriv, nm_('종가'), pd.DataFrame({'h': nm_('고가'), 'l': nm_('저가')}))
             print('옵션 받을 날', len(OP), '일 ·', {kk: sum(1 for v in OP.values() if kk in v) for kk in ('owt', 'owm', 'om', 'owtx', 'owmx', 'omx')},
