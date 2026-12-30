@@ -15,6 +15,7 @@
 """
 import datetime as dt
 import os
+from statistics import NormalDist
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -162,6 +163,33 @@ def export_bt(rows, path):
         print('과거 검증 행 내보내기 실패(성적표는 그대로):', type(e).__name__, e)
 
 
+# 2026-12-30 업그레이드 요청 U-1230-3(예측 검증단 J-1227-J1 — 관찰 · 유망): 코스피200 개장 직후 판(k200o)의 고점·저점 '새 범위'를 그림자 값으로만 적는다.
+# 09:05 까지 본 고가·저가를 한쪽 끝으로 쓰고, 반대쪽 끝은 검증단이 맞춘 a 로 넓히거나 좁힌다. 화면·판의 범위·확률·pred_log.csv 는 그대로다. 채점은 judge/daily.py 가 한다.
+SA_COLS = ['target', 'made_kst', 'base_close', 'seen_h', 'seen_l', 'seen_built', 'a_h', 'a_l', 'h_lo', 'h_mid', 'h_hi', 'l_lo', 'l_mid', 'l_hi']
+
+
+def log_seen(nr, post, audit, path):
+    """nr: k200o 판 한 줄(범위 보정까지 끝난 값), post: docs/reach/data/post.json, audit: docs/judge/data/audit.json. 값이 하나라도 없으면 적지 않는다(추정으로 채우지 않음). 같은 대상일은 처음 값 한 줄만."""
+    try:
+        tgt = nr['target']
+        if str(post.get('for_date', '')) != tgt or not (post.get('ref_price') or {}).get('S_o'): print(f'개장 직후 새 범위(그림자): {tgt} 본 값 없음 — 적지 않음'); return
+        ob = post.get('observed') or {}; rw = (audit.get('fo_open_seen_aci') or {}).get('rows') or {}
+        num = lambda v: float(v) if v is not None else np.nan
+        sh, sl = num(ob.get('현물 고가(지금까지)')), num(ob.get('현물 저가(지금까지)')); ah, al = (num((rw.get(k) or {}).get('a_last')) for k in ('h', 'l'))
+        base, ph, hh, pl, ll = (num(nr.get(k)) for k in ('base_close', 'pred_h', 'h_hi', 'pred_l', 'l_lo')); built = str(post.get('built') or '')
+        if not np.isfinite([sh, sl, ah, al, base, ph, hh, pl, ll]).all() or min(sh, sl) <= 0 or not built: print(f'개장 직후 새 범위(그림자): {tgt} 빠진 값이 있어 적지 않음'); return
+        old = pd.read_csv(path, dtype=str) if os.path.exists(path) else pd.DataFrame(columns=SA_COLS)
+        if (old['target'] == tgt).any(): return
+        ah, al = min(max(ah, 0.01), 0.98), min(max(al, 0.01), 0.98); z = NormalDist().inv_cdf; k = lambda a: z(1 - a / 2) / z(0.9)
+        r = dict(target=tgt, made_kst=nr['made_kst'], base_close=base, seen_h=sh, seen_l=sl, seen_built=built, a_h=ah, a_l=al,
+                 h_lo=sh, h_mid=max(ph, sh), h_hi=max(ph + k(ah) * (hh - ph), sh), l_lo=min(pl - k(al) * (pl - ll), sl), l_mid=min(pl, sl), l_hi=sl)
+        row = pd.DataFrame([{c: str(round(r[c], 4)) if isinstance(r[c], float) else r[c] for c in SA_COLS}])
+        pd.concat([old, row], ignore_index=True)[SA_COLS].to_csv(path, index=False)
+        print(f"개장 직후 새 범위(그림자) 적음: {tgt} 고점 {r['h_lo']:.2f} ~ {r['h_hi']:.2f} · 저점 {r['l_lo']:.2f} ~ {r['l_hi']:.2f}")
+    except Exception as e:   # 그림자 기록이 판 계산을 멈추게 하지 않는다
+        print('개장 직후 새 범위(그림자) 적기 실패(판은 그대로):', type(e).__name__, e)
+
+
 def stats(rows, tname, period, pid):
     rows = list(rows); d = [r for r in rows if r['dir_hit']]; k = sum(r['dir_hit'] == '맞음' for r in d); lo, hi = wilson(k, len(d))
     up = [r for r in rows if np.isfinite(r['act_ret']) and r['act_ret'] != 0]
@@ -226,6 +254,7 @@ def run(T, frames, paths, prob, krhol, log_path, now=None, meta=None):
             if do:
                 log = log[~((log['tkey'] == tkey) & (log['target'] == tgt))]
                 log = pd.concat([log, pd.DataFrame([{k: nr.get(k) for k in LOGCOLS}])], ignore_index=True); has = True
+                if is_open and tkey == 'k200o': log_seen(nr, meta.get('post') or {}, meta.get('audit') or {}, os.path.join(os.path.dirname(log_path), 'k200o_sa.csv'))   # 그림자 값(U-1230-3)
             if not do and has and not is_open:   # 더는 고치지 않는 시점: 적어 둔 값을 그대로 보여 준다
                 lr = log[(log['tkey'] == tkey) & (log['target'] == tgt)].iloc[-1]
                 for k_ in ('p_up', 'pred_h', 'h_lo', 'h_hi', 'pred_l', 'l_lo', 'l_hi'): nr[k_] = float(lr[k_]) if pd.notna(lr[k_]) else np.nan

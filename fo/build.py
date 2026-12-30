@@ -588,6 +588,7 @@ def t_score(px, kr, us):
     else: unk('예측 성적표 — 코스피200 중심 이동', '간밤 미국 등락을 계산하지 못해 중심을 0으로 둠'); fr['k200'] = dict(df=k, iv=kr['vkospi'])
     post = js(os.path.join(ROOT, 'docs', 'reach', 'data', 'post.json')); so = (post.get('ref_price') or {}).get('S_o')   # 09:00 시가: 장중 도달 확률 09:10판(KIS 실시간)
     fr['k200o'] = dict(df=k, iv=kr['vkospi'], open_mode=True, open_next=float(so) if so and str(post.get('for_date', '')) > kr.index[-1] else np.nan)
+    meta.update(post=post, audit=js(os.path.join(ROOT, 'docs', 'judge', 'data', 'audit.json')))   # 개장 직후 판의 그림자 범위(09:05 까지 본 고가·저가 + 검증단 a) — fo/data/k200o_sa.csv 만 씀(U-1230-3)
     hol = set(json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays', [])) if os.path.exists(os.path.join(ROOT, 'pkg', 'holidays_kr.json')) else set()
     scorecard.run(T, fr, CTX.get('paths', {}), T['prob'] + CTX.get('prob_extra', []), hol, os.path.join(FD, 'pred_log.csv'), meta=meta)
     # 1번 구역 코스피200 '다음 1거래일' 카드: 06:00 야간선물 끝 값이 들어와 있으면 그 값을 넣은 확률로 바꾼다(모형 값은 '다른 방법'에 남김). 2026-12-03 사용자 요청
