@@ -1,5 +1,5 @@
 {
- "built": "2026-12-30 21:46 KST",
+ "built": "2026-12-30 22:54 KST",
  "rows": [
   {
    "board": "reach",
@@ -1048,15 +1048,15 @@
    "board": "paper",
    "label": "모의투자",
    "sub": "만기 달력 양매수·양매도",
-   "n": 7,
+   "n": 8,
    "n_live": 0,
    "first": "2026-12-07",
-   "last": "2026-12-28",
+   "last": "2026-12-30",
    "checks": {
     "수익": {
-     "n": 7,
-     "ok": 5,
-     "rate": 71.4
+     "n": 8,
+     "ok": 6,
+     "rate": 75.0
     }
    },
    "brier": null,
@@ -1066,7 +1066,7 @@
     "n": 5,
     "miss": 1
    },
-   "net_sum": 3.07
+   "net_sum": 3.9
   },
   {
    "board": "paper",
@@ -1144,25 +1144,25 @@
    "board": "paper",
    "label": "모의투자",
    "sub": "방향 → 콜·풋 매수",
-   "n": 8,
+   "n": 9,
    "n_live": 0,
    "first": "2026-12-07",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "checks": {
     "수익": {
-     "n": 8,
+     "n": 9,
      "ok": 3,
-     "rate": 37.5
+     "rate": 33.3
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 5,
+   "miss_n": 6,
    "recent": {
     "n": 5,
     "miss": 2
    },
-   "net_sum": -0.86
+   "net_sum": -1.5
   },
   {
    "board": "paper",
@@ -1600,38 +1600,38 @@
    "board": "paper",
    "label": "모의투자",
    "sub": "예상 폭 ÷ 옵션 값에 든 폭",
-   "n": 7,
+   "n": 8,
    "n_live": 0,
    "first": "2026-12-07",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "checks": {
     "수익": {
-     "n": 7,
+     "n": 8,
      "ok": 1,
-     "rate": 14.3
+     "rate": 12.5
     }
    },
    "brier": null,
    "brier_n": 0,
-   "miss_n": 6,
+   "miss_n": 7,
    "recent": {
     "n": 5,
     "miss": 5
    },
-   "net_sum": -3.9
+   "net_sum": -4.74
   },
   {
    "board": "paper",
    "label": "모의투자",
    "sub": "예상 폭 → 양매수·양매도",
-   "n": 3,
+   "n": 4,
    "n_live": 0,
    "first": "2026-12-24",
-   "last": "2026-12-29",
+   "last": "2026-12-30",
    "checks": {
     "수익": {
-     "n": 3,
-     "ok": 3,
+     "n": 4,
+     "ok": 4,
      "rate": 100.0
     }
    },
@@ -1639,10 +1639,10 @@
    "brier_n": 0,
    "miss_n": 0,
    "recent": {
-    "n": 3,
+    "n": 4,
     "miss": 0
    },
-   "net_sum": 1.49
+   "net_sum": 2.32
   },
   {
    "board": "paper",
