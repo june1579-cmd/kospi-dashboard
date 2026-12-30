@@ -4,7 +4,7 @@
 #   받을 행사가: 그날 코스피200 저가−1% ~ 고가+1% 안, 가운데에서 가까운 순으로 20개까지(콜·풋 각각). 어느 시각이든 그때의 등가격 근처 값이 있게 하려는 것이고,
 #   거래 판단에는 그 시각 전에 끝난 봉만 쓴다(paper/opt.py).
 #   python paper/collect_opt0.py --pdata _pdata --deriv _deriv/deriv/data --max-min 25
-import argparse, json, os, re, subprocess, sys, time
+import argparse, glob, json, os, re, subprocess, sys, time
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 import pandas as pd
@@ -31,6 +31,13 @@ def plan(deriv, hol):
         return d
     kd = pd.read_csv(os.path.join(deriv, 'k200_long.csv'), encoding='utf-8-sig'); kd['date'] = kd['날짜'].astype(str).str[:10]
     kd = kd.drop_duplicates('date', keep='last').set_index('date').sort_index()
+    # 2026-12-30: 저녁 19:18 한국투자 연결이 안 돼 k200_long 에 그날 줄이 없던 날(만기일) — 코스피 대시보드 수집 폴더의 코스피200 일별로 빈 날만 채운다(reach/model.py load 와 같은 예비)
+    for f in sorted(glob.glob(os.path.join(ROOT, 'data', 'collect', 'dashboard_*', '04_코스피200_일별.csv')))[-3:]:
+        try:
+            k2 = pd.read_csv(f, encoding='utf-8-sig'); k2['date'] = k2['날짜'].astype(str).str[:10]; k2 = k2.drop_duplicates('date', keep='last').set_index('date')
+            add = k2.index.difference(kd.index)
+            if len(add): kd = pd.concat([kd, k2.loc[add]]).sort_index(); print('코스피200 고가·저가를 대시보드 수집 자료로 채운 날', list(add)[-5:], flush=True)
+        except Exception as e: print('대시보드 수집 코스피200 읽기 실패', f, repr(e)[:80], flush=True)
     num = lambda c: pd.to_numeric(kd[c].astype(str).str.replace(',', ''), errors='coerce')
     H, L = num('고가'), num('저가'); out = {}
 
@@ -58,7 +65,10 @@ def plan(deriv, hol):
             if ym < '202603' or bday(nth_wd(int(ym[:4]), int(ym[4:]), 3, 2)).isoformat() != d: continue
             ks = pick(sorted(g[g.ym == ym].K.dropna().unique()), d)
             out.setdefault(d, []).extend(('m', ('B' if cp == 'C' else 'C') + '01' + ym[3] + ym[4:] + f'{int(K):03d}', cp, float(K)) for K in ks for cp in ('C', 'P') if K < 1000)   # 1000 이상은 순번 코드라 만들 수 없다
-    return out
+    # 2026-12-30: 고가·저가를 아직 모르는 날은 목록에서 뺀다 — 빈 목록으로 두면 '빈 응답'으로 세어 두 번이면 다시는 받지 않는다
+    wait = sorted(d for d in out if d not in H.index or pd.isna(H[d]) or pd.isna(L[d]))
+    if wait: print('코스피200 고가·저가가 아직 없어 다음에 받을 만기일', wait[-5:], flush=True)
+    return {d: v for d, v in out.items() if d not in wait}
 
 
 def main():
