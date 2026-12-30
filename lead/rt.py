@@ -37,6 +37,16 @@ def hms(ts): return datetime.fromtimestamp(ts, KST).strftime('%H:%M:%S')
 def r3(v): return None if v is None or not np.isfinite(v) else round(float(v), 3)
 
 
+def late_open(date):
+    """개장이 09:00 보다 늦은 날(pkg/holidays_kr.json short_sessions — 예: 2027-01-04 10:00)이면 늦은 분, 아니면 0(표를 못 읽어도 0 = 평소대로).
+    2026-12-30 연구소 실험: 개장 전의 '등락 0' 이 선에 들어가면 시가 갭이 장중 움직임으로 잡혀 헛 신호가 난다(과거 검증은 첫 체결 전을 첫 시가로 채워 갭이 없음)"""
+    try:
+        for r in json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('short_sessions') or []:
+            if r.get('date') == date and r.get('open'): return max(0, int(r['open'][:2]) * 60 + int(r['open'][3:5]) - 540)
+    except Exception as e: print('개장 시각 표를 못 읽음(09:00 으로 봄):', type(e).__name__, flush=True)
+    return 0
+
+
 def ffill(a):
     a = np.asarray(a, dtype=float); ix = np.where(np.isfinite(a), np.arange(len(a)), -1); ix = np.maximum.accumulate(ix)
     out = a[np.maximum(ix, 0)]; out[ix < 0] = np.nan
@@ -46,7 +56,7 @@ def ffill(a):
 class Day:
     """하루치 상태. 시각은 모두 '값을 받은 시각'의 칸에 적는다(도착이 늦어도 제자리에 들어간다)."""
 
-    def __init__(self, live, date, t0, who='x'):
+    def __init__(self, live, date, t0, who='x', late=0):
         self.live = live; self.date = date; self.t0 = t0; self.who = who
         self.uni = [u[0] for u in live['uni']]; self.uw = np.array([float(u[1]) for u in live['uni']]); self.uix = {c: i for i, c in enumerate(self.uni)}
         self.name = {u[0]: (u[3] if len(u) > 3 else u[0]) for u in live['uni']}
@@ -58,12 +68,13 @@ class Day:
         self.prev = None; self.isrc = None; self.ioff = 0.0; self.anchor = None; self.hi = -1; self.first = None
         self.n_px = 0; self.n_poll = 0; self.n_idx = 0; self.px_ts = None; self.px_span = None; self.idx_ts = None; self.poll_ts = None
         self.k_sun = 0; self.k_sha = 0; self.old_sigs = []; self.own_min = 0; self.restored = 0
+        self.late = int(late); self.s_open = (self.late + 1) * 60 // STEP if self.late else 0      # 늦은 개장 날만: 개장 1분 뒤 칸부터 받는다(그날은 넥스트레이드 프리마켓이 없어 시가가 나기 전 첫 바퀴가 전일 종가일 수 있음)
         self.sync = True          # True = 지수도 종목 값이 온 순간에만 적는다(1단계: 약 40초마다 같은 순간의 값끼리 견줌). False = 지수 값이 올 때마다 적는다(2단계)
         self.lock = threading.RLock()
 
     def slot(self, ts):
         s = int((ts - self.t0) // STEP)
-        return s if 0 <= s <= N else None
+        return s if self.s_open <= s <= N else None
 
     def _mark(self, s):
         self.hi = max(self.hi, s)
@@ -192,7 +203,8 @@ class Day:
                 xj = (x - w * rj) / (1.0 - min(w, 0.9)); sg = C.f3_signals(rj, xj, beta, (sgap or {}).get(str(m_)), s_x, m_, z_)
                 for dr in (1, -1):
                     out += [[t, 'F3', dr, g.get('F3:stock' if dr > 0 else 'F3:stockS'), code, h_] for t in C.no_overlap([s[0] for s in sg if s[1] == dr], h_)]
-        out = [r for r in out if r[0] >= self.own_min]
+        lo = max(self.own_min, self.late + C.T_FIRST) if self.late else self.own_min      # 늦은 개장 날은 개장 5분 뒤부터(평소 09:05 와 같음)
+        out = [r for r in out if r[0] >= lo]
         return sorted(list(self.old_sigs) + out, key=lambda r: (r[0], r[1]))
 
     def rank(self):
@@ -359,7 +371,8 @@ def main():
     end = n0.replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0, microsecond=0)
     frm = n0.replace(hour=int(a.frm[:2]), minute=int(a.frm[3:]), second=0, microsecond=0) if a.frm else None
     who = (os.environ.get('GITHUB_RUN_ID') or str(int(time.time())))[-8:]
-    day = Day(live, today, t0, who)
+    late = late_open(today); day = Day(live, today, t0, who, late)
+    if late: print('개장이 늦은 날 —', '%02d:%02d' % (9 + late // 60, late % 60), '부터 선을 그림', flush=True)
     relay = os.environ.get('RT_RELAY_URL'); key = os.environ.get('RT_RELAY_KEY'); pub = Pub(relay, key, 'lead'); stop = threading.Event()
     st = {'foreign': 0.0, 'series': None}
     def on_money(m):
