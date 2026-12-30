@@ -1,13 +1,13 @@
 {
  "date": "2026-12-30",
  "tag": "1540",
- "run_at": "2026-12-30 15:52",
+ "run_at": "2026-12-30 16:47",
  "prelim": true,
  "values": {
   "kospi": 5177.8,
   "kospi_chg_pct": -1.16,
-  "vkospi": 42.02,
-  "vkospi_date": "2026-12-29",
+  "vkospi": 41.49,
+  "vkospi_date": "2026-12-30",
   "credit_jo": 26.29,
   "deposit_jo": 89.327,
   "credit_date": "2026-12-29",
@@ -25,7 +25,7 @@
  },
  "signals_new": [],
  "signals_late": [],
- "vkospi_hold": true,
+ "vkospi_hold": false,
  "signals_held": [],
  "signals_on": [
   "매도 최적화 3위"
@@ -36,11 +36,11 @@
  "data_dates": {
   "kospi": "2026-12-30",
   "kofia": "2026-12-29",
-  "vkospi": "2026-12-29",
+  "vkospi": "2026-12-30",
   "night": "2026-12-30"
  },
  "health": {
-  "checked_at": "2026-12-30 15:52",
+  "checked_at": "2026-12-30 16:46",
   "tag": "1540",
   "level": "warn",
   "line": "주의 1건(야간선물_공개 수집)",
@@ -59,19 +59,12 @@
     "note": "대조용 공개 출처 실패: ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')))"
    }
   ],
-  "new": [
-   {
-    "key": "collectw_09b_야간선물_공개",
-    "status": "주의",
-    "name": "수집 주의: 09b_야간선물_공개",
-    "note": "대조용 공개 출처 실패: ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')))"
-   }
-  ],
+  "new": [],
   "resolved": [],
   "errors": [],
   "expected": {
    "kospi": "2026-12-30",
-   "vkospi": "2026-12-29",
+   "vkospi": "2026-12-30",
    "kofia": "2026-12-29",
    "vix": "2026-12-29",
    "night": "2026-12-30"
@@ -79,10 +72,10 @@
  },
  "retractions": [],
  "update_summary": {
-  "run": "2026-12-30 15:51 1540",
+  "run": "2026-12-30 16:46 1540",
   "kospi_last": "2026-12-30",
   "kofia_last": "2026-12-29",
-  "vkospi_last": "2026-12-29",
+  "vkospi_last": "2026-12-30",
   "night_last": "2026-12-30",
   "files": [
    [
@@ -102,7 +95,7 @@
    ],
    [
     "10b",
-    "VKOSPI 당일 포함(KRX 화면, 반영 0일)",
+    "VKOSPI 당일 포함(KRX 화면, 반영 1일)",
     "VKOSPI_일별"
    ],
    [
@@ -158,7 +151,7 @@
   ],
   "warnings": []
  },
- "changes_n": 4,
+ "changes_n": 2,
  "kakao": [
   "[12/30 잠정] 코스피 5,178 (−1.16%)\n자료: @@DATA@@\n매수 없음 · 매도 없음\n특이\n· 상승 합의 7→6/12(큰 흐름 다수 의견 뒤집힘)\n외인 −2,444억 개인 +1.1조 기관 −9,193억 (잠정)\n신용 26.3조(−20억) 반대매매 99억·1.1% (12/29)\n▶대시보드 확인"
  ],
@@ -166,9 +159,7 @@
   "상승 합의 7→6/12(큰 흐름 다수 의견 뒤집힘)"
  ],
  "kakao_full": [
-  "[대시보드 12/30 잠정 15:37(투자자별 정규장만)]\n코스피 5,177.80(-1.16%) VKOSPI 42.02(12/29)\n횡보 · 10일↑ 97% · 5일 급락 5%\n신용 26.29조 예탁 89.3조 비율 29%(12/29)\n신호: VKOSPI 12/29까지 → VKOSPI 신호 보류 / 정밀검증 보유(12/22 진입, 5거래일 뒤 청산) / 재",
-  "[12/30 신호 상세]\n판정 보류(그날 VKOSPI 없음, 12/29까지): 매수 최적화 1~3위·매도 민감·중간·엄격형 → 다음 날 08:31 확정\n정밀 검증 전략 보유 중(12/22 종가 진입, 5거래일 뒤 청산 예정)",
-  "[12/30 큰 흐름 12개 해 합의]\n상승 6·하락 6(상승 50%)\n전 거래일 7·5(58%) → −8%p"
+  "[대시보드 12/30 잠정 15:37(투자자별 정규장만)]\n코스피 5,177.80(-1.16%) VKOSPI 41.49\n횡보 · 10일↑ 97% · 5일 급락 5%\n신용 26.29조 예탁 89.3조 비율 29%(12/29)\n신호: 정밀검증 보유(12/22 진입, 5거래일 뒤 청산) / 재진입 현금"
  ],
  "diffs_vs_1540": [],
  "consensus": {

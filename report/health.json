@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-30 15:52",
+ "checked_at": "2026-12-30 16:46",
  "tag": "1540",
  "level": "warn",
  "line": "주의 1건(야간선물_공개 수집)",
@@ -18,19 +18,12 @@
    "note": "대조용 공개 출처 실패: ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')))"
   }
  ],
- "new": [
-  {
-   "key": "collectw_09b_야간선물_공개",
-   "status": "주의",
-   "name": "수집 주의: 09b_야간선물_공개",
-   "note": "대조용 공개 출처 실패: ConnectionError(ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')))"
-  }
- ],
+ "new": [],
  "resolved": [],
  "errors": [],
  "expected": {
   "kospi": "2026-12-30",
-  "vkospi": "2026-12-29",
+  "vkospi": "2026-12-30",
   "kofia": "2026-12-29",
   "vix": "2026-12-29",
   "night": "2026-12-30"
