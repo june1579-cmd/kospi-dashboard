@@ -35,6 +35,7 @@
   "date": "2026-12-30",
   "to": "ops/upgrade_queue.json",
   "id": "U-1230-6",
-  "status": "open"
+  "status": "done",
+  "result": "2026-12-30 수리 에이전트 처리 끝(dd1b968) — 실제 수신은 1/4 16:36 에 확인"
  }
 ]
