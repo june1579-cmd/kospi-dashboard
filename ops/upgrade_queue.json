@@ -3748,6 +3748,38 @@
    "tag": "검증단",
    "result": "",
    "updated": ""
+  },
+  {
+   "id": "U-1230-5",
+   "created": "2026-12-30 21:52",
+   "by": "모의투자 연구소",
+   "system": "선물옵션·미국 옵션(fo-dashboard 저녁 수집)",
+   "kind": "고장",
+   "risk": "높음",
+   "status": "needs_approval",
+   "title": "[수집 — 사용자 결정] 저녁 19:17 선물옵션 수집이 한국투자에 못 붙는 실행기에 걸리면 그날 코스피200·코스피·프로그램 일별이 다음 거래일 저녁까지 빔",
+   "evidence": "12/30 fo-dashboard 52729264730(krx 작업, AWS us-west-2 러너) '로그인 없이 받기' 단계: 한국투자 호출 16번 · 오류 16(모두 ConnectTimeout) → k200_long · kospi_long · fut_front(임시) · program_daily 의 12-30 줄 없음, 실행은 '성공'. kis 받기는 하루 한 번(19:17 칸)뿐이라 다음 기회는 1/4 19:17(선물 근월물만 다음 날 아침 공개 API 로 채워짐). 그 여파로 reach-bars(20:45)가 12-30 옵션 1분봉 6종류를 하나도 못 받았고(목록을 k200_long 으로 만듦), 연구소의 만기일 계열도 21:13 에 빠짐(연구소 쪽은 오늘 고쳐 21:44 에 받음). 다른 작업 9개에는 U-1222-4 의 '못 붙으면 새 러너로 넘김'(ops/netmove.sh)이 있으나 fo-dashboard.yml 에는 없음. 06:50판·선물옵션 웹판은 대시보드 수집 폴더의 코스피200 으로 메워 값이 있음.",
+   "do": "사용자가 고름. (가 — 추천) fo-dashboard.yml 에 KRX 로그인과 떨어진 작은 작업 하나를 더함: 19:17 칸에서 krx 작업이 끝난 뒤 deriv-research 의 k200_long 마지막 날짜가 오늘이 아니면, ops/netmove.sh 의 연결 확인(TCP 만)과 같은 방식으로 붙는 러너에서 `python fo/collect_open.py kis --deriv …` 만 한 번 더 돌리고 deriv-research 에 올림(동시 쓰기는 지금 줄 deriv-research-v4 를 그대로 씀). (나) 두고 봄. 하지 말 것: krx 작업 전체를 새 러너로 다시 부르기(KRX 로그인이 두 번 됨) · cron 추가 · collect_open.py 의 값 계산 바꾸기.",
+   "check": "반영 뒤 손 시험 한 번: k200_long 이 오늘이면 새 작업이 몇 초 만에 '받을 것 없음'으로 끝남. 다음에 krx 작업 로그가 '오류 16' 인 날, 같은 저녁 20:45 전에 k200_long 마지막 날짜 = 그날. 1/4 20:30 에 k200_long 에 12-30 · 1-4 두 줄이 있는지도 확인.",
+   "effect": "못 붙은 날 코스피200·코스피·프로그램 일별이 비는 시간 1~5일 → 1시간 안.",
+   "result": "",
+   "updated": ""
+  },
+  {
+   "id": "U-1230-6",
+   "created": "2026-12-30 21:52",
+   "by": "모의투자 연구소",
+   "system": "장중 도달 확률(reach-bars 1분봉)",
+   "kind": "고장",
+   "risk": "낮음",
+   "status": "open",
+   "title": "옵션 1분봉 받을 목록이 k200_long 하나에만 기대 — 그날 줄이 없으면 그날 옵션을 통째로 건너뜀",
+   "evidence": "12/30 reach-bars 52743150360(20:45) 커밋 19fb92875: 'owt 0일, owm 0일, om 0일, owtx 0일, owmx 0일, omx 0일'. reach/bars.py main() 이 deriv-research k200_long.csv 만 읽고, opt_plan() 은 그 표에 없는 날을 건너뜀. 12/30 줄은 U-1230-5 의 까닭으로 없음. 같은 값이 main 의 data/collect/dashboard_20261230_1840/04_코스피200_일별.csv 에 있음(시가 786.31 · 고가 788.96 · 저가 780.74 · 종가 786.79).",
+   "do": "reach/bars.py main() 에서 kd 를 만든 바로 뒤에, data/collect/dashboard_*/04_코스피200_일별.csv 최근 3개로 kd 에 없는 날짜만 더함 — reach/model.py load() 와 paper/collect_opt0.py plan()(8734b7a6d, 오늘 넣은 것)의 같은 몇 줄. 있는 날의 값은 바꾸지 않음. 하지 말 것: opt_plan 의 행사가 고르기 · 조회 간격 · 워크플로 고치기, 손으로 reach-bars 돌리기(다음 정한 실행이 받음).",
+   "check": "python -m py_compile reach/bars.py. 1/4(월) 16:36 reach-bars 커밋 글에 owt·owm·om 이 1일 이상이고, reach-bars 가지 bars/owt·owm·om 2026-12.csv.gz 에 2026-12-30 줄이 있음. 12-29 까지의 줄 수는 그대로.",
+   "effect": "k200_long 이 늦는 날에도 그날 옵션 1분봉이 같은 저녁에 들어와 연구소 옵션 장부가 하루 이상 밀리지 않음.",
+   "result": "",
+   "updated": ""
   }
  ]
 }
