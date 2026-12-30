@@ -1,14 +1,33 @@
 {
- "at": "2026-12-30 16:41",
+ "at": "2026-12-30 16:51",
  "rules": 18,
  "items": [
+  {
+   "id": "shape-all|빈칸|out/q_attr.csv",
+   "rule": "shape-all",
+   "say": "out/q_attr.csv: 빈칸 — 늘 차 있던 칸이 빔: unit",
+   "file": "out/q_attr.csv",
+   "since": "2026-12-30 16:51",
+   "rev": "354082b7f0e4a3136966ddccd36a3c42bbf16e8e"
+  },
+  {
+   "id": "shape-all|자릿수|out/q_attr.csv",
+   "rule": "shape-all",
+   "say": "out/q_attr.csv: 자릿수 — prev_value 의 맨 끝 값이 앞 40줄 가운데 값의 19배(가장 컸을 때 3.2배)",
+   "file": "out/q_attr.csv",
+   "since": "2026-12-30 16:51",
+   "rev": "354082b7f0e4a3136966ddccd36a3c42bbf16e8e"
+  }
+ ],
+ "closed": [
   {
    "id": "shape-all|빈칸|docs/data/q_attr.csv",
    "rule": "shape-all",
    "say": "docs/data/q_attr.csv: 빈칸 — 늘 차 있던 칸이 빔: unit",
    "file": "docs/data/q_attr.csv",
    "since": "2026-12-30 16:41",
-   "rev": "bd48fc5573a924d6b1450668966359f47e1f0c10"
+   "rev": "bd48fc5573a924d6b1450668966359f47e1f0c10",
+   "closed": "2026-12-30 16:51"
   },
   {
    "id": "shape-all|자릿수|docs/data/q_attr.csv",
@@ -16,10 +35,9 @@
    "say": "docs/data/q_attr.csv: 자릿수 — prev_value 의 맨 끝 값이 앞 40줄 가운데 값의 19배(가장 컸을 때 3.2배)",
    "file": "docs/data/q_attr.csv",
    "since": "2026-12-30 16:41",
-   "rev": "bd48fc5573a924d6b1450668966359f47e1f0c10"
-  }
- ],
- "closed": [
+   "rev": "bd48fc5573a924d6b1450668966359f47e1f0c10",
+   "closed": "2026-12-30 16:51"
+  },
   {
    "id": "shape-all|자릿수|reach/out/intra_table.csv",
    "rule": "shape-all",

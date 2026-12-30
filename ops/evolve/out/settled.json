@@ -30,6 +30,16 @@
    "at": "2026-12-29",
    "do": "대상 쉼",
    "why": "자릿수|reach/out/intra_table.csv 를 28일 동안 보지 않음(거짓 1번째)"
+  },
+  "shape-all|shape-all|빈칸|docs/data/q_attr.csv|2026-12-30": {
+   "at": "2026-12-30",
+   "do": "대상 쉼",
+   "why": "빈칸|docs/data/q_attr.csv 를 28일 동안 보지 않음(거짓 1번째)"
+  },
+  "shape-all|shape-all|자릿수|docs/data/q_attr.csv|2026-12-30": {
+   "at": "2026-12-30",
+   "do": "대상 쉼",
+   "why": "자릿수|docs/data/q_attr.csv 를 28일 동안 보지 않음(거짓 1번째)"
   }
  }
 }

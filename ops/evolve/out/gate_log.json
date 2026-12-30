@@ -3,6 +3,18 @@
   {
    "id": "shape-all",
    "do": "대상 쉼",
+   "why": "빈칸|docs/data/q_attr.csv 를 28일 동안 보지 않음(거짓 1번째)",
+   "at": "2026-12-30 16:50"
+  },
+  {
+   "id": "shape-all",
+   "do": "대상 쉼",
+   "why": "자릿수|docs/data/q_attr.csv 를 28일 동안 보지 않음(거짓 1번째)",
+   "at": "2026-12-30 16:50"
+  },
+  {
+   "id": "shape-all",
+   "do": "대상 쉼",
    "why": "자릿수|reach/out/intra_table.csv 를 28일 동안 보지 않음(거짓 1번째)",
    "at": "2026-12-29 17:52"
   },
