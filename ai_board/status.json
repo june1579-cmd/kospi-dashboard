@@ -1,32 +1,34 @@
 {
- "built_at": "2026-12-31T07:24:25+09:00",
- "trigger": "workflow_dispatch 23 22 * * *",
- "marker": "2026-12-30T19:38:58+09:00 저녁",
- "request_applied": false,
+ "built_at": "2026-12-31T07:41:01+09:00",
+ "trigger": "push ",
+ "marker": "2026-12-31T07:40:31+09:00 아침",
+ "request_applied": true,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-12-30",
  "kr_last_session": "2026-12-30",
  "stale": [],
- "changed": [
-  "WTI 유가 77.07달러→77.43달러(12.30)"
- ],
+ "changed": [],
  "files_changed": [
+  "thresholds",
+  "indicators",
   "macro",
-  "runs"
+  "events",
+  "runs",
+  "news"
  ],
  "files": {
-  "thresholds": "04dc45f5ee3470473a8f1219ce9b94d316e470c6733fd71980748e034bd79d40",
-  "indicators": "8bdbbe8ea5dcbd938e1096ea93a5f7508db6792ea8449100715e352ac673ca65",
+  "thresholds": "7353402c4ef7dfab64f0916b30ec525d2df980d13fc393a94292d81dd5bbd810",
+  "indicators": "7332a657d52a10f863502a9bd17037e06f257e82d037990c4e8717f84a8dc955",
   "market": "4dcea881c0a02c914d643067f3624c181865f7fb4100e73ce144c97dc6c2a70a",
   "margin": "b9d17877b48e41f46f5950561d0eb7b9690a93a02877b8ade336717233291d43",
   "forced": "96f6b5a3fc4eee6c05c4f2b59cbb907bdbe6484863b3c98cc5d46ea287b2d00e",
-  "macro": "6e3f38a11811064c9056921f26e9c0f0e51b7770cf98ed4628c1b21c0727951a",
-  "events": "f4d1ce6a91b8c22106644525270d8de8c3610994217565faa043fddb40c11fc5",
+  "macro": "623567eecfe29cdc1478fe8826ee698081b2f156cbdf4affce427c96c37dfff2",
+  "events": "c5f0859f1b7eefe664bebf45f9293df10a69cb252009d6c31aa1f25d4c4604aa",
   "history": "14e07af4b465101b88fc0946ab05e14115998171624133ae1a9065852b8b5fc9",
-  "runs": "cc75b300437110cf8c476206dab440e7d572f51ac577dd5e8f6e0d677e70fa67",
-  "news": "512666d2dff45b0f0a65414561d22e521c32d30076c1e40bd9a348d9c954b342",
+  "runs": "e2b284f6b2fadca3cbb20a6ab3ca28b91c0fd808b110b4dd2986fe22a08c6dd1",
+  "news": "3d79285c6432530944f754fa90262dbab390ddea1a71f1ae735d030031d2ff80",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
  },
