@@ -1093,6 +1093,39 @@ def main():
                 XC[f'ch|{j}|ix'] = tg; XC[f'ch|{j}|b0'] = b0; XC[f'ch|{j}|b1'] = b1
                 res['chall'].append(o); LO['rows'][f'{col}|{var}'] = o
                 print('도전자 J-1217-L1', col, var, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1')) for k, v_ in o['segs'].items()}, flush=True)
+            # 도전자 J-1227-J1(2026-12-30 검증단): 본 값 쪽 끝 = (가') + 반대쪽 끝만 범위 자동 보정(J-1217-J1 과 같은 a(t) — 잠금 기준 aci.gamma·target).
+            #   backtest_k200.csv 에는 10·50·90% 값만 있어 다른 분위의 끝은 정규분포 분위 비로 늘리고 줄임: 가운데 + (끝 − 가운데) × z(1−a/2)/z(0.9) (시험 전에 정함).
+            #   a(t) 는 그날 전까지 '새 범위'를 벗어났는지만으로 갱신. 대조: 지금 꼴(b0)과 (가') 단독(bg). 고점·저점을 한 이름으로 묶어 SPA 를 함께 봄.
+            try:
+                from statistics import NormalDist
+                zq_ = NormalDist().inv_cdf; ga = C['aci']['gamma']; tgt = C['aci']['target']; a_ = tgt; L1 = np.full(nn, np.nan); H1 = np.full(nn, np.nan); AT = np.full(nn, np.nan)
+                Lg, Hg = (s, np.maximum(hi, s)) if col == 'h' else (np.minimum(lo, s), s); bg = np.where(okd, isc(Lg, Hg), np.nan)
+                for i in np.where(okd)[0]:
+                    aa = min(0.98, max(0.01, a_)); AT[i] = aa; kf = zq_(1 - aa / 2) / zq_(0.9)
+                    if col == 'h': L1[i] = s[i]; H1[i] = max(md[i] + kf * (hi[i] - md[i]), s[i])
+                    else: H1[i] = s[i]; L1[i] = min(md[i] - kf * (md[i] - lo[i]), s[i])
+                    a_ = a_ + ga * (tgt - float(y[i] < L1[i] or y[i] > H1[i]))
+                b1 = np.where(okd, isc(L1, H1), np.nan); ii = np.where(okd)[0]; half = ii[len(ii) // 2] if len(ii) else 0
+                o = dict(name="선물옵션 개장 직후 판 범위: 본 값 쪽 끝(가') + 반대쪽 끝 자동 보정", board='선물옵션 k200o', target=f'{nm_s} 80% 범위', why="(가') 의 포함률이 78~82% 를 조금 벗어난 것을 반대쪽 끝 보정으로 맞추면 개선이 남는지(J-1227-J1)", segs={},
+                         a_last=rn(float(a_), 4), a_mean=rn(float(np.nanmean(AT)), 4) if okd.any() else None)
+                for sn, m in (('시험한 날 전체', okd), ('앞 절반', okd & (np.arange(nn) < half)), ('뒤 절반', okd & (np.arange(nn) >= half)), ('|갭|>1% 인 날', okd & (np.abs(opn) > 1))):
+                    x_ = stage(b1, b0, m, L=5)
+                    if x_:
+                        for k_, l_, h_ in (('cover0', lo, hi), ('cover1', L1, H1), ('cover_ga', Lg, Hg)): x_[k_] = rn(100 * np.mean((y[m] >= l_[m]) & (y[m] <= h_[m])), 1)
+                        x_['width0'] = rn(float(np.mean(hi[m] - lo[m])), 2); x_['width1'] = rn(float(np.mean(H1[m] - L1[m])), 2)
+                        v_ga = stage(b1, bg, m, L=5)
+                        if v_ga: x_['imp_vs_ga'] = v_ga['imp']; x_['p_vs_ga'] = v_ga['p']
+                        o['segs'][sn] = x_
+                    else: o['segs'][sn] = dict(n=int(m.sum()), note='40일 미만 — 점수 안 냄')
+                s_ = o['segs'].get('시험한 날 전체') or {}; f_ = o['segs'].get('앞 절반') or {}; k2 = o['segs'].get('뒤 절반') or {}
+                good = (s_.get('imp') is not None and s_['imp'] >= cc['min_imp'] and s_['p'] < cc['p'] and s_['n'] >= cc['min_days_short']
+                        and (f_.get('imp') or -1) > 0 and (k2.get('imp') or -1) > 0 and 78 <= (s_.get('cover1') or 0) <= 82)
+                o['verdict'] = '관찰 · 유망' if good else '관찰 · 뚜렷하지 않음'
+                j = len(XM); XM.append(dict(i=j, name=o['name'], board=o['board'], target=o['target'], full=False, verdict=o['verdict']))
+                XC[f'ch|{j}|ix'] = tg; XC[f'ch|{j}|b0'] = b0; XC[f'ch|{j}|b1'] = b1
+                res['chall'].append(o); res.setdefault('fo_open_seen_aci', dict(note="J-1227-J1. imp = 지금 범위 대비 개선 %, imp_vs_ga = (가') 단독 대비. cover0·cover1·cover_ga = 지금·새 범위·(가') 단독의 80% 범위 포함률(%).", rows={}))['rows'][col] = o
+                print('도전자 J-1227-J1', col, o['verdict'], o['a_last'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1'), v_.get('imp_vs_ga')) for k, v_ in o['segs'].items()}, flush=True)
+            except Exception as e: print('J-1227-J1 시험 실패', repr(e)[:300], flush=True)
         res['fo_open_seen'] = LO
     except Exception as e: print('J-1217-L1 시험 실패', repr(e)[:300], flush=True)
     # 도전자 J-1215-J1(2026-12-18 검증단): J-1211-L1 의 k200n 개선이 06:00 마감 값(미래 값) 덕인지 확인 — 판 k200n 만,
