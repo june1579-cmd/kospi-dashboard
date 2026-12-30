@@ -1,7 +1,7 @@
 {
 "code": "005930",
 "name": "삼성전자",
-"built": "2026-12-30 09:26:24",
+"built": "2026-12-30 09:31:05",
 "last_date": "2026-12-29",
 "close": 181100.0,
 "vol": 14275270.0,
@@ -23,7 +23,11 @@
 "inv12": "2005-10-26",
 "short": "2016-01-04"
 },
-"notes": [],
-"calls": {},
+"notes": [
+"주식선물 일별(KRX 공개 API): 삼성전자 줄 없음 — 마지막 응답 HTTP 401 {\"respMsg\":\"Unauthorized API Call\",\"respCode\":\"401\"} (data.krx.co.kr 공개 API 에서 주식선물(유가) 일별매매정보 이용신청 필요)"
+],
+"calls": {
+"krx": 1
+},
 "bundle": "https://raw.githubusercontent.com/june1579-cmd/kospi-dashboard/samsung-data/daily.json.gz"
 }
