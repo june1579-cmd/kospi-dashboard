@@ -3772,14 +3772,15 @@
    "system": "장중 도달 확률(reach-bars 1분봉)",
    "kind": "고장",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "옵션 1분봉 받을 목록이 k200_long 하나에만 기대 — 그날 줄이 없으면 그날 옵션을 통째로 건너뜀",
    "evidence": "12/30 reach-bars 52743150360(20:45) 커밋 19fb92875: 'owt 0일, owm 0일, om 0일, owtx 0일, owmx 0일, omx 0일'. reach/bars.py main() 이 deriv-research k200_long.csv 만 읽고, opt_plan() 은 그 표에 없는 날을 건너뜀. 12/30 줄은 U-1230-5 의 까닭으로 없음. 같은 값이 main 의 data/collect/dashboard_20261230_1840/04_코스피200_일별.csv 에 있음(시가 786.31 · 고가 788.96 · 저가 780.74 · 종가 786.79).",
    "do": "reach/bars.py main() 에서 kd 를 만든 바로 뒤에, data/collect/dashboard_*/04_코스피200_일별.csv 최근 3개로 kd 에 없는 날짜만 더함 — reach/model.py load() 와 paper/collect_opt0.py plan()(8734b7a6d, 오늘 넣은 것)의 같은 몇 줄. 있는 날의 값은 바꾸지 않음. 하지 말 것: opt_plan 의 행사가 고르기 · 조회 간격 · 워크플로 고치기, 손으로 reach-bars 돌리기(다음 정한 실행이 받음).",
    "check": "python -m py_compile reach/bars.py. 1/4(월) 16:36 reach-bars 커밋 글에 owt·owm·om 이 1일 이상이고, reach-bars 가지 bars/owt·owm·om 2026-12.csv.gz 에 2026-12-30 줄이 있음. 12-29 까지의 줄 수는 그대로.",
    "effect": "k200_long 이 늦는 날에도 그날 옵션 1분봉이 같은 저녁에 들어와 연구소 옵션 장부가 하루 이상 밀리지 않음.",
-   "result": "",
-   "updated": ""
+   "result": "reach/bars.py main() 이 k200_long 에 없는 날만 main 의 data/collect/dashboard_*/04_코스피200_일별.csv 최근 3개로 채움(커밋 dd1b968). 확인: py_compile 통과 · 한국투자 호출 없이 지금 자료로 고치기 전후를 견줌 — 받을 날 247 → 248일(새 날 12-30 하나: owt·owm·om 각 22종목, owtx·owmx·omx 각 10종목), 앞 247일 목록과 코스피200 값·12-29 까지 줄 수 그대로, k200_long 에 있는 날은 그 값 그대로. 실제로 받는 것은 아직 못 봄 — 1/4(월) 16:36 reach-bars 에서 reach-bars 가지 bars/owt·owm·om·owtx·owmx·omx/2026-12.csv.gz 에 2026-12-30 줄이 들어오는지 볼 것(do 대로 손으로 돌리지 않음).",
+   "updated": "2026-12-30 21:51",
+   "done_by": "수리 에이전트"
   }
  ]
 }
