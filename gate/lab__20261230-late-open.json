@@ -1,7 +1,7 @@
 {
  "branch": "lab/20261230-late-open",
  "sha": "9267f77ec9",
- "at": "2026-12-30 22:49 KST",
+ "at": "2026-12-30 22:50 KST",
  "verdict": "needs_approval",
  "reasons": [
   "자동 반영 범위 밖의 파일을 고침(승인 필요): stockpat/rt.py"
@@ -17,5 +17,7 @@
  "syntax": [],
  "dry": null,
  "ahead": 1,
- "promote": false
+ "promote": false,
+ "by": "lab-promote(main 코드)",
+ "promoted": false
 }
