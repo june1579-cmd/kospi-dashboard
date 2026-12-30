@@ -55,6 +55,11 @@
    "at": "2026-12-30",
    "do": "대상 쉼",
    "why": "같은 값|paper/ledger/live.csv 를 28일 동안 보지 않음(거짓 1번째)"
+  },
+  "shape-all|shape-all|같은 값|paper/ledger/live_opt.csv|2026-12-31": {
+   "at": "2026-12-31",
+   "do": "대상 쉼",
+   "why": "같은 값|paper/ledger/live_opt.csv 를 28일 동안 보지 않음(거짓 1번째)"
   }
  }
 }
