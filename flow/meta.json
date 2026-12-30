@@ -1860,6 +1860,11 @@
    }
   },
   "calls_now": 21971,
-  "errors_now": 318
+  "errors_now": 318,
+  "rows": 2501,
+  "calls": 22975,
+  "errors": 339,
+  "sides": "x 5초·prog 30초·opt 약 80초·spread 약 80초(한 바퀴 호출 10번까지 — 2026-12-24)",
+  "spread_rows": 133
  }
 }
