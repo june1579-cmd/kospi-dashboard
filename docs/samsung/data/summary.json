@@ -1,22 +1,22 @@
 {
 "code": "005930",
 "name": "삼성전자",
-"built": "2026-12-30 09:31:05",
-"last_date": "2026-12-29",
-"close": 181100.0,
-"vol": 14275270.0,
+"built": "2026-12-30 21:18:42",
+"last_date": "2026-12-30",
+"close": 176100.0,
+"vol": 11050802.0,
 "rows": {
-"px": 10148,
-"inv12": 5220,
-"short": 2695,
-"loan": 3188,
+"px": 10149,
+"inv12": 5221,
+"short": 2696,
+"loan": 3189,
 "credit": 4233,
-"prog": 4232,
-"frgn_hold": 5360,
-"stkfut": 821,
-"dart": 5784,
-"news": 1401,
-"days": 11
+"prog": 4233,
+"frgn_hold": 5361,
+"stkfut": 825,
+"dart": 5786,
+"news": 1461,
+"days": 12
 },
 "first": {
 "px": "1987-11-25",
@@ -27,7 +27,11 @@
 "주식선물 일별(KRX 공개 API): 삼성전자 줄 없음 — 마지막 응답 HTTP 401 {\"respMsg\":\"Unauthorized API Call\",\"respCode\":\"401\"} (data.krx.co.kr 공개 API 에서 주식선물(유가) 일별매매정보 이용신청 필요)"
 ],
 "calls": {
-"krx": 1
+"kis": 32,
+"naver": 4,
+"raw": 7,
+"krx": 1,
+"dart": 9
 },
 "bundle": "https://raw.githubusercontent.com/june1579-cmd/kospi-dashboard/samsung-data/daily.json.gz"
 }
