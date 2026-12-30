@@ -380,6 +380,20 @@
     "reach/rt.py"
    ],
    "state": "전후 시험 대상 아님"
+  },
+  {
+   "id": "lab/20261230-late-open",
+   "sha": "9267f77ec9",
+   "at": "2026-12-30 22:49 KST",
+   "verdict": "needs_approval",
+   "reasons": [
+    "자동 반영 범위 밖의 파일을 고침(승인 필요): stockpat/rt.py"
+   ],
+   "files": [
+    "lead/rt.py",
+    "stockpat/rt.py"
+   ],
+   "state": "시험 문 판정"
   }
  ]
 }
