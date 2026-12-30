@@ -22,6 +22,7 @@ OUT = os.path.join(ROOT, 'docs', 'paper', 'data', 'verify.json')
 kst = lambda: datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
 LATE = set(); FACT = {}       # FACT[(날짜, 종목)] = 분봉 ÷ 일별 원주가 배율(수정주가인 날만)
 ETFS = {'069500': 'KODEX 200', '122630': 'KODEX 레버리지', '114800': 'KODEX 인버스', '252670': 'KODEX 200선물인버스2X'}
+NONET = []      # 이 러너가 한국투자에 못 붙었으면 한 칸(2026-12-30)
 num = lambda v: pd.to_numeric(pd.Series(v).astype(str).str.replace(',', ''), errors='coerce').to_numpy()
 
 
@@ -140,6 +141,9 @@ def main():
         from reach.kis import KIS
         k = KIS(gap=0.25)
         if not k.ok(): raise RuntimeError('KIS 키 없음')
+        # 2026-12-30: 분봉 받기 없이(collect=no) 부른 실행은 앞의 연결 확인·넘기기를 거치지 않아, 한국투자에 못 붙는 러너면 종목마다 1분씩 기다리며 저장 단계까지 막았다(52752613038) — 연결만 먼저 본다(TCP, 조회·토큰 없음)
+        from reach import netcheck
+        if not (netcheck.check('openapi.koreainvestment.com', 9443, 1, timeout=4.0) if netcheck.cloud() == 'AWS' else netcheck.check('openapi.koreainvestment.com', 9443, 4))[0]: NONET.append(1); raise RuntimeError('이 러너가 한국투자에 연결되지 않음')
         bad, n, fail, adjn, fac = [], 0, 0, 0, {}
         for code, nm in ETFS.items():
             dd = kis_daily(k, code, d1, d2); da = kis_daily(k, code, d1, d2, adj='0') or {}
@@ -192,6 +196,10 @@ def main():
     res = dict(built=kst().strftime('%Y-%m-%d %H:%M KST'), ok=tot == 0, bad=tot, n=sum(c['n'] for c in checks), range=[d1, d2], checks=checks, took=round(time.time() - t0),
                late_days=sorted(x for x in LATE if x), late_note='늦게 연 날(수능일·새해 첫 거래일 등)은 분봉이 평소 시간대만 있어 장 끝부분이 빠져 있다 — 시가와 범위만 대조했다',
                last_note=f'마지막 거래일({d2})의 종가는 일별 값에 시간외 단일가가 섞여 오므로 견주지 않았다(다음 날부터 견줌)')
+    if NONET:                                                 # 한국투자에 못 붙은 러너: 같은 거래일을 이미 온전히 대조한 결과가 있으면 그것을 둔다(확인 못 한 것으로 덮지 않음)
+        try: old = json.load(open(OUT, encoding='utf-8'))
+        except Exception: old = {}
+        if (old.get('range') or [None, None])[1] == d2 and old.get('n', 0) > res['n'] and tot == 0: print(f"한국투자 연결 안 됨 — 같은 거래일({d2}) 앞 대조 {old['n']}건(만든 때 {old.get('built')})을 그대로 둠", flush=True); return 0
     os.makedirs(os.path.dirname(OUT), exist_ok=True); json.dump(res, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(f"대조 끝: {res['n']}건 · 어긋남 {tot} · {res['took']}초", flush=True)
     return 0
