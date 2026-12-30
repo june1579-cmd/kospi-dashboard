@@ -3721,15 +3721,16 @@
    "system": "선물옵션 대시보드(코스피200 개장 직후 판)",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "선물옵션 코스피200 개장 직후 판(k200o)의 고점·저점 새 범위를 그림자 값으로 따로 적기 — 화면 본값은 그대로(J-1227-J1 관찰 · 유망)",
    "evidence": "docs/judge/data/audit.json fo_open_seen_aci(2026-12-30, 266일): 고점 구간 점수 +18.3%(p 0.000, 앞·뒤 절반 +19.6%·+17.3%) 포함률 78.9→80.1% · 저점 +9.2%(p 0.000, +10.0%·+8.5%) 78.9→79.7%. xcheck.json SPA p 0.000. 실시간 daily.json fo.k200o 20일: 고점 범위 적중 65.0% · 저점 85.0%. 이력이 1년뿐이라 잠금 기준(challenger.rule_short)상 관찰 등급 — 그림자 시험만.",
    "do": "fo/scorecard.py 에서 k200o 줄을 pred_log.csv 에 처음 적을 때(is_open 이고 do 가 참, tkey=='k200o') 새 파일 fo/data/k200o_sa.csv 에 한 줄을 함께 적음. 칸: target, made_kst, base_close, seen_h, seen_l, seen_built, a_h, a_l, h_lo, h_mid, h_hi, l_lo, l_mid, l_hi (모두 지수 포인트). 본 값: docs/reach/data/post.json 의 observed '현물 고가(지금까지)'·'현물 저가(지금까지)' — fo/build.py 가 S_o 를 읽는 자리에서 meta 로 넘기고, post.for_date 가 target 과 같고 S_o 가 있을 때만. a_h·a_l = docs/judge/data/audit.json fo_open_seen_aci.rows.h.a_last · rows.l.a_last(0.01~0.98 로 자름, 판 계산 때 파일 값). k(a) = NormalDist().inv_cdf(1 − a/2) ÷ NormalDist().inv_cdf(0.9). 고점: h_lo = seen_h, h_hi = max(pred_h + k(a_h) × (판의 h_hi − pred_h), seen_h), h_mid = max(pred_h, seen_h). 저점: l_hi = seen_l, l_lo = min(pred_l − k(a_l) × (pred_l − 판의 l_lo), seen_l), l_mid = min(pred_l, seen_l). 값이 하나라도 없으면 그날 줄을 적지 않음. 같은 target 은 한 줄만(처음 값). 이 부분이 실패해도 판 계산은 이어지게 try 로 감쌈. 하지 말 것: pred_log.csv 의 칸·값, 판의 화면·범위·확률, 다른 판, 지난 날짜 채워 넣기.",
    "check": "저장소 밖에서 12/30 값으로 셈하면 고점 786.85 ~ 809.13 · 저점 760.48 ~ 784.79(a_h 0.206 · a_l 0.176, 검증단 손셈). 1/5(화) 09:20 판 뒤 fo/data/k200o_sa.csv 에 2027-01-05 한 줄, h_lo == seen_h · l_hi == seen_l, pred_log.csv 의 그날 k200o 줄은 앞과 같은 꼴. 1/4 는 10:00 개장이라 09:05 에 본 값이 없으므로 줄이 없는 것이 맞음.",
    "effect": "개장 직후 판의 새 범위를 실시간으로 그림자 채점(검증단이 judge/daily.py 에 채점 칸을 더함) — 60일 뒤 반영 판단 근거. 실시간은 09:05 까지 본 값이라 시험(09:16)보다 개선이 작을 수 있음.",
    "tag": "검증단",
-   "result": "",
-   "updated": ""
+   "result": "fo/scorecard.py 에 log_seen 을 더해 k200o 줄을 처음 적을 때 main 가지 fo/data/k200o_sa.csv 에 한 줄(칸: target, made_kst, base_close, seen_h, seen_l, seen_built, a_h, a_l, h_lo, h_mid, h_hi, l_lo, l_mid, l_hi)을 함께 적음 — 본 값·a 는 fo/build.py 가 meta 로 넘김(커밋 5754312). 확인: 12/30 09:20 판을 저장소 밖에서 재현 — 고점 786.85 ~ 809.13 · 저점 760.48 ~ 784.79(손셈과 같음), 고치기 전 코드와 다른 결과물 차이 0. fo-dashboard 손 실행 52734899169 성공(KRX 로그인 없음). 실시간 첫 줄은 1/5(화) 09:20 판 — 아직 못 봄(그 전에는 파일이 없는 것이 맞음).",
+   "updated": "2026-12-30 19:58",
+   "done_by": "수리 에이전트"
   },
   {
    "id": "U-1230-4",
