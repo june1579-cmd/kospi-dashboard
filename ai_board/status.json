@@ -1,43 +1,42 @@
 {
- "built_at": "2026-12-30T15:54:11+09:00",
- "trigger": "workflow_run dashboard-update",
- "marker": "2026-12-30T07:40:25+09:00 아침",
- "request_applied": false,
+ "built_at": "2026-12-30T16:15:28+09:00",
+ "trigger": "push ",
+ "marker": "2026-12-30T16:14:57+09:00 오후",
+ "request_applied": true,
  "ok": true,
  "errors": [],
  "notes": [],
  "us_last_session": "2026-12-29",
- "kr_last_session": "2026-12-29",
- "stale": [],
- "changed": [
-  "코스피 고점 대비 -42.53→-43.19(12.30)",
-  "미수 반대매매(하루) 144.43→99.26(12.29)",
-  "신용융자 잔고 1년 정점 대비 -31.94→-31.95(12.29)",
-  "외국인 코스피 20거래일 순매수 -11.38→-12.58(12.30)",
-  "WTI 유가 78.40달러→78.93달러(12.29)",
-  "투자자 예탁금 87.2조 원→89.3조 원(12.29)"
+ "kr_last_session": "2026-12-30",
+ "stale": [
+  {
+   "key": "vkospi",
+   "name": "VKOSPI",
+   "as_of": "2026-12-29",
+   "expected": "2026-12-30",
+   "level": "stale",
+   "why": "한국 마지막 거래일 종가(16:10 뒤)"
+  }
  ],
+ "changed": [],
  "files_changed": [
   "thresholds",
   "indicators",
-  "market",
-  "margin",
-  "forced",
   "macro",
-  "history",
-  "runs"
+  "runs",
+  "news"
  ],
  "files": {
-  "thresholds": "4473610eba34eb25a9fb59d74a625b1fb5ad8763c40bc7d85a9d8a711437d554",
-  "indicators": "b15fbfb047f3177f56490225990e482620bef2141abce3ed402dbfb47615b39c",
+  "thresholds": "dcd2c3c1db768bb43fd4f9cc0b55834c55431a83b2c05116dd2b462883cb05d6",
+  "indicators": "c3010b92eb198fe05235b3ddca64528bbe7ca3181be610aa0a8e9d985ec7aeb1",
   "market": "88f7755a1610ef333a041537bdcfbf6dd0dbacf00850d3ca092fb27af093172a",
   "margin": "b9d17877b48e41f46f5950561d0eb7b9690a93a02877b8ade336717233291d43",
   "forced": "96f6b5a3fc4eee6c05c4f2b59cbb907bdbe6484863b3c98cc5d46ea287b2d00e",
-  "macro": "283a56a445b3d601cf0f0b0a4a34d05373508ebb9d3b495a764bd5163456614b",
+  "macro": "436ff0b6412da1879ef3973e93076e45b8a49b06f5c5d2c7b689dd4a300be947",
   "events": "f4d1ce6a91b8c22106644525270d8de8c3610994217565faa043fddb40c11fc5",
   "history": "57cf5c2287ef230a6f1e0171070f8f97f926938a30f601c993a568ebb864abf8",
-  "runs": "5470f3b2ec2f24d9c7ead6eb6a5bdf8c5980a7c60446eaf3f580cc6f66aca906",
-  "news": "029150e3520efd3d1533806caac426395fc372104169b3fee70902bfb5245c6b",
+  "runs": "fd77373c4da419f7e37b8cca63763531e1e39874fa8faf88ce181261a9ce781a",
+  "news": "ddad530c74d6ed9d8084c9e2ad953bf307e593243932aed044573d7e9ce6c53d",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
  },
