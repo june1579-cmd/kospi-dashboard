@@ -3713,6 +3713,40 @@
    "effect": "늦은 개장 하루가 신호 확률(20일 표본에서 하루 = 5%)과 새 날 성적을 흐리지 않음. 같은 신호를 두 곳(연구소·이 칸)이 같은 날 수로 셈.",
    "result": "",
    "updated": ""
+  },
+  {
+   "id": "U-1230-3",
+   "created": "2026-12-30 18:48",
+   "by": "예측 검증단",
+   "system": "선물옵션 대시보드(코스피200 개장 직후 판)",
+   "kind": "개선",
+   "risk": "낮음",
+   "status": "open",
+   "title": "선물옵션 코스피200 개장 직후 판(k200o)의 고점·저점 새 범위를 그림자 값으로 따로 적기 — 화면 본값은 그대로(J-1227-J1 관찰 · 유망)",
+   "evidence": "docs/judge/data/audit.json fo_open_seen_aci(2026-12-30, 266일): 고점 구간 점수 +18.3%(p 0.000, 앞·뒤 절반 +19.6%·+17.3%) 포함률 78.9→80.1% · 저점 +9.2%(p 0.000, +10.0%·+8.5%) 78.9→79.7%. xcheck.json SPA p 0.000. 실시간 daily.json fo.k200o 20일: 고점 범위 적중 65.0% · 저점 85.0%. 이력이 1년뿐이라 잠금 기준(challenger.rule_short)상 관찰 등급 — 그림자 시험만.",
+   "do": "fo/scorecard.py 에서 k200o 줄을 pred_log.csv 에 처음 적을 때(is_open 이고 do 가 참, tkey=='k200o') 새 파일 fo/data/k200o_sa.csv 에 한 줄을 함께 적음. 칸: target, made_kst, base_close, seen_h, seen_l, seen_built, a_h, a_l, h_lo, h_mid, h_hi, l_lo, l_mid, l_hi (모두 지수 포인트). 본 값: docs/reach/data/post.json 의 observed '현물 고가(지금까지)'·'현물 저가(지금까지)' — fo/build.py 가 S_o 를 읽는 자리에서 meta 로 넘기고, post.for_date 가 target 과 같고 S_o 가 있을 때만. a_h·a_l = docs/judge/data/audit.json fo_open_seen_aci.rows.h.a_last · rows.l.a_last(0.01~0.98 로 자름, 판 계산 때 파일 값). k(a) = NormalDist().inv_cdf(1 − a/2) ÷ NormalDist().inv_cdf(0.9). 고점: h_lo = seen_h, h_hi = max(pred_h + k(a_h) × (판의 h_hi − pred_h), seen_h), h_mid = max(pred_h, seen_h). 저점: l_hi = seen_l, l_lo = min(pred_l − k(a_l) × (pred_l − 판의 l_lo), seen_l), l_mid = min(pred_l, seen_l). 값이 하나라도 없으면 그날 줄을 적지 않음. 같은 target 은 한 줄만(처음 값). 이 부분이 실패해도 판 계산은 이어지게 try 로 감쌈. 하지 말 것: pred_log.csv 의 칸·값, 판의 화면·범위·확률, 다른 판, 지난 날짜 채워 넣기.",
+   "check": "저장소 밖에서 12/30 값으로 셈하면 고점 786.85 ~ 809.13 · 저점 760.48 ~ 784.79(a_h 0.206 · a_l 0.176, 검증단 손셈). 1/5(화) 09:20 판 뒤 fo/data/k200o_sa.csv 에 2027-01-05 한 줄, h_lo == seen_h · l_hi == seen_l, pred_log.csv 의 그날 k200o 줄은 앞과 같은 꼴. 1/4 는 10:00 개장이라 09:05 에 본 값이 없으므로 줄이 없는 것이 맞음.",
+   "effect": "개장 직후 판의 새 범위를 실시간으로 그림자 채점(검증단이 judge/daily.py 에 채점 칸을 더함) — 60일 뒤 반영 판단 근거. 실시간은 09:05 까지 본 값이라 시험(09:16)보다 개선이 작을 수 있음.",
+   "tag": "검증단",
+   "result": "",
+   "updated": ""
+  },
+  {
+   "id": "U-1230-4",
+   "created": "2026-12-30 18:48",
+   "by": "예측 검증단",
+   "system": "선물옵션 대시보드(코스피200 개장 직후 판) · 예측 검증단",
+   "kind": "고침",
+   "risk": "높음",
+   "status": "needs_approval",
+   "title": "[채점 보류 범위 — 사용자 결정 · 1/4 09:17 전] 10:00 에 여는 1/4 의 선물옵션 '개장 직후' 판(k200o) — 열리기 전 값을 시가로 쓸 수 있고 채점 보류에도 빠져 있음",
+   "evidence": "2027-01-04 는 정규장 10:00 개장(pkg/holidays_kr.json short_sessions). 선물옵션 개장 직후 판은 09:17 계산에서 docs/reach/data/post.json(09:10판, 09:05 에 받은 값)의 S_o 를 시가로 읽음(fo/build.py 589줄). 09:10판(reach/live.py run_post)은 한국투자가 주는 '시가'를 개장 여부를 보지 않고 그대로 적고, fo/scorecard.py open_at 은 한국 장을 늘 09:00 개장으로 봄. 그날 09:05 에 한국투자가 시가로 0 을 주면 이 판은 나오지 않지만, 앞 거래일 시가(12/30 786.31)를 주면 그 값으로 만든 예측이 pred_log.csv 에 한 번 적히고 그날은 다시 고치지 않음. 어느 쪽인지는 확인 불가(늦은 개장 날 기록이 없음 — 이 판은 12/01 부터). 09:10판·10:00판 채점은 이미 보류(U-1213-8)지만 judge/daily.py fo_score 의 k200o 는 빠져 있어 실시간 성적(지금 20일)에 섞임. 아직 일어난 일은 아님.",
+   "do": "사용자가 고름. (가 — 추천) short_sessions 에서 open 이 09:00 뒤인 날은 ① fo/build.py 가 k200o 의 open_next 를 NaN 으로 두어 09:17 에 예측을 적지 않음(화면은 지금 있는 '계산 대기' 글) ② judge/daily.py fo_score 에서 그날 k200o 줄을 채점하지 않음(이 줄은 검증단이 고침). (나) ②만 — 화면에는 그대로 나올 수 있음. (다) 그대로 둠. 하지 말 것: 다른 날의 계산 · 아침 판(k200)·전날 저녁 판(k200e) · judge/criteria.json. 12/31~1/3 쉬는 동안 반영(늦어도 1/3).",
+   "check": "저장소 밖 시험: 12/30 을 늦은 개장 날로 넣으면 k200o 가 '계산 대기'이고 다른 판 값은 같음 · 빼면 지금과 같음. 1/4 저녁 daily.json fo.k200o 의 n 이 20 그대로, 1/5 부터 다시 늘어남.",
+   "effect": "열리기 전 값으로 만든 예측 하루가 개장 직후 판 성적(20일 표본에서 하루 = 5%)에 섞이지 않음. U-1230-2 와 같은 날·같은 까닭의 다른 칸.",
+   "tag": "검증단",
+   "result": "",
+   "updated": ""
   }
  ]
 }
