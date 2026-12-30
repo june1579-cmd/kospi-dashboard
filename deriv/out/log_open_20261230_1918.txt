@@ -1,0 +1,10 @@
+[19:18:53] 시작 ['kis', 'open'] · 2026-12-30 19:18 KST · KRX 로그인 없음
+[19:20:01] k200_long: 한국투자 응답 없음 (E ConnectTimeout(MaxRetryError("HTTPSConnectionPool()
+[19:21:10] kospi_long: 한국투자 응답 없음 (E ConnectTimeout(MaxRetryError("HTTPSConnectionPool()
+[19:22:18] fut_front: 한국투자 오늘 일봉 없음 (A01703 E ConnectTimeout(MaxRetryError("HTTPSConnectionPool()
+[19:23:26] program_daily: 한국투자 응답 없음 (E ConnectTimeout(MaxRetryError("HTTPSConnectionPool()
+[19:23:26] 한국투자 호출 16번 · 오류 16
+[19:23:29] 공개 API 받을 날: 선물 근월물 없음 · 옵션 행사가별 없음
+[19:23:29] k200_long: 대조할 확정 KRX 줄이 없어 채우지 않음
+[19:23:29] kospi_long: 대조할 확정 KRX 줄이 없어 채우지 않음
+[19:23:29] 바뀐 파일: 없음
