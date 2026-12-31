@@ -70,6 +70,11 @@
    "id": "health-stuck|collectw_09b_야간선물_공개",
    "ref": "U-1231-3",
    "at": "2026-12-31"
+  },
+  {
+   "id": "runs-limit|reach-bars.yml",
+   "ref": "U-1231-4",
+   "at": "2026-12-31"
   }
  ]
 }
