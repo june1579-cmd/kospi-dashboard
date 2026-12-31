@@ -30,7 +30,11 @@ if [ "$HOP" -ge "$MAX" ]; then
     -f text="[멈출 위험] ${WF%.yml} — 새 실행기로 ${HOP}번 넘겨도 한국투자에 붙지 못했습니다. 붙지 못한 채 그대로 진행합니다(값이 비거나 늦을 수 있음)" >/dev/null 2>&1 || true
   exit 0
 fi
-if gh workflow run "$WF" -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" "$@" -f moved=$((HOP + 1)); then
-  echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김($((HOP + 1))번째) — 이 실행은 한국투자 조회 없이 끝남"; exit 3
-fi
+# 2026-12-31 수리: 넘기는 호출이 GitHub 쪽 HTTP 500 한 번에 실패하자 못 붙는 러너가 그대로 진행해 200분 제한까지 돎(reach-bars 52924613769) → 세 번까지 다시 부른다(10초·20초 쉼).
+for T in 1 2 3; do
+  if gh workflow run "$WF" -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" "$@" -f moved=$((HOP + 1)); then
+    echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김($((HOP + 1))번째) — 이 실행은 한국투자 조회 없이 끝남"; exit 3
+  fi
+  if [ "$T" -lt 3 ]; then echo "새 러너로 넘기기 실패(${T}/3번째) — 잠시 뒤 다시"; sleep $((T * ${NETMOVE_PAUSE:-10})); fi
+done
 echo "::warning::새 러너로 넘기기 실패 — 이 러너에서 그대로 진행"; exit 0

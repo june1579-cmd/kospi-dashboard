@@ -221,10 +221,14 @@ def main():
                     xb = fut_bars(k, nc, ds, 'F', '154500', '150000', maxcalls=2)
                     if not xb: res = {nc: None}                   # 기준을 못 받았으면 이번에는 두지 않고 다음에 다시
                     else: buf['futn'] += [(iso, nc, *b) for b in xb]; S['futn'][iso] = len(xb)
-            elif kd == 'nxp': res = {s['code']: stock_bars(k, s['code'], ds, 'NX', '085000', '080000', maxcalls=1) for s in basket}
+            elif kd == 'nxp': res = {s['code']: stock_bars(k, s['code'], ds, 'NX', '085000', '080000', maxcalls=1) for s in basket if not k.dead}
             else:
                 res = {}
-                for c, cp, K in OP[iso][kd]: meta[c] = (cp, K); res[c] = fut_bars(k, c, ds, 'O', '154500', '084500', maxcalls=5)
+                for c, cp, K in OP[iso][kd]:
+                    if k.dead: break
+                    meta[c] = (cp, K); res[c] = fut_bars(k, c, ds, 'O', '154500', '084500', maxcalls=5)
+            # 2026-12-31 수리: 못 붙는 러너(reach/kis.py dead 표시 — 약 10분 내내 대부분 연결 오류)가 200분 제한까지 되풀이하던 것(실행 52924613769) → 이 묶음은 버리고(덜 받은 날을 '받음'으로 적지 않게) 멈춤
+            if k.dead: break
             if any(v is None for v in res.values()):
                 fails += 1; print(f'{iso} {kd} 받기 실패(다음에 다시)', flush=True)
                 if kd in ('fut', 'etf', 'n20') or sum(v is None for v in res.values()) > 5: continue
@@ -232,10 +236,12 @@ def main():
             if not rows:
                 S['empty'][f'{kd}:{iso}'] = S['empty'].get(f'{kd}:{iso}', 0) + 1; continue
             buf[kd] += rows; S[kd][iso] = len(rows); got[kd] += 1
+        if k.dead: break
         if n_day <= 2 or n_day % 20 == 0: print(f'{iso}: ' + ' · '.join(f'{kd} {S[kd].get(iso, "-")}' for kd in KINDS) + f' | 호출 {k.calls} 오류 {k.errors} {time.time() - t0:.0f}초', flush=True)
         if time.time() - last_commit > 600: commit(f'1분봉 받는 중 ~{iso}'); last_commit = time.time()
     commit(f'1분봉 {today} ({", ".join(f"{kd} {got[kd]}일" for kd in KINDS)})')
     print('끝:', got, '· 실패', fails, '· 호출', k.calls, '· 오류', k.errors, '· 쌓인 날', {kd: len(S[kd]) for kd in KINDS}, flush=True)
+    if k.dead: print('::error::이 러너가 한국투자에 붙지 못해 1분봉 받기를 멈춤 — 받은 데까지 저장함, 다시 돌리면(새 러너) 이어 받음', flush=True); return 1
     return 0
 
 
