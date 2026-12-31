@@ -7582,5 +7582,21 @@
   "text": "−31.8%(12.30, 26.35조 원 / 6.24 정점 38.63조 원)",
   "unit": "%",
   "src": "https://github.com/june1579-cmd/kospi-dashboard/tree/main/out/credit.csv"
+ },
+ {
+  "date": "2026-12-30",
+  "key": "hy_oas",
+  "value": 3.56,
+  "text": "3.56%(12.30)",
+  "unit": "%",
+  "src": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2"
+ },
+ {
+  "date": "2026-12-31",
+  "key": "sox_dd",
+  "value": -36.18,
+  "text": "−36.2%(12.31, 9,339.92)",
+  "unit": "%",
+  "src": "https://finance.yahoo.com/quote/%5ESOX/history/"
  }
 ]
