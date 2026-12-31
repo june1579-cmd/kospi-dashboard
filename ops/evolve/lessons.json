@@ -549,10 +549,18 @@
     "U-1231-4",
     "U-1231-5"
    ],
-   "fix": "호출은 세 번까지(10초·20초 쉼, ops/netmove.sh) · 오래 도는 받기 반복은 k.dead 를 보고 받은 데까지 저장한 뒤 실패로 끝냄(reach/bars.py) — 덜 받은 묶음은 '받음'으로 적지 않음",
+   "fix": "호출은 세 번까지(10초·20초 쉼, ops/netmove.sh · 워크플로 안에서는 moverun 함수) · 오래 도는 받기 반복은 k.dead 를 보고 받은 데까지 저장한 뒤 실패로 끝냄(reach/bars.py) — 덜 받은 묶음은 '받음'으로 적지 않음",
+   "find": {
+    "re": "\\bgh\\s+workflow\\s+run\\b[^\\n]*-f\\s+moved=",
+    "files": [
+     ".github/workflows/*.yml"
+    ]
+   },
+   "base": {},
+   "ok_note": null,
    "added": "2026-12-31",
    "by": "수리 에이전트",
-   "helped": 0,
+   "helped": 1,
    "hurt": 0
   }
  ]
