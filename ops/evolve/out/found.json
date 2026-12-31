@@ -1,16 +1,18 @@
 {
- "at": "2026-12-31 20:55",
+ "at": "2027-01-01 06:41",
  "rules": 18,
  "items": [
   {
    "id": "health-stuck|collectw_09b_야간선물_공개",
    "rule": "health-stuck",
-   "say": "자료 점검 '주의 수집 주의: 09b_야간선물_공개' 이 29시간째 그대로(첫 표시 12/30 15:53 · 점검 13번)",
+   "say": "자료 점검 '주의 수집 주의: 09b_야간선물_공개' 이 37시간째 그대로(첫 표시 12/30 17:46 · 점검 13번)",
    "file": "report/health.json",
    "since": "2026-12-31 16:40",
    "rev": "8a1733ea703a7761f4bdc08ae51856985d378618",
    "known": "U-1231-3"
-  },
+  }
+ ],
+ "closed": [
   {
    "id": "runs-limit|reach-bars.yml",
    "rule": "runs-limit",
@@ -19,10 +21,9 @@
    "since": "2026-12-31 20:41",
    "rev": "34398305935114b4864bff3db5093264e732de73",
    "known": "U-1231-4",
-   "wait": "고친 뒤 새 자료가 아직 없음"
-  }
- ],
- "closed": [
+   "wait": "고친 뒤 새 자료가 아직 없음",
+   "closed": "2027-01-01 06:41"
+  },
   {
    "id": "shape-all|같은 값|paper/ledger/live_opt.csv",
    "rule": "shape-all",
