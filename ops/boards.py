@@ -101,9 +101,23 @@ def last_commit(path):
         return None
 
 
-def stale_hours():
-    # 토·일·월 아침에는 금요일 자료가 정상이므로 넉넉히
-    return 78 if NOW.weekday() in (5, 6, 0) else 30
+STALE_H = 30   # 거래일 시간으로 이만큼 지나면 '갱신 안 됨'(요일과 관계없이 하나)
+
+
+def trading_hours(a, b):
+    """a 부터 b 까지 시간 가운데 거래일(토·일·KRX 휴장일이 아닌 날, 한국 날짜 00~24시)에 든 시간만 — 2027-01-01 업그레이드 요청 U-0101-3.
+    ops/audit.py 의 trading_hours() 와 같은 식. 불러 쓰지 않는 까닭: audit.py 는 yaml·croniter 를 읽는데 이 파일(과 이 파일을 읽는 effects.py)은 표준 라이브러리만 쓴다.
+    휴장일 표를 못 읽으면 평일을 모두 거래일로 본다."""
+    hol = set((jload('pkg', 'holidays_kr.json') or {}).get('holidays') or [])
+    a, b = a.astimezone(KST), b.astimezone(KST)
+    sec = 0.0
+    s = a.replace(hour=0, minute=0, second=0, microsecond=0)
+    while s <= b:
+        e = s + timedelta(days=1)
+        if s.weekday() < 5 and s.date().isoformat() not in hol:
+            sec += max(0.0, (min(b, e) - max(a, s)).total_seconds())
+        s = e
+    return sec / 3600
 
 
 def mk(grade, facts=None, flags=None, fresh=None, src=None):
@@ -746,7 +760,7 @@ def main():
         except Exception as e:
             r = mk('확인 불가', flags=[f'읽기 실패: {type(e).__name__}'])
         fr = parse_t(r.get('fresh'))
-        if fr and m.get('kind') in ('pred',) and (NOW - fr).total_seconds() / 3600 > stale_hours():
+        if fr and m.get('kind') in ('pred',) and trading_hours(fr, NOW) > STALE_H:
             r['flags'] = r['flags'] + [f"자료가 {tstr(fr)} 뒤 갱신 안 됨"]
         r.pop('zero_kospi', None)
         boards.append(dict(m, **r, trade=tv.get(m['id'])))
