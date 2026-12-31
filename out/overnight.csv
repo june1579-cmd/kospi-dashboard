@@ -98,7 +98,7 @@ date,symbol,name,close,chg_pct,source
 2026-12-27,ES=F,S&P500 선물,7472.0,-0.3,Yahoo Finance
 2026-12-28,ES=F,S&P500 선물,7480.25,0.11,Yahoo Finance
 2026-12-29,ES=F,S&P500 선물,7455.0,-0.34,Yahoo Finance
-2026-12-30,ES=F,S&P500 선물,7387.5,-0.91,Yahoo Finance
+2026-12-30,ES=F,S&P500 선물,7383.75,-0.96,Yahoo Finance
 2007-01-08,QQQ,나스닥100 ETF(QQQ),43.88,,Twelve Data
 2007-01-09,QQQ,나스닥100 ETF(QQQ),44.1,0.5,Twelve Data
 2007-01-10,QQQ,나스닥100 ETF(QQQ),44.62,1.18,Twelve Data
@@ -20220,7 +20220,7 @@ date,symbol,name,close,chg_pct,source
 2026-12-28,USD/KRW,원달러,1338.3569,0.36,Twelve Data
 2026-12-29,USD/KRW,원달러,1332.6608,-0.43,Twelve Data
 2026-12-30,USD/KRW,원달러,1336.1921,0.26,Twelve Data
-2026-12-31,USD/KRW,원달러,1335.2706,-0.07,Twelve Data
+2026-12-31,USD/KRW,원달러,1332.4761,-0.28,Twelve Data
 2026-08-20,^GSPC,S&P500,7641.1602,,Yahoo Finance
 2026-08-21,^GSPC,S&P500,7674.3701,0.43,Yahoo Finance
 2026-08-24,^GSPC,S&P500,7652.8599,-0.28,Yahoo Finance
