@@ -138,6 +138,7 @@ function render(A, D, S, X, C, R){
     // ───────── 그림자 값(판이 화면 본값과 따로 적어 둔 값 — 2026-12-29)
     if (d.shadow_vals && !d.shadow_vals.error){ var sv = d.shadow_vals, ps = sv.post_sa || {}, vr = (sv.verdict_flip || {}).rows || {}, gr = [];
       if (ps.n) gr.push([esc(ps.label), ps.n + '일', '범위 적중', pct(ps.cover), pct(ps.cover_sa), '범위 점수', f(ps.iscore, 2), f(ps.iscore_sa, 2)]);
+      var fs_ = sv.fo_open_sa || {}; if (fs_.n) gr.push([esc(fs_.label), fs_.n + '일', '범위 적중', pct(fs_.cover), pct(fs_.cover_sa), '범위 점수', f(fs_.iscore, 2), f(fs_.iscore_sa, 2)]);
       Object.keys(vr).forEach(function(k){ [['all', '전체'], ['flip', '엇갈린 날']].forEach(function(z){ var x = vr[k][z[0]] || {}; if (!x.n) return;
         gr.push([esc('통합 결론 ' + vr[k].label + ' · ' + z[1]), x.n + '일', '방향 적중', pct(x.acc), pct(x.acc_flip), '점수', f(x.brier, 4), f(x.brier_flip, 4)]); }); });
       if (gr.length) h += '<h3>시험 중인 값(실시간)</h3><div class="mut">판이 화면 값과 따로 적어 두는 시험 값입니다. 점수는 낮을수록 좋음. 자동 반영은 없고, 60일 전에는 참고만 합니다.</div>' + tbl(['<시험', '실시간', '<잣대', '지금 값', '시험 값', '<잣대', '지금 값', '시험 값'], gr);

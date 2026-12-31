@@ -135,16 +135,20 @@ def read_logs():
 
 
 def freeze(days, ledger, lam, aci):
-    """처음 보는 기록을 장부에 얼린다(그때까지 저장소에 올라온 모든 판을 오래된 것부터). 이미 있는 것은 건드리지 않는다"""
+    """처음 보는 기록을 장부에 얼린다(그때까지 저장소에 올라온 모든 판을 오래된 것부터). 이미 있는 것은 건드리지 않는다.
+    2026-12-31 고침: 휴장일 아침에도 다음 거래일 것으로 06:50판이 만들어져(12/31 → 2027-01-04) 장부에 '대상일이 아닌 날 계산'만 얼려지면, 정작 대상일에 나온 처음 값이
+    장부에 들어가지 못했다. 대상일 판(전날 저녁 판 둘을 뺀 나머지)은 장부에 대상일에 계산한 기록이 하나도 없고 지금 파일이 대상일 것일 때만 다시 읽는다(결과와 무관한 규칙 — choose 가 어차피 버리는 기록만 바뀜)."""
     new = 0; err = 0
     for d in sorted(days):
         if d < START: continue
         for b, x in days[d].items():
             key = f'{d}_{b}'
-            if key in ledger: continue
+            dayb = b not in ('eve', 'b2010')
+            if key in ledger and not (dayb and str(x.get('built'))[:10] == d and all(str(v.get('built'))[:10] != d for v in ledger[key].get('versions') or [])): continue
             ent = dict(frozen=kst_now().strftime('%Y-%m-%d %H:%M'), n_commits=None, source='저장소 이력', versions=[])
             try:
                 vs = versions(REL + key + '.json'); ent['n_commits'] = len(vs)
+                if dayb: vs = [v for v in vs if str(v[1] or '')[:10] >= d] or vs                        # 대상일 전에 올라온 커밋이 앞자리 7개를 채우지 않게
                 for sha, t in vs[:-1][:7]:                                                              # 앞선 커밋들(오래된 것부터 많아야 7개)
                     try: ent['versions'].append(dict(slim(content_at(REL + key + '.json', sha)), sha=sha[:10], commit=t))
                     except urllib.error.HTTPError as e:
@@ -237,6 +241,27 @@ def fo_score(K):
         except Exception: continue
     return {k: dict(label=v['label'], n=v['n'], acc=rn(100 * v['hit'] / v['n'], 1), brier=rn(v['b'] / v['n'], 4), cover_h=rn(100 * v['ch'] / v['n'], 1), cover_l=rn(100 * v['cl'] / v['n'], 1),
                     mae_h=rn(v['eh'] / v['n'], 2), mae_l=rn(v['el'] / v['n'], 2)) for k, v in R.items()}
+
+
+def fo_sa_score(K, hold):
+    """선물옵션 개장 직후 판(k200o)의 그림자 새 범위(fo/data/k200o_sa.csv — U-1230-3, J-1227-J1)를 판의 지금 범위(pred_log.csv)와 같은 날끼리 견줌.
+    점수 = 폭 + (2/0.2) × 벗어난 만큼(기준 종가 대비 %, 고점·저점 평균, 낮을수록 좋음). 개장이 늦은 날(hold)은 09:05 까지 본 값이 없으므로 뺀다. 자동 반영 없음(관찰)"""
+    o = dict(label='선물옵션 개장 직후 판 새 범위(본 고가·저가 반영)', n=0); p = os.path.join(ROOT, 'fo', 'data', 'k200o_sa.csv')
+    if not os.path.exists(p): return o
+    s = pd.read_csv(p, dtype={'target': str}).drop_duplicates('target', keep='first').set_index('target')
+    q = pd.read_csv(os.path.join(ROOT, 'fo', 'data', 'pred_log.csv'), dtype={'target': str}); q = q[q['tkey'] == 'k200o'].drop_duplicates('target', keep='first').set_index('target')
+    R = {0: [], 1: []}; n = 0
+    for d in s.index:
+        if d in hold or d not in K.index or d not in q.index: continue
+        base = float(q.loc[d, 'base_close']); n += 1
+        for i, T in ((0, q), (1, s)):
+            for a, b, y in (('h_lo', 'h_hi', K.loc[d, 'high']), ('l_lo', 'l_hi', K.loc[d, 'low'])):
+                lo, hi, y = round(float(T.loc[d, a]), 2), round(float(T.loc[d, b]), 2), round(float(y), 2)
+                R[i].append((float(lo <= y <= hi), 100 * (hi - lo) / base, 100 * ((hi - lo) + 10 * max(lo - y, 0) + 10 * max(y - hi, 0)) / base))
+    if n:
+        m = {i: np.mean(R[i], axis=0) for i in R}
+        o.update(n=n, cover=rn(100 * m[0][0], 1), cover_sa=rn(100 * m[1][0], 1), width=rn(m[0][1], 2), width_sa=rn(m[1][1], 2), iscore=rn(m[0][2], 3), iscore_sa=rn(m[1][2], 3))
+    return o
 
 
 # ------------------------------------------------------------------ 종목 패턴(2026-12-09 편입 — 업그레이드 요청 U-1209-4 사용자 승인)
@@ -634,6 +659,8 @@ def main():
                   post_sa=dict(label='09:10판 새 범위(본 고가·저가 반영)', start=SA_START, n=len(SA0), cover=a0.get('cover'), cover_sa=a1.get('cover'), iscore=a0.get('iscore'), iscore_sa=a1.get('iscore'), width=a0.get('width'), width_sa=a1.get('width'),
                                cover_up=[side_(SA0, 'in_up'), side_(SA1, 'in_up')], cover_dn=[side_(SA0, 'in_dn'), side_(SA1, 'in_dn')]),
                   verdict_flip=dict(label='통합 결론 — 엇갈린 날 간밤 S&P500 뺌', start=VF_START, frozen=len(vf), error=vf_err, rows=vf_score(vf, A)))
+        try: SV['fo_open_sa'] = fo_sa_score(K, LATE)
+        except Exception as e: SV['fo_open_sa'] = dict(n=0, error='개장 직후 판 새 범위 채점 실패: ' + repr(e)[:120])
     except Exception as e: SV = dict(error='그림자 값 채점 실패: ' + repr(e)[:160])
     print('그림자 값:', json.dumps(SV, ensure_ascii=False)[:900], flush=True)
     rev = {k: dict(n=v['n'], abs=rn(v['abs'] / v['n'], 1), toward=rn(100 * v['toward'] / v['moved'], 1) if v['moved'] else None, moved=v['moved']) for k, v in REV.items()}
