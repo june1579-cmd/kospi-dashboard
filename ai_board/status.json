@@ -1,8 +1,8 @@
 {
- "built_at": "2026-12-31T17:47:58+09:00",
- "trigger": "workflow_run dashboard-update · 깨우기",
- "marker": "2026-12-31T16:19:42+09:00 오후",
- "request_applied": false,
+ "built_at": "2026-12-31T19:34:48+09:00",
+ "trigger": "push ",
+ "marker": "2026-12-31T19:34:14+09:00 저녁",
+ "request_applied": true,
  "ok": true,
  "errors": [],
  "notes": [],
@@ -10,9 +10,13 @@
  "kr_last_session": "2026-12-30",
  "stale": [],
  "changed": [],
- "files_changed": [],
+ "files_changed": [
+  "thresholds",
+  "runs",
+  "news"
+ ],
  "files": {
-  "thresholds": "3f7fd41a475c11389b834de6e1e2d8fc625e24061277fa59386f00cfc2ec42da",
+  "thresholds": "1d3ff8a7f3b539837cce75c0a0fbf663124d38b8ff42453e852cebb17c14c0bf",
   "indicators": "824d28ac8f55c0b6bd237ac791fa565b794795a2cec0e999a2d44f2ab1350e22",
   "market": "4dcea881c0a02c914d643067f3624c181865f7fb4100e73ce144c97dc6c2a70a",
   "margin": "d624d2030cd633e8a56b976fa5f18ff1a9ec7813825627c1d7950b86b5b815cd",
@@ -20,8 +24,8 @@
   "macro": "3916fe9a1f794bdfc4f1f29a4e9974cb51633095b227fb59c598cedfc15e3eea",
   "events": "c5f0859f1b7eefe664bebf45f9293df10a69cb252009d6c31aa1f25d4c4604aa",
   "history": "058743609aea9dcd7fb83796f64a9ce910fd552668c1ebb61fa3c80539b51c4d",
-  "runs": "3db914def53c7e5f8321f97c783e75c63ec2df88051ac36ae23d307596bdc222",
-  "news": "1f2506e3b894e12bbaa675e3fd65f9643f078fa7a021802bfee0d015a5d85534",
+  "runs": "e023b70b38f8aba25b6672ae2e5c526826270d467097ff3d5574e8ac5fb81496",
+  "news": "f0c0994943a555a4c57fab8c1ae80e316b3c1e9982ea603b03e17825a15fa6d5",
   "scenarios": "0a76d773ea2dbd406498e38017ce08c0feadd77a001cd6d4ca2392882c2656eb",
   "episodes": "5fc42c60296afdbd24d0b7f7b1d774e337ab66d562bd9442f44a44b613b13e51"
  },
