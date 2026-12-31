@@ -1,1 +1,1 @@
-{"id": "repair", "name": "수리 에이전트", "state": "running", "run": "매일", "started": "2026-12-31 16:49", "ended": "", "model": "Opus 5.6", "note": "조용한 고장 1건 확인 — 야간선물 대조용 공개 출처 수집"}
+{"id": "repair", "name": "수리 에이전트", "state": "done", "run": "매일", "started": "2026-12-31 16:49", "ended": "2026-12-31 16:51", "model": "Opus 5.6", "note": "처리 1건 — 고치지 않고 사용자 결정으로 올림(U-1231-3)"}
