@@ -1,6 +1,6 @@
 {
- "built": "2026-12-30 22:54 KST",
- "date": "2026-12-30",
+ "built": "2026-12-31 21:46 KST",
+ "date": "2026-12-31",
  "rule": "앞 = 고친 날까지 10거래일, 뒤 = 고친 다음 거래일부터 10거래일(고정 — 건수가 적어도 숫자를 냄, 뒤 10거래일이 다 차기 전에는 재는 중). 같음 = 적중 차이 1%p 안 · 수집 지표 차이 5% 안. 시험해 탈락 = 검증단이 시험해 기준을 넘지 못해 반영하지 않은 것(고친 것이 없어 전후를 재지 않음). 묻힘 = 끝나지 않은 채 7일 넘게 그대로(사용자가 멈춰 둔 보류는 빼고 셈). 이 식은 잠겨 있어 연구소가 고치지 못합니다.",
  "line": "넘긴 일 33건(끝 26·처리 중 2·승인 대기 3·보류 2 · 끝날 때까지 평균 2.4일 · 묻힘 1) · 실험 24건(통과·보류 15·승인 필요 2·반영 7) · 고친 뒤 전후 11건(나아짐 1·나빠짐 1·재는 중 3·아직 안 고침 1·시험해 탈락 5)",
  "short": "넘긴 일 33(끝 26·묻힘 1) · 실험 24(반영 7) · 고친 뒤 나아짐 1/잰 것 2",
@@ -19,7 +19,7 @@
     "id": "J-1222-L1",
     "to": "예측 검증단",
     "title": "통합 결론 아침 판 — 야간선물·간밤 S&P500 부호가 엇갈린 날 합친 1거래일 확률이 S&P500 쪽으로 끌려감(엇갈린 80일 종가 방향 야간선물 50/80 · S&P500 30/80)",
-    "open_days": 8
+    "open_days": 9
    }
   ],
   "rows": [
@@ -370,7 +370,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 16,
+    "open_days": 17,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -414,15 +414,15 @@
       "avg": 2960.1
      },
      "after": {
-      "days": 8,
+      "days": 9,
       "n": 7,
       "avg": 548.6
      },
      "diff": -2411.5,
      "from": "2026-12-07",
-     "to": "2026-12-30",
+     "to": "2026-12-31",
      "fixed": "2026-12-20",
-     "after_days": 8
+     "after_days": 9
     }
    },
    {
@@ -464,7 +464,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 14,
+    "open_days": 15,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -535,15 +535,15 @@
       "avg": 101.8
      },
      "after": {
-      "days": 8,
+      "days": 9,
       "n": 7,
       "avg": 123.4
      },
      "diff": 21.6,
      "from": "2026-12-07",
-     "to": "2026-12-30",
+     "to": "2026-12-31",
      "fixed": "2026-12-20",
-     "after_days": 8
+     "after_days": 9
     }
    },
    {
@@ -626,15 +626,15 @@
       "avg": 1440.0
      },
      "after": {
-      "days": 6,
+      "days": 7,
       "n": 5,
       "avg": 48.0
      },
      "diff": -1392.0,
      "from": "2026-12-09",
-     "to": "2026-12-30",
+     "to": "2026-12-31",
      "fixed": "2026-12-22",
-     "after_days": 6
+     "after_days": 7
     }
    },
    {
@@ -649,7 +649,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 8,
+    "open_days": 9,
     "fixed": null,
     "measure": {
      "type": "cell",
@@ -700,7 +700,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 6,
+    "open_days": 7,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -868,7 +868,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 1,
+    "open_days": 2,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -892,7 +892,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 1,
+    "open_days": 2,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -916,7 +916,7 @@
     "auto": false,
     "done": null,
     "days": null,
-    "open_days": 0,
+    "open_days": 1,
     "fixed": null,
     "measure": {
      "type": "none",
@@ -1224,8 +1224,8 @@
   }
  },
  "calendar": {
-  "n": 26,
+  "n": 27,
   "first": "2026-11-25",
-  "last": "2026-12-30"
+  "last": "2026-12-31"
  }
 }
