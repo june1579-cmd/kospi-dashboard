@@ -270,5 +270,36 @@ with contextlib.redirect_stdout(io.StringIO()): r = cut([], fail=True)
 ok(r is True and cut([]) is True, 'N4 주석을 못 읽거나 비어 있음 → 전처럼 문제로 봄(놓치지 않는 쪽)')
 ok(cut(['The job has exceeded the maximum execution time of 20m0s'], mins=20) is False, 'N5 30분 안 → 전과 같음')
 
+# O) 깨우기 장치(wake:down) — 2027-01-01 업그레이드 요청 U-0101-1. GitHub 이 묵은 실행 목록을 줘도 거짓 '멈춤'을 내지 않고, 진짜 멈춤은 전과 같은 글로 알린다
+W3 = importlib.reload(W); os.chdir(tempfile.mkdtemp()); os.makedirs('ops/wake'); json.dump({'active': True, 'since': '2026-11-27 09:00'}, open('ops/wake/active.json', 'w'))
+RUN_ID0 = os.environ.pop('GITHUB_RUN_ID', None)
+OLD_, NEW_ = '2026-12-30T05:37:54Z', '2026-12-31T21:37:54Z'
+wk = lambda c, ev='workflow_dispatch', n='watchdog · 깨우기': {'event': ev, 'display_title': n, 'created_at': c}
+def wake(lists, me=None, run_id='9'):
+    """lists = 목록을 받을 때마다 돌려줄 깨우기 시각, me = 이 실행 자신(None = 읽기 실패). 돌려주는 값: (글, 목록을 받은 수, 쉰 시간)"""
+    W3.NOW = K(2027, 1, 1, 6, 38); n = [0]; zz = []; it = iter(lists)
+    os.environ.pop('GITHUB_RUN_ID', None)
+    if run_id: os.environ['GITHUB_RUN_ID'] = run_id
+    def g(*a, **k):
+        if a[1].endswith('/actions/runs/9'):
+            if me is None: raise RuntimeError('HTTP 500')
+            return me
+        n[0] += 1; c = next(it); return {'workflow_runs': [wk(NEW_, n='watchdog')] + ([wk(c)] if c else [])}      # 손으로 돌린 실행(이름에 깨우기 없음)은 세지 않음
+    W3.gh = g; real = W3.time.sleep; W3.time.sleep = zz.append
+    try: r = W3.check_wake()['wake:down'][1]
+    finally: W3.time.sleep = real
+    return r, n[0], zz
+DOWN_ = '정해진 시각 깨우기(Cloudflare Worker) 멈춤 — 마지막 깨우기 12/30 14:37 · 비밀값 WAKE_GITHUB_TOKEN(만료?)·Cloudflare 계정 확인 필요, 그동안은 GitHub 예비 예약만 돎'
+sch = wk(NEW_, 'schedule', 'watchdog')
+r = wake([OLD_] * 3, wk(NEW_)); ok(r == (None, 0, []), 'O1 자기 실행이 깨우기 + 옛 목록 → 정상(목록을 보지 않음)', str(r))
+r = wake([OLD_, NEW_], sch); ok(r == (None, 2, [20]), 'O2 예약 실행 + 첫 목록만 옛것 → 정상', str(r))
+r = wake([OLD_] * 3, sch); ok(r == (DOWN_, 3, [20, 20]), 'O3 예약 실행 + 세 번 모두 옛것 → 전과 같은 글로 알림', str(r))
+r = wake([NEW_], None, run_id=None); r2 = wake([OLD_] * 3, None, run_id=None); ok(r == (None, 1, []) and r2[0] == DOWN_, 'O4 GITHUB_RUN_ID 없음 → 목록으로 판단', str((r, r2)))
+r = wake([NEW_], None); ok(r == (None, 1, []), 'O5 자기 실행을 읽지 못함 → 목록으로 판단', str(r))
+r = wake([None] * 3, sch); ok(bool(r[0]) and '깨운 기록 없음' in r[0], 'O6 깨운 기록이 하나도 없음 → 알림', str(r))
+r = wake([OLD_] * 3, wk(OLD_)); ok(r[0] == DOWN_, 'O7 며칠 전 깨우기 실행을 손으로 다시 돌린 것은 살아 있다는 뜻이 아님', str(r))
+os.environ.pop('GITHUB_RUN_ID', None)
+if RUN_ID0: os.environ['GITHUB_RUN_ID'] = RUN_ID0
+
 print(f'감시 알림 규칙 시험: 통과 {P} · 실패 {F}')
 sys.exit(1 if F else 0)

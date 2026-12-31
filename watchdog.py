@@ -560,7 +560,9 @@ def check_queued(st):
 
 def check_wake():
     """2026-11-26(U-1126-2): 깨우기 장치(Cloudflare Worker)가 켜져 있으면(ops/wake/active.json) 감시 자신이 최근 3시간 안에 깨워졌는지 본다.
-    장치가 멈추면(토큰 만료·Cloudflare 문제) GitHub 예비 예약만 남아 다시 몇 시간씩 늦어지므로 알린다."""
+    장치가 멈추면(토큰 만료·Cloudflare 문제) GitHub 예비 예약만 남아 다시 몇 시간씩 늦어지므로 알린다.
+    2027-01-01 업그레이드 요청 U-0101-1: GitHub 이 약 40시간 묵은 실행 목록을 준 적이 있어(실행 53042379350 — 자신이 깨우기로 시작됐는데 '멈춤' 카카오톡이 나감)
+      ① 이 감시 실행 자신이 깨우기로 시작됐으면 바로 정상으로 보고 ② 아니면 목록을 보되 오래됐으면 20초씩 쉬고 두 번까지 다시 받아 가장 새 것으로 판단한다."""
     try: A = json.load(open('ops/wake/active.json', encoding='utf-8'))
     except Exception: return {}
     if not A.get('active'): return {}
@@ -568,10 +570,17 @@ def check_wake():
         on = dt.datetime.strptime(A.get('since', ''), '%Y-%m-%d %H:%M').replace(tzinfo=KST)
         if (NOW - on).total_seconds() < 3 * 3600: return {}                 # 막 켰으면 기다린다
     except Exception: pass
-    rs = gh('api', f'repos/{REPO}/actions/workflows/watchdog.yml/runs?event=workflow_dispatch&per_page=20').get('workflow_runs', [])
-    w = [r for r in rs if '깨우기' in (r.get('display_title') or '')]
-    last = t(w[0]['created_at']) if w else None
-    if last and (NOW - last).total_seconds() < 3 * 3600: return {'wake:down': ('정해진 시각 깨우기 장치', None)}
+    fresh = lambda c: bool(c) and (NOW - c).total_seconds() < 3 * 3600
+    woke = lambda r: t(r['created_at']) if r.get('event') == 'workflow_dispatch' and '깨우기' in (r.get('display_title') or '') else None
+    try: me = woke(gh('api', f"repos/{REPO}/actions/runs/{os.environ['GITHUB_RUN_ID']}"))      # 목록이 아니라 실행 하나라 묵지 않음
+    except Exception: me = None                                             # 번호가 없거나 못 읽으면 목록으로
+    if fresh(me): return {'wake:down': ('정해진 시각 깨우기 장치', None)}
+    last = me
+    for i in range(3):
+        if i: time.sleep(20)
+        rs = gh('api', f'repos/{REPO}/actions/workflows/watchdog.yml/runs?event=workflow_dispatch&per_page=20').get('workflow_runs', [])
+        last = max([c for c in [last, *map(woke, rs)] if c], default=None)
+        if fresh(last): return {'wake:down': ('정해진 시각 깨우기 장치', None)}
     head = f"마지막 깨우기 {last:%m/%d %H:%M}" if last else '깨운 기록 없음'
     return {'wake:down': ('정해진 시각 깨우기 장치', f"정해진 시각 깨우기(Cloudflare Worker) 멈춤 — {head} · 비밀값 WAKE_GITHUB_TOKEN(만료?)·Cloudflare 계정 확인 필요, 그동안은 GitHub 예비 예약만 돎")}
 
