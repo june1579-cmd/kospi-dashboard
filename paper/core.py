@@ -268,6 +268,11 @@ class Data:
                 hm = int(bt[11:13]) * 10000 + int(bt[14:16]) * 100
                 if bt[:10] > d_ or (bt[:10] == d_ and hm >= HITS_USE[b]): x['late'] = bt[:16]
                 else: x.pop('late', None)
+        # R-57(2026-12-31): 09:10판의 '재계산' 값은 그날 시가까지 넣어 만든 것이라, 10:00 에 연 날(2026-01-02 · 11-19)에는 시가를 알고 바로 그 시가에 들어간 셈이 된다
+        #   → 정규장 첫 봉이 09:30 뒤인 날의 재계산 값은 그날 결정에 쓰지 않는다(쉼). 그날 아침에 실제로 낸 '기록' 값은 그대로 쓴다. 평소 날(09:00 개장 → 09:11 진입)은 바뀌지 않는다.
+        for d_, g in s.B.get('etf', {}).items():
+            x = (s.hits.get(d_) or {}).get('post')
+            if isinstance(x, dict) and str(x.get('src') or '').startswith('재계산') and int(g['t'].min()) >= 93000: x['late'] = '늦은 개장 — 시가를 넣은 재계산'
         # 통합 결론: 코스피200 1거래일 방향 확률. back 은 과거 재현, log 는 실제 기록(장 열기 전 마지막 값)
         s.verdict = jload(os.path.join(st, 'hist_verdict.json'), {})
         v = jload(os.path.join(D, 'verdict', 'data', 'verdict.json'), {}) or {}
