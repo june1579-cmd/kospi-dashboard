@@ -1,5 +1,5 @@
 {
- "run": "2026-12-31 15:43",
+ "run": "2026-12-31 16:44",
  "tag": "1540",
  "kospi_last": "2026-12-30",
  "kofia_last": "2026-12-30",
@@ -16,12 +16,12 @@
  },
  "files": {
   "ai_feed": {
-   "sha256": "09e6fc3c1b81541871bc26227ab70531eea9e81bd27d06a9ececb6206769580d",
+   "sha256": "bb3b443d732b35bcc43d2bc0096f971427018c3c77cd846d75855cfd4a58d85c",
    "bytes": 1957,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "7173e956bfca87c6f1a7b2c98a7d56a4e4d083db9bd6b11e5a877f815fcee440",
+   "sha256": "24f16a2b0f98c0062f150dd153c20d53f5a1b0713774bcdadbcb6ca450af9a45",
    "bytes": 11365,
    "last_date": "2026-12-30"
   },
@@ -46,7 +46,7 @@
    "last_date": "2026-12-30"
   },
   "am_stats": {
-   "sha256": "0199d04897d10edcd787e08add4d80a9940eec090fbec4ebd6096d1167c0dd70",
+   "sha256": "bfa5a4eff0c6f0e977ff238ca7eb6942e334914d206a8f5077c03451bfc41a14",
    "bytes": 1262,
    "last_date": "기준일"
   },
@@ -146,7 +146,7 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "f85535c1addb1c3396877ceaabdd8466dd832650cebd3cf45701ddb9d9788558",
+   "sha256": "4ad47139ec9ca3561643955596eea659b11db9b757dece19a3b52c1baf92dd9f",
    "bytes": 2800,
    "last_date": "ind_lead"
   },
@@ -201,7 +201,7 @@
    "last_date": "2026-12-30"
   },
   "overnight": {
-   "sha256": "cc2b46a03374066b35f6b084b147090e0cec9bcab5d257c9e834706105aed12e",
+   "sha256": "870fbc36dcf9a826a73757e6d42c52a0d4474e43a8f0432504744c0ebaabce89",
    "bytes": 1185620,
    "last_date": "2026-12-30"
   },
