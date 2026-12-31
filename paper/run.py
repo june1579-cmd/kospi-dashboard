@@ -701,6 +701,11 @@ def main():
         for nm, o in (('after10', a10_doc), ('after10_days', a10_days)): json.dump(o, open(os.path.join(folder, f'{nm}{tail}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     if a_.dry:
         a10_save('/tmp', '_dry')
+        import importlib.util as _iu                       # 연구 R-57(시험 가지에서만)
+        _sp = _iu.spec_from_file_location('late57', os.path.join(HERE, 'research', 'lateopen_1231.py')); _m = _iu.module_from_spec(_sp); _sp.loader.exec_module(_m)
+        try: _m.run(X, dates, sys.modules[__name__], A, prior, ctr, lambda aid_: (lambda p: frm_date(reg_look[aid_].get(hk(p), now.strftime('%Y-%m-%d')))), {x['id']: x for x in agents_out})
+        except Exception:
+            import traceback; traceback.print_exc()
         try: a10x_save('/tmp', '_dry')
         except Exception as e: print('10시 도움 신호 후보 시험 저장 실패:', repr(e)[:200], flush=True)
         try: a10r_save('/tmp', '_dry')
