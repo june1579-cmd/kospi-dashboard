@@ -3868,14 +3868,15 @@
    "system": "실시간 수집 · 종목 패턴 · 미국 분봉",
    "kind": "개선",
    "risk": "낮음",
-   "status": "open",
+   "status": "done",
    "title": "새 러너로 넘기는 호출을 한 번만 하는 곳 20군데(워크플로 12개) — GitHub 일시 오류 때 못 붙는 러너가 수집을 맡음",
    "evidence": "12/31 reach-bars 에서 넘기기 호출이 HTTP 500 한 번에 실패함(52924613769). ops/netmove.sh 를 쓰는 작업들은 U-1231-4 로 함께 고쳐짐. 워크플로 안에 넘기기를 직접 적은 intraday-flow.yml · money-rt.yml · money-us-rt.yml · night-rt.yml · opt-live.yml · stockpat-rt.yml · theme-rt.yml · usx-rt.yml · lead-rt.yml · stockpat.yml · usx.yml · watch-rt.yml 에는 같은 꼴이 20곳(찾는 꼴: gh workflow run … -f moved=). 이 20곳에서 실제로 실패한 적이 있는지는 확인하지 않음.",
    "do": "장 밖 시간에 넘기는 호출만 작은 함수로 감싸 세 번까지 부르게 함(10초·20초 쉼, ops/netmove.sh 와 같은 식). 세 번 다 안 되면 지금과 똑같이 진행. 하지 말 것: 넘기기 횟수(MAX)·입력·러너 종류·조회 간격·예약 시각 바꾸기, 돌고 있는 실행 건드리기, 실시간 작업을 손으로 돌리기.",
    "check": "actionlint 새 지적 0 · 저장소 밖에서 가짜 gh 로 HTTP 500 이 0·1·2·3번일 때 네 경우 · code-check 성공. 실제 넘김은 다음 거래일(1/4) 실행 이름 '넘겨받음 N' 으로 봄.",
    "effect": "일시 오류 한 번 때문에 실시간 수집이 10분 넘게 비는 일을 줄임.",
-   "result": "",
-   "updated": ""
+   "result": "커밋 ea59a66. 워크플로 12개의 넘기는 호출 20곳을 단계 안의 작은 함수 moverun 으로 감쌈(세 번까지, 10초·20초 쉼 · 다 안 되면 전과 똑같이 진행). 넘기기 횟수·입력·러너 종류·조회 간격·예약 시각은 그대로. 확인: actionlint 새 지적 0 · 저장소 밖에서 12개의 실제 단계 글을 고치기 전·후로 돌려 견줌(가짜 gh, HTTP 500 이 0·1·2·3번) 309가지 모두 맞음 · code-check 52967871285 성공. 실시간 작업은 손으로 돌리지 않음 — GitHub 에서 실제로 넘기는 것은 1/4 실행 이름 '넘겨받음 N' 으로 봄(다시 부르는 길은 GitHub 오류가 나야 보임).",
+   "updated": "2026-12-31 21:53",
+   "done_by": "수리 에이전트"
   }
  ]
 }

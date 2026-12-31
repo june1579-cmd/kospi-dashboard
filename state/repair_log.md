@@ -2,6 +2,26 @@
 
 수리 에이전트(REPAIR_AGENT.md)가 일한 회차를 최신순으로 적습니다.
 
+## 2026-12-31 21:53 KST · upgrade:U-1231-5(새 러너로 넘기는 호출 20곳 — 세 번까지 다시 부름)
+
+- **열린 요청 1건**: `upgrade:U-1231-5`(12-31 20:54, 앞 회차가 같은 꼴 찾기로 올림 · 위험 낮음). 배운 점 `L-32` 와 같은 까닭.
+- **문제**: 한국투자에 못 붙는 러너가 새 러너로 넘기는 호출을 한 번만 해서, GitHub 일시 오류(HTTP 500 등) 한 번이면 못 붙는 러너가 수집을 그대로 맡음. 이 20곳에서 실제로 난 적이 있는지는 확인하지 않음(같은 꼴이 12/31 reach-bars 에서 남).
+
+| 항목 | 수정 전 | 수정 후 |
+|---|---|---|
+| 워크플로 12개(`intraday-flow`·`money-rt`·`money-us-rt`·`night-rt`·`opt-live`·`stockpat-rt`·`theme-rt`·`usx-rt` 두 곳씩, `lead-rt`·`stockpat`·`usx`·`watch-rt` 한 곳씩)의 넘기는 호출 | `gh workflow run …` 한 번 | 단계 안의 작은 함수 `moverun` 으로 세 번까지(10초·20초 쉼). 세 번 다 안 되면 전과 똑같이 진행 |
+| `ops/evolve/lessons.json` L-32 | 찾는 꼴 없음 | 찾는 꼴(한 번만 부르는 넘기기)을 더함 → 새로 생기면 code-check 가 알림. `helped` 1 |
+| 넘기기 횟수(MAX) · 입력 · 러너 종류 · 조회 간격 · 예약 시각 | 그대로 | 수정 없음 |
+| 화면(웹판 `docs/` · claude.ai 대시보드) | 그대로 | 수정 없음 |
+
+- **확인**: actionlint 새 지적 0 · 저장소 밖에서 12개의 실제 단계 글을 고치기 전·후로 돌려 견줌(가짜 gh — HTTP 500 이 0·1·2·3번, 시작 때·도는 도중 두 길) 309가지 모두 맞음 · code-check 52967871285 성공 · 12개 모두 GitHub 에서 켜짐 상태로 읽힘.
+- **아직 못 본 것**: GitHub 에서 실제로 넘기는 모습(실시간 작업은 손으로 돌리지 않음). 1/4 실행 이름 '넘겨받음 N' 으로 봄. 다시 부르는 길은 GitHub 오류가 나야 보임.
+- 공용 `ops/netmove.sh` 를 부르지 않고 함수로 넣은 까닭: `opt-live` 는 저장소에서 `fo`·`reach`·`pkg` 만 받아 `ops/` 가 없음.
+- 돌고 있던 실행(`money-us-rt`·`watch-rt`)은 건드리지 않음 — 다음 토막부터 새 글로 돎.
+- 같은 꼴 찾기(두 번 — `gh workflow run`, `dispatches`): 넘기기를 한 번만 부르는 곳은 워크플로에 0곳. 알림·다시 계산을 부르는 다른 호출(`ai-board`·`lead-bars`·`paper-opt0`·`watchdog` 등)은 넘기기가 아니라 손대지 않음.
+- 사건·규칙 후보: 새 사건이 아니라 더하지 않음.
+- 커밋: ea59a66.
+
 ## 2026-12-31 20:54 KST · run:reach-bars · evolve:runs-limit(장중 도달 확률 1분봉 받기가 200분 시간 제한에 끊김)
 
 - **열린 요청 2건(같은 일)**: `run:reach-bars`(12-31 20:38) · `evolve:runs-limit|reach-bars.yml`(20:41) — 실행 52924613769. `code.json` 에 새로 볼 것 없음. `lessons.json` 에 같은 까닭 없음.
