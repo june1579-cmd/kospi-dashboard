@@ -7,6 +7,12 @@
    "since": "2026-12-31 20:38"
   },
   {
+   "key": "upgrade:U-1231-5",
+   "label": "업그레이드 U-1231-5 · 실시간 수집 · 종목 패턴 · 미국 분봉",
+   "text": "새 러너로 넘기는 호출을 한 번만 하는 곳 20군데(워크플로 12개) — GitHub 일시 오류 때 못 붙는 러너가 수집을 맡음 — 할 일·확인 방법은 ops/upgrade_queue.json 의 U-1231-5(do·check) · 위험 낮음",
+   "since": "2026-12-31 20:54"
+  },
+  {
    "key": "evolve:runs-limit|reach-bars.yml",
    "label": "조용한 고장 · runs-limit",
    "text": "reach-bars.yml: 작업 시간 제한(200분)에 걸려 끊김 — 12/31 16:35(실행 52924613769) — 확인·처리 순서는 REPAIR_AGENT.md 2단계(ops/evolve/out/found.json)",

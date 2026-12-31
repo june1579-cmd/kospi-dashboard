@@ -3843,6 +3843,39 @@
    "effect": "자료 줄에 늘 붙던 '야간선물_공개 수집' 주의가 사라지고, 금지된 자동 수집을 그만둠. 잃는 것: 한국투자와 KRX 화면이 같은 날 모두 실패했을 때의 세 번째 예비 값, 그리고 종가 대조 한 가지. 신호·판정 숫자는 그대로.",
    "result": "",
    "updated": ""
+  },
+  {
+   "id": "U-1231-4",
+   "created": "2026-12-31 20:54",
+   "by": "수리 에이전트(run:reach-bars · evolve:runs-limit)",
+   "system": "장중 도달 확률",
+   "kind": "고장",
+   "risk": "낮음",
+   "status": "done",
+   "title": "reach-bars 가 200분 시간 제한에 끊김 — 새 러너로 넘기는 호출이 HTTP 500 한 번에 실패하고, 못 붙는 러너가 멈추지 않음",
+   "evidence": "12/31 16:35 실행 52924613769(넘겨받음 1): AWS 러너라 한국투자 연결 안 됨(4.0초) → 넘기기 호출이 'could not create workflow dispatch event: HTTP 500' → '이 러너에서 그대로 진행' → 16:50 에 dead 표시가 섰지만 reach/bars.py 가 보지 않아 옵션 종목마다 시간 초과를 되풀이(12-30 owt·owm·om·owtx·owmx 받기 실패) → 19:56 제한.",
+   "do": "ops/netmove.sh 넘기기 호출을 세 번까지(10초·20초 쉼) · reach/bars.py 는 dead 표시가 서면 그 묶음을 버리고 받은 데까지 저장한 뒤 실패로 끝냄.",
+   "check": "netmove-test 와 reach-bars 를 한 번씩 돌려 성공 · 저장소 밖 가짜 시험.",
+   "effect": "일시 오류 한 번으로 못 붙는 러너가 일을 맡지 않음. 끝내 못 붙으면 200분이 아니라 15분쯤에 실패로 드러나 감시가 다시 돌림.",
+   "result": "커밋 8cd80d0. 저장소 밖 시험: HTTP 500 이 0·1·2번이면 넘김(rc 3), 계속이면 세 번 부른 뒤 전처럼 진행 · 가짜 한투로 도는 중 끊김 → 덜 받은 날을 '받음'으로 적지 않고 실패로 끝남, 정상일 때는 모두 받음. GitHub: netmove-test 52959519718 → 넘겨받음 실행까지 성공 · reach-bars 52959522113 성공(실패 0). 빠진 자료 없음(20:45 실행 52958709086 이 12-30 옵션까지 모두 받고 학습).",
+   "updated": "2026-12-31 20:54",
+   "done_by": "수리 에이전트"
+  },
+  {
+   "id": "U-1231-5",
+   "created": "2026-12-31 20:54",
+   "by": "수리 에이전트(U-1231-4 의 같은 꼴)",
+   "system": "실시간 수집 · 종목 패턴 · 미국 분봉",
+   "kind": "개선",
+   "risk": "낮음",
+   "status": "open",
+   "title": "새 러너로 넘기는 호출을 한 번만 하는 곳 20군데(워크플로 12개) — GitHub 일시 오류 때 못 붙는 러너가 수집을 맡음",
+   "evidence": "12/31 reach-bars 에서 넘기기 호출이 HTTP 500 한 번에 실패함(52924613769). ops/netmove.sh 를 쓰는 작업들은 U-1231-4 로 함께 고쳐짐. 워크플로 안에 넘기기를 직접 적은 intraday-flow.yml · money-rt.yml · money-us-rt.yml · night-rt.yml · opt-live.yml · stockpat-rt.yml · theme-rt.yml · usx-rt.yml · lead-rt.yml · stockpat.yml · usx.yml · watch-rt.yml 에는 같은 꼴이 20곳(찾는 꼴: gh workflow run … -f moved=). 이 20곳에서 실제로 실패한 적이 있는지는 확인하지 않음.",
+   "do": "장 밖 시간에 넘기는 호출만 작은 함수로 감싸 세 번까지 부르게 함(10초·20초 쉼, ops/netmove.sh 와 같은 식). 세 번 다 안 되면 지금과 똑같이 진행. 하지 말 것: 넘기기 횟수(MAX)·입력·러너 종류·조회 간격·예약 시각 바꾸기, 돌고 있는 실행 건드리기, 실시간 작업을 손으로 돌리기.",
+   "check": "actionlint 새 지적 0 · 저장소 밖에서 가짜 gh 로 HTTP 500 이 0·1·2·3번일 때 네 경우 · code-check 성공. 실제 넘김은 다음 거래일(1/4) 실행 이름 '넘겨받음 N' 으로 봄.",
+   "effect": "일시 오류 한 번 때문에 실시간 수집이 10분 넘게 비는 일을 줄임.",
+   "result": "",
+   "updated": ""
   }
  ]
 }
