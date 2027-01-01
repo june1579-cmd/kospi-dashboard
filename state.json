@@ -1,0 +1,107 @@
+{
+ "sf_cursor": "20250402",
+ "last_run": "2027-01-02 06:58:50",
+ "last_backfill": "2026-12-24",
+ "res": {
+  "px": {
+   "rows": 10149,
+   "kis_oldest": "20260805"
+  },
+  "inv12": {
+   "calls": 2,
+   "oldest": "20261118"
+  },
+  "invq": {
+   "days": 30,
+   "last": "2026-12-30"
+  },
+  "short": {
+   "calls": 1,
+   "files": 0
+  },
+  "loan": {
+   "calls": 1,
+   "oldest": "20261218"
+  },
+  "credit": {
+   "calls": 1,
+   "oldest": "20261116"
+  },
+  "prog": {
+   "calls": 1,
+   "oldest": "20261118"
+  },
+  "frgn": {
+   "rows": 60,
+   "oldest": null
+  },
+  "k200": {
+   "k200_fut.csv": 4685,
+   "k200_futn.csv": 2509,
+   "k200_inv.csv": 4685,
+   "kospi.csv": 7780,
+   "kospi_inv.csv": 2945
+  },
+  "m1": {
+   "months": 2,
+   "days": 42
+  },
+  "gap": {
+   "2026-12-21": {
+    "miss": 12793123,
+    "added": 12793123.0
+   },
+   "2026-12-28": {
+    "miss": 611663,
+    "added": 611663.0
+   }
+  },
+  "volcmp": {
+   "days": 12,
+   "new": 0
+  },
+  "mkt": {
+   "days": 448,
+   "calls": 6
+  },
+  "kflow": {
+   "n": 19
+  },
+  "sf": {
+   "calls": 1,
+   "rows": 0
+  },
+  "sfk": {
+   "calls": 6,
+   "rows": 451
+  },
+  "dart": {
+   "calls": 1,
+   "rows": 7
+  },
+  "fin": {
+   "calls": 8,
+   "rows": 72
+  },
+  "news": {
+   "rows": 60
+  }
+ },
+ "sf_kis_mkt": "JF",
+ "sf_kis_dead": [
+  "A11510",
+  "A11511",
+  "A11512",
+  "A11601",
+  "A11602",
+  "A11603",
+  "A11604",
+  "A11605",
+  "A11606",
+  "A11607",
+  "A11704",
+  "A11705",
+  "A11707",
+  "A11708"
+ ]
+}
