@@ -1,20 +1,11 @@
 {
- "holder": "",
- "last": "dashboard-update (main)",
- "released": "2027-01-01T13:26:20+00:00",
- "day": "2027-01-01",
- "n": 11,
+ "holder": "53214294886-1-krx",
+ "who": "fo-dashboard (main)",
+ "at": "2027-01-01T23:11:13+00:00",
+ "until": "2027-01-02T01:41:13+00:00",
+ "day": "2027-01-02",
+ "n": 1,
  "log": [
-  "08:23 dashboard-update (main)",
-  "09:24 dashboard-update (main)",
-  "10:24 dashboard-update (main)",
-  "15:43 dashboard-update (main)",
-  "16:44 dashboard-update (main)",
-  "17:44 dashboard-update (main)",
-  "19:18 fo-dashboard (main)",
-  "20:23 dashboard-update (main)",
-  "20:27 stocks-daily (validation)",
-  "21:24 dashboard-update (main)",
-  "22:24 dashboard-update (main)"
+  "08:11 fo-dashboard (main)"
  ]
 }
