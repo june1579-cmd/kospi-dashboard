@@ -410,6 +410,21 @@
     "stockpat/rt.py"
    ],
    "state": "전후 시험 대상 아님"
+  },
+  {
+   "id": "lab/20270101-tick-gap-missvol",
+   "sha": "8733a87846",
+   "at": "2027-01-01 22:46 KST",
+   "verdict": "held",
+   "reasons": [
+    "잠금·문법·시운전 통과",
+    "전후 시험은 lab-promote 가 main 쪽 코드로 따로 돌림"
+   ],
+   "files": [
+    "lab/exp/20270101-tick-gap-missvol.json",
+    "lab/rt_speed.py"
+   ],
+   "state": "시험 문 판정"
   }
  ]
 }
