@@ -1,15 +1,17 @@
 {
- "holder": "",
- "last": "dashboard-update (main)",
- "released": "2027-01-01T08:46:44+00:00",
+ "holder": "53124574116-1-krx",
+ "who": "fo-dashboard (main)",
+ "at": "2027-01-01T10:18:43+00:00",
+ "until": "2027-01-01T12:48:43+00:00",
  "day": "2027-01-01",
- "n": 6,
+ "n": 7,
  "log": [
   "08:23 dashboard-update (main)",
   "09:24 dashboard-update (main)",
   "10:24 dashboard-update (main)",
   "15:43 dashboard-update (main)",
   "16:44 dashboard-update (main)",
-  "17:44 dashboard-update (main)"
+  "17:44 dashboard-update (main)",
+  "19:18 fo-dashboard (main)"
  ]
 }
