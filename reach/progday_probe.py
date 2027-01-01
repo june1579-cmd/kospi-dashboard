@@ -7,7 +7,8 @@ Q = '/uapi/domestic-stock/v1/quotations/'
 
 
 def show(k, a, b, mkt='K', div='J'):
-    r = k.get(Q + 'comp-program-trade-daily', 'FHPPG04600001', {'FID_COND_MRKT_DIV_CODE': div, 'FID_MRKT_CLS_CODE': mkt, 'FID_INPUT_DATE_1': a, 'FID_INPUT_DATE_2': b})
+    r = k.get(Q + 'comp-program-trade-daily', 'FHPPG04600001', {'FID_COND_MRKT_DIV_CODE': div, 'FID_MRKT_CLS_CODE': mkt, 'FID_INPUT_DATE_1': a, 'FID_INPUT_DATE_2': b}, tries=1)
+    if r.get('rt_cd') == 'E': print('연결 안 됨 — 이 러너는 한국투자에 못 붙음, 끝냄'); sys.exit(0)
     rows = r.get('output') or r.get('output1') or []
     if isinstance(rows, dict): rows = [rows]
     ds = [str(x.get('stck_bsop_date', '')) for x in rows]
