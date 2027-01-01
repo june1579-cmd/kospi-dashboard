@@ -301,5 +301,23 @@ r = wake([OLD_] * 3, wk(OLD_)); ok(r[0] == DOWN_, 'O7 며칠 전 깨우기 실�
 os.environ.pop('GITHUB_RUN_ID', None)
 if RUN_ID0: os.environ['GITHUB_RUN_ID'] = RUN_ID0
 
+# P) 정시 시계(clock:down) — 2027-01-01 업그레이드 요청 U-0101-5. 묵은 목록이면 다시 받고, 세 번 모두 없을 때만 전과 같은 글로 알린다
+def clock(lists, now=K(2027, 1, 4, 8, 38)):
+    """lists = 목록을 받을 때마다 돌려줄 [(만든 시각 UTC, 실행 이름)]. 돌려주는 값: (글, 목록을 받은 수, 쉰 시간)"""
+    W3.NOW = now; n = [0]; zz = []; it = iter(lists)
+    def g(*a, **k): n[0] += 1; return {'workflow_runs': [{'created_at': c, 'display_title': m} for c, m in next(it)]}
+    W3.gh = g; real, day = W3.time.sleep, W3.trading_day; W3.time.sleep = zz.append; W3.trading_day = lambda d: True
+    try: r = W3.check_clock()['clock:down'][1]
+    finally: W3.time.sleep = real; W3.trading_day = day
+    return r, n[0], zz
+CL_OLD = [('2026-12-30T03:02:10Z', '장중 수급 · 정시 시계 pm')]; CL_AM = [('2027-01-03T23:02:10Z', '장중 수급 · 정시 시계 am')] + CL_OLD; CL_PM = [('2027-01-04T03:02:10Z', '장중 수급 · 정시 시계 pm')] + CL_AM
+CL_ = lambda at: f"정시 시계(Cloudflare Worker) 멈춤 — 오늘 {at} 에 불러야 할 장중 수급 수집이 없음 · 08:10~20:10 판의 정시 계산과 실시간 토막 지킴이가 함께 멈췄을 수 있음 · 비밀값 CF_GH_DISPATCH_TOKEN(만료?)·Cloudflare 확인 필요, 그동안은 GitHub 예비 예약만 돎"
+r = clock([CL_OLD, CL_AM]); ok(r == (None, 2, [20]), 'P1 첫 목록만 옛것 → 정상', str(r))
+r = clock([CL_OLD] * 3); ok(r == (CL_('08:02'), 3, [20, 20]), 'P2 세 번 모두 없음 → 전과 같은 글로 알림', str(r))
+r = clock([CL_AM]); ok(r == (None, 1, []), 'P3 첫 목록이 정상 → 다시 받지 않음', str(r))
+r = clock([CL_OLD, [('2027-01-03T23:20:00Z', '장중 수급')] + CL_OLD]); ok(r == ('__keep__', 2, [20]), 'P4 다시 받은 목록이 판단 미룸 → 앞 상태 그대로', str(r))
+r = clock([CL_AM, CL_PM], K(2027, 1, 4, 12, 37)); r2 = clock([CL_AM] * 3, K(2027, 1, 4, 12, 37)); ok(r == (None, 2, [20]) and r2 == (CL_('12:02'), 3, [20, 20]), 'P5 오후 — 아침 것까지만 있는 목록이면 다시 받고, 끝까지 없으면 알림', str((r, r2)))
+r = clock([], K(2027, 1, 4, 16, 37)); ok(r == ('__keep__', 0, []), 'P6 보는 시간대 밖 → 목록을 받지 않음', str(r))
+
 print(f'감시 알림 규칙 시험: 통과 {P} · 실패 {F}')
 sys.exit(1 if F else 0)

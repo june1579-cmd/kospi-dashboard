@@ -588,14 +588,17 @@ def check_wake():
 def check_clock():
     """2026-12-24 업그레이드 요청 U-1224-6: 정시 시계(Cloudflare Worker kospi-reach-clock)가 살아 있는지 — 거래일 08:02·12:02 에 부르는 장중 수급 수집(실행 이름 '… 정시 시계 am·pm')이 오늘 있는지 본다.
     이 시계가 멈추면(토큰 만료·Cloudflare 문제) 08:10~20:10 판의 정시 계산과 실시간 토막 지킴이(3분마다)가 함께 조용히 멈추는데 그때까지는 보는 곳이 없었다. 거래일 08:35~15:30 에만 보고 그 밖은 앞 상태를 둔다.
-    시계가 부를 차례(08:30·12:15) 전에 다른 실행이 이미 있었으면 시계가 부르지 않은 것이 맞을 수 있어 판단하지 않는다."""
+    시계가 부를 차례(08:30·12:15) 전에 다른 실행이 이미 있었으면 시계가 부르지 않은 것이 맞을 수 있어 판단하지 않는다.
+    2027-01-01 업그레이드 요청 U-0101-5: GitHub 이 묵은 실행 목록을 줄 수 있어(U-0101-1) 멈춤으로 보일 때만 20초씩 쉬고 두 번까지 다시 받아, 세 번 모두 멈춤일 때만 알린다."""
     lab = '정시 시계(Cloudflare)'; hm = (NOW.hour, NOW.minute)
     if not trading_day(NOW.date()) or not (8, 35) <= hm <= (15, 30): return {'clock:down': (lab, '__keep__')}
     a, b, at = ((11, 30), (12, 15), '12:02') if hm >= (12, 20) else ((0, 0), (8, 30), '08:02')
-    rs = [(t(r['created_at']).astimezone(KST), r.get('display_title') or '') for r in gh('api', f'repos/{REPO}/actions/workflows/intraday-flow.yml/runs?per_page=30').get('workflow_runs', [])]
-    rs = [(c, n) for c, n in rs if c.date() == NOW.date() and (c.hour, c.minute) >= a]
-    if any('정시 시계' in n for _, n in rs): return {'clock:down': (lab, None)}
-    if any((c.hour, c.minute) <= b for c, _ in rs): return {'clock:down': (lab, '__keep__')}
+    for i in range(3):
+        if i: time.sleep(20)
+        rs = [(t(r['created_at']).astimezone(KST), r.get('display_title') or '') for r in gh('api', f'repos/{REPO}/actions/workflows/intraday-flow.yml/runs?per_page=30').get('workflow_runs', [])]
+        rs = [(c, n) for c, n in rs if c.date() == NOW.date() and (c.hour, c.minute) >= a]
+        if any('정시 시계' in n for _, n in rs): return {'clock:down': (lab, None)}
+        if any((c.hour, c.minute) <= b for c, _ in rs): return {'clock:down': (lab, '__keep__')}
     return {'clock:down': (lab, f"정시 시계(Cloudflare Worker) 멈춤 — 오늘 {at} 에 불러야 할 장중 수급 수집이 없음 · 08:10~20:10 판의 정시 계산과 실시간 토막 지킴이가 함께 멈췄을 수 있음 · 비밀값 CF_GH_DISPATCH_TOKEN(만료?)·Cloudflare 확인 필요, 그동안은 GitHub 예비 예약만 돎")}
 
 
