@@ -1,0 +1,31 @@
+[08:11:18] 시작 full ['inv', 'basis', 'iv', 'pcr', 'chainx', 'chainwt', 'chainwm'] — 로그인 계정 설정 있음
+[08:11:18] == inv
+[08:11:19] inv FUK2I ALL : 0행
+[08:11:20] inv OPK2I C : 0행
+[08:11:21] inv OPK2I P : 0행
+[08:11:22] inv OPWKI C : 0행
+[08:11:23] inv OPWKI P : 0행
+[08:11:24] inv OPWKM C : 0행
+[08:11:25] inv OPWKM P : 0행
+[08:11:26] inv FUMKI ALL : 0행
+[08:11:27] inv OPMKI C : 0행
+[08:11:28] inv OPMKI P : 0행
+[08:11:29] inv FUK2I ALL 상세: 0행
+[08:11:30] inv OPK2I C 상세: 0행
+[08:11:32] inv OPK2I P 상세: 0행
+[08:11:33] 저장 inv_daily.csv.gz 41478행
+[08:11:36] == basis
+[08:11:37] basis_daily: 20261120~20270101 196줄 받아 바꿈(2026-11-20~2026-12-30)
+[08:11:37] 저장 basis_daily.csv.gz 27811행
+[08:11:39] == iv
+[08:11:40] iv_daily: 20261120~20270101 28줄 받아 바꿈(2026-11-20~2026-12-30)
+[08:11:40] 저장 iv_daily.csv 4684행
+[08:11:41] == pcr
+[08:11:43] pcr_daily: 20261120~20270101 28줄 받아 바꿈(2026-11-20~2026-12-30)
+[08:11:43] 저장 pcr_daily.csv 4684행
+[08:11:44] == chainx
+[08:11:57] 저장 opt_chainx_daily.csv.gz 1597638행
+[08:12:00] == chainwt
+[08:12:01] 저장 opt_chainwt_daily.csv.gz 127226행
+[08:12:03] == chainwm
+[08:12:04] 저장 opt_chainwm_daily.csv.gz 107326행
