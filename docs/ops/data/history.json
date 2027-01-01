@@ -331,5 +331,14 @@
   "new_items": 4,
   "success_rate": 99.7,
   "schedule_coverage": 45.1
+ },
+ {
+  "date": "2027-01-02",
+  "정상": 10,
+  "개선 여지": 12,
+  "문제": 2,
+  "new_items": 2,
+  "success_rate": 99.7,
+  "schedule_coverage": 45.2
  }
 ]
