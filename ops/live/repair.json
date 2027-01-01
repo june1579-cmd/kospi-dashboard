@@ -1,1 +1,1 @@
-{"id": "repair", "name": "수리 에이전트", "state": "running", "run": "매일", "started": "2027-01-02 07:49", "ended": "", "model": "Opus 5.6", "note": "조용한 고장 2건 확인 — uswalls/latest.json 깨짐 · intra_table.csv 빈칸"}
+{"id": "repair", "name": "수리 에이전트", "state": "done", "run": "매일", "started": "2027-01-02 07:49", "ended": "2027-01-02 08:28", "model": "Opus 5.6", "note": "처리 2건 · 실패 0 — 미국 옵션 추정 파일 깨짐 · 프로그램 매매 이틀치 빠짐"}
