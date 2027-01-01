@@ -228,9 +228,11 @@ PROG_COLS = {'ASK_TRDVOL': ('smtn_seln_vol', 1), 'BID_TRDVOL': ('smtn_shnu_vol',
 PROG_OK = {'ASK_TRDVAL', 'BID_TRDVAL', 'NETBID_TRDVAL'}   # 시험 4: 금액 3칸만 같음(백만원 반올림), 수량 3칸은 한투가 천주 단위라 빈칸
 
 
-def kis_program_get(k, days=45):
+def kis_program_get(k, days=45, day=None):
+    """day 를 주면 그 하루만 묻는다"""
+    a, b = (day, day) if day else (TODAY - dt.timedelta(days=days), TODAY)
     r = k.get(Q + 'comp-program-trade-daily', 'FHPPG04600001', {'FID_COND_MRKT_DIV_CODE': 'J', 'FID_MRKT_CLS_CODE': 'K',
-              'FID_INPUT_DATE_1': (TODAY - dt.timedelta(days=days)).strftime('%Y%m%d'), 'FID_INPUT_DATE_2': TODAY.strftime('%Y%m%d')})
+              'FID_INPUT_DATE_1': a.strftime('%Y%m%d'), 'FID_INPUT_DATE_2': b.strftime('%Y%m%d')})
     rows = r.get('output') or r.get('output1') or []
     if isinstance(rows, dict): rows = [rows]
     out = {}
@@ -244,11 +246,22 @@ def kis_program_get(k, days=45):
 
 def kis_program(k, dv):
     got, msg = kis_program_get(k)
-    if not got: log(f'program_daily: 한국투자 응답 없음 ({msg})'); return
+    if not got and msg.startswith('E'): log(f'program_daily: 한국투자 응답 없음 ({msg})'); return      # 연결 안 됨 — 하루씩 물어도 같음
     df, p = rd(dv, 'program_daily')
     if df is None: log('program_daily 없음 — 건너뜀'); return
     if '원본' not in df: df['원본'] = 'KRX 정보데이터시스템'                              # 2026-12-07: 한투 줄과 구분하려고 원본 칸을 더함(있던 줄은 모두 KRX)
     d = df['날짜'].str[:10]; kisrow = df['원본'].str.startswith(SRC_KIS); prov = (df['수집시각'].str[:10] == d) & ~kisrow
+    # 2027-01-02 수리(evolve:shape-all|빈칸|reach/out/intra_table.csv): 12/29 저녁부터 한국투자가 기간으로 물어도 첫날 한 줄만 준다(시험 53214053361) — 12/29·12/30 이
+    # '바꿀 날 없음'으로 조용히 빠짐. 최근 10거래일 가운데 줄이 없거나 그날 저녁 잠정값뿐인 날만 하루씩 다시 묻는다. 기간 응답이 예전처럼 오면 더 묻지 않는다.
+    late = set(d[df['수집시각'].str[:10] > d]); miss = []
+    for day in trading_days(dv, 10):
+        ds = day.isoformat()
+        if ds in late or (ds, '전체') in got or (day == TODAY and HM < 1540): continue
+        one, msg = kis_program_get(k, day=day); one = {k_: v for k_, v in one.items() if k_[0] == ds}
+        got.update(one)
+        if not one: miss.append(f'{ds}({msg})')
+        if msg.startswith('E'): break                                                    # 도중에 연결이 끊기면 더 묻지 않음(다음 실행이 이어 받음)
+    if miss: log(f"program_daily: 한국투자에서 받지 못한 날 {', '.join(miss)} — 비워 둠(추정으로 채우지 않음)"); print('::warning::프로그램 매매 일별을 받지 못한 날이 있음', flush=True)
     put, drop = [], pd.Series(False, index=df.index)
     for ds in sorted({k_[0] for k_ in got}):
         if ds > TODAY.isoformat() or (ds == TODAY.isoformat() and HM < 1540): continue
