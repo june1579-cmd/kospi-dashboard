@@ -1,9 +1,9 @@
 {
- "at": "2027-01-02 07:51",
+ "at": "2027-01-02 08:07",
  "new": [
   {
    "lesson": "L-05",
-   "at": "reach/progday_probe.py:22",
+   "at": "reach/progday_probe.py:23",
    "n": 1,
    "base": 0,
    "say": "시간대를 적지 않은 '오늘'·'지금'",
