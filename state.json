@@ -1,6 +1,6 @@
 {
  "v": 2,
- "asof": "2027-01-01 15:50 KST",
+ "asof": "2027-01-01 18:08 KST",
  "complete": "2026-12-31",
  "partial": [],
  "x_days": 32,
@@ -349,9 +349,7 @@
    "SPY"
   ]
  },
- "wrote": [
-  "x 2026-12-31"
- ],
+ "wrote": [],
  "short": [],
  "late_dropped": 0,
  "mixed_check": {
