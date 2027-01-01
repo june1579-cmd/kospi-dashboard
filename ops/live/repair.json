@@ -1,1 +1,1 @@
-{"id": "repair", "name": "수리 에이전트", "state": "running", "run": "매일", "started": "2027-01-01 09:49", "ended": "", "model": "Opus 5.6", "note": "U-0101-5 정시 시계 확인 — 묵은 실행 목록이면 다시 받기"}
+{"id": "repair", "name": "수리 에이전트", "state": "done", "run": "매일", "started": "2027-01-01 09:49", "ended": "2027-01-01 09:51", "model": "Opus 5.6", "note": "처리 1건(U-0101-5) · 실패 0 — 정시 시계 거짓 멈춤 알림 막기"}

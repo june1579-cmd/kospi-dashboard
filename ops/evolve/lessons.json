@@ -585,10 +585,10 @@
     "U-0101-1",
     "U-0101-5"
    ],
-   "fix": "① GITHUB_RUN_ID 로 실행 하나를 읽음 ② 멈춤으로 보일 때만 20초씩 쉬고 두 번 더 받음(watchdog.py check_wake)",
+   "fix": "① GITHUB_RUN_ID 로 실행 하나를 읽음 ② 멈춤으로 보일 때만 20초씩 쉬고 두 번 더 받음(watchdog.py check_wake·check_clock)",
    "added": "2027-01-01",
    "by": "수리 에이전트",
-   "helped": 0,
+   "helped": 1,
    "hurt": 0
   }
  ]
