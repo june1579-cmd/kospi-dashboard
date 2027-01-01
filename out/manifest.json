@@ -1,27 +1,27 @@
 {
- "run": "2027-01-01 10:24",
- "tag": "0831",
+ "run": "2027-01-01 15:44",
+ "tag": "1540",
  "kospi_last": "2026-12-30",
  "kofia_last": "2026-12-30",
  "vkospi_last": "2026-12-30",
  "night_last": "2027-01-04",
  "errors": [],
- "data_line": "주의 1건(야간선물_공개 수집)",
+ "data_line": "주의 3건(야간선물_공개 수집, 01b 코스피  수집 등)",
  "health": {
   "오류": 0,
   "정정": 0,
-  "주의": 1,
+  "주의": 3,
   "참고": 0,
   "정상": 15
  },
  "files": {
   "ai_feed": {
-   "sha256": "3b2a5d3e34b9bd234e1eafcbae919fc0827de311735398ce5773721803a527bd",
+   "sha256": "9e86c482f2d4fffc2778ba878608861341ec74e745ceeff8fabb875ad60f93f5",
    "bytes": 1959,
    "last_date": "crwv_px"
   },
   "ai_feed_hist": {
-   "sha256": "1738dcdaeda1a878ba7e726626553083624d5dbd3b0c021158f602acdcf3b96b",
+   "sha256": "b9af2ddf53d8146d95eecf15f970215f05d8d6644d3f17b67eb66b05d6e76e6f",
    "bytes": 11736,
    "last_date": "2026-12-31"
   },
@@ -46,7 +46,7 @@
    "last_date": "2026-12-30"
   },
   "am_stats": {
-   "sha256": "22e96c6b6db37a6d11d88f395ffcba5b7f5c47e3ff0469856a295ab3e0da8f4b",
+   "sha256": "c8320e597a0bcf14bebcbd69763b566d5dbd952c41cbfc6b14113d7444ebceed",
    "bytes": 1262,
    "last_date": "기준일"
   },
@@ -121,7 +121,7 @@
    "last_date": "2026-11-13"
   },
   "fpanic_now": {
-   "sha256": "f47c561be2b7b236ee2d847a5e1710fcdca030fced86d3a182763a62de28868c",
+   "sha256": "9b891e7a4bafae6abb55a05a814cd87e2551dc0d670877befd9546dffaa7310a",
    "bytes": 2190,
    "last_date": "조합"
   },
@@ -146,8 +146,8 @@
    "last_date": "전체"
   },
   "health": {
-   "sha256": "a373c1c49397d6cd895374935eaa260cb699969e99a336239f23a1f72d0e41ff",
-   "bytes": 2372,
+   "sha256": "fa924c01111df2d79bdfcab73a1f27c30e82d984ce3f3b40218752ba7abeeb1b",
+   "bytes": 2800,
    "last_date": "ind_lead"
   },
   "ind_now": {
@@ -201,7 +201,7 @@
    "last_date": "2026-12-30"
   },
   "overnight": {
-   "sha256": "a4765fa9725c27743e1e6787c5664b3df9830d82ab025b32ad9f5f7f1fb16cde",
+   "sha256": "1f93a519b7406c80e95e4e90cda39691c24f3b9e59c1996e236bc12fe7baaf0b",
    "bytes": 1186080,
    "last_date": "2026-12-31"
   },
