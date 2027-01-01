@@ -1,15 +1,23 @@
 {
- "at": "2027-01-02 04:40",
+ "at": "2027-01-02 07:40",
  "rules": 18,
  "items": [
   {
    "id": "health-stuck|collectw_09b_야간선물_공개",
    "rule": "health-stuck",
-   "say": "자료 점검 '주의 수집 주의: 09b_야간선물_공개' 이 37시간째 그대로(첫 표시 12/31 15:45 · 점검 15번)",
+   "say": "자료 점검 '주의 수집 주의: 09b_야간선물_공개' 이 38시간째 그대로(첫 표시 12/31 17:46 · 점검 13번)",
    "file": "report/health.json",
    "since": "2026-12-31 16:40",
    "rev": "8a1733ea703a7761f4bdc08ae51856985d378618",
    "known": "U-1231-3"
+  },
+  {
+   "id": "shape-all|깨짐|uswalls/latest.json",
+   "rule": "shape-all",
+   "say": "uswalls/latest.json: 깨짐 — 읽을 수 없는 JSON(숫자가 아닌 값이나 끊긴 글)",
+   "file": "uswalls/latest.json",
+   "since": "2027-01-02 07:40",
+   "rev": "58459dea5df90bfa6da411589ab78ba347648b00"
   },
   {
    "id": "shape-all|빈칸|reach/out/intra_table.csv",
