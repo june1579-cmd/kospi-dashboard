@@ -1,8 +1,8 @@
 {
- "built_at": "2027-01-01T16:13:22+09:00",
- "trigger": "push ",
+ "built_at": "2027-01-01T16:48:34+09:00",
+ "trigger": "workflow_run dashboard-update · 깨우기",
  "marker": "2027-01-01T16:12:59+09:00 오후",
- "request_applied": true,
+ "request_applied": false,
  "ok": true,
  "errors": [],
  "notes": [],
@@ -10,13 +10,7 @@
  "kr_last_session": "2026-12-30",
  "stale": [],
  "changed": [],
- "files_changed": [
-  "thresholds",
-  "macro",
-  "events",
-  "runs",
-  "news"
- ],
+ "files_changed": [],
  "files": {
   "thresholds": "8e83a8930f3686ded0ccc5f807d6630a849e2c97b68aa4e110672e3fa9e66b90",
   "indicators": "ab323c28b3c0e68c4bcb941db4f65458c371d83ff04c45e89f128fd92417bc68",
