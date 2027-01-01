@@ -1,5 +1,5 @@
 {
- "at_kst": "2027-01-02 06:48",
+ "at_kst": "2027-01-02 07:53",
  "test": false,
  "status": "holiday",
  "errors": [],
@@ -31,7 +31,7 @@
     "acc_pw": 0.0,
     "new_c": "730C 725C",
     "new_p": "720P 721P",
-    "warn": NaN,
+    "warn": null,
     "run_kst": "2027-01-01 06:48"
    }
   },
@@ -61,7 +61,7 @@
     "acc_pw": 0.0,
     "new_c": "670C 660C",
     "new_p": "660P 659P",
-    "warn": NaN,
+    "warn": null,
     "run_kst": "2027-01-01 06:48"
    }
   }
