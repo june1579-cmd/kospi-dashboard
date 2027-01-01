@@ -1,6 +1,12 @@
 {
  "open": [
   {
+   "key": "evolve:shape-all|깨짐|uswalls/latest.json",
+   "label": "조용한 고장 · shape-all",
+   "text": "uswalls/latest.json: 깨짐 — 읽을 수 없는 JSON(숫자가 아닌 값이나 끊긴 글) — 확인·처리 순서는 REPAIR_AGENT.md 2단계(ops/evolve/out/found.json)",
+   "since": "2027-01-02 07:40"
+  },
+  {
    "key": "evolve:shape-all|빈칸|reach/out/intra_table.csv",
    "label": "조용한 고장 · shape-all",
    "text": "reach/out/intra_table.csv: 빈칸 — 늘 차 있던 칸이 빔: prog_ar, prog_na — 확인·처리 순서는 REPAIR_AGENT.md 2단계(ops/evolve/out/found.json)",
