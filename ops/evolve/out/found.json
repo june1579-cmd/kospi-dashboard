@@ -1,15 +1,23 @@
 {
- "at": "2027-01-01 06:41",
+ "at": "2027-01-02 04:40",
  "rules": 18,
  "items": [
   {
    "id": "health-stuck|collectw_09b_야간선물_공개",
    "rule": "health-stuck",
-   "say": "자료 점검 '주의 수집 주의: 09b_야간선물_공개' 이 37시간째 그대로(첫 표시 12/30 17:46 · 점검 13번)",
+   "say": "자료 점검 '주의 수집 주의: 09b_야간선물_공개' 이 37시간째 그대로(첫 표시 12/31 15:45 · 점검 15번)",
    "file": "report/health.json",
    "since": "2026-12-31 16:40",
    "rev": "8a1733ea703a7761f4bdc08ae51856985d378618",
    "known": "U-1231-3"
+  },
+  {
+   "id": "shape-all|빈칸|reach/out/intra_table.csv",
+   "rule": "shape-all",
+   "say": "reach/out/intra_table.csv: 빈칸 — 늘 차 있던 칸이 빔: prog_ar, prog_na",
+   "file": "reach/out/intra_table.csv",
+   "since": "2027-01-02 04:40",
+   "rev": "02630ec81bb2215d467b1bbf76a27b12d3288104"
   }
  ],
  "closed": [
