@@ -7,6 +7,7 @@
       ③ 심기 — 매주 아무 자료에나 여러 방식으로 고장을 심어 몇 % 를 잡는지 잰다. 놓친 것이 다음에 고칠 곳이다
       ④ 맞추기 — 기준 숫자(P)를 한 번에 하나씩 조이거나 풀어 보고, 배우지 않은 마지막 주에서 헛걸림이 늘지 않으면서 더 많이 잡을 때만 바꾼다
 안 하는 것: 자료·화면·계산·신호를 고치지 않는다. 고장은 메모리 안에서만 심고 저장소에는 쓰지 않는다. 비밀값·KRX·한국투자·알림 없음.
+2027-01-01(사용자 승인 U-1231-2): 켠 뒤 사흘에 난 거짓 8건 가운데 6건의 까닭을 걸러냄 — 모든 줄의 날짜가 같은 표는 맨 끝 줄을 견주지 않고, 0·1 표시 칸은 '같은 값'을 재지 않음(사본이 함께 쉬는 것은 evolve.py k_shape).
 쓰는 곳: ops/evolve/evolve.py(규칙 꼴 'shape', 명령 plant). 기준 숫자의 뜻은 ops/evolve/README.md '늘 그렇던 모양'.
 """
 import csv, datetime as dt, io, json, re
@@ -14,6 +15,7 @@ import csv, datetime as dt, io, json, re
 csv.field_size_limit(10 ** 9)
 KST = dt.timezone(dt.timedelta(hours=9))
 EMPTY = {'', 'nan', 'NaN', 'None', 'null', '-', '—'}
+FLAG = {'0', '1', '0.0', '1.0'}         # '있으면 1' 인 표시 칸의 값
 DATE = re.compile(r'(20\d\d)-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])(?!\d)')
 NUM = re.compile(r'^[-+]?\d[\d,]*(\.\d+)?([eE][-+]?\d+)?%?$')
 ZERO_OK = re.compile(r'err|fail|warn|miss|bad|late|lag|gap|skip|dup|retry|stale|오류|실패|주의|늦|빠짐', re.I)      # 0 이 되면 좋은 수
@@ -78,19 +80,20 @@ def _fc(text):
         ds = [x for x in (day(r[dc]) for r in b if len(r) > dc) if x]
         if ds: f['last'], asc = max(ds).toordinal(), ds[-1] >= ds[0]
     W = b[-260:] if asc else b[:260][::-1]; R = W[-5:]                      # 가장 새 줄이 끝에 오게
+    one = dc is not None and len({r[dc].strip() for r in W if len(r) > dc} - EMPTY) == 1      # 날짜가 모두 같은 표(순위·명단)는 줄 순서가 시간이 아니라 맨 끝 줄을 앞줄과 견주지 않음. 시각까지 적힌 장중 기록은 글이 저마다 달라 그대로 봄
     f['b5'] = [h[i] for i in range(len(h)) if sum(1 for r in R if len(r) <= i or r[i].strip() in EMPTY) >= 3]      # 끝 다섯 줄 가운데 셋 넘게 빈 칸
-    f['b1'] = [h[i] for i in range(len(h)) if len(R[-1]) <= i or R[-1][i].strip() in EMPTY]                        # 맨 끝 줄이 빈 칸
+    f['b1'] = [] if one else [h[i] for i in range(len(h)) if len(R[-1]) <= i or R[-1][i].strip() in EMPTY]         # 맨 끝 줄이 빈 칸
     f['any'] = [h[i] for i in range(len(h)) if any(len(r) <= i or r[i].strip() in EMPTY for r in R)]
     f['run'], f['mag'] = {}, {}
     for i, c in enumerate(h):
-        if i == dc: continue
+        if one or i == dc: continue
         v = [r[i].strip() for r in W if len(r) > i and r[i].strip() not in EMPTY]
         if len(v) < 30 or sum(1 for x in v[-20:] if NUM.match(x)) < 18: continue
         k = 1
         while k < len(v) and v[-1 - k] == v[-1]: k += 1
         m = c0 = 1
         for a, z in zip(v[:-k], v[1:len(v) - k]): c0 = c0 + 1 if a == z else 1; m = max(m, c0)
-        f['run'][c] = [k, m]
+        if not set(v) <= FLAG: f['run'][c] = [k, m]                         # 표시 칸은 0 이 이어지는 것이 정상
         try: x = [abs(float(y.replace(',', '').rstrip('%'))) for y in v]
         except ValueError: continue
         q = sorted(x[-41:-1]); md = q[len(q) // 2]

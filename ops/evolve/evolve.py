@@ -325,9 +325,10 @@ def k_shape(s, r):
     if s.refs is None and not PROF.get('items'): raise LookupError('배운 모양(profile.json)이 없음 — 고장 심기(plant)를 한 번 돌려야 함')      # 지금 판에서 조용히 아무것도 안 보는 일이 없게
     if not seen(s): return []
     P = dict(shape.P0, **(PROF.get('P') or {})); cal = shape.Cal(s.text('pkg/holidays_kr.json')); fresh = f'{s.now:%Y-%m-%d %H:%M}' >= PROF['learned']; by = {}
+    rest = lambda what, p: any(eased(r, f'{what}|{x}', s.now) for x in ((p, 'docs/data/' + p[4:]) if p.startswith('out/') else (p,)))      # out/ 은 docs/data/ 의 사본 — 짝이 쉬는 중이면 함께 쉼(U-1231-2)
     for p, f, q, x in shapes(s):
         for what, say in shape.check(q, x, s.now, cal, P, fresh):
-            if not eased(r, f'{what}|{p}', s.now): by.setdefault(what, {})[p] = (f, say)
+            if not rest(what, p): by.setdefault(what, {})[p] = (f, say)
     out = []
     for what, m in sorted(by.items()):
         m = {p: v for p, v in m.items() if not (p.startswith('out/') and 'docs/data/' + p[4:] in m)}      # out/ 과 docs/data/ 는 같은 자료의 사본

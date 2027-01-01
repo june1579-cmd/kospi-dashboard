@@ -111,6 +111,30 @@ def t_shape():
     snap(39, 22); ok('세 번 따로 되풀이되면 원래 그런 자료로 배움', len(miss(P())), 1)
     ok('0 이 되면 좋은 수(errors)는 보지 않음', prof['d/b.json']['num'], ['ok'])
 
+def t_order():
+    """줄 순서가 시간이 아닌 표 · 0·1 표시 칸(2027-01-01 U-1231-2) — 실제로 났던 거짓 네 건과 같은 꼴"""
+    cal = S.Cal('{"holidays": []}'); days = [d for d in (dt.date(2026, 11, 30) + dt.timedelta(days=i) for i in range(33)) if d.weekday() < 5]; E.FEAT.clear(); H = []
+    rank = lambda d, *tail, at='': 'name,unit,prev,asof\n' + ''.join(f'입력{i},조원,{100 + i * 7 % 13},{d}{at and f" {at}:{i:02d}"}\n' for i in range(40)) + ''.join(x + '\n' for x in tail)      # 영향이 큰 순서 — 날짜는 모두 같음
+    log = lambda n, zeros=0, same=0: 'date,v,late\n' + ''.join(f"{dt.date(2026, 8, 3) + dt.timedelta(days=i)},{7 if i >= n - same else 50 + i * 13 % 40},{0 if i >= n - zeros or i % 5 == 0 else 1}\n" for i in range(n))
+    for j, d in enumerate(days[:20]):
+        t = dt.datetime.combine(d, dt.time(22, 40), KST); m = {}
+        for f, x in {'d/rank.csv': rank(d), 'd/tick.csv': rank(d, at='09:00'), 'd/log.csv': log(100 + j)}.items(): o = f'{f}{hash(x)}'; E.FEAT[o] = S.feat(f, x); m[f] = (f, o)
+        H.append((t, m))
+    prof = E.learned(H, H[0][0], H[-1][0] + dt.timedelta(days=1), cal); now = H[-1][0]; d = days[19]; look = lambda f, x: [w for w, _ in S.check(prof[f], S.feat(f, x), now, cal, S.P0)]
+    ok('정상 판', look('d/rank.csv', rank(d)) + look('d/tick.csv', rank(d, at='09:00')) + look('d/log.csv', log(119)), [])
+    ok('날짜가 모두 같은 표: 맨 끝 줄이 비거나 커도 걸리지 않음', look('d/rank.csv', rank(d, f'입력40,,4200,{d}')), [])
+    ok('그 표도 끝 다섯 줄이 비거나 칸이 사라지면 걸림', [look('d/rank.csv', rank(d, *[f'입력{i},,101,{d}' for i in range(40, 45)])), look('d/rank.csv', rank(d).replace(',prev,', ',other,'))], [['빈칸'], ['칸 사라짐']])
+    ok('시각까지 적힌 하루치 기록은 맨 끝 줄도 그대로 봄', look('d/tick.csv', rank(d, f'입력40,,4200,{d} 09:00:40', at='09:00')), ['빈칸', '자릿수'])
+    ok('0·1 표시 칸은 0 이 이어져도 걸리지 않고, 값 칸이 멈추면 걸림', [look('d/log.csv', log(119, zeros=40)), look('d/log.csv', log(119, same=40))], [[], ['같은 값']])
+
+def t_twin(r):
+    """out/ 과 docs/data/ 의 사본은 한쪽이 쉬면 함께 쉼(U-1231-2)"""
+    rev = r.put('2026-12-30 16:30', {f: 'date,v\n' + ''.join(f'2026-12-{i:02d},{i}\n' for i in range(1, 30)) for f in ('out/t.csv', 'docs/data/t.csv', 'out/only.csv')}); q = {'t': 'c', 'v': 30, 'd': 20, 'cols': ['date', 'gone', 'v'], 'n': 29, 'nmin': 29, 'rmin': 1, 'full': [], 'end': [], 'run': {}, 'mag': {}, 'dup': 0}
+    E.FEAT.clear(); E.PROF.clear(); E.PROF.update({'from': '2026-12-01', 'learned': '2026-12-28 16:51', 'items': {f: q for f in ('out/t.csv', 'docs/data/t.csv', 'out/only.csv')}}); w = '칸 사라짐|'
+    go = lambda *k: [x for x, *_ in E.k_shape(E.Snap(r.d, rev, T('2026-12-30 16:40')), {'ease': [{'k': x, 'from': '2026-12-30', 'until': '2027-01-27'} for x in k]})]
+    ok('사본은 한 줄로 묶음', go(), [w + 'docs/data/t.csv', w + 'out/only.csv']); ok('한쪽을 쉬게 하면 사본이 이어서 걸리지 않음', go(w + 'docs/data/t.csv'), [w + 'out/only.csv'])
+    ok('딴 까닭으로 쉬는 것은 상관없음', go('빈칸|docs/data/t.csv'), [w + 'docs/data/t.csv', w + 'out/only.csv']); E.PROF.clear(); E.FEAT.clear()
+
 def t_gate(r):
     rev = r.put('2026-12-28 09:00', {'x/a.csv': 'a\n1\n'}); E.PROF.clear(); c = lambda: [{'rule': {'id': 'shape-all', 'kind': 'shape', 'say': 's', 'from': 'U-0'}, 'cases': [{'id': '사건', 'now': '2026-12-28 09:00', 'rev': rev, 'from': 'U-0', 'want': ['shape-all']}]}]
     k = c(); R = []; E.gate(r.d, rev, T('2026-12-28 10:00'), R, [], k, []); ok('배운 것이 없으면 모양 규칙은 시험한 것으로 치지 않음', (k[0]['status'], R), ('failed', []))
@@ -126,7 +150,7 @@ def t_due(d):
 
 def main():
     with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
-        r = Repo(a); t_measure(b); t_persist(r); t_known(b, r); t_fix(r); t_settle(r); t_runs(); t_shape(); t_gate(r); t_due(b)
+        r = Repo(a); t_measure(b); t_persist(r); t_known(b, r); t_fix(r); t_settle(r); t_runs(); t_shape(); t_order(); t_twin(r); t_gate(r); t_due(b)
     print(f"[진화 장치 자체 시험] {N[0] - len(BAD)}/{N[0]} 맞음" + (f" · 어긋남: {', '.join(BAD)}" if BAD else '')); return 1 if BAD else 0
 
 if __name__ == '__main__': sys.exit(main())
