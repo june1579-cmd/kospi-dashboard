@@ -1,6 +1,15 @@
 {
- "at": "2026-12-31 21:51",
- "new": [],
+ "at": "2027-01-02 07:51",
+ "new": [
+  {
+   "lesson": "L-05",
+   "at": "reach/progday_probe.py:22",
+   "n": 1,
+   "base": 0,
+   "say": "시간대를 적지 않은 '오늘'·'지금'",
+   "fix": "dt.datetime.now(KST) 를 쓰거나 워크플로에 TZ: Asia/Seoul"
+  }
+ ],
  "errors": [],
  "left": [
   {
@@ -29,8 +38,8 @@
   },
   {
    "lesson": "L-05",
-   "now": 56,
-   "files": 15,
+   "now": 57,
+   "files": 16,
    "base": 56
   },
   {
