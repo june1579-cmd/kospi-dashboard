@@ -1181,6 +1181,69 @@ def main():
                 print('도전자 J-1215-J1', col, var, ab, o['verdict'], {k: (v_.get('imp'), v_.get('p'), v_.get('n'), v_.get('cover0'), v_.get('cover1')) for k, v_ in o['segs'].items()}, flush=True)
         res['fo_width_h26'] = NJ
     except Exception as e: print('J-1215-J1 시험 실패', repr(e)[:300], flush=True)
+    # 도전자 J-1231-L1(2027-01-01 검증단, 대시보드 연구소 제안): 평일 휴장 뒤 첫 거래일만 80% 범위를 가운데 값에서 m 배로 넓힘. 아래는 모두 결과를 보기 전에 정함.
+    #   휴장 뒤 첫날 = 기준일과 대상일 사이에 평일이 하루라도 끼었음(주말만 낀 날은 아님 — 판을 낼 때 미리 아는 값).
+    #   m = (지난 휴장 뒤 첫날들의 '나머지 크기' 80% 자리) ÷ (지난 다른 날들의 80% 자리). 나머지 크기 = |실제 − 가운데| ÷ 그쪽 반폭. 판마다 고가·저가를 함께 모아 하나,
+    #   그날 앞까지 결과가 난 날만(걷기 전진), 휴장 뒤 첫날이 20일 쌓인 뒤부터, 1~2 로 자름(좁히지 않음).
+    #   판정 = 잠금 기준 rule_long 을 '모든 날'에 그대로 적용(통과/통과 못 함). 휴장 뒤 첫날만의 점수는 참고 — 잠금 기준에 '일부 날만으로 통과'가 없으므로,
+    #   두 구간 모두 3% 이상 · 보류 p<0.05 · 보류 포함률 75~85% 이면 sub_ok=true 로 적고 사용자 결정으로 넘긴다(통과로 치지 않음).
+    #   대조 = 09:10판(같은 일을 해도 나아지지 않아야 함). 선물옵션 판·20:10판은 이력이 짧아 16:20판·06:50판에서 잰 m 을 빌려 참고로만.
+    try:
+        cc = C['challenger']; d64 = np.array([str(x)[:10] for x in idx], dtype='datetime64[D]'); hol = np.zeros(n, bool)
+        hol[:-1] = np.busday_count(d64[:-1] + np.timedelta64(1, 'D'), d64[1:]) > 0
+        vs_, hs_ = '검증(2016-01~2021-06)', '보류(2021-06~)'
+        HJ = dict(note='J-1231-L1. imp = 지금 범위 대비 구간 점수 개선 %(양수 = 넓힌 범위가 나음). cover0·cover1 = 바꾸기 전·후 80% 범위 포함률(%). 판정은 모든 날(잠금 기준), 휴장 뒤 첫날만은 참고.',
+                  n_hol=int(hol.sum()), by_year={k: int(v) for k, v in pd.Series(hol).groupby([str(x)[:4] for x in idx]).sum().items()}, cover={}, rows={}, m_last={}, ref={})
+        isc_ = lambda L_, H_, y_: (H_ - L_) + 10 * np.maximum(L_ - y_, 0) + 10 * np.maximum(y_ - H_, 0)
+        def resid(Q, y_):
+            lo, md, hi = Q.T; return np.where(y_ >= md, (y_ - md) / np.maximum(hi - md, 1e-9), (md - y_) / np.maximum(md - lo, 1e-9))
+        def cmp_(Q, y_, mv, m, L):
+            lo, md, hi = Q.T; L1, H1 = md - mv * (md - lo), md + mv * (hi - md); b0, b1 = isc_(lo, hi, y_), isc_(L1, H1, y_)
+            mm = m & ~np.isnan(b0) & ~np.isnan(b1); k = int(mm.sum())
+            if k == 0: return None, b0, b1
+            x = stage(b1, b0, mm, L=L) or dict(n=k, note='40일 미만 — 점수 안 냄')
+            x['cover0'] = rn(100 * np.mean((y_[mm] >= lo[mm]) & (y_[mm] <= hi[mm])), 1); x['cover1'] = rn(100 * np.mean((y_[mm] >= L1[mm]) & (y_[mm] <= H1[mm])), 1)
+            x['width0'] = rn(np.mean(hi[mm] - lo[mm]), 2); x['width1'] = rn(np.mean(H1[mm] - L1[mm]), 2); return x, b0, b1
+        MV = {}
+        for t in ('eve', 'pre', 'post'):
+            R = {sd: resid(W[(t, sd)]['Q'], Y[sd]) for sd in ('up', 'dn')}; mv = np.ones(n); last = None
+            for i in np.where(hol)[0]:
+                a_ = np.concatenate([R[sd][:i][hol[:i]] for sd in R]); b_ = np.concatenate([R[sd][:i][~hol[:i]] for sd in R])   # i 행 앞 = 대상일이 기준일까지인 날(결과가 난 날)
+                a_, b_ = a_[~np.isnan(a_)], b_[~np.isnan(b_)]
+                if len(a_) < 40 or len(b_) < 400: mv[i] = np.nan; continue                                                       # 고가·저가 두 값 × 20일
+                last = mv[i] = float(np.clip(np.quantile(a_, .8) / np.quantile(b_, .8), 1.0, 2.0))
+            MV[t] = mv; HJ['m_last'][t] = rn(last)
+            for side in ('up', 'dn'):
+                Q, y_ = W[(t, side)]['Q'], Y[side]; o = dict(name='평일 휴장 뒤 첫날 80% 범위 넓히기(모든 날로 잼)', board=BOARD[t], target=('고가' if side == 'up' else '저가') + ' 80% 범위', why='쉬는 동안 쌓인 소식만큼 흔들림이 큼(J-1231-L1)', segs={})
+                HJ['cover'][f'{t}|{side}'] = {sn: dict(hol=band(Q, y_, SG[sn] & hol), other=band(Q, y_, SG[sn] & ~hol)) for sn in (vs_, hs_)}
+                sub = {}
+                for sn in (vs_, hs_):
+                    x, b0, b1 = cmp_(Q, y_, mv, SG[sn], 20)
+                    if x: o['segs'][sn] = x
+                    z, _, _ = cmp_(Q, y_, mv, SG[sn] & hol, 5)
+                    if z: sub[sn] = z
+                v, h_ = o['segs'].get(vs_) or {}, o['segs'].get(hs_) or {}; sv, sh = sub.get(vs_) or {}, sub.get(hs_) or {}; g_ = lambda q_, k_, d_: q_.get(k_) if q_.get(k_) is not None else d_
+                o['verdict'] = '통과' if (g_(v, 'imp', -9) >= cc['min_imp'] and g_(h_, 'imp', -9) >= cc['min_imp'] and g_(h_, 'p', 1) < cc['p']) else '통과 못 함'
+                sub_ok = bool(g_(sv, 'imp', -9) >= cc['min_imp'] and g_(sh, 'imp', -9) >= cc['min_imp'] and g_(sh, 'p', 1) < cc['p'] and 75 <= g_(sh, 'cover1', 0) <= 85)
+                HJ['rows'][f'{t}|{side}'] = dict(all=o['segs'], hol=sub, verdict=o['verdict'], sub_ok=sub_ok, control=t == 'post')
+                print('도전자 J-1231-L1', t, side, o['verdict'], 'sub_ok', sub_ok, {k: (q_.get('imp'), q_.get('p'), q_.get('n'), q_.get('cover0'), q_.get('cover1')) for k, q_ in sub.items()}, flush=True)
+                if t == 'post': continue                                                     # 대조는 도전자 목록·SPA 에 넣지 않음
+                res['chall'].append(o)
+                for nm_, sel in ((o['name'], np.ones(n, bool)), ('평일 휴장 뒤 첫날 80% 범위 넓히기(그날들만 — 참고)', hol)):
+                    j = len(XM); XM.append(dict(i=j, name=nm_, board=o['board'], target=o['target'], full=True, verdict=o['verdict'] if sel.all() else '참고'))
+                    XC[f'ch|{j}|ix'] = idx.astype(str); XC[f'ch|{j}|b0'] = np.where(sel, b0, np.nan); XC[f'ch|{j}|b1'] = np.where(sel, b1, np.nan)
+        for side in ('up', 'dn'):                                                           # 20:10판(약 1년): 16:20판의 m 을 빌림
+            if ('b2010', side) in W: HJ['ref'][f'b2010|{side}'] = cmp_(W[('b2010', side)]['Q'], Y[side], MV['eve'], hol, 5)[0]
+        fb = pd.read_csv(os.path.join(ROOT, 'fo', 'data', 'backtest_k200.csv')); ds_ = np.array([str(x)[:10] for x in idx])
+        for tk, src in (('k200e', 'eve'), ('k200n', 'eve'), ('k200', 'pre'), ('k200o', 'pre')):           # 선물옵션 판: m 은 기준일이 같은 줄에서
+            g = fb[fb.tkey == tk].sort_values('target').reset_index(drop=True); bc = g.base_close.to_numpy(float); bd_ = g.base_date.astype(str).str[:10]
+            f_ = bd_.map(dict(zip(ds_, hol))).fillna(False).to_numpy(bool); mv_ = bd_.map(dict(zip(ds_, MV[src]))).to_numpy(float)
+            for c_ in ('h', 'l'):
+                pc = lambda k_: g[k_].to_numpy(float) / bc * 100 - 100
+                HJ['ref'][f'{tk}|{c_}'] = cmp_(np.column_stack([pc(f'{c_}_lo'), pc(f'pred_{c_}'), pc(f'{c_}_hi')]), pc(f'act_{c_}'), mv_, f_, 5)[0]
+        res['holiday_band'] = HJ
+        print('J-1231-L1 휴장 뒤 첫날 수', HJ['n_hol'], HJ['by_year'], 'm', HJ['m_last'], '참고', HJ['ref'], flush=True)
+    except Exception as e: print('J-1231-L1 시험 실패', repr(e)[:300], flush=True)
     # 완충 계수 정하기(잠금 기준 judge/criteria.json 의 stabilizer)
     sc_ = C['stabilizer']; use = {}
     for key, seg_nm, grade in (('pre>b0810', '1분봉 시기(08:10판 있는 날)', 'obs'), ('eve>b2010', '20:10판 있는 날', 'obs'), ('pre>fo', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('fo>post', '선물 08:45 개장 뒤(2023-07~)', 'ver'), ('eve>pre', '보류(2021-06~)', 'ver')):
