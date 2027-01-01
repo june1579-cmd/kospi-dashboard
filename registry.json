@@ -425,6 +425,23 @@
     "lab/rt_speed.py"
    ],
    "state": "시험 문 판정"
+  },
+  {
+   "id": "lab/20270101-tick-gap-missvol",
+   "sha": "8733a87846",
+   "at": "2027-01-01 22:46 KST",
+   "verdict": "held",
+   "ba": "pass",
+   "promoted": true,
+   "reasons": [
+    "잠금·문법·시운전 통과",
+    "전후 시험 통과 — 지난 10거래일 · 바뀐 칸 12 · 새 칸 24 · 사라진 칸 0(모두 미리 적은 것) · 새 주의 0"
+   ],
+   "files": [
+    "lab/exp/20270101-tick-gap-missvol.json",
+    "lab/rt_speed.py"
+   ],
+   "state": "자동 반영"
   }
  ]
 }

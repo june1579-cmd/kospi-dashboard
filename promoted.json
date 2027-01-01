@@ -91,6 +91,45 @@
     "samples": "6/6"
    },
    "closed": "2027-01-01 21:47 KST"
+  },
+  {
+   "id": "lab/20270101-tick-gap-missvol",
+   "sha": "8733a87846",
+   "at": "2027-01-01 22:47 KST",
+   "files": [
+    "lab/exp/20270101-tick-gap-missvol.json",
+    "lab/rt_speed.py"
+   ],
+   "main_before": "eab1d32f0ea05b2fab3690183c673d29cdbc62b3",
+   "before": {
+    "lab/exp/20270101-tick-gap-missvol.json": null,
+    "lab/rt_speed.py": "f047a481f9cf0fe799e9a192798f1947146b3b4e7beb6d1888a199eaf5f01b38"
+   },
+   "after": {
+    "lab/exp/20270101-tick-gap-missvol.json": "0667d24c483a5deafd4058d245165fb6ff415627ac89fe6aaf83154fb2a41232",
+    "lab/rt_speed.py": "a8ff4999f12f4020db048f74056ce3c9f029eaea504ca420d477ad116b7c598f"
+   },
+   "errors_before": [],
+   "days": [],
+   "state": "watch",
+   "ba": {
+    "days": [
+     "2026-12-21",
+     "2026-12-22",
+     "2026-12-23",
+     "2026-12-24",
+     "2026-12-25",
+     "2026-12-28",
+     "2026-12-29",
+     "2026-12-30",
+     "2026-12-31",
+     "2027-01-01"
+    ],
+    "changed": 12,
+    "added": 24,
+    "removed": 0,
+    "samples": "11/11"
+   }
   }
  ]
 }
