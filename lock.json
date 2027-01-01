@@ -1,11 +1,13 @@
 {
- "holder": "",
- "last": "dashboard-update (main)",
- "released": "2027-01-01T00:26:45+00:00",
+ "holder": "53068756200-1-update",
+ "who": "dashboard-update (main)",
+ "at": "2027-01-01T01:24:39+00:00",
+ "until": "2027-01-01T02:14:39+00:00",
  "day": "2027-01-01",
- "n": 2,
+ "n": 3,
  "log": [
   "08:23 dashboard-update (main)",
-  "09:24 dashboard-update (main)"
+  "09:24 dashboard-update (main)",
+  "10:24 dashboard-update (main)"
  ]
 }
