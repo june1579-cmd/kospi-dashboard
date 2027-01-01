@@ -53,6 +53,14 @@ def num(v, n=2):
     return None if v is None or (isinstance(v, float) and not math.isfinite(v)) else round(float(v), n)
 
 
+def clean(o):
+    """JSON 에 넣을 수 없는 숫자(NaN·무한대)를 빈칸(null)으로. 2027-01-02 수리: 휴장일에는 기록(hist.csv)의 마지막 줄을 그대로 옮기는데, 빈 '주의' 칸이 NaN 으로 읽혀
+    latest.json 이 깨지고 웹판 11절이 '자료를 읽지 못했습니다'로 보였다(11/27 · 1/2 아침)."""
+    if isinstance(o, dict): return {k: clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)): return [clean(v) for v in o]
+    return None if isinstance(o, (float, np.floating)) and not math.isfinite(o) else o
+
+
 # ---------------------------------------------------------------- 수집
 def fetch(sym):
     import yfinance as yf
@@ -365,7 +373,7 @@ def main():
     for s in SYMS:
         J['hist'][s] = json.loads(H[H.sym == s].tail(30).to_json(orient='records', force_ascii=False)) if len(H) else []
     J['msgs'] = msgs
-    json.dump(J, open(LATEST, 'w', encoding='utf-8'), ensure_ascii=False, indent=1, default=str)
+    json.dump(clean(J), open(LATEST, 'w', encoding='utf-8'), ensure_ascii=False, indent=1, default=str)
     open(KAKAO, 'w', encoding='utf-8').write('\n=====\n'.join(msgs) + '\n')
     for m in msgs: print('---\n' + m + f'\n({len(m)}자)')
     out = os.environ.get('GITHUB_OUTPUT')
