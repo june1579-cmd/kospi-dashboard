@@ -1,15 +1,15 @@
 {
- "date": "2026-12-29",
- "made": "2026-12-31",
+ "date": "2026-12-30",
+ "made": "2027-01-01",
  "signals": {
   "IDX10|dBA|c1|buy|rule": false,
   "IDX5|dBA|c1|buy|rule": false
  },
  "probs": {
-  "IDX20|all|ens": 0.49,
-  "IDX10|all|ens": 0.456,
-  "IDX5|all|ens": 0.471,
-  "FUT3|all|ens": 0.459,
+  "IDX20|all|ens": 0.679,
+  "IDX10|all|ens": 0.519,
+  "IDX5|all|ens": 0.709,
+  "FUT3|all|ens": 0.492,
   "FUT1|all|ens": 0.592
  }
 }
