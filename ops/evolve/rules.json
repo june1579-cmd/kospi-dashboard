@@ -410,6 +410,25 @@
      "n": 1
     }
    ]
+  },
+  {
+   "id": "blank-reach-deriv",
+   "kind": "blank",
+   "file": "reach/out/intra_table.csv",
+   "date": "date",
+   "cols": [
+    "iv",
+    "pcr",
+    "prog_na",
+    "prog_ar",
+    "wall_c",
+    "wall_p"
+   ],
+   "days": 4,
+   "say": "장중 도달 확률 학습표의 새 줄에 앞 거래일 파생 자료(내재변동성·풋콜·프로그램·옵션 벽)가 빔 — 저녁 수집은 성공인데 값이 안 들어온 날",
+   "from": "프로그램 매매 일별 이틀치 빠짐(2027-01-02)",
+   "added": "2027-01-02",
+   "auto": true
   }
  ]
 }

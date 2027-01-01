@@ -1,6 +1,12 @@
 {
  "log": [
   {
+   "id": "blank-reach-deriv",
+   "do": "넣음",
+   "why": "",
+   "at": "2027-01-02 08:48"
+  },
+  {
    "id": "shape-all",
    "do": "대상 쉼",
    "why": "같은 값|paper/ledger/live_opt.csv 를 28일 동안 보지 않음(거짓 1번째)",
