@@ -1,10 +1,8 @@
 {
  "v": 2,
- "asof": "2027-01-01 07:28 KST",
- "complete": "2026-12-30",
- "partial": [
-  "2026-12-31"
- ],
+ "asof": "2027-01-01 15:50 KST",
+ "complete": "2026-12-31",
+ "partial": [],
  "x_days": 32,
  "d_days": 33,
  "win": {
@@ -360,7 +358,7 @@
   "compared": 0,
   "changed": 0
  },
- "calls": 138,
+ "calls": 147,
  "errors": 0,
  "syms": [
   "QQQ",
