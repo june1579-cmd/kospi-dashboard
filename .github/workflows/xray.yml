@@ -30,7 +30,7 @@ jobs:
         if: ${{ github.event_name == 'schedule' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+        run: (curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" || gh api -H Accept:application/vnd.github.raw "repos/${{ github.repository }}/contents/ops/wake/guard.py?ref=main" > "$RUNNER_TEMP/wake_guard.py") && python3 "$RUNNER_TEMP/wake_guard.py" || true
       - name: 잠금 규칙 확인(xray/rules.json — 결과를 보기 전에 정한 규칙)
         run: |
           H=$(sha256sum xray/rules.json | cut -d' ' -f1)

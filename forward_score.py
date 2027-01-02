@@ -12,11 +12,12 @@
   2 연구소 신호: deriv-research 가지의 deriv/lab/signals/forward_<갈래>.json(규칙을 고정한 날 뒤의 신호, 실전 확인 단계). 연구소가 계산한 등락을 그대로 옮긴다.
 출력: out/fwd.csv(대시보드·웹판 표), report/forward.md(사람용). 원자료가 없으면 추정하지 않고 빈칸으로 둔다.
 """
-import argparse, json, os, urllib.request
+import argparse, json, os
 import pandas as pd
+import ghread
 
 HZ = (5, 10, 20)
-RAW = 'https://raw.githubusercontent.com/june1579-cmd/kospi-dashboard/deriv-research/deriv/lab/signals/forward_{}.json'
+FWD = 'deriv/lab/signals/forward_{}.json'          # deriv-research 가지(ghread.py — 공개 주소 먼저, 안 되면 실행 토큰)
 
 
 def main():
@@ -44,7 +45,7 @@ def main():
     lab_note = ''
     for t in ('a', 'b', 'd'):
         try:
-            J = json.loads(urllib.request.urlopen(RAW.format(t), timeout=30).read().decode('utf-8'))
+            J = json.loads(ghread.read('deriv-research', FWD.format(t), timeout=30).decode('utf-8'))
         except Exception as ex:
             lab_note += f' 갈래 {t.upper()} 확인 불가({type(ex).__name__})'; continue
         for en in J.get('entries', []):

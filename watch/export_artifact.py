@@ -16,7 +16,11 @@ SRC = 'https://raw.githubusercontent.com/june1579-cmd/kospi-dashboard/watch-data
 
 def get(src):
     if src.startswith('http'):
-        return json.loads(urllib.request.urlopen(urllib.request.Request(src, headers={'User-Agent': 'watch-export'}), timeout=30).read().decode())
+        try: return json.loads(urllib.request.urlopen(urllib.request.Request(src, headers={'User-Agent': 'watch-export'}), timeout=30).read().decode())
+        except Exception:
+            if src != SRC: raise
+            sys.path.insert(0, ROOT); import ghread                          # 공개 주소로 못 읽을 때의 예비 길(2027-01-02)
+            return json.loads(ghread.api('watch-data', 'last.json').decode())
     return json.load(open(src, encoding='utf-8'))
 
 

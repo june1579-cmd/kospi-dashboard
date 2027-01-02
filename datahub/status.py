@@ -31,6 +31,8 @@ KST = dt.timezone(dt.timedelta(hours=9))
 UTC = dt.timezone.utc
 REPO = os.environ.get('GITHUB_REPOSITORY', 'june1579-cmd/kospi-dashboard')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import ghread  # noqa: E402  공개 주소로 못 읽을 때의 예비 길(2027-01-02)
 OUT = os.environ.get('DATAHUB_OUT') or os.path.join(ROOT, '_datahub_out')
 NOW = dt.datetime.now(UTC)
 ERRS = []
@@ -71,6 +73,9 @@ def raw(br, path, timeout=120):
         try:
             with urllib.request.urlopen(url, timeout=timeout) as r: return r.read()
         except Exception as ex:
+            if i == 2 or getattr(ex, 'code', 0) == 404:      # 2027-01-02: 공개 주소로 안 되면(없음 404 는 바로) 실행 토큰으로 한 번 더 — ghread.py
+                try: return ghread.api(br, path, timeout)
+                except Exception: pass
             if i == 2: raise RuntimeError(f'{br}:{path} 읽기 실패 — {str(ex)[:80]}')
             time.sleep(4 * (i + 1))
 

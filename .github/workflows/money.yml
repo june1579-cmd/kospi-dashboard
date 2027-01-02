@@ -68,7 +68,9 @@ jobs:
         if: always()
         run: if [ -f "$RUNNER_TEMP/krxlock/krx_lock.py" ]; then python3 "$RUNNER_TEMP/krxlock/krx_lock.py" release || true; fi
       - name: 실시간 분 기록 받기(intraday-flow 가지 — 선물·프로그램·넥스트레이드 묶음의 일별 값용)
-        run: git clone -q --depth 1 -b intraday-flow "https://github.com/${{ github.repository }}" _flow || echo "분 기록 없이 계산"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git clone -q --depth 1 -b intraday-flow "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" _flow || echo "분 기록 없이 계산"
       - name: 선물 월물별 일별 시세 받기(선물옵션 연구 가지 — 만기별 롤오버율용)
         run: |
           mkdir -p _deriv

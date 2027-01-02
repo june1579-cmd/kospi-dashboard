@@ -29,6 +29,7 @@ from datetime import date, datetime, timedelta, timezone
 import requests
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
+import ghread  # noqa: E402  공개 주소로 못 읽을 때의 예비 길(2027-01-02)
 KST = timezone(timedelta(hours=9)); now = lambda: datetime.now(KST)
 CODE = os.environ.get('SAM_CODE', '005930'); NAME = '삼성전자'; DART_CORP = os.environ.get('SAM_DART_CORP', '00126380')
 Q = '/uapi/domestic-stock/v1/quotations/'
@@ -428,7 +429,7 @@ def src_k200(sd):
     s = requests.Session(); s.headers.update(UA); out = {}
     for fn, dst in (('daily/fut.csv', 'k200_fut.csv'), ('daily/futn.csv', 'k200_futn.csv'), ('daily/inv_fut.csv', 'k200_inv.csv'), ('daily/kospi.csv', 'kospi.csv'), ('daily/inv_kospi.csv', 'kospi_inv.csv')):
         try:
-            r = s.get(f'https://raw.githubusercontent.com/{REPO}/vp-data/{fn}', timeout=60); CALLS['raw'] += 1
+            r = ghread.again(s.get(f'https://raw.githubusercontent.com/{REPO}/vp-data/{fn}', timeout=60), 'vp-data', fn); CALLS['raw'] += 1
             if r.status_code != 200 or not r.text.startswith('date'): log('  vp-data', fn, '못 받음', r.status_code); continue
             p = os.path.join(sd, 'daily', dst); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', encoding='utf-8').write(r.text); out[dst] = r.text.count('\n')
         except Exception as e: log('  vp-data', fn, type(e).__name__)
@@ -548,7 +549,7 @@ def src_m1hist(sd, backfill):
     for ym in months:
         if over(): break
         try:
-            r = s_.get(f'https://raw.githubusercontent.com/{REPO}/vp-data/bars/stk/{ym}.csv.gz', timeout=120); CALLS['raw'] += 1
+            r = ghread.again(s_.get(f'https://raw.githubusercontent.com/{REPO}/vp-data/bars/stk/{ym}.csv.gz', timeout=120), 'vp-data', f'bars/stk/{ym}.csv.gz'); CALLS['raw'] += 1
             if r.status_code != 200: continue
             days = defaultdict(list)
             for row in csv.DictReader(io.StringIO(gzip.decompress(r.content).decode('utf-8'))):

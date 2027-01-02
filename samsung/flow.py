@@ -42,12 +42,13 @@ def load_mk(sd, d):
 
 def fetch(sd, log=print):
     """돈의 흐름 분 기록(intraday-flow 가지) → mk/날짜.json.gz. 끝까지(19:50) 받은 날은 다시 받지 않고, 모자란 날은 최근 사흘만 다시 받는다."""
+    import ghread                          # 공개 주소로 못 읽을 때의 예비 길(2027-01-02)
     os.makedirs(os.path.join(sd, 'mk'), exist_ok=True); s = requests.Session(); s.headers.update({'User-Agent': 'samsung-daily'}); today = now().strftime('%Y-%m-%d')
     ds = sorted({r['date'] for r in load_csv(os.path.join(sd, 'daily', 'price.csv')) if r['date'] >= FIRST} | ({today} if now().hour >= 20 and now().weekday() < 5 else set())); n = 0
     for i, d in enumerate(ds):
         j = load_mk(sd, d)
         if j and (j['last'] >= 1190 or i < len(ds) - 3): continue
-        r = s.get(f'https://raw.githubusercontent.com/{REPO}/intraday-flow/flow/{d[:7]}/{d}_money.csv', timeout=60)
+        p = f'flow/{d[:7]}/{d}_money.csv'; r = ghread.again(s.get(f'https://raw.githubusercontent.com/{REPO}/intraday-flow/{p}', timeout=60), 'intraday-flow', p)
         if r.status_code != 200: log(f'  {d} 코스피 투자자 분 기록 없음({r.status_code})'); continue
         rows = []
         for x in csv.DictReader(io.StringIO(r.content.decode('utf-8'))):
