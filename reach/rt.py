@@ -24,6 +24,24 @@ NXS = {'t': 1, 'p': 2, 'r': 5}                              # H0NXCNT0 국내주
 NX_END = 8 * 60 + 50                                        # 프리마켓 끝. 이때 NXT 구독을 푼다
 
 
+def live_win(day=None):
+    """시세가 쉬지 않고 와야 하는 시간(분) — 이 안에서만 '45초 넘게 안 옴'을 보고 다시 붙는다 → {'S': (처음, 끝), 'F': (처음, 끝)}
+    2026-12-29 대시보드 연구소 lab/20261229-rt-live-window: ① 선물은 15:35 부터 마감 단일가라 15:45 까지 체결이 없는 것이 정상인데 15:44 까지 봐서
+    날마다 47초마다 12번 다시 붙었다 → 15:34 까지만 봄. ② 개장·마감 시각이 바뀐 날(pkg/holidays_kr.json short_sessions — 예: 2027-01-04 파생 09:45 · 정규장 10:00)은 그만큼 옮김.
+    표를 못 읽으면 평소 시각 그대로."""
+    w = {'S': (9 * 60 + 1, 15 * 60 + 29), 'F': (8 * 60 + 46, 15 * 60 + 34)}
+    try:
+        day = day or now().strftime('%Y-%m-%d'); hm = lambda x: int(x[:2]) * 60 + int(x[3:5])
+        with open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8') as f: ss = json.load(f).get('short_sessions') or []
+        x = next((r for r in ss if r.get('date') == day and r.get('open')), None)
+        if x:
+            do = hm(x['open']) - 9 * 60; dc = hm(x.get('close') or '15:30') - (15 * 60 + 30); df = hm(x['deriv_open']) - (8 * 60 + 45) if x.get('deriv_open') else do
+            w = {'S': (w['S'][0] + do, w['S'][1] + dc), 'F': (w['F'][0] + df, w['F'][1] + dc)}
+            print('개장·마감 시각이 바뀐 날 — 시세 멈춤을 보는 시간', {k: f'{a // 60:02d}:{a % 60:02d}~{b // 60:02d}:{b % 60:02d}' for k, (a, b) in w.items()}, flush=True)
+    except Exception as e: print('개장 시각 표를 못 읽음 — 평소 시각으로 봄', type(e).__name__, flush=True)
+    return w
+
+
 def approval():
     r = requests.post(BASE + '/oauth2/Approval', json={'grant_type': 'client_credentials', 'appkey': os.environ['KIS_REAL_APP_KEY'], 'secretkey': os.environ['KIS_REAL_APP_SECRET']}, timeout=10)
     k = r.json().get('approval_key')
@@ -315,6 +333,7 @@ async def run(a):
     # 1초 기록(2026-12-02 사용자 요청 "1초 단위로 확인" — 투자자별 수급은 30초마다만 바뀌어 초 단위 시험에는 체결 자료가 필요):
     # 선물 체결을 1초마다 묶어 가격·누적 거래량·오른 체결량(buy)·내린 체결량(sell)·체결 수와 지수 값을 적는다. 방향은 직전 체결가 대비(같으면 앞 방향).
     tk = None; sec = None; agg = None; lastp = None; dirn = 0; shown = False
+    WIN = live_win()                                                                        # 시세 멈춤을 보는 시간(그날 한 번 정함)
     if a.ticks:
         day = now().strftime('%Y-%m-%d'); tp = os.path.join(a.ticks, 'flow', day[:7], day + '_tick.csv'); os.makedirs(os.path.dirname(tp), exist_ok=True)
         nw = not os.path.exists(tp); tk = open(tp, 'a', buffering=1)
@@ -388,7 +407,7 @@ async def run(a):
                             if a.probe and len(samples.setdefault(k, [])) < 2: samples[k].append(raw[:14])
                     # 스스로 고치기(2026-12-02 오류 감시): 장중인데 한쪽 시세가 45초 넘게 안 오면 연결을 끊고 다시 붙는다
                     hmn = now().hour * 60 + now().minute
-                    for k, (a0, a1) in (('S', (9 * 60 + 1, 15 * 60 + 29)), ('F', (8 * 60 + 46, 15 * 60 + 44))):
+                    for k, (a0, a1) in WIN.items():                       # 보는 시간은 live_win() — 마감 단일가·늦은 개장 날에는 다시 붙지 않음
                         if not a.probe and a0 <= hmn <= a1 and time.time() - max(last.get(k, 0), t_conn) > 45:
                             raise RuntimeError(('지수' if k == 'S' else '선물') + ' 시세가 45초 넘게 안 옴')
                     if nx_on and hmn_() >= NX_END:                        # 프리마켓 끝: 구독을 풀고 마지막 묶음 값은 그대로 둔다
