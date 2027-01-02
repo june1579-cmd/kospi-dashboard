@@ -587,6 +587,9 @@ def t_score(px, kr, us):
     if kx is not None and 'us_on' in kx: fr['k200'] = dict(df=k, iv=kr['vkospi'], X=kx.shift(1), x_next=kx.iloc[-1].to_numpy(float), night=kr['night_pct'].shift(1), night_next=nn, p_dist=True)   # 그날 시초가 전에 끝난 미국 장·야간선물
     else: unk('예측 성적표 — 코스피200 중심 이동', '간밤 미국 등락을 계산하지 못해 중심을 0으로 둠'); fr['k200'] = dict(df=k, iv=kr['vkospi'])
     post = js(os.path.join(ROOT, 'docs', 'reach', 'data', 'post.json')); so = (post.get('ref_price') or {}).get('S_o')   # 09:00 시가: 장중 도달 확률 09:10판(KIS 실시간)
+    # 2027-01-02 사용자 승인 U-1230-4: 개장이 늦은 날(pkg/holidays_kr.json short_sessions — 예: 2027-01-04 10:00)은 09:05 에 받은 '시가'가 열리기 전 값이라 개장 직후 판을 내지 않는다(화면은 '계산 대기', 기록 없음)
+    late = {str(x.get('date')) for x in js(os.path.join(ROOT, 'pkg', 'holidays_kr.json')).get('short_sessions') or [] if str(x.get('open') or '') > '09:00'}
+    if str(post.get('for_date', '')) in late: so = None; print('개장이 늦은 날 — 코스피200 개장 직후 판은 내지 않음', post.get('for_date'), flush=True)
     fr['k200o'] = dict(df=k, iv=kr['vkospi'], open_mode=True, open_next=float(so) if so and str(post.get('for_date', '')) > kr.index[-1] else np.nan)
     meta.update(post=post, audit=js(os.path.join(ROOT, 'docs', 'judge', 'data', 'audit.json')))   # 개장 직후 판의 그림자 범위(09:05 까지 본 고가·저가 + 검증단 a) — fo/data/k200o_sa.csv 만 씀(U-1230-3)
     hol = set(json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('holidays', [])) if os.path.exists(os.path.join(ROOT, 'pkg', 'holidays_kr.json')) else set()

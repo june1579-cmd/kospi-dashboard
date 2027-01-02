@@ -225,14 +225,14 @@ def agg(rows):
                 width=rn(np.mean(f('w_up') + f('w_dn')), 2) if (f('w_up') or f('w_dn')) else None)
 
 
-def fo_score(K):
-    """선물옵션 대시보드가 남긴 코스피200 기록(fo/data/pred_log.csv)을 실제 값과 견줌"""
+def fo_score(K, hold=()):
+    """선물옵션 대시보드가 남긴 코스피200 기록(fo/data/pred_log.csv)을 실제 값과 견줌. 개장이 늦은 날(hold)의 개장 직후 판(k200o)은 열리기 전 값으로 셈했을 수 있어 뺀다(2027-01-02 사용자 승인 U-1230-4 — U-1213-8 과 같은 길)"""
     NM = {'k200e': '전날 저녁(야간선물 20시 반영)', 'k200': '아침(간밤 미국 장·야간선물 반영)', 'k200o': '시가 반영'}; R = {}
     try: pl = pd.read_csv(os.path.join(ROOT, 'fo', 'data', 'pred_log.csv'))
     except Exception as e: return {'error': repr(e)[:160]}
     for _, r in pl.iterrows():
         k = str(r['tkey']); d = str(r['target'])
-        if k not in NM or d not in K.index: continue
+        if k not in NM or d not in K.index or (k == 'k200o' and d in hold): continue
         try:
             base = float(r['base_close']); hi, lo, c = float(K.loc[d, 'high']), float(K.loc[d, 'low']), float(K.loc[d, 'close']); up = c > base; p = float(r['p_up']) / 100
             v = R.setdefault(k, dict(label=NM[k], n=0, hit=0, b=0.0, ch=0, cl=0, eh=0.0, el=0.0)); v['n'] += 1; v['hit'] += int((p > .5) == up); v['b'] += (p - float(up)) ** 2
@@ -677,7 +677,7 @@ def main():
     print('종목 패턴 채점:', {k: (v.get('days'), v.get('spread')) for k, v in (SPX.get('summary') or {}).items()}, SPX.get('error') or '', flush=True)
     os.makedirs(OUT, exist_ok=True)
     out = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), last_outcome=last_out, live_days=sum(1 for r in rows if r['hi'] is not None), lock_ok=lock_ok, criteria_sha=csha[:16], ledger_n=n_led, ledger_start=START,
-               levels=LVN, boards=board_score, revisions=rev, shadow=shadow, shadow_vals=SV, aci=acs, aci_state=aci_state, aci_info=dict(data_end=aci.get('data_end'), gamma=aci.get('gamma'), built=aci.get('built')), verdict=V, fo=fo_score(K), stockpat=SPX, realcheck=RCX,
+               levels=LVN, boards=board_score, revisions=rev, shadow=shadow, shadow_vals=SV, aci=acs, aci_state=aci_state, aci_info=dict(data_end=aci.get('data_end'), gamma=aci.get('gamma'), built=aci.get('built')), verdict=V, fo=fo_score(K, LATE), stockpat=SPX, realcheck=RCX,
                checks=checks[-60:], days=rows[-30:][::-1], history=st['history'][-30:], criteria={k: C[k] for k in ('challenger', 'stabilizer', 'promotion', 'aci', 'grade') if k in C},
                note='확정 예측 = 판이 정해진 시각에 처음 낸 값(장부에 얼려 두고 다시 고치지 않음). 점수 = 대표 5칸(0.5·1·1.5·2·3%) 평균 Brier, 낮을수록 좋음. 완충 값·보정 범위는 그림자로 함께 채점한다.')
     json.dump(out, open(os.path.join(OUT, 'daily.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
