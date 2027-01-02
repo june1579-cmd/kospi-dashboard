@@ -456,8 +456,10 @@ function ledger(){
   var ks=Object.keys(sm).sort();
   if(!ks.length)h+='<p class="sm mut">아직 채점된 예측이 없습니다. 장부는 '+esc(ymd(S.asof))+' 저녁부터 쌓이고, 1거래일 예측은 다음 거래일 저녁에 첫 채점이 나옵니다. 장부의 지난 줄은 고치지 않습니다(덧붙이기만).</p>';
   else{h+='<div class="scroll"><table><tr><th class="l">종류</th><th class="l">값</th><th>지평</th><th>채점 건수</th><th>날 수</th><th>적중</th><th>BSS</th><th>실제 오른 비율</th><th>기간</th></tr>';
-    ks.forEach(function(k){var p=k.split('|'),x=sm[k];h+='<tr><td class="l">'+(p[0]==='eve'?'저녁 확정':'아침 보정')+'</td><td class="l">'+(p[1]==='p'?'보정 전':'시장 보정')+'</td><td class="num">'+p[2]+'거래일</td><td class="num">'+x.n+'</td><td class="num">'+x.days+'</td><td class="num">'+pp(x.acc)+'</td><td class="num">'+pct(x.bss,1)+'</td><td class="num">'+pp(x.up_rate)+'</td><td class="num sm">'+md(x.first)+'~'+md(x.last)+'</td></tr>'});
-    h+='</table></div>'}
+    ks.forEach(function(k){var p=k.split('|'),x=sm[k];h+='<tr><td class="l">'+(p[0]==='eve'?'저녁 확정':'아침 보정')+'</td><td class="l">'+(p[1]==='p'?'보정 전':'시장 보정')+'</td><td class="num">'+p[2]+'거래일</td><td class="num">'+x.n+(x.away?' <span class="sm mut">(빠진 종목 '+x.away+')</span>':'')+'</td><td class="num">'+x.days+'</td><td class="num">'+pp(x.acc)+'</td><td class="num">'+pct(x.bss,1)+'</td><td class="num">'+pp(x.up_rate)+'</td><td class="num sm">'+md(x.first)+'~'+md(x.last)+'</td></tr>'});
+    h+='</table></div>';
+    var aw=ks.some(function(k){return sm[k].away}),nk=0;ks.forEach(function(k){if(k.indexOf('eve|p|')===0&&sm[k].away_skip)Object.keys(sm[k].away_skip).forEach(function(w){nk+=sm[k].away_skip[w]})});   // 2027-01-02 U-1229-6
+    if(aw||nk)h+='<p class="sm mut">예측을 낸 뒤 대상(거래대금 상위 500 · 명단 — 날마다 바뀜)에서 빠진 종목도 KRX 공식 종가로 채점합니다(괄호 안 건수). 하루 사이 종가가 30% 넘게 벌어진 날이 끼면(액면분할 등) 채점하지 않습니다'+(nk?' — 지금까지 '+nk+'건':'')+'.</p>'}
   var rc=L.recent||[];
   if(rc.length){var nm={};rows.forEach(function(r){nm[r.code]=r.name});h+='<details><summary>최근 채점(1거래일 · 저녁 확정)</summary><div class="scroll"><table><tr><th class="l">기준일</th><th class="l">종목</th><th>보정 전</th><th>시장 보정</th><th>결과</th><th>등락</th></tr>'+rc.slice(0,40).map(function(r){var hit=(r[3]!=null?r[3]:r[2])>0.5===(r[4]===1);return '<tr><td class="l">'+md(r[0])+'</td><td class="l">'+esc(nm[r[1]]||r[1])+'</td><td class="num">'+pp(r[2])+'</td><td class="num">'+pp(r[3])+'</td><td>'+(hit?'<span class="pill pass">맞힘</span>':'<span class="pill">틀림</span>')+'</td><td class="num '+cls(r[6])+'">'+pct(r[6],2)+'</td></tr>'}).join('')+'</table></div></details>'}
   var rs=S.rt_score||{},rk=Object.keys(rs);

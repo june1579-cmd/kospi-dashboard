@@ -185,12 +185,51 @@ def ledger_append(sd, rows):
     return len(new)
 
 
+LIM = (1.305, 0.695)      # 하루 가격 제한 ±30%(호가 단위로 생기는 작은 넘침까지)
+
+
+def away_y(AW, code, base, h):
+    """대상에서 빠진 종목의 결과: 기준일과 h거래일 뒤의 KRX 공식 종가를 견줌(U-1229-6) → (오름 1·내림 0, 결과일, 등락) · 아직이면 None · 채점하지 못하면 까닭 글
+    기준일~결과일 사이에 하루 가격 제한(±30%)을 넘게 벌어진 날이 끼어 있으면 액면분할·병합 등으로 값의 뜻이 바뀐 것으로 보고 채점하지 않는다(여러 날에 걸쳐 쌓인 등락은 그대로 채점)"""
+    pos, days, KM = AW; i = pos.get(base)
+    if i is None or i + h >= len(days): return None
+    m = KM.get(code) or {}; q = [(k, m[d][1]) for k, d in enumerate(days[i:i + h + 1]) if d in m]
+    if len(q) < 2 or q[0][0] != 0 or q[-1][0] != h: return '종가 없음'
+    for (k0, a), (k1, b) in zip(q, q[1:]):
+        if not LIM[1] ** (k1 - k0) <= b / a <= LIM[0] ** (k1 - k0): return '하루 30% 넘게 벌어짐'
+    return (1.0 if q[-1][1] > q[0][1] else 0.0), days[i + h], q[-1][1] / q[0][1] - 1
+
+
+def away_closes(R):
+    """장부의 첫 기준일부터의 KRX 공식 종가 → (거래일 → 번호, 거래일 목록, {코드: {날짜8: (시가, 종가)}})"""
+    b = min(r['base'] for r in R); KM = krx_close_map(since=f'{b[:4]}-{b[4:6]}'); n = {}
+    for m in KM.values():
+        for d in m: n[d] = n.get(d, 0) + 1
+    days = sorted(d for d, k in n.items() if k >= 1000)
+    return {d: i for i, d in enumerate(days)}, days, KM
+
+
 def ledger_score(sd, SD):
-    """장부의 예측마다 결과가 났으면 채점 → (종류·지평별 요약, 최근 줄)"""
-    R = ledger_load(sd); out = {}; recent = []; IX = {}
+    """장부의 예측마다 결과가 났으면 채점 → (종류·지평별 요약, 최근 줄)
+    2027-01-02 U-1229-6(사용자 승인 (가)): 예측을 낸 뒤 대상(universe.json — 날마다 바뀜)에서 빠진 종목도 KRX 공식 종가로 채점한다. 전에는 건너뛰어 '남은 종목만'의 성적이었고, 빠진 쪽이 더 많이 내린 종목들이었다.
+      요약의 away = 그렇게 채점한 건수 · away_skip = 채점하지 못한 건수(까닭마다). 장부·통과 기준은 그대로"""
+    R = ledger_load(sd); out = {}; recent = []; IX = {}; AW = None; gone = {}; skip = {}
     for r in R:
         S = SD.get(r['code'])
-        if S is None: continue
+        if S is None:
+            if AW is None: AW = away_closes(R)
+            h = int(r['h']); z = away_y(AW, r['code'], r['base'], h)
+            if z is None: continue
+            for key in ('p', 'p_adj'):
+                try: p = float(r.get(key))
+                except Exception: continue
+                try: p0 = float(r.get('p0'))
+                except Exception: p0 = np.nan
+                k = f"{r['kind']}|{key}|{h}"
+                if isinstance(z, str): q = skip.setdefault(k, {}); q[z] = q.get(z, 0) + 1; continue
+                out.setdefault(k, []).append((p, p0, z[0], r['base'])); gone[k] = gone.get(k, 0) + 1
+            if r['kind'] == 'eve' and h == 1 and not isinstance(z, str): recent.append([r['base'], r['code'], r_(float(r['p']), 3), r_(float(r['p_adj']), 3) if r.get('p_adj') else None, int(z[0]), z[1], r_(z[2], 4)])
+            continue
         ix = IX.get(r['code'])
         if ix is None: ix = IX[r['code']] = {d: i for i, d in enumerate(S['dates'])}
         i = ix.get(r['base'])
@@ -211,7 +250,8 @@ def ledger_score(sd, SD):
         a = np.array(v, dtype=object); p = a[:, 0].astype(float); p0 = a[:, 1].astype(float); y = a[:, 2].astype(float)
         br = float(np.mean((p - y) ** 2)); m0 = np.isfinite(p0); bb = float(np.mean((p0[m0] - y[m0]) ** 2)) if m0.any() else np.nan
         summ[k] = {'n': len(v), 'days': len(set(a[:, 3])), 'acc': r_(np.mean((p > 0.5) == (y == 1)), 4), 'brier': r_(br, 4), 'brier_base': r_(bb, 4),
-                   'bss': r_(1 - br / bb, 4) if np.isfinite(bb) and bb > 0 else None, 'up_rate': r_(y.mean(), 4), 'first': min(a[:, 3]), 'last': max(a[:, 3])}
+                   'bss': r_(1 - br / bb, 4) if np.isfinite(bb) and bb > 0 else None, 'up_rate': r_(y.mean(), 4), 'first': min(a[:, 3]), 'last': max(a[:, 3]), 'away': gone.get(k, 0)}
+        if skip.get(k): summ[k]['away_skip'] = skip[k]
     recent.sort(key=lambda x: (x[0], -(x[2] or 0)), reverse=True)
     return summ, recent[:200], len(R)
 
@@ -243,11 +283,11 @@ def rt_score(sd, SD):
 
 
 # ─────────────────────────────── 본 계산
-def krx_close_map(months=2):
+def krx_close_map(months=2, since=None):
     """KRX 정규장 공식 시가·종가(data/after_market/krx_close/YYYY-MM.csv.gz — 대시보드 수집이 평일 15:53 에 올림, pykrx 전종목 시세) 최근 달
-    → {코드: {날짜8: (시가, 종가)}}. 마지막 날(저녁에 받은 줄) 종가를 바로잡는 데만 쓴다(core.fix_last)"""
+    → {코드: {날짜8: (시가, 종가)}}. 마지막 날(저녁에 받은 줄) 종가를 바로잡는 데(core.fix_last)와, 대상에서 빠진 종목의 채점(since = 'YYYY-MM' 부터 모두, U-1229-6)에만 쓴다"""
     d = os.path.join(ROOT, 'data', 'after_market', 'krx_close'); out = {}
-    try: fs = sorted(f for f in os.listdir(d) if f.endswith('.csv.gz'))[-months:]
+    try: fs = sorted(f for f in os.listdir(d) if f.endswith('.csv.gz')); fs = [f for f in fs if f[:7] >= since] if since else fs[-months:]
     except Exception: return out
     for f in fs:
         try:
