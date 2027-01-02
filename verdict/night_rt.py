@@ -30,6 +30,15 @@ def day_close(d):
     return None
 
 
+def kis_close(k, code, d):
+    """같은 월물의 그날 주간 종가 — 한국투자 일봉(시장 F)을 한 번 조회. kis/night.py 가 '대비'를 셈할 때와 같은 조회·같은 정의(15:45 동시호가 종가). 그날 줄이 없거나 못 받으면 (None, 까닭).
+    2027-01-02 사용자 승인 U-1230-1: 저장소의 kr_fut.csv 는 19:22 까지 동시호가 전 값이라 18:00 토막이 밤 12시까지 어긋난 기준을 씀(12월 20밤 가운데 16밤, 많게는 0.25%p · 분기 만기일 밤은 만기된 월물 종가라 약 1%p)"""
+    from night import daily
+    try: rows, msg = daily(k, code, 'F', d, d); v = float(rows[d]['futs_prpr']) if d in rows else None
+    except Exception as e: return None, type(e).__name__
+    return (v, '') if v and v > 0 else (None, f'{msg} · 그날 줄 없음')
+
+
 def quote(k, code, d):
     """야간장 가장 최근 1분봉 → (시각 'HHMMSS'(자정 뒤는 24시 넘김 표기), 값). 못 받으면 (None, 사유)"""
     r = k.get(P_MIN, 'FHKIF03020200', {'FID_COND_MRKT_DIV_CODE': 'CM', 'FID_INPUT_ISCD': code, 'FID_HOUR_CLS_CODE': '60', 'FID_PW_DATA_INCU_YN': 'Y',
@@ -48,9 +57,10 @@ async def run(a):
     if d is None: print('야간장 시간이 아니거나 거래일이 아님 — 끝', n0.strftime('%F %H:%M')); return
     k = KIS(gap=0.5)
     if not k.ok(): print('한국투자 키 없음 — 끝'); return
-    code = contracts(d)[0][0]; fc = day_close(d)
+    code = contracts(d)[0][0]; fr = day_close(d); fk, why = kis_close(k, code, d); fc = fr if fk is None else fk      # 기준 = 한국투자 일봉의 그날 종가, 못 받으면 저장소 값
+    src = f'저장소 kr_fut.csv — 한국투자 일봉은 못 받음({why})' if fk is None else '한국투자 일봉' + ('' if fr is None or abs(fr - fk) < 0.005 else f' — 저장소 값 {fr}')
     if a.once:
-        t, p = quote(k, code, d); print('세션', d, '종목', code, '주간 종가', fc, '→', t, p, '' if (fc is None or t is None) else f'{100 * (p / fc - 1):+.2f}%'); return
+        t, p = quote(k, code, d); print('세션', d, '종목', code, '주간 종가', fc, f'({src})', '→', t, p, '' if (fc is None or t is None) else f'{100 * (p / fc - 1):+.2f}%'); return
     if fc is None: print(f'{d} 주간 선물 종가가 저장소에 아직 없음(코스피 대시보드 갱신 전) — 5분마다 다시 확인', flush=True)
     end = n0.replace(hour=int(a.until[:2]), minute=int(a.until[3:]), second=0, microsecond=0)
     if end <= n0: end += timedelta(days=1)
@@ -63,7 +73,8 @@ async def run(a):
         nw = not os.path.exists(lp); logf = open(lp, 'a', buffering=1, newline='')
         if nw: logf.write('ts,bar,price,pct\n')
     lastp = None; lastt = None; lsent = 0.0; t_fc = time.time(); sent = fail = 0; lastlog = None
-    print('야간선물 실시간 시작', d, code, '주간 종가', fc, '→', end.strftime('%m-%d %H:%M'), '까지', flush=True)
+    t_re = n0.replace(hour=19, minute=30, second=0, microsecond=0); recheck = fk is None and 18 <= n0.hour and n0 < t_re      # 저장소 값으로 시작한 18:00 토막만: 확정치가 올라온 뒤(19:22 무렵) 한 번 다시 봄
+    print('야간선물 실시간 시작', d, code, '주간 종가', fc, f'({src})', '→', end.strftime('%m-%d %H:%M'), '까지', flush=True)
     import websockets
     dead = False                                                       # 2026-12-22: 도는 도중 한국투자에 못 붙게 되면(reach/kis.py dead 표시) 끝 코드 3 → 워크플로가 새 러너로 넘김
     while now() < end:
@@ -74,6 +85,12 @@ async def run(a):
             try:
                 import subprocess; subprocess.run(['git', '-C', ROOT, 'pull', '-q', '--rebase'], timeout=60); fc = day_close(d)
             except Exception: pass
+        if recheck and now() >= t_re:
+            recheck = False
+            try:
+                import subprocess; subprocess.run(['git', '-C', ROOT, 'pull', '-q', '--rebase'], timeout=60); v = day_close(d)
+                if v is not None and v != fc: print('기준 바로잡음', fc, '→', v, now().strftime('%H:%M:%S'), flush=True); fc = v
+            except Exception as e: print('기준을 다시 보지 못함 — 그대로 씀', type(e).__name__, flush=True)
         try: t, p = await asyncio.to_thread(quote, k, code, d)
         except Exception as e: t, p = None, type(e).__name__
         if t is None:
