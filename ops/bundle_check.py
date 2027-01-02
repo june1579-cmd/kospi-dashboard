@@ -14,7 +14,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 JOBS = ('money-rt', 'money-us-rt', 'night-rt', 'opt-live', 'usx-rt', 'kis-token')
-COPY = ('money/rt.py', 'money_us/rt.py', 'verdict/night_rt.py', 'fo/opt_live.py', 'usx/rt.py', 'usx/sessions.py', 'kis/night.py', 'kis/token_keeper.py',
+COPY = ('ghread.py', 'money/rt.py', 'money_us/rt.py', 'verdict/night_rt.py', 'fo/opt_live.py', 'usx/rt.py', 'usx/sessions.py', 'kis/night.py', 'kis/token_keeper.py',
         'reach/kis.py', 'reach/kis_vault.py', 'reach/netcheck.py', 'ops/netmove.sh', 'ops/wake/guard.py',
         # 수집 자료(작은 기준 표)
         'pkg/holidays_kr.json', 'reach/basket.json', 'money/data/mcap.csv', 'money/data/inv_kospi.csv', 'money/data/inv_kosdaq.csv',

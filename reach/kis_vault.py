@@ -9,6 +9,7 @@
     표준 라이브러리만 쓴다(작업마다 cryptography 를 깔지 않아도 되게). 앱 시크릿 없이는 풀 수 없다
     (카카오 갱신 토큰을 state/ 에 암호화해 두는 것과 같은 생각). 공개되는 것은 발급·만료 시각과 기록뿐이다.
   · 읽기: `git ls-remote` 로 가지 끝 커밋을 찾아 그 커밋의 raw 파일을 받는다(가지 이름 주소는 몇 분 늦게 바뀔 수 있어서).
+    공개 주소가 안 되면(저장소가 비공개 등) 실행 토큰으로 GitHub API 에서 같은 파일을 읽는다(2027-01-02, ghread.py) — 공개 주소가 되는 동안은 전과 같다.
   · 쓰기: GitHub Actions 안에서만 — actions/checkout 이 남긴 실행 토큰(또는 KIS_VAULT_TOKEN)으로 가지를 한 커밋짜리로 덮어쓴다.
     main 기록은 건드리지 않고, kis-token 가지 push 로 도는 워크플로는 없다.
   · 보관함을 못 쓰면 작업은 전처럼 직접 발급하고(대체 발급) 받은 토큰을 보관함에 다시 넣어 다른 작업이 이어 쓰게 한다.
@@ -22,6 +23,7 @@ import hmac
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -37,7 +39,8 @@ _KEYS = {}
 
 
 def repo():
-    return os.environ.get('GITHUB_REPOSITORY') or 'june1579-cmd/kospi-dashboard'
+    """보관함이 있는 저장소. 보통은 지금 도는 저장소 — 수집을 다른 저장소로 나눈 뒤에는 KIS_VAULT_REPO 에 적은 곳을 읽는다(2027-01-02)"""
+    return os.environ.get('KIS_VAULT_REPO') or os.environ.get('GITHUB_REPOSITORY') or 'june1579-cmd/kospi-dashboard'
 
 
 def remote():
@@ -117,8 +120,27 @@ def head_sha():
         return None
 
 
+def _read_api():
+    """공개 주소로 못 읽을 때(저장소가 비공개 등)만 — 실행 토큰으로 같은 파일을 한 번 더 읽는다(ghread.py, 2027-01-02). 안 되면 None"""
+    try:
+        top = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if top not in sys.path: sys.path.append(top)
+        import ghread
+        return json.loads(ghread.api(BRANCH, FILE, timeout=15, where=repo()).decode())
+    except Exception:
+        return None
+
+
 def read():
     """(문서 dict 또는 None, 이유)"""
+    doc, why = _read_public()
+    if doc is None:
+        d2 = _read_api()
+        if d2 is not None: return d2, ''
+    return doc, why
+
+
+def _read_public():
     sha = head_sha()
     url = f'https://raw.githubusercontent.com/{repo()}/{sha or BRANCH}/{FILE}'
     last = ''
@@ -226,6 +248,7 @@ def _put(appkey, secret, token, expires, reason, kind):
     except Exception:
         pass
     if not os.environ.get('GITHUB_ACTIONS'): return False, 'GitHub Actions 밖 — 보관함에 쓰지 않음'
+    if not os.environ.get('KIS_VAULT_TOKEN') and repo() != (os.environ.get('GITHUB_REPOSITORY') or repo()): return False, '보관함이 다른 저장소에 있음 — 쓰지 않음(이 실행 안에서만 씀)'      # 이 저장소의 실행 토큰을 다른 저장소로 보내지 않게
     auth = _auth_header()
     if not auth: return False, '실행 토큰 없음 — 보관함에 쓰지 않음'
     old, _ = read()
