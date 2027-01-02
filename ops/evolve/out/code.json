@@ -1,5 +1,5 @@
 {
- "at": "2027-01-02 08:27",
+ "at": "2027-01-02 23:41",
  "new": [],
  "errors": [],
  "left": [
@@ -86,11 +86,17 @@
    "now": 0,
    "files": 0,
    "base": 0
+  },
+  {
+   "lesson": "L-38",
+   "now": 28,
+   "files": 26,
+   "base": 28
   }
  ],
  "zizmor": {
-  "artipacked": 209,
-  "unpinned-uses": 348,
+  "artipacked": 210,
+  "unpinned-uses": 350,
   "dangerous-triggers": 12,
   "template-injection": 219,
   "excessive-permissions": 23
