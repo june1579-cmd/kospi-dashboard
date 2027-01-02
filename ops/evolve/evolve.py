@@ -601,6 +601,15 @@ def why_missed(q, style):
     if style in ('빈 목록', '칸 사라짐', '0 이 됨'): return '원래 비거나 0 이 되는 때가 있는 칸'
     return '기준이 느슨함 — 다음 맞추기에서 조일 수 있는지 봄'
 
+def loud(rules, today):
+    """까닭마다 거짓으로 적혀 쉬는 중인 자료들 — plant() 이 셋을 넘으면 그 기준을 한 칸 푼다. out/ 은 docs/data/ 의 사본이라 하나로 센다
+    (2027-01-02 사용자 승인: 그날 매주 시험이 q_attr.csv 한 가지를 둘로 세어 'seen' 과 'jump' 를 풀었고, 심은 고장을 54건 덜 잡게 됐다)"""
+    o = {}
+    for r in rules:
+        for e in (r.get('ease') or []) if r['kind'] == 'shape' else ():
+            if e['until'] >= today and not e['k'].endswith('|여럿'): o.setdefault(e['k'].split('|')[0], set()).add(e['k'].replace('|out/', '|docs/data/', 1))
+    return o
+
 def plant(repo, rev, home, now, rules, dry=False):
     """지난 4주를 다시 배우고 → 배우지 않은 마지막 주로 헛걸림을 보면서 기준을 한 칸씩 맞추고 → 살아 있는 자료마다 여러 방식으로 고장을 심어 몇 % 를 잡는지 잰다"""
     H = past(repo, rev, now); s = Snap(repo, rev, now); cal = shape.Cal(s.text('pkg/holidays_kr.json')); a, b = now - dt.timedelta(days=28), now - dt.timedelta(days=7)
@@ -633,11 +642,7 @@ def plant(repo, rev, home, now, rules, dry=False):
                 if c >= c0 + max(3, len(F) // 400) and (best is None or c > best[0]) and not noise(H, before, b, cal, Q) - n0: best = (c, k, steps[j])
         if not best: break
         moved.append({'k': best[1], 'from': P[best[1]], 'to': best[2], 'why': f'{c0} → {best[0]}건 잡음, 마지막 주 헛걸림 그대로'}); P[best[1]], c0 = best[2], best[0]
-    loud = {}                                                        # 같은 까닭의 거짓이 자료 셋 넘게 나오면 그 기준을 한 칸 푼다
-    for r in rules:
-        for e in (r.get('ease') or []) if r['kind'] == 'shape' else ():
-            if e['until'] >= str(now.date()) and not e['k'].endswith('|여럿'): loud.setdefault(e['k'].split('|')[0], set()).add(e['k'])
-    for x, v in loud.items():
+    for x, v in loud(rules, str(now.date())).items():                # 같은 까닭의 거짓이 자료 셋 넘게 나오면 그 기준을 한 칸 푼다
         k = WHAT_P.get(x); steps = shape.STEPS.get(k, ())
         if len(v) >= 3 and k and not any(m['k'] == k for m in moved):
             up = [z for z in steps if (z < P[k] if k in ('cut', 'small') else z > P[k])]

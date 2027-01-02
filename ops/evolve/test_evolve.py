@@ -135,6 +135,12 @@ def t_twin(r):
     ok('사본은 한 줄로 묶음', go(), [w + 'docs/data/t.csv', w + 'out/only.csv']); ok('한쪽을 쉬게 하면 사본이 이어서 걸리지 않음', go(w + 'docs/data/t.csv'), [w + 'out/only.csv'])
     ok('딴 까닭으로 쉬는 것은 상관없음', go('빈칸|docs/data/t.csv'), [w + 'docs/data/t.csv', w + 'out/only.csv']); E.PROF.clear(); E.FEAT.clear()
 
+def t_loud():
+    """매주 시험이 기준을 풀 때 세는 '거짓이 나온 자료' 수(2027-01-02)"""
+    e = lambda k, until='2027-01-27': {'k': k, 'from': '2026-12-30', 'until': until}; n = lambda *k: {x: len(v) for x, v in E.loud([{'id': 'shape-all', 'kind': 'shape', 'ease': list(k)}, {'id': 'date-lag', 'kind': 'age', 'ease': [e('빈칸|z.csv')]}], '2027-01-02').items()}
+    q = [e('빈칸|docs/data/q.csv'), e('빈칸|out/q.csv'), e('빈칸|a/log.csv'), e('자릿수|reach/out/t.csv')]; ok('out/ 과 docs/data/ 의 사본은 거짓 하나로 셈', n(*q), {'빈칸': 2, '자릿수': 1})
+    ok('정말 세 번째 자료면 셋', n(*q, e('빈칸|b/log.csv'))['빈칸'], 3); ok('쉬는 때가 지난 것과 묶음 표시는 세지 않음', n(*q, e('빈칸|b/log.csv', '2027-01-01'), e('빈칸|x|여럿'))['빈칸'], 2)
+
 def t_gate(r):
     rev = r.put('2026-12-28 09:00', {'x/a.csv': 'a\n1\n'}); E.PROF.clear(); c = lambda: [{'rule': {'id': 'shape-all', 'kind': 'shape', 'say': 's', 'from': 'U-0'}, 'cases': [{'id': '사건', 'now': '2026-12-28 09:00', 'rev': rev, 'from': 'U-0', 'want': ['shape-all']}]}]
     k = c(); R = []; E.gate(r.d, rev, T('2026-12-28 10:00'), R, [], k, []); ok('배운 것이 없으면 모양 규칙은 시험한 것으로 치지 않음', (k[0]['status'], R), ('failed', []))
@@ -150,7 +156,7 @@ def t_due(d):
 
 def main():
     with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
-        r = Repo(a); t_measure(b); t_persist(r); t_known(b, r); t_fix(r); t_settle(r); t_runs(); t_shape(); t_order(); t_twin(r); t_gate(r); t_due(b)
+        r = Repo(a); t_measure(b); t_persist(r); t_known(b, r); t_fix(r); t_settle(r); t_runs(); t_shape(); t_order(); t_twin(r); t_loud(); t_gate(r); t_due(b)
     print(f"[진화 장치 자체 시험] {N[0] - len(BAD)}/{N[0]} 맞음" + (f" · 어긋남: {', '.join(BAD)}" if BAD else '')); return 1 if BAD else 0
 
 if __name__ == '__main__': sys.exit(main())

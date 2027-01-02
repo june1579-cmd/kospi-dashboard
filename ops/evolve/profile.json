@@ -6,9 +6,9 @@
  "P": {
   "lag": 1,
   "cut": 0.9,
-  "seen": 30,
+  "seen": 15,
   "run": 2.0,
-  "jump": 10.0,
+  "jump": 5.0,
   "small": 0.5,
   "lead": 7
  },
