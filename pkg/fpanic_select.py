@@ -91,13 +91,15 @@ def main():
     ap.add_argument('--rules', default=os.path.join(HERE, 'fpanic_rules.json')); ap.add_argument('--force', action='store_true'); ap.add_argument('--dry', action='store_true'); a = ap.parse_args()
     RULES = json.load(open(a.rules, encoding='utf-8'))
     if str(a.year) in RULES and not a.force and not a.dry: print(f'{a.year}년 조합이 이미 있다 — 건너뜀(--force 로 다시 뽑기)'); return 0
-    import reproduce, quant
-    D = reproduce.load(a.wb); D = D if isinstance(D, dict) else D[0]; RK, c = features77(quant.load_history(D), a.fx)
+    import reproduce, quant, fpanic
+    D = reproduce.load(a.wb); D = D if isinstance(D, dict) else D[0]; D = quant.load_history(D); RK, c = features77(D, a.fx)
     print(f'{a.year}년용 조합 고르기 — 자료 {str(c.index[0])[:10]} ~ {str(c.index[-1])[:10]}, 지표 {RK.shape[1]}개')
     rules, info = select(RK, c, a.year); print(json.dumps(info, ensure_ascii=False))
     for i, x in enumerate(rules): print(f"  {i + 1}. {' & '.join(x['conds'])} · 학습 {x['train_n']}일 {x['train_hit']}%")
     if len(rules) < KEEP: print(f'조합이 {len(rules)}개뿐 — 저장하지 않는다(지난해 것을 계속 씀)'); return 1
     if a.dry: json.dump(rules, open(f'/tmp/fpanic_{a.year}.json', 'w'), ensure_ascii=False); return 0
+    miss = fpanic.missing({str(a.year): rules}, fpanic.features(D)[0].columns)     # 쓰는 쪽이 모르는 지표면 새해 첫 갱신부터 신호가 멈춘다(2027-01-02 U-0102-1)
+    if miss: print('::error::뽑힌 조합의 지표가 pkg/fpanic.py features() 에 없음: ' + ', '.join(miss) + ' — 저장하지 않는다(지난해 것을 계속 씀). features77() 과 같은 식으로 더한 뒤 다시 돌릴 것'); return 1
     RULES[str(a.year)] = rules; json.dump(dict(sorted(RULES.items())), open(a.rules, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     os.makedirs(os.path.join(ROOT, 'report'), exist_ok=True)
     top = rules[0]['conds']; msg = f"[{a.year}년 외국인 투매·개인 매수 신호]\n조합 10개를 {a.year - 1}년까지 자료로 다시 뽑음\n1위: " + ' · '.join(top) + f"\n(학습 {rules[0]['train_n']}일 중 {rules[0]['train_hit']}% 상승, 3조건 {info['triples']:,}개 채점)\n다음 자동 갱신부터 적용"

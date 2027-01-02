@@ -715,7 +715,9 @@ if __name__ == '__main__':
     if nf is not None: outs['night_fut'] = nf; outs['gap_table'] = gap_table(nf)
     try:
         import fpanic; outs.update(fpanic.run(D))   # 외국인 투매·개인 매수 신호(2026-11-15): fpanic, fpanic_eps, fpanic_now
-    except Exception as e: print('fpanic 실패:', repr(e)[:200])
+    except Exception as e:
+        print('fpanic 실패:', repr(e)[:200])
+        print('::warning::외국인 투매 신호(fpanic)를 계산하지 못함 — out/fpanic*.csv 는 앞 값 그대로:', repr(e)[:400].replace('\n', ' '), flush=True)   # 2027-01-02 U-0102-1: 조용히 지나가지 않게
     for k, v in outs.items(): v.to_csv(os.path.join(a.out, k + '.csv'), index=False)
     open(os.path.join(a.out, 'checks.txt'), 'w').write(backtest_report(D, al) + '\n' + repaint_check(D) + '\n')
     print('written:', ', '.join(sorted(outs)), '+ checks.txt ->', a.out)

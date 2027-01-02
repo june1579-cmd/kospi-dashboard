@@ -11,11 +11,13 @@
 import os, json, numpy as np, pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAB = {'ret60': '60일 수익률', 'ret120': '120일 수익률', 'dd250': '1년 고점 대비', 'dd60': '60일 고점 대비', 'atr14': '변동성(ATR14/종가)', 'rv60': '60일 실현 변동성', 'for60': '외국인 60일 순매수',
-       'ind60': '개인 60일 순매수', 'for20_val': '외국인 20일 순매수/거래대금', 'cr_60d': '신용 60일 증감률', 'cr_vs_high': '신용 1년 고점 대비'}
-UNIT = {'for60': '조원', 'ind60': '조원'}
+       'ind60': '개인 60일 순매수', 'for20_val': '외국인 20일 순매수/거래대금', 'cr_60d': '신용 60일 증감률', 'cr_vs_high': '신용 1년 고점 대비',
+       'ret20': '20일 수익률', 'disp120': '120일선 대비', 'disp200': '200일선 대비', 'up250': '1년 저점 대비', 'macd': 'MACD/종가', 'for20': '외국인 20일 순매수', 'ind20_val': '개인 20일 순매수/거래대금',
+       'dep_20d': '예탁금 20일 증감률', 'misu_dep': '미수금/예탁금'}
+UNIT = {'for60': '조원', 'ind60': '조원', 'for20': '조원'}
 
 def features(D):
-    K, F, C = D['K'], D['F'], D['C']; c, h, l = K.close, K.high, K.low; idx = c.index; r = c.pct_change(); X = pd.DataFrame(index=idx)
+    K, F, L, C = D['K'], D['F'], D['L'], D['C']; c, h, l = K.close, K.high, K.low; idx = c.index; r = c.pct_change(); X = pd.DataFrame(index=idx)
     X['ret60'] = c.pct_change(60) * 100; X['ret120'] = c.pct_change(120) * 100
     X['dd250'] = (c / c.rolling(250, min_periods=120).max() - 1) * 100; X['dd60'] = (c / c.rolling(60).max() - 1) * 100
     tr = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1); X['atr14'] = tr.rolling(14).mean() / c * 100
@@ -23,8 +25,25 @@ def features(D):
     val = K.val / 1e6; fo, ind = F.foreign.reindex(idx) / 1000, F.indiv.reindex(idx) / 1000
     X['for60'] = fo.rolling(60).sum(); X['ind60'] = ind.rolling(60).sum(); X['for20_val'] = fo.rolling(20).sum() / val.rolling(20).sum() * 100
     cred = C.credit.reindex(idx).shift(1) / 1e6; X['cr_60d'] = cred.pct_change(60) * 100; X['cr_vs_high'] = (cred / cred.rolling(250, min_periods=60).max() - 1) * 100
+    # 2027년 조합이 처음 쓰는 아홉 지표(2027-01-02 U-0102-1) — 식은 뽑는 쪽(fpanic_select.py features77)과 똑같아야 한다
+    X['ret20'] = c.pct_change(20) * 100
+    for n in (120, 200): X[f'disp{n}'] = (c / c.rolling(n).mean() - 1) * 100
+    X['up250'] = (c / c.rolling(250, min_periods=120).min() - 1) * 100
+    X['macd'] = (c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()) / c * 100
+    X['for20'] = fo.rolling(20).sum(); X['ind20_val'] = ind.rolling(20).sum() / val.rolling(20).sum() * 100
+    dep = L.deposit.reindex(idx).shift(1) / 1e6; misu = L.misu.reindex(idx).shift(1) / 100
+    X['dep_20d'] = dep.pct_change(20) * 100; X['misu_dep'] = misu / (dep * 1e4) * 100
     X = X.replace([np.inf, -np.inf], np.nan)
     return X, X.rolling(750, min_periods=250).rank(pct=True), c
+
+def missing(RULES, have):
+    """조합(fpanic_rules.json 꼴)이 쓰는 지표 가운데 features() 가 만들지 않는 것 — {지표: [쓰는 해]}. 비어 있어야 정상(2027-01-02 U-0102-1)"""
+    have = set(have); out = {}
+    for y, rs in RULES.items():
+        for s in (s for r_ in rs for s in r_['conds']):
+            ft = s.split('>=')[0].split('<=')[0]
+            if ft not in have and y not in out.setdefault(ft, []): out[ft].append(y)
+    return out
 
 def cond(RK, s):
     op = '>=' if '>=' in s else '<='; ft, q = s.split(op); v = RK[ft].values; q = int(q[1:]) / 100
@@ -41,6 +60,8 @@ def run(D):
     import quant
     X, RK, c = features(quant.load_history(D)); idx = c.index; yrs = idx.year.values; N = len(idx)
     RULES = json.load(open(os.path.join(HERE, 'fpanic_rules.json'), encoding='utf-8')); ymax = max(int(k) for k in RULES)
+    miss = missing(RULES, X.columns)     # 그해 첫날이 아니라 조합을 넣은 바로 다음 계산에서 드러나게 모든 해를 본다
+    if miss: raise ValueError('fpanic_rules.json 의 지표가 fpanic.py features() 에 없음: ' + ', '.join(f"{k}({'·'.join(v)}년)" for k, v in miss.items()))
     n10 = np.zeros(N, int); core = np.zeros(N, bool)
     for y in sorted(set(yrs[yrs >= 2018])):
         rs = RULES[str(min(int(y), ymax))]; ym = yrs == y
