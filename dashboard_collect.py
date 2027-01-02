@@ -22,7 +22,7 @@
   06 KODEX 레버리지 투자자별 순매수(원)                                 pykrx(KRX, etf=True)
   07 금투협 증시자금추이(예탁금·파생예수금·RP·미수금·반대매매·비중)          FreeSIS 화면 API (백업용 — 대시보드 쪽에서도 공개 저장소로 받음)
   08 금투협 신용공여 잔고 추이(신용융자·대주·담보융자)                      FreeSIS 화면 API (백업용)
-  09 코스피200 선물 야간시장 일별(근월물 시가·고가·저가·종가·대비·거래량)              한국투자증권 Open API 야간 일봉(시장 CM, kis/night.py — 2026-12-01 부터) · 실패한 날만 KRX 화면 [15002](시장구분 야간) · 09b 차트로그 일별 이력(대조·예비)
+  09 코스피200 선물 야간시장 일별(근월물 시가·고가·저가·종가·대비·거래량)              한국투자증권 Open API 야간 일봉(시장 CM, kis/night.py — 2026-12-01 부터) · 실패한 날만 KRX 화면 [15002](시장구분 야간)
   10 VKOSPI 시가·고가·저가·종가                                        KRX Open API(무료 인증키 필요: 아래) — 기준일 다음 날 아침에 열림
   10b VKOSPI 당일 값                                                  KRX 정보데이터시스템 [11012] 개별지수 시세 추이(코스피 200 변동성지수) — 16:10 이후 실행에서 오늘 줄 포함
   11 (15:40 실행) 오늘 투자자별 잠정치 · 코스피 종가 보충                   다음 금융 화면 API(원천 KRX 잠정치) · 종가는 네이버·다음 실시간 값 대조
@@ -128,9 +128,7 @@ def krx_etf_detail(s8, e8, today, now, out):
 #   KRX 화면의 시장구분 조건 이름은 aggBasTpCd 다('' 전체 · '0' 정규 · '2' 야간). 야간 행은 [15002] 개별종목 시세 추이(MDCSTAT12601)에 종목(근월물 ISIN)을 주고 aggBasTpCd='2' 로 받는다.
 #   날짜 표기는 KRX 기준 '야간거래 종료일(T+1 거래일)' — 금요일 저녁장은 다음 월요일 날짜로 나온다(통합 원자료 「야간선물_일별」의 일자와 같은 기준).
 #   09  = KRX 공식 값(시가·고가·저가·종가·대비·거래량·미결제)
-#   09b = 차트로그(chartlog.net) 일별 이력(세션 시작일·종가·대비·거래량) — 대조용, KRX 가 실패한 날의 예비. robots.txt 가 허용하는 쪽 하나만 연다(/api/ 는 쓰지 않는다).
-#         2026-03-13~11-13 대조: KRX 원자료와 종가 150/152일 일치, 「종가 − 대비 = 그날 주간 선물 종가」 164/165일 일치.
-NIGHT_URL = 'https://chartlog.net/stats/market-index/kospi-night-futures/'
+#   (옛 09b = 공개 사이트의 일별 이력, 대조·예비용 — 2027-01-02 사용자 승인 U-1231-3 으로 받지 않는다. 그 사이트가 허락 없는 자동 수집을 금지하고 12/30 부터 접속을 끊었다. 접속 표시·주소를 바꾸거나 사본으로도 받지 않는다.)
 def _front_isins(s8, e8):
     """기간의 첫 거래일·마지막 거래일에 거래량이 가장 많은 코스피200 선물 종목(근월물) ISIN 목록. 만기 주에는 두 개가 된다."""
     from pykrx.website.krx.future.core import 전종목시세
@@ -184,33 +182,6 @@ def night_futures(s8, e8, today, now, out):
         warn.append((fn, '한국투자 API 실패 → KRX 화면으로 받음: ' + repr(e_kis)[:140])); log('야간선물 한국투자 실패 → KRX: ' + repr(e_kis)[:140])
         try: _night_krx(s8, e8, today, out, fn)
         except Exception as e: fail.append((fn, f'한국투자 실패({repr(e_kis)[:80]}) · KRX 예비도 실패({repr(e)[:120]})'))
-    fn = '09b_야간선물_공개'
-    try:
-        import re as _re
-        r = requests.get(NIGHT_URL, headers={'User-Agent': UA, 'Accept-Language': 'ko-KR,ko;q=0.9'}, timeout=40); r.raise_for_status()
-        u = r.text.replace('\\"', '"')
-        i = u.find('"historicalData":[{"')
-        if i < 0: raise ValueError('일별 이력(historicalData)을 못 찾음 — 쪽 구조가 바뀜')
-        j = u.find(']', i); arr = _re.sub(r'"\$-?0"', '0', u[i + len('"historicalData":'):j + 1])
-        H = pd.DataFrame(json.loads(arr))
-        if not {'date', 'close_price', 'change_value'}.issubset(H.columns) or len(H) < 20: raise ValueError(f'이력 열·행 수가 예상과 다름: {list(H.columns)} {len(H)}행')
-        H = H.rename(columns={'date': '세션일', 'close_price': '종가', 'change_value': '대비', 'change_rate': '등락률', 'volume': '거래량'})   # 2026-12-24 U-1224-2: volume 은 거래량(12/07~12/21 본 거래량과 같음) — 그 전에는 '미결제약정' 이름으로 저장
-        # 2026-12-07 업그레이드 요청 U-1207-1: 출처 이력에 빠진 열은 빈칸으로 채워 아래 고정 열 고르기(save)가 깨지지 않게 함(warn 에는 넣지 않음)
-        for c in ('등락률', '거래량'):
-            if c not in H.columns: H[c] = float('nan'); log(f'09b 차트로그: {c} 없음 — 빈칸으로 저장')
-        for c in ('종가', '대비', '등락률', '거래량'):
-            if c in H.columns: H[c] = pd.to_numeric(H[c], errors='coerce')
-        H['시가'] = float('nan'); H['고가'] = float('nan'); H['저가'] = float('nan')
-        m = _re.search(r'"initialData":\{"timestamp":"(\d{8}) (\d\d:\d\d:\d\d)"[^{}]*?"price":([\d.]+)[^{}]*?"session_open":([\d.]+),"session_high":([\d.]+),"session_low":([\d.]+)\}', u)
-        ms = _re.search(r'"sessionDateStr":"(\d{8})"', u)
-        if m and ms:   # 마지막 세션의 시가·고가·저가(끝난 세션이고 종가가 이력의 마지막 줄과 같을 때만)
-            sd = f'{ms.group(1)[:4]}-{ms.group(1)[4:6]}-{ms.group(1)[6:]}'; hit = H.index[H['세션일'] == sd]
-            if len(hit) and abs(float(m.group(3)) - float(H.at[hit[0], '종가'])) < 0.011 and '05:55:00' <= m.group(2) <= '06:10:00':
-                H.at[hit[0], '시가'] = float(m.group(4)); H.at[hit[0], '고가'] = float(m.group(5)); H.at[hit[0], '저가'] = float(m.group(6))
-        H = H.dropna(subset=['종가', '대비']).sort_values('세션일')
-        H['원본'] = '차트로그(chartlog.net) 코스피200 야간선물 일별 이력 — 비공식 출처(대조·예비용)'
-        save(H[['세션일', '종가', '대비', '등락률', '거래량', '시가', '고가', '저가', '원본']].tail(60).reset_index(drop=True), f'{out}/{fn}.csv', fn)
-    except Exception as e: warn.append((fn, '대조용 공개 출처 실패: ' + repr(e)[:160]))
 
 def _krx_key():
     kf = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'krx_api_key.txt')
@@ -557,7 +528,7 @@ def main():
     except Exception as e: pass
     lines = [f'수집 {now:%Y-%m-%d %H:%M} KST · 기간 {start}~{today}' + (' · 오늘 줄 포함(투자자별 잠정)' if ALLOW_TODAY and now.time() < dt.time(18, 30) else ''), f'성공: {ok}', f'실패: {fail}', f'주의: {warn}', f'참고: {info}',
              '오늘 날짜 줄은 18:30 이후 실행분만 확정치로 포함(그 전 실행은 어제까지). 15:40 실행은 KRX 화면이 마감 값으로 바뀐 것을 실시간 출처와 대조해 확인한 뒤에만 오늘 줄을 넣는다.',
-             '09 야간선물 = 한국투자증권 Open API 야간 일봉(실패한 날만 KRX 화면 시장구분 야간) + 09b 차트로그 이력(대조·예비). 10 VKOSPI = KRX Open API(다음 날 아침) + 10b KRX 화면(당일 16:10 이후). 13 VIX = 뉴욕 기준 끝난 날만, 출처 여러 곳 대조.',
+             '09 야간선물 = 한국투자증권 Open API 야간 일봉(실패한 날만 KRX 화면 시장구분 야간). 10 VKOSPI = KRX Open API(다음 날 아침) + 10b KRX 화면(당일 16:10 이후). 13 VIX = 뉴욕 기준 끝난 날만, 출처 여러 곳 대조.',
              '07·08 금투협 파일 열 이름(TMPV2…)은 화면 열 순서와 같다: 07 = 예탁금·파생예수금·RP·미수금·반대매매·비중, 08 = 신용융자 전체·유가·코스닥, 대주 전체·유가·코스닥, 청약자금대출, 담보융자.']
     json.dump({'run': f'{now:%Y-%m-%d %H:%M}', 'tag': a.tag, 'allow_today': bool(ALLOW_TODAY), 'krx_today_ok': KRX_TODAY_OK, 'ok': ok, 'fail': [list(x) for x in fail], 'warn': [list(x) for x in warn], 'info': [list(x) for x in info]},
               open(os.path.join(out, 'status.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
