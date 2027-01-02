@@ -68,7 +68,7 @@ python3 ops/private/bundle.py check <폴더>
 
 계산이 섞인 작업은 18개입니다 — 실시간 5개(위), 정해진 시각 13개(`fo-dashboard` · `update` · `vp` · `stockpat` · `reach-bars` · `reach` · `reach-night` · `paper` · `paper-long` · `usx` · `lead-bars` · `samsung-intraday` · `samsung-daily`).
 
-비공개 무료 계정의 작업 산출물(artifact) 한도는 500MB 입니다. 2027-01-02 에 1,016MB 가 쌓여 있고(모두 손으로 돌린 연구, 보관 30일) 1/16 에도 860MB 가 남습니다. 바꾸기 전에 지우거나 보관 날을 줄입니다.
+비공개 무료 계정의 작업 산출물(artifact) 한도는 500MB 입니다. 2027-01-02 에 1,016MB 가 쌓여 있고(거의 모두 손으로 돌린 연구, 보관 30일) 1/16 에도 860MB 가 남습니다. 바꾸기 전에 지우거나 보관 날을 줄입니다.
 
 ## 잠금 관문의 읽기 열쇠
 
