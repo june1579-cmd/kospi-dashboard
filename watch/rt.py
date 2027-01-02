@@ -2437,11 +2437,12 @@ async def ws_loop(A, H):
     import websockets
     key, sec = os.environ.get('KIS_MOCK_APP_KEY'), os.environ.get('KIS_MOCK_APP_SECRET')
     if not (key and sec): S.ws.update(on=False, why='모의 키 없음 — 실시간 종목도 3초 조회로'); return
-    ak = None; fails = 0
+    ak = None; fails = 0; fast = 0.0                                                    # fast = 바로 다시 붙은 마지막 때
     sm = lambda tr, c, on='1': json.dumps({'header': {'approval_key': ak, 'custtype': 'P', 'tr_type': on, 'content-type': 'utf-8'}, 'body': {'input': {'tr_id': tr, 'tr_key': c}}})
     while not S.stop:
         want = want_subs(A, H) if S.started else []
         if not want: S.ws.update(on=False, n=0, why='쉬는 시간' if S.started else '시작 전'); await asyncio.sleep(5); continue
+        got = False                                                                     # 이번 접속에서 시세를 받았는지
         try:
             if ak is None:
                 import requests
@@ -2461,7 +2462,7 @@ async def ws_loop(A, H):
                         cur = w2; ws_count(cur)
                     try: m = await asyncio.wait_for(ws.recv(), timeout=2)
                     except asyncio.TimeoutError: continue
-                    if m and m[0] in '01': parse_ws(m); fails = 0; continue
+                    if m and m[0] in '01': parse_ws(m); fails = 0; got = True; continue
                     try: j = json.loads(m)
                     except Exception: continue
                     h = j.get('header') or {}
@@ -2480,7 +2481,11 @@ async def ws_loop(A, H):
             fails += 1; S.ws.update(on=False, why=S.ws.get('why') or f'끊김 {type(e).__name__}')
             if fails in (1, 5) or fails % 50 == 0: log('모의 웹소켓 다시 붙기', fails, type(e).__name__, str(e)[:60])
             if fails % 20 == 0: ak = None
-            await asyncio.sleep(5)
+            # 2027-01-02 사용자 승인 U-1231-1: 모의 서버가 매시 정각에 접속을 끊어 5초 쉬는 동안(+접속·등록 2초) 시세가 비었음 → 잘 받던 접속이 처음 끊긴 때만 0.3초 뒤 바로 다시 붙는다.
+            #   거절(앞 접속을 아직 안 놓음)·두 번째 실패·1분 안에 또 끊긴 때는 전처럼 5초(끊김이 되풀이될 때 접속을 몰아치지 않게)
+            quick = got and fails == 1 and str(e) != 'in use' and time.time() - fast > 60
+            if quick: fast = time.time()
+            await asyncio.sleep(0.3 if quick else 5)
 
 
 # ───────────────────────── 중계에서 받는 값(다른 실시간 판) ─────────────────────────
