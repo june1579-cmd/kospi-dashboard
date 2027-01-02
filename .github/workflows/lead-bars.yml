@@ -33,7 +33,7 @@ jobs:
         if: ${{ github.event_name == 'schedule' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+        run: (curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" || gh api -H Accept:application/vnd.github.raw "repos/${{ github.repository }}/contents/ops/wake/guard.py?ref=main" > "$RUNNER_TEMP/wake_guard.py") && python3 "$RUNNER_TEMP/wake_guard.py" || true
       - name: PC 분봉 수집이 끝났는지(끝난 뒤에만 받는다)
         id: pc
         env:

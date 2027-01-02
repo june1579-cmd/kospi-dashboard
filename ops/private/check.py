@@ -93,7 +93,10 @@ def main():
     # 5) 토큰 보관함(암호화된 글 — 풀지 않는다)
     from reach import kis_vault
     if 'ghread' in open('reach/kis_vault.py', encoding='utf-8').read():
-        doc, why = kis_vault.read(); say(isinstance(doc, dict) and doc == json.loads(truth('kis-token', 'token.json')), 'reach/kis_vault.py 가 보관함을 읽음', why)
+        want = json.loads(truth('kis-token', 'token.json')); doc, why = kis_vault.read()
+        say(doc == want, '한국투자 토큰 보관함 — 공개 파일 주소가 막혔을 때', why)
+        real = kis_vault.head_sha; kis_vault.head_sha = lambda: None; doc, why = kis_vault.read(); kis_vault.head_sha = real          # 비공개면 가지 끝 커밋도 못 봄
+        say(doc == want, '한국투자 토큰 보관함 — 가지 끝 커밋도 못 볼 때', why)
     else: print('아직 안 함  reach/kis_vault.py 예비 길 — 한국투자 쪽은 따로 붙임(ops/private/README.md)')
     print(f'어긋난 것 {len(BAD)}', BAD if BAD else ''); return 1 if BAD else 0
 

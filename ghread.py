@@ -45,11 +45,11 @@ def _q(s): return urllib.parse.quote(s, safe='/')
 def public_url(ref, path): return f'https://raw.githubusercontent.com/{repo()}/{_q(ref)}/{_q(path)}'
 
 
-def api(ref, path, timeout=60):
-    """실행 토큰으로 GitHub API 에서 원문(100MB 까지)을 받는다 → bytes"""
+def api(ref, path, timeout=60, where=None):
+    """실행 토큰으로 GitHub API 에서 원문(100MB 까지)을 받는다 → bytes. where = 다른 저장소(주인/이름)에서 읽을 때"""
     t = token()
     if not t: raise RuntimeError('실행 토큰 없음')
-    req = urllib.request.Request(f'https://api.github.com/repos/{repo()}/contents/{_q(path)}?ref={urllib.parse.quote(ref, safe="")}',
+    req = urllib.request.Request(f'https://api.github.com/repos/{where or repo()}/contents/{_q(path)}?ref={urllib.parse.quote(ref, safe="")}',
                                  headers={'Authorization': 'Bearer ' + t, 'Accept': 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'kospi-dashboard-ghread'})
     with urllib.request.urlopen(req, timeout=timeout) as r: return r.read()
 

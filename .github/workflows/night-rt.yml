@@ -38,7 +38,7 @@ jobs:
         if: ${{ github.event_name == 'schedule' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+        run: (curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" || gh api -H Accept:application/vnd.github.raw "repos/${{ github.repository }}/contents/ops/wake/guard.py?ref=main" > "$RUNNER_TEMP/wake_guard.py") && python3 "$RUNNER_TEMP/wake_guard.py" || true
       - uses: actions/checkout@v4
         with: {ref: intraday-flow, path: _flow}
       - uses: actions/setup-python@v5
