@@ -30,11 +30,11 @@ def main():
     l = L.iloc[-1]; c = C.iloc[-1]; fr = F[F['date'] == today]; fr = fr.iloc[-1] if len(fr) else None
     q = Q[Q['date'] == today]; q = q.iloc[-1] if len(q) else Q.iloc[-1]
     cd_ratio = (c['credit_jo'] / c['deposit_jo'] * 100) if c['deposit_jo'] else None
-    # ---- 큰 흐름 12개 해 합의: 그해 1위 12줄(trend_champ.csv y2015~) 중 상승·하락 줄 수와 비율, 전 거래일·5거래일 전 대비
-    TCD = rd(f'{a.out}/trend_champ.csv'); cons = None
+    # ---- 큰 흐름 N개 해 합의: 그해 1위 줄들(trend_champ.csv y2015~, 2026년까지 12줄 — 새해 줄은 거래일 60일 뒤, U-0101-2) 중 상승·하락 줄 수와 비율, 전 거래일·5거래일 전 대비
+    TCD = rd(f'{a.out}/trend_champ.csv'); cons = None; NY = 12
     if TCD is not None and len(TCD) > 1:
         TCD = TCD.sort_values('date').reset_index(drop=True)
-        ys = [k for k in TCD.columns if k.startswith('y') and k[1:].isdigit()]
+        ys = [k for k in TCD.columns if k.startswith('y') and k[1:].isdigit()]; NY = len(ys)
         cu = (TCD[ys] == 1).sum(axis=1); cdn = (TCD[ys] == -1).sum(axis=1)
         def _ce(j):
             if j < 0 or cu.iloc[j] + cdn.iloc[j] == 0: return None
@@ -43,7 +43,7 @@ def main():
     def pm(v): return ('+' if v > 0 else '−' if v < 0 else '±') + f'{abs(v):.0f}'
     def cons_txt(cs):
         n, p1, p5 = cs['now'], cs['p1'], cs['p5']
-        t = f"12개 해 합의 상승 {n['up']} · 하락 {n['dn']}(상승 {n['pct']:.0f}%)"
+        t = f"{NY}개 해 합의 상승 {n['up']} · 하락 {n['dn']}(상승 {n['pct']:.0f}%)"
         if p1: t += f" — 전 거래일 {md(p1['date'])} {p1['pct']:.0f}%에서 {pm(n['pct'] - p1['pct'])}%p(상승 줄 {pm(n['up'] - p1['up'])})"
         if p5: t += f", 5거래일 전 {md(p5['date'])} {p5['pct']:.0f}%에서 {pm(n['pct'] - p5['pct'])}%p(상승 줄 {pm(n['up'] - p5['up'])})"
         return t
@@ -157,7 +157,7 @@ def main():
     if pd.notna(c.get('chg_pct')) and abs(float(c['chg_pct'])) >= 3: special.append(f"신용 {eokp(c['chg_pct'])}(하루 3%↑ {'급증: 빚투 확대' if c['chg_pct'] > 0 else '급감: 상환·청산'})")
     if cons and cons.get('p1'):
         _sd = lambda e: (e['up'] > e['dn']) - (e['dn'] > e['up'])
-        if _sd(cons['now']) != _sd(cons['p1']) or abs(cons['now']['up'] - cons['p1']['up']) >= 2: special.append(f"상승 합의 {cons['p1']['up']}→{cons['now']['up']}/12(" + ('큰 흐름 다수 의견 뒤집힘' if _sd(cons['now']) != _sd(cons['p1']) else '큰 흐름 판단 급변') + ')')
+        if _sd(cons['now']) != _sd(cons['p1']) or abs(cons['now']['up'] - cons['p1']['up']) >= 2: special.append(f"상승 합의 {cons['p1']['up']}→{cons['now']['up']}/{NY}(" + ('큰 흐름 다수 의견 뒤집힘' if _sd(cons['now']) != _sd(cons['p1']) else '큰 흐름 판단 급변') + ')')
     credit_d = None
     if len(C) > 1 and pd.notna(C.iloc[-2]['credit_jo']): credit_d = float(c['credit_jo']) - float(C.iloc[-2]['credit_jo'])
     dline = str(health.get('line') or '정상(VKOSPI 내일 확정)'); LIM = 200 - max(0, len(dline) - len('@@DATA@@'))      # '자료:' 줄이 채워진 뒤 200자를 넘지 않도록 한도를 잡는다
@@ -198,7 +198,7 @@ def main():
         cn, cp = cons['now'], cons['p1']; side = lambda e: (e['up'] > e['dn']) - (e['dn'] > e['up'])
         same_as_prev = prev.get('date') == today and (prev.get('consensus') or {}).get('now') == cn
         if (abs(cn['up'] - cp['up']) >= 2 or side(cn) != side(cp)) and not same_as_prev:
-            msgs.append(f"[{md(today)} 큰 흐름 12개 해 합의]\n상승 {cn['up']}·하락 {cn['dn']}(상승 {cn['pct']:.0f}%)\n전 거래일 {cp['up']}·{cp['dn']}({cp['pct']:.0f}%) → {pm(cn['pct'] - cp['pct'])}%p")
+            msgs.append(f"[{md(today)} 큰 흐름 {NY}개 해 합의]\n상승 {cn['up']}·하락 {cn['dn']}(상승 {cn['pct']:.0f}%)\n전 거래일 {cp['up']}·{cp['dn']}({cp['pct']:.0f}%) → {pm(cn['pct'] - cp['pct'])}%p")
     # ---- 매수×매도 조합 감시(combo_now): 1위 조합이 바뀌었거나 성적 저하 경고가 새로 켜졌을 때만 한 통
     CN = rd(f'{a.out}/combo_now.csv'); combo = None
     if CN is not None and len(CN):
@@ -269,10 +269,10 @@ def main():
     md_lines += ['', '## 정밀 검증 현재 값', '', '| 항목 | 값 | 설명 |', '|---|---|---|'] + [f"| {r['item']} | {'' if pd.isna(r['value']) else r['value']} | {r['text']} |" for _, r in QN.iterrows()] if QN is not None else []
     TC = rd(f'{a.out}/trend_champ_rules.csv')
     if TC is not None and len(TC):
-        tc = TC.sort_values(['acc_r60', 'acc_r20', 'acc_last_year'], ascending=False)
-        md_lines += ['', '## 큰 흐름: 그해 1위 조합 중 지금 잘 맞는 순(최근 60거래일)', '', '| 순서 | 그해 1위 | 조합·설정 | 최근 60일 | 최근 20일 | 올해 | 다음 해(실사용) | 지금 |', '|---|---|---|---|---|---|---|---|']
-        md_lines += [f"| {i + 1} | {int(r['year'])} | {r['rule']} | {r['acc_r60']} | {r['acc_r20']} | {r['acc_last_year']} | {'' if pd.isna(r['acc_next']) else r['acc_next']} | {r['now']} |" for i, (_, r) in enumerate(tc.head(5).iterrows())]
-        md_lines += [f"- 12줄의 지금 판단: " + (cons_txt(cons) if cons else f"상승 {(TC['now'] == '상승').sum()} · 하락 {(TC['now'] == '하락').sum()}") + ". 올해 1위는 자료가 들어올 때마다 다시 찾는다(실제 큰 흐름 마지막 구간은 10% 되돌림 확인 전까지 잠정)."]
+        tc = TC.sort_values(['acc_r60', 'acc_r20', 'acc_last_year'], ascending=False); kyr = pd.Timestamp.now(tz='Asia/Seoul').year      # '다음 해' 성적은 끝난 해만(U-0101-2)
+        md_lines += ['', '## 큰 흐름: 그해 1위 조합 중 지금 잘 맞는 순(최근 60거래일)', '', '| 순서 | 그해 1위 | 조합·설정 | 최근 60일 | 최근 20일 | ' + str(int(TC['year'].astype(int).max())) + '년 | 다음 해(실사용) | 지금 |', '|---|---|---|---|---|---|---|---|']
+        md_lines += [f"| {i + 1} | {int(r['year'])} | {r['rule']} | {r['acc_r60']} | {r['acc_r20']} | {r['acc_last_year']} | {'' if pd.isna(r['acc_next']) else '진행 중' if int(r['year']) + 1 >= kyr else r['acc_next']} | {r['now']} |" for i, (_, r) in enumerate(tc.head(5).iterrows())]
+        md_lines += [f"- {len(TC)}줄의 지금 판단: " + (cons_txt(cons) if cons else f"상승 {(TC['now'] == '상승').sum()} · 하락 {(TC['now'] == '하락').sum()}") + ". 아직 확정되지 않은 마지막 해의 1위는 자료가 들어올 때마다 다시 찾는다(실제 큰 흐름 마지막 구간은 10% 되돌림 확인 전까지 잠정)."]
     if combo:
         md_lines += ['', '## 매수×매도 신호 조합 감시', '']
         if combo.get('ens_members'):

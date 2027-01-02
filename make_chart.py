@@ -56,7 +56,7 @@ def alerts(o, sig_new=None, LJ=None):
         ys = [k for k in TC.columns if k.startswith('y') and k[1:].isdigit()]
         u = (TC[ys] == 1).sum(axis=1); n = TC[ys].notna().sum(axis=1)
         if u.iloc[-1] != u.iloc[-2] and abs(u.iloc[-1] - u.iloc[-2]) >= 2 or (u.iloc[-1] * 2 > n.iloc[-1]) != (u.iloc[-2] * 2 > n.iloc[-2]):
-            A.append(f"12개 해 합의 상승 {u.iloc[-2]} → {u.iloc[-1]}/{n.iloc[-1]}")
+            A.append(f"{len(ys)}개 해 합의 상승 {u.iloc[-2]} → {u.iloc[-1]}/{n.iloc[-1]}")
     for s in (sig_new or []): A.append('★ 새 신호: ' + s)
     # 매수×매도 조합 1위 교체·성적 저하(combo_now vs 직전 latest.json)
     cb = ((LJ or {}).get('combo') or {})
@@ -204,7 +204,7 @@ def chart(o, path, days_n=60):
         if TC is not None:
             ys = [k for k in TC.columns if k.startswith('y') and k[1:].isdigit()]; TC = TC.copy(); TC['p'] = (TC[ys] == 1).sum(axis=1) / TC[ys].notna().sum(axis=1) * 100
             xi2, p = sub(TC, 'p'); a3 = ax[3].twinx(); a3.plot(xi2, p, color='#555', lw=1.2); a3.axhline(50, color='#555', lw=.6, ls=':'); a3.set_ylim(0, 100); a3.set_ylabel(T('합의 %', 'consensus %'), fontsize=8)
-            ttl += T(f" · 12개 해 합의 상승 {p[-1]:.0f}%", f" consensus {p[-1]:.0f}%")
+            ttl += T(f" · {len(ys)}개 해 합의 상승 {p[-1]:.0f}%", f" consensus {p[-1]:.0f}%")
         ax[3].set_title(ttl, fontsize=10, loc='left')
     step = max(1, len(days) // 6); ax[3].set_xticks(X[::step]); ax[3].set_xticklabels([md(d) for d in days[::step]], fontsize=8)
     for a in ax: a.grid(axis='y', color='#eee'); a.tick_params(labelsize=8); [s.set_visible(False) for k, s in a.spines.items() if k in ('top',)]

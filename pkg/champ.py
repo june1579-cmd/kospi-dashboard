@@ -231,13 +231,16 @@ class _Ident(dict):
 IDENT = _Ident()
 
 # ----------------------------------------------------------------------------- 실행
+MIN_DAYS = 60      # 2027-01-02 사용자 승인 U-0101-2: 그해 거래일이 이만큼 찬 뒤부터 그해 1위를 뽑는다. 며칠치로는 그날 방향만 맞은 지표가 모두 100% 로 비겨(하루면 수백 개) 1위가 뜻이 없고 날마다 바뀐다
+
+
 def run(D, leg, prev_rules=None, log=print):
     """leg: 2015~ 거래일의 실제 큰 흐름(+1/−1, 표시용 줄과 같은 것). prev_rules: 지난 trend_champ_rules(DataFrame) — 확정된 해는 그 조합을 다시 씀."""
     t0 = time.time()
     idx, keys, names, A = singles(D)
     KEY = {k: i for i, k in enumerate(keys)}; NAME = dict(zip(keys, names))
     lg = np.asarray(leg.reindex(idx).fillna(0).values, dtype=np.int8)
-    yrs = idx.year.values; years = sorted(set(yrs)); last = idx[-1]
+    yrs = idx.year.values; years = [y for y in sorted(set(yrs)) if int((yrs == y).sum()) >= MIN_DAYS]; last = idx[-1]      # 새해 줄은 거래일이 찬 뒤부터(그 전에는 지난해까지의 줄 그대로)
     # 마지막으로 확정된 전환점: leg 가 바뀐 마지막 날(그 전 해들은 '실제'가 더 바뀌지 않음)
     ch = np.where(lg[1:] != lg[:-1])[0]; settled_until = idx[ch[-1] + 1] if len(ch) else idx[0]
     prev, prow = {}, {}

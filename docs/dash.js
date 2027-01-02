@@ -434,11 +434,15 @@
     el.append(sw, document.createTextNode(label)); parent.appendChild(el);
   }
 
-  // ---- 큰 흐름 비교: 그해 1위 12줄(trend_champ)과 정렬
+  // ---- 큰 흐름 비교: 그해 1위 줄(trend_champ — 2026년까지 12줄)과 정렬
   const BASE_STRIPS = [['fast', '빠른 전환'], ['combo', '조합'], ['ema67', '67일선'], ['vote3', '3개 다수결'], ['top26', '2026 1위']];
   const isChamp = k => /^y\d{4}$/.test(k);
   function champRules(){ const d = dash.data('trend_champ_rules'); return d.status === 'ok' ? d.data.filter(r => /^\d{4}$/.test(String(r.year))) : []; }
-  // 12개 해 합의: 그해 1위 12줄이 그날 상승·하락 중 어느 쪽인지 센 비율. p1 = 전 거래일, p5 = 5거래일 전. ue·de = 자기 해 줄을 뺀 11줄(확인용)
+  // 2027-01-02 U-0101-2(사용자 승인): 새해 줄은 거래일 60일이 찬 뒤에 생기므로(pkg/champ.py) 줄 수와 마지막 줄의 해를 자료에서 센다. '다음 해' 성적은 끝난 해만 — 진행 중인 해는 날 수만 적고 평균에서 뺀다(하루치가 100%로 평균을 올리지 않게)
+  const champN = () => champRules().length, champY = () => d3.max(champRules(), r => +r.year), kYear = () => new Date(Date.now() + 324e5).getUTCFullYear();
+  const hasNext = r => r.acc_next !== '' && r.acc_next != null && !isNaN(+r.acc_next), nextDone = r => hasNext(r) && +r.year + 1 < kYear();
+  function nextCell(r, cm){ if (nextDone(r)) return f1(+r.acc_next); if (!hasNext(r) || !cm) return '—'; const y = String(+r.year + 1); let n = 0; cm.forEach((_, d) => { if (d.startsWith(y)) n++; }); return n ? `진행 중 ${n}일` : '—'; }
+  // N개 해 합의: 그해 1위 줄들이 그날 상승·하락 중 어느 쪽인지 센 비율. p1 = 전 거래일, p5 = 5거래일 전. ue·de = 자기 해 줄을 뺀 나머지(확인용)
   function consRows(){
     const d = dash.data('trend_champ'); if (d.status !== 'ok') return null;
     const ks = champRules().map(r => 'y' + r.year); if (!ks.length) return null;
@@ -455,14 +459,14 @@
   const consChg = (c, p) => (!c || !p || c.pct == null || p.pct == null) ? '—' : `${md(p.date)} ${f0(p.pct)}%에서 ${consPm(c.pct - p.pct)}%p(상승 줄 ${consPm(c.up - p.up)})`;
   function consLine(ups, dns){
     const cs = consRows(), cl = cs && cs.rows.length ? cs.rows[cs.rows.length - 1] : null;
-    return cl && cl.n ? `12개 해 합의 ${consTxt(cl)}` + (cl.p1 ? ` — 전 거래일 ${consChg(cl, cl.p1)}` : '') + (cl.p5 ? `, 5거래일 전 ${consChg(cl, cl.p5)}` : '') : `12줄 중 상승 ${ups} · 하락 ${dns}`;
+    return cl && cl.n ? `${champN()}개 해 합의 ${consTxt(cl)}` + (cl.p1 ? ` — 전 거래일 ${consChg(cl, cl.p1)}` : '') + (cl.p5 ? `, 5거래일 전 ${consChg(cl, cl.p5)}` : '') : `${champN()}줄 중 상승 ${ups} · 하락 ${dns}`;
   }
   function champMap(){ const d = dash.data('trend_champ'); if (d.status !== 'ok') return null; const m = new Map(); d.data.forEach(r => m.set(String(r.date), r)); return m; }
   function stripVal(r, k, cm){ return isChamp(k) ? (cm && cm.get(String(r.date)) ? num(cm.get(String(r.date))[k]) : null) : num(r[k]); }
   function stripFits(cm){
     const cd = dash.data('combo'); if (cd.status !== 'ok') return {};
     const rows = cd.data.filter(r => num(r.leg) != null).sort((u, v) => u.date < v.date ? -1 : 1);
-    const lastY = rows.length ? String(rows[rows.length - 1].date).slice(0, 4) : '';
+    const lastY = String(champY() || (rows.length ? String(rows[rows.length - 1].date).slice(0, 4) : ''));      // 한 해 적합률을 재는 해 = 마지막 줄의 해(새해 줄이 생기기 전에는 지난해)
     const keys = BASE_STRIPS.map(s => s[0]).concat(champRules().map(r => 'y' + r.year));
     const fit = (rr, k) => { let n = 0, h = 0; rr.forEach(r => { const v = stripVal(r, k, cm), l = num(r.leg); if (v != null) { n++; if (v === l) h++; } }); return n ? h / n * 100 : null; };
     const r60 = rows.slice(-60), r20 = rows.slice(-20), ry = rows.filter(r => String(r.date).startsWith(lastY));
@@ -482,6 +486,13 @@
   document.querySelectorAll('.rv-tsort button').forEach(b => b.addEventListener('click', () => setTSort(b.dataset.s)));
   { const cbn = document.querySelector('#strip-champ button'); if (cbn) cbn.addEventListener('click', () => { tChamp = !tChamp; try { localStorage.setItem('rv_tchamp', tChamp ? '1' : '0'); } catch (e) {} syncTSort(); drawAll(); }); }
   syncTSort();
+  // 줄 수·해를 적은 글(표 머리 '올해' 칸 · 정렬 단추 · 제목 · 줄 단추)을 자료에 맞춘다 — 페이지에 적힌 글은 자료가 오기 전의 첫 모습
+  function champLabels(Y){
+    const q = s => document.querySelector(s), n = champN(), y0 = d3.min(champRules(), r => +r.year), y1 = champY(); if (!n) return;
+    const th = q('#champ-tbl thead th:nth-child(7)'), t = q('#champ-title'), cb = q('#strip-champ button'), cg = q('#strip-champ'); if (th) th.textContent = Y + '년'; if (t) t.textContent = `해마다 그해 가장 잘 맞은 1위 조합 (${y0}~${y1})`;
+    document.querySelectorAll('.rv-tsort button[data-s="year"]').forEach(b => { b.textContent = Y + (b.closest('#champ-card') ? '년 적합순' : '년순'); if (b.title) b.title = `${Y}년 1월부터 실제 큰 흐름과 같았던 날 비율이 높은 순`; });
+    if (cb) { cb.textContent = `그해 1위 ${n}줄`; cb.title = `해마다 그해 실제 큰 흐름과 가장 잘 맞은 1위 조합 ${n}줄을 큰 흐름 비교 칸에 넣거나 뺀다`; } if (cg) cg.setAttribute('aria-label', `그해 1위 ${n}줄 보이기`);
+  }
   function fillChamp(){
     const tbl = document.getElementById('champ-tbl'); if (!tbl) return; const tb = tbl.tBodies[0]; tb.replaceChildren();
     const st = ['trend_champ_rules', 'trend_champ', 'combo'].map(id => dash.data(id).status);
@@ -492,10 +503,11 @@
     const sorted = sortStrips(list, fits);
     const pc = v => (v == null || v === '' || isNaN(+v)) ? '—' : f1(+v);
     const dir = v => v === 1 ? '상승' : (v === -1 ? '하락' : '—');
+    champLabels(fits._lastY);
     sorted.forEach((s, i) => {
       const tr = document.createElement('tr'); if (s.ref) tr.className = 'rv-ref'; tr.dataset.key = s.k;
       const f = fits[s.k] || {}, r = s.r || {};
-      const cells = [[String(i + 1), 1], [s.lab, 0, 'rv-nw'], [s.ref ? '위 그래프·아래 전환 시점 표 참고' : r.rule, 0, 'rv-rule'], [s.ref ? '' : pc(r.acc_year), 1], [s.ref ? '' : pc(r.acc_next), 1], [pc(f.all), 1], [pc(f.year), 1], [pc(f.r60), 1], [pc(f.r20), 1], [dir(f.now), 0, 'rv-nw'],
+      const cells = [[String(i + 1), 1], [s.lab, 0, 'rv-nw'], [s.ref ? '위 그래프·아래 전환 시점 표 참고' : r.rule, 0, 'rv-rule'], [s.ref ? '' : pc(r.acc_year), 1], [s.ref ? '' : nextCell(r, cm), 1], [pc(f.all), 1], [pc(f.year), 1], [pc(f.r60), 1], [pc(f.r20), 1], [dir(f.now), 0, 'rv-nw'],
                      [s.ref ? '' : (r.flips_year ?? ''), 1], [s.ref ? '' : ((r.ties !== '' && r.ties != null ? '동점 ' + r.ties : '') + (r.tested ? ' · 시험 ' + d3.format(',')(+r.tested) : '')), 0]];
       cells.forEach(([t, n, cls]) => { const td = document.createElement('td'); td.textContent = (t === '' || t == null) ? '—' : t; if (n) td.className = 'rv-num'; if (cls) td.classList.add(cls); tr.appendChild(td); });
       tb.appendChild(tr);
@@ -504,12 +516,12 @@
     if (sum) {
       const champs = sortStrips(crs.map((r, i) => ({k: 'y' + r.year, ord: i, r})), fits);
       const top = champs[0], ups = crs.filter(r => (fits['y' + r.year] || {}).now === 1).length, dns = crs.filter(r => (fits['y' + r.year] || {}).now === -1).length;
-      const nx = crs.filter(r => r.acc_next !== '' && r.acc_next != null).map(r => +r.acc_next), mean = nx.length ? d3.mean(nx) : null;
-      const lab = {now: '최근 60거래일', year: '올해', all: '2015년부터 전체 기간', base: '최근 60거래일'}[tSort];
+      const nx = crs.filter(nextDone).map(r => +r.acc_next), mean = nx.length ? d3.mean(nx) : null;
+      const lab = {now: '최근 60거래일', year: fits._lastY + '년', all: '2015년부터 전체 기간', base: '최근 60거래일'}[tSort];
       const tk = tSort === 'base' ? 'r60' : SORTKEY[tSort];
       const tops = sortStrips(crs.map((r, i) => ({k: 'y' + r.year, ord: i, r})), fits).slice(0, 3);
       sum.textContent = (top ? `${lab} 기준으로 가장 잘 맞는 그해 1위: ${tops.map(t => t.r.year + '년(' + pc((fits[t.k] || {})[tk]) + '%, 지금 ' + dir((fits[t.k] || {}).now) + ')').join(' · ')}. ` : '') +
-        `12줄의 지금 판단: 상승 ${ups} · 하락 ${dns}${(() => { const cs = consRows(), cl = cs && cs.rows.length ? cs.rows[cs.rows.length - 1] : null; return cl && cl.p1 ? `(상승 ${f0(cl.pct)}%, 전 거래일 ${consChg(cl, cl.p1)} — 위 그래프 큰 흐름 비교 맨 아래 「12개 해 합의」 줄)` : ''; })()}. 그해 1위를 다음 해에 그대로 쓰면 평균 ${mean == null ? '—' : f1(mean)}%만 맞았다(그해 평균 ${f1(d3.mean(crs, r => +r.acc_year))}%) — 해마다 맞는 조합이 바뀐다는 뜻이다. 기준일 ${fits._last ? md(fits._last) : '—'}.`;
+        `${crs.length}줄의 지금 판단: 상승 ${ups} · 하락 ${dns}${(() => { const cs = consRows(), cl = cs && cs.rows.length ? cs.rows[cs.rows.length - 1] : null; return cl && cl.p1 ? `(상승 ${f0(cl.pct)}%, 전 거래일 ${consChg(cl, cl.p1)} — 위 그래프 큰 흐름 비교 맨 아래 「${crs.length}개 해 합의」 줄)` : ''; })()}. 그해 1위를 다음 해에 그대로 쓰면 평균 ${mean == null ? '—' : f1(mean)}%만 맞았다(그해 평균 ${f1(d3.mean(crs, r => +r.acc_year))}%) — 해마다 맞는 조합이 바뀐다는 뜻이다. 기준일 ${fits._last ? md(fits._last) : '—'}.`;
     }
   }
 
@@ -715,7 +727,7 @@
     P3.yL = d3.scaleLinear([Math.min(-10.5, d3.min(cv) ?? -1), Math.max(1, d3.max(cv) ?? 1)], [P3.bot, P3.top]).nice(); P3.tL = P3.yL.ticks(3); P3.fL = v => f0(v) + '%';
     const STRIPS = [['leg', '실제']].concat(SL.map(s => [s.k, s.lab]));
     const twFs = (s0, fs) => { const t = svg.append('text').attr('class', 'rv-tick').style('font-size', fs + 'px').text(s0); const w = t.node().getComputedTextLength(); t.remove(); return w; };
-    const ml = Math.max(d3.max(panels, p => d3.max(p.tL, t => tw(svg, p.fL(t)))) + 10, d3.max(STRIPS, s => tw(svg, s[1])) + 12, KH ? Math.max(twFs('12개 해 합의', 11), twFs('초록 = 상승 비율', 9)) + 12 : 0);
+    const ml = Math.max(d3.max(panels, p => d3.max(p.tL, t => tw(svg, p.fL(t)))) + 10, d3.max(STRIPS, s => tw(svg, s[1])) + 12, KH ? Math.max(twFs(champN() + '개 해 합의', 11), twFs('초록 = 상승 비율', 9)) + 12 : 0);
     const LL_LAB = {'1선': '1선 주의', '2선': '2선 새 저점', '3선': '3선 대량 청산'};   // 반대매매 기준선 라벨(그래프 오른쪽 바깥, 11/20)
     const ceLabW = (() => { try { const c = dash.data('liq_lines'); if (c.status === 'ok' && c.data.length) return d3.max(c.data, r => twFs(LL_LAB[r.tier] + ' ' + f0(num(r.line)), 9)) + 12; } catch (e) {} return 0; })();
     const mr = Math.max(28, d3.max(P1.tR, t => tw(svg, P1.fR(t))) + 10, KH ? Math.max(twFs('100%', 10), twFs('−25%p', 9)) + 8 : 0, ceLabW);
@@ -772,7 +784,7 @@
         svg.append('text').attr('class', 'rv-tick').attr('x', W - mr + 4).attr('y', (y0 + y1) / 2).attr('dy', '0.32em').style('font-size', Math.max(8, Math.min(10, hC - 2)) + 'px').text(f0(FITS[k][SORTKEY[tSort]]) + '%');
       svg.append('text').attr('class', 'rv-tick').attr('x', ml - 6).attr('y', (y0 + y1) / 2).attr('dy', '0.32em').attr('text-anchor', 'end').style('font-size', Math.max(8, Math.min(11, hC - 2)) + 'px').text(lab);
     });
-    // 12개 해 합의 줄: 그날 그해 1위 12줄 중 상승 줄 비율(초록, 아래부터)·하락 줄 비율(빨강, 위부터). 점선 = 절반. 오른쪽 = 보이는 기간 마지막 날 상승 비율과 전 거래일 대비 변화
+    // N개 해 합의 줄: 그날 그해 1위 줄들 중 상승 줄 비율(초록, 아래부터)·하락 줄 비율(빨강, 위부터). 점선 = 절반. 오른쪽 = 보이는 기간 마지막 날 상승 비율과 전 거래일 대비 변화
     if (KH) {
       const ky0 = SB + 6, ky1 = PC.bot, kh = ky1 - ky0, kM = (ky0 + ky1) / 2;
       const kr = cb.map((r, i) => ({r, i, c: CONS.get(String(r.date))})).filter(o => o.c && o.c.n);
@@ -785,7 +797,7 @@
         svg.append('path').attr('clip-path', 'url(#' + sClip + ')').attr('d', area(ky0, 1, 'd')).style('fill', CRIT).attr('opacity', 0.75);
       }
       svg.append('line').attr('x1', ml).attr('x2', W - mr).attr('y1', kM).attr('y2', kM).style('stroke', 'var(--color-panel)').attr('stroke-width', 1).attr('stroke-dasharray', '3 3');
-      svg.append('text').attr('class', 'rv-tick').attr('x', ml - 6).attr('y', kM - 6).attr('dy', '0.32em').attr('text-anchor', 'end').style('font-size', '11px').style('fill', 'var(--color-fg)').text('12개 해 합의');
+      svg.append('text').attr('class', 'rv-tick').attr('x', ml - 6).attr('y', kM - 6).attr('dy', '0.32em').attr('text-anchor', 'end').style('font-size', '11px').style('fill', 'var(--color-fg)').text(champN() + '개 해 합의');
       svg.append('text').attr('class', 'rv-tick').attr('x', ml - 6).attr('y', kM + 7).attr('dy', '0.32em').attr('text-anchor', 'end').style('font-size', '9px').text('초록 = 상승 비율');
       const kl = kr.length ? kr[kr.length - 1].c : null;
       if (kl) {
@@ -1251,10 +1263,10 @@
     let n = 0, h = 0, nl = 0, up = 0, d0 = '', d1 = '';
     cd.data.forEach(r => { const l = num(r.leg); if (l == null) return; nl++; if (l === 1) up++; const c = cs.get(String(r.date)); if (!c) return;
       const mj = c.ue > c.de ? 1 : (c.de > c.ue ? -1 : 0); if (!mj) return; n++; if (mj === l) h++; if (!d0 || r.date < d0) d0 = r.date; if (!d1 || r.date > d1) d1 = r.date; });
-    const nx = champRules().filter(r => r.acc_next !== '' && r.acc_next != null && !isNaN(+r.acc_next)).map(r => +r.acc_next);
-    el.textContent = `큰 흐름 비교 맨 아래 「12개 해 합의」 줄 = 그해 1위 12줄(${yrs[0]}~${yrs[1]}년) 가운데 그날 상승·하락 판단 비율. 초록 높이 = 상승 비율, 빨강 = 하락 비율, 가운데 점선 = 절반, 오른쪽 숫자 = 보이는 기간 마지막 날의 상승 비율과 전 거래일 대비 변화(%p). `
+    const nx = champRules().filter(nextDone).map(r => +r.acc_next), N = champN();
+    el.textContent = `큰 흐름 비교 맨 아래 「${N}개 해 합의」 줄 = 그해 1위 ${N}줄(${yrs[0]}~${yrs[1]}년) 가운데 그날 상승·하락 판단 비율. 초록 높이 = 상승 비율, 빨강 = 하락 비율, 가운데 점선 = 절반, 오른쪽 숫자 = 보이는 기간 마지막 날의 상승 비율과 전 거래일 대비 변화(%p). `
       + `지금(${md(cl.date)}) ${consTxt(cl)}` + (cl.p1 ? ` — 전 거래일 ${consChg(cl, cl.p1)}` : '') + (cl.p5 ? `, 5거래일 전 ${consChg(cl, cl.p5)}` : '') + '. '
-      + (n ? `확인: 자기 해 줄을 뺀 11줄의 과반으로 보면 ${String(d0).slice(0, 4)}~${String(d1).slice(0, 4)}년 ${d3.format(',')(n)}거래일 중 실제 큰 흐름과 같았던 날 ${f1(h / n * 100)}%(그해 1위 한 줄을 다음 해에 그대로 쓴 평균 ${nx.length ? f1(d3.mean(nx)) : '—'}%, 항상 상승 ${f1(up / nl * 100)}%). 실제 큰 흐름은 10% 전환 기준 사후 판정이라, 이후 수익률을 맞힌다는 뜻은 아니다.` : '');
+      + (n ? `확인: 자기 해 줄을 뺀 나머지의 과반으로 보면 ${String(d0).slice(0, 4)}~${String(d1).slice(0, 4)}년 ${d3.format(',')(n)}거래일 중 실제 큰 흐름과 같았던 날 ${f1(h / n * 100)}%(그해 1위 한 줄을 다음 해에 그대로 쓴 평균 ${nx.length ? f1(d3.mean(nx)) : '—'}%, 항상 상승 ${f1(up / nl * 100)}%). 실제 큰 흐름은 10% 전환 기준 사후 판정이라, 이후 수익률을 맞힌다는 뜻은 아니다.` : '');
   }
   function fillAttr(){
     const ul = document.getElementById('qa-sum'); if (!ul) return;
