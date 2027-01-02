@@ -648,7 +648,7 @@ AGENTS = [
          default=G(th=0.5, veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
          grid=G(th=[0.2, 0.5, 1.0], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
     dict(id='labx', board='연구소', name='다른 통과 조합', time='전 거래일 저녁', dir=labx_dir, plans=_dir_plans(labx_dir, one_side=True), one_side=True,
-         desc='연구소에서 "통과" 등급인 조합(상승 쪽) 가운데 그날 보유 기간에 있는 것이 1·2·4개 이상이면 상승 쪽으로 그날 하루만 들어간다. 통과 목록은 지금 것을 지난 날에도 쓰므로 지난 성적은 좋게 보일 수 있다 — 등록 뒤 성적만 믿는다.',
+         desc='연구소에서 "통과" 등급인 조합(상승 쪽) 가운데 그날 보유 기간에 있는 것이 1·2·4개 이상이면 상승 쪽으로 그날 하루만 들어간다. 통과 목록은 지금 것을 지난 날에도 쓰므로 지난 성적은 좋게 보일 수 있다 — 등록 뒤 성적만 믿는다. 다만 이 목록은 2026-11-24 에 멈춘 연구소 판(보관)의 것이라 그 뒤 새 거래가 나오지 않는다(연구 R-59).',
          default=G(n=1, veh='etf', t_in=90000, t_out=T_OUT, sl=0, mode='순방향'),
          grid=G(n=[1, 2, 4], veh=VEH, t_in=[90000, 93000], t_out=[110000, T_OUT], sl=SL, mode=MODE)),
     dict(id='prog', board='돈의 흐름', name='장중 프로그램 매매', time='장중', dir=prog_dir, plans=_flow_plans(prog_dir), known=lambda p: hms(sec(p['t_in']) + 60),
