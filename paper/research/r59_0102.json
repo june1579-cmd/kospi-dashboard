@@ -1,0 +1,87 @@
+{
+ "made": "2027-01-02 21:52",
+ "q": "R-59",
+ "data": "최근월 선물 주간 시가→종가(비용 없음) 2015-01-02~2026-11-20 · docs/lab/data/trades.json(2026-11-24 고정본) · passed_signals.csv",
+ "T1": [
+  {
+   "name": "labx 28조합 합집합",
+   "days": 426,
+   "episodes": 75,
+   "intraday_mean": 0.1597,
+   "null_mean": 0.2234,
+   "null_p5_p95_sum": [
+    72.8,
+    118.0
+   ],
+   "obs_sum": 68.05,
+   "p": 0.9754,
+   "overnight_mean": 0.2493,
+   "episode_t": 2.8,
+   "episodes_up_total": 59,
+   "episodes_up_intraday": 52,
+   "sum_without_best5": 31.33
+  },
+  {
+   "name": "lab",
+   "days": 132,
+   "episodes": 44,
+   "intraday_mean": 0.3009,
+   "null_mean": 0.4584,
+   "null_p5_p95_sum": [
+    48.0,
+    73.9
+   ],
+   "obs_sum": 39.71,
+   "p": 0.9973,
+   "overnight_mean": 0.4328,
+   "episode_t": 2.99,
+   "episodes_up_total": 39,
+   "episodes_up_intraday": 31,
+   "sum_without_best5": 17.99
+  }
+ ],
+ "all_days_intraday_mean": -0.0061,
+ "calibration_added_after": {
+  "note": "판정 뒤 확인(미리 적지 않음): 같은 길이·비슷한 전체 수익으로 아무 날에서 뽑은 가짜 200벌",
+  "labx": {
+   "p_mean": 0.615,
+   "fake_mean": 0.169,
+   "share_fake_above_real": 0.605
+  },
+  "lab": {
+   "p_mean": 0.581,
+   "fake_mean": 0.372,
+   "share_fake_above_real": 0.91
+  }
+ },
+ "T2_median_intraday_by_grade": {
+  "통과": [
+   28,
+   0.204
+  ],
+  "관찰": [
+   25,
+   0.289
+  ],
+  "관찰 목록": [
+   3,
+   0.109
+  ],
+  "2차 네 거름": [
+   41,
+   0.152
+  ],
+  "그 밖": [
+   154,
+   0.134
+  ]
+ },
+ "T4": {
+  "recorded": 51,
+  "rebuilt": 51,
+  "same": 51,
+  "new_signals_1123_1230": 0,
+  "days": 27,
+  "wall_dist_1230_pct": 14.39
+ }
+}
