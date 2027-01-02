@@ -458,6 +458,24 @@
     "lab/run.py"
    ],
    "state": "시험 문 판정"
+  },
+  {
+   "id": "lab/20270102-samsung-read",
+   "sha": "eec51f85cf",
+   "at": "2027-01-02 22:44 KST",
+   "verdict": "held",
+   "ba": "pass",
+   "promoted": true,
+   "reasons": [
+    "잠금·문법·시운전 통과",
+    "전후 시험 통과 — 지난 10거래일 · 바뀐 칸 30 · 새 칸 2370 · 사라진 칸 0(모두 미리 적은 것) · 새 주의 0"
+   ],
+   "files": [
+    "lab/boards.py",
+    "lab/exp/20270102-samsung-read.json",
+    "lab/run.py"
+   ],
+   "state": "자동 반영"
   }
  ]
 }

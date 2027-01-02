@@ -130,6 +130,48 @@
     "removed": 0,
     "samples": "11/11"
    }
+  },
+  {
+   "id": "lab/20270102-samsung-read",
+   "sha": "eec51f85cf",
+   "at": "2027-01-02 22:45 KST",
+   "files": [
+    "lab/boards.py",
+    "lab/exp/20270102-samsung-read.json",
+    "lab/run.py"
+   ],
+   "main_before": "12a98055298d13b9c7507f3908506aed7d295e27",
+   "before": {
+    "lab/boards.py": "99b12c0919ebe33a8202830154a0f77989f249dc94924a4cfa3b62da39b72e5b",
+    "lab/exp/20270102-samsung-read.json": null,
+    "lab/run.py": "d6cdc7ebacd55bf25b24de0ca277a9e916df7873835e9e8e820c4343ee7baccf"
+   },
+   "after": {
+    "lab/boards.py": "ced5b9a8d7b19bda28bf9d1a96b47be4bb8412e63356835d199265271112e485",
+    "lab/exp/20270102-samsung-read.json": "1c4290ed94fda4b01b48358a56ccbad1d08fcf97ed751d8cdd5a97250f9542ae",
+    "lab/run.py": "e524b346275885486b7901d8de16c11924a90b34034248d8fd75f12b13414f7f"
+   },
+   "errors_before": [],
+   "days": [],
+   "state": "watch",
+   "ba": {
+    "days": [
+     "2026-12-21",
+     "2026-12-22",
+     "2026-12-23",
+     "2026-12-24",
+     "2026-12-25",
+     "2026-12-28",
+     "2026-12-29",
+     "2026-12-30",
+     "2026-12-31",
+     "2027-01-01"
+    ],
+    "changed": 30,
+    "added": 2370,
+    "removed": 0,
+    "samples": "7/7"
+   }
   }
  ]
 }
