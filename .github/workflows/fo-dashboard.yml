@@ -38,7 +38,7 @@ permissions:
 jobs:
   krx:
     if: ${{ (github.event.schedule || github.event.inputs.slot) == '17 10 * * 1-5' || (github.event.inputs.krx == 'true' && !github.event.inputs.slot) }}   # 깨우기(slot)는 예약과 같게: 19:17 칸만 KRX
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm      # 2027-01-02 U-1230-5(사용자 승인): 한국투자가 받지 않는 AWS 러너가 섞이지 않는 종류(12/30 저녁 오류 16 — 그날 줄이 하루 빔)
     timeout-minutes: 150
     concurrency:
       group: deriv-research-v4      # deriv-research 수집과 같은 줄 — 같은 KRX 계정이 동시에 로그인하지 않게
