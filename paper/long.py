@@ -55,6 +55,7 @@ class LongData(Data):
         s.prev = {d: (dates[i - 1] if i else None) for i, d in enumerate(dates)}
         s.nxt = {d: (dates[i + 1] if i + 1 < len(dates) else None) for i, d in enumerate(dates)}
         s.pdata = s.flow_dir = s.theme_dir = s.deriv_dir = None
+        s.B = {}                                                # 분봉 없음 — _load_signals 의 늦은 개장 처리(R-57)가 분봉을 보므로 빈 창고를 둔다(없으면 2027-01-02 처럼 멈춤). 여기서는 09:10판을 쓰지 않아 결과에 영향 없음
         s._load_signals(); s._day = {}; s._flow = {}; s._theme = {}; s._flowx = {}
 
 
