@@ -248,7 +248,9 @@ PATH = {}; PATHF = {}; PATH_T = [0.0]   # PATHF = 선물 1분 경로(예측 그�
 
 
 def path_restore(relay):
-    """다시 시작했을 때(오전→오후 교대) 앞 실행이 보내던 오늘 경로를 중계에서 되받는다 — 못 받으면 지금부터 쌓는다"""
+    """다시 시작했을 때(오전→오후 교대) 앞 실행이 보내던 오늘 경로를 중계에서 되받는다 — 못 받으면 지금부터 쌓는다
+    2027-01-02 대시보드 연구소 lab/20270102-rt-path-handover: 경로는 5초에 한 번만 붙고 중계는 맨 끝 글 하나만 기억해, 앞 실행이 끝난 뒤에는 되물어도 같은 글이 온다
+    (12-04~12-30 오후 17번 가운데 15번 못 받고 12초 헛기다림). 이제 끝나는 실행이 경로를 붙인 글을 한 번 더 보내고(run 끝), 묵은 글이면 되묻지 않고 바로 시작한다."""
     for _ in range(4):
         try:
             j = requests.get(relay.rstrip('/') + '/last', timeout=8).json() or {}; p = j.get('path') or {}
@@ -256,8 +258,16 @@ def path_restore(relay):
                 for t, v in zip(p['t'], p['S']): PATH.setdefault(t, v)
                 for t, v in zip(p.get('tF') or [], p.get('F') or []): PATHF.setdefault(t, v)
                 print('오늘 1분 경로 되받음', len(PATH), '개', flush=True); return
+            if time.time() * 1000 - float(j.get('ts') or 0) > 20000:      # 앞 실행이 이미 끝남(또는 어제 글) — 기다려도 바뀌지 않는다
+                print('되받을 오늘 1분 경로 없음 — 바로 시작', flush=True); return
         except Exception: pass
         time.sleep(3)
+
+
+def path_now():
+    """지금까지 쌓인 오늘 1분 경로 — 글에 붙이는 꼴"""
+    ks_ = sorted(PATH); kf_ = sorted(PATHF)
+    return {'d': now().strftime('%Y-%m-%d'), 't': ks_, 'S': [PATH[x] for x in ks_], 'tF': kf_, 'F': [PATHF[x] for x in kf_]}
 
 
 class RelayOut:
@@ -311,7 +321,7 @@ async def run(a):
     if not a.no_nxt:
         try: W = {x['code']: x['w'] for x in json.load(open(os.path.join(ROOT, 'reach', 'basket.json'), encoding='utf-8'))['stocks']}
         except Exception as e: print('묶음 종목을 읽지 못해 NXT 를 받지 않음', type(e).__name__, flush=True)
-    pub = RelayOut(relay, rkey) if relay and rkey else None; rlast = 0.0; back = 1; boards = Boards(); nob = 0; rc = -1; LV = Live()
+    pub = RelayOut(relay, rkey) if relay and rkey else None; rlast = 0.0; back = 1; boards = Boards(); nob = 0; rc = -1; LV = Live(); lastout = None
     # 1초 기록(2026-12-02 사용자 요청 "1초 단위로 확인" — 투자자별 수급은 30초마다만 바뀌어 초 단위 시험에는 체결 자료가 필요):
     # 선물 체결을 1초마다 묶어 가격·누적 거래량·오른 체결량(buy)·내린 체결량(sell)·체결 수와 지수 값을 적는다. 방향은 직전 체결가 대비(같으면 앞 방향).
     tk = None; sec = None; agg = None; lastp = None; dirn = 0; shown = False
@@ -429,8 +439,9 @@ async def run(a):
                             if st['S'] and st['S'].get('p') and '0900' <= mm_ <= '1530': PATH[mm_] = st['S']['p']
                             if st['F'] and st['F'].get('p') and '0845' <= mm_ <= '1545': PATHF[mm_] = st['F']['p']
                             if PATH and time.time() - PATH_T[0] >= 5:
-                                PATH_T[0] = time.time(); ks_ = sorted(PATH); kf_ = sorted(PATHF); out['path'] = {'d': now().strftime('%Y-%m-%d'), 't': ks_, 'S': [PATH[x] for x in ks_], 'tF': kf_, 'F': [PATHF[x] for x in kf_]}
+                                PATH_T[0] = time.time(); out['path'] = path_now()
                             pub.put(json.dumps(out, ensure_ascii=False, separators=(',', ':')), (B or {}).get('label', '9:10판 전(시세·프리마켓)'))      # 붙기·보내기는 뒤에서(RelayOut)
+                            lastout = out
                             rlast = time.time(); dirty = False
                         except Exception as e:
                             print('중계로 보낼 글을 만들지 못함', type(e).__name__, str(e)[:80], flush=True); rlast = time.time() + 5
@@ -443,6 +454,9 @@ async def run(a):
             print('실시간 연결 끊김', type(e).__name__, str(e)[:100], '— 다시 연결', flush=True)
             await asyncio.sleep(back); back = min(back * 2, 30)
     if FX is not None: FX.close()
+    if pub is not None and PATH and lastout is not None:                  # 끝낼 때 — 다음 실행이 되받을 수 있게 마지막 글에 오늘 경로를 붙여 한 번 더(시각·값은 그 글 그대로)
+        try: lastout['path'] = path_now(); pub.put(json.dumps(lastout, ensure_ascii=False, separators=(',', ':')), '끝 — 오늘 경로 붙임')
+        except Exception as e: print('마지막 글에 경로를 붙이지 못함', type(e).__name__, str(e)[:80], flush=True)
     if pub is not None: await pub.close()
     med = lambda v: sorted(v)[len(v) // 2] if v else None
     print('받은 건수', cnt, '· 보통 간격(초)', {k: round(med(v), 2) for k, v in gaps.items()}, '· 중계로 보낸 수', pub.sent if pub else 0)
