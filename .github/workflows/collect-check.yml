@@ -1,0 +1,46 @@
+# 묶음 점검 — 묶음이 바뀔 때마다(push) 또는 손으로. 빠진 것이 없는지 보고, 다섯 수집기를 시험 방식으로 한 번씩만 조회한다.
+#   중계로 보내지 않고(RT_RELAY_* 를 주지 않음) 저장·커밋·토큰 발급을 하지 않는다. 조회는 모두 합쳐 백 건 안팎.
+name: collect-check
+on:
+  push:
+    branches: [collect-only, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: collect-check
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env: {TZ: Asia/Seoul}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests==2.34.2 websockets==15.0.1 pandas==2.3.3 numpy==2.5.3
+      - name: 빠진 것 없는지
+        run: python ops/bundle_check.py .
+      - name: 한 번씩 조회(시험 방식)
+        env:
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          python reach/netcheck.py --tries 4 || { echo "::warning::이 러너는 한국투자에 연결되지 않음 — 조회 시험은 건너뜀(다시 돌리면 다른 러너)"; exit 0; }
+          # 보관함 토큰이 살아 있을 때만 — 없으면 새로 받게 되어 한투 알림이 가므로 시험하지 않는다
+          python - <<'P' || { echo "::warning::보관함 토큰을 못 씀 — 조회 시험은 건너뜀"; exit 0; }
+          import os, sys
+          from reach import kis_vault as V
+          t, e, why = V.get(os.environ['KIS_REAL_APP_KEY'], os.environ['KIS_REAL_APP_SECRET'], min_left=1800)
+          print('보관함 토큰', '있음 · 만료 ' + str(e) if t else '못 씀 — ' + why); sys.exit(0 if t else 1)
+          P
+          bad=0
+          t() { n="$1"; shift; echo "::group::$n"; timeout 240 "$@"; r=$?; echo "::endgroup::"; if [ "$r" = 0 ]; then echo "통과  $n"; else echo "::error::$n — 끝 코드 $r"; bad=1; fi; }
+          set +e
+          t money-rt python money/rt.py --once
+          t night-rt python verdict/night_rt.py --once
+          t usx-rt python usx/rt.py --once
+          t money-us-rt python money_us/rt.py --once
+          t opt-live python fo/opt_live.py --mode test
+          exit $bad

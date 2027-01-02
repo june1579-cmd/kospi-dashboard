@@ -1,0 +1,107 @@
+# 코스피200 옵션 행사가별 — 한국투자 조회로 '그날 임시값'(2026-12-07 사용자 결정 "옵션 행사가별 바로 보기: 방법 둘 다·범위 전부·
+# 거래량 임시값 표기·16:25 와 19:17 둘 다·장중 가능한 자주"). 수집·계산은 fo/opt_live.py.
+#   · 장중 1부 08:55 출발(12:25 까지) · 2부 12:22 출발(15:47 까지): 종목별 현재가를 계속 돌며 실시간 중계(rtrelay, 채널 opt)로 보냄 →
+#     웹판 선물옵션 '장중 실시간(임시)'이 바로 다시 그림. 10분마다·끝날 때 opt-live 가지 live/today.csv.gz 에 저장.
+#   · 16:20 출발: 장 마감 뒤 전체를 한 바퀴(약 9분 — 2026-12-07 잰 값: 1,640종목 · 호출 1,644번 · 초당 3건) → 저장 → fo-dashboard 가 이어서 계산(workflow_run, 16:35쯤 웹판 반영).
+#     2026-12-07 대조: 마감 뒤 값의 미결제는 그날 저녁 KRX 값과 전 행사가(월물 4개 1,126줄 · 위클리 514줄)에서 같았고, 거래량은 협의대량만큼 적었다(12월물 −4.5%, 1월물 −46%).
+#   · 저녁 19:17 fo-dashboard 의 KRX 값이 들어오면 그것을 쓰고, 다음 날 아침 KRX 공개 API 확정값으로 바뀐다.
+#   · 한국투자 조회만(주문 없음). 같은 키를 theme-rt·money-rt·intraday-flow 와 나눠 쓰므로 초당 3건 안쪽, 한도 초과가 늘면 스스로 늦춤.
+#     KRX·금투협에 로그인하지 않는다. 토큰은 보관함(reach/kis_vault.py).
+#   · 2026-12-07 저녁: 첫날 GitHub 예약이 한 번도 오지 않아(08:55·12:22·16:20) 정해진 시각 깨우기 장치(ops/wake) 대상에 넣음 — 장치가 slot 에 예약 식을 넣어 부른다.
+#     늦게 온 예약 실행은 깨우기 중복 확인이 스스로 취소하고, 수집기도 시각을 본다(장중은 08:40 뒤, 마감 뒤 수집은 15:45 뒤에만 — 다음 날 장 전에 돌아 전날 값을 오늘 날짜로 적지 않게).
+# 손으로 돌리기: Actions → opt-live → Run workflow (mode = test 이면 가까운 60종목만 받고 찍기만 함, 저장·중계 없음. slot 은 비워 둠)
+name: opt-live
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || (github.event.inputs.mode && format('{0} · {1}', github.workflow, github.event.inputs.mode) || github.workflow) }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
+on:
+  schedule:
+    - cron: '55 23 * * 0-4'   # 08:55 KST 월~금 — 장중 1부(→ 12:25)
+    - cron: '22 3 * * 1-5'    # 12:22 KST 월~금 — 장중 2부(→ 15:47)
+    - cron: '20 7 * * 1-5'    # 16:20 KST 월~금 — 장 마감 뒤 마지막 임시값
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      mode: {description: 'live / final / test', default: 'test'}
+      until: {description: 'live 일 때 끝낼 시각(HH:MM)', default: '15:47'}
+      moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 yes(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
+      runner: {description: '러너 종류를 바꿔 돌릴 때만(ubuntu-24.04 등, 지킴이·손 실행) — 비우면 ubuntu-24.04-arm', default: ''}
+permissions:
+  actions: write       # 깨우기 중복 확인이 늦게 온 예약 실행을 스스로 취소
+  contents: write
+concurrency:
+  group: opt-live
+  cancel-in-progress: false
+jobs:
+  run:
+    # 2026-12-25 U-1224-15(사용자 승인): 한국투자가 받지 않는 AWS 러너가 섞이지 않는 종류로 옮김. 입력 runner 는 그 종류의 자리가 안 날 때 지킴이(cfclock)가 다른 종류로 출발시키는 길 — 되돌리려면 기본값만 ubuntu-24.04 로
+    runs-on: ${{ github.event.inputs.runner || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 230
+    env: {TZ: Asia/Seoul, RN: '${{ github.event.inputs.runner }}'}      # RN = 넘길 때 러너 종류도 함께 넘김
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            fo
+            reach
+            pkg
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q pandas==2.3.3 numpy==2.5.3 requests==2.34.2 websockets==15.0.1
+      - name: opt-live 가지 받기(없으면 새로)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          U="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}"
+          # 2026-12-27 수리 에이전트(U-1227-4 같은 꼴 찾기): 받기 실패를 '가지 없음'으로 보고 빈 저장소를 만들면 save() 의 강제 올리기로 final/ 날짜별 기록이 사라질 수 있었음
+          #   ls-remote 종료 코드 2(가지 없음)일 때만 새로 만듦. 그 밖에는 3번 받아 보고, 끝내 못 받으면 _ol 을 두지 않음 → 다음 단계가 --repo 빈 값(저장만 건너뜀 — 받기·중계는 그대로)
+          LS=0; timeout 60 git ls-remote --exit-code --heads "$U" opt-live >/dev/null 2>&1 || LS=$?
+          if [ "$LS" != 2 ]; then
+            GOT=0; for i in 1 2 3; do rm -rf _ol; timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 clone -q --depth 1 -b opt-live "$U" _ol && GOT=1 && break || sleep 8; done
+            [ "$GOT" = 1 ] || { rm -rf _ol; echo "::warning::opt-live 가지를 받지 못함(가지 확인 종료 코드 $LS · 3번 시도) — 쌓인 기록을 덮어쓰지 않게 이번 실행은 가지에 저장하지 않음(받기·중계는 그대로)"; }
+          else mkdir -p _ol && git -C _ol init -q && git -C _ol remote add origin "$U"; fi
+      - name: 옵션 행사가별 받기
+        env:
+          GH_TOKEN: ${{ github.token }}      # 새 러너로 넘길 때만 씀(2026-12-22)
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+        run: |
+          S="${{ github.event.schedule || github.event.inputs.slot }}"; M="${{ github.event.inputs.mode }}"; U="${{ github.event.inputs.until }}"      # 깨우기(slot)는 예약과 같게
+          case "$S" in
+            '55 23 * * 0-4') M=live; U=12:25 ;;
+            '22 3 * * 1-5')  M=live; U=15:47 ;;
+            '20 7 * * 1-5')  M=final ;;
+          esac
+          M="${M:-test}"; U="${U:-15:47}"
+          # 2026-12-22 사용자 지시('문제는 해결'): 러너 한 대가 한국투자에 못 붙는 일이 되풀이됨(12/18 아침 판 · 12/21 돈의 흐름·관심 100칸 원문 4시간·종목 패턴 저녁).
+          # money-rt(U-1221-6)·intraday-flow(U-1218-2)와 같은 식: 시작 때 TCP 연결만 확인(API 호출·토큰 없음) → 안 되면 같은 작업을 새 러너로 한 번만 넘기고(같은 예약 식·끝 시각)
+          # 이 실행은 수집 없이 끝낸다. 넘겨받은 실행(moved=yes)은 다시 넘기지 않고 그대로 수집. 넘기기가 안 되면 지금처럼 그대로 수집 — 조회 간격·호출 수·접속 수는 그대로.
+          # 2026-12-22: 넘기기는 네 번까지(moved = 지금까지 넘긴 횟수) — 못 붙는 러너가 연달아 걸려도 붙는 러너를 찾게. 네 번 넘겨받은 마지막 실행은 예전처럼 끝까지 수집(도는 중 감지 끔).
+          # 2026-12-31 업그레이드 요청 U-1231-5: 넘기는 호출이 GitHub 일시 오류(HTTP 500 등) 한 번에 실패하면 못 붙는 러너가 수집을 맡음 → 세 번까지 다시 부름(10초·20초 쉼, ops/netmove.sh 와 같은 식). 세 번 다 안 되면 전과 똑같이 진행
+          moverun() { local n; for n in 1 2 3; do if gh workflow run "$@"; then return 0; fi; if [ "$n" -lt 3 ]; then echo "새 러너로 넘기기 실패(${n}/3번째) — 잠시 뒤 다시"; sleep $((n * ${NETMOVE_PAUSE:-10})); fi; done; return 1; }
+          MV="${{ github.event.inputs.moved }}"; case "$MV" in "") HOP=0 ;; yes|mid) HOP=1 ;; *[!0-9]*) HOP=4 ;; *) HOP=$MV ;; esac; MAX=4; grep -qs Amazon /sys/class/dmi/id/sys_vendor && MAX=9
+          [ "$HOP" -ge "$MAX" ] && export KIS_DEADWATCH_OFF=1
+          if [ "$M" != test ] && ! python reach/netcheck.py --tries 4; then
+            if [ "$HOP" -lt "$MAX" ]; then
+              if moverun opt-live.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="$S" -f mode="$M" -f until="$U" -f runner="$RN" -f moved=$((HOP + 1)); then
+                echo "::warning::이 러너는 한국투자에 연결되지 않아 새 러너로 넘김 — 이 실행은 수집 없이 끝남"; exit 0
+              fi
+              echo "::warning::새 러너로 넘기기 실패 — 이 러너에서 그대로 수집"
+            fi
+            echo "::warning::한국투자 연결 확인 실패 — 그대로 수집"
+          fi
+          # 중계 키는 KIS 비밀에서 한쪽으로만 계산(money-rt·intraday-flow 와 같은 식) — 찍지 않는다
+          if [ "$M" = "test" ]; then R=""; K=""; else R="https://kospi-rt-relay.june1579.workers.dev"; K="$(python3 -c "import hmac,hashlib,os;print(hmac.new(os.environ['KIS_REAL_APP_SECRET'].encode(),b'kospi-rt-relay-v1',hashlib.sha256).hexdigest())")"; fi
+          # 2026-12-22: 도는 도중 한국투자 조회가 약 10분 내내 대부분 연결 오류면 수집기가 3 으로 끝남 → 같은 끝 시각으로 새 러너에 넘김(끝까지 5분 안 남으면 넘기지 않음 — 다음 토막이 이어받음).
+          rc=0
+          RT_RELAY_URL="$R" RT_RELAY_KEY="$K" python fo/opt_live.py --mode "$M" --until "$U" --repo "$( [ "$M" = test ] || [ ! -d _ol/.git ] && echo '' || echo _ol )" || rc=$?
+          if [ "$rc" = 3 ]; then
+            L=$(( (10#${U%%:*} * 60 + 10#${U##*:} - (10#$(date +%H) * 60 + 10#$(date +%M)) + 1440) % 1440 ))
+            if [ "$L" -le 5 ] || [ "$L" -gt 720 ]; then echo "::warning::도는 도중 한국투자 조회가 계속 실패 — 끝 시각($U)이 가까워 넘기지 않음(다음 토막이 이어받음)"
+            elif [ "$HOP" -lt "$MAX" ] && [ "$M" = live ] && moverun opt-live.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f slot="$S" -f mode="$M" -f until="$U" -f runner="$RN" -f moved=$((HOP + 1)); then
+              echo "::warning::도는 도중 한국투자 조회가 계속 실패해 새 러너로 넘김(끝 $U · $((HOP + 1))번째 넘김)"
+            else echo "::error::도는 도중 한국투자 조회가 계속 실패 — 넘기지 못함(넘기기 실패)"; exit 1; fi
+          elif [ "$rc" != 0 ]; then exit "$rc"; fi

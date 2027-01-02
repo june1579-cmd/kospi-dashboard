@@ -1,0 +1,61 @@
+# 한국투자(KIS) 접근토큰 보관함 갱신(2026-12-05, 사용자 요청 — "한투 토큰 문자가 카카오톡으로 너무 많이 온다").
+# 한투는 토큰을 받을 때마다 카톡 알림을 보낸다. 작업마다 새로 받던 것(12/4 하루 30번 넘게)을 하루 한 번 받아 암호화해
+# 가지 kis-token/token.json 에 두고, 모든 GitHub 작업(reach/kis.py · kis/minute_range_probe.py)이 꺼내 쓴다.
+# 설명: reach/kis_vault.py · kis/token_keeper.py
+#  06:10 KST 정기 — 야간선물 실시간(night-rt, ~06:02)이 끝난 뒤 · 06:31 장중 도달 확률 · 06:37 선물옵션 전(사용자 선택)
+#  (2026-12-24) 못 붙는 러너면 새 러너로 넘김 — 아래 '토큰 갱신' 단계 머리말.
+#  12:40 KST 보정 — 2026-12-20 U-1220-4 (가)(사용자 승인)부터 06:10·12:40 두 칸 모두 같은 식: 남은 수명 18시간 미만이면 새로 받음
+#    (받은 지 6시간 안이면 다음 칸) → 하루 두 번 받고, 보관함 토큰이 늘 6시간 넘게 남아 새벽 수집의 대체 발급이 없어짐. 시각(cron)은 그대로.
+#  카카오톡: 지난 24시간 '대체 발급'이 있었거나 갱신이 실패했을 때만(06:10 칸에서 하루 한 번). 보통 날은 보내지 않는다.
+#  PC 분봉 수집기(kis/pc/collector.py)는 지금처럼 따로 받는다(사용자 결정 2026-12-05).
+#  한투 로그인·KRX 로그인과 무관 — KRX 대기 줄(deriv-research 등)에 서지 않는다.
+name: kis-token
+run-name: ${{ github.event.inputs.slot && format('{0} · 깨우기', github.workflow) || github.workflow }}${{ github.event.inputs.moved && format(' · 넘겨받음 {0}', github.event.inputs.moved) || '' }}
+on:
+  schedule:
+    - cron: '10 21 * * *'   # 06:10 KST 매일 — 정기 갱신
+    - cron: '40 3 * * *'    # 12:40 KST 매일 — 보정
+  workflow_dispatch:
+    inputs:
+      slot: {description: '깨우기 장치(ops/wake)가 넣는 예약 식 — 손으로 돌릴 때는 비워 둠', default: ''}
+      force: {description: 'true 면 6시간 안이라도 새로 받음(한투 알림 1번)', default: 'false'}
+      moved: {description: '한국투자에 연결 못 한 러너가 넘겨준 실행이면 넘긴 횟수(작업이 스스로 넣음 — 손으로 돌릴 때는 비워 둠)', default: ''}
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: kis-token
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 깨우기 중복 확인(늦게 온 예약 실행이면 스스로 취소 — ops/wake, 2026-11-26)
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3 "$RUNNER_TEMP/wake_guard.py" || true
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: 토큰 갱신(필요할 때만 한투에서 받음)
+        env:
+          TZ: Asia/Seoul
+          KIS_REAL_APP_KEY: ${{ secrets.KIS_REAL_APP_KEY }}
+          KIS_REAL_APP_SECRET: ${{ secrets.KIS_REAL_APP_SECRET }}
+          KIS_VAULT_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}                 # 새 러너로 넘길 때만 씀(2026-12-24)
+          MOVED: ${{ github.event.inputs.moved }}
+        run: |
+          # 2026-12-24 사용자 지시("전체 시스템을 검증하고 개선") — 12/24 06:10 갱신이 한국투자·카카오 둘 다 못 붙는 러너에 걸려 실패하고 실패 카톡도 못 나감(실행 51438968528).
+          # 이 러너가 한국투자에 못 붙으면(TCP 연결 확인만 — API 호출·토큰 발급 없음) 같은 입력으로 새 러너에 넘기고(네 번까지, ops/netmove.sh) 이 실행은 발급을 시도하지 않고 끝낸다
+          # (알림 글이 없어 아래 카카오톡 단계도 '보낼 글 없음'). 네 번 넘겨받은 실행·넘기기 실패는 예전처럼 진행. 갱신 규칙(U-1220-4)·시각은 그대로.
+          rc=0; bash ops/netmove.sh kis-token.yml -f slot="${{ github.event.schedule || github.event.inputs.slot }}" -f force="${{ github.event.inputs.force || 'false' }}" || rc=$?; if [ "$rc" = 3 ]; then exit 0; fi
+          python kis/token_keeper.py --alert "$RUNNER_TEMP/kis_token_alert.txt" ${{ github.event.inputs.force == 'true' && '--force' || '' }}
+      - name: 알릴 것이 있으면 실행 기록에 남김(카카오톡은 본 저장소가 보관함 기록을 보고 보냄)
+        if: always()
+        run: |
+          F="$RUNNER_TEMP/kis_token_alert.txt"
+          if [ ! -s "$F" ]; then echo "알릴 것 없음"; exit 0; fi
+          cat "$F" >> "$GITHUB_STEP_SUMMARY"; echo "::warning::한국투자 토큰 — 대체 발급 또는 갱신 실패(이 실행의 요약)"
