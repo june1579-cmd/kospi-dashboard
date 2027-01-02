@@ -1,0 +1,32 @@
+# 읽기 점검(2027-01-02, 손 실행) — 공개 주소(raw.githubusercontent.com)를 막은 채로도 작업들이 같은 자료를 읽는지 확인한다. 설명: ops/private/README.md
+#   저장소를 비공개로 바꾸기 전에 한 번, 그 밖에는 ghread.py 나 그것을 쓰는 곳을 고쳤을 때 돌린다. 예약 없음.
+#   비밀값·한국투자·KRX·알림·커밋 없음 — 읽기만 한다. runs-on 의 변수 RUN_ON 이 없으면 늘 GitHub 러너에서 돈다.
+name: read-check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: read-check
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ${{ vars.RUN_ON || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q pandas requests openpyxl
+      - name: 남은 곳 찾기(참고 — 한국투자 쪽을 붙이기 전에는 남은 곳이 있음)
+        run: python3 ops/private/prep.py scan | tail -5 || true
+      - name: 공개 주소 막기
+        run: |
+          echo "127.0.0.1 raw.githubusercontent.com" | sudo tee -a /etc/hosts > /dev/null
+          curl -fsS -m 10 -o /dev/null "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/ghread.py" && { echo "::error::막히지 않음"; exit 1; } || echo "막힘"
+      - name: 환경변수 토큰으로 읽기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ops/private/check.py
+      - name: checkout 이 남긴 것으로 읽기(토큰 변수를 안 주는 작업과 같은 꼴)
+        run: python3 ops/private/check.py

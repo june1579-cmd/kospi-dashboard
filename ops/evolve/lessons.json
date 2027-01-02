@@ -632,6 +632,56 @@
    "by": "대시보드 연구소",
    "helped": 0,
    "hurt": 0
+  },
+  {
+   "id": "L-38",
+   "say": "이 저장소의 다른 가지 파일을 공개 주소(raw.githubusercontent.com)로만 읽지 않는다 — 안 될 때 실행 토큰으로 다시 읽는 길을 함께 둔다",
+   "why": "공개 주소가 안 되면(저장소를 비공개로 바꾸면 모두 404) 읽는 쪽은 오류 없이 옛 파일을 쓰거나 '확인 불가'로 넘어가 실패 감시에 안 걸림 — 2027-01-02 에 세어 보니 파이썬 6개·워크플로 38곳·판 9개가 그 꼴이었음",
+   "from": [
+    "2027-01-02 사용자 요청(비공개 전환 준비)"
+   ],
+   "fix": "파이썬은 ghread.read(가지, 경로) 또는 ghread.again(응답, 가지, 경로) · 워크플로는 ops/private/prep.py 의 guard 꼴(|| gh api …) · 판은 첫 스크립트로 ../ghraw.js. 확인: python3 ops/private/prep.py scan",
+   "find": {
+    "re": "https://raw\\.githubusercontent\\.com/(?:june1579-cmd/kospi-dashboard|\\{REPO\\}|\\{repo\\(\\)\\}|\\$\\{\\{ ?github\\.repository)",
+    "files": [
+     "*.py",
+     ".github/workflows/*.yml"
+    ],
+    "not": "ghread|\\|\\| gh api"
+   },
+   "base": {
+    ".github/workflows/fo-dashboard.yml": 2,
+    ".github/workflows/intraday-flow.yml": 1,
+    ".github/workflows/kis-rate-recheck.yml": 1,
+    ".github/workflows/kis-token.yml": 1,
+    ".github/workflows/lead-bars.yml": 1,
+    ".github/workflows/lead-rt.yml": 1,
+    ".github/workflows/money-roll.yml": 1,
+    ".github/workflows/money-rt.yml": 1,
+    ".github/workflows/night-rt.yml": 1,
+    ".github/workflows/opt-live.yml": 1,
+    ".github/workflows/paper-live.yml": 1,
+    ".github/workflows/paper-long.yml": 1,
+    ".github/workflows/paper.yml": 1,
+    ".github/workflows/reach.yml": 1,
+    ".github/workflows/stockpat-rt.yml": 1,
+    ".github/workflows/stockpat.yml": 1,
+    ".github/workflows/theme-hist.yml": 1,
+    ".github/workflows/theme-rt.yml": 1,
+    ".github/workflows/update.yml": 1,
+    ".github/workflows/watch-rt.yml": 1,
+    "datahub/status.py": 1,
+    "ghread.py": 1,
+    "ops/private/prep.py": 2,
+    "reach/kis_vault.py": 1,
+    "samsung/daily.py": 1,
+    "watch/export_artifact.py": 1
+   },
+   "ok_note": "datahub/status.py·watch/export_artifact.py 는 바로 아래 줄에 예비 길이 있고 samsung/daily.py 는 글로 적은 주소 · 한국투자 키를 쓰는 워크플로 21곳과 reach/kis_vault.py 는 1/4 장이 끝난 뒤 붙임(ops/private/README.md)",
+   "added": "2027-01-02",
+   "by": "대화(2027-01-02 사용자 요청)",
+   "helped": 0,
+   "hurt": 0
   }
  ]
 }

@@ -20,6 +20,9 @@
 //     GET = 로그인한 기기(쿠키)만 읽는다(webnav.js 의 '알림' 단추). 열쇠로도 읽힌다(발송 경로 시험용). 로그인 전에는 다른 자료처럼 빈 401.
 //     저장: KV GATE_KV — 'inbox:agg:v1'(최근 글 묶음 하나, 읽기 1번) + 'inbox:b:…'(받은 묶음, 90일 — 겹쳐 쓰다 빠진 글을 다음 받기 때 되살림).
 //     하루 한도(글 400·묶음 220)를 넘으면 받지 않는다 — KV 쓰기(무료 하루 1,000번, 로그인 틀린 시도 셈과 같이 씀)를 지키려고.
+//   /__gate/gh/<가지>/<경로>(저장소 자료 읽기 예비 길 — 2027-01-02): 판이 GitHub 공개 주소로 자료를 못 읽을 때만 docs/ghraw.js 가 부른다.
+//     로그인한 사람에게만, 자료 파일(.json · .csv · 그 .gz)만 내보낸다 — 코드·문서·워크플로와 kis-token 가지는 내보내지 않는다. 실행 목록은 /__gate/gh/api/actions/runs 하나뿐.
+//     읽기 열쇠(Worker 비밀값 GH_READ_TOKEN)가 있어야 일한다. 저장소가 공개인 동안은 배포 워크플로가 넣지 않으므로 이 길은 늘 404 다.
 // 옛 주소(github.io)는 web-gate 워크플로가 '안내 쪽'(web-gate/pages-stub)만 남겨 여기로 넘긴다 — 그때 옛 주소에 저장돼 있던 화면 설정
 //   (localStorage: 관심 100칸 기기 번호·칸, 한번에 보기 배치, 검정 배경 등)을 주소 뒤 # 에 실어 보내고, 잠금 화면·webnav.js 가 받아 넣는다.
 //   받는 쪽은 바로 앞 쪽(referrer)이 옛 주소일 때만 받는다(다른 곳에서 만든 링크로 설정을 밀어 넣지 못하게).
@@ -33,7 +36,9 @@ const WIN_S = 900;              // 틀린 시도 셈 칸(15분)
 const LIM_IP = 5;               // 한 주소: 지금 칸 + 직전 칸 합
 const LIM_ALL = 30;             // 전체: 지금 칸 + 직전 칸 합
 const FAIL_MS = 800;            // 틀린 답 늦추기
-const VERSION = '2026-12-24.4';
+const VERSION = '2027-01-02.1';
+const REPO = 'june1579-cmd/kospi-dashboard';
+const GH_PREFIX = '/__gate/gh/';
 const OLD_ORIGIN = 'https://june1579-cmd.github.io';
 
 const te = new TextEncoder();
@@ -62,6 +67,7 @@ async function handle(req, env) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return plain('', 405, { Allow: 'GET, HEAD' });
   const s = await session(req, env);
   if (!s) return isNav(req) ? lock(req, p + url.search, '') : plain('', 401);
+  if (p.startsWith(GH_PREFIX)) return ghRead(env, url);
   if (p === '/kospi-dashboard') return redirect(PREFIX + url.search, 301);
   if (!p.startsWith(PREFIX) || !okPath(p)) return notFound(req);
   const r = await env.ASSETS.fetch(req);
@@ -423,9 +429,48 @@ function notFound(req) {
 }
 
 function health(env) {
-  return new Response(JSON.stringify({ ok: true, ready: ready(env), kv: !!env.GATE_KV, inbox: inboxOn(env), tree: env.DOCS_TREE || '', v: VERSION }), {
+  return new Response(JSON.stringify({ ok: true, ready: ready(env), kv: !!env.GATE_KV, inbox: inboxOn(env), read: !!env.GH_READ_TOKEN, tree: env.DOCS_TREE || '', v: VERSION }), {
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' },
   });
+}
+
+// ── 저장소 자료 읽기(로그인 뒤, 공개 주소가 안 될 때만) ─────────────────
+// 가지 이름에는 / 가 없다(이 저장소의 자료 가지는 모두 한 마디). 부르는 쪽: docs/ghraw.js
+async function ghRead(env, url) {
+  if (!env.GH_READ_TOKEN) return plain('', 404);
+  const api = ghTarget(url);
+  if (!api) return plain('', 404);
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);
+  let r;
+  try {
+    r = await fetch(api.url, { signal: c.signal, redirect: 'follow', headers: {
+      Authorization: 'Bearer ' + env.GH_READ_TOKEN, Accept: api.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'kospi-web' } });
+  } catch (e) { return plain('', 504); } finally { clearTimeout(t); }
+  if (!r.ok) { try { await r.body?.cancel(); } catch (e) { /* 버림 */ } return plain('', r.status === 404 ? 404 : 502); }
+  const h = new Headers({ 'Cache-Control': 'no-store', 'Content-Type': api.type });
+  for (const k of ['x-ratelimit-remaining', 'x-ratelimit-reset']) { const v = r.headers.get(k); if (v) h.set(k, v); }
+  secure(h);
+  return new Response(r.body, { status: 200, headers: h });
+}
+
+// 주소 → GitHub API 주소(내보내지 않을 것이면 null)
+function ghTarget(url) {
+  let s; try { s = url.pathname.slice(GH_PREFIX.length).split('/').map(decodeURIComponent); } catch (e) { return null; }
+  const base = 'https://api.github.com/repos/' + REPO;
+  if (s.join('/') === 'api/actions/runs') {
+    const n = Math.min(100, Math.max(1, parseInt(url.searchParams.get('per_page') || '60', 10) || 60));
+    return { url: base + '/actions/runs?exclude_pull_requests=true&per_page=' + n, raw: false, type: 'application/json; charset=utf-8' };
+  }
+  const ref = s[0], path = s.slice(1);
+  if (!ref || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(ref) || ref === 'kis-token' || ref === 'api') return null;
+  if (!path.length || path.some((x) => !x || x[0] === '.' || /[\\/\u0000-\u001f]/.test(x))) return null;
+  const m = /\.(json|csv)(\.gz)?$/.exec(path[path.length - 1]);
+  if (!m) return null;
+  return {
+    url: base + '/contents/' + path.map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(ref), raw: true,
+    type: m[2] ? 'application/gzip' : m[1] === 'json' ? 'application/json; charset=utf-8' : 'text/csv; charset=utf-8',
+  };
 }
 
 // ── 작은 도구 ────────────────────────────────────────────────

@@ -368,5 +368,86 @@ async function sign(env, exp) {   // worker.js 와 같은 방식으로 직접 �
   ok((await go(env, '/__gate/inboxx', { headers: Object.assign({}, ck, nav) })).status === 404, '비슷한 다른 경로는 없는 쪽');
 }
 
+// 7) 저장소 자료 읽기 예비 길(2027-01-02): 로그인 뒤에만, 열쇠가 있을 때만, 자료 파일만
+{
+  const TK = 'test-read-' + Math.random().toString(36).slice(2, 12);
+  const env = mkEnv({ GH_READ_TOKEN: TK }), off = mkEnv();
+  const c1 = { Cookie: '__Host-kw=' + await sign(env, Math.floor(Date.now() / 1000) + 86400) }, c0 = { Cookie: '__Host-kw=' + await sign(off, Math.floor(Date.now() / 1000) + 86400) };
+  const real = globalThis.fetch, calls = []; let mode = 'ok';
+  globalThis.fetch = async (u, o) => {
+    calls.push({ u: String(u), h: (o && o.headers) || {} });
+    if (mode === 'down') throw new Error('net');
+    if (mode !== 'ok') return new Response('{"message":"x"}', { status: +mode });
+    return new Response('{"v":1}', { status: 200, headers: { 'Content-Type': 'application/vnd.github.raw+json; charset=utf-8', 'x-ratelimit-remaining': '4990', 'x-ratelimit-reset': '1800000000', 'Set-Cookie': 'a=b' } });
+  };
+  const G = '/__gate/gh/';
+  // 로그인 전: 자료 부르기는 빈 401, 주소창은 잠금 화면 — GitHub 에 묻지 않음
+  let r = await go(env, G + 'datahub-data/status.json', { headers: xhr });
+  ok(r.status === 401 && (await r.text()) === '' && calls.length === 0, '로그인 전에는 빈 401(GitHub 에 묻지 않음)');
+  r = await go(env, G + 'datahub-data/status.json', { headers: nav });
+  ok(r.status === 401 && calls.length === 0, '로그인 전 주소창도 잠금 화면');
+  // 열쇠가 없으면(저장소가 공개인 동안) 로그인해도 404
+  r = await go(off, G + 'datahub-data/status.json', { headers: Object.assign({}, c0, xhr) });
+  ok(r.status === 404 && calls.length === 0, '열쇠가 없으면 404(GitHub 에 묻지 않음)');
+  // 되는 것: 자료 파일
+  r = await go(env, G + 'datahub-data/status.json?t=1', { headers: Object.assign({}, c1, xhr) });
+  ok(r.status === 200 && (await r.text()) === '{"v":1}', '자료 파일을 읽음');
+  ok(calls.length === 1 && calls[0].u === 'https://api.github.com/repos/june1579-cmd/kospi-dashboard/contents/status.json?ref=datahub-data', '가지·경로를 맞게 옮김 ' + (calls[0] || {}).u);
+  ok(calls[0].h.Authorization === 'Bearer ' + TK && /raw/.test(calls[0].h.Accept), '읽기 열쇠·원문으로 물음');
+  ok(/no-store/.test(r.headers.get('Cache-Control')) && /noindex/.test(r.headers.get('X-Robots-Tag')) && !r.headers.get('Set-Cookie') && r.headers.get('x-ratelimit-remaining') === '4990', '저장하지 않음·바깥 쿠키를 옮기지 않음');
+  ok(![...r.headers.values()].join(' ').includes(TK), '응답에 열쇠가 없음');
+  for (const [p, want] of [['main/docs/fo/data/usx.json', '/contents/docs/fo/data/usx.json?ref=main'], ['samsung-data/t/2026-12-30.json.gz', '/contents/t/2026-12-30.json.gz?ref=samsung-data'], ['stockpat-web/s/005930.json.gz', '/contents/s/005930.json.gz?ref=stockpat-web'],
+    ['vp-data/daily/%EC%A2%85%EB%AA%A9.csv', '/contents/daily/%EC%A2%85%EB%AA%A9.csv?ref=vp-data']]) {
+    calls.length = 0; r = await go(env, G + p, { headers: Object.assign({}, c1, xhr) });
+    ok(r.status === 200 && calls.length === 1 && calls[0].u.endsWith(want), '읽음 ' + p + ' → ' + (calls[0] || {}).u);
+  }
+  // 실행 목록: 정한 물음만(다른 물음은 떼어 냄), 한 번에 100개까지
+  calls.length = 0; r = await go(env, G + 'api/actions/runs?per_page=500&status=x', { headers: Object.assign({}, c1, xhr) });
+  ok(r.status === 200 && calls[0].u === 'https://api.github.com/repos/june1579-cmd/kospi-dashboard/actions/runs?exclude_pull_requests=true&per_page=100', '실행 목록은 정한 물음만 ' + (calls[0] || {}).u);
+  // 안 되는 것: 코드·문서·워크플로·토큰 보관 가지·위로 가기·다른 API·쓰기
+  for (const p of ['main/paper/core.py', 'main/README.md', 'main/.github/workflows/update.yml', 'main/docs/webnav.js', 'kis-token/token.json', 'main/..%2f..%2fx.json', 'main/%2e%2e/x.json', 'main/.hidden/x.json', 'main/a%2Fb.json', 'main', 'main/', '', 'main//x.json',
+    'api/actions/secrets', 'api/actions/variables', 'api/contents/x.json', 'feat%2Fx/y.json', 'main/x.json.py', 'main/%zz.json']) {
+    calls.length = 0; r = await go(env, G + p, { headers: Object.assign({}, c1, xhr) });
+    ok(r.status === 404 && calls.length === 0, '내보내지 않음 ' + p + ' → ' + r.status + ' ' + (calls[0] || {}).u);
+  }
+  calls.length = 0; r = await go(env, G + 'main/a.json', { method: 'POST', headers: Object.assign({}, c1, xhr), body: 'x' });
+  ok(r.status === 405 && calls.length === 0, '쓰기는 받지 않음');
+  // GitHub 이 못 줄 때: 본문 없이 상태만
+  for (const [m, want] of [['404', 404], ['401', 502], ['403', 502], ['500', 502], ['down', 504]]) {
+    mode = m; r = await go(env, G + 'main/a.json', { headers: Object.assign({}, c1, xhr) });
+    ok(r.status === want && (await r.text()) === '', 'GitHub ' + m + ' → ' + r.status);
+  }
+  globalThis.fetch = real;
+}
+
+// 8) 판 쪽 예비 길(docs/ghraw.js): 공개 주소가 되면 그대로, 안 되면 관문으로
+{
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../docs/ghraw.js', import.meta.url), 'utf8');
+  const RAW = 'https://raw.githubusercontent.com/june1579-cmd/kospi-dashboard/', API = 'https://api.github.com/repos/june1579-cmd/kospi-dashboard/';
+  const page = (host, answer) => {   // 가짜 창 — 부른 주소를 적고 answer 로 답함
+    const log = [], w = { fetch: async (u) => { u = typeof u === 'string' ? u : u.url; log.push(u); const a = answer(u); if (a instanceof Error) throw a; return new Response('b', { status: a }); } };
+    new Function('window', 'location', src)(w, { hostname: host });
+    return { w, log };
+  };
+  const GH = 'kospi-web.example.workers.dev';
+  let p = page(GH, () => 200), r = await p.w.fetch(RAW + 'main/a.json?v=1', { cache: 'no-store' });
+  ok(r.status === 200 && p.log.length === 1 && p.log[0].startsWith(RAW), '공개 주소가 되면 한 번만, 그대로');
+  p = page(GH, (u) => u.startsWith('/') ? 200 : 404);
+  r = await p.w.fetch(RAW + 'samsung-data/t/x.json.gz?t=1');
+  ok(r.status === 200 && p.log[1] === '/__gate/gh/samsung-data/t/x.json.gz?t=1', '404 면 관문으로 ' + p.log[1]);
+  await p.w.fetch(RAW + 'main/b.json'); ok(p.log.length === 3 && p.log[2] === '/__gate/gh/main/b.json', '한 번 막힌 것을 알면 그 뒤로는 관문부터');
+  r = await p.w.fetch(API + 'actions/runs?per_page=60'); ok(r.status === 200 && p.log[3] === '/__gate/gh/api/actions/runs?per_page=60', '실행 목록도 관문으로');
+  p = page(GH, (u) => u.startsWith('/') ? 404 : 404); r = await p.w.fetch(RAW + 'main/none.json');
+  ok(r.status === 404 && p.log.length === 2, '둘 다 없으면 처음 답 그대로');
+  p = page(GH, (u) => u.startsWith('/') ? 200 : new TypeError('net')); r = await p.w.fetch(RAW + 'main/a.json'); ok(r.status === 200, '연결이 안 되면 관문으로');
+  p = page(GH, (u) => u.startsWith('/') ? 404 : new TypeError('net')); let e1 = ''; try { await p.w.fetch(RAW + 'main/a.json'); } catch (e) { e1 = e.message; } ok(e1 === 'net', '둘 다 안 되면 처음 오류 그대로');
+  p = page(GH, () => { const e = new Error('끊음'); e.name = 'AbortError'; return e; }); e1 = ''; try { await p.w.fetch(RAW + 'main/a.json'); } catch (e) { e1 = e.name; } ok(e1 === 'AbortError' && p.log.length === 1, '판이 스스로 끊은 것은 다시 묻지 않음');
+  p = page(GH, () => 404); await p.w.fetch('data/x.json'); await p.w.fetch('https://kospi-rt-relay.june1579.workers.dev/last'); await p.w.fetch('https://raw.githubusercontent.com/someone/else/main/a.json');
+  ok(p.log.length === 3, '다른 주소는 건드리지 않음');
+  p = page('example.com', () => 404); await p.w.fetch(RAW + 'main/a.json'); ok(p.log.length === 1, '관문 주소가 아니면 아무것도 하지 않음');
+  p = page(GH, () => 500); r = await p.w.fetch(RAW + 'main/a.json'); ok(r.status === 500 && p.log.length === 1, '잠깐 오류(5xx)는 전처럼 판이 처리');
+}
+
 console.log(`관문 점검: 통과 ${pass} · 실패 ${fail}`);
 process.exit(fail ? 1 : 0);

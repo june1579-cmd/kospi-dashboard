@@ -86,6 +86,7 @@ jobs:
           TREE: ${{ steps.chk.outputs.tree }}
           EV: ${{ github.event_name }}
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}   # 알림함 열쇠를 만드는 데만 씀(아래) — 값 자체는 어디에도 내보내지 않음
+          READ_KEY: ${{ github.event.repository.private && (secrets.GH_READ_TOKEN || secrets.CF_GH_DISPATCH_TOKEN) || '' }}   # 저장소가 공개인 동안은 빈 글(아래 '자료 읽기 열쇠')
         run: |
           if [ -z "$CF_TOKEN" ]; then echo "::warning::CLOUDFLARE_API_TOKEN 없음 — 배포 건너뜀"; exit 0; fi
           export CLOUDFLARE_API_TOKEN="$CF_TOKEN" WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
@@ -105,6 +106,10 @@ jobs:
                 printf 'kospi-inbox/v1:%s' "$k" | sha256sum | cut -d' ' -f1 | tr -d '\n' | npx -y wrangler@4 secret put INBOX_KEY >/dev/null && echo "알림함 열쇠 넣음" || echo "::warning::알림함 열쇠를 못 넣음"
               else echo "알림함 열쇠 있음"; fi
             else echo "::warning::KAKAO_REST_KEY 없음 — 알림함 열쇠를 만들지 못함"; fi
+            # 자료 읽기 열쇠(2027-01-02 — worker.js 의 /__gate/gh): 저장소가 비공개일 때만, 없을 때 한 번 넣는다. 공개인 동안은 넣지 않아 그 길은 늘 404 이고 판은 공개 주소를 쓴다.
+            if [ -n "$READ_KEY" ] && ! echo "$sl" | grep -q '"GH_READ_TOKEN"'; then
+              printf '%s' "$READ_KEY" | npx -y wrangler@4 secret put GH_READ_TOKEN >/dev/null && echo "자료 읽기 열쇠 넣음(비공개 저장소)" || echo "::warning::자료 읽기 열쇠를 못 넣음 — 다른 가지의 자료를 읽는 판이 비어 보일 수 있음"
+            fi
           else echo "::warning::비밀값 목록을 못 읽음 — 세션 열쇠 확인 건너뜀"; fi
       - name: 잠김 확인(로그인 없이)
         if: steps.chk.outputs.deploy == '1'
