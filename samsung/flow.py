@@ -48,7 +48,7 @@ def fetch(sd, log=print):
     for i, d in enumerate(ds):
         j = load_mk(sd, d)
         if j and (j['last'] >= 1190 or i < len(ds) - 3): continue
-        p = f'flow/{d[:7]}/{d}_money.csv'; r = ghread.again(s.get(f'https://raw.githubusercontent.com/{REPO}/intraday-flow/{p}', timeout=60), 'intraday-flow', p)
+        r = ghread.get(s, 'intraday-flow', f'flow/{d[:7]}/{d}_money.csv', timeout=60)
         if r.status_code != 200: log(f'  {d} 코스피 투자자 분 기록 없음({r.status_code})'); continue
         rows = []
         for x in csv.DictReader(io.StringIO(r.content.decode('utf-8'))):

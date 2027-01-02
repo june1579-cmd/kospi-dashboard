@@ -640,7 +640,7 @@
    "from": [
     "2027-01-02 사용자 요청(비공개 전환 준비)"
    ],
-   "fix": "파이썬은 ghread.read(가지, 경로) 또는 ghread.again(응답, 가지, 경로) · 워크플로는 ops/private/prep.py 의 guard 꼴(|| gh api …) · 판은 첫 스크립트로 ../ghraw.js. 확인: python3 ops/private/prep.py scan",
+   "fix": "파이썬은 ghread.read(가지, 경로) 또는 ghread.get(세션, 가지, 경로) · 워크플로는 ops/private/prep.py 의 guard 꼴(|| gh api …) · 판은 첫 스크립트로 ../ghraw.js. 확인: python3 ops/private/prep.py scan",
    "find": {
     "re": "https://raw\\.githubusercontent\\.com/(?:june1579-cmd/kospi-dashboard|\\{REPO\\}|\\{repo\\(\\)\\}|\\$\\{\\{ ?github\\.repository)",
     "files": [

@@ -5,7 +5,7 @@
 여기서는 공개 주소를 먼저 쓰고(전과 같음 — 되는 동안은 아무것도 달라지지 않는다), 안 될 때만 작업이 받은 실행 토큰으로 GitHub API 에서 같은 파일을 읽는다.
   토큰 찾는 차례: 환경변수 GH_TOKEN → GITHUB_TOKEN → actions/checkout 이 작업 폴더에 남긴 것. 없으면 예비 길 없이 전과 같이 실패한다. 토큰은 찍지 않는다.
   시험: GHREAD=api 로 두면 공개 주소를 건너뛰고 예비 길만 쓴다(워크플로 read-check).
-  쓰는 법: ghread.read('vp-data', 'daily/fut.csv') → bytes(둘 다 안 되면 처음 오류를 그대로 냄) · ghread.again(r, 가지, 경로) → requests 응답이 200 이 아니면 예비 길로 다시
+  쓰는 법: ghread.read('vp-data', 'daily/fut.csv') → bytes(둘 다 안 되면 처음 오류를 그대로 냄) · ghread.get(세션, 가지, 경로) → requests 를 쓰는 곳(응답 꼴 그대로)
 """
 import base64
 import os
@@ -67,10 +67,16 @@ def read(ref, path, timeout=60):
     return b
 
 
-def again(r, ref, path, timeout=120):
-    """requests 로 공개 주소를 읽은 응답 r 이 200 이 아니면 API 로 다시 읽어 같은 꼴(status_code · content · text)로 돌려준다. 그것도 안 되면 r 을 그대로"""
-    if getattr(r, 'status_code', None) == 200 and os.environ.get('GHREAD') != 'api': return r
+def get(s, ref, path, timeout=60):
+    """requests 세션 s 로 공개 주소를 읽는다. 200 이 아니거나 연결이 안 되면 API 로 다시 읽어 같은 꼴(status_code · content · text)로 돌려준다. 그것도 안 되면 처음 응답·오류를 그대로"""
+    r = first = None
+    if os.environ.get('GHREAD') != 'api':
+        try: r = s.get(public_url(ref, path), timeout=timeout)
+        except Exception as e: first = e
+        if r is not None and r.status_code == 200: return r
     try: b = api(ref, path, timeout)
-    except Exception: return r
+    except Exception as e:
+        if r is not None: return r
+        raise (first or e)
     print(f'공개 주소로 못 읽어 실행 권한으로 읽음: {ref}:{path}', flush=True)
     return types.SimpleNamespace(status_code=200, content=b, text=b.decode('utf-8', 'replace'), ok=True)

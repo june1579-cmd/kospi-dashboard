@@ -60,10 +60,12 @@ def main():
         if not p: say(False, f'{ref} 에서 시험할 파일을 못 찾음'); continue
         try: a, b = ghread.read(ref, p), truth(ref, p); say(a == b, f'{ref}:{p}', f'{len(a):,}바이트 · {hashlib.sha256(a).hexdigest()[:12]}')
         except Exception as e: say(False, f'{ref}:{p}', f'{type(e).__name__} {str(e)[:120]}')
-    r = ghread.again(types.SimpleNamespace(status_code=404, content=b'', text=''), 'vp-data', 'daily/fut.csv')
-    say(r.status_code == 200 and r.content == truth('vp-data', 'daily/fut.csv'), 'requests 응답을 이어받아 다시 읽기')
-    bad = types.SimpleNamespace(status_code=404)
-    say(ghread.again(bad, 'vp-data', 'daily/없는파일.csv') is bad, '정말 없는 파일은 없다고 그대로 알림')
+    import requests
+    r = ghread.get(requests.Session(), 'vp-data', 'daily/fut.csv', timeout=20)
+    say(r.status_code == 200 and r.content == truth('vp-data', 'daily/fut.csv'), 'requests 로 연결이 안 될 때')
+    gone = types.SimpleNamespace(get=lambda *a, **k: types.SimpleNamespace(status_code=404, content=b'', text=''))          # 비공개가 됐을 때의 답 꼴
+    r = ghread.get(gone, 'vp-data', 'daily/fut.csv'); say(r.status_code == 200 and r.content == truth('vp-data', 'daily/fut.csv'), 'requests 가 404 를 받을 때')
+    say(os.environ.get('GHREAD') == 'api' or ghread.get(gone, 'vp-data', 'daily/없는파일.csv').status_code == 404, '정말 없는 파일은 404 그대로')
     # 3) 실제 코드
     os.environ.setdefault('DATAHUB_OUT', tempfile.mkdtemp())
     from datahub import status
