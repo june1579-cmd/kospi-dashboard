@@ -376,6 +376,54 @@ def _ai(root):
              'agg': {'check': None, 'n': n, 'rate': None, 'grade': sc.get('grade'), 'note': note, 'asof': date}}]
 
 
+SS_FAM = (('A', '하루 ±5%'), ('B', '장중 30분 ±3%'), ('C', '시가 갭 ±3%'))
+SS_DIR = (('dn', '급락'), ('up', '급등'))
+SS_GRADE = {'pass': '통과', 'watch': '관찰'}
+
+
+def _samsung(root):
+    """삼성전자 분석창(2026-12-27 편입, U-1224-22 사용자 승인). 판이 samsung/events.py 로 스스로 매긴 급락·급등 앞 조건 등급(docs/samsung/data/ev_summary.json)만 읽는다 — 채점을 새로 하지 않는다.
+      ① 조건 시험 묶음 한 줄: 시험한 조건 수와 통과·관찰 수  ② 사건(하루 ±5% · 장중 30분 ±3% · 시가 갭 ±3%)과 방향마다 한 줄: 사건 수, 사건 앞에 알 수 있던 조건(pre) 가운데
+      으뜸 셋이 뒤 구간(검증)에서 '사건 가운데 그 조건에 든 비율 · 평소 비율 · 배수'(예측 적중률이 아님). 사건 도중의 값(dur)은 앞을 알려 주는 것이 아니라서 읽지 않는다.
+      등급은 계산할 때마다 바뀌므로 조건 하나하나를 줄로 쌓지 않는다. 적중 칸이 없는 줄이라 실패 원인 장부에는 들어가지 않는다."""
+    d = jload(os.path.join(root, 'docs/samsung/data/ev_summary.json'), {}) or {}
+    built, date = d.get('built'), (d.get('range') or {}).get('to')
+    out = []
+
+    def add(rid, sub, item, n, note, actual, counts=None):
+        agg = {'check': None, 'n': n, 'rate': None, 'grade': None, 'note': note, 'asof': date}
+        if counts is not None:
+            agg['counts'] = counts
+        out.append({'id': rid, 'board': 'samsung', 'sub': sub, 'item': item, 'date': date, 'made': built, 'live': False, 'late': False,
+                    'pred': item, 'actual': actual, 'checks': {}, 'miss': None, 'p': None, 'brier': None, 'agg': agg})
+
+    tests, ok, wt = (int(num(d.get(k)) or 0) for k in ('tests', 'pass', 'watch'))
+    if tests:
+        c = {'통과': ok, '관찰': wt, '그 밖': max(0, tests - ok - wt)}
+        add('samsung|tests', '① 급락·급등 공통점 조건 시험', '조건 등급 묶음', tests,
+            '조건 %d개 시험 — 통과 %d · 관찰 %d. 판이 %s 를 경계로 앞(발견)·뒤(검증) 구간을 나눠 매긴 등급이며, 여러 조건을 한꺼번에 시험한 가운데 나온 것' % (
+                tests, ok, wt, d.get('split') or '경계 날짜 확인 불가'),
+            '통과 %d · 관찰 %d' % (ok, wt), c)
+    pc = lambda v: '—' if num(v) is None else '%.1f%%' % (num(v) * 100.0)
+    for i, (fam, fname) in enumerate(SS_FAM):
+        for dr, dname in SS_DIR:
+            ev = ((d.get('cnt') or {}).get(fam) or {}).get(dr) or {}
+            n = int(num(ev.get('all')) or 0)
+            if not n:
+                continue
+            tops = ((d.get('top') or {}).get('%s.%s.pre' % (fam, dr)) or [])[:3]
+            desc = []
+            for t in tops:                                   # hit·base·lift = [앞 구간, 뒤 구간, 전체]
+                h, b, lf = (list(t.get(k) or []) + [None] * 3 for k in ('hit', 'base', 'lift'))
+                desc.append('%s %s %s%s [%s] 뒤 구간 사건의 %s 가 해당(평소 %s, %s배)' % (
+                    t.get('name'), {'le': '≤', 'ge': '≥'}.get(t.get('op'), t.get('op')), t.get('thr'), t.get('unit') or '',
+                    SS_GRADE.get(t.get('grade'), t.get('grade')), pc(h[1]), pc(b[1]), '—' if num(lf[1]) is None else lf[1]))
+            add('samsung|%s|%s' % (fam, dr), '%s %s(%s) 앞 조건' % ('②③④'[i], dname, fname), '으뜸 조건이 뒤 구간 사건에도 잦았나', n,
+                '사건 %d건(앞 %s · 뒤 %s) · %s' % (n, ev.get('disc'), ev.get('val'), ' / '.join(desc) or '통과·관찰 조건 없음'),
+                '으뜸 조건 %d개' % len(tops))
+    return out
+
+
 def collect(root):
     """여러 판의 기록과 그날 시장 움직임(코스피200 고가·저가·종가 %, 예측 검증단 기록)을 돌려준다."""
     recs, market, errors = [], {}, []
@@ -383,7 +431,7 @@ def collect(root):
         recs, market = _reach(root)
     except Exception as e:
         errors.append('장중 도달 확률 기록을 읽지 못함: %s' % str(e)[:120])
-    for name, fn in (('통합 결론', _verdict), ('선물옵션', _fo), ('모의투자', _paper), ('태양·그림자', _lead), ('종목 패턴', _stockpat), ('매물대', _vp), ('돈의 흐름', _money), ('AI 경고판', _ai)):
+    for name, fn in (('통합 결론', _verdict), ('선물옵션', _fo), ('모의투자', _paper), ('태양·그림자', _lead), ('종목 패턴', _stockpat), ('매물대', _vp), ('돈의 흐름', _money), ('AI 경고판', _ai), ('삼성전자 분석창', _samsung)):
         try:
             recs += fn(root)
         except Exception as e:                            # 한 판을 못 읽어도 나머지는 계속
