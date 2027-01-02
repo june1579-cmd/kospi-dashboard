@@ -39,11 +39,24 @@ def nppf(p):
     return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
 
 
-def f_rem(n):
+def sess_hm(date):
+    """그날 정규장 개장·마감(분). 보통 09:00·15:30, 바뀐 날은 pkg/holidays_kr.json short_sessions(예: 2027-01-04 10:00 개장). 표를 못 읽으면 평소 시각.
+    2026-12-30 연구소 실험: 10:00 에 여는 날 09:30 기록이 거래 없는 값(등락 0)으로 남아 채점에 섞이지 않게"""
+    o, c = 9 * 60, 15 * 60 + 30
+    try:
+        for r in json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('short_sessions') or []:
+            if r.get('date') == date:
+                if r.get('open'): o = int(r['open'][:2]) * 60 + int(r['open'][3:5])
+                if r.get('close'): c = int(r['close'][:2]) * 60 + int(r['close'][3:5])
+    except Exception as e: print('개장 시각 표를 못 읽음(09:00~15:30 으로 봄):', type(e).__name__, flush=True)
+    return o, c
+
+
+def f_rem(n, o=9 * 60, c=15 * 60 + 30):
     hm = n.hour * 60 + n.minute + n.second / 60.0
-    if hm < 9 * 60: return 1.0
-    if hm >= 15 * 60 + 30: return 0.0
-    return max(0.0, (15 * 60 + 30 - hm) / 390.0)
+    if hm < o: return 1.0
+    if hm >= c: return 0.0
+    return max(0.0, (c - hm) / float(c - o))
 
 
 def est(r, p, sig, fr):
@@ -73,7 +86,8 @@ def main():
     except Exception: S = {}
     if not S.get('ok'): print('종목 패턴 요약이 아직 없음 — 끝'); return 0
     C = {k: i for i, k in enumerate(S['cols'])}; R = {r[C['code']]: r for r in S['rows'] if r[C['c']] is not None}
-    asof = S.get('asof')
+    asof = S.get('asof'); s_o, s_c = sess_hm(today)
+    if (s_o, s_c) != (540, 930): print(f'개장·마감이 바뀐 날 — {s_o // 60:02d}:{s_o % 60:02d}~{s_c // 60:02d}:{s_c % 60:02d}', flush=True)
     model = {}
     for c, r in R.items():
         p = r[C['p1a']] if r[C['p1a']] is not None else r[C['p1']]
@@ -143,7 +157,7 @@ def main():
             except Exception: pass
             sub = None; time.sleep(3)
         # 2) 관심 종목 직접 조회(정규장만)
-        if use_kis and 9 * 60 + 5 <= hm < 15 * 60 + 31:
+        if use_kis and s_o + 5 <= hm < s_c + 1:
             if time.time() - t_inv >= 600:
                 t_inv = time.time(); got = 0
                 for c in focus:
@@ -168,13 +182,13 @@ def main():
                 prog_at = now().strftime('%H:%M:%S'); print('종목 프로그램(관심 종목)', got, '/', len(focus), prog_at, flush=True)
         # 3) 계산·보내기(새 값이 왔거나 30초 지났을 때)
         if not px or (last_tick and px_t <= last_tick and time.time() - last_tick < 30): continue
-        fr = f_rem(n); cs = px['c']; ps = px['p']; bs = px['b']
+        fr = f_rem(n, s_o, s_c); cs = px['c']; ps = px['p']; bs = px['b']
         gj = px.get('gj') or {}
         E = []; Ff = []; Oo = []; G = []
         for c, p, b in zip(cs, ps, bs):
             r = (p / b - 1) if (p and b) else None
             mm = model.get(c)
-            e = est(r, mm[0], mm[1], fr) if (mm and r is not None and hm < 15 * 60 + 31) else None
+            e = est(r, mm[0], mm[1], fr) if (mm and r is not None and hm < s_c + 1) else None
             E.append(None if e is None else round(e, 3))
             if c in own_f: Ff.append(own_f[c][0]); Oo.append(own_f[c][1])
             elif c in gj: Ff.append(gj[c][0]); Oo.append(gj[c][1])
@@ -189,6 +203,7 @@ def main():
         # 4) 정해진 시각의 실시간 추정 기록(저녁에 채점)
         hhmm = n.strftime('%H:%M')
         for t in CHECK:
+            if int(t[:2]) * 60 + int(t[3:]) < s_o: continue            # 개장 전 시각은 기록하지 않음(늦은 개장 날만 걸림)
             if t in done_chk or hhmm < t or hm > int(t[:2]) * 60 + int(t[3:]) + 9: continue
             new = not os.path.exists(rec_path)
             with open(rec_path, 'a', newline='', encoding='utf-8') as f:
