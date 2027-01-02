@@ -18,7 +18,7 @@ RAW = 'https://raw.githubusercontent.com/'
 PAGES = ('docs/',)
 # 읽는 곳이 아니라 글로만 적힌 주소(있는 그대로 두어도 되는 것)
 TEXT_ONLY = (('samsung/daily.py', "'bundle':"),)
-SKIP = ('ops/private/', 'web-gate/test.mjs', 'docs/ghraw.js', 'ghread.py')
+SKIP = ('ops/private/', 'web-gate/test.mjs', 'docs/ghraw.js', 'ghread.py', '.github/workflows/read-check.yml')
 
 GUARD_OLD = 'curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py" && python3'
 GUARD_NEW = ('(curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/ops/wake/guard.py" -o "$RUNNER_TEMP/wake_guard.py"'
