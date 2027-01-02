@@ -237,6 +237,9 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
   }
   function seg(id,key){document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{S[key]=b.dataset.v;document.querySelectorAll('#'+id+' button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();});}
   seg('g-time','time');seg('g-inst','inst');seg('g-ref','ref');
+  // 2027-01-02 U-0101-6(사용자 승인): 16:20판·06:50판 범위 옆 꼬리표 — 기준 자료 날짜와 대상 날짜 사이에 월~금이 하루라도 끼어 있으면(평일에 쉰 뒤 첫 거래일) 참. 주말만 낀 월요일은 아님.
+  // 근거: docs/judge/data/audit.json holiday_band(2021-06 뒤 63일 — 80% 범위 적중 52~57%, 다른 날 75~78%). 확률·범위 숫자는 그대로
+  function afterHol(a,b){const s=Date.parse(a),e=Date.parse(b);if(!(s<e)||e-s>40*864e5)return false;for(let t=s+864e5;t<e;t+=864e5){const w=new Date(t).getUTCDay();if(w>0&&w<6)return true;}return false;}
   document.getElementById('btn-reload').onclick=load;document.getElementById('all').onchange=draw;
   function draw(){
     const R=D[S.time], E=D.eval;
@@ -258,7 +261,8 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mut)}
     sm.innerHTML=`<div class="card"><div class="mut">${isA?'대형주 30 묶음 · 오늘 종가 기준(20:00 시점)':NM[S.inst]+' · '+NM[S.ref]+' 기준점'}</div><b>${ref?ref.toFixed(2):(isA?'등락률만':'시가 전(—)')}</b></div>`+
       (isA?`<div class="card"><div class="mut">저녁 등락 예상(10% / 중간 / 90%)</div><b>${f2(q(U,'0.1'))} / ${f2(q(U,'0.5'))} / ${f2(q(U,'0.9'))}%</b><div class="mut">아래 표: 20:00 시점에 +x% 이상 / −x% 이하일 확률</div></div>`:'')+(isA?'':
       `<div class="card"><div class="mut">고가 예상(10% / 중간 / 90%)</div><b class="up">${f2(q(U,'0.1'))} / ${f2(q(U,'0.5'))} / ${f2(q(U,'0.9'))}%</b>${U&&U.seen!=null?`<div class="mut">지금까지 ${f2(U.seen)}%</div>`:''}</div>`+
-      `<div class="card"><div class="mut">저가 예상(10% / 중간 / 90%)</div><b class="dn">${f2(q(Dn,'0.1'))} / ${f2(q(Dn,'0.5'))} / ${f2(q(Dn,'0.9'))}%</b>${Dn&&Dn.seen!=null?`<div class="mut">지금까지 ${f2(Dn.seen)}%</div>`:''}</div>`);
+      `<div class="card"><div class="mut">저가 예상(10% / 중간 / 90%)</div><b class="dn">${f2(q(Dn,'0.1'))} / ${f2(q(Dn,'0.5'))} / ${f2(q(Dn,'0.9'))}%</b>${Dn&&Dn.seen!=null?`<div class="mut">지금까지 ${f2(Dn.seen)}%</div>`:''}</div>`+
+      ((S.time==='eve'||S.time==='pre')&&afterHol(R.base_date,R.for_date)?'<div class="card" id="holnote" style="grid-column:1/-1;flex:1 1 100%">⚠ 쉬는 날 뒤 첫 거래일 — 이런 날 80% 범위의 실제 적중은 50%대였습니다(63일)</div>':''));
     const all=document.getElementById('all').checked, rows=[];
     R.levels.forEach((x,i)=>{const pu=U?U.p[i]:null, pd=Dn?Dn.p[i]:null;
       if(!all && x>3 && (pu==null||pu<0.5) && (pd==null||pd<0.5)) return;
