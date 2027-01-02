@@ -1,0 +1,27 @@
+{
+ "branch": "lab/20270102-samsung-read",
+ "sha": "eec51f85cf",
+ "at": "2027-01-02 22:44 KST",
+ "verdict": "held",
+ "reasons": [
+  "잠금·문법·시운전 통과",
+  "전후 시험은 lab-promote 가 main 쪽 코드로 따로 돌림"
+ ],
+ "files": [
+  "lab/boards.py",
+  "lab/exp/20270102-samsung-read.json",
+  "lab/run.py"
+ ],
+ "locked": [],
+ "outside": [],
+ "syntax": [],
+ "dry": {
+  "rc": 0,
+  "tail": "연구소 계산 2027-01-02 — 기록 919건(새로 919), 틀린 것 323건, 과제 후보 24개, 수집 재기 안 함\n자기 성적표: 넘긴 일 36건(끝 27·처리 중 2·대기 1·승인 대기 4·보류 2 · 끝날 때까지 평균 2.3일 · 묻힘 2) · 실험 0건(없음) · 고친 뒤 전후 0건(없음)\n시운전 — 아무 데도 쓰지 않음\n"
+ },
+ "ahead": 1,
+ "ba": {
+  "state": "none"
+ },
+ "promote": false
+}

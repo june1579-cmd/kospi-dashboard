@@ -442,6 +442,22 @@
     "lab/rt_speed.py"
    ],
    "state": "자동 반영"
+  },
+  {
+   "id": "lab/20270102-samsung-read",
+   "sha": "eec51f85cf",
+   "at": "2027-01-02 22:44 KST",
+   "verdict": "held",
+   "reasons": [
+    "잠금·문법·시운전 통과",
+    "전후 시험은 lab-promote 가 main 쪽 코드로 따로 돌림"
+   ],
+   "files": [
+    "lab/boards.py",
+    "lab/exp/20270102-samsung-read.json",
+    "lab/run.py"
+   ],
+   "state": "시험 문 판정"
   }
  ]
 }
