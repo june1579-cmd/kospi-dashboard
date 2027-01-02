@@ -9,10 +9,11 @@
 from bisect import bisect_left
 from paper import agents as A
 from paper import a10lib as L
-from paper.after10 import TG, _cost, _day, _won
+from paper.after10 import CONFIRM, TG, _cost, _day, _won
 from paper.core import simulate
 
 FWD = '2026-12-28'                                         # 앞으로 쌓이는 날의 첫날
+LATE = frozenset(CONFIRM['skip'])                          # 2027-01-02 사용자 승인 U-0101-4: 개장이 늦은 날(1/4 — 10:00 누적이 75분이 아니라 15분치). 20거래일 확인과 같은 목록. 날마다 기록에는 적고 화면에도 보이되 '앞으로 쌓이는 날' 성적·판정에서만 뺀다
 NEED_CHG, NEED_N = 10, 40                                  # 판정에 필요한 '결과가 바뀐 날' · 거래 수
 ST10, STT = 400, 240                                       # 10:00(과 그 앞) 값 · 그 뒤 시각 값을 인정하는 오래된 정도(초)
 T0930, T10 = 34200, L.T_SIG
@@ -21,6 +22,7 @@ END = {'fut': 154500, 'sam': 153000, 'sf': 154500}
 r4 = lambda v: None if v is None or v != v else round(float(v), 4)
 hm = lambda t: f'{int(t) // 10000:02d}:{int(t) // 100 % 100:02d}'
 MONEY = '_money'
+late_tag = lambda d: {'late': 1} if d in LATE else {}           # 웹판 날짜 줄의 표시(늦은 개장 — 성적에서 뺌). 그런 날이 없으면 자료가 전과 같다
 
 
 class Dy:
@@ -201,7 +203,7 @@ def build(X, dates, now, state=None):
             r = {k: v for k, v in frozen[d].items() if k != 'at'}
         elif r is not None and d >= FWD: frozen[d] = dict(r, at=stamp)
         if r is not None: days[d] = r
-    past, fwd = [d for d in sorted(days) if d < FWD], [d for d in sorted(days) if d >= FWD]; tgs = [t[0] for t in TG]
+    past, fwd = [d for d in sorted(days) if d < FWD], [d for d in sorted(days) if d >= FWD and d not in LATE]; tgs = [t[0] for t in TG]
     def item(cid, m, nm, ref):
         it = dict(id=cid, m=m, nm=nm, past={tg: score(days, past, cid, tg) for tg in tgs}, fwd={tg: score(days, fwd, cid, tg) for tg in tgs})
         it['na'] = [sum(1 for d in ds if days[d]['c'].get(cid, {}).get('a', 0) is None or (m == '늦게 들어가기' and days[d]['c'].get(cid, {}).get('a') == 'e' and days[d]['c'][cid].get('v') is None)) for ds in (past, fwd)]
@@ -210,7 +212,7 @@ def build(X, dates, now, state=None):
                base=dict(past={tg: stat([days[d]['b'].get(tg) for d in past]) for tg in tgs}, fwd={tg: stat([days[d]['b'].get(tg) for d in fwd]) for tg in tgs}),
                cands=[dict(item(c, m, nm, False), unit=u) for c, m, nm, u, _ in CANDS], refs=[item(c, m, nm, True) for c, m, nm, _ in REFS],
                watch=dict(nm='10:15 에 외국인 선물 누적이 10시보다 우리 반대쪽인 날', past=watch(days, past), fwd=watch(days, fwd), pfam=0.39),
-               days=[dict(d=d, live=int(d >= FWD), **days[d]) for d in sorted(days)[-KEEP:]], redo=redo,
+               days=[dict(d=d, live=int(d >= FWD), **late_tag(d), **days[d]) for d in sorted(days)[-KEEP:]], redo=redo,
                notes=['후보는 지난 18일을 보고 고른 것이라 지난 날 성적은 좋게 나오게 되어 있습니다. 결과를 무작위로 섞어도 비슷하게 나오는 정도라 아직 거래에 쓰지 않고, 앞으로 쌓이는 날로만 판정합니다.',
                       '기준은 10:01 에 들어가 종가까지 들고 가는 것입니다. 값이 없는 날(기록이 빈 날)은 기준대로 한 것으로 셉니다.'])
     return doc, dict(study='S-1227L', note='선물 10:00 손실 줄이기 후보의 날마다 기록 — 한 번 적으면 고치지 않음(paper/a10r.py)', days=frozen)

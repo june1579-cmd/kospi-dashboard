@@ -11,11 +11,14 @@ from datetime import date as _date
 import numpy as np
 import pandas as pd
 from paper import a10lib as L
+from paper.after10 import CONFIRM
 from paper.core import simulate
 
 T10, T0930, T0845 = L.T_SIG, 34200, 31500              # 10:00:00 · 09:30:00 · 08:45:00(하루 중 초)
 PAST = ('2026-11-26', '2026-12-24')                    # 지난 날(이미 본 날) — T1
 FWD = '2026-12-28'                                     # 앞으로 쌓이는 날의 첫날 — T3
+LATE = frozenset(CONFIRM['skip'])                      # 2027-01-02 사용자 승인 U-0101-4: 개장이 늦은 날(20거래일 확인과 같은 목록) — 기록과 화면에는 두고 T3(앞으로 쌓이는 날) 성적·판정에서만 뺀다. 긴 이력(T2)은 그대로
+fwd_ok = lambda d: d >= FWD and d not in LATE
 LAM = (0.1, 0.2, 0.3, 0.4, 0.5); ALPHA = 0.10          # 내기 점수의 거는 크기들 · e-BH 수준
 N_FWD_MIN, N_FWD_END = 20, 120                         # T3: 통과에 필요한 부른 날 · 이 날 수까지 통과 못 하면 미달(S-1226H 덧붙임 1: 60 → 120)
 T1_N, T1_PCT = 12, 70.0                                # T1: 부른 날 · 맞은 비율(%)
@@ -346,7 +349,7 @@ def build(X, dates, now, state=None, AG=None):
     d1 = {d: calls[d]['D1'] for d in ds}
     out = []
     for cid, nm, grp, kind, pri, lh, _ in CANDS:
-        past = stat(rows_of(cid, lambda d: PAST[0] <= d <= PAST[1])); allr = rows_of(cid, lambda d: True); fw = rows_of(cid, lambda d: d >= FWD)
+        past = stat(rows_of(cid, lambda d: PAST[0] <= d <= PAST[1])); allr = rows_of(cid, lambda d: True); fw = rows_of(cid, fwd_ok)
         long_ = stat(allr); h = len(allr) // 2
         long_['h1'] = {k: stat(allr[:h]).get(k) for k in ('n', 'mean')}; long_['h2'] = {k: stat(allr[h:]).get(k) for k in ('n', 'mean')}
         long_['p'] = None if not long_['n'] else round(binom_p(long_['hit'], long_['n']), 5)
@@ -354,7 +357,7 @@ def build(X, dates, now, state=None, AG=None):
         fwd = stat(fw); fwd['e'] = round(evalue(fw), 4); fwd['one'] = None if not fwd['n'] else round(100 * max(fwd['lg'], fwd['n'] - fwd['lg']) / fwd['n'], 1)
         item = dict(id=cid, nm=nm, grp=grp, kind=kind, pri=pri, lh=lh, past=past, long=long_, fwd=fwd, fwd_from=first_fwd.get(cid))
         if kind == 'filt':                                     # 걸러 낸 날(D1 은 불렀는데 이 거르기는 쉰 날)의 D1 성적
-            for key, f in (('past', lambda d: PAST[0] <= d <= PAST[1]), ('fwd', lambda d: d >= FWD)):
+            for key, f in (('past', lambda d: PAST[0] <= d <= PAST[1]), ('fwd', fwd_ok)):
                 r = [(d, d1[d], outs[d]) for d in ds if d1[d] and not calls[d][cid] and f(d)]
                 item[key]['out'] = {k: stat(r).get(k) for k in ('n', 'hit', 'mean')}
         ld = [d for d in ds if calls[d][cid]]
@@ -386,9 +389,9 @@ def build(X, dates, now, state=None, AG=None):
     days = []
     for d in [x for x in ds if x >= PAST[0]][-KEEP:]:
         v = vals[d]; o = outs[d]
-        days.append(dict(d=d, live=d >= FWD, up=o['up'], g=round(o['g'], 2), sam=o['sam'], c={k: x for k, x in calls[d].items() if x and k[0] in 'DF'},
+        days.append(dict(d=d, live=d >= FWD, **({'late': 1} if d in LATE else {}), up=o['up'], g=round(o['g'], 2), sam=o['sam'], c={k: x for k, x in calls[d].items() if x and k[0] in 'DF'},
                          v={k: (None if v.get(k) is None else round(float(v[k]), 3 if k == 'pos' else 2)) for k in SHOW}))
-    nf = len([d for d in ds if d >= FWD])
+    nf = len([d for d in ds if fwd_ok(d)])
     gaps = [dict(d=d, ff_m=vals[d].get('ff_m'), up=outs[d]['up'], g=round(outs[d]['g'], 2)) for d in ds if d >= PAST[0] and vals[d].get('ff') is None]     # 10:00 값(5초 기록)이 빈 날과, 분 기록에 남은 값
     hourly = None
     try:                                                       # 더 긴 무료 시간봉 시험(한 번 돌린 결과 — 참고 줄, 판정에 넣지 않음)

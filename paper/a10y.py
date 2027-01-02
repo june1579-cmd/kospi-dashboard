@@ -83,11 +83,11 @@ def build(X, dates, now, prev=None, tm=L.TM0, fwd=FWD):
         r = one_day(X, d, tm)
         if d in old:
             if r is None or r['r'] != old[d]['r']: redo += 1
-            r = {k: v for k, v in old[d].items() if k not in ('d', 'live')}
-        if r is not None: days.append(dict(d=d, live=int(d >= fwd), **r))
+            r = {k: v for k, v in old[d].items() if k not in ('d', 'live', 'late')}
+        if r is not None: days.append(dict(d=d, live=int(d >= fwd), **R.late_tag(d), **r))
     T = {}
     for tg, *_ in TG:
-        Q = {w: [q['r'][tg] for q in days if tg in q['r'] and bool(q['live']) == w] for w in (False, True)}; g = lambda f, base=None: dict(past=stat([f(q) for q in Q[False]], None if base is None else [base(q) for q in Q[False]]), fwd=stat([f(q) for q in Q[True]], None if base is None else [base(q) for q in Q[True]]))
+        Q = {w: [q['r'][tg] for q in days if tg in q['r'] and bool(q['live']) == w and not q.get('late')] for w in (False, True)}; g = lambda f, base=None: dict(past=stat([f(q) for q in Q[False]], None if base is None else [base(q) for q in Q[False]]), fwd=stat([f(q) for q in Q[True]], None if base is None else [base(q) for q in Q[True]]))
         T[tg] = dict(base=g(lambda q: q['b']), top=dict(g(lambda q: q['t'], lambda q: q['b']), txt=[tm.txt(p[0] if p[0][0] not in '쉬나늦' else {'쉬1': '전날 저가에서 2.2% 넘게 가 있으면 쉼', '나2': '12:00 손익 +0.3% 아래면 나옴'}.get(p[0], p[1])) for p in C.parts(C.COMBOS[tg][0], tg)]),
                      one={k: g(lambda q, k=k: q['o'][k], lambda q: q['b']) for k in IDS}, plus={k: g(lambda q, k=k: q['p'][k], lambda q: q['t']) for k in IDS})
         for k in IDS: T[tg]['plus'][k]['verdict'] = verdict(T[tg]['plus'][k]['fwd'], T[tg]['base']['fwd']['n'])

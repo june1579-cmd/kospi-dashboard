@@ -253,7 +253,7 @@ def build(X, dates, now, state=None, tm=L.TM0, fwd=FWD):
             r = {k: v for k, v in frozen[d].items() if k != 'at'}
         elif r is not None and d >= fwd: frozen[d] = dict(r, at=stamp)
         if r is not None: days[d] = r
-    past, aft = [d for d in sorted(days) if d < fwd], [d for d in sorted(days) if d >= fwd]; tgs = {}
+    past, aft = [d for d in sorted(days) if d < fwd], [d for d in sorted(days) if d >= fwd and d not in R.LATE]; tgs = {}      # 개장이 늦은 날은 성적·판정에서 뺌(U-0101-4, 2027-01-02)
     for tg, *_ in TG:
         rows = []
         for k, c in enumerate(ROWS[tg]):
@@ -264,13 +264,13 @@ def build(X, dates, now, state=None, tm=L.TM0, fwd=FWD):
             rows.append(it)
         tgs[tg] = dict(base=dict(past=R.stat([days[d]['b'].get(tg) for d in past]), fwd=R.stat([days[d]['b'].get(tg) for d in aft])), rows=rows, study=STUDY['tg'][tg])
     doc = dict(built=now.strftime('%Y-%m-%d %H:%M KST'), study=dict(id=STUDY['id'], stops=STUDY['stops'], combos=STUDY['combos']), fwd_from=fwd, need=dict(chg=R.NEED_CHG, n=R.NEED_N), n=dict(past=len(past), fwd=len(aft)), past=[past[0], past[-1]] if past else None, tg=tgs,
-               days=[dict(d=d, live=int(d >= fwd), side=days[d]['side'], b=days[d]['b'], r=days[d]['r']) for d in sorted(days)[-KEEP:]], redo=redo)
+               days=[dict(d=d, live=int(d >= fwd), **R.late_tag(d), side=days[d]['side'], b=days[d]['b'], r=days[d]['r']) for d in sorted(days)[-KEEP:]], redo=redo)
     return doc, dict(study='S-1227M', note='선물 10:00 손실 회피법 조합·반대 계약 손절의 날마다 기록 — 한 번 적으면 고치지 않음(paper/a10c.py)', days=frozen)
 
 
 def build9(X, dates, now, prev=None):
     """10:09 결정의 같은 18줄(a10r.json 의 combo9, 연구 S-1229D). prev = 앞 계산의 combo9 — 12-30 부터의 날은 거기 적힌 것을 그대로 쓴다(따로 상태 파일 없음)"""
-    old = {q['d']: {k: v for k, v in q.items() if k not in ('d', 'live')} for q in (prev or {}).get('days') or [] if q['d'] >= FWD9}
+    old = {q['d']: {k: v for k, v in q.items() if k not in ('d', 'live', 'late')} for q in (prev or {}).get('days') or [] if q['d'] >= FWD9}
     doc, _ = build(X, dates, now, dict(days=old), L.TM9, FWD9); doc['study'] = dict(id='S-1229D'); doc['tm'] = R.hm(L.hms(L.T_SIG9))
     for t in doc['tg'].values(): t.pop('study', None)      # 우연의 정도는 10:00 으로 고를 때 셈한 것이라 넣지 않는다(두 시각의 순위는 a10r.json 의 cross)
     return doc
