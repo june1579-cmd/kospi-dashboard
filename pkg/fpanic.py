@@ -5,7 +5,8 @@
    어떻게 골랐나(research/combo_search_2026-11-14): 지표 77개 × 최근 3년 백분위 조건 924개의 3조건 조합 1억 3,148만 개를 해마다 그 전 자료만으로 채점(10일 뒤 상승)해
      상위 400개에 조건 하나를 더 붙인 4조건 중 상위 10개를 그해에 쓴다. 해마다 쓴 10개는 fpanic_rules.json 에 있다(다음 해 것은 해가 바뀐 뒤 다시 뽑아 넣는다; 없으면 마지막 해 것을 쓴다).
    해마다 1월 1일에 .github/workflows/fpanic-yearly.yml 이 pkg/fpanic_select.py 로 그해 10개를 자동으로 다시 뽑는다.
-   신호 = 그해 10개 중 하나라도 켜진 날. 핵심 = 그해 1위 조합이 켜진 날. 지표는 그날 장 마감 때 아는 값(금투협 신용은 전날 공시분).
+   신호 = 그해 10개 가운데 '외국인 60일 순매수 하위 10%' 조건이 든 조합(PANIC) 중 하나라도 켜진 날. 핵심 = 그 가운데 1위 조합이 켜진 날. 지표는 그날 장 마감 때 아는 값(금투협 신용은 전날 공시분).
+     2018~2026년은 10개 모두에 그 조건이 있었고, 2027년은 1~7번 일곱이다. 2027년 8~10번은 크게 오른 장에서 켜지는 반대 모양이라 신호로 세지 않고 카드 아래에 참고로만 적는다(2027-01-02 사용자 승인 U-0102-2 (가)).
    조건 표기: 지표>=pNN / 지표<=pNN = 최근 750거래일(자료 250일 이상) 안에서 오늘 값의 백분위가 NN% 이상/이하.
    검증(2018~2026 걷기 검증, 10일 뒤 상승): 110일·10묶음 80.9%(아무 날 54.3%), 묶음 8/10 평균 +. 2025~26: 27일·3묶음 77.8%(아무 날 66.7%). 표본이 적어 참고용."""
 import os, json, numpy as np, pandas as pd
@@ -15,6 +16,8 @@ LAB = {'ret60': '60일 수익률', 'ret120': '120일 수익률', 'dd250': '1년 
        'ret20': '20일 수익률', 'disp120': '120일선 대비', 'disp200': '200일선 대비', 'up250': '1년 저점 대비', 'macd': 'MACD/종가', 'for20': '외국인 20일 순매수', 'ind20_val': '개인 20일 순매수/거래대금',
        'dep_20d': '예탁금 20일 증감률', 'misu_dep': '미수금/예탁금'}
 UNIT = {'for60': '조원', 'ind60': '조원', 'for20': '조원'}
+PANIC = 'for60<=p10'      # 이 신호의 이름(외국인 투매)에 해당하는 조건 — 이것이 든 조합만 신호와 'N개 중' 셈에 넣는다(U-0102-2)
+NUM = {1: '하나', 2: '둘', 3: '셋', 4: '넷', 5: '다섯', 6: '여섯', 7: '일곱', 8: '여덟', 9: '아홉', 10: '열'}
 
 def features(D):
     K, F, L, C = D['K'], D['F'], D['L'], D['C']; c, h, l = K.close, K.high, K.low; idx = c.index; r = c.pct_change(); X = pd.DataFrame(index=idx)
@@ -62,13 +65,14 @@ def run(D):
     RULES = json.load(open(os.path.join(HERE, 'fpanic_rules.json'), encoding='utf-8')); ymax = max(int(k) for k in RULES)
     miss = missing(RULES, X.columns)     # 그해 첫날이 아니라 조합을 넣은 바로 다음 계산에서 드러나게 모든 해를 본다
     if miss: raise ValueError('fpanic_rules.json 의 지표가 fpanic.py features() 에 없음: ' + ', '.join(f"{k}({'·'.join(v)}년)" for k, v in miss.items()))
-    n10 = np.zeros(N, int); core = np.zeros(N, bool)
+    n10 = np.zeros(N, int); nx = np.zeros(N, int); core = np.zeros(N, bool); hit = lambda rs: np.stack([np.logical_and.reduce([cond(RK, s) for s in r_['conds']]) for r_ in rs], 1) if rs else np.zeros((N, 0), bool)
+    split = lambda y: ([r_ for r_ in RULES[str(min(int(y), ymax))] if PANIC in r_['conds']], [r_ for r_ in RULES[str(min(int(y), ymax))] if PANIC not in r_['conds']])      # (신호로 세는 조합, 참고만)
     for y in sorted(set(yrs[yrs >= 2018])):
-        rs = RULES[str(min(int(y), ymax))]; ym = yrs == y
-        S = np.stack([np.logical_and.reduce([cond(RK, s) for s in r_['conds']]) for r_ in rs], 1)
-        n10[ym] = S[ym].sum(1); core[ym] = S[ym, 0]
+        u, v = split(y); ym = yrs == y; S = hit(u)
+        n10[ym] = S[ym].sum(1); nx[ym] = hit(v)[ym].sum(1)
+        if u: core[ym] = S[ym, 0]
     on = n10 > 0; fw = {h: ((c.shift(-h) / c - 1) * 100).values for h in (10, 15, 20)}
-    m18 = yrs >= 2018; cur = RULES[str(min(int(yrs[-1]), ymax))][0]['conds']
+    m18 = yrs >= 2018; U, V = split(yrs[-1]); cur = (U or V)[0]['conds']
     daily = pd.DataFrame({'date': idx.strftime('%Y-%m-%d'), 'kospi': c.values.round(2), 'on': on.astype(int), 'n10': n10, 'core': core.astype(int), 'r10': np.round(fw[10], 2), 'r20': np.round(fw[20], 2)})
     for s in cur:
         ft = s.split('>=')[0].split('<=')[0]; daily[ft] = X[ft].values.round(2); daily[ft + '_pct'] = (RK[ft].values * 100).round(1)
@@ -89,15 +93,17 @@ def run(D):
     rows = []; last = len(idx) - 1; md = lambda d: f'{d.month}/{d.day}'
     since = next((i for i in range(last, -1, -1) if not on[i]), -1) + 1
     state = '켜짐' if on[last] else '꺼짐'
-    rows.append(('상태', int(on[last]), f"{state} — {md(idx[last])} 기준, 올해 조합 10개 중 {n10[last]}개 켜짐" + (f"(핵심 조합 {'켜짐' if core[last] else '꺼짐'})" if on[last] else '') + (f", {md(idx[since])}부터 {last - since + 1}거래일째" if on[last] else '')))
+    rows.append(('상태', int(on[last]), f"{state} — {md(idx[last])} 기준, 올해 조합 {len(U)}개 중 {n10[last]}개 켜짐" + (f"(핵심 조합 {'켜짐' if core[last] else '꺼짐'})" if on[last] else '') + (f", {md(idx[since])}부터 {last - since + 1}거래일째" if on[last] else '')))
     for s in cur:
         op = '>=' if '>=' in s else '<='; ft, q = s.split(op); q = int(q[1:]); p = RK[ft].values[last] * 100; v = X[ft].values[last]; ok_ = (p >= q) if op == '>=' else (p <= q)
         rows.append((f'핵심 조건 · {LAB.get(ft, ft)}', round(float(p), 1) if not np.isnan(p) else '', f"{LAB.get(ft, ft)} {v:+.1f}{UNIT.get(ft, '%')} = 최근 3년 중 {'하위' if p <= 50 else '상위'} {min(p, 100 - p):.0f}% 위치 · 기준: {'상위 ' + str(100 - q) + '% 이내' if op == '>=' else '하위 ' + str(q) + '% 이내'} — {'맞음' if ok_ else '아님'}"))
+    rows.append(('조합 수', len(U), f"신호로 세는 조합 {len(U)}개 — 올해 뽑힌 {len(U) + len(V)}개 가운데 '외국인 60일 순매수 하위 10%' 조건이 든 것"))      # 화면·알림의 'N개 중'이 읽는다
+    if V: rows.append(('참고 조합', int(nx[last]), f"급등장 조합 {NUM.get(len(V), len(V))} — 참고, 신호로 세지 않음(올해 뽑힌 {len(U) + len(V)}개 가운데 외국인 투매 조건이 없고 크게 오른 장에서 켜지는 것 · 지금 켜진 것 {nx[last]}개)"))
     for nm, y0 in (('검증 2018~', 2018), ('검증 2025~', 2025)):
         for h in (10, 15, 20):
             s = st(h, y0)
             if s: rows.append((f'{nm} · {h}일 뒤 상승', s['hit'], f"{s['days']}일·{s['eps']}묶음 중 {s['hit']}% 상승(아무 날 {s['base']}%), 평균 {s['avg']:+.1f}%(아무 날 {s['base_avg']:+.1f}%), 묶음 평균이 플러스 {s['wins']}/{s['eps']}"))
     if len(eps_df): e = eps_df.iloc[-1]; rows.append(('최근 묶음', '', f"{e['start']} ~ {e['end']} · {e['days']}일 · 10일 뒤 상승 {e['up10']}" + (f" 평균 {e['avg10']:+.1f}%" if e['avg10'] != '' else '') + f" · {e['status']}"))
     rows.append(('읽는 법', '', '켜진 뒤 10~15거래일 안의 반등을 보는 매수 쪽 신호. 켜진 직후 1~2일은 더 빠지는 일이 흔했다. 30거래일 넘게는 근거가 없다. 매도·하락 쪽은 같은 탐색에서 살아남은 조합이 없었다. 표본이 10묶음뿐이라 참고용'))
-    rows.append(('조합', '', '올해 1위(핵심): ' + ' · '.join(s for s in cur) + f" — {ymax}년용은 그 전 해까지 자료로 고름. 나머지 9개는 pkg/fpanic_rules.json"))
+    rows.append(('조합', '', '올해 1위(핵심): ' + ' · '.join(s for s in cur) + f" — {ymax}년용은 그 전 해까지 자료로 고름. 나머지 {len(U) - 1}개는 pkg/fpanic_rules.json"))
     return {'fpanic': daily, 'fpanic_eps': eps_df, 'fpanic_now': pd.DataFrame(rows, columns=['item', 'value', 'text'])}

@@ -13,6 +13,9 @@ def f1(v, n=2): return '—' if v is None or (isinstance(v, float) and pd.isna(v
 
 LABEL = {'0831': '아침 확정·VKOSPI 반영 08:31', '1540': '잠정 15:37(투자자별 정규장만)', '1840': '확정 20:37(KRX 애프터마켓 포함)'}
 SHORT = {'0831': '아침 확정', '1540': '잠정', '1840': '확정'}
+def fp_n(out):      # 외국인 투매 신호로 세는 그해 조합 수(2027년은 10개 중 7개, U-0102-2) — pkg/fpanic.py 가 fpanic_now.csv '조합 수' 줄에 적는다
+    try: t = pd.read_csv(os.path.join(out, 'fpanic_now.csv')); return int(float(t[t['item'] == '조합 수']['value'].iloc[0]))
+    except Exception: return 10
 VK_SIGS = ['매수 최적화 1위', '매수 최적화 2위', '매수 최적화 3위', '매도 민감형', '매도 중간형', '매도 엄격형']
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--out', default='out'); ap.add_argument('--report', default='report'); ap.add_argument('--tag', default='')
@@ -143,7 +146,7 @@ def main():
     # 정밀 검증 전략의 진입·청산은 알림에서 뺐다(2026-11-15: 2018~2026 걷기 검증 −15.6% vs 코스피 보유 +113%로 도움이 안 됨 — 대시보드 8번 칸에는 그대로 표시)
     try:                                                      # 외국인 투매·개인 매수 신호(pkg/fpanic.py): 꺼져 있다가 오늘 켜진 날만 알림
         FP = pd.read_csv(os.path.join(a.out, 'fpanic.csv')); fp = FP[FP['date'] <= today]
-        if len(fp) >= 2 and str(fp.iloc[-1]['date']) == today and int(fp.iloc[-1]['on']) == 1 and int(fp.iloc[-2]['on']) == 0: buys.append(f"외국인 투매·개인 매수({int(fp.iloc[-1]['n10'])}/10)")
+        if len(fp) >= 2 and str(fp.iloc[-1]['date']) == today and int(fp.iloc[-1]['on']) == 1 and int(fp.iloc[-2]['on']) == 0: buys.append(f"외국인 투매·개인 매수({int(fp.iloc[-1]['n10'])}/{fp_n(a.out)})")
     except Exception: pass
     def eok(v): return ('+' if v >= 0 else '−') + (f'{abs(v):.1f}조' if abs(v) >= 1 else f'{abs(v) * 10000:,.0f}억')
     def eokp(v): return ('+' if float(v) >= 0 else '−') + f'{abs(float(v)):.1f}%'

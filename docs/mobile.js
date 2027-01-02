@@ -140,7 +140,7 @@
       const day = String(m.date), on = [];
       rows('alarms').filter(r => String(r.date) === day).forEach(r => on.push(r.side + ' ' + r.type + (r.start === '시작' ? '(시작)' : '')));
       ['buy3', 'sell3'].forEach((id, i) => rows(id).filter(r => String(r.date) === day && +r.rank <= 2).forEach(r => on.push((i ? '매도' : '매수') + ' 최적화 ' + r.rank + '위')));
-      const fp = last('fpanic'); if (fp && String(fp.date) === day && +fp.on === 1) on.push('외국인 투매·개인 매수(' + fp.n10 + '/10)');
+      const fp = last('fpanic'); if (fp && String(fp.date) === day && +fp.on === 1) on.push('외국인 투매·개인 매수(' + fp.n10 + '/' + (+(rows('fpanic_now').find(r => String(r.item) === '조합 수') || {}).value || 10) + ')');
       const re = last('reentry'); const reTxt = re ? '재진입 조합 ' + re.state : '';
       const cancel = rows('health').filter(r => r.status === '정정').length;
       const t = tile('켜진 신호 · ' + md(day), on.length ? on.length + '개' : '없음', '', ['방향 실력 미확인 — 참고', on.join(' · '), reTxt, cancel ? '정정 ' + cancel + '건(맨 위 빨간 띠)' : ''].filter(Boolean).join(' · '), cancel > 0);

@@ -306,7 +306,7 @@
     D('liq_lines').forEach(r => { const vL = n(r.line_last), vP = n(r.line_prev), a = n(r.prev_kospi), b = n(r.last_kospi); if (vL == null || vP == null || a == null || b == null) return;   // 11/20: 검증한 반대매매 기준선으로 바꿈(예전 신용 청산 140·130·120% 선은 청산 예측력이 약해 뺌)
       if (a >= vP && b < vL) items.push([`코스피가 반대매매 ${r.tier}(${r.rule}) ${f0(vL)} 아래로`, `과거 이 선 아래에서 사흘 안 신용 청산 물결 ${f1(n(r.p_dev))}~${f1(n(r.p_test))}%(평소 8~9%)`, '#relief']);
       if (a < vP && b >= vL) items.push([`코스피가 반대매매 ${r.tier} ${f0(vL)} 위로 회복`, '청산 압력 완화', '#relief']); });
-    const fpd = D('fpanic'); if (fpd.length >= 2) { const f1 = fpd[fpd.length - 1], f0p = fpd[fpd.length - 2]; if (String(f1.date) === day && +f1.on === 1 && +f0p.on === 0) items.push([`외국인 투매·개인 매수 신호 켜짐(조합 10개 중 ${f1.n10}개)`, '켜진 뒤 10일 상승: 검증 81%(아무 날 54%), 표본 10번', '#fpanic']); }
+    const fpd = D('fpanic'); if (fpd.length >= 2) { const f1 = fpd[fpd.length - 1], f0p = fpd[fpd.length - 2]; if (String(f1.date) === day && +f1.on === 1 && +f0p.on === 0) items.push([`외국인 투매·개인 매수 신호 켜짐(조합 ${+(D('fpanic_now').find(r => String(r.item) === '조합 수') || {}).value || 10}개 중 ${f1.n10}개)`, '켜진 뒤 10일 상승: 검증 81%(아무 날 54%), 표본 10번', '#fpanic']); }
     const cb = D('combo'); const cn = D('combo_now')[0] || (cb.length ? cb[cb.length - 1] : null); if (cn && cn.warn) items.push(['조합 1위 경고', String(cn.warn).slice(0, 60), '#all']);
     const box = placeTop(); if (!box) return;
     box.className = items.length ? '' : 'calm'; box.replaceChildren();
@@ -354,7 +354,8 @@
     if (eps && eps.length) { const rows = eps.slice().reverse().map(e => [`${e.start} ~ ${String(e.end).slice(5)}`, e.days + '일', Math.round(+e.kospi).toLocaleString('en-US'), `${e.up10}` + (e.avg10 !== '' && e.avg10 != null ? ` · ${(+e.avg10 >= 0 ? '+' : '−') + Math.abs(+e.avg10).toFixed(1)}%` : ''), `${e.up20}` + (e.avg20 !== '' && e.avg20 != null ? ` · ${(+e.avg20 >= 0 ? '+' : '−') + Math.abs(+e.avg20).toFixed(1)}%` : ''), String(e.status)]);
       const d = el('details', 'rv-more'); d.appendChild(el('summary', null, `켜졌던 ${eps.length}번의 기록 (펼치기)`)); d.appendChild(mkTbl(['기간', '일수', '첫날 코스피', '10일 뒤 상승·평균', '20일 뒤 상승·평균', '상태'], rows)); card.appendChild(d); }
     const d2 = el('details', 'rv-more'); d2.appendChild(el('summary', null, '읽는 법 · 조합 조건 (펼치기)')); ['읽는 법', '조합'].forEach(k => { if (get(k).text) d2.appendChild(el('p', 'rv-note', String(get(k).text))); });
-    d2.appendChild(el('p', 'rv-note', '조건의 pNN은 최근 3년(750거래일) 안에서 오늘 값의 백분위. 해마다 그 전 자료만으로 3조건 조합 1억 3,148만 개를 채점해 고른 4조건 상위 10개 중 하나라도 켜지면 신호다. 투자 권유가 아니다.')); card.appendChild(d2);
+    d2.appendChild(el('p', 'rv-note', '조건의 pNN은 최근 3년(750거래일) 안에서 오늘 값의 백분위. 해마다 그 전 자료만으로 3조건 조합 1억 3,148만 개를 채점해 4조건 상위 10개를 고르고, 그 가운데 외국인 60일 순매수 하위 10%(for60<=p10) 조건이 든 것 중 하나라도 켜지면 신호다(2026년까지는 10개 모두, 2027년은 7개). 투자 권유가 아니다.')); card.appendChild(d2);
+    if (get('참고 조합').text) card.appendChild(el('p', 'rv-note', String(get('참고 조합').text)));   // 2027-01-02 U-0102-2: 외국인 투매 조건이 없는 조합은 신호로 세지 않고 여기에만 적는다
     sec.replaceChildren(card);
   }
   // ---- 자료 상태 칸(11/15 추가): 자료 health(health_check.py 가 매 실행 끝에 씀). 기준일 줄 바로 아래 접힌 칸 — 오류·정정이 있으면 빨간 제목으로 펼쳐 둔다
