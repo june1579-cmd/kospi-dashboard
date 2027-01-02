@@ -18,5 +18,7 @@
  "ba": {
   "state": "none"
  },
- "promote": false
+ "promote": false,
+ "by": "lab-promote(main 코드)",
+ "promoted": false
 }
