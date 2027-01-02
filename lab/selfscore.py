@@ -87,8 +87,16 @@ def handoffs(root, prev, today):
     return rows
 
 
-def _calendar(recs, market, rt_hist, upto):
-    """거래일 = 시장 움직임·수집 재기·네 판의 기록에 나온 날을 합친 것(오늘까지)."""
+def _closed(root):
+    """쉬는 날 표(pkg/holidays_kr.json). 못 읽으면 None — 그때는 표 없이 전처럼 셈."""
+    h = (jload(os.path.join(root, 'pkg', 'holidays_kr.json'), {}) or {}).get('holidays')
+    return set(h) if h else None
+
+
+def _calendar(recs, market, rt_hist, upto, closed=None):
+    """거래일 = 시장 움직임·수집 재기·네 판의 기록에 나온 날을 합친 것(오늘까지).
+    closed(쉬는 날 표)가 있으면 주말과 휴장일은 뺀다(2027-01-02 사용자 승인 U-0101-7 ①) — 휴장일에도 직전 밤 야간선물 수집 줄과
+    미국 판의 날짜가 있어 거래일로 세었고, '뒤 10거래일'이 실제 7거래일 만에 닫힌 판정이 둘 있었다."""
     ds = set(k for k in (market or {}) if k)
     for x in rt_hist or []:
         if any('n' in (f or {}) for f in (x.get('feeds') or {}).values()):
@@ -96,7 +104,8 @@ def _calendar(recs, market, rt_hist, upto):
     for r in recs or []:
         if r.get('board') in ('reach', 'verdict', 'fo', 'paper') and r.get('date'):
             ds.add(r['date'])
-    return sorted(d for d in ds if d and d <= upto)
+    ds = sorted(d for d in ds if d and d <= upto)
+    return ds if not closed else [d for d in ds if d not in closed and _d(d) and _d(d).weekday() < 5]
 
 
 def _cell(recs, m, days):
@@ -164,8 +173,9 @@ def merged_ids(root):
 
 
 def experiments(registry, merged=()):
-    rows = []
-    for x in (registry or {}).get('experiments') or []:
+    """실험 가지 하나 = 한 줄. 등록부에는 가지 하나가 두 줄(시험 문 판정 · 전후 시험)로 적히므로 같은 이름은 마지막 줄 하나로 센다(2027-01-02 사용자 승인 U-0101-7 ②)."""
+    rows = {}
+    for i, x in enumerate((registry or {}).get('experiments') or []):
         xid = str(x.get('id') or '')
         if 'gate-test' in xid:                              # 시험 문 설치 시험은 연구 실험이 아님
             continue
@@ -181,8 +191,9 @@ def experiments(registry, merged=()):
         state = EXP_STATE.get(x.get('verdict'), x.get('verdict') or '모름')
         if xid in merged and x.get('verdict') in ('held', 'needs_approval'):
             state = '반영'                                   # 시험 문 판정은 그대로 두고(verdict), 실제 반영만 셈
-        rows.append({'id': xid, 'at': x.get('at'), 'verdict': x.get('verdict'), 'state': state, 'kind': kind, 'files': fs})
-    return rows
+        rows.pop(xid or i, None)
+        rows[xid or i] = {'id': xid, 'at': x.get('at'), 'verdict': x.get('verdict'), 'state': state, 'kind': kind, 'files': fs}
+    return list(rows.values())
 
 
 def _join(cnt, keys):
@@ -192,7 +203,7 @@ def _join(cnt, keys):
 
 def compute(root, prev, recs, market, rt_hist, registry, date):
     today = _d(date) or datetime.date.today()
-    cal = _calendar(recs, market, rt_hist, date)
+    cal = _calendar(recs, market, rt_hist, date, _closed(root))
     ho = handoffs(root, prev, today)
     for r in ho:
         r['effect'] = effect(r, recs, rt_hist, cal)
