@@ -495,21 +495,21 @@ def fit(bars, deriv):
                         if s['seg'] == sg and len(s['t']) == W[(key, I, sg)][0].shape[1]: return np.array([s['q10'], s['q50'], s['q90']], float).T
             return None
         return g
-    n_show = min(len(dates), 60); cand_days = []
+    n_show = min(len(dates), 60); cand_days = []; HK = hold_keys()
     for i in range(len(dates) - n_show, len(dates)):
         d = dates[i]; L = None
         if d in logs:
             try: L = json.load(open(logs[d], encoding='utf-8'))
             except Exception: L = None
-        rec = L is not None and L.get('src') == '기록'
-        days += score_day(i, from_log(L, 'base') if rec else (lambda key, I, sg: W[(key, I, sg)][0][i]), '기록' if rec else '재계산')
+        rec = L is not None and L.get('src') == '기록'; hk = HK.get(d, ()) if rec else ()      # hk = 늦게 연 날 채점하지 않는 판(U-1230-2)
+        days += [r for r in score_day(i, from_log(L, 'base') if rec else (lambda key, I, sg: W[(key, I, sg)][0][i]), '기록' if rec else '재계산') if r['key'] not in hk]
         if rec and d < EXFROM and any(k in ANCH for k in EXB):
             have_ = {a['key'] for a in L.get('anchors') or []}
             days += [r for r in score_day(i, lambda key, I, sg: W[(key, I, sg)][0][i] if key in EXB else None, '재계산') if r['key'] not in have_]
         for cid in show:
             if rec and (L.get('cand') or {}).get('id') == cid: rr = score_day(i, from_log(L, 'cand'), '기록')
             else: rr = score_day(i, lambda key, I, sg: CW.get((cid, key, I, sg), W[(key, I, sg)][0])[i] if (cid, key, I, sg) in CW else None, '재계산')
-            cand_days += [dict(r, cand=cid) for r in rr]
+            cand_days += [dict(r, cand=cid) for r in rr if r['key'] not in hk]
     # ④ 지난 날 그래프(기록이 없는 날은 재계산으로 채움) + 실제 경로 붙이기
     act = lambda i: {I: [dict(seg=sg, t=ts, v=[None if pd.isna(x) else round(float(x), 2) for x in P.iloc[i].reindex([I + t for t in ts])]) for sg, ts in G[I].items()] for I in 'SF'}
     def curves(i, get):
@@ -578,6 +578,18 @@ def fit(bars, deriv):
         if e['seg'] in ('reg', 'day', 'eve', 'ngt'): print(f"{e['board']} {e['inst']} {e['seg']}: 시험 {e['n_test']}일 · 개선 {e['imp']}% (p {e['p']}) · 범위 적중 {e['cover']}% · 가운데 오차 {e['mae']}%p(비교 {e['mae_base']}) · 방향 {e['dir']}%({e['dir_n']})", flush=True)
     newly = [r for r in cands + icands + xrows if '통과 — 승인 대기' in r['status']]
     return newly
+
+
+def hold_keys():
+    """2027-01-02 사용자 승인 U-1230-2: 개장이 늦은 날, 그날 실제로 낸 기록으로 채점하지 않는 판 {날짜: {판}} — pkg/holidays_kr.json short_sessions 를 읽고 범위는 예측 검증단(judge/daily.py late_open · early_hold)과 같음:
+    정규장이 09:00 뒤에 열면 09:10판·10:00판, 넥스트레이드 프리마켓이 없으면 08:10판, 파생이 08:45 뒤에 열면 08:50판. 전날 판·06:50판·13:00판부터는 그대로 채점. 표를 못 읽으면 빈 묶음(평소대로)"""
+    try: ss = json.load(open(os.path.join(ROOT, 'pkg', 'holidays_kr.json'), encoding='utf-8')).get('short_sessions') or []
+    except Exception: return {}
+    out = {}
+    for x in ss:
+        k = ({'post', 'b1000'} if str(x.get('open') or '') > '09:00' else set()) | ({'b0810'} if x.get('nxt_premarket') is False else set()) | ({'b0850'} if str(x.get('deriv_open') or '') > '08:45' else set())
+        if k: out[str(x.get('date'))] = k
+    return out
 
 
 # ------------------------------------------------------------------ 그리기(판 파일 → path.json)

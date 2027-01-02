@@ -1,6 +1,7 @@
 // 장중 도달 확률 — 「10:00 이후 예측」 칸 · 2026-12-28 사용자 요청("선물 10:00 기법을 추가로 이용한 10:00 이후 예측 칸 추가" · 합치지 않고 나란히 · 예측 고정, 진행만 실시간 · 예측 그래프 바로 아래)
 // 그리는 일만 한다: TenBox.render(칸, 자료). 웹판(path.js)과 claude.ai 판이 같은 코드를 쓴다 — 자료는 reach/ten.py 가 만든 것(path.json·path_log 의 ten, ten.json).
 // claude.ai 판에는 이 파일을 files/ten.js 로, 위 CSS 글을 페이지의 <style> 에 똑같이 넣는다 — 여기를 고치면 두 곳을 같이 고친다.
+// 2027-01-02 U-1230-2: T.hold = [정규장 개장, 파생 개장] 이면 개장이 늦은 날 — 안내 한 줄, 맞음·틀림 대신 '보류', 성적 셈은 reach/ten.py 가 이미 뺌(rows 의 hold).
 // 자료 꼴: T = 하루치(ten) · H = 날짜별 기록(ten.json) · inst = S·F · act = {t:[분], v:[10:00 값 대비 %]} · live = 연구소 실시간 글(a10) · want = 고른 날 · noLive = 실시간을 못 받는 화면
 window.TenBox = (() => {
   const CSS = `
@@ -73,10 +74,11 @@ window.TenBox = (() => {
     let A = act && act.t.length ? act : null; if (A && y !== null) { const i = A.t.lastIndexOf(END[I]); if (i >= 0) { A = { t: A.t, v: A.v.slice() }; A.v[i] = y; } }      // 끝점은 공식 종가(선물은 15:45 동시호가 값)
     head.append(h('span', { class: 'tn-s' }, `${md(T.d)} · ${NM[I]} · 10:00 값${O && O.p0 ? ' ' + O.p0.toFixed(2) : ''}에서 종가(${end})까지 · 서로 섞지 않은 두 예측 · ${T.src === '기록' ? '10:00에 내고 고정' : '뒤에 계산해 붙임(그날 전까지의 값만 씀)'}`));
     if (want && want !== T.d) root.append(h('p', { class: 'tn-w' }, `${late ? (D.noLive && now.m < 612 ? `${md(want)} 예측은 이 화면을 다음에 갱신할 때(10:03쯤) 들어옵니다.` : now.m < 605 ? `${md(want)} 예측을 계산하고 있습니다(보통 1분 안).` : `${md(want)} 예측이 아직 들어오지 않았습니다.`) : `${md(want)} 예측은 그날 10:00에 나옵니다.`} 아래는 지난 거래일(${md(T.d)})입니다.`));
+    if (T.hold) root.append(h('p', { class: 'tn-w' }, `⚠ ${T.d === now.d ? '오늘' : '이날'} 개장 ${T.hold[0]} — 신호는 ${T.hold[1]}~10:00 ${600 - mins(T.hold[1])}분치(평소 75분)라 뜻이 다릅니다. 보류로 적고 성적에 넣지 않습니다.`));
     if (!O) { root.append(h('p', { class: 'tn-m' }, `이날 ${NM[I]}은(는) 10:00 값이 없어 그리지 못했습니다.`)); el.replaceChildren(root); return; }
     const o = { inst: I, p0: O.p0, t0: mins(O.t0 || '1005') }, M = O.m, G = O.g, gq = G && G.q50 ? G : null, X = outs({ T, live, row, size }), marks = X.filter((k) => k[3]).map((k) => [k[3], k[4]]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
     let lo = 0, hi = 0; const see = (v) => { if (v !== null && v !== undefined && !isNaN(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }; [M, gq].forEach((q) => { if (q) { q.q10.forEach(see); q.q90.forEach(see); } }); if (A) A.v.forEach((v, i) => { if (A.t[i] >= 600) see(v); }); const pad = Math.max(0.25, (hi - lo) * 0.07), rng = [lo - pad, hi + pad];
-    const px = (v) => (O.p0 ? (O.p0 * (1 + v / 100)).toFixed(1) + ' ' : ''), dl = (...k) => h('dl', { class: 'tn-l' }, ...k.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, ...(Array.isArray(b) ? b : [b]))])), mk = (ok) => h('span', { class: ok ? 'tn-ok' : 'tn-no' }, ok ? '맞음' : '틀림');
+    const px = (v) => (O.p0 ? (O.p0 * (1 + v / 100)).toFixed(1) + ' ' : ''), dl = (...k) => h('dl', { class: 'tn-l' }, ...k.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, ...(Array.isArray(b) ? b : [b]))])), mk = (ok, hd) => (hd ? h('span', { class: 'tn-s' }, '보류') : h('span', { class: ok ? 'tn-ok' : 'tn-no' }, ok ? '맞음' : '틀림'));
     const lines = (q) => [['예상 종가', `${px(last(q.q50))}(${sg(last(q.q50))}%)`], ['80% 범위', `${px(last(q.q10))}~ ${px(last(q.q90))}(${sg(last(q.q10))} ~ ${sg(last(q.q90))}%)`]], kL = h('div', { class: 'tn-k' }), kR = h('div', { class: 'tn-k' });
     const res = (q, extra) => (y === null ? [] : [['실제 종가', [`${px(y)}(${sg(y)}%)`, ...(q ? [` · 예상과 ${sg(y - last(q.q50))}%p`] : []), ...(extra || [])]]]);
     const left = h('section', { class: 'tn-c' }, h('div', { class: 'tn-t' }, h('i', { style: 'background:var(--tn-m)' }), '10:00판 예측'));
@@ -84,7 +86,7 @@ window.TenBox = (() => {
     else left.append(h('p', { class: 'tn-m' }, '이날은 10:00판이 없습니다(시세를 받지 못한 날).'));
     const right = h('section', { class: 'tn-c' }, h('div', { class: 'tn-t' }, h('i', { style: 'background:var(--tn-g)' }), '선물 10:00 신호', S ? h('span', { class: 'tn-s' }, `${S > 0 ? '▲ 오름' : '▼ 내림'} 쪽 · 외국인 선물 ${ct(sig.v0)}계약`) : ''));
     if (S && G) {
-      right.append(...(G.up !== undefined ? prob(G.up, 'var(--tn-g)') : []), ...(gq ? [kR, dl(...lines(gq), ...res(gq, [' · ', mk(y * S > 0)]))] : [dl(...res(null, [' · ', mk(y * S > 0)]))]),
+      right.append(...(G.up !== undefined ? prob(G.up, 'var(--tn-g)') : []), ...(gq ? [kR, dl(...lines(gq), ...res(gq, [' · ', mk(y * S > 0, T.hold)]))] : [dl(...res(null, [' · ', mk(y * S > 0, T.hold)]))]),
         h('p', { class: 'tn-m' }, `10시까지 외국인이 코스피200 선물을 ${S > 0 ? '순매수' : '순매도'}했습니다${sig.bq ? `(매수 ${sig.bq.toLocaleString('ko-KR')} · 매도 ${sig.sq.toLocaleString('ko-KR')})` : ''}${sig.sub ? ' — 5초 기록이 끊겨 1분 기록으로 대신' : ''}. ${G.up === undefined ? `같은 신호는 그 전 ${G.n}일 중 ${G.h}일 맞았습니다. 지난 신호가 10일이 안 되어 확률은 적지 않습니다.` : `같은 신호는 그 전 ${G.n}일 중 ${G.h}일, 최근 ${G.r[1]}일 중 ${G.r[0]}일 맞았습니다. 날이 적어 실제 실력은 ${G.ci[0]}~${G.ci[1]}% 사이 어디쯤이라고만 말할 수 있습니다.`}`));
     } else right.append(h('p', { class: 'tn-m' }, S ? '이날보다 앞선 신호 날이 없어 비율과 경로가 없습니다.' : `이날은 신호가 없습니다 — ${sig.why || '외국인 선물 누적이 0'}.`));
     root.append(h('div', { class: 'tn-g' }, left, right));
@@ -93,10 +95,10 @@ window.TenBox = (() => {
     const Z = H && H.sum && H.sum[I];
     if (Z) {
       const f = (a) => `${a[1]}일 중 ${a[0]}일`; root.append(h('div', { style: 'margin-top:12px;font-size:13px' }, h('b', null, '날짜별 맞음·틀림 '), h('span', { class: 'tn-s' }, `${NM[I]} 10:00 → 종가`)),
-        h('p', { class: 'tn-m', style: 'margin:4px 0 0' }, `신호가 맞은 날: 전체 ${f(Z.all)}(${Math.round(100 * Z.all[0] / Z.all[1])}%) · 최근 ${f(Z.last)} · 규칙을 정한 뒤 새 날(${md(H.fwd)}부터) ${f(Z.fwd)}.${Z.both ? ` 예상 종가와 실제의 평균 차이(같은 ${Z.both}일): 10:00판 ${Z.mm}%p, 신호 ${Z.gm}%p. 80% 범위에 들어온 날: 10:00판 ${Z.mi}일, 신호 ${Z.gi}일.` : ''}`));
+        h('p', { class: 'tn-m', style: 'margin:4px 0 0' }, `신호가 맞은 날: 전체 ${f(Z.all)}(${Math.round(100 * Z.all[0] / Z.all[1])}%) · 최근 ${f(Z.last)} · 규칙을 정한 뒤 새 날(${md(H.fwd)}부터) ${f(Z.fwd)}.${Z.both ? ` 예상 종가와 실제의 평균 차이(같은 ${Z.both}일): 10:00판 ${Z.mm}%p, 신호 ${Z.gm}%p. 80% 범위에 들어온 날: 10:00판 ${Z.mi}일, 신호 ${Z.gi}일.` : ''}${rows.some((r) => r.hold) ? ` 늦게 연 날 ${rows.filter((r) => r.hold).length}일은 보류로 두고 셈에서 뺐습니다.` : ''}`));
       const th = ['날짜', '외국인 선물', '신호', '실제', '결과', '신호 예상(차이)', '10:00판 예상(차이)', '10:00판 범위', '신호 거둔 때', '구분'], tb = h('tbody', null, ...rows.filter((r) => r[I]).slice().reverse().map((r) => { const c = r[I], e = r.ex, dif = (v) => (v === undefined ? '—' : `${sg(v)}% (${sg(c.y - v)}%p)`);
-        return h('tr', null, h('td', { class: 'tn-lt' }, md(r.d)), h('td', null, r.side ? ct(r.v0) : '—'), h('td', null, r.side ? (r.side > 0 ? '▲ 오름' : '▼ 내림') : '없음'), h('td', null, sg(c.y) + '%'), h('td', null, c.ok === undefined ? '—' : mk(c.ok)), h('td', null, dif(c.ge)), h('td', null, dif(c.me)), h('td', null, c.mi === undefined ? '—' : c.mi ? '안' : '밖'),
-          h('td', null, !r.side ? '—' : !e ? '저녁에 적힘' : [e.pull && `꺾임 ${e.pull[0]}`, e.back && `외국인 ${e.back[0]}`].filter(Boolean).join(' · ') || '종가까지'), h('td', { class: 'tn-lt' }, r.src === '기록' ? '기록' : r.d >= H.fwd ? '새 날(재계산)' : '이미 본 날')); }));
+        return h('tr', null, h('td', { class: 'tn-lt' }, md(r.d)), h('td', null, r.side ? ct(r.v0) : '—'), h('td', null, r.side ? (r.side > 0 ? '▲ 오름' : '▼ 내림') : '없음'), h('td', null, sg(c.y) + '%'), h('td', null, c.ok === undefined ? '—' : mk(c.ok, r.hold)), h('td', null, dif(c.ge)), h('td', null, dif(c.me)), h('td', null, c.mi === undefined ? '—' : c.mi ? '안' : '밖'),
+          h('td', null, !r.side ? '—' : !e ? '저녁에 적힘' : [e.pull && `꺾임 ${e.pull[0]}`, e.back && `외국인 ${e.back[0]}`].filter(Boolean).join(' · ') || '종가까지'), h('td', { class: 'tn-lt' }, (r.src === '기록' ? '기록' : r.d >= H.fwd ? '새 날(재계산)' : '이미 본 날') + (r.hold ? ' · 늦은 개장' : ''))); }));
       root.append(h('div', { class: 'tn-r' }, h('table', null, h('thead', null, h('tr', null, ...th.map((t, i) => h('th', i === 0 || i === 9 ? { class: 'tn-lt' } : null, t)))), tb)));
     }
     const od = el.querySelector('.tn-r'), pos = od ? [od.scrollTop, od.scrollLeft] : null;

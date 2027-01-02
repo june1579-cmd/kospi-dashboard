@@ -29,6 +29,19 @@ def _j(p):
     except Exception: return None
 
 
+def late_days():
+    """개장이 09:00 보다 늦은 날 {날짜: [정규장 개장, 파생 개장]} — pkg/holidays_kr.json short_sessions(예: 2027-01-04 10:00 · 09:45). 표를 못 읽으면 빈 묶음(평소대로).
+    2027-01-02 사용자 승인 U-1230-2: 그날의 10:00 신호는 평소 75분치가 아니라 개장 뒤 몇 분치라 뜻이 다르다 — 예측은 그대로 내되 '보류'로 적고, 맞은 날·평균 차이와 뒷날의 비율·경로에는 넣지 않는다"""
+    out = {}
+    for x in (_j(os.path.join(ROOT, 'pkg', 'holidays_kr.json')) or {}).get('short_sessions') or []:
+        o = str(x.get('open') or '')
+        if len(o) == 5 and o > '09:00': m = int(o[:2]) * 60 + int(o[3:]) - 15; out[str(x.get('date'))] = [o, str(x.get('deriv_open') or f'{m // 60:02d}:{m % 60:02d}')]
+    return out
+
+
+HOLD = late_days()
+
+
 # ------------------------------------------------------------------ 그날 10:00 의 신호 값
 def _sec(s): return int(s[:2]) * 3600 + int(s[3:5]) * 60 + int(s[6:8])
 
@@ -121,7 +134,7 @@ def stat(M, sig, before=None):
     """before 앞의 신호 날들만으로: 날 수 · 맞은 날 · 최근 · 신호 쪽으로 맞춘 움직임의 10·50·90%"""
     out = {}
     for I in 'SF':
-        X = M[I]; te = X.columns[-1]; ds = [d for d in sorted(sig) if (before is None or d < before) and d in X.index and X.loc[d, te] == X.loc[d, te]]
+        X = M[I]; te = X.columns[-1]; ds = [d for d in sorted(sig) if d not in HOLD and (before is None or d < before) and d in X.index and X.loc[d, te] == X.loc[d, te]]
         if not ds: continue
         Z = X.loc[ds].to_numpy(float) * np.array([1.0 if sig[d]['v0'] > 0 else -1.0 for d in ds])[:, None]; ok = (Z[:, -1] > 0).astype(int); n, h = len(ds), int(ok.sum())
         o = dict(n=n, h=h, r=[int(ok[-LAST:].sum()), min(LAST, n)], ci=wilson(h, n), last=ds[-1])
@@ -140,7 +153,7 @@ def _up(q10, q50, q90):
 def build(d, src, f, a, px, up, st, built):
     """f = 신호 값(now_sig 꼴), a = 그날 10:00판 선(전날 종가 대비 %), px = {대상: (10:00 값, 전날 종가 대비 %)}, up = {대상: 10:00판이 낸 확률}, st = 그 전날까지의 stat"""
     v0 = (f or {}).get('v0'); s = 0 if not v0 else (1 if v0 > 0 else -1)
-    T = dict(d=d, src=src, built=built, sig={**{k: v for k, v in (f or {}).items() if v is not None and k not in ('ex', 'detail')}, 'side': s})
+    T = dict(d=d, src=src, built=built, sig={**{k: v for k, v in (f or {}).items() if v is not None and k not in ('ex', 'detail')}, 'side': s}, **({'hold': HOLD[d]} if d in HOLD else {}))
     for I in 'SF':
         p0, a0 = px.get(I) or (None, None); sg = next((x for x in (a or {}).get(I) or [] if x['seg'] == CL[I][0]), None)
         if a0 is None or a0 != a0: continue
@@ -244,7 +257,7 @@ def attach(TT, L, d, built):
 
 
 def _row(TT, T, d):
-    s = (T.get('sig') or {}).get('side') or 0; g = T.get('sig') or {}; o = dict(d=d, src=T.get('src'), v0=g.get('v0'), side=s, **({'sub': 1} if g.get('sub') else {})); ex = (TT['sig'].get(d) or {}).get('ex')
+    s = (T.get('sig') or {}).get('side') or 0; g = T.get('sig') or {}; o = dict(d=d, src=T.get('src'), v0=g.get('v0'), side=s, **({'sub': 1} if g.get('sub') else {}), **({'hold': 1} if d in HOLD else {})); ex = (TT['sig'].get(d) or {}).get('ex')
     if ex is not None: o['ex'] = ex                        # {} = 두 조건 다 안 걸려 종가까지 · 줄 자체가 없으면 연구소 기록이 아직 없음
     for I in 'SF':
         X = TT['M'][I]; y = X.iloc[X.index.get_loc(d), -1] if d in X.index else np.nan; q = T.get(I)
@@ -270,7 +283,7 @@ def finish(TT, built):
             if r: R[L['for_date']] = r
     rows = [R[d] for d in sorted(R)]; S = {}
     for I in 'SF':
-        x = [r for r in rows if I in r and 'ok' in r[I]]; b = [r[I] for r in rows if I in r and 'ge' in r[I] and 'me' in r[I]]
+        x = [r for r in rows if I in r and 'ok' in r[I] and not r.get('hold')]; b = [r[I] for r in rows if I in r and 'ge' in r[I] and 'me' in r[I] and not r.get('hold')]      # 늦게 연 날(hold)은 표에만 남기고 셈에서 뺌
         if not x: continue
         cnt = lambda q: [sum(r[I]['ok'] for r in q), len(q)]
         S[I] = dict(all=cnt(x), last=cnt(x[-LAST:]), fwd=cnt([r for r in x if r['d'] >= FWD]), rec=cnt([r for r in x if r['src'] == '기록']), both=len(b),
